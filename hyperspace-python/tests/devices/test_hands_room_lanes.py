@@ -186,13 +186,13 @@ def test_nothing_of_the_camera_reaches_the_lanes(tmp_path):
     still = play(path, router=app.router)
 
     def orbit(io, k):
-        app.reg["shape.1.yaw"].set(0.5 * k)
-        app.reg["shape.1.pitch"].set(-0.3 * k)
+        app.reg["shape.1.orientation.y"].set(0.5 * k)
+        app.reg["shape.1.orientation.x"].set(-0.3 * k)
         app.reg["shape.1.scale"].set(1.0 + k)
         _frame(app)
 
     orbiting = play(path, router=app.router, each=orbit)
-    assert app.reg["shape.1.yaw"].value != 0.0
+    assert app.reg["shape.1.orientation.y"].value != 0.0
     assert orbiting.lanes == still.lanes
 
 
@@ -214,8 +214,8 @@ def test_a_room_route_moves_the_camera_one_for_one_across_the_seam(tmp_path):
 
     # a position row from the room yaw to the wrapping camera yaw, depth 1
     app = make_app(tmp_path)
-    app.table.add(Binding("hand:right.room.yaw", "shape.1.yaw", "position"))
-    yaw = app.reg["shape.1.yaw"]
+    app.table.add(Binding("hand:right.room.yaw", "shape.1.orientation.y", "position"))
+    yaw = app.reg["shape.1.orientation.y"]
     yaw.set(0.0)
     seen = []
 
@@ -232,21 +232,21 @@ def test_a_room_route_moves_the_camera_one_for_one_across_the_seam(tmp_path):
     with build_rig(tmp_path) as rig:
         table, reg = rig.router.table, rig.reg
         for b in list(table.bindings):
-            if b.target in ("shape.1.yaw", "shape.1.bright"):
+            if b.target in ("shape.1.orientation.y", "shape.1.bright"):
                 table.remove(b)
         io_run = play(path)
         devs = devices.DeviceRegistry(devices=[HandsDevice("hands", {}, None, io=io_run.io)])
         view = graphview.build(table, reg, rig.router, devs, None, None)
         e = graphview.Edit(table, reg, rig.router, view)
-        assert e.refusal("out:hand:right.room.yaw", "mod:shape.1.yaw") is None
-        row = e.connect("out:hand:right.room.yaw", "mod:shape.1.yaw")
+        assert e.refusal("out:hand:right.room.yaw", "mod:shape.1.orientation.y") is None
+        row = e.connect("out:hand:right.room.yaw", "mod:shape.1.orientation.y")
         assert (row.value, row.motion) == (1.0, None)       # depth 1, no feel
         row.op, row.when = "position", None
         plain = e.connect("out:hand:right.room.pitch", "mod:shape.1.bright")
         assert (plain.value, plain.motion) == (1.0, None)   # a plain target: depth 1, no feel
         table.remove(plain)
 
-        yaw = reg["shape.1.yaw"]
+        yaw = reg["shape.1.orientation.y"]
         yaw.set(0.0)
         seen = []
 

@@ -158,7 +158,7 @@ from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_d
 from .surfacelist import SurfaceList
 from .surfaces import Surface
 from .ui import Panel, apply_style, go_view, load_fonts, view_of
-from .view import DEFAULT_CAMERA, SHAPE, CameraState, ViewState, shape_of
+from .view import DEFAULT_CAMERA, SHAPE, SHAPE_KIND, CameraState, ViewState, shape_of
 from .watchdog import LOG_NAME, RenderWatch, Watchdog
 
 TITLE = "Hyperspace"
@@ -1501,6 +1501,9 @@ class Keys:
         return self.down(glfw.KEY_LEFT_CONTROL, glfw.KEY_RIGHT_CONTROL)
 
 
+TURN_PER_PX = 0.005       # radians the mouse's drag turns its target a logical px
+
+
 class Mouse:
     """Turn, move and scale a world object from the render window's mouse —
     no imgui to defer to. `target` is the object's node id (`shape.1`, a
@@ -1549,8 +1552,9 @@ class Mouse:
         self.reg, self.view = reg, view
         ids = worlds.pose_ids(self.target) or {}
         got = {k: reg.get(pid) for k, pid in ids.items()}
-        self.yaw, self.pitch, self.zoom = got.get("yaw"), got.get("pitch"), got.get("scale")
-        self.pan_x, self.pan_y = got.get("x"), got.get("y")
+        turn = [got.get(k) for k in worlds.TURN_KEYS]
+        self.turn = turn if all(p is not None for p in turn) else None
+        self.zoom, self.pan_x, self.pan_y = got.get("scale"), got.get("x"), got.get("y")
 
     def _on_scroll(self, _win, _dx: float, dy: float) -> None:
         self._wheel += dy
@@ -1573,12 +1577,11 @@ class Mouse:
         # by an undo declares new param objects under the same ids
         self.use(self.reg, self.view)
         win, s, drag = self.win, self.view, self.drag
-        yaw, pitch, zoom, pan_x, pan_y = self.yaw, self.pitch, self.zoom, self.pan_x, self.pan_y
+        turn, zoom, pan_x, pan_y = self.turn, self.zoom, self.pan_x, self.pan_y
         # this frame's wheel, taken whatever happens: one queued while nothing
         # could take it never moves the next target
         wheel, self._wheel = self._wheel, 0.0
-        if (win is None or yaw is None or pitch is None or zoom is None or pan_x is None
-                or pan_y is None):
+        if win is None or turn is None or zoom is None or pan_x is None or pan_y is None:
             drag.update(btn=None)       # (a drag held across it starts afresh)
             return                      # no window, or a target with no pose params
         x, y = glfw.get_cursor_pos(win)
@@ -1595,8 +1598,11 @@ class Mouse:
         if btn != drag["btn"]:
             drag.update(btn=btn, x=x, y=y)
         elif btn == "orbit":
-            yaw.nudge((x - drag["x"]) * 0.005)
-            pitch.nudge((y - drag["y"]) * 0.005)
+            # a trackball: a drag across turns the target about the world's
+            # up, a drag down about its right, composed onto its orientation
+            dx, dy = (x - drag["x"]) * TURN_PER_PX, (y - drag["y"]) * TURN_PER_PX
+            if dx or dy:
+                worlds.turn_params(turn, (dy, dx, 0.0))
             drag.update(x=x, y=y)
         elif btn == "pan":
             # the pan is in world units: the shape's centre
@@ -1802,9 +1808,23 @@ def _off_air(h: Host, what: str, step: Callable[[Deck], object]) -> str:
     return said
 
 
-# DEBT: fractal-dive-is-shape-1s
+def _shape_ids(view) -> list[str]:
+    """Every shape node in `view`'s store, by id in number order."""
+    nodes = getattr(view, "nodes", {})
+    out = [sid for sid, st in nodes.items()
+           if worlds.kind_of(sid) == SHAPE_KIND and callable(getattr(st, "reroot", None))]
+    return sorted(out, key=lambda sid: int(sid.rpartition(".")[2]))
+
+
 def _space(h: Host, reg) -> None:
-    """Is the on-air view inside its fractal? Outside, a grab
+    """`_space_of` for every shape node of the on-air view, each against its
+    own world object."""
+    for sid in _shape_ids(h.view):
+        _space_of(h, reg, sid)
+
+
+def _space_of(h: Host, reg, sid: str) -> None:
+    """Is the on-air view inside shape `sid`'s fractal? Outside, a grab
     holds the shape as an object (the world's offset); inside — the
     shape too big to keep whole in the hand rig's box, or the view gone into a cell
     (`fractal.wants_inside`) — it holds the space, whose placement and flight
@@ -1814,8 +1834,8 @@ def _space(h: Host, reg) -> None:
     dive a load or Reset view set brings the world along with it. Before the
     re-root, so an object is never re-rooted."""
     view = h.view
-    sh = shape_of(view)
-    shape = _shape_of(h.world)
+    sh = shape_of(view, sid)
+    shape = _shape_of(h.world, sid)
     dive = _dive_of(sh)
     if dive is not None and dive.shape is not None and dive.shape != int(sh.form):
         dive.reset()                     # another shape: the dive starts over
@@ -1823,7 +1843,7 @@ def _space(h: Host, reg) -> None:
         if dive is not None and dive.inside:
             dive.reset()
         if shape is not None and not shape[1].bounded:
-            shape[0].to_object(SHAPE, np.eye(4), sh.pose)
+            shape[0].to_object(sid, np.eye(4), sh.pose)
         return
     box = poi.DEFAULT_BOX
     if shape is not None and shape[0].box is not None:
@@ -1834,36 +1854,37 @@ def _space(h: Host, reg) -> None:
         # that pivot to it, and the crossing would skip it). Only then: a frame
         # that stays inside takes them once, with the dive rate's, in the step
         # The one verdict, on the centred pose, decides the crossing below too
-        off_d = _drawn_off(h, view)
-        out = _crosses_out(view, box, off_d)
+        off_d = _drawn_off(h, view, sid)
+        out = _crosses_out(view, box, off_d, sid)
         if out:
             fractal.centre(sh, reg, off_d,
-                           eye=shown_camera(getattr(h, "renderer", None), view))
+                           eye=shown_camera(getattr(h, "renderer", None), view), sid=sid)
         if shape is not None and shape[1].bounded:        # a load handed a dive in:
-            shape[0].to_space(SHAPE, sh.pose)                  # a new look, still
-            b = shape[0].bodies.get(SHAPE)
+            shape[0].to_space(sid, sh.pose)                    # a new look, still
+            b = shape[0].bodies.get(sid)
             if b is not None:
                 b.still()
         if out:
-            off = fractal.go_outside(sh, reg)
+            off = fractal.go_outside(sh, reg, sid)
             if shape is not None:
-                shape[0].to_object(SHAPE, off, sh.pose)
+                shape[0].to_object(sid, off, sh.pose)
         return
     if shape is not None and not shape[1].bounded:        # Reset view: the space comes home
-        shape[0].to_object(SHAPE, np.eye(4), sh.pose)
-    off = shapeframe.drawn_offset(sh, h.world, SHAPE)
+        shape[0].to_object(sid, np.eye(4), sh.pose)
+    off = shapeframe.drawn_offset(sh, h.world, sid)
     if fractal.wants_inside(sh, box, off):
         home = sh.pose                    # as drawn, before the view takes it in
-        fractal.go_inside(sh, reg, off)
+        fractal.go_inside(sh, reg, off, sid)
         if shape is not None:
-            shape[0].to_space(SHAPE, home)
+            shape[0].to_space(sid, home)
 
 
-def _crosses_out(view, box, off) -> bool:
+def _crosses_out(view, box, off, sid: str) -> bool:
     """Would this frame's view, its zoom and turn taken about the middle
-    (`fractal.centre`), leave the inside of its fractal (`wants_inside`)?
-    Previewed on the view's shape and put back as it was, moving nothing."""
-    sh = shape_of(view)
+    (`fractal.centre`), leave the inside of shape `sid`'s fractal
+    (`wants_inside`)? Previewed on the shape and put back as it was, moving
+    nothing."""
+    sh = shape_of(view, sid)
     d = sh.dive
     held = (sh.pose, sh.turned, d.z, d.w, d.seen, d.settled,
             np.array(getattr(d, "frame", np.zeros(4)), dtype=np.float64))
@@ -1883,53 +1904,56 @@ def _dive_of(shape):
     return d if isinstance(getattr(d, "path", None), list) and hasattr(d, "inside") else None
 
 
-def _shape_of(world) -> tuple[worlds.World, worlds.WorldObject] | None:
-    """The world and its shape object; None with no world (or a stand-in)."""
+def _shape_of(world, sid: str) -> tuple[worlds.World, worlds.WorldObject] | None:
+    """The world and shape `sid`'s object; None with no world (or a stand-in)."""
     if not isinstance(world, worlds.World):
         return None
-    obj = world.objects.get(SHAPE)
+    obj = world.objects.get(sid)
     return (world, obj) if obj is not None else None
 
 
 def _reroot(h: Host, reg, dt: float = 0.0) -> None:
-    """The on-air view's shape re-rooted (`ShapeState.reroot`, `fractal.step`), told
-    the offset drawn after the shape (`shapeframe.drawn_offset`) so the cell
-    it takes is the one under the eye, seen through the camera of the scene
-    output 1 shows (`shown_camera`). Decks off air re-root with none."""
+    """Each of the on-air view's shapes re-rooted (`ShapeState.reroot`,
+    `fractal.step`), told the offset drawn after it (`shapeframe.drawn_offset`)
+    so the cell it takes is the one under the eye, seen through the camera of
+    the scene output 1 shows (`shown_camera`). Decks off air re-root with none."""
     view = h.view
-    shape_of(view).reroot(reg, _drawn_off(h, view), dt,
-                          shown_camera(getattr(h, "renderer", None), view))
+    eye = shown_camera(getattr(h, "renderer", None), view)
+    for sid in _shape_ids(view):
+        shape_of(view, sid).reroot(reg, _drawn_off(h, view, sid), dt, eye, sid=sid)
 
 
-def _drawn_off(h: Host, view):
-    """The offset drawn after the shape (`shapeframe.drawn_offset`), for the
-    dive's middle of the screen; None for a view with no dive or no offset."""
-    sh = shape_of(view)
+def _drawn_off(h: Host, view, sid: str):
+    """The offset drawn after shape `sid` (`shapeframe.drawn_offset`), for the
+    dive's middle of the screen; None for a shape with no dive or no offset."""
+    sh = shape_of(view, sid)
     if _dive_of(sh) is None:
         return None
-    return shapeframe.drawn_offset(sh, h.world, SHAPE)
+    return shapeframe.drawn_offset(sh, h.world, sid)
 
 
 def _reroot_off_air(d, dt: float = 0.0) -> None:
-    """A deck off air re-rooted: no world of its own, but the room placement
-    its dive carries (`Dive.shift`, a loaded dive's) is drawn all the same
-    (`shapeframe.drawn_offset`), so the dive centres where it is drawn."""
+    """A deck off air re-rooted, each shape: no world of its own, but the room
+    placement its dive carries (`Dive.shift`, a loaded dive's) is drawn all
+    the same (`shapeframe.drawn_offset`), so the dive centres where it is drawn."""
     view = d.view
-    sh = shape_of(view)
-    off = shapeframe.drawn_offset(sh) if _dive_of(sh) is not None else None
-    sh.reroot(d.reg, off, dt, view)
+    for sid in _shape_ids(view):
+        sh = shape_of(view, sid)
+        off = shapeframe.drawn_offset(sh) if _dive_of(sh) is not None else None
+        sh.reroot(d.reg, off, dt, view, sid=sid)
 
 
 def _fly(h: Host, reg) -> None:
-    """Inside a fractal, what the grip and its physics did to
-    the space this frame (the shape object's offset, world units) folded into
-    the view (`fractal.fold_flight`): it turns about the middle of the screen
-    and moves through the fractal's own space. After the world's step."""
-    sh = shape_of(h.view)
-    shape, dive = _shape_of(h.world), _dive_of(sh)
-    if shape is None or shape[1].bounded or dive is None or not dive.inside:
-        return
-    fractal.fold_flight(sh, reg, shape[1].offset.model3(), shape[1].epoch)
+    """Inside a fractal, what the grip and its physics did to the space this
+    frame (each shape object's offset, world units) folded into the view
+    (`fractal.fold_flight`): it turns about the middle of the screen and moves
+    through the fractal's own space. After the world's step."""
+    for sid in _shape_ids(h.view):
+        sh = shape_of(h.view, sid)
+        shape, dive = _shape_of(h.world, sid), _dive_of(sh)
+        if shape is None or shape[1].bounded or dive is None or not dive.inside:
+            continue
+        fractal.fold_flight(sh, reg, shape[1].offset.model3(), shape[1].epoch, sid)
 
 
 def on_air_crops(h) -> dict:

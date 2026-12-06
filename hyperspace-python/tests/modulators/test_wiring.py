@@ -420,7 +420,7 @@ def test_nan_never_reaches_a_param_from_an_idle_bank():
 # ---- the envelopes and the sequencer in the loadable patch ----
 
 # V6 is the save schema (named for the version that first carried the envelopes)
-V6 = "hyperspace.loadable/24"
+V6 = "hyperspace.loadable/25"
 
 
 def _new_ids(doc) -> list[str]:
@@ -448,7 +448,7 @@ def test_an_untouched_loadable_saves_as_6_with_every_value(app, tmp_path):
     assert doc["values"] == {k: v for k, v in every.items() if not k.startswith("mod.")
                              and not k.startswith("grip.")
                              # (a fractal's settings are its `fractal` key's)
-                             and k not in loadable.FRACTAL_PIDS
+                             and not loadable.is_fractal_id(k)
                              and schema.effect_of(k) in (None, *held)}
     assert "seq.run" not in doc["values"] and _new_ids(doc)
     path = app.loaded_patch.save_as("plain")

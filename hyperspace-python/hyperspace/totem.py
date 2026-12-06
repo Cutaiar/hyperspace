@@ -413,7 +413,7 @@ def _pan(state: TotemState, motion, reg, dt: float, pad=None) -> None:
     """The tilt against the reference onto the target's position (its pose's
     x and y, `world.pose_ids`), as a relative move
     of what the totem added last frame: x right for the right side down,
-    up (pan.y −) for the far end up. Off, while a poi owns the pan (poi.py),
+    up (position.y −) for the far end up. Off, while a poi owns the pan (poi.py),
     or for a pad whose sensors move no position (`poi.no_position`, a
     Joy-Con), what it added is taken back."""
     want = [0.0, 0.0]

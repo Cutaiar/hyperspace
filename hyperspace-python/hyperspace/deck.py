@@ -64,7 +64,7 @@ from typing import Any
 
 import numpy as np
 
-from . import envelope, geometry, grip, lfo, poi, sequencer, tempo, totem
+from . import envelope, fractal, geometry, grip, lfo, poi, sequencer, tempo, totem
 from . import undo as undos
 from .fx import FxState
 from .graph import effect_of, wire_node_kind
@@ -73,11 +73,11 @@ from .library import DeckInstall, Marks, MetaMarks
 from .loadable import LoadedPatch
 from .media import channels as media_channels
 from .outputs import Offscreen, View, preview_size
-from .params import MetaRegistry, Registry, build_registry, part_of
+from .params import MetaRegistry, Registry, build_registry, part_of, store_kind
 from .players import THERE, UNPLUGGED, Duty, Players
 from .pointer import Pointer, deck_number
 from .routing import Bindings, Router, Sources
-from .view import InstancesState, PatternState, ShapeState, ViewState, shape_of
+from .view import SHAPE_KIND, InstancesState, PatternState, ShapeState, ViewState, shape_of
 
 
 def _unseen(shape) -> None:
@@ -90,20 +90,29 @@ def _unseen(shape) -> None:
 
 
 class DiveFrame:
-    """What an undo step holds beside the shape's placement (`undo.Undo`'s
-    `beside`): its dive framing (`fractal.Dive.frame`),
-    the pans made inside a fractal, which no param holds, and which life of the
-    dive it was (`Dive.lives`). Put back only when a restore writes the placement,
-    so an undone pan takes its framing with it and an unrelated edit leaves the
-    framing alone."""
+    """What an undo step holds beside the shapes' placements (`undo.Undo`'s
+    `beside`), for each shape node by its id: its dive framing
+    (`fractal.Dive.frame`), the pans made inside a fractal, which no param
+    holds, and which life of the dive it was (`Dive.lives`). Put back only
+    when a restore writes a placement, so an undone pan takes its framing
+    with it and an unrelated edit leaves the framing alone."""
 
-    ids = ("shape.1.scale", "shape.1.position.x", "shape.1.position.y")
+    def __init__(self, view):
+        self.view = view            # the deck's `view.ViewState`: its shapes, read each time
 
-    def __init__(self, shape):
-        self.shape = shape          # the shape node's state (`view.ShapeState`)
+    def _shapes(self) -> dict:
+        nodes = getattr(self.view, "nodes", {})
+        return {sid: st for sid, st in sorted(nodes.items())
+                if store_kind(sid) == SHAPE_KIND and getattr(st, "dive", None) is not None}
 
-    def take(self):
-        d = getattr(self.shape, "dive", None)
+    @property
+    def ids(self) -> tuple[str, ...]:
+        """Every shape's placement params a dive moves (`fractal.place_ids`)."""
+        return tuple(pid for sid in self._shapes() for pid in fractal.place_ids(sid))
+
+    @staticmethod
+    def _take(shape):
+        d = getattr(shape, "dive", None)
         fr = getattr(d, "frame", None)
         if fr is None:
             return None
@@ -111,40 +120,54 @@ class DiveFrame:
         return {"frame": tuple(float(x) for x in fr), "lives": getattr(d, "lives", 0),
                 # (the rooted cell, cheaply: how deep and its last few levels)
                 "cell": (len(path), tuple(path[-8:])),
-                "diving": bool(getattr(self.shape, "frac_dive", 0.0))}
+                "diving": bool(getattr(shape, "frac_dive", 0.0))}
+
+    def take(self):
+        got = {sid: self._take(st) for sid, st in self._shapes().items()}
+        got = {sid: v for sid, v in got.items() if v is not None}
+        return got or None
 
     @staticmethod
-    def continues(then, now) -> bool:
-        """Are the follows made between `then` and `now` the dive's own motion,
-        to keep on a restore? Only within one dive (`lives`): across a load,
-        another shape or the top a restore puts the camera back as it was. And
-        not while the dive stands still in the same cell: there the follows
-        were the edit's own (the zoom about the middle and its settle), the
-        camera then and now are in one frame, and it goes back exactly."""
+    def _continues(then, now) -> bool:
         if not (isinstance(then, dict) and isinstance(now, dict)
                 and then.get("lives") == now.get("lives")):
             return False
         return bool(now.get("diving")) or then.get("cell") != now.get("cell")
 
+    @classmethod
+    def continues(cls, then, now) -> bool:
+        """Are the follows made between `then` and `now` a dive's own motion,
+        to keep on a restore? Only within one dive (`lives`): across a load,
+        another shape or the top a restore puts the camera back as it was. And
+        not while the dive stands still in the same cell: there the follows
+        were the edit's own (the zoom about the middle and its settle), the
+        camera then and now are in one frame, and it goes back exactly. Any
+        shape's dive that continues keeps the follows: only a dive moves a
+        base by a follow, so another shape's bases have none to keep."""
+        if not (isinstance(then, dict) and isinstance(now, dict)):
+            return False
+        return any(cls._continues(then[sid], now[sid]) for sid in then if sid in now)
+
     def put(self, doc, kept: bool = False) -> None:
-        """The framing back, and the dive told how to read the camera the
-        restore wrote: `kept` (the same dive, the follows since kept), a
+        """Each shape's framing back, and its dive told how to read the camera
+        the restore wrote: `kept` (the same dive, the follows since kept), a
         restored zoom or turn is taken about the middle of the screen, as the
         edit it undoes was — so the cell lands back where it was — and a
         restored pan as it is; otherwise the whole camera as it is (`_unseen`)."""
-        d = getattr(self.shape, "dive", None)
-        if d is None:
-            return
-        fr = doc.get("frame") if isinstance(doc, dict) else None
-        if fr is not None and len(fr) == 4:
-            d.frame = np.array(fr, dtype=np.float64)
-        seen = getattr(d, "seen", None)
-        if not kept or seen is None:
-            _unseen(self.shape)
-            return
-        # (the pan as it lands: a route on it writes the object at the next
-        # `apply`, so the dive takes it then — `fractal.centre`, p None)
-        d.seen = (seen[0], None, seen[2])
+        doc = doc if isinstance(doc, dict) else {}
+        for sid, shape in self._shapes().items():
+            d = shape.dive
+            own = doc.get(sid)
+            fr = own.get("frame") if isinstance(own, dict) else None
+            if fr is not None and len(fr) == 4:
+                d.frame = np.array(fr, dtype=np.float64)
+            seen = getattr(d, "seen", None)
+            if not kept or seen is None:
+                _unseen(shape)
+                continue
+            # (the pan as it lands: a route on it writes the object at the next
+            # `apply`, so the dive takes it then — `fractal.centre`, p None)
+            d.seen = (seen[0], None, seen[2])
 
 
 def in_patch(p) -> bool:
@@ -382,7 +405,7 @@ class Deck:
                               on_restore=router.sync_macros,
                               # the dive's framing goes with the camera, and the
                               # dive is told how to take a restored camera
-                              beside=DiveFrame(shape_of(s)),
+                              beside=DiveFrame(s),
                               # the LFOs' membership, read off the
                               # router at each step, so a re-classed router counts
                               banks=lambda: router._banks(),
@@ -660,7 +683,7 @@ def _carry(src: Deck, dst: Deck) -> None:
     for name, c in dv.nodes.items():
         got = sv.nodes.get(name)
         if isinstance(c, ShapeState) and isinstance(got, ShapeState):
-            c.ang, c.body, c.held = list(got.ang), copy.copy(got.body), got.held
+            c.take_spin(got)
         elif isinstance(c, InstancesState) and isinstance(got, InstancesState):
             c.phase = got.phase               # an instancing node's motion
         elif isinstance(c, PatternState) and isinstance(got, PatternState):

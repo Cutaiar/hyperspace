@@ -9,7 +9,7 @@ as a user's loadable patch, loaded by the library, saved untouched under the nam
 it loaded as (`Library.save_as`, the strip's save), the bytes written read
 back. Nothing here touches the library a file came from.
 
-A resave writes the spin's pose only where the file had one (the app saves
+A resave writes the spin only where the file had one (the app saves
 one every time; the resave takes it back out of a file that had none, so a
 migrated file keeps spinning and is a fixed point). It reads only what the
 app reads: a file of an older schema is lifted first by tools/migration.
@@ -95,7 +95,7 @@ def resave(path: Path, scratch: Path, *, library: Path | None = None,
     loadable patch of its own, with `library`'s module presets beside it
     when given: (the bytes the save wrote, the load's notes, the name it
     loaded as, the ids it named that nothing has). `pose`: whether the save
-    keeps the spin's pose (the app writes one every time); None keeps it
+    keeps the spin (the app writes one every time); None keeps it
     where the file had one. Raises what the load raises (`LibraryError`)
     for a file that does not load — any schema but this build's among them.
     `scratch` is created; nothing outside it is written."""
@@ -127,7 +127,7 @@ def resave(path: Path, scratch: Path, *, library: Path | None = None,
         out = app.loaded_patch.save_as(name)
         if pose is None:
             try:
-                pose = any(loadable.POSE_KEY in own for own in loadable.shape_states(
+                pose = any(loadable.SPIN_KEY in own for own in loadable.shape_states(
                     json.loads(Path(path).read_text())).values())
             except (OSError, ValueError, TypeError):
                 pose = True
@@ -135,7 +135,7 @@ def resave(path: Path, scratch: Path, *, library: Path | None = None,
             doc = json.loads(out.read_text())
             took = False
             for sid, own in loadable.shape_states(doc).items():
-                if own.pop(loadable.POSE_KEY, None) is not None:
+                if own.pop(loadable.SPIN_KEY, None) is not None:
                     took = True
                     if not own:
                         doc[loadable.STATE_KEY].pop(sid)

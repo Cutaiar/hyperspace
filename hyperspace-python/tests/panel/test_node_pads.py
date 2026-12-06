@@ -18,7 +18,7 @@ LAYOUTS = ["min", "default"]
 
 CAMERA = ("render:camera.1", [f"camera.1.target.{a}" for a in "xyz"], "")
 SHAPE = ("render:shape.1", list(PAN_IDS), "y")
-CLOUD = ("render:cloud.1", ["cloud.1.pan.x", "cloud.1.pan.y"], "y")
+CLOUD = ("render:cloud.1", ["cloud.1.position.x", "cloud.1.position.y"], "y")
 ADDED = {"render:camera.1": "camera", "render:cloud.1": "cloud"}      # the rig's patch has neither
 CASES = [pytest.param(CAMERA, id="camera target"), pytest.param(SHAPE, id="shape position"),
          pytest.param(CLOUD, id="cloud pan")]

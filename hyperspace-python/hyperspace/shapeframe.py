@@ -76,8 +76,7 @@ class Fixed:
     def frame(self, s, w: int, h: int, offset=None, eye=None) -> ShapeFrame:
         i = self.i
         g = geom(i)
-        P, w4, pd = shape_world(i, s.ang, s.yaw, s.pitch, d4=s.depth4,
-                                flat=getattr(s, "held", False), body=getattr(s, "body", None))
+        P, w4, pd = shape_world(i, s.spin_matrix, s.turn(), d4=s.depth4)
         back = seen_from(eye)
         if back is not None:
             # a turned camera: a 3D shape sorts and cues on its depth toward

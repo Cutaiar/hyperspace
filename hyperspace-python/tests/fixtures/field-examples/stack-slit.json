@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/24",
+ "schema": "hyperspace.loadable/25",
  "name": "stack-slit",
  "note": "A slit-scan, a time displace: a Line field into Read's At, so the left of the frame shows the shape now and the right shows it up to a second ago. The right hand's height turns the line.",
  "graph": {"frame": "wired",

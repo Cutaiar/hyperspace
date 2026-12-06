@@ -3422,9 +3422,9 @@ class PointCloud(Node):
     (`Instances`): each copy of `Renderer._copies_of` (the field's rows,
     about the cloud's pose, culled by its turned box) draws the cloud once
     at its centre and scale, the cloud's world pose (`placement`: the scale
-    `cloud.<n>.scale`, the pan `cloud.<n>.pan.*`) placing the field, each copy
-    turned by its pose's orientation (`cloud.<n>.yaw` / `.pitch`, the shape's
-    turntable). Solid, like the hands: drawn into the scene before the
+    `cloud.<n>.scale`, the position `cloud.<n>.position.*`) placing the field,
+    each copy turned by its pose's orientation (`cloud.<n>.orientation.*`, the
+    shape's). Solid, like the hands: drawn into the scene before the
     see-through shape, depth tested and depth written. `size` is each
     point's radius in logical px (a whole number of framebuffer pixels
     across, as `draw_shape`'s points), `bright` × the copy's alpha and

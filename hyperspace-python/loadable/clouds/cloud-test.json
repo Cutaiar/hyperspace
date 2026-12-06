@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/24",
+ "schema": "hyperspace.loadable/25",
  "name": "cloud-test",
  "graph": {
   "frame": "wired",
@@ -143,8 +143,9 @@
   "shape.1.rate.YW": 1.0,
   "shape.1.rate.ZW": 1.0,
   "shape.1.scale": 0.7,
-  "shape.1.yaw": 0.0,
-  "shape.1.pitch": 0.0,
+  "shape.1.orientation.x": 0.0,
+  "shape.1.orientation.y": 0.0,
+  "shape.1.orientation.z": 0.0,
   "shape.1.position.x": 0.0,
   "shape.1.position.y": 0.0,
   "camera.1.fov": 47.611887036915434,
@@ -299,10 +300,11 @@
   "cloud.1.scale": 0.15,
   "cloud.1.bright": 1.0,
   "cloud.1.colors": true,
-  "cloud.1.yaw": 0.6,
-  "cloud.1.pitch": 0.25,
-  "cloud.1.pan.x": 0.0,
-  "cloud.1.pan.y": 0.0,
+  "cloud.1.orientation.x": 0.24243922691633776,
+  "cloud.1.orientation.y": 0.5968338681301391,
+  "cloud.1.orientation.z": 0.07499524121255635,
+  "cloud.1.position.x": 0.0,
+  "cloud.1.position.y": 0.0,
   "instances.2.count": 4,
   "instances.2.layout": 0,
   "instances.2.motion": 1,
@@ -315,18 +317,20 @@
   "cloud.2.scale": 0.25,
   "cloud.2.bright": 1.0,
   "cloud.2.colors": false,
-  "cloud.2.yaw": -0.5,
-  "cloud.2.pitch": 0.0,
-  "cloud.2.pan.x": 1.6,
-  "cloud.2.pan.y": 0.0,
+  "cloud.2.orientation.x": 0.0,
+  "cloud.2.orientation.y": -0.5,
+  "cloud.2.orientation.z": 0.0,
+  "cloud.2.position.x": 1.6,
+  "cloud.2.position.y": 0.0,
   "cloud.3.size": 2.0,
   "cloud.3.scale": 0.2,
   "cloud.3.bright": 1.0,
   "cloud.3.colors": true,
-  "cloud.3.yaw": 0.0,
-  "cloud.3.pitch": 0.0,
-  "cloud.3.pan.x": -1.6,
-  "cloud.3.pan.y": 0.0
+  "cloud.3.orientation.x": 0.0,
+  "cloud.3.orientation.y": 0.0,
+  "cloud.3.orientation.z": 0.0,
+  "cloud.3.position.x": -1.6,
+  "cloud.3.position.y": 0.0
  },
  "routes": [],
  "desk": [
@@ -338,13 +342,13 @@
   },
   {
    "source": "cc:*:17",
-   "target": "shape.1.yaw",
+   "target": "shape.1.orientation.y",
    "op": "abs",
    "feedback": "ring"
   },
   {
    "source": "cc:*:18",
-   "target": "shape.1.pitch",
+   "target": "shape.1.orientation.x",
    "op": "abs",
    "feedback": "ring"
   },
@@ -520,14 +524,7 @@
  "note": "Plan 93's test patch: three point-cloud nodes. cloud names the recorded device scan, wired into the scene, four copies orbiting on a grid, turned; cloud.2 names the Kinect role room, wired, moved right, white points; cloud.3 names no device and is unwired — pick it a device and wire it on GRAPH.",
  "state": {
   "shape.1": {
-   "pose": {
-    "XY": 0.0,
-    "XZ": 0.0,
-    "YZ": 0.0,
-    "XW": 0.0,
-    "YW": 0.0,
-    "ZW": 0.0
-   }
+   "spin": {"ql": [0.0, 0.0, 0.0, 1.0], "qr": [0.0, 0.0, 0.0, 1.0]}
   }
  }
 }

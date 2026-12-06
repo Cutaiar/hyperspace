@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/24",
+ "schema": "hyperspace.loadable/25",
  "name": "v3-only",
  "values": {
   "shape.1.form": 3,
@@ -37,8 +37,9 @@
   "shape.1.rate.YW": 1.0,
   "shape.1.rate.ZW": 1.0,
   "shape.1.scale": 1.0,
-  "shape.1.yaw": 0.0,
-  "shape.1.pitch": 0.0,
+  "shape.1.orientation.x": 0.0,
+  "shape.1.orientation.y": 0.0,
+  "shape.1.orientation.z": 0.0,
   "shape.1.position.x": 0.0,
   "shape.1.position.y": 0.0,
   "fx.on": true,
@@ -185,8 +186,8 @@
  "routes": [],
  "desk": [
   {"source": "cc:*:16", "target": "shape.1.depth4", "op": "abs", "feedback": "ring"},
-  {"source": "cc:*:17", "target": "shape.1.yaw", "op": "abs", "feedback": "ring"},
-  {"source": "cc:*:18", "target": "shape.1.pitch", "op": "abs", "feedback": "ring"},
+  {"source": "cc:*:17", "target": "shape.1.orientation.y", "op": "abs", "feedback": "ring"},
+  {"source": "cc:*:18", "target": "shape.1.orientation.x", "op": "abs", "feedback": "ring"},
   {"source": "cc:*:19", "target": "pattern.1.mode", "op": "abs", "feedback": "ring"},
   {"source": "cc:0:48", "target": "shape.1.bright", "op": "abs", "feedback": "ring"},
   {"source": "cc:0:49", "target": "shape.1.speed", "op": "abs", "feedback": "ring"},

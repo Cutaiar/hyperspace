@@ -58,7 +58,7 @@ def test_a_file_from_a_newer_build_is_refused_with_update_words(tmp_path, kind):
         return
     rig = boot_home(tmp_path / "h")
     path = _put(tmp_path / "h/loadable/next.json",
-                {"schema": "hyperspace.loadable/25", "name": "next"})
+                {"schema": "hyperspace.loadable/26", "name": "next"})
     body = path.read_text()
     with pytest.raises(LibraryError, match="git pull and uv sync"):
         rig.lib.read(LOADABLE, "next")
@@ -157,9 +157,9 @@ def test_an_old_patch_with_copies_opens_with_them_as_effect_slots():
            "groups": [{"id": "group.1", "name": "g", "open": False,
                        "nodes": ["render:copy", "render:acid.1"]}]}
     fwd = M.forward(copy.deepcopy(doc), {})
-    assert fwd.doc["schema"] == M.TWENTY_FOUR_SCHEMA == M.SAVE_SCHEMA
+    assert fwd.doc["schema"] == M.TWENTY_FIVE_SCHEMA == M.SAVE_SCHEMA
     assert fwd.migrated == M.SLOTS_MIGRATED_NOTE.format(old=M.ELEVEN_SCHEMA,
-                                                        new=M.TWENTY_FOUR_SCHEMA)
+                                                        new=M.TWENTY_FIVE_SCHEMA)
     assert fwd.migrate_notes == (M.COPY_DROPPED.format(name="copy.4", of="teapot.1"),)
     assert fwd.doc["graph"] == slotids.document({"graph": cameraids.section(
         M.todays_names(M.slots_of_copies(OLD)[0]))})["graph"]

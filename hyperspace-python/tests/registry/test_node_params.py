@@ -149,11 +149,12 @@ def _clouds():
     declare_nodes(reg, "cloud", ["cloud.1", "cloud.2"])
     ids = [p.id for p in reg if p.group == "cloud"]
     assert ids[:4] == ["cloud.1.size", "cloud.1.scale", "cloud.1.bright", "cloud.1.colors"]
-    assert ids[4:8] == [f"cloud.1.{k}" for k in ("yaw", "pitch", "pan.x", "pan.y")]
-    assert ids[8:] == [f"cloud.2.{k}" for k in (x.split(".", 2)[2] for x in ids[:8])]
-    for k in ("yaw", "pitch", "pan.x"):
-        mine, shapes = reg[f"cloud.2.{k}"], reg[{"yaw": "shape.1.yaw", "pitch": "shape.1.pitch",
-                                                 "pan.x": "shape.1.position.x"}[k]]
+    pose = ("position.x", "position.y", "position.z", "orientation.x", "orientation.y",
+            "orientation.z")
+    assert ids[4:10] == [f"cloud.1.{k}" for k in pose]
+    assert ids[10:] == [f"cloud.2.{k}" for k in (x.split(".", 2)[2] for x in ids[:10])]
+    for k in pose:
+        mine, shapes = reg[f"cloud.2.{k}"], reg[f"shape.1.{k}"]
         assert (mine.lo, mine.hi, mine.kind, mine.choices) == \
             (shapes.lo, shapes.hi, shapes.kind, shapes.choices), k
     # its copies are an instancing node's: none of a cloud's own
@@ -161,9 +162,9 @@ def _clouds():
     assert reg["cloud.1.size"].value == 2.0 and reg["cloud.1.scale"].value == 0.3
     assert reg["cloud.1.bright"].value == 1.0 and reg["cloud.1.colors"].value is True
     reg["cloud.2.scale"].set(0.5)
-    reg["cloud.2.yaw"].set(0.25)
+    reg["cloud.2.orientation.y"].set(0.25)
     assert state.nodes["cloud.2"].scale == 0.5 == state.nodes["cloud.2"].zoom
-    assert state.nodes["cloud.2"].yaw == 0.25 and state.nodes["cloud.1"].scale == 0.3
+    assert state.nodes["cloud.2"].orientation[1] == 0.25 and state.nodes["cloud.1"].scale == 0.3
     declare_nodes(reg, "cloud", ["cloud.1"])
     assert "cloud.2.size" not in reg and [n for n in state.nodes if n.startswith("cloud.")] == [
         "cloud.1"]

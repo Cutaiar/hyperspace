@@ -49,7 +49,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from hyperspace import geometry as G
-from hyperspace.view import SHAPE, ShapeState, ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, orientation_of
 
 OUT = ROOT / "docs" / "plans" / "assets" / "22-flat-shapes"
 W_PLANES = ("XW", "YW", "ZW")
@@ -116,7 +116,7 @@ def sheet(ctx, renderer, i: int, frames: int) -> Image.Image:
             ratio = G.volume_ratio(G.project3(V, G.view_angles(i, ang)))
             s = ViewState(nodes={SHAPE: ShapeState.at(form=i, playing=False, faces=True, bright=1.2,
                                                       zoom=ZOOM)})
-            s.ang, s.yaw, s.pitch = ang, YAW, PITCH
+            s.ang, s.orientation = ang, orientation_of(YAW, PITCH)
             fbo.use()
             ctx.viewport = (0, 0, big, big)
             renderer.draw(s, big, big, t_now=0.0)

@@ -40,7 +40,7 @@ if str(ROOT) not in sys.path:
 from hyperspace import app, fractal, geometry, poi, shapeframe
 from hyperspace import world as W
 from hyperspace.render import Renderer
-from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
+from hyperspace.view import SHAPE, ShapeState, ViewState, orientation_of, shape_of
 from tools.migration.graphmigrate import wired_wiring
 from tools.migration.oldsection import OldWiring
 
@@ -108,7 +108,7 @@ def run(out: Path, w: int, hh: int, seconds: float) -> None:
             s = ViewState(nodes={SHAPE: ShapeState(form=geometry.shape_index(name), lines=True,
                                                    points=True)})
             s.ang = [0.3, 0.7, 1.1, 0.2, 0.0, 0.1]
-            s.yaw, s.pitch, s.zoom, s.pan = 0.45, 0.3, 1.0, [0.03, -0.02]
+            s.orientation, s.zoom, s.pan = orientation_of(0.45, 0.3), 1.0, [0.03, -0.02]
             world = W.World.default()
             world.sync({"shape.1": W.Pose()})
             world.objects["shape.1"].offset = pose

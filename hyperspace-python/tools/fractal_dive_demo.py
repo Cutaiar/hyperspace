@@ -37,7 +37,7 @@ if str(ROOT) not in sys.path:
 from hyperspace import fractal
 from hyperspace.geometry import shape_index
 from hyperspace.render import Renderer
-from hyperspace.view import SHAPE, ShapeState, ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, orientation_of
 from tools.migration.graphmigrate import wired_wiring
 from tools.migration.oldsection import OldWiring
 
@@ -49,7 +49,7 @@ TILES = 8
 def view(name: str, spin: bool) -> ViewState:
     s = ViewState(nodes={SHAPE: ShapeState(form=shape_index(name), lines=True, points=True)})
     s.ang = [0.3, 0.7, 1.1, 0.2, 0.0, 0.1]
-    s.yaw, s.pitch = 0.45, 0.3
+    s.orientation = orientation_of(0.45, 0.3)
     s.zoom = 1.3
     s.playing = spin
     return s

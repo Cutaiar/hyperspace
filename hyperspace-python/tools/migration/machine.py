@@ -49,6 +49,7 @@ from . import (
     instanceids,
     patternids,
     pictureids,
+    poseids,
     shapeids,
     slotids,
 )
@@ -291,12 +292,13 @@ def _source(x: Any) -> Any:
     eye's its camera's `camera.<n>.<key>` (`cameraids.rename`), the copies'
     their instancing node's `instances.<n>.<key>` (`instanceids.rename`), an
     output's picture mute `output.<n>.picture` (`pictureids.rename`), a
-    keyed effect's black is clear its slot 1's (`slotids.rename`). A
+    keyed effect's black is clear its slot 1's (`slotids.rename`), a placed
+    node's turn and a cloud's place by its pose params (`poseids.rename`). A
     hand mask's old camera choice is no param today: it is left as it is
     here, and dropped, said, from config.toml's text (`sends_text`) and from
     a shared list (`devices_doc`)."""
-    return slotids.rename(pictureids.rename(instanceids.rename(
-        cameraids.rename(patternids.rename(shapeids.rename(idrule.source(x)))))))
+    return poseids.rename(slotids.rename(pictureids.rename(instanceids.rename(
+        cameraids.rename(patternids.rename(shapeids.rename(idrule.source(x))))))))
 
 
 def _table(header: str) -> str:

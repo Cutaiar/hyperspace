@@ -12,7 +12,7 @@ from hyperspace import loadable, schema
 from hyperspace.library import LibraryError
 
 V2, V3, V4 = "hyperspace.preset/2", "hyperspace.preset/3", "hyperspace.preset/4"
-V6 = "hyperspace.loadable/24"
+V6 = "hyperspace.loadable/25"
 CLIP = "shared:loops/tunnel.mp4"
 
 
@@ -52,7 +52,7 @@ def _pattern_and_bin(app) -> None:
 
 
 def test_the_app_reads_one_schema_and_the_tool_every_older_one():
-    assert loadable.VERSIONS == (24,) and loadable.SAVE_SCHEMA == V6
+    assert loadable.VERSIONS == (25,) and loadable.SAVE_SCHEMA == V6
     assert all(schema.is_old(v) for v in (V2, V3, V4, "hyperspace.loadable/12", "hyperspace.loadable/13"))
     assert not schema.is_old(V6) and not schema.is_old("hyperspace.preset/1")
 
@@ -67,7 +67,7 @@ def test_a_pattern_and_a_bin_save_as_6_and_round_trip(app):
     # (the grip at its defaults, never used, is left out; a fractal's
     # settings are its `fractal` key's)
     assert doc["values"] == {k: v for k, v in reg.snapshot(part="patch").items()
-                             if not k.startswith("grip.") and k not in loadable.FRACTAL_PIDS}
+                             if not k.startswith("grip.") and not loadable.is_fractal_id(k)}
     assert not [k for k in doc["values"] if k not in reg]
     assert doc[loadable.MEDIA_KEY] == {"channels": {"a": [CLIP]}}
     app.loaded_patch.save_as("both")

@@ -106,26 +106,26 @@ def test_an_osc_entry_alone_adds_the_device_and_a_fader_moves_a_routed_param(tmp
     assert [p.kind for p in d.sources] == ["value", "value", "trigger", "trigger"]
     assert all(p.velocity for p in d.sources if p.kind == "trigger")
     # nothing heard: `lost`, the routes dormant, the camera where the loadable patch put it
-    yaw0, pitch0 = reg["shape.1.yaw"].norm, reg["shape.1.pitch"].norm
+    yaw0, pitch0 = reg["shape.1.orientation.y"].norm, reg["shape.1.orientation.x"].norm
     for _ in range(5):
         _frame(s)
     assert d.status == "lost" and router.feeds["phone"] is None
-    assert not reg["shape.1.yaw"].modulated and not reg["shape.1.pitch"].modulated
+    assert not reg["shape.1.orientation.y"].modulated and not reg["shape.1.orientation.x"].modulated
     # published like the hands' lanes: names, labels, rests
     assert router.names["phone"] == {"x": 0, "y": 1}
     assert router.labels["phone"] == ["x", "y"] and router.rests["phone"] == [0.0, 0.0]
     # a message to /x moves the param routed from phone:x
     c = _client(s)
     c.send_message("/x", 0.8)
-    _until(s, lambda: reg["shape.1.yaw"].modulated, "phone:x on shape.1.yaw")
+    _until(s, lambda: reg["shape.1.orientation.y"].modulated, "phone:x on shape.1.orientation.y")
     assert d.status == "connected"
-    assert reg["shape.1.yaw"].eff_norm == pytest.approx(0.8, abs=1e-6)
-    assert reg["shape.1.yaw"].norm == pytest.approx(yaw0)              # the base never moves
+    assert reg["shape.1.orientation.y"].eff_norm == pytest.approx(0.8, abs=1e-6)
+    assert reg["shape.1.orientation.y"].norm == pytest.approx(yaw0)              # the base never moves
     # /y has not been sent: its lane reads NaN and its push row stays dormant
-    assert math.isnan(router.feeds["phone"][1]) and not reg["shape.1.pitch"].modulated
+    assert math.isnan(router.feeds["phone"][1]) and not reg["shape.1.orientation.x"].modulated
     c.send_message("/y", 1.0)
-    _until(s, lambda: reg["shape.1.pitch"].modulated, "phone:y on shape.1.pitch")
-    assert reg["shape.1.pitch"].eff_norm == pytest.approx(min(1.0, pitch0 + 0.25), abs=1e-6)
+    _until(s, lambda: reg["shape.1.orientation.x"].modulated, "phone:y on shape.1.orientation.x")
+    assert reg["shape.1.orientation.x"].eff_norm == pytest.approx(min(1.0, pitch0 + 0.25), abs=1e-6)
     assert ui.device_lines(s.rig) == [
         f"phone  ·  osc  ·  connected  ·  4 sources  ·  UDP 127.0.0.1:{d.io.port}  ·  /y 1"]
     s.rig.apply([])                                   # the entry removed from config.toml
@@ -160,10 +160,10 @@ def test_connected_within_timeout_and_held_while_silent_unless_hold_false(tmp_pa
     assert d.status == "lost"
     # held: a phone fader left alone keeps its place
     assert router.feeds["phone"][0] == pytest.approx(0.6, abs=1e-6)
-    assert reg["shape.1.yaw"].eff_norm == pytest.approx(0.6, abs=1e-6)
+    assert reg["shape.1.orientation.y"].eff_norm == pytest.approx(0.6, abs=1e-6)
     c.send_message("/x", 0.2)
     _until(s, lambda: d.status == "connected", "the next message")
-    assert reg["shape.1.yaw"].eff_norm == pytest.approx(0.2, abs=1e-6)
+    assert reg["shape.1.orientation.y"].eff_norm == pytest.approx(0.2, abs=1e-6)
 
     # hold = false: the routes go in a silence
     s = _show(tmp_path / "dormant", PHONE + "timeout = 1.0\nhold = false\n")
@@ -171,15 +171,15 @@ def test_connected_within_timeout_and_held_while_silent_unless_hold_false(tmp_pa
     d = s.rig.get("phone")
     c = _client(s)
     c.send_message("/x", 0.6)
-    _until(s, lambda: reg["shape.1.yaw"].modulated, "the route")
+    _until(s, lambda: reg["shape.1.orientation.y"].modulated, "the route")
     s.now[0] += 1.5
     _frame(s)
     assert d.status == "lost" and router.feeds["phone"] is None
-    assert not reg["shape.1.yaw"].modulated
+    assert not reg["shape.1.orientation.y"].modulated
     c.send_message("/y", 0.4)                        # back; /x not resent: still dormant
     _until(s, lambda: d.status == "connected", "the next message")
     _frame(s)
-    assert math.isnan(router.feeds["phone"][0]) and not reg["shape.1.yaw"].modulated
+    assert math.isnan(router.feeds["phone"][0]) and not reg["shape.1.orientation.y"].modulated
 
 
 def test_a_hit_fires_its_rows_by_velocity(tmp_path):

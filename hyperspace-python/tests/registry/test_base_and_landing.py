@@ -208,14 +208,14 @@ def test_discrete_targets_follow_a_lane_with_hysteresis(rig):
     _frame(reg)
     assert shape_of(view).form == 0 and copies_of(view).count == 1 and shape_of(view).faces is False
     t = reg["shape.1.reset"]
-    shape_of(view).yaw = 1.0
+    shape_of(view).orientation = [0.0, 1.0, 0.0]
     _frame(reg, (t, 0.3))
-    assert shape_of(view).yaw == 1.0
+    assert shape_of(view).orientation[1] == 1.0
     _frame(reg, (t, 0.8))
-    assert shape_of(view).yaw == 0.0                     # fired
-    shape_of(view).yaw = 1.0
+    assert shape_of(view).orientation[1] == 0.0                     # fired
+    shape_of(view).orientation = [0.0, 1.0, 0.0]
     _frame(reg, (t, 0.9))
-    assert shape_of(view).yaw == 1.0                     # still high: no second fire
+    assert shape_of(view).orientation[1] == 1.0                     # still high: no second fire
     _frame(reg, (t, 0.3))
     _frame(reg, (t, 0.9))
-    assert shape_of(view).yaw == 0.0                     # re-armed below OFF, fired again
+    assert shape_of(view).orientation[1] == 0.0                     # re-armed below OFF, fired again

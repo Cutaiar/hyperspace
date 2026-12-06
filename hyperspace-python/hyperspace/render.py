@@ -2692,7 +2692,7 @@ class Renderer:
     def _wire(self) -> None:
         """The end of a frame (`_for_the_panel`), when the page asked: the
         shape as this frame drew it (`_thumb_frame`'s view state: its shape,
-        angles, 3D hold, yaw and pitch) through `draw_shape` with the edges
+        spin and orientation) through `draw_shape` with the edges
         alone — no faces, no points, one copy, the shape's scale and position
         and the eye left at rest, brightness 1 — over black, into the wire's
         own square. The scene pass's buffers it writes are rewritten by the
@@ -4114,10 +4114,9 @@ class Renderer:
         off = shapeframe.drawn_offset(sh, getattr(self, "world", None), name)
         model = posed_model(sh.pose, off)
         # what the shape is this frame (shapeframe.py): a fixed shape
-        # its cached geometry, turned — a 3D shape with no W turn, cueing on its
-        # depth toward the 3D camera; a 4D shape turned to its body first, and
-        # with the 3D switch holding it (ShapeState.held) by its 3D angles alone
-        # —, a scene each layer at its own (the catalog), a fractal made
+        # its cached geometry, turned by its spin — a 3D shape with no W turn,
+        # cueing on its depth toward the 3D camera —, a compound shape each
+        # layer at its own fraction of the turn (the catalog), a fractal made
         # for the frame (fractal.py). The offset turns a 3D shape's cue; a fractal culls by it
         sf = shapeframe.frame(sh, w, h, off, self.camera_now(s) if camera is None else camera)
         g, P, w4, pd = sf.g, sf.P, sf.w4, sf.pd
@@ -4681,7 +4680,7 @@ class Renderer:
         is laid out through `camera`, the camera the copies are drawn
         through (`field_px_per_unit`; None the default camera) — then
         taken back into the geometry's frame through its scale and position.
-        `place` is the geometry (`zoom`, `pan`, `yaw`, `pitch`, and whether
+        `place` is the geometry (`zoom`, `pan`, `turn()`, and whether
         its strokes are in screen space: the shape's `ShapeState`, a point
         cloud's `CloudState`); `extent` the cells its widest pose takes at
         scale 1 (`field.field`)."""
@@ -4754,13 +4753,16 @@ def _pub_failed(p, why: str, errors: dict) -> None:
 
 class _Home:
     """A placement at its home — scale 1, at the origin — turned as
-    `place` is (`yaw`, `pitch`: a 3D lattice's turn): the geometry's own
-    frame, which the copies are laid out in (`Renderer._copies_of`)."""
+    `place` is (its `turn`: a 3D lattice's): the geometry's own frame, which
+    the copies are laid out in (`Renderer._copies_of`)."""
 
     def __init__(self, place):
         self.zoom, self.pan = 1.0, (0.0, 0.0)
-        self.yaw = float(getattr(place, "yaw", 0.0))
-        self.pitch = float(getattr(place, "pitch", 0.0))
+        turn = getattr(place, "turn", None)
+        self._turn = np.asarray(turn() if callable(turn) else np.eye(3), dtype=np.float64)
+
+    def turn(self) -> np.ndarray:
+        return self._turn
 
 
 def field_px_per_unit(w: int, h: int, camera: CameraState | None = None) -> float:
@@ -4778,7 +4780,7 @@ def field_px_per_unit(w: int, h: int, camera: CameraState | None = None) -> floa
 
 
 class _PanPx:
-    """A placement (`zoom`, `pan`, `yaw`, `pitch`) whose position is in px
+    """A placement (`zoom`, `pan`, `turn`) whose position is in px
     (field.py's unit) — the world pan × `ppu`, the camera's
     (`field_px_per_unit`) — and is otherwise the placement itself."""
 

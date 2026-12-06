@@ -46,8 +46,6 @@ from functools import lru_cache
 
 import numpy as np
 
-from .geometry import _turn3
-
 CELL = 0.72            # a cell, as a fraction of the viewport's shorter side, at zoom 1
 SHAPE_EXTENT = 0.94    # the widest any shape's projection gets, in cells (any pose)
 PAD_PX = 5.0           # what a copy draws past its vertices at scale 1: a point's radius, half a line
@@ -369,7 +367,7 @@ def field(c, w: float, h: float, place, *, extent: float = SHAPE_EXTENT,
     `count`, `layout`, `fit`, `spacing`, `perspective`, `motion`,
     `amplitude`, its motion's `phase`) go in a (w, h) viewport, about `place`
     — the geometry they are copies of: its `zoom`, `pan` (px, y down) and
-    its `yaw`, `pitch` (a 3D lattice's turn):
+    its `turn()` (a 3D lattice's turn, 3×3):
     (m, 4) float32 rows of (cx, cy, k, alpha) — each drawn copy's centre
     on screen (logical px), its scale against the geometry at zoom 1, and
     its alpha. Ordered far to near; copies wholly off screen are dropped
@@ -398,7 +396,7 @@ def field(c, w: float, h: float, place, *, extent: float = SHAPE_EXTENT,
         return np.array([[w / 2 + pan[0], h / 2 + pan[1], zoom, 1.0]], dtype=np.float32)
     if is_3d(layout):
         out = _field_3d(n, layout, fit, spacing, persp, zoom, pan, w, h, cell0, size,
-                        place.yaw, place.pitch, mode, amp, ph)
+                        _turn_of(place), mode, amp, ph)
     elif fit and layout in SNAPS:
         out = _field_snapped(n, layout, spacing, zoom, pan, w, h, cell0, size, mode, amp, ph)
     elif fit:
@@ -487,8 +485,14 @@ def _field_framed_flat(n, layout, spacing, zoom, pan, w, h, cell0, size, mode, a
     return out
 
 
+def _turn_of(place) -> np.ndarray:
+    """The geometry's orientation, 3×3 (`view.Placed.turn`); none, unturned."""
+    turn = getattr(place, "turn", None)
+    return np.asarray(turn() if callable(turn) else np.eye(3), dtype=np.float64)
+
+
 def _field_3d(n, layout, fit, spacing, persp, zoom, pan, w, h, cell0, size,
-              yaw, pitch, mode, amp, ph) -> np.ndarray:
+              turn, mode, amp, ph) -> np.ndarray:
     """A lattice: turned by the geometry's turn, through the field's
     perspective, far to near; dimmer with distance. Fit off: about the
     centre at the geometry's scale and position. On: a brick of the
@@ -498,7 +502,7 @@ def _field_3d(n, layout, fit, spacing, persp, zoom, pan, w, h, cell0, size,
     # the eye is placed from the still field, so the motion never moves it
     radius = float(np.sqrt((g * g).sum(axis=1)).max()) * spacing + 0.5
     g = g * spacing + _motion(g, mode, amp, ph)
-    x1, y1, z1 = _turn3(g[:, 0], g[:, 1], g[:, 2], yaw, pitch)
+    x1, y1, z1 = (g @ np.asarray(turn, dtype=np.float64).T).T
     kp = perspective(z1, radius, persp)
     q = np.stack([x1 * kp, -y1 * kp], axis=1)
     out = np.empty((n, 4))

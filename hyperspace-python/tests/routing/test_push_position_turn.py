@@ -156,7 +156,7 @@ def test_a_position_row_spans_the_whole_throw_and_clamps_at_the_ends(pid):
 
 
 @pytest.mark.parametrize(("pid", "start", "seam_end"), [
-    ("shape.1.yaw", 0.95, 0.05),          # wraps past the seam
+    ("shape.1.orientation.y", 0.95, 0.05),          # wraps past the seam
     ("shape.1.bright", 0.95, 1.0),          # clamps at the end stop
 ])
 def test_a_turn_adds_the_shortest_change_wrapped_on_a_wrapping_param_and_clamped_elsewhere(
@@ -193,19 +193,19 @@ def test_a_turn_acts_on_its_players_deck_and_its_first_frame_there_only_reads(pl
     meta, one, two = turning(rig)
     rig.hands.yaw = 0.25
     rig.frame()                                 # its first frame only reads
-    y1, y2 = one.reg["shape.1.yaw"].base, two.reg["shape.1.yaw"].base
+    y1, y2 = one.reg["shape.1.orientation.y"].base, two.reg["shape.1.orientation.y"].base
     rig.hands.yaw = 0.30
     rig.frame()
-    y1b = one.reg["shape.1.yaw"].base
-    assert y1b != y1 and two.reg["shape.1.yaw"].base == y2      # on air: deck 1 only
+    y1b = one.reg["shape.1.orientation.y"].base
+    assert y1b != y1 and two.reg["shape.1.orientation.y"].base == y2      # on air: deck 1 only
     meta.move_player(2, Duty.OFF_AIR)
     rig.hands.yaw = 0.60                        # a long way, between frames
     rig.frame()
-    assert one.reg["shape.1.yaw"].base == y1b    # dormant at once
-    assert two.reg["shape.1.yaw"].base == y2     # its first frame there only reads
+    assert one.reg["shape.1.orientation.y"].base == y1b    # dormant at once
+    assert two.reg["shape.1.orientation.y"].base == y2     # its first frame there only reads
     rig.hands.yaw = 0.62
     rig.frame()
-    assert one.reg["shape.1.yaw"].base == y1b and two.reg["shape.1.yaw"].base != y2
+    assert one.reg["shape.1.orientation.y"].base == y1b and two.reg["shape.1.orientation.y"].base != y2
 
 
 def test_a_turn_left_behind_closes_its_undo_step_on_its_own_deck(players_rig):

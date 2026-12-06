@@ -17,15 +17,17 @@ LOADABLE_KIND = "hyperspace.loadable"
 # its own, the hands' and clouds' looks in `values`, no backdrop
 # node (a composite lays a picture under the scene), every node by the id
 # rule (a hands node `hands.<n>`, its params `hands.<n>.*`; a channel's
-# `channel.<c>.*`; the shape `shape.1`, its params `shape.1.*` and its pose,
+# `channel.<c>.*`; the shape `shape.1`, its params `shape.1.*` and its spin,
 # fractal settings and dive in its state, `state`; each scene's camera a
 # camera node, `camera.<n>`, wired into its `camera`; the copies of a
 # geometry an instancing node's, `instances.<n>`, between it and its scene;
 # a hand mask's camera a wire into its `camera`, no `handmask.<n>.eye`; an
 # output's picture mute `output.<n>.picture` wherever a route names it;
 # every picture of an effect its slot, `acid.1.slot.1` the first, the effect
-# node `acid.1` its knobs alone)
-SAVE_VERSION = 24
+# node `acid.1` its knobs alone; a placed node's pose by its pose params,
+# `<node>.position.*` and `<node>.orientation.*`, no yaw, pitch or pan; a
+# shape's spin saved as its quaternion pair, `state.<shape>.spin`)
+SAVE_VERSION = 25
 SAVE_SCHEMA = f"{LOADABLE_KIND}/{SAVE_VERSION}"
 # the loadable patch's bus cuts, `graph.BusCuts`'s JSON
 BUS_KEY = "bus"

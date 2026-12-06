@@ -447,7 +447,7 @@ def test_fine_moves_a_knob_a_tenth_as_far(rig):
     rig.midi.poll()
     knob.turn(-30)
     assert mix.norm == pytest.approx(0.0)
-    yaw = rig.reg["shape.1.yaw"]                     # D2 on the patch layer
+    yaw = rig.reg["shape.1.orientation.y"]                     # D2 on the patch layer
     assert yaw.wrap
     yaw.set_norm(0.99)
     rig.midi.poll()

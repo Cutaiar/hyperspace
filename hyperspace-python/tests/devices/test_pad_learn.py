@@ -50,12 +50,12 @@ def _second(d):
 
 def test_a_stick_learns_a_centred_push_route_past_learn_travel(rig):
     pad, lrn, t = ScriptedPad(), rig.learn, rig.table
-    lrn.arm("shape.1.yaw", "pad")
+    lrn.arm("shape.1.orientation.y", "pad")
     pad.frame(axes=[0.3, 0, 0, 0, -1, -1])          # inside LEARN_TRAVEL: nothing yet
-    assert gp.learn_from(pad, lrn) is False and lrn.learning == "shape.1.yaw"
+    assert gp.learn_from(pad, lrn) is False and lrn.learning == "shape.1.orientation.y"
     pad.frame(axes=[1.0, 0, 0, 0, -1, -1])
     gp.learn_from(pad, lrn)
-    b = t.owner("shape.1.yaw")
+    b = t.owner("shape.1.orientation.y")
     assert (b.source, b.op, b.value) == ("axis:LX", "push", PUSH_DEPTH)
     assert not any(d.get("source") == "axis:LX" for d in on_file(rig.path)) \
         if rig.path.exists() else True             # a route is the loadable patch's, not the environment's
@@ -98,10 +98,10 @@ def test_a_second_pads_learns_land_its_qualified_rows_only_from_it(rig, tmp_path
             and b.source.startswith("pad@")] == [("pad@p2:S", "toggle")]
     assert any(d.get("source") == "pad@p2:S" for d in on_file(rig.path))   # the environment's
     assert any(b.source == "pad:S" for b in t.bindings)                   # the primary's stays
-    lrn.arm("shape.1.yaw", "pad")
+    lrn.arm("shape.1.orientation.y", "pad")
     two.frame(axes=[1.0, 0, 0, 0, -1, -1])
     gp.learn_from(two, lrn, role="p2")
-    b = t.owner("shape.1.yaw")
+    b = t.owner("shape.1.orientation.y")
     assert (b.source, b.op, b.value) == ("axis@p2:LX", "push", PUSH_DEPTH)
     lrn.arm("instances.1.amplitude", "pad")
     two.frame(hat=gp.HAT_DOWN)

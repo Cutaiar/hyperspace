@@ -87,6 +87,7 @@ from . import (
     instanceids,
     patternids,
     pictureids,
+    poseids,
     shapeids,
     slotids,
 )
@@ -188,7 +189,12 @@ TWENTY_THREE = 23
 # the first (`slotids`)
 TWENTY_FOUR_SCHEMA = f"{LOADABLE_KIND}/24"
 TWENTY_FOUR = 24
-SAVE_SCHEMA = TWENTY_FOUR_SCHEMA
+# `/25`: a placed node's pose by its pose params, `orientation.*` for `yaw`
+# and `pitch`, a cloud's `position.*` for its `pan.*`, a shape's spin saved as
+# its quaternion pair (`poseids`)
+TWENTY_FIVE_SCHEMA = f"{LOADABLE_KIND}/25"
+TWENTY_FIVE = 25
+SAVE_SCHEMA = TWENTY_FIVE_SCHEMA
 # an old section's first backdrop, which an effect placed after the scene sat after
 OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
@@ -3659,4 +3665,9 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         doc = slotids.document(doc)
         from_show = {slotids.rename(k) for k in from_show}
         doc = {**doc, "schema": TWENTY_FOUR_SCHEMA}
+    if version is None or version < TWENTY_FIVE:
+        # a placed node's pose by its pose params, a spin by its quaternions, last
+        doc = poseids.document(doc)
+        from_show = {poseids.rename(k) for k in from_show}
+        doc = {**doc, "schema": TWENTY_FIVE_SCHEMA}
     return Forward(doc, tuple(notes), tuple(migrate_notes), migrated, frozenset(from_show))

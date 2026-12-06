@@ -32,7 +32,7 @@ from hyperspace import geometry as G
 from hyperspace.fx import FxChain, FxState
 from hyperspace.patterns import NAMES as PATTERN_NAMES
 from hyperspace.render import Renderer
-from hyperspace.view import SHAPE, ShapeState, ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, orientation_of
 from tools.migration.graphmigrate import wired_wiring
 from tools.migration.oldsection import OldWiring
 
@@ -217,7 +217,7 @@ def view() -> ViewState:
                   nodes={SHAPE: ShapeState(form=G.shape_index("Celestial tesseract"), faces=True,
                                            bright=1.35, speed=0.3)})
     v.ang = [0.3, 0.2, 0.1, 0.0, 0.0, 0.0]
-    v.pitch = 0.18
+    v.orientation = orientation_of(0.0, 0.18)
     v.zoom = 1.5                    # fill the frame: a field shows where there is picture
     return v
 

@@ -46,7 +46,7 @@ the renderer reads. Base is adopted from the object the first time a
 param is modulated; the param-level setters (set / set_norm / step…)
 write the base while it is modulated; a direct write to the object by
 other code shifts the base by the same delta (so the rotation integrator
-keeps adding to ``ang`` while a lane adds a phase offset on top); and when
+keeps turning a phase while a lane adds a phase offset on top); and when
 the last source lets go the base is written back. Continuous params are
 mapped as floats — no detents — so a lane never zippers; enum and toggle
 targets move with hysteresis so a noisy lane cannot flap them; a trigger
@@ -203,11 +203,11 @@ SHARED_META_GROUPS = ("tempo", "hands", "band", "master", "audio", "output",
 # so a table with no registry (`routing.meta_refusal`) and `part_of` cannot
 # disagree (tests/registry/test_flags_and_layers.py walks the registry)
 SHARED_META_IDS = ("app.restart", "edit.undo", "edit.redo", "seq.page", "seq.select", "seq.cols")
-# the spin's pose — where each plane is in its turn,
-# its body folded in (`ShapeState.angles`) — saved by every loadable patch in
-# the shape's state (its `pose`, loadable.POSE_KEY, beside `values`) and set
-# by its load. The params stay `persist=False`: the turn moves every frame,
-# so it is no base, no undo step and no dirty dot
+# the spin's phases — where each plane is in its turn. The spin's orientation
+# they turn is saved by every loadable patch in the shape's state (its
+# `spin`, loadable.SPIN_KEY, beside `values`) and set by its load. The params
+# stay `persist=False`: the turn moves every frame, so it is no base, no undo
+# step and no dirty dot
 POSE_IDS = tuple(f"{SHAPE}.phase.{name}" for name in PLANE_NAMES)
 # the meta controller's params that are one per `Deck`. They
 # close over one deck (`preset.*` its `DeckInstall`, `deck.chase` its registry's
@@ -1721,25 +1721,35 @@ INSTANCES_TIP = ("Synchronized copies of the geometry wired in, laid out as Layo
                  "on.")
 
 
-def _turn_params(r: Registry, obj, pid: Callable[[str], str], label: Callable[[str], str],
-                 g: str, pan_tip: str, place: str = "pan", turn_widget: str = "slider") -> None:
-    """An object's turn and place in the world — `yaw`, `pitch` (the shape's
-    turntable, `geometry._turn3`) and `<place>.x`, `<place>.y` (world units,
-    y down) — over `obj`'s `yaw`, `pitch` and `pan`: the shape's
-    `shape.1.yaw` … `shape.1.position.x` and a point cloud's `cloud.<n>.pan.x`,
-    one set of ranges and words. `turn_widget` is how `yaw` and `pitch` are
-    drawn where the panel may choose: "knob" is an endless ring."""
-    r.continuous(pid("yaw"), label("Yaw"), *_attr(obj, "yaw"), lo=-math.pi, hi=math.pi,
-                 wrap=True, widget=turn_widget, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
-    # pitch wraps like yaw: the camera is a turn of the points,
-    # with no up vector to flip, so tumbling over the top is just more turn
-    r.continuous(pid("pitch"), label("Pitch"), *_attr(obj, "pitch"), lo=-math.pi, hi=math.pi,
-                 wrap=True, widget=turn_widget, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
+def _pose_params(r: Registry, obj, pid: Callable[[str], str], label: Callable[[str], str],
+                 g: str, pan_tip: str, turn_widget: str = "slider") -> None:
+    """An object's place and turn in the world — `position.x`, `.y` (world
+    units, y down), `.z` (toward the default camera) and `orientation.x`,
+    `.y`, `.z` (the rotation vector of its turn, radians, in the world's
+    axes, y up: `world.POSE_KEYS`) — over `obj`'s `pan`, `depth` and
+    `orientation` (`view.Placed`): the shape's `shape.1.position.x` … and a
+    point cloud's `cloud.<n>.position.x` …, one set of ranges and words.
+    `turn_widget` is how the orientation's are drawn where the panel may
+    choose: "knob" is an endless ring."""
     for i, axis in enumerate("xy"):
-        r.continuous(pid(f"{place}.{axis}"), label(f"{place.capitalize()} {axis.upper()}"),
+        r.continuous(pid(f"position.{axis}"), label(f"Position {axis.upper()}"),
                      (lambda i=i: obj.pan[i]), (lambda v, i=i: _pan_put(obj, i, v)),
                      lo=-PAN_RANGE, hi=PAN_RANGE, fmt=lambda v: f"{v:+.2f}", group=g,
                      tip=pan_tip)
+    r.continuous(pid("position.z"), label("Position Z"), (lambda: obj.depth),
+                 (lambda v: setattr(obj, "depth", v)), lo=-PAN_RANGE, hi=PAN_RANGE,
+                 fmt=lambda v: f"{v:+.2f}", group=g,
+                 tip="How far toward the camera it sits, in shape radii: nearer draws larger.")
+    # each wraps: the turn is a rotation vector, with no up vector to flip,
+    # so tumbling over the top is just more turn
+    for i, axis in enumerate("xyz"):
+        r.continuous(pid(f"orientation.{axis}"), label(f"Turn {axis.upper()}"),
+                     (lambda i=i: obj.orientation[i]), (lambda v, i=i: _turn_put(obj, i, v)),
+                     lo=-math.pi, hi=math.pi, wrap=True, widget=turn_widget,
+                     fmt=lambda v: f"{math.degrees(v):.0f}°", group=g,
+                     tip=f"Its turn about the world's {axis.upper()} axis: a part of its "
+                         "orientation's rotation vector (the three together are the "
+                         "axis it is turned about, their length the angle).")
 
 
 def _pan_put(obj, i: int, v) -> None:
@@ -1748,6 +1758,13 @@ def _pan_put(obj, i: int, v) -> None:
     pan = list(obj.pan)
     pan[i] = v
     obj.pan = pan
+
+
+def _turn_put(obj, i: int, v) -> None:
+    """Part `i` of `obj.orientation` to `v`, the orientation written whole."""
+    r = list(obj.orientation)
+    r[i] = float(v)
+    obj.orientation = r
 
 
 INSTANCES_GROUP = INSTANCES_KIND
@@ -1772,7 +1789,7 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
     r.enum(f"{name}.layout", label("Layout"), *_attr(st, "layout"), INST_LAYOUT,
            group=g, tip="How the copies are laid out. Flat: a square grid, a honeycomb "
                         "growing from the centre, or one ring. 3D lattices, turned by the "
-                        "geometry's yaw and pitch: cubic, body-centred cubic, face-centred "
+                        "geometry's orientation: cubic, body-centred cubic, face-centred "
                         "cubic, hexagonal close-packed, stacked honeycombs (hex prism) "
                         "and diamond — neighbours one cell apart in each.")
     r.toggle(f"{name}.fit", label("Fit"), *_attr(st, "fit"), group=g,
@@ -1812,7 +1829,8 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
 # ---- the point clouds' values ----
 CLOUD_GROUP = "cloud"
 _CLOUD_LOOK = ("size", "scale", "bright", "colors")
-_CLOUD_TURN = ("yaw", "pitch", "pan.x", "pan.y")
+_CLOUD_TURN = ("position.x", "position.y", "position.z", "orientation.x", "orientation.y",
+               "orientation.z")
 _CLOUD_KEYS = (*_CLOUD_LOOK, *_CLOUD_TURN)
 
 
@@ -1828,7 +1846,7 @@ class NodePad(NamedTuple):
 # the pads a render node kind's pane draws, by the kind its name carries
 # (`graphview.kind_of`: `cloud` for `cloud.2`)
 NODE_PADS: dict[str, tuple[NodePad, ...]] = {
-    "cloud": (NodePad(("pan.x", "pan.y"), "Pan", PAN_FLIP),),
+    "cloud": (NodePad(("position.x", "position.y"), "Position", PAN_FLIP),),
 }
 
 
@@ -1843,7 +1861,8 @@ _SHAPE_KEYS = ("form", "bright", "speed", "depth4", *(f"plane.{n}" for n in PLAN
                "frac_detail", "frac_far", "frac_near", "frac_dive", "frac_top",
                "frac_additive", "faces", "faces_opacity", "three_d", "rotate",
                *(f"rate.{n}" for n in PLANE_NAMES), *(f"phase.{n}" for n in PLANE_NAMES),
-               "reset_w", "scale", "yaw", "pitch", "position.x", "position.y", "reset",
+               "reset_w", "scale", "position.x", "position.y", "position.z", "orientation.x",
+               "orientation.y", "orientation.z", "reset",
                "face_map")
 
 
@@ -1947,11 +1966,12 @@ def _shape_spin(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     """The shape's spin: each plane's rate and phase, and the 4D spin's reset."""
     # rate multiplies dt·speed·RATE[p]; signed so a lane can spin a plane
     # backwards, and as wide as the reference's plane drive (ROT_RATE_MAX).
-    # phase is the integrated angle, folded to one turn: not a base (it moves
-    # every frame: no undo step, no dirty dot) but a modulation target — a
-    # lane adds a phase offset on top of the integrator. A loadable patch saves
-    # the pose all the same, in the shape's state (`POSE_IDS`, `ShapeState.angles`),
-    # and its load sets the turn there.
+    # phase is the plane's integrated angle, folded to one turn: not a base
+    # (it moves every frame: no undo step, no dirty dot) but a modulation
+    # target — a lane adds a phase offset on top of the integrator, a write
+    # turns the spin on that plane by the difference (`ShapeState.set_phase`).
+    # A loadable patch saves the spin's orientation all the same, in the
+    # shape's state (`ShapeState.saved_spin`), and its load sets it there.
     g = "rot"
     fold = lambda a: math.remainder(a, 2 * math.pi)   # ±π stay put, the rest folds
     for p, name in enumerate(PLANES):
@@ -1961,8 +1981,8 @@ def _shape_spin(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
                          "Route an audio lane here (routing.py) to drive the plane.")
     for p, name in enumerate(PLANES):
         r.continuous(f"{sid}.phase.{name}", f"{name} phase",
-                     (lambda p=p: fold(st.ang[p])),
-                     (lambda v, p=p: st.ang.__setitem__(p, v)),
+                     (lambda p=p: fold(st.phases[p])),
+                     (lambda v, p=p: st.set_phase(p, v)),
                      lo=-math.pi, hi=math.pi, wrap=True,
                      fmt=lambda v: f"{math.degrees(v):.0f}°", group=g, persist=False,
                      widget="knob",
@@ -1970,14 +1990,13 @@ def _shape_spin(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
 
     # the 4D spin back to its origin (the pad's right-stick click):
     # the W planes' rates to 0 through their params (a modulated rate's base
-    # too) and their angles to 0, as the shape's reset zeroes them all
-    w_planes = [(p, name) for p, name in enumerate(PLANES) if name.endswith("W")]
+    # too) and the spin's W turn undone (`ShapeState.reset_w`)
+    w_planes = [name for name in PLANES if name.endswith("W")]
 
     def reset_w():
-        for p, name in w_planes:
+        for name in w_planes:
             r[f"{sid}.rate.{name}"].set(0.0)
-            st.ang[p] = 0.0
-        st.body = None            # the pose the 3D switch folded in
+        st.reset_w()
 
     r.trigger(f"{sid}.reset_w", "Reset 4D spin", reset_w, group=g,
               tip="Stop the XW, YW and ZW planes (rate 0) and turn them back to 0°: "
@@ -2000,21 +2019,20 @@ def _shape_place(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     # in
     r.continuous(f"{sid}.scale", "Scale", *_attr(st, "zoom"), lo=0.005, hi=200.0, log=True,
                  fmt=lambda v: f"{v:.2f}×" if v >= 0.1 else f"{v:.3f}×", group=g)
-    # the scale and the position are the shape's pose (`view.Placed`, what the
-    # world places it by) — the hands stay where the performer is and
-    # only the shape grows or moves. The position is in world units, the
-    # shape's unit circumradius (y positive down). The turn and the
-    # position are declared by the one helper a point cloud's pose is
-    _turn_params(r, st, lambda k: f"{sid}.{k}", lambda w: w, g,
+    # the scale, the position and the orientation are the shape's pose
+    # (`view.Placed`, what the world places it by) — the hands stay where the
+    # performer is and only the shape grows, moves or turns. The position is
+    # in world units, the shape's unit circumradius (y positive down). The
+    # position and the turn are declared by the one helper a point cloud's
+    # pose is
+    _pose_params(r, st, lambda k: f"{sid}.{k}", lambda w: w, g,
                  "Where the shape sits in the world, in shape radii (the shape's own "
-                 "size): x right, y down. The hands do not move.", place="position",
-                 turn_widget="knob")
+                 "size): x right, y down. The hands do not move.", turn_widget="knob")
 
     def reset_view():
         st.ang = [0.0] * 6
-        st.body = None            # the pose the 3D switch folded in
-        st.yaw = st.pitch = 0.0
-        st.zoom, st.pan = 1.0, [0.0, 0.0]
+        st.orientation = [0.0, 0.0, 0.0]
+        st.zoom, st.pan, st.depth = 1.0, [0.0, 0.0], 0.0
         st.dive.reset()           # back out of a self-similar shape (fractal.py)
 
     r.trigger(f"{sid}.reset", "Reset view", reset_view, group=g,
@@ -2174,8 +2192,8 @@ def _camera_params(r: Registry, name: str, st: CameraState) -> None:
                  lo=-math.pi, hi=math.pi, wrap=True, widget="knob",
                  fmt=lambda v: f"{math.degrees(v):.0f}°", group=g,
                  tip="Where the camera stands round its target, still looking at it: 0° in "
-                     "front. Turns the camera, not the shape (the shape's own yaw is "
-                     "shape.1.yaw).")
+                     "front. Turns the camera, not the shape (the shape's own turn is "
+                     "shape.1.orientation.*).")
     r.continuous(f"{name}.pitch", f"Camera {n} pitch",
                  *_orbit_cell(st, lambda o: o.pitch, lambda o, v: setattr(o, "pitch", v)),
                  lo=-CAMERA_PITCH_MOST, hi=CAMERA_PITCH_MOST, widget="knob",
@@ -2415,7 +2433,7 @@ def _segment_param(r: Registry, name: str, st: SegmentState, pid: str,
 def _cloud_params(r: Registry, name: str, st: CloudState) -> None:
     """A point cloud's params: its look (`size` in px, `scale` — its units in
     the world's, its pose's scale —, `bright`, `colors`), its turn and place
-    (`_turn_params`: `yaw`, `pitch`, `pan.x`, `pan.y`), the shape's own set.
+    (`_pose_params`: `position.*`, `orientation.*`), the shape's own set.
     Its copies are an instancing node's (`_instances_params`)."""
     g = CLOUD_GROUP
     title = name.replace(".", " ").capitalize()
@@ -2434,7 +2452,7 @@ def _cloud_params(r: Registry, name: str, st: CloudState) -> None:
              modulatable=False,
              tip="The cloud's own colours, when its source has them; off, every point "
                  "is white.")
-    _turn_params(r, st, lambda k, n=name: f"{n}.{k}", lambda w, t=title: f"{t} {w.lower()}",
+    _pose_params(r, st, lambda k, n=name: f"{n}.{k}", lambda w, t=title: f"{t} {w.lower()}",
                  g, "Where the cloud sits in the world, in shape radii: x right, y down.")
 
 
@@ -2518,7 +2536,7 @@ NODE_PARAMS: dict[str, NodeParams] = {
     KEY_GROUP: NodeParams(KeyState, _KEY_KEYS, _key_param, sid=key_state_id),
     CLOUD_GROUP: NodeParams(CloudState, _CLOUD_KEYS, params=_cloud_params),
     COMPOSITE_GROUP: NodeParams(CompositeState, ("under_alpha",), _composite_param),
-    # DEBT: fractal-dive-is-shape-1s
+    # DEBT: deck-always-holds-shape-1
     SHAPE_KIND: NodeParams(ShapeState, _SHAPE_KEYS, params=_shape_params, always=(SHAPE,)),
     PATTERN_GROUP: NodeParams(PatternState, PATTERN_KEYS, params=_pattern_params),
     CAMERA_GROUP: NodeParams(CameraState, CAMERA_KEYS, params=_camera_params),

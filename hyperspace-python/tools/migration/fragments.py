@@ -45,6 +45,7 @@ from . import (
     instanceids,
     patternids,
     pictureids,
+    poseids,
     shapeids,
     slotids,
 )
@@ -229,7 +230,7 @@ def moved_note(src: str, dst: str, name: str, values: dict) -> str:
 
 def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None,
             moved: dict | None = None) -> dict:
-    """Fragment `doc` as a ``patch/15``, a copy; one already current as it
+    """Fragment `doc` as a ``patch/16``, a copy; one already current as it
     is, less the bitmap's ids (`loadables.bitmap_ids`). `files`: the effect specs its depths are measured against
     (`retaper.fx_files`; the shader folder's when None); `notes`, given,
     takes what the lift says (`backdrops.fragment`'s rows kept onto a host's
@@ -281,6 +282,8 @@ def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = N
     out = handmaskids.fragment(out, notes)
     # an output's picture mute
     out = pictureids.document(out, notes)
-    # an effect's first picture its slot 1, last of all
+    # an effect's first picture its slot 1
     out = slotids.document(out)
+    # a placed node's pose by its pose params, last of all
+    out = poseids.document(out)
     return {**out, "schema": SCHEMA}

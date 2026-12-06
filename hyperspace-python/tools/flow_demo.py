@@ -21,7 +21,7 @@ from PIL import Image
 
 from hyperspace import geometry as G
 from hyperspace.patterns import NAMES as PATTERN_NAMES
-from hyperspace.view import PATTERN, SHAPE, PatternState, ShapeState, ViewState
+from hyperspace.view import PATTERN, SHAPE, PatternState, ShapeState, ViewState, orientation_of
 
 MARK, CAPS = G.shape_index("Flow mark"), G.shape_index("Flow capsules")
 # what the patterns segment walks through, a second and a half each
@@ -41,7 +41,7 @@ def walk_caption(u: float) -> tuple[str, str]:
 def sway(amp: float, rate: float):
     """Turn the camera back and forth, the shape's own angles left alone."""
     def each(v, u):
-        v.yaw = amp * math.sin(2 * math.pi * rate * u)
+        v.orientation = orientation_of(amp * math.sin(2 * math.pi * rate * u), 0.0)
     return each
 
 

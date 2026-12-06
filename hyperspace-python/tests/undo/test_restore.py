@@ -146,7 +146,7 @@ def _run(r, n: int) -> None:
     for _ in range(n):
         frames(r)
         app._space(SimpleNamespace(view=r.view, world=None), r.reg)
-        shape_of(r.view).reroot(r.reg, None, DT)
+        shape_of(r.view).reroot(r.reg, None, DT, sid="shape.1")
 
 
 def test_an_undo_under_a_running_dive_keeps_the_follow_moves(tmp_path):

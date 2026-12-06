@@ -320,15 +320,14 @@ def test_a_reset_zeroes_the_pose_and_re_references():
     s, c = math.sin(math.radians(40)), math.cos(math.radians(40))
     run(reg, state, pad, 60, gyro=(50.0, -40.0, 30.0), accel=(-s, c, 0.0))
     run(reg, state, pad, 120, accel=(-s, c, 0.0))      # gravity's low-pass settles
-    reg["shape.1.yaw"].set(0.4)
-    shape_of(view).body = np.eye(4)
+    reg["shape.1.orientation.y"].set(0.4)
     assert reg["shape.1.position.x"].value > 0.5 and abs(phase(reg, "YZ")) > 0.3
     run(reg, state, pad, 1, accel=(-s, c, 0.0), hold=("S",))
     for n in totem.PLANES:
         assert phase(reg, n) == pytest.approx(0.0, abs=1e-9), n
-    for pid in ("shape.1.position.x", "shape.1.position.y", "shape.1.yaw", "shape.1.pitch"):
+    for pid in ("shape.1.position.x", "shape.1.position.y", "shape.1.orientation.y", "shape.1.orientation.x"):
         assert reg[pid].value == pytest.approx(0.0, abs=1e-9), pid
-    assert shape_of(view).body is None
+    assert np.allclose(shape_of(view).spin_matrix(), np.eye(4))
     # held where it was reset, the pad is the new level: the pan stays at 0
     run(reg, state, pad, 60, accel=(-s, c, 0.0))
     assert reg["shape.1.position.x"].value == pytest.approx(0.0, abs=1e-3)
@@ -362,17 +361,16 @@ def test_a_reset_zeroes_the_pose_and_re_references():
     # totem.reset is camera.reset and a re-reference
     def posed():
         reg, state, view = rig()
-        reg["shape.1.yaw"].set(0.4)
-        reg["shape.1.pitch"].set(-0.3)
+        reg["shape.1.orientation.y"].set(0.4)
+        reg["shape.1.orientation.x"].set(-0.3)
         reg["shape.1.scale"].set(2.5)
         reg["shape.1.position.x"].set(1.2)
         reg["shape.1.phase.XW"].set(0.9)
-        shape_of(view).body = np.eye(4)
         return reg, state, view
 
     def snap(reg, view):
         ids = [p.id for p in reg if p.group == "camera" or p.id.startswith("shape.1.phase.")]
-        return {i: reg[i].value for i in ids}, shape_of(view).body
+        return {i: reg[i].value for i in ids}, shape_of(view).spin_matrix().tolist()
 
     a_reg, a_state, a_view = posed()
     a_reg["totem.on"].set(True)
@@ -487,7 +485,7 @@ def test_the_buttons_the_totem_uses_are_held_off_that_pads_rows(node_pad):  # no
     from hyperspace.routing import HOLD_S
     reg, _, _ = rig()
     router = Router(reg, Bindings([Binding("pad:S", "shape.1.reset", "hold")]))
-    reg["shape.1.yaw"].set(0.4)
+    reg["shape.1.orientation.y"].set(0.4)
     pad = FakePad()
     pad.frame(hold=("S",))
     router.pad(pad, now=0.0)                            # the press: timing starts
@@ -495,14 +493,14 @@ def test_the_buttons_the_totem_uses_are_held_off_that_pads_rows(node_pad):  # no
     router.pad(pad, now=0.1, skip=totem.SKIP)           # the totem takes the pad mid-press
     pad.frame(hold=("S",))
     router.pad(pad, now=HOLD_S + 1.0)                   # ...and lets go, A still down
-    assert reg["shape.1.yaw"].value == pytest.approx(0.4)
+    assert reg["shape.1.orientation.y"].value == pytest.approx(0.4)
     pad.frame()
     router.pad(pad, now=HOLD_S + 1.1)                   # a fresh press holds as ever
     pad.frame(hold=("S",))
     router.pad(pad, now=HOLD_S + 1.2)
     pad.frame(hold=("S",))
     router.pad(pad, now=2 * HOLD_S + 1.3)
-    assert reg["shape.1.yaw"].value == pytest.approx(0.0)
+    assert reg["shape.1.orientation.y"].value == pytest.approx(0.0)
 
     # with the totem on, a Joy-Con's stick row is free for a route
     p = node_pad(MODELS["joycon-l"])
@@ -523,9 +521,9 @@ def test_the_buttons_the_totem_uses_are_held_off_that_pads_rows(node_pad):  # no
 
 def test_with_the_totem_on_the_stick_leaves_the_camera_and_a_pad_not_holding_it_is_heard():
     reg, _, _ = driven("stick right", totem_on=True)
-    assert reg["shape.1.yaw"].base == pytest.approx(0.0, abs=1e-9)
+    assert reg["shape.1.orientation.y"].base == pytest.approx(0.0, abs=1e-9)
     reg, _, _ = driven("stick up", totem_on=True)
-    assert reg["shape.1.pitch"].base == pytest.approx(0.0, abs=1e-9)
+    assert reg["shape.1.orientation.x"].base == pytest.approx(0.0, abs=1e-9)
 
     reg, router, pad, dev = stick_rig()
     reg["totem.on"].set(True)

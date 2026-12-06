@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/24",
+ "schema": "hyperspace.loadable/25",
  "name": "kinetic-clay",
  "note": "Grab it. Close the right fist and turn: the shape turns with your hand and stays where you leave it. Pull two hands apart to stretch it bigger. Left hand height pushes it through 4D; a left fist twisted like a throttle sets the spin. Move fast and it leaves a wake.",
  "values": {
@@ -47,8 +47,8 @@
   "cut.2.invert": true
  },
  "routes": [
-  {"source": "hand:right.room.yaw", "target": "shape.1.yaw", "op": "turn", "when": "hand:right.grab"},
-  {"source": "hand:right.room.pitch", "target": "shape.1.pitch", "op": "turn", "when": "hand:right.grab"},
+  {"source": "hand:right.room.yaw", "target": "shape.1.orientation.y", "op": "turn", "when": "hand:right.grab"},
+  {"source": "hand:right.room.pitch", "target": "shape.1.orientation.x", "op": "turn", "when": "hand:right.grab"},
   {"source": "hands:gap", "target": "shape.1.scale", "op": "push", "value": 0.065},
   {"source": "hand:left.y", "target": "shape.1.depth4", "op": "push", "value": -0.45},
   {"source": "hand:left.room.roll", "target": "shape.1.speed", "op": "turn", "value": -0.5, "when": "hand:left.grab"},

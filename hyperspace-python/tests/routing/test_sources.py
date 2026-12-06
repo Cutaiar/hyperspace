@@ -36,7 +36,7 @@ def test_the_source_grammar_parses_channels_numbers_and_performers():
     n = Binding("note:3:48", "shape.1.faces", "toggle")
     assert (n.channel, n.number) == (3, 48)
     assert n.matches("note", 3, 48) and not n.matches("note", 2, 48)
-    pw = Binding("pitch:2", "shape.1.pitch", "abs")
+    pw = Binding("pitch:2", "shape.1.orientation.x", "abs")
     assert (pw.kind, pw.channel, pw.number) == ("pitch", 2, 0) and pw.matches("pitch", 2, 99)
     assert Binding.midi_source("cc", None, 7) == "cc:*:7"
     assert Binding.midi_source("pitch", 1) == "pitch:1"

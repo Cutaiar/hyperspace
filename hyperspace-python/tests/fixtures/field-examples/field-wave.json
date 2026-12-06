@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/24",
+ "schema": "hyperspace.loadable/25",
  "name": "field-wave",
  "note": "Wave taken apart: rings from a Point (Rings) counted in waves and laid with a sine (Waveform), times the way out from the centre (a second Rings, Combine), squeezing the picture in and out like ripples in a pond (Displace, its colours parted by Split): the picture of distort-wave-ripple. The sub band pushes Amount; the right hand's height brings in the split; the left hand's height, how many rings.",
  "graph": {"frame": "wired",

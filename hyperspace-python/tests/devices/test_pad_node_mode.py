@@ -233,18 +233,18 @@ def test_node_mode_stands_the_camera_down_only_on_the_axes_it_holds(rig, tmp_pat
     # the camera yaw stops on the held axis while pitch still orbits
     point(rig, *params_for(rig.one, 1))             # LX alone
     reg = rig.one.reg
-    yaw, pitch = reg["shape.1.yaw"].base, reg["shape.1.pitch"].base
+    yaw, pitch = reg["shape.1.orientation.y"].base, reg["shape.1.orientation.x"].base
     for _ in range(5):
         step(rig, push(lx=1.0, ly=1.0))
-    assert reg["shape.1.yaw"].base == pytest.approx(yaw, abs=1e-9)
-    assert reg["shape.1.pitch"].base != pytest.approx(pitch, abs=1e-6)
+    assert reg["shape.1.orientation.y"].base == pytest.approx(yaw, abs=1e-9)
+    assert reg["shape.1.orientation.x"].base != pytest.approx(pitch, abs=1e-6)
 
     # leaving gives the stick back to the view
     rig.patch.leave_node_mode(1, "gamepad")
-    yaw = reg["shape.1.yaw"].base
+    yaw = reg["shape.1.orientation.y"].base
     for _ in range(5):
         step(rig, push(lx=1.0))
-    assert reg["shape.1.yaw"].base != pytest.approx(yaw, abs=1e-6)
+    assert reg["shape.1.orientation.y"].base != pytest.approx(yaw, abs=1e-6)
     undo.install(None)
 
     # a Joy-Con's stick reads NaN with the totem off, so a claim on it would be dead with the
@@ -256,12 +256,12 @@ def test_node_mode_stands_the_camera_down_only_on_the_axes_it_holds(rig, tmp_pat
         pid = point(p, *params_for(p.one, 1))[0]
         q = reg[pid]
         q.set_norm(0.5)
-        yaw, pitch = reg["shape.1.yaw"].base, reg["shape.1.pitch"].base
+        yaw, pitch = reg["shape.1.orientation.y"].base, reg["shape.1.orientation.x"].base
         for _ in range(4):
             step(p, push(lx=1.0, ly=1.0))
         assert q.eff_norm == pytest.approx(1.0, abs=1e-6)
-        assert reg["shape.1.yaw"].base == pytest.approx(yaw, abs=1e-9)
-        assert reg["shape.1.pitch"].base != pytest.approx(pitch, abs=1e-6)   # LY, unheld, orbits
+        assert reg["shape.1.orientation.y"].base == pytest.approx(yaw, abs=1e-9)
+        assert reg["shape.1.orientation.x"].base != pytest.approx(pitch, abs=1e-6)   # LY, unheld, orbits
         quiet = p.pad.quiet_stick(MODELS[model], reg, p.one.router)
         assert gamepad.AX_LX not in quiet and gamepad.AX_LY in quiet
         assert p.pad.quiet_stick(MODELS[model], reg) == quiet               # as the window asks

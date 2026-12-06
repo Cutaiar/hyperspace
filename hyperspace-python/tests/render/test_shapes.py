@@ -443,7 +443,10 @@ def test_a_compound_shape_turns_each_layer_at_its_own_angles():
     i = BY_NAME["Celestial tesseract"]
     g = G.geom(i)
     ang, yaw, pitch = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], 0.4, 0.25
-    px, py, pd, _ = G.shape_view(i, ang, yaw, pitch)
+    px, py, pd, _ = G.shape_view(i, G.angles_spin(ang), G.turn_matrix(yaw, pitch))
+    s = ShapeState.at(form=i, ang=ang, yaw=yaw, pitch=pitch)
+    for got, want in zip(G.shape_view(i, s.spin_matrix, s.turn()), (px, py, pd)):
+        assert np.allclose(got, want)          # the spin set by angles: each layer its own
     for a, b, j, spin in g["layers"]:
         la = [x * spin for x in G.view_angles(j, ang)]
         qx, qy, qd, _ = G.project_h(g["V"][a:b], la, yaw, pitch)
@@ -453,9 +456,9 @@ def test_a_compound_shape_turns_each_layer_at_its_own_angles():
         assert np.allclose(pd[a:b], qd)
 
 
-def test_a_shape_that_is_not_a_compound_is_drawn_as_before():
+def test_a_shape_that_is_not_a_compound_is_drawn_as_project_h():
     # shape_view on one shape is project_h at view_angles, the depth cue
-    # swapped for a 3D one: the renderer's old path, to the bit
+    # swapped for a 3D one: the parity oracle's path
     ang, yaw, pitch = [0.3, 0.1, 0.7, 0.2, 0.5, 0.9], 0.4, -0.2
     for i in (3, 18, 21, BY_NAME["Cube"]):
         V = G.geom(i)["V"]
@@ -463,8 +466,8 @@ def test_a_shape_that_is_not_a_compound_is_drawn_as_before():
         want = list(G.project_h(V, a, yaw, pitch))
         if G.is_3d(i):
             want[2] = G.view_depth(V, a, yaw, pitch)
-        for got, w in zip(G.shape_view(i, ang, yaw, pitch), want):
-            assert np.array_equal(got, w)
+        for got, w in zip(G.shape_view(i, G.angles_spin(ang), G.turn_matrix(yaw, pitch)), want):
+            assert np.allclose(got, w, rtol=1e-12, atol=1e-9)
 
 
 # ------------------------------------------------------ 4D or 3D, honestly
@@ -591,8 +594,7 @@ def test_the_provider_gives_a_fixed_shape_what_draw_shape_made(i):
     byte for byte, from the same calls."""
     s = shape_of(_turned(i))
     sf = shapeframe.frame(s, WD, HT)
-    P, w4, pd = G.shape_world(i, s.ang, s.yaw, s.pitch, d4=s.depth4,
-                              flat=s.held, body=s.body)
+    P, w4, pd = G.shape_world(i, s.spin_matrix, s.turn(), d4=s.depth4)
     g = G.geom(i)
     assert sf.g is g
     assert np.array_equal(sf.P, P) and np.array_equal(sf.w4, w4) and np.array_equal(sf.pd, pd)

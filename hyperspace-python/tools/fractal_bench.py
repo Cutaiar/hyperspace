@@ -37,7 +37,7 @@ import numpy as np
 from hyperspace import fractal
 from hyperspace.geometry import shape_index
 from hyperspace.render import Renderer
-from hyperspace.view import SHAPE, ShapeState, ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, orientation_of
 
 
 def dive(name: str, levels: int, faces: bool, additive: bool) -> ViewState:
@@ -65,7 +65,7 @@ def bench(ctx, r: Renderer, fbo, s: ViewState, w: int, h: int, frames: int) -> d
     walk_ms, build_ms, draw_ms, gpu_ms = [], [], [], []
     wk = None
     for k in range(frames + 3):           # three to warm up: compile, upload
-        s.yaw = 0.45 + 0.002 * k          # a turn a frame, as a live view has
+        s.orientation = orientation_of(0.45 + 0.002 * k, 0.3)          # a turn a frame, as a live view has
         t0 = time.perf_counter()
         wk = fractal.walk(spec, s, w, h)
         t1 = time.perf_counter()

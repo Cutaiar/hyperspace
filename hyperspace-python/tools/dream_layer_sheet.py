@@ -29,7 +29,7 @@ from pathlib import Path
 
 import numpy as np
 
-from hyperspace.view import PATTERN, SHAPE, PatternState, ShapeState
+from hyperspace.view import PATTERN, SHAPE, PatternState, ShapeState, orientation_of
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -65,7 +65,7 @@ def rendered(res: int):
     r.wiring = wired_wiring(OldWiring())
     s = ViewState(nodes={PATTERN: PatternState(mode=2), SHAPE: ShapeState(form=10, faces=True, bright=1.3, speed=3.0)})
     s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
-    s.yaw, s.pitch = 0.4, 0.25
+    s.orientation = orientation_of(0.4, 0.25)
     for k in range(30):
         s.integrate(1 / 60)
         s.seed_phases(k / 60)  # K3: the field's and media path's phases at the pinned clock
