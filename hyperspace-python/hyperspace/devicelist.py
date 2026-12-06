@@ -252,6 +252,7 @@ class _Seen:
     moved: list[tuple[str, dict]] = field(default_factory=list)
     differs: list[str] = field(default_factory=list)
     applied: list[tuple[str, dict | None]] = field(default_factory=list)   # the job's edits
+    adopts: list[tuple[str, dict]] = field(default_factory=list)    # the job's waiting entries
     fought: list[str] = field(default_factory=list)     # roles whose edit changed the file's list
 
 
@@ -326,6 +327,7 @@ def _cycle(path: Path, root: Path, job: _Job, tmp_name: str) -> _Seen:
         merged, moved, differs = _union(doc if doc is not None else job.fallback, job.waiting,
                                         job.edits)
         seen = _Seen(state, merged=merged, moved=moved, differs=differs, applied=list(job.edits))
+        seen.adopts = [(r, dict(e)) for r, e, _ in job.waiting]
         if doc is not None:
             seen.fought = [r for r, f in job.edits if _edited(doc, [(r, f)]) != doc]
         size = -1
@@ -529,6 +531,9 @@ class DeviceList:
         """The edits still held: one that has been put back `EDIT_FIGHTS` times is dropped."""
         for role in [r for r, e in self.edits.items() if e.fights >= EDIT_FIGHTS]:
             del self.edits[role]
+            w = self.waiting.get(role)
+            if w is not None and w.until is not None:
+                del self.waiting[role]      # (held no more: the file's entry stands)
         return [(r, copy.deepcopy(e.fields)) for r, e in self.edits.items()]
 
     def _give(self) -> None:
@@ -600,7 +605,7 @@ class DeviceList:
             until = now + HOLD_S
             written = {str(e.get("role", "")) for e in r.merged}
             for role, w in self.waiting.items():
-                if w.until is None and role in written:
+                if w.until is None and role in written and (role, w.entry) in r.adopts:
                     w.until = until
             for role, e in self.edits.items():
                 if (role, e.fields) not in r.applied:
@@ -769,6 +774,7 @@ class DeviceList:
         w = self.waiting.get(role)
         if w is not None:
             w.entry = {**w.entry, **fields}
+            w.until = None                  # (the file doesn't say it yet)
         before = self.edits.get(role)
         if before is None or before.fields is not None:     # (a pending remove stays one)
             sofar = (before.fields if before is not None else None) or {}

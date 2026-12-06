@@ -354,3 +354,20 @@ def test_a_removed_controller_does_not_leave_its_off_for_the_next(macs):  # noqa
     a.remove(role)
     assert a.adopt(EDGE) == role
     assert a.is_on(role)
+
+
+def test_an_update_made_while_an_adopt_is_being_written_is_written_after(macs):  # noqa: F811
+    root, ha, hb = macs
+    a, b, _ = two(root, ha, hb)
+    role = a.adopt(EDGE)
+    settle(a, b)
+    a.remove(role)
+    settle(a, b)
+    a._asked = True                         # (no cycle of its own: the test runs one by hand)
+    assert a.adopt(EDGE) == role
+    stale = devicelist._cycle(a.path, a.root, a._job(), "stale.tmp")
+    assert a.update(role, name="fresh")
+    a._landed(stale)
+    settle(a, b)
+    for got in (a.raw, b.raw, on_disk(root)):
+        assert entry(got, role).get("name") == "fresh"
