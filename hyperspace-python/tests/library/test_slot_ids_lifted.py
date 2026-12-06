@@ -53,7 +53,7 @@ def _twenty_three() -> dict:
 def test_a_loadable_twenty_three_names_every_picture_by_its_slot():
     doc = _twenty_three()
     out = loadables.migrate(copy.deepcopy(doc)).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/25"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
     pairs = [(w["from"], w["to"]) for w in out["graph"]["wires"]]
     assert {("scene", "acid.1.slot.1.image"), ("scene", "acid.1.slot.1.aux"),
             ("wave.1.slot.1", "acid.1.slot.2.image"), ("acid.1.slot.1", "output.all.image"),

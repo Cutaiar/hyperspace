@@ -13,8 +13,8 @@ from hyperspace.field import NAMES
 def script(d, panel):
     reg = panel.reg
     reg["shape.1.scale"].set_value(1.0)          # a known placement, whatever the home opened on
-    reg["shape.1.yaw"].set_value(0.45)
-    reg["shape.1.pitch"].set_value(0.3)
+    reg["shape.1.orientation.y"].set_value(0.45)
+    reg["shape.1.orientation.x"].set_value(0.3)
     e = ui_graph.render_edit(panel)                 # the node between the shape and its scene
     print("add:", e.add_node("instances"), e.added)
     print("unwire:", e.unwire("rout:shape.1", "rin:scene/geometry"))

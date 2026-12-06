@@ -640,7 +640,7 @@ def test_a_saved_patch_carries_the_turn_row_and_the_turned_camera(deck, tmp_path
     Run(deck, tmp_path, script, steps=deck.undo)
     path = deck.loaded_patch.save_as("ORBIT")
     doc = json.loads(path.read_text())
-    assert doc["schema"].endswith("/25")                  # the newest schema
+    assert doc["schema"].endswith("/26")                  # the newest schema
     assert doc["values"]["shape.1.orientation.y"] == pytest.approx(math.radians(30.0), abs=0.01)
     assert {"source": YAW, "target": "shape.1.orientation.y", "op": TURN_OP, "when": GRAB}.items() <= next(
         r for r in doc["routes"] if r["target"] == "shape.1.orientation.y").items()

@@ -46,7 +46,7 @@ def test_a_twenty_one_wires_the_chosen_camera_and_drops_what_drove_the_choice():
     doc = _twenty_one()
     got = loadables.migrate(copy.deepcopy(doc))
     out = got.doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/25"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
     # 1, "the scene", was camera.1: a wire; 0, the hands layer, is none
     wires = out["graph"]["wires"]
     assert {"from": "camera.1", "to": "handmask.1.camera"} in wires

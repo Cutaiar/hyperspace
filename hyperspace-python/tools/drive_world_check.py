@@ -37,7 +37,7 @@ BASE = {
     **STILL, "shape.1.rotate": False, "shape.1.form": 3,           # the tesseract, standing still
     "shape.1.lines": True, "shape.1.points": True, "shape.1.faces": False, "shape.1.bright": 1.4,
     "shape.1.depth4": 2.6,
-    "shape.1.scale": 1.0, "shape.1.yaw": 0.5, "shape.1.pitch": 0.35,
+    "shape.1.scale": 1.0, "shape.1.orientation.y": 0.5, "shape.1.orientation.x": 0.35,
     "shape.1.position.x": 0.0, "shape.1.position.y": 0.0,
     "hands.1.on": True, "hands.1.alpha": 1.0, "hands.1.guide": 1, "hands.1.style": 0,
     "dream.on": False,

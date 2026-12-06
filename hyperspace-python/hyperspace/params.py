@@ -75,8 +75,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, NamedTuple
 
+from . import fractal, groupwords, patterns, tapers, undo, writes
 from . import ghost as ghosts
-from . import groupwords, patterns, tapers, undo, writes
 from .analyzer import CURVES, F_HI, F_LO, Q_HI, Q_LO
 from .bands import CEIL, NORMS, SHAPERS
 from .fx import FACE_MAPS, FxState
@@ -1966,8 +1966,8 @@ def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
 
     def to_the_top() -> None:
         # (as Reset view's scale and position, the turn left alone)
+        fractal.leave(st)         # the dive's own place and turn go with it
         st.zoom, st.pan = 1.0, [0.0, 0.0]
-        st.dive.reset()
 
     r.trigger(f"{sid}.frac_top", "To the top", to_the_top, group=g,
               tip="A fractal only. Out of every cell at once: the whole shape, centred, "
@@ -2061,10 +2061,10 @@ def _shape_place(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
                  "size): x right, y down. The hands do not move.", turn_widget="knob")
 
     def reset_view():
+        fractal.leave(st)         # back out of a self-similar shape (fractal.py)
         st.ang = [0.0] * 6
         st.orientation = [0.0, 0.0, 0.0]
         st.zoom, st.pan, st.depth = 1.0, [0.0, 0.0], 0.0
-        st.dive.reset()           # back out of a self-similar shape (fractal.py)
 
     r.trigger(f"{sid}.reset", "Reset view", reset_view, group=g,
               tip="Reset rotation phases, orbit, zoom and pan.")

@@ -115,7 +115,9 @@ def _dive_somewhere(rig, name="Sierpinski tetrahedron"):
         shape_of(view).zoom *= 1.12
         app._space(SimpleNamespace(view=view, world=None), None)
         fractal.step(shape_of(view), reg, shapeframe.drawn_offset(shape_of(view)), sid="shape.1")
-    shape_of(view).dive.turn = W.rot3(W.qexp([0.1, 0.3, -0.2]))
+    for axis, v in zip("xyz", (0.1, 0.3, -0.2), strict=True):
+        reg[f"shape.1.orientation.{axis}"].set(v)
+    shape_of(view).dive_turn = W.rot3(W.qexp([0.2, -0.1, 0.05]))
     shape_of(view).dive.shift = np.array([0.1, -0.05, 0.2])
     assert shape_of(view).dive.inside and len(shape_of(view).dive.path) >= 4
 
@@ -139,7 +141,7 @@ def _view(name: str, spin: bool = False, **kw) -> ShapeState:
 
 
 def _p(s) -> np.ndarray:
-    return np.array([s.pan[0], -s.pan[1], s.dive.z, s.dive.w])
+    return fractal.place(s)
 
 
 def _frame(s, dt: float) -> None:
@@ -256,7 +258,9 @@ def test_a_dive_round_trips_through_a_loadable_patch(tmp_path, case):
     if case == "saved inside":
         _dive_somewhere(rig)
         d = shape_of(rig.view).dive
-        kept = (list(d.path), d.z, d.w, d.turn.copy(), d.shift.copy())
+        s = shape_of(rig.view)
+        kept = (list(d.path), s.depth, float(s.pose.position[3]), list(s.orientation),
+                d.shift.copy(), s.dive_turn.copy())
         zoom, pan = shape_of(rig.view).zoom, list(shape_of(rig.view).pan)
         path = rig.loaded_patch.save_as("Deep")
         doc = json.loads(path.read_text())
@@ -266,8 +270,11 @@ def test_a_dive_round_trips_through_a_loadable_patch(tmp_path, case):
         assert not shape_of(rig.view).dive.inside
         rig.loaded_patch.load("Deep")
         d = shape_of(rig.view).dive
-        assert d.inside and d.path == kept[0] and (d.z, d.w) == kept[1:3]
-        assert np.allclose(d.turn, kept[3]) and np.allclose(d.shift, kept[4])
+        s = shape_of(rig.view)
+        assert d.inside and d.path == kept[0]
+        assert (s.depth, float(s.pose.position[3])) == pytest.approx(kept[1:3])
+        assert np.allclose(s.orientation, kept[3]) and np.allclose(d.shift, kept[4])
+        assert np.allclose(s.dive_turn, kept[5])
         assert shape_of(rig.view).zoom == pytest.approx(zoom) and shape_of(rig.view).pan == pytest.approx(pan)
     elif case == "made off air":
         reg, view = rig.reg, rig.view
@@ -293,7 +300,7 @@ def test_a_dive_round_trips_through_a_loadable_patch(tmp_path, case):
                                      "shape.1.scale": 1.2})
         rig.loaded_patch.load("Old")
         d = shape_of(rig.view).dive
-        assert not d.inside and d.path == [] and np.allclose(d.turn, np.eye(3))
+        assert not d.inside and d.path == [] and shape_of(rig.view).pose.position[3] == 0.0
 
 
 def test_a_dive_saved_under_a_route_holding_another_fractal_comes_back(tmp_path):
@@ -482,14 +489,12 @@ BAD_DIVES = [
     ("another shape's path", _TETRA, {"shape": "Menger sponge", "path": [0, 1]}),
     ("no cell 9", _TETRA, {"shape": _TETRA, "path": [0, 9]}),
     ("a path too long", _TETRA, {"shape": _TETRA, "path": [0] * 5000}),
-    ("a depth not finite", _TETRA, {"shape": _TETRA, "path": [0], "z": "nan"}),
-    ("a turn that is no rotation", _TETRA,
-     {"shape": _TETRA, "path": [0], "turn": [2, 0, 0, 0, 1, 0, 0, 0, 1]}),
+    ("a w not finite", _TETRA, {"shape": _TETRA, "path": [0], "w": "nan"}),
     ("json's Infinity in the path", _TETRA, {"shape": _TETRA, "path": [float("inf")]}),
     ("a path that is not a list", _TETRA, {"shape": _TETRA, "path": "0123"}),
     ("a path of bools", _TETRA, {"shape": _TETRA, "path": [True, 1]}),
     ("a path of fractions", _TETRA, {"shape": _TETRA, "path": [1.5]}),
-    ("a depth that is a bool", _TETRA, {"shape": _TETRA, "path": [0], "z": True}),
+    ("a w that is a bool", _TETRA, {"shape": _TETRA, "path": [0], "w": True}),
     ("a w past any dive", _TETRA, {"shape": _TETRA, "path": [0], "w": 1e300}),
     ("a shift of two numbers", _TETRA, {"shape": _TETRA, "path": [0], "shift": [0, 0]}),
     ("a dive that is a string", _TETRA, "not a dive"),
@@ -691,11 +696,11 @@ def test_inside_a_4d_fractal_the_flight_travels_through_its_space():
     h = _host("Sierpinski 5-cell", zoom=3.0)
     _world_frame(h)
     assert shape_of(h.view).dive.inside
-    d0 = (shape_of(h.view).dive.z, shape_of(h.view).pan[0])
+    d0 = (shape_of(h.view).depth, shape_of(h.view).pan[0])
     h.world.objects["shape.1"].offset = W.Pose.turn3(W.qexp([0.0, 0.0, 0.0]), (0.2, 0.0, 0.1))
     app._fly(h, None)
     assert shape_of(h.view).pan[0] == pytest.approx(d0[1] + 0.2)
-    assert shape_of(h.view).dive.z == pytest.approx(d0[0] + 0.1)
+    assert shape_of(h.view).depth == pytest.approx(d0[0] + 0.1)
 
 
 def test_inside_the_grip_keeps_no_box_and_no_shaped_inertia():

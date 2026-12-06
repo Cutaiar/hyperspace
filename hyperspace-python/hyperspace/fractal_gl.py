@@ -37,7 +37,7 @@ uniform mat4 u_turn;     // the view's turn of the shape: x (a row) lands at x Â
 uniform vec4 u_view;     // zoom, d4 (the 4D eye), the world origin's depth before the camera, w_gone
 uniform vec3 u_eye_at;   // where the camera stands (the walk's `eye_at`)
 uniform vec3 u_wfade;    // w_near, w_far, w_lost (fractal.W_*)
-uniform vec2 u_pan;      // the walk's p.xy: shape.1.position, y up
+uniform vec3 u_pan;      // the walk's p.xyz: the shape's position, y up
 uniform vec2 u_clamp;    // the cue's ends, (âˆ’far, top)
 uniform mat4 u_off;      // the world's offset on the shape (identity: none)
 uniform vec4 u_inst;     // this copy: centre (xy, the shape's frame), scale (z), alpha (w)
@@ -49,10 +49,10 @@ void frac_place(vec4 x, vec4 centre, float R, out vec3 P, out float w4, out floa
     float rho = d4 - Q.w;
     w4 = max(rho, w_gone);
     vec3 world = Q.xyz * (d4 / w4);
-    P = vec3(world.xy - u_pan, world.z) / zoom;
+    P = (world - u_pan) / zoom;
     along = smoothstep(0.0, 1.0, (rho - w_gone) / (u_wfade.x - w_gone))
           * smoothstep(0.0, 1.0, (u_wfade.z - rho) / (u_wfade.z - u_wfade.y));
-    vec3 wd = zoom * (u_off * vec4(P, 1.0)).xyz + vec3(u_pan, 0.0);
+    vec3 wd = zoom * (u_off * vec4(P, 1.0)).xyz + u_pan;
     float range_ = length(wd - u_eye_at);
     pd = clamp(-log2(max(range_, 1e-9) / dist), u_clamp.x, u_clamp.y);
 }
@@ -278,7 +278,7 @@ def view_uniforms(prog: moderngl.Program, wk: fractal.Walk, near: float, span: f
     put(prog, "u_view", (float(wk.zoom), float(wk.d4), float(wk.dist), float(wk.w_gone)))
     put(prog, "u_wfade", (float(wk.w_near), float(wk.w_far), float(wk.w_lost)))
     put(prog, "u_eye_at", tuple(float(x) for x in wk.eye_at))
-    put(prog, "u_pan", (float(wk.p[0]), float(wk.p[1])))
+    put(prog, "u_pan", (float(wk.p[0]), float(wk.p[1]), float(wk.p[2])))
     put(prog, "u_clamp", (float(-wk.far), float(wk.top)))
     off = np.eye(4) if wk.off is None else wk.off
     put(prog, "u_off", np.ascontiguousarray(np.asarray(off).T, dtype="f4").tobytes())

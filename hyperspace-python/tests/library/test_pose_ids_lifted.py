@@ -75,7 +75,7 @@ def _twenty_four() -> dict:
 def test_a_loadable_twenty_four_names_the_pose_by_its_params_and_saves_the_spin():
     doc = _twenty_four()
     out = loadables.migrate(copy.deepcopy(doc)).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/25"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
     v = out["values"]
     assert [k for k in v if k.startswith("shape.1.")] == [
         "shape.1.scale", "shape.1.orientation.x", "shape.1.orientation.y",

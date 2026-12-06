@@ -60,7 +60,7 @@ def test_a_loadable_patch_lifts_to_today_with_its_routes_on_the_analyzer_device(
                                {"from": "shape.1", "to": "scene.geometry"},
                                {"from": "scene", "to": "output.all.image"}]}}
     out = loadables.migrate(doc).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/25"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
     assert [(r["source"], r.get("scale")) for r in out["routes"]] == [
         ("lane@analyzer:0", "band.analyzer.gain"), ("hand:right.y", None)]
     assert out["modifiers"][0]["in"] == ["lane@analyzer:2", "lfo:0"]

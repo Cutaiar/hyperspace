@@ -52,7 +52,7 @@ def _wires(sec: dict) -> list[tuple[str, str]]:
 
 def test_a_twenty_whose_copies_were_not_one_gets_an_instancing_node_before_every_scene():
     out = loadables.migrate(_twenty(COPIES)).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/25"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
     sec = out["graph"]
     assert sec["nodes"][-1] == {"kind": "instances"}
     assert _wires(sec) == [
