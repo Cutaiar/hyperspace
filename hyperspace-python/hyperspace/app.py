@@ -336,9 +336,10 @@ class Front:
         return asked
 
     def restore(self) -> None:
-        if self.installed:
+        sig = FRONT_SIGNAL
+        if self.installed and sig is not None:
             self.installed = False
-            _quiet(lambda: signal.signal(FRONT_SIGNAL, self.before))
+            _quiet(lambda: signal.signal(sig, self.before))
 
 
 def _restore_quit_signals(quitting: Quit) -> None:
