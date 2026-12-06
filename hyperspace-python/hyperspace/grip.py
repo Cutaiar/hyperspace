@@ -96,15 +96,27 @@ def shape_clutch_of(state: GripState) -> str:
     return state.shape_clutch.strip() or state.default_shape_clutch
 
 
+HELD_KINDS = ("shape", "cloud", "hands")   # what a grip may hold: geometry, never a camera
+
+
+def holds(world, oid: str) -> bool:
+    """May the grip hold `oid`: a geometry node's object in `world`? A
+    camera is moved by its orbit, which writes its node's own pose, so a
+    grip on one would hold a pose nothing draws: refused, as a target not in
+    the world is."""
+    return worlds.kind_of(oid) in HELD_KINDS and oid in world
+
+
 def apply(world, state: GripState, closed: Callable[[str], bool]) -> None:
     """Once a frame before `World.frame`: the target's body and joint as the
     params say, and the two clutches. Off: neither — the offset springs home
     and stays there. A change of hand lets go (a new joint); a change of
-    target sends the old one home. A target not in the world holds nothing."""
+    target sends the old one home. A target not in the world, or a camera
+    (`holds`), holds nothing."""
     for oid in [o for o in world.joints if o != state.target]:
         _off(world, oid)                 # whatever the grip held before goes home
     shape = state.target
-    if shape not in world:
+    if not holds(world, shape):
         return
     key = (id(state), state.fresh, shape)
     fresh = world.grip_key != key        # a look loaded, the grip toggled, a deck switch
@@ -184,7 +196,7 @@ def lanes(world, state: GripState) -> list[float] | None:
     in the world and its angular speed, 0–1 of `SPEED_FULL` / `SPIN_FULL` —
     the target's, not the hand's, so they read on after a throw."""
     shape = state.target
-    if not state.on or shape not in world:
+    if not state.on or not holds(world, shape):
         return None
     b, j = world.bodies.get(shape), world.joints.get(shape)
     if b is None or j is None:

@@ -54,6 +54,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -2208,11 +2209,14 @@ def palms_in_world(src, mirror: bool = False) -> dict:
 
 PLACED_KINDS = ("shape", "cloud", "camera")   # placed at their state's own `pose`
 HANDS_KIND = "hands"                         # placed at the tracker's calibration
+# a node id itself, `<kind>.<n>`: never a setting stored beneath one (`hands.1.layer.key`)
+PLACED_ID = re.compile(rf"(?:{'|'.join((*PLACED_KINDS, HANDS_KIND))})\.[1-9][0-9]*")
 
 
 def placements(view, src=None, mirror: bool = False) -> dict:
     """Node id → its pose, for every node of `view`'s store placed in the
-    world (`world.World.sync`): each geometry node and camera, chosen by the
+    world (`world.World.sync`): each geometry node and camera, its id a node id
+    (`PLACED_ID`: never a setting stored beneath one), chosen by the
     kind its id names (`world.kind_of`), never by its state's class, so a
     state a hot reload has or has not re-classed is placed alike. A shape's,
     a point cloud's and a camera's pose is its state's `pose`, a hands
@@ -2222,6 +2226,8 @@ def placements(view, src=None, mirror: bool = False) -> dict:
     hands = None
     out: dict = {}
     for nid, st in getattr(view, "nodes", {}).items():
+        if not PLACED_ID.fullmatch(nid):
+            continue
         kind = worlds.kind_of(nid)
         if kind in PLACED_KINDS:
             pose = getattr(st, "pose", None)

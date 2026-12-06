@@ -151,3 +151,35 @@ def test_a_world_offset_on_a_cloud_moves_where_it_draws(monkeypatch):
     centre = np.array([0.5, 0.0, 0.0, 1.0])
     moved = np.array([0.5, 0.3, 0.0, 1.0])                           # 1 unit × its 0.3 scale up
     assert np.allclose(vp1 @ centre, vp0 @ moved)
+
+
+def test_only_a_node_id_is_placed_never_a_setting_stored_beneath_one():
+    from hyperspace.ghost import GhostState
+
+    keyed = NS(pose=W.Pose())                     # a keyed setting's state, whatever it holds
+    view = ViewState(nodes={"shape.1": ShapeState(), "hands.1": GhostState(),
+                            "hands.1.layer.key": keyed, "hands.1.guide": keyed,
+                            "cloud.2.key": keyed, "shape.1.key": keyed})
+    assert set(app.placements(view)) == {"shape.1", "hands.1"}
+    w = W.World.default()
+    w.sync(app.placements(view))
+    assert set(w.objects) == {"shape.1", "hands.1", "hand.left", "hand.right"}
+
+
+def test_a_camera_is_no_movers_target():
+    """A camera is placed in the world, but its orbit moves it: the grip
+    makes no body, joint or lane for one, and the poi writes nothing."""
+    w = W.World.default()
+    w.sync({"camera.1": W.Pose(), "shape.1": W.Pose()})
+    st = R.GripState(on=True, target="camera.1")
+    R.apply(w, st, lambda a: True)
+    assert "camera.1" not in w.joints and "camera.1" not in w.bodies
+    assert R.lanes(w, st) is None
+    st.target = "shape.1"
+    R.apply(w, st, lambda a: True)
+    assert "shape.1" in w.joints and R.holds(w, "cloud.1") is False
+    reg = _reg("shape.1")
+    p = poi.PoiState(on=True, target="camera.1")
+    p.ball = [0.5, -1.0, poi.HANDLE]
+    poi._write(p, reg)
+    assert all(q.base in (0.0, 1.0) for q in reg.values())
