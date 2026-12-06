@@ -2102,7 +2102,7 @@ shapes, append-only. Three fields say what each one is:
   or a 3D shape, not a polytope**. The Clifford torus (shape 18) has
   cells 0 and is a native 4D surface; shapes 19–26 are surfaces built
   from trig equations, each with explicit face cycles (`"F"`).
-- `Shape.dims` says, honestly, whether it is 4D or 3D (plan 28): 4 —
+- `Form.dims` says, honestly, whether it is 4D or 3D (plan 28): 4 —
   real w-extent, shapes 1–18, the 4-polytopes from plan 22's
   shortlist, the Hopf fibration and the Celestial tesseract compound shape; 3 — a 3D shape at w = 0, shapes 19–26 and the rest
   of the catalog. Nothing is invented for a w a shape does not have.

@@ -58,11 +58,11 @@ not mean 3D: the Clifford torus (18) is a surface native to 4D. Shapes
 19–26 are surfaces from trig equations, each built with its own face
 cycles.
 
-**4D or 3D** (`Shape.dims`, 4 or 3; any other value raises — plan 28,
+**4D or 3D** (`Form.dims`, 4 or 3; any other value raises — plan 28,
 which replaced plan 22's lifts and masks). A shape says honestly what it
 is:
 
-| `Shape.dims` | Means | Shapes |
+| `Form.dims` | Means | Shapes |
 |---|---|---|
 | 4 | real w-extent: a 4-polytope or a 4D surface. Every plane turns it, the W planes through w | 1–18, Hopf fibration, Celestial tesseract |
 | 3 | a 3D shape at w = 0, nothing invented for a w it does not have. XY, XZ and YZ turn it; XW, YW and ZW — and whatever drives them — do nothing to it | Heart … Klein bottle, and the rest of the catalog |
