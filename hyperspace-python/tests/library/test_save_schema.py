@@ -15,7 +15,7 @@ from hyperspace.library import LibraryError
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "merge-31-32"
 V2, V3, V4 = "hyperspace.preset/2", "hyperspace.preset/3", "hyperspace.preset/4"
-V6 = "hyperspace.loadable/13"
+V6 = "hyperspace.loadable/22"
 CLIP = "shared:loops/tunnel.mp4"
 
 
@@ -25,9 +25,9 @@ def app(tmp_path):
     return make_app(tmp_path)
 
 
-def _backdrop(app, c: str | None) -> None:
-    """Channel `c` under the scene (None: none) as the GRAPH page lands it
-    (the wire `media.<c> → backdrop.image`)."""
+def _under_scene(app, c: str | None) -> None:
+    """Channel `c` under the scene (None: none) as the GRAPH page lands an
+    old section's backdrop channel: a composite's `under`."""
     from hyperspace import graph as G
 
     gs = app.loaded_patch.graph
@@ -38,15 +38,16 @@ def _backdrop(app, c: str | None) -> None:
                      {"from": f"media.{c}", "to": "backdrop.image"}]}
     # a GRAPH landing is a wired frame
     from tools.migration import graphmigrate as M
-    section = M.wired_section(M.renamed(old), G.read_graph(old))
+    from tools.migration import oldsection as O
+    section = M.wired_section(M.renamed(old), O.read(old))
     gs.land(G.read_graph(section), section)
 
 
-def _backdrop_of(app) -> str | None:
+def _under_scene_of(app) -> str | None:
     from hyperspace import graph as G
 
     spec = app.loaded_patch.graph.spec
-    return G.channel_into(spec.all_wires(), "backdrop.image") if spec is not None else None
+    return G.channel_into(spec.all_wires(), "composite.1.under") if spec is not None else None
 
 
 def _pattern_and_bin(app) -> None:
@@ -54,13 +55,13 @@ def _pattern_and_bin(app) -> None:
     reg["seq.1.1"].set(True)
     reg["seq.3.5"].set(True)
     reg["env.1.attack"].set(0.4)
-    _backdrop(app, "a")                 # (its wire gives the patch channel a)
+    _under_scene(app, "a")                 # (its wire gives the patch channel a)
     reg.media.assign("a", 0, CLIP)
 
 
 def test_the_app_reads_one_schema_and_the_tool_every_older_one():
-    assert loadable.VERSIONS == (13,) and loadable.SAVE_SCHEMA == V6
-    assert all(schema.is_old(v) for v in (V2, V3, V4, "hyperspace.loadable/12"))
+    assert loadable.VERSIONS == (22,) and loadable.SAVE_SCHEMA == V6
+    assert all(schema.is_old(v) for v in (V2, V3, V4, "hyperspace.loadable/12", "hyperspace.loadable/13"))
     assert not schema.is_old(V6) and not schema.is_old("hyperspace.preset/1")
 
 
@@ -84,11 +85,11 @@ def test_a_pattern_and_a_bin_save_as_6_and_round_trip(app):
     reg["seq.3.5"].set(False)
     reg["env.1.attack"].set(0.01)
     reg.media.assign("a", 0, None)
-    _backdrop(app, None)
+    _under_scene(app, None)
     assert app.loaded_patch.load("both") == []
     assert reg["seq.1.1"].value is True and reg["seq.3.5"].value is True
     assert reg["env.1.attack"].value == pytest.approx(0.4)
-    assert _backdrop_of(app) == "a"
+    assert _under_scene_of(app) == "a"
     assert reg.media.channels["a"].bin[0] == CLIP
     # and stable through a load (once a load has read the file's integers
     # back as floats, as every loadable patch does)
@@ -128,26 +129,32 @@ def test_what_each_branch_wrote_loads_and_saves_as_6(app, tmp_path):
     doc = json.loads((FIXTURES / "media-free.json").read_text())
     assert doc["schema"] == V2
     assert r.loaded_patch.load_doc(lifted(doc)) == []
-    assert r.reg["view.bright"].value == pytest.approx(1.5)
+    assert r.reg["shape.1.bright"].value == pytest.approx(1.5)
     out = r.loaded_patch.document("plain")
-    assert out["schema"] == V6 and out["values"]["view.bright"] == pytest.approx(1.5)
+    assert out["schema"] == V6 and out["values"]["shape.1.bright"] == pytest.approx(1.5)
 
 
 def test_a_media_value_is_saved_wherever_it_stands(app):
     """A media value is written whatever it is — at the group's default
     module's value or at the build default — so a reload lands it rather
     than the module's."""
+    from hyperspace import graph as G
+
     reg, lib = app.reg, app.lib
-    build = reg["view.media_alpha"].value
-    reg["view.media_alpha"].set(0.5)
-    lib.save_as("view", "default")                 # the view group's default module
-    assert lib.defaults("view")["view.media_alpha"] == pytest.approx(0.5)
+    spec = G.read_graph({"frame": "wired", "wires": [
+        {"from": "shape.1", "to": "scene.geometry"}, {"from": "pattern.1", "to": "shape.1.faces"},
+        {"from": "scene", "to": "output.all.image"}]})
+    app.loaded_patch.graph.land(spec, spec.to_json())     # the faces pattern, its params
+    build = reg["pattern.1.media_alpha"].value
+    reg["pattern.1.media_alpha"].set(0.5)
+    lib.save_as("pattern", "default")              # the pattern group's default module
+    assert lib.defaults("pattern")["pattern.1.media_alpha"] == pytest.approx(0.5)
     doc = app.loaded_patch.document("x")
-    assert doc["schema"] == V6 and doc["values"]["view.media_alpha"] == pytest.approx(0.5)
-    reg["view.media_alpha"].set(build)
+    assert doc["schema"] == V6 and doc["values"]["pattern.1.media_alpha"] == pytest.approx(0.5)
+    reg["pattern.1.media_alpha"].set(build)
     doc = app.loaded_patch.document("x")
-    assert doc["schema"] == V6 and doc["values"]["view.media_alpha"] == build
+    assert doc["schema"] == V6 and doc["values"]["pattern.1.media_alpha"] == build
     app.loaded_patch.save_as("x")
-    reg["view.media_alpha"].set(0.5)
+    reg["pattern.1.media_alpha"].set(0.5)
     assert app.loaded_patch.load("x") == []
-    assert reg["view.media_alpha"].value == build
+    assert reg["pattern.1.media_alpha"].value == build

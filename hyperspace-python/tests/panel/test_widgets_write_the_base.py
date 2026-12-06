@@ -8,22 +8,24 @@ import math
 
 import pytest
 from imgui_bundle import imgui
+from support.faces_view import copies_of
 from support.pad_learn import ScriptedPad
-from support.ui_shell import build_rig, frame
+from support.ui_shell import INSTANCES_BODY, SHAPE_BODY, build_rig, frame, with_instances
 from ui_driver import Driver
 
-from hyperspace import tapers, ui, ui_kit, ui_patterns, ui_routing
+from hyperspace import tapers, ui, ui_kit, ui_pattern, ui_routing
 from hyperspace.bands import CEIL
 from hyperspace.field import NAMES
 from hyperspace.params import Kind
 from hyperspace.routing import Binding, Bindings, Router
 from panel._1 import (
     SLIDERS,
+    TALL,
     faces_page,
     hold,
     rows,
+    shape_pane,
     strip,
-    view_pane,
 )
 
 # ---- a modulated widget draws its base and a ghost ----
@@ -32,18 +34,18 @@ from panel._1 import (
 def _fader_toggle_and_enum(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         panel, reg = r.panel, r.reg
-        frame(panel, "view")
+        frame(panel, SHAPE_BODY)
         assert panel.ghosts == 0
-        bright = reg["view.bright"]
+        bright = reg["shape.1.bright"]
         base = bright.base
         # a fader, a toggle (corner tick) and an enum (corner tick), one frame
-        hold(reg, {"view.bright": 0.2, "view.faces": 1.0, "view.shape": 0.3})
+        hold(reg, {"shape.1.bright": 0.2, "shape.1.faces": 1.0, "shape.1.form": 0.3})
         assert bright.modulated and bright.base == base and bright.value != base
         frame(panel)
         assert panel.ghosts == 3
         # the readout shows base -> effective
         assert panel._eff_text(bright) == bright.fmt(bright.value)
-        assert panel._eff_text(reg["view.faces"]) == "on"
+        assert panel._eff_text(reg["shape.1.faces"]) == "on"
         # the frame nothing holds, the base comes back and the ghosts go
         reg.apply()
         frame(panel)
@@ -51,8 +53,8 @@ def _fader_toggle_and_enum(tmp_path, monkeypatch):
 
 
 def _compact_slider(tmp_path, monkeypatch):
-    with strip(tmp_path, monkeypatch, "acid") as (r, _d, _st):
-        hold(r.reg, {"fx.acid.speed": 0.1})   # a _row on an effect's strip
+    with strip(tmp_path, monkeypatch, "acid.1") as (r, _d, _st):
+        hold(r.reg, {"acid.1.speed": 0.1})   # a _row on an effect's strip
         frame(r.panel)
         assert r.panel.ghosts == 1
 
@@ -60,8 +62,8 @@ def _compact_slider(tmp_path, monkeypatch):
 def _fader_in_a_table(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         # a half-width slider and a fader, both on the view page
-        hold(r.reg, {"view.points_alpha": 0.1, "view.bright": -0.1})
-        frame(r.panel, "view")
+        hold(r.reg, {"shape.1.points_alpha": 0.1, "shape.1.bright": -0.1})
+        frame(r.panel, SHAPE_BODY)
         assert r.panel.ghosts == 2
 
 
@@ -75,8 +77,8 @@ def _meta_param_draws_none(tmp_path, monkeypatch):
 
 def _pad_axis(tmp_path, monkeypatch):
     """A lane on one axis: the pad draws where it has it now (a ghost) beside the bases."""
-    with strip(tmp_path, monkeypatch, "wave") as (r, d, _st):
-        p = r.reg["fx.wave.cx"]
+    with strip(tmp_path, monkeypatch, "wave.1") as (r, d, _st):
+        p = r.reg["wave.1.cx"]
         r.panel.ghosts = 0
         p.modulate(0.5)            # a lane's offset this frame, as the Router writes it
         d.run(d.wait(1))
@@ -86,7 +88,7 @@ def _pad_axis(tmp_path, monkeypatch):
 
 def _faces_input(tmp_path, monkeypatch):
     with faces_page(tmp_path, monkeypatch) as faces:
-        p = faces.reg["pattern.mod.0"]
+        p = faces.reg["pattern.1.mod.0"]
         p.modulate(0.2)
         faces.reg.apply()
         faces.frame()
@@ -106,13 +108,13 @@ def _macro(tmp_path, monkeypatch):
         assert all(p.kind is Kind.CONTINUOUS and not p.alias for p in ui_routing._scales(panel))
         assert {p.id for p in ui_routing._targets(panel)} >= {f"macro.{k}" for k in range(1, 9)}
         # never the row's own target (a self-scaled push strobes)
-        assert "view.bright" not in {p.id for p in ui_routing._scales(panel, "view.bright")}
+        assert "shape.1.bright" not in {p.id for p in ui_routing._scales(panel, "shape.1.bright")}
         table = Bindings([
-            Binding("lane:0", "view.bright", "push", 0.5),
+            Binding("lane:0", "shape.1.bright", "push", 0.5),
             Binding("hand:0", "macro.2", "position"),
         ])
         table.set_macros({"macro.2": {"subs": [
-            {"depth": {"source": "lane:0", "target": "view.bright"}, "from": 0.0, "to": 1.0}]}})
+            {"depth": {"source": "lane:0", "target": "shape.1.bright"}, "from": 0.0, "to": 1.0}]}})
         router = panel.router = Router(reg, table)
         assert ui_routing._depth_chips(router, table.bindings[0]) == ["× macro.2"]
         router.feed("hand", [0.6])
@@ -149,14 +151,14 @@ def _live_route_row(tmp_path, monkeypatch):
         panel, reg, chain = r.panel, r.reg, r.chain
         # one route only: the factory table's push rows on the rotation rates would each draw
         # a ghost bar under a live lane; one row keeps the count about this row
-        router = panel.router = Router(reg, Bindings([Binding("lane:1", "view.bright", "push",
+        router = panel.router = Router(reg, Bindings([Binding("lane:1", "shape.1.bright", "push",
                                                               0.5)]))
         panel.audio.on = True
         chain.out[:] = 0.0
         chain.out[1] = CEIL * 0.5
         router.modulate(chain)
         reg.apply()
-        bright = reg["view.bright"]
+        bright = reg["shape.1.bright"]
         assert bright.modulated
         assert ui_routing._live(panel, router, router.table.routes()[-1]) == pytest.approx(0.5)
         frame(panel, "routing")
@@ -196,8 +198,8 @@ def _readout_of_a_fader(tmp_path, monkeypatch):
 
     with build_rig(tmp_path) as r:
         panel, reg = r.panel, r.reg
-        bright = reg["view.bright"]
-        hold(reg, {"view.bright": 0.2})
+        bright = reg["shape.1.bright"]
+        hold(reg, {"shape.1.bright": 0.2})
         base_text, effective_text = bright.fmt(bright.base), bright.fmt(bright.value)
         assert base_text != effective_text
         assert panel._performer(bright) == ""                  # nothing owns it yet
@@ -209,7 +211,7 @@ def _readout_of_a_fader(tmp_path, monkeypatch):
         bright.tip = "How bright."                             # a tip goes first
         hint = panel._hint(bright, bright)
         assert hint.startswith(bright.tip) and hint.endswith(line)
-        panel.router = Router(reg, Bindings([Binding("hand:0", "view.bright", "push", 0.3)]))
+        panel.router = Router(reg, Bindings([Binding("hand:0", "shape.1.bright", "push", 0.3)]))
         panel.router.feed("hand", [1.0])
         panel.router.modulate()
         reg.apply()
@@ -220,9 +222,9 @@ def _readout_of_a_fader(tmp_path, monkeypatch):
         assert performer in line and base_text in line and effective_text in line
         panel.router.labels["hand"] = ["L height"]             # the adapter's name for it
         assert "L height" in panel._performer(bright) and "hand 0" not in panel._performer(bright)
-        assert panel._performer(reg["view.speed"]) == ""       # owned by nothing
-        assert panel._hint(bright, reg["view.speed"]) == bright.tip   # not modulated: the tip
-        frame(panel, "view")                                   # draws with a router attached
+        assert panel._performer(reg["shape.1.speed"]) == ""       # owned by nothing
+        assert panel._hint(bright, reg["shape.1.speed"]) == bright.tip   # not modulated: the tip
+        frame(panel, SHAPE_BODY)                                   # draws with a router attached
         assert panel.ghosts == 1
 
 
@@ -239,13 +241,13 @@ def _readout_stays_in_its_column(tmp_path, monkeypatch):
         drawn.append((s, x, x + w))
         return w
     monkeypatch.setattr(ui_fields, "text", rec)
-    with strip(tmp_path, monkeypatch, "prism") as (r, d, _st):
-        p = r.reg["fx.prism.cx"]
+    with strip(tmp_path, monkeypatch, "prism.1") as (r, d, _st):
+        p = r.reg["prism.1.cx"]
         p.set_value(-0.5)
         p.modulate(0.125)                            # a lane's offset: -0.50 -> -0.25
         drawn.clear()
         d.run(d.wait(1))
-        kx0, _ky0, kx1, _ky1 = d.rect("fx.prism.cx")
+        kx0, _ky0, kx1, _ky1 = d.rect("prism.1.cx")
         cx = (kx0 + kx1) / 2
         lines = [t for t in drawn if "→" in t[0] or t[0] == "-0.50"]
         assert any(t[0].startswith("→") for t in lines), drawn
@@ -266,21 +268,21 @@ def test_the_modulated_readout_is_base_then_effective_and_names_the_performer(
 
 
 def _bipolar_fader(r, d):
-    swirl = r.reg["fx.kaleido.swirl"]
+    swirl = r.reg["kaleido.1.swirl"]
     assert swirl.value == 0 and swirl.norm == 0.5          # at rest, the thumb is the detent
-    d.run(d.slide("fx.kaleido.swirl", 0.9), d.park())
+    d.run(d.slide("kaleido.1.swirl", 0.9), d.park())
     assert swirl.value > 1.0
-    d.run(d.slide("fx.kaleido.swirl", 0.505), d.park())    # within the detent: on it
+    d.run(d.slide("kaleido.1.swirl", 0.505), d.park())    # within the detent: on it
     assert swirl.value == 0.0
-    d.run(d.enter("fx.kaleido.swirl", 0.01))               # a typed value is not snapped
+    d.run(d.enter("kaleido.1.swirl", 0.01))               # a typed value is not snapped
     assert swirl.value == pytest.approx(0.01)
 
 
 def _double_click_held_into_a_drag(r, d):
-    cx = r.reg["fx.prism.cx"]
+    cx = r.reg["prism.1.cx"]
     cx.set_value(0.6)
     d.run(d.wait(1))
-    x, y = d.centre("fx.prism.cx")
+    x, y = d.centre("prism.1.cx")
     d.run(d.click((x, y)), d.press(True))       # the second press, held
     assert cx.value == 0.0
     d.run(d.move((x, y - 2)), d.press(False), d.park())
@@ -288,27 +290,27 @@ def _double_click_held_into_a_drag(r, d):
 
 
 def _knob_turns_one_axis(r, d):
-    cx, cy, amt = (r.reg[f"fx.zoomblur.{k}"] for k in ("cx", "cy", "amount"))
+    cx, cy, amt = (r.reg[f"zoomblur.1.{k}"] for k in ("cx", "cy", "amount"))
     before = (cy.value, amt.value)
-    x, y = d.centre("fx.zoomblur.cx")
+    x, y = d.centre("zoomblur.1.cx")
     d.run(d.move((x, y)), d.press(True), d.move((x, y - 100), 5), d.press(False), d.park())
     assert cx.value == pytest.approx(0.0 + 2 * 0.5, abs=0.05)    # half the throw up: +1
     assert (cy.value, amt.value) == before
-    d.run(d.click("fx.zoomblur.cx"), d.click("fx.zoomblur.cx"), d.park())
+    d.run(d.click("zoomblur.1.cx"), d.click("zoomblur.1.cx"), d.park())
     assert cx.value == 0.0
     # the volume's third knob: the tapered amount, turned up
-    x, y = d.centre("fx.zoomblur.amount")
+    x, y = d.centre("zoomblur.1.amount")
     d.run(d.move((x, y)), d.press(True), d.move((x, y - 40), 4), d.press(False), d.park())
     assert amt.value > before[1]
 
 
 def _pad_drag(r, d):
-    cx, cy = r.reg["fx.prism.cx"], r.reg["fx.prism.cy"]
-    for pid in ("fx.prism.cx", "fx.prism.cy"):
+    cx, cy = r.reg["prism.1.cx"], r.reg["prism.1.cy"]
+    for pid in ("prism.1.cx", "prism.1.cy"):
         d.rect(pid)                                          # each axis keeps its own knob
-    x0, y0, x1, y1 = d.rect("pad.fx.prism.cx")
+    x0, y0, x1, y1 = d.rect("pad.prism.1.cx")
     assert x1 - x0 >= 120 and abs((x1 - x0) - (y1 - y0)) < 1   # a square, stage-sized
-    d.run(d.move("pad.fx.prism.cx"), d.press(True),
+    d.run(d.move("pad.prism.1.cx"), d.press(True),
           d.move((x0 + 0.75 * (x1 - x0), y0 + 0.25 * (y1 - y0)), 6), d.press(False), d.park())
     assert cx.value == pytest.approx(0.5, abs=0.02)        # right of centre
     assert cy.value == pytest.approx(0.5, abs=0.02)        # up is +
@@ -317,10 +319,10 @@ def _pad_drag(r, d):
 
 
 KITS = {
-    "bipolar_fader": ("kaleido", _bipolar_fader),
-    "double_click_into_a_drag": ("prism", _double_click_held_into_a_drag),
-    "knob": ("zoomblur", _knob_turns_one_axis),
-    "pad": ("prism", _pad_drag),
+    "bipolar_fader": ("kaleido.1", _bipolar_fader),
+    "double_click_into_a_drag": ("prism.1", _double_click_held_into_a_drag),
+    "knob": ("zoomblur.1", _knob_turns_one_axis),
+    "pad": ("prism.1", _pad_drag),
 }
 
 
@@ -332,7 +334,7 @@ def test_a_drag_or_double_click_on_the_kits_knobs_faders_and_pad_writes_their_ba
         body(r, d)
 
 
-# ---- the kit's slider fields, in the VIEW section ----
+# ---- the kit's slider fields, on the shape's panel ----
 
 
 def _drag_moves_each_slider(r, d):
@@ -350,11 +352,11 @@ def _drag_moves_each_slider(r, d):
 def _press_lands_where_the_thumb_is_drawn(r, d):
     """A press at a point of the track leaves the thumb's centre under it (to imgui's 2 px grab
     padding)."""
-    p = r.reg["view.points_alpha"]
+    p = r.reg["shape.1.points_alpha"]
     thumb = ui_kit.mod("tokens").SLIDER["thumb"]
     for u in (0.2, 0.75):
         d.run(d.wait(2))      # (a write dirties the patch: the strip above can move the body)
-        x0, y0, x1, y1 = d.rect("view.points_alpha")
+        x0, y0, x1, y1 = d.rect("shape.1.points_alpha")
         at = x0 + thumb / 2 + (x1 - x0 - thumb) * u
         d.run(d.click((at, (y0 + y1) / 2)), d.park())
         drawn = x0 + thumb / 2 + (x1 - x0 - thumb) * p.norm
@@ -362,10 +364,10 @@ def _press_lands_where_the_thumb_is_drawn(r, d):
 
 
 def _ctrl_click_types_a_value(r, d):
-    d.run(d.enter("view.points_alpha", 0.25), d.park())
-    assert r.reg["view.points_alpha"].base == pytest.approx(0.25)
-    d.run(d.enter("rot.rate.XY", 0.5), d.park())
-    assert r.reg["rot.rate.XY"].base == pytest.approx(0.5)
+    d.run(d.enter("shape.1.points_alpha", 0.25), d.park())
+    assert r.reg["shape.1.points_alpha"].base == pytest.approx(0.25)
+    d.run(d.enter("shape.1.rate.XY", 0.5), d.park())
+    assert r.reg["shape.1.rate.XY"].base == pytest.approx(0.5)
 
 
 SLIDER_FIELDS = {
@@ -377,7 +379,7 @@ SLIDER_FIELDS = {
 
 @pytest.mark.parametrize("case", SLIDER_FIELDS)
 def test_a_kit_slider_press_drag_or_typed_value_writes_its_base(case, tmp_path, monkeypatch):
-    with view_pane(tmp_path, monkeypatch) as (r, d):
+    with shape_pane(tmp_path, monkeypatch) as (r, d):
         SLIDER_FIELDS[case](r, d)
 
 
@@ -422,23 +424,6 @@ def _fake_pick(monkeypatch, pick: dict[str, int]) -> None:
         monkeypatch.setattr(interact, "select", select)
 
 
-def _click_in_the_faces_section(tmp_path, monkeypatch):
-    from support.ui_pane import WIDE as PANE_WIDE
-    from support.ui_pane import _click_view
-
-    with build_rig(tmp_path) as r:
-        r.panel.desk = False                     # the panel the whole window
-        imgui.get_io().display_size = imgui.ImVec2(*PANE_WIDE)
-        frame(r.panel, "graph")                  # nothing focused; a test may focus
-        d = Driver(step=lambda: frame(r.panel))
-        d.record(monkeypatch.setattr)
-        d.run(d.wait(2))
-        d.run(_click_view(d, "faces"), d.wait(1))
-        was = bool(r.reg["view.faces"].base)
-        d.run(d.click("view.faces"), d.park())
-        assert bool(r.reg["view.faces"].base) is (not was)
-
-
 def _pick_the_stick_feel_on_system(tmp_path, monkeypatch):
     """The stick feel stays the meta controller's, on SYSTEM: an enum, so a combo."""
     _fake_pick(monkeypatch, {"desk.pad.feel": 2})
@@ -448,7 +433,7 @@ def _pick_the_stick_feel_on_system(tmp_path, monkeypatch):
         assert r.reg["desk.pad.feel"].text() == "spring"
 
 
-PANE = {"faces_click": _click_in_the_faces_section, "stick_feel_pick": _pick_the_stick_feel_on_system}
+PANE = {"stick_feel_pick": _pick_the_stick_feel_on_system}
 
 
 @pytest.mark.parametrize("case", PANE)
@@ -456,88 +441,90 @@ def test_a_click_on_a_section_control_in_the_pane_writes_the_base(case, tmp_path
     PANE[case](tmp_path, monkeypatch)
 
 
-# ---- the VIEW section's instance controls ----
+# ---- the copies' controls on the shape's panel ----
 
 
 @pytest.mark.slow
-def test_the_view_sections_instance_controls_answer_mouse_and_keys_by_param_id(
+def test_the_instancing_nodes_controls_answer_mouse_and_keys_by_param_id(
         tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
-        # the real route: the VIEW section focused in the pane, the window
-        # tall enough to hold the whole of it
+        # the real route: the instancing node selected (the frame copies the
+        # shape through it), its panel in the pane, the window tall enough to
+        # hold the whole of it
+        with_instances(r.loaded_patch)
         r.panel.desk = False
-        imgui.get_io().display_size = imgui.ImVec2(1600, 2000)
-        d = Driver(step=lambda: frame(r.panel, "view"))
+        imgui.get_io().display_size = imgui.ImVec2(1600, TALL)
+        d = Driver(step=lambda: frame(r.panel, INSTANCES_BODY))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
         v, reg = r.view, r.reg
-        d.run(d.enter("view.instances", 12))                 # Ctrl+click, type, Enter
-        assert v.instances == 12
-        assert not v.inst_fit
-        d.run(d.click("view.inst_fit"), d.park())
-        assert v.inst_fit
-        d.run(d.pick("view.inst_layout", NAMES.index("fcc")))
-        assert NAMES[v.inst_layout] == "fcc"
+        d.run(d.enter("instances.1.count", 12))                 # Ctrl+click, type, Enter
+        assert copies_of(v).count == 12
+        assert not copies_of(v).fit
+        d.run(d.click("instances.1.fit"), d.park())
+        assert copies_of(v).fit
+        d.run(d.pick("instances.1.layout", NAMES.index("fcc")))
+        assert NAMES[copies_of(v).layout] == "fcc"
         d.run(d.wait(1))                                     # the lattice's depth slider appears
-        d.run(d.slide("view.inst_persp", 1.0), d.park())
-        assert v.inst_persp > 0.9
-        d.run(d.enter("view.inst_persp", 0.25))
-        assert v.inst_persp == pytest.approx(0.25)
-        d.run(d.pick("view.inst_layout", NAMES.index("grid")))
-        assert v.inst_layout == 0
-        d.run(d.click("view.inst_fit"), d.park())
-        assert not v.inst_fit
-        assert reg["view.instances"].value == 12             # nothing else moved
+        d.run(d.slide("instances.1.perspective", 1.0), d.park())
+        assert copies_of(v).perspective > 0.9
+        d.run(d.enter("instances.1.perspective", 0.25))
+        assert copies_of(v).perspective == pytest.approx(0.25)
+        d.run(d.pick("instances.1.layout", NAMES.index("grid")))
+        assert copies_of(v).layout == 0
+        d.run(d.click("instances.1.fit"), d.park())
+        assert not copies_of(v).fit
+        assert reg["instances.1.count"].value == 12             # nothing else moved
 
 
-# ---- the FACES page's chips ----
+# ---- the faces pattern panel's chips ----
 
 
 def _a_mode_chip(faces, monkeypatch):
-    p = faces.reg["view.pattern"]
+    p = faces.reg["pattern.1.mode"]
     for k in (7, 3, 0, 11):
         faces.click(f"mode.{k}")
         assert p.base == k
         faces.frame()
-        line = ui_patterns.FLAT_NOTE if k == 0 else ui_patterns.MODES[k].about
-        assert line in faces.texts, ui_patterns.MODES[k].name
+        line = ui_pattern.FLAT_NOTE if k == 0 else ui_pattern.MODES[k].about
+        assert line in faces.texts, ui_pattern.MODES[k].name
 
 
 def _prev_and_next(faces, monkeypatch):
-    p = faces.reg["view.pattern"]
-    p.set(len(ui_patterns.MODES) - 1)
-    faces.click("next.view.pattern")
+    p = faces.reg["pattern.1.mode"]
+    p.set(len(ui_pattern.MODES) - 1)
+    faces.click("next.pattern.1.mode")
     assert p.base == 0
-    faces.click("prev.view.pattern")
-    assert p.base == len(ui_patterns.MODES) - 1
+    faces.click("prev.pattern.1.mode")
+    assert p.base == len(ui_pattern.MODES) - 1
 
 
 def _faces_off_mend(faces, monkeypatch):
-    f = faces.reg["view.faces"]
+    f = faces.reg["shape.1.faces"]
     f.set(False)
     faces.frame()
-    assert ui_patterns.FACES_OFF in faces.texts
-    faces.click("idle.view.faces")
+    assert ui_pattern.FACES_OFF in faces.texts
+    faces.click("idle.shape.1.faces")
     assert f.base is True
     faces.frame()
-    assert ui_patterns.FACES_OFF not in faces.texts
+    assert ui_pattern.FACES_OFF not in faces.texts
 
 
 def _neutral_and_all_neutral(faces, monkeypatch):
     from hyperspace import undo
 
-    ps = [faces.reg[f"pattern.mod.{k}"] for k in range(ui_patterns.N_INPUTS)]
+    ps = [faces.reg[f"pattern.1.mod.{k}"] for k in range(ui_pattern.N_INPUTS)]
     for k, p in enumerate(ps):
         p.set_value(0.2 + 0.3 * k)
-    faces.click("neutral.pattern.mod.2")
+    faces.click("neutral.pattern.1.mod.2")
     assert ps[2].base == 1.0 and ps[0].base == pytest.approx(0.2)
     pushes = []
     monkeypatch.setattr(undo, "push", lambda label, **k: pushes.append(label))
     faces.click("neutral.all")
-    assert [p.base for p in ps] == [1.0] * ui_patterns.N_INPUTS
-    assert pushes == [ui_patterns.NEUTRAL_STEP]
+    assert [p.base for p in ps] == [1.0] * ui_pattern.N_INPUTS
+    assert pushes == [ui_pattern.NEUTRAL_STEP]
     faces.click("neutral.all")                       # nothing to move: no step
-    assert pushes == [ui_patterns.NEUTRAL_STEP]
+    assert pushes == [ui_pattern.NEUTRAL_STEP]
 
 
 CHIPS = {

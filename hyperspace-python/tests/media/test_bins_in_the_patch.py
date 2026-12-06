@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from support.loadable import boot, have_channels, put
+from support.loadable import boot, have_channels, have_pattern, put
 from support.media_channels import EIGHT, FakeOpener, Here
 from support.undo import boot as undo_boot
 from support.undo import frames, settle
@@ -57,29 +57,29 @@ def test_the_bins_section_round_trips_and_each_bad_thing_is_a_note():
 
 def test_a_saved_patch_loads_its_bins_back_and_one_without_them_empties_every_bin(rig):
     media = rig.reg.media
+    have_pattern(rig)                   # (its media layer's alpha, `pattern.1.media_alpha`)
     have_channels(rig, "ab")
     assert rig.loaded_patch.document("x")[loadable.MEDIA_KEY] == {"channels": {}}
     media.assign("a", 0, "shared:loops/tunnel.mp4")
     doc = rig.loaded_patch.document("x")
     assert doc[loadable.MEDIA_KEY] == {"channels": {"a": ["shared:loops/tunnel.mp4"]}}
-    assert doc["values"]["media.a.slot"] == 0
-    for pid, v in (("media.b.rate", 2.0), ("view.media_alpha", 0.5),
-                   ("backdrop.alpha", 0.5)):
+    assert doc["values"]["channel.a.slot"] == 0
+    for pid, v in (("channel.b.rate", 2.0), ("pattern.1.media_alpha", 0.5)):
         rig.reg[pid].set(v)
         assert rig.loaded_patch.document("x")["values"][pid] == v, pid
     media.assign("a", 2, "local:x.png")
-    rig.reg["media.a.slot"].set(2)
+    rig.reg["channel.a.slot"].set(2)
     doc = rig.loaded_patch.document("x")
     assert doc[loadable.MEDIA_KEY] == media.to_json() != {"channels": {}}
-    assert doc["values"]["media.a.slot"] == 2
+    assert doc["values"]["channel.a.slot"] == 2
     saved = media.to_json()
     rig.loaded_patch.save_as("BINS")
     media.from_json({})
-    rig.reg["media.a.slot"].set(0)
+    rig.reg["channel.a.slot"].set(0)
     assert media.to_json() == {"channels": {}}
     assert rig.loaded_patch.load("BINS") == []
     assert media.to_json() == saved
-    assert rig.reg["media.a.slot"].value == 2
+    assert rig.reg["channel.a.slot"].value == 2
     put(rig.home, "NOBINS")
     assert rig.loaded_patch.load("NOBINS") == []
     assert media.to_json() == {"channels": {}}
@@ -105,6 +105,7 @@ def test_editing_a_bin_marks_the_patch_unsaved(rig):
 
 def test_undoing_a_load_puts_the_bins_back(tmp_path):
     r = undo_boot(tmp_path / "home")
+    have_channels(r, "a")
     m = r.reg.media
     m.assign("a", 0, "shared:before.png")
     settle(r)

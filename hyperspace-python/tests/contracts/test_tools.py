@@ -121,6 +121,11 @@ def test_migrate_library_knows_when_the_app_is_open_and_says_when_it_cant_tell(t
     monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: Out)
     assert tool.app_running()[0] is True
 
+    class Named:
+        stdout = "  1 /usr/bin/uv run pytest\n  2 Hyperspace\n"
+    monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: Named)
+    assert tool.app_running()[0] is True
+
     class Quiet:
         stdout = "  1 /usr/bin/uv run pytest\n"
     monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: Quiet)
@@ -178,13 +183,19 @@ def test_a_copy_never_overwrites_a_patch_the_library_has(tmp_path):
         assert (landed / f.name).read_bytes() == f.read_bytes()
 
 
-def test_a_library_not_yet_moved_gets_the_set_where_it_reads(tmp_path):
-    """A library still on `presets/`: where `library.loadable_dir` says."""
-    drive, machine = tmp_path / "drive", tmp_path / "machine"
-    (drive / library.OLD_LOADABLE).mkdir(parents=True)
-    assert readme_copy.run(README, machine, drive).returncode == 0
-    assert len(list((drive / library.OLD_LOADABLE / "kinetic").glob("*.json"))) == len(FILES)
-    assert not (drive / library.LOADABLE).exists()
+def test_the_band_presets_are_copied_where_the_library_lists_band_module_presets(tmp_path):
+    """``copy_patches.py band``: the analyzer's presets into ``patches/band/``,
+    listed and loaded by the library as the band group's."""
+    drive, machine = _library(tmp_path)
+    band = readme_copy.ROOT / "patches" / "band"
+    done = readme_copy.run(band / "README.md", machine, drive)
+    assert done.returncode == 0, done.stderr
+    landed = drive / library.group_folder("band")
+    files = sorted(band.glob("*.json"))
+    assert len(files) == 11
+    assert [f.read_bytes() for f in files] == [(landed / f.name).read_bytes() for f in files]
+    assert len(library.Library(drive, machine=machine, period=0.0).list("band")) == 11
+    assert not (drive / library.LOADABLE / "band").exists()
 
 
 # ---------------------------------------------------------------- the leapc build

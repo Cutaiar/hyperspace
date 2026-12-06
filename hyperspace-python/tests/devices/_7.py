@@ -35,7 +35,7 @@ def learn_rig(home):
     chain = Analyzer(Analyser())
     reg = build_registry(ViewState(), Control(chain), NS(chain=chain), Library(home).install)
     path = home / "bindings.json"
-    table = routing.Bindings.load(path, legacy_midi=None)
+    table = routing.Bindings.load(path)
     router = routing.Router(reg, table)
     return NS(reg=reg, table=table, router=router, path=path,
               learn=Learn(reg, table, lane=router.lane))
@@ -46,13 +46,13 @@ def layout_rig(model=JOYCON, table_rows=()):
     `model` that holds what `press` says."""
     reg, state, _ = totem_rig()
     table = routing.Bindings([
-        routing.Binding("pad:S", "view.faces", "toggle"),
-        routing.Binding("pad:LB", "view.shape", "step", -1.0),
-        routing.Binding("pad:RB", "view.shape", "step", 1.0),
+        routing.Binding("pad:S", "shape.1.faces", "toggle"),
+        routing.Binding("pad:LB", "shape.1.form", "step", -1.0),
+        routing.Binding("pad:RB", "shape.1.form", "step", 1.0),
         routing.Binding("pad:VIEW", "tempo.tap", "fire"),
-        routing.Binding("pad:LSTICK", "view.points", "toggle"),     # an old row: not heard
-        routing.Binding("pad:LP", "view.lines", "toggle"),          # the ridiculous one
-        routing.Binding("pad:MENU", "view.lines", "toggle"),
+        routing.Binding("pad:LSTICK", "shape.1.points", "toggle"),     # an old row: not heard
+        routing.Binding("pad:LP", "shape.1.lines", "toggle"),          # the ridiculous one
+        routing.Binding("pad:MENU", "shape.1.lines", "toggle"),
         *table_rows,
     ])
     router = routing.Router(reg, table)
@@ -71,7 +71,7 @@ def press(router, pad, name):
 
 def stick_rig(model=JOYCON):
     """A route on the stick, a stick pushed right, the real router and device."""
-    reg, _, router, pad = layout_rig(model, [routing.Binding("axis:0", "camera.pan.x", "push")])
+    reg, _, router, pad = layout_rig(model, [routing.Binding("axis:0", "shape.1.position.x", "push")])
     pad.axis = lambda i: 1.0 if i == gamepad.AX_LX else 0.0
     pad.lanes = lambda: [1.0, 0.5, 0.5, 0.5, 0.0, 0.0]
     dev = PadDevice("joy", {}, Context(reg=reg), io=pad)
@@ -107,7 +107,7 @@ def driven(name, totem_on=False):
 class ArmedLearn:
     """A Learn armed for a button, keeping what it lands."""
 
-    learning = "view.faces"
+    learning = "shape.1.faces"
 
     def __init__(self):
         self.got = []

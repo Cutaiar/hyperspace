@@ -64,14 +64,14 @@ def test_the_desk_lights_the_live_layers_rows_and_follows_an_edit(rig, midi_rig)
     k6 = next(b for b in table.desk() if b.source == "cc:0:53")
     table.remove(k6)
     assert "K6" not in ui_desk.lit_cached(panel, table)
-    table.bind(Binding("cc:0:53", "view.speed", "abs", feedback="ring", layer="preset"),
+    table.bind(Binding("cc:0:53", "shape.1.speed", "abs", feedback="ring", layer="preset"),
                write=False)
-    assert ui_desk.lit_cached(panel, table)["K6"].target == "view.speed"
+    assert ui_desk.lit_cached(panel, table)["K6"].target == "shape.1.speed"
     c = _fine_control()
-    table.bind(Binding(c.source, "view.points", "toggle", feedback="led", layer="preset"),
+    table.bind(Binding(c.source, "shape.1.points", "toggle", feedback="led", layer="preset"),
                write=False)
     frame(panel)
-    assert ui_desk.lit_cached(panel, table)[c.glyph].target == "view.points"
+    assert ui_desk.lit_cached(panel, table)[c.glyph].target == "shape.1.points"
     table.enable(next(x for x in table.bindings if x.source == c.source), False)
     assert ui_desk.lit_cached(panel, table)[c.glyph].target == routing.FINE_PARAM
 
@@ -84,11 +84,11 @@ def test_the_desk_lights_the_live_layers_rows_and_follows_an_edit(rig, midi_rig)
     assert fader.caught
     knob = next(b for b in t.desk() if b.number == 0x30)
     midi_rig.out.sent.clear()
-    knob.target = "view.speed"
+    knob.target = "shape.1.speed"
     ui_routing._desk_edited(t, knob)
     midi_rig.midi.poll()
     assert fader.caught
-    assert _sent_cc(midi_rig, 0x30) == [round(reg["view.speed"].norm * 127)]
+    assert _sent_cc(midi_rig, 0x30) == [round(reg["shape.1.speed"].norm * 127)]
     push(midi_rig, cc(apc40.CC_MASTER, 30))
     assert reg["output.dim"].norm == pytest.approx(30 / 127, abs=PICKUP_TOL)
 
@@ -161,7 +161,7 @@ def test_send_b_draws_as_fine_unless_a_row_takes_it(rig):  # noqa: F811
     p.set(False)
     # a row of the table's on the button is drawn instead, and an off one gives way
     assert ui_desk.is_fine(table, c)
-    table.bind(Binding(c.source, "view.points", "toggle", feedback="led", layer="preset"),
+    table.bind(Binding(c.source, "shape.1.points", "toggle", feedback="led", layer="preset"),
                write=False)
     row = next(x for x in table.bindings if x.source == c.source)
     assert not ui_desk.is_fine(table, c) and ui_desk.lit(table)[c.glyph] is row

@@ -83,24 +83,24 @@ def test_the_channel_params_drive_the_channels(rig):
     reg = rig.reg
     m = reg.media
     for c in EIGHT:
-        slot = reg[f"media.{c}.slot"]
+        slot = reg[f"channel.{c}.slot"]
         assert slot.kind is Kind.CONTINUOUS and slot.integer and (slot.lo, slot.hi) == (0, 15)
-        assert reg[f"media.{c}.fit"].choices == ["cover", "contain", "stretch"]
-        assert (reg[f"media.{c}.rate"].lo, reg[f"media.{c}.rate"].hi) == (-4.0, 4.0)
-        assert (reg[f"media.{c}.pos"].lo, reg[f"media.{c}.pos"].hi) == (0.0, 1.0)
-        assert (reg[f"media.{c}.jog"].lo, reg[f"media.{c}.jog"].hi) == (-1.0, 1.0)
-        assert reg[f"media.{c}.loop"].choices == ["loop", "pingpong", "once"]
-        assert all(reg[f"media.{c}.{k}"].modulatable
+        assert reg[f"channel.{c}.fit"].choices == ["cover", "contain", "stretch"]
+        assert (reg[f"channel.{c}.rate"].lo, reg[f"channel.{c}.rate"].hi) == (-4.0, 4.0)
+        assert (reg[f"channel.{c}.pos"].lo, reg[f"channel.{c}.pos"].hi) == (0.0, 1.0)
+        assert (reg[f"channel.{c}.jog"].lo, reg[f"channel.{c}.jog"].hi) == (-1.0, 1.0)
+        assert reg[f"channel.{c}.loop"].choices == ["loop", "pingpong", "once"]
+        assert all(reg[f"channel.{c}.{k}"].modulatable
                    for k in ("slot", "fit", "rate", "pos", "jog", "loop", "audio", "gain"))
         # each param writes its channel on the registry's own MediaState
-        reg[f"media.{c}.slot"].set(4)
-        reg[f"media.{c}.fit"].set(2)
-        reg[f"media.{c}.rate"].set(-2.0)
-        reg[f"media.{c}.pos"].set(0.25)
-        reg[f"media.{c}.jog"].set(0.5)
-        reg[f"media.{c}.loop"].set(1)
-        reg[f"media.{c}.audio"].set(True)
-        reg[f"media.{c}.gain"].set(0.5)
+        reg[f"channel.{c}.slot"].set(4)
+        reg[f"channel.{c}.fit"].set(2)
+        reg[f"channel.{c}.rate"].set(-2.0)
+        reg[f"channel.{c}.pos"].set(0.25)
+        reg[f"channel.{c}.jog"].set(0.5)
+        reg[f"channel.{c}.loop"].set(1)
+        reg[f"channel.{c}.audio"].set(True)
+        reg[f"channel.{c}.gain"].set(0.5)
         ch = m.channels[c]
         assert (ch.slot, ch.fit, ch.rate, ch.pos, ch.jog) == (4, 2, -2.0, 0.25, 0.5)
         assert ch.loop == 1 and ch.play_audio is True and ch.gain == 0.5
@@ -109,6 +109,7 @@ def test_the_channel_params_drive_the_channels(rig):
 
 def test_undoing_a_slot_change_brings_the_old_source_back(tmp_path):
     r = undo_boot(tmp_path / "home")
+    have_channels(r, "a")
     m = r.reg.media
     op = FakeOpener()
     m.resolver, m.opener = Here("shared:x.png", "shared:y.png"), op
@@ -117,12 +118,12 @@ def test_undoing_a_slot_change_brings_the_old_source_back(tmp_path):
     m.poll(1 / 60, 0.0)
     assert m.channels["a"].source.sid == "shared:x.png"
     settle(r)
-    r.reg["media.a.slot"].set(1)
+    r.reg["channel.a.slot"].set(1)
     settle(r)
     m.poll(1 / 60, 1.0)
     assert m.channels["a"].source.sid == "shared:y.png"
     assert r.undo.undo()
     frames(r)
     m.poll(1 / 60, 2.0)
-    assert r.reg["media.a.slot"].value == 0
+    assert r.reg["channel.a.slot"].value == 0
     assert m.channels["a"].source.sid == "shared:x.png"

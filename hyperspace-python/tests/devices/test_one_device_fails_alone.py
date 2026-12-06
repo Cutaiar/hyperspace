@@ -255,7 +255,7 @@ def test_a_desk_missing_at_launch_is_lost_its_rows_wait_and_it_comes_up_with_its
     assert apc.status == "connected" and apc.io is io and len(io.bindings) == n
     assert port.sent[0].type == "sysex"               # the power-up, then the lights
     toggles = {m.note: m.velocity for m in port.sent if m.type == "note_on" and m.channel == 0}
-    assert toggles[apc40.N_SCENE[2]] == (1 if r.reg["view.faces"].value else 0)
+    assert toggles[apc40.N_SCENE[2]] == (1 if r.reg["shape.1.faces"].value else 0)
     assert len(port.sent) > 50
     r.bus.ports[APC].queue.extend([cc(apc40.CC_MASTER, 127), cc(apc40.CC_MASTER, 64)])
     frame(r)                                          # and its rows act

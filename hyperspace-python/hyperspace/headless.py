@@ -39,7 +39,7 @@ from .view import ViewState
 def make_app(home: Path, env_seq: bool = True, *, machine: Path | None = None):
     """The app's registry, library, router and loadable patches over the library at
     `home` (`machine`: the home for this machine's files — bindings.json,
-    last_show — default `home`); `env_seq` False builds
+    last_install — default `home`); `env_seq` False builds
     without envelopes and sequencer."""
     home = Path(home)
     machine = home if machine is None else Path(machine)
@@ -58,7 +58,7 @@ def make_app(home: Path, env_seq: bool = True, *, machine: Path | None = None):
     if env_seq:
         envelope.register(reg, envs, clock)
         sequencer.register(reg, seq, clock)
-    table = routing.Bindings.load(routing.bindings_path(machine), legacy_midi=None)
+    table = routing.Bindings.load(routing.bindings_path(machine))
     routing.register_desk(reg, table)
     lib.attach(reg)
     router = routing.Router(reg, table)
@@ -127,12 +127,19 @@ def resave(path: Path, scratch: Path, *, library: Path | None = None,
         out = app.loaded_patch.save_as(name)
         if pose is None:
             try:
-                pose = loadable.POSE_KEY in json.loads(Path(path).read_text())
+                pose = loadable.POSE_KEY in loadable.shape_state(
+                    json.loads(Path(path).read_text()))
             except (OSError, ValueError, TypeError):
                 pose = True
         if not pose:
             doc = json.loads(out.read_text())
-            if doc.pop(loadable.POSE_KEY, None) is not None:
+            own = loadable.shape_state(doc)
+            if own.pop(loadable.POSE_KEY, None) is not None:
+                if not own:
+                    state = doc[loadable.STATE_KEY]
+                    state.pop(loadable.SHAPE, None)
+                    if not state:
+                        doc.pop(loadable.STATE_KEY)
                 out.write_text(loadable.dumps(doc))
         return out.read_bytes(), notes, name, unknown
     finally:

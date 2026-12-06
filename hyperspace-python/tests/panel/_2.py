@@ -9,6 +9,7 @@ from types import SimpleNamespace as NS
 import pytest
 from imgui_bundle import imgui, implot
 from support.graphview import views
+from support.routing import legacy6_routes
 from wiredframe import wiring as wired_for
 
 from hyperspace import (
@@ -39,7 +40,7 @@ from tools.migration import graphmigrate as M
 from tools.migration.graphmigrate import wired_wiring
 
 UP_DOWN = "pair:hat.N/hat.S"
-TARGET = "view.speed"
+TARGET = "shape.1.speed"
 
 
 def rows(panel) -> None:
@@ -56,7 +57,7 @@ def rows(panel) -> None:
 
 def with_router(rig, tmp_path):
     table = Bindings.factory(path=routing.bindings_path(tmp_path))
-    table.set_routes(routing.legacy6_routes())     # a house preset's performer rows
+    table.set_routes(legacy6_routes())     # a house preset's performer rows
     rig.panel.router = Router(rig.reg, table)
     return rig.panel.router
 
@@ -102,7 +103,7 @@ def pane_words(panel, view, sel, monkeypatch, nd, press=None) -> list[str]:
 # the factory frame, as a load wires it: the look-back its public parts
 # (a delay, a trail, cuts), the trail added onto the scene by a composite
 DEFAULT = M.wired_of(G.Wiring(), look="trail")
-ACID = M.wired_of(G.Wiring(run=("acid",)), look="trail")
+ACID = M.wired_of(G.Wiring(run=("acid.1",)), look="trail")
 
 
 def section_with(section: dict, *pairs) -> dict:

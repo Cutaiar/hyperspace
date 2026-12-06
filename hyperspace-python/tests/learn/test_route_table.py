@@ -26,18 +26,18 @@ def test_a_hand_learn_lands_a_position_route_in_the_patch_with_no_file_or_midi(r
     loadable patch's) — no MidiIO exists here. On an owned target it is held
     in `pending`; a new learn forgets it."""
     lrn, t = rig.learn, rig.table
-    lrn.arm("view.inst_amp")
-    assert lrn.learning == "view.inst_amp"
+    lrn.arm("instances.1.amplitude")
+    assert lrn.learning == "instances.1.amplitude"
     lrn.learn_source("hand:3", when="hand:14")
     assert lrn.learning is None and lrn.pending is None
-    b = t.owner("view.inst_amp")
+    b = t.owner("instances.1.amplitude")
     assert (b.source, b.op, b.value, b.when) == ("hand:3", "position", 1.0, "hand:14")
-    assert "learned view.inst_amp" in lrn.last and not lrn.refused
+    assert "learned instances.1.amplitude" in lrn.last and not lrn.refused
     assert not (tmp_path / "bindings.json").exists()
-    lrn.arm("view.inst_amp")
+    lrn.arm("instances.1.amplitude")
     lrn.learn_source("hand:7")
     assert lrn.pending is not None and lrn.pending[1] is b and "replace?" in lrn.last
-    assert t.owner("view.inst_amp") is b                       # untouched while it asks
+    assert t.owner("instances.1.amplitude") is b                       # untouched while it asks
     lrn.arm("no.such.param")
     assert lrn.pending is None                                 # a new learn forgets it
     lrn.learn_source("hand:7")                                 # unknown target: nothing
@@ -49,12 +49,12 @@ def test_a_hand_learn_lands_a_position_route_in_the_patch_with_no_file_or_midi(r
 def test_centred_target_is_a_declared_symmetric_linear_continuous_range(rig):
     """By declaration only — no taper, not log, lo == −hi; never the id."""
     reg = rig.reg
-    yes = [f"rot.rate.{pl}" for pl in ("XY", "XZ", "YZ", "XW", "YW", "ZW")]
-    yes += ["camera.yaw", "camera.pitch", "camera.pan.x", "camera.pan.y", "view.frac_dive"]
+    yes = [f"shape.1.rate.{pl}" for pl in ("XY", "XZ", "YZ", "XW", "YW", "ZW")]
+    yes += ["shape.1.yaw", "shape.1.pitch", "shape.1.position.x", "shape.1.position.y", "shape.1.frac_dive"]
     for pid in yes:
         assert centred_target(reg[pid]), pid
-    for pid in ("view.speed", "view.bright", "camera.zoom", "view.lines_alpha",
-                "view.plane.XY", "view.shape", "camera.reset"):
+    for pid in ("shape.1.speed", "shape.1.bright", "shape.1.scale", "shape.1.lines_alpha",
+                "shape.1.plane.XY", "shape.1.form", "shape.1.reset"):
         assert not centred_target(reg[pid]), pid
     from hyperspace.params import Param
     assert centred_target(Param("x.a", "a", Kind.CONTINUOUS, lo=-2.0, hi=2.0))
@@ -69,14 +69,14 @@ def test_a_centred_axis_lands_a_push_about_the_base_at_the_learn_depth(rig):
     lands a push at the depth the adapter names, with no rest of its own,
     so it is centred where the axis rests. A level hand leaves the base;
     the ends move it ±depth/2 of the throw. And the meta controller's complaint in
-    its own numbers: on `rot.rate.XY` from 1× a level hand reads 1× (the
+    its own numbers: on `shape.1.rate.XY` from 1× a level hand reads 1× (the
     position row read 0×: the plane stopped) and the ends are −15.64× and
     +17.64× (they were ±66.56×)."""
     reg = rig.reg
-    b = learned(rig, "view.speed", centred=True, depth=0.25)
+    b = learned(rig, "shape.1.speed", centred=True, depth=0.25)
     assert (b.op, b.value, b.rest, b.when, b.scale) == ("push", 0.25, None, None, None)
-    assert b == Binding("hand:3", "view.speed", "push", 0.25)
-    p = reg["view.speed"]
+    assert b == Binding("hand:3", "shape.1.speed", "push", 0.25)
+    p = reg["shape.1.speed"]
     base = p.norm
     played(rig, 0.5, 0.5)
     assert p.eff_norm == pytest.approx(base) and p.norm == pytest.approx(base)
@@ -89,9 +89,9 @@ def test_a_centred_axis_lands_a_push_about_the_base_at_the_learn_depth(rig):
     assert p.eff_norm == pytest.approx(base)
     # rotation, from the loadable patch's 1×
     rig.table.remove(b)
-    rate = reg["rot.rate.XY"]
+    rate = reg["shape.1.rate.XY"]
     rate.set(1.0)
-    b = learned(rig, "rot.rate.XY", centred=True, depth=0.25)
+    b = learned(rig, "shape.1.rate.XY", centred=True, depth=0.25)
     assert (b.op, b.value, b.rest) == ("push", 0.25, None)
     for u, want in ((0.5, 1.0), (1.0, 17.64), (0.0, -15.64), (0.6, 4.328)):
         played(rig, u, 0.5)
@@ -99,33 +99,33 @@ def test_a_centred_axis_lands_a_push_about_the_base_at_the_learn_depth(rig):
         assert rate.base == pytest.approx(1.0)
     # the position row on the same readings, for comparison
     rig.table.remove(b)
-    rig.table.add(Binding("hand:3", "rot.rate.XY", "position", 1.0))
+    rig.table.add(Binding("hand:3", "shape.1.rate.XY", "position", 1.0))
     for u, want in ((0.5, 0.0), (1.0, 66.56), (0.0, -66.56)):
         played(rig, u, 0.5)
         assert rate.value == pytest.approx(want, abs=1e-3), u
 
 
 def test_a_pad_pair_source_is_treated_as_centred(rig):
-    b = row_for("pair:hat.N/hat.S", rig.reg["view.speed"])
+    b = row_for("pair:hat.N/hat.S", rig.reg["shape.1.speed"])
     assert b.op == "push" and b.motion == DEFAULT_ROUTE_FEEL
 
 
 def test_a_one_sided_axis_on_a_one_sided_param_is_the_fader_at_one(rig):
     """Height on brightness: today's row, field for field — whatever depth
     the adapter named, and when it named nothing at all."""
-    today = Binding("hand:7", "view.bright", "position", 1.0, when="hand:14")
-    b = learned(rig, "view.bright", "hand:7", when="hand:14", centred=False, depth=0.25)
+    today = Binding("hand:7", "shape.1.bright", "position", 1.0, when="hand:14")
+    b = learned(rig, "shape.1.bright", "hand:7", when="hand:14", centred=False, depth=0.25)
     assert b == today and b.rest is None
     rig.table.remove(b)
-    assert learned(rig, "view.bright", "hand:7", when="hand:14") == today
-    p = rig.reg["view.bright"]
+    assert learned(rig, "shape.1.bright", "hand:7", when="hand:14") == today
+    p = rig.reg["shape.1.bright"]
     played(rig, 1.0, 0.0, lane=7)                # no gate lane fed: shut, the base shows
     assert not p.modulated
-    rig.table.owner("view.bright").when = None
+    rig.table.owner("shape.1.bright").when = None
     for u in (0.0, 0.4, 1.0):                    # the hand is the fader, end to end
         played(rig, u, 0.0, lane=7)
         assert p.eff_norm == pytest.approx(u)
-    for pid in ("view.speed", "view.inst_amp", "camera.zoom", "view.lines_alpha"):
+    for pid in ("shape.1.speed", "instances.1.amplitude", "shape.1.scale", "shape.1.lines_alpha"):
         b = learned(rig, pid, "hand:2")          # neither keyword: today's row
         assert b == Binding("hand:2", pid, "position", 1.0), pid
 
@@ -134,10 +134,10 @@ def test_a_one_sided_axis_on_a_zero_centred_param_pushes_up_from_the_base(rig):
     """Height on a rate, an angle or a pan: a push from the axis's rest (the
     bottom), so a low hand adds nothing and a high one adds up to the
     depth — where the position row started at the bottom of the range
-    (−66.56× on `rot.rate.XY`). With no keyword at all it is the same row
+    (−66.56× on `shape.1.rate.XY`). With no keyword at all it is the same row
     at `PUSH_DEPTH`."""
     reg = rig.reg
-    for pid in ("rot.rate.XY", "camera.yaw", "camera.pan.x"):
+    for pid in ("shape.1.rate.XY", "shape.1.yaw", "shape.1.position.x"):
         b = learned(rig, pid, "hand:7", centred=False, depth=0.25)
         assert (b.op, b.value, b.rest) == ("push", 0.25, None), pid
         p = reg[pid]
@@ -147,23 +147,23 @@ def test_a_one_sided_axis_on_a_zero_centred_param_pushes_up_from_the_base(rig):
         played(rig, 1.0, 0.0, lane=7)
         assert p.eff_norm == pytest.approx(base + 0.25), pid
         rig.table.remove(b)
-    rate = reg["rot.rate.XY"]
+    rate = reg["shape.1.rate.XY"]
     rate.set(1.0)
-    b = learned(rig, "rot.rate.XY", "hand:7")
-    assert b == Binding("hand:7", "rot.rate.XY", "push", PUSH_DEPTH)
+    b = learned(rig, "shape.1.rate.XY", "hand:7")
+    assert b == Binding("hand:7", "shape.1.rate.XY", "push", PUSH_DEPTH)
     for u, want in ((0.0, 1.0), (0.1, 4.328), (1.0, 34.28)):
         played(rig, u, 0.0, lane=7)
         assert rate.value == pytest.approx(want, abs=1e-3), u
 
 
-@pytest.mark.parametrize("pid", ["view.plane.XY", "view.shape", "camera.reset", "fx.dream.steps"])
+@pytest.mark.parametrize("pid", ["shape.1.plane.XY", "shape.1.form", "shape.1.reset", "dream.1.steps"])
 def test_a_discrete_or_whole_number_target_keeps_the_position_row(rig, pid):
     """A toggle, an enum, a trigger and a whole-number param keep the fader
     from any axis: a push about their base never crosses `MOD_ON` or reaches
     the next step, so that learn would land and do nothing."""
     from hyperspace.params import MOD_ON
 
-    kinds = {"view.plane.XY": Kind.TOGGLE, "view.shape": Kind.ENUM, "camera.reset": Kind.TRIGGER}
+    kinds = {"shape.1.plane.XY": Kind.TOGGLE, "shape.1.form": Kind.ENUM, "shape.1.reset": Kind.TRIGGER}
     if pid in kinds:
         assert rig.reg[pid].kind is kinds[pid]
         for centred in (True, False):
@@ -182,7 +182,7 @@ def test_a_discrete_or_whole_number_target_keeps_the_position_row(rig, pid):
         seen.add(int(p.value))
     assert seen == {2}                           # the push that is not learned: stuck
     rig.table.remove(rig.table.owner(pid))
-    for other in ("view.instances", pid):        # the axis ends on fx.dream.steps
+    for other in ("instances.1.count", pid):        # the axis ends on fx.dream.steps
         b = learned(rig, other, centred=True, depth=0.25)
         assert b == Binding("hand:3", other, "position", 1.0), other
     seen = set()
@@ -207,8 +207,8 @@ def test_a_band_lane_and_an_lfo_land_as_calm_pushes_about_the_base(rig):
     reg = rig.reg
     assert LANE_DEPTH == 0.12 and LANE_SCHEME == "lane"
     assert LANE_DEPTH * (1.0 / CEIL) == pytest.approx(0.046, abs=0.001)
-    for pid in ("view.bright", "view.speed", "view.lines_alpha", "camera.zoom",        # one-sided
-                "rot.rate.XY", "camera.yaw", "camera.pan.x"):               # centred on zero
+    for pid in ("shape.1.bright", "shape.1.speed", "shape.1.lines_alpha", "shape.1.scale",        # one-sided
+                "shape.1.rate.XY", "shape.1.yaw", "shape.1.position.x"):               # centred on zero
         p = reg[pid]
         for centred in (False, True):
             lane = row_for("lane:2", p, centred=centred)
@@ -218,12 +218,12 @@ def test_a_band_lane_and_an_lfo_land_as_calm_pushes_about_the_base(rig):
         # a depth the caller names still wins, as for a hand
         assert row_for("lane:2", p, depth=0.3).value == pytest.approx(0.3)
         assert row_for("lfo:0", p, depth=0.3).value == pytest.approx(0.3)
-    for pid in ("view.plane.XY", "view.shape", "camera.reset", "fx.dream.steps"):   # discrete
+    for pid in ("shape.1.plane.XY", "shape.1.form", "shape.1.reset", "dream.1.steps"):   # discrete
         for src in ("lane:2", "lfo:0"):
             assert (row_for(src, reg[pid]).op, row_for(src, reg[pid]).value) == \
                 ("position", 1.0), (pid, src)
     # a lane's push in the loadable patch's own arithmetic: the base shows through
-    p = reg["view.bright"]
+    p = reg["shape.1.bright"]
     p.set(0.5)
     base = p.norm
     row = row_for("lane:3", p)
@@ -254,20 +254,20 @@ def test_every_new_route_has_the_default_feel_but_an_envelopes(rig):
     assert DEFAULT_ROUTE_FEEL == Motion("spring", dur=0.5, bounce=0.0)
     assert spring_name(DEFAULT_ROUTE_FEEL.dur, DEFAULT_ROUTE_FEEL.bounce) == "smooth"
     assert (DEFAULT_ROUTE_FEEL.dur, DEFAULT_ROUTE_FEEL.bounce) == SPRINGS["smooth"]
-    for pid, kw in (("view.speed", {"centred": True}), ("rot.rate.XY", {}),
-                    ("view.bright", {"centred": False}), ("view.bright", {}),
-                    ("view.plane.XY", {}), ("view.shape", {}), ("fx.dream.steps", {})):
+    for pid, kw in (("shape.1.speed", {"centred": True}), ("shape.1.rate.XY", {}),
+                    ("shape.1.bright", {"centred": False}), ("shape.1.bright", {}),
+                    ("shape.1.plane.XY", {}), ("shape.1.form", {}), ("dream.1.steps", {})):
         row = row_for("hand:3", reg[pid], **kw)
         assert row.motion == DEFAULT_ROUTE_FEEL, (pid, kw)
         assert row.to_json()["motion"] == {"mode": "spring", "dur": 0.5, "bounce": 0.0}
-    for pid in ("view.bright", "view.speed", "rot.rate.XY", "view.plane.XY", "fx.dream.steps"):
+    for pid in ("shape.1.bright", "shape.1.speed", "shape.1.rate.XY", "shape.1.plane.XY", "dream.1.steps"):
         assert row_for("env:0", reg[pid]).motion is None, pid       # on any target
     # through a Learn, the row the table keeps carries it
-    rig.learn.arm("view.bright")
+    rig.learn.arm("shape.1.bright")
     rig.learn.learn_source("hand:7")
-    assert rig.table.owner("view.bright").motion == DEFAULT_ROUTE_FEEL
+    assert rig.table.owner("shape.1.bright").motion == DEFAULT_ROUTE_FEEL
     # a row from a file with no feel is still auto, and files no feel
-    old = Binding.from_json({"source": "hand:3", "target": "view.speed", "op": "push",
+    old = Binding.from_json({"source": "hand:3", "target": "shape.1.speed", "op": "push",
                              "value": 0.25})
     assert old.motion is None and "motion" not in old.to_json()
 
@@ -284,8 +284,8 @@ def test_every_modulatable_param_takes_a_learn_from_each_axis_kind(rig):
     ps = [p for p in rig.reg if p.kind is Kind.CONTINUOUS and p.modulatable
           and part_of(p) != "shared_meta"]
     ids = {p.id for p in ps}
-    assert {"rot.rate.XY", "rot.rate.ZW", "fx.warp.drift", "fx.tripcolour.pulse",
-            "view.speed"} <= ids and len(ps) > 150
+    assert {"shape.1.rate.XY", "shape.1.rate.ZW", "warp.1.drift", "tripcolour.1.pulse",
+            "shape.1.speed"} <= ids and len(ps) > 150
     for p in ps:
         for centred in (True, False):
             lrn.arm(p.id)
@@ -299,39 +299,42 @@ def test_every_modulatable_param_takes_a_learn_from_each_axis_kind(rig):
 
 
 
-def test_a_hand_axis_learned_onto_the_eye_rides_the_framing_and_lets_go(tmp_path):
+def test_a_hand_axis_learned_onto_a_camera_rides_the_framing_and_lets_go(tmp_path):
+    from hyperspace.params import declare_nodes
     chain = Analyzer(Analyser())
     view = ViewState()
     reg = build_registry(view, Control(chain), NS(chain=chain), L.Library(tmp_path).install)
-    table = Bindings.load(tmp_path / "bindings.json", legacy_midi=None)
+    declare_nodes(reg, "camera", ["camera.1"])
+    table = Bindings.load(tmp_path / "bindings.json")
     lrn = Learn(reg, table)
-    for pid, axis in (("eye.fov", "hand:right.y"), ("eye.distance", "hand:left.y")):
+    for pid, axis in (("camera.1.fov", "hand:right.y"), ("camera.1.distance", "hand:left.y")):
         lrn.arm(pid, axis.partition(".")[0])
         lrn.learn_source(axis)
         assert not lrn.refused and table.owner(pid).source == axis, (pid, lrn.last)
-    p = reg["eye.fov"]
+    p = reg["camera.1.fov"]
+    cam = view.nodes["camera.1"]
     base = p.base
     p.modulate(0.1)
     p.apply()
-    assert view.eye_fov == pytest.approx(base + 0.1 * (p.hi - p.lo), rel=1e-6)
+    assert cam.fov == pytest.approx(base + 0.1 * (p.hi - p.lo), rel=1e-6)
     assert p.base == pytest.approx(base)
     p.apply()                                                    # let go: the base back
-    assert view.eye_fov == pytest.approx(base)
+    assert cam.fov == pytest.approx(base)
 
 
 def test_a_room_lane_onto_a_wrapping_target_is_a_turn_gated_by_the_same_hands_grab(rig):
     reg = rig.reg
-    assert reg["camera.yaw"].wrap and not reg["view.speed"].wrap
+    assert reg["shape.1.yaw"].wrap and not reg["shape.1.speed"].wrap
     for hand in ("right", "left"):
         src = f"hand:{hand}.room.yaw"
         for centred in (False, True):
-            turn = row_for(src, reg["camera.yaw"], centred=centred)
+            turn = row_for(src, reg["shape.1.yaw"], centred=centred)
             assert (turn.op, turn.value, turn.motion) == (TURN_OP, 1.0, None)
             assert turn.when == clutch_of(src) == f"hand:{hand}.grab"
-        named = row_for(src, reg["camera.yaw"], "hand:left.pinch.index")
+        named = row_for(src, reg["shape.1.yaw"], "hand:left.pinch.index")
         assert (named.op, named.value, named.motion) == (TURN_OP, 1.0, None)
         assert named.when == "hand:left.pinch.index"
-        for pid in ("view.speed", "view.bright", "camera.zoom", "rot.rate.XY"):
+        for pid in ("shape.1.speed", "shape.1.bright", "shape.1.scale", "shape.1.rate.XY"):
             fader = row_for(src, reg[pid], centred=True, depth=0.3)
             assert (fader.op, fader.value, fader.motion, fader.when) == (
                 "position", 1.0, None, None), pid
@@ -339,7 +342,7 @@ def test_a_room_lane_onto_a_wrapping_target_is_a_turn_gated_by_the_same_hands_gr
 
 def test_a_repointed_route_lands_as_row_for_would(rig):
     reg = rig.reg
-    yaw, speed = reg["camera.yaw"], reg["view.speed"]
+    yaw, speed = reg["shape.1.yaw"], reg["shape.1.speed"]
     # an auto fist clutch follows the hand
     b = row_for("hand:right.room.yaw", yaw)
     b.source = "hand:left.room.yaw"

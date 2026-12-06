@@ -17,7 +17,7 @@ from hyperspace.control import Control
 from hyperspace.learn import PAIR_SPRING_WANT, Learn
 from hyperspace.library import Library
 from hyperspace.midi import MidiIO
-from hyperspace.params import CHASE_PARAM, build_registry
+from hyperspace.params import CHASE_PARAM, build_registry, declare_nodes
 from hyperspace.render import ViewState
 from hyperspace.routing import Bindings
 
@@ -30,7 +30,7 @@ def rig(tmp_path):
     control = Control(chain)
     lib = Library(tmp_path)
     reg = build_registry(ViewState(), control, NS(chain=chain), lib.install)
-    table = Bindings.load(tmp_path / "bindings.json", legacy_midi=None)
+    table = Bindings.load(tmp_path / "bindings.json")
     return NS(reg=reg, control=control, table=table, learn=Learn(reg, table))
 
 
@@ -136,17 +136,18 @@ def test_a_pair_learn_on_a_meta_param_lands_nothing_and_says_the_rule(tmp_path):
 
 
 def test_a_hand_learn_on_a_setting_is_refused_naming_the_road_that_can(rig):
-    """`ghost.mirror`, `.guide`, `.tethers` and `.style` are
+    """`hands.mirror`, `.guide`, `.tethers` and `.style` are
     not modulatable. A hand completing a learn armed on one (the panel
     never offers Learn hand there; a bare arm can still get here) makes no
     row, holds no question, ends the learn and says why in a line the
     performer can read; a modulatable ghost param still learns."""
     lrn, t = rig.learn, rig.table
-    lrn.arm("ghost.mirror", "hand:right")               # the room's: the meta controller's
+    declare_nodes(rig.reg, "hands", ["hands.1"])             # a hands node the graph holds
+    lrn.arm("hands.mirror", "hand:right")               # the room's: the meta controller's
     lrn.learn_source("hand:right.x")
-    assert lrn.refused and lrn.learning is None and t.owner("ghost.mirror") is None
-    assert "ghost.mirror is the meta controller's" in lrn.last
-    for pid in ("ghost.guide", "ghost.tethers", "ghost.style"):
+    assert lrn.refused and lrn.learning is None and t.owner("hands.mirror") is None
+    assert "hands.mirror is the meta controller's" in lrn.last
+    for pid in ("hands.1.guide", "hands.1.tethers", "hands.1.style"):
         n = len(t.bindings)
         lrn.arm(pid, "hand:right")
         lrn.learn_source("hand:right.x")
@@ -155,9 +156,9 @@ def test_a_hand_learn_on_a_setting_is_refused_naming_the_road_that_can(rig):
         label = rig.reg[pid].label
         assert lrn.last == (f"{label} can't follow a hand (not modulatable) — not learned; "
                             "Learn desk puts it on a button"), pid
-    lrn.arm("ghost.alpha", "hand:right")
+    lrn.arm("hands.1.alpha", "hand:right")
     lrn.learn_source("hand:right.y")
-    assert not lrn.refused and t.owner("ghost.alpha").source == "hand:right.y"
+    assert not lrn.refused and t.owner("hands.1.alpha").source == "hand:right.y"
 
 
 def _setting(reg):
@@ -188,10 +189,11 @@ def test_stick_drift_never_ends_a_pad_learn_a_button_can_land(
     """The adapters ask `routable` before reading an axis, so a stick past drift
     leaves the learn armed and a button still lands it."""
     reg, table, lrn = road(request, tmp_path)
+    declare_nodes(reg, "hands", ["hands.1"])                 # a hands node the graph holds
     pid = which or _setting(reg)
-    assert lrn.routable(reg["view.bright"])
+    assert lrn.routable(reg["shape.1.bright"])
     assert not lrn.routable(reg[pid]) and not lrn.routable(None)
-    assert not lrn.routable(reg["ghost.guide"])                     # not modulatable
+    assert not lrn.routable(reg["hands.1.guide"])                     # not modulatable
     pad = ScriptedPad()
     pad.frame()
     lrn.arm(pid, "pad")

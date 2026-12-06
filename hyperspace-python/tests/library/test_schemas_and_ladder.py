@@ -15,7 +15,7 @@ from support.graph_frame import views
 
 from hyperspace import framewords as W
 from hyperspace import graph as G
-from hyperspace import headless, library, patches, routing
+from hyperspace import headless, library, patches
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
@@ -25,7 +25,7 @@ from hyperspace.params import Kind, build_registry
 from hyperspace.routing import Bindings as _Bindings
 from hyperspace.routing import Router as _Router
 from hyperspace.view import ViewState
-from tools.migration import fragments
+from tools.migration import cameraids, fragments, shows
 from tools.migration import graphmigrate as M
 
 from ._2 import make
@@ -58,7 +58,7 @@ def test_a_file_from_a_newer_build_is_refused_with_update_words(tmp_path, kind):
         return
     rig = boot_home(tmp_path / "h")
     path = _put(tmp_path / "h/loadable/next.json",
-                {"schema": "hyperspace.loadable/14", "name": "next"})
+                {"schema": "hyperspace.loadable/23", "name": "next"})
     body = path.read_text()
     with pytest.raises(LibraryError, match="git pull and uv sync"):
         rig.lib.read(LOADABLE, "next")
@@ -91,115 +91,115 @@ OLD = {"frame": "wired",
        "nodes": [{"kind": "hands", "laid": "over"},
                  {"kind": "effect", "file": "acid"},
                  {"kind": "composite"},
-                 {"kind": "copy", "of": "acid"},
+                 {"kind": "copy", "of": "acid.1"},
                  {"kind": "copy", "of": "acid.2", "instance": 2},
-                 {"kind": "copy", "of": "acid", "instance": 3},
-                 {"kind": "copy", "of": "teapot", "instance": 4}],
-       "wires": [_w("shape", "scene.geometry"), _w("scene", "acid.image"),
-                 _w("acid", "output.all.image"),
+                 {"kind": "copy", "of": "acid.1", "instance": 3},
+                 {"kind": "copy", "of": "teapot.1", "instance": 4}],
+       "wires": [_w("shape", "scene.geometry"), _w("scene", "acid.1.image"),
+                 _w("acid.1", "output.all.image"),
                  _w("scene", "acid.2.image"), _w("acid.2", "output.4.image"),
-                 _w("scene", "composite.under"), _w("hands.layer", "composite.over"),
-                 _w("hands", "hands.layer.hands"),
-                 _w("composite", "copy.image"), _w("scene", "copy.aux"),
+                 _w("scene", "composite.1.under"), _w("hands.1.layer", "composite.1.over"),
+                 _w("hands.1", "hands.1.layer.hands"),
+                 _w("composite.1", "copy.image"), _w("scene", "copy.aux"),
                  _w("copy", "output.2.image"),
-                 _w("composite", "copy.2.image"), _w("copy.2", "copy.3.image"),
+                 _w("composite.1", "copy.2.image"), _w("copy.2", "copy.3.image"),
                  _w("copy.3", "output.3.image"),
                  _w("scene", "copy.4.image"), _w("copy.4", "output.5.image")],
-       "keys": ["copy.3", "acid"]}
+       "keys": ["copy.3", "acid.1"]}
 
 
 def test_an_old_patch_with_copies_opens_with_them_as_effect_slots():
     # a section's copies of one effect instance, lowest copy instance first, become that
     # effect's next slots; a copy of no effect the section holds is dropped with its wires
     got, renames, notes = M.slots_of_copies(copy.deepcopy(OLD))
-    assert renames == {"copy": "acid.slot.2", "copy.2": "acid.2.slot.2",
-                       "copy.3": "acid.slot.3"}
-    assert notes == [M.COPY_DROPPED.format(name="copy.4", of="teapot")]
+    assert renames == {"copy": "acid.1.slot.2", "copy.2": "acid.2.slot.2",
+                       "copy.3": "acid.1.slot.3"}
+    assert notes == [M.COPY_DROPPED.format(name="copy.4", of="teapot.1")]
     assert [e for e in got["nodes"] if e["kind"] in ("effect", "copy")] == [
         {"kind": "effect", "file": "acid", "slots": 3},
         {"kind": "effect", "file": "acid", "instance": 2, "slots": 2}]
     assert got["wires"] == [
         *OLD["wires"][:8],
-        _w("composite", "acid.slot.2.image"), _w("scene", "acid.slot.2.aux"),
-        _w("acid.slot.2", "output.2.image"),
-        _w("composite", "acid.2.slot.2.image"), _w("acid.2.slot.2", "acid.slot.3.image"),
-        _w("acid.slot.3", "output.3.image")]
-    assert got["keys"] == ["acid.slot.3", "acid"]
-    spec = G.read_graph(got)
+        _w("composite.1", "acid.1.slot.2.image"), _w("scene", "acid.1.slot.2.aux"),
+        _w("acid.1.slot.2", "output.2.image"),
+        _w("composite.1", "acid.2.slot.2.image"), _w("acid.2.slot.2", "acid.1.slot.3.image"),
+        _w("acid.1.slot.3", "output.3.image")]
+    assert got["keys"] == ["acid.1.slot.3", "acid.1"]
+    spec = G.read_graph(M.todays_names(got))
     assert spec.notes == ()
-    assert spec.slots == (G.SlotAt("acid", 2), G.SlotAt("acid", 3), G.SlotAt("acid.2", 2))
+    assert spec.slots == (G.SlotAt("acid.1", 2), G.SlotAt("acid.1", 3), G.SlotAt("acid.2", 2))
     # the frame builds a Slot pass per copy, each its effect's, on the picture the copy took
-    g = G.build_graph(views(5), spec.wiring(), effects=("acid", "acid.2"))
-    for name, effect, src in (("acid.slot.2", "acid", "composite"),
-                              ("acid.2.slot.2", "acid.2", "composite"),
-                              ("acid.slot.3", "acid", "acid.2.slot.2")):
+    g = G.build_graph(views(5), spec.wiring(), effects=("acid.1", "acid.2"))
+    for name, effect, src in (("acid.1.slot.2", "acid.1", "composite.1"),
+                              ("acid.2.slot.2", "acid.2", "composite.1"),
+                              ("acid.1.slot.3", "acid.1", "acid.2.slot.2")):
         n = g.nodes[name]
         assert isinstance(n, G.Slot) and n.effect == effect and n.inputs["image"].name == src
-    assert g.nodes["acid.slot.2"].inputs["aux"].name == "scene"
+    assert g.nodes["acid.1.slot.2"].inputs["aux"].name == "scene"
     # a section with no copy is the same object back
     assert M.slots_of_copies(got)[0] is got
 
     # a copy past the most slots is dropped and said
-    past = {"frame": "wired", "nodes": [{"kind": "copy", "of": "acid", "instance": k}
+    past = {"frame": "wired", "nodes": [{"kind": "copy", "of": "acid.1", "instance": k}
                                         for k in range(1, G.MAX_SLOTS + 1)],
-            "wires": [_w("scene", "acid.image"), _w("acid", "output.all.image")]}
+            "wires": [_w("scene", "acid.1.image"), _w("acid.1", "output.all.image")]}
     got, renames, notes = M.slots_of_copies(past)
     assert len(renames) == G.MAX_SLOTS - 1
-    assert notes == [M.COPY_PAST_SLOTS.format(name=f"copy.{G.MAX_SLOTS}", of="acid",
+    assert notes == [M.COPY_PAST_SLOTS.format(name=f"copy.{G.MAX_SLOTS}", of="acid.1",
                                               most=G.MAX_SLOTS)]
     assert G.read_graph(got).notes == ()
 
     # `/11` -> `/12`: places and group memberships of the copies dropped, a `/12` passes as it is
     doc = {"schema": M.ELEVEN_SCHEMA, "name": "copies", "values": {},
            "graph": copy.deepcopy(OLD),
-           "layout": {"render:acid": [1, 2], "render:copy": [3, 4], "render:copy.3": [5, 6]},
+           "layout": {"render:acid.1": [1, 2], "render:copy": [3, 4], "render:copy.3": [5, 6]},
            "groups": [{"id": "group.1", "name": "g", "open": False,
-                       "nodes": ["render:copy", "render:acid"]}]}
+                       "nodes": ["render:copy", "render:acid.1"]}]}
     fwd = M.forward(copy.deepcopy(doc), {})
-    assert fwd.doc["schema"] == M.THIRTEEN_SCHEMA == M.SAVE_SCHEMA
+    assert fwd.doc["schema"] == M.TWENTY_TWO_SCHEMA == M.SAVE_SCHEMA
     assert fwd.migrated == M.SLOTS_MIGRATED_NOTE.format(old=M.ELEVEN_SCHEMA,
-                                                        new=M.THIRTEEN_SCHEMA)
-    assert fwd.migrate_notes == (M.COPY_DROPPED.format(name="copy.4", of="teapot"),)
-    assert fwd.doc["graph"] == M.slots_of_copies(OLD)[0]
-    assert fwd.doc["layout"] == {"render:acid": [1, 2]}
-    assert fwd.doc["groups"][0]["nodes"] == ["render:acid"]
+                                                        new=M.TWENTY_TWO_SCHEMA)
+    assert fwd.migrate_notes == (M.COPY_DROPPED.format(name="copy.4", of="teapot.1"),)
+    assert fwd.doc["graph"] == cameraids.section(M.todays_names(M.slots_of_copies(OLD)[0]))
+    assert fwd.doc["layout"] == {"render:acid.1": [1, 2]}
+    assert fwd.doc["groups"][0]["nodes"] == ["render:acid.1"]
     again = M.forward(copy.deepcopy(fwd.doc), {})
     assert again.doc == fwd.doc and again.migrated == "" and again.migrate_notes == ()
 
     # a keyed copy's knobs and node-mode pointer follow it to its slot
     keyed = {"schema": M.ELEVEN_SCHEMA, "name": "keyed", "graph": copy.deepcopy(OLD),
-             "values": {"key.copy.level": 0.7, "key.copy.2.soft": 0.3, "view.bright": 1.0},
-             "routes": [{"source": "lane:0", "target": "key.copy.level", "op": "push"}],
+             "values": {"copy.key.level": 0.7, "copy.2.key.soft": 0.3, "view.bright": 1.0},
+             "routes": [{"source": "lane:0", "target": "copy.key.level", "op": "push"}],
              "node_mode": [{"player": 1, "controller": "midi", "node": "render:copy"}]}
     got = M.forward(copy.deepcopy(keyed), {}).doc
-    assert got["graph"]["keys"] == ["acid.slot.3", "acid"]
-    assert got["values"] == {"key.acid.slot.2.level": 0.7, "key.acid.2.slot.2.soft": 0.3,
-                             "view.bright": 1.0}
-    assert got["routes"][0]["target"] == "key.acid.slot.2.level"
-    assert got["node_mode"][0]["node"] == "render:acid"
+    assert got["graph"]["keys"] == ["acid.1.slot.3", "acid.1"]
+    assert got["values"] == {"acid.1.slot.2.key.level": 0.7, "acid.2.slot.2.key.soft": 0.3,
+                             "shape.1.bright": 1.0}
+    assert got["routes"][0]["target"] == "acid.1.slot.2.key.level"
+    assert got["node_mode"][0]["node"] == "render:acid.1"
     frag = {"schema": "hyperspace.patch/2", "name": "f",
             "nodes": [{"kind": "effect", "file": "acid"}, {"kind": "copy", "of": "acid"}],
-            "wires": [_w("acid", "copy.image")], "keys": ["copy"],
-            "values": {"key.copy.level": 0.7}}
+            "wires": [_w("acid.1", "copy.image")], "keys": ["copy"],
+            "values": {"copy.key.level": 0.7}}
     new = fragments.forward(frag)
-    assert new["keys"] == ["acid.slot.2"] and new["values"] == {"key.acid.slot.2.level": 0.7}
+    assert new["keys"] == ["acid.1.slot.2"] and new["values"] == {"acid.1.slot.2.key.level": 0.7}
     assert patches.check(new) == []
 
 
 def test_an_old_fragment_with_a_copy_reads_as_slots():
     old = {"schema": "hyperspace.patch/2", "name": "two looks",
            "nodes": [{"kind": "effect", "file": "acid"}, {"kind": "copy", "of": "acid"}],
-           "wires": [_w("acid", "copy.image")],
-           "ports": [{"id": "in", "type": "image", "to": "acid.image", "was": "scene"},
+           "wires": [_w("acid.1", "copy.image")],
+           "ports": [{"id": "in", "type": "image", "to": "acid.1.image", "was": "scene"},
                      {"id": "out", "type": "image", "from": "copy", "was": "output.2.image"}],
-           "layout": {"render:acid": [0, 0], "render:copy": [1, 0]},
+           "layout": {"render:acid.1": [0, 0], "render:copy": [1, 0]},
            "keys": ["copy"]}
     new = fragments.forward(old)
     assert new["schema"] == patches.SCHEMA
     assert new["nodes"] == [{"kind": "effect", "file": "acid", "slots": 2}]
-    assert new["wires"] == [_w("acid", "acid.slot.2.image")]
-    assert new["ports"][1]["from"] == "acid.slot.2" and new["ports"][0]["to"] == "acid.image"
-    assert new["layout"] == {"render:acid": [0, 0]} and new["keys"] == ["acid.slot.2"]
+    assert new["wires"] == [_w("acid.1", "acid.1.slot.2.image")]
+    assert new["ports"][1]["from"] == "acid.1.slot.2" and new["ports"][0]["to"] == "acid.1.image"
+    assert new["layout"] == {"render:acid.1": [0, 0]} and new["keys"] == ["acid.1.slot.2"]
     assert patches.check(new) == []
     assert fragments.forward(new) == new
 
@@ -235,120 +235,120 @@ def _section(wires, nodes=()):
 
 
 def _doc(**rest):
-    section = _section([{"from": "scene", "to": "huecycle.image"},
-                        {"from": "huecycle", "to": "output.all.image"}],
+    section = _section([{"from": "scene", "to": "huecycle.1.image"},
+                        {"from": "huecycle.1", "to": "output.all.image"}],
                        [{"kind": "effect", "file": "huecycle"}])
-    return {"schema": "hyperspace.loadable/13", "name": "t", "graph": section, **rest}
+    return {"schema": "hyperspace.loadable/17", "name": "t", "graph": section, **rest}
 
 
 def _plain():
     doc = _doc(
-        values={"fx.huecycle.on": True, "fx.huecycle.paint": 0.4, "fx.huecycle.spread": 2.0,
-                "fx.huecycle.rings": 0.25, "fx.huecycle.speed": 0.5},
-        routes=[{"source": "lane:0", "target": "fx.huecycle.spread", "op": "push", "value": 0.4},
-                {"source": "lane:1", "target": "fx.huecycle.paint", "op": "push", "value": 0.3},
-                {"source": "lane:2", "target": "fx.huecycle.rings", "op": "push", "value": 0.3}],
-        desk=[{"source": "cc:*:23", "target": "fx.huecycle.spread", "op": "abs"},
-              {"source": "cc:*:24", "target": "fx.huecycle.spread", "op": "set", "value": 0.5}],
+        values={"huecycle.1.on": True, "huecycle.1.paint": 0.4, "huecycle.1.spread": 2.0,
+                "huecycle.1.rings": 0.25, "huecycle.1.speed": 0.5},
+        routes=[{"source": "lane:0", "target": "huecycle.1.spread", "op": "push", "value": 0.4},
+                {"source": "lane:1", "target": "huecycle.1.paint", "op": "push", "value": 0.3},
+                {"source": "lane:2", "target": "huecycle.1.rings", "op": "push", "value": 0.3}],
+        desk=[{"source": "cc:*:23", "target": "huecycle.1.spread", "op": "abs"},
+              {"source": "cc:*:24", "target": "huecycle.1.spread", "op": "set", "value": 0.5}],
         macros={"macro.1": {"label": "m", "subs": [
-            {"base": "fx.huecycle.spread", "from": 0.0, "to": 1.0},
-            {"base": "fx.huecycle.paint", "from": 0.2, "to": 0.8}]}},
-        layout={"render:huecycle": [10, 20]},
-        groups=[{"id": "group.1", "name": "g", "nodes": ["render:huecycle"]}])
+            {"base": "huecycle.1.spread", "from": 0.0, "to": 1.0},
+            {"base": "huecycle.1.paint", "from": 0.2, "to": 0.8}]}},
+        layout={"render:huecycle.1": [10, 20]},
+        groups=[{"id": "group.1", "name": "g", "nodes": ["render:huecycle.1"]}])
     got, notes = M.hue_turns(doc)
     assert "huecycle" not in json.dumps(got)
     v = got["values"]
-    assert v["fx.hueturn.paint"] == 0.4 and v["fx.hueturn.speed"] == 0.5 and v["fx.hueturn.on"]
-    assert "fx.hueturn.spread" not in v and "fx.hueturn.rings" not in v
-    assert v["fx.scale.mul"] == 0.75 and v["fx.scale.2.mul"] == 0.25      # 1 - Rings, Rings
-    assert v["fx.scale.3.mul"] == 2.0                                       # Spread
-    assert v["fx.line.angle"] == pytest.approx(math.pi / 4) and v["fx.rings.scale"] == 2.0
+    assert v["hueturn.1.paint"] == 0.4 and v["hueturn.1.speed"] == 0.5 and v["hueturn.1.on"]
+    assert "hueturn.1.spread" not in v and "hueturn.1.rings" not in v
+    assert v["scale.1.mul"] == 0.75 and v["scale.2.mul"] == 0.25      # 1 - Rings, Rings
+    assert v["scale.3.mul"] == 2.0                                       # Spread
+    assert v["line.1.angle"] == pytest.approx(math.pi / 4) and v["rings.1.scale"] == 2.0
     routes = {r["source"]: r for r in got["routes"]}
-    assert routes["lane:0"]["target"] == "fx.scale.3.mul" and routes["lane:0"]["value"] == 0.2
-    assert routes["lane:1"]["target"] == "fx.hueturn.paint" and routes["lane:1"]["value"] == 0.3
+    assert routes["lane:0"]["target"] == "scale.3.mul" and routes["lane:0"]["value"] == 0.2
+    assert routes["lane:1"]["target"] == "hueturn.1.paint" and routes["lane:1"]["value"] == 0.3
     assert "lane:2" not in routes                                         # Rings: left out
     desk = {r["source"]: r for r in got["desk"]}
-    assert desk["cc:*:23"]["target"] == "fx.scale.3.mul"                  # kept, said
+    assert desk["cc:*:23"]["target"] == "scale.3.mul"                  # kept, said
     assert desk["cc:*:24"]["value"] == 0.75        # Spread 2 (norm 0.5) is x 2 (norm 0.75)
     subs = got["macros"]["macro.1"]["subs"]
-    assert subs[0] == {"base": "fx.scale.3.mul", "from": 0.5, "to": 1.0}
-    assert subs[1]["base"] == "fx.hueturn.paint"
-    assert got["layout"] == {"render:hueturn": [10, 20]}
-    assert got["groups"][0]["nodes"] == ["render:hueturn"]
+    assert subs[0] == {"base": "scale.3.mul", "from": 0.5, "to": 1.0}
+    assert subs[1]["base"] == "hueturn.1.paint"
+    assert got["layout"] == {"render:hueturn.1": [10, 20]}
+    assert got["groups"][0]["nodes"] == ["render:hueturn.1"]
     assert any("Hue turn now" in n for n in notes)
     assert any("places the bands' Scale ×" in n for n in notes)
     assert any("left out" in n for n in notes)
-    turn = next(w for w in got["graph"]["wires"] if w["to"] == "hueturn.turn")
-    assert turn == {"from": "scale.3", "to": "hueturn.turn", "depth": 360.0}
+    turn = next(w for w in got["graph"]["wires"] if w["to"] == "hueturn.1.turn")
+    assert turn == {"from": "scale.3", "to": "hueturn.1.turn", "depth": 360.0}
 
 
 def _keyed():
-    doc = _doc(values={"fx.huecycle.on": True, "key.huecycle.level": 0.2})
-    doc["graph"]["keys"] = ["huecycle"]
+    doc = _doc(values={"huecycle.1.on": True, "huecycle.1.key.level": 0.2})
+    doc["graph"]["keys"] = ["huecycle.1"]
     got, _ = M.hue_turns(doc)
-    assert got["graph"]["keys"] == ["hueturn"]
-    assert got["values"]["key.hueturn.level"] == 0.2 and "huecycle" not in json.dumps(got)
+    assert got["graph"]["keys"] == ["hueturn.1"]
+    assert got["values"]["hueturn.1.key.level"] == 0.2 and "huecycle" not in json.dumps(got)
 
 
 def _second_instance():
     section = _section([{"from": "scene", "to": "huecycle.2.image"},
                         {"from": "huecycle.2", "to": "output.all.image"},
-                        {"from": "hands.layer", "to": "huecycle.2.slot.2.image"},
+                        {"from": "hands.1.layer", "to": "huecycle.2.slot.2.image"},
                         {"from": "huecycle.2.slot.2", "to": "output.1.image"}],
                        [{"kind": "effect", "file": "huecycle", "instance": 2, "slots": 2},
                         {"kind": "effect", "file": "hueturn"}, {"kind": "effect", "file": "line"}])
-    got, _ = M.hue_turns({"graph": section, "values": {"fx.huecycle.2.paint": 0.1}})
+    got, _ = M.hue_turns({"graph": section, "values": {"huecycle.2.paint": 0.1}})
     pairs = {(w["from"], w["to"]) for w in got["graph"]["wires"]}
     assert {("scene", "hueturn.2.image"), ("hueturn.2.slot.2", "output.1.image"),
-            ("hands.layer", "hueturn.2.slot.2.image"), ("line.2", "scale.image")} <= pairs
+            ("hands.1.layer", "hueturn.2.slot.2.image"), ("line.2", "scale.1.image")} <= pairs
     assert {"kind": "effect", "file": "hueturn", "instance": 2, "slots": 2} in got["graph"]["nodes"]
-    assert got["values"]["fx.hueturn.2.paint"] == 0.1
-    spec = G.read_graph(got["graph"], effects=set(FxState().specs))
+    assert got["values"]["hueturn.2.paint"] == 0.1
+    spec = G.read_graph(M.todays_names(got["graph"]), effects=set(FxState().specs))
     assert not spec.notes, spec.notes
 
 
 def _knobs_only():
     doc = {"graph": _section([{"from": "scene", "to": "output.all.image"}]),
-           "values": {"fx.huecycle.on": False, "fx.huecycle.paint": 0.2,
-                      "fx.huecycle.spread": 1.0},
+           "values": {"huecycle.1.on": False, "huecycle.1.paint": 0.2,
+                      "huecycle.1.spread": 1.0},
            "macros": {"macro.1": {"label": "m",
-                                  "subs": [{"base": "fx.huecycle.speed", "from": 0, "to": 1}]}}}
+                                  "subs": [{"base": "huecycle.1.speed", "from": 0, "to": 1}]}}}
     got, notes = M.hue_turns(doc)
-    assert got["values"] == {"fx.hueturn.on": False, "fx.hueturn.paint": 0.2}
-    assert got["macros"]["macro.1"]["subs"][0]["base"] == "fx.hueturn.speed"
+    assert got["values"] == {"hueturn.1.on": False, "hueturn.1.paint": 0.2}
+    assert got["macros"]["macro.1"]["subs"][0]["base"] == "hueturn.1.speed"
     assert got["graph"] == doc["graph"] and notes
 
 
 def _field_wired():
-    doc = _doc(values={"fx.huecycle.on": True})
+    doc = _doc(values={"huecycle.1.on": True})
     doc["graph"]["nodes"].append({"kind": "effect", "file": "noise"})
-    doc["graph"]["wires"] += [{"from": "noise", "to": "huecycle.spread", "depth": 0.5},
-                              {"from": "noise", "to": "huecycle.rings", "depth": 0.25}]
+    doc["graph"]["wires"] += [{"from": "noise.1", "to": "huecycle.1.spread", "depth": 0.5},
+                              {"from": "noise.1", "to": "huecycle.1.rings", "depth": 0.25}]
     got, _ = M.hue_turns(doc)
     wires = got["graph"]["wires"]
-    assert {"from": "noise", "to": "scale.3.mul", "depth": 0.5} in wires
-    assert {"from": "noise", "to": "scale.2.mul", "depth": 0.25} in wires       # Rings
-    assert {"from": "noise", "to": "scale.mul", "depth": -0.25} in wires        # 1 - Rings
+    assert {"from": "noise.1", "to": "scale.3.mul", "depth": 0.5} in wires
+    assert {"from": "noise.1", "to": "scale.2.mul", "depth": 0.25} in wires       # Rings
+    assert {"from": "noise.1", "to": "scale.1.mul", "depth": -0.25} in wires        # 1 - Rings
     assert not any(w["to"].endswith((".spread", ".rings")) for w in wires)
-    spec = G.read_graph(got["graph"], effects=set(FxState().specs))
+    spec = G.read_graph(M.todays_names(got["graph"]), effects=set(FxState().specs))
     assert not spec.notes, spec.notes
 
 
 def _spread_push_without_depth():
-    doc = _doc(values={"fx.huecycle.on": True},
-               routes=[{"source": "lane:0", "target": "fx.huecycle.spread", "op": "push"}])
+    doc = _doc(values={"huecycle.1.on": True},
+               routes=[{"source": "lane:0", "target": "huecycle.1.spread", "op": "push"}])
     got, _ = M.hue_turns(doc)
-    assert got["routes"][0] == {"source": "lane:0", "target": "fx.scale.3.mul", "op": "push",
+    assert got["routes"][0] == {"source": "lane:0", "target": "scale.3.mul", "op": "push",
                                 "value": 0.5}
 
 
 def _spread_position_row():
     # a position sets the knob's place: kept, said, as an abs row
-    doc = _doc(values={"fx.huecycle.on": True},
-               routes=[{"source": "lane:0", "target": "fx.huecycle.spread", "op": "position",
+    doc = _doc(values={"huecycle.1.on": True},
+               routes=[{"source": "lane:0", "target": "huecycle.1.spread", "op": "position",
                         "value": 0.8}])
     got, notes = M.hue_turns(doc)
-    assert got["routes"][0]["value"] == 0.8 and got["routes"][0]["target"] == "fx.scale.3.mul"
+    assert got["routes"][0]["value"] == 0.8 and got["routes"][0]["target"] == "scale.3.mul"
     assert any("places the bands' Scale ×" in n for n in notes)
 
 
@@ -371,13 +371,13 @@ def test_a_hue_cycle_fragment_retires_through_its_ladder():
     doc = {"schema": "hyperspace.patch/3", "name": "p",
            "nodes": [{"kind": "effect", "file": "huecycle"}],
            "wires": [],
-           "ports": [{"id": "in", "type": "image", "to": "huecycle.image", "was": "scene"},
-                     {"id": "out", "type": "image", "from": "huecycle", "was": "output.all.image"}],
-           "values": {"fx.huecycle.spread": 0.5}}
+           "ports": [{"id": "in", "type": "image", "to": "huecycle.1.image", "was": "scene"},
+                     {"id": "out", "type": "image", "from": "huecycle.1", "was": "output.all.image"}],
+           "values": {"huecycle.1.spread": 0.5}}
     got = fragments.forward(doc)
     assert "huecycle" not in json.dumps(got)
-    assert got["ports"][0]["to"] == "hueturn.image" and got["ports"][1]["from"] == "hueturn"
-    assert {"from": "scale.3", "to": "hueturn.turn", "depth": 360.0} in got["wires"]
+    assert got["ports"][0]["to"] == "hueturn.1.image" and got["ports"][1]["from"] == "hueturn.1"
+    assert {"from": "scale.3", "to": "hueturn.1.turn", "depth": 360.0} in got["wires"]
     assert patches.check(got) == []
 
 
@@ -385,20 +385,20 @@ def test_a_hue_cycle_fragment_retires_through_its_ladder():
 
 def test_hands_through_the_effects_runs_through_every_pass_and_slot():
     sec = {"frame": "wired", "nodes": [{"kind": "effect", "file": "acid", "slots": 2}],
-           "wires": [_w("shape", "scene.geometry"), _w("hands", "hands.layer.hands"),
-                     _w("scene", "acid.image"), _w("scene", "acid.aux"),
-                     _w("acid", "acid.slot.2.image"), _w("hands.layer", "acid.slot.2.aux"),
-                     _w("acid.slot.2", "output.all.image"),
-                     _w("hands.layer", "output.all.hands")]}
+           "wires": [_w("shape.1", "scene.geometry"), _w("hands.1", "hands.1.layer.hands"),
+                     _w("scene", "acid.1.image"), _w("scene", "acid.1.aux"),
+                     _w("acid.1", "acid.1.slot.2.image"), _w("hands.1.layer", "acid.1.slot.2.aux"),
+                     _w("acid.1.slot.2", "output.all.image"),
+                     _w("hands.1.layer", "output.all.hands")]}
     got = W.through_wires(G.read_graph(sec), 2)
     assert [e for e in got if "kind" in e][1:] == [
         {"kind": "effect", "file": "acid", "slots": 4}]
     wires = [(w["from"], w["to"]) for w in got if "kind" not in w]
-    assert ("composite", "acid.slot.3.image") in wires
-    assert ("scene", "acid.slot.3.aux") in wires
-    assert ("acid.slot.3", "acid.slot.4.image") in wires
-    assert ("hands.layer", "acid.slot.4.aux") in wires
-    assert ("acid.slot.4", "output.2.image") in wires
+    assert ("composite.1", "acid.1.slot.3.image") in wires
+    assert ("scene", "acid.1.slot.3.aux") in wires
+    assert ("acid.1.slot.3", "acid.1.slot.4.image") in wires
+    assert ("hands.1.layer", "acid.1.slot.4.aux") in wires
+    assert ("acid.1.slot.4", "output.2.image") in wires
 
 
 # ---------------------------------------------------------------- the shipped patches
@@ -509,16 +509,11 @@ def _bare(home):
     return lib, table
 
 
-def spring_baks(show):
-    return sorted(show.parent.glob(f"{show.name}.bak-v{library.SPRING_BACKUP}*"))
-
-
-def test_an_old_stick_spring_opens_as_it_was_and_is_kept_before_a_save_drops_it(tmp_path):
+def test_the_tool_renames_an_old_stick_spring_and_the_install_opens_as_it_was(tmp_path):
     """An install saved before the stick spring's knobs became duration and
-    bounce holds `desk.pad.hz` / `.damp`: it opens with no unknown ids and
-    the same spring, and the first save keeps the old file beside it,
-    `<file>.bak-v2-spring`, before writing today's ids — once. No backup,
-    no write."""
+    bounce holds `desk.pad.hz` / `.damp`: the tool writes them as today's ids
+    (`shows.install_tidy`, a fixed point after), and the install then opens
+    with no unknown ids and the same spring, clean."""
     lib, table = _bare(tmp_path)
     pr = lib.install
     pr.save("old")
@@ -527,23 +522,14 @@ def test_an_old_stick_spring_opens_as_it_was_and_is_kept_before_a_save_drops_it(
     for k in ("desk.pad.duration", "desk.pad.bounce"):
         doc["tuning"].pop(k)
     doc["tuning"].update({"desk.pad.hz": 4.0, "desk.pad.damp": 0.3, "desk.pad.feel": 2})
-    show.write_text(json.dumps(doc))
-    old = show.read_bytes()
+    new = shows.install_tidy(doc)
+    assert "desk.pad.hz" not in new["tuning"] and "desk.pad.damp" not in new["tuning"]
+    assert (new["tuning"]["desk.pad.duration"], new["tuning"]["desk.pad.bounce"]) == \
+        pytest.approx((0.25, 0.7))
+    assert shows.install_tidy(new) is None
+    show.write_text(json.dumps(new))
     lib.warning = ""
     assert pr.load(show) == [] and lib.warning == ""
     m = table.pad_feel
     assert m.mode == "spring" and (m.hz, m.damp) == pytest.approx((4.0, 0.3))
-    assert not pr.is_dirty() and show.read_bytes() == old    # opening rewrites nothing
-    # no backup, no write
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(routing, "backup", lambda path, schema: None)
-        with pytest.raises(LibraryError, match="no backup of the show"):
-            pr.save()
-    assert show.read_bytes() == old and spring_baks(show) == []
-    pr.save()
-    assert [p.read_bytes() for p in spring_baks(show)] == [old]
-    session = json.loads(show.read_text())["tuning"]
-    assert "desk.pad.hz" not in session and "desk.pad.damp" not in session
-    assert (session["desk.pad.duration"], session["desk.pad.bounce"]) == pytest.approx((0.25, 0.7))
-    pr.save()                                                 # today's file on disk: no second copy
-    assert len(spring_baks(show)) == 1
+    assert not pr.is_dirty()

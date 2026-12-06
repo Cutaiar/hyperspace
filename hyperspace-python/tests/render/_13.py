@@ -18,7 +18,7 @@ JULIA = {"slice": 1.0, "centre_x": 0.0, "centre_y": 0.0, "zoom": 1.7, "c_x": -0.
 
 def values(**kw) -> dict:
     """The effect's defaults as FxState holds them, with `kw` over them."""
-    v = dict(FxState().values["mandel"])
+    v = dict(FxState().values["mandel.1"])
     v.update(kw)
     return v
 
@@ -51,7 +51,7 @@ class Rig:
     def __init__(self, ctx, w=W, h=H):
         self.ctx, self.w, self.h = ctx, w, h
         self.st = FxState()
-        self.v = self.st.values["mandel"]
+        self.v = self.st.values["mandel.1"]
         self.v.update(on=True, cycle=4096.0)
         self.chain = FxChain(ctx, self.st)
         self.src = ctx.texture((w, h), 4)
@@ -59,7 +59,7 @@ class Rig:
 
     def shot(self, **kw) -> np.ndarray:
         self.v.update(kw)
-        self.chain.run_one("mandel", self.src, self.out, 0.0, opaque=1)
+        self.chain.run_one("mandel.1", self.src, self.out, 0.0, opaque=1)
         assert self.ctx.error == "GL_NO_ERROR"
         assert not self.chain.errors, self.chain.errors
         return (np.frombuffer(self.out.read(components=4, dtype="f4"), np.float32)
@@ -74,7 +74,7 @@ class Rig:
 
     @property
     def stats(self) -> dict:
-        return self.chain.mandel.states["mandel"].stats
+        return self.chain.mandel.states["mandel.1"].stats
 
     def release(self):
         self.chain.release()
@@ -110,7 +110,7 @@ def brightness_change(v, key, delta, w=64, h=36, it=300):
 
 
 def held(v, rate_key, seconds=1.0, fps=60):
-    spec = FxState().specs["mandel"]
+    spec = FxState().specs["mandel.1"]
     v = dict(v, **{rate_key: 1.0})
     for _ in range(int(seconds * fps)):
         M.advance(spec, v, 1 / fps)

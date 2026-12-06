@@ -52,7 +52,7 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_ui_page(tmp_path, monkeypatc
         st = _st(r)
         # a walk through the views: each shown alone, the one before gone; GRAPH's slot is the
         # selection again
-        for key in ("faces", "seq", "audio"):
+        for key in ("loadable", "seq", "audio"):
             r.reg["ui.page"].set(PAGE_KEYS.index(key))
             d.run(d.wait(2))
             assert st["pane_drawn"] == [key], key
@@ -73,9 +73,9 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_ui_page(tmp_path, monkeypatc
 
         # a click on the selection's chip with a section up: `ui.page` and `Panel.page` say so
         # too, so the history has it
-        r.reg["ui.page"].set(PAGE_KEYS.index("view"))
+        r.reg["ui.page"].set(PAGE_KEYS.index("analyzer"))
         d.run(d.wait(3))
-        assert r.reg["ui.page"].value == PAGE_KEYS.index("view")
+        assert r.reg["ui.page"].value == PAGE_KEYS.index("analyzer")
         d.run(d.click("pane.selection"), d.park())
         assert ui_pane.showing(r.panel) == "selection" and PAGE_KEYS[r.panel.page] == "graph"
         assert r.reg["ui.page"].value == PAGE_KEYS.index("graph")
@@ -92,13 +92,13 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_ui_page(tmp_path, monkeypatc
 def test_page_keys_are_append_only_so_saved_indices_keep_their_slot(pane):  # noqa: F811
     r, d = pane
     st = _st(r)
-    # the FX and CAMERA sections are gone; their slots stay, so a key row or an old show that
-    # names one lands on the selection
+    # a retired slot (view, fx, camera, fractal: no section of that name) stays in its place,
+    # so a key row or a binding that names one lands on the selection
     assert PAGE_KEYS == [
         "output", "view", "faces", "media", "camera", "lookback", "fx", "audio", "analyzer",
         "routing", "graph", "lfo", "seq", "hands", "loadable", "system", "players", "playlist",
         "fractal"]                                       # (appended, every slot kept)
-    for retired in ("fx", "camera"):
+    for retired in ("view", "fx", "camera", "fractal"):
         r.reg["ui.page"].set(PAGE_KEYS.index(retired))
         assert PAGE_KEYS[r.panel.page] == retired
         d.run(d.wait(3))
@@ -115,11 +115,10 @@ def test_page_keys_are_append_only_so_saved_indices_keep_their_slot(pane):  # no
     # the table `ui.page` indexes names a section in every slot, GRAPH's being the selection;
     # the retired slots are kept for saved bindings and show the selection
     assert ui_pane.section_of("graph") == "selection"
-    assert {k for k in PAGE_KEYS if ui_pane.section_of(k) != k} == {"graph", "playlist",
-                                                                    "lookback", "fx", "camera",
-                                                                    "lfo", "media"}
-    assert {ui_pane.section_of(k) for k in ("playlist", "lookback", "fx", "camera", "lfo")} == {
-        "selection"}
+    retired = {"view", "faces", "playlist", "lookback", "fx", "camera", "lfo", "media",
+               "fractal"}
+    assert {k for k in PAGE_KEYS if ui_pane.section_of(k) != k} == {"graph"} | retired
+    assert {ui_pane.section_of(k) for k in retired} == {"selection"}
     assert set(ui_pane.KEYS) - set(PAGE_KEYS) == {"selection"}
     # append-only: every saved binding keeps its slot
     assert PAGE_KEYS.index("players") == 16 and PAGE_KEYS.index("system") == 15
@@ -148,7 +147,7 @@ def test_every_section_has_an_icon_and_a_place_in_the_row():
     assert whole[:len(ui_pane.TABS)] == ui_pane.TABS
 
 
-@pytest.mark.parametrize("w, kept", [(0.0, 1), (80.0, 1), (320.0, 7), (10_000.0, 13)])
+@pytest.mark.parametrize("w, kept", [(0.0, 1), (80.0, 1), (320.0, 7), (10_000.0, 10)])
 def test_the_row_holds_what_its_width_allows_and_the_ellipsis_the_rest(w, kept):
     """`split` hands the row as many sections as fit and the ellipsis the
     rest — every section, once, in the row's order; a row wide enough for all
@@ -286,9 +285,8 @@ def test_each_later_section_draws_in_the_pane_and_nothing_passes_its_edge(
 
 
 STAGE3_IDS = {
-    "view": "view.bright",
     "routing": "macro.1",
-    "hands": "ghost.on",
+    "hands": "hands.1.on",
     "system": "ui.cheatsheet",
 }
 

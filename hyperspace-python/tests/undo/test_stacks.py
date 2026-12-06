@@ -38,7 +38,7 @@ def test_there_are_three_stacks_and_they_watch_apart(stacks):
 def _each_undo_takes_back_its_own_deck(rig):
     """An edit on deck 2 is a step on deck 2's stack and only there; each undo takes back
     its own deck's edit, whichever was newer."""
-    a, b = rig.one.reg["view.bright"], rig.two.reg["view.bright"]
+    a, b = rig.one.reg["shape.1.bright"], rig.two.reg["shape.1.bright"]
     assert a is not b
     was = (a.base, b.base)
     a.set(was[0] + 0.1)
@@ -55,7 +55,7 @@ def _each_undo_takes_back_its_own_deck(rig):
 def _cmd_z_follows_the_panels_deck(rig):
     """⌘Z is the panel's deck's: moving the panel moves which stack it reaches, and moves
     no step: each stack stays with its `Deck`."""
-    a, b = rig.one.reg["view.bright"], rig.two.reg["view.bright"]
+    a, b = rig.one.reg["shape.1.bright"], rig.two.reg["shape.1.bright"]
     was = (a.base, b.base)
     a.set(was[0] + 0.1)
     b.set(was[1] + 0.2)
@@ -139,7 +139,7 @@ def test_undo_in_a_meta_section_never_moves_a_deck(stacks, which):
     p.step(3)
     go(rig)
     here_is_meta(rig, False)                           # (and past: a pass of the mouse)
-    deck.reg["view.bright"].step(3)                    # newer, and not what is meant
+    deck.reg["shape.1.bright"].step(3)                    # newer, and not what is meant
     go(rig)
     looks = (bases(rig.one), bases(rig.two))
     steps = (len(rig.one.undo.stack), len(rig.two.undo.stack))
@@ -191,9 +191,9 @@ def _panel(rig) -> Panel:
 def test_in_a_playlist_section_cmd_z_says_nothing_is_on_a_stack(stacks):
     """No stack answers there (`NOTHING_HERE`), so a press there is no focus event."""
     rig = stacks
-    p = rig.one.reg["view.bright"]
+    p = rig.one.reg["shape.1.bright"]
     was = p.base
-    rig.one.reg["view.bright"].step(3)
+    rig.one.reg["shape.1.bright"].step(3)
     go(rig)
     rig.inside["meta"] = None
     rig.reg["edit.undo"].fire()
@@ -222,7 +222,7 @@ def test_the_meta_controllers_rows_are_a_step_and_their_undo_writes_their_file(s
     t1, t2 = rig.one.table, rig.two.table
     meta_table = t1.meta_table
     path = meta_table.path
-    row = Binding("key:F13", "view.points", "toggle")
+    row = Binding("key:F13", "shape.1.points", "toggle")
     assert routing.is_meta_row(row)
     t1.add(row)
     t1.write()

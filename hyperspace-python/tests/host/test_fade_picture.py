@@ -65,13 +65,13 @@ def test_above_the_end_the_off_air_deck_draws_first_at_each_outputs_size(monkeyp
 
     main = SimpleNamespace(cloud_source=None, poi_source=None, bands=(0.5,), bg_alpha=0.5,
                            max_frame=(1920, 1080), dim=0.3,
-                           ghost=SimpleNamespace(source=None))
-    r = SimpleNamespace(ghost=SimpleNamespace(source="hands"), wiring="its own", media="its own",
+                           hands_source=None)
+    r = SimpleNamespace(hands_source="hands", wiring="its own", media="its own",
                         cloud_source="clouds", poi_source="poi")
     hand_over(main, r)
     assert r.max_frame == (1920, 1080) and r.dim == 1.0 and r.bg_alpha == 0.5
     assert r.bands == (0.5,)
-    assert (r.cloud_source, r.poi_source, r.ghost.source) == ("clouds", "poi", "hands")
+    assert (r.cloud_source, r.poi_source, r.hands_source) == ("clouds", "poi", "hands")
     assert r.wiring == "its own" and r.media == "its own"
 
     log: list[str] = []

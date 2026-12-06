@@ -1762,7 +1762,7 @@ def view_angles(i: int, ang, flat: bool = False):
     shape takes `ang` itself — or, with the 3D switch holding its 4D pose
     (`flat`, ViewState.held), the 3D angles alone: the pose it held is its
     body (shape_view), which the 3D planes turn rigidly. A pure function of
-    what it is given: the integrator and the rot.* params are untouched."""
+    what it is given: the integrator and the shape.1.phase.* params are untouched."""
     if not (flat or is_3d(i)):
         return ang
     return [float(a) for a in ang[:3]] + [0.0, 0.0, 0.0]
@@ -2104,14 +2104,14 @@ def _to3(V: np.ndarray, ang, d4: float):
 
 def project3(V: np.ndarray, ang, d4: float = 2.6) -> np.ndarray:
     """The (n, 3) cloud the renderer views: rotated in 4D and divided down
-    to 3D, before the camera. What the volume ratio is measured on."""
+    to 3D, before the shape's 3D turn. What the volume ratio is measured on."""
     x, y, z, _, _ = _to3(V, ang, d4)
     return np.stack([x, y, z], axis=1)
 
 
-def _camera(x, y, z, yaw: float, pitch: float):
-    """The 3D camera's turn: yaw about y, then pitch. (x1, y1, z1); the
-    larger z1, the nearer the camera. project_h's middle step."""
+def _turn3(x, y, z, yaw: float, pitch: float):
+    """The shape's 3D turn: yaw about y, then pitch. (x1, y1, z1); the
+    larger z1, the nearer the viewer. project_h's middle step."""
     cy, sy = math.cos(yaw), math.sin(yaw)
     cp, sp = math.cos(pitch), math.sin(pitch)
     x1 = x * cy + z * sy
@@ -2122,21 +2122,21 @@ def _camera(x, y, z, yaw: float, pitch: float):
 
 
 def turn_matrix(yaw: float, pitch: float) -> np.ndarray:
-    """`_camera`'s turn — the shape's yaw about y, then pitch — as a 3×3
+    """`_turn3` — the shape's yaw about y, then pitch — as a 3×3
     (column vectors), so what is turned on the GPU (a point cloud)
     turns exactly as the shape's vertices do on the CPU."""
     e = np.eye(3)
-    x1, y1, z1 = _camera(e[0], e[1], e[2], yaw, pitch)
+    x1, y1, z1 = _turn3(e[0], e[1], e[2], yaw, pitch)
     return np.stack([x1, y1, z1])
 
 
 def view_depth(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6) -> np.ndarray:
-    """How near each vertex is to the 3D camera, nearer larger: z after the
-    4D divide and the camera's yaw and pitch, the depth the 3D divide
+    """How near each vertex is to the viewer, nearer larger: z after the
+    4D divide and the shape's yaw and pitch, the depth the 3D divide
     reads. What a 3D shape's depth cue reads, as a 4D shape's reads w
     (the depth the 4D divide reads)."""
     x, y, z, _, _ = _to3(V, ang, d4)
-    return _camera(x, y, z, yaw, pitch)[2]
+    return _turn3(x, y, z, yaw, pitch)[2]
 
 
 def project_h(
@@ -2152,7 +2152,7 @@ def project_h(
     perspective-correct across that face.
     """
     x, y, z, v, div4 = _to3(V, ang, d4)
-    x1, y1, z1 = _camera(x, y, z, yaw, pitch)
+    x1, y1, z1 = _turn3(x, y, z, yaw, pitch)
     div3 = CAM3 - z1 * 0.9
     k2 = CAM3 / div3
     scale = min(w, h) * 0.30
@@ -2166,9 +2166,9 @@ def project_h(
 # The renderer's path is not project_h: the CPU takes a
 # vertex to 3D (`world_points`: rotate4, the 4D divide, the yaw/pitch
 # turntable) and the GPU takes it on to the clip through two 4×4s — the
-# shape's world transform (`model_matrix`: camera.zoom scales it about the
-# world origin, camera.pan moves it) and the eye (`eye_matrix`: a fixed
-# perspective camera, the `eye.*` params). The default eye IS project_h's
+# shape's world transform (`model_matrix`: shape.1.scale scales it about the
+# world origin, shape.1.position moves it) and the scene's camera (`eye_matrix`:
+# a perspective camera at its pose, `camera.<n>`). The default camera IS project_h's
 # 3D divide: CAM3 − 0.9·z1 is an eye at CAM3 / 0.9 on +z looking at the
 # origin, and min(w, h)·SCALE px per unit at the origin is a field of view
 # across the shorter side with tan(fov / 2) = 1 / (2·SCALE·distance). With
@@ -2182,7 +2182,7 @@ EYE_DISTANCE = CAM3 / 0.9            # world units from the eye to the origin
 EYE_FOV = math.degrees(2.0 * math.atan(1.0 / (2.0 * SCALE * EYE_DISTANCE)))   # ≈ 47.6°
 EYE_NEAR = 0.05                      # the eye's clip planes, world units: depth for
 EYE_FAR = 1000.0                     # the scene's depth test, nothing the picture shows
-# a preset/2 file's camera.pan is in logical px; through the default eye a
+# a preset/2 file's shape.1.position is in logical px; through the default eye a
 # px at the origin is min(w, h)·SCALE of a unit, and the reference screen
 # is the 1080p render cap (the projector the party runs on): 324 px a unit
 PAN_REF_PX = SCALE * 1080.0
@@ -2192,24 +2192,33 @@ def world_points(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6):
     """The CPU's half of the one camera: (P, div4, w) — P (n, 3) the
     vertices after the 4D tumble, the 4D divide and the yaw/pitch
     turntable (x right, y up, z toward the eye), in the shape's own units
-    (the unit circumradius), before camera.zoom/pan; div4 the 4D divisor,
+    (the unit circumradius), before shape.1.scale/pan; div4 the 4D divisor,
     which the face shader multiplies into its clip w so the faces' uv
     stays perspective-correct across the 4D divide as well; w the rotated
     4D w, project_h's pd (the depth cue)."""
     x, y, z, v, div4 = _to3(V, ang, d4)
-    x1, y1, z1 = _camera(x, y, z, yaw, pitch)
+    x1, y1, z1 = _turn3(x, y, z, yaw, pitch)
     return np.stack([x1, y1, z1], axis=1), div4, v[:, 3].copy()
 
 
-def turned_depth(i: int, P: np.ndarray, pd: np.ndarray, offset) -> np.ndarray:
+def turned_depth(i: int, P: np.ndarray, pd: np.ndarray, offset=None,
+                 back=None) -> np.ndarray:
     """`shape_world`'s depth cue `pd` for shape i with the world's offset (a 4×4,
-    `world.World.offset_matrix`) turning it: a 3D
-    shape's vertices (each 3D layer's, in a scene) cue and sort on their z
-    toward the eye after the offset's turn — what `view_depth` reads, turned; a
-    4D shape's stays its w. The offset's move shifts every depth alike and is
-    left out."""
+    `world.World.offset_matrix`; None the identity) turning it, seen by a
+    camera whose back axis is `back` (a world direction, `camera_axes`; None
+    the default camera's +z): a 3D shape's vertices (each 3D layer's, in a
+    scene) cue and sort on their depth toward that camera after the
+    offset's turn — what `view_depth` reads, turned; a 4D shape's stays its
+    w. The offset's move, and the shape's scale and position, shift or
+    scale every depth alike and are left out."""
     g = geom(i)
-    z = np.asarray(P, dtype=np.float64) @ np.asarray(offset, dtype=np.float64)[2, :3]
+    if back is None:
+        axis = np.asarray(offset, dtype=np.float64)[2, :3]
+    else:
+        axis = np.asarray(back, dtype=np.float64)
+        if offset is not None:
+            axis = np.asarray(offset, dtype=np.float64)[:3, :3].T @ axis
+    z = np.asarray(P, dtype=np.float64) @ axis
     out = np.array(pd, dtype=np.float64, copy=True)
     for a, b, j, _ in g.get("layers") or [(0, g["n"], i, 1.0)]:
         if is_3d(j):
@@ -2218,7 +2227,7 @@ def turned_depth(i: int, P: np.ndarray, pd: np.ndarray, offset) -> np.ndarray:
 
 
 def model_matrix(zoom: float = 1.0, pan=(0.0, 0.0), offset=None) -> np.ndarray:
-    """camera.zoom / camera.pan as the shape's world transform, 4×4
+    """shape.1.scale / shape.1.position as the shape's world transform, 4×4
     (column vectors): scale about the world origin, then move. pan is in
     world units — the shape's unit circumradius — with pan.y positive
     *down* the screen (so a stored or routed pan keeps
@@ -2235,34 +2244,15 @@ def model_matrix(zoom: float = 1.0, pan=(0.0, 0.0), offset=None) -> np.ndarray:
     return m if offset is None else m @ np.asarray(offset, dtype=np.float64)
 
 
-def eye_turn(yaw: float = 0.0, pitch: float = 0.0) -> np.ndarray:
-    """The eye's orbit about the world origin, 3×3: `yaw`
-    radians round the world's y (the eye to the right as it grows), then
-    `pitch` radians up. The identity at 0, 0 — the eye on +z."""
-    a, b = float(yaw), float(pitch)
-    ry = np.array([[math.cos(a), 0.0, math.sin(a)], [0.0, 1.0, 0.0],
-                   [-math.sin(a), 0.0, math.cos(a)]])
-    rx = np.array([[1.0, 0.0, 0.0], [0.0, math.cos(b), math.sin(b)],
-                   [0.0, -math.sin(b), math.cos(b)]])
-    return ry @ rx
-
-
-def eye_position(distance: float = EYE_DISTANCE, yaw: float = 0.0,
-                 pitch: float = 0.0) -> np.ndarray:
-    """Where the eye stands in the world (x, y, z): `distance` from the
-    origin it looks at, orbited by `yaw` and `pitch` (`eye_turn`)."""
-    return eye_turn(yaw, pitch) @ np.array([0.0, 0.0, float(distance)])
-
-
-def eye_matrix(w: float, h: float, fov: float = EYE_FOV, distance: float = EYE_DISTANCE,
-               near: float = EYE_NEAR, far: float = EYE_FAR, *, yaw: float = 0.0,
-               pitch: float = 0.0) -> np.ndarray:
-    """The eye's view-projection, 4×4 (column vectors): at `distance` on
-    +z looking at the world origin, y up, `fov` degrees across the
-    shorter side of a (w, h) picture (the longer side sees more), OpenGL
-    clip space. The defaults are project_h's divide (module comment).
-    `yaw` / `pitch` orbit the eye about the origin, still
-    looking at it (`eye_turn`); at 0, 0 the eye is on +z, unorbited."""
+def eye_matrix(w: float, h: float, pose=None, fov: float = EYE_FOV,
+               near: float = EYE_NEAR, far: float = EYE_FAR) -> np.ndarray:
+    """A camera's view-projection, 4×4 (column vectors): the camera at
+    `pose` (a 3D `world.Pose`: where it stands, `position`, and its
+    orientation, `rotation4`, looking down its own −z, y up; None the default
+    camera, `EYE_DISTANCE` on +z looking at the world origin) and its
+    projection, `fov` degrees across the shorter side of a (w, h) picture
+    (the longer side sees more), OpenGL clip space. The default camera is
+    project_h's divide (module comment)."""
     f = 1.0 / math.tan(math.radians(fov) / 2.0)
     aspect = max(float(w), 1e-6) / max(float(h), 1e-6)
     p = np.zeros((4, 4))
@@ -2274,17 +2264,18 @@ def eye_matrix(w: float, h: float, fov: float = EYE_FOV, distance: float = EYE_D
     p[2, 3] = 2.0 * far * near / (near - far)
     p[3, 2] = -1.0
     view = np.eye(4)
-    view[2, 3] = -float(distance)
-    if yaw or pitch:
-        turn = np.eye(4)
-        turn[:3, :3] = eye_turn(yaw, pitch).T     # the world into the orbited eye's frame
-        view = view @ turn
+    if pose is None:
+        view[2, 3] = -EYE_DISTANCE
+    else:
+        back = np.asarray(pose.rotation4())[:3, :3].T     # the world into the camera's frame
+        view[:3, :3] = back
+        view[:3, 3] = -(back @ np.asarray(pose.position, dtype=np.float64)[:3])
     return p @ view
 
 
 def eye_project(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6,
                 w: int = 1200, h: int = 800, *, zoom: float = 1.0, pan=(0.0, 0.0),
-                fov: float = EYE_FOV, distance: float = EYE_DISTANCE,
+                fov: float = EYE_FOV, pose=None,
                 dtype=np.float64, offset=None) -> tuple[np.ndarray, np.ndarray]:
     """(px, py) in logical pixels, y down, through the one camera: what
     the scene's vertex shader computes (`render.FACE_VS`, `LINE_VS`), on
@@ -2293,7 +2284,7 @@ def eye_project(V: np.ndarray, ang, yaw: float, pitch: float, d4: float = 2.6,
     project_h's (px, py). `offset`: the world's offset on the shape
     (`model_matrix`)."""
     P, _, _ = world_points(V, ang, yaw, pitch, d4)
-    mvp = (eye_matrix(w, h, fov, distance) @ model_matrix(zoom, pan, offset)).astype(dtype)
+    mvp = (eye_matrix(w, h, pose, fov) @ model_matrix(zoom, pan, offset)).astype(dtype)
     q = np.concatenate([P, np.ones((len(P), 1))], axis=1).astype(dtype)
     c = q @ mvp.T
     nx, ny = c[:, 0] / c[:, 3], c[:, 1] / c[:, 3]
@@ -2308,8 +2299,36 @@ def px_per_unit(w: float, h: float, fov: float = EYE_FOV,
     return min(float(w), float(h)) / 2.0 / math.tan(math.radians(fov) / 2.0) / float(distance)
 
 
+def camera_axes(pose=None) -> tuple[np.ndarray, np.ndarray]:
+    """Where a camera stands and how it is turned: (its position (3,), the
+    3×3 whose columns are its right, up and back axes in the world). It
+    looks down its own −z, so the back axis points from what it sees toward
+    it. `pose` a 3D `world.Pose`; None the default camera (`EYE_DISTANCE` on
+    +z, unturned: the identity's axes)."""
+    if pose is None:
+        return np.array([0.0, 0.0, EYE_DISTANCE]), np.eye(3)
+    return (np.asarray(pose.position, dtype=np.float64)[:3].copy(),
+            np.asarray(pose.rotation4(), dtype=np.float64)[:3, :3].copy())
+
+
+def origin_depth(pose=None) -> float:
+    """How far in front of a camera at `pose` (`camera_axes`) the world
+    origin is, along its view axis: an orbit's distance for a camera that
+    orbits the origin, `EYE_DISTANCE` for the default one. Never below
+    `EYE_NEAR` (a camera level with the origin, or past it)."""
+    at, axes = camera_axes(pose)
+    return max(float(at @ axes[:, 2]), EYE_NEAR)
+
+
+def camera_px_per_unit(w: float, h: float, pose=None, fov: float = EYE_FOV) -> float:
+    """`px_per_unit` through a camera at `pose` and `fov` (`camera_axes`):
+    logical px a world unit spans at the world origin's depth before it
+    (`origin_depth`). The default camera's is `px_per_unit`'s, bit for bit."""
+    return px_per_unit(w, h, fov, origin_depth(pose))
+
+
 def pan_px_to_world(px: float) -> float:
-    """A preset/2 file's camera.pan (logical px) in world units, through
+    """A preset/2 file's shape.1.position (logical px) in world units, through
     the default eye at the reference screen (`PAN_REF_PX`): the shape's
     centre lands where it did on that screen."""
     return float(px) / PAN_REF_PX
@@ -2319,7 +2338,7 @@ def shape_view(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """What the renderer draws shape i at: project_h's (px, py, pd, wc) at
     the shape's own angles (view_angles), with pd its depth cue — w for a
-    4D shape, the depth toward the 3D camera for a 3D one (view_depth). A
+    4D shape, the depth toward the viewer for a 3D one (view_depth). A
     4D shape is turned to `body` first (ViewState.body: a 4×4 turn, None
     for none), then by its angles; `flat` is the 3D switch holding it. A
     scene (Shape.layers) projects each layer at its own angles: its
@@ -2337,8 +2356,8 @@ def shape_view(
         if is_3d(j):
             # its w is 0 at every angle, so the depth cue (pd: fade, width,
             # draw order) would sit flat at its dimmest; it cues on its
-            # depth toward the 3D camera (yaw and pitch included, so a
-            # camera turned round never puts the far side on top), as a 4D
+            # depth toward the viewer (yaw and pitch included, so a
+            # shape turned round never puts the far side on top), as a 4D
             # shape cues on its depth toward the 4D eye
             pd = view_depth(V, la, yaw, pitch, d4=d4)
         if "layers" not in g:

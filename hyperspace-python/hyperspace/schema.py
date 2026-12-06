@@ -14,8 +14,15 @@ from . import graph as G
 LOADABLE_KIND = "hyperspace.loadable"
 # the version every save writes and the one shape a current file has: the
 # point clouds the patch's own nodes, an effect's second picture a slot of
-# its own, the eye and the hands' and clouds' looks in `values`
-SAVE_VERSION = 13
+# its own, the hands' and clouds' looks in `values`, no backdrop
+# node (a composite lays a picture under the scene), every node by the id
+# rule (a hands node `hands.<n>`, its params `hands.<n>.*`; a channel's
+# `channel.<c>.*`; the shape `shape.1`, its params `shape.1.*` and its pose,
+# fractal settings and dive in its state, `state`; each scene's camera a
+# camera node, `camera.<n>`, wired into its `camera`; the copies of a
+# geometry an instancing node's, `instances.<n>`, between it and its scene;
+# a hand mask's camera a wire into its `camera`, no `handmask.<n>.eye`)
+SAVE_VERSION = 22
 SAVE_SCHEMA = f"{LOADABLE_KIND}/{SAVE_VERSION}"
 # the loadable patch's bus cuts, `graph.BusCuts`'s JSON
 BUS_KEY = "bus"
@@ -49,17 +56,14 @@ def group_number(gid: Any) -> int:
 
 
 def effect_of(pid: str) -> str | None:
-    """The effect instance an `fx.<name>.<key>` id belongs to (`fx.acid.mix`
-    → `acid`, `fx.acid.2.mix` → `acid.2`); None for anything else,
-    `fx.face_map` included."""
-    parts = pid.split(".")
-    if parts[0] != "fx" or len(parts) < 3:
-        return None
-    return ".".join(parts[1:-1])
+    """The effect node an effect's own param `<node id>.<key>` belongs to
+    (`acid.1.mix` → `acid.1`); None for anything else, `shape.1.face_map`
+    included."""
+    return G.effect_owner(pid)
 
 
 def wire_end(dst: Any) -> str | None:
-    """The node a wire's `to` names (`acid.image` → `acid`), None for none."""
+    """The node a wire's `to` names (`acid.1.image` → `acid.1`), None for none."""
     return dst.rpartition(".")[0] if isinstance(dst, str) and "." in dst else None
 
 

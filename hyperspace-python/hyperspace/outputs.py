@@ -63,6 +63,10 @@ class Switches:
     # whole rect and needs none). Off, the output is bit-identical
     flip_x: bool = False       # left-right
     flip_y: bool = False       # top-bottom
+    # overlay only: the translucent faces (and faint lines) lower the
+    # window's alpha, so the screen behind it shows through them
+    # (`Renderer.cut_through`, output 1's: the window overlay mode floats)
+    cut_through: bool = True
 
 
 def capped(size: tuple[int, int], cap: tuple[int, int] | None) -> tuple[int, int]:
@@ -107,14 +111,15 @@ class Handoff:
        `rect` (in its framebuffer, the view's `viewport` included) — 1:1 when `rect`'s size is `frame_size`, else scaled; with
        `bg_alpha` 1 it writes alpha 1. `frame` None: the ground only;
     3. lays `hands` (the hands' layer, premultiplied, frame-sized) over the
-       same `rect` at `alpha`: colour ONE / ONE_MINUS_SRC_ALPHA, and alpha
+       same `rect` at `alpha` (the laid node's opacity): colour ONE / ONE_MINUS_SRC_ALPHA, and alpha
        ZERO / ONE on an opaque ground (`bg_alpha` 1) — `Ghost.composite`'s
        blend; with `blend` "add" colour ONE / ONE instead, and
        alpha ONE / ONE_MINUS_SRC_ALPHA on a see-through ground. None: no
        hands after the effects on this output;
     4. lays `readout` (the guide and the tethers' labels when they are a
        layer of their own — on every output that shows the hands,
-       over or through) into `rect` the same way. None: nothing;
+       over or through) into `rect` the same way, at `readout_alpha` (the
+       opacity of the hands node whose readout it is). None: nothing;
     4½. mixes `mix`, the other deck's finished picture for this
        output (premultiplied, the whole framebuffer), in at `mix_k`
        (`Renderer.mix_pass`'s blend). None: no fade on;
@@ -146,6 +151,7 @@ class Handoff:
     hands: moderngl.Texture | None = None
     readout: moderngl.Texture | None = None
     alpha: float = 1.0
+    readout_alpha: float = 1.0
     factor: float = 1.0
     bg_alpha: float = 1.0
     flip: tuple[bool, bool] = (False, False)   # steps 2–4 mirrored in `rect`
@@ -555,7 +561,7 @@ class CanvasTap:
     pool of RGBA8 textures on the control window's context, written by
     `replay.grab` at the end of a frame the canvas was wanted on. Each
     grab goes into a texture no frame holds (`Lease`): a frame a channel
-    keeps (`media.<c>.rate` 0) names a texture no later grab writes and no
+    keeps (`channel.<c>.rate` 0) names a texture no later grab writes and no
     resize frees, however many readers go on grabbing beside it — the
     pool is two textures with every reader live (written in turn) and
     grows by one per frame held. Wanted only while a channel polls the
@@ -1121,7 +1127,7 @@ class PreviewTextures:
 
 # a frame texture or a layer into a rect of a presenter's framebuffer:
 # 1:1 by texelFetch (the renderer's SHOW_FS) or scaled by the sampler,
-# times `u_k` (1 for the frame, ghost.alpha for a layer); on an opaque
+# times `u_k` (1 for the frame, hands.<n>.alpha for a layer); on an opaque
 # ground the frame writes alpha 1
 PRESENT_FS = """
 #version 330
@@ -1578,7 +1584,8 @@ class Presenter:
                 vao.render(moderngl.TRIANGLES, vertices=3)
             # the hands' blend (screen too); the readout is over
             how = getattr(ho, "blend", "over")
-            for layer, laid in ((ho.hands, how), (ho.readout, "over")):         # 3, 4
+            for layer, laid, k in ((ho.hands, how, ho.alpha),                   # 3, 4
+                                   (ho.readout, "over", getattr(ho, "readout_alpha", ho.alpha))):
                 if layer is None or rect[2] <= 0 or rect[3] <= 0:
                     continue
                 ctx.viewport = rect
@@ -1592,7 +1599,7 @@ class Presenter:
                 self._wrap(layer).use(location=0)
                 prog["u_scaled"].value = 1          # as Ghost.composite samples it
                 prog["u_origin"].value = rect[:2]
-                prog["u_k"].value = float(ho.alpha)
+                prog["u_k"].value = float(k)
                 prog["u_opaque"].value = 0
                 vao.render(moderngl.TRIANGLES, vertices=3)
             self._mix(ho, full, opaque)                                         # 4½

@@ -106,26 +106,26 @@ def test_an_osc_entry_alone_adds_the_device_and_a_fader_moves_a_routed_param(tmp
     assert [p.kind for p in d.sources] == ["value", "value", "trigger", "trigger"]
     assert all(p.velocity for p in d.sources if p.kind == "trigger")
     # nothing heard: `lost`, the routes dormant, the camera where the loadable patch put it
-    yaw0, pitch0 = reg["camera.yaw"].norm, reg["camera.pitch"].norm
+    yaw0, pitch0 = reg["shape.1.yaw"].norm, reg["shape.1.pitch"].norm
     for _ in range(5):
         _frame(s)
     assert d.status == "lost" and router.feeds["phone"] is None
-    assert not reg["camera.yaw"].modulated and not reg["camera.pitch"].modulated
+    assert not reg["shape.1.yaw"].modulated and not reg["shape.1.pitch"].modulated
     # published like the hands' lanes: names, labels, rests
     assert router.names["phone"] == {"x": 0, "y": 1}
     assert router.labels["phone"] == ["x", "y"] and router.rests["phone"] == [0.0, 0.0]
     # a message to /x moves the param routed from phone:x
     c = _client(s)
     c.send_message("/x", 0.8)
-    _until(s, lambda: reg["camera.yaw"].modulated, "phone:x on camera.yaw")
+    _until(s, lambda: reg["shape.1.yaw"].modulated, "phone:x on shape.1.yaw")
     assert d.status == "connected"
-    assert reg["camera.yaw"].eff_norm == pytest.approx(0.8, abs=1e-6)
-    assert reg["camera.yaw"].norm == pytest.approx(yaw0)              # the base never moves
+    assert reg["shape.1.yaw"].eff_norm == pytest.approx(0.8, abs=1e-6)
+    assert reg["shape.1.yaw"].norm == pytest.approx(yaw0)              # the base never moves
     # /y has not been sent: its lane reads NaN and its push row stays dormant
-    assert math.isnan(router.feeds["phone"][1]) and not reg["camera.pitch"].modulated
+    assert math.isnan(router.feeds["phone"][1]) and not reg["shape.1.pitch"].modulated
     c.send_message("/y", 1.0)
-    _until(s, lambda: reg["camera.pitch"].modulated, "phone:y on camera.pitch")
-    assert reg["camera.pitch"].eff_norm == pytest.approx(min(1.0, pitch0 + 0.25), abs=1e-6)
+    _until(s, lambda: reg["shape.1.pitch"].modulated, "phone:y on shape.1.pitch")
+    assert reg["shape.1.pitch"].eff_norm == pytest.approx(min(1.0, pitch0 + 0.25), abs=1e-6)
     assert ui.device_lines(s.rig) == [
         f"phone  ·  osc  ·  connected  ·  4 sources  ·  UDP 127.0.0.1:{d.io.port}  ·  /y 1"]
     s.rig.apply([])                                   # the entry removed from config.toml
@@ -160,10 +160,10 @@ def test_connected_within_timeout_and_held_while_silent_unless_hold_false(tmp_pa
     assert d.status == "lost"
     # held: a phone fader left alone keeps its place
     assert router.feeds["phone"][0] == pytest.approx(0.6, abs=1e-6)
-    assert reg["camera.yaw"].eff_norm == pytest.approx(0.6, abs=1e-6)
+    assert reg["shape.1.yaw"].eff_norm == pytest.approx(0.6, abs=1e-6)
     c.send_message("/x", 0.2)
     _until(s, lambda: d.status == "connected", "the next message")
-    assert reg["camera.yaw"].eff_norm == pytest.approx(0.2, abs=1e-6)
+    assert reg["shape.1.yaw"].eff_norm == pytest.approx(0.2, abs=1e-6)
 
     # hold = false: the routes go in a silence
     s = _show(tmp_path / "dormant", PHONE + "timeout = 1.0\nhold = false\n")
@@ -171,15 +171,15 @@ def test_connected_within_timeout_and_held_while_silent_unless_hold_false(tmp_pa
     d = s.rig.get("phone")
     c = _client(s)
     c.send_message("/x", 0.6)
-    _until(s, lambda: reg["camera.yaw"].modulated, "the route")
+    _until(s, lambda: reg["shape.1.yaw"].modulated, "the route")
     s.now[0] += 1.5
     _frame(s)
     assert d.status == "lost" and router.feeds["phone"] is None
-    assert not reg["camera.yaw"].modulated
+    assert not reg["shape.1.yaw"].modulated
     c.send_message("/y", 0.4)                        # back; /x not resent: still dormant
     _until(s, lambda: d.status == "connected", "the next message")
     _frame(s)
-    assert math.isnan(router.feeds["phone"][0]) and not reg["camera.yaw"].modulated
+    assert math.isnan(router.feeds["phone"][0]) and not reg["shape.1.yaw"].modulated
 
 
 def test_a_hit_fires_its_rows_by_velocity(tmp_path):
@@ -188,23 +188,23 @@ def test_a_hit_fires_its_rows_by_velocity(tmp_path):
     message's first number), a velocity of 0 presses nothing."""
     s = _show(tmp_path)
     reg, table = s.app.reg, s.app.router.table
-    table.add(Binding("phone:hit", "view.points", "toggle"))
-    table.add(Binding("phone:hit", "view.bright", "abs"))
-    points = reg["view.points"].value
+    table.add(Binding("phone:hit", "shape.1.points", "toggle"))
+    table.add(Binding("phone:hit", "shape.1.bright", "abs"))
+    points = reg["shape.1.points"].value
     c = _client(s)
     c.send_message("/hit", 0.3)
-    _until(s, lambda: reg["view.points"].value != points, "the toggle")
-    assert reg["view.bright"].norm == pytest.approx(0.3, abs=1e-6)
+    _until(s, lambda: reg["shape.1.points"].value != points, "the toggle")
+    assert reg["shape.1.bright"].norm == pytest.approx(0.3, abs=1e-6)
     c.send_message("/hit", 0.0)                      # a release: nothing toggles, abs lands 0
-    _until(s, lambda: reg["view.bright"].norm == 0.0, "the release")
-    assert reg["view.points"].value != points
+    _until(s, lambda: reg["shape.1.bright"].norm == 0.0, "the release")
+    assert reg["shape.1.points"].value != points
     c.send_message("/hit", [])                       # no argument: velocity 1
-    _until(s, lambda: reg["view.points"].value == points, "the second press")
-    assert reg["view.bright"].norm == pytest.approx(1.0)
+    _until(s, lambda: reg["shape.1.points"].value == points, "the second press")
+    assert reg["shape.1.bright"].norm == pytest.approx(1.0)
     # an address the entry does not list is heard (connected) and does nothing
     c.send_message("/elsewhere", 1.0)
     _until(s, lambda: s.rig.get("phone").message.startswith("/elsewhere"), "the stray")
-    assert reg["view.points"].value == points
+    assert reg["shape.1.points"].value == points
 
 
 def _chasing(s):
@@ -294,21 +294,21 @@ def test_a_learn_for_the_role_takes_a_hit_as_a_row_and_a_moved_fader_as_a_route(
     s = _show(tmp_path)
     reg, table, lrn = s.app.reg, s.app.router.table, s.learn
     c = _client(s)
-    points = reg["view.points"].value
-    lrn.arm("view.points", "phone")
+    points = reg["shape.1.points"].value
+    lrn.arm("shape.1.points", "phone")
     c.send_message("/pad", 1.0)
     _until(s, lambda: lrn.learning is None, "the hit learn")
     (row,) = [b for b in table.bindings if b.source == "phone:pad"]
-    assert (row.target, row.op) == ("view.points", "toggle")
-    assert reg["view.points"].value == points        # the learning press acts on nothing
+    assert (row.target, row.op) == ("shape.1.points", "toggle")
+    assert reg["shape.1.points"].value == points        # the learning press acts on nothing
     assert "phone:pad" in (s.home / "bindings.json").read_text()     # the meta controller's, as a pad's
     c.send_message("/pad", 1.0)
-    _until(s, lambda: reg["view.points"].value != points, "the learned row")
+    _until(s, lambda: reg["shape.1.points"].value != points, "the learned row")
     # a fader moved from its rest becomes a route
-    lrn.arm("view.bright", "phone")
+    lrn.arm("shape.1.bright", "phone")
     c.send_message("/x", 0.05)                       # not far enough from its rest
     _until(s, lambda: s.rig.get("phone").message.startswith("/x"), "the nudge")
-    assert lrn.learning == "view.bright"
+    assert lrn.learning == "shape.1.bright"
     c.send_message("/x", 0.9)
     _until(s, lambda: lrn.learning is None, "the fader learn")
-    assert table.owner("view.bright").source == "phone:x"
+    assert table.owner("shape.1.bright").source == "phone:x"

@@ -71,7 +71,10 @@ class Hidden:
         self.cross = False          # draw a red cross where the fed mouse is
 
     def page(self, key: str) -> None:
-        self.panel.reg["ui.page"].set(PAGE_KEYS.index(key))
+        if key == "shape":                  # the shape's panel: its node selected
+            self.panel.select_graph_node("render:shape.1")
+        else:
+            self.panel.reg["ui.page"].set(PAGE_KEYS.index(key))
 
     def draw(self, n: int = 4, button: tuple[int, bool] | None = None) -> None:
         """`n` frames; `button` (which, down) is fed on the first."""
@@ -121,7 +124,7 @@ class Hidden:
 
 
 def main() -> None:
-    pid, page = "view.bright", "view"
+    pid, page = "shape.1.bright", "shape"
     h = Hidden("label menu shot")
     h.page(page)
     where: dict[str, tuple[float, float]] = {}

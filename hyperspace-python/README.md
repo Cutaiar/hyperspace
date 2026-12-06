@@ -39,8 +39,9 @@ The app keeps `~/Hyperspace/stall.log`: a 2 s stall of the whole loop, a
 render draw that raised, a render output that stopped presenting for 2 s
 while the panel runs, and a frame that began on a stranded framebuffer
 each append every thread's stack, with the time and the loaded preset.
-`kill -USR1 $(pgrep -f "bin/hyperspace")` from another terminal dumps
-on demand. The SYSTEM page shows the log's line once it has entries; a
+`kill -USR1 $(pgrep -x Hyperspace)` from another terminal dumps
+on demand. The process is named Hyperspace, so
+`pkill -x Hyperspace` quits it; the Dock still calls it python. The SYSTEM page shows the log's line once it has entries; a
 live render error is a red banner at the bottom of the control window.
 
 ## Layout
@@ -56,13 +57,13 @@ live render error is a red banner at the bottom of the control window.
   the render stack (`geometry`, `view`, `render`, `glsl`, `fx`, `lookback`,
   `dream`, `overlay`, `shaders/`), the panel (`ui`, `ui_bands`,
   `ui_routing`, `ui_feel`, `ui_graph`, `ui_lfo`, `ui_seq`, `ui_fx`, `ui_lookback`, `ui_loadable`,
-  `hands/panel`, `control`), the library (`library`, `preset`, `config`;
-  `scenes/band/` holds the band scenes) and the host (`app`, `hotreload`). Who owns
+  `hands/panel`, `control`), the library (`library`, `preset`, `config`)
+  and the host (`app`, `hotreload`). Who owns
   what and who may write a parameter: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 - `tests/` — pytest suite plus committed `golden/` traces recorded from
   `hyperspace-web/hyperspace.html` (the oracle for geometry and audio
   parity) and `legacy_chain.py`, the frozen six-band chain the analyzer
-  reproduces bit for bit.
+  follows within the parity tolerance (DECISIONS, Audio).
 - `tools/` — `record_golden.py` (re-records goldens via Playwright against
   the HTML oracle), `compare_render.py` (side-by-side diff),
   `gen_test_audio.py`, `midi_probe.py` (echoes what a controller sends;
@@ -96,7 +97,7 @@ Chromium.
 ## Operating it
 
 Everything the panel can set is a named parameter in `hyperspace/params.py`
-(`view.bright`, `band.2.atk`, …). Keys, the gamepad, MIDI, the hands and
+(`shape.1.bright`, `band.2.atk`, …). Keys, the gamepad, MIDI, the hands and
 the analyzer's lanes all drive those parameters through one binding table
 (`hyperspace/routing.py`), so any audio band, hand axis, LFO, envelope
 or step-sequencer lane can modulate any parameter. Press `/` in the app for the cheat sheet;
@@ -112,8 +113,9 @@ set on the desk only) and the meta controller. Nothing ships with
 the app: the library is the owner's, in the one folder `[library] path`
 names (the shared Google Drive folder; unset, nothing is saved — never
 into `~/Hyperspace`), as plain JSON the running app follows when you edit
-it; a fresh one opens an unsaved show called `untitled`. The band scenes
-are code data in `hyperspace/scenes/band/`.
+it; a fresh one opens an unsaved show called `untitled`. The analyzer's
+eleven presets are band module presets in `patches/band/`; copy them into
+the library with `uv run python tools/copy_patches.py band`.
 
 The control window has sixteen pages — Output · View · Faces · Bitmap ·
 Camera · Lookback · FX · Audio · Analyzer · Routing · Graph · LFO · Seq ·

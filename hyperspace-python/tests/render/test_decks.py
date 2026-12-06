@@ -22,24 +22,24 @@ def test_each_deck_has_its_own_budget_so_one_never_starves_the_other(ctx, monkey
 
     a, sa = _rig(ctx, READ, depth=8, values={"read": {"at": 0.0}})
     b = a.sibling()
-    b.ghost.state.on = False
+    b.ghost_of("hands.1").state.on = False
     b.wiring = a.wiring
-    b.fx.state.values["colour"].update({"on": True, "saturation": 1.0, "value": 1.0})
-    b.fx.state.values["read"]["on"] = True
+    b.fx.state.values["colour.1"].update({"on": True, "saturation": 1.0, "value": 1.0})
+    b.fx.state.values["read.1"]["on"] = True
     sb = _faces()
-    sb.delay = {"delay": type(sa.delay["delay"])(depth=8)}
+    sb.nodes["delay.1"] = type(sa.nodes["delay.1"])(depth=8)
     monkeypatch.setattr(stack, "BUDGET", stack.frame_bytes((32, 24)) * 4)   # 4 a deck
     for i in range(4):                     # deck a alone first: it takes its whole budget
         v = View(Switches(), (32, 24), target=_fbo(ctx, 32, 24))
         a.draw_outputs(sa, 32, 24, 1.0, [v], t_now=1.0 + i / 60)
     for i, h in enumerate(HUES):           # then deck b comes on: it still keeps frames
-        b.fx.state.values["colour"]["hue"] = h
+        b.fx.state.values["colour.1"]["hue"] = h
         for r, s in ((a, sa), (b, sb)):
             v = View(Switches(), (32, 24), target=_fbo(ctx, 32, 24))
             r.draw_outputs(s, 32, 24, 1.0, [v], t_now=2.0 + i / 60)
 
     np.testing.assert_allclose(_px(v.target)[12, 16, :3], _hue_rgb(HUES[-2]), atol=2)
-    held = [r.delay_stack("delay") for r in (a, b)]
+    held = [r.delay_stack("delay.1") for r in (a, b)]
     assert [st.depth for st in held] == [4, 4]
     assert stack.held(ctx) <= 2 * stack.BUDGET      # two decks, a budget each
     assert all("keeps 4 of 8" in st.error for st in held)
@@ -60,19 +60,19 @@ def test_a_second_deck_shares_the_context_and_the_clock_and_takes_the_running_cl
 
     # copy on air takes the patterns' and effects' running clocks
     a._ptime, a._ptime_at = 7.5, 2.0
-    a.fx.state.phase["colour"] = 2.5
-    a.fx.state._clocks()["colour"] = {"u_x": 3.0}
+    a.fx.state.phase["colour.1"] = 2.5
+    a.fx.state._clocks()["colour.1"] = {"u_x": 3.0}
     a.fx.state.phase["not_in_b"] = 9.0
     b.take_running(a)
     assert (b._ptime, b._ptime_at) == (7.5, 2.0)
-    assert b.fx.state.phase["colour"] == 2.5
-    assert b.fx.state._clocks()["colour"] == {"u_x": 3.0}
-    assert b.fx.state._clocks()["colour"] is not a.fx.state._clocks()["colour"]
+    assert b.fx.state.phase["colour.1"] == 2.5
+    assert b.fx.state._clocks()["colour.1"] == {"u_x": 3.0}
+    assert b.fx.state._clocks()["colour.1"] is not a.fx.state._clocks()["colour.1"]
     assert "not_in_b" not in b.fx.state.phase
 
     # off air: frame-sized targets go, delays and their stacks stay
-    st = a.delay_stack("delay")
-    pair = a.delay_pair("delay")
+    st = a.delay_stack("delay.1")
+    pair = a.delay_pair("delay.1")
     assert st.depth == 4
     a._frame_target("probe", (32, 24))
     assert "probe" in a._frames
@@ -80,5 +80,5 @@ def test_a_second_deck_shares_the_context_and_the_clock_and_takes_the_running_cl
     assert ctx.error == "GL_NO_ERROR"
     assert a._frames == {} and not a.__dict__.get("_pools")
     assert all(sp.target.tex is None for sp in a._scene_passes().values())
-    assert a.delay_pair("delay") is pair
-    assert a.delay_stack("delay") is st and st.depth == 4
+    assert a.delay_pair("delay.1") is pair
+    assert a.delay_stack("delay.1") is st and st.depth == 4

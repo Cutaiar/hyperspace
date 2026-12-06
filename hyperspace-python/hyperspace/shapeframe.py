@@ -1,5 +1,5 @@
 """What the scene pass draws of a shape this frame: one interface,
-`provider(i).frame(view, w, h, offset)` → `ShapeFrame`, for every kind of
+`provider(i).frame(shape, w, h, offset, eye)` → `ShapeFrame`, for every kind of
 shape, so `render.draw_scene` draws them all by one rule and asks no shape
 what it is.
 
@@ -15,7 +15,7 @@ what it is.
 
 A fractal's differences from a fixed shape are fields here: the depth
 cue's fixed ends (`cue`), the count the stroke density reads (`dens_m`),
-whether a legacy stroke scales with camera.zoom (`zoom_strokes`), and the
+whether a stroke scales with shape.1.scale (`zoom_strokes`), and the
 frame's own triangles and their uvs and weights. For a fixed shape or a
 scene every field is what `geometry` gives for it.
 """
@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from . import fractal
-from .geometry import face_triangles, face_uvs, geom, shape_world, turned_depth
+from .geometry import camera_axes, face_triangles, face_uvs, geom, shape_world, turned_depth
 
 
 @dataclass(eq=False)
@@ -36,11 +36,11 @@ class ShapeFrame:
     """One frame of a shape, as the scene pass draws it.
 
     `g`: the geometry dict (`V`, `E`, `n`, `m`, and a scene's `style`, a
-    curve's `curve`, a star's `corners`); `P`, `w4`, `pd`: each point in 3D before camera.zoom and
+    curve's `curve`, a star's `corners`); `P`, `w4`, `pd`: each point in 3D before shape.1.scale and
     pan, its 4D divisor and its depth cue (nearer is larger). `cue`: the
     cue's fixed ends, None for `pd`'s own extent. `dens_m`: the edge count
-    the stroke density reads. `zoom_strokes`: on the legacy path a stroke
-    scales with camera.zoom. `walk`: a fractal drawn on the GPU (its cells;
+    the stroke density reads. `zoom_strokes`: a stroke
+    scales with shape.1.scale. `walk`: a fractal drawn on the GPU (its cells;
     `P` is then only their bounding box's corners, for the copies' cull)."""
 
     g: dict
@@ -72,12 +72,17 @@ class Fixed:
     def __init__(self, i: int):
         self.i = i
 
-    def frame(self, s, w: int, h: int, offset=None) -> ShapeFrame:
+    def frame(self, s, w: int, h: int, offset=None, eye=None) -> ShapeFrame:
         i = self.i
         g = geom(i)
         P, w4, pd = shape_world(i, s.ang, s.yaw, s.pitch, d4=s.depth4,
                                 flat=getattr(s, "held", False), body=getattr(s, "body", None))
-        if offset is not None:
+        back = seen_from(eye)
+        if back is not None:
+            # a turned camera: a 3D shape sorts and cues on its depth toward
+            # that camera (after the offset's turn); a 4D shape's cue stays its w
+            pd = turned_depth(i, P, pd, offset, back)
+        elif offset is not None:
             # a turned offset turns a 3D shape before
             # the painter sort and the depth cue read its depth, so it sorts and
             # shades by where it is now; a 4D shape's cue stays its w
@@ -94,14 +99,14 @@ class Scene(Fixed):
 
 class Fractal:
     """A self-similar shape (fractal.py), made for the frame. `additive`:
-    the cells go to the GPU unsorted (`view.frac_additive`); else the CPU
+    the cells go to the GPU unsorted (`shape.1.frac_additive`); else the CPU
     makes the frame's geometry and the pass sorts it."""
 
     def __init__(self, spec: fractal.Fractal):
         self.spec = spec
 
-    def frame(self, s, w: int, h: int, offset=None) -> ShapeFrame:
-        wk = fractal.walk(self.spec, s, w, h, offset)
+    def frame(self, s, w: int, h: int, offset=None, eye=None) -> ShapeFrame:
+        wk = fractal.walk(self.spec, s, w, h, offset, eye)
         if getattr(s, "frac_additive", False):
             return self._gpu(wk)
         g, P, w4, pd = fractal.geometry_of(wk)
@@ -123,16 +128,28 @@ class Fractal:
                           _faces=lambda: (np.zeros((0, 4), np.int32), np.zeros((0, 3, 2)), None))
 
 
+def seen_from(eye) -> np.ndarray | None:
+    """The back axis of camera `eye` (a `view.CameraState`; None the
+    default camera) in the world, or None while it is the default camera's
+    +z: the direction a shape's painter sort and depth cue read its depth
+    along (`geometry.turned_depth`)."""
+    pose = getattr(eye, "pose", None)
+    if pose is None:
+        return None
+    back = camera_axes(pose)[1][:, 2]
+    return None if back[0] == 0.0 and back[1] == 0.0 and back[2] == 1.0 else back
+
+
 def drawn_offset(s, world_off=None, bounded: bool = True):
     """The offset the scene pass composes after the shape's own geometry (a
     4×4 in the home's frame, as `world.World.offset_matrix`; None the
     identity). A fractal the view is inside draws the room
     placement it had as an object (`Dive.shift`, fixed in world units: in the
-    home's frame ÷ camera.zoom); its flight is folded into the view itself.
+    home's frame ÷ shape.1.scale); its flight is folded into the view itself.
     Otherwise the world's offset on the shape — while the world's shape is
     an object (`bounded`); while it is the space, no shape draws it."""
     d = getattr(s, "dive", None)
-    if d is not None and d.inside and fractal.spec_of(s.shape) is not None:
+    if d is not None and d.inside and fractal.spec_of(s.form) is not None:
         sh = np.asarray(d.shift, dtype=np.float64)
         if not sh.any():
             return None
@@ -154,6 +171,9 @@ def provider(i: int, by_geom: bool = False) -> Fixed | Fractal:
     return Fixed(i)
 
 
-def frame(s, w: int, h: int, offset=None) -> ShapeFrame:
-    """The shape `s` shows, this frame (`provider(s.shape).frame`)."""
-    return provider(s.shape, by_geom=not hasattr(s, "dive")).frame(s, w, h, offset)
+def frame(s, w: int, h: int, offset=None, eye=None) -> ShapeFrame:
+    """The shape `s` (a `view.ShapeState`) shows this frame, seen through
+    `eye` (a `view.CameraState`: the camera of the scene it is drawn for;
+    None the default camera), which its painter sort, its depth cue and a
+    fractal's cull read — `provider(s.form).frame`."""
+    return provider(s.form, by_geom=not hasattr(s, "dive")).frame(s, w, h, offset, eye)

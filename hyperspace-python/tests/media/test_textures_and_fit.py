@@ -1,5 +1,5 @@
 """Channel frames turned into textures only when read, and fitted into the
-frame: the upload, the wrapped GPU frames, the fit modes, the backdrop under
+frame: the upload, the wrapped GPU frames, the fit modes, a still under
 the scene, the channel on an output and the MEDIA page's previews.
 
 The channels are the real `MediaState` over fake sources, opened by a fake
@@ -29,6 +29,7 @@ from hyperspace import graph as G
 from hyperspace.media import channels
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
+from hyperspace.view import SHAPE, CompositeState, ShapeState
 from tools.migration.graphmigrate import wired_wiring
 
 BLUE = (0, 0, 255)
@@ -37,9 +38,9 @@ moderngl = pytest.importorskip("moderngl")
 
 
 def _back(r, c: str = "a", history: bool = False, look: str = "off"):
-    """`r` with channel `c` wired under the scene (`media.<c> -> backdrop.image`,
-    as `GraphSpec.wiring` lands it); "" unwires it. `history`: the look-back
-    records the backdrop too. `look`: "off" draws no look-back, "trail" draws
+    """`r` with channel `c` wired under the scene (an old section's backdrop
+    channel, which the migration makes a composite's under); "" unwires it.
+    `history`: the look-back records the composite too. `look`: "off" draws no look-back, "trail" draws
     it as its public parts."""
     from dataclasses import replace
 
@@ -52,7 +53,9 @@ def _empty(**kw):
     """A view with nothing of the shape drawn."""
     from hyperspace.view import ViewState
 
-    return ViewState(lines=False, points=False, faces=False, **kw)
+    nodes = kw.pop("nodes", {})
+    return ViewState(**kw, nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                                  **nodes})
 
 
 class Playing(Still):
@@ -70,7 +73,7 @@ class Playing(Still):
 @pytest.mark.slow
 def test_a_channel_nothing_reads_is_never_uploaded(ctx):
     """Channel b is playing but nothing reads it: never read, never
-    uploaded — while the backdrop's channel a is, once a frame."""
+    uploaded — while channel a under the scene is, once a frame."""
     a, b = Still(_rgba(16, 9)), Still(_rgba(16, 9, BLUE))
     r = _renderer(ctx, _media(a=a, b=b))
     _draw(ctx, r, _empty(), frames=3)
@@ -403,23 +406,23 @@ def test_each_fit_draws_right_way_up(ctx):
 def test_a_still_under_the_scene_shows_through_at_its_alpha(ctx):
     """A red still on channel a under the scene: with nothing of the shape
     drawn the frame is the still; with the shape, its faces are laid over
-    it; at backdrop alpha 0.5, half red over the black ground."""
+    it; at its composite's under alpha 0.5, half red over the black ground."""
     r = _back(_renderer(ctx, _media(a=Still(_rgba(16, 9)))))
     (pic,) = _draw(ctx, r, _empty())
     h, w = pic.shape[:2]
     assert tuple(pic[h // 2, w // 2, :3]) == RED and (pic[..., :3] == RED).all()
-    assert r._graph.nodes["backdrop"] and "channel.a" in r._graph.timed
+    assert r._graph.nodes["composite.1"] and "channel.a(composite.1)" in r._graph.timed
     (shaped,) = _draw(ctx, r, _shape())
     assert (shaped[..., :3] != RED).any(axis=-1).any()      # the faces over the red
     assert (shaped[..., :3] == RED).all(axis=-1).any()      # and the still between them
-    (half,) = _draw(ctx, r, _empty(backdrop_alpha=0.5))
+    (half,) = _draw(ctx, r, _empty(nodes={"composite.1": CompositeState(0.5)}))
     assert abs(half[h // 2, w // 2, 0] - 128) <= 1 and half[h // 2, w // 2, 1] == 0
     # off again (unwired): the graph without it, the frame black
     (none,) = _draw(ctx, _back(r, ""), _empty())
-    assert "backdrop" not in r._graph.nodes and (none[..., :3] == 0).all()
+    assert "composite" not in r._graph.nodes and (none[..., :3] == 0).all()
 
 @pytest.mark.slow
-def test_the_backdrop_shows_through_an_effect_after_the_scene(ctx):
+def test_a_still_under_the_scene_shows_through_an_effect_after_the_scene(ctx):
     """A red still under the scene with a second acid after the scene: the
     effect runs, and its picture still carries the red — bent, not
     covered by an opaque fold of the scene."""
@@ -435,7 +438,7 @@ def test_the_backdrop_shows_through_an_effect_after_the_scene(ctx):
 
     (pic,) = _draw(ctx, r, _empty(), frames=2)
     assert "acid.2" in r.stats["effects"]
-    assert r._graph.nodes["acid.2"].inputs["image"] is r._graph.nodes["backdrop"]
+    assert r._graph.nodes["acid.2"].inputs["image"] is r._graph.nodes["composite.1"]
     assert red(pic) > 0.5, red(pic)
     (shaped,) = _draw(ctx, r, _shape(), frames=2)
     assert "acid.2" in r.stats["effects"] and red(shaped) > 0.2, red(shaped)
@@ -450,7 +453,7 @@ def test_a_composite_lays_the_scene_and_its_effect_over_the_media(ctx):
     see-through ground, so the still is never blacked out."""
     r = _renderer(ctx, _media(a=Still(_rgba(16, 9))))
     st = r.fx.state
-    st.values["kaleido"].update(on=True, mix=1.0)
+    st.values["kaleido.1"].update(on=True, mix=1.0)
     assert not r.fx.compile_all()
 
     def red(pic):
@@ -460,27 +463,27 @@ def test_a_composite_lays_the_scene_and_its_effect_over_the_media(ctx):
         return G.read_graph({"frame": "wired", "nodes": list(nodes),
                              "wires": [{"from": a, "to": b} for a, b in pairs]}).wiring()
 
-    r.wiring = wired_wiring(wire(("shape", "scene.geometry"), ("channel.a", "composite.under"),
-                    ("scene", "composite.over"), ("composite", "output.all.image")))
+    r.wiring = wired_wiring(wire(("shape.1", "scene.geometry"), ("channel.a", "composite.1.under"),
+                    ("scene", "composite.1.over"), ("composite.1", "output.all.image")))
     (pic,) = _draw(ctx, r, _empty())
     assert red(pic) == 1.0, red(pic)
     (shaped,) = _draw(ctx, r, _shape())
     assert 0.2 < red(shaped) < 1.0, red(shaped)              # the faces over the still
-    r.wiring = wired_wiring(wire(("shape", "scene.geometry"), ("channel.a", "composite.under"),
-                    ("scene", "kaleido.image"), ("kaleido", "composite.over"),
-                    ("composite", "output.all.image"),
+    r.wiring = wired_wiring(wire(("shape.1", "scene.geometry"), ("channel.a", "composite.1.under"),
+                    ("scene", "kaleido.1.image"), ("kaleido.1", "composite.1.over"),
+                    ("composite.1", "output.all.image"),
                     nodes=({"kind": "composite"}, {"kind": "effect", "file": "kaleido"})))
     (pic,) = _draw(ctx, r, _empty(), frames=2)
-    assert "kaleido" in r.stats["effects"] and red(pic) == 1.0, red(pic)
+    assert "kaleido.1" in r.stats["effects"] and red(pic) == 1.0, red(pic)
     (shaped,) = _draw(ctx, r, _shape(), frames=2)
-    assert "kaleido" in r.stats["effects"] and 0.2 < red(shaped) < 1.0, red(shaped)
+    assert "kaleido.1" in r.stats["effects"] and 0.2 < red(shaped) < 1.0, red(shaped)
 
 @pytest.mark.slow
 def test_a_half_transparent_scene_over_white_is_premultiplied_over(ctx):
     """Alpha is honest: the scene's
     translucent faces laid into a composite's `over` (so the scene clears
     to a zero ground) over a white still, on an opaque window.
-    `view.cut_through` is the see-through window's blend, not a ground's:
+    Cut-through is the see-through window's blend, not a ground's:
     on and off draw the same picture, and that picture is the premultiplied
     over of the scene drawn alone — `face + white × (1 − face.a)` — never
     brighter (a squared alpha would let too much white through)."""
@@ -490,14 +493,15 @@ def test_a_half_transparent_scene_over_white_is_premultiplied_over(ctx):
     r.wiring = wired_wiring(G.read_graph({
         "frame": "wired", "nodes": [{"kind": "composite"}],
         "wires": [{"from": a, "to": b} for a, b in (
-            ("shape", "scene.geometry"), ("channel.a", "composite.under"),
-            ("scene", "composite.over"), ("composite", "output.all.image"))]}).wiring())
+            ("shape.1", "scene.geometry"), ("channel.a", "composite.1.under"),
+            ("scene", "composite.1.over"), ("composite.1", "output.all.image"))]}).wiring())
     pics, faces = {}, {}
     for cut in (False, True):
-        (pic,) = _draw(ctx, r, _shape(lines=False, points=False, cut_through=cut))
+        r.cut_through = cut
+        (pic,) = _draw(ctx, r, _shape(lines=False, points=False))
         pics[cut] = pic
-        w, h = r.scene.tex.size
-        faces[cut] = np.frombuffer(r.scene.tex.read(), np.uint8).reshape(h, w, 4)[::-1] \
+        w, h = r.scene_pass_of("scene").target.tex.size
+        faces[cut] = np.frombuffer(r.scene_pass_of("scene").target.tex.read(), np.uint8).reshape(h, w, 4)[::-1] \
             .astype(int)
     face = faces[False]                                       # the honest blend's scene
     a = face[..., 3]
@@ -537,7 +541,7 @@ def test_the_media_page_previews_cost_two_small_uploads_a_frame(ctx):
     that nothing on the outputs reads, at most `PREVIEWS_PER_FRAME` (2)
     previews are uploaded a frame, each at most `PREVIEW_W` wide — never
     the full frame — each channel at most `PREVIEW_HZ` a second, round
-    robin so every one shows. A channel the frame reads (the backdrop's)
+    robin so every one shows. A channel the frame reads (the one under the scene)
     keeps its own upload, and the page shows that texture."""
     from hyperspace.media_tex import PREVIEW_W
     from hyperspace.render import PREVIEW_HZ, PREVIEWS_PER_FRAME

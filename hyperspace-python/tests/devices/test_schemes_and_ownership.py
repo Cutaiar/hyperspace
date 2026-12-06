@@ -25,9 +25,9 @@ def test_schemes_wants_and_row_schemes_follow_the_listed_devices_in_order(build)
     assert ui_routing.source_schemes(r.router) == ["lfo", "env", "seq", "axis", "pair", "touch",
                                                    "motion", "hand", "hands"]
     assert r.learn.wants() == ("desk", "pad", "pair", "pair (spring)", "hand:left", "hand:right")
-    r.learn.arm("view.bright", "hand:left")             # off, but listed: armable
+    r.learn.arm("shape.1.bright", "hand:left")             # off, but listed: armable
     with pytest.raises(ValueError, match="no such want"):
-        r.learn.arm("view.bright", "wand1")
+        r.learn.arm("shape.1.bright", "wand1")
     assert r.devices.row_schemes() == ("cc", "note", "pitch", "pad", "hat")
     assert set(r.table.row_schemes) >= {"key", "pad", "hat", "cc", "note", "pitch"}
     assert ui.learn_wants(r.learn) == []
@@ -38,12 +38,12 @@ def test_schemes_wants_and_row_schemes_follow_the_listed_devices_in_order(build)
     r.devices.devices.append(Wand("wand1"))
     assert r.learn.wants()[-1] == "wand1" and ui.learn_wants(r.learn) == ["wand1"]
     assert r.router.schemes()[-1] == "wand1"
-    r.learn.arm("view.bright", "wand1")
+    r.learn.arm("shape.1.bright", "wand1")
     assert r.learn.accepts("wand1:tilt") and not r.learn.accepts("hand:left.x")
     # a patch row on a scheme no device of this environment publishes is a dormant
     # performer, not dropped, and the page still offers it
-    r.table.add(Binding("osc:3", "view.inst_amp", "push", 0.5))
-    assert r.table.owner("view.inst_amp").source == "osc:3"
+    r.table.add(Binding("osc:3", "instances.1.amplitude", "push", 0.5))
+    assert r.table.owner("instances.1.amplitude").source == "osc:3"
     assert "osc" in ui_routing.source_schemes(r.router)
 
     # the built-ins, then each device's feeds in list order, off devices included
@@ -99,7 +99,7 @@ def test_the_factory_bindings_and_every_library_patch_load_quietly_with_two_desk
     r = build(entries() + [{"role": "pad", "kind": "gamepad", "enabled": True, "usb": False}],
               bindings=text)
     t = r.table
-    assert t.notes == [] and t.said == "" and not t.changed and t.error == ""
+    assert t.notes == [] and t.said == "" and not t.refused and t.error == ""
     assert r.path.read_text() == text
     assert all(not b.device for b in t.midi())
     assert len(r.devices.get("apc40").io.bindings) == len(t.midi())

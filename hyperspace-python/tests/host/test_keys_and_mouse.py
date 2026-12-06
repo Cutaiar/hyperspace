@@ -20,6 +20,7 @@ from hyperspace.control import Control
 from hyperspace.deck import MOUSE
 from hyperspace.params import Registry, build_registry
 from hyperspace.render import ViewState
+from hyperspace.view import SHAPE
 
 OCT = tapers.OCT                                   # T_DEPTH: detents per octave of (depth − 1)
 
@@ -52,14 +53,14 @@ def _view():
     """A yaw (wrapping), a zoom (log), a pan and the real 4D depth taper on one object."""
     obj = SimpleNamespace(yaw=0.0, zoom=1.0, pan=[0.0, 0.0], depth4=tapers.T_DEPTH.map(80))
     reg = Registry()
-    reg.continuous("camera.yaw", "Yaw", lambda: obj.yaw, lambda v: setattr(obj, "yaw", v),
+    reg.continuous("shape.1.yaw", "Yaw", lambda: obj.yaw, lambda v: setattr(obj, "yaw", v),
                    lo=-math.pi, hi=math.pi, wrap=True)
-    reg.continuous("camera.zoom", "Zoom", lambda: obj.zoom, lambda v: setattr(obj, "zoom", v),
+    reg.continuous("shape.1.scale", "Zoom", lambda: obj.zoom, lambda v: setattr(obj, "zoom", v),
                    lo=0.05, hi=40.0, log=True)
     for i, axis in enumerate("xy"):
-        reg.continuous(f"camera.pan.{axis}", f"Pan {axis}", lambda i=i: obj.pan[i],
+        reg.continuous(f"shape.1.position.{axis}", f"Pan {axis}", lambda i=i: obj.pan[i],
                        lambda v, i=i: obj.pan.__setitem__(i, v), lo=-4000.0, hi=4000.0)
-    reg.continuous("view.depth4", "4D depth", lambda: obj.depth4,
+    reg.continuous("shape.1.depth4", "4D depth", lambda: obj.depth4,
                    lambda v: setattr(obj, "depth4", v), taper=tapers.T_DEPTH)
     return obj, reg
 
@@ -127,7 +128,7 @@ def test_no_bare_key_quits_and_cmd_r_restarts_and_claims_rs_edge():
     window manager's own ⌘Q are what quit, and none comes through here. Cmd+R
     restarts the process, and the panel's restart button restarts too. R
     alone is a table row: the loop leaves its edge for `router.keys`; with ⌘
-    held the loop claims the edge first, so the `key:R` row (camera.reset)
+    held the loop claims the edge first, so the `key:R` row (shape.1.reset)
     never hears a restart."""
     g = app.glfw
     log: list[str] = []
@@ -189,7 +190,7 @@ def test_riding_depth_moves_the_base_in_octaves_with_or_without_a_performer(perf
     with none, the object takes the raw value each frame, and a gamepad
     trigger at 60 % (0.0024 oct/frame) moves it too."""
     obj, reg = _view()
-    depth = reg["view.depth4"]
+    depth = reg["shape.1.depth4"]
     o, n, off = D4_RATE0 / 60, 40, 0.1
     assert o == pytest.approx(0.0075) and o * OCT < 0.5   # sub-detent, the case that stuck
     if performer:
@@ -221,8 +222,8 @@ def test_the_mouse_orbits_pans_and_zooms_on_the_base(fake):
     reg = _registry()
     view = ViewState()
     mouse = app.Mouse("render", reg, view)
-    yaw, pitch, zoom = reg["camera.yaw"], reg["camera.pitch"], reg["camera.zoom"]
-    pan_x, pan_y = reg["camera.pan.x"], reg["camera.pan.y"]
+    yaw, pitch, zoom = reg["shape.1.yaw"], reg["shape.1.pitch"], reg["shape.1.scale"]
+    pan_x, pan_y = reg["shape.1.position.x"], reg["shape.1.position.y"]
     y0, p0, z0 = yaw.base, pitch.base, zoom.base
     # a press anchors the drag; the next frame's movement is the move
     fake.cursor, fake.buttons = (100.0, 100.0), {g.MOUSE_BUTTON_LEFT}
@@ -237,8 +238,8 @@ def test_the_mouse_orbits_pans_and_zooms_on_the_base(fake):
     fake.cursor = (150.0, 110.0)
     mouse.poll(shift=True)
     # the pan is in world units — the cursor's px over the px a
-    # unit spans at the origin through the eye
-    unit = app._px_per_unit(view, *g.get_window_size("render"))
+    # unit spans at the origin through the default camera (no deck: no scene shown)
+    unit = app._px_per_unit(None, *g.get_window_size("render"))
     assert (pan_x.base, pan_y.base) == pytest.approx((10.0 / unit, -10.0 / unit))
     # letting go ends it; the wheel zooms
     fake.buttons.clear()
@@ -253,12 +254,13 @@ def test_the_mouse_orbits_pans_and_zooms_on_the_base(fake):
 @pytest.mark.parametrize("pinned", [False, True], ids=["free", "pinned"])
 def test_a_wheel_zoom_keeps_the_point_under_the_cursor_even_with_the_zoom_pinned(pinned):
     obj, reg = _view()
-    zoom, px, py = reg["camera.zoom"], reg["camera.pan.x"], reg["camera.pan.y"]
+    zoom, px, py = reg["shape.1.scale"], reg["shape.1.position.x"], reg["shape.1.position.y"]
     f = 2.0 ** 0.15
     if not pinned:
         # no performer: the picture zooms by the wheel's factor about the
         # projection centre, and the pan moves so the cursor's point stays put
-        _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0, 600.0)
+        _zoom_about(zoom, px, py, SimpleNamespace(nodes={SHAPE: obj}), 1.0, 100.0, 500.0, 800.0,
+                    600.0)
         assert obj.zoom == pytest.approx(f)
         # the pan in world units, 0.3 × 600 = 180 px a unit here
         assert obj.pan[0] == pytest.approx((400 - 100) / 180 * (f - 1))
@@ -271,7 +273,7 @@ def test_a_wheel_zoom_keeps_the_point_under_the_cursor_even_with_the_zoom_pinned
     zoom.modulate(0.5)
     reg.apply()
     assert obj.zoom == pytest.approx(40.0) and zoom.base == pytest.approx(30.0)
-    _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0, 600.0)
+    _zoom_about(zoom, px, py, SimpleNamespace(nodes={SHAPE: obj}), 1.0, 100.0, 500.0, 800.0, 600.0)
     assert zoom.base == pytest.approx(30.0 * f)
     assert obj.pan == pytest.approx([0.0, 0.0], abs=1e-9)
     assert (px.base, py.base) == pytest.approx((0.0, 0.0), abs=1e-9)
@@ -283,7 +285,7 @@ def test_a_wheel_zoom_keeps_the_point_under_the_cursor_even_with_the_zoom_pinned
     reg.apply()
     eff = obj.zoom
     assert 36.0 < eff < 40.0 and eff * 2.0 ** 0.15 > 40.0
-    _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0, 600.0)
+    _zoom_about(zoom, px, py, SimpleNamespace(nodes={SHAPE: obj}), 1.0, 100.0, 500.0, 800.0, 600.0)
     factor = min(eff * 2.0 ** 0.15, 40.0) / eff
     assert 1.0 < factor < 2.0 ** 0.15
     assert obj.pan[0] == pytest.approx((400 - 100) / 180 * (factor - 1))
@@ -293,15 +295,15 @@ def test_the_mouse_drives_the_deck_its_pointer_is_on(rig, fake):
     meta, one, two = rig.meta, rig.one, rig.two
     g = app.glfw
     mouse = app.Mouse("render", one.reg, one.view, pointer=meta.pointer(MOUSE))
-    assert mouse.yaw is one.reg["camera.yaw"]
+    assert mouse.yaw is one.reg["shape.1.yaw"]
     meta.point(MOUSE, two)
-    before, was = _look(one), two.reg["camera.yaw"].base
+    before, was = _look(one), two.reg["shape.1.yaw"].base
     fake.cursor, fake.buttons = (100.0, 100.0), {g.MOUSE_BUTTON_LEFT}
     mouse.poll(shift=False)
     fake.cursor = (160.0, 100.0)
     mouse.poll(shift=False)
-    assert mouse.yaw is two.reg["camera.yaw"] and mouse.view is two.view
-    assert two.reg["camera.yaw"].base != was
+    assert mouse.yaw is two.reg["shape.1.yaw"] and mouse.view is two.view
+    assert two.reg["shape.1.yaw"].base != was
     assert _look(one) == before
 
 

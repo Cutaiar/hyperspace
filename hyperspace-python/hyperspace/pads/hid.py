@@ -631,6 +631,7 @@ class HidHub:
         self.note = ""
         self._lock = threading.Lock()
         self._alive = True
+        self._wake = threading.Event()   # set by `close`: the scan thread stops now
         self._thread = None
         if start:
             self.start()
@@ -644,8 +645,11 @@ class HidHub:
             self._thread.start()
 
     def _run(self) -> None:
+        # an event, not a sleep: `close` sets it and the thread leaves at once,
+        # instead of waking after the quit to scan into a finalising interpreter
         while self._alive:
-            time.sleep(SCAN_S)
+            if self._wake.wait(SCAN_S):
+                break
             if self._alive:
                 self.scan()
 
@@ -707,12 +711,18 @@ class HidHub:
         on the way out — and wait up to `join` seconds for the threads, so
         a restart's new image finds the pads free (as `gamepad.UsbPad`)."""
         self._alive = False
+        self._wake.set()
         with self._lock:
             readers = list(self.readers.values())
             self.readers.clear()
             self.held.clear()
         for r in readers:
             r.close()
+        # the scan thread too: a daemon left running into interpreter shutdown can
+        # hang the exit, so it is joined here rather than left to finalisation
+        t = self._thread
+        if t is not None and t.is_alive() and join and t is not threading.current_thread():
+            t.join(join)
         for r in readers:
             t = getattr(r, "_thread", None)
             if t is not None and t.is_alive() and join:

@@ -1,7 +1,7 @@
 """Old loadable patches as wires, and wires back as old values.
 
-An effect's place in the picture used to be a number: `fx.<n>.order`
-in the stack, `fx.<n>.target` (the frame or the faces), and the faces' and
+An effect's place in the picture used to be a number: `fx.<file>.order`
+in the stack, `fx.<file>.target` (the frame or the faces), and the faces' and
 backdrop's channel were `view.media` / `backdrop.channel`. The free graph
 says all of that as wires, so a loadable patch written before it has to be read as
 wires (`migrate`). A save always writes the newest schema
@@ -56,7 +56,6 @@ from typing import Any
 
 from hyperspace import graph as G
 from hyperspace.framewords import (
-    CAMERA_NODE,
     COVER_PIN,
     DEPTH_PIN,
     DREAM_GROUP,
@@ -75,13 +74,14 @@ from hyperspace.schema import (
     BUS_KEY,
     GROUPS_KEY,
     LOADABLE_KIND,
-    effect_of,
     group_number,
     schema_version,
     wire_end,
-    wired_kind,
 )
-from hyperspace.schema import section_effects as _wired_effects_of
+
+from . import backdrops, cameraids, handmaskids, idrule, instanceids, patternids, shapeids
+from . import oldsection as O
+from .oldsection import wired_kind
 
 FREE_SCHEMA = "hyperspace.preset/5"
 # `/6` is `/5` with the wired frame in the new ids; `/5` and below are
@@ -123,17 +123,62 @@ TWELVE_SCHEMA = f"{LOADABLE_KIND}/12"
 TWELVE = 12
 # `/13` is `/12` with the point cloud the patch's own node — declared
 # by an entry (`{"kind": "cloud", "device": <role>}`), seen where a wire puts
-# it in a scene. What every save writes; `/12` and older are read through
-# `thirteen`, which makes the clouds the meta controller drew into nodes
+# it in a scene; `/12` and older are read through `thirteen`, which makes
+# the clouds the meta controller drew into nodes
 THIRTEEN_SCHEMA = f"{LOADABLE_KIND}/13"
 THIRTEEN = 13
-SAVE_SCHEMA = THIRTEEN_SCHEMA
+# `/14` is `/13` with no backdrop node: each is the composite it was, its
+# alpha the composite's `under_alpha` (`backdrops.loadable`)
+FOURTEEN_SCHEMA = f"{LOADABLE_KIND}/14"
+FOURTEEN = 14
+# `/15` is `/14` with every node of an id-rule kind `<kind>.<n>` from 1 and
+# its params `<node id>.<key>`, a keyed node's knobs `<node id>.key.<knob>`
+# (`idrule.loadable`)
+FIFTEEN_SCHEMA = f"{LOADABLE_KIND}/15"
+FIFTEEN = 15
+# `/16` is `/15` with every effect node `<file>.<n>` from 1, its params
+# `<node id>.<key>` (no `fx.`), its slots `<node id>.slot.<k>`
+# (`idrule.loadable`)
+SIXTEEN_SCHEMA = f"{LOADABLE_KIND}/16"
+SIXTEEN = 16
+# `/17` is `/16` with every hands node `hands.<n>` from 1 and declared by
+# its entry (hands 1 too), its params `hands.<n>.<key>` (no `ghost`), the
+# room's mirror the tracker's `hands.mirror`, and a channel's params
+# `channel.<c>.<key>` (no `media`) (`idrule.loadable`, `idrule.hands_entry`)
+SEVENTEEN_SCHEMA = f"{LOADABLE_KIND}/17"
+SEVENTEEN = 17
+# `/18` is `/17` with the shape node `shape.1`, its params `shape.1.<key>`
+# (no `view`, `rot`, `camera` or `fx` head), its pose, fractal settings and
+# dive in its state (`state` → `shape.1`), no `view.cut_through` (each
+# output's) and no pan marker (`shapeids.loadable`)
+EIGHTEEN_SCHEMA = f"{LOADABLE_KIND}/18"
+EIGHTEEN = 18
+# `/19` is `/18` with the faces pattern node `pattern.1` and its params
+# `pattern.1.<key>` (no `view.pattern*`, `view.media_*` or bare `pattern.mod.*`),
+# none of them while the graph has no pattern node (`patternids.loadable`).
+# What every save writes
+NINETEEN_SCHEMA = f"{LOADABLE_KIND}/19"
+NINETEEN = 19
+# `/20`: each scene's camera a camera node wired into it (`cameraids`)
+TWENTY_SCHEMA = f"{LOADABLE_KIND}/20"
+TWENTY = 20
+# `/21`: each geometry's copies an instancing node between it and its scene
+# (`instanceids`)
+TWENTY_ONE_SCHEMA = f"{LOADABLE_KIND}/21"
+TWENTY_ONE = 21
+# `/22`: a hand mask's camera a wire into its `camera`, no `handmask.<n>.eye`
+# (`handmaskids`)
+TWENTY_TWO_SCHEMA = f"{LOADABLE_KIND}/22"
+TWENTY_TWO = 22
+SAVE_SCHEMA = TWENTY_TWO_SCHEMA
+# an old section's first backdrop, which an effect placed after the scene sat after
+OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
 TEN_RETIRED = ("modules", "desk_template")
 # the look a /2 show held that /10 makes the loadable patch's (one id set,
 # one place — `library.show_look` reads it out of an old show, `ten` hands
 # it to an old loadable patch): the hands' and the clouds' groups, less the
-# room's mirror (`params.SHARED_META_KEYS`)
+# room's mirror (then `ghost.mirror`, now the tracker's `hands.mirror`)
 LOOK_GROUPS = ("ghost", "cloud")
 
 
@@ -143,6 +188,8 @@ def is_look_id(pid: Any) -> bool:
     return (isinstance(pid, str) and pid.partition(".")[0] in LOOK_GROUPS
             and pid.rpartition(".")[2] != "mirror")
 EYE_IDS = ("eye.fov", "eye.distance")
+# the canvas id an old show layout placed the look's camera at (`/9`)
+CAMERA_NODE = "render:camera"
 # …and every id a file may hold it under: today's and the old canvas's
 CAMERA_NODES = (CAMERA_NODE, "render:eye")
 
@@ -159,7 +206,9 @@ CHANNELS = "abcdefgh"
 DEFAULT_ORDER, DEFAULT_MIX = 50, 1.0
 Specs = dict[str, tuple[int, float]]   # effect name -> its file's (@order, @mix)
 
-_RETIRED_FX = re.compile(r"fx\..+\.(order|target)")
+# (read after the first `idrule` pass: an effect node's `acid.1.order`)
+_RETIRED_FX = re.compile(rf"(?!(?:{'|'.join(G.ID_RULE_KINDS)})\.)[a-z][a-z0-9_]*"
+                         r"\.[1-9][0-9]*\.(order|target)")
 # the load note for an effect left out of a run while the loadable patch drives it
 LEFT_OUT = "{name} was off, so it is not in the run: wire it in on GRAPH to use it"
 
@@ -269,6 +318,17 @@ def _drop_driven(doc: dict, pid: str, desk: list | None = None) -> bool:
 
 # ---------------------------------------------------------------- the section as wires
 
+def effect_of(pid: Any) -> str | None:
+    """The effect node an effect's own param `<file>.<n>.<key>` is of, a
+    retired file's too (`RETIRED_SPECS`: `huecycle.1.spread` → `huecycle.1`);
+    None for any other id."""
+    got = G.effect_owner(pid)
+    if got is not None or not isinstance(pid, str):
+        return got
+    head, n, _ = (pid.split(".") + ["", ""])[:3] if pid.count(".") == 2 else ("", "", "")
+    return f"{head}.{n}" if head in RETIRED_SPECS and n.isdecimal() else None
+
+
 def _values(doc: dict) -> dict:
     """`doc`'s values, the dict itself (made when it has none, so what is
     written into it stays in the document)."""
@@ -286,13 +346,13 @@ def _spec_of(specs: Specs | None, name: str) -> tuple[int, float]:
 def _mix_of(values: dict, name: str, specs: Specs | None = None) -> float:
     default = float(_spec_of(specs, name)[1])
     try:
-        return float(values.get(f"fx.{name}.mix", default))
+        return float(values.get(f"{name}.mix", default))
     except (TypeError, ValueError):
         return default
 
 
 def _is_on(values: dict, name: str) -> bool:
-    return bool(values.get(f"fx.{name}.on", False))
+    return bool(values.get(f"{name}.on", False))
 
 
 def _file_order(specs: Specs | None, name: str) -> int:
@@ -311,14 +371,15 @@ def _live(values: dict, specs: Specs | None, driven_fx: set[str], name: str) -> 
 
 
 def _order_of(values: dict, specs: Specs | None, name: str) -> int:
-    got = values.get(f"fx.{name}.order")
+    got = values.get(f"{name}.order")
     return int(got) if isinstance(got, (int, float)) and not isinstance(got, bool) \
         else _file_order(specs, name)
 
 
 def _candidates(values: dict, specs: Specs | None) -> list[str]:
-    """Every effect instance the values or the specs name."""
-    names = set(specs or ())
+    """Every effect node the values or the specs name (a file's first)."""
+    names = {f if G.wire_node_kind(f) == "effect" else G.instance_name(f, 1)
+             for f in specs or ()}
     names.update(n for n in (effect_of(k) for k in values) if n)
     if specs:                       # an effect no file is to hand for is not in this build
         names = {n for n in names if n in specs or n.partition(".")[0] in specs}
@@ -331,7 +392,7 @@ def _files(specs: Specs | None) -> set[str] | None:
     return {n.partition(".")[0] for n in specs} if specs else None
 
 
-def _wired_effects(spec: G.GraphSpec) -> set[str]:
+def _wired_effects(spec: O.OldSpec) -> set[str]:
     """The effects the section places or wires (a wire's end, a placement's too) —
     but for an `aux` wire, which places neither end: the effect
     stays in its run."""
@@ -340,7 +401,7 @@ def _wired_effects(spec: G.GraphSpec) -> set[str]:
         if G.is_aux(w):
             continue
         for name in (w.src, w.node):
-            if G.wire_node_kind(name) == "effect":
+            if O.wire_node_kind(name) == "effect":
                 out.add(name)
     return out
 
@@ -359,7 +420,7 @@ def _next_switch(nodes: list) -> int:
     return next(i for i in range(1, len(taken) + 2) if i not in taken)
 
 
-def _explicit_placements(spec: G.GraphSpec, nodes: list, wires: list) -> tuple[list, list]:
+def _explicit_placements(spec: O.OldSpec, nodes: list, wires: list) -> tuple[list, list]:
     """An unplaced section's (`nodes`, `wires`) with each wire a placement entry would write
     short (`graph.split_wires`: an effect fed by one wire and wired into
     nothing sits `after` its source; one wired into one output's or the
@@ -405,7 +466,7 @@ def _members(values: dict, specs: Specs | None, driven: frozenset[str],
         if name in taken:
             continue
         if _live(values, specs, driven_fx, name):
-            side = 1 if values.get(f"fx.{name}.target", 0) == 1 else 0
+            side = 1 if values.get(f"{name}.target", 0) == 1 else 0
             runs[side].append(name)
         elif name in driven_fx:
             left_out.append(name)
@@ -415,7 +476,8 @@ def _members(values: dict, specs: Specs | None, driven: frozenset[str],
 
 
 def migrate(doc: dict, specs: Specs, *, desk: list | None = None,
-            wire: bool = True) -> tuple[dict, list[str]]:
+            wire: bool = True,
+            backdrops_as: dict[str, str] | None = None) -> tuple[dict, list[str]]:
     """`doc` read as the free graph: (a copy with the graph section holding
     the runs and channel wires, the retired values dropped, any switch's
     `select` set and the rows that drove a channel choice retargeted; the
@@ -474,7 +536,7 @@ def migrate(doc: dict, specs: Specs, *, desk: list | None = None,
     # placement on an effect not on disk is refused there, and its effect
     # takes the run like any other)
     try:
-        spec = G.read_graph(section, effects=_files(specs), placements=True)
+        spec = O.read(section, effects=_files(specs), placements=True)
     except G.GraphError:
         spec = None                     # the loader says so and takes the default graph
     if spec is None or spec.wired:
@@ -547,11 +609,18 @@ def migrate(doc: dict, specs: Specs, *, desk: list | None = None,
         # frame off the section as left above (old ids)
         sec = out.get("graph") if isinstance(out.get("graph"), dict) else {}
         try:
-            old = G.read_graph(sec, effects=_files(specs), placements=True)
+            old = O.read(sec, effects=_files(specs), placements=True)
         except G.GraphError:
             return out, notes           # (not reached: the steps above write what reads)
+        made: dict[str, str] = {}
         out["graph"] = wired_section(renamed(sec), old, backdrop_history=held_backdrop,
-                                     notes=notes)
+                                     notes=notes, backdrops_as=made)
+        if made:
+            # (the backdrop's alpha, black-is-clear knobs and canvas node,
+            # its composite's)
+            out = {**backdrops.rest(out, made), "graph": out["graph"]}
+            if backdrops_as is not None:
+                backdrops_as.update(made)
     return out, notes
 
 
@@ -570,11 +639,12 @@ def specs_of(fx: Any) -> Specs:
 
 def state_values(fx: Any) -> dict:
     """An `FxState`'s settings as loadable patch values (`fx.on`, `fx.mix`, every
-    `fx.<n>.<key>`): what a meta controller that set them by hand hands `wiring_for`."""
+    node's `<node id>.<key>`): what a meta controller that set them by hand hands
+    `wiring_for`."""
     out: dict[str, Any] = {"fx.on": bool(getattr(fx, "on", True)),
                            "fx.mix": float(getattr(fx, "mix", 1.0))}
     for name, v in sorted((getattr(fx, "values", None) or {}).items()):
-        out.update({f"fx.{name}.{k}": x for k, x in v.items()})
+        out.update({f"{name}.{k}": x for k, x in v.items()})
     return out
 
 
@@ -597,7 +667,7 @@ def wiring_for(values: dict, specs: Specs | None = None, section: dict | None = 
         doc["graph"] = section
     out, _ = migrate(doc, specs or {}, wire=False)
     section = out.get("graph")
-    spec = G.read_graph(section, effects=_files(specs)) if isinstance(section, dict) else None
+    spec = O.read(section, effects=_files(specs)) if isinstance(section, dict) else None
     got = spec.wiring() if spec is not None else G.Wiring(run=())
     return wired_wiring(got, look_of(values)) if wired else got
 
@@ -632,16 +702,16 @@ class Shows:
 
 
 def _layer_of(n: int) -> str:
-    """The n-th hands node's layer in the new ids: `hands.layer`, `hands.2.layer`."""
+    """The n-th hands node's layer in the new ids: `hands.1.layer`, `hands.2.layer`."""
     return f"{G.wired_hands_name(n)}.layer"
 
 
 def _guide_of(n: int) -> str:
-    """The n-th hands node's guide in the new ids: `hands.guide`, `hands.2.guide`."""
+    """The n-th hands node's guide in the new ids: `hands.1.guide`, `hands.2.guide`."""
     return f"{G.wired_hands_name(n)}.guide"
 
 
-def frame_wires(spec: G.GraphSpec, *, backdrop_history: bool = False
+def frame_wires(spec: O.OldSpec, *, backdrop_history: bool = False
                 ) -> tuple[list[dict], list[dict]]:
     """The frame the retired `default_graph` built for `spec` under the default
     switches (`Shows()`: the scene, the hands over, not through), as
@@ -653,7 +723,7 @@ def frame_wires(spec: G.GraphSpec, *, backdrop_history: bool = False
     output.all.image`.
 
     The canonical order, one group after another: the scene's geometry
-    (the in-scene hands by instance, then the shape), `backdrop.scene`,
+    (the in-scene hands by instance, then the shape, `shape.1`), `backdrop.scene`,
     `lookback.image`, `lookback.occluder`, the run, `output.all.image`,
     `.hands`, `.guide`, then the capture (its composite first, for `holds:
     scene+hands`). `backdrop_history` is the preset's `backdrop.history`
@@ -664,7 +734,7 @@ def frame_wires(spec: G.GraphSpec, *, backdrop_history: bool = False
     backdrop = bool(wiring.backdrop) or any(w.dst == "backdrop.image" for w in wiring.wires)
     own_image = any(w.dst == "history.image" for w in spec.wires)
     wires = [wire(G.wired_hands_name(h.n), "scene.geometry") for h in inside]
-    wires.append(wire("shape", "scene.geometry"))
+    wires.append(wire(shapeids.SHAPE, "scene.geometry"))
     if backdrop:
         wires.append(wire("scene", "backdrop.scene"))
     if not own_image:
@@ -702,11 +772,11 @@ def _new_dst(dst: Any) -> Any:
     `output.2.guide`), else its node's (`history.image` → `lookback.image`)."""
     if not isinstance(dst, str):
         return dst
-    got = G.new_id(dst)
+    got = O.new_id(dst)
     if got != dst:
         return got
     node, dot, port = dst.rpartition(".")
-    return f"{G.new_id(node)}{dot}{port}" if dot else dst
+    return f"{O.new_id(node)}{dot}{port}" if dot else dst
 
 
 # the GRAPH canvas's node ids before the wired frame —
@@ -722,7 +792,7 @@ _OLD_CANVAS = re.compile(r"render:(?:ghost(?:\.\d+)?|readout(?:\.\d+)?|history|e
 
 def renamed_canvas_id(nid: str) -> str:
     """An old canvas node id → the wired frame's (`render:ghost.2` →
-    `render:hands.2`, `render:hands` → `render:hands.layer`, `render:media.a`
+    `render:hands.2`, `render:hands` → `render:hands.1.layer`, `render:media.a`
     → `render:channel.a`, `render:eye` → `render:camera`); any other id
     (a dissolved node's, a modifier's, a device's) as it is."""
     if nid in CANVAS_IDS:
@@ -732,7 +802,7 @@ def renamed_canvas_id(nid: str) -> str:
         return nid
     if name.startswith("media.") and name.endswith("(wire)"):
         name = name[:-len("(wire)")]
-    return f"render:{G.new_id(name)}"
+    return f"render:{O.new_id(name)}"
 
 
 def renamed_layout(layout: dict[str, Any]) -> dict[str, Any]:
@@ -774,13 +844,13 @@ def renamed(section: Any) -> Any:
             continue
         if e.get("kind") == "history":
             e["kind"] = "lookback"
-        for key in G.PLACE_KEYS:
+        for key in O.PLACE_KEYS:
             if key in e:
-                e[key] = G.new_id(e[key])
+                e[key] = O.new_id(e[key])
     for w in out.get("wires") or []:
         if isinstance(w, dict):
             if "from" in w:
-                w["from"] = G.new_id(w["from"])
+                w["from"] = O.new_id(w["from"])
             if "to" in w:
                 w["to"] = _new_dst(w["to"])
     return out
@@ -801,7 +871,7 @@ def with_output_wires(section: dict, n: int, shows: Shows) -> dict:
 def _output_wires_into(section: dict, n: int, shows: Shows) -> dict:
     """`with_output_wires` less the hidden edges (`wired_section` writes
     those once, after every output)."""
-    spec = G.read_graph(section, placements=True)
+    spec = O.read(section, placements=True)
     got = output_wires(spec, n, shows)
     port = f"output.{n}."
     stood = {(w.src, w.dst) for w in spec.wires}
@@ -831,7 +901,7 @@ def _output_wires_into(section: dict, n: int, shows: Shows) -> dict:
 # `thirteen` makes each a node and a wire of the patch's own.)
 
 
-def _pictures_of(section: dict, spec: G.GraphSpec) -> list[str]:
+def _pictures_of(section: dict, spec: O.OldSpec) -> list[str]:
     """Every hands layer and guide `section` names, by a wire's end or an
     entry, in section order."""
     names: list[str] = []
@@ -852,7 +922,8 @@ def drawn_edges(section: Any, files: set[str] | None = None, *, guard: bool = Tr
     wires — so a `/4`–`/6` frame draws what it drew:
 
     - `pattern → shape.faces`, the shape reached and its faces unwired (the
-      faces drew the pattern; unwired they are plain now);
+      faces drew the pattern; unwired they are plain now), under the names
+      the section gives the shape (`pattern.1` beside `shape.1`);
     - `scene.cover → lookback.cover`, the look-back and the scene reached
       (the look-back built its cover from the scene);
     - `hands.<n> → hands.<n>.layer.hands` / `.guide.hands`, for each layer
@@ -868,12 +939,12 @@ def drawn_edges(section: Any, files: set[str] | None = None, *, guard: bool = Tr
     if not isinstance(section, dict) or section.get(G.FRAME_KEY) != G.WIRED_FRAME:
         return section
     try:
-        spec = G.read_graph(section, effects=files, placements=True)
+        spec = O.read(section, effects=files, placements=True)
     except G.GraphError:
         return section
     raw = [w for w in section.get("wires") or [] if isinstance(w, dict)]
     into = {w.get("to") for w in raw}
-    reach = G._wired_reach(spec.wires)
+    reach = O._wired_reach(spec.wires)
     add: list[dict] = []
 
     def put(src: str, dst: str) -> None:
@@ -881,8 +952,10 @@ def drawn_edges(section: Any, files: set[str] | None = None, *, guard: bool = Tr
             into.add(dst)
             add.append(wire(src, dst))
 
-    if "shape" in reach:
-        put("pattern", "shape.faces")
+    for shape, pattern in ((shapeids.OLD_SHAPE, patternids.OLD_PATTERN),
+                           (shapeids.SHAPE, patternids.PATTERN)):
+        if shape in reach:
+            put(pattern, f"{shape}.faces")
     if "lookback" in reach and "scene" in reach:
         put(COVER_PIN, "lookback.cover")
     held = {1, *(h.n for h in spec.hands)}     # (hands 1 is always there)
@@ -900,7 +973,7 @@ def drawn_edges(section: Any, files: set[str] | None = None, *, guard: bool = Tr
         return section
     # (never a wire on a loop: the edge it stands for was never one either)
     every = [*spec.wires, *(G.Wire(w["from"], w["to"]) for w in add)]
-    loops = G.wire_loops(every, wired=True) if guard else {}
+    loops = O.wire_loops(every, wired=True) if guard else {}
     add = [w for w in add if G.Wire(w["from"], w["to"]) not in loops]
     if not add:
         return section
@@ -922,11 +995,12 @@ def _frame_loops(own: list, frame: list[dict]) -> list[tuple[dict, str]]:
             wires.append(G.Wire(x["from"], x["to"]))
         except (KeyError, TypeError, ValueError):
             wires.append(None)
-    return [(own[k], why) for k, why in sorted(G.loop_closers(stand, wires).items())]
+    return [(own[k], why) for k, why in sorted(O.loop_closers(stand, wires).items())]
 
 
-def wired_section(section: dict, spec: G.GraphSpec, *, backdrop_history: bool = False,
-                  notes: list[str] | None = None) -> dict:
+def wired_section(section: dict, spec: O.OldSpec, *, backdrop_history: bool = False,
+                  notes: list[str] | None = None,
+                  backdrops_as: dict[str, str] | None = None) -> dict:
     """`section` (in the new ids already: `renamed`) as a wired frame:
     `"frame": "wired"` first; the hands entries without `into` and
     no look-back entry (where the hands are and what the look-back holds
@@ -938,6 +1012,11 @@ def wired_section(section: dict, spec: G.GraphSpec, *, backdrop_history: bool = 
     output stay as overrides of All outputs, with `_Wiring._put`'s rules
     applied under the default switches (`with_output_wires(…, Shows())`:
     a picture by a wire drops the guide where the hands were in the scene).
+
+    The old section's backdrop is written as the composite it was
+    (`backdrops.section`, before anything reads the frame), its rename
+    (backdrop → composite) put in `backdrops_as` when given, so the
+    document's other keys can follow it.
 
     Then each hidden edge as its wire (`drawn_edges`); and a wire of the
     section's own that closes a loop through the frame and its hidden
@@ -954,13 +1033,15 @@ def wired_section(section: dict, spec: G.GraphSpec, *, backdrop_history: bool = 
         elif isinstance(e, dict) and e.get("kind") in ("lookback", "history"):
             continue
         nodes.append(e)
+    # (hands 1 was every old frame's, with no entry: its entry declares it)
+    nodes = idrule.hands_entry({G.FRAME_KEY: G.WIRED_FRAME, "nodes": nodes})["nodes"]
     gone: set[tuple[Any, Any]] = set()      # the section's own wires left out (as written)
     now = spec
     rounds = len(section.get("wires") or []) + 1
     for _ in range(rounds):
         entries, frame = frame_wires(now, backdrop_history=backdrop_history)
         run = now.wiring().run
-        drop = {(w.src, w.dst) for w in G._run_wires(tuple(run))} if run is not None else set()
+        drop = {(w.src, w.dst) for w in O._run_wires(tuple(run))} if run is not None else set()
         own, said = [], []
         for w in section.get("wires") or []:
             if isinstance(w, dict):
@@ -974,30 +1055,44 @@ def wired_section(section: dict, spec: G.GraphSpec, *, backdrop_history: bool = 
                 said.append(None)
             own.append(w)
         # (the frame's hidden edges count too, as they did: `drawn_edges` of
-        # the frame with the section's own wires, unguarded)
-        probe = {G.FRAME_KEY: G.WIRED_FRAME, "nodes": [*nodes, *entries],
-                 "wires": [*own, *frame]}
+        # the frame with the section's own wires, unguarded; the shape and the
+        # pattern under one name each, `shape.1` and `pattern.1`, as the frame names them — `own` keeps the
+        # section's own words, `said` its wires as written, index for index)
+        probe, _ = backdrops.section({G.FRAME_KEY: G.WIRED_FRAME, "nodes": [*nodes, *entries],
+                                      "wires": [*todays_names({"wires": own})["wires"],
+                                                *frame]})
+        own_c, frame_c = probe["wires"][:len(own)], probe["wires"][len(own):]
         edges = drawn_edges(probe, guard=False)["wires"][len(own) + len(frame):]
-        loops = _frame_loops(own, [*frame, *edges])
+        loops = _frame_loops(own_c, [*frame_c, *edges])
         if not loops:
             break
         for w, why in loops:
-            gone.add(said[next(i for i, x in enumerate(own) if x is w)])
+            k = next(i for i, x in enumerate(own_c) if x is w)
+            gone.add(said[k])
             if notes is not None:
                 notes.append(f"wire {w['from']} → {w['to']} — {why}")
         # (read again without them: the run, the look-back's picture, the
         # backdrop are the section's less what its read would refuse)
         now = replace(spec, wires=tuple(w for w in spec.wires
-                                        if (G.new_id(w.src), _new_dst(w.dst)) not in gone))
+                                        if (O.new_id(w.src), _new_dst(w.dst)) not in gone))
     else:
         raise RuntimeError(f"wired_section: the frame did not settle in {rounds} rounds")
-    out = {G.FRAME_KEY: G.WIRED_FRAME, "nodes": [*nodes, *entries], "wires": [*own, *frame]}
+    out, names = backdrops.section({G.FRAME_KEY: G.WIRED_FRAME, "nodes": [*nodes, *entries],
+                                    "wires": [*own, *frame]})
+    if backdrops_as is not None:
+        backdrops_as.update(names)
     outs = sorted({int(m.group(1)) for w in own if isinstance(w, dict)
                    for m in [re.fullmatch(r"output\.([1-9][0-9]*)\.[a-z]+", str(w.get("to")))]
                    if m is not None and int(m.group(1)) <= MAX_OUTPUTS})
     for n in outs:
         out = _output_wires_into(out, n, Shows())
-    return drawn_edges(out)
+    return drawn_edges(todays_names(out))
+
+
+def todays_names(section: dict) -> dict:
+    """A wired frame's section with the shape and the faces pattern named as
+    today (`shape.1`, `pattern.1`: `shapeids.section`, `patternids.section`)."""
+    return patternids.section(shapeids.section(section))
 
 
 def section_of(wiring: G.Wiring) -> dict:
@@ -1011,7 +1106,7 @@ def section_of(wiring: G.Wiring) -> dict:
     held = {e.name for e in effects}
     names = [*(wiring.run or ()), *(x for w in wiring.wires for x in (w.src, w.node))]
     for name in names:
-        if G.wire_node_kind(name) != "effect" or name in held:
+        if O.wire_node_kind(name) != "effect" or name in held:
             continue
         file, n = G.split_instance(name)
         if n > 1:
@@ -1022,17 +1117,17 @@ def section_of(wiring: G.Wiring) -> dict:
     # look-back frames (the dream is an effect)
     others: list[tuple[str, Any]] = [("composite", c) for c in wiring.composites]
     made = {"switch": G.SwitchAt, "delay": G.DelayAt, "resize": G.ResizeAt,
-            "echo": G.EchoAt}
+            "echo": O.EchoAt}
     seen: set[str] = set()
     for w in wiring.wires:
         for name in (w.src, w.node):
-            kind = G.wire_node_kind(name)
+            kind = O.wire_node_kind(name)
             if kind in made and name not in seen:
                 seen.add(name)
                 n = name.partition(".")[2]
                 others.append((kind, made[kind](int(n) if n.isdigit() else 1)))
-    spec = G.GraphSpec(hands=tuple(wiring.nodes()), laid=wiring.blend,
-                       history=G.HistoryAt(wiring.history), effects=tuple(effects),
+    spec = O.OldSpec(hands=tuple(wiring.nodes()), laid=wiring.blend,
+                       history=O.HistoryAt(wiring.history), effects=tuple(effects),
                        others=tuple(others))
     out = {"nodes": spec.to_json()["nodes"],
            "wires": _chain("frame", list(wiring.run or ()), "fx.image")}
@@ -1056,14 +1151,17 @@ def wired_of(wiring: G.Wiring, *, placements: bool = True, look: str = "off") ->
     Then the look-back is split as `look` says the old values had
     it (`split_lookback`: the words hold no `dream.on`; "off", the
     default, draws no look-back) — only with `placements`, the last step —
-    and made public parts (`retire_lookbacks`)."""
+    and made public parts (`retire_lookbacks`). The shape node is named as
+    today (`todays_names`), as every step's result is."""
     section = section_of(wiring)
-    out = wired_section(renamed(section), G.read_graph(section),
-                        backdrop_history=wiring.backdrop_history)
+    made: dict[str, str] = {}
+    out = wired_section(renamed(section), O.read(section),
+                        backdrop_history=wiring.backdrop_history, backdrops_as=made)
     if not placements:
-        return out
+        return todays_names(out)
     # (and the look-back it drew made public parts, at its defaults)
-    return split_retired(placed_wires(out), look)
+    return todays_names(split_retired(placed_wires(out, backdrop=made.get(OLD_BACKDROP)),
+                                          look))
 
 
 def split_retired(section: Any, look: str, rest: dict | None = None) -> Any:
@@ -1099,7 +1197,7 @@ def wired_wiring(wiring: G.Wiring, look: str = "off") -> G.Wiring:
 
 @functools.lru_cache(maxsize=64)
 def _wired_wiring(wiring: G.Wiring, look: str = "off") -> G.Wiring:
-    return G.read_graph(wired_of(wiring, look=look)).wiring()
+    return O.read(wired_of(wiring, look=look)).wiring()
 
 
 # ---------------------------------------------------------------- placements as wires
@@ -1128,7 +1226,7 @@ def _insert_on(wires: list, src: str, port: str, name: str) -> list:
 
 
 def placed_wires(section: Any, files: set[str] | None = None,
-                 notes: list[str] | None = None) -> Any:
+                 notes: list[str] | None = None, backdrop: str | None = None) -> Any:
     """A wired `section` with each placement written as the wires it
     stood for, and the entry's `after` / `into` dropped — what the builder did
     on the built graph, said in wires:
@@ -1138,8 +1236,9 @@ def placed_wires(section: Any, files: set[str] | None = None,
     - `into` the look-back or an effect: on the wire into its `image`;
     - `after` a node: on its picture — `X → e.image`, and every wire that
       read X's picture (not a reference port, `_REF_PORTS`) reads `e`
-      instead; after the scene while a backdrop lays it over, after the
-      backdrop (as the builder did).
+      instead; after the scene while the old section's backdrop lays it
+      over, after that backdrop's composite (`backdrop`, the name
+      `wired_section` gave it), when it is reached (as the builder did).
 
     One placed on another placed effect is written after it, as the
     builder placed it. One with nothing to sit on (no wire into the port,
@@ -1151,7 +1250,7 @@ def placed_wires(section: Any, files: set[str] | None = None,
     if not isinstance(section, dict) or section.get(G.FRAME_KEY) != G.WIRED_FRAME:
         return section
     try:
-        spec = G.read_graph(section, effects=files, placements=True)
+        spec = O.read(section, effects=files, placements=True)
     except G.GraphError:
         return section
     pending = [e for e in spec.effects if e.placed]
@@ -1162,7 +1261,7 @@ def placed_wires(section: Any, files: set[str] | None = None,
         notes += [f"{n}: not wired" for n in refused]
     if not pending and not refused:
         return section
-    reached = G.reaches(spec)
+    reached = O.reaches(spec)
     wires = list(section.get("wires") or [])
 
     def into(port: str) -> str | None:
@@ -1197,7 +1296,8 @@ def placed_wires(section: Any, files: set[str] | None = None,
                     continue
                 wires = _insert_on(wires, src, port, e.name)
             else:
-                node = G.BACKDROP if where == "scene" and G.BACKDROP in reached else where
+                node = (backdrop if where == "scene" and backdrop is not None
+                        and backdrop in reached else where)
                 read = [k for k, w in enumerate(wires) if isinstance(w, dict)
                         and w.get("from") == node
                         and str(w.get("to")).rpartition(".")[2] not in _REF_PORTS]
@@ -1205,7 +1305,7 @@ def placed_wires(section: Any, files: set[str] | None = None,
                     wires[k] = {**wires[k], "from": e.name}
                 at = read[0] if read else len(wires)
                 wires.insert(at, wire(node, f"{e.name}.image"))
-    nodes = [{k: v for k, v in n.items() if k not in G.PLACE_KEYS}
+    nodes = [{k: v for k, v in n.items() if k not in O.PLACE_KEYS}
              if isinstance(n, dict) and n.get("kind") == "effect" else n
              for n in section.get("nodes") or []]
     return {**section, "nodes": nodes, "wires": wires}
@@ -1216,13 +1316,11 @@ def placed_wires(section: Any, files: set[str] | None = None,
 
 def section_effects(section: Any) -> set[str]:
     """Every effect instance a `section` names — by an entry, a wire's
-    end (`schema.section_effects`), or (a section not yet through `twelve`)
+    end, in the old ids too (`oldsection.wired_kind`), or (a section not yet through `twelve`)
     a copy's `of` — the effects that exist in its loadable patch."""
-    out = _wired_effects_of(section)
-    for e in (section.get("nodes") or []) if isinstance(section, dict) else []:
-        if isinstance(e, dict) and e.get("kind") == "copy" and isinstance(e.get("of"), str):
-            out.add(e["of"])
-    return out
+    out: set[str] = set()
+    if not isinstance(section, dict):
+        return out
     for e in section.get("nodes") or []:
         if not isinstance(e, dict):
             continue
@@ -1240,6 +1338,8 @@ def section_effects(section: Any) -> set[str]:
 
 
 MIGRATED_NOTE = "{old} migrated to {new}: every edge drawn as it ran — save to keep it"
+BACKDROPS_MIGRATED_NOTE = ("{old} migrated to {new}: each backdrop is a composite now, its "
+                           "alpha the composite's under alpha — save to keep it")
 SLOTS_MIGRATED_NOTE = ("{old} migrated to {new}: each copy is a slot of its effect "
                        "now — save to keep it")
 
@@ -1300,7 +1400,11 @@ def ten(doc: dict, look: dict | None = None, cuts: Any = None) -> dict:
         # here": with no template they say nothing (the overrides are the desk)
         out["desk"] = [r for r in out["desk"]
                        if not (isinstance(r, dict) and r.get("dark") is True)]
-    look = {pid: v for pid, v in dict(look or {}).items()
+    # the show's ids named as the file's already are (`forward` names the
+    # file's first), so a value the file holds keeps it; a bare cloud id
+    # stays for `thirteen`
+    look = {idrule.pid(pid, clouds=False, wired=idrule.is_wired(out)): v
+            for pid, v in dict(look or {}).items()
             if is_look_id(pid) and isinstance(v, (int, float, bool))}
     raw = out.get("values")
     # (a `values` that is no map is the load's to judge, as in `nine`)
@@ -1492,7 +1596,8 @@ def split_lookback(section: Any, look: str) -> Any:
     return {**section, "nodes": nodes, "wires": out}
 
 
-def seven(doc: dict, specs: Specs, *, desk: list | None = None) -> tuple[dict, list[str]]:
+def seven(doc: dict, specs: Specs, *, desk: list | None = None,
+          backdrop: str | None = None) -> tuple[dict, list[str]]:
     """The one-way migration of a `/4`–`/6` document
     (or older: what the loader takes) to `/7` — (the document, the notes).
     `migrate` (the free graph, the wired frame, every hidden edge as its
@@ -1513,16 +1618,22 @@ def seven(doc: dict, specs: Specs, *, desk: list | None = None) -> tuple[dict, l
     what it drives, `live_look_of`: a driven `dream.on`, or a driven
     `dream.mix` at 0, draws the chain, said), and `dream.on` — which gated
     the whole look-back — is the dream's own switch: on exactly when the
-    split drew a dream, but for a driven one, whose rest value stands."""
-    out, notes = migrate(doc, specs, desk=desk)
+    split drew a dream, but for a driven one, whose rest value stands.
+
+    `backdrop`: the composite an already-wired section's first backdrop
+    became before this step (`forward`), what an effect placed after the
+    scene sits after, as `migrate` hands on an unwired section's."""
+    made: dict[str, str] = {}
+    out, notes = migrate(doc, specs, desk=desk, backdrops_as=made)
     section = out.get("graph")
     if isinstance(section, dict) and section.get(G.FRAME_KEY) == G.WIRED_FRAME:
         try:
-            G.read_graph(section, effects=_files(specs), placements=True)
+            O.read(section, effects=_files(specs), placements=True)
         except G.GraphError:
             pass                            # (unreadable: the loader says so)
         else:
-            section = placed_wires(section, _files(specs), notes)
+            section = placed_wires(section, _files(specs), notes,
+                                   backdrop=made.get(OLD_BACKDROP) or backdrop)
             values = _values(out)
             look, live = live_look_of(values, targets(out, desk))
             notes += [LIVE_LOOK_NOTES[pid] for pid in live]
@@ -1541,7 +1652,7 @@ def seven(doc: dict, specs: Specs, *, desk: list | None = None) -> tuple[dict, l
     return out, notes
 
 
-def output_wires(spec: G.GraphSpec, n: int, shows: Shows) -> list[dict]:
+def output_wires(spec: O.OldSpec, n: int, shows: Shows) -> list[dict]:
     """Output `n`'s overrides of All outputs under `shows`:
     exactly the picture, hands and guide the retired `default_graph` gave output `n`
     for that switch state, with `_Wiring._put`'s output rules applied to
@@ -1667,9 +1778,9 @@ def slots_of_copies(section: Any) -> tuple[Any, dict[str, str], list[str]]:
     made a slot of the effect it drew again: (the section, a copy's name → its slot's name, the notes).
 
     The rule: a section's copies of one effect instance, lowest copy
-    instance first, become that effect's next slots — `copy` of `acid`
-    with `acid` holding one slot is `acid.slot.2`, the next copy of `acid`
-    `acid.slot.3`. The effect's entry says `slots` (an entry is added for
+    instance first, become that effect's next slots — `copy` of `acid.1`
+    with `acid.1` holding one slot is `acid.1.slot.2`, the next copy of
+    `acid.1` `acid.1.slot.3`. The effect's entry says `slots` (an entry is added for
     an effect only its wires named); every wire end naming the copy (its
     picture out, its `image` and `aux` in) and a `keys` member names the
     slot. A slot runs the effect on its own picture with the one set of
@@ -1755,10 +1866,10 @@ def slots_of_copies(section: Any) -> tuple[Any, dict[str, str], list[str]]:
 def retarget_copies(obj: Any, renames: dict[str, str]) -> Any:
     """`obj` (a document's values, rows, node mode … — anything but its
     graph) with what named a migrated copy naming its slot: its
-    black-is-clear knobs `key.<copy>.*` → `key.<slot>.*` (keys of a map, and
+    black-is-clear knobs `<copy>.key.*` → `<slot>.key.*` (keys of a map, and
     any text, a row's target say), and a canvas node `render:<copy>` (node
     mode's target) → `render:<effect>`, the node the slot is drawn on. A
-    copy instance's ids never take another's (`key.copy.2.*` is not
+    copy instance's ids never take another's (`copy.2.key.*` is not
     `copy`'s). A copy where anything changed, else `obj` itself."""
     if not renames:
         return obj
@@ -1769,11 +1880,9 @@ def retarget_copies(obj: Any, renames: dict[str, str]) -> Any:
             new = renames[old]
             if x == f"render:{old}":
                 return f"render:{G.effect_of(new)}"
-            head = f"key.{old}"
-            if x == head:
-                return f"key.{new}"
-            if x.startswith(head + ".") and not x[len(head) + 1:][:1].isdigit():
-                return f"key.{new}" + x[len(head):]
+            head = f"{old}.key."
+            if x.startswith(head):
+                return f"{new}.key." + x[len(head):]
         return x
 
     def walk(v: Any) -> Any:
@@ -1799,7 +1908,7 @@ def twelve(doc: dict) -> tuple[dict, list[str]]:
     got, renames, notes = slots_of_copies(section)
     if got is section or not isinstance(section, dict):
         return doc, []
-    # (every other key's mentions of a copy — its `key.<copy>.*`
+    # (every other key's mentions of a copy — its `<copy>.key.*`
     # knobs in values and rows, node mode's `render:<copy>` — the slot's)
     out = {k: (v if k in ("graph", "layout", GROUPS_KEY, "schema", "name")
                else retarget_copies(v, renames)) for k, v in doc.items()}
@@ -1841,13 +1950,13 @@ HUE_ABS_NOTE = ("{row}: a row that placed Hue cycle's Spread (0 … 4) places th
 HUE_RINGS_NOTE = ("{row}: Hue cycle's Rings is two Scales of the bands now (1 − Rings and "
                   "Rings), so this row is left out")
 _HUE_BASE = re.compile(r"^huecycle(?:\.(\d+))?(?=\.|$)")
-_HUE_PARAM = re.compile(r"^fx\.huecycle(?:\.(\d+))?\.([a-z_][a-z0-9_]*)$")
+_HUE_PARAM = re.compile(r"^huecycle\.(\d+)\.([a-z_][a-z0-9_]*)$")
 _ROW_LISTS = ("routes", "desk", "bindings")
 
 
 def _effect_base(name: str) -> str:
-    """`scale.2.image` → `scale.2`; `hueturn.slot.2` → `hueturn`: the effect
-    instance a wire's end names."""
+    """`scale.2.image` → `scale.2`; `hueturn.1.slot.2` → `hueturn.1`: the effect
+    node a wire's end names."""
     parts = name.split(".")
     return parts[0] + (f".{parts[1]}" if len(parts) > 1 and parts[1].isdigit() else "")
 
@@ -1942,10 +2051,10 @@ def retire_hue_cycle(nodes: list, wires: list, rest: dict, ports: list | None = 
     out_wires = [w for w in out_wires if not any(w is k for k in knob_fields)]
     notes: list[str] = []
     band: list[dict] = []
-    spread_to: dict[str, str] = {}      # a Hue cycle → its bands' × (`fx.scale.<n>.mul`)
+    spread_to: dict[str, str] = {}      # a Hue cycle → its bands' × (`scale.<n>.mul`)
     for old in olds:
         if old not in drawn:
-            values.update({f"fx.{renames[old]}.{k}": v for k, v in knobs.get(old, {}).items()
+            values.update({f"{renames[old]}.{k}": v for k, v in knobs.get(old, {}).items()
                            if k not in HUE_CYCLE_DEFAULTS})
             notes.append(HUE_TURN_NOTE.format(old=old, new=renames[old]))
             continue
@@ -1963,16 +2072,16 @@ def retire_hue_cycle(nodes: list, wires: list, rest: dict, ports: list | None = 
         had = knobs.get(old, {})
         r = float(had.get("rings", HUE_CYCLE_DEFAULTS["rings"]))
         sp = float(had.get("spread", HUE_CYCLE_DEFAULTS["spread"]))
-        pre = f"fx.{new}."
+        pre = f"{new}."
         values.update({pre + k: v for k, v in had.items() if k not in HUE_CYCLE_DEFAULTS})
         for name, kv in ((line, {"angle": 0.7853981633974483, "scale": 1.4142135623730951,
                                  "out": 0}),
                          (rings, {"scale": 2.0, "out": 0}),
                          (wa, {"mul": 1.0 - r, "offset": 0.0}), (wb, {"mul": r, "offset": 0.0}),
                          (add, {"how": 0}), (spread, {"mul": sp, "offset": 0.0})):
-            values[f"fx.{name}.on"] = True
-            values.update({f"fx.{name}.{k}": v for k, v in kv.items()})
-        spread_to[old] = f"fx.{spread}.mul"
+            values[f"{name}.on"] = True
+            values.update({f"{name}.{k}": v for k, v in kv.items()})
+        spread_to[old] = f"{spread}.mul"
         for w in knob_fields:
             if w["to"].rpartition(".")[0] != new:
                 continue
@@ -1994,7 +2103,7 @@ def retire_hue_cycle(nodes: list, wires: list, rest: dict, ports: list | None = 
             return pid
         if m.group(2) == "spread" and old in spread_to:
             return spread_to[old]
-        return f"fx.{renames[old]}.{m.group(2)}"
+        return f"{renames[old]}.{m.group(2)}"
 
     def row(r: Any, where: str) -> Any:
         if not isinstance(r, dict):
@@ -2026,8 +2135,10 @@ def retire_hue_cycle(nodes: list, wires: list, rest: dict, ports: list | None = 
         if isinstance(v, str):
             if v.startswith("render:") and v[7:] in renames:
                 return f"render:{renames[v[7:]]}"
-            if v.startswith("key.") and _hue_old(v[4:]) in renames:     # (black is clear's knobs)
-                return "key." + rename(v[4:])
+            node = G.node_owner(v)               # (black is clear's knobs)
+            if node is not None and v[len(node):].startswith(".key.") \
+                    and _hue_old(node) in renames:
+                return rename(node) + v[len(node):]
             return param(rename(v)) if _HUE_PARAM.match(v) or _hue_old(v) else v
         if isinstance(v, dict):
             return {(walk(k) if isinstance(k, str) else k): walk(x) for k, x in v.items()}
@@ -2037,7 +2148,7 @@ def retire_hue_cycle(nodes: list, wires: list, rest: dict, ports: list | None = 
     out_rest = {}
     for k, v in rest.items():
         if k == "values":
-            out_rest[k] = {(walk(x) if x.startswith("key.") else x): y for x, y in values.items()}
+            out_rest[k] = {(walk(x) if ".key." in x else x): y for x, y in values.items()}
         elif k in _ROW_LISTS and isinstance(v, list):
             out_rest[k] = [x for x in (row(r, k) for r in v) if x is not None]
         elif k == "macros" and isinstance(v, dict):
@@ -2254,11 +2365,11 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
                     olds.append(got[0])
     olds.sort(key=lambda n: int(n.partition(".")[2] or 1))
     values = dict(rest.get("values") or {}) if isinstance(rest.get("values"), dict) else {}
-    named = [k for k in values if lookback_retired(k)]
+    said = [k for k in values if lookback_retired(k)]
     row_named = any(lookback_retired(r.get("target"))
                     for key in _ROW_LISTS for r in (rest.get(key) or [])
                     if isinstance(r, dict))
-    if not olds and not named and not row_named:
+    if not olds and not said and not row_named:
         return nodes, wires, rest, ports, keys, []
     taken: set[str] = set()
     for e in nodes:
@@ -2269,7 +2380,7 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
         if isinstance(e.get("file"), str):
             taken.add(G.instance_name(e["file"], n))
         elif isinstance(e.get("kind"), str):
-            taken.add(G.instance_name(e["kind"], n))
+            taken.add(named(e["kind"], n))
     for w in wires:
         if isinstance(w, dict):
             for end in (w.get("from"), w.get("to")):
@@ -2278,9 +2389,9 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
 
     def free(kind: str) -> str:
         n = 1
-        while G.instance_name(kind, n) in taken:
+        while named(kind, n) in taken:
             n += 1
-        name = G.instance_name(kind, n)
+        name = named(kind, n)
         taken.add(name)
         return name
 
@@ -2393,9 +2504,9 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
             maker = role["deep"] if k > depth else role["delay"]
             wl.append(wire(maker, f"{read}.stack"))
             pins[(old, k)] = read
-            values[f"fx.{read}.on"] = True
-            values[f"fx.{read}.at"] = float(k - 1)
-            values[f"fx.{read}.between"] = 1
+            values[f"{read}.on"] = True
+            values[f"{read}.at"] = float(k - 1)
+            values[f"{read}.between"] = 1
             notes.append(LB_ECHO_NOTE.format(pin=f"{old}.echo.{k}", read=read, delay=maker,
                                              at=k - 1))
         new_wires += wl
@@ -2405,12 +2516,12 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
                 values.pop(pre + k, None)
         darken = _num(v["darken"], LB_DEFAULTS["darken"])
         if curve_on:
-            values[f"fx.{role['curve']}.on"] = True
-            values[f"fx.{role['curve']}.shape"] = min(max(
+            values[f"{role['curve']}.on"] = True
+            values[f"{role['curve']}.shape"] = min(max(
                 math.log(max(contrast, 1e-6)) / math.log(4.0), -1.0), 1.0)
-        values[f"fx.{role['fade']}.on"] = True
-        values[f"fx.{role['fade']}.level"] = min(max(1.0 - darken, 0.0), 1.0)
-        values.update({f"key.{role['fade']}.{k}": x for k, x in LB_KEY.items()})
+        values[f"{role['fade']}.on"] = True
+        values[f"{role['fade']}.level"] = min(max(1.0 - darken, 0.0), 1.0)
+        values.update({f"{role['fade']}.key.{k}": x for k, x in LB_KEY.items()})
         values.update({f"{role['resize']}.size": LB_RESIZE, f"{role['resize']}.aspect": 0,
                        f"{role['resize']}.fit": 0, f"{role['resize']}.filter": 0})
         gap = _num(v["gap"], LB_DEFAULTS["gap"])
@@ -2425,10 +2536,10 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
                                f"{d}.hz": round(min(max(1.0 / gap, LB_HZ[0]), LB_HZ[1]), 3)})
         if "trail" in role:
             t = role["trail"]
-            values[f"fx.{t}.on"] = echoes > 0
-            values[f"fx.{t}.level"] = _num(v["echo_mix"], LB_DEFAULTS["echo_mix"])
-            values[f"fx.{t}.fade"] = _num(v["fade"], LB_DEFAULTS["fade"])
-            values[f"fx.{t}.lay"] = 0
+            values[f"{t}.on"] = echoes > 0
+            values[f"{t}.level"] = _num(v["echo_mix"], LB_DEFAULTS["echo_mix"])
+            values[f"{t}.fade"] = _num(v["fade"], LB_DEFAULTS["fade"])
+            values[f"{t}.lay"] = 0
             if echoes <= 0:
                 notes.append(LB_NONE_NOTE.format(old=old))
         occlude = min(max(_num(v["occlude"], LB_DEFAULTS["occlude"]), 0.0), 1.0)
@@ -2497,12 +2608,12 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
         keep = [pid] if lb == "lookback" and k in LB_SHARED else []
         if role is None:
             return keep
-        new = {"echo_mix": [f"fx.{role['trail']}.level"] if "trail" in role else [],
-               "fade": [f"fx.{role['trail']}.fade"] if "trail" in role else [],
+        new = {"echo_mix": [f"{role['trail']}.level"] if "trail" in role else [],
+               "fade": [f"{role['trail']}.fade"] if "trail" in role else [],
                "echoes": [f"{role['delay']}.depth"],
                "gap": [],
-               "darken": [f"fx.{role['fade']}.level"],
-               "contrast": [f"fx.{role['curve']}.shape"] if "curve" in role else [],
+               "darken": [f"{role['fade']}.level"],
+               "contrast": [f"{role['curve']}.shape"] if "curve" in role else [],
                "occlude": [f"{c}.amount" for c in (role.get("cut"), role.get("cover_cut"))
                            if c is not None],
                "res": []}[k]
@@ -2696,7 +2807,7 @@ def master_switch(values: dict, ours: set[str], out_nodes: list, wires: list, re
         for end in (w.get("from"), w.get("to")) if isinstance(w, dict) else ():
             if isinstance(end, str) and not skip(end):
                 base = _effect_base(end)
-                if G.wire_node_kind(base, wired=True) == "effect":
+                if O.wire_node_kind(base, wired=True) == "effect":
                     declared.add(base)
     others = sorted(declared - ours)
     what = []
@@ -2704,17 +2815,17 @@ def master_switch(values: dict, ours: set[str], out_nodes: list, wires: list, re
         values["fx.on"] = True
         what.append("fx.on is on")
         for o in others:
-            if values.get(f"fx.{o}.on") is True:
-                values[f"fx.{o}.on"] = False
+            if values.get(f"{o}.on") is True:
+                values[f"{o}.on"] = False
     if mix != 1.0:
         values["fx.mix"] = 1.0
         what.append(f"fx.mix is 1 (was {mix:g})")
         for o in others:
-            own = values.get(f"fx.{o}.mix")
+            own = values.get(f"{o}.mix")
             if not isinstance(own, (int, float)) or isinstance(own, bool):
                 own = (specs or {}).get(G.split_instance(o)[0],
                                         (DEFAULT_ORDER, DEFAULT_MIX))[1]
-            values[f"fx.{o}.mix"] = own * mix
+            values[f"{o}.mix"] = own * mix
     if what:
         notes.append(note.format(what=" and ".join(what)))
         for key in _ROW_LISTS:
@@ -2749,6 +2860,39 @@ def lookbacks(doc: dict, specs: Specs | None = None) -> tuple[dict, list[str]]:
         graph[G.KEYS_KEY] = keys2
     out["graph"] = graph
     return out, notes
+
+
+STALE_PLACEMENT_NOTE = "{name}: its {key} {where!r} was not read since /7 — left out"
+STALE_ECHO_NOTE = "echo.{k}: the look-back's frame, an entry nothing reads — left out"
+
+
+def stale_entries(doc: dict) -> tuple[dict, list[str]]:
+    """A whole loadable patch whose wired frame keeps none of the words a
+    wired frame's reader passed over: an effect entry's `after` / `into`
+    (not read since `/7`: the effect stands where its wires put it) and an
+    `echo` entry (no wire of a wired frame reads one). Returns (the
+    document, the notes); the document itself when it holds neither."""
+    section = doc.get("graph") if isinstance(doc, dict) else None
+    if (not isinstance(section, dict) or section.get(G.FRAME_KEY) != G.WIRED_FRAME
+            or not isinstance(section.get("nodes", []), list)):
+        return doc, []
+    nodes, notes = [], []
+    for e in section.get("nodes", []):
+        if isinstance(e, dict) and e.get("kind") == "echo":
+            notes.append(STALE_ECHO_NOTE.format(k=e.get("index")))
+            continue
+        if isinstance(e, dict) and e.get("kind") == "effect":
+            for key in O.PLACE_KEYS:
+                if key in e:
+                    n = e.get("instance", 1)
+                    name = G.instance_name(e.get("file"), n if isinstance(n, int) else 1)
+                    notes.append(STALE_PLACEMENT_NOTE.format(name=name, key=key,
+                                                             where=e[key]))
+            e = {k: v for k, v in e.items() if k not in O.PLACE_KEYS}
+        nodes.append(e)
+    if not notes:
+        return doc, []
+    return {**doc, "graph": {**section, "nodes": nodes}}, notes
 
 
 # ---------------------------------------------------------------- the dream
@@ -2787,7 +2931,7 @@ DREAM_OFF_NOTE = ("{old} was off, with nothing to turn it on: it drew nothing, s
                   "out — spawn the dream starter to dream again")
 DREAM_SECOND_NOTE = "{old} is a second dream, which drew nothing (one live dream): left out"
 DREAM_LINGER_NOTE = ("{old}'s linger (dream.mask_decay {was:g}) merges into Hold "
-                     "(fx.{dream}.k): its region fades with its picture now")
+                     "({dream}.k): its region fades with its picture now")
 DREAM_SCENE_TINT_NOTE = ("{old}'s tint from the scene keeps its chosen colour ({hue:g}°) on "
                          "{palette}")
 DREAM_ROW_NOTE = "{row}: {old} has no part now: left out"
@@ -2856,7 +3000,7 @@ def retire_dreams(nodes: list, wires: list, rest: dict, ports: list | None = Non
     quietly (a row on one is left out, said)."""
     olds = [n for n in (_dream_entry_of(e) for e in nodes) if n is not None]
     values = dict(rest.get("values") or {}) if isinstance(rest.get("values"), dict) else {}
-    named = [k for k in values if _dream_key(k) is not None]
+    said = [k for k in values if _dream_key(k) is not None]
     row_named = any(_dream_key(r.get("target")) is not None
                     for key in _ROW_LISTS for r in (rest.get(key) or []) if isinstance(r, dict))
     macro_named = any(_dream_key(sub.get("base")) is not None
@@ -2864,7 +3008,7 @@ def retire_dreams(nodes: list, wires: list, rest: dict, ports: list | None = Non
                                 if isinstance(rest.get("macros"), dict) else ())
                       if isinstance(m, dict)
                       for sub in (m.get("subs") or []) if isinstance(sub, dict))
-    if not olds and not named and not row_named and not macro_named:
+    if not olds and not said and not row_named and not macro_named:
         return nodes, wires, rest, ports, keys, []
     notes: list[str] = []
     out_nodes = [e for e in nodes if _dream_entry_of(e) is None]
@@ -2914,7 +3058,7 @@ def retire_dreams(nodes: list, wires: list, rest: dict, ports: list | None = Non
             if isinstance(e.get("file"), str):
                 taken.add(G.instance_name(e["file"], n))
             elif isinstance(e.get("kind"), str):
-                taken.add(G.instance_name(e["kind"], n))
+                taken.add(named(e["kind"], n))
         for w in wires:
             for end in (w.get("from"), w.get("to")) if isinstance(w, dict) else ():
                 if isinstance(end, str) and old_end(end) is None:
@@ -2922,9 +3066,9 @@ def retire_dreams(nodes: list, wires: list, rest: dict, ports: list | None = Non
 
         def free(kind: str) -> str:
             n = 1
-            while G.instance_name(kind, n) in taken:
+            while named(kind, n) in taken:
                 n += 1
-            name = G.instance_name(kind, n)
+            name = named(kind, n)
             taken.add(name)
             return name
 
@@ -2971,39 +3115,39 @@ def retire_dreams(nodes: list, wires: list, rest: dict, ports: list | None = Non
         res = round(_num(v["res"], 2))
         values.update({f"{r}.size": DREAM_RESIZE.get(res, 5), f"{r}.aspect": 0, f"{r}.fit": 0,
                        f"{r}.filter": 0})
-        values.update({f"key.{r}.{k}": x for k, x in DREAM_KEY.items()})
-        values.update({f"fx.{d}.on": bool(v["on"]), f"fx.{d}.mix": 1.0, f"fx.{d}.blend": 0,
-                       f"fx.{d}.k": min(max(_num(v["k"], 0.05), NEW_K[0]), NEW_K[1])})
+        values.update({f"{r}.key.{k}": x for k, x in DREAM_KEY.items()})
+        values.update({f"{d}.on": bool(v["on"]), f"{d}.mix": 1.0, f"{d}.blend": 0,
+                       f"{d}.k": min(max(_num(v["k"], 0.05), NEW_K[0]), NEW_K[1])})
         for k in DREAM_WORKER:          # (whole numbers but strength: an old file's 2.0 is 2)
-            values[f"fx.{d}.{k}"] = (_num(v[k], DREAM_DEFAULTS[k]) if k == "step"
+            values[f"{d}.{k}"] = (_num(v[k], DREAM_DEFAULTS[k]) if k == "step"
                                      else round(_num(v[k], DREAM_DEFAULTS[k])))
         mix, darken = _num(v["mix"], 0.7), _num(v["darken"], 0.1)
-        values.update({f"fx.{f}.on": True, f"fx.{f}.mix": 1.0,
-                       f"fx.{f}.level": min(max(mix, 0.0), 1.0)})
+        values.update({f"{f}.on": True, f"{f}.mix": 1.0,
+                       f"{f}.level": min(max(mix, 0.0), 1.0)})
         if "darken" in role:
             dk = role["darken"]
-            values.update({f"fx.{dk}.on": True, f"fx.{dk}.mix": 1.0,
-                           f"fx.{dk}.level": min(max(1.0 - darken, 0.0), 1.0)})
+            values.update({f"{dk}.on": True, f"{dk}.mix": 1.0,
+                           f"{dk}.level": min(max(1.0 - darken, 0.0), 1.0)})
         if "hueturn" in role:
             h = role["hueturn"]
-            values.update({f"fx.{h}.on": True, f"fx.{h}.mix": 1.0, f"fx.{h}.speed": 0.0,
-                           f"fx.{h}.turn": hue % 360.0, f"fx.{h}.sat": sat,
-                           f"fx.{h}.paint": 0.0})
+            values.update({f"{h}.on": True, f"{h}.mix": 1.0, f"{h}.speed": 0.0,
+                           f"{h}.turn": hue % 360.0, f"{h}.sat": sat,
+                           f"{h}.paint": 0.0})
         if "palette" in role:
             pl = role["palette"]
-            values.update({f"fx.{pl}.on": True, f"fx.{pl}.mix": tint, f"fx.{pl}.mode": 1,
-                           f"fx.{pl}.anchors": 2, f"fx.{pl}.a1_hue": 0.0,
-                           f"fx.{pl}.a1_sat": 0.0, f"fx.{pl}.a1_val": 0.0,
-                           f"fx.{pl}.a2_hue": _num(v["tint_hue"], 200.0),
-                           f"fx.{pl}.a2_sat": _num(v["tint_sat"], 1.0),
-                           f"fx.{pl}.a2_val": 1.0})
+            values.update({f"{pl}.on": True, f"{pl}.mix": tint, f"{pl}.mode": 1,
+                           f"{pl}.anchors": 2, f"{pl}.a1_hue": 0.0,
+                           f"{pl}.a1_sat": 0.0, f"{pl}.a1_val": 0.0,
+                           f"{pl}.a2_hue": _num(v["tint_hue"], 200.0),
+                           f"{pl}.a2_sat": _num(v["tint_sat"], 1.0),
+                           f"{pl}.a2_val": 1.0})
             if round(_num(v["tint_from"], 0)) == 1:
                 notes.append(DREAM_SCENE_TINT_NOTE.format(old="dream", palette=pl,
                                                           hue=_num(v["tint_hue"], 200.0)))
         if "curve" in role:
             c = role["curve"]
-            values.update({f"fx.{c}.on": True, f"fx.{c}.mix": 1.0, f"fx.{c}.invert": 0,
-                           f"fx.{c}.shape": min(max(
+            values.update({f"{c}.on": True, f"{c}.mix": 1.0, f"{c}.invert": 0,
+                           f"{c}.shape": min(max(
                                math.log(max(contrast, 1e-6)) / math.log(4.0), -1.0), 1.0)})
         if _num(v["mask_decay"], 0.99) != DREAM_DEFAULTS["mask_decay"]:
             notes.append(DREAM_LINGER_NOTE.format(old="dream", was=_num(v["mask_decay"], 0.99),
@@ -3042,13 +3186,13 @@ def retire_dreams(nodes: list, wires: list, rest: dict, ports: list | None = Non
         if not built or k is None or k in DREAM_GONE:
             return None
         if k in DREAM_WORKER or k in ("on", "k"):
-            return f"fx.{role['dream']}.{k}"
-        return {"mix": f"fx.{role['fade']}.level", "darken": f"fx.{role.get('darken')}.level",
-                "contrast": f"fx.{role.get('curve')}.shape",
-                "hue": f"fx.{role.get('hueturn')}.turn", "sat": f"fx.{role.get('hueturn')}.sat",
-                "tint": f"fx.{role.get('palette')}.mix",
-                "tint_hue": f"fx.{role.get('palette')}.a2_hue",
-                "tint_sat": f"fx.{role.get('palette')}.a2_sat"}[k]
+            return f"{role['dream']}.{k}"
+        return {"mix": f"{role['fade']}.level", "darken": f"{role.get('darken')}.level",
+                "contrast": f"{role.get('curve')}.shape",
+                "hue": f"{role.get('hueturn')}.turn", "sat": f"{role.get('hueturn')}.sat",
+                "tint": f"{role.get('palette')}.mix",
+                "tint_hue": f"{role.get('palette')}.a2_hue",
+                "tint_sat": f"{role.get('palette')}.a2_sat"}[k]
 
     k0 = min(max(_num(v["k"], 0.05), OLD_K[0]), OLD_K[1])
 
@@ -3096,7 +3240,7 @@ def retire_dreams(nodes: list, wires: list, rest: dict, ports: list | None = Non
         if k == "k" and op in ("abs", "abs14", "position", "push"):
             notes.append(DREAM_K_NOTE.format(row=label))
         if k == "darken" and op in ("abs", "abs14", "position"):
-            notes.append(DREAM_DARKEN_NOTE.format(row=label, fade=f"fx.{role['darken']}"))
+            notes.append(DREAM_DARKEN_NOTE.format(row=label, fade=f"{role['darken']}"))
         return [out]
 
     def macros(ms: dict) -> dict:
@@ -3256,7 +3400,7 @@ def thirteen(doc: dict, clouds: tuple[str, ...] | list[str] = ()) -> tuple[dict,
     got = doc.get(BUS_KEY)
     bus: dict = got if isinstance(got, dict) else {}
     cut = G.BusCuts.read(bus).cut
-    old_cut = {w for w in cut if G.is_old_cloud_wire(w)}
+    old_cut = {w for w in cut if O.is_old_cloud_wire(w)}
     section = doc.get("graph")
     out = dict(doc)
     if old_cut:
@@ -3269,14 +3413,15 @@ def thirteen(doc: dict, clouds: tuple[str, ...] | list[str] = ()) -> tuple[dict,
     if isinstance(section, dict) and section.get("frame") == "wired" and _names_scene(section):
         nodes = list(section.get("nodes") or [])
         wires = list(section.get("wires") or [])
-        held = {G.split_instance(G.cloud_name(int(e.get("instance", 1))))[1]
+        held = {G.split_instance(G.node_name("cloud", int(e.get("instance", 1))))[1]
                 for e in nodes if isinstance(e, dict) and e.get("kind") == "cloud"
                 and isinstance(e.get("instance", 1), int)}
         add_nodes, add_wires = [], []
         for i, role in enumerate(clouds):
             n = i + 1
-            name = G.cloud_name(n)
-            if G.Wire(name, "scene.geometry") in old_cut or n in held:
+            name = G.node_name("cloud", n)
+            # (the cut names the cloud as the meta controller did: `cloud`, `cloud.2`)
+            if G.Wire("cloud" if n == 1 else f"cloud.{n}", "scene.geometry") in old_cut or n in held:
                 continue
             add_nodes.append(G.CloudAt(n, str(role)).to_json())
             add_wires.append(wire(name, "scene.geometry"))
@@ -3286,7 +3431,7 @@ def thirteen(doc: dict, clouds: tuple[str, ...] | list[str] = ()) -> tuple[dict,
                             "wires": [*add_wires, *wires]}
     notes: list[str] = []
     graph = out.get("graph")
-    declared = {G.cloud_name(e.get("instance", 1)) for e in
+    declared = {G.node_name("cloud", e.get("instance", 1)) for e in
                 ((graph.get("nodes") or ()) if isinstance(graph, dict) else ())
                 if isinstance(e, dict) and e.get("kind") == "cloud"
                 and isinstance(e.get("instance", 1), int)}
@@ -3295,18 +3440,18 @@ def thirteen(doc: dict, clouds: tuple[str, ...] | list[str] = ()) -> tuple[dict,
         values = dict(values)
         # the shared look onto each cloud made but the first (whose ids it is)
         for name in made:
-            if name == G.cloud_name(1):
+            if name == G.node_name("cloud", 1):
                 continue
             for k in OLD_CLOUD_LOOK:
                 if f"cloud.{k}" in values and f"{name}.{k}" not in values:
                     values[f"{name}.{k}"] = values[f"cloud.{k}"]
-        if G.cloud_name(1) not in declared:
+        if G.node_name("cloud", 1) not in declared:
             # (no first cloud draws in it, nor does one after this step: the shared
             # look it carries, saved from `/10` on, belongs to no node — dropped quietly)
             values = {k: v for k, v in values.items()
                       if k not in {f"cloud.{x}" for x in OLD_CLOUD_LOOK}}
         out["values"] = values
-    others = [m for m in made if m != G.cloud_name(1)]
+    others = [m for m in made if m != G.node_name("cloud", 1)]
     if others:
         rows = sorted({str(r.get("target")) for key in _ROW_LISTS
                        for r in (doc.get(key) or []) if isinstance(r, dict)
@@ -3363,9 +3508,17 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     module labels and the desk template's name dropped — the template
     said), before `/11` the kind's new word (`eleven`), before `/13` the clouds
     the meta controller drew made nodes of the patch's own (`thirteen`;
-    `clouds` this Mac's cloud devices' roles; said when it made any), and — first, before
-    any step reads the section — before `/12` its copies made slots of
-    their effects (`twelve`; said when there were any); last, at
+    `clouds` this Mac's cloud devices' roles; said when it made any), before
+    `/14` each backdrop the composite it was (`backdrops.loadable`; said), and —
+    first, before any step reads the section — before `/17` every node of an
+    id-rule kind, every effect node, a wired frame's hands nodes and their
+    params, and a channel's params named by today's rule (`idrule.loadable`,
+    again after the steps that may write the old names; a wired frame's
+    hands 1 given its entry, `idrule.hands_entry`), before `/12` its copies made
+    slots of their effects (`twelve`; said when there were any), and before
+    `/14` a wired section's backdrops made composites, so no step after reads
+    one (a `/6` or older one's, which `seven` writes, are made so after the
+    `/13` step); last, at
     any version, a Hue cycle made Hue turn and its bands' field nodes
     (`hue_turns`; said). A
     fragment's ladder is `patches.forward`; the two are the one reader of
@@ -3376,6 +3529,16 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     from_show: set[str] = set()
     version = schema_version(doc)
     specs = {**RETIRED_SPECS, **specs}      # (Hue cycle, retired below)
+    backdropped, first = False, str(doc.get("schema"))
+    early: dict[str, str] = {}
+    if version is None or version < SEVENTEEN:
+        # today's node names first, so every step below reads and writes
+        # them (before `/13` a bare `cloud.<key>` was no node's: `thirteen`)
+        doc = idrule.loadable(doc, clouds=version is not None and version >= THIRTEEN)
+    if version is None or version < FOURTEEN:
+        doc, back_notes, early = backdrops.loadable(doc)
+        migrate_notes += back_notes
+        backdropped = bool(early)
     if version is None or version < TWELVE:
         # copies are slots before anything reads the section (a
         # `/6` wired frame may hold one; the steps below read slots alone)
@@ -3384,12 +3547,12 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         migrate_notes += slot_notes
         if doc is not was:
             migrated = SLOTS_MIGRATED_NOTE.format(old=str(doc.get("schema")),
-                                                  new=THIRTEEN_SCHEMA)
+                                                  new=SAVE_SCHEMA)
     if version is None or version < SEVEN:
         old = str(doc.get("schema"))
-        doc, seven_notes = seven(doc, specs)
+        doc, seven_notes = seven(doc, specs, backdrop=early.get(OLD_BACKDROP))
         migrate_notes += seven_notes
-        migrated = MIGRATED_NOTE.format(old=old, new=THIRTEEN_SCHEMA)
+        migrated = MIGRATED_NOTE.format(old=old, new=SAVE_SCHEMA)
     if version is None or version < NINE:
         doc = nine(doc, eye, camera_at)
     if version is None or version < TEN:
@@ -3408,9 +3571,16 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         migrate_notes += cloud_notes
         if n and not migrated:
             migrated = CLOUDS_MIGRATED_NOTE.format(
-                old=old, new=THIRTEEN_SCHEMA, are="is" if n == 1 else "are",
+                old=old, new=SAVE_SCHEMA, are="is" if n == 1 else "are",
                 clouds="the point cloud" if n == 1 else f"the {n} point clouds")
         doc = {**doc, "schema": THIRTEEN_SCHEMA}
+    if version is None or version < FOURTEEN:
+        doc, back_notes, made = backdrops.loadable(doc)
+        migrate_notes += back_notes
+        backdropped = backdropped or bool(made)
+        if backdropped and not migrated:
+            migrated = BACKDROPS_MIGRATED_NOTE.format(old=first, new=SAVE_SCHEMA)
+        doc = {**doc, "schema": FOURTEEN_SCHEMA}
     # Hue cycle retired, whatever the version (keyed on the file)
     doc, hue_notes = hue_turns(doc)
     migrate_notes += hue_notes
@@ -3420,4 +3590,40 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     # a saved dream made public parts, last, whatever the version
     doc, dream_notes = dreams(doc, specs)
     migrate_notes += dream_notes
+    # whatever a step above wrote in the old names, in today's
+    doc = idrule.loadable(doc)
+    from_show = {idrule.pid(k) for k in from_show}
+    if version is None or version < SEVENTEEN:
+        # (hands 1 was there with no entry: its entry declares it now)
+        if isinstance(doc.get("graph"), dict):
+            doc = {**doc, "graph": idrule.hands_entry(doc["graph"])}
+        doc = {**doc, "schema": SEVENTEEN_SCHEMA}
+    # and the words a wired frame's reader passed over, left out
+    doc, stale_notes = stale_entries(doc)
+    migrate_notes += stale_notes
+    if version is None or version < EIGHTEEN:
+        # the shape's names, last: every step above reads and writes the old
+        doc = shapeids.loadable(doc, migrate_notes)
+        from_show = {shapeids.rename(k) for k in from_show}
+        doc = {**doc, "schema": EIGHTEEN_SCHEMA}
+    if version is None or version < NINETEEN:
+        # the pattern's names, last: every step above reads and writes the old
+        doc = patternids.loadable(doc, migrate_notes)
+        from_show = {patternids.rename(k) for k in from_show}
+        doc = {**doc, "schema": NINETEEN_SCHEMA}
+    if version is None or version < TWENTY:
+        # the cameras, last: every step above reads and writes the eye
+        doc = cameraids.loadable(doc, migrate_notes)
+        from_show = {cameraids.rename(k) for k in from_show}
+        doc = {**doc, "schema": TWENTY_SCHEMA}
+    if version is None or version < TWENTY_ONE:
+        # the copies, last: every step above reads and writes the old ids
+        doc = instanceids.loadable(doc, migrate_notes)
+        from_show = {instanceids.rename(k) for k in from_show}
+        doc = {**doc, "schema": TWENTY_ONE_SCHEMA}
+    if version is None or version < TWENTY_TWO:
+        # a hand mask's camera a wire, last: every step above reads and writes `eye`
+        doc = handmaskids.loadable(doc, migrate_notes)
+        from_show = {k for k in from_show if not handmaskids.old(k)}
+        doc = {**doc, "schema": TWENTY_TWO_SCHEMA}
     return Forward(doc, tuple(notes), tuple(migrate_notes), migrated, frozenset(from_show))

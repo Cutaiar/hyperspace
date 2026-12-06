@@ -1,3 +1,5 @@
+from hyperspace.view import SHAPE, ShapeState
+
 """Helpers the Mandelbrot tests share with other test files."""
 
 
@@ -10,9 +12,9 @@ def _wired(ctx, pairs, values, flip=False):
     from tools.migration.graphmigrate import wired_wiring
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     for name, v in values.items():
-        r.fx.state.values[name].update(v)
+        r.fx.state.values[name if "." in name else f"{name}.1"].update(v)
     # a wired frame, as every saved patch is now: no migration adds a wire
     # (without the marker the old frame's migration
     # fed `scene` in, and the test never met the unwired case)
@@ -22,7 +24,7 @@ def _wired(ctx, pairs, values, flip=False):
     assert not spec.notes, spec.notes
     r.wiring = wired_wiring(spec.wiring())
     views = [View(Switches(flip_x=flip), (96, 64), target=_fbo(ctx, 96, 64))]
-    return r, ViewState(lines=False, points=False, faces=False), views
+    return r, ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)}), views
 
 
 def _drawn(ctx, r, s, views):

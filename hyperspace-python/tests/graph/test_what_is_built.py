@@ -14,6 +14,7 @@ from support.graph_wired import wired
 from hyperspace import graph as G
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches, View
+from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
 RUN = ("frame", "fx.image")
@@ -31,7 +32,7 @@ def test_the_empty_frame_builds_only_the_outputs_and_an_unwired_wiring_is_refuse
     assert g.order and all(isinstance(n, G.Output) for n in g.order)
     g = G.build_graph(views(), G.read_graph(G.read_graph({"frame": "wired"}).to_json()).wiring())
     assert g.order and all(isinstance(n, G.Output) for n in g.order)
-    g = G.build_graph(views(), G.read_graph(wired(("shape", "scene.geometry"))).wiring())
+    g = G.build_graph(views(), G.read_graph(wired(("shape.1", "scene.geometry"))).wiring())
     assert all(isinstance(n, G.Output) for n in g.order)
     assert g.run == ()
     with pytest.raises(ValueError):
@@ -39,44 +40,44 @@ def test_the_empty_frame_builds_only_the_outputs_and_an_unwired_wiring_is_refuse
 
 
 def test_reach_runs_back_from_the_outputs_and_a_delay_only_once_read():
-    assert G.reaches(G.read_graph(wired(("shape", "scene.geometry")))) == frozenset()
-    assert G.reaches(G.read_graph(wired(("shape", "scene.geometry"),
-                                        ("scene", "output.all.image")))) == {"shape", "scene"}
+    assert G.reaches(G.read_graph(wired(("shape.1", "scene.geometry")))) == frozenset()
+    assert G.reaches(G.read_graph(wired(("shape.1", "scene.geometry"),
+                                        ("scene", "output.all.image")))) == {"shape.1", "scene"}
     # (the delay keeps the pictures; a delay nothing reads records nothing)
     d = [{"kind": "delay"}]
-    assert G.reaches(G.read_graph(wired(("shape", "scene.geometry"),
-                                        ("scene", "delay.image"), nodes=d))) == frozenset()
-    assert G.reaches(G.read_graph(wired(("shape", "scene.geometry"),
-                                        ("scene", "delay.image"),
-                                        ("delay", "output.all.image"), nodes=d))) == {
-        "shape", "scene", "delay"}
-    faces = [("channel.a", "pattern.media"), ("shape", "scene.geometry"),
+    assert G.reaches(G.read_graph(wired(("shape.1", "scene.geometry"),
+                                        ("scene", "delay.1.image"), nodes=d))) == frozenset()
+    assert G.reaches(G.read_graph(wired(("shape.1", "scene.geometry"),
+                                        ("scene", "delay.1.image"),
+                                        ("delay.1", "output.all.image"), nodes=d))) == {
+        "shape.1", "scene", "delay.1"}
+    faces = [("channel.a", "pattern.1.media"), ("shape.1", "scene.geometry"),
              ("scene", "output.1.image")]
     # (the faces read the pattern by a wire, never by name)
-    assert {"pattern", "channel.a"}.isdisjoint(G.reaches(G.read_graph(wired(*faces))))
-    got = G.reaches(G.read_graph(wired(*faces, ("pattern", "shape.faces"))))
-    assert {"pattern", "channel.a", "shape", "scene"} <= got
-    got = G.reaches(G.read_graph(wired(*faces, ("channel.b", "shape.faces"))))
-    assert "pattern" not in got and "channel.a" not in got and "channel.b" in got
+    assert {"pattern.1", "channel.a"}.isdisjoint(G.reaches(G.read_graph(wired(*faces))))
+    got = G.reaches(G.read_graph(wired(*faces, ("pattern.1", "shape.1.faces"))))
+    assert {"pattern.1", "channel.a", "shape.1", "scene"} <= got
+    got = G.reaches(G.read_graph(wired(*faces, ("channel.b", "shape.1.faces"))))
+    assert "pattern.1" not in got and "channel.a" not in got and "channel.b" in got
     # a delay's input is reached only once the delay is
-    assert "channel.a" not in G.reaches(G.read_graph(wired(("channel.a", "delay.image"),
+    assert "channel.a" not in G.reaches(G.read_graph(wired(("channel.a", "delay.1.image"),
                                                             nodes=d)))
-    assert {"delay", "channel.a"} <= G.reaches(G.read_graph(wired(
-        ("channel.a", "delay.image"), ("delay", "output.all.image"), nodes=d)))
+    assert {"delay.1", "channel.a"} <= G.reaches(G.read_graph(wired(
+        ("channel.a", "delay.1.image"), ("delay.1", "output.all.image"), nodes=d)))
     # the same through the unwired words
-    spec = G.read_graph(section(RUN, ("scene", "delay.image"), nodes=d))
-    assert "delay" not in G.reaches(spec)
-    assert G.Wire("scene", "delay.image") not in spec.wiring().wires
-    spec = G.read_graph(section(RUN, ("scene", "delay.image"), ("delay", "output.2.image"),
-                                nodes=d))
-    assert {"delay", "scene"} <= G.reaches(spec)
-    assert {G.Wire("scene", "delay.image"), G.Wire("delay", "output.2.image")} <= set(
+    spec = O.read(section(RUN, ("scene", "delay.1.image"), nodes=d))
+    assert "delay.1" not in O.reaches(spec)
+    assert G.Wire("scene", "delay.1.image") not in spec.wiring().wires
+    spec = O.read(section(RUN, ("scene", "delay.1.image"), ("delay.1", "output.2.image"),
+                          nodes=d))
+    assert {"delay.1", "scene"} <= O.reaches(spec)
+    assert {G.Wire("scene", "delay.1.image"), G.Wire("delay.1", "output.2.image")} <= set(
         spec.wiring().wires)
     # a branch to the faces reaches
-    spec = G.read_graph(section(("media.a", "acid.2.image"), ("acid.2", "tripcolour.2.image"),
-                                ("tripcolour.2", "shape.faces")))
+    spec = O.read(section(("media.a", "acid.2.image"), ("acid.2", "tripcolour.2.image"),
+                          ("tripcolour.2", "shape.faces")))
     assert not spec.notes
-    assert G.reaches(spec) >= {"media.a", "acid.2", "tripcolour.2"}
+    assert O.reaches(spec) >= {"media.a", "acid.2", "tripcolour.2"}
 
 
 def _built(g, name):
@@ -85,12 +86,12 @@ def _built(g, name):
 
 @pytest.mark.parametrize("node, name, port, pin, kind, dormant", [
     (ACID2, "acid.2", "acid.2.image", "acid.2", G.Effect, "wire its input"),
-    ({"kind": "switch"}, "switch", "switch.in1", "switch", G.SwitchNode, None),
-    ({"kind": "resize"}, "resize", "resize.image", "resize", G.ResizeNode, "wire its input"),
-    ({"kind": "matte"}, "matte", "matte.image", "matte", G.MatteNode, "wire its input"),
-    ({"kind": "segment"}, "segment", "segment.image", "segment.fg", G.SegmentNode,
+    ({"kind": "switch"}, "switch.1", "switch.1.in1", "switch.1", G.SwitchNode, None),
+    ({"kind": "resize"}, "resize.1", "resize.1.image", "resize.1", G.ResizeNode, "wire its input"),
+    ({"kind": "matte"}, "matte.1", "matte.1.image", "matte.1", G.MatteNode, "wire its input"),
+    ({"kind": "segment"}, "segment.1", "segment.1.image", "segment.1.fg", G.SegmentNode,
      "wire its image"),
-    ({"kind": "cut"}, "cut", "cut.image", "cut", G.CutNode, "wire its image"),
+    ({"kind": "cut"}, "cut.1", "cut.1.image", "cut.1", G.CutNode, "wire its image"),
 ])
 def test_an_unreached_node_is_never_built_or_run(node, name, port, pin, kind, dormant, request):
     vs = [View(Switches(), (64, 48)) for _ in range(2)]
@@ -116,8 +117,8 @@ def test_an_unreached_node_is_never_built_or_run(node, name, port, pin, kind, do
     assert _built(g, name)
     assert isinstance(g.nodes[name], kind)
     assert g.nodes[name].inputs[fed] is g.nodes["channel.a"]
-    if name == "cut":
-        assert g.nodes["cut"].inputs["mask"] is None        # a cut with no mask is built
+    if name == "cut.1":
+        assert g.nodes["cut.1"].inputs["mask"] is None        # a cut with no mask is built
     # reached but fed by nothing: not built, dormant in words
     spec, g = graph_of((pin, "output.2.image"))
     if dormant is not None:
@@ -130,12 +131,12 @@ def test_an_unreached_node_is_never_built_or_run(node, name, port, pin, kind, do
         # nothing runs for it, and no channel is read for it, while acid beside it runs
         ctx = request.getfixturevalue("ctx")
         r = _renderer(ctx, _media(a=Still(_rgba(16, 9))),
-                      [("media.a", "acid.2.image"), ("scene", "acid.image"),
-                       ("acid", "output.1.image")],
+                      [("media.a", "acid.2.image"), ("scene", "acid.1.image"),
+                       ("acid.1", "output.1.image")],
                       [node, {"kind": "effect", "file": "acid"}], {"acid": 2},
-                      {"acid.2": {"on": True, "mix": 1.0}, "acid": {"on": True}})
+                      {"acid.2": {"on": True, "mix": 1.0}, "acid.1": {"on": True}})
         _draw(ctx, r, _empty(), frames=2)
-        assert "acid.2" not in r.stats["effects"] and "acid" in r.stats["effects"]
+        assert "acid.2" not in r.stats["effects"] and "acid.1" in r.stats["effects"]
         assert "acid.2" not in {getattr(n, "effect", None) for n in r._graph.nodes.values()}
         assert not [n for n in r._graph.nodes if n.startswith("media.")]
 
@@ -144,10 +145,10 @@ def test_a_generator_placed_alone_draws_and_every_reader_agrees_it_runs_unfed(ct
     specs = FxState().specs
     # colour has no input port; mandel has one and says GENERATOR; acid is neither
     assert "image" not in G.effect_ports("colour")[1] and "image" in G.effect_ports("mandel")[1]
-    generators, plain = ("colour", "mandel"), "acid"
+    generators, plain = ("colour.1", "mandel.1"), "acid.1"
     for name in generators:
         assert G.runs_unfed(name) and G.Effect.generates(SimpleNamespace(effect=name), None)
-        assert G.runs_unfed(f"{name}.2")
+        assert G.runs_unfed(f"{name[:-2]}.2")
     assert not G.runs_unfed(plain)
     assert not G.Effect.generates(SimpleNamespace(effect=plain), None)
     assert G.generators_of(FxState()) >= set(generators) and plain not in G.generators_of(
@@ -155,7 +156,7 @@ def test_a_generator_placed_alone_draws_and_every_reader_agrees_it_runs_unfed(ct
 
     for name in (*generators, plain):
         spec = G.read_graph(wired(*FACTORY_FRAME, (name, "output.2.image"),
-                                  nodes=[{"kind": "effect", "file": name}]),
+                                  nodes=[{"kind": "effect", "file": name[:-2]}]),
                             effects=set(specs))
         assert spec.notes == ()
         g = G.build_graph([View(Switches(), (64, 48)) for _ in range(2)],
@@ -168,9 +169,9 @@ def test_a_generator_placed_alone_draws_and_every_reader_agrees_it_runs_unfed(ct
             assert "fed by nothing" in g.dormant[name]
 
     # drawn: a generator alone paints, a plain effect does not
-    for name, draws in (("colour", True), (plain, False)):
+    for name, draws in (("colour.1", True), (plain, False)):
         r = _renderer(ctx, None, [(name, "output.1.image")],
-                      [{"kind": "effect", "file": name}], None,
+                      [{"kind": "effect", "file": name[:-2]}], None,
                       {name: {"on": True, "mix": 1.0}})
         px = _draw(ctx, r, _empty())[0]
         assert name in r.stats["effects"] if draws else name not in r.stats["effects"]

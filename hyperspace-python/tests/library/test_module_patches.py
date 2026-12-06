@@ -1,22 +1,24 @@
-"""Module patches of one param group, and the shipped band scenes."""
+"""Module patches of one param group, and the repository's band presets."""
 
 import json
 import shutil
 from pathlib import Path
 
 import pytest
+from support import band_presets
 
 from hyperspace import headless, loadable, patches
+from hyperspace.analyzer import CURVES
 from hyperspace.bands import BANDS
-from hyperspace.control import SCENES, SCENES_DIR
-from hyperspace.library import PATCHES, LibraryError, scene_doc
+from hyperspace.library import PATCHES, LibraryError
+from hyperspace.view import shape_of
 
 from ._3 import band, make
 
 ROOT = Path(__file__).resolve().parents[2]
 ACID_WASH = ROOT / "tests" / "fixtures" / "patches" / "acid-wash.json"
-WIDE = {"schema": patches.SCHEMA, "name": "wide", "group": "camera",
-        "values": {"camera.zoom": 0.7}}
+WIDE = {"schema": patches.SCHEMA, "name": "wide", "group": "transform",
+        "values": {"shape.1.scale": 0.7}}
 
 
 def test_a_module_patch_loads_by_replacing_its_groups_values_layout_first(tmp_path):
@@ -46,7 +48,7 @@ def test_a_module_patch_loads_by_replacing_its_groups_values_layout_first(tmp_pa
     # restores eight bands, names included, onto a six-band analyzer
     other = make(tmp_path / "eight")
     lib, reg, control, chain = other.lib, other.reg, other.control, other.chain
-    lib.on_layout("band", control.apply_layout)
+    lib.on_layout("band", control.apply_layout, control.layout_values)
     lib.extra("band", lambda: {"layout": chain.layout()})
     control.add_band()
     control.add_band()
@@ -61,7 +63,7 @@ def test_a_module_patch_loads_by_replacing_its_groups_values_layout_first(tmp_pa
     assert len(json.loads(path.read_text())["layout"]["bands"]) == 8
 
     fresh = make(tmp_path / "eight")                  # a fresh six-band rig, same home
-    fresh.lib.on_layout("band", fresh.control.apply_layout)
+    fresh.lib.on_layout("band", fresh.control.apply_layout, fresh.control.layout_values)
     assert fresh.chain.n == 6
     assert fresh.lib.load("band", "Eight") == []      # nothing missing
     assert fresh.chain.n == 8 and fresh.chain.band_names[6] == "HIGH"
@@ -69,11 +71,88 @@ def test_a_module_patch_loads_by_replacing_its_groups_values_layout_first(tmp_pa
     assert fresh.lib.current("band") == "Eight" and not fresh.lib.is_dirty("band")
 
 
+def test_a_band_presets_own_layout_wins_over_the_default_presets_values(tmp_path):
+    """Balanced is the band group's default; a Balanced saved from the strip
+    names each band's centre, Q and curve in its values. Loading another band
+    preset lands that preset's layout, not Balanced's centre, Q and curve."""
+    rig = make(tmp_path)
+    rig.lib.on_layout("band", rig.control.apply_layout, rig.control.layout_values)
+    folder = band_presets.seed(tmp_path, "Balanced", "Kick & Sizzle")
+    custom = band_presets.doc("Balanced")
+    custom["values"].update({"band.1.f": 440.0, "band.1.q": 5.0, "band.1.curve": 1})
+    (folder / "balanced.json").write_text(json.dumps(custom))
+    rig.lib.load("band", "Balanced")
+    assert (rig.chain.spec[1].f, rig.chain.spec[1].curve) == (440.0, 1)
+
+    rig.lib.load("band", "Kick & Sizzle")
+    own = band_presets.doc("Kick & Sizzle")["layout"]["bands"]
+    assert [(s.f, s.q, CURVES[s.curve].tag) for s in rig.chain.spec] == [
+        (pytest.approx(b["f"]), pytest.approx(b["q"]), b["curve"]) for b in own]
+    assert not rig.lib.is_dirty("band")
+
+
+def test_a_band_preset_without_a_layout_takes_the_default_presets_layout_tuning(tmp_path):
+    """A preset naming neither a layout nor a band's tuning takes the centre, Q
+    and curve the default preset's layout gives that band — what a reset to it
+    lands — not the factory tuning."""
+    rig = make(tmp_path)
+    rig.lib.on_layout("band", rig.control.apply_layout, rig.control.layout_values)
+    folder = band_presets.seed(tmp_path, "Balanced")
+    custom = band_presets.doc("Balanced")
+    custom["layout"]["bands"][1].update({"f": 440.0, "q": 5.0, "curve": CURVES[1].tag})
+    (folder / "balanced.json").write_text(json.dumps(custom))
+    (folder / "sparse.json").write_text(json.dumps({
+        "schema": patches.SCHEMA, "group": "band", "name": "Sparse",
+        "values": {"band.0.atk": 0.9}}))
+    assert rig.lib.reset("band") == "Balanced"
+    assert (rig.chain.spec[1].f, rig.chain.spec[1].q, rig.chain.spec[1].curve) == (440.0, 5.0, 1)
+
+    rig.lib.load("band", "Sparse")
+    assert (rig.chain.spec[1].f, rig.chain.spec[1].q, rig.chain.spec[1].curve) == (440.0, 5.0, 1)
+    assert rig.chain.params[0].atk == 0.9 and not rig.lib.is_dirty("band")
+
+
+def test_a_malformed_default_layout_never_stops_a_valid_band_preset_loading(tmp_path):
+    """A Balanced whose layout won't read is refused in words; its own values
+    still fill in, and another band preset loads whole."""
+    rig = make(tmp_path)
+    rig.lib.on_layout("band", rig.control.apply_layout, rig.control.layout_values)
+    folder = band_presets.seed(tmp_path, "Balanced", "Kick & Sizzle")
+    custom = band_presets.doc("Balanced")
+    del custom["layout"]["bands"][2]["q"]
+    custom["values"]["band.0.atk"] = 0.321
+    (folder / "balanced.json").write_text(json.dumps(custom))
+
+    rig.lib.load("band", "Kick & Sizzle")
+    own = band_presets.doc("Kick & Sizzle")
+    assert [(s.f, s.q) for s in rig.chain.spec] == [
+        (pytest.approx(b["f"]), pytest.approx(b["q"])) for b in own["layout"]["bands"]]
+    assert rig.chain.params[1].atk == pytest.approx(own["values"]["band.1.atk"])
+    assert rig.lib.current("band") == "Kick & Sizzle"
+    assert "Balanced" in rig.lib.error and "layout" in rig.lib.error
+    assert rig.lib.defaults("band")["band.0.atk"] == 0.321
+
+
+def test_a_band_preset_whose_layout_wont_read_is_refused_before_anything_lands(tmp_path):
+    rig = make(tmp_path)
+    rig.lib.on_layout("band", rig.control.apply_layout, rig.control.layout_values)
+    folder = band_presets.seed(tmp_path, "Balanced")
+    rig.lib.load("band", "Balanced")
+    before = rig.chain.layout()
+    bad = band_presets.doc("Balanced")
+    bad["name"] = "Bad"
+    del bad["layout"]["bands"][0]["f"]
+    (folder / "bad.json").write_text(json.dumps(bad))
+    with pytest.raises(LibraryError, match="layout"):
+        rig.lib.load("band", "Bad")
+    assert rig.chain.layout() == before and rig.lib.current("band") == "Balanced"
+
+
 def test_a_module_patch_saves_as_patch_3_with_its_group(tmp_path):
     rig = make(tmp_path)
     lib, reg = rig.lib, rig.reg
     assert lib.current("view") is None and not lib.is_dirty("view")
-    reg["view.bright"].set_value(2.0)
+    reg["shape.1.bright"].set_value(2.0)
     assert lib.is_dirty("view")
     path = lib.save_as("view", "Loud One")
     assert path == tmp_path / "patches" / "view" / "loud-one.json"
@@ -81,17 +160,17 @@ def test_a_module_patch_saves_as_patch_3_with_its_group(tmp_path):
     assert lib.list("view") == ["Loud One"]
     doc = json.loads(path.read_text())
     assert doc["schema"] == patches.SCHEMA
-    assert doc["group"] == "view" and doc["values"]["view.bright"] == 2.0
+    assert doc["group"] == "view" and doc["values"]["shape.1.bright"] == 2.0
     assert set(doc["values"]) == {p.id for p in reg.group("view") if p.persist}
 
-    reg["view.shape"].set(9)
+    reg["shape.1.form"].set(9)
     assert lib.is_dirty("view")
     assert lib.overwrite("view") == path
     assert not lib.is_dirty("view")
-    assert json.loads(path.read_text())["values"]["view.shape"] == 9
+    assert json.loads(path.read_text())["values"]["shape.1.form"] == 9
 
     assert lib.reset("view") is None                 # view has no default preset: fresh
-    assert rig.view.bright == 1.0 and rig.view.shape == 3
+    assert shape_of(rig.view).bright == 1.0 and shape_of(rig.view).form == 3
     assert lib.current("view") is None
     # band resets to Balanced by name (DEFAULT_NAMES) when the library holds one
     reg["band.0.atk"].set(0.7)
@@ -106,28 +185,28 @@ def test_a_module_patch_saves_as_patch_3_with_its_group(tmp_path):
                       )["values"]["band.0.atk"] == 0.7
 
     # a camera preset lives in its group's folder and loads as a patch of its group
-    home = tmp_path / "camera"
-    folder = home / PATCHES / "camera"
+    home = tmp_path / "transform"
+    folder = home / PATCHES / "transform"
     folder.mkdir(parents=True)
     (folder / "wide.json").write_text(json.dumps(WIDE))
     app = headless.make_app(home)
     lib, reg = app.lib, app.reg
-    assert lib.list("camera") == ["wide"]
+    assert lib.list("transform") == ["wide"]
     # never among the spawnable patches, and refused by name at GRAPH's door
     assert lib.list(PATCHES) == []
-    assert lib.load("camera", "wide") == [] and not lib.warning
-    assert reg["camera.zoom"].value == pytest.approx(0.7)
-    assert lib.current("camera") == "wide" and not lib.is_dirty("camera")
+    assert lib.load("transform", "wide") == [] and not lib.warning
+    assert reg["shape.1.scale"].value == pytest.approx(0.7)
+    assert lib.current("transform") == "wide" and not lib.is_dirty("transform")
     # a save writes the one shape into the group's folder
-    reg["camera.zoom"].set_value(0.9)
-    path = lib.save_as("camera", "WIDER")
-    assert path == home / PATCHES / "camera" / "wider.json"
+    reg["shape.1.scale"].set_value(0.9)
+    path = lib.save_as("transform", "WIDER")
+    assert path == home / PATCHES / "transform" / "wider.json"
     doc = json.loads(path.read_text())
-    assert doc["schema"] == patches.SCHEMA and doc["group"] == "camera"
-    assert doc["values"]["camera.zoom"] == pytest.approx(0.9)
-    assert set(doc) == {"schema", "name", "group", "values", "units"}   # (the camera's units)
+    assert doc["schema"] == patches.SCHEMA and doc["group"] == "transform"
+    assert doc["values"]["shape.1.scale"] == pytest.approx(0.9)
+    assert set(doc) == {"schema", "name", "group", "values"}
     assert lib.list(PATCHES) == []
-    with pytest.raises(LibraryError, match="a patch of the camera group"):
+    with pytest.raises(LibraryError, match="a patch of the transform group"):
         shutil.copy(path, home / PATCHES / "loud.json")
         lib._sync()
         lib.read_patch("loud")
@@ -140,7 +219,7 @@ def test_a_groups_folder_refuses_another_groups_patch_or_a_whole_patch(tmp_path)
     folder.mkdir(parents=True)
     (folder / "other.json").write_text(json.dumps(
         {"schema": patches.SCHEMA, "name": "other", "group": "view",
-         "values": {"view.bright": 1.0}}))
+         "values": {"shape.1.bright": 1.0}}))
     shutil.copy(ACID_WASH, folder / "whole.json")
     (folder / "empty.json").write_text(json.dumps(
         {**WIDE, "name": "empty", "group": ""}))
@@ -167,29 +246,34 @@ def test_a_groups_folder_refuses_another_groups_patch_or_a_whole_patch(tmp_path)
 
 
 def test_a_group_patch_spawns_as_its_values():
-    doc = {**WIDE, "values": {"camera.zoom": 0.7, "camera.pan": 0.1}}
+    doc = {**WIDE, "values": {"shape.1.scale": 0.7, "shape.1.position.x": 0.1}}
     assert patches.check(doc) == []
     landing = patches.spawn(doc, patches.Host())
-    assert landing.replaces == "camera" and landing.values == doc["values"]
+    assert landing.replaces == "transform" and landing.values == doc["values"]
     assert landing.conflicts == () and landing.nodes == () and landing.group == {}
     # a group patch holds values only: the canvas, rows and voices are refused in words
     said = patches.check({**doc, "routes": [], "nodes": []})
-    assert said == [patches.GROUP_ONLY_WORDS.format(key="nodes", group="camera"),
-                    patches.GROUP_ONLY_WORDS.format(key="routes", group="camera")]
-    assert patches.read(doc).group == "camera" and patches.read(doc).layout == {}
+    assert said == [patches.GROUP_ONLY_WORDS.format(key="nodes", group="transform"),
+                    patches.GROUP_ONLY_WORDS.format(key="routes", group="transform")]
+    assert patches.read(doc).group == "transform" and patches.read(doc).layout == {}
 
 
-def test_the_band_scenes_read_through_the_ladder():
-    """The analyzer's eleven scenes ship as code data under hyperspace/scenes/band/, read
-    by control.py without a library."""
-    names = {json.loads(p.read_text())["name"] for p in SCENES_DIR.glob("*.json")}
-    assert names == set(SCENES)
-    doc = json.loads((SCENES_DIR / "balanced.json").read_text())
-    assert doc["schema"] == patches.SCHEMA and doc["group"] == "band"
-    # read as a patch of the band group, in the one patch schema
-    assert scene_doc(SCENES_DIR / "balanced.json") == patches.forward(doc) == doc
-    with pytest.raises(LibraryError, match="no scene file"):
-        scene_doc(SCENES_DIR / "no-such.json")
+def test_the_repository_band_presets_are_band_patches_the_library_lists_and_loads(tmp_path):
+    """The analyzer's eleven presets are the repository's ``patches/band/``, each a
+    patch of the band group in the one patch schema, listed and loaded by the
+    library as any band module preset once copied in."""
+    names = [json.loads(p.read_text())["name"] for p in band_presets.DIR.glob("*.json")]
+    assert len(names) == len(set(names)) == 11
+    for p in band_presets.DIR.glob("*.json"):
+        doc = json.loads(p.read_text())
+        assert doc["schema"] == patches.SCHEMA and doc["group"] == "band", p.name
+        assert patches.forward(doc) == doc, p.name
+    rig = make(tmp_path)
+    band(tmp_path)
+    assert rig.lib.list("band") == list(band_presets.NAMES)
+    rig.lib.load("band", "Balanced")
+    assert rig.lib.current("band") == "Balanced" and not rig.lib.is_dirty("band")
+    doc = band_presets.doc("Balanced")
     # the analyzer contract: a layout next to the flat band.{i}.* values
     assert [b["curve"] for b in doc["layout"]["bands"]] == ["rect"] * 6
     assert doc["layout"]["bands"][0]["f"] == pytest.approx((20 * 60) ** 0.5)

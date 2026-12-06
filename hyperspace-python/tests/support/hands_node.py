@@ -4,6 +4,7 @@ in the world, the rig that wires them and the frame drawer."""
 from __future__ import annotations
 
 from hyperspace.hands import core as hc
+from hyperspace.view import shape_of
 from support.outputs import H, W, keep_run, px, rig, scene_view, with_echoes
 from tools.migration.graphmigrate import wired_wiring
 
@@ -22,8 +23,8 @@ def _rig(ctx, wiring=None, z0=None, *, effects=(), shape=True, **kw):
             with_echoes(r, keep_run(r, wiring))
         else:
             r.wiring = wired_wiring(keep_run(r, wiring))
-    if z0 is not None and r.ghost.source is not None:
-        r.ghost.source.units = hc.Units(mm=200.0, origin=(0.0, 205.0, z0), tilt=0.0)
+    if z0 is not None and r.hands_source is not None:
+        r.hands_source.units = hc.Units(mm=200.0, origin=(0.0, 205.0, z0), tilt=0.0)
     r._no_shape = not shape
     return r
 
@@ -31,11 +32,12 @@ def _rig(ctx, wiring=None, z0=None, *, effects=(), shape=True, **kw):
 def _draw(ctx, r, vs, frames=4, t0=2.0):
     """`frames` frames of `draw_outputs`; each target view's picture."""
     s = scene_view()
-    s.lines, s.bright = True, 1.6
-    if getattr(r, "_no_shape", False):
-        s.instances = 0
+    shape_of(s).lines, shape_of(s).bright = True, 1.6
+    if getattr(r, "_no_shape", False):              # (no stroke and no face: nothing drawn)
+        sh = shape_of(s)
+        sh.lines = sh.points = sh.faces = False
     for k in range(frames):
-        s.ang = [a + 0.05 for a in s.ang]
+        shape_of(s).ang = [a + 0.05 for a in shape_of(s).ang]
         r.draw_outputs(s, W, H, 1.0, vs, t_now=t0 + k / 30)
         assert ctx.fbo is vs[0].target and ctx.viewport == vs[0].rect
     assert ctx.error == "GL_NO_ERROR"

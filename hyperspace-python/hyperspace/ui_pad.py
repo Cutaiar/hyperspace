@@ -391,7 +391,7 @@ def says(panel, c: gamepad.Control, b: Binding | None) -> str:
 
 
 def label(panel, c: gamepad.Control, b: Binding | None) -> str:
-    """The hover: "LB · view.shape · Shape · pad LB", then how to change
+    """The hover: "LB · shape.1.form · Shape · pad LB", then how to change
     it; a free axis names the app's own hand on it, a dark control says
     it is free."""
     said = says(panel, c, b)
@@ -662,7 +662,7 @@ def state(panel) -> tuple[str, str]:
     the pad is read, or why there is none."""
     pad = getattr(panel, "pad", None)
     if pad is None:
-        return "off", "No pad is on: click one on the player board (O) to turn it on on this Mac."
+        return "off", "No pad is on: click one in the PLAYERS section to turn it on on this Mac."
     source = getattr(pad, "source", None)
     read = "The pad is read raw, over Bluetooth or USB (gamepad.py)."
     if source == "usb":

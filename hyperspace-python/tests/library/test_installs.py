@@ -1,24 +1,33 @@
 """Installs: save and open, launch, home, the bank's length, the launch playlist."""
 
 import json
+from types import SimpleNamespace
+
+import pytest
+from conftest import opened_last
 
 from hyperspace import library, playlist
-from hyperspace.library import INSTALL_SCHEMA, Library
+from hyperspace.analysis import Analyser
+from hyperspace.analyzer import Analyzer
+from hyperspace.control import Control
+from hyperspace.library import INSTALL_SCHEMA, Library, LibraryError
+from hyperspace.params import build_registry
+from hyperspace.view import ViewState
 from tools.migration.shows import install_doc
 
 from ._3 import band, make
 
 SHOW = {"schema": "hyperspace.project/3", "name": "party", "note": "n", "startup": "TRIP",
         "bank": ["TRIP", "gone", None],
-        "session": {"tempo.bpm": 128.0, "tempo.nudge": 0.2, "ghost.mirror": True,
+        "session": {"tempo.bpm": 128.0, "tempo.nudge": 0.2, "hands.mirror": True,
                     "ghost.2.mirror": True, "output.bg": 0.5, "output.alpha": 0.9,
-                    "scene.select": 3, "master.gain": 1.0},
+                    "master.gain": 1.0},
         "modules": {"band": "Balanced"}, "layout": {"group:output": [1, 2]}}
 
 
 def _eight_bands(rig):
     lib, control, chain = rig.lib, rig.control, rig.chain
-    lib.on_layout("band", control.apply_layout)
+    lib.on_layout("band", control.apply_layout, control.layout_values)
     lib.extra("band", lambda: {"layout": chain.layout()})
     return lib, control, chain
 
@@ -45,7 +54,7 @@ def test_an_install_saved_and_opened_again_restores_its_meta_tuning_modules_and_
     assert not patch_ids & set(doc["tuning"])
     pr.save()
     assert not pr.is_dirty()
-    rig.reg["view.bright"].set_value(2.0)
+    rig.reg["shape.1.bright"].set_value(2.0)
     assert not pr.is_dirty()
     assert not patch_ids & set(json.loads(pr.path.read_text())["tuning"])
     rig.reg["master.gain"].set_value(rig.reg["master.gain"].value * 0.5)
@@ -108,6 +117,65 @@ def test_an_install_saved_and_opened_again_restores_its_meta_tuning_modules_and_
     assert inline["name"] == "Gone" and "schema" not in inline and "group" not in inline
     assert [b.get("name") for b in inline["layout"]["bands"]][6] == "HIGH"
     assert len(inline["layout"]["bands"]) == 7 and "band.6.atk" in inline["values"]
+
+
+def test_an_install_whose_module_layout_wont_read_is_refused_whole(tmp_path):
+    """An eight-band inline band module with a row that won't read, opened on
+    six bands: refused in words naming the file and module, nothing lands,
+    and the file is left as it was."""
+    rig = make(tmp_path)
+    lib, control, chain = _eight_bands(rig)
+    band(tmp_path, "Balanced")
+    lib.load("band", "Balanced")
+    control.add_band()
+    control.add_band()
+    rig.reg["band.7.atk"].set_value(0.9)
+    lib.save_as("band", "Eight")
+    path = lib.install.save("Wide")
+    doc = json.loads(path.read_text())
+    inline = lib.read("band", "Eight")
+    del inline["layout"]["bands"][7]["q"]
+    doc["modules"]["band"] = inline
+    path.write_text(json.dumps(doc))
+    text = path.read_text()
+
+    lib.install.new()
+    assert chain.n == 6
+    before = (chain.layout(), rig.reg.snapshot(), lib.install.name, lib.current("band"))
+    with pytest.raises(LibraryError, match=r"wide\.json: analyzer/Eight: layout"):
+        lib.install.load(path)
+    assert (chain.layout(), rig.reg.snapshot(), lib.install.name,
+            lib.current("band")) == before
+    assert path.read_text() == text
+
+
+def test_a_launch_on_a_remembered_install_whose_module_layout_wont_read_opens_untitled(tmp_path):
+    """The show a launch reopens takes the same check as a load: refused in
+    words, the launch carries on untitled on six bands, the file untouched."""
+    rig = make(tmp_path)
+    lib, control, _chain = _eight_bands(rig)
+    band(tmp_path, "Balanced")
+    control.add_band()
+    control.add_band()
+    lib.save_as("band", "Eight")
+    path = lib.install.save("Wide")
+    doc = json.loads(path.read_text())
+    inline = lib.read("band", "Eight")
+    del inline["layout"]["bands"][7]["q"]
+    doc["modules"]["band"] = inline
+    path.write_text(json.dumps(doc))
+    text = path.read_text()
+
+    chain = Analyzer(Analyser())
+    control = Control(chain)
+    launch = Library(opened_last(tmp_path, "wide"), period=0.0)
+    reg = build_registry(ViewState(), control, SimpleNamespace(chain=chain), launch.install)
+    launch.on_layout("band", control.apply_layout, control.layout_values)
+    launch.extra("band", lambda: {"layout": chain.layout()})
+    launch.attach(reg)
+    assert launch.install.name == library.UNTITLED and launch.install.path is None
+    assert "wide.json: analyzer/Eight: layout" in launch.error
+    assert chain.n == 6 and path.read_text() == text
 
 
 def test_the_bank_is_written_to_its_last_filled_slot_and_never_fewer_than_eight():

@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/13",
+ "schema": "hyperspace.loadable/22",
  "name": "kinetic-wand",
  "note": "Hold a Joy-Con or a DualSense like a wand. Tilt it and the whole field tilts with it, like a tray of marbles. Wave it about and the field sparkles; shake it hard for a burst. The trigger spreads the field out. With hands instead: pull them apart to spread the field, raise the right hand to make it swarm.",
  "graph": {
@@ -8,61 +8,73 @@
    {
     "kind": "hands",
     "laid": "over"
-   }
+   },
+   {
+    "kind": "camera"
+   },
+   {"kind": "instances"}
   ],
   "wires": [
    {
-    "from": "shape",
+    "from": "camera.1",
+    "to": "scene.camera"
+   },
+   {
+    "from": "shape.1",
+    "to": "instances.1.geometry"
+   },
+   {
+    "from": "instances.1",
     "to": "scene.geometry"
    },
    {
-    "from": "pattern",
-    "to": "shape.faces"
+    "from": "pattern.1",
+    "to": "shape.1.faces"
    },
    {
     "from": "scene",
-    "to": "glimmer.image"
+    "to": "glimmer.1.image"
    },
    {
-    "from": "glimmer",
-    "to": "zoomblur.image"
+    "from": "glimmer.1",
+    "to": "zoomblur.1.image"
    },
    {
-    "from": "zoomblur",
+    "from": "zoomblur.1",
     "to": "output.all.image"
    },
    {
-    "from": "hands",
-    "to": "hands.layer.hands"
+    "from": "hands.1",
+    "to": "hands.1.layer.hands"
    },
    {
-    "from": "hands.layer",
+    "from": "hands.1.layer",
     "to": "output.all.hands"
    },
    {
-    "from": "hands.layer",
+    "from": "hands.1.layer",
     "to": "output.all.guide"
    }
   ]
  },
  "values": {
-  "ghost.on": true,
-  "ghost.alpha": 0.35,
-  "view.shape": 7,
-  "view.faces": true,
-  "view.pattern": 11,
-  "view.instances": 27,
-  "view.inst_layout": 3,
-  "view.inst_motion": 1,
-  "view.inst_amp": 0.1,
-  "view.inst_spacing": 1.2,
-  "view.inst_fit": true,
-  "view.speed": 0.3,
-  "fx.glimmer.on": true,
-  "fx.glimmer.amount": 0.0,
-  "fx.glimmer.density": 0.4,
-  "fx.zoomblur.on": true,
-  "fx.zoomblur.amount": 0.0,
+  "hands.1.on": true,
+  "hands.1.alpha": 0.35,
+  "shape.1.form": 7,
+  "shape.1.faces": true,
+  "pattern.1.mode": 11,
+  "instances.1.count": 27,
+  "instances.1.layout": 3,
+  "instances.1.motion": 1,
+  "instances.1.amplitude": 0.1,
+  "instances.1.spacing": 1.2,
+  "instances.1.fit": true,
+  "shape.1.speed": 0.3,
+  "glimmer.1.on": true,
+  "glimmer.1.amount": 0.0,
+  "glimmer.1.density": 0.4,
+  "zoomblur.1.on": true,
+  "zoomblur.1.amount": 0.0,
   "env.1.mode": 1,
   "env.1.attack": 0.01,
   "env.1.decay": 0.6,
@@ -71,19 +83,19 @@
  "routes": [
   {
    "source": "motion:roll",
-   "target": "camera.yaw",
+   "target": "shape.1.yaw",
    "op": "push",
    "value": 0.5
   },
   {
    "source": "motion:pitch",
-   "target": "camera.pitch",
+   "target": "shape.1.pitch",
    "op": "push",
    "value": 0.4
   },
   {
    "source": "motion:energy",
-   "target": "fx.glimmer.amount",
+   "target": "glimmer.1.amount",
    "op": "position",
    "value": 0.8
   },
@@ -95,72 +107,72 @@
   },
   {
    "source": "env:0",
-   "target": "fx.zoomblur.amount",
+   "target": "zoomblur.1.amount",
    "op": "push",
    "value": 0.7
   },
   {
    "source": "axis:RT",
-   "target": "camera.zoom",
+   "target": "shape.1.scale",
    "op": "push",
    "value": 0.08
   },
   {
    "source": "hands:gap",
-   "target": "view.inst_spacing",
+   "target": "instances.1.spacing",
    "op": "push",
    "value": 0.6
   },
   {
    "source": "hand:right.y",
-   "target": "view.inst_amp",
+   "target": "instances.1.amplitude",
    "op": "position",
    "value": 1.0
   },
   {
    "source": "hand:left.y",
-   "target": "view.inst_rate",
+   "target": "instances.1.rate",
    "op": "position",
    "value": 0.7
   },
   {
    "source": "lane:0",
-   "target": "rot.rate.ZW",
+   "target": "shape.1.rate.ZW",
    "op": "push",
    "value": 0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:1",
-   "target": "rot.rate.XW",
+   "target": "shape.1.rate.XW",
    "op": "push",
    "value": 0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:2",
-   "target": "rot.rate.YW",
+   "target": "shape.1.rate.YW",
    "op": "push",
    "value": -0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:3",
-   "target": "rot.rate.XY",
+   "target": "shape.1.rate.XY",
    "op": "push",
    "value": -0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:4",
-   "target": "rot.rate.XZ",
+   "target": "shape.1.rate.XZ",
    "op": "push",
    "value": 0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:5",
-   "target": "rot.rate.YZ",
+   "target": "shape.1.rate.YZ",
    "op": "push",
    "value": -0.0625,
    "scale": "master.gain"
@@ -168,7 +180,6 @@
  ],
  "macros": {},
  "units": {
-  "camera.pan": "world",
   "fx.depth": "taper"
  },
  "media": {

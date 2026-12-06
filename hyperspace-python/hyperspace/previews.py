@@ -348,7 +348,7 @@ class EffectPreviews:
         own.specs = {n: s for n, s in files.items() if "." not in n}
         for n, s in own.specs.items():
             if n not in own.values:
-                own._adopt(s)
+                own._adopt(s, n)
         chain = self._chain
         if chain is None:
             chain = self._chain = FxChain(ctx, own)
@@ -369,7 +369,7 @@ class EffectPreviews:
             if self.key.get(name) != src:
                 self.key[name] = src
                 self.made[name] = set()
-                own._adopt(spec)
+                own._adopt(spec, name)
                 if name == CARD_EFFECT:
                     self._card_key = None
         return own, chain, ctx
@@ -396,7 +396,7 @@ class EffectPreviews:
         if spec is None:
             fbo.clear(0.5, 0.5, 0.5, 1.0)
         else:
-            own.values[CARD_EFFECT] = card_values(spec)
+            own.set_values(CARD_EFFECT, card_values(spec))
             self._at(own, spec, CARD_EFFECT, 0.0)
             blank = self._blank
             if blank is None:
@@ -467,7 +467,7 @@ class EffectPreviews:
             w.repeat_x = w.repeat_y = False
             work_fb = self._work = (w, ctx.framebuffer(color_attachments=[w]))
         spec = own.specs[name]
-        own.values[name] = card_values(spec) if name == CARD_EFFECT else preview_values(spec)
+        own.set_values(name, card_values(spec) if name == CARD_EFFECT else preview_values(spec))
         t = STILL_T if k == 0 else loop_t(k - 1)
         self._at(own, spec, name, t)
         work, wfbo = work_fb

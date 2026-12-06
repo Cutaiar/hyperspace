@@ -7,12 +7,14 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from lifted import lifted
+from support.faces_view import faces_view
 from support.graph_faces import _draw, _faces, _fbo, _px
 from support.graph_faces import _renderer as faces_renderer
 from support.graph_switch import BLUE, Still, _centre, _empty, _media, _rgba
 
 from hyperspace import graph as G
 from hyperspace.outputs import Switches, View
+from hyperspace.view import SHAPE, ShapeState, SwitchState
 from tools.migration.graphmigrate import wired_wiring
 
 RED, GREEN = (255, 0, 0), (0, 255, 0)
@@ -33,13 +35,13 @@ def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = media
     st = r.fx.state
     if instances:
         st.set_instances(instances)
     for name, v in (values or {}).items():
-        st.values[name].update(v)
+        st.values[name if "." in name else f"{name}.1"].update(v)
     spec = G.read_graph(section(*pairs, nodes=nodes), effects=set(st.specs))
     assert not spec.notes, spec.notes
     r.wiring = wired_wiring(spec.wiring())
@@ -58,14 +60,14 @@ def _frame(ctx, r, s, vs, k=0):
 
 
 def _eight(ctx):
-    """Eight playing channels, each through its own acid (`acid`, `acid.2`
+    """Eight playing channels, each through its own acid (`acid.1`, `acid.2`
     … `acid.8`, all on) into `in1` … `in8`, the switch on output 1."""
     stills = {c: Still(_rgba(16, 9, (30 * i, 255 - 30 * i, 90)))
               for i, c in enumerate("abcdefgh")}
-    names = ["acid", *[f"acid.{n}" for n in range(2, 9)]]
+    names = [f"acid.{n}" for n in range(1, 9)]
     pairs = [(f"channel.{c}", f"{n}.image") for c, n in zip("abcdefgh", names)]
-    pairs += [(n, f"switch.in{i}") for i, n in enumerate(names, 1)]
-    pairs.append(("switch", "output.1.image"))
+    pairs += [(n, f"switch.1.in{i}") for i, n in enumerate(names, 1)]
+    pairs.append(("switch.1", "output.1.image"))
     nodes = [SWITCH, *({"kind": "effect", "file": "acid", "instance": n} for n in range(2, 9))]
     r = _renderer(ctx, _media(**stills), pairs, nodes, {"acid": 8},
                   {n: {"on": True, "mix": 1.0} for n in names})
@@ -95,7 +97,7 @@ def _app(media=None, view=None):
     lfos = lfo.LFOs(seed=1)
     tempo.register(reg, clock)
     lfo.register(reg, lfos, clock)
-    table = routing.Bindings.load(routing.bindings_path(home), legacy_midi=None)
+    table = routing.Bindings.load(routing.bindings_path(home))
     routing.register_desk(reg, table)
     lib.attach(reg)
     router = routing.Router(reg, table)
@@ -109,7 +111,7 @@ def _on_renderer(ctx, app, media):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx, fx=app.reg.fx_state)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     app.loaded_patch.graph.attach(r)
     r.media = media
     return r
@@ -118,32 +120,32 @@ def _on_renderer(ctx, app, media):
 def test_the_switch_shows_its_selected_input_and_its_ground_when_off(ctx):
     """A switch's wires are the wiring's: the switch is one node, each wired
     input on its port, its picture on what the switch feeds; an unwired input
-    is None. A red still on a, a blue on b, into `switch.in1` / `in2`, the
+    is None. A red still on a, a blue on b, into `switch.1.in1` / `in2`, the
     switch into output 1's picture: the centre is red at `select` 1, blue at
     2, the black ground at off."""
-    spec = G.read_graph(section(("channel.a", "switch.in1"), ("channel.c", "switch.in3"),
-                                ("switch", "pattern.media"), ("pattern", "shape.faces"),
-                                ("shape", "scene.geometry"), ("scene", "output.all.image"),
+    spec = G.read_graph(section(("channel.a", "switch.1.in1"), ("channel.c", "switch.1.in3"),
+                                ("switch.1", "pattern.1.media"), ("pattern.1", "shape.1.faces"),
+                                ("shape.1", "scene.geometry"), ("scene", "output.all.image"),
                                 nodes=[SWITCH]))
     assert not spec.notes
     w = spec.wiring()
-    assert G.Wire("channel.a", "switch.in1") in w.wires and G.Wire("switch", "pattern.media") \
+    assert G.Wire("channel.a", "switch.1.in1") in w.wires and G.Wire("switch.1", "pattern.1.media") \
         in w.wires
     g = G.build_graph([View(Switches(), (64, 48))], wired_wiring(w))
-    sw = g.nodes["switch"]
+    sw = g.nodes["switch.1"]
     assert isinstance(sw, G.SwitchNode)
     assert sw.inputs["in1"] is g.nodes["channel.a"] and sw.inputs["in3"] is g.nodes["channel.c"]
     assert sw.inputs["in2"] is None
-    assert g.nodes["pattern"].inputs["media"] is sw
+    assert g.nodes["pattern.1"].inputs["media"] is sw
 
     m = _media(a=Still(_rgba(16, 9, RED)), b=Still(_rgba(16, 9, BLUE)))
-    r = _renderer(ctx, m, [("channel.a", "switch.in1"), ("channel.b", "switch.in2"),
-                           ("switch", "output.1.image")], [SWITCH])
+    r = _renderer(ctx, m, [("channel.a", "switch.1.in1"), ("channel.b", "switch.1.in2"),
+                           ("switch.1", "output.1.image")], [SWITCH])
     vs = _views(ctx)
     s = _empty()
     got = {}
     for k in (1, 2, 0):
-        s.switch["switch"] = k
+        s.nodes["switch.1"] = SwitchState(k)
         got[k] = _centre(_frame(ctx, r, s, vs, k))
     assert got[1][0] > 200 and got[1][2] < 30, got[1]
     assert got[2][2] > 200 and got[2][0] < 30, got[2]
@@ -158,7 +160,7 @@ def test_only_the_picked_branch_is_made_and_a_move_is_no_rebuild(ctx):
     not picked is not run, so its cover is not drawn."""
     r, names = _eight(ctx)
     vs = _views(ctx)
-    s = _empty({"switch": 3})
+    s = _empty({"switch.1": 3})
     _frame(ctx, r, s, vs)
     assert r.stats["effects"] == ["acid.3"]
     assert {k for k in r._media_now if k[0] == "raw"} == {("raw", "c")}
@@ -168,10 +170,10 @@ def test_only_the_picked_branch_is_made_and_a_move_is_no_rebuild(ctx):
 
     r, names = _eight(ctx)
     vs = _views(ctx)
-    s = _empty({"switch": 1})
+    s = _empty({"switch.1": 1})
     graphs, ran = [], []
     for k in range(1, 9):
-        s.switch["switch"] = k
+        s.nodes["switch.1"] = SwitchState(k)
         _frame(ctx, r, s, vs, k)
         graphs.append(r._graph_for(vs))
         ran.append(list(r.stats["effects"]))
@@ -182,17 +184,17 @@ def test_only_the_picked_branch_is_made_and_a_move_is_no_rebuild(ctx):
     # fresh renderer: the scene behind input 1 is not run, so the cover is not
     # drawn (at the scene's 0 × 0) — input 2 shows
     r = _renderer(ctx, _media(b=Still(_rgba(16, 9, BLUE))),
-                  [("shape", "scene.geometry"), ("pattern", "shape.faces"),
-                   ("scene", "cut.image"), ("scene.cover", "cut.mask"),
-                   ("cut", "switch.in1"), ("channel.b", "switch.in2"),
-                   ("switch", "output.1.image")],
+                  [("shape.1", "scene.geometry"), ("pattern.1", "shape.1.faces"),
+                   ("scene", "cut.1.image"), ("scene.cover", "cut.1.mask"),
+                   ("cut.1", "switch.1.in1"), ("channel.b", "switch.1.in2"),
+                   ("switch.1", "output.1.image")],
                   [SWITCH, {"kind": "cut"}])
-    got = _centre(_frame(ctx, r, _empty({"switch": 2}), _views(ctx)))
+    got = _centre(_frame(ctx, r, _empty({"switch.1": 2}), _views(ctx)))
     assert got[2] > 200 and got[0] < 30, got
 
 
 def test_a_route_drives_select_and_goes_dormant_when_the_switch_goes(ctx):
-    """An LFO's square wave routed onto `switch.select` (base 2, depth ¼):
+    """An LFO's square wave routed onto `switch.1.select` (base 2, depth ¼):
     the select steps 1, 3, 1, 3 … and the output alternates between the
     red on `in1` and the blue on `in3` (the green on `in2`, the base, is
     never shown). A loadable patch with `switch.2` and an LFO route on
@@ -202,22 +204,21 @@ def test_a_route_drives_select_and_goes_dormant_when_the_switch_goes(ctx):
     from hyperspace import graphview
     from hyperspace.lfo import SHAPES
     from hyperspace.routing import Binding
-    from hyperspace.view import ViewState
 
     m = _media(a=Still(_rgba(16, 9, RED)), b=Still(_rgba(16, 9, GREEN)),
                c=Still(_rgba(16, 9, BLUE)))
-    view = ViewState(lines=False, points=False, faces=False)
+    view = faces_view(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)})
     app = _app(m, view)
     doc = {"schema": "hyperspace.preset/5", "name": "lfo-switch",
-           "values": {"switch.select": 2},
-           "graph": section(("channel.a", "switch.in1"),
-                            ("channel.b", "switch.in2"), ("channel.c", "switch.in3"),
-                            ("switch", "output.1.image"), nodes=[SWITCH])}
+           "values": {"switch.1.select": 2},
+           "graph": section(("channel.a", "switch.1.in1"),
+                            ("channel.b", "switch.1.in2"), ("channel.c", "switch.1.in3"),
+                            ("switch.1", "output.1.image"), nodes=[SWITCH])}
     app.loaded_patch.load_doc(lifted(doc))
-    assert app.reg["switch.select"].value == 2
+    assert app.reg["switch.1.select"].value == 2
     one = app.lfos[0]
     one.shape, one.rate, one.depth = SHAPES.index("square"), 1.0, 1.0
-    app.router.table.bindings.append(Binding("lfo:0", "switch.select", "push", 0.25))
+    app.router.table.bindings.append(Binding("lfo:0", "switch.1.select", "push", 0.25))
     for c in "abc":                                        # the bins the load emptied
         m.assign(c, 0, f"file:/fake/{c}.png")
     m.poll(0.0, 0.0)
@@ -229,7 +230,7 @@ def test_a_route_drives_select_and_goes_dormant_when_the_switch_goes(ctx):
         app.clock.tick(t)
         app.router.modulate(None, 0.25, now=t)
         app.reg.apply()
-        seen.append(app.reg["switch.select"].value)
+        seen.append(app.reg["switch.1.select"].value)
         c = _centre(_frame(ctx, r, view, vs, k))
         colours.append("red" if c[0] > 200 else "blue" if c[2] > 200 else
                        "green" if c[1] > 200 else "?")
@@ -237,7 +238,7 @@ def test_a_route_drives_select_and_goes_dormant_when_the_switch_goes(ctx):
     assert colours == ["red" if v == 1 else "blue" for v in seen], (seen, colours)
 
     m = _media(a=Still(_rgba(16, 9, RED)))
-    view = ViewState(lines=False, points=False, faces=False)
+    view = faces_view(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)})
     app = _app(m, view)
     doc = {"schema": "hyperspace.preset/5", "name": "two", "values": {"switch.2.select": 1},
            "graph": section(("channel.a", "switch.2.in1"),
@@ -271,10 +272,10 @@ def test_a_branch_reading_nothing_leaves_the_faces_the_pattern(ctx):
     """The channel feeding the faces has nothing (an empty
     slot), or loses its feed mid-show: the faces show the pattern that
     frame — the faces-unwired frame — never black."""
-    s = _faces(pattern=2)
+    s = _faces(mode=2)
     unwired = _draw(ctx, faces_renderer(ctx, _media()), s)[0]
     assert unwired[..., :3].max() > 40
-    pairs = [("media.a", "hueturn.2.image"), ("hueturn.2", "shape.faces")]
+    pairs = [("media.a", "hueturn.2.image"), ("hueturn.2", "shape.1.faces")]
     r = faces_renderer(ctx, _media(), pairs, [_instance("hueturn", 2)], HUE, HUE_ON)
     (got,) = _draw(ctx, r, s)
     assert np.array_equal(got, unwired) and r.face_error == "" and r._pic is None

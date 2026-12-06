@@ -20,7 +20,7 @@ def test_an_empty_wired_frame_is_said_however_it_is_written(tmp_path, section):
     rig = boot(tmp_path)
     stub = Stub()
     rig.loaded_patch.graph.attach(stub)
-    put(rig.home, "Bare", values={"view.bright": 2.0}, graph=section)
+    put(rig.home, "Bare", values={"shape.1.bright": 2.0}, graph=section)
     rig.lib.load(LOADABLE, "Bare")
     assert stub.wiring == G.EMPTY
     assert rig.loaded_patch.notes == [loadable.NO_GRAPH_SAID]

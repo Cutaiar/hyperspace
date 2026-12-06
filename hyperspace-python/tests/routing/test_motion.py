@@ -119,8 +119,8 @@ def test_duration_and_bounce_are_exactly_a_frequency_and_a_damping_ratio():
 # ---- the router ----
 
 def _push(rig, motion_=None, src="lfo:0"):
-    rig.table.add(Binding(src, "view.inst_amp", "push", 1.0, rest=0.5, motion=motion_))
-    return rig.reg["view.inst_amp"]
+    rig.table.add(Binding(src, "instances.1.amplitude", "push", 1.0, rest=0.5, motion=motion_))
+    return rig.reg["instances.1.amplitude"]
 
 
 def _frame(rig, u, scheme="lfo", dt=DT):
@@ -164,9 +164,9 @@ def test_a_follow_or_spring_row_glides_and_settles(rig, kind):
 
 
 def test_a_position_row_glides_in_from_the_base(rig):
-    rig.table.add(Binding("lfo:0", "view.inst_amp", "position", 1.0,
+    rig.table.add(Binding("lfo:0", "instances.1.amplitude", "position", 1.0,
                           motion=Motion("follow", atk=0.2, rel=0.2)))
-    p = rig.reg["view.inst_amp"]
+    p = rig.reg["instances.1.amplitude"]
     p.set_norm(0.3)
     _frame(rig, 0.9)
     assert p.eff_norm == pytest.approx(pole(0.3, 0.9, DT, 0.2))
@@ -189,11 +189,11 @@ def test_a_row_that_stops_acting_glides_in_again_from_its_rest(rig):
 
 def test_an_axis_row_takes_its_tables_pad_feel_unless_it_has_its_own(rig):
     r, t = rig.router, rig.table
-    b = Binding("axis:LX", "view.inst_amp", "push", 1.0)
+    b = Binding("axis:LX", "instances.1.amplitude", "push", 1.0)
     assert r.feel_of(b) == OFF
     t.pad_feel = Motion("follow", 0.0, 0.3)
     assert r.feel_of(b) == t.pad_feel
-    assert r.feel_of(Binding("lfo:0", "view.inst_amp", "push")) == OFF
+    assert r.feel_of(Binding("lfo:0", "instances.1.amplitude", "push")) == OFF
     b.motion = OFF                       # still: even the pad's off for this row
     assert r.feel_of(b) == OFF
     # each router reads the pad feel of its own table
@@ -229,8 +229,8 @@ def test_the_pad_feel_follows_its_knobs(rig):
 def test_a_stick_let_go_glides_home_through_its_route(rig):
     pad, r, t = ScriptedPad(), rig.router, rig.table
     t.pad_feel = Motion("follow", atk=0.0, rel=0.4)
-    t.add(Binding("axis:LX", "view.inst_amp", "push", 1.0))
-    p = rig.reg["view.inst_amp"]
+    t.add(Binding("axis:LX", "instances.1.amplitude", "push", 1.0))
+    p = rig.reg["instances.1.amplitude"]
     p.set_norm(0.2)
     pad.frame(axes=[1.0, 0, 0, 0, -1, -1])
     r.pad(pad)
@@ -261,9 +261,9 @@ def test_copy_on_air_to_off_air_carries_what_the_rows_remember(copy_rig):
     meta, one, two, r = rig.meta, rig.one, rig.two, rig.r
     one.router.names["hand"] = {YAW.partition(":")[2]: 0, "right.grab": 1}
     smooth = one.table.add_modifier("smooth", [YAW], one.reg, release=0.6)
-    one.table.add(Binding(YAW, "view.bright", "push", 1.0, motion=Motion("follow", atk=0.3, rel=0.3)))
-    one.table.add(Binding(smooth.address, "camera.pan.x", "push", 1.0))
-    one.table.add(Binding(YAW, "camera.yaw", "turn", 1.0, when="hand:right.grab"))
+    one.table.add(Binding(YAW, "shape.1.bright", "push", 1.0, motion=Motion("follow", atk=0.3, rel=0.3)))
+    one.table.add(Binding(smooth.address, "shape.1.position.x", "push", 1.0))
+    one.table.add(Binding(YAW, "shape.1.yaw", "turn", 1.0, when="hand:right.grab"))
     yaw = [0.0]
 
     def frame():
@@ -278,10 +278,10 @@ def test_copy_on_air_to_off_air_carries_what_the_rows_remember(copy_rig):
         yaw[0] = 0.2 + 0.01 * k
         frame()
     meta.copy_on_air()
-    ids = ("view.bright", "camera.pan.x", "camera.yaw")
+    ids = ("shape.1.bright", "shape.1.position.x", "shape.1.yaw")
     for k in range(10):                  # no restart: each deck carries on as the other does
         yaw[0] = 0.45 + 0.02 * k
         frame()
         for pid in ids:
             assert two.reg[pid].value == one.reg[pid].value, (pid, k)
-    assert one.reg["camera.yaw"].base != 0.0
+    assert one.reg["shape.1.yaw"].base != 0.0

@@ -3,6 +3,7 @@ frame rigs, the guide's routed rig and the camera measures."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -11,11 +12,12 @@ from support.outputs import fbo, px, scene_view, views
 from wiredframe import Thru
 
 from hyperspace import ghost as G
+from hyperspace import graph as rgraph
 from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.hands import HandSettings, HandsIO, features, skeleton
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, CameraState, ShapeState, ViewState, shape_of
 
 VIEW = {"ang": [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], "yaw": 0.4, "pitch": 0.25}
 
@@ -66,7 +68,7 @@ def routed_rig(tmp_path, rows):
     from hyperspace.routing import Binding, Bindings, Router
 
     reg = make(tmp_path)[0]
-    router = Router(reg, Bindings([Binding(src, "view.bright", "position") for src in rows]))
+    router = Router(reg, Bindings([Binding(src, "shape.1.bright", "position") for src in rows]))
     io = HandsIO(HandSettings.from_config({}), {}, source=NS(latest=lambda: (0, 0.0, {})),
                  out=NS(send=print))
     io.poll(1 / 60, router=router)                  # publishes hand:<name> → lane
@@ -96,9 +98,10 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
     if renderer is None and fx is not None:      # its run, as a load lands it
         from tools.migration.graphmigrate import wiring_of
         r.wiring = wiring_of(fx)
-    r.ghost.state.on, r.ghost.state.alpha = on, alpha
-    r.ghost.source = src
-    s = ViewState(ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])
+    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = on, alpha
+    r.hands_source = src
+    s = ViewState(nodes={SHAPE: ShapeState.at(ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
+                                              pitch=VIEW["pitch"])})
     for k in range(frames):
         fbo.use()
         ctx.viewport = (0, 0, W, H)
@@ -133,21 +136,25 @@ def ndc(vp, pts):
 
 
 def readout_alpha(r):
-    tex = r.ghost.readout
+    tex = r.ghost_of("hands.1").readout
     w, h = tex.size
     return np.frombuffer(tex.read(), dtype=np.uint8).reshape(h, w, 4)[::-1, :, 3]
 
 
 def shot(ctx, r, eye_fov):
-    """Four frames of `draw_outputs` with the eye at `eye_fov`: output 1."""
+    """Four frames of `draw_outputs` with the first camera at `eye_fov`: output 1."""
     s = scene_view()
-    s.lines, s.bright = True, 1.6
-    if getattr(r, "_no_shape", False):
-        s.instances = 0
-    s.eye_fov = eye_fov
+    shape_of(s).lines, shape_of(s).bright = True, 1.6
+    if getattr(r, "_no_shape", False):              # (no stroke and no face: nothing drawn)
+        sh = shape_of(s)
+        sh.lines = sh.points = sh.faces = False
+    s.nodes["camera.1"] = CameraState(fov=eye_fov)
+    cam = rgraph.Wire("camera.1", "scene.camera")
+    if r.wiring.wired and cam not in r.wiring.wires:     # the scene seen through it
+        r.wiring = replace(r.wiring, wires=(cam, *r.wiring.wires))
     vs = views(ctx, O.Switches())
     for k in range(4):
-        s.ang = [a + 0.05 for a in s.ang]
+        shape_of(s).ang = [a + 0.05 for a in shape_of(s).ang]
         r.draw_outputs(s, W, H, 1.0, vs, t_now=2.0 + k / 30)
     assert ctx.error == "GL_NO_ERROR"
     return px(ctx, vs[0].target)
@@ -166,7 +173,7 @@ def today(ctx, r, frames=4, t0=2.0, spin=0.05, size=(W, H)):
     s = scene_view()
     win = fbo(ctx, *size)
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape_of(s).ang = [a + spin for a in shape_of(s).ang]
         win.use()
         ctx.viewport = (0, 0, *size)
         r.draw(s, W, H, t_now=t0 + k / 30)

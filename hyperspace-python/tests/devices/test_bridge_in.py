@@ -41,8 +41,8 @@ def test_every_14_bit_value_round_trips_in_both_encodings(encoding, v):
 
 def test_the_ext_vector_is_no_source_until_the_first_message_and_let_go_when_the_port_goes():
     r = rig()
-    router = Router(r.reg, Bindings([Binding("ext:0", "view.bright", "push", 0.2)]))
-    p = r.reg["view.bright"]
+    router = Router(r.reg, Bindings([Binding("ext:0", "shape.1.bright", "push", 0.2)]))
+    p = r.reg["shape.1.bright"]
     p.set_norm(0.5)
     base = p.norm
     b, inp, _ = bridge(r.reg)
@@ -67,7 +67,7 @@ def test_the_ext_vector_is_no_source_until_the_first_message_and_let_go_when_the
 
     # the input vanishing lets the rows go
     r = rig()
-    router = Router(r.reg, Bindings([Binding("ext:0", "view.bright", "push", 0.2)]))
+    router = Router(r.reg, Bindings([Binding("ext:0", "shape.1.bright", "push", 0.2)]))
     b, inp, _ = bridge(r.reg)
     inp.queue.append(pw(0, FULL))
     b.step(None, router)

@@ -12,13 +12,14 @@ import time
 import numpy as np
 import pytest
 from support.dream_effect import Fake
+from support.faces_view import faces_view
 from support.graph_faces import _faces, _fbo, _px
 
 from hyperspace import config, dreamhook, segment
 from hyperspace import graph as G
 from hyperspace.dreamhook import params_of
 from hyperspace.fx import FxState
-from hyperspace.view import RESIZE_SIDES, ResizeState, ViewState
+from hyperspace.view import RESIZE_SIDES, SHAPE, ResizeState, ShapeState
 
 # ---------------------------------------------------------------- the dream worker's helpers
 
@@ -68,23 +69,23 @@ def wired(*pairs, nodes=("colour", "dream"), others=()):
             "wires": [{"from": a, "to": b} for a, b in pairs]}
 
 
-DREAM = wired(("colour", "dream.image"), ("dream", "output.1.image"))
+DREAM = wired(("colour.1", "dream.1.image"), ("dream.1", "output.1.image"))
 
 
 def _rig(ctx, section=DREAM, source=None, values=None):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     spec = G.read_graph(section, effects=set(FxState().specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
     r.fx.dream_source = source
-    r.fx.state.values["colour"].update({"on": True, "hue": 0.0, "saturation": 1.0,
+    r.fx.state.values["colour.1"].update({"on": True, "hue": 0.0, "saturation": 1.0,
                                        "value": 1.0})
-    r.fx.state.values["dream"]["on"] = True
+    r.fx.state.values["dream.1"]["on"] = True
     for name, v in (values or {}).items():
-        r.fx.state.values[name].update(v)
+        r.fx.state.values[name if "." in name else f"{name}.1"].update(v)
     return r
 
 
@@ -185,6 +186,11 @@ def test_a_dream_that_fails_says_why_and_the_frame_goes_on(dream_mod, tmp_path, 
         pixels, idx = w.latest()
         assert idx == 3 and np.isfinite(pixels).all()
         assert "1 nan reset" in w.status()
+        # its rate is the jobs it finished in the last second; none since, none a second
+        assert w.stats()["hz"] == 3.0
+        w._times = type(w._times)(((t - 2 * dream_mod.HISTORY, ms) for t, ms in w._times),
+                                  maxlen=w._times.maxlen)
+        assert w.stats()["hz"] == 0.0
     finally:
         w.close()
 
@@ -427,19 +433,19 @@ def test_a_deck_dreams_when_its_graph_holds_a_dream_on():
 
     from hyperspace.deck import dreams
 
-    spec = G.read_graph(wired(("colour", "dream.image"), ("dream", "output.all.image")),
+    spec = G.read_graph(wired(("colour.1", "dream.1.image"), ("dream.1", "output.all.image")),
                         effects=set(FxState().specs))
-    values = {"dream": {"on": True}}
+    values = {"dream.1": {"on": True}}
     deck = NS(graph=NS(spec=spec), renderer=NS(fx=NS(state=NS(values=values))))
     assert dreams(deck)
-    values["dream"]["on"] = False
+    values["dream.1"]["on"] = False
     assert not dreams(deck)
 
 
 @pytest.mark.slow
 def test_after_a_resize_it_dreams_at_the_resized_size(ctx):
-    section = wired(("colour", "resize.image"), ("resize", "dream.image"),
-                    ("dream", "output.1.image"), others=[{"kind": "resize"}])
+    section = wired(("colour.1", "resize.1.image"), ("resize.1", "dream.1.image"),
+                    ("dream.1", "output.1.image"), others=[{"kind": "resize"}])
     fake = Fake()
     r = _rig(ctx, section, source=fake)
 
@@ -473,10 +479,10 @@ def test_end_to_end_offscreen(dream_mod, tmp_path):
 
     alone = G.read_graph({"frame": "wired",
                           "nodes": [{"kind": "resize"}, {"kind": "effect", "file": "dream"}],
-                          "wires": [{"from": "shape", "to": "scene.geometry"},
-                                    {"from": "scene", "to": "resize.image"},
-                                    {"from": "resize", "to": "dream.image"},
-                                    {"from": "dream", "to": "output.all.image"}]},
+                          "wires": [{"from": "shape.1", "to": "scene.geometry"},
+                                    {"from": "scene", "to": "resize.1.image"},
+                                    {"from": "resize.1", "to": "dream.1.image"},
+                                    {"from": "dream.1", "to": "output.all.image"}]},
                          effects=set(FxState().specs))
     assert not alone.notes, alone.notes
 
@@ -484,11 +490,12 @@ def test_end_to_end_offscreen(dream_mod, tmp_path):
         fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H))])
         r = Renderer(ctx)
         r.wiring = alone.wiring()
-        r.fx.state.values["dream"]["on"] = True
-        s = ViewState(shape=10, faces=True, pattern=2, bright=1.3, speed=3.0)
+        r.fx.state.values["dream.1"]["on"] = True
+        s = faces_view(mode=2, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3,
+                                                          speed=3.0)})
         s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
         s.yaw, s.pitch = 0.4, 0.25
-        s.resize["resize"] = ResizeState(size=RESIZE_SIDES.index(512))
+        s.nodes["resize.1"] = ResizeState(size=RESIZE_SIDES.index(512))
         return fbo, r, s
 
     def run(fbo, r, s, worker, frames=90):
@@ -560,7 +567,7 @@ def test_latest_wins_under_a_slow_worker(dream_mod):
 
 @pytest.mark.slow
 def test_one_live_dream_a_second_passes_through_said(ctx):
-    section = wired(("colour", "dream.image"), ("dream", "dream.2.image"),
+    section = wired(("colour.1", "dream.1.image"), ("dream.1", "dream.2.image"),
                     ("dream.2", "output.1.image"),
                     nodes=("colour",),
                     others=[{"kind": "effect", "file": "dream"},
@@ -680,7 +687,7 @@ def test_the_worker_dreams_the_picture_and_its_answer_is_shown(ctx):
     shape, _, params = fake.jobs[0]
     assert shape == (24, 32, 4)                                  # at its input's own size
     assert params["layer"] == "conv3_3" and params["k"] == 1.0
-    assert "the dream worker's" in r.fx.said["dream"]
+    assert "the dream worker's" in r.fx.said["dream.1"]
 
 
 @pytest.mark.slow
@@ -688,7 +695,7 @@ def test_with_no_worker_the_picture_passes_through_said(ctx):
     r = _rig(ctx)
     got = _draw(ctx, r, 1.0)
     assert got[0] == 255 and got[1] < 3 and got[2] < 3          # red, untouched
-    assert r.fx.said["dream"] == dreamhook.NO_WORKER
+    assert r.fx.said["dream.1"] == dreamhook.NO_WORKER
 
 
 @pytest.mark.slow

@@ -23,7 +23,7 @@ DT = 1 / 60
 SETTLE = math.ceil(undo.SETTLE_S / DT) + 3      # frames that end a step for sure
 
 
-def boot(home, show: str | None = None, *, fx=None, ghost=None, sources=None, lfos=None):
+def boot(home, show: str | None = None, *, fx=None, sources=None, lfos=None):
     """app.main's construction order, headless, over `home` (opening `show`
     last when one is named). The deck is `Deck.build`'s, the one order
     `app.main` runs too; the rig around it is stand-ins: no GL (no renderer), a namespace for the audio
@@ -39,9 +39,8 @@ def boot(home, show: str | None = None, *, fx=None, ghost=None, sources=None, lf
     audio = SimpleNamespace(chain=chain, on=True)
     lib = Library(home, period=0.0)
     # the meta controller's own wiring, before the deck (as app.main): the band hooks
-    lib.on_layout("band", control.apply_layout)
+    lib.on_layout("band", control.apply_layout, control.layout_values)
     lib.extra("band", lambda: {"layout": chain.layout()})
-    lib.on_load("band", control.scene_loaded)
     control.library = lib
     r = SimpleNamespace(t=100.0)
     inp, out = FakeIn(), FakeOut()
@@ -61,7 +60,7 @@ def boot(home, show: str | None = None, *, fx=None, ghost=None, sources=None, lf
     def load_table(reg):
         # the desk's shared meta params before attach, as app.main has them:
         # declared late, desk.slew would read as an unsaved show
-        table = Bindings.load(bindings_path(home), legacy_midi=None)
+        table = Bindings.load(bindings_path(home))
         routing.register_desk(reg, table)
         return table
 
@@ -76,7 +75,7 @@ def boot(home, show: str | None = None, *, fx=None, ghost=None, sources=None, lf
         return r.midi
 
     deck = Deck.build(library=lib, control=control, audio=audio, table=load_table,
-                      fx=fx, ghost=ghost,
+                      fx=fx,
                       # shared sources bring their one clock
                       clock=(sources.clock if sources is not None and sources.clock
                              is not None else tempo.Clock(now=lambda: r.t)),

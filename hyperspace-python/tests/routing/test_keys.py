@@ -6,11 +6,12 @@ from support.routing import rig
 
 from hyperspace import library, params, routing
 from hyperspace.routing import Binding, Router
+from hyperspace.view import shape_of
 
 from ._3 import Keys, KeysWithoutControl, house
 
 SLOTS = routing.F_KEYS
-FIRED = ["tempo.tap", "lfo.trigger", "edit.undo", "edit.redo", "camera.reset",
+FIRED = ["tempo.tap", "lfo.trigger", "edit.undo", "edit.redo", "shape.1.reset",
          *[f"preset.{w}.{k}" for w in ("load", "save") for k in range(SLOTS)]]
 
 
@@ -22,7 +23,7 @@ def _cases():
     # shift held (with more): the shifted row
     yield "super-shift-B", Keys({glfw.KEY_B}, {"SHIFT", "SUPER"}), ["lfo.trigger"]
     # a key with a bare row only fires whatever is held
-    yield "shift-F", Keys({glfw.KEY_F}, {"SHIFT"}), ["view.faces"]
+    yield "shift-F", Keys({glfw.KEY_F}, {"SHIFT"}), ["shape.1.faces"]
     yield "cmd-Z", Keys({glfw.KEY_Z}, {"SUPER"}), ["edit.undo"]
     yield "cmd-shift-Z", Keys({glfw.KEY_Z}, {"SUPER", "SHIFT"}), ["edit.redo"]
     yield "ctrl-Z", Keys({glfw.KEY_Z}, {"CONTROL"}), ["edit.undo"]
@@ -33,7 +34,7 @@ def _cases():
     yield "cmd-ctrl-shift-Z", Keys({glfw.KEY_Z}, {"SUPER", "CONTROL", "SHIFT"}), []
     # no control(): not held
     yield "cmd-Z-no-control", KeysWithoutControl({glfw.KEY_Z}, {"SUPER"}), ["edit.undo"]
-    yield "R", Keys({glfw.KEY_R}), ["camera.reset"]
+    yield "R", Keys({glfw.KEY_R}), ["shape.1.reset"]
     yield "F3", Keys({glfw.KEY_F3}), ["preset.load.2"]
     yield "shift-F8", Keys({glfw.KEY_F8}, {"SHIFT"}), ["preset.save.7"]     # the bare row stays quiet
     yield "F1-F2", Keys({glfw.KEY_F1, glfw.KEY_F2}), ["preset.load.0", "preset.load.1"]
@@ -61,10 +62,10 @@ def test_a_key_fires_only_its_own_chord(tmp_path, keys, expected):
         r.reg[pid].fire = lambda pid=pid: fired.append(pid)
     for pid in ("edit.undo", "edit.redo"):
         assert not r.reg[pid].modulatable and r.reg[pid].group == "ui"
-    faces = r.view.faces
+    faces = shape_of(r.view).faces
     router.keys(keys)
-    if r.view.faces != faces:
-        fired.append("view.faces")
+    if shape_of(r.view).faces != faces:
+        fired.append("shape.1.faces")
     assert sorted(fired) == sorted(expected)
     assert all(keys.asked.count(code) == 1 for code in keys.hits)       # the edge is asked once
 
@@ -73,43 +74,43 @@ def test_the_key_adapter_fires_step_and_toggle_rows_and_skips_dormant_ones(tmp_p
     r = rig(tmp_path=tmp_path, full=True)
     router = Router(r.reg, house())
     keys = Keys()
-    r.view.shape = 3
+    shape_of(r.view).form = 3
     keys.hits = {glfw.KEY_RIGHT}
     router.keys(keys)
-    assert r.view.shape == 4
+    assert shape_of(r.view).form == 4
     keys.hits = {glfw.KEY_LEFT, glfw.KEY_LEFT_BRACKET, glfw.KEY_F, glfw.KEY_2}
-    p0 = r.reg["view.bright"].position()
+    p0 = r.reg["shape.1.bright"].position()
     router.keys(keys)
-    assert r.view.shape == 3 and r.reg["view.bright"].position() == p0 - 3
-    assert r.view.faces and r.view.planes[1]
+    assert shape_of(r.view).form == 3 and r.reg["shape.1.bright"].position() == p0 - 3
+    assert shape_of(r.view).faces and shape_of(r.view).planes[1]
     keys.hits = set()
     router.keys(keys)
-    assert r.view.shape == 3
+    assert shape_of(r.view).form == 3
     # a row to a param that isn't there, and a key GLFW doesn't know: dormant
-    router.table.add(Binding("key:NOPE", "view.faces", "toggle"))
+    router.table.add(Binding("key:NOPE", "shape.1.faces", "toggle"))
     router.table.add(Binding("key:F", "gone.param", "toggle"))
     keys.hits = {glfw.KEY_F}
     router.keys(keys)
-    assert not r.view.faces
-    router.table.add(Binding("key:F", "view.lines", "toggle", enabled=False))
+    assert not shape_of(r.view).faces
+    router.table.add(Binding("key:F", "shape.1.lines", "toggle", enabled=False))
     router.keys(keys)
-    assert r.view.faces and r.view.lines
+    assert shape_of(r.view).faces and shape_of(r.view).lines
 
 
 def test_act_does_its_op_by_the_params_kind():
     r = rig()
     reg, view = r.reg, r.view
-    routing.act(reg, Binding("key:X", "view.shape", "set", 7))
-    assert view.shape == 7
-    routing.act(reg, Binding("key:X", "view.shape", "toggle"))       # enum: next choice
-    assert view.shape == 8
-    routing.act(reg, Binding("key:X", "view.bright", "set", 0.25))    # continuous: a norm
-    assert reg["view.bright"].norm == pytest.approx(0.25, abs=1 / reg["view.bright"].steps)
-    routing.act(reg, Binding("key:X", "view.faces", "set", 1))
-    assert view.faces
-    view.yaw = 2.0
-    routing.act(reg, Binding("key:X", "camera.reset", "fire"))
-    assert view.yaw == 0.0
+    routing.act(reg, Binding("key:X", "shape.1.form", "set", 7))
+    assert shape_of(view).form == 7
+    routing.act(reg, Binding("key:X", "shape.1.form", "toggle"))       # enum: next choice
+    assert shape_of(view).form == 8
+    routing.act(reg, Binding("key:X", "shape.1.bright", "set", 0.25))    # continuous: a norm
+    assert reg["shape.1.bright"].norm == pytest.approx(0.25, abs=1 / reg["shape.1.bright"].steps)
+    routing.act(reg, Binding("key:X", "shape.1.faces", "set", 1))
+    assert shape_of(view).faces
+    shape_of(view).yaw = 2.0
+    routing.act(reg, Binding("key:X", "shape.1.reset", "fire"))
+    assert shape_of(view).yaw == 0.0
     routing.act(reg, Binding("key:X", "nope", "fire"))                # unknown: no-op
     # a trigger fires whatever its modulatable flag: a person's press
     fired = []

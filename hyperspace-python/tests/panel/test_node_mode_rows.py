@@ -547,10 +547,10 @@ def a_patch_on_the_other_deck_reaches_no_pad_here(pad_rig):
     assert pad_rig.one.table.node_rows(ROLE) == []
     q = pad_rig.two.reg[pid]
     q.set_norm(0.5)
-    yaw = pad_rig.one.reg["camera.yaw"].base
+    yaw = pad_rig.one.reg["shape.1.yaw"].base
     for _ in range(3):
         step(pad_rig, push(lx=1.0))                      # the pad's on deck 1: its view orbits
-    assert pad_rig.one.reg["camera.yaw"].base != pytest.approx(yaw, abs=1e-6)
+    assert pad_rig.one.reg["shape.1.yaw"].base != pytest.approx(yaw, abs=1e-6)
     pad_rig.two.router.modulate(SimpleNamespace(lanes=np.zeros(32)), DT, 100.0)
     pad_rig.two.reg.apply()
     assert q.eff_norm == pytest.approx(0.5, abs=1e-6)

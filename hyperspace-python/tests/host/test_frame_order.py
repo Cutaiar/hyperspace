@@ -21,7 +21,7 @@ from hyperspace.control import Control
 from hyperspace.deck import Deck, MetaController
 from hyperspace.params import build_registry
 from hyperspace.routing import Binding
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 
 
 @pytest.fixture()
@@ -99,21 +99,21 @@ def test_the_sticks_and_depth_ride_write_camera_bases_between_the_key_rows_and_t
     app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
     i = log.index
     assert app.gamepad.W_PLANES == ("XW", "YW", "ZW")
-    writers = ["view.depth4.nudge", "camera.yaw.nudge", "camera.pitch.nudge", "camera.zoom.scale",
-               *(f"rot.rate.{p}.nudge" for p in app.gamepad.W_PLANES)]
+    writers = ["shape.1.depth4.nudge", "shape.1.yaw.nudge", "shape.1.pitch.nudge", "shape.1.scale.scale",
+               *(f"shape.1.rate.{p}.nudge" for p in app.gamepad.W_PLANES)]
     for w in writers:
         assert i("router.keys") < i(w) < i("router.follow_macros"), w
-    assert log.count("view.depth4.nudge") == 1     # the triggers rest, so no second ride
+    assert log.count("shape.1.depth4.nudge") == 1     # the triggers rest, so no second ride
 
 
 def test_a_leads_row_offset_lands_in_the_same_pass_as_its_apply(tmp_path):
     a, b = _pair(tmp_path)
     a.table.set_routes([])               # (the startup loadable patch's own hand rows)
-    p = a.reg["view.bright"]
+    p = a.reg["shape.1.bright"]
     p.set(p._value_of_norm(0.25))
     was = p.norm
     a.deck.sources.feed("hand", [1.0])
-    a.table.add(Binding("hand:0", "view.bright", "push", 0.25))
+    a.table.add(Binding("hand:0", "shape.1.bright", "push", 0.25))
     _pass((a.router, a.reg), (b.router, b.reg), chain=a.chain)
     assert p.eff_norm == pytest.approx(was + 0.25)   # this frame, not the next
 
@@ -149,10 +149,10 @@ def test_a_hot_reload_runs_with_the_render_context_current():
 
 @pytest.mark.parametrize(("attr", "prefix", "tail", "absent"), [
     ("router.modulate", "step: RuntimeError: boom",
-     ["view.integrate", "view.reroot", "world.home", "world.frame", "render.draw", "panel.draw"],
+     ["view.integrate", "shape.reroot", "world.home", "world.frame", "render.draw", "panel.draw"],
      "reg.apply"),
     ("world.frame", "world: RuntimeError: boom",
-     ["view.integrate", "view.reroot", "world.home", "render.draw", "panel.draw"], None),
+     ["view.integrate", "shape.reroot", "world.home", "render.draw", "panel.draw"], None),
 ], ids=["modulate", "world"])
 def test_a_raising_step_is_recorded_and_the_rest_of_the_frame_and_both_windows_still_run(
         attr, prefix, tail, absent):
@@ -222,8 +222,9 @@ def test_the_off_air_deck_runs_after_the_on_air_deck_and_its_raise_costs_nothing
     h.off_air = [SimpleNamespace(
         router=SimpleNamespace(modulate=boom, follow_macros=lambda: calls.append("off.macros")),
         reg=SimpleNamespace(apply=lambda: calls.append("off.apply")),
-        view=SimpleNamespace(integrate=lambda dt: calls.append("off.integrate"),
-                             reroot=lambda reg, off=None, dt=0.0: calls.append("off.reroot")))]
+        view=SimpleNamespace(integrate=lambda dt: calls.append("off.integrate"), nodes={
+            SHAPE: SimpleNamespace(reroot=lambda reg, off=None, dt=0.0, eye=None:
+                                   calls.append("off.reroot"))}))]
     assert app.frame(h, now=1.0, dt=DT, fps=60.0) is False      # said, the frame goes on
     assert calls == ["off.macros", "on.modulate", "on.apply", "off.modulate", "off.integrate",
                      "off.reroot"]
@@ -249,8 +250,8 @@ def test_an_off_air_deck_reads_this_frames_meta_values_and_its_own_lfos(tmp_path
     p = a.reg["master.gain"]
     p.set(p._value_of_norm(0.5))
     a.chain.out = CEIL * np.ones_like(a.chain.out)
-    b.table.add(Binding("lane:0", "view.bright", "push", 0.0625, scale="master.gain"))
-    q = b.reg["view.bright"]
+    b.table.add(Binding("lane:0", "shape.1.bright", "push", 0.0625, scale="master.gain"))
+    q = b.reg["shape.1.bright"]
     q.set(q._value_of_norm(0.25))
     base = q.norm
     _pass((a.router, a.reg), (b.router, b.reg), chain=a.chain)
@@ -261,20 +262,20 @@ def test_an_off_air_deck_reads_this_frames_meta_values_and_its_own_lfos(tmp_path
     for bank in (solo.lfos, a.lfos, b.lfos):     # a patch's LFO, added as a node is
         bank.set([1])
     for r in (solo, a):
-        r.table.add(Binding("lfo:0", "view.bright", "push", 0.5))
+        r.table.add(Binding("lfo:0", "shape.1.bright", "push", 0.5))
         r.reg["lfo.1.depth"].set(1.0)
-    b.table.add(Binding("lfo:0", "view.bright", "push", 0.5))
+    b.table.add(Binding("lfo:0", "shape.1.bright", "push", 0.5))
     b.reg["lfo.1.depth"].set(0.0)        # at rest: its route adds nothing
-    was = b.reg["view.bright"].value
+    was = b.reg["shape.1.bright"].value
     moved = set()
     for k in range(40):
         t = 100.0 + k * DT
         solo.router.modulate(solo.chain, DT, t)
         solo.reg.apply()
         _pass((a.router, a.reg), (b.router, b.reg), chain=a.chain, t=t)
-        assert a.reg["view.bright"].value == pytest.approx(solo.reg["view.bright"].value)
-        assert b.reg["view.bright"].value == pytest.approx(was)
-        moved.add(round(a.reg["view.bright"].value, 4))
+        assert a.reg["shape.1.bright"].value == pytest.approx(solo.reg["shape.1.bright"].value)
+        assert b.reg["shape.1.bright"].value == pytest.approx(was)
+        moved.add(round(a.reg["shape.1.bright"].value, 4))
     assert len(moved) > 3
 
 
@@ -282,12 +283,12 @@ def test_an_off_air_macro_never_writes_a_meta_base(tmp_path):
     """`follow_macros` runs off air, and a meta controller base is the
     lead's. Its own params still follow."""
     a, b = _pair(tmp_path)
-    p, own = a.reg["master.gain"], b.reg["view.bright"]
+    p, own = a.reg["master.gain"], b.reg["shape.1.bright"]
     was, own_was = p.base, own.base
     b.table.macros = {"macro.1": routing.Macro("m", [routing.Sub(base="master.gain"),
-                                                     routing.Sub(base="view.bright")])}
+                                                     routing.Sub(base="shape.1.bright")])}
     b.reg["macro.1"].set(0.5)
-    assert b.router.follow_macros(force=True) == ["view.bright"]
+    assert b.router.follow_macros(force=True) == ["shape.1.bright"]
     assert p.base == was and own.base != own_was
 
 
@@ -362,7 +363,7 @@ def _fractal_host(log, shape_name, zoom):
     frame makes on them are logged, and `world.frame` notes what the shape
     was when it was handed the step."""
     h = _host(log)
-    view = ViewState(shape=geometry.shape_index(shape_name), zoom=zoom)
+    view = ViewState(nodes={SHAPE: ShapeState.at(form=geometry.shape_index(shape_name), zoom=zoom)})
     world = W.World.default()
     world.box = (2.9, 1.65, 1.0)
     chain = Analyzer(Analyser())
@@ -374,9 +375,10 @@ def _fractal_host(log, shape_name, zoom):
     h.router.lane = lambda address: ("hand", 0)      # no lane is live: every clutch open
     h.router.feeds, h.router.names = {}, None
     h.seen = []
-    for obj, name in ((view, "integrate"), (view, "reroot"), (world, "home")):
+    shape = shape_of(view)
+    for obj, name in ((view, "integrate"), (shape, "reroot"), (world, "home")):
         real = getattr(obj, name)
-        prefix = "view" if obj is view else "world"
+        prefix = "view" if obj is view else "shape" if obj is shape else "world"
 
         def logged(*a, _real=real, _name=f"{prefix}.{name}", **k):
             log.append(_name)
@@ -401,8 +403,8 @@ def test_the_crossing_and_re_root_happen_only_inside_a_self_similar_shape_then_t
     assert ok, h.reloader.runtime_error
     # inside: the frame crossed, the view re-rooted after the integrator, the
     # world stepped last with the space's identity home and the on-air grip
-    assert h.view.dive.inside and not h.world.objects[W.SHAPE].bounded
-    assert log.index("view.integrate") < log.index("view.reroot") < log.index("world.frame")
+    assert shape_of(h.view).dive.inside and not h.world.objects[W.SHAPE].bounded
+    assert log.index("view.integrate") < log.index("shape.reroot") < log.index("world.frame")
     assert "world.home" not in log
     assert h.seen == [{"home_identity": True, "bounded": False, "joint": True, "boxed": False}]
 
@@ -410,9 +412,9 @@ def test_the_crossing_and_re_root_happen_only_inside_a_self_similar_shape_then_t
     # object whose home reads this frame's camera.zoom and camera.pan
     log.clear()
     h = _fractal_host(log, "Sierpinski tetrahedron", 1.0)
-    h.view.pan[:] = [0.25, -0.5]
+    shape_of(h.view).pan = [0.25, -0.5]
     assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
-    assert not h.view.dive.inside and h.view.dive.path == []
+    assert not shape_of(h.view).dive.inside and shape_of(h.view).dive.path == []
     shape = h.world.objects[W.SHAPE]
     assert shape.bounded and shape.offset.is_identity()
     assert log.index("view.integrate") < log.index("world.home") < log.index("world.frame")
@@ -424,11 +426,11 @@ def test_the_crossing_and_re_root_happen_only_inside_a_self_similar_shape_then_t
     log.clear()
     h = _fractal_host(log, "Sierpinski tetrahedron", 3.0)
     app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
-    assert h.view.dive.inside
-    h.view.shape = 3
+    assert shape_of(h.view).dive.inside
+    shape_of(h.view).form = 3
     assert fractal.spec_of(3) is None
     log.clear()
     h.seen.clear()
     assert app.frame(h, now=2.0, dt=1 / 60, fps=60.0) is True
-    assert not h.view.dive.inside and h.world.objects[W.SHAPE].bounded
+    assert not shape_of(h.view).dive.inside and h.world.objects[W.SHAPE].bounded
     assert "world.home" in log and h.seen[0]["bounded"]

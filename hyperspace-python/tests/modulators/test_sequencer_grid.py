@@ -6,6 +6,7 @@ import random
 import pytest
 
 from hyperspace.sequencer import SPANS, STEPS, Sequencer
+from hyperspace.tempo import METERS, Clock
 
 from ._3 import STEP_S, at_60fps, frames, rig
 
@@ -15,7 +16,56 @@ from ._3 import STEP_S, at_60fps, frames, rig
 def test_steps_per_beat_for_every_span(span, spb):
     seq = Sequencer()
     seq.span = SPANS.index(span)
-    assert seq.steps_per_beat == spb
+    assert seq.steps_per_beat() == spb
+
+
+@pytest.mark.parametrize("meter, span, spb, columns", [
+    ("4/4", "1 bar", 2.0, 8), ("4/4", "1/2 bar", 4.0, 8), ("4/4", "4 bars", 0.5, 8),
+    ("3/4", "1 bar", 2.0, 6), ("3/4", "1/2 bar", 4.0, 6), ("2/4", "1 bar", 2.0, 4),
+    ("5/4", "1 bar", 2.0, 10), ("5/4", "2 bars", 1.0, 10),
+    ("6/8", "1 bar", 1.0, 6), ("7/8", "1 bar", 1.0, 7), ("7/8", "1/2 bar", 2.0, 7),
+    ("9/8", "1 bar", 1.0, 9), ("12/8", "1 bar", 1.0, 12), ("12/8", "4 bars", 0.25, 12),
+])
+def test_a_step_keeps_its_note_value_and_the_span_holds_the_meters_steps(meter, span, spb,
+                                                                         columns):
+    clock = Clock()
+    clock.set_meter(METERS.index(meter))
+    seq = Sequencer()
+    seq.span = SPANS.index(span)
+    assert seq.steps_per_beat(clock) == pytest.approx(spb)
+    assert seq.columns(clock) == columns <= STEPS
+    assert seq.pattern(clock) == columns            # a new sequencer plays the whole span
+    seq.length = 5
+    assert seq.pattern(clock) == min(5, columns)
+
+
+def test_every_meter_and_span_fits_the_grid_in_whole_steps():
+    for meter in METERS:
+        clock = Clock()
+        clock.set_meter(METERS.index(meter))
+        for span in SPANS:
+            seq = Sequencer()
+            seq.span = SPANS.index(span)
+            cells = seq.columns(clock)
+            exact = ({"1/2 bar": 0.5, "1 bar": 1, "2 bars": 2, "4 bars": 4}[span]
+                     * clock.beats_per_bar * seq.steps_per_beat(clock))
+            assert cells == exact <= STEPS, (meter, span)
+
+
+def test_a_bar_of_7_8_plays_seven_steps_and_wraps_on_the_downbeat():
+    clock = Clock(bpm=120.0, now=lambda: 0.0)
+    clock.set_meter(METERS.index("7/8"))
+    clock.trigger(0.0)
+    seq = Sequencer()
+    seq.run = True
+    seq.lanes[0].steps[0] = 1.0
+    seq.lanes[0].steps[6] = 1.0
+    fired: list[tuple[int, float]] = []
+    t = 0.0
+    while t < 7.0:                                # two bars of 7/8 at 120: 3.5 s each
+        seq.step(t, clock, lambda li, env, at, v: fired.append((li, round(at, 6))))
+        t += 1 / 60
+    assert [at for _, at in fired] == [0.0, 3.0, 3.5, 6.5]   # steps 1 and 7, each bar
 
 
 def _sixty_fps():
@@ -77,6 +127,56 @@ def test_swing_fires_odd_steps_late():
     late = 0.25 * STEP_S
     assert log.times() == pytest.approx(
         [k * STEP_S + (late if k % 2 else 0.0) for k in range(9)])
+
+
+def test_swing_leaves_every_downbeat_of_an_odd_bar_on_time():
+    clock = Clock(bpm=120.0, now=lambda: 0.0)
+    clock.set_meter(METERS.index("7/8"))
+    clock.trigger(0.0)
+    seq = Sequencer()
+    seq.run, seq.swing = True, 0.5
+    seq.lanes[0].steps[0] = 1.0
+    fired: list[float] = []
+    t = 0.0
+    while t < 10.6:                               # three downbeats of 7/8 at 120
+        seq.step(t, clock, lambda li, env, at, v: fired.append(round(at, 6)))
+        t += 1 / 60
+    assert fired == [0.0, 3.5, 7.0, 10.5]
+
+
+def _meter_switch(first: str, then: str, at: float, until: float, length: int, on: int,
+                  times=None) -> list[float]:
+    """Fires of step `on` (from 0) of a `length`-step pattern at swing 0.5 and
+    120 bpm, `first` switched to `then` after the call at `at`; the fires
+    from the switch on."""
+    clock = Clock(bpm=120.0, now=lambda: 0.0)
+    clock.set_meter(METERS.index(first))
+    clock.trigger(0.0)
+    seq = Sequencer()
+    seq.run, seq.swing, seq.length = True, 0.5, length
+    seq.lanes[0].steps[on] = 1.0
+    fired: list[float] = []
+    for t in times or [k / 60 for k in range(int(until * 60) + 1)]:
+        seq.step(t, clock, lambda li, env, a, v: fired.append(round(a, 6)))
+        if t == at or (times is None and clock.meter_words == first and t >= at):
+            clock.set_meter(METERS.index(then))
+            fired.clear()
+    return fired
+
+
+def test_a_meter_change_fires_no_boundary_that_has_already_passed():
+    # 6/8 → 7/8 after 3.5 s: 7/8 puts step 7, a downbeat, at 3.5 s, already past
+    assert _meter_switch("6/8", "7/8", 3.6, 7.2, STEPS, 0) == [7.0]
+
+
+def test_a_meter_change_keeps_a_boundary_it_leaves_where_it_was():
+    # 3/4 → 5/4: both cycles even, so step 1 stays at 0.375 s, between two calls
+    assert _meter_switch("3/4", "5/4", 0.366, 0.4, 4, 1, times=[0.35, 0.366, 0.383]) == [0.375]
+
+
+def test_a_meter_change_never_fires_a_step_twice():
+    # 7/8 → 6/8: step 7 (cell 4) fired at 3.5 s; 6/8 swings it to 3.75 s
+    assert _meter_switch("7/8", "6/8", 3.6, 6.0, 4, 3) == [5.75]
 
 
 def test_a_length_under_eight_wraps():

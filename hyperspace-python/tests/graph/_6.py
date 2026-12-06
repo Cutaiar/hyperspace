@@ -72,7 +72,7 @@ def drawn_route_from(panel, p, pick=None):
 
 def glimmer_mix(r, base: float = 0.4):
     box = SimpleNamespace(v=0.0)
-    p = r.reg.continuous("fx.glimmer.mix", "mix", lambda: box.v,
+    p = r.reg.continuous("glimmer.1.mix", "mix", lambda: box.v,
                          lambda v: setattr(box, "v", float(v)), group="fx")
     p.set(base)
     return p, box

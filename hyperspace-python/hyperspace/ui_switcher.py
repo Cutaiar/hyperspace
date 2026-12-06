@@ -50,9 +50,6 @@ MENU_MIN_H = 160.0      # px: the menu is never squeezed below this; it scrolls
 ICONS = {               # Lucide's names (hyperspace/dkit/icons.py): one a section
     ui_pane.SELECTION: "mouse_pointer_2",
     "loadable": "layers",
-    "view": "shapes",
-    "fractal": "snowflake",
-    "faces": "grid_3x3",
     "seq": "list_music",
     "hands": "hand",
     "routing": "route",

@@ -154,10 +154,10 @@ def test_smoothed_energy_times_a_band_drives_a_route_and_lets_go(rig):
                                  how=M.HOW.index("mul"))
     assert (smooth.id, combine.id) == ("mod.1", "mod.2")
     router.modulate(analyzer(0.5))
-    b = table.add(Binding("mod:2", "fx.acid.mix", "position", 1.0))
-    assert table.owner("fx.acid.mix") is b
+    b = table.add(Binding("mod:2", "acid.1.mix", "position", 1.0))
+    assert table.owner("acid.1.mix") is b
     b.motion = None            # the new row's spring off: the chain's arithmetic is under test
-    p = reg["fx.acid.mix"]
+    p = reg["acid.1.mix"]
     seen = []
     for _ in range(30):
         hands(router, 1.0)
@@ -176,15 +176,15 @@ def test_smoothed_energy_times_a_band_drives_a_route_and_lets_go(rig):
     # a removed modifier leaves its param gone and the table's owner standing
     table.remove_modifier("mod.2", reg)
     assert [m.id for m in table.modifiers] == ["mod.1"] and "mod.2.how" not in reg
-    assert table.owner("fx.acid.mix") is b and b.source == "mod:1"   # handed its first input
+    assert table.owner("acid.1.mix") is b and b.source == "mod:1"   # handed its first input
 
 
 def test_a_modifier_publishes_its_lane_and_routes_on_it_let_go_when_an_input_drops(rig):
     reg, router = rig.reg, rig.router
     table = router.table
     table.add_modifier("scale", ["lane:0"], reg, mul=2.0)
-    table.add(Binding("mod:1", "view.bright", "position", 1.0))
-    p = reg["view.bright"]
+    table.add(Binding("mod:1", "shape.1.bright", "position", 1.0))
+    p = reg["shape.1.bright"]
     router.modulate(analyzer(0.2))
     reg.apply()
     assert router.feeds["mod"][1] == pytest.approx(0.4)
@@ -192,7 +192,7 @@ def test_a_modifier_publishes_its_lane_and_routes_on_it_let_go_when_an_input_dro
     assert router.lane_kinds["mod"] == ["value", "value"]
     assert "mod" in router.schemes()
     assert p.modulated and p.eff_norm == pytest.approx(0.4)
-    assert router.describe(table.owner("view.bright")) == "1 scale positions"
+    assert router.describe(table.owner("shape.1.bright")) == "1 scale positions"
     # its input not live: the node is dormant, the route lets go
     router.modulate(None)
     reg.apply()
@@ -204,12 +204,12 @@ def test_a_modifier_publishes_its_lane_and_routes_on_it_let_go_when_an_input_dro
     # a modifier whose input the meta never feeds is dormant, noted nowhere
     put(rig.lib, "mod-energy")
     rig.loaded_patch.load("mod-energy")
-    base = reg["fx.acid.mix"].norm
+    base = reg["acid.1.mix"].norm
     for _ in range(3):
         router.modulate(analyzer(0.9))
         reg.apply()
     assert math.isnan(router.feeds["mod"][1]) and math.isnan(router.feeds["mod"][2])
-    assert not reg["fx.acid.mix"].modulated and reg["fx.acid.mix"].norm == base
+    assert not reg["acid.1.mix"].modulated and reg["acid.1.mix"].norm == base
     assert [m.id for m in table.modifiers] == ["mod.1", "mod.2"]
 
 
@@ -232,11 +232,11 @@ def test_a_non_finite_output_reads_nan_and_the_next_reading_starts_afresh(rig):
 def test_learn_takes_a_mod_lane_as_a_continuous_source(rig):
     reg, table = rig.reg, rig.router.table
     learn = Learn(reg, table)
-    learn.arm("view.bright")
+    learn.arm("shape.1.bright")
     assert learn.accepts("mod:1")
     learn.learn_source("mod:1")
-    assert table.owner("view.bright").source == "mod:1"
-    learn.arm("view.speed", "desk")
+    assert table.owner("shape.1.bright").source == "mod:1"
+    learn.arm("shape.1.speed", "desk")
     assert not learn.accepts("mod:1")
 
 
@@ -326,8 +326,8 @@ def test_a_bad_entry_or_a_route_onto_a_missing_modifier_is_dropped_with_a_note(r
     lib, loaded_patch, table = rig.lib, rig.loaded_patch, rig.router.table
     put(lib, "mod-missing")
     loaded_patch.load("mod-missing")
-    assert [(b.source, b.target) for b in table.routes()] == [("mod:1", "view.speed")]
-    assert loaded_patch.notes == ["dropped mod:3 → view.bright: no modifier mod.3"]
+    assert [(b.source, b.target) for b in table.routes()] == [("mod:1", "shape.1.speed")]
+    assert loaded_patch.notes == ["dropped mod:3 → shape.1.bright: no modifier mod.3"]
     # the file is left as it is
     assert len(json.loads((lib.home / "loadable" / "mod-missing.json").read_text())["routes"]) == 2
     doc = json.loads((FIXTURES / "presets" / "mod-energy.json").read_text())

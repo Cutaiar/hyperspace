@@ -21,8 +21,8 @@ def wired(*pairs, nodes=("colour", "read")):
             "wires": [{"from": a, "to": b} for a, b in pairs]}
 
 
-READ = wired(("colour", "delay.image"), ("delay", "read.stack"), ("read", "output.1.image"),
-             ("delay", "output.2.image"))
+READ = wired(("colour.1", "delay.1.image"), ("delay.1", "read.1.stack"), ("read.1", "output.1.image"),
+             ("delay.1", "output.2.image"))
 
 
 def _spec(section):
@@ -34,20 +34,20 @@ def _rig(ctx, section, depth=4, frames=1, values=None):
     from hyperspace.view import DelayState
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     spec = _spec(section)
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
-    r.fx.state.values["colour"].update({"on": True, "saturation": 1.0, "value": 1.0})
+    r.fx.state.values["colour.1"].update({"on": True, "saturation": 1.0, "value": 1.0})
     for name, v in (values or {}).items():
-        r.fx.state.values[name].update({"on": True, **v})
+        r.fx.state.values[name if "." in name else f"{name}.1"].update({"on": True, **v})
     s = _faces()
-    s.delay["delay"] = DelayState(depth=depth, frames=frames)
+    s.nodes["delay.1"] = DelayState(depth=depth, frames=frames)
     return r, s
 
 
 def _draw(ctx, r, s, hue, t):
-    r.fx.state.values["colour"]["hue"] = hue
+    r.fx.state.values["colour.1"]["hue"] = hue
     vs = [View(Switches(), (32, 24), target=_fbo(ctx, 32, 24)) for _ in range(2)]
     r.draw_outputs(s, 32, 24, 1.0, vs, t_now=t)
     assert ctx.error == "GL_NO_ERROR"

@@ -12,6 +12,7 @@ from hyperspace import apc40
 from hyperspace.midi import Binding
 from hyperspace.params import CHASE_PARAM, Kind
 from hyperspace.routing import ABS14
+from hyperspace.view import pattern_of, shape_of
 
 
 @pytest.fixture()
@@ -33,7 +34,7 @@ def _row_on_desk(rig, src: str = "note:0:94") -> Binding:
 def _abs14_rig(rig):
     """An abs14 row on CC 19 / 51 with no pickup, on a continuous param."""
     t = rig.midi.table
-    pid = "view.inst_amp"
+    pid = "instances.1.amplitude"
     t.add(Binding("cc:0:19", pid, ABS14, pickup=False))
     t.slew = 0.0
     return rig.reg[pid]
@@ -51,7 +52,7 @@ def test_abs_rows_set_the_norm(rig):
     assert g.norm == 1.0
 
     # an abs knob on the pattern enum lands every pattern, in order, its ring following
-    # `view.pattern` is an enum on an absolute knob. Turned from one end to the other
+    # `pattern.1.mode` is an enum on an absolute knob. Turned from one end to the other
     # and back, it lands on every pattern, one step at a time, in order (never a skip,
     # never a jump back), each value where `set_norm` puts it, and the ring follows the
     # pattern the knob landed on. The knob smoothing never glides an enum (it is a
@@ -62,9 +63,9 @@ def test_abs_rows_set_the_norm(rig):
     slew0 = m.table.slew
     m.table.slew = 0.12                               # smoothing on, as in the app
     (row,) = [b for b in m.table.desk() if b.source == "cc:*:19"]
-    assert (row.target, row.op, row.feedback, row.layer) == ("view.pattern", "abs", "ring",
+    assert (row.target, row.op, row.feedback, row.layer) == ("pattern.1.mode", "abs", "ring",
                                                              "preset")
-    p = rig.reg["view.pattern"]
+    p = rig.reg["pattern.1.mode"]
     n = len(PATTERNS)
     assert p.kind is Kind.ENUM and p.steps == n - 1
     for x in m.bindings:
@@ -82,7 +83,7 @@ def test_abs_rows_set_the_norm(rig):
     up = seen[:n]
     assert up == list(range(n))                                   # every pattern, in order
     assert seen[n - 1:] == list(range(n - 1, -1, -1))             # and back down
-    assert rig.view.pattern == 0
+    assert pattern_of(rig.view).mode == 0
     # a global-layer abs row sets each meta param's norm, unmodulated
     m.table.slew = slew0
     for i, pid in enumerate(["master.gain", "master.dyn", "master.trim", "band.0.post",
@@ -129,7 +130,7 @@ def test_abs14_joins_the_msb_and_its_lsb(rig):
     assert seen == [pytest.approx((7 << 7) / 16383, abs=1e-6)]
     del p.set
     # the LSB of a 14-bit row reaches no other row
-    other = rig.reg["view.depth4"]
+    other = rig.reg["shape.1.depth4"]
     rig.midi.table.add(Binding("cc:0:51", other.id, "abs", pickup=False))
     before = other.norm
     push(rig, cc(19, 64), cc(51, 127))
@@ -145,7 +146,7 @@ def test_abs14_joins_the_msb_and_its_lsb(rig):
     rig.midi.poll()
     assert p.norm == pytest.approx(v / 16383, abs=1e-6)
     assert round(p.norm * 100) / 100 != pytest.approx(p.norm, abs=1e-6)   # not on a detent
-    q = rig.reg["view.depth4"]
+    q = rig.reg["shape.1.depth4"]
     rig.midi.table.add(Binding("cc:0:2", q.id, "abs", pickup=False))
     push(rig, cc(2, 77))
     now[0] = 2.0
@@ -154,12 +155,12 @@ def test_abs14_joins_the_msb_and_its_lsb(rig):
 
 
 def test_relative_step_and_pitch_bend_ops(rig):
-    rig.view.shape = 5
+    shape_of(rig.view).form = 5
     push(rig, cc(apc40.CC_CUE, 1))    # +1
-    assert rig.view.shape == 6
+    assert shape_of(rig.view).form == 6
     push(rig, cc(apc40.CC_CUE, 126))  # −2 in two's complement
-    assert rig.view.shape == 4
-    b = rig.reg["view.bright"]
+    assert shape_of(rig.view).form == 4
+    b = rig.reg["shape.1.bright"]
     p0 = b.position()
     push(rig, note(apc40.N_UP))
     assert b.position() == p0 + 3
@@ -167,25 +168,25 @@ def test_relative_step_and_pitch_bend_ops(rig):
     assert rig.control.selb == 0  # clamps at the first band
     push(rig, note(apc40.N_RIGHT))
     assert rig.control.selb == 1
-    rig.midi.table.bind(Binding("pitch:0", "camera.pitch", "abs", pickup=False))
+    rig.midi.table.bind(Binding("pitch:0", "shape.1.pitch", "abs", pickup=False))
     rig.inp.queue.append(mido.Message("pitchwheel", channel=0, pitch=8191))
     rig.midi.poll()
-    assert rig.reg["camera.pitch"].norm == pytest.approx(1.0, abs=1e-3)
+    assert rig.reg["shape.1.pitch"].norm == pytest.approx(1.0, abs=1e-3)
 
 
 def test_note_toggles_and_triggers_act_on_the_press(rig):
-    assert not rig.view.faces
+    assert not shape_of(rig.view).faces
     push(rig, note(apc40.N_SCENE[2]), note(apc40.N_SCENE[2], 0))
-    assert rig.view.faces
+    assert shape_of(rig.view).faces
     last = [m for m in rig.out.sent if m.type == "note_on" and m.note == apc40.N_SCENE[2]][-1]
     assert last.velocity == 1
     push(rig, note(apc40.N_SCENE[2]), note(apc40.N_SCENE[2], 0))
-    assert not rig.view.faces
+    assert not shape_of(rig.view).faces
     last = [m for m in rig.out.sent if m.type == "note_on" and m.note == apc40.N_SCENE[2]][-1]
     assert last.velocity == 0
-    rig.view.yaw = 1.0
+    shape_of(rig.view).yaw = 1.0
     push(rig, note(apc40.N_SCENE[4]))
-    assert rig.view.yaw == 0.0
+    assert shape_of(rig.view).yaw == 0.0
     lit = [m for m in rig.out.sent if m.type == "note_on" and m.note == apc40.N_SCENE[4]]
     assert lit[-1].velocity == 1
     push(rig, note(apc40.N_SCENE[4], 0))
@@ -208,7 +209,7 @@ def test_a_momentary_desk_row_holds_the_chase_while_down(chase_rig, change):
     if change == "removed":
         rig.table.remove(row)
     elif change == "retargeted":
-        row.target = "view.lines"               # as the desk rows' combo does
+        row.target = "shape.1.lines"               # as the desk rows' combo does
     elif change == "switched off":
         row.enabled = False
     elif change == "its rows forgotten":

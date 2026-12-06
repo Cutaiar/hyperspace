@@ -41,7 +41,7 @@ from hyperspace.ghost import _font
 from hyperspace.graph import read_graph
 from hyperspace.hands import skeleton
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import PATTERN, SHAPE, PatternState, ShapeState, ViewState
 from tools.migration import graphmigrate as M
 from tools.migration.graphmigrate import wiring_of
 
@@ -72,12 +72,12 @@ def hands(guide: bool = False) -> NS:
 def renderer(ctx, effects=("warp",), guide=0, **values) -> Renderer:
     fx = FxState()
     for n in effects:
-        fx.values[n]["on"] = True
-        fx.values[n].update(values.get(n, {}))
+        fx.values[f"{n}.1"]["on"] = True
+        fx.values[f"{n}.1"].update(values.get(n, {}))
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)  # its run as a load lands it
-    r.ghost.state.on, r.ghost.state.alpha, r.ghost.state.guide = True, 1.0, guide
-    r.ghost.source = hands(guide=bool(guide))
+    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha, r.ghost_of("hands.1").state.guide = True, 1.0, guide
+    r.hands_source = hands(guide=bool(guide))
     return r
 
 
@@ -94,8 +94,7 @@ def wire(r, *shows: M.Shows) -> None:
 
 
 def view_state() -> ViewState:
-    return ViewState(shape=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-                     faces=True, pattern=2)
+    return ViewState(nodes={PATTERN: PatternState(mode=2), SHAPE: ShapeState.at(form=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, faces=True)})
 
 
 def target(ctx, size):
@@ -242,19 +241,19 @@ def style(ctx, name: str = "CAGE") -> Path:
     for st in io.state:
         st.follow.y = 0.65
     r = renderer(ctx, effects=("warp", "kaleido"), guide=1)
-    sk = r.ghost.source.skeleton
-    r.ghost.source = NS(skeleton=sk, cfg={"mode": "desktop"}, axes=io.axes, state=io.state,
+    sk = r.hands_source.skeleton
+    r.hands_source = NS(skeleton=sk, cfg={"mode": "desktop"}, axes=io.axes, state=io.state,
                         gates=io.gates, layout=io.layout, frame=io.frame)
-    r.ghost.router = router
-    r.ghost.state.tethers = True
-    r.ghost.state.style = G.STYLES.index(name)
+    r.hands_router = router
+    r.ghost_of("hands.1").state.tethers = True
+    r.ghost_of("hands.1").state.style = G.STYLES.index(name)
     glass = O.View(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
     proj = O.View(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
     wire(r, M.Shows(), M.Shows(through=True))
     frames(ctx, r, [glass, proj])
     sheet = Image.new("RGB", (pad + 2 * (FW + pad), 34 + head + FH + 40), BG)
     d = ImageDraw.Draw(sheet)
-    d.text((pad, 8), f"ghost.style {name}, guide beside each hand, tethers on "
+    d.text((pad, 8), f"hands.1.style {name}, guide beside each hand, tethers on "
            "(offscreen, synthetic hands, warp + kaleido)", fill=INK, font=title)
     for k, (v, lab) in enumerate(((glass, f"{name} over the effects"),
                                   (proj, f"{name} through the effects — guide and labels unbent"))):
@@ -262,7 +261,7 @@ def style(ctx, name: str = "CAGE") -> Path:
         d.text((x, 34), lab, fill=(240, 200, 120), font=small)
         sheet.paste(pixels(v.target), (x, 34 + head))
     d.text((pad, 34 + head + FH + 10), stats_line(r) + f" · readout layer {r.stats['readout']}"
-           + f" · ghost.error {r.ghost.error!r}", fill=DIM_INK, font=small)
+           + f" · ghost.error {r.ghost_of("hands.1").error!r}", fill=DIM_INK, font=small)
     path = OUT / "style-through.png"
     sheet.save(path)
     return path

@@ -10,7 +10,7 @@ from support.graph_wired import wired
 from hyperspace import graph as G
 from hyperspace import view
 from hyperspace.outputs import Switches, View
-from hyperspace.view import CutState, MatteState, ResizeState
+from hyperspace.view import SHAPE, CutState, MatteState, ResizeState, ShapeState
 
 RESIZE = {"kind": "resize"}
 WIDE = (160, 90)
@@ -21,13 +21,13 @@ def wired_renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=N
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = media
     st = r.fx.state
     if instances:
         st.set_instances(instances)
     for name, v in (values or {}).items():
-        st.values[name].update(v)
+        st.values[name if "." in name else f"{name}.1"].update(v)
     spec = G.read_graph(wired(*pairs, *FACTORY_FRAME, nodes=nodes), effects=set(st.specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
@@ -45,15 +45,15 @@ def draw_frame(ctx, r, s, vs, size, k=0):
 
 
 def resize_state(**kw) -> view.ViewState:
-    return _faces(resize={"resize": ResizeState(**kw)})
+    return _faces(nodes={"resize.1": ResizeState(**kw)})
 
 
 def own(r, size=None):
     """The resize's own-size frame targets (their keys), or the one at `size`."""
-    keys = [k for k in r._frames if isinstance(k, tuple) and k[0] == "resize#own"]
+    keys = [k for k in r._frames if isinstance(k, tuple) and k[0] == "resize.1#own"]
     if size is None:
         return keys
-    return r._frames[("resize#own", size)][0]
+    return r._frames[("resize.1#own", size)][0]
 
 
 def half_floats(tex) -> np.ndarray:
@@ -73,15 +73,15 @@ MATTE = {"kind": "matte"}
 COMPOSITE = {"kind": "composite"}
 # channel a: the mask's picture (dark left, bright right); b: what is cut;
 # c: what lies under
-MASKED = [("channel.a", "matte.image"), ("matte", "cut.mask"), ("channel.b", "cut.image")]
+MASKED = [("channel.a", "matte.1.image"), ("matte.1", "cut.1.mask"), ("channel.b", "cut.1.image")]
 
 
 def matte_state(**kw) -> view.ViewState:
     resize = kw.pop("resize", None)
-    s = view.ViewState(lines=False, points=False, faces=False,
-                       mattes={"matte": MatteState(**kw)})
+    s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                              "matte.1": MatteState(**kw)})
     if resize is not None:
-        s.resize = {"resize": resize}
+        s.nodes["resize.1"] = resize
     return s
 
 
@@ -112,7 +112,7 @@ def cut_renderer(ctx, media, pairs, nodes=(CUT, MATTE)):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = media
     spec = G.read_graph(wired(*pairs, *FACTORY_FRAME, nodes=list(nodes)),
                         effects=set(r.fx.state.specs))
@@ -122,11 +122,11 @@ def cut_renderer(ctx, media, pairs, nodes=(CUT, MATTE)):
 
 
 def cut_state(cut=None, matte=None, resize=None) -> view.ViewState:
-    s = view.ViewState(lines=False, points=False, faces=False,
-                       mattes={"matte": matte or MatteState()},
-                       cuts={"cut": cut or CutState()})
+    s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                              "matte.1": matte or MatteState(),
+                              "cut.1": cut or CutState()})
     if resize is not None:
-        s.resize = {"resize": resize}
+        s.nodes["resize.1"] = resize
     return s
 
 
@@ -137,7 +137,7 @@ def cut_draw(ctx, r, s, size=SIZE, n=2):
     return _px(vs[1].target)
 
 
-def cut_px(r, key="cut#cut") -> np.ndarray:
+def cut_px(r, key="cut.1#cut") -> np.ndarray:
     """The cut's own picture (its frame target), rows top first."""
     tex = r._frames[key][0]
     w, h = tex.size

@@ -51,10 +51,12 @@ from __future__ import annotations
 
 import itertools
 import math
+import re
 
 from imgui_bundle import imgui
 
 from .. import ui
+from ..ghost import MIRROR as GHOST_MIRROR
 from ..ghost import MODES as GHOST_MODES
 from .core import (
     BOX_AXES,
@@ -242,30 +244,41 @@ def grip(panel, *, strip: bool = True) -> None:
 
 GHOST_MORE = "more ▸"          # the chip that opens the ghost's popup
 GHOST_MORE_WARN = "! more ▸"   # …while the popup holds a note to read
-GHOST_POPUP = "##ghost.more"
+GHOST_POPUP = "##{node}.more"
+_HANDS_ON = re.compile(r"(hands\.[1-9][0-9]*)\.on")
+
+
+def hands_nodes(reg) -> list[str]:
+    """The hands nodes the loaded patch's graph holds, by their params
+    (`hands.1`, `hands.2` …), in instance order."""
+    got = [m.group(1) for p in reg if (m := _HANDS_ON.fullmatch(p.id))]
+    return sorted(got, key=lambda n: int(n.rpartition(".")[2]))
 
 
 def _ghost(panel) -> None:
-    """The ghost hands' display (hyperspace/ghost.py) — the host's params,
-    shown here because this is where the hands are looked at.
+    """Each hands node's display (hyperspace/ghost.py) — the host's
+    params, shown here because this is where the hands are looked at."""
+    for node in hands_nodes(panel.reg):
+        _ghost_node(panel, node)
 
-    Two lines while the ghost is on — the page has no room for a third
-    (tests/panel/test_pane_fit.py): ``[x] Ghost hands  OPACITY [slider]  more ▸`` then
-    ``STYLE [combo]  GUIDE [combo]``. "more ▸" opens a popup with the
-    meta controller's settings (Mirror, and Tethers once a guide is on) and the
-    ghost's notes; while there is a note the chip reads "! more ▸" in the
-    warning colour and its hover says it. Each group goes on the line only
-    when it fits beside what is there, so a narrower panel wraps it rather
-    than drawing it over its neighbour. With the ghost off: the switch,
-    and the ghost's error under it if it has one."""
-    if "ghost.on" not in panel.reg:
-        return
+
+def _ghost_node(panel, node: str) -> None:
+    """Hands node `node`'s display. Two lines while it is on — the page has
+    no room for a third (tests/panel/test_pane_fit.py): ``[x] Hands 1 on
+    OPACITY [slider]  more ▸`` then ``STYLE [combo]  GUIDE [combo]``.
+    "more ▸" opens a popup with the room's Mirror (the tracker's
+    `hands.mirror`), Tethers once a guide is on, and the node's notes;
+    while there is a note the chip reads "! more ▸" in the warning colour
+    and its hover says it. Each group goes on the line only when it fits
+    beside what is there, so a narrower panel wraps it rather than drawing
+    it over its neighbour. With the node off: the switch, and its error
+    under it if it has one."""
     reg = panel.reg
-    on = bool(reg["ghost.on"].value)
-    notes = ghost_notes(panel)
+    on = bool(reg[f"{node}.on"].value)
+    notes = ghost_notes(panel, node)
     sp = imgui.get_style().item_spacing.x
     right = imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x
-    panel._check("ghost.on")
+    panel._check(f"{node}.on")
     if not on:
         err = [t for t, warn in notes if warn]
         if err:             # a refused build says so with the ghost off too
@@ -283,13 +296,13 @@ def _ghost(panel) -> None:
     if alpha_w < GHOST_ALPHA_MIN:
         alpha_w = right - x
     panel._label_cell("Opacity", width=label_w)
-    panel._slider("ghost.alpha", alpha_w)
+    panel._slider(f"{node}.alpha", alpha_w)
     if _beside(right, more_w):
         imgui.same_line()
-    _more_chip(panel, more, notes)
-    for k, (pid, label) in enumerate((("ghost.style", "Style"),
-                                     ("ghost.material", "Material"),
-                                     ("ghost.guide", "Guide"))):
+    _more_chip(panel, node, more, notes)
+    for k, (pid, label) in enumerate(((f"{node}.style", "Style"),
+                                     (f"{node}.material", "Material"),
+                                     (f"{node}.guide", "Guide"))):
         if pid not in reg:
             continue
         lw = ui._micro_width(label) + ui.LABEL_GAP
@@ -298,7 +311,7 @@ def _ghost(panel) -> None:
             imgui.same_line()
         panel._label_cell(label, width=lw)
         panel._combo(pid, cw)
-    _more_popup(panel, notes)
+    _more_popup(panel, node, notes)
 
 
 def _beside(right: float, w: float) -> bool:
@@ -324,43 +337,48 @@ def _note_line(text: str) -> None:
         ui.tooltip(text)
 
 
-def ghost_notes(panel) -> list[tuple[str, bool]]:
-    """What the page has to say about the ghost, as (text, warn): why it
-    could not build or draw (ghost.Ghost.error — a refused build stays
-    until a reload, anything else until the ghost goes off), then, with
-    the ghost on in screentop or HMD, that those modes' axes are reasoned,
-    not seen (ghost.MODES: only desktop's are the hands/core.py table). An unknown mode draws as desktop."""
+def ghost_notes(panel, node: str) -> list[tuple[str, bool]]:
+    """What the page has to say about hands node `node`, as (text, warn):
+    why it could not build or draw (its `ghost.Ghost.error` — a refused
+    build stays until a reload, anything else until the node goes off),
+    then, with it on in screentop or HMD, that those modes' axes are
+    reasoned, not seen (ghost.MODES: only desktop's are the hands/core.py
+    table). An unknown mode draws as desktop."""
     out = []
-    err = getattr(getattr(getattr(panel, "renderer", None), "ghost", None), "error", "")
+    made = getattr(getattr(panel, "renderer", None), "made_ghosts", None)
+    ghosts = made() if callable(made) else None
+    gh = ghosts.get(node) if isinstance(ghosts, dict) else None
+    err = getattr(gh, "error", "")
     if err:
         out.append((err, True))
     mode = ghost_mode(getattr(panel, "hands", None))
-    if panel.reg["ghost.on"].value and mode in GHOST_MODES and mode != "desktop":
+    if panel.reg[f"{node}.on"].value and mode in GHOST_MODES and mode != "desktop":
         note = (f"ghost axes for {mode} are unmeasured: left/right and up may be wrong"
                 " — Mirror flips left for right")
         out.append((note, False))
     return out
 
 
-def _more_chip(panel, label: str, notes) -> None:
-    if ui.lit_chip(f"{label}##ghost.more", False, ui.WARN if notes else None):
-        imgui.open_popup(GHOST_POPUP)
+def _more_chip(panel, node: str, label: str, notes) -> None:
+    if ui.lit_chip(f"{label}{GHOST_POPUP.format(node=node)}", False,
+                   ui.WARN if notes else None):
+        imgui.open_popup(GHOST_POPUP.format(node=node))
     if imgui.is_item_hovered():
-        tip = "Mirror" + (" and Tethers" if "ghost.tethers" in panel.reg else "")
-        ui.tooltip("\n".join([f"{tip}, and the ghost's notes.", *(t for t, _ in notes)]))
+        tip = "Mirror" + (" and Tethers" if f"{node}.tethers" in panel.reg else "")
+        ui.tooltip("\n".join([f"{tip}, and the hands' notes.", *(t for t, _ in notes)]))
 
 
-def _more_popup(panel, notes) -> None:
-    """The meta controller's ghost settings and the ghost's notes, off "more ▸"."""
-    if not imgui.begin_popup(GHOST_POPUP):
+def _more_popup(panel, node: str, notes) -> None:
+    """The room's mirror, the node's tethers and its notes, off "more ▸"."""
+    if not imgui.begin_popup(GHOST_POPUP.format(node=node)):
         return
     reg = panel.reg
-    if "ghost.mirror" in reg:
-        panel._check("ghost.mirror", "Mirror")
-    if "ghost.tethers" in reg:
-        guided = "ghost.guide" not in reg or bool(reg["ghost.guide"].value)
+    if GHOST_MIRROR in reg:
+        panel._check(GHOST_MIRROR, "Mirror")
+    if f"{node}.tethers" in reg:
+        guided = f"{node}.guide" not in reg or bool(reg[f"{node}.guide"].value)
         imgui.begin_disabled(not guided)
-        panel._check("ghost.tethers", "Tethers")
+        panel._check(f"{node}.tethers", "Tethers")
         imgui.end_disabled()
         if not guided:
             imgui.same_line()
@@ -390,7 +408,7 @@ def _status(io, notes=()) -> None:
         if why:
             imgui.text_colored(ui.WARN, why)
         else:
-            imgui.text_disabled("tracker off — click it on the player board (O) to turn it on "
+            imgui.text_disabled("tracker off — click it in the PLAYERS section to turn it on "
                                 "on this Mac; the setup still edits and saves")
         return
     port = io.out_name or "no DAW port"

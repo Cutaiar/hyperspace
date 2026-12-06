@@ -6,7 +6,8 @@ from pathlib import Path
 
 import numpy as np
 
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
+from support.faces_view import COPIES, COPIES_FIELDS, copies_of
 
 GOLDEN = Path(__file__).resolve().parent.parent / "golden" / "geometry"
 
@@ -25,16 +26,25 @@ def golden_views() -> list[dict]:
 
 
 def _view(**kw) -> ViewState:
+    """The 5-cell's points at the first golden view; `kw` its copies' fields
+    (an instancing node's, `copies_of`: `count`, `fit` …), or the deck's or
+    its shape's (`ShapeState`'s, its placement among them)."""
     v = golden_views()[0]
-    s = ViewState(shape=0, ang=list(v["ang"]), yaw=v["yaw"], pitch=v["pitch"],
-                  faces=False, lines=False, points=True)
+    s = ViewState(nodes={SHAPE: ShapeState.at(form=0, ang=list(v["ang"]), yaw=v["yaw"],
+                                              pitch=v["pitch"], faces=False, lines=False,
+                                              points=True)})
+    shape = shape_of(s)
     for k, val in kw.items():
-        setattr(s, k, val)
+        if k in COPIES_FIELDS:
+            setattr(copies_of(s), k, val)
+        else:
+            setattr(shape if hasattr(shape, k) else s, k, val)
     return s
 
 
 def _draw(ctx, s, w=600, h=400, depth=False, t=0.0):
-    """One `draw_scene` into a plain framebuffer, with or without a depth
+    """One `draw_scene` of `s`'s copies (its instancing node's, `COPIES`;
+    one copy with none) into a plain framebuffer, with or without a depth
     texture: (RGBA as ints, top row first; the depth, top row first, or None)."""
     from hyperspace.render import Renderer
 
@@ -45,7 +55,7 @@ def _draw(ctx, s, w=600, h=400, depth=False, t=0.0):
     fbo.use()
     ctx.viewport = (0, 0, w, h)
     try:
-        r.draw_scene(s, w, h, t_now=t)
+        r.draw_scene(s, w, h, t_now=t, copies=s.nodes.get(COPIES))
         img = np.frombuffer(fbo.read(components=4), dtype=np.uint8).reshape(h, w, 4)[::-1]
         z = None
         if dep is not None:

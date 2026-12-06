@@ -16,7 +16,7 @@ signal.py and tape.py import nothing from it, nor from the host
 (tests/devices/test_import_walls.py). The lane layout is `Layout`'s — this
 wrapper reads every count from it and pins none (the dance lanes are the port group ``dance``, the pinches and the
 grabs the group ``switches``). The ghost renderer reads the same
-`HandsIO` through ``renderer.ghost.source``: the registry's listener in
+`HandsIO` through ``renderer.hands_source``: the registry's listener in
 app.main hands it over whenever the device list changes.
 """
 

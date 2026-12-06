@@ -9,6 +9,8 @@ from hyperspace import graph as G
 from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
+from hyperspace.view import SHAPE, ShapeState, shape_of
+from support.faces_view import faces_view
 from tools.migration.graphmigrate import wired_wiring
 
 from .media_channels import EIGHT
@@ -71,7 +73,7 @@ def _renderer(ctx, media=None, wires=()):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = media
     # (the rig's words before the wired frame, kept for `_back`;
     # the renderer takes them wired, as the migration writes them)
@@ -81,10 +83,13 @@ def _renderer(ctx, media=None, wires=()):
 
 
 def _shape(**kw):
-    from hyperspace.view import ViewState
 
-    return ViewState(shape=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-                     faces=True, pattern=2, **kw)
+    s = faces_view(mode=2, nodes={SHAPE: ShapeState.at(form=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3],
+                                                         yaw=0.4, pitch=0.25, faces=True)})
+    shape = shape_of(s)
+    for k, v in kw.items():
+        setattr(shape if hasattr(shape, k) else s, k, v)
+    return s
 
 
 def _draw(ctx, r, s, size=(96, 64), views=None, frames=1):

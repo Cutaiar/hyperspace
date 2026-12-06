@@ -40,10 +40,10 @@ def plain(name: str = "PLAIN") -> dict:
     """The shape into the scene into All outputs, the hands laid over: no
     effect, no route, no desk row, no macro."""
     return patch(name, graph={"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}],
-                              "wires": [{"from": "shape", "to": "scene.geometry"},
+                              "wires": [{"from": "shape.1", "to": "scene.geometry"},
                                         {"from": "scene", "to": "output.all.image"},
-                                        {"from": "hands", "to": "hands.layer.hands"},
-                                        {"from": "hands.layer", "to": "output.all.hands"}]})
+                                        {"from": "hands.1", "to": "hands.1.layer.hands"},
+                                        {"from": "hands.1.layer", "to": "output.all.hands"}]})
 
 
 def modulated(name: str = "MODULATED") -> dict:
@@ -53,30 +53,30 @@ def modulated(name: str = "MODULATED") -> dict:
       into All outputs, the pattern onto the faces, the hands laid over;
       acid and palette on;
     - routes: each band lane 0-5 pushes its rotation plane (`BAND_PLANES`,
-      ±0.0625, scaled by `master.gain`) and `pattern.mod.<k>` (0.35); LFO 1
-      pushes `view.speed` (0.25);
+      ±0.0625, scaled by `master.gain`) and `pattern.1.mod.<k>` (0.35); LFO 1
+      pushes `shape.1.speed` (0.25);
     - LFO 1 at depth 1 (`lfo.1.depth`);
-    - two desk rows: knob `cc:0:48` absolute onto `view.bright`, `cc:0:49`
-      onto `view.speed`.
+    - two desk rows: knob `cc:0:48` absolute onto `shape.1.bright`, `cc:0:49`
+      onto `shape.1.speed`.
     """
-    wires = [{"from": "shape", "to": "scene.geometry"},
-             {"from": "scene", "to": "acid.image"},
-             {"from": "acid", "to": "palette.image"},
-             {"from": "palette", "to": "output.all.image"},
-             {"from": "pattern", "to": "shape.faces"},
-             {"from": "hands", "to": "hands.layer.hands"},
-             {"from": "hands.layer", "to": "output.all.hands"}]
-    routes = [{"source": f"lane:{k}", "target": f"rot.rate.{p}", "op": "push",
+    wires = [{"from": "shape.1", "to": "scene.geometry"},
+             {"from": "scene", "to": "acid.1.image"},
+             {"from": "acid.1", "to": "palette.1.image"},
+             {"from": "palette.1", "to": "output.all.image"},
+             {"from": "pattern.1", "to": "shape.1.faces"},
+             {"from": "hands.1", "to": "hands.1.layer.hands"},
+             {"from": "hands.1.layer", "to": "output.all.hands"}]
+    routes = [{"source": f"lane:{k}", "target": f"shape.1.rate.{p}", "op": "push",
                "value": 0.0625 if k % 2 == 0 else -0.0625, "scale": "master.gain"}
               for k, p in enumerate(BAND_PLANES)]
-    routes += [{"source": f"lane:{k}", "target": f"pattern.mod.{k}", "op": "push", "value": 0.35}
+    routes += [{"source": f"lane:{k}", "target": f"pattern.1.mod.{k}", "op": "push", "value": 0.35}
                for k in range(len(BAND_PLANES))]
-    routes.append({"source": "lfo:1", "target": "view.speed", "op": "push", "value": 0.25})
-    desk = [{"source": "cc:0:48", "target": "view.bright", "op": "abs", "feedback": "ring"},
-            {"source": "cc:0:49", "target": "view.speed", "op": "abs", "feedback": "ring"}]
+    routes.append({"source": "lfo:1", "target": "shape.1.speed", "op": "push", "value": 0.25})
+    desk = [{"source": "cc:0:48", "target": "shape.1.bright", "op": "abs", "feedback": "ring"},
+            {"source": "cc:0:49", "target": "shape.1.speed", "op": "abs", "feedback": "ring"}]
     return patch(name, graph={"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}],
                               "wires": wires},
-                 values={"fx.acid.on": True, "fx.palette.on": True, "lfo.1.depth": 1.0},
+                 values={"acid.1.on": True, "palette.1.on": True, "lfo.1.depth": 1.0},
                  routes=routes, desk=desk)
 
 

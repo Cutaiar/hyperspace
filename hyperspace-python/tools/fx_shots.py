@@ -26,7 +26,7 @@ if str(ROOT) not in sys.path:
 
 from hyperspace.fx import FxState
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState
 from tools.migration.graphmigrate import wiring_of
 
 OUT = ROOT / "docs" / "plans" / "assets" / "09-fx"
@@ -38,7 +38,7 @@ HEAVY = {"warp": {"on": True, "amount": 1.1}, "tripcolour": {"on": True, "amount
 
 
 def view() -> ViewState:
-    s = ViewState(shape=10, faces=True, pattern=2, bright=1.3, speed=0.6)
+    s = ViewState(pattern=2, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3, speed=0.6)})
     s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     s.yaw, s.pitch = 0.4, 0.25
     return s
@@ -51,7 +51,7 @@ def shot(ctx, fbo, values: dict, frames: int, scene: bool = True) -> np.ndarray:
         if name in ("on", "mix"):
             setattr(fx, name, v)
         else:
-            fx.values[name].update(v)
+            fx.values[f"{name}.1"].update(v)
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)  # its run as a load lands it
     s = view()
@@ -95,7 +95,7 @@ def main() -> None:
     p = OUT / "off.png"
     Image.fromarray(shot(ctx, fbo, {}, a.frames)).save(p)
     tiles.append(("off", p))
-    for name in FxState().names():
+    for name in sorted(FxState().files):
         if only and name not in only:
             continue
         p = OUT / f"effect-{name}.png"
@@ -108,7 +108,7 @@ def main() -> None:
     # the chain's cost: the heavy trip stack, render drained
     fx = FxState()
     for name, v in HEAVY.items():
-        fx.values[name].update(v)
+        fx.values[f"{name}.1"].update(v)
     for label, st in (("off", FxState()), ("tripping balls", fx)):
         r = Renderer(ctx, fx=st)
         r.wiring = wiring_of(st)  # its run as a load lands it

@@ -32,9 +32,8 @@ def boot(home, show: str | None = None):
     view = ViewState()
     lib = Library(home, period=0.0)
     reg = build_registry(view, control, audio, lib.install, fx=FxState())
-    lib.on_layout("band", control.apply_layout)
+    lib.on_layout("band", control.apply_layout, control.layout_values)
     lib.extra("band", lambda: {"layout": chain.layout()})
-    lib.on_load("band", control.scene_loaded)
     control.library = lib
     clock = tempo.Clock(now=lambda: 0.0)
     tempo.register(reg, clock)
@@ -44,7 +43,7 @@ def boot(home, show: str | None = None):
     sequencer.register(reg, sequencer.Sequencer(), clock)
     # the table before attach, as app.main reads it: the desk's meta controller
     # param (`desk.slew`) is the table's and exists when the show lands
-    table = Bindings.load(bindings_path(home), legacy_midi=None)
+    table = Bindings.load(bindings_path(home))
     routing.register_desk(reg, table)
     lib.attach(reg)
     router = Router(reg, table)
@@ -98,4 +97,30 @@ def have_channels(rig, letters: str) -> None:
     gs = rig.loaded_patch.graph
     spec = gs.spec if gs.spec is not None else G.read_graph({G.FRAME_KEY: G.WIRED_FRAME})
     spec = G.with_channels(spec, letters)
+    gs.land(spec, spec.to_json())
+
+
+def have_instances(rig) -> None:
+    """The loaded patch's graph with an instancing node, `instances.1`,
+    between the shape and the scene (as the tool and the canvas put one),
+    landed (no undo step): the deck then holds its `instances.1.*` params."""
+    from tools.migration import instanceids
+
+    gs = rig.loaded_patch.graph
+    doc = (gs.spec if gs.spec is not None else G.read_graph({G.FRAME_KEY: G.WIRED_FRAME})).to_json()
+    nodes, wires, _ = instanceids.insert(doc.get("nodes") or [], doc.get("wires") or [],
+                                         "shape.1")
+    spec = G.read_graph({**doc, "nodes": nodes, "wires": wires})
+    gs.land(spec, spec.to_json())
+
+
+def have_pattern(rig) -> None:
+    """The loaded patch's graph given the faces pattern node's entry
+    (`pattern.1`) if it lacks one, landed (no undo step): the deck then holds
+    its `pattern.1.*` params."""
+    gs = rig.loaded_patch.graph
+    doc = (gs.spec if gs.spec is not None else G.read_graph({G.FRAME_KEY: G.WIRED_FRAME})).to_json()
+    if not any(e.get("kind") == "pattern" for e in doc.get("nodes", [])):
+        doc = {**doc, "nodes": [*doc.get("nodes", []), {"kind": "pattern"}]}
+    spec = G.read_graph(doc)
     gs.land(spec, spec.to_json())

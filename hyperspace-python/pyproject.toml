@@ -51,6 +51,7 @@ dependencies = [
     "cyndilib>=0.1.3",
     # camera enumeration by name (AVFoundation device list)
     "pyobjc-framework-avfoundation ; sys_platform == 'darwin'",
+    "setproctitle>=1.3.8",
 ]
 
 [dependency-groups]
@@ -137,7 +138,7 @@ target-version = "py312"
 extend-exclude = ["vendor/", "docs/plans/assets/"]
 
 [project.scripts]
-hyperspace = "hyperspace.app:main"
+hyperspace = "hyperspace.app:run"
 
 [tool.pyright]
 # The ratchet's settings (tools/type_ratchet.py, ENGINEERING): the app only,

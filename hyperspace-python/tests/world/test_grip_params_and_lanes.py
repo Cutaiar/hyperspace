@@ -16,6 +16,7 @@ from hyperspace.params import Registry, part_of
 from hyperspace.routing import Bindings
 from hyperspace.routing import Router as RealRouter
 from hyperspace.routing_sources import ROW_SCHEMES
+from hyperspace.view import SHAPE
 from world._2 import Router, frame, palm, rigged
 
 
@@ -58,8 +59,8 @@ def test_the_clutches_default_to_the_grabs_and_follow_the_hand():
 def test_the_host_sets_the_grip_onto_the_world_before_its_frame():
     w = W.World.default()
     st = R.GripState(on=True)
-    h = NS(world=w, reg=NS(grip=st), view=NS(zoom=1.0, pan=[0.0, 0.0]),
-           router=Router(np.array([1.0, 0.0])), renderer=NS(ghost=None))
+    h = NS(world=w, reg=NS(grip=st), view=NS(nodes={SHAPE: NS(zoom=1.0, pan=[0.0, 0.0])}),
+           router=Router(np.array([1.0, 0.0])), renderer=NS(hands_source=None))
     app._step_world(h, 1 / 60)
     assert w.joints["shape"].closed and not w.joints["shape"].shaping
     assert w.bodies["shape"].boxed

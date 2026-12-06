@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/13",
+ "schema": "hyperspace.loadable/22",
  "name": "kinetic-looking-glass",
  "note": "Step in front of the webcam. You are the backdrop, folded into a kaleidoscope, and you are on every face of the tesseract. Right hand height counts the mirrors, rolling it swirls them, two hands apart zooms in. Raise the left hand and you turn to neon line art.",
  "graph": {
@@ -8,139 +8,149 @@
    {
     "kind": "hands",
     "laid": "over"
+   },
+   {
+    "kind": "composite"
+   },
+   {
+    "kind": "camera"
    }
   ],
   "wires": [
    {
-    "from": "shape",
+    "from": "camera.1",
+    "to": "scene.camera"
+   },
+   {
+    "from": "shape.1",
     "to": "scene.geometry"
    },
    {
     "from": "channel.a",
-    "to": "shape.faces"
+    "to": "shape.1.faces"
    },
    {
     "from": "channel.a",
-    "to": "edges.image"
+    "to": "edges.1.image"
    },
    {
-    "from": "edges",
-    "to": "kaleido.image"
+    "from": "edges.1",
+    "to": "kaleido.1.image"
    },
    {
-    "from": "kaleido",
-    "to": "backdrop.image"
+    "from": "kaleido.1",
+    "to": "composite.1.under"
    },
    {
     "from": "scene",
-    "to": "backdrop.scene"
+    "to": "composite.1.over"
    },
    {
-    "from": "backdrop",
+    "from": "composite.1",
     "to": "output.all.image"
    },
    {
-    "from": "hands",
-    "to": "hands.layer.hands"
+    "from": "hands.1",
+    "to": "hands.1.layer.hands"
    },
    {
-    "from": "hands.layer",
+    "from": "hands.1.layer",
     "to": "output.all.hands"
    },
    {
-    "from": "hands.layer",
+    "from": "hands.1.layer",
     "to": "output.all.guide"
    }
   ]
  },
  "values": {
-  "ghost.on": true,
-  "ghost.alpha": 0.35,
-  "view.shape": 3,
-  "view.faces": true,
-  "view.points": false,
-  "view.speed": 0.2,
-  "camera.zoom": 0.9,
-  "fx.face_map": 0,
-  "backdrop.alpha": 1.0,
-  "fx.edges.on": true,
-  "fx.edges.mix": 0.0,
-  "fx.edges.threshold": 0.12,
-  "fx.edges.glow": 1.5,
-  "fx.edges.colour": 2,
-  "fx.kaleido.on": true,
-  "fx.kaleido.segments": 6,
-  "fx.kaleido.zoom": 1.0
+  "hands.1.on": true,
+  "hands.1.alpha": 0.35,
+  "shape.1.form": 3,
+  "shape.1.faces": true,
+  "shape.1.points": false,
+  "shape.1.speed": 0.2,
+  "shape.1.scale": 0.9,
+  "shape.1.face_map": 0,
+  "composite.1.under_alpha": 1.0,
+  "edges.1.on": true,
+  "edges.1.mix": 0.0,
+  "edges.1.threshold": 0.12,
+  "edges.1.glow": 1.5,
+  "edges.1.colour": 2,
+  "kaleido.1.on": true,
+  "kaleido.1.segments": 6,
+  "kaleido.1.zoom": 1.0
  },
  "routes": [
   {
    "source": "hand:right.y",
-   "target": "fx.kaleido.segments",
+   "target": "kaleido.1.segments",
    "op": "position",
    "value": 1.0
   },
   {
    "source": "hand:right.roll",
-   "target": "fx.kaleido.swirl",
+   "target": "kaleido.1.swirl",
    "op": "push",
    "value": 1.0
   },
   {
    "source": "hands:gap",
-   "target": "fx.kaleido.zoom",
+   "target": "kaleido.1.zoom",
    "op": "push",
    "value": 0.4
   },
   {
    "source": "hand:left.y",
-   "target": "fx.edges.mix",
+   "target": "edges.1.mix",
    "op": "position",
    "value": 0.85
   },
   {
    "source": "hand:left.roll",
-   "target": "view.depth4",
+   "target": "shape.1.depth4",
    "op": "push",
    "value": 0.5
   },
   {
    "source": "lane:0",
-   "target": "rot.rate.ZW",
+   "target": "shape.1.rate.ZW",
    "op": "push",
    "value": 0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:1",
-   "target": "rot.rate.XW",
+   "target": "shape.1.rate.XW",
    "op": "push",
    "value": 0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:2",
-   "target": "rot.rate.YW",
+   "target": "shape.1.rate.YW",
    "op": "push",
    "value": -0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:3",
-   "target": "rot.rate.XY",
+   "target": "shape.1.rate.XY",
    "op": "push",
    "value": -0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:4",
-   "target": "rot.rate.XZ",
+   "target": "shape.1.rate.XZ",
    "op": "push",
    "value": 0.0625,
    "scale": "master.gain"
   },
   {
    "source": "lane:5",
-   "target": "rot.rate.YZ",
+   "target": "shape.1.rate.YZ",
    "op": "push",
    "value": -0.0625,
    "scale": "master.gain"
@@ -148,7 +158,6 @@
  ],
  "macros": {},
  "units": {
-  "camera.pan": "world",
   "fx.depth": "taper"
  },
  "media": {

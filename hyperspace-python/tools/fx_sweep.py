@@ -61,7 +61,7 @@ def render(ctx, saved=None):
     shots = {}
     for name in FILES:
         st = FxState()
-        spec = st.specs[name]
+        spec = st.files[name]
         looks = combos(spec)
         if saved is not None:
             looks = [dict(ast.literal_eval(k.split("|")[1]))
@@ -69,13 +69,13 @@ def render(ctx, saved=None):
                                             if k.split("|")[0] == name)]
         for ci, c in enumerate(looks):
             st2 = FxState()
-            st2.values[name].update(on=True, mix=1.0, **c)
+            st2.values[f"{name}.1"].update(on=True, mix=1.0, **c)
             chain = FxChain(ctx, st2)
             src = ctx.texture((W, H), 4, pic.tobytes())
             aux = ctx.texture((W, H), 4, auxp.tobytes())
             out = ctx.framebuffer(color_attachments=[ctx.texture((W, H), 4)])
             for t in TIMES:
-                chain.run_one(name, src, out, t, opaque=1, aux=aux)
+                chain.run_one(f"{name}.1", src, out, t, opaque=1, aux=aux)
                 assert not chain.errors, chain.errors
                 shots[f"{name}|{sorted(c.items())}|{t}"] = np.frombuffer(out.read(components=4), np.uint8).copy()
             for o in (src, aux, out):

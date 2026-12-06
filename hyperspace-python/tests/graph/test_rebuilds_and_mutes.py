@@ -16,6 +16,7 @@ from hyperspace import graph as G
 from hyperspace import graphview
 from hyperspace.outputs import Switches, View
 from hyperspace.view import ResizeState
+from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
 from ._2 import _end, _names, _run_of, _view
@@ -23,7 +24,7 @@ from ._2 import _end, _names, _run_of, _view
 S = Switches
 RED, GREEN, BLUE, WHITE = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)
 RESIZE = {"kind": "resize"}
-CHANNEL_OUT = [("channel.a", "resize.image"), ("resize", "output.2.image")]
+CHANNEL_OUT = [("channel.a", "resize.1.image"), ("resize.1", "output.2.image")]
 
 
 def test_the_graph_key_is_the_window_count_and_nothing_else():
@@ -44,13 +45,13 @@ def _wired_renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = media
     st = r.fx.state
     if instances:
         st.set_instances(instances)
     for name, v in (values or {}).items():
-        st.values[name].update(v)
+        st.values[name if "." in name else f"{name}.1"].update(v)
     spec = G.read_graph(wired(*pairs, *FACTORY_FRAME, nodes=nodes), effects=set(st.specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
@@ -129,9 +130,9 @@ def test_a_mute_toggle_or_value_reuses_the_graph_and_a_new_wiring_rebuilds_it(ct
     home = boot(tmp_path)
     home.loaded_patch.graph.attach(r)
     edit = graphview.Edit(graph=home.loaded_patch.graph, render=first)
-    assert edit.wire("rout:hands.layer", "rin:output.2/hands") is None
+    assert edit.wire("rout:hands.1.layer", "rin:output.2/hands") is None
     run(ctx, r, views(ctx, S(), S()), frames=1)
-    assert r._graph is not first and G.Wire("hands.layer", "output.2.hands") in r.wiring.wires
+    assert r._graph is not first and G.Wire("hands.1.layer", "output.2.hands") in r.wiring.wires
     again = r._graph
     run(ctx, r, views(ctx, S(), S()), frames=1)
     assert r._graph is again
@@ -147,13 +148,13 @@ def test_a_mute_toggle_or_value_reuses_the_graph_and_a_new_wiring_rebuilds_it(ct
         return g
 
     r._graph_for = spy
-    s = _faces(resize={"resize": ResizeState(size=2)})
+    s = _faces(nodes={"resize.1": ResizeState(size=2)})
     size = (64, 64)
     vs = [View(Switches(), size, target=_fbo(ctx, *size)) for _ in range(2)]
     outs = []
     for k in range(5):
         if k == 4:
-            s.resize["resize"].crop_w = 0.5
+            s.nodes["resize.1"].crop_w = 0.5
         r.draw_outputs(s, *size, 1.0, vs, t_now=2.0 + k / 60)
         assert ctx.error == "GL_NO_ERROR"
         outs.append([_px(v.target) for v in vs][1])
@@ -165,28 +166,28 @@ def test_a_mute_toggle_or_value_reuses_the_graph_and_a_new_wiring_rebuilds_it(ct
     # graph object, and a rewire builds another. A wiring that says no run
     # has the empty one, whatever is switched on
     r = rig(ctx)
-    r.wiring = wired_wiring(G.read_graph({"wires": [{"from": "frame", "to": "acid.image"},
-                                       {"from": "acid", "to": "warp.image"},
-                                       {"from": "warp", "to": "fx.image"}]}).wiring())
+    r.wiring = wired_wiring(O.read({"wires": [{"from": "frame", "to": "acid.1.image"},
+                                       {"from": "acid.1", "to": "warp.1.image"},
+                                       {"from": "warp.1", "to": "fx.image"}]}).wiring())
     vs = views(ctx, S())
     run(ctx, r, vs, frames=1)
     g = r._graph
     assert set(g.effects) == set(r.fx.state.specs) and len(g.effects) >= 12
-    assert _run_of(g, _end(g)) == ["acid", "warp"] == list(g.run)
-    r.fx.state.values["acid"]["on"] = True
+    assert _run_of(g, _end(g)) == ["acid.1", "warp.1"] == list(g.run)
+    r.fx.state.values["acid.1"]["on"] = True
     run(ctx, r, vs, frames=1)
     assert r._graph is g
-    r.wiring = wired_wiring(G.read_graph({"wires": [{"from": "frame", "to": "warp.image"},
-                                       {"from": "warp", "to": "fx.image"}]}).wiring())
+    r.wiring = wired_wiring(O.read({"wires": [{"from": "frame", "to": "warp.1.image"},
+                                       {"from": "warp.1", "to": "fx.image"}]}).wiring())
     run(ctx, r, vs, frames=1)
-    assert r._graph is not g and _run_of(r._graph, _end(r._graph)) == ["warp"]
+    assert r._graph is not g and _run_of(r._graph, _end(r._graph)) == ["warp.1"]
     # no run said: the empty run, whatever is on
     r = rig(ctx)
     r.wiring = wired_wiring(G.Wiring())
     run(ctx, r, vs, frames=1)
     g = r._graph
     assert _run_of(g, _end(g)) == [] and g.run == ()
-    r.fx.state.values["acid"]["on"] = True
+    r.fx.state.values["acid.1"]["on"] = True
     run(ctx, r, vs, frames=1)
     assert r._graph is g and _run_of(g, _end(g)) == [] and not r.stats["fx_on"]
 
@@ -205,26 +206,26 @@ def test_a_hands_mute_strips_only_the_chain_that_window_alone_reads():
     records (or any reader outside the window's chain) keeps its hands, so
     one window's mute never reaches another's picture."""
     g = graph([Shows(through=True), Shows(scene=False, through=True)], look="trail",
-              effects=("fade", "trail"))
-    assert _names(g) == ["pattern", "shape", "hands", "scene", "scene(cover)", "hands.layer",
-                         "delay", "trail", "matte", "cut", "cut.2", "composite.3", "composite",
-                         "shown(composite)", "composite.2", "shown(composite.2)", "fade",
-                         "fade(key)", "resize", "delay(write)", "output.1", "output.2"]
+              effects=("fade.1", "trail.1"))
+    assert _names(g) == ["pattern.1", "shape.1", "hands.1", "scene", "scene(cover)", "hands.1.layer",
+                         "delay.1", "trail.1", "matte.1", "cut.1", "cut.2", "composite.3", "composite.1",
+                         "shown(composite.1)", "composite.2", "shown(composite.2)", "fade.1",
+                         "fade.1(key)", "resize.1", "delay.1(write)", "output.1", "output.2"]
     assert g.nodes["composite.3"].inputs == {"under": g.nodes["scene"],
                                              "over": g.nodes["cut.2"], "depth": None}
-    assert g.nodes["composite"].inputs == {"under": g.nodes["composite.3"],
-                                           "over": g.nodes["hands.layer"], "depth": None}
-    assert g.nodes["composite.2"].inputs == {"under": None, "over": g.nodes["hands.layer"],
+    assert g.nodes["composite.1"].inputs == {"under": g.nodes["composite.3"],
+                                           "over": g.nodes["hands.1.layer"], "depth": None}
+    assert g.nodes["composite.2"].inputs == {"under": None, "over": g.nodes["hands.1.layer"],
                                              "depth": None}
     assert g.nodes["composite.2"].blend == "over"
-    assert g.nodes["composite"].mute_hands == (0,)
+    assert g.nodes["composite.1"].mute_hands == (0,)
     assert g.nodes["composite.2"].mute_hands == (1,)
     # each output's image port is its end; through, the hands go before the
     # effects, so no layer over
     o1, o2 = g.nodes["output.1"], g.nodes["output.2"]
-    assert o1.inputs["image"] is g.nodes["shown(composite)"] and o1.inputs["hands"] is None
+    assert o1.inputs["image"] is g.nodes["shown(composite.1)"] and o1.inputs["hands"] is None
     assert o2.inputs["image"] is g.nodes["shown(composite.2)"] and o2.inputs["hands"] is None
-    assert o1.inputs["readout"] is o2.inputs["readout"] is g.nodes["hands.layer"]
+    assert o1.inputs["readout"] is o2.inputs["readout"] is g.nodes["hands.1.layer"]
     # an output wired to show no hands: nothing wired to its ports (the layer
     # is All outputs' still, and a window wired to nothing shows its ground)
     g = graph([Shows(hands=False)])
@@ -237,25 +238,25 @@ def test_a_hands_mute_strips_only_the_chain_that_window_alone_reads():
     assert _names(g) == ["output.1"]
 
     d = [{"kind": "composite"}, {"kind": "delay"}]
-    shared = frame_wired(("shape", "scene.geometry"), ("composite", "delay.image"),
-                   ("scene", "composite.under"), ("hands.layer", "composite.over"),
-                   ("composite", "output.2.image"),
-                   ("delay", "output.all.image"), nodes=d)
+    shared = frame_wired(("shape.1", "scene.geometry"), ("composite.1", "delay.1.image"),
+                   ("scene", "composite.1.under"), ("hands.1.layer", "composite.1.over"),
+                   ("composite.1", "output.2.image"),
+                   ("delay.1", "output.all.image"), nodes=d)
     g = G.build_graph(frame_views(2), G.read_graph(shared).wiring())
-    assert g.nodes["composite"].mute_hands == ()
-    alone = frame_wired(("shape", "scene.geometry"), ("scene", "delay.image"),
-                  ("scene", "composite.under"), ("hands.layer", "composite.over"),
-                  ("composite", "output.2.image"),
-                  ("delay", "output.all.image"), nodes=d)
+    assert g.nodes["composite.1"].mute_hands == ()
+    alone = frame_wired(("shape.1", "scene.geometry"), ("scene", "delay.1.image"),
+                  ("scene", "composite.1.under"), ("hands.1.layer", "composite.1.over"),
+                  ("composite.1", "output.2.image"),
+                  ("delay.1", "output.all.image"), nodes=d)
     g = G.build_graph(frame_views(2), G.read_graph(alone).wiring())
-    assert g.nodes["composite"].mute_hands == (1,)
+    assert g.nodes["composite.1"].mute_hands == (1,)
 
     # a hands layer laid over the scene into one output, keyed: the mute still reaches
-    wires = (("hands", "hands.layer.hands"), ("shape", "scene.geometry"),
-             ("scene", "composite.under"), ("hands.layer", "composite.over"),
-             ("composite", "output.1.image"))
+    wires = (("hands.1", "hands.1.layer.hands"), ("shape.1", "scene.geometry"),
+             ("scene", "composite.1.under"), ("hands.1.layer", "composite.1.over"),
+             ("composite.1", "output.1.image"))
     nodes = [{"kind": "composite"}, {"kind": "layer"}]
-    for keys in (None, ["composite"], ["hands.layer"], ["composite", "hands.layer"]):
+    for keys in (None, ["composite.1"], ["hands.1.layer"], ["composite.1", "hands.1.layer"]):
         spec = G.read_graph(_section(keys, wires, nodes))
         g = G.build_graph([View(Switches(), (64, 48))], spec.wiring())
         (comp,) = [n for n in g.order if isinstance(n, G.Composite)]

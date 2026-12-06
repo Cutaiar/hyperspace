@@ -10,6 +10,7 @@ import colorsys
 
 import numpy as np
 import pytest
+from support.faces_view import faces_view
 from support.ghost import hand_mask, tracker
 from support.graph_faces import _faces, _fbo, _px
 from support.outputs import (
@@ -29,6 +30,7 @@ from hyperspace import graph as G
 from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches, View
+from hyperspace.view import SHAPE, ShapeState, shape_of
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -42,8 +44,8 @@ def wired(*pairs, nodes=("colour", "read")):
             "wires": [{"from": a, "to": b} for a, b in pairs]}
 
 
-READ = wired(("colour", "delay.image"), ("delay", "read.stack"), ("read", "output.1.image"),
-             ("delay", "output.2.image"))
+READ = wired(("colour.1", "delay.1.image"), ("delay.1", "read.1.stack"), ("read.1", "output.1.image"),
+             ("delay.1", "output.2.image"))
 
 
 def _spec(section):
@@ -55,20 +57,20 @@ def _rig(ctx, section, depth=4, frames=1, values=None):
     from hyperspace.view import DelayState
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     spec = _spec(section)
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
-    r.fx.state.values["colour"].update({"on": True, "saturation": 1.0, "value": 1.0})
+    r.fx.state.values["colour.1"].update({"on": True, "saturation": 1.0, "value": 1.0})
     for name, v in (values or {}).items():
-        r.fx.state.values[name].update({"on": True, **v})
+        r.fx.state.values[name if "." in name else f"{name}.1"].update({"on": True, **v})
     s = _faces()
-    s.delay["delay"] = DelayState(depth=depth, frames=frames)
+    s.nodes["delay.1"] = DelayState(depth=depth, frames=frames)
     return r, s
 
 
 def _draw(ctx, r, s, hue, t):
-    r.fx.state.values["colour"]["hue"] = hue
+    r.fx.state.values["colour.1"]["hue"] = hue
     vs = [View(Switches(), (32, 24), target=_fbo(ctx, 32, 24)) for _ in range(2)]
     r.draw_outputs(s, 32, 24, 1.0, vs, t_now=t)
     assert ctx.error == "GL_NO_ERROR"
@@ -95,13 +97,13 @@ def test_read_shows_the_frame_at_frames_back_and_nothing_with_no_delay(ctx):
 
     # a reader with no delay wired shows nothing
     section = {"frame": "wired", "nodes": [{"kind": "effect", "file": "read"}],
-               "wires": [{"from": "read", "to": "output.1.image"}]}
+               "wires": [{"from": "read.1", "to": "output.1.image"}]}
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.wiring = _spec(section).wiring()
-    r.fx.state.values["read"]["on"] = True
+    r.fx.state.values["read.1"]["on"] = True
     v = View(Switches(), (32, 24), target=_fbo(ctx, 32, 24))
     r.draw_outputs(_faces(), 32, 24, 1.0, [v], t_now=1.0)
     assert ctx.error == "GL_NO_ERROR"
@@ -122,7 +124,7 @@ def test_the_echoes_carry_on_with_the_scene_off_everywhere(ctx):
     (kept_on, held_on), (kept_off, held_off) = history(on), history(off)
     assert kept_off and kept_on == kept_off
     assert np.array_equal(held_on, held_off)
-    assert on.fx.state.phase == off.fx.state.phase and off.fx.state.phase["warp"] > 0
+    assert on.fx.state.phase == off.fx.state.phase and off.fx.state.phase["warp.1"] > 0
     # the scene back on: the same frame as the renderer that never switched it off
     a = run(ctx, on, views(ctx, S()), frames=1, t0=3.0)[0]
     b = run(ctx, off, views(ctx, S()), frames=1, t0=3.0)[0]
@@ -139,7 +141,7 @@ def test_a_delay_is_turned_once_a_frame_whatever_the_switches(ctx):
                   (S(scene=False), S(scene=False, hands=False)), (S(), S()),
                   (S(), Thru(), Thru(scene=False)),
                   (Thru(scene=False),)):
-        for effects in ((), ("warp",)):
+        for effects in ((), ("warp.1",)):
             r = rig(ctx, effects=effects, echoes=True)
             vs = wviews(ctx, r, *combo)
             run(ctx, r, vs, frames=frames)
@@ -156,10 +158,10 @@ def test_a_load_gives_back_a_stacks_room(ctx):
     r, s = _rig(ctx, READ, depth=16, values={"read": {"at": 0.0}})
     for i, h in enumerate(HUES):
         _draw(ctx, r, s, h, t=1.0 + i / 60)
-    st = r.delay_stack("delay")
+    st = r.delay_stack("delay.1")
     assert st.depth == 16
     r.reset_delays()
-    s.delay["delay"].depth = 2
+    s.nodes["delay.1"].depth = 2
     for i, h in enumerate(HUES):
         _draw(ctx, r, s, h, t=2.0 + i / 60)
     assert st.depth == 2
@@ -179,13 +181,13 @@ def test_a_depth_driven_down_keeps_what_the_stack_holds(ctx):
     r, s = _rig(ctx, READ, depth=4, values={"read": {"at": 3.0}})
     for i, h in enumerate(HUES[:5]):
         _draw(ctx, r, s, h, t=1.0 + i / 60)
-    st = r.delay_stack("delay")
+    st = r.delay_stack("delay.1")
     tex = st.tex
-    s.delay["delay"].depth = 2
+    s.nodes["delay.1"].depth = 2
     got = _draw(ctx, r, s, HUES[5], t=1.0 + 5 / 60)
     assert st.tex is tex and len(st.entries) == 4
     np.testing.assert_allclose(got[0], _hue_rgb(HUES[3]), atol=2)     # at 3 → its 2nd newest
-    s.delay["delay"].depth = 8
+    s.nodes["delay.1"].depth = 8
     _draw(ctx, r, s, HUES[0], t=1.0 + 6 / 60)
     assert st.tex is not tex and len(st.entries) == 1
 
@@ -199,7 +201,7 @@ def test_a_depth_past_the_budget_keeps_what_fits_and_never_blanks(ctx, monkeypat
     monkeypatch.setattr(stack, "BUDGET", stack.frame_bytes((32, 24)) * 3)   # room for 3
     r, s = _rig(ctx, READ, depth=8, values={"read": {"at": 0.0}})
     got = [_draw(ctx, r, s, h, t=1.0 + i / 60) for i, h in enumerate(HUES)]
-    st = r.delay_stack("delay")
+    st = r.delay_stack("delay.1")
     assert st.tex is not None and st.depth == 3
     np.testing.assert_allclose(got[-1][0], _hue_rgb(HUES[-2]), atol=2)   # still showing
     assert "keeps 3 of 8" in st.error
@@ -232,26 +234,28 @@ def _dim_renderer(ctx, *, hands=True):
     )
 
     fx = FxState()
-    fx.values["warp"]["on"] = False
+    fx.values["warp.1"]["on"] = False
     r = Renderer(ctx, fx=fx)
     r.wiring = wired_wiring(wiring_of(fx))
     r.bg_alpha = 1.0
-    r.ghost.state.on, r.ghost.state.alpha = hands, 1.0
-    r.ghost.source = _hands() if hands else None
+    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = hands, 1.0
+    r.hands_source = _hands() if hands else None
     return r, wiring_for(state_values(fx), specs_of(fx), wired=False)
 
 
 def _dim_frames(ctx, r, dim, frames=8, t0=2.0, spin=0.05):
     """RGBA (as ints) after `frames` frames at 30 fps with the master at `dim`."""
-    from hyperspace.view import DelayState, ViewState
+    from hyperspace.view import DelayState
 
     w, h = 480, 320
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4)])
     r.dim = dim
-    s = ViewState(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                  faces=True, pattern=2, delay={"delay": DelayState(depth=ECHOES)})
+    s = faces_view(mode=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
+                                                         yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+                                                         faces=True),
+                                    "delay.1": DelayState(depth=ECHOES)})
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape_of(s).ang = [a + spin for a in shape_of(s).ang]
         fbo.use()
         ctx.viewport = (0, 0, w, h)
         r.draw(s, w, h, t_now=t0 + k / 30)
@@ -278,7 +282,7 @@ def test_the_history_never_holds_the_dim(ctx):
         out = _dim_frames(ctx, r, dim)
         kept, atlas = history(r)
         assert kept
-        scene = np.frombuffer(r.scene.tex.read(), dtype=np.uint8).copy()
+        scene = np.frombuffer(r.scene_pass_of("scene").target.tex.read(), dtype=np.uint8).copy()
         return out, atlas.copy(), scene
 
     _, held, _ = go(1.0, True)
@@ -299,12 +303,12 @@ def test_the_history_never_holds_the_dim(ctx):
 def test_the_slit_scan_example_shows_two_moments_across_the_frame(ctx):
     """A Line field on Read's At (a time displace, no node of its own):
     the left and the right of the frame show different frames."""
-    section = wired(("colour", "delay.image"), ("delay", "read.stack"),
-                    ("read", "output.1.image"), nodes=("colour", "read", "line"))
-    section["wires"].append({"from": "line", "to": "read.at", "depth": 3.0})
+    section = wired(("colour.1", "delay.1.image"), ("delay.1", "read.1.stack"),
+                    ("read.1", "output.1.image"), nodes=("colour", "read", "line"))
+    section["wires"].append({"from": "line.1", "to": "read.1.at", "depth": 3.0})
     r, s = _rig(ctx, section, depth=8, values={"read": {"at": 2.0}, "line": {}})
     for i, h in enumerate(HUES):
-        r.fx.state.values["colour"]["hue"] = h
+        r.fx.state.values["colour.1"]["hue"] = h
         v = View(Switches(), (64, 24), target=_fbo(ctx, 64, 24))
         r.draw_outputs(s, 64, 24, 1.0, [v], t_now=1.0 + i / 60)
     px = _px(v.target)
@@ -324,8 +328,8 @@ def test_the_stack_keeps_the_pictures_the_delay_takes_at_its_rate(ctx):
 
 @pytest.mark.slow
 def test_trail_lays_the_kept_frames_by_age_and_over_shows_the_newest(ctx):
-    section = wired(("colour", "delay.image"), ("delay", "trail.stack"),
-                    ("trail", "output.1.image"), nodes=("colour", "trail"))
+    section = wired(("colour.1", "delay.1.image"), ("delay.1", "trail.1.stack"),
+                    ("trail.1", "output.1.image"), nodes=("colour", "trail"))
     # added: one colour throughout, three frames of it, summed
     r, s = _rig(ctx, section, depth=3, values={"trail": {"level": 1.0, "fade": 10.0, "lay": 1}})
     for i in range(5):
@@ -342,17 +346,17 @@ def test_trail_lays_the_kept_frames_by_age_and_over_shows_the_newest(ctx):
 def test_trail_over_takes_a_keyed_scenes_clear_black_as_clear(ctx):
     """Keyed black recorded into a stack stays see-through even in an opaque
     window, so Trail's over does not cover older copies with it."""
-    section = wired(("colour", "delay.image"), ("delay", "trail.stack"),
-                    ("trail", "output.1.image"), nodes=("colour", "trail"))
-    section["keys"] = ["colour"]
+    section = wired(("colour.1", "delay.1.image"), ("delay.1", "trail.1.stack"),
+                    ("trail.1", "output.1.image"), nodes=("colour", "trail"))
+    section["keys"] = ["colour.1"]
     r, s = _rig(ctx, section, depth=3, values={"trail": {"level": 1.0, "fade": 10.0, "lay": 0}})
     from hyperspace.view import KeyState
 
-    s.keys["colour"] = KeyState(level=0.5, soft=0.0)
+    s.nodes["colour.key"] = KeyState(level=0.5, soft=0.0)
     r.bg_alpha = 1.0
     seq = [0.0, 0.0, 0.0]                         # red, then black (value 0) on top
     for i, hue in enumerate(seq):
-        r.fx.state.values["colour"]["value"] = 1.0 if i == 0 else 0.0
+        r.fx.state.values["colour.1"]["value"] = 1.0 if i == 0 else 0.0
         got = _draw(ctx, r, s, hue, t=1.0 + i / 60)
     got = _draw(ctx, r, s, 0.0, t=1.0 + 3 / 60)
     assert got[0][0] > 200, got[0]                # the red copy shows through clear black
@@ -365,12 +369,12 @@ def test_two_pipelines_show_the_same_echoes(ctx):
     delay's write), so away from the hands the two scenes are the same
     picture."""
     S = O.Switches
-    r = rig(ctx, effects=("warp",), echoes=True)
+    r = rig(ctx, effects=("warp.1",), echoes=True)
     over, through, alone = run(ctx, r, wviews(ctx, r, S(), Thru(), Thru(scene=False)),
                                frames=8)
     assert len(history(r)[0]) == 7          # (8 frames: the 7 before this one's write)
     far = ~hand_mask(ctx, _src()) & ~(alone[..., :3].max(axis=2) > 0)
     assert np.abs(through[far] - over[far]).mean() < 0.5
-    bare = run(ctx, rig(ctx, effects=("warp",), echoes=True, hands=False), views(ctx, S()),
+    bare = run(ctx, rig(ctx, effects=("warp.1",), echoes=True, hands=False), views(ctx, S()),
                frames=8)[0]
     assert np.array_equal(over[far], bare[far])

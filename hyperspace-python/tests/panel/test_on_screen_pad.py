@@ -30,13 +30,13 @@ def _layout_rig(model=JOYCON, table_rows=()):
     """A real router and table over a few pad rows, and a pad of `model`."""
     reg, state, _ = totem_rig()
     table = routing.Bindings([
-        routing.Binding("pad:S", "view.faces", "toggle"),
-        routing.Binding("pad:LB", "view.shape", "step", -1.0),
-        routing.Binding("pad:RB", "view.shape", "step", 1.0),
+        routing.Binding("pad:S", "shape.1.faces", "toggle"),
+        routing.Binding("pad:LB", "shape.1.form", "step", -1.0),
+        routing.Binding("pad:RB", "shape.1.form", "step", 1.0),
         routing.Binding("pad:VIEW", "tempo.tap", "fire"),
-        routing.Binding("pad:LSTICK", "view.points", "toggle"),
-        routing.Binding("pad:LP", "view.lines", "toggle"),
-        routing.Binding("pad:MENU", "view.lines", "toggle"),
+        routing.Binding("pad:LSTICK", "shape.1.points", "toggle"),
+        routing.Binding("pad:LP", "shape.1.lines", "toggle"),
+        routing.Binding("pad:MENU", "shape.1.lines", "toggle"),
         *table_rows,
     ])
     router = routing.Router(reg, table)
@@ -48,7 +48,7 @@ def _layout_rig(model=JOYCON, table_rows=()):
 
 def _stick_rig(model=JOYCON):
     """A route on the stick, a stick pushed right, the real router and device."""
-    reg, _, router, pad = _layout_rig(model, [routing.Binding("axis:0", "camera.pan.x", "push")])
+    reg, _, router, pad = _layout_rig(model, [routing.Binding("axis:0", "shape.1.position.x", "push")])
     pad.axis = lambda i: 1.0 if i == gamepad.AX_LX else 0.0
     pad.lanes = lambda: [1.0, 0.5, 0.5, 0.5, 0.0, 0.0]
     dev = PadDevice("joy", {}, Context(reg=reg), io=pad)
@@ -72,8 +72,8 @@ def test_the_pad_lights_each_rows_control_and_stops_at_once_when_disabled(rig): 
     assert gamepad.control_in(edge, "touch:pinch").kind == "touchpad"
     assert gamepad.control_in(edge, "motion:shake").kind == "tilt"
     assert gamepad.control_in(edge, "pad:S").glyph == "✕"
-    said = NS(of=lambda *s: [Binding("touch:x", "fx.zoomblur.cx", "position"),
-                             Binding("motion:roll", "rot.phase.XY", "push", 0.25)])
+    said = NS(of=lambda *s: [Binding("touch:x", "zoomblur.1.cx", "position"),
+                             Binding("motion:roll", "shape.1.phase.XY", "push", 0.25)])
     assert set(ui_pad.rows(said)) == {"pad:TOUCH", "motion:roll"}
     # a disabled row stops lighting
     row = next(b for b in table.bindings if b.source == "pad:S")
@@ -83,7 +83,7 @@ def test_the_pad_lights_each_rows_control_and_stops_at_once_when_disabled(rig): 
     row.enabled = True
     # rows edited in place — disabled, re-pointed — show on the next read, from the serial
     assert not [r for r in table.of("pad") if r.source in ("pad:RFN", "pad:LFN")]
-    b = table.add(Binding("pad:RFN", "camera.zoom", "push", 0.5))
+    b = table.add(Binding("pad:RFN", "shape.1.scale", "push", 0.5))
     assert ui_pad._says_of(rig.panel, table)("pad:RFN")[1] is b
     assert ui_pad.rows_cached(rig.panel, table)["pad:RFN"] is b
     table.enable(b, False)
@@ -108,9 +108,9 @@ def test_a_free_control_shows_the_apps_built_in_job_in_grey(rig):  # noqa: F811
     lx = next(c for c in gamepad.LAYOUT if c.source == "axis:LX")
     assert ui_pad.rows(table).get("axis:LX") is None
     assert ui_pad.says(panel, lx, None) == ui_pad.built_in(panel, "axis:LX") == "Orbit yaw"
-    table.add(Binding("axis:LX", "view.bright", "push", 0.5))
+    table.add(Binding("axis:LX", "shape.1.bright", "push", 0.5))
     b = ui_pad.rows(table)["axis:LX"]
-    assert ui_pad.says(panel, lx, b) == panel.reg["view.bright"].label
+    assert ui_pad.says(panel, lx, b) == panel.reg["shape.1.bright"].label
     table.remove(b)
 
     # a Joy-Con's stick with the totem off says what it does, and shows no dial
@@ -125,7 +125,7 @@ def test_a_free_control_shows_the_apps_built_in_job_in_grey(rig):  # noqa: F811
     assert ui_pad._free_words(jc, "axis:LX") == ui_pad.built_in(jc, "axis:LX")
     c = gamepad.Control("axis:LX", "stick", "LX", 0, 0, 1, 1)
     assert ui_pad._sectors(jc, pad, c) is None
-    route = routing.Binding("axis:LX", "camera.pan.x", "push")
+    route = routing.Binding("axis:LX", "shape.1.position.x", "push")
     words = ui_pad.label(jc, c, route)                        # names no route as acting
     assert "heard only while the totem" in words and "· push" not in words
     assert ui_pad.built_in(jc, "axis:LX") in words
@@ -142,13 +142,13 @@ def test_a_free_control_shows_the_apps_built_in_job_in_grey(rig):  # noqa: F811
     # the window's rows are what the router would do per control
     _, _, router3, _ = _layout_rig()
     said = ui_pad.source_rows(router3.table, JOYCON)
-    assert said["pad:RP"].target == "view.shape" and said["pad:SHARE"].target == "totem.on"
+    assert said["pad:RP"].target == "shape.1.form" and said["pad:SHARE"].target == "totem.on"
     assert said["pad:VIEW"].target == "totem.reset"
     assert said["pad:LB"].target == params.CHASE_PARAM
     edge = ui_pad.source_rows(router3.table, EDGE)
     assert edge["pad:MENU"].target == "preset.save_new"
-    assert edge["pad:VIEW"].target == "tempo.tap" and edge["pad:LB"].target == "view.shape"
-    assert ui_pad.rows(router3.table, JOYCON)["pad:LSTICK"].target == "camera.reset"
+    assert edge["pad:VIEW"].target == "tempo.tap" and edge["pad:LB"].target == "shape.1.form"
+    assert ui_pad.rows(router3.table, JOYCON)["pad:LSTICK"].target == "shape.1.reset"
     # in node mode the window and the device agree
     from hyperspace import ui_routing
 
@@ -173,7 +173,7 @@ def test_a_pair_lights_both_its_poles(rig, node):  # noqa: F811
         table = rig.router.table
         for b in table.of("pad", "hat"):
             table.remove(b)
-        row = Binding("pair:hat.N/hat.S", "view.bright", "step", 1.0)
+        row = Binding("pair:hat.N/hat.S", "shape.1.bright", "step", 1.0)
         table.add(row)
         got = ui_pad.rows(table)
     assert got["hat:N"] is row and got["hat:S"] is row
@@ -185,7 +185,7 @@ def test_the_lanes_view_shows_routed_lanes_and_pairs(rig, monkeypatch):  # noqa:
     reg = rig.reg
     reg["ui.pad_diagram"].set(True)
     reg["ui.panel"].set(False)
-    rig.router.table.add(Binding("axis:L.N", "camera.zoom", "position"))
+    rig.router.table.add(Binding("axis:L.N", "shape.1.scale", "position"))
     lanes = list(gamepad.LANE_RESTS)
     lanes[gamepad.LANES.index("L.N")] = 0.8
     rig.panel.pad = LivePad(lanes=lanes)
@@ -204,7 +204,7 @@ def test_a_dialed_stick_is_labelled_and_an_absent_pad_rests(rig, monkeypatch):  
     panel, table = rig.panel, rig.router.table
     pad = AxisPad()
     panel.pad = pad
-    table.add(Binding("axis:L.E", "view.inst_amp", "push", 1.0))
+    table.add(Binding("axis:L.E", "instances.1.amplitude", "push", 1.0))
     ui_pad._state(panel)["dialed"] = ui_pad.dialed(table)
     lx, rx = gamepad.control("axis:LX"), gamepad.control("axis:RX")
     left = ui_pad.says(panel, lx, None)
@@ -240,9 +240,9 @@ def test_a_dialed_stick_is_labelled_and_an_absent_pad_rests(rig, monkeypatch):  
     assert pad.on and not panel.pad_reads_here()
     assert ui_pad._sectors(panel, pad, stick) == [0.0] * gamepad.DIAL
     # a second pad's dial route leaves the primary's stick alone
-    other = Bindings([Binding("axis@p2:L.N", "view.inst_amp", "push", 1.0)])
+    other = Bindings([Binding("axis@p2:L.N", "instances.1.amplitude", "push", 1.0)])
     assert ui_pad.dialed(other) == set()
-    other.add(Binding("axis:R.N", "view.bright", "push", 1.0))
+    other.add(Binding("axis:R.N", "shape.1.bright", "push", 1.0))
     assert ui_pad.dialed(other) == {"R"}
 
 
@@ -303,7 +303,7 @@ def test_every_view_draws_every_pad_in_the_same_room_and_never_scrolls(rig, monk
     assert len(labels) == len(lit)
     assert set(ui_pad.BUILT_IN.values()) <= set(labels)
     assert {c.glyph for c in gamepad.LAYOUT} <= set(got["texts"])
-    assert panel.reg["view.shape"].label in " ".join(labels)
+    assert panel.reg["shape.1.form"].label in " ".join(labels)
     imgui.get_io().display_size = imgui.ImVec2(*NARROW_CONTROL)
     reg["ui.panel"].set(True)
     got = pad_frames(rig, monkeypatch)

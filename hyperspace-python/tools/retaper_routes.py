@@ -5,11 +5,10 @@
     uv run python tools/retaper_routes.py [--library PATH] [--rows] [--write]
 
 **Run this on the library before the next show**, with every machine
-on this build (a dry run first, then `--write`). Until then every
-old file is read as it was at each load (`params.retaper_depths` in
-`LoadedPatch.load_doc`, `patches.read`, the desk templates' expansion and
-`Bindings.from_json`), so nothing is lost; this rewrite makes it
-permanent, with a backup, so the whole library moves together.
+on this build (a dry run first, then `--write`). The app reads every
+depth as measured along the tapers; this rewrite (`migration.retaper`)
+converts an unmarked document, with a backup, so the whole library moves
+together. tools/migrate_library.py runs it first.
 
 Why: each effect's `speed` (linear −8 … +8) and its amount-type params
 (linear 0 … hi) are on tapers now — `fx.T_SPEED`, a signed exponential
@@ -22,7 +21,7 @@ safe; depths are not. The documents visited, each without the marker
 ``units["fx.depth"] == "taper"`` (a marked one is left as it is, so a
 second run finds nothing to do):
 
-- the loadable patches, ``<library>/presets/*.json``;
+- the loadable patches, ``<library>/loadable/*.json``;
 - the patches, ``<library>/patches/*.json`` (a patch saved on this build
   carries the marker; `patches.read` converts an older one when it is
   spawned);
@@ -76,8 +75,8 @@ out and printed before anything is written, one line per file. ``--write``
 then copies the whole library folder to ``~/Hyperspace/library-backup-
 <stamp>/`` (the machine's home, never inside the library;
 `migrate_library.backup`), keeps ``bindings.json`` beside itself as the
-app does before it rewrites it (`routing.backup`, ``bindings.json.bak-v3``),
-says where, and writes.
+migration tool does before it rewrites it (`tools.migration.bindings.backup`,
+``bindings.json.bak-v3``), says where, and writes.
 """
 
 from __future__ import annotations
@@ -96,7 +95,9 @@ if str(ROOT) not in sys.path:
 from hyperspace import routing
 from hyperspace.fx import FxState, retaper_of
 from hyperspace.loadable import dumps as loadable_text
-from hyperspace.params import DEPTH_TAPER, DEPTH_UNIT, UNITS_KEY, retaper_depths
+from hyperspace.params import DEPTH_TAPER, DEPTH_UNIT, UNITS_KEY
+from tools.migration.bindings import backup as bindings_backup
+from tools.migration.retaper import retaper_depths
 
 PATCHES = "patches"
 DESK = "desk"
@@ -278,7 +279,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         if c.kind == "bindings":
             schema = str(json.loads(path.read_text()).get("schema", "")).rpartition("/")[2] or "0"
-            if routing.backup(path, schema) is None:
+            if bindings_backup(path, schema) is None:
                 print(f"{path.name}: not rewritten — no backup could be made")
                 continue
         ml.write(path, c.text.encode())

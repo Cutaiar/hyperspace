@@ -2,7 +2,7 @@
 
 A **world object** is a thing that is drawn: the shape (`shape`) and the two
 hands (`hand.left`, `hand.right`). Each has a **home** pose — what its source
-says: the `camera.*` params for the shape, the tracked palm for a hand — and
+says: the `shape.1.*` pose params for the shape, the tracked palm for a hand — and
 an **offset** pose, what the world's own systems add on top. The pose drawn is
 ``home ∘ offset``: the offset acts in the home's frame, so a turn of the offset
 turns the object about its own centre.
@@ -320,8 +320,8 @@ class Pose:
 
 
 def shape_home(zoom: float, pan) -> Pose:
-    """The shape's home from `camera.zoom` / `camera.pan` (`geometry.model_matrix`'s
-    reading: pan.y positive down the screen, world y up). No turn: `camera.yaw` /
+    """The shape's home from `shape.1.scale` / `shape.1.position` (`geometry.model_matrix`'s
+    reading: pan.y positive down the screen, world y up). No turn: `shape.1.yaw` /
     `.pitch` turn the points on the CPU before the world (`geometry.world_points`)."""
     return Pose(np.array([float(pan[0]), -float(pan[1]), 0.0, 0.0]), scale=float(zoom))
 
@@ -539,7 +539,7 @@ class World:
     def to_object(self, oid: str, offset, zoom: float, pan) -> None:
         """The view came out; the shape is an object again,
         `offset` (a 4×4 in the home's frame, `fractal.go_outside`) its offset
-        and the camera its home. A body's motion is re-referenced to its own
+        and its placement params (`shape.1.scale`, `.position.*`) its home. A body's motion is re-referenced to its own
         drawn centre and put in the home's units; a joint keeps hold."""
         obj = self.objects.get(oid)
         if obj is None:
@@ -939,5 +939,5 @@ def register(reg, world: World) -> None:
     # (`World.targets`), and the trigger then runs the new `reset`
     reg.trigger(f"{GROUP}.reset", "Reset world", lambda: world.reset(), group=GROUP,
                 tip="Every world object back where its source puts it: the shape where "
-                    "the camera params say, the hands on the palms — wherever a grip "
+                    "its transform params say, the hands on the palms — wherever a grip "
                     "left it, still, its inertia even.")

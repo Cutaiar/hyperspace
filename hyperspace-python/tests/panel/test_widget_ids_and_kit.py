@@ -11,8 +11,9 @@ from types import SimpleNamespace
 import pytest
 from imgui_bundle import imgui, implot
 from support.fx import PageRig
+from support.routing import legacy6_routes
 from support.ui_pane import WIDE, _only
-from support.ui_shell import build_rig, frame
+from support.ui_shell import build_rig, frame, instances_frame, shape_frame, with_instances
 from ui_driver import WIDGETS, Driver
 
 from hyperspace import (
@@ -29,7 +30,7 @@ from hyperspace import (
     ui_lfo,
     ui_menu,
     ui_pane,
-    ui_patterns,
+    ui_pattern,
     ui_routing,
     ui_seq,
     ui_tempo,
@@ -92,6 +93,56 @@ def _every_pane_body(tmp_path, monkeypatch):
                 raise AssertionError((key, str(e))) from None
 
 
+def _shape_panel(tmp_path, monkeypatch, form):
+    """The shape node selected, on a polytope and on a fractal: its panel's sections draw no
+    id twice."""
+    from hyperspace.geometry import shape_index
+    with build_rig(tmp_path) as r:
+        r.panel.desk = False
+        imgui.get_io().display_size = imgui.ImVec2(*WIDE)
+        r.reg["shape.1.form"].set(shape_index(form))
+        d = Driver(step=lambda: shape_frame(r.panel))
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(3))
+        ids: list[tuple[int, str]] = []
+        for fn in PANE_WIDGETS:
+            real = getattr(imgui, fn)
+
+            def rec(label, *a, _real=real, **k):
+                ids.append((imgui.get_id(label), label))
+                return _real(label, *a, **k)
+            monkeypatch.setattr(imgui, fn, rec)
+        d.step()
+        assert any("shape.1.rate.XY" in label for _, label in ids)
+        no_repeats(ids)
+
+
+def _instances_panel(tmp_path, monkeypatch):
+    """The instancing node selected, every copies row up: its panel draws no id twice."""
+    from hyperspace.field import NAMES
+    with build_rig(tmp_path) as r:
+        with_instances(r.loaded_patch)
+        r.panel.desk = False
+        imgui.get_io().display_size = imgui.ImVec2(*WIDE)
+        r.reg["instances.1.count"].set(12)
+        r.reg["instances.1.layout"].set(NAMES.index("fcc"))
+        r.reg["instances.1.motion"].set(1)
+        d = Driver(step=lambda: instances_frame(r.panel))
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(3))
+        ids: list[tuple[int, str]] = []
+        for fn in PANE_WIDGETS:
+            real = getattr(imgui, fn)
+
+            def rec(label, *a, _real=real, **k):
+                ids.append((imgui.get_id(label), label))
+                return _real(label, *a, **k)
+            monkeypatch.setattr(imgui, fn, rec)
+        d.step()
+        assert any("instances.1.perspective" in label for _, label in ids)
+        no_repeats(ids)
+
+
 def _rows(panel) -> None:
     """One frame of the route rows as GRAPH's side pane draws them."""
     panel.ghosts = 0
@@ -107,13 +158,13 @@ def _routing_page(tmp_path, monkeypatch):
     with build_rig(tmp_path) as rig:
         panel = rig.panel
         table = Bindings.factory(path=routing.bindings_path(tmp_path))
-        table.set_routes(routing.legacy6_routes())
+        table.set_routes(legacy6_routes())
         panel.router = router = Router(rig.reg, table)
         router.table.add(Binding("hand:0", "macro.2", "position"))
         router.table.set_macros({
-            "macro.1": {"subs": [{"base": "view.depth4"}, {"base": "view.speed"},
+            "macro.1": {"subs": [{"base": "shape.1.depth4"}, {"base": "shape.1.speed"},
                                  {"depth": {"source": "hand:0", "target": "macro.2"}}]},
-            "macro.2": {"subs": [{"base": "view.depth4"}]}})
+            "macro.2": {"subs": [{"base": "shape.1.depth4"}]}})
         router.feed("hand", [0.5] * 20)
         router.labels["hand"] = [f"ax{i}" for i in range(12)]
         router.gates["hand"] = [(14, "L ind")]
@@ -201,8 +252,8 @@ def _seq_page(tmp_path, monkeypatch, extras):
 
 
 def _tempo_row(tmp_path, monkeypatch, ids):
-    """The head's clock controls beside an LFO's view (its scope and where line), with 4, 16
-    or a gapped bank: no id built twice."""
+    """The tempo node's view (the head's block, the bpm slider, nudge) beside an LFO's view (its
+    scope and where line), with 4, 16 or a gapped bank: no id built twice."""
     with lfo_rig(tmp_path) as rig:
         bank(rig.lfos, ids)
         rig.lfos.step(1 / 60, 0.5, rig.clock)
@@ -211,7 +262,7 @@ def _tempo_row(tmp_path, monkeypatch, ids):
         seen = record_ids(monkeypatch, *LFO_WIDGETS)
 
         def body(panel, dt):
-            ui_tempo.row(panel)
+            ui_tempo.view(panel)
             ui_lfo.view(panel, rig.lfos.voice(ids[-1]), rig.clock)
         _draw_page(body, rig.panel)
         assert seen
@@ -219,8 +270,8 @@ def _tempo_row(tmp_path, monkeypatch, ids):
 
 
 def _nudge_popups(tmp_path, monkeypatch):
-    """A right-click on either nudge chip draws its own menu: no popup id is built twice on the
-    head's clock, whichever param it stands for."""
+    """A right-click on either nudge chip, or either bpm step, draws its own menu: no popup id is
+    built twice on the tempo node's view, whichever param it stands for."""
     with lfo_rig(tmp_path) as rig:
         popups: list[str] = []
         real = imgui.begin_popup_context_item
@@ -229,20 +280,24 @@ def _nudge_popups(tmp_path, monkeypatch):
             popups.append(popup_id)
             return real(popup_id, *a, **k)
         monkeypatch.setattr(imgui, "begin_popup_context_item", rec)
-        _draw_page(lambda panel, dt: ui_tempo.row(panel), rig.panel)
+        _draw_page(lambda panel, dt: ui_tempo.view(panel), rig.panel)
         assert popups
         assert len(popups) == len(set(popups)), sorted(p for p in popups if popups.count(p) > 1)
         assert len([p for p in popups if p.startswith("##ctx.tempo.nudge.")]) == 2, popups
+        assert len([p for p in popups if p.startswith("##ctx.tempo.bpm.")]) == 2, popups
 
 
 ID_CASES = [
     pytest.param(_every_pane_body, (), id="every pane view"),
     pytest.param(_routing_page, (), id="ROUTING"),
+    *(pytest.param(_shape_panel, (form,), id=f"the shape's panel on {form}")
+      for form in ("24-cell", "Menger sponge")),
+    pytest.param(_instances_panel, (), id="the instancing node's panel"),
     *(pytest.param(_seq_page, (n,), id=f"SEQ with {5 + n} envelopes") for n in (0, 3, 11)),
     *(pytest.param(_tempo_row, (ids,), id=f"the clock and an LFO's view with {name}")
       for name, ids in (("4", [1, 2, 3, 4]), ("16", list(range(1, 17))),
                         ("a gapped bank", [1, 3, 9]))),
-    pytest.param(_nudge_popups, (), id="the nudge popups"),
+    pytest.param(_nudge_popups, (), id="the nudge and bpm step popups"),
 ]
 
 
@@ -255,11 +310,14 @@ def test_no_two_widgets_on_a_view_share_an_id(tmp_path, monkeypatch, run, args):
 
 
 class FacesRig(PageRig):
-    """PageRig with the FACES page in its frame, at the page's own width (the control window less
+    """PageRig with the faces pattern's panel in its frame, at the pane's width (the control window less
     the rail), and the mode chips' and the links' rects recorded too."""
 
     def __init__(self, tmp_path, monkeypatch, r=None):
         super().__init__(tmp_path, monkeypatch, r)
+        from hyperspace.params import declare_nodes
+
+        declare_nodes(self.reg, "pattern", ["pattern.1"])    # the faces pattern node, its params
         real = imgui.invisible_button
 
         def rec(label, *a, **k):
@@ -280,7 +338,7 @@ class FacesRig(PageRig):
         imgui.set_next_window_pos(imgui.ImVec2(0, 0))
         imgui.set_next_window_size(imgui.ImVec2(ui.PANEL_W, self.size[1]))
         imgui.begin("page", None, imgui.WindowFlags_.no_title_bar | imgui.WindowFlags_.no_move)
-        ui_patterns.page(self.panel, 1 / 60)
+        ui_pattern.draw(self.panel, ())
         imgui.end()
         imgui.end_frame()
 
@@ -289,7 +347,7 @@ class FacesRig(PageRig):
 def faces(tmp_path, monkeypatch):
     rig = FacesRig(tmp_path, monkeypatch)
     rig.panel.router = Router(rig.reg, Bindings([]))
-    rig.reg["view.faces"].set(True)
+    rig.reg["shape.1.faces"].set(True)
     yield rig
     rig.close()
 
@@ -298,11 +356,11 @@ def faces(tmp_path, monkeypatch):
 def test_a_param_widget_keeps_its_label_and_param_id(faces, mode):
     from hyperspace import patterns
 
-    faces.reg["view.pattern"].set(mode)
+    faces.reg["pattern.1.mode"].set(mode)
     faces.frame()
     for k, i in enumerate(INPUTS):
-        assert f"pattern.mod.{k}" in faces.rects, i.name    # the slider
-        assert f"neutral.pattern.mod.{k}" in faces.rects
+        assert f"pattern.1.mod.{k}" in faces.rects, i.name    # the slider
+        assert f"neutral.pattern.1.mod.{k}" in faces.rects
         assert patterns.effect(mode, k) in faces.texts, (i.name, patterns.effect(mode, k))
     assert f"inputs · {MODES[mode].name}" in faces.texts
 
@@ -334,34 +392,33 @@ def _packed_pad(tmp_path, monkeypatch):
         st.set_instances({})                # every file, once: the effect's params declared
         fx.declare(r.reg, st)
         imgui.get_io().display_size = imgui.ImVec2(1600, 2400)
-        page = show_strip(monkeypatch, r.panel, "packed")
+        page = show_strip(monkeypatch, r.panel, "packed.1")
         d = Driver(step=lambda: frame(r.panel, page))
         d.record(monkeypatch.setattr)
         d.run(d.wait(3))
         assert not st.errors
         assert not pads
-        assert "fx.packed.sat_lo" in d.rects and "fx.packed.sat_hi" in d.rects
+        assert "packed.1.sat_lo" in d.rects and "packed.1.sat_hi" in d.rects
 
 
-def _view_stock_slider(tmp_path, monkeypatch):
+def _shape_stock_slider(tmp_path, monkeypatch):
     """``HYPERSPACE_KIT=0``: the stock widgets, at the stock frame's height."""
     monkeypatch.setenv(ui_kit.ENV, "0")
     with build_rig(tmp_path) as r:
         r.panel.desk = False
         imgui.get_io().display_size = imgui.ImVec2(*WIDE)
-        d = Driver(step=lambda: frame(r.panel))
+        d = Driver(step=lambda: shape_frame(r.panel))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
         ui_graph._state(r.panel)["side_w"] = ui_graph.SIDE_W
-        r.reg["ui.page"].set(PAGE_KEYS.index("view"))
         d.run(d.wait(4))
         assert ui_kit.STATE not in r.panel.__dict__
-        rect = d.rect("view.points_alpha")
+        rect = d.rect("shape.1.points_alpha")
         assert rect[3] - rect[1] == pytest.approx(imgui.get_frame_height())
 
 
-@pytest.mark.parametrize("run", [_packed_pad, _view_stock_slider],
-                         ids=["a packed pad", "the view section"])
+@pytest.mark.parametrize("run", [_packed_pad, _shape_stock_slider],
+                         ids=["a packed pad", "the shape's panel"])
 def test_without_the_kit_sections_draw_stock_imgui_with_the_same_ids(tmp_path, monkeypatch, run):
     run(tmp_path, monkeypatch)
 

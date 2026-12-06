@@ -16,8 +16,6 @@ from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.deck import Deck, MetaController
-from hyperspace.ghost import GhostState
-from hyperspace.ghost import register as declare_ghost
 from hyperspace.params import (
     CHASE_PARAM,
     Kind,
@@ -25,6 +23,7 @@ from hyperspace.params import (
     Param,
     build_meta,
     build_patch,
+    declare_nodes,
     is_shared_meta_id,
     part_of,
 )
@@ -47,13 +46,13 @@ def test_every_deck_holds_the_same_shared_param_objects():
         assert [p.id for p in deck if p.id in meta_reg] == shared      # the same order
         assert all(deck[pid] is meta_reg[pid] for pid in shared)
     assert a["master.gain"] is b["master.gain"] is meta_reg["master.gain"]
-    assert a["view.bright"] is not b["view.bright"]
-    assert "view.bright" not in meta_reg
+    assert a["shape.1.bright"] is not b["shape.1.bright"]
+    assert "shape.1.bright" not in meta_reg
     assert a[CHASE_PARAM] is not b[CHASE_PARAM] and CHASE_PARAM not in meta_reg
     a["master.gain"].set(1.7)
     assert b["master.gain"].base == pytest.approx(1.7)
-    a["view.bright"].set(0.3)
-    assert b["view.bright"].base != pytest.approx(0.3)
+    a["shape.1.bright"].set(0.3)
+    assert b["shape.1.bright"].base != pytest.approx(0.3)
     # a shared meta param declared on one deck is the meta controller's, and the other's
     clock = tempo.Clock()
     tempo.register(a, clock)
@@ -63,12 +62,14 @@ def test_every_deck_holds_the_same_shared_param_objects():
     with pytest.raises(ValueError):         # ...and a second declaration is refused
         b.continuous("tempo.bpm", "BPM", lambda: 1.0, lambda v: None, group="tempo")
     # the mirror's one setting reaches both decks' hands states
-    a["ghost.mirror"].set(True)
-    states = a["ghost.mirror"].room.states
+    declare_nodes(a, "hands", ["hands.1"])
+    declare_nodes(b, "hands", ["hands.1"])
+    a["hands.mirror"].set(True)
+    states = a["hands.mirror"].room.states
     assert len(states) == 2 and all(st.mirror for st in states)
-    # the mirror is the meta controller's even though its group is a deck's
-    assert a["ghost.mirror"] is b["ghost.mirror"] is meta_reg["ghost.mirror"]
-    assert a["ghost.alpha"] is not b["ghost.alpha"]
+    # the mirror is the tracker's, the meta controller's
+    assert a["hands.mirror"] is b["hands.mirror"] is meta_reg["hands.mirror"]
+    assert a["hands.1.alpha"] is not b["hands.1.alpha"]
     # the aliases the meta controller declares are answered from any deck
     assert a.real(a["band.sel.f"]) is meta_reg.real(meta_reg["band.sel.f"])
     # a band removed leaves every deck
@@ -88,8 +89,8 @@ def test_the_meta_registry_refuses_a_patch_or_per_deck_param_and_a_duplicate():
         MetaRegistry().add(Param("deck.x", "x", Kind.TOGGLE, group="deck"))
     with pytest.raises(ValueError, match="performance param"):
         meta_reg.add(Param("view.x", "x", Kind.TOGGLE, group="view"))
-    assert part_of(a["ghost.mirror"]) == "shared_meta" == part_of(meta_reg["master.gain"])
-    assert part_of(a["view.bright"]) == "patch"
+    assert part_of(a["hands.mirror"]) == "shared_meta" == part_of(meta_reg["master.gain"])
+    assert part_of(a["shape.1.bright"]) == "patch"
     assert part_of(a[CHASE_PARAM]) != "patch" and part_of(a[CHASE_PARAM]) != "shared_meta"
     for deck in (a, b):
         with pytest.raises(ValueError, match="duplicate param id master.gain"):
@@ -116,21 +117,25 @@ def test_a_decks_remove_of_a_shared_param_warns_and_keeps_it(two):
 @pytest.mark.slow
 def test_the_shared_mirror_reaches_every_live_deck_including_a_rebuilt_one():
     meta_reg, _a, _b = _two_decks()
-    first, second = GhostState(), GhostState()
-    build_patch(ViewState(), ghost=first, meta_reg=meta_reg)
-    build_patch(ViewState(), ghost=second, meta_reg=meta_reg)
-    p = meta_reg["ghost.mirror"]
+    a = build_patch(ViewState(), meta_reg=meta_reg)
+    b = build_patch(ViewState(), meta_reg=meta_reg)
+    declare_nodes(a, "hands", ["hands.1"])
+    declare_nodes(b, "hands", ["hands.1"])
+    first, second = a.node_state["hands.1"], b.node_state["hands.1"]
+    p = meta_reg["hands.mirror"]
+    assert p.group == "hands"                 # the tracker's room setting
     p.set(True)
     assert p.value is True and first.mirror is True and second.mirror is True
-    fresh = GhostState()
-    c = build_patch(ViewState(), ghost=fresh, meta_reg=meta_reg)
-    assert fresh.mirror is True and c["ghost.mirror"] is p
+    c = build_patch(ViewState(), meta_reg=meta_reg)
+    declare_nodes(c, "hands", ["hands.1"])
+    fresh = c.node_state["hands.1"]
+    assert fresh.mirror is True and c["hands.mirror"] is p
     p.set(False)
     assert p.value is False
     assert first.mirror is False and second.mirror is False and fresh.mirror is False
-    extra = GhostState()
-    declare_ghost(c, extra, 2)
-    assert "ghost.2.mirror" not in c and extra.mirror is False
+    declare_nodes(c, "hands", ["hands.1", "hands.2"])
+    extra = c.node_state["hands.2"]
+    assert "hands.2.mirror" not in c and extra.mirror is False
     p.set(True)
     assert extra.mirror is True and fresh.mirror is True and first.mirror is True
 
@@ -191,7 +196,7 @@ def test_a_param_landed_by_the_modulation_pass_is_not_landed_again():
     # no route moves a shared param; only the lead lands them, and every deck lands its own
     assert not gain.modulatable
     assert a.lands(gain) and not b.lands(gain)
-    assert a.lands(knob) and b.lands(b["view.bright"])
+    assert a.lands(knob) and b.lands(b["shape.1.bright"])
     meta_reg.on_air_reg = b
     assert b.lands(gain) and not a.lands(gain) and a.lands(knob)
     # a frame with no pass before it lands everything: the order is the registry's

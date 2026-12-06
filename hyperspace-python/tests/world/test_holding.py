@@ -10,7 +10,6 @@ import pytest
 from fake_hands import hand
 
 from hyperspace import app
-from hyperspace import ghost as GH
 from hyperspace import grip as R
 from hyperspace import world as W
 from hyperspace.hands import HandSettings, HandsIO, features, skeleton
@@ -117,8 +116,6 @@ def test_a_tape_held_by_its_grab_welds_the_shape_to_the_palm():
     clock = _Clock()
     io = HandsIO(HandSettings.from_config({}), {"out": ""},
                  source=T.TapeSource(_hands_tape(), clock), clock=clock)
-    gh = GH.Ghost(ctx=None, state=GH.GhostState(on=True))
-    gh.source = io
     w = W.World.default()
     w.home("shape", W.shape_home(0.8, (0.0, 0.0)))
     st = R.GripState(on=True, coupling=1.0)
@@ -128,7 +125,7 @@ def test_a_tape_held_by_its_grab_welds_the_shape_to_the_palm():
         clock.t = k / 90 + 1e-4
         io.poll(1 / 90)
         R.apply(w, st, closed)
-        w.frame(1 / 90, app.palms_in_world(gh))
+        w.frame(1 / 90, app.palms_in_world(io))
         j = w.joints["shape"]
         if j.rel is not None:
             held += 1

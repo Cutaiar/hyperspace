@@ -30,7 +30,7 @@ from hyperspace.geometry import SHAPES
 from hyperspace.graph import Wiring
 from hyperspace.patterns import MODES
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import PATTERN, SHAPE, PatternState, ShapeState, ViewState
 from tools.migration.graphmigrate import wired_wiring
 
 OUT = ROOT / "docs" / "plans" / "assets" / "22-face-patterns" / "b3-cost.txt"
@@ -55,8 +55,9 @@ def main() -> int:
     for mode, m in enumerate(MODES):
         ms = []
         for shape in shapes:
-            s = ViewState(shape=shape, faces=True, pattern=mode, pattern_mix=1.0,
-                          ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3])
+            s = ViewState(nodes={
+                SHAPE: ShapeState(form=shape, faces=True, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3]),
+                PATTERN: PatternState(mode=mode, mix=1.0)})
             times = []
             for k in range(args.frames + 3):
                 fbo.use()

@@ -26,6 +26,7 @@ from hyperspace.fx import FxState
 from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
+from hyperspace.view import SHAPE, ShapeState
 from tools.migration import fragments
 from tools.migration import graphmigrate as GM
 
@@ -61,7 +62,7 @@ def into(g, port):
 
 
 def _doc(wires, values=None, nodes=(), **rest):
-    return {"schema": "hyperspace.loadable/13", "name": "t",
+    return {"schema": "hyperspace.loadable/17", "name": "t",
             "graph": {"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}, *nodes],
                       "wires": [{"from": "shape", "to": "scene.geometry"},
                                 {"from": "pattern", "to": "shape.faces"}, *wires]},
@@ -70,8 +71,8 @@ def _doc(wires, values=None, nodes=(), **rest):
 
 TRAIL = [{"from": "scene", "to": "lookback.image"}, {"from": "scene", "to": "lookback.occluder"},
          {"from": "scene.cover", "to": "lookback.cover"},
-         {"from": "scene", "to": "composite.under"}, {"from": "lookback", "to": "composite.over"},
-         {"from": "composite", "to": "output.all.image"}]
+         {"from": "scene", "to": "composite.1.under"}, {"from": "lookback", "to": "composite.1.over"},
+         {"from": "composite.1", "to": "output.all.image"}]
 COMP = [{"kind": "composite", "blend": "add"}]
 
 
@@ -80,7 +81,7 @@ def _wires(doc):
 
 
 def _reads(doc):
-    spec = G.read_graph(doc["graph"], effects=set(FxState().specs))
+    spec = G.read_graph(GM.todays_names(doc["graph"]), effects=set(FxState().specs))
     assert not spec.notes, spec.notes
     return spec
 
@@ -101,26 +102,26 @@ def test_a_default_dream_is_resize_dream_fade_composite_over_its_input():
     out, notes, g = migrated(doc())
     assert sorted(node_files(g)) == ["composite", "dream", "fade", "fade", "resize"]
     assert {"kind": "dream"} not in g["nodes"]
-    assert into(g, "resize.image") == ["scene"]
-    assert into(g, "dream.image") == ["resize"]
-    assert into(g, "fade.image") == ["dream"]
-    assert into(g, "fade.2.image") == ["fade"]
-    assert into(g, "composite.over") == ["fade.2"]
-    assert into(g, "composite.under") == ["scene"]
-    assert into(g, "output.all.image") == ["composite"]
-    assert g["keys"] == ["resize"]                    # brightness is coverage, as the mask
+    assert into(g, "resize.1.image") == ["scene"]
+    assert into(g, "dream.1.image") == ["resize.1"]
+    assert into(g, "fade.1.image") == ["dream.1"]
+    assert into(g, "fade.2.image") == ["fade.1"]
+    assert into(g, "composite.1.over") == ["fade.2"]
+    assert into(g, "composite.1.under") == ["scene"]
+    assert into(g, "output.all.image") == ["composite.1"]
+    assert g["keys"] == ["resize.1"]                    # brightness is coverage, as the mask
     v = out["values"]
-    assert v["fx.dream.on"] is True and v["fx.dream.mix"] == 1.0 and v["fx.dream.blend"] == 0
-    assert v["fx.dream.k"] == 0.05                    # the old default, written
-    assert v["fx.dream.layer"] == 1 and v["fx.dream.steps"] == 2
-    assert v["fx.fade.level"] == pytest.approx(0.9)            # 1 − darken
-    assert v["fx.fade.2.level"] == pytest.approx(0.7)          # mix
-    assert v["resize.size"] == 5                      # res 256 short → 512 long (16 : 10)
-    assert v["key.resize.measure"] == 0 and v["key.resize.ramp"] == 1
-    assert v["key.resize.soft"] == pytest.approx(0.25)          # 4 × brightness, as the mask
+    assert v["dream.1.on"] is True and v["dream.1.mix"] == 1.0 and v["dream.1.blend"] == 0
+    assert v["dream.1.k"] == 0.05                    # the old default, written
+    assert v["dream.1.layer"] == 1 and v["dream.1.steps"] == 2
+    assert v["fade.1.level"] == pytest.approx(0.9)            # 1 − darken
+    assert v["fade.2.level"] == pytest.approx(0.7)          # mix
+    assert v["resize.1.size"] == 5                      # res 256 short → 512 long (16 : 10)
+    assert v["resize.1.key.measure"] == 0 and v["resize.1.key.ramp"] == 1
+    assert v["resize.1.key.soft"] == pytest.approx(0.25)          # 4 × brightness, as the mask
     comp = next(e for e in g["nodes"] if e["kind"] == "composite")
     assert comp.get("blend", "over") == "over"
-    assert not any(k.startswith("dream.") for k in v)
+    assert not any(k.startswith("dream.") and not k.split(".")[1].isdecimal() for k in v)
     assert any("public parts" in n for n in notes)
     G.read_graph(g, effects={"dream", "fade", "hueturn", "palette", "curve"})
 
@@ -130,24 +131,24 @@ def test_a_dream_off_and_undriven_drew_nothing_left_out_said():
     assert node_files(g) == []
     assert into(g, "output.all.image") == ["scene"]
     assert any("was off" in n for n in notes)
-    assert not any(k.startswith(("dream.", "fx.dream.")) for k in out["values"])
+    assert not any(k.startswith(("dream.", "dream.1.")) for k in out["values"])
 
 
 def test_a_dream_off_but_driven_keeps_its_parts_off():
     d = doc({"dream.on": False}, routes=[{"source": "key:d", "target": "dream.on",
                                          "op": "toggle"}])
     out, _, g = migrated(d)
-    assert "dream" in node_files(g) and out["values"]["fx.dream.on"] is False
-    assert out["routes"][0]["target"] == "fx.dream.on"
+    assert "dream" in node_files(g) and out["values"]["dream.1.on"] is False
+    assert out["routes"][0]["target"] == "dream.1.on"
 
 
 def test_a_file_with_no_dream_is_untouched_but_loses_old_ids_quietly():
     d = {"schema": GM.TWELVE_SCHEMA, "name": "t",
          "graph": {"frame": "wired", "nodes": [], "wires": []},
-         "values": {"dream.layer": 3, "dream.darken": 0.1, "fx.acid.on": True}}
+         "values": {"dream.layer": 3, "dream.darken": 0.1, "acid.1.on": True}}
     out, notes = GM.dreams(d)
-    assert out["values"] == {"fx.acid.on": True} and notes == []
-    plain = {**d, "values": {"fx.acid.on": True}}
+    assert out["values"] == {"acid.1.on": True} and notes == []
+    plain = {**d, "values": {"acid.1.on": True}}
     assert GM.dreams(plain)[0] is plain
 
 
@@ -162,24 +163,25 @@ def test_a_fragment_holding_a_dream_is_its_parts():
     out = fragments.forward(frag)
     assert {"kind": "dream"} not in out["nodes"]
     ins = [p for p in out["ports"] if "to" in p]
-    assert {p["to"] for p in ins} == {"resize.image", "composite.under"}
+    assert {p["to"] for p in ins} == {"resize.1.image", "composite.1.under"}
     assert len({p["id"] for p in out["ports"]}) == len(out["ports"])     # ids unique
     assert {p.get("was") for p in ins} == {"scene"}
-    assert [p["from"] for p in out["ports"] if "from" in p] == ["composite"]
-    assert not any(k.startswith("dream.") for k in out["values"])
+    assert [p["from"] for p in out["ports"] if "from" in p] == ["composite.1"]
+    assert not any(k.startswith("dream.") and not k.split(".")[1].isdecimal()
+                   for k in out["values"])
 
 
 def test_a_fragment_retires_its_look_back_and_its_ports():
     doc = {"schema": OLD_FRAGMENT, "name": "f",
            "nodes": [{"kind": "composite", "blend": "add"}],
-           "wires": [{"from": "lookback", "to": "composite.over"}],
+           "wires": [{"from": "lookback", "to": "composite.1.over"}],
            "ports": [{"name": "in", "to": "lookback.image"},
-                     {"name": "out", "from": "composite"}],
+                     {"name": "out", "from": "composite.1"}],
            "values": {"dream.echoes": 4}}
     got = fragments.forward(doc)
-    assert {"from": "trail", "to": "composite.over"} in got["wires"]
-    assert {"name": "in", "to": "fade.image"} in got["ports"]
-    assert got["values"]["delay.depth"] == 4 and got["keys"] == ["fade"]
+    assert {"from": "trail.1", "to": "composite.1.over"} in got["wires"]
+    assert {"name": "in", "to": "fade.1.image"} in got["ports"]
+    assert got["values"]["delay.1.depth"] == 4 and got["keys"] == ["fade.1"]
 
 
 def test_a_fragment_with_no_dream_drops_a_desk_row_onto_the_hosts_dream():
@@ -189,14 +191,14 @@ def test_a_fragment_with_no_dream_drops_a_desk_row_onto_the_hosts_dream():
     stays, and a row from the fragment's own LFO keeps both (above)."""
     doc = {"schema": OLD_FRAGMENT, "name": "f",
            "nodes": [{"kind": "composite", "blend": "add"}],
-           "wires": [{"from": "lookback", "to": "composite.over"}],
+           "wires": [{"from": "lookback", "to": "composite.1.over"}],
            "ports": [{"id": "in", "type": "image", "to": "lookback.image", "was": "scene"},
-                     {"id": "out", "type": "image", "from": "composite",
+                     {"id": "out", "type": "image", "from": "composite.1",
                       "was": "output.all.image"}],
            "desk": [{"source": "cc:0:48", "target": "dream.contrast", "op": "abs"}],
            "values": {"dream.echoes": 4, "dream.contrast": 1.0}}
     got = fragments.forward(doc)
-    assert [r["target"] for r in got["desk"]] == ["fx.curve.shape"], got["desk"]
+    assert [r["target"] for r in got["desk"]] == ["curve.1.shape"], got["desk"]
     assert patches.check(got) == []
 
 
@@ -205,13 +207,13 @@ def test_a_fragment_with_no_dream_keeps_its_rows_onto_the_hosts_dream():
     a fragment with no dream — a row from the fragment's own LFO (voice 1,
     lane `lfo:0`) onto `dream.contrast` may drive the host's, and keeps doing so beside the
     Curve it now drives too. The host's dream has no contrast
-    (an effect, `fx.dream.*`), so that copy is left out, said — the row drives the
+    (an effect, `dream.1.*`), so that copy is left out, said — the row drives the
     Curve alone."""
     doc = {"schema": OLD_FRAGMENT, "name": "f",
            "nodes": [{"kind": "composite", "blend": "add"}],
-           "wires": [{"from": "lookback", "to": "composite.over"}],
+           "wires": [{"from": "lookback", "to": "composite.1.over"}],
            "ports": [{"id": "in", "type": "image", "to": "lookback.image", "was": "scene"},
-                     {"id": "out", "type": "image", "from": "composite",
+                     {"id": "out", "type": "image", "from": "composite.1",
                       "was": "output.all.image"}],
            "lfos": [1],
            "routes": [{"source": "lfo:0", "target": "dream.contrast", "op": "push",
@@ -219,7 +221,7 @@ def test_a_fragment_with_no_dream_keeps_its_rows_onto_the_hosts_dream():
            "values": {"dream.echoes": 4, "dream.contrast": 1.0}}
     got = fragments.forward(doc)
     targets = sorted(r["target"] for r in got["routes"])
-    assert targets == ["fx.curve.shape"], got["routes"]
+    assert targets == ["curve.1.shape"], got["routes"]
     assert "dream.contrast" not in got["values"]
     assert patches.check(got) == []
 
@@ -231,24 +233,24 @@ def test_a_fragment_with_no_dream_keeps_none_of_the_dreams_values():
     with the look-back (its parts hold the converted copies)."""
     doc = {"schema": OLD_FRAGMENT, "name": "f",
            "nodes": [{"kind": "composite", "blend": "add"}],
-           "wires": [{"from": "lookback", "to": "composite.over"}],
+           "wires": [{"from": "lookback", "to": "composite.1.over"}],
            "ports": [{"id": "in", "type": "image", "to": "lookback.image", "was": "scene"},
-                     {"id": "out", "type": "image", "from": "composite",
+                     {"id": "out", "type": "image", "from": "composite.1",
                       "was": "output.all.image"}],
            "values": {"dream.echoes": 4, "dream.darken": 0.2, "dream.contrast": 1.0,
                       "dream.res": 2}}
     got = fragments.forward(doc)
     assert not [k for k in got["values"] if k.startswith("dream.")], got["values"]
-    assert got["values"]["fx.fade.level"] == pytest.approx(0.8)
+    assert got["values"]["fade.1.level"] == pytest.approx(0.8)
     assert patches.check(got) == []
 
 
 def test_a_gap_of_none_is_every_frame_and_contrast_brings_a_curve():
     got, _ = GM.lookbacks(_doc(TRAIL, {"dream.gap": 0.0, "dream.contrast": 2.0}, COMP))
     v = got["values"]
-    assert (v["delay.every"], v["delay.frames"]) == (0, 1) and "delay.hz" not in v
-    assert ("scene", "curve.image") in _wires(got) and ("curve", "fade.image") in _wires(got)
-    assert v["fx.curve.shape"] == pytest.approx(0.5)           # log₄ 2
+    assert (v["delay.1.every"], v["delay.1.frames"]) == (0, 1) and "delay.1.hz" not in v
+    assert ("scene", "curve.1.image") in _wires(got) and ("curve.1", "fade.1.image") in _wires(got)
+    assert v["curve.1.shape"] == pytest.approx(0.5)           # log₄ 2
     _reads(got)
 
 
@@ -256,21 +258,21 @@ def test_a_look_back_a_group_of_the_file_held_brings_its_parts_into_it():
     """Old files could group the look-back itself (`render:lookback`): its
     parts join that group — a node is in one group at most — and no
     second group is made."""
-    doc = {"schema": "hyperspace.loadable/13", "name": "t",
+    doc = {"schema": "hyperspace.loadable/17", "name": "t",
            "graph": {"frame": "wired", "nodes": [{"kind": "effect", "file": "acid"}],
                      "wires": [{"from": "scene", "to": "lookback.image"},
-                               {"from": "lookback", "to": "acid.image"},
-                               {"from": "acid", "to": "output.all.image"}]},
+                               {"from": "lookback", "to": "acid.1.image"},
+                               {"from": "acid.1", "to": "output.all.image"}]},
            "values": {"dream.echoes": 8},
            "groups": [{"id": "group.1", "name": "mine",
-                       "nodes": ["render:acid", "render:lookback"], "open": True}]}
+                       "nodes": ["render:acid.1", "render:lookback"], "open": True}]}
     got, _ = GM.lookbacks(doc)
     assert got["groups"] == [{"id": "group.1", "name": "mine", "open": True, "nodes": [
-        "render:acid", "render:delay", "render:fade", "render:resize", "render:trail"]}]
+        "render:acid.1", "render:delay.1", "render:fade.1", "render:resize.1", "render:trail.1"]}]
 
 
 def test_a_look_back_into_a_look_back_takes_the_first_ones_parts():
-    doc = {"schema": "hyperspace.loadable/13", "name": "t",
+    doc = {"schema": "hyperspace.loadable/17", "name": "t",
            "graph": {"frame": "wired",
                      "wires": [{"from": "scene", "to": "lookback.image"},
                                {"from": "lookback", "to": "lookback.2.image"},
@@ -281,8 +283,8 @@ def test_a_look_back_into_a_look_back_takes_the_first_ones_parts():
     got, _ = GM.lookbacks(doc)
     wires = got["graph"]["wires"]
     assert not [w for w in wires if "lookback" in w["from"] or "lookback" in w["to"]], wires
-    assert {"from": "trail", "to": "fade.2.image"} in wires
-    spec = G.read_graph(got["graph"], effects={"fade", "trail"})
+    assert {"from": "trail.1", "to": "fade.2.image"} in wires
+    spec = G.read_graph(GM.todays_names(got["graph"]), effects={"fade", "trail"})
     assert not spec.notes, spec.notes
 
 
@@ -290,22 +292,22 @@ def test_a_look_back_lands_in_one_new_group_of_its_parts():
     """The parts a look-back becomes are one new group, numbered past every
     group the file named; the Reads of its echo pins are the patch's, not
     the group's."""
-    doc = {"schema": "hyperspace.loadable/13", "name": "t",
+    doc = {"schema": "hyperspace.loadable/17", "name": "t",
            "graph": {"frame": "wired", "nodes": [{"kind": "effect", "file": "acid"}],
                      "wires": [{"from": "scene", "to": "lookback.image"},
                                {"from": "scene", "to": "lookback.occluder"},
-                               {"from": "lookback", "to": "acid.image"},
+                               {"from": "lookback", "to": "acid.1.image"},
                                {"from": "lookback.echo.2", "to": "shape.faces"},
-                               {"from": "acid", "to": "output.all.image"}]},
+                               {"from": "acid.1", "to": "output.all.image"}]},
            "values": {"dream.echoes": 8},
-           "groups": [{"id": "group.4", "name": "mine", "nodes": ["render:acid"], "open": True}]}
+           "groups": [{"id": "group.4", "name": "mine", "nodes": ["render:acid.1"], "open": True}]}
     got, _ = GM.lookbacks(doc)
     assert got["groups"][0] == doc["groups"][0]
     g = got["groups"][1]
     assert g["id"] == "group.5"
-    assert g["nodes"] == ["render:fade", "render:resize", "render:delay", "render:trail",
-                          "render:matte", "render:cut"]   # (no faces: no cover cut)
-    assert doc["groups"] == [{"id": "group.4", "name": "mine", "nodes": ["render:acid"],
+    assert g["nodes"] == ["render:fade.1", "render:resize.1", "render:delay.1", "render:trail.1",
+                          "render:matte.1", "render:cut.1"]   # (no faces: no cover cut)
+    assert doc["groups"] == [{"id": "group.4", "name": "mine", "nodes": ["render:acid.1"],
                               "open": True}]        # (pure)
 
 
@@ -315,8 +317,8 @@ def test_a_macro_on_darken_is_copied_and_turned_over():
     got, _ = GM.lookbacks(_doc(TRAIL, {}, COMP, macros=macros))
     subs = got["macros"]["m1"]["subs"]
     assert {"base": "dream.darken", "from": 0.0, "to": 0.5} in subs
-    assert {"base": "fx.fade.level", "from": 1.0, "to": 0.5} in subs
-    assert {"base": "fx.trail.level"} in subs
+    assert {"base": "fade.1.level", "from": 1.0, "to": 0.5} in subs
+    assert {"base": "trail.1.level"} in subs
 
 
 @pytest.mark.parametrize("bad", [{"routes": [{"source": "cc:0:1", "target": [], "op": "abs"}]},
@@ -327,9 +329,9 @@ def test_a_malformed_fragment_migrates_and_is_refused_by_check(bad):
     to be refused in words (a LibraryError), never raise and stop the list."""
     doc = {"schema": OLD_FRAGMENT, "name": "f",
            "nodes": [{"kind": "composite", "blend": "add"}],
-           "wires": [{"from": "lookback", "to": "composite.over"}],
+           "wires": [{"from": "lookback", "to": "composite.1.over"}],
            "ports": [{"id": "in", "type": "image", "to": "lookback.image", "was": "scene"},
-                     {"id": "out", "type": "image", "from": "composite",
+                     {"id": "out", "type": "image", "from": "composite.1",
                       "was": "output.all.image"}],
            "values": {"dream.echoes": 4}, **bad}
     got = fragments.forward(doc)
@@ -347,13 +349,13 @@ def _migrated_dream(ctx, *, on=True, routes=(), source=None, value=0.125, frames
     old = {"schema": GM.TWELVE_SCHEMA, "name": "t",
            "graph": {"frame": "wired", "nodes": [{"kind": "effect", "file": "colour"},
                                                  {"kind": "dream"}],
-                     "wires": [{"from": "colour", "to": "dream.image"},
+                     "wires": [{"from": "colour.1", "to": "dream.image"},
                                {"from": "dream", "to": "output.1.image"},
-                               {"from": "colour", "to": "output.2.image"}]},
+                               {"from": "colour.1", "to": "output.2.image"}]},
            "values": {"dream.on": on}, "routes": list(routes)}
     migrated_doc, _ = GM.dreams(old)
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     spec = G.read_graph(migrated_doc["graph"], effects=set(FxState().specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
@@ -366,19 +368,18 @@ def _migrated_dream(ctx, *, on=True, routes=(), source=None, value=0.125, frames
     s = _faces()
     keys: dict = {}
     for k, v in migrated_doc["values"].items():
-        if k.startswith("fx."):
-            name, _, key = k[3:].rpartition(".")
-            r.fx.state.values[name][key] = v
-        elif k.startswith("key."):
-            node, _, key = k[4:].rpartition(".")
-            keys.setdefault(node, {})[key] = v
-        elif k.startswith("resize"):
+        if ".key." in k:
             node, _, key = k.rpartition(".")
-            st = s.resize.setdefault(node, ResizeState())
+            keys.setdefault(node, {})[key] = v
+        elif k.startswith("resize.1"):
+            node, _, key = k.rpartition(".")
+            st = s.nodes.setdefault(node, ResizeState())
             setattr(st, key, v)
+        elif (owner := G.effect_owner(k)) is not None:
+            r.fx.state.values[owner][k[len(owner) + 1:]] = v
     for node, kw in keys.items():
-        s.keys[node] = KeyState(**kw)
-    r.fx.state.values["colour"].update({"on": True, "hue": 0.0, "saturation": 0.0,
+        s.nodes[node] = KeyState(**kw)
+    r.fx.state.values["colour.1"].update({"on": True, "hue": 0.0, "saturation": 0.0,
                                        "value": value})
     for i in range(frames):
         vs = [View(Switches(), (32, 24), target=_fbo(ctx, 32, 24)) for _ in range(2)]
@@ -407,7 +408,7 @@ def test_a_migrated_dream_draws_as_before(ctx, kw, lit):
 
 def test_a_negative_hue_turns_the_other_way_round_the_wheel():
     out, _, _ = migrated(doc({"dream.hue": -90.0}))
-    assert out["values"]["fx.hueturn.turn"] == 270.0
+    assert out["values"]["hueturn.1.turn"] == 270.0
 
 
 def test_a_patch_with_no_look_back_keeps_all_but_its_retired_knobs():
@@ -438,20 +439,20 @@ def test_a_second_look_back_has_its_own_parts_and_knobs():
                                                  "dream.2.darken": 0.0, "dream.echoes": 5},
                                          [*COMP, {"kind": "lookback", "instance": 2}]))
     v = got["values"]
-    assert v["delay.depth"] == 5 and v["delay.2.depth"] == 3
-    assert v["fx.trail.2.level"] == 0.9 and v["fx.fade.2.level"] == 1.0
+    assert v["delay.1.depth"] == 5 and v["delay.2.depth"] == 3
+    assert v["trail.2.level"] == 0.9 and v["fade.2.level"] == 1.0
     assert ("trail.2", "output.2.image") in _wires(got)
     assert not any(k.startswith("dream.2.") for k in v)
-    assert sorted(got["graph"]["keys"]) == ["fade", "fade.2"]
+    assert sorted(got["graph"]["keys"]) == ["fade.1", "fade.2"]
     _reads(got)
 
 
 def test_defaults_are_the_old_look_backs():
     got, _ = GM.lookbacks(_doc(TRAIL, {}, COMP))
     v = got["values"]
-    assert (v["delay.depth"], v["delay.hz"]) == (8, 30.0)
-    assert (v["fx.trail.level"], v["fx.trail.fade"]) == (0.4, 0.2252)
-    assert v["fx.fade.level"] == pytest.approx(0.9) and v["cut.amount"] == 1.0
+    assert (v["delay.1.depth"], v["delay.1.hz"]) == (8, 30.0)
+    assert (v["trail.1.level"], v["trail.1.fade"]) == (0.4, 0.2252)
+    assert v["fade.1.level"] == pytest.approx(0.9) and v["cut.1.amount"] == 1.0
 
 
 def test_desk_rows_on_mix_and_darken_each_move_their_own_fade():
@@ -464,8 +465,8 @@ def test_desk_rows_on_mix_and_darken_each_move_their_own_fade():
             {"source": "lfo:0", "target": "dream.darken", "op": "push", "value": 0.3}]
     out, notes, _ = migrated(doc({"dream.darken": 0.0}, desk=rows[:2], routes=rows[2:]))
     got = {r["source"]: r for r in out["desk"] + out["routes"]}
-    assert got["cc:0:18"]["target"] == "fx.fade.level"           # the darken's
-    assert got["cc:0:19"]["target"] == "fx.fade.2.level"         # the mix's
+    assert got["cc:0:18"]["target"] == "fade.1.level"           # the darken's
+    assert got["cc:0:19"]["target"] == "fade.2.level"         # the mix's
     assert got["lfo:0"]["value"] == pytest.approx(-0.3)          # a push turned over
     assert any("cc:0:18" in n and "other way" in n for n in notes)
 
@@ -476,12 +477,12 @@ def test_echo_pins_are_reads_and_a_deeper_one_a_second_delay():
              {"from": "lookback.echo.20", "to": "output.2.image"}]
     got, notes = GM.lookbacks(_doc(wires, {"dream.echoes": 8}))
     w = _wires(got)
-    assert ("delay", "read.stack") in w and ("read", "output.1.image") in w
-    assert ("resize", "delay.2.image") in w and ("delay.2", "read.2.stack") in w
+    assert ("delay.1", "read.1.stack") in w and ("read.1", "output.1.image") in w
+    assert ("resize.1", "delay.2.image") in w and ("delay.2", "read.2.stack") in w
     assert ("read.2", "output.2.image") in w
     v = got["values"]
-    assert (v["fx.read.at"], v["fx.read.between"]) == (2.0, 1)
-    assert v["fx.read.2.at"] == 19.0 and v["delay.2.depth"] == 20 and v["delay.depth"] == 8
+    assert (v["read.1.at"], v["read.1.between"]) == (2.0, 1)
+    assert v["read.2.at"] == 19.0 and v["delay.2.depth"] == 20 and v["delay.1.depth"] == 8
     assert "trail" not in json.dumps(got["graph"])     # its own picture read by none
     assert sum("Read of" in n for n in notes) == 2
     _reads(got)
@@ -491,19 +492,19 @@ def test_grades_off_neutral_are_parts_in_the_old_order():
     out, _, g = migrated(doc({"dream.hue": 90.0, "dream.sat": 1.2, "dream.tint": 0.5,
                               "dream.tint_hue": 30.0, "dream.tint_sat": 0.8,
                               "dream.contrast": 2.0, "dream.darken": 0.0, "dream.mix": 0.5}))
-    assert into(g, "hueturn.image") == ["dream"]
-    assert into(g, "palette.image") == ["hueturn"]
-    assert into(g, "curve.image") == ["palette"]
-    assert into(g, "fade.image") == ["curve"]
+    assert into(g, "hueturn.1.image") == ["dream.1"]
+    assert into(g, "palette.1.image") == ["hueturn.1"]
+    assert into(g, "curve.1.image") == ["palette.1"]
+    assert into(g, "fade.1.image") == ["curve.1"]
     v = out["values"]
-    assert v["fx.hueturn.turn"] == 90.0 and v["fx.hueturn.sat"] == 1.2
-    assert v["fx.hueturn.paint"] == 0.0 and v["fx.hueturn.speed"] == 0.0
-    assert v["fx.palette.mode"] == 1 and v["fx.palette.anchors"] == 2
-    assert v["fx.palette.mix"] == 0.5 and v["fx.palette.a2_hue"] == 30.0
-    assert v["fx.palette.a2_sat"] == 0.8 and v["fx.palette.a1_val"] == 0.0
-    assert v["fx.curve.shape"] == pytest.approx(math.log(2.0) / math.log(4.0))
-    assert v["fx.fade.level"] == pytest.approx(0.5)            # the mix (darken 0: no Fade)
-    assert "fx.fade.2.level" not in v
+    assert v["hueturn.1.turn"] == 90.0 and v["hueturn.1.sat"] == 1.2
+    assert v["hueturn.1.paint"] == 0.0 and v["hueturn.1.speed"] == 0.0
+    assert v["palette.1.mode"] == 1 and v["palette.1.anchors"] == 2
+    assert v["palette.1.mix"] == 0.5 and v["palette.1.a2_hue"] == 30.0
+    assert v["palette.1.a2_sat"] == 0.8 and v["palette.1.a1_val"] == 0.0
+    assert v["curve.1.shape"] == pytest.approx(math.log(2.0) / math.log(4.0))
+    assert v["fade.1.level"] == pytest.approx(0.5)            # the mix (darken 0: no Fade)
+    assert "fade.2.level" not in v
 
 
 def test_it_runs_once():
@@ -514,66 +515,39 @@ def test_it_runs_once():
 
 def test_new_parts_take_the_next_free_instance():
     nodes = [*COMP, {"kind": "delay"}, {"kind": "effect", "file": "fade"}, {"kind": "cut"}]
-    wires = [*TRAIL, {"from": "scene", "to": "delay.image"}, {"from": "delay", "to": "fade.image"},
-             {"from": "fade", "to": "cut.image"}, {"from": "cut", "to": "output.2.image"}]
+    wires = [*TRAIL, {"from": "scene", "to": "delay.1.image"}, {"from": "delay.1", "to": "fade.1.image"},
+             {"from": "fade.1", "to": "cut.1.image"}, {"from": "cut.1", "to": "output.2.image"}]
     got, _ = GM.lookbacks(_doc(wires, {}, nodes))
     w = _wires(got)
-    assert ("scene", "fade.2.image") in w and ("resize", "delay.2.image") in w
-    assert ("trail", "cut.2.image") in w and ("cut.3", "composite.over") in w
-    assert ("delay", "fade.image") in w                          # (theirs, untouched)
+    assert ("scene", "fade.2.image") in w and ("resize.1", "delay.2.image") in w
+    assert ("trail.1", "cut.2.image") in w and ("cut.3", "composite.1.over") in w
+    assert ("delay.1", "fade.1.image") in w                          # (theirs, untouched)
     _reads(got)
 
 
 def test_new_parts_take_the_next_free_instances():
     nodes = [{"kind": "dream"}, {"kind": "composite"}, {"kind": "effect", "file": "fade"}]
-    wires = [{"from": "scene", "to": "fade.image"}, {"from": "fade", "to": "dream.image"},
-             {"from": "dream", "to": "composite.over"}, {"from": "scene", "to": "composite.under"},
-             {"from": "composite", "to": "output.all.image"}]
+    wires = [{"from": "scene", "to": "fade.1.image"}, {"from": "fade.1", "to": "dream.image"},
+             {"from": "dream", "to": "composite.1.over"}, {"from": "scene", "to": "composite.1.under"},
+             {"from": "composite.1", "to": "output.all.image"}]
     _, _, g = migrated(doc(nodes=nodes, wires=wires))
-    assert into(g, "resize.image") == ["fade"]
-    assert "composite.2" in into(g, "composite.over") or into(g, "composite.over") == [
+    assert into(g, "resize.1.image") == ["fade.1"]
+    assert "composite.2" in into(g, "composite.1.over") or into(g, "composite.1.over") == [
         "composite.2"]
-    assert into(g, "composite.2.under") == ["fade"]
-    assert into(g, "fade.2.image") == ["dream"]
-
-
-def test_old_dream_presets_are_retired_left_on_disk_and_said_once(tmp_path):
-    from types import SimpleNamespace as NS
-
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
-    from hyperspace.control import Control
-    from hyperspace.library import RETIRED_MODULES, Library
-    from hyperspace.params import build_registry
-    from hyperspace.view import ViewState
-
-    folder = tmp_path / "patches" / "dream"
-    folder.mkdir(parents=True)
-    old = folder / "wake.json"
-    old.write_text(json.dumps({"schema": "hyperspace.patch/2", "name": "wake",
-                               "group": "dream", "values": {"dream.k": 0.08}}))
-    chain = Analyzer(Analyser())
-    reg = build_registry(ViewState(), Control(chain), NS(chain=chain))
-    lib = Library(tmp_path)
-    lib.attach(reg)
-    assert "dream" in RETIRED_MODULES and "dream" not in lib.groups()
-    assert "dream" in lib.warning and "1 file of the retired dream group" in lib.warning
-    lib.warning = ""
-    lib.groups()
-    assert lib.warning == ""                       # once
-    assert old.exists()                            # left on disk
+    assert into(g, "composite.2.under") == ["fade.1"]
+    assert into(g, "fade.2.image") == ["dream.1"]
 
 
 def test_only_what_is_wired_is_cut():
     wires = [x for x in TRAIL if x["to"] not in ("lookback.occluder", "lookback.cover")]
     got, _ = GM.lookbacks(_doc(wires, {}, COMP))
-    assert ("trail", "composite.over") in _wires(got)
-    assert "matte" not in json.dumps(got["graph"]) and '"cut' not in json.dumps(got["graph"])
+    assert ("trail.1", "composite.1.over") in _wires(got)
+    assert "matte.1" not in json.dumps(got["graph"]) and '"cut' not in json.dumps(got["graph"])
 
 
 def test_res_sets_the_resize_and_the_linger_merges_into_hold_said():
     out, notes, _ = migrated(doc({"dream.res": 0, "dream.mask_decay": 0.95}))
-    assert out["values"]["resize.size"] == 4                    # 128 short → 256 long
+    assert out["values"]["resize.1.size"] == 4                    # 128 short → 256 long
     assert any("mask_decay" in n and "Hold" in n for n in notes)
 
 
@@ -584,10 +558,10 @@ def test_rows_follow_their_knob():
             {"source": "lfo:4", "target": "dream.res", "op": "push", "value": 0.4}]
     out, notes, g = migrated(doc(routes=rows))
     got = {r["source"]: r for r in out["routes"]}
-    assert got["lfo:1"]["target"] == "fx.dream.step" and got["lfo:1"]["value"] == 0.2
-    assert got["lfo:2"]["target"] == "fx.hueturn.turn"          # a driven hue brings Hue turn
+    assert got["lfo:1"]["target"] == "dream.1.step" and got["lfo:1"]["value"] == 0.2
+    assert got["lfo:2"]["target"] == "hueturn.1.turn"          # a driven hue brings Hue turn
     assert "hueturn" in node_files(g)
-    assert got["lfo:3"]["target"] == "fx.fade.2.level"          # the mix's own Fade
+    assert got["lfo:3"]["target"] == "fade.2.level"          # the mix's own Fade
     assert got["lfo:3"]["value"] == pytest.approx(0.4)          # its own range: as it was
     assert "lfo:4" not in got and any("dream.res" in n for n in notes)
 
@@ -595,19 +569,19 @@ def test_rows_follow_their_knob():
 def test_rows_retarget_with_their_ranges():
     got, notes = GM.lookbacks(_doc(TRAIL, {"dream.contrast": 1.0}, COMP, routes=ROWS))
     rows = {(r["source"], r["target"]): r.get("value") for r in got["routes"]}
-    assert rows[("lane:0", "fx.trail.level")] == 0.3
-    assert rows[("lane:1", "fx.fade.level")] == -0.4 and rows[("lane:1", "dream.darken")] == 0.4
-    assert rows[("lane:2", "fx.fade.level")] == pytest.approx(0.8)
-    assert rows[("lane:3", "delay.depth")] == pytest.approx(0.5 * 32 / 63, abs=1e-6)
+    assert rows[("lane:0", "trail.1.level")] == 0.3
+    assert rows[("lane:1", "fade.1.level")] == -0.4 and rows[("lane:1", "dream.darken")] == 0.4
+    assert rows[("lane:2", "fade.1.level")] == pytest.approx(0.8)
+    assert rows[("lane:3", "delay.1.depth")] == pytest.approx(0.5 * 32 / 63, abs=1e-6)
     assert not any(s == "lane:4" for s, _ in rows)                       # gap: left out
-    assert rows[("lane:5", "cut.amount")] == rows[("lane:5", "cut.2.amount")] == 0.6
+    assert rows[("lane:5", "cut.1.amount")] == rows[("lane:5", "cut.2.amount")] == 0.6
     # (contrast driven: a curve; d shape = d c / (c ln 4), a norm of 2 wide)
     assert rows[("lane:6", "dream.contrast")] == 0.2
-    assert rows[("lane:6", "fx.curve.shape")] == pytest.approx(0.2 * 2.5 / math.log(4) / 2,
+    assert rows[("lane:6", "curve.1.shape")] == pytest.approx(0.2 * 2.5 / math.log(4) / 2,
                                                                abs=1e-6)
     assert rows[("lane:7", "dream.mix")] == 0.2                            # the dream's own
     assert any("dream.gap" in n and "left out" in n for n in notes)
-    assert ("scene", "curve.image") in _wires(got)
+    assert ("scene", "curve.1.image") in _wires(got)
 
 
 def test_the_ladder_runs_it_last():
@@ -617,11 +591,11 @@ def test_the_ladder_runs_it_last():
 
 
 def test_the_master_switch_compensated_as_the_look_backs():
-    d = doc({"fx.on": False, "fx.acid.on": True},
+    d = doc({"fx.on": False, "acid.1.on": True},
             nodes=[{"kind": "dream"}, {"kind": "effect", "file": "acid"}])
     out, notes, _ = migrated(d)
     v = out["values"]
-    assert v["fx.on"] is True and v["fx.acid.on"] is False
+    assert v["fx.on"] is True and v["acid.1.on"] is False
     assert any("fx.on" in n for n in notes)
 
 
@@ -629,20 +603,20 @@ def test_the_master_switch_keeps_wire_declared_and_default_mix_effects_as_they_d
     """An effect declared by a wire alone is the patch's too: switched off
     where the master was; one with no saved mix is at its file's mix (here
     acid's 1), scaled by the master's."""
-    doc = {"schema": "hyperspace.loadable/13", "name": "t",
+    doc = {"schema": "hyperspace.loadable/17", "name": "t",
            "graph": {"frame": "wired",
-                     "wires": [{"from": "scene", "to": "acid.image"},
-                               {"from": "acid", "to": "lookback.image"},
+                     "wires": [{"from": "scene", "to": "acid.1.image"},
+                               {"from": "acid.1", "to": "lookback.image"},
                                {"from": "lookback", "to": "output.all.image"},
                                {"from": "shape", "to": "scene.geometry"},
                                {"from": "pattern", "to": "shape.faces"}]},
-           "values": {"fx.on": False, "fx.acid.on": True}}
+           "values": {"fx.on": False, "acid.1.on": True}}
     got, _ = GM.lookbacks(doc)
-    assert got["values"]["fx.on"] is True and got["values"]["fx.acid.on"] is False
-    doc["values"] = {"fx.mix": 0.25, "fx.acid.on": True}
+    assert got["values"]["fx.on"] is True and got["values"]["acid.1.on"] is False
+    doc["values"] = {"fx.mix": 0.25, "acid.1.on": True}
     got, _ = GM.lookbacks(doc)
     assert got["values"]["fx.mix"] == 1.0
-    assert got["values"]["fx.acid.mix"] == pytest.approx(0.25)
+    assert got["values"]["acid.1.mix"] == pytest.approx(0.25)
 
 
 class Frames:
@@ -678,13 +652,13 @@ def _pics(seed, n):
 
 
 def _migrated_trail(values):
-    doc = {"schema": "hyperspace.loadable/13", "name": "t",
+    doc = {"schema": "hyperspace.loadable/17", "name": "t",
            "graph": {"frame": "wired", "nodes": [{"kind": "composite", "blend": "add"}],
                      "wires": [{"from": "channel.a", "to": "lookback.image"},
                                {"from": "channel.b", "to": "lookback.occluder"},
-                               {"from": "channel.a", "to": "composite.under"},
-                               {"from": "lookback", "to": "composite.over"},
-                               {"from": "composite", "to": "output.2.image"},
+                               {"from": "channel.a", "to": "composite.1.under"},
+                               {"from": "lookback", "to": "composite.1.over"},
+                               {"from": "composite.1", "to": "output.2.image"},
                                {"from": "shape", "to": "scene.geometry"},
                                {"from": "pattern", "to": "shape.faces"}]},
            "values": dict(values)}
@@ -700,16 +674,16 @@ def _land(r, s, doc):
     def of(prefix):
         return {k[len(prefix):]: x for k, x in v.items() if k.startswith(prefix)
                 and "." not in k[len(prefix):]}
-    s.delay["delay"] = DelayState(**of("delay."))
-    s.resize["resize"] = ResizeState(**of("resize."))
-    m = of("matte.")
+    s.nodes["delay.1"] = DelayState(**of("delay.1."))
+    s.nodes["resize.1"] = ResizeState(**of("resize.1."))
+    m = of("matte.1.")
     m["source"] = m.pop("from")
-    s.mattes["matte"] = MatteState(**m)
-    s.cuts["cut"] = CutState(**of("cut."))
-    s.keys["fade"] = KeyState(**of("key.fade."))
+    s.nodes["matte.1"] = MatteState(**m)
+    s.nodes["cut.1"] = CutState(**of("cut.1."))
+    s.nodes["fade.1.key"] = KeyState(**of("fade.1.key."))
     r.fx.state.on = True
-    for eff in ("curve", "fade", "trail"):
-        got = of(f"fx.{eff}.")
+    for eff in ("curve.1", "fade.1", "trail.1"):
+        got = of(f"{eff}.")
         if got:
             r.fx.state.values[eff].update(got)
 
@@ -754,12 +728,12 @@ def test_the_migrated_trail_is_the_old_pass(ctx, values):
     media.assign("a", 0, "file:/fake/a.png")
     media.assign("b", 0, "file:/fake/b.png")
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = media
-    spec = G.read_graph(doc["graph"], effects=set(r.fx.state.specs))
+    spec = G.read_graph(GM.todays_names(doc["graph"]), effects=set(r.fx.state.specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
-    s = ViewState(lines=False, points=False, faces=False)
+    s = ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)})
     _land(r, s, doc)
     for i in range(N):
         a.i = b.i = i
@@ -784,20 +758,20 @@ def test_the_parts_draw_whatever_the_master_switch_said():
     effects, which those gate and scale — so they are on and at 1, and the
     patch's other effects stay as they drew: off, or at their mix × the master's."""
     nodes = [*COMP, {"kind": "effect", "file": "acid"}, {"kind": "effect", "file": "wave"}]
-    wires = [*TRAIL, {"from": "scene", "to": "acid.image"}, {"from": "acid", "to": "wave.image"},
-             {"from": "wave", "to": "output.2.image"}]
-    got, notes = GM.lookbacks(_doc(wires, {"fx.on": False, "fx.acid.on": True,
-                                                     "fx.wave.on": False}, nodes))
+    wires = [*TRAIL, {"from": "scene", "to": "acid.1.image"}, {"from": "acid.1", "to": "wave.1.image"},
+             {"from": "wave.1", "to": "output.2.image"}]
+    got, notes = GM.lookbacks(_doc(wires, {"fx.on": False, "acid.1.on": True,
+                                                     "wave.1.on": False}, nodes))
     v = got["values"]
-    assert v["fx.on"] is True and v["fx.acid.on"] is False and v["fx.wave.on"] is False
-    assert v["fx.trail.on"] is True and v["fx.fade.on"] is True
-    got, notes = GM.lookbacks(_doc(wires, {"fx.mix": 0.5, "fx.acid.on": True,
-                                                     "fx.acid.mix": 0.8}, nodes,
+    assert v["fx.on"] is True and v["acid.1.on"] is False and v["wave.1.on"] is False
+    assert v["trail.1.on"] is True and v["fade.1.on"] is True
+    got, notes = GM.lookbacks(_doc(wires, {"fx.mix": 0.5, "acid.1.on": True,
+                                                     "acid.1.mix": 0.8}, nodes,
                                              routes=[{"source": "lane:0", "target": "fx.mix",
                                                       "op": "push"}]))
     v = got["values"]
-    assert v["fx.mix"] == 1.0 and v["fx.acid.mix"] == pytest.approx(0.4)
-    assert v["fx.acid.on"] is True
+    assert v["fx.mix"] == 1.0 and v["acid.1.mix"] == pytest.approx(0.4)
+    assert v["acid.1.on"] is True
     assert any("fx.mix" in n and "parts too" in n for n in notes)
 
 
@@ -807,26 +781,26 @@ def test_the_trail_is_public_parts():
                                                      "dream.darken": 0.25,
                                                      "dream.occlude": 0.3}, COMP))
     w = _wires(got)
-    for pair in [("scene", "fade.image"), ("fade", "resize.image"), ("resize", "delay.image"),
-                 ("delay", "trail.stack"), ("trail", "cut.image"), ("scene", "matte.image"),
-                 ("matte", "cut.mask"), ("cut", "cut.2.image"), ("scene.cover", "cut.2.mask"),
-                 ("cut.2", "composite.over"), ("scene", "composite.under")]:
+    for pair in [("scene", "fade.1.image"), ("fade.1", "resize.1.image"), ("resize.1", "delay.1.image"),
+                 ("delay.1", "trail.1.stack"), ("trail.1", "cut.1.image"), ("scene", "matte.1.image"),
+                 ("matte.1", "cut.1.mask"), ("cut.1", "cut.2.image"), ("scene.cover", "cut.2.mask"),
+                 ("cut.2", "composite.1.over"), ("scene", "composite.1.under")]:
         assert pair in w, pair
     assert not any("lookback" in x for p in w for x in p)
     assert not any(n.get("kind") == "lookback" for n in got["graph"]["nodes"])
     assert "curve" not in json.dumps(got["graph"])          # contrast 1, undriven
-    assert got["graph"]["keys"] == ["fade"]
+    assert got["graph"]["keys"] == ["fade.1"]
     v = got["values"]
-    assert v["fx.fade.level"] == 0.75 and v["fx.fade.on"] is True
-    assert (v["key.fade.measure"], v["key.fade.ramp"], v["key.fade.level"], v["key.fade.soft"],
-            v["key.fade.keep"]) == (0, 1, 0.0, 1.0, True)
-    assert v["resize.size"] == 5                              # 512 on the long side
-    assert (v["delay.depth"], v["delay.every"], v["delay.hz"]) == (12, 1, 20.0)
-    assert (v["fx.trail.level"], v["fx.trail.fade"], v["fx.trail.lay"]) == (0.6, 0.5, 0)
-    assert (v["matte.from"], v["matte.ramp"], v["matte.key"], v["matte.soft"]) == (
+    assert v["fade.1.level"] == 0.75 and v["fade.1.on"] is True
+    assert (v["fade.1.key.measure"], v["fade.1.key.ramp"], v["fade.1.key.level"], v["fade.1.key.soft"],
+            v["fade.1.key.keep"]) == (0, 1, 0.0, 1.0, True)
+    assert v["resize.1.size"] == 5                              # 512 on the long side
+    assert (v["delay.1.depth"], v["delay.1.every"], v["delay.1.hz"]) == (12, 1, 20.0)
+    assert (v["trail.1.level"], v["trail.1.fade"], v["trail.1.lay"]) == (0.6, 0.5, 0)
+    assert (v["matte.1.from"], v["matte.1.ramp"], v["matte.1.key"], v["matte.1.soft"]) == (
         3, 1, 0.125, 0.125)
-    assert v["cut.amount"] == v["cut.2.amount"] == 0.3
-    assert v["cut.invert"] is v["cut.2.invert"] is True       # held back where it passes
+    assert v["cut.1.amount"] == v["cut.2.amount"] == 0.3
+    assert v["cut.1.invert"] is v["cut.2.invert"] is True       # held back where it passes
     for gone in ("echo_mix", "fade", "echoes", "gap", "occlude"):
         assert f"dream.{gone}" not in v
     assert v["dream.darken"] == 0.25                          # the dream's still
@@ -838,5 +812,5 @@ def test_the_workers_ids_move_to_the_effects():
     out, _, _ = migrated(doc({"dream.layer": 4, "dream.octaves": 2, "dream.jitter": 3,
                               "dream.step": 0.02, "dream.steps": 3, "dream.k": 0.1}))
     v = out["values"]
-    assert (v["fx.dream.layer"], v["fx.dream.octaves"], v["fx.dream.jitter"],
-            v["fx.dream.step"], v["fx.dream.steps"], v["fx.dream.k"]) == (4, 2, 3, 0.02, 3, 0.1)
+    assert (v["dream.1.layer"], v["dream.1.octaves"], v["dream.1.jitter"],
+            v["dream.1.step"], v["dream.1.steps"], v["dream.1.k"]) == (4, 2, 3, 0.02, 3, 0.1)

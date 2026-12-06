@@ -149,7 +149,7 @@ def test_a_refused_load_keeps_the_extra_voices_and_their_values(tmp_path):
     app = make_app(tmp_path)
     reg = app.reg
     doc = app.loaded_patch.document("x")  # four LFOs, five envelopes
-    bad = {**doc, "values": {**doc["values"], "view.bright": "fast"}}
+    bad = {**doc, "values": {**doc["values"], "shape.1.bright": "fast"}}
     n = app.lfos.add()
     reg[f"lfo.{n}.depth"].set(0.9)
     reg[f"lfo.{n}.rate"].set(7.0)

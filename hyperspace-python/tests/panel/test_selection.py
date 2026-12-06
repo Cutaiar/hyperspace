@@ -58,9 +58,17 @@ def node_point(monkeypatch, st) -> dict:
     return seen
 
 
+def in_view(r, nid: str = "source:key", at=(650, 80)) -> None:
+    """Node `nid` at a saved position the open canvas shows, clear of the laid-out nodes:
+    a node with no page of its own for `node_point` to find."""
+    pre, show = ui_graph._layouts(r.panel)
+    (show if show is not None else pre)[nid] = list(at)
+
+
 def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, monkeypatch):  # noqa: F811
     r, d = pane
     st = _st(r)
+    in_view(r)
     seen = node_point(monkeypatch, st)
     # nothing selected: the pane is on, with the selection view, and it is empty
     assert r.panel.graph_selected is None
@@ -135,7 +143,7 @@ def test_page_nodes_are_the_meta_controllers_nodes_with_a_section():
         assert ui_graph.page_node(n) == key, n.id
         assert ui_graph.home_page(n) is None, n.id
         assert key in ui_pane.KEYS
-    for n in (V("render:hands", "render", "hands"), V("render:hands.2", "render", "hands.2"),
+    for n in (V("render:hands.1", "render", "hands"), V("render:hands.2", "render", "hands.2"),
               V("device:pad", "device", "pad"), V("device:apc40", "device", "apc40"),
               V("group:fx", "group", "fx"), V("group:tempo", "group", "tempo"),
               V("lfo.1", "lfo", "lfo 1"), V("render:channel.a", "channel", "a"),
@@ -154,6 +162,7 @@ def test_a_page_node_shows_its_section_in_place_of_the_selection(pane, monkeypat
     shows the selection."""
     r, d = pane
     p, st = r.panel, _st(r)
+    in_view(r)
     seen = node_point(monkeypatch, st)
     hist = p.history = ui.PageHistory(ui.view_of(p))
 
@@ -246,15 +255,16 @@ def test_an_lfo_nodes_view_is_its_whole_editor_its_scope_above_its_knobs(pane, m
 
 
 def test_the_clock_is_on_the_head_whatever_the_pane_shows(pane):  # noqa: F811
-    """Tempo is the meta controller's: tap, nudge, the bpm and the trigger sit on
-    GRAPH's head beside the decks, drawn on every view the pane shows, and a tap
-    there reaches the one clock."""
+    """Tempo is the meta controller's: the tap pad, the bpm steps, the meter and the
+    trigger sit at GRAPH's head's right, drawn on every view the pane shows, and a
+    press on the pad reaches the one clock."""
     r, d = pane
     for key in ("selection", "seq", "routing"):
         r.reg["ui.page"].set(PAGE_KEYS.index("graph" if key == "selection" else key))
         d.run(d.wait(2))
         assert ui_pane.showing(r.panel) == key
-        for pid in (ui_tempo.TAP, ui_tempo.TRIGGER, ui_tempo.BPM, f"{ui_tempo.NUDGE}.+"):
+        for pid in (ui_tempo.TAP, ui_tempo.TRIGGER, ui_tempo.METER, f"{ui_tempo.BPM}.+",
+                    f"{ui_tempo.BPM}.−"):
             assert pid in d.rects, (key, pid)
     assert "lfo" not in ui_pane.KEYS
     d.run(d.click(ui_tempo.TAP), d.park(), d.wait(1))
@@ -267,7 +277,7 @@ def test_a_selected_effects_key_toggles_are_switches(pane, monkeypatch):  # noqa
     st = _st(r)
     e = ui_graph.group_edit(r.panel)
     assert e.add_node("effect", "acid") is None
-    assert e.set_key("acid", True) is None
+    assert e.set_key("acid.1", True) is None
     d.run(d.wait(3))
     drawn: dict[str, str] = {}
     for how in ("switch", "slider", "select"):
@@ -277,11 +287,11 @@ def test_a_selected_effects_key_toggles_are_switches(pane, monkeypatch):  # noqa
             drawn[pid] = _how
             return _real(panel, k, pid, *a, **kw)
         monkeypatch.setattr(ui_fields, how, spy)
-    r.panel.select_graph_node("render:acid")
+    r.panel.select_graph_node("render:acid.1")
     d.run(d.wait(4))
-    assert st["pane_drawn"] == ["selection"] and r.panel.graph_selected == "render:acid"
-    assert drawn["key.acid.keep"] == drawn["key.acid.invert"] == "switch"
-    assert drawn["key.acid.level"] == "slider" and drawn["key.acid.measure"] == "select"
+    assert st["pane_drawn"] == ["selection"] and r.panel.graph_selected == "render:acid.1"
+    assert drawn["acid.1.key.keep"] == drawn["acid.1.key.invert"] == "switch"
+    assert drawn["acid.1.key.level"] == "slider" and drawn["acid.1.key.measure"] == "select"
 
 
 def _fake_pick(monkeypatch, pick: dict[str, int]) -> None:
@@ -407,7 +417,7 @@ def test_only_an_enabled_kinect_node_reaches_the_kinect_pane(kinect_rig, monkeyp
         _node_side(rig, n)
     assert calls == []
     assert ui_kinect.is_kinect_node(_kinect_node(Dev()))
-    assert not ui_kinect.is_kinect_node(graphview.VNode("render:acid", "render", "acid", ref=Dev()))
+    assert not ui_kinect.is_kinect_node(graphview.VNode("render:acid.1", "render", "acid", ref=Dev()))
     _node_side(rig, _kinect_node(Dev()))
     assert len(calls) == 1
 

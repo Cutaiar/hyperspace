@@ -52,9 +52,9 @@ class Stage:
     def __init__(self, ctx, size: tuple[int, int]):
         self.ctx, self.size = ctx, size
         self.st = FxState()
-        self.mv = self.st.values["mandel"]
+        self.mv = self.st.values["mandel.1"]
         self.defaults = dict(self.mv, on=True)
-        self.st.values["palette"].update(on=True, mix=1.0, **GRADIENT)
+        self.st.values["palette.1"].update(on=True, mix=1.0, **GRADIENT)
         self.chain = FxChain(ctx, self.st)
         self.src = ctx.texture(size, 4)
         self.mid = ctx.framebuffer(color_attachments=[ctx.texture(size, 4, dtype="f2")])
@@ -65,9 +65,9 @@ class Stage:
         self.mv.clear()
         self.mv.update(self.defaults)
         self.mv.update(view)
-        self.chain.run_one("mandel", self.src, self.mid if palette else self.out, self.t, opaque=1)
+        self.chain.run_one("mandel.1", self.src, self.mid if palette else self.out, self.t, opaque=1)
         if palette:
-            self.chain.run_one("palette", self.mid.color_attachments[0], self.out, self.t,
+            self.chain.run_one("palette.1", self.mid.color_attachments[0], self.out, self.t,
                                opaque=1)
         self.t += 1 / FPS
         w, h = self.size

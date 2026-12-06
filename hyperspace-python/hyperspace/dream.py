@@ -23,7 +23,7 @@ At Hold (``k``) 1 it holds nothing: each picture is dreamed anew. Lower,
 persistent content accumulates steps and dreams deep; content that moved
 fades at ``k`` — its coverage with it (the old mask's linger merged into
 Hold). The knobs come with each picture (`submit`'s
-``params``, the effect's `fx.dream.*`): nothing here reads a registry. Octaves run one
+``params``, the effect node's `dream.<n>.*`): nothing here reads a registry. Octaves run one
 scale a frame in rotation ("2 alt", "3 alt") with the reference engine's
 lost-detail reinjection — the same cost as one octave. The stability
 rule, ``step × steps / k`` under a ceiling, is a guard
@@ -348,7 +348,7 @@ class DreamWorker:
     `cfg` is the ``[dream]`` section. `step_fn(D, mask, params) → D`
     replaces the net for tests; `alias` forces the copy path (None =
     probe). Its knobs come with each picture (`submit`'s ``params``), so a
-    lane riding ``fx.dream.step`` lands on the next job.
+    lane riding ``dream.<n>.step`` lands on the next job.
     """
 
     # how many times the worker has been lent (`lend`): a job for an earlier
@@ -611,9 +611,11 @@ class DreamWorker:
     def stats(self) -> dict[str, Any]:
         now = time.perf_counter()
         recent = [ms for t, ms in list(self._times) if now - t <= HISTORY]
+        hz = len(recent) / HISTORY          # steps finished a second: 0 while nothing dreams
         if not recent:
             recent = [ms for _, ms in list(self._times)[-5:]]
         return {
+            "hz": hz,
             "device": self.device.type,
             "path": self.path,
             "precision": "fp16" if self.dtype is torch.float16 else "fp32",

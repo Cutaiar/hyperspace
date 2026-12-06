@@ -39,6 +39,7 @@ from imgui_bundle import imgui
 
 from . import fx, ui, ui_kit, undo
 from .params import Kind
+from .view import effect_owner
 
 SELECT_SIZE = "sm"       # 28 tall, as `ui.FIELD_ROW_H`
 BUTTON_SIZE = "sm"
@@ -381,7 +382,7 @@ class Shape:
 def _spec_of(panel, p):
     """The effect file's `@param` behind `p` (`fx.ParamSpec`), or None for
     a param that is not an effect's own uniform."""
-    if not p.id.startswith("fx."):
+    if effect_owner(p.id) is None:
         return None
     files = getattr(getattr(panel.reg, "fx_state", None), "files", None)
     got = fx.param_of(p.id, files) if files else None
@@ -1171,15 +1172,19 @@ CHIP_VARIANT = "outline"  # an unlit chip: the kit's outline Button, a border an
 CHIP_RADIUS = "sm"        # its corners (tokens.RADII): a button's, not a pill's
 
 
+ICON_GAP = 5.0           # px between a chip's icon and the short word after it
+
+
 def chip(label: str, size=None, lit: bool = False, color=None, *, pad=None,
          pill: bool = False, icon: str | None = None, variant: str | None = None,
-         reveal: float = 1.0, join=None) -> bool:
+         reveal: float = 1.0, join=None, short: str = "") -> bool:
     """`ui.chip` / `ui.lit_chip` on the kit — and, with `pill` off and its
     own `pad`, `ui.button` / `ui.small_button` / `ui.arrow_button`: the kit's
     Button chrome at the stock widget's size (its words and `pad`, by
     default `ui.CHIP_PAD`; or `size`), lit solid in the one red; the words
     in the panel's own face through imgui's RenderText — TEXT, or `color`
-    (an unlit `lit_chip`'s DIM) — or a Lucide `icon` in their place.
+    (an unlit `lit_chip`'s DIM) — or a Lucide `icon` in their place, with
+    `short` (a word or two standing for the label) after it where given.
 
     The hit is an `invisible_button` with the widget's own label, so its
     imgui id is the stock one's exactly (the label's hash), and the panel
@@ -1193,12 +1198,20 @@ def chip(label: str, size=None, lit: bool = False, color=None, *, pad=None,
     k = ui_kit.begin(None)
     D = _m("draw")
     pad = ui.CHIP_PAD if pad is None else pad
-    words = "" if icon else label.split("##")[0]
+    words = (short if icon else label.split("##")[0])
     sx = size.x if size is not None else 0.0
     sy = size.y if size is not None else 0.0
     line = imgui.get_text_line_height()
-    w = sx if sx > 0 else (line + 2 * pad.y if icon else imgui.calc_text_size(words).x + 2 * pad.x)
     h = sy if sy > 0 else line + 2 * pad.y
+    g = min(16.0, h - 6.0)                      # an icon's box
+    if sx > 0:
+        w = sx
+    elif icon and words:
+        w = g + ICON_GAP + imgui.calc_text_size(words).x + 2 * pad.x
+    elif icon:
+        w = line + 2 * pad.y
+    else:
+        w = imgui.calc_text_size(words).x + 2 * pad.x
     p = imgui.get_cursor_screen_pos()
     x, y = p.x, p.y
     dl = imgui.get_window_draw_list()
@@ -1218,19 +1231,23 @@ def chip(label: str, size=None, lit: bool = False, color=None, *, pad=None,
     # lit: white on the red; an unlit lit_chip: its colour; anything else: TEXT
     ink = imgui.ImVec4(1, 1, 1, 1) if lit else (color if color is not None else ui.TEXT)
     ink = imgui.ImVec4(ink.x, ink.y, ink.z, ink.w * reveal)
+    tx = None                                   # where the words start; None: centred
     if icon:
-        g = min(16.0, h - 6.0)
+        tw = imgui.calc_text_size(words).x if words else 0.0
+        ix = x + (w - g - (ICON_GAP + tw if words else 0.0)) / 2
+        tx = ix + g + ICON_GAP
         if reveal > 0.01:
-            D.icon(dl, icon, x + (w - g) / 2, y + (h - g) / 2, g,
+            D.icon(dl, icon, ix, y + (h - g) / 2, g,
                    (ink.x, ink.y, ink.z, ink.w * (0.5 if dim else 1.0)))
-    elif words and reveal > 0.01:
+    if words and reveal > 0.01:
         tw = imgui.calc_text_size(words).x
         # through imgui's own RenderText, as a stock button draws its words:
         # no item, and nothing a reader of the draw list's add_text calls
         # (the desk's glyph tests) would take for a drawing of its own
         imgui.push_style_color(imgui.Col_.text, ink)
-        imgui.internal.render_text(imgui.ImVec2(round(x + (w - tw) / 2), round(y + (h - line) / 2)),
-                                   words)
+        imgui.internal.render_text(
+            imgui.ImVec2(round(x + (w - tw) / 2 if tx is None else tx), round(y + (h - line) / 2)),
+            words)
         imgui.pop_style_color()
     return bool(hit)
 

@@ -4,6 +4,7 @@ the desk refuses."""
 # ruff: noqa: F811
 
 import pytest
+from support.loadable import have_instances
 from support.midi import rig  # noqa: F401 — the fixture
 from support.undo import boot, cc, frames, labels, settle
 
@@ -20,50 +21,51 @@ def test_a_desk_control_learn_binds_one_patch_row_with_no_file_and_no_adapter(tm
     the profile and the param; with no profile, a plain `abs` row in the
     row's own words. The param's old knob lets go, and is named."""
     r = boot(tmp_path / "home")
+    have_instances(r)                                        # its copies' count a param
     table = r.table
     lrn = Learn(r.reg, table)                                # not the adapter's
     r.undo.clear()
     assert not lrn.learn_control("cc:*:18", apc40)           # nothing armed: nothing
     on_disk = table.path.read_bytes() if table.path.exists() else None
     serial, desk_serial = table.redraw_serial, table.desk_serial
-    lrn.arm("view.depth4", "desk")
+    lrn.arm("shape.1.depth4", "desk")
     assert lrn.learn_control("cc:*:18", apc40)
-    (row,) = [b for b in table.desk() if b.target == "view.depth4"]
+    (row,) = [b for b in table.desk() if b.target == "shape.1.depth4"]
     assert (row.source, row.op, row.layer, row.feedback, row.ring) \
         == ("cc:*:18", "abs", "preset", "ring", apc40.RING_VOLUME)
     assert table.redraw_serial > serial and table.desk_serial == desk_serial
     assert lrn.learning is None and not lrn.refused
     # its old knob lets go and is named: D1, the fresh layer's (apc40.SCENE)
-    assert lrn.last == "learned view.depth4 ← D3 (device knob 3) (into the patch); D1 let go"
+    assert lrn.last == "learned shape.1.depth4 ← D3 (device knob 3) (into the patch); D1 let go"
     assert (table.path.read_bytes() if table.path.exists() else None) == on_disk
     settle(r)
-    assert labels(r) == ["learn view.depth4"]
+    assert labels(r) == ["learn shape.1.depth4"]
     assert r.undo.undo()                                     # back on D1 alone
-    assert [b.source for b in table.desk() if b.target == "view.depth4"] == ["cc:*:16"]
+    assert [b.source for b in table.desk() if b.target == "shape.1.depth4"] == ["cc:*:16"]
     # the param's knob moves to another control: the old one lets go, by glyph
-    assert [b.source for b in table.desk() if b.target == "view.bright" and b.kind == "cc"] \
+    assert [b.source for b in table.desk() if b.target == "shape.1.bright" and b.kind == "cc"] \
         == ["cc:0:48"]
-    lrn.arm("view.bright", "desk")
+    lrn.arm("shape.1.bright", "desk")
     assert lrn.learn_control("cc:0:19", apc40)
-    assert lrn.last == "learned view.bright ← D4 (device knob 4) (into the patch); K1 let go"
-    assert [b.source for b in table.desk() if b.target == "view.bright" and b.kind == "cc"] \
+    assert lrn.last == "learned shape.1.bright ← D4 (device knob 4) (into the patch); K1 let go"
+    assert [b.source for b in table.desk() if b.target == "shape.1.bright" and b.kind == "cc"] \
         == ["cc:0:19"]
     # the op: a note is a toggle with an LED, the cue knob is relative, a
     # knob on a trigger is a toggle; no profile is a plain row
-    lrn.arm("view.lines", "desk")
+    lrn.arm("shape.1.lines", "desk")
     pad = f"note:3:{apc40.N_CLIP[2]}"                        # clip row 3, track 4
     assert lrn.learn_control(pad, apc40)
-    row = next(b for b in table.desk() if b.target == "view.lines" and b.source == pad)
+    row = next(b for b in table.desk() if b.target == "shape.1.lines" and b.source == pad)
     assert (row.op, row.feedback, row.on) == ("toggle", "led", apc40.GREEN)
-    lrn.arm("view.instances", "desk")
+    lrn.arm("instances.1.count", "desk")
     assert lrn.learn_control(f"cc:0:{apc40.CC_CUE}", apc40)
-    assert next(b for b in table.desk() if b.target == "view.instances"
+    assert next(b for b in table.desk() if b.target == "instances.1.count"
                 and b.number == apc40.CC_CUE).op == "rel"
-    lrn.arm("view.speed", "desk")
+    lrn.arm("shape.1.speed", "desk")
     assert lrn.learn_control("cc:0:20")
     row = next(b for b in table.desk() if b.source == "cc:0:20")
-    assert (row.target, row.op, row.feedback) == ("view.speed", "abs", None)
-    assert lrn.last.startswith("learned view.speed ← MIDI CC 20 ch1 (into the patch)")
+    assert (row.target, row.op, row.feedback) == ("shape.1.speed", "abs", None)
+    assert lrn.last.startswith("learned shape.1.speed ← MIDI CC 20 ch1 (into the patch)")
     # a learn armed for a hand is not the desk's to complete… by the adapter
     # (`MidiIO._handle` asks `accepts`); an id the registry lacks never lands
     lrn.arm("no.such.param", "desk")
@@ -77,6 +79,7 @@ def test_every_learn_road_is_one_undo_step_and_a_held_question_is_none(tmp_path)
     whole), the prompt's Replace, and a knob's desk row. Undoing it is a
     restore, not a load: `desk_serial` does not move."""
     r = boot(tmp_path / "home")
+    have_instances(r)                                    # the shape's copies: their params there
     reg, table, lrn, u = r.reg, r.table, r.learn, r.undo
 
     def routes():
@@ -84,41 +87,41 @@ def test_every_learn_road_is_one_undo_step_and_a_held_question_is_none(tmp_path)
 
     def desk():
         return [b.to_json() for b in table.desk()]
-    table.set_routes([Binding("hand:3", "view.inst_amp", "position"),
-                      Binding("hand:3", "view.depth4", "push", 0.4, when="hand:14"),
-                      Binding("lfo:0", "view.bright", "push", 0.3)])
+    table.set_routes([Binding("hand:3", "instances.1.amplitude", "position"),
+                      Binding("hand:3", "shape.1.depth4", "push", 0.4, when="hand:14"),
+                      Binding("lfo:0", "shape.1.bright", "push", 0.3)])
     settle(r)
     u.clear()
     was = routes()
     # a hand learn: the axis moves to the new param — its old rows go, the
     # position and the push, and one ⌘Z brings both back
-    lrn.arm("view.speed")
+    lrn.arm("shape.1.speed")
     lrn.learn_source("hand:3")
-    assert table.owner("view.speed").source == "hand:3" and table.owner("view.inst_amp") is None
-    assert table.owner("view.depth4") is None
-    assert lrn.last.endswith("(into the patch; moved from view.inst_amp, view.depth4)")
+    assert table.owner("shape.1.speed").source == "hand:3" and table.owner("instances.1.amplitude") is None
+    assert table.owner("shape.1.depth4") is None
+    assert lrn.last.endswith("(into the patch; moved from instances.1.amplitude, shape.1.depth4)")
     settle(r)
-    assert labels(r) == ["learn view.speed"]
-    assert u.undo() and routes() == was and u.status == "undid learn view.speed"
-    assert u.redo() and table.owner("view.speed").source == "hand:3"
+    assert labels(r) == ["learn shape.1.speed"]
+    assert u.undo() and routes() == was and u.status == "undid learn shape.1.speed"
+    assert u.redo() and table.owner("shape.1.speed").source == "hand:3"
     assert u.undo() and routes() == was
     # a taken target asks; Replace is the step, and the old owner comes back
     frames(r, 3)
-    lrn.arm("view.bright")
+    lrn.arm("shape.1.bright")
     lrn.learn_source("hand:7")
     assert lrn.pending is not None
     settle(r)
     assert u.stack == []                                     # a question changes nothing
     lrn.resolve_pending(True)
     settle(r)
-    assert labels(r) == ["learn view.bright"] and table.owner("view.bright").source == "hand:7"
+    assert labels(r) == ["learn shape.1.bright"] and table.owner("shape.1.bright").source == "hand:7"
     assert u.undo() and routes() == was
     # the same axis again onto the same param only refreshes the gate: a step too
     frames(r, 3)
-    lrn.arm("view.inst_amp")
+    lrn.arm("instances.1.amplitude")
     lrn.learn_source("hand:3", when="hand:18")
     settle(r)
-    assert table.owner("view.inst_amp").when == "hand:18" and len(u.stack) == 1
+    assert table.owner("instances.1.amplitude").when == "hand:18" and len(u.stack) == 1
     assert u.undo() and routes() == was
     # a knob learn: a desk row of the loadable patch's, taking the control's old row
     frames(r, 3)
@@ -140,8 +143,8 @@ def test_the_save_param_takes_no_learned_control_from_desk_or_pad(rig, tmp_path)
     """Only a `momentary` row may drive `desk.save`. A
     learn onto it is refused (the desk, the pad), the table refuses a
     latching row at runtime, a loadable patch's desk row that would latch it drops
-    with a note, and a hand-edited bindings.json loses such a row with a
-    note — never a crash, never SAVE stuck on."""
+    with a note, and a hand-edited bindings.json holding such a row is
+    refused, the file untouched — never a crash, never SAVE stuck on."""
     from hyperspace.learn import SAVE_REFUSAL
 
     t, m = rig.midi.table, rig.midi
@@ -170,8 +173,8 @@ def test_the_save_param_takes_no_learned_control_from_desk_or_pad(rig, tmp_path)
     (tmp_path / "h").mkdir()
     meta_rows = [b for b in Bindings.factory().bindings if routing.is_meta_row(b)]
     Bindings([*meta_rows, Binding("key:S", SAVE_PARAM, "toggle")], path=path).write()
-    loaded = Bindings.load(path, legacy_midi=None)
-    assert "dropped key:S → desk.save (toggle): desk.save takes only a momentary row " \
-           "(held, never latched)" in loaded.notes
+    text = path.read_text()
+    loaded = Bindings.load(path)
+    assert loaded.refused and "desk.save takes only a momentary row" in loaded.error
     assert [b.op for b in loaded.bindings if b.target == SAVE_PARAM] == ["momentary"]
-    assert "\"key:S\"" not in path.read_text()                     # written back once
+    assert path.read_text() == text                                # left for the tool

@@ -14,14 +14,18 @@ from hyperspace import graph as G
 from hyperspace import graphview, ui_graph
 from hyperspace.outputs import Switches
 
-FRAME0 = (("shape", "scene.geometry"),)
+FRAME0 = (("shape.1", "scene.geometry"),)
 RUN = (*FRAME0, ("scene", "output.all.image"))
 # every node at hand on one screen: the run along y = 0, the free node below
-PLACES = {"render:scene": [0, 0], "render:output.all": [700, 0], "render:shape": [-800, 0]}
+PLACES = {"render:scene": [0, 0], "render:output.all": [700, 0], "render:shape.1": [-800, 0],
+          "render:camera.1": [-800, -400]}
+# the camera the lift gives a file's scene (`tools/migration/cameraids.py`)
+CAMERA = ("camera.1", "scene.camera")
 
 
 def wires_of(rig) -> set[tuple[str, str]]:
-    return {(w.src, w.dst) for w in rig.loaded_patch.graph.spec.wires}
+    """The section's wires, less the scene's camera."""
+    return {(w.src, w.dst) for w in rig.loaded_patch.graph.spec.wires} - {CAMERA}
 
 
 def run_of(rig) -> tuple[str, ...]:
@@ -36,7 +40,7 @@ def two_cable_rig(rig):
     from support.loadable import put
 
     put(rig.lib.home, "Two", schema="hyperspace.preset/7", graph=_section(
-        *FRAME0, ("scene", "acid.image"), ("acid", "output.all.image"),
+        *FRAME0, ("scene", "acid.1.image"), ("acid.1", "output.all.image"),
         nodes=[{"kind": "effect", "file": "wobble", "instance": 2}]))
     rig.lib.load("loadable", "Two")
     gs = rig.lib.loaded_patch.graph
@@ -45,14 +49,14 @@ def two_cable_rig(rig):
     frame(rig.panel, "graph")
     st = ui_graph._state(rig.panel)
     st["pin_xy"] = {}                       # only these three nodes' stubs are drawn
-    for nid, x in {"render:scene": 0.0, "render:acid": 300.0,
+    for nid, x in {"render:scene": 0.0, "render:acid.1": 300.0,
                    "render:output.all": 600.0}.items():
         st["pin_xy"][graphview.stub_out(nid)] = (x + 100.0, 0.0)
         st["pin_xy"][graphview.stub_in(nid)] = (x, 0.0)
     return st, st["view"], gs
 
 
-def drag_rig(rig, monkeypatch, *pairs, nodes=(), effects=("acid", "wobble.2"), on=("acid",),
+def drag_rig(rig, monkeypatch, *pairs, nodes=(), effects=("acid", "wobble.2"), on=("acid.1",),
              layout=None):
     """The page drawn on loadable patch "Drag" - the wired frame of `pairs` and
     `nodes` - with a probe on `_moved` (the editor's origin and scale on
@@ -84,8 +88,8 @@ def drag_rig(rig, monkeypatch, *pairs, nodes=(), effects=("acid", "wobble.2"), o
         return real(panel, st, view)
     monkeypatch.setattr(ui_graph, "_moved", moved)
     for e in on:
-        if rig.reg.get(f"fx.{e}.on") is not None:
-            rig.reg[f"fx.{e}.on"].set(True)
+        if rig.reg.get(f"{e}.on") is not None:
+            rig.reg[f"{e}.on"].set(True)
     for _ in range(4):
         frame(rig.panel, "graph")
     return gs, probe

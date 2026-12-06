@@ -13,6 +13,7 @@ from wiredframe import Shows, graph
 from hyperspace import graph as G
 from hyperspace import graphview
 from hyperspace.outputs import Switches, View
+from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
 S = Switches
@@ -33,7 +34,7 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     cable is then not read); with none, All outputs' wire into the same port
     while the bus cable stands; cut, nothing. A cloud's wire is no bus cable,
     and a wire to a window this frame lacks is dormant, in words."""
-    wires = [G.Wire("lookback", "output.all.image"), G.Wire("hands.layer", "output.all.hands"),
+    wires = [G.Wire("lookback", "output.all.image"), G.Wire("hands.1.layer", "output.all.hands"),
              G.Wire("scene", "output.1.image")]
     assert G.window_ports(wires, 1) == {"image": wires[2], "hands": wires[1], "guide": None,
                                         "depth": None}
@@ -52,7 +53,7 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     section = {"nodes": [{"kind": "effect", "file": "acid", "instance": 2}],
                "wires": _wires(("history", "acid.2.image"), ("acid.2", "output.2.image"),
                                ("hands", "output.4.hands"))}
-    assert G.read_graph(section, effects=FILES).notes == ()
+    assert O.read(section, effects=FILES).notes == ()
     g = graph(shows, section, effects=RUN)
     o2, o4 = g.nodes["output.2"], g.nodes["output.4"]
     end = o2.inputs["image"]
@@ -62,10 +63,10 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     assert g.nodes["acid.2"].placed == "wire" and "acid.2" in g.placed_names
     assert o2.inputs["hands"] is None and o2.inputs["readout"] is None
     assert "lookback(capture)" not in g.nodes                 # (none drawn)
-    assert (o4.inputs["hands"] is g.nodes["hands.layer"]
-            and o4.inputs["readout"] is g.nodes["hands.layer"])
+    assert (o4.inputs["hands"] is g.nodes["hands.1.layer"]
+            and o4.inputs["readout"] is g.nodes["hands.1.layer"])
     # output 4 had scene + hands over already: its hands are the layer either way
-    assert plain.nodes["output.4"].inputs["hands"] is plain.nodes["hands.layer"]
+    assert plain.nodes["output.4"].inputs["hands"] is plain.nodes["hands.1.layer"]
     for name in ("output.1", "output.3"):                    # no wire names them
         assert repr(g.nodes[name]) == repr(plain.nodes[name])
     # acid.2 runs nowhere else: not in the run
@@ -78,22 +79,22 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     assert g.nodes["output.3"].inputs["hands"] is g.nodes["hands.2.layer"]   # its state
     # a wire on a node the built graph lacks is dormant, in words (an output
     # this Mac has not open, in the wired frame's names)
-    g = G.build_graph(_views(S()), wired_wiring(G.read_graph(
+    g = G.build_graph(_views(S()), wired_wiring(O.read(
         {"wires": _wires(("hands", "output.3.hands"))}).wiring()))
-    assert g.dormant == {"hands.layer → output.3.hands":
-                         "wire hands.layer → output.3.hands — no output 3 this frame"}
+    assert g.dormant == {"hands.1.layer → output.3.hands":
+                         "wire hands.1.layer → output.3.hands — no output 3 this frame"}
     # a loadable patch load never writes a mute: the windows' switches are as they were
     vs = _views(S(), S(scene=False))
-    G.build_graph(vs, wired_wiring(G.read_graph(section, effects=FILES).wiring()), effects=RUN)
+    G.build_graph(vs, wired_wiring(O.read(section, effects=FILES).wiring()), effects=RUN)
     assert [v.switches for v in vs] == [S(), S(scene=False)]
     cuts = NS(has=lambda w: True, cutting=lambda w: None)
     monkeypatch.setattr(graphview, "_bus_cuts", lambda edit: cuts)
     monkeypatch.setattr(graphview, "_doc", lambda edit: {})
     monkeypatch.setattr(graphview, "_land", lambda e, d, label, said, bus_cuts: said)
     cloud = G.Wire("cloud", "scene.geometry")
-    assert not G.is_fixture_wire(cloud) and G.is_old_cloud_wire(cloud)
+    assert not G.is_fixture_wire(cloud) and O.is_old_cloud_wire(cloud)
     bus = G.Wire("output.all.image", "output.1.image")
-    assert G.is_fixture_wire(bus) and not G.is_old_cloud_wire(bus)
+    assert G.is_fixture_wire(bus) and not O.is_old_cloud_wire(bus)
     assert graphview._cut_bus(None, bus) == f"cut the bus cable {bus}"
 
 
@@ -113,21 +114,21 @@ def test_a_wired_window_shows_its_picture_and_no_other_window_moves(ctx):
             r.wiring = wired_wiring(wired_of(r, section))
         return r, run(ctx, r, views(ctx, S(), S()), frames=2)
 
-    r, (a1, a2) = frame(("warp",), {"wires": _wires(("history", "output.2.image"))})
-    _, (b1, _) = frame(("warp",), None)
+    r, (a1, a2) = frame(("warp.1",), {"wires": _wires(("history", "output.2.image"))})
+    _, (b1, _) = frame(("warp.1",), None)
     _, (c1, _) = frame((), None)
     assert np.array_equal(a1, b1) and np.array_equal(a2, c1) and not np.array_equal(a1, a2)
     assert r.stats["chain_runs"] == 1 and r.stats["routes"][1] == ("shown(scene)", False)
-    assert r.stats["routes"][0] == ("shown(warp)", False)
+    assert r.stats["routes"][0] == ("shown(warp.1)", False)
 
     # `hands-glass-only`: ghost in the scene, ghost.2 the layer, wired to
     # output 2's hands only — output 2 is output 1 plus hands 2 laid over
     # where its layer covers; output 1 shows no layer.
     r = gl_rig(ctx, effects=())
-    r.ghost_states = {"ghost.2": GhostState(on=True)}
+    r.ghost_states["hands.2"] = GhostState(on=True)
     r.wiring = wired_wiring(G.read_graph(_fixture("hands-glass-only")["graph"]).wiring())
     a, b = run(ctx, r, views(ctx, S(), S()), frames=2)
-    g2 = r.ghost_of("ghost.2")
+    g2 = r.ghost_of("hands.2")
     assert r._graph.nodes["output.2"].inputs["hands"] is r._graph.nodes["hands.2.layer"]
     differ = (a != b).any(axis=2)
     assert differ.any()

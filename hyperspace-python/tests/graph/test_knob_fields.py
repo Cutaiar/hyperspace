@@ -20,7 +20,7 @@ from tools.migration.graphmigrate import wired_wiring
 
 DISTORT = Path(__file__).resolve().parents[2] / "loadable" / "distort"
 SAVED = sorted(p for p in DISTORT.glob("*.json")
-               if any(k.startswith("fx.wave.") for k in json.loads(p.read_text())["values"])
+               if any(k.startswith("wave.1.") for k in json.loads(p.read_text())["values"])
                and "shake" not in p.stem and "blocks" not in p.stem and "all-three" not in p.stem)
 
 
@@ -28,7 +28,7 @@ def _wired(*wires, nodes=("line", "wave")):
     """A wired frame: shape into the scene, `nodes` declared, `wires` (pairs,
     or dicts with a depth)."""
     return {"frame": "wired", "nodes": [{"kind": "effect", "file": n} for n in nodes],
-            "wires": [{"from": "shape", "to": "scene.geometry"},
+            "wires": [{"from": "shape.1", "to": "scene.geometry"},
                       *(w if isinstance(w, dict) else {"from": w[0], "to": w[1]} for w in wires)]}
 
 
@@ -38,25 +38,25 @@ def _spec(section):
 
 def _section(wires, nodes=()):
     return {"frame": "wired", "nodes": list(nodes),
-            "wires": [{"from": "shape", "to": "scene.geometry"},
-                      {"from": "pattern", "to": "shape.faces"}, *wires]}
+            "wires": [{"from": "shape.1", "to": "scene.geometry"},
+                      {"from": "pattern.1", "to": "shape.1.faces"}, *wires]}
 
 
 def test_a_field_into_a_knob_stands_and_keeps_its_depth():
-    sec = _wired(("scene", "wave.image"), ("wave", "output.all.image"),
-                 {"from": "line", "to": "wave.amount", "depth": 0.25})
+    sec = _wired(("scene", "wave.1.image"), ("wave.1", "output.all.image"),
+                 {"from": "line.1", "to": "wave.1.amount", "depth": 0.25})
     spec = _spec(sec)
     assert not spec.notes, spec.notes
-    w = next(w for w in spec.wires if w.dst == "wave.amount")
+    w = next(w for w in spec.wires if w.dst == "wave.1.amount")
     assert w.depth == 0.25
-    assert w.to_json() == {"from": "line", "to": "wave.amount", "depth": 0.25}
+    assert w.to_json() == {"from": "line.1", "to": "wave.1.amount", "depth": 0.25}
     # a depth of 1 is not written: every other wire is saved as it was
-    assert G.Wire("line", "wave.amount").to_json() == {"from": "line", "to": "wave.amount"}
+    assert G.Wire("line.1", "wave.1.amount").to_json() == {"from": "line.1", "to": "wave.1.amount"}
     # the depth is not part of what the wire is
-    assert G.Wire("line", "wave.amount", 0.5) == G.Wire("line", "wave.amount")
+    assert G.Wire("line.1", "wave.1.amount", 0.5) == G.Wire("line.1", "wave.1.amount")
     # read back as written
     again = _spec({**sec, "wires": [x.to_json() for x in spec.wires]})
-    assert next(w for w in again.wires if w.dst == "wave.amount").depth == 0.25
+    assert next(w for w in again.wires if w.dst == "wave.1.amount").depth == 0.25
     from hyperspace import patches
     assert patches.wire_type(w, patches.INTO) == G.FIELD     # the one lookup
 
@@ -67,8 +67,8 @@ def test_a_field_into_a_knob_stands_and_keeps_its_depth():
     ("drift", "Wave's Drift is a rate: its clock turns once for the whole frame"),
 ])
 def test_a_knob_that_takes_no_field_says_why(port, said):
-    spec = _spec(_wired(("scene", "wave.image"), ("wave", "output.all.image"),
-                        ("line", f"wave.{port}")))
+    spec = _spec(_wired(("scene", "wave.1.image"), ("wave.1", "output.all.image"),
+                        ("line.1", f"wave.1.{port}")))
     assert any(said in n for n in spec.notes), spec.notes
 
 
@@ -79,14 +79,14 @@ def test_graph_draws_a_knobs_field_port_once_wired():
 
     def ports(section):
         spec = _spec(section)
-        g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("line", "wave"))
+        g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("line.1", "wave.1"))
         view = graphview.build(Bindings(), Registry(), None, None, g, spec)
         return {p.id for n in view.nodes for p in n.ports}
-    plain = ports(_wired(("scene", "wave.image"), ("wave", "output.all.image")))
-    assert "rin:wave/image" in plain and "rin:wave/amount" not in plain
-    wired = ports(_wired(("scene", "wave.image"), ("wave", "output.all.image"),
-                         ("line", "wave.amount")))
-    assert "rin:wave/amount" in wired and "rin:wave/waves" not in wired
+    plain = ports(_wired(("scene", "wave.1.image"), ("wave.1", "output.all.image")))
+    assert "rin:wave.1/image" in plain and "rin:wave.1/amount" not in plain
+    wired = ports(_wired(("scene", "wave.1.image"), ("wave.1", "output.all.image"),
+                         ("line.1", "wave.1.amount")))
+    assert "rin:wave.1/amount" in wired and "rin:wave.1/waves" not in wired
 
 
 def test_a_slot_inherits_its_effects_field_only_when_unfed_and_never_through_a_loop():
@@ -96,23 +96,23 @@ def test_a_slot_inherits_its_effects_field_only_when_unfed_and_never_through_a_l
         spec = G.read_graph(section, effects=set(FxState().specs))
         assert not spec.notes, spec.notes
         return G.build_graph(views(Switches()), wired_wiring(spec.wiring()),
-                             effects=tuple(sorted({n["file"] for n in nodes})))
+                             effects=tuple(sorted({f"{n['file']}.1" for n in nodes})))
 
     def slot(g):
         return next(n for n in g.nodes.values() if isinstance(n, G.Effect)
-                    and n.name.startswith("wave.slot.2"))
+                    and n.name.startswith("wave.1.slot.2"))
     # Wave itself unfed: its slot still reads the field on Amount
-    g = build([{"from": "scene", "to": "wave.slot.2.image"},
-               {"from": "wave.slot.2", "to": "output.all.image"},
-               {"from": "line", "to": "wave.amount", "depth": 0.5}],
+    g = build([{"from": "scene", "to": "wave.1.slot.2.image"},
+               {"from": "wave.1.slot.2", "to": "output.all.image"},
+               {"from": "line.1", "to": "wave.1.amount", "depth": 0.5}],
               [{"kind": "effect", "file": "wave", "slots": 2}, {"kind": "effect", "file": "line"}])
     assert slot(g).depths.get("amount") == 0.5
     # the slot feeds the field: no inheritance, said
-    g = build([{"from": "scene", "to": "wave.image"}, {"from": "scene", "to": "wave.slot.2.image"},
-               {"from": "wave.slot.2", "to": "tofield.image"},
-               {"from": "tofield", "to": "wave.amount"},
-               {"from": "wave", "to": "output.all.image"},
-               {"from": "wave.slot.2", "to": "output.1.image"}],
+    g = build([{"from": "scene", "to": "wave.1.image"}, {"from": "scene", "to": "wave.1.slot.2.image"},
+               {"from": "wave.1.slot.2", "to": "tofield.1.image"},
+               {"from": "tofield.1", "to": "wave.1.amount"},
+               {"from": "wave.1", "to": "output.all.image"},
+               {"from": "wave.1.slot.2", "to": "output.1.image"}],
               [{"kind": "effect", "file": "wave", "slots": 2}, {"kind": "effect", "file": "tofield"}])
     assert "amount" not in slot(g).depths
     assert any("makes a loop" in v for v in g.dormant.values())
@@ -126,22 +126,22 @@ def test_a_saved_wave_look_draws_the_same_as_its_patch_of_fields(ctx, path):
 
     from hyperspace.render import Renderer
 
-    saved = {k[len("fx.wave."):]: v for k, v in json.loads(path.read_text())["values"].items()
-             if k.startswith("fx.wave.")}
+    saved = {k[len("wave.1."):]: v for k, v in json.loads(path.read_text())["values"].items()
+             if k.startswith("wave.1.")}
 
     def frames(nodes, wires, values, instances=None):
         r = Renderer(ctx)
-        r.ghost.state.on = False
+        r.ghost_of("hands.1").state.on = False
         section = {"frame": "wired", "nodes": nodes,
-                   "wires": [{"from": "shape", "to": "scene.geometry"},
-                             {"from": "pattern", "to": "shape.faces"}, *wires]}
+                   "wires": [{"from": "shape.1", "to": "scene.geometry"},
+                             {"from": "pattern.1", "to": "shape.1.faces"}, *wires]}
         spec = G.read_graph(section, effects=set(r.fx.state.specs))
         assert not spec.notes, spec.notes
         if instances:
             r.fx.state.set_instances(instances)
         r.wiring = spec.wiring()
         for name, v in values.items():
-            r.fx.state.values[name].update(v)
+            r.fx.state.values[name if "." in name else f"{name}.1"].update(v)
         vs = _views(ctx, 1)
         out = []
         for k in range(3):
@@ -150,13 +150,13 @@ def test_a_saved_wave_look_draws_the_same_as_its_patch_of_fields(ctx, path):
         return out
 
     wave = FxState()
-    wave.values["wave"].update({**saved, "on": True})
-    v = dict(wave.values["wave"])
+    wave.values["wave.1"].update({**saved, "on": True})
+    v = dict(wave.values["wave.1"])
     file = frames([{"kind": "effect", "file": "wave"}],
-                  [{"from": "scene", "to": "wave.image"}, {"from": "wave", "to": "output.1.image"}],
+                  [{"from": "scene", "to": "wave.1.image"}, {"from": "wave.1", "to": "output.1.image"}],
                   {"wave": v})
-    patch = frames(nodes(v), [*wires(v), {"from": "scene", "to": "displace.image"},
-                           {"from": "displace", "to": "output.1.image"}],
+    patch = frames(nodes(v), [*wires(v), {"from": "scene", "to": "displace.1.image"},
+                           {"from": "displace.1", "to": "output.1.image"}],
                    wave_patch(v), instances={ALONG[v["along"]]: 2})
     for k, (a, b) in enumerate(zip(file, patch, strict=True)):
         d = np.abs(a.astype(int) - b).max(axis=2)
@@ -171,12 +171,12 @@ def test_a_thirteenth_field_knob_on_one_effect_is_refused():
     """Palette takes a field on every one of its knobs; the first twelve
     (by key) stand and the thirteenth is dropped with a note naming the
     limit."""
-    knobs = sorted(fx.field_knobs(FxState().specs["palette"]))
+    knobs = sorted(fx.field_knobs(FxState().specs["palette.1"]))
     assert len(knobs) > fx.KNOB_UNITS
-    spec = _spec(_wired(("scene", "palette.image"), ("palette", "output.all.image"),
-                        *(("line", f"palette.{k}") for k in knobs[:fx.KNOB_UNITS + 1]),
+    spec = _spec(_wired(("scene", "palette.1.image"), ("palette.1", "output.all.image"),
+                        *(("line.1", f"palette.1.{k}") for k in knobs[:fx.KNOB_UNITS + 1]),
                         nodes=("line", "palette")))
-    said = G.KNOB_FIELDS_MOST.format(node="palette", most=fx.KNOB_UNITS)
-    assert spec.notes == (f"wire line → palette.{knobs[fx.KNOB_UNITS]} — {said}",)
-    standing = {w.port for w in spec.wires if w.node == "palette" and w.port in knobs}
+    said = G.KNOB_FIELDS_MOST.format(node="palette.1", most=fx.KNOB_UNITS)
+    assert spec.notes == (f"wire line.1 → palette.1.{knobs[fx.KNOB_UNITS]} — {said}",)
+    standing = {w.port for w in spec.wires if w.node == "palette.1" and w.port in knobs}
     assert standing == set(knobs[:fx.KNOB_UNITS])

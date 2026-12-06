@@ -9,10 +9,12 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from hyperspace import graph as G
 from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
+from hyperspace.view import SHAPE, ShapeState
+from support.faces_view import faces_view
+from tools.migration import oldsection as O
 from tools.migration.graphmigrate import wired_wiring
 
 from .media_channels import EIGHT
@@ -76,17 +78,18 @@ def _px(f) -> np.ndarray:
 
 
 def _faces(**kw):
-    from hyperspace.view import ViewState
 
-    return ViewState(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-                     faces=True, lines=False, points=False, bright=2.0, zoom=1.6,
-                     media_scale=1.0, **kw)
+    nodes = kw.pop("nodes", {})
+    shape = ShapeState.at(form=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
+                          faces=True, lines=False, points=False, bright=2.0, zoom=1.6)
+    return faces_view(media_scale=1.0, **kw, nodes={SHAPE: shape, **nodes})
 
 
 def _empty(**kw):
-    from hyperspace.view import ViewState
 
-    return ViewState(lines=False, points=False, faces=False, **kw)
+    nodes = kw.pop("nodes", {})
+    return faces_view(**kw, nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                                  **nodes})
 
 
 def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None,
@@ -98,15 +101,18 @@ def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None,
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = media
     st = r.fx.state
     if instances:
         st.set_instances(instances)
     for name, v in (values or {}).items():
-        st.values[name].update(v)
-    spec = G.read_graph(section(("frame", "fx.image"), *pairs, nodes=nodes),
-                        effects=set(st.specs))
+        st.values[name if "." in name else f"{name}.1"].update(v)
+    # `pairs` in today's names; the section they are laid into is in the
+    # words before the wired frame, where the shape's faces were `shape.faces`
+    old = [(a, "shape.faces" if b == "shape.1.faces" else b) for a, b in pairs]
+    spec = O.read(section(("frame", "fx.image"), *old, nodes=nodes),
+                  effects=set(st.specs))
     assert not spec.notes, spec.notes
 
     r.wiring = wired_wiring(replace(spec.wiring(), backdrop_history=history))

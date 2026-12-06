@@ -84,7 +84,7 @@ from rest in 5° steps only the Flow mark and the Orbit; over 40 random
 poses of every shape none is. Every other pose draws as it always did
 (decision register row 542;
 `tests/render/test_camera_and_pose.py::test_a_shape_flat_toward_the_eye_draws_at_full_weight`,
-`::test_the_depth_floor_leaves_a_deep_shape_as_it_was`). On the VIEW page the header says 3D or 4D, the Shape menu lists
+`::test_the_depth_floor_leaves_a_deep_shape_as_it_was`). On the shape's panel the head says 3D or 4D, the Shape menu lists
 the 4D shapes and then the 3D ones under their own headings (the index
 stays the identity), and the W plane keys dim while they can do nothing.
 
@@ -274,7 +274,7 @@ icosahedron flakes (a copy at each corner), and three cuts of a cube into
 8 corners) and the Vicsek cross (the middle and the 6 face centres). The
 row above is each one's first levels, what a thumbnail and `geom` hold;
 on screen it is drawn for the frame, to the detail the zoom shows, and
-`camera.zoom` never runs out on it (`fractal.step`). Its faces are every cell's, the
+`shape.1.scale` never runs out on it (`fractal.step`). Its faces are every cell's, the
 split ones too, so a face pattern or a picture wired into `shape.faces`
 is drawn at every size, one inside another.
 
@@ -292,7 +292,7 @@ edges, so they are drawn coarser than the rest (`Fractal.split`).
 **Drawing a fractal** (plan 64). The renderer draws every shape through one
 interface (`shapeframe.frame`); a fractal's provider walks the cells the eye
 can see (`fractal.walk`: the cull, with the world's offset, and the split, on
-the CPU), then draws them one of two ways, `view.frac_additive`:
+the CPU), then draws them one of two ways, `shape.1.frac_additive`:
 
 - **sorted** (the default) makes the frame's geometry on the CPU
   (`fractal.geometry_of`) and the scene pass painter-sorts it as any
@@ -340,7 +340,7 @@ each other, as a star's do; a pentagram is filled, its outline its five
 tips and the five points where its edges cross (`_star_crossings`).
 Those crossings are V's rows after its corners (`geom()["corners"]`):
 faces use them, no edge does, and the renderer dots only the corners,
-in a scene too (`_scene_style`). VIEW's header and the table above count
+in a scene too (`_scene_style`). The shape's panel's head and the table above count
 the corners as V
 (`tests/render/test_shapes.py::test_the_snub_icosidodecadodecahedron_is_uniform`,
 `::test_a_pentagram_face_is_filled_once`,
@@ -360,7 +360,7 @@ order (`geom()["layers"]`, `["style"]`); its faces are the layers' own.
 Each edge's line density is its own layer's, so a 864-edge glome thins
 out without thinning the star inside it.
 
-**The 3D switch** (`view.three_d`, VIEW page "3D"). Holds a 4D shape's
+**The 3D switch** (`shape.1.three_d`, "3D" in the shape's panel's look). Holds a 4D shape's
 4D pose and turns it as a rigid 3D body. The renderer draws a 4D shape
 as R(ang)·body — `ViewState.body` a 4×4 turn applied first, None for
 none — and, while the switch holds it (`ViewState.held`), as T(ang)·body,
@@ -373,8 +373,8 @@ rigid; the W planes stop, and a route on a W angle moves nothing. Off,
 the shape goes on in 4D from where it is. Nothing jumps either way
 (`tests/render/test_camera_and_pose.py::test_the_3d_switch_holds_the_pose_and_turns_it_rigidly`). Holding the W
 angles alone would not do: the engine turns the 3D planes before the W
-planes, so a 3D turn under held W angles still moves w. `camera.reset`
-and `rot.reset_w` take the body back out. A 3D shape is the same with
+planes, so a 3D turn under held W angles still moves w. `shape.1.reset`
+and `shape.1.reset_w` take the body back out. A 3D shape is the same with
 the switch on or off.
 
 **A new shape** goes at the end of `SHAPES` (the index is its identity),
@@ -388,11 +388,11 @@ digest must never move.
 
 **The transform** (plan 26, one camera): the CPU rotates the shape in
 4D across six planes (`rot.*`), projects 4D→3D and applies the
-`camera.yaw` / `camera.pitch` turntable — the shape's world pose
+`shape.1.yaw` / `shape.1.pitch` turntable — the shape's world pose
 (`geometry.world_points`); the vertex shaders take it to the screen
 through one shared 4×4: the shape's world transform `u_model`
-(`geometry.model_matrix`: `camera.zoom` a scale about the world origin,
-then `camera.pan`) and the eye `u_vp` (`geometry.eye_matrix`). Edges are
+(`geometry.model_matrix`: `shape.1.scale` a scale about the world origin,
+then `shape.1.position`) and the eye `u_vp` (`geometry.eye_matrix`). Edges are
 quads expanded in the vertex shader from their two 3D ends, whose width
 and alpha follow w-depth (the near half glows), with brightness
 compensated for edge count so the 120-cell does not clip to a blob;
@@ -401,8 +401,8 @@ real depth. `geometry.project` / `project_h`, the old CPU path to 2D,
 stay the parity oracle.
 
 **World objects** (plan 59, `world.py`): the shape and the two hands are
-world objects, each with a **home** pose — the shape's is `camera.zoom` and
-`camera.pan`, a hand's its tracked palm, through the ghost hands'
+world objects, each with a **home** pose — the shape's is `shape.1.scale` and
+`shape.1.position`, a hand's its tracked palm, through the ghost hands'
 calibration — and an **offset** the world adds, drawn as home ∘ offset. The
 shape's offset composes into `u_model` (`model_matrix(zoom, pan, offset)`)
 on the one-copy path and a flat field with Fit off; while it is the identity
@@ -431,14 +431,16 @@ shape springing home. Routes can read `grip:held`, `grip:flying`,
 depth (`geometry.turned_depth`). Fit and the 3D lattices take no offset, so
 the grip moves nothing there.
 
-**The eye** is a fixed perspective camera on the world's +z axis looking
-at the origin: `eye.fov` (47.6°, `geometry.EYE_FOV`, across the
-picture's shorter side; 10–120°) and `eye.distance` (3.78 shape radii,
-`EYE_DISTANCE`; 1.5–40, log), on the scene node. Since plan 43 C2 they are the **loadable patch's** — with `camera.*` the
-one orbit camera (group `eye`, a patch group: a load lands the
-framing) — and modulatable: a lane breathes the framing (register rows
-555, 574). The defaults are the meta controller's **reference eye** too: the hands'
-calibration is fitted to them, never to the loadable patch's eye. The defaults are
+**A camera** is a node, `camera.<n>`, wired into a scene's `camera`: a
+stored pose and a field of view, `camera.<n>.fov` (47.6°,
+`geometry.EYE_FOV`, across the picture's shorter side; 10–120°), its orbit
+placing it — `camera.<n>.distance` (3.78 shape radii, `EYE_DISTANCE`;
+1.5–40, log), `.yaw`, `.pitch` and `.target.*` about the world origin by
+default. Its params are the **loadable patch's** (group `camera`: a load
+lands the framing) and modulatable: a lane breathes the framing. A scene
+with no camera wired sees through the default camera. Its defaults are the
+meta controller's **reference eye** too: the hands' calibration is fitted
+to them, never to a scene's camera. The defaults are
 `project_h`'s old 3D divide: at zoom 1 and pan 0 every vertex lands
 within 2.3e-13 px of `project_h` in float64 and 1.1e-4 px in float32,
 against a bar of half a pixel
@@ -448,27 +450,28 @@ behind the eye is slid along the edge to just in front of it (`EYE_W`);
 a point behind it is dropped — reachable only past zoom ≈ 3.8, where the
 eye is inside the shape.
 
-**Zoom and pan are the shape's, in the world.** `camera.zoom` scales the
+**Zoom and pan are the shape's, in the world.** `shape.1.scale` scales the
 shape about the world origin (the whole-frame 2D zoom is gone): a scaled
-shape has its own perspective, and copies (`view.instances`) are copies
-in the world, a cell `render.CELL` = 2.4 radii apart before the zoom.
-`camera.pan.x/y` are in world units — shape radii, ±12
-(`params.PAN_RANGE`), y positive down the screen as it always was. A
-loadable patch, camera module or `camera/default.json` without `"units":
-{"camera.pan": "world"}` stored logical px: `params.pan_world` divides
-them by `geometry.PAN_REF_PX` = 324 (the default eye's px per unit at
-1080p, the render cap and the party projector) at load, so an old
-loadable patch sits where it did on the 1080p projector (nearer the centre on a
-smaller window); every save writes the marker, and the schema stays
-`hyperspace.preset/2`. The mouse pans by cursor px / px-per-unit and the
-wheel zooms about the point under the cursor (`app._px_per_unit`). The
-ghost hands and a point cloud never follow `camera.*`: only the shape
-moves.
+shape has its own perspective, and copies (an instancing node's,
+`instances.<n>.count`) are copies in the shape's own frame, a cell
+`render.CELL` = 2.4 radii apart before the zoom, which its pose places.
+`shape.1.position.x/y` are in world units — shape radii, ±12
+(`params.PAN_RANGE`), y positive down the screen. An old loadable patch
+or camera module without `"units": {"camera.pan": "world"}` stored logical
+px: the tool (`tools/migration/loadables.py:pan_world`) divides them by
+`geometry.PAN_REF_PX` = 324 (the default eye's px per unit at 1080p, the
+render cap and the party projector), so it sits where it did on the 1080p
+projector (nearer the centre on a smaller window); a current file is in
+world units and carries no marker. The mouse pans by cursor px /
+px-per-unit, through the camera of the scene output 1 shows
+(`app._px_per_unit`, `Mouse.camera`), and the wheel zooms about the point
+under the cursor. The ghost hands and a point cloud never follow the
+shape's placement: only the shape moves.
 
-**Strokes in world space or screen space** (`view.screen_strokes`,
-"Screen strokes" on the VIEW page, a performance switch, off by
+**Strokes in world space or screen space** (`shape.1.screen_strokes`,
+"Screen strokes" in the shape's panel's look, a performance switch, off by
 default; the owner's toggle of 2026-10-14). Off — world space — the
-edges' width and the dots' radius are × `camera.zoom`, the pre-plan-26
+edges' width and the dots' radius are × `shape.1.scale`, the pre-plan-26
 feel: strokes grow and shrink with the shape, a sub-pixel width folding
 into alpha. On — screen space — they keep their pixel weight whatever
 the zoom. At zoom 1 both draw the same frame byte for byte. One line in
@@ -486,17 +489,17 @@ between its edges.
 face-local UVs. `shaders/patterns.glsl` paints them: `vec4 pattern(int
 mode, vec2 uv, float fid)` (`.rgb` the colour, `.a` the intensity; `uv`
 face-local, (0.5, 0.5) the centre, circumradius 0.5; `fid` the face's
-index). Seventeen patterns (`view.pattern`, `params.PATTERNS` =
+index). Seventeen patterns (`pattern.1.mode`, `params.PATTERNS` =
 `patterns.NAMES`): FLAT, RINGS, PLAID, MOIRE, BLOOM, CAUSTIC, HEX,
 SPIRAL, CELLS, PLASMA, WEAVE, EMBER, METER, PULSE, MARBLE, TRUCHET,
 KALEIDO. Shared colour helpers (`hsv`, `pal`, `hue_rotate`, `luma`, `TAU`,
 `PI`) are `shaders/_common.glsl`, prepended. Both files hot-reload on
 save; a broken edit keeps the last good program and shows the GLSL error
-on the FACES page. The **bitmap** layer textures faces from a file; a bad
+on the pattern panel. The **bitmap** layer textures faces from a file; a bad
 file leaves the plain faces. **Cut-through** matters only in overlay
 mode.
 
-**The eight pattern inputs** are `pattern.mod.0`–`.7`, the shader's
+**The eight pattern inputs** are `pattern.1.mod.0`–`.7`, the shader's
 `u_mod[8]`: range 0–2.6, **1.0 the pattern as designed**. Each means one
 kind of change on every pattern, so a route that feels right on one
 reads the same on the next:
@@ -526,7 +529,7 @@ KALEIDO six wedges, whatever the inputs. FLAT reads none.
   each input does in that mode in a few words, `""` where it reads none),
   `NAMES`, `effect(mode, k)`, `ignores(mode)`, `label(k)` and `tip(k)`.
   `params` takes the mode names and each input's label and tip from it;
-  the FACES page takes the per-mode phrases (29 characters at most, so
+  the pattern panel takes the per-mode phrases (29 characters at most, so
   each fits a row).
 - **In the shader** a mode reads its inputs only through the accessors
   `m_scale()` … `m_spread()` and the helpers on them; GLOW, HUE and
@@ -565,23 +568,26 @@ KALEIDO six wedges, whatever the inputs. FLAT reads none.
   old modes (`before-NN-*`) into `docs/plans/assets/22-face-patterns/`;
   `tools/pattern_cost.py` times every mode offscreen against FLAT
   (`b3-cost.txt`; software GL: ratios only — MARBLE is the dearest,
-  4.19× FLAT on the 600-cell); `tools/faces_page_shots.py` shoots the
-  FACES page from a hidden real window. `Renderer.pattern_tile(s, size,
+  4.19× FLAT on the 600-cell); `Renderer.pattern_tile(s, size,
   t_now, fid)` renders one face's pattern alone, for tools and tests.
 
-**Instances** (`view.instances`, 0–4096 on a count taper: every count
-to 64 one detent apart, then 40 detents a doubling): copies laid out by
-`view.inst_layout` and moved by `view.inst_motion` (STILL, ORBIT, WAVE,
-RIPPLE) with `inst_amp` and `inst_rate`. At 0 nothing is drawn but the
-ground, the echoes, the effects and the hands carry on. The motion's
-phase is `view.inst_phase`, `inst_rate` integrated by the host in
+**Instances** are an instancing node's, `instances.<n>`, between a
+geometry (the shape, a point cloud) and its scene: `instances.<n>.count`,
+0–4096 on a count taper (every count to 64 one detent apart, then 40
+detents a doubling), copies laid out by `.layout` and moved by `.motion`
+(STILL, ORBIT, WAVE, RIPPLE) with `.amplitude` and `.rate`. At 0 nothing is
+drawn but the ground, the echoes, the effects and the hands carry on. The
+motion's phase is `.phase`, the rate integrated by the host in
 `ViewState.integrate` (wrapped at 20π, a whole period of every use: ph,
 0.7·ph, 0.9·ph), not t × rate in the draw — so a step on the rate changes
-how fast the field moves and never where it is (register row 578, K3);
-the media path (`view.media_mode`, orbit / figure-8 / sway) reads
-`view.media_phase`, `media_rate` integrated the same way (wrapped at 2π).
-Neither is a param or saved; like the turn's angles, the draw only reads
-them (`field.field`, `Renderer._legacy_field`, `_face_uniforms`).
+how fast the field moves and never where it is (register row 578, K3); it
+is a param with no base, never saved. The media path
+(`pattern.1.media_path`, orbit / figure-8 / sway) reads its pattern's
+`media_phase`, `media_rate` integrated the same way (wrapped at 2π). Like
+the turn's angles, the draw only reads them (`field.field`,
+`Renderer._copies_of`, `_face_uniforms`). Every layout is laid out in the
+geometry's own frame and placed by its pose (`Renderer._copies_of`), so
+the grip's offset moves a field as it moves one shape.
 
 - *Flat layouts*, in the screen's plane: **GRID** (rows of ⌈√n⌉),
   **HEX** (a honeycomb spiral from the centre; a copy never moves as the
@@ -589,13 +595,13 @@ them (`field.field`, `Renderer._legacy_field`, `_face_uniforms`).
 - *3D lattices*, nearest neighbours one cell apart: **CUBIC**, **BCC**
   (body-centred), **FCC** (face-centred), **HCP** (hexagonal
   close-packed), **HEX PRISM** (stacked honeycombs) and **DIAMOND**.
-  The camera's yaw and pitch turn the lattice as they turn each copy;
-  `view.inst_persp` (Field depth, 0–1) is the field's own perspective —
+  The shape's yaw and pitch turn the lattice as they turn each copy;
+  `.perspective` (0–1) is the field's own perspective —
   0 every copy one size, 1 the nearest drawn 2.5× the middle's. Far
   copies draw first and fade to a quarter. Fit off, a lattice grows as a
   ball from the centre; motion runs in 3D.
-- `view.inst_spacing` (0.5–4 cells, log): the room between neighbours.
-- **Fit** (`view.inst_fit`): every copy whole on the screen, none cut by
+- `.spacing` (0.5–4 cells, log): the room between neighbours.
+- **Fit** (`.fit`): every copy whole on the screen, none cut by
   its edge. A grid or honeycomb takes the rows and columns that give a
   copy the most room at the screen's aspect (a full rectangle when one is
   nearly as roomy — 12 is 4 × 3 at 16:9; a part row is centred) and
@@ -755,7 +761,7 @@ loaded patch's graph back before its values (`library.Marks`).
 
 **Two of a node.** `{"kind": "effect", "file": "acid", "instance": 2}`
 adds a second acid: the effect `acid.2` in `FxState`
-(`set_instances`), its params `fx.acid.2.*` ("Acid 2 mix", performance
+(`set_instances`), its params `acid.2.*` ("Acid 2 mix", performance
 params in the loadable patch's `values`), its own clock and place in the chain,
 on the acid file's one compiled program. `{"kind": "hands", "instance":
 2}` adds a second hands node `ghost.2`: its own `Ghost`
@@ -773,7 +779,7 @@ solid.
 
 **The effect nodes** (`graph.Effect`, plan 30 D0). Every effect instance
 is an image node: one `image` port in, an image out, its params
-`fx.<name>.*`, its pass `FxChain.run_one` on the file's one compiled
+`<name>.*`, its pass `FxChain.run_one` on the file's one compiled
 program (hot reload as before). Each pipeline's chain is a **run** of
 them, one per instance in `Wiring.run` — every instance of the run, on or
 off — between the pipeline's source and its end, so switching an effect
@@ -914,15 +920,16 @@ frame of `cloud:<role>` as one instanced quad per point through the eye — a
 hard round dot, alpha 1, depth tested and written, a whole number of
 pixels across — before the see-through shape, so a dot in front of an edge
 hides it and an edge in front of a dot is drawn over it. It is a shape
-with only vertices: its pose is the shape's (`cloud.yaw`, `.pitch` —
+with only vertices: its pose is the shape's (`cloud.<n>.yaw`, `.pitch` —
 `geometry.turn_matrix`, the shape's turntable — `.pan.x`, `.pan.y` in
-world units, y down, and `cloud.scale` as its zoom) and so are its copies
-(`cloud.instances` and `cloud.inst_*`, laid out by `Renderer._copies_of`,
-one draw per copy, its brightness × the copy's alpha). Its look: `.size`
+world units, y down, and `cloud.<n>.scale` as its zoom), and it is copied
+as the shape is, by an instancing node wired after it (`instances.<n>`, laid
+out by `Renderer._copies_of` about its pose, one draw per copy, its
+brightness × the copy's alpha). Its look: `.size`
 (radius, logical px, 0.5–12, 2), `.scale` (0.01–10, 0.3: the fixture knot
 at about the shape's size), `.bright` (0–2, 1), `.colors` (the source's
 colours, on; off or none, white). Each cloud's params are its own
-(`params.declare_clouds`: `cloud.size`, `cloud.2.size` …), declared as the
+(`params.declare_nodes`: `cloud.1.size`, `cloud.2.size` …), declared as the
 graph names it, the pose and copies by the shape's own helpers. The points
 are uploaded only when the cloud's (frame id, publish time) moves; a node
 naming no device, or one not listed, draws nothing and says so on GRAPH
@@ -978,7 +985,7 @@ fade (wave 0 E1, 2026-11-02: the whole premultiplied picture, colour and
 alpha, times its level — the feedback starter's decay), fractals,
 glimmer, hueturn, kaleido, palette, plasma, tripcolour, warp, wobble,
 zoomblur (`_lib.glsl` is shared). **A new effect is a new `.glsl` file, not
-Python**: every `// @param` uniform becomes `fx.<file>.<key>`, plus
+Python**: every `// @param` uniform becomes `<file>.<n>.<key>` on each node of the file, plus
 `on mix speed blend` per effect (plan 33 removed `order` and `target`);
 `// @mix <value>` sets the effect's default wet/dry (1 when absent);
 there is no bypass or mix over every effect (`fx.on` and `fx.mix` are
@@ -995,8 +1002,8 @@ zero-safe log taper (`fx.amount_taper`: 0 off, then ten doublings up to
 shape params (`reach`, `scale`, `cells`, …) stay `log`, and `mix` linear.
 A route's depth onto one of these is measured along the taper, so an
 older file's depths are converted by the migration tool
-(`params.retaper_depths`, the marker `units["fx.depth"]`; `bindings.json` at its
-own load) and **the owner runs `tools/migrate_library.py` on the library
+(`tools/migration/retaper.py`, the marker `units["fx.depth"]`; this Mac's
+`bindings.json` too) and **the owner runs `tools/migrate_library.py` on the library
 before the next show** (below). `// @order <n>`
 is still parsed (`EffectSpec.order`) and read only by `graphmigrate`, to
 give an old loadable patch's effect without a saved order its place in that
@@ -1030,8 +1037,8 @@ every call but a constructor opaque, so `u_amount * sin(u_phase)` is an
 amplitude and passes — with an allowlist of today's offenders as exact
 (shader, param) pairs — after K2 (row 577: warp and tripcolour ported)
 only the RINGS pattern × `m_colour`, which K4 takes out. K3
-(`view.media_rate`, `view.inst_rate`) was Python-side, outside the lint —
-`ViewState.integrate` moves `media_phase` and `inst_phase`, and
+(`pattern.1.media_rate`, `instances.<n>.rate`) was Python-side, outside the lint —
+`ViewState.integrate` moves `media_phase` and each instancing node's `phase`, and
 `tests/render/test_field_of_copies.py` pins that render.py and field.py read no rate
 and measures a field-rate step against one frame's motion (row 578). `tests/uv_flow.py` is the
 continuity harness: an effect run over a UV-encoded source gives its
@@ -1073,8 +1080,8 @@ On a see-through ground the result is scaled by the pixel's alpha. A
 palette is kept in a loadable patch's values, or in a patch with its node (plan
 40); until plan 40 a saved palette was an `fx` module preset, and the fx
 module presets (`library/fx/*.json`) are retired (D6: no factory folder,
-no strip, `library.RETIRED_MODULES`; an old
-`<library>/fx/` folder is ignored, its files untouched). The effects folder
+no strip, `library.NO_PRESETS`; tools/migrate_library.py
+deletes an old `<library>/fx/` folder). The effects folder
 is polled every 30 frames; a parse error keeps the last version, a compile
 error skips the pass.
 
@@ -1115,7 +1122,7 @@ error skips the pass.
   from `pattern` through effects, the pattern is painted into the first
   half-float texture, the effects run in turn and the last writes the
   1024² `face_pic` (`graph.FACE_PIC`); wired from anything else that
-  picture is `u_pic`. `fx.face_map` (per face, or screen) says how the
+  picture is `u_pic`. `shape.1.face_map` (per face, or screen) says how the
   faces show it. The faces are translucent, so an effect reads faint
   there; Brightness lifts them. With a picture wired in, every face
   shows face 0's pattern phase; the echoes and the dream carry the
@@ -1123,16 +1130,17 @@ error skips the pass.
   nodes: SYSTEM times each one on its own line, and a source that reads
   nothing (a lost channel) makes the faces show the pattern for that
   frame.
-- **Where the pattern's media layer and the backdrop get theirs.**
-  `pattern.media` wired straight from a channel is the raw channel
+- **Where the pattern's media layer and a composite's under get theirs.**
+  `pattern.1.media` wired straight from a channel is the raw channel
   texture (`Renderer._channel_layer`), as `view.media` was; from a branch
-  it is the branch's picture at its head's size. `backdrop.image` wired
-  straight from a channel is plan 32's `MediaNode` under the scene; from
-  a branch it is laid under the scene in `grounded` at the frame size with
-  `backdrop.alpha` applied (`Composite(under_alpha_of="backdrop_alpha")`).
-  `view.media` and `backdrop.channel` are not params; `graph.source_into`
+  it is the branch's picture at its head's size. A composite's `under`
+  wired straight from a channel is the composite's own `MediaNode` fit of
+  it (`channel.a(composite)`), its `under_alpha` folded into the fit; from
+  a branch it is laid over the ground at the frame size at that alpha
+  (`Composite.under_alpha_of`, the composite's own name; at 1 it paints as
+  it is). `view.media` and `backdrop.channel` are not params; `graph.source_into`
   and `graph.channel_into` read which channel a port is fed, through a
-  switch's pick, for the FACES and MEDIA pages and Learn.
+  switch's pick, for the pattern panel and Learn.
 
 **The switch** (plan 33, rows 350 and 352; `graph.SwitchNode`,
 `params.declare_switches`). Kind `switch`, instances `switch`, `switch.2`
@@ -1147,14 +1155,14 @@ no readers and follows each switch's pick only (cached per tuple of picks,
 at most 256); `Graph.evaluate` skips `run` for a `MAKES` node or an
 `Effect` that is not pulled, and a channel no pulled path reads is not
 uploaded. Changing `select` rebuilds nothing. A pick of off, or of an
-unwired input, reads nothing: the faces show the pattern, the backdrop
-nothing. A switch that picks a channel feeding `pattern.media` reads it
-raw, as a wire straight in would. The switch sits in GRAPH's MEDIA area.
+unwired input, reads nothing: the faces show the pattern, a composite's
+under the ground. A switch that picks a channel feeding `pattern.1.media` reads it
+raw, as a wire straight in would.
 
 **Branches and sizes** (plan 33). A picture is made once a frame per
 **size** its consumers ask: the frame-size consumers (an output, a
-composite, the backdrop, the history, `fx`, an `aux`) the frame's,
-`shape.faces` 1024², `pattern.media` its head's own. `Frame.at(size)` is
+composite, the history, `fx`, an `aux`) the frame's,
+`shape.faces` 1024², `pattern.1.media` its head's own. `Frame.at(size)` is
 the frame at another size, with its own pool (`Renderer.pool_at`) and
 data keyed `(name, size)`; `Node.size_for(port, frame)` says what a port
 asks. `Graph.at_frame` stops an effect only the faces read from being
@@ -1174,7 +1182,7 @@ modifier or step (`graphmigrate.targets`), in `(@order or saved order,
 name)` order; the effects aimed at the faces as `pattern → … →
 shape.faces`; `view.media = k` and `backdrop.channel = k` as channel
 wires; a route onto either as a switch with the old pick and the rows
-retargeted to `switch.select`. An effect left out was off, so the
+retargeted to `switch.<n>.select`. An effect left out was off, so the
 picture is the same; one something drives says so in a load note. (Until
 plan 40, loading an fx module replaced the loaded graph's run with it —
 `graphmigrate.module_runs`, `LoadedPatch._fx_module`; the fx module presets
@@ -1199,7 +1207,10 @@ readable old section becomes one when the tool lifts it:
 `migration.loadables.migrate` runs `graphmigrate.migrate`, which runs plan 33's steps, then `renamed`, then
 `wired_section`, and writes the frame `frame_wires` gives (today's frame
 for the default switches) once into `output.all`. A window's mutes are
-not in the file. `backdrop.history` is retired into the capture wire
+not in the file. The section's backdrop is written as the composite it was
+(`migration.backdrops.section`: `scene` → `over`, `image` → `under`), its
+alpha the composite's `under_alpha`; a `/13` file's backdrops are made so
+by `migration.backdrops.loadable`, a `patch/4`'s by `backdrops.fragment`. `backdrop.history` is retired into the capture wire
 (`lookback.capture`); a route or desk row on it is dropped with a note.
 **The ids** are renamed in one table (`graph.NEW_IDS` / `OLD_IDS`,
 `new_id` / `old_id`): `ghost` → `hands`, the hands layer → `hands.layer`,
@@ -1213,7 +1224,7 @@ refused in words, and saved canvas positions follow the rename
 `render:fx`, `render:capture` … — is dropped, so a re-read is the
 identity). **Save (row 394, the owner, 2026-10-25: "anytime we update a
 schema, both machines will comply with that"):** every performance loadable patch
-save is the newest schema, `hyperspace.loadable/13` today (`loadable.SAVE_SCHEMA`; `LoadedPatch.document`)
+save is the newest schema, `hyperspace.loadable/14` today (`loadable.SAVE_SCHEMA`; `LoadedPatch.document`)
 in today's words — the wired frame the load or the GRAPH page landed (with
 nothing loaded, the factory frame `framewords.factory_wiring()`),
 today's node and canvas ids, every value the registry holds (the media
@@ -1241,7 +1252,7 @@ landed by `Deck.build` when the show a launch opens names no startup patch
 tesseract turning in the scene instead of a black frame. It is `unsaved`
 like a new patch but clean against the look it just landed, so the dirty dot
 lights at the first move rather than at the launch, and it carries **no
-layout**, so GRAPH lays every node out in its area and the page opens as a
+layout**, so GRAPH lays every node out by its cables and the page opens as a
 tidy leaves it (`ui_graph.tidy` forgets the stored positions for the same
 picture); a new patch places its chain where the canvas is looking, a launch
 is looking nowhere yet. **A patch opened from no file is never saved over
@@ -1304,36 +1315,25 @@ centre and size, normalised on the input, y from the top; past the edge is
 transparent). A crop is a value: an LFO on it rebuilds nothing. A size is
 stepped, and a route on it remakes the delay pair and the effect pools
 after the resize at each step, bounded by `SIZED_KEEP_FRAMES`. A loop
-drag on GRAPH is refused red in `LOOP_FACES`, `LOOP_BACKDROP` or (any
+drag on GRAPH is refused red in `LOOP_FACES` or (any
 other loop in a wired frame) `LOOP_PLAIN`. **Both Macs:** a graph with
 a delay, resize, echo or dream saves `/6` like every loadable patch (row 394),
 which a plan 33/34 build refuses; both run the newest build. No factory
 loadable patch has a delay, resize, echo or dream. The nodes' internals (`delay(write)`) are not on the canvas.
 
-**Node instances: the naming rule** (plan 26 A0; `params.instance_id`,
-`params.instance_of`, pinned by `tests/registry/test_node_params.py`). A render node's
-params are `<node>.<key>`, where `<node>` is the node's prefix —
-`fx.<file>` for an effect, `ghost` for the hands, `dream` for the
-look-back. **The first instance of a node keeps today's ids**
-(`fx.acid.mix`, `ghost.alpha`, `dream.mix`). Only an extra instance is
-marked, and the marker is its number, 2 or more, as a segment **right
-after the prefix**: `fx.acid.2.mix`, `ghost.2.alpha`, `dream.3.mix`.
-The marker is never a new first segment: the first segment is the
-group, the group decides whether a param is in a loadable patch (`part_of`),
-and an extra instance belongs where its first does. So a graph with one
-instance of everything — every loadable patch and binding written before the
-graph — never migrates. No effect file and no param key may be purely
-decimal, or it would read as a marker.
-
-The rule as built (plan 26 A4): `fx.<file>.<n>.*` for an effect (the
-effect named `acid.2` in `FxState`), `ghost.<n>.*` for a hands node,
-its layer `hands.<n>` and readout `readout.<n>` (node names, not param
-prefixes), and a point cloud's nodes `cloud.<n>` (`cloud.<n>.*`, plan 93). No `dream` instance exists yet. A load sorts the instance ids
-in a loadable patch's `values` (`params.is_instance_id`) against the graph it
-lands, so an id whose node is not in the graph is an unknown id with a
-note. `fx.parse` refuses a `@param` key of digits alone, and
-`FxState.load` an effect file whose stem has a dot or is digits alone
-(`acid.2.glsl` would read as an instance). The pipeline nodes
+**Node instances: the id rule** (`view.node_name`, `view.node_owner`,
+pinned by `tests/registry/test_node_params.py`). A node is `<kind>.<n>`,
+numbered from 1, and each of its params `<node id>.<key>`: `switch.1.select`,
+`cloud.2.size`, an effect node's `acid.1.mix` (its kind its effect file).
+None is special, and which node a param is of is read off its id. The kinds
+not yet under it keep the older rule, where the first instance keeps
+unnumbered ids and an extra one carries its number right after the prefix:
+a hands node's `ghost.alpha`, `ghost.2.alpha` (`params.is_instance_id`). A
+load sorts a node's ids in a loadable patch's `values` against the graph it
+lands, so an id whose node is not in the graph is an unknown id with a note.
+`fx.parse` refuses a `@param` key of digits alone, and `FxState.load` an
+effect file whose stem has a dot or is digits alone (`acid.2.glsl` would read
+as a node). The pipeline nodes
 `fx(scene+hands)` and `composite(hands)` are names only, never param
 prefixes.
 
@@ -1463,11 +1463,10 @@ root and `Library.machine` the home.
 
 | Path | What it is | Format |
 |---|---|---|
-| `presets/<slug>.json`, `presets/<folder>/…/<slug>.json` | Your loadable patches (§10), in folders you make in Finder if you like (plan 48): one in `presets/party/` is named `party/<its name>`. A hidden folder (`.cache`) is not read. | `hyperspace.loadable/13` (every save, the one the app reads; older ones are lifted by `tools/migrate_library.py`) |
-| `projects/<slug>.hyp.json` | Your shows (the code calls them projects): the meta controller, the pads, `startup`. | `hyperspace.project/2` or `/3`: not read by the app; `tools/migrate_library.py` writes each as `installs/<stem>.json` (`hyperspace.install/1`) |
-| `patches/<slug>.json` | Your patches (plan 40): a group of GRAPH nodes and its boundary, spawned into a loadable patch, never loaded. Written only by **save as patch…** / **update patch**. | `hyperspace.patch/4` |
-| `<group>/<slug>.json` | Module presets, one registry group each (`band/`, `dream/`, `hands/`, `view/` …). An `fx/` folder from before plan 40 is ignored: the fx module presets are retired (`library.RETIRED_MODULES`). | `hyperspace.preset/1`, lifted by the tool to a patch of its group (`patches/<group>/`) |
-| `trash/…` | Only in a library from before plan 48: the trash every Mac shared. Listed at the foot of the trash popup (marked old); a restore copies a file back and leaves it there; never written, never emptied by the app — clear it in Finder. | as the original |
+| `loadable/<slug>.json`, `loadable/<folder>/…/<slug>.json` | Your loadable patches (§10), in folders you make in Finder if you like (plan 48): one in `loadable/party/` is named `party/<its name>`. A hidden folder (`.cache`) is not read. | `hyperspace.loadable/14` (every save, the one the app reads; older ones are lifted by `tools/migrate_library.py`) |
+| `installs/<slug>.json` | Your installs: the meta controller's values (`tuning`), the pads, `startup`. An older build's `presets/` and `projects/` (its shows, `*.hyp.json`) are not read: `tools/migrate_library.py` moves `presets/` here as `loadable/` and writes each show as its install file. | `hyperspace.install/1` |
+| `patches/<slug>.json` | Your patches (plan 40): a group of GRAPH nodes and its boundary, spawned into a loadable patch, never loaded. Written only by **save as patch…** / **update patch**. | `hyperspace.patch/5` |
+| `<group>/<slug>.json` | Module presets, one registry group each (`band/`, `dream/`, `hands/`, `view/` …). The tool deletes the retired groups' folders (`fx/`, `hands/`, `dream/`): `fx` and `hands` have no module presets (`library.NO_PRESETS`). | `hyperspace.preset/1`, lifted by the tool to a patch of its group (`patches/<group>/`) |
 
 **The home** (`Library.machine`; never in a shared folder):
 
@@ -1475,19 +1474,19 @@ root and `Library.machine` the home.
 |---|---|---|
 | `config.toml` | The meta controller's settings (§5). Optional. | TOML |
 | `bindings.json` | The meta controller's controls only: keys, gamepad, and the APC40's invariant and global-layer rows. Delete it to get `hyperspace/bindings.default.json` back. | `hyperspace.bindings/3` |
-| `hands.json` | The hands' calibrated ranges and the interaction box (§12). | `hyperspace.hands/2` |
+| `hands.json` | The hands' calibrated ranges and the interaction box (§12). | `hyperspace.hands/3` |
 | `windows.json` | Where the control window and each render output were at the last quit (§14). Machine-specific; safe to delete. | `hyperspace.windows/1` |
 | `ui.json` | This Mac's panel settings: the GRAPH page's side-pane width (`graph.side_w`, PR #266), written when its grip is let go. Safe to delete. | plain JSON |
-| `last_show` | One line: the file name of the show opened last on this machine. | text |
-| `trash/<group>/[<folder>/]<slug>.<YYYYMMDD-HHMMSS>.json` | This Mac's trash (plan 48): copies of library files taken before an overwrite, delete or rename, under the folder each came from (`trash/presets/party/…`). Never in the shared folder, never watched. | as the original |
+| `last_install` | One line: the file name of the install opened last on this machine (an older build's `last_show` is the tool's to move). | text |
+| `trash/<group>/[<folder>/]<slug>.<YYYYMMDD-HHMMSS>.json` | This Mac's trash (plan 48): copies of library files taken before an overwrite, delete or rename, under the folder each came from (`trash/loadable/party/…`; the tool moves an older build's `trash/presets/` there). Never in the shared folder, never watched. | as the original |
 | `stall.log` | The watchdog's log (§15). | text |
 | `weights/` | The dream's pretrained network weights, downloaded on first use. | binary |
 | `media/` | This Mac's media files, ids `local:<relative path>` (plan 32; the shared ones are `<library>/media/`). Subfolders are groups. | any picture or video |
 | `media-cache/thumbs/`, `media-cache/proxies/` | 160 px thumbnails and the MJPEG scrub proxies of clips ≤ 600 s, keyed by id + size + mtime. Never in the shared folder; safe to delete (made again). | PNG, MJPEG |
 | `ndi/ndi-config.v1.json` | Written only when an `ndi` device lists `extra_ips`; NDI reads it through `NDI_CONFIG_DIR`. | NDI's JSON |
 
-A `midi_map.json` or `config.toml` left in the working directory from an
-old build is copied in on the first run; a `midi_map.json` in the home is
+Nothing is copied in from the working directory: `config.toml` lives in
+the home. A `midi_map.json` in the home is
 read once, only when `bindings.json` does not exist yet. A `bindings/`
 folder of old routing loadable patches is no longer read.
 
@@ -1495,13 +1494,13 @@ folder of old routing loadable patches is no longer read.
 
 | File | When | Kept first |
 |---|---|---|
-| `presets/<name>.json`, `patches/<name>.json`, `<group>/<name>.json` | A save over it, ⇧F1–F8, × on the PRESETS page (its list or its patches fold), a rename, **update patch**. Never a load or a spawn. | A copy in this Mac's `trash/<group>/[<folder>/]`. A save goes on if the copy fails (and says so); a × or a rename is refused. A save that writes the same text adds nothing. |
-| `projects/<show>.hyp.json` | A pad change, save; a rename of a loadable patch it names. Never a load. | The first write that puts a loadable patch past slot 8: `<show>.hyp.json.bak-v2-bank8`; the first write over a show holding the stick spring's old ids: `.bak-v2-spring`; the first write over a show holding the eye (plan 43 C2: the loadable patches' now): `.bak-v2-eye` — no copy, no write. A rename: a copy in `trash/projects/`. |
+| `loadable/<name>.json`, `patches/<name>.json`, `patches/<group>/<name>.json` | A save over it, ⇧F1–F8, × on the PRESETS page (its list or its patches fold), a rename, **update patch**. Never a load or a spawn. | A copy in this Mac's `trash/<group>/[<folder>/]`. A save goes on if the copy fails (and says so); a × or a rename is refused. A save that writes the same text adds nothing. |
+| `installs/<install>.json` | A pad change, save; a rename of a loadable patch it names. Never a load. | A rename: a copy in `trash/installs/`. Nothing else: a file holding an old show is never written over (refused, naming the tool). |
 | `bindings.json` | At launch, when a newer build adds factory rows (the bank pads, OVERDUB, the clip-stop row, Home, the undo keys) where the control or key is free. A row you changed is left as you had it. | `bindings.json.bak-v<schema>` (`.bak-v3` for today's files; a dated name if that exists, never over any `.bak-*`). No copy, no rewrite: the table runs from memory for the meta controller and the next launch tries again. |
-| `hands.json` | A calibration sweep or "reset ranges". A schema-1 file is read as it is and never rewritten at launch. | The first rewrite of a schema-1 file: `hands.json.bak-v1`. |
+| `hands.json` | A calibration sweep or "reset ranges". A file of another schema is not read and never written over (`tools/migrate_library.py` lifts an older one). | Nothing to keep: only a `hyperspace.hands/3` file is rewritten. |
 | `<group>/…` | Restore from the trash. | Nothing to keep: a restore never writes over a file — a taken name restores as the next free name. |
-| this Mac's `trash/**` | **Empty trash.** | **Nothing. Emptying the trash is the one action in the app that keeps no copy.** It deletes exactly the files its popup lists as this Mac's, after a second click; the library's old trash is left. |
-| `windows.json`, `last_show` | Every quit and Cmd+R / every show load and save as. | Nothing (machine state). |
+| this Mac's `trash/**` | **Empty trash.** | **Nothing. Emptying the trash is the one action in the app that keeps no copy.** It deletes exactly the files its popup lists as this Mac's, after a second click. |
+| `windows.json`, `last_install` | Every quit and Cmd+R / every install load and save as. | Nothing (machine state). |
 
 Every library write is atomic: the text goes to a dot-named temp file
 beside the target (never `*.json`) and replaces it in one step, so a cloud
@@ -1514,7 +1513,7 @@ second gets `-2`, `-3`), so nothing in the trash is ever overwritten.
 The trash is **this Mac's** (plan 48): `<home>/trash/`, the machine
 home, even when `[library] path` puts the library in a shared folder, so
 a × on one Mac never syncs a copy to the other. A copy sits under the
-folder it came from (`trash/presets/party/trip.20261102-221500.json`).
+folder it came from (`trash/loadable/party/trip.20261102-221500.json`).
 Restore from the PRESETS page's **trash (n) ▸** popup — back into that
 folder, the next free name if the name is taken there — or copy a file
 back into `<library>/<group>/[<folder>/]` under its plain name. A
@@ -1552,8 +1551,8 @@ once (never over a file) and prints the two lines to add;
   offline": an evicted file is invisible to the app.
 - **Both Macs on one library run the newest build** (row 394, the
   owner's 2026-10-25 decision). Every save is the newest schema — a
-  loadable patch **`hyperspace.loadable/13`**, a patch
-  **`hyperspace.patch/4`**, an install **`hyperspace.install/1`** — and
+  loadable patch **`hyperspace.loadable/14`**, a patch
+  **`hyperspace.patch/5`**, an install **`hyperspace.install/1`** — and
   the app reads those only: an older file is refused whole, in words naming
   `tools/migrate_library.py`, and left as it is; a newer one says to update
   this build. To move a whole library — **between shows, both Macs updated
@@ -1562,8 +1561,8 @@ once (never over a file) and prints the two lines to add;
   retaper, every loadable patch's check), then `--apply`: it backs the
   library up to `~/Hyperspace/library-backup-<stamp>/`, measures the
   unmarked route depths along the effect tapers first, lifts every older
-  patch and module preset to `patch/4`, writes every loadable patch —
-  every folder down — as `/13` with the show's eye, looks and cuts, and
+  patch and module preset to `patch/5`, writes every loadable patch —
+  every folder down — as `/14` with the show's eye, looks and cuts, and
   writes every show as its install file. The steps that lift each schema
   live in `tools/migration/`, and the app imports none of them.
 
@@ -1575,7 +1574,8 @@ once (never over a file) and prints the two lines to add;
 | `/7`, `/8` | the frame that says everything (plan 36); `groups` (plan 40) | no: lifted by the tool, the eye filled in (`graphmigrate.nine`) | never |
 | `/9`, `/10` | the one orbit camera (plan 43 C2); the look made whole (plan 44) | no: lifted by the tool | never |
 | `hyperspace.loadable/11`, `/12` | the new kind; an effect's copies as slots (plan 89) | no: lifted by the tool | never |
-| **`hyperspace.loadable/13`** | the point clouds the patch's own nodes (plan 93) | **as it is** | **every save** |
+| `hyperspace.loadable/13` | the point clouds the patch's own nodes (plan 93) | no: lifted by the tool | never |
+| **`hyperspace.loadable/14`** | no backdrop: each is the composite it was, its alpha the composite's `under_alpha` | **as it is** | **every save** |
 
 The macro candidates to audition (plan 22) are in the owner's library;
 [`plans/22-macro-candidates.md`](plans/22-macro-candidates.md) says what
@@ -1587,19 +1587,20 @@ Optional, in the home. Every key has a default; `hyperspace/config.py`
 (`DEFAULTS`, `SCREEN`) and `hyperspace/hands/core.py` (`DEFAULTS`) are the
 source. A file that does not parse keeps the defaults and shows its error
 on the SYSTEM page; a value of the wrong kind is its default with a note
-on stderr and the SYSTEM page — never a dead launch.
+on stderr and the SYSTEM page — never a dead launch. A file of an older
+form (an `[overlay]` section, a `[midi]`, `[gamepad]`, `[hands]` or
+`[bridge]` table, a `git` key in `[library]`) is refused whole the same
+way, the file left as it is: `tools/migrate_library.py --apply` rewrites
+it, its comments kept and a copy in `<home>/machine-backup-<stamp>/`.
 
 ```toml
 [[devices]]             # the meta controller's devices (plan 27, devices.py), one table each, in poll order
 role = "apc40"          # the name rows and the SYSTEM page use; unique; no ":"
 kind = "midi"           # midi · gamepad · hands · bridge · midi-out · osc · cloud
 enabled = true          # false: listed as `off`, nothing opened, its adapter never imported
-port = "APC40"          # …then the kind's own keys (below)
-
-[midi]                  # the MIDI table: still read when there is no [[devices]] list
-enabled = true          # false: no MIDI at all (Learn's menus still work)
-# port = "APC40"        # substring of the port name; unset = the profile's ("APC40")
-profile = "apc40"       # device profile: hyperspace/apc40.py, or "generic" (generic.py)
+# port = "APC40"        # …then the kind's own keys: a midi entry's port (a substring;
+                        # unset = the profile's, "APC40"),
+profile = "apc40"       # its device profile: hyperspace/apc40.py, or "generic" (generic.py)
 map = "midi_map.json"   # an old map, read once when bindings.json does not exist
 
 [output]                # output 1 and the control window
@@ -1622,11 +1623,14 @@ hands = true
 through = false
 dim = 1.0               # under 0.1 is 0.1, with a note
 
-[gamepad]
-enabled = true          # an Xbox-layout pad over GLFW; inert when absent
+[[devices]]             # an Xbox-layout pad over GLFW; inert when absent
+role = "pad"
+kind = "gamepad"
 usb = true              # no pad in GLFW: look for a wired Xbox 360 pad over libusb
 
-[bridge]                # the analyzer's lanes out / external lanes in (bridge.py)
+[[devices]]             # the analyzer's lanes out / external lanes in (bridge.py)
+role = "bridge"
+kind = "bridge"
 enabled = false
 out = "IAC"             # port substring for the lanes out ("" = none)
 in = ""                 # port substring for lanes in ("" = none); never the bus `out` uses
@@ -1644,7 +1648,9 @@ device = "auto"         # "auto" (MPS when there, else CPU), "mps", "cpu"
 precision = "fp32"      # or "fp16"
 weights_dir = ""        # "" = <home>/weights
 
-[hands]                 # Ultraleap hands (hands/)
+[[devices]]             # Ultraleap hands (hands/)
+role = "leap"
+kind = "hands"
 enabled = false         # true opens the tracker; off, `leap` is never imported
 mode = "desktop"        # camera looks up; "screentop" looks down; "hmd"
 dofs = ["x", "y", "z", "roll", "pitch", "yaw"]   # per hand; also grab, pinch,
@@ -1668,8 +1674,9 @@ path = ""               # "" = the home; else the shared library folder (§4)
 
 Rules worth knowing:
 
-- An `[overlay]` section is the old name of `[output]`: still read,
-  merged under `[output]` (which wins), with a note asking for the rename.
+- With no `[[devices]]` list the devices are the default list: `pad`,
+  `apc40`, `leap` (off) and `bridge` (off). When every MIDI entry the
+  file lists is off, this Mac never looks for MIDI ports.
 - A `monitor` that is not a number, or an index no connected screen has,
   is −1 with a note (but see §14 for later outputs).
 - With an `[[output.screens]]` list, output 1's entry supplies `monitor`
@@ -1678,9 +1685,8 @@ Rules worth knowing:
   output 1 alone. An unknown key in an entry is a note; entries past the
   fourth are dropped.
 - `[library] path` is expanded (`~`) and a relative path is relative to
-  the config's folder; anything but text is `""` with a note. A leftover
-  `git` key in `[library]` is ignored with a note asking you to remove it.
-- `[hands] calibration` and `tape` are relative to the config's folder.
+  the config's folder; anything but text is `""` with a note.
+- A hands entry's `calibration` and `tape` are relative to the config's folder.
 
 ### Media
 
@@ -1795,23 +1801,15 @@ as built.
 **Since wave 5 CT1 the list lives in `<library>/devices.json`, shared by both Macs,
 and is set from the player board: a new controller waits in the tray until it's
 dragged to a player. On or off is each Mac's, in `<home>/devices.here.json`, by a chip on
-the same board. What follows is the seed, read once per Mac and then not at all; RT1
-retires it. `devicelist.py` has the rules.**
+the same board. What follows is the seed, read once per Mac and then not at all.
+`devicelist.py` has the rules.**
 
 Every input and output is a `[[devices]]` entry (plan 27). Without a
-list, nothing changes: the four device tables above — `[gamepad]`,
-`[midi]`, `[hands]`, `[bridge]`, with their defaults — become the
-equivalent entries at load, in that order, as roles `pad`, `apc40` (the
-MIDI profile's name), `leap` and `bridge` (`config._translate`), with
-**one note per table the file holds** ("config: [midi] is now a
-[[devices]] entry (role = 'apc40', kind = 'midi') — see config.py"),
-on stderr and the SYSTEM page, until the file is renamed. With a list,
-the list says, and each of those tables left in the file is ignored
-with a note ("config: [[devices]] is listed, so [midi] is ignored — its
-midi entry says"). The first entry of each of those kinds is folded back
-into its table (`cfg["midi"]`, `cfg["hands"]`, …), so code that still
-reads them reads the entry. `[dream]` stays a table: it is a worker, not
-a device. Today's meta controller as a list (this exact block equals the old tables):
+list, the default list (`config.DEFAULT_DEVICES`): roles `pad`, `apc40`,
+`leap` (off) and `bridge` (off). The first entry of each of those kinds
+is folded into a section of the config (`cfg["midi"]`, `cfg["hands"]`,
+…), so code that reads them reads the entry. `[dream]` is a table: it is
+a worker, not a device. The default list written out:
 
 ```toml
 [[devices]]
@@ -1856,9 +1854,9 @@ A missing or bad `role`, a role listed twice, or no `kind` drops the
 entry with a note; an unknown kind is kept as an `error: unknown kind
 'x'` line. A kind's keys are checked when the device opens: a bad value
 is an `error: …` line on SYSTEM and one note, never a dead launch.
-**`[hands] out`** — on the old table or on a hands entry — becomes a
+**A hands entry's `out`** becomes a
 `midi-out` entry right after the first enabled hands entry (`role =
-"hands-daw"`, `port` = the old `out`, `carries` = the hands' role),
+"hands-daw"`, `port` = that `out`, `carries` = the hands' role),
 unless the list already has a `midi-out` carrying that role; one note
 only when the file wrote `out` itself (`config._daw`).
 
@@ -1930,47 +1928,50 @@ the panel at 540 and the desk takes what is left.
 | Page | What is on it |
 |---|---|
 | OUTPUT | The master dim; one block per render output (scene / hands / through ticks, its dim, what it shows in words); the screen and fullscreen of output 1; overlay and its click-through, ground and opacity (greyed, with the reason, unless `[output] overlay = true`). |
-| VIEW | The cell-count readout and shape name, the shape, the six rotation planes, points / lines / rotate / faces, brightness, speed, 4D depth, instances (0–4096) with Fit beside it and, above one copy, the field rows: layout, motion, amp, rate; spacing, and a lattice's field depth; the six plane rates. |
-| FACES | Faces, cut-through and the pattern mix; every pattern as a chip with a live swatch; the pattern on show and its line, ‹ ›; the eight pattern inputs by name, each with what it does on this pattern and what drives it (below). |
+| the shape's panel | Not a page: the side pane while the shape node is selected, under its wireframe. **shape**: the cell-count readout and shape name, the shape. **transform**: position x / y, scale (0.005–200×, log, so 1× sits at the knob's noon — far enough out to frame a field of thousands), yaw, pitch, reset. **spin**: the six rotation planes, rotate, the 4D reset, speed, the six plane rates and phases. **look**: brightness, 4D depth, points / lines / faces / 3D, the opacities, screen strokes, what the faces show. **fractal**, only on a fractal: dive, detail, reach, near, additive, to the top. **copies**: instances (0–4096) with Fit beside it and, above one copy, the field rows: layout, motion, amp, rate; spacing, and a lattice's field depth. |
+| the faces pattern's panel | Not a page: the side pane while the faces pattern (`pattern.1`) is selected (`ui_pattern.py`). **pattern**: the mix, the pattern group's preset strip, every pattern as a chip with a live swatch; the pattern on show and its line, ‹ ›; while the shape's faces are off a line says so, with a chip that switches them on. **inputs**: the eight pattern inputs by name, each with what it does on this pattern and what drives it; **all neutral**. **media**: the layer over the pattern (the picture wired into `pattern.1.media`): its alpha, size, path, amp and rate. |
 | BITMAP | A bitmap textured onto the faces: file, opacity, scale, mode. |
-| CAMERA | Zoom (0.005–200×, log, so 1× sits at the knob's noon — far enough out to frame a field of thousands), yaw, pitch, pan, reset. |
 | LOOKBACK | The look-back switch and three sections: ECHOES, DREAM, BOTH (§2). |
 | FX | The effect stack (§2). |
 | AUDIO | Listen to mic / Listen to video sound (the media mix, plan 45 V3; while on, a line under it says off air reacts, row 790) / Load track / Stop, the device and **rescan**, the transport, the master faders (gain, dynamics, trim). |
 | ANALYZER | Under its head, ANALYZER TUNING: the analyzer's scene and Reset all, the meters, the band editor (spectrogram with the bands over it, the selected band's strip). |
 | ROUTING | One page over the loaded preset: a pointer to GRAPH (where the routes and the modifiers are edited since plan 28 N7), desk rows, macros, the meta controller's MIDI rows read-only, the sinks, and a filter (§9). |
-| GRAPH | Both graphs on one canvas — devices, the analyzer, LFOs, modifiers, macros, params under their render nodes, the render graph, the outputs — laid out in titled areas by concern, every node collapsed by default, one wire a node pair, the idle macros off the canvas; the routes and the modifiers are edited here (below). |
+| GRAPH | Both graphs on one canvas — devices, the analyzer, LFOs, modifiers, macros, params under their render nodes, the render graph, the outputs — laid out left to right by their cables, every node collapsed by default, one wire a node pair, the idle macros off the canvas; the routes and the modifiers are edited here (below). |
 | LFO | The tap-tempo clock and the LFOs (four by default, up to 16: `+ lfo`, `×`; above four all but the open strip fold to a line; plan 31). |
 | SEQ | The step sequencer (plan 31, `ui_seq.py`): run · span · restart, length and swing; the 5 × 8 grid in the APC40's LED colours (the playhead's column in red, columns past the length dimmed); each lane's select, mute and envelope; a strip per envelope, one open, `+ env` for extras. |
 | HANDS | The tracker, the box, the axes and their setup, feel and calibration, the ghost hands (§12). |
 | PRESETS | The preset strip (◀ name ● ▶ · new · save · as), every loadable patch as a list filling the page (click loads; rename, ×), the trash at its foot, your patches under **patches** (rename and ×; a click spawns nothing — spawn is GRAPH's, plan 40), and one line for the show: its name ●, open ▾, save, as, new (§10). |
 | SYSTEM | Cheat sheet and desk-diagram switches, Restart process, hot reload status, the library path, config errors and notes, the dream worker's state, the stall log's line; **devices**: one line per `[[devices]]` entry — `role · kind · status · n sources · last` (MIDI: the port, its binding count, the last message; the pad's road and its GLFW joystick (`glfw 1`, plan 27 B6); the hands' tracker; a sink's `n sinks`, port and what it sent), `error:` lines in the warning colour; **midi**: knob smoothing, the desk log, the learn line; **gamepad**: the sticks' feel (a spring's loadable patch beside it: snappy, smooth, bouncy, wobbly, lazy or custom, each drawn as its curve in the list), its knobs — attack and release, or a spring's perceptual duration and bounce — and beside them the feel's shape (how it carries a jump, a picture of the knobs) over the feel working live: the stick that moved most lately, as read (dim) and after the feel (white), over the last few seconds (`ui_feel.py`). |
 
-**The FACES page** (`ui_patterns.py`), top to bottom:
+**The pattern panel** (`ui_pattern.py`: the faces pattern node `pattern.1`
+selected on GRAPH), top to bottom:
 
-- **Faces**, **Cut-through** and the pattern **mix**.
+- The pattern **mix**, under the pattern group's preset strip.
 - **The patterns**: a chip per pattern, four to a row, each with a small
   live swatch of that pattern on the inputs as they are now; the one on
   show is solid red. Hover: the pattern's one line. Click: show it (one
-  undo step). Right-click: `view.pattern`'s menu, to learn a knob that
+  undo step). Right-click: `pattern.1.mode`'s menu, to learn a knob that
   steps the patterns. The renderer draws the swatches, one a frame, only
-  while the page is open (`Renderer.want_swatches`).
+  while the panel is shown (`Renderer.want_swatches`).
 - **The pattern on show**: its name and its line, ‹ › at the right (round
   the ends). While `patterns.glsl` does not compile the line is the GLSL
   error (in full on hover; the last good version keeps drawing); while
   Faces is off it is "Faces is off" and a **faces on** chip.
 - **INPUTS · <PATTERN>** with **all neutral** (every input back to 1.0, one
-  undo step), and the pattern group's preset strip.
+  undo step).
 - **Eight inputs, two lines each.** First: the name, what it does on this
   pattern, and at the right what drives it — "SUB pushes +0.35", "K3 sets
   it", "macro.4 sets its base", "(off)" — a link to ROUTING filtered to
   that input. An input nothing drives offers **+ SUB** … **+ AIR**
   (inputs 0–5), **+ LFO 1** (HUE) or **+ LFO 2** (SPREAD): a click adds a
   push route at the factory depth into the loaded patch and stays on
-  FACES; ⌘Z takes it back. Second: the slider (`base → effective` while
+  the pattern panel; ⌘Z takes it back. Second: the slider (`base → effective` while
   driven, a white bar at the effective value) and a **1** chip back to
   neutral. On FLAT every row reads "FLAT reads no input", dimmed but
   live.
+- **media**: the layer over the pattern, the picture wired into
+  `pattern.1.media`: its alpha, size, path, amp and rate, each under its name.
+- Any other param of the node (a keyed node's black is clear) under **other**.
 - A faint last line: "right-click an input: learn a knob or a hand".
 
 
@@ -2023,25 +2024,11 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   through), and it lands through `Edit.connect` as any drag. Right-click
   a node: expand / collapse and **learn ▸** its params, by group.
 
-- **By concern** (N9, the owner's decision of 2026-10-20). The auto
-  layout lays the canvas in five areas, left to right, each titled
-  faintly on the canvas behind its boxes (30 canvas units, kept 18 px on
-  screen zoomed out, no wider than the area): **CONTROLLERS** (devices,
-  keys, placeholders, a desk template), **AUDIO** (the analyzer and the
-  band, tempo, master, audio and band-scene params; **OTHER** — the
-  loadable patch, ui and desk params, the missing ones — under it in its
-  column), **MODULATION** (LFOs, modifiers, macros), **GEOMETRY** (the
-  shape, the hands, a cloud, the eye, and the scene, cover and hands'
-  layer that draw them) and **SHADERS** (capture, history, effects,
-  composites, outputs last), the render nodes by their depth within
-  theirs and every other area by its own depth (an LFO or macro fed by
-  nothing first, a modifier one past what feeds it), the shaders' chain
-  wrapped in rows of four — so every wire runs left to right but a row's
-  return. One table, `graphview.AREA`. The head's areas menu
-  (**CONTROLLERS · AUDIO · MODULATION · GEOMETRY · SHADERS**) and a click
-  on a canvas title frame that area. A title stays 18 px on screen
-  zoomed out, never under 12 px, a short word (CTRL, MOD …) when the
-  long one will not fit before the next. A node with nothing in
+- **The layout.** The auto layout lays the canvas out by its cables
+  alone (`graphview.flow`): a node one column past the deepest node
+  feeding it, so every wire runs left to right but a loop's closing one.
+  The canvas has no areas and draws no titles; a node's title band is
+  coloured by what kind of node it is (`ui_graph.node_hue`). A node with nothing in
   and nothing out (`graphview.is_idle`: a macro with no label and no
   subscriber, an LFO or a group node no cable reaches, a lost or off
   device, an effect switched off that no cable reaches — the chain then
@@ -2059,7 +2046,7 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   band); each LFO (its knobs as input ports); the modifiers; the macros
   (bus nodes); a node per param group no render node owns (`tempo`,
   `master` …); the render nodes with their params as input ports
-  (`graphview.OWNERS`: `view` / `rot` / `pattern` on `shape`, `fx.acid.*`
+  (`graphview.OWNERS`: `view` / `rot` / `pattern` on `shape`, `acid.1.*`
   on `acid`, `dream.*` on `history`, `camera.*` on `eye`); the outputs.
 - **Ports and cables.** A param has a round `mod` stub (one performer: a
   route's solid cable) and a square `base` stub (the setters: desk, pad
@@ -2068,13 +2055,11 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   mask ports. Colour by kind, thickness by reading, faint when dormant.
   Hover: from → to, the reading, the depth, the `scale` and the gate; a
   cable a loop keeps off says so.
-- **The head** (row 1160): the deck row; **patches**; the **areas** menu; the **canvas**
+- **The head** (row 1160): the deck row; **patches**; the **canvas**
   menu (**expand all** / **collapse all**, **patch only**,
-  **picture behind** (the Canvas node's picture: output 1's, or what is wired into
-  `canvas.image`), tint cables, gpu cost — its chip's words are what is on);
+  tint cables, gpu cost — its chip's words are what is on);
   **Turbo Tidy** — every node collapsed, the idle lines shut, every position
-  forgotten (one undo step), laid out again in the areas and the canvas
-  framed on them; it says "laid out 31 nodes in 6 areas, every one
+  forgotten (one undo step), laid out again by their cables; it says "laid out 31 nodes, every one
   collapsed · 22 idle off the canvas", or "already tidy" — and,
   only while something is selected on a page narrower than 720 px,
   **details beside** / **details below** (where the selection's pane
@@ -2313,7 +2298,7 @@ its source, and Learn pad (right-click a param) is still the way onto a
 control.
 
 **The pad is a device** (plan 27): a `[[devices]] kind = "gamepad"`
-entry (`role = "pad"` from the old `[gamepad]` table). It finds a pad
+entry (`role = "pad"` in the default list). It finds a pad
 itself every poll — GLFW first, then a wired 360 pad over libusb with
 `usb = true` — so absent it is `lost`, never an error; ⌘R and quit
 close it, stopping the USB reader (`Pad.close`). In the scene-setter
@@ -2375,8 +2360,8 @@ own (`params.declare_dial`, in `build_registry`, so with a pad or without), and 
 reads the `Deck` it drives**: `PadDevice.poll` hands it that deck's `Registry.dial_modes`
 through its pointer each frame. So a load on the deck off air changes nothing a pad on
 air reads, and a pad moved across reads the other deck's from the next frame.
-The first enabled gamepad entry's `dial_left` / `dial_right` (`[[devices]]`, or the old
-`[gamepad]` table) are the launch readings (`app._dial_launch`,
+The first enabled gamepad entry's `dial_left` / `dial_right` (`[[devices]]`) are the
+launch readings (`app._dial_launch`,
 `MetaRegistry.dial_launch`): where each deck starts, so the fresh values, so what a
 loadable patch that names none gets. Read at launch: an edit waits for the next one, and
 another pad's are said and not read.
@@ -2553,7 +2538,7 @@ setting is saved with the show, never with a loadable patch, and is on no knob.
 all night (`midi.RECONNECT_S`, row 791), so a desk back from any absence
 is found as fast. Meanwhile its SYSTEM line reads `lost` and its rows wait; when it
 comes, it gets its power-up and every light. `enabled = false` on its
-entry (or `[midi] enabled = false` in the old form) stops all of it.
+entry stops all of it.
 
 **Several desks** (plan 27). Each `[[devices]] kind = "midi"` entry is a
 desk of its own — its `role`, its `port` and its `profile`: `apc40`, or
@@ -2629,7 +2614,7 @@ meta controller's rows dim — then:
 
 **A learn writes into the loaded patch** — never `bindings.json` — and
 lights its dirty dot until a save. A desk learn makes a patch-layer row;
-the line says what let go ("learned view.bright ← D3 (device knob 3)
+the line says what let go ("learned shape.1.bright ← D3 (device knob 3)
 (into the preset); K1 let go"). A hand learn makes a route naming the
 axis by name (`hand:right.pitch`), so a meta controller that reorders `[hands] dofs`
 keeps its loadable patches; a name the meta controller lacks is dormant. What it lands as:
@@ -2711,19 +2696,20 @@ feel's shape and its feel working live — its input as read, its output
 after the feel (`ui_feel.py`, `modifiers.smooth_motion`). Each add, remove, input picked and
 param drag is an undo step. "Right hand energy, smoothed, times band 0,
 into acid mix": + smooth on `hand R energy`; + combine on `mod 1 smooth`
-and `0 sub`, how mul; + route from `mod 2 combine` onto `fx.acid.mix`.
+and `0 sub`, how mul; + route from `mod 2 combine` onto `acid.1.mix`.
 On GRAPH (§6): the picker's smooth and combine, cables into their
 inputs (or onto their collapsed stubs, picking the input), the combine's
-how in its side pane, a cable from it onto acid's `fx.acid.mix` mod.
+how in its side pane, a cable from it onto acid's `acid.1.mix` mod.
 
 ## 10. Loadable patches, shows and the bank
 
 A **loadable patch** (`presets/<slug>.json`) is one whole performance moment —
 a complete look (plan 43): the patch groups' values (`view rot
-camera eye pattern dream fx media backdrop … lfo env seq macro pad mod`,
-`params.PATCH_GROUPS`; the eye since C2), the spin's pose (`pose`,
-right after `values`: the six `rot.phase.*`, `view.body` folded in — a
-load sets the turn there; a file without one leaves it spinning), the
+camera eye pattern dream fx media composite … lfo env seq macro pad mod`,
+`params.PATCH_GROUPS`), the shape's state (`state` → `shape.1`: its
+spin's pose, `pose`, the six planes' angles by plane name, `view.body`
+folded in — a load sets the turn there; a file without one leaves it
+spinning — its fractal settings and its dive), the
 performer routes, the
 desk's patch layer, the macros and the module labels — and, when it has
 them, a `graph` section (§2: its nodes and, since plan 28, its `wires`),
@@ -2769,8 +2755,9 @@ trashed alike — and a fresh library is empty: the app starts on a blank
 loadable patch (`new`) in an unsaved show. The twenty-five loadable patches the build
 used to ship (TUMBLE, FACES, BIG BLUE WAVE, legacy6, seq-demo…), their
 generator and the `party` / `house` shows left the app that day (kept as
-a test corpus until 2026-11-29, then cut). The eleven band **scenes** are code
-data (`hyperspace/scenes/band/`, §13), not loadable patches.
+a test corpus until 2026-11-29, then cut). The analyzer's eleven presets are
+band module presets in the repository's `patches/band/` (§13), copied into a
+library by `tools/copy_patches.py band`.
 
 **Folders** (plan 48, stage 1). Make folders under `presets/` in Finder
 and move loadable patches into them; the app lists every folder down (hidden ones
@@ -2825,9 +2812,7 @@ it has), the loaded one selected, a folder's loadable patch drawn `party / TRIP`
 with the folder dim: a click loads, **rename** turns the
 row into a name field, **×** sends the file to this Mac's trash; **trash (n) ▸**
 at the list's foot, only while the trash holds something — every file in
-it, newest first, each with **restore**, then (when the shared library
-still has an old trash) one dim line saying how many of the rows are
-from it, then **empty trash…**, which
+it, newest first, each with **restore**, then **empty trash…**, which
 asks "delete N files for good? — click again" for 4 s and empties this
 Mac's only; **patches ▸**,
 folded — every patch, rename and × (a patch is spawned on GRAPH, never
@@ -2853,11 +2838,9 @@ step: the trash is their net.
 
 **Module presets** (one group each, `hyperspace.preset/1`) replace only
 their group; each module's strip is on its own page (band on AUDIO,
-patterns on FACES…) with its popup list, save, as and reset — the
-PRESETS page shows none of them. The analyzer's **scenes** are not module
-loadable patches since 2026-10-28: they are the eleven files under
-`hyperspace/scenes/band/`, read by the scene combo (§13); a band preset
-you save is yours, in `band/`, and never stands in for a scene.
+patterns on the pattern panel…) with its popup list, save, as and reset — the
+PRESETS page shows none of them. The analyzer's presets are band module
+presets like any other (§13).
 
 ## 11. Undo
 
@@ -2899,8 +2882,7 @@ no file. The band strips' 8-second "Reset all → Undo" is separate.
 ## 12. Hands
 
 Ultraleap hands (`hyperspace/hands/`), off until the hands entry says
-`enabled = true` (`[[devices]] kind = "hands"`, or the old `[hands]`
-table). Each hand gives its palm's pose — six axes by default, from the
+`enabled = true` (`[[devices]] kind = "hands"`). Each hand gives its palm's pose — six axes by default, from the
 features in `hands/core.py` (`FEATURES`: x y z in mm, roll pitch yaw in
 degrees, grab, pinch, grab angle, pinch distance, four thumb-to-finger
 ratios) — plus eight pinch switches. Each axis is calibrated, smoothed,
@@ -3015,8 +2997,8 @@ shape's camera (plan 26, §2): the eye, and the calibration in
 "from the box" by default, which fits the padded box (or, with no box,
 the calibrated ranges) into a 16:9 picture of the meta controller's reference eye (the default eye, whatever the loadable patch's: plan 43 C2), seen from 32°
 above; an `mm` or `origin` written there wins. `hands.json` is
-`hyperspace.hands/3`; an older file is kept as `hands.json.bak-v2` before
-the first rewrite. A hand leaving fades out over 0.3 s and one coming
+`hyperspace.hands/3`; any other file is not read and never written over,
+and `tools/migrate_library.py` lifts an older one. A hand leaving fades out over 0.3 s and one coming
 back fades in over 0.1 s. Desktop is
 the only tracking mode whose axes have been measured; with `screentop`
 or `hmd` and the ghost on, the HANDS page says so (in **! more ▸**). Where the hands show
@@ -3080,15 +3062,15 @@ prints a sweep.
 CHOP TREM S&H SLEW (CHOP, TREM and S&H run at fixed rates, not the
 tempo clock).
 
-**Eleven scenes**: Balanced, Kick & Sizzle, Glacial Drift, Strobe Cage,
-Bass Engine, Air & Lace, Inverse World, Percussive, Tremolo Web,
-Harmonic Bloom, Slow Bass / Fast Air. A scene is a band document shipped
-with the code (`hyperspace/scenes/band/*.json`, `control.SCENES_DIR`),
-never a library loadable patch since 2026-10-28 — a band preset you save is yours
-alone. The scene combo, the APC40's scene pads and
-**Reset** re-tune the bands you have from the scene; the band preset
-strip loads a file whole, layout included. **Reset all** relabels to
-**Undo** for 8 s.
+**Analyzer presets** are band module presets in the library
+(`patches/band/`), loaded whole, layout included, by the band strip. The
+repository's `patches/band/` holds eleven — Balanced, Kick & Sizzle,
+Glacial Drift, Strobe Cage, Bass Engine, Air & Lace, Inverse World,
+Percussive, Tremolo Web, Harmonic Bloom, Slow Bass / Fast Air — that
+`tools/copy_patches.py band` copies in. The APC40's clip rows 2–3 under
+SHIFT open the first eleven of the band presets' list (`band.preset`),
+STOP ALL CLIPS reloads the current one (`band.reload`, undone by undo),
+and a band's **Reset** puts its strip back to the current preset's.
 
 **Faders** are integer positions on tapers that map exactly both ways
 (`tapers.py`): logarithmic for gains and time constants, linear where
@@ -3097,8 +3079,7 @@ the quantity is already even; the tag is in each knob's tooltip.
 **The tempo clock** (LFO page; B or TAP TEMPO taps, NUDGE shifts the
 downbeat) drives the four LFOs. It syncs to nothing outside the app.
 
-**The bridge** (`[[devices]] kind = "bridge"`, or the old `[bridge]`
-table; `bridge.py`) sends the lanes (or any param) out as 14-bit MIDI —
+**The bridge** (`[[devices]] kind = "bridge"`; `bridge.py`) sends the lanes (or any param) out as 14-bit MIDI —
 pitch bend per channel, or CC pairs — rate-limited and only on change,
 and turns the same messages coming in on `in` into `ext:<i>` sources for
 routes, published with labels ("ext 0" …) and rests (0). Use two buses:
@@ -3110,7 +3091,7 @@ bridge · connected · 16 sources · 2 sinks · IAC Driver Bus 1 · pitch, 16
 lanes · 41 sent`.
 
 **Sink rows** (plan 27). What a sink sends is rows in `bindings.json`
-(the meta controller's: sinks are meta controller), `{"source": "param:view.bright",
+(the meta controller's: sinks are meta controller), `{"source": "param:shape.1.bright",
 "target": "bridge:6", "op": "send"}` — a source `param:<id>` (the
 param's effective norm), `lane:<i>` (the lane as a route reads it) or
 `lane:*` (every lane from the row's channel on), a target `<role>:<k>`
@@ -3125,7 +3106,7 @@ bridge's default `["lane:*"]` included) is on and its role has no sink
 row, the list is written into `bindings.json` (slot k → `<role>:k`;
 `lane:*` takes the default layout's six channels before the next entry)
 with one note — "bindings: [bridge] send is now sink rows in
-bindings.json (lane:* → bridge:0, param:view.bright → bridge:6) — the
+bindings.json (lane:* → bridge:0, param:shape.1.bright → bridge:6) — the
 rows say from here on; edit them on ROUTING (sinks)" — and the file's
 top-level `"sinks_seeded": ["bridge"]` marks it done, so rows you delete
 never come back and `send` is not read again. To translate an edited
@@ -3567,7 +3548,7 @@ on this figure, and the tier markers are re-measured from the same list.
   app (`tools/record_golden.py`, which needs Playwright's Chromium) hold
   geometry exact and the audio chain's behaviour; `tests/legacy_chain.py`
   is a frozen copy of the reference chain that the analyzer's "Legacy 6"
-  layout must match bit for bit. Re-freeze it only when the maths
+  layout must follow within the parity tolerance (DECISIONS, Audio). Re-freeze it only when the maths
   changes on purpose.
 - GL and imgui run headless: every shape renders offscreen, every panel
   page draws and fits, every factory effect compiles. Extra windows and
@@ -3575,7 +3556,7 @@ on this figure, and the tier markers are re-measured from the same list.
   `HYPERSPACE_FRAMES=n uv run hyperspace` is a windowed smoke run.
 - Driving the panel: `tests/ui_driver.py` clicks, picks from combos and
   types into sliders through imgui's own input queue, finding each
-  control by its id (`view.inst_fit`), not by where it was drawn —
+  control by its id (`instances.1.fit`), not by where it was drawn —
   `tests/panel/test_widgets_write_the_base.py` on the headless rig. `tools/app_driver.py`
   runs the same actions in the real app, from a seeded fresh home, and
   captures both windows (`tools/drive_instances.py`, a demo script). The
@@ -3784,11 +3765,11 @@ What only a person at the machine can check is
   the plan's "Known rough edges").
 - **The golden frames prove pixels only on "Apple M3 Max"**; on any
   other Mac the test skips.
-- **On a 3D shape, the W planes' readouts keep counting**: `rot.phase.*`
+- **On a 3D shape, the W planes' readouts keep counting**: `shape.1.phase.*`
   and ROUTING show the W planes turning though the shape does not; only
-  the VIEW page's dimmed W keys say they do nothing.
+  the shape's panel's dimmed W keys say they do nothing.
 - **`patterns.glsl` on Apple's GL is unverified**: it was checked only
-  in a container with Mesa (hand check 121). The FACES page's fit is
+  in a container with Mesa (hand check 121). The pattern panel's fit is
   held in the bundled fonts, the same on the Mac (§16).
 - The amber "filled" pad light and the save-as blink use Akai's
   documented velocities and have not been confirmed on an APC40 mk1.

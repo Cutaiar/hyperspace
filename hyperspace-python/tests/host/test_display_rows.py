@@ -251,7 +251,7 @@ def test_every_output_slot_exists_from_launch(monkeypatch):
     assert set(g.size) == {slots[2].win, ctrl}
     reg = Registry()
     ids = register_switches(reg, slots)
-    assert {f"output.{n}.{k}" for n in (1, 2, 3, 4) for k in ("scene", "hands", "flip_x", "flip_y", "dim")} == set(ids)
+    assert {f"output.{n}.{k}" for n in (1, 2, 3, 4) for k in ("scene", "hands", "flip_x", "flip_y", "dim", "cut_through")} == set(ids)
 
 
 def test_the_switches_are_registered_from_the_configs_launch_values(monkeypatch, tmp_path):

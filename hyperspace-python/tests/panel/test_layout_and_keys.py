@@ -34,12 +34,12 @@ def apart(boxes) -> bool:
 def test_saved_positions_are_kept_and_the_auto_layout_overlaps_nothing(shell_rig):  # noqa: F811
     # a node with a saved position is never the layout's to place: the page reads it first
     view = segment_page(shell_rig)["view"]
-    n = view.node("render:segment")
+    n = view.node("render:segment.1")
     # a collapsed picture node is its title block — its title line and the air
     # under its band — and its picture, nothing else
     assert (graphview.height(n, collapsed=True)
             == graphview.HEAD_H + graphview.BAND_AIR + graphview.THUMB_H)
-    assert "render:segment" not in graphview.layout(view, {"render:segment": (123.0, 456.0)}).nodes
+    assert "render:segment.1" not in graphview.layout(view, {"render:segment.1": (123.0, 456.0)}).nodes
     # a patch with no saved layout takes the auto layout, which counts the thumbnail's height
     laid = graphview.layout(view, collapsed=lambda nid: True).nodes
     boxes = [(nid, *xy, graphview.height(v, collapsed=True))
@@ -74,13 +74,13 @@ def test_undoing_a_load_puts_the_earlier_layout_back(tmp_path):
     r.undo.clear()
     lib, loaded_patch, pr = r.lib, r.loaded_patch, r.lib.install
     loaded_patch.save_as("plain")
-    loaded_patch.layout["render:shape"] = [40, 80]
+    loaded_patch.layout["render:shape.1"] = [40, 80]
     loaded_patch.save_as("laid")
     lib.load(LOADABLE, "plain")
     settle(r)
     lib.load(LOADABLE, "laid")
     settle(r)
-    assert loaded_patch.layout == {"render:shape": [40, 80]}
+    assert loaded_patch.layout == {"render:shape.1": [40, 80]}
     assert r.undo.undo()
     assert lib.current(LOADABLE) == "plain"
     assert loaded_patch.layout == {} and not lib.is_dirty(LOADABLE)
@@ -164,8 +164,8 @@ def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
     e = ui_graph.group_edit(r.panel)
     for f in ("acid", "wobble"):
         assert e.add_node("effect", f) is None
-    assert e.wire("scene", "acid.image") is None
-    assert e.wire("rout:acid", "rin:wobble/image") is None
+    assert e.wire("scene", "acid.1.image") is None
+    assert e.wire("rout:acid.1", "rin:wobble.1/image") is None
     d.run(d.wait(3))
     view = st["view"]
     ids = [n.id for n in view.nodes if ui_graph.drawn_node(st, n)]
@@ -260,7 +260,7 @@ def test_graphs_keys_fire_only_bare_and_stand_down_for_a_table_row(canvas, monke
     assert press() == ["tidy", "fit"]
 
     for key, name in ((imgui.Key.t, "T"), (imgui.Key._0, "0")):       # a row learned onto the key
-        r.router.table.add(Binding(source=f"key:{name}", target="view.points", op="toggle"))
+        r.router.table.add(Binding(source=f"key:{name}", target="shape.1.points", op="toggle"))
         calls.clear()
         d.run(d.key(key), d.wait(2))
         assert calls == [], name
@@ -270,7 +270,7 @@ def test_graphs_keys_fire_only_bare_and_stand_down_for_a_table_row(canvas, monke
     e = ui_graph.group_edit(r.panel)
     assert e.add_node("effect", "acid") is None
     d.run(d.wait(3))
-    r.panel.select_graph_node("render:acid")
+    r.panel.select_graph_node("render:acid.1")
     d.run(d.wait(3))
     took: list[object] = []
     monkeypatch.setattr(ui_graph.ed, "delete_node", lambda k: took.append(k))
@@ -327,7 +327,42 @@ def test_a_opens_the_add_menu_where_the_pointer_is(canvas, monkeypatch):
         assert st["menu"] is None, mod
 
     # a row the owner learns onto A is the owner's: the canvas stands down
-    r.router.table.add(Binding(source=f"key:{ui_graph.ADD_KEY}", target="view.points",
+    r.router.table.add(Binding(source=f"key:{ui_graph.ADD_KEY}", target="shape.1.points",
                                op="toggle"))
     d.run(d.move(on, 3), _tap_a(d), d.wait(2))
     assert st["menu"] is None
+
+
+def test_a_nodes_column_comes_from_its_cables_alone():
+    """Whatever its kind, a node sits one column past the deepest node feeding it; one fed
+    by nothing sits just left of what it feeds, and one with no cable in the first column."""
+    kinds = {"chan": "channel", "fx": "render", "out": "output", "lfo": "lfo", "dev": "device",
+             "idle": "macro"}
+    nodes = [graphview.VNode(nid, kind, nid) for nid, kind in kinds.items()]
+    links = {("chan", "fx"): 1.0, ("fx", "out"): 1.0, ("lfo", "out"): 1.0, ("dev", "lfo"): 1.0}
+    cols, _tops = graphview.flow(nodes, links, lambda n: graphview.HEAD_H)
+    assert cols == {"chan": 0, "fx": 1, "out": 2, "lfo": 1, "dev": 0, "idle": 0}
+
+
+def test_a_folded_group_is_laid_out_as_one_node():
+    """A folded group takes one place in the layout, past what feeds it; its members sit
+    from that corner, so its node (drawn at their top-left) lies over no other node."""
+    nodes = [graphview.VNode(nid, "render", nid) for nid in ("src", "low", "m1", "m2", "out")]
+    cables = [graphview.VCable(f"c{i}", f"rout:{a}", f"rin:{b}/image", kind="render")
+              for i, (a, b) in enumerate((("src", "m1"), ("m1", "m2"), ("m2", "out"),
+                                          ("low", "out")))]
+    for n in nodes:
+        n.ports = [graphview.VPort(f"rin:{n.id}/image", "image", "in"),
+                   graphview.VPort(f"rout:{n.id}", "out", "out")]
+    view = graphview.View(nodes=nodes, cables=cables)
+    view.pins = {p.id: (n.id, p.id) for n in nodes for p in n.ports}
+    by = {n.id: n for n in nodes}
+    view.groups = [graphview.VGroup("group.1", "g", members=[by["m1"], by["m2"]])]
+    lay = graphview.layout(view, collapsed=lambda nid: True)
+    corner = (min(lay.nodes[m][0] for m in ("m1", "m2")), min(lay.nodes[m][1] for m in ("m1", "m2")))
+    assert corner == lay.nodes["m1"] and corner[0] == graphview.COL_W     # one past `src`
+    assert lay.cols["out"] == 2                                           # the group is one column
+    box = (*corner, graphview.folded_height(view.groups[0]))
+    others = [(nid, *lay.nodes[nid], graphview.height(by[nid], collapsed=True))
+              for nid in ("src", "low", "out")]
+    assert apart([("group.1", *box), *others])

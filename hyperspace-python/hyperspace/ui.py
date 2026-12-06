@@ -40,7 +40,6 @@ from imgui_bundle import imgui
 from . import (
     apc40,
     devices,
-    field,
     gamepad,
     graphview,
     learn,
@@ -50,7 +49,6 @@ from . import (
     ui_displays,
     ui_feel,
     ui_fields,
-    ui_fractal,
     ui_graph,
     ui_kit,
     ui_loadable,
@@ -58,20 +56,22 @@ from . import (
     ui_menu,
     ui_pad,
     ui_pane,
-    ui_patterns,
     ui_players,
     ui_playlist,
     ui_routing,
     ui_seq,
-    ui_view,
     undo,
 )
 from . import players as players_mod
+
+# the analyzer devices' param group, whose params are on each device's own undo stack
+# (`deck.DeviceStacks`); ui_analyzers.GROUP, restated (that module imports this one)
+DEVICE_GROUP = "analyzer"
 from .analyzer import N_MAX
 from .audio import AudioEngine
 from .bands import CEIL, KNEE
 from .control import Control
-from .geometry import SHAPES, geom, menu
+from .geometry import SHAPES, menu
 from .graph import (
     ALL_OUTPUTS,
     EMPTY,
@@ -92,8 +92,9 @@ from .groupwords import group_title
 from .hands import panel as ui_hands
 from .library import NO_LIBRARY
 from .media import publish
-from .params import PLANES, Kind, Param, Registry, build_registry, dial_id, part_of
+from .params import Kind, Param, Registry, build_registry, dial_id, part_of
 from .pointer import Through, deck_number
+from .ui_diagram import EDGE  # the desk and pad column's gutter (panel_w)
 from .view import RED as RED_RGB
 from .view import ViewState
 
@@ -114,10 +115,10 @@ PIN_AT = CEIL * 0.92
 PIN_HOLD = 0.5
 
 # the panel: GRAPH and its side pane of sections (ui_pane.py), a footer
+FPS_HOLD_S = 0.5  # the footer's frame rate is read this often: slow enough to be a number
 MESSAGE_S = 4.0  # how long the footer's message slot shows a line after it changes
 CANCEL_TIP = "click to cancel"  # the footer's armed-learn line: on it where it fits, and on hover
 PANEL_W = 540   # beside the left column the panel is never narrower (panel_w)
-PANEL_EDGE = 12.0   # the panel's margin from the control window's edges (panel_rect)
 COLUMN_MAX = 0.5    # the desk and pad column never takes more of the window than this (panel_w)
 DESK_ASPECT = 4 / 3   # at launch the desk diagram left of the panel is this wide per unit of height
 LABEL_W = 104    # the label column in a _row
@@ -150,7 +151,6 @@ PAD_BG = imgui.ImVec4(1, 1, 1, 0.045)           # the pad's ground, a shade over
 PALETTE_VEIL = imgui.ImVec4(0, 0, 0, 0.62)      # over the part of a Palette bar the slice leaves out
 PALETTE_INK = imgui.ImVec4(0.05, 0.05, 0.06, 1.0)  # a number on a light Palette dot
 LABEL_GAP = 12   # px between a label cell's text room and its control (Panel._label_cell)
-SCENE_COMBO_MIN = 100   # px; the analyzer's scene combo keeps this beside its label and Reset all
 ROUND = 8.0      # corner radius of frames; chips and grabs go rounder
 # the dirty dot: a filled red disc 12 px across beside a
 # loadable patch's name — where the "●" glyph left about 7 px of ink — and the
@@ -220,16 +220,16 @@ def panel_w(display: tuple[float, float], desk: bool = True, pad: bool = False) 
     two when both are up. Never more than `COLUMN_MAX` of the window, so
     the graph keeps room; the panel never under `PANEL_W` either, and a
     narrow window keeps the panel whole and the column takes what is left
-    (ui_desk.room). On the default window (app.CONTROL_SIZE) the desk and
-    the panel come out the same size."""
+    (ui_desk.room). The column keeps a gutter of `EDGE` at each side; the
+    panel has none."""
     from . import ui_pad  # (late: ui_pad imports this module)
     dw, dh = display
     want = 0.0
     if desk:
-        want = DESK_ASPECT * (dh - 2 * PANEL_EDGE)
+        want = DESK_ASPECT * (dh - 2 * EDGE)
     if pad:
         want = max(want, ui_pad.room(display, None)[2])
-    room = dw - 3 * PANEL_EDGE
+    room = dw - 2 * EDGE
     return float(int(max(PANEL_W, room - min(want, COLUMN_MAX * room))))
 
 
@@ -238,14 +238,13 @@ def panel_rect(display: tuple[float, float], desk: bool = False,
     """(x, y, w, h) of CONTROLS in a control window of `display`: pinned,
     never dragged. With the left column up (the `desk` or the `pad`
     diagram) it is `panel_w` wide at the right; without, it fills the
-    window. Both `PANEL_EDGE` from the window's edges, and never wider
-    than the window allows: in a window too narrow for `PANEL_W` beside
-    the column, the panel keeps the window and the column is under it
-    (the graph is primary; nothing can drag it back into view)."""
+    window. Flush with the window's edges both ways, and never wider than
+    the window: in a window too narrow for `PANEL_W` beside the column,
+    the panel keeps the window and the column is under it (the graph is
+    primary; nothing can drag it back into view)."""
     dw, dh = display
-    full = dw - 2 * PANEL_EDGE
-    w = min(panel_w(display, desk, pad), full) if desk or pad else full
-    return float(int(dw - w - PANEL_EDGE)), PANEL_EDGE, float(int(w)), dh - 2 * PANEL_EDGE
+    w = min(panel_w(display, desk, pad), dw) if desk or pad else dw
+    return float(int(dw - w)), 0.0, float(int(w)), dh
 
 
 def load_fonts() -> None:
@@ -289,7 +288,7 @@ def _micro(text: str, color: imgui.ImVec4 | None = None) -> None:
 
     The face — small, tracked, dim — is what says "label", not capitals;
     the words are the words the param carries, so a label reads as the
-    rest of the panel reads and an id like `fx.hue` is not shouted back.
+    rest of the panel reads and an id like `palette.1.hue` is not shouted back.
     """
     imgui.push_font(_FONTS["micro"], FONT_MICRO)
     imgui.text_colored(DIM if color is None else color, text)
@@ -420,6 +419,134 @@ def icon_chip(label: str, icon: str, lit: bool = False) -> bool:
         fh = imgui.get_frame_height()
         return ui_fields.chip(label, imgui.ImVec2(fh, fh), lit=lit, color=DIM, icon=icon)
     return lit_chip(label, lit)
+
+
+SLIM_PAD = imgui.ImVec2(8, 0)       # a slim chip's: a text line tall, to sit in a line of text
+
+
+def word_chip(label: str, icon: str, short: str, lit: bool = False, slim: bool = False) -> bool:
+    """A chip showing Lucide's `icon` and `short` — a word or two standing
+    for `label`'s words — or the icon alone with no `short`. `slim`: a pill
+    a text line tall, to sit in a line of text. The id is `label`'s. Off
+    the kit there is no icon to draw: the label's words, as `lit_chip`."""
+    if not ui_kit.ready():
+        return lit_chip(label, lit)
+    if not slim:
+        return ui_fields.chip(label, lit=lit, icon=icon, short=short)
+    size = None if short else imgui.ImVec2(word_chip_w(label, short, slim=True), 0)
+    return ui_fields.chip(label, size, lit=lit, icon=icon, short=short, pad=SLIM_PAD, pill=True)
+
+
+CRUMB_PAD = 4.0          # px each side of a crumb's word: its hit's room
+CRUMB_UNDER = 2.0        # px its hover's underline sits below the baseline
+
+
+def crumb(label: str) -> bool:
+    """One step of a breadcrumb, a line of text that is a link: `label`'s
+    words (before ``##``) dim and a text line tall; under the pointer they
+    brighten and are underlined, and the pointer is a hand. Drawn
+    `CRUMB_PAD` left of the cursor so its word starts where text would.
+    Follow it with `crumb_tail` on the same line. True when clicked."""
+    if not ui_kit.ready():
+        return imgui.small_button(label)
+    imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() - CRUMB_PAD)
+    p = imgui.get_cursor_screen_pos()
+    size = imgui.calc_text_size(label.split("##")[0])
+    far = imgui.ImVec2(p.x + size.x + 2 * CRUMB_PAD, p.y + size.y)
+    over = imgui.is_window_hovered() and imgui.is_mouse_hovering_rect(p, far)
+    hit = ui_fields.chip(label, color=TEXT if over else DIM, pad=imgui.ImVec2(CRUMB_PAD, 0),
+                         variant="link")
+    if imgui.is_item_hovered():
+        imgui.set_mouse_cursor(imgui.MouseCursor_.hand)
+        y = round(p.y + imgui.get_font_baked().ascent + CRUMB_UNDER) + 0.5
+        imgui.get_window_draw_list().add_line(
+            imgui.ImVec2(p.x + CRUMB_PAD, y), imgui.ImVec2(far.x - CRUMB_PAD, y),
+            imgui.get_color_u32(TEXT))
+    return hit
+
+
+def _line_icon(icon: str, scale: float, color: imgui.ImVec4) -> None:
+    """Lucide's `icon` as an item one text line tall, `scale` of the line
+    across, centred on it; off the kit, its room alone."""
+    line = imgui.get_text_line_height()
+    g = line * scale
+    p = imgui.get_cursor_screen_pos()
+    imgui.dummy(imgui.ImVec2(g, line))
+    if ui_kit.ready():
+        ui_kit.mod("draw").icon(imgui.get_window_draw_list(), icon, p.x, p.y + (line - g) / 2,
+                                g, (color.x, color.y, color.z, color.w))
+
+
+TAG_PAD = 6.0            # px each side of a tag's icon and word
+TAG_ICON_GAP = 4.0       # px between them
+TAG_FILL, TAG_LINE = 0.20, 0.55     # a tag's ground and outline: its hue at these alphas
+TAG_INK = 0.45                      # … and its ink: the hue this far towards white
+TAG_ICON = 0.7                      # its icon's box, of a text line
+MICRO_X_HEIGHT = 0.546              # the label face's x-height, of its size (Inter's)
+
+
+def tag_w(text: str) -> float:
+    """The room `tag` takes."""
+    return (TAG_PAD + imgui.get_text_line_height() * TAG_ICON + TAG_ICON_GAP
+            + _micro_width(text) + TAG_PAD)
+
+
+# DEBT: kind-tag-off-kit
+def tag(icon: str, text: str, tip: str = "", rgb: tuple[float, float, float] | None = None) -> None:
+    """A small pill — Lucide's `icon` and `text` in the label face, one text
+    line tall — that says a property of what it stands beside (a node's
+    kind on its name's line). Tinted `rgb` (a faint ground, an outline, a
+    light ink of that hue), dim grey with none. The icon and the word are
+    centred on the pill by what is drawn of them, the word by its capital
+    height. Not a control: nothing happens on a click, and `tip` is its
+    hover."""
+    line = imgui.get_text_line_height()
+    g = line * TAG_ICON
+    w = tag_w(text)
+    p = imgui.get_cursor_screen_pos()
+    imgui.dummy(imgui.ImVec2(w, line))
+    if tip and imgui.is_item_hovered():
+        tooltip(tip)
+    r, gr, b = rgb if rgb is not None else (DIM.x, DIM.y, DIM.z)
+    ink = imgui.ImVec4(r + (1 - r) * TAG_INK, gr + (1 - gr) * TAG_INK, b + (1 - b) * TAG_INK, 1.0)
+    dl = imgui.get_window_draw_list()
+    far = imgui.ImVec2(p.x + w, p.y + line)
+    if rgb is not None:
+        dl.add_rect_filled(p, far, u32(imgui.ImVec4(r, gr, b, TAG_FILL)), line / 2)
+    dl.add_rect(p, far, u32(imgui.ImVec4(r, gr, b, TAG_LINE)), line / 2)
+    mid = p.y + line / 2
+    if ui_kit.ready():
+        ui_kit.mod("draw").icon(dl, icon, p.x + TAG_PAD, mid - g / 2, g,
+                                (ink.x, ink.y, ink.z, ink.w))
+    imgui.push_font(_FONTS["micro"], FONT_MICRO)
+    # a line box is ascent over descent, so its middle is under the middle of
+    # the letters: the word is set with its x-height's middle on the pill's
+    ascent = imgui.get_font_baked().ascent
+    x_h = imgui.get_font_size() * MICRO_X_HEIGHT
+    dl.add_text(imgui.ImVec2(p.x + TAG_PAD + g + TAG_ICON_GAP, round(mid - ascent + x_h / 2)),
+                u32(ink), text)
+    imgui.pop_font()
+
+
+def crumb_tail(text: str) -> None:
+    """What a breadcrumb leads to, after its last `crumb` on the same line:
+    a dim chevron (Lucide's), then `text` as plain text."""
+    imgui.same_line(0, 2.0)
+    _line_icon("chevron_right", 0.7, DIM)
+    imgui.same_line(0, 2.0 + CRUMB_PAD)
+    imgui.text(text)
+
+
+def word_chip_w(label: str, short: str, slim: bool = False) -> float:
+    """The room `word_chip` takes."""
+    if not ui_kit.ready():
+        return chip_w(label)
+    pad = SLIM_PAD if slim else CHIP_PAD
+    line = imgui.get_text_line_height()
+    if not short:
+        return line + 2 * (pad.x if slim else pad.y)
+    g = min(16.0, line + 2 * pad.y - 6.0)
+    return g + ui_fields.ICON_GAP + imgui.calc_text_size(short).x + 2 * pad.x
 
 
 def icon_chip_w(label: str) -> float:
@@ -728,16 +855,37 @@ def beside(w: float) -> bool:
     return False
 
 
+ANALYZER_INDENT = "    ↳ "     # an analyzer's line under the source it listens to
+
+
 def device_lines(registry) -> list[str]:
     """The SYSTEM page's device lines, one per listed device, in the
     list's order: ``role  ·  kind  ·  status  ·  n sources  ·  last``
-    (the last part only when the device has one)."""
+    (the last part only when the device has one) — but an analyzer's line
+    stands under the device it listens to (`AnalyzerDevice.source`),
+    indented, in list order; one on the engine's own source (mic, file,
+    mix) or on a source not listed stays where it is, indented the same."""
+    sources = {d.role: str(getattr(d, "source", "")) for d in getattr(registry, "devices", ())
+               if getattr(d, "kind", "") == "analyzer"}
+    rows = registry.lines()
+    listed = {r[0] for r in rows}
+    under: dict[str, list] = {}
+    for r in rows:
+        src = sources.get(r[0])
+        if src is not None and src in listed and src not in sources:
+            under.setdefault(src, []).append(r)
+
+    def said(role, kind, status, n, last, indent="") -> str:
+        line = f"{indent}{role}  ·  {kind}  ·  {status}  ·  {n} source{'' if n == 1 else 's'}"
+        return f"{line}  ·  {last}" if last else line
+
     out = []
-    for role, kind, status, n, last in registry.lines():
-        line = f"{role}  ·  {kind}  ·  {status}  ·  {n} source{'' if n == 1 else 's'}"
-        if last:
-            line += f"  ·  {last}"
-        out.append(line)
+    placed = {r[0] for rs in under.values() for r in rs}
+    for r in rows:
+        if r[0] in placed:
+            continue
+        out.append(said(*r, indent=ANALYZER_INDENT if r[0] in sources else ""))
+        out += [said(*a, indent=ANALYZER_INDENT) for a in under.get(r[0], ())]
     return out
 
 
@@ -846,7 +994,6 @@ CHEATSHEET = [
     ("← →", "previous / next shape"),
     ("space", "pause rotation"),
     ("P / L / F", "points / lines / faces"),
-    ("O", "who is on air: the player screen"),
     ("1–6", "planes XY XZ YZ XW YW ZW"),
     ("↑ ↓", "4D depth · hold accelerates"),
     ("[ ]  , .", "brightness · speed"),
@@ -904,8 +1051,9 @@ META_SECTIONS = ("output", "audio", "analyzer", "hands")
 # look off air's routes; the panel says so.
 VIDEO_SOUND_REACHES = "Off air reacts to on air's video sound."
 
-# (the slots of retired sections — `media`, `camera`, `lookback`, `fx`, `playlist` —
-# are kept)
+# (the slots of retired sections — `view`, `faces`, `media`, `camera`, `lookback`, `fx`,
+# `playlist`, `fractal` — are kept: a binding's `set` on `ui.page` stores an
+# index, and a retired slot shows the selection, `ui_pane.section_of`)
 PAGE_KEYS = ["output", "view", "faces", "media", "camera", "lookback", "fx", "audio", "analyzer",
              "routing", "graph", "lfo", "seq", "hands", "loadable", "system", "players", "playlist",
              "fractal"]
@@ -1170,12 +1318,18 @@ class Panel:
         """What ⌘Z goes by, through `undo.where`: its meta stack here, else the
         panel's deck's. **What is under the mouse decides:** a param undo watches
         says by its own layer, wherever it is drawn (a mixed section: hands with
-        `ghost.*`, SYSTEM with `desk.slew`, a fixture node in the selection); else the
+        `hands.<n>.*`, SYSTEM with `desk.slew`, a fixture node in the selection), an analyzer
+        device's param or its pane its own stack (`undo.DEVICE` + its id); else the
         section under it (`ui_pane.where`); else the deck. Over the player screen, its
         own window too, `undo.BOARD`: the meta stack, for a player's moves alone.
         None over the playlist (its popup on GRAPH's deck row, `ui_playlist.popup`):
         no stack, since an edit there is on none of them (`undo.here`)."""
         p = getattr(self, "_param_under", None)
+        if p is not None and p.group == DEVICE_GROUP:     # an analyzer device's own
+            return undo.DEVICE + p.id.split(".")[1]
+        device = getattr(self, "_device_under", None)
+        if device is not None:
+            return undo.DEVICE + device
         if p is not None and undo.watched(p):
             return part_of(p) != "patch"
         if ui_players.over(self):
@@ -1420,8 +1574,8 @@ class Panel:
                 self._learn_pairs(a, p, m)
                 # plugged in, held by nobody (the board's tray): said, so it is found
                 for h in ui_players.tray(self):
-                    m.note(f"{h.name}: nobody holds it — press "
-                           f"{ui_players.KEY} and drag it to a player")
+                    m.note(f"{h.name}: nobody holds it — drag it to a player "
+                           "in the PLAYERS section")
             ui_graph.route_from_menu(self, p, m)
             self._learn_sinks(a, p, m)
             return
@@ -2030,7 +2184,7 @@ class Panel:
 
     def _lane_plane(self, i: int) -> str:
         """The meter tooltip's suffix: which rotation planes lane `i` drives,
-        read from the live table's ``rot.rate.*`` rows — none, no suffix. A
+        read from the live table's ``shape.1.rate.*`` rows — none, no suffix. A
         push row has a direction (the sign of its depth); a position row
         only names the plane."""
         router = self.router
@@ -2038,7 +2192,7 @@ class Panel:
             return ""
         planes = []
         for b in router.table.of("lane"):
-            if b.index == i and b.enabled and b.target.startswith("rot.rate."):
+            if b.index == i and b.enabled and b.target.startswith("shape.1.rate."):
                 plane = b.target.rsplit(".", 1)[-1]
                 if b.op == "push":
                     plane += " forward" if b.value >= 0 else " reverse"
@@ -2066,17 +2220,17 @@ class Panel:
         return changed
 
     def _shape_combo(self) -> bool:
-        """view.shape as a menu grouped by kind (geometry.menu): 4D, 3D and
+        """shape.1.form as a menu grouped by kind (geometry.menu): 4D, 3D and
         Scenes, each in families — regular polytopes, Platonic solids … —
         in index order. The index stays the shape's identity — a loadable patch
         holds it — so only the menu groups them."""
-        a = self.reg["view.shape"]
+        a = self.reg["shape.1.form"]
         p = self._real(a)
         cur = int(p.base)
         changed = False
         imgui.set_next_item_width(-1)
         # as tall as the window allows: the groups are the point of it
-        if imgui.begin_combo("##view.shape", p.names[cur], imgui.ComboFlags_.height_largest):
+        if imgui.begin_combo("##shape.1.form", p.names[cur], imgui.ComboFlags_.height_largest):
             section = None
             for sec, fam, ids in menu():
                 if sec != section:
@@ -2335,35 +2489,38 @@ class Panel:
         # the poi's dials, their own window while the poi is on: out
         # of the pad window, whose room stays the pad's; GRAPH's side pane too
         ui_pad.poi_window(self)
-        # the player screen, large (ui_players.py): over everything, the panel folded too
-        ui_players.window(self)
+        # the players' per-frame bookkeeping (ui_players.py): first, so Esc is theirs before GRAPH's
+        ui_players.tick(self)
         if getattr(self, "desk", True):     # (a Panel from before a hot reload)
             ui_desk.diagram(self)
         if not self.open:
             return
         # pinned, never dragged: the whole window, or right of the left column
         # while the desk or the pad diagram is up (`panel_left`). H, the
-        # desk's chip and `ui.panel` show and hide it; there is no title bar.
+        # desk's chip and `ui.panel` show and hide it; there is no title bar,
+        # and flush with the OS window it has no corners or border of its own.
         # It stays behind the windows over it (cheat sheet, poi, players)
         # when clicked. The name stays: `replay` and the tests find the page by it.
         x, y, w, h = self.panel_rect()
         imgui.set_next_window_pos(imgui.ImVec2(x, y), imgui.Cond_.always)
         imgui.set_next_window_size(imgui.ImVec2(w, h), imgui.Cond_.always)
+        imgui.push_style_var(imgui.StyleVar_.window_rounding, 0.0)
+        imgui.push_style_var(imgui.StyleVar_.window_border_size, 0.0)
         imgui.begin("CONTROLS", None,
                     imgui.WindowFlags_.no_decoration | imgui.WindowFlags_.no_move
                     | imgui.WindowFlags_.no_saved_settings
                     | imgui.WindowFlags_.no_bring_to_front_on_focus)
+        imgui.pop_style_var(2)
         self._panel_x = x
         self.ghosts = 0
         self.page = max(0, min(self.page, len(PAGE_KEYS) - 1))
         if self.page != getattr(self, "_focus_seen", None):   # set straight, not through ui.page
             self.go_page(self.page)
-        # the footer's line and its separator: short by the separator, CONTROLS
-        # overflowed by a few points and wore a scrollbar from its second frame.
+        # the footer's line, which is text alone: any shorter and CONTROLS overflows.
         # The page fills itself and never scrolls (the pane does): its first
         # frame's content would give it a scrollbar, and the canvas a narrower
         # second frame, which the editor answers by moving the view.
-        foot = imgui.get_frame_height_with_spacing() + imgui.get_style().item_spacing.y + 1.0
+        foot = imgui.get_text_line_height_with_spacing()
         if imgui.begin_child("##page", imgui.ImVec2(0, -foot), 0, imgui.WindowFlags_.no_scrollbar):
             # a desk control is picked and can be mapped: the
             # canvas and the sections are drawn disabled — dimmed, no widget
@@ -2451,12 +2608,39 @@ class Panel:
             room -= imgui.calc_text_size(black).x + gap
         return room
 
+    def _rates(self, fps: float, now: float | None = None) -> tuple[str, str]:
+        """The footer's rates: the loop's, in whole frames, and the dream
+        worker's — the steps it finished in the last second, "" while it
+        finished none (no worker, or nothing dreaming). The worker runs
+        beside the loop, so a slow dream never shows in the first. Both read
+        every `FPS_HOLD_S` — the same words between two readings, so the
+        line holds still."""
+        now = time.monotonic() if now is None else now
+        held = self.__dict__.get("_fps_held")       # (a Panel from before a hot reload has none)
+        if held is None or not 0.0 <= now - held[0] < FPS_HOLD_S:
+            worker = getattr(getattr(self.renderer, "fx", None), "dream_source", None)
+            stats = getattr(worker, "stats", None)
+            hz = stats().get("hz", 0.0) if callable(stats) else 0.0
+            held = self._fps_held = (now, f"{round(fps)} FPS",
+                                     f"dream {round(hz)} FPS" if hz > 0.0 else "")
+        return held[1], held[2]
+
     def _footer(self, fps: float) -> None:
-        imgui.separator()
+        # flush left, in a slot as wide as three digits: what follows on
+        # the line starts at the same place whatever the rate
         imgui.push_font(_FONTS["num"], FONT_MICRO + 1)
-        imgui.text_colored(FAINT, f"{fps:5.1f} FPS")
+        for text, widest in zip(self._rates(fps), ("000 FPS", "·  dream 00 FPS"), strict=True):
+            if not text:
+                continue
+            if widest.startswith("·"):
+                imgui.same_line()
+                text = f"·  {text}"
+            slot, w = imgui.calc_text_size(widest).x, imgui.calc_text_size(text).x
+            imgui.text_colored(FAINT, text)
+            if slot > w:
+                imgui.same_line(0.0, 0.0)
+                imgui.dummy(imgui.ImVec2(slot - w, 0.0))
         imgui.pop_font()
-        ui_players.footer(self)
         note, warn = self._message()
         color = WARN if warn else FAINT
         # an armed learn has the slot, on every page: what it
@@ -2676,7 +2860,8 @@ class Panel:
         slots_all, slots = slots, [sl for sl in slots if getattr(sl, "drawn", sl.opened) or sl.missing]
         several = len(slots) > 1
         fx_on, visible, master = self._outputs_now()
-        ghost = self.reg.get("ghost.on")
+        hands_on = [p for n in ui_hands.hands_nodes(self.reg)
+                    if (p := self.reg.get(f"{n}.on")) is not None]
         # the render graph the outputs are wired by — the
         # loaded patch's `graph` section, or the default; the
         # wired frame the pages read and edit (`graphview.page_spec`)
@@ -2727,6 +2912,10 @@ class Panel:
             self._check(f"{pre}.hands", "hands")
             beside(check_w(THROUGH_WORDS))
             self._through_check(frame, sl.n, slots, bus_cuts)
+            if sl.n == 1:
+                # overlay mode's: the window it floats is output 1's
+                beside(check_w("cut-through"))
+                self._check(f"{pre}.cut_through", "cut-through")
             # the mirror: two ticks at the right of the dim row,
             # or of the "shows:" line when the output has no dim of its own
             # (with rows, a window's flips are on its display's row)
@@ -2748,7 +2937,7 @@ class Panel:
                 flips = []
             sw = sl.switches
             why = []
-            if sw.hands and ghost is not None and not ghost.value:
+            if sw.hands and hands_on and not any(p.value for p in hands_on):
                 why.append("hands: ghost hands are off (hands section)")
             elif sw.hands and getattr(self, "hands", None) is None:
                 why.append("hands: no tracker")
@@ -2880,129 +3069,6 @@ class Panel:
         if changed:
             self._graph_edit(lambda e: graphview.set_through(e, n, v), "output_said")
 
-    def _page_fractal(self, dt: float) -> None:
-        """The FRACTAL section: `ui_fractal.page`."""
-        ui_fractal.page(self, dt)
-
-    def _page_view(self, dt: float) -> None:
-        """The VIEW section, on the kit (hyperspace/dkit) where it is there
-        (`ui_view.page`); else `_view_stock`."""
-        ui_view.page(self, dt)
-
-    def _view_hero(self) -> None:
-        """VIEW's head: the big cell count, the shape's names beside it."""
-        v = self.view
-        sh = SHAPES[v.shape]
-        g = geom(v.shape)
-        # signature readout — the big cell count is the panel's identity
-        # (reference #cells: large white numeral), the shape's names in a
-        # block beside it so the header costs the page one numeral's height
-        imgui.push_font(_FONTS["micro"], FONT_BIG)
-        imgui.text(f"{sh.cells or '—'}")
-        imgui.pop_font()
-        imgui.same_line(0, 16)
-        imgui.begin_group()
-        _micro("cells", FAINT)
-        imgui.push_font(_FONTS["micro"], FONT_BASE + 4)
-        imgui.text(sh.name)
-        imgui.pop_font()
-        _micro(sh.alias, RED)
-        _micro(f"{sh.dims}D  ·  {g.get('corners', g['n'])}V {g['m']}E  ·  {sh.sym}")
-        imgui.end_group()
-        imgui.spacing()
-
-    def _view_stock(self, dt: float) -> None:
-        """VIEW as the stock widgets draw it: the section without the kit."""
-        v = self.view
-        sh = SHAPES[v.shape]
-        self._view_hero()
-        self._section("view", "view")
-        self._shape_combo()
-        self._fader("view.bright")
-        self._fader("view.speed")
-        self._fader("view.depth4")
-        imgui.spacing()
-        # the plane keys tile the row, solid red while a plane spins
-        kw = (imgui.get_content_region_avail().x
-              - imgui.get_style().item_spacing.x * (len(PLANES) - 1)) / len(PLANES)
-        # the W planes cannot act on a 3D shape, nor on a 4D one while the
-        # 3D switch holds its w: their keys dim (still switchable — the
-        # next 4D shape, or the switch going off, picks them up)
-        held = ("a 3D shape has no w" if sh.dims == 3
-                else "the 3D switch holds w" if v.three_d else "")
-        for p, name in enumerate(PLANES):
-            if p:
-                imgui.same_line()
-            inert = held and name.endswith("W")
-            if inert:
-                imgui.push_style_var(imgui.StyleVar_.alpha, 0.35)
-            self._lit_button(f"view.plane.{name}", name, v.planes[p], width=kw)
-            if inert:
-                imgui.pop_style_var()
-                if imgui.is_item_hovered():
-                    tooltip(f"{name} does nothing now: {held}")
-        self._check("view.points")
-        for pid in ("view.lines", "view.rotate", "view.faces", "view.three_d"):
-            beside(check_w(self.reg[pid].label))
-            self._check(pid)
-        # the two layers' opacities, side by side, and at the
-        # row's end the strokes in world space (grow with the zoom) or screen
-        # space — one row, so a field's rows fit beneath
-        sp = imgui.get_style().item_spacing.x
-        strokes_w = check_w(self.reg["view.screen_strokes"].label)
-        half = (imgui.get_content_region_avail().x - strokes_w - 2 * sp) / 2
-        if half < SLIDER_MIN:       # a narrow pane: the two share the row, the check under
-            half = (imgui.get_content_region_avail().x - sp) / 2
-        self._slider("view.points_alpha", half)
-        imgui.same_line()
-        self._slider("view.lines_alpha", half)
-        beside(strokes_w)
-        self._check("view.screen_strokes")
-        if v.faces:                 # the faces' opacity only while there are faces
-            self._slider("view.faces_opacity", imgui.get_content_region_avail().x)
-        # the count, and Fit beside it: whole copies only, framed to the screen
-        fit_w = imgui.calc_text_size("Fit").x + imgui.get_frame_height() + 2 * imgui.get_style(
-            ).item_inner_spacing.x
-        self._slider("view.instances", imgui.get_content_region_avail().x - fit_w
-                     - imgui.get_style().item_spacing.x)
-        imgui.same_line()
-        self._check("view.inst_fit")
-        if v.instances > 1:
-            # the field's rows: how the copies are laid out, how they move
-            # and — while they move — by how much and how fast; then how far
-            # apart, and a lattice's depth
-            # every layout at once: the flat three and the six lattices
-            self._combo("view.inst_layout", 104, rows=len(field.NAMES))
-            beside(96)
-            self._combo("view.inst_motion", 96)
-            if v.inst_motion:
-                beside(84)
-                self._slider("view.inst_amp", 84)
-                beside(SLIDER_MIN)
-                self._slider("view.inst_rate")
-            if field.is_3d(v.inst_layout):
-                half = (imgui.get_content_region_avail().x - imgui.get_style().item_spacing.x) / 2
-                self._slider("view.inst_spacing", half)
-                imgui.same_line()
-                self._slider("view.inst_persp")
-            else:
-                self._slider("view.inst_spacing")
-        imgui.spacing()
-
-        # per-plane rate: what a lane drives to spin a plane (base 1, signed);
-        # two to a row, so the field's row above has room on the page. The
-        # cell says only the plane (the section and the tooltip say "rate"):
-        # a driven rate reads `base → effective`, which needs the width
-        self._section("rotation", "rot")
-        if imgui.begin_table("##rot.rate", 2, imgui.TableFlags_.sizing_stretch_same):
-            for name in PLANES:
-                imgui.table_next_column()
-                self.half(f"rot.rate.{name}", name, label_w=32)
-            imgui.end_table()
-
-    def _page_faces(self, dt: float) -> None:
-        ui_patterns.page(self, dt)     # the faces, the pattern browser, the eight inputs
-
     def open_file_dialog(self, title: str, filters: list[str]):
         """The native file dialog (portable_file_dialogs), or None with the
         reason in `self.dialog_error` — best effort: a Mac without it still
@@ -3052,6 +3118,8 @@ class Panel:
                 imgui.same_line()
             if "audio.rescan" in self.reg:
                 self._button("audio.rescan", "rescan")
+            if getattr(a, "device_channels", 1) > 1:     # (declared with it: params.build_meta)
+                self._combo("audio.channel", width=-1)
         if a.error:
             imgui.text_colored(WARN, a.error)
         elif a.on:
@@ -3089,26 +3157,12 @@ class Panel:
         self._fader("master.trim")
 
     def _page_analyzer(self, dt: float) -> None:
-        """The ANALYZER page — scene, meters, then the band editor
-        (ui_bands.py): the spectrogram with the bands over it and the
-        selected band's strip. GRAPH's side pane draws it as its
+        """The ANALYZER page — the band presets' strip, meters, then the
+        band editor (ui_bands.py): the spectrogram with the bands over it
+        and the selected band's strip. GRAPH's side pane draws it as its
         analyzer section (ui_pane.py): the page is the section at
         full height."""
-        c = self.control
         self._section(group_title("band"), "band")
-        # scene + reset-all (relabels to Undo while the window is open); where
-        # the three would leave the combo too little, the button takes a row
-        # and the label only its own room
-        reset = "Undo" if c.undo_armed else "Reset all"
-        take = button_w("Reset all") + imgui.get_style().item_spacing.x
-        roomy = imgui.get_content_region_avail().x - LABEL_W - take >= SCENE_COMBO_MIN
-        self._label_cell("scene", width=LABEL_W if roomy
-                         else imgui.calc_text_size("scene").x + LABEL_GAP + 4)
-        self._combo("scene.select", -take if roomy else -1)
-        if roomy:
-            imgui.same_line()
-        self._button("scene.reset_all", reset)
-        imgui.spacing()
         self._meters(dt)
         ui_bands.section(self, dt)
 
@@ -3159,12 +3213,6 @@ class Panel:
                       "(restart once it is there)"), True)]
         else:
             lines = [(f"library: {root}", False)]
-            said = getattr(lib, "not_moved", "")
-            if said:
-                lines.append((said, True))
-        said = getattr(lib, "strays", "")
-        if said:
-            lines.append((said, True))
         if machine != root:
             lines.append((f"machine: {machine}", False))
         return lines
@@ -3178,7 +3226,7 @@ class Panel:
             if imgui.is_item_hovered():
                 tooltip(
                     "this machine's own files: config.toml, bindings.json, windows.json, "
-                    "hands.json, last_show, logs" if text.startswith("machine:") else
+                    "hands.json, last_install, logs" if text.startswith("machine:") else
                     "patches and installs as JSON, in the [library] path folder alone; "
                     "edit a file and the app follows")
 

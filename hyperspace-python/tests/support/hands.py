@@ -14,7 +14,7 @@ from hyperspace.hands import HandSettings, HandsIO, features
 from hyperspace.learn import Learn
 from hyperspace.library import Library
 from hyperspace.midi import MidiIO
-from hyperspace.params import build_registry
+from hyperspace.params import build_registry, declare_nodes
 from hyperspace.routing import Bindings, Router
 from hyperspace.view import ViewState
 
@@ -110,7 +110,8 @@ def make_app(tmp_path):
     view = ViewState()
     lib = Library(tmp_path)
     reg = build_registry(view, control, NS(chain=chain), lib.install)
-    table = Bindings.load(tmp_path / "bindings.json", legacy_midi=None)
+    declare_nodes(reg, "instances", ["instances.1"])   # the shape's copies' node
+    table = Bindings.load(tmp_path / "bindings.json")
 
     class Quiet:
         def iter_pending(self):

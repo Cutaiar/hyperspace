@@ -10,6 +10,7 @@ import pytest
 
 from hyperspace import app, devices
 from hyperspace.ui import PageHistory
+from hyperspace.view import SHAPE
 
 
 class FakeGlfw:
@@ -63,7 +64,7 @@ class Stub:
         return call
 
     def __getitem__(self, pid):
-        """reg["view.depth4"]: a param stub named by its id, recording its
+        """reg["shape.1.depth4"]: a param stub named by its id, recording its
         relative writes (`nudge`, `scale`) on the same log."""
         return Stub(pid, self._log, base=2.0, lo=1.0, hi=20.0)
 
@@ -91,7 +92,7 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
     panel = Stub("panel", log, restart_requested=False, page=1, history=PageHistory(1))
     renderer = Stub("renderer", log)
     # the four devices as the registry's shims over recording stubs, in
-    # today's list order (config.DEVICE_TABLES): the pad, MIDI, the hands,
+    # the default list's order (config.DEFAULT_DEVICES): the pad, MIDI, the hands,
     # the bridge — each counted open because it holds an adapter
     midi = Stub("midi", log, on=True, error="", last="", bindings=[])
     midi.name = ""
@@ -108,7 +109,8 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
                 sinks=lambda role: log.append("table.sinks") or [])),
             io=Stub("bridge", log, on=True, error=""), audio=audio)])
     h = app.Host(
-        reg=reg, view=Stub("view", log, zoom=1.0, pan=[0.0, 0.0]), control=Stub("control", log),
+        reg=reg, view=Stub("view", log, nodes={SHAPE: Stub("shape", log, zoom=1.0, pan=[0.0, 0.0])}),
+        control=Stub("control", log),
         audio=audio,
         # the router's sources are what the feeds go to
         router=Stub("router", log, sources=Stub("sources", log)),
@@ -152,7 +154,7 @@ ORDER = [
     "router.modulate", "reg.apply",                  # the pass (the LFOs step inside it,
                                                      # then one commit
     "table.sinks", "bridge.send_values",             # devices.send: the sinks' rows
-    "view.integrate", "view.reroot",                 # the turn; a fractal's view re-rooted
+    "view.integrate", "shape.reroot",                # the turn; a fractal's view re-rooted
     "world.home", "world.frame",                     # the shape's home, puppets, physics
     "render.draw", "panel.draw",                     # the two windows
 ]

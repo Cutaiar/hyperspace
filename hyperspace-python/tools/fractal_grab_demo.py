@@ -41,7 +41,7 @@ from hyperspace import app, fractal, geometry, poi, shapeframe
 from hyperspace import world as W
 from hyperspace.graph import Wiring
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 from tools.migration.graphmigrate import wired_wiring
 
 FPS = 30
@@ -63,7 +63,7 @@ SEGMENTS = (
 def middle(h, w, hh):
     """The shape's point drawn at the middle of the screen (top frame), and
     its pixel there."""
-    s, spec = h.view, fractal.spec_of(h.view.shape)
+    s, spec = h.view, fractal.spec_of(shape_of(h.view).form)
     off = drawn_off(h)
     m = geometry.model_matrix(s.zoom, s.pan, off)
     P = np.linalg.solve(m[:3, :3], -m[:3, 3])
@@ -81,7 +81,7 @@ def drawn_off(h):
 
 
 def px(h, x_top, w, hh):
-    s, spec = h.view, fractal.spec_of(h.view.shape)
+    s, spec = h.view, fractal.spec_of(shape_of(h.view).form)
     x = np.array(x_top, dtype=np.float64)[None]
     for k in s.dive.path:
         x = (x - (1.0 - spec.ratio) * spec.centres[k]) / spec.ratio
@@ -106,7 +106,8 @@ def run(out: Path, w: int, hh: int, seconds: float) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         k = 0
         for name, how, pose in SEGMENTS:
-            s = ViewState(shape=geometry.shape_index(name), lines=True, points=True)
+            s = ViewState(nodes={SHAPE: ShapeState(form=geometry.shape_index(name), lines=True,
+                                                   points=True)})
             s.ang = [0.3, 0.7, 1.1, 0.2, 0.0, 0.1]
             s.yaw, s.pitch, s.zoom, s.pan = 0.45, 0.3, 1.0, [0.03, -0.02]
             world = W.World.default()

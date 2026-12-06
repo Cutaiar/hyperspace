@@ -23,7 +23,7 @@ def test_a_route_added_on_routing_is_a_cable_on_graph_next_frame(rig):  # noqa: 
     canvas the next frame, and gone when ROUTING deletes it."""
     frame(rig.panel, "graph")
     n0 = sum(1 for c in ui_graph._state(rig.panel)["view"].cables if c.kind == "route")
-    b = ui_routing.add_route(rig.panel, "view.bright", "lane:2", 0.4)
+    b = ui_routing.add_route(rig.panel, "shape.1.bright", "lane:2", 0.4)
     frame(rig.panel, "graph")
     view = ui_graph._state(rig.panel)["view"]
     assert sum(1 for c in view.cables if c.kind == "route") == n0 + 1
@@ -48,8 +48,8 @@ def test_a_cable_from_a_pad_pair_lands_the_row_learn_would(pad_rig):  # noqa: F8
     # the device node draws the pairs; a step row and a free pair's route are
     # each a cable from the pad's node
     clear_pad_rows(rig.table)
-    rig.table.add(Binding("pair:hat.E/hat.W", "view.speed", "step", 1.0))
-    rig.table.add(Binding("pair:S/hat.N", "view.bright", "push", 0.5))
+    rig.table.add(Binding("pair:hat.E/hat.W", "shape.1.speed", "step", 1.0))
+    rig.table.add(Binding("pair:S/hat.N", "shape.1.bright", "push", 0.5))
     view = graphview.build(rig.table, rig.reg, rig.router, devs, None, None)
     node = view.node("device:pad")
     assert "out:pair:hat.N/hat.S" in [pin for p in node.ports if p.group == "pairs" for pin in p.pins]
@@ -58,7 +58,7 @@ def test_a_cable_from_a_pad_pair_lands_the_row_learn_would(pad_rig):  # noqa: F8
         assert view.owner(cable.src_port)[0] is node
     # onto mod: a push with the default feel
     e = graphview.Edit(rig.table, rig.reg, rig.router, view)
-    got = e.connect("out:pair:RB/LB", "mod:camera.zoom")
+    got = e.connect("out:pair:RB/LB", "mod:shape.1.scale")
     assert isinstance(got, Binding) and (got.source, got.op) == ("pair:RB/LB", "push")
     assert got.motion == DEFAULT_ROUTE_FEEL
 
@@ -77,7 +77,7 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
     victim = table.routes()[0]
     table.set_macros({"macro.1": {"label": "amt", "subs": [
         {"depth": {"source": victim.source, "target": victim.target}, "from": 0.0, "to": 1.0},
-        {"base": "view.bright", "from": 0.2, "to": 0.8}]}}, reg)
+        {"base": "shape.1.bright", "from": 0.2, "to": 0.8}]}}, reg)
     router.follow_macros()
     u = undo.Undo(reg, table, on_restore=router.sync_macros)
     undo.install(u)
@@ -182,14 +182,14 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     assert ("hand:1", "hand R x") in srcs and ("ext:2", "ext 2") in srcs
     # a row naming a scheme nobody feeds still shows it — up to the lane its
     # rows name
-    r2 = Router(reg, Bindings([Binding("ext:5", "view.bright", "push", 0.1)]))
+    r2 = Router(reg, Bindings([Binding("ext:5", "shape.1.bright", "push", 0.1)]))
     offered = ui_routing._sources(panel, r2)
     assert ("ext:5", "ext 5") in offered and not any(s == "ext:6" for s, _ in offered)
     frame(panel)
 
     offered = ui_routing.base_targets(panel)
     ids = {q.id for q in offered}
-    assert "view.bright" in ids and "view.lines_alpha" in ids
+    assert "shape.1.bright" in ids and "shape.1.lines_alpha" in ids
     assert not ids & {"tempo.bpm", "master.gain", "band.sel.trim", "band.0.trim"}
     assert all(part_of(q) == "patch" and q.persist and not q.alias for q in offered)
     assert not any(q.group == "macro" for q in offered)

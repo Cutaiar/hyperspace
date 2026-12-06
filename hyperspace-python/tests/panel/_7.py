@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 from imgui_bundle import imgui
 from support.graph_json import Stub
+from support.loadable import have_channels
 from support.meta_controller import DESK, _pointed
 from support.midi import FakeIn, FakeOut
 from support.node_desk import K1, K2, K3, pick_node
@@ -24,8 +25,8 @@ from hyperspace import (
     graphview,
     node_desk,
     nodemode,
-    ui,
     ui_graph,
+    ui_menu,
     undo,
 )
 from hyperspace.bands import CEIL
@@ -109,14 +110,14 @@ def _fader_row(params, invariant=False):
 
 
 AWKWARD = {
-    "disabled invariant": lambda ps: [Binding(f"cc:0:{K1}", "view.speed", "abs", enabled=False)],
-    "invariant": lambda ps: [Binding(f"cc:0:{K2}", "view.speed", "abs")],
-    "any-channel invariant": lambda ps: [Binding(f"cc:*:{FADER}", "view.speed", "abs", ring=0)],
+    "disabled invariant": lambda ps: [Binding(f"cc:0:{K1}", "shape.1.speed", "abs", enabled=False)],
+    "invariant": lambda ps: [Binding(f"cc:0:{K2}", "shape.1.speed", "abs")],
+    "any-channel invariant": lambda ps: [Binding(f"cc:*:{FADER}", "shape.1.speed", "abs", ring=0)],
     "any-channel mapping": lambda ps: [_fader_row(ps)],
     "qualified mapping": lambda ps: [Binding(f"cc@{DESK}:0:{K1}", ps[0], "abs", layer="preset")],
-    "qualified invariant": lambda ps: [Binding(f"cc@{DESK}:0:{K3}", "view.speed", "abs")],
-    "qualified any-channel": lambda ps: [Binding(f"cc@{DESK}:*:{FADER}", "view.speed", "abs")],
-    "one channel of a device knob": lambda ps: [Binding(f"cc:3:{D1}", "view.speed", "abs")],
+    "qualified invariant": lambda ps: [Binding(f"cc@{DESK}:0:{K3}", "shape.1.speed", "abs")],
+    "qualified any-channel": lambda ps: [Binding(f"cc@{DESK}:*:{FADER}", "shape.1.speed", "abs")],
+    "one channel of a device knob": lambda ps: [Binding(f"cc:3:{D1}", "shape.1.speed", "abs")],
     "disabled mapping": lambda ps: [Binding(f"cc:0:{K1}", ps[0], "abs", layer="preset",
                                             enabled=False)],
     "global row on the node": lambda ps: [Binding(f"cc:0:{K1}", ps[0], "abs", layer="global")],
@@ -245,6 +246,8 @@ def push(**axes):
 
 def make_pad_rig(tmp_path, model=None, *, second=None, desk=False):
     p = _pointed(boot(tmp_path / "home"))
+    for deck in (p.one, p.two):         # a channel each: its dropdowns are a node's to hold
+        have_channels(deck, "a")
     ctx = devices.Context(reg=p.one.reg, table=p.one.table)
     made = []
     if desk:
@@ -352,23 +355,25 @@ def cables(view):
 
 
 def block(panel, nd, monkeypatch, chips, press=None):
-    """`node_mode_block` drawn on a stand-in desk; `press`: the chip label to press."""
+    """A selected node's controllers on a stand-in desk: the menu's rows
+    (`desk_rows`) into `chips`, `press` the start of the row to pick; and the
+    words under the name drawn."""
     monkeypatch.setattr(ui_graph, "_node_desk", lambda _p: nd)
-
-    def chip(label, size=None):
-        chips.append(label.split("##")[0])
-        return press is not None and label.startswith(press)
-    monkeypatch.setattr(ui, "chip", chip)
-    monkeypatch.setattr(ui, "lit_chip", lambda label, lit, color=None, size=None: chip(label))
+    m = ui_menu.Menu("t")
+    ui_graph.desk_rows(panel, nd, "render:acid.1", m)
+    chips.extend(m.labels())
+    row = m.starting(press) if press is not None else None
+    if row is not None:
+        m.pick(row.id)
     imgui.new_frame()
     imgui.begin("t")
-    ui_graph.node_mode_block(panel, SimpleNamespace(id="render:acid"))
+    ui_graph._desk_words(panel, nd, SimpleNamespace(id="render:acid.1"))
     imgui.end()
     imgui.end_frame()
 
 
 def fake_nd(**kw) -> Any:
-    h = SimpleNamespace(role="apc40", player=1, node="render:acid", on_here=False,
+    h = SimpleNamespace(role="apc40", player=1, node="render:acid.1", on_here=False,
                         fit=nodemode.Fit(), rows=(), kind="midi")
     h.__dict__.update(kw)
     entered = []

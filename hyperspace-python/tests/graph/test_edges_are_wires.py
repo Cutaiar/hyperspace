@@ -7,11 +7,11 @@ from hyperspace import framewords as W
 from hyperspace import graph as G
 from tools.migration import graphmigrate as M
 
-FRAME = [("shape", "scene.geometry"), ("scene", "output.all.image"),
-         ("hands.layer", "output.all.hands"), ("hands.layer", "output.all.guide")]
+FRAME = [("shape.1", "scene.geometry"), ("scene", "output.all.image"),
+         ("hands.1.layer", "output.all.hands"), ("hands.1.layer", "output.all.guide")]
 # a frame in the old words (a `/6` file's: the look-back laid over
 # `lookback.image`, recording `lookback.capture`) — a migration's input
-OLD_FRAME = [("shape", "scene.geometry"), ("scene", "lookback.image"),
+OLD_FRAME = [("shape.1", "scene.geometry"), ("scene", "lookback.image"),
              ("lookback", "output.all.image"), *FRAME[2:], ("scene", "lookback.capture")]
 TRACERS = {"dream.on": True, "dream.mix": 0.0}      # an old file's look-back on, no dream
 
@@ -43,12 +43,12 @@ def test_the_edge_tables_are_gone():
 
 
 def test_the_migration_wires_the_faces_pattern():
-    assert ("pattern", "shape.faces") in pairs_of(migrated())
+    assert ("pattern.1", "shape.1.faces") in pairs_of(migrated())
     # a /6 wired frame gains it on load …
-    assert ("pattern", "shape.faces") in pairs_of(migrated(wired(*FRAME)))
+    assert ("pattern.1", "shape.1.faces") in pairs_of(migrated(wired(*FRAME)))
     # … but never over a wire of its own into the faces
-    got = pairs_of(migrated(wired(*FRAME, ("channel.b", "shape.faces"))))
-    assert [p for p in got if p[1] == "shape.faces"] == [("channel.b", "shape.faces")]
+    got = pairs_of(migrated(wired(*FRAME, ("channel.b", "shape.1.faces"))))
+    assert [p for p in got if p[1] == "shape.1.faces"] == [("channel.b", "shape.1.faces")]
     # (twice is once)
     sec = migrated(wired(*FRAME))
     assert M.drawn_edges(sec) is sec
@@ -60,7 +60,7 @@ def test_the_migration_wires_the_faces_pattern():
 def test_the_migration_wires_the_cover_where_both_are_reached():
     assert ("scene.cover", "lookback.cover") in pairs_of(migrated(values=TRACERS))
     # no look-back reached: no cover
-    got = pairs_of(migrated(wired(("shape", "scene.geometry"), ("scene", "output.all.image"))))
+    got = pairs_of(migrated(wired(("shape.1", "scene.geometry"), ("scene", "output.all.image"))))
     assert ("scene.cover", "lookback.cover") not in got
 
 
@@ -69,11 +69,11 @@ def test_the_migration_wires_the_cover_where_both_are_reached():
 
 def test_the_migration_wires_each_layer_and_guide_its_hands():
     got = pairs_of(migrated({"nodes": [{"kind": "hands", "into": "scene"}]}))
-    assert ("hands", "hands.guide.hands") in got
-    assert ("hands", "hands.layer.hands") not in got          # (no such layer here)
+    assert ("hands.1", "hands.1.guide.hands") in got
+    assert ("hands.1", "hands.1.layer.hands") not in got          # (no such layer here)
     got = pairs_of(migrated(wired(*OLD_FRAME, ("hands.2.layer", "output.2.hands"),
                                   nodes=[{"kind": "hands", "instance": 2}])))
-    assert {("hands.2", "hands.2.layer.hands"), ("hands", "hands.layer.hands")} <= set(got)
+    assert {("hands.2", "hands.2.layer.hands"), ("hands.1", "hands.1.layer.hands")} <= set(got)
     # a layer whose hands node the section lacks is left to the read's words
     got = pairs_of(migrated(wired(*OLD_FRAME, nodes=[{"kind": "layer", "instance": 3}])))
     assert ("hands.3", "hands.3.layer.hands") not in got
@@ -90,23 +90,23 @@ CLOUDS = [{"kind": "cloud", "device": "scan"}, {"kind": "cloud", "instance": 2, 
 def test_the_migration_wires_the_depth_for_laid_depth():
     got = pairs_of(migrated({"nodes": [{"kind": "hands", "laid": "depth"},
                                        {"kind": "history", "holds": "scene+hands"}]}))
-    assert ("scene.depth", "composite.depth") in got
+    assert ("scene.depth", "composite.1.depth") in got
     assert ("scene.depth", "output.all.depth") in got
     assert not [p for p in pairs_of(migrated()) if p[0] == "scene.depth"]
     # a window's own hands wire takes its own depth wire
     got = pairs_of(migrated({"nodes": [{"kind": "hands", "laid": "depth"}],
                              "wires": [{"from": "hands", "to": "output.2.hands"}]}))
-    assert {("hands.layer", "output.2.hands"), ("scene.depth", "output.2.depth")} <= set(got)
+    assert {("hands.1.layer", "output.2.hands"), ("scene.depth", "output.2.depth")} <= set(got)
 
 
 def test_through_on_a_depth_laid_frame_wires_its_composites_depth():
     spec = G.read_graph(migrated({"nodes": [{"kind": "hands", "laid": "depth"}],
-                                  "wires": [{"from": "frame", "to": "acid.image"},
-                                            {"from": "acid", "to": "fx.image"}]}))
+                                  "wires": [{"from": "frame", "to": "acid.1.image"},
+                                            {"from": "acid.1", "to": "fx.image"}]}))
     got = W.through_wires(spec, 1)
     comp = next(e for e in got if e.get("kind") == "composite")
     assert comp["blend"] == "depth"
-    name = "composite" if comp.get("instance", 1) == 1 else f"composite.{comp['instance']}"
+    name = "composite.1" if comp.get("instance", 1) == 1 else f"composite.{comp['instance']}"
     assert {"from": "scene.depth", "to": f"{name}.depth"} in got
 
 
@@ -115,6 +115,6 @@ def test_through_on_a_depth_laid_frame_wires_its_composites_depth():
 def test_an_old_sections_loop_through_its_frame_is_left_out_by_the_migration():
     doc, notes = M.migrate({"values": {}, "graph": {"wires": [
         {"from": "scene", "to": "pattern.media"}]}}, {})
-    assert notes == ["wire scene → pattern.media — " + G.LOOP_FACES.format(
-        path="pattern → shape → scene → pattern")]
-    assert ("pattern", "shape.faces") in pairs_of(doc["graph"])
+    assert notes == ["wire scene → pattern.1.media — " + G.LOOP_FACES.format(
+        path="pattern.1 → shape.1 → scene → pattern.1")]
+    assert ("pattern.1", "shape.1.faces") in pairs_of(doc["graph"])

@@ -29,7 +29,7 @@ quantizer, one frame behind the registry (the bridge runs before
 `reg.apply()`). Pitch bend carries v − 8192.
 
 `send` says what goes out, in lane order: "lane:*" (every analyzer lane,
-band order), "lane:3", "param:view.bright". Slot k is the k-th entry
+band order), "lane:3", "param:shape.1.bright". Slot k is the k-th entry
 once the stars expand, so the default ["lane:*"] puts the analyzer's
 lane i on the bridge's lane i. With no analyzer running (audio off) the
 lane slots send 0 once and fall silent. Slots past the encoding's room
@@ -66,7 +66,7 @@ source (the DJ Link BPM, start/stop with beat-grid lock).
 with two halves (devices.BridgeDevice): its `receive` stays a source (the
 ``ext`` vector, with its labels and rests published, `publish`) and its out
 half is a *sink*: what goes out is the meta controller's sink rows on the
-bridge's role (routing.py, ``param:view.bright → bridge:3``, `sink_values`),
+bridge's role (routing.py, ``param:shape.1.bright → bridge:3``, `sink_values`),
 read after ``reg.apply()`` — so a param lane carries this frame's effective
 value, no longer one frame behind — and sent through `send_values`. The
 `send` list above is what the rows are translated from, once

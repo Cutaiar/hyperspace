@@ -1,11 +1,11 @@
 {
- "schema": "hyperspace.loadable/13",
+ "schema": "hyperspace.loadable/22",
  "name": "MOD MISSING",
  "note": "plan 28 N1's fixture preset: a route onto mod:3, which no modifier publishes, beside one onto mod:1, which one does",
  "values": {},
  "routes": [
-  {"source": "mod:3", "target": "view.bright", "op": "push", "value": 0.5},
-  {"source": "mod:1", "target": "view.speed", "op": "push", "value": 0.5}
+  {"source": "mod:3", "target": "shape.1.bright", "op": "push", "value": 0.5},
+  {"source": "mod:1", "target": "shape.1.speed", "op": "push", "value": 0.5}
  ],
  "modifiers": [
   {"id": "mod.1", "kind": "curve", "in": ["lane:0"], "shape": 0.5}
@@ -16,13 +16,14 @@
   "fx.depth": "taper"
  },
  "graph": {"frame": "wired",
- "nodes": [],
+ "nodes": [{"kind": "hands"}, {"kind": "camera"}],
  "wires": [
-  {"from": "shape", "to": "scene.geometry"},
+  {"from": "camera.1", "to": "scene.camera"},
+  {"from": "shape.1", "to": "scene.geometry"},
   {"from": "scene", "to": "output.all.image"},
-  {"from": "hands.layer", "to": "output.all.hands"},
-  {"from": "hands.layer", "to": "output.all.guide"},
-  {"from": "pattern", "to": "shape.faces"},
-  {"from": "hands", "to": "hands.layer.hands"}
+  {"from": "hands.1.layer", "to": "output.all.hands"},
+  {"from": "hands.1.layer", "to": "output.all.guide"},
+  {"from": "pattern.1", "to": "shape.1.faces"},
+  {"from": "hands.1", "to": "hands.1.layer.hands"}
  ]}
 }

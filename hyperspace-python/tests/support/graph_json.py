@@ -5,6 +5,7 @@ from __future__ import annotations
 from wiredframe import unwired
 
 from hyperspace import graph as G
+from tools.migration import oldsection as O
 
 
 def _old(w: G.Wiring) -> G.Wiring:
@@ -15,10 +16,11 @@ def _old(w: G.Wiring) -> G.Wiring:
 
     if not w.wired:
         return w
-    nodes = [{"kind": "hands", **({"draw": w.draw} if w.draw != "solid" else {}),
-              **({"laid": w.blend} if w.blend != "over" else {})}]
-    nodes += [{"kind": "hands", "instance": h.n, **({"draw": h.draw} if h.draw != "solid"
-                                                    else {})} for h in w.extra]
+    nodes: list[dict] = [
+        {"kind": "hands", **({"instance": h.n} if h.n != 1 else {}),
+         **({"draw": h.draw} if h.draw != "solid" else {}),
+         **({"laid": w.blend} if w.blend != "over" and h.n == w.laid_on else {})}
+        for h in w.nodes()]
     nodes += [{"kind": "effect", "file": e.file, **({"instance": e.n} if e.n != 1 else {}),
                e.where[0]: e.where[1]} for e in w.placed]
     nodes += [c.to_json() for c in w.composites]
@@ -26,7 +28,7 @@ def _old(w: G.Wiring) -> G.Wiring:
     section = {"frame": "wired", "nodes": nodes, "wires": [x.to_json() for x in w.wires]}
     got = unwired(section)
     assert got is not None, section
-    return G.read_graph(got[0]).wiring()
+    return O.read(got[0]).wiring()
 
 
 def _bare(w: G.Wiring) -> G.Wiring:

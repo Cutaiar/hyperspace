@@ -17,7 +17,7 @@ from hyperspace.control import Control
 from hyperspace.fx import FxState
 from hyperspace.pads import models
 from hyperspace.params import Kind, Registry, build_registry
-from hyperspace.view import ViewState
+from hyperspace.view import ViewState, shape_of
 
 
 @pytest.fixture()
@@ -29,9 +29,9 @@ def test_ids_are_unique_and_stable_and_every_layout_row_names_one(rig):
     reg = rig[0]
     ids = reg.ids()
     assert len(ids) == len(set(ids))
-    for must in ("view.bright", "view.shape", "master.gain", "scene.select",
+    for must in ("shape.1.bright", "shape.1.form", "master.gain", "band.preset", "band.reload",
                  "band.0.atk", "band.5.thr", "band.sel.pre", "band.select",
-                 "preset.load.0", "preset.save.7", "camera.zoom", "view.plane.ZW"):
+                 "preset.load.0", "preset.save.7", "shape.1.scale", "shape.1.plane.ZW"):
         assert must in reg, must
     r = Registry()
     r.toggle("x", "x", lambda: True, lambda v: None)
@@ -45,27 +45,24 @@ def test_ids_are_unique_and_stable_and_every_layout_row_names_one(rig):
 
 
 def test_declared_params_start_at_the_undriven_look_and_write_their_objects(rig):
-    reg, view, control, audio, _ = rig
+    reg, view, _control, audio, _ = rig
     # a file-path param: the registry declares no TEXT param of its own
     view.test_file = ""
     reg.text("view.test_file", "Test file", lambda: view.test_file,
              lambda v: setattr(view, "test_file", v), group="view")
     for name in ("XY", "XZ", "YZ", "XW", "YW", "ZW"):
-        assert reg[f"rot.rate.{name}"].value == 1.0
-        assert reg[f"rot.phase.{name}"].value == 0.0
+        assert reg[f"shape.1.rate.{name}"].value == 1.0
+        assert reg[f"shape.1.phase.{name}"].value == 0.0
     for k in range(8):
-        assert reg[f"pattern.mod.{k}"].value == 1.0
-    assert reg["camera.pan.x"].value == 0.0 and reg["camera.pan.y"].value == 0.0
+        assert reg[f"pattern.1.mod.{k}"].value == 1.0
+    assert reg["shape.1.position.x"].value == 0.0 and reg["shape.1.position.y"].value == 0.0
     assert reg["view.test_file"].kind is Kind.TEXT
-    reg["camera.pan.x"].set_value(2.5)     # world units, ±12
-    assert view.pan[0] == 2.5
-    reg["rot.rate.XY"].set_value(-2.0)   # signed: a plane can run backwards
-    assert view.rate[0] == -2.0
+    reg["shape.1.position.x"].set_value(2.5)     # world units, ±12
+    assert shape_of(view).pan[0] == 2.5
+    reg["shape.1.rate.XY"].set_value(-2.0)   # signed: a plane can run backwards
+    assert shape_of(view).rate[0] == -2.0
 
-    # the scene and band params write the live control and chain
-    reg["scene.select"].set(4)
-    assert control.scene == 4
-    assert audio.chain.params[3].trim == -10  # Bass Engine's MID trim
+    # the band params write the live chain
     audio.chain.st[2]["e"] = 0.7
     reg["band.2.fn"].set(9)
     assert audio.chain.params[2].fn == 9 and audio.chain.st[2] == {}
@@ -75,17 +72,17 @@ def test_declared_params_start_at_the_undriven_look_and_write_their_objects(rig)
     # the palette's mode is a discrete choice writing the fx state
     chain = Analyzer(Analyser())
     fx = FxState()
-    spec = fx.specs["palette"]
+    spec = fx.specs["palette.1"]
     mode = next(p for p in spec.params if p.key == "mode")
     assert mode.choices == ("compress", "gradient") and mode.integer and mode.default == 0
     fxreg = build_registry(ViewState(), Control(chain), SimpleNamespace(chain=chain), fx=fx)
-    p = fxreg["fx.palette.mode"]
+    p = fxreg["palette.1.mode"]
     assert p.kind is Kind.ENUM and p.names == ["compress", "gradient"]
     assert p.text() == "compress"
     p.set(1)
-    assert p.text() == "gradient" and fxreg.fx_state.values["palette"]["mode"] == 1
+    assert p.text() == "gradient" and fxreg.fx_state.values["palette.1"]["mode"] == 1
     # a continuous param stays a slider's
-    assert fxreg["fx.palette.hue_to"].kind is Kind.CONTINUOUS
+    assert fxreg["palette.1.hue_to"].kind is Kind.CONTINUOUS
 
 
 def test_getters_read_the_live_object_after_a_chain_swap(rig):
@@ -160,10 +157,10 @@ def test_removing_a_param_drops_it_and_hands_its_object_the_base(rig):
     assert reg.group("view") and all(p.group == "view" for p in reg.group("view"))
 
     # removing a modulated param hands its object the base back
-    b = reg["view.bright"]
+    b = reg["shape.1.bright"]
     b.set_value(1.0)
     _frame(reg, (b, 0.3))
-    assert view.bright != 1.0
-    reg.remove("view.bright")
-    assert view.bright == 1.0
-    assert "view.bright" not in [p.id for p in reg.group("view")]
+    assert shape_of(view).bright != 1.0
+    reg.remove("shape.1.bright")
+    assert shape_of(view).bright == 1.0
+    assert "shape.1.bright" not in [p.id for p in reg.group("view")]

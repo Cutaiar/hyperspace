@@ -53,7 +53,6 @@ from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.fx import FxState
-from hyperspace.ghost import GhostState
 from hyperspace.hands.core import features
 from hyperspace.learn import Learn
 from hyperspace.library import LOADABLE, TRASH, Library, Marks
@@ -136,11 +135,9 @@ def boot() -> SimpleNamespace:
     audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
     view = ViewState()
     lib = Library(HOME, period=0.0)
-    reg = build_registry(view, control, audio, lib.install, fx=FxState(),
-                         ghost=GhostState())
+    reg = build_registry(view, control, audio, lib.install, fx=FxState())
     lib.on_layout("band", control.apply_layout)
     lib.extra("band", lambda: {"layout": chain.layout()})
-    lib.on_load("band", control.scene_loaded)
     control.library = lib
     settings = hands.HandSettings.from_config({})
     hands.register(reg, settings)
@@ -150,7 +147,7 @@ def boot() -> SimpleNamespace:
     output = Output(None, None)                       # no window: its params only
     output.register(reg)
     lib.attach(reg)
-    router = Router(reg, Bindings.load(bindings_path(HOME), legacy_midi=None))
+    router = Router(reg, Bindings.load(bindings_path(HOME)))
     loaded_patch = LoadedPatch(lib, reg, router)
     learn = Learn(reg, router.table, lane=router.lane)
     ports = Ports()
@@ -225,8 +222,8 @@ def main() -> None:
     stack(r)
 
     say()
-    say("1. Drag one slider over 24 frames (view.bright), then let go")
-    bright = reg["view.bright"]
+    say("1. Drag one slider over 24 frames (shape.1.bright), then let go")
+    bright = reg["shape.1.bright"]
     b0 = bright.base
     for k in range(24):
         bright.set(b0 * (1 + 0.02 * (k + 1)))
@@ -240,7 +237,7 @@ def main() -> None:
     say("2. Sweep a knob on the desk: CC messages through MidiIO, one a frame")
     knob = next(b for b in r.router.table.active()
                 if b.kind == "cc" and b.op == "abs" and b.feedback == "ring"
-                and b.layer == "preset" and b.target != "view.bright"
+                and b.layer == "preset" and b.target != "shape.1.bright"
                 and undo.watched(reg[b.target]))
     kp = reg[knob.target]
     k0 = kp.base

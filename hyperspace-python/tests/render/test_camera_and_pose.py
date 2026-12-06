@@ -11,11 +11,16 @@ from hyperspace import geometry as G
 from hyperspace import loadable
 from hyperspace.geometry import SHAPES, geom, project
 from hyperspace.render import render_offscreen
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 
 HEART = next(i for i, s in enumerate(G.SHAPES) if s.name == "Heart")
 SIZES = ((1200, 800), (960, 600), (600, 960), (1920, 1080), (1000, 1000))
 VIEW = {"ang": [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], "yaw": 0.4, "pitch": 0.25}
+
+
+def _deck(shape: ShapeState) -> ViewState:
+    """A deck whose shape is `shape`."""
+    return ViewState(nodes={SHAPE: shape})
 
 
 def worst_vertex_error(dtype) -> float:
@@ -36,9 +41,9 @@ def test_each_point_is_drawn_where_the_projection_puts_it(ctx):
     # the tesseract's golden view: a lit pixel near every projected vertex
     ref = json.loads((GOLDEN / "03-tesseract.json").read_text())
     view = ref["views"][1]
-    s = ViewState(shape=3, ang=list(view["ang"]), yaw=view["yaw"], pitch=view["pitch"])
+    s = ShapeState.at(form=3, ang=list(view["ang"]), yaw=view["yaw"], pitch=view["pitch"])
     w, h = ref["viewport"]["width"], ref["viewport"]["height"]
-    img = render_offscreen(s, w, h, ctx=ctx)
+    img = render_offscreen(_deck(s), w, h, ctx=ctx)
     g = geom(3)
     px, py, _ = project(g["V"], view["ang"], view["yaw"], view["pitch"], w=w, h=h)
     for x, y in zip(px, py):
@@ -51,7 +56,8 @@ def test_each_point_is_drawn_where_the_projection_puts_it(ctx):
     w, h = 600, 400
     s = _view()
     V = G.geom(0)["V"]
-    px, py, _, _ = G.project_h(V, s.ang, s.yaw, s.pitch, w=w, h=h)
+    sh = shape_of(s)
+    px, py, _, _ = G.project_h(V, sh.ang, sh.yaw, sh.pitch, w=w, h=h)
     img, _ = _draw(ctx, s, w, h)
     for x, y in zip(px, py):
         r, g, _, _ = img[int(y), int(x)]
@@ -59,7 +65,7 @@ def test_each_point_is_drawn_where_the_projection_puts_it(ctx):
     # panned a unit right and zoomed: where eye_project puts each one, the
     # shape moved in the world and seen in perspective
     img, _ = _draw(ctx, _view(pan=[1.0, 0.0], zoom=1.3), w, h)
-    ex, ey = G.eye_project(V, s.ang, s.yaw, s.pitch, w=w, h=h, zoom=1.3, pan=(1.0, 0.0))
+    ex, ey = G.eye_project(V, sh.ang, sh.yaw, sh.pitch, w=w, h=h, zoom=1.3, pan=(1.0, 0.0))
     assert not np.allclose(ex - px, ex[0] - px[0])     # not a 2D shift
     for x, y in zip(ex, ey):
         assert img[int(y), int(x)][0] > 40, (x, y)
@@ -88,7 +94,7 @@ def test_the_default_eye_lands_every_vertex_within_half_a_pixel_of_project_h():
 
 @pytest.mark.slow
 def test_zoom_scales_about_the_world_origin_and_pan_moves_in_world_units(ctx):
-    """camera.zoom / camera.pan are the shape's world transform: the
+    """shape.1.scale / camera.pan are the shape's world transform: the
     origin goes where the pan puts it, pan.y positive is down the screen,
     and a vertex at depth 0 lands zoom x as far out."""
     V = np.array([[0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0]])
@@ -105,11 +111,12 @@ def test_zoom_scales_about_the_world_origin_and_pan_moves_in_world_units(ctx):
     new_x, _ = G.eye_project(D, [0.0] * 6, 0.0, 0.0, w=w, h=h, zoom=2.0)
     assert abs((new_x[0] - w / 2) - 2.0 * (old_x[0] - w / 2)) > 10.0
 
-    base = render_offscreen(ViewState(shape=3, ang=list(VIEW["ang"])), 600, 400, ctx=ctx)
+    base = render_offscreen(_deck(ShapeState(form=3, ang=list(VIEW["ang"]))), 600, 400, ctx=ctx)
     # pan is in world units: 150 px at 600x400 through the default eye
     # (min(w, h)*SCALE = 120 px a unit at the origin)
     panned = render_offscreen(
-        ViewState(shape=3, ang=list(VIEW["ang"]), pan=[150.0 / 120.0, 0.0]), 600, 400, ctx=ctx
+        _deck(ShapeState.at(form=3, ang=list(VIEW["ang"]), pan=[150.0 / 120.0,
+                                                                0.0])), 600, 400, ctx=ctx
     )
     # panning right moves the lit centroid right by ~the pan distance
     ys, xs = np.nonzero(base.max(axis=2) > 8)
@@ -123,9 +130,9 @@ def test_a_3d_shape_cues_depth_toward_the_camera_however_the_camera_turns():
     # the cue is the depth the 3D divide reads, camera included: a camera
     # yawed half round draws what the shape turned half round in XZ draws.
     def frame(ang, yaw=0.0):
-        s = ViewState(shape=HEART, playing=False)
+        s = ShapeState(form=HEART, playing=False)
         s.ang, s.yaw = list(ang), yaw
-        return render_offscreen(s, 96, 96).astype(int)
+        return render_offscreen(_deck(s), 96, 96).astype(int)
 
     turned = frame([0.0, math.pi, 0.0, 0.0, 0.0, 0.0])
     assert np.abs(turned - frame([0.0] * 6, yaw=math.pi)).mean() < 0.1
@@ -141,7 +148,7 @@ def test_a_shape_flat_toward_the_eye_draws_at_full_weight(ctx, name, ang):
     # the eye; the depth cue's floor (render.DEPTH_FLOOR) draws them as
     # bright as a shape's nearest edge, not at the cue's dimmest
     i = next(k for k, s in enumerate(SHAPES) if s.name == name)
-    img = render_offscreen(ViewState(shape=i, ang=list(ang)), w=600, h=400, ctx=ctx)
+    img = render_offscreen(_deck(ShapeState(form=i, ang=list(ang))), w=600, h=400, ctx=ctx)
     assert img.max() >= 200
 
 
@@ -150,10 +157,10 @@ def test_the_depth_floor_leaves_a_deep_shape_as_it_was(ctx, monkeypatch):
     # a shape deeper than the floor at this pose draws the same with the
     # floor at 0, byte for byte: only near-flat moments are touched
     from hyperspace import render
-    s = ViewState(shape=3, **VIEW)          # the tesseract, deep at any pose
-    with_floor = render_offscreen(s, w=300, h=200, ctx=ctx)
+    s = ShapeState.at(form=3, **VIEW)                   # the tesseract, deep at any pose
+    with_floor = render_offscreen(_deck(s), w=300, h=200, ctx=ctx)
     monkeypatch.setattr(render, "DEPTH_FLOOR", 0.0)
-    assert np.array_equal(render_offscreen(s, w=300, h=200, ctx=ctx), with_floor)
+    assert np.array_equal(render_offscreen(_deck(s), w=300, h=200, ctx=ctx), with_floor)
 
 
 @pytest.mark.parametrize("plane", range(6))
@@ -165,9 +172,9 @@ def test_a_loaded_pose_turns_on_as_the_saved_shape_did(plane):
     shape = next(i for i in range(len(G.SHAPES)) if not G.is_3d(i) and not G.SHAPES[i].layers)
     ang = [0.1] * 6
     ang[plane] = 2.0
-    v = ViewState(shape=shape, ang=list(ang), planes=[True] * 6)
-    w = ViewState(shape=shape, planes=[True] * 6)
-    w.set_pose([loadable.pose_angle(a) for a in v.pose()])
+    v = ShapeState(form=shape, ang=list(ang), planes=[True] * 6)
+    w = ShapeState(form=shape, planes=[True] * 6)
+    w.set_angles([loadable.pose_angle(a) for a in v.angles()])
     assert w.ang == pytest.approx(ang, abs=1e-6)
     for s in (v, w):
         s.integrate(0.25)
@@ -179,7 +186,7 @@ def test_a_loaded_pose_turns_on_as_the_saved_shape_did(plane):
 def test_a_saved_pose_reads_back_to_the_same_shape():
     """`geometry.pose_angles` is `rot_matrix`'s inverse on SO(4): any six
     angles, and any rotation at all, read back to the same matrix. Then
-    `ViewState.pose` folds `body` into six angles and `set_pose` lands them
+    `ShapeState.angles` folds `body` into six angles and `set_angles` lands them
     with no body and the switch not holding: the shape is drawn where it
     was both before the next `integrate` and after it, for 4D shapes and
     3D ones, the switch either way."""
@@ -201,16 +208,16 @@ def test_a_saved_pose_reads_back_to_the_same_shape():
     rng = np.random.default_rng(7)
     for three_d in (False, True):
         for i in four + three:
-            v = ViewState(shape=i, ang=list(rng.uniform(-3, 3, 6)), planes=[True] * 6)
+            v = ShapeState(form=i, ang=list(rng.uniform(-3, 3, 6)), planes=[True] * 6)
             v.integrate(0.3)
             v.three_d = three_d
             v.integrate(0.5)
             v.integrate(0.2)
             want = G.shape_view(i, v.ang, 0.1, 0.2, flat=v.held, body=v.body)[:2]
-            pose = v.pose()
+            pose = v.angles()
             assert all(-math.pi <= a <= math.pi for a in pose)
-            w = ViewState(shape=i, three_d=three_d)
-            w.set_pose(pose)
+            w = ShapeState(form=i, three_d=three_d)
+            w.set_angles(pose)
             assert w.body is None and not w.held
             got = G.shape_view(i, w.ang, 0.1, 0.2, flat=w.held, body=w.body)[:2]
             assert all(np.allclose(a, b, atol=1e-9) for a, b in zip(got, want)), i
@@ -223,19 +230,19 @@ def test_a_saved_pose_reads_back_to_the_same_shape():
 
 def test_rate_multiplies_the_integrator():
     view = ViewState()
-    view.planes = [True] + [False] * 5
-    view.ang = [0.0] * 6
-    view.rate[0] = 2.0
+    shape_of(view).planes = [True] + [False] * 5
+    shape_of(view).ang = [0.0] * 6
+    shape_of(view).rate[0] = 2.0
     view.integrate(0.1)
-    doubled = view.ang[0]
-    view.ang = [0.0] * 6
-    view.rate[0] = 1.0
+    doubled = shape_of(view).ang[0]
+    shape_of(view).ang = [0.0] * 6
+    shape_of(view).rate[0] = 1.0
     view.integrate(0.1)
-    assert doubled == pytest.approx(2 * view.ang[0])
-    view.rate[0] = -1.0
-    view.ang = [0.0] * 6
+    assert doubled == pytest.approx(2 * shape_of(view).ang[0])
+    shape_of(view).rate[0] = -1.0
+    shape_of(view).ang = [0.0] * 6
     view.integrate(0.1)
-    assert view.ang[0] < 0
+    assert shape_of(view).ang[0] < 0
 
 
 def _drawn(s):
@@ -246,7 +253,7 @@ def _drawn(s):
 
 
 def test_the_3d_switch_holds_the_pose_and_turns_it_rigidly():
-    s = ViewState(shape=3, planes=[True] * 6, speed=1.0)
+    s = ShapeState(form=3, planes=[True] * 6, speed=1.0)
     s.integrate(0.8)
     before = _drawn(s)
     s.three_d = True
@@ -268,7 +275,7 @@ def test_the_3d_switch_holds_the_pose_and_turns_it_rigidly():
 
     # w is held: every corner keeps its w, so the 4D divide scales it by
     # the same factor whatever the 3D turn, and distances from the centre stay
-    s = ViewState(shape=3, planes=[True] * 6, speed=1.0)
+    s = ShapeState(form=3, planes=[True] * 6, speed=1.0)
     s.integrate(0.9)
     s.three_d = True
     s.integrate(0.0)
@@ -280,3 +287,20 @@ def test_the_3d_switch_holds_the_pose_and_turns_it_rigidly():
         s.integrate(0.6)
         assert np.allclose(radii(), r0)
         assert np.allclose((G.geom(3)["V"] @ s.body.T)[:, 3], w0)
+
+
+def test_the_shapes_placement_is_its_pose():
+    """`shape.1.scale`, `.position.*`, `.yaw` and `.pitch` read and write the
+    shape's `world.Pose`: its scale, its position (y up: the param's y
+    negated) and its orientation, the turn `geometry._camera` makes; a value
+    set reads back the same, and an orientation set on the pose reads back as
+    its angles."""
+    s = ShapeState()
+    s.zoom, s.pan, s.yaw, s.pitch = 1.7, [0.25, -0.5], 0.3, -1.2
+    assert (s.zoom, s.pan, s.yaw, s.pitch) == (1.7, [0.25, -0.5], 0.3, -1.2)
+    assert s.pose.scale == 1.7 and np.array_equal(s.pose.position, [0.25, 0.5, 0.0, 0.0])
+    assert np.allclose(s.pose.rotation4()[:3, :3], G.turn_matrix(0.3, -1.2), atol=1e-12)
+    t = ShapeState(pose=s.pose)
+    assert (t.yaw, t.pitch) == pytest.approx((0.3, -1.2), abs=1e-12)
+    s.zoom = 0.5                                      # a new scale keeps the turn's angles
+    assert (s.yaw, s.pitch) == (0.3, -1.2)

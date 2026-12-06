@@ -6,6 +6,8 @@ import pytest
 from wiredframe import wire_switches
 
 from hyperspace import outputs as O
+from hyperspace.view import SHAPE, ShapeState, shape_of
+from support.faces_view import faces_view
 from tools.migration.graphmigrate import wired_wiring
 
 moderngl = pytest.importorskip("moderngl")
@@ -35,7 +37,7 @@ def _src(guide: bool = False, tmp=None):
 W, H = 480, 320                 # the ghost's size: its hand masks line up
 
 
-def rig(ctx, *, effects=("warp",), hands=True, bg=1.0, echoes=False, dim=1.0, guide=0,
+def rig(ctx, *, effects=("warp.1",), hands=True, bg=1.0, echoes=False, dim=1.0, guide=0,
         alpha=1.0, faces=False):
     """A renderer with `effects` on, the ghost hands on (synthetic), the
     master dim and the ground as asked. The run is as a load lands it
@@ -55,13 +57,13 @@ def rig(ctx, *, effects=("warp",), hands=True, bg=1.0, echoes=False, dim=1.0, gu
     r.old_wiring = wiring_for(state_values(fx), specs_of(fx), wired=False)
     r.wiring = wired_wiring(r.old_wiring)
     if faces:
-        fx.values["hueturn"]["on"] = True
+        fx.values["hueturn.1"]["on"] = True
     r.bg_alpha, r.dim = bg, dim
     if echoes:
         with_echoes(r, r.old_wiring)
-    g = r.ghost
+    g = r.ghost_of("hands.1")
     g.state.on, g.state.alpha, g.state.guide = hands, alpha, guide
-    g.source = _src(guide=bool(guide)) if hands else None
+    r.hands_source = _src(guide=bool(guide)) if hands else None
     return r
 
 
@@ -82,19 +84,19 @@ def with_echoes(r, words) -> None:
     nodes = list(sec.get("nodes") or [])
     taken = {n.get("instance", 1) for n in nodes if n.get("kind") == "composite"}
     k = next(k for k in range(1, 9) if k not in taken)
-    add = "composite" if k == 1 else f"composite.{k}"
+    add = f"composite.{k}"
     # the run's head: the scene's picture into the first effect, or All outputs
     head = next(w for w in wires if w["from"] == "scene"
-                and not w["to"].startswith(("composite", "backdrop")))
-    held = "composite" if words.history == "scene+hands" else "scene"
+                and not w["to"].startswith("composite"))
+    held = "composite.1" if words.history == "scene+hands" else "scene"
     wires.remove(head)
-    wires += [{"from": held, "to": "delay.image"}, {"from": "delay", "to": "trail.stack"},
-              {"from": "scene", "to": f"{add}.under"}, {"from": "trail", "to": f"{add}.over"},
+    wires += [{"from": held, "to": "delay.1.image"}, {"from": "delay.1", "to": "trail.1.stack"},
+              {"from": "scene", "to": f"{add}.under"}, {"from": "trail.1", "to": f"{add}.over"},
               {"from": add, "to": head["to"]}]
     nodes += [{"kind": "delay"}, {"kind": "effect", "file": "trail"},
               {"kind": "composite", "blend": "add", **({"instance": k} if k > 1 else {})}]
     sec = {**sec, "nodes": nodes, "wires": wires}
-    r.fx.state.values["trail"].update(on=True, lay=1)       # (lay: add)
+    r.fx.state.values["trail.1"].update(on=True, lay=1)       # (lay: add)
     r._wiredframe_base = sec
     spec = G.read_graph(sec)
     assert not spec.notes, spec.notes
@@ -123,10 +125,12 @@ def keep_run(r, wiring):
 def scene_view() -> object:
     """The frame's view state; a delay named `delay` (the echoes', `rig`)
     keeps `ECHOES` frames, taking one every frame."""
-    from hyperspace.view import DelayState, ViewState
+    from hyperspace.view import DelayState
 
-    return ViewState(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                     faces=True, pattern=2, delay={"delay": DelayState(depth=ECHOES)})
+    return faces_view(mode=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
+                                                            yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+                                                            faces=True),
+                                       "delay.1": DelayState(depth=ECHOES)})
 
 
 def history(r):
@@ -134,7 +138,7 @@ def history(r):
     frames it keeps, newest first, and its layers' bytes."""
     import numpy as np
 
-    stack = r._delays["delay"].stack
+    stack = r._delays["delay.1"].stack
     return list(stack.entries), np.frombuffer(stack.tex.read(), dtype=np.uint8)
 
 
@@ -197,8 +201,9 @@ def run(ctx, r, vs, frames=4, t0=2.0, spin=0.05):
     """`frames` frames of draw_outputs; each view's last picture. Every
     frame ends on the first view's target with its rect."""
     s = scene_view()
+    shape = shape_of(s)
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape.ang = [a + spin for a in shape.ang]
         r.draw_outputs(s, W, H, 1.0, vs, t_now=t0 + k / 30)
         assert ctx.fbo is vs[0].target and ctx.viewport == vs[0].rect
     assert ctx.error == "GL_NO_ERROR"

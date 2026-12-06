@@ -9,7 +9,7 @@ from support.undo import boot
 from hyperspace import lfo, undo
 from hyperspace.deck import Deck, MetaController
 
-BRIGHT = "view.bright"
+BRIGHT = "shape.1.bright"
 
 
 @pytest.fixture()

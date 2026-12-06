@@ -47,7 +47,7 @@ def _as_it_was(path, was: tuple[bytes, int]) -> bool:
 @pytest.mark.parametrize("old", OLD_LOADABLES)
 def test_an_old_loadable_is_refused_whole_and_left_untouched(tmp_path, old):
     app = headless.make_app(tmp_path)
-    app.reg["view.bright"].set(0.7)
+    app.reg["shape.1.bright"].set(0.7)
     path = tmp_path / LOADABLE / "old.json"
     was = _write(path, {"schema": old, "name": "OLD", "values": {"view.bright": 1.9}})
     before = app.reg.snapshot(part="patch")
@@ -60,9 +60,9 @@ def test_an_old_loadable_is_refused_whole_and_left_untouched(tmp_path, old):
     # and the app goes on: a current file loads
     _write(tmp_path / LOADABLE / "now.json", {"schema": loadable.SAVE_SCHEMA, "name": "NOW",
                                               "graph": {"frame": "wired"},
-                                              "values": {"view.bright": 1.2}})
+                                              "values": {"shape.1.bright": 1.2}})
     app.lib._sync()
-    assert app.lib.load(LOADABLE, "NOW") == [] and app.reg["view.bright"].value == 1.2
+    assert app.lib.load(LOADABLE, "NOW") == [] and app.reg["shape.1.bright"].value == 1.2
 
 
 def test_load_doc_refuses_an_old_document_in_the_same_words(tmp_path):
@@ -89,7 +89,7 @@ def test_a_newer_or_unknown_loadable_is_refused_in_its_words(tmp_path, doc, word
 
 
 @pytest.mark.parametrize("old", ["hyperspace.patch/1", "hyperspace.patch/2",
-                                 "hyperspace.patch/3"])
+                                 "hyperspace.patch/3", "hyperspace.patch/4"])
 def test_an_old_patch_is_refused_at_the_spawn_door_and_left_untouched(tmp_path, old):
     app = headless.make_app(tmp_path)
     path = tmp_path / PATCHES / "old.json"
@@ -102,13 +102,13 @@ def test_an_old_patch_is_refused_at_the_spawn_door_and_left_untouched(tmp_path, 
 
 def test_an_old_module_preset_is_refused_at_its_groups_strip_and_left_untouched(tmp_path):
     app = headless.make_app(tmp_path)
-    zoom = app.reg["camera.zoom"].value
+    zoom = app.reg["shape.1.scale"].value
     path = tmp_path / PATCHES / "camera" / "wide.json"
     was = _write(path, {"schema": "hyperspace.preset/1", "group": "camera", "name": "Wide",
                         "values": {"camera.zoom": 0.3}})
     with pytest.raises(LibraryError, match=TOOL):
         app.lib.load("camera", "Wide")
-    assert app.reg["camera.zoom"].value == zoom and _as_it_was(path, was)
+    assert app.reg["shape.1.scale"].value == zoom and _as_it_was(path, was)
 
 
 @pytest.mark.parametrize("old", ["hyperspace.project/2", "hyperspace.project/3"])
@@ -127,17 +127,17 @@ def test_an_old_show_is_refused_whole_and_left_untouched(tmp_path, old):
 
 
 def test_a_save_never_writes_over_an_old_show(tmp_path):
-    """Saving an install under an old show's name (its file the one the name
-    finds) is refused in the same words: the old show stays, byte for byte,
-    for the tool, and the open install keeps its own name and file."""
+    """Saving an install over a file that holds an old show is refused in the
+    same words: the old show stays, byte for byte, for the tool, and the open
+    install keeps its own name and file."""
     app = headless.make_app(tmp_path)
-    path = tmp_path / "projects" / "room.hyp.json"
+    path = tmp_path / "installs" / "room.json"
     was = _write(path, {"schema": "hyperspace.project/2", "name": "Room", "bank": ["X"],
                         "session": {"tempo.bpm": 99.0}})
     pr = app.lib.install
     held = (pr.name, pr.path)
     assert pr.path_for("Room") == path
-    with pytest.raises(LibraryError, match=f"not written: room.hyp.json is a "
+    with pytest.raises(LibraryError, match=f"not written: room.json is a "
                                            f"hyperspace.project/2 file: .* {TOOL}"):
         pr.save("Room")
     assert _as_it_was(path, was) and (pr.name, pr.path) == held
@@ -154,7 +154,7 @@ def test_the_tools_ladder_lifts_every_fragment_to_the_current_patch():
     assert four == {**OLD_PATCH, "schema": patches.SCHEMA}    # no copy to move
     assert fragments.forward(four) == four                    # the current one is a fixed point
     assert patches.check(four) == []
-    for bad, words in (({"schema": "hyperspace.patch/5"}, "newer than this build"),
+    for bad, words in (({"schema": "hyperspace.patch/14"}, "newer than this build"),
                        ({"schema": "hyperspace.preset/10"}, "is not a hyperspace.patch"),
                        ({"name": "no schema"}, "is not a hyperspace.patch")):
         with pytest.raises(ValueError, match=words):
@@ -164,12 +164,12 @@ def test_the_tools_ladder_lifts_every_fragment_to_the_current_patch():
 def test_the_app_reads_the_current_patch_and_refuses_an_older_one_in_words():
     four = fragments.forward(OLD_PATCH)
     assert patches.forward(four) == four
-    for old in (OLD_PATCH, OLD_MODULE, {**four, "schema": "hyperspace.patch/3"}):
+    for old in (OLD_PATCH, OLD_MODULE, {**four, "schema": "hyperspace.patch/5"}):
         with pytest.raises(ValueError, match=r"older than .* run tools/migrate_library\.py"):
             patches.forward(old)
     assert patches.check(OLD_PATCH) == [
         f"schema 'hyperspace.patch/1' is not {patches.SCHEMA}"]
-    for bad, words in (({"schema": "hyperspace.patch/5"}, "newer than this build"),
+    for bad, words in (({"schema": "hyperspace.patch/14"}, "newer than this build"),
                        ({"schema": "hyperspace.preset/10"}, "is not a hyperspace.patch"),
                        ({"schema": "hyperspace.preset/2", "group": "dream"}, "newer"),
                        ({"name": "no schema"}, "is not a hyperspace.patch")):
@@ -183,10 +183,10 @@ def test_an_old_module_preset_in_its_folder_is_refused_whole_and_left_untouched(
     text = json.dumps(OLD_CAMERA)
     (folder / "old.json").write_text(text)
     app = headless.make_app(tmp_path)
-    zoom = app.reg["camera.zoom"].value
+    zoom = app.reg["shape.1.scale"].value
     with pytest.raises(LibraryError, match=r"old\.json: .* run tools/migrate_library\.py"):
         app.lib.load("camera", "OLD")
-    assert app.reg["camera.zoom"].value == zoom           # nothing landed
+    assert app.reg["shape.1.scale"].value == zoom           # nothing landed
     assert (folder / "old.json").read_text() == text      # and the file is as it was
 
 

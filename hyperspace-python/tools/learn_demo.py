@@ -38,6 +38,7 @@ import undo_demo as demo
 
 import pytest
 from imgui_bundle import imgui, implot
+from support.ui_shell import SHAPE_BODY
 from support.ui_shell import menu as read_menu
 
 from hyperspace import learn, undo
@@ -71,7 +72,7 @@ def show_menu(r, panel, pid: str, page: str, click: str | None = None) -> list[s
     patch = pytest.MonkeyPatch()
     lines, items = read_menu(panel, patch, pid, page, click=click)
     if click is None:
-        say(f"  right-click {r.reg[pid].label} ({page.upper()} page):")
+        say(f"  right-click {r.reg[pid].label} ({page}):")
         for s in lines:
             say(f"      {s}")
         for i in items:                 # a submenu's items are listed for Unbind and Learn
@@ -105,17 +106,17 @@ def unbind_pass(r, panel, pid: str, fader: str) -> list[str]:
         return [(b.to_json(), b.layer) for b in t.bindings]
     was = state()
     on_disk = t.path.read_bytes() if t.path.exists() else None
-    items = show_menu(r, panel, pid, "view")
+    items = show_menu(r, panel, pid, SHAPE_BODY)
     say()
     for kind in ("desk", "route", "both"):
         click = next(i for i in items if i.startswith(f"Unbind/{kind}"))
-        show_menu(r, panel, pid, "view", click=click)
+        show_menu(r, panel, pid, SHAPE_BODY, click=click)
         wrote = (t.path.read_bytes() if t.path.exists() else None) != on_disk
         say(f"      now on {pid}: {rows_on(r, pid)}  ·  bindings.json written: {wrote}")
         demo.settle(r)
         demo.stack(r)
         if click.endswith("both"):
-            show_menu(r, panel, pid, "view")
+            show_menu(r, panel, pid, SHAPE_BODY)
         ctrl_z(r)
         back = sorted(map(str, state())) == sorted(map(str, was))
         say(f"      now on {pid}: {rows_on(r, pid)}  ·  every row back: {back}")
@@ -132,7 +133,7 @@ def unbind_demo() -> None:
     r.undo.clear()
     t = r.router.table
     # a param only a fader maps (invariant, the meta controller's) with no route on it
-    pid, fader = "view.speed", next(i for i in ("master.trim", "master.dyn", "master.gain")
+    pid, fader = "shape.1.speed", next(i for i in ("master.trim", "master.dyn", "master.gain")
                                     if not t.routes_to(i))
     say("One Unbind (headless: no window, no device, no hand; the menu is read "
         "as text)")
@@ -242,7 +243,7 @@ def learn_demo() -> None:
     lrn, table, reg = r.learn, r.router.table, r.reg
     # a param nothing performs and no knob maps in this loadable patch, and the page that draws it
     pid, page = next(
-        (p.id, k) for g, k in (("view", "view"), ("view", "faces")) for p in reg.group(g)
+        (p.id, k) for g, k in (("view", SHAPE_BODY),) for p in reg.group(g)
         if p.kind is Kind.CONTINUOUS and p.modulatable and not learn.bound(table, p.id)[0] and not table.routes_to(p.id)
         and read_menu(panel, pytest.MonkeyPatch(), p.id, k)[0])
 
@@ -266,7 +267,7 @@ def learn_demo() -> None:
     say("2. The session's wrong hand — the two measured cases, each replayed twice")
     hand_cases(r, panel, pid)
     say("3. A knob bump during a hand learn does its own job")
-    bright = reg["view.bright"]
+    bright = reg["shape.1.bright"]
     desk = [b.to_json() for b in table.desk()]
     lrn.arm(pid, "hand:left")
     step(r, panel, f"right-click {reg[pid].label} → Learn hand ▸ left", hands=())

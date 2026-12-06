@@ -22,7 +22,7 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing():
     """`window_ports`, the one rule: a loadable patch's wire into the port takes it
     (the bus cable is then not read); with none, All outputs' wire into the
     same port while the bus cable stands; cut, nothing — no other fallback."""
-    wires = [G.Wire("lookback", "output.all.image"), G.Wire("hands.layer", "output.all.hands"),
+    wires = [G.Wire("lookback", "output.all.image"), G.Wire("hands.1.layer", "output.all.hands"),
              G.Wire("scene", "output.1.image")]
     # (and the depth the hands are laid against, the fourth port)
     assert G.window_ports(wires, 1) == {"image": wires[2], "hands": wires[1], "guide": None,

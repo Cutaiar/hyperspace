@@ -7,12 +7,13 @@ import os
 from types import SimpleNamespace
 
 from conftest import opened_last
+from support import band_presets
 
 from hyperspace import library
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
-from hyperspace.control import SCENES_DIR, Control
-from hyperspace.library import Library, scene_doc, slug
+from hyperspace.control import Control
+from hyperspace.library import Library
 from hyperspace.loadable import LoadedPatch
 from hyperspace.params import build_registry
 from hyperspace.routing import Bindings, Router
@@ -39,11 +40,8 @@ def make(home, show: str | None = None):
 
 
 def band(home, *names: str) -> None:
-    """The band scenes `names` as band presets of the user's in `home`."""
-    (home / "patches" / "band").mkdir(parents=True, exist_ok=True)
-    for name in names:
-        doc = scene_doc(SCENES_DIR / f"{slug(name)}.json")
-        (home / "patches" / "band" / f"{slug(name)}.json").write_text(json.dumps(doc))
+    """The repository's band presets `names` as band presets of the user's in `home`."""
+    band_presets.seed(home, *names)
 
 
 def touch(path):

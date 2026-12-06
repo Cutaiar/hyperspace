@@ -38,7 +38,7 @@ def pointed(tmp_path):
     undo.install(None)
 
 
-def routed(r, pid="view.bright"):
+def routed(r, pid="shape.1.bright"):
     """A hand axis pushing `pid` as the real router drives it. `out_value` is its
     reading (rests at 0.5); the frame loop feeds it."""
     for row in r.table.routes_to(pid):
@@ -66,7 +66,7 @@ def beside(r):
     """A second deck over `r`'s meta controller, sources and clock, with the same
     route `routed` gives the first."""
     b = Deck.beside(r.deck, lfos=lfo.LFOs(seed=1))
-    b.table.add(Binding("hand:0", "view.bright", "push", 1.0, rest=0.5))
+    b.table.add(Binding("hand:0", "shape.1.bright", "push", 1.0, rest=0.5))
     return b
 
 

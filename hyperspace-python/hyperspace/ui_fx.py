@@ -7,7 +7,7 @@ selected effect node; there is no page listing every effect, and no
 bypass or mix over all of them: each effect runs at its own settings.
 
 Where an effect's paths end (`groups`) names its title's note: **Run**
-(in wire order), **→ faces**, **→ pattern media**, **→ backdrop**, **→
+(in wire order), **→ faces**, **→ pattern media**, **→
 output N**, **→ <effect> aux**, then **fed by nothing** (nothing wired
 into its input, so the builder never builds it — `graph.hungry`; a
 generator, `graph.runs_unfed`, is never there) and **reaches nothing**.
@@ -46,16 +46,16 @@ from .graph import (
     run_of,
     wire_node_kind,
 )
+from .view import SHAPE
 
 # the groups `groups` makes, as their headers say them
 RUN = "Run"
 FACES = "→ faces"
 PATTERN = "→ pattern media"
-BACKDROP = "→ backdrop"
 UNREACHED = "reaches nothing"
 UNFED = FED_BY_NOTHING      # nothing wired into its input, so never built (`graph.hungry`)
 # a picture port's sink → the group it ends in (an output, an aux: by name)
-_ENDS = {"shape.faces": FACES, "pattern.media": PATTERN, "backdrop.image": BACKDROP,
+_ENDS = {"shape.1.faces": FACES, "pattern.1.media": PATTERN,
          "fx.image": RUN, "output.all.image": RUN}     # (a wired frame's run's end)
 IDLE_ALPHA = 0.45   # how much of an idle strip's rows shows through the veil
 # the idle notice's plate: its padding, and how much of the amber its ground and edge take
@@ -69,7 +69,7 @@ UNVEILED = frozenset({UNREACHED, UNFED, "mix 0"})
 # then the chip beside it, the param the chip sets and the chip's hover
 # (None: a fader mends it, not a click)
 IDLE = {
-    "faces off": ("it ends on the faces, and Faces is off", "faces on", "view.faces",
+    "faces off": ("it ends on the faces, and Faces is off", "faces on", "shape.1.faces",
                   "Switch the faces on (the Faces check in the view and faces sections)."),
 }
 
@@ -77,8 +77,8 @@ IDLE = {
 def groups(spec) -> list[tuple[str, list[str]]]:
     """The effect instances of graph `spec` (a `graph.GraphSpec`; None for
     none) grouped by where their path ends, in this order: `Run` (the
-    run's wire order, `graph.run_of`), `→ faces`, `→ pattern media`, `→
-    backdrop`, `→ output <n>` by n, `→ <effect> aux` by effect, any other
+    run's wire order, `graph.run_of`), `→ faces`, `→ pattern media`,
+    `→ output <n>` by n, `→ <effect> aux` by effect, any other
     end (`→ history`), `fed by nothing` (`graph.hungry`: wired onward with
     nothing into its input, so never built, wherever its path leads — said
     so rather than as if it ran) and `reaches nothing` last. A path is followed
@@ -159,7 +159,7 @@ def _end_of(dst: str, kind: str | None, node: str, port: str) -> str:
 
 
 def _group_key(end: str) -> tuple:
-    fixed = {RUN: 0, FACES: 1, PATTERN: 2, BACKDROP: 3}
+    fixed = {RUN: 0, FACES: 1, PATTERN: 2}
     if end in fixed:
         return (fixed[end], 0, "")
     if end == UNREACHED:
@@ -200,7 +200,7 @@ def strip(panel, sel: str) -> None:
         imgui.text_disabled(f"no effect {sel}" if fx is not None else "no renderer")
         return
     spec = fx.specs[sel]
-    pre = f"fx.{sel}"
+    pre = sel
     where = _where(panel, sel)
     _strip_header(panel, fx, sel, " · ".join(where) if where else None)
     if spec.tip:
@@ -215,7 +215,8 @@ def strip(panel, sel: str) -> None:
     # dark, then switch it on — and not while it is only unwired or mixed
     # to 0 (`UNVEILED`).
     # "faces off" and "reaches nothing" read its paths
-    faces_on = bool(getattr(panel.view, "faces", True)) or not where or where != [FACES]
+    faces_on = bool(getattr(getattr(panel.view, "nodes", {}).get(SHAPE), "faces",
+                            True)) or not where or where != [FACES]
     idle = why_idle(fx, sel, faces_on, reached=where != [UNREACHED] if where else True,
                     fed=where != [UNFED] if where else True)
     if idle in IDLE:
@@ -432,7 +433,7 @@ def why_idle(fx, name: str, faces_on: bool = True, reached: bool = True,
     says the effect draws. Where it is wired is the caller's to
     say — `reached` False for an effect whose paths reach nothing (it never
     runs), `faces_on` False for one that ends only on the faces while
-    `view.faces` is off (the faces draw nothing)."""
+    `shape.1.faces` is off (the faces draw nothing)."""
     v = fx.values[name]
     if not v["on"]:
         return "off"

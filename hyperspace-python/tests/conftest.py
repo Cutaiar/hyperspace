@@ -380,7 +380,7 @@ def opened_last(home, show: str):
 
 # in NIGHT TWO: a pad of clip row 4 the owner re-aimed, as its desk row,
 # and a device knob the owner learned (knob 1–8, target)
-OWNER_PAD = {"source": "note:2:56", "target": "fx.acid.on", "op": "toggle", "feedback": "led"}
+OWNER_PAD = {"source": "note:2:56", "target": "acid.1.on", "op": "toggle", "feedback": "led"}
 # the meta row of bindings.json the owner changed: (source, new target)
 OWNER_ROW = ("cc:0:15", "master.gain")
 
@@ -394,7 +394,7 @@ def old_shape_pads() -> list[dict]:
     from hyperspace.routing import Binding
 
     return loadable.desk_json(
-        Binding(f"note:{k}:{apc40.N_CLIP[3 + row]}", "view.shape", "set", float(8 * row + k),
+        Binding(f"note:{k}:{apc40.N_CLIP[3 + row]}", "shape.1.form", "set", float(8 * row + k),
                 feedback="led", on=apc40.GREEN, layer="preset")
         for row in range(2) for k in range(8))
 
@@ -420,14 +420,13 @@ def boot_home(home):
     lib = Library(home, period=0.0)
     reg = build_registry(view, control, SimpleNamespace(chain=chain), lib.install,
                          fx=FxState())
-    lib.on_layout("band", control.apply_layout)
+    lib.on_layout("band", control.apply_layout, control.layout_values)
     lib.extra("band", lambda: {"layout": chain.layout()})
-    lib.on_load("band", control.scene_loaded)
     control.library = lib
     clock = tempo.Clock(now=lambda: 0.0)
     tempo.register(reg, clock)
     lfo.register(reg, lfo.LFOs(), clock)
-    table = routing.Bindings.load(routing.bindings_path(home), legacy_midi=None)
+    table = routing.Bindings.load(routing.bindings_path(home))
     routing.register_desk(reg, table)
     lib.attach(reg)
     router = routing.Router(reg, table)

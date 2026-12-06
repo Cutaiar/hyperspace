@@ -105,7 +105,7 @@ def test_rows_deleted_on_routing_never_come_back(tmp_path):
     that already holds rows on the role counts as seeded (the mark added)."""
     entries = [{"role": "bridge", "kind": "bridge", "enabled": True, "send": ["lane:*"]}]
     path = tmp_path / "bindings.json"
-    t = Bindings.load(path, legacy_midi=None)
+    t = Bindings.load(path)
     rig = devices.DeviceRegistry(entries, devices.Context(table=t, notes=[]))
     assert len(t.sinks("bridge")) == 1 and t.sinks_seeded == ["bridge"]
     assert '"sinks_seeded": ["bridge"]' in path.read_text()
@@ -114,7 +114,7 @@ def test_rows_deleted_on_routing_never_come_back(tmp_path):
         t.write()
     rig.apply([dict(entries[0], rate=50)])           # config.toml saved mid-session
     assert t.sinks(enabled=False) == []
-    again = Bindings.load(path, legacy_midi=None)
+    again = Bindings.load(path)
     assert again.sinks_seeded == ["bridge"]
     notes: list[str] = []
     devices.DeviceRegistry(entries, devices.Context(table=again, notes=notes))
@@ -123,22 +123,22 @@ def test_rows_deleted_on_routing_never_come_back(tmp_path):
     old = tmp_path / "old.json"
     old.write_text(json.dumps({"schema": routing.SCHEMA, "profile": "apc40", "bindings": [
         {"source": "lane:0", "target": "bridge:0", "op": "send"}]}))
-    t2 = Bindings.load(old, legacy_midi=None)
+    t2 = Bindings.load(old)
     devices.DeviceRegistry(entries, devices.Context(table=t2, notes=(n2 := [])))
     assert [b.source for b in t2.sinks()] == ["lane:0"] and n2 == []
     assert t2.sinks_seeded == ["bridge"] and "sinks_seeded" in old.read_text()
 
 
 def test_a_routed_param_goes_out_as_its_effective_value_after_apply_only_on_change(tmp_path):
-    """The frame's order: a lane pushes view.bright (Router.modulate), the
+    """The frame's order: a lane pushes shape.1.bright (Router.modulate), the
     registry commits (`reg.apply`), then the sinks send — the bridge's
     fake port receives the effective norm, not the base."""
     r = table_rig(tmp_path)
-    r.table.add(Binding("param:view.bright", "bridge:1", SINK_OP))
-    r.table.set_routes([Binding("lane:0", "view.bright", "push", 0.5, rest=0.0)])
+    r.table.add(Binding("param:shape.1.bright", "bridge:1", SINK_OP))
+    r.table.set_routes([Binding("lane:0", "shape.1.bright", "push", 0.5, rest=0.0)])
     d, out = bridge_device(r)
     registry = devices.DeviceRegistry(devices=[d], ctx=d.ctx)
-    p = r.reg["view.bright"]
+    p = r.reg["shape.1.bright"]
     p.set_norm(0.25)
     r.chain.out[:] = 0.0
     r.chain.out[0] = CEIL                       # u = 1: the push adds 0.5
@@ -161,9 +161,9 @@ def test_a_routed_param_goes_out_as_its_effective_value_after_apply_only_on_chan
 
     # the registry's own lanes carry the effective norm
     r = rig()
-    b, _, out = bridge(r.reg, send=["lane:0", "param:view.bright", "param:view.rotate"])
+    b, _, out = bridge(r.reg, send=["lane:0", "param:shape.1.bright", "param:shape.1.rotate"])
     r.chain.out[:] = 0.0
-    p = r.reg["view.bright"]
+    p = r.reg["shape.1.bright"]
     p.set_norm(0.25)
     b.step(r.chain)
     by_ch = {m.channel: m.pitch + 8192 for m in out.sent}
@@ -185,11 +185,11 @@ def test_a_routed_param_goes_out_as_its_effective_value_after_apply_only_on_chan
                               io=bridge_mod.OutPort("x", out=out, clock=clock),
                               sender=bridge_mod.Sender("cc14", 0, 20, 100, clock))
     registry = devices.DeviceRegistry(devices=[d], ctx=ctx)
-    r.table.add(Binding("param:view.bright", "lights:2", SINK_OP))
-    r.reg["view.bright"].set_norm(0.5)
+    r.table.add(Binding("param:shape.1.bright", "lights:2", SINK_OP))
+    r.reg["shape.1.bright"].set_norm(0.5)
     r.reg.apply()
     registry.send(r.reg, None)
-    v = quantize(r.reg["view.bright"].eff_norm)
+    v = quantize(r.reg["shape.1.bright"].eff_norm)
     assert [(m.control, m.value) for m in out.sent] == [(22, v >> 7), (54, v & 0x7F)]
     assert d.status == "connected" and d.last.endswith(f"cc 54 = {v & 0x7F} ch1")
     assert [p.address for p in d.sinks][:2] == ["lights:0", "lights:1"]
@@ -303,7 +303,7 @@ def test_slots_past_the_encodings_room_are_dropped():
     r.chain.out[:] = 1.0
     b.step(r.chain)
     assert sorted(m.channel for m in out.sent) == [14, 15]
-    b2, _, out2 = bridge(r.reg, encoding="cc14", cc=30, send=["lane:*", "param:view.bright"])
+    b2, _, out2 = bridge(r.reg, encoding="cc14", cc=30, send=["lane:*", "param:shape.1.bright"])
     b2.step(r.chain)
     assert sorted(m.control for m in out2.sent) == [30, 31, 62, 63]
 

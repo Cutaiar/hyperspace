@@ -18,9 +18,9 @@ from hyperspace.routing import Binding
 from ._5 import run_of, wires_of
 
 ALL = "output.all.image"
-CHAIN = {("shape", "scene.geometry"), ("scene", ALL)}
-LOOP = {("composite", "delay.image"), ("delay", "fade.image"), ("fade", "composite.under")}
-FED_BACK = CHAIN - {("scene", ALL)} | {("scene", "composite.over"), ("composite", ALL)} | LOOP
+CHAIN = {("shape.1", "scene.geometry"), ("scene", ALL)}
+LOOP = {("composite.1", "delay.1.image"), ("delay.1", "fade.1.image"), ("fade.1", "composite.1.under")}
+FED_BACK = CHAIN - {("scene", ALL)} | {("scene", "composite.1.over"), ("composite.1", ALL)} | LOOP
 
 
 @pytest.fixture()
@@ -52,25 +52,25 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     # it reaches nothing, so the canvas draws it faint with "reaches nothing",
     # never idle; a switch is added the same way, its `select` declared; the
     # run is untouched
-    free, e, pushed = free_rig(tmp_path, ("scene", "acid.image"), ("acid", ALL))
+    free, e, pushed = free_rig(tmp_path, ("scene", "acid.1.image"), ("acid", ALL))
     before = wires_of(free)
     assert ("switch", None, "switch") in graphview.picker(e)
     assert e.add_node("effect", "acid") is None and e.added == "acid.2"
     spec = free.loaded_patch.graph.spec
     assert G.EffectAt("acid", 2) in spec.effects and wires_of(free) == before
-    assert "acid.2" not in G.reaches(spec) and run_of(free) == ("acid",)
-    assert e.add_node("switch") is None and e.added == "switch"
+    assert "acid.2" not in G.reaches(spec) and run_of(free) == ("acid.1",)
+    assert e.add_node("switch") is None and e.added == "switch.1"
     spec = free.loaded_patch.graph.spec
-    assert [s.name for s in spec.switches] == ["switch"] and "switch.select" in free.reg
-    assert wires_of(free) == before and pushed == ["add acid.2", "add switch"]
+    assert [s.name for s in spec.switches] == ["switch.1"] and "switch.1.select" in free.reg
+    assert wires_of(free) == before and pushed == ["add acid.2", "add switch.1"]
     # on the canvas: faint, drawn, saying so
     g = G.build_graph(views(Switches()), spec.wiring(), effects=("acid", "acid.2"))
     view = graphview.build(free.router.table, free.reg, free.router, None, g, spec)
-    for nid in ("render:acid.2", "render:switch"):
+    for nid in ("render:acid.2", "render:switch.1"):
         n = view.node(nid)
         assert n is not None and n.faint and not n.idle, nid
         assert graphview.summary(n)[0] == graphview.REACHES_NOTHING == "reaches nothing"
-    assert not view.node("render:acid").faint
+    assert not view.node("render:acid.1").faint
 
     # the picker's modifier and macro, a modifier's input by a cable, and a
     # node delete: a modifier and a macro go (a route on the modifier's lane
@@ -139,24 +139,24 @@ def test_an_inserted_effect_takes_the_next_instance_and_is_switched_on(tmp_path)
     rig, e, pushed = free_rig(tmp_path / "first", ("scene", ALL))
     reg = rig.reg
     # neither exists before a gesture names it
-    assert "fx.kaleido.on" not in reg and "fx.wobble.on" not in reg
+    assert "kaleido.1.on" not in reg and "wobble.1.on" not in reg
     assert e.insert_effect(("scene", ALL), "kaleido") is None
-    assert e.added == "kaleido" and run_of(rig) == ("kaleido",)
-    assert reg["fx.kaleido.on"].value is True
-    assert pushed == ["insert kaleido into scene → output.all.image"]
-    assert e.add_node("effect", "wobble") is None and e.added == "wobble"
-    assert reg["fx.wobble.on"].value is True
-    assert "wobble" in {x.name for x in rig.loaded_patch.graph.spec.effects}
+    assert e.added == "kaleido.1" and run_of(rig) == ("kaleido.1",)
+    assert reg["kaleido.1.on"].value is True
+    assert pushed == ["insert kaleido.1 into scene → output.all.image"]
+    assert e.add_node("effect", "wobble") is None and e.added == "wobble.1"
+    assert reg["wobble.1.on"].value is True
+    assert "wobble.1" in {x.name for x in rig.loaded_patch.graph.spec.effects}
 
     # the run holds kaleido, so the next kaleido inserted is `kaleido.2`, and
     # it is switched on too
     rig, e, _ = free_rig(tmp_path / "second", ("scene", ALL))
     assert e.insert_effect(("scene", ALL), "kaleido") is None
-    assert e.added == "kaleido"
-    assert e.insert_effect(("kaleido", ALL), "kaleido") is None
+    assert e.added == "kaleido.1"
+    assert e.insert_effect(("kaleido.1", ALL), "kaleido") is None
     assert e.added == "kaleido.2"
-    assert run_of(rig) == ("kaleido", "kaleido.2")
-    assert rig.reg["fx.kaleido.2.on"].value is True and rig.reg["fx.kaleido.on"].value is True
+    assert run_of(rig) == ("kaleido.1", "kaleido.2")
+    assert rig.reg["kaleido.2.on"].value is True and rig.reg["kaleido.1.on"].value is True
 
 
 def test_a_starter_lands_left_to_right_as_one_undo_step(page):
@@ -174,9 +174,9 @@ def test_a_starter_lands_left_to_right_as_one_undo_step(page):
     at = ui_graph.in_view(panel)            # (GRAPH is always drawn: as it sees it now)
     _click(panel, ui_loadable._state(panel)["rects"]["strip.loadable.new"])
     assert page.lib.current("loadable") == loadable.UNTITLED_PATCH
-    assert page.lib.loaded_patch.layout["render:channel.a"] == list(at)
-    assert page.lib.loaded_patch.layout["render:shape"] == [round(at[0] + graphview.COL_W),
-                                                            round(at[1])]
+    assert page.lib.loaded_patch.layout["render:shape.1"] == [round(at[0]), round(at[1])]
+    assert page.lib.loaded_patch.layout["render:scene"] == [round(at[0] + graphview.COL_W),
+                                                          round(at[1])]
     assert wired_wires(page.lib) == CHAIN
 
     # from the picker on the panned canvas: the new nodes left to right from the
@@ -194,9 +194,9 @@ def test_a_starter_lands_left_to_right_as_one_undo_step(page):
         e = ui_graph.render_edit(page.panel)
         assert ui_graph.add_render(page.panel, e, "starter", "tracers", (400.0, 300.0)) is None
         lay = lib.loaded_patch.layout
-        assert lay["render:delay"] == [300, 350]
-        assert lay["render:trail"] == [300 + graphview.COL_W, 350]
-        assert lay["render:composite"] == [300 + 2 * graphview.COL_W, 350]
+        assert lay["render:delay.1"] == [300, 350]
+        assert lay["render:trail.1"] == [300 + graphview.COL_W, 350]
+        assert lay["render:composite.1"] == [300 + 2 * graphview.COL_W, 350]
         assert len(lay) == len(was[1]) + 3              # nothing else placed or moved
         assert u.stack[-1].label == "starter: tracers"
         assert [g["name"] for g in lib.loaded_patch.groups] == ["trail"]
@@ -231,11 +231,11 @@ def test_add_feedback_after_lays_the_loop_under_the_node_and_the_menus_offer_it(
         assert ui_graph.add_feedback_after(page.panel, "scene", ALL) is None
         assert wired_wires(lib) == FED_BACK
         lay, (x, y) = lib.loaded_patch.layout, below
-        assert lay["render:delay"] == [round(x), round(y)]
-        assert lay["render:fade"] == [round(x + graphview.COL_W), round(y)]
-        assert lay["render:composite"] == [round(x + 2 * graphview.COL_W), round(y)]
+        assert lay["render:delay.1"] == [round(x), round(y)]
+        assert lay["render:fade.1"] == [round(x + graphview.COL_W), round(y)]
+        assert lay["render:composite.1"] == [round(x + 2 * graphview.COL_W), round(y)]
         assert len(lay) == len(was[1]) + 3
-        assert st["said"].startswith("feedback: scene → composite over → output.all.image")
+        assert st["said"].startswith("feedback: scene → composite.1 over → output.all.image")
         assert u.stack[-1].label == "starter: feedback"
         assert u.undo()
     finally:
@@ -251,8 +251,8 @@ def test_add_feedback_after_lays_the_loop_under_the_node_and_the_menus_offer_it(
     e = ui_graph.render_edit(panel)
     assert e.add_node("composite") is None                  # feeds nothing
     assert e.add_node("resize") is None
-    assert e.wire("scene", "resize.image") is None          # the scene feeds two
-    assert e.wire("resize", "composite.over") is None       # the resize feeds one
+    assert e.wire("scene", "resize.1.image") is None          # the scene feeds two
+    assert e.wire("resize.1", "composite.1.over") is None       # the resize feeds one
     frame(panel, "graph")
     view = ui_graph._state(panel)["view"]
     items: list[tuple[str, bool]] = []
@@ -268,12 +268,12 @@ def test_add_feedback_after_lays_the_loop_under_the_node_and_the_menus_offer_it(
 
     drawn(lambda m: ui_graph.render_node_menu(panel, view.node("render:scene"), m))
     assert menus == [ui_graph.FEEDBACK_AFTER]
-    assert ("→ output.all.image", True) in items and ("→ resize.image", True) in items
-    drawn(lambda m: ui_graph.render_node_menu(panel, view.node("render:resize"), m))
+    assert ("→ output.all.image", True) in items and ("→ resize.1.image", True) in items
+    drawn(lambda m: ui_graph.render_node_menu(panel, view.node("render:resize.1"), m))
     assert (ui_graph.FEEDBACK_AFTER, True) in items and menus == []
-    drawn(lambda m: ui_graph.render_node_menu(panel, view.node("render:composite"), m))
+    drawn(lambda m: ui_graph.render_node_menu(panel, view.node("render:composite.1"), m))
     assert (f"{ui_graph.FEEDBACK_AFTER}: {graphview.FEEDBACK_FEEDS_NOTHING}", False) in items
-    drawn(lambda m: ui_graph.render_node_menu(panel, view.node("render:shape"), m))
+    drawn(lambda m: ui_graph.render_node_menu(panel, view.node("render:shape.1"), m))
     assert not [label for label, _ in items if label.startswith(ui_graph.FEEDBACK_AFTER)]
     cable = next(c for c in view.cables if c.dst_port == "rin:output.all/image")
     drawn(lambda m: ui_graph._cable_menu(panel, view, cable, (0.0, 0.0), m))

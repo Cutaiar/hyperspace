@@ -86,7 +86,7 @@ def test_dim_is_a_meta_setting_that_starts_bright(rig):
     assert p.kind is Kind.CONTINUOUS and (p.lo, p.hi) == (0.0, 1.0) and p.value == 1.0
     assert not p.persist and not p.modulatable and not p.alias
     assert p.group == "output" and part_of(p) == "shared_meta"
-    assert "overlay.dim" not in r
+    assert not [q for q in r if q.id.startswith("overlay.")]
     assert "output.dim" not in r.snapshot("output") and "output.dim" not in r.snapshot()
     p.set_norm(0.4)
     assert out.dim == pytest.approx(0.4)
@@ -209,7 +209,8 @@ def test_one_output_has_no_dim_of_its_own():
 
     reg = _registry()
     assert register_switches(reg, _slots("")) == [
-        "output.1.scene", "output.1.hands", "output.1.flip_x", "output.1.flip_y"]
+        "output.1.scene", "output.1.hands", "output.1.flip_x", "output.1.flip_y",
+        "output.1.cut_through"]
     assert "output.1.dim" not in reg
     assert [reg[f"output.1.{k}"].label for k in ("scene", "hands")] == ["Picture", "Hands"]
     # unless a one-entry list gave it a launch dim: then it has its fader
@@ -242,8 +243,7 @@ def test_overlay_is_shut_by_default_and_every_road_respects_it():
     assert master["target"] == "output.overlay"
     routing.act(r, routing.Binding.from_json(master))         # MASTER select
     r["output.overlay"].set(True)                             # the panel's toggle
-    r["overlay.on"].toggle()
-    r.restore({"output.overlay": True, "overlay.on": True})   # a loadable patch naming it
+    r.restore({"output.overlay": True})                       # a loadable patch naming it
     out.apply()
     assert out.overlay is False and out.mode == "window"
     assert r["output.overlay"].get() is False
@@ -252,7 +252,7 @@ def test_overlay_is_shut_by_default_and_every_road_respects_it():
 
     # the ground and opacity do nothing while shut
     gated = _make(False)
-    gated.reg["overlay.bg"].set_norm(0.0)
+    gated.reg["output.bg"].set_norm(0.0)
     gated.reg["output.alpha"].set_norm(0.2)
     gated.out.overlay = True        # even a forced flag: mode reads the gate
     gated.out.apply()
@@ -384,11 +384,11 @@ def test_the_output_switches_are_environment_settings(rig):
     slots = _slots("glass", "projector", "wall", missing=(2,))
     ids = register_switches(reg, slots)
     assert ids == ["output.1.scene", "output.1.hands", "output.1.flip_x",
-                   "output.1.flip_y", "output.1.dim",
+                   "output.1.flip_y", "output.1.cut_through", "output.1.dim",
                    "output.2.scene", "output.2.hands", "output.2.flip_x",
-                   "output.2.flip_y", "output.2.dim",
+                   "output.2.flip_y", "output.2.cut_through", "output.2.dim",
                    "output.3.scene", "output.3.hands", "output.3.flip_x",
-                   "output.3.flip_y", "output.3.dim"]
+                   "output.3.flip_y", "output.3.cut_through", "output.3.dim"]
     for pid in ids:
         p = reg[pid]
         assert p.group == "output" and part_of(p) == "shared_meta"
