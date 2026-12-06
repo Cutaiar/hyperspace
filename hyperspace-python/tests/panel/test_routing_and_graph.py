@@ -169,8 +169,9 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     lfos = panel.lfos
     router = Router(reg, Bindings([]))
     panel.router = router
+    panel.audio.publish(router.sources)        # the analyzer's lanes and their names
     before = ui_routing._sources(panel, router)
-    assert all(s.startswith("lane@") for s, _ in before)
+    assert before and all(s.startswith("lane@analyzer:") for s, _ in before)
     lfos.publish(router)
     router.labels["hand"] = ["L x", "R x"]
     router.feed("ext", [0.0] * 3)

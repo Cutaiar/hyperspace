@@ -395,12 +395,11 @@ class Sources:
 
     def schemes(self) -> tuple[str, ...]:
         """The continuous schemes a route can read, in the order a page
-        offers them: the registry's (`continuous_schemes`: the analyzer's
-        `lane` and the LFOs' `lfo` first, then each listed device's feeds
-        in list order), then any other scheme that has been fed or
-        labelled this run. With no registry, `BUILTIN_LANES` (the
-        analyzer, the LFOs, the envelopes, the sequencer) and then whatever
-        has been fed or labelled."""
+        offers them: the registry's (`continuous_schemes`: the LFOs' `lfo`
+        first, then each listed device's feeds in list order, an analyzer's
+        `lane@<id>` among them), then any other scheme that has been fed or
+        labelled this run. With no registry, `BUILTIN_LANES` (the LFOs, the
+        envelopes, the sequencer) and then whatever has been fed or labelled."""
         devs = self.__dict__.get("devices")
         out = list(devs.continuous_schemes()) if devs is not None else [*BUILTIN_LANES]
         for s in (*self.labels, *self.feeds):
