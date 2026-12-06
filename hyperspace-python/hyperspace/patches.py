@@ -171,7 +171,7 @@ DEVICE_KINDS = ("audio-in", "analyzer")
 # (a patch of one group's keys are `GROUP_KEYS`: `check` reads it apart)
 
 # what a patch may hold of the render graph: the kinds a loadable patch's section
-# declares (`graph.wire_node_kind(…, wired=True)`), and the
+# declares (`graph.wire_node_kind(…)`), and the
 # frame's too. Not here: the meta controller's (`FIXTURE_KINDS`), and
 # what is a name but no node of a wired frame (`fx`, `frame`)
 MAY_HOLD = ("effect", "composite", "switch", "delay", "resize", "matte", "cut",
@@ -327,7 +327,7 @@ def _kind(name: str) -> str | None:
         return None
     if name == G.ALL_OUTPUTS:
         return "output"
-    return G.wire_node_kind(name, wired=True)
+    return G.wire_node_kind(name)
 
 
 def _node_of(src: str) -> str:

@@ -30,11 +30,11 @@ from PIL import Image, ImageDraw
 
 from hyperspace import geometry as G
 from hyperspace.fx import FxChain, FxState
-from hyperspace.graph import Wiring
 from hyperspace.patterns import NAMES as PATTERN_NAMES
 from hyperspace.render import Renderer
 from hyperspace.view import SHAPE, ShapeState, ViewState
 from tools.migration.graphmigrate import wired_wiring
+from tools.migration.oldsection import OldWiring
 
 CW, CH = 320, 180           # the test card's corner
 BPM = 120.0
@@ -172,7 +172,7 @@ class Stage:
         self.cping = [ctx.texture((CW, CH), 4) for _ in range(2)]
         self.cping_fbo = [ctx.framebuffer(color_attachments=[t]) for t in self.cping]
         self.r = Renderer(ctx)
-        self.r.wiring = wired_wiring(Wiring())
+        self.r.wiring = wired_wiring(OldWiring())
 
     def _through(self, chain, names, src, texs, fbos, t) -> np.ndarray:
         for k, name in enumerate(names):

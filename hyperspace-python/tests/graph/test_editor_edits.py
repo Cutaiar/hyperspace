@@ -40,7 +40,6 @@ def test_an_edit_lands_through_the_section_as_one_undo_step_and_a_refusal_change
     # an effect wired after a node: a branch reaching nothing, not a
     # short-key `after`
     assert edit.wire("hands.1.layer", "palette.1.image") is None
-    assert stub.wiring.placed == ()
     assert "palette.1" in graphview.unreached(rig.loaded_patch.graph.spec)
     assert edit.unwire("hands.1.layer", "palette.1.image") is None
     assert edit.drop_node("palette.1") is None
@@ -60,7 +59,6 @@ def test_an_edit_lands_through_the_section_as_one_undo_step_and_a_refusal_change
     assert edit.wire("palette.1", "output.1.hands") is None
     spec = rig.loaded_patch.graph.spec
     assert set(spec.wires) - before == {G.Wire("palette.1", "output.1.hands")}
-    assert not [e for e in spec.effects if e.placed]
     # a geometry cable: the hands into the scene is a wire before the shape
     assert edit.wire("hands.1", "scene.geometry") is None
     into = [w.src for w in rig.loaded_patch.graph.spec.wires if w.dst == "scene.geometry"]

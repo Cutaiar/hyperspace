@@ -27,11 +27,11 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from hyperspace import geometry as G
-from hyperspace.graph import Wiring
 from hyperspace.patterns import NAMES as PATTERN_NAMES
 from hyperspace.render import Renderer
 from hyperspace.view import SHAPE, ShapeState, ViewState
 from tools.migration.graphmigrate import wired_wiring
+from tools.migration.oldsection import OldWiring
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "plans" / "assets" / "28-catalog"
 W, H, FPS = 1280, 720, 30
@@ -133,7 +133,7 @@ class Stage:
         self.r = Renderer(self.ctx)
         # a bare renderer draws the app's empty frame; the tool sets the
         # wiring `render.render_offscreen` uses
-        self.r.wiring = wired_wiring(Wiring())
+        self.r.wiring = wired_wiring(OldWiring())
 
     def shot(self, v: ViewState, t: float) -> Image.Image:
         self.fbo.use()

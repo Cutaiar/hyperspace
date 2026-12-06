@@ -82,7 +82,6 @@ from .graph import (
     hands_words,
     in_scene_hands,
     layer_words,
-    output_placement_words,
     output_ports,
     through_layer,
     through_of,
@@ -708,8 +707,7 @@ def output_shows(sw, fx_on: bool, visible: bool, master: float,
     drawn, else the hands go over), "scene + hands in the scene" where the
     scene holds them (`graph.hands_words`), a layer's node when there are
     two, "as lines", a blend that is not plainly over; a picture or hands
-    by a wire of the output's own; the effects placed on what
-    it shows (`graph.output_placement_words`).
+    by a wire of the output's own.
     `bus_cuts`, the bus wires — a port whose bus cable is cut is empty."""
     w = wiring if wiring is not None else EMPTY
     k = n if n is not None else 1
@@ -743,8 +741,6 @@ def output_shows(sw, fx_on: bool, visible: bool, master: float,
             words = output_shows(sw, fx_on, visible, 1.0, w)[0]
         words += "".join(" · " + wire_words(x) for p, x in sorted(ports.items())
                          if p != "image")
-        if "image" not in ports and w.placed:
-            words += output_placement_words(w, k, picture, after or bent)
         factor = min(1.0, master * own)
         if factor < 1.0:
             words += f" · {min(99, max(1, round(factor * 100)))}%"
@@ -768,8 +764,6 @@ def output_shows(sw, fx_on: bool, visible: bool, master: float,
     elif after or bent:
         # a layer laid on: its node, "as lines", its blend
         words += layer_words(w, thru[0] if bent else got["hands"])
-    if n is not None and w.placed:
-        words += output_placement_words(w, k, picture, after or bent)
     factor = min(1.0, master * own)
     if factor < 1.0:
         words += f" · {min(99, max(1, round(factor * 100)))}%"
@@ -777,10 +771,10 @@ def output_shows(sw, fx_on: bool, visible: bool, master: float,
 
 
 def dormant_lines(graph) -> list[str]:
-    """The OUTPUT page's lines for the built graph's placed effects that
-    run nowhere this frame (`Graph.dormant` — `dormant:
-    palette after hands — no hands layer this frame`) and its placements
-    refused at build (`Graph.notes`); none with no graph."""
+    """The OUTPUT page's lines for what the built graph builds nowhere this
+    frame (`Graph.dormant` — `dormant: wire acid.1 → output.3.image — no
+    output 3 this frame`) and what it refused at build (`Graph.notes`);
+    none with no graph."""
     dormant = getattr(graph, "dormant", None) or {}
     return ([f"dormant: {w}" for _, w in sorted(dormant.items())]
             + list(getattr(graph, "notes", None) or []))

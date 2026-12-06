@@ -745,8 +745,6 @@ def needs_input(n) -> str:
     name = n.id.partition(":")[2]
     takes = rgraph.effect_ports(rgraph.effect_of(name) or name)[1].get("image")
     return "a field" if takes == rgraph.FIELD else "a picture"
-MAKER_KINDS = ("effect", "composite", "switch")    # (`unreached` before the wired frame)
-D1_AFTER = "sits after"     # a cable drawn from an `after` effect (`build`, `kept`)
 
 # a node's title by its kind …
 LABELS: dict[str, str] = {
@@ -992,7 +990,7 @@ def thumb_of(name: str, ref=None) -> str | None:
 
 def kind_of(name: str) -> str | None:
     """A canvas name's kind: a wired frame's (`graph.
-    wire_node_kind(…, wired=True)`), All outputs' own key, the clouds, and
+    wire_node_kind(…)`), All outputs' own key, the clouds, and
     `ground` — no render node, but drawn so its wires
     are seen; None for a name no wired frame has a node for (an old id,
     `frame`, `fx`)."""
@@ -1000,7 +998,7 @@ def kind_of(name: str) -> str | None:
         return None
     if name == rgraph.ALL_OUTPUTS:
         return rgraph.ALL_OUTPUTS
-    kind = rgraph.wire_node_kind(name, wired=True)
+    kind = rgraph.wire_node_kind(name)
     return None if kind in ("frame", "fx") else kind
 
 
@@ -1203,32 +1201,23 @@ def frame_names(spec) -> list[str]:
 
 def unreached(spec) -> frozenset[str]:
     """The nodes of section `spec` that reach no sink (`graph.reaches`):
-    drawn faint, never run. In a wired frame every kind — a
-    node declared or wired with no path to an output's port, All outputs'
-    or the look-back's capture (a hands node by its wire into a
-    layer's or a guide's `hands`, not by name; the windows and All
-    outputs are the sinks, never faint). With an unwired section (one
-    a test reads as it stands): the effects, composites and switches. A
-    placed effect sits where it is placed, so it reaches."""
+    drawn faint, never run — every kind of node declared or wired with no
+    path to an output's port or All outputs' (a hands node by its wire
+    into a layer's or a guide's `hands`, not by name; the windows and All
+    outputs are the sinks, never faint)."""
     if spec is None:
         return frozenset()
-    got = set(rgraph.reaches(spec)) | {e.name for e in spec.effects if e.placed}
-    if getattr(spec, "wired", False):
-        # (an effect or its slot no wire feeds reads nothing — never
-        # built, faint, its outs kept; an effect's node is drawn
-        # reached while any of its slots is)
-        # (a file that takes no picture — a field generator,
-        # Point, Rings … — is fed by nothing by design, and reaches what it feeds)
-        got -= rgraph.unfed(spec)
-        got |= {rgraph.effect_of(n) for n in got if kind_of(n) == "slot"}
-        return frozenset(n for n in frame_names(spec) if n not in got
-                         and kind_of(n) not in ("output", rgraph.ALL_OUTPUTS, rgraph.GROUND,
-                                                rgraph.CANVAS))
-    names = {e.name for e in spec.effects} | {s.name for s in spec.switches}
-    names |= {c.name for c in spec.composites()}
-    names |= {n for w in spec.wires for n in (w.src, w.node)
-              if rgraph.wire_node_kind(n) in MAKER_KINDS}
-    return frozenset(n for n in names if n not in got)
+    got = set(rgraph.reaches(spec))
+    # (an effect or its slot no wire feeds reads nothing — never
+    # built, faint, its outs kept; an effect's node is drawn
+    # reached while any of its slots is)
+    # (a file that takes no picture — a field generator,
+    # Point, Rings … — is fed by nothing by design, and reaches what it feeds)
+    got -= rgraph.unfed(spec)
+    got |= {rgraph.effect_of(n) for n in got if kind_of(n) == "slot"}
+    return frozenset(n for n in frame_names(spec) if n not in got
+                     and kind_of(n) not in ("output", rgraph.ALL_OUTPUTS, rgraph.GROUND,
+                                            rgraph.CANVAS))
 
 
 class GroundNode(rgraph.Node):
@@ -1370,15 +1359,12 @@ def _built(rnodes: Iterable[rgraph.Node]) -> dict[str, rgraph.Node]:
 
 def frame_of(spec, render_graph=None):
     """The wired frame the canvas draws: the loadable patch's section
-    when it is one (every load's); with none, the frame the renderer drew
-    (its wiring), else `{"frame": "wired"}`'s nothing. Nothing else: a
-    section or a wiring that is not a wired frame is an old loadable
-    patch's words, which only the one-way migration reads, so the
-    canvas draws the empty frame for it."""
-    if spec is not None and getattr(spec, "wired", False):
+    (every load's); with none, the frame the renderer drew (its wiring),
+    else `{"frame": "wired"}`'s nothing."""
+    if spec is not None:
         return spec
-    wiring = getattr(render_graph, "wiring", None) if spec is None else None
-    if wiring is not None and getattr(wiring, "wired", False):
+    wiring = getattr(render_graph, "wiring", None)
+    if wiring is not None:
         most: dict[str, int] = {}
         for x in wiring.slots:                     # each effect's slots
             most[x.effect] = max(most.get(x.effect, 1), x.k)
@@ -1387,7 +1373,7 @@ def frame_of(spec, render_graph=None):
         return rgraph.GraphSpec(
             hands=tuple(wiring.nodes()), laid=wiring.blend, laid_on=wiring.laid_on,
             effects=effects, others=tuple(("composite", c) for c in wiring.composites),
-            wires=tuple(wiring.wires), wired=True)
+            wires=tuple(wiring.wires))
     return rgraph.read_graph({rgraph.FRAME_KEY: rgraph.WIRED_FRAME})
 
 
@@ -1855,27 +1841,20 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     # `ground`'s from the Ground node, a wire into a
     # window this environment has not open dormant (it builds nothing)
     windows = {r.name for r in rnodes if isinstance(r, rgraph.Output)}
-    # (`after X`, kept in an old loadable patch's frame: what reads X
-    # reads the effect — drawn from it, the cable still X's wire)
-    after = {e.where[1]: e.name for e in frame.effects
-             if e.where is not None and e.where[0] == "after"
-             and not e.where[1].startswith("output.")}
     for w in frame.all_wires():
-        lay = after.get(w.src) if w.node != after.get(w.src) else None
-        src, dst = f"rout:{lay or w.src}", f"rin:{w.node}/{w.port}"
+        src, dst = f"rout:{w.src}", f"rin:{w.node}/{w.port}"
         if src not in view.pins or dst not in view.pins:
             continue
         shut = (render_graph is not None and kind_of(w.node) == "output"
                 and w.node not in windows)
-        said = (f"no {w.node} this frame" if shut else
-                f"{lay} {D1_AFTER} {w.src}: what reads {w.src} reads it" if lay else "")
+        said = f"no {w.node} this frame" if shut else ""
         # a cable whose maker makes a mask is a mask cable (purple),
         # whatever port takes it — promoted into a picture port too
         # (and a field maker's a field cable, promoted or not)
         typ = (pin_type[src] if pin_type.get(src) in (MASK, FIELD)
                else _takes(kind_of(w.node), w.node).get(w.port, IMAGE))
         # a field into a knob says its depth, as a route does
-        knob = rgraph.is_knob_port(w.node, rgraph.wire_node_kind(w.node, wired=True), w.port)
+        knob = rgraph.is_knob_port(w.node, rgraph.wire_node_kind(w.node), w.port)
         view.cables.append(VCable(cable_id(f"wire:{w.src}>{w.node}/{w.port}"), src, dst,
                                   typ, ref=w, depth=w.depth if knob else None,
                                   kind="render", dormant=shut, off=shut, label=said))
@@ -2537,11 +2516,8 @@ class Layout:
 
 def kept(c: VCable, b: VNode) -> bool:
     """Is cable `c` (into node `b`) what is kept for the frames after — a
-    loop by design, drawn back where its delay sits? An old
-    loadable patch's `after X` effect is drawn where X's readers read it."""
-    if isinstance(b.ref, rgraph.Delay) and c.dst_port.endswith("/image"):
-        return True
-    return c.kind == "render" and f" {D1_AFTER} " in c.label
+    loop by design, drawn back where its delay sits?"""
+    return isinstance(b.ref, rgraph.Delay) and c.dst_port.endswith("/image")
 
 def sections(n: VNode) -> list[str]:
     """The port groups expanded node `n` draws a header line for, in port
@@ -5314,7 +5290,7 @@ def depth_choices(w: rgraph.Wire) -> list[tuple[float, str]]:
     field as it is, in the knob's units), then ±⅛ … ±1 of the knob's range
     (a field of 0 … 1 then sweeps that share of it) — each with its words;
     none for a wire into no knob."""
-    if not rgraph.is_knob_port(w.node, rgraph.wire_node_kind(w.node, wired=True), w.port):
+    if not rgraph.is_knob_port(w.node, rgraph.wire_node_kind(w.node), w.port):
         return []
     spec = rgraph.knob_spec(w.node)
     p = next((p for p in spec.params if p.key == w.port), None) if spec is not None else None
@@ -5472,10 +5448,9 @@ def _channel_switch_port(port: str) -> bool:
 
 def _frame_doc(spec) -> dict:
     """The section a GRAPH edit starts from: the landed wired frame. With
-    none landed (or one that is not a wired frame), the empty frame the
-    renderer draws for none — an edit adds what it lands and nothing
-    else."""
-    if spec is not None and getattr(spec, "wired", False):
+    none landed, the empty frame the renderer draws for none — an edit
+    adds what it lands and nothing else."""
+    if spec is not None:
         return spec.to_json()
     return rgraph.read_graph({rgraph.FRAME_KEY: rgraph.WIRED_FRAME}).to_json()
 
@@ -5487,7 +5462,7 @@ def _doc(edit: Edit) -> dict:
 def _spec(edit: Edit):
     """The wired frame the page edits, read."""
     spec = getattr(edit.graph, "spec", None)
-    if spec is not None and getattr(spec, "wired", False):
+    if spec is not None:
         return spec
     gs = edit.graph
     files = gs.files() if gs is not None and hasattr(gs, "files") else None
@@ -6504,9 +6479,9 @@ def _bypass_takes(src: str, dst: str) -> bool:
     it: a picture never goes into a field port (a knob's, an effect's
     `field`); anything else is as the read of the section says."""
     node = dst.rpartition(".")[0]
-    want = rgraph.takes_of(node, rgraph.wire_node_kind(node, wired=True)).get(
+    want = rgraph.takes_of(node, rgraph.wire_node_kind(node)).get(
         dst.rpartition(".")[2])
-    makes = rgraph.makes_of(src, rgraph.wire_node_kind(src, wired=True))
+    makes = rgraph.makes_of(src, rgraph.wire_node_kind(src))
     return not (want == FIELD and makes not in (FIELD, None))
 
 
@@ -7198,11 +7173,10 @@ THROUGH_OWN_HANDS = ("{label}'s hands port is wired ({src} → output.{n}.hands)
 
 
 def page_spec(spec):
-    """The wired frame a page reads: `spec` itself when it is
-    one; else (no loadable patch landed, a section from before the wired frame) the
-    frame a GRAPH edit starts from (`_frame_doc`) read — None if it will
-    not read."""
-    if spec is not None and getattr(spec, "wired", False):
+    """The wired frame a page reads: `spec` itself; with no loadable
+    patch landed, the frame a GRAPH edit starts from (`_frame_doc`) read
+    — None if it will not read."""
+    if spec is not None:
         return spec
     try:
         return rgraph.read_graph(_with_frame(copy.deepcopy(_frame_doc(spec))))

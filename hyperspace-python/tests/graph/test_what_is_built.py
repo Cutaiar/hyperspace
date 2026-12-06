@@ -33,8 +33,6 @@ def test_the_empty_frame_builds_only_the_outputs_and_an_unwired_wiring_is_refuse
     g = G.build_graph(views(), G.read_graph(wired(("shape.1", "scene.geometry"))).wiring())
     assert all(isinstance(n, G.Output) for n in g.order)
     assert g.run == ()
-    with pytest.raises(ValueError):
-        G.build_graph(views(), G.Wiring())
 
 
 def test_reach_runs_back_from_the_outputs_and_a_delay_only_once_read():

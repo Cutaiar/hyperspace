@@ -43,7 +43,6 @@ from .graph import (
     hungry,
     is_knob_port,
     run_back,
-    run_of,
     wire_node_kind,
 )
 from .view import PATTERN_KIND, SHAPE_KIND, ShapeState
@@ -78,26 +77,22 @@ IDLE = {
 def groups(spec) -> list[tuple[str, list[str]]]:
     """The effect instances of graph `spec` (a `graph.GraphSpec`; None for
     none) grouped by where their path ends, in this order: `Run` (the
-    run's wire order, `graph.run_of`), `→ faces`, `→ pattern media`,
-    `→ output <n>` by n, `→ <effect> aux` by effect, any other
-    end (`→ history`), `fed by nothing` (`graph.hungry`: wired onward with
-    nothing into its input, so never built, wherever its path leads — said
-    so rather than as if it ran) and `reaches nothing` last. A path is followed
-    through effects' `image` inputs and through switches (to their
-    destination, whatever their pick: what is wired counts);
-    an effect ending in two places is in each group; within a group the
-    effects are in path order, the head first. Empty groups are left out.
-    Pure: it reads the spec alone (placements as the wires they are).
-
-    In a wired frame the run is the effects from the look-back into All
-    outputs, and a name is a wired frame's (`hands` the geometry, `lookback`
-    no effect); a copy groups with its wires."""
+    effects wired one after another into All outputs' picture,
+    `graph.run_back`), `→ faces`, `→ pattern media`, `→ output <n>` by n,
+    `→ <effect> aux` by effect, any other end, `fed by nothing`
+    (`graph.hungry`: wired onward with nothing into its input, so never
+    built, wherever its path leads — said so rather than as if it ran) and
+    `reaches nothing` last. A path is followed through effects' `image`
+    inputs and through switches (to their destination, whatever their
+    pick: what is wired counts); an effect ending in two places is in each
+    group; within a group the effects are in path order, the head first.
+    Empty groups are left out. Pure: it reads the spec alone; a slot groups
+    with its wires."""
     if spec is None:
         return []
-    wired = bool(getattr(spec, "wired", False))
 
     def kind_of(name: str) -> str | None:
-        return wire_node_kind(name, wired=wired)
+        return wire_node_kind(name)
     # (the picture ports `graph.reaches` follows, and the field ports: a field
     # into Displace's `field`, or into a knob, reaches what that effect reaches.
     # A value port carries none)
@@ -110,7 +105,7 @@ def groups(spec) -> list[tuple[str, list[str]]]:
     out_of: dict[str, list] = {}
     for w in wires:
         out_of.setdefault(w.src, []).append(w)
-    run = run_back(spec, "output.all.image") if wired else run_of(spec)
+    run = run_back(spec, "output.all.image")
     ends: dict[str, dict[str, int]] = {}      # effect → its ends → its distance from each
 
     def follow(node: str, seen: frozenset[str]) -> dict[str, int]:
@@ -129,12 +124,6 @@ def groups(spec) -> list[tuple[str, list[str]]]:
 
     for name in names:
         ends[name] = follow(name, frozenset({name}))
-    # an `after` placement: the effect is laid on that node's
-    # picture wherever it goes — no wire of its own says where, so the
-    # group is the place (`→ after hands`)
-    for e in spec.effects:
-        if e.placed and e.where[0] == "after" and not ends.get(e.name):
-            ends[e.name] = {f"→ after {e.where[1]}": 1}
     by: dict[str, list[str]] = {}
     unfed = hungry(spec)        # never built, wherever its path leads
     for name in sorted(names):

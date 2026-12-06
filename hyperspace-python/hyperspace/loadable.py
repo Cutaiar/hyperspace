@@ -248,9 +248,6 @@ DEFAULT_SAID = ("hypercube: the default patch — a tesseract turning in the sce
 UNKNOWN_IDS = "unknown id(s)"
 # a `/7` with no graph section, or an empty one — the strip says so
 NO_GRAPH_SAID = "no graph: nothing is wired — black until something is wired to an output"
-# … and one whose section is not a wired frame (no `"frame": "wired"`)
-UNWIRED_SAID = ("graph: a section is a wired frame (\"frame\": \"wired\"); this one is "
-                "not read — black")
 
 # the media section
 MEDIA_KEY = "media"
@@ -474,9 +471,6 @@ class GraphSection:
             spec = read_graph(section, effects=files)
         except GraphError as e:
             return None, copy.deepcopy(section), [f"graph: {e}; not read — black"]
-        if not spec.wired:
-            # (an old file's words: only the migration reads them)
-            return None, copy.deepcopy(section), [UNWIRED_SAID]
         return spec, spec.to_json(), [f"graph: {n}; dropped" for n in spec.notes]
 
     def files(self) -> set[str] | None:

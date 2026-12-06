@@ -312,7 +312,7 @@ def test_laid_on_a_second_hands_entry_builds_its_blend_and_laid_twice_is_refused
              ("scene", "output.all.image"))
     nodes = [{"kind": "hands", "instance": 2, "laid": "depth"}]
     spec = G.read_graph(wired(*frame, nodes=nodes))
-    assert spec.notes == () and spec.wired
+    assert spec.notes == ()
     assert (spec.laid, spec.laid_on) == ("depth", 2)
     assert {"kind": "hands", "instance": 2, "laid": "depth"} in spec.to_json()["nodes"]
     again = G.read_graph(spec.to_json())

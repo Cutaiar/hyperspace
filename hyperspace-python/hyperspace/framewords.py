@@ -58,7 +58,7 @@ def named(kind: str, n: int) -> str:
     file's `fade.1` by the id rule (`graph.node_name`), else `scene`,
     `scene.2`."""
     if kind in (*G.ID_RULE_KINDS, G.HANDS_KIND) \
-            or G.wire_node_kind(G.node_name(kind, 1), wired=True) == "effect":
+            or G.wire_node_kind(G.node_name(kind, 1)) == "effect":
         return G.node_name(kind, n)
     return kind if n == 1 else f"{kind}.{n}"
 

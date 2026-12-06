@@ -42,7 +42,6 @@ def section(*pairs, nodes=()):
 def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
     spec = G.read_graph(wired(*FULL_WIRES, nodes=FULL_NODES))
     assert spec.notes == ()
-    assert spec.wired
     assert G.read_graph(spec.to_json()) == spec
     assert spec.to_json()["frame"] == "wired" and next(iter(spec.to_json())) == "frame"
     assert spec.frame_nodes == (G.SceneAt(), G.ShapeAt(), G.PatternAt(),
@@ -89,7 +88,6 @@ def test_each_mask_node_entry_round_trips_and_a_bad_instance_or_key_is_refused(
 def test_the_hands_entries_and_laid_are_always_written():
     spec = G.read_graph({"frame": "wired"})
     assert spec.notes == ()
-    assert spec.wired
     assert spec.to_json() == {"frame": "wired", "nodes": []}        # no hands node: none
     spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "hands", "instance": 2}]})
     assert spec.to_json() == {"frame": "wired",
@@ -161,7 +159,7 @@ def test_a_full_wired_frame_loads_saves_and_reloads_equal(
         r = boot(home)
         r.loaded_patch.load(slug)
         got = r.loaded_patch.graph.spec
-        assert got is not None and got.wired and not got.notes
+        assert got is not None and not got.notes
         for field, want in spec_fields.items():
             assert getattr(got, field) == want
         assert [n for n in r.loaded_patch.notes if n.startswith("graph:")] == []

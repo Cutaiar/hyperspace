@@ -1230,7 +1230,7 @@ def dreams(deck) -> bool:
     names = {e.name for e in spec.effects if e.file == "dream"}
     for w in spec.wires or ():
         names |= {x for x in (w.src, w.node) if x.partition(".")[0] == "dream"
-                  and wire_node_kind(x, wired=True) == "effect"}
+                  and wire_node_kind(x) == "effect"}
     values = deck.renderer.fx.state.values
     return any(bool(values.get(n, {}).get("on")) for n in names)
 

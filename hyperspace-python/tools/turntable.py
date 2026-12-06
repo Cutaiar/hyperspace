@@ -178,15 +178,15 @@ def main() -> None:
         return
     import moderngl
 
-    from hyperspace.graph import Wiring
     from hyperspace.render import Renderer
     from tools.migration.graphmigrate import wired_wiring
+    from tools.migration.oldsection import OldWiring
 
     ctx = moderngl.create_context(standalone=True)
     renderer = Renderer(ctx)
     # a bare renderer draws the app's empty frame; the
     # tool's own wiring is today's frame (render.render_offscreen's)
-    renderer.wiring = wired_wiring(Wiring())
+    renderer.wiring = wired_wiring(OldWiring())
     for i in shapes:
         path = OUT / f"{a.prefix}-{i:02d}-{slug(G.SHAPES[i].name)}.png"
         # red on black quantizes to a small palette with nothing lost to the eye

@@ -72,7 +72,7 @@ def test_a_section_less_seven_loads_black_and_says_so(tmp_path, graph):
     app = _app_with(tmp_path, "bare", doc)
     gs = app.loaded_patch.graph
     assert loadable.NO_GRAPH_SAID in app.loaded_patch.notes
-    assert gs.wiring.wired and gs.wiring.wires == ()
+    assert gs.wiring.wires == ()
     g = _build(app)
     assert all(isinstance(n, G.Output) for n in g.nodes.values()), list(g.nodes)
     assert gs.fx.specs == {}                           # no effect exists
@@ -84,16 +84,15 @@ def test_a_section_less_seven_loads_black_and_says_so(tmp_path, graph):
 
 def test_the_renderer_and_the_canvas_draw_nothing_unasked():
     """`Renderer.wiring`'s own is the empty frame (`EMPTY`); `build_graph`
-    builds nothing for None and refuses an unwired `Wiring` (an old
-    loadable patch's words: the migration wires it, `wired_wiring`); a GRAPH edit
-    with nothing landed starts from the empty frame."""
+    builds nothing for None; an old loadable patch's words are wired by the
+    migration (`wired_wiring`); a GRAPH edit with nothing landed starts
+    from the empty frame."""
     g = G.build_graph(_views(1), None)
     assert all(isinstance(n, G.Output) for n in g.nodes.values())
-    with pytest.raises(ValueError, match="unwired Wiring"):
-        G.build_graph(_views(1), G.Wiring())
-    assert not hasattr(G, "wired")
-    w = M.wired_wiring(G.Wiring())
-    assert w.wired and sorted((x.src, x.dst) for x in w.wires) == sorted(TODAY)
+    assert G.Wiring() == G.EMPTY
+    w = M.wired_wiring(O.OldWiring())
+    assert isinstance(w, G.Wiring)
+    assert sorted((x.src, x.dst) for x in w.wires) == sorted(TODAY)
     assert graphview._frame_doc(None) == G.read_graph({"frame": "wired"}).to_json()
     assert graphview.frame_of(None).wires == ()
 
@@ -195,7 +194,7 @@ def test_an_old_section_less_loadable_migrates_to_todays_frame():
     assert out["schema"] == M.WIRED_SCHEMA and notes == []
     assert sorted(_pairs(out["graph"])) == sorted(TODAY)
     spec = G.read_graph(out["graph"])
-    assert spec.wired and spec.notes == ()
+    assert spec.notes == ()
 
 
 def test_a_seven_frame_reads_no_placement():

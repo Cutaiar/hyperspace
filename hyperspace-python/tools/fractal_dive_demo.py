@@ -36,10 +36,10 @@ if str(ROOT) not in sys.path:
 
 from hyperspace import fractal
 from hyperspace.geometry import shape_index
-from hyperspace.graph import Wiring
 from hyperspace.render import Renderer
 from hyperspace.view import SHAPE, ShapeState, ViewState
 from tools.migration.graphmigrate import wired_wiring
+from tools.migration.oldsection import OldWiring
 
 FPS = 30
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
@@ -93,7 +93,7 @@ def main() -> None:
     w, h = (int(v) for v in args.size.split("x"))
     ctx = moderngl.create_context(standalone=True)
     r = Renderer(ctx)
-    r.wiring = wired_wiring(Wiring())
+    r.wiring = wired_wiring(OldWiring())
     fbo = ctx.framebuffer(color_attachments=[ctx.texture((w, h), 3)])
     try:
         font = ImageFont.truetype(FONT, 18)

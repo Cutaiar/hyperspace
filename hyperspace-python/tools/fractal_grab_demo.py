@@ -39,10 +39,10 @@ if str(ROOT) not in sys.path:
 
 from hyperspace import app, fractal, geometry, poi, shapeframe
 from hyperspace import world as W
-from hyperspace.graph import Wiring
 from hyperspace.render import Renderer
 from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 from tools.migration.graphmigrate import wired_wiring
+from tools.migration.oldsection import OldWiring
 
 FPS = 30
 LABEL = 28
@@ -94,7 +94,7 @@ def px(h, x_top, w, hh):
 def run(out: Path, w: int, hh: int, seconds: float) -> None:
     ctx = moderngl.create_context(standalone=True)
     r = Renderer(ctx)
-    r.wiring = wired_wiring(Wiring())
+    r.wiring = wired_wiring(OldWiring())
     fbo = ctx.framebuffer(color_attachments=[ctx.texture((w, hh), 3)],
                           depth_attachment=ctx.depth_renderbuffer((w, hh)))
     font, bold = ImageFont.truetype(FONT, 15), ImageFont.truetype(BOLD, 17)

@@ -70,7 +70,7 @@ def wire_end(dst: Any) -> str | None:
 
 def wired_kind(name: str | None) -> str | None:
     """The kind of node `name` is in a wired frame, None for no name."""
-    return G.wire_node_kind(name, wired=True) if name is not None else None
+    return G.wire_node_kind(name) if name is not None else None
 
 
 def section_effects(section: Any) -> set[str]:

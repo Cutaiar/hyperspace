@@ -123,3 +123,19 @@ def test_the_output_and_graph_words_say_what_the_wires_draw():
     wired_out = _wiring(*FACTORY_FRAME, ("channel.a", "output.2.image"))
     assert output_shows(S(), True, True, 1.0, wired_out, 2) == ("channel a by a wire", "")
     assert output_shows(S(), True, True, 1.0, wired_out, 1)[0] == "scene + hands over the effects"
+
+
+def test_the_graph_line_says_the_wired_frame():
+    """`graph_words`: the hands drawn as lines, how a layer is laid on, the
+    files with several effects, then each wire in words, or why it builds nothing."""
+    spec = G.read_graph(wired(("shape.1", "scene.geometry"), ("scene", "acid.1.image"),
+                              ("acid.1", "output.all.image"),
+                              ("hands.1.layer", "output.2.hands"),
+                              nodes=[{"kind": "hands", "draw": "lines", "laid": "depth"}]))
+    assert not spec.notes, spec.notes
+    assert G.graph_words(spec) == (
+        "graph: hands 1 as lines · laid depth-aware · the scene reads shape 1 · "
+        "acid 1 reads the scene · output all shows acid 1 · hands 1 over output 2")
+    dormant = {"hands.1.layer → output.2.hands": "no output 2 this frame"}
+    assert G.graph_words(spec, dormant).endswith("shows acid 1 · no output 2 this frame")
+    assert G.graph_words(None) == "graph: empty"

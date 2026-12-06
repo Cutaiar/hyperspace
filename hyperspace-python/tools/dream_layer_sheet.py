@@ -52,17 +52,17 @@ def rendered(res: int):
     import moderngl
     from PIL import Image
 
-    from hyperspace.graph import Wiring
     from hyperspace.render import Renderer
     from hyperspace.view import ViewState
     from tools.migration.graphmigrate import wired_wiring
+    from tools.migration.oldsection import OldWiring
 
     ctx = moderngl.create_context(standalone=True)
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H))])
     r = Renderer(ctx)
     # a bare renderer draws the app's empty frame; the tool's own wiring
     # is the live frame (render.render_offscreen's)
-    r.wiring = wired_wiring(Wiring())
+    r.wiring = wired_wiring(OldWiring())
     s = ViewState(nodes={PATTERN: PatternState(mode=2), SHAPE: ShapeState(form=10, faces=True, bright=1.3, speed=3.0)})
     s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     s.yaw, s.pitch = 0.4, 0.25
