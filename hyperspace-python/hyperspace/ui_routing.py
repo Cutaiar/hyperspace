@@ -627,6 +627,77 @@ def settle_sheet(panel, go: bool):
     return on_spawn(dict(choices)) if go else on_cancel()
 
 
+# ---- the removal sheet — deleting devices from the shared list ----
+#
+# `panel.removal_question = (removal, names, on_remove, on_cancel)`: a
+# `graphview.Removal` (the roles to take out of the device list and the rows that
+# go dormant), each role's words, and what Remove and Cancel do. The same modal
+# draws it, at the Replace / Keep prompt's width, and holds the hands' learn.
+
+REMOVAL_TIP = ("The device list is the rig's, shared by every patch and both Macs: the "
+               "devices leave it for all of them, and no patch file is touched")
+DORMANT_TIP = ("A row whose source is gone rests, and stays in the patch; it wakes when "
+               "a device of the same role is listed again")
+
+
+def removal_sheet(panel):
+    """(removal, names) of the removal sheet up now, or None."""
+    q = getattr(panel, "removal_question", None)
+    return None if q is None else (q[0], q[1])
+
+
+def settle_removal(panel, go: bool):
+    """**Remove** (`go`) or **Cancel** (nothing changes). The sheet goes first,
+    so the hands may learn again; returns what the answer returned."""
+    q = getattr(panel, "removal_question", None)
+    if q is None:
+        return None
+    panel.removal_question = None
+    lrn = getattr(panel, "learn", None)
+    if lrn is not None and hasattr(lrn, "hold"):
+        lrn.hold(False)
+    return q[2]() if go else q[3]()
+
+
+def resting_words(n: int) -> str:
+    """"3 routes rest until a device of that role is listed again"; "" for none."""
+    if n <= 0:
+        return ""
+    return (f"{n} route{'' if n == 1 else 's'} will rest until a device of "
+            f"{'that role is' if n == 1 else 'those roles is'} listed again")
+
+
+def _removal_body(panel, removal, names) -> None:
+    """The sheet's body: what leaves the list, the routes that rest, **Remove** /
+    **Cancel**."""
+    ui._micro("remove from the device list")
+    imgui.text_wrapped("Every patch loses:")
+    imgui.indent()
+    for role in removal.roles:
+        imgui.text_wrapped(names.get(role, role))
+    imgui.unindent()
+    if imgui.is_item_hovered():
+        ui.tooltip(REMOVAL_TIP)
+    words = resting_words(removal.dormant)
+    if words:
+        imgui.spacing()
+        imgui.text_colored(ui.WARN, words)
+        if imgui.is_item_hovered():
+            ui.tooltip(DORMANT_TIP)
+    imgui.spacing()
+    if ui.chip("Remove##removal"):
+        settle_removal(panel, True)
+        imgui.close_current_popup()
+    if imgui.is_item_hovered():
+        ui.tooltip(REMOVAL_TIP)
+    imgui.same_line()
+    if ui.chip("Cancel##removal"):
+        settle_removal(panel, False)
+        imgui.close_current_popup()
+    if imgui.is_item_hovered():
+        ui.tooltip("Remove nothing")
+
+
 def conflict_words(c) -> tuple[str, str, str]:
     """A conflict as the sheet says it (`patches.Conflict`): (what is
     contested, the patch's side, the loadable patch's side) — "K1", then
@@ -790,12 +861,14 @@ def modal(panel) -> None:
     sq = getattr(panel, "spawn_question", None)
     lrn = getattr(panel, "learn", None)
     pair = pair_question_up(panel)
+    rq = getattr(panel, "removal_question", None)
     if lrn is not None and hasattr(lrn, "hold"):
-        lrn.hold(sq is not None or pair is not None)
+        lrn.hold(sq is not None or pair is not None or rq is not None)
     q = _question(panel)
     st["modal"] = False                 # did the modal draw this frame (tests read it)
     st["sheet"] = False                 # …and was it the spawn's sheet
-    if q is None and sq is None and pair is None:
+    st["removal"] = False               # …or the removal's
+    if q is None and sq is None and pair is None and rq is None:
         if imgui.is_popup_open(PROMPT):                  # stale: the question went away
             opened, _ = imgui.begin_popup_modal(PROMPT, None, imgui.WindowFlags_.no_title_bar)
             if opened:
@@ -820,6 +893,11 @@ def modal(panel) -> None:
         return
     if pair is not None:
         _pair_body(panel, pair)
+        imgui.end_popup()
+        return
+    if rq is not None:
+        st["removal"] = True
+        _removal_body(panel, rq[0], rq[1])
         imgui.end_popup()
         return
     old, new, _ = q

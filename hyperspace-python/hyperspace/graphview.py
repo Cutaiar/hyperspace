@@ -3516,6 +3516,40 @@ def attach_clusters(view: View, devices, open_ids: Iterable[str] = ()) -> None:
         view.clusters.append(c)
 
 
+@dataclass(frozen=True)
+class Removal:
+    """What deleting a device node takes out of the shared device list:
+    `roles` (an interface first, then the analyzers listening to it, in list
+    order; or the one analyzer) and `dormant`, the rows of the loaded patch
+    that read a removed analyzer's lanes (``lane@<role>:...``) and rest while
+    it is gone."""
+
+    roles: tuple[str, ...]
+    dormant: int
+
+
+def device_removal(devices, nid: str, rows=()) -> Removal | None:
+    """The removal that deleting node `nid` (``device:<role>``) means over the
+    listed `devices` and the patch's `rows` (anything with a `source`): an
+    `audio-in` device takes its analyzers with it (entries whose `source` is
+    its role), an analyzer goes alone. None for any other node or a role the
+    list lacks. Nothing is changed."""
+    listed = list(devices or ())
+    if not nid.startswith("device:"):
+        return None
+    role = nid[len("device:"):]
+    head = next((d for d in listed if getattr(d, "role", None) == role), None)
+    kind = getattr(head, "kind", "")
+    if head is None or kind not in ("audio-in", "analyzer"):
+        return None
+    listening = [a.role for a in listed
+                 if kind == "audio-in" and getattr(a, "kind", "") == "analyzer"
+                 and getattr(a, "source", "") == role]
+    lanes = tuple(f"lane@{r}:" for r in ([role] if kind == "analyzer" else listening))
+    dormant = sum(1 for b in rows if str(getattr(b, "source", "")).startswith(lanes)) if lanes else 0
+    return Removal((role, *listening), dormant)
+
+
 def _outlets(view: View, c: VCluster) -> None:
     """Folded cluster `c`'s outlets: a port on the interface's node for each
     analyzer lane a cable leaves, the cable re-ended there."""
