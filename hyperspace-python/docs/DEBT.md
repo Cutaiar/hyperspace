@@ -62,13 +62,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** the show keeps each analyzer's band patch by its id (the install's `modules`, keyed `band.<id>`, read back as the landed reference, as a shared meta group's module is).
 - **Cost while it stays:** a reset after a relaunch lands the default strip on a band tuned from a patch; reload asks for the patch to be picked again.
 
-### analyzer-spectrogram
-
-- **Where:** `hyperspace/ui_analyzers.py:body`
-- **What it does now:** an analyzer's pane draws its meters, its drive, dynamics and trim and one band's strip, but not the live spectrogram with the bands over it that DECISIONS (Audio) asks for; the band editor that drew it served the analyzer the engine ran itself and went with it.
-- **The proper fix:** the spectrogram editor drawn for any analyzer: its history kept while its pane shows it (`Analyzer.show_history`), the bands' edges dragged through `band.<id>.<i>.f` / `.q`, a click selecting through `Control.sel`.
-- **Cost while it stays:** a band's centre and Q are set by their sliders only, with no picture of the spectrum to place them against.
-
 ### undo-tag-unused
 
 - **Where:** `hyperspace/undo.py:Undo.__init__` (`tag`, `tagged`; `State.tag`, `_differs`, `_restore`)
