@@ -309,6 +309,8 @@ def test_an_older_install_lifts_to_today_even_with_nothing_else_to_change(tmp_pa
     steps = leftovers.install_steps(tmp_path / "lib", tmp_path / "machine")
     assert leftovers.apply(steps) == []
     assert json.loads(trashed.read_text())["schema"] == "hyperspace.install/2"
+    kept = tmp_path / "machine" / leftovers.TRASH_BACKUP / "installs" / trashed.name
+    assert json.loads(kept.read_text()) == doc                     # its old bytes kept
     assert leftovers.install_steps(tmp_path / "lib", tmp_path / "machine") == []
 
 

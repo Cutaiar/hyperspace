@@ -798,9 +798,11 @@ class Install:
     MARK_WAITING = 12        # the values waiting for an analyzer not listed yet
 
     def remark(self, mark: tuple) -> None:
-        """Put back what `mark()` returned: the show's own fields, nothing
-        else — no file is read or written, no value lands (undo.py does
-        that), and `active` is the caller's to recompute (`Marks.put`)."""
+        """Put back what `mark()` returned: the show's own fields — no file is
+        read or written, and `active` is the caller's to recompute
+        (`Marks.put`). The meta values land through undo.py, but for the
+        values that were waiting for an analyzer: those listed since land
+        here, the rest wait again (`Library.restore`)."""
         (self.name, self.note, self.path, self._stem,
          session, modules, bank, self.startup, saved) = mark[:self.MARK_LAYOUT]
         if len(mark) > self.MARK_LAYOUT:   # the show's layout, and as on disk
@@ -809,9 +811,10 @@ class Install:
         if len(mark) > self.MARK_PLAYS:    # the playlist a launch starts
             self.plays = mark[self.MARK_PLAYS]
         if len(mark) > self.MARK_WAITING:  # the values waiting for an analyzer
-            waiting = self.waiting()
-            waiting.clear()
-            waiting.update(copy.deepcopy(mark[self.MARK_WAITING]))
+            self.waiting().clear()
+            back = copy.deepcopy(mark[self.MARK_WAITING])
+            if back and self.lib.reg is not None:
+                self.lib.restore(back)     # an analyzer listed since: they land on it
         self.session, self.modules = copy.deepcopy(session), copy.deepcopy(modules)
         self.bank = list(bank)
         self._saved = (list(saved[0]), saved[1])

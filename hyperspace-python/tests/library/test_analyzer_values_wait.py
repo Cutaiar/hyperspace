@@ -92,3 +92,19 @@ def test_undoing_an_install_load_gives_back_its_waiting_values(tmp_path):
     assert r.deck.meta_reg.held == {"band.kick.gain": 3.0}
     r.lib.install.save()
     assert _tuning(r.home, "a")["band.kick.gain"] == 3.0
+
+
+def test_undoing_an_install_load_lands_its_waiting_values_on_an_analyzer_listed_since(tmp_path):
+    r = boot(tmp_path / "home")
+    frames(r, SETTLE)
+    r.lib.restore({"band.kick.gain": 3.0})
+    r.lib.install.save("a")
+    r.meta_undo.clear()
+    r.lib.install.new()
+    frames(r, SETTLE)
+    r.audio.add_analyzer("kick", "audio")
+    assert r.reg["band.kick.gain"].value != 3.0
+    assert r.meta_undo.undo()
+    assert r.reg["band.kick.gain"].value == 3.0 and r.deck.meta_reg.held == {}
+    r.lib.install.save()
+    assert _tuning(r.home, "a")["band.kick.gain"] == 3.0
