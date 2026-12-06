@@ -804,8 +804,12 @@ def switch(panel, k, pid: str, rect, label: str | None = None) -> bool:
     imgui.set_cursor_screen_pos(imgui.ImVec2(x, y))
     word_hit = imgui.invisible_button(f"##words.{pid}", imgui.ImVec2(max(w - sw - T.SPACE[2], 1), h))
     panel._ctx_label(a)
+    # the switch's target is the rest of the row, not the kit's own: that one reaches
+    # 11 px past the switch, so past the row's end, and a window scrolls as far as its
+    # widest item
     clicked, _on = _m("interact").switch(k, pid, x + w - sw, y + (h - sh) / 2, bool(p.base),
-                                          disabled=_dim(panel))
+                                          disabled=_dim(panel),
+                                          row=(x + w - sw - T.SPACE[2], y, sw + T.SPACE[2], h))
     panel._tip(a)
     panel._ctx(a)
     panel._learn_frame(a)
@@ -999,6 +1003,16 @@ def form(panel, k, spec, draw_cell, **gaps) -> None:
 # and every section that calls them is on the kit without its layout being
 # touched.
 
+def _check_words(words: str, fh: float) -> str:
+    """A check's `words`, cut with an ellipsis (`ui.fit_text`) to the room
+    left on its line after its box, `fh` wide: a check never passes the
+    region's right edge."""
+    if not words:
+        return words
+    room = imgui.get_content_region_avail().x - fh - imgui.get_style().item_inner_spacing.x
+    return ui.fit_text(words, room)
+
+
 def inline_check(panel, pid: str, label: str | None = None) -> bool:
     """`Panel._check` on the kit: the kit's small Switch centred in the box
     a stock checkbox has, its words after it, the whole of it `ui.check_w`
@@ -1016,8 +1030,8 @@ def inline_check(panel, pid: str, label: str | None = None) -> bool:
     a = panel.reg[pid]
     p = panel._real(a)
     on = bool(p.base)
-    words = (a.label if label is None else label).split("##")[0]
     fh = imgui.get_frame_height()
+    words = _check_words((a.label if label is None else label).split("##")[0], fh)
     w = ui.check_w(words)
     x, y, _, _ = ui_kit.block(fh)
     sw, sh, _ = _m("tokens").SWITCH_SIZES["sm"]
@@ -1261,8 +1275,8 @@ def check(label: str, value: bool) -> tuple[bool, bool]:
     Disabled (`begin_disabled`) it dims and takes no click, as imgui's."""
     k = ui_kit.begin(None)
     D = _m("draw")
-    words = label.split("##")[0]
     fh = imgui.get_frame_height()
+    words = _check_words(label.split("##")[0], fh)
     w = ui.check_w(words)
     p = imgui.get_cursor_screen_pos()
     x, y = p.x, p.y
