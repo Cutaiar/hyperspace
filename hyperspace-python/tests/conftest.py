@@ -315,22 +315,20 @@ def _renderers_draw_todays_frame(request, monkeypatch):
     """The app's `Renderer` starts on the empty frame
     (`graph.EMPTY`, black) until a loadable patch's graph lands. The tests' bare
     renderers draw a scene to look at, so here — the tests' word, never the
-    app's — a new one is handed today's frame as the one-way migration
-    writes it for a section-less old loadable patch (`graphmigrate.wired_wiring(
-    Wiring())`). A test marked `empty_frame` gets the app's own."""
+    app's — a new one is handed the factory look (`frame_runs.run()`: the
+    shape in the scene, the hands' layer over it, no effect). A test marked
+    `empty_frame` gets the app's own."""
     if request.node.get_closest_marker("empty_frame") is not None:
         return
+    import frame_runs
+
     from hyperspace import render
-    from hyperspace.graph import Wiring
-    from tools.migration.graphmigrate import wired_wiring
 
     init = render.Renderer.__init__
 
     def today(self, *a, **k):
         init(self, *a, **k)
-        # the dream is an effect a graph wires, never a state a renderer is
-        # made with: this is the plain frame, with no look-back or dream
-        self.wiring = wired_wiring(Wiring())
+        self.wiring = frame_runs.run()
 
     monkeypatch.setattr(render.Renderer, "__init__", today)
 

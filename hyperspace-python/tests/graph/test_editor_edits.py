@@ -11,8 +11,8 @@ from support.loadable import put
 from support.undo import boot as undo_boot
 from support.undo import settle
 
+from hyperspace import framewords, graphview, loadable, undo
 from hyperspace import graph as G
-from hyperspace import graphview, loadable, undo
 from hyperspace.library import LOADABLE
 
 from ._5 import FRAME0, run_of, wires_of
@@ -50,10 +50,11 @@ def test_an_edit_lands_through_the_section_as_one_undo_step_and_a_refusal_change
     # does not have is the one refusal)
     assert edit.unwire("scene", "output.1.image") == graphview.NO_SUCH_WIRE.format(
         wire="scene → output.1.image")
-    # a short-key placement is the wires it stood for once loaded, so
-    # a wire out of the effect is one more wire - the rest as it was
-    put(rig.home, "Placed", graph={"nodes": [{"kind": "effect", "file": "palette",
-                                              "after": "hands"}]})
+    # an effect on no wire: a wire out of it is one more wire - the rest as
+    # it was
+    put(rig.home, "Placed", graph={**framewords.FACTORY_SECTION,
+                                   "nodes": [*framewords.FACTORY_SECTION["nodes"],
+                                             {"kind": "effect", "file": "palette"}]})
     rig.lib.load(LOADABLE, "Placed")
     before = set(rig.loaded_patch.graph.spec.wires)
     assert edit.wire("palette.1", "output.1.hands") is None

@@ -8,12 +8,11 @@ import time
 import numpy as np
 import pytest
 from PIL import Image
-from support.media_render import RED, Still, _draw, _media, _renderer, _rgba
+from support.media_render import RED, Still, _draw, _media, _renderer, _rgba, frame
 
 from hyperspace.media import source, still
 from hyperspace.media.frame import MediaFrame, to_rgba
 from hyperspace.view import SHAPE, ShapeState
-from tools.migration.graphmigrate import wired_wiring
 
 
 def _wait(s):
@@ -97,11 +96,7 @@ class Late(Still):
 
 def _back(r, c: str = "a"):
     """`r` with channel `c` wired under the scene."""
-    from dataclasses import replace
-
-    r.old_wiring = replace(r.old_wiring, backdrop=c, backdrop_history=False)
-    r.wiring = wired_wiring(r.old_wiring, "off")
-    return r
+    return frame(r, backdrop=c)
 
 
 def _empty(**kw):

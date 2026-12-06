@@ -587,7 +587,6 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
     delay taking a picture every 2 frames, a trail of them added on the
     scene), and as the viewport changes size; the next frame reaches the
     window."""
-    from hyperspace.graph import Wiring
 
     if case == "raise":
         win = window(ctx)
@@ -614,7 +613,7 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
     elif case == "cadence":
         win = window(ctx)
         r = Renderer(ctx)
-        with_echoes(r, Wiring())
+        with_echoes(r, frame_runs.section())
         s = _history_view()
         prev = None
         for k in range(3):

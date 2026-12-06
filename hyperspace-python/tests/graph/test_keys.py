@@ -16,7 +16,6 @@ from hyperspace import view
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches, View
 from hyperspace.view import SHAPE, ShapeState, SwitchState
-from tools.migration import oldsection as O
 
 # a hue a frame, at full saturation and value
 HUES = [0.0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6]
@@ -110,8 +109,6 @@ def test_the_section_says_which_nodes_are_keyed():
     assert spec.wiring().keys == ("channel.a", "scene")
     with pytest.raises(G.GraphError, match="keys is not a list"):
         G.read_graph(_section("scene"))
-    old = O.read({"nodes": [], "keys": ["scene"]})       # an unwired section keys nothing
-    assert old.keys == () and old.notes
 
 
 def test_a_keyed_picture_draws_with_its_black_clear(ctx):
