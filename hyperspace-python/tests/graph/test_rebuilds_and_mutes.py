@@ -205,7 +205,7 @@ def test_a_hands_mute_strips_only_the_chain_that_window_alone_reads():
     — keyed (the composite, the layer, both) or not; a composite a delay also
     records (or any reader outside the window's chain) keeps its hands, so
     one window's mute never reaches another's picture."""
-    g = graph([Shows(through=True), Shows(scene=False, through=True)], look="trail",
+    g = graph([Shows(through=True), Shows(picture=False, through=True)], look="trail",
               effects=("fade.1", "trail.1"))
     assert _names(g) == ["pattern.1", "shape.1", "hands.1", "scene", "scene(cover)", "hands.1.layer",
                          "delay.1", "trail.1", "matte.1", "cut.1", "cut.2", "composite.3", "composite.1",
@@ -230,7 +230,7 @@ def test_a_hands_mute_strips_only_the_chain_that_window_alone_reads():
     # is All outputs' still, and a window wired to nothing shows its ground)
     g = graph([Shows(hands=False)])
     assert g.nodes["output.1"].inputs["hands"] is g.nodes["output.1"].inputs["readout"] is None
-    g = graph([Shows(scene=False, hands=False)])
+    g = graph([Shows(picture=False, hands=False)])
     assert g.nodes["output.1"].inputs == {"image": None, "hands": None, "readout": None,
                                           "depth": None}
     # nothing wired at all: the outputs and nothing else

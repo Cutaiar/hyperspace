@@ -48,7 +48,7 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     gone with the picture they were in); `.hands` lays the wired layer
     over (and its guide); an output no wire names is exactly the frame's
     without the wires — the window's mutes, the meta controller's, not the look's."""
-    shows = [Shows(), Shows(through=True), Shows(scene=False), Shows()]
+    shows = [Shows(), Shows(through=True), Shows(picture=False), Shows()]
     plain = graph(shows, effects=RUN)
     section = {"nodes": [{"kind": "effect", "file": "acid", "instance": 2}],
                "wires": _wires(("history", "acid.2.image"), ("acid.2", "output.2.image"),
@@ -73,7 +73,7 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     assert "acid.2" not in g.run
     # the hands of hands 2 over output 2 alone, hands 1 in the scene
     spec = G.read_graph(_fixture("hands-glass-only")["graph"])
-    g = graph([Shows(), Shows(), Shows(scene=False)], spec)
+    g = graph([Shows(), Shows(), Shows(picture=False)], spec)
     assert g.nodes["output.2"].inputs["hands"] is g.nodes["hands.2.layer"]
     assert g.nodes["output.1"].inputs["hands"] is None       # the scene holds hands 1
     assert g.nodes["output.3"].inputs["hands"] is g.nodes["hands.2.layer"]   # its state

@@ -142,7 +142,7 @@ def test_overlay_adds_the_hands_coverage_before_or_after(ctx):
     mask = hand_mask(ctx, _src(), solid=True)
     r = rig(ctx, bg=0.0)
     with_scene, alone, scene_thru, alone_thru = run(ctx, r, wviews(
-        ctx, r, S(), S(picture=False), Thru(), Thru(scene=False), bg=0.0))
+        ctx, r, S(), S(picture=False), Thru(), Thru(picture=False), bg=0.0))
     for img in (with_scene, alone):
         assert img[..., 3][mask].min() == 255
     outside = ~hand_mask(ctx, _src())
@@ -166,7 +166,7 @@ def test_through_with_no_effect_on_is_hands_over(ctx):
     and with no guide there is no readout layer."""
     S = O.Switches
     r = rig(ctx, effects=())
-    a, b, c, d = run(ctx, r, wviews(ctx, r, S(), Thru(), S(picture=False), Thru(scene=False)))
+    a, b, c, d = run(ctx, r, wviews(ctx, r, S(), Thru(), S(picture=False), Thru(picture=False)))
     assert np.array_equal(a, b) and np.array_equal(c, d)
     assert r.stats["readout"] is False
 

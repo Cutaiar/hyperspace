@@ -173,7 +173,7 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     out1 = next(p.id for p in rig.reg if p.id.startswith("output.1."))
     rig.router.table.bindings.append(Binding("key:F9", out1, "toggle"))   # a setter onto it
     g = thru(stacked(("acid.1", "palette.1")), ("acid.1", "palette.1", "fade.1", "trail.1"), Shows(),
-             Shows(scene=False, through=True), look="trail")
+             Shows(picture=False, through=True), look="trail")
     every_file(rig)
     view = build(rig, g)
     names = {n.id for n in view.nodes}

@@ -41,7 +41,7 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     assert "over" in output_shows(S(), True, True, 1.0, T)[0]
     words, why = output_shows(S(picture=False), True, True, 1.0, T)
     assert why == "" and "hands" in words and "scene" not in words
-    words, why = output_shows(S(), True, True, 1.0, wiring(Wiring(), Shows(scene=False,
+    words, why = output_shows(S(), True, True, 1.0, wiring(Wiring(), Shows(picture=False,
                                                                            through=True)))
     assert why == "" and "hands" in words and "through" in words and "scene" not in words
     words, why = output_shows(S(hands=False, dim=0.8), True, True, 0.8, T)

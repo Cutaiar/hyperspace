@@ -83,7 +83,7 @@ def test_the_built_run_is_in_wire_order(ctx, tmp_path):
     spec_doc = {"nodes": [{"kind": "effect", "file": "acid", "instance": 2}],
                "wires": [*wires, {"from": RUN[-1], "to": "fx.image"}]}
     assert O.read(spec_doc).wiring().run == RUN
-    shows = [Shows(through=True), Shows(scene=False, through=True)]
+    shows = [Shows(through=True), Shows(picture=False, through=True)]
     g = graph(shows, spec_doc, effects=tuple(sorted(RUN)))
     assert g.run == RUN
     # (a wiring that says no run has the empty one)

@@ -354,7 +354,7 @@ def test_a_hands_composite_wired_into_an_output_is_laid_as_its_picture(ctx):
     r = rig(ctx, effects=())
     # (output 2's state, the scene and its hands off with the wire into its
     # hands kept, is its wiring; a mute would ignore the wire)
-    r.wiring = wired_wiring(wiring(spec, Shows(), Shows(scene=False, hands=False)))
+    r.wiring = wired_wiring(wiring(spec, Shows(), Shows(picture=False, hands=False)))
     a, b = run(ctx, r, views(ctx, S(), S()), frames=2)
     comp = r._graph.nodes["composite.1"]
     assert r._graph.nodes["output.2"].inputs["hands"] is comp
@@ -372,7 +372,7 @@ def test_a_hands_composite_wired_into_an_output_is_laid_as_its_picture(ctx):
     section = {"wires": _wires(("hands", "output.2.hands"), ("hands", "output.3.hands"))}
     r = rig(ctx, effects=("warp.1",))
     r.wiring = wired_wiring(wired_over(r, section))  # (warp's run with it)
-    vs = views(ctx, *wire_switches(r, S(), Thru(), Thru(scene=False)))
+    vs = views(ctx, *wire_switches(r, S(), Thru(), Thru(picture=False)))
     g = G.build_graph([View(s, (10, 10)) for s in (S(), S(), S())], wired_wiring(r.wiring),
                       effects=("warp.1",))
     o2, o3 = g.nodes["output.2"], g.nodes["output.3"]
