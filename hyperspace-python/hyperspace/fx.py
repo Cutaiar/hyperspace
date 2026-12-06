@@ -205,7 +205,9 @@ class ParamSpec:
     # neither (the panel infers it, `ui_fields.shape_of`). Drawing only: it
     # declares nothing, so it is not in `EffectSpec.signature`
     polarity: str = ""
-    knob: bool = False              # drawn as a rotary knob in the strip (`Widget.KNOB`)
+    # drawn as a rotary knob in the strip (`Widget.KNOB`); read with a default,
+    # since a spec parsed before a reload of this module has no such field
+    knob: bool = False
 
 
 @dataclass(frozen=True)
@@ -275,7 +277,7 @@ class EffectSpec:
         """What the registry declares from this spec — a change means re-declare."""
         return (self.label, self.tip, self.order, self.blend, self.speed, self.mix,
                 tuple((p.key, p.label, p.lo, p.hi, p.default, p.integer, p.log, p.wrap, p.tip,
-                       p.choices, p.amount, p.knob)
+                       p.choices, p.amount, getattr(p, "knob", False))
                       for p in self.params),
                 tuple((c.uniform, c.rate, c.period) for c in getattr(self, "clocks", ())))
 
@@ -1070,12 +1072,12 @@ def declare(r, fx: FxState, names: set[str] | None = None) -> None:
             if p.amount:        # 0 … hi on the zero-safe log taper
                 r.continuous(f"{pre}.{p.key}", f"{lb} {p.label.lower()}", *_key(v, p.key),
                              taper=amount_taper(p.hi), lo=p.lo, hi=p.hi, fmt=fmt_amount,
-                             group=g, tip=p.tip, widget="knob" if p.knob else "slider")
+                             group=g, tip=p.tip, widget="knob" if getattr(p, "knob", False) else "slider")
                 continue
             r.continuous(f"{pre}.{p.key}", f"{lb} {p.label.lower()}", *_key(v, p.key),
                          lo=p.lo, hi=p.hi, log=p.log, wrap=p.wrap, integer=p.integer,
                          fmt=_fmt(p), group=g, tip=p.tip,
-                         widget="knob" if p.knob else "slider")
+                         widget="knob" if getattr(p, "knob", False) else "slider")
 
 
 _key = writes.key

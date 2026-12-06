@@ -567,3 +567,22 @@ def _check_remap_and_combine(ctx):
 ], ids=lambda f: f.__name__.removeprefix("_check_"))
 def test_each_field_library_function_matches_its_numpy_oracle(ctx, check):
     check(ctx)
+
+
+def test_a_spec_parsed_before_the_knob_flag_existed_still_declares_as_sliders(fxdir):
+    """A spec held across a reload of the module keeps its old `ParamSpec`s, which have no
+    `knob`: its signature and its declaration read the flag as off."""
+    import dataclasses
+    st = FxState(fxdir)
+    r = Registry()
+    declare(r, st)
+    st.on_specs = lambda names: declare(r, st, names)
+    write(fxdir, "test", EFFECT)
+    st.poll()
+    spec = st.specs["test.1"]
+    sig = spec.signature()
+    spec.params = [SimpleNamespace(**{f.name: getattr(p, f.name) for f in dataclasses.fields(p)
+                                      if f.name != "knob"}) for p in spec.params]
+    assert spec.signature() == sig
+    declare(r, st, {"test.1"})
+    assert r["test.1.amount"].widget.value == "slider"
