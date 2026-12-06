@@ -424,19 +424,18 @@ def test_an_expanded_node_folds_its_unpatched_ports_into_sections():
     assert graphview.sections(one) == [] and len(graphview.visible(one)) == 2
 
 
-def test_a_slung_wires_riser_runs_outside_its_node_and_takes_a_drop():
-    """A riser leaves the pin on the pin's side of the node, clear of its edge,
-    and ends on the corner pin; a point on it is on the wire for a drop."""
-    out = ui_graph.riser((190.0, 40.0), (180.0, 120.0), 0.0, 200.0)
-    assert out[0] == (190.0, 40.0) and out[-1] == (180.0, 120.0)
-    assert {x for x, _y in out[1:3]} == {200.0 + ui_graph.RISER_OUT}
-    into = ui_graph.riser((10.0, 40.0), (12.0, 120.0), 0.0, 200.0)
-    assert {x for x, _y in into[1:3]} == {-ui_graph.RISER_OUT}
+def test_a_drop_onto_a_wire_the_page_strokes_is_measured_along_its_points():
+    """A wire the page draws itself takes a drop anywhere along its points,
+    not along the curve the widget would have drawn between its pins."""
     view = graphview.View(cables=[graphview.VCable("c", "out:a", "mod:x", kind="route")],
                           pins={"out:a": ("n1", "a"), "mod:x": ("n2", "x")})
-    pins = {"out:a": out[0], "mod:x": (-300.0, 40.0)}
-    on_riser = (200.0 + ui_graph.RISER_OUT, 80.0)
-    assert graphview.cable_near(view, pins, on_riser, curves={"c": out}) is view.cables[0]
+    pins = {"out:a": (190.0, 40.0), "mod:x": (-300.0, 40.0)}
+    track = ui_graph.wire_path(ui_graph.TRACK, pins["out:a"], pins["mod:x"],
+                               [(0.0, 0.0, 200.0, 100.0), (-500.0, 0.0, -300.0, 100.0)])
+    over = min(track, key=lambda at: at[1])
+    assert over[1] < 0.0                                        # it passes over both nodes
+    assert graphview.cable_near(view, pins, over, curves={"c": track}) is view.cables[0]
+    assert graphview.cable_near(view, pins, over) is None
 
 
 def test_a_drop_where_two_wires_share_a_line_chooses_neither():
