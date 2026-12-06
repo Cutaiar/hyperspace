@@ -17,7 +17,6 @@ from hyperspace.fx import FxState
 from hyperspace.outputs import Switches, View
 from hyperspace.view import SHAPE, ShapeState, SwitchState
 from tools.migration import oldsection as O
-from tools.migration.graphmigrate import wired_wiring
 
 # a hue a frame, at full saturation and value
 HUES = [0.0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6]
@@ -131,7 +130,7 @@ def test_a_keyed_picture_draws_with_its_black_clear(ctx):
              ("channel.b", "switch.1.in2"), ("switch.1", "composite.1.over"),
              ("composite.1", "composite.2.over"), ("channel.c", "composite.2.under"),
              ("composite.2", "output.all.image"))
-    r.wiring = wired_wiring(G.read_graph(_section(["channel.a"], wires, nodes)).wiring())
+    r.wiring = G.read_graph(_section(["channel.a"], wires, nodes)).wiring()
     s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
                               "switch.1": SwitchState(2)})
     (pic,) = media_draw(ctx, r, s, size=(96, 64), frames=2)
@@ -154,7 +153,7 @@ def test_a_keyed_picture_draws_with_its_black_clear(ctx):
             wires = (("channel.a", f"{b}.under"), (b, "composite.1.over"),
                      ("channel.c", "composite.1.under"), ("composite.1", "output.all.image"))
             doc = _section(["channel.a"] if keyed else None, wires, nodes)
-            r.wiring = wired_wiring(G.read_graph(doc).wiring())
+            r.wiring = G.read_graph(doc).wiring()
             s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)})
             (pic,) = media_draw(ctx, r, s, size=(96, 64), frames=2)
             pics.append(pic)
@@ -184,7 +183,7 @@ def test_a_keyed_branch_faded_under_a_composite_keeps_its_holes_clear(ctx):
         wires = (("channel.a", "switch.1.in1"), ("switch.1", "composite.2.under"),
                  ("composite.2", "composite.1.over"), ("channel.c", "composite.1.under"),
                  ("composite.1", "output.all.image"))
-        r.wiring = wired_wiring(G.read_graph(_section(["switch.1"], wires, nodes)).wiring())
+        r.wiring = G.read_graph(_section(["switch.1"], wires, nodes)).wiring()
         s = view.ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
                                   "switch.1": SwitchState(1),
                                   "composite.2": view.CompositeState(alpha)})

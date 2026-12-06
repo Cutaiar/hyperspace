@@ -5,6 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from types import SimpleNamespace as NS
 
+import frame_runs
 import numpy as np
 import pytest
 from support.faces_view import faces_view
@@ -64,8 +65,7 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
     f = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
     r = renderer or Renderer(ctx, fx=fx)
     if renderer is None and fx is not None:      # its run, as a load lands it
-        from tools.migration.graphmigrate import wiring_of
-        r.wiring = wiring_of(fx)
+        r.wiring = frame_runs.of_fx(fx)
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = on, alpha
     r.hands_source = src
     s = faces_view(nodes={SHAPE: ShapeState.at(ang=list(VIEW["ang"]), yaw=VIEW["yaw"],

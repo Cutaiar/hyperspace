@@ -12,7 +12,6 @@ from hyperspace import graphview, outputs, params, ui_graph
 from hyperspace.outputs import Switches
 from hyperspace.params import Registry
 from hyperspace.routing import Bindings
-from tools.migration.graphmigrate import wired_wiring
 
 CANVAS = f"render:{G.CANVAS}"
 
@@ -21,7 +20,7 @@ def _view(*pairs, reg=None):
     spec = G.read_graph({"frame": "wired", "nodes": [],
                          "wires": [{"from": a, "to": b} for a, b in pairs]})
     assert not spec.notes, spec.notes
-    g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()))
+    g = G.build_graph(views(Switches()), spec.wiring())
     return graphview.build(Bindings(), reg or Registry(), None, None, g, spec)
 
 

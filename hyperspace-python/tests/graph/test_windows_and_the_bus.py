@@ -126,7 +126,7 @@ def test_a_wired_window_shows_its_picture_and_no_other_window_moves(ctx):
     # where its layer covers; output 1 shows no layer.
     r = gl_rig(ctx, effects=())
     r.ghost_states["hands.2"] = GhostState(on=True)
-    r.wiring = wired_wiring(G.read_graph(_fixture("hands-glass-only")["graph"]).wiring())
+    r.wiring = G.read_graph(_fixture("hands-glass-only")["graph"]).wiring()
     a, b = run(ctx, r, views(ctx, S(), S()), frames=2)
     g2 = r.ghost_of("hands.2")
     assert r._graph.nodes["output.2"].inputs["hands"] is r._graph.nodes["hands.2.layer"]

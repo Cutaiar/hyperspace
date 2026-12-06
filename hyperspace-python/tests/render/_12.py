@@ -3,6 +3,7 @@ for them, one-pass draws, field textures, the faces' frame."""
 
 from __future__ import annotations
 
+import frame_runs
 import numpy as np
 from support.faces_view import faces_view
 from support.field_wire import _views
@@ -11,7 +12,6 @@ from support.graph_faces import _faces, _fbo, _px
 from hyperspace import graph as G
 from hyperspace.fx import FxChain, FxState
 from hyperspace.view import SHAPE, ShapeState, shape_of
-from tools.migration.graphmigrate import wired_wiring
 
 W, H = 64, 48
 FW, FH = 320, 200
@@ -145,20 +145,13 @@ def draw_knob(ctx, name, src, t=0.4, knobs=None, **values) -> np.ndarray:
 
 # ---------------------------------------------------------------- the faces
 
-def faces_run(*names):
-    """The faces' run as the wiring holds it: `pattern -> names... -> shape.faces`."""
-    chain = ["pattern", *names]
-    wires = [G.Wire(a, f"{b}.image") for a, b in zip(chain, names)]
-    return G.Wiring(wires=(*wires, G.Wire(chain[-1], "shape.1.faces")) if names else ())
-
-
 def face_frame(ctx, fx: FxState, frames: int = 3, pattern: int = 2, faces: tuple = ()):
     """The frame drawn on the faces, then the renderer."""
     from hyperspace.render import Renderer
 
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((FW, FH))])
     r = Renderer(ctx, fx=fx)
-    r.wiring = wired_wiring(faces_run(*faces))
+    r.wiring = frame_runs.run(faces=tuple(faces))
     s = faces_view(mode=pattern, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3)})
     shape_of(s).ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     for k in range(frames):

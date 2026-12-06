@@ -9,6 +9,7 @@ import math
 from pathlib import Path
 from types import SimpleNamespace
 
+import frame_runs
 import numpy as np
 import pytest
 from support.faces_view import copies_of, faces_view, pattern_state
@@ -24,7 +25,6 @@ from hyperspace.view import (
     ViewState,
     shape_of,
 )
-from tools.migration.graphmigrate import wired_wiring
 
 from . import _7 as H
 
@@ -708,13 +708,12 @@ def test_zero_instances_still_runs_the_history_and_the_effects(ctx):
     from hyperspace.fx import FxState
     from hyperspace.graph import Wiring
     from hyperspace.render import Renderer
-    from tools.migration.graphmigrate import wiring_of
 
     # a generator on an empty scene: the frame is not black
     fx = FxState()
     fx.values["plasma.1"]["on"] = True
     r = Renderer(ctx, fx=fx)
-    r.wiring = wired_wiring(wiring_of(fx))  # its run, as a load lands it
+    r.wiring = frame_runs.of_fx(fx)  # its run, as a load lands it
     plasma = H._inst_frames(ctx, r, [0, 0])
     assert r.stats["fx_on"] and r.scene_pass_of("scene").face_verts == 0
     assert plasma[..., :3].mean() > 5 and (plasma[..., :3].max(axis=2) > 20).mean() > 0.5

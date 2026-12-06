@@ -234,7 +234,7 @@ def test_a_hands_mute_strips_only_the_chain_that_window_alone_reads():
     assert g.nodes["output.1"].inputs == {"image": None, "hands": None, "readout": None,
                                           "depth": None}
     # nothing wired at all: the outputs and nothing else
-    g = G.build_graph([_view()], wired_wiring(G.read_graph({"frame": "wired"}).wiring()))
+    g = G.build_graph([_view()], G.read_graph({"frame": "wired"}).wiring())
     assert _names(g) == ["output.1"]
 
     d = [{"kind": "composite"}, {"kind": "delay"}]

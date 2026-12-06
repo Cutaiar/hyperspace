@@ -3,6 +3,7 @@ with the hands over an effect, frames on a stand-in window."""
 
 from __future__ import annotations
 
+import frame_runs
 import numpy as np
 import pytest
 from support.faces_view import faces_view
@@ -92,11 +93,10 @@ def dim_renderer(ctx, *, effect=True, with_hands=True, bg_alpha=1.0):
     """A renderer with an effect on and the ghost hands over it."""
     from hyperspace.fx import FxState
     from hyperspace.render import Renderer
-    from tools.migration.graphmigrate import wiring_of
     fx = FxState()
     fx.values["warp.1"]["on"] = effect
     r = Renderer(ctx, fx=fx)
-    r.wiring = wired_wiring(wiring_of(fx))  # its run, as a load lands it
+    r.wiring = frame_runs.of_fx(fx)  # its run, as a load lands it
     r.bg_alpha = bg_alpha
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = with_hands, 1.0
     r.hands_source = hands() if with_hands else None

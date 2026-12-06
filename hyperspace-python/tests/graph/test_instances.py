@@ -51,10 +51,7 @@ def test_a_second_instance_carries_its_own_values_through_load_and_save(tmp_path
     fx.phase["acid.1"] = fx.phase["acid.2"] = 0.0
     fx.advance(0.5)
     assert fx.phase["acid.2"] == 2 * fx.phase["acid.1"] > 0
-    # no order of its own: where it runs is its wires; both on, a load
-    # lands them in the run by their file's @order, then by name
-    from tools.migration.graphmigrate import specs_of, state_values, wiring_for
-    assert wiring_for(state_values(fx), specs_of(fx), wired=False).run == ("acid.1", "acid.2")
+    # no order of its own: where it runs is its wires
     assert "acid.2.order" not in reg
     # a hot edit re-declares the acid file: the second keeps its ids
     declare(reg, fx, {"acid"})
