@@ -20,6 +20,13 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### retired-key-rows-dropped-at-load
+
+- **Where:** `hyperspace/routing.py:seed_factory` (`RETIRED_KEY_ROWS`)
+- **What it does now:** the app drops the number row's old factory plane rows (`key:1`–`key:6` → `shape.1.plane.*`) from a current-schema `bindings.json` as it loads it, in memory, and the next write makes it so on disk with no backup. Every other factory row that moved is lifted by `tools/migrate_library.py`, which keeps a copy of the file first.
+- **The proper fix:** the next `hyperspace.bindings` schema bump moves these rows into `tools/migration/bindings.py:RETIRED_KEY_ROWS` (`remap_old_rows`) and takes `routing.RETIRED_KEY_ROWS` and its loop out of `seed_factory`.
+- **Cost while it stays:** two places drop retired key rows, and an owner who wanted a plane back on its old number key, written exactly as the factory wrote it, loses the row at the next launch (learning it with any other op or value keeps it).
+
 ### group-device-keeps-the-environments
 
 - **Where:** `hyperspace/patches.py:device_plan`, `hyperspace/ui_graph.py:land_devices`
@@ -163,23 +170,9 @@ fix deletes the entry and its pointers.
 ### graph-keeps-old-words
 
 - **Where:** `hyperspace/graph.py`: the unwired `Wiring` (`hands`, `history`, `extra` with `HandsAt.into`, `placed`, `backdrop`, `backdrop_history`, `run`, `HISTORY_OF`, `HANDS_IN`), `EffectAt.after` / `into`, the old wire table (`wire_node_kind` without `wired`, `WIRE_MAKES`, `WIRE_TAKES`, `media.<c>`, `history`, `ghost`, `echo.<k>`), and the words said over an old `Wiring` (`placement_words`, `output_placement_words`, `graph_words`, `wire_words`, `layer_words`, `hands_words`); their readers outside it (`ui_fx.py`, `ui_media.py`, `ui.py`, `graphview.unreached`'s unwired branch, `graphview`'s look-back wire order)
-- **What it does now:** `read_graph` reads only a wired frame and every `GraphSpec` it returns is one, so none of these is reached from a loaded file. They stay because the tests say their pictures as an old `Wiring` and have the tool wire it (`tests-build-wirings-from-old-words`), and the tool's reader (`tools/migration/oldsection.py`) builds that `Wiring` and checks an old wire against the old table. The old table's composite, switch, delay and resize read today's numbered names (`switch.1`): the migration names every id-rule node by today's rule before any older step reads the section (`idrule.loadable`).
-- **The proper fix:** once the tests build wired frames in current words, move the unwired `Wiring` fields, the placements and the old wire table into `tools/migration/oldsection.py`, and delete the old-`Wiring` words and the unwired branches of their readers.
+- **What it does now:** `read_graph` reads only a wired frame and every `GraphSpec` it returns is one, so none of these is reached from a loaded file. They stay because the tool's reader (`tools/migration/oldsection.py`) builds that `Wiring` and checks an old wire against the old table. The old table's composite, switch, delay and resize read today's numbered names (`switch.1`): the migration names every id-rule node by today's rule before any older step reads the section (`idrule.loadable`).
+- **The proper fix:** move the unwired `Wiring` fields, the placements and the old wire table into `tools/migration/oldsection.py` (with the migration's own tests that build an old `Wiring`), and delete the old-`Wiring` words and the unwired branches of their readers (`ui.py`'s OUTPUT words, `graphview`). No test outside the migration's own reads them (`tests/contracts/test_tests_speak_current_words.py`).
 - **Cost while it stays:** `Wiring` and `EffectAt` carry fields a live frame never sets, and a reader of `graph.py` meets two vocabularies for one frame.
-
-### tests-build-wirings-from-old-words
-
-- **Where:** the test files that import `tools.migration` outside the migration's own tests (`tests/library/*_lifted.py`, `test_old_file_migration`, `test_schemas_and_ladder`, `test_schema_seven`, `test_migrate_free_run`, `test_migration_boundary`, `test_old_files_refused`): above all `tests/wiredframe.py` (the retired switch states laid over a wiring: `Shows`, `output_wires`, `section`), `tests/support/outputs.py` (`rig` keeps the old words' run for `keep_run` and `with_echoes`; `wired` lands an old section over the rig's effects), and the graph, render and media tests that hand an old `Wiring` or an unwired section to `graphmigrate.wired_wiring` or `oldsection.read`
-- **What it does now:** a render or graph test that wants a run of effects builds its wired frame in today's words (`tests/frame_runs.py`: `run`, `of_fx`). The others still say their picture as an old `Wiring` (placements, a history, a backdrop, the retired switch states) or an unwired section and have the tool's migration wire it, so those tests run the migration code although they test the renderer.
-- **The proper fix:** build each remaining test's wired frame in current words (`tests/frame_runs.py`, `tests/built.py`'s builders, or a section literal), and keep the migration code to the migration tests.
-- **Cost while it stays:** a change to the migration moves render tests that have nothing to do with it, and the render suite cannot run without `tools/migration/`.
-
-### old-schema-test-inputs
-
-- **Where:** `tests/support/loadable.put` and `tests/lifted.py`, which lift a document given an older schema (or an unwired `graph`) through `tools/migration/` before writing it
-- **What it does now:** the tests that write a user's file through `put` with `schema=` (or an unwired section) get it as the tool lifts it, so a load test stands on the migration rather than on a document in today's form.
-- **The proper fix:** each such test writes today's document (`tests/built.py`), and a test of the lift itself moves to the migration's own tests.
-- **Cost while it stays:** a test's input is the lift of an old document rather than the two or three keys it is about.
 
 ### bodymask-first-eye-first-copy
 

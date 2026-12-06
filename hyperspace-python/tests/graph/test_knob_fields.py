@@ -16,7 +16,6 @@ from hyperspace import fx
 from hyperspace import graph as G
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches
-from tools.migration.graphmigrate import wired_wiring
 
 DISTORT = Path(__file__).resolve().parents[2] / "loadable" / "distort"
 SAVED = sorted(p for p in DISTORT.glob("*.json")
@@ -79,7 +78,7 @@ def test_graph_draws_a_knobs_field_port_once_wired():
 
     def ports(section):
         spec = _spec(section)
-        g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()), effects=("line.1", "wave.1"))
+        g = G.build_graph(views(Switches()), spec.wiring(), effects=("line.1", "wave.1"))
         view = graphview.build(Bindings(), Registry(), None, None, g, spec)
         return {p.id for n in view.nodes for p in n.ports}
     plain = ports(_wired(("scene", "wave.1.image"), ("wave.1", "output.all.image")))
@@ -95,7 +94,7 @@ def test_a_slot_inherits_its_effects_field_only_when_unfed_and_never_through_a_l
         section = _section(wires, nodes)
         spec = G.read_graph(section, effects=set(FxState().specs))
         assert not spec.notes, spec.notes
-        return G.build_graph(views(Switches()), wired_wiring(spec.wiring()),
+        return G.build_graph(views(Switches()), spec.wiring(),
                              effects=tuple(sorted({f"{n['file']}.1" for n in nodes})))
 
     def slot(g):

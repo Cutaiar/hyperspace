@@ -202,7 +202,7 @@ and says so on the head ("laid out 36 nodes, every one collapsed ·
 tidy"). **T** does it too (`KEY`, `tidy_pressed`: no row in
 `routing.keymap`, the key left the overlay for it, and a
 row the owner learns onto T takes it back). The tidy does not move the
-canvas: the zoom and the place you are looking at stay as they are. **0**
+canvas: the zoom and the place you are looking at stay as they are. **`**
 is what frames every node in what the pane leaves of the canvas (`FIT_KEY`,
 `ask_fit`, as the canvas's open and every load do). **A** opens the add
 menu where the pointer is (`ADD_KEY`, `add_pressed`), the same picker the
@@ -343,7 +343,7 @@ TEMPO_GAP = 12.0         # px between the head's rows and the clock's block (`_h
 BELOW_H = 240.0          # the selection's height below the canvas
 TIMES = 120              # draws the SYSTEM line's median is over
 KEY = "T"                # tidies: no row in `routing.keymap` (a test holds it so)
-FIT_KEY = "0"            # …and fits: every node in view, as a load does. No row either
+FIT_KEY = "GRAVE_ACCENT"  # ` …and fits: every node in view, as a load does. No row either
 ADD_KEY = "A"            # …and opens the add menu where the pointer is. No row either
 TIDY_CHIP = "Turbo Tidy##graph"     # the flow layout's tidy chip
 TIDY_TIP = ("Collapse every node, forget every position on the canvas and lay them all "
@@ -1569,11 +1569,11 @@ def _copy_paste(panel, st: dict, view: graphview.View) -> None:
 
 def _tidy_key(panel, st: dict) -> None:
     """T asks for the tidy the head's chip asks for (`_place` does it next
-    frame); 0 asks for the fit a load asks for (`ask_fit`: every node in
+    frame); ` asks for the fit a load asks for (`ask_fit`: every node in
     view, in what the pane leaves of the canvas)."""
     if tidy_pressed(panel):
         st["tidy"] = True
-    if _bare(imgui.Key._0, panel, FIT_KEY):
+    if _bare(imgui.Key.grave_accent, panel, FIT_KEY):
         ask_fit(st)
 
 

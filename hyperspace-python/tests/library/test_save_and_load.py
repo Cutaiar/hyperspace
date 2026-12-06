@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 from types import SimpleNamespace as NS
 
+import frame_runs
 import pytest
 from imgui_bundle import imgui  # noqa: F401
 from support.loadable import boot as boot_loadable
@@ -17,8 +18,6 @@ from support.undo import boot
 from hyperspace import apc40, devices, gamepad, loadable, nodemode, ui_desk, undo
 from hyperspace import graph as G
 from hyperspace.routing import Binding
-from tools.migration import graphmigrate
-from tools.migration import oldsection as O
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "desk-faders"
 FADER = apc40.CC_FADER
@@ -29,16 +28,20 @@ TARGETS = ("shape.1.points_alpha", "shape.1.lines_alpha", "pattern.1.mix", "patt
 # fixture's S8 rides another plain knob)
 SHIFT_TARGETS = (*(f"band.{i}.post" for i in range(6)), "master.dyn", "master.trim")
 
-RESIZE_OLD = {"nodes": [{"kind": "resize", "instance": 2}],
-              "wires": [{"from": "frame", "to": "fx.image"},
-                        {"from": "media.a", "to": "resize.2.image"}]}
+RESIZE_2 = {"kind": "resize", "instance": 2}
+
+
+def _resize_section():
+    """The factory frame, as saved, with channel a into `resize.2`, which
+    nothing reads."""
+    return frame_runs.as_saved(frame_runs.over(frame_runs.section(),
+                                               ("channel.a", "resize.2.image"), nodes=[RESIZE_2]))
+
 
 @pytest.fixture()
 def loaded(tmp_path):
     return boot_loadable(tmp_path)
 
-def _resize_section(section=RESIZE_OLD):
-    return graphmigrate.wired_section(graphmigrate.renamed(section), O.read(section))
 
 def test_a_saved_patch_loads_back_as_the_same_look_and_clean(loaded):
     rig = loaded
@@ -63,8 +66,7 @@ def test_a_saved_patch_loads_back_as_the_same_look_and_clean(loaded):
     # (but a fractal's settings, which are its `fractal` key's)
     snap = {k: v for k, v in snap.items() if k not in loadable.FRACTAL_PIDS}
     assert doc["values"] == snap
-    from tools.migration.graphmigrate import retired
-    assert not [k for k in doc["values"] if retired(k)]
+    assert not [k for k in doc["values"] if k not in rig.reg]
     rig.reg["shape.1.scale"].set(1.0)
     rig.lib.install.load_slot(0)                            # something else in between
     rig.loaded_patch.load("Round Trip")

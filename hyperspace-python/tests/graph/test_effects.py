@@ -12,21 +12,17 @@ from support.graph_faces import Still, _faces, _fbo, _media, _renderer, _rgba
 from support.graph_wired import wired
 from support.graphview import views as plain_views
 from support.outputs import H, W, fbo, rig, run, views, wviews
-from support.outputs import wired as wired_of
 from wiredframe import Thru
 
 from hyperspace import graph as G
 from hyperspace.outputs import Switches, View
 from hyperspace.view import SHAPE, ShapeState
-from tools.migration import graphmigrate as M
-from tools.migration import oldsection as O
-from tools.migration.graphmigrate import wired_wiring
 
-from ._2 import _count, _effects, _end, section
+from ._2 import _count, _effects, _end
 
 S = Switches
 RED, BLUE = (255, 0, 0), (0, 0, 255)
-MISSING_RUN = (("frame", "foo.1.image"), ("foo.1", "acid.1.image"), ("acid.1", "fx.image"))
+ALL = "output.all.image"
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -63,10 +59,7 @@ def test_an_off_effect_reads_through_and_runs_no_pass(ctx):
         names = sorted((n for n, s in st.specs.items()
                         if s.makes != "field" and "image" in G.effect_ports(n)[1]),
                        key=lambda n: (st.specs[n].order, n))
-        chain = ["frame", *names]
-        r.wiring = wired_wiring(wired_of(r, {"wires": [{"from": a, "to": f"{b}.image"}
-                                       for a, b in zip(chain, names)]
-                             + [{"from": names[-1], "to": "fx.image"}]}))
+        r.wiring = frame_runs.run(*names)
         return r
 
     r = every_one_wired(rig(ctx, effects=()))
@@ -76,7 +69,7 @@ def test_an_off_effect_reads_through_and_runs_no_pass(ctx):
     assert r.fx._tex == []                                # no texture taken
     assert len(_effects(r._graph, _end(r._graph))) >= 12
     bare = rig(ctx, effects=())
-    bare._graph_for = lambda vs: G.build_graph(vs, wired_wiring(G.Wiring()))   # no effect nodes
+    bare._graph_for = lambda vs: G.build_graph(vs, frame_runs.run())   # no effect nodes
     want = run(ctx, bare, views(ctx, S()), frames=3)[0]
     assert not _effects(bare._graph_for(views(ctx, S())), "shown(scene)")
     assert np.array_equal(got, want)
@@ -224,9 +217,9 @@ def test_an_effect_whose_file_is_missing_reads_through_and_comes_back(ctx, tmp_p
     picks it up, the graph is built again with no acid node (the run reads
     through it: the picture is the run without acid), a dormant note names
     it, nothing raises and the wires stay; put back, the node is back.
-    `frame → foo → acid → fx.image` with no `foo` on this machine is no
-    refused run: the section's run keeps foo (no note), and the renderer
-    draws `frame → acid → fx.image`, foo dormant and named."""
+    `scene → foo → acid → output.all.image` with no `foo` on this machine is
+    no refused run: the section's run keeps foo (no note), and the renderer
+    draws `scene → acid → output.all.image`, foo dormant and named."""
     from hyperspace.fx import FX_DIR, FxState
     from hyperspace.render import Renderer
 
@@ -236,9 +229,8 @@ def test_an_effect_whose_file_is_missing_reads_through_and_comes_back(ctx, tmp_p
     for n in ("acid.1", "warp.1"):
         st.values[n]["on"] = True
     r = Renderer(ctx, fx=st)
-    spec = O.read(section(("frame", "warp.1.image"), ("warp.1", "acid.1.image"),
-                          ("acid.1", "fx.image")))
-    r.wiring = wired_wiring(spec.wiring())
+    spec = G.read_graph(frame_runs.section("warp.1", "acid.1"))
+    r.wiring = spec.wiring()
     vs = views(ctx, Switches())
     with_acid = run(ctx, r, vs, frames=2)[0]
     end = r._graph.outputs[0].inputs["image"]          # (where `fx` was)
@@ -252,15 +244,14 @@ def test_an_effect_whose_file_is_missing_reads_through_and_comes_back(ctx, tmp_p
     assert [e.effect for e in G._effects_of(g.outputs[0].inputs["image"].inputs["image"])
             ] == ["warp.1"]
     assert g.dormant["acid.1"].endswith("no acid effect in this build")
-    assert spec.wiring().run == ("warp.1", "acid.1") and G.Wire("acid.1", "fx.image") in spec.wires
+    assert G.run_back(spec, ALL) == ("warp.1", "acid.1") and G.Wire("acid.1", ALL) in spec.wires
     assert not np.array_equal(got, with_acid)
     # the run without acid, from a state of its own stepped the same frames
     # (the clocks: two frames, then two more from the same start)
     bare = FxState(folder)
     bare.values["warp.1"]["on"] = True
     plain = Renderer(ctx, fx=bare)
-    plain.wiring = wired_wiring(O.read(section(("frame", "warp.1.image"),
-                                    ("warp.1", "fx.image"))).wiring())
+    plain.wiring = frame_runs.run("warp.1")
     pvs = views(ctx, Switches())
     run(ctx, plain, pvs, frames=2)
     assert np.array_equal(got, run(ctx, plain, pvs, frames=2)[0])
@@ -273,18 +264,18 @@ def test_an_effect_whose_file_is_missing_reads_through_and_comes_back(ctx, tmp_p
     assert [e.effect for e in G._effects_of(end.inputs["image"])] == ["warp.1", "acid.1"]
     assert "acid.1" not in r._graph.dormant
 
-    spec = O.read(section(*MISSING_RUN), effects={"acid", "wobble"})
+    spec = G.read_graph(frame_runs.section("foo.1", "acid.1"), effects={"acid", "wobble"})
     assert spec.notes == ()
-    assert G.run_of(spec) == ("foo.1", "acid.1")
-    g = G.build_graph(plain_views(Switches()), wired_wiring(spec.wiring()), effects=("acid.1", "wobble.1"))
+    assert G.run_back(spec, ALL) == ("foo.1", "acid.1")
+    g = G.build_graph(plain_views(Switches()), spec.wiring(), effects=("acid.1", "wobble.1"))
     assert g.run == ("acid.1",)
     assert [e.effect for e in G._effects_of(g.outputs[0].inputs["image"].inputs["image"])
             ] == ["acid.1"]
     assert "no foo effect in this build" in g.dormant["foo.1"]
     # a wire on a missing effect that is no run's stays refused
-    branch = O.read(section(("frame", "fx.image"), ("media.a", "foo.1.image"),
-                              ("foo.1", "output.2.image")), effects={"acid"})
-    assert len(branch.notes) == 2 and all("no foo.1 effect" in n for n in branch.notes)
+    branch = G.read_graph(frame_runs.over(frame_runs.section(), ("channel.a", "foo.1.image"),
+                                          ("foo.1", "output.2.image")), effects={"acid"})
+    assert len(branch.notes) == 2 and all("no foo effect in this build" in n for n in branch.notes)
 
 
 def test_two_instances_of_one_effect_are_two_passes_with_their_own_values(ctx):
@@ -313,7 +304,7 @@ def test_two_instances_of_one_effect_are_two_passes_with_their_own_values(ctx):
     two.wiring = frame_runs.of_fx(fx)  # both in the run
     b = run(ctx, two, views(ctx, S()))[0]
     assert two.stats["chain_runs"] == 1 and not np.array_equal(a, b)
-    assert G.run_back(G.read_graph(M.wired_of(G.Wiring(run=("acid.1", "acid.2")))),
+    assert G.run_back(G.read_graph(frame_runs.section("acid.1", "acid.2")),
                       "output.all.image") == ("acid.1", "acid.2")
     assert {(w.src, w.dst) for w in two.wiring.wires} >= {("acid.1", "acid.2.image")}
     first = dict(fx.values["acid.1"])
@@ -376,7 +367,7 @@ def test_an_effect_branch_read_at_two_sizes_is_made_once_each_and_does_not_leak(
     picture (the frame's size) runs two passes a frame — one per size — and
     neither the effects' pool nor the sized pools grow over 100 frames."""
     size = (160, 120)
-    pairs = [("media.a", "acid.2.image"), ("acid.2", "shape.1.faces"),
+    pairs = [("channel.a", "acid.2.image"), ("acid.2", "shape.1.faces"),
              ("acid.2", "output.2.image")]
     r = _renderer(ctx, _media(a=Still(_rgba(16, 9, RED, right=BLUE))), pairs,
                   [_instance("acid", 2)], {"acid": 2}, {"acid.2": {"on": True, "mix": 1.0}})

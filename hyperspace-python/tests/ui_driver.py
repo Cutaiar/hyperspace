@@ -215,8 +215,8 @@ class Driver:
         yield from self.wait(1)
 
     def enter(self, slider: str, value: float, frames: int = 1) -> Action:
-        """Type a value into a slider: Ctrl+click makes it a text field,
-        Ctrl+A, the number, Enter. The number is the slider's own — a
+        """Type a value into a slider or a knob: Ctrl+click makes it a text
+        field, Ctrl+A, the number, Enter. The number is the slider's own — a
         tapered slider's is its detent, as its readout is not."""
         yield from self.move(slider, frames)
         io, ctrl = imgui.get_io(), self.ctrl
@@ -242,4 +242,29 @@ class Driver:
         yield from self.move(slider)
         yield from self.press(True)
         yield from self.move((x0 + pad + (x1 - x0 - 2 * pad) * frac, y), frames)
+        yield from self.press(False)
+
+    def turn(self, knob: str, dy: float, frames: int = 12, fine: bool = False) -> Action:
+        """Press on a knob and drag `dy` px straight up (down for a negative
+        `dy`) over `frames`, ⇧ held the whole way with `fine` — a knob turns
+        by how far the mouse goes, not where it lands, so this is how one is
+        moved by an amount; `enter` lands an exact value."""
+        yield from self.reveal(knob)
+        x, y = self.centre(knob)
+        io = imgui.get_io()
+        yield from self.move(knob)
+        if fine:
+            io.add_key_event(imgui.Key.mod_shift, True)
+        yield from self.press(True)
+        yield from self.move((x, y - dy), frames)
+        yield from self.press(False)
+        if fine:
+            io.add_key_event(imgui.Key.mod_shift, False)
+        yield
+
+    def double_click(self, to: str | tuple[float, float]) -> Action:
+        """Two clicks inside imgui's double-click time: a knob or a pad back
+        to its detent."""
+        yield from self.click(to)
+        yield from self.press(True)
         yield from self.press(False)

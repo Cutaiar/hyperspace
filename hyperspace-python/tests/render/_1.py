@@ -8,10 +8,9 @@ import numpy as np
 import pytest
 from support.faces_view import faces_view
 from support.ghost import tracker
-from support.outputs import ECHOES, with_echoes
+from support.outputs import ECHOES, wire_view
 
 from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
-from tools.migration.graphmigrate import wired_wiring
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -169,20 +168,10 @@ def aimed(*names, **values):
 
 
 def wire(r, s):
-    """`r`'s wiring as a load lands it for these values: the effects `aimed`
-    for the faces that are on, by order, wired `pattern → … → shape.faces`;
+    """`r` wired for these values (`support.outputs.wire_view`): the effects `aimed`
+    for the faces that are on, by order, wired `pattern.1 → … → shape.1.faces`;
     the view's channel wired into `pattern.1.media`; the others on in the run."""
-    from tools.migration.graphmigrate import specs_of, state_values, wiring_for
-
-    st = r.fx.state
-    values = state_values(st)
-    values.update({f"{n}.target": 1 for n in getattr(st, "aimed", ())})
-    values["view.media"] = int(getattr(s, "media", 0) or 0)
-    words = wiring_for(values, specs_of(st), wired=False)
-    if getattr(r, "echoes", False):
-        with_echoes(r, words)
-    else:
-        r.wiring = wired_wiring(words)
+    wire_view(r, s)
     return r
 
 

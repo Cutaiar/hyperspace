@@ -52,7 +52,7 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     # it reaches nothing, so the canvas draws it faint with "reaches nothing",
     # never idle; a switch is added the same way, its `select` declared; the
     # run is untouched
-    free, e, pushed = free_rig(tmp_path, ("scene", "acid.1.image"), ("acid", ALL))
+    free, e, pushed = free_rig(tmp_path, ("scene", "acid.1.image"), ("acid.1", ALL))
     before = wires_of(free)
     assert ("switch", None, "switch") in graphview.picker(e)
     assert e.add_node("effect", "acid") is None and e.added == "acid.2"

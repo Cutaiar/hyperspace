@@ -271,6 +271,15 @@ class Kind(Enum):
     TEXT = "text"
 
 
+class Widget(Enum):
+    """How the panel draws a CONTINUOUS param where the place it is drawn
+    can take either (`ui_fields.any_param`): a slider field, or a knob.
+    Presentation only — no file stores it, no write reads it."""
+
+    SLIDER = "slider"
+    KNOB = "knob"
+
+
 
 @dataclass(eq=False)
 class Param:
@@ -290,6 +299,7 @@ class Param:
     integer: bool = False       # untapered range that only takes ints
     wrap: bool = False          # a circular range (yaw): stepping wraps
     fmt: Callable[[float], str] = field(repr=False, default=lambda v: f"{v:.2f}")
+    widget: Widget = Widget.SLIDER  # how the panel draws it where it may choose
     # ENUM: a list, or a callable returning one (loadable patch names change on save)
     choices: list[str] | Callable[[], list[str]] = field(default_factory=list)
     # ENUM: which of the choices hold something (a bank slot that names a
@@ -1255,13 +1265,18 @@ class Registry:
 
     def continuous(self, pid, label, get, set, *, taper=None, lo=0.0, hi=1.0, log=False,
                    integer=False, wrap=False, fmt=None, group="", tip="",
-                   persist=True, modulatable=True, alias=False) -> Param:
+                   persist=True, modulatable=True, alias=False,
+                   widget: Widget | str = Widget.SLIDER) -> Param:
+        """A CONTINUOUS param. `widget` is how the panel draws it where the
+        place can take either (`Param.widget`): a slider unless it says knob.
+        It takes the `Widget` or its value (``"knob"``), so a module the
+        import walls keep from `params` (`lfo`) declares one all the same."""
         if fmt is None:
             fmt = (lambda v: f"{int(v)}") if integer else (lambda v: f"{v:.2f}")
         return self.add(Param(
             pid, label, Kind.CONTINUOUS, get, set, group=group, tip=tip, taper=taper,
             lo=lo, hi=hi, log=log, integer=integer, wrap=wrap, fmt=fmt,
-            persist=persist, modulatable=modulatable, alias=alias,
+            persist=persist, modulatable=modulatable, alias=alias, widget=Widget(widget),
         ))
 
     def enum(self, pid, label, get, set, choices, *, group="", tip="",

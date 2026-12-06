@@ -23,6 +23,7 @@ this module's globals, so a reloaded copy would sum nothing.
 
 from __future__ import annotations
 
+import atexit
 import math
 import struct
 import sys
@@ -59,6 +60,9 @@ _frame_at = 0.0          # when a frame last arrived, which is not when it last 
 _live = False
 _callback = None         # the framework holds this by address: it must outlive the call
 _bytes_at = None         # ctypes.string_at, looked up once: the callback runs at 125 Hz
+_lib = None              # the framework, held so `stop` can reach the devices it started
+_started: list[int] = [] # every device `install` registered the callback on
+DRAIN_S = 0.05           # a frame already dispatched when the devices stop: several at 125 Hz
 
 
 @dataclass(frozen=True)
@@ -249,12 +253,38 @@ def _surface(lib, dev, ctypes) -> float:
         return 0.0
 
 
+def stop() -> None:
+    """Stop every device `install` started and take the callback off it.
+
+    The framework calls the callback on a thread of its own, so a device left
+    running at exit calls into a closure the interpreter has already freed, and
+    the process dies of it (SIGSEGV in ``MTAlg_IssueContactFrameCallbacks``).
+    `install` registers this with `atexit`, which runs while the closure still
+    lives. The sleep releases the GIL so a frame dispatched before the stop
+    finishes first. Safe to call twice.
+    """
+    global _live
+    _live = False
+    if _lib is None or not _started:
+        return
+    import ctypes
+
+    for dev in _started:
+        try:
+            _lib.MTUnregisterContactFrameCallback(ctypes.c_void_p(dev), _callback)
+            _lib.MTDeviceStop(ctypes.c_void_p(dev))
+        except Exception:  # noqa: BLE001, S110 — at exit: nothing left to tell
+            pass
+    _started.clear()
+    time.sleep(DRAIN_S)
+
+
 def install(enabled: bool) -> bool:
     """Start listening, once. False where `[trackpad] multitouch` is off, off
     macOS, or where the framework or its devices will not answer — the caller
     needs no branch of its own, since `take` then returns None and `live` is
     False."""
-    global _live, _callback, _bytes_at
+    global _live, _callback, _bytes_at, _lib
     if _live or not enabled or sys.platform != "darwin":
         return _live
     try:
@@ -267,6 +297,8 @@ def install(enabled: bool) -> bool:
         lib.MTRegisterContactFrameCallback.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
         lib.MTDeviceStart.restype = ctypes.c_int
         lib.MTDeviceStart.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.MTUnregisterContactFrameCallback.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        lib.MTDeviceStop.argtypes = [ctypes.c_void_p]
         cf.CFArrayGetCount.restype = ctypes.c_long
         cf.CFArrayGetCount.argtypes = [ctypes.c_void_p]
         cf.CFArrayGetValueAtIndex.restype = ctypes.c_void_p
@@ -298,6 +330,8 @@ def install(enabled: bool) -> bool:
 
         _callback = proto(frame)
         _bytes_at = ctypes.string_at
+        _lib = lib
+        atexit.register(stop)
         _live = True                                    # `_seen` reads this
         reading = 0
         for dev in found:
@@ -305,6 +339,7 @@ def install(enabled: bool) -> bool:
             # and not the pad's. Where one will not say, its own is unscaled
             _aspects[int(dev)] = _surface(lib, dev, ctypes) or SQUARE
             lib.MTRegisterContactFrameCallback(ctypes.c_void_p(dev), _callback)
+            _started.append(int(dev))
             reading += lib.MTDeviceStart(ctypes.c_void_p(dev), 0) == 0
         _live = reading > 0
         shapes = ", ".join(f"{a:.3f}" for a in _aspects.values())

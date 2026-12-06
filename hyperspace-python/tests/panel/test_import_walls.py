@@ -1,5 +1,5 @@
 """What the panel may import and call: the panel never modulates, only the ui modules import
-ui, the two leaf modules import nothing of the package, and the kit's workbench is the app's
+ui, the leaf modules import nothing of the package, and the kit's workbench is the app's
 to never import."""
 
 import ast
@@ -71,8 +71,8 @@ def test_the_panel_never_modulates_and_only_ui_modules_import_ui():
         bad = {m for m in _imports(name, path) if _is_ui(m.split(".")[0])}
         assert not bad, f"{name} imports {sorted(bad)}"
 
-    # ui_diagram and groupwords are leaves: they import nothing of the package
-    for leaf in ("ui_diagram", "groupwords"):
+    # ui_diagram, ui_dial and groupwords are leaves: they import nothing of the package
+    for leaf in ("ui_diagram", "ui_dial", "groupwords"):
         assert not _imports(leaf, mods[leaf]), leaf
 
     # dkit's workbench is never imported by the app

@@ -68,6 +68,7 @@ injectable so the state machine tests headlessly.
 from __future__ import annotations
 
 import sys
+from typing import Any
 
 from .params import Registry
 
@@ -229,7 +230,7 @@ class Output:
 
     def register(self, reg: Registry) -> None:
         g = "output"
-        settings = {"persist": False}
+        settings: dict[str, Any] = {"persist": False}
         # index 0 is "follow window" (monitor −1: the screen holding the
         # window, resolved by _target_monitor); the screens follow
         reg.enum("output.monitor", "Screen", lambda: self.monitor + 1,
@@ -480,7 +481,7 @@ def register_switches(reg: Registry, slots) -> list[str]:
     toggle. Every slot gets them, whether or not a display shows it: a display
     can take an output up while the app runs, and params turning up then would
     move ids and bindings. Returns the ids."""
-    settings = {"persist": False, "modulatable": False}
+    settings: dict[str, Any] = {"persist": False, "modulatable": False}
     several = len(slots) > 1
     ids: list[str] = []
     for sl in slots:

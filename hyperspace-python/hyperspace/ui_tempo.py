@@ -100,11 +100,15 @@ def shown(panel) -> bool:
 
 
 def block(panel) -> None:
-    """The pad and its rail from the cursor, `BLOCK_W` × `BLOCK_H`."""
+    """The pad and its rail from the cursor, `BLOCK_W` × `BLOCK_H`; in a room
+    narrower than that (the side pane at its narrowest) the rail is a row
+    under the pad, as wide as it."""
+    across = imgui.get_content_region_avail().x < BLOCK_W - 0.5
     imgui.begin_group()
     pad(panel)
-    imgui.same_line(0.0, RAIL_GAP)
-    rail(panel)
+    if not across:
+        imgui.same_line(0.0, RAIL_GAP)
+    rail(panel, across)
     imgui.end_group()
 
 
@@ -268,15 +272,19 @@ def rail_chip_h() -> float:
     return (BLOCK_H - 3 * RAIL_STEP_GAP) / 4
 
 
-def rail(panel) -> None:
-    """+, the meter, −, one: stacked down the pad's right, each the pad's quarter."""
+def rail(panel, across: bool = False) -> None:
+    """+, the meter, −, one: stacked down the pad's right, each the pad's
+    quarter; `across`, side by side in a row the pad's width."""
     clock, reg = panel.clock, panel.reg
     pos = imgui.get_cursor_screen_pos()
     h = rail_chip_h()
-    size = imgui.ImVec2(RAIL_W, h)
+    w = (PAD_W - 3 * RAIL_STEP_GAP) / 4 if across else RAIL_W
+    size = imgui.ImVec2(w, h)
     imgui.begin_group()
     for row, what in enumerate(("+", "meter", "−", "one")):
-        imgui.set_cursor_screen_pos(imgui.ImVec2(pos.x, pos.y + row * (h + RAIL_STEP_GAP)))
+        imgui.set_cursor_screen_pos(
+            imgui.ImVec2(pos.x + row * (w + RAIL_STEP_GAP), pos.y) if across
+            else imgui.ImVec2(pos.x, pos.y + row * (h + RAIL_STEP_GAP)))
         if what == "meter":
             _meter_chip(panel, size)
         elif what == "one":

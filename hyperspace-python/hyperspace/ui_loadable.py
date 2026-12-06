@@ -152,7 +152,7 @@ def dirty(panel, group: str, *, polled: bool = False) -> bool:
     return hit[1]
 
 
-def _elide(name: str) -> str:
+def elide(name: str) -> str:
     return name if len(name) <= NAME_MAX else name[: NAME_MAX - 1] + "…"
 
 
@@ -346,7 +346,7 @@ def duplicate_label(panel, now: float | None = None) -> str:
     now = imgui.get_time() if now is None else now
     if said is None or now - said[1] >= SAVED_S:
         return DUPLICATE
-    return f"saved {_elide(said[0].rsplit('/', 1)[-1])}"
+    return f"saved {elide(said[0].rsplit('/', 1)[-1])}"
 
 
 def duplicate(panel) -> str | None:
@@ -586,7 +586,7 @@ def strip(panel, group: str) -> None:
         if imgui.arrow_button("prev", imgui.Dir.left):
             _guard(panel, lib.prev, group)
         imgui.same_line(0, 2)
-    label = _elide(cur) if cur else "—"
+    label = elide(cur) if cur else "—"
     if width < name_w():                # a narrow strip: the name cut to its button
         label = ui.fit_text(label, width - 2 * imgui.get_style().frame_padding.x)
     imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(0, 0, 0, 0))

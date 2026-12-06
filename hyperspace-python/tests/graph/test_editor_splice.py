@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace as NS
 
+import frame_runs
 import pytest
 from support.graph_edit import _section, free_rig
 from support.graphview import views
@@ -110,9 +111,9 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
     # a free effect (`wobble.2`: in the section, no cable in or out) let go on
     # the canvas over the cable `scene -> output.all.image` is inserted into
     # it; one let go over nothing stays where it is
-    put(rig.lib.home, "Free", schema="hyperspace.preset/7", graph=_section(
+    put(rig.lib.home, "Free", graph=frame_runs.as_saved(_section(
         *FRAME0, ("scene", "output.all.image"),
-        nodes=[{"kind": "effect", "file": "wobble", "instance": 2}]))
+        nodes=[{"kind": "effect", "file": "wobble", "instance": 2}])))
     rig.lib.load("loadable", "Free")
     gs = rig.lib.loaded_patch.graph
     rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
@@ -144,8 +145,8 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
     # let go on another picture cable is moved there in one undo step with the
     # lift key; let go on its own cables, or on nothing, it stays where it is
     from hyperspace import undo as undo_mod
-    put(rig.lib.home, "Run", schema="hyperspace.preset/7", graph=_section(
-        ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"), ("wobble.1", "output.all.image")))
+    put(rig.lib.home, "Run", graph=frame_runs.as_saved(_section(
+        ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"), ("wobble.1", "output.all.image"))))
     rig.lib.load("loadable", "Run")
     gs = rig.lib.loaded_patch.graph
     rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from lifted import lifted
 from support.modulator_wiring import make_app
 
 from hyperspace import graph as G
@@ -59,5 +58,5 @@ def _loaded(ctx, tmp_path, slug: str | None = None, doc: dict | None = None):
     if slug is not None:
         app.lib.load("loadable", slug)
     if doc is not None:
-        assert app.loaded_patch.load_doc(lifted(doc)) == []
+        assert app.loaded_patch.load_doc(doc) == []
     return app, r
