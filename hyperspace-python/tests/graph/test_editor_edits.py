@@ -132,8 +132,7 @@ def test_switch_over_the_channels_wires_the_patchs_first_eight_in_one_undo_step(
     assert not any(src == "channel.i" for src, _ in got)
     assert ("switch.1", "pattern.1.media") in got and ("channel.c", "pattern.1.media") not in got
     assert rig.reg["switch.1.select"].value == 3 and len(pushed) == 1
-    assert e.switch_channels("output.1.image") == (
-        "a switch over the channels goes into pattern.1.media")
+    assert e.switch_channels("output.1.image") == graphview.CHANNEL_SWITCH_REFUSAL
 
     # the switch, its nine wires and its `select` are one undo step
     rig, e, _ = free_rig(tmp_path / "undo", ("scene", "output.all.image"),

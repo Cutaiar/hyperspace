@@ -241,7 +241,7 @@ def _count_pictures(r, calls: list) -> None:
 def _unused(r) -> bool:
     """Nothing of the face target is allocated (no picture, no
     texture at FACE_PIC², no faces chain)."""
-    return (r.face_pic.tex is None and r.face_pic.fbo is None and not hasattr(r, "face_fx")
+    return (r.face_pics["shape.1"].tex is None and r.face_pics["shape.1"].fbo is None and not hasattr(r, "face_fx")
             and not getattr(r, "_pools", {}) and r._pic is None)
 
 

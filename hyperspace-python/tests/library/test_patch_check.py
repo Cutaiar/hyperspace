@@ -99,8 +99,6 @@ def test_every_frame_kind_may_be_held_and_every_meta_kind_is_refused(name, words
     # the lists stay honest as a kind is added
     assert set(G.FRAME_KINDS) <= set(patches.MAY_HOLD)
     assert not set(patches.FIXTURE_KINDS) & set(patches.MAY_HOLD)
-    assert set(patches.ONE_PER_FRAME) <= set(patches.MAY_HOLD)
-    assert "dream" not in patches.ONE_PER_FRAME          # (an effect)
     # a group never holds the meta kinds either: one list with graphview
     assert graphview.FIXTURE_KINDS is patches.FIXTURE_KINDS
     spec = G.read_graph({"frame": "wired", "wires": [

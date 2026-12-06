@@ -165,7 +165,7 @@ def test_the_face_target_keeps_an_opaque_grounds_alpha(ctx):
             r = renderer(1.0)
             r.cut_through = cut
             got = _fdraw(ctx, r, _face_view(mode=2, lines=True, face_map=face_map))
-            assert r.face_pic.tex is not None and r.face_error == ""
+            assert r.face_pics["shape.1"].tex is not None and r.face_error == ""
             assert got[..., :3].max() > 40
             assert (got[..., 3] == 255).all(), (face_map, cut)
         ground = round(0.6 * 255)
@@ -281,7 +281,7 @@ def test_every_effect_runs_on_the_face_target(ctx, name):
     the way it can be.)"""
     from hyperspace.render import FACE_PIC
     base, r0 = face_frame(ctx, FxState())
-    assert r0.face_pic.tex is None
+    assert r0.face_pics["shape.1"].tex is None
     st = FxState()
     st.values[name if "." in name else f"{name}.1"].update(on=True)
     if name == "glimmer.1":
@@ -292,11 +292,11 @@ def test_every_effect_runs_on_the_face_target(ctx, name):
     assert ctx.error == "GL_NO_ERROR"
     assert r.face_error == "" and r.fx.errors == {} and r.stats["fx_on"] is False
     pool = r._pools[(FACE_PIC, FACE_PIC)]
-    assert r.face_pic.tex.size == (FACE_PIC, FACE_PIC) and not hasattr(r, "face_fx")
+    assert r.face_pics["shape.1"].tex.size == (FACE_PIC, FACE_PIC) and not hasattr(r, "face_fx")
     # the faces' first texture still holds the seed (one pass: read, never written)
     seed = np.frombuffer(pool[0][0].read(), dtype=np.float16).astype(np.float32)
     seed = np.clip(seed * 255.0, 0, 255).reshape(FACE_PIC, FACE_PIC, 4)
-    pic = np.frombuffer(r.face_pic.tex.read(), dtype=np.uint8).reshape(FACE_PIC, FACE_PIC, 4)
+    pic = np.frombuffer(r.face_pics["shape.1"].tex.read(), dtype=np.uint8).reshape(FACE_PIC, FACE_PIC, 4)
     assert seed[..., 3].max() > 100                          # the pattern is in the seed
     change = np.abs(pic.astype(np.float32) - seed).mean()
     print(f"{name}: picture differs from the seed by {change:.2f} / 255 (mean)")
@@ -316,7 +316,7 @@ def test_per_face_puts_the_picture_at_the_faces_own_uv(ctx):
         direct = _fdraw(ctx, _carded(Renderer(ctx), card), _face_view(card, **kw))
         r = _carded(Renderer(ctx, fx=_shown()), card)
         via = _fdraw(ctx, r, _face_view(card, **kw))
-        assert r.face_pic.tex is not None and r.face_error == ""
+        assert r.face_pics["shape.1"].tex is not None and r.face_error == ""
         diff = np.abs(via - direct)[..., :3]
         assert direct[..., :3].max() > 100
         assert diff.mean() < 0.5 and np.percentile(diff, 99) <= 6, (diff.mean(), diff.max())
@@ -489,12 +489,12 @@ def test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_on
     fx.values["plasma.1"]["on"] = True
     _fdraw(ctx, r, _face_view(mode=2), frames=2)
     assert len(calls) == 2
-    assert r.face_pic.tex.size == (FACE_PIC, FACE_PIC) and r.face_pic.tex.components == 4
+    assert r.face_pics["shape.1"].tex.size == (FACE_PIC, FACE_PIC) and r.face_pics["shape.1"].tex.components == 4
     assert list(r._pools) == [(FACE_PIC, FACE_PIC)] and len(r._pools[(FACE_PIC, FACE_PIC)]) == 2
     assert FACE_PIC == 1024
-    pic = r.face_pic.tex
+    pic = r.face_pics["shape.1"].tex
     _fdraw(ctx, r, _face_view(mode=2), w=200, h=120)      # never resized with the window
-    assert r.face_pic.tex is pic and pic.size == (FACE_PIC, FACE_PIC)
+    assert r.face_pics["shape.1"].tex is pic and pic.size == (FACE_PIC, FACE_PIC)
 
     # draw_shape is the scene pass alone: no face picture, also right after a
     # frame that showed one
@@ -506,7 +506,7 @@ def test_with_nothing_on_the_faces_no_face_pass_runs_and_the_frame_is_the_old_on
     want = _rgba(ctx, fbo, FW, FH)
     r = _carded(Renderer(ctx, fx=_aimed("plasma", "kaleido")), card)
     shown = _fdraw(ctx, r, _face_view(card, mode=2))
-    assert r.face_pic.tex is not None and r._pic is None
+    assert r.face_pics["shape.1"].tex is not None and r._pic is None
     _direct(ctx, r, s, fbo, FW, FH, 2.0)
     got = _rgba(ctx, fbo, FW, FH)
     assert np.array_equal(got, want)
@@ -672,7 +672,7 @@ def test_moving_speed_changes_the_rate_and_never_jumps_the_clock():
     from hyperspace.render import Renderer
 
     r = Renderer.__new__(Renderer)          # the clock needs no GL
-    r._ptime, r._ptime_at = 0.0, None
+    r._ptime = {}
     s = faces_view()
     assert r._pattern_clock(s, 600.0) == 600.0            # the first frame anchors
     assert r._pattern_clock(s, 600.0) == 600.0            # a second pass, same frame

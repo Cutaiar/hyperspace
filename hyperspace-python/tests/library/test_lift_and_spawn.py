@@ -208,16 +208,25 @@ def _small(*nodes: dict, **more) -> dict:
      {"renames": {}, "values": {"camera.1.yaw": 0.5}}, None),
     (lambda: _small({"kind": "scene"}), {"scene"}, {"renames": {"scene": "scene.2"}},
      {"renames": {}}, None),
+    # a shape and a pattern are numbered as any node, their wire and values with them
+    (lambda: _small({"kind": "shape"}, {"kind": "pattern"},
+                    wires=[{"from": "pattern.1", "to": "shape.1.faces"}],
+                    values={"shape.1.bright": 0.5, "pattern.1.mix": 0.25}),
+     {"shape.1", "pattern.1"},
+     {"renames": {"shape.1": "shape.2", "pattern.1": "pattern.2"},
+      "values": {"shape.2.bright": 0.5, "pattern.2.mix": 0.25},
+      "wires": ({"from": "pattern.2", "to": "shape.2.faces"},)},
+     {"renames": {}, "values": {"shape.1.bright": 0.5, "pattern.1.mix": 0.25},
+      "wires": ({"from": "pattern.1", "to": "shape.1.faces"},)}, None),
 ])
 def test_a_spawn_renames_its_nodes_by_the_hosts_rules(make, host, there, alone, also):
-    assert "composite.1" not in patches.ONE_PER_FRAME and "scene" not in patches.ONE_PER_FRAME
     if also:
         also()
     doc = make()
     assert patches.check(doc) == []
     for names, want in ((host, there), (set(), alone)):
         landing = spawn(doc, Host(names=frozenset(names)))
-        assert landing.taken == () and landing.refusal is None
+        assert landing.refusal is None
         assert landing.renames == want["renames"]
         for field in ("values", "keys", "wires"):
             if field in want:
