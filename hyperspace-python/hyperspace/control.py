@@ -22,10 +22,14 @@ values are the show's.
 from __future__ import annotations
 
 import json
+from typing import TYPE_CHECKING
 
 from . import undo
 from .analyzer import band_strip, layout_refusal, stock_values, strip_rows
 from .library import LibraryError
+
+if TYPE_CHECKING:
+    from .params import Registry
 
 BAND_GROUP = "band"
 
@@ -41,7 +45,7 @@ class Control:
     def __init__(self, audio, library=None):
         self.audio = audio
         self.library = library   # the band presets' library; None in the headless tests
-        self.reg = None          # the meta registry; set by params.build_meta
+        self.reg: Registry | None = None   # the meta registry; set by params.build_meta
         self.sel: dict[str, int] = {}          # each analyzer's open band
         self.current: dict[str, str] = {}      # each analyzer's current band preset
         self._landed: dict[str, dict] = {}     # …and the values it landed, by key
@@ -159,7 +163,9 @@ class Control:
     def reload_preset(self, ident: str | None = None) -> None:
         """Load the analyzer's current band preset again, whole; nothing when none is."""
         lst = self._of(ident)
-        cur = None if lst is None else self.current.get(lst.id)
+        if lst is None:
+            return
+        cur = self.current.get(lst.id)
         if cur is not None:
             self.load_preset(cur, lst.id)
 

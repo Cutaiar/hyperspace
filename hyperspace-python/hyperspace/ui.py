@@ -2398,7 +2398,7 @@ class Panel:
         # with a 1 px gap; red zone panes stack above the knee and nominal
         # lines so the bar reads as working range / headroom / peak zone.
         a = lst.chain
-        ctl = self.control.lst is lst and "band.select" in self.reg
+        ctl = self.control.lst is lst and self.reg.get("band.select") is not None
         selb = self.control.selected(lst.id, a.n)
         pin_in = self.__dict__.setdefault("_pins", {}).setdefault((lst.id, 0), [0.0] * N_MAX)
         pin_out = self._pins.setdefault((lst.id, 1), [0.0] * N_MAX)
