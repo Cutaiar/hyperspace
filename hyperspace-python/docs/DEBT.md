@@ -20,6 +20,13 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### retired-key-rows-dropped-at-load
+
+- **Where:** `hyperspace/routing.py:seed_factory` (`RETIRED_KEY_ROWS`)
+- **What it does now:** the app drops the number row's old factory plane rows (`key:1`–`key:6` → `shape.1.plane.*`) from a current-schema `bindings.json` as it loads it, in memory, and the next write makes it so on disk with no backup. Every other factory row that moved is lifted by `tools/migrate_library.py`, which keeps a copy of the file first.
+- **The proper fix:** the next `hyperspace.bindings` schema bump moves these rows into `tools/migration/bindings.py:RETIRED_KEY_ROWS` (`remap_old_rows`) and takes `routing.RETIRED_KEY_ROWS` and its loop out of `seed_factory`.
+- **Cost while it stays:** two places drop retired key rows, and an owner who wanted a plane back on its old number key, written exactly as the factory wrote it, loses the row at the next launch (learning it with any other op or value keeps it).
+
 ### group-device-keeps-the-environments
 
 - **Where:** `hyperspace/patches.py:device_plan`, `hyperspace/ui_graph.py:land_devices`

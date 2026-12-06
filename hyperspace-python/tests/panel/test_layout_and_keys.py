@@ -213,8 +213,8 @@ def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
              and not view.node(nid).idle]
     assert apart(boxes)
 
-    # 0 frames every node, never closer than the start zoom
-    d.run(d.key(imgui.Key._0), d.wait(8))
+    # ` frames every node, never closer than the start zoom
+    d.run(d.key(imgui.Key.grave_accent), d.wait(8))
     assert "fit" not in st
     x0, y0, x1, y1 = st["seen_rect"][0][0], st["seen_rect"][0][1], *st["seen_rect"][1]
     shown = [b for nid, b in seen.items() if nid in set(ids)]
@@ -230,10 +230,10 @@ def test_graphs_keys_fire_only_bare_and_stand_down_for_a_table_row(canvas, monke
     monkeypatch.setattr(ui_graph, "ask_fit", lambda s, instant=False: calls.append("fit"))
 
     def press(*mods):
-        """T then 0, each tapped with `mods` held: what fired."""
+        """T then `, each tapped with `mods` held: what fired."""
         calls.clear()
         d.run(d.key(imgui.Key.t, *mods), d.wait(2))
-        d.run(d.key(imgui.Key._0, *mods), d.wait(2))
+        d.run(d.key(imgui.Key.grave_accent, *mods), d.wait(2))
         return list(calls)
 
     assert press() == ["tidy", "fit"]                                 # bare: both fire
@@ -259,7 +259,7 @@ def test_graphs_keys_fire_only_bare_and_stand_down_for_a_table_row(canvas, monke
             assert press() == [], name
     assert press() == ["tidy", "fit"]
 
-    for key, name in ((imgui.Key.t, "T"), (imgui.Key._0, "0")):       # a row learned onto the key
+    for key, name in ((imgui.Key.t, "T"), (imgui.Key.grave_accent, "GRAVE_ACCENT")):       # a row learned onto the key
         r.router.table.add(Binding(source=f"key:{name}", target="shape.1.points", op="toggle"))
         calls.clear()
         d.run(d.key(key), d.wait(2))

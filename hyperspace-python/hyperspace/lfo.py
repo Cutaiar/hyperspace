@@ -313,17 +313,18 @@ def declare(reg, lfos: LFOs, clock, n: int, lf: LFO) -> None:
     reg.enum(f"{p}.shape", f"{name} shape", *cell(lf, "shape", int), SHAPES, group=GROUP,
              tip="The wave. Random is sample-and-hold: one value per cycle.")
     reg.continuous(f"{p}.rate", f"{name} rate", *cell(lf, "rate", float),
-                   lo=RATE_LO, hi=RATE_HI, log=True, fmt=hz, group=GROUP,
+                   lo=RATE_LO, hi=RATE_HI, log=True, fmt=hz, group=GROUP, widget="knob",
                    tip="Cycles per second while Sync is Hz; a division ignores it.")
     reg.enum(f"{p}.sync", f"{name} sync", *cell(lf, "sync", int), SYNCS, group=GROUP,
              tip="Free-running at the rate, or locked to the clock: a division "
                  "lands on the downbeat and follows the global trigger.")
     reg.continuous(f"{p}.depth", f"{name} depth", *cell(lf, "depth", float),
                    lo=0.0, hi=1.0, fmt=lambda v: f"depth {v:.2f}", group=GROUP,
+                   widget="knob",
                    tip="How far the output swings about its rest of 0.5; 0 is still.")
     reg.continuous(f"{p}.phase", f"{name} phase", *cell(lf, "phase", float),
                    lo=0.0, hi=1.0, wrap=True, fmt=lambda v: f"phase {v:.2f}",
-                   group=GROUP,
+                   group=GROUP, widget="knob",
                    tip="An offset into the cycle, on top of the clock or the "
                        "free-running phase.")
     reg.trigger(f"{p}.reset", f"{name} reset", lambda n=n: lfos.reset(n - 1, clock),

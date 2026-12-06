@@ -110,7 +110,7 @@ def _nav(panel, k, group, cur, listing, is_dirty, meta, x, y, w, h) -> None:
             L._guard(panel, panel.library.prev, group)
     # the name: cut to its button; "—" while nothing is loaded
     nx, ny, nw, nh = seg["name"]
-    label = L._elide(cur) if cur else "—"
+    label = L.elide(cur) if cur else "—"
     imgui.push_font(ui._FONTS["ui"], ui.FONT_BASE)
     label = ui.fit_text(label, nw - 2 * T.SPACE[2])
     imgui.pop_font()

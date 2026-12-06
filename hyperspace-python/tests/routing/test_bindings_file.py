@@ -247,6 +247,25 @@ def test_missing_factory_rows_are_added_only_where_free_and_never_written(tmp_pa
     assert t.for_param("shape.1.plane.ZW").source == over
 
 
+def test_the_number_rows_old_plane_rows_go_at_load_and_the_sections_take_the_keys(tmp_path):
+    old = [Binding(source, target, op) for source, target, op in sorted(routing.RETIRED_KEY_ROWS)]
+    assert [b.source for b in old] == [f"key:{k}" for k in range(1, 7)]
+    mine = Binding("key:7", "shape.1.plane.XY", "toggle")     # a plane row on another key
+    tabs = {f"key:{k}": pid for k, pid, _op in routing.TAB_KEY_ROWS}
+    rows = [b for b in meta_rows() if b.source not in tabs]
+    path = bindings_path(tmp_path)
+    Bindings([*rows, *old, mine], path=path).write()
+    before = path.read_text()
+    t = Bindings.load(path)
+    assert path.read_text() == before
+    got = {b.source: b.target for b in t.of("key") if b.source in tabs}
+    assert got == {**tabs, "key:7": "shape.1.plane.XY"}
+    assert [n for n in t.notes if n.startswith("removed")] == [
+        f"removed {b.source} → {b.target} (the number row shows the side pane's sections)"
+        for b in old]
+    assert "added key:7" not in " ".join(t.notes) and "added key:0 → ui.tab.9" in " ".join(t.notes)
+
+
 def test_a_refused_file_takes_no_learned_row_and_says_so(tmp_path):
     from support.routing import rig as registry_rig
 

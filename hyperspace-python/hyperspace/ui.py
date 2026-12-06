@@ -147,6 +147,11 @@ PAD_DOT_R = 10.0
 KNOB_R = 18.0
 KNOB_COL = 84.0     # the column a knob and its words under it stand in ("z 0.100" fits)
 KNOB_THROW = 200.0
+# a knob's ring stroke; the room round it its marks take (scale ticks, step
+# dots, the detent's notch); the least width of Ctrl+click's text field over it
+KNOB_TRACK = 4.0
+KNOB_MARGIN = 7.0
+KNOB_ENTRY_W = 72.0
 PAD_BG = imgui.ImVec4(1, 1, 1, 0.045)           # the pad's ground, a shade over the panel's
 PALETTE_VEIL = imgui.ImVec4(0, 0, 0, 0.62)      # over the part of a Palette bar the slice leaves out
 PALETTE_INK = imgui.ImVec4(0.05, 0.05, 0.06, 1.0)  # a number on a light Palette dot
@@ -994,12 +999,13 @@ CHEATSHEET = [
     ("← →", "previous / next shape"),
     ("space", "pause rotation"),
     ("P / L / F", "points / lines / faces"),
-    ("1–6", "planes XY XZ YZ XW YW ZW"),
+    ("1–9  0", "panel sections 1–10, in the tab row's order"),
+    ("-  =", "previous / next panel section"),
     ("↑ ↓", "4D depth · hold accelerates"),
     ("[ ]  , .", "brightness · speed"),
     ("M", "mic on/off"),
     ("K", "play-pause track"),
-    ("0", "fit the graph: every node in view"),
+    ("`", "fit the graph: every node in view"),
     ("R", "reset view + camera"),
     ("F1–F8", "load off air · ⇧ saves"),
     ("B", "tap tempo · ⇧B LFO trigger"),
@@ -1214,6 +1220,7 @@ class Panel:
         self.pad_diagram = False
         self.pad_view = 0       # ui_pad_views.VIEWS: map, faithful, lanes, cockpit
         self.poi_dials = True   # the Poi window (ui_pad.poi_window): shown each time the poi comes on
+        self.knob_lab = False   # the knob lab's window (ui_knob_lab.window): off at every launch
         # the side pane's view, an index into PAGE_KEYS (`ui.page`, `go_page`),
         # its one owner (`ui_pane.showing`); GRAPH's slot is the selection, the launch's view
         self.page = PAGE_KEYS.index("graph")
@@ -1307,12 +1314,25 @@ class Panel:
         r.enum("ui.pad_view", "Pad view", lambda: self.__dict__.get("pad_view", 0),
                lambda i: setattr(self, "pad_view", int(i)), list(ui_pad_views.VIEW_LABELS),
                group="ui", persist=False, modulatable=False, tip=ui_pad_views.VIEW_TIP)
-        from . import ui_palette
+        from . import ui_knob_lab, ui_palette
+        ui_knob_lab.declare(self, r)
         ui_palette.declare(self, r)
         r.enum("ui.page", "Side pane view", lambda: self.page, lambda i: Panel.go_page(self, i),
                list(PAGE_KEYS), group="ui", persist=False, modulatable=False,
                tip="What the graph's side pane shows, at its full height: a section, or graph "
                    "for what is selected on the canvas. ⌘[ / ⌘] step back and forward.")
+        from . import ui_switcher
+        from .routing import TAB_KEYS
+        for n in range(TAB_KEYS):
+            r.trigger(f"ui.tab.{n}", f"Side pane section {n + 1}",
+                      lambda n=n: ui_switcher.pick(self, n), group="ui", modulatable=False,
+                      tip=f"Show section {n + 1} of the side pane's tab row "
+                          f"(the {(n + 1) % 10} key).")
+        for word, by, key in (("prev", -1, "-"), ("next", 1, "=")):
+            r.trigger(f"ui.tab.{word}", f"Side pane {word} section",
+                      lambda by=by: ui_switcher.step(self, by), group="ui", modulatable=False,
+                      tip=f"Show the section {'before' if by < 0 else 'after'} this one in "
+                          f"the side pane's tab row, round the end (the {key} key).")
 
     def in_meta_section(self) -> bool | str | None:
         """What ⌘Z goes by, through `undo.where`: its meta stack here, else the
@@ -2489,6 +2509,8 @@ class Panel:
         # the poi's dials, their own window while the poi is on: out
         # of the pad window, whose room stays the pad's; GRAPH's side pane too
         ui_pad.poi_window(self)
+        from . import ui_knob_lab
+        ui_knob_lab.window(self)    # the knob prototypes, their own window while `ui.knob_lab` is on
         # the players' per-frame bookkeeping (ui_players.py): first, so Esc is theirs before GRAPH's
         ui_players.tick(self)
         if getattr(self, "desk", True):     # (a Panel from before a hot reload)
@@ -2591,15 +2613,37 @@ class Panel:
                     st.update(text=text, warn=warn, at=now, key=key)
         return (st["text"], st["warn"]) if now - st["at"] < MESSAGE_S else ("", False)
 
+    def _footer_names(self, *, widest: bool = False) -> list[tuple[str, bool, str]]:
+        """The names at the footer's right end, left to right: the loaded
+        patch, a separator, then the open install — each (text, dirty,
+        hover), a dirty name carrying its dot. No loaded patch leaves the install alone; no
+        library leaves nothing. `widest` gives every name its dot, for
+        measuring the room they can take."""
+        lib = self.library
+        if lib is None or lib.reg is None:
+            return []
+        out = []
+        patch = lib.current(ui_loadable.LOADABLE)
+        if patch:
+            dirty = ui_loadable.dirty(self, ui_loadable.LOADABLE, polled=True)
+            out.append((f"{ui_loadable.elide(patch)}{' ●' if dirty or widest else ''}",
+                        dirty, f"the loaded patch — {patch}"))
+            out.append(("·", False, ""))
+        dirty = lib.install.is_dirty()          # (it compares every meta param: once a frame)
+        out.append((f"{lib.install.name}{' ●' if dirty or widest else ''}", dirty,
+                    "the open install — the patches section"))
+        return out
+
     def _footer_room(self) -> float:
         """The width left on the footer's line for the message: from the
-        cursor to the show's name, which sits flush right, less the dim
-        readout that follows the message while the picture is dimmed."""
+        cursor to the patch's and the install's names, which sit flush right,
+        less the dim readout that follows the message while the picture is
+        dimmed."""
         room = imgui.get_content_region_avail().x
         gap = imgui.get_style().item_spacing.x
-        lib = self.library
-        if lib is not None and lib.reg is not None:
-            room -= imgui.calc_text_size(f"{lib.install.name} ●").x + 2 * gap
+        names = self._footer_names(widest=True)
+        if names:
+            room -= sum(imgui.calc_text_size(text).x + gap for text, _, _ in names) + gap
         dim = self.reg.get("output.dim")
         if dim is not None and dim.value < 1.0:
             room -= imgui.calc_text_size(f"·  dim {dim.text()}").x + gap
@@ -2694,15 +2738,17 @@ class Panel:
         if black:
             imgui.same_line()
             imgui.text_colored(WARN, black)
-        lib = self.library
-        if lib is not None and lib.reg is not None:
-            proj = lib.install
-            dirty = proj.is_dirty()             # (it compares every meta param: once a frame)
-            text = f"{proj.name}{' ●' if dirty else ''}"
-            flush_right(imgui.calc_text_size(text).x)
-            imgui.text_colored(RED if dirty else DIM, text)
-            if imgui.is_item_hovered():
-                tooltip("the open install — the patches section")
+        names = self._footer_names()
+        if names:
+            gap = imgui.get_style().item_spacing.x
+            flush_right(sum(imgui.calc_text_size(text).x for text, _, _ in names)
+                        + gap * (len(names) - 1))
+            for k, (text, dirty, tip) in enumerate(names):
+                if k:
+                    imgui.same_line()
+                imgui.text_colored(RED if dirty else DIM, text)
+                if tip and imgui.is_item_hovered():
+                    tooltip(tip)
 
     # ---- pages ----
 
@@ -3281,6 +3327,8 @@ class Panel:
             if "ui.pad_view" in self.reg:
                 beside(110)
                 self._combo("ui.pad_view", width=110)
+        from . import ui_knob_lab
+        ui_knob_lab.switch(self)
         beside(chip_w("Restart process"))
         self._button("app.restart", "Restart process", small=True)
         if self.reloader is not None:

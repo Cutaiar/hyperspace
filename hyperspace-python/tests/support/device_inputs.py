@@ -17,7 +17,7 @@ from hyperspace.library import Library
 from hyperspace.loadable import LoadedPatch
 from hyperspace.overlay import Output
 from hyperspace.params import build_registry, declare_nodes
-from hyperspace.routing import Bindings, Router, bindings_path
+from hyperspace.routing import TAB_KEYS, Bindings, Router, bindings_path
 from hyperspace.view import ViewState
 
 APC, LAUNCH = "Akai APC40", "Launch Control XL"
@@ -131,6 +131,8 @@ def build(tmp_path, monkeypatch):
         lib.attach(reg)
         reg.toggle("ui.panel", "Panel", lambda: True, lambda v: None)
         reg.toggle("ui.cheatsheet", "Sheet", lambda: True, lambda v: None)
+        for word in (*range(TAB_KEYS), "prev", "next"):
+            reg.trigger(f"ui.tab.{word}", f"Tab {word}", lambda: None)
         reg.trigger("audio.restart", "Restart", lambda: None)
         reg.trigger("audio.stop", "Stop", lambda: None)
         reg.toggle("audio.play", "Play", lambda: False, lambda v: None)
