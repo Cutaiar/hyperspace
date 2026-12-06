@@ -4111,7 +4111,7 @@ SAVE_PATCH_TIP = ("Save this group as a patch: its nodes, values, wires, rows an
 SHEET_UP = "{n} control{s} the loadable patch already uses: the sheet asks which keeps each"
 SHEET_DEVICES_UP = ("{n} device{s} set up differently in the environment: the sheet asks "
                     "which keeps each")
-SPAWN_CANCELLED ="spawn of {name} cancelled: nothing landed"
+SPAWN_CANCELLED = "spawn of {name} cancelled: nothing landed"
 NO_LIBRARY = "no library: nothing to spawn"
 WAITS_FOR = "waits for "    # a spawn's rows the meta controller lacks (`devices.want_words`')
 
@@ -4299,9 +4299,14 @@ def land_devices(panel, landing, sides=None) -> str:
     plan = patches.device_plan(landing.devices, store.raw)
     for entry in plan.add:
         store.adopt(entry)
-    taken = [r for r in plan.differ
-             if (sides or {}).get(r) == graphview.PATCH_SIDE
-             and store.update(r, **plan.fields(r))]
+    taken = []
+    for role in plan.offered:
+        if (sides or {}).get(role) != graphview.PATCH_SIDE:
+            continue
+        before = next(dict(e) for e in store.raw if e.get("role") == role)
+        store.update(role, **plan.fields(role))
+        if next(e for e in store.raw if e.get("role") == role) != before:
+            taken.append(role)
     if plan.add or taken:
         regs.relist()
     return plan.words_for(taken)

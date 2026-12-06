@@ -951,19 +951,25 @@ class DevicePlan:
     same: tuple[str, ...]
     differ: dict[str, tuple[dict, dict]]
 
+    @property
+    def offered(self) -> dict[str, tuple[dict, dict]]:
+        """The differing roles the group's setup can be taken for: one of
+        the fields `DeviceList.update` sets differs. The rest keep the
+        environment's, with no question."""
+        return {r: v for r, v in self.differ.items() if _changes(*v)[0]}
+
     def fields(self, role: str) -> dict:
-        """The group's own fields (`DEVICE_FIELDS`) of the differing `role`,
-        what `DeviceList.update` sets to take the group's setup."""
-        mine = self.differ[role][1]
-        return {k: mine[k] for k in DEVICE_FIELDS if k in mine}
+        """The group's values of the fields of `role` that differ
+        (`differing`), what `DeviceList.update` sets to take its setup."""
+        return self.differing(role)[1]
 
     def differing(self, role: str) -> tuple[dict, dict]:
-        """What of the differing `role`'s setup differs: (the environment's
-        values, the group's), each only the keys the two disagree on."""
+        """What of the differing `role`'s own fields (`DEVICE_FIELDS`, less
+        the name) differs: (the environment's values, the group's), each only
+        the keys the group's entry holds and the two disagree on."""
         have, mine = self.differ[role]
-        keys = [k for k in dict.fromkeys([*_setup(have), *_setup(mine)])
-                if _setup(have).get(k) != _setup(mine).get(k)]
-        return ({k: have[k] for k in keys if k in have}, {k: mine[k] for k in keys if k in mine})
+        keys = _changes(have, mine)[0]
+        return ({k: have[k] for k in keys if k in have}, {k: mine[k] for k in keys})
 
     def words_for(self, taken: Iterable[str] = ()) -> str:
         """What the landing says of its devices, "" when nothing to say;
@@ -990,13 +996,24 @@ class DevicePlan:
 DIFFER_WORDS = "{roles} set up differently here: kept as this environment has them"
 TAKEN_WORDS = "{roles} set up differently here: now as the group has them"
 # the entry's own fields `DeviceList.update` sets (restated: a leaf;
-# `devicelist.EDITABLE`)
+# `devicelist.EDITABLE`); a spawn takes the group's but the name, which is
+# the environment's to give
 DEVICE_FIELDS = ("name", "taps", "source", "device", "channels")
 
 
 def _setup(e: Mapping) -> dict:
     """An entry less what is each Mac's (`enabled`) and its name on screen."""
     return {k: v for k, v in e.items() if k not in ("enabled", "name")}
+
+
+def _changes(have: Mapping, mine: Mapping) -> tuple[list[str], list[str]]:
+    """How the group's entry `mine` sets a listed one `have` up differently:
+    (the own fields it holds that differ, the other keys that differ). A field
+    the group's entry lacks is no difference."""
+    a, b = _setup(have), _setup(mine)
+    own = [k for k in DEVICE_FIELDS if k != "name" and k in b and a.get(k) != b[k]]
+    rest = [k for k in dict.fromkeys([*a, *b]) if k not in DEVICE_FIELDS and a.get(k) != b.get(k)]
+    return own, rest
 
 
 def device_plan(devices: Iterable[Mapping], listed: Iterable[Mapping]) -> DevicePlan:
@@ -1011,7 +1028,7 @@ def device_plan(devices: Iterable[Mapping], listed: Iterable[Mapping]) -> Device
         role = str(e.get("role", ""))
         if role not in have:
             add.append(dict(e))
-        elif _setup(have[role]) == _setup(e):
+        elif not any(_changes(have[role], e)):
             same.append(role)
         else:
             differ[role] = (dict(have[role]), dict(e))

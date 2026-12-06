@@ -571,12 +571,12 @@ SHEET_TIP = ("Each row: which keeps this control — the patch's row, or the one
 
 def device_differs(panel, landing) -> dict[str, tuple[dict, dict]]:
     """The landing's device members the environment lists set up differently
-    (`patches.DevicePlan.differ`), the sheet's device rows; {} with no device
-    list on this Mac."""
+    in a field the group's setup can be taken for (`patches.DevicePlan.offered`),
+    the sheet's device rows; {} with no device list on this Mac."""
     store = getattr(getattr(panel, "devices", None), "store", None)
     if store is None or not landing.devices:
         return {}
-    return patches.device_plan(landing.devices, store.raw).differ
+    return patches.device_plan(landing.devices, store.raw).offered
 
 
 def sheet(panel):
@@ -602,14 +602,14 @@ def choose_device(panel, role: str, which: str) -> None:
 
 
 def keep_all(panel, which: str = "preset") -> None:
-    """**keep all existing** (every row to the loadable patch) — or, with
-    ``"patch"``, **take all** (every row back to the patch)."""
+    """**keep all existing** (every control row to the loadable patch) — or, with
+    ``"patch"``, **take all** (every control row back to the patch). The device
+    rows are not touched: each is answered on its own, since the group's
+    setup changes the shared device list."""
     q = getattr(panel, "spawn_question", None)
     if q is not None:
         for k in range(len(q[0].conflicts)):
             q[1][k] = which
-        for role in device_differs(panel, q[0]):
-            q[1][role] = which
 
 
 def settle_sheet(panel, go: bool):
@@ -739,9 +739,16 @@ def _control_rows(panel, landing, choices) -> None:
         ui.tooltip("Every row back to the patch")
 
 
+DEVICE_WORDS_MAX = 36           # characters of a device's fields a sheet chip shows; the tooltip has all
+
+
 def device_words(setup: dict) -> str:
     """A device's differing fields as the sheet says them: "taps [[2, 1.0]]"."""
-    return ", ".join(f"{k} {v}" for k, v in setup.items()) or "not set"
+    return ", ".join(f"{k} {v}" for k, v in setup.items())
+
+
+def _short(words: str) -> str:
+    return words if len(words) <= DEVICE_WORDS_MAX else words[:DEVICE_WORDS_MAX - 1] + "…"
 
 
 def _device_rows(differ, panel, choices) -> None:
@@ -757,14 +764,18 @@ def _device_rows(differ, panel, choices) -> None:
     for role in differ:
         have, mine = plan.differing(role)
         imgui.text(f"{role}:")
-        imgui.same_line()
-        if ui.lit_chip(f"the environment's: {device_words(have)}##sheet.{role}.env",
+        imgui.indent()
+        if ui.lit_chip(f"the environment's: {_short(device_words(have))}##sheet.{role}.env",
                        choices.get(role) != "patch"):
             choose_device(panel, role, "preset")
-        imgui.same_line()
-        if ui.lit_chip(f"the group's: {device_words(mine)}##sheet.{role}.group",
+        if imgui.is_item_hovered():
+            ui.tooltip(device_words(have))
+        if ui.lit_chip(f"the group's: {_short(device_words(mine))}##sheet.{role}.group",
                        choices.get(role) == "patch"):
             choose_device(panel, role, "patch")
+        if imgui.is_item_hovered():
+            ui.tooltip(device_words(mine))
+        imgui.unindent()
 
 
 def modal(panel) -> None:

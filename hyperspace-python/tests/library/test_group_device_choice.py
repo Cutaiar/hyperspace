@@ -7,9 +7,11 @@ from __future__ import annotations
 import json
 
 import pytest
+from devices._13 import Clock, homes, lands
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import devicelist, patches, ui_graph, ui_routing
+from hyperspace.devicelist import FILE, DeviceList
 from hyperspace.devices import DeviceRegistry
 from hyperspace.library import PATCHES
 
@@ -69,12 +71,22 @@ def _roles(store):
     return {e["role"]: e for e in store.raw}
 
 
-def test_the_plan_names_what_differs_and_the_group_s_own_fields():
+def test_the_plan_names_what_differs_and_the_group_s_own_fields_but_the_name():
     listed = [{**KIT[1], "taps": OTHER_TAPS, "name": "kick", "enabled": False}]
-    plan = patches.device_plan([KIT[1]], listed)
+    plan = patches.device_plan([{**KIT[1], "name": "snare"}], listed)
     assert plan.differing("scar-1") == ({"taps": OTHER_TAPS}, {"taps": [[1, 1.0]]})
-    assert plan.fields("scar-1") == {"source": "scarlett", "taps": [[1, 1.0]]}
+    assert plan.fields("scar-1") == {"taps": [[1, 1.0]]}
+    assert list(plan.offered) == ["scar-1"]
     assert plan.words_for(["scar-1"]) == "scar-1 set up differently here: now as the group has them"
+    assert "kept as this environment has them" in plan.words_for()
+
+
+def test_a_group_silent_on_a_field_makes_no_difference_and_one_off_the_list_is_no_choice():
+    listed = [{**KIT[1], "device": "Scarlett"}]
+    silent = {k: v for k, v in KIT[1].items() if k != "taps"}
+    assert patches.device_plan([silent], [{**KIT[1], "taps": OTHER_TAPS}]).same == ("scar-1",)
+    plan = patches.device_plan([{**KIT[1], "kind": "other"}], listed)
+    assert list(plan.differ) == ["scar-1"] and plan.offered == {}
     assert "kept as this environment has them" in plan.words_for()
 
 
@@ -100,7 +112,7 @@ def test_choosing_the_group_s_takes_its_fields_and_leaves_the_other_entries(rig)
     assert ui_graph.spawn(rig.panel, "kick-room") is None
     ui_routing.choose_device(rig.panel, "scar-1", "patch")
     assert ui_routing.settle_sheet(rig.panel, True) is None
-    assert store.updates == [("scar-1", {"source": "scarlett", "taps": [[1, 1.0]]})]
+    assert store.updates == [("scar-1", {"taps": [[1, 1.0]]})]
     assert _roles(store)["scar-1"]["taps"] == [[1, 1.0]]
     assert {r: e for r, e in _roles(store).items() if r != "scar-1"} == before
     assert rig.relists == [1]
@@ -117,15 +129,24 @@ def test_each_device_is_answered_on_its_own(rig):
     assert _roles(store)["scar-2"]["taps"] == [[2, 1.0]]
 
 
-def test_take_all_and_keep_all_answer_the_devices_too(rig):
+def test_take_all_leaves_the_devices_at_the_environment_s(rig):
     _listed(rig, taps=OTHER_TAPS)
     assert ui_graph.spawn(rig.panel, "kick-room") is None
     sheet = ui_routing.sheet(rig.panel)
     assert sheet is not None
     ui_routing.keep_all(rig.panel, "patch")
-    assert sheet[1]["scar-1"] == "patch"
+    assert sheet[1]["scar-1"] == "preset", "the shared list changes only by its own row"
+    ui_routing.choose_device(rig.panel, "scar-1", "patch")
     ui_routing.keep_all(rig.panel, "preset")
-    assert sheet[1]["scar-1"] == "preset"
+    assert sheet[1]["scar-1"] == "patch", "a device's own answer stands"
+
+
+def test_a_difference_the_group_cannot_apply_keeps_the_environment_s_with_no_sheet(rig):
+    store = _listed(rig, kind="other")
+    assert ui_graph.spawn(rig.panel, "kick-room") is None
+    assert ui_routing.sheet(rig.panel) is None
+    assert store.updates == []
+    assert "kept as this environment has them" in ui_graph._state(rig.panel)["said"]
 
 
 def test_cancelling_the_sheet_changes_no_device(rig):
@@ -151,3 +172,58 @@ def test_the_same_setup_shows_no_question_and_changes_nothing(rig):
     assert ui_routing.sheet(rig.panel) is None
     assert store.updates == [] and rig.relists == []
     assert "already here" in ui_graph._state(rig.panel)["said"]
+
+
+# ---- over a real device list ----
+
+def _real(rig, tmp_path, listed):
+    root, home, _ = homes(tmp_path)
+    lands(root, listed)
+    store = DeviceList(root, home, seed=[], clock=Clock())
+    store.sync()
+    rig.panel.devices.store = store
+    return root, store
+
+
+def _disk(root):
+    return {e["role"]: e for e in json.loads((root / FILE).read_text())["devices"]}
+
+
+def _settle(store):
+    for _ in range(6):
+        store.sync()
+
+
+def test_the_group_s_taps_reach_the_file_and_the_entry_keeps_its_name(rig, tmp_path):
+    listed = [{**e, "name": "mine"} for e in KIT]
+    listed[1]["taps"] = OTHER_TAPS
+    root, store = _real(rig, tmp_path, listed)
+    assert ui_graph.spawn(rig.panel, "kick-room") is None
+    ui_routing.choose_device(rig.panel, "scar-1", "patch")
+    assert ui_routing.settle_sheet(rig.panel, True) is None
+    _settle(store)
+    assert _disk(root)["scar-1"]["taps"] == [[1, 1.0]] and _disk(root)["scar-1"]["name"] == "mine"
+    assert _disk(root)["scar-2"] == listed[2]
+    assert "now as the group has them" in ui_graph._state(rig.panel)["said"]
+
+
+def test_the_default_leaves_a_real_list_and_its_file_alone(rig, tmp_path):
+    listed = [dict(e) for e in KIT]
+    listed[1]["taps"] = OTHER_TAPS
+    root, store = _real(rig, tmp_path, listed)
+    before = (root / FILE).read_text()
+    assert ui_graph.spawn(rig.panel, "kick-room") is None
+    assert ui_routing.settle_sheet(rig.panel, True) is None
+    _settle(store)
+    assert (root / FILE).read_text() == before
+    assert rig.relists == []
+
+
+def test_a_take_that_changes_nothing_is_not_claimed(rig):
+    store = _listed(rig, taps=OTHER_TAPS)
+    store.update = lambda role, /, **fields: True
+    assert ui_graph.spawn(rig.panel, "kick-room") is None
+    ui_routing.choose_device(rig.panel, "scar-1", "patch")
+    assert ui_routing.settle_sheet(rig.panel, True) is None
+    said = ui_graph._state(rig.panel)["said"]
+    assert "now as the group has them" not in said and rig.relists == []
