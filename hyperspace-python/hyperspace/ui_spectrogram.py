@@ -301,9 +301,12 @@ def _box(panel, lst, sel: int, busy: bool, select) -> None:
     mouse = implot.get_plot_mouse_pos()
     if st["box"] is None:
         if implot.is_plot_hovered() and not busy and imgui.is_mouse_clicked(0):
-            st["box"] = (mouse.x, mouse.y, io.mouse_pos.x, io.mouse_pos.y)
+            st["box"] = (mouse.x, mouse.y, io.mouse_pos.x, io.mouse_pos.y, lst.id, sel)
         return
-    bx, by, px, py = st["box"]
+    bx, by, px, py, ident, band = st["box"]
+    if (ident, band) != (lst.id, sel):               # the pane moved to another analyzer or band
+        st["box"] = None
+        return
     x = min(max(mouse.x, lim.x.min), lim.x.max)
     y = min(max(mouse.y, lim.y.min), lim.y.max)
     if imgui.is_mouse_down(0):

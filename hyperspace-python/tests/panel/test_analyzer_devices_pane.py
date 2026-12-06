@@ -383,6 +383,20 @@ def test_a_box_dragged_on_the_map_fits_the_selected_band_to_its_height(rig, monk
     assert (lo, hi) == pytest.approx((3000.0, 6000.0), rel=0.1)
 
 
+def test_a_box_drag_does_not_retune_a_band_the_pane_moved_to_mid_drag(rig, monkeypatch):
+    reg = rig.panel.reg
+    lst = rig.dev.io
+    sel = ui_analyzers.selected(rig.panel, "scar-1", lst.chain.n)
+    other = (sel + 1) % lst.chain.n
+    d, plot = _plotted(rig, monkeypatch)
+    before = {k: reg[k].base for k in reg.ids() if k.startswith("band.scar-1.")}
+    d.run(d.move((plot.x(0.3), plot.y(3000.0)), frames=2), d.wait(2), d.press(True),
+          d.move((plot.x(0.5), plot.y(5000.0)), frames=3))
+    ui_analyzers._sel(rig.panel)["scar-1"] = other
+    d.run(d.move((plot.x(0.6), plot.y(6000.0)), frames=3), d.press(False), d.park())
+    assert {k: reg[k].base for k in reg.ids() if k.startswith("band.scar-1.")} == before
+
+
 def test_the_geometry_of_edges_and_boxes():
     f, q = ui_spectrogram.fit_box(1000.0, 4000.0)
     assert f == pytest.approx(2000.0) and edges(f, q) == pytest.approx((1000.0, 4000.0))
