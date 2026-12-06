@@ -201,7 +201,9 @@ and says so on the head ("laid out 36 nodes ·
 12 idle off the canvas", or "already
 tidy"). **T** does it too (`KEY`, `tidy_pressed`: no row in
 `routing.keymap`, the key left the overlay for it, and a
-row the owner learns onto T takes it back). The tidy does not move the
+row the owner learns onto T takes it back). **C** collapses every node and
+**⇧C** expands every node (`ALL_KEY`, `_all_key`: what the canvas menu's
+chip does, said on the head). The tidy does not move the
 canvas: the zoom and the place you are looking at stay as they are. **`**
 is what frames every node in what the pane leaves of the canvas (`FIT_KEY`,
 `ask_fit`, as the canvas's open and every load do). **A** opens the add
@@ -345,6 +347,7 @@ TIMES = 120              # draws the SYSTEM line's median is over
 KEY = "T"                # tidies: no row in `routing.keymap` (a test holds it so)
 FIT_KEY = "GRAVE_ACCENT"  # ` …and fits: every node in view, as a load does. No row either
 ADD_KEY = "A"            # …and opens the add menu where the pointer is. No row either
+ALL_KEY = "C"            # …and collapses every node; with SHIFT, expands every node. No row either
 TIDY_CHIP = "Turbo Tidy##graph"     # the flow layout's tidy chip
 TIDY_TIP = ("Forget every position on the canvas and lay the nodes all out again, expanded "
             "ones still expanded, left to right, the way the signal flows: each node one column past "
@@ -376,7 +379,9 @@ BUNDLE_MAX = 7.5         # the cap: a bundle of ten cables or more (3 + 9 × 0.5
 EXPAND_TIP = "Expand this node: a row per port, its real cables"
 COLLAPSE_TIP = "Collapse this node: its title and a few lines, one wire per neighbour"
 ALL_TIP = ("Expand every node (a row per port, every cable) — or collapse them all back "
-           "to a handful of boxes and wires")
+           "to a handful of boxes and wires (C collapses them all, ⇧C expands them all)")
+COLLAPSED_ALL = "every node collapsed"
+EXPANDED_ALL = "every node expanded"
 # the **preset only** chip starts lit, for every loadable patch
 # (a constant so the tests' autouse fixture can start them on the full canvas)
 PATCH_ONLY = True
@@ -1483,14 +1488,16 @@ def _row_on_key(panel, name: str) -> bool:
     return any(b.key_name == name for b in rows)
 
 
-def _bare(key, panel, name: str) -> bool:
-    """`key` pressed this frame, bare, and nothing else wants it: no text
-    field being typed in, no modifier held, no control active, no popup
+def _bare(key, panel, name: str, shift: bool = False) -> bool:
+    """`key` pressed this frame, bare (with SHIFT and nothing else when
+    `shift`), and nothing else wants it: no text
+    field being typed in, no other modifier held, no control active, no popup
     open, and no row of the live table on `name`."""
     io = imgui.get_io()
     return (imgui.is_key_pressed(key, False)
             and not io.want_text_input
-            and not (io.key_ctrl or io.key_super or io.key_alt or io.key_shift)
+            and not (io.key_ctrl or io.key_super or io.key_alt)
+            and bool(io.key_shift) == shift
             and not imgui.is_any_item_active()
             and not imgui.is_popup_open("", imgui.PopupFlags_.any_popup_id)
             and not _row_on_key(panel, name))
@@ -1574,6 +1581,15 @@ def _tidy_key(panel, st: dict) -> None:
         st["tidy"] = True
     if _bare(imgui.Key.grave_accent, panel, FIT_KEY):
         ask_fit(st)
+
+
+def _all_key(panel, st: dict, view: graphview.View) -> None:
+    """C collapses every node and ⇧C expands every node (`expand_all`, as
+    the canvas menu's chip does), and the head says which."""
+    for on in (False, True):
+        if _bare(imgui.Key.c, panel, ALL_KEY, shift=on):
+            expand_all(st, view, on)
+            st["note"], st["said"] = "", EXPANDED_ALL if on else COLLAPSED_ALL
 
 
 def _select(st: dict, view: graphview.View) -> None:
@@ -2618,7 +2634,8 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     _create(panel, st, view)
     _delete_key()
     _copy_paste(panel, st, view)        # ⌘C / ⌘V: a copy of the selected effect
-    _tidy_key(panel, st)                # T and 0: the tidy and the fit, from the keyboard
+    _tidy_key(panel, st)                # T and `: the tidy and the fit, from the keyboard
+    _all_key(panel, st, view)           # C and ⇧C: every node collapsed, every node expanded
     _delete(panel, st, view)
     _menus(panel, st, view)
     _hover(st, view, panel)

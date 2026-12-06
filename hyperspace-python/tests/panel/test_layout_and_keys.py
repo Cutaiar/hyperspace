@@ -321,6 +321,36 @@ def _tap_a(d):
     yield from d.key(imgui.Key.a)
 
 
+def test_c_collapses_every_node_and_shift_c_expands_every_node(canvas):
+    r, d, _seen = canvas
+    st = _st(r)
+    drawn = {n.id for n in st["view"].nodes if ui_graph.drawn_node(st, n)}
+    some = set(sorted(drawn)[:3])
+
+    st["open"] = set(some)
+    d.run(d.key(imgui.Key.c), d.wait(2))
+    assert st["open"] == set() and st["said"] == ui_graph.COLLAPSED_ALL
+    d.run(d.key(imgui.Key.c), d.wait(2))                      # a second press opens nothing
+    assert st["open"] == set()
+    d.run(d.key(imgui.Key.c, imgui.Key.mod_shift), d.wait(2))
+    assert st["open"] == drawn and st["said"] == ui_graph.EXPANDED_ALL
+
+    # any other modifier is not the canvas's: ⌘C is its copy
+    st["open"] = set(some)
+    for mods in ((imgui.Key.mod_ctrl,), (imgui.Key.mod_alt,), (imgui.Key.mod_super,),
+                 (imgui.Key.mod_shift, imgui.Key.mod_super)):
+        d.run(d.key(imgui.Key.c, *mods), d.wait(2))
+        assert st["open"] == some, mods
+
+    # a row learned onto C takes the key back
+    assert not [b for b in r.router.table.of("key") if b.key_name == ui_graph.ALL_KEY]
+    r.router.table.add(Binding(source=f"key:{ui_graph.ALL_KEY}", target="shape.1.points",
+                               op="toggle"))
+    for mods in ((), (imgui.Key.mod_shift,)):
+        d.run(d.key(imgui.Key.c, *mods), d.wait(2))
+        assert st["open"] == some, mods
+
+
 def test_a_opens_the_add_menu_where_the_pointer_is(canvas, monkeypatch):
     r, d, _seen = canvas
     st = ui_graph._state(r.panel)

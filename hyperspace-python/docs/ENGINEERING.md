@@ -2057,7 +2057,7 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   Hover: from → to, the reading, the depth, the `scale` and the gate; a
   cable a loop keeps off says so.
 - **The head** (row 1160): the deck row; **patches**; the **canvas**
-  menu (**expand all** / **collapse all**, **patch only**,
+  menu (**expand all** / **collapse all** — C collapses, ⇧C expands — **patch only**,
   tint cables, gpu cost — its chip's words are what is on);
   **Turbo Tidy** — every position
   forgotten (one undo step), every node laid out again by its cables at the size it has (an expanded
