@@ -567,7 +567,7 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
         assert camera.orbit.yaw == 0.5
         assert np.allclose(camera.pose.position, fresh.orbit_pose(camera.orbit.distance,
                                                                   0.5).position)
-        acid = deck.view.nodes["acid.1"]
+        acid = deck.view.nodes["acid.1.slot.1"]
         assert type(acid) is fresh.EffectState and acid["mix"] == 0.25
         deck.reg["acid.1.mix"].set(0.5)
         assert fx.values["acid.1"] is acid and acid["mix"] == 0.5
@@ -575,7 +575,7 @@ def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_move
         for o, cls in kept:
             o.__class__ = cls
     assert type(deck.view.nodes["switch.1"]) is viewmod.SwitchState
-    assert type(deck.view.nodes["acid.1"]) is viewmod.EffectState
+    assert type(deck.view.nodes["acid.1.slot.1"]) is viewmod.EffectState
 
 
 def test_a_hot_reload_re_classes_the_renderers_own_pass_and_every_scenes(tmp_path, ctx):

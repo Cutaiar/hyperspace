@@ -42,7 +42,16 @@ from typing import Any
 from hyperspace import config, surfaces
 from hyperspace.hands import core as hands_core
 
-from . import cameraids, handmaskids, idrule, instanceids, patternids, pictureids, shapeids
+from . import (
+    cameraids,
+    handmaskids,
+    idrule,
+    instanceids,
+    patternids,
+    pictureids,
+    shapeids,
+    slotids,
+)
 
 # the old device tables, in their poll order: (section, kind, role; None: the
 # MIDI profile's name), and whether the kind was off with nothing said
@@ -281,12 +290,13 @@ def _source(x: Any) -> Any:
     the faces pattern's `pattern.1.<key>` (`patternids.rename`), a scene's
     eye's its camera's `camera.<n>.<key>` (`cameraids.rename`), the copies'
     their instancing node's `instances.<n>.<key>` (`instanceids.rename`), an
-    output's picture mute `output.<n>.picture` (`pictureids.rename`). A
+    output's picture mute `output.<n>.picture` (`pictureids.rename`), a
+    keyed effect's black is clear its slot 1's (`slotids.rename`). A
     hand mask's old camera choice is no param today: it is left as it is
     here, and dropped, said, from config.toml's text (`sends_text`) and from
     a shared list (`devices_doc`)."""
-    return pictureids.rename(instanceids.rename(
-        cameraids.rename(patternids.rename(shapeids.rename(idrule.source(x))))))
+    return slotids.rename(pictureids.rename(instanceids.rename(
+        cameraids.rename(patternids.rename(shapeids.rename(idrule.source(x)))))))
 
 
 def _table(header: str) -> str:

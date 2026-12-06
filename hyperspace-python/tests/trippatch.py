@@ -23,13 +23,13 @@ NODES = [{"kind": "effect", "file": "point"},
          {"kind": "effect", "file": "scale", "instance": 2},
          {"kind": "effect", "file": "combine", "instance": 2},
          {"kind": "effect", "file": "displace"}]
-WIRES = [{"from": "noise.1", "to": "combine.1.image"},
-         {"from": "rings.1", "to": "combine.1.field"},
-         {"from": "combine.1", "to": "scale.1.image"},
-         {"from": "point.1", "to": "scale.2.image"},
-         {"from": "scale.1", "to": "combine.2.image"},
-         {"from": "scale.2", "to": "combine.2.field"},
-         {"from": "combine.2", "to": "displace.1.field"}]
+WIRES = [{"from": "noise.1.slot.1", "to": "combine.1.slot.1.image"},
+         {"from": "rings.1.slot.1", "to": "combine.1.slot.1.field"},
+         {"from": "combine.1.slot.1", "to": "scale.1.slot.1.image"},
+         {"from": "point.1.slot.1", "to": "scale.2.slot.1.image"},
+         {"from": "scale.1.slot.1", "to": "combine.2.slot.1.image"},
+         {"from": "scale.2.slot.1", "to": "combine.2.slot.1.field"},
+         {"from": "combine.2.slot.1", "to": "displace.1.slot.1.field"}]
 INSTANCES = {"scale": 2, "combine": 2}
 
 

@@ -32,15 +32,15 @@ def _swap(doc):
     (lambda d: d["wires"].append({"from": "delay.1", "to": "output.2.image"}),
      ("wire delay.1 → output.2.image: output.2 is the meta controller's window; left out — a patch's "
       "picture leaves by a port"), True),
-    (lambda d: d["wires"].append({"from": "channel.a", "to": "wobble.1.aux"}),
-     "wire channel.a → wobble.1.aux crosses the edge: a port says it", True),
-    (lambda d: d["wires"].append({"from": "cloud.2", "to": "acid.1.aux"}),
-     "wire cloud.2 → acid.1.aux crosses the edge: a port says it", True),
+    (lambda d: d["wires"].append({"from": "channel.a", "to": "wobble.1.slot.1.aux"}),
+     "wire channel.a → wobble.1.slot.1.aux crosses the edge: a port says it", True),
+    (lambda d: d["wires"].append({"from": "cloud.2", "to": "acid.1.slot.1.aux"}),
+     "wire cloud.2 → acid.1.slot.1.aux crosses the edge: a port says it", True),
     (lambda d: d["ports"][0].update(type="colour"),
      ("port in: type 'colour' is not one of image, mask, geometry, value, field, stack, "
       "camera"), True),
-    (lambda d: d["wires"].append({"from": "acid.1", "to": "zoomblur.1.image"}),
-     "wire acid.1 → zoomblur.1.image crosses the edge: a port says it", True),
+    (lambda d: d["wires"].append({"from": "acid.1.slot.1", "to": "zoomblur.1.slot.1.image"}),
+     "wire acid.1.slot.1 → zoomblur.1.slot.1.image crosses the edge: a port says it", True),
     (lambda d: d["values"].update({"shape.1.bright": 0.8}),
      "shape.1.bright is the host's: a patch drives a host param, never sets it", True),
     (lambda d: d.update(envs=[3]),
@@ -51,9 +51,9 @@ def _swap(doc):
     (lambda d: d["nodes"].append({"kind": "copy", "of": "zoomblur"}),
      patches.COPY_GONE_WORDS.format(name="copy"), True),
     # a crossing is a port, an open pin: a wire in the file is refused even where a port says it
-    (lambda d: d["wires"].extend([{"from": "scene", "to": "acid.1.image"},
+    (lambda d: d["wires"].extend([{"from": "scene", "to": "acid.1.slot.1.image"},
                                   {"from": "delay.1", "to": "output.all.image"}]),
-     [("wire scene → acid.1.image crosses the edge: a port says it"),
+     [("wire scene → acid.1.slot.1.image crosses the edge: a port says it"),
       ("wire delay.1 → output.all.image: output.all is the meta controller's window; left out — a "
        "patch's picture leaves by a port")], None),
     # a reading is a whole loadable patch's: no node of a patch owns it
@@ -102,7 +102,7 @@ def test_every_frame_kind_may_be_held_and_every_meta_kind_is_refused(name, words
     # a group never holds the meta kinds either: one list with graphview
     assert graphview.FIXTURE_KINDS is patches.FIXTURE_KINDS
     spec = G.read_graph({"frame": "wired", "wires": [
-        {"from": "channel.a", "to": "warp.1.image"}, {"from": "warp.1", "to": "output.all.image"}]})
+        {"from": "channel.a", "to": "warp.1.slot.1.image"}, {"from": "warp.1.slot.1", "to": "output.all.image"}]})
     held, said = patches.groupable(spec, None, ["render:channel.a", "render:warp.1",
                                                 "render:output.all"])
     assert set(held.render) == {"channel.a", "warp.1"}

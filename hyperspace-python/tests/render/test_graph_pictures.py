@@ -162,8 +162,8 @@ def _field_wired(*pairs, nodes=("rings", "displace")):
                       *({"from": a, "to": b} for a, b in pairs)]}
 
 
-FIELD_BASIC = _field_wired(("scene", "displace.1.image"), ("rings.1", "displace.1.field"),
-                           ("displace.1", "output.1.image"), ("rings.1", "output.2.image"))
+FIELD_BASIC = _field_wired(("scene", "displace.1.slot.1.image"), ("rings.1.slot.1", "displace.1.slot.1.field"),
+                           ("displace.1.slot.1", "output.1.image"), ("rings.1.slot.1", "output.2.image"))
 FIELD_ON = {"rings": {"on": True}, "displace": {"on": True, "mix": 1.0, "amount": 0.1}}
 
 
@@ -602,8 +602,8 @@ def test_an_input_the_frame_did_not_make_gives_the_card(ctx):
     """`acid → wave` with acid itself unreached: acid made nothing, so wave
     shows the card through it, not black."""
     r = _unwired_renderer(ctx)
-    r.wiring = _wire(("shape.1", "scene.geometry"), ("scene", "kaleido.1.image"),
-                     ("kaleido.1", "output.1.image"), ("acid.1", "wave.1.image"),
+    r.wiring = _wire(("shape.1", "scene.geometry"), ("scene", "kaleido.1.slot.1.image"),
+                     ("kaleido.1.slot.1", "output.1.image"), ("acid.1.slot.1", "wave.1.slot.1.image"),
                      nodes=({"kind": "effect", "file": "kaleido"},
                             {"kind": "effect", "file": "wave"},
                             {"kind": "effect", "file": "acid"}))
@@ -646,8 +646,8 @@ def test_field_thumbnails_measure_their_range_per_frame_not_per_thumbnail(ctx, m
     frames. Counted per thumbnail, two field nodes measured each other every
     15 frames, seven every four: a stall nearly every frame (field-wave-slow).
     Counted per frame, each field is measured once per `FIELD_RANGE_EVERY`."""
-    section = _field_wired(("scene", "displace.1.image"), ("rings.1", "displace.1.field"),
-                    ("displace.1", "output.1.image"), ("spokes.1", "output.2.image"),
+    section = _field_wired(("scene", "displace.1.slot.1.image"), ("rings.1.slot.1", "displace.1.slot.1.field"),
+                    ("displace.1.slot.1", "output.1.image"), ("spokes.1.slot.1", "output.2.image"),
                     nodes=("rings", "spokes", "displace"))
     r = _field_rig(ctx, section, {**FIELD_ON, "spokes": {"on": True}})
     # (the frames are counted here, not the thumbnails' own 25 Hz: tests/render/test_graph_pictures.py)

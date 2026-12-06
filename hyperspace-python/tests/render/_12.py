@@ -23,8 +23,8 @@ def wired(*pairs, nodes=("rings", "displace")):
                       *({"from": a, "to": b} for a, b in pairs)]}
 
 
-BASIC = wired(("scene", "displace.1.image"), ("rings.1", "displace.1.field"),
-              ("displace.1", "output.1.image"), ("rings.1", "output.2.image"))
+BASIC = wired(("scene", "displace.1.slot.1.image"), ("rings.1.slot.1", "displace.1.slot.1.field"),
+              ("displace.1.slot.1", "output.1.image"), ("rings.1.slot.1", "output.2.image"))
 
 ON = {"rings": {"on": True}, "displace": {"on": True, "mix": 1.0, "amount": 0.1}}
 

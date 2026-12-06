@@ -26,7 +26,7 @@ FULL_NODES = [
 FULL_WIRES = [
     ("shape.1", "scene.geometry"), ("hands.1", "scene.geometry"), ("scene", "composite.1.over"),
     ("channel.a", "composite.1.under"), ("composite.1", "cut.1.image"),
-    ("cut.1", "acid.1.image"), ("acid.1", "output.all.image"),
+    ("cut.1", "acid.1.slot.1.image"), ("acid.1.slot.1", "output.all.image"),
     ("scene", "acid.1.slot.2.image"), ("acid.1.slot.2", "output.2.image"),
     ("hands.1.layer", "output.all.hands"), ("hands.1.layer", "output.all.guide"),
     ("pattern.1", "shape.1.faces"), ("scene.cover", "cut.1.mask"),
@@ -47,7 +47,7 @@ def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
     assert spec.frame_nodes == (G.SceneAt(), G.ShapeAt(), G.PatternAt(),
                                 G.LayerAt(2), G.GuideAt())
     assert spec.composites() == (G.CompositeAt(),)
-    assert spec.slots == (G.SlotAt("acid.1", 2),)
+    assert spec.slots == (G.SlotAt("acid.1", 1), G.SlotAt("acid.1", 2))
     assert [w.to_json() for w in spec.wires] == [{"from": a, "to": b} for a, b in FULL_WIRES]
     for at, name, js in ((G.SceneAt(), "scene", {"kind": "scene"}),
                          (G.ShapeAt(), "shape.1", {"kind": "shape"}),
@@ -75,7 +75,7 @@ def test_each_mask_node_entry_round_trips_and_a_bad_instance_or_key_is_refused(
     stray = {"cut": {"amount": 0.5}, "matte": {"key": 0.5}, "segment": {"mode": "motion"}}[kind]
     for e in ({"kind": kind}, instance_two):
         name = node_at(e.get("instance", 1)).name
-        spec = G.read_graph(wired(("channel.a", f"{name}.image"), nodes=[e]))
+        spec = G.read_graph(wired(("channel.a", f"{G.picture_of(name)}.image"), nodes=[e]))
         assert getattr(spec, spec_field) == (node_at(e.get("instance", 1)),)
         assert G.read_graph(spec.to_json()).to_json() == spec.to_json()
         assert e in spec.to_json()["nodes"]
@@ -110,8 +110,8 @@ def test_standalone_switches_round_trip_and_a_second_of_one_instance_is_refused(
         G.read_graph(wired(nodes=[{"kind": "switch"}, {"kind": "switch"}]))
 
 
-MISSING_RUN = (("shape.1", "scene.geometry"), ("scene", "foo.1.image"), ("foo.1", "acid.1.image"),
-               ("acid.1", "output.all.image"))
+MISSING_RUN = (("shape.1", "scene.geometry"), ("scene", "foo.1.slot.1.image"), ("foo.1.slot.1", "acid.1.slot.1.image"),
+               ("acid.1.slot.1", "output.all.image"))
 
 
 def test_an_absent_effects_wires_survive_a_save(tmp_path):
@@ -119,11 +119,11 @@ def test_an_absent_effects_wires_survive_a_save(tmp_path):
     doc = {"schema": loadable.SAVE_SCHEMA, "name": "t", "graph": wired(*MISSING_RUN),
            "values": {"acid.1.on": True}}
     assert app.loaded_patch.load_doc(doc) == [] and app.loaded_patch.notes == []
-    assert G.run_back(app.loaded_patch.graph.spec, "output.all.image") == ("foo.1", "acid.1")
+    assert G.run_back(app.loaded_patch.graph.spec, "output.all.image") == ("foo.1.slot.1", "acid.1.slot.1")
     out = app.loaded_patch.document("t")
-    assert G.run_back(G.read_graph(out["graph"]), "output.all.image") == ("foo.1", "acid.1")
-    assert [w for w in out["graph"]["wires"] if "foo.1" in (w["from"], w["to"].rpartition(".")[0])] == [
-        {"from": "scene", "to": "foo.1.image"}, {"from": "foo.1", "to": "acid.1.image"}]
+    assert G.run_back(G.read_graph(out["graph"]), "output.all.image") == ("foo.1.slot.1", "acid.1.slot.1")
+    assert [w for w in out["graph"]["wires"] if "foo.1.slot.1" in (w["from"], w["to"].rpartition(".")[0])] == [
+        {"from": "scene", "to": "foo.1.slot.1.image"}, {"from": "foo.1.slot.1", "to": "acid.1.slot.1.image"}]
 
 
 FULL_FRAME = patch("full", graph=frame_runs.as_saved(wired(*FULL_WIRES, nodes=FULL_NODES)))

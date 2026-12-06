@@ -18,9 +18,9 @@ def test_lift_renames_to_the_lowest_ids_and_records_each_crossing_as_a_port():
     sec = {"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"},
                                        {"kind": "effect", "file": "acid", "instance": 2},
                                        {"kind": "effect", "file": "acid", "instance": 4}],
-           "wires": [{"from": "scene", "to": "acid.2.image"},
-                     {"from": "acid.2", "to": "acid.4.image"},
-                     {"from": "acid.4", "to": "output.all.image"},
+           "wires": [{"from": "scene", "to": "acid.2.slot.1.image"},
+                     {"from": "acid.2.slot.1", "to": "acid.4.slot.1.image"},
+                     {"from": "acid.4.slot.1", "to": "output.all.image"},
                      {"from": "shape.1", "to": "scene.geometry"}]}
     doc = {"graph": sec,
            "values": {"acid.2.bend": 0.1, "acid.4.bend": 0.2, "acid.1.bend": 9.0,
@@ -43,7 +43,7 @@ def test_lift_renames_to_the_lowest_ids_and_records_each_crossing_as_a_port():
     assert refused == []
     assert got["nodes"] == [{"kind": "effect", "file": "acid"},
                             {"kind": "effect", "file": "acid", "instance": 2}]
-    assert got["wires"] == [{"from": "acid.1", "to": "acid.2.image"}]
+    assert got["wires"] == [{"from": "acid.1.slot.1", "to": "acid.2.slot.1.image"}]
     assert got["values"] == {"env.6.attack": 0.3, "acid.2.bend": 0.2, "acid.1.bend": 0.1,
                              "lfo.1.rate": 2.0, "macro.2": 0.5}
     assert got["routes"] == [
@@ -107,7 +107,7 @@ def _two(*extra: dict, nodes=({"kind": "scene", "instance": 2},)) -> dict:
 def _slot_patch() -> dict:
     return {"schema": patches.SCHEMA, "name": "f",
             "nodes": [{"kind": "effect", "file": "acid", "slots": 2}],
-            "wires": [{"from": "acid.1", "to": "acid.1.slot.2.image"}], "keys": ["acid.1.slot.2"],
+            "wires": [{"from": "acid.1.slot.1", "to": "acid.1.slot.2.image"}], "keys": ["acid.1.slot.2"],
             "values": {"acid.1.slot.2.key.level": 0.7}}
 
 
@@ -190,9 +190,9 @@ def _small(*nodes: dict, **more) -> dict:
     (_slot_patch, {"acid"},
      {"renames": {"acid.1": "acid.2"}, "keys": ("acid.2.slot.2",),
       "values": {"acid.2.slot.2.key.level": 0.7},
-      "wires": ({"from": "acid.2", "to": "acid.2.slot.2.image"},)},
+      "wires": ({"from": "acid.2.slot.1", "to": "acid.2.slot.2.image"},)},
      {"renames": {}, "keys": ("acid.1.slot.2",), "values": {"acid.1.slot.2.key.level": 0.7},
-      "wires": ({"from": "acid.1", "to": "acid.1.slot.2.image"},)}, _slots_round_trip),
+      "wires": ({"from": "acid.1.slot.1", "to": "acid.1.slot.2.image"},)}, _slots_round_trip),
     # a hands node is numbered as any node: the host's next where it has one
     (lambda: _small({"kind": "hands"}, values={"hands.1.alpha": 0.5}),
      {"hands.1"}, {"renames": {"hands.1": "hands.2"}, "values": {"hands.2.alpha": 0.5}},
@@ -268,7 +268,7 @@ def test_a_spawn_renames_the_modulation_and_says_what_will_not_fit():
                               "lfo.6": [100, 350]}
     assert landing.group["nodes"] == ["render:acid.3", "render:delay.1", "render:wobble.1",
                                       "mod.7", "lfo.6", "env.6", "macro.3"]
-    assert landing.ports[0] == {"id": "in", "type": "image", "to": "acid.3.image",
+    assert landing.ports[0] == {"id": "in", "type": "image", "to": "acid.3.slot.1.image",
                                 "was": "scene"}
 
     # a macro with no free number is a note and the rest spawns
@@ -347,16 +347,16 @@ def test_a_spawn_lands_only_its_own_wires_and_values():
     # whatever the file says (a caller that skipped `check`), `Landing.wires` holds no wire
     # with an end outside the spawned members
     doc = example()
-    doc["wires"] += [{"from": "scene", "to": "acid.1.image"},
+    doc["wires"] += [{"from": "scene", "to": "acid.1.slot.1.image"},
                      {"from": "delay.1", "to": "output.all.image"}]
     landing = spawn(doc, Host(names=frozenset({"acid.1", "scene"})))
     mine = {G.instance_name(e["file"], e.get("instance", 1)) if e["kind"] == "effect"
             else patches.entry_name(e) for e in landing.nodes}
     assert mine == {"acid.2", "wobble.1", "delay.1"}
-    assert landing.wires == ({"from": "acid.2", "to": "wobble.1.image"},
-                             {"from": "wobble.1", "to": "delay.1.image"})
+    assert landing.wires == ({"from": "acid.2.slot.1", "to": "wobble.1.slot.1.image"},
+                             {"from": "wobble.1.slot.1", "to": "delay.1.image"})
     for w in landing.wires:
-        assert patches._node_of(w["from"]) in mine and w["to"].rpartition(".")[0] in mine
+        assert patches._node_of(w["from"]) in mine and patches._node_of(w["to"].rpartition(".")[0]) in mine
     # a host param's value in the file does not land
     doc = example()
     doc["values"]["shape.1.bright"] = 0.8
@@ -379,9 +379,9 @@ def test_a_wire_keeps_its_depth_through_lift_spawn_and_wire_as_saved(tmp_path):
     assert edit.add_node("effect", "line") is None
     assert edit.add_node("effect", "wave") is None
     doc, _, _, refused = edit._saved_pins(
-        [{"id": "out", "type": "field", "from": "line.1", "was": "wave.1.amount", G.WIRE_DEPTH: 0.25}])
+        [{"id": "out", "type": "field", "from": "line.1.slot.1", "was": "wave.1.amount", G.WIRE_DEPTH: 0.25}])
     assert not refused, refused
-    assert {"from": "line.1", "to": "wave.1.amount", "depth": 0.25} in doc["wires"]
+    assert {"from": "line.1.slot.1", "to": "wave.1.amount", "depth": 0.25} in doc["wires"]
 
 
 SCENE_THREE = {"frame": "wired", "nodes": [{"kind": "hands", "instance": 2}],

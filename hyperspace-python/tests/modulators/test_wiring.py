@@ -420,7 +420,7 @@ def test_nan_never_reaches_a_param_from_an_idle_bank():
 # ---- the envelopes and the sequencer in the loadable patch ----
 
 # V6 is the save schema (named for the version that first carried the envelopes)
-V6 = "hyperspace.loadable/23"
+V6 = "hyperspace.loadable/24"
 
 
 def _new_ids(doc) -> list[str]:

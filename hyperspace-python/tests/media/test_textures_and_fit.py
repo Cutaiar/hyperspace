@@ -436,7 +436,7 @@ def test_a_still_under_the_scene_shows_through_an_effect_after_the_scene(ctx):
 
     (pic,) = _draw(ctx, r, _empty(), frames=2)
     assert "acid.2" in r.stats["effects"]
-    assert r._graph.nodes["acid.2"].inputs["image"] is r._graph.nodes["composite.1"]
+    assert r._graph.nodes["acid.2.slot.1"].inputs["image"] is r._graph.nodes["composite.1"]
     assert red(pic) > 0.5, red(pic)
     (shaped,) = _draw(ctx, r, _shape(), frames=2)
     assert "acid.2" in r.stats["effects"] and red(shaped) > 0.2, red(shaped)
@@ -468,7 +468,7 @@ def test_a_composite_lays_the_scene_and_its_effect_over_the_media(ctx):
     (shaped,) = _draw(ctx, r, _shape())
     assert 0.2 < red(shaped) < 1.0, red(shaped)              # the faces over the still
     r.wiring = wire(("shape.1", "scene.geometry"), ("channel.a", "composite.1.under"),
-                    ("scene", "kaleido.1.image"), ("kaleido.1", "composite.1.over"),
+                    ("scene", "kaleido.1.slot.1.image"), ("kaleido.1.slot.1", "composite.1.over"),
                     ("composite.1", "output.all.image"),
                     nodes=({"kind": "composite"}, {"kind": "effect", "file": "kaleido"}))
     (pic,) = _draw(ctx, r, _empty(), frames=2)

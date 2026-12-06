@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/23",
+ "schema": "hyperspace.loadable/24",
  "name": "kinetic-tunnel",
  "note": "Reach in. The picture feeds back on itself into a tunnel. Pull two hands apart to draw it out longer, bring them together to snap it shut. Turn the hands against each other like a steering wheel to spiral it. Right hand height drives you forward or back. Right trigger floods it with colour.",
  "values": {
@@ -168,27 +168,27 @@
   ],
   "wires": [
    {
-    "from": "line.1",
-    "to": "scale.1.image"
+    "from": "line.1.slot.1",
+    "to": "scale.1.slot.1.image"
    },
    {
-    "from": "rings.1",
-    "to": "scale.2.image"
+    "from": "rings.1.slot.1",
+    "to": "scale.2.slot.1.image"
    },
    {
-    "from": "scale.1",
-    "to": "combine.1.image"
+    "from": "scale.1.slot.1",
+    "to": "combine.1.slot.1.image"
    },
    {
-    "from": "scale.2",
-    "to": "combine.1.field"
+    "from": "scale.2.slot.1",
+    "to": "combine.1.slot.1.field"
    },
    {
-    "from": "combine.1",
-    "to": "scale.3.image"
+    "from": "combine.1.slot.1",
+    "to": "scale.3.slot.1.image"
    },
    {
-    "from": "scale.3",
+    "from": "scale.3.slot.1",
     "to": "hueturn.1.turn",
     "depth": 360.0
    },
@@ -218,18 +218,18 @@
    },
    {
     "from": "delay.1",
-    "to": "kaleido.1.image"
+    "to": "kaleido.1.slot.1.image"
    },
    {
-    "from": "kaleido.1",
-    "to": "hueturn.1.image"
+    "from": "kaleido.1.slot.1",
+    "to": "hueturn.1.slot.1.image"
    },
    {
-    "from": "hueturn.1",
-    "to": "fade.1.image"
+    "from": "hueturn.1.slot.1",
+    "to": "fade.1.slot.1.image"
    },
    {
-    "from": "fade.1",
+    "from": "fade.1.slot.1",
     "to": "composite.1.under"
    },
    {

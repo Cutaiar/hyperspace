@@ -146,8 +146,9 @@ def test_a_current_file_is_never_migrated_or_filled_in(tmp_path):
     assert app.loaded_patch.notes == []
     got = _pairs(app.loaded_patch.document("lean")["graph"])
     assert sorted(got) == sorted([
-        ("shape.1", "scene.geometry"), ("scene", "fade.1.image"), ("fade.1", "resize.1.image"),
-        ("resize.1", "delay.1.image"), ("delay.1", "trail.1.stack"), ("trail.1", "output.all.image")])
+        ("shape.1", "scene.geometry"), ("scene", "fade.1.slot.1.image"),
+        ("fade.1.slot.1", "resize.1.image"), ("resize.1", "delay.1.image"),
+        ("delay.1", "trail.1.slot.1.stack"), ("trail.1.slot.1", "output.all.image")])
 
 
 # ---------------------------------------------------------------- effects only where named
@@ -158,8 +159,8 @@ def test_an_effect_not_in_a_seven_section_is_absent_everywhere(tmp_path):
     no node in the build and no row on the FX page; acid has all three."""
     section = {"frame": "wired", "nodes": [], "wires": [
         {"from": "shape.1", "to": "scene.geometry"},
-        {"from": "scene", "to": "acid.1.image"},
-        {"from": "acid.1", "to": "output.all.image"}]}
+        {"from": "scene", "to": "acid.1.slot.1.image"},
+        {"from": "acid.1.slot.1", "to": "output.all.image"}]}
     values = {"acid.1.on": True, "palette.1.on": True, "palette.1.mix": 1.0}
     app = _app_with(tmp_path, "one-fx", {"schema": SEVEN, "values": values, "graph": section})
     gs = app.loaded_patch.graph

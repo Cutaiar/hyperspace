@@ -44,7 +44,7 @@ def _eighteen(**over):
 def test_an_eighteen_names_the_pattern_and_its_params():
     got = loadables.migrate(_eighteen())
     out = got.doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/23"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/24"
     assert out["values"] == {"pattern.1.mode": 3, "pattern.1.mix": 0.5,
                              "pattern.1.media_path": 2, "pattern.1.media_alpha": 0.4,
                              "pattern.1.mod.3": 1.5, "shape.1.faces": True}
@@ -88,9 +88,9 @@ def test_a_patch_nine_names_the_pattern_in_its_wires_ports_and_rows():
            "layout": {"render:pattern": [0, 0]}}
     notes: list[str] = []
     out = fragments.forward(doc, None, notes)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/14"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/15"
     assert out["nodes"] == [{"kind": "pattern"}]
-    assert out["wires"] == [{"from": "pattern.1", "to": "acid.1.image"}]
+    assert out["wires"] == [{"from": "pattern.1", "to": "acid.1.slot.1.image"}]
     assert out["values"] == {"pattern.1.mode": 2, "pattern.1.mod.7": 0.5}
     assert out["routes"][0]["target"] == "pattern.1.media_amp"
     assert out["ports"] == [
@@ -310,7 +310,7 @@ def test_a_bindings_eight_names_the_patterns_params_and_nothing_else():
                         {"source": "param:pattern.mod.0", "target": "b:0", "op": "abs"},
                         {"source": "key:Z", "target": "shape.1.reset", "op": "fire"}]}
     out, notes = bindings.migrate(doc)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/13"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/14"
     rows = [(r["source"], r["target"]) for r in out["bindings"]]
     assert rows == [("cc:0:51", "pattern.1.mix"), ("param:pattern.1.mod.0", "b:0"),
                     ("key:Z", "shape.1.reset")]
@@ -340,7 +340,7 @@ def test_the_app_reads_no_eighteen_and_no_old_pattern_id():
                                                         where="t")
     with pytest.raises(ValueError, match="run tools/migrate_library.py"):
         patches.forward({"schema": "hyperspace.patch/9", "name": "p"})
-    assert "hyperspace.bindings/13" in routing.refusal({"schema": "hyperspace.bindings/8",
+    assert "hyperspace.bindings/14" in routing.refusal({"schema": "hyperspace.bindings/8",
                                                        "bindings": []})
     spec = G.read_graph({"frame": "wired",
                          "wires": [{"from": "pattern", "to": "shape.1.faces"}]})
@@ -385,7 +385,7 @@ def test_an_old_wired_frame_lifts_its_pattern_through_the_older_steps():
                                {"from": "scene", "to": "output.all.image"}]}}
     got = loadables.migrate(doc)
     pairs = [(w["from"], w["to"]) for w in got.doc["graph"]["wires"]]
-    assert ("pattern.1", "acid.1.image") in pairs and ("acid.1", "shape.1.faces") in pairs
+    assert ("pattern.1", "acid.1.slot.1.image") in pairs and ("acid.1.slot.1", "shape.1.faces") in pairs
     assert ("channel.a", "pattern.1.media") in pairs
     assert G.read_graph(got.doc["graph"]).notes == ()
     assert got.doc["values"] == {"pattern.1.mode": 1}

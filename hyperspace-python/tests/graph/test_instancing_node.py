@@ -140,7 +140,7 @@ def test_two_instancing_nodes_of_a_textured_shape_draw_its_picture_both_times(ct
     handed to each instancing node's draw of it, not to the first alone."""
     from support.graph_faces import Still, _faces, _media, _rgba
 
-    r = _wired(ctx, ("channel.a", "kaleido.1.image"), ("kaleido.1", "shape.1.faces"),
+    r = _wired(ctx, ("channel.a", "kaleido.1.slot.1.image"), ("kaleido.1.slot.1", "shape.1.faces"),
                ("shape.1", "instances.1.geometry"), ("shape.1", "instances.2.geometry"),
                ("hands.1", "scene.geometry"), ("instances.1", "scene.geometry"),
                ("instances.2", "scene.geometry"), ("scene", ALL),

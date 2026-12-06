@@ -35,8 +35,8 @@ def rig(shell_rig):  # noqa: F811
 
 @pytest.mark.slow
 def test_a_group_made_taken_apart_and_remade_by_the_mouse(rig, monkeypatch):
-    pairs = (*FRAME0, ("scene", "acid.1.image"), ("acid.1", "wobble.1.image"),
-             ("wobble.1", "output.all.image"))
+    pairs = (*FRAME0, ("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "wobble.1.slot.1.image"),
+             ("wobble.1.slot.1", "output.all.image"))
     places = {"render:shape.1": [-800, 0], "render:scene": [0, 0],
               "render:acid.1": [320, 0], "render:wobble.1": [640, 0], "render:output.all": [960, 0],
               "render:hands.1": [-800, 900], "render:camera.1": [-800, -900]}   # (out of the box)
@@ -165,6 +165,6 @@ def test_a_member_leaves_its_group_by_a_drag_out_and_the_last_takes_the_group(ri
     c, mid = cable_mid(rig, "rin:output.all/image")
     pressed, lit = drag_to(rig, probe, "render:wobble.2", mid)
     assert pressed[0] == "render:wobble.2" and lit["best"] == c.id
-    assert G.run_back(gs.spec, "output.all.image") == ("wobble.2",)
+    assert G.run_back(gs.spec, "output.all.image") == ("wobble.2.slot.1",)
     assert not st["view"].groups or all(
         "render:wobble.2" not in [m.id for m in x.members] for x in st["view"].groups)

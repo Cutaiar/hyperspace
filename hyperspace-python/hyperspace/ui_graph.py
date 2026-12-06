@@ -5449,7 +5449,7 @@ def render_node_menu(panel, n, m: ui_menu.Menu) -> None:
         m.item(SLOT_ITEM, lambda: _render_said(panel, e, lambda e: e.add_node("slot", name)),
                tip=SLOT_TIP)
         for slot in e.slots_on(name):
-            k = rgraph.split_slot(slot)[1]
+            k = rgraph.slot_of(slot)[1]
             m.item(f"remove slot {k}", lambda slot=slot: _render_said(
                 panel, e, lambda e, slot=slot: e.drop_node(f"rout:{slot}")))
     if graphview.keyable(name):

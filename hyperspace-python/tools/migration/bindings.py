@@ -1,15 +1,15 @@
-"""A machine's older ``bindings.json`` to ``hyperspace.bindings/13``.
+"""A machine's older ``bindings.json`` to ``hyperspace.bindings/14``.
 
-The app reads ``hyperspace.bindings/13`` only (`routing.Bindings.load`) and
+The app reads ``hyperspace.bindings/14`` only (`routing.Bindings.load`) and
 refuses anything else in words naming `tools/migrate_library.py`, leaving the
 file as it is (`routing.refusal`). What lifts an older table lives here:
 
-- `migrate`: a ``/4`` … ``/12`` table the app read as it was with
+- `migrate`: a ``/4`` … ``/13`` table the app read as it was with
   only its ids moved (`id_rule`, `shape_ids`, `pattern_ids`, `camera_ids`,
-  `instance_ids`, `picture_ids`), a row on a hand mask's old camera choice
+  `instance_ids`, `picture_ids`, `slot_ids`), a row on a hand mask's old camera choice
   dropped (`handmask_ids`) and, unmarked, its depths retapered
   (`retaper_rows`); any other table of schema ``/1`` … ``/3`` or none, or a
-  ``/7`` one the app refuses (an earlier build's holds ``pad_layout``), to the ``/13`` document
+  ``/7`` one the app refuses (an earlier build's holds ``pad_layout``), to the ``/14`` document
   the app reads. In order: a ``midi_map.json`` row read as a row
   (`from_midi_v1`); schema 1's performer ops renamed (`migrate_v1`); the
   file's own depths onto retapered effect params measured along their
@@ -26,7 +26,8 @@ file as it is (`routing.refusal`). What lifts an older table lives here:
   `camera.<n>.<key>` (`camera_ids`), the copies' as their instancing
   node's, `instances.<n>.<key>` (`instance_ids`), a row on a hand mask's
   old camera choice dropped (`handmask_ids`), an output's picture mute as
-  ``output.<n>.picture`` (`picture_ids`); and a loadable patch's part (performer rows,
+  ``output.<n>.picture`` (`picture_ids`), a keyed effect's black is clear by
+  its slot 1's id (`slot_ids`); and a loadable patch's part (performer rows,
   patch-layer rows, ``macros``, ``values``) dropped: the file keeps the meta
   controller's rows only.
 - `from_midi_map`: a machine with no ``bindings.json`` but midi.py's
@@ -75,7 +76,16 @@ from hyperspace.routing import (
 )
 from hyperspace.routing_sources import nsew
 
-from . import cameraids, handmaskids, idrule, instanceids, patternids, pictureids, shapeids
+from . import (
+    cameraids,
+    handmaskids,
+    idrule,
+    instanceids,
+    patternids,
+    pictureids,
+    shapeids,
+    slotids,
+)
 from .retaper import fx_files, retaper_depths
 
 KIND = "hyperspace.bindings"
@@ -91,11 +101,13 @@ SCHEMA_V9 = f"{KIND}/9"
 SCHEMA_V10 = f"{KIND}/10"
 SCHEMA_V11 = f"{KIND}/11"
 SCHEMA_V12 = f"{KIND}/12"
+SCHEMA_V13 = f"{KIND}/13"
 OLD_SCHEMAS = (None, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6,
-               SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10, SCHEMA_V11, SCHEMA_V12)
+               SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10, SCHEMA_V11, SCHEMA_V12,
+               SCHEMA_V13)
 # the tables the app read as they were: only their ids move
 READ_AS_THEY_WERE = (SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9,
-                     SCHEMA_V10, SCHEMA_V11, SCHEMA_V12)
+                     SCHEMA_V10, SCHEMA_V11, SCHEMA_V12, SCHEMA_V13)
 # midi.py's version-1 file: the config's `[midi] map` (or its first MIDI
 # `[[devices]]` entry's), relative to the config's folder, else this name there
 MIDI_MAP = routing.MIDI_MAP
@@ -460,6 +472,23 @@ def picture_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
     return out, notes
 
 
+def slot_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """Each row's ends (a sink row's ``param:<id>`` source) and its `scale`
+    on a keyed effect's black is clear by its slot 1's id today
+    (`slotids.rename`: ``acid.1.key.level`` → ``acid.1.slot.1.key.level``).
+    Returns (rows, a note per row that moved)."""
+    out, notes = [], []
+    for b in rows:
+        target, source = slotids.rename(b.target), slotids.rename(b.source)
+        scale = slotids.rename(b.scale)
+        if (source, target, scale) != (b.source, b.target, b.scale):
+            notes.append(f"renamed {b.source} → {b.target} to {source} → {target} "
+                         "(an effect's first picture is its slot 1)")
+            b = replace(b, source=source, target=target, scale=scale)
+        out.append(b)
+    return out, notes
+
+
 def pattern_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
     """Each row's target, and a sink row's ``param:<id>`` source, on the
     faces pattern's params by their ids today (`patternids.rename`:
@@ -602,7 +631,7 @@ def owed(data: Any) -> bool:
 
 
 def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]]:
-    """An older ``bindings.json`` document as a ``/13`` one, and a note per
+    """An older ``bindings.json`` document as a ``/14`` one, and a note per
     change; `bands`, the library's band presets in list order
     (`renamed_params`). Raises ValueError or TypeError for a document that is
     no binding table this tool knows (a newer schema, another kind)."""
@@ -626,6 +655,8 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
         rows, more = handmask_ids(rows)
         notes += more
         rows, more = picture_ids(rows)
+        notes += more
+        rows, more = slot_ids(rows)
         notes += more
         rows, retapered = retaper_rows(data, rows)
         units = data.get(UNITS_KEY)
@@ -668,6 +699,8 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
     rows, more = handmask_ids(rows)
     notes += more
     rows, more = picture_ids(rows)
+    notes += more
+    rows, more = slot_ids(rows)
     notes += more
     kept = []
     for b in rows:

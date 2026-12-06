@@ -16,8 +16,8 @@ def _renderer(ctx, extra=()):
     for n in ("kaleido", "wave", "acid", *extra):
         r.fx.state.values[n if "." in n else f"{n}.1"].update(on=True, mix=1.0)
     assert not r.fx.compile_all()
-    r.wiring = _wire(("shape.1", "scene.geometry"), ("scene", "kaleido.1.image"),
-                     ("kaleido.1", "output.1.image"), ("scene", "wave.1.image"),
+    r.wiring = _wire(("shape.1", "scene.geometry"), ("scene", "kaleido.1.slot.1.image"),
+                     ("kaleido.1.slot.1", "output.1.image"), ("scene", "wave.1.slot.1.image"),
                      nodes=({"kind": "effect", "file": "kaleido"},
                             {"kind": "effect", "file": "wave"},
                             {"kind": "effect", "file": "acid"},

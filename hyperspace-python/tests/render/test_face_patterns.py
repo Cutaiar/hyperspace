@@ -198,7 +198,7 @@ def test_a_face_effect_changes_the_faces_and_nothing_else(ctx):
     assert 0.1 < inside.mean() < 0.9
     r = Renderer(ctx, fx=_aimed("plasma"))
     got = _fdraw(ctx, r, _face_view())
-    assert r.face_error == "" and not r.stats["fx_on"] and r.stats["effects"] == ["plasma.1"]
+    assert r.face_error == "" and not r.stats["fx_on"] and r.stats["effects"] == ["plasma.1.slot.1"]
     assert np.array_equal(_cover(ctx, r), inside)
     assert np.array_equal(got[~inside], base[~inside])
     assert not got[~inside][:, :3].any()                     # the ground, untouched

@@ -23,10 +23,10 @@ NODES = [{"kind": "effect", "file": "cells"},
          {"kind": "effect", "file": "waveform"},
          {"kind": "effect", "file": "cellaction"},
          {"kind": "effect", "file": "displace"}]
-WIRES = [{"from": "cells.1", "to": "waveform.1.image"},
-         {"from": "waveform.1", "to": "cellaction.1.image"},
-         {"from": "cells.2", "to": "cellaction.1.field"},
-         {"from": "cellaction.1", "to": "displace.1.field"}]
+WIRES = [{"from": "cells.1.slot.1", "to": "waveform.1.slot.1.image"},
+         {"from": "waveform.1.slot.1", "to": "cellaction.1.slot.1.image"},
+         {"from": "cells.2.slot.1", "to": "cellaction.1.slot.1.field"},
+         {"from": "cellaction.1.slot.1", "to": "displace.1.slot.1.field"}]
 
 
 def pairs(v: dict) -> int:

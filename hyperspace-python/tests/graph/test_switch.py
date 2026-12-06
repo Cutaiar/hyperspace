@@ -65,8 +65,8 @@ def _eight(ctx):
     stills = {c: Still(_rgba(16, 9, (30 * i, 255 - 30 * i, 90)))
               for i, c in enumerate("abcdefgh")}
     names = [f"acid.{n}" for n in range(1, 9)]
-    pairs = [(f"channel.{c}", f"{n}.image") for c, n in zip("abcdefgh", names)]
-    pairs += [(n, f"switch.1.in{i}") for i, n in enumerate(names, 1)]
+    pairs = [(f"channel.{c}", f"{G.picture_of(n)}.image") for c, n in zip("abcdefgh", names)]
+    pairs += [(G.picture_of(n), f"switch.1.in{i}") for i, n in enumerate(names, 1)]
     pairs.append(("switch.1", "output.1.image"))
     nodes = [SWITCH, *({"kind": "effect", "file": "acid", "instance": n} for n in range(2, 9))]
     r = _renderer(ctx, _media(**stills), pairs, nodes, {"acid": 8},
@@ -162,11 +162,11 @@ def test_only_the_picked_branch_is_made_and_a_move_is_no_rebuild(ctx):
     vs = _views(ctx)
     s = _empty({"switch.1": 3})
     _frame(ctx, r, s, vs)
-    assert r.stats["effects"] == ["acid.3"]
+    assert r.stats["effects"] == ["acid.3.slot.1"]
     assert {k for k in r._media_now if k[0] == "raw"} == {("raw", "c")}
     assert r.media_tex.uploads == 1
     _frame(ctx, r, s, vs, 1)
-    assert r.stats["effects"] == ["acid.3"] and r.media_tex.uploads == 1
+    assert r.stats["effects"] == ["acid.3.slot.1"] and r.media_tex.uploads == 1
 
     r, names = _eight(ctx)
     vs = _views(ctx)
@@ -178,7 +178,7 @@ def test_only_the_picked_branch_is_made_and_a_move_is_no_rebuild(ctx):
         graphs.append(r._graph_for(vs))
         ran.append(list(r.stats["effects"]))
     assert all(g is graphs[0] for g in graphs)
-    assert ran == [[n] for n in names]
+    assert ran == [[G.picture_of(n)] for n in names]
 
     # a cut by the cover on input 1, a still on input 2, input 2 picked on a
     # fresh renderer: the scene behind input 1 is not run, so the cover is not
@@ -274,7 +274,7 @@ def test_a_branch_reading_nothing_leaves_the_faces_the_pattern(ctx):
     s = _faces()
     unwired = _draw(ctx, faces_renderer(ctx, _media()), s)[0]
     assert unwired[..., :3].max() > 40
-    pairs = [("channel.a", "hueturn.2.image"), ("hueturn.2", "shape.1.faces")]
+    pairs = [("channel.a", "hueturn.2.slot.1.image"), ("hueturn.2.slot.1", "shape.1.faces")]
     r = faces_renderer(ctx, _media(), pairs, [_instance("hueturn", 2)], HUE, HUE_ON)
     (got,) = _draw(ctx, r, s)
     assert np.array_equal(got, unwired) and r.face_error == "" and r._pic is None

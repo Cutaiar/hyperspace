@@ -421,6 +421,8 @@ def render_owner(p: Param, ctx: _Ctx) -> str | None:
     """The render node (`render:<name>`) that owns param `p`, or None: no
     render node does (or not in this graph)."""
     name = node_owner(p.id)
+    if name is not None:
+        name = canvas_node(name)        # (a slot's black is clear is on its effect's node)
     if name is None:
         rule = OWNERS.get(p.group)
         if rule is None:
@@ -1004,20 +1006,21 @@ def kind_of(name: str) -> str | None:
 
 def _takes(kind: str | None, name: str | None = None) -> dict[str, str]:
     """A canvas kind's input ports (`graph.WIRED_TAKES`; All outputs' are an
-    output's); with `name`, an effect's are its file's (a field
-    port, or no picture port on a field generator — `graph.effect_ports`)."""
-    if kind == "effect" and name:
-        return rgraph.effect_ports(name)[1]
+    output's); with `name`, an effect node's or a slot's are its file's
+    (`graph.takes_of`: a knob's field port; a field port, or no picture
+    port on a field generator)."""
+    if kind in ("effect", "slot") and name:
+        return rgraph.takes_of(name, kind)
     if kind == rgraph.ALL_OUTPUTS:
         kind = "output"
     return rgraph.WIRED_TAKES.get(kind or "", {})
 
 
 def _makes(kind: str | None, name: str | None = None) -> str | None:
-    """What a canvas kind puts out (`graph.WIRED_MAKES`); with `name`, an
-    effect's is its file's (a field maker's field)."""
-    if kind == "effect" and name:
-        return rgraph.effect_ports(name)[0]
+    """What a canvas kind puts out (`graph.WIRED_MAKES`); with `name`, a
+    slot's is its file's (a field maker's field)."""
+    if kind in ("effect", "slot") and name:
+        return rgraph.makes_of(name, kind)
     return rgraph.WIRED_MAKES.get(kind or "")
 
 
@@ -1033,7 +1036,7 @@ def _slot_name(slots, n: int) -> str:
 def label_of(name: str, slots=()) -> str:
     """Node `name`'s title on the canvas (`LABELS`): `hands.2` "Hands 2",
     `channel.a` "Channel A", `hands.2.layer` "Hands layer 2", `echo.3` "Echo
-    3", an effect's slot `acid.1.slot.2` "acid 1 slot 2", an effect its id
+    3", an effect's slot `acid.1.slot.2` "acid 1 slot 2" (slot 1 "acid 1"), an effect its id
     with the dot a space ("acid 2"), a window its config name (`slots`: the
     outputs, each with `n` and `name`, or {n: name}), else "Output N"."""
     kind = kind_of(name)
@@ -1045,8 +1048,10 @@ def label_of(name: str, slots=()) -> str:
     if kind == "effect":
         return name.replace(".", " ")
     if kind == "slot":
-        effect, k = rgraph.split_slot(name)
-        return f"{effect.replace('.', ' ')} {LABELS['slot']} {k}"
+        # (slot 1 is the effect's own picture: it says the effect)
+        effect, k = rgraph.slot_of(name)
+        words = effect.replace(".", " ")
+        return words if k == 1 else f"{words} {LABELS['slot']} {k}"
     if kind == "channel":
         return f"{LABELS['channel']} {name.partition('.')[2].upper()}"
     if kind in ("layer", "guide"):
@@ -1094,7 +1099,8 @@ def param_ids(reg, nid: str) -> list[str]:
     kind = kind_of(name)
     mine = (rgraph.effect_of(name) if kind == "slot"
             else rgraph.hands_of(name) if kind in ("layer", "guide") else name)
-    own = [p.id for p in reg if not p.alias and node_owner(p.id) in (name, mine)]
+    own = [p.id for p in reg if not p.alias
+           and (node_owner(p.id) in (name, mine) or canvas_node(node_owner(p.id)) == name)]
     ids = []
     if rgraph.node_number(name) is None and kind_of(name) not in ("effect", "slot"):
         pre = params_of(name)
@@ -1164,10 +1170,12 @@ def canvas_node(name: Any) -> Any:
 
 
 def slot_names(spec, effect: str) -> list[str]:
-    """Effect instance `effect`'s slots past the first that section `spec`
-    declares, in order: the ports its node draws besides its own."""
+    """Effect instance `effect`'s slots that section `spec` declares, in
+    order (slot 1 alone for an effect only a wire names): the rows of
+    ports its node draws."""
     at = next((e for e in (getattr(spec, "effects", None) or ()) if e.name == effect), None)
-    return [x.name for x in at.slot_list()] if at is not None else []
+    return ([x.name for x in at.slot_list()] if at is not None
+            else [rgraph.slot_name(effect, 1)])
 
 
 def frame_names(spec) -> list[str]:
@@ -1342,9 +1350,7 @@ def _built(rnodes: Iterable[rgraph.Node]) -> dict[str, rgraph.Node]:
     name — each only when it is of its kind's class (`FRAME_CLASS`)."""
     out: dict[str, rgraph.Node] = {}
     for r in rnodes:
-        if isinstance(r, rgraph.Slot):
-            continue                    # (a slot is drawn on its effect's node)
-        if isinstance(r, rgraph.Effect):
+        if isinstance(r, rgraph.Effect):         # (a slot is drawn on its effect's node)
             name = r.effect
         elif isinstance(r, rgraph.MediaNode):
             name = rgraph.channel_name(r.channel)
@@ -1620,21 +1626,25 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                            thumb=thumb_of(name, r),
                            status=hover_of(name, slots,
                                            tip=_tip(reg, name) if kind == "effect" else "")))
-        # an effect draws one row of ports per slot — its own, then
-        # `acid.1.slot.2`'s (`image 2`, `aux 2` in, `2` out) — on its one node;
-        # an effect's ports are its file's (a field port, a field out)
-        for slot in [name, *(slot_names(frame, name) if kind == "effect" else ())]:
-            k = rgraph.split_slot(slot)[1]
-            tail = f" {k}" if k > 1 else ""
+        # an effect draws one row of ports per slot — `acid.1.slot.1`'s
+        # (`image`, `aux` in, its picture out), then `acid.1.slot.2`'s
+        # (`image 2`, `aux 2`, `2`) — on its one node, and its knobs' field
+        # ports once wired (`knob_pin`); a slot's ports are its file's (a
+        # field port, a field out)
+        if kind == "effect":
             for port, typ in _takes(kind, name).items():
+                if f"{name}.{port}" in wired_to:
+                    add_port(n, VPort(f"rin:{name}/{port}", port, IN, typ))
+        for slot in slot_names(frame, name) if kind == "effect" else [name]:
+            k = rgraph.slot_of(slot)[1] if kind == "effect" else 1
+            tail = f" {k}" if k > 1 else ""
+            skind = "slot" if kind == "effect" else kind
+            for port, typ in _takes(skind, slot).items():
                 if port == rgraph.AUX and kind == "effect" and not aux_shown(
                         reg, name, f"{slot}.{port}" in aux_wired):
                     continue                    # a file that reads no aux has no port
-                if (kind == "effect" and port not in rgraph.PORT_NAMES
-                        and f"{slot}.{port}" not in wired_to):
-                    continue    # a knob's field port is drawn once wired (`knob_pin`)
                 add_port(n, VPort(f"rin:{slot}/{port}", port + tail, IN, typ))
-            made = _makes(kind, name)
+            made = _makes(skind, slot)
             if made is not None:
                 add_port(n, VPort(f"rout:{slot}", made + tail, OUT, made))
         if kind == rgraph.ALL_OUTPUTS:           # the bus's pins, one a port
@@ -3868,7 +3878,7 @@ class Edit:
     def slots_on(self, effect: str) -> list[str]:
         """Effect instance `effect`'s slots past the first, as the landed
         section declares them (an effect's menu lists them)."""
-        return slot_names(_spec(self), effect)
+        return slot_names(_spec(self), effect)[1:]
 
     def set_node(self, node: str, **settings) -> str | None:
         """A node's setting: a hands node's `draw`, a composite's `blend`."""
@@ -5498,7 +5508,7 @@ def _frame_order(wires: list[dict]) -> list[dict]:
     into = {x["to"]: x["from"] for x in wires}
     run: list[str] = []
     head = into.get(f"{rgraph.ALL_OUTPUTS}.image")
-    while kind_of(head) == "effect" and head not in run:
+    while kind_of(head) == "slot" and head not in run:
         run.insert(0, head)
         head = into.get(f"{head}.image")
     chain = (set(zip([head, *run], [f"{e}.image" for e in run]))
@@ -5512,7 +5522,7 @@ def _frame_order(wires: list[dict]) -> list[dict]:
         while kind_of(src) == "cut" and src not in seen:
             seen.add(src)
             src = into.get(f"{src}.image", "")
-        return kind_of(src) == "effect" and src.partition(".")[0] == "trail"
+        return kind_of(src) == "slot" and src.partition(".")[0] == "trail"
     lays = {x["to"].rpartition(".")[0] for x in wires
             if (x["from"] in ("lookback", "dream") or trail_end(x["from"]))
             and x["to"].endswith(".over")
@@ -5804,8 +5814,8 @@ def _new_instance(spec, file: str) -> int:
             held.add(e.n)
     for w in (spec.all_wires() if spec is not None else ()):
         for end in (w.src, w.node):
-            if kind_of(end) == "effect":
-                f, n = rgraph.split_instance(end)
+            if kind_of(end) in ("effect", "slot"):
+                f, n = rgraph.split_instance(rgraph.effect_of(end))
                 if f == file:
                     held.add(n)
     return next(n for n in range(1, len(held) + 2) if n not in held)
@@ -6104,8 +6114,8 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
         delay = rgraph.DelayAt(_next(spec, "delay"))
         doc["nodes"].append(delay.to_json())
         order += [delay.name, trail]
-        new.append((delay.name, f"{trail}.stack"))
-        head, ins = trail, [f"{delay.name}.image", *ins]
+        new.append((delay.name, f"{rgraph.picture_of(trail)}.stack"))
+        head, ins = rgraph.picture_of(trail), [f"{delay.name}.image", *ins]
     dream_parts: tuple[str, str, str | None] | None = None
     if dreams:
         # the dream's chain, as a saved dream opens — a
@@ -6127,12 +6137,14 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
             fade = got[0]
             doc[rgraph.KEYS_KEY] = sorted({*doc.get(rgraph.KEYS_KEY, ()), resize.name})
         order += [resize.name, dream, *([fade] if fade else [])]
-        new += [(resize.name, f"{dream}.image"), *([(dream, f"{fade}.image")] if fade else [])]
+        d_pic = rgraph.picture_of(dream)
+        f_pic = rgraph.picture_of(fade) if fade else None
+        new += [(resize.name, f"{d_pic}.image"), *([(d_pic, f"{f_pic}.image")] if fade else [])]
         if head is not None:
             new.append((head, f"{resize.name}.image"))
         else:
             ins = [f"{resize.name}.image", *ins]
-        head = fade or dream
+        head = f_pic or d_pic
         dream_parts = (resize.name, dream, fade)
     new.append((head, f"{comp.name}.over"))
     if src is not None:
@@ -6268,8 +6280,8 @@ def _feedback_starter(edit: Edit, doc: dict, before: set[str], label: str,
         said = FEEDBACK_LOOP_SAID.format(**words) + FEEDBACK_UNWIRED.format(comp=comp.name)
     doc["wires"] = [*doc.get("wires", []),
                     {"from": comp.name, "to": f"{delay.name}.image"},
-                    {"from": delay.name, "to": f"{fx}.image"},
-                    {"from": fx, "to": f"{comp.name}.under"}]
+                    {"from": delay.name, "to": f"{rgraph.picture_of(fx)}.image"},
+                    {"from": rgraph.picture_of(fx), "to": f"{comp.name}.under"}]
     why = _started(edit, doc, before, delay.name, fx, comp.name, label=label, said=said)
     if why is None:
         edit.added = comp.name
@@ -6411,6 +6423,7 @@ def insert_ports(name: str) -> tuple[tuple[str, ...], str] | None:
     if got is None:
         return None
     ins, out = got
+    name = rgraph.picture_of(name)              # (an effect's pictures are its slot's)
     return tuple(f"{name}.{p}" for p in ins), f"{name}.{out}" if out else name
 
 
@@ -6495,7 +6508,8 @@ def _lift(doc: dict, name: str) -> list[str]:
     nothing wired in (a source, or a node fed by nothing), its wires out
     simply go: the ports they fed are returned, fed by nothing now."""
     ports = insert_ports(name)
-    ins, out = ports if ports is not None else ((f"{name}.image",), name)
+    pic = rgraph.picture_of(name)
+    ins, out = ports if ports is not None else ((f"{pic}.image",), pic)
     wires = doc.get("wires", [])
     into = next((x for x in wires if x["to"] == ins[0]), None) if ins else None
     outs = [x for x in wires if x["from"] == out]
@@ -6531,8 +6545,9 @@ def _onto(doc: dict, s: str, d: str, name: str, inlet: str | None = None) -> Non
     before (the wire into its port) replaced, and
     whatever went into the chosen inlet."""
     ports = insert_ports(name)
-    ins, out = ports if ports is not None else ((f"{name}.image",), name)
-    into = f"{name}.{inlet}" if inlet else (ins[0] if ins else None)
+    pic = rgraph.picture_of(name)
+    ins, out = ports if ports is not None else ((f"{pic}.image",), pic)
+    into = f"{pic}.{inlet}" if inlet else (ins[0] if ins else None)
 
     # (an instance 1 kept unwired is named by its wires again — but
     # one that declares slots keeps its entry)
@@ -6827,7 +6842,7 @@ def render_place(edit: Edit, cable, name: str, inlet: str | None = None) -> str 
         return PICK_INLET.format(name=nm, ports=choices_words(short), src=s)
     if inlet is not None and inlet not in short:
         return NOT_AN_INLET.format(name=nm, port=inlet, ports=ports_words(short))
-    if s == nm or rgraph.pin_node(s) == nm or rgraph.Wire(s, d).node == nm:
+    if canvas_node(s) == nm or canvas_node(rgraph.Wire(s, d).node) == nm:
         return ON_CABLE_ALREADY.format(name=nm)
     doc = _doc(edit)
     lost = _lift(doc, nm)
@@ -6918,7 +6933,7 @@ def drop_slots(doc: dict, names: Iterable[str],
                 continue
             e.pop("slots", None)
             if set(e) == {"kind", "file"} and any(
-                    effect in (x["from"], x["to"].rpartition(".")[0])
+                    effect in (canvas_node(x["from"]), canvas_node(x["to"].rpartition(".")[0]))
                     for x in doc.get("wires", [])):
                 # (an instance 1 its wires name needs no entry: the one its
                 # slots were said on goes with the last of them, so a slot
@@ -7106,10 +7121,11 @@ KEY_NO_PICTURE = "{name} makes no picture: nothing to make clear"
 def keyable(name: str | None) -> bool:
     """Whether graph node `name` makes a picture a key can clear:
     any node whose output is a picture but a window, All outputs, or a pin
-    (a segment's `fg`: its node is keyed through the pin's picture)."""
+    (a segment's `fg`: its node is keyed through the pin's picture); an
+    effect node by its slot 1's picture (`graph.picture_of`)."""
     if not name:
         return False
-    kind = kind_of(name)
+    kind = kind_of(rgraph.picture_of(name))
     return (kind is not None and kind not in (rgraph.ALL_OUTPUTS, "output")
             and _makes(kind) == IMAGE)
 
@@ -7117,7 +7133,7 @@ def keyable(name: str | None) -> bool:
 def keyed(edit: Edit, name: str) -> bool:
     """Whether the section keys node `name` (black is clear)."""
     spec = _spec(edit)
-    return spec is not None and name in getattr(spec, "keys", ())
+    return spec is not None and rgraph.picture_of(name) in getattr(spec, "keys", ())
 
 
 def render_key(edit: Edit, node: str, on: bool) -> str | None:
@@ -7129,6 +7145,7 @@ def render_key(edit: Edit, node: str, on: bool) -> str | None:
         return why
     if not keyable(name):
         return KEY_NO_PICTURE.format(name=name)
+    name = rgraph.picture_of(name)              # (an effect keys its slot 1's picture)
     doc = _doc(edit)
     keys = set(doc.get(rgraph.KEYS_KEY, ()))
     if on:
@@ -7189,13 +7206,13 @@ def picture_sources(spec) -> list[str]:
     (`frame_names`: its entries and its wires' ends), in `PICTURE_ORDER`
     and section order within one rank: what
     a page's picture combo may offer. No geometry, no window,
-    no `ground` (the combo's "nothing" says that). An effect's
-    slots past the first right after it, each its own picture. No
-    field maker (a field is no picture to pick)."""
+    no `ground` (the combo's "nothing" says that). An effect by its
+    slots, each its own picture, in order. No field maker (a field is no
+    picture to pick)."""
     names = [x for n in frame_names(spec) if kind_of(n) in PICTURE_ORDER
-             and _makes(kind_of(n), n) == IMAGE
-             for x in (n, *(slot_names(spec, n) if kind_of(n) == "effect" else ()))]
-    return sorted(names, key=lambda n: PICTURE_ORDER[kind_of(n)])
+             for x in (slot_names(spec, n) if kind_of(n) == "effect" else (n,))
+             if _makes(kind_of(x), x) == IMAGE]
+    return sorted(names, key=lambda n: PICTURE_ORDER[kind_of(rgraph.effect_of(n))])
 
 
 def _window(port: str) -> int | None:

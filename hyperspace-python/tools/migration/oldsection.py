@@ -93,13 +93,11 @@ from hyperspace.graph import (
     effect_of,
     hands_of,
     instance_name,
-    is_knob_port,
     is_many_port,
     knob_refusal,
     scene_pin,
     segment_pin,
     split_instance,
-    split_slot,
     wired_hands_name,
 )
 
@@ -436,15 +434,46 @@ def _kind(name: str) -> str | None:
     return wire_node_kind(name, wired=True)
 
 
+def split_slot(name: str) -> tuple[str, int]:
+    """An old wired frame's effect wire name → (its effect node, its slot):
+    `acid.1.slot.2` → ("acid.1", 2), `acid.1` → ("acid.1", 1) — the
+    effect itself was its first slot (`slotids` names it `acid.1.slot.1`)."""
+    got = G.slot_of(name)
+    return got if got is not None else (name, 1)
+
+
 def takes_of(node: str, kind: str | None) -> dict[str, str]:
-    """`graph.takes_of`, and the look-back's and an echo's ports."""
+    """`graph.takes_of` in an old wired frame's words, and the look-back's
+    and an echo's ports: the effect node was its first slot, so it took
+    its file's picture ports and its knobs; a slot past it took `image`
+    and `aux`, and a picture effect's its file's ports too."""
+    if kind == "effect":
+        return G.effect_ports(node)[1]
+    if kind == "slot":
+        base = {"image": IMAGE, "aux": IMAGE}
+        made, takes = G.effect_ports(effect_of(node))
+        return {**base, **takes} if made == IMAGE else base
     if kind in (LOOKBACK, "echo"):
         return WIRED_TAKES[kind]
     return G.takes_of(node, kind)
 
 
+def is_knob_port(node: str, kind: str | None, port: str) -> bool:
+    """`graph.is_knob_port` in an old wired frame's words: an effect's or
+    its slot's knob that takes a field."""
+    if kind not in ("effect", "slot"):
+        return False
+    return port not in PORT_NAMES and takes_of(node, kind).get(port) == FIELD
+
+
 def makes_of(node: str, kind: str | None) -> str | None:
-    """`graph.makes_of`, and what the look-back and an echo make."""
+    """`graph.makes_of` in an old wired frame's words (the effect node was
+    its first slot: its file's picture or field; a slot past it a
+    picture), and what the look-back and an echo make."""
+    if kind == "effect":
+        return G.effect_ports(node)[0]
+    if kind == "slot":
+        return IMAGE
     if kind in (LOOKBACK, "echo"):
         return WIRED_MAKES[kind]
     return G.makes_of(node, kind)
@@ -1063,7 +1092,7 @@ def _wired_error(w: Wire, ctx: _WireCtx) -> str | None:
             if ctx.effects is not None and effect not in ctx.effects:
                 return f"no {effect} effect in this build"
             if ctx.slots is not None and name not in ctx.slots:
-                have = 1 + sum(1 for x in ctx.slots if effect_of(x) == effect)
+                have = max(1, sum(1 for x in ctx.slots if effect_of(x) == effect))
                 return SLOT_NOT_DECLARED.format(name=name, effect=effect, have=have,
                                                 s="" if have == 1 else "s", k=n)
         if k == "effect" and ctx.effects is not None and name not in ctx.effects:

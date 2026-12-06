@@ -55,13 +55,13 @@ def _section(depth: float):
     return {"frame": "wired",
             "nodes": [{"kind": "effect", "file": f} for f in ("colour", TD, "read", "line")]
             + [{"kind": "delay"}],
-            "wires": [{"from": "colour.1", "to": "delay.1.image"},
-                      {"from": "colour.1", "to": f"{TD}.1.image"},
+            "wires": [{"from": "colour.1.slot.1", "to": "delay.1.image"},
+                      {"from": "colour.1.slot.1", "to": f"{TD}.1.image"},
                       {"from": "delay.1", "to": f"{TD}.1.stack"},
-                      {"from": "delay.1", "to": "read.1.stack"},
-                      {"from": "line.1", "to": "read.1.at", "depth": depth},
+                      {"from": "delay.1", "to": "read.1.slot.1.stack"},
+                      {"from": "line.1.slot.1", "to": "read.1.at", "depth": depth},
                       {"from": f"{TD}.1", "to": "output.1.image"},
-                      {"from": "read.1", "to": "output.2.image"}]}
+                      {"from": "read.1.slot.1", "to": "output.2.image"}]}
 
 
 def _run(ctx, fx_dir: Path, at: float, depth: float):

@@ -69,7 +69,7 @@ def wired(*pairs, nodes=("colour", "dream"), others=()):
             "wires": [{"from": a, "to": b} for a, b in pairs]}
 
 
-DREAM = wired(("colour.1", "dream.1.image"), ("dream.1", "output.1.image"))
+DREAM = wired(("colour.1.slot.1", "dream.1.slot.1.image"), ("dream.1.slot.1", "output.1.image"))
 
 
 def _rig(ctx, section=DREAM, source=None, values=None):
@@ -433,7 +433,7 @@ def test_a_deck_dreams_when_its_graph_holds_a_dream_on():
 
     from hyperspace.deck import dreams
 
-    spec = G.read_graph(wired(("colour.1", "dream.1.image"), ("dream.1", "output.all.image")),
+    spec = G.read_graph(wired(("colour.1.slot.1", "dream.1.slot.1.image"), ("dream.1.slot.1", "output.all.image")),
                         effects=set(FxState().specs))
     values = {"dream.1": {"on": True}}
     deck = NS(graph=NS(spec=spec), renderer=NS(fx=NS(state=NS(values=values))))
@@ -444,8 +444,8 @@ def test_a_deck_dreams_when_its_graph_holds_a_dream_on():
 
 @pytest.mark.slow
 def test_after_a_resize_it_dreams_at_the_resized_size(ctx):
-    section = wired(("colour.1", "resize.1.image"), ("resize.1", "dream.1.image"),
-                    ("dream.1", "output.1.image"), others=[{"kind": "resize"}])
+    section = wired(("colour.1.slot.1", "resize.1.image"), ("resize.1", "dream.1.slot.1.image"),
+                    ("dream.1.slot.1", "output.1.image"), others=[{"kind": "resize"}])
     fake = Fake()
     r = _rig(ctx, section, source=fake)
 
@@ -481,8 +481,8 @@ def test_end_to_end_offscreen(dream_mod, tmp_path):
                           "nodes": [{"kind": "resize"}, {"kind": "effect", "file": "dream"}],
                           "wires": [{"from": "shape.1", "to": "scene.geometry"},
                                     {"from": "scene", "to": "resize.1.image"},
-                                    {"from": "resize.1", "to": "dream.1.image"},
-                                    {"from": "dream.1", "to": "output.all.image"}]},
+                                    {"from": "resize.1", "to": "dream.1.slot.1.image"},
+                                    {"from": "dream.1.slot.1", "to": "output.all.image"}]},
                          effects=set(FxState().specs))
     assert not alone.notes, alone.notes
 
@@ -567,8 +567,8 @@ def test_latest_wins_under_a_slow_worker(dream_mod):
 
 @pytest.mark.slow
 def test_one_live_dream_a_second_passes_through_said(ctx):
-    section = wired(("colour.1", "dream.1.image"), ("dream.1", "dream.2.image"),
-                    ("dream.2", "output.1.image"),
+    section = wired(("colour.1.slot.1", "dream.1.slot.1.image"), ("dream.1.slot.1", "dream.2.slot.1.image"),
+                    ("dream.2.slot.1", "output.1.image"),
                     nodes=("colour",),
                     others=[{"kind": "effect", "file": "dream"},
                             {"kind": "effect", "file": "dream", "instance": 2}])

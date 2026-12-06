@@ -55,7 +55,7 @@ UNREADABLE = [
     pytest.param({"nodes": [{"kind": "scene"}]}, id="scene-outside-a-wired-frame"),
     pytest.param({"nodes": [{"kind": "lookback"}]}, id="lookback-outside-a-wired-frame"),
     pytest.param({"nodes": [{"kind": "copy", "of": "acid"}]}, id="copy-outside-a-wired-frame"),
-    *[pytest.param(_wired(wires=[{"from": "line.1", "to": "wave.1.amount", "depth": d}]),
+    *[pytest.param(_wired(wires=[{"from": "line.1.slot.1", "to": "wave.1.amount", "depth": d}]),
                    id=f"depth-{d!r}") for d in ("2", None, float("nan"), True)],
 ]
 

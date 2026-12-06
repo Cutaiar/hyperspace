@@ -67,7 +67,7 @@ import numpy as np
 from . import envelope, geometry, grip, lfo, poi, sequencer, tempo, totem
 from . import undo as undos
 from .fx import FxState
-from .graph import wire_node_kind
+from .graph import effect_of, wire_node_kind
 from .learn import Learn
 from .library import DeckInstall, Marks, MetaMarks
 from .loadable import LoadedPatch
@@ -1229,8 +1229,8 @@ def dreams(deck) -> bool:
         return False
     names = {e.name for e in spec.effects if e.file == "dream"}
     for w in spec.wires or ():
-        names |= {x for x in (w.src, w.node) if x.partition(".")[0] == "dream"
-                  and wire_node_kind(x) == "effect"}
+        names |= {effect_of(x) for x in (w.src, w.node) if x.partition(".")[0] == "dream"
+                  and wire_node_kind(x) in ("effect", "slot")}
     values = deck.renderer.fx.state.values
     return any(bool(values.get(n, {}).get("on")) for n in names)
 

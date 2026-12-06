@@ -88,6 +88,7 @@ from . import (
     patternids,
     pictureids,
     shapeids,
+    slotids,
 )
 from . import oldsection as O
 from .oldsection import wired_kind
@@ -183,7 +184,11 @@ TWENTY_TWO = 22
 # it (`pictureids`)
 TWENTY_THREE_SCHEMA = f"{LOADABLE_KIND}/23"
 TWENTY_THREE = 23
-SAVE_SCHEMA = TWENTY_THREE_SCHEMA
+# `/24`: every picture of an effect its slot by the id rule, `acid.1.slot.1`
+# the first (`slotids`)
+TWENTY_FOUR_SCHEMA = f"{LOADABLE_KIND}/24"
+TWENTY_FOUR = 24
+SAVE_SCHEMA = TWENTY_FOUR_SCHEMA
 # an old section's first backdrop, which an effect placed after the scene sat after
 OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
@@ -1165,7 +1170,8 @@ def wired_of(wiring: O.OldWiring, *, placements: bool = True, look: str = "off")
     it (`split_lookback`: the words hold no `dream.on`; "off", the
     default, draws no look-back) — only with `placements`, the last step —
     and made public parts (`retire_lookbacks`). The shape node is named as
-    today (`todays_names`), as every step's result is."""
+    today (`todays_names`), as every step's result is, and, with
+    `placements`, each effect's first picture as its slot 1 (`slotids`)."""
     section = section_of(wiring)
     made: dict[str, str] = {}
     out = wired_section(renamed(section), O.read(section),
@@ -1173,8 +1179,9 @@ def wired_of(wiring: O.OldWiring, *, placements: bool = True, look: str = "off")
     if not placements:
         return todays_names(out)
     # (and the look-back it drew made public parts, at its defaults)
-    return todays_names(split_retired(placed_wires(out, backdrop=made.get(OLD_BACKDROP)),
-                                          look))
+    lifted = todays_names(split_retired(placed_wires(out, backdrop=made.get(OLD_BACKDROP)),
+                                        look))
+    return slotids.document({"graph": lifted})["graph"]
 
 
 def split_retired(section: Any, look: str, rest: dict | None = None) -> Any:
@@ -3647,4 +3654,9 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         # an output's picture mute, last
         doc = pictureids.document(doc, migrate_notes)
         doc = {**doc, "schema": TWENTY_THREE_SCHEMA}
+    if version is None or version < TWENTY_FOUR:
+        # an effect's first picture its slot 1, last
+        doc = slotids.document(doc)
+        from_show = {slotids.rename(k) for k in from_show}
+        doc = {**doc, "schema": TWENTY_FOUR_SCHEMA}
     return Forward(doc, tuple(notes), tuple(migrate_notes), migrated, frozenset(from_show))

@@ -90,11 +90,11 @@ def test_the_tool_leaves_a_current_file_and_one_it_cannot_read_alone(tmp_path):
     path = bindings_path(tmp_path)
     Bindings.factory(path=path).write()
     assert M.plan(tmp_path) is None
-    text = json.dumps({"schema": "hyperspace.bindings/14", "bindings": []})
+    text = json.dumps({"schema": "hyperspace.bindings/15", "bindings": []})
     path.write_text(text)
     move, said, problems = M.survey(tmp_path)
     assert move is None and not said
-    assert problems == [f"{path}: not migrated — unknown schema 'hyperspace.bindings/14'"]
+    assert problems == [f"{path}: not migrated — unknown schema 'hyperspace.bindings/15'"]
     assert path.read_text() == text
 
 
@@ -111,7 +111,7 @@ def _prepare_the_last_layout(path):
 
 def _check_owners_file(move, t, path, before):
     doc = json.loads(path.read_text())
-    assert doc["schema"] == SCHEMA == "hyperspace.bindings/13"
+    assert doc["schema"] == SCHEMA == "hyperspace.bindings/14"
     assert "pad_layout" not in doc
     text = path.read_text()
     assert not re.search(r'"(pad|hat)(@\w+)?:(A|B|X|Y|UP|DOWN|LEFT|RIGHT)"', text)

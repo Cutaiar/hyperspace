@@ -80,7 +80,7 @@ def test_a_second_instance_carries_its_own_values_through_load_and_save(tmp_path
     reg = rig.reg
     assert missing == [] and rig.loaded_patch.notes == []
     assert reg["acid.1.twist"].value == 0.3 and reg["acid.2.twist"].value == 1.9
-    assert G.run_back(rig.loaded_patch.graph.spec, "output.all.image") == ("acid.1", "acid.2")
+    assert G.run_back(rig.loaded_patch.graph.spec, "output.all.image") == ("acid.1.slot.1", "acid.2.slot.1")
     assert not rig.lib.is_dirty(LOADABLE)
     doc = rig.loaded_patch.document("Twice")
     assert doc["graph"] == rig.loaded_patch.graph.free_doc()          # the frame

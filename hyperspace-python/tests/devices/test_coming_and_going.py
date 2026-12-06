@@ -301,7 +301,7 @@ def test_the_patchs_wanted_devices_are_its_own_rows_in_words():
                  Binding("hand:left.x", "view.zoom", "position"))
     t.modifiers = (modifiers.Modifier("mod.3", "smooth", ("hand:right.roll",)),)
     rig = rig_of(DESK)
-    ws = devices.wants_for(t, rig, ["acid.2", "wobble.2.amount", "mod.3"])
+    ws = devices.wants_for(t, rig, ["acid.2.slot.1", "wobble.2.amount", "mod.3"])
     assert ws == [Want("apc40", "lost", "cc", ("K1", "K2")),
                   Want("leap", "missing", "hand", ("right hand y", "right hand roll"))]
     assert devices.want_words(ws) == ("waits for apc40 (lost): K1, K2 · "

@@ -145,8 +145,8 @@ def test_a_keyed_picture_keeps_its_alpha_through_an_effect(ctx):
     assert not r.fx.compile_all()
     nodes = [{"kind": "composite"}, {"kind": "effect", "file": "testcard"},
              {"kind": "effect", "file": "fade"}]
-    wires = (("channel.a", "composite.1.under"), ("channel.a", "testcard.1.image"),
-             ("testcard.1", "fade.1.image"), ("fade.1", "composite.1.over"),
+    wires = (("channel.a", "composite.1.under"), ("channel.a", "testcard.1.slot.1.image"),
+             ("testcard.1.slot.1", "fade.1.slot.1.image"), ("fade.1.slot.1", "composite.1.over"),
              ("composite.1", "output.all.image"))
 
     def red(keys):
@@ -167,9 +167,9 @@ def test_a_trail_cut_by_the_cover_under_an_effect_is_drawn(ctx):
     after (Plasma at level 0: the picture as it is)."""
     nodes = [{"kind": "effect", "file": "plasma"}, {"kind": "effect", "file": "trail"},
              {"kind": "delay"}, {"kind": "cut"}, {"kind": "composite", "blend": "add"}]
-    base = [{"from": "scene", "to": "composite.1.under"}, {"from": "composite.1", "to": "plasma.1.image"},
-            {"from": "plasma.1", "to": "output.all.image"}, {"from": "scene", "to": "delay.1.image"},
-            {"from": "delay.1", "to": "trail.1.stack"}, {"from": "trail.1", "to": "cut.1.image"},
+    base = [{"from": "scene", "to": "composite.1.under"}, {"from": "composite.1", "to": "plasma.1.slot.1.image"},
+            {"from": "plasma.1.slot.1", "to": "output.all.image"}, {"from": "scene", "to": "delay.1.image"},
+            {"from": "delay.1", "to": "trail.1.slot.1.stack"}, {"from": "trail.1.slot.1", "to": "cut.1.image"},
             {"from": "cut.1", "to": "composite.1.over"}]
     alone = _cut_frame(ctx, base, nodes, delay=True)
     with_cover = _cut_frame(ctx, [*base, {"from": "scene.cover", "to": "cut.1.mask"}], nodes,
@@ -183,8 +183,8 @@ def test_a_trail_cut_by_the_cover_under_an_effect_is_drawn(ctx):
 def test_a_cut_by_the_cover_leaves_the_frame_drawn(ctx):
     nodes = [{"kind": "effect", "file": "plasma"}, {"kind": "cut"},
              {"kind": "composite", "blend": "add"}]
-    base = [{"from": "scene", "to": "composite.1.under"}, {"from": "composite.1", "to": "plasma.1.image"},
-            {"from": "plasma.1", "to": "output.all.image"}]
+    base = [{"from": "scene", "to": "composite.1.under"}, {"from": "composite.1", "to": "plasma.1.slot.1.image"},
+            {"from": "plasma.1.slot.1", "to": "output.all.image"}]
     cut = [{"from": "scene", "to": "cut.1.image"}, {"from": "scene.cover", "to": "cut.1.mask"},
            {"from": "cut.1", "to": "composite.1.over"}]
     alone = _cut_frame(ctx, base, nodes)
@@ -208,7 +208,7 @@ def test_a_keyed_effect_lets_the_scene_through_its_black(ctx):
     assert not r.fx.compile_all()
     nodes = [{"kind": "composite"}, {"kind": "effect", "file": "testcard"}]
     wires = (("shape.1", "scene.geometry"), ("scene", "composite.1.under"),
-             ("scene", "testcard.1.image"), ("testcard.1", "composite.1.over"),
+             ("scene", "testcard.1.slot.1.image"), ("testcard.1.slot.1", "composite.1.over"),
              ("composite.1", "output.all.image"))
 
     def drawn(keys):

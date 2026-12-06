@@ -46,6 +46,7 @@ from . import (
     patternids,
     pictureids,
     shapeids,
+    slotids,
 )
 from .loadables import bitmap_ids, pan_world
 from .palettecompat import palette_slice
@@ -228,7 +229,7 @@ def moved_note(src: str, dst: str, name: str, values: dict) -> str:
 
 def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None,
             moved: dict | None = None) -> dict:
-    """Fragment `doc` as a ``patch/14``, a copy; one already current as it
+    """Fragment `doc` as a ``patch/15``, a copy; one already current as it
     is, less the bitmap's ids (`loadables.bitmap_ids`). `files`: the effect specs its depths are measured against
     (`retaper.fx_files`; the shader folder's when None); `notes`, given,
     takes what the lift says (`backdrops.fragment`'s rows kept onto a host's
@@ -278,6 +279,8 @@ def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = N
     out = instanceids.fragment(out, notes, moved)
     # a hand mask's camera choice
     out = handmaskids.fragment(out, notes)
-    # an output's picture mute, last of all
+    # an output's picture mute
     out = pictureids.document(out, notes)
+    # an effect's first picture its slot 1, last of all
+    out = slotids.document(out)
     return {**out, "schema": SCHEMA}

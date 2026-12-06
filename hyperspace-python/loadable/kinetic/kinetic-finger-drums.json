@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/23",
+ "schema": "hyperspace.loadable/24",
  "name": "kinetic-finger-drums",
  "note": "Play it with your fingertips. Each thumb-to-finger pinch on the right hand is a drum: index bursts, middle splits the colours, ring doubles the picture, pinky floods it magenta and green. Hold the pinch and it sustains; let go and it rings out. A left pinch punches the camera in, a flick of the left hand flashes, and its height sets the spin.",
  "graph": {
@@ -28,22 +28,22 @@
    },
    {
     "from": "scene",
-    "to": "doublevision.1.image"
+    "to": "doublevision.1.slot.1.image"
    },
    {
-    "from": "doublevision.1",
-    "to": "deconverge.1.image"
+    "from": "doublevision.1.slot.1",
+    "to": "deconverge.1.slot.1.image"
    },
    {
-    "from": "deconverge.1",
-    "to": "tripcolour.1.image"
+    "from": "deconverge.1.slot.1",
+    "to": "tripcolour.1.slot.1.image"
    },
    {
-    "from": "tripcolour.1",
-    "to": "zoomblur.1.image"
+    "from": "tripcolour.1.slot.1",
+    "to": "zoomblur.1.slot.1.image"
    },
    {
-    "from": "zoomblur.1",
+    "from": "zoomblur.1.slot.1",
     "to": "output.all.image"
    },
    {

@@ -22,8 +22,10 @@ LOADABLE_KIND = "hyperspace.loadable"
 # camera node, `camera.<n>`, wired into its `camera`; the copies of a
 # geometry an instancing node's, `instances.<n>`, between it and its scene;
 # a hand mask's camera a wire into its `camera`, no `handmask.<n>.eye`; an
-# output's picture mute `output.<n>.picture` wherever a route names it)
-SAVE_VERSION = 23
+# output's picture mute `output.<n>.picture` wherever a route names it;
+# every picture of an effect its slot, `acid.1.slot.1` the first, the effect
+# node `acid.1` its knobs alone)
+SAVE_VERSION = 24
 SAVE_SCHEMA = f"{LOADABLE_KIND}/{SAVE_VERSION}"
 # the loadable patch's bus cuts, `graph.BusCuts`'s JSON
 BUS_KEY = "bus"
@@ -64,7 +66,8 @@ def effect_of(pid: str) -> str | None:
 
 
 def wire_end(dst: Any) -> str | None:
-    """The node a wire's `to` names (`acid.1.image` → `acid.1`), None for none."""
+    """The node a wire's `to` names (`acid.1.slot.1.image` → `acid.1.slot.1`),
+    None for none."""
     return dst.rpartition(".")[0] if isinstance(dst, str) and "." in dst else None
 
 
@@ -86,8 +89,8 @@ def section_effects(section: Any) -> set[str]:
     for w in section.get("wires") or []:
         if isinstance(w, dict):
             for name in (w.get("from"), wire_end(w.get("to"))):
-                if isinstance(name, str) and wired_kind(name) == "effect":
-                    out.add(name)
+                if isinstance(name, str) and wired_kind(name) in ("effect", "slot"):
+                    out.add(G.effect_of(name))
     return out
 
 

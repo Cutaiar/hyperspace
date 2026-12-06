@@ -81,15 +81,16 @@ def test_the_built_run_is_in_wire_order(ctx, tmp_path):
     through, the run is built (All outputs' picture) but no end shows it."""
     spec_doc = frame_runs.over(frame_runs.section(*RUN),
                                nodes=[{"kind": "effect", "file": "acid", "instance": 2}])
-    assert G.run_back(G.read_graph(spec_doc), "output.all.image") == RUN
+    assert G.run_back(G.read_graph(spec_doc), "output.all.image") == tuple(
+        G.picture_of(e) for e in RUN)
     shows = [Shows(through=True), Shows(picture=False, through=True)]
     g = graph(shows, spec_doc, effects=tuple(sorted(RUN)))
 
     assert g.run == RUN
     # (a wiring that says no run has the empty one)
     assert graph(shows, effects=RUN).run == ()
-    assert "shown(palette.1)" not in g.nodes and g.nodes["palette.1"].inputs["image"] is \
-        g.nodes["acid.2"]
+    assert "shown(palette.1.slot.1)" not in g.nodes and g.nodes["palette.1.slot.1"].inputs["image"] is \
+        g.nodes["acid.2.slot.1"]
     for end, src, k in (("shown(palette.1.slot.2)", "composite.1", 2),
                         ("shown(palette.1.slot.3)", "composite.2", 3)):
         names = [f"{e}.slot.{k}" for e in RUN]
@@ -102,7 +103,7 @@ def test_the_built_run_is_in_wire_order(ctx, tmp_path):
         order = [n.name for n in g.order]
         assert [order.index(n) for n in names] == sorted(order.index(n) for n in names)
         assert order.index(names[-1]) < order.index(end)
-    assert all(isinstance(g.nodes[f"{e}.slot.{k}"], G.Slot) for e in RUN for k in (2, 3))
+    assert all(isinstance(g.nodes[f"{e}.slot.{k}"], G.Effect) for e in RUN for k in (2, 3))
     # none given: no effect node
     bare = G.build_graph([View(S(), (10, 10))], frame_runs.run())
     assert bare.nodes["shown(scene)"].inputs["image"] is bare.nodes["scene"]
@@ -118,5 +119,5 @@ def test_the_built_run_is_in_wire_order(ctx, tmp_path):
     end = g.outputs[0].inputs["image"]
     assert [e.effect for e in G._effects_of(end.inputs["image"])] == ["wobble.1", "acid.1"]
     order = [n.name for n in g.order]
-    assert order.index("wobble.1") < order.index("acid.1")
-    assert r.stats["effects"] == ["wobble.1", "acid.1"]
+    assert order.index("wobble.1.slot.1") < order.index("acid.1.slot.1")
+    assert r.stats["effects"] == ["wobble.1.slot.1", "acid.1.slot.1"]

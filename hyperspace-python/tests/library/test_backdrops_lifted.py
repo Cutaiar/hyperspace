@@ -40,7 +40,7 @@ def test_each_backdrop_is_a_composite_numbered_past_the_documents_own():
                              "nodes": ["render:backdrop"]}])
     fwd = M.forward(doc, {})
     out = fwd.doc
-    assert out["schema"] == M.SAVE_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/23"
+    assert out["schema"] == M.SAVE_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/24"
     assert fwd.migrated == M.BACKDROPS_MIGRATED_NOTE.format(old="hyperspace.loadable/13",
                                                             new=M.SAVE_SCHEMA)
     sec = out["graph"]
@@ -87,7 +87,7 @@ def test_a_patch_with_a_backdrop_lifts_to_a_composite_and_its_port_follows():
                       "was": "output.all.image"}],
            "layout": {"render:backdrop": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/14"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/15"
     assert out["nodes"] == [{"kind": "channel", "channel": "a"}, {"kind": "composite"}]
     assert out["wires"] == [{"from": "channel.a", "to": "composite.1.under"}]
     assert out["values"] == {"composite.1.under_alpha": 0.5}
@@ -171,11 +171,11 @@ def test_an_old_effect_after_the_scene_sits_after_the_backdrop_only():
     when there is no backdrop, though a composite lays the scene over a
     picture; after the backdrop's composite when there is one."""
     pairs = {(w["from"], w["to"]) for w in M.forward(_old(False), {}).doc["graph"]["wires"]}
-    assert {("scene", "acid.1.image"), ("acid.1", "composite.1.over")} <= pairs
+    assert {("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "composite.1.over")} <= pairs
     out = M.forward(_old(True), {}).doc
     pairs = {(w["from"], w["to"]) for w in out["graph"]["wires"]}
     assert {("channel.a", "composite.2.under"), ("scene", "composite.2.over"),
-            ("composite.2", "acid.1.image"), ("scene", "composite.1.over")} <= pairs
+            ("composite.2", "acid.1.slot.1.image"), ("scene", "composite.1.over")} <= pairs
     assert out["values"]["composite.2.under_alpha"] == 0.5
 
 
@@ -223,7 +223,7 @@ def test_a_wired_six_with_a_backdrop_puts_an_effect_after_the_scene_after_it():
     out = M.forward(doc, {}).doc
     pairs = {(w["from"], w["to"]) for w in out["graph"]["wires"]}
     assert {("channel.a", "composite.1.under"), ("scene", "composite.1.over"),
-            ("composite.1", "acid.1.image"), ("acid.1", "output.all.image")} <= pairs
+            ("composite.1", "acid.1.slot.1.image"), ("acid.1.slot.1", "output.all.image")} <= pairs
     assert ("composite.1", "output.all.image") not in pairs
 
 

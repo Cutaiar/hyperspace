@@ -312,9 +312,9 @@ LAYER      scene(cover)      the faces' mask, `scene.cover`, only where a wire t
 COMPOSITE  composite.<n>   `over` laid on `under`, `under` over the ground at the composite's
                       own `under_alpha` (a channel straight in: its own fit at that alpha);
                       a scene wired into `over` clears see-through
-EFFECT     acid.1 … palette.1, acid.1.slot.2 …   one node per wired effect instance, and a pass
-                      per slot past the first (plan 89: the instance on another picture, the
-                      one set of knobs); on, its pass over its input into a
+EFFECT     acid.1.slot.1 … acid.1.slot.2 …   one pass per wired slot of an effect
+                      instance (each its own picture, the node's one set of knobs, every
+                      slot an `Effect` named by it); on, its pass over its input into a
                       pool texture or its consumer; off, its input read through
 MASK       matte, segment   (plan 39) a one-channel mask at its maker's size: matte from a picture
                       (luma, alpha, chroma); segment from its worker's model, a frame or two
@@ -436,8 +436,8 @@ rate and a hooked file's knobs refuse one in words (`fx.knob_refusal`,
 `graph.knob_refusal`); up to `fx.KNOB_UNITS` (12) knobs of one effect at once. On
 GRAPH the port is drawn once wired, a field cable dropped on the knob's own row
 wires it (`graphview.knob_pin`), and its menu's **depth ▸** sets the depth
-(`graphview.depth_choices`, `set_wire_depth`). A slot reads its effect's knob
-fields, as it reads its knobs. **A retired effect** (Hue cycle, plan 67) is
+(`graphview.depth_choices`, `set_wire_depth`). Every slot reads its effect
+node's knob fields, as it reads its knobs. **A retired effect** (Hue cycle, plan 67) is
 rewritten by the migration's last step, keyed on its file
 (`graphmigrate.hue_turns`; a fragment's, `migration.fragments.forward`), and
 the steps before it still place it where an old stack ran it
@@ -489,7 +489,7 @@ chain folded in a group **dream** — Resize (keyed) → Dream → Hue turn / Pa
 the fragment ladder too); the starters land the same. The LOOKBACK page is retired:
 the dream's knobs are its FX strip.
 
-**Running with no input** (R15, row 1114). An effect or slot nothing is wired
+**Running with no input** (R15, row 1114). An effect's slot nothing is wired
 into is never built — unless it is a generator, which `graph.runs_unfed` alone
 decides: a file with no input port (`@takes image none`: Point, Rings … the
 field generators) or one whose Python half says `GENERATOR` (plan 80: the
@@ -613,9 +613,11 @@ scene's `geometry` in that geometry's place, its `view.InstancesState`
 `copies`); a geometry wired into no instancing node draws one copy,
 `view.ONE_COPY`; fed by nothing it builds nothing, said), `pattern`,
 `hands.<n>` with its
-`.layer` and `.guide`, `channel.<c>`, effects and their slots (plan 89:
-`acid.1.slot.2`, declared by the effect's `"slots"`, drawn as ports of its one
-node — the copy node is gone), and the
+`.layer` and `.guide`, `channel.<c>`, effects and their slots (`acid.1` the
+node, holding its knobs and their field ports; `acid.1.slot.1`, `acid.1.slot.2`
+… its pictures, each its own `image`, `aux`, `field` and `stack` in and its
+picture out, declared by the effect's `"slots"` — one with none — and drawn as
+rows of ports on its one node), and the
 outputs. `frame`, `fx`, `grounded`, `capture` and `cover` are not nodes of
 the section, and there are no pipelines: the old per-pipeline run is wires
 and slots. **`Shown`** is the one internal end: one per distinct picture
@@ -998,8 +1000,11 @@ met, never a graph word, `view.GRAPH_WORDS`, which `FxState.load` refuses in wor
 in `ViewState.nodes` under its id — `FxState.values` is that store's
 effect states (`FxState.bind`, which `params.build_patch` calls with the
 view's store), and its phases and clocks are keyed by the same id. Its
-slots past the first are `<node id>.slot.<k>` (`acid.1.slot.2`), the
-first its own ports (DEBT `effect-first-slot-is-the-effect`). Its params
+pictures are its slots by the id rule, `<node id>.slot.<k>` from 1
+(`acid.1.slot.1`); the node itself holds its knobs and their field ports,
+and makes no picture (a wire out of it is refused in words,
+`graph.EFFECT_MAKES_NOTHING`). A keyed effect's black is clear is its
+slot's (`acid.1.slot.1.key.level`), drawn on the effect's node. Its params
 are read off their ids (`view.effect_owner`, within `node_owner`), so the
 canvas, the side panel, node mode and a patch's members need no table for
 it; a slot shows its effect's knobs. **A shape** is under the rule by

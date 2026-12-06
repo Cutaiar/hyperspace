@@ -45,7 +45,7 @@ def wired(*pairs, nodes=("colour", "read")):
             "wires": [{"from": a, "to": b} for a, b in pairs]}
 
 
-READ = wired(("colour.1", "delay.1.image"), ("delay.1", "read.1.stack"), ("read.1", "output.1.image"),
+READ = wired(("colour.1.slot.1", "delay.1.image"), ("delay.1", "read.1.slot.1.stack"), ("read.1.slot.1", "output.1.image"),
              ("delay.1", "output.2.image"))
 
 
@@ -98,7 +98,7 @@ def test_read_shows_the_frame_at_frames_back_and_nothing_with_no_delay(ctx):
 
     # a reader with no delay wired shows nothing
     section = {"frame": "wired", "nodes": [{"kind": "effect", "file": "read"}],
-               "wires": [{"from": "read.1", "to": "output.1.image"}]}
+               "wires": [{"from": "read.1.slot.1", "to": "output.1.image"}]}
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
@@ -294,9 +294,9 @@ def test_the_history_never_holds_the_dim(ctx):
 def test_the_slit_scan_example_shows_two_moments_across_the_frame(ctx):
     """A Line field on Read's At (a time displace, no node of its own):
     the left and the right of the frame show different frames."""
-    section = wired(("colour.1", "delay.1.image"), ("delay.1", "read.1.stack"),
-                    ("read.1", "output.1.image"), nodes=("colour", "read", "line"))
-    section["wires"].append({"from": "line.1", "to": "read.1.at", "depth": 3.0})
+    section = wired(("colour.1.slot.1", "delay.1.image"), ("delay.1", "read.1.slot.1.stack"),
+                    ("read.1.slot.1", "output.1.image"), nodes=("colour", "read", "line"))
+    section["wires"].append({"from": "line.1.slot.1", "to": "read.1.at", "depth": 3.0})
     r, s = _rig(ctx, section, depth=8, values={"read": {"at": 2.0}, "line": {}})
     for i, h in enumerate(HUES):
         r.fx.state.values["colour.1"]["hue"] = h
@@ -319,8 +319,8 @@ def test_the_stack_keeps_the_pictures_the_delay_takes_at_its_rate(ctx):
 
 @pytest.mark.slow
 def test_trail_lays_the_kept_frames_by_age_and_over_shows_the_newest(ctx):
-    section = wired(("colour.1", "delay.1.image"), ("delay.1", "trail.1.stack"),
-                    ("trail.1", "output.1.image"), nodes=("colour", "trail"))
+    section = wired(("colour.1.slot.1", "delay.1.image"), ("delay.1", "trail.1.slot.1.stack"),
+                    ("trail.1.slot.1", "output.1.image"), nodes=("colour", "trail"))
     # added: one colour throughout, three frames of it, summed
     r, s = _rig(ctx, section, depth=3, values={"trail": {"level": 1.0, "fade": 10.0, "lay": 1}})
     for i in range(5):
@@ -337,8 +337,8 @@ def test_trail_lays_the_kept_frames_by_age_and_over_shows_the_newest(ctx):
 def test_trail_over_takes_a_keyed_scenes_clear_black_as_clear(ctx):
     """Keyed black recorded into a stack stays see-through even in an opaque
     window, so Trail's over does not cover older copies with it."""
-    section = wired(("colour.1", "delay.1.image"), ("delay.1", "trail.1.stack"),
-                    ("trail.1", "output.1.image"), nodes=("colour", "trail"))
+    section = wired(("colour.1.slot.1", "delay.1.image"), ("delay.1", "trail.1.slot.1.stack"),
+                    ("trail.1.slot.1", "output.1.image"), nodes=("colour", "trail"))
     section["keys"] = ["colour.1"]
     r, s = _rig(ctx, section, depth=3, values={"trail": {"level": 1.0, "fade": 10.0, "lay": 0}})
     from hyperspace.view import KeyState

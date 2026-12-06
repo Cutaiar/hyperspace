@@ -114,8 +114,8 @@ def test_flicking_a_switch_or_stepping_a_size_reuses_the_textures(ctx):
     # same objects throughout
     assert SIZED_KEEP_FRAMES == 30
     m = _media(a=Still(_rgba(16, 9, RED)), b=Still(_rgba(40, 30, BLUE)))
-    r = _switch_renderer(ctx, m, [("channel.a", "acid.2.image"), ("acid.2", "switch.1.in1"),
-                                  ("channel.b", "acid.3.image"), ("acid.3", "switch.1.in2"),
+    r = _switch_renderer(ctx, m, [("channel.a", "acid.2.slot.1.image"), ("acid.2.slot.1", "switch.1.in1"),
+                                  ("channel.b", "acid.3.slot.1.image"), ("acid.3.slot.1", "switch.1.in2"),
                                   ("switch.1", "pattern.1.media")],
                          [SWITCH, {"kind": "effect", "file": "acid", "instance": 2},
                           {"kind": "effect", "file": "acid", "instance": 3}], {"acid": 3},

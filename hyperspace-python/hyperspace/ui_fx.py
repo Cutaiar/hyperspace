@@ -40,9 +40,11 @@ from .graph import (
     _PICTURE_PORTS,
     FED_BY_NOTHING,
     FIELD_PORT,
+    effect_of,
     hungry,
     is_knob_port,
     run_back,
+    slot_name,
     wire_node_kind,
 )
 from .view import PATTERN_KIND, SHAPE_KIND, ShapeState
@@ -101,11 +103,19 @@ def groups(spec) -> list[tuple[str, list[str]]]:
              or is_knob_port(w.node, kind_of(w.node), w.port)]
     names = {e.name for e in spec.effects}
     for w in wires:
-        names.update(n for n in (w.src, w.node) if kind_of(n) == "effect")
+        names.update(effect_of(n) for n in (w.src, w.node) if kind_of(n) == "slot")
+    # (an effect's pictures are its slots: its paths start at each of them)
+    slots_of: dict[str, set[str]] = {n: {slot_name(n, 1)} for n in names}
+    for e in spec.effects:
+        slots_of.setdefault(e.name, set()).update(x.name for x in e.slot_list())
+    for w in wires:
+        for n in (w.src, w.node):
+            if kind_of(n) == "slot":
+                slots_of.setdefault(effect_of(n), set()).add(n)
     out_of: dict[str, list] = {}
     for w in wires:
         out_of.setdefault(w.src, []).append(w)
-    run = run_back(spec, "output.all.image")
+    run = [effect_of(x) for x in run_back(spec, "output.all.image")]
     ends: dict[str, dict[str, int]] = {}      # effect → its ends → its distance from each
 
     def follow(node: str, seen: frozenset[str]) -> dict[str, int]:
@@ -114,7 +124,15 @@ def groups(spec) -> list[tuple[str, list[str]]]:
             kind, port = kind_of(w.node), w.port
             if w.node in seen:
                 continue
-            if kind in ("effect", "switch", "composite", "slot") and port != "aux":
+            if kind == "effect":
+                # (a field into a knob reaches where every slot of that effect goes)
+                for slot in sorted(slots_of.get(w.node, ())):
+                    if slot in seen:
+                        continue
+                    for end, d in follow(slot, seen | {slot}).items():
+                        got[end] = min(got.get(end, d + 1), d + 1)
+                continue
+            if kind in ("switch", "composite", "slot") and port != "aux":
                 for end, d in follow(w.node, seen | {w.node}).items():
                     got[end] = min(got.get(end, d + 1), d + 1)
                 continue
@@ -123,9 +141,13 @@ def groups(spec) -> list[tuple[str, list[str]]]:
         return got
 
     for name in names:
-        ends[name] = follow(name, frozenset({name}))
+        got: dict[str, int] = {}
+        for slot in sorted(slots_of[name]):
+            for end, d in follow(slot, frozenset({slot})).items():
+                got[end] = min(got.get(end, d), d)
+        ends[name] = got
     by: dict[str, list[str]] = {}
-    unfed = hungry(spec)        # never built, wherever its path leads
+    unfed = {effect_of(x) for x in hungry(spec)}    # never built, wherever its path leads
     for name in sorted(names):
         for end in ({UNFED: 0} if name in unfed else ends[name] or {UNREACHED: 0}):
             by.setdefault(end, []).append(name)
@@ -147,7 +169,7 @@ def _end_of(dst: str, kind: str | None, node: str, port: str) -> str:
     if kind == "output":
         return f"→ output {node.partition('.')[2]}"
     if port == "aux":
-        return f"→ {node} aux"
+        return f"→ {effect_of(node)} aux"
     return f"→ {node}"
 
 

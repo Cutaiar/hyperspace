@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/23",
+ "schema": "hyperspace.loadable/24",
  "name": "distort-hand-blocks",
  "note": "Sliding cells you raise with a hand. No sound needed: the right hand's height is Amount, from nothing at the bottom; the left hand's height brings in the colour split.",
  "graph": {
@@ -28,10 +28,10 @@
    },
    {
     "from": "scene",
-    "to": "blocks.1.image"
+    "to": "blocks.1.slot.1.image"
    },
    {
-    "from": "blocks.1",
+    "from": "blocks.1.slot.1",
     "to": "output.all.image"
    },
    {

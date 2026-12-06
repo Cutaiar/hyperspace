@@ -129,7 +129,7 @@ def test_a_channel_on_an_aux_is_drawn_at_the_mix(ctx):
     r.fx.state.values["blend.1"].update(on=True, mix=1.0, mode=0)
     # (blend in the run, its aux wired)
     r.wiring = G.read_graph(frame_runs.over(frame_runs.section_of_fx(r.fx.state),
-                                            ("channel.a", "blend.1.aux"))).wiring()
+                                            ("channel.a", "blend.1.slot.1.aux"))).wiring()
 
     pic = _pic(ctx, r, faces_view(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False)}),
                frames=2)
@@ -231,7 +231,7 @@ def test_an_aux_wire_leaves_the_effect_in_its_run():
     effects = ("acid.1", "blend.1", "palette.1")
     shows = [Shows(), Shows(through=True)]        # (a copy of blend through)
     base = graph(shows, frame_runs.section(*effects), effects=effects, size=(96, 64))
-    sec = frame_runs.over(frame_runs.section(*effects), ("channel.a", "blend.1.aux"))
+    sec = frame_runs.over(frame_runs.section(*effects), ("channel.a", "blend.1.slot.1.aux"))
     assert G.read_graph(sec).notes == ()
     g = graph(shows, sec, effects=effects, size=(96, 64))
 

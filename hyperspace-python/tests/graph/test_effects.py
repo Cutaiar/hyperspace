@@ -77,7 +77,7 @@ def test_an_off_effect_reads_through_and_runs_no_pass(ctx):
     r = every_one_wired(rig(ctx, effects=("warp.1",)))
     calls = _count(r)
     run(ctx, r, views(ctx, S()), frames=3)
-    assert [n for n, _ in calls] == ["warp.1"] * 3 and r.stats["effects"] == ["warp.1"]
+    assert [n for n, _ in calls] == ["warp.1"] * 3 and r.stats["effects"] == ["warp.1.slot.1"]
     assert r.stats["chain_runs"] == 1
 
 
@@ -243,8 +243,8 @@ def test_an_effect_whose_file_is_missing_reads_through_and_comes_back(ctx, tmp_p
     g = r._graph
     assert [e.effect for e in G._effects_of(g.outputs[0].inputs["image"].inputs["image"])
             ] == ["warp.1"]
-    assert g.dormant["acid.1"].endswith("no acid effect in this build")
-    assert G.run_back(spec, ALL) == ("warp.1", "acid.1") and G.Wire("acid.1", ALL) in spec.wires
+    assert g.dormant["acid.1.slot.1"].endswith("no acid effect in this build")
+    assert G.run_back(spec, ALL) == ("warp.1.slot.1", "acid.1.slot.1") and G.Wire("acid.1.slot.1", ALL) in spec.wires
     assert not np.array_equal(got, with_acid)
     # the run without acid, from a state of its own stepped the same frames
     # (the clocks: two frames, then two more from the same start)
@@ -266,15 +266,15 @@ def test_an_effect_whose_file_is_missing_reads_through_and_comes_back(ctx, tmp_p
 
     spec = G.read_graph(frame_runs.section("foo.1", "acid.1"), effects={"acid", "wobble"})
     assert spec.notes == ()
-    assert G.run_back(spec, ALL) == ("foo.1", "acid.1")
+    assert G.run_back(spec, ALL) == ("foo.1.slot.1", "acid.1.slot.1")
     g = G.build_graph(plain_views(Switches()), spec.wiring(), effects=("acid.1", "wobble.1"))
     assert g.run == ("acid.1",)
     assert [e.effect for e in G._effects_of(g.outputs[0].inputs["image"].inputs["image"])
             ] == ["acid.1"]
-    assert "no foo effect in this build" in g.dormant["foo.1"]
+    assert "no foo effect in this build" in g.dormant["foo.1.slot.1"]
     # a wire on a missing effect that is no run's stays refused
-    branch = G.read_graph(frame_runs.over(frame_runs.section(), ("channel.a", "foo.1.image"),
-                                          ("foo.1", "output.2.image")), effects={"acid"})
+    branch = G.read_graph(frame_runs.over(frame_runs.section(), ("channel.a", "foo.1.slot.1.image"),
+                                          ("foo.1.slot.1", "output.2.image")), effects={"acid"})
     assert len(branch.notes) == 2 and all("no foo effect in this build" in n for n in branch.notes)
 
 
@@ -291,8 +291,8 @@ def test_two_instances_of_one_effect_are_two_passes_with_their_own_values(ctx):
     calls = _count(r)
     run(ctx, r, views(ctx, S()), frames=2)
     g = r._graph
-    assert isinstance(g.nodes["acid.1"], G.Effect) and isinstance(g.nodes["acid.2"], G.Effect)
-    assert (g.nodes["acid.1"].effect, g.nodes["acid.2"].effect) == ("acid.1", "acid.2")
+    assert isinstance(g.nodes["acid.1.slot.1"], G.Effect) and isinstance(g.nodes["acid.2.slot.1"], G.Effect)
+    assert (g.nodes["acid.1.slot.1"].effect, g.nodes["acid.2.slot.1"].effect) == ("acid.1", "acid.2")
     assert [n for n, _ in calls] == ["acid.1", "acid.2"] * 2
 
     one = rig(ctx, effects=("acid.1",), hands=False)
@@ -305,8 +305,8 @@ def test_two_instances_of_one_effect_are_two_passes_with_their_own_values(ctx):
     b = run(ctx, two, views(ctx, S()))[0]
     assert two.stats["chain_runs"] == 1 and not np.array_equal(a, b)
     assert G.run_back(G.read_graph(frame_runs.section("acid.1", "acid.2")),
-                      "output.all.image") == ("acid.1", "acid.2")
-    assert {(w.src, w.dst) for w in two.wiring.wires} >= {("acid.1", "acid.2.image")}
+                      "output.all.image") == ("acid.1.slot.1", "acid.2.slot.1")
+    assert {(w.src, w.dst) for w in two.wiring.wires} >= {("acid.1.slot.1", "acid.2.slot.1.image")}
     first = dict(fx.values["acid.1"])
 
     def frame(twist):
@@ -332,7 +332,7 @@ def test_a_through_window_runs_its_slot_chain_once_with_one_direct_end(ctx):
     for hands in (False, True):
         r = rig(ctx, hands=hands)
         run(ctx, r, wviews(ctx, r, Thru()), frames=2)
-        assert "shown(warp.1.slot.2)" in r._graph.nodes and "shown(warp.1)" not in r._graph.nodes
+        assert "shown(warp.1.slot.2)" in r._graph.nodes and "shown(warp.1.slot.1)" not in r._graph.nodes
         assert r.stats["ends"] == ["shown(warp.1.slot.2)"]
         assert r.stats["chain_runs"] == 1 and r.stats["layer"] is hands
         assert r.stats["direct"] is True
@@ -351,7 +351,7 @@ def test_a_slot_is_its_effects_and_an_undeclared_slot_is_refused():
                               ("acid.2.slot.3", "output.all.image"),
                               nodes=[{"kind": "effect", "file": "acid", "instance": 2,
                                       "slots": 3}]))
-    assert spec.notes == () and spec.slots == (G.SlotAt("acid.2", 2), G.SlotAt("acid.2", 3))
+    assert spec.notes == () and spec.slots == tuple(G.SlotAt("acid.2", k) for k in (1, 2, 3))
     assert spec.effect_names() == {"acid.2"}
     spec = G.read_graph(wired(("scene", "acid.1.slot.2.image")))
     assert spec.notes == (note(("scene", "acid.1.slot.2.image"), G.SLOT_NOT_DECLARED.format(
@@ -367,8 +367,8 @@ def test_an_effect_branch_read_at_two_sizes_is_made_once_each_and_does_not_leak(
     picture (the frame's size) runs two passes a frame — one per size — and
     neither the effects' pool nor the sized pools grow over 100 frames."""
     size = (160, 120)
-    pairs = [("channel.a", "acid.2.image"), ("acid.2", "shape.1.faces"),
-             ("acid.2", "output.2.image")]
+    pairs = [("channel.a", "acid.2.slot.1.image"), ("acid.2.slot.1", "shape.1.faces"),
+             ("acid.2.slot.1", "output.2.image")]
     r = _renderer(ctx, _media(a=Still(_rgba(16, 9, RED, right=BLUE))), pairs,
                   [_instance("acid", 2)], {"acid": 2}, {"acid.2": {"on": True, "mix": 1.0}})
     vs = [View(Switches(), size, target=_fbo(ctx, *size)),
@@ -377,7 +377,7 @@ def test_an_effect_branch_read_at_two_sizes_is_made_once_each_and_does_not_leak(
     counts = []
     for k in range(110):
         r.draw_outputs(s, *size, 1.0, vs, t_now=2.0 + k / 60)
-        counts.append(r.stats["effects"].count("acid.2"))
+        counts.append(r.stats["effects"].count("acid.2.slot.1"))
         if k == 9:
             at10 = (len(r.fx._tex), {k: len(v) for k, v in r._pools.items()}, len(r._frames))
     assert ctx.error == "GL_NO_ERROR"

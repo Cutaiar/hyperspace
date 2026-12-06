@@ -204,12 +204,12 @@ def test_a_field_crossing_a_saved_patch_edge_is_saved_a_field():
     def into(dst):
         return patches.wire_type(G.Wire("rings.1", dst), patches.INTO)
 
-    assert into("displace.1.field") == G.FIELD
+    assert into("displace.1.slot.1.field") == G.FIELD
     assert into("displace.1.slot.2.field") == G.FIELD
-    assert into("displace.1.image") == G.IMAGE
+    assert into("displace.1.slot.1.image") == G.IMAGE
     assert into("displace.1.slot.2.image") == G.IMAGE
-    assert patches.wire_type(G.Wire("rings.1", "displace.1.field"), patches.OUT) == G.FIELD
-    assert patches.wire_type(G.Wire("displace.1", "output.1.image"), patches.OUT) == G.IMAGE
+    assert patches.wire_type(G.Wire("rings.1.slot.1", "displace.1.slot.1.field"), patches.OUT) == G.FIELD
+    assert patches.wire_type(G.Wire("displace.1.slot.1", "output.1.image"), patches.OUT) == G.IMAGE
 
 
 def test_one_rule_for_running_with_no_input():
@@ -229,10 +229,10 @@ def test_one_rule_for_running_with_no_input():
     # each wired onward with nothing in: what the builder does, the views say
     for name, runs in (("mandel", True), ("wave", False), ("acid", False),
                        ("waveform", False), ("rings", True)):
-        port = "displace.1.field" if effect_field(name) else "output.1.image"
+        port = "displace.1.slot.1.field" if effect_field(name) else "output.1.image"
         file, name = name, f"{name}.1"
-        section = wired((name, port), ("scene", "displace.1.image"),
-                        ("displace.1", "output.2.image"), nodes=(file, "displace"))
+        section = wired((name, port), ("scene", "displace.1.slot.1.image"),
+                        ("displace.1.slot.1", "output.2.image"), nodes=(file, "displace"))
         g, spec = _built(section), _spec(section)
         assert (name in g.dormant) is not runs, (name, g.dormant)
         assert (name in G.unfed(spec)) is not runs and (name in G.hungry(spec)) is not runs

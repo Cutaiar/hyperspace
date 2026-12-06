@@ -60,7 +60,7 @@ def test_a_conflicting_spawn_or_splice_asks_once_and_keeps_the_hosts_rows(rig):
     # keep all: the splice lands, the host's row on the control stays, one undo step
     ui_routing.keep_all(panel)
     assert ui_routing.settle_sheet(panel, True) is None
-    assert ("scene", "acid.1.image") in wires(rig) and ("delay.1", "output.all.image") in wires(rig)
+    assert ("scene", "acid.1.slot.1.image") in wires(rig) and ("delay.1", "output.all.image") in wires(rig)
     assert ("scene", "output.all.image") not in wires(rig)
     desk = [(b.target) for b in table.bindings if b.source == "cc:0:48" and b.layer == "preset"]
     assert desk == ["shape.1.bright"]
@@ -84,7 +84,7 @@ def test_a_conflicting_spawn_or_splice_asks_once_and_keeps_the_hosts_rows(rig):
     two = json.loads(ACID_WASH.read_text())
     two["name"] = "two in"
     two["ports"] = [*two["ports"],
-                    {"id": "in2", "type": "image", "to": "wobble.1.image", "was": "scene"}]
+                    {"id": "in2", "type": "image", "to": "wobble.1.slot.1.image", "was": "scene"}]
     (rig.lib.home / PATCHES / "two-in.json").write_text(json.dumps(two))
     why = ui_graph.spawn(panel, "two-in", (1.0, 2.0), splice=cable)
     assert why == graphview.SPLICE_ONE.format(name="two in", i=2, si="s", o=1, so="")
@@ -100,7 +100,7 @@ def test_wire_as_saved_wires_only_free_ports(rig):
     depth = closed(u)
     # the free inlet is wired, the taken outlet refused, in one undo step
     assert ui_graph.wire_as_saved(panel, gid) == "output.all.image is taken"
-    assert ("scene", "acid.1.image") in wires(rig)
+    assert ("scene", "acid.1.slot.1.image") in wires(rig)
     assert ("delay.1", "output.all.image") not in wires(rig)
     assert closed(u, 20.0) == depth + 1
     # the port freed, it wires
@@ -111,7 +111,7 @@ def test_wire_as_saved_wires_only_free_ports(rig):
     spec = G.read_graph({"frame": "wired", "wires": [{"from": "shape.1", "to": "scene.geometry"}],
                          "nodes": [{"kind": "effect", "file": "acid"}]})
     entry = {"id": "group.1", "name": "g", "nodes": ["render:acid.1"],
-             "ports": [{"id": "in", "type": "image", "to": "acid.1.image", "was": "tripcolour"}]}
+             "ports": [{"id": "in", "type": "image", "to": "acid.1.slot.1.image", "was": "tripcolour"}]}
     assert graphview.open_ports(spec, entry) == [entry["ports"][0]]
 
     class GS:
@@ -165,8 +165,8 @@ def test_save_as_patch_writes_its_own_file_only(rig):
     assert "patches.groupable(" in inspect.getsource(graphview.Edit.group)
     assert "patches.groupable(" in inspect.getsource(graphview.attach_groups)
     assert "patches.crossing(" in inspect.getsource(graphview._boundary)
-    spec = G.read_graph({"frame": "wired", "wires": [{"from": "scene", "to": "warp.1.image"},
-                                                      {"from": "warp.1", "to": "output.all.image"}]})
+    spec = G.read_graph({"frame": "wired", "wires": [{"from": "scene", "to": "warp.1.slot.1.image"},
+                                                      {"from": "warp.1.slot.1", "to": "output.all.image"}]})
     ids = ["render:scene", "render:warp.1", "render:output.all", "env.2"]
     canvas, said = patches.groupable(spec, None, ids)
     assert canvas.render == ("scene", "warp.1") and canvas.envs == (2,)

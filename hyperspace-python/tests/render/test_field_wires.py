@@ -39,11 +39,11 @@ from ._12 import (
 
 moderngl = pytest.importorskip("moderngl")
 
-FIELD_INTO = {"tofield": [("pattern.1", "tofield.1.image")],
-              "waveform": [("rings.1", "waveform.1.image")],
-              "combine": [("rings.1", "combine.1.image"), ("line.1", "combine.1.field")],
-              "cellaction": [("cells.1", "waveform.1.image"), ("waveform.1", "cellaction.1.image"),
-                             ("cells.2", "cellaction.1.field")]}
+FIELD_INTO = {"tofield": [("pattern.1", "tofield.1.slot.1.image")],
+              "waveform": [("rings.1.slot.1", "waveform.1.slot.1.image")],
+              "combine": [("rings.1.slot.1", "combine.1.slot.1.image"), ("line.1.slot.1", "combine.1.slot.1.field")],
+              "cellaction": [("cells.1.slot.1", "waveform.1.slot.1.image"), ("waveform.1.slot.1", "cellaction.1.slot.1.image"),
+                             ("cells.2.slot.1", "cellaction.1.slot.1.field")]}
 
 
 @pytest.mark.slow
@@ -54,8 +54,8 @@ def test_a_depth_changed_alone_reaches_the_picture(ctx):
     from hyperspace.render import Renderer
 
     def section(d):
-        return knob_wired(("scene", "wave.1.image"), ("wave.1", "output.all.image"),
-                          {"from": "line.1", "to": "wave.1.amount", "depth": d})
+        return knob_wired(("scene", "wave.1.slot.1.image"), ("wave.1.slot.1", "output.all.image"),
+                          {"from": "line.1.slot.1", "to": "wave.1.amount", "depth": d})
     r = Renderer(ctx)
     r.ghost_of("hands.1").state.on = False
     r.fx.state.values["line.1"].update(on=True, angle=0.0)
@@ -74,7 +74,7 @@ def test_a_depth_changed_alone_reaches_the_picture(ctx):
 @pytest.mark.slow
 def test_a_displace_slot_takes_a_field(ctx):
     """A field wired into `displace.1.slot.2.field` moves that slot's picture."""
-    section = wired(("scene", "displace.1.slot.2.image"), ("rings.1", "displace.1.slot.2.field"),
+    section = wired(("scene", "displace.1.slot.2.image"), ("rings.1.slot.1", "displace.1.slot.2.field"),
                     ("displace.1.slot.2", "output.1.image"))
     section["nodes"] = [{"kind": "effect", "file": "rings"},
                         {"kind": "effect", "file": "displace", "slots": 2}]
@@ -98,13 +98,13 @@ def test_a_field_is_raw_signed_and_unbounded(ctx):
 def test_a_field_on_a_knob_moves_the_picture_in_all_outputs_run(ctx):
     """Line into Wave's Amount, wired on `output.all`: a depth of 0 draws what
     no field draws; a depth moves the picture."""
-    plain = knob_wired(("scene", "wave.1.image"), ("wave.1", "output.all.image"))
+    plain = knob_wired(("scene", "wave.1.slot.1.image"), ("wave.1.slot.1", "output.all.image"))
     values = {"line": {"angle": 0.0}, "wave": {"amount": 0.0, "waves": 2.0}}
     alone = render_knob(ctx, plain, values)
 
     def with_depth(d):
-        return render_knob(ctx, knob_wired(("scene", "wave.1.image"), ("wave.1", "output.all.image"),
-                                           {"from": "line.1", "to": "wave.1.amount", "depth": d}),
+        return render_knob(ctx, knob_wired(("scene", "wave.1.slot.1.image"), ("wave.1.slot.1", "output.all.image"),
+                                           {"from": "line.1.slot.1", "to": "wave.1.amount", "depth": d}),
                            values)
     assert np.array_equal(with_depth(0.0), alone)
     assert alone[..., :3].max() > 30                       # a picture, not black
@@ -119,8 +119,8 @@ def test_a_field_reaches_displace_in_all_outputs_run(ctx):
     from hyperspace.render import Renderer
 
 
-    section = wired(("scene", "displace.1.image"), ("rings.1", "displace.1.field"),
-                    ("displace.1", "output.all.image"))
+    section = wired(("scene", "displace.1.slot.1.image"), ("rings.1.slot.1", "displace.1.slot.1.field"),
+                    ("displace.1.slot.1", "output.all.image"))
     out = []
     for amount in (0.0, 0.15):
         r = Renderer(ctx)
@@ -131,7 +131,7 @@ def test_a_field_reaches_displace_in_all_outputs_run(ctx):
         vs = _views(ctx, 1)
         r.draw_outputs(_faces(), 160, 120, 1.0, vs, t_now=2.0)
         assert ctx.error == "GL_NO_ERROR"
-        assert r.stats["effects"] == ["rings.1", "displace.1"]
+        assert r.stats["effects"] == ["rings.1.slot.1", "displace.1.slot.1"]
         out.append(_px(vs[0].target).astype(int))
     assert out[0][..., :3].max() > 30                       # a picture, not black
     assert (np.abs(out[1] - out[0]).max(axis=2) > 20).mean() > 0.05
@@ -211,8 +211,8 @@ def test_a_fields_range_is_its_largest_magnitude_not_a_samples(ctx):
 def test_a_keyed_displace_still_reads_its_field(ctx):
     """A keyed node is built through a `KeyNode`; the field binds to the effect
     behind it, as its aux does."""
-    section = {**wired(("scene", "displace.1.image"), ("rings.1", "displace.1.field"),
-                       ("displace.1", "output.1.image")), "keys": ["displace.1"]}
+    section = {**wired(("scene", "displace.1.slot.1.image"), ("rings.1.slot.1", "displace.1.slot.1.field"),
+                       ("displace.1.slot.1", "output.1.image")), "keys": ["displace.1"]}
     a, b = shots(ctx, section, {"rings": {"on": True, "out": 1}})
     assert (np.abs(b - a).max(axis=2) > 20).mean() > 0.05
 
@@ -248,18 +248,18 @@ def test_a_refused_knob_is_left_out_of_the_pass(ctx):
 
 
 def _mask_section():
-    section = wired(("scene", "cut.1.image"), ("rings.1", "cut.1.mask"), ("cut.1", "output.1.image"),
+    section = wired(("scene", "cut.1.image"), ("rings.1.slot.1", "cut.1.mask"), ("cut.1", "output.1.image"),
                     nodes=("rings",))
     section["nodes"].append({"kind": "cut"})
     return section
 
 
 @pytest.mark.parametrize("section, said", [
-    (wired(("scene", "displace.1.field"), nodes=("rings", "displace", "wave")),
+    (wired(("scene", "displace.1.slot.1.field"), nodes=("rings", "displace", "wave")),
      "scene makes a picture, displace.1.field takes a field — put a To field (tofield) between"),
-    (wired(("scene", "rings.1.image"), nodes=("rings", "displace", "wave")),
+    (wired(("scene", "rings.1.slot.1.image"), nodes=("rings", "displace", "wave")),
      "rings.1 has no port 'image'"),
-    (wired(("rings.1", "wave.1.field"), nodes=("rings", "displace", "wave")),
+    (wired(("rings.1.slot.1", "wave.1.slot.1.field"), nodes=("rings", "displace", "wave")),
      "wave.1 has no port 'field'"),
     (_mask_section(), "rings.1 makes a field, cut.1.mask takes a mask"),
 ])
@@ -369,7 +369,7 @@ def test_the_field_is_made_once_for_every_reader(ctx):
     r = rig(ctx, BASIC, ON)
     draw_rig(ctx, r)
     g = r._graph
-    m, d = g.nodes["rings.1"], g.nodes["displace.1"]
+    m, d = g.nodes["rings.1.slot.1"], g.nodes["displace.1.slot.1"]
     assert d.inputs["field"] is m and d.INPUTS["field"] == G.FIELD
     pic = g.nodes["rings.1(picture)"]
     assert pic.inputs["field"] is m

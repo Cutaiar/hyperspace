@@ -340,7 +340,7 @@ def dream_rig(ctx, source=None, values=None):
     section = {"frame": "wired",
                "nodes": [{"kind": "effect", "file": n} for n in ("colour", "dream")],
                "wires": [{"from": a, "to": b} for a, b in
-                         (("colour.1", "dream.1.image"), ("dream.1", "output.1.image"))]}
+                         (("colour.1.slot.1", "dream.1.slot.1.image"), ("dream.1.slot.1", "output.1.image"))]}
     spec = G.read_graph(section, effects=set(FxState().specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()

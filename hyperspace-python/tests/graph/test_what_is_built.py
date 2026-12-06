@@ -67,7 +67,7 @@ def _built(g, name):
 
 
 @pytest.mark.parametrize("node, name, port, pin, kind, dormant", [
-    (ACID2, "acid.2", "acid.2.image", "acid.2", G.Effect, "wire its input"),
+    (ACID2, "acid.2.slot.1", "acid.2.slot.1.image", "acid.2.slot.1", G.Effect, "wire its input"),
     ({"kind": "switch"}, "switch.1", "switch.1.in1", "switch.1", G.SwitchNode, None),
     ({"kind": "resize"}, "resize.1", "resize.1.image", "resize.1", G.ResizeNode, "wire its input"),
     ({"kind": "matte"}, "matte.1", "matte.1.image", "matte.1", G.MatteNode, "wire its input"),
@@ -113,8 +113,8 @@ def test_an_unreached_node_is_never_built_or_run(node, name, port, pin, kind, do
         # nothing runs for it, and no channel is read for it, while acid beside it runs
         ctx = request.getfixturevalue("ctx")
         r = _renderer(ctx, _media(a=Still(_rgba(16, 9))),
-                      [("channel.a", "acid.2.image"), ("scene", "acid.1.image"),
-                       ("acid.1", "output.1.image")],
+                      [("channel.a", "acid.2.slot.1.image"), ("scene", "acid.1.slot.1.image"),
+                       ("acid.1.slot.1", "output.1.image")],
                       [node, {"kind": "effect", "file": "acid"}], {"acid": 2},
                       {"acid.2": {"on": True, "mix": 1.0}, "acid.1": {"on": True}})
         _draw(ctx, r, _empty(), frames=2)
@@ -137,24 +137,26 @@ def test_a_generator_placed_alone_draws_and_every_reader_agrees_it_runs_unfed(ct
         FxState())
 
     for name in (*generators, plain):
-        spec = G.read_graph(wired(*FACTORY_FRAME, (name, "output.2.image"),
+        spec = G.read_graph(wired(*FACTORY_FRAME, (G.picture_of(name), "output.2.image"),
                                   nodes=[{"kind": "effect", "file": name[:-2]}]),
                             effects=set(specs))
         assert spec.notes == ()
         g = G.build_graph([View(Switches(), (64, 48)) for _ in range(2)],
                           spec.wiring(), (name,))
+        pic = G.picture_of(name)
         if name in generators:
-            assert _built(g, name) and name not in G.unfed(spec) | G.hungry(spec)
+            assert _built(g, pic) and pic not in G.unfed(spec) | G.hungry(spec)
         else:
-            assert not _built(g, name)
-            assert name in G.unfed(spec) and name in G.hungry(spec)
-            assert "fed by nothing" in g.dormant[name]
+            assert not _built(g, pic)
+            assert pic in G.unfed(spec) and pic in G.hungry(spec)
+            assert "fed by nothing" in g.dormant[pic]
 
     # drawn: a generator alone paints, a plain effect does not
     for name, draws in (("colour.1", True), (plain, False)):
-        r = _renderer(ctx, None, [(name, "output.1.image")],
+        pic = G.picture_of(name)
+        r = _renderer(ctx, None, [(pic, "output.1.image")],
                       [{"kind": "effect", "file": name[:-2]}], None,
                       {name: {"on": True, "mix": 1.0}})
         px = _draw(ctx, r, _empty())[0]
-        assert name in r.stats["effects"] if draws else name not in r.stats["effects"]
+        assert pic in r.stats["effects"] if draws else pic not in r.stats["effects"]
         assert bool(px[..., :3].max() > 0) == draws

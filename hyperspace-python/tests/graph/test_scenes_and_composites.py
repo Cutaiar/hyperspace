@@ -62,14 +62,14 @@ def test_the_faces_read_only_what_is_wired_into_them(ctx):
     assert G.PatternNode.KIND == "pattern" and G.PatternNode.INPUTS == {"media": G.IMAGE}
     assert G.PatternNode.OUTPUT == G.IMAGE and G.PatternNode.MAKES
     acid = [{"kind": "effect", "file": "acid"}]
-    g = G.build_graph(vs, _wiring(("shape.1", "scene.geometry"), ("pattern.1", "acid.1.image"),
-                                  ("acid.1", "shape.1.faces"), ("scene", "output.all.image"),
+    g = G.build_graph(vs, _wiring(("shape.1", "scene.geometry"), ("pattern.1", "acid.1.slot.1.image"),
+                                  ("acid.1.slot.1", "shape.1.faces"), ("scene", "output.all.image"),
                                   nodes=acid), effects=("acid.1",))
-    pat, acid = g.nodes["pattern.1"], g.nodes["acid.1"]
+    pat, acid = g.nodes["pattern.1"], g.nodes["acid.1.slot.1"]
     assert isinstance(pat, G.PatternNode) and acid.inputs["image"] is pat
     assert g.nodes["shape.1"].inputs["faces"] is acid and "acid.1" not in g.run
     order = [n.name for n in g.order]
-    assert order.index("pattern.1") < order.index("acid.1") < order.index("shape.1")
+    assert order.index("pattern.1") < order.index("acid.1.slot.1") < order.index("shape.1")
     # a channel straight into the pattern's layer: no fitted node of its own
     g = G.build_graph(vs, _wiring(*BASE, ("channel.a", "pattern.1.media"),
                                   ("pattern.1", "shape.1.faces")))
@@ -78,8 +78,8 @@ def test_the_faces_read_only_what_is_wired_into_them(ctx):
     assert g.timed == flat.timed
     # a branch under the scene, at the composite's own under alpha
     g = G.build_graph(vs, _wiring(("shape.1", "scene.geometry"), ("scene", "composite.1.over"),
-                                  ("channel.b", "kaleido.2.image"),
-                                  ("kaleido.2", "composite.1.under"),
+                                  ("channel.b", "kaleido.2.slot.1.image"),
+                                  ("kaleido.2.slot.1", "composite.1.under"),
                                   ("composite.1", "output.all.image"),
                                   nodes=[_instance("kaleido", 2), {"kind": "composite"}]),
                       effects=("kaleido", "kaleido.2"))
@@ -93,12 +93,12 @@ def test_the_faces_read_only_what_is_wired_into_them(ctx):
     # red turned to green), neither red nor the pattern. The wire to the faces
     # removed, hueturn.2 reaches nothing and the frame is the frame with no media
     plain = faces_draw(ctx, wired_renderer(ctx, pairs=BASE), _faces())[0]
-    pairs = [*BASE, ("channel.a", "hueturn.2.image"), ("hueturn.2", "shape.1.faces")]
+    pairs = [*BASE, ("channel.a", "hueturn.2.slot.1.image"), ("hueturn.2.slot.1", "shape.1.faces")]
     nodes = [_instance("hueturn", 2)]
     r = wired_renderer(ctx, faces_media(a=FacesStill(_rgba(16, 9))), pairs, nodes, HUE, HUE_ON)
     r.fx.state.phase["hueturn.2"] = 1 / 3
     (got,) = faces_draw(ctx, r, _faces())
-    assert r.face_error == "" and "hueturn.2" in r.stats["effects"]
+    assert r.face_error == "" and "hueturn.2.slot.1" in r.stats["effects"]
     c, base = _centre(got), _centre(plain)
     assert not (c[:, 0] > 2 * c[:, 1] + 20).any(), c[:4]               # not red
     assert (c[:, 1] > c[:, 0] + 20).mean() > 0.9, c[:4]                # turned: green
@@ -223,17 +223,17 @@ def test_a_composite_lays_over_under_or_adds_by_its_blend(ctx):
               ("scene", "composite.1.over"), ("composite.1", "output.all.image"))
     assert g.nodes["scene"].ground == 0.0
     g = built(("shape.1", "scene.geometry"), ("channel.a", "composite.1.under"),
-              ("scene", "kaleido.1.image"), ("kaleido.1", "composite.1.over"),
+              ("scene", "kaleido.1.slot.1.image"), ("kaleido.1.slot.1", "composite.1.over"),
               ("composite.1", "output.all.image"), nodes=(comp, kal))
     assert g.nodes["scene"].ground == 0.0
-    assert g.nodes["kaleido.1"].laid_over and g.nodes["kaleido.1"].see_through
+    assert g.nodes["kaleido.1.slot.1"].laid_over and g.nodes["kaleido.1.slot.1"].see_through
     g = built(("shape.1", "scene.geometry"), ("channel.a", "composite.1.over"),
               ("scene", "composite.1.under"), ("composite.1", "output.all.image"))
     assert g.nodes["scene"].ground is None
-    g = built(("shape.1", "scene.geometry"), ("scene", "kaleido.1.image"),
-              ("kaleido.1", "output.all.image"), nodes=(kal,))
+    g = built(("shape.1", "scene.geometry"), ("scene", "kaleido.1.slot.1.image"),
+              ("kaleido.1.slot.1", "output.all.image"), nodes=(kal,))
     assert g.nodes["scene"].ground is None
-    assert not g.nodes["kaleido.1"].laid_over and not g.nodes["kaleido.1"].see_through
+    assert not g.nodes["kaleido.1.slot.1"].laid_over and not g.nodes["kaleido.1.slot.1"].see_through
     g = built(("shape.1", "scene.geometry"), ("channel.a", "composite.1.under"),
               ("scene", "composite.1.over"), ("composite.1", "output.all.image"),
               nodes=({"kind": "composite", "blend": "add"},))
@@ -281,12 +281,12 @@ def test_a_composite_lays_over_under_or_adds_by_its_blend(ctx):
     m = faces_media(b=FacesStill(_rgba(16, 9, RED, right=BLUE)))
     m.channels["b"].fit = 2                                   # stretch: fills
     half = {"composite.1": CompositeState(under_alpha=0.5)}
-    pairs = [*BASE[:1], ("scene", "composite.1.over"), ("channel.b", "kaleido.2.image"),
-             ("kaleido.2", "composite.1.under"), ("composite.1", "output.all.image")]
+    pairs = [*BASE[:1], ("scene", "composite.1.over"), ("channel.b", "kaleido.2.slot.1.image"),
+             ("kaleido.2.slot.1", "composite.1.under"), ("composite.1", "output.all.image")]
     r = wired_renderer(ctx, m, pairs, [_instance("kaleido", 2), {"kind": "composite"}],
                        {"kaleido": 2}, {"kaleido.2": {"on": True, "mix": 1.0}})
     (got,) = faces_draw(ctx, r, _empty(nodes=half), size=size)
-    assert "kaleido.2" in r.stats["effects"] and "composite.1" in r._graph.nodes
+    assert "kaleido.2.slot.1" in r.stats["effects"] and "composite.1" in r._graph.nodes
     # the reference: the same pass over the fitted still, by hand
     src = r._media_fit("b", size)
     out = ctx.texture(size, 4)
@@ -368,12 +368,12 @@ def test_a_hands_composite_wired_into_an_output_is_laid_as_its_picture(ctx):
     g = G.build_graph([View(s, (10, 10)) for s in (S(), S(), S())], r.wiring,
                       effects=("warp.1",))
     o2, o3 = g.nodes["output.2"], g.nodes["output.3"]
-    assert (o2.inputs["image"] is g.nodes["shown(warp.1)"]
+    assert (o2.inputs["image"] is g.nodes["shown(warp.1.slot.1)"]
             and o2.inputs["hands"] is g.nodes["hands.1.layer"])
     assert o3.inputs["image"] is None and o3.inputs["hands"] is g.nodes["hands.1.layer"]
     a, b, _ = run(ctx, r, vs, frames=2)
     assert np.array_equal(a, b)                    # the scene, the hands over: once
-    assert r.stats["routes"][1:] == [("shown(warp.1)", True), (None, True)]
+    assert r.stats["routes"][1:] == [("shown(warp.1.slot.1)", True), (None, True)]
     assert r.stats["chain_runs"] == 1              # no copy runs
 
 
@@ -458,7 +458,7 @@ def test_two_scenes_of_one_shape_pose_it_once_a_frame(ctx):
     assert a.any() and np.array_equal(a, b)           # one pose, both scenes alike
     assert faced and all(p is None for p in faced)    # the plain pattern: no face pass
 
-    wired_faces = (*pairs, ("channel.a", "kaleido.1.image"), ("kaleido.1", "shape.1.faces"))
+    wired_faces = (*pairs, ("channel.a", "kaleido.1.slot.1.image"), ("kaleido.1.slot.1", "shape.1.faces"))
     r = wired_renderer(ctx, faces_media(a=FacesStill(_rgba(16, 9))), wired_faces,
                        [*nodes, {"kind": "effect", "file": "kaleido"}])
     faced = []

@@ -245,13 +245,6 @@ fix deletes the entry and its pointers.
 - **The proper fix (the owner's direction):** first-instance handling goes entirely. Every node's id is `<kind>.<n>` numbered from 1, and every instance is named and stored the same way, by its node id, in the node-state store: each kind joins the id rule (`view.node_owner`, `params.NODE_PARAMS` or a declaration of its own as the effects' `fx.declare`), and the migration names it (the camera).
 - **Cost while it stays:** each of those kinds carries two code paths and its own prefix (`PARAM_PREFIX`); a migration has to know every exception.
 
-### effect-first-slot-is-the-effect
-
-- **Where:** `hyperspace/graph.py:slot_name`, `split_slot`, `SlotAt`, `Slot`, `EffectAt.slot_list`; `hyperspace/graphview.py` (an effect's port rows, `slot_names`, `add_slot`, `drop_slots`); `tools/migration/idrule.py:node`
-- **What it does now:** an effect node `acid.1` draws on as many pictures as its entry's `"slots"`. Its first is the node itself (`acid.1.image` in, `acid.1` out); each further one is `<node id>.slot.<k>` from 2 (`acid.1.slot.2`). The first slot has no name of its own.
-- **The proper fix:** every slot named by the id rule from 1 (`acid.1.slot.1`), the effect node holding only the knobs and their field ports, the migration renaming every wire into or out of an effect's own ports.
-- **Cost while it stays:** a slot's name depends on whether it is the first; code that walks an effect's pictures treats slot 1 as the node and slot k ≥ 2 as a `Slot`.
-
 ### canvas-and-output-ownership-tables
 
 - **Where:** `hyperspace/graphview.py:OWNERS` and its owner functions, `params_of`; `hyperspace/patches.py:_param_rows`, `EYE_KEYS`; `hyperspace/graph.py:PARAM_PREFIX`, `param_prefix`; `hyperspace/params.py:PATCH_GROUPS`, `SHARED_META_GROUPS`, `part_of_id`

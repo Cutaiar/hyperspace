@@ -66,7 +66,7 @@ def test_switched_off_after_drawing_unwired_it_leaves_the_ground(ctx, flip):
     off with the wiring as it was, left its last picture on the output —
     its paint wrote nothing. Off, it clears to the ground, on a direct
     output and on a flipped one (the cached-texture path)."""
-    r, s, vs = _wired(ctx, [("mandel.1", "output.1.image")],
+    r, s, vs = _wired(ctx, [("mandel.1.slot.1", "output.1.image")],
                       {"mandel": {"on": True, "iters": 64.0, "output": 1}}, flip=flip)
     assert _drawn(ctx, r, s, vs).max() > 100
     r.fx.state.values["mandel.1"]["on"] = False
@@ -478,16 +478,16 @@ def test_with_nothing_wired_in_it_draws_the_whole_frame(ctx):
     picture is not seen) — and an ordinary effect with no input still reads
     nothing."""
     on = {"mandel": {"on": True, "iters": 64.0, "output": 1}}
-    r, s, vs = _wired(ctx, [("mandel.1", "output.1.image")], on)
+    r, s, vs = _wired(ctx, [("mandel.1.slot.1", "output.1.image")], on)
     alone = _drawn(ctx, r, s, vs)
     assert alone.max() > 100, "the frame is black with nothing wired in"
     g = r._graph
-    assert "mandel.1" in g.nodes and g.nodes["mandel.1"].inputs["image"] is None
+    assert "mandel.1" in g.nodes and g.nodes["mandel.1.slot.1"].inputs["image"] is None
     assert "mandel.1" not in g.dormant
-    r2, s2, vs2 = _wired(ctx, [("scene", "mandel.1.image"), ("mandel.1", "output.1.image")], on)
+    r2, s2, vs2 = _wired(ctx, [("scene", "mandel.1.slot.1.image"), ("mandel.1.slot.1", "output.1.image")], on)
     fed = _drawn(ctx, r2, s2, vs2)
     assert np.abs(alone - fed).max() <= 2.0
-    r3, s3, vs3 = _wired(ctx, [("acid.1", "output.1.image")], {"acid": {"on": True}})
+    r3, s3, vs3 = _wired(ctx, [("acid.1.slot.1", "output.1.image")], {"acid": {"on": True}})
     assert _drawn(ctx, r3, s3, vs3).max() < 5
 
 

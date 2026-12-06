@@ -35,7 +35,7 @@ def test_a_bindings_twelve_gets_the_rename_and_nothing_else():
                         {"source": "key:Z", "target": "shape.1.reset", "op": "fire"}],
            "units": {"depth": "taper"}}
     out, notes = bindings.migrate(copy.deepcopy(doc))
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/13"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/14"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("note:0:53", "output.1.picture"), ("param:output.2.picture", "b:0"),
         ("key:Z", "shape.1.reset")]
@@ -97,7 +97,7 @@ def test_the_app_reads_no_scene_key_and_no_scene_id(tmp_path):
     cfg = config.load(p)
     assert "tools/migrate_library.py" in cfg["error"]
     assert config.screens(cfg)[0]["picture"] is True
-    assert "hyperspace.bindings/13" in routing.refusal({"schema": "hyperspace.bindings/12",
+    assert "hyperspace.bindings/14" in routing.refusal({"schema": "hyperspace.bindings/12",
                                                        "bindings": []})
     assert view.before_id_rule("output.1.scene")
     assert not view.before_id_rule("output.1.picture")
@@ -124,7 +124,7 @@ def test_a_loadable_twenty_two_names_the_picture_in_every_reference_and_nowhere_
     doc = _scaled_twenty_two()
     got = loadables.migrate(copy.deepcopy(doc))
     out = got.doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/23"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/24"
     assert out["routes"][0]["scale"] == "output.1.picture"
     assert out["macros"]["macro.1"]["subs"][0]["base"] == "output.2.picture"
     assert (out["name"], out["note"], out["macros"]["macro.1"]["label"]) == (
@@ -142,7 +142,7 @@ def test_a_patch_thirteen_names_the_picture_in_its_route_scale():
            "desk": [], "macros": {}, "lfos": [], "envs": [], "ports": [], "layout": {}}
     notes: list[str] = []
     out = fragments.forward(copy.deepcopy(doc), notes=notes)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/14"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/15"
     assert out["routes"][0]["scale"] == "output.1.picture"
     assert any("picture mute" in n for n in notes)
     assert fragments.forward(copy.deepcopy(out)) == out

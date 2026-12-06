@@ -73,7 +73,7 @@ def test_a_wire_to_an_undeclared_node_is_dropped_with_a_note_naming_it(section_o
 
 
 def test_a_wire_from_frame_or_to_fx_or_by_an_old_id_is_dropped_with_a_note():
-    for pair, name in ((("scene", "fx.image"), "fx"), (("frame", "acid.1.image"), "frame")):
+    for pair, name in ((("scene", "fx.image"), "fx"), (("frame", "acid.1.slot.1.image"), "frame")):
         spec = G.read_graph(wired(pair))
         assert spec.notes == (note(pair, G.GONE_IN_A_WIRED_FRAME.format(name=name)),)
         assert spec.wires == ()
@@ -91,8 +91,8 @@ def test_geometry_and_ground_go_only_where_they_belong():
     spec = G.read_graph(wired(("shape.1", "output.all.image")))
     assert spec.notes == (note(("shape.1", "output.all.image"),
                                "shape.1 makes geometry, output.all.image takes a picture"),)
-    spec = G.read_graph(wired(("hands.1", "acid.1.image")))
-    assert spec.notes == (note(("hands.1", "acid.1.image"),
+    spec = G.read_graph(wired(("hands.1", "acid.1.slot.1.image")))
+    assert spec.notes == (note(("hands.1", "acid.1.slot.1.image"),
                                G.GEOMETRY_INTO_SCENE.format(src="hands.1")),)
     spec = G.read_graph(wired(("shape.1", "scene.geometry")))
     assert spec.notes == () and spec.wires == (G.Wire("shape.1", "scene.geometry"),)
@@ -108,8 +108,8 @@ def test_geometry_and_ground_go_only_where_they_belong():
                               ("shape.1", "scene.geometry"), ("scene", "output.all.image")))
     assert spec.notes == ()
     assert "ground" not in G.reaches(spec)
-    spec = G.read_graph(wired(("ground", "acid.1.image")))
-    assert spec.notes == (note(("ground", "acid.1.image"), G.GROUND_ONLY_INTO_OUTPUTS),)
+    spec = G.read_graph(wired(("ground", "acid.1.slot.1.image")))
+    assert spec.notes == (note(("ground", "acid.1.slot.1.image"), G.GROUND_ONLY_INTO_OUTPUTS),)
     assert G.GROUND == "ground"
 
 
@@ -127,8 +127,8 @@ def test_a_switch_takes_eight_pictures_and_a_ninth_is_dropped():
 
 def test_a_depth_on_a_picture_wire_is_dropped():
     spec = G.read_graph(
-        _knob_section(("wave.1", "output.all.image"),
-                      {"from": "scene", "to": "wave.1.image", "depth": 2.0}),
+        _knob_section(("wave.1.slot.1", "output.all.image"),
+                      {"from": "scene", "to": "wave.1.slot.1.image", "depth": 2.0}),
         effects=set(FxState().specs))
     assert any("only a field into a knob takes one" in n for n in spec.notes), spec.notes
 
