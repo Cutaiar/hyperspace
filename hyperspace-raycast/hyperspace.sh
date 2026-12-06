@@ -3,7 +3,7 @@
 # Required parameters:
 # @raycast.schemaVersion 1
 # @raycast.title Hyperspace
-# @raycast.mode compact
+# @raycast.mode silent
 
 # Optional parameters:
 # @raycast.icon ⬛
@@ -63,9 +63,9 @@ if [ -n "$PID" ]; then
     sleep 0.1
   done
   echo "focus pid $PID: frontmost is pid ${FRONT:-unknown}" >> "$LOG"
-  if [ "$FRONT" = "$PID" ]; then
-    echo "Hyperspace brought to front"
-  else
+  # Silent mode shows the last line printed, so a focus that worked prints
+  # nothing: the app coming forward is the answer.
+  if [ "$FRONT" != "$PID" ]; then
     echo "Hyperspace is running; could not bring it forward (see $LOG)"
   fi
   exit 0
