@@ -960,12 +960,12 @@ def dial(panel, k, a, p, cx: float, cy: float, r: float) -> tuple[bool, tuple]:
     moved = False
     if not dim and not typing:
         st = _held(panel, f"knob.{a.id}", active, lambda: (p.norm,))
-        pressed = st is not None and "out" not in st     # the press frame: motion before it is not a drag
-        if pressed:
-            st["out"] = shape.detent is None or \
-                abs(p.norm - shape.detent) * ui.KNOB_THROW > ui.DETENT_PX
-        if st is not None and not pressed and io.mouse_delta.y:
-            moved = _turn(p, shape, st, io.mouse_delta.y)
+        if st is not None:
+            if "out" not in st:             # the press frame: motion before it is not a drag
+                st["out"] = shape.detent is None or \
+                    abs(p.norm - shape.detent) * ui.KNOB_THROW > ui.DETENT_PX
+            elif io.mouse_delta.y:
+                moved = _turn(p, shape, st, io.mouse_delta.y)
         if hovered and imgui.is_mouse_double_clicked(0):
             home = _home(panel, p, shape)
             if home is not None:
