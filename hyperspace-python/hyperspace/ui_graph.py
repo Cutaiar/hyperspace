@@ -517,6 +517,9 @@ def _state(panel) -> dict:
     # never saved, not an undo step
     st.setdefault("revealed", set())
     st.setdefault("tint", False)            # plain red until lit
+    st.setdefault("wire_style", WIRE_STYLES[0])     # how a cable is drawn (`WIRE_STYLES`)
+    st.setdefault("wire_dim", False)        # lit: cables off the selected or hovered nodes fade
+    st.setdefault("wire_faint", frozenset())        # … the wire ids faded this frame
     st.setdefault("cost", False)            # no gpu cost marks until lit
     st.setdefault("cost_ms", {})            # … each node's eased time, while lit
     st.setdefault("thumb_hover", None)      # the node whose thumbnail the pointer is on
@@ -1796,6 +1799,15 @@ def _canvas_menu(panel, st: dict, view: graphview.View, words: str) -> None:
         st["patch_only"] = not st["patch_only"]
     _tint_chip(st)
     _cost_chip(st)
+    hit = ui.chip_group([f"{w}##graph.wires" for w in WIRE_STYLES],
+                        [w == st["wire_style"] for w in WIRE_STYLES],
+                        [WIRES_TIP] * len(WIRE_STYLES))
+    if hit is not None:
+        st["wire_style"] = WIRE_STYLES[hit]
+    if ui.lit_chip("dim others##graph.wires", st["wire_dim"]):
+        st["wire_dim"] = not st["wire_dim"]
+    if imgui.is_item_hovered():
+        ui.tooltip(WIRE_DIM_TIP)
     imgui.text_disabled(head_line(st, view))
     if imgui.is_item_hovered():
         ui.tooltip(EDIT_HINT)
@@ -2541,6 +2553,12 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     clear = imgui.ImVec4(0, 0, 0, 0)
     ed.push_style_color(ed.StyleColor.pin_rect, clear)
     ed.push_style_color(ed.StyleColor.pin_rect_border, clear)
+    # a wire the page strokes is lit by the page (`_wire_pointer`): the
+    # widget's marks on its own link under it, which lies elsewhere, are off
+    own_wires = st["wire_style"] in OWN_STYLES
+    if own_wires:
+        ed.push_style_color(ed.StyleColor.hov_link_border, clear)
+        ed.push_style_color(ed.StyleColor.sel_link_border, clear)
     st["pin_hot"] = _hovered_pin(st)
     # the canvas rect on screen this frame (what a thumbnail
     # is wanted for), and where the thumbnails come from
@@ -2575,7 +2593,6 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
                 _node_shown(st, n, drawn)
             if st["cost"]:
                 st["cost_drawn"].add(n.id)
-    _back_pins(st, view, drawn)         # the slings' ends
     for g in view.groups:               # a folded group's node, an open one's title
         if g.open:
             _region_title(panel, st, g)
@@ -2600,7 +2617,6 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     singles, bundles = _wiring(st, view)
     st["tints"] = cable_tints(st, view)
     wires = 0
-    want: dict[str, float] = {}               # the sling pins the next frame draws
     st["curves"] = {}
     held: list = []
 
@@ -2609,22 +2625,33 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
             held.append(_node_boxes(st, view))
         return held[0]
 
+    style = st["wire_style"]
+    ends = [*((c.id, a, b) for c, a, b in singles),
+            *((b.id, b.src_port, b.dst_port) for b in bundles)]
+    st["wire_faint"] = _wire_faint(st, view, ends)
+    lanes = wire_lanes(view, st["pin_xy"], ends) if style in (TRACK, STEP) else {}
     for c, a, b in singles:
         if a in drawn and b in drawn:
-            po, pi = _ends(st, view, c.id, a, b, drawn, want, boxes)
-            _risers(st, view, c.id, (a, po), (b, pi), *_cable(st, c, po, pi))
+            if style == CURVE or not _wire_points(st, c.id, a, b, boxes, lanes):
+                _cable(st, c, a, b)
+            else:
+                _wire_stroke(st, c.id, *_cable(st, c, a, b))
             wires += 1
     st["bundles"] = {}
     for b in bundles:
         if b.src_port in drawn and b.dst_port in drawn:
-            po, pi = _ends(st, view, b.id, b.src_port, b.dst_port, drawn, want, boxes)
-            _stripe(st, b, po, pi)
-            _risers(st, view, b.id, (b.src_port, po), (b.dst_port, pi),
-                    *_bundle(st, b, po, pi))
+            if style == CURVE or not _wire_points(st, b.id, b.src_port, b.dst_port,
+                                                    boxes, lanes):
+                _stripe(st, b, b.src_port, b.dst_port)
+                _bundle(st, b, b.src_port, b.dst_port)
+            else:
+                _wire_stroke(st, b.id, *_bundle(st, b, b.src_port, b.dst_port))
+                with _under_nodes():
+                    _stripe(st, b, b.src_port, b.dst_port)
             st["bundles"][b.id] = b
             wires += 1
     st["wires"] = wires
-    st["back_want"] = want
+    _wire_pointer(st)
 
     held = ui_routing._state(panel).pop("reveal", None)     # "Route a lane here…"
     if held is not None:
@@ -2644,7 +2671,7 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     imgui.internal.set_font_rasterizer_density(density)
     imgui.pop_font()
     ed.end()
-    ed.pop_style_color(2)               # the pin highlight
+    ed.pop_style_color(4 if own_wires else 2)       # the pin highlight, a link's marks
     ed.pop_style_color(2 if through > 0.0 else 1)    # the ground: its grid, and the bg it faded
 
 
@@ -3029,59 +3056,6 @@ def _stub(st: dict, pin: str, kind, drawn: set[str]) -> None:
          grow=GROW_LEFT if kind == ed.PinKind.input else GROW_RIGHT)
 
 
-def _back_pins(st: dict, view: graphview.View, drawn: set[str]) -> None:
-    """The sling pins (`graphview.back_pin`) a cable running back asked
-    for last frame (`st["back_want"]`: pin → handle length), each on an
-    anchor of its own — a node with nothing to see or hit, put at its
-    node's bottom (or top) corner every frame: an out pin at the right,
-    an in pin at the left, pointing down (or up), its handles that long.
-    The nodes themselves are left as they are (a pin of no size inside a
-    node keeps the widget from selecting a node on a click)."""
-    want = st.get("back_want", {})
-    if not want:
-        return
-    clear = imgui.ImVec4(0, 0, 0, 0)
-    ed.push_style_color(ed.StyleColor.node_bg, clear)
-    ed.push_style_color(ed.StyleColor.node_border, clear)
-    ed.push_style_color(ed.StyleColor.hov_node_border, clear)
-    ed.push_style_color(ed.StyleColor.sel_node_border, clear)
-    ed.push_style_var(ed.StyleVar.node_padding, imgui.ImVec4(0, 0, 0, 0))
-    ed.push_style_var(ed.StyleVar.node_border_width, 0.0)
-    ed.push_style_var(ed.StyleVar.hovered_node_border_width, 0.0)
-    ed.push_style_var(ed.StyleVar.selected_node_border_width, 0.0)
-    for pin, strength in want.items():
-        _, side, kind, nid = pin.split(":", 3)
-        n = view.node(nid)
-        if n is None or not drawn_node(st, n):
-            continue
-        k = ed.NodeId(_id(st, "n:" + nid))
-        p, sz = ed.get_node_position(k), ed.get_node_size(k)
-        if sz.x <= 0:
-            continue
-        x = p.x + (sz.x - PIN if kind == "out" else PIN)
-        at = imgui.ImVec2(x, p.y + sz.y if side == graphview.DOWN else p.y)
-        way = imgui.ImVec2(*graphview.sling_way(side, kind))
-        anchor = ed.NodeId(_id(st, "a:" + pin))
-        ed.set_node_position(anchor, at)
-        ed.push_style_var(ed.StyleVar.source_direction if kind == "out"
-                          else ed.StyleVar.target_direction, way)
-        ed.push_style_var(ed.StyleVar.link_strength, strength)
-        ed.begin_node(anchor)
-        ed.begin_pin(ed.PinId(_id(st, pin)),
-                     ed.PinKind.output if kind == "out" else ed.PinKind.input)
-        imgui.dummy(imgui.ImVec2(1.0, 1.0))
-        ed.pin_pivot_rect(at, at)
-        ed.end_pin()
-        ed.end_node()
-        ed.pop_style_var(2)
-        if ed.is_node_selected(anchor):         # (a box across it: never part of a selection)
-            ed.deselect_node(anchor)
-        drawn.add(pin)
-        st["pin_xy"][pin] = (at.x, at.y)
-    ed.pop_style_var(4)
-    ed.pop_style_color(4)
-
-
 def _node_boxes(st: dict, view: graphview.View) -> list[graphview.Box]:
     """Every drawn node's box this frame, in canvas units."""
     out = []
@@ -3091,38 +3065,6 @@ def _node_boxes(st: dict, view: graphview.View) -> list[graphview.Box]:
             p, sz = ed.get_node_position(k), ed.get_node_size(k)
             out.append((p.x, p.y, p.x + sz.x, p.y + sz.y))
     return out
-
-
-def _ends(st: dict, view: graphview.View, wid: str, a: str, b: str, drawn: set[str],
-          want: dict, boxes) -> tuple[str, str]:
-    """The pins a wire from `a` to `b` is drawn between: its own, unless
-    it runs back (`graphview.runs_back`, by where they were drawn this
-    frame) — then its two nodes' sling pins, the way round and the
-    handles `graphview.sling` picks; asked for in `want` for the next
-    frame's nodes (the first frame a wire runs back it is drawn as it
-    was), its points kept in `st["curves"]` for a drop onto it."""
-    xy = st["pin_xy"]
-    if a not in xy or b not in xy or not graphview.runs_back(xy[a], xy[b]):
-        return a, b
-    s, d = graphview.node_of(view, a), graphview.node_of(view, b)
-    sk, dk = ed.NodeId(_id(st, "n:" + s)), ed.NodeId(_id(st, "n:" + d))
-    if view.node(s) is None or view.node(d) is None:
-        return a, b
-    sp, ss = ed.get_node_position(sk), ed.get_node_size(sk)
-    dp, ds = ed.get_node_position(dk), ed.get_node_size(dk)
-    side, strength = graphview.sling((sp.x, sp.y, sp.x + ss.x, sp.y + ss.y),
-                                     (dp.x, dp.y, dp.x + ds.x, dp.y + ds.y), boxes())
-    po, pi = graphview.back_pin(s, side, "out"), graphview.back_pin(d, side, "in")
-    want[po] = max(want.get(po, 0.0), strength)
-    want[pi] = max(want.get(pi, 0.0), strength)
-    if po not in drawn or pi not in drawn:
-        return a, b
-    held = st.get("back_want", {})               # the handles the pins were drawn with
-    (ox, oy), (ix, iy) = graphview.sling_way(side, "out"), graphview.sling_way(side, "in")
-    p0, p3, so, si = xy[po], xy[pi], held.get(po, strength), held.get(pi, strength)
-    st["curves"][wid] = graphview.cubic(p0, (p0[0] + ox * so, p0[1] + oy * so),
-                                        (p3[0] + ix * si, p3[1] + iy * si), p3)
-    return po, pi
 
 
 # ---- how much of a node is drawn ----
@@ -3745,7 +3687,7 @@ def selected_ids(st: dict) -> list[str]:
     out = []
     for nk in ed.get_selected_nodes():
         name = st["names"].get(nk.id(), "")[2:]
-        if name and not name.startswith((REGION, "back:")):
+        if name and not name.startswith(REGION):
             out.append(name)
     return list(dict.fromkeys(out))
 
@@ -4513,7 +4455,7 @@ def _drop_target(panel, st: dict, view: graphview.View) -> None:
         return
     m = imgui.get_mouse_pos()                  # canvas units, inside the editor
     near = graphview.cables_near(view, st["pin_xy"], (m.x, m.y), kinds=("render",),
-                                 curves=st.get("curves"))     # (a sling where it is drawn)
+                                 curves=st.get("curves"))     # (the page's own stroke where it is drawn)
     if not near:
         return
     c = shared_drop(near)
@@ -4543,8 +4485,8 @@ DROP_SHARED = "two cables run together here: drop where the one you mean runs al
 def shared_drop(near: list[tuple[float, graphview.VCable]]) -> graphview.VCable | None:
     """The cable a drop under the pointer is for, of `near`
     (`graphview.cables_near`'s answer, nearest first): the nearest — or
-    None where the next is as near (`ONTO_TIE`), as two slung wires are
-    along a riser or a curve they share, since the pointer cannot say
+    None where the next is as near (`ONTO_TIE`), as two wires are along
+    a run they share, since the pointer cannot say
     which of them is meant."""
     if len(near) > 1 and near[1][0] - near[0][0] < ONTO_TIE:
         return None
@@ -4922,7 +4864,276 @@ def _port(st: dict, port: graphview.VPort, drawn: set[str]) -> None:
     imgui.text_colored(ui.TEXT if port.patched else ui.DIM, text)
 
 
-RISER_OUT = 7.0             # how far outside its node's edge a riser runs
+# how a cable is drawn, the canvas menu's **wires** chips: one curve whose
+# handles grow with the run (the default); the widget's own curve from pin
+# to pin; a curve forward and a wide round-cornered track under (or over)
+# the nodes back; right-angled steps with rounded corners; a straight line
+# between two stubs. Every style but the widget's is stroked by the page,
+# under the nodes (`_under_nodes`).
+SOFT, CURVE, TRACK, STEP, STRAIGHT = "default", "curve", "track", "step", "straight"
+WIRE_STYLES = (SOFT, CURVE, TRACK, STEP, STRAIGHT)
+OWN_STYLES = (SOFT, TRACK, STEP, STRAIGHT)      # stroked by the page, not the widget
+WIRE_STUB = 18.0            # how far a wire runs level out of its pin before it turns
+WIRE_ROUND = 10.0           # a step's corner radius
+TRACK_ROUND = 48.0          # a track's corner radius
+WIRE_LANE = 9.0             # from one wire to the next where several run back round a node
+SOFT_MIN, SOFT_MAX = 30.0, 160.0    # a soft curve's handles, forward
+SOFT_BACK = 80.0            # … and the least of them where it runs back
+SOFT_BACK_MAX = 320.0
+# imgui_node_editor's draw channel for its links: under every node
+LINK_CHANNEL = 7
+WIRE_FAINT = 0.12           # a faded cable's alpha (`wire_dim`)
+WIRE_CLEAR = 1.0 / 255.0    # the widget's link under a wire the page strokes (0 is drawn white)
+WIRES_TIP = ("how cables are drawn — default: a curve that loops wider the further back "
+             "it runs; curve: the plain curve from pin to pin; track: a curve forward, a "
+             "wide round track under the nodes back; step: right angles; "
+             "straight: a line between two stubs")
+WIRE_DIM_TIP = "fade every cable not on a selected or hovered node"
+
+
+def rounded(points: list[tuple], r: float, steps: int = 5) -> list[tuple]:
+    """`points` with each corner cut by a quadratic curve of about radius
+    `r`, never more than half of either side it joins."""
+    if len(points) < 3:
+        return list(points)
+    out = [points[0]]
+    for p, q, n in zip(points, points[1:], points[2:]):
+        a, b = math.dist(p, q), math.dist(q, n)
+        k = min(r, a / 2, b / 2)
+        if k <= 0:
+            out.append(q)
+            continue
+        s = (q[0] + (p[0] - q[0]) * k / a, q[1] + (p[1] - q[1]) * k / a)
+        e = (q[0] + (n[0] - q[0]) * k / b, q[1] + (n[1] - q[1]) * k / b)
+        for i in range(steps + 1):
+            t = i / steps
+            u = 1.0 - t
+            out.append((u * u * s[0] + 2 * u * t * q[0] + t * t * e[0],
+                        u * u * s[1] + 2 * u * t * q[1] + t * t * e[1]))
+    out.append(points[-1])
+    return out
+
+
+def soft_curve(a: tuple, b: tuple, steps: int = 28) -> list[tuple]:
+    """One cubic from out pin `a` to in pin `b`, level at both: its handles
+    half the run across, within `SOFT_MIN`…`SOFT_MAX`; where it runs back
+    they grow with how far back and how far apart in height, from
+    `SOFT_BACK` to `SOFT_BACK_MAX`, so the loop out of each pin is round."""
+    (ax, ay), (bx, by) = a, b
+    dx = bx - ax
+    if dx >= 2 * WIRE_STUB:
+        h = max(SOFT_MIN, min(SOFT_MAX, dx / 2))
+    else:
+        h = max(SOFT_BACK, min(SOFT_BACK_MAX, SOFT_BACK + (-dx) / 4 + abs(by - ay) / 4))
+    return graphview.cubic(a, (ax + h, ay), (bx - h, by), b, steps)
+
+
+def back_way(a: tuple, b: tuple, boxes: list[graphview.Box]) -> tuple[float, int]:
+    """Where a wire from out pin `a` back to in pin `b` passes the nodes
+    between them (`boxes`, canvas units): the height it runs at,
+    `BACK_CLEAR` under the lowest or over the highest of those its run
+    crosses — whichever is the shorter way round — and +1 (under) or -1."""
+    (ax, ay), (bx, by) = a, b
+    lo, hi = bx - WIRE_STUB, ax + WIRE_STUB
+    span = [bx_ for bx_ in boxes if bx_[0] < hi and bx_[2] > lo]
+    if not span:
+        return (ay + by) / 2, 1
+    floor = max(q[3] for q in span) + graphview.BACK_CLEAR
+    roof = min(q[1] for q in span) - graphview.BACK_CLEAR
+    down, up = (floor - ay) + (floor - by), (ay - roof) + (by - roof)
+    return (floor, 1) if down <= up else (roof, -1)
+
+
+def wire_path(style: str, a: tuple, b: tuple, boxes: list[graphview.Box],
+              lane: int = 0) -> list[tuple]:
+    """An `OWN_STYLES` wire's points from out pin `a` to in pin `b` (canvas
+    positions), `boxes` the drawn nodes'. SOFT is `soft_curve`. STRAIGHT
+    is a line between two level stubs. STEP forward turns once, half way;
+    TRACK forward is a soft curve. STEP and TRACK back leave and arrive
+    level and pass under or over the nodes between (`back_way`), `lane`
+    wires further out at every turn so several round one node nest; a
+    track's corners are `TRACK_ROUND`, a step's `WIRE_ROUND`."""
+    (ax, ay), (bx, by) = a, b
+    if style == SOFT:
+        return soft_curve(a, b)
+    x0, x1 = ax + WIRE_STUB, bx - WIRE_STUB
+    if style == STRAIGHT:
+        return [a, (x0, ay), (x1, by), b]
+    if x1 >= x0:
+        if style == TRACK:
+            return soft_curve(a, b)
+        mx = (ax + bx) / 2
+        return rounded([a, (mx, ay), (mx, by), b], WIRE_ROUND)
+    my, way = back_way(a, b, boxes)
+    out = lane * WIRE_LANE
+    x0, x1, my = x0 + out, x1 - out, my + way * out
+    r = (TRACK_ROUND if style == TRACK else WIRE_ROUND) + out
+    return rounded([a, (x0, ay), (x0, my), (x1, my), (x1, by), b], r,
+                   steps=10 if style == TRACK else 5)
+
+
+def wire_lanes(view: graphview.View, xy: dict[str, tuple], wires) -> dict[str, int]:
+    """The lane of each of `wires` (id, out pin, in pin) that runs back
+    (its end not two `WIRE_STUB` right of its start): 0 the innermost, no two round the same node
+    sharing one; the lower a wire leaves its node, the further in."""
+    back = [(wid, a, b) for wid, a, b in wires
+            if a in xy and b in xy and xy[b][0] - WIRE_STUB < xy[a][0] + WIRE_STUB]
+    back.sort(key=lambda w: -xy[w[1]][1])
+    used: dict[str, int] = {}
+    out = {}
+    for wid, a, b in back:
+        s, d = graphview.node_of(view, a), graphview.node_of(view, b)
+        out[wid] = lane = max(used.get(s, 0), used.get(d, 0))
+        used[s] = used[d] = lane + 1
+    return out
+
+
+def _wire_points(st: dict, wid: str, a: str, b: str, boxes, lanes: dict[str, int]) -> bool:
+    """An `OWN_STYLES` wire's points from pin `a` to pin `b`, kept in
+    `st["curves"]` (so a drop onto it and a bundle's stripes follow it).
+    False where either pin was not drawn."""
+    xy = st["pin_xy"]
+    if a not in xy or b not in xy:
+        return False
+    st["curves"][wid] = wire_path(st["wire_style"], xy[a], xy[b], boxes(), lanes.get(wid, 0))
+    return True
+
+
+@contextmanager
+def _under_nodes():
+    """The window's draw list, drawing under every node (the widget's own
+    links' channel) until the block ends."""
+    dl = imgui.get_window_draw_list()
+    held = dl._splitter._current
+    dl.channels_set_current(LINK_CHANNEL)
+    try:
+        yield dl
+    finally:
+        dl.channels_set_current(held)
+
+
+WIRE_REACH_PX = 5.0         # screen px: how near a stroked wire the pointer is on it
+WIRE_HOVER = imgui.ImVec4(1.0, 1.0, 1.0, 0.30)      # a hovered wire's halo
+WIRE_PICKED = imgui.ImVec4(1.0, 1.0, 1.0, 0.60)     # a selected wire's
+WIRE_HALO = 4.0             # how much wider than its wire a halo is
+# the widget takes a click on the frame after the button is let go, and a
+# click on the background clears the selection then: the page's own pick is
+# set on each of this many frames after, so it is what stands
+WIRE_CLICK_FRAMES = 3
+
+
+def wire_under(curves: dict[str, list], thick: dict[str, float], at: tuple,
+               reach: float) -> str | None:
+    """The wire of `curves` (id → its points) nearest canvas point `at`,
+    within `reach` of its edge (`thick`: id → its width); None."""
+    best, best_d = None, None
+    for wid, points in curves.items():
+        d = min((graphview._seg_dist(at, p, q) for p, q in itertools.pairwise(points)),
+                default=None)
+        if d is None:
+            continue
+        d -= thick.get(wid, 0.0) / 2
+        if d <= reach and (best_d is None or d < best_d):
+            best, best_d = wid, d
+    return best
+
+
+def _hovered_link(st: dict) -> int:
+    """The canvas id of the wire under the pointer: the page's own answer
+    for a wire it strokes (`_wire_pointer`), else the widget's; 0 for none."""
+    if st["wire_style"] not in OWN_STYLES:
+        return ed.get_hovered_link().id()
+    wid = st.get("wire_hover")
+    return _id(st, "c:" + wid) if wid else 0
+
+
+def _wire_pointer(st: dict) -> None:
+    """Hover, click and the marks of the wires the page strokes, by where
+    they are drawn. The widget answers for its own link under each, which
+    is clear and lies along another curve, so here the page decides:
+
+    - `st["wire_hover"]`: the wire the pointer is on (`wire_under`), none
+      over a node, a pin, the side pane or an open menu;
+    - a click on that wire, let go without a drag, selects it (added to
+      the selection with shift, ctrl or cmd held), and takes back the
+      widget's own pick where the click also lay on a clear link: settled
+      over the `WIRE_CLICK_FRAMES` after, once the widget has had the click;
+    - a halo on the hovered wire and on every selected one."""
+    if st["wire_style"] not in OWN_STYLES:
+        st["wire_hover"] = None
+        st["wire_click"] = None
+        return
+    curves, thick = st["curves"], st.setdefault("wire_thick", {})
+    click = st.get("wire_click")
+    if click is not None:                       # the widget has had the click
+        ours, theirs, add = click["ours"], click["theirs"], click["add"]
+        if theirs and theirs != ours:
+            ed.deselect_link(ed.LinkId(theirs))
+        if ours:
+            ed.select_link(ed.LinkId(ours), add)
+        click["frames"] -= 1
+        if click["frames"] <= 0:
+            st["wire_click"] = None
+    free = (not _menu_up() and not st.get("over_details") and imgui.is_window_hovered()
+            and not ed.get_hovered_node().id() and not ed.get_hovered_pin().id())
+    m = imgui.get_mouse_pos()
+    reach = WIRE_REACH_PX * st.get("zoom", 1.0)
+    hover = wire_under(curves, thick, (m.x, m.y), reach) if free else None
+    st["wire_hover"] = hover
+    if imgui.is_mouse_clicked(0):               # what the press is on: the release may not say
+        io = imgui.get_io()
+        st["wire_press"] = None if not free else {
+            "ours": _id(st, "c:" + hover) if hover else 0, "theirs": ed.get_hovered_link().id(),
+            "add": bool(io.key_shift or io.key_ctrl or io.key_super), "frames": WIRE_CLICK_FRAMES,
+            "at": (m.x, m.y)}
+    if imgui.is_mouse_released(0):
+        press, st["wire_press"] = st.get("wire_press"), None
+        if (press is not None and (press["ours"] or press["theirs"])
+                and math.dist(press["at"], (m.x, m.y)) <= reach):       # let go where it went down
+            st["wire_click"] = press
+    with _under_nodes() as dl:
+        for wid, points in curves.items():
+            picked = ed.is_link_selected(ed.LinkId(_id(st, "c:" + wid)))
+            if not picked and wid != hover:
+                continue
+            dl.add_polyline([imgui.ImVec2(*at) for at in points],
+                            ui.u32(WIRE_PICKED if picked else WIRE_HOVER),
+                            thick.get(wid, WIRE) + WIRE_HALO, 0)
+
+
+def _wire_stroke(st: dict, wid: str, col: imgui.ImVec4, thick: float) -> None:
+    """Draw wire `wid` along its points (`_wire_points`), under the nodes."""
+    points = st["curves"].get(wid)
+    st.setdefault("wire_thick", {})[wid] = thick
+    if points:
+        with _under_nodes() as dl:
+            dl.add_polyline([imgui.ImVec2(*at) for at in points], ui.u32(col), thick, 0)
+
+
+def _wire_faint(st: dict, view: graphview.View, wires) -> frozenset:
+    """With `wire_dim` lit and a node selected or hovered: the ids of
+    `wires` (id, out pin, in pin) on none of those nodes."""
+    if not st["wire_dim"]:
+        return frozenset()
+    names = st["names"]
+    keys = [k.id() for k in ed.get_selected_nodes()] + [ed.get_hovered_node().id()]
+    focus = {names.get(k, "")[2:] for k in keys if k} - {""}
+    if not focus:
+        return frozenset()
+    return frozenset(wid for wid, a, b in wires
+                     if graphview.node_of(view, a) not in focus
+                     and graphview.node_of(view, b) not in focus)
+
+
+def _link_colour(st: dict, wid: str, col: imgui.ImVec4) -> tuple[imgui.ImVec4, imgui.ImVec4]:
+    """A wire's colour as drawn (faded while `wire_faint` holds it) and as
+    the widget's link is given it: clear where the page strokes the wire
+    itself (`OWN_STYLES`), the link kept for its hover, selection and
+    delete."""
+    if wid in st["wire_faint"]:
+        col = imgui.ImVec4(col.x, col.y, col.z, min(col.w, WIRE_FAINT))
+    own = st["wire_style"] in OWN_STYLES and wid in st["curves"]
+    return col, (imgui.ImVec4(col.x, col.y, col.z, WIRE_CLEAR) if own else col)
 STRIPE = imgui.ImVec4(0.0, 0.0, 0.0, 0.30)      # a bundle's dark stripes
 STRIPE_EVERY = 2.4          # from one stripe to the next along the wire, in wire widths
 STRIPE_PART = 0.5           # …how much of that step a stripe covers
@@ -4966,7 +5177,7 @@ def stripes(curve: list[tuple], wide: float,
 def _stripe(st: dict, b: graphview.VBundle, a: str, z: str) -> None:
     """What tells a bundle from a cable at a glance: dark stripes on its
     wire (`stripes`), along the curve the widget draws between pins `a`
-    and `z` (`graphview.bezier`) or its sling's (`st["curves"]`); fainter
+    and `z` (`graphview.bezier`) or the page's own (`st["curves"]`); fainter
     with a dormant bundle. The stripes are kept while the wire's ends and
     width hold, and not drawn zoomed out (`st["far"]`), where they are too
     small to see."""
@@ -4974,12 +5185,12 @@ def _stripe(st: dict, b: graphview.VBundle, a: str, z: str) -> None:
     if st.get("far") or a not in xy or z not in xy:
         return
     wide = bundle_thickness(b.count)
-    slung = st["curves"].get(b.id)
-    key = (xy[a], xy[z], wide, slung[len(slung) // 2] if slung else None)
+    own = st["curves"].get(b.id)
+    key = (xy[a], xy[z], wide, own[len(own) // 2] if own else None)
     held = st.setdefault("stripe_quads", {}).get(b.id)
     if held is None or held[0] != key:
         # (many short pieces: a stripe keeps to the curve where it bends)
-        curve = slung or graphview.bezier(xy[a], xy[z], steps=48)
+        curve = own or graphview.bezier(xy[a], xy[z], steps=48)
         held = st["stripe_quads"][b.id] = (key, [
             (imgui.ImVec2(*p0), imgui.ImVec2(*p1), imgui.ImVec2(*p2), imgui.ImVec2(*p3))
             for p0, p1, p2, p3 in stripes(curve, wide, clear=2 * PIN)])
@@ -4988,39 +5199,6 @@ def _stripe(st: dict, b: graphview.VBundle, a: str, z: str) -> None:
     dl = imgui.get_window_draw_list()
     for p0, p1, p2, p3 in held[1]:
         dl.add_quad_filled(p0, p1, p2, p3, col)
-
-
-def riser(own: tuple, slung: tuple, left: float, right: float) -> list[tuple]:
-    """A riser's points, from a wire's `own` pin to the corner pin it is
-    `slung` from (canvas positions), round a node whose edges are at `left`
-    and `right`: out from the pin past the nearer edge, along that edge to
-    the corner's height, and in to the corner pin."""
-    (ax, ay), (bx, by) = own, slung
-    x = right + RISER_OUT if ax > (left + right) / 2 else left - RISER_OUT
-    return [(ax, ay), (x, ay), (x, by), (bx, by)]
-
-
-def _risers(st: dict, view: graphview.View, wid: str, out: tuple[str, str],
-            into: tuple[str, str], col: imgui.ImVec4, thick: float) -> None:
-    """A slung wire leaves its nodes at their corners (`_ends`), not at its
-    own pins. At each end — `out` and `into`, each (the wire's own pin, the
-    pin it is drawn from) — where the two differ, a riser (`riser`) in the
-    wire's colour joins them. So a lit pin always has its wire on it, and
-    two wires slung round the same corner still part at their own ports.
-    The risers join wire `wid`'s points in `st["curves"]`, so a drop onto
-    one lands on the wire."""
-    xy = st["pin_xy"]
-    dl = imgui.get_window_draw_list()
-    for (own, slung), first in ((out, True), (into, False)):
-        if own == slung or own not in xy or slung not in xy:
-            continue
-        k = ed.NodeId(_id(st, "n:" + graphview.node_of(view, own)))
-        p, sz = ed.get_node_position(k), ed.get_node_size(k)
-        points = riser(xy[own], xy[slung], p.x, p.x + sz.x)
-        dl.add_polyline([imgui.ImVec2(*at) for at in points], ui.u32(col), thick, 0)
-        curve = st["curves"].get(wid)
-        if curve is not None:                   # the pin end first, the corner end last
-            st["curves"][wid] = [*points[:-1], *curve] if first else [*curve, *points[-2::-1]]
 
 
 def _cable(st: dict, c: graphview.VCable, a: str | None = None,
@@ -5047,8 +5225,9 @@ def _cable(st: dict, c: graphview.VCable, a: str | None = None,
             # every other cable that could take the node dims; one that never
             # could (`cold`) keeps its colour
             col = imgui.ImVec4(col.x, col.y, col.z, min(col.w, SPOT_ALPHA))
+    col, link = _link_colour(st, c.id, col)
     ed.link(ed.LinkId(_id(st, "c:" + c.id)), ed.PinId(_id(st, a or c.src_port)),
-            ed.PinId(_id(st, b or c.dst_port)), col, thick)
+            ed.PinId(_id(st, b or c.dst_port)), link, thick)
     return col, thick
 
 
@@ -5080,8 +5259,9 @@ def _bundle(st: dict, b: graphview.VBundle, a: str | None = None,
             col, thick = DROP_COLOUR, max(thick, DROP_WIRE)     # the cable it lands in is here
         elif not all(c.id in lit.get("cold", ()) for c in b.cables):
             col = imgui.ImVec4(col.x, col.y, col.z, min(col.w, SPOT_ALPHA))
+    col, link = _link_colour(st, b.id, col)
     ed.link(ed.LinkId(_id(st, "c:" + b.id)), ed.PinId(_id(st, a or b.src_port)),
-            ed.PinId(_id(st, z or b.dst_port)), col, thick)
+            ed.PinId(_id(st, z or b.dst_port)), link, thick)
     return col, thick
 
 
@@ -5114,7 +5294,7 @@ def _hover(st: dict, view: graphview.View, panel=None) -> None:
         return          # a node drag's own words (`_drag_preview`) are not covered
     tip = None
     names = st["names"]
-    link = ed.get_hovered_link().id()
+    link = _hovered_link(st)
     pin = ed.get_hovered_pin().id()
     node = ed.get_hovered_node().id()
     if link:
@@ -7722,6 +7902,17 @@ def _popup(panel, key: str, build, at=None, anchor=None) -> str | None:
     return None
 
 
+def _wire_or_ground(st: dict, asked: tuple[str, str]) -> tuple[str, str]:
+    """What a right-click the widget placed on a link or on the background
+    (`asked`, the menu's subject) is on: with wires the page strokes, the
+    wire the pointer is on (`st["wire_hover"]`) or else the background,
+    whatever clear link lies there; otherwise as the widget says."""
+    if st["wire_style"] not in OWN_STYLES:
+        return asked
+    wid = st.get("wire_hover")
+    return ("cable", wid) if wid else ("picker", "")
+
+
 def _menus(panel, st: dict, view: graphview.View) -> None:
     """Right-click on the canvas: a pin's menu, a cable's, a node's, the
     picker on the background — and A, which opens that picker at the
@@ -7739,11 +7930,11 @@ def _menus(panel, st: dict, view: graphview.View) -> None:
     if ed.show_pin_context_menu(pin):
         subject = ("pin", names.get(pin.id(), ""))
     elif ed.show_link_context_menu(link):
-        subject = ("cable", names.get(link.id(), "")[2:])
+        subject = _wire_or_ground(st, ("cable", names.get(link.id(), "")[2:]))
     elif ed.show_node_context_menu(node):
         subject = ("node", names.get(node.id(), "")[2:])
     elif ed.show_background_context_menu():
-        subject = ("picker", "")
+        subject = _wire_or_ground(st, ("picker", ""))
     if st.get("over_details"):              # a right-click on the details: theirs, not the canvas's
         subject = None
     if subject is None and add_pressed(panel, st):
