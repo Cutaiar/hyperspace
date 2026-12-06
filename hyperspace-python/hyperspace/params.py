@@ -236,7 +236,7 @@ ROT_RATE_MAX = CEIL * DRIVE * tapers.T_DRIVE.map(tapers.T_DRIVE.steps)
 
 # shape.1.position's reach, world units. Chosen so a routed pan
 # travels as far as the old ±4000 px did on the 1080p screen
-# (geometry.PAN_REF_PX, 324 px a unit there: ±12.3): hands-turn's push
+# (geometry.PAN_REF_PX, 324 px a unit there: ±12.3): a hand route's push
 # of 0.1 moves the shape ±1.2 units (≈ ±390 px) for a hand across the box,
 # where it moved ±400 px
 PAN_RANGE = 12.0

@@ -652,7 +652,7 @@ The D-numbers are cited from code comments.
 | *Superseded by the one-tier library (2026-10-28): no show ships or opens by default; a fresh library opens an unsaved show called `untitled` and the last show opened is remembered.* The party show is what the environment opens and the last show opened is remembered. The house moods are a `house` show. | `library.DEFAULT_PROJECT`, `last_show` | owner |
 | *Superseded by the one-tier library (2026-10-28): no preset ships; the pads hold the owner's presets and are set on the desk.* The party show's F1–F8 are TUMBLE, FACES, FIELD, WAKE, TRIP, ACID, MANDALA and NOITA, so every effect is in some factory preset; TRACER is on slot 9. | `hyperspace/library/projects/party.hyp.json` | owner |
 | The party presets are composed with six DOF only: every hand row is a push from the axis's rest, with no pinch dependence. Rate-type params under a hand are allowed. | — | owner |
-| *Superseded by the one-tier library (2026-10-28): no preset ships; the test corpus that kept `hands-turn` was cut on 2026-11-29.* `hands-turn` is a factory preset: five pushes onto camera params (zoom depth 0.0757: in to 2.2×). | `preset.hands_orbit_routes` | row 56 |
+| *Superseded by the one-tier library (2026-10-28): no preset ships; the test corpus that kept `hands-orbit` was cut on 2026-11-29.* `hands-orbit` is a factory preset: five pushes onto camera params (zoom depth 0.0757: in to 2.2×). | `preset.hands_orbit_routes` | row 56 |
 | *Superseded by the one-tier library (2026-10-28): there is one tier: × trashes any preset and there is no hidden list.* **Unwanted presets are hidden or trashed from the list.** × hides a factory preset (`<home>/hidden.json`) and trashes one of yours. | `Library.hide` | owner |
 | *Superseded by the one-tier library (2026-10-28): there is no factory preset: rename works on every preset; the trash and emptying it stay.* Hide, rename and the trash live in the preset list. Rename is refused on a factory preset and repoints every user show. Emptying the trash is the one delete with no copy kept, and it asks twice. | `Library.rename`, `Library.empty_trash` | row 76 |
 | **One tier, 2026-10-28.** The library has no factory presets and no hidden list: every preset is deletable and renameable, and a save over a name writes over that name's file. The PRESETS page is the list: the strip, a flat list filling the page, the trash at its foot, a patches fold and one show line. It has no bank pills, no starts-on picker, no preset drop-down and no module-preset fold. The shipped presets and their generator left the app (the test corpus that kept them was cut on 2026-11-29); the analyzer's presets are band module presets like any other. | `Library`, `ui_loadable.page`, `tests/corpus/` | owner (register rows 538–541) |
@@ -887,7 +887,7 @@ nuance). Built so far: D1, D2, D3, D4.
 | Auto BPM: deferred, so tempo stays tap-only. | owner |
 | *Superseded by plan 48 (2026-11-02): folders are built, stage 1 — "Library and persistence".* Preset folders. Hide and trash instead. | owner |
 | Drag-to-map. Click a control, then a param, instead. | owner |
-| The two-hand "steering wheel" camera. `hands-turn` instead. | row 56 |
+| The two-hand "steering wheel" camera. `hands-orbit` instead. | row 56 |
 | A source-first hand learn (click an axis, then a param). | row 64 |
 | A thumbnail of each output in the control window. | row 85 |
 | DJ Link, MIDI clock in and drift correction. | owner |
