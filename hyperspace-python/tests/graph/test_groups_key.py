@@ -2,7 +2,7 @@
 
 from hyperspace import loadable, schema
 
-NOITA_CORE = ["render:warp", "render:doublevision", "render:fractals"]
+NOITA_CORE = ["render:warp.1", "render:doublevision.1", "render:fractals.1"]
 ENTRY = {"id": "group.1", "name": "noita core", "nodes": NOITA_CORE, "open": False}
 
 

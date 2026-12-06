@@ -76,8 +76,8 @@ class Model:
     # is loaded (a controller is generic, with extensions by model)
     layout: tuple[tuple[str, str, str, float], ...] = ()
     # the totem's reset is a row of `layout`, and its sticks and triggers have
-    # no camera job but the one the totem leaves (a Joy-Con's). Apart from
-    # `layout`: having rows of its own says nothing of the camera job
+    # no steering job but the one the totem leaves (a Joy-Con's). Apart from
+    # `layout`: having rows of its own says nothing of the steering job
     totem_layout: bool = False
 
     def has(self, cap: str) -> bool:
@@ -119,8 +119,8 @@ _JOYCON_COMMON = frozenset({"LX", "LY", "LSTICK", "S", "E", "W", "N", "LP", "RP"
 # mode, the stick's click the view's reset; − (+ on the R) the totem's reset,
 # capture (HOME on the R) the totem on and off; L (R) holds the base chase.
 # ZL (ZR) is free
-_JOYCON_ROWS = (("LP", "view.shape", "step", -1.0), ("RP", "view.shape", "step", 1.0),
-                ("LSTICK", "camera.reset", "fire", 1.0))
+_JOYCON_ROWS = (("LP", "shape.1.form", "step", -1.0), ("RP", "shape.1.form", "step", 1.0),
+                ("LSTICK", "shape.1.reset", "fire", 1.0))
 _JOYCON_L_LAYOUT = (*_JOYCON_ROWS, ("VIEW", "totem.reset", "fire", 1.0),
                     ("SHARE", "totem.on", "toggle", 1.0),
                     ("LB", "deck.chase", "momentary", 1.0))

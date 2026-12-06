@@ -7,15 +7,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import frame_runs
 import pytest
 from imgui_bundle import imgui
 from support.loadable import put
 from support.ui_shell import _click, _output_page, build_rig, frame, page_frame
 
-from hyperspace import graph as G
 from hyperspace import loadable, routing, ui, ui_loadable
 from hyperspace.library import LOADABLE, PATCHES
-from tools.migration import graphmigrate as M
 
 ACID_WASH = Path(__file__).resolve().parents[1] / "fixtures" / "patches" / "acid-wash.json"
 STRIP = f"strip.{LOADABLE}"
@@ -47,22 +46,22 @@ def test_the_dirty_dot_follows_edits_undo_save_and_load(tmp_path):
         _page(panel)
         assert not lib.is_dirty(LOADABLE) and f"{STRIP}.dot" not in _rects(panel)
         assert ui_loadable._state(panel)["save"][STRIP] == ("save", False)
-        was = reg["view.bright"].value
-        reg["view.bright"].set(was * 0.5 + 0.1)
+        was = reg["shape.1.bright"].value
+        reg["shape.1.bright"].set(was * 0.5 + 0.1)
         assert lib.is_dirty(LOADABLE)                             # lib agrees at once
         assert ui_loadable.dirty(panel, LOADABLE)
         _poll(panel)                                              # the dot, within the poll interval
         assert ui_loadable.dirty(panel, LOADABLE, polled=True)
         assert f"{STRIP}.dot" in _rects(panel)
         assert ui_loadable._state(panel)["save"][STRIP] == ("save", True)    # solid while dirty
-        reg["view.bright"].set(was)                               # what an undo writes back
+        reg["shape.1.bright"].set(was)                               # what an undo writes back
         assert not lib.is_dirty(LOADABLE)
         _poll(panel)
         assert not ui_loadable.dirty(panel, LOADABLE, polled=True)
         assert f"{STRIP}.dot" not in _rects(panel)
         assert ui_loadable._state(panel)["save"][STRIP] == ("save", False)
         # save writes the loaded file and leaves the patch clean
-        reg["view.bright"].set(0.37)
+        reg["shape.1.bright"].set(0.37)
         _poll(panel)
         before = path.read_bytes()
         _click(panel, _rects(panel)[f"{STRIP}.save"])
@@ -71,10 +70,10 @@ def test_the_dirty_dot_follows_edits_undo_save_and_load(tmp_path):
         _poll(panel)
         assert not ui_loadable.dirty(panel, LOADABLE, polled=True)
         # a load leaves it clean too
-        reg["view.bright"].set(0.9)
+        reg["shape.1.bright"].set(0.9)
         assert lib.is_dirty(LOADABLE)
         lib.load(LOADABLE, "shown")
-        assert not lib.is_dirty(LOADABLE) and reg["view.bright"].value == pytest.approx(0.37)
+        assert not lib.is_dirty(LOADABLE) and reg["shape.1.bright"].value == pytest.approx(0.37)
 
     with build_rig(tmp_path / "install") as r:             # the footer's dot, over the bank
         lib, p = r.panel.library, r.panel.reg["output.alpha"]
@@ -90,6 +89,26 @@ def test_the_dirty_dot_follows_edits_undo_save_and_load(tmp_path):
         assert not lib.install.is_dirty()
         lib.install.load("a")
         assert p.base == was and not lib.install.is_dirty()
+
+
+def test_the_footer_names_the_loaded_patch_beside_the_install(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        panel, lib, reg = r.panel, r.lib, r.reg
+        lib.install.save("venue")
+        lib.loaded_patch.save_as("shown")
+        _page(panel)
+        assert [(t, d) for t, d, _ in panel._footer_names()] == [
+            ("shown", False), ("·", False), ("venue", False)]
+        # the patch's dot is its own: an edit to the patch leaves the install's name clean
+        reg["shape.1.bright"].set(reg["shape.1.bright"].value * 0.5 + 0.1)
+        _poll(panel)
+        assert [(t, d) for t, d, _ in panel._footer_names()] == [
+            ("shown ●", True), ("·", False), ("venue", False)]
+        texts = _texts(monkeypatch)
+        frame(panel)
+        assert texts[-3:] == ["shown ●", "·", "venue"]            # drawn, at the line's end
+        # the message slot leaves room for both names with their dots
+        assert [t for t, _, _ in panel._footer_names(widest=True)] == ["shown ●", "·", "venue ●"]
 
 
 def _texts(monkeypatch) -> list[str]:
@@ -110,10 +129,10 @@ def test_edits_change_the_live_table_and_write_no_patch_file(tmp_path, monkeypat
         path = routing.bindings_path(tmp_path)
         before = (path.read_text(), path.stat().st_mtime_ns)
         put(tmp_path, "SHOW",
-            routes=[{"source": "hand:7", "target": "view.bright", "op": "position"}],
+            routes=[{"source": "hand:7", "target": "shape.1.bright", "op": "position"}],
             macros={"macro.1": {"label": "Heat", "subs": [
-                        {"base": "view.depth4", "from": 0.2, "to": 0.8},
-                        {"depth": {"source": "hand:7", "target": "view.bright"},
+                        {"base": "shape.1.depth4", "from": 0.2, "to": 0.8},
+                        {"depth": {"source": "hand:7", "target": "shape.1.bright"},
                          "from": 0.0, "to": 1.0}]}})
         lib.load(LOADABLE, "SHOW")
         shown = (tmp_path / "loadable" / "show.json").read_bytes()
@@ -147,17 +166,18 @@ def test_edits_change_the_live_table_and_write_no_patch_file(tmp_path, monkeypat
         assert "desk layer: global" in texts
 
         # an output's mute is the window's own: it dirties nothing and leaves the graph section
-        acid = M.wired_of(G.Wiring(run=("acid",)), look="trail")
-        put(lib.home, "Free", schema="hyperspace.preset/6", graph=acid)
+        acid = frame_runs.as_saved(frame_runs.section("acid.1", trail=1))
+        put(lib.home, "Free", graph=acid)
+
         lib.load(LOADABLE, "Free")
         gs = lib.loaded_patch.graph
         graph_before = gs.spec.to_json()
         assert not lib.is_dirty(LOADABLE)
-        reg["output.2.scene"].set(False)
+        reg["output.2.picture"].set(False)
         assert not lib.is_dirty(LOADABLE) and gs.spec.to_json() == graph_before
         drawn, _ = _output_page(rig, monkeypatch)
         assert drawn.count("picture") == 4 and drawn.count("hands through the effects") == 4
-        assert reg["output.2.scene"].value is False
+        assert reg["output.2.picture"].value is False
         assert not lib.is_dirty(LOADABLE) and gs.spec.to_json() == graph_before
 
 

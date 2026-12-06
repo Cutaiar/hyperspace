@@ -3,13 +3,15 @@ for them, one-pass draws, field textures, the faces' frame."""
 
 from __future__ import annotations
 
+import frame_runs
 import numpy as np
+from support.faces_view import faces_view
 from support.field_wire import _views
 from support.graph_faces import _faces, _fbo, _px
 
 from hyperspace import graph as G
 from hyperspace.fx import FxChain, FxState
-from tools.migration.graphmigrate import wired_wiring
+from hyperspace.view import SHAPE, ShapeState, shape_of
 
 W, H = 64, 48
 FW, FH = 320, 200
@@ -17,12 +19,12 @@ FW, FH = 320, 200
 
 def wired(*pairs, nodes=("rings", "displace")):
     return {"frame": "wired", "nodes": [{"kind": "effect", "file": n} for n in nodes],
-            "wires": [{"from": "shape", "to": "scene.geometry"},
+            "wires": [{"from": "shape.1", "to": "scene.geometry"},
                       *({"from": a, "to": b} for a, b in pairs)]}
 
 
-BASIC = wired(("scene", "displace.image"), ("rings", "displace.field"),
-              ("displace", "output.1.image"), ("rings", "output.2.image"))
+BASIC = wired(("scene", "displace.1.slot.1.image"), ("rings.1.slot.1", "displace.1.slot.1.field"),
+              ("displace.1.slot.1", "output.1.image"), ("rings.1.slot.1", "output.2.image"))
 
 ON = {"rings": {"on": True}, "displace": {"on": True, "mix": 1.0, "amount": 0.1}}
 
@@ -35,12 +37,12 @@ def rig(ctx, section, values):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     spec = spec_of(section)
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
     for name, v in values.items():
-        r.fx.state.values[name].update(v)
+        r.fx.state.values[name if "." in name else f"{name}.1"].update(v)
     return r
 
 
@@ -58,13 +60,13 @@ def shots(ctx, section, values):
     out = []
     for amount in (0.0, 0.15):
         r = Renderer(ctx)
-        r.ghost.state.on = False
+        r.ghost_of("hands.1").state.on = False
         spec = spec_of(section)
         assert not spec.notes, spec.notes
         r.wiring = spec.wiring()
         for name, v in values.items():
-            r.fx.state.values[name].update(v)
-        r.fx.state.values["displace"].update(on=True, amount=amount)
+            r.fx.state.values[name if "." in name else f"{name}.1"].update(v)
+        r.fx.state.values["displace.1"].update(on=True, amount=amount)
         vs = _views(ctx, 1)
         r.draw_outputs(_faces(), 160, 120, 1.0, vs, t_now=2.0)
         assert ctx.error == "GL_NO_ERROR"
@@ -73,6 +75,7 @@ def shots(ctx, section, values):
 
 
 def one_pass(ctx, name, values, picture=None, dtype="f4", field=None):
+    name = name if "." in name else f"{name}.1"
     st = FxState()
     st.values[name].update(on=True, **values)
     chain = FxChain(ctx, st)
@@ -93,20 +96,20 @@ def knob_wired(*wires, nodes=("line", "wave")):
     """A wired frame: shape into the scene, `nodes` declared, `wires` (pairs,
     or dicts with a depth)."""
     return {"frame": "wired", "nodes": [{"kind": "effect", "file": n} for n in nodes],
-            "wires": [{"from": "shape", "to": "scene.geometry"},
+            "wires": [{"from": "shape.1", "to": "scene.geometry"},
                       *(w if isinstance(w, dict) else {"from": w[0], "to": w[1]} for w in wires)]}
 
 
 def render_knob(ctx, section, values):
-    from hyperspace.outputs import Switches, View
+    from hyperspace.outputs import OutputDraw, Switches
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.wiring = spec_of(section).wiring()
     for name, v in values.items():
-        r.fx.state.values[name].update(on=True, **v)
-    vs = [View(Switches(), (160, 120), target=_fbo(ctx, 160, 120))]
+        r.fx.state.values[name if "." in name else f"{name}.1"].update(on=True, **v)
+    vs = [OutputDraw(Switches(), (160, 120), target=_fbo(ctx, 160, 120))]
     r.draw_outputs(_faces(), 160, 120, 1.0, vs, t_now=2.0)
     assert ctx.error == "GL_NO_ERROR"
     return _px(vs[0].target).astype(int)
@@ -127,6 +130,7 @@ def field_tex(ctx, values: np.ndarray):
 
 
 def draw_knob(ctx, name, src, t=0.4, knobs=None, **values) -> np.ndarray:
+    name = name if "." in name else f"{name}.1"
     st = FxState()
     st.values[name].update(on=True, mix=1.0, **values)
     chain = FxChain(ctx, st)
@@ -141,23 +145,15 @@ def draw_knob(ctx, name, src, t=0.4, knobs=None, **values) -> np.ndarray:
 
 # ---------------------------------------------------------------- the faces
 
-def faces_run(*names):
-    """The faces' run as the wiring holds it: `pattern -> names... -> shape.faces`."""
-    chain = ["pattern", *names]
-    wires = [G.Wire(a, f"{b}.image") for a, b in zip(chain, names)]
-    return G.Wiring(wires=(*wires, G.Wire(chain[-1], "shape.faces")) if names else ())
-
-
 def face_frame(ctx, fx: FxState, frames: int = 3, pattern: int = 2, faces: tuple = ()):
     """The frame drawn on the faces, then the renderer."""
     from hyperspace.render import Renderer
-    from hyperspace.view import ViewState
 
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((FW, FH))])
     r = Renderer(ctx, fx=fx)
-    r.wiring = wired_wiring(faces_run(*faces))
-    s = ViewState(shape=10, faces=True, pattern=pattern, bright=1.3)
-    s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
+    r.wiring = frame_runs.run(faces=tuple(faces))
+    s = faces_view(mode=pattern, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3)})
+    shape_of(s).ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
     for k in range(frames):
         fbo.use()
         ctx.viewport = (0, 0, FW, FH)

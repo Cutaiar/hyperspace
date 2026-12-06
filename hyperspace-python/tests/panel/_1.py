@@ -1,5 +1,5 @@
 """Rigs and helpers the panel batch's tests share: the effect strip driven by the mouse, the FACES
-page, the VIEW section in the pane, the VIEW page, a route's rows, and the Shift-drag
+page, the shape's panel in the pane and its body alone, a route's rows, and the Shift-drag
 measurements."""
 
 from __future__ import annotations
@@ -9,10 +9,18 @@ from types import SimpleNamespace
 
 from imgui_bundle import imgui
 from support.fx import PageRig
-from support.ui_shell import build_rig, frame, page_frame
+from support.ui_shell import (
+    INSTANCES_BODY,
+    SHAPE_BODY,
+    build_rig,
+    frame,
+    page_frame,
+    shape_frame,
+    with_instances,
+)
 from ui_driver import Driver
 
-from hyperspace import fx, ui, ui_fx, ui_graph, ui_patterns, ui_routing
+from hyperspace import fx, ui, ui_fx, ui_graph, ui_pattern, ui_routing
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.field import NAMES
 from hyperspace.fx import FxState
@@ -21,7 +29,7 @@ from hyperspace.ui import PAGE_KEYS
 
 # ---- the effect strip ----
 
-STRIP_PAGE = "view"     # the pane section whose body the strip rigs replace with a strip
+STRIP_PAGE = "loadable"     # the pane section whose body the strip rigs replace with a strip
 
 
 def show_strip(monkeypatch, panel, sel: str) -> str:
@@ -41,7 +49,7 @@ def strip(tmp_path, monkeypatch, sel: str, fx_dir=None):
     stand_in = SimpleNamespace(fx=SimpleNamespace(state=st, error=lambda n: ""))
     with build_rig(tmp_path, renderer=stand_in) as r:
         r.panel.desk = False
-        st.set_instances({})                # every file, once: the effect's params declared
+        st.set_node_counts({})                # every file, once: the effect's params declared
         fx.declare(r.reg, st)
         imgui.get_io().display_size = imgui.ImVec2(1600, 2400)
         page = show_strip(monkeypatch, r.panel, sel)
@@ -51,15 +59,18 @@ def strip(tmp_path, monkeypatch, sel: str, fx_dir=None):
         yield r, d, st
 
 
-# ---- the FACES page ----
+# ---- the faces pattern's panel ----
 
 
 class FacesRig(PageRig):
-    """PageRig with the FACES page in its frame, at the page's own width (the control window less
+    """PageRig with the faces pattern's panel in its frame, at the pane's width (the control window less
     the rail), and the mode chips' and the links' rects recorded too."""
 
     def __init__(self, tmp_path, monkeypatch, r=None):
         super().__init__(tmp_path, monkeypatch, r)
+        from hyperspace.params import declare_nodes
+
+        declare_nodes(self.reg, "pattern", ["pattern.1"])    # the faces pattern node, its params
         real = imgui.invisible_button
 
         def rec(label, *a, **k):
@@ -80,7 +91,7 @@ class FacesRig(PageRig):
         imgui.set_next_window_pos(imgui.ImVec2(0, 0))
         imgui.set_next_window_size(imgui.ImVec2(ui.PANEL_W, self.size[1]))
         imgui.begin("page", None, imgui.WindowFlags_.no_title_bar | imgui.WindowFlags_.no_move)
-        ui_patterns.page(self.panel, 1 / 60)
+        ui_pattern.draw(self.panel, "pattern.1", ())
         imgui.end()
         imgui.end_frame()
 
@@ -89,47 +100,65 @@ class FacesRig(PageRig):
 def faces_page(tmp_path, monkeypatch):
     rig = FacesRig(tmp_path, monkeypatch)
     rig.panel.router = Router(rig.reg, Bindings([]))
-    rig.reg["view.faces"].set(True)
+    rig.reg["shape.1.faces"].set(True)
     try:
         yield rig
     finally:
         rig.close()
 
 
-# ---- the VIEW section in the pane ----
+# ---- the shape's panel in the pane ----
 
 WIDE = (1600, 900)      # the pane beside the canvas
-# kit slider fields the VIEW section draws (`ui_fields.slider`), linear ranges
-SLIDERS = ("view.points_alpha", "view.lines_alpha")
+TALL = 2400             # px: a window the shape's panel fits in whole, every section on screen
+# kit slider fields the shape's panel draws (`ui_fields.slider`), linear ranges
+SLIDERS = ("shape.1.points_alpha", "shape.1.lines_alpha")
 
 
 @contextmanager
-def view_pane(tmp_path, monkeypatch):
-    """The panel on the VIEW section in GRAPH's pane, driven by mouse and keys."""
+def shape_pane(tmp_path, monkeypatch):
+    """The panel with the shape node selected, its panel in GRAPH's pane beside the canvas, the
+    window tall enough that every section is on screen, driven by mouse and keys."""
     with build_rig(tmp_path) as r:
         r.panel.desk = False
-        imgui.get_io().display_size = imgui.ImVec2(*WIDE)
-        d = Driver(step=lambda: frame(r.panel))
+        imgui.get_io().display_size = imgui.ImVec2(WIDE[0], TALL)
+        d = Driver(step=lambda: shape_frame(r.panel))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
         ui_graph._state(r.panel)["side_w"] = ui_graph.SIDE_W
-        r.reg["ui.page"].set(PAGE_KEYS.index("view"))
         d.run(d.wait(4))
         yield r, d
 
 
-# ---- the VIEW page and a route's rows, for the Shift drag ----
+# ---- the shape's panel and a route's rows, for the Shift drag ----
 
 DX = 120.0     # px the mouse travels in each drag
 
 
 @contextmanager
-def view_page(tmp_path, monkeypatch):
-    """The VIEW page's body at the control size, 12 fcc instances so the depth slider shows."""
+def shape_page(tmp_path, monkeypatch):
+    """The shape's panel's sections alone at the control window's width, tall enough that every
+    section is on screen."""
     with build_rig(tmp_path) as r:
-        imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-        r.view.instances, r.view.inst_layout = 12, NAMES.index("fcc")
-        d = Driver(step=lambda: page_frame(r.panel, "view"))
+        imgui.get_io().display_size = imgui.ImVec2(CONTROL_SIZE[0], TALL)
+        d = Driver(step=lambda: page_frame(r.panel, SHAPE_BODY))
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(2))
+        yield r, d
+
+
+@contextmanager
+def copies_page(tmp_path, monkeypatch):
+    """The instancing node's panel alone (the frame copies the shape through
+    `instances.1`, `with_instances`) at the control window's width, tall
+    enough that every row is on screen, 12 fcc copies so the perspective
+    slider shows."""
+    with build_rig(tmp_path) as r:
+        with_instances(r.loaded_patch)
+        imgui.get_io().display_size = imgui.ImVec2(CONTROL_SIZE[0], TALL)
+        r.reg["instances.1.count"].set(12)
+        r.reg["instances.1.layout"].set(NAMES.index("fcc"))
+        d = Driver(step=lambda: page_frame(r.panel, INSTANCES_BODY))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
         yield r, d
@@ -186,10 +215,10 @@ def rows_frame(r, rows):
 
 @contextmanager
 def route_page(tmp_path, monkeypatch):
-    """A rig with one lane push on view.bright (rest 0.4) and its rows drawn."""
+    """A rig with one lane push on shape.1.bright (rest 0.4) and its rows drawn."""
     with build_rig(tmp_path) as r:
         imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-        b = r.router.table.add(Binding("lane:1", "view.bright", "push", 0.2, rest=0.4))
+        b = r.router.table.add(Binding("lane@analyzer:1", "shape.1.bright", "push", 0.2, rest=0.4))
         d = Driver(step=lambda: rows_frame(r, [b]))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))

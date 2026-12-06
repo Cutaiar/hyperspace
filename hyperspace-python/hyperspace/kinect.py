@@ -19,7 +19,7 @@ and `centre` metres in front of it is the origin: a nearer point has a
 larger z, towards the eye. `mirror` (on by default) flips x, so a person
 facing the sensor sees themselves as in a mirror. This is the sensor's
 placement, so it is the entry's and no patch's; how big the cloud is drawn
-is `cloud.scale`.
+is `cloud.<n>.scale`.
 
 **The entry** (all optional): `index` (which Kinect, default 0), `near` and
 `far` (metres; outside is dropped; 0.5, 4.5), `centre` (2.0), `step` (every

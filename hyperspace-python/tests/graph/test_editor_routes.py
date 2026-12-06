@@ -48,7 +48,7 @@ def test_a_cable_into_a_mod_pin_lands_the_row_learn_would(rig):
     c = free_param(rig, centred=False)
     roll = e.connect(f"mod:{c.id}", "out:hand:right.roll")     # dragged from the input end
     assert roll.op == "push" and roll.value == pytest.approx(0.4)
-    lane = e.connect("out:lane:2", f"mod:{b.id}")
+    lane = e.connect("out:lane@analyzer:2", f"mod:{b.id}")
     assert lane.op == "push" and lane.value == learn.LANE_DEPTH   # a lane: a calm push
     # whatever row the table picks, the cable lands the smooth spring
     rows = [row, roll, lane]
@@ -72,20 +72,20 @@ def test_a_cable_into_a_mod_pin_lands_the_row_learn_would(rig):
     n = len(table.bindings)
     assert e.connect("out:cc:0:52", f"mod:{a.id}") == (
         "a desk knob sets a base, not a performer; aim at base")
-    assert e.connect("out:lane:2", f"mod:{b.id}") == graphview.ALREADY
-    assert e.connect("out:lane:1", "out:lane:2") == graphview.SAME_SIDE
+    assert e.connect("out:lane@analyzer:2", f"mod:{b.id}") == graphview.ALREADY
+    assert e.connect("out:lane@analyzer:1", "out:lane@analyzer:2") == graphview.SAME_SIDE
     assert len(table.bindings) == n
     # a base stub is the setters': a hand is refused in words
     e, view = edit(rig, leap())
-    assert e.connect("out:hand:right.y", "base:view.bright") == "a hand sets no base; aim at mod"
-    assert e.connect("out:lane:0", "base:view.bright") == "the analyzer sets no base; aim at mod"
+    assert e.connect("out:hand:right.y", "base:shape.1.bright") == "a hand sets no base; aim at mod"
+    assert e.connect("out:lane@analyzer:0", "base:shape.1.bright") == "an analyzer sets no base; aim at mod"
     assert len(table.bindings) == n
     # a desk knob and a pad button are setter rows
-    knob = e.connect("out:cc:0:52", "base:camera.zoom")
-    assert (knob.op, knob.layer, knob.target) == ("abs", "preset", "camera.zoom")
+    knob = e.connect("out:cc:0:52", "base:shape.1.scale")
+    assert (knob.op, knob.layer, knob.target) == ("abs", "preset", "shape.1.scale")
     assert not is_meta_row(knob)
-    pad = e.connect("out:pad:BACK", "base:view.points")
-    assert (pad.source, pad.target, pad.op) == ("pad:BACK", "view.points", "toggle")
+    pad = e.connect("out:pad:BACK", "base:shape.1.points")
+    assert (pad.source, pad.target, pad.op) == ("pad:BACK", "shape.1.points", "toggle")
     assert is_meta_row(pad) and pad in table.bindings
     _, view = edit(rig, leap())
     refs = [c.ref for c in cables(view, "setter")]
@@ -93,16 +93,16 @@ def test_a_cable_into_a_mod_pin_lands_the_row_learn_would(rig):
     # a macro: a base subscriber (from where the param sits to the top of
     # its fader — the land itself moves nothing; the next
     # `follow_macros` does) and a depth one
-    route = e.connect("out:lane:3", f"mod:{free_param(rig).id}")
+    route = e.connect("out:lane@analyzer:3", f"mod:{free_param(rig).id}")
     e, view = edit(rig, leap())
-    was = reg["view.bright"].base
-    s = e.connect("bus:macro.2", "base:view.bright")
-    assert s.base == "view.bright" and s in table.macros["macro.2"].subs
-    assert reg["view.bright"].base == was
-    assert (s.lo, s.hi) == (pytest.approx(reg["view.bright"].norm), 1.0) and s.lo < s.hi
+    was = reg["shape.1.bright"].base
+    s = e.connect("bus:macro.2", "base:shape.1.bright")
+    assert s.base == "shape.1.bright" and s in table.macros["macro.2"].subs
+    assert reg["shape.1.bright"].base == was
+    assert (s.lo, s.hi) == (pytest.approx(reg["shape.1.bright"].norm), 1.0) and s.lo < s.hi
     d = e.connect(f"depth:{route.target}", "bus:macro.2")      # either end first
     assert d.depth == (route.source, route.target)
-    assert e.connect("out:lane:1", f"depth:{route.target}") == graphview.ONLY_MACRO_DEPTH
+    assert e.connect("out:lane@analyzer:1", f"depth:{route.target}") == graphview.ONLY_MACRO_DEPTH
     assert e.connect("bus:macro.2", f"mod:{route.target}") == graphview.MACRO_NO_MOD
 
 
@@ -145,9 +145,9 @@ def test_each_source_routes_with_its_own_feel(banks, monkeypatch):  # noqa: F811
     assert r.envs.outputs[0] == 0.0 and box.v == pytest.approx(0.4)
     # an envelope on a toggle or an integer stays the position row
     flag = SimpleNamespace(on=False, n=1)
-    t = r.reg.toggle("fx.glimmer.on", "on", lambda: flag.on,
+    t = r.reg.toggle("glimmer.1.on", "on", lambda: flag.on,
                      lambda v: setattr(flag, "on", bool(v)), group="fx")
-    n = r.reg.continuous("fx.zoomblur.taps", "taps", lambda: flag.n,
+    n = r.reg.continuous("zoomblur.1.taps", "taps", lambda: flag.n,
                          lambda v: setattr(flag, "n", int(v)), lo=1, hi=16, integer=True,
                          group="fx")
     for q in (t, n):
@@ -180,12 +180,12 @@ def test_route_from_lists_what_may_drive_the_param(banks, rig, monkeypatch):  # 
     spec = G.read_graph({**gs.spec.to_json(), "nodes": [
         *gs.spec.to_json()["nodes"], {"kind": "effect", "file": "glimmer"}]})
     gs.land(spec, spec.to_json())
-    g = rig.reg["fx.glimmer.mix"]
+    g = rig.reg["glimmer.1.mix"]
     p._ctx_learn(g, g, ui_menu.Menu("t.1"))
-    p._ctx_learn(rig.reg["view.bmp_alpha"], rig.reg["view.bmp_alpha"], ui_menu.Menu("t.2"))
+    p._ctx_learn(rig.reg["band.sel.thr"], rig.reg["band.sel.thr"], ui_menu.Menu("t.2"))
     monkeypatch.undo()
-    assert seen == ["fx.glimmer.mix", "view.bmp_alpha"]
-    assert ui_graph.route_from_items(p, rig.reg["view.bmp_alpha"]) is None   # an alias
+    assert seen == ["glimmer.1.mix", "band.sel.thr"]
+    assert ui_graph.route_from_items(p, rig.reg["band.sel.thr"]) is None   # an alias
     sections = ui_graph.route_from_items(p, g)
     assert list(sections) == ["lfo", "env", "macro"]
     assert [i[0] for i in sections["lfo"]][:4] == VOICES[:4]
@@ -193,8 +193,8 @@ def test_route_from_lists_what_may_drive_the_param(banks, rig, monkeypatch):  # 
     # macro ▸: the eight knobs by label, one already setting the param checked — on a
     # persisted patch param, modulatable or not, never on a macro or a meta param
     panel, reg, table = rig.panel, rig.reg, rig.router.table
-    table.macros["macro.3"] = Macro("Test", [Sub(base="view.bright", lo=0.2, hi=1.0)])
-    opened, items = drawn_route_from(panel, reg["view.bright"])
+    table.macros["macro.3"] = Macro("Test", [Sub(base="shape.1.bright", lo=0.2, hi=1.0)])
+    opened, items = drawn_route_from(panel, reg["shape.1.bright"])
     assert opened == [ui_graph.ROUTE_FROM, "LFO", "envelope", "macro"]
     macros = items[-8:]
     assert [m[0] for m in macros] == MACROS[:2] + ["Test"] + MACROS[3:]
@@ -255,14 +255,14 @@ def test_route_from_makes_the_row_a_cable_makes_in_one_undo_step(banks, rig):  #
     u = undo.Undo(reg, table)
     undo.install(u)
     try:
-        p = reg["view.bright"]
+        p = reg["shape.1.bright"]
         p.set_norm(0.4)
         assert "macro.2" not in table.macros
         drawn_route_from(panel, p, pick="macro 2")
         m = table.macros["macro.2"]
         assert m.label == "macro 2" and len(m.subs) == 1
         s = m.subs[0]
-        assert (s.base, s.lo, s.hi) == ("view.bright", pytest.approx(0.4), 1.0)
+        assert (s.base, s.lo, s.hi) == ("shape.1.bright", pytest.approx(0.4), 1.0)
         # the knob has a throw from the day it lands
         knob = reg["macro.2"]
         for v, at in ((0.0, 0.4), (0.5, 0.7), (1.0, 1.0)):
@@ -278,7 +278,7 @@ def test_route_from_makes_the_row_a_cable_makes_in_one_undo_step(banks, rig):  #
         for _ in range(3):
             u.tick(t)
             t += 1.0
-        assert u.undo() and u.status.endswith("connect macro.2 → view.bright")
+        assert u.undo() and u.status.endswith("connect macro.2 → shape.1.bright")
         assert table.macros.get("macro.2") is None or table.macros["macro.2"].empty
     finally:
         undo.install(None)
@@ -287,9 +287,9 @@ def test_route_from_makes_the_row_a_cable_makes_in_one_undo_step(banks, rig):  #
 def test_moving_a_cables_end_moves_the_performers_route_and_its_depth_subs(rig):
     table = rig.router.table
     p = free_param(rig, centred=False)
-    sleeper = Binding("lane:1", p.id, "position", 1.0, enabled=False)
+    sleeper = Binding("lane@analyzer:1", p.id, "position", 1.0, enabled=False)
     table.bindings.append(sleeper)
-    performer = table.add(Binding("lane:2", p.id, "position", 1.0))
+    performer = table.add(Binding("lane@analyzer:2", p.id, "position", 1.0))
     table.macros["macro.2"] = Macro("m", [Sub(depth=(performer.source, p.id), lo=0.2, hi=1.0)])
     to = free_param(rig, centred=False)
     e, _ = edit(rig)
@@ -298,7 +298,7 @@ def test_moving_a_cables_end_moves_the_performers_route_and_its_depth_subs(rig):
     assert table.macros["macro.2"].subs[0].depth == (performer.source, to.id)
     # a target another performer holds asks; nothing moves until Replace
     other = free_param(rig, centred=False)
-    holder = table.add(Binding("lane:3", other.id, "position", 1.0))
+    holder = table.add(Binding("lane@analyzer:3", other.id, "position", 1.0))
     e, _ = edit(rig)
     ask = e.connect(f"mod:{to.id}", f"mod:{other.id}")
     assert isinstance(ask, graphview.Ask) and (ask.old, ask.new) == (holder, performer)
@@ -313,19 +313,19 @@ def test_a_cable_onto_a_taken_param_asks_replace_or_keep(rig):
     panel, table = rig.panel, rig.router.table
     old = next(b for b in table.routes() if b.enabled and b.target in rig.reg)
     frame(panel, "graph")
-    res = ui_graph.connect(panel, "out:lane:5", f"mod:{old.target}")
+    res = ui_graph.connect(panel, "out:lane@analyzer:5", f"mod:{old.target}")
     assert isinstance(res, graphview.Ask) and res.old is old
     assert ui_routing.prompt(panel) == (old, res.new)
     assert table.owner(old.target) is old                  # nothing moved yet
     ui_routing.answer(panel, False)                        # Keep
     assert ui_routing.prompt(panel) is None and table.owner(old.target) is old
-    res = ui_graph.connect(panel, "out:lane:5", f"mod:{old.target}")
+    res = ui_graph.connect(panel, "out:lane@analyzer:5", f"mod:{old.target}")
     ui_routing.answer(panel, True)                         # Replace
     assert table.owner(old.target) is res.new and old not in table.bindings
     frame(panel, "graph")
     view = ui_graph._state(panel)["view"]
     into = [c for c in cables(view) if c.dst_port == f"mod:{old.target}"]
-    assert [c.ref for c in into] == [res.new] and into[0].src_port == "out:lane:5"
+    assert [c.ref for c in into] == [res.new] and into[0].src_port == "out:lane@analyzer:5"
 
 
 def test_a_canvas_route_is_a_row_of_the_patch_table_and_not_of_bindings(rig, monkeypatch):
@@ -336,7 +336,7 @@ def test_a_canvas_route_is_a_row_of_the_patch_table_and_not_of_bindings(rig, mon
     bindings_file = table.path.read_bytes() if table.path.exists() else None
     p = free_param(rig, centred=False)
     frame(panel, "graph")
-    b = ui_graph.connect(panel, "out:lane:6", f"mod:{p.id}")
+    b = ui_graph.connect(panel, "out:lane@analyzer:6", f"mod:{p.id}")
     # a performer row of the loaded patch: the patch is dirty, bindings.json as it was
     assert not is_meta_row(b) and table.owner(p.id) is b and any(x is b for x in table.routes())
     assert rig.lib.is_dirty(LOADABLE)
@@ -398,6 +398,6 @@ def test_learn_from_a_port_lands_as_a_cable(rig, monkeypatch):
     ui_graph._pin_menu(panel, view, f"mod:{p.id}", armed)
     assert armed.labels() == ["Cancel learn"], armed.labels()
     other = ui_menu.Menu("t.other")
-    ui_graph._pin_menu(panel, view, "out:lane:0", other)
+    ui_graph._pin_menu(panel, view, "out:lane@analyzer:0", other)
     assert other.empty() and other.rows
     assert ui_graph.port_param(f"mod:{p.id}") == p.id and ui_graph.port_param("base:x") is None

@@ -10,8 +10,9 @@ import math
 
 import pytest
 from imgui_bundle import imgui
+from support.routing import legacy6_routes
 from support.ui_desk import _control
-from support.ui_shell import _click, _learn_over, frame, rig  # noqa: F401
+from support.ui_shell import SHAPE_BODY, _click, _learn_over, frame, rig  # noqa: F401
 
 from hyperspace import apc40, routing, ui, ui_desk, ui_pane, ui_routing
 from hyperspace.app import CONTROL_SIZE
@@ -24,14 +25,14 @@ DRAWN = [k for k in PAGE_KEYS if k in ui_pane.KEYS]
 
 
 def _a_file_path(rig, monkeypatch) -> str:
-    """A file-path param (Kind.TEXT) drawn in the fractal section by the
+    """A file-path param (Kind.TEXT) drawn in the SEQ section by the
     panel's own widget (`Panel._path`); no page draws a TEXT param of its
     own, and the widget's contract holds. Returns its id."""
     view, pid = rig.view, "view.test_file"
     view.test_file = ""
     rig.reg.text(pid, "Test file", lambda: view.test_file,
                  lambda v: setattr(view, "test_file", v), group="view")
-    monkeypatch.setattr(type(rig.panel), "_page_fractal", lambda self, dt: self._path(pid))
+    monkeypatch.setattr(type(rig.panel), "_page_seq", lambda self, dt: self._path(pid))
     return pid
 
 
@@ -87,36 +88,36 @@ def _a_click_on_a_param(rig, monkeypatch):
     monkeypatch.setattr(Panel, "_ctx_label", label)
     d3 = _control("D3")
     for _ in range(3):
-        frame(panel, "view")
-    assert [b.source for b in table.desk() if b.target == "view.speed" and b.kind == "cc"] \
+        frame(panel, SHAPE_BODY)
+    assert [b.source for b in table.desk() if b.target == "shape.1.speed" and b.kind == "cc"] \
         == ["cc:0:49"]
     _click(panel, ui_desk.rect(panel, d3))
     assert lrn.control == d3.source and ui_desk.picking(panel) is d3
-    speed, bright = reg["view.speed"].base, reg["view.bright"].base
+    speed, bright = reg["shape.1.speed"].base, reg["shape.1.bright"].base
     # a click on the dimmed page that is on no param's widget or label
     # (Speed's readout, right of its label): nothing
-    _click(panel, (rects["view.speed"][2] - 12, labels["view.speed"][1],
-                   rects["view.speed"][2] - 4, labels["view.speed"][3]))
+    _click(panel, (rects["shape.1.speed"][2] - 12, labels["shape.1.speed"][1],
+                   rects["shape.1.speed"][2] - 4, labels["shape.1.speed"][3]))
     assert lrn.control == d3.source and pushes == []
-    _click(panel, rects["view.speed"])
+    _click(panel, rects["shape.1.speed"])
     assert lrn.control is None and ui_desk.picking(panel) is None
-    assert [b.source for b in table.desk() if b.target == "view.speed" and b.kind == "cc"] \
+    assert [b.source for b in table.desk() if b.target == "shape.1.speed" and b.kind == "cc"] \
         == [d3.source]
-    assert lrn.last == "learned view.speed ← D3 (device knob 3) (into the patch); K2 let go"
-    assert pushes == ["learn view.speed"]
-    assert (reg["view.speed"].base, reg["view.bright"].base) == (speed, bright)   # nothing moved
+    assert lrn.last == "learned shape.1.speed ← D3 (device knob 3) (into the patch); K2 let go"
+    assert pushes == ["learn shape.1.speed"]
+    assert (reg["shape.1.speed"].base, reg["shape.1.bright"].base) == (speed, bright)   # nothing moved
     # bright again: the same click now moves the fader
-    _click(panel, rects["view.speed"])
-    assert reg["view.speed"].base != speed and pushes == ["learn view.speed"]
+    _click(panel, rects["shape.1.speed"])
+    assert reg["shape.1.speed"].base != speed and pushes == ["learn shape.1.speed"]
     # a row's label is the param's too: a click on the word maps
     lrn.pick(_control("D8").source)
     frame(panel)
-    depth = reg["view.depth4"].base
-    _click(panel, labels["view.depth4"])
-    assert lrn.control is None and reg["view.depth4"].base == depth
-    assert any(b.source == "cc:*:23" and b.target == "view.depth4" for b in table.desk())
+    depth = reg["shape.1.depth4"].base
+    _click(panel, labels["shape.1.depth4"])
+    assert lrn.control is None and reg["shape.1.depth4"].base == depth
+    assert any(b.source == "cc:*:23" and b.target == "shape.1.depth4" for b in table.desk())
     # a combo and a check are targets too; a file path is not
-    for page, pid in (("view", "view.shape"), ("view", "view.rotate")):
+    for page, pid in ((SHAPE_BODY, "shape.1.form"), (SHAPE_BODY, "shape.1.rotate")):
         frame(panel, page)
         frame(panel)
         assert pid in rects, pid
@@ -127,7 +128,7 @@ def _a_click_on_a_param(rig, monkeypatch):
         assert lrn.control is None and reg[pid].base == before, pid
         assert any(b.source == "cc:*:19" and b.target == pid for b in table.desk()), pid
     path = _a_file_path(rig, monkeypatch)
-    frame(panel, "fractal")
+    frame(panel, "seq")
     frame(panel)
     lrn.pick(_control("D5").source)
     frame(panel)
@@ -139,10 +140,10 @@ def _a_click_on_a_param(rig, monkeypatch):
     # mouse — that click is the desk's, and maps nothing
     panel.reg["ui.panel"].set(False)
     for _ in range(3):
-        frame(panel, "view")
+        frame(panel, SHAPE_BODY)
     assert ui_desk._state(panel)["unit"][0] >= ui_desk.LABEL_UNIT
     target = next(c for c in ui_desk.apc40.LAYOUT if c.kind == "knob" and c.glyph.startswith("K")
-                  and ui_desk.rect(panel, c)[0] > rects["view.speed"][0])
+                  and ui_desk.rect(panel, c)[0] > rects["shape.1.speed"][0])
     desk = [b.to_json() for b in table.desk()]
     values = reg.snapshot()
     spot = ui_desk.rect(panel, target)
@@ -159,12 +160,12 @@ def _a_click_on_a_param(rig, monkeypatch):
     assert [b.to_json() for b in table.desk()] == desk and len(pushes) == n
     # the pane's tabs stay live under a pick, and that spot is over them: the
     # clicks moved the view, so the section is brought back for the param
-    frame(panel, "view")
+    frame(panel, SHAPE_BODY)
     frame(panel)
     # once the mouse has left that spot a click on a param maps as ever
-    _click(panel, rects["view.bright"])
+    _click(panel, rects["shape.1.bright"])
     assert lrn.control is None and len(pushes) == n + 1
-    assert any(b.source == target.source and b.target == "view.bright" for b in table.desk())
+    assert any(b.source == target.source and b.target == "shape.1.bright" for b in table.desk())
 
 
 def _a_click_completes_an_armed_desk_learn(rig, monkeypatch):
@@ -179,37 +180,37 @@ def _a_click_completes_an_armed_desk_learn(rig, monkeypatch):
     pushes = _pushes(monkeypatch)
     d5, s3 = _control("D5"), _control("SM")       # MASTER: S1-S8 are layered
     for _ in range(3):
-        frame(panel, "view")
-    lrn.arm("view.depth4", "desk")
+        frame(panel, SHAPE_BODY)
+    lrn.arm("shape.1.depth4", "desk")
     _click(panel, ui_desk.rect(panel, d5))
-    (row,) = [b for b in table.desk() if b.target == "view.depth4" and b.kind == "cc"]
+    (row,) = [b for b in table.desk() if b.target == "shape.1.depth4" and b.kind == "cc"]
     assert (row.source, row.op, row.layer, row.feedback) == (d5.source, "abs", "preset", "ring")
     assert lrn.learning is None and lrn.control is None
-    assert lrn.last.startswith("learned view.depth4 ← D5 (device knob 5) (into the patch)")
-    assert pushes == ["learn view.depth4"]
+    assert lrn.last.startswith("learned shape.1.depth4 ← D5 (device knob 5) (into the patch)")
+    assert pushes == ["learn shape.1.depth4"]
     assert ui_desk.lit_cached(panel, table)["D5"] is row      # the desk shows it at once
     # a hand learn: the desk's click is not what it waits for
     rows = [b.to_json() for b in table.bindings]
-    lrn.arm("view.speed", "hand:left")
+    lrn.arm("shape.1.speed", "hand:left")
     _click(panel, ui_desk.rect(panel, d5))
-    assert (lrn.learning, lrn.want, lrn.control) == ("view.speed", "hand:left", None)
+    assert (lrn.learning, lrn.want, lrn.control) == ("shape.1.speed", "hand:left", None)
     assert [b.to_json() for b in table.bindings] == rows and len(pushes) == 1
     # the refusals are the knob learn's, and leave it armed
-    lrn.arm("view.speed", "desk")
+    lrn.arm("shape.1.speed", "desk")
     _click(panel, ui_desk.rect(panel, s3))
     assert lrn.refused and lrn.last == "SM (MASTER fader) is invariant (the meta controller's) — not learned"
-    assert lrn.learning == "view.speed" and lrn.control is None
+    assert lrn.learning == "shape.1.speed" and lrn.control is None
     table.set_layer("global")
     frame(panel)
     _click(panel, ui_desk.rect(panel, d5))
     assert lrn.refused and "is on the global layer (the meta controller's)" in lrn.last
-    assert lrn.learning == "view.speed"
+    assert lrn.learning == "shape.1.speed"
     assert [b.to_json() for b in table.bindings] == rows and len(pushes) == 1
     table.set_layer("preset")
     frame(panel)
     _click(panel, ui_desk.rect(panel, _control("D6")))
     assert lrn.learning is None and len(pushes) == 2
-    assert any(b.source == "cc:*:21" and b.target == "view.speed" for b in table.desk())
+    assert any(b.source == "cc:*:21" and b.target == "shape.1.speed" for b in table.desk())
 
 
 MAPS = {"click_on_a_param": _a_click_on_a_param, "armed_desk_learn": _a_click_completes_an_armed_desk_learn}
@@ -236,7 +237,7 @@ def _a_pick_lets_go_by_itself(rig, monkeypatch):
     monkeypatch.setattr(ui_desk.time, "monotonic", lambda: clock[0])
     d3 = _control("D3")
     for _ in range(3):
-        frame(panel, "view")
+        frame(panel, SHAPE_BODY)
     _click(panel, ui_desk.rect(panel, d3))
     assert lrn.control == d3.source
     line, can_map = ui_desk.footer_line(panel)
@@ -307,20 +308,20 @@ def _the_footer_shows_the_pick_on_every_page(rig, monkeypatch):
     def footer(page=None):
         return [x for x in lines(page) if x[0].startswith("·  ")]
     d3, sm = _control("D3"), _control("SM")
-    assert footer("view") == []
+    assert footer("seq") == []
     lrn.pick(d3.source)
     said_on = {}
-    for page in ("view", "system", "hands"):
+    for page in ("seq", "system", "hands"):
         (said,) = footer(page)
         said_on[page] = said[0]
         assert d3.glyph in said[0] and f"({ui_desk.PICK_S:.0f} s)" in said[0], page
     # ROUTING is not dimmed, a click there is the widget's own, and its line says otherwise
     (said,) = footer("routing")
-    assert d3.glyph in said[0] and said[0] != said_on["view"]
+    assert d3.glyph in said[0] and said[0] != said_on["seq"]
     assert [x for x in lines() if x[0].startswith(f"{d3.glyph} picked")]
-    frame(panel, "view")
+    frame(panel, SHAPE_BODY)
     clock[0] += 7.2
-    assert f"({math.ceil(ui_desk.PICK_S - 7.2)} s)" in footer("view")[0][0]
+    assert f"({math.ceil(ui_desk.PICK_S - 7.2)} s)" in footer("seq")[0][0]
     # the desk's header says it too
     head = [x for x in lines() if x[0].startswith(f"{d3.glyph} picked")]
     assert head
@@ -351,7 +352,7 @@ def _the_footer_shows_the_pick_on_every_page(rig, monkeypatch):
     # an invariant control: why it cannot be mapped
     lrn.pick(sm.source)
     clock[0] += 0.1
-    (said,) = footer("view")
+    (said,) = footer("seq")
     assert sm.glyph in said[0]
     # with the panel hidden the header alone carries it, the whole line
     panel.reg["ui.panel"].set(False)
@@ -440,12 +441,12 @@ def test_while_picked_every_page_but_routing_is_dimmed(rig, monkeypatch):
     table.set_layer("global")                                # the meta controller's layer: nothing maps
     assert pages() == idle
     table.set_layer("preset")
-    assert pages()["view"] == (1, True)
-    lrn.arm("view.speed", "desk")                            # arming lets the pick go
+    assert pages()["seq"] == (1, True)
+    lrn.arm("shape.1.speed", "desk")                            # arming lets the pick go
     assert lrn.control is None and pages() == idle
     lrn.arm(None)
     lrn.pick(_control("D3").source)
-    assert pages()["view"] == (1, True)
+    assert pages()["seq"] == (1, True)
     ui_desk.let_go(panel)
     assert pages() == idle
 
@@ -460,7 +461,7 @@ def _no_offer(rig, monkeypatch, tmp_path):
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
     lrn = _learn_over(rig)
     for _ in range(3):
-        frame(panel, "view")
+        frame(panel, SHAPE_BODY)
     lrn.pick(_control("SM").source)
     frame(panel)
     frame(panel)
@@ -489,9 +490,9 @@ def _fine_is_no_target(rig, monkeypatch, tmp_path):
     assert "tenth" in ui_desk.mappable(table, c)
     ui_desk.click(panel, table, c, ui_desk.lit(table)[c.glyph])
     assert panel.learn.control is None
-    panel.learn.arm("view.speed", "desk")
+    panel.learn.arm("shape.1.speed", "desk")
     ui_desk.click(panel, table, c, ui_desk.lit(table)[c.glyph])
-    assert len(table.bindings) == before and panel.learn.learning == "view.speed"
+    assert len(table.bindings) == before and panel.learn.learning == "shape.1.speed"
     panel.learn.arm(None)
 
 
@@ -500,13 +501,13 @@ def _shift_and_save_are_no_desk_target(rig, monkeypatch, tmp_path):
     SHIFT's param is not one, and neither is the desk's SAVE: a learned toggle or key on
     `desk.save` would latch it, and every bank pad's tap would then make a new loadable patch."""
     table = routing.Bindings.factory(path=routing.bindings_path(tmp_path))
-    table.set_routes(routing.legacy6_routes())
+    table.set_routes(legacy6_routes())
     rig.panel.router = routing.Router(rig.reg, table)
     routing.register_desk(rig.reg, table)
     reg = rig.reg
     assert not ui_routing.desk_target(reg[routing.SHIFT_PARAM])
     assert not ui_routing.desk_target(reg[routing.SAVE_PARAM])
-    assert ui_routing.desk_target(reg["view.points"])
+    assert ui_routing.desk_target(reg["shape.1.points"])
     targets = {p.id for p in ui_routing._desk_targets(rig.panel)}
     assert routing.SAVE_PARAM not in targets and routing.SHIFT_PARAM not in targets
     assert not rig.panel._desk_target(reg[routing.SAVE_PARAM])

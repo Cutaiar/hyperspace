@@ -50,13 +50,9 @@ MENU_MIN_H = 160.0      # px: the menu is never squeezed below this; it scrolls
 ICONS = {               # Lucide's names (hyperspace/dkit/icons.py): one a section
     ui_pane.SELECTION: "mouse_pointer_2",
     "loadable": "layers",
-    "view": "shapes",
-    "fractal": "snowflake",
-    "faces": "grid_3x3",
     "seq": "list_music",
     "hands": "hand",
     "routing": "route",
-    "analyzer": "activity",
     "audio": "audio_lines",
     "output": "monitor",
     "system": "cpu",
@@ -83,6 +79,22 @@ def split(w: float) -> tuple[list[str], list[str]]:
     if fits >= len(whole):
         return whole, []
     return whole[:max(1, fits - 1)], whole[max(1, fits - 1):]
+
+
+def pick(panel, n: int) -> None:
+    """Show the `n`-th section of `order` (0-based) in the pane: the number
+    row's keys (``ui.tab.<n>``). Past the last section, nothing."""
+    whole = order()
+    if 0 <= n < len(whole):
+        ui_pane.show(panel, whole[n])
+
+
+def step(panel, by: int) -> None:
+    """Show the section `by` places on from the one up, round the end of
+    `order`: ``ui.tab.prev`` and ``ui.tab.next``. It walks the menu's
+    sections as it does the row's."""
+    whole = order()
+    ui_pane.show(panel, whole[(whole.index(ui_pane.showing(panel)) + by) % len(whole)])
 
 
 def height() -> float:

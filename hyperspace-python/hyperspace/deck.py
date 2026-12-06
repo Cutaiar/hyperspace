@@ -64,88 +64,120 @@ from typing import Any
 
 import numpy as np
 
-from . import envelope, geometry, grip, lfo, poi, sequencer, tempo, totem
+from . import envelope, fractal, geometry, grip, lfo, poi, sequencer, tempo, totem
 from . import undo as undos
 from .fx import FxState
-from .ghost import GhostState
-from .graph import wire_node_kind
+from .graph import effect_of, wire_node_kind
 from .learn import Learn
 from .library import DeckInstall, Marks, MetaMarks
 from .loadable import LoadedPatch
 from .media import channels as media_channels
-from .outputs import Offscreen, View, preview_size
-from .params import MetaRegistry, Registry, build_registry, part_of
+from .outputs import Offscreen, OutputDraw, preview_size
+from .params import MetaRegistry, Registry, build_registry, part_of, store_kind
 from .players import THERE, UNPLUGGED, Duty, Players
 from .pointer import Pointer, deck_number
 from .routing import Bindings, Router, Sources
-from .view import ViewState
+from .view import SHAPE_KIND, InstancesState, PatternState, ShapeState, ViewState, shape_of
 
 
-def _unseen(view) -> None:
-    """After an undo or redo restores the camera: the view's dive
+def _unseen(shape) -> None:
+    """After an undo or redo restores the shape's placement: its dive
     takes it as it is on the next step, not as a zoom about the middle of the
     screen since the view it last saw."""
-    d = getattr(view, "dive", None)
+    d = getattr(shape, "dive", None)
     if d is not None:
         d.seen = None
 
 
 class DiveFrame:
-    """What an undo step holds beside the camera (`undo.Undo`'s `beside`):
-    the view's dive framing (`fractal.Dive.frame`),
-    the pans made inside a fractal, which no param holds, and which life of the
-    dive it was (`Dive.lives`). Put back only when a restore writes the camera,
-    so an undone pan takes its framing with it and an unrelated edit leaves the
-    framing alone."""
-
-    ids = ("camera.zoom", "camera.pan.x", "camera.pan.y")
+    """What an undo step holds beside the shapes' placements (`undo.Undo`'s
+    `beside`), for each shape node by its id: its dive framing
+    (`fractal.Dive.frame`), the pans made inside a fractal, which no param
+    holds, and which life of the dive it was (`Dive.lives`). Put back only
+    when a restore writes a placement, so an undone pan takes its framing
+    with it and an unrelated edit leaves the framing alone."""
 
     def __init__(self, view):
-        self.view = view
+        self.view = view            # the deck's `view.ViewState`: its shapes, read each time
 
-    def take(self):
-        d = getattr(self.view, "dive", None)
+    def _shapes(self) -> dict:
+        nodes = getattr(self.view, "nodes", {})
+        return {sid: st for sid, st in sorted(nodes.items())
+                if store_kind(sid) == SHAPE_KIND and getattr(st, "dive", None) is not None}
+
+    @property
+    def ids(self) -> tuple[str, ...]:
+        """Every shape's placement params a dive moves (`fractal.place_ids`)."""
+        return tuple(pid for sid in self._shapes() for pid in fractal.place_ids(sid))
+
+    @staticmethod
+    def _take(shape):
+        d = getattr(shape, "dive", None)
         fr = getattr(d, "frame", None)
         if fr is None:
             return None
         path = getattr(d, "path", [])
+        turn = getattr(shape, "dive_turn", None)
         return {"frame": tuple(float(x) for x in fr), "lives": getattr(d, "lives", 0),
+                # the space's own turn (`ShapeState.dive_turn`), which no param holds
+                "dive_turn": None if turn is None else tuple(float(x) for x in
+                                                             np.asarray(turn).ravel()),
                 # (the rooted cell, cheaply: how deep and its last few levels)
                 "cell": (len(path), tuple(path[-8:])),
-                "diving": bool(getattr(self.view, "frac_dive", 0.0))}
+                "diving": bool(getattr(shape, "frac_dive", 0.0))}
+
+    def take(self):
+        got = {sid: self._take(st) for sid, st in self._shapes().items()}
+        got = {sid: v for sid, v in got.items() if v is not None}
+        return got or None
 
     @staticmethod
-    def continues(then, now) -> bool:
-        """Are the follows made between `then` and `now` the dive's own motion,
-        to keep on a restore? Only within one dive (`lives`): across a load,
-        another shape or the top a restore puts the camera back as it was. And
-        not while the dive stands still in the same cell: there the follows
-        were the edit's own (the zoom about the middle and its settle), the
-        camera then and now are in one frame, and it goes back exactly."""
+    def _continues(then, now) -> bool:
         if not (isinstance(then, dict) and isinstance(now, dict)
                 and then.get("lives") == now.get("lives")):
             return False
         return bool(now.get("diving")) or then.get("cell") != now.get("cell")
 
-    def put(self, doc, kept: bool = False) -> None:
-        """The framing back, and the dive told how to read the camera the
-        restore wrote: `kept` (the same dive, the follows since kept), a
+    @classmethod
+    def continues(cls, then, now) -> bool:
+        """Are the follows made between `then` and `now` a dive's own motion,
+        to keep on a restore? Only within one dive (`lives`): across a load,
+        another shape or the top a restore puts the camera back as it was. And
+        not while the dive stands still in the same cell: there the follows
+        were the edit's own (the zoom about the middle and its settle), the
+        camera then and now are in one frame, and it goes back exactly. Any
+        shape's dive that continues keeps the follows: only a dive moves a
+        base by a follow, so another shape's bases have none to keep."""
+        if not (isinstance(then, dict) and isinstance(now, dict)):
+            return False
+        return any(cls._continues(then[sid], now[sid]) for sid in then if sid in now)
+
+    def put(self, doc, kept: bool = False, load: bool = False) -> None:
+        """Each shape's framing back, and its dive told how to read the camera
+        the restore wrote: `kept` (the same dive, the follows since kept), a
         restored zoom or turn is taken about the middle of the screen, as the
         edit it undoes was — so the cell lands back where it was — and a
-        restored pan as it is; otherwise the whole camera as it is (`_unseen`)."""
-        d = getattr(self.view, "dive", None)
-        if d is None:
-            return
-        fr = doc.get("frame") if isinstance(doc, dict) else None
-        if fr is not None and len(fr) == 4:
-            d.frame = np.array(fr, dtype=np.float64)
-        seen = getattr(d, "seen", None)
-        if not kept or seen is None:
-            _unseen(self.view)
-            return
-        # (the pan as it lands: a route on it writes the object at the next
-        # `apply`, so the dive takes it then — `fractal.centre`, p None)
-        d.seen = (seen[0], None, seen[2])
+        restored pan as it is; otherwise the whole camera as it is (`_unseen`).
+        `load` (the restore undoes or redoes a load): each shape's space turn
+        back too (`ShapeState.dive_turn`). Any other restore leaves it, so
+        undoing an edit mid-dive never turns the space back."""
+        doc = doc if isinstance(doc, dict) else {}
+        for sid, shape in self._shapes().items():
+            d = shape.dive
+            own = doc.get(sid)
+            fr = own.get("frame") if isinstance(own, dict) else None
+            if fr is not None and len(fr) == 4:
+                d.frame = np.array(fr, dtype=np.float64)
+            turn = own.get("dive_turn") if isinstance(own, dict) else None
+            if load and turn is not None and len(turn) == 9 and hasattr(shape, "dive_turn"):
+                shape.dive_turn = np.array(turn, dtype=np.float64).reshape(3, 3)
+            seen = getattr(d, "seen", None)
+            if not kept or seen is None:
+                _unseen(shape)
+                continue
+            # (the pan as it lands: a route on it writes the object at the next
+            # `apply`, so the dive takes it then — `fractal.centre`, p None)
+            d.seen = (seen[0], None, seen[2])
 
 
 def in_patch(p) -> bool:
@@ -193,9 +225,6 @@ class Deck:
     # `build(sources=…)` hands a meta controller's one in, so two routers
     # read one feed
     sources: Sources | None = None
-    # the bands' names in strip order (`undo.Undo.tag`): the shape the meta
-    # controller's stack keeps `band.*` values for (`meta_stack`)
-    band_shape: Callable[[], Any] | None = None
 
     @property
     def graph(self):
@@ -218,7 +247,7 @@ class Deck:
     @classmethod
     def build(cls, *, library, control, audio, table: Callable[[Registry], Bindings],
               renderer=None, media=None, restart: Callable[[], Any] | None = None,
-              fx=None, ghost=None,
+              fx=None,
               clock: tempo.Clock | None = None, lfos: lfo.LFOs | None = None,
               sources: Sources | None = None,
               meta_reg: MetaRegistry | None = None,
@@ -228,17 +257,18 @@ class Deck:
               devices: Callable[..., Any] | None = None,
               made: DeckHooksMade | None = None,
               attach: bool = True, startup: bool = True, install: bool = True,
-              on_air: bool = True, tag: Callable[[], Any] | None = None,
+              on_air: bool = True,
               warm: bool = False) -> Deck:
         """`app.main`'s deck lines, in their order. `library`, `control`
-        and `audio` (anything with a `.chain`) are the meta controller's, built and
-        wired to each other first (the band hooks, `control.library`);
+        and `audio` (the audio engine) are the meta controller's, built and
+        wired to each other first (`control.library`);
         `table(reg)` loads the binding table and declares the desk's
         params on `reg`. `renderer` (the app's; None headless) supplies the
-        effects' and the hands' states;
-        headless, `fx` / `ghost` stand in for them (a fresh one
-        each when None) — given with a renderer they are a ValueError,
-        since the renderer's states are the ones it draws. `media` is the channels' `MediaState`, `restart`
+        effects' state; headless, `fx` stands in for it (a fresh one when
+        None) — given with a renderer it is a ValueError, since the
+        renderer's state is the one it draws. Every hands node's state is
+        the view's node store's, handed to the renderer by the loaded
+        patch's graph. `media` is the channels' `MediaState`, `restart`
         the `app.restart` param's callback, `clock` / `lfos` a clock and
         an LFO bank to use in place of new ones, `sources` the shared
         sources the router reads (new ones when None) — their
@@ -267,11 +297,10 @@ class Deck:
         params once a frame; a deck built beside it passes False. `warm`: build every shape's geometry
         on a background thread once the startup loadable patch has landed."""
         if renderer is not None:
-            given = [k for k, v in (("fx", fx), ("ghost", ghost)) if v is not None]
-            if given:
-                raise ValueError(f"Deck.build: {', '.join(given)} given with a renderer, "
-                                 "whose own states the deck's params must drive")
-            fx, ghost = renderer.fx.state, renderer.ghost.state
+            if fx is not None:
+                raise ValueError("Deck.build: fx given with a renderer, whose own state "
+                                 "the deck's params must drive")
+            fx = renderer.fx.state
         # one clock for every deck: a clock other than the shared
         # sources' is refused before anything registers on it
         if (sources is not None and clock is not None and sources.clock is not None
@@ -283,7 +312,6 @@ class Deck:
         s = ViewState()
         reg = build_registry(s, control, audio, on_deck.install,
                              fx=fx if fx is not None else FxState(),
-                             ghost=ghost if ghost is not None else GhostState(),
                              media=media, restart=restart, meta_reg=meta_reg)
         beside = meta_reg is not None and not on_air    # a deck beside the first (`beside`)
         if on_air and reg.meta_reg is not None:
@@ -332,7 +360,7 @@ class Deck:
             library.fresh_from("lfo", lfos.fresh_values)
             library.fresh_from("env", envs.fresh_values)
             # …and a media channel at a new channel's
-            library.fresh_from("media", media_channels.fresh_values)
+            library.fresh_from("channel", media_channels.fresh_values)
         if panel is not None:
             # the panel's own ui.* params, and its handles on what exists now
             made.panel = panel(reg, s, clock=clock, lfos=lfos, envs=envs, seq=seq,
@@ -344,12 +372,12 @@ class Deck:
         router.use_lfos(lfos, clock)           # they step inside the pass
         router.use_bank(envs, clock)           # …and so do the envelopes
         router.use_sequencer(seq, envs)        # after the banks begin, before the plan
-        # the loadable patches (loadable.py): the library's `presets/` files, landed on the
+        # the loadable patches (loadable.py): the library's `loadable/` files, landed on the
         # registry and the table; the project's bank loads through it
         loaded_patch = LoadedPatch(on_deck, reg, router)
         if renderer is not None:
             # a loadable patch's graph section sets the renderer's wiring and
-            # hands an extra hands node its own state (`Renderer.ghost_states`)
+            # hands it every hands node's state (`Renderer.ghost_states`)
             loaded_patch.graph.attach(renderer)
             # the bus cuts are the loaded patch's — the renderer
             # reads them off the loadable patches (`graph.bus_cuts_of`: `LoadedPatch.bus_cuts`)
@@ -374,7 +402,7 @@ class Deck:
             # every shape's faces, triangles and UVs built now, off the frame, the
             # startup loadable patch's shape first, so the first switch to a big one
             # (rectified 600-cell, 600-cell, 120-cell, Clifford torus) does not stutter
-            geometry.warm_all(first=s.shape)
+            geometry.warm_all(first=shape_of(s).form)
         # undo (undo.py), built after the startup loadable patch so a
         # launch starts with an empty stack: this deck's preset only, bases through the registry, table parts through the table, what
         # is loaded through the deck's marks, and a restore tells the router its
@@ -395,10 +423,7 @@ class Deck:
             undos.install(undo_obj)        # what undo.push and the edit.* triggers reach
         return cls(reg=reg, view=s, table=router.table, router=router, lfos=lfos, envs=envs,
                    seq=seq, clock=clock, loaded_patch=loaded_patch, learn=learn, undo=undo_obj, marks=marks,
-                   renderer=renderer, sources=sources,
-                   band_shape=tag if tag is not None else (
-                       (lambda: tuple(s.name for s in audio.chain.spec))
-                       if audio is not None else None))
+                   renderer=renderer, sources=sources)
 
     def chase(self, on: bool) -> bool:
         """Hold or let go of the base chase on this deck: the
@@ -420,8 +445,7 @@ class Deck:
             table=lambda reg: Bindings([], meta_table=first.table.meta_table),
             renderer=renderer, media=media, lfos=lfos,
             meta_reg=first.meta_reg, sources=first.sources,
-            attach=False, startup=False, install=False, on_air=False,
-            tag=first.band_shape)
+            attach=False, startup=False, install=False, on_air=False)
 
     def targets(self) -> list[tuple[Any, str, str]]:
         """The live objects a hot reload re-classes, as (object, module,
@@ -432,13 +456,27 @@ class Deck:
         return [
             (self, "deck", "Deck"),
             *([(r, "render", "Renderer"),
-               (r.scene, "render", "SceneTarget"),
-               (r.cover, "render", "CoverTarget"),
+               # the renderer's own pass and every scene's, each its targets
+               *(x for sp in r._all_passes()
+                 for x in ((sp, "render", "ScenePass"), (sp.target, "render", "SceneTarget"),
+                           (sp.cover, "render", "CoverTarget"))),
                (r.fx, "fx", "FxChain"),
                (r.fx.state, "fx", "FxState"),
-               (r.ghost, "ghost", "Ghost"),
-               (r.ghost.state, "ghost", "GhostState")] if r is not None else []),
+               # each shape's faces' picture and each pattern's, by node
+               *(x for ft in (getattr(r, "face_pics", None), getattr(r, "pattern_pics", None))
+                 if ft is not None
+                 for x in ((ft, "render", "FaceTargets"),
+                           *((t, "render", "FaceTarget") for t in ft.of.values())))]
+             if r is not None else []),
             (self.view, "view", "ViewState"),
+            # each node's state in the view's store, as it is at this swap
+            # (its params are bound to it, so it is re-classed, never
+            # replaced), by the module its class is of (a hands node's `ghost`)
+            *[(st, type(st).__module__.rpartition(".")[2], type(st).__name__)
+              for st in self.view.nodes.values()],
+            # a camera's orbit, which writes its pose
+            *[(st.orbit, "view", "Orbit") for st in self.view.nodes.values()
+              if type(st).__name__ == "CameraState"],
             (self.reg, "params", "Registry"),
             # the meta controller's params this deck holds by reference
             *([(sr, "params", "MetaRegistry")]
@@ -556,7 +594,7 @@ def meta_stack(first: Deck, moves: MetaPlayers | None = None) -> undos.Undo:
     environment device's own settings are its own stack's (`DeviceStacks`)."""
     return undos.Undo(first.meta_reg, MetaRows(first.meta_table), moves=moves,
                       called="on the meta controller",
-                      marks=MetaMarks(first.loaded_patch.lib.base), tag=first.band_shape,
+                      marks=MetaMarks(first.loaded_patch.lib.base),
                       only=lambda p: p.group not in DEVICE_GROUPS)
 
 
@@ -584,22 +622,35 @@ class NoRows:
 
 class LayoutMarks:
     """What is loaded, for an analyzer device's stack: its band layout
-    (`band.<id>.layout`), put back first so its bands exist before their values."""
+    (`band.<id>.layout`), put back first so its bands exist before their values,
+    and the band patch it is on (`control.Control.current`, what it landed),
+    put back last."""
 
-    def __init__(self, reg, role: str):
-        self.reg, self.pid = reg, f"band.{role}.layout"
+    def __init__(self, reg, role: str, control=None):
+        self.reg, self.role, self.pid, self.control = reg, role, f"band.{role}.layout", control
 
     def take(self):
         p = self.reg.get(self.pid)
-        return None if p is None else p.base
+        c = self.control
+        on = (None, None) if c is None else (
+            c.current.get(self.role), copy.deepcopy(c._landed.get(self.role)))
+        return (None if p is None else p.base, *on)
 
     def before(self, mark) -> None:
         p = self.reg.get(self.pid)
-        if p is not None and mark is not None and p.base != mark:
-            p.set(mark)
+        if p is not None and mark is not None and mark[0] is not None and p.base != mark[0]:
+            p.set(mark[0])
 
     def put(self, mark) -> None:
-        pass
+        c = self.control
+        if c is None or mark is None:
+            return
+        _layout, name, landed = mark
+        for table, v in ((c.current, name), (c._landed, landed)):
+            if v is None:
+                table.pop(self.role, None)
+            else:
+                table[self.role] = copy.deepcopy(v)
 
 
 class DeviceStacks:
@@ -609,8 +660,8 @@ class DeviceStacks:
     kept in step with the list and ticked with the other stacks, each installed
     for ⌘Z by its role (`undo.install_device`)."""
 
-    def __init__(self, reg, audio=None):
-        self.reg, self.audio = reg, audio
+    def __init__(self, reg, audio=None, control=None):
+        self.reg, self.audio, self.control = reg, audio, control
         self.stacks: dict[str, undos.Undo] = {}
 
     def _sync(self) -> None:
@@ -623,7 +674,8 @@ class DeviceStacks:
             if role not in self.stacks:
                 pre = f"band.{role}."
                 u = undos.Undo(self.reg, NoRows(), tagged=(), watches_reg=False,
-                               marks=LayoutMarks(self.reg, role),
+                               marks=LayoutMarks(self.reg, role,
+                                                 getattr(self, "control", None)),
                                called=f"on analyzer {lst.label}",
                                only=lambda p, pre=pre: p.id.startswith(pre))
                 self.stacks[role] = u
@@ -637,7 +689,7 @@ class DeviceStacks:
 
 def _carry(src: Deck, dst: Deck) -> None:
     """What `LoadedPatch.document` does not hold and a copy must: the turn as it stands (`pose` folds
-    it, which is not the same bits), the field's and the media path's phases, each
+    it, which is not the same bits), each instancing node's and the media path's phases, each
     param's running state with its chase ledger (`Registry.take_running`: the pose's
     ledger too, which no snapshot holds), each row's and bank's, and the renderer's
     clocks. One clock steps both
@@ -645,12 +697,14 @@ def _carry(src: Deck, dst: Deck) -> None:
     A clip's place and the trails are not carried: a load's start empty."""
     dst.router.modgraph                  # noqa: B018 — its lost rows forgotten first
     sv, dv = src.view, dst.view
-    dv.ang, dv.body, dv.held = list(sv.ang), copy.copy(sv.body), sv.held
-    dv.inst_phase, dv.media_phase = sv.inst_phase, sv.media_phase
-    for name, c in getattr(dv, "clouds", {}).items():      # a cloud's phase, as the shape's field
-        got = getattr(sv, "clouds", {}).get(name)
-        if got is not None:
-            c.inst_phase = got.inst_phase
+    for name, c in dv.nodes.items():
+        got = sv.nodes.get(name)
+        if isinstance(c, ShapeState) and isinstance(got, ShapeState):
+            c.take_spin(got)
+        elif isinstance(c, InstancesState) and isinstance(got, InstancesState):
+            c.phase = got.phase               # an instancing node's motion
+        elif isinstance(c, PatternState) and isinstance(got, PatternState):
+            c.media_phase = got.media_phase   # the pattern's media path
     dst.reg.take_running(src.reg)
     dst.router.take_running(src.router)
     theirs = src.router._banks()
@@ -1206,13 +1260,14 @@ def draw_size(full: tuple[int, int], cap: tuple[int, int] | None, fading: bool) 
 
 def hand_over(main, off_air) -> None:
     """What the off-air deck's renderer reads this frame that the frame gave the
-    on-air one: the bands, the window's ground and the render cap (on both
+    on-air one: the bands, the window's ground, its cut-through and the render cap (on both
     renderers). Its dim stays 1: the mix is laid before the on-air deck's dim. Its
     look — wiring, media, bus cuts, extra hands — is its own, and the meta controller's wires
     (the clouds, the hands' source, the poi) stand on both from `app.main`, so
     either deck can be on air."""
     off_air.bands = getattr(main, "bands", ())
     off_air.bg_alpha = getattr(main, "bg_alpha", 1.0)
+    off_air.cut_through = getattr(main, "cut_through", True)
     off_air.max_frame = getattr(main, "max_frame", None)
     off_air.dim = 1.0
 
@@ -1238,8 +1293,8 @@ def dreams(deck) -> bool:
         return False
     names = {e.name for e in spec.effects if e.file == "dream"}
     for w in spec.wires or ():
-        names |= {x for x in (w.src, w.node) if x.partition(".")[0] == "dream"
-                  and wire_node_kind(x, wired=True) == "effect"}
+        names |= {effect_of(x) for x in (w.src, w.node) if x.partition(".")[0] == "dream"
+                  and wire_node_kind(x) in ("effect", "slot")}
     values = deck.renderer.fx.state.values
     return any(bool(values.get(n, {}).get("on")) for n in names)
 
@@ -1360,7 +1415,7 @@ class Fade:
         why = ""
         try:
             hand_over(self.on_air.renderer, r)
-            view = View(replace(switches, dim=1.0), WARM_SIZE, target=tgt.fit(WARM_SIZE),
+            view = OutputDraw(replace(switches, dim=1.0), WARM_SIZE, target=tgt.fit(WARM_SIZE),
                         viewport=(0, 0, *WARM_SIZE), samples=samples)
             r.draw_outputs(deck.view, w, h, dpr, [view])
             why = view.error or ""
@@ -1404,7 +1459,7 @@ class Fade:
         try:
             hand_over(self.on_air.renderer, r)
             size = draw_size(full, r.max_frame, False)
-            view = View(replace(switches, dim=1.0), size, target=tap.fit(size),
+            view = OutputDraw(replace(switches, dim=1.0), size, target=tap.fit(size),
                         viewport=(0, 0, *size))
             r.canvas_wanted = own
             r.draw_outputs(self.off_air.view, w, h, dpr, [view])
@@ -1420,7 +1475,7 @@ class Fade:
         panel_view.publish(r.canvas_tex if own else tap.tex, 0.0)
         return True
 
-    def draw(self, views: list[View], w: int, h: int, dpr: float,
+    def draw(self, views: list[OutputDraw], w: int, h: int, dpr: float,
              samples: int | None = None) -> bool:
         """Deck 2 onto a frame texture per view, at that view's size and
         through its switches at full dim; each view it drew then carries the
@@ -1438,7 +1493,7 @@ class Fade:
             while len(self.targets) < len(views):
                 self.targets.append(self.make_target(self.ctx))
             sizes = [draw_size(v.size, r.max_frame, True) for v in views]
-            drawn = [View(replace(v.switches, dim=1.0), sz, target=self.targets[i].fit(sz),
+            drawn = [OutputDraw(replace(v.switches, dim=1.0), sz, target=self.targets[i].fit(sz),
                           bg_alpha=v.bg_alpha, viewport=(0, 0, *sz),
                           samples=samples if i == 0 else None)
                      for i, (v, sz) in enumerate(zip(views, sizes, strict=True))]

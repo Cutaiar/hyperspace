@@ -2,39 +2,56 @@
 
 import json
 
+import pytest
+from conftest import opened_last
+from support.analyzer import engine
+
 from hyperspace import library, playlist
-from hyperspace.library import INSTALL_SCHEMA, Library
-from tools.migration.shows import install_doc
+from hyperspace.control import Control
+from hyperspace.library import INSTALL_SCHEMA, Library, LibraryError
+from hyperspace.params import build_registry
+from hyperspace.view import ViewState
 
 from ._3 import band, make
 
-SHOW = {"schema": "hyperspace.project/3", "name": "party", "note": "n", "startup": "TRIP",
-        "bank": ["TRIP", "gone", None],
-        "session": {"tempo.bpm": 128.0, "tempo.nudge": 0.2, "ghost.mirror": True,
-                    "ghost.2.mirror": True, "output.bg": 0.5, "output.alpha": 0.9,
-                    "master.gain": 1.0},
-        "modules": {"band": "Balanced"}, "layout": {"group:output": [1, 2]}}
+INSTALL = {"schema": INSTALL_SCHEMA, "name": "party", "note": "n", "startup": "TRIP",
+           "bank": ["TRIP", "gone", None],
+           "tuning": {"tempo.bpm": 128.0, "hands.mirror": True, "output.bg": 0.5,
+                      "output.alpha": 0.9, "band.analyzer.gain": 1.0},
+           "modules": {}, "layout": {"group:output": [1, 2]}}
 
 
-def _eight_bands(rig):
-    lib, control, chain = rig.lib, rig.control, rig.chain
-    lib.on_layout("band", control.apply_layout)
-    lib.extra("band", lambda: {"layout": chain.layout()})
-    return lib, control, chain
+LAYOUT = "band.analyzer.layout"
 
 
-def test_an_install_saved_and_opened_again_restores_its_meta_tuning_modules_and_bank(tmp_path):
-    # the file as written: tuning, module labels, bank, startup and the playlist at launch
+def _eight_band_install(rig):
+    """An install saved on eight bands whose layout's eighth band won't read:
+    the file and its text."""
+    rig.control.add_band()
+    rig.control.add_band()
+    rig.reg["band.analyzer.7.atk"].set_value(0.9)
+    path = rig.lib.install.save("Wide")
+    doc = json.loads(path.read_text())
+    layout = json.loads(doc["tuning"][LAYOUT])
+    del layout["bands"][7]["q"]
+    doc["tuning"][LAYOUT] = json.dumps(layout, sort_keys=True)
+    path.write_text(json.dumps(doc))
+    return path, path.read_text()
+
+
+def test_an_install_saved_and_opened_again_restores_its_meta_tuning_and_bank(tmp_path):
+    # the file as written: tuning, bank, startup and the playlist at launch
     rig = make(tmp_path / "a")
     home = tmp_path / "a"
     path = home / "installs" / "room.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({**install_doc(SHOW), "plays": "cart"}))
+    path.write_text(json.dumps({**INSTALL, "plays": "cart"}))
     pr = rig.lib.install
     pr.load(path)
     assert (pr.stem, pr.startup, pr.plays) == ("room", "TRIP", "cart")
     assert pr.bank[:3] == ["TRIP", "gone", None]
-    assert pr.session["output.bg"] == 0.5 and pr.modules == {"band": "Balanced"}
+    assert pr.session["output.bg"] == 0.5 and pr.modules == {}
+    assert pr.session["band.analyzer.gain"] == 1.0
     assert "tempo.nudge" not in pr.session and "ghost.2.mirror" not in pr.session
     doc = pr.to_doc()
     assert doc["schema"] == INSTALL_SCHEMA and doc["plays"] == "cart" and doc["tuning"] == pr.session
@@ -45,10 +62,11 @@ def test_an_install_saved_and_opened_again_restores_its_meta_tuning_modules_and_
     assert not patch_ids & set(doc["tuning"])
     pr.save()
     assert not pr.is_dirty()
-    rig.reg["view.bright"].set_value(2.0)
+    rig.reg["shape.1.bright"].set_value(2.0)
     assert not pr.is_dirty()
     assert not patch_ids & set(json.loads(pr.path.read_text())["tuning"])
-    rig.reg["master.gain"].set_value(rig.reg["master.gain"].value * 0.5)
+    gain = rig.reg["band.analyzer.gain"]
+    gain.set_value(gain.value * 0.5)
     assert pr.is_dirty()
     pr.save()
     assert not pr.is_dirty()
@@ -59,55 +77,72 @@ def test_an_install_saved_and_opened_again_restores_its_meta_tuning_modules_and_
     pr.startup = None
     assert pr.is_dirty()
 
-    # a module's layout comes back: a project saved on eight bands opens on eight
+    # an analyzer's layout comes back: an install saved on eight bands opens on eight
     rig = make(tmp_path / "b")
-    lib, control, chain = _eight_bands(rig)
+    lib, control, chain = rig.lib, rig.control, rig.chain
     band(tmp_path / "b", "Balanced")
     control.add_band()
     control.add_band()
     chain.set_band(7, name="TOP")
-    lib.save_as("band", "Eight")                         # by name in the library
     p = lib.install.save("Wide")
-    lib.load("band", "Balanced")
+    tuning = json.loads(p.read_text())["tuning"]
+    assert json.loads(tuning[LAYOUT])["bands"][7]["name"] == "TOP"
+    assert lib.install.to_doc()["modules"] == {}
+    assert control.load_preset("Balanced")
     assert chain.n == 6
     assert lib.install.load("Wide") == []
-    assert chain.n == 8 and chain.band_names[7] == "TOP" and lib.current("band") == "Eight"
-    assert not lib.is_dirty("band")
-    # an edit saved with the project comes back as an edit, dirty against "Eight"
-    rig.reg["band.7.atk"].set_value(0.9)
+    assert chain.n == 8 and chain.band_names[7] == "TOP"
+    # an edit saved with the install comes back as it was saved
+    rig.reg["band.analyzer.7.atk"].set_value(0.9)
     edited = chain.params[7].atk                         # as detented by the taper
     lib.install.save("Wide")
-    lib.load("band", "Balanced")
+    assert control.load_preset("Balanced")
+    assert chain.n == 6
     lib.install.load("Wide")
-    assert chain.params[7].atk == edited and lib.is_dirty("band")
-    assert lib.defaults("band")["band.7.atk"] != edited
+    assert chain.n == 8 and chain.params[7].atk == edited
+    assert not lib.install.is_dirty()
     # a new install goes back to the layout the app started with
     lib.install.new()
-    assert chain.n == 6 and lib.current("band") is None
-    # and the module as an inline copy, when its file is gone
-    lib.install.load("Wide")
-    (tmp_path / "b" / "patches" / "band" / "eight.json").unlink()
-    lib._sync(tmp_path / "b" / "patches" / "band" / "eight.json")
-    lib.install.save("Wide")
-    lib.load("band", "Balanced")
     assert chain.n == 6
+    # the install holds the layout itself: no band preset file is needed to open it
+    (tmp_path / "b" / "patches" / "band" / "balanced.json").unlink()
+    lib._sync(tmp_path / "b" / "patches" / "band" / "balanced.json")
     assert lib.install.load(p) == []
     assert chain.n == 8 and chain.band_names[7] == "TOP"
 
-    # a band preset with no file when the install is saved is copied inline, layout and all
-    rig = make(tmp_path / "c")
-    lib, control, chain = _eight_bands(rig)
-    control.add_band()
-    chain.set_band(6, name="HIGH")
-    lib.save_as("band", "Gone")
-    (tmp_path / "c" / "patches" / "band" / "gone.json").unlink()   # current, but no file anywhere
-    lib._sync(tmp_path / "c" / "patches" / "band" / "gone.json")
-    assert lib.current("band") == "Gone" and lib.path_of("band", "Gone") is None
-    lib.install.save("P")
-    inline = json.loads((tmp_path / "c" / "installs" / "p.json").read_text())["modules"]["band"]
-    assert inline["name"] == "Gone" and "schema" not in inline and "group" not in inline
-    assert [b.get("name") for b in inline["layout"]["bands"]][6] == "HIGH"
-    assert len(inline["layout"]["bands"]) == 7 and "band.6.atk" in inline["values"]
+
+def test_an_install_whose_analyzer_layout_wont_read_is_refused_whole(tmp_path):
+    """An install saved on eight bands whose layout has a band that won't read,
+    opened on six bands: refused in words naming the file and the layout,
+    nothing lands, and the file is left as it was."""
+    rig = make(tmp_path)
+    lib, chain = rig.lib, rig.chain
+    path, text = _eight_band_install(rig)
+
+    lib.install.new()
+    assert chain.n == 6
+    before = (chain.layout(), rig.reg.snapshot(), lib.install.name)
+    with pytest.raises(LibraryError, match=r"wide\.json: .*layout"):
+        lib.install.load(path)
+    assert (chain.layout(), rig.reg.snapshot(), lib.install.name) == before
+    assert path.read_text() == text
+
+
+def test_a_launch_on_a_remembered_install_whose_analyzer_layout_wont_read_opens_untitled(
+        tmp_path):
+    """The install a launch reopens takes the same check as a load: refused in
+    words, the launch carries on untitled on six bands, the file untouched."""
+    path, text = _eight_band_install(make(tmp_path))
+
+    audio, lst = engine()
+    control = Control(audio)
+    launch = Library(opened_last(tmp_path, "wide"), period=0.0)
+    reg = build_registry(ViewState(), control, audio, launch.install)
+    control.library = launch
+    launch.attach(reg)
+    assert launch.install.name == library.UNTITLED and launch.install.path is None
+    assert "wide.json" in launch.error and "layout" in launch.error
+    assert lst.chain.n == 6 and path.read_text() == text
 
 
 def test_the_bank_is_written_to_its_last_filled_slot_and_never_fewer_than_eight():

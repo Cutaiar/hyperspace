@@ -9,8 +9,6 @@ from imgui_bundle import imgui, implot
 
 from hyperspace import grip as grips
 from hyperspace import hands, lfo, routing, tempo, ui
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.control import Control
 from hyperspace.library import Library
@@ -21,6 +19,8 @@ from hyperspace.params import build_registry
 from hyperspace.routing import Bindings, Router
 from hyperspace.ui import PAGE_KEYS, PageHistory, Panel, apply_style, load_fonts, panel_w
 from hyperspace.view import ViewState
+from support.analyzer import engine
+from support.routing import legacy6_routes
 
 
 class FakeLeap:
@@ -50,22 +50,22 @@ def build_rig(tmp_path, renderer=None, audio=None):
     engine (audio.AudioEngine) the panel's audio is it, its analyzer devices'
     params declared; else a stand-in with the main analyzer alone."""
     ctx = imgui.create_context()
-    pctx = implot.create_context()      # the band editor plots (ui_bands.py)
+    pctx = implot.create_context()      # the spectrogram plots (ui_spectrogram.py)
     io = imgui.get_io()
     io.set_ini_filename("")             # no imgui.ini: a layout left in the cwd moves the panel
     io.display_size = imgui.ImVec2(820, 820)
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
     apply_style()
     load_fonts()
-    chain = Analyzer(Analyser()) if audio is None else audio.chain
-    control = Control(chain)
     if audio is None:
-        audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
+        audio, _ = engine()
+    lst = audio.controls()
+    chain = lst.chain if lst is not None else None
+    control = Control(audio)
     view = ViewState()
     lib = Library(tmp_path, period=0.0)
     live = {} if renderer is None else {"fx": renderer.fx.state}
     reg = build_registry(view, control, audio, lib.install, **live)
-    lib.on_layout("band", control.apply_layout)
     # the rig has everything app.py gives the panel, so every page is
     # measured full: a hands setup over a tracker that sees no hands, an
     # Output, the factory table in a Router, the clock and the LFOs
@@ -93,8 +93,8 @@ def build_rig(tmp_path, renderer=None, audio=None):
                   library=lib)
     # the launch defaults (GRAPH, no desk) asserted once, by
     # test_controls_fills_the_window_or_sits_right_of_the_column; the rig keeps the
-    # desk up and the VIEW page first, as these tests were measured
-    panel.desk, panel.page = True, PAGE_KEYS.index("view")
+    # desk up
+    panel.desk, panel.page = True, PAGE_KEYS.index("graph")
     # the canvas at its start zoom and corner, as the canvas tests were measured;
     # the fit on open and on a load has its own (tests/graph/test_editor_canvas.py)
     panel.graph_fit = False
@@ -104,14 +104,16 @@ def build_rig(tmp_path, renderer=None, audio=None):
     panel.output = output
     panel.outputs = slots
     router = Router(reg, table)
-    router.table.set_routes(routing.legacy6_routes())   # a house preset's performer rows
+    router.table.set_routes(legacy6_routes())   # a house preset's performer rows
     loaded_patch = LoadedPatch(lib, reg, router)  # the bank and the preset strip, as app.py builds them
     # nothing landed is the empty frame (every output black); the
     # app always lands its startup loadable patch — here today's frame and
     # the one channel a startup patch has, as one would
+    import frame_runs
+
     from hyperspace import graph as G
-    from tools.migration import graphmigrate as M
-    today = G.with_channels(G.read_graph(M.wired_of(G.Wiring())), "a")
+
+    today = G.with_channels(G.read_graph(frame_runs.section()), "a")
     loaded_patch.graph.land(today, today.to_json())
     panel.router = router
     r = SimpleNamespace(panel=panel, lib=lib, reg=reg, view=view, chain=chain, router=router,
@@ -124,6 +126,11 @@ def build_rig(tmp_path, renderer=None, audio=None):
         imgui.destroy_context(ctx)
 
 
+SHAPE_BODY = "shape"     # `frame`'s and `page_frame`'s word for the shape's panel (`ui_shape`)
+PATTERN_BODY = "pattern"  # …and for the faces pattern's panel (`ui_pattern`)
+INSTANCES_BODY = "instances"  # …and for the instancing node's (`ui_instances`)
+
+
 @pytest.fixture()
 def rig(tmp_path):
     with build_rig(tmp_path) as r:
@@ -131,6 +138,19 @@ def rig(tmp_path):
 
 
 def frame(panel, page=None):
+    """One frame of the whole panel, the pane on `page` (a `PAGE_KEYS` name) or, for
+    `SHAPE_BODY`, on the shape's panel (`shape_frame`), for `PATTERN_BODY` on
+    the faces pattern's (`pattern_frame`), for `INSTANCES_BODY` on the
+    instancing node's (`instances_frame`)."""
+    if page == SHAPE_BODY:
+        shape_frame(panel)
+        return
+    if page == PATTERN_BODY:
+        pattern_frame(panel)
+        return
+    if page == INSTANCES_BODY:
+        instances_frame(panel)
+        return
     if page is not None:
         panel.reg["ui.page"].set(PAGE_KEYS.index(page))
         panel.__dict__.pop("_body_frames", None)    # the real route again (`_mouse`)
@@ -139,8 +159,57 @@ def frame(panel, page=None):
     imgui.end_frame()
 
 
+SHAPE_NODE = "render:shape.1"
+PATTERN_NODE = "render:pattern.1"
+INSTANCES = "instances.1"
+INSTANCES_NODE = f"render:{INSTANCES}"
+
+
+def _selected_frame(panel, node: str) -> None:
+    """One frame of `node`'s side panel: the node selected on the canvas and
+    the pane on the selection. Selecting it takes a frame of its own the
+    first time."""
+    for _ in range(3):
+        if getattr(panel, "graph_selected", None) == node:
+            break
+        panel.select_graph_node(node)
+        frame(panel, "graph")
+    frame(panel, "graph")
+
+
+def shape_frame(panel):
+    """One frame of the shape's panel (`ui_shape`)."""
+    _selected_frame(panel, SHAPE_NODE)
+
+
+def pattern_frame(panel):
+    """One frame of the faces pattern's panel (`ui_pattern`): the rig's
+    frame holds the pattern node (`pattern.1 → shape.1.faces`)."""
+    _selected_frame(panel, PATTERN_NODE)
+
+
+def with_instances(loaded_patch) -> None:
+    """The loaded patch's frame with an instancing node, `INSTANCES`, between
+    the shape and the scene (as the tool puts one), landed (no undo step):
+    the deck then holds its `instances.1.*` params and the canvas its node."""
+    import frame_runs
+
+    from hyperspace import graph as G
+
+    gs = loaded_patch.graph
+    doc = gs.spec.to_json()
+    spec = G.read_graph(frame_runs.instanced(doc))
+    gs.land(spec, spec.to_json())
+
+
+def instances_frame(panel):
+    """One frame of the instancing node's panel (`ui_instances`): the rig's
+    frame holds it between the shape and the scene (`build_rig`)."""
+    _selected_frame(panel, INSTANCES_NODE)
+
+
 def head_menu(panel, key="graph.canvas"):
-    """One of GRAPH's head menus ("graph.canvas", "graph.areas"),
+    """One of GRAPH's head menus ("graph.canvas"),
     opened as a click on its chip opens it: one frame with the chip pressed."""
     real = ui.chip, ui.lit_chip
 
@@ -206,21 +275,38 @@ def graph_menus(monkeypatch, pick=None, once=True):
 def page_frame(panel, page=None):
     """One frame of a section's body alone, in a window the size the page
     was: a body's own layout and widgets are tested so. The real route — GRAPH, the pane, `ui.page`
-    focusing a section — is `frame` (tests/panel/test_side_pane.py)."""
+    focusing a section — is `frame` (tests/panel/test_side_pane.py). `page` `SHAPE_BODY`: the
+    shape's panel's sections (`ui_shape.draw`), the real route to which is `shape_frame`;
+    `PATTERN_BODY`: the faces pattern's (`ui_pattern.draw`, `pattern_frame`);
+    `INSTANCES_BODY`: the instancing node's (`ui_instances.draw`,
+    `instances_frame`)."""
     panel._body_frames = True           # `_mouse`'s frames are these from now on
-    if page is not None:
-        panel.reg["ui.page"].set(PAGE_KEYS.index(page))
-    key = PAGE_KEYS[panel.page]
+    if page is None and panel.__dict__.get("_node_body"):
+        page = panel._node_body         # no page named: the body drawn last
+    panel._node_body = page if page in (SHAPE_BODY, PATTERN_BODY, INSTANCES_BODY) else None
+    if page == SHAPE_BODY:
+        from hyperspace import ui_shape
+        body = lambda dt: ui_shape.draw(panel, "shape.1", (), getattr(panel.view, "dive", None))
+    elif page == PATTERN_BODY:
+        from hyperspace import ui_pattern
+        body = lambda dt: ui_pattern.draw(panel, "pattern.1", ())
+    elif page == INSTANCES_BODY:
+        from hyperspace import ui_instances
+        body = lambda dt: ui_instances.draw(panel, INSTANCES, (), "shape.1")
+    else:
+        if page is not None:
+            panel.reg["ui.page"].set(PAGE_KEYS.index(page))
+        body = getattr(panel, f"_page_{PAGE_KEYS[panel.page]}")
     io = imgui.get_io()
     size = (io.display_size.x, io.display_size.y)
     imgui.new_frame()
     panel._fine_frame()
     panel.ghosts = 0
-    imgui.set_next_window_pos(imgui.ImVec2(12, 12))
-    imgui.set_next_window_size(imgui.ImVec2(panel_w(size), size[1] - 24))
+    imgui.set_next_window_pos(imgui.ImVec2(0, 0))
+    imgui.set_next_window_size(imgui.ImVec2(panel_w(size), size[1]))
     imgui.begin("CONTROLS")
     if imgui.begin_child("##page", imgui.ImVec2(0, -imgui.get_frame_height_with_spacing())):
-        getattr(panel, f"_page_{key}")(1 / 60)
+        body(1 / 60)
     imgui.end_child()
     imgui.end()
     imgui.end_frame()
@@ -328,6 +414,12 @@ def menu(panel, monkeypatch, pid: str, page: str, click: str | None = None
     `click` names the one item that reports a click. Nothing here has a
     mouse: the popup's `begin` is answered for it, so its contents draw
     into the page's own window."""
+    if page == SHAPE_BODY:
+        shape_frame(panel)          # selected first: the menu's frame is one frame
+    elif page == PATTERN_BODY:
+        pattern_frame(panel)
+    elif page == INSTANCES_BODY:
+        instances_frame(panel)
     lines: list[str] = []
     items: list[str] = []
     st = {"open": False, "path": []}

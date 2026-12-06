@@ -12,7 +12,6 @@ from hyperspace import graphview, outputs, params, ui_graph
 from hyperspace.outputs import Switches
 from hyperspace.params import Registry
 from hyperspace.routing import Bindings
-from tools.migration.graphmigrate import wired_wiring
 
 CANVAS = f"render:{G.CANVAS}"
 
@@ -21,7 +20,7 @@ def _view(*pairs, reg=None):
     spec = G.read_graph({"frame": "wired", "nodes": [],
                          "wires": [{"from": a, "to": b} for a, b in pairs]})
     assert not spec.notes, spec.notes
-    g = G.build_graph(views(Switches()), wired_wiring(spec.wiring()))
+    g = G.build_graph(views(Switches()), spec.wiring())
     return graphview.build(Bindings(), reg or Registry(), None, None, g, spec)
 
 
@@ -33,7 +32,6 @@ def test_the_canvas_is_the_meta_controllers_node_fed_by_output_1_by_default():
     view = _view(("channel.a", "output.all.image"))
     node = next(n for n in view.nodes if n.id == CANVAS)
     assert node.label == "Canvas" and graphview.outside(node)
-    assert graphview.area_of(node) == graphview.OUTPUTS_AREA
     (c,) = _follows(view)
     assert (c.src_port, c.dst_port) == ("rout:output.1", "rin:canvas/image")
     assert c.label == graphview.FOLLOWS_SAID

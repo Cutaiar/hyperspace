@@ -26,8 +26,6 @@ from hyperspace.routing import (
     is_meta_row,
 )
 
-from ._carry1 import _layer_by_plan, _old_map
-
 UP, DOWN = gp.HAT_UP, gp.HAT_DOWN
 
 
@@ -46,7 +44,7 @@ def test_the_factory_table_binds_only_real_params(tmp_path):
     assert len(keys) == len(set(keys))                  # one row per control per layer
     assert t.mods() == []                               # no performer rows: the house presets carry them
     assert routing.referee(t.bindings)[1] == []           # one owner per target
-    assert routing.remap_factory(t.bindings)[1] == []     # the factory table is current
+    assert routing.seed_factory(t.bindings)[1] == []     # the factory table is current
 
 
 def test_bindings_default_json_is_the_factory_table():
@@ -56,7 +54,7 @@ def test_bindings_default_json_is_the_factory_table():
     assert doc == Bindings.factory().to_json() and doc["schema"] == SCHEMA
     assert re.search(r'^  \{"source": "key:RIGHT"', f.read_text(), re.MULTILINE)
     t = Bindings.from_json(doc)
-    assert not t.migrated and not t.changed and t.dropped == []
+    assert t.notes == [] and t.dropped == []
     assert all(routing.is_meta_row(b) for b in t.bindings) and t.macros == {}
 
 
@@ -64,19 +62,19 @@ def test_a_deleted_reserved_row_comes_back_and_a_changed_one_stays():
     table = Bindings.factory("apc40")
     gone = f"cc:0:{apc40.CC_XFADE}"
     rows = [b for b in table.bindings if b.is_midi and b.source != gone]
-    got, notes = routing.remap_factory(rows)
+    got, notes = routing.seed_factory(rows)
     (row,) = [b for b in got if b.source == gone]
     assert row.target == "output.xfade" and row.ring == 0 and row.pickup
     assert any(gone in n and "reserved" in n for n in notes)
-    assert routing.remap_factory(got)[1] == []
-    mine = [routing.Binding(gone, "view.bright", "abs"), *rows]
-    assert [b.target for b in routing.remap_factory(mine)[0] if b.source == gone] == ["view.bright"]
+    assert routing.seed_factory(got)[1] == []
+    mine = [routing.Binding(gone, "shape.1.bright", "abs"), *rows]
+    assert [b.target for b in routing.seed_factory(mine)[0] if b.source == gone] == ["shape.1.bright"]
 
 
 def test_a_generic_table_gains_no_apc_rows():
-    rows, notes = routing.remap_factory([], "generic")
+    rows, notes = routing.seed_factory([], "generic")
     assert not [b for b in rows if b.is_midi] and not [n for n in notes if "APC40" in n]
-    rows, _ = routing.remap_factory([], "apc40")
+    rows, _ = routing.seed_factory([], "apc40")
     assert any(b.target == "preset.select" for b in rows)
 
 
@@ -95,14 +93,14 @@ def _no_factory_pad_row_loads_a_loadable_or_taps_the_tempo(rig):
         r.pad(pad, now=1.0)
         pad.frame(hat=hat)
         r.pad(pad, now=2.0 + routing.HOLD_S)
-    points, strokes = reg["view.points"].value, reg["view.screen_strokes"].value
+    points, strokes = reg["shape.1.points"].value, reg["shape.1.screen_strokes"].value
     for button in (gp.B, gp.X, gp.VIEW):
         pad.frame()
         r.pad(pad, now=5.0)
         pad.frame(held={button})
         r.pad(pad, now=5.0)
-    assert reg["view.points"].value != points
-    assert reg["view.screen_strokes"].value != strokes
+    assert reg["shape.1.points"].value != points
+    assert reg["shape.1.screen_strokes"].value != strokes
     assert tapped == [] and walked == []
     targets = {b.target for b in routing.padmap()}
     assert "tempo.tap" not in targets
@@ -130,34 +128,34 @@ def _back_chases_and_start_is_free_on_the_generic_rows(rig):
 
 
 def _the_right_stick_click_resets_the_4d_spin(rig):
-    """`rot.reset_w` (the right-stick click): the W planes' rates and
+    """`shape.1.reset_w` (the right-stick click): the W planes' rates and
     angles to 0; the other three planes keep theirs."""
     reg = rig.reg
-    view = reg["camera.reset"]                 # (present: the left click's twin)
+    view = reg["shape.1.reset"]                 # (present: the left click's twin)
     assert view is not None
     for name in ("XY", "XZ", "YZ", "XW", "YW", "ZW"):
-        reg[f"rot.rate.{name}"].set(3.0)
-        reg[f"rot.phase.{name}"].set(1.0)
+        reg[f"shape.1.rate.{name}"].set(3.0)
+        reg[f"shape.1.phase.{name}"].set(1.0)
     pad, r = ScriptedPad(), rig.router
     pad.frame(held={gp.RSTICK})
     r.pad(pad)
     for name in ("XW", "YW", "ZW"):
-        assert reg[f"rot.rate.{name}"].value == 0.0
-        assert reg[f"rot.phase.{name}"].value == 0.0
+        assert reg[f"shape.1.rate.{name}"].value == 0.0
+        assert reg[f"shape.1.phase.{name}"].value == 0.0
     for name in ("XY", "XZ", "YZ"):
-        assert reg[f"rot.rate.{name}"].value == 3.0
-        assert math.isclose(reg[f"rot.phase.{name}"].value, 1.0)
+        assert reg[f"shape.1.rate.{name}"].value == 3.0
+        assert math.isclose(reg[f"shape.1.phase.{name}"].value, 1.0)
 
 
 def _the_factory_pairs_act_exactly_as_they_did(rig):
-    """`hat:N/S -> view.bright +-3` and `pad:LB/RB -> view.shape +-1`
+    """`hat:N/S -> shape.1.bright +-3` and `pad:LB/RB -> shape.1.form +-1`
     stay two rows, the same two, stepping once per press."""
     rows = {(b.source, b.target, b.op, b.value) for b in rig.table.bindings}
-    assert {("hat:N", "view.bright", "step", 3), ("hat:S", "view.bright", "step", -3),
-            ("pad:LB", "view.shape", "step", -1), ("pad:RB", "view.shape", "step", 1)} <= rows
+    assert {("hat:N", "shape.1.bright", "step", 3), ("hat:S", "shape.1.bright", "step", -3),
+            ("pad:LB", "shape.1.form", "step", -1), ("pad:RB", "shape.1.form", "step", 1)} <= rows
     assert not rig.table.of("pair")
     pad = ScriptedPad()
-    bright, shape = rig.reg["view.bright"], rig.reg["view.shape"]
+    bright, shape = rig.reg["shape.1.bright"], rig.reg["shape.1.form"]
     pad.frame()
     rig.router.pad(pad, 0.0)
     pos = bright.position()
@@ -228,43 +226,12 @@ def test_register_desk_declares_the_desk_params_once_per_meta_controller(tmp_pat
 def test_the_default_map_is_sorted_by_the_layer_tables():
     rows = [Binding.from_json(d) for d in apc40.DEFAULT_MAP]
     have = {(b.source, b.target): b.layer for b in rows}
-    old = _old_map()
-    assert len(old) == 113
-    # the sixteen shape pads of clip rows 4 and 5 are gone —
-    # those pads are the bank's slots 9–24, invariant (the cue knob keeps
-    # shape selection); the other 97 old rows are sorted by the layer tables
-    far = [f"note:{ch}:{n}" for n, ch in apc40.BANK_PADS[8:]]
-    gone = [(s, "view.shape") for s in far]
-    assert len(gone) == 16 and set(gone) < set(old) and not set(gone) & set(have)
-    for pair in old:                                       # every old row left, sorted
-        if pair in gone:
-            continue
-        pair = (pair[0], routing.OVERLAY_ALIASES.get(pair[1], pair[1]))
-        assert pair in have, pair
-        assert have[pair] == _layer_by_plan(pair[0]), pair
-    renamed = {(s, routing.OVERLAY_ALIASES.get(t, t)) for s, t in old}
-    new = [b for b in rows if (b.source, b.target) not in set(old) | renamed]
-    # the new rows: SHIFT, invariant, and the global track knobs — which
-    # are data, rows in the map: hand feel and BPM on 1–5, 6–8 free
-    assert [(b.source, b.target, b.layer) for b in new] == [
-        # device knobs 1–4 on the patch layer: SCENE
-        *[(f"cc:*:{cc}", t, "preset") for t, cc in zip(apc40.SCENE, apc40.DEVICE_KNOBS)],
-        ("cc:0:48", "hands.smooth", "global"), ("cc:0:49", "hands.response", "global"),
-        ("cc:0:50", "hands.catch", "global"), ("cc:0:51", "hands.sel.return", "global"),
-        ("cc:0:52", "tempo.bpm", "global"),
-        (routing.SHIFT_SOURCE, routing.SHIFT_PARAM, None),
-        # clip rows 4 and 5: the bank's slots 9–24, invariant
-        *[(s, "preset.select", None) for s in far],
-        # SAVE on track 8's clip stop, invariant
-        (f"note:7:{apc40.N_CLIPSTOP}", routing.SAVE_PARAM, None),
-        (f"note:0:{apc40.N_OVERDUB}", "preset.home", None),   # home
-        (routing.SEQ_PAGE_SOURCE, routing.SEQ_PAGE_PARAM, None)]  # SEND A
     assert not [b for b in rows if b.layer == "global" and b.number in (0x35, 0x36, 0x37)
                 and b.kind == "cc"]
     # the patch layer's device knobs: SCENE on 1–4, 5–8 dark
     assert [(b.number, b.target) for b in rows if b.layer == "preset" and b.kind == "cc"
             and b.number in apc40.DEVICE_KNOBS] == list(zip(apc40.DEVICE_KNOBS, apc40.SCENE))
-    assert apc40.SCENE == ("view.depth4", "camera.yaw", "camera.pitch", "view.pattern")
+    assert apc40.SCENE == ("shape.1.depth4", "shape.1.orientation.y", "shape.1.orientation.x", "pattern.1.mode")
     # QUANT is invariant, and so is the patch row
     assert have[(f"note:0:{apc40.N_QUANT}", "preset.next")] is None
     assert {have[(f"note:{k}:{apc40.N_CLIP[0]}", "preset.select")] for k in range(8)} == {None}

@@ -497,19 +497,19 @@ BANK_PADS: list[tuple[int, int]] = [
 
 # The fresh patch layer's device knobs: D1–D4, the scene
 # params not on K1–K8 that act on every loadable patch whatever is switched on —
-# the 4D perspective, the camera's two angles — and the face pattern (an
+# the 4D perspective, the shape's turn about the world's up and right — and the face pattern (an
 # enum on an absolute knob: it steps through the patterns). D5–D8 stay dark.
 # A fresh loadable patch, a file with no `desk` key and every scene-only factory
 # loadable patch get these; a loadable patch with knobs of its own replaces all eight
 # (loadable.knob_desk)
-SCENE = ("view.depth4", "camera.yaw", "camera.pitch", "view.pattern")
+SCENE = ("shape.1.depth4", "shape.1.orientation.y", "shape.1.orientation.x", "pattern.1.mode")
 
 # The render toggles on scene launch 1–4: invariant rows, so
 # points, lines, faces and rotate do the same on both layers and their
 # LEDs always show the live state. A saved loadable patch whose desk
 # carries those four rows has them dropped quietly at load
 # (routing.RETIRED_DESK_ROWS)
-TOGGLES = ("view.points", "view.lines", "view.faces", "view.rotate")
+TOGGLES = ("shape.1.points", "shape.1.lines", "shape.1.faces", "shape.1.rotate")
 
 # The desk's SAVE button:
 # (note, channel) of track 8's clip stop
@@ -528,9 +528,10 @@ FINE: tuple[int, int] = (N_SEND_B, 0)
 # fader k + 1 is k. On the patch layer they are each loadable patch's own targets,
 # bound by its desk like the device knobs (`loadable.track_fader`); no row in
 # this map, so no default is inherited and a loadable patch with no fader rows
-# leaves them dark. Under SHIFT they are SHIFT_FADERS, the audio strip
+# leaves them dark. Under SHIFT they are SHIFT_FADERS, the audio strip of the
+# analyzer the desk controls (the lowest id's, `params.CTL`)
 TRACK_FADERS = range(8)
-SHIFT_FADERS = (*(f"band.{i}.post" for i in range(6)), "master.dyn", "master.trim")
+SHIFT_FADERS = (*(f"band.ctl.{i}.post" for i in range(6)), "band.ctl.dyn", "band.ctl.trim")
 
 DEFAULT_MAP: list[dict] = [
     # device knobs, global layer (SHIFT up): the open band strip, in panel order
@@ -538,37 +539,37 @@ DEFAULT_MAP: list[dict] = [
     # device knobs 1–4, patch layer: SCENE; 5–8 dark
     *[_cc(t, cc, layer=P) for t, cc in zip(SCENE, DEVICE_KNOBS)],
     # track knobs, patch layer: the view faders (a fresh loadable patch's own eight)
-    _cc("view.bright", 0x30, 0, layer=P), _cc("view.speed", 0x31, 0, layer=P),
-    _cc("view.instances", 0x32, 0, layer=P), _cc("view.pattern_mix", 0x33, 0, layer=P),
-    _cc("view.inst_amp", 0x34, 0, layer=P), _cc("view.inst_rate", 0x35, 0, layer=P),
-    _cc("view.bmp_alpha", 0x36, 0, layer=P), _cc("camera.zoom", 0x37, 0, layer=P),
+    _cc("shape.1.bright", 0x30, 0, layer=P), _cc("shape.1.speed", 0x31, 0, layer=P),
+    _cc("instances.1.count", 0x32, 0, layer=P), _cc("pattern.1.mix", 0x33, 0, layer=P),
+    _cc("instances.1.amplitude", 0x34, 0, layer=P), _cc("instances.1.rate", 0x35, 0, layer=P),
+    _cc("pattern.1.media_alpha", 0x36, 0, layer=P), _cc("shape.1.scale", 0x37, 0, layer=P),
     # track knobs 1–5, global layer: the hand feel and the clock
     # (the list is these rows, nothing else decides it); 6–8 are free, so dark and dead under SHIFT
     _cc("hands.smooth", 0x30, 0, layer=G), _cc("hands.response", 0x31, 0, layer=G),
     _cc("hands.catch", 0x32, 0, layer=G), _cc("hands.sel.return", 0x33, 0, layer=G),
     _cc("tempo.bpm", 0x34, 0, layer=G),
-    # track faders S1–S8, global layer (SHIFT up): per-band output drive on 1–6, master dynamics and trim
-    # on 7–8 — the audio one latch away. On the patch layer the faders are
+    # track faders S1–S8, global layer (SHIFT up): per-band output drive on 1–6, the
+    # analyzer's dynamics and trim on 7–8 — the audio one latch away. On the patch layer the faders are
     # the loaded patch's (`TRACK_FADERS`): none here, so a fresh loadable patch and
     # every factory one leaves them dark. Soft pickup across the latch
     *[_cc(t, CC_FADER, i, ring=0, layer=G) for i, t in enumerate(SHIFT_FADERS)],
     # MASTER: the master dim — black (down, CC 0) ↔ full; the crossfader: the
-    # decks', a DJ mixer's, deck 1 left ↔ deck 2 right (`master.gain` is
-    # pre-show tuning, on the panel).
+    # decks', a DJ mixer's, deck 1 left ↔ deck 2 right (an analyzer's drive is
+    # pre-show tuning, on its node's pane).
     # Invariant and reserved (`META_CONTROLS`), soft pickup like every fader, so one
     # parked away from the value does nothing until it is brought to it. That
     # CC 0 is the left end is not hand-checked
     _cc("output.dim", CC_MASTER, 0, ring=0),
     _cc("output.xfade", CC_XFADE, 0, ring=0),
-    _cc("view.shape", CC_CUE, 0, op="rel", ring=0, layer=P),
+    _cc("shape.1.form", CC_CUE, 0, op="rel", ring=0, layer=P),
     # SHIFT latches the layer (routing's `desk.shift`); its LED is lit while
     # the global layer is up
     _note("desk.shift", N_SHIFT),
     # track buttons, one strip per band
     *[_note("band.select", N_SELECT, i, op="set", value=i) for i in range(6)],
-    *[_note(f"view.plane.{pl}", N_ACTIVATOR, i, layer=P) for i, pl in enumerate(_BAND_PLANES)],
-    *[_note(f"band.{i}.fn", N_SOLO, i) for i in range(6)],
-    *[_note(f"band.{i}.reset", N_ARM, i) for i in range(6)],
+    *[_note(f"shape.1.plane.{pl}", N_ACTIVATOR, i, layer=P) for i, pl in enumerate(_BAND_PLANES)],
+    *[_note(f"band.ctl.{i}.fn", N_SOLO, i) for i in range(6)],
+    *[_note(f"band.ctl.{i}.reset", N_ARM, i) for i in range(6)],
     # clip grid: the loadable patch bank on rows 1, 4 and 5 (invariant: no layer,
     # so one meaning on both layers, no Learn takes a pad, no loadable patch maps
     # one) · the analyzer presets, the first eleven of the band presets' list
@@ -591,12 +592,12 @@ DEFAULT_MAP: list[dict] = [
       for k in range(8)],
     *[_note("band.preset", N_CLIP[2], k, op="set", value=8 + k, on=YELLOW, layer=G)
       for k in range(3)],
-    *[_note("view.inst_motion", N_CLIP[2], 4 + k, op="set", value=k, on=RED, layer=P)
+    *[_note("instances.1.motion", N_CLIP[2], 4 + k, op="set", value=k, on=RED, layer=P)
       for k in range(4)],
     # scene launch column: the render toggles, invariant (the same on both
     # layers, their LEDs the live state), and the view reset on the patch layer
     *[_note(pid, n) for pid, n in zip(TOGGLES, N_SCENE)],
-    _note("camera.reset", N_SCENE[4], layer=P),
+    _note("shape.1.reset", N_SCENE[4], layer=P),
     _note("band.reload", N_STOP_ALL),
     # transport and the rest
     _note("audio.play", N_PLAY), _note("audio.stop", N_STOP), _note("audio.mic", N_REC),
@@ -611,8 +612,8 @@ DEFAULT_MAP: list[dict] = [
     # Learn takes it, no loadable patch maps it. Lit while the show names a
     # startup loadable patch (the trigger param carries the light, as METRONOME's does)
     _note("preset.home", N_OVERDUB),
-    _note("view.bright", N_UP, op="step", value=3, layer=P),
-    _note("view.bright", N_DOWN, op="step", value=-3, layer=P),
+    _note("shape.1.bright", N_UP, op="step", value=3, layer=P),
+    _note("shape.1.bright", N_DOWN, op="step", value=-3, layer=P),
     _note("band.select", N_RIGHT, op="step", value=1),
     _note("band.select", N_LEFT, op="step", value=-1),
     _note("ui.panel", N_DEVICE_ON), _note("ui.cheatsheet", N_DETAIL),

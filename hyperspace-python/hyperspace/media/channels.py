@@ -54,7 +54,7 @@ from .transport import LOOPS, Transport
 # the letters a channel is named by; which of them a deck has is its
 # patch's graph's (`Channels.hold`)
 CHANNELS = "abcdefghijklmnopqrstuvwxyz"
-FIRST = CHANNELS[0]      # the channel a new patch has
+FIRST = CHANNELS[0]      # the lowest letter: the first channel a patch is given
 BIN = 16
 FITS = ("cover", "contain", "stretch")
 EMPTY = "empty"          # a bin entry with nothing in it: black
@@ -355,21 +355,21 @@ PARAM_FIELDS = {"slot": "slot", "fit": "fit", "rate": "rate", "pos": "pos", "jog
 
 def fresh_values(pids) -> dict:
     """The values a new channel's params hold, for those of `pids` that are
-    a channel's (`media.<c>.<key>`): what the library's fresh look gives a
+    a channel's (`channel.<c>.<key>`): what the library's fresh look gives a
     channel declared after it attached."""
     ch = Channel(FIRST)
     out = {}
     for pid in pids:
         head, _, rest = str(pid).partition(".")
         c, _, key = rest.partition(".")
-        if head == "media" and len(c) == 1 and key in PARAM_FIELDS:
+        if head == "channel" and len(c) == 1 and key in PARAM_FIELDS:
             out[pid] = getattr(ch, PARAM_FIELDS[key])
     return out
 
 
 class Channels:
     """A deck's media channels, the ones its patch has (`hold`): each `Channel`'s bin,
-    slot, fit and transport — what the deck's `media.*` params write
+    slot, fit and transport — what the deck's `channel.<c>.*` params write
     (`params.build_patch`), the loadable patch's `media` section (`to_json`
     / `from_json`), what the deck's renderer reads (`frame`) — over the
     meta controller's `MediaSources` (`sources`: one for every deck; made here when

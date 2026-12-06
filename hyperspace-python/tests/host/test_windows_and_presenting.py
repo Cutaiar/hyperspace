@@ -39,7 +39,7 @@ def test_one_window_per_listed_output_cascaded_off_output_1(monkeypatch, tmp_pat
     g = _OutGlfw()
     monkeypatch.setattr(app, "glfw", g)
     cfg = _screens_cfg({"name": "glass", "monitor": 0}, {"name": "projector", "monitor": 1},
-                       {"monitor": -1, "scene": False, "dim": 0.5}, monitor=0)
+                       {"monitor": -1, "picture": False, "dim": 0.5}, monitor=0)
     slots, ctrl = app._windows(True, cfg, tmp_path, "root")
     assert [s.n for s in slots] == [1, 2, 3] and all(s.opened for s in slots)
     out1, proj, third = slots
@@ -57,7 +57,7 @@ def test_one_window_per_listed_output_cascaded_off_output_1(monkeypatch, tmp_pat
     assert g.pos[proj.win] == (1728 + 16, 16)                       # the projector's default spot
     assert g.pos[third.win] == (16 + app.CASCADE, 54 + app.CASCADE)    # off output 1's spot
     # the launch switches ride on the slot: what draws each output's View
-    assert third.switches == app.Switches(scene=False, dim=0.5) and proj.switches == app.Switches()
+    assert third.switches == app.Switches(picture=False, dim=0.5) and proj.switches == app.Switches()
     assert "notes" not in cfg
     # no list: one slot (default switches, no name) and the control window, as before
     g = _OutGlfw()

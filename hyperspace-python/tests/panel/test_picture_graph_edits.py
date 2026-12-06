@@ -29,7 +29,7 @@ from ._2 import ACID, DEFAULT, pairs_of, section_with
 def edit_rig(tmp_path):
     rig, stub, edit, pushed = _edit_rig(tmp_path / "edit")
     put(rig.home, "Plain", graph={"frame": "wired", "nodes": [], "wires": [
-        {"from": "shape", "to": "scene.geometry"}, {"from": "scene", "to": "output.all.image"}]})
+        {"from": "shape.1", "to": "scene.geometry"}, {"from": "scene", "to": "output.all.image"}]})
     rig.lib.load(LOADABLE, "Plain")
     return rig, stub, edit, pushed
 
@@ -46,15 +46,15 @@ def test_keying_a_node_is_one_undo_step_that_saves_and_reloads(edit_rig, shell_r
     assert stub.wiring.keys == ("scene",)
     assert all(i in keyed.reg for i in key_ids("scene"))
     assert graphview.keyed(edit, "scene") and "black is clear" in edit.said
-    keyed.reg["key.scene.level"].set(0.25)
+    keyed.reg["scene.key.level"].set(0.25)
     doc = json.loads(save_text(keyed, "keyed"))
-    assert doc["graph"]["keys"] == ["scene"] and doc["values"]["key.scene.level"] == 0.25
+    assert doc["graph"]["keys"] == ["scene"] and doc["values"]["scene.key.level"] == 0.25
     assert edit.set_key("scene", False) is None
     assert "keys" not in keyed.loaded_patch.document("x")["graph"]
     assert not any(i in keyed.reg for i in key_ids("scene"))
     assert keyed.loaded_patch.load_doc(doc) == [] and keyed.loaded_patch.notes == []
-    assert keyed.reg["key.scene.level"].value == 0.25
-    assert edit.set_key("shape", True) == graphview.KEY_NO_PICTURE.format(name="shape")
+    assert keyed.reg["scene.key.level"].value == 0.25
+    assert edit.set_key("shape.1", True) == graphview.KEY_NO_PICTURE.format(name="shape.1")
 
     # the node menu: unchecked on a picture node, picked it keys the node and
     # the row is checked; absent on a geometry
@@ -73,12 +73,12 @@ def test_keying_a_node_is_one_undo_step_that_saves_and_reloads(edit_rig, shell_r
     assert row.checked is False
     assert m.pick(row.id)
     assert panel.library.loaded_patch.graph.spec.keys == ("scene",)
-    assert "key.scene.level" in shell_rig.reg
+    assert "scene.key.level" in shell_rig.reg
     frame(panel, "graph")
     view = ui_graph._state(panel)["view"]
     _, items = items_of("render:scene")
     assert items[ui_graph.KEY_ITEM].checked is True
-    _, items = items_of("render:shape")
+    _, items = items_of("render:shape.1")
     assert ui_graph.KEY_ITEM not in items
 
     # the selection: a keyed scene's and a keyed effect's knobs are on their
@@ -86,13 +86,13 @@ def test_keying_a_node_is_one_undo_step_that_saves_and_reloads(edit_rig, shell_r
     panel.library.loaded_patch.new((0.0, 0.0))
     e = ui_graph.render_edit(panel)
     assert e.insert_effect(("scene", "output.all.image"), "fade") is None
-    assert e.set_key("scene", True) is None and e.set_key("fade", True) is None
+    assert e.set_key("scene", True) is None and e.set_key("fade.1", True) is None
     for _ in range(2):
         frame(panel, "graph")
     view = ui_graph._state(panel)["view"]
-    for node in ("scene", "fade"):
+    for node in ("scene", "fade.1"):
         ports = {p.param for p in view.node(f"render:{node}").ports if p.param}
-        assert set(key_ids(node)) <= ports, node
+        assert set(key_ids(G.picture_of(node))) <= ports, node
     assert not any(n.id == "group:key" for n in view.nodes)
 
 
@@ -116,8 +116,8 @@ def test_keying_a_channel_in_its_side_pane_by_the_mouse_fits_at_three_widths(
     assert r.panel.library.loaded_patch.graph.spec.keys == ("channel.a",)
     assert all(k in d.rects for k in knobs), sorted(k for k in knobs if k not in d.rects)
     assert not _spills(d, _st(r)), sorted(_spills(d, _st(r)))
-    d.run(d.enter("key.channel.a.level", 0.1))
-    assert r.reg["key.channel.a.level"].value == pytest.approx(0.1)
+    d.run(d.enter("channel.a.key.level", 0.1))
+    assert r.reg["channel.a.key.level"].value == pytest.approx(0.1)
     d.run(d.click("media.a.key"), d.park(), d.wait(2))
     assert r.panel.library.loaded_patch.graph.spec.keys == ()
     assert not any(k in d.rects for k in knobs)
@@ -132,20 +132,20 @@ def test_a_knob_field_is_wired_with_its_depth_as_one_undo_step(tmp_path):
     assert edit.add_node("effect", "line") is None
     assert edit.add_node("effect", "wave") is None
     n = len(pushed)
-    assert edit.wire("rout:line", "param:fx.wave.amount") is None
-    w = next(w for w in rig.loaded_patch.graph.spec.wires if w.dst == "wave.amount")
-    assert w == G.Wire("line", "wave.amount") and w.depth == 1.0
+    assert edit.wire("rout:line.1.slot.1", "param:wave.1.amount") is None
+    w = next(w for w in rig.loaded_patch.graph.spec.wires if w.dst == "wave.1.amount")
+    assert w == G.Wire("line.1.slot.1", "wave.1.amount") and w.depth == 1.0
     choices = dict(graphview.depth_choices(w))
     assert set(choices) >= {1.0, 0.5, -0.5, 0.125, 0.0625}        # Amount spans 0 … 0.5
     assert edit.set_depth(w, 0.125) is None
     assert len(pushed) == n + 2
-    w = next(w for w in rig.loaded_patch.graph.spec.wires if w.dst == "wave.amount")
+    w = next(w for w in rig.loaded_patch.graph.spec.wires if w.dst == "wave.1.amount")
     assert w.depth == 0.125
-    assert {"from": "line", "to": "wave.amount", "depth": 0.125} in rig.loaded_patch.graph.doc["wires"]
-    assert next(x for x in stub.wiring.wires if x.dst == "wave.amount").depth == 0.125
-    said = edit.wire("rout:line", "base:fx.wave.along")
+    assert {"from": "line.1.slot.1", "to": "wave.1.amount", "depth": 0.125} in rig.loaded_patch.graph.doc["wires"]
+    assert next(x for x in stub.wiring.wires if x.dst == "wave.1.amount").depth == 0.125
+    said = edit.wire("rout:line.1.slot.1", "base:wave.1.along")
     assert said is not None and "a choice takes no field" in said
-    assert graphview.depth_choices(G.Wire("scene", "wave.image")) == []
+    assert graphview.depth_choices(G.Wire("scene", "wave.1.slot.1.image")) == []
 
 
 def test_hands_through_writes_only_its_wires_and_refuses_in_words(tmp_path):
@@ -166,7 +166,7 @@ def test_hands_through_writes_only_its_wires_and_refuses_in_words(tmp_path):
     assert all(x in got["wires"] for x in want if "kind" not in x)
     guide = [x for x in before["wires"] if x["to"] == "output.2.guide"]
     assert [x for x in got["wires"] if x["to"] == "output.2.guide"] == guide
-    assert G.through_layer(gs.spec.wiring(), 2) == "hands.layer"
+    assert G.through_layer(gs.spec.wiring(), 2) == "hands.1.layer"
     assert graphview.is_through(gs.spec, 2) and not graphview.is_through(gs.spec, 1)
     assert shows_line(gs.spec, 2)
     assert graphview.set_through(e, 2, True) is None and e.said == "already so"
@@ -186,7 +186,7 @@ def test_hands_through_writes_only_its_wires_and_refuses_in_words(tmp_path):
     assert "composite.2" in graphview.unreached(gs.spec)
     # acid's slot 2 reaches nothing; acid's node, reached by its own
     # slot, is drawn as it was
-    assert "acid.slot.2" not in G.reaches(gs.spec) and "acid" not in graphview.unreached(gs.spec)
+    assert "acid.1.slot.2" not in G.reaches(gs.spec) and "acid.1" not in graphview.unreached(gs.spec)
     # refused: a window with its own picture
     steps = len(pushed)
     why = graphview.set_through(e, 2, True)
@@ -196,7 +196,7 @@ def test_hands_through_writes_only_its_wires_and_refuses_in_words(tmp_path):
     # refused: a window whose picture cable from All outputs is cut, and one
     # whose hands port is wired; each changes nothing
     for name, setup in (("no_picture", lambda e: e.unwire("output.2.image")),
-                        ("own_hands", lambda e: e.wire("hands.layer", "output.2.hands"))):
+                        ("own_hands", lambda e: e.wire("hands.1.layer", "output.2.hands"))):
         rig, e, pushed = free_rig(tmp_path / name, *pairs_of(ACID), nodes=ACID["nodes"])
         e.loaded_patch = rig.loaded_patch
         assert setup(e) is None
@@ -220,16 +220,17 @@ def test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing(tmp_p
     spec = G.read_graph(DEFAULT)
     got = graphview.picture_choices(spec, "output.2.image", reg)
     # the faces' pattern is a picture of the graph's: a wire's
-    assert got == ["as All outputs", "nothing", "delay", "pattern", "scene", "hands.layer",
-                   "fade", "trail", "composite", "resize", "channel.b", "channel.c"]
+    assert got == ["as All outputs", "nothing", "delay.1", "pattern.1", "scene", "hands.1.layer",
+                   "fade.1.slot.1", "trail.1.slot.1", "composite.1", "resize.1", "channel.b",
+                   "channel.c"]
     assert graphview.picture_choices(spec, "output.all.image", reg)[-2:] == [
         "channel.b", "channel.c"]
-    assert "channel.b" not in graphview.picture_choices(spec, "delay.image", reg)
+    assert "channel.b" not in graphview.picture_choices(spec, "delay.1.image", reg)
     # a channel the graph wires already is listed once, where the graph has it
-    both = G.read_graph(section_with(DEFAULT, ("channel.c", "shape.faces")))
+    both = G.read_graph(section_with(DEFAULT, ("channel.c", "shape.1.faces")))
     assert graphview.picture_choices(both, "output.2.image", reg) == [
-        "as All outputs", "nothing", "delay", "channel.c", "scene", "hands.layer", "fade",
-        "trail", "composite", "resize", "channel.b"]
+        "as All outputs", "nothing", "delay.1", "channel.c", "scene", "hands.1.layer",
+        "fade.1.slot.1", "trail.1.slot.1", "composite.1", "resize.1", "channel.b"]
     rig, e, pushed = free_rig(tmp_path / "pick", *pairs_of(DEFAULT), nodes=DEFAULT["nodes"])
     assert graphview.set_picture(e, "output.2.image", "channel.b") is None
     assert G.Wire("channel.b", "output.2.image") in rig.loaded_patch.graph.spec.wires
@@ -239,8 +240,8 @@ def test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing(tmp_p
     assert len(pushed) == 2
 
     # (the section's own wire first: the order a landing writes, `_frame_order`)
-    section = {**DEFAULT, "wires": [{"from": "channel.a", "to": "shape.faces"},
-                                    *(w for w in DEFAULT["wires"] if w["to"] != "shape.faces")]}
+    section = {**DEFAULT, "wires": [{"from": "channel.a", "to": "shape.1.faces"},
+                                    *(w for w in DEFAULT["wires"] if w["to"] != "shape.1.faces")]}
     rig, e, pushed = free_rig(tmp_path / "undo", *pairs_of(section), nodes=section["nodes"],
                               undo_rig=True)
     before = rig.loaded_patch.graph.spec.to_json()
@@ -276,14 +277,14 @@ def test_an_edit_that_would_loop_or_mismatch_a_port_is_refused_and_changes_nothi
     each refused on the head (`wire`) and on the drag (`wire_refusal`), the
     section, the undo stack and the dirty dot unchanged."""
     rig, e, pushed = free_rig(
-        tmp_path, ("shape", "scene.geometry"), ("scene", "acid.image"), ("acid", "wobble.image"),
-        ("wobble", "output.all.image"),
+        tmp_path, ("shape.1", "scene.geometry"), ("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "wobble.1.slot.1.image"),
+        ("wobble.1.slot.1", "output.all.image"),
         nodes=[{"kind": "effect", "file": "acid"}, {"kind": "effect", "file": "wobble"}],
         undo_rig=True)
     section = rig.loaded_patch.graph.spec.to_json()
     steps, dirty = list(rig.undo.stack), rig.lib.is_dirty(LOADABLE)
-    for src, dst in (("rout:wobble", "rin:acid/aux"),            # a loop
-                     ("rout:hands", "rin:output.all/image")):    # geometry into a picture port
+    for src, dst in (("rout:wobble.1.slot.1", "rin:acid.1.slot.1/aux"),            # a loop
+                     ("rout:hands.1", "rin:output.all/image")):    # geometry into a picture port
         drag = e.wire_refusal(src, dst)
         head = e.wire(src, dst)
         assert isinstance(head, str) and head and head == drag, (src, dst)

@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from support import pads_joycon_real as real
+from support.analyzer import feed
 from support.meta_controller import _pointed
 from support.pads_nintendo import joycon_pad
 from support.totem import DT, FakePad, ShimRouter
@@ -305,13 +306,13 @@ def layout_rig(model=JOYCON, table_rows=()):
     """A real router and table over the factory's pad rows, and a pad of `model`."""
     reg, state, _ = totem_rig()
     table = routing.Bindings([
-        routing.Binding("pad:S", "view.faces", "toggle"),
-        routing.Binding("pad:LB", "view.shape", "step", -1.0),
-        routing.Binding("pad:RB", "view.shape", "step", 1.0),
+        routing.Binding("pad:S", "shape.1.faces", "toggle"),
+        routing.Binding("pad:LB", "shape.1.form", "step", -1.0),
+        routing.Binding("pad:RB", "shape.1.form", "step", 1.0),
         routing.Binding("pad:VIEW", "tempo.tap", "fire"),
-        routing.Binding("pad:LSTICK", "view.points", "toggle"),     # an old row: not heard
-        routing.Binding("pad:LP", "view.lines", "toggle"),          # the ridiculous one
-        routing.Binding("pad:MENU", "view.lines", "toggle"),
+        routing.Binding("pad:LSTICK", "shape.1.points", "toggle"),     # an old row: not heard
+        routing.Binding("pad:LP", "shape.1.lines", "toggle"),          # the ridiculous one
+        routing.Binding("pad:MENU", "shape.1.lines", "toggle"),
         *table_rows,
     ])
     router = routing.Router(reg, table)
@@ -323,7 +324,7 @@ def layout_rig(model=JOYCON, table_rows=()):
 
 def stick_rig(model=JOYCON):
     """A route on the stick, a stick pushed right, the real router and device."""
-    reg, _, router, pad = layout_rig(model, [routing.Binding("axis:0", "camera.pan.x", "push")])
+    reg, _, router, pad = layout_rig(model, [routing.Binding("axis:0", "shape.1.position.x", "push")])
     pad.axis = lambda i: 1.0 if i == gamepad.AX_LX else 0.0
     pad.lanes = lambda: [1.0, 0.5, 0.5, 0.5, 0.0, 0.0]
     dev = devices.PadDevice("joy", {}, devices.Context(reg=reg), io=pad)
@@ -402,7 +403,7 @@ def node_rig(tmp_path, model=None):
 
 
 def params_for(deck, n=30, skip=()) -> list[str]:
-    """Modulatable params no row of `deck` touches, on no camera job, for a node to hold."""
+    """Modulatable params no row of `deck` touches, on no steering job, for a node to hold."""
     used = {b.target for b in deck.table.bindings}
     jobs = ("camera.", "rot.", "ui.", "totem.", "poi.", "output.", "tempo.", "desk.", "edit.")
     out = [p.id for p in deck.reg if p.modulatable and not p.alias and p.id not in used
@@ -422,12 +423,13 @@ def point(p, *pids, deck=None, player=1, node=None):
 
 
 def step(p, axes=AT_REST, deck=None, *, held=(), hat=0, pad=None):
-    """One frame: the pad's rows and camera job, then the pass, then the land."""
+    """One frame: the pad's rows and steering job, then the pass, then the land."""
     deck = deck or p.one
     pad = pad or p.pad
     pad.io.frame(axes, held, hat)
     pad.act(deck.router)
-    deck.router.modulate(SimpleNamespace(lanes=np.zeros(32)), DT, 100.0)
+    feed(deck.router, np.zeros(32))
+    deck.router.modulate(DT, 100.0)
     deck.reg.apply()
 
 

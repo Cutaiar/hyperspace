@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 import pytest
+from support.analyzer import engine
 from support.params import make
 from support.ui_shell import build_rig
 
-from hyperspace import headless, params, routing
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
+from hyperspace import headless, params, routing, view
 from hyperspace.control import Control
 from hyperspace.pads import models
 from hyperspace.params import (
@@ -20,7 +17,6 @@ from hyperspace.params import (
     PER_DECK_META,
     SHARED_META_GROUPS,
     SHARED_META_IDS,
-    SHARED_META_KEYS,
     Kind,
     Param,
     Registry,
@@ -60,8 +56,8 @@ def _frame(reg, *mods):
 
 
 def _two_decks():
-    chain = Analyzer(Analyser())
-    meta_reg = build_meta(Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    meta_reg = build_meta(Control(audio), audio)
     return meta_reg, build_patch(ViewState(), meta_reg=meta_reg), \
         build_patch(ViewState(), meta_reg=meta_reg)
 
@@ -77,7 +73,7 @@ def layer_faults(reg) -> list[str]:
     out = []
     for p in reg:
         claims = [name for name, groups in PARTS.items() if p.group in groups]
-        if p.id in SHARED_META_IDS or p.id.rpartition(".")[2] in SHARED_META_KEYS.get(p.group, ()):
+        if p.id in SHARED_META_IDS:
             claims = ["shared_meta"]        # (asked first: `part_of_id`)
         if len(claims) != 1:
             out.append(f"{p.id}: group {p.group!r} is in {claims or 'neither layer'}")
@@ -92,13 +88,13 @@ def test_the_flags_say_what_a_param_is_for(rig):
     reg, _view, control, *_ = rig
     a = reg["band.sel.atk"]
     assert a.alias and not a.persist and not a.modulatable
-    for pid in ("band.select", "preset.select", "rot.phase.XY"):
+    for pid in ("band.select", "preset.select", "shape.1.phase.XY"):
         assert not reg[pid].persist, pid
     assert not reg["preset.select"].modulatable
     assert not reg["preset.save.0"].modulatable
     assert not reg["preset.load.0"].modulatable  # a person's press, no row's
-    assert not reg["camera.reset"].persist       # triggers never persist
-    assert reg["view.bright"].persist and reg["view.bright"].modulatable
+    assert not reg["shape.1.reset"].persist       # triggers never persist
+    assert reg["shape.1.bright"].persist and reg["shape.1.bright"].modulatable
     assert not reg["view.test_file"].modulatable
     sel = reg["band.select"]
     sel.set(2)
@@ -111,18 +107,19 @@ def test_no_meta_param_is_modulatable_whatever_its_declaration_says(panel):
     reg = panel.reg
     meta = [p for p in reg if part_of(p) in META_PARTS]
     assert len(meta) > 102 and not [p.id for p in meta if p.modulatable]
-    for pid in ("master.gain", "master.dyn", "master.trim", "band.0.f", "band.0.curve",
-                "band.reset", "tempo.bpm", "tempo.nudge", "output.bg", "output.alpha",
+    for pid in ("band.analyzer.gain", "band.analyzer.dyn", "band.analyzer.trim",
+                "band.analyzer.0.f", "band.analyzer.0.curve", "band.analyzer.layout",
+                "band.ctl.gain", "band.ctl.0.post", "band.sel.atk", "band.reset", "tempo.bpm", "tempo.nudge", "output.bg", "output.alpha",
                 "band.preset", "band.reload", "audio.mic", "preset.load.0", "preset.next"):
         assert is_meta_id(pid) and not reg[pid].modulatable, pid
-    assert reg["view.bright"].modulatable and reg["view.speed"].modulatable
+    assert reg["shape.1.bright"].modulatable and reg["shape.1.speed"].modulatable
     say = {"kind": Kind.CONTINUOUS, "modulatable": True}
-    assert not Param("master.new", "New", group="master", **say).modulatable
+    assert not Param("band.new", "New", group="analyzer", **say).modulatable
     assert Param("view.new", "New", group="view", **say).modulatable
     # a group of the patch's with one key of the meta controller's goes by its part
-    assert not Param("ghost.mirror", "Mirror", group="ghost", **say).modulatable
+    assert not Param("hands.mirror", "Mirror", group="ghost", **say).modulatable
     # the id alone says so, as it does at the doors: no group, or another's
-    assert not Param("master.x", "X", group="view", **say).modulatable
+    assert not Param("band.x", "X", group="view", **say).modulatable
     assert not Param("tempo.foo", "Foo", group="", **say).modulatable
     assert not Registry().continuous("tempo.foo", "Foo", lambda: 0.0, lambda v: None).modulatable
 
@@ -145,13 +142,13 @@ def test_every_param_of_the_app_is_in_exactly_one_layer(which, tmp_path):
             assert any(p.group == "ui" for p in reg)        # the panel's own
             assert any(p.id.startswith("output.") for p in reg)
             persisted = [p for p in reg if p.persist]
-            for must in ("hands", "tempo", "lfo", "output", "macro", "band", "desk"):
+            for must in ("hands", "tempo", "lfo", "output", "macro", "analyzer", "desk"):
                 assert any(p.group == must for p in persisted), must
             # the desk: knob smoothing is the meta controller's and a show
             # keeps it; the layer latch beside it is still never saved
             assert part_of(reg["desk.slew"]) == "shared_meta" and reg["desk.slew"].persist
             assert not reg["desk.shift"].persist and "desk" in SHARED_META_GROUPS
-            assert all(not p.persist for p in reg if p.id.startswith("rot.phase."))
+            assert all(not p.persist for p in reg if p.id.startswith("shape.1.phase."))
             assert all(part_of(p) == PER_DECK_META and not p.persist for p in reg.group("preset"))
     else:
         _meta, reg, (a, b) = _deck(which)
@@ -164,7 +161,15 @@ def test_every_param_of_the_app_is_in_exactly_one_layer(which, tmp_path):
     for p in persisted:
         assert (p.group in PATCH_GROUPS) + (p.group in SHARED_META_GROUPS) == 1, p.id
         assert part_of(p) in ("patch", "shared_meta"), p.id
-        assert p.id.partition(".")[0] == p.group, p.id
+        # (an effect node's params are `<node id>.<key>`, in the effects'
+        # group; a hands node's in its look's, `ghost`; the shape's in the
+        # sections that show them; an analyzer device's `band.<id>.<key>`,
+        # in the group `analyzer`)
+        assert p.id.partition(".")[0] == p.group or (
+            p.group == "analyzer" and p.id.startswith("band.")) or (
+            p.group == "fx" and view.effect_owner(p.id) is not None) or (
+            p.group == "ghost" and view.node_owner(p.id) is not None) or (
+            p.group in ("view", "rot", "transform") and view.node_owner(p.id) == view.SHAPE), p.id
 
 
 def test_part_of_id_agrees_with_part_of_and_classes_unknown_ids(tmp_path):
@@ -177,22 +182,22 @@ def test_part_of_id_agrees_with_part_of_and_classes_unknown_ids(tmp_path):
     assert not is_meta_id(None) and not is_meta_id("")
     # `group=None` is in no part — never handed to the meta controller for an
     # id that starts like a shared meta group's
-    p = Param("master.thing", "x", Kind.TOGGLE, group=None)
+    p = Param("tempo.thing", "x", Kind.TOGGLE, group=None)
     assert part_of(p) is None and p._part is None
     meta_reg, a, _b = _two_decks()
     a.add(p)
-    assert "master.thing" in a and "master.thing" not in meta_reg
+    assert "tempo.thing" in a and "tempo.thing" not in meta_reg
 
 
 # the pad rows a table keeps: none of a model's layout rows is among them
 TABLE_ROWS = [
-    routing.Binding("pad:S", "view.faces", "toggle"),
-    routing.Binding("pad:LB", "view.shape", "step", -1.0),
-    routing.Binding("pad:RB", "view.shape", "step", 1.0),
+    routing.Binding("pad:S", "shape.1.faces", "toggle"),
+    routing.Binding("pad:LB", "shape.1.form", "step", -1.0),
+    routing.Binding("pad:RB", "shape.1.form", "step", 1.0),
     routing.Binding("pad:VIEW", "tempo.tap", "fire"),
-    routing.Binding("pad:LSTICK", "view.points", "toggle"),
-    routing.Binding("pad:LP", "view.lines", "toggle"),
-    routing.Binding("pad:MENU", "view.lines", "toggle"),
+    routing.Binding("pad:LSTICK", "shape.1.points", "toggle"),
+    routing.Binding("pad:LP", "shape.1.lines", "toggle"),
+    routing.Binding("pad:MENU", "shape.1.lines", "toggle"),
 ]
 
 
@@ -212,5 +217,5 @@ def test_a_layout_row_on_a_meta_param_is_a_persons_and_no_patch_route_reaches_it
             assert routing.meta_row_refusal(routing.Binding("axis:LX", b.target, "push")) is not None
     assert metas >= 1
     # a step row on a pair is the table's, a push route on a pair the patch's
-    assert is_meta_row(routing.Binding("pair:hat.N/hat.S", "view.bright", "step", 1.0))
-    assert not is_meta_row(routing.Binding("pair:hat.N/hat.S", "view.bright", "push", 0.5))
+    assert is_meta_row(routing.Binding("pair:hat.N/hat.S", "shape.1.bright", "step", 1.0))
+    assert not is_meta_row(routing.Binding("pair:hat.N/hat.S", "shape.1.bright", "push", 0.5))

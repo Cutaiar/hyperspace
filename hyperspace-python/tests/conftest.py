@@ -315,22 +315,20 @@ def _renderers_draw_todays_frame(request, monkeypatch):
     """The app's `Renderer` starts on the empty frame
     (`graph.EMPTY`, black) until a loadable patch's graph lands. The tests' bare
     renderers draw a scene to look at, so here — the tests' word, never the
-    app's — a new one is handed today's frame as the one-way migration
-    writes it for a section-less old loadable patch (`graphmigrate.wired_wiring(
-    Wiring())`). A test marked `empty_frame` gets the app's own."""
+    app's — a new one is handed the factory look (`frame_runs.run()`: the
+    shape in the scene, the hands' layer over it, no effect). A test marked
+    `empty_frame` gets the app's own."""
     if request.node.get_closest_marker("empty_frame") is not None:
         return
+    import frame_runs
+
     from hyperspace import render
-    from hyperspace.graph import Wiring
-    from tools.migration.graphmigrate import wired_wiring
 
     init = render.Renderer.__init__
 
     def today(self, *a, **k):
         init(self, *a, **k)
-        # the dream is an effect a graph wires, never a state a renderer is
-        # made with: this is the plain frame, with no look-back or dream
-        self.wiring = wired_wiring(Wiring())
+        self.wiring = frame_runs.run()
 
     monkeypatch.setattr(render.Renderer, "__init__", today)
 
@@ -380,7 +378,7 @@ def opened_last(home, show: str):
 
 # in NIGHT TWO: a pad of clip row 4 the owner re-aimed, as its desk row,
 # and a device knob the owner learned (knob 1–8, target)
-OWNER_PAD = {"source": "note:2:56", "target": "fx.acid.on", "op": "toggle", "feedback": "led"}
+OWNER_PAD = {"source": "note:2:56", "target": "acid.1.on", "op": "toggle", "feedback": "led"}
 # the meta row of bindings.json the owner changed: (source, new target)
 OWNER_ROW = ("cc:0:15", "master.gain")
 
@@ -394,7 +392,7 @@ def old_shape_pads() -> list[dict]:
     from hyperspace.routing import Binding
 
     return loadable.desk_json(
-        Binding(f"note:{k}:{apc40.N_CLIP[3 + row]}", "view.shape", "set", float(8 * row + k),
+        Binding(f"note:{k}:{apc40.N_CLIP[3 + row]}", "shape.1.form", "set", float(8 * row + k),
                 feedback="led", on=apc40.GREEN, layer="preset")
         for row in range(2) for k in range(8))
 
@@ -405,28 +403,27 @@ def boot_home(home):
     the loadable patches and the startup loadable patch."""
     from types import SimpleNamespace
 
+    from support.analyzer import engine
+
     from hyperspace import lfo, loadable, routing, tempo
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
     from hyperspace.control import Control
     from hyperspace.fx import FxState
     from hyperspace.library import Library
     from hyperspace.params import build_registry
     from hyperspace.view import ViewState
 
-    chain = Analyzer(Analyser())
-    control = Control(chain)
+    audio, lst = engine()
+    chain = lst.chain
+    control = Control(audio)
     view = ViewState()
     lib = Library(home, period=0.0)
-    reg = build_registry(view, control, SimpleNamespace(chain=chain), lib.install,
+    reg = build_registry(view, control, audio, lib.install,
                          fx=FxState())
-    lib.on_layout("band", control.apply_layout)
-    lib.extra("band", lambda: {"layout": chain.layout()})
     control.library = lib
     clock = tempo.Clock(now=lambda: 0.0)
     tempo.register(reg, clock)
     lfo.register(reg, lfo.LFOs(), clock)
-    table = routing.Bindings.load(routing.bindings_path(home), legacy_midi=None)
+    table = routing.Bindings.load(routing.bindings_path(home))
     routing.register_desk(reg, table)
     lib.attach(reg)
     router = routing.Router(reg, table)

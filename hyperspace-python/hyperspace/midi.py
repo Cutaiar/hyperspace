@@ -85,9 +85,8 @@ value just sent; the faders keep soft pickup, and a desk replacement (a
 loadable patch load) clears the catch of a fader whose param it moved — the
 crossfader, MASTER and the meta controller's faders keep their hold through it.
 
-Bindings persist with every other source's in bindings.json (routing.py;
-an old midi_map.json is migrated on first run). With no file the device
-profile's default map is used. Right-click → Learn on any panel control,
+Bindings persist with every other source's in bindings.json (routing.py).
+With no file the device profile's default map is used. Right-click → Learn on any panel control,
 then a knob or button, writes a patch-layer row into the loaded patch
 (`_learned`): the loadable patch is dirty and bindings.json is not
 written; a learn on an invariant control or with the global layer up is
@@ -148,7 +147,7 @@ from typing import cast
 import mido
 
 from . import apc40, generic, seq_page
-from .desk_shape import Shape
+from .desk_heard import HeardControls
 from .idle_lights import IdleLights
 from .learn import Learn
 from .midiports import port_names
@@ -423,9 +422,9 @@ class MidiIO:
     # the entry's idle animation (idle_lights.py), set by `devices.MidiDevice.open`;
     # a class default so a desk made before it existed reads None after a hot reload
     idle: IdleLights | None = None
-    # what this desk's knobs and faders are, as heard (desk_shape.py): set by
+    # what this desk's knobs and faders are, as heard (desk_heard.py): set by
     # `devices.MidiDevice.open` for a desk whose profile lists none
-    shape: Shape | None = None
+    heard: HeardControls | None = None
 
     def __init__(self, registry: Registry, table: Bindings | None = None, *,
                  path: Path | None = None, port: str | None = None, profile: str = "apc40",
@@ -433,8 +432,7 @@ class MidiIO:
                  role: str | None = None):
         self.reg = registry
         # the binding table — the app's shared one, or one loaded from
-        # `path` (a bindings.json; an old midi_map.json beside it is
-        # migrated) — the home's own when neither is given, resolved now,
+        # `path` (a bindings.json) — the home's own when neither is given, resolved now,
         # not at import; this adapter reads its MIDI rows off it
         if table is None:
             table = Bindings.load(bindings_path() if path is None else path, profile)
@@ -855,8 +853,8 @@ class MidiIO:
         if fell:
             self._reenter()
         ch = getattr(self.profile, "in_channel", lambda k, c, n: c)(kind, ch, number)
-        if kind == "cc" and self.shape is not None:
-            self.shape.hear(ch, number, value)
+        if kind == "cc" and self.heard is not None:
+            self.heard.hear(ch, number, value)
         if kind != "note":          # where the control is now (`redraw`)
             full = 16383.0 if kind == "pitch" else 127.0
             self.__dict__.setdefault("_hw", {})[(kind, ch, number)] = value / full
@@ -1396,7 +1394,7 @@ class MidiIO:
         (`Param.set`, `Param.set_norm`); never an offset.
 
         A param that has moved on the very poll after a glide's first step
-        is taken to move on its own (`rot.phase.*` while its plane turns:
+        is taken to move on its own (`shape.1.phase.*` while its plane turns:
         the integrator's, not a setting): a glide on it would be dropped
         every frame and never arrive, so from then on its knob writes at
         once, as with smoothing off (`_restless`)."""

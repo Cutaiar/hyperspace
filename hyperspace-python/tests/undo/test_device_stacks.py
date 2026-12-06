@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from hyperspace import undo
+from hyperspace import hands, undo
 from hyperspace.audio import AudioEngine, Bus
 from hyperspace.control import Control
 from hyperspace.deck import DEVICE_GROUPS, DeviceStacks, NoRows
@@ -32,7 +32,8 @@ def rig():
     bus = Bus(2, 48_000.0)
     eng.attach_bus("scarlett", bus)
     kick = eng.add_analyzer("kick", "scarlett", [1])
-    reg = build_meta(Control(eng.chain), eng)
+    reg = build_meta(Control(eng), eng)
+    hands.register(reg, hands.HandSettings.from_config({}))   # a meta controller knob
     meta = undo.Undo(reg, NoRows(), called="on the meta controller",
                      only=lambda p: p.group not in DEVICE_GROUPS)
     devs = DeviceStacks(reg, eng)
@@ -48,11 +49,11 @@ def test_an_analyzer_devices_knob_is_a_step_on_its_own_stack_not_the_meta_one(ri
     mine = undo.device_stack("kick")
     assert mine is devs.stacks["kick"]
     reg["band.kick.2.atk"].set(0.37)
-    reg["master.dyn"].set(0.5)
+    reg["hands.smooth"].set(0.5)
     clock.settle(meta, devs)
     assert len(mine.stack) == 1 and len(meta.stack) == 1
     assert mine.undo() and kick.chain.params[2].atk != pytest.approx(0.37)
-    assert reg["master.dyn"].base == pytest.approx(0.5), "the meta stack's edit is its own"
+    assert reg["hands.smooth"].base == pytest.approx(0.5), "the meta stack's edit is its own"
     assert mine.redo() and kick.chain.params[2].atk == pytest.approx(0.37)
 
 

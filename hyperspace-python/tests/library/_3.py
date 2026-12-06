@@ -8,10 +8,9 @@ from types import SimpleNamespace
 
 from conftest import opened_last
 from support import band_presets
+from support.analyzer import engine
 
 from hyperspace import library
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.library import Library
 from hyperspace.loadable import LoadedPatch
@@ -27,15 +26,16 @@ def make(home, show: str | None = None):
     opens `show` last when one is named, else whatever it marks."""
     if show:
         opened_last(home, show)
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    audio = SimpleNamespace(chain=chain)
+    audio, lst = engine()
+    chain = lst.chain
+    control = Control(audio)
     view = ViewState()
     lib = Library(home, period=0.0)
     reg = build_registry(view, control, audio, lib.install)
+    control.library = lib
     lib.attach(reg)
     loaded_patch = LoadedPatch(lib, reg, Router(reg, Bindings()))
-    return SimpleNamespace(lib=lib, reg=reg, view=view, control=control, chain=chain,
+    return SimpleNamespace(lib=lib, reg=reg, view=view, control=control, audio=audio, chain=chain,
                            loaded_patch=loaded_patch)
 
 

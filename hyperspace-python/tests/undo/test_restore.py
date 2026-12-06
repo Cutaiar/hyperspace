@@ -9,8 +9,10 @@ from support.loadable import put
 from support.undo import DT, boot, cc, frames, labels, settle
 
 from hyperspace import app, geometry, undo
+from hyperspace.deck import DeviceStacks
 from hyperspace.library import LOADABLE
 from hyperspace.routing import Binding
+from hyperspace.view import shape_of
 
 
 @pytest.fixture()
@@ -33,7 +35,7 @@ def test_undoing_a_slider_does_not_rerun_a_load(rig):
     table.set_layer("global")
     settle(rig)
     rig.undo.clear()
-    reg["view.bright"].step(5)
+    reg["shape.1.bright"].step(5)
     settle(rig)
     osc = rig.lfos.lfos[0]
     before = (table.desk_serial, table.layer, table.layer_serial, fader.caught, osc.acc,
@@ -51,7 +53,7 @@ def test_a_row_undo_brings_back_picks_up_afresh(rig):
     fader's catch, its last reading) starts over, while the rows that
     never left keep theirs."""
     table = rig.table
-    table.set_desk([*table.desk(), Binding("cc:5:99", "view.bright", "abs", pickup=True)],
+    table.set_desk([*table.desk(), Binding("cc:5:99", "shape.1.bright", "abs", pickup=True)],
                    load=False)
     settle(rig)
     rig.undo.clear()
@@ -72,10 +74,10 @@ def test_the_macros_do_not_re_land_after_an_undo(rig):
     subscriber's base back itself; `follow_macros` must not then write
     the subscriber over the value restored."""
     reg, table = rig.reg, rig.table
-    table.set_macros({"macro.1": {"subs": [{"base": "view.bright", "from": 0.0, "to": 1.0}]}},
+    table.set_macros({"macro.1": {"subs": [{"base": "shape.1.bright", "from": 0.0, "to": 1.0}]}},
                      reg)
     settle(rig)
-    bright, knob = reg["view.bright"], reg["macro.1"]
+    bright, knob = reg["shape.1.bright"], reg["macro.1"]
     bright.set_norm(0.9)                               # off where the macro put it
     settle(rig)
     rig.undo.clear()
@@ -98,25 +100,41 @@ def test_the_macros_do_not_re_land_after_an_undo(rig):
 
 
 def test_a_band_preset_opened_from_the_desk_undoes_as_one_step_with_its_strips_and_name(rig):
-    """`band.preset` loads a band preset whole; undo puts back the strips, edited
-    ones included, and the name of the band preset they were on."""
-    reg, lib, meta = rig.reg, rig.lib, rig.meta_undo
-    band_presets.seed(rig.home, "Balanced", "Bass Engine")
-    lib.load("band", "Balanced")
-    reg["band.1.thr"].step(4)                          # a strip off its preset
-    lib.save_as("band", "Mine")
-    settle(rig)
-    meta.clear()
-    band = reg.snapshot("band")
-    reg["band.preset"].set(lib.list("band").index("Bass Engine"))
-    settle(rig)
-    assert len(meta.stack) == 1 and lib.current("band") == "Bass Engine"
-    assert reg.snapshot("band") != band
-    assert meta.undo()
-    assert reg.snapshot("band") == band
-    assert lib.current("band") == "Mine" and not lib.is_dirty("band")
-    assert meta.redo() and lib.current("band") == "Bass Engine"
-    assert reg.snapshot("band") != band and not lib.is_dirty("band")
+    """`band.preset` loads a band preset whole onto the analyzer the desk controls,
+    one step on that analyzer's own stack; undo puts back the strips, edited ones
+    included, and the name of the band preset they were on."""
+    reg, control = rig.reg, rig.control
+    devices = DeviceStacks(rig.deck.meta_reg, rig.audio, rig.control)
+
+    def go():
+        for _ in range(3):
+            frames(rig)
+            rig.t += undo.SETTLE_S
+            devices.tick(rig.t)
+
+    try:
+        go()
+        band_presets.seed(rig.home, "Balanced", "Bass Engine")
+        assert control.load_preset("Balanced")
+        reg["band.analyzer.1.thr"].step(4)             # a strip off its preset
+        control.save_preset("Mine")
+        go()
+        mine = devices.stacks["analyzer"]
+        mine.clear()
+        band = reg.snapshot("analyzer")
+        reg["band.preset"].set(control.preset_names().index("Bass Engine"))
+        go()
+        assert len(mine.stack) == 1 and control.current["analyzer"] == "Bass Engine"
+        assert reg.snapshot("analyzer") != band
+        assert rig.meta_undo.stack == [] and rig.undo.stack == []
+        assert mine.undo()
+        assert reg.snapshot("analyzer") == band
+        assert control.current["analyzer"] == "Mine" and not control.moved("analyzer")
+        assert mine.redo() and control.current["analyzer"] == "Bass Engine"
+        assert reg.snapshot("analyzer") != band and not control.moved("analyzer")
+    finally:
+        for role in list(devices.stacks):
+            undo.install_device(role, None)
 
 
 def test_a_slider_undone_after_a_save_as_keeps_the_new_name(rig):
@@ -124,7 +142,7 @@ def test_a_slider_undone_after_a_save_as_keeps_the_new_name(rig):
     reg = rig.reg
     # a slider, then a save-as, then undo: the value goes back, the name stays
     frames(rig, 3)
-    reg["view.bright"].step(3)
+    reg["shape.1.bright"].step(3)
     settle(rig)
     rig.loaded_patch.save_as("LATER")
     settle(rig)
@@ -134,8 +152,8 @@ def test_a_slider_undone_after_a_save_as_keeps_the_new_name(rig):
 def _dive_rig(tmp_path):
     """A rig on the Menger sponge with its dive reset."""
     r = boot(tmp_path / "home")
-    r.reg["view.shape"].set(geometry.shape_index("Menger sponge"))
-    r.view.dive.reset()
+    r.reg["shape.1.form"].set(geometry.shape_index("Menger sponge"))
+    shape_of(r.view).dive.reset()
     settle(r)
     return r
 
@@ -145,50 +163,50 @@ def _run(r, n: int) -> None:
     for _ in range(n):
         frames(r)
         app._space(SimpleNamespace(view=r.view, world=None), r.reg)
-        r.view.reroot(r.reg, None, DT)
+        shape_of(r.view).reroot(r.reg, None, DT, sid="shape.1")
 
 
 def test_an_undo_under_a_running_dive_keeps_the_follow_moves(tmp_path):
-    """A running dive writes camera.zoom and camera.pan through `Param.follow`: no step.
+    """A running dive writes shape.1.scale and camera.pan through `Param.follow`: no step.
     Undoing the user's edit takes back that edit only and keeps the dive where it has got
     to; across a load the camera's bases go back exactly."""
     r = _dive_rig(tmp_path)
     reg = r.reg
-    reg["view.frac_dive"].set(1.0)
+    reg["shape.1.frac_dive"].set(1.0)
     _run(r, 60)
     n = len(r.undo.stack)
-    zoom0 = reg["camera.zoom"].base
+    zoom0 = reg["shape.1.scale"].base
     _run(r, 120)
-    assert len(r.view.dive.path) >= 2 and reg["camera.zoom"].base != zoom0
+    assert len(shape_of(r.view).dive.path) >= 2 and reg["shape.1.scale"].base != zoom0
     assert len(r.undo.stack) == n and r.undo._open is None      # the dive made no step
-    detail = reg["view.frac_detail"]
+    detail = reg["shape.1.frac_detail"]
     d0 = detail.base
     detail.set(d0 + 0.3)
     _run(r, 60)
     assert len(r.undo.stack) == n + 1
-    path, zoom = list(r.view.dive.path), r.view.zoom
+    path, zoom = list(shape_of(r.view).dive.path), shape_of(r.view).zoom
     assert r.undo.undo()
     assert detail.base == pytest.approx(d0)
-    assert r.view.dive.path == path and r.view.zoom == pytest.approx(zoom)   # no yank back
+    assert shape_of(r.view).dive.path == path and shape_of(r.view).zoom == pytest.approx(zoom)   # no yank back
     _run(r, 30)
-    assert len(r.view.dive.path) > len(path)
+    assert len(shape_of(r.view).dive.path) > len(path)
     assert len(r.undo.stack) == n
 
     # across a load: the bases go back as they were, not with the dive's moves in them
-    reg["view.frac_dive"].set(0.0)
-    reg["view.shape"].set(geometry.shape_index("Tesseract"))
-    reg["camera.zoom"].set(1.0)
-    reg["camera.pan.x"].set(0.0)
+    reg["shape.1.frac_dive"].set(0.0)
+    reg["shape.1.form"].set(geometry.shape_index("Tesseract"))
+    reg["shape.1.scale"].set(1.0)
+    reg["shape.1.position.x"].set(0.0)
     settle(r)
-    base_zoom, base_pan = reg["camera.zoom"].base, reg["camera.pan.x"].base
-    put(r.home, "Sponge", values={"view.shape": geometry.shape_index("Menger sponge"),
-                                  "camera.zoom": 1.0},
-        fractal={"detail": 1.0, "far": 0.0, "near": 0.0, "dive": 1.0})
+    base_zoom, base_pan = reg["shape.1.scale"].base, reg["shape.1.position.x"].base
+    put(r.home, "Sponge", values={"shape.1.form": geometry.shape_index("Menger sponge"),
+                                  "shape.1.scale": 1.0},
+        state={"shape.1": {"fractal": {"detail": 1.0, "far": 0.0, "near": 0.0, "dive": 1.0}}})
     r.loaded_patch.load("Sponge")
     _run(r, 180)
-    assert len(r.view.dive.path) >= 2
+    assert len(shape_of(r.view).dive.path) >= 2
     assert r.undo.undo()
-    assert reg["view.shape"].base == geometry.shape_index("Tesseract")
-    assert reg["camera.zoom"].base == pytest.approx(base_zoom)
-    assert reg["camera.pan.x"].base == pytest.approx(base_pan, abs=1e-12)
+    assert reg["shape.1.form"].base == geometry.shape_index("Tesseract")
+    assert reg["shape.1.scale"].base == pytest.approx(base_zoom)
+    assert reg["shape.1.position.x"].base == pytest.approx(base_pan, abs=1e-12)
 

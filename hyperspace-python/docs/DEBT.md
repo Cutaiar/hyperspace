@@ -41,19 +41,33 @@ fix deletes the entry and its pointers.
 - **The proper fix:** an update of an entry's own fields (`name`, `taps`, `source`) on `DeviceList`, merged with the other Mac's copy as an adopt is, and a rename field in the analyzer's pane.
 - **Cost while it stays:** naming `scar-1` "kick" means editing `devices.json` (or the group that brings it) by hand.
 
+### migration-analyzer-id-taken
+
+- **Where:** `tools/migration/analyzerids.py:collision`, `tools/migrate_library.py:main`
+- **What it does now:** a rig whose device list already holds a device of its own as `analyzer` while a file still names the old analyzer by bare ids is refused whole, in words, before any file is written: the old analyzer would become `analyzer` too, and the two analyzers' settings and lanes would merge.
+- **The proper fix:** a free id for the old analyzer (`analyzer-2`), chosen once per run and threaded through every surface the tool rewrites — device lists, tunings, loadable patches, patches, bindings rows and sinks, sends and GRAPH positions — kept the same across a run that stops partway and a second run.
+- **Cost while it stays:** such a rig is lifted only after the person renames that device and its ids by hand.
+
 ### analyzer-bands-by-position
 
-- **Where:** `hyperspace/analyzer.py:Analyzer.add_band`, `remove_band`, `move_band`; every `lane:<i>`, `lane@<id>:<i>` and `band.<id>.<i>.*`
+- **Where:** `hyperspace/analyzer.py:Analyzer.add_band`, `remove_band`, `move_band`; every `lane@<id>:<i>` and `band.<id>.<i>.*`
 - **What it does now:** a band's number is its place in the analyzer's strip. Adding a band inserts it in frequency order and removing one closes the gap, so every band above it takes a new number, and every route, sink row and saved knob on those numbers now means the next band.
 - **The proper fix:** a band number that is its identity for life (the next free number for a new band, a gap where one was removed, the strip's order kept apart from the numbers; an old show's bands numbered as listed), or routes that name a band (`lane@kick:snap`). Which is the owner's open decision.
 - **Cost while it stays:** with analyzers shared by every patch, a band added in one look's analyzer silently moves the routes on it in every other look, and a removed band's routes slide onto its neighbour rather than going dormant.
 
-### analyzer-values-before-its-device
+### analyzer-current-patch-lasts-the-run
 
-- **Where:** `hyperspace/library.py:Library.restore`, `hyperspace/params.py:build_meta` (`analyzer_params`)
-- **What it does now:** an analyzer device's settings exist as params only while the environment lists it. A show opened before its analyzer is listed (the entry added later, or listed on another Mac only) reports those ids as unknown and they are lost from the running show.
-- **The proper fix:** the engine holds values for analyzer ids it does not list yet (`band.<id>.*`), and lands them when that analyzer is listed.
-- **Cost while it stays:** a show moved to an environment without the analyzer, then saved, drops that analyzer's tuning.
+- **Where:** `hyperspace/control.py:Control.current`, `Control._landed`
+- **What it does now:** which band patch each analyzer is on, and what it landed, is kept for the run only. The analyzer's values are the show's and come back, but after a relaunch its pane says "no patch", the dirty dot is gone, and a band's reset goes to the default strip rather than the patch's.
+- **The proper fix:** the show keeps each analyzer's band patch by its id (the install's `modules`, keyed `band.<id>`, read back as the landed reference, as a shared meta group's module is).
+- **Cost while it stays:** a reset after a relaunch lands the default strip on a band tuned from a patch; reload asks for the patch to be picked again.
+
+### undo-tag-unused
+
+- **Where:** `hyperspace/undo.py:Undo.__init__` (`tag`, `tagged`; `State.tag`, `_differs`, `_restore`)
+- **What it does now:** a stack can be given a shape its tagged ids live on, and leaves those ids alone when the shape has changed. No stack is given one: the analyzer the engine ran itself was its only user, and every analyzer's bands are now on its own stack, its layout a mark.
+- **The proper fix:** delete `tag`, `tagged`, `State.tag` and the `left` they return, and the words that say a value was left because the bands changed.
+- **Cost while it stays:** dead branches in the undo core that every restore walks and every reader has to understand.
 
 ### private-multitouch
 
@@ -90,13 +104,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a drag-and-drop list (imgui's drag-drop source and target on each row), the ↑ / ↓ kept for the keys.
 - **Cost while it stays:** moving a slice from the bottom of a long list to the top takes a click per place.
 
-### backup-twice
-
-- **Where:** `hyperspace/sharedfile.py:backup`, `hyperspace/routing.py:backup`
-- **What it does now:** two functions keep a file beside itself before a newer format rewrites it: `routing.backup` (stamped names, a note on stderr) for the bindings and projects, `sharedfile.backup` (numbered names, silent, on the shared file's worker) for `surfaces.json`.
-- **The proper fix:** one, in `sharedfile` (no package imports, so `routing` can use it), with the stamped naming, and `routing.backup` calling it.
-- **Cost while it stays:** a backup's name differs by file (`.bak-v1-2` against `.bak-v3-20261130-120000`), and a fix to one is not a fix to the other.
-
 ### noise-drift-precision
 
 - **Where:** `hyperspace/shaders/fx/noise.glsl` and `octaves.glsl` (their `@clock u_drift_t drift*scale`); `hyperspace/shaders/fx/_lib.glsl:perlin`
@@ -114,7 +121,7 @@ fix deletes the entry and its pointers.
 ### segment-subject-mode
 
 - **Where:** `hyperspace/graph.py:SegmentNode._make` (and the mode list in the class docstring); `hyperspace/view.py:SEGMENT_MODES`
-- **What it does now:** `subject` is one of the `segment.mode` choices but makes no matte: `_make` refuses it with "subject is not in this build".
+- **What it does now:** `subject` is one of the `segment.<n>.mode` choices but makes no matte: `_make` refuses it with "subject is not in this build".
 - **The proper fix:** a subject-segmentation worker alongside the person worker.
 - **Cost while it stays:** choosing `subject` yields no matte; `fg` is the input whole and `bg` nothing.
 
@@ -146,13 +153,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** read `input_queue_characters` in the trigger path of `interact.select` and run `next_match` over the items.
 - **Cost while it stays:** a keyboard parity gap with the browser's Select.
 
-### legacy-ghost-n-mirror-id
-
-- **Where:** `hyperspace/params.py:SHARED_META_KEYS`
-- **What it does now:** `ghost.<n>.mirror` is no param (a hands node's state follows `ghost.mirror`), but an old show may still hold the id. Shared meta is matched on an id's last segment, so `SHARED_META_KEYS` keeps classing that id as the meta controller's, and no look takes it.
-- **The proper fix:** once old shows no longer carry `ghost.<n>.mirror` (a migration drops it on read), match shared meta on the exact id and drop the leftover case.
-- **Cost while it stays:** shared meta is matched by last segment rather than exact id, so a future `ghost.<n>.<key>` param named `mirror` would be classed as the room's without anyone choosing it.
-
 ### family-from-order-band
 
 - **Where:** `hyperspace/previews.py:ORDER_FAMILIES`, `hyperspace/previews.py:family_of`
@@ -174,40 +174,12 @@ fix deletes the entry and its pointers.
 - **The proper fix:** split each module by layer, so the boundary test can check imports directly and `BOTH_LAYERS` and `META_NAMES` go away.
 - **Cost while it stays:** the guard is by name prefix, so a meta-layer name that does not start with a `META_NAMES` prefix crosses unseen; the attribute-handle test covers only the listed handles.
 
-### graph-keeps-old-words
-
-- **Where:** `hyperspace/graph.py`: the unwired `Wiring` (`hands`, `history`, `extra` with `HandsAt.into`, `placed`, `backdrop`, `backdrop_history`, `run`, `HISTORY_OF`, `HANDS_IN`), `EffectAt.after` / `into`, the old wire table (`wire_node_kind` without `wired`, `WIRE_MAKES`, `WIRE_TAKES`, `media.<c>`, `history`, `ghost`, `echo.<k>`), and the words said over an old `Wiring` (`placement_words`, `output_placement_words`, `graph_words`, `wire_words`, `layer_words`, `hands_words`); their readers outside it (`ui_fx.py`, `ui_media.py`, `ui.py`, `graphview.unreached`'s unwired branch, `graphview`'s look-back wire order)
-- **What it does now:** `read_graph` reads only a wired frame and every `GraphSpec` it returns is one, so none of these is reached from a loaded file. They stay because the tests say their pictures as an old `Wiring` and have the tool wire it (`tests-build-wirings-from-old-words`), and the tool's reader (`tools/migration/oldsection.py`) builds that `Wiring` and checks an old wire against the old table.
-- **The proper fix:** once the tests build wired frames in current words, move the unwired `Wiring` fields, the placements and the old wire table into `tools/migration/oldsection.py`, and delete the old-`Wiring` words and the unwired branches of their readers.
-- **Cost while it stays:** `Wiring` and `EffectAt` carry fields a live frame never sets, and a reader of `graph.py` meets two vocabularies for one frame.
-
-### tests-build-wirings-from-old-words
-
-- **Where:** about fifty test files import `tools.migration.graphmigrate` (`wired_wiring`, `wiring_of`, `wiring_for`, `wired_of`) to build a renderer's wiring from the words before the wired frame (and read an old section through `tools.migration.oldsection.read`), and `tests/wiredframe.py` lays the retired switch states over one (`output_wires`, `Shows`)
-- **What it does now:** a render or graph test says its picture as an old `Wiring` (a run, placements) and has the tool's migration wire it, so those tests run the migration code although they test the renderer.
-- **The proper fix:** build each test's wired frame in current words (`tests/built.py`'s builders, or a section literal), and keep the migration code to the migration tests.
-- **Cost while it stays:** a change to the migration moves render tests that have nothing to do with it, and the render suite cannot run without `tools/migration/`.
-
-### old-schema-test-inputs
-
-- **Where:** the fixtures still in an older schema, each read only through the tool's code: `tests/fixtures/camera/`, `desk-trust/old-desk.json`, `driven-saves/`, `merge-31-32/`, `desk-templates/presets/templated.json`, `patches/acid-wash-1.json`; and `tests/support/loadable.put`, which lifts a document given an older schema (or an unwired `graph`) before writing it
-- **What it does now:** the migration tests that stood on these files read them through `tools/migration/` (`tests/lifted.py`) and check what the app makes of the result, rather than building a minimal old document in code.
-- **The proper fix:** replace each with the smallest old document its test needs, built in the test, and drop the fixture.
-- **Cost while it stays:** a test's old input is a file to read rather than the two or three keys it is about.
-
-### install-tuning-old-ids
-
-- **Where:** `hyperspace/library.py:Install._take` (`routing.renamed_session`, the stick spring's `desk.pad.hz` / `.damp` read as today's knobs) and `Install.write` (`SPRING_BACKUP`); `hyperspace/loadable.py:LoadedPatch.load_doc` (`BMP_PREFIX`, the one bitmap file's ids)
-- **What it does now:** an install file's tuning, or a current loadable patch's values, that still names one of these old ids is read as it was at load, keyed on the id rather than a schema.
-- **The proper fix:** move the renames into the tool's migration (`tools/migration/shows.py`, `loadables.py`) and drop them from the app, as the schema ladders were.
-- **Cost while it stays:** two small content-keyed migrations still run at load, against the rule that old files are the tool's.
-
 ### bodymask-first-eye-first-copy
 
-- **Where:** `hyperspace/graph.py:BodyMaskNode.polygon` (`PointCloud.placement`, `eye_of_frame` outside a scene pass)
-- **What it does now:** the body's joints go through the cloud's first copy on screen and the view's own eye. A cloud wired into a numbered scene (`scene.2`, its own eye) or drawn in several copies is followed only as the first scene's first copy would draw it.
-- **The proper fix:** take the eye of the scene the cloud is wired into (its `ScenePass`), and make one polygon per copy (`MaskPasses.polygon` taking several polygons, or one pass per copy into the same target).
-- **Cost while it stays:** with the cloud in `scene.2` or copied, the mask sits where the first scene's first copy would be, not on the person the audience sees.
+- **Where:** `hyperspace/graph.py:BodyMaskNode.polygon` (`PointCloud.placement`)
+- **What it does now:** the body's joints go through the cloud's own pose on screen (one copy: the body mask takes the cloud itself, never an instancing node's copies of it) and the camera of the first scene, by number, that draws the cloud (`graph.seen_by`). A cloud copied by an instancing node, or drawn by several scenes through several cameras, is followed only as that one scene would draw the cloud alone.
+- **The proper fix:** where the cloud is copied, make one polygon per copy of the instancing node it is drawn through (`MaskPasses.polygon` taking several polygons, or one pass per copy into the same target); a mask per scene where several cameras see the cloud.
+- **Cost while it stays:** with the cloud copied, or seen by two cameras, the mask sits where one scene would draw the cloud alone, not on every person the audience sees.
 
 
 ### skeleton-unseen-limbs
@@ -239,89 +211,53 @@ fix deletes the entry and its pointers.
 - **The proper fix (the owner's direction):** a crop is geometry: its own node wired into the cloud's crop port, a volume of hyperplanes closed by a flat floor and ceiling (or anything bounded), so its properties are instanced and edited in its own selection panel; the cloud node's `crop` key becomes a migration into that node. Set inclusion for any bounded volume runs as GPU compute off the frame thread. On the Mac, OpenGL stops at 4.1 (no compute shaders), so the compute side is Metal (wgpu, or torch on MPS, already a dependency) or fragment passes in a context shared with the display's; and graphics memory gets one owner that other threads post work to (an active object), each frame drawing the newest result committed, as devices already publish by one reference swap.
 - **Cost while it stays:** a crop is quads only, one patch's cloud node per Kinect edited from the pane, and a change of quads costs about 7 ms on the device thread (a depth frame may be dropped while a slider is dragged).
 
-### world-model-not-built
+### world-dive-shift-off-the-offset
 
-- **Where:** `hyperspace/world.py` (`World`, `WorldObject`, `Pose`, `KINDS`, `SHAPE`, `shape_home`), `hyperspace/app.py:_step_world`, `hyperspace/render.py:Renderer.pose_shape`, `hyperspace/field.py:takes_offset`, `hyperspace/grip.py`; the entries below with the `world-` prefix are its parts
-- **What it does now:** `world.py` describes a world of drawn objects, each placed by a `Pose` (position, orientation, scale), but nothing is drawn from it. It is a side-car for the hand rig. `app._step_world` rebuilds the shape's home every frame from `camera.zoom` and `camera.pan` (`shape_home`), so the params own the transform and the world copies it. The home has no turn: `camera.yaw` and `camera.pitch` turn the points on the CPU in `geometry.world_points`, before the world. The renderer reads only the shape's offset (`World.offset_matrix("shape")`) and rebuilds the rest from the params (`geometry.model_matrix(zoom, pan, offset)`), and even the offset is dropped whenever Fit is on or the copies are a 3D lattice (`field.takes_offset`), so the grip does not move the shape there. `KINDS` is `("shape", "hand")` and the shape is the one object `"shape"`. The hand objects are palm puppets that anchor the grip's joint; the drawn hands never read them (`ghost.py` has no reference to the world). Point clouds, scenes and cameras are not world objects. Only `app.py` and `grip.py` import `world.py`.
-- **The proper fix:** the world is the model, and everything drawn is placed by it. A geometry node (a shape, the hands, a point cloud, anything a scene can draw) is a world object with a transform, and any number of each may exist, none special. A scene holds zero or more geometries and has a camera, itself a pose that can stand anywhere and look any way. The renderer draws each geometry by its world pose through its scene's camera; controllers, the grip, the poi, the totem and the fractal dive write poses, not view fields. Every saved or loadable file is migrated into this once, by the tool (DECISIONS, "Old files are migrated by a tool"); nothing at runtime reads an old id. The parts are the `world-` entries that follow.
-- **Cost while it stays:** a second shape cannot be added; every placement exists in several representations converted into each other by hand (`world-shape-transform-five-forms`); names say camera, view and eye where they mean other things (`world-camera-ids-are-the-shape`), so each new feature inherits the confusion, and the docs have recorded it as design (rows "World objects" and "The camera and the eye merged first").
+- **Where:** `hyperspace/fractal.py` (`Dive.shift`, `go_inside`, `go_outside`, `fold_flight`), `hyperspace/shapeframe.py:drawn_offset`, `hyperspace/world.py` (`World.to_space`, `to_object`), `hyperspace/app.py` (`_space`, `_fly`)
+- **What it does now:** a fractal's dive is its shape's pose (scale, 4D position) and the shape's own space turn (`ShapeState.dive_turn`), but the room placement the shape had as an object when the view went inside is kept on the dive (`Dive.shift`, a move in world units after the divide) and drawn by `drawn_offset` while inside. The world object's offset restarts at the identity at the crossing (`World.to_space`) and carries the grip's flight, which `fold_flight` folds into the pose each frame by its change since the last fold (`Dive.flown`).
+- **The proper fix:** the shift is the world object's offset: `to_space` keeps it, `drawn_offset` reads only the world's offset, and the flight's change is folded into the pose while the offset is written back to the shift each frame (the body's place and a joint's hold re-taken), so the crossing hands nothing between the two.
+- **Cost while it stays:** a crossing converts the shift to and from the object's offset (`go_inside`, `go_outside`); what is drawn after a fractal's walk inside is the dive's, not the world's.
 
-### world-camera-ids-are-the-shape
+### world-pose-written-through-params
 
-- **Where:** `hyperspace/params.py` (the `camera.*` block under "camera", `_turn_params`, the `camera` group comment above `PATCH_GROUPS`), `hyperspace/geometry.py:_camera`, `turn_matrix`, `hyperspace/ui_camera.py:ORBIT`, `hyperspace/gamepad.py` (the "orbit" stick), `hyperspace/graphview.py:OWNERS` (`"camera": "shape"`), `CAMERA`, `LABELS`, `HOVERS`, `CAMERA_KEPT`, `hyperspace/framewords.py:CAMERA_NODE`, `hyperspace/patches.py:FIXTURE_NODES`, `CAMERA_WORDS`, `hyperspace/loadable.py:_pointable`, `hyperspace/graph.py:PARAM_PREFIX`, `param_prefix`
-- **What it does now:** the word camera names everything but a camera, and the two things it names point at each other. The params `camera.zoom`, `camera.pan.x/.y`, `camera.yaw`, `camera.pitch` are the shape's world scale, position and turn (`OWNERS` routes them to the shape; the comment there says "its world pose and scale — not a camera"). `camera.reset`, shown as "Reset view", resets the shape's spin, body, turn, zoom, pan and dive. `geometry._camera` is a turn of the shape's points. Meanwhile a render node called `camera` (`render:camera`, "the look's one camera", never deleted) has the params `eye.*` (`PARAM_PREFIX["camera"] = "eye"`), which are the first scene's eye. No `OWNERS` rule produces that node, so it appears only through node mode (`_pointable`). The panel's CAMERA section puts the shape's pose (`ORBIT`) beside the first scene's eye (`EYE`); the gamepad's "orbit" writes the shape's turn. The comment above `PATCH_GROUPS` calls `camera.*` "the shape's pose and scale in the world" and, in the same sentence, part of "one orbit camera"; DECISIONS row "The camera and the eye merged first" records that as design.
-- **The proper fix (the owner's direction):** one camera construct, as in any engine: a camera is a world object whose position and orientation are stored like any other's, plus its projection. Orbit is a strategy that writes the camera's pose; it holds none of its own. The shape's placement is the shape's own transform, shown on its node panel. `render:camera`, `CAMERA_KEPT`, `FIXTURE_NODES` and the `camera` → `eye` prefix go. Saved `camera.*` values, routes, MIDI rows and module presets in `patches/camera/` are migrated to the shape's transform, `eye.*` to the camera's.
-- **Cost while it stays:** every reader is told the shape's placement is a camera, and the camera node is an alias for one scene's eye; a route, a Learn or a gamepad stick that says camera moves the shape.
+- **Where:** `hyperspace/app.py` (`Mouse`, `_zoom_about`, `_px_per_unit`), `hyperspace/poi.py` (`_write`, `box_for`), `hyperspace/render.py:field_px_per_unit`, `hyperspace/geometry.py:camera_px_per_unit`
+- **What it does now:** every mover writes a node's pose through its pose params (`world.pose_ids`: `position.*`, `orientation.*`, `scale`), the turns composed in the world's axes (`world.turn_params`). The mouse, the poi and a fitted field convert screen pixels at the world origin's depth through the camera, as if the target stood there.
+- **The proper fix:** a screen move converts at the target's own depth (its pose's position seen through the camera of the scene it is drawn in: `geometry.eye_matrix` of that camera, the target's depth before it).
+- **Cost while it stays:** a pose moved far toward or away from the camera (`position.z`, or a camera dollied in) pans by the wrong amount under the mouse and the poi.
 
-### world-shape-transform-five-forms
+### deck-always-holds-shape-1
 
-- **Where:** `hyperspace/view.py:ViewState` (`ang`, `body`, `held`, `three_d`, `yaw`, `pitch`, `zoom`, `pan`, `dive`), `hyperspace/geometry.py` (`rotate4`, `rot_matrix`, `pose_angles`, `view_angles`, `world_points`, `shape_world`, `model_matrix`, `turned_depth`, `pan_px_to_world`, `px_per_unit`), `hyperspace/world.py:shape_home`, `World.to_space`, `to_object`, `hyperspace/shapeframe.py:drawn_offset`, `hyperspace/fractal.py:Dive`, `go_inside`, `go_outside`, `fold_flight`, `turn`, `hyperspace/render.py:_PanPx`, `_copies_of`, `_field`, `_legacy_field`, `hyperspace/app.py:_zoom_about`, `_px_per_unit`
-- **What it does now:** the shape's placement is held five ways, none of them a `Pose`: its 4D turn as six plane angles plus a 4×4 `body` folded in by the 3D switch; its 3D turn as euler yaw and pitch applied to the points on the CPU; its scale and position as `zoom` and a 2D `pan` (y down, no z) built into a model matrix; the grip's world offset as a `Pose` turned into a 4×4; and, inside a fractal, the `Dive`'s `z`, `w`, `turn`, `shift` and `frame`, from which a 4-vector position is assembled at each use. Each pair is converted by hand (`shape_home`, `model_matrix`, `drawn_offset`, `go_inside` / `go_outside`, `fold_flight`, `pose_angles`). World pan and screen pixels are converted through the default eye in three places (`_PanPx` and `_copies_of`, `px_per_unit` for the mouse and the poi box, `pan_px_to_world` in the migration only), whatever eye a scene really has. The copies (`instances`, `inst_*`) take either path: on the "legacy" path (one copy, or a flat field with Fit off, which is the normal case) the camera is in `u_model`; on the other path zoom and pan are baked into each copy's row and the world offset is dropped.
-- **The proper fix:** one pose per shape: a position, an orientation (4D where the shape is 4D, as `Pose` already allows with its pair of quaternions) and a scale, in the world. The spin is a rate on that pose's orientation; the 3D switch, the grip, the poi, the totem and the dive each act on the pose. Copies are placed relative to their shape's pose, the same way on every layout. Screen conversions go through the camera of the scene being drawn.
-- **Cost while it stays:** every feature that moves the shape picks one of the five forms and converts to the others; the grip silently does nothing with Fit on or a 3D lattice; mouse pan and zoom are scaled for the default eye even in a scene with another.
+- **Where:** `hyperspace/params.py:NODE_PARAMS` (the shape's `always`), `params.build_patch`, the deck's own controls and maps that name `shape.1.*` (`bindings.default.json`, `apc40.SCENE`, `gamepad.steer`'s default target, `world.MOVER_TARGET`)
+- **What it does now:** `shape.1` is every deck's, whatever its graph holds: its state and params are declared with the registry, in its order, so a save writes its `values` among the rest and the factory maps can name it.
+- **The proper fix:** the deck keeps no shape its graph does not hold: `shape.1`'s params declared by the graph like any shape's, the factory maps naming their target by the controls' target pickers (as the movers already do) and the save's value order read off the graph.
+- **Cost while it stays:** a deck whose graph has no `shape.1` still carries its params and state, and the first shape is special in the registry's order.
+### shapes-unsorted-against-each-other
 
-### world-scene-camera-is-an-orbit
+- **Where:** `hyperspace/graph.py:Scene._run`, `hyperspace/render.py:draw_posed` (`_depth_pass`)
+- **What it does now:** a scene draws its see-through geometries one after another in its wire order, each painter-sorted within itself and depth-tested against what solid depth is there. Each shape outside the overlap is pixel-identical to it drawn alone, and each keeps its own faces, picture, pattern and cover; but where two overlap, one shape's faint faces (below `DEPTH_ALPHA`, no depth written) are drawn over by the other even where it is behind.
+- **The proper fix:** the scene sorts the see-through primitives of all its shapes together (one painter order over every shape's faces, edges and points), or draws them order-independent.
+- **Cost while it stays:** two shapes that interpenetrate show the later-wired one's faint faces in front of the other's wherever they overlap.
 
-- **Where:** `hyperspace/view.py:EyeState`, `eye_prefix`, `ViewState.eye_fov`, `eye_distance`, `hyperspace/params.py:_eye_params`, `declare_scenes`, `hyperspace/geometry.py:eye_turn`, `eye_position`, `eye_matrix`, `hyperspace/render.py:eye_now`, `FIRST_SCENE`, `_poi_layer`, `pose_shape`, `draw_posed`, `hyperspace/graph.py:Scene.run`, `eye_of_frame`, `_pass_eye`, `Hands.run`, `hand_polygon`, `hyperspace/fractal.py:walk`, `centre`, `hyperspace/app.py:_px_per_unit`, `hyperspace/poi_guide.py`
-- **What it does now:** a scene's camera ("eye") is a field of view, a distance and an orbit (yaw, pitch) about the world origin, always looking at the origin: it cannot stand anywhere or look anywhere else. The first scene's eye is two fields on `ViewState` (`eye.fov`, `eye.distance`) with no orbit at all; later scenes' are `EyeState`s in `ViewState.eyes` with `eye.<n>.*` ids. `EyeState`'s fields carry an `eye_` prefix only so a `ViewState` can stand in for one. Several consumers use the first scene's eye, or the default eye, whatever scene they serve: the hands are settled through it (`Hands.run`), a hand mask's "scene" eye is it, the fractal's cull and depth cue assume an unorbited eye at `eye_distance`, the poi box and the mouse's pixels per unit read it, and `world.box` is set only from the first scene. The shape's painter sort and depth cue are made once a frame toward the default +z eye (`pose_shape`), so a scene with an orbited eye is sorted and cued as if seen from the front (read from the code, not checked by eye).
-- **The proper fix (the owner's direction):** a camera is a node whose pose (position and orientation) is stored like any world object's, plus its projection; any number, none on `ViewState`. Orbit is kept as a strategy that writes that pose (about a target point, the origin by default). Every consumer takes the camera of the scene it is drawing for; the sort and the depth cue are per camera.
-- **Cost while it stays:** a camera cannot be placed in the world; scenes past the first are second-class for the hands, the masks, the fractal, the poi and the mouse.
+### first-scene-is-named-bare
 
-### world-viewstate-is-not-a-view
+- **Where:** `hyperspace/graph.py:PARAM_PREFIX`, `param_prefix`, `scene_name`, `_geometry_port`; `hyperspace/patches.py:lift`, `spawn` (a numbered scene never renumbered to the first); and each kind below
+- **What it does now:** the id rule (`<kind>.<n>` from 1, params `<node id>.<key>` over the node-state store `ViewState.nodes`) holds for the composite, switch, delay, resize, matte, cut, segment, hand mask, body mask, point cloud, shape, faces pattern, camera and instancing node (`view.ID_RULE_KINDS`), for every effect node (its kind its file, `acid.1`), for every hands node (`hands.1`, its state a `GhostState` in the store), for every keyed node's black is clear (`<node id>.key.*`), and a media channel's params are `channel.<c>.<key>`. For the other kinds the first instance is still stored, named and handled differently from the rest. The first scene is named bare, `scene` (`scene_name`), so a patch's numbered scene is never renumbered to it (`patches.lift`, `spawn`). The first geometry port is `geometry`. Outputs are numbered from `output.1`, though output 1 alone sets the frame's size and samples.
+- **The proper fix (the owner's direction):** first-instance handling goes entirely. Every node's id is `<kind>.<n>` numbered from 1, and every instance is named and stored the same way, by its node id, in the node-state store: each kind joins the id rule (`view.node_owner`, `params.NODE_PARAMS` or a declaration of its own as the effects' `fx.declare`), and the migration names it (the camera).
+- **Cost while it stays:** each of those kinds carries two code paths and its own prefix (`PARAM_PREFIX`); a migration has to know every exception.
 
-- **Where:** `hyperspace/view.py:ViewState`, the `view.*` params (`hyperspace/params.py`, the "view" block), `hyperspace/graphview.py:_view_owner`, `hyperspace/patches.py:is_pattern_view_key`, `_is_shape_view_key`
-- **What it does now:** `ViewState` is a whole deck's render state, not a view. It holds the shape's own settings (`shape`, `bright`, `speed`, `depth4`, `planes`, `points`, `lines`, `faces`, `three_d`, `instances`, `inst_*`, `frac_*`, `rate`), the faces pattern's (`pattern`, `pattern_mix`, `media_*`, `pattern_mod`), window settings (`cut_through`, overlay only), the play switch (`view.rotate` writes the field `playing`), the first backdrop's alpha, the first scene's eye, and every per-node kind's states (`switch`, `resize`, `delay`, `mattes`, `cuts`, `handmasks`, `bodymasks`, `keys`, `segments`, `clouds`, `backdrops`, `eyes`). The `view.*` ids are split between the shape and the pattern by key (`is_pattern_view_key`), and the window and play switches fall to the shape by default. `outputs.View` is a different "view", one window for one frame.
-- **The proper fix (the owner's direction):** `ViewState` holds the deck: its nodes' states, keyed by node id, in one store. A shape's state is its own (its pose, its spin, its look, and the fractal's controls, shown only while the selected shape is a fractal). Copies are not a geometry's: an instancing node takes a geometry and gives a geometry, and owns every field and copy control. The pattern node owns every faces control and the FACES page goes. Window settings (`cut_through`) belong to the output. No id names a group the node does not own.
-- **Cost while it stays:** any new node kind adds a dict to `ViewState` and a first-instance exception; the shape and the pattern cannot have a second instance because their state is the deck's.
+### canvas-and-output-ownership-tables
 
-### world-shape-is-a-singleton
+- **Where:** `hyperspace/graphview.py:OWNERS` and its owner functions, `params_of`; `hyperspace/patches.py:_param_rows`, `EYE_KEYS`; `hyperspace/graph.py:PARAM_PREFIX`, `param_prefix`; `hyperspace/params.py:PATCH_GROUPS`, `SHARED_META_GROUPS`, `part_of_id`
+- **What it does now:** an id-rule node's (the shape's `shape.1.*`, the faces pattern's, a camera's and an instancing node's among them), an effect node's, a hands node's and a channel's params and every keyed node's black is clear are read off their ids (`view.node_owner`), with no table. The params not under the id rule still say their owner in tables: `OWNERS` (the canvas's ports) sends an output's `output.<n>.*` and the canvas's `output.canvas.*` to their nodes by a rule over the id; `patches._param_rows` restates the canvas's for patch membership through `PARAM_PREFIX`, which maps the canvas to `output.canvas`. Which part a param belongs to (the patch or the meta controller) is decided by its group (a per-node param is the patch's whatever its node).
+- **The proper fix:** every kind under the id rule (`first-scene-is-named-bare`), so ownership is read off the id and these tables go; which part a node belongs to is a property of the node.
+- **Cost while it stays:** each table must be kept in step by hand (a test holds two of them equal).
 
-- **Where:** `hyperspace/graph.py:ShapeAt` (`_FrameAt`, `n` always 1), `NUMBERED_FRAME_KINDS`, `RESERVED`, the build of `Shape("shape", …)` and the roots' `made.get("shape")`, `Scene._run`, `Shape.prepare`, `Shape.draw`; `hyperspace/graphview.py:ONCE`, `picked`, `picked_name`, `_new_node`; `hyperspace/patches.py:ONE_PER_FRAME`; `hyperspace/world.py:SHAPE`, `World.default`; `hyperspace/grip.py:apply`; `hyperspace/poi.py`; `hyperspace/totem.py`; `hyperspace/app.py:_space`, `_reroot`, `_fly`, `_shape_of`; `hyperspace/loadable.py` (the top-level `pose`, `dive`, `fractal` keys); `hyperspace/render.py:face_pic`, `_face_picture`, `_draw_cover_pass`, `draw_posed`, `want_wire`; `hyperspace/ui_graph.py:_wireframe`; `hyperspace/ui_view.py`, `ui_fractal.py`, `ui.py` (the VIEW, ROTATION, CAMERA and FRACTAL sections)
-- **What it does now:** a frame has at most one shape. The picker draws it disabled once there is one (`ONCE`), a second add is refused in words, a spawned patch's shape is never renumbered (`ONE_PER_FRAME`), and the frame entry has no instance number. Beyond the graph, everything that moves or shows the shape assumes the one: the world object `"shape"`, the grip (no target: it always holds the shape), the poi and the totem (they write `camera.*`), the fractal dive (one `ViewState.dive`), a loadable's top-level `pose`, `dive` and `fractal` keys, the wireframe preview, and the panel sections. The renderer shares one set of slots between all see-through geometry in a scene, so a second shape node in one scene, built by hand, draws wrongly in four ways (an offscreen render of two shape nodes confirmed the first): with no solid geometry each geometry clears the scene, so the last shape wipes the others (`Scene._run`); every see-through geometry is prepared before any draws and `_pic`, `_face_layer`, `_face_plain` are one slot per scene pass, so each shape draws with the last-prepared faces, and `Shape.draw` then clears them; there is one face picture texture (`face_pic`), so a second shape's wired faces overwrite the first's; the scene's faces cover redraws the face buffer as the last shape left it and `draw_posed` zeroes the cover's counts on each draw, so the cover is the last shape's alone. The depth itself is sound: with the clear fixed, each shape outside the overlap is pixel-identical to it drawn alone, and the depth pass hides only what is behind the other's solid strokes. Shapes are not sorted against each other, so one shape's faint faces (below `DEPTH_ALPHA`, no depth written) are drawn over by the other even where it is behind.
-- **The proper fix:** the shape is a geometry node like any other, any number per frame and per scene, each with its own state and pose (`world-model-not-built`). The scene's prepare and draw keep each geometry's face state, picture and cover contribution as its own.
-- **Cost while it stays:** one shape per frame; the hand rig, the poi, the totem and the dive cannot be pointed at anything else.
+### overloaded-words
 
-### world-pattern-is-a-singleton
-
-- **Where:** `hyperspace/graph.py:PatternAt`, `PatternNode`; `hyperspace/graphview.py:ONCE`; `hyperspace/patches.py:ONE_PER_FRAME`; `hyperspace/view.py:ViewState` (`pattern`, `pattern_mix`, `media_*`, `pattern_mod`); `hyperspace/render.py` (`pattern_pic`, the one face program, seed program and pattern clock)
-- **What it does now:** the faces pattern is one per frame for the same reasons as the shape: its state is the deck's `view.pattern*`, `view.media_*` and `pattern.mod.*`, and the renderer holds one pattern picture and one pattern clock.
-- **The proper fix:** the pattern is a picture node like any other, any number of them, its state its own.
-- **Cost while it stays:** two shapes cannot show two patterns.
-
-### world-first-instance-is-special
-
-- **Where:** `hyperspace/params.py:instance_id` (the rule: "the first instance keeps today's id"), `hyperspace/ghost.py:prefix`, `hyperspace/graph.py:scene_name`, `backdrop_name`, `wired_hands_name`, `_geometry_port`, `slot_of`; and each kind below
-- **What it does now:** for most kinds the first instance is stored, named and handled differently from the rest. The first scene's eye is `ViewState.eye_*` with no orbit, later ones `ViewState.eyes`; its pass is the renderer's own and never dropped (`FIRST_SCENE`); its cover is `Frame.cover`, later ones `frame.data`; a patch never carries its eye. The first backdrop's alpha is `ViewState.backdrop_alpha`, later ones `ViewState.backdrops`. The first hands node is `ghost.*` and `Renderer.ghost`, always there in a wired frame; later ones are `ghost.<n>.*` in `Renderer.ghost_states`, and every effect, readout or hands layer with nothing wired falls back to the first. The first cloud is `cloud.*`, the first effect instance `fx.<file>.*`, the first slot the effect itself, the first geometry port `geometry`. Only outputs are honest, numbered from `output.1`, though output 1 alone sets the frame's size and samples.
-- **The proper fix (the owner's direction):** first-instance handling goes entirely. Every node's id is `<kind>.<n>` numbered from 1, as outputs already are, and every instance is named and stored the same way, by its node id.
-- **Cost while it stays:** each kind carries two code paths, and each new kind copies the rule; a migration has to know every exception.
-
-### world-ownership-tables-disagree
-
-- **Where:** `hyperspace/graphview.py:OWNERS` and its owner functions, `params_of`, `param_ids`; `hyperspace/patches.py:_param_rows`, `is_pattern_view_key`, `EYE_KEYS`; `hyperspace/graph.py:PARAM_PREFIX`, `param_prefix`; `hyperspace/params.py:PATCH_GROUPS`, `SHARED_META_GROUPS`, `SHARED_META_KEYS`, `part_of_id`
-- **What it does now:** a param's id does not say which node owns it, so four tables say it instead, and they disagree. `OWNERS` (the canvas's ports) sends `camera.*`, `rot.*`, most of `view.*` and `fx.face_map` to the shape, and `view.pattern*` and `view.media_*` to the pattern. `patches._param_rows` restates that for patch membership. `PARAM_PREFIX` maps node kinds to other prefixes (`hands` → `ghost`, `lookback` → `dream`, `channel` → `media`, `camera` → `eye`). `param_ids`, which the side panel's selection and node mode read, goes by prefix alone, so in a built registry `render:shape` lists no params at all although 60 `view.*`, `rot.*` and `camera.*` ids exist; `render:pattern` lists only `pattern.mod.*`, missing `view.pattern*` and `view.media_*`. Which part a param belongs to (the patch or the meta controller) is decided by its first segment, with `ghost.mirror` an exception matched on its last; `ghost.prefix`'s docstring says the opposite of `PATCH_GROUPS` about where an extra hands node's params live.
-- **The proper fix:** a param's id is its node's id followed by its key, so ownership is read off the id and no table is needed; which part a node belongs to is a property of the node.
-- **Cost while it stays:** the shape's and the pattern's side panels and node mode miss their own params, and each table must be kept in step by hand (a test holds two of them equal).
-
-### world-overloaded-words
-
-- **Where:** throughout `hyperspace/`; the main sites are named below
-- **What it does now:** several words name several unrelated things, so a reader cannot tell from a name which is meant. **scene**: the render scene node; the catalog's compound shapes (`geometry.scene`, `shapeframe.Scene`, the "Scenes" menu family); an output's picture mute (`Switches.scene`, `output.<n>.scene`); the shape's draw (`Renderer.draw_scene`, "the scene pass"); the `backdrop.scene` port, which takes any picture; and choice values (`HANDS_IN`, `HISTORY_OF`, `HANDMASK_EYES`). **shape**: a catalog index (`view.shape`), a catalog record (`geometry.Shape`), the render node (`graph.Shape`), the world object, a MIDI desk's controls (`desk_shape.Shape`), the grip's inertia factor (`grip.shape`, `Joint.shape`, `shape_clutch`) and a document's form (`patches.*_SHAPE`). **view**: the deck state (`ViewState`), an output window (`outputs.View`), the shape's drawn angles (`view_angles`, `shape_view`). **eye**: a scene's camera, the hands' calibration eye ("reference eye"), a hand mask's choice. **instances**: copies of the shape (`view.instances`), node instances (`instance_id`), GPU instance rows. **geometry**: a port type, the `scene.geometry` port (which takes many), a hands layer's and a readout's hands input, and the catalog module. **world**: model space in `geometry.world_points` and `shape_world`, the world of `world.py`, and the `world.*` meta group holding one trigger. **hands**: the hands node (whose params are `ghost.*`), the Leap tracker's settings (`hands.*`), an old id for the hands layer, and the world's palm puppets; every hands node draws the one tracker, so a second hands node is another look of the same hands, not another pair. **legacy**: `PosedShape.legacy`, which is the normal draw path. **orbit**: the shape's turn (`ui_camera.ORBIT`, the gamepad), a scene camera's real orbit, and copy and media motions. **readout** and **guide**: one thing (`hands.guide`, `Readout`, `Output`'s `readout` input). **layer**, **frame** and **preset** likewise each name three or more things.
-- **The proper fix (the owner's direction):** one meaning per word across the code, the ids, the UI and the docs, applied by the migration. For "scene": the render scene keeps the word; the catalog's are compound shapes; an output's picture mute is `picture`; `Renderer.draw_scene` is `draw_shape`; the backdrop is retired, since a composite does everything it does once a composite has an opacity for its `under` input; the hands input's and the hand mask's "scene" choice names a camera; `HISTORY_OF` goes.
-- **Cost while it stays:** names mislead readers and agents, and a rename of one meaning risks hitting another.
-
-### world-stale-statements
-
-- **Where:** `hyperspace/params.py` (the `camera.pan` comment citing `params.pan_world`, which does not exist; the `camera` group comment's "one orbit camera"); `hyperspace/graph.py`, `graphview.py`, `patches.py`, `geometry.py`, `render.py` (module and function docstrings saying "the one shared camera" or "the one camera"); `hyperspace/ghost.py:shared_camera` (no caller), `camera` (only a test calls it), `HandPose.rots` (stored, never read); `hyperspace/patches.py` ("`scene.2` is no node", where scenes are numbered; "hands 1", where a save renumbers hands from 2); `hyperspace/world.py` (the module docstring calls the hands drawn world objects); `tests/fixtures/desk-templates/desk/fixture-shape.json` and `tests/fixtures/modifiers/desk/mod-rig.json` (`hyperspace.desk/1`, which nothing reads)
-- **What it does now:** these say things the code no longer does, or keep code and data nothing uses.
-- **The proper fix:** each is deleted or rewritten as the world model lands over it; the dead code and fixtures go now or with it.
-- **Cost while it stays:** a reader trusts a comment that is wrong; dead code looks load-bearing.
-
-### runtime-migrations-outside-the-tool
-
-- **Where:** `hyperspace/routing.py` (`Bindings.load`, `from_json` with `/1`–`/3` and no schema, `Binding.from_midi_v1`, `LEGACY_MIDI_FILE`, `Carried`, `legacy6_routes`, `migrate_v1`, `old_words`, `OVERLAY_ALIASES`, `migrate_scales`, `_drop_latches`, `remap_factory` with `OLD_DIAL`, `THEME_TO_BANK`, `APC_REMAP`, `BANK_REMAP`, `RETIRED_ROWS`, `RETIRED_KEY_ROWS`, `GONE_TARGETS`, `backup`, `announce`); `hyperspace/loadable.py:LoadedPatch.load_doc` (`migrate_scales` on every load, the retired module labels); `hyperspace/params.py` (`retaper_depths` at load, the `view.bmp_alpha` alias); `hyperspace/overlay.py` (the `overlay.*` alias params); `hyperspace/config.py` (`[overlay]` read as `[output]`, `_translate` of old device tables); `hyperspace/hands/core.py` (`hands.json` `/1` and `/2`); `hyperspace/surfaces.py` (`surfaces/1` and `/2`); `hyperspace/library.py` (the `presets/` and `projects/` folders still read and written, `last_show`, `LEGACY_DIRS`, `strays`, `RETIRED_MODULES`, `Install._take` dropping `render:camera`, `without_unsaved`, `_held_back`, `mirrors_apart`, the `.bak-v2-*` backups, the first-run copy of `config.toml` and `midi_map.json`); the retired analyzer ids in what is stored outside a patch (a `bindings.json` row on `scene.select`, which is `band.preset` with its value mapped by the preset's name to its place in the library's band list, or on `scene.reset_all`, which is `band.reload`; also `install-tuning-old-ids` and `legacy-ghost-n-mirror-id`
-- **What it does now:** loadable patches, patches and installs of an older schema are refused and lifted by `tools/migrate_library.py`, but everything else that is stored still migrates itself in the app: `bindings.json` is migrated and rewritten at every launch, `config.toml`, `hands.json` and `surfaces.json` are read in old forms, the library still reads its old folders, and some old ids are aliases or content rules on the live load path. The tool covers loadables, patches, module presets and shows, and not `bindings.json`, `config.toml`, `devices.json`, `displays.json`, `hands.json`, `last_show`, the repository's `loadable/` folder or the test fixtures.
-- **The proper fix:** one migration tool covers every stored surface that names an id, a node or a kind (the loadable patch's values, pose, fractal, dive, units, graph, routes, desk, macros, modifiers, layout, groups, node mode and bus; patches and module presets, including their folder names; installs; `bindings.json`; `config.toml`'s `send`; `devices.json`; `displays.json`; the factory tables in code that stored rows are compared against), and the app reads only the current form of each, refusing anything else in words. Enum values saved as indices (`view.shape`, the copy layouts) are mapped by meaning, not just their ids renamed. The world model's migration is the first that has to cover all of them.
-- **Cost while it stays:** the app carries the history of every format it has had, and each change of an id has to be taught to several load paths, not one tool.
+- **Where:** the stored ids and the wide code-only names below
+- **What it does now:** the code-only meanings each have their own name (DECISIONS, "One meaning per word in code"). These still carry two: **shape**: the grip's inertia factor (`grip.shape`, `grip.shape_clutch`, `GripState.shape`, `Joint.shape`, `world.shaped_inertia`), and a generic desk's file of heard controls (`desk_heard.FILE`, `desk-shapes.json`, schema `desk-shapes/1`). **hands**: the hands node `hands.<n>` and the Leap tracker's settings (`hands.<setting>`, group `hands`) share the head. **geometry**: a port type, the scene's `geometry` port (which takes many), and `geometry.py`, which holds the catalog and the projection both. **eye**: the hands' reference eye and the camera's `geometry.eye_matrix` / `EYE_*`. **instances**: the instancing node's kind (`instances.<n>`) beside a numbered node's `"instance"` key in a graph entry. **layer**: the hands' layer node, a routing table's layer (`"global"` / `"preset"`), a compound form's `Layer`s and a saved spin's `layers`, `dream.layer`. **frame**: a time step, the graph section (`"frame": "wired"`), `graph.Frame` (one evaluation), a media frame. **preset**: module presets (`hyperspace.preset`, `presets/`), the bank's `preset.*` params, the routing layer `"preset"`. **view**: `graphview.View` (the canvas's) and `skeleton.View` (a depth camera's intrinsics) beside `ViewState`. **orbit**: the catalog's "Orbit" form (a great circle) beside the camera's orbit.
+- **The proper fix:** one name each, a stored one through one migration step: `grip.heft` / `grip.heft_clutch` (loadable values and references, patches, `bindings.json`, device sends, the `grip` group's presets); `tracker.<setting>` for the tracker's settings (`bindings.json`, `bindings.default.json`, installs, learn tables); `desk-controls.json` moved by the machine step; `geometry.py` split into the catalog and the projection; the camera's constants and matrix as `CAMERA_*` / `camera_matrix`; the routing layers as `"shared"` / `"patch"`; the bank's params as `bank.*`; the compound form's parts as `parts`; the graph section's key and `graph.Frame` under words that do not say frame.
+- **Cost while it stays:** a reader meets one word for two things at these sites, and a rename of one meaning risks hitting the other. Each stored one moves a schema of every library file or machine table it touches, for no change in behaviour.
 
 ### lfo-trigger-id
 
@@ -350,3 +286,24 @@ fix deletes the entry and its pointers.
 - **What it does now:** the kind tag is drawn straight onto the draw list in `ui.py` — a rounded rect, an outline, a Lucide icon and the micro face — because dkit has no Badge. The controllers' chip beside it is the kit's Button chrome at a height the kit's size table does not hold, a text line tall, and it carries no chevron to say it opens a menu.
 - **The proper fix:** a measured Badge in dkit (`comp_badge.py`, its variants and sizes from the kit's tokens) that `ui.tag` calls; a text-line Button size in `comp_button`'s table, with a trailing chevron slot, that the chip takes instead of its own padding.
 - **Cost while it stays:** a change to the kit's radii, borders or type does not reach the tag; the next badge anywhere in the panel is drawn by hand a second time or borrows this one's constants.
+
+### seq-length-normalized-rows
+
+- **Where:** `hyperspace/sequencer.py:register` (`seq.length`, 1–`STEPS`), read by `hyperspace/routing.py` desk set rows and macro destinations through `set_norm`
+- **What it does now:** `seq.length` spans 1–16. A desk set row or a macro endpoint on it stores a fraction of that range, so one saved while the range was 1–8 now picks a different length (3/7 picked four steps, and now picks seven). A patch's own `seq.length` value is in steps and loads unchanged. No factory row or library patch targets it.
+- **The proper fix:** a bindings schema bump whose lift tool rewrites every stored normalized value on `seq.length` through the old step count into the new range, with a test that loads an old table and fires the row.
+- **Cost while it stays:** a user's own desk button or macro on the length plays a longer pattern than it did, until it is re-set.
+
+### band-rig-one-shape
+
+- **Where:** `hyperspace/bandrig.py` (`ROUTES`, `look_doc`), `tools/band_rig.py`
+- **What it does now:** the band rig's players are voices on the one shape a frame may hold (`world-shape-is-a-singleton`): drums drive its scale, position, speed, faces and tilt, the bass the W turns, the guitar the 3D turns, the vocals the phases, the backing track the copies. Each analyzer keeps the default six bands and every route picks its lane by what that band hears; the group cannot carry an analyzer's band layout or strips (`band.<id>.*` are the show's), so a mic is not tuned to its instrument.
+- **The proper fix:** after several shapes land, one shape per player, each its own state and pose, the rows retargeted from `shape.1.*` to `shape.<n>.*`; an analyzer device's band layout and strips carried by the group that brings it, so a kick's bands sit on the kick.
+- **Cost while it stays:** the players share one body, so a hit from one reads on all of it; a kick's fast lane is the default bass band at 98 Hz, not a band tuned to the drum, and a sustained player's lanes are as slow as the default strips make them.
+
+### palette-hue-rows-stay-sliders
+
+- **Where:** `hyperspace/ui_fx.py:strip` (the packed `_hue/_sat/_val` and `_from/_to/_turn` rows), `hyperspace/shaders/fx/palette.glsl`
+- **What it does now:** the Palette's wrapping params (`hue_turn`, `a1_hue` … `a4_hue`) are drawn by its colour views, and in its plain-slider view as sliders in packed rows beside their saturation, value or slice ends; none carries the `knob` flag.
+- **The proper fix:** a packed row that can hold a knob among its sliders (a hue knob beside its sat and val sliders, the slice's turn as a knob after from → to), then the flag on those params.
+- **Cost while it stays:** the Palette's hue params slide while every other wrapping hue or angle in the strips turns.

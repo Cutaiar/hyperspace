@@ -1,7 +1,7 @@
 {
- "schema": "hyperspace.patch/4",
+ "schema": "hyperspace.patch/16",
  "name": "acid wash",
- "note": "acid \u2192 wobble through a delay; K1 the speed, the right hand the amount",
+ "note": "acid → wobble through a delay; K1 the speed, the right hand the amount",
  "nodes": [
   {
    "kind": "effect",
@@ -17,19 +17,19 @@
  ],
  "wires": [
   {
-   "from": "acid",
-   "to": "wobble.image"
+   "from": "acid.1.slot.1",
+   "to": "wobble.1.slot.1.image"
   },
   {
-   "from": "wobble",
-   "to": "delay.image"
+   "from": "wobble.1.slot.1",
+   "to": "delay.1.image"
   }
  ],
  "values": {
-  "fx.acid.on": true,
-  "fx.acid.speed": 0.4,
-  "fx.wobble.on": true,
-  "fx.wobble.amount": 0.3
+  "acid.1.on": true,
+  "acid.1.speed": 0.4,
+  "wobble.1.on": true,
+  "wobble.1.amount": 0.3
  },
  "modifiers": [
   {
@@ -44,22 +44,22 @@
  "routes": [
   {
    "source": "mod:1",
-   "target": "fx.wobble.amount",
+   "target": "wobble.1.amount",
    "op": "push",
    "value": 0.30000000000000004
   },
   {
-   "source": "lane:0",
-   "target": "fx.acid.speed",
+   "source": "lane@analyzer:0",
+   "target": "acid.1.speed",
    "op": "push",
    "value": 0.11609640474489424,
-   "scale": "master.gain"
+   "scale": "band.analyzer.gain"
   }
  ],
  "desk": [
   {
    "source": "cc:0:48",
-   "target": "fx.acid.speed",
+   "target": "acid.1.speed",
    "op": "abs",
    "feedback": "ring"
   }
@@ -71,26 +71,26 @@
   {
    "id": "in",
    "type": "image",
-   "to": "acid.image",
+   "to": "acid.1.slot.1.image",
    "was": "scene"
   },
   {
    "id": "out",
    "type": "image",
-   "from": "delay",
+   "from": "delay.1",
    "was": "output.all.image"
   }
  ],
  "layout": {
-  "render:acid": [
+  "render:acid.1": [
    0,
    0
   ],
-  "render:wobble": [
+  "render:wobble.1": [
    260,
    0
   ],
-  "render:delay": [
+  "render:delay.1": [
    520,
    0
   ],

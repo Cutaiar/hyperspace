@@ -82,7 +82,7 @@ def test_removing_lfo_2_leaves_lfo_3_on_lfo_2():
     assert "lfo.2.depth" not in reg and "lfo.3.depth" in reg
     reg["lfo.3.depth"].set(0.4)
     assert three.depth == 0.4                   # the knob is still LFO 3's
-    router = Router(reg, Bindings([Binding("lfo:2", "view.bright", "push", 1.0)]))
+    router = Router(reg, Bindings([Binding("lfo:2", "shape.1.bright", "push", 1.0)]))
     router.use_lfos(lfos, c)
     nodes = router.modgraph.nodes
     assert "lfo:2" in nodes and "lfo:1" not in nodes and nodes["lfo:2"].kind == "lfo"
@@ -102,16 +102,16 @@ def test_a_gap_publishes_nan_and_an_empty_label():
 def _lfo_case():
     """(reg, step, bank, removed id, dead target, live target, labels, next id)."""
     reg, c, lfos = rig()
-    reg.continuous("view.bright", "bright", lambda: 0.0, lambda v: None)
-    table = Bindings([Binding("lfo:1", "view.bright", "push", 1.0),
+    reg.continuous("shape.1.bright", "bright", lambda: 0.0, lambda v: None)
+    table = Bindings([Binding("lfo:1", "shape.1.bright", "push", 1.0),
                       Binding("lfo:2", "lfo.4.depth", "push", 1.0)])
     router = Router(reg, table)
     router.use_lfos(lfos, c)
     lfos.voice(3).shape = SHAPES.index("square")
     return SimpleNamespace(
-        reg=reg, router=router, bank=lfos, scheme="lfo", gone=2, dead="view.bright",
+        reg=reg, router=router, bank=lfos, scheme="lfo", gone=2, dead="shape.1.bright",
         live="lfo.4.depth", labels=["LFO 1", "", "LFO 3", "LFO 4"], next_id=5,
-        step=lambda t: (router.modulate(None, 1 / 60, now=t), reg.apply()))
+        step=lambda t: (router.modulate(1 / 60, now=t), reg.apply()))
 
 
 def _env_case():

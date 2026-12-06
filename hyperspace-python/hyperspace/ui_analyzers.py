@@ -1,18 +1,23 @@
-"""An analyzer device's body in GRAPH's side pane: what it listens to, a meter
-per band, its master knobs, adding and removing a band, and the selected band's
-strip.
+"""An analyzer device's body in GRAPH's side pane — the one place an analyzer
+is opened and edited, by clicking its node: what it listens to, whether it is
+the one a desk controls, its band preset, a meter per band, its master knobs,
+the spectrogram with its bands over it, adding and removing a band, and the
+selected band's strip.
 
 The analysis is the engine's (`audio.Listener`, `AudioEngine.analyzer`); every
 control here is its shared meta param (`band.<id>.*`, `params.build_meta`), drawn
 as the side pane draws any param (`ui_graph._param_row`), so a knob's edit is
-undoable and saved with the show as the main analyzer's are. Adding a band appends
-it to the layout through `band.<id>.layout`, so no band's number moves; removing one
-is the analyzer's own (`Analyzer.remove_band`), and the bands above it are
-renumbered. Every edit here is on the analyzer's own undo stack (`undo.install_device`,
-`deck.DeviceStacks`), ⌘Z over the pane reaching it; adding or removing a band is a
-step there that holds the layout.
+undoable and saved with the show. Adding a band appends it to the layout through
+`band.<id>.layout`, so no band's number moves; removing one is the analyzer's own
+(`Analyzer.remove_band`), and the bands above it are renumbered. Every edit here is
+on the analyzer's own undo stack (`undo.install_device`, `deck.DeviceStacks`), ⌘Z
+over the pane reaching it; adding or removing a band, or opening a preset, is a step
+there that holds the layout. A band preset is the library's (`patches/band/`) and
+lands on whichever analyzer opens it (`control.Control.load_preset`).
 
-Pure draw over the panel: no state but which band's strip is open, per analyzer.
+The spectrogram is `ui_spectrogram`'s; its history is kept only while this pane
+draws it (`release`, from `ui_pane.left`). Pure draw over the panel: which band's strip is open, per analyzer, is the
+panel's `Control`'s (`Control.sel`), so a desk's band buttons and this pane agree.
 """
 
 from __future__ import annotations
@@ -21,7 +26,7 @@ import json
 
 from imgui_bundle import imgui
 
-from . import ui, undo
+from . import tapers, ui, ui_fields, ui_fx, ui_spectrogram, undo
 from .analyzer import N_MAX
 from .bands import CEIL
 
@@ -29,8 +34,18 @@ GROUP = "analyzer"      # the analyzer devices' param group (`params.build_meta`
 STRIP_KEYS = ("f", "q", "curve", "fn", "norm", "trim", "pre", "post", "atk", "dec", "thr",
               "exp", "trn")
 MASTER_KEYS = ("gain", "dyn", "trim")
+# the words under a knob's label: short, since a knob field's room is narrow
+MASTER_WORDS = {"gain": "drive", "dyn": "dynamics", "trim": "trim"}
+STRIP_WORDS = {k.key: k.label.lower() for k in tapers.KNOBS}
 WAITING = "waiting for {source}: its lanes rest"
 NO_ENGINE = "no audio engine"
+# said on the analyzer with the lowest id: the one the desk's analyzer controls
+# (``band.ctl.*``, ``band.sel.*``) and the renderer's levels (`u_levels`) reach
+CONTROLS = "controls: this one"
+CONTROLS_TIP = ("The desk's analyzer controls (the APC40's shift faders, the band buttons, the "
+                "analyzer patches) and the patterns that draw the bands follow the analyzer "
+                "with the lowest id: this one.")
+NO_PRESET = "no patch"
 
 
 def listener_of(panel, device):
@@ -45,19 +60,27 @@ def is_analyzer_node(n) -> bool:
     return n.kind == "device" and getattr(n.ref, "kind", "") == "analyzer"
 
 
-def _state(panel) -> dict:
-    st = getattr(panel, "_analyzers_state", None)
-    if st is None:
-        st = panel._analyzers_state = {"sel": {}}
-    return st
+def _sel(panel) -> dict:
+    """Each analyzer's open band: the panel's `Control`'s, else the pane's own."""
+    control = getattr(panel, "control", None)
+    if control is not None and isinstance(getattr(control, "sel", None), dict):
+        return control.sel
+    st = panel.__dict__.setdefault("_analyzers_state", {"sel": {}})
+    return st["sel"]
 
 
 def selected(panel, ident: str, n: int) -> int:
     """The band whose strip is open on analyzer `ident` (kept inside its `n` bands)."""
-    sel = _state(panel)["sel"]
+    sel = _sel(panel)
     k = min(max(int(sel.get(ident, 0)), 0), max(n - 1, 0))
     sel[ident] = k
     return k
+
+
+def controls_this(panel, lst) -> bool:
+    """Is `lst` the analyzer a desk controls (`AudioEngine.controls`)?"""
+    find = getattr(getattr(panel, "audio", None), "controls", None)
+    return find is not None and find() is lst
 
 
 def taps_words(lst) -> str:
@@ -74,7 +97,7 @@ def add_band(panel, lst) -> bool:
     layout = lst.chain.layout()
     layout["bands"].append({"f": lst.chain._widest_gap(), "q": 1.0, "curve": "rect"})
     panel.reg[f"band.{lst.id}.layout"].set(json.dumps(layout, sort_keys=True))
-    _state(panel)["sel"][lst.id] = lst.chain.n - 1
+    _sel(panel)[lst.id] = lst.chain.n - 1
     return True
 
 
@@ -89,6 +112,37 @@ def remove_band(panel, lst, i: int) -> bool:
     return True
 
 
+def release(panel) -> None:
+    """A frame's draw begins: an analyzer whose pane did not draw its spectrogram in the
+    last frame stops keeping its history (`ui_spectrogram.release`)."""
+    ui_spectrogram.release(panel, listed(panel))
+
+
+def listed(panel) -> list:
+    """Every analyzer device's analysis this environment lists, in listed order."""
+    find = getattr(getattr(panel, "audio", None), "listed", None)
+    return list(find()) if find is not None else []
+
+
+def _picker(panel, lst) -> None:
+    """Which analyzer this is, among all of them: a combo of their names with ‹ › beside it,
+    each selecting that analyzer's node. Nothing to pick among when it is the only one."""
+    every = listed(panel)
+    if len(every) < 2:
+        return
+    here = next((i for i, x in enumerate(every) if x.id == lst.id), 0)
+    imgui.set_next_item_width(-ui.button_w("‹") - ui.button_w("›") - 16)
+    changed, pick = imgui.combo("##analyzer", here, [x.label for x in every])
+    imgui.same_line()
+    if ui.button("‹"):
+        pick, changed = (here - 1) % len(every), True
+    imgui.same_line()
+    if ui.button("›"):
+        pick, changed = (here + 1) % len(every), True
+    if changed and pick != here:
+        panel.select_graph_node(f"device:{every[pick].id}")
+
+
 def body(panel, device) -> None:
     """The side pane's view of analyzer device `device`."""
     lst = listener_of(panel, device)
@@ -98,25 +152,28 @@ def body(panel, device) -> None:
         imgui.text_disabled(NO_ENGINE if getattr(panel, "audio", None) is None
                             else device.status)
         return
-    from . import ui_graph
+    _picker(panel, lst)
     imgui.text_disabled(ui.fit_text(f"listens to {taps_words(lst)}",
                                     imgui.get_content_region_avail().x))
+    if controls_this(panel, lst):
+        imgui.text_colored(ui.DIM, CONTROLS)
+        if imgui.is_item_hovered():
+            ui.tooltip(CONTROLS_TIP)
     if not lst.live:
         imgui.text_colored(ui.FAINT, WAITING.format(source=lst.source))
+    _presets(panel, lst)
     _meters(panel, lst)
     imgui.separator()
-    for key in MASTER_KEYS:
-        pid = f"band.{lst.id}.{key}"
-        if pid in panel.reg:
-            ui_graph._param_row(panel, pid)
+    _rows(panel, f"band.{lst.id}", MASTER_KEYS, MASTER_WORDS)
     imgui.separator()
     n = lst.chain.n
     k = selected(panel, lst.id, n)
+    ui_spectrogram.draw(panel, lst, k, lambda i: _sel(panel).__setitem__(lst.id, i))
     names = lst.chain.band_names
     imgui.set_next_item_width(-ui.button_w("+") - ui.button_w("−") - 16)
     changed, pick = imgui.combo("##band", k, names)
     if changed:
-        _state(panel)["sel"][lst.id] = pick
+        _sel(panel)[lst.id] = pick
         k = pick
     imgui.same_line()
     if ui.button("+") and add_band(panel, lst):
@@ -124,14 +181,77 @@ def body(panel, device) -> None:
     imgui.same_line()
     if ui.button("−") and remove_band(panel, lst, k):
         return
-    for key in STRIP_KEYS:
-        pid = f"band.{lst.id}.{k}.{key}"
-        if pid in panel.reg:
-            ui_graph._param_row(panel, pid)
+    _rows(panel, f"band.{lst.id}.{k}", STRIP_KEYS, STRIP_WORDS)
+
+
+def _rows(panel, pre: str, keys, words: dict) -> None:
+    """Params `<pre>.<key>` for `keys`, each a side-pane row, except that a
+    run of knob params (`Param.widget`) is one form of knob fields, as many to
+    a row as the pane's width holds (`ui_fx.knob_rows`)."""
+    from . import ui_graph
+    shown = [(k, [k]) for k in keys if f"{pre}.{k}" in panel.reg]
+    shown = ui_fx.knob_runs(shown, lambda k: ui_fields.is_knob(panel, f"{pre}.{k}"))
+    for label, ks in shown:
+        if label == ui_fx.KNOBS:
+            ui_fx.knob_rows(panel, pre, ks, words)
+        else:
+            ui_graph._param_row(panel, f"{pre}.{ks[0]}")
+
+
+def _presets(panel, lst) -> None:
+    """The analyzer's band preset: a combo of the library's presets (a pick
+    opens it on this analyzer), reload, and save over it or as a new one."""
+    control, lib = getattr(panel, "control", None), getattr(panel, "library", None)
+    if control is None or lib is None or not hasattr(control, "load_preset"):
+        return
+    from . import ui_loadable
+    key = f"band.{lst.id}"
+    if ui_loadable._name_field(panel, key, lambda n: _save(panel, control, lst, n),
+                               hint="patch name"):
+        return
+    names = control.preset_names()
+    cur = control.current.get(lst.id)
+    words = ["reload", "save", "as"]
+    imgui.set_next_item_width(-(sum(ui.chip_w(w) for w in words)
+                                + 3 * imgui.get_style().item_spacing.x))
+    shown = (cur + (" ●" if control.moved(lst.id) else "")) if cur else NO_PRESET
+    if imgui.begin_combo(f"##preset.{lst.id}", shown):
+        for name in names:
+            if imgui.selectable(f"{name}##{lst.id}", name == cur)[0]:
+                control.load_preset(name, lst.id)
+        imgui.end_combo()
+    imgui.same_line()
+    if ui.chip(f"reload##{lst.id}") and cur:
+        control.reload_preset(lst.id)
+    imgui.same_line()
+    if ui.chip(f"save##{lst.id}"):
+        if cur:
+            _save(panel, control, lst, cur)
+        else:
+            ui_loadable._begin_naming(panel, key, "")
+    imgui.same_line()
+    if ui.chip(f"as##{lst.id}"):
+        ui_loadable._begin_naming(panel, key, cur or "")
+
+
+def _save(panel, control, lst, name: str) -> bool:
+    """Write band preset `name` from analyzer `lst`; a refusal is the library's to say."""
+    from .library import LibraryError
+    try:
+        control.save_preset(name, lst.id)
+    except LibraryError as e:
+        panel.library.say(warning=str(e))
+        return False
+    return True
 
 
 def _meters(panel, lst) -> None:
-    """One bar per band: the lane as a route reads it (out / CEIL)."""
+    """The panel's meters for the analyzer (`Panel.meters`), else one bar per
+    band: the lane as a route reads it (out / CEIL)."""
+    draw = getattr(panel, "meters", None)
+    if draw is not None:
+        draw(imgui.get_io().delta_time, lst)
+        return
     lanes = lst.chain.lanes
     w = imgui.get_content_region_avail().x
     for name, v in zip(lst.chain.band_names, lanes):

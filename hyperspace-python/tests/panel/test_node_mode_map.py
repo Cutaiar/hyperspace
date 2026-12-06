@@ -76,7 +76,7 @@ def panel_rig(shell_rig):
 def the_params_fill_the_freedoms_in_order():
     got = fill(["a", "b"], [("axis:LX",), ("axis:LY",), ("axis:RX",)])
     assert got.slots == (Slot(("axis:LX",), "a"), Slot(("axis:LY",), "b"))
-    assert not got.over and not got.kept and got.too_many("render:acid") is None
+    assert not got.over and not got.kept and got.too_many("render:acid.1") is None
 
 
 def a_desk_fills_continuous_params_then_dropdowns_and_a_pad_only_continuous(app):
@@ -184,7 +184,7 @@ def when_the_pairs_hold_continuous_params_the_dropdowns_go_to_the_stick_clicks(t
 def a_node_of_only_dropdowns_lets_a_desk_and_a_pad_in(app):
     """A pad fills a dropdown on a button, not on its sticks."""
     reg = app.reg
-    ids = ["view.shape", "view.inst_layout"]
+    ids = ["shape.1.form", "shape.1.face_map"]
     assert nodemode.enter_refusal(reg, "render:view", ids) is None
     assert nodemode.enter_refusal(reg, "render:view", ids, routed=True) is None
     assert nodemode.fillable(reg, ids, routed=True) == []
@@ -193,13 +193,13 @@ def a_node_of_only_dropdowns_lets_a_desk_and_a_pad_in(app):
 
 def a_dropdown_with_one_choice_or_a_list_asked_each_time_is_not_filled(app):
     reg = app.reg
-    shape = reg["view.shape"]
-    assert nodemode.fillable(reg, ["view.shape"]) == ["view.shape"]
-    assert nodemode.fillable(reg, ["view.shape"], routed=True) == []
+    shape = reg["shape.1.form"]
+    assert nodemode.fillable(reg, ["shape.1.form"]) == ["shape.1.form"]
+    assert nodemode.fillable(reg, ["shape.1.form"], routed=True) == []
     one = Param("t.one", "one", nodemode.Kind.ENUM, choices=["only"])
     asked = Param("t.asked", "asked", nodemode.Kind.ENUM, choices=lambda: ["a", "b"])
-    fake = {"t.one": one, "t.asked": asked, "view.shape": shape}
-    assert nodemode.fillable(fake, ["t.one", "t.asked", "view.shape"]) == ["view.shape"]
+    fake = {"t.one": one, "t.asked": asked, "shape.1.form": shape}
+    assert nodemode.fillable(fake, ["t.one", "t.asked", "shape.1.form"]) == ["shape.1.form"]
 
 
 @pytest.mark.parametrize("case", [
@@ -427,7 +427,7 @@ def a_control_a_gate_or_a_modifier_reads_is_no_freedom(pad_rig):
     """Moving it would also open the gate or drive the modifier."""
     t, reg = pad_rig.one.table, pad_rig.one.reg
     aim = params_for(pad_rig.one, 1)[0]
-    t.set_routes([*t.routes(), Binding("lane:0", aim, "push", 0.5, when="axis:RT")])
+    t.set_routes([*t.routes(), Binding("lane@analyzer:0", aim, "push", 0.5, when="axis:RT")])
     t.add_modifier("smooth", ["axis:LX"], reg)
     t.add_modifier("smooth", ["axis@p2:RY"], reg)       # another pad's: holds nothing of this one
     point(pad_rig, *params_for(pad_rig.one, skip=(aim,)))
@@ -451,7 +451,7 @@ def no_dropdown_takes_a_button_a_row_reads_or_guide(pad_rig):
 def a_gate_edited_in_place_moves_the_fill(pad_rig):
     t = pad_rig.one.table
     aim = params_for(pad_rig.one, 1)[0]
-    gated = Binding("lane:0", aim, "push", 0.5)
+    gated = Binding("lane@analyzer:0", aim, "push", 0.5)
     t.set_routes([*t.routes(), gated])
     point(pad_rig, *params_for(pad_rig.one, skip=(aim,)))
     assert rows(pad_rig)[0].source == "axis:LX"
@@ -482,9 +482,9 @@ def test_gates_modifiers_and_dropdown_buttons_avoid_what_rows_read(request, case
 
 def a_meta_param_is_never_filled(app):
     reg = app.reg
-    assert routing.meta_refusal("master.gain") is not None
-    assert "master.gain" not in nodemode.fillable(reg, ["master.gain"])
-    assert nodemode.enter_refusal(reg, "render:out", ["master.gain"]) == (
+    assert routing.meta_refusal("band.analyzer.gain") is not None
+    assert "band.analyzer.gain" not in nodemode.fillable(reg, ["band.analyzer.gain"])
+    assert nodemode.enter_refusal(reg, "render:out", ["band.analyzer.gain"]) == (
         nodemode.ONLY_META.format(node="out"))
 
 
@@ -580,7 +580,7 @@ def what_does_not_fit_is_listed_and_not_paged(rig, monkeypatch):
 def a_node_that_does_not_fit_lists_what_is_over_and_does_not_page():
     got = fill(["a", "b", "c"], [("axis:LX",)])
     assert got.slots == (Slot(("axis:LX",), "a"),) and got.over == ("b", "c")
-    assert got.too_many("render:acid") == nodemode.TOO_MANY.format(node="acid", params="b, c")
+    assert got.too_many("render:acid.1") == nodemode.TOO_MANY.format(node="acid.1", params="b, c")
 
 
 def a_node_whose_continuous_params_fill_the_desk_leaves_its_dropdown_over(rig, monkeypatch):
@@ -647,14 +647,14 @@ def test_the_pane_lists_the_map_the_kept_and_the_over(request, case):
 def you_enter_with_a_node_selected_and_a_node_with_no_params_cannot(app):
     reg = app.reg
     assert nodemode.enter_refusal(reg, None, []) == nodemode.NO_NODE
-    assert nodemode.enter_refusal(reg, "render:acid", []) == nodemode.NO_PARAMS.format(node="acid")
+    assert nodemode.enter_refusal(reg, "render:acid.1", []) == nodemode.NO_PARAMS.format(node="acid.1")
     discrete = next(p.id for p in reg if p.kind is nodemode.Kind.TOGGLE
                     and routing.meta_refusal(p.id) is None)
-    mixed = ["master.gain", discrete]                       # not only the meta one's fault
-    assert nodemode.enter_refusal(reg, "render:acid", mixed) == (
-        nodemode.NO_FILLABLE.format(node="acid"))
+    mixed = ["band.analyzer.gain", discrete]                       # not only the meta one's fault
+    assert nodemode.enter_refusal(reg, "render:acid.1", mixed) == (
+        nodemode.NO_FILLABLE.format(node="acid.1"))
     pid = nodemode.fillable(reg, [p.id for p in reg])[0]
-    assert nodemode.enter_refusal(reg, "render:acid", [pid]) is None
+    assert nodemode.enter_refusal(reg, "render:acid.1", [pid]) is None
 
 
 def a_desk_of_no_known_shape_and_a_node_with_nothing_are_refused(rig):
@@ -687,7 +687,7 @@ def a_node_with_no_params_gets_no_point_row(panel_rig, monkeypatch):
     the refusal "has no params to point at" hides the row."""
     from hyperspace import nodemode
     nd = fake_nd(node="render:other")
-    nd.refusal = lambda *_a: nodemode.NO_PARAMS.format(node="acid")
+    nd.refusal = lambda *_a: nodemode.NO_PARAMS.format(node="acid.1")
     chips: list[str] = []
     block(panel_rig.panel, nd, monkeypatch, chips)
     assert chips == []
@@ -890,7 +890,7 @@ def test_the_menu_names_each_controller_under_point_here(panel_rig, monkeypatch)
         nd = fake_nd(**h)
         monkeypatch.setattr(ui_graph, "_node_desk", lambda _p, nd=nd: nd)
         m = ui_menu.Menu("t")
-        ui_graph.desk_rows(p, nd, "render:acid", m)
+        ui_graph.desk_rows(p, nd, "render:acid.1", m)
         assert m.rows[0].label == ui_graph.DESKS_HEAD
         assert m.labels() == want and m.row("apc40").checked is checked
     moved = m_tip(p, fake_nd(node="render:b", on_here=True))
@@ -899,16 +899,18 @@ def test_the_menu_names_each_controller_under_point_here(panel_rig, monkeypatch)
 
 def m_tip(panel, nd) -> str:
     m = ui_menu.Menu("t")
-    ui_graph.desk_rows(panel, nd, "render:acid", m)
+    ui_graph.desk_rows(panel, nd, "render:acid.1", m)
     return m.row("apc40").tip
 
 
-def the_eye_is_pointable_on_the_scene_as_it_was_on_the_camera_node(panel_rig):
-    """Node mode asks `param_ids`: the camera node's `eye.*` moved to the scene with
-    the node's removal, so a controller can still be pointed at the fov and the distance."""
-    ids = graphview.param_ids(panel_rig.reg, "render:scene")
-    assert {"eye.fov", "eye.distance"} <= set(ids)
-    assert not any(i.startswith("eye.") for i in graphview.param_ids(panel_rig.reg, "render:shape"))
+def the_cameras_knobs_are_pointable_on_its_node(panel_rig):
+    """Node mode asks `param_ids`: a camera's `camera.<n>.*` are its node's, read
+    off their ids, so a controller can be pointed at its fov and its orbit."""
+    from hyperspace import params
+    params.declare_nodes(panel_rig.reg, "camera", ["camera.1"])
+    ids = graphview.param_ids(panel_rig.reg, "render:camera.1")
+    assert {"camera.1.fov", "camera.1.distance", "camera.1.yaw"} <= set(ids)
+    assert not any(i.startswith("camera.") for i in graphview.param_ids(panel_rig.reg, "render:scene"))
     from hyperspace import nodemode
     assert nodemode.fillable(panel_rig.reg, ids)
 
@@ -920,7 +922,7 @@ def node_mode_on_an_effect_with_a_slot_lands_on_its_one_set_of_knobs(rig):
     node, spec = effect_with_slot(rig)
     assert rig.nd1.enter(rig.desk.role, node) is None
     rows = rig.nd1.rows()
-    assert rows and all(b.target.startswith("fx.acid") for b in rows)
+    assert rows and all(b.target.startswith("acid.1") for b in rows)
     view = graphview.build(rig.one.table, rig.one.reg, rig.one.router, rig.devs, None, spec)
     got = cables(view)
     assert len(got) == len(rows) and {view.owner(c.dst_port)[0].id for c in got} == {node}
@@ -928,8 +930,8 @@ def node_mode_on_an_effect_with_a_slot_lands_on_its_one_set_of_knobs(rig):
 
 
 @pytest.mark.parametrize("case", [
-    pytest.param(the_eye_is_pointable_on_the_scene_as_it_was_on_the_camera_node, id="the_eye_is_pointable_on_the_scene_as_it_was_on_the_camera_node"),
+    pytest.param(the_cameras_knobs_are_pointable_on_its_node, id="the_cameras_knobs_are_pointable_on_its_node"),
     pytest.param(node_mode_on_an_effect_with_a_slot_lands_on_its_one_set_of_knobs, id="node_mode_on_an_effect_with_a_slot_lands_on_its_one_set_of_knobs"),
 ])
-def test_the_eye_and_a_slot_effects_knobs_are_pointable_on_their_node(request, case):
+def test_a_camera_and_a_slot_effects_knobs_are_pointable_on_their_node(request, case):
     run_case(request, case)

@@ -12,9 +12,9 @@ from hyperspace import devices
 from hyperspace import graph as G
 from hyperspace import outputs as O
 from hyperspace.field import SHAPE_EXTENT
-from hyperspace.geometry import EYE_DISTANCE, EYE_FOV, eye_matrix, turn_matrix
+from hyperspace.geometry import eye_matrix, posed_model, turn_matrix
 
-from ._4 import cloud_draw, cloud_view, clouded, lit, project, registry
+from ._4 import CLOUD_COPIES, cloud_draw, cloud_view, clouded, copied_cloud, lit, project, registry
 
 S = O.Switches
 
@@ -30,15 +30,15 @@ def test_the_cloud_draws_its_points_where_the_shared_camera_puts_them(ctx, tmp_p
     vs = views(ctx, S())
     s = cloud_view()
     pic = cloud_draw(ctx, r, vs, s, reg)
-    assert "cloud" in r._graph.nodes
+    assert "cloud.1" in r._graph.nodes
     cloud = reg.clouds["cloud:scan"]
-    assert r.stats["clouds"] == {"cloud": cloud.n} and cloud.n >= 96
-    xy, cw = project(cloud.points, s.clouds["cloud"].scale)
+    assert r.stats["clouds"] == {"cloud.1": cloud.n} and cloud.n >= 96
+    xy, cw = project(cloud.points, s.nodes["cloud.1"].scale)
     assert (cw > 0).all()
     inside = (xy[:, 0] > 3) & (xy[:, 0] < W - 3) & (xy[:, 1] > 3) & (xy[:, 1] < H - 3)
     assert inside.sum() > 0.9 * cloud.n
     cols = np.rint(np.clip(cloud.colors, 0, 1) * 255).astype(int)
-    rad = s.clouds["cloud"].size
+    rad = s.nodes["cloud.1"].size
     checked = 0
     for k in np.flatnonzero(inside)[::7]:
         x, y = int(xy[k, 0]), int(xy[k, 1])
@@ -80,50 +80,57 @@ def test_the_cloud_draws_its_points_where_the_shared_camera_puts_them(ctx, tmp_p
 
 
 def test_the_cloud_is_copied_and_fitted_as_the_shape_is(ctx, tmp_path):
-    """`instances` copies of the cloud at the shape's lattice: two copies draw
-    the points twice, one copy at each row's centre and scale; 0 draws
-    nothing. Fit gives each copy room for the cloud's own reach (its turned
-    box), as it gives a shape room for any shape's: the fitted knot's every
-    point is on screen, with its dot, where the shape's extent would push
-    some off."""
+    """An instancing node's copies of the cloud (cloud 1 wired through it,
+    `copied_cloud`), at the shape's lattice: two copies draw the points
+    twice, one copy at each row's centre and scale, about the cloud's pose; 0
+    draws nothing. Fit gives each copy room for the cloud's own reach (its
+    turned box), as it gives a shape room for any shape's: the fitted knot's
+    every point is on screen, with its dot, where the shape's extent would
+    push some off."""
     reg = registry(tmp_path)
     r = clouded(ctx, reg)
+    copied_cloud(r)
     vs = views(ctx, S())
-    eye = eye_matrix(W, H, EYE_FOV, EYE_DISTANCE)
-    one = cloud_draw(ctx, r, vs, cloud_view({"size": 1.0}), reg)
-    assert r.stats["clouds"]["cloud"] == reg.clouds["cloud:scan"].n
-    two_s = cloud_view({"size": 1.0, "instances": 2, "scale": 0.1})
+    eye = eye_matrix(W, H)
+    one = cloud_draw(ctx, r, vs, cloud_view({"size": 1.0}, copies={}), reg)
+    assert r.stats["clouds"]["cloud.1"] == reg.clouds["cloud:scan"].n
+    two_s = cloud_view({"size": 1.0, "scale": 0.1}, copies={"count": 2})
     two = cloud_draw(ctx, r, vs, two_s, reg)
     n = reg.clouds["cloud:scan"].n
-    assert r.stats["clouds"]["cloud"] == 2 * n
-    rows = r._copies_of(two_s.clouds["cloud"], W, H, np.zeros((0, 3)), eye, 1.0)
+    assert r.stats["clouds"]["cloud.1"] == 2 * n
+    st = two_s.nodes["cloud.1"]
+    pose = posed_model(st.pose)
+    rows = r._copies_of(two_s.nodes[CLOUD_COPIES], W, H, np.zeros((0, 3)), eye, 1.0, pose, st)
     assert len(rows) == 2 and rows[0][0] != rows[1][0]
     drawn = lit(two)
-    for cx, cy, k, _ in rows:          # each copy's points about its own centre
-        q = (reg.clouds["cloud:scan"].points.astype(np.float64) * k
-             + np.array([cx, cy, 0.0]))
+    for cx, cy, k, _ in rows:          # each copy's points about its own centre, posed
+        q = (reg.clouds["cloud:scan"].points.astype(np.float64) * k * st.zoom
+             + np.array([cx * st.zoom, cy * st.zoom, 0.0]))
         xy, _ = project(q, 1.0)
         near = np.min(np.linalg.norm(xy[:, None] - 0.5 - drawn[None], axis=2), axis=1)
         assert np.percentile(near, 95) < 2.5
     assert not (one == two).all()
-    none = cloud_draw(ctx, r, vs, cloud_view({"instances": 0}), reg)
-    assert r.stats["clouds"]["cloud"] == 0 and not none[..., :3].any()
+    none = cloud_draw(ctx, r, vs, cloud_view(copies={"count": 0}), reg)
+    assert r.stats["clouds"]["cloud.1"] == 0 and not none[..., :3].any()
 
-    s = cloud_view({"size": 1.0, "inst_fit": True})
+    s = cloud_view({"size": 1.0}, copies={"fit": True})
     cloud_draw(ctx, r, vs, s, reg)
-    st = s.clouds["cloud"]
-    rows = r._copies_of(G._Sized(st, 0.0), W, H, np.zeros((0, 3)), eye, 1.0)
+    st, c = s.nodes["cloud.1"], s.nodes[CLOUD_COPIES]
+    pose = posed_model(st.pose)
+    rows = r._copies_of(c, W, H, np.zeros((0, 3)), eye, 1.0, pose, st, 0.0)
     pts = reg.clouds["cloud:scan"].points.astype(np.float64)
     box = np.array([[x, y, z] for x in (pts[:, 0].min(), pts[:, 0].max())
                     for y in (pts[:, 1].min(), pts[:, 1].max())
                     for z in (pts[:, 2].min(), pts[:, 2].max())])
-    sized = G._Sized(st, SHAPE_EXTENT * float(np.linalg.norm(box, axis=1).max()))
-    (cx, cy, k, _), = r._copies_of(sized, W, H, box, eye, 1.0)
+    extent = SHAPE_EXTENT * float(np.linalg.norm(box, axis=1).max())
+    (cx, cy, k, _), = r._copies_of(c, W, H, box, eye, 1.0, pose, st, extent)
+    # (about the cloud's pose: its scale on the row's centre and scale)
+    cx, cy, k = cx * st.zoom, cy * st.zoom, k * st.zoom
     xy, cw = project(pts * k + np.array([cx, cy, 0.0]), 1.0)
     assert (cw > 0).all()
     assert ((xy[:, 0] >= 0) & (xy[:, 0] < W) & (xy[:, 1] >= 0) & (xy[:, 1] < H)).all()
-    assert k < rows[0][2]                    # smaller than a shape-sized copy's
-    assert r.stats["clouds"]["cloud"] == reg.clouds["cloud:scan"].n
+    assert k < rows[0][2] * st.zoom          # smaller than a shape-sized copy's
+    assert r.stats["clouds"]["cloud.1"] == reg.clouds["cloud:scan"].n
 
 
 def test_a_missing_cloud_draws_nothing_raises_nothing_and_says_why(ctx, tmp_path):
@@ -132,18 +139,18 @@ def test_a_missing_cloud_draws_nothing_raises_nothing_and_says_why(ctx, tmp_path
     byte for byte; a registry with no cloud device adds no node; a source
     whose `clouds` raises draws nothing either. A cloud naming no device or
     one not listed says so."""
-    s = cloud_view(instances=1, shape=10)
+    s = cloud_view(shape={"form": 10}, drawn=True)
     want = cloud_draw(ctx, rig(ctx, effects=(), hands=False), views(ctx, S()), s)
     missing = registry(tmp_path, copy=False)
     r = clouded(ctx, missing)
     got = cloud_draw(ctx, r, views(ctx, S()), s, missing)
-    assert "cloud" in r._graph.nodes and r.stats["clouds"] == {"cloud": 0}
+    assert "cloud.1" in r._graph.nodes and r.stats["clouds"] == {"cloud.1": 0}
     assert "cloud_error" not in r.stats
     assert (got == want).all()
 
     r2 = clouded(ctx, devices.DeviceRegistry([], devices.Context(home=tmp_path)))
     got2 = cloud_draw(ctx, r2, views(ctx, S()), s)        # (a node whose device is not listed)
-    assert r2.stats["clouds"] == {"cloud": 0} and (got2 == want).all()
+    assert r2.stats["clouds"] == {"cloud.1": 0} and (got2 == want).all()
     r4 = rig(ctx, effects=(), hands=False)              # no cloud node: the devices add none
     r4.cloud_source = registry(tmp_path)
     got4 = cloud_draw(ctx, r4, views(ctx, S()), s, r4.cloud_source)

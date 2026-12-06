@@ -24,17 +24,17 @@ def rig(shell_rig):  # noqa: F811
 def test_sketches_another_sketch_class_made_are_dropped_not_read():
     # the canvas keeps a node's size and pin places on the panel, which outlives a
     # reload of ui_graph; a sketch from before one has the fields that Sketch had then
-    st = {"sketches": {"render:acid": ui_graph.Sketch(key=())}}
+    st = {"sketches": {"render:acid.1": ui_graph.Sketch(key=())}}
     ui_graph.own_sketches(st)
-    assert "render:acid" in st["sketches"]      # this module's own: kept
+    assert "render:acid.1" in st["sketches"]      # this module's own: kept
     ui_graph.own_sketches(st)
-    assert "render:acid" in st["sketches"]      # and kept again, frame after frame
+    assert "render:acid.1" in st["sketches"]      # and kept again, frame after frame
 
     @dataclasses.dataclass
     class Sketch:                               # what a reload leaves behind: no `head`
         key: tuple
 
-    st["sketches"]["render:acid"] = Sketch(key=())
+    st["sketches"]["render:acid.1"] = Sketch(key=())
     st["sketch_kind"] = Sketch
     ui_graph.own_sketches(st)
     assert st["sketches"] == {}
@@ -177,9 +177,8 @@ def test_the_head_and_its_notes_stay_inside_the_page_and_move_no_node(
             rects.clear()
             frame(r.panel, "graph")
         head = {k: v for k, v in rects.items()
-                if k.endswith(("##graph", "##graph.areas", "##graph.canvas", "##wants"))}
-        assert {"2 devices missing##wants", ui_graph.AREAS_LABEL, ui_graph.TIDY_CHIP,
-                } <= set(head)
+                if k.endswith(("##graph", "##graph.canvas", "##wants"))}
+        assert {"2 devices missing##wants", ui_graph.TIDY_CHIP} <= set(head)
         said = [k.split("##")[0] for k in head if k.endswith("##graph.canvas")]
         full = ui_graph.canvas_words(st)
         assert said in ([full], [f"canvas: {len(ui_graph.CANVAS_TOGGLES)} on"])
@@ -188,7 +187,7 @@ def test_the_head_and_its_notes_stay_inside_the_page_and_move_no_node(
             assert 0 <= x0 and x1 <= right, (k, x0, x1, right)
 
 
-def test_the_head_menus_toggle_and_jump_in_two_clicks(tmp_path, monkeypatch):
+def test_the_canvas_menu_toggles_in_two_clicks(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
@@ -202,12 +201,3 @@ def test_the_head_menus_toggle_and_jump_in_two_clicks(tmp_path, monkeypatch):
         assert st["cost"] is True
         d.run(d.key(imgui.Key.escape), d.wait(2))
         assert ui_graph.COST_LABEL not in d.rects
-
-        asked = []
-        monkeypatch.setattr(ui_graph, "frame_area",
-                            lambda st_, view, area: asked.append(area) or [])
-        d.run(d.click("graph.areas", frames=2), d.wait(2))
-        label = f"{graphview.TITLES[graphview.SCENE_AREA]}##area"
-        d.run(d.click(label, frames=2), d.wait(2))
-        assert asked == [graphview.SCENE_AREA]
-        assert label not in d.rects                              # and it shut

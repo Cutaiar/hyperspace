@@ -6,7 +6,9 @@ Top to bottom:
   seq   ◀ loadable patch ▶ …     the transport: run · span · restart, the beat
                          light and the playhead's step on one line; length,
                          swing and gate as three half faders on the next
-        the grid         five lanes × eight steps, the APC40's clip grid on
+        the grid         five lanes × the steps the span holds in the clock's
+                         meter (eight in 4/4, seven at 1 bar of 7/8; up to
+                         sixteen), the APC40's clip grid on
                          screen in its LED palette: a step on is green, on
                          in a muted lane red, a lit step under the playhead
                          yellow; the playhead's column is tinted and framed
@@ -68,6 +70,7 @@ from .view import RED as RED_RGB
 
 CELL = 48.0           # a step cell's height, and its width where the page has room
 GAP = 4.0             # between cells
+GAP_TIGHT = 1.0       # between columns, where the span's steps fit no other way
 HEAD_H = 18.0         # the step-number row over the grid
 LANE_W = 72.0         # the row-label column: lane · mute over the env picker
 SPAN_W = 96.0         # the span picker
@@ -157,17 +160,22 @@ def toggle_step(panel, seq, li: int, si: int) -> bool:
     """A click on lane `li`'s step `si` (both 0-based): the step's toggle
     param flips, so undo and a performer's ownership see an ordinary
     write. A column past `length` is inert: False, nothing written."""
-    if not 0 <= si < seq.length:
+    if not 0 <= si < seq.pattern(_clock(panel)):
         return False
     panel.reg[f"{SEQ_GROUP}.{li + 1}.{si + 1}"].toggle()
     return True
+
+
+def _clock(panel):
+    """The panel's clock, or None (a panel without one: the grid is in 4/4)."""
+    return getattr(panel, "clock", None)
 
 
 def cell_state(seq, li: int, si: int) -> tuple[str, bool]:
     """What the cell shows: (off | on | muted | play, under the playhead).
     `play` is a lit step the playhead is on — the yellow pad."""
     lane = seq.lanes[li]
-    head = seq.playhead is not None and si == seq.playhead and si < seq.length
+    head = seq.playhead is not None and si == seq.playhead
     if lane.steps[si] <= 0.0:
         return OFF_S, head
     if lane.mute:
@@ -218,8 +226,8 @@ def _transport(panel, seq) -> None:
     imgui.same_line()
     panel._button(f"{g}.trigger", "restart", small=True)
     clock = getattr(panel, "clock", None)
-    step = "stopped" if seq.playhead is None else f"step {seq.playhead + 1}/{seq.length}"
-    w = ui._micro_width(step) + (ui_tempo.beats_w() + 8 if clock else 0)
+    step = "stopped" if seq.playhead is None else f"step {seq.playhead + 1}/{seq.pattern(clock)}"
+    w = ui._micro_width(step) + (ui_tempo.beats_w(clock) + 8 if clock else 0)
     # flush right on the transport's line, or (the side pane) on a line of its own
     if ui.beside(w + 4):
         imgui.same_line(imgui.get_content_region_avail().x + imgui.get_cursor_pos_x() - w - 4)
@@ -248,45 +256,61 @@ def _transport(panel, seq) -> None:
 # ---- the grid ----
 
 def _grid(panel, seq, envs) -> None:
-    lanes, steps = len(seq.lanes), len(seq.lanes[0].steps)
+    clock = _clock(panel)
+    lanes, steps, length = len(seq.lanes), seq.columns(clock), seq.pattern(clock)
     avail = imgui.get_content_region_avail().x
     # the page's layout, or the side pane's: a narrower lane column and
-    # thinner cells, the eight steps always across (the APC's clip grid)
+    # thinner cells, the span's steps always across
     lane_w, floor = (LANE_W, 16.0) if avail >= ROOMY else (LANE_W_NARROW, CELL_MIN)
-    cw = max(floor, min(CELL, (avail - lane_w - GAP * steps) / steps))
+    cw, cg = cell_w(avail, lane_w, floor, steps)
+    pitch = cw + cg
     ch = CELL
     o = imgui.get_cursor_screen_pos()
     x0 = o.x + lane_w + GAP
     gy = o.y + HEAD_H + GAP
     dl = imgui.get_window_draw_list()
-    head = seq.playhead if seq.playhead is not None and seq.playhead < seq.length else None
+    head = seq.playhead if seq.playhead is not None and seq.playhead < length else None
     # the playhead's column, under the cells: a red tint and a red frame
     if head is not None:
-        cx = x0 + head * (cw + GAP)
+        cx = x0 + head * pitch
         a = imgui.ImVec2(cx - 2, o.y)
         b = imgui.ImVec2(cx + cw + 2, gy + lanes * (ch + GAP) - GAP + 2)
         dl.add_rect_filled(a, b, ui.u32(TINT), 6.0)
         dl.add_rect(a, b, ui.u32(ui.RED), 6.0, 2.0)
-    _heads(panel, seq, x0, o.y, cw)
+    _heads(panel, seq, x0, o.y, cw, pitch, steps, length)
     sel = selected_lane(panel, seq)
     for li in range(lanes):
         y = gy + li * (ch + GAP)
         _lane_label(panel, seq, envs, li, o.x, y, ch, li == sel, lane_w)
         for si in range(steps):
-            _cell(panel, seq, li, si, x0 + si * (cw + GAP), y, cw, ch)
+            _cell(panel, seq, li, si, x0 + si * pitch, y, cw, ch, si >= length)
     # the grid's extent as one item, so the page lays out below it
     imgui.set_cursor_screen_pos(o)
-    imgui.dummy(imgui.ImVec2(lane_w + GAP + steps * (cw + GAP) - GAP,
+    imgui.dummy(imgui.ImVec2(lane_w + GAP + steps * pitch - cg,
                              HEAD_H + GAP + lanes * (ch + GAP) - GAP))
 
 
-def _heads(panel, seq, x0: float, y: float, cw: float) -> None:
+def cell_w(avail: float, lane_w: float, floor: float, steps: int) -> tuple[float, float]:
+    """A step cell's width and the gap between columns, for `steps` columns
+    beside a `lane_w` lane column in `avail` px: at most `CELL` wide, `GAP`
+    apart while a cell keeps `floor`; past that the columns close to
+    `GAP_TIGHT` and the cells thin, so every step stays inside `avail`."""
+    cw = 0.0
+    for cg in (GAP, GAP_TIGHT):
+        cw = min(CELL, (avail - lane_w - GAP - cg * (steps - 1)) / steps)
+        if cw >= floor:
+            return cw, cg
+    return max(1.0, cw), GAP_TIGHT
+
+
+def _heads(panel, seq, x0: float, y: float, cw: float, pitch: float, steps: int,
+           length: int) -> None:
     """The step numbers: a click on k sets the length to k (clip stop k)."""
     a = panel.reg[f"{SEQ_GROUP}.length"]
     dl = imgui.get_window_draw_list()
     imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO)
-    for si in range(len(seq.lanes[0].steps)):
-        x = x0 + si * (cw + GAP)
+    for si in range(steps):
+        x = x0 + si * pitch
         imgui.set_cursor_screen_pos(imgui.ImVec2(x, y))
         imgui.pop_font()
         hit = imgui.invisible_button(f"##seq.head.{si + 1}", imgui.ImVec2(cw, HEAD_H))
@@ -298,7 +322,7 @@ def _heads(panel, seq, x0: float, y: float, cw: float) -> None:
         if hit:
             a.set(si + 1)
         t = str(si + 1)
-        col = ui.TEXT if hov else ui.DIM if si < seq.length else ui.LINE
+        col = ui.TEXT if hov else ui.DIM if si < length else ui.LINE
         tw = imgui.calc_text_size(t).x
         dl.add_text(imgui.ImVec2(x + (cw - tw) / 2, y + (HEAD_H - ui.FONT_MICRO) / 2 - 1),
                     ui.u32(col), t)
@@ -351,10 +375,10 @@ def _env_picker(panel, envs, pid: str, cur: int, lane_w: float = LANE_W) -> None
     panel._mod_dot(p)
 
 
-def _cell(panel, seq, li: int, si: int, x: float, y: float, w: float, h: float) -> None:
+def _cell(panel, seq, li: int, si: int, x: float, y: float, w: float, h: float,
+          past: bool) -> None:
     pid = f"{SEQ_GROUP}.{li + 1}.{si + 1}"
     a = panel.reg[pid]
-    past = si >= seq.length
     imgui.set_cursor_screen_pos(imgui.ImVec2(x, y))
     if past:
         imgui.begin_disabled()

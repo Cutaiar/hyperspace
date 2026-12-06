@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace as NS
 
+import frame_runs
 import pytest
 from support.graph_edit import _section, free_rig
 from support.graphview import views
@@ -110,9 +111,9 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
     # a free effect (`wobble.2`: in the section, no cable in or out) let go on
     # the canvas over the cable `scene -> output.all.image` is inserted into
     # it; one let go over nothing stays where it is
-    put(rig.lib.home, "Free", schema="hyperspace.preset/7", graph=_section(
+    put(rig.lib.home, "Free", graph=frame_runs.as_saved(_section(
         *FRAME0, ("scene", "output.all.image"),
-        nodes=[{"kind": "effect", "file": "wobble", "instance": 2}]))
+        nodes=[{"kind": "effect", "file": "wobble", "instance": 2}])))
     rig.lib.load("loadable", "Free")
     gs = rig.lib.loaded_patch.graph
     rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
@@ -123,79 +124,81 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
     assert view.node("render:wobble.2").faint and view.node("render:frame") is None
     cable = next(c for c in view.cables
                  if (c.src_port, c.dst_port) == ("rout:scene", "rin:output.all/image"))
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
     st["pin_xy"].update({graphview.stub_out("render:scene"): (0.0, 0.0),
                          graphview.stub_in("render:output.all"): (400.0, 0.0)})
     assert ui_graph.dropped(rig.panel, view, "render:wobble.2", (900.0, 900.0)) is None
     assert G.run_back(gs.spec, "output.all.image") == ()
     assert ui_graph.dropped(rig.panel, view, "render:wobble.2", (200.0, 0.0)) is cable
-    assert G.run_back(gs.spec, "output.all.image") == ("wobble.2",)
+    assert G.run_back(gs.spec, "output.all.image") == ("wobble.2.slot.1",)
 
     # `scene -> acid -> wobble -> output.all`: acid placed onto the cable
     # `wobble -> output.all.image` is one landing, one undo step: the run is
     # wobble, acid
-    r2, e, pushed = free_rig(tmp_path, ("scene", "acid.image"), ("acid", "wobble.image"),
-                             ("wobble", "output.all.image"))
-    assert e.place_effect(("wobble", "output.all.image"), "acid") is None
-    assert run_of(r2) == ("wobble", "acid")
-    assert pushed == ["move acid onto wobble → output.all.image"]
-    assert e.place_effect(("wobble", "acid.image"), "acid") == "acid is on that cable already"
+    r2, e, pushed = free_rig(tmp_path, ("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "wobble.1.slot.1.image"),
+                             ("wobble.1.slot.1", "output.all.image"))
+    assert e.place_effect(("wobble.1.slot.1", "output.all.image"), "acid.1") is None
+    assert run_of(r2) == ("wobble.1", "acid.1")
+    assert pushed == ["move acid.1 onto wobble.1.slot.1 → output.all.image"]
+    assert e.place_effect(("wobble.1.slot.1", "acid.1.slot.1.image"), "acid.1") == "acid.1 is on that cable already"
 
     # an effect already wired (`acid` in `scene -> acid -> wobble -> output.all`)
     # let go on another picture cable is moved there in one undo step with the
     # lift key; let go on its own cables, or on nothing, it stays where it is
     from hyperspace import undo as undo_mod
-    put(rig.lib.home, "Run", schema="hyperspace.preset/7", graph=_section(
-        ("scene", "acid.image"), ("acid", "wobble.image"), ("wobble", "output.all.image")))
+    put(rig.lib.home, "Run", graph=frame_runs.as_saved(_section(
+        ("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "wobble.1.slot.1.image"), ("wobble.1.slot.1", "output.all.image"))))
     rig.lib.load("loadable", "Run")
     gs = rig.lib.loaded_patch.graph
     rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
-                                                   effects=("acid", "wobble")))
+                                                   effects=("acid.1", "wobble.1")))
     frame(rig.panel, "graph")
     st = ui_graph._state(rig.panel)
     view = st["view"]
     pushed = []
     with monkeypatch.context() as m:
         m.setattr(undo_mod, "push", lambda label, load=False: pushed.append(label))
-        xy = {"render:scene": 0.0, "render:acid": 300.0, "render:wobble": 600.0,
+        xy = {"render:scene": 0.0, "render:acid.1": 300.0, "render:wobble.1": 600.0,
               "render:output.all": 900.0}
+        st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
         for nid, x in xy.items():
             st["pin_xy"][graphview.stub_out(nid)] = (x + 100.0, 0.0)
             st["pin_xy"][graphview.stub_in(nid)] = (x, 0.0)
         # on its own cables (scene -> acid, acid -> wobble), and on nothing: no change
         for at in ((200.0, 0.0), (500.0, 900.0)):
-            assert ui_graph.dropped(rig.panel, view, "render:acid", at, lift=True) is None
+            assert ui_graph.dropped(rig.panel, view, "render:acid.1", at, lift=True) is None
         # on another cable without the lift key: only moved on the canvas
-        assert ui_graph.dropped(rig.panel, view, "render:acid", (800.0, 0.0)) is None
-        assert G.run_back(gs.spec, "output.all.image") == ("acid", "wobble")
+        assert ui_graph.dropped(rig.panel, view, "render:acid.1", (800.0, 0.0)) is None
+        assert G.run_back(gs.spec, "output.all.image") == ("acid.1.slot.1", "wobble.1.slot.1")
         assert pushed == []
         cable = next(c for c in view.cables if c.dst_port == "rin:output.all/image")
-        assert ui_graph.dropped(rig.panel, view, "render:acid", (800.0, 0.0), lift=True) is cable
-        assert G.run_back(gs.spec, "output.all.image") == ("wobble", "acid")
-        assert pushed == ["move acid onto wobble → output.all.image"]
+        assert ui_graph.dropped(rig.panel, view, "render:acid.1", (800.0, 0.0), lift=True) is cable
+        assert G.run_back(gs.spec, "output.all.image") == ("wobble.1.slot.1", "acid.1.slot.1")
+        assert pushed == ["move acid.1 onto wobble.1.slot.1 → output.all.image"]
 
-    # the lift key on a wired pattern (wired `channel.b -> pattern.media`,
-    # `pattern -> shape.faces`) dragged onto `scene -> output.all.image`: out
+    # the lift key on a wired pattern (wired `channel.b -> pattern.1.media`,
+    # `pattern.1 -> shape.1.faces`) dragged onto `scene -> output.all.image`: out
     # of its place - its source bridged to its consumer - and spliced; without
     # the key the drag only moves it and says to hold it
-    more = (("channel.b", "pattern.media"), ("pattern", "shape.faces"))
+    more = (("channel.b", "pattern.1.media"), ("pattern.1", "shape.1.faces"))
     _, probe = drag_rig(rig, monkeypatch, *RUN, *more,
-                        layout={**PLACES, "render:pattern": [250, 400],
+                        layout={**PLACES, "render:pattern.1": [250, 400],
                                 "render:channel.b": [-200, 400]})
     c, mid = cable_mid(rig, "rin:output.all/image")
     centre_on(rig, probe, (mid[0], mid[1] + 150))
     c, mid = cable_mid(rig, "rin:output.all/image")
     st = ui_graph._state(rig.panel)
-    pressed, lit = drag_to(rig, probe, "render:pattern", mid)
-    assert pressed[0] == "render:pattern" and lit["hint"] == "over" and not lit["hot"]
+    pressed, lit = drag_to(rig, probe, "render:pattern.1", mid)
+    assert pressed[0] == "render:pattern.1" and lit["hint"] == "over" and not lit["hot"]
     assert probe["words"].startswith("hold ⌘")
     assert wires_of(rig.lib) == {*RUN, *more}
     centre_on(rig, probe, (mid[0], mid[1] + 150))
     c, mid = cable_mid(rig, "rin:output.all/image")
-    pressed, lit = drag_to(rig, probe, "render:pattern", mid, cmd=True)
+    pressed, lit = drag_to(rig, probe, "render:pattern.1", mid, cmd=True)
     assert lit["lift"] and lit["hot"] and lit["best"] == c.id
-    assert wires_of(rig.lib) == {*FRAME0, ("channel.b", "shape.faces"),
-                                 ("scene", "pattern.media"), ("pattern", "output.all.image")}
-    assert st["said"] == "pattern moved: scene → pattern → output.all.image"
+    assert wires_of(rig.lib) == {*FRAME0, ("channel.b", "shape.1.faces"),
+                                 ("scene", "pattern.1.media"), ("pattern.1", "output.all.image")}
+    assert st["said"] == "pattern.1 moved: scene → pattern.1 → output.all.image"
 
 
 def test_a_source_dropped_on_a_cable_takes_it_over(rig, monkeypatch, tmp_path):
@@ -222,25 +225,25 @@ def test_a_source_dropped_on_a_cable_takes_it_over(rig, monkeypatch, tmp_path):
     # channel does: it feeds the port instead of what fed it, said so; its
     # inlets are its file's
     rig2, e, _pushed = free_rig(tmp_path, ("scene", "output.all.image"),
-                                ("channel.a", "shape.faces"))
-    assert graphview.insert_ports("colour") == ((), "colour") and graphview.is_source("colour")
-    assert graphview.insert_ports("acid") == (("acid.image",), "acid")
+                                ("channel.a", "shape.1.faces"))
+    assert graphview.insert_ports("colour.1") == ((), "colour.1.slot.1") and graphview.is_source("colour.1.slot.1")
+    assert graphview.insert_ports("acid.1") == (("acid.1.slot.1.image",), "acid.1.slot.1")
     assert not graphview.is_source("acid")
     # the insert picker's path
     assert e.insert_effect(("scene", "output.all.image"), "colour") is None
     got = wires_of(rig2)
-    assert ("colour", "output.all.image") in got and ("scene", "output.all.image") not in got
+    assert ("colour.1.slot.1", "output.all.image") in got and ("scene", "output.all.image") not in got
     assert not [w for w in got if w[1].startswith("colour.")]
-    assert e.said.startswith("colour feeds output.all.image instead of scene")
+    assert e.said.startswith("colour.1 feeds output.all.image instead of scene")
     # the scene, its last wire out gone, stays on the canvas unwired, kept by
     # its entry
     spec = rig2.loaded_patch.graph.spec
     assert "scene" in graphview.frame_names(spec)
     assert not [w for w in got if w[0] == "scene"]
     # a drop of the one already there onto another cable
-    assert e.place_node(("channel.a", "shape.faces"), "colour") is None
+    assert e.place_node(("channel.a", "shape.1.faces"), "colour.1") is None
     got = wires_of(rig2)
-    assert ("colour", "shape.faces") in got and ("channel.a", "shape.faces") not in got
+    assert ("colour.1.slot.1", "shape.1.faces") in got and ("channel.a", "shape.1.faces") not in got
     assert not [w for w in got if w[1].startswith("colour.")]
 
 
@@ -249,66 +252,67 @@ def test_a_drop_with_several_choices_asks_and_wires_only_the_pick(rig, monkeypat
     # neither: a chooser opens naming both, and the one picked takes it
     st, view, gs = two_cable_rig(rig)
     # the two cables drawn over each other: a tie under the centre
-    st["pin_xy"][graphview.stub_out("render:acid")] = (0.0, 0.0)
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
+    st["pin_xy"][graphview.stub_out("render:acid.1")] = (0.0, 0.0)
     st["pin_xy"][graphview.stub_in("render:output.all")] = (300.0, 0.0)
     assert ui_graph.dropped(rig.panel, view, "render:wobble.2", (150.0, 0.0)) is None
-    assert G.run_back(gs.spec, "output.all.image") == ("acid",)
+    assert G.run_back(gs.spec, "output.all.image") == ("acid.1.slot.1",)
     held = st["onto"]
     assert held["node"] == "render:wobble.2" and len(held["cables"]) == 2
     words = {graphview.onto_words(view, c) for c in view.cables if c.id in held["cables"]}
     assert len(words) == 2 and all(" → " in w for w in words)
     after = next(c for c in view.cables if c.dst_port == "rin:output.all/image")
     assert ui_graph.put_onto(rig.panel, view, "render:wobble.2", after) is after
-    assert G.run_back(gs.spec, "output.all.image") == ("acid", "wobble.2")
+    assert G.run_back(gs.spec, "output.all.image") == ("acid.1.slot.1", "wobble.2.slot.1")
     assert st["onto"] is None
 
     # a free composite dragged onto `scene -> output.all.image`: the drag says
     # "then pick under or over", the drop opens the chooser for its inlets and
     # changes nothing; "over" picked wires it in one step
-    _, probe = free_node_rig(rig, monkeypatch, {"kind": "composite"}, "render:composite")
+    _, probe = free_node_rig(rig, monkeypatch, {"kind": "composite"}, "render:composite.1")
     st = ui_graph._state(rig.panel)
     c, mid = cable_mid(rig, "rin:output.all/image")
-    pressed, lit = drag_to(rig, probe, "render:composite", mid)
-    assert pressed and pressed[0] == "render:composite"
+    pressed, lit = drag_to(rig, probe, "render:composite.1", mid)
+    assert pressed and pressed[0] == "render:composite.1"
     assert lit and lit["best"] == c.id and lit["ask"] == ("under", "over")
     assert probe["words"] == (
-        "let go: Composite onto Scene → All outputs, then pick under or over")
+        "let go: Composite 1 onto Scene → All outputs, then pick under or over")
     held = st["onto"]
-    assert held["node"] == "render:composite" and held["inlets"] == ("under", "over")
+    assert held["node"] == "render:composite.1" and held["inlets"] == ("under", "over")
     assert held["cables"] == [c.id]
     assert wires_of(rig.lib) == set(RUN)        # nothing until the pick
     view = st["view"]
-    assert ui_graph.put_onto(rig.panel, view, "render:composite", c, "over") is c
-    assert wires_of(rig.lib) == {*FRAME0, ("scene", "composite.over"),
-                                 ("composite", "output.all.image")}
-    assert st["said"] == ("composite moved: scene → composite over → output.all.image; "
-                          "composite under is open")
+    assert ui_graph.put_onto(rig.panel, view, "render:composite.1", c, "over") is c
+    assert wires_of(rig.lib) == {*FRAME0, ("scene", "composite.1.over"),
+                                 ("composite.1", "output.all.image")}
+    assert st["said"] == ("composite.1 moved: scene → composite.1 over → output.all.image; "
+                          "composite.1 under is open")
     assert st["onto"] is None
 
     # the other inlet: "under" picked wires the composite's under
-    _, probe = free_node_rig(rig, monkeypatch, {"kind": "composite"}, "render:composite")
+    _, probe = free_node_rig(rig, monkeypatch, {"kind": "composite"}, "render:composite.1")
     st = ui_graph._state(rig.panel)
     c, mid = cable_mid(rig, "rin:output.all/image")
-    drag_to(rig, probe, "render:composite", mid)
+    drag_to(rig, probe, "render:composite.1", mid)
     assert st["onto"] and st["onto"]["inlets"] == ("under", "over")
-    assert ui_graph.put_onto(rig.panel, st["view"], "render:composite", c, "under") is c
-    assert wires_of(rig.lib) == {*FRAME0, ("scene", "composite.under"),
-                                 ("composite", "output.all.image")}
-    assert st["said"].endswith("; composite over is open")
+    assert ui_graph.put_onto(rig.panel, st["view"], "render:composite.1", c, "under") is c
+    assert wires_of(rig.lib) == {*FRAME0, ("scene", "composite.1.under"),
+                                 ("composite.1", "output.all.image")}
+    assert st["said"].endswith("; composite.1 over is open")
     # a free switch asks between in1 ... in8, and the one picked takes the
     # picture; the line says the rest are open
-    _, probe = free_node_rig(rig, monkeypatch, {"kind": "switch"}, "render:switch")
+    _, probe = free_node_rig(rig, monkeypatch, {"kind": "switch"}, "render:switch.1")
     st = ui_graph._state(rig.panel)
     c, mid = cable_mid(rig, "rin:output.all/image")
-    _, lit = drag_to(rig, probe, "render:switch", mid)
+    _, lit = drag_to(rig, probe, "render:switch.1", mid)
     assert lit["ask"] == G.SWITCH_PORTS
     assert probe["words"].endswith(", then pick in1 … in8")
     assert st["onto"]["inlets"] == G.SWITCH_PORTS
-    assert ui_graph.put_onto(rig.panel, st["view"], "render:switch", c, "in3") is c
-    assert wires_of(rig.lib) == {*FRAME0, ("scene", "switch.in3"),
-                                 ("switch", "output.all.image")}
-    assert st["said"] == ("switch moved: scene → switch in3 → output.all.image; "
-                          "switch in1 … in8 are open")
+    assert ui_graph.put_onto(rig.panel, st["view"], "render:switch.1", c, "in3") is c
+    assert wires_of(rig.lib) == {*FRAME0, ("scene", "switch.1.in3"),
+                                 ("switch.1", "output.all.image")}
+    assert st["said"] == ("switch.1 moved: scene → switch.1 in3 → output.all.image; "
+                          "switch.1 in1 … in8 are open")
 
 
 def test_a_drop_that_cannot_splice_is_refused_in_words_and_dims_nothing(rig, monkeypatch):
@@ -319,6 +323,7 @@ def test_a_drop_that_cannot_splice_is_refused_in_words_and_dims_nothing(rig, mon
     out = next(c for c in view.cables if c.dst_port == "rin:output.all/image")
     # a value cable under wobble.2
     val = next(c for c in view.cables if c.type == graphview.VALUE)
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
     st["pin_xy"][val.src_port] = (0.0, 500.0)
     st["pin_xy"][val.dst_port] = (400.0, 500.0)
     plan = ui_graph.onto_plan(rig.panel, view, "render:wobble.2", (200.0, 500.0))
@@ -337,7 +342,8 @@ def test_a_drop_that_cannot_splice_is_refused_in_words_and_dims_nothing(rig, mon
     frame(rig.panel, "graph")
     st = ui_graph._state(rig.panel)
     view = st["view"]
-    st["pin_xy"] = {graphview.stub_out("render:acid"): (0.0, 0.0),
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
+    st["pin_xy"] = {graphview.stub_out("render:acid.1"): (0.0, 0.0),
                     graphview.stub_in("render:output.all"): (300.0, 0.0)}
     mod = next(n for n in view.nodes if n.kind == "modifier")
     out = next(c for c in view.cables if c.dst_port == "rin:output.all/image")
@@ -349,50 +355,50 @@ def test_a_drop_that_cannot_splice_is_refused_in_words_and_dims_nothing(rig, mon
     # cable cold), the words say it makes geometry, and nothing changes; a
     # matte says it makes a mask
     _, probe = drag_rig(rig, monkeypatch, *RUN, nodes=[{"kind": "matte"}],
-                        layout={**PLACES, "render:shape": [250, 400], "render:matte": [650, 400]})
+                        layout={**PLACES, "render:shape.1": [250, 400], "render:matte.1": [650, 400]})
     c, mid = cable_mid(rig, "rin:output.all/image")
     centre_on(rig, probe, (mid[0], mid[1] + 150))
     c, mid = cable_mid(rig, "rin:output.all/image")
     st = ui_graph._state(rig.panel)
-    pressed, lit = drag_to(rig, probe, "render:shape", mid)
-    assert pressed[0] == "render:shape" and not lit["hot"] and lit["best"] is None
-    assert lit["refused"][c.id] == graphview.GEOMETRY_NODE.format(label="Shape")
+    pressed, lit = drag_to(rig, probe, "render:shape.1", mid)
+    assert pressed[0] == "render:shape.1" and not lit["hot"] and lit["best"] is None
+    assert lit["refused"][c.id] == graphview.GEOMETRY_NODE.format(label="Shape 1")
     assert probe["words"] == lit["refused"][c.id]
     assert {x.id for x in st["view"].cables} <= lit["cold"]
     assert wires_of(rig.lib) == set(RUN)
     c, mid = cable_mid(rig, "rin:output.all/image")
-    pressed, lit = drag_to(rig, probe, "render:matte", mid)
-    assert lit["refused"][c.id] == graphview.MASK_NODE.format(label="Matte")
+    pressed, lit = drag_to(rig, probe, "render:matte.1", mid)
+    assert lit["refused"][c.id] == graphview.MASK_NODE.format(label="Matte 1")
     assert wires_of(rig.lib) == set(RUN)
 
     # acid switched off: its node stays on the canvas, quiet, on its own two
     # cables — nothing is drawn in its place
-    gs, probe = drag_rig(rig, monkeypatch, *FRAME0, ("scene", "acid.image"),
-                         ("acid", "output.all.image"),
+    gs, probe = drag_rig(rig, monkeypatch, *FRAME0, ("scene", "acid.1.slot.1.image"),
+                         ("acid.1.slot.1", "output.all.image"),
                          nodes=[{"kind": "effect", "file": "wobble", "instance": 2}],
                          on=(), layout={**PLACES, "render:wobble.2": [250, 400],
-                                        "render:acid": [300, -300]})
+                                        "render:acid.1": [300, -300]})
     st = ui_graph._state(rig.panel)
-    acid = st["view"].node("render:acid")
+    acid = st["view"].node("render:acid.1")
     assert acid.off and not acid.idle and ui_graph.drawn_node(st, acid)
     assert "throughs" not in st
     assert {(c.src_port, c.dst_port) for c in st["view"].cables if c.kind == "render"} >= {
-        ("rout:scene", "rin:acid/image"), ("rout:acid", "rin:output.all/image")}
-    assert G.run_back(gs.spec, "output.all.image") == ("acid",)
+        ("rout:scene", "rin:acid.1.slot.1/image"), ("rout:acid.1.slot.1", "rin:output.all/image")}
+    assert G.run_back(gs.spec, "output.all.image") == ("acid.1.slot.1",)
 
     # every inlet `INSERT_PORTS` names is a picture port of its kind, and every
     # outlet makes a picture; every picture-making kind the canvas draws is
     # either in the table or refused in words by `drop_refusal`
     for kind, (ins, out) in graphview.INSERT_PORTS.items():
-        takes = G.WIRED_TAKES[kind]
-        assert all(takes[p] == G.IMAGE for p in ins), kind
-        assert (G.WIRED_MAKES[kind] if not out else G.SEGMENT_PINS[out]) == G.IMAGE, kind
+        k = "slot" if kind == "effect" else kind     # (an effect splices by its slot 1)
+        assert all(G.WIRED_TAKES[k][p] == G.IMAGE for p in ins), kind
+        assert (G.WIRED_MAKES[k] if not out else G.SEGMENT_PINS[out]) == G.IMAGE, kind
     pins = (*G.SEGMENT_PINS, "cover", G.DEPTH_PORT, "echo")      # a pin is its node's
     for kind in G.WIRED_MAKES:
         if kind in graphview.INSERT_PORTS or kind in pins:
             continue
-        name = {"output": "output.1", "layer": "hands.layer", "guide": "hands.guide"}.get(
-            kind, kind)
+        name = {"output": "output.1", "layer": "hands.1.layer", "guide": "hands.1.guide"}.get(
+            kind, f"{kind}.1" if kind in (*G.ID_RULE_KINDS, "hands") else kind)
         assert graphview.kind_of(name) == kind and graphview.drop_refusal(name), kind
 
 
@@ -401,7 +407,7 @@ def test_a_drop_that_cannot_splice_is_refused_in_words_and_dims_nothing(rig, mon
 def test_the_drag_lights_the_cable_the_drop_will_land_on_at_any_zoom(rig, monkeypatch, notches):
     # `onto_plan` is what the drag lights and what the drop does
     st, view, gs = two_cable_rig(rig)
-    into = next(c for c in view.cables if c.dst_port == "rin:acid/image")
+    into = next(c for c in view.cables if c.dst_port == "rin:acid.1.slot.1/image")
     out = next(c for c in view.cables if c.dst_port == "rin:output.all/image")
     free = ui_graph.onto_plan(rig.panel, view, "render:wobble.2", (500.0, 0.0))
     assert free["best"] == out.id and free["lit"] == [out.id] and not free["lift"]
@@ -415,32 +421,34 @@ def test_the_drag_lights_the_cable_the_drop_will_land_on_at_any_zoom(rig, monkey
     assert away["hot"] and away["best"] is None and ui_graph.drag_words(view, away) == ""
     # acid, wired, without the lift key: not hot, and taught it from the drag's
     # start - here over only its own cable
-    own = ui_graph.onto_plan(rig.panel, view, "render:acid", (200.0, 0.0))
+    own = ui_graph.onto_plan(rig.panel, view, "render:acid.1", (200.0, 0.0))
     assert not own["hot"] and own["hint"] == "away" and own["best"] is None
     assert "hold ⌘ to lift" in ui_graph.drag_words(view, own)
-    assert ui_graph.onto_plan(rig.panel, view, "render:acid", (200.0, 0.0), lift=True)["hot"]
+    assert ui_graph.onto_plan(rig.panel, view, "render:acid.1", (200.0, 0.0), lift=True)["hot"]
     # wobble.2 wired in after acid; acid over wobble.2's cable to the output
     assert ui_graph.put_onto(rig.panel, view, "render:wobble.2", out) is out
     frame(rig.panel, "graph")
     view = st["view"]
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
     st["pin_xy"][graphview.stub_out("render:wobble.2")] = (800.0, 0.0)
     st["pin_xy"][graphview.stub_in("render:wobble.2")] = (700.0, 0.0)
     st["pin_xy"][graphview.stub_in("render:output.all")] = (1000.0, 0.0)
     last = next(c for c in view.cables if c.dst_port == "rin:output.all/image")
-    still = ui_graph.onto_plan(rig.panel, view, "render:acid", (900.0, 0.0))
+    still = ui_graph.onto_plan(rig.panel, view, "render:acid.1", (900.0, 0.0))
     assert still["hint"] == "over" and still["best"] is None and not still["lit"]
     assert "hold ⌘" in ui_graph.drag_words(view, still)
-    assert ui_graph.dropped(rig.panel, view, "render:acid", (900.0, 0.0)) is None
-    assert G.run_back(gs.spec, "output.all.image") == ("acid", "wobble.2")
-    lifted = ui_graph.onto_plan(rig.panel, view, "render:acid", (900.0, 0.0), lift=True)
+    assert ui_graph.dropped(rig.panel, view, "render:acid.1", (900.0, 0.0)) is None
+    assert G.run_back(gs.spec, "output.all.image") == ("acid.1.slot.1", "wobble.2.slot.1")
+    lifted = ui_graph.onto_plan(rig.panel, view, "render:acid.1", (900.0, 0.0), lift=True)
     assert lifted["lift"] and lifted["best"] == last.id
     assert "out of its chain" in ui_graph.drag_words(view, lifted)
-    assert ui_graph.dropped(rig.panel, view, "render:acid", (900.0, 0.0), lift=True) is last
-    assert G.run_back(gs.spec, "output.all.image") == ("wobble.2", "acid")
+    assert ui_graph.dropped(rig.panel, view, "render:acid.1", (900.0, 0.0), lift=True) is last
+    assert G.run_back(gs.spec, "output.all.image") == ("wobble.2.slot.1", "acid.1.slot.1")
     # a geometry cable under a free effect: refused, in words
     frame(rig.panel, "graph")
     view = st["view"]
     geo = next(c for c in view.cables if c.type == graphview.GEOMETRY)
+    st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
     st["pin_xy"][geo.src_port] = (0.0, 500.0)
     st["pin_xy"][geo.dst_port] = (400.0, 500.0)
     no = ui_graph.onto_plan(rig.panel, view, "render:wobble.2", (200.0, 500.0))
@@ -452,20 +460,20 @@ def test_the_drag_lights_the_cable_the_drop_will_land_on_at_any_zoom(rig, monkey
     # acid expanded (its port pins drawn), collapsed again and the canvas
     # panned: `pin_xy` holds only the pins drawn this frame, so the stale port
     # pin never stands in for the drawn stub
-    drag_rig(rig, monkeypatch, *FRAME0, ("scene", "acid.image"),
-             ("acid", "output.all.image"), layout=PLACES)
+    drag_rig(rig, monkeypatch, *FRAME0, ("scene", "acid.1.slot.1.image"),
+             ("acid.1.slot.1", "output.all.image"), layout=PLACES)
     st = ui_graph._state(rig.panel)
-    assert graphview.stub_out("render:acid") in st["pin_xy"] and "rout:acid" not in st["pin_xy"]
-    ui_graph.toggle_open(st, "render:acid")
+    assert graphview.stub_out("render:acid.1") in st["pin_xy"] and "rout:acid.1.slot.1" not in st["pin_xy"]
+    ui_graph.toggle_open(st, "render:acid.1")
     for _ in range(3):
         frame(rig.panel)
-    assert "rout:acid" in st["pin_xy"]
-    ui_graph.toggle_open(st, "render:acid")
+    assert "rout:acid.1.slot.1" in st["pin_xy"]
+    ui_graph.toggle_open(st, "render:acid.1")
     px, py = st["pan"]
     st["pan"] = (px + 300, py + 250)
     for _ in range(3):
         frame(rig.panel)
-    assert "rout:acid" not in st["pin_xy"] and graphview.stub_out("render:acid") in st["pin_xy"]
+    assert "rout:acid.1.slot.1" not in st["pin_xy"] and graphview.stub_out("render:acid.1") in st["pin_xy"]
 
     # a free wobble.2 dragged so its box's edge just reaches the cable, at zoom
     # 1 and zoomed out: the cable the drag lit is the one the drop lands in
@@ -483,7 +491,7 @@ def test_the_drag_lights_the_cable_the_drop_will_land_on_at_any_zoom(rig, monkey
     pressed, lit = drag_to(rig, probe, "render:wobble.2", (mid[0], mid[1] + sy / 2 + reach * 0.5))
     assert pressed[0] == "render:wobble.2"
     assert lit["best"] == c.id, (lit, probe["zoom"])
-    assert G.run_back(gs.spec, "output.all.image") == ("wobble.2",)
+    assert G.run_back(gs.spec, "output.all.image") == ("wobble.2.slot.1",)
 
 
 def test_the_cable_menu_and_place_node_insert_any_kind_by_its_table(rig, tmp_path):
@@ -496,32 +504,32 @@ def test_the_cable_menu_and_place_node_insert_any_kind_by_its_table(rig, tmp_pat
     assert ui_graph.insert_node(rig.panel, c, "composite", at=(321.0, 654.0)) is None
     held = st["onto"]
     assert held["insert"] == ("composite", None) and held["inlets"] == ("under", "over")
-    assert G.run_back(gs.spec, "output.all.image") == ("acid",)       # nothing yet
+    assert G.run_back(gs.spec, "output.all.image") == ("acid.1.slot.1",)       # nothing yet
     assert ui_graph.insert_node(rig.panel, c, "composite", None, "over", (321.0, 654.0)) is None
-    assert wires_of(rig.lib) >= {("acid", "composite.over"), ("composite", "output.all.image")}
-    assert rig.lib.loaded_patch.layout["render:composite"] == [321, 654]
-    assert st["said"] == ("composite inserted: acid → composite over → output.all.image; "
-                          "composite under is open")
+    assert wires_of(rig.lib) >= {("acid.1.slot.1", "composite.1.over"), ("composite.1", "output.all.image")}
+    assert rig.lib.loaded_patch.layout["render:composite.1"] == [321, 654]
+    assert st["said"] == ("composite.1 inserted: acid.1.slot.1 → composite.1 over → output.all.image; "
+                          "composite.1 under is open")
     frame(rig.panel, "graph")
     view = st["view"]
-    c = next(c for c in view.cables if c.dst_port == "rin:composite/over")
+    c = next(c for c in view.cables if c.dst_port == "rin:composite.1/over")
     assert ui_graph.insert_node(rig.panel, c, "delay", at=(1.0, 2.0)) is None
-    assert wires_of(rig.lib) >= {("acid", "delay.image"), ("delay", "composite.over")}
+    assert wires_of(rig.lib) >= {("acid.1.slot.1", "delay.1.image"), ("delay.1", "composite.1.over")}
     e = ui_graph.render_edit(rig.panel)
     assert {k: why for k, _, why in graphview.insert_items(e)}["pattern"] is None
     assert e.add_node("pattern") is None
     items = {k: why for k, _, why in graphview.insert_items(e)}
-    assert items["pattern"] == "Faces pattern is in the graph already: drag it onto the cable"
-    assert items["composite"] is None and items["backdrop"] is None   # (any number of each)
+    # (any number of each: a second pattern is `pattern.2`)
+    assert items["pattern"] is None and items["composite"] is None and "backdrop" not in items
     assert e.insert_node(c, "channel") == graphview.CHANNEL_INSERT
     assert e.insert_node(c, "composite") == graphview.PICK_INLET.format(
-        name="composite", ports="under or over", src="acid")
+        name="composite", ports="under or over", src="acid.1.slot.1")
     assert e.insert_node(c, "switch", None, "in9") == graphview.NOT_AN_INLET.format(
         name="switch", port="in9", ports="in1 … in8")
     frame(rig.panel, "graph")
-    c = next(c for c in st["view"].cables if c.dst_port == "rin:delay/image")
+    c = next(c for c in st["view"].cables if c.dst_port == "rin:delay.1/image")
     assert ui_graph.insert_effect(rig.panel, c, "kaleido", (5.0, 6.0)) is None
-    assert {("acid", "kaleido.image"), ("kaleido", "delay.image")} <= wires_of(rig.lib)
+    assert {("acid.1.slot.1", "kaleido.1.slot.1.image"), ("kaleido.1.slot.1", "delay.1.image")} <= wires_of(rig.lib)
 
     # `Edit.place_node` on the section alone: a composite lifted out of its
     # place bridges its `under` to its consumer and keeps its `over`; a segment
@@ -529,44 +537,44 @@ def test_the_cable_menu_and_place_node_insert_any_kind_by_its_table(rig, tmp_pat
     # on the cable already, a kind that never splices and an inlet it has not
     # are refused in words; the effect wrappers stand
     rig2, e, pushed = free_rig(
-        tmp_path, ("scene", "composite.under"), ("channel.c", "composite.over"),
-        ("composite", "acid.image"), ("acid", "output.all.image"), ("channel.a", "backdrop.image"),
+        tmp_path, ("scene", "composite.1.under"), ("channel.c", "composite.1.over"),
+        ("composite.1", "acid.1.slot.1.image"), ("acid.1.slot.1", "output.all.image"), ("channel.a", "pattern.1.media"),
         nodes=[{"kind": "composite"}])
-    assert e.place_node(("acid", "output.all.image"), "composite") == graphview.PICK_INLET.format(
-        name="composite", ports="under or over", src="acid")
-    assert e.place_node(("acid", "output.all.image"), "composite", "between") == \
-        graphview.NOT_AN_INLET.format(name="composite", port="between", ports="under, over")
-    assert e.place_node(("composite", "acid.image"), "composite", "under") == \
-        "composite is on that cable already"
-    assert e.place_node(("acid", "output.all.image"), "composite", "under") is None
-    assert wires_of(rig2) == {("scene", "acid.image"), ("channel.c", "composite.over"),
-                              ("acid", "composite.under"), ("composite", "output.all.image"),
-                              ("channel.a", "backdrop.image")}
-    assert e.said == "composite moved: acid → composite under → output.all.image"
-    assert pushed[-1] == "move composite onto acid → output.all.image"
+    assert e.place_node(("acid.1.slot.1", "output.all.image"), "composite.1") == graphview.PICK_INLET.format(
+        name="composite.1", ports="under or over", src="acid.1.slot.1")
+    assert e.place_node(("acid.1.slot.1", "output.all.image"), "composite.1", "between") == \
+        graphview.NOT_AN_INLET.format(name="composite.1", port="between", ports="under, over")
+    assert e.place_node(("composite.1", "acid.1.slot.1.image"), "composite.1", "under") == \
+        "composite.1 is on that cable already"
+    assert e.place_node(("acid.1.slot.1", "output.all.image"), "composite.1", "under") is None
+    assert wires_of(rig2) == {("scene", "acid.1.slot.1.image"), ("channel.c", "composite.1.over"),
+                              ("acid.1.slot.1", "composite.1.under"), ("composite.1", "output.all.image"),
+                              ("channel.a", "pattern.1.media")}
+    assert e.said == "composite.1 moved: acid.1.slot.1 → composite.1 under → output.all.image"
+    assert pushed[-1] == "move composite.1 onto acid.1.slot.1 → output.all.image"
     # a source lifted: its old consumer loses its feed, said
-    assert e.place_node(("composite", "output.all.image"), "channel.a") is None
-    assert e.said == ("channel.a feeds output.all.image instead of composite; "
-                      "composite feeds nothing now; backdrop.image fed by nothing now")
-    assert ("channel.a", "backdrop.image") not in wires_of(rig2)
+    assert e.place_node(("composite.1", "output.all.image"), "channel.a") is None
+    assert e.said == ("channel.a feeds output.all.image instead of composite.1; "
+                      "composite.1 feeds nothing now; pattern.1.media fed by nothing now")
+    assert ("channel.a", "pattern.1.media") not in wires_of(rig2)
     # a kind that never splices
-    assert e.place_node(("scene", "acid.image"), "shape") == graphview.GEOMETRY_NODE.format(
-        label="Shape")
-    assert e.place_node(("scene", "acid.image"), "output.all") == \
+    assert e.place_node(("scene", "acid.1.slot.1.image"), "shape.1") == graphview.GEOMETRY_NODE.format(
+        label="Shape 1")
+    assert e.place_node(("scene", "acid.1.slot.1.image"), "output.all") == \
         graphview.OUTPUT_NODE.format(label="All outputs")
     # a segment: in by image, out by fg
     assert e.add_node("segment") is None
-    assert e.place_node(("scene", "acid.image"), "segment") is None
-    assert {("scene", "segment.image"), ("segment.fg", "acid.image")} <= wires_of(rig2)
+    assert e.place_node(("scene", "acid.1.slot.1.image"), "segment.1") is None
+    assert {("scene", "segment.1.image"), ("segment.1.fg", "acid.1.slot.1.image")} <= wires_of(rig2)
     # (a cable from a pin takes no drop yet)
-    assert e.place_node(("segment.fg", "acid.image"), "segment") == \
-        graphview.NO_PICTURE_CABLE.format(wire="segment.fg → acid.image")
-    assert e.place_node(("scene", "segment.image"), "segment") == "segment is on that cable already"
+    assert e.place_node(("segment.1.fg", "acid.1.slot.1.image"), "segment.1") == \
+        graphview.NO_PICTURE_CABLE.format(wire="segment.1.fg → acid.1.slot.1.image")
+    assert e.place_node(("scene", "segment.1.image"), "segment.1") == "segment.1 is on that cable already"
     # the effect wrappers stand: a `Refusal`, or None
-    why = e.place_effect(("scene", "segment.image"), "teapot")
+    why = e.place_effect(("scene", "segment.1.image"), "teapot.1")
     assert isinstance(why, graphview.Refusal) and "no teapot effect" in why
-    assert e.place_effect(("segment.fg", "acid.image"), "acid") == \
-        graphview.NO_PICTURE_CABLE.format(wire="segment.fg → acid.image")
+    assert e.place_effect(("segment.1.fg", "acid.1.slot.1.image"), "acid.1") == \
+        graphview.NO_PICTURE_CABLE.format(wire="segment.1.fg → acid.1.slot.1.image")
 
 
 def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_path):
@@ -575,18 +583,18 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     # kept, a push keeps its old source's rest)
     table, panel = rig.router.table, rig.panel
     p = _free_param(rig, centred=False)
-    route = table.add(Binding("lane:0", p.id, "position", 0.8))
+    route = table.add(Binding("lane@analyzer:0", p.id, "position", 0.8))
     e, view = _edit(rig)
     c = next(c for c in _cables(view) if c.ref is route)
     m = e.insert_modifier(c, "smooth")
-    assert m.inputs == ("lane:0",) and route.source == m.address
+    assert m.inputs == ("lane@analyzer:0",) and route.source == m.address
     assert (route.op, route.value, route.target) == ("position", 0.8, p.id)
     _, view = _edit(rig)
-    assert any(x.kind == "input" and x.ref[0].id == m.id and x.addr == "lane:0"
+    assert any(x.kind == "input" and x.ref[0].id == m.id and x.addr == "lane@analyzer:0"
                for x in view.cables)
     # on the page: a free modifier let go on the cable's curve goes in
     q = _free_param(rig, centred=False)
-    push = table.add(Binding("lane:4", q.id, "push", 0.3))
+    push = table.add(Binding("lane@analyzer:4", q.id, "push", 0.3))
     frame(panel, "graph")
     free = ui_graph.add_modifier(panel, "curve", at=(10, 10))
     assert panel.library.loaded_patch.layout[free.id] == [10, 10]
@@ -596,10 +604,10 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     cab = next(x for x in _cables(view) if x.ref is push)
     st["pin_xy"] = {cab.src_port: (0.0, 0.0), cab.dst_port: (400.0, 0.0)}
     assert ui_graph.dropped(panel, view, free.id, (500.0, 300.0)) is None    # off the curve
-    assert push.source == "lane:4"
+    assert push.source == "lane@analyzer:4"
     assert ui_graph.dropped(panel, view, free.id, (200.0, 4.0)) is cab
-    assert push.source == free.address and table.modifier(free.id).inputs == ("lane:4",)
-    assert push.rest == rig.router.rest_of("lane:4")
+    assert push.source == free.address and table.modifier(free.id).inputs == ("lane@analyzer:4",)
+    assert push.rest == rig.router.rest_of("lane@analyzer:4")
     # a modifier with cables is not inserted by a drop
     frame(panel, "graph")
     view = st["view"]
@@ -616,7 +624,7 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     pid = next(p.id for p in r.reg if p.modulatable and not p.alias
                and table.owner(p.id) is None and not table.routes_to(p.id)
                and learn.centred_target(p))
-    table.add(Binding("lane:4", pid, "push", 0.3))
+    table.add(Binding("lane@analyzer:4", pid, "push", 0.3))
     settle(r)
     r.undo.clear()
     panel = NS(router=r.router, reg=r.reg, library=r.lib, midi=None)
@@ -624,9 +632,9 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     c = next(c for c in _cables(view) if c.ref.target == pid)
     m = ui_graph.insert_modifier(panel, c, "smooth")
     row = table.owner(pid)
-    assert row.source == m.address and row.rest == r.router.rest_of("lane:4")
+    assert row.source == m.address and row.rest == r.router.rest_of("lane@analyzer:4")
     settle(r)
     assert len(r.undo.stack) == 1 and r.undo.undo()
     assert table.modifier(m.id) is None and not table.modifiers
     row = table.owner(pid)
-    assert (row.source, row.op, row.value, row.rest) == ("lane:4", "push", 0.3, None)
+    assert (row.source, row.op, row.value, row.rest) == ("lane@analyzer:4", "push", 0.3, None)

@@ -23,7 +23,7 @@ def test_a_save_after_undoing_a_load_writes_the_earlier_patch(rig):
     look to the earlier loadable patch's file — never over the later one."""
     reg, lib, loaded_patch = rig.reg, rig.lib, rig.loaded_patch
     a = loaded_patch.save_as("AAA")
-    reg["view.shape"].step(2)
+    reg["shape.1.form"].step(2)
     b = loaded_patch.save_as("BBB")
     settle(rig)
     rig.undo.clear()
@@ -34,10 +34,10 @@ def test_a_save_after_undoing_a_load_writes_the_earlier_patch(rig):
     b_text = b.read_text()
     assert rig.undo.undo()                             # back on AAA
     assert lib.current(LOADABLE) == "AAA" and not lib.is_dirty(LOADABLE)
-    reg["view.bright"].step(4)
+    reg["shape.1.bright"].step(4)
     assert lib.overwrite(LOADABLE) == a
     assert json.loads(a.read_text())["name"] == "AAA"
-    assert json.loads(a.read_text())["values"]["view.bright"] == reg["view.bright"].base
+    assert json.loads(a.read_text())["values"]["shape.1.bright"] == reg["shape.1.bright"].base
     assert b.read_text() == b_text
 
 
@@ -78,7 +78,7 @@ def test_a_push_and_its_changes_are_one_step(rig):
     caller's label; a second push in the same frame is the same action;
     an edit not yet ticked is its own step, before the action."""
     reg = rig.reg
-    bright, speed = reg["view.bright"], reg["view.speed"]
+    bright, speed = reg["shape.1.bright"], reg["shape.1.speed"]
     was = (bright.base, speed.base)
     bright.step(2)                                     # an edit no tick has seen
     mid = bright.base
@@ -111,14 +111,14 @@ def test_undoing_a_tidy_moves_positions_only_within_one_show(stacks):
     go_stacks(stacks)
     undo.push("tidy", load=True)
     pr.layout["lfo.1"] = [9, 9]
-    stacks.one.reg["view.bright"].step(1)                 # (so the step has something)
+    stacks.one.reg["shape.1.bright"].step(1)                 # (so the step has something)
     go_stacks(stacks)
     assert one.undo.undo() and pr.layout["lfo.1"] == [1, 2]
     assert one.undo.redo() and pr.layout["lfo.1"] == [9, 9]
     assert one.undo.undo()
     undo.push("tidy", load=True)
     pr.layout["lfo.1"] = [7, 7]
-    stacks.one.reg["view.bright"].step(1)
+    stacks.one.reg["shape.1.bright"].step(1)
     go_stacks(stacks)
     pr.name = "another"
     assert one.undo.undo() and pr.layout["lfo.1"] == [7, 7]

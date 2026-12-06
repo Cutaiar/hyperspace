@@ -1,10 +1,10 @@
 """A Wave look as a patch of primitives — the mapping the proof
 (`tests/graph/test_knob_fields.py`) and the field example use.
 
-    point ─▶ <along>.field, <along>.2.field          (Centre X / Y)
-    <along>   (Line, Rings or Spokes; a value)  ─▶ waveform ─▶ combine.field
-    <along>.2 (the same; the push's way)        ─▶ combine.image
-    combine (multiply) ─▶ displace.field;  the picture ─▶ displace.image
+    point.1 ─▶ <along>.1.field, <along>.2.field      (Centre X / Y)
+    <along>.1 (Line, Rings or Spokes; a value)  ─▶ waveform.1 ─▶ combine.1.field
+    <along>.2 (the same; the push's way)        ─▶ combine.1.image
+    combine.1 (multiply) ─▶ displace.1.field;  the picture ─▶ displace.1.image
 
 Wave's push is a way (the measure's direction: squeeze; a quarter turn on:
 slide) scaled by the waveform's value, then Amount, then the split. The Point
@@ -28,16 +28,16 @@ def nodes(v: dict) -> list[dict]:
 
 def wires(v: dict) -> list[dict]:
     m = ALONG[v["along"]]
-    return [{"from": "point", "to": f"{m}.field"},
-            {"from": "point", "to": f"{m}.2.field"},
-            {"from": m, "to": "waveform.image"},
-            {"from": f"{m}.2", "to": "combine.image"},
-            {"from": "waveform", "to": "combine.field"},
-            {"from": "combine", "to": "displace.field"}]
+    return [{"from": "point.1.slot.1", "to": f"{m}.1.slot.1.field"},
+            {"from": "point.1.slot.1", "to": f"{m}.2.slot.1.field"},
+            {"from": f"{m}.1.slot.1", "to": "waveform.1.slot.1.image"},
+            {"from": f"{m}.2.slot.1", "to": "combine.1.slot.1.image"},
+            {"from": "waveform.1.slot.1", "to": "combine.1.slot.1.field"},
+            {"from": "combine.1.slot.1", "to": "displace.1.slot.1.field"}]
 
 
 def wave_patch(v: dict) -> dict[str, dict]:
-    """Wave's values (`fx.wave.<key>` without the prefix) → each node's."""
+    """Wave's values (`wave.1.<key>` without the prefix) → each node's."""
     m, on = ALONG[v["along"]], v.get("on", True)
     place = {"scale": 1.0, "on": on, **({"angle": v["angle"]} if m == "line" else {})}
     return {

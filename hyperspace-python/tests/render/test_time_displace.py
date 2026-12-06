@@ -26,7 +26,7 @@ from support.graph_faces import _faces, _fbo, _px
 from hyperspace import fx
 from hyperspace import graph as G
 from hyperspace.fx import FxState
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.render import Renderer
 from hyperspace.view import DelayState
 
@@ -55,13 +55,13 @@ def _section(depth: float):
     return {"frame": "wired",
             "nodes": [{"kind": "effect", "file": f} for f in ("colour", TD, "read", "line")]
             + [{"kind": "delay"}],
-            "wires": [{"from": "colour", "to": "delay.image"},
-                      {"from": "colour", "to": f"{TD}.image"},
-                      {"from": "delay", "to": f"{TD}.stack"},
-                      {"from": "delay", "to": "read.stack"},
-                      {"from": "line", "to": "read.at", "depth": depth},
-                      {"from": TD, "to": "output.1.image"},
-                      {"from": "read", "to": "output.2.image"}]}
+            "wires": [{"from": "colour.1.slot.1", "to": "delay.1.image"},
+                      {"from": "colour.1.slot.1", "to": f"{TD}.1.slot.1.image"},
+                      {"from": "delay.1", "to": f"{TD}.1.slot.1.stack"},
+                      {"from": "delay.1", "to": "read.1.slot.1.stack"},
+                      {"from": "line.1.slot.1", "to": "read.1.at", "depth": depth},
+                      {"from": f"{TD}.1.slot.1", "to": "output.1.image"},
+                      {"from": "read.1.slot.1", "to": "output.2.image"}]}
 
 
 def _run(ctx, fx_dir: Path, at: float, depth: float):
@@ -69,24 +69,24 @@ def _run(ctx, fx_dir: Path, at: float, depth: float):
 
 
     r = Renderer(ctx, fx=FxState(fx_dir))
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     spec = G.read_graph(_section(depth), effects=set(r.fx.state.specs))
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
     v = r.fx.state.values
-    v["colour"].update({"on": True, "saturation": 1.0, "value": 1.0})
-    v[TD].update({"on": True, "mix": 1.0, "span": SPAN, "shape": 0, "angle": 0.0,
+    v["colour.1"].update({"on": True, "saturation": 1.0, "value": 1.0})
+    v[f"{TD}.1"].update({"on": True, "mix": 1.0, "span": SPAN, "shape": 0, "angle": 0.0,
                   "repeat": 1, "drift": 0.0, "steps": 0, "flip": 0, "between": 0})
-    v["read"].update({"on": True, "mix": 1.0, "at": at, "between": 0})
-    v["line"].update({"on": True, "angle": 0.0, "scale": 1.0, "out": 0})
+    v["read.1"].update({"on": True, "mix": 1.0, "at": at, "between": 0})
+    v["line.1"].update({"on": True, "angle": 0.0, "scale": 1.0, "out": 0})
     s = _faces()
-    s.delay["delay"] = DelayState(depth=32, frames=1)
+    s.nodes["delay.1"] = DelayState(depth=32, frames=1)
     for i in range(FRAMES):
-        v["colour"]["hue"] = (i * 0.013) % 1.0          # a slow sweep: no hue wraps between frames
-        views = [View(Switches(), SIZE, target=_fbo(ctx, *SIZE)) for _ in range(2)]
+        v["colour.1"]["hue"] = (i * 0.013) % 1.0          # a slow sweep: no hue wraps between frames
+        views = [OutputDraw(Switches(), SIZE, target=_fbo(ctx, *SIZE)) for _ in range(2)]
         r.draw_outputs(s, *SIZE, 1.0, views, t_now=1.0 + i / HZ)
         assert ctx.error == "GL_NO_ERROR"
-    got = r.delay_pair("delay").stack.read()
+    got = r.delay_pair("delay.1").stack.read()
     return [_px(x.target)[SIZE[1] // 2, :, :3] for x in views], got["ages"]
 
 

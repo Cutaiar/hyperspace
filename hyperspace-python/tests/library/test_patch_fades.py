@@ -18,6 +18,7 @@ from support.undo import DT, boot
 from hyperspace import gamepad, lfo, routing, undo
 from hyperspace.deck import Deck, MetaController
 from hyperspace.library import LOADABLE
+from hyperspace.view import shape_of
 
 T = 7.0
 FADES = ["preset.fade.next", "preset.fade.prev"]
@@ -40,10 +41,10 @@ def rig(tmp_path):
 
 
 def _looks(first, second) -> None:
-    """A list long enough to walk — four patches, each a step of `view.bright` apart —
+    """A list long enough to walk — four patches, each a step of `shape.1.bright` apart —
     and each deck on one of its own, each undo stack quiet after it."""
     for n, name in enumerate(LOOKS):
-        first.reg["view.bright"].set(0.2 + 0.1 * n)
+        first.reg["shape.1.bright"].set(0.2 + 0.1 * n)
         first.loaded_patch.save_as(name)
     first.loaded_patch.load(LOOKS[0].lower())
     second.loaded_patch.load(LOOKS[1].lower())
@@ -64,7 +65,7 @@ def _state(d) -> dict:
             "modgraph": d.router._modgraph_key(),
             "spec": d.loaded_patch.graph.spec,
             "name": d.loaded_patch.current,
-            "turn": list(d.view.ang),
+            "turn": list(shape_of(d.view).phases),
             "steps": [s.label for s in d.undo.stack]}
 
 

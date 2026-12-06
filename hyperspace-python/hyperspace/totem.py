@@ -1,14 +1,16 @@
 """The Joy-Con as a 4D totem — an experiment.
 
 A pad with motion sensors (a Joy-Con, a DualSense) held in the hand turns
-the shape: its gyro, integrated, drives **three of the six rotation
-planes**, and its tilt holds the shape off centre (not a Joy-Con's: `poi.no_position`).
+the shape `totem.target` names by its node id (`shape.1`): its gyro,
+integrated, drives **three of the six rotation
+planes** of its spin, and its tilt holds it off centre (not a Joy-Con's:
+`poi.no_position`).
 Off by default
 (`totem.on`), and nothing here runs while it is off.
 
 **The planes.** A turn about one of the pad's axes is a turn in the plane
 that leaves that axis out. The pad's axes (pads/gesture.py: x right, y up
-out of the face, z toward the player) are the world's (geometry.world_points:
+out of the face, z toward the player) are the world's (geometry.model_points:
 x right, y up, z toward the eye) when the pad is held face up, pointing at
 the screen. So by default
 
@@ -21,15 +23,15 @@ and each axis can be thrown into the fourth dimension instead (`totem.w.x`
 
 Three planes are live at once, always one per axis; a plane an axis leaves
 keeps its angle and the plane it takes continues from its own. The angles
-are written as the app already composes them — `rot.phase.<plane>`, which
+are written as the app already composes them — `<target>.phase.<plane>`, which
 `geometry.rotate4` applies in its fixed order XY, XZ, YZ, XW, YW, ZW — so
 three integrated angles composed in that order are not a general path
 through SO(4): a big turn about two axes at once lands where Euler angles
 do, not where the pad is. Fine for a test.
 
 **While it is on the totem owns the turn**: each frame it writes all six
-`rot.phase.*` from its own angles (adopted from the phases when it took
-over, so nothing jumps), so the planes' own spin (`view.plane.*`, the
+`<target>.phase.*` from its own angles (adopted from the phases when it took
+over, so nothing jumps), so the planes' own spin (`<target>.plane.*`, the
 integrator) is held where the totem has it. A performer route on a phase
 (a hand) still adds its offset on top: the totem writes the base, as a
 scene-setter does (`Param.set`), and adds no writer path (ARCHITECTURE
@@ -38,12 +40,12 @@ scene-setter does (`Param.set`), and adds no writer path (ARCHITECTURE
 **Position.** The sensors cannot give one: the accelerometer integrated
 twice drifts away in seconds. The stand-in is tilt — the pad's roll and
 pitch from gravity (`gesture.Motion`), against the pose at the last reset —
-moved onto `camera.pan` (`PAN_PER_RAD` world units a radian, at most
+moved onto the target's position (`PAN_PER_RAD` world units a radian, at most
 `PAN_MAX`), smoothed: right side down moves the shape right, the far end
 up moves it up, and levelling the pad brings it back. Written as a
-relative move on the base (`Param.nudge`, as the sticks' orbit), so it
-composes with whatever else sets the pan, and it lands in undo as an
-orbit does. Note the coupling: tipping the pad to turn the shape about x
+relative move on the base (`Param.nudge`, as the sticks' turn), so it
+composes with whatever else sets the pan, and it lands in undo as a
+turn does. Note the coupling: tipping the pad to turn the shape about x
 or z also tilts it, so the shape slides as it turns (`totem.pan` off
 for the turn alone).
 
@@ -56,8 +58,8 @@ two reports between frames both count, a slow frame loses none.
 
 **Reset** (A, or the D-pad's down on a pad that has one; a pad with a layout
 of its own, a Joy-Con, has its reset there: − on the L, + on the R, and its
-A goes back to its row): the registry's own `camera.reset`
-(every phase, the orbit, the zoom and the pan to their rests, the 3D
+A goes back to its row): the target's own `<target>.reset`
+(every phase, the turn, the zoom and the pan to their rests, the 3D
 switch's held pose dropped — the shape congruent with the world's axes),
 then the pad's pose now becomes the reference the tilt is measured from.
 
@@ -85,8 +87,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import poi
+from .world import pose_ids
 
 GROUP = "totem"
+TARGET = "shape.1"        # totem.target's default: the node id of a patch's first shape
 # the six planes in the app's order (geometry.PLANES; a test holds them equal)
 PLANES = ("XY", "XZ", "YZ", "XW", "YW", "ZW")
 AXES = ("x", "y", "z")
@@ -144,6 +148,7 @@ class TotemState:
     seen: float = 0.0             # when (monotonic) the pad it reads last stepped it
     ref: tuple[float, float] | None = None    # (roll, pitch) radians at the reset
     pan_out: list[float] = field(default_factory=lambda: [0.0, 0.0])   # the pan it has added
+    target: str = TARGET          # the node id of the world object it turns and moves
     note: str = ""                # the last change, for the terminal and the pad window
     # the registry `ang`, `ref` and `pan_out` are of: one `TotemState` is on both
     # decks (`app._share_experiments`), one pad's, and what it holds of a look
@@ -188,6 +193,16 @@ def register(reg, state: TotemState) -> None:
                    persist=False, modulatable=False,
                    tip=f"A turn about the pad's {axis} drives {plane_of(i, True)} instead of "
                        f"{plane_of(i, False)}. The pad's {('west', 'north', 'east')[i]} button latches it.")
+    def set_target(v) -> None:
+        v = str(v).strip()
+        if v != state.target:
+            _give_back_pan(state, reg)    # the old target's pan back where it was
+            state.target = v
+            state.driving = None          # the next step adopts the new target's phases
+    reg.text(f"{GROUP}.target", "Totem target", lambda: state.target, set_target,
+             group=GROUP, persist=False,
+             tip="The node the totem turns and moves, by its id: shape.1 (a point "
+                 "cloud's cloud.1 has no phases: only its tilt moves it).")
     reg.toggle(f"{GROUP}.pan", "Totem tilt pans", lambda: state.pan,
                lambda v: setattr(state, "pan", bool(v)), group=GROUP,
                persist=False, modulatable=False,
@@ -197,21 +212,21 @@ def register(reg, state: TotemState) -> None:
     def fire_reset() -> None:
         reset(state, reg)
     reg.trigger(f"{GROUP}.reset", "Totem reset", fire_reset, group=GROUP, modulatable=False,
-                tip="The view's own reset (every phase, the orbit, the zoom and the pan) "
+                tip="The view's own reset (every phase, the turn, the zoom and the pan) "
                     "and the pad's pose now the reference. The pad's A (a Joy-Con's − or +).")
 
 
 def reset(state: TotemState, reg) -> None:
-    """The registry's `camera.reset` — one reset, not a copy of its list —
+    """The target's own reset (`<target>.reset`) — one reset, not a copy of its list —
     then the totem's angles read back from the phases it left and the tilt
     re-referenced on the next step."""
     get = reg.get if hasattr(reg, "get") else (lambda pid: None)
-    phases = [q for n in PLANES if (q := get(f"rot.phase.{n}")) is not None]
+    phases = [q for n in PLANES if (q := get(f"{state.target}.phase.{n}")) is not None]
     # a phase a route modulates keeps its base apart from the view: the
     # view's write would land in that base as a turn at the frame's apply
     # (Param.apply), so its object is put back and the base goes to 0
     held = {id(q): q.get() for q in phases if q.modulated}
-    p = get("camera.reset")
+    p = get(f"{state.target}.reset")
     if p is not None:
         p.fire()
     for q in phases:
@@ -219,7 +234,7 @@ def reset(state: TotemState, reg) -> None:
             q.put(held[id(q)])
         q.set(0.0)
     if state.on_reg is None or state.on_reg is reg:
-        state.ang = [_base(reg, f"rot.phase.{n}") for n in PLANES]
+        state.ang = [_base(reg, f"{state.target}.phase.{n}") for n in PLANES]
         state.ref = None
         state.pan_out = [0.0, 0.0]      # the reset zeroed the pan, the totem's share with it
     # (else a reset of a deck the totem is not on: that deck's view, none of its angles)
@@ -230,8 +245,10 @@ def _give_back_pan(state: TotemState, reg) -> None:
     """Take back the pan the tilt added (off, or a pad letting go), on the deck
     it added it to, whichever deck asks."""
     reg = state.on_reg if state.on_reg is not None else reg
+    ids = pose_ids(state.target) or {}
     for j, axis in enumerate("xy"):
-        p = reg.get(f"camera.pan.{axis}") if hasattr(reg, "get") else None
+        pid = ids.get(axis)
+        p = reg.get(pid) if pid is not None and hasattr(reg, "get") else None
         if state.pan_out[j] and p is not None:
             p.nudge(-state.pan_out[j])          # what was applied, so never past a stop
     state.pan_out = [0.0, 0.0]
@@ -326,7 +343,7 @@ def step(state: TotemState | None, pad, reg, dt: float, role: str = "",
     if state.driving is None:                     # taking over: nothing jumps
         _give_back_pan(state, reg)
         state.driving, state.on_reg = role, reg
-        state.ang = [_base(reg, f"rot.phase.{n}") for n in PLANES]
+        state.ang = [_base(reg, f"{state.target}.phase.{n}") for n in PLANES]
         state.ref = None
         turn = (0.0, 0.0, 0.0)                    # what it turned before is not ours
         state.say(f"reading {role or 'the pad'} — {readout(state)}")
@@ -337,7 +354,7 @@ def step(state: TotemState | None, pad, reg, dt: float, role: str = "",
         p = PLANES.index(plane_of(i, state.w[i]))
         state.ang[p] = _fold(state.ang[p] + AXIS_SIGN[i] * math.radians(float(turn[i])))
     for p, name in enumerate(PLANES):
-        _set(reg, f"rot.phase.{name}", state.ang[p])
+        _set(reg, f"{state.target}.phase.{name}", state.ang[p])
     _pan(state, motion, reg, dt, pad)
 
 
@@ -347,13 +364,13 @@ def own_layout(model) -> bool:
 
 
 def reads_stick(model, reg, role: str) -> bool:
-    """Is the totem reading a pad of `model` and `role`, so its stick is off the camera
+    """Is the totem reading a pad of `model` and `role`, so its stick is off the steering
     job and free for a route? The one question, the device's and the pad window's."""
     return own_layout(model) and drives(state_of(reg), role)
 
 
 def quiet_stick(model, reg, role: str, steers: bool = True) -> bool:
-    """Does a route on this pad's stick let go, because the stick orbits instead?
+    """Does a route on this pad's stick let go, because the stick turns the target instead?
     Only where the stick has that job: a pad that doesn't `steer`
     keeps its routes, or the stick would be dead."""
     return own_layout(model) and steers and not drives(state_of(reg), role)
@@ -361,12 +378,12 @@ def quiet_stick(model, reg, role: str, steers: bool = True) -> bool:
 
 def keep_turn(state: TotemState | None, reg) -> None:
     """The phases back to the totem's angles, after the pad's rows ran: a row that fired
-    `camera.reset` (a Joy-Con's stick click) would otherwise show the shape at no
+    the target's reset (a Joy-Con's stick click) would otherwise show the shape at no
     rotation for a frame, and the totem would put it back on the next."""
     if state is None:
         return
     for p, name in enumerate(PLANES):
-        _set(reg, f"rot.phase.{name}", state.ang[p])
+        _set(reg, f"{state.target}.phase.{name}", state.ang[p])
 
 
 def skip_of(pad) -> frozenset:
@@ -393,9 +410,10 @@ def _buttons(state: TotemState, pad, reg) -> None:
 
 
 def _pan(state: TotemState, motion, reg, dt: float, pad=None) -> None:
-    """The tilt against the reference onto camera.pan, as a relative move
+    """The tilt against the reference onto the target's position (its pose's
+    x and y, `world.pose_ids`), as a relative move
     of what the totem added last frame: x right for the right side down,
-    up (pan.y −) for the far end up. Off, while a poi owns the pan (poi.py),
+    up (position.y −) for the far end up. Off, while a poi owns the pan (poi.py),
     or for a pad whose sensors move no position (`poi.no_position`, a
     Joy-Con), what it added is taken back."""
     want = [0.0, 0.0]
@@ -412,9 +430,11 @@ def _pan(state: TotemState, motion, reg, dt: float, pad=None) -> None:
     # pan_out is what the nudges applied — at the pan's stop less than
     # asked — so giving it back returns the pan exactly where it was
     out = list(state.pan_out)
+    ids = pose_ids(state.target) or {}
     for j, axis in enumerate("xy"):
         d = want[j] - out[j]
-        p = reg.get(f"camera.pan.{axis}")
+        pid = ids.get(axis)
+        p = reg.get(pid) if pid is not None else None
         if d and p is not None:
             out[j] += p.nudge(d)
     state.pan_out = out

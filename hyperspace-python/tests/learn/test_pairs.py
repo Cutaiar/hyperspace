@@ -29,7 +29,7 @@ from hyperspace.learn import (
 from hyperspace.routing import Binding
 
 UP_DOWN = "pair:hat.N/hat.S"
-TARGET = "view.speed"
+TARGET = "shape.1.speed"
 UP = gp.HATS["N"]
 DOWN = gp.HATS["S"]
 
@@ -78,17 +78,17 @@ ROADS = [by_learn_pair, by_learn_spring, by_learn_source, by_cable, by_cable_ste
 
 
 def test_a_pair_is_two_controls_of_one_pad(rig):
-    rig.learn.arm("view.speed", PAIR_WANT)
+    rig.learn.arm("shape.1.speed", PAIR_WANT)
     assert rig.learn.learn_pad_button("hat:N")
     assert rig.learn.learn_pad_button("hat@p2:S")
-    assert rig.learn.refused and rig.learn.learning == "view.speed"
+    assert rig.learn.refused and rig.learn.learning == "shape.1.speed"
     assert rig.learn.learn_pad_button("hat:S")
     assert rig.learn.learning is None
     assert rig.learn.pair_ask.new.source == "pair:hat.N/hat.S"
 
 
 def test_a_pair_learn_on_a_toggle_is_refused_and_ends(rig):
-    rig.learn.arm("view.faces", PAIR_WANT)
+    rig.learn.arm("shape.1.faces", PAIR_WANT)
     rig.learn.learn_pad_button("hat:N")
     assert rig.learn.learn_pad_button("hat:S")
     assert rig.learn.refused and rig.learn.learning is None
@@ -96,11 +96,11 @@ def test_a_pair_learn_on_a_toggle_is_refused_and_ends(rig):
 
 
 @pytest.mark.parametrize("rows, first, targets", [
-    ([Binding("hat:W", "view.bright", "step", 1.0)], False, [TARGET]),
-    ([Binding("hat@p2:N", "view.bright", "step", 1.0)], False, [TARGET]),
-    ([Binding("hat:N", "view.bright", "step", 1.0, enabled=False)], False, [TARGET]),
+    ([Binding("hat:W", "shape.1.bright", "step", 1.0)], False, [TARGET]),
+    ([Binding("hat@p2:N", "shape.1.bright", "step", 1.0)], False, [TARGET]),
+    ([Binding("hat:N", "shape.1.bright", "step", 1.0, enabled=False)], False, [TARGET]),
     ([], True, [TARGET]),
-    ([Binding(UP_DOWN, "view.bright", "step", 1.0)], False, sorted(["view.bright", TARGET])),
+    ([Binding(UP_DOWN, "shape.1.bright", "step", 1.0)], False, sorted(["shape.1.bright", TARGET])),
 ], ids=["other-pole", "another-pad", "switched-off", "same-pair-same-param", "same-pair-other-param"])
 def test_a_pair_that_conflicts_with_nothing_lands_without_asking(rig, rows, first, targets):
     clear_pad_rows(rig.table)
@@ -116,16 +116,16 @@ def test_a_pair_that_conflicts_with_nothing_lands_without_asking(rig, rows, firs
 
 def test_a_learn_that_moves_its_lane_does_not_count_its_own_route(rig):
     clear_pad_rows(rig.table)
-    rig.table.add(Binding(UP_DOWN, "camera.zoom", "push", 0.5))
+    rig.table.add(Binding(UP_DOWN, "shape.1.scale", "push", 0.5))
     assert by_learn_spring(rig) is None
-    assert rig.table.owner(TARGET).source == UP_DOWN and rig.table.owner("camera.zoom") is None
+    assert rig.table.owner(TARGET).source == UP_DOWN and rig.table.owner("shape.1.scale") is None
 
 
 def test_another_decks_route_on_a_pole_is_neither_read_nor_touched(stacks):
     s = stacks
     for b in s.table.of("hat"):
         s.table.remove(b)
-    theirs = s.two.table.add(Binding("pair:hat.N/hat.W", "camera.zoom", "push", 0.5))
+    theirs = s.two.table.add(Binding("pair:hat.N/hat.W", "shape.1.scale", "push", 0.5))
     s.learn.arm(TARGET, PAIR_WANT)
     s.learn.learn_pad_button("hat:N")
     s.learn.learn_pad_button("hat:S")
@@ -137,7 +137,7 @@ def test_another_decks_route_on_a_pole_is_neither_read_nor_touched(stacks):
 def test_take_over_lands_the_pair_and_the_poles_rows_go(rig, road):
     asked = road(rig)
     said = settle_pair(asked, TAKE_OVER, rig.reg)
-    assert "took over" in said and rig.reg["view.bright"].label in said
+    assert "took over" in said and rig.reg["shape.1.bright"].label in said
     assert any(b.source == UP_DOWN for b in rig.table.bindings)
     assert not {b.source for b in rig.table.of("hat")} & {"hat:N", "hat:S"}
     held = {r["source"] for r in json.loads(rig.path.read_text())["bindings"]}
@@ -147,7 +147,7 @@ def test_take_over_lands_the_pair_and_the_poles_rows_go(rig, road):
 @pytest.mark.parametrize("choice, moves_old", [(KEEP_BOTH, True), (TAKE_OVER, False)])
 def test_after_keep_both_a_press_moves_both_and_after_take_over_only_the_pair(rig, choice, moves_old):
     settle_pair(by_learn_pair(rig), choice, rig.reg)
-    speed, bright = rig.reg[TARGET], rig.reg["view.bright"]
+    speed, bright = rig.reg[TARGET], rig.reg["shape.1.bright"]
     s0, b0 = speed.position(), bright.position()
     pad = ScriptedPad()
     pad.frame()
@@ -163,7 +163,7 @@ def test_after_keep_both_a_press_moves_both_and_after_take_over_only_the_pair(ri
                          ids=["ungated", "gated"])
 def test_take_over_of_a_pair_sharing_a_pole_splits_it_keeping_sign_gate_and_scale(rig, gate):
     clear_pad_rows(rig.table)
-    row = rig.table.add(Binding("pair:hat.N/hat.W", "view.bright", "step", 3.0, **gate))
+    row = rig.table.add(Binding("pair:hat.N/hat.W", "shape.1.bright", "step", 3.0, **gate))
     asked = by_learn_pair(rig)
     assert any("pair D-pad up / left" in line for line in pair_lines(asked, rig.reg))
     said = settle_pair(asked, TAKE_OVER, rig.reg)
@@ -255,7 +255,7 @@ def test_a_refused_answer_leaves_every_stack_and_latch_as_it_was(stacks, choice,
     go(s)
     undo.by_hand(hand)
     s.meta.undo.latched = True           # a shut stack is the case a push could open
-    row = Binding(UP_DOWN, "master.gain", "push", 0.5)
+    row = Binding(UP_DOWN, "band.analyzer.gain", "push", 0.5)
     asked = PairAsk(s.table, row, lambda: s.table.replace_owner(row))
     asked.replaced = s.table.routes_replaced_n
     before, rows = stacks_as_they_are(s), list(s.table.bindings)
@@ -318,7 +318,7 @@ def test_taking_a_patch_route_pushes_a_step_on_each_stack(stacks):
     s = stacks
     for b in s.table.of("hat"):
         s.table.remove(b)
-    s.table.add(Binding("pair:hat.N/hat.W", "camera.zoom", "push", 0.5))
+    s.table.add(Binding("pair:hat.N/hat.W", "shape.1.scale", "push", 0.5))
     go(s)
     was = depth(s)
     s.learn.arm(TARGET, PAIR_WANT)
@@ -329,9 +329,9 @@ def test_taking_a_patch_route_pushes_a_step_on_each_stack(stacks):
     settle_pair(asked, TAKE_OVER, s.reg)
     go(s)
     assert depth(s) == (was[0] + 1, was[1] + 1)
-    assert s.table.owner("camera.zoom") is None
+    assert s.table.owner("shape.1.scale") is None
     z(s, meta=False)
-    assert s.table.owner("camera.zoom").source == "pair:hat.N/hat.W"
+    assert s.table.owner("shape.1.scale").source == "pair:hat.N/hat.W"
     assert any(b.source == UP_DOWN for b in s.table.bindings)     # the meta step not taken
 
 
@@ -368,3 +368,15 @@ def test_under_the_latch_the_meta_push_is_last(stacks):
     assert s.table.owner(TARGET).source == UP_DOWN
     press_z(s, meta=False)                           # the deck is shut: it says so
     assert s.table.owner(TARGET).source == UP_DOWN
+
+
+def test_with_bindings_json_refused_keep_both_lands_the_patch_route_and_take_over_is_refused(rig):
+    rig.table.refused = True                     # the launch refused the file
+    said = settle_pair(by_learn_spring(rig), KEEP_BOTH, rig.reg)
+    assert "nothing landed" not in said
+    assert any(b.source == UP_DOWN and b.target == TARGET for b in rig.table.routes())
+    assert not rig.path.exists()                 # a patch route: nothing for the file
+    rig.table.remove(next(b for b in rig.table.routes() if b.source == UP_DOWN))
+    said = settle_pair(by_learn_spring(rig), TAKE_OVER, rig.reg)
+    assert said.startswith("nothing landed") and "refused at launch" in said
+    assert rig.table.of("hat") and not rig.path.exists()

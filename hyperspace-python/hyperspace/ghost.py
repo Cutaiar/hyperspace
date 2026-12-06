@@ -12,7 +12,7 @@ The hands are a geometry node of the render graph
 (graph.py `Hands`): settled once a frame (`Ghost.settle`) and drawn by
 whatever the wiring says — their own layer (`layer`: opaque, with a
 depth buffer, into their own framebuffer, laid over a picture at
-`ghost.alpha` so a translucent hand shows no overlaps of its own; the
+`hands.<n>.alpha` so a translucent hand shows no overlaps of its own; the
 default, today's frame), and/or inside the scene (`draw_solid`: solid,
 before the see-through shape, so the shape's depth puts a hand in front
 of or behind it). As a layer laid on at the output no effect, echo or
@@ -22,23 +22,21 @@ alpha exactly as it was (the Pepper's Ghost rig); off, the
 hands do not draw at all and the frame is bit-identical to one without
 them.
 
-The one camera (A2, A3): the shape's eye (`eye.*`,
-`geometry.eye_matrix`) after a calibration from the Leap's mm into the
-shape's units (`calibration`, `hands.core.Units` in hands.json). Leap
-space (mm, origin at the camera, the table in hands/core.py) goes through
-the tracking mode's basis (`MODES`) into the *stage* — x right, y up, z
-toward the performer — and, by default, the calibration fits the
-calibrated box (the HANDS page's ranges, `<home>/hands.json`; the
-defaults without one) padded by a hand's reach into a 16:9 picture of the
-eye, tilted so the eye sees the hands from behind and above the
-performer, as the hands' own camera (`camera`, kept as the reference)
-did until A3.
+The camera: the scene's camera (`geometry.eye_matrix`) after the
+hands' pose, a calibration from the Leap's mm into the world's units
+(`calibration`, `hands.core.Units` in hands.json). Leap space (mm, origin
+at the camera, the table in hands/core.py) goes through the tracking
+mode's basis (`MODES`) into the *stage* — x right, y up, z toward the
+performer — and, by default, the calibration fits the calibrated box (the
+HANDS page's ranges, `<home>/hands.json`; the defaults without one) padded
+by a hand's reach into a 16:9 picture of the reference eye, tilted so the
+eye sees the hands from behind and above the performer.
 
 Leaving the box: a hand that is no longer reported fades out over
 FADE_OUT where it was last seen, and fades in over FADE_IN when it comes
 back — it neither freezes nor snaps.
 
-The drawn object is swappable (`ghost.style`). `HandPose` is
+The drawn object is swappable (`hands.<n>.style`). `HandPose` is
 the data path (stage-space joints and the bones' raw rotations, per hand,
 with its fade and colour); a style is a pure function from one pose to
 spheres, tubes and triangles (`PARTS`: HANDS — a sphere per joint, a
@@ -59,20 +57,27 @@ import moderngl
 import numpy as np
 
 from . import handmesh, writes
-from .geometry import EYE_DISTANCE, EYE_FOV, eye_matrix, eye_position
+from .geometry import EYE_DISTANCE, EYE_FOV, eye_matrix
 from .glsl import QUAD_VS
+from .world import Pose, quat_of
 
+# the hands nodes' params' group (`hands.<n>.*`, their drawn look: a
+# patch group), and the tracker's room setting the drawn hands follow — the
+# tracker's own group, `hands`, the meta controller's
 GROUP = "ghost"
+MIRROR = "hands.mirror"
+MIRROR_GROUP = "hands"
+# a hands node's params' keys, `<node id>.<key>`, in order
+KEYS = ("on", "alpha", "guide", "tethers", "style", "material")
 
 FADE_IN = 0.10      # s: a hand that enters comes up this fast
 FADE_OUT = 0.30     # s: one that leaves fades over this, where it was last seen
 PAD = 60.0          # mm around the palm box: the fingers reach past the palm
-FOV_Y = 38.0        # degrees, the camera's vertical field of view
 # the reference picture the default calibration ("from the
 # box", `calibration`) fits the padded box into, through the shape's eye —
 # 16:9, the party projector's, as the 1080p cap and PAN_REF_PX are
 CAL_ASPECT = 16.0 / 9.0
-ELEVATION = 32.0    # degrees the camera looks down onto the hands
+ELEVATION = 32.0    # degrees the default calibration tilts the stage: the eye looks down onto the hands
 SAMPLES = 4         # MSAA for the hands' own framebuffer
 FINGER_R = 0.085    # finger radius as a fraction of palm width, when bones give none
 BONE_R = 0.42       # a bone's capsule radius as a fraction of its reported width
@@ -86,7 +91,7 @@ COLOURS = {"left": (0.88, 0.92, 1.00), "right": (1.00, 0.82, 0.78)}
 # table in hands/core.py. Screentop and HMD are not measured: screentop is
 # the desktop camera turned over about its z axis (it hangs above the
 # hands, looking down); HMD follows the Ultraleap Unity plugin's default
-# head mount (+y out of the face, +z down). `ghost.mirror` flips x after.
+# head mount (+y out of the face, +z down). `hands.mirror` flips x after.
 MODES: dict[str, tuple[tuple[float, float, float], ...]] = {
     "desktop": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
     "screentop": ((-1.0, 0.0, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0)),
@@ -107,8 +112,9 @@ MATERIALS = ["PLAIN", "BONE", "GLASS", "EMBER"]
 
 @dataclass
 class GhostState(writes.Observed):
-    """What the ghost.* params write. The look's, but for `mirror`: see
-    `register`."""
+    """What a hands node's params (`hands.<n>.*`) write, kept in the node
+    store under its id. The look's, but for `mirror`: the tracker's room
+    setting (`hands.mirror`), written here by `RoomSetting`."""
 
     on: bool = False
     alpha: float = 0.6
@@ -135,17 +141,9 @@ def show_look(state: GhostState | None = None) -> GhostState:
     return st
 
 
-def prefix(n: int = 1) -> str:
-    """The n-th hands node's id prefix, by the naming rule (ENGINEERING §2):
-    `ghost`, then `ghost.2`, … — same group, so an extra hands node's params are the meta controller's like the first's."""
-    if n < 1:
-        raise ValueError(f"hands instances start at 1, not {n}")
-    return GROUP if n == 1 else f"{GROUP}.{n}"
-
-
 class RoomSetting:
     """The room's one mirror (one for every hands
-    node): the value is held here, on `ghost.mirror`, and written to every
+    node): the value is held here, on `hands.mirror`, and written to every
     `GhostState` that follows it, every deck's and every hands node's, each
     held weakly (a deck rebuilt or dropped lets its old state go, and is never
     written again)."""
@@ -173,9 +171,11 @@ class RoomSetting:
             st.mirror = self.value
 
 
-def _the_mirror(reg, state: GhostState) -> RoomSetting:
-    """`ghost.mirror`'s room setting, the param declared here if it isn't yet."""
-    mirror = reg.get(f"{GROUP}.mirror")
+def declare_mirror(reg) -> RoomSetting:
+    """`hands.mirror`'s room setting, the param declared here if it isn't
+    yet: the tracker's (group `hands`, the meta controller's — one for the
+    room, kept by the install), read by every hands node's state."""
+    mirror = reg.get(MIRROR)
     room = mirror.__dict__.get("room") if mirror is not None else None
     if isinstance(room, RoomSetting):
         return room
@@ -193,9 +193,9 @@ def _the_mirror(reg, state: GhostState) -> RoomSetting:
         # the meta controller's: one setting for the room, owned by the
         # meta controller's param and read from there — written to every live deck's
         # hands state, held weakly so a deck rebuilt lets its old state go
-        room = RoomSetting(bool(state.mirror))
+        room = RoomSetting()
         mirror = reg.toggle(
-            f"{GROUP}.mirror", "Ghost mirror", lambda: room.value, room.set, group=GROUP,
+            MIRROR, "Hands mirror", lambda: room.value, room.set, group=MIRROR_GROUP,
             modulatable=False,
             tip="Flip the ghost hands left for right, the hands only and every hands "
                 "node — for a real mirror in front of the performer's hands. For a "
@@ -206,37 +206,31 @@ def _the_mirror(reg, state: GhostState) -> RoomSetting:
     return room
 
 
-def register(reg, state: GhostState, n: int = 1) -> None:
-    """ghost.* — the hands' look, patch params (schema `/10`): a loadable patch is a complete look, so it carries how the
-    hands are drawn and a load lands it, as it lands the eye — the one
-    exception is `mirror` (`params.SHARED_META_KEYS`), a fact of the room (a
-    real mirror in front of the performer's hands): the meta controller's single
-    copy, kept by the show, declared once and written to every deck's
-    hands state. They show on the HANDS page and can be
-    learned onto a desk button or knob. Only `on` and `alpha` are
-    modulatable (a hand or an LFO may drive them); `mirror`, `guide`,
-    `tethers` and `style` are settings of the meta controller and the show — a
-    performer's row on the mirror would flip the hands with a hand's move,
-    and a style stepping under an LFO would swap the drawn object
-    mid-gesture.
-
-    `n` ≥ 2 declares a second hands node's own set
-    (`ghost.2.on` … "Ghost 2 opacity") on its own state, without a mirror: its
-    state follows `ghost.mirror`, so a hands node adds nothing to what's
-    shared and none is left behind when a deck drops it."""
-    pre, lb = prefix(n), "Ghost" if n == 1 else f"Ghost {n}"
+def register(reg, name: str, state: GhostState) -> None:
+    """Hands node `name`'s look (`hands.1`: `hands.1.on`, `hands.1.alpha`
+    … "Hands 1 opacity"), patch params over `state` (`params.declare_nodes`
+    makes it, in the node store): a loadable patch is a complete look, so it
+    carries how the hands are drawn and a load lands it, as it lands the eye.
+    The state follows the room's mirror (`hands.mirror`, the tracker's,
+    `declare_mirror`), so a hands node adds nothing to what's shared and none
+    is left behind when a deck drops it. They show on the HANDS page and the
+    node's side panel and can be learned onto a desk button or knob. Only
+    `on` and `alpha` are modulatable (a hand or an LFO may drive them);
+    `guide`, `tethers`, `style` and `material` are settings — a style stepping
+    under an LFO would swap the drawn object mid-gesture."""
+    pre, lb = name, "Hands " + name.rpartition(".")[2]
     if f"{pre}.on" in reg:
         # (declared already, each deck's landing of a held node: it follows still,
         # a node from before a hot reload included)
-        _the_mirror(reg, state).follow(state)
+        declare_mirror(reg).follow(state)
         return
-    reg.toggle(f"{pre}.on", f"{lb} hands", *writes.cell(state, "on", bool), group=GROUP,
+    reg.toggle(f"{pre}.on", f"{lb} on", *writes.cell(state, "on", bool), group=GROUP,
                tip="Draw both tracked hands over the render, after every effect — "
                    "so a newcomer sees their hands are in there. Needs the tracker on.")
     reg.continuous(f"{pre}.alpha", f"{lb} opacity", *writes.cell(state, "alpha", float), lo=0.0, hi=1.0,
                    fmt=lambda v: f"{v * 100:.0f}%", group=GROUP,
                    tip="How solid the ghost hands are over the picture.")
-    _the_mirror(reg, state).follow(state)
+    declare_mirror(reg).follow(state)
     reg.enum(f"{pre}.guide", f"{lb} guide", *writes.cell(state, "guide", int), GUIDES, group=GROUP,
              modulatable=False,
              tip="What each hand is doing: a ball per axis (x red, y green, z blue), a "
@@ -310,102 +304,57 @@ def box_of(source) -> tuple[tuple[float, float], ...]:
     return tuple(out)
 
 
-def _look(eye: np.ndarray, at: np.ndarray) -> np.ndarray:
-    f = at - eye
-    f /= np.linalg.norm(f)
-    r = np.cross(f, (0.0, 1.0, 0.0))
-    r /= np.linalg.norm(r)
-    u = np.cross(r, f)
-    v = np.eye(4)
-    v[0, :3], v[1, :3], v[2, :3] = r, u, -f
-    v[:3, 3] = -v[:3, :3] @ eye
-    return v
-
-
-def _perspective(fovy: float, aspect: float, near: float, far: float) -> np.ndarray:
-    f = 1.0 / math.tan(math.radians(fovy) / 2.0)
-    p = np.zeros((4, 4))
-    p[0, 0], p[1, 1] = f / aspect, f
-    p[2, 2] = (far + near) / (near - far)
-    p[2, 3] = 2.0 * far * near / (near - far)
-    p[3, 2] = -1.0
-    return p
-
-
 def stage_box(box, m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """(lo, hi) of the palm box in the stage, padded by PAD: what the
-    camera frames."""
+    default calibration fits into the reference picture."""
     corners = np.array([(x, y, z) for x in box[0] for y in box[1] for z in box[2]])
     st = corners @ m.T
     return st.min(axis=0) - PAD, st.max(axis=0) + PAD
 
 
-def camera(box, m: np.ndarray, aspect: float) -> tuple[np.ndarray, np.ndarray]:
-    """(view_proj 4×4, eye) for a palm box in Leap mm seen through the
-    stage basis `m`: behind the performer's hands and ELEVATION above
-    them, looking at the box's centre, as close as it can stand with every
-    corner of the padded box in frame."""
-    lo, hi = stage_box(box, m)
-    centre = (lo + hi) / 2.0
-    pad = np.array([(x, y, z) for x in (lo[0], hi[0]) for y in (lo[1], hi[1])
-                    for z in (lo[2], hi[2])]) - centre
-    e = math.radians(ELEVATION)
-    back = np.array([0.0, math.sin(e), math.cos(e)])      # from the centre toward the eye
-    right = np.array([1.0, 0.0, 0.0])
-    up = np.cross(back, right)
-    ty = math.tan(math.radians(FOV_Y) / 2.0)
-    tx = ty * max(aspect, 1e-3)
-    # each corner c (relative to the centre) is in frame when its distance
-    # along the view, d − c·back, covers its offsets across it
-    along = pad @ back
-    d = float(np.max(np.maximum(np.abs(pad @ right) / tx, np.abs(pad @ up) / ty) + along))
-    eye = centre + back * d
-    reach = float(np.linalg.norm(hi - lo))
-    near, far = max(d - reach, 5.0), d + reach
-    return _perspective(FOV_Y, aspect, near, far) @ _look(eye, centre), eye
-
-
-# ------------------------------------------------------- the one camera (A2)
+# ------------------------------------------------------- the hands in the world
 #
-# The shape sits in a world with one fixed eye (`eye.*`,
-# geometry.eye_matrix) and a calibration that maps the Leap's mm into that
-# world (hands.core.Units, in hands.json). The hands draw through
-# `shared_camera` (`Ghost.poses`); `camera` above is the hands' own camera,
-# kept as the reference the default calibration is tuned against
-# (tests/devices/test_hands_drawn.py).
+# The hands are a world object like the shape: their pose is the
+# calibration (`calibration`: the stage into the world, from hands.json's
+# units, hands.core.Units, or fitted to the box), placed by the world
+# (`world.World.sync`, its offset on the hands node's object), and seen
+# through the camera of the scene that draws them (`through_eye`,
+# `Ghost.poses`).
 #
-# The eye is the loadable patch's, and
-# where the hands are drawn decides what it does to them. The calibration
-# (the box into the world) is the meta controller's: fitted to the **reference eye**
-# (`EYE_FOV` / `EYE_DISTANCE`, the defaults) whatever the loadable patch's eye, so
-# the hands sit in the same world as the shape. Hands drawn **in the scene**
-# are seen through the loadable patch's eye like the shape — a zoomed eye scales
-# both alike. Hands drawn as **a layer** are a screen-space picture: drawn
-# through the reference eye too (`Settled.layer`), they keep their size and
-# place on screen whatever the loadable patch's eye. At the default eye the two are
-# the same matrix, so no picture of before moves.
+# The calibration is the meta controller's: fitted to the **reference eye**
+# (`EYE_FOV` / `EYE_DISTANCE`, the default camera's) whatever the scene's
+# camera, so the hands sit in the same world as the shape. Hands drawn **in
+# the scene** are seen through its camera like the shape — a zoomed camera
+# scales both alike. Hands drawn as **a layer** are a screen-space picture:
+# drawn through the reference eye (`Settled.layer`), they keep their size
+# and place on screen whatever the scene's camera. At the default camera the
+# two are the same matrix.
 
-def calibration(box, m: np.ndarray, units=None) -> np.ndarray:
-    """Leap mm → world, 4×4 (column vectors): world = s·R_x(tilt)·(m·p − c).
+def calibration(box, m: np.ndarray, units=None) -> Pose:
+    """The hands' pose: stage → world, world = s·R_x(tilt)·(q − c) for a
+    stage point q = m·p (p in Leap mm) — a `world.Pose` of scale s, turn
+    R_x(tilt) and position −s·R_x(tilt)·c, what the world places every
+    hands node by (`world.World.sync`). Leap mm → world is it after the
+    basis (`leap_to_world`).
 
-    `m` is the stage basis (`basis`: the tracking mode, `ghost.mirror`
+    `m` is the stage basis (`basis`: the tracking mode, `hands.mirror`
     included). `units` is `hands.core.Units` (None: all from the box):
     its `origin` (Leap mm) is the point that lands on the world's centre,
-    else the padded box's centre (`stage_box`, what `camera` looks at);
+    else the padded box's centre (`stage_box`);
     its `mm` is millimetres per shape unit (s = 1 / mm), else the scale at
     which every corner of the padded box is in the eye's frame of a
-    reference picture `CAL_ASPECT` wide (16:9, the party projector), as
-    tightly as `camera` frames it on that picture — a room setting, so the
+    reference picture `CAL_ASPECT` wide (16:9, the party projector), with
+    some corner touching its edge — a room setting, so the
     same on every output (fitted to the 16:9 picture, not the shorter
     side of a square). The eye fitted to is the meta controller's reference eye
     (`EYE_FOV` / `EYE_DISTANCE`), never the loadable patch's (no argument takes another, so nobody can pass the loadable patch's back in).
     `tilt` (degrees, 32 = ELEVATION) turns the stage's up toward the eye:
-    the eye looks along the world's −z, and the ghost camera looked down
-    onto the hands from that high."""
+    the eye looks along the world's −z, so it sees the hands from that high
+    above and behind them."""
     fov, distance, a = EYE_FOV, EYE_DISTANCE, CAL_ASPECT
     tilt = math.radians(float(getattr(units, "tilt", ELEVATION)))
     ct, st = math.cos(tilt), math.sin(tilt)
-    # R_x(tilt): the ghost camera's "back" (0, sin e, cos e) onto +z, the eye
+    # R_x(tilt): the stage's "back" from the hands, (0, sin e, cos e), onto +z, the eye
     rot = np.array([[1.0, 0.0, 0.0], [0.0, ct, -st], [0.0, st, ct]])
     lo, hi = stage_box(box, m)
     origin = getattr(units, "origin", None)
@@ -425,45 +374,35 @@ def calibration(box, m: np.ndarray, units=None) -> np.ndarray:
         c = corners @ rot.T
         need = np.maximum(np.abs(c[:, 0]) / tx, np.abs(c[:, 1]) / ty) + c[:, 2]
         s = float(distance) / max(float(np.max(need)), 1e-6)
-    out = np.eye(4)
-    out[:3, :3] = s * rot @ m
-    out[:3, 3] = -s * rot @ centre
-    return out
+    q = quat_of(rot)
+    return Pose(-s * rot @ centre, q, q, s)
 
 
-def shared_camera(box, m: np.ndarray, aspect: float, units=None, *,
-                  fov: float | None = None, distance: float | None = None
-                  ) -> tuple[np.ndarray, np.ndarray]:
-    """(view_proj 4×4, eye) like `camera`, but through the shape's eye:
-    `geometry.eye_matrix` (the `eye.*` params; the defaults when None)
-    after `calibration` — fitted to the meta controller's reference eye, never to
-    `fov` / `distance` (the hands live in the world,
-    so a loadable patch's zoomed eye sees them as it sees the shape). `view_proj`
-    takes Leap-basis stage points, as `camera`'s does — the calibration's
-    stage basis is undone first — and `eye` is the eye's position in that
-    stage space, for the shading. What the hands node draws with; with no `fov` / `distance`, the reference eye's view — what a
-    hands layer draws with (`Settled.layer`)."""
-    return through_eye(calibration(box, m, units), m, aspect, fov, distance)
+def leap_to_world(place: Pose, m: np.ndarray) -> np.ndarray:
+    """Leap mm → world, 4×4 (column vectors): the hands' pose `place`
+    (`calibration`, or the world's placement of it) after the stage basis
+    `m`."""
+    basis_m = np.eye(4)
+    basis_m[:3, :3] = m
+    return place.model3() @ basis_m
 
 
-def through_eye(cal: np.ndarray, m: np.ndarray, aspect: float, fov: float | None = None,
-                distance: float | None = None, yaw: float = 0.0,
-                pitch: float = 0.0) -> tuple[np.ndarray, np.ndarray]:
-    """`shared_camera`'s second half: (view_proj, eye) of calibration `cal`
-    (stage basis `m`) seen through the eye `fov` / `distance` (the reference
-    eye when None) on a picture `aspect` wide. No fit: `Ghost.poses` fits
-    the calibration once (cached) and looks at it through two eyes."""
-    fov = EYE_FOV if fov is None else fov
-    distance = EYE_DISTANCE if distance is None else distance
+def through_eye(place: Pose, aspect: float, camera=None) -> tuple[np.ndarray, np.ndarray]:
+    """(view_proj 4×4, eye) of the hands placed at
+    `place` (stage → world: `calibration`, or the world's placement of it)
+    seen through `camera` (its `pose` and `fov`: a `view.CameraState`; the
+    reference eye, the default camera, when None) on a picture `aspect`
+    wide. No fit: `Ghost.poses` fits the calibration once (cached) and
+    looks at it through two cameras."""
+    pose = getattr(camera, "pose", None)
+    fov = float(getattr(camera, "fov", EYE_FOV))
     # the ghost's poses are already in the stage (m · leap): the matrix
-    # takes stage points, so the basis inside the calibration is undone
-    undo = np.eye(4)
-    undo[:3, :3] = m.T            # m is orthonormal (a signed permutation)
-    stage_to_world = cal @ undo
-    # (an eye orbited about the world origin, `yaw` / `pitch`)
-    vp = eye_matrix(max(aspect, 1e-3), 1.0, fov, distance, yaw=yaw, pitch=pitch) @ stage_to_world
-    eye_world = (np.array([0.0, 0.0, float(distance), 1.0]) if not (yaw or pitch)
-                 else np.array([*eye_position(distance, yaw, pitch), 1.0]))
+    # takes stage points
+    stage_to_world = place.model3()
+    vp = eye_matrix(max(aspect, 1e-3), 1.0, pose, fov) @ stage_to_world
+    at = (np.asarray(pose.position, dtype=np.float64)[:3] if pose is not None
+          else np.array([0.0, 0.0, EYE_DISTANCE]))
+    eye_world = np.array([*at, 1.0])
     eye = np.linalg.solve(stage_to_world, eye_world)[:3]
     return vp, eye
 
@@ -477,7 +416,7 @@ class Settled(tuple):
     as the three."""
 
     layer: tuple | None = None
-    # the calibration, the stage basis and the aspect, so
+    # the hands' placement (stage → world) and the aspect, so
     # another scene's eye sees the same poses (`through`)
     fit: tuple | None = None
 
@@ -487,17 +426,14 @@ class Settled(tuple):
         out.fit = fit
         return out
 
-    def through(self, eye) -> tuple:
-        """These poses through `eye` (another scene's — an
-        `EyeState`, anything with `eye_fov`, `eye_distance`, `eye_yaw`,
-        `eye_pitch`): ``(poses, view_proj, eye)``. Itself without a fit."""
+    def through(self, camera) -> tuple:
+        """These poses through `camera` (another scene's, a
+        `view.CameraState`): ``(poses, view_proj, eye)``. Itself without a
+        fit."""
         if self.fit is None:
             return self
-        cal, m, aspect = self.fit
-        vp, at = through_eye(cal, m, aspect, getattr(eye, "eye_fov", None),
-                             getattr(eye, "eye_distance", None),
-                             float(getattr(eye, "eye_yaw", 0.0)),
-                             float(getattr(eye, "eye_pitch", 0.0)))
+        place, aspect = self.fit
+        vp, at = through_eye(place, aspect, camera)
         return (self[0], vp, at)
 
 
@@ -509,10 +445,8 @@ class HandPose:
 
     `joints` is (5, 5, 3): per digit (thumb … pinky) its five joints, base
     to tip — or (0, 5, 3) for a palm-only skeleton. `widths` (5, 4) the
-    bones' reported widths (0 where unreported). `rots` (5, 4, 4) the
-    bones' raw quaternions in Leap space; `basis` takes Leap to stage
-    (a skinned mesh composes the two). `palm`, `normal`, `direction` and
-    `width` the palm frame; `fade` 0–1; `colour` linear RGB."""
+    bones' reported widths (0 where unreported). `palm`, `normal`,
+    `direction` and `width` the palm frame; `fade` 0–1; `colour` linear RGB."""
 
     side: str
     palm: np.ndarray
@@ -521,8 +455,6 @@ class HandPose:
     width: float
     joints: np.ndarray
     widths: np.ndarray
-    rots: np.ndarray
-    basis: np.ndarray
     fade: float = 1.0
     colour: tuple[float, float, float] = (1.0, 1.0, 1.0)
     # the guide drawn with this hand (`guide`): sphere rows (x, y, z, r, rgba)
@@ -543,13 +475,11 @@ def pose(side: str, skel: dict, m: np.ndarray, fade: float = 1.0) -> HandPose:
         j = np.array([[d[0]["prev"]] + [b["next"] for b in d] for d in digits], dtype=np.float64)
         joints = j @ m.T
         widths = np.array([[b.get("width", 0.0) for b in d] for d in digits], dtype=np.float64)
-        rots = np.array([[b.get("rot", (0, 0, 0, 1)) for b in d] for d in digits],
-                        dtype=np.float64)
     else:
         joints = np.zeros((0, 5, 3))
-        widths, rots = np.zeros((0, 4)), np.zeros((0, 4, 4))
+        widths = np.zeros((0, 4))
     return HandPose(side, v(skel["palm"]), v(skel["normal"]), v(skel["direction"]),
-                    float(skel.get("width") or PALM_W), joints, widths, rots, m, fade,
+                    float(skel.get("width") or PALM_W), joints, widths, fade,
                     COLOURS.get(side, (1.0, 1.0, 1.0)))
 
 
@@ -1031,7 +961,7 @@ void main() {
         vec3 hot = mix(vec3(0.35, 0.02, 0.0), vec3(1.0, 0.75, 0.25), heat);
         rgb = hot * (0.55 + 0.75 * diff) + 0.65 * rim * rim * vec3(1.0, 0.45, 0.1);
     }
-    // premultiplied by the hand's fade: the composite lays it over at ghost.alpha
+    // premultiplied by the hand's fade: the composite lays it over at hands.<n>.alpha
     f_color = vec4(min(rgb, vec3(1.0)) * a, a);
 }
 """
@@ -1604,7 +1534,7 @@ class Ghost:
         self._depth: moderngl.Texture | None = None       # the layer's depth
         self._shown = False      # `layer` drew this frame: `tex` is the layer
         self.now = None          # this frame's (poses, view_proj, eye), `settle`'s
-        # the readout layer: the guide and the tethers apart
+        # the guide layer: the guide and the tethers apart
         # from the hands, made on first use, only while a pipeline puts the
         # hands through the effects with the guide on
         self._ro_size = (0, 0)
@@ -1643,7 +1573,7 @@ class Ghost:
                 out.append((side, sd.skel, sd.fade))
         return out
 
-    def calibrated(self, box, m: np.ndarray, units=None) -> np.ndarray:
+    def calibrated(self, box, m: np.ndarray, units=None) -> Pose:
         """`calibration(box, m, units)`, fitted once and kept until one of
         the three changes (the fit is the meta controller's — the
         box, the basis with its mirror, hands.json's units — never the eye
@@ -1657,15 +1587,16 @@ class Ghost:
             hit = self._cal = (key, calibration(box, m, units))
         return hit[1]
 
-    def poses(self, t: float, aspect: float, fov: float | None = None,
-              distance: float | None = None, yaw: float = 0.0, pitch: float = 0.0):
+    def poses(self, t: float, aspect: float, camera=None, offset=None):
         """This frame's poses and camera, or None when nothing would show.
 
-        The camera is the shape's eye (`shared_camera`: the
-        `eye.*` params, `fov` / `distance`, their defaults when None) after
+        The camera is `camera` (`through_eye`: a `view.CameraState`, the
+        default camera when None) after the hands' world pose: their pose,
         the Leap calibration (`HandsIO.units`, from the box when the source
-        has none) — the one camera the scene is drawn in, so the hands can
-        be drawn inside the scene. A `Settled`, whose `layer`
+        has none), ∘ `offset` (the world's offset on this hands node's
+        object, `world.World.offset`; None none) — the camera the scene
+        is drawn in, so the hands can be drawn inside the scene. A
+        `Settled`, whose `layer`
         is the same poses through the meta controller's reference eye, for a hands
         layer (at the default eye the two are one). Steps the fades: call
         it once a frame (`settle`)."""
@@ -1688,10 +1619,11 @@ class Ghost:
         m = basis(cfg.get("mode", "desktop"), st.mirror)
         box = box_of(self.source)
         cal = self.calibrated(box, m, getattr(self.source, "units", None))
-        vp, eye = through_eye(cal, m, aspect, fov, distance, yaw, pitch)
+        place = cal if offset is None or offset.is_identity() else cal.compose(offset)
+        vp, eye = through_eye(place, aspect, camera)
         # (the reference eye's, for a layer laid without depth —
         # one 4×4 product off the cached fit, so no shortcut to keep exact)
-        ref = through_eye(cal, m, aspect)
+        ref = through_eye(place, aspect)
         poses = [pose(side, sk, m, fade) for side, sk, fade in seen]
         if st.guide:
             lo, hi = stage_box(box, m)
@@ -1714,24 +1646,23 @@ class Ghost:
                                 anchors)
                 if st.tethers and rows:
                     p.tethers = tethers(p.side, rows, anchors)
-        return Settled(poses, vp, eye, ref, fit=(cal, m, aspect))
+        return Settled(poses, vp, eye, ref, fit=(place, aspect))
 
-    def settle(self, t: float, aspect: float, fov: float | None = None,
-               distance: float | None = None, yaw: float = 0.0, pitch: float = 0.0):
+    def settle(self, t: float, aspect: float, camera=None, offset=None):
         """The frame's hands, once (the hands geometry node's
         `run`): the fades stepped and the poses and the camera kept in
         `now` — (poses, view_proj, eye), or None when nothing shows — for
         every draw of this frame: inside the scene (`draw_solid`), into
-        the hands' layer and the readout (`layer(…, now=…)`)."""
-        self.now = self.poses(t, aspect, fov, distance, yaw, pitch)
+        the hands' layer and the guide (`layer(…, now=…)`)."""
+        self.now = self.poses(t, aspect, camera, offset)
         return self.now
 
     def draw_solid(self, now, lines: bool = False) -> bool:
         """The hands into whatever is bound — the scene's framebuffer, with
         its depth — as solid geometry (hands inside the scene
-        are drawn first, opaque, `ghost.alpha` not applied; the
+        are drawn first, opaque, `hands.<n>.alpha` not applied; the
         see-through shape is depth-tested against them after). The style's
-        parts only: the guide and the tethers are the readout's, never the
+        parts only: the guide and the tethers are the guide layer's, never the
         scene's. Each hand is premultiplied by its fade and laid over
         (`ONE, ONE_MINUS_SRC_ALPHA`), so a hand fading in or out is
         see-through for those tenths of a second. Leaves the depth test
@@ -1781,7 +1712,7 @@ class Ghost:
     @property
     def tex(self) -> moderngl.Texture | None:
         """The hands' layer `layer` drew last (premultiplied by each hand's
-        fade, frame-sized, the guide and the tethers in it unless `readout`
+        fade, frame-sized, the guide and the tethers in it unless `split_guide`
         holds them); None when it drew nothing. Valid until the next
         `layer`."""
         return self._tex if getattr(self, "_shown", False) else None
@@ -1794,14 +1725,14 @@ class Ghost:
         return getattr(self, "_depth", None) if getattr(self, "_shown", False) else None
 
     @property
-    def readout(self) -> moderngl.Texture | None:
-        """The readout layer: the guide and the
+    def guide_tex(self) -> moderngl.Texture | None:
+        """The guide layer: the guide and the
         tethers' labels, apart from the hands so the effects never bend
-        them — drawn by `layer(…, readout=True)` only while the guide is on;
+        them — drawn by `layer(…, split_guide=True)` only while the guide is on;
         None otherwise (then they are in `tex`)."""
         return self._ro_tex if getattr(self, "_ro_shown", False) else None
 
-    def layer(self, size: tuple[int, int], t: float, readout: bool = False,
+    def layer(self, size: tuple[int, int], t: float, split_guide: bool = False,
               now=None, hands: bool = True, settled: bool = False,
               lines: bool = False, world: bool = False) -> bool:
         """Render the hands' layer at `size` (the frame's) for time `t`:
@@ -1819,12 +1750,12 @@ class Ghost:
         keep their size and place on screen whatever the loadable patch's eye —
         unless `world` (the layer is laid depth-aware, `HandsLayer.in_world`:
         its depth is compared with the scene's, so it is drawn through the
-        scene's eye, one projection for both). The readout alone (`hands`
+        scene's eye, one projection for both). The guide alone (`hands`
         False: the hands are in the scene) is drawn through the scene's eye,
         so a gauge on the hand stays on it.
 
-        `readout` (a pipeline will put the hands through the effects): the
-        guide and the tethers go into a second layer, `readout`, instead —
+        `split_guide` (a pipeline will put the hands through the effects): the
+        guide and the tethers go into a second layer, `guide_tex`, instead —
         the hands drawn there depth-only first, so an ON HAND gauge is
         still hidden behind the palm, then the guide's spheres and tubes,
         then the tethers. Only while the guide is on; with it off, or if
@@ -1833,7 +1764,7 @@ class Ghost:
         `settled` — the hands geometry node settled the frame
         once (`settle`) and `now` is what it got (the scene may already
         have drawn those poses); else the layer settles them itself. `hands`
-        False draws the readout alone (the hands are
+        False draws the guide alone (the hands are
         inside the scene and no output wants their own layer): False when
         there is no guide. `lines` (a hands node drawn as
         lines): the style's parts as edges; the guide stays solid, drawn
@@ -1850,11 +1781,11 @@ class Ghost:
         if self.geometry is None and not self._build():
             return False
         if not hands:
-            readout = True
+            split_guide = True
         elif not self._ensure((w, h)):
             return False                 # nothing bound, nothing drawn: no layer
-        split = (readout and any(p.guide[0] or p.guide[1] or p.tethers for p in poses)
-                 and self._ensure_readout((w, h)))
+        split = (split_guide and any(p.guide[0] or p.guide[1] or p.tethers for p in poses)
+                 and self._ensure_guide((w, h)))
         if not hands and not split:
             return False
         # the style draws the hands; the guide's rows ride with each pose as
@@ -1888,7 +1819,7 @@ class Ghost:
                         ro.color_mask = (True, True, True, True)
                         ro.use()
                 ctx.viewport = (0, 0, w, h)
-                # the guide is a readout, never a material: PLAIN by the default
+                # the guide shows what the hands send, never a material: PLAIN by the default
                 self.geometry.draw(poses, view_proj, eye, None, guides)
                 ctx.disable(moderngl.DEPTH_TEST)
                 if any(p.tethers for p in poses):
@@ -1908,7 +1839,7 @@ class Ghost:
                     lines: bool = False) -> None:
         """`layer`'s hands: opaque with depth into the layer's own
         framebuffer, the guide and the tethers with them unless `split`
-        puts them in the readout, resolved into `tex` (and the depth into
+        puts them in the guide, resolved into `tex` (and the depth into
         `depth`)."""
         ctx = self.ctx
         draw_fbo = self._msaa if self._msaa is not None else self._fbo
@@ -1939,7 +1870,7 @@ class Ghost:
         if over and not split and shown:
             _clear_depth(ctx, draw_fbo)
             ctx.viewport = (0, 0, *self.size)
-            # the guide is a readout, never a material: PLAIN by the default
+            # the guide shows what the hands send, never a material: PLAIN by the default
             draw(poses, view_proj, eye, None, guides)
         ctx.disable(moderngl.DEPTH_TEST)
         if not split and any(p.tethers for p in poses):
@@ -1950,7 +1881,7 @@ class Ghost:
     def composite(self, target: moderngl.Framebuffer, vp: tuple[int, int, int, int],
                   opaque: bool = True, flip: tuple[bool, bool] = (False, False)) -> bool:
         """Lay the layer `layer` drew over `target`'s rect `vp` at
-        `ghost.alpha`, premultiplied, scaled to the rect (1:1 when it is
+        `hands.<n>.alpha`, premultiplied, scaled to the rect (1:1 when it is
         the layer's size). On an opaque ground the target's alpha is left
         exactly as it is; on overlay's see-through ground the
         hands add their coverage to it. Leaves `target` bound with `vp`
@@ -1959,11 +1890,11 @@ class Ghost:
         only at the output stage, never into the effects' input (hands-through: the frame is flipped whole when shown)."""
         return self._lay(self.tex, target, vp, opaque, flip)
 
-    def composite_readout(self, target: moderngl.Framebuffer,
+    def composite_guide(self, target: moderngl.Framebuffer,
                           vp: tuple[int, int, int, int], opaque: bool = True,
                           flip: tuple[bool, bool] = (False, False)) -> bool:
-        """`composite` for the readout layer, when there is one."""
-        return self._lay(self.readout, target, vp, opaque, flip)
+        """`composite` for the guide layer, when there is one."""
+        return self._lay(self.guide_tex, target, vp, opaque, flip)
 
     def _lay(self, tex, target, vp, opaque: bool,
              flip: tuple[bool, bool] = (False, False)) -> bool:
@@ -1999,7 +1930,7 @@ class Ghost:
         not build or draw stops the tethers — the hands still composite —
         says why once on `error` (the HANDS page shows it) and is not
         tried again until the ghost is switched off or the module reloads.
-        `ghost.tethers` is left as the performer set it: the render stack
+        `hands.<n>.tethers` is left as the performer set it: the render stack
         only reads parameters (ARCHITECTURE §3)."""
         if getattr(self, "_labels_failed", False):   # getattr: a pre-reload Ghost
             return
@@ -2105,24 +2036,24 @@ class Ghost:
         self._depth = dtex
         return True
 
-    def _ensure_readout(self, size: tuple[int, int]) -> bool:
-        """The readout layer at `size`, as `_ensure` builds the hands' one.
+    def _ensure_guide(self, size: tuple[int, int]) -> bool:
+        """The guide layer at `size`, as `_ensure` builds the hands' one.
         False (the guide stays in the hands' layer this frame): it would not
-        build, and `error` says why. getattr: a Ghost built without the readout."""
+        build, and `error` says why. getattr: a Ghost built without the guide."""
         if size == getattr(self, "_ro_size", None) and getattr(self, "_ro_fbo", None) is not None:
             return True
-        self.release_readout()
+        self.release_guide()
         try:
             tex, fbo, msaa, res, _ = self._make(size)
         except Exception as e:  # noqa: BLE001 — the guide must not take the hands down
             if not self.error:
-                self.error = f"ghost readout {size[0]}×{size[1]}: {type(e).__name__}: {e}"[:160]
+                self.error = f"ghost guide {size[0]}×{size[1]}: {type(e).__name__}: {e}"[:160]
             return False
         self._ro_size, self._ro_tex, self._ro_fbo, self._ro_msaa, self._ro_res = (
             size, tex, fbo, msaa, res)
         return True
 
-    def release_readout(self) -> None:
+    def release_guide(self) -> None:
         for res in (*(getattr(self, "_ro_res", None) or []), getattr(self, "_ro_tex", None)):
             if res is not None:
                 res.release()
@@ -2143,7 +2074,7 @@ class Ghost:
         hands node's Ghost goes when the graph no longer holds it). The
         ghost can be drawn again after: it builds afresh on next use."""
         self.release_targets()
-        self.release_readout()
+        self.release_guide()
         labels = getattr(self, "_labels", None)
         if labels is not None:
             labels.release()

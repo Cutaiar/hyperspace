@@ -1,71 +1,130 @@
-"""Headless panel state — the non-visual logic behind the control surface.
+"""Headless analyzer controls — the logic behind a desk's analyzer buttons and
+an analyzer's preset row, with no imgui in it.
 
-The analyzer's presets are band module presets: the library's
-``patches/band/`` files, listed, loaded, saved and stepped through the band
-strip like any group's. A desk opens one by its place in that list
-(`open_preset`, the APC40's clip grid on ``band.preset``) and reloads the
-current one (`reload_preset`, ``band.reload``): both are the library's own
-module-preset load, one undo step, layout included. A band's reset puts its
-strip back to what the current preset landed, or, when none has, a
-reference band to its own strip and any other band to the default strip.
+Every analyzer is a device (`audio.Listener`, ``band.<id>.*``). A desk reaches
+one of them, the analyzer it controls: the listed one with the lowest id
+(`AudioEngine.controls`). Its open band (`selb`, ``band.select``) is the one
+``band.sel.*`` stands for; adding, removing and moving a band go through it.
 
-The analyzer has N bands, so the panel also adds, removes and
-moves them and applies a loadable patch's layout. Every one of those changes the
-set of `band.*` ids the registry declares; `on_layout` is the hook
-build_registry installs to rebuild them, and every path that can change
-the layout — including a preset or an undo that carries one — calls it.
-
-Kept free of imgui so tests can drive it directly; ui.py only draws it.
+The analyzer's presets are band presets: the library's ``patches/band/`` files,
+each a patch of the group `band` whose values (``band.<i>.<key>``) and layout
+name no analyzer. Opening one on analyzer `id` lands its layout as
+``band.<id>.layout`` and its values as ``band.<id>.<i>.<key>``, one step on that
+analyzer's own undo stack (`undo.push_device`). A desk opens one by its place
+in the list (`open_preset`, the APC40's clip grid on ``band.preset``) and
+reloads the current one (`reload_preset`, ``band.reload``). A band's reset
+puts its strip back to what the analyzer's current preset landed, or, when
+none has, a reference band to its own strip and any other band to the default
+strip. Which preset each analyzer is on lasts the run (`current`); its
+values are the show's.
 """
 
 from __future__ import annotations
 
-from .analyzer import Analyzer, band_strip, stock_values, strip_rows
+import json
+from typing import TYPE_CHECKING
+
+from . import undo
+from .analyzer import band_strip, layout_refusal, stock_values, strip_rows
 from .library import LibraryError
+
+if TYPE_CHECKING:
+    from .params import Registry
 
 BAND_GROUP = "band"
 
 
+def _band_key(pid: str) -> str | None:
+    """A band preset's value id less its head (``band.3.atk`` → ``3.atk``);
+    None for any other id."""
+    head, dot, rest = pid.partition(".")
+    return rest if head == BAND_GROUP and dot and rest.partition(".")[0].isdecimal() else None
+
+
 class Control:
-    def __init__(self, chain: Analyzer, library=None):
-        self.chain = chain
+    def __init__(self, audio, library=None):
+        self.audio = audio
         self.library = library   # the band presets' library; None in the headless tests
-        self.selb = 0            # band whose strip is open
-        self.on_layout = None    # rebuilds the band.* params; set by build_registry
+        self.reg: Registry | None = None   # the meta registry; set by params.build_meta
+        self.sel: dict[str, int] = {}          # each analyzer's open band
+        self.current: dict[str, str] = {}      # each analyzer's current band preset
+        self._landed: dict[str, dict] = {}     # …and the values it landed, by key
+
+    # ---- which analyzer ----
+
+    @property
+    def lst(self):
+        """The analyzer the desk controls (`AudioEngine.controls`), or None."""
+        find = getattr(self.audio, "controls", None)
+        return find() if find is not None else None
+
+    def _of(self, ident: str | None):
+        if ident is None:
+            return self.lst
+        find = getattr(self.audio, "analyzer", None)
+        return find(ident) if find is not None else None
+
+    def selected(self, ident: str, n: int) -> int:
+        """Analyzer `ident`'s open band, kept inside its `n` bands."""
+        k = min(max(int(self.sel.get(ident, 0)), 0), max(n - 1, 0))
+        self.sel[ident] = k
+        return k
+
+    @property
+    def selb(self) -> int:
+        lst = self.lst
+        return 0 if lst is None else self.selected(lst.id, lst.chain.n)
+
+    @selb.setter
+    def selb(self, i: int) -> None:
+        lst = self.lst
+        if lst is not None:
+            self.sel[lst.id] = int(i)
+            self.selected(lst.id, lst.chain.n)
 
     # ---- layout ----
 
     def _layout_changed(self) -> None:
-        self.selb = max(0, min(self.selb, self.chain.n - 1))
-        if self.on_layout is not None:
-            self.on_layout()
+        changed = getattr(self.audio, "analyzers_changed", None)
+        if changed is not None:
+            changed()
 
-    def apply_layout(self, layout: dict) -> None:
-        """A loadable patch's layout: applied before its values."""
-        self.chain.apply_layout(layout)
+    def add_band(self, ident: str | None = None) -> int | None:
+        """A new band in the widest gap; it becomes the open strip. One step
+        on the analyzer's stack; None with no analyzer or at `N_MAX`."""
+        lst = self._of(ident)
+        if lst is None:
+            return None
+        from .analyzer import N_MAX
+        if lst.chain.n >= N_MAX:
+            return None
+        undo.push_device(lst.id, "add a band", load=True)
+        self.sel[lst.id] = lst.chain.add_band()
         self._layout_changed()
+        return self.sel[lst.id]
 
-    def add_band(self) -> int:
-        """A new band in the widest gap; it becomes the open strip."""
-        self.selb = self.chain.add_band()
-        self._layout_changed()
-        return self.selb
-
-    def remove_band(self, i: int | None = None) -> None:
-        if self.chain.n <= 1:
-            return               # the last band stays
-        self.chain.remove_band(self.selb if i is None else i)
-        self._layout_changed()
-
-    def move_band(self, i: int, j: int) -> None:
-        """Strip order; the open strip follows the band it was on."""
-        if i == j:
+    def remove_band(self, i: int | None = None, ident: str | None = None) -> None:
+        """Drop band `i` (the open one by default); the last band stays."""
+        lst = self._of(ident)
+        if lst is None or lst.chain.n <= 1:
             return
-        sel = self.selb
-        self.chain.move_band(i, j)
-        order = list(range(self.chain.n))
+        i = self.selected(lst.id, lst.chain.n) if i is None else i
+        undo.push_device(lst.id, f"remove {lst.chain.band_names[i]}", load=True)
+        lst.chain.remove_band(i)
+        self.selected(lst.id, lst.chain.n)
+        self._layout_changed()
+
+    def move_band(self, i: int, j: int, ident: str | None = None) -> None:
+        """Strip order; the open strip follows the band it was on."""
+        lst = self._of(ident)
+        if lst is None or i == j:
+            return
+        sel = self.selected(lst.id, lst.chain.n)
+        undo.push_device(lst.id, "move a band", load=True)
+        lst.chain.move_band(i, j)
+        order = list(range(lst.chain.n))
         order.insert(j, order.pop(i))
-        self.selb = order.index(sel)
+        self.sel[lst.id] = order.index(sel)
         self._layout_changed()
 
     # ---- presets ----
@@ -75,73 +134,138 @@ class Control:
         lib = self.library
         return [] if lib is None else lib.list(BAND_GROUP)
 
-    @property
-    def preset(self) -> int:
-        """The current band preset's place in `preset_names`; -1 for none."""
-        lib = self.library
-        cur = None if lib is None else lib.current(BAND_GROUP)
+    def preset_of(self, ident: str) -> int:
+        """Analyzer `ident`'s current band preset's place in `preset_names`; -1 for none."""
         names = self.preset_names()
+        cur = self.current.get(ident)
         return names.index(cur) if cur in names else -1
 
-    def open_preset(self, k: int) -> None:
-        """Load the band preset at place `k` of the list; past its end, nothing.
-        The current one, clean, is not loaded again: a knob on ``band.preset``
-        sends one choice many times in a turn."""
-        names, lib = self.preset_names(), self.library
-        if lib is None or not 0 <= int(k) < len(names):
+    @property
+    def preset(self) -> int:
+        """The desk's analyzer's current preset's place in the list; -1 for none."""
+        lst = self.lst
+        return -1 if lst is None else self.preset_of(lst.id)
+
+    def open_preset(self, k: int, ident: str | None = None) -> None:
+        """Load the band preset at place `k` of the list onto the analyzer
+        (the desk's by default); past its end, nothing. The current one, as
+        it landed, is not loaded again: a knob on ``band.preset`` sends one
+        choice many times in a turn."""
+        names = self.preset_names()
+        lst = self._of(ident)
+        if lst is None or not 0 <= int(k) < len(names):
             return
         name = names[int(k)]
-        if lib.current(BAND_GROUP) == name and not self._moved_from(name):
+        if self.current.get(lst.id) == name and not self.moved(lst.id):
             return
-        lib.load(BAND_GROUP, name)
+        self.load_preset(name, lst.id)
 
-    def _moved_from(self, name: str) -> bool:
-        """Have the bands moved off band preset `name` as it landed: a value
-        changed (`is_dirty`), or a band added or removed, which no value of
-        the preset's own says."""
-        lib = self.library
-        if lib is None or lib.is_dirty(BAND_GROUP):
-            return True
+    def reload_preset(self, ident: str | None = None) -> None:
+        """Load the analyzer's current band preset again, whole; nothing when none is."""
+        lst = self._of(ident)
+        if lst is None:
+            return
+        cur = self.current.get(lst.id)
+        if cur is not None:
+            self.load_preset(cur, lst.id)
+
+    def load_preset(self, name: str, ident: str | None = None) -> bool:
+        """Land band preset `name` on the analyzer whole: its layout, then every
+        band's strip — a key it does not name takes the band's fresh value
+        (`_landed_values`' rule) — one step on the analyzer's stack. False, said by the library and
+        before anything lands, when it does not read or its layout won't."""
+        lst, lib = self._of(ident), self.library
+        if lst is None or lib is None:
+            return False
         try:
-            bands = (lib.read(BAND_GROUP, name).get("layout") or {}).get("bands")
-        except LibraryError:
+            doc = lib.read(BAND_GROUP, name)
+        except LibraryError as e:
+            lib.say(warning=str(e))
+            return False
+        layout = doc.get("layout")
+        why = None if layout is None else layout_refusal(layout)
+        if why is not None:
+            lib.say(warning=f"{name}: {why}")
+            return False
+        named = {pid: v for pid, v in (doc.get("values") or {}).items()
+                 if _band_key(pid) is not None}
+        names = ([row.get("name") or "" for row in layout["bands"]]
+                 if isinstance(layout, dict) else lst.chain.band_names)
+        # whole: a strip key the patch does not name takes the band's fresh
+        # value — a reference band its own strip, by name, any other the default
+        whole = {**band_strip({**stock_values(names), **named}, len(names)), **named}
+        values = {_band_key(pid): v for pid, v in whole.items()}
+        undo.push_device(lst.id, f"load {name}", load=True)
+        if isinstance(layout, dict):
+            self._set(f"band.{lst.id}.layout", json.dumps(layout, sort_keys=True))
+        for key, v in values.items():
+            self._set(f"band.{lst.id}.{key}", v)
+        self.current[lst.id] = name
+        self._landed[lst.id] = values
+        self.selected(lst.id, lst.chain.n)
+        lib.say(f"{lst.label}: {name}")
+        return True
+
+    def save_preset(self, name: str, ident: str | None = None):
+        """Write the analyzer's bands as band preset `name` (its layout and every
+        band's strip, no analyzer named) and make it the analyzer's current one.
+        The path written; LibraryError, in words, when the library refuses."""
+        lst, lib = self._of(ident), self.library
+        if lst is None or lib is None or self.reg is None:
+            raise LibraryError("no analyzer to save")
+        pre = f"band.{lst.id}."
+        values = {}
+        for p in self.reg:
+            key = p.id[len(pre):] if p.id.startswith(pre) else ""
+            if p.persist and strip_rows({f"{BAND_GROUP}.{key}": None}):
+                values[f"{BAND_GROUP}.{key}"] = p.base
+        path = lib.save_band(name, values, lst.chain.layout())
+        self.current[lst.id] = name
+        self._landed[lst.id] = {k[len(BAND_GROUP) + 1:]: v for k, v in values.items()}
+        return path
+
+    def moved(self, ident: str) -> bool:
+        """Have analyzer `ident`'s bands moved off its current preset as it
+        landed: a band added or removed, or a value changed."""
+        lst, landed = self._of(ident), self._landed.get(ident)
+        if lst is None or landed is None or self.reg is None:
             return True
-        return bands is not None and len(bands) != self.chain.n
+        bands = {k.partition(".")[0] for k in landed}
+        if bands and len(bands) != lst.chain.n:
+            return True
+        for key, v in landed.items():
+            p = self.reg.get(f"band.{ident}.{key}")
+            if p is not None and p.base != v:
+                return True
+        return False
 
-    def reload_preset(self) -> None:
-        """Load the current band preset again, whole; nothing when none is current."""
-        lib = self.library
-        cur = None if lib is None else lib.current(BAND_GROUP)
-        if lib is not None and cur is not None and lib.path_of(BAND_GROUP, cur) is not None:
-            lib.load(BAND_GROUP, cur)
+    def _set(self, pid: str, v) -> None:
+        p = None if self.reg is None else self.reg.get(pid)
+        if p is not None:
+            p.set(v)
 
-    def _landed_values(self) -> dict:
+    def _landed_values(self, lst) -> dict:
         """The band values a reset goes back to: what the current preset
         landed; with none, each reference band its own strip, by its name
         (`stock_values`), so a band added or moved never takes another's."""
-        lib = self.library
-        if lib is None or lib.current(BAND_GROUP) is None:
-            return stock_values(self.chain.band_names)
-        return dict(lib.landed(BAND_GROUP)[1] or {})
+        landed = self._landed.get(lst.id)
+        if landed is None:
+            return stock_values(lst.chain.band_names)
+        return {f"{BAND_GROUP}.{k}": v for k, v in landed.items()}
 
-    def _land(self, strip: dict) -> None:
-        """Strip values onto the bands: through the registry when the
-        library has one (is_dirty reads clean straight away), else onto the
-        analyzer's Params (the headless tests, no library), the bands it
-        names only."""
-        lib = self.library
-        if lib is not None and lib.reg is not None:
-            lib.restore(strip)
-        else:
-            for i, row in strip_rows(strip).items():
-                self.chain.apply_band_strip(i, row)
-
-    def reset_band(self, i: int | None = None) -> None:
-        i = self.selb if i is None else i
-        self._land(band_strip(self._landed_values(), self.chain.n, bands=(i,)))
-
-    # ---- band strip ----
-
-    def set_shaper(self, band: int, fn: int) -> None:
-        self.chain.params[band].fn = fn
-        self.chain.st[band] = {}     # scratch state belongs to the old transfer
+    def reset_band(self, i: int | None = None, ident: str | None = None) -> None:
+        """Band `i`'s whole strip (the open one by default) back to what its
+        analyzer's preset landed."""
+        lst = self._of(ident)
+        if lst is None:
+            return
+        i = self.selected(lst.id, lst.chain.n) if i is None else i
+        strip = band_strip(self._landed_values(lst), lst.chain.n, bands=(i,))
+        if self.reg is None:
+            for b, row in strip_rows(strip).items():
+                lst.chain.apply_band_strip(b, row)
+            return
+        for pid, v in strip.items():
+            key = _band_key(pid)
+            if key is not None:
+                self._set(f"band.{lst.id}.{key}", v)

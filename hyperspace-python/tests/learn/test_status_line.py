@@ -10,16 +10,16 @@ from hyperspace.learn import PAIR_WANT
 def test_each_learn_outcome_is_one_status_line_and_the_count_moves(rig):
     learn = rig.learn
     n = learn.said_n
-    learn.arm("view.speed")
+    learn.arm("shape.1.speed")
     learn.learn_source("hand:3")
     assert learn.last and not learn.refused
-    assert rig.table.owner("view.speed").source == "hand:3"
+    assert rig.table.owner("shape.1.speed").source == "hand:3"
     landed = learn.said_n
     assert landed > n
 
     def refused_pair() -> int:
         """The count the refusing press alone moves."""
-        learn.arm("view.faces", PAIR_WANT)          # a toggle has no two directions
+        learn.arm("shape.1.faces", PAIR_WANT)          # a toggle has no two directions
         learn.learn_pad_button("hat:N")
         assert not learn.refused
         before = learn.said_n

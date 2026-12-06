@@ -41,7 +41,7 @@ from hyperspace.ghost import _font
 from hyperspace.graph import read_graph
 from hyperspace.hands import skeleton
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import PATTERN, SHAPE, PatternState, ShapeState, ViewState
 from tools.migration import graphmigrate as M
 from tools.migration.graphmigrate import wiring_of
 
@@ -72,12 +72,12 @@ def hands(guide: bool = False) -> NS:
 def renderer(ctx, effects=("warp",), guide=0, **values) -> Renderer:
     fx = FxState()
     for n in effects:
-        fx.values[n]["on"] = True
-        fx.values[n].update(values.get(n, {}))
+        fx.values[f"{n}.1"]["on"] = True
+        fx.values[f"{n}.1"].update(values.get(n, {}))
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)  # its run as a load lands it
-    r.ghost.state.on, r.ghost.state.alpha, r.ghost.state.guide = True, 1.0, guide
-    r.ghost.source = hands(guide=bool(guide))
+    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha, r.ghost_of("hands.1").state.guide = True, 1.0, guide
+    r.hands_source = hands(guide=bool(guide))
     return r
 
 
@@ -94,8 +94,7 @@ def wire(r, *shows: M.Shows) -> None:
 
 
 def view_state() -> ViewState:
-    return ViewState(shape=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-                     faces=True, pattern=2)
+    return ViewState(nodes={PATTERN: PatternState(mode=2), SHAPE: ShapeState.at(form=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, faces=True)})
 
 
 def target(ctx, size):
@@ -128,7 +127,7 @@ def compose(ctx) -> Path:
     (the frame's size) and a square projector, letterboxed and at 60%."""
     S = O.Switches
     rows = [("scene + hands", S()), ("scene only", S(hands=False)),
-            ("hands only", S(scene=False))]
+            ("hands only", S(picture=False))]
     side = 400
     pad, head, foot = 16, 30, 26
     title = _font(18)
@@ -142,8 +141,8 @@ def compose(ctx) -> Path:
     y = pad + 34
     for label, sw in rows:
         r = renderer(ctx)
-        glass = O.View(sw, (FW, FH), target=target(ctx, (FW, FH)))
-        proj = O.View(O.Switches(scene=sw.scene, hands=sw.hands, dim=0.6), (side, side),
+        glass = O.OutputDraw(sw, (FW, FH), target=target(ctx, (FW, FH)))
+        proj = O.OutputDraw(O.Switches(picture=sw.picture, hands=sw.hands, dim=0.6), (side, side),
                       target=target(ctx, (side, side)))
         frames(ctx, r, [glass, proj])
         d.text((pad, y), f"{label}:  output 1 'glass' {FW}×{FH}", fill=INK, font=small)
@@ -169,7 +168,7 @@ EIGHT = [M.Shows(scene=a, hands=b, through=c)
 
 
 def _state_label(k: int, sw: M.Shows) -> str:
-    return (f"{k}  scene {'on' if sw.scene else 'off'} · hands {'on' if sw.hands else 'off'}"
+    return (f"{k}  picture {'on' if sw.picture else 'off'} · hands {'on' if sw.hands else 'off'}"
             f" · {'through' if sw.through else 'over'} effects")
 
 
@@ -181,7 +180,7 @@ def eight(ctx) -> Path:
     small, title = _font(14), _font(17)
     r = renderer(ctx, effects=("warp", "kaleido"))
     wire(r, *EIGHT)
-    views = [O.View(O.Switches(), (FW, FH), target=target(ctx, (FW, FH))) for _ in EIGHT]
+    views = [O.OutputDraw(O.Switches(), (FW, FH), target=target(ctx, (FW, FH))) for _ in EIGHT]
     frames(ctx, r, views)
     sheet = Image.new("RGB", (pad + 4 * (tw + pad), 34 + 2 * (head + th + pad) + 28), BG)
     d = ImageDraw.Draw(sheet)
@@ -204,8 +203,8 @@ def through(ctx) -> Path:
     pad, head = 14, 26
     small, title = _font(14), _font(17)
     r = renderer(ctx, effects=("warp", "kaleido"), guide=1)
-    glass = O.View(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
-    proj = O.View(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
+    glass = O.OutputDraw(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
+    proj = O.OutputDraw(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
     wire(r, M.Shows(), M.Shows(through=True))
     frames(ctx, r, [glass, proj])
     sheet = Image.new("RGB", (pad + 2 * (FW + pad), 34 + head + FH + 40), BG)
@@ -242,19 +241,19 @@ def style(ctx, name: str = "CAGE") -> Path:
     for st in io.state:
         st.follow.y = 0.65
     r = renderer(ctx, effects=("warp", "kaleido"), guide=1)
-    sk = r.ghost.source.skeleton
-    r.ghost.source = NS(skeleton=sk, cfg={"mode": "desktop"}, axes=io.axes, state=io.state,
+    sk = r.hands_source.skeleton
+    r.hands_source = NS(skeleton=sk, cfg={"mode": "desktop"}, axes=io.axes, state=io.state,
                         gates=io.gates, layout=io.layout, frame=io.frame)
-    r.ghost.router = router
-    r.ghost.state.tethers = True
-    r.ghost.state.style = G.STYLES.index(name)
-    glass = O.View(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
-    proj = O.View(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
+    r.hands_router = router
+    r.ghost_of("hands.1").state.tethers = True
+    r.ghost_of("hands.1").state.style = G.STYLES.index(name)
+    glass = O.OutputDraw(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
+    proj = O.OutputDraw(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
     wire(r, M.Shows(), M.Shows(through=True))
     frames(ctx, r, [glass, proj])
     sheet = Image.new("RGB", (pad + 2 * (FW + pad), 34 + head + FH + 40), BG)
     d = ImageDraw.Draw(sheet)
-    d.text((pad, 8), f"ghost.style {name}, guide beside each hand, tethers on "
+    d.text((pad, 8), f"hands.1.style {name}, guide beside each hand, tethers on "
            "(offscreen, synthetic hands, warp + kaleido)", fill=INK, font=title)
     for k, (v, lab) in enumerate(((glass, f"{name} over the effects"),
                                   (proj, f"{name} through the effects — guide and labels unbent"))):
@@ -262,7 +261,7 @@ def style(ctx, name: str = "CAGE") -> Path:
         d.text((x, 34), lab, fill=(240, 200, 120), font=small)
         sheet.paste(pixels(v.target), (x, 34 + head))
     d.text((pad, 34 + head + FH + 10), stats_line(r) + f" · readout layer {r.stats['readout']}"
-           + f" · ghost.error {r.ghost.error!r}", fill=DIM_INK, font=small)
+           + f" · ghost.error {r.ghost_of("hands.1").error!r}", fill=DIM_INK, font=small)
     path = OUT / "style-through.png"
     sheet.save(path)
     return path
@@ -302,7 +301,7 @@ def timing(ctx, n: int = 120) -> Path:
     for label, sws in cases:
         r = renderer(ctx, effects=("warp", "kaleido"))
         wire(r, *sws)
-        views = [O.View(O.Switches(), size, target=fb(4 if k == 0 else 0))
+        views = [O.OutputDraw(O.Switches(), size, target=fb(4 if k == 0 else 0))
                  for k in range(len(sws))]
         s = view_state()
         times = []

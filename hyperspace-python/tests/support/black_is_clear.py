@@ -14,14 +14,14 @@ def _section(keys=None, wires=(("scene", "output.all.image"),), nodes=()):
 
 
 def _built(keys, wires, nodes=(), effects=()):
-    from hyperspace.outputs import Switches, View
+    from hyperspace.outputs import OutputDraw, Switches
     spec = G.read_graph(_section(keys, wires, nodes))
-    return G.build_graph([View(Switches(), (64, 48))], spec.wiring(), effects=effects)
+    return G.build_graph([OutputDraw(Switches(), (64, 48))], spec.wiring(), effects=effects)
 
 
 def _renderer(ctx, media):
     from support.media_render import _renderer as make
-    return make(ctx, media, wires=[G.Wire("media.a", "output.1.image")])
+    return make(ctx, media, pairs=[("channel.a", "output.1.image")])
 
 
 def _passes(ctx):

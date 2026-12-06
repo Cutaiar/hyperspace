@@ -28,11 +28,12 @@ so the clamp never bites. A param lane sends the param's effective norm
 quantizer, one frame behind the registry (the bridge runs before
 `reg.apply()`). Pitch bend carries v − 8192.
 
-`send` says what goes out, in lane order: "lane:*" (every analyzer lane,
-band order), "lane:3", "param:view.bright". Slot k is the k-th entry
-once the stars expand, so the default ["lane:*"] puts the analyzer's
-lane i on the bridge's lane i. With no analyzer running (audio off) the
-lane slots send 0 once and fall silent. Slots past the encoding's room
+`send` says what goes out, in lane order: "lane@analyzer:*" (every lane of
+the analyzer `analyzer`, band order), "lane@kick:3", "param:shape.1.bright".
+Slot k is the k-th entry once the stars expand, so the default
+["lane@analyzer:*"] puts that analyzer's lane i on the bridge's lane i.
+While an analyzer rests (its source not there) its slots send 0 and fall
+silent; one no longer listed has no slots. Slots past the encoding's room
 (16 − channel, or 32 − cc) are dropped.
 
 Rate-limited and change-gated: a slot sends at most `rate` times a
@@ -66,7 +67,7 @@ source (the DJ Link BPM, start/stop with beat-grid lock).
 with two halves (devices.BridgeDevice): its `receive` stays a source (the
 ``ext`` vector, with its labels and rests published, `publish`) and its out
 half is a *sink*: what goes out is the meta controller's sink rows on the
-bridge's role (routing.py, ``param:view.bright → bridge:3``, `sink_values`),
+bridge's role (routing.py, ``param:shape.1.bright → bridge:3``, `sink_values`),
 read after ``reg.apply()`` — so a param lane carries this frame's effective
 value, no longer one frame behind — and sent through `send_values`. The
 `send` list above is what the rows are translated from, once
@@ -89,7 +90,6 @@ import time
 import mido
 import numpy as np
 
-from .bands import CEIL
 from .config import DEFAULTS
 from .midi import RECONNECT_S, Ports, retry_after
 from .midiports import port_names
@@ -349,7 +349,6 @@ class Bridge:
         self.clock = clock
         self.ports = Ports(c["in"] or None, c["out"] or None, inp=inp, out=out, clock=clock)
         self.decoder = Decoder(int(c["in_lanes"]), self.channel, self.cc)
-        self._n = 0                              # the analyzer's lane count, last seen
         self._fed = False                        # the router holds our vector
         self.sent = 0                            # messages out — counted; no panel shows it yet
         if not self.ports.injected and self.ports.connect():
@@ -391,17 +390,17 @@ class Bridge:
 
     # ---- per frame ----
 
-    def step(self, analyzer, router=None) -> None:
+    def step(self, audio, router=None) -> None:
         """Once a frame, a bridge on its own: drain the input into the
-        router's ext vector, send the `send` list's lanes. `analyzer` is
-        the live one or None while no audio source runs. (On the device
+        router's ext vector, send the `send` list's lanes. `audio` is the
+        audio engine. (On the device
         registry the halves run apart: `reconnect` in the scene-setter
         slot, `receive` + `publish` in the feed slot, `send_values` from
         the sink rows after ``reg.apply()`` — devices.BridgeDevice.)"""
         self.reconnect()
         if router is not None:
             self.receive(router)
-        self.transmit(analyzer)
+        self.transmit(audio)
 
     def point(self, pointer, panel=None) -> None:
         """Its messages land on the deck `pointer` is on from now on."""
@@ -438,29 +437,30 @@ class Bridge:
             router.feed("ext", self.decoder.values)
             self._fed = True
 
-    def lanes(self, analyzer) -> list[float]:
-        """This frame's outbound readings, one per slot, in [0, 1]."""
-        if analyzer is not None:
-            self._n = analyzer.n
+    def lanes(self, audio) -> list[float]:
+        """This frame's outbound readings, one per slot, in [0, 1]; `audio`
+        is the audio engine (`AudioEngine.lanes_of`), or None."""
+        from .routing import band_count
         out: list[float] = []
+        lanes_of = getattr(audio, "lanes_of", None)
         for spec in self.send_spec:
             scheme, _, addr = spec.partition(":")
-            if scheme == "lane":
-                idx = range(self._n) if addr == "*" else [int(addr)]
-                for i in idx:
-                    v = 0.0 if analyzer is None or not 0 <= i < analyzer.n else analyzer.lanes[i]
-                    out.append(float(v) / CEIL)
+            if scheme.partition("@")[0] == "lane" and "@" in scheme:
+                vec = lanes_of(scheme) if lanes_of is not None else None
+                n = len(vec) if vec is not None else band_count(audio, scheme)
+                for i in (range(n) if addr == "*" else [int(addr)]):
+                    out.append(float(vec[i]) if vec is not None and 0 <= i < len(vec) else 0.0)
             elif scheme == "param":
                 p = self.reg.get(addr)
                 out.append(0.0 if p is None or p.kind is Kind.TRIGGER else p.eff_norm)
         return out
 
-    def transmit(self, analyzer) -> None:
+    def transmit(self, audio) -> None:
         """The `send` list's lanes out: what changed, at most `rate` times
         a second per lane (a bridge on its own; `step`)."""
         if self.ports.out is None:
             return
-        self.send_values(self.lanes(analyzer)[: self.room])
+        self.send_values(self.lanes(audio)[: self.room])
 
     def send_values(self, values) -> None:
         """This frame's readings out — a list (lane k = index k) or a dict

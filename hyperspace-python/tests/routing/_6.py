@@ -13,7 +13,7 @@ from hyperspace.players import THERE
 from hyperspace.routing import Binding
 
 DT = 1 / 60
-PX, PY = "camera.pan.x", "camera.pan.y"
+PX, PY = "shape.1.position.x", "shape.1.position.y"
 ONE_STICK, TWO_STICK = "axis:LX", "axis@p2:LX"
 YAW, GRAB = "hand:right.room.yaw", "hand:right.grab"
 
@@ -79,7 +79,7 @@ def rig(tmp_path):
             p.devs.poll(DT, p.now, router=one.router)
             p.devs.feed(one.sources)
             for d in p.meta.decks:             # both decks, each on its own rows
-                d.router.modulate(None, DT, p.now)
+                d.router.modulate(DT, p.now)
                 d.reg.apply()
     p.frame = frame
     yield p

@@ -18,8 +18,7 @@ from support.undo import boot
 from hyperspace import lfo, playlist, undo
 from hyperspace.deck import Deck, MetaController
 from hyperspace.library import LOADABLE
-from hyperspace.loadable import POSE_UNREAD
-from hyperspace.params import POSE_IDS
+from hyperspace.loadable import SHAPE, SPIN_KEY, SPIN_UNREAD, STATE_KEY
 from hyperspace.playlist import Entry, Playing, Playlist
 
 PATCHES = ("party-acid", "party-trip", "party-tumble", "party-wake")
@@ -215,13 +214,14 @@ def test_a_playing_from_before_a_hot_reload_still_ticks(air):
     assert "armed_loaded" in vars(p) or p.armed is None, "the next arm records it again"
 
 
-def test_a_pose_only_twin_loaded_over_the_cue_is_still_a_replacement(air):
+def test_a_spin_only_twin_loaded_over_the_cue_is_still_a_replacement(air):
     """Two patches saved from one look at different turns share a dirty-state signature,
-    since the dot leaves out the pose a load applies. The count of patches applied is
+    since the dot leaves out the spin a load applies. The count of patches applied is
     what sees the swap, so the cue is not counted as played."""
     twin = dict(air.lib.read(LOADABLE, "party-tumble"))        # the cued entry, turned
     twin.pop("name", None)
-    twin["pose"] = {pid: 0.3 * (k + 1) for k, pid in enumerate(POSE_IDS)}
+    twin[STATE_KEY] = {SHAPE: {SPIN_KEY: {"ql": [0.0, 0.0, 0.6, 0.8],
+                                          "qr": [0.0, 0.8, 0.0, 0.6]}}}
     put(air.lib.home, "tumble-side", **twin)
 
     p = _on_real(air, ("party-wake", 6.0, 0.0), ("party-tumble", 6.0, 0.0))
@@ -232,7 +232,7 @@ def test_a_pose_only_twin_loaded_over_the_cue_is_still_a_replacement(air):
     before, counted = patch.loaded, patch.loads
 
     patch.load("tumble-side")                                  # a hand's load: the twin
-    assert POSE_UNREAD not in patch.notes, "the twin's pose is a real one"
+    assert SPIN_UNREAD not in patch.notes, "the twin's spin is a real one"
     assert patch.loaded == before, "the signature cannot tell the two apart"
     assert patch.loads == counted + 1, "but a patch was applied here"
 

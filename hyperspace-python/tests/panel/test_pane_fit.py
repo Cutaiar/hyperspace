@@ -10,12 +10,13 @@ from types import SimpleNamespace as NS
 import pytest
 from imgui_bundle import imgui
 from support.save_live import _graph
-from support.ui_pane import WIDE, _focus_rig, _only, _spills, _st, _tall_driver
+from support.ui_pane import WIDE, _focus_rig, _only, _sideways, _spills, _st, _tall_driver
 from support.ui_shell import (
     _output_page,
     build_rig,
     frame,
     page_frame,
+    with_instances,
 )
 from ui_driver import Driver
 
@@ -34,21 +35,24 @@ from hyperspace import (
 )
 from hyperspace.analyzer import N_MAX
 from hyperspace.app import CONTROL_SIZE
-from hyperspace.library import LOADABLE, RETIRED_MODULES
+from hyperspace.library import LOADABLE, NO_PRESETS
 from hyperspace.players import Duty
 from hyperspace.playlist import Entry, Playing, Playlist
 from hyperspace.ui import PAGE_KEYS
+from panel._3 import ANALYZER_NODE, list_analyzer
 
 # ---- every section, at three layouts ----
 
 LAYOUTS = ["band", "min", "default"]
 FRACTALS = ("Menger sponge", "Sierpinski 5-cell")
-FRACTAL_CONTROLS = ("view.frac_detail", "view.frac_far", "view.frac_near", "view.frac_additive",
-                    "view.frac_top")
+FRACTAL_CONTROLS = ("shape.1.frac_detail", "shape.1.frac_far", "shape.1.frac_near", "shape.1.frac_additive",
+                    "shape.1.frac_top")
 SECTION_CASES = [pytest.param(k, None, id=k) for k in ui_pane.KEYS if k != "selection"] + [
     pytest.param("hands", "grip open", id="hands with the grip open whole"),
-    *(pytest.param("fractal", name, id=f"fractal on {name}") for name in FRACTALS),
 ]
+# the shape's panel on a polytope with many copies on a lattice (every copies row), and on each
+# fractal (its section)
+SHAPE_CASES = ["24-cell", *FRACTALS]
 
 
 def _with_seq(r):
@@ -78,7 +82,6 @@ def _chip(key: str) -> str:
 @pytest.mark.parametrize("key, variant", SECTION_CASES)
 def test_every_section_stays_inside_the_pane_at_every_layout(tmp_path, monkeypatch, key,
                                                              variant, layout):
-    from hyperspace.geometry import shape_index
 
     with build_rig(tmp_path) as r:
         _with_seq(r)
@@ -86,8 +89,6 @@ def test_every_section_stays_inside_the_pane_at_every_layout(tmp_path, monkeypat
             r.reg["grip.on"].set(True)
             r.reg["grip.inertia"].set(True)
         d = _focus_rig(r, monkeypatch, layout)
-        if variant in FRACTALS:
-            r.reg["view.shape"].set(shape_index(variant))
         r.reg["ui.page"].set(PAGE_KEYS.index(key))
         d.run(d.wait(4))
         st = _st(r)
@@ -95,14 +96,63 @@ def test_every_section_stays_inside_the_pane_at_every_layout(tmp_path, monkeypat
         (_x, y), (_w, h) = st["details_rect"]
         head = d.rect(_chip(key))
         assert y <= head[1] and head[3] <= y + h, (head, st["details_rect"])
-        for pid in FRACTAL_CONTROLS if variant in FRACTALS else ():
+        spills = _spills(d, st)
+        assert not spills, sorted(spills)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("layout", LAYOUTS)
+@pytest.mark.parametrize("name", SHAPE_CASES)
+def test_the_shapes_panel_stays_inside_the_pane_at_every_layout(tmp_path, monkeypatch, name,
+                                                                 layout):
+    """The shape node selected: its panel in the pane, every control inside its right edge; a
+    fractal's section drawn while the shape is one and gone once it is not."""
+    from hyperspace.geometry import shape_index
+
+    with build_rig(tmp_path) as r:
+        d = _focus_rig(r, monkeypatch, layout)
+        r.reg["shape.1.form"].set(shape_index(name))
+        r.reg["shape.1.faces"].set(True)
+        r.panel.select_graph_node("render:shape.1")
+        d.run(d.wait(4))
+        st = _st(r)
+        assert ui_pane.showing(r.panel) == "selection" and r.panel.graph_selected == "render:shape.1"
+        for pid in ("shape.1.bright", "shape.1.position.x", "shape.1.rate.ZW", "shape.1.face_map"):
+            d.rect(pid)                                  # drawn (raises if not)
+        for pid in FRACTAL_CONTROLS if name in FRACTALS else ():
+            d.rect(pid)
+        spills = _spills(d, st)
+        assert not spills, sorted(spills)
+        if name in FRACTALS:
+            r.reg["shape.1.form"].set(shape_index("24-cell"))
+            d.run(d.wait(3))
+            assert "shape.1.frac_detail" not in d.rects
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_the_instancing_nodes_panel_stays_inside_the_pane_at_every_layout(tmp_path, monkeypatch,
+                                                                         layout):
+    """An instancing node selected, every row up: its panel in the pane, every control inside
+    its right edge."""
+    from hyperspace.field import NAMES
+
+    with build_rig(tmp_path) as r:
+        with_instances(r.loaded_patch)
+        d = _focus_rig(r, monkeypatch, layout)
+        r.reg["instances.1.count"].set(12)
+        r.reg["instances.1.layout"].set(NAMES.index("fcc"))
+        r.reg["instances.1.motion"].set(1)
+        r.panel.select_graph_node("render:instances.1")
+        d.run(d.wait(4))
+        st = _st(r)
+        assert ui_pane.showing(r.panel) == "selection"
+        assert r.panel.graph_selected == "render:instances.1"
+        for pid in ("instances.1.count", "instances.1.layout", "instances.1.amplitude",
+                    "instances.1.phase", "instances.1.perspective"):
             d.rect(pid)                                  # drawn (raises if not)
         spills = _spills(d, st)
         assert not spills, sorted(spills)
-        if variant in FRACTALS:
-            r.reg["view.shape"].set(3)
-            d.run(d.wait(3))
-            assert "view.frac_detail" not in d.rects
 
 
 def test_the_page_never_scrolls_and_the_canvas_keeps_its_width(tmp_path, monkeypatch):
@@ -404,11 +454,13 @@ def _band_tags(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         r.panel.desk = False
         r.panel.page = PAGE_KEYS.index("graph")
+        list_analyzer(r.panel)
         d = _tall_driver(r, monkeypatch)
         d.run(d.wait(2))
         _st(r)["side_w"] = ui_graph.SIDE_MIN
-        _only(r, "analyzer")
+        r.panel.select_graph_node(ANALYZER_NODE)            # its pane: the meters
         d.run(d.wait(3))
+        assert r.panel.graph_selected == ANALYZER_NODE
         assert set(r.chain.band_names) <= set(tags)           # all six read at the narrowest
         while r.chain.n < N_MAX:
             r.panel.control.add_band()
@@ -428,7 +480,7 @@ def _module_strips(tmp_path, monkeypatch, width):
     with build_rig(tmp_path) as rig:
         panel, lib = rig.panel, rig.lib
         monkeypatch.setattr(ui_loadable, "dirty", lambda *a, **k: True)
-        modules = [g for g in lib.groups() if g not in lib.kinds and g not in RETIRED_MODULES]
+        modules = [g for g in lib.groups() if g not in lib.kinds and g not in NO_PRESETS]
         assert "view" in modules and "pattern" in modules
         groups = [*modules, LOADABLE]
         imgui.new_frame()
@@ -477,11 +529,11 @@ LONG_GHOST_ERROR = ("ghost hands: ValueError: setting an array element with a se
 def _every_ghost_line(rig) -> None:
     """The ghost at its fullest: on, a guide, tethers, MARIONETTE (the longest style), an
     unmeasured mode and a long error."""
-    for pid, v in (("ghost.on", True), ("ghost.guide", 2), ("ghost.tethers", True),
-                   ("ghost.style", 4)):
+    for pid, v in (("hands.1.on", True), ("hands.1.guide", 2), ("hands.1.tethers", True),
+                   ("hands.1.style", 4)):
         rig.reg[pid].set(v)
     rig.panel.hands.cfg["mode"] = "screentop"
-    rig.panel.renderer = NS(ghost=NS(error=LONG_GHOST_ERROR))
+    rig.panel.renderer = NS(made_ghosts=lambda: {"hands.1": NS(error=LONG_GHOST_ERROR)})
 
 
 def _ghost_rects(rig, monkeypatch, display, panel_w):
@@ -517,7 +569,7 @@ def _ghost_rects(rig, monkeypatch, display, panel_w):
             m.setattr(ui.imgui, fn, item(fn, getattr(imgui, fn)))
         m.setattr(hp, "_ghost", ghost)
         if panel_w is not None:
-            display = (panel_w + 2 * ui.PANEL_EDGE, display[1])
+            display = (panel_w, display[1])
             rig.panel.desk = False
         imgui.get_io().display_size = imgui.ImVec2(*display)
         for _ in range(3):
@@ -540,8 +592,8 @@ def _ghost_controls(tmp_path, monkeypatch, display, panel_w):
         _every_ghost_line(rig)
         rects, right = _ghost_rects(rig, monkeypatch, display, panel_w)
         names = [k.split("##")[-1] for k, _ in rects]
-        for want in ("ghost.on", "ghost.alpha", "ghost.style", "ghost.material", "ghost.guide",
-                     "ghost.more"):
+        for want in ("hands.1.on", "hands.1.alpha", "hands.1.style", "hands.1.material", "hands.1.guide",
+                     "hands.1.more"):
             assert want in names, (want, names)
         for k, (a, ra) in enumerate(rects):
             assert ra[2] <= right + 0.5, f"{a!r} runs past the page ({ra[2]:.1f} > {right:.1f})"
@@ -758,3 +810,24 @@ def test_the_narrow_band_holds_the_chips_and_one_view(tmp_path, monkeypatch):
         d.run(d.click("pane.selection"), d.park(), d.wait(2))
         assert st["pane_drawn"] == ["selection"]
         assert st["details_rect"][1][1] == ui_graph.BELOW_H
+
+
+@pytest.mark.parametrize("layout", ("band", "min", "default"))
+def test_no_view_of_the_pane_scrolls_sideways(tmp_path, monkeypatch, layout):
+    """Every section, and the selection's view of every node on the canvas, at the pane's
+    narrowest, its default and the band under the canvas: nothing it draws (words, a plot, a
+    control's hit area) is wider than the pane, so no body has a sideways scroll range."""
+    with build_rig(tmp_path) as r:
+        d = _focus_rig(r, monkeypatch, layout)
+        st = _st(r)
+        wide = {}
+        for key in ui_pane.KEYS:
+            _only(r, key)
+            d.run(d.wait(4))
+            wide.update({(key, w): px for w, px in _sideways(st).items()})
+        for n in ui_graph.view_of(r.panel).nodes:
+            r.panel.select_graph_node(n.id)
+            _only(r, ui_pane.SELECTION)
+            d.run(d.wait(4))
+            wide.update({(n.id, w): px for w, px in _sideways(st).items()})
+        assert not wide, wide

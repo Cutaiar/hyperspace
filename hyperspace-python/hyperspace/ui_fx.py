@@ -7,7 +7,7 @@ selected effect node; there is no page listing every effect, and no
 bypass or mix over all of them: each effect runs at its own settings.
 
 Where an effect's paths end (`groups`) names its title's note: **Run**
-(in wire order), **→ faces**, **→ pattern media**, **→ backdrop**, **→
+(in wire order), **→ faces**, **→ pattern media**, **→
 output N**, **→ <effect> aux**, then **fed by nothing** (nothing wired
 into its input, so the builder never builds it — `graph.hungry`; a
 generator, `graph.runs_unfed`, is never there) and **reaches nothing**.
@@ -32,6 +32,8 @@ the graph and the live FxState rather than a fixed id list.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from imgui_bundle import imgui
 
 from . import ui, ui_fields, ui_kit, ui_palette
@@ -40,23 +42,25 @@ from .graph import (
     _PICTURE_PORTS,
     FED_BY_NOTHING,
     FIELD_PORT,
+    effect_of,
     hungry,
     is_knob_port,
     run_back,
-    run_of,
+    slot_name,
     wire_node_kind,
 )
+from .view import PATTERN_KIND, SHAPE_KIND, ShapeState
 
 # the groups `groups` makes, as their headers say them
 RUN = "Run"
 FACES = "→ faces"
 PATTERN = "→ pattern media"
-BACKDROP = "→ backdrop"
 UNREACHED = "reaches nothing"
 UNFED = FED_BY_NOTHING      # nothing wired into its input, so never built (`graph.hungry`)
-# a picture port's sink → the group it ends in (an output, an aux: by name)
-_ENDS = {"shape.faces": FACES, "pattern.media": PATTERN, "backdrop.image": BACKDROP,
-         "fx.image": RUN, "output.all.image": RUN}     # (a wired frame's run's end)
+# a picture port's sink → the group it ends in (an output, an aux: by name;
+# any shape's faces and any pattern's media by their port, `_end_of`)
+_ENDS = {"fx.image": RUN, "output.all.image": RUN}     # (a wired frame's run's end)
+_PORT_ENDS = {(SHAPE_KIND, "faces"): FACES, (PATTERN_KIND, "media"): PATTERN}
 IDLE_ALPHA = 0.45   # how much of an idle strip's rows shows through the veil
 # the idle notice's plate: its padding, and how much of the amber its ground and edge take
 NOTICE_PAD = imgui.ImVec2(10.0, 7.0)
@@ -69,7 +73,7 @@ UNVEILED = frozenset({UNREACHED, UNFED, "mix 0"})
 # then the chip beside it, the param the chip sets and the chip's hover
 # (None: a fader mends it, not a click)
 IDLE = {
-    "faces off": ("it ends on the faces, and Faces is off", "faces on", "view.faces",
+    "faces off": ("it ends on the faces, and Faces is off", "faces on", "shape.1.faces",
                   "Switch the faces on (the Faces check in the view and faces sections)."),
 }
 
@@ -77,26 +81,22 @@ IDLE = {
 def groups(spec) -> list[tuple[str, list[str]]]:
     """The effect instances of graph `spec` (a `graph.GraphSpec`; None for
     none) grouped by where their path ends, in this order: `Run` (the
-    run's wire order, `graph.run_of`), `→ faces`, `→ pattern media`, `→
-    backdrop`, `→ output <n>` by n, `→ <effect> aux` by effect, any other
-    end (`→ history`), `fed by nothing` (`graph.hungry`: wired onward with
-    nothing into its input, so never built, wherever its path leads — said
-    so rather than as if it ran) and `reaches nothing` last. A path is followed
-    through effects' `image` inputs and through switches (to their
-    destination, whatever their pick: what is wired counts);
-    an effect ending in two places is in each group; within a group the
-    effects are in path order, the head first. Empty groups are left out.
-    Pure: it reads the spec alone (placements as the wires they are).
-
-    In a wired frame the run is the effects from the look-back into All
-    outputs, and a name is a wired frame's (`hands` the geometry, `lookback`
-    no effect); a copy groups with its wires."""
+    effects wired one after another into All outputs' picture,
+    `graph.run_back`), `→ faces`, `→ pattern media`, `→ output <n>` by n,
+    `→ <effect> aux` by effect, any other end, `fed by nothing`
+    (`graph.hungry`: wired onward with nothing into its input, so never
+    built, wherever its path leads — said so rather than as if it ran) and
+    `reaches nothing` last. A path is followed through effects' `image`
+    inputs and through switches (to their destination, whatever their
+    pick: what is wired counts); an effect ending in two places is in each
+    group; within a group the effects are in path order, the head first.
+    Empty groups are left out. Pure: it reads the spec alone; a slot groups
+    with its wires."""
     if spec is None:
         return []
-    wired = bool(getattr(spec, "wired", False))
 
     def kind_of(name: str) -> str | None:
-        return wire_node_kind(name, wired=wired)
+        return wire_node_kind(name)
     # (the picture ports `graph.reaches` follows, and the field ports: a field
     # into Displace's `field`, or into a knob, reaches what that effect reaches.
     # A value port carries none)
@@ -105,11 +105,19 @@ def groups(spec) -> list[tuple[str, list[str]]]:
              or is_knob_port(w.node, kind_of(w.node), w.port)]
     names = {e.name for e in spec.effects}
     for w in wires:
-        names.update(n for n in (w.src, w.node) if kind_of(n) == "effect")
+        names.update(effect_of(n) for n in (w.src, w.node) if kind_of(n) == "slot")
+    # (an effect's pictures are its slots: its paths start at each of them)
+    slots_of: dict[str, set[str]] = {n: {slot_name(n, 1)} for n in names}
+    for e in spec.effects:
+        slots_of.setdefault(e.name, set()).update(x.name for x in e.slot_list())
+    for w in wires:
+        for n in (w.src, w.node):
+            if kind_of(n) == "slot":
+                slots_of.setdefault(effect_of(n), set()).add(n)
     out_of: dict[str, list] = {}
     for w in wires:
         out_of.setdefault(w.src, []).append(w)
-    run = run_back(spec, "output.all.image") if wired else run_of(spec)
+    run = [effect_of(x) for x in run_back(spec, "output.all.image")]
     ends: dict[str, dict[str, int]] = {}      # effect → its ends → its distance from each
 
     def follow(node: str, seen: frozenset[str]) -> dict[str, int]:
@@ -118,7 +126,15 @@ def groups(spec) -> list[tuple[str, list[str]]]:
             kind, port = kind_of(w.node), w.port
             if w.node in seen:
                 continue
-            if kind in ("effect", "switch", "composite", "slot") and port != "aux":
+            if kind == "effect":
+                # (a field into a knob reaches where every slot of that effect goes)
+                for slot in sorted(slots_of.get(w.node, ())):
+                    if slot in seen:
+                        continue
+                    for end, d in follow(slot, seen | {slot}).items():
+                        got[end] = min(got.get(end, d + 1), d + 1)
+                continue
+            if kind in ("switch", "composite", "slot") and port != "aux":
                 for end, d in follow(w.node, seen | {w.node}).items():
                     got[end] = min(got.get(end, d + 1), d + 1)
                 continue
@@ -127,15 +143,13 @@ def groups(spec) -> list[tuple[str, list[str]]]:
         return got
 
     for name in names:
-        ends[name] = follow(name, frozenset({name}))
-    # an `after` placement: the effect is laid on that node's
-    # picture wherever it goes — no wire of its own says where, so the
-    # group is the place (`→ after hands`)
-    for e in spec.effects:
-        if e.placed and e.where[0] == "after" and not ends.get(e.name):
-            ends[e.name] = {f"→ after {e.where[1]}": 1}
+        got: dict[str, int] = {}
+        for slot in sorted(slots_of[name]):
+            for end, d in follow(slot, frozenset({slot})).items():
+                got[end] = min(got.get(end, d), d)
+        ends[name] = got
     by: dict[str, list[str]] = {}
-    unfed = hungry(spec)        # never built, wherever its path leads
+    unfed = {effect_of(x) for x in hungry(spec)}    # never built, wherever its path leads
     for name in sorted(names):
         for end in ({UNFED: 0} if name in unfed else ends[name] or {UNREACHED: 0}):
             by.setdefault(end, []).append(name)
@@ -151,15 +165,18 @@ def _end_of(dst: str, kind: str | None, node: str, port: str) -> str:
     """The group a wire into `dst` ends a path in."""
     if dst in _ENDS:
         return _ENDS[dst]
+    got = _PORT_ENDS.get((kind, port)) if kind is not None else None
+    if got is not None:
+        return got
     if kind == "output":
         return f"→ output {node.partition('.')[2]}"
     if port == "aux":
-        return f"→ {node} aux"
+        return f"→ {effect_of(node)} aux"
     return f"→ {node}"
 
 
 def _group_key(end: str) -> tuple:
-    fixed = {RUN: 0, FACES: 1, PATTERN: 2, BACKDROP: 3}
+    fixed = {RUN: 0, FACES: 1, PATTERN: 2}
     if end in fixed:
         return (fixed[end], 0, "")
     if end == UNREACHED:
@@ -200,7 +217,7 @@ def strip(panel, sel: str) -> None:
         imgui.text_disabled(f"no effect {sel}" if fx is not None else "no renderer")
         return
     spec = fx.specs[sel]
-    pre = f"fx.{sel}"
+    pre = sel
     where = _where(panel, sel)
     _strip_header(panel, fx, sel, " · ".join(where) if where else None)
     if spec.tip:
@@ -215,7 +232,10 @@ def strip(panel, sel: str) -> None:
     # dark, then switch it on — and not while it is only unwired or mixed
     # to 0 (`UNVEILED`).
     # "faces off" and "reaches nothing" read its paths
-    faces_on = bool(getattr(panel.view, "faces", True)) or not where or where != [FACES]
+    shapes = [st for st in getattr(panel.view, "nodes", {}).values()
+              if isinstance(st, ShapeState)]
+    faces_on = (not shapes or any(st.faces for st in shapes) or not where
+                or where != [FACES])
     idle = why_idle(fx, sel, faces_on, reached=where != [UNREACHED] if where else True,
                     fed=where != [UNFED] if where else True)
     if idle in IDLE:
@@ -244,8 +264,13 @@ def strip(panel, sel: str) -> None:
     labels = {p.key: p.label.lower() for p in spec.params}
     choices = {p.key for p in spec.params if p.choices}
     pads = ui_kit.ready()                   # no kit, no pads — its sliders, packed
-    for label, keys in pad_rows(spec, sel, [p.key for p in spec.params if f"{pre}.{p.key}" in r],
-                                mode, pads):
+    shown = pad_rows(spec, sel, [p.key for p in spec.params if f"{pre}.{p.key}" in r], mode, pads)
+    if pads:
+        shown = knob_runs(shown, lambda k: ui_fields.is_knob(panel, f"{pre}.{k}"))
+    for label, keys in shown:
+        if label == KNOBS:                  # knob params, side by side
+            rects.update(knob_rows(panel, pre, keys, labels))
+            continue
         pad = pad_of(spec, keys[0]) if pads else None
         if pad is not None and tuple(keys) == pad.keys:   # the square and its knobs
             for pid, rr in ui_fields.inline_pad(panel, [f"{pre}.{k}" for k in keys],
@@ -307,6 +332,8 @@ def strip(panel, sel: str) -> None:
 ROW_SUFFIXES = (("_lo", "_hi"), ("_from", "_to", "_turn"), ("_from", "_to"),
                 ("_hue", "_sat", "_val"))
 ARROW = "→"
+KNOBS = "\0knobs"      # the label of a merged run of knob params (`knob_runs`)
+KNOB_WORDS_MIN = 36.0   # px: the least room a knob field leaves its words ("360°", a short label)
 TURN_W = 64         # px: the hue row's turn slider, after from → to
 # and the palette shows one mode's rows at a time: effect -> mode -> key prefixes hidden
 HIDDEN_BY_MODE = {
@@ -386,6 +413,60 @@ def pad_rows(spec, name: str, keys: list[str], mode: int = 0, pads: bool = True
     return rows + strip_rows(name, run, mode)
 
 
+def knob_runs(rows: list[tuple[str, list[str]]], is_knob: Callable[[str], bool]
+              ) -> list[tuple[str, list[str]]]:
+    """`rows` with each run of consecutive one-param rows whose param
+    `is_knob` merged into one row labelled `KNOBS`, its keys in order. A
+    row of several params (a pad, a packed group) and a one-param row that
+    is not a knob end the run and pass through unchanged."""
+    out: list[tuple[str, list[str]]] = []
+    for label, keys in rows:
+        if len(keys) == 1 and is_knob(keys[0]):
+            if out and out[-1][0] == KNOBS:
+                out[-1][1].append(keys[0])
+            else:
+                out.append((KNOBS, [keys[0]]))
+        else:
+            out.append((label, keys))
+    return out
+
+
+def knobs_per_row(width: float, gap: float, count: int) -> int:
+    """How many knob fields share a row `width` wide: as many as fit, each a
+    knob and `KNOB_WORDS_MIN` of words, and the run split into rows of as equal a count as
+    that allows (five knobs where three fit are 3 + 2, never 3 + 1 + 1)."""
+    cell = 2 * (ui.KNOB_R + ui.KNOB_MARGIN) + ui_kit.mod("tokens").SPACE[2] + KNOB_WORDS_MIN
+    fit = max(1, int((width + gap) // (cell + gap)))
+    rows = -(-count // fit)
+    return -(-count // rows)
+
+
+def knob_rows(panel, pre: str, keys: list[str], labels: dict) -> dict:
+    """The knob params `keys` under prefix `pre` (``<pre>.<key>``) as knob fields, `knobs_per_row`
+    to a row and every row's cells the width of the first's (a short last
+    row leaves its right side empty). Their item rects, by param id."""
+    k = ui_kit.begin(panel)
+    h = ui_fields.knob_field_h()
+    gap = ui_kit.mod("tokens").SPACE[3]
+    per = knobs_per_row(imgui.get_content_region_avail().x, gap, len(keys))
+    form = []
+    for i in range(0, len(keys), per):
+        row = [(f"{pre}.{key}", h) for key in keys[i:i + per]]
+        row += [(f"#{i}.{j}", h) for j in range(per - len(row))]
+        form.append(row)
+    rects: dict = {}
+
+    def cell(pid: str, rect) -> None:
+        if pid.startswith("#"):
+            return
+        ui_fields.knob_field(panel, k, pid, rect, label=labels[pid[len(pre) + 1:]])
+        rects[pid] = (imgui.get_item_rect_min(), imgui.get_item_rect_max())
+
+    with ui_kit.mod("uictx").chrome(k):
+        ui_fields.form(panel, k, form, cell, gap_x=gap, gap_y=gap)
+    return rects
+
+
 def strip_rows(name: str, keys: list[str], mode: int = 0) -> list[tuple[str, list[str]]]:
     """The open strip's param rows: (label, [param keys on the row])."""
     # an instance (`palette.2`) hides as its file does
@@ -432,7 +513,7 @@ def why_idle(fx, name: str, faces_on: bool = True, reached: bool = True,
     says the effect draws. Where it is wired is the caller's to
     say — `reached` False for an effect whose paths reach nothing (it never
     runs), `faces_on` False for one that ends only on the faces while
-    `view.faces` is off (the faces draw nothing)."""
+    `shape.1.faces` is off (the faces draw nothing)."""
     v = fx.values[name]
     if not v["on"]:
         return "off"

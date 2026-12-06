@@ -39,8 +39,9 @@ The app keeps `~/Hyperspace/stall.log`: a 2 s stall of the whole loop, a
 render draw that raised, a render output that stopped presenting for 2 s
 while the panel runs, and a frame that began on a stranded framebuffer
 each append every thread's stack, with the time and the loaded preset.
-`kill -USR1 $(pgrep -f "bin/hyperspace")` from another terminal dumps
-on demand. The SYSTEM page shows the log's line once it has entries; a
+`kill -USR1 $(pgrep -x Hyperspace)` from another terminal dumps
+on demand. The process is named Hyperspace, so
+`pkill -x Hyperspace` quits it; the Dock still calls it python. The SYSTEM page shows the log's line once it has entries; a
 live render error is a red banner at the bottom of the control window.
 
 ## Layout
@@ -96,7 +97,7 @@ Chromium.
 ## Operating it
 
 Everything the panel can set is a named parameter in `hyperspace/params.py`
-(`view.bright`, `band.2.atk`, …). Keys, the gamepad, MIDI, the hands and
+(`shape.1.bright`, `band.2.atk`, …). Keys, the gamepad, MIDI, the hands and
 the analyzer's lanes all drive those parameters through one binding table
 (`hyperspace/routing.py`), so any audio band, hand axis, LFO, envelope
 or step-sequencer lane can modulate any parameter. Press `/` in the app for the cheat sheet;

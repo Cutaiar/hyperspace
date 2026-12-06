@@ -37,7 +37,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 SCHEMA = "surfaces/3"
-# read as they are: a slice's name, on and feather absent from /1, its grid from /1 and /2
+# the schemas before it, which the app refuses and tools/migrate_library.py lifts
 OLDER = ("surfaces/1", "surfaces/2")
 MAX_SLICES = 16
 MAX_MASKS = 16

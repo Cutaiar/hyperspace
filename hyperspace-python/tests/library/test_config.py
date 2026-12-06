@@ -7,21 +7,44 @@ from hyperspace import config
 
 def test_a_config_that_will_not_parse_is_the_defaults_with_the_error_said(tmp_path):
     p = tmp_path / "config.toml"
-    p.write_text("[midi\nenabled = true\n")
+    p.write_text("[output\nmonitor = 1\n")
     cfg = config.load(p)
     assert cfg["error"].startswith("config:")
     assert cfg["midi"]["enabled"] is True and cfg["output"] == config.DEFAULTS["output"]
-    p.write_text("[midi]\nenabled = false\n")
+    p.write_text("[output]\nmonitor = 1\n")
     assert "error" not in config.load(p)
 
     # a scalar where a table belongs: every section is guarded, each bad one is named
-    p.write_text("midi = true\noutput = 3\n[bridge]\nenabled = true\n")
+    p.write_text("trackpad = true\noutput = 3\n[library]\npath = \"lib\"\n")
     cfg = config.load(p)
-    assert cfg["midi"] == {**config.DEFAULTS["midi"], "map": str(tmp_path / "midi_map.json")}
+    assert cfg["trackpad"] == config.DEFAULTS["trackpad"]
     assert cfg["output"] == config.DEFAULTS["output"]
-    assert cfg["bridge"]["enabled"] is True                    # the good section still lands
-    assert "[midi] must be a table" in cfg["error"] and "[output] must be a table" in cfg["error"]
+    assert cfg["library"]["path"] == str((tmp_path / "lib").resolve())   # the good section lands
+    assert "[trackpad] must be a table" in cfg["error"]
+    assert "[output] must be a table" in cfg["error"]
     assert cfg["error"].startswith("config:")
+
+
+@pytest.mark.parametrize("text, what", [
+    ("[overlay]\non_start = true\n", "[overlay]"),
+    ("[midi]\nenabled = false\n", "[midi]"),
+    ('[gamepad]\nusb = false\n[hands]\nenabled = true\n', "[gamepad], [hands]"),
+    ("[[bridge]]\nenabled = true\n", "[bridge]"),
+    ('[library]\npath = ""\ngit = true\n', "[library] git"),
+])
+def test_an_older_form_is_refused_whole_and_left_as_it_is(tmp_path, capsys, text, what):
+    p = tmp_path / "config.toml"
+    p.write_text(f'[output]\nmonitor = 2\n{text}')
+    cfg = config.load(p)
+    assert cfg["error"] == config.MIGRATE_WORDS.format(path=p, what=what)
+    assert "tools/migrate_library.py" in cfg["error"]
+    assert cfg["output"] == config.DEFAULTS["output"]           # the defaults, not a part of it
+    assert [e["role"] for e in config.devices(cfg)] == ["pad", "apc40", "leap", "bridge",
+                                                         "analyzer"]
+    assert "device_seed" not in cfg                             # it seeds nothing
+    assert p.read_text() == f'[output]\nmonitor = 2\n{text}'
+    assert cfg["error"] in capsys.readouterr().err
+    assert config.read_devices(p) == ([], [cfg["error"]])
 
 
 def test_every_key_has_a_default_and_a_file_overrides_it(tmp_path, capsys):
@@ -46,21 +69,6 @@ def test_every_key_has_a_default_and_a_file_overrides_it(tmp_path, capsys):
     assert config.load(tmp_path / "none.toml")["output"] == config.DEFAULTS["output"]
     assert config.screens({}) == [config.SCREEN]                  # any cfg, never empty
     assert capsys.readouterr().err == ""
-
-    # [overlay] is an alias merged under [output], noted once
-    p.write_text("[overlay]\non_start = true\nbg = 0.3\n")
-    cfg = config.load(p)
-    assert cfg["output"]["on_start"] is True and cfg["output"]["bg"] == 0.3
-    assert cfg["output"]["monitor"] == -1
-    assert "overlay" not in cfg                                # folded, not kept beside
-    err = capsys.readouterr().err
-    assert err.count("[overlay] is now [output]") == 1 and str(p) in err
-    assert cfg["notes"] == [err.strip()]                       # the SYSTEM page shows it too
-    # a real [output] wins over the alias, key by key
-    p.write_text("[output]\nmonitor = 1\nbg = 0.9\n[overlay]\non_start = true\nbg = 0.3\n")
-    cfg = config.load(p)
-    assert cfg["output"] == {**config.DEFAULTS["output"], "monitor": 1, "bg": 0.9,
-                             "on_start": True}
 
 
 @pytest.mark.parametrize("text, read, want, notes", [
@@ -94,12 +102,11 @@ def test_a_bad_scalar_value_becomes_its_default_with_a_note(tmp_path, text, read
 def test_the_screens_list_is_checked_entry_by_entry(tmp_path, capsys):
     # a screen that is neither a number nor a name is -1, said once
     p = tmp_path / "config.toml"
-    p.write_text('[output]\nmonitor = "MStar #2"\ncontrol_monitor = [1]\n[overlay]\nbg = 0.3\n')
+    p.write_text('[output]\nmonitor = "MStar #2"\ncontrol_monitor = [1]\nbg = 0.3\n')
     cfg = config.load(p)
     assert cfg["output"]["monitor"] == "MStar #2" and cfg["output"]["control_monitor"] == -1
     assert cfg["output"]["bg"] == 0.3
     assert cfg["notes"] == [
-        f"config: [overlay] is now [output] — rename the section in {p}",   # kept, first
         "config: [output] control_monitor = [1] is not a screen index — using the last position",
     ]
     err = capsys.readouterr().err
@@ -120,7 +127,7 @@ def test_the_screens_list_is_checked_entry_by_entry(tmp_path, capsys):
     # a screens list wins over the scalar keys with a note
     p.write_text('[output]\nmonitor = 0\nfullscreen = false\nbg = 0.4\n'
                  '[[output.screens]]\nname = "glass"\nmonitor = 1\nfullscreen = true\n'
-                 '[[output.screens]]\nname = "projector"\nmonitor = 2\nscene = true\n'
+                 '[[output.screens]]\nname = "projector"\nmonitor = 2\npicture = true\n'
                  'hands = false\nthrough = true\ndim = 0.6\n')
     cfg = config.load(p)
     oc = cfg["output"]
@@ -235,15 +242,14 @@ def test_the_devices_list_is_checked_per_entry(tmp_path, capsys):
         '[[devices]]\nkind = "midi"\n'
         '[[devices]]\nrole = "apc40"\nkind = "midi"\n'
         '[[devices]]\nrole = "pad2"\n'
-        '[[devices]]\nrole = "pad2"\nkind = 3\n'
-        '[midi]\nport = "ignored"\n')
+        '[[devices]]\nrole = "pad2"\nkind = 3\n')
     cfg = config.load(p)
     got = config.devices(cfg)
     # (the enabled hands' default DAW out becomes a midi-out sink after them)
     assert [(e["role"], e["kind"], e["enabled"]) for e in got] == [
         ("apc40", "midi", True), ("leap", "hands", True), ("hands-daw", "midi-out", True),
         ("phone", "osc", True)]
-    # the defaults fill the entry's missing keys, never the ignored [midi] table's port
+    # the defaults fill the entry's missing keys
     assert got[0]["port"] is None and got[0]["profile"] == "apc40"
     assert got[1]["dofs"] == ["x"] and got[1]["calibration"] == str(tmp_path / "c.json")
     assert got[3] == {"role": "phone", "kind": "osc", "enabled": True, "host": "0.0.0.0"}
@@ -260,7 +266,6 @@ def test_the_devices_list_is_checked_per_entry(tmp_path, capsys):
     ]
     assert cfg["notes"] == [
         "config: [[devices]] entry 3: (phone) enabled = 'yes' is not true or false — true",
-        "config: [[devices]] is listed, so [midi] is ignored — its midi entry says",
         *cfg["problems"],
     ]
     assert "error" not in cfg
@@ -276,12 +281,12 @@ def test_the_devices_list_is_checked_per_entry(tmp_path, capsys):
     assert [e["role"] for e in config.devices(cfg)] == ["a"]
     assert cfg["problems"] == ["config: [[devices]] entry 2 is not a table (7) — dropped"]
     # any other top-level list is still an error
-    p.write_text("[[midi]]\nenabled = true\n")
-    assert "[midi] must be a table" in config.load(p)["error"]
+    p.write_text("[[trackpad]]\nmultitouch = true\n")
+    assert "[trackpad] must be a table" in config.load(p)["error"]
 
     # read_devices: the checked entries and every reason to keep the old list, printing nothing
     capsys.readouterr()
-    p.write_text('[midi]\nenabled = false\n[[devices]]\nrole = "a"\nkind = "midi"\n')
+    p.write_text('[output]\nmonitor = 1\n[[devices]]\nrole = "a"\nkind = "midi"\n')
     entries, problems = config.read_devices(p)
     assert [e["role"] for e in entries] == ["a"] and problems == []
     p.write_text('[[devices]]\nrole = "a"\nkind = "midi"\n[[devices]]\nrole = "a"\nkind = "midi"\n')
@@ -292,60 +297,56 @@ def test_the_devices_list_is_checked_per_entry(tmp_path, capsys):
     entries, problems = config.read_devices(p)
     assert len(problems) == 1 and problems[0].startswith("config: ") and entries == []
     # an error elsewhere in the file is not the list's problem: the list still applies
-    p.write_text('midi = true\n[[devices]]\nrole = "a"\nkind = "midi"\n')
+    p.write_text('trackpad = true\n[[devices]]\nrole = "a"\nkind = "midi"\n')
     entries, problems = config.read_devices(p)
     assert [e["role"] for e in entries] == ["a"] and problems == []
-    assert "[midi] must be a table" in config.load(p)["error"]
+    assert "[trackpad] must be a table" in config.load(p)["error"]
     assert capsys.readouterr().err == ""
 
 
-def test_the_old_device_tables_translate_into_entries(tmp_path, capsys):
+def test_no_list_is_the_default_list_and_an_entry_says_its_kind(tmp_path, capsys):
     p = tmp_path / "config.toml"
     cfg = config.load(p)
     assert [(e["role"], e["kind"], e["enabled"]) for e in config.devices(cfg)] == [
         ("pad", "gamepad", True), ("apc40", "midi", True), ("leap", "hands", False),
-        ("bridge", "bridge", False)]
+        ("bridge", "bridge", False), ("analyzer", "analyzer", True)]
+    assert cfg["device_seed"] == list(config.DEFAULT_DEVICES) and cfg["device_here"] == {}
+    assert not cfg["device_seed_listed"] and not cfg["no_midi_look"]
     assert "notes" not in cfg and capsys.readouterr().err == ""
-    pad, midi, leap, bridge = config.devices(cfg)
+    pad, midi, leap, bridge, analyzer = config.devices(cfg)
     assert pad == {"role": "pad", "kind": "gamepad", "enabled": True, "usb": True,
                    "hid": True, "controller": "any",
                    "dial_left": "petal", "dial_right": "blend"}
     assert midi == {"role": "apc40", "kind": "midi", "enabled": True, "port": None,
-                    "profile": "apc40", "map": str(tmp_path / "midi_map.json")}
+                    "profile": "apc40"}
     assert {k for k in leap if k not in ("role", "kind", "enabled")} == set(cfg["hands"]) - {"enabled"}
-    assert bridge["send"] == ["lane:*"] and bridge["in_lanes"] == 16
-    p.write_text('[midi]\nport = "Launchpad"\n[hands]\nenabled = true\ntape = "t.json"\n'
-                 '[gamepad]\nusb = false\n')
+    assert bridge["send"] == ["lane@analyzer:*"] and bridge["in_lanes"] == 16
+    assert analyzer == {"role": "analyzer", "kind": "analyzer", "enabled": True,
+                        "source": "audio", "taps": [[1, 1.0]], "name": ""}
+    p.write_text('[[devices]]\nrole = "apc40"\nkind = "midi"\nport = "Launchpad"\n'
+                 '[[devices]]\nrole = "leap"\nkind = "hands"\ntape = "t.json"\n')
     cfg = config.load(p)
-    # the hands on: their DAW out is a sink entry right after them,
-    # the default port translated silently
-    pad, midi, leap, daw, bridge = config.devices(cfg)
-    assert (pad["usb"], midi["port"], leap["enabled"], leap["tape"]) == (
-        False, "Launchpad", True, str(tmp_path / "t.json"))
+    # the hands on: their DAW out is a sink entry right after them, the default port silently
+    midi, leap, daw = config.devices(cfg)
+    assert (midi["port"], leap["enabled"], leap["tape"]) == ("Launchpad", True,
+                                                            str(tmp_path / "t.json"))
     assert daw == {"role": "hands-daw", "kind": "midi-out", "enabled": True, **config.MIDI_OUT,
                    "port": "Hyperspace Hands", "carries": "leap"}
-    assert cfg["hands"]["tape"] == str(tmp_path / "t.json")
-    assert cfg["notes"] == [
-        "config: [gamepad] is now a [[devices]] entry (role = 'pad', kind = 'gamepad') — see config.py",
-        "config: [midi] is now a [[devices]] entry (role = 'apc40', kind = 'midi') — see config.py",
-        "config: [hands] is now a [[devices]] entry (role = 'leap', kind = 'hands') — see config.py",
-    ]
-    assert capsys.readouterr().err.strip().split("\n") == cfg["notes"]
-    assert "problems" not in cfg
+    assert cfg["hands"]["tape"] == str(tmp_path / "t.json") and cfg["midi"]["port"] == "Launchpad"
+    assert cfg["gamepad"]["enabled"] is False                  # no pad listed
+    assert "notes" not in cfg and "problems" not in cfg
 
-    # [hands] out is the hands-daw entry, with a note when written
-    p.write_text('[hands]\nenabled = true\nout = "IAC Bus 2"\n')
+    # a hands entry's out is the hands-daw entry, with a note when written
+    p.write_text('[[devices]]\nrole = "leap"\nkind = "hands"\nout = "IAC Bus 2"\n')
     cfg = config.load(p)
     got = {e["role"]: e for e in config.devices(cfg)}
     assert got["hands-daw"] == {"role": "hands-daw", "kind": "midi-out", "enabled": True,
                                 **config.MIDI_OUT, "port": "IAC Bus 2", "carries": "leap"}
-    assert [e["role"] for e in config.devices(cfg)] == ["pad", "apc40", "leap", "hands-daw",
-                                                        "bridge"]
-    assert sum("[hands] out is now a [[devices]] entry" in n for n in cfg["notes"]) == 1
+    assert sum("hands out is a [[devices]] entry" in n for n in cfg["notes"]) == 1
     # out = "": no DAW out at all; the hands off: none either
-    p.write_text('[hands]\nenabled = true\nout = ""\n')
+    p.write_text('[[devices]]\nrole = "leap"\nkind = "hands"\nout = ""\n')
     assert "hands-daw" not in {e["role"] for e in config.devices(config.load(p))}
-    p.write_text('[hands]\nout = "IAC Bus 2"\n')
+    p.write_text('[[devices]]\nrole = "leap"\nkind = "hands"\nenabled = false\nout = "IAC"\n')
     assert "hands-daw" not in {e["role"] for e in config.devices(config.load(p))}
     # a list that carries the hands itself keeps its own entry
     p.write_text('[[devices]]\nrole = "leap"\nkind = "hands"\n'
@@ -353,10 +354,23 @@ def test_the_old_device_tables_translate_into_entries(tmp_path, capsys):
     assert [e["role"] for e in config.devices(config.load(p))] == ["leap", "daw"]
 
 
-def test_the_old_gamepad_table_checks_its_keys(tmp_path):
+def test_every_midi_entry_off_means_no_midi_look(tmp_path):
+    p = tmp_path / "config.toml"
+    for text, no_look in (
+            ('[[devices]]\nrole = "apc40"\nkind = "midi"\nenabled = false\n', True),
+            (('[[devices]]\nrole = "apc40"\nkind = "midi"\nenabled = false\n'
+              '[[devices]]\nrole = "box"\nkind = "midi"\nport = "Box"\n'), False),
+            ('[[devices]]\nrole = "pad"\nkind = "gamepad"\n', False),   # no MIDI: not said
+            ("", False)):
+        p.write_text(text)
+        assert config.load(p)["no_midi_look"] is no_look, text
+
+
+def test_a_gamepad_entry_checks_its_keys(tmp_path):
 
     p = tmp_path / "config.toml"
-    p.write_text('[gamepad]\nhid = "false"\ncontroller = "wiimote"\nplayer = 9\n')
+    p.write_text('[[devices]]\nrole = "pad"\nkind = "gamepad"\n'
+                 'hid = "false"\ncontroller = "wiimote"\nplayer = 9\n')
     cfg = config.load(p)
     (pad,) = [e for e in config.devices(cfg) if e["kind"] == "gamepad"]
     assert pad["hid"] is True and pad["controller"] == "any" and "player" not in pad

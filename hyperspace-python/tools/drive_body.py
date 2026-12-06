@@ -36,7 +36,7 @@ def script(d, panel):
                  lambda: e.wire("rout:cut", "rin:output.all/image")):
         print("edit:", step())
         yield from d.wait(4)
-    reg["camera.zoom"].set_value(0.8)
+    reg["shape.1.scale"].set_value(0.8)
     reg["cloud.scale"].set_value(0.35)
     reg["cloud.size"].set_value(1.5)
     yield from d.wait(150)

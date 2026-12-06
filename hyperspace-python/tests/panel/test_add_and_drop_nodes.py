@@ -20,16 +20,16 @@ def test_a_node_dropped_on_a_cable_is_spliced_into_it(tmp_path):
     dropped node must come to a cable grows with the canvas zoomed out, so it is
     never under `NEAR` screen px; zoomed in it stays `NEAR`."""
     rig, e, pushed = free_rig(
-        tmp_path, ("scene", "output.all.image"), ("acid.slot.2", "output.2.image"),
+        tmp_path, ("scene", "output.all.image"), ("acid.1.slot.2", "output.2.image"),
         nodes=[{"kind": "effect", "file": "acid", "slots": 2}])
-    assert e.place_node(("scene", "output.all.image"), "acid") is None
+    assert e.place_node(("scene", "output.all.image"), "acid.1") is None
     gs = rig.loaded_patch.graph
     assert [n for n in gs.doc["nodes"] if n["kind"] == "effect"] == [
         {"kind": "effect", "file": "acid", "slots": 2}]
     assert not gs.spec.notes
     wires = {(w.src, w.dst) for w in gs.spec.wires}
-    assert {("scene", "acid.image"), ("acid", "output.all.image"),
-            ("acid.slot.2", "output.2.image")} <= wires
+    assert {("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "output.all.image"),
+            ("acid.1.slot.2", "output.2.image")} <= wires
     assert len(pushed) == 1
 
     assert graphview.drop_reach() == graphview.NEAR
@@ -39,8 +39,8 @@ def test_a_node_dropped_on_a_cable_is_spliced_into_it(tmp_path):
 
 def test_a_node_with_several_inlets_asks_which_on_release_and_a_source_takes_over(tmp_path):
     rig, e, pushed = free_rig(
-        tmp_path, ("scene", "composite.under"), ("channel.c", "composite.over"),
-        ("composite", "acid.image"), ("acid", "output.all.image"), ("channel.a", "backdrop.image"),
+        tmp_path, ("scene", "composite.1.under"), ("channel.c", "composite.1.over"),
+        ("composite.1", "acid.1.slot.1.image"), ("acid.1.slot.1", "output.all.image"), ("channel.a", "pattern.1.media"),
         nodes=[{"kind": "composite"}])
     gs = rig.loaded_patch.graph
 
@@ -48,19 +48,20 @@ def test_a_node_with_several_inlets_asks_which_on_release_and_a_source_takes_ove
         return {(w.src, w.dst) for w in gs.spec.wires}
     before, steps = wires(), len(pushed)
     # two inlets: asked which, and nothing lands until answered
-    asked = e.place_node(("acid", "output.all.image"), "composite")
-    assert asked == graphview.PICK_INLET.format(name="composite", ports="under or over", src="acid")
+    asked = e.place_node(("acid.1.slot.1", "output.all.image"), "composite.1")
+    assert asked == graphview.PICK_INLET.format(name="composite.1", ports="under or over",
+                                           src="acid.1.slot.1")
     assert wires() == before and len(pushed) == steps
-    assert e.place_node(("acid", "output.all.image"), "composite", "between")
+    assert e.place_node(("acid.1.slot.1", "output.all.image"), "composite.1", "between")
     assert wires() == before and len(pushed) == steps
     # answered: it lands
-    assert e.place_node(("acid", "output.all.image"), "composite", "under") is None
-    assert {("acid", "composite.under"), ("composite", "output.all.image")} <= wires()
+    assert e.place_node(("acid.1.slot.1", "output.all.image"), "composite.1", "under") is None
+    assert {("acid.1.slot.1", "composite.1.under"), ("composite.1", "output.all.image")} <= wires()
     assert len(pushed) == steps + 1
     # a source dropped on a cable takes it over, and says what it leaves
-    assert e.place_node(("composite", "output.all.image"), "channel.a") is None
+    assert e.place_node(("composite.1", "output.all.image"), "channel.a") is None
     assert ("channel.a", "output.all.image") in wires()
-    assert ("channel.a", "backdrop.image") not in wires()
+    assert ("channel.a", "pattern.1.media") not in wires()
     assert "channel.a" in e.said and "nothing now" in e.said
 
 
@@ -73,6 +74,23 @@ def test_the_picker_offers_every_effect_file_and_each_cloud_device():
     e = graphview.Edit(graph=gs, render=NS(nodes={}))
     assert graphview.cloud_devices(e) == ["scan", "room"]
     assert graphview.cloud_devices(graphview.Edit(graph=NS(renderer=None))) == []
+
+
+def test_a_cloud_device_pick_offers_the_listed_roles_the_named_one_and_none():
+    devs = [NS(kind="cloud", role="scan"), NS(kind="kinect", role="room")]
+
+    def edit(*clouds):
+        return graphview.Edit(graph=NS(renderer=NS(cloud_source=devs), spec=NS(clouds=clouds)))
+
+    named = edit(NS(name="cloud", device="room"), NS(name="cloud.2", device=""))
+    assert graphview.cloud_device(named, "cloud") == "room"
+    assert graphview.cloud_device_choices(named, "cloud") == (["scan", "room", ""], 1)
+    assert graphview.cloud_device_choices(named, "cloud.2") == (["scan", "room", ""], 2)
+    # a role the patch names that this Mac does not list stays in the pick, and none is last
+    away = edit(NS(name="cloud", device="stage"))
+    assert graphview.cloud_device_choices(away, "cloud") == (["scan", "room", "stage", ""], 2)
+    assert ui_graph.cloud_device_names(["scan", "stage", ""], ["scan", "room"]) == [
+        "scan", ui_graph.CLOUD_DEVICE_ABSENT.format(role="stage"), "none"]
 
 
 def test_an_envelope_added_or_removed_is_one_undo_step_through_its_bank(bank_rig):  # noqa: F811

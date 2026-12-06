@@ -7,8 +7,8 @@ Per case, the median over `--frames` frames of:
 - `walk`: wall ms of `fractal.walk` (the cull and the split; both paths);
 - `build`: wall ms of what each path makes of the walk on the CPU — the
   frame's geometry (`fractal.geometry_of`) sorted, the instance rows
-  (`fractal.instances`) additive;
-- `draw`: wall ms of the whole `Renderer.draw_scene` (walk, build, the
+  (`fractal.cell_rows`) additive;
+- `draw`: wall ms of the whole `Renderer.draw_shape` (walk, build, the
   painter sort and the vertex packing, the GL calls), with the GPU waited
   on (`ctx.finish`) so the wall time is the frame's;
 - `gpu`: GPU ms of the same draw, from a timer query (`ctx.query(time=True)`,
@@ -37,13 +37,13 @@ import numpy as np
 from hyperspace import fractal
 from hyperspace.geometry import shape_index
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, orientation_of
 
 
 def dive(name: str, levels: int, faces: bool, additive: bool) -> ViewState:
     """A view `levels` re-roots into fractal `name` (0: the whole shape)."""
-    s = ViewState(shape=shape_index(name), yaw=0.45, pitch=0.3, faces=faces, lines=True,
-                  points=True)
+    s = ViewState(nodes={SHAPE: ShapeState.at(form=shape_index(name), yaw=0.45, pitch=0.3,
+                                              faces=faces, lines=True, points=True)})
     s.ang = [0.3, 0.7, 1.1, 0.2, 0.0, 0.1]
     s.frac_additive = additive
     s.zoom = 1.3
@@ -65,12 +65,12 @@ def bench(ctx, r: Renderer, fbo, s: ViewState, w: int, h: int, frames: int) -> d
     walk_ms, build_ms, draw_ms, gpu_ms = [], [], [], []
     wk = None
     for k in range(frames + 3):           # three to warm up: compile, upload
-        s.yaw = 0.45 + 0.002 * k          # a turn a frame, as a live view has
+        s.orientation = orientation_of(0.45 + 0.002 * k, 0.3)          # a turn a frame, as a live view has
         t0 = time.perf_counter()
         wk = fractal.walk(spec, s, w, h)
         t1 = time.perf_counter()
         if s.frac_additive:
-            fractal.instances(wk)
+            fractal.cell_rows(wk)
         else:
             fractal.geometry_of(wk)
         t2 = time.perf_counter()
@@ -80,9 +80,9 @@ def bench(ctx, r: Renderer, fbo, s: ViewState, w: int, h: int, frames: int) -> d
         t3 = time.perf_counter()
         if query is not None:
             with query:
-                r.draw_scene(s, w, h, t_now=0.0)
+                r.draw_shape(s, w, h, t_now=0.0)
         else:
-            r.draw_scene(s, w, h, t_now=0.0)
+            r.draw_shape(s, w, h, t_now=0.0)
         ctx.finish()
         t4 = time.perf_counter()
         if k < 3:

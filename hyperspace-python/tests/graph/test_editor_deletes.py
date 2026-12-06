@@ -35,57 +35,58 @@ def test_deleting_an_effect_takes_its_slots_and_closes_the_chain(tmp_path):
     # its other wire, or by its entry once it has none, drawn faint; the effect
     # deleted goes with its wires; deleting a wire the section does not have is
     # the one refusal left
-    rig, e, pushed = free_rig(tmp_path / "run", ("scene", "acid.image"),
-                              ("acid", "wobble.image"), ("wobble", "output.all.image"))
-    assert e.unwire("acid", "wobble.image") is None
-    assert wires_of(rig) == {("scene", "acid.image"), ("wobble", "output.all.image")}
-    assert e.unwire("scene", "acid.image") is None
+    rig, e, pushed = free_rig(tmp_path / "run", ("scene", "acid.1.slot.1.image"),
+                              ("acid.1.slot.1", "wobble.1.slot.1.image"), ("wobble.1.slot.1", "output.all.image"))
+    assert e.unwire("acid.1.slot.1", "wobble.1.slot.1.image") is None
+    assert wires_of(rig) == {("scene", "acid.1.slot.1.image"), ("wobble.1.slot.1", "output.all.image")}
+    assert e.unwire("scene", "acid.1.slot.1.image") is None
     assert G.EffectAt("acid", 1) in rig.loaded_patch.graph.spec.effects     # kept, faint
-    assert "acid" in graphview.unreached(rig.loaded_patch.graph.spec)
-    assert e.drop_node("render:acid") is None and e.said == "acid deleted"
+    assert "acid.1" in graphview.unreached(rig.loaded_patch.graph.spec)
+    assert e.drop_node("render:acid.1") is None and e.said == "acid 1 deleted"
     assert G.EffectAt("acid", 1) not in rig.loaded_patch.graph.spec.effects
     n = len(pushed)
     assert e.unwire("scene", "output.all.image") == graphview.NO_SUCH_WIRE.format(
         wire="scene → output.all.image")
     assert len(pushed) == n
     # a run effect deleted closes the chain over it
-    assert e.insert_effect(("wobble", "output.all.image"), "acid") is None
-    assert e.drop_node("render:acid") is None
-    assert wires_of(rig) == {("wobble", "output.all.image")}
+    assert e.insert_effect(("wobble.1.slot.1", "output.all.image"), "acid") is None
+    assert e.drop_node("render:acid.1") is None
+    assert wires_of(rig) == {("wobble.1.slot.1", "output.all.image")}
 
     # `acid` unwired from both sides is kept in the section on no wire, drawn
     # faint, "reaches nothing"; saved, the loadable patch is the schema an
     # edited frame needs; undo puts its wires back
-    rig, e, pushed = free_rig(tmp_path / "faint", ("scene", "acid.image"),
-                              ("acid", "output.all.image"), undo_rig=True)
-    rig.reg["fx.acid.on"].set(True)
+    rig, e, pushed = free_rig(tmp_path / "faint", ("scene", "acid.1.slot.1.image"),
+                              ("acid.1.slot.1", "output.all.image"), undo_rig=True)
+    rig.reg["acid.1.on"].set(True)
     settle(rig)
     rig.undo.clear()
-    assert e.unwire("acid", "output.all.image") is None
-    assert e.unwire("scene", "acid.image") is None and len(pushed) == 2
+    assert e.unwire("acid.1.slot.1", "output.all.image") is None
+    assert e.unwire("scene", "acid.1.slot.1.image") is None and len(pushed) == 2
     spec = rig.loaded_patch.graph.spec
     assert run_of(rig) == () and wires_of(rig) == set()
     assert G.EffectAt("acid", 1) in spec.effects
     assert {"kind": "effect", "file": "acid"} in rig.loaded_patch.graph.free_doc()["nodes"]
-    g = G.build_graph(views(Switches()), spec.wiring(), effects=("acid",))
+    g = G.build_graph(views(Switches()), spec.wiring(), effects=("acid.1",))
     view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
-    n = view.node("render:acid")
+    n = view.node("render:acid.1")
     assert n is not None and n.faint and not n.idle
     assert graphview.summary(n)[0] == graphview.REACHES_NOTHING
     doc = json.loads(rig.loaded_patch.save_as("Out").read_text())
-    assert doc["schema"] == "hyperspace.loadable/13"
+    assert doc["schema"] == "hyperspace.loadable/26"
     assert {"kind": "effect", "file": "acid"} in doc["graph"]["nodes"]
     settle(rig)
     assert rig.undo.undo()           # (both unwires inside one settle: one step)
-    assert wires_of(rig) == {("scene", "acid.image"), ("acid", "output.all.image")}
+    assert wires_of(rig) == {("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "output.all.image")}
     # wired in again, it is named by its wires alone
-    rig2, e2, _ = free_rig(tmp_path / "again", ("scene", "acid.image"),
-                           ("acid", "output.all.image"))
-    assert e2.unwire("scene", "acid.image") is None
-    assert e2.unwire("acid", "output.all.image") is None
+    rig2, e2, _ = free_rig(tmp_path / "again", ("scene", "acid.1.slot.1.image"),
+                           ("acid.1.slot.1", "output.all.image"))
+    assert e2.unwire("scene", "acid.1.slot.1.image") is None
+    assert e2.unwire("acid.1.slot.1", "output.all.image") is None
     assert e2.wire("rout:scene", "rin:output.all/image") is None
-    assert e2.place_effect(("scene", "output.all.image"), "acid") is None
-    assert rig2.loaded_patch.graph.spec.to_json()["nodes"] == [{"kind": "hands", "laid": "over"}]
+    assert e2.place_effect(("scene", "output.all.image"), "acid.1") is None
+    assert rig2.loaded_patch.graph.spec.to_json()["nodes"] == [{"kind": "hands", "laid": "over"},
+                                                                  {"kind": "camera"}]
 
 
 def test_a_delete_the_patch_cannot_take_is_refused_in_words(rig, monkeypatch):
@@ -109,3 +110,20 @@ def test_a_delete_the_patch_cannot_take_is_refused_in_words(rig, monkeypatch):
     serial = table.macros_serial
     assert e.remove_node("macro.5") == []
     assert "macro.5" not in table.macros and table.macros_serial > serial
+
+
+def test_deleting_a_keyed_effect_takes_its_slot_one_its_key_and_bypasses_it(tmp_path):
+    # its picture is its slot 1: the chain closes over it, its aux cable goes,
+    # its key goes with it and nothing brings its entry back
+    rig, e, _ = free_rig(tmp_path, ("scene", "acid.1.slot.1.image"),
+                         ("channel.a", "acid.1.slot.1.aux"),
+                         ("acid.1.slot.1", "output.all.image"),
+                         nodes=[{"kind": "channel", "channel": "a"}])
+    assert e.set_key("acid.1", True) is None
+    assert rig.loaded_patch.graph.spec.keys == ("acid.1.slot.1",)
+    assert e.drop_node("render:acid.1") is None
+    spec = rig.loaded_patch.graph.spec
+    assert ("scene", "output.all.image") in wires_of(rig)
+    assert not [w for w in spec.wires if G.effect_of(w.src) == "acid.1"
+                or G.effect_of(w.node) == "acid.1"]
+    assert spec.keys == () and not [x for x in spec.effects if x.name == "acid.1"]

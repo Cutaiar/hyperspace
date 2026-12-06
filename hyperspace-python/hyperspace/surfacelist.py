@@ -17,12 +17,14 @@ patch reaches this file. ::
 
 What a row holds is `surfaces.read`'s. A display with no row has no surface.
 
-**Schemas.** This build writes `surfaces.SCHEMA` and reads it and `surfaces.OLDER` (a
-`surfaces/2` row is a `/3` row whose slices have no `grid`; a `surfaces/1` row has no
-slice `name`, `on` or `feather` either). The first write over an older file keeps it as
-`surfaces.json.bak-v<n>` first (`sharedfile.backup`), and this Mac's copy as
-`surfaces.last.json.bak-v<n>`; where the backup can't be made, the file is not written. An
-older build reads a newer file as one it can't read, and so never writes over it.
+**Schemas.** This build reads and writes `surfaces.SCHEMA` only. A file of an older schema
+is one it can't read (below), in words naming `tools/migrate_library.py`, which lifts it;
+this Mac's copy in an older schema is neither used nor written. An older build reads a
+newer file as one it can't read, and so never writes over it.
+
+**No edit that nothing keeps.** While this Mac's copy is refused (an older schema) and the
+shared file is too, or the library is away, nothing could keep an edit: `refusal` says so,
+`set` changes nothing, and the editor shows the words in place of its controls.
 
 **The library away.** `<home>/surfaces.last.json` is this Mac's copy: the rows as it last
 saw them, read at launch, and what a change waits in until the library is back. A file that
@@ -77,23 +79,25 @@ def merged(doc: Rows, mine: Rows) -> Rows:
     return out
 
 
-def _parse(data: bytes) -> tuple[Rows, str]:
-    """(the rows, the schema they were in)."""
+class OlderSchema(ValueError):
+    """A file of a schema before `SCHEMA`: the tool's to lift."""
+
+
+def _parse(data: bytes) -> Rows:
+    """The rows of a `SCHEMA` file; a ValueError, in words, for anything else."""
     try:
         doc = json.loads(data.decode("utf-8"))
     except RecursionError as e:
         raise ValueError("nested too deep") from e
-    if not isinstance(doc, dict) or doc.get("schema") not in (SCHEMA, *surfaces.OLDER):
+    if isinstance(doc, dict) and doc.get("schema") in surfaces.OLDER:
+        raise OlderSchema(f"{doc['schema']} is an older schema: run tools/migrate_library.py "
+                          "--apply to lift it")
+    if not isinstance(doc, dict) or doc.get("schema") != SCHEMA:
         raise ValueError(f"schema {doc.get('schema')!r}" if isinstance(doc, dict) else "not a table")
     raw = doc.get("displays")
     if not isinstance(raw, dict) or not all(isinstance(e, dict) for e in raw.values()):
         raise ValueError("displays is not a table of tables")
-    return {placement.memory(str(t)): e for t, e in raw.items()}, str(doc["schema"])
-
-
-def _version(schema: str) -> str:
-    """"surfaces/1" as "1", for a backup's name."""
-    return schema.rpartition("/")[2]
+    return {placement.memory(str(t)): e for t, e in raw.items()}
 
 
 def _text(rows: Rows, **more) -> str:
@@ -148,9 +152,8 @@ def _cycle(path: Path, root: Path, mine: Rows, seen: tuple, force: bool, tmp: st
         stat = sharedfile.stat(path, root)
         if stat == seen and not force:
             return _Seen(sharedfile.SAME, stat=stat)
-        schema = SCHEMA
         try:
-            (doc, schema), state = _parse(path.read_bytes()), sharedfile.OK
+            doc, state = _parse(path.read_bytes()), sharedfile.OK
         except FileNotFoundError:
             doc, state = None, sharedfile.ABSENT if root.is_dir() else sharedfile.GONE
             if state == sharedfile.GONE:
@@ -166,8 +169,6 @@ def _cycle(path: Path, root: Path, mine: Rows, seen: tuple, force: bool, tmp: st
             out.wrote = True
         else:
             try:
-                if schema != SCHEMA and sharedfile.backup(path, _version(schema)) is None:
-                    raise OSError(f"no backup of the {schema} file could be made")
                 sharedfile.put(path, _text(rows), tmp)
                 out.wrote = True
             except OSError as e:
@@ -198,7 +199,8 @@ class SurfaceList:
         self._force = False
         self._seen: tuple = ()
         self._copy_text: str | None = None
-        self._copy_older = ""           # this Mac's copy's version while it is an older schema
+        self._copy_refused = ""         # why this Mac's copy is neither used nor written
+        self._shared_ok = False         # the shared file read and kept up at the last look
         self._tmp = f"{FILE}.{os.getpid()}.{id(self):x}.tmp"
         self._shared = Worker("surfaces: library")
         self._local = Worker("surfaces: this Mac")
@@ -267,9 +269,21 @@ class SurfaceList:
 
     # ---- choosing ----
 
-    def set(self, tag: str, s: Surface) -> None:
-        """`s` on the display `tag`, chosen now. Memory only: the worker writes it. Always later
-        than the row it replaces, whatever this Mac's clock says."""
+    def refusal(self) -> str:
+        """Why an edit can't be kept, in words; "" while this Mac's copy or the shared file
+        takes one. Only this Mac's copy refused and the shared file refused or away."""
+        if not self._copy_refused or self._shared_ok:
+            return ""
+        return (f"Surfaces can't be edited: {self._copy_refused}, and {self.said or FILE + ' is away'}"
+                )[:300]
+
+    def set(self, tag: str, s: Surface) -> bool:
+        """`s` on the display `tag`, chosen now, and True; False, nothing changed, while
+        `refusal` says why. Memory only: the worker writes it. Always later than the row it
+        replaces, whatever this Mac's clock says."""
+        if self.refusal():
+            self._note(f"surfaces: {self.refusal()}")
+            return False
         key = placement.memory(tag)
         old = _at(self.rows.get(key, {}))
         at = round(max(self.wall(), old + 0.001), 3)
@@ -278,6 +292,7 @@ class SurfaceList:
         self._force = True
         self._next = float("-inf")
         self._keep_copy()
+        return True
 
     # ---- keeping up ----
 
@@ -285,10 +300,13 @@ class SurfaceList:
         if self.copy is None:
             return
         try:
-            self.rows, schema = _parse(self.copy.read_bytes())
-            self._copy_older = _version(schema) if schema != SCHEMA else ""
+            self.rows = _parse(self.copy.read_bytes())
         except FileNotFoundError:
             return
+        except OlderSchema as e:
+            self._copy_refused = f"{COPY}: {e}"
+            self._note(f"surfaces: {self._copy_refused}; not used, and not written over")
+            self.copy = None
         except (OSError, ValueError, TypeError) as e:
             self._note(f"surfaces: {COPY} could not be read ({e}): not used")
 
@@ -312,6 +330,7 @@ class SurfaceList:
         if r.state == sharedfile.SAME:
             self._next, self._delay = now + LOOK_S, RETRY_S
             return
+        self._shared_ok = r.rows is not None and r.wrote
         if r.rows is None:
             self._force = True
             self._say("The shared library isn't there: surfaces from this Mac's last rows, and a "
@@ -364,18 +383,9 @@ class SurfaceList:
             if self._closing:
                 return
             try:
-                self._back_copy_up(path)
                 sharedfile.put(path, text, still=lambda: not self._closing)
             except OSError as e:
                 self._note(f"surfaces: {path.name} not written: {e}")
-
-    def _back_copy_up(self, path: Path) -> None:
-        """Before this Mac's copy in an older schema is first rewritten, keep it beside itself;
-        an OSError, and no write, when that can't be made."""
-        if self._copy_older:
-            if sharedfile.backup(path, self._copy_older) is None:
-                raise OSError(f"no backup of the surfaces/{self._copy_older} copy could be made")
-            self._copy_older = ""
 
     def look(self) -> None:
         """Each frame, memory only: what the worker found, and its next cycle when one is due.
@@ -416,7 +426,6 @@ class SurfaceList:
         self._closing = True
         got = self._local_lock.acquire(timeout=CLOSE_S)
         try:
-            self._back_copy_up(self.copy)
             sharedfile.put(self.copy, self._copy_now(), f"{self.copy.name}.quit.tmp")
         except OSError as e:
             words = f"surfaces: {self.copy.name} not saved at quit ({e}): a change just made is lost"

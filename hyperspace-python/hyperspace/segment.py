@@ -64,7 +64,7 @@ from typing import Any
 
 import numpy as np
 
-# the model's own levels (`segment.quality`, view.SEGMENT_QUALITY's order)
+# the model's own levels (`segment.<n>.quality`, view.SEGMENT_QUALITY's order)
 QUALITIES = ("fast", "balanced", "accurate")
 SLOTS = 3               # input slots: consuming, pending, being written
 RATE_SPAN = 2.0         # seconds of results the said rate covers
@@ -86,7 +86,7 @@ IMAGENET_STD = (0.229, 0.224, 0.225)
 
 def quality_of(q: Any) -> str:
     """`q` as one of `QUALITIES`: a name, or an index into them (a
-    `segment.quality` param's value) — "fast" for anything else."""
+    `segment.<n>.quality` param's value) — "fast" for anything else."""
     if isinstance(q, str) and q in QUALITIES:
         return q
     try:

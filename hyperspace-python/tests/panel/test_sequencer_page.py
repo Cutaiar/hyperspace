@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 from imgui_bundle import imgui, implot
+from support.analyzer import engine
 from support.meta_controller import DESK, _pointed
 from support.midi import note, push, rig, shift  # noqa: F401 — `rig` is a fixture
 from support.ui_shell import page_frame
@@ -27,11 +28,10 @@ from hyperspace import (
     tempo,
     ui,
     ui_desk,
+    ui_graph,
     ui_seq,
     undo,
 )
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.control import Control
 from hyperspace.library import Library
@@ -71,9 +71,8 @@ def ui_rig(tmp_path):
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
     apply_style()
     load_fonts()
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
+    audio, _ = engine()
+    control = Control(audio)
     view = ViewState()
     lib = Library(tmp_path, period=0.0)
     reg = build_registry(view, control, audio, lib.install)
@@ -231,14 +230,39 @@ def _a_bank_pad_held_across_send_a_never_saves(rig, seq):
     assert pr.bank[5] is None and seq.lanes[0].steps[5] == 0.0
 
 
+def _right_shows_steps_9_to_16_only_when_the_span_has_them(rig, seq):
+    enter(rig)
+    page = seq_page.page_of(rig.midi.table)
+    tap(rig, apc40.N_RIGHT)                                    # 4/4: eight steps, ▶ is dead
+    assert page.offset() == 0 and rig.reg["seq.columns"].value == 8
+    rig.clock.set_meter(tempo.METERS.index("5/4"))             # a bar of eighths is ten
+    assert rig.reg["seq.columns"].value == 10 and page.length() == 10
+    tap(rig, apc40.N_RIGHT)
+    assert page.offset() == 8 and page.header().endswith("· 9–16")
+    tap(rig, CLIP[0], channel=1)                               # column 2 is step 10
+    assert seq.lanes[0].steps[9] == 1.0
+    tap(rig, CLIP[0], channel=2)                               # column 3 is step 11: past the span
+    assert seq.lanes[0].steps[10] == 0.0
+    assert state(rig)[(2, CLIP[0])] == 0
+    tap(rig, STOP, channel=0)                                  # clip stop 1 here is length 9
+    assert seq.length == 9 and page.length() == 9
+    tap(rig, apc40.N_LEFT)
+    assert page.offset() == 0
+    tap(rig, CLIP[0], channel=1)                               # column 2 is step 2 again
+    assert seq.lanes[0].steps[1] == 1.0
+    rig.clock.set_meter(tempo.METERS.index("4/4"))             # the length outlives a short bar
+    assert page.length() == 8 and seq.length == 9
+
+
 @_named(_clip_stop_sets_the_length_and_clip_stop_8_does_not_save,
-        _a_bank_pad_held_across_send_a_never_saves)
+        _a_bank_pad_held_across_send_a_never_saves,
+        _right_shows_steps_9_to_16_only_when_the_span_has_them)
 def test_a_pad_toggles_its_step_and_clip_stop_sets_the_length(request, scenario):
     run_scenario(request, scenario)
 
 
 def _scene_1_selects_then_mutes_and_leaves_the_render_toggles(rig, seq):
-    points = rig.reg["view.points"].value
+    points = rig.reg["shape.1.points"].value
     seq.lanes[0].steps[0] = 1.0
     enter(rig)
     tap(rig, SCENE[1])
@@ -250,14 +274,14 @@ def _scene_1_selects_then_mutes_and_leaves_the_render_toggles(rig, seq):
     assert seq.lanes[0].mute and rig.reg[seq_page.SELECT_PARAM].value == 0
     got = state(rig)
     assert got[(0, SCENE[0])] == 2 and got[(0, CLIP[0])] == apc40.RED     # blink · red
-    assert rig.reg["view.points"].value == points
+    assert rig.reg["shape.1.points"].value == points
     assert rig.midi.table.page.header() == "SEQ · lane 1 · L=8"
     tap(rig, SCENE[0])
     assert not seq.lanes[0].mute and state(rig)[(0, CLIP[0])] == apc40.GREEN
 
 
 def _the_render_toggle_comes_back_on_leaving(rig, seq):
-    p = rig.reg["view.points"]
+    p = rig.reg["shape.1.points"]
     enter(rig)
     v = p.value
     tap(rig, SCENE[0])
@@ -368,11 +392,11 @@ def _learn_never_takes_a_page_control(rig, seq):
     enter(rig)
     m, table = rig.midi, rig.midi.table
     assert learn.blocked(table, f"note:3:{CLIP[2]}") == "invariant"
-    m.learner.arm("view.lines")
+    m.learner.arm("shape.1.lines")
     tap(rig, CLIP[2], channel=3)
     assert seq.lanes[2].steps[3] == 1.0                        # dispatched, not a candidate
-    assert m.learner.learning == "view.lines"
-    assert not [b for b in table.bindings if b.target == "view.lines" and b.kind == "note"
+    assert m.learner.learning == "shape.1.lines"
+    assert not [b for b in table.bindings if b.target == "shape.1.lines" and b.kind == "note"
                 and b.number == CLIP[2]]
     assert not [b for b in table.bindings if getattr(b, "shade", None)]   # never in the table
     assert "seq." not in table.dumps().replace("seq.page", "")                 # nor in the file
@@ -435,7 +459,26 @@ def _a_mouse_click_on_a_cell_toggles_it(ui_rig, monkeypatch):
     assert ui_rig.seq.length == 7
 
 
-@_named(_a_click_toggles_a_step_and_is_undoable, _a_mouse_click_on_a_cell_toggles_it)
+def _the_grid_is_as_wide_as_the_span_in_the_clocks_meter(ui_rig, monkeypatch):
+    """A bar of 7/8 is seven cells across, of 12/8 twelve; the thirteenth is never drawn."""
+    rects = _cell_rects(monkeypatch)
+    for meter, cells in (("7/8", 7), ("12/8", 12), ("4/4", 8)):
+        ui_rig.clock.set_meter(tempo.METERS.index(meter))
+        rects.clear()
+        page_frame(ui_rig.panel, "seq")
+        drawn = {k for k in rects if k.startswith("##seq.1.") and k.rsplit(".", 1)[1].isdigit()}
+        assert drawn == {f"##seq.1.{s}" for s in range(1, cells + 1)}, meter
+        heads = {k for k in rects if k.startswith("##seq.head.")}
+        assert len(heads) == cells
+    ui_rig.clock.set_meter(tempo.METERS.index("12/8"))
+    page_frame(ui_rig.panel, "seq")
+    x, y, w, h = rects["##seq.2.11"]
+    _click(ui_rig.panel, x + w / 2, y + h / 2)
+    assert ui_rig.seq.lanes[1].steps[10] == 1.0
+
+
+@_named(_a_click_toggles_a_step_and_is_undoable, _a_mouse_click_on_a_cell_toggles_it,
+        _the_grid_is_as_wide_as_the_span_in_the_clocks_meter)
 def test_the_on_screen_grid_writes_steps_as_ordinary_params(request, scenario):
     run_scenario(request, scenario)
 
@@ -461,3 +504,14 @@ def test_the_on_screen_desk_shows_the_page(rig, seq):
     assert ui_desk.lit(table)["G1·3"].target == "preset.select"
     assert ui_desk.mappable(table, c) is not None and ui_desk.PAGE_OWNS not in \
         ui_desk.mappable(table, c)
+
+
+@pytest.mark.parametrize("avail, lane_w, floor", [
+    (ui_graph.SIDE_MIN - ui_graph.GRIP_W - 16.0, ui_seq.LANE_W_NARROW, ui_seq.CELL_MIN),
+    (ui_seq.ROOMY, ui_seq.LANE_W, 16.0)])
+def test_every_step_of_the_span_fits_the_width_the_grid_is_given(avail, lane_w, floor):
+    for steps in range(1, sequencer.STEPS + 1):
+        cw, cg = ui_seq.cell_w(avail, lane_w, floor, steps)
+        assert lane_w + ui_seq.GAP + steps * cw + (steps - 1) * cg <= avail + 1e-6, steps
+        assert cw > 0 and (cw >= floor or cg == ui_seq.GAP_TIGHT)
+    assert ui_seq.cell_w(1000.0, lane_w, floor, 8) == (ui_seq.CELL, ui_seq.GAP)

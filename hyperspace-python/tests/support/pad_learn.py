@@ -5,14 +5,13 @@ from types import SimpleNamespace as NS
 import pytest
 
 import hyperspace.gamepad as gp
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.learn import Learn
 from hyperspace.library import Library
-from hyperspace.params import build_registry
+from hyperspace.params import build_registry, declare_nodes
 from hyperspace.render import ViewState
 from hyperspace.routing import Bindings, Router
+from support.analyzer import engine
 
 
 class ScriptedPad(gp.Pad):
@@ -31,11 +30,12 @@ class ScriptedPad(gp.Pad):
 
 @pytest.fixture()
 def rig(tmp_path):
-    chain = Analyzer(Analyser())
-    control = Control(chain)
+    audio, _ = engine()
+    control = Control(audio)
     lib = Library(tmp_path)
-    reg = build_registry(ViewState(), control, NS(chain=chain), lib.install)
-    table = Bindings.load(tmp_path / "bindings.json", legacy_midi=None)
+    reg = build_registry(ViewState(), control, audio, lib.install)
+    declare_nodes(reg, "instances", ["instances.1"])   # the shape's copies' node
+    table = Bindings.load(tmp_path / "bindings.json")
     router = Router(reg, table)
     return NS(reg=reg, table=table, router=router, path=tmp_path / "bindings.json",
               learn=Learn(reg, table, lane=router.lane))

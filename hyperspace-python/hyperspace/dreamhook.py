@@ -128,7 +128,7 @@ class Source(Protocol):
 
 
 def params_of(values: dict[str, Any]) -> dict[str, Any]:
-    """The worker's knobs from an instance's values (`fx.dream.*`)."""
+    """The worker's knobs from an instance's values (`dream.<n>.*`)."""
     layer = int(values.get("layer", 1))
     octaves = int(values.get("octaves", 0))
     return {"k": float(values.get("k", 1.0)),

@@ -335,7 +335,7 @@
       "reportGeneralTypeIssues": 1,
       "reportOptionalMemberAccess": 7
     },
-    "hyperspace/ui_patterns.py": {
+    "hyperspace/ui_pattern.py": {
       "reportOptionalSubscript": 3
     },
     "hyperspace/ui_players.py": {

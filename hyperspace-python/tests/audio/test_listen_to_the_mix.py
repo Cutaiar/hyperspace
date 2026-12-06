@@ -8,6 +8,7 @@ a sine read at the sample the transport says."""
 
 import numpy as np
 import pytest
+from support.analyzer import engine
 from support.audio import FakeStream, fake_sd  # noqa: F401
 from support.audio_mix import HZ, Sine
 from support.media_mixer import DT, opened, rig
@@ -20,7 +21,7 @@ from hyperspace.media.video import AUDIO_RATE
 from hyperspace.params import build_registry
 from hyperspace.view import ViewState
 
-from ._3 import TARGET, lanes, others, road  # noqa: F401
+from ._3 import TARGET, lanes, others, road, window  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures("fake_sd")
 
@@ -76,26 +77,28 @@ def test_the_mix_is_taken_after_the_clip():
 
 def test_the_bands_see_a_videos_tone_as_they_would_the_mics():
     m, f = heard(1, amp=0.5)
-    a = AudioEngine()
+    a, lst = engine()
     a.start_mix(m.mixer)
     m.poll(DT, 0.0)
     s = opened(m, f)
     for _ in range(FFT_SIZE // M.BLOCK + 2):
         s.pull()
     a.step(DT)
-    spec = a.analyser.float_frequency_data()
-    want = round(HZ / (AUDIO_RATE / 2) * a.analyser.bins)
+    assert lst.live
+    channel = a.channels[("audio", 1)]
+    spec = channel.magnitude()
+    want = round(HZ / (AUDIO_RATE / 2) * channel.an.bins)
     assert abs(int(np.argmax(spec)) - want) <= 1
 
 
 def test_a_silent_or_stalled_mix_reads_silence():
     m, _, f = rig("shared:a.mp4")
-    a = AudioEngine()
+    a, _ = engine()
     assert a.start_mix(m.mixer) and a.error == ""
     m.poll(DT, 0.0)                           # no channel asks: no stream at all
     assert f.made == [] and m.mixer.state == "off"
     a.step(DT)
-    assert not np.any(a.analyser._buf)
+    assert not np.any(window(a))
     m.channels["a"].play_audio = True         # a channel asks, then stops
     m.poll(DT, 0.1)
     s = opened(m, f)
@@ -106,45 +109,45 @@ def test_a_silent_or_stalled_mix_reads_silence():
     assert len(got) == M.BLOCK and not got.any(), "no voice pushes zeros: the bands decay"
 
     m, f = heard(1, amp=0.5)
-    a = AudioEngine()
+    a, _ = engine()
     a.start_mix(m.mixer)
     m.poll(DT, 0.0)
     s = opened(m, f)
     for _ in range(6):
         s.pull()
     a.step(DT)
-    assert a.analyser._buf.any()
+    assert window(a).any()
     assert m.mixer.state == "open"           # still "open": PortAudio stalled, no callback
     for _ in range(MIX_IDLE_FRAMES - 1):
         a.step(DT)
-    assert a.analyser._buf.any(), "a frame or two with no block is jitter, not silence"
+    assert window(a).any(), "a frame or two with no block is jitter, not silence"
     a.step(DT)
-    assert not a.analyser._buf.any()
+    assert not window(a).any()
     s.pull()                                 # the callback comes back: the sound does too
     a.step(DT)
-    assert a.analyser._buf.any() and a._mix_idle == 0
+    assert window(a).any() and a._mix_idle == 0
 
 
 def test_switching_away_from_the_mix_releases_only_this_engines_tap():
     m, f = heard(1)
-    a = AudioEngine()
-    a.chain.gain = 1.6
+    a, lst = engine()
+    lst.chain.gain = 1.6
     a.start_mix(m.mixer)
     assert m.mixer.tap is a._bus
     a.start_mic(0)                            # mix → mic
-    assert m.mixer.tap is None and a.mode == "mic" and a.chain.gain == 1.6
+    assert m.mixer.tap is None and a.mode == "mic" and lst.chain.gain == 1.6
     m.poll(DT, 0.0)
     opened(m, f).pull()
     assert a._bus.avail == 0, "the mix no longer reaches the analyzer"
     mic = FakeStream.opened[-1]
     a.start_mix(m.mixer)                      # mic → mix: the mic's stream closes
-    assert mic.closed and m.mixer.tap is a._bus and a.chain.gain == 1.6
+    assert mic.closed and m.mixer.tap is a._bus and lst.chain.gain == 1.6
     a.stop()
     assert m.mixer.tap is None and not a.on
 
     m, _, _ = rig("shared:a.mp4")
-    a = AudioEngine()
-    reg = build_registry(ViewState(), Control(a.chain), a, media=m)
+    a, _ = engine()
+    reg = build_registry(ViewState(), Control(a), a, media=m)
     mix, mic = reg["audio.mix"], reg["audio.mic"]
     assert mix.value is False and not mix.persist
     streams = len(FakeStream.opened)
@@ -160,8 +163,8 @@ def test_switching_away_from_the_mix_releases_only_this_engines_tap():
 
 
 def test_the_mix_toggle_exists_only_with_the_hosts_media():
-    a = AudioEngine()
-    reg = build_registry(ViewState(), Control(a.chain), a)    # no media: no fed mixer
+    a, _ = engine()
+    reg = build_registry(ViewState(), Control(a), a)          # no media: no fed mixer
     assert "audio.mix" not in reg and "audio.mic" in reg
 
 
@@ -198,7 +201,7 @@ def test_on_air_video_sound_moves_only_the_routes_target(road):  # noqa: F811
     moved_off = {k: v for k, v in others(road.two.reg).items() if before[0].get(k) != v}
     moved_on = {k: v for k, v in others(road.one.reg).items() if before[1].get(k) != v}
     assert moved_off == {}
-    assert moved_on == {"media.a.audio": "True"}, "the toggle the test pressed, and no more"
+    assert moved_on == {"channel.a.audio": "True"}, "the toggle the test pressed, and no more"
     assert (off.play_audio, off.gain, off.bin[off.index()], off.index()) == channel_before
     assert off.heard is None, "the on-air sound asks nothing of a soundtrack off air"
     assert off.source.audio.reads == [], "and reads nothing of one"
@@ -217,7 +220,7 @@ def test_off_air_video_or_a_non_mix_source_never_reaches_the_analyzer(road, case
         assert not road.streams.made or lanes(road.engine) == 0.0
         assert road.second.channels["a"].heard is None
         assert road.second.channels["a"].source.audio.reads == []
-        assert not road.engine.analyser._buf.any()
+        assert not window(road.engine).any()
         assert target.value == still
         return
     if case == "mic":
@@ -230,7 +233,7 @@ def test_off_air_video_or_a_non_mix_source_never_reaches_the_analyzer(road, case
     road.step()
     assert road.streams.made, "the video on air is sounding"
     assert road.first.live_mixer().tap is None and target.value == still
-    assert not road.engine.analyser._buf.any()
+    assert not window(road.engine).any()
 
 
 def test_the_mixer_without_a_listener_is_unchanged():

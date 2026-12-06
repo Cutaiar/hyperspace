@@ -63,7 +63,7 @@ PREVIEW_W = 320                        # the widest a MEDIA page preview is uplo
 WRAPPERS = 32                          # GPU frames' wrappers kept, every channel's together
 
 # how a channel's picture fills a frame of another shape: `channels.FITS`,
-# by index (`media.<c>.fit`); a test holds the two equal
+# by index (`channel.<c>.fit`); a test holds the two equal
 FITS = ("cover", "contain", "stretch")
 COVER, CONTAIN, STRETCH = range(len(FITS))
 
@@ -88,7 +88,7 @@ KEY_OFF, KEY_HERE, KEY_MASK, KEY_RAMP_OUT = range(4)
 
 # the fit pass (`Renderer._media_fit`): the channel's texture into a frame-
 # sized target, fitted, premultiplied — by its own alpha (a PNG's) and by
-# `u_alpha` (the backdrop's fader) — with the letterbox transparent black.
+# `u_alpha` (a composite's under alpha) — with the letterbox transparent black.
 # A keyed channel (black is clear): the shared ramp `k`
 # (`glsl.KEY_RAMP`, on the source's straight colour) multiplies the alpha;
 # keep colour leaves the premultiplied colour as it was (not inverted: a
@@ -135,7 +135,7 @@ void main() {
 
 @dataclass(frozen=True)
 class Key:
-    """A keyed node's black is clear (`key.<node>.*`,
+    """A keyed node's black is clear (`<node>.key.*`,
     `view.KeyState`) as a key pass reads it, held to its ranges: `measure`
     an index into `view.KEY_MEASURES`, `level` and `soft` the ramp, `keep`
     keep colour, `feather` px, `invert`, `ramp` (smooth or linear). Hashable: part of a frame cache key."""

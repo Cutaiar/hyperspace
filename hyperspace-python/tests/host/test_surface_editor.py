@@ -1,16 +1,23 @@
 """A display's surface edited from its row with the mouse and keys: a corner dragged and
 nudged, a mask drawn point by point and closed, the slice list, split, welded corners, solo
 and the source canvas, the test card and the handles reaching the projector's window while
-the editor is open, and every window presented through its own display's surface."""
+the editor is open, and every window presented through its own display's surface. The
+editor's sliders (feathers, the split count, a warp's cols and rows) are the panel's raw
+sliders, on the kit and without it: a drag writes, ⇧ moves a tenth as far, the hand is
+reported."""
 
 from __future__ import annotations
 
+import sys
+from dataclasses import replace
+
 import pytest
 from imgui_bundle import imgui
+from panel._1 import drag
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import app, surfaces, ui_surface
+from hyperspace import app, surfaces, ui, ui_kit, ui_surface, undo
 from hyperspace.displays import CONTROL, DisplayList, Running, row
 from hyperspace.outputs import MARK_SELECTED, Handoff
 from hyperspace.placement import Screen
@@ -161,7 +168,7 @@ def test_leaving_the_section_closes_the_editor_and_its_test_card(ed):
     ed.surfaces.look()                                   # the loop's, each frame
     d.run(d.wait(1))
     assert ed.surfaces.shown("TV")[1] is True
-    ed.reg["ui.page"].set(PAGE_KEYS.index("view"))
+    ed.reg["ui.page"].set(PAGE_KEYS.index("seq"))
     d.run(d.wait(2))
     ed.surfaces.look()
     ed.surfaces.look()
@@ -486,3 +493,145 @@ def test_a_crowded_row_leaves_the_other_handles_their_whole_reach(ed):
     x, y = _point(r, sl, 9)                                      # row 2, far from the crowd
     d.run(d.click((x + 3, y)), d.wait(1))
     assert ed.surfaces.editing.points == (9,)
+
+
+def test_the_editor_shows_why_and_no_controls_while_no_file_could_keep_an_edit(ed):
+    old = '{"schema": "surfaces/2", "displays": {}}'
+    ed.surfaces._copy_refused = f"surfaces.last.json: surfaces/2 is an older schema: {old}"
+    ed.surfaces._shared_ok = False
+    d = ed.d
+    d.run(d.click("display.1.surface"), d.park(), d.wait(2))
+    assert ed.surfaces.editing is not None
+    assert not {"surface.1.canvas", "surface.1.on"} & set(d.rects)
+    assert ed.surfaces.editing.draft is None and ed.surfaces.editing.marks == ()
+
+
+# ---- the sliders ----
+
+
+@pytest.fixture(params=["kit", "stock"])
+def either(request, monkeypatch):
+    """`ed`, on the kit or with ``HYPERSPACE_KIT=0``."""
+    if request.param == "stock":
+        monkeypatch.setenv(ui_kit.ENV, "0")
+    else:
+        monkeypatch.delenv(ui_kit.ENV, raising=False)
+    r = request.getfixturevalue("ed")
+    assert ui_kit.ready() is (request.param == "kit")
+    return r
+
+
+def _slice_feather(r):
+    s = r.surfaces.get("TV")
+    return (lambda: r.surfaces.get("TV").slices[0].feather,
+            lambda: r.surfaces.set("TV", surfaces.with_slice(s, 0, replace(s.slices[0], feather=50.0))))
+
+
+def _split_count(r):
+    e = r.surfaces.editing
+    return lambda: e.split, lambda: setattr(e, "split", 2)
+
+
+def _mask_feather(r):
+    s = r.surfaces.get("TV")
+    m = Mask(((0.1, 0.1), (0.9, 0.1), (0.5, 0.9)), feather=50.0)
+    r.surfaces.set("TV", replace(s, masks=(m,)))
+    r.d.run(r.d.click("surface.1.masks"), r.d.park(), r.d.wait(1))
+    return (lambda: r.surfaces.get("TV").masks[0].feather,
+            lambda: r.surfaces.set("TV", replace(r.surfaces.get("TV"), masks=(m,))))
+
+
+def _cells(r):
+    r.d.run(r.d.click("surface.1.warp"), r.d.park(), r.d.wait(1))
+    e = r.surfaces.editing
+    return lambda: e.cells[0], lambda: setattr(e, "cells", (1, 3))
+
+
+def _grid_rows(r):
+    r.d.run(r.d.click("surface.1.warp"), r.d.park(), r.d.wait(1))
+    s = r.surfaces.get("TV")
+    warped = surfaces.with_slice(s, 0, surfaces.warped(s.slices[0], 3, 1))
+    return (lambda: r.surfaces.get("TV").slices[0].grid.rows,
+            lambda: r.surfaces.set("TV", warped))
+
+
+# the control's id, what sets its value up and reads it, a plain drag's px that stays in range
+SLIDERS = {
+    "slice feather": ("surface.1.feather", _slice_feather, 20.0),
+    "split": ("surface.1.split", _split_count, 6.0),
+    "mask feather": ("surface.1.mask.0.feather", _mask_feather, 20.0),
+    "cols": ("surface.1.cols", _cells, 10.0),
+    "grid rows": ("surface.1.rows", _grid_rows, 10.0),
+}
+
+
+def _plain(d, key, read, reset, dx) -> float:
+    """The value after a plain drag of `dx` px from the control's centre, from `reset`."""
+    reset()
+    d.run(d.wait(2), d.reveal(key), drag(d, key, dx), d.wait(1))
+    return read()
+
+
+def _fine(d, key, read, reset, dx) -> float:
+    """How far a ⇧ drag of `dx` px moves the value, from `reset`."""
+    reset()
+    d.run(d.wait(2), d.reveal(key))
+    before = read()
+    d.run(drag(d, key, dx, held=True), d.wait(1))
+    return read() - before
+
+
+@pytest.mark.parametrize("case", SLIDERS)
+def test_a_slider_drag_writes_and_a_shift_drag_goes_a_tenth_as_far(case, either):
+    """A plain drag's further `dx` px (past the press's jump) moves the value as far as a ⇧
+    drag ten times as long: a feather to a tenth of its own move, a count to the step."""
+    key, setup, dx = SLIDERS[case]
+    _open(either)
+    read, reset = setup(either)
+    d = either.d
+    plain = _plain(d, key, read, reset, 2 * dx) - _plain(d, key, read, reset, dx)
+    fine = _fine(d, key, read, reset, dx / ui.FINE)
+    assert plain >= 1
+    assert fine == pytest.approx(plain, abs=max(1.0, 0.1 * plain))
+    short = _fine(d, key, read, reset, dx)
+    assert 0 <= short <= max(1.0, 0.15 * plain)
+
+
+@pytest.mark.parametrize("case", ["slice feather", "mask feather", "grid rows"])
+def test_a_slider_let_go_chooses_the_surface_and_reaches_the_file(case, either):
+    key, setup, dx = SLIDERS[case]
+    _open(either)
+    read, reset = setup(either)
+    d = either.d
+    reset()
+    d.run(d.wait(2), d.reveal(key))
+    before = read()
+    d.run(drag(d, key, 3 * dx), d.wait(1))
+    after = read()
+    assert after != before and either.surfaces.editing.draft is None
+    either.surfaces.sync()
+    fresh = SurfaceList(either.surfaces.root).get("TV")
+    assert fresh == either.surfaces.get("TV")
+
+
+@pytest.mark.parametrize("case", SLIDERS)
+def test_a_slider_drag_reports_the_hand_to_undo(case, either, monkeypatch):
+    key, setup, dx = SLIDERS[case]
+    _open(either)
+    read, reset = setup(either)
+    reset()
+    d = either.d
+    d.run(d.wait(2), d.reveal(key))
+    said: list[str] = []
+    real = undo.by_hand
+
+    def noted(on: bool) -> None:
+        if on:
+            said.append(sys._getframe(1).f_code.co_name)
+        real(on)
+
+    monkeypatch.setattr(undo, "by_hand", noted)
+    before = read()
+    d.run(drag(d, key, 3 * dx))
+    assert read() != before
+    assert {"inline_raw", "_raw_slider"} & set(said)

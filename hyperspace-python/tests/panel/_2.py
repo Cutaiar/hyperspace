@@ -6,9 +6,12 @@ from __future__ import annotations
 import copy
 from types import SimpleNamespace as NS
 
+import frame_runs
 import pytest
 from imgui_bundle import imgui, implot
+from support.analyzer import engine
 from support.graphview import views
+from support.routing import legacy6_routes
 from wiredframe import wiring as wired_for
 
 from hyperspace import (
@@ -25,8 +28,6 @@ from hyperspace import (
     undo,
 )
 from hyperspace import graph as G
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.control import Control
 from hyperspace.library import Library
@@ -35,11 +36,9 @@ from hyperspace.params import build_registry
 from hyperspace.routing import Bindings, Router
 from hyperspace.ui import Panel, apply_style, load_fonts
 from hyperspace.view import ViewState
-from tools.migration import graphmigrate as M
-from tools.migration.graphmigrate import wired_wiring
 
 UP_DOWN = "pair:hat.N/hat.S"
-TARGET = "view.speed"
+TARGET = "shape.1.speed"
 
 
 def rows(panel) -> None:
@@ -56,7 +55,7 @@ def rows(panel) -> None:
 
 def with_router(rig, tmp_path):
     table = Bindings.factory(path=routing.bindings_path(tmp_path))
-    table.set_routes(routing.legacy6_routes())     # a house preset's performer rows
+    table.set_routes(legacy6_routes())     # a house preset's performer rows
     rig.panel.router = Router(rig.reg, table)
     return rig.panel.router
 
@@ -99,10 +98,10 @@ def pane_words(panel, view, sel, monkeypatch, nd, press=None) -> list[str]:
     return said
 
 
-# the factory frame, as a load wires it: the look-back its public parts
-# (a delay, a trail, cuts), the trail added onto the scene by a composite
-DEFAULT = M.wired_of(G.Wiring(), look="trail")
-ACID = M.wired_of(G.Wiring(run=("acid",)), look="trail")
+# the factory frame with the scene's trail as its public parts (a delay, a
+# trail, cuts), added onto the scene by a composite; and with acid in its run
+DEFAULT = frame_runs.section(trail=1)
+ACID = frame_runs.section("acid.1", trail=1)
 
 
 def section_with(section: dict, *pairs) -> dict:
@@ -141,11 +140,11 @@ def node_mode_view(deck, devs):
     return graphview.build(deck.table, deck.reg, deck.router, devs)
 
 
-def thru(w, effects, *shows, look: str = "off") -> G.Graph:
-    """The frame `w` draws on one window per state of `shows` (each
-    output's wiring, `tests/wiredframe.py`), its look-back as `look` says."""
-    return G.build_graph(views(*(Switches() for _ in shows)),
-                         wired_wiring(wired_for(w, *shows, look=look)), effects=effects)
+def thru(sec, effects, *shows) -> G.Graph:
+    """The frame `sec` draws on one window per state of `shows` (each
+    output's wiring, `tests/wiredframe.py`)."""
+    return G.build_graph(views(*(Switches() for _ in shows)), wired_for(sec, *shows),
+                         effects=effects)
 
 
 @pytest.fixture()
@@ -158,9 +157,8 @@ def bank_rig(tmp_path):
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
     apply_style()
     load_fonts()
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    audio = NS(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
+    audio, _ = engine()
+    control = Control(audio)
     view = ViewState()
     lib = Library(tmp_path, period=0.0)
     reg = build_registry(view, control, audio, lib.install)

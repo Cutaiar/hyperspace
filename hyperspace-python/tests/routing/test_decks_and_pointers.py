@@ -329,7 +329,7 @@ def _mapping_a_controller_on_the_other_deck_moves_it_there(rig):
     meta, one, two = rig.meta, rig.one, rig.two
     two.learn.mapped = lambda b: rig.devs.mapped(two, b)
     meta.point_panel(two)
-    two.learn.arm("view.lines", "pad")
+    two.learn.arm("shape.1.lines", "pad")
     two.learn.learn_pad_button("pad@p2:VIEW")
     meta.point_panel(one)
     assert meta.pointer("p2").deck is two and meta.pointer("pad").deck is one
@@ -355,7 +355,7 @@ def _a_learn_that_makes_no_row_moves_nothing(rig):
     two = rig.two
     seen = []
     two.learn.mapped = seen.append
-    two.learn.arm("view.lines", "hand:left")     # not this pad's to complete
+    two.learn.arm("shape.1.lines", "hand:left")     # not this pad's to complete
     assert two.learn.learn_pad_button("pad@p2:VIEW") is False
     two.learn.arm(SAVE_PARAM)                    # refused on any button
     assert two.learn.learn_pad_button("pad@p2:VIEW") is False
@@ -365,7 +365,7 @@ def _a_learn_that_makes_no_row_moves_nothing(rig):
 def _controller_of_finds_a_rows_device(rig):
     one = rig.one
     of = rig.devs.controller_of
-    assert of(one.table, Binding("pad@p2:S", "view.lines", "toggle")).role == "p2"
+    assert of(one.table, Binding("pad@p2:S", "shape.1.lines", "toggle")).role == "p2"
     assert of(one.table, Binding("axis:LX", PX, "push", 1.0)).role == "pad"
     assert of(one.table, Binding(GRAB, PX, "push", 1.0)).role == "hands"
     assert of(one.table, Binding("lfo:0", PX, "push", 1.0)) is None
@@ -401,7 +401,7 @@ def _run_sticks(r, *, players):
         pad.x = 0.5 + 0.5 * ((k % 10) / 10)
         devs.poll(DT, k * DT, router=router)
         devs.feed(r.deck.sources)
-        router.modulate(None, DT, k * DT)
+        router.modulate(DT, k * DT)
         r.deck.reg.apply()
         # `preset.select` reads the deck off air's slot once there are two decks: a pad's
         # light, nothing of this deck's
@@ -429,20 +429,20 @@ def _turn(pad, reg, state, frames=30):
 def _a_turn_on_deck_2_does_not_jump_deck_1s_phase(shared):
     """One `ang` across decks: turn on 2, point back to 1, and 1 must not jump."""
     one, two, state = shared.one, shared.two, shared.state
-    one.reg["rot.phase.XY"].set(0.3)
-    two.reg["rot.phase.XY"].set(-0.7)
+    one.reg["shape.1.phase.XY"].set(0.3)
+    two.reg["shape.1.phase.XY"].set(-0.7)
     state.on = True
     pad = FakePad()
     _turn(pad, two.reg, state)
-    turned = two.reg["rot.phase.XY"].base
-    assert turned != pytest.approx(-0.7) and one.reg["rot.phase.XY"].base == 0.3
+    turned = two.reg["shape.1.phase.XY"].base
+    assert turned != pytest.approx(-0.7) and one.reg["shape.1.phase.XY"].base == 0.3
     _turn(pad, one.reg, state, frames=1)        # pointed back
-    assert one.reg["rot.phase.XY"].base == pytest.approx(0.3)   # adopted: nothing jumps
-    assert two.reg["rot.phase.XY"].base == turned
+    assert one.reg["shape.1.phase.XY"].base == pytest.approx(0.3)   # adopted: nothing jumps
+    assert two.reg["shape.1.phase.XY"].base == turned
     assert state.on_reg is one.reg
     _turn(pad, one.reg, state)
-    assert one.reg["rot.phase.XY"].base != pytest.approx(0.3)
-    assert two.reg["rot.phase.XY"].base == turned
+    assert one.reg["shape.1.phase.XY"].base != pytest.approx(0.3)
+    assert two.reg["shape.1.phase.XY"].base == turned
 
 
 def _the_tilt_goes_back_to_the_deck_it_was_added_to(shared):
@@ -481,33 +481,33 @@ def _switching_off_on_the_other_deck_gives_the_pan_back_where_it_was(shared):
 def _a_reset_of_the_other_deck_leaves_the_angles_alone(shared):
     one, two, state = shared.one, shared.two, shared.state
     state.on = True
-    two.reg["rot.phase.XY"].set(0.5)
+    two.reg["shape.1.phase.XY"].set(0.5)
     pad = FakePad()
     _turn(pad, two.reg, state)
-    turned = two.reg["rot.phase.XY"].base
-    one.reg["rot.phase.XY"].set(0.3)
+    turned = two.reg["shape.1.phase.XY"].base
+    one.reg["shape.1.phase.XY"].set(0.3)
     one.reg["totem.reset"].fire()               # the panel on deck 1
-    assert one.reg["rot.phase.XY"].base == 0.0
+    assert one.reg["shape.1.phase.XY"].base == 0.0
     _turn(pad, two.reg, state, frames=1)
-    assert two.reg["rot.phase.XY"].base == pytest.approx(turned, abs=0.1)
-    assert one.reg["rot.phase.XY"].base == 0.0
+    assert two.reg["shape.1.phase.XY"].base == pytest.approx(turned, abs=0.1)
+    assert one.reg["shape.1.phase.XY"].base == 0.0
 
 
 def _the_pad_device_carries_the_totem_to_the_players_deck(shared):
     meta, one, two, state = shared.meta, shared.one, shared.two, shared.state
-    one.reg["rot.phase.XY"].set(0.3)
-    two.reg["rot.phase.XY"].set(-0.7)
+    one.reg["shape.1.phase.XY"].set(0.3)
+    two.reg["shape.1.phase.XY"].set(-0.7)
     state.on = True
     shared.frame()
     assert state.driving is not None and state.on_reg is one.reg
     meta.move_player(1, Duty.OFF_AIR)
     shared.frame()
     assert state.on_reg is two.reg
-    assert two.reg["rot.phase.XY"].base == pytest.approx(-0.7)
-    assert one.reg["rot.phase.XY"].base == pytest.approx(0.3)
+    assert two.reg["shape.1.phase.XY"].base == pytest.approx(-0.7)
+    assert one.reg["shape.1.phase.XY"].base == pytest.approx(0.3)
     meta.move_player(1, Duty.ON_AIR)
     shared.frame()
-    assert state.on_reg is one.reg and one.reg["rot.phase.XY"].base == pytest.approx(0.3)
+    assert state.on_reg is one.reg and one.reg["shape.1.phase.XY"].base == pytest.approx(0.3)
 
 
 @pytest.mark.parametrize(
@@ -532,7 +532,7 @@ def _the_poi_leaves_a_deck_at_home_and_writes_only_the_next(shared):
     one, two, swing = shared.one, shared.two, shared.swing
     one.reg[PX].set(0.25)
     two.reg[PX].set(-0.25)
-    two_zoom, one_zoom = two.reg["camera.zoom"].base, one.reg["camera.zoom"].base
+    two_zoom, one_zoom = two.reg["shape.1.scale"].base, one.reg["shape.1.scale"].base
     swing.on = True
     pad = FakePad()
     _swing(pad, two.reg, swing)
@@ -541,13 +541,13 @@ def _the_poi_leaves_a_deck_at_home_and_writes_only_the_next(shared):
     _swing(pad, one.reg, swing, frames=1)       # pointed back
     assert swing.on_reg is one.reg
     assert two.reg[PX].base == pytest.approx(-0.25)             # home
-    assert two.reg["camera.zoom"].base == pytest.approx(two_zoom)
+    assert two.reg["shape.1.scale"].base == pytest.approx(two_zoom)
     assert swing.pan_home[0] == pytest.approx(0.25)             # this deck's home, not that one's
     _swing(pad, one.reg, swing)
     assert two.reg[PX].base == pytest.approx(-0.25)
     one.reg["poi.on"].set(False)
     assert one.reg[PX].base == pytest.approx(0.25)
-    assert one.reg["camera.zoom"].base == pytest.approx(one_zoom)
+    assert one.reg["shape.1.scale"].base == pytest.approx(one_zoom)
 
 
 def _a_poi_whose_sensors_dropped_still_leaves_its_deck_at_home(shared):
@@ -556,7 +556,7 @@ def _a_poi_whose_sensors_dropped_still_leaves_its_deck_at_home(shared):
     one, two, swing = shared.one, shared.two, shared.swing
     one.reg[PX].set(0.25)
     two.reg[PX].set(-0.25)
-    zoom = one.reg["camera.zoom"].base
+    zoom = one.reg["shape.1.scale"].base
     swing.on = True
     pad = FakePad()
     _swing(pad, one.reg, swing)
@@ -567,7 +567,7 @@ def _a_poi_whose_sensors_dropped_still_leaves_its_deck_at_home(shared):
     pad.on = True
     _swing(pad, two.reg, swing, frames=1)        # back, on the other deck
     assert one.reg[PX].base == pytest.approx(0.25)
-    assert one.reg["camera.zoom"].base == pytest.approx(zoom)
+    assert one.reg["shape.1.scale"].base == pytest.approx(zoom)
     assert swing.pan_home[0] == pytest.approx(-0.25) and swing.on_reg is two.reg
 
 
@@ -608,9 +608,9 @@ def test_the_poi_keeps_its_home_per_deck(shared, scenario):
     scenario(shared)
 
 
-# ---------------------------------------------------------------- the camera job
+# ---------------------------------------------------------------- the steering job
 
-def _the_pad_with_the_camera_job_is_the_first_on_its_deck(rig, monkeypatch):
+def _the_pad_with_the_steering_job_is_the_first_on_its_deck(rig, monkeypatch):
     """With everyone on air the first pad's alone, as ever; a player off
     air has a stick that orbits."""
     meta, one, two = rig.meta, rig.one, rig.two
@@ -652,17 +652,17 @@ def _the_only_pad_given_to_player_2_steers_and_it_is_said(rig, monkeypatch):
 def _the_steering_second_pad_reads_its_own_lanes(rig, monkeypatch):
     rig.meta.move_player(2, Duty.OFF_AIR)
     rig.pad2.axis = lambda i: 1.0 if i == gamepad.AX_LX else 0.0
-    was, one_was = rig.two.reg["camera.yaw"].base, rig.one.reg["camera.yaw"].base
+    was, one_was = rig.two.reg["shape.1.orientation.y"].base, rig.one.reg["shape.1.orientation.y"].base
     rig.frame(5)
-    assert rig.two.reg["camera.yaw"].base != was
-    assert rig.one.reg["camera.yaw"].base == one_was
+    assert rig.two.reg["shape.1.orientation.y"].base != was
+    assert rig.one.reg["shape.1.orientation.y"].base == one_was
 
 
 @pytest.mark.parametrize(
     "scenario",
-    [_the_pad_with_the_camera_job_is_the_first_on_its_deck,
+    [_the_pad_with_the_steering_job_is_the_first_on_its_deck,
      _the_only_pad_given_to_player_2_steers_and_it_is_said,
      _the_steering_second_pad_reads_its_own_lanes],
     ids=lambda f: f.__name__.strip("_"))
-def test_the_camera_job_goes_to_the_first_pad_on_each_deck(rig, monkeypatch, scenario):
+def test_the_steering_job_goes_to_the_first_pad_on_each_deck(rig, monkeypatch, scenario):
     scenario(rig, monkeypatch)

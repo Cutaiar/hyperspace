@@ -10,7 +10,7 @@ shared `routing_sources.Sources`),
 are devices: `MidiDevice` — one per MIDI entry, each with its own
 `profile` (`apc40`, `generic`) and its own rows (`cc@<role>:…` for every
 MIDI role but the first) —, `PadDevice` (the gamepad: its rows, its axis
-lanes and the sticks' default camera job) and the hands'
+lanes and the sticks' default steering job) and the hands'
 `hands.device.HandsDevice` (a thin wrapper over the liftable `HandsIO`);
 the bridge is one device with both halves (`BridgeDevice`: its `ext` lanes
 a source, its out half a sink) and a `midi-out` entry is a sink alone
@@ -80,7 +80,7 @@ whose `name` is the channel, so its `address` is ``<role>:<channel>`` —
 ``bridge:3``), and its `send(reg, audio)` runs in the slot after
 `reg.apply`, reading **effective** values. What a sink sends is the
 meta controller's *sink rows* (routing.py, `SINK_OP`): a `Binding` from a param
-(``param:<id>``) or a lane (``lane:<i>``, ``lane:*``) to a sink port, in
+(``param:<id>``) or an analyzer's lane (``lane@<id>:<i>``, ``lane@<id>:*``) to a sink port, in
 `bindings.json` (sinks are meta controller), made on the ROUTING page or by the param
 menu's "Learn sink ▸ <role>:<channel>" (learn.Learn.learn_sink) — the same
 table and Learn as a hand routed to a param, with no referee (a sink row is
@@ -114,9 +114,9 @@ RETRY_SLOW_S = 10.0
 WATCH_FRAMES = 30        # the device list's mtime is looked at this often (as the shaders are)
 REOPEN_S = 3.0           # a device reopened while connected: longer than one `RETRY_S` to find it
 STATUSES = ("connected", "lost", "off")     # …and "error: <why>"
-# fed by the analyzer, the LFOs, the envelopes and the sequencer,
-# not a device
-BUILTIN_SCHEMES = ("lane", "lfo", "env", "seq")
+# fed by the LFOs, the envelopes and the sequencer, not a device (an
+# analyzer is a device: its lanes are ``lane@<id>``)
+BUILTIN_SCHEMES = ("lfo", "env", "seq")
 # the schemes no device feeds, which `wants` never names — the
 # built-in lanes, the modifiers' outputs (modifiers.SCHEME, restated: this
 # module imports nothing of the app at its top) and the keyboard
@@ -129,14 +129,6 @@ SCHEME_ROLE = {"hand": "leap", "hands": "leap", "axis": "pad", "pair": "pad", "p
                "hat": "pad",
                "touch": "pad", "motion": "pad",
                "cc": "apc40", "note": "apc40", "pitch": "apc40"}
-
-
-def main_analyzer(audio):
-    """The main analyzer while it runs, from what a sink is handed: the
-    audio engine (its `chain` while `on`, else None) or the analyzer itself."""
-    if audio is not None and hasattr(audio, "lanes_of"):
-        return audio.chain if audio.on else None
-    return audio
 
 
 def retry_after(misses: int) -> float:
@@ -524,8 +516,8 @@ class MidiDevice(Base):
             raise
         self.io.idle = idle
         if not hasattr(self.io.profile, "degrees_of_freedom"):
-            from .desk_shape import Shape
-            self.io.shape = Shape(e.get("port") or self.io.port_match, c.home)
+            from .desk_heard import HeardControls
+            self.io.heard = HeardControls(e.get("port") or self.io.port_match, c.home)
 
     def _primary(self) -> bool:
         table = self.table
@@ -611,7 +603,7 @@ class PadDevice(Base):
     never an error), offered to an armed Learn pad (`gamepad.learn_from`),
     then in `act` its rows delivered (`Router.pad`: the axis lanes fed —
     their names, labels and rests published by the pad, `gamepad.publish`
-    — and the button and D-pad rows) and **the sticks' default camera
+    — and the button and D-pad rows) and **the sticks' default steering
     job** run (`gamepad.steer`: each axis no
     route names, a relative move on the base, through the pad's feel).
     All in the scene-setter slot.
@@ -619,7 +611,7 @@ class PadDevice(Base):
     Several at once: the kind is `repeatable`. The first
     enabled pad entry is the primary — its rows unqualified (``pad:S``,
     ``axis:LX``), the factory pad rows its, the
-    sticks' camera job its alone; each later pad publishes under its
+    sticks' steering job its alone; each later pad publishes under its
     role (``pad@p2:S``, ``axis@p2:LX``) and starts with no rows. Each
     reads its own controller (`gamepad.Pad.attach` on the registry's
     shared `Context.pads`): the next free GLFW joystick in list order, or
@@ -896,8 +888,8 @@ class PadDevice(Base):
         return self._taken
 
     def act(self, router) -> None:
-        """The pad's rows, then the sticks' camera job — on the registry
-        of the deck it is on (`Base.reg`), else the router's. The camera
+        """The pad's rows, then the sticks' steering job — on the registry
+        of the deck it is on (`Base.reg`), else the router's. The steering
         job is one pad's on each deck (decision 24: defaults
         author no look; `steers`): another's unrouted axes do nothing."""
         self._router = router       # `close` lets go through it: no later frame will
@@ -933,12 +925,17 @@ class PadDevice(Base):
             routed = (claimed(axis) or ()) if claimed is not None else ()
             self._dialed = gamepad.dialed(routed)
             if reg is not None and self.steers(router):
+                got = getattr(reg, "get", None)
+                chosen = getattr(got("world.sticks_target") if callable(got) else None,
+                                 "value", None)
                 gamepad.steer(io, router, reg, self.__dict__.get("_dt", 0.0),
-                              routed={*(set(routed) - quiet), *self._no_camera_job(model, reg)},
-                              scheme=axis)
+                              routed={*(set(routed) - quiet), *self._no_steering_job(model, reg)},
+                              scheme=axis,
+                              target=chosen if isinstance(chosen, str) and chosen
+                              else gamepad.TARGET)
 
     def steers(self, router) -> bool:
-        """Is the camera job this pad's: the first pad listed on the deck it is on?
+        """Is the steering job this pad's: the first pad listed on the deck it is on?
         So with every player on air it is the first pad's, as ever, and
         a player off air alone, or the only pad given to player 2, keeps a stick
         that orbits. With no pointer or no list: the primary's."""
@@ -1012,9 +1009,9 @@ class PadDevice(Base):
         return frozenset(gamepad.LANES.index(b.parts[0]) for b in rows(self.role)
                          if b.scheme == "axis")
 
-    def _no_camera_job(self, model, reg) -> tuple[int, ...]:
+    def _no_steering_job(self, model, reg) -> tuple[int, ...]:
         """The axes a pad with a layout of its own (a Joy-Con) keeps off the
-        sticks' camera job (`gamepad.steer`), free for a learned route: its
+        sticks' steering job (`gamepad.steer`), free for a learned route: its
         triggers always, and its stick while the totem reads this pad, whose
         gyro has the rotation."""
         from . import gamepad, totem
@@ -1162,7 +1159,7 @@ class BridgeDevice(Base):
     ports looked for again in `poll`; the inbound lanes fed as ``ext``,
     with their labels and rests, in the feed slot (`receive`, `publish`);
     and the out half a **sink** — in the slot after `reg.apply`, the
-    meta controller's sink rows on this role (``param:view.bright → bridge:3``,
+    meta controller's sink rows on this role (``param:shape.1.bright → bridge:3``,
     routing.sink_values) read as effective values and sent through the
     bridge's gate (`send_values`). With no binding table in the context (a
     bare shim) the out half sends the entry's old `send` list, as a
@@ -1179,7 +1176,6 @@ class BridgeDevice(Base):
                  io=None, audio=None):
         super().__init__(role, entry, ctx, io=io)
         self.audio = audio if audio is not None else self.ctx.audio
-        self._n = 0          # the analyzer's lane count, last seen: `lane:*` falls to 0 once
 
     def open(self) -> None:
         from . import bridge
@@ -1230,13 +1226,10 @@ class BridgeDevice(Base):
             return
         table = self.table
         if table is None or not hasattr(table, "sinks"):
-            io.transmit(main_analyzer(analyzer))     # a bare shim: the old `send` list
+            io.transmit(analyzer)     # a bare shim: the old `send` list
             return
         from .routing import sink_values
-        io.send_values(sink_values(table.sinks(self.role), reg, analyzer, self._n))
-        main = main_analyzer(analyzer)
-        if main is not None:
-            self._n = int(getattr(main, "n", self._n))
+        io.send_values(sink_values(table.sinks(self.role), reg, analyzer))
 
     def targets(self) -> list[tuple]:
         return [(self.io, "bridge", "Bridge")] if self.io is not None else []
@@ -1286,7 +1279,6 @@ class MidiOutDevice(Base):
         super().__init__(role, entry, ctx, io=io)
         self.sender = sender
         self._resync: list = []      # the carried DAW's notes, to go first after a reconnect
-        self._n = 0
         self._last = ""
 
     @property
@@ -1371,12 +1363,9 @@ class MidiOutDevice(Base):
             rows = table.sinks(self.role)
             if rows and io.on:
                 from .routing import sink_values
-                for m in self.sender.messages(sink_values(rows, reg, analyzer, self._n)):
+                for m in self.sender.messages(sink_values(rows, reg, analyzer)):
                     if not self._send(m):
                         break
-        main = main_analyzer(analyzer)
-        if main is not None:
-            self._n = int(getattr(main, "n", self._n))
 
     def targets(self) -> list[tuple]:
         return [(self.io, "bridge", "OutPort")] if self.io is not None else []
@@ -2341,7 +2330,7 @@ class DeviceRegistry:
 
     def _seed_sinks(self, entries: list[dict]) -> None:
         """An enabled entry's old `send` list (`[bridge] send`, the bridge's
-        default ``["lane:*"]`` included) becomes the meta controller's sink rows on
+        default ``["lane@analyzer:*"]`` included) becomes the meta controller's sink rows on
         its role — **once per role**, marked done in `bindings.json` itself
         (`Bindings.sinks_seeded`, never by consuming the owner's config
         key): a role in that list is never seeded again, so deleting every
@@ -2374,10 +2363,8 @@ class DeviceRegistry:
                        "ROUTING (sinks)")
             for why in bad:
                 self._note(f"bindings: [{e.get('kind', role)}] send {why} — not translated")
-        # a file still holding a loadable patch's part waits for the first-launch
-        # migration to rewrite it (routing.Bindings.load): the rows are in
-        # memory until then, and that rewrite keeps them
-        if added and hasattr(table, "write") and getattr(table, "carried", None) is None:
+        # (a file the launch refused is not written: `MetaTable.refused`)
+        if added and hasattr(table, "write"):
             table.write()
 
     def _say_players(self) -> None:
@@ -2547,6 +2534,9 @@ class DeviceRegistry:
         close list for a quit and a restart (the pad included)."""
         for d in reversed(self.devices):
             self._close(d)
+        pads = getattr(self.ctx, "pads", None)
+        if pads is not None:
+            pads.close()                    # the hid hub's scan thread, joined
         store = self.__dict__.get("store")
         if store is not None:
             store.close()
@@ -2988,8 +2978,8 @@ def wants(table, registry, only=None) -> list[Want]:
     (graphview). A built-in scheme (`NO_DEVICE_SCHEMES`: ``lane``,
     ``lfo``, ``env``, ``seq``, ``mod``, the keys) is no device's and never
     named. `only`, when given, keeps the rows that land on those ids — a
-    param id, a modifier id, or an id a landing starts with (``fx.acid.2``
-    covers ``fx.acid.2.speed``): `wants_for`. Pure: reads the table and
+    param id, a modifier id, or an id a landing starts with (``acid.2``
+    covers ``acid.2.speed``): `wants_for`. Pure: reads the table and
     the registry (`registry` None: a test rig with nothing listed).
 
     >>> [(w.role, w.state, w.rows) for w in wants(table, meta controller)]   # doctest: +SKIP
@@ -3045,7 +3035,7 @@ def wants_for(table, registry, ids) -> list[Want]:
     """The wants whose rows land on `ids` (for a group node): a collection of param ids and modifier ids, each covering the
     ids under it — `wants(table, registry, only=ids)`.
 
-    >>> wants_for(table, device_reg, ["fx.acid.2", "mod.3"])            # doctest: +SKIP
+    >>> wants_for(table, device_reg, ["acid.2", "mod.3"])            # doctest: +SKIP
     [Want(role='apc40', state='lost', scheme='cc', rows=('K1', 'K2'))]
     """
     return wants(table, registry, only=frozenset(ids))

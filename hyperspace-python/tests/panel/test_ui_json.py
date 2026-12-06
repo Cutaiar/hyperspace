@@ -26,7 +26,7 @@ def test_the_grip_writes_its_width_keeping_the_other_keys(pane):  # noqa: F811
     machine = r.lib.machine
     old = {"pane": {"open": {"selection": True, "faces": True}}, "graph": {"side_w": 300}}
     (machine / ui_pane.UI_FILE).write_text(json.dumps(old))
-    d.run(d.click("pane.loadable"), d.park(), _click_view(d, "analyzer"), d.wait(3))
+    d.run(d.click("pane.loadable"), d.park(), _click_view(d, "hands"), d.wait(3))
     assert json.loads((machine / ui_pane.UI_FILE).read_text()) == old
     st = _st(r)
     d.run(d.click("pane.routing"), d.park(), d.wait(3))

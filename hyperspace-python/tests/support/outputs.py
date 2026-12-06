@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import frame_runs
 import pytest
 from wiredframe import wire_switches
 
+from hyperspace import graph as G
 from hyperspace import outputs as O
-from tools.migration.graphmigrate import wired_wiring
+from hyperspace.view import SHAPE, ShapeState, shape_of
+from support.faces_view import faces_view
 
 moderngl = pytest.importorskip("moderngl")
 
 VIEW = {"ang": [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], "yaw": 0.4, "pitch": 0.25}
 ECHOES = 8                      # the echoes' delay keeps this many, every frame
+CHANNELS = "abcdefgh"          # a view's `media` k is channel CHANNELS[k - 1]
 
 
 def _src(guide: bool = False, tmp=None):
@@ -35,98 +39,109 @@ def _src(guide: bool = False, tmp=None):
 W, H = 480, 320                 # the ghost's size: its hand masks line up
 
 
-def rig(ctx, *, effects=("warp",), hands=True, bg=1.0, echoes=False, dim=1.0, guide=0,
-        alpha=1.0, faces=False):
+def rig(ctx, *, effects=("warp.1",), hands=True, bg=1.0, echoes=False, dim=1.0, guide=0,
+        alpha=1.0, faces=False, frame=None):
     """A renderer with `effects` on, the ghost hands on (synthetic), the
-    master dim and the ground as asked. The run is as a load lands it
-    (`graphmigrate.wiring_of`). `faces`: hueturn on as well, on no wire;
-    faces draw only where a wire puts them (tests/graph/test_scenes_and_composites.py), so
-    it changes no byte."""
+    master dim and the ground as asked. Its frame runs the effects on, in
+    order, between the scene and All outputs (`frame_runs.of_fx`); `frame`:
+    `frame_runs.section`'s other words for it (the hands in the scene, how
+    their layer is laid). `faces`: hueturn on as well, on no wire; faces
+    draw only where a wire puts them (tests/graph/test_scenes_and_composites.py),
+    so it changes no byte."""
     from hyperspace.fx import FxState
     from hyperspace.render import Renderer
-    from tools.migration.graphmigrate import specs_of, state_values, wiring_for
 
     fx = FxState()
     for n in effects:
         fx.values[n]["on"] = True
     r = Renderer(ctx, fx=fx)
-    # (the run in the old words, for `keep_run`; the renderer takes it
-    # wired, as a load lands it)
-    r.old_wiring = wiring_for(state_values(fx), specs_of(fx), wired=False)
-    r.wiring = wired_wiring(r.old_wiring)
+    # the effects' run, kept for `frame_of` and the stack's passes
+    r.run_names, faces_run = frame_runs.on(fx)
+    r.frame = frame_runs.section(*r.run_names, faces=faces_run, **(frame or {}))
+    r.wiring = G.read_graph(r.frame).wiring()
     if faces:
-        fx.values["hueturn"]["on"] = True
+        fx.values["hueturn.1"]["on"] = True
     r.bg_alpha, r.dim = bg, dim
     if echoes:
-        with_echoes(r, r.old_wiring)
-    g = r.ghost
+        with_echoes(r, r.frame)
+    g = r.ghost_of("hands.1")
     g.state.on, g.state.alpha, g.state.guide = hands, alpha, guide
-    g.source = _src(guide=bool(guide)) if hands else None
+    r.hands_source = _src(guide=bool(guide)) if hands else None
     return r
 
 
-def with_echoes(r, words) -> None:
-    """`r` wired with `words` (the old unwired words, `graphmigrate.wired_of`)
-    and a tracer of their history from public parts — as the tracers starter
-    spawns one: the history's picture into a delay (keeping `ECHOES`, every
-    frame: `scene_view`'s), its stack into a trail laid add, the trail added
-    onto the run's picture by a composite (blend add). The history is the scene, or with
-    `history="scene+hands"` the composite the words lay the hands on. The
-    section is kept whole as the base `wire_switches` wires the windows'
-    states over (a `Wiring` keeps no delay entry, only the wires to it)."""
-    from hyperspace import graph as G
-    from tools.migration.graphmigrate import wired_of
+def wire_view(r, s):
+    """`r` wired for its effects and view `s`: the effects on, by order, in
+    the run — those `aimed` (an `FxState` attribute) for the faces wired
+    `pattern.1 → … → shape.1.faces` —, the view's channel (`media`, 1 the
+    first) into `pattern.1.media`, and the echoes' tracer where `r.echoes`
+    asks (`with_echoes`)."""
+    st = r.fx.state
+    media = int(getattr(s, "media", 0) or 0)
+    sec = frame_runs.section_of_fx(st, getattr(st, "aimed", ()),
+                                   media=CHANNELS[media - 1] if media else "")
+    if getattr(r, "echoes", False):
+        with_echoes(r, sec)
+    else:
+        r.wiring = G.read_graph(sec).wiring()
+    return r
 
-    sec = wired_of(words)
+
+def frame_of(r, **kw) -> dict:
+    """`r`'s run of effects (`rig`) in `frame_runs.section`'s frame with
+    `kw` (the hands in the scene, how their layer is laid)."""
+    return frame_runs.section(*r.run_names, **kw)
+
+
+def with_echoes(r, sec: dict, *, hands_too: bool = False) -> None:
+    """`r` wired with the wired section `sec` and a tracer of its scene from
+    public parts — as the tracers starter spawns one: the scene's picture
+    into a delay (keeping `ECHOES`, every frame: `scene_view`'s), its stack
+    into a trail laid add, the trail added onto the run's picture by a
+    composite (blend add). `hands_too`: the delay keeps the scene with hands
+    1's layer laid on by a composite (blend as the layer's). The section is
+    kept whole as the base `wire_switches` wires the windows' states over
+    (a `Wiring` keeps no delay entry, only the wires to it)."""
     wires = [dict(w) for w in sec["wires"]]
     nodes = list(sec.get("nodes") or [])
+    held = "scene"
+    if hands_too:
+        laid = next((e.get("laid") for e in nodes if e.get("kind") == "hands"
+                     and e.get("instance", 1) == 1), None)
+        nodes.append({"kind": "composite", **({"blend": laid} if laid not in (None, "over")
+                                              else {})})
+        wires += [{"from": "scene", "to": "composite.1.under"},
+                  {"from": "hands.1.layer", "to": "composite.1.over"}]
+        held = "composite.1"
     taken = {n.get("instance", 1) for n in nodes if n.get("kind") == "composite"}
     k = next(k for k in range(1, 9) if k not in taken)
-    add = "composite" if k == 1 else f"composite.{k}"
+    add = f"composite.{k}"
     # the run's head: the scene's picture into the first effect, or All outputs
     head = next(w for w in wires if w["from"] == "scene"
-                and not w["to"].startswith(("composite", "backdrop")))
-    held = "composite" if words.history == "scene+hands" else "scene"
+                and not w["to"].startswith("composite"))
     wires.remove(head)
-    wires += [{"from": held, "to": "delay.image"}, {"from": "delay", "to": "trail.stack"},
-              {"from": "scene", "to": f"{add}.under"}, {"from": "trail", "to": f"{add}.over"},
+    wires += [{"from": held, "to": "delay.1.image"}, {"from": "delay.1", "to": "trail.1.slot.1.stack"},
+              {"from": "scene", "to": f"{add}.under"}, {"from": "trail.1.slot.1", "to": f"{add}.over"},
               {"from": add, "to": head["to"]}]
     nodes += [{"kind": "delay"}, {"kind": "effect", "file": "trail"},
               {"kind": "composite", "blend": "add", **({"instance": k} if k > 1 else {})}]
     sec = {**sec, "nodes": nodes, "wires": wires}
-    r.fx.state.values["trail"].update(on=True, lay=1)       # (lay: add)
+    r.fx.state.values["trail.1"].update(on=True, lay=1)       # (lay: add)
     r._wiredframe_base = sec
     spec = G.read_graph(sec)
     assert not spec.notes, spec.notes
     r.wiring = spec.wiring()
 
 
-def wired(r, section: dict):
-    """`section` (a loadable patch's graph section) as a load
-    lands it over `r`'s effects (`graphmigrate`): the run the
-    effects on make, beside the section's own wires."""
-    from tools.migration.graphmigrate import specs_of, state_values, wiring_for
-
-    st = r.fx.state
-    return wiring_for(state_values(st), specs_of(st), section)
-
-
-def keep_run(r, wiring):
-    """`wiring` (a placement, a hands node) with `r`'s
-    run kept — the run the rig's effects landed as; a wiring
-    that says a run of its own keeps it."""
-    from dataclasses import replace
-
-    return wiring if wiring.run is not None else replace(wiring, run=r.old_wiring.run)
-
-
 def scene_view() -> object:
     """The frame's view state; a delay named `delay` (the echoes', `rig`)
     keeps `ECHOES` frames, taking one every frame."""
-    from hyperspace.view import DelayState, ViewState
+    from hyperspace.view import DelayState
 
-    return ViewState(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                     faces=True, pattern=2, delay={"delay": DelayState(depth=ECHOES)})
+    return faces_view(mode=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
+                                                            yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+                                                            faces=True),
+                                       "delay.1": DelayState(depth=ECHOES)})
 
 
 def history(r):
@@ -134,7 +149,7 @@ def history(r):
     frames it keeps, newest first, and its layers' bytes."""
     import numpy as np
 
-    stack = r._delays["delay"].stack
+    stack = r._delays["delay.1"].stack
     return list(stack.entries), np.frombuffer(stack.tex.read(), dtype=np.uint8)
 
 
@@ -182,7 +197,7 @@ def views(ctx, *switches, sizes=None, bg=1.0):
     out = []
     for k, sw in enumerate(switches):
         size = (sizes or {}).get(k, (W, H))
-        out.append(O.View(sw, size, target=fbo(ctx, *size), bg_alpha=bg))
+        out.append(O.OutputDraw(sw, size, target=fbo(ctx, *size), bg_alpha=bg))
     return out
 
 
@@ -197,8 +212,9 @@ def run(ctx, r, vs, frames=4, t0=2.0, spin=0.05):
     """`frames` frames of draw_outputs; each view's last picture. Every
     frame ends on the first view's target with its rect."""
     s = scene_view()
+    shape = shape_of(s)
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape.ang = [a + spin for a in shape.ang]
         r.draw_outputs(s, W, H, 1.0, vs, t_now=t0 + k / 30)
         assert ctx.fbo is vs[0].target and ctx.viewport == vs[0].rect
     assert ctx.error == "GL_NO_ERROR"
@@ -210,8 +226,7 @@ def _stack_names(r) -> list[str]:
     """The effects the retired stack ran:
     the run's, in its order, those live."""
     st = r.fx.state
-    old = getattr(r, "old_wiring", None) or r.wiring        # (the old words')
-    return [n for n in (getattr(old, "run", None) or ()) if st.live(n)]
+    return [n for n in getattr(r, "run_names", ()) if st.live(n)]
 
 
 def _stack_begin(r, size):
@@ -249,10 +264,10 @@ def _presented(ctx, r, pairs, frames=4):
     pres = O.Presenter(ctx)
     # (each state's two windows wired for it, `wire_switches`)
     sws = wire_switches(r, O.Switches(), *(sw for sw, _ in pairs for _ in (0, 1)))
-    vs = [O.View(sws[0], (W, H), target=fbo(ctx))]
+    vs = [O.OutputDraw(sws[0], (W, H), target=fbo(ctx))]
     for i, (_, size) in enumerate(pairs):
-        vs.append(O.View(sws[1 + 2 * i], size, target=fbo(ctx, *size)))
-        vs.append(O.View(sws[2 + 2 * i], size, presenter=pres))
+        vs.append(O.OutputDraw(sws[1 + 2 * i], size, target=fbo(ctx, *size)))
+        vs.append(O.OutputDraw(sws[2 + 2 * i], size, presenter=pres))
     run(ctx, r, vs, frames=frames)
     out = []
     for i in range(len(pairs)):

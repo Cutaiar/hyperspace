@@ -9,7 +9,7 @@ A selected channel's pane (`body`), top to bottom:
   bin          sixteen cells, four to a row (the slot on the channel lit
                red). An empty cell's click opens the library as a picker
                for it (`_source_popup`); a full one's click cues it
-               (`media.<c>.slot`); a right-click its menu: another
+               (`channel.<c>.slot`); a right-click its menu: another
                source…, copy to shared, empty.
   channel A    the transport and fit — rate · jog, position · loop,
                slot · fit — as the panel's own widgets, black is clear,
@@ -58,7 +58,7 @@ from dataclasses import dataclass
 from imgui_bundle import imgui
 
 from . import ui, undo
-from .graph import channel_name
+from .graph import channel_name, key_state_id
 from .media import pool, publish
 from .media.adapters import VIDEO_EXT
 from .media.channels import BIN, EMPTY
@@ -87,7 +87,7 @@ UPLOADS = 4                # thumbnails handed to the renderer a frame, at most
 MEDIA_FILTER = ["Media", " ".join(f"*{e}" for e in sorted(STILL_EXT | VIDEO_EXT))]
 DEAD = imgui.ImVec4(0.10, 0.10, 0.11, 1.0)       # a picture box with nothing in it
 FULL = imgui.ImVec4(0.42, 0.42, 0.45, 1.0)       # a bin cell holding a source
-JOG_HINT = "Learn the cue knob to media.{c}.jog"
+JOG_HINT = "Learn the cue knob to channel.{c}.jog"
 
 
 @dataclass(frozen=True)
@@ -642,7 +642,7 @@ def intake(panel, paths) -> str:
     for ((c, i), _f), sid in zip(put, sids):
         state.assign(c, i, sid)
     (c, i) = put[-1][0]
-    slot = panel.reg.get(f"media.{c}.slot")
+    slot = panel.reg.get(f"channel.{c}.slot")
     if slot is not None:
         panel._real(slot).set_value(float(i))
     st["sel"] = c
@@ -759,20 +759,21 @@ def _selected(panel, st: dict, state) -> None:
     if imgui.begin_table(f"##media.{c}", 2, imgui.TableFlags_.sizing_stretch_same):
         for left, right in (("rate", "jog"), ("pos", "loop"), ("slot", "fit")):
             imgui.table_next_column()
-            panel.half(f"media.{c}.{left}", "position" if left == "pos" else left)
+            panel.half(f"channel.{c}.{left}", "position" if left == "pos" else left)
             imgui.table_next_column()
-            panel.half(f"media.{c}.{right}", right)
+            panel.half(f"channel.{c}.{right}", right)
         imgui.end_table()
     _key(panel, c)
     sid = ch.bin[ch.index()]
     head = state.playhead(c)
     clock = f"{_mmss(head[0])} / {_mmss(head[1])}" if head is not None else ""
-    if f"media.{c}.audio" in panel.reg:     # (an older registry lacks it)
+    if f"channel.{c}.audio" in panel.reg:     # (an older registry lacks it)
         # the channel's sound on the source's own line: the page has no row to spare
-        panel._check(f"media.{c}.audio", "audio")
+        panel._check(f"channel.{c}.audio", "audio")
         imgui.same_line()
-        panel._slider(f"media.{c}.gain", GAIN_W)
-        imgui.same_line()
+        panel._slider(f"channel.{c}.gain", GAIN_W)
+        # the name beside them where it has room to read, else under them
+        ui.beside(ui.NAME_ROOM + (ui._readout_width(clock) + 8 if clock else 0))
     w = imgui.get_content_region_avail().x - (ui._readout_width(clock) + 8 if clock else 0)
     imgui.align_text_to_frame_padding()
     imgui.text_colored(ui.TEXT if sid else ui.FAINT,
@@ -877,7 +878,7 @@ def _cells(panel, st: dict, state, c: str, w: float) -> None:
         elif hit and sid is None:
             _pick_for(st, c, i)
         elif hit:
-            slot = panel.reg.get(f"media.{c}.slot")
+            slot = panel.reg.get(f"channel.{c}.slot")
             if slot is not None:
                 panel._real(slot).set_value(float(i))
         if imgui.is_item_hovered():
@@ -924,7 +925,7 @@ def _source_popup(panel, st: dict, c: str) -> None:
     _library(panel, st, cell=f"{c.upper()} {target[1] + 1}")
     if st["pick"]:
         assign(panel, c, target[1], st["pick"])
-        slot = panel.reg.get(f"media.{c}.slot")
+        slot = panel.reg.get(f"channel.{c}.slot")
         if slot is not None:
             panel._real(slot).set_value(float(target[1]))
         st["pick"], st["target"] = None, None
@@ -965,7 +966,7 @@ def _cell_menu(panel, st: dict, state, c: str) -> None:
 
 # the switch's id, what a driver clicks
 KEY_SWITCH = "media.{c}.key"
-# black is clear's knobs (`key.channel.<c>.*`), two to a row under
+# black is clear's knobs (`channel.<c>.key.*`), two to a row under
 # its switch while the channel is keyed
 KEY_ROWS = (("level", "level", "soft", "soft"), ("measure", "measure", "feather", "feather"),
             ("ramp", "ramp", None, None))
@@ -999,7 +1000,7 @@ def _key(panel, c: str) -> None:
                    "so what is under it shows through (GRAPH: the node's menu, the same).")
     if changed and want != on:
         set_keyed(panel, c, want)
-    pre = f"key.{channel_name(c)}."
+    pre = f"{key_state_id(channel_name(c))}."
     if not on or f"{pre}level" not in panel.reg:
         return
     if imgui.begin_table(f"##media.{c}.key", 2, imgui.TableFlags_.sizing_stretch_same):

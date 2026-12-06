@@ -22,7 +22,7 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing():
     """`window_ports`, the one rule: a loadable patch's wire into the port takes it
     (the bus cable is then not read); with none, All outputs' wire into the
     same port while the bus cable stands; cut, nothing — no other fallback."""
-    wires = [G.Wire("lookback", "output.all.image"), G.Wire("hands.layer", "output.all.hands"),
+    wires = [G.Wire("composite.1", "output.all.image"), G.Wire("hands.1.layer", "output.all.hands"),
              G.Wire("scene", "output.1.image")]
     # (and the depth the hands are laid against, the fourth port)
     assert G.window_ports(wires, 1) == {"image": wires[2], "hands": wires[1], "guide": None,
@@ -34,7 +34,7 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing():
     assert G.window_ports(wires, 1, cut)["image"] == wires[2]   # its own wire stands
     assert G.is_bus(G.bus_wire(3, "guide"))
     assert not G.is_bus(G.Wire("output.all.image", "output.1.hands"))
-    assert not G.is_bus(G.Wire("lookback", "output.1.image"))
+    assert not G.is_bus(G.Wire("composite.1", "output.1.image"))
 
 
 def test_an_undo_puts_a_cut_bus_cable_back(tmp_path):
@@ -44,7 +44,7 @@ def test_an_undo_puts_a_cut_bus_cable_back(tmp_path):
     from support.graph_edit import free_rig
     from support.undo import settle
 
-    rig, e, _ = free_rig(tmp_path, ("lookback", "output.all.image"), undo_rig=True)
+    rig, e, _ = free_rig(tmp_path, ("scene", "output.all.image"), undo_rig=True)
     e.loaded_patch = rig.loaded_patch
     assert e.unwire("rout:output.all.image", "rin:output.1/image") is None
     assert rig.loaded_patch.bus.cut == {G.bus_wire(1, "image")}

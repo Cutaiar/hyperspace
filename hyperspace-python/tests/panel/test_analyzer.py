@@ -1,34 +1,43 @@
-"""The analyzer's band editor, and what the panel calls it."""
+"""The analyzer device's pane on GRAPH (its node's side pane), and what the panel calls it."""
 
 import ast
-import math
 from pathlib import Path
 
 import pytest
-from support.ui_shell import frame
+from imgui_bundle import imgui
+from support.ui_shell import _selected_frame, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import groupwords, ui_bands
-from hyperspace.analyzer import F_HI, F_LO, N_MAX, Q_HI, Q_LO, centre_q, edges
+from hyperspace import devices as D
+from hyperspace import groupwords, ui, ui_analyzers
+from hyperspace.analyzer import F_LO, N_MAX, Q_HI, centre_q
+from hyperspace.routing import Binding
+
+from ._3 import ANALYZER_NODE, list_analyzer
 
 
 @pytest.fixture()
 def rig(shell_rig):  # noqa: F811 — pytest hands the shell's rig through under its name
+    shell_rig.dev = list_analyzer(shell_rig.panel)
     return shell_rig
 
 
-# ---------------------------------------------------------------- the band editor
+# ---------------------------------------------------------------- the analyzer's pane
 
 @pytest.mark.slow
-def test_adding_or_removing_a_band_rebuilds_the_params_and_the_editor_follows(rig):
+def test_adding_or_removing_a_band_rebuilds_the_params_and_the_pane_follows(rig, monkeypatch):
     panel, control, chain, reg = rig.panel, rig.panel.control, rig.chain, rig.reg
-    frame(panel, "analyzer")
+    drawn = []
+    body = ui_analyzers.body
+    monkeypatch.setattr(ui_analyzers, "body", lambda p, dev: (drawn.append(dev.role), body(p, dev)))
+    _selected_frame(panel, ANALYZER_NODE)
+    assert drawn and set(drawn) == {"analyzer"}, "a click on its node opens its pane"
     reg["band.add"].fire()
-    assert chain.n == 7 and "band.6.f" in reg
+    assert chain.n == 7 and "band.analyzer.6.f" in reg
     frame(panel)
     reg["band.select"].set(6)
     reg["band.remove"].fire()
-    assert chain.n == 6 and "band.6.f" not in reg
+    assert chain.n == 6 and "band.analyzer.6.f" not in reg
     frame(panel)
     control.move_band(0, 5)
     frame(panel)
@@ -42,85 +51,82 @@ def test_adding_or_removing_a_band_rebuilds_the_params_and_the_editor_follows(ri
         frame(panel)
     assert chain.n == N_MAX and control.selb < N_MAX
     frame(panel)
-    # the state the editor keeps is only the gesture and the colormap id
-    st = ui_bands._state(panel)
-    assert st["box"] is None and st["cmap"] >= 0
-    assert ui_bands.HINT and ui_bands.PLOT_H > 0
+    # the pane's open band is the Control's: a desk's band buttons and the pane agree
+    assert ui_analyzers.selected(panel, "analyzer", chain.n) == control.selb
 
 
-def _apply_fq_writes_through_the_registry(rig):
+def test_the_pane_draws_meters_a_preset_row_and_says_which_one_the_desk_controls(
+        rig, monkeypatch):
+    panel = rig.panel
+    met, said = [], []
+    real = panel.meters
+    monkeypatch.setattr(panel, "meters", lambda dt, lst: (met.append(lst.id), real(dt, lst)))
+    text = imgui.text_colored
+    monkeypatch.setattr(imgui, "text_colored", lambda c, s: (said.append(s), text(c, s)))
+    combos, chips = [], []
+    begin, chip = imgui.begin_combo, ui.chip
+    monkeypatch.setattr(imgui, "begin_combo", lambda label, *a: (combos.append(label),
+                                                                 begin(label, *a))[1])
+    monkeypatch.setattr(ui, "chip", lambda label, *a, **k: (chips.append(label),
+                                                            chip(label, *a, **k))[1])
+    _selected_frame(panel, ANALYZER_NODE)
+    assert met and set(met) == {"analyzer"}
+    assert ui_analyzers.CONTROLS in said
+    assert "##preset.analyzer" in combos
+    assert {"reload##analyzer", "save##analyzer", "as##analyzer"} <= set(chips)
+    # a second analyzer, its id above the first's: no desk reaches it, and its pane does not
+    # say so
+    other = D.make({"role": "room", "kind": "analyzer", "source": "audio"},
+                   D.Context(audio=panel.audio))
+    other.open()
+    panel.devices = D.DeviceRegistry([], devices=[rig.dev, other])
+    assert ui_analyzers.controls_this(panel, rig.dev.io)
+    assert not ui_analyzers.controls_this(panel, other.io)
+    rig.router.table.add(Binding("lane@room:0", "shape.1.speed", "push", 0.2))  # not idle: drawn
+    frame(panel)
+    _selected_frame(panel, "device:room")
+    assert panel.graph_selected == "device:room"
+    said.clear()
+    met.clear()
+    frame(panel)
+    assert met == ["room"] and ui_analyzers.CONTROLS not in said and "##preset.room" in combos
+
+
+def test_a_bands_f_and_q_write_the_analyzer_through_the_registry_and_clamp(rig):
     reg, chain = rig.reg, rig.chain
-    ui_bands.apply_fq(reg, 1, *ui_bands.fit_box(200.0, 800.0))
+    f, q = centre_q(200.0, 800.0)
+    reg["band.analyzer.1.f"].set_value(f)
+    reg["band.analyzer.1.q"].set_value(q)
     assert chain.edges(1) == pytest.approx((200.0, 800.0))
-    assert reg["band.1.f"].value == pytest.approx(400.0)
+    assert reg["band.analyzer.1.f"].value == pytest.approx(400.0)
     # only the centre: q keeps
-    q = chain.spec[1].q
-    ui_bands.apply_fq(reg, 1, f=1000.0)
-    assert chain.spec[1].f == 1000.0 and chain.spec[1].q == q
+    reg["band.analyzer.1.f"].set_value(1000.0)
+    assert chain.spec[1].f == 1000.0 and chain.spec[1].q == pytest.approx(q)
     # the params clamp
-    ui_bands.apply_fq(reg, 1, f=1.0, q=99.0)
+    reg["band.analyzer.1.f"].set_value(1.0)
+    reg["band.analyzer.1.q"].set_value(99.0)
     assert (chain.spec[1].f, chain.spec[1].q) == (F_LO, Q_HI)
-
-
-def _drag_edge_moves_one_edge_and_keeps_the_other(rig):
-    lo, hi = 100.0, 400.0
-    f, q = ui_bands.drag_edge(lo, hi, "lo", 50.0)
-    assert edges(f, q) == pytest.approx((50.0, 400.0))
-    f, q = ui_bands.drag_edge(lo, hi, "hi", 800.0)
-    assert edges(f, q) == pytest.approx((100.0, 800.0))
-    # dragged through the other edge: the band never flips — it narrows to
-    # MIN_OCT about the fixed edge, which Q_HI then widens a little
-    f, q = ui_bands.drag_edge(lo, hi, "lo", 1000.0)
-    assert q == Q_HI and abs(math.log2(f / 400.0)) < 0.05
-    f, q = ui_bands.drag_edge(lo, hi, "hi", 10.0)
-    assert q == Q_HI and abs(math.log2(f / 100.0)) < 0.05
-    # a narrow-enough range that Q_HI allows keeps the fixed edge exactly
-    f, q = ui_bands.drag_edge(lo, hi, "lo", 380.0)
-    assert edges(f, q) == pytest.approx((380.0, 400.0))
-
-
-def _fit_box_clamps_to_the_params_ranges(rig):
-    # the whole axis: wider than Q_LO allows, so the band is narrower than the box
-    f, q = ui_bands.fit_box(20.0, 24000.0)
-    assert q == Q_LO and F_LO <= f <= F_HI
-    # a sliver (a drag with no height) pins Q at the top
-    f, q = ui_bands.fit_box(1000.0, 1000.5)
-    assert q == Q_HI and f == pytest.approx(1000.25, rel=1e-3)
-    # off the axis: the centre clamps
-    assert ui_bands.fit_box(1.0, 5.0)[0] == F_LO
-    assert ui_bands.fit_box(30000.0, 40000.0)[0] == F_HI
-
-
-def _fit_box_is_the_frequency_extent_either_way_up(rig):
-    f, q = ui_bands.fit_box(60.0, 20.0)
-    lo, hi = edges(f, q)
-    assert lo == pytest.approx(20.0) and hi == pytest.approx(60.0)
-    assert ui_bands.fit_box(20.0, 60.0) == (f, q)
-    assert (f, q) == pytest.approx(centre_q(20.0, 60.0))
-
-
-@pytest.mark.parametrize("case", [
-    _apply_fq_writes_through_the_registry, _drag_edge_moves_one_edge_and_keeps_the_other,
-    _fit_box_clamps_to_the_params_ranges, _fit_box_is_the_frequency_extent_either_way_up],
-    ids=lambda f: f.__name__.strip("_"))
-def test_the_band_editor_writes_only_through_band_f_and_q(rig, case):
-    case(rig)
 
 
 # ---------------------------------------------------------------- what the panel calls it
 
-def test_the_band_group_is_called_the_analyzer_in_every_word(rig):
+def test_the_analyzer_groups_are_called_the_analyzer_in_every_word(rig):
     assert (groupwords.group_word("band"), groupwords.group_title("band"),
             groupwords.group_part("band")) == ("analyzer", "analyzer tuning", "band")
+    assert (groupwords.group_word("analyzer"), groupwords.group_title("analyzer"),
+            groupwords.group_part("analyzer")) == ("analyzers", "analyzer devices", "band")
     for other in ("view", "eye", ""):
         assert (groupwords.group_word(other), groupwords.group_title(other),
                 groupwords.group_part(other)) == (other,) * 3
     for odd in (None, 3, 1.5, ["band"], ("band",), {"band": 1}, b"band"):
         for words in (groupwords.group_word, groupwords.group_title, groupwords.group_part):
             assert words(odd) == str(odd)
-    # the saved keys stay what they were: the group is `band`, its ids `band.*`
-    assert "band.0.f" in rig.reg and rig.reg["band.0.f"].group == "band"
+    # an analyzer's own settings are group `analyzer`, ids `band.<id>.*`; the desk's
+    # controls of the one it reaches are group `band`
+    assert rig.reg["band.analyzer.0.f"].group == "analyzer"
+    assert rig.reg["band.ctl.0.f"].group == "band"
     assert rig.reg.group_word("band") == "analyzer"
+    assert rig.reg.group_word("analyzer") == "analyzers"
     imported = {n.module for n in ast.walk(ast.parse(Path(groupwords.__file__).read_text()))
                 if isinstance(n, ast.ImportFrom) and n.module}
     assert not {m for m in imported if m == "hyperspace" or m.startswith("hyperspace.")}

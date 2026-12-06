@@ -9,7 +9,7 @@ as a user's loadable patch, loaded by the library, saved untouched under the nam
 it loaded as (`Library.save_as`, the strip's save), the bytes written read
 back. Nothing here touches the library a file came from.
 
-A resave writes the spin's pose only where the file had one (the app saves
+A resave writes the spin only where the file had one (the app saves
 one every time; the resave takes it back out of a file that had none, so a
 migrated file keeps spinning and is a fixed point). It reads only what the
 app reads: a file of an older schema is lifted first by tools/migration.
@@ -24,8 +24,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from . import envelope, grip, lfo, loadable, routing, sequencer, tempo
-from .analysis import Analyser
-from .analyzer import Analyzer
+from .audio import AudioEngine
+from .config import DEFAULT_ANALYZER
 from .control import Control
 from .envelope import Envelopes
 from .fx import FxState
@@ -39,15 +39,18 @@ from .view import ViewState
 def make_app(home: Path, env_seq: bool = True, *, machine: Path | None = None):
     """The app's registry, library, router and loadable patches over the library at
     `home` (`machine`: the home for this machine's files — bindings.json,
-    last_show — default `home`); `env_seq` False builds
-    without envelopes and sequencer."""
+    last_install — default `home`); `env_seq` False builds
+    without envelopes and sequencer. Its audio engine lists the default
+    analyzer (`config.DEFAULT_ANALYZER`) on the ``audio`` source, as a fresh
+    home does, so a route scaled by its drive keeps its scale."""
     home = Path(home)
     machine = home if machine is None else Path(machine)
-    chain = Analyzer(Analyser())
-    control = Control(chain)
+    audio = AudioEngine()
+    audio.add_analyzer(DEFAULT_ANALYZER, "audio")
+    control = Control(audio)
     lib = Library(home, period=0.0) if machine == home else Library(
         home, machine=machine, period=0.0)
-    reg = build_registry(ViewState(), control, SimpleNamespace(chain=chain), lib.install,
+    reg = build_registry(ViewState(), control, audio, lib.install,
                          fx=FxState())
     control.library = lib
     clock = tempo.Clock(now=lambda: 0.0)
@@ -58,7 +61,7 @@ def make_app(home: Path, env_seq: bool = True, *, machine: Path | None = None):
     if env_seq:
         envelope.register(reg, envs, clock)
         sequencer.register(reg, seq, clock)
-    table = routing.Bindings.load(routing.bindings_path(machine), legacy_midi=None)
+    table = routing.Bindings.load(routing.bindings_path(machine))
     routing.register_desk(reg, table)
     lib.attach(reg)
     router = routing.Router(reg, table)
@@ -95,7 +98,7 @@ def resave(path: Path, scratch: Path, *, library: Path | None = None,
     loadable patch of its own, with `library`'s module presets beside it
     when given: (the bytes the save wrote, the load's notes, the name it
     loaded as, the ids it named that nothing has). `pose`: whether the save
-    keeps the spin's pose (the app writes one every time); None keeps it
+    keeps the spin (the app writes one every time); None keeps it
     where the file had one. Raises what the load raises (`LibraryError`)
     for a file that does not load — any schema but this build's among them.
     `scratch` is created; nothing outside it is written."""
@@ -127,12 +130,21 @@ def resave(path: Path, scratch: Path, *, library: Path | None = None,
         out = app.loaded_patch.save_as(name)
         if pose is None:
             try:
-                pose = loadable.POSE_KEY in json.loads(Path(path).read_text())
+                pose = any(loadable.SPIN_KEY in own for own in loadable.shape_states(
+                    json.loads(Path(path).read_text())).values())
             except (OSError, ValueError, TypeError):
                 pose = True
         if not pose:
             doc = json.loads(out.read_text())
-            if doc.pop(loadable.POSE_KEY, None) is not None:
+            took = False
+            for sid, own in loadable.shape_states(doc).items():
+                if own.pop(loadable.SPIN_KEY, None) is not None:
+                    took = True
+                    if not own:
+                        doc[loadable.STATE_KEY].pop(sid)
+            if took:
+                if not doc[loadable.STATE_KEY]:
+                    doc.pop(loadable.STATE_KEY)
                 out.write_text(loadable.dumps(doc))
         return out.read_bytes(), notes, name, unknown
     finally:

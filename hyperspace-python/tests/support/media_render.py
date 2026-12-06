@@ -3,13 +3,15 @@ sources, and the offscreen renderer and draw helpers."""
 
 from __future__ import annotations
 
+import frame_runs
 import numpy as np
 
 from hyperspace import graph as G
 from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
-from hyperspace.outputs import Switches, View
-from tools.migration.graphmigrate import wired_wiring
+from hyperspace.outputs import OutputDraw, Switches
+from hyperspace.view import SHAPE, ShapeState, shape_of
+from support.faces_view import faces_view
 
 from .media_channels import EIGHT
 
@@ -67,28 +69,37 @@ def _px(f) -> np.ndarray:
     return np.frombuffer(f.read(components=4), np.uint8).reshape(h, w, 4)[::-1].astype(int)
 
 
-def _renderer(ctx, media=None, wires=()):
+def _renderer(ctx, media=None, pairs=()):
+    """A renderer over `media`, hands off, wired with the factory frame and
+    `pairs` over it (`frame_runs.over`); `frame(r, **kw)` rewires it with
+    `frame_runs.section`'s words `kw` and the same pairs."""
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = media
-    # (the rig's words before the wired frame, kept for `_back`;
-    # the renderer takes them wired, as the migration writes them)
-    r.old_wiring = G.Wiring(wires=tuple(wires))
-    r.wiring = wired_wiring(r.old_wiring)
+    r.pairs = tuple(pairs)
+    return frame(r)
+
+
+def frame(r, **kw):
+    """`r` wired with `frame_runs.section(**kw)` and its pairs over it."""
+    r.wiring = G.read_graph(frame_runs.over(frame_runs.section(**kw), *r.pairs)).wiring()
     return r
 
 
 def _shape(**kw):
-    from hyperspace.view import ViewState
 
-    return ViewState(shape=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-                     faces=True, pattern=2, **kw)
+    s = faces_view(mode=2, nodes={SHAPE: ShapeState.at(form=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3],
+                                                         yaw=0.4, pitch=0.25, faces=True)})
+    shape = shape_of(s)
+    for k, v in kw.items():
+        setattr(shape if hasattr(shape, k) else s, k, v)
+    return s
 
 
 def _draw(ctx, r, s, size=(96, 64), views=None, frames=1):
-    vs = views or [View(Switches(), size, target=_fbo(ctx, *size))]
+    vs = views or [OutputDraw(Switches(), size, target=_fbo(ctx, *size))]
     for k in range(frames):
         r.draw_outputs(s, *size, 1.0, vs, t_now=2.0 + k / 60)
     assert ctx.error == "GL_NO_ERROR"

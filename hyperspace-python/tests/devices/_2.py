@@ -5,6 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace as NS
 
 import mido
+from support.analyzer import engine
 
 from hyperspace import devices
 from hyperspace.analysis import Analyser
@@ -47,11 +48,11 @@ class Clock:
 def rig():
     """A param registry over the legacy analyzer layout, no table."""
     chain = Analyzer(Analyser(48_000.0), default_params(), layout=legacy_layout())
-    control = Control(chain)
-    audio = NS(chain=chain, on=True)
+    audio, lst = engine(chain=chain, live=True)
+    control = Control(audio)
     view = ViewState()
     reg = build_registry(view, control, audio, None)
-    return NS(reg=reg, view=view, control=control, chain=chain)
+    return NS(reg=reg, view=view, control=control, chain=chain, audio=audio, lst=lst)
 
 
 def bridge(reg, clock=None, **cfg):
@@ -72,11 +73,12 @@ def cc(control, value, channel=0):
 def table_rig(tmp_path):
     """The registry over a bindings table and its router."""
     chain = Analyzer(Analyser(48_000.0), default_params(), layout=legacy_layout())
-    control = Control(chain)
-    reg = build_registry(ViewState(), control, NS(chain=chain, on=True), None)
-    table = Bindings.load(tmp_path / "bindings.json", legacy_midi=None)
+    audio, lst = engine(chain=chain, live=True)
+    control = Control(audio)
+    reg = build_registry(ViewState(), control, audio, None)
+    table = Bindings.load(tmp_path / "bindings.json")
     router = Router(reg, table)
-    return NS(reg=reg, chain=chain, table=table, router=router)
+    return NS(reg=reg, chain=chain, table=table, router=router, audio=audio, lst=lst)
 
 
 def bridge_device(r, clock=None, **cfg):

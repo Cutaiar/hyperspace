@@ -18,9 +18,9 @@ from support.graph_wired import wired
 
 from hyperspace import devices
 from hyperspace import graph as G
-from hyperspace.geometry import EYE_DISTANCE, EYE_FOV, eye_matrix, turn_matrix
-from hyperspace.outputs import Switches, View
-from hyperspace.view import BODYMASK_QUADS, BodyMaskState, CloudState, ViewState
+from hyperspace.geometry import eye_matrix, turn_matrix
+from hyperspace.outputs import OutputDraw, Switches
+from hyperspace.view import BODYMASK_QUADS, SHAPE, BodyMaskState, CloudState, ShapeState, ViewState
 
 CLOUD = {"kind": "cloud", "device": "rec"}
 BODYMASK = {"kind": "bodymask"}
@@ -88,7 +88,7 @@ def _spec(*pairs, nodes=(CLOUD, BODYMASK)):
     return spec
 
 
-OUT = [("cloud", "bodymask.cloud"), ("bodymask", "output.2.image")]
+OUT = [("cloud.1", "bodymask.1.cloud"), ("bodymask.1", "output.2.image")]
 
 
 def _renderer(ctx, source, pairs=OUT, nodes=(CLOUD, BODYMASK)):
@@ -101,12 +101,13 @@ def _renderer(ctx, source, pairs=OUT, nodes=(CLOUD, BODYMASK)):
 
 
 def _s(**kw):
-    return ViewState(lines=False, points=False, faces=False, instances=0,
-                     clouds={"cloud": CloudState()}, bodymasks={"bodymask": BodyMaskState(**kw)})
+    return ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                            "cloud.1": CloudState(),
+                            "bodymask.1": BodyMaskState(**kw)})
 
 
 def _draw(ctx, r, s, frames=2):
-    vs = [View(Switches(), SIZE, target=ctx.framebuffer(
+    vs = [OutputDraw(Switches(), SIZE, target=ctx.framebuffer(
         color_attachments=[ctx.renderbuffer(SIZE, 4)])) for _ in range(2)]
     for k in range(frames):
         r.draw_outputs(s, *SIZE, 1.0, vs, t_now=2.0 + k / 10)
@@ -115,7 +116,7 @@ def _draw(ctx, r, s, frames=2):
 
 
 def _mask(r):
-    keys = [k for k in r._frames if isinstance(k, tuple) and k[0] == "bodymask#mask"]
+    keys = [k for k in r._frames if isinstance(k, tuple) and k[0] == "bodymask.1#mask"]
     assert len(keys) == 1, keys
     tex = r._frames[keys[0]][0]
     w, h = tex.size
@@ -136,7 +137,7 @@ def test_the_mask_passes_inside_the_bodys_polygon_where_the_cloud_is_drawn(ctx):
     assert "rec" in src.asked
     m = _mask(r)
     scale = CloudState().scale
-    vp = eye_matrix(*SIZE, EYE_FOV, EYE_DISTANCE)
+    vp = eye_matrix(*SIZE)
     q = np.array([JOINTS[n] for n in BODYMASK_QUADS[0][1]]) * scale
     c = np.c_[q, np.ones(4)] @ vp.T
     px = (c[:, :2] / c[:, 3:4] + 1) * 0.5 * np.array(SIZE)
@@ -166,8 +167,8 @@ def test_with_no_body_or_no_cloud_it_passes_nothing_and_says_why(ctx):
     assert _node(r).said == G.BODYMASK_NO_BODY.format(role="rec")
     empty = _renderer(ctx, Source(_body(), points=np.zeros((0, 3), np.float32)))
     _draw(ctx, empty, _s())
-    assert _node(empty).said == G.BODYMASK_NO_CLOUD.format(cloud="cloud")
-    unwired = _renderer(ctx, Source(_body()), pairs=[("bodymask", "output.2.image")],
+    assert _node(empty).said == G.BODYMASK_NO_CLOUD.format(cloud="cloud.1")
+    unwired = _renderer(ctx, Source(_body()), pairs=[("bodymask.1", "output.2.image")],
                         nodes=(BODYMASK,))
     _draw(ctx, unwired, _s())
     assert _mask(unwired).max() == 0 and _node(unwired).said == G.BODYMASK_UNWIRED
@@ -177,15 +178,15 @@ def test_with_no_body_or_no_cloud_it_passes_nothing_and_says_why(ctx):
 
 
 def test_a_body_mask_round_trips_and_takes_only_a_cloud():
-    spec = _spec(("cloud", "bodymask.cloud"), ("channel.a", "cut.image"),
-                 ("bodymask", "cut.mask"), ("cut", "output.2.image"),
+    spec = _spec(("cloud.1", "bodymask.1.cloud"), ("channel.a", "cut.1.image"),
+                 ("bodymask.1", "cut.1.mask"), ("cut.1", "output.2.image"),
                  nodes=(CLOUD, BODYMASK, CUT))
     assert spec.bodymasks == (G.BodyMaskAt(1),)
     assert {"kind": "bodymask"} in spec.to_json()["nodes"]
     assert G.BodyMaskAt(2).to_json() == {"kind": "bodymask", "instance": 2}
     assert G.read_graph(spec.to_json()).bodymasks == spec.bodymasks
-    bad = G.read_graph(wired(("hands", "bodymask.cloud"), ("bodymask", "output.2.image"),
+    bad = G.read_graph(wired(("hands.1", "bodymask.1.cloud"), ("bodymask.1", "output.2.image"),
                              *FACTORY_FRAME, nodes=[BODYMASK]))
-    took = G.BODYMASK_TAKES_CLOUD.format(dst="bodymask.cloud")
-    assert bad.notes == (f"wire hands → bodymask.cloud — {took}",)
+    took = G.BODYMASK_TAKES_CLOUD.format(dst="bodymask.1.cloud")
+    assert bad.notes == (f"wire hands.1 → bodymask.1.cloud — {took}",)
     assert not G._PLACE_EFFECT.fullmatch("bodymask")

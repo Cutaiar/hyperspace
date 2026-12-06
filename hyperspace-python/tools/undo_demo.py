@@ -49,11 +49,10 @@ import mido
 from fake_hands import hand
 
 from hyperspace import hands, lfo, tempo, undo
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
+from hyperspace.audio import AudioEngine
+from hyperspace.config import DEFAULT_ANALYZER
 from hyperspace.control import Control
 from hyperspace.fx import FxState
-from hyperspace.ghost import GhostState
 from hyperspace.hands.core import features
 from hyperspace.learn import Learn
 from hyperspace.library import LOADABLE, TRASH, Library, Marks
@@ -130,16 +129,13 @@ def boot() -> SimpleNamespace:
     """app.main's construction order, without the windows, over the temp
     home."""
     r = SimpleNamespace(t=0.0)
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    # no audio device: what the registry and the panel read off the engine
-    audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
+    # no audio device: the engine with a fresh home's one analyzer
+    audio = AudioEngine()
+    audio.add_analyzer(DEFAULT_ANALYZER, "audio")
+    control = Control(audio)
     view = ViewState()
     lib = Library(HOME, period=0.0)
-    reg = build_registry(view, control, audio, lib.install, fx=FxState(),
-                         ghost=GhostState())
-    lib.on_layout("band", control.apply_layout)
-    lib.extra("band", lambda: {"layout": chain.layout()})
+    reg = build_registry(view, control, audio, lib.install, fx=FxState())
     control.library = lib
     settings = hands.HandSettings.from_config({})
     hands.register(reg, settings)
@@ -149,7 +145,7 @@ def boot() -> SimpleNamespace:
     output = Output(None, None)                       # no window: its params only
     output.register(reg)
     lib.attach(reg)
-    router = Router(reg, Bindings.load(bindings_path(HOME), legacy_midi=None))
+    router = Router(reg, Bindings.load(bindings_path(HOME)))
     loaded_patch = LoadedPatch(lib, reg, router)
     learn = Learn(reg, router.table, lane=router.lane)
     ports = Ports()
@@ -157,11 +153,9 @@ def boot() -> SimpleNamespace:
     tracker = Tracker(lambda: r.t)
     hands_io = hands.HandsIO(settings, {"out": ""}, source=tracker, clock=lambda: r.t)
     lib.install.load_startup()
-    u = undo.Undo(reg, router.table, marks=Marks(lib),
-                  tag=lambda: tuple(s.name for s in chain.spec),
-                  on_restore=router.sync_macros)
+    u = undo.Undo(reg, router.table, marks=Marks(lib), on_restore=router.sync_macros)
     undo.install(u)
-    r.__dict__.update(lib=lib, reg=reg, view=view, chain=chain, router=router, loaded_patch=loaded_patch,
+    r.__dict__.update(lib=lib, reg=reg, view=view, router=router, loaded_patch=loaded_patch,
                       clock=clock, lfos=lfos, midi=midi, ports=ports, tracker=tracker,
                       hands_io=hands_io, learn=learn, undo=u, cost=[], control=control,
                       audio=audio, settings=settings, output=output)
@@ -188,7 +182,7 @@ def frames(r, n: int = 1, *, keys=None, hands_at=None) -> None:
         r.hands_io.poll(DT, r.learn, r.router)
         r.lfos.step(DT, r.t, r.clock)
         r.lfos.publish(r.router)
-        r.router.modulate(None)
+        r.router.modulate()
         r.reg.apply()
         r.view.integrate(DT)
 
@@ -224,8 +218,8 @@ def main() -> None:
     stack(r)
 
     say()
-    say("1. Drag one slider over 24 frames (view.bright), then let go")
-    bright = reg["view.bright"]
+    say("1. Drag one slider over 24 frames (shape.1.bright), then let go")
+    bright = reg["shape.1.bright"]
     b0 = bright.base
     for k in range(24):
         bright.set(b0 * (1 + 0.02 * (k + 1)))
@@ -239,7 +233,7 @@ def main() -> None:
     say("2. Sweep a knob on the desk: CC messages through MidiIO, one a frame")
     knob = next(b for b in r.router.table.active()
                 if b.kind == "cc" and b.op == "abs" and b.feedback == "ring"
-                and b.layer == "preset" and b.target != "view.bright"
+                and b.layer == "preset" and b.target != "shape.1.bright"
                 and undo.watched(reg[b.target]))
     kp = reg[knob.target]
     k0 = kp.base

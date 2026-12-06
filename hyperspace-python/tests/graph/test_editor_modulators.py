@@ -32,7 +32,6 @@ def test_envelopes_and_the_sequencer_are_drawn_idle_until_routed(page, monkeypat
     seq = view.node(graphview.SEQ)
     assert seq is not None and seq.kind == "seq" and seq.label == "sequencer"
     for n in (*envs, seq):
-        assert n.area == graphview.MODULATION
         assert graphview.home(n) == graphview.PATCH_SECTION     # the loadable patch's layout
     # every envelope param on its envelope's node, the grid's on the sequencer
     assert view.owner("mod:env.3.decay")[0].id == "env.3"

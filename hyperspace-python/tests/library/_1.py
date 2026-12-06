@@ -2,13 +2,16 @@
 
 import json
 
+import frame_runs
 from support.loadable import put
 from support.undo import boot
 
 from hyperspace.deck import Deck
 
-TWO_HANDS = {"nodes": [{"kind": "hands", "into": "scene"}, {"kind": "hands", "instance": 2}]}
-ONE_HAND = {"nodes": [{"kind": "hands", "into": "scene"}]}
+# hands 1 drawn in the scene, with a second hands node beside it or alone
+TWO_HANDS = frame_runs.as_saved(frame_runs.section(scene_hands=(1,), more_hands=(2,)))
+ONE_HAND = frame_runs.as_saved(frame_runs.section(scene_hands=(1,)))
+
 
 
 class Two:

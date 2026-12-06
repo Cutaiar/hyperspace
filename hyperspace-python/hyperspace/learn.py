@@ -87,12 +87,13 @@ table are all it needs.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
 from . import lfo, modifiers, undo
 from .envelope import GROUP as ENV_SCHEME
-from .graph import pin_node, source_into
+from .graph import effect_owner, pin_node, source_into
 from .motion import DEFAULT_ROUTE_FEEL
 from .params import (
     PATCH_GROUPS,
@@ -122,6 +123,7 @@ from .routing import (
     row_words,
     whole_circle,
 )
+from .view import PATTERN_KIND, SHAPE_KIND
 
 # the desk's SAVE is held, never latched — a learned toggle or
 # button row would leave it on, and every bank pad's tap would then save
@@ -183,12 +185,12 @@ PUSH_DEPTH = 0.25
 # nominal band: a shimmer the base shows through, and the depth knob
 # takes it up from there
 LANE_DEPTH = 0.12
-LANE_SCHEME = "lane"        # the analyzer's bands (routing.BUILTIN_LANES[0])
+LANE_SCHEME = "lane"        # an analyzer's bands, ``lane@<id>`` (routing_sources.LANE_SCHEME)
 
 
 def centred_target(p: Param) -> bool:
     """A continuous range centred on zero, by declaration: no taper, not
-    log, lo == -hi (rot.rate.*, rot.phase.*, camera.yaw / pitch / pan.*,
+    log, lo == -hi (a shape's rate.*, phase.*, yaw / pitch / position.*,
     dream.hue, any effect uniform declared that way). Nothing here reads
     the param's id or group."""
     return (p.kind is Kind.CONTINUOUS and p.taper is None and not p.log
@@ -232,25 +234,26 @@ def blocked(table: Bindings, source: str) -> str | None:
 # value nobody sees. `cannot_show` is the one rule, by group, read off the
 # loadable patch's own bases (the values a load lands, not this frame's modulation):
 #
-#   pattern.*, view.pattern, view.pattern_mix,  the faces are off (view.faces)
-#   view.faces_opacity
-#   view.media_*, view.bmp_alpha                 the faces are off, or nothing wired into
-#                                                their layer (`pattern.media`)
-#   view.points_alpha / view.lines_alpha         points / lines off
-#   view.screen_strokes                          points and lines both off
+#   pattern.<n>.* (not its media_*)             every shape's faces are off (shape.<k>.faces)
+#   pattern.<n>.media_*                          as above, or nothing wired into its
+#                                                layer (`pattern.<n>.media`)
+#   shape.<n>.faces_opacity                      its faces are off (shape.<n>.faces)
+#   shape.<n>.points_alpha / .lines_alpha        its points / lines off
+#   shape.<n>.screen_strokes                     its points and lines both off
 #   fx.<effect>.<key> (not .on)                  that effect off
 #   dream.<look-back knob>                       no look-back drawn (the graph's)
 #   dream.<dream knob> (not dream.on)            no dream drawn, or the dream off (dream.on)
-#   rot.rate.*, view.plane.*                     rotation is off (view.rotate)
+#   shape.<n>.rate.*, shape.<n>.plane.*          its rotation is off (shape.<n>.rotate)
 #
 # Anything else can always show. tools/desk_coverage.py counts with it, and
 # click-to-map (`ranked`) never offers a dead param among a loadable patch's own.
 
-_PATTERN = ("view.pattern", "view.pattern_mix", "view.faces_opacity")
-_MEDIA = ("view.media_alpha", "view.media_scale", "view.media_mode", "view.media_amp",
-          "view.media_rate",      # the faces' media channel
-          "view.bmp_alpha")       # …and the factory knob 7's alias of view.media_alpha
-_ROTATE = ("rot.rate.", "view.plane.")
+# a shape's param and a pattern's, by its node and its key
+_SHAPE_PARAM = re.compile(rf"({SHAPE_KIND}\.[1-9][0-9]*)\.(.+)")
+_PATTERN_PARAM = re.compile(rf"({PATTERN_KIND}\.[1-9][0-9]*)\.(.+)")
+_SHAPE_FACES = re.compile(rf"{SHAPE_KIND}\.[1-9][0-9]*\.faces")
+_PATTERN_NODE = re.compile(rf"{PATTERN_KIND}\.[1-9][0-9]*")
+_ROTATE = ("rate.", "plane.")
 # `dream.*` is the dream node's, shown while a dream is drawn
 # and `dream.on` (the look-back's knobs are its parts')
 
@@ -266,56 +269,64 @@ def drawn_of(spec) -> frozenset[str] | None:
     return frozenset({*names, *(pin_node(n) for n in names if pin_node(n) is not None)})
 
 
-def faces_media(spec, selects=None) -> bool | None:
-    """Whether the graph `spec` (a `graph.GraphSpec`) wires a picture into
-    the faces' media layer, `pattern.media` — straight, or through a switch
-    at its pick (`selects`, `ViewState.switch`). None with no graph to ask."""
+def faces_media(spec, selects=None) -> frozenset[str] | None:
+    """The pattern nodes graph `spec` (a `graph.GraphSpec`) wires a picture
+    into the media layer of (`pattern.<n>.media`) — straight, or through a
+    switch at its pick (`selects`, `ViewState.selects`). None with no graph
+    to ask."""
     if spec is None:
         return None
-    return source_into(spec.all_wires(), "pattern.media", selects) is not None
+    wires = spec.all_wires()
+    pats = {n for w in wires for n in (w.src, w.node) if _PATTERN_NODE.fullmatch(n)}
+    return frozenset(p for p in pats if source_into(wires, f"{p}.media", selects) is not None)
 
 
-def cannot_show(pid: str, values, media: bool | None = None,
+def cannot_show(pid: str, values, media: frozenset[str] | None = None,
                 drawn: frozenset[str] | None = None) -> str | None:
     """Why the loadable patch whose bases are `values` ({id: base}; `.get` is all
     that is asked) cannot show `pid`, in a few words ("faces off",
     "kaleido off"), or None when it can — the rule above. A switch the
-    values do not name counts as on. `media`: whether its graph wires a
-    picture into the faces' layer (`faces_media`); None (no graph to ask)
-    counts as wired. `drawn`: the nodes the graph names (`drawn_of`) — a
+    values do not name counts as on. `media`: the pattern nodes its graph
+    wires a picture into the layer of (`faces_media`); None (no graph to
+    ask) counts as wired. `drawn`: the nodes the graph names (`drawn_of`) — a
     look-back's knob shows while its look-back is drawn, the dream's while
     the dream is; None (no graph to ask) counts as drawn."""
     def off(sw: str) -> bool:
         v = values.get(sw)
         return v is not None and not bool(v)
-    if pid.startswith("pattern.") or pid in _PATTERN:
-        return "faces off" if off("view.faces") else None
-    if pid in _MEDIA:
-        if off("view.faces"):
+    pat = _PATTERN_PARAM.fullmatch(pid)
+    if pat is not None:
+        faces = [k for k in values if isinstance(k, str) and _SHAPE_FACES.fullmatch(k)]
+        if faces and all(off(k) for k in faces):
             return "faces off"
-        return "no media channel" if media is False else None
-    if pid == "view.points_alpha":
-        return "points off" if off("view.points") else None
-    if pid == "view.lines_alpha":
-        return "lines off" if off("view.lines") else None
-    if pid == "view.screen_strokes":
-        # the stroke space moves the edges and the dots only.
-        # At camera.zoom 1 it shows nothing either, but that is no rule: a
-        # routed zoom makes it live
-        both = off("view.points") and off("view.lines")
-        return "points and lines off" if both else None
-    if pid.startswith("fx."):
-        parts = pid.split(".")
-        if len(parts) >= 3 and parts[-1] != "on":
-            name = ".".join(parts[1:-1])
-            return f"{name} off" if off(f"fx.{name}.on") else None
+        if pat.group(2).startswith("media_") and media is not None \
+                and pat.group(1) not in media:
+            return "no media channel"
         return None
+    got = _SHAPE_PARAM.fullmatch(pid)
+    if got is not None:
+        sid, key = got.groups()
+        if key == "faces_opacity":
+            return "faces off" if off(f"{sid}.faces") else None
+        if key == "points_alpha":
+            return "points off" if off(f"{sid}.points") else None
+        if key == "lines_alpha":
+            return "lines off" if off(f"{sid}.lines") else None
+        if key == "screen_strokes":
+            # the stroke space moves the edges and the dots only. At its
+            # scale 1 it shows nothing either, but that is no rule: a routed
+            # zoom makes it live
+            both = off(f"{sid}.points") and off(f"{sid}.lines")
+            return "points and lines off" if both else None
+        if key.startswith(_ROTATE):
+            return "rotation off" if off(f"{sid}.rotate") else None
+    effect = effect_owner(pid)
+    if effect is not None:
+        return f"{effect} off" if pid != f"{effect}.on" and off(f"{effect}.on") else None
     if pid.startswith("dream.") and pid != "dream.on":
         if drawn is not None and "dream" not in drawn:
             return "no dream"
         return "dream off" if off("dream.on") else None
-    if pid.startswith(_ROTATE):
-        return "rotation off" if off("view.rotate") else None
     return None
 
 
@@ -332,7 +343,7 @@ ROUTED, MOVED, ON, DESKED = "routed", "moved", "on", "on the desk"
 
 
 def ranked(params: list[tuple[str, str]], values, defaults, routed, on_desk,
-           shows=None, media: bool | None = None, drawn: frozenset[str] | None = None
+           shows=None, media: frozenset[str] | None = None, drawn: frozenset[str] | None = None
            ) -> tuple[list[tuple[str, str]], list[tuple[str, list[str]]]]:
     """Click-to-map's offer: the params this loadable patch uses,
     ranked, then the rest by group. A pure function.
@@ -383,17 +394,19 @@ def _switched_on(pid: str, values, drawn: frozenset[str] | None = None) -> bool:
     switch named in `values` and set? (A param of no such module: False.)
     A look-back's knob while its look-back is drawn (`drawn`),
     the dream's while the dream is drawn and on."""
-    if pid.startswith("pattern.") or pid in _PATTERN or pid in _MEDIA:
-        return bool(values.get("view.faces"))
-    if pid == "view.points_alpha":
-        return bool(values.get("view.points"))
-    if pid == "view.lines_alpha":
-        return bool(values.get("view.lines"))
-    if pid == "view.screen_strokes":
-        return bool(values.get("view.points")) or bool(values.get("view.lines"))
-    if pid.startswith("fx.") and pid.count(".") >= 2 and not pid.endswith(".on"):
-        name = pid.split(".", 1)[1].rsplit(".", 1)[0]
-        return bool(values.get(f"fx.{name}.on"))
+    if _PATTERN_PARAM.fullmatch(pid):
+        return any(bool(v) for k, v in values.items()
+                   if isinstance(k, str) and _SHAPE_FACES.fullmatch(k))
+    got = _SHAPE_PARAM.fullmatch(pid)
+    if got is not None:
+        sid, key = got.groups()
+        on = {"faces_opacity": ("faces",), "points_alpha": ("points",),
+              "lines_alpha": ("lines",), "screen_strokes": ("points", "lines")}.get(key)
+        if on is not None:
+            return any(bool(values.get(f"{sid}.{k}")) for k in on)
+    effect = effect_owner(pid)
+    if effect is not None and pid != f"{effect}.on":
+        return bool(values.get(f"{effect}.on"))
     if pid.startswith("dream.") and pid != "dream.on":
         return bool(values.get("dream.on")) and (drawn is None or "dream" in drawn)
     return False
@@ -520,6 +533,15 @@ KEEP_BOTH, TAKE_OVER, CANCEL = "keep both", "take over", "cancel"
 # where a meta row's step is: the stack, not a promise of the next ⌘Z (a stack just
 # come to may refuse until a change is made on it). `ui.META_SECTIONS`
 META_UNDO = "undo it on the meta controller's stack: mouse over OUTPUT, AUDIO, ANALYZER or HANDS"
+
+
+def file_refusal(table) -> str | None:
+    """Why a meta row may not land in `table` this session, or None: the
+    launch refused its `bindings.json` (`MetaTable.refused`), so nothing
+    written to it would be kept."""
+    if not getattr(table, "refused", False):
+        return None
+    return f"not learned: bindings.json was refused at launch ({table.error})"
 DECK_UNDO = "undo the route taken on this deck's stack"
 
 
@@ -629,6 +651,9 @@ def settle_pair(ask: PairAsk, choice: str, reg: Registry | None = None) -> str:
     if ask.stale:
         return withdrawn_words(ask)
     why = table.refusal(new)             # before any push: a push moves the focus
+    if why is None and (is_meta_row(new) or (choice == TAKE_OVER
+                                              and any(is_meta_row(x) for x in ask.rows))):
+        why = file_refusal(table)
     if why is not None:
         return f"nothing landed: {why}"
     rows = ask.rows
@@ -992,6 +1017,10 @@ class Learn:
         if pid == SAVE_PARAM:
             self.refuse(SAVE_REFUSAL)
             return False
+        if (why := file_refusal(self.table)) is not None:
+            self.take()
+            self.refuse(why)
+            return False
         if p.kind is Kind.TRIGGER:
             op, value = "fire", 0.0
         elif p.kind is Kind.CONTINUOUS:
@@ -1070,6 +1099,9 @@ class Learn:
             self.learn_source(source, centred=True)
             return True
         self.take()
+        if (why := file_refusal(table)) is not None:
+            self.refuse(why)
+            return True
 
         def land() -> None:
             self._land_step(b)
@@ -1131,6 +1163,9 @@ class Learn:
             self.refuse(f"{port!r} is not a sink port (<role>:<channel>) — nothing sent")
             return None
         table = self.table
+        if (why := file_refusal(table)) is not None:
+            self.refuse(why)
+            return None
         b = Binding(f"param:{pid}", port, SINK_OP)
         gone = [x for x in table.bindings if x.is_sink and x.target == port]
         if any(x.source == b.source and x.enabled for x in gone) and len(gone) == 1:
@@ -1190,7 +1225,7 @@ class Learn:
         the performer can read in `last`, the table untouched, in the rule's
         words: a route is a loadable patch's, and no patch row may drive one.
         Any other target that is not modulatable (`Param.modulatable`: a patch's
-        setting such as ``ghost.guide``) is refused the same way in its own: the
+        setting such as ``hands.1.guide``) is refused the same way in its own: the
         panel never offers Learn hand there, and this is the door's own check.
         """
         if not self.accepts(source):     # nothing armed, or armed for something else
@@ -1206,7 +1241,7 @@ class Learn:
             self.refuse(f"{why} — not learned")
             return
         if not p.modulatable:
-            # a setting of the patch's no performer may drive (ghost.guide):
+            # a setting of the patch's no performer may drive (hands.1.guide):
             # a route on it would sit dormant, so none is made. The learn
             # is over — no hand can ever complete it — and nothing changed
             if Binding(source, p.id).scheme in ("axis", PAIR_SCHEME):     # any pad's

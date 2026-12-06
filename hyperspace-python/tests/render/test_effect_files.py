@@ -9,7 +9,6 @@ import math
 import os
 import shutil
 import time
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -28,7 +27,6 @@ from hyperspace.fx import (
 )
 from hyperspace.glsl import QUAD_VS, common
 from hyperspace.params import Registry
-from tools.migration.graphmigrate import wired_wiring
 
 EFFECT = """// @label Test
 // @order 12
@@ -64,7 +62,7 @@ def fxdir(tmp_path):
 
 def wired(*pairs, nodes=("rings", "displace")):
     return {"frame": "wired", "nodes": [{"kind": "effect", "file": n} for n in nodes],
-            "wires": [{"from": "shape", "to": "scene.geometry"},
+            "wires": [{"from": "shape.1", "to": "scene.geometry"},
                       *({"from": a, "to": b} for a, b in pairs)]}
 
 
@@ -73,12 +71,12 @@ def _spec(section):
 
 
 def _built(section):
-    from hyperspace.outputs import Switches, View
+    from hyperspace.outputs import OutputDraw, Switches
     from hyperspace.view import ViewState
 
     st = FxState()
-    views = [View(i, ViewState(), Switches()) for i in (1, 2)]
-    return G.build_graph(views, wired_wiring(G.read_graph(section, effects=set(st.specs)).wiring()),
+    views = [OutputDraw(i, ViewState(), Switches()) for i in (1, 2)]
+    return G.build_graph(views, G.read_graph(section, effects=set(st.specs)).wiring(),
                          effects=tuple(sorted(st.specs)),
                          generators=tuple(sorted(G.generators_of(st))))
 
@@ -163,8 +161,30 @@ def test_an_amount_flag_wants_a_float_from_zero():
     assert a.signature() != b.signature()
 
 
+def test_a_knob_flag_declares_the_param_as_a_knob_and_is_part_of_the_signature(fxdir):
+    from hyperspace.params import Widget
+
+    src = ('uniform float u_a; // @param 0 6.2832 0 wrap knob "A" t\n'
+           'uniform float u_b; // @param 0 2 1 bipolar knob "B" t\n'
+           'uniform float u_c; // @param 0 2 1 "C" t\n'
+           'uniform float u_d; // @param 0 2 1 amount knob "D" t\n'
+           'vec4 effect(vec2 uv) { return vec4(0); }')
+    spec = fx.parse("t", src)
+    by = {p.key: p for p in spec.params}
+    assert [by[k].knob for k in "abcd"] == [True, True, False, True]
+    assert by["a"].wrap and by["b"].polarity == "bipolar"
+    write(fxdir, "t", src)
+    st = FxState(fxdir)
+    st.set_node_counts({})
+    reg = Registry()
+    declare(reg, st)
+    assert [reg[f"t.1.{k}"].widget for k in "abcd"] == [Widget.KNOB, Widget.KNOB, Widget.SLIDER,
+                                                        Widget.KNOB]
+    assert fx.parse("t", src.replace(" knob", "")).signature() != spec.signature()
+
+
 def test_the_file_declares_its_hook_and_a_wrong_hook_is_refused():
-    assert FxState().specs["mandel"].hook == "mandel"
+    assert FxState().specs["mandel.1"].hook == "mandel"
     with pytest.raises(SpecError, match="@hook"):
         parse("x", "// @hook nothing\nvec4 effect(vec2 uv) { return vec4(0.0); }")
 
@@ -203,14 +223,14 @@ def test_a_field_crossing_a_saved_patch_edge_is_saved_a_field():
     from hyperspace import patches
 
     def into(dst):
-        return patches.wire_type(G.Wire("rings", dst), patches.INTO)
+        return patches.wire_type(G.Wire("rings.1", dst), patches.INTO)
 
-    assert into("displace.field") == G.FIELD
-    assert into("displace.slot.2.field") == G.FIELD
-    assert into("displace.image") == G.IMAGE
-    assert into("displace.slot.2.image") == G.IMAGE
-    assert patches.wire_type(G.Wire("rings", "displace.field"), patches.OUT) == G.FIELD
-    assert patches.wire_type(G.Wire("displace", "output.1.image"), patches.OUT) == G.IMAGE
+    assert into("displace.1.slot.1.field") == G.FIELD
+    assert into("displace.1.slot.2.field") == G.FIELD
+    assert into("displace.1.slot.1.image") == G.IMAGE
+    assert into("displace.1.slot.2.image") == G.IMAGE
+    assert patches.wire_type(G.Wire("rings.1.slot.1", "displace.1.slot.1.field"), patches.OUT) == G.FIELD
+    assert patches.wire_type(G.Wire("displace.1.slot.1", "output.1.image"), patches.OUT) == G.IMAGE
 
 
 def test_one_rule_for_running_with_no_input():
@@ -223,62 +243,61 @@ def test_one_rule_for_running_with_no_input():
     from hyperspace import graphview, ui_fx
 
     assert G.runs_unfed("rings") and G.runs_unfed("point.2") and G.runs_unfed("mandel")
-    assert G.runs_unfed("mandel.slot.2")             # (a generator's slot)
+    assert G.runs_unfed("mandel.1.slot.2")             # (a generator's slot)
     assert not G.runs_unfed("wave") and not G.runs_unfed("waveform")
     assert not G.runs_unfed("testcard")              # draws over its picture: needs one
-    assert G.generators_of(FxState()) >= {"mandel", "rings", "point"}
+    assert G.generators_of(FxState()) >= {"mandel.1", "rings.1", "point.1"}
     # each wired onward with nothing in: what the builder does, the views say
     for name, runs in (("mandel", True), ("wave", False), ("acid", False),
                        ("waveform", False), ("rings", True)):
-        port = "displace.field" if effect_field(name) else "output.1.image"
-        section = wired((name, port), ("scene", "displace.image"),
-                        ("displace", "output.2.image"), nodes=(name, "displace"))
+        port = "displace.1.slot.1.field" if effect_field(name) else "output.1.image"
+        file, name = name, f"{name}.1"
+        pic = G.picture_of(name)
+        section = wired((pic, port), ("scene", "displace.1.slot.1.image"),
+                        ("displace.1.slot.1", "output.2.image"), nodes=(file, "displace"))
         g, spec = _built(section), _spec(section)
-        assert (name in g.dormant) is not runs, (name, g.dormant)
-        assert (name in G.unfed(spec)) is not runs and (name in G.hungry(spec)) is not runs
+        assert (pic in g.dormant) is not runs, (pic, g.dormant)
+        assert (pic in G.unfed(spec)) is not runs and (pic in G.hungry(spec)) is not runs
         assert (name in graphview.unreached(spec)) is not runs
         grouped = dict(ui_fx.groups(spec))
         assert (name in grouped.get(ui_fx.UNFED, ())) is not runs, grouped
         if not runs:
-            assert g.dormant[name] == f"{name} is fed by nothing here: wire its input"
+            assert g.dormant[pic] == f"{pic} is fed by nothing here: wire its input"
             assert not [t for t, ns in grouped.items() if name in ns and t != ui_fx.UNFED]
     # wired to nothing at all, it reaches nothing, fed or not
     alone = _spec(wired(nodes=("wave",)))
-    assert "wave" in G.unfed(alone) and not G.hungry(alone)
-    assert dict(ui_fx.groups(alone)) == {ui_fx.UNREACHED: ["wave"]}
+    assert "wave.1.slot.1" in G.unfed(alone) and not G.hungry(alone)
+    assert dict(ui_fx.groups(alone)) == {ui_fx.UNREACHED: ["wave.1"]}
 
 
-def test_a_field_makers_slot_is_never_built():
-    """A slot is a picture effect's — a
-    field maker's slot has no field node — so with nothing in it is left
-    dormant, never built as a picture `Slot`; it
-    has no input to wire, so it is not "fed by nothing — wire its input"
-    (`hungry`). A picture generator's slot (the Mandelbrot's, Colour's) runs fed by nothing."""
+def test_a_generators_every_slot_runs_fed_by_nothing():
+    """Every slot of an effect is the same pass on its own picture: a
+    generator's slots — a field generator's (Rings, Point) and a picture
+    generator's (the Mandelbrot's, Colour's) — each run fed by nothing, never
+    "fed by nothing — wire its input" (`hungry`)."""
     from hyperspace import graphview
 
-    assert not G.runs_unfed("rings.slot.2") and not G.runs_unfed("point.slot.2")
-    assert G.runs_unfed("rings") and G.runs_unfed("mandel.slot.2") and G.runs_unfed("colour.slot.2")
+    for name in ("rings.1.slot.2", "point.1.slot.2", "mandel.1.slot.2", "colour.1.slot.2"):
+        assert G.runs_unfed(name), name
 
     def two(file):
         return {"frame": "wired", "nodes": [{"kind": "effect", "file": file, "slots": 2}],
-                "wires": [{"from": "shape", "to": "scene.geometry"},
-                          {"from": file, "to": "output.1.image"},
-                          {"from": f"{file}.slot.2", "to": "output.2.image"}]}
-    g = _built(two("colour"))
-    assert "colour.slot.2" in g.nodes and "colour.slot.2" not in g.dormant
-    sec = two("rings")
-    g, spec = _built(sec), _spec(sec)
-    assert "rings.slot.2" not in g.nodes and "rings.slot.2" in g.dormant
-    assert "rings.slot.2" in G.unfed(spec) and "rings.slot.2" not in G.hungry(spec)
-    # (a slot is drawn on its effect's node: Rings is lit by slot 1)
-    assert "rings" not in graphview.unreached(spec)
+                "wires": [{"from": "shape.1", "to": "scene.geometry"},
+                          {"from": f"{file}.1.slot.1", "to": "output.1.image"},
+                          {"from": f"{file}.1.slot.2", "to": "output.2.image"}]}
+    for file in ("colour", "rings"):
+        sec = two(file)
+        g, spec = _built(sec), _spec(sec)
+        assert f"{file}.1.slot.2" in g.nodes and f"{file}.1.slot.2" not in g.dormant
+        assert f"{file}.1.slot.2" not in G.unfed(spec) | G.hungry(spec)
+        assert f"{file}.1" not in graphview.unreached(spec)
 
 
 # ---------------------------------------------------------------- the registry
 
 def test_the_effect_params_are_declared_as_ordinary_params():
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
+    from support.analyzer import engine
+
     from hyperspace.control import Control
     from hyperspace.params import build_registry
     from hyperspace.view import ViewState
@@ -286,63 +305,66 @@ def test_the_effect_params_are_declared_as_ordinary_params():
     st = FxState()
     r = Registry()
     declare(r, st)
-    for pid in ("fx.face_map", "fx.warp.on", "fx.warp.mix",
-                "fx.warp.speed", "fx.warp.blend", "fx.warp.amount", "fx.kaleido.segments"):
+    for pid in ("warp.1.on", "warp.1.mix",
+                "warp.1.speed", "warp.1.blend", "warp.1.amount", "kaleido.1.segments"):
         assert pid in r, pid
-    for pid in ("fx.select", "fx.warp.order", "fx.warp.target", "fx.on", "fx.mix"):  # retired
+    for pid in ("fx.select", "warp.1.order", "warp.1.target", "fx.on", "fx.mix"):  # retired
         assert pid not in r, pid
     assert all(p.group == "fx" for p in r)
-    assert r["fx.kaleido.segments"].integer
-    assert r["fx.warp.scale"].log
+    assert r["kaleido.1.segments"].integer
+    assert r["warp.1.scale"].log
     # a fader writes the state the chain reads, and back (an amount is on
     # the zero-safe log taper, so `set_value` lands the nearest detent,
     # 3.5 % apart)
-    r["fx.warp.amount"].set_value(1.25)
-    assert st.values["warp"]["amount"] == pytest.approx(1.25, rel=0.04)
-    assert r["fx.warp.amount"].taper is fx.amount_taper(2.0)
-    st.values["warp"]["on"] = True
-    assert r["fx.warp.on"].value is True
+    r["warp.1.amount"].set_value(1.25)
+    assert st.values["warp.1"]["amount"] == pytest.approx(1.25, rel=0.04)
+    assert r["warp.1.amount"].taper is fx.amount_taper(2.0)
+    st.values["warp.1"]["on"] = True
+    assert r["warp.1.on"].value is True
     # the whole registry build declares the group too
-    audio = SimpleNamespace(chain=SimpleNamespace())
-    chain = Analyzer(Analyser())
-    audio.chain = chain
+    audio, _ = engine()
     st = FxState()
-    r = build_registry(ViewState(), Control(chain), audio, fx=st)
-    assert "fx.acid.bend" in r and st.on_specs is not None
+    r = build_registry(ViewState(), Control(audio), audio, fx=st)
+    assert "acid.1.bend" in r and st.on_specs is not None
 
 
 def test_a_lane_rides_an_effect_param():
     st = FxState()
     r = Registry()
     declare(r, st)
-    p = r["fx.warp.amount"]
+    p = r["warp.1.amount"]
     p.set_value(0.5)                # a detent of the log taper (2 · 2^−2)
     p.modulate(0.1)                 # a tenth of the throw: one of its ten octaves
     r.apply()
-    assert st.values["warp"]["amount"] == pytest.approx(1.0)
+    assert st.values["warp.1"]["amount"] == pytest.approx(1.0)
     assert p.base == pytest.approx(0.5)
     r.apply()                        # nobody held it this frame: base comes back
-    assert st.values["warp"]["amount"] == pytest.approx(0.5)
+    assert st.values["warp.1"]["amount"] == pytest.approx(0.5)
 
 
 def test_face_map_is_one_switch_for_every_effect():
-    """`fx.face_map`: how a picture wired into the faces sits on them —
+    """`shape.1.face_map`: how a picture wired into the faces sits on them —
     one enum for all of them (the mapping is a move, modulatable),
     persisted and watched by undo. No per-effect target goes with
     it: an effect is on the faces where a wire puts it."""
+    from support.analyzer import engine
+
     from hyperspace import undo
+    from hyperspace.control import Control
     from hyperspace.fx import FACE_MAPS, PER_FACE, SCREEN
-    from hyperspace.params import Kind
+    from hyperspace.params import Kind, build_registry
+    from hyperspace.view import ViewState, shape_of
     assert FACE_MAPS == ["per face", "screen"] and (PER_FACE, SCREEN) == (0, 1)
     st = FxState()
-    r = Registry()
-    declare(r, st)
-    m = r["fx.face_map"]
+    audio, _ = engine()
+    v = ViewState()
+    r = build_registry(v, Control(audio), audio, fx=st)
+    m = r["shape.1.face_map"]
     assert m.kind is Kind.ENUM and m.names == FACE_MAPS and m.value == PER_FACE
-    assert m.persist and m.modulatable and m.group == "fx" and undo.watched(m)
+    assert m.persist and m.modulatable and m.group == "view" and undo.watched(m)
     assert not [p.id for p in r if p.id.endswith(".target")]
-    r["fx.face_map"].set(SCREEN)
-    assert st.face_map == SCREEN
+    r["shape.1.face_map"].set(SCREEN)
+    assert shape_of(v).face_map == SCREEN
 
 
 # ---------------------------------------------------------------- live files
@@ -356,29 +378,29 @@ def test_a_poll_picks_up_new_edited_and_deleted_files(fxdir):
     # a file added while running is declared on poll
     write(fxdir, "test", EFFECT)
     st.poll()
-    assert "fx.test.amount" in r
+    assert "test.1.amount" in r
     # an edit re-declares its params and keeps the values set
-    r["fx.test.amount"].set_value(1.5)
-    r["fx.test.on"].set(True)
+    r["test.1.amount"].set_value(1.5)
+    r["test.1.on"].set(True)
     assert st.poll() == set()        # nothing moved
     write(fxdir, "test", EFFECT.replace(
         "vec4 effect", 'uniform float u_extra; // @param 0 1 0.25 "Extra" new\nvec4 effect'))
-    assert st.poll() == {"test"}
-    assert r["fx.test.extra"].value == pytest.approx(0.25)
-    assert r["fx.test.amount"].value == pytest.approx(1.5)     # kept across the edit
-    assert r["fx.test.on"].value is True
+    assert st.poll() == {"test.1"}
+    assert r["test.1.extra"].value == pytest.approx(0.25)
+    assert r["test.1.amount"].value == pytest.approx(1.5)     # kept across the edit
+    assert r["test.1.on"].value is True
     # dropping the uniform drops its id
     write(fxdir, "test", EFFECT.replace("* u_amount", "* u_amount * 0.5"))
-    assert st.poll() == {"test"}
-    assert "fx.test.extra" not in r
+    assert st.poll() == {"test.1"}
+    assert "test.1.extra" not in r
     # a body-only edit changes no params: nothing re-declared, new source kept
     write(fxdir, "test", EFFECT.replace("* u_amount", "* u_amount * 0.25"))
     assert st.poll() == set()
-    assert "0.25" in st.specs["test"].source
+    assert "0.25" in st.specs["test.1"].source
     # a deleted file drops its params and values
     (fxdir / "test.glsl").unlink()
     st.poll()
-    assert "fx.test.amount" not in r and "test" not in st.values
+    assert "test.1.amount" not in r and "test" not in st.values
 
 
 # ---------------------------------------------------------------- the field library on the GPU
@@ -540,3 +562,23 @@ def _check_remap_and_combine(ctx):
 ], ids=lambda f: f.__name__.removeprefix("_check_"))
 def test_each_field_library_function_matches_its_numpy_oracle(ctx, check):
     check(ctx)
+
+
+def test_a_spec_parsed_before_the_knob_flag_existed_still_declares_as_sliders(fxdir):
+    """A spec held across a reload of the module keeps its old `ParamSpec`s, which have no
+    `knob`: its signature and its declaration read the flag as off."""
+    import dataclasses
+    from types import SimpleNamespace
+    st = FxState(fxdir)
+    r = Registry()
+    declare(r, st)
+    st.on_specs = lambda names: declare(r, st, names)
+    write(fxdir, "test", EFFECT)
+    st.poll()
+    spec = st.specs["test.1"]
+    sig = spec.signature()
+    spec.params = [SimpleNamespace(**{f.name: getattr(p, f.name) for f in dataclasses.fields(p)
+                                      if f.name != "knob"}) for p in spec.params]
+    assert spec.signature() == sig
+    declare(r, st, {"test.1"})
+    assert r["test.1.amount"].widget.value == "slider"

@@ -3,13 +3,14 @@ with the hands over an effect, frames on a stand-in window."""
 
 from __future__ import annotations
 
+import frame_runs
 import numpy as np
 import pytest
+from support.faces_view import faces_view
 from support.ghost import tracker
-from support.outputs import ECHOES, with_echoes
+from support.outputs import ECHOES, wire_view
 
-from hyperspace.view import ViewState
-from tools.migration.graphmigrate import wired_wiring
+from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -23,7 +24,7 @@ def echo_view(s: ViewState) -> ViewState:
     where none is wired."""
     from hyperspace.view import DelayState
 
-    s.delay = {"delay": DelayState(depth=ECHOES)}
+    s.nodes["delay.1"] = DelayState(depth=ECHOES)
     return s
 
 
@@ -91,14 +92,13 @@ def dim_renderer(ctx, *, effect=True, with_hands=True, bg_alpha=1.0):
     """A renderer with an effect on and the ghost hands over it."""
     from hyperspace.fx import FxState
     from hyperspace.render import Renderer
-    from tools.migration.graphmigrate import wiring_of
     fx = FxState()
-    fx.values["warp"]["on"] = effect
+    fx.values["warp.1"]["on"] = effect
     r = Renderer(ctx, fx=fx)
-    r.wiring = wired_wiring(wiring_of(fx))  # its run, as a load lands it
+    r.wiring = frame_runs.of_fx(fx)  # its run, as a load lands it
     r.bg_alpha = bg_alpha
-    r.ghost.state.on, r.ghost.state.alpha = with_hands, 1.0
-    r.ghost.source = hands() if with_hands else None
+    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = with_hands, 1.0
+    r.hands_source = hands() if with_hands else None
     return r
 
 
@@ -108,10 +108,12 @@ def dim_frames(ctx, r, dim, frames=4, t0=2.0, spin=0.0):
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((DW, DH), 4)])
     if dim is not None:
         r.dim = dim
-    s = echo_view(ViewState(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
-                            pitch=VIEW["pitch"], faces=True, pattern=2))
+    s = echo_view(faces_view(mode=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
+                                                                   yaw=VIEW["yaw"],
+                                                                   pitch=VIEW["pitch"],
+                                                                   faces=True)}))
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape_of(s).ang = [a + spin for a in shape_of(s).ang]
         fbo.use()
         ctx.viewport = (0, 0, DW, DH)
         r.draw(s, DW, DH, t_now=t0 + k / 30)
@@ -143,42 +145,33 @@ def face_view(bitmap="", **kw) -> ViewState:
     """A tesseract's faces alone, big in the window: no lines, no points.
     `bitmap` (a card) puts channel a on the faces: the renderer drawing it
     holds the card as its channels (`carded`)."""
-    s = ViewState(shape=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                  faces=True, lines=False, points=False, bright=2.0, zoom=1.6,
-                  media_scale=1.0)
+    s = faces_view(media_scale=1.0, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]),
+                                                               yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+                                                               faces=True, lines=False,
+                                                               points=False, bright=2.0, zoom=1.6)})
     s.media = 1 if bitmap else 0
+    shape = shape_of(s)
     for k, v in kw.items():
-        setattr(s, k, v)
+        setattr(shape if hasattr(shape, k) else s, k, v)
     return s
 
 
-def aimed(*names, face_map=0, **values):
+def aimed(*names, **values):
     """An FxState with `names` on, for the faces: `wire` wires them there."""
     from hyperspace.fx import FxState
 
     fx = FxState()
-    fx.face_map = face_map
     for n in names:
-        fx.values[n].update(on=True, **values)
-    fx.aimed = tuple(names)
+        fx.values[n if "." in n else f"{n}.1"].update(on=True, **values)
+    fx.aimed = tuple(n if "." in n else f"{n}.1" for n in names)
     return fx
 
 
 def wire(r, s):
-    """`r`'s wiring as a load lands it for these values: the effects `aimed`
-    for the faces that are on, by order, wired `pattern → … → shape.faces`;
-    the view's channel wired into `pattern.media`; the others on in the run."""
-    from tools.migration.graphmigrate import specs_of, state_values, wiring_for
-
-    st = r.fx.state
-    values = state_values(st)
-    values.update({f"fx.{n}.target": 1 for n in getattr(st, "aimed", ())})
-    values["view.media"] = int(getattr(s, "media", 0) or 0)
-    words = wiring_for(values, specs_of(st), wired=False)
-    if getattr(r, "echoes", False):
-        with_echoes(r, words)
-    else:
-        r.wiring = wired_wiring(words)
+    """`r` wired for these values (`support.outputs.wire_view`): the effects `aimed`
+    for the faces that are on, by order, wired `pattern.1 → … → shape.1.faces`;
+    the view's channel wired into `pattern.1.media`; the others on in the run."""
+    wire_view(r, s)
     return r
 
 
@@ -189,7 +182,7 @@ def fdraw(ctx, r, s, w=FW, h=FH, t=2.0, frames=1, spin=0.0, samples=0):
     wire(r, s)
     win = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4, samples=samples)])
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape_of(s).ang = [a + spin for a in shape_of(s).ang]
         win.use()
         ctx.viewport = (0, 0, w, h)
         r.draw(s, w, h, t_now=t + k / 30)
@@ -203,7 +196,7 @@ def fdraw(ctx, r, s, w=FW, h=FH, t=2.0, frames=1, spin=0.0, samples=0):
 def unused(r) -> bool:
     """Nothing of the face target is allocated (no picture, no texture at
     FACE_PIC², no faces chain)."""
-    return (r.face_pic.tex is None and r.face_pic.fbo is None and not hasattr(r, "face_fx")
+    return (r.face_pics["shape.1"].tex is None and r.face_pics["shape.1"].fbo is None and not hasattr(r, "face_fx")
             and not getattr(r, "_pools", {}) and r._pic is None)
 
 

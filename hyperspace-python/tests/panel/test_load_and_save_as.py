@@ -75,7 +75,7 @@ def _one_click(tmp_path, monkeypatch):
         assert ui_loadable.DUPLICATE_ID in d.rects                   # beside open
         load, save = d.rects["graph.load"], d.rects[ui_loadable.DUPLICATE_ID]
         assert save[0] > load[2] and abs(save[1] - load[1]) < 1      # on its line, right of it
-        r.reg["view.bright"].set(0.37)
+        r.reg["shape.1.bright"].set(0.37)
         want = _values(r.reg)
         files = set((lib.home / "loadable").rglob("*.json"))
 
@@ -92,7 +92,7 @@ def _one_click(tmp_path, monkeypatch):
         assert ui_loadable.duplicate_label(
             r.panel, imgui.get_time() + ui_loadable.SAVED_S) == "duplicate"
         # loads back equal: move away, load it, every saved value as it was
-        r.reg["view.bright"].set(0.9)
+        r.reg["shape.1.bright"].set(0.9)
         lib.load(LOADABLE, f"{FOLDER}/moo 2")
         assert _values(r.reg) == want
 
@@ -191,7 +191,7 @@ def _typed_name(tmp_path, monkeypatch):
         assert _naming(r) == ui_loadable.NAMING
         assert lib.install.next_save_name() == f"{FOLDER}/moo 2"
         assert ui_loadable._state(r.panel)["buf"] == "moo 2"     # one press's name, to type over
-        r.reg["view.bright"].set(0.41)
+        r.reg["shape.1.bright"].set(0.41)
         want = _values(r.reg)
         d.run(d.type("closing look"), d.key(imgui.Key.enter), d.wait(2))
         assert _naming(r) is None
@@ -200,7 +200,7 @@ def _typed_name(tmp_path, monkeypatch):
             == lib.home / "loadable" / FOLDER
         assert f"{FOLDER}/closing look" in lib.install.bank               # it took a pad
         assert ui_loadable.duplicate_label(r.panel) == "saved closing look"
-        r.reg["view.bright"].set(0.9)
+        r.reg["shape.1.bright"].set(0.9)
         lib.load(LOADABLE, f"{FOLDER}/closing look")
         assert _values(r.reg) == want
 
@@ -264,7 +264,7 @@ def _location_replaces(tmp_path, monkeypatch):
         lib.loaded_patch.save_as("other")           # the one loaded is not "moo"
         moo = lib.path_of(LOADABLE, "moo")
         was = moo.read_text()
-        r.reg["view.bright"].set(0.37)              # something to write over it
+        r.reg["shape.1.bright"].set(0.37)              # something to write over it
         assert ui_browse.save_at(r.panel, moo) == "moo"
         assert moo.read_text() != was
         assert any(item.name == "moo" for item in lib.trash())
@@ -291,7 +291,7 @@ def _location_replaces_the_file_picked(tmp_path, monkeypatch):
         assert lib.name_at(bystander) == "last-one"
         safe = bystander.read_text()
 
-        r.reg["view.bright"].set(0.37)
+        r.reg["shape.1.bright"].set(0.37)
         assert ui_browse.save_at(r.panel, picked) == "Last One"
 
         assert bystander.read_text() == safe        # not the file the dialog asked about
@@ -315,7 +315,7 @@ def _location_replaces_a_link_not_its_target(tmp_path, monkeypatch):
         lib.poll(2e9)
         assert lib.name_at(link) == "b" and lib.name_at(target) == "A"
 
-        r.reg["view.bright"].set(0.37)
+        r.reg["shape.1.bright"].set(0.37)
         assert ui_browse.save_at(r.panel, link) == "b"
         assert not link.is_symlink()                # written as a patch of its own
         assert lib.name_at(target) == "A"           # the target is untouched
@@ -403,7 +403,7 @@ def _a_row_on_the_chord_wins(tmp_path, monkeypatch):
     from hyperspace import routing, ui_browse
 
     def rows(*sources):
-        return [routing.Binding(f"key:{s}", "view.points", "toggle") for s in sources]
+        return [routing.Binding(f"key:{s}", "shape.1.points", "toggle") for s in sources]
 
     fires = ui_browse.routing.keys_fire
     cmd, ctrl, bare = frozenset({"SUPER"}), frozenset({"CONTROL"}), frozenset()
@@ -412,7 +412,7 @@ def _a_row_on_the_chord_wins(tmp_path, monkeypatch):
     assert all(fires(rows("O"), "O", held) for held in (cmd, ctrl, bare))
     assert not any(fires(rows("SHIFT+SUPER+O"), "O", held) for held in (cmd, ctrl))
     assert not fires(rows("SUPER+Z"), "O", cmd)                  # another key's row
-    off = [routing.Binding("key:O", "view.points", "toggle", enabled=False)]
+    off = [routing.Binding("key:O", "shape.1.points", "toggle", enabled=False)]
     assert not any(fires(off, "O", held) for held in (cmd, ctrl))   # a row that acts on nothing
 
 
@@ -438,7 +438,7 @@ def _a_learned_chord_stands_the_picker_down(tmp_path, monkeypatch):
         mac = imgui.get_io().config_mac_osx_behaviors
         learned, other = ("SUPER", imgui.Key.mod_ctrl) if mac else ("CONTROL",
                                                                     imgui.Key.mod_super)
-        r.router.table.add(routing.Binding(f"key:{learned}+O", "view.points", "toggle"))
+        r.router.table.add(routing.Binding(f"key:{learned}+O", "shape.1.points", "toggle"))
         d = _graph(r, monkeypatch)
 
         d.run(d.wait(2), d.key(imgui.Key.o, d.ctrl), d.wait(2))
@@ -472,7 +472,7 @@ def _save_writes_over_the_loaded_patch(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        r.reg["view.bright"].set(0.37)
+        r.reg["shape.1.bright"].set(0.37)
         want = _values(r.reg)
         files = set((lib.home / "loadable").rglob("*.json"))
 
@@ -481,7 +481,7 @@ def _save_writes_over_the_loaded_patch(tmp_path, monkeypatch):
 
         assert set((lib.home / "loadable").rglob("*.json")) == files
         assert lib.current(LOADABLE) == f"{FOLDER}/moo"
-        r.reg["view.bright"].set(0.9)
+        r.reg["shape.1.bright"].set(0.9)
         lib.load(LOADABLE, f"{FOLDER}/moo")
         assert _values(r.reg) == want
 
@@ -531,7 +531,7 @@ def _edited_dot_on_the_arrow(tmp_path, monkeypatch):
         rects = ui_loadable._state(r.panel)["rects"]
         assert ui_loadable.MORE_DOT not in rects          # saved: nothing to say
 
-        r.reg["view.bright"].set(0.37)
+        r.reg["shape.1.bright"].set(0.37)
         d.run(d.wait(int(ui_loadable.LIST_POLL * 60) + 4))   # the dot is on the poll cadence
 
         dot = rects[ui_loadable.MORE_DOT]
@@ -592,7 +592,7 @@ def _a_narrow_row_squeezes_the_fader(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         register_xfade(r.reg, Mix())
         r.panel.meta = _stand_in_meta(r)
-        wide, tight = 1200.0, ui.PANEL_W - 2 * ui.PANEL_EDGE
+        wide, tight = 1200.0, float(ui.PANEL_W)
         seen, real = {}, ui_graph._fader_w
 
         def spy(panel, meta, width):          # the widths, measured inside a frame

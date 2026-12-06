@@ -286,10 +286,11 @@ def test_midi_off_on_this_mac_means_no_port_look(tmp_path):
     root, one = tmp_path / "Drive", tmp_path / "one"
     for d in (root, one):
         d.mkdir()
-    store = DeviceList.open(toml(one, f'[library]\npath = "{root}"\n[midi]\nenabled = false\n'), one)
+    off = '[[devices]]\nrole = "apc40"\nkind = "midi"\nenabled = false\n'
+    store = DeviceList.open(toml(one, f'[library]\npath = "{root}"\n{off}'), one)
     assert store.no_midi_look
     lst = LISTED.format(root=root)
     assert not DeviceList.open(toml(one, lst), one).no_midi_look
-    # a list with no MIDI folds [midi] off; that isn't this Mac saying so
+    # a list with no MIDI entry: that isn't this Mac saying it has none
     store = DeviceList.open(toml(one, f'[library]\npath = "{root}"\n[[devices]]\nrole = "pad"\nkind = "gamepad"\n'), one)
     assert not store.no_midi_look

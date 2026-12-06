@@ -7,14 +7,25 @@ from __future__ import annotations
 import ast
 import math
 from pathlib import Path
+from types import SimpleNamespace
 
+import frame_runs
 import numpy as np
 import pytest
+from support.faces_view import copies_of, faces_view, pattern_state
 from support.outputs import with_echoes
+from support.turns import turned
 
 from hyperspace import field as F
-from hyperspace.view import INST_PERIOD, MEDIA_PERIOD, CloudState, ViewState
-from tools.migration.graphmigrate import wired_wiring
+from hyperspace.view import (
+    INST_PERIOD,
+    MEDIA_PERIOD,
+    SHAPE,
+    InstancesState,
+    ShapeState,
+    ViewState,
+    shape_of,
+)
 
 from . import _7 as H
 
@@ -22,18 +33,27 @@ ASPECTS = ((1600, 900), (1000, 1000), (900, 1600), (1200, 900))
 LATTICES = sorted(F.LAYOUTS_3D)
 PKG = Path(__file__).resolve().parents[2] / "hyperspace"
 DT = 1 / 60
-RATES = ("inst_rate", "media_rate")
+RATES = ("rate", "media_rate")
 # a string that reaches a rate: the attribute's name (getattr, vars) or
 # its param id (reg[...]) — exactly; a uniform or a message that merely
 # contains one is not a read
-RATE_NAMES = {*RATES, *(f"view.{r}" for r in RATES)}
+RATE_NAMES = {*RATES, "instances.1.rate", "pattern.1.media_rate"}
+PLACEMENT = ("zoom", "pan", "orientation")
 
 
 def _view(n, layout=0, **kw) -> ViewState:
-    s = ViewState(instances=n, inst_layout=layout)
-    for k, v in kw.items():
-        setattr(s, k, v)
+    """`n` copies in `layout` (the instancing node's state, `copies_of`),
+    `kw` its fields or, for the placement (`zoom`, `pan`, a turn as `yaw`
+    and `pitch`: `turned`), the shape's."""
+    s = faces_view(count=n, layout=layout)
+    for k, v in turned(kw).items():
+        setattr(shape_of(s) if k in PLACEMENT else copies_of(s), k, v)
     return s
+
+
+def _field(s, w, h, **kw):
+    """`field.field` of a deck's copies (`copies_of`) about its shape's placement."""
+    return F.field(copies_of(s), w, h, shape_of(s), **kw)
 
 
 def _nearest(p):
@@ -58,7 +78,7 @@ def _run(s: ViewState, frames: int) -> list[tuple[float, float]]:
     out = []
     for _ in range(frames):
         s.integrate(DT)
-        out.append((s.inst_phase, s.media_phase))
+        out.append((copies_of(s).phase, pattern_state(s).media_phase))
     return out
 
 
@@ -70,7 +90,7 @@ def _max_step(a: np.ndarray, b: np.ndarray) -> float:
 def _rate_reads(name: str) -> list[int]:
     """Lines in `name` that reach a rate: an attribute `.inst_rate` /
     `.media_rate`, or a string naming one — `getattr(s, "media_rate")`,
-    `vars(s)["inst_rate"]`, the param ids `reg["view.inst_rate"]`. A
+    `vars(s)["inst_rate"]`, the param ids `reg["instances.1.rate"]`. A
     docstring (a string standing alone as a statement) is prose, not a read."""
     tree = ast.parse((PKG / name).read_text())
     prose = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr)}
@@ -110,13 +130,15 @@ def test_a_brick_takes_the_screens_shape_about_the_centre():
     assert all(len(np.unique(np.round(cube[:, k], 6))) == 16 for k in range(3))
 
 
-def test_a_clouds_copies_integrate_their_rate_as_the_shapes():
-    s = ViewState()
-    s.clouds["cloud"] = CloudState(inst_rate=2.0)
+def test_every_instancing_nodes_motion_integrates_its_own_rate():
+    s = faces_view(rate=1.0)
+    s.nodes["instances.2"] = InstancesState(rate=2.0)
     s.integrate(0.5)
-    assert s.clouds["cloud"].inst_phase == pytest.approx(1.0)
+    assert s.nodes["instances.2"].phase == pytest.approx(1.0)
+    assert copies_of(s).phase == pytest.approx(0.5)
     s.seed_phases(3.0)
-    assert s.clouds["cloud"].inst_phase == pytest.approx(6.0)
+    assert s.nodes["instances.2"].phase == pytest.approx(6.0)
+    assert copies_of(s).phase == pytest.approx(3.0)
 
 
 @pytest.mark.parametrize("layout", LATTICES, ids=[F.NAMES[k] for k in LATTICES])
@@ -125,22 +147,22 @@ def test_a_lattice_is_drawn_far_to_near_through_its_perspective(layout):
     nearer ones larger and brighter; Field depth 0 is one size for all;
     the camera turns the field."""
     s = _view(200, layout, yaw=0.5, pitch=0.3)
-    rows = F.field(s, 1600, 900)
+    rows = _field(s, 1600, 900)
     k, a = rows[:, 2].astype(np.float64), rows[:, 3].astype(np.float64)
     assert len(rows) == 200
     assert (np.diff(k) >= -1e-5).all()              # far (small) to near (large)
     assert (np.diff(a) >= -1e-5).all() and a.max() == pytest.approx(1.0)
     assert a.min() == pytest.approx(0.25, abs=1e-6)
-    flat = F.field(_view(200, layout, yaw=0.5, pitch=0.3, inst_persp=0.0), 1600, 900)
+    flat = _field(_view(200, layout, yaw=0.5, pitch=0.3, perspective=0.0), 1600, 900)
     assert np.allclose(flat[:, 2], 1.0)
-    turned = F.field(_view(200, layout, yaw=1.2, pitch=0.3), 1600, 900)
+    turned = _field(_view(200, layout, yaw=1.2, pitch=0.3), 1600, 900)
     assert not np.allclose(np.sort(turned[:, 0]), np.sort(rows[:, 0]))
     # every motion moves it, and the eye stays put
     for motion in (1, 2, 3):
-        m = F.field(_view(200, layout, inst_motion=motion, inst_amp=0.5, inst_phase=1.0),
+        m = _field(_view(200, layout, motion=motion, amplitude=0.5, phase=1.0),
                     1600, 900)
         assert np.isfinite(m).all() and not np.allclose(np.sort(m[:, 0]), np.sort(
-            F.field(_view(200, layout), 1600, 900)[:, 0]))
+            _field(_view(200, layout), 1600, 900)[:, 0]))
 
 
 @pytest.mark.parametrize("motion", (1, 2, 3))
@@ -149,37 +171,37 @@ def test_a_rate_step_changes_the_slope_never_the_position(motion):
     seconds in at rate 1, the field's rate nudged to 1.5 in one frame: the
     copies move no further across the step than one frame's motion at the
     new rate."""
-    s = ViewState(inst_rate=1.0, media_rate=1.0)
+    s = faces_view(rate=1.0, media_rate=1.0)
     _run(s, 60)
-    assert s.inst_phase == pytest.approx(1.0) and s.media_phase == pytest.approx(1.0)
-    before = (s.inst_phase, s.media_phase)
-    s.inst_rate, s.media_rate = 6.0, 0.0           # a knob step on each
-    assert (s.inst_phase, s.media_phase) == before  # the step alone moves nothing
+    assert copies_of(s).phase == pytest.approx(1.0) and pattern_state(s).media_phase == pytest.approx(1.0)
+    before = (copies_of(s).phase, pattern_state(s).media_phase)
+    copies_of(s).rate, pattern_state(s).media_rate = 6.0, 0.0           # a knob step on each
+    assert (copies_of(s).phase, pattern_state(s).media_phase) == before  # the step alone moves nothing
     s.integrate(DT)
-    assert s.inst_phase - before[0] == pytest.approx(6.0 * DT)   # the new slope
-    assert s.media_phase == pytest.approx(before[1])               # rate 0: it stands
+    assert copies_of(s).phase - before[0] == pytest.approx(6.0 * DT)   # the new slope
+    assert pattern_state(s).media_phase == pytest.approx(before[1])               # rate 0: it stands
     _run(s, 59)
-    assert s.inst_phase == pytest.approx(1.0 + 6.0)
+    assert copies_of(s).phase == pytest.approx(1.0 + 6.0)
 
-    s = ViewState(instances=19, inst_layout=0, inst_motion=motion, inst_amp=0.5,
-                  inst_rate=1.0)
+    s = faces_view(count=19, layout=0, motion=motion, amplitude=0.5,
+                  rate=1.0)
     _run(s, 600)
     w, h = 1600, 900
-    before = F.field(s, w, h)
-    s.inst_rate = 1.5
+    before = _field(s, w, h)
+    copies_of(s).rate = 1.5
     s.integrate(DT)
-    across = _max_step(before, F.field(s, w, h))
+    across = _max_step(before, _field(s, w, h))
     # one frame's motion at the new rate, measured after the step
     steps = []
     for _ in range(30):
-        a = F.field(s, w, h)
+        a = _field(s, w, h)
         s.integrate(DT)
-        steps.append(_max_step(a, F.field(s, w, h)))
+        steps.append(_max_step(a, _field(s, w, h)))
     assert across <= max(steps) * 1.05 + 1e-3, (across, max(steps))
     # and the harness can see a jump: t × rate would have moved them
     t = 600 * DT
-    old = F.field(ViewState(instances=19, inst_layout=0, inst_motion=motion, inst_amp=0.5,
-                            inst_phase=(t + DT) * 1.5), w, h)
+    old = _field(faces_view(count=19, layout=0, motion=motion, amplitude=0.5,
+                            phase=(t + DT) * 1.5), w, h)
     assert _max_step(before, old) > 3 * max(steps)
 
 
@@ -210,9 +232,9 @@ def test_any_count_layout_and_motion_gives_finite_copies_and_draws(request):
         for fit in (False, True):
             for motion in (0, 1, 2, 3):
                 for n in (0, 1, 2, 5, 64, 4096):
-                    s = _view(n, layout, inst_fit=fit, inst_motion=motion, inst_amp=1.0,
-                              inst_spacing=0.5, inst_persp=1.0, zoom=3.0, inst_phase=2.0)
-                    rows = F.field(s, 640, 400)
+                    s = _view(n, layout, fit=fit, motion=motion, amplitude=1.0,
+                              spacing=0.5, perspective=1.0, zoom=3.0, phase=2.0)
+                    rows = _field(s, 640, 400)
                     assert rows.dtype == np.float32 and rows.shape[1] == 4
                     assert len(rows) == n and np.isfinite(rows).all(), (layout, fit, motion, n)
                     assert (rows[:, 2] > 0).all() and (rows[:, 3] > 0).all()
@@ -220,12 +242,12 @@ def test_any_count_layout_and_motion_gives_finite_copies_and_draws(request):
 
     ctx = request.getfixturevalue("ctx")    # the rows above need no GL
     r = Renderer(ctx)
-    s = H._layout_view(0, inst_amp=1.0, inst_rate=6.0, faces=False, pattern=0)
+    s = H._layout_view(0, amplitude=1.0, rate=6.0, faces=False, mode=0)
     for layout in (0, 1, 2):
         for motion in (0, 1, 2, 3):
-            s.inst_layout, s.inst_motion = layout, motion
+            copies_of(s).layout, copies_of(s).motion = layout, motion
             for n in range(101):
-                s.instances = n
+                copies_of(s).count = n
                 _, offs = H._scene(ctx, r, s, t=1.3 + n / 30)
                 assert all(np.isfinite(o).all() and len(o) == max(n, 1) for o in offs), (
                     layout, motion, n)
@@ -241,7 +263,7 @@ def test_every_lattice_draws(ctx, layout):
     r = Renderer(ctx)
     a, _ = H._scene(ctx, r, H._layout_view(60, layout, 0, zoom=0.25))
     b, _ = H._scene(ctx, r, H._layout_view(60, layout, 0, zoom=0.25, yaw=1.0))
-    c, _ = H._scene(ctx, r, H._layout_view(60, layout, 0, inst_fit=True))
+    c, _ = H._scene(ctx, r, H._layout_view(60, layout, 0, fit=True))
     for img in (a, b, c):
         assert img[..., :3].max() > 20
     assert not np.array_equal(a, b)
@@ -322,10 +344,11 @@ def test_every_motion_moves_every_layout(ctx):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    # the offsets are the field's, in px on screen (field.CELL of the
-    # shorter side a cell, × the zoom); the renderer takes them to the
-    # world through the default eye (render.CELL shape radii a cell)
-    cell = F.CELL * min(H.LW, H.LH) * 0.3
+    # the offsets are the field's in the shape's own frame, in px (field.CELL
+    # of the shorter side a cell, at scale 1); the renderer takes them to the
+    # world through the default eye (render.CELL shape radii a cell) and the
+    # shape's pose
+    cell = F.CELL * min(H.LW, H.LH)
     for layout in (0, 1, 2):
         for n in (7, 12):
             still, (o_still, *_) = H._scene(ctx, r, H._layout_view(n, layout, 0))
@@ -351,18 +374,18 @@ def test_fit_off_is_the_field_as_it_was():
     apart, one scale, full alpha — copies past the edge are the camera's."""
     for layout in (F.LAYOUT_GRID, F.LAYOUT_HEX, F.LAYOUT_RING):
         s = _view(30, layout, zoom=0.5, pan=[12.0, -7.0])
-        rows = F.field(s, 800, 600)
+        rows = _field(s, 800, 600)
         gx, gy = F.inst_positions(30, layout)
         cell = F.CELL * 600 * 0.5
         assert np.allclose(rows[:, 0], 400 + 12 + gx * cell, atol=1e-3)
         assert np.allclose(rows[:, 1], 300 - 7 + gy * cell, atol=1e-3)
         assert np.allclose(rows[:, 2], 0.5) and np.allclose(rows[:, 3], 1.0)
     s = _view(1, zoom=2.5, pan=[5.0, 6.0])
-    assert np.array_equal(F.field(s, 800, 600), [[405.0, 306.0, 2.5, 1.0]])
-    assert F.field(_view(0), 800, 600).shape == (0, 4)
-    s = _view(30, inst_spacing=2.0)
-    wide = F.field(s, 800, 600)
-    assert np.allclose(wide[:, :2] - [400, 300], 2 * (F.field(_view(30), 800, 600)[:, :2]
+    assert np.array_equal(_field(s, 800, 600), [[405.0, 306.0, 2.5, 1.0]])
+    assert _field(_view(0), 800, 600).shape == (0, 4)
+    s = _view(30, spacing=2.0)
+    wide = _field(s, 800, 600)
+    assert np.allclose(wide[:, :2] - [400, 300], 2 * (_field(_view(30), 800, 600)[:, :2]
                                                      - [400, 300]), atol=1e-3)
 
 
@@ -379,14 +402,14 @@ def test_fit_puts_every_copy_whole_on_the_screen(request, layout):
         radius = F.SHAPE_EXTENT / 2 * F.CELL * min(w, h) + F.PAD_PX
         for n in (1, 2, 3, 7, 12, 50, 333):
             for yaw, pitch in ((0.0, 0.0), (0.7, -0.4)):
-                s = _view(n, layout, inst_fit=True, yaw=yaw, pitch=pitch)
-                rows = F.field(s, w, h)
+                s = _view(n, layout, fit=True, yaw=yaw, pitch=pitch)
+                rows = _field(s, w, h)
                 assert len(rows) == n
                 assert _inside(rows, w, h, radius).all(), (n, w, h, yaw)
     # and the camera's zoom out and pan cannot push it off
-    s = _view(40, layout, inst_fit=True, zoom=0.2, pan=[300.0, -200.0])
+    s = _view(40, layout, fit=True, zoom=0.2, pan=[300.0, -200.0])
     radius = F.SHAPE_EXTENT / 2 * F.CELL * 900
-    assert _inside(F.field(s, 1600, 900), 1600, 900, radius).all()
+    assert _inside(_field(s, 1600, 900), 1600, 900, radius).all()
 
     ctx = request.getfixturevalue("ctx")    # the rows above need no GL
     r = Renderer(ctx)
@@ -397,10 +420,10 @@ def test_fit_puts_every_copy_whole_on_the_screen(request, layout):
             fbo.use()
             ctx.viewport = (0, 0, w, h)
             try:
-                r.draw_scene(s, w, h, t_now=2.0)
+                r.draw_shape(s, w, h, t_now=2.0, copies=copies_of(s))
                 off = np.frombuffer(fbo.read(components=4), dtype=np.uint8).reshape(h, w, 4)
-                s.inst_fit = True
-                r.draw_scene(s, w, h, t_now=2.0)
+                copies_of(s).fit = True
+                r.draw_shape(s, w, h, t_now=2.0, copies=copies_of(s))
                 on = np.frombuffer(fbo.read(components=4), dtype=np.uint8).reshape(h, w, 4)
             finally:
                 fbo.release()
@@ -443,7 +466,8 @@ def test_grid_layout_is_the_frame_it_was(ctx, monkeypatch):
 def test_instances_grid(ctx):
     from hyperspace.render import render_offscreen
 
-    s = ViewState(shape=0, ang=list(H.VIEW["ang"]), instances=9, zoom=0.25)
+    s = faces_view(count=9, nodes={SHAPE: ShapeState.at(form=0, ang=list(H.VIEW["ang"]),
+                                                           zoom=0.25)})
     img = render_offscreen(s, 800, 600, ctx=ctx)
     assert ctx.error == "GL_NO_ERROR"
     assert img.max() > 0
@@ -471,7 +495,7 @@ def test_one_copy_is_the_frame_it_was(ctx):
     assert not np.array_equal(frames(0), want)
     r = Renderer(ctx)
     H._inst_frames(ctx, r, [1])
-    assert r._copies == 1
+    assert r.scene_pass_of("scene").copies == 1
 
 
 @pytest.mark.parametrize("t", (0.0, 2.0, 37.5))
@@ -479,41 +503,66 @@ def test_seeding_then_integrating_is_rate_times_t(t):
     """`seed_phases(t)` (a pinned clock's start: the golden harness, the
     shot tools) then k frames of `integrate` read (t + k·dt) · rate,
     wrapped."""
-    s = ViewState(inst_rate=1.4, media_rate=0.7)
+    s = faces_view(rate=1.4, media_rate=0.7)
     s.seed_phases(t)
     _run(s, 30)
     end = t + 30 * DT
-    assert s.inst_phase == pytest.approx((end * 1.4) % INST_PERIOD, abs=1e-9)
-    assert s.media_phase == pytest.approx((end * 0.7) % MEDIA_PERIOD, abs=1e-9)
+    assert copies_of(s).phase == pytest.approx((end * 1.4) % INST_PERIOD, abs=1e-9)
+    assert pattern_state(s).media_phase == pytest.approx((end * 0.7) % MEDIA_PERIOD, abs=1e-9)
 
 
-def test_takes_offset_is_the_scene_passs_rule():
-    assert F.takes_offset(ViewState(instances=1))
-    assert F.takes_offset(ViewState(instances=7, inst_layout=0))
-    assert not F.takes_offset(ViewState(instances=1, inst_fit=True))
-    lattice = next(i for i in range(len(F.NAMES)) if F.is_3d(i))
-    assert not F.takes_offset(ViewState(instances=7, inst_layout=lattice))
+def test_the_pose_places_every_layout_one_way():
+    """Every layout, fitted or not, is handed to the pass in the shape's own
+    frame: its pose's scale and position (`geometry.posed_model`) take
+    those rows to where the field lays the copies about the shape — one way
+    for every layout, so whatever the pose carries (the grip's offset with
+    it) moves the whole field."""
+    from hyperspace.geometry import posed_model
+    from hyperspace.render import SCALE, Renderer, _PanPx
+
+    r = SimpleNamespace()
+    r._field = lambda *a: Renderer._field(r, *a)
+    w, h = 800, 600
+    ppu = SCALE * min(w, h)
+    vp = np.eye(4)
+    for layout in range(9):
+        for fit in (False, True):
+            s = _view(12, layout, fit=fit, zoom=0.7, pan=[0.3, -0.2], yaw=0.4, pitch=0.2)
+            sh, c = shape_of(s), copies_of(s)
+            m = posed_model(sh.pose)
+            rows = Renderer._copies_of(r, c, w, h, np.zeros((0, 3)), vp, 1.0, m, sh)
+            world = np.c_[rows[:, :2], np.zeros(len(rows)), np.ones(len(rows))] @ m.T
+            want = F.field(c, w, h, _PanPx(sh, ppu))     # (its position in px)
+            assert len(rows) == len(want) == 12, (layout, fit)
+            assert np.allclose(world[:, 0], (want[:, 0] - w / 2) / ppu, atol=1e-4), (layout, fit)
+            assert np.allclose(world[:, 1], -(want[:, 1] - h / 2) / ppu, atol=1e-4), (layout, fit)
+            assert np.allclose(rows[:, 2] * sh.zoom, want[:, 2], atol=1e-4), (layout, fit)
+    # one copy, fit off, is the shape itself: at its own origin, scale 1
+    one = _view(1)
+    rows = Renderer._copies_of(r, copies_of(one), w, h, np.zeros((0, 3)), vp, 1.0,
+                               posed_model(), shape_of(one))
+    assert np.array_equal(rows, [[0.0, 0.0, 1.0, 1.0]])
 
 
 def test_the_cull_drops_only_copies_wholly_off_screen():
     s = _view(4096, F.LAYOUT_GRID)                  # 64 × 64 cells about a 1.4-cell screen
     w, h = 800, 600
     radius = 0.5 * F.CELL * 600
-    every = F.field(s, w, h)
-    kept = F.field(s, w, h, radius_px=radius)
+    every = _field(s, w, h)
+    kept = _field(s, w, h, radius_px=radius)
     assert len(every) == 4096 and 0 < len(kept) < 40
     assert not _outside(kept, w, h, radius).any()
     dropped = every[~np.isin(every[:, 0] + 1j * every[:, 1], kept[:, 0] + 1j * kept[:, 1])]
     assert _outside(dropped, w, h, radius).all()
     # a field of thousands at zoom 1 costs what it shows
     for layout in range(9):
-        rows = F.field(_view(4096, layout), w, h, radius_px=radius)
+        rows = _field(_view(4096, layout), w, h, radius_px=radius)
         assert len(rows) < 400, F.NAMES[layout]
 
 
 @pytest.mark.parametrize("name", ("render.py", "field.py"))
 def test_the_draw_reads_the_phase_never_the_rate(name):
-    """No `t * s.media_rate` / `t * s.inst_rate`: the draw reads no rate at
+    """No `t * media_rate` / `t * copies.rate`: the draw reads no rate at
     all — the host integrated it into the phase."""
     assert _rate_reads(name) == [], f"{name} reads a rate (lines {_rate_reads(name)})"
 
@@ -528,7 +577,7 @@ def test_the_face_picture_follows_instances_and_zero(ctx):
 
     FW, FH = H.FW, H.FH
     card = H._card()
-    field = {"instances": 9, "zoom": 0.42}
+    field = {"count": 9, "zoom": 0.42}
     base_r = H._carded(Renderer(ctx), card)
     base = H._fdraw(ctx, base_r, H._face_view(**field))
     inside = H._cover(ctx, base_r)
@@ -544,8 +593,8 @@ def test_the_face_picture_follows_instances_and_zero(ctx):
         changed = np.abs(got[patch] - base[patch])[:, :3].sum(axis=1) > 0
         assert changed.mean() > 0.5, f"copy {k} does not show the picture"
 
-    r = H._carded(Renderer(ctx, fx=H._shown(SCREEN)), card)
-    hue = H._hue(H._fdraw(ctx, r, H._face_view(card, **field)))
+    r = H._carded(Renderer(ctx, fx=H._shown()), card)
+    hue = H._hue(H._fdraw(ctx, r, H._face_view(card, face_map=SCREEN, **field)))
     clear = H._cover(ctx, r) & (np.abs(xx - FW / 2) > 6) & (np.abs(yy - FH / 2) > 6)
     for name, where in (("r", (xx < FW / 2) & (yy < FH / 2)), ("g", (xx > FW / 2) & (yy < FH / 2)),
                         ("b", (xx < FW / 2) & (yy > FH / 2)), ("y", (xx > FW / 2) & (yy > FH / 2))):
@@ -554,17 +603,17 @@ def test_the_face_picture_follows_instances_and_zero(ctx):
     r = H._carded(Renderer(ctx, fx=H._aimed("plasma")), card)
     calls = []
     H._count_pictures(r, calls)
-    zero = H._fdraw(ctx, r, H._face_view(instances=0), frames=2)
+    zero = H._fdraw(ctx, r, H._face_view(count=0), frames=2)
     assert calls == [] and H._unused(r) and not zero[..., :3].any()
-    one = H._fdraw(ctx, r, H._face_view(instances=1))
+    one = H._fdraw(ctx, r, H._face_view(count=1))
     assert len(calls) == 1 and one[..., :3].any()
 
 
 def test_the_phases_run_while_the_turn_is_paused():
-    """`playing` pauses the turn; the field and the path still run."""
-    s = ViewState(playing=False)
+    """`playing` pauses the turn; the copies' motion and the path still run."""
+    s = faces_view(rate=1.0, nodes={SHAPE: ShapeState(playing=False)})
     _run(s, 30)
-    assert s.inst_phase == pytest.approx(0.5) and s.media_phase == pytest.approx(0.5)
+    assert copies_of(s).phase == pytest.approx(0.5) and pattern_state(s).media_phase == pytest.approx(0.5)
 
 
 @pytest.mark.parametrize("motion", (1, 2, 3))
@@ -579,15 +628,15 @@ def test_the_wrap_is_a_whole_period_and_moves_no_copy(motion, layout):
     for k in (1.0, 0.7, 0.9):
         assert math.isclose(math.sin(k * INST_PERIOD), 0.0, abs_tol=1e-12)
         assert math.isclose(math.cos(k * INST_PERIOD), 1.0, abs_tol=1e-12)
-    s = ViewState(inst_rate=6.0, media_rate=6.0)
+    s = faces_view(rate=6.0, media_rate=6.0)
     for _ in range(60 * 20):                        # 20 s at the top of the knob
         s.integrate(DT)
-        assert 0.0 <= s.inst_phase < INST_PERIOD and 0.0 <= s.media_phase < MEDIA_PERIOD
-    assert s.inst_phase == pytest.approx((6.0 * 20) % INST_PERIOD, abs=1e-9)
+        assert 0.0 <= copies_of(s).phase < INST_PERIOD and 0.0 <= pattern_state(s).media_phase < MEDIA_PERIOD
+    assert copies_of(s).phase == pytest.approx((6.0 * 20) % INST_PERIOD, abs=1e-9)
 
     def at(ph):
-        return F.field(ViewState(instances=19, inst_layout=layout, inst_motion=motion,
-                                 inst_amp=0.5, inst_phase=ph), 1600, 900)
+        return _field(faces_view(count=19, layout=layout, motion=motion,
+                                 amplitude=0.5, phase=ph), 1600, 900)
     for ph in (0.3, 2.0):
         assert np.allclose(at(ph), at(ph + INST_PERIOD), atol=1e-2)
 
@@ -600,7 +649,7 @@ def test_thousands_of_copies_draw_from_one_vec4_each(ctx):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    s = H._layout_view(4096, 0, 0, shape=15, zoom=0.02)
+    s = H._layout_view(4096, 0, 0, form=15, zoom=0.02)
     img, offs = H._scene(ctx, r, s)
     assert r._copies == 4096 and offs[0].shape == (4096, 2)
     assert r._ibuf.size == 4096 * 4 * 4
@@ -612,7 +661,7 @@ def test_thousands_of_copies_draw_from_one_vec4_each(ctx):
 
 @pytest.mark.slow
 def test_zero_and_one_copies_draw_the_same_and_zero_only_the_ground(ctx):
-    """`draw_scene` enters a layout only above one copy: 0 draws only the
+    """`draw_shape` enters a layout only above one copy: 0 draws only the
     ground and 1 one copy at the centre, the same bits in every layout, with
     or without a motion. With points, lines and faces all on and the count at
     0, every pixel is the ground and no face vertex is left for the cover
@@ -636,9 +685,10 @@ def test_zero_and_one_copies_draw_the_same_and_zero_only_the_ground(ctx):
 
     r = Renderer(ctx)
     one = H._inst_frames(ctx, r, [1])
-    assert one[..., :3].max() > 100 and r._face_verts > 0        # the scene is there at 1
+    # the scene is there at 1
+    assert one[..., :3].max() > 100 and r.scene_pass_of("scene").face_verts > 0
     zero = H._inst_frames(ctx, r, [0])
-    assert r._face_verts == 0
+    assert r.scene_pass_of("scene").face_verts == 0
     assert not zero[..., :3].any() and (zero[..., 3] == 255).all()   # opaque black: the ground
     # a see-through ground stays the ground too (overlay)
     r.bg_alpha = 0.0
@@ -657,26 +707,24 @@ def test_zero_instances_still_runs_the_history_and_the_effects(ctx):
     frames fade over the empty scene); the ghost hands and the dim run; every frame ends on its
     target."""
     from hyperspace.fx import FxState
-    from hyperspace.graph import Wiring
     from hyperspace.render import Renderer
-    from tools.migration.graphmigrate import wiring_of
 
     # a generator on an empty scene: the frame is not black
     fx = FxState()
-    fx.values["plasma"]["on"] = True
+    fx.values["plasma.1"]["on"] = True
     r = Renderer(ctx, fx=fx)
-    r.wiring = wired_wiring(wiring_of(fx))  # its run, as a load lands it
+    r.wiring = frame_runs.of_fx(fx)  # its run, as a load lands it
     plasma = H._inst_frames(ctx, r, [0, 0])
-    assert r.stats["fx_on"] and r._face_verts == 0
+    assert r.stats["fx_on"] and r.scene_pass_of("scene").face_verts == 0
     assert plasma[..., :3].mean() > 5 and (plasma[..., :3].max(axis=2) > 20).mean() > 0.5
 
     # the echoes (a tracer)
     r = Renderer(ctx)
-    with_echoes(r, Wiring())
-    r.fx.state.values["trail"]["level"] = 0.8
+    with_echoes(r, frame_runs.section())
+    r.fx.state.values["trail.1"]["level"] = 0.8
     H._inst_frames(ctx, r, [1, 1, 1], spin=0.2)                    # fill the history
     trail = [H._inst_frames(ctx, r, [0], t0=2.1 + k / 30)[..., :3] for k in range(3)]
-    assert r._face_verts == 0
+    assert r.scene_pass_of("scene").face_verts == 0
     assert trail[0].max() > 20, "the echoes of the drawn frames show over the empty scene"
     assert trail[0].sum() > trail[2].sum()                       # and fade
     gone = H._inst_frames(ctx, r, [0] * 12, t0=3.0)
@@ -700,20 +748,20 @@ def test_zooming_a_fitted_grid_snaps_to_whole_cells():
     for layout in (F.LAYOUT_GRID, F.LAYOUT_HEX):
         for zoom in (1.0, 1.3, 2.0, 3.7, 8.0, 40.0):
             for pan in ([0.0, 0.0], [130.0, -45.0], [-1e5, 1e5]):
-                s = _view(240, layout, inst_fit=True, zoom=zoom, pan=pan)
-                rows = F.field(s, w, h)
+                s = _view(240, layout, fit=True, zoom=zoom, pan=pan)
+                rows = _field(s, w, h)
                 ins, outs = _inside(rows, w, h, radius), _outside(rows, w, h, radius)
                 if layout == F.LAYOUT_GRID:
                     assert (ins | outs).all(), (zoom, pan)
                 assert ins.sum() >= 1
     # the grid at zoom 1: columns × rows of even cells, the screen's edges
     # half a cell from the outer copies
-    s = _view(12, F.LAYOUT_GRID, inst_fit=True)
-    rows = F.field(s, w, h)
+    s = _view(12, F.LAYOUT_GRID, fit=True)
+    rows = _field(s, w, h)
     xs, ys = np.unique(np.round(rows[:, 0], 3)), np.unique(np.round(rows[:, 1], 3))
     assert np.allclose(xs, (np.arange(4) + 0.5) * w / 4) and np.allclose(ys, (np.arange(3) + 0.5) * h / 3)
     # zoom 2 on 8 × 8: 4 × 4 whole cells, centred
-    s = _view(64, F.LAYOUT_GRID, inst_fit=True, zoom=2.0)
-    rows = F.field(s, 1000, 1000)
+    s = _view(64, F.LAYOUT_GRID, fit=True, zoom=2.0)
+    rows = _field(s, 1000, 1000)
     shown = rows[_inside(rows, 1000, 1000, radius)]
     assert len(shown) == 16

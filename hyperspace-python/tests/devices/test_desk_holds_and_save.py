@@ -37,7 +37,7 @@ def test_a_hold_fires_after_hold_s_and_a_tap_fires_nothing(rig):
     # a release while a Learn is armed still ends the press
     t1 = t0 + 20 * H
     at(t1, note(STOP, channel=1))
-    rig.midi.learner.arm("view.bright")
+    rig.midi.learner.arm("shape.1.bright")
     at(t1 + 0.3 * H, note(STOP, 0, channel=1))
     rig.midi.learner.arm(None)
     at(t1 + 3 * H)

@@ -1,22 +1,24 @@
 {
- "schema": "hyperspace.loadable/13",
+ "schema": "hyperspace.loadable/26",
  "name": "kinect-body",
  "note": "A quick test of the body fit. Stand 1.5 to 3 m from the Kinect. Look (switch select) 1 is your cloud cut to the body mask, the polygon your hands and shoulders make: spread your arms and it opens. 2 is the whole cloud, the room with it. 3 is the raw depth. On GRAPH the body mask's quad picks other joints (hands and feet needs your feet in view); grow, feather and invert are its own.",
  "values": {
-  "switch.select": 1,
-  "camera.zoom": 1.1,
-  "cloud.size": 1.5,
-  "cloud.scale": 0.8,
-  "cloud.bright": 0.9,
-  "cloud.colors": false,
-  "bodymask.quad": 2,
-  "bodymask.grow": 12.0,
-  "bodymask.feather": 6.0,
-  "media.a.fit": 0
+  "switch.1.select": 1,
+  "shape.1.scale": 1.1,
+  "cloud.1.size": 1.5,
+  "cloud.1.scale": 0.8,
+  "cloud.1.bright": 0.9,
+  "cloud.1.colors": false,
+  "bodymask.1.quad": 2,
+  "bodymask.1.grow": 12.0,
+  "bodymask.1.feather": 6.0,
+  "channel.a.fit": 0
  },
  "routes": [],
  "macros": {},
- "units": {},
+ "units": {
+  "fx.depth": "taper"
+ },
  "media": {
   "channels": {
    "a": [
@@ -27,6 +29,9 @@
  "graph": {
   "frame": "wired",
   "nodes": [
+   {
+    "kind": "hands"
+   },
    {
     "kind": "cloud",
     "device": "room"
@@ -39,39 +44,46 @@
    },
    {
     "kind": "switch"
+   },
+   {
+    "kind": "camera"
    }
   ],
   "wires": [
    {
-    "from": "cloud",
+    "from": "camera.1",
+    "to": "scene.camera"
+   },
+   {
+    "from": "cloud.1",
     "to": "scene.geometry"
    },
    {
-    "from": "cloud",
-    "to": "bodymask.cloud"
+    "from": "cloud.1",
+    "to": "bodymask.1.cloud"
    },
    {
     "from": "scene",
-    "to": "cut.image"
+    "to": "cut.1.image"
    },
    {
-    "from": "bodymask",
-    "to": "cut.mask"
+    "from": "bodymask.1",
+    "to": "cut.1.mask"
    },
    {
-    "from": "cut",
-    "to": "switch.in1"
+    "from": "cut.1",
+    "to": "switch.1.in1"
    },
    {
     "from": "scene",
-    "to": "switch.in2"
+    "to": "switch.1.in2"
    },
    {
     "from": "channel.a",
-    "to": "switch.in3"
+    "to": "switch.1.in3"
    },
    {
-    "from": "switch",
+    "from": "switch.1",
     "to": "output.all.image"
    }
   ]

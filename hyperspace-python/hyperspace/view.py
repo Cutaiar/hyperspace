@@ -1,8 +1,12 @@
-"""The view — the live object the view, rotation and camera params write.
+"""The view — the deck's live look, which its params write and the renderer reads.
 
-`ViewState` mirrors the reference's S object (its render-relevant fields)
-and is the thing `Renderer.draw` reads; `integrate` is the one direct
-writer of `ang` (ARCHITECTURE §3.2, "object writer"). It lives here, apart
+`ViewState` holds every node's state in its one store (`ViewState.nodes`,
+the id rule below) — the shape node's a `ShapeState` (`shape_of`), an
+id-rule node's, the faces pattern node's a `PatternState` (`pattern_of`),
+an effect node's, each camera's a `CameraState`, each instancing node's an
+`InstancesState` — and nothing else; it is the thing `Renderer.draw`
+reads. `integrate` is the one direct writer of the shape's spin
+(ARCHITECTURE §3.2, "object writer"). It lives here, apart
 from render.py, so that the registry, the library and every test that
 wants the plain dataclass can have it without importing moderngl.
 render.py re-exports it.
@@ -10,8 +14,12 @@ render.py re-exports it.
 
 from __future__ import annotations
 
+import functools
 import math
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -24,22 +32,34 @@ from .geometry import (
     SHAPES,
     is_3d,
     pose_angles,
-    rot_matrix,
-    view_angles,
+    spin_keys,
+)
+from .world import (
+    W_PLANES,
+    Pose,
+    pair_matrix,
+    pair_power,
+    pair_turn,
+    plane_turn,
+    qexp,
+    qlog,
+    qmul,
+    rot3,
+    three_part,
 )
 
-N_MOD = 8   # pattern.mod.* inputs the face shader reads as u_mod[N_MOD]
+N_MOD = 8   # pattern.1.mod.* inputs the face shader reads as u_mod[N_MOD]
 RED = (1.0, 43 / 255, 43 / 255)   # the points' colour, and the panel's one accent (ui.RED)
 
 # The periods the integrated phases wrap at — a whole period
 # of every use. The media path reads sin/cos of ph and 2·ph (2π); the
-# field's motion reads ph, 0.7·ph and 0.9·ph (field._motion), whose common
+# copies' motion reads ph, 0.7·ph and 0.9·ph (field._motion), whose common
 # period is 20π (0.7·20π = 14π, 0.9·20π = 18π)
 MEDIA_PERIOD = 2.0 * np.pi
 INST_PERIOD = 20.0 * np.pi
 
 # A resize node's choices — the long side it makes its
-# picture at (`resize[.n].size`, an index: 4 is 256), the shape (the input's
+# picture at (`resize.<n>.size`, an index: 4 is 256), the shape (the input's
 # aspect, or square), how the crop is laid into that size (`media_tex.FITS`'
 # order: a test holds them equal; written out, as this module imports no
 # media module) and the filter it samples with
@@ -51,8 +71,8 @@ RESIZE_FILTERS = ("linear", "nearest")
 
 @dataclass
 class ResizeState:
-    """One resize node's values (`resize[.n].*`: params.declare_resizes),
-    read once a frame by the renderer (`ViewState.resize`, `graph.Frame.resizes`):
+    """One resize node's values (`resize.<n>.*`: `params.declare_nodes`),
+    read once a frame by the renderer (`ViewState.nodes`, `graph.Frame.state`):
     indexes into `RESIZE_SIDES`, `RESIZE_ASPECTS`, `RESIZE_FITS` and
     `RESIZE_FILTERS`, and the crop — a normalised rect of the input, its centre
     (`crop_x`, `crop_y`, from the top left) and its size. A value, never a rebuild."""
@@ -82,8 +102,8 @@ DELAY_DEPTH = (1, 64)
 
 @dataclass
 class DelayState:
-    """One delay node's values (`delay[.n].*`: params.declare_delays), read
-    once a frame by the renderer (`ViewState.delay`, `graph.Frame.delays`):
+    """One delay node's values (`delay.<n>.*`: `params.declare_nodes`), read
+    once a frame by the renderer (`ViewState.nodes`, `graph.Frame.state`):
     `every` an index into `DELAY_EVERY`; `frames` (1…`DELAY_FRAMES_MAX`) the
     frames between two pictures taken when it is "frames" — 1 is every frame,
     the last frame's; `hz` the pictures a second when
@@ -108,9 +128,9 @@ MATTE_FEATHER = 32.0      # the most px a matte's feather blurs its mask by
 
 @dataclass
 class MatteState:
-    """One matte node's values (`matte[.n].*`: params.declare_mattes),
-    read once a frame by the renderer (`ViewState.mattes`, `graph.Frame.mattes`):
-    `source` an index into `MATTE_FROM` (`matte.from`), `key` where a pixel starts
+    """One matte node's values (`matte.<n>.*`: `params.declare_nodes`),
+    read once a frame by the renderer (`ViewState.nodes`, `graph.Frame.state`):
+    `source` an index into `MATTE_FROM` (`matte.<n>.from`), `key` where a pixel starts
     to pass, `soft` the edge's width about it (0 hard), `invert`, `feather` a
     blur of the mask in px, and the keyed colour a chroma matte measures from
     (`hue` 0–1 round the wheel, `sat`). The defaults make a wired matte on a
@@ -127,74 +147,439 @@ class MatteState:
 
 
 @dataclass
-class BackdropState:
-    """A backdrop past the first's alpha (`backdrop.<n>.alpha`:
-    params.declare_backdrops), read once a frame by the renderer
-    (`ViewState.backdrops`, `graph.Frame.backdrops`): how opaque the picture
-    under its scene lies. The first backdrop's is `ViewState.backdrop_alpha`
-    (`backdrop.alpha`). A value, never a rebuild."""
+class SwitchState:
+    """One switch node's pick (`switch.<n>.select`: `params.declare_nodes`),
+    read once a frame by the renderer (`ViewState.selects`,
+    `graph.Frame.selects`): 0 off, k its input `in<k>`. A value, never a
+    rebuild."""
 
-    alpha: float = 1.0
+    select: int = 0
 
 
-def eye_prefix(scene: str) -> str:
-    """Scene `scene`'s eye's params' prefix: `eye` for the first, `eye.<n>`
-    for `scene.<n>` (`params.instance_id`'s rule: the first keeps the
-    unnumbered ids)."""
-    head, _, n = scene.rpartition(".")
-    return f"eye.{n}" if head == "scene" and n.isdecimal() else "eye"
+# The id rule: a node of these kinds is `<kind>.<n>`, numbered from 1
+# (`node_name`), each of its params `<node id>.<key>` over its state in
+# `ViewState.nodes`, so which node a param is of is read off its id
+# (`node_owner`). A keyed node's black is clear is stored under
+# `<node id>.key` (`key_state_id`), its knobs `<node id>.key.<knob>`.
+ID_RULE_KINDS = ("composite", "switch", "delay", "resize", "matte", "cut", "segment",
+                 "handmask", "bodymask", "cloud", "shape", "pattern", "camera", "instances")
+# the shape node, `shape.1`: a frame holds one (`patches.ONE_PER_FRAME`), and its
+# params are `shape.1.<key>` (its form, look, spin, pose, fractal controls)
+SHAPE_KIND = "shape"
+SHAPE = "shape.1"
+# the faces pattern node, `pattern.1`: a frame holds one (`patches.ONE_PER_FRAME`),
+# its params `pattern.1.<key>` over its `PatternState` in `ViewState.nodes`
+PATTERN_KIND = "pattern"
+PATTERN = "pattern.1"
+# a camera node, `camera.<n>`: a world object (its `CameraState`), seen
+# through by the scene it is wired into (`camera.<n>` → `<scene>.camera`)
+CAMERA_KIND = "camera"
+# an instancing node, `instances.<n>`: geometry in, its copies out (its
+# `InstancesState`: how many, laid out how, moving how)
+INSTANCES_KIND = "instances"
+# a keyed node's black is clear knobs, in the panel's order
+KEY_KNOBS = ("level", "soft", "measure", "feather", "keep", "invert", "ramp")
+_ID_RULE_PARAM = re.compile(rf"(?:{'|'.join(ID_RULE_KINDS)})\.[1-9][0-9]*(?=\.)")
+# the wire ends that are no effect — `frame`, the pipeline end `fx`, the
+# faces' `shape`, `pattern`, `switch` — so no effect file may
+# take them. Also feedback's `delay`, `resize`, `echo` and `lookback` (an
+# old frame's, which only the migration reads; `dream` is an effect file,
+# its own name), `copy` (an old frame's, now an effect's slot), the source
+# word `ground`, the composite, the mask nodes `matte` (`matte.<n>`), `cut` (`cut.<n>`)
+# and `segment` (`segment.<n>`), the hand mask (`handmask.<n>`), the body
+# mask (`bodymask.<n>`) and the instancing node (`instances.<n>`); and the
+# kinds whose numbered names are their own (`hands.2`, `scene.2`, `output.1`,
+# `channel.a`, the canvas, the old table's `ghost`, `history` and `media`),
+# so `hands.1` is no effect node;
+# and the canvas's other numbered nodes, no render node's (`lfo.1`, `env.2`,
+# `mod.3`, `macro.1`, `group.1`)
+GRAPH_WORDS = ("frame", "fx", "pattern", "shape", "switch", "delay", "resize", "echo",
+               "lookback", "copy", "ground", "matte", "cut", "segment", "cloud", "handmask",
+               "bodymask", "composite", "hands", "scene", "output", "channel", "camera",
+               "canvas", "ghost", "history", "media", "lfo", "env", "mod", "macro", "group",
+               "seq", "band", "key", "slot", "instances")
+# A hands node is `hands.<n>` by the same rule, its params `<node id>.<key>`
+# (`hands.1.alpha`) over its `ghost.GhostState` in the same store; its layer
+# and its guide are `<node id>.layer`, `<node id>.guide`. The tracker's own
+# settings are `hands.<setting>` (`hands.smooth`, `hands.mirror`), never a
+# number after the head, so none is read as a node's
+HANDS_KIND = "hands"
+_HANDS_PARAM = re.compile(r"hands\.[1-9][0-9]*(?=\.)")
+# A media channel is `channel.<c>`, a letter (`channel.a`), its params
+# `<node id>.<key>` (`channel.a.rate`) over its `media.channels.Channel`. The
+# letters are `media.channels.CHANNELS`, written out, as this module imports
+# no media module (a test holds the two equal)
+CHANNEL_KIND = "channel"
+CHANNEL_LETTERS = "abcdefghijklmnopqrstuvwxyz"
+_CHANNEL_PARAM = re.compile(rf"channel\.[{CHANNEL_LETTERS}](?=\.)")
+# a channel's param before the rule, `media.<c>.<key>`
+_OLD_CHANNEL_PARAM = re.compile(rf"media\.[{CHANNEL_LETTERS}]\.[a-z_]+")
+# An effect node is `<file>.<n>` by the same rule, its kind its effect
+# file's name (`acid.1`, `acid.2`), its params `<node id>.<key>` over its
+# `EffectState` in the same store; an effect's slot past the first is
+# `<node id>.slot.<k>` (`acid.1.slot.2`)
+EFFECT_DIR = Path(__file__).parent / "shaders" / "fx"
+_EFFECT_PARAM = re.compile(r"([a-z][a-z0-9_]*)\.([1-9][0-9]*)\.([a-z0-9_]*[a-z_][a-z0-9_]*)")
+_OLD_EFFECT_KEY = re.compile(rf"[a-z][a-z0-9_]*(?:\.slot\.[1-9][0-9]*)?\.key\."
+                             rf"(?:{'|'.join(KEY_KNOBS)})")
+# the shape's params before the rule (`before_id_rule`)
+_OLD_SHAPE_IDS = frozenset({
+    "view.shape", "fx.face_map", "rot.reset_w", "camera.zoom", "camera.pan.x", "camera.pan.y",
+    "camera.yaw", "camera.pitch", "camera.reset",
+    *(f"view.{k}" for k in ("bright", "speed", "depth4", "points", "lines", "points_alpha",
+                            "lines_alpha", "screen_strokes", "frac_detail", "frac_far",
+                            "frac_near", "frac_dive", "frac_top", "frac_additive", "faces",
+                            "faces_opacity", "three_d", "rotate")),
+    *(f"{head}.{p}" for head in ("view.plane", "rot.rate", "rot.phase")
+      for p in ("XY", "XZ", "YZ", "XW", "YW", "ZW"))})
+# the faces pattern's params before the rule (`before_id_rule`; its inputs'
+# `pattern.mod.<k>` is a bare id-rule kind's, as `delay.hz` is)
+_OLD_PATTERN_IDS = frozenset({"view.pattern", "view.pattern_mix",
+                              *(f"view.media_{k}" for k in ("alpha", "scale", "mode", "amp",
+                                                            "rate"))})
+# the copies' params before the instancing node (`before_id_rule`): a point
+# cloud's own, `cloud.<n>.instances` and `cloud.<n>.inst_<key>`; the shape's
+# were `view.instances` and `view.inst_<key>`, and no param is under the
+# retired head `view.`
+_OLD_CLOUD_COPIES = re.compile(r"cloud\.[1-9][0-9]*\.(?:instances|inst_[a-z]+)")
+RETIRED_HEAD = "view"
+# the scenes' eyes before the camera node (`before_id_rule`): the first
+# scene's `eye.fov`, `eye.distance`, a later one's `eye.<n>.<key>`
+_OLD_EYE_ID = re.compile(r"eye\.(?:fov|distance|[1-9][0-9]*\.(?:fov|distance|yaw|pitch))")
+# a hand mask's camera choice by its old name (`tools/migration/handmaskids.py`)
+_OLD_HANDMASK_EYE = re.compile(r"handmask\.[1-9][0-9]*\.eye")
+# an output's picture mute before it was `output.<n>.picture`
+_OLD_OUTPUT_SCENE = re.compile(r"output\.[1-9][0-9]*\.scene")
+# a placed node's turn and a point cloud's place before its pose params
+# (`world.POSE_KEYS`: `tools/migration/poseids.py`)
+_OLD_POSE_ID = re.compile(r"(?:shape|cloud)\.[1-9][0-9]*\.(?:yaw|pitch)"
+                          r"|cloud\.[1-9][0-9]*\.pan\.[xy]")
+# effect files met beyond the shipped folder (`note_effect_files`: a test
+# rig's own folder, a file added while the app runs)
+_NOTED: set[str] = set()
+
+
+@functools.cache
+def _shipped_effects() -> frozenset[str]:
+    try:
+        return frozenset(p.stem for p in EFFECT_DIR.glob("*.glsl")
+                         if not p.stem.startswith("_"))
+    except OSError:
+        return frozenset()
+
+
+def note_effect_files(names) -> None:
+    """Effect files `names` are effect kinds (`is_effect_kind`): what
+    `fx.FxState.load` finds in its folder."""
+    _NOTED.update(n for n in names if isinstance(n, str))
+
+
+def is_effect_kind(head: object) -> bool:
+    """Whether `head` names an effect file: one shipped in the effects
+    folder or met by an `FxState` (`note_effect_files`)."""
+    return isinstance(head, str) and head not in GRAPH_WORDS \
+        and (head in _shipped_effects() or head in _NOTED)
+
+
+def node_name(kind: str, n: int) -> str:
+    """Node `n` of `kind`'s id by the id rule: `switch.1`, `cloud.3`, an
+    effect's `acid.2`."""
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        raise ValueError(f"{kind} instance {n!r}: a whole number from 1")
+    return f"{kind}.{n}"
+
+
+def key_state_id(node: str) -> str:
+    """Where node `node`'s black is clear is stored and its knobs hang:
+    `<node>.key` (`delay.1.key`, so its knobs are `delay.1.key.level` …)."""
+    return f"{node}.key"
+
+
+def before_id_rule(pid: object) -> bool:
+    """Whether `pid` names a node's param by its id before the rule: a bare
+    id-rule kind's (`delay.hz`, the first delay's then), an effect's under
+    `fx.` (`fx.acid.mix`, `fx.acid.2.mix`), a keyed node's black is clear
+    as `key.<node>.<knob>` or under a bare effect (`acid.key.level`). No
+    param of this build has such an id; a stored one is the migration's to
+    lift (`tools/migration/idrule.py`). So is a hands node's under `ghost`
+    (`ghost.alpha`, `ghost.2.alpha`, the room's `ghost.mirror`), a
+    channel's under `media` (`media.a.rate`), the shape's under `view`,
+    `rot` and `camera` (`view.bright`, `rot.rate.XY`, `camera.zoom`,
+    `fx.face_map`: `tools/migration/shapeids.py`) and the faces pattern's
+    under `view` and a bare `pattern` (`view.pattern`, `view.media_alpha`,
+    `pattern.mod.0`: `tools/migration/patternids.py`), a scene's eye's
+    (`eye.fov`, `eye.2.yaw`: `tools/migration/cameraids.py`) and the
+    copies' under `view` and on a point cloud (`view.instances`,
+    `view.inst_amp`, `cloud.2.inst_rate`: `tools/migration/instanceids.py`)
+    and a hand mask's camera choice as its `eye` (`handmask.1.eye`:
+    `tools/migration/handmaskids.py`), and an output's picture mute as
+    its `scene` (`output.1.scene`: `tools/migration/pictureids.py`), and
+    a placed node's turn as its `yaw` and `pitch` and a point cloud's
+    place as its `pan` (`shape.1.yaw`, `cloud.1.pan.x`:
+    `tools/migration/poseids.py`). The head `view.` is retired: any id
+    under it is an old one."""
+    if not isinstance(pid, str):
+        return False
+    if pid in _OLD_SHAPE_IDS or pid in _OLD_PATTERN_IDS or _OLD_EYE_ID.fullmatch(pid):
+        return True
+    if pid.startswith(f"{RETIRED_HEAD}.") or _OLD_CLOUD_COPIES.fullmatch(pid):
+        return True
+    if _OLD_HANDMASK_EYE.fullmatch(pid) or _OLD_OUTPUT_SCENE.fullmatch(pid):
+        return True
+    if _OLD_POSE_ID.fullmatch(pid):
+        return True
+    head, dot, rest = pid.partition(".")
+    if head == "ghost" and dot and rest:
+        return True
+    if _OLD_CHANNEL_PARAM.fullmatch(pid):
+        return True
+    if head in ID_RULE_KINDS and dot and rest and not rest.split(".", 1)[0].isdecimal():
+        return True
+    if head == "fx" and rest.count(".") >= 1:
+        return True
+    knob = pid.rpartition(".")[2]
+    if head == "key" and pid.count(".") >= 2 and knob in KEY_KNOBS:
+        return True
+    return bool(_OLD_EFFECT_KEY.fullmatch(pid)) and is_effect_kind(head)
+
+
+def effect_owner(pid: object) -> str | None:
+    """The effect node whose own param `pid` is, read off its id:
+    `acid.2.mix` → `acid.2`; None for any other id (an effect's black is
+    clear knobs, `acid.2.key.level`, are `node_owner`'s)."""
+    if not isinstance(pid, str):
+        return None
+    m = _EFFECT_PARAM.fullmatch(pid)
+    if m is None or not is_effect_kind(m.group(1)):
+        return None
+    return f"{m.group(1)}.{m.group(2)}"
+
+
+def node_owner(pid: object) -> str | None:
+    """The node param `pid` is of, read off its id: an id-rule node's
+    `<kind>.<n>.<key>` → `<kind>.<n>` (`delay.2.every` → `delay.2`, its
+    black is clear `delay.2.key.level` too); any keyed node's
+    `<node>.key.<knob>` → `<node>` (`acid.1.key.level` → `acid.1`); an
+    effect's `<file>.<n>.<key>` → `<file>.<n>` (`acid.1.mix` → `acid.1`);
+    a hands node's `hands.<n>.<key>` → `hands.<n>`; a channel's
+    `channel.<c>.<key>` → `channel.<c>`; None for any other id (a tracker
+    setting's `hands.smooth` among them)."""
+    if not isinstance(pid, str):
+        return None
+    m = _ID_RULE_PARAM.match(pid)
+    if m is not None:
+        return m.group(0)
+    head, _, knob = pid.rpartition(".")
+    if knob in KEY_KNOBS and head.endswith(".key") and len(head) > 4:
+        return head[:-4]                 # (a hands layer's keyed: `hands.2.layer`)
+    m = _HANDS_PARAM.match(pid) or _CHANNEL_PARAM.match(pid)
+    if m is not None:
+        return m.group(0)
+    return effect_owner(pid)
 
 
 @dataclass
-class EyeState:
-    """A scene past the first's eye (`eye.<n>.*`:
-    params.declare_scenes), read once a frame by the renderer
-    (`ViewState.eyes`, `graph.Frame.eyes`): a camera onto the one world —
-    how wide it sees, how far from the world origin it stands and its orbit
-    about it (radians, `geometry.eye_turn`), always looking at the origin. A
-    new one is the default eye, pointing at the world origin. The first scene's is the view's `eye_fov`, `eye_distance`
-    (`eye.fov`, `eye.distance`), with no orbit. A value, never a rebuild."""
+class CompositeState:
+    """A composite node's values (`composite.<n>.under_alpha`:
+    `params.declare_nodes`), read once a frame by the renderer
+    (`ViewState.nodes`, `graph.Frame.nodes`): how opaque its
+    `under` picture lies over the ground. A value, never a rebuild."""
 
-    eye_fov: float = EYE_FOV
-    eye_distance: float = EYE_DISTANCE
-    eye_yaw: float = 0.0
-    eye_pitch: float = 0.0
+    under_alpha: float = 1.0
+
+
+class EffectState(writes.ObservedDict):
+    """An effect node's values by key (`<node id>.<key>`: `fx.declare`): its
+    four own (`on`, `mix`, `speed`, `blend`) and one per annotated uniform
+    of its file, stored in `ViewState.nodes` under the node's id and read
+    once a frame by the renderer (`fx.FxState.values`). A value, never a
+    rebuild."""
+
+
+def orbit_pose(distance: float = EYE_DISTANCE, yaw: float = 0.0, pitch: float = 0.0,
+               target=(0.0, 0.0, 0.0)) -> Pose:
+    """The pose an orbit gives a camera: `distance` from `target` (world
+    units), `yaw` radians round the world's y (the camera to the right as it
+    grows), then `pitch` radians up, looking at `target`, y up. Its
+    orientation turns the camera's own frame (looking down its −z) into the
+    world's; at 0, 0 it is the identity and the camera stands on +z of the
+    target."""
+    a, b = float(yaw), float(pitch)
+    qy = np.array([0.0, math.sin(a / 2.0), 0.0, math.cos(a / 2.0)])
+    qx = np.array([-math.sin(b / 2.0), 0.0, 0.0, math.cos(b / 2.0)])
+    q = qmul(qy, qx)
+    at = np.asarray(target, dtype=np.float64)[:3] + rot3(q) @ np.array([0.0, 0.0, float(distance)])
+    return Pose(at, q, q)
 
 
 @dataclass
-class CloudState:
-    """One point-cloud node's values (`cloud[.n].*`:
-    params.declare_clouds), read once a frame by the renderer
-    (`ViewState.clouds`, `graph.Frame.clouds`). A shape with only vertices,
-    so its pose and its copies carry the shape's own
-    names — `zoom` (its scale: `cloud.scale`, the cloud's units in the
-    world's), `yaw`, `pitch`, `pan` (world units, y down), `instances` and
-    `inst_*` — and the shape's code reads them unchanged (`field.field`,
-    `Renderer._copies_of`, `geometry.turn_matrix`). Its look: `size` a point's
-    radius in logical px, `bright`, `colors`. The defaults draw a cloud as
-    one copy at the origin, 0.3 of its units a world unit, unturned."""
+class Orbit:
+    """A camera's orbit: the strategy that places it `distance` world units
+    from `target` (x, y, z, y up), `yaw` radians round the world's y and
+    `pitch` radians up, looking at the target (`geometry.orbit_pose`). It
+    holds no pose of its own: it writes its camera's (`CameraState.aim`)."""
 
-    size: float = 2.0            # a point's radius, logical px
-    scale: float = 0.3           # the cloud's units → world units (shape radii)
-    bright: float = 1.0          # × the point's colour
-    colors: bool = True          # the cloud's own colours; off (or none): white
-    yaw: float = 0.0             # its turn, as camera.yaw / pitch turn the shape
+    target: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
+    distance: float = EYE_DISTANCE
+    yaw: float = 0.0
     pitch: float = 0.0
-    pan: list[float] = field(default_factory=lambda: [0.0, 0.0])
-    instances: int = 1           # its copies, as the shape's (view.instances …)
-    inst_layout: int = 0
-    inst_fit: bool = False
-    inst_spacing: float = 1.0
-    inst_persp: float = 0.5
-    inst_motion: int = 0
-    inst_amp: float = 0.25
-    inst_rate: float = 1.0
-    inst_phase: float = 0.0      # inst_rate integrated by the host (`ViewState.integrate`)
+
+    def pose(self) -> Pose:
+        """The camera pose this orbit gives."""
+        return orbit_pose(self.distance, self.yaw, self.pitch, self.target)
+
+
+@dataclass
+class CameraState:
+    """A camera node's state (`camera.<n>.*`: `params.NODE_PARAMS["camera"]`),
+    stored in `ViewState.nodes` under its id and read once a frame by the
+    scene it is wired into (`graph.Frame.camera_of`): a world object whose
+    `pose` (a 3D `world.Pose`: where it stands and its orientation, looking
+    down its own −z) is stored like any other's, and its projection, `fov`
+    degrees across the shorter side of the picture. Its `orbit` writes the
+    pose (`aim`), on every write of an orbit param. A fresh one is the
+    default camera, on +z looking at the world origin (`orbit_pose`'s default).
+    A value, never a rebuild."""
+
+    fov: float = EYE_FOV
+    orbit: Orbit = field(default_factory=Orbit)
+    pose: Pose = field(default_factory=orbit_pose)
+
+    def aim(self) -> None:
+        """Write the pose the orbit gives."""
+        self.pose = self.orbit.pose()
+
+
+# the default camera: what a scene with no camera wired into it sees through,
+# and what a consumer outside any scene sees through when the main output
+# shows no scene (`render.Renderer.shown_camera`)
+DEFAULT_CAMERA = CameraState()
+
+
+def turn_of(yaw: float, pitch: float) -> np.ndarray:
+    """The unit quaternion (x, y, z, w) of a turn `yaw` radians about y,
+    then `pitch` about x, in the world's axes (`geometry._turn3`'s)."""
+    qy = np.array([0.0, math.sin(yaw / 2.0), 0.0, math.cos(yaw / 2.0)])
+    qx = np.array([math.sin(pitch / 2.0), 0.0, 0.0, math.cos(pitch / 2.0)])
+    return qmul(qx, qy)
+
+
+def orientation_of(yaw: float, pitch: float) -> list[float]:
+    """The rotation vector (x, y, z) of the turn `yaw` about y, then `pitch`
+    about x (`turn_of`), the short way round: a `Placed.orientation`. One
+    angle alone is its axis's part exactly."""
+    yaw, pitch = float(yaw), float(pitch)
+    if abs(yaw) <= math.pi and abs(pitch) <= math.pi and not (yaw and pitch):
+        return [pitch + 0.0, yaw + 0.0, 0.0]
+    q = turn_of(yaw, pitch)
+    r = qlog(q if q[3] >= 0.0 else -q)
+    return [float(v) + 0.0 for v in r]
+
+
+class Placed:
+    """A geometry node's placement in the world, by its params' names, over
+    its `pose` (a `world.Pose`: what the world places it by, `World.sync`;
+    a 3D turn, qL = qR). The params read it as `zoom` (its scale), `pan`
+    (its position's x and y, world units, y positive down: the pose's y
+    negated), `depth` (its z, toward the default camera) and `orientation`
+    (the rotation vector of its turn, radians, in the world's axes, y up:
+    `world.POSE_KEYS`). The rotation vector last written is kept beside the
+    quaternion it made (`turned`), so a value set reads back the same bits
+    while the orientation is the one it wrote."""
+
+    pose: Pose
+    turned: tuple | None
 
     @property
     def zoom(self) -> float:
-        """Its scale, by the shape's name for it (`field.field` reads `zoom`)."""
-        return self.scale
+        """Its scale: the pose's."""
+        return self.pose.scale
+
+    @zoom.setter
+    def zoom(self, v: float) -> None:
+        pose = self.pose
+        self.pose = Pose(pose.position, pose.ql, pose.qr, float(v))
+
+    @property
+    def pan(self) -> list[float]:
+        """Its position on the plane through the origin, world units, y
+        positive down: the pose's x and its y negated. A new list: write it
+        whole (`pan = …`), never an item of it."""
+        x, y = self.pose.position[:2]
+        return [float(x), 0.0 - float(y)]
+
+    @pan.setter
+    def pan(self, v) -> None:
+        pose = self.pose
+        at = pose.position.copy()
+        at[0], at[1] = float(v[0]), 0.0 - float(v[1])
+        self.pose = Pose(at, pose.ql, pose.qr, pose.scale)
+
+    @property
+    def depth(self) -> float:
+        """Its position's z, world units, toward the default camera."""
+        return float(self.pose.position[2])
+
+    @depth.setter
+    def depth(self, v: float) -> None:
+        pose = self.pose
+        at = pose.position.copy()
+        at[2] = float(v)
+        self.pose = Pose(at, pose.ql, pose.qr, pose.scale)
+
+    @property
+    def orientation(self) -> list[float]:
+        """Its turn as a rotation vector (x, y, z), radians, the short way
+        round. A new list: write it whole."""
+        t = getattr(self, "turned", None)
+        if t is not None and len(t) == 2 and np.array_equal(t[1], self.pose.ql):
+            return list(t[0])
+        q = self.pose.ql
+        r = qlog(q if q[3] >= 0.0 else -q)
+        return [float(r[0]), float(r[1]), float(r[2])]
+
+    @orientation.setter
+    def orientation(self, v) -> None:
+        r = tuple(float(x) for x in v)
+        q = qexp(r)
+        pose = self.pose
+        self.pose = Pose(pose.position, q, q, pose.scale)
+        self.turned = (r, self.pose.ql.copy())
+
+    def turn(self) -> np.ndarray:
+        """Its orientation as a 3×3 (column vectors), as the CPU turns its
+        points after the 4D divide (`geometry.model_points`)."""
+        return rot3(self.pose.ql)
+
+
+@dataclass
+class CloudState(Placed):
+    """One point-cloud node's values (`cloud.<n>.*`:
+    `params.declare_nodes`), read once a frame by the renderer
+    (`ViewState.nodes`, `graph.Frame.state`). A shape with only vertices,
+    placed as the shape is (`Placed`): its `pose`, read by the shape's
+    names, `zoom` (its scale, `scale` too: `cloud.<n>.scale`, the cloud's
+    units in the world's), `orientation`, `pan` and `depth`
+    (`cloud.<n>.position.*`, world units, y down). Its look: `size` a point's radius in logical px,
+    `bright`, `colors`. Its copies are an instancing node's
+    (`InstancesState`). The defaults draw a cloud at the origin, 0.3 of
+    its units a world unit, unturned."""
+
+    size: float = 2.0            # a point's radius, logical px
+    bright: float = 1.0          # × the point's colour
+    colors: bool = True          # the cloud's own colours; off (or none): white
+    # its placement: 0.3 of the cloud's units a world unit (a shape radius)
+    pose: Pose = field(default_factory=lambda: Pose(scale=0.3))
+    turned: tuple | None = field(default=None, repr=False)
+
+    @property
+    def scale(self) -> float:
+        """The cloud's units → world units: its pose's scale (`zoom`)."""
+        return self.zoom
+
+    @scale.setter
+    def scale(self, v: float) -> None:
+        self.zoom = v
 
     @property
     def screen_strokes(self) -> bool:
@@ -202,8 +587,40 @@ class CloudState:
         return True
 
 
+@dataclass
+class InstancesState:
+    """An instancing node's values (`instances.<n>.*`: `params.declare_nodes`),
+    read once a frame by the renderer (`ViewState.nodes`, `graph.Frame.state`):
+    the copies of the geometry wired into it (`graph.Instances`), placed
+    about that geometry's pose (`field.field`, `Renderer._copies_of`).
+    `count` copies (0 draws nothing), laid out by `layout` (an index into
+    `field.NAMES`: 0 grid, 1 hex, a honeycomb spiral, 2 ring; 3–8 the 3D
+    lattices, cubic, bcc, fcc, hcp, hex prism, diamond), `fit` fitted to the
+    screen whole, `spacing` the neighbours' distance in cells, `perspective`
+    a 3D lattice's own (0 flat … 1 deep), and moving by `motion` (0 still,
+    1 circle, 2 wave, 3 ripple) `amplitude` of a cell at `rate` rad/s.
+    `phase` is the motion's phase, `rate` integrated by the host
+    (`ViewState.integrate`), so a step on the rate changes how fast the
+    field moves and never where it is. A fresh one is one copy, still: the
+    geometry as it is. A value, never a rebuild."""
+
+    count: int = 1
+    layout: int = 0
+    fit: bool = False
+    spacing: float = 1.0
+    perspective: float = 0.5
+    motion: int = 0
+    amplitude: float = 0.25
+    rate: float = 1.0
+    phase: float = 0.0
+
+
+# one copy, still: what a geometry wired into no instancing node draws
+ONE_COPY = InstancesState()
+
+
 # Black is clear: what a keyed node measures a pixel's brightness
-# by — the largest of r, g, b, or Rec. 709 luma — by index (`key.<node>.measure`)
+# by — the largest of r, g, b, or Rec. 709 luma — by index (`<node>.key.measure`)
 KEY_MEASURES = ("peak", "luma")
 # The key's ramp from clear to solid — smooth, or
 # linear: at level 0, soft 1 on peak, a pixel's brightness *is* its coverage
@@ -213,9 +630,9 @@ KEY_RAMPS = ("smooth", "linear")
 
 @dataclass
 class KeyState:
-    """One keyed node's black is clear (`key.<node>.*`:
-    params.declare_keys), read once a frame by the renderer (`ViewState.keys`,
-    `graph.Frame.keys`): `measure` an index into `KEY_MEASURES`, `level` the
+    """One keyed node's black is clear (`<node>.key.*`:
+    `params.declare_keys`), stored under `<node>.key` (`key_state_id`) and
+    read once a frame by the renderer (`ViewState.nodes`, `graph.Frame.clear`): `measure` an index into `KEY_MEASURES`, `level` the
     brightness at or below which a pixel is clear, `soft` the ramp above it
     (to solid at level + soft; 0 a hard edge), `keep` keep colour
     (premultiplied colour untouched, alpha from the ramp), `feather` a blur
@@ -233,8 +650,8 @@ class KeyState:
 
 @dataclass
 class CutState:
-    """One cut node's values (`cut[.n].*`: params.declare_cuts),
-    read once a frame by the renderer (`ViewState.cuts`, `graph.Frame.cuts`):
+    """One cut node's values (`cut.<n>.*`: `params.declare_nodes`),
+    read once a frame by the renderer (`ViewState.nodes`, `graph.Frame.state`):
     `invert` keeps the hole and cuts the rest; `amount` how far the cut goes,
     0–1 — the cut-away part is the picture × (1 − amount): 1 cuts it to
     nothing, 0.5 dims it by half, 0 leaves the picture whole. The defaults
@@ -244,33 +661,27 @@ class CutState:
     amount: float = 1.0
 
 
-# the hand mask (`handmask[.n]`): the camera its hands are seen through — the
-# hands layer's (the meta controller's reference eye, where a hands layer laid
-# over a picture draws them) or the scene's (the loadable patch's eye, where
-# hands wired into the scene draw)
-HANDMASK_EYES = ("layer", "scene")
 HANDMASK_GROW = 64.0      # the most px a hand mask grows (or shrinks) its polygon by
 HANDMASK_FEATHER = 32.0   # the most px a hand mask's soft edge spans
 
 
 @dataclass
 class HandMaskState:
-    """One hand mask's values (`handmask[.n].*`: params.declare_handmasks),
-    read once a frame by the renderer (`ViewState.handmasks`,
-    `graph.Frame.handmasks`): `eye` an index into `HANDMASK_EYES` (whose
-    camera the fingertips are projected through), `grow` px the polygon is
+    """One hand mask's values (`handmask.<n>.*`: `params.declare_nodes`),
+    read once a frame by the renderer (`ViewState.nodes`,
+    `graph.Frame.state`): `grow` px the polygon is
     pushed out (negative: pulled in), `feather` the soft edge's width in px
     (0: a one-pixel anti-aliased edge), `invert`. The defaults pass the
     quadrilateral the thumbs and index fingers make, as the hands layer
-    shows them. A value, never a rebuild."""
+    shows them. The camera it sees them through is a wire into its `camera`
+    (`graph.HandMaskNode`), no value. A value, never a rebuild."""
 
-    eye: int = 0
     grow: float = 0.0
     feather: float = 0.0
     invert: bool = False
 
 
-# the body mask (`bodymask[.n]`): the four joints of a fitted body
+# the body mask (`bodymask.<n>`): the four joints of a fitted body
 # (`skeleton.JOINTS`' names) its quadrilateral is made of, by choice
 BODYMASK_QUADS = (("hands and feet", ("l_wrist", "r_wrist", "r_ankle", "l_ankle")),
                   ("shoulders and hips", ("l_shoulder", "r_shoulder", "r_hip", "l_hip")),
@@ -282,9 +693,9 @@ BODYMASK_FEATHER = 32.0   # the most px a body mask's soft edge spans
 
 @dataclass
 class BodyMaskState:
-    """One body mask's values (`bodymask[.n].*`: params.declare_bodymasks),
-    read once a frame by the renderer (`ViewState.bodymasks`,
-    `graph.Frame.bodymasks`): `quad` an index into `BODYMASK_QUADS` (which
+    """One body mask's values (`bodymask.<n>.*`: `params.declare_nodes`),
+    read once a frame by the renderer (`ViewState.nodes`,
+    `graph.Frame.state`): `quad` an index into `BODYMASK_QUADS` (which
     joints the polygon is made of), `grow` px the polygon is pushed out
     (negative: pulled in), `feather` the soft edge's width in px (0: a
     one-pixel anti-aliased edge), `invert`. A value, never a rebuild."""
@@ -306,9 +717,9 @@ SEGMENT_LEARN = (0.1, 30.0)   # motion's learn: seconds for a still thing to fad
 
 @dataclass
 class SegmentState:
-    """One segment node's values (`segment[.n].*`:
-    params.declare_segments), read once a frame by the renderer
-    (`ViewState.segments`, `graph.Frame.segments`): `mode` an index into
+    """One segment node's values (`segment.<n>.*`:
+    `params.declare_nodes`), read once a frame by the renderer
+    (`ViewState.nodes`, `graph.Frame.state`): `mode` an index into
     `SEGMENT_MODES`, `quality` into `SEGMENT_QUALITY` (the model's level),
     `feather` a blur of the matte in px, `smooth` 0–1 how much of the last
     matte each new one keeps (against flicker; 0 the model's matte as it
@@ -327,23 +738,52 @@ class SegmentState:
     learn: float = 3.0
 
 
-@dataclass
-class ViewState(writes.Observed):
-    """Mirror of the reference's S object (render-relevant fields)."""
+@dataclass(eq=False)
+class ShapeState(Placed, writes.Observed):
+    """A shape node's state (`shape.<n>.*`: `params.NODE_PARAMS["shape"]`),
+    stored in `ViewState.nodes` under its id and read once a frame by the
+    renderer: which shape (`form`), its look, its spin, its placement (a
+    `world.Pose`), its fractal controls and, inside a fractal, its dive.
 
-    shape: int = 3
+    The placement is `pose`: its scale, its position (world units, y up)
+    and its orientation (the pose's pair of quaternions, qL = qR: a 3D
+    turn), what the world places its object by (`world.World.sync`). The
+    params read it by their names (`Placed`): `zoom` (`<id>.scale`),
+    `pan` and `depth` (`<id>.position.*`, y positive down) and
+    `orientation` (`<id>.orientation.*`).
+
+    The spin is its 4D orientation, a pair of unit quaternions (qL, qR)
+    turned before the 4D divide, apart from the placement's 3D turn after
+    it (a 3D turn keeps w, so the two make one 4D turn of the shape). While
+    `playing`, `integrate` turns it each frame by the exponential of the
+    plane rates' bivector (`speed` × `RATE` × `rate` on each plane in
+    `planes`): one steady 4D rotation, in the shape's fixed axes. The 3D
+    switch (`three_d`) leaves only XY, XZ and YZ to count, qL and qR then
+    advancing alike, so w is held and the shape turns as a rigid 3D body.
+    `spins` holds the integrated pair for each way the shape is drawn
+    (`geometry.spin_keys`: a fraction of the turn and whether the part drawn
+    is 3D): the whole turn `(1.0, False)`; a 3D shape's, which the W planes
+    never turn; each layer of a compound shape's, turned at its fraction of
+    the rates. `phases` are each plane's angle as the integrator moved it
+    (unwrapped) and `offsets` what its phase param has written on top
+    (`set_phase`): a phase reads their sum (`shape.<n>.phase.*`), and the
+    drawn turn is the integrated pair after the offsets' turn, the planes
+    turned one by one in a fixed order (`spin_of`), so offsets that go back
+    leave the spin where it was."""
+
+    form: int = 3
     speed: float = 0.30
     depth4: float = 2.6
     bright: float = 1.0
     points: bool = True
     lines: bool = True
     # the layers' opacities: 1 draws the layer as is, 0 draws the layer fully transparent; each multiplies the alpha
-    # draw_scene already gives an edge or a point
+    # draw_shape already gives an edge or a point
     lines_alpha: float = 1.0
     points_alpha: float = 1.0
     # where the strokes' weight lives.
     # False (the default) — world space: the line width and the point
-    # radius are × camera.zoom, so a stroke grows and shrinks with the shape
+    # radius are × the shape's scale (`shape.1.scale`), so a stroke grows and shrinks with the shape
     # True — screen space: they keep their pixel weight
     # whatever the zoom
     screen_strokes: bool = False
@@ -362,208 +802,352 @@ class ViewState(writes.Observed):
     # a fractal's dive, in levels a second (× 1 / ratio each), signed:
     # a velocity on the zoom, integrated by `fractal.step`, so a route on it
     # dives without end and a negative one climbs back out to the whole shape.
-    # The look's own: saved and routable (`view.frac_dive`)
+    # The look's own: saved and routable (`shape.1.frac_dive`)
     frac_dive: float = 0.0
-    playing: bool = True
-    planes: list[bool] = field(default_factory=lambda: [False, False, True, True, False, False])
-    ang: list[float] = field(default_factory=lambda: [0.0] * 6)
-    yaw: float = 0.0
-    pitch: float = 0.0
     faces: bool = False          # translucent face fills under the wireframe
     # the faces' opacity: 0 the faint see-through fill, 1 opaque — the
     # faces then write depth before the lines and points, which they hide
     faces_opacity: float = 0.0
-    three_d: bool = False        # hold a 4D shape's pose, turn it on in 3D (integrate)
-    held: bool = False           # whether body is the held pose (three_d, as integrate last saw it)
-    body: object = None          # a 4D shape's turn before its angles (4×4), None for none
-    cut_through: bool = True     # overlay only: fills lower the window's alpha (render.py)
-    # camera.zoom / camera.pan are the shape's world transform
-    # (geometry.model_matrix): its scale about the world origin and its
-    # position in world units (the unit circumradius; pan.y positive down)
-    zoom: float = 1.0
-    pan: list[float] = field(default_factory=lambda: [0.0, 0.0])
+    # how the faces show a picture wired into them: 0 per face (`fx.PER_FACE`),
+    # 1 in screen space (`fx.SCREEN`)
+    face_map: int = 0
+    three_d: bool = False        # the 3D switch: only XY, XZ and YZ turn the spin
+    playing: bool = True         # the spin's own play switch (`shape.1.rotate`)
+    planes: list[bool] = field(default_factory=lambda: [False, False, True, True, False, False])
+    # per-plane rate multipliers (`shape.1.rate.*`): 1.0 is the undriven
+    # spin; an audio lane routed to them (routing.py) is what the reference
+    # called PLANEDRIVE
+    rate: list[float] = field(default_factory=lambda: [1.0] * 6)
+    # each plane's angle as integrated, unwrapped, and as its phase param
+    # has offset it (`phase`, `ang`)
+    phases: list[float] = field(default_factory=lambda: [0.0] * 6)
+    offsets: list[float] = field(default_factory=lambda: [0.0] * 6)
+    # the spin's integrated orientation by the way it is drawn,
+    # (fraction, 3D) → (qL, qR)
+    spins: dict = field(default_factory=lambda: {WHOLE: _identity_pair()}, repr=False)
+    # its placement in the world (`Placed`): scale about the world origin,
+    # position in world units (the unit circumradius), orientation
+    pose: Pose = field(default_factory=Pose)
+    # (the rotation vector, the qL it made): the orientation last written
+    turned: tuple | None = field(default=None, repr=False)
+    # inside a self-similar shape, the space's own turn (3×3, the world's
+    # axes), drawn after the orientation and before the 4D divide
+    # (`fractal.turn`): what a crossing and the grip's flight turn, apart from
+    # the orientation params a route may hold. The identity outside
+    dive_turn: np.ndarray = field(default_factory=lambda: np.eye(3), repr=False,
+                                  compare=False)
     # where the view is inside a self-similar shape (fractal.py): the host's
     # `fractal.step` re-roots zoom and pan through it each frame, so the zoom
     # never runs out. Empty for every other shape; not saved
     dive: Dive = field(default_factory=Dive)
-    # the eye (eye.* — the loadable patch's): the one fixed camera
-    # the scene is seen through; the defaults are project_h's divide
-    # (geometry.EYE_FOV / EYE_DISTANCE), the meta controller's reference eye the hands'
-    # calibration is fitted to (ghost.calibration)
-    eye_fov: float = EYE_FOV           # degrees across the shorter side
-    eye_distance: float = EYE_DISTANCE  # world units from the origin
-    instances: int = 1           # synchronized copies, laid out by inst_layout; 0 draws nothing
-    # 0 grid, 1 hex (a honeycomb spiral), 2 ring; 3–8 the 3D lattices: cubic,
-    # bcc, fcc, hcp, hex prism, diamond (field.py)
-    inst_layout: int = 0
-    inst_fit: bool = False       # fit the field to the screen, whole copies only (field.py)
-    inst_spacing: float = 1.0    # neighbour spacing, in cells
-    inst_persp: float = 0.5      # a 3D lattice's own perspective: 0 flat … 1 deep
-    inst_motion: int = 0         # field motion: 0 still, 1 orbit, 2 wave, 3 ripple
-    inst_amp: float = 0.25       # motion amplitude, fraction of a cell (the neighbour spacing)
-    inst_rate: float = 1.0       # motion angular rate, rad/s
-    # the motion's phase, rad — inst_rate integrated by the
-    # host (integrate), so a step on the rate changes how fast the field
-    # moves and never where it is; not a param, never saved
-    inst_phase: float = 0.0
-    pattern: int = 0             # face pattern mode (0 = flat fill)
-    pattern_mix: float = 1.0     # flat ↔ pattern blend
-    # a media channel over the face pattern, with its alpha, size and path.
-    # Which channel is the loadable patch graph's wire into `pattern.media`
-    media_alpha: float = 1.0     # its opacity fader
-    media_scale: float = 0.9     # its width, face-UV units (face spans 1.0)
-    media_mode: int = 0          # its path: 0 still, 1 orbit, 2 fig-8, 3 sway
-    media_amp: float = 0.15      # path amplitude about the face centre, UV units
-    media_rate: float = 1.0      # path angular rate, rad/s
-    # the path's phase, rad — media_rate integrated by the
-    # host, as inst_phase; not a param, never saved
-    media_phase: float = 0.0
-    # the backdrop: a picture under the scene — which one is the
-    # loadable patch graph's wire into `backdrop.image`
-    backdrop_alpha: float = 1.0
-    backdrop_history: bool = False   # the look-back captures the backdrop too
-    # each switch node's pick (`switch[.n].select`, declared from
-    # the loadable patch's graph: params.declare_switches) — switch name → 0 off,
-    # 1–8 its input; read once a frame by the renderer
-    switch: dict[str, int] = field(default_factory=dict)
-    # each resize node's values (`resize[.n].*`, declared from the
-    # loadable patch's graph: params.declare_resizes) — resize name → its state
-    resize: dict[str, ResizeState] = field(default_factory=dict)
-    # each delay node's rate (`delay[.n].*`, declared from the
-    # loadable patch's graph: params.declare_delays) — delay name → its state
-    delay: dict[str, DelayState] = field(default_factory=dict)
-    # each matte node's values (`matte[.n].*`, declared from the
-    # loadable patch's graph: params.declare_mattes) — matte name → its state
-    mattes: dict[str, MatteState] = field(default_factory=dict)
-    # each cut node's values (`cut[.n].*`, declared from the
-    # loadable patch's graph: params.declare_cuts) — cut name → its state
-    cuts: dict[str, CutState] = field(default_factory=dict)
-    # the hand masks' values (`handmask[.n].*`, declared from the loadable
-    # patch's graph: params.declare_handmasks) — hand mask name → its state
-    handmasks: dict[str, HandMaskState] = field(default_factory=dict)
-    # the body masks' values (`bodymask[.n].*`, declared from the loadable
-    # patch's graph: params.declare_bodymasks) — body mask name → its state
-    bodymasks: dict[str, BodyMaskState] = field(default_factory=dict)
-    # each keyed node's black is clear (`key.<node>.*`, declared from
-    # the loadable patch's graph `"keys"`: params.declare_keys) — node → its state
-    keys: dict[str, KeyState] = field(default_factory=dict)
-    # each segment node's values (`segment[.n].*`, declared from
-    # the loadable patch's graph: params.declare_segments) — segment name → its state
-    segments: dict[str, SegmentState] = field(default_factory=dict)
-    # each point-cloud node's look, pose and copies (`cloud[.n].*`,
-    # declared from the loadable patch's graph: params.declare_clouds) — cloud
-    # name → its state
-    clouds: dict[str, CloudState] = field(default_factory=dict)
-    # each backdrop past the first's alpha (`backdrop.<n>.alpha`,
-    # declared from the loadable patch's graph: params.declare_backdrops)
-    backdrops: dict[str, BackdropState] = field(default_factory=dict)
-    # each scene past the first's eye (`eye.<n>.*`, declared
-    # from the loadable patch's graph: params.declare_scenes) — scene name → its
-    # eye; the first scene's is this view's `eye_*`
-    eyes: dict[str, EyeState] = field(default_factory=dict)
-    # modulation targets (params.py rot.rate.* / pattern.mod.*): per-plane
-    # rate multipliers and the face patterns' inputs — 1.0 is the undriven
-    # look; an audio lane routed to them (routing.py) is what the reference
-    # called PLANEDRIVE and u_bands (here the u_mod[8] uniform)
-    rate: list[float] = field(default_factory=lambda: [1.0] * 6)
-    pattern_mod: list[float] = field(default_factory=lambda: [1.0] * N_MOD)
 
-    def seed_phases(self, t: float) -> None:
-        """Set the field's and the media path's phases as if their rates had
-        always been what they are now, `t` seconds in: what
-        t × rate gives, the clock the host's integration replaces —
-        `Renderer._pattern_clock`'s first call. For a pinned clock (the
-        golden harness, the shot tools): seeded at t, then `integrate(dt)`
-        each frame, the phase is (t + k·dt) · rate at a constant rate."""
-        self.inst_phase = (t * self.inst_rate) % INST_PERIOD
-        self.media_phase = (t * self.media_rate) % MEDIA_PERIOD
-        for c in self.clouds.values():         # each cloud's copies, as the shape's
-            c.inst_phase = (t * c.inst_rate) % INST_PERIOD
+    @classmethod
+    def at(cls, zoom: float = 1.0, pan=(0.0, 0.0), yaw: float = 0.0, pitch: float = 0.0,
+           ang=None, **fields) -> ShapeState:
+        """A state with `fields`, placed by the params' names: scale `zoom`,
+        position `pan` (y down), turned `yaw` about y, then `pitch` about x
+        (`turn_of`), its spin at the plane angles `ang` (`ang`'s setter)."""
+        out = cls(**fields)
+        out.zoom, out.pan = zoom, pan
+        if yaw or pitch:
+            out.orientation = orientation_of(yaw, pitch)
+        if ang is not None:
+            out.ang = ang
+        return out
+
+    def placed(self, zoom: float, pan) -> ShapeState:
+        """A copy of this state at scale `zoom` and position `pan` (the
+        params' units), its turn, spin and look the same."""
+        out = replace(self, pose=Pose(self.pose.position, self.pose.ql, self.pose.qr,
+                                      self.pose.scale),
+                      phases=list(self.phases), offsets=list(self.offsets),
+                      spins=dict(self.spins))
+        out.zoom, out.pan = zoom, pan
+        return out
+
+    # ---- the spin
+    @property
+    def ang(self) -> list[float]:
+        """Each plane's phase (`phases`), as a list whose item written is a
+        phase written (`set_phase`). Set whole: the spin set to those plane
+        angles (`set_angles`)."""
+        return _Phases(self, [self.phase(p) for p in range(6)])
+
+    @ang.setter
+    def ang(self, angles) -> None:
+        self.set_angles(angles)
+
+    def drawn_keys(self) -> tuple[tuple[float, bool], ...]:
+        """The ways the shape's form is drawn (`geometry.spin_keys`), the whole
+        turn first."""
+        return (WHOLE, *(k for k in spin_keys(self.form) if k != WHOLE))
+
+    def phase(self, p: int) -> float:
+        """Plane `p`'s phase: its integrated angle and its written offset."""
+        return self.phases[p] + self.offsets[p]
+
+    def _turned(self, f: float, flat: bool) -> tuple[np.ndarray, np.ndarray]:
+        """The integrated pair for (`f`, `flat`); one not kept yet is that
+        fraction of the whole integrated turn (its 3D part, for a 3D part),
+        kept from now on."""
+        key = (float(f), bool(flat))
+        spins = self.spins
+        got = spins.get(key)
+        if got is None:
+            whole = spins.get(WHOLE) or _identity_pair()
+            got = pair_power(three_part(whole) if flat else whole, f)
+            spins[key] = got
+        return got
+
+    def spin_of(self, f: float = 1.0, flat: bool = False) -> tuple[np.ndarray, np.ndarray]:
+        """The pair the part drawn at fraction `f` of the turn (3D: `flat`) is
+        turned by: the integrated turn after the phase offsets' turn, the
+        offsets turned plane by plane in `PLANES`' order at fraction `f` (a 3D
+        part's W planes left out), so offsets set back read back the start
+        whatever planes they were on."""
+        off = _plane_pair([f * a for a in self.offsets], flat)
+        return pair_turn(off, self._turned(f, flat))
+
+    def spin_matrix(self, f: float = 1.0, flat: bool = False) -> np.ndarray:
+        """`spin_of`'s pair as a 4×4 (column vectors)."""
+        return pair_matrix(self.spin_of(f, flat))
 
     def integrate(self, dt: float) -> None:
-        """The frame() angle update: ang[p] += dt·speed·RATE[p]·rate[p].
-
-        The 3D switch, on the frame it changes: a 4D shape is
-        drawn as R(ang)·body while it is off and as T(ang)·body while it is
-        on, T the 3D planes alone (geometry.view_angles). Going on, body
-        takes the pose R(ang)·body had, less the 3D turn T(ang) about to be
-        put back on it; going off, the reverse. The pose is the same either
-        side of the switch, so nothing jumps; while it is on, w is held and
-        the 3D planes turn the shape rigidly; the W planes stop.
-
-        The field's motion and the media path are integrated
-        here and not as t × rate in the draw — a step on `inst_rate` or
-        `media_rate` changes the slope of the phase, never its value. Each
-        is wrapped at a period of every use (`INST_PERIOD`, `MEDIA_PERIOD`)
-        so it never grows. They run whether or not the turn is playing, as
-        the wall clock they replace did."""
-        self.inst_phase = (self.inst_phase + dt * self.inst_rate) % INST_PERIOD
-        self.media_phase = (self.media_phase + dt * self.media_rate) % MEDIA_PERIOD
-        for c in getattr(self, "clouds", {}).values():   # as the shape's
-            c.inst_phase = (c.inst_phase + dt * c.inst_rate) % INST_PERIOD
-        if self.three_d != self.held:
-            R = rot_matrix(self.ang)
-            T = rot_matrix([*self.ang[:3], 0.0, 0.0, 0.0])
-            B = np.eye(4) if self.body is None else self.body
-            self.body = (T.T @ R @ B) if self.three_d else (R.T @ T @ B)
-            self.held = self.three_d
+        """The frame's spin, while `playing`: every integrated pair turned by
+        the exponential of dt × the plane rates at its fraction (a 3D part's,
+        and every part's under the 3D switch, by the 3D planes alone), each
+        plane's phase moved by its own."""
         if not self.playing:
             return
-        for p in range(6 if not self.three_d else 3):
-            if self.planes[p]:
-                self.ang[p] += dt * self.speed * RATE[p] * self.rate[p]
+        rates = [dt * self.speed * RATE[p] * self.rate[p] if self.planes[p] else 0.0
+                 for p in range(6)]
+        if self.three_d:
+            rates[3:] = [0.0, 0.0, 0.0]
+        if not any(rates):
+            return
+        for p in range(6):
+            self.phases[p] += rates[p]
+        for k in self.drawn_keys():
+            self._turned(*k)
+        a = np.asarray(rates, dtype=np.float64)
+        for (f, flat), pair in list(self.spins.items()):
+            b = a.copy()
+            if flat:
+                b[list(W_PLANES)] = 0.0
+            if b.any():
+                self.spins[(f, flat)] = pair_turn(pair, plane_turn(f * b))
 
-    def reroot(self, reg=None, off=None, dt: float = 0.0) -> None:
+    def set_phase(self, p: int, v: float) -> None:
+        """Plane `p`'s phase to `v`: its offset moved by the difference (the
+        short way: a phase reads folded to one turn), which turns the spin
+        on that plane (`spin_of`). A W plane under the 3D switch turns
+        nothing: the switch holds w, so the difference goes to the plane's
+        integrated angle alone.
+
+        Only the short difference turns anything, so a write that wraps from
+        +π to −π moves no part drawn at a fraction of the turn. Where the
+        fold would read the other end of the circle (−π written, π seen), the
+        whole turn between them goes to the integrated angle, which is read
+        and never drawn: −π written reads −π."""
+        d = math.remainder(float(v) - self.phase(p), 2.0 * math.pi)
+        seen = math.remainder(self.phase(p) + d, 2.0 * math.pi)
+        if self.three_d and p in W_PLANES:
+            self.phases[p] += d
+        else:
+            self.offsets[p] += d
+        if abs(seen - float(v)) > math.pi:
+            self.phases[p] += float(v) - seen
+
+    def set_angles(self, angles) -> None:
+        """The spin set to six plane angles: the integrated turn the identity
+        and the offsets the angles, so the whole turn is `geometry.rot_matrix`
+        of them and each part its fraction of them."""
+        self.phases = [0.0] * 6
+        self.offsets = [float(x) for x in angles]
+        self.spins = {WHOLE: _identity_pair()}
+
+    def set_spin(self, ql, qr, layers=()) -> None:
+        """The spin set as a loadable patch saved it (`saved_spin`): the pair
+        (qL, qR) the shape is drawn at and, a compound shape, each layer's
+        own (`layers`: (fraction, 3D, qL, qR)); a 3D pair every 3D part's
+        too, any other part its fraction of the whole; no offsets, the
+        phases read off the whole turn."""
+        pair = (np.asarray(ql, dtype=np.float64).copy(), np.asarray(qr, dtype=np.float64).copy())
+        self.spins = {(1.0, bool(is_3d(self.form))): pair}
+        if is_3d(self.form):
+            self.spins[WHOLE] = pair
+        for f, flat, lq, rq in layers:
+            self.spins[(float(f), bool(flat))] = (np.asarray(lq, dtype=np.float64).copy(),
+                                                   np.asarray(rq, dtype=np.float64).copy())
+        self.offsets = [0.0] * 6
+        self.phases = pose_angles(pair_matrix(pair))
+
+    def saved_spin(self) -> tuple[np.ndarray, np.ndarray]:
+        """The pair a loadable patch saves: the turn the shape is drawn at
+        (a 3D shape's, its W planes left out), which `set_spin` takes back."""
+        return self.spin_of(1.0, is_3d(self.form))
+
+    def saved_layers(self) -> list[tuple[float, bool, np.ndarray, np.ndarray]]:
+        """A compound shape's layers' pairs as a loadable patch saves them
+        beside `saved_spin`, (fraction, 3D, qL, qR) each: every way it is
+        drawn but the whole turn's. Empty for any other shape."""
+        main = (1.0, bool(is_3d(self.form)))
+        return [(f, flat, *self.spin_of(f, flat)) for f, flat in spin_keys(self.form)
+                if (f, flat) != main] if SHAPES[self.form].layers else []
+
+    def reset_w(self) -> None:
+        """The 4D spin back to its origin: every integrated pair its 3D part
+        (`world.three_part`), the W planes' phases and offsets 0."""
+        for k, pair in list(self.spins.items()):
+            self.spins[k] = three_part(pair)
+        for p in W_PLANES:
+            self.phases[p] = 0.0
+            self.offsets[p] = 0.0
+
+    def take_spin(self, other: ShapeState) -> None:
+        """This spin made `other`'s, a copy."""
+        self.phases = list(other.phases)
+        self.offsets = list(other.offsets)
+        self.spins = {k: (v[0].copy(), v[1].copy()) for k, v in other.spins.items()}
+
+    def reroot(self, reg=None, off=None, dt: float = 0.0, eye=None,
+               sid: str | None = None) -> None:
         """A self-similar shape's view, re-rooted once the zoom has gone a
         level in or out (`fractal.step`): the same picture, at a zoom that
         never runs out, zoomed and turned about the middle of the screen.
         Once a frame, after `integrate`; `reg` takes the move
-        onto the camera params' bases; `off`, the offset drawn after the
+        onto the placement params' bases; `off`, the offset drawn after the
         shape (`shapeframe.drawn_offset`), read for the cell under the eye;
-        `dt`, the frame's seconds, for the dive rate (`frac_dive`).
-        Nothing for any other shape."""
-        fractal.step(self, reg, off, dt)
+        `dt`, the frame's seconds, for the dive rate (`frac_dive`); `eye`,
+        the `CameraState` it is seen through (the camera of the scene the
+        main output shows, `render.Renderer.shown_camera`); `sid`, its node
+        id, whose params `reg` moves. Nothing for any other shape."""
+        fractal.step(self, reg, off, dt, eye, sid)
 
-    def pose(self) -> list[float]:
-        """The spin's pose as six plane angles, each in (−π, π] — what a
-        loadable patch saves (`params.POSE_IDS`) — one pose
-        per picture, by one road:
 
-        - a 3D shape: its own XY, XZ and YZ folded, the W planes 0 — body
-          or none (its W planes and any body do nothing to it);
-        - a 4D shape with no body turned in: its angles as drawn
-          (`geometry.view_angles`: the 3D ones alone while the switch
-          holds), each folded on its own plane — the same rotation *and*
-          the same motion after a load (re-deriving the six
-          from the matrix can pick another branch, cos < 0 on a plane,
-          which turns that plane backwards once the integrator adds to it);
-        - a 4D shape with a body: the turn it is drawn at — R(its
-          angles)·body — read back as six angles (`geometry.pose_angles`),
-          the body folded in, so a load that sets them (`set_pose`) draws
-          it the same whichever way the switch stands;
-        - a scene (`Shape.layers`): its layers turn at fractions of the
-          angles (`spin` 0.4, −0.7 …), so a turn is not a fold of one — the
-          angles as they stand, unfolded (a 3D scene's W planes 0); a 4D
-          scene with a body turned in folds it as a 4D shape does, its 3D
-          layers taking the folded XY, XZ and YZ (the one case not exact).
+WHOLE = (1.0, False)          # the whole turn's key in `ShapeState.spins`
 
-        The folded roads return angles in (−π, π]; a scene's are as they
-        stand (`loadable.pose_angle` rounds both the same way)."""
-        ang = [float(a) for a in self.ang]
-        scene = bool(SHAPES[self.shape].layers)
-        if scene and (is_3d(self.shape) or (self.body is None and not self.held)):
-            return ang[:3] + [0.0] * 3 if is_3d(self.shape) else ang
-        if is_3d(self.shape) or self.body is None:
-            drawn = view_angles(self.shape, ang, self.held)
-            return [math.remainder(float(a), 2.0 * math.pi) + 0.0 for a in drawn]
-        B = np.asarray(self.body, dtype=np.float64)
-        return pose_angles(rot_matrix(view_angles(self.shape, ang, self.held)) @ B)
 
-    def set_pose(self, angles) -> None:
-        """Set the turn to six plane angles (`pose`): no body, the 3D switch
-        not yet holding — the next `integrate` folds the pose into a fresh
-        body if the switch is on, the same pose either side, and a draw
-        before it sees R(angles) alone, the same picture."""
-        self.ang = [float(a) for a in angles]
-        self.body = None
-        self.held = False
+def _identity_pair() -> tuple[np.ndarray, np.ndarray]:
+    return np.array([0.0, 0.0, 0.0, 1.0]), np.array([0.0, 0.0, 0.0, 1.0])
+
+
+def _plane_pair(angles, flat: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """The turn of plane angles `angles`, the planes one by one in
+    `PLANES`' order (`geometry.rot_matrix` of them); `flat`, the W planes
+    left out."""
+    pair = _identity_pair()
+    for p, a in enumerate(angles):
+        if a and not (flat and p in W_PLANES):
+            one = [0.0] * 6
+            one[p] = a
+            pair = pair_turn(pair, plane_turn(one))
+    return pair
+
+
+class _Phases(list):
+    """A shape's phases as a list (`ShapeState.ang`): an item written is a
+    phase written (`ShapeState.set_phase`)."""
+
+    def __init__(self, state: ShapeState, phases) -> None:
+        super().__init__(phases)
+        self._state = state
+
+    def __setitem__(self, p, v) -> None:
+        super().__setitem__(p, v)
+        self._state.set_phase(p, v)
+
+
+def shape_of(view, name: str = SHAPE) -> ShapeState:
+    """Shape node `name`'s state in `view`'s store (`ViewState.nodes`)."""
+    return view.nodes[name]
+
+
+@dataclass
+class PatternState:
+    """A faces pattern node's values (`pattern.<n>.*`: `params.declare_nodes`),
+    read once a frame by the renderer (`ViewState.nodes`, `pattern_of`):
+    `mode` the pattern (an index into `patterns.MODES`, 0 the flat fill), `mix`
+    the flat ↔ pattern blend, `mod` the eight pattern inputs
+    (`pattern.<n>.mod.<k>`, 1.0 the un-driven look), and the media layer over
+    the pattern — the picture wired into `pattern.<n>.media` — at `media_alpha`,
+    `media_scale` wide (face-UV units: the face spans 1.0), moving on the
+    path `media_path` (0 still, 1 circle, 2 figure-8, 3 sway:
+    `params.MEDIA_PATHS`) `media_amp` from the face centre at `media_rate`
+    rad/s. `media_phase` is the path's phase, `media_rate` integrated by the
+    host (`ViewState.integrate`): no param, never saved. A value, never a
+    rebuild."""
+
+    mode: int = 0
+    mix: float = 1.0
+    media_alpha: float = 1.0
+    media_scale: float = 0.9
+    media_path: int = 0
+    media_amp: float = 0.15
+    media_rate: float = 1.0
+    media_phase: float = 0.0
+    mod: list[float] = field(default_factory=lambda: [1.0] * N_MOD)
+
+
+def pattern_of(view, name: str | None = PATTERN) -> PatternState:
+    """Pattern node `name`'s state in `view`'s store (`ViewState.nodes`); a
+    fresh one — the un-driven pattern, its layer at its defaults — while
+    the graph holds no such node (`name` None: no pattern at all)."""
+    got = getattr(view, "nodes", {}).get(name) if name is not None else None
+    return got if got is not None else PatternState()
+
+
+@dataclass
+class ViewState(writes.Observed):
+    """The deck's live look: the node store (`nodes`: each shape node's
+    `ShapeState` under its id, `shape.1` always there, each faces pattern's
+    `PatternState`, each camera's `CameraState`, each instancing node's
+    `InstancesState`, and every other node's) — what the renderer reads."""
+
+    # each node's state by the id its params hang under (the shape's
+    # `shape.1`, its `ShapeState`; `switch.1`, a keyed node's `<node>.key`,
+    # an effect node's `acid.1`, a hands node's `hands.1`, its
+    # `ghost.GhostState`), declared with the registry (the shape's:
+    # `params.build_patch`) or from the loadable patch's graph
+    # (`params.declare_nodes`, `params.declare_keys`, the effects'
+    # `fx.FxState.hold`) and read once a frame by the renderer
+    # (`graph.Frame.nodes`, an effect's through `fx.FxState.values`)
+    nodes: dict[str, Any] = field(default_factory=lambda: {SHAPE: ShapeState()})
+
+    def seed_phases(self, t: float) -> None:
+        """Set each instancing node's and the media path's phases as if their
+        rates had always been what they are now, `t` seconds in: what
+        t × rate gives, the clock the host's integration replaces —
+        `Renderer._pattern_clock`'s first call. For a pinned clock (the
+        golden harness, the shot tools): seeded at t, then `integrate(dt)`
+        each frame, the phase is (t + k·dt) · rate at a constant rate."""
+        for c in self.nodes.values():
+            if isinstance(c, InstancesState):    # each instancing node's motion
+                c.phase = (t * c.rate) % INST_PERIOD
+            elif isinstance(c, PatternState):  # the pattern's media path
+                c.media_phase = (t * c.media_rate) % MEDIA_PERIOD
+
+    def selects(self) -> dict[str, int]:
+        """Each switch's pick, switch id → 0 off, 1–8 its input: what the
+        renderer reads once a frame (`graph.Frame.selects`)."""
+        return {sid: int(st.select) for sid, st in self.nodes.items()
+                if isinstance(st, SwitchState)}
+
+    def integrate(self, dt: float) -> None:
+        """Each frame's phases: every node's that moves on its own — the
+        shapes' spins (`ShapeState.integrate`), each instancing node's motion,
+        each faces pattern's media path.
+
+        The copies' motion and the media path are integrated
+        here and not as t × rate in the draw — a step on a rate changes the
+        slope of the phase, never its value. Each is wrapped at a period of
+        every use (`INST_PERIOD`, `MEDIA_PERIOD`) so it never grows. They run
+        whether or not the shape's spin is playing, as the wall clock they
+        replace did."""
+        for c in getattr(self, "nodes", {}).values():
+            if isinstance(c, InstancesState):        # each instancing node's motion
+                c.phase = (c.phase + dt * c.rate) % INST_PERIOD
+            elif isinstance(c, PatternState):        # the pattern's media path
+                c.media_phase = (c.media_phase + dt * c.media_rate) % MEDIA_PERIOD
+            elif isinstance(c, ShapeState):
+                c.integrate(dt)

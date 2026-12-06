@@ -505,16 +505,18 @@ follows the Switch rather than inventing a Controls card for one
 component.
 Checkbox is 47 toggle params and the cheapest of them.
 
-**5. One `ui_pane.py` section is ported: CAMERA.** On its own branch,
+**5. One `ui_pane.py` section is ported: CAMERA.** (The pages this section and 5b
+name are gone: `ui_camera.py` is now a camera node's panel, the shape's is
+`ui_shape.py`, and `ui_view.py` and `tests/test_ui_camera.py` were deleted.) On its own branch,
 `claude/dkit-port-ui-pane`, cut from `claude/magical-ritchie-fkh5e0` so it
 can be kept or dropped whole.
 
-What was ported: the seven continuous params (`camera.zoom/yaw/pitch/pan.x/
+What was ported: the seven continuous params (`shape.1.scale/yaw/pitch/position.x/
 pan.y`, `eye.fov/distance`), Reset view, and its key hint. Each field is a
 header (label left, readout right) over the kit's `interact.slider`, laid out
 by `box.flex` on `tokens.SPACE`; Reset view is `comp_button.ui_button`
-(`secondary`, `sm`); the `R` is a `draw.kbd`. `Panel._page_camera` is still
-the section's entry and calls `ui_camera.page`, which falls back to
+(`secondary`, `sm`); the `R` is a `draw.kbd`. `Panel._page_camera` was still
+the section's entry and called `ui_camera.page`, which fell back to
 `Panel._camera_stock` without the kit or with `HYPERSPACE_KIT=0` - the A/B
 switch for looking at both.
 
