@@ -4,7 +4,6 @@ renderer's view state."""
 from __future__ import annotations
 
 import json
-from types import SimpleNamespace
 
 import pytest
 from lifted import lifted
@@ -197,14 +196,14 @@ def test_a_nodes_params_come_and_go_with_it(check):
      ("matte", "matte.1.feather", 8.0, "feather")],
     ids=["resize", "segment", "matte"])
 def test_a_nodes_params_write_the_view_state_the_renderer_reads(kind, pid, value, field):
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
+    from support.analyzer import engine
+
     from hyperspace.control import Control
 
     v = view.ViewState()
     assert list(v.nodes) == [view.SHAPE]                 # the shape alone
-    chain = Analyzer(Analyser())
-    reg = params.build_registry(v, Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    reg = params.build_registry(v, Control(audio), audio)
     node = pid.rpartition(".")[0]
     assert reg.node_state is v.nodes
     params.declare_nodes(reg, kind, [node])

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from support.deck import _feed
 from support.analyzer import feed
+from support.deck import _feed
 from support.undo import DT, boot
 
 from hyperspace.deck import Deck, Fade, Mix

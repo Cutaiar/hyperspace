@@ -103,7 +103,7 @@ def test_a_band_preset_opened_from_the_desk_undoes_as_one_step_with_its_strips_a
     """`band.preset` loads a band preset whole onto the analyzer the desk controls,
     one step on that analyzer's own stack; undo puts back the strips, edited ones
     included, and the name of the band preset they were on."""
-    reg, lib, control = rig.reg, rig.lib, rig.control
+    reg, control = rig.reg, rig.control
     devices = DeviceStacks(rig.deck.meta_reg, rig.audio)
 
     def go():

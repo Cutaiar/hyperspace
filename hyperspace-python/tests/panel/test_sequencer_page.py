@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 from imgui_bundle import imgui, implot
+from support.analyzer import engine
 from support.meta_controller import DESK, _pointed
 from support.midi import note, push, rig, shift  # noqa: F401 — `rig` is a fixture
 from support.ui_shell import page_frame
@@ -31,8 +32,6 @@ from hyperspace import (
     ui_seq,
     undo,
 )
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.control import Control
 from hyperspace.library import Library
@@ -72,9 +71,8 @@ def ui_rig(tmp_path):
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
     apply_style()
     load_fonts()
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
+    audio, _ = engine()
+    control = Control(audio)
     view = ViewState()
     lib = Library(tmp_path, period=0.0)
     reg = build_registry(view, control, audio, lib.install)

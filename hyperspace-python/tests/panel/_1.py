@@ -218,7 +218,7 @@ def route_page(tmp_path, monkeypatch):
     """A rig with one lane push on shape.1.bright (rest 0.4) and its rows drawn."""
     with build_rig(tmp_path) as r:
         imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-        b = r.router.table.add(Binding("lane:1", "shape.1.bright", "push", 0.2, rest=0.4))
+        b = r.router.table.add(Binding("lane@analyzer:1", "shape.1.bright", "push", 0.2, rest=0.4))
         d = Driver(step=lambda: rows_frame(r, [b]))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))

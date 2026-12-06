@@ -80,18 +80,18 @@ def _app(media=None, view=None):
     import tempfile
     from pathlib import Path
 
+    from support.analyzer import engine
+
     from hyperspace import lfo, loadable, routing, tempo
-    from hyperspace.analysis import Analyser
-    from hyperspace.analyzer import Analyzer
     from hyperspace.control import Control
     from hyperspace.fx import FxState
     from hyperspace.library import Library
     from hyperspace.params import build_registry
 
     home = Path(tempfile.mkdtemp(prefix="hyperspace-switch-"))
-    chain = Analyzer(Analyser())
+    audio, _ = engine()
     lib = Library(home, period=0.0)
-    reg = build_registry(view, Control(chain), SimpleNamespace(chain=chain), lib.install,
+    reg = build_registry(view, Control(audio), audio, lib.install,
                          fx=FxState(), media=media)
     clock = tempo.Clock(now=lambda: 0.0)
     lfos = lfo.LFOs(seed=1)

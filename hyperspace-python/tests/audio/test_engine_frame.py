@@ -3,8 +3,8 @@
 
 import numpy as np
 import pytest
-from support.audio import FakeStream, fake_sd  # noqa: F401
 from support.analyzer import engine
+from support.audio import FakeStream, fake_sd  # noqa: F401
 from support.audio_mix import Sine
 from support.media_mixer import DT, opened, rig
 

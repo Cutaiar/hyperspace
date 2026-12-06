@@ -23,7 +23,7 @@ def test_a_route_added_on_routing_is_a_cable_on_graph_next_frame(rig):  # noqa: 
     canvas the next frame, and gone when ROUTING deletes it."""
     frame(rig.panel, "graph")
     n0 = sum(1 for c in ui_graph._state(rig.panel)["view"].cables if c.kind == "route")
-    b = ui_routing.add_route(rig.panel, "shape.1.bright", "lane:2", 0.4)
+    b = ui_routing.add_route(rig.panel, "shape.1.bright", "lane@analyzer:2", 0.4)
     frame(rig.panel, "graph")
     view = ui_graph._state(rig.panel)["view"]
     assert sum(1 for c in view.cables if c.kind == "route") == n0 + 1
@@ -170,12 +170,12 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     router = Router(reg, Bindings([]))
     panel.router = router
     before = ui_routing._sources(panel, router)
-    assert all(s.startswith("lane:") for s, _ in before)
+    assert all(s.startswith("lane@") for s, _ in before)
     lfos.publish(router)
     router.labels["hand"] = ["L x", "R x"]
     router.feed("ext", [0.0] * 3)
     srcs = ui_routing._sources(panel, router)
-    order = [s.split(":")[0] for s, _ in srcs]
+    order = [s.split(":")[0].partition("@")[0] for s, _ in srcs]
     assert order == sorted(order, key=("lane", "lfo", "hand", "ext").index)
     assert [(s, lb) for s, lb in srcs if s.startswith("lfo:")] == [
         (f"lfo:{i}", f"lfo LFO {i + 1}") for i in range(4)]
@@ -190,7 +190,8 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     offered = ui_routing.base_targets(panel)
     ids = {q.id for q in offered}
     assert "shape.1.bright" in ids and "shape.1.lines_alpha" in ids
-    assert not ids & {"tempo.bpm", "master.gain", "band.sel.trim", "band.0.trim"}
+    assert not ids & {"tempo.bpm", "band.analyzer.gain", "band.analyzer.0.trim", "band.sel.trim",
+                      "band.ctl.0.trim"}
     assert all(part_of(q) == "patch" and q.persist and not q.alias for q in offered)
     assert not any(q.group == "macro" for q in offered)
     assert all(routing.base_refusal(q.id, reg) is None for q in offered)

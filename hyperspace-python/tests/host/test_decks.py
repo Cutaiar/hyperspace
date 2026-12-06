@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from built import patch, put, put_show, show
+from support.analyzer import engine, feed
 from support.app_boundary import ORDER, Stub, _host
 from support.faces_view import copies_of
 from support.loadable import have_instances
@@ -16,7 +17,6 @@ from support.media_channels import EIGHT
 from support.media_mixer import rig as media_rig
 from support.media_mixer import track
 from support.meta_controller import DESK, _pointed
-from support.analyzer import engine, feed
 from support.undo import DT, boot
 
 from hyperspace import app, graphview, lfo, loadable, tempo, undo

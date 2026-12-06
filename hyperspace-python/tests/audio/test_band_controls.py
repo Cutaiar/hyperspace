@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 from support import band_presets
-from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.analyzer import engine
+from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.undo import boot
 
 from hyperspace import analyzer as A
@@ -107,7 +107,7 @@ def test_the_desk_opens_a_band_preset_by_its_place_in_the_list(tmp_path):
 
 
 def test_reload_loads_the_current_band_preset_again_whole(tmp_path):
-    reg, control, lst, lib = wired(tmp_path)
+    reg, control, lst, _lib = wired(tmp_path)
     added = control.add_band()
     reg["band.reload"].fire()                         # none current: nothing
     assert lst.chain.n == 7 and control.current == {}
@@ -194,7 +194,7 @@ def test_adding_removing_or_moving_a_band_rebuilds_its_params_on_both_decks(two,
 
 
 def test_landing_a_layout_rebuilds_the_params_and_restore_lands_the_values():
-    reg, control, lst = rig()
+    reg, _control, lst = rig()
     lay = {"bands": [{"f": 80, "q": 1}, {"f": 800, "q": 1, "curve": "BUTTER"}]}
     reg["band.analyzer.layout"].set(json.dumps(lay))
     assert lst.chain.n == 2 and "band.analyzer.2.f" not in reg and "band.ctl.2.f" not in reg
@@ -209,7 +209,7 @@ def test_landing_a_layout_rebuilds_the_params_and_restore_lands_the_values():
 
 
 def test_an_edited_band_preset_reloads_with_its_layout(tmp_path):
-    reg, control, lst, lib = wired(tmp_path)
+    reg, control, lst, _lib = wired(tmp_path)
     doc = band_presets.doc("Balanced")
     doc["name"] = "Warm"
     doc["values"]["band.1.atk"] = 0.777

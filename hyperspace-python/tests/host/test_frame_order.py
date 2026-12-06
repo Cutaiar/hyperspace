@@ -9,8 +9,8 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from support.app_boundary import ORDER, Stub, _boom, _host, fake  # noqa: F401
 from support.analyzer import engine, feed
+from support.app_boundary import ORDER, Stub, _boom, _host, fake  # noqa: F401
 from support.undo import DT, boot
 
 from hyperspace import app, devices, fractal, geometry, grip, lfo, routing, undo

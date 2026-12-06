@@ -54,19 +54,19 @@ def test_a_node_the_sprout_menu_added_takes_the_one_port_that_fits(rig):
 def test_a_node_with_several_ports_asks_which_one(rig):
     panel, table = rig.panel, rig.router.table
     frame(panel, "graph")
-    st = _arm(panel, "out:lane:0")
+    st = _arm(panel, "out:lane@analyzer:0")
     m = ui_graph.add_modifier(panel, "combine", at=(300.0, 40.0))     # two inputs
     frame(panel, "graph")
     assert table.modifier(m.id).inputs == ("", "")      # nothing taken yet
     held = st["land"]
-    assert held is not None and held["node"] == m.id and held["fixed"] == "out:lane:0"
+    assert held is not None and held["node"] == m.id and held["fixed"] == "out:lane@analyzer:0"
     # it is the picker a drag onto a collapsed node's stub opens, so the
     # ports are its rows — and picking one wires the cable
     menu = ui_menu.Menu("t.land")
     ui_graph._land_menu(panel, st, st["view"], menu)
     assert menu.labels()[:2] == ["in 1", "in 2"]
     assert menu.pick(f"in:{m.id}.1")
-    assert table.modifier(m.id).inputs == ("", "lane:0")
+    assert table.modifier(m.id).inputs == ("", "lane@analyzer:0")
 
 
 def test_a_picture_node_wired_from_a_pin_it_cannot_take_says_so(rig):
@@ -97,7 +97,7 @@ def test_a_node_that_fits_is_wired_from_a_render_pin(rig):
 def test_a_pick_that_adds_nothing_drops_the_wait(rig):
     panel = rig.panel
     frame(panel, "graph")
-    st = _arm(panel, "out:lane:0")
+    st = _arm(panel, "out:lane@analyzer:0")
     for _ in range(ui_graph.SPROUT_WAIT):
         assert st["sprout_wire"] is not None
         frame(panel, "graph")
@@ -126,11 +126,11 @@ def test_the_sprout_menu_is_the_picker_headed_by_the_pin(rig):
     panel = rig.panel
     frame(panel, "graph")
     st = ui_graph._state(panel)
-    st["sprout"] = {"pin": "out:lane:0", "at": (10.0, 20.0)}
+    st["sprout"] = {"pin": "out:lane@analyzer:0", "at": (10.0, 20.0)}
     m = ui_menu.Menu("t.sprout")
     ui_graph._sprout_menu(panel, st, st["view"], m)
     assert m.rows[0].label == ui_graph.SPROUT_FROM.format(
-        name=ui_graph._name(st["view"], "out:lane:0"))
+        name=ui_graph._name(st["view"], "out:lane@analyzer:0"))
     assert m.hint == ui_graph.ADD_SEARCH            # it searches, as the picker does
     assert m.row("modifier", "smooth") is not None
 

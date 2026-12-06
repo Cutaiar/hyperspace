@@ -8,6 +8,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from imgui_bundle import imgui, implot
+from support.analyzer import engine
 from support.graphview import views
 from support.routing import legacy6_routes
 from wiredframe import wiring as wired_for
@@ -26,8 +27,6 @@ from hyperspace import (
     undo,
 )
 from hyperspace import graph as G
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.control import Control
 from hyperspace.library import Library
@@ -159,9 +158,8 @@ def bank_rig(tmp_path):
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
     apply_style()
     load_fonts()
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    audio = NS(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
+    audio, _ = engine()
+    control = Control(audio)
     view = ViewState()
     lib = Library(tmp_path, period=0.0)
     reg = build_registry(view, control, audio, lib.install)

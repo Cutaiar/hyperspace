@@ -7,10 +7,10 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+from support.analyzer import engine as analyzer_engine
 from support.audio_mix import HZ, Sine
 from support.media_channels import EIGHT, Here
 from support.media_mixer import DT, Factory, VideoOpener
-from support.analyzer import engine as analyzer_engine
 from support.undo import boot
 
 from hyperspace import app, lfo, undo
