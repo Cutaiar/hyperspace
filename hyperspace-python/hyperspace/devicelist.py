@@ -11,8 +11,11 @@ it (`ui_players.loose`), and dragging it to a player calls `adopt`.
 
 **A role never renumbers.** Roles are row addresses, so:
 
-- A role, once in the list, is never rewritten, and a new entry goes at the end, so no
-  controller's place among its kind (which names its rows) moves.
+- A role, once in the list, is never renumbered or given to another controller by the
+  list, and a new entry goes at the end, so no controller's place among its kind (which
+  names its rows) moves. An entry's own fields (`EDITABLE`: `name`, `taps`, `source`,
+  `device`, `channels`) can be changed (`update`), and an entry dropped (`remove`); the
+  role stays what rows name, so a row of a removed role waits as a controller not set up.
 - A new role comes from what the controller *is*, never from when it arrived: an APC40 is
   ``apc40``, a pad is its model's id, any other MIDI port the slug of its name. Both Macs
   get the same name for the same controller, in any order.
@@ -50,7 +53,13 @@ shared file when it's back, with no restart.
 
 **The other Mac.** Drive moves the file's mtime and can land an older copy over ours, so
 every write is read, merge, write, and an adopt is held for `HOLD_S` after its write: if a
-file arrives without it, it is written back in. Both Macs converge on the union, and
+file arrives without it, it is written back in. An `update` and a `remove` are held the same
+way, and nothing is stored for them in the file: the merge applies this Mac's pending edits
+to the file's list first (a removed role is dropped, an updated role's fields are laid over
+what the file holds, and a role the file lacks is left lacking), then adds what waits. So
+an older file that still has a removed entry or the old field values is put right within
+`HOLD_S`; a newer edit of the same role on the other Mac wins only if it lands after the
+hold lapses, and within it ours does. Both Macs converge on the union, and
 neither writes when the file already says it, so they don't take turns. A list that
 can't be read (half synced, a newer build's) is never written over: the old list stands, the
 devices keep running, and it is read again. A role adopted on both Macs as two different
@@ -70,6 +79,7 @@ Call everything from the main thread.
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -93,7 +103,8 @@ COPY = "devices.last.json"      # in the home, beside players.json
 HERE = "devices.here.json"      # …and what's on, on this Mac
 SCHEMA = "devices/1"
 HERE_SCHEMA = "devices.here/1"
-HOLD_S = 600.0                  # how long a written adopt is put back if a file lacks it
+HOLD_S = 600.0                  # how long a written adopt or edit is put back if a file lacks it
+EDITABLE = ("name", "taps", "source", "device", "channels")     # the fields `update` sets
 LOOK_S = 1.0                    # the worker stats the file this often
 RETRY_S = 2.0                   # what failed is tried again after this, doubling…
 RETRY_MAX_S = 30.0              # …up to this
@@ -200,6 +211,15 @@ class _Waiting:
     adopted: bool = True            # a seed's gives way to the file; an adopt takes a free name
 
 
+@dataclass
+class _Edit:
+    """An edit of an entry the shared file may not say yet: `fields` laid over the entry,
+    or None for the entry dropped."""
+
+    fields: dict | None
+    until: float | None = None      # None: not written
+
+
 # ---------------------------------------------------------------- the worker's half
 
 @dataclass
@@ -208,6 +228,7 @@ class _Job:
 
     fallback: list[dict]
     waiting: list[tuple[str, dict, bool]]
+    edits: list[tuple[str, dict | None]]
     seen: tuple
     force: bool
     may_make: bool
@@ -225,6 +246,7 @@ class _Seen:
     write_error: str = ""
     moved: list[tuple[str, dict]] = field(default_factory=list)
     differs: list[str] = field(default_factory=list)
+    applied: list[tuple[str, dict | None]] = field(default_factory=list)   # the job's edits
 
 
 def _read(path: Path, root: Path) -> tuple[list[dict] | None, str, str]:
@@ -245,12 +267,28 @@ def _without_enabled(e: dict) -> dict:
     return {k: v for k, v in e.items() if k != "enabled"}
 
 
-def _union(doc: list[dict], waiting: list[tuple[str, dict, bool]]
+def _edited(raw: list[dict], edits: list[tuple[str, dict | None]]) -> list[dict]:
+    """`raw` with the edits applied: a removed role dropped, an updated one's fields laid
+    over the entry `raw` holds (a role `raw` lacks stays lacking). A new list."""
+    out = [dict(e) for e in raw]
+    for role, fields in edits:
+        if fields is None:
+            out = [e for e in out if str(e.get("role", "")) != role]
+        else:
+            for e in out:
+                if str(e.get("role", "")) == role:
+                    e.update(copy.deepcopy(fields))
+    return out
+
+
+def _union(doc: list[dict], waiting: list[tuple[str, dict, bool]],
+           edits: list[tuple[str, dict | None]] = ()
            ) -> tuple[list[dict], list[tuple[str, dict]], list[str]]:
-    """`doc` and what waits: (the list, the adopts that had to move, the seeds that gave
-    way). The file's stands on a role in both; an adopt of a different controller under a
-    role the file gave away takes a free name."""
-    out = [dict(e) for e in doc]
+    """`doc` with `edits` applied, and what waits: (the list, the adopts that had to move,
+    the seeds that gave way). The file's stands on a role in both; an adopt of a different
+    controller under a role the file gave away takes a free name. A role removed and
+    adopted again is dropped from the file's list first, so the adopt is added anew."""
+    out = _edited(doc, list(edits))
     moved: list[tuple[str, dict]] = []
     differs: list[str] = []
     for role, entry, adopted in waiting:
@@ -279,8 +317,9 @@ def _cycle(path: Path, root: Path, job: _Job, tmp_name: str) -> _Seen:
             return _Seen(state, why=why, stat=_stat(path, root))
         if state == _ABSENT and not job.may_make:
             return _Seen(state, stat=stat)      # (nor for an adopt: it would bring the defaults)
-        merged, moved, differs = _union(doc if doc is not None else job.fallback, job.waiting)
-        seen = _Seen(state, merged=merged, moved=moved, differs=differs)
+        merged, moved, differs = _union(doc if doc is not None else job.fallback, job.waiting,
+                                        job.edits)
+        seen = _Seen(state, merged=merged, moved=moved, differs=differs, applied=list(job.edits))
         if merged == doc:
             seen.wrote = True
         else:
@@ -323,6 +362,7 @@ class DeviceList:
         self.held = ""                          # what stands all run: the seed not read
         self.raw: list[dict] = []
         self.waiting: dict[str, _Waiting] = {}
+        self.edits: dict[str, _Edit] = {}       # role -> an update or remove, held like `waiting`
         self.here: dict[str, bool] = {}
         self.renames: list[tuple[str, str]] = []     # roles a rename moved: the holders follow
         self._said = ""
@@ -462,10 +502,19 @@ class DeviceList:
     # ---- keeping up ----
 
     def _job(self) -> _Job:
-        unwritten = any(w.until is None for w in self.waiting.values())
+        unwritten = self._unwritten_adopts() or self._unwritten_edits()
         return _Job([dict(e) for e in self.raw],
                     [(r, dict(w.entry), w.adopted) for r, w in self.waiting.items()],
-                    self._seen, bool(unwritten or self._unread or self._said), self._may_make)
+                    self._edit_list(), self._seen, bool(unwritten or self._unread or self._said), self._may_make)
+
+    def _unwritten_adopts(self) -> bool:
+        return any(w.until is None for w in self.waiting.values())
+
+    def _unwritten_edits(self) -> bool:
+        return any(e.until is None for e in self.edits.values())
+
+    def _edit_list(self) -> list[tuple[str, dict | None]]:
+        return [(r, copy.deepcopy(e.fields)) for r, e in self.edits.items()]
 
     def _give(self) -> None:
         """A cycle, on the worker. At most one is out."""
@@ -514,7 +563,7 @@ class DeviceList:
                 self._save_here()
             self._note(f"devices: the other Mac named another controller {old}: this one is {new}")
         self._held_list = False
-        merged = [dict(e) for e in r.merged]
+        merged = _edited(r.merged, self._edit_list())       # (edits made since the job went out)
         have = {str(e.get("role", "")) for e in merged}
         merged += [dict(w.entry) for role, w in self.waiting.items() if role not in have]   # since
         if merged != self.raw:
@@ -538,6 +587,9 @@ class DeviceList:
             for role, w in self.waiting.items():
                 if w.until is None and role in written:
                     w.until = until
+            for role, e in self.edits.items():
+                if e.until is None and (role, e.fields) in r.applied:
+                    e.until = until
             self._next, self._delay = now + LOOK_S, RETRY_S
         else:
             self._say(f"{FILE} not written ({r.write_error}): kept on this Mac, and tried again.")
@@ -585,6 +637,9 @@ class DeviceList:
         for role, w in list(self.waiting.items()):
             if w.until is not None and now >= w.until:
                 del self.waiting[role]
+        for role, e in list(self.edits.items()):
+            if e.until is not None and now >= e.until:
+                del self.edits[role]
         if self._asked:
             if now - self._asked_at >= STALL_S:
                 self._say("The shared library isn't answering: controllers as they are, and a "
@@ -630,11 +685,25 @@ class DeviceList:
         finally:
             if got:
                 self._local_lock.release()
-        if self.copy is None and any(w.until is None for w in self.waiting.values()):
+        if self.copy is None and (self._unwritten_adopts() or self._unwritten_edits()):
             self._shared.wait(CLOSE_S)
             self._take()
-            if any(w.until is None for w in self.waiting.values()):
+            if self._unwritten_adopts() or self._unwritten_edits():
                 self._landed(_cycle(self.path, self.root, self._job(), f"{self._tmp}.quit"))
+        elif self._unwritten_edits() and not self.local_only:
+            # an edit is in no copy: one last try at the library, for `CLOSE_S` at most
+            self._shared.wait(CLOSE_S)
+            self._take()
+            if self._unwritten_edits():
+                box: list[_Seen] = []
+                job, tmp = self._job(), f"{self._tmp}.quit"
+                t = threading.Thread(target=lambda: box.append(_cycle(self.path, self.root, job, tmp)),
+                                     daemon=True)
+                t.start()
+                t.join(CLOSE_S)
+                if box:
+                    self._landed(box[0])
+        # DEBT: device-list-edit-lost-without-library
 
     # ---- adopting, and on or off ----
 
@@ -655,6 +724,54 @@ class DeviceList:
         if not self._asked:
             self._give()
         return role
+
+    def update(self, role: str, /, **fields) -> bool:
+        """Set the own fields of the entry `role` (`EDITABLE`) to `fields`; False when the
+        list holds no such role. A ValueError for any other field, `role` included: the role
+        is what rows name. Memory first, as `adopt`: the worker writes it, and the list is
+        held to it for `HOLD_S` after (a file that arrives with the old values gets them
+        changed again). The caller applies the list."""
+        bad = [k for k in fields if k not in EDITABLE]
+        if bad:
+            raise ValueError(f"a device's {', '.join(sorted(bad))} can't be updated here "
+                             f"(only {', '.join(EDITABLE)})")
+        self._take()
+        have = next((e for e in self.raw if str(e.get("role", "")) == role), None)
+        if have is None:
+            return False
+        fields = copy.deepcopy(fields)
+        if all(have.get(k) == v for k, v in fields.items()):
+            return True
+        self.raw = [{**e, **fields} if e is have else e for e in self.raw]
+        w = self.waiting.get(role)
+        if w is not None:
+            w.entry = {**w.entry, **fields}
+        before = self.edits.get(role)
+        sofar = before.fields if before is not None and before.fields is not None else {}
+        self.edits[role] = _Edit({**sofar, **fields})
+        self._edited_now()
+        return True
+
+    def remove(self, role: str) -> bool:
+        """Drop the entry `role`; False when the list holds none. Held as `update` is: a
+        file that arrives still listing it has it dropped again within `HOLD_S`. What waits
+        to be written under that role goes with it, and an `adopt` of it again adds the
+        controller anew. The caller applies the list."""
+        self._take()
+        if not any(str(e.get("role", "")) == role for e in self.raw):
+            return False
+        self.raw = [e for e in self.raw if str(e.get("role", "")) != role]
+        self.waiting.pop(role, None)
+        self.edits[role] = _Edit(None)
+        self._edited_now()
+        return True
+
+    def _edited_now(self) -> None:
+        self._dirty = True
+        self._keep_copy()
+        self._next = float("-inf")
+        if not self._asked:
+            self._give()
 
     def role_for(self, entry: dict) -> str:
         """What adopting `entry` now would call it (the tray's tooltip)."""

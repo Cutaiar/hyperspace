@@ -24,8 +24,15 @@ fix deletes the entry and its pointers.
 
 - **Where:** `hyperspace/patches.py:device_plan`, `hyperspace/ui_graph.py:land_devices`
 - **What it does now:** a group's device member whose role the environment lists, set up differently (another channel, another source), keeps the environment's entry, and the landing says so. There is no way, at the spawn, to take the group's.
-- **The proper fix:** the device list taking an update of an entry it holds (`DeviceList` has `adopt` only, and roles never rewritten), and the landing asking, as the conflict sheet does for rows, environment or group, per device.
+- **The proper fix:** the landing calling `DeviceList.update` on the entry the environment holds, and asking, as the conflict sheet does for rows, environment or group, per device.
 - **Cost while it stays:** a group re-spawned to put an analyzer back on its saved channel changes nothing; the entry is edited by hand in the device list.
+
+### device-list-edit-lost-without-library
+
+- **Where:** `hyperspace/devicelist.py:DeviceList.update`, `hyperspace/devicelist.py:DeviceList.remove`, `hyperspace/devicelist.py:DeviceList.close`
+- **What it does now:** an `update` or `remove` is held in memory and merged into the shared file by the worker. This Mac's copy (`devices.last.json`) keeps the edited list but not the pending edit, so an edit made while the library is unreachable, with a quit before it comes back, is not written anywhere the library's entry would not undo: at the next launch the library's entry returns.
+- **The proper fix:** persist pending edits in `devices.last.json`, as `unwritten` does for adopts. That is a file-format change: a backup before the first rewrite, a mapping that reads an old copy, and a test that opens an old file end to end.
+- **Cost while it stays:** the edit is made again.
 
 ### analyzer-devices-on-graph-groups
 
@@ -36,9 +43,9 @@ fix deletes the entry and its pointers.
 
 ### analyzer-rename
 
-- **Where:** `hyperspace/devicelist.py:DeviceList` (no update), `hyperspace/ui_analyzers.py:body`
-- **What it does now:** an analyzer device's name on screen is its entry's `name`, set when the entry is written (by hand, or by a group). The panel can't rename one: the shared device list takes adopts and never rewrites an entry it holds.
-- **The proper fix:** an update of an entry's own fields (`name`, `taps`, `source`) on `DeviceList`, merged with the other Mac's copy as an adopt is, and a rename field in the analyzer's pane.
+- **Where:** `hyperspace/ui_analyzers.py:body`
+- **What it does now:** an analyzer device's name on screen is its entry's `name`, set when the entry is written (by hand, or by a group). `DeviceList.update` can set it, but the analyzer's pane has no field that calls it.
+- **The proper fix:** a rename field in the analyzer's pane, calling `DeviceList.update(role, name=…)` and then the registry's `relist`.
 - **Cost while it stays:** naming `scar-1` "kick" means editing `devices.json` (or the group that brings it) by hand.
 
 ### migration-analyzer-id-taken
