@@ -124,7 +124,7 @@ def apply(world, state: GripState, closed: Callable[[str], bool]) -> None:
     if not state.on:
         _off(world, shape)
         return
-    hand, other = worlds.HANDS[state.side], worlds.HANDS[state.other]
+    hand, other = worlds.PALM_IDS[state.side], worlds.PALM_IDS[state.other]
     j = world.joints.get(shape)
     if j is None or j.hand != hand:
         j = world.joint(shape, worlds.Joint(hand, other))
@@ -165,7 +165,7 @@ def _off(world, shape: str) -> None:
         world.bodies.pop(shape, None)
         return
     if j is None:
-        j = world.joint(shape, worlds.Joint(worlds.HANDS["right"], worlds.HANDS["left"]))
+        j = world.joint(shape, worlds.Joint(worlds.PALM_IDS["right"], worlds.PALM_IDS["left"]))
     if b is None:
         b = world.body(shape, worlds.Body(boxed=True))
     b.boxed = bool(getattr(obj, "bounded", True))      # (the space is not boxed)

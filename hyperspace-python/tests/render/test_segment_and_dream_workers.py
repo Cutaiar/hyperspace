@@ -90,9 +90,9 @@ def _rig(ctx, section=DREAM, source=None, values=None):
 
 
 def _draw(ctx, r, t, size=(32, 24)):
-    from hyperspace.outputs import Switches, View
+    from hyperspace.outputs import OutputDraw, Switches
 
-    v = View(Switches(), size, target=_fbo(ctx, *size))
+    v = OutputDraw(Switches(), size, target=_fbo(ctx, *size))
     r.draw_outputs(_faces(), *size, 1.0, [v], t_now=t)
     assert ctx.error == "GL_NO_ERROR"
     return _px(v.target)[size[1] // 2, size[0] // 2]
@@ -574,7 +574,7 @@ def test_one_live_dream_a_second_passes_through_said(ctx):
                             {"kind": "effect", "file": "dream", "instance": 2}])
     fake = Fake()
     r = _rig(ctx, section, source=fake)
-    r.fx.state.set_instances({"dream": 2})
+    r.fx.state.set_node_counts({"dream": 2})
     r.fx.state.values["dream.2"]["on"] = True
     _draw(ctx, r, 1.1)
     _draw(ctx, r, 1.2)

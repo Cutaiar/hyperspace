@@ -3264,7 +3264,7 @@ KIND_HUE: dict[str, tuple[float, float, float]] = {
 # a render node's, by its class or a base of it; one no row names is an
 # effect's (it works on a picture)
 RENDER_HUE: dict[str, tuple[float, float, float]] = {
-    "Shape": WORLD_HUE, "Hands": WORLD_HUE, "HandsLayer": WORLD_HUE, "Readout": WORLD_HUE,
+    "Shape": WORLD_HUE, "Hands": WORLD_HUE, "HandsLayer": WORLD_HUE, "HandsGuide": WORLD_HUE,
     "PointCloud": WORLD_HUE, "Scene": WORLD_HUE, "CameraNode": WORLD_HUE,
     "Instances": WORLD_HUE,
     "MediaNode": MEDIA_HUE, "PatternNode": MEDIA_HUE, "SwitchNode": MEDIA_HUE,
@@ -6300,7 +6300,7 @@ def home_page(n: graphview.VNode):
     if n.kind == "group":
         key = _page_of_group(n.id.partition(":")[2])    # the group's key; the label is words
         return (key, None) if key is not None else None
-    if isinstance(r, (rgraph.Hands, rgraph.HandsLayer, rgraph.Readout)):
+    if isinstance(r, (rgraph.Hands, rgraph.HandsLayer, rgraph.HandsGuide)):
         return ("hands", None)
     return None
 

@@ -50,7 +50,7 @@ FIELD_INTO = {"tofield": [("pattern.1", "tofield.1.slot.1.image")],
 def test_a_depth_changed_alone_reaches_the_picture(ctx):
     """A wiring that differs only in a wire's depth draws the new depth on the
     next frame."""
-    from hyperspace.outputs import Switches, View
+    from hyperspace.outputs import OutputDraw, Switches
     from hyperspace.render import Renderer
 
     def section(d):
@@ -60,7 +60,7 @@ def test_a_depth_changed_alone_reaches_the_picture(ctx):
     r.ghost_of("hands.1").state.on = False
     r.fx.state.values["line.1"].update(on=True, angle=0.0)
     r.fx.state.values["wave.1"].update(on=True, amount=0.0, waves=2.0)
-    vs = [View(Switches(), (160, 120), target=_fbo(ctx, 160, 120))]
+    vs = [OutputDraw(Switches(), (160, 120), target=_fbo(ctx, 160, 120))]
 
     def draw(d):
         r.wiring = spec_of(section(d)).wiring()
@@ -300,7 +300,7 @@ def test_every_field_maker_shows_on_the_faces(ctx, name):
 
     base, _ = face_frame(ctx, FxState())
     st = FxState()
-    st.set_instances({"cells": 2})
+    st.set_node_counts({"cells": 2})
     pairs = [*FIELD_INTO.get(name, ()), (name, "shape.1.faces")]
     for n in {name, *(a for a, _ in pairs if a != "pattern.1")}:
         st.values[n if "." in n else f"{n}.1"].update(on=True)

@@ -35,7 +35,7 @@ def test_a_second_instance_carries_its_own_values_through_load_and_save(tmp_path
     reg = _registry(fx)
     assert reg.fx_state is fx
     first = [p.id for p in reg if p.id.startswith("acid.1.")]
-    changed = fx.set_instances({"acid": 2})
+    changed = fx.set_node_counts({"acid": 2})
     assert changed == {"acid.2"}
     declare(reg, fx, changed)
     second = [p.id for p in reg if p.id.startswith("acid.2.")]
@@ -61,7 +61,7 @@ def test_a_second_instance_carries_its_own_values_through_load_and_save(tmp_path
     fx.load()
     assert "acid.2" in fx.specs and fx.values["acid.2"]["twist"] == 1.7
     # back to one: its params go, the first's stay
-    changed = fx.set_instances({})
+    changed = fx.set_node_counts({})
     declare(reg, fx, changed)
     assert changed == {"acid.2"} and not [p for p in reg if p.id.startswith("acid.2.")]
     assert all(pid in reg for pid in first) and "acid.2" not in fx.values
@@ -98,14 +98,14 @@ def test_a_name_that_would_read_as_an_instance_is_refused(tmp_path):
 
     # `acid.2.glsl` (or any stem with a dot, or `2.glsl`) would read as an
     # instance of the naming rule: refused before parsing, with the reason,
-    # never taken for an instance and never dropped by `set_instances`
+    # never taken for an instance and never dropped by `set_node_counts`
     (tmp_path / "acid.glsl").write_text((FX_DIR / "acid.glsl").read_text())
     (tmp_path / "acid.2.glsl").write_text((FX_DIR / "acid.glsl").read_text())
     (tmp_path / "2.glsl").write_text((FX_DIR / "acid.glsl").read_text())
     fx = FxState(tmp_path)
     assert set(fx.specs) == {"acid.1"}
     assert "node" in fx.errors["acid.2"] and "node" in fx.errors["2"]
-    assert fx.set_instances({"acid": 2}) == {"acid.2"}
+    assert fx.set_node_counts({"acid": 2}) == {"acid.2"}
     assert fx.specs["acid.2"].label.endswith(" 2") and fx.specs["acid.2"].name == "acid"
     assert fx.specs["acid.1"].label.endswith(" 1")
     fx.load()                                  # a re-scan: the node stays the node

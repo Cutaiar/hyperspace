@@ -336,7 +336,7 @@ def _motion(g: np.ndarray, mode: int, amp: float, ph: float) -> np.ndarray:
     flat = g.shape[1] == 2
     gx, gy = g[:, 0], g[:, 1]
     gz = np.zeros_like(gx) if flat else g[:, 2]
-    if mode == 1:      # ORBIT — circles in a traveling wave
+    if mode == 1:      # CIRCLE — circles in a traveling wave
         th = ph + (gx + gy + gz) * 0.9
         d = [np.cos(th), np.sin(th), np.zeros_like(th)]
     elif mode == 2:    # WAVE — bob by column, sway by row

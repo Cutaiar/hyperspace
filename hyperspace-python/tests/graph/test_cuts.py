@@ -12,7 +12,7 @@ from support.graph_resize import FACTORY_FRAME
 from support.graph_wired import wired
 
 from hyperspace import graph as G
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import CutState, ResizeState
 
 from ._3 import (
@@ -52,7 +52,7 @@ def _chain(n):
 def test_a_cut_reads_its_mask_and_picture_with_the_maker_first():
     spec = _spec(("channel.a", "cut.1.image"), ("channel.b", "matte.1.image"),
                  ("matte.1", "cut.1.mask"), ("cut.1", "output.2.image"))
-    g = G.build_graph([View(Switches(), (64, 48)) for _ in range(2)], spec.wiring())
+    g = G.build_graph([OutputDraw(Switches(), (64, 48)) for _ in range(2)], spec.wiring())
     cut, matte = g.nodes["cut.1"], g.nodes["matte.1"]
     assert isinstance(cut, G.CutNode) and isinstance(matte, G.MatteNode)
     assert cut.inputs["image"] is g.nodes["channel.a"]
@@ -191,7 +191,7 @@ def test_a_cut_is_made_at_its_pictures_own_size(ctx):
              ("cut.1", "output.2.image"), ("matte.1", "output.1.image")]
     r = matte_renderer(ctx, cut_sources(a=Still(px), b=Still(_rgba(160, 90, (255, 255, 255)))),
                        pairs, (MATTE, RESIZE, CUT))
-    vs = [View(Switches(), size, target=_fbo(ctx, *size)) for _ in range(2)]
+    vs = [OutputDraw(Switches(), size, target=_fbo(ctx, *size)) for _ in range(2)]
     r.draw_outputs(matte_state(resize=ResizeState(size=2)), *size, 1.0, vs, t_now=2.0)
     assert ctx.error == "GL_NO_ERROR"
     assert _mask(r).size == (64, 36)

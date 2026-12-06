@@ -213,8 +213,8 @@ def test_riding_depth_moves_the_base_in_octaves_with_or_without_a_performer(perf
 
 # ---- the mouse
 
-def test_the_mouse_orbits_pans_and_zooms_on_the_base(fake):
-    """Left drag orbits, shift-drag or right-drag pans, the wheel zooms about
+def test_the_mouse_turns_pans_and_zooms_on_the_base(fake):
+    """Left drag turns the target, shift-drag or right-drag pans, the wheel zooms about
     the cursor — every one a relative move on the param's base."""
     g = app.glfw
     reg = _registry()

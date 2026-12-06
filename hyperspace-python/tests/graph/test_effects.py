@@ -15,7 +15,7 @@ from support.outputs import H, W, fbo, rig, run, views, wviews
 from wiredframe import Thru
 
 from hyperspace import graph as G
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, ShapeState
 
 from ._2 import _count, _effects, _end
@@ -285,7 +285,7 @@ def test_two_instances_of_one_effect_are_two_passes_with_their_own_values(ctx):
     the same rig twice, only acid.2's twist changed, another frame."""
     r = rig(ctx, effects=())
     st = r.fx.state
-    st.set_instances({"acid": 2})
+    st.set_node_counts({"acid": 2})
     st.values["acid.1"]["on"] = st.values["acid.2"]["on"] = True
     r.wiring = frame_runs.of_fx(st)  # both in the run
     calls = _count(r)
@@ -299,7 +299,7 @@ def test_two_instances_of_one_effect_are_two_passes_with_their_own_values(ctx):
     a = run(ctx, one, views(ctx, S()))[0]
     two = rig(ctx, effects=("acid.1",), hands=False)
     fx = two.fx.state
-    fx.set_instances({"acid": 2})
+    fx.set_node_counts({"acid": 2})
     fx.values["acid.2"].update(on=True, twist=1.5)
     two.wiring = frame_runs.of_fx(fx)  # both in the run
     b = run(ctx, two, views(ctx, S()))[0]
@@ -312,7 +312,7 @@ def test_two_instances_of_one_effect_are_two_passes_with_their_own_values(ctx):
     def frame(twist):
         r = rig(ctx, effects=("acid.1",), hands=False)
         st = r.fx.state
-        st.set_instances({"acid": 2})
+        st.set_node_counts({"acid": 2})
         st.values["acid.1"].update(first)
         st.values["acid.2"].update(on=True, twist=twist)
         r.wiring = frame_runs.of_fx(st)
@@ -371,8 +371,8 @@ def test_an_effect_branch_read_at_two_sizes_is_made_once_each_and_does_not_leak(
              ("acid.2.slot.1", "output.2.image")]
     r = _renderer(ctx, _media(a=Still(_rgba(16, 9, RED, right=BLUE))), pairs,
                   [_instance("acid", 2)], {"acid": 2}, {"acid.2": {"on": True, "mix": 1.0}})
-    vs = [View(Switches(), size, target=_fbo(ctx, *size)),
-          View(Switches(), size, target=_fbo(ctx, *size))]
+    vs = [OutputDraw(Switches(), size, target=_fbo(ctx, *size)),
+          OutputDraw(Switches(), size, target=_fbo(ctx, *size))]
     s = _faces()
     counts = []
     for k in range(110):

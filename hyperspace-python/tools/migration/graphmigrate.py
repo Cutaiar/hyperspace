@@ -3558,7 +3558,7 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     any version, a Hue cycle made Hue turn and its bands' field nodes
     (`hue_turns`; said). A
     fragment's ladder is `patches.forward`; the two are the one reader of
-    the one shape (`patches.shape_of` says which a file is)."""
+    the one shape (`patches.reading_of` says which a file is)."""
     notes: list[str] = []
     migrate_notes: list[str] = []
     migrated = ""

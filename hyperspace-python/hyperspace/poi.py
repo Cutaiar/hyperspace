@@ -49,14 +49,14 @@ frame rate, at most `MAX_STEPS` a frame, so a stiff string stays stable.
 is where it sits (its pose's x and y, y down: `world.pose_ids`); its depth
 (toward the eye) scales it (its scale, `DEPTH_OCTAVES` an octave a unit,
 `poi.depth`). Written as
-a scene-setter (`Param.set`, as the totem's pan and the sticks' orbit), and
+a scene-setter (`Param.set`, as the totem's pan and the sticks' turn), and
 held to the box, its depth within `DEPTH_HALF`: the string's physics runs on
 past the edge, the shape does not (`_write`):
 the poi keeps the base it found (`pan_home`, `zoom_home`) and writes home
 + its offset each frame. Anyone else's write on the pan or the zoom (a
 reset, a knob, a load) becomes the new home. Off, the base goes back to
-home. The writes land in undo and light the loadable patch's dirty dot, as an
-orbit with the stick does — and a save while the weight is out saves it
+home. The writes land in undo and light the loadable patch's dirty dot, as a
+turn with the stick does — and a save while the weight is out saves it
 out.
 
 **With the totem.** Each runs on its own switch, both from the same pad.

@@ -71,11 +71,11 @@ def _spec(section):
 
 
 def _built(section):
-    from hyperspace.outputs import Switches, View
+    from hyperspace.outputs import OutputDraw, Switches
     from hyperspace.view import ViewState
 
     st = FxState()
-    views = [View(i, ViewState(), Switches()) for i in (1, 2)]
+    views = [OutputDraw(i, ViewState(), Switches()) for i in (1, 2)]
     return G.build_graph(views, G.read_graph(section, effects=set(st.specs)).wiring(),
                          effects=tuple(sorted(st.specs)),
                          generators=tuple(sorted(G.generators_of(st))))
@@ -175,7 +175,7 @@ def test_a_knob_flag_declares_the_param_as_a_knob_and_is_part_of_the_signature(f
     assert by["a"].wrap and by["b"].polarity == "bipolar"
     write(fxdir, "t", src)
     st = FxState(fxdir)
-    st.set_instances({})
+    st.set_node_counts({})
     reg = Registry()
     declare(reg, st)
     assert [reg[f"t.1.{k}"].widget for k in "abcd"] == [Widget.KNOB, Widget.KNOB, Widget.SLIDER,

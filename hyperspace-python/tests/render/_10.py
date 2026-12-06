@@ -356,8 +356,8 @@ def dream_rig(ctx, source=None, values=None):
 def dream_draw(ctx, r, t, size=(32, 24)):
     from support.graph_faces import _faces, _fbo, _px
 
-    from hyperspace.outputs import Switches, View
-    v = View(Switches(), size, target=_fbo(ctx, *size))
+    from hyperspace.outputs import OutputDraw, Switches
+    v = OutputDraw(Switches(), size, target=_fbo(ctx, *size))
     r.draw_outputs(_faces(), *size, 1.0, [v], t_now=t)
     assert ctx.error == "GL_NO_ERROR"
     return _px(v.target)[size[1] // 2, size[0] // 2]

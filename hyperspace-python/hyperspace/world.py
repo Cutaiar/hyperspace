@@ -65,7 +65,7 @@ GROUP = "world"
 # what the mouse and the sticks move until a control says otherwise: the
 # node id of a patch's first shape
 MOVER_TARGET = "shape.1"
-HANDS = {"left": "hand.left", "right": "hand.right"}   # side → the palm object's id
+PALM_IDS = {"left": "hand.left", "right": "hand.right"}   # side → the palm object's id
 PALM = "hand"                                           # the palms' kind
 # the physics' fixed step and its cap a frame: poi.py's STEP_S and MAX_STEPS,
 # restated (this module imports nothing from the package; tests/world/test_physics_step.py
@@ -598,7 +598,7 @@ class World:
         its tracker. No bodies: nothing moves an offset. `sync` places the
         deck's nodes."""
         w = cls()
-        for side, oid in HANDS.items():
+        for side, oid in PALM_IDS.items():
             w.add(oid, PALM, present=False)
             w.puppet(oid, Palm(side))
         return w

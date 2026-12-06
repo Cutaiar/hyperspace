@@ -63,7 +63,7 @@ def test_a_tape_puts_each_hand_object_where_the_ghost_puts_its_palm(mirror):
         stage_to_world = cal.model3()                   # the hands' pose: what the ghost draws through
         leap = GH.leap_to_world(cal, m)
         turn = leap[:3, :3] / np.linalg.norm(leap[:3, 0])
-        for side, oid in W.HANDS.items():
+        for side, oid in W.PALM_IDS.items():
             obj = w[oid]
             sk = io.skeleton.get(side)
             if sk is None:

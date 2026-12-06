@@ -387,7 +387,7 @@ def _packed_pad(tmp_path, monkeypatch):
     stand_in = SimpleNamespace(fx=SimpleNamespace(state=st, error=lambda n: ""))
     with build_rig(tmp_path / "home", renderer=stand_in) as r:
         r.panel.desk = False
-        st.set_instances({})                # every file, once: the effect's params declared
+        st.set_node_counts({})                # every file, once: the effect's params declared
         fx.declare(r.reg, st)
         imgui.get_io().display_size = imgui.ImVec2(1600, 2400)
         page = show_strip(monkeypatch, r.panel, "packed.1")

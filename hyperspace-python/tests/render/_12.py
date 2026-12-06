@@ -101,7 +101,7 @@ def knob_wired(*wires, nodes=("line", "wave")):
 
 
 def render_knob(ctx, section, values):
-    from hyperspace.outputs import Switches, View
+    from hyperspace.outputs import OutputDraw, Switches
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
@@ -109,7 +109,7 @@ def render_knob(ctx, section, values):
     r.wiring = spec_of(section).wiring()
     for name, v in values.items():
         r.fx.state.values[name if "." in name else f"{name}.1"].update(on=True, **v)
-    vs = [View(Switches(), (160, 120), target=_fbo(ctx, 160, 120))]
+    vs = [OutputDraw(Switches(), (160, 120), target=_fbo(ctx, 160, 120))]
     r.draw_outputs(_faces(), 160, 120, 1.0, vs, t_now=2.0)
     assert ctx.error == "GL_NO_ERROR"
     return _px(vs[0].target).astype(int)

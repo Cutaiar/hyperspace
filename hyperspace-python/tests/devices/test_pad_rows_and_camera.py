@@ -1,6 +1,6 @@
 # ruff: noqa: F811 — `build` is a support fixture taken as an argument
 """A pad's rows each frame and the steering pad's steering job: the axis lanes it
-feeds, the stick that orbits unless a route or the totem holds it."""
+feeds, the stick that turns the target unless a route or the totem holds it."""
 
 import math
 
@@ -15,9 +15,9 @@ from hyperspace import devices
 from hyperspace.routing import Binding
 
 
-def test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_orbits(build, tmp_path):
+def test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_turns_the_target(build, tmp_path):
     # the pad device publishes the axes' names, labels and rests, feeds the axis lanes,
-    # delivers its rows and runs the sticks' steering job: a stick no route names orbits, a
+    # delivers its rows and runs the sticks' steering job: a stick no route names turns the target, a
     # routed one leaves its job; Learn pad completes through it and the learning press
     # fires nothing else
     r = build(entries(launch=False) + [{"role": "pad", "kind": "gamepad", "enabled": True,
@@ -32,7 +32,7 @@ def test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_orbits(bu
     assert r.router.labels["axis"] == list(gp.LANE_LABELS)   # the six, then the dials
     assert r.router.rests["axis"] == list(gp.LANE_RESTS)
     assert float(r.router.feeds["axis"][0]) == pytest.approx(1.0)
-    assert yaw.base > y0                                     # the left stick orbits
+    assert yaw.base > y0                                     # the left stick turns the target
     r.table.add(Binding("axis:LX", "instances.1.amplitude", "position", 1.0))
     y1 = yaw.base
     pad.frame(axes=[1.0, 0.0, 0.0, 0.0, -1.0, -1.0])
@@ -50,7 +50,7 @@ def test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_orbits(bu
     assert d.status == "lost" and r.router.feeds["axis"] is None
 
     # defaults author no look: a second pad's unrouted sticks do nothing; the primary's
-    # still orbit
+    # still turn
     rig = learn_rig(tmp_path / "second")
     ctx = devices.Context(reg=rig.reg, table=rig.table)
     one, two = LearnPad(), LearnPad()
@@ -70,7 +70,7 @@ def test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_orbits(bu
     for d in (d1, d2):
         d._dt = 1 / 60                                   # (no poll: the pads are scripted)
         d.act(rig.router)
-    assert yaw.base > y0                                 # the primary's orbits
+    assert yaw.base > y0                                 # the primary's turns
 
 
 def test_a_routed_stick_leaves_the_steering_job():
@@ -90,7 +90,7 @@ def test_a_routed_stick_leaves_the_steering_job():
     assert reg["shape.1.orientation.y"].base == pytest.approx(0.0, abs=1e-9)
 
 
-def test_a_real_joycon_stick_orbits_with_the_totem_off():
+def test_a_real_joycon_stick_turns_the_target_with_the_totem_off():
     reg, _, _ = driven("rest")
     assert reg["shape.1.orientation.y"].base == pytest.approx(0.0, abs=1e-3)      # at rest: nothing
     assert reg["shape.1.orientation.x"].base == pytest.approx(0.0, abs=1e-3)
@@ -101,13 +101,13 @@ def test_a_real_joycon_stick_orbits_with_the_totem_off():
     reg, _, _ = driven("axis:LT")
     assert reg["shape.1.depth4"].base == pytest.approx(totem_rig()[0]["shape.1.depth4"].base, abs=1e-9)
 
-    # a routed stick is heard only with the totem on and orbits with it off
+    # a routed stick is heard only with the totem on and turns with it off
     reg, router, pad, dev = stick_rig()
     pad.frame()
     dev.act(router)
     assert math.isnan(lane(router))                           # off: the route lets go...
     yaw = reg["shape.1.orientation.y"].base
-    assert yaw != pytest.approx(0.0, abs=1e-6)                # ...and the stick orbits
+    assert yaw != pytest.approx(0.0, abs=1e-6)                # ...and the stick turns the target
     reg["totem.on"].set(True)
     pad.frame()
     dev.act(router)

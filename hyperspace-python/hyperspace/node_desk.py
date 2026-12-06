@@ -261,18 +261,18 @@ class NodeDesk:
     def _profile(self, role: str):
         return profile_of(self.devices, role)
 
-    def _shape(self, role: str):
-        """The desk's heard knobs and faders (`desk_shape.Shape`), None for one with none."""
-        return getattr(getattr(self.devices.get(role), "io", None), "shape", None)
+    def _heard(self, role: str):
+        """The desk's heard knobs and faders (`desk_heard.HeardControls`), None for one with none."""
+        return getattr(getattr(self.devices.get(role), "io", None), "heard", None)
 
     def freedoms(self, role: str) -> list[tuple[str, ...]]:
         """What desk `role` has to fill: its profile's list, else what it has been heard
-        to have (`desk_shape`), in the order its controls were first moved."""
+        to have (`desk_heard`), in the order its controls were first moved."""
         listed = freedoms_of(self._profile(role))
         if listed:
             return listed
-        shape = self._shape(role)
-        return shape.freedoms() if shape is not None else []
+        heard = self._heard(role)
+        return heard.freedoms() if heard is not None else []
 
     # ---- the rows ----
 
@@ -405,20 +405,20 @@ class NodeDesk:
         kind = self.kind_of(role)
         node = deck.loaded_patch.node_mode.of(player, kind) if self.is_first(role) else None
         dev = self.devices.get(role)
-        shape: tuple = ()
+        pad_key: tuple = ()
         before: tuple[str, ...] = ()
         pad = kind == PAD_KIND
         model = self.devices.pad_model(dev) if pad else None
         if pad and node is not None:
             before = self._filled_before(role)
-            shape = (getattr(model, "id", ""), dev.qualifier,
+            pad_key = (getattr(model, "id", ""), dev.qualifier,
                      getattr(t, "primaries", {}).get("pad", ""), before,
                      tuple(b.when for b in t.bindings if b.when),
                      tuple(a for m in t.modifiers for a in m.inputs))
         key = (node, player, getattr(deck.reg, "serial", 0), id(t.bindings), len(t.bindings),
                t.rows_serial, t.desk_serial, getattr(t, "redraw_serial", 0),
-               getattr(dev, "profile", ""), getattr(self._shape(role), "serial", 0),
-               t.is_primary(role), shape)
+               getattr(dev, "profile", ""), getattr(self._heard(role), "serial", 0),
+               t.is_primary(role), pad_key)
         if key == now.key:
             return now
         now.key, now.node, now.player = key, node, player
@@ -468,13 +468,13 @@ class NodeDesk:
         q = "" if t.is_primary(role) else role
         keep = {(b.source, b.target): b for b in had}
         profile = self._profile(role)
-        shape = self._shape(role)
+        heard = self._heard(role)
         out = []
         for slot in fit.slots:
             source = _address(slot.sources[0], q)
             b = keep.get((source, slot.param))
             if b is None:
-                op = shape.op_of(slot.sources[0]) if shape is not None else "abs"
+                op = heard.op_of(slot.sources[0]) if heard is not None else "abs"
                 b = Row(source, slot.param, op, layer="preset",
                         words=reg[slot.param].label or slot.param)
                 b.feedback_from(profile)

@@ -12,7 +12,7 @@ from support.graph_wired import wired
 from hyperspace import graph as G
 from hyperspace import view
 from hyperspace.fx import FxState
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, MatteState, ResizeState, ShapeState
 
 MATTE2 = {"kind": "matte", "instance": 2}
@@ -196,7 +196,7 @@ def test_a_promoted_mask_is_made_once_and_fitted_by_cover_at_each_consumer(ctx):
     r = _renderer(ctx, _media(a=Still(px)), pairs, (MATTE, RESIZE))
     s = _s(resize=ResizeState(size=2))
     sizes = ((160, 90), (64, 64))
-    vs = [View(Switches(), size, target=_fbo(ctx, *size)) for size in sizes]
+    vs = [OutputDraw(Switches(), size, target=_fbo(ctx, *size)) for size in sizes]
     r.draw_outputs(s, *sizes[0], 1.0, vs, t_now=2.0)
     assert ctx.error == "GL_NO_ERROR"
     assert _mask(r).size == (64, 36)

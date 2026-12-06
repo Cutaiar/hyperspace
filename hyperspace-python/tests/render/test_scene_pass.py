@@ -312,7 +312,7 @@ def _camera(**orbit) -> CameraState:
 
 @pytest.mark.slow
 def test_two_scenes_pose_a_shared_shape_once_a_camera_and_draw_it_through_each(ctx):
-    from hyperspace.outputs import Switches, View
+    from hyperspace.outputs import OutputDraw, Switches
     from hyperspace.render import Renderer
 
     w, h = 240, 160
@@ -327,7 +327,7 @@ def test_two_scenes_pose_a_shared_shape_once_a_camera_and_draw_it_through_each(c
 
     r.pose_shape = counted
     fbos = [ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4)]) for _ in range(2)]
-    views = [View(Switches(), (w, h), target=f) for f in fbos]
+    views = [OutputDraw(Switches(), (w, h), target=f) for f in fbos]
 
     def frame(cam2, k=0):
         s = faces_view(nodes={"camera.2": cam2, SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"], lines=True, points=True)})

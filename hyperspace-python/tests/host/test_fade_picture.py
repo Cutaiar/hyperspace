@@ -11,7 +11,7 @@ from support.app_boundary import _Ctx, _Pres, _Renderer, _rig_root, _rig_slots, 
 
 from hyperspace import app
 from hyperspace.deck import REST_FRAMES, between_ends, draw_size, hand_over
-from hyperspace.outputs import Preview, Switches, View
+from hyperspace.outputs import OutputDraw, Preview, Switches
 
 from ._7 import (
     _draw,
@@ -101,7 +101,7 @@ def test_a_raise_in_the_off_air_draw_costs_the_on_air_picture_nothing(monkeypatc
 def test_back_at_the_end_the_fade_is_forgotten_and_its_targets_go():
     log: list[str] = []
     fade = _fade(log, 0.5)
-    fade.draw([View(Switches(), (8, 8), target="t")], 8, 8, 1.0)
+    fade.draw([OutputDraw(Switches(), (8, 8), target="t")], 8, 8, 1.0)
     fade.error = "stale"
     assert fade.drew and len(fade.targets) == 1
     tgt = fade.targets[0]
@@ -145,7 +145,7 @@ def test_the_mix_is_linear_ends_on_the_other_decks_bytes_and_comes_before_the_di
     white = _solid(ctx, size, (255, 255, 255, 255))
     pic = _solid(ctx, size, (0, 0, 0, 255))
     _, fbo = _target(ctx, size, (0, 0, 0, 255))
-    v = View(Switches(dim=0.5), size, target=fbo, viewport=(0, 0, *size), mix=white, mix_k=1.0)
+    v = OutputDraw(Switches(dim=0.5), size, target=fbo, viewport=(0, 0, *size), mix=white, mix_k=1.0)
     r._compose(v, "k", False, {"k": pic}, set(), size)
     assert abs(int(_read(fbo, size)[0, 0, 0]) - 128) <= 1
 

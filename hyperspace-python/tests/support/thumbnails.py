@@ -4,7 +4,7 @@ import numpy as np
 
 from hyperspace import graph as G
 from hyperspace import render
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, ShapeState, SwitchState
 from support.faces_view import faces_view
 
@@ -42,7 +42,7 @@ def _renderer(ctx):
 def _views(ctx):
     one = ctx.framebuffer(color_attachments=[ctx.renderbuffer(SIZE, 4)])
     two = ctx.framebuffer(color_attachments=[ctx.texture(SIZE, 4)])   # publish-only
-    return [View(Switches(), SIZE, target=one), View(Switches(), SIZE, target=two)]
+    return [OutputDraw(Switches(), SIZE, target=one), OutputDraw(Switches(), SIZE, target=two)]
 
 
 def _px(fbo) -> np.ndarray:

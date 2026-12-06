@@ -19,7 +19,7 @@ from support.graph_wired import wired
 from hyperspace import devices
 from hyperspace import graph as G
 from hyperspace.geometry import eye_matrix, turn_matrix
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import BODYMASK_QUADS, SHAPE, BodyMaskState, CloudState, ShapeState, ViewState
 
 CLOUD = {"kind": "cloud", "device": "rec"}
@@ -107,7 +107,7 @@ def _s(**kw):
 
 
 def _draw(ctx, r, s, frames=2):
-    vs = [View(Switches(), SIZE, target=ctx.framebuffer(
+    vs = [OutputDraw(Switches(), SIZE, target=ctx.framebuffer(
         color_attachments=[ctx.renderbuffer(SIZE, 4)])) for _ in range(2)]
     for k in range(frames):
         r.draw_outputs(s, *SIZE, 1.0, vs, t_now=2.0 + k / 10)

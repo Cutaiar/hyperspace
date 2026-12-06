@@ -4,7 +4,7 @@ shape, so `render.draw_shape` draws them all by one rule and asks no shape
 what it is.
 
 - **A fixed shape** (a polytope, a solid, a surface, a curve) is its cached
-  `geometry.geom`, turned by `geometry.shape_world`.
+  `geometry.geom`, turned by `geometry.shape_model`.
 - **A compound shape** is its layers, each at its own spin (the same call;
   its per-layer weights are its `style`).
 - **A fractal** (fractal.py) is made for the frame: `fractal.walk` picks the
@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from . import fractal
-from .geometry import camera_axes, face_triangles, face_uvs, geom, shape_world, turned_depth
+from .geometry import camera_axes, face_triangles, face_uvs, geom, shape_model, turned_depth
 from .world import aligned
 
 
@@ -76,7 +76,7 @@ class Fixed:
     def frame(self, s, w: int, h: int, offset=None, eye=None) -> ShapeFrame:
         i = self.i
         g = geom(i)
-        P, w4, pd = shape_world(i, s.spin_matrix, s.turn(), d4=s.depth4)
+        P, w4, pd = shape_model(i, s.spin_matrix, s.turn(), d4=s.depth4)
         back = seen_from(eye)
         if back is not None:
             # a turned camera: a 3D shape sorts and cues on its depth toward
@@ -94,7 +94,7 @@ class Fixed:
 
 class Compound(Fixed):
     """A compound shape: its layers, each turned at its own spin
-    by `shape_world`, each edge's and point's weight its layer's (`style`)."""
+    by `shape_model`, each edge's and point's weight its layer's (`style`)."""
 
 
 class Fractal:

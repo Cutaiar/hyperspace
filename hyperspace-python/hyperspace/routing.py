@@ -4027,7 +4027,7 @@ class Router:
             d["_turn_held"], d["_turn_undo"] = False, None
 
         if steps is not None:
-            undo_steps.keep_open("orbit", steps, on_end=closed)
+            undo_steps.keep_open("turn", steps, on_end=closed)
 
     def _end_turns(self, dt: float) -> None:
         """The pass's end: a row that did not act forgets its reading. A cut

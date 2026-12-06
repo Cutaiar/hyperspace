@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 from support.graph_faces import Still, _fbo, _media, _px, _rgba
-from support.media_render import Switches, View
+from support.media_render import OutputDraw, Switches
 
 from hyperspace import graph as G
 from hyperspace.view import SHAPE, PatternState, ShapeState, ViewState
@@ -32,7 +32,7 @@ def _view() -> ViewState:
 
 
 def _frame(ctx, r, s=None):
-    v = View(Switches(), SIZE, target=_fbo(ctx, *SIZE))
+    v = OutputDraw(Switches(), SIZE, target=_fbo(ctx, *SIZE))
     r.draw_outputs(_view() if s is None else s, *SIZE, 1.0, [v], t_now=2.0)
     assert ctx.error == "GL_NO_ERROR"
     return _px(v.target)
@@ -145,7 +145,7 @@ def test_a_pattern_not_picked_keeps_its_clock_moving_at_its_own_speed(ctx):
                        [{"kind": "switch"}])
 
     def at(t: float) -> float:
-        v = View(Switches(), SIZE, target=_fbo(ctx, *SIZE))
+        v = OutputDraw(Switches(), SIZE, target=_fbo(ctx, *SIZE))
         r.draw_outputs(s, *SIZE, 1.0, [v], t_now=t)
         return r._ptime["pattern.2"][0]
 
@@ -269,7 +269,7 @@ def test_a_section_holds_any_number_of_shapes_and_patterns():
     assert spec.notes == ()
     assert spec.to_json()["nodes"] == sec["nodes"]
     assert G.read_graph(spec.to_json()) == spec
-    g = G.build_graph([View(Switches(), SIZE)], spec.wiring())
+    g = G.build_graph([OutputDraw(Switches(), SIZE)], spec.wiring())
     shapes = [n for n in g.order if isinstance(n, G.Shape)]
     assert [n.name for n in shapes] == ["shape.1", "shape.2"]
     assert shapes[1].pattern().name == "pattern.2" and shapes[0].pattern() is None

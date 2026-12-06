@@ -49,7 +49,7 @@ and scheme split and the modifiers' id rule, and nothing of the app.
 `library` imports it (for `check`), never the reverse.
 
 **One format**: a patch, a group and a loadable patch are one document
-shape (`shape_of`). A *loadable patch* is a patch that fills the whole frame — no
+format (`reading_of`). A *loadable patch* is a patch that fills the whole frame — no
 ``ports``, every part replaced when it opens (``hyperspace.loadable/15``);
 a *group* is a patch not yet saved (its members and its boundary pins:
 `groupable` is the canvas's rule, `select` the save's); a *patch* is
@@ -133,8 +133,8 @@ LOADABLE_KIND = "hyperspace.loadable"
 # group's — and nothing of the canvas, the rows or the voices
 GROUP_KEY = "group"
 GROUP_KEYS = ("schema", "name", "note", GROUP_KEY, "values", "layout", "units")
-# the one document shape's three readings (`shape_of`)
-LOADABLE_SHAPE, PATCH_SHAPE, GROUP_SHAPE = "preset", "patch", "group"
+# the one document format's three readings (`reading_of`)
+LOADABLE_READING, PATCH_READING, GROUP_READING = "loadable", "patch", "group"
 NEWER_WORDS = "{schema} is newer than this build ({newest})"
 OLDER_WORDS = ("{schema} is older than the one patch schema this build reads ({newest}): "
                f"run {schemawords.MIGRATE_TOOL}. The file is untouched")
@@ -264,12 +264,12 @@ def forward(doc: Mapping) -> dict:
     raise ValueError(NOT_FRAGMENT_WORDS.format(schema=got, kind=KIND))
 
 
-def shape_of(doc: Mapping) -> str:
-    """Which reading of the one document shape `doc` is:
-    `LOADABLE_SHAPE` — a whole loadable patch, a patch that fills the frame (no
-    ports, its parts replace the open loadable patch's when it opens); `GROUP_SHAPE`
+def reading_of(doc: Mapping) -> str:
+    """Which reading of the one document format `doc` is:
+    `LOADABLE_READING` — a whole loadable patch, a patch that fills the frame (no
+    ports, its parts replace the open loadable patch's when it opens); `GROUP_READING`
     — a patch of one param group (its `group` key: what a module preset
-    was; it replaces that group's values); `PATCH_SHAPE` — a fragment of
+    was; it replaces that group's values); `PATCH_READING` — a fragment of
     the canvas with its boundary, spawned into the open loadable patch under fresh
     ids. By the schema's kind, then the `group` key — its presence, as
     `check` reads it (a `group` that is empty or not text is
@@ -278,10 +278,10 @@ def shape_of(doc: Mapping) -> str:
     kind, version = _schema(doc)
     if kind == LOADABLE_KIND or (
             kind == MODULE_KIND and version is not None and version > MODULE_VERSION):
-        return LOADABLE_SHAPE
+        return LOADABLE_READING
     if GROUP_KEY in doc:
-        return GROUP_SHAPE
-    return PATCH_SHAPE
+        return GROUP_READING
+    return PATCH_READING
 
 
 def names_group(doc: Mapping) -> bool:

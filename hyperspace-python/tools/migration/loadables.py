@@ -59,7 +59,7 @@ from hyperspace.routing import Binding, macros_of
 
 from . import graphmigrate, patternids, poseids, retired, slotids
 from .bindings import migrate_scales
-from .lookback import LEGACY, fade_depth, migrate_row, migrate_values
+from .lookback import FRAME_IDS, fade_depth, migrate_row, migrate_values
 from .palettecompat import palette_slice
 from .retaper import fx_files, retaper_depths
 
@@ -146,13 +146,13 @@ def pan_world(doc: dict) -> tuple[dict, bool]:
 
 def echo_seconds(doc: dict) -> tuple[dict, list[str]]:
     """A loadable patch document with the look-back's per-frame ids read as 60 Hz
-    frames and written in seconds (`lookback.LEGACY`): its
+    frames and written in seconds (`lookback.FRAME_IDS`): its
     values, every route and desk row on one, a macro's base subscriber on
     one (its from / to converted too) and a depth subscriber naming such a
     route. Returns (a copy, a note per change); the document itself when
     it names none."""
     text = json.dumps(doc)
-    if not any(k in text for k in LEGACY):
+    if not any(k in text for k in FRAME_IDS):
         return doc, []
     out = copy.deepcopy(doc)
     values, notes = migrate_values(dict(out.get("values") or {}))
@@ -175,8 +175,8 @@ def echo_seconds(doc: dict) -> tuple[dict, list[str]]:
             # a subscriber's from / to default to 0 and 1 (routing.Sub):
             # written out, so the converted ends are the file's own
             base = s.get("base")
-            if base in LEGACY:
-                new, conv = LEGACY[base]
+            if base in FRAME_IDS:
+                new, conv = FRAME_IDS[base]
                 s["base"] = new
                 for end, default in (("from", 0.0), ("to", 1.0)):
                     try:
@@ -185,9 +185,9 @@ def echo_seconds(doc: dict) -> tuple[dict, list[str]]:
                         notes.append(f"{mid}: base {base} {end} {s.get(end)!r} not a number")
                 notes.append(f"{mid}: base {base} → {new}")
             dep = s.get("depth")
-            if isinstance(dep, dict) and dep.get("target") in LEGACY:
+            if isinstance(dep, dict) and dep.get("target") in FRAME_IDS:
                 old = dep["target"]
-                dep["target"] = LEGACY[old][0]
+                dep["target"] = FRAME_IDS[old][0]
                 notes.append(f"{mid}: depth on {old} → {dep['target']}")
                 # the subscriber sets the route's depth: its ends move to
                 # fade's units the way the route's own depth did

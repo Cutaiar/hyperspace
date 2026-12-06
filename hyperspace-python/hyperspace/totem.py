@@ -10,7 +10,7 @@ Off by default
 
 **The planes.** A turn about one of the pad's axes is a turn in the plane
 that leaves that axis out. The pad's axes (pads/gesture.py: x right, y up
-out of the face, z toward the player) are the world's (geometry.world_points:
+out of the face, z toward the player) are the world's (geometry.model_points:
 x right, y up, z toward the eye) when the pad is held face up, pointing at
 the screen. So by default
 
@@ -43,9 +43,9 @@ pitch from gravity (`gesture.Motion`), against the pose at the last reset —
 moved onto the target's position (`PAN_PER_RAD` world units a radian, at most
 `PAN_MAX`), smoothed: right side down moves the shape right, the far end
 up moves it up, and levelling the pad brings it back. Written as a
-relative move on the base (`Param.nudge`, as the sticks' orbit), so it
-composes with whatever else sets the pan, and it lands in undo as an
-orbit does. Note the coupling: tipping the pad to turn the shape about x
+relative move on the base (`Param.nudge`, as the sticks' turn), so it
+composes with whatever else sets the pan, and it lands in undo as a
+turn does. Note the coupling: tipping the pad to turn the shape about x
 or z also tilts it, so the shape slides as it turns (`totem.pan` off
 for the turn alone).
 
@@ -59,7 +59,7 @@ two reports between frames both count, a slow frame loses none.
 **Reset** (A, or the D-pad's down on a pad that has one; a pad with a layout
 of its own, a Joy-Con, has its reset there: − on the L, + on the R, and its
 A goes back to its row): the target's own `<target>.reset`
-(every phase, the orbit, the zoom and the pan to their rests, the 3D
+(every phase, the turn, the zoom and the pan to their rests, the 3D
 switch's held pose dropped — the shape congruent with the world's axes),
 then the pad's pose now becomes the reference the tilt is measured from.
 
@@ -212,7 +212,7 @@ def register(reg, state: TotemState) -> None:
     def fire_reset() -> None:
         reset(state, reg)
     reg.trigger(f"{GROUP}.reset", "Totem reset", fire_reset, group=GROUP, modulatable=False,
-                tip="The view's own reset (every phase, the orbit, the zoom and the pan) "
+                tip="The view's own reset (every phase, the turn, the zoom and the pan) "
                     "and the pad's pose now the reference. The pad's A (a Joy-Con's − or +).")
 
 
@@ -370,7 +370,7 @@ def reads_stick(model, reg, role: str) -> bool:
 
 
 def quiet_stick(model, reg, role: str, steers: bool = True) -> bool:
-    """Does a route on this pad's stick let go, because the stick orbits instead?
+    """Does a route on this pad's stick let go, because the stick turns the target instead?
     Only where the stick has that job: a pad that doesn't `steer`
     keeps its routes, or the stick would be dead."""
     return own_layout(model) and steers and not drives(state_of(reg), role)

@@ -9,7 +9,7 @@ from support.outputs import run, views
 from wiredframe import Shows, graph
 
 from hyperspace import graph as G
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 
 from ._2 import _effects, _loaded, _names, _run_of
 
@@ -105,7 +105,7 @@ def test_the_built_run_is_in_wire_order(ctx, tmp_path):
         assert order.index(names[-1]) < order.index(end)
     assert all(isinstance(g.nodes[f"{e}.slot.{k}"], G.Effect) for e in RUN for k in (2, 3))
     # none given: no effect node
-    bare = G.build_graph([View(S(), (10, 10))], frame_runs.run())
+    bare = G.build_graph([OutputDraw(S(), (10, 10))], frame_runs.run())
     assert bare.nodes["shown(scene)"].inputs["image"] is bare.nodes["scene"]
 
     # a run written in the file's own wires runs in wire order however the

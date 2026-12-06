@@ -321,7 +321,7 @@ def test_a_long_dive_of_hundreds_of_levels_stays_finite_and_never_jumps(name):
     spec = fractal.spec_of(s.form)
     g, P, _, pd = fractal.frame(spec, s, WD, HT)
     assert g["m"] > 100 and np.isfinite(P).all() and np.isfinite(pd).all()
-    rows = fractal.instances(fractal.walk(spec, s, WD, HT))
+    rows = fractal.cell_rows(fractal.walk(spec, s, WD, HT))
     assert len(rows["lines"]) > 10 and np.isfinite(rows["lines"]).all()
 
 

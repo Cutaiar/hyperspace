@@ -21,7 +21,7 @@ fullscreen, overlay) through the output.* params. ``hyperspace --laptop``
   1–9, 0  panel sections              - / =  previous / next section
   Cmd+R  restart the whole process (same terminal, cold reload)
   ↑ / ↓  4D perspective — holding accelerates toward the range limit
-  drag  orbit       ⇧drag / right-drag  pan   scroll  zoom about cursor
+  drag  turn        ⇧drag / right-drag  pan   scroll  zoom about cursor
   L  lines          F  faces          ?  cheat sheet
   T  overlay: float the render over the screen    G  clicks through it
      (only with [output] overlay = true in config.toml)
@@ -138,12 +138,12 @@ from .outputs import (
     CanvasTap,
     Handoff,
     Offscreen,
+    OutputDraw,
     Presenter,
     Preview,
     Root,
     Slot,
     Switches,
-    View,
     fit,
     register_canvas,
 )
@@ -1054,7 +1054,7 @@ def _bands(audio) -> tuple[float, ...]:
         return ()
 
 
-def _also_handoff(sl: Slot, v: View, also: Also, first: Slot, frame_tex, frame_size) -> Handoff | None:
+def _also_handoff(sl: Slot, v: OutputDraw, also: Also, first: Slot, frame_tex, frame_size) -> Handoff | None:
     """What a further display of `sl` is given: the same picture, in its own window's
     shape, with its own flips. Output 1's picture is whole on the frame target with its first
     display's flips in it, so the rest is what's left to undo; opaque, as overlay is that
@@ -1105,7 +1105,7 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
 
     1. the root's context current; the stranded-target check; the handover,
        if the pacing window should change (`Pacer.choose`);
-    2. a `View` per output — output 1 on the root's frame target (`Root.frame`,
+    2. an `OutputDraw` per output — output 1 on the root's frame target (`Root.frame`,
        at its window's framebuffer size, or the last known with no window),
        each later one with its presenter and its framebuffer's size, or
        a publish-only one on its offscreen target at the render
@@ -1123,7 +1123,7 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     6. the root's context current, whatever happened.
 
     **A window swaps only a whole picture it was just given.** A draw that raises, a
-    view that caught a draw's error (`View.exc`: its target is half-drawn, or its
+    view that caught a draw's error (`OutputDraw.exc`: its target is half-drawn, or its
     ground), or a present that raises leaves it on its last frame, as `frame` promises;
     the slot's `error` says why. With nothing swapped the timer paces (`Pacer`).
 
@@ -1203,7 +1203,7 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
         target = root.frame.fit((fbw, fbh))
         target.use()
         ctx.viewport = (0, 0, fbw, fbh)
-        views = [View(first.switches, (fbw, fbh), target=target,
+        views = [OutputDraw(first.switches, (fbw, fbh), target=target,
                       bg_alpha=getattr(renderer, "bg_alpha", 1.0), viewport=(0, 0, fbw, fbh),
                       publish=pubs, tap=tap, samples=FRAME_SAMPLES)]
         shown = [(first, views[0])] if first in presented else []   # (slot, view): the windows
@@ -1211,12 +1211,12 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
         for sl in slots[1:]:
             if sl in presented:
                 sl.size = tuple(int(v) for v in glfw.get_framebuffer_size(sl.win))
-                views.append(View(sl.switches, sl.size, presenter=sl.presenter,
+                views.append(OutputDraw(sl.switches, sl.size, presenter=sl.presenter,
                                   publish=sl.publishers, tap=sl.tap))
                 shown.append((sl, views[-1]))
             elif sl in offscreen:
                 sl.size = (int(pub_size[0]), int(pub_size[1]))
-                views.append(View(sl.switches, sl.size, target=sl.offscreen.fit(sl.size),
+                views.append(OutputDraw(sl.switches, sl.size, target=sl.offscreen.fit(sl.size),
                                   publish=sl.publishers))
         if fade is not None:
             fade.begin_frame()
@@ -1596,10 +1596,10 @@ class Mouse:
         x, y = flipped(self.switches, *(on or (x, y)), w, h)
         left, right = left and on is not None, right and on is not None
         # shift+drag pans too — a trackpad has no right button to hold
-        btn = "pan" if (right or (left and shift)) else "orbit" if left else None
+        btn = "pan" if (right or (left and shift)) else "turn" if left else None
         if btn != drag["btn"]:
             drag.update(btn=btn, x=x, y=y)
-        elif btn == "orbit":
+        elif btn == "turn":
             # a trackball: a drag across turns the target about the world's
             # up, a drag down about its right, composed onto its orientation
             dx, dy = (x - drag["x"]) * TURN_PER_PX, (y - drag["y"]) * TURN_PER_PX
@@ -2108,7 +2108,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     # the render cap (output.render): the frame's size, whatever the screens
     h.renderer.max_frame = getattr(h.output, "max_frame", None)
 
-    # ---- mouse: orbit / pan / zoom, render window only ----
+    # ---- mouse: turn / pan / zoom, render window only ----
     h.mouse.poll(shift)
 
     # ---- audio + rotation + draw, guarded: hot-reloaded code may raise;

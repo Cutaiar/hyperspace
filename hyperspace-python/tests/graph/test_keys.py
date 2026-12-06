@@ -14,7 +14,7 @@ from support.media_render import _rgba
 from hyperspace import graph as G
 from hyperspace import view
 from hyperspace.fx import FxState
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, ShapeState, SwitchState
 
 # a hue a frame, at full saturation and value
@@ -46,7 +46,7 @@ def _rig(ctx, section, depth=4, values=None):
 
 def _hue_draw(ctx, r, s, hue, t):
     r.fx.state.values["colour.1"]["hue"] = hue
-    vs = [View(Switches(), (32, 24), target=_fbo(ctx, 32, 24)) for _ in range(2)]
+    vs = [OutputDraw(Switches(), (32, 24), target=_fbo(ctx, 32, 24)) for _ in range(2)]
     r.draw_outputs(s, 32, 24, 1.0, vs, t_now=t)
     assert ctx.error == "GL_NO_ERROR"
     return [_px(v.target)[12, 16, :3] for v in vs]

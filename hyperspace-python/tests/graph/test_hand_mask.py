@@ -19,7 +19,7 @@ from support.graph_wired import wired
 
 from hyperspace import ghost, masks
 from hyperspace import graph as G
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import DEFAULT_CAMERA, SHAPE, HandMaskState, ShapeState
 
 HANDMASK = {"kind": "handmask"}
@@ -108,7 +108,7 @@ def _fbo(ctx, w, h):
 
 
 def _draw(ctx, r, s, frames=12):
-    vs = [View(Switches(), SIZE, target=_fbo(ctx, *SIZE)) for _ in range(2)]
+    vs = [OutputDraw(Switches(), SIZE, target=_fbo(ctx, *SIZE)) for _ in range(2)]
     for k in range(frames):                  # (the hands fade in over the first frames)
         r.draw_outputs(s, *SIZE, 1.0, vs, t_now=2.0 + k / 10)
     assert ctx.error == "GL_NO_ERROR"

@@ -13,7 +13,7 @@ from support.graph_faces import _renderer as faces_renderer
 from support.graph_switch import BLUE, Still, _centre, _empty, _media, _rgba
 
 from hyperspace import graph as G
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, ShapeState, SwitchState
 
 RED, GREEN = (255, 0, 0), (0, 255, 0)
@@ -39,7 +39,7 @@ def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None):
     r.media = media
     st = r.fx.state
     if instances:
-        st.set_instances(instances)
+        st.set_node_counts(instances)
     for name, v in (values or {}).items():
         st.values[name if "." in name else f"{name}.1"].update(v)
     spec = G.read_graph(section(*pairs, nodes=nodes), effects=set(st.specs))
@@ -49,7 +49,7 @@ def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None):
 
 
 def _views(ctx, size=(96, 64)):
-    return [View(Switches(), size, target=_fbo(ctx, *size))]
+    return [OutputDraw(Switches(), size, target=_fbo(ctx, *size))]
 
 
 def _frame(ctx, r, s, vs, k=0):
@@ -131,7 +131,7 @@ def test_the_switch_shows_its_selected_input_and_its_ground_when_off(ctx):
     w = spec.wiring()
     assert G.Wire("channel.a", "switch.1.in1") in w.wires and G.Wire("switch.1", "pattern.1.media") \
         in w.wires
-    g = G.build_graph([View(Switches(), (64, 48))], w)
+    g = G.build_graph([OutputDraw(Switches(), (64, 48))], w)
     sw = g.nodes["switch.1"]
     assert isinstance(sw, G.SwitchNode)
     assert sw.inputs["in1"] is g.nodes["channel.a"] and sw.inputs["in3"] is g.nodes["channel.c"]

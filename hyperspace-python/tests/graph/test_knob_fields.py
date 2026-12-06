@@ -137,7 +137,7 @@ def test_a_saved_wave_look_draws_the_same_as_its_patch_of_fields(ctx, path):
         spec = G.read_graph(section, effects=set(r.fx.state.specs))
         assert not spec.notes, spec.notes
         if instances:
-            r.fx.state.set_instances(instances)
+            r.fx.state.set_node_counts(instances)
         r.wiring = spec.wiring()
         for name, v in values.items():
             r.fx.state.values[name if "." in name else f"{name}.1"].update(v)
