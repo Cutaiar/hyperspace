@@ -4007,6 +4007,15 @@ class Renderer:
                 ctx.enable(moderngl.BLEND)
         return self.cover.tex
 
+    def _faces_pattern(self) -> str | None:
+        """The pattern node the faces drawn now read: the one the shape's
+        `prepare` handed over (`_face_pattern`: a node id, or None for faces
+        that read none), else, outside a frame, `PATTERN`."""
+        got = getattr(self, "_face_pattern", False)
+        if got is None or isinstance(got, str):
+            return got
+        return PATTERN
+
     def _mesh_cover(self, ps: PosedShape, inst: np.ndarray, mats: tuple,
                     verts: int) -> Callable[[], None]:
         """One shape's faces into the bound cover: the vertices of the pose
@@ -4351,10 +4360,7 @@ class Renderer:
         drawn = len(inst)
         self._copies += drawn
         self._upload_posed(ps)
-        # the pattern node these faces read (`graph.Shape.prepare`; outside a
-        # frame, `PATTERN`'s)
-        pat = getattr(self, "_face_pattern", False)
-        pat = PATTERN if pat is False else pat
+        pat = self._faces_pattern()
         # the see-through shape: tested against what depth is there, never
         # writing any (the painter order is its own order); `_depth_pass`
         # writes its visible surface afterwards
@@ -4456,7 +4462,8 @@ class Renderer:
         spec = wk.spec
         name = _fractal.name_of(spec)
         cd.meshes(spec, name)
-        cd.upload(_fractal.instances(wk))
+        cells = _fractal.instances(wk)
+        cd.upload(cells)
         # colour adds up, unsorted; alpha composites as the pass's own blend
         add = ((moderngl.SRC_ALPHA, moderngl.ONE) + tuple(blend[2:]) if len(blend) == 4
                else (moderngl.SRC_ALPHA, moderngl.ONE, moderngl.SRC_ALPHA,
@@ -4514,7 +4521,10 @@ class Renderer:
                             top = wmax * 0.065 * sh.bright * 2.8 * (1.0 - k) + wmax * k
                             draws.append((None, 0, fp, top, go))
 
-                        def cover(cp=cd.cover, rows=inst, mats=mats):
+                        def cover(cp=cd.cover, rows=inst, mats=mats, cells=cells):
+                            # (its own cells: another fractal drawn after it
+                            # left the instance buffers its own)
+                            cd.upload(cells)
                             put(cp, "u_vp", mats[0])
                             put(cp, "u_model", mats[1])
                             fractal_gl.view_uniforms(cp, wk, near, span)

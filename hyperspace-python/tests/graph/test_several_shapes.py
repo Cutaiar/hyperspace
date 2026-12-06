@@ -91,6 +91,78 @@ def test_two_shapes_in_one_scene_each_draw_their_own_faces(ctx, by):
     assert both.scene_pass_of("scene").copies == 2
 
 
+@pytest.mark.parametrize("pick", [1, 2])
+def test_a_switch_over_two_patterns_draws_the_faces_from_the_one_it_picks(ctx, pick):
+    """Two pattern nodes into a switch into the faces: the faces read the
+    pattern the switch picks — its state and its clock — as if it were wired
+    straight in."""
+    from hyperspace.view import SwitchState
+
+    s = _view()
+    s.nodes["switch.1"] = SwitchState(select=pick)
+    switched = wired_renderer(ctx, None, (("shape.1", "scene.geometry"),
+                                          ("pattern.1", "switch.1.in1"),
+                                          ("pattern.2", "switch.1.in2"),
+                                          ("switch.1", "shape.1.faces"), ("scene", ALL)),
+                              [{"kind": "switch"}])
+    straight = wired_renderer(ctx, None, (("shape.1", "scene.geometry"),
+                                          (f"pattern.{pick}", "shape.1.faces"), ("scene", ALL)))
+    got, want = _frame(ctx, switched, s), _frame(ctx, straight, s)
+    assert _drawn(want).any() and np.array_equal(got, want)
+    shape = next(n for n in switched._graph.order if isinstance(n, G.Shape))
+    assert shape.pattern() is not None                       # (no frame: any input)
+
+
+def test_two_fractals_in_one_scene_each_cover_their_own_cells(ctx):
+    """Two fractal shapes drawn on the GPU in one scene: the cover is both,
+    each from its own cells, as the union of each drawn alone."""
+    from hyperspace.geometry import shape_index
+
+    s = _view()
+    for sid, form in ((SHAPE, "Menger sponge"), ("shape.2", "Sierpinski tetrahedron")):
+        s.nodes[sid].form = shape_index(form)
+
+    def rig(*shapes):
+        return wired_renderer(ctx, None, (*((x, "scene.geometry") for x in shapes),
+                                          ("scene", ALL)))
+
+    one, two, both = rig(SHAPE), rig("shape.2"), rig(SHAPE, "shape.2")
+    for r in (both, one, two):
+        _frame(ctx, r, s)
+    covers = [_cover(r) for r in (both, one, two)]
+    assert covers[1].any() and covers[2].any() and (covers[1] != covers[2]).any()
+    assert np.array_equal(covers[0], covers[1] | covers[2])
+
+
+def test_an_undone_delete_gives_a_shape_back_its_spin_and_a_pattern_its_phase(tmp_path):
+    """A paused shape turned away from rest, deleted and the delete undone,
+    comes back at its pose (no param holds it); a pattern its media path's
+    phase. The spin that moves every frame makes no undo step of its own."""
+    from support.graph_edit import free_rig
+    from support.undo import settle
+
+    rig, e, _ = free_rig(tmp_path, ("shape.1", "scene.geometry"),
+                         ("shape.2", "scene.geometry"), ("pattern.2", "shape.2.faces"),
+                         ("scene", ALL), undo_rig=True)
+    store = rig.reg.node_state
+    rig.reg["shape.2.rotate"].set(False)
+    rig.reg["pattern.2.media_rate"].set(0.0)            # (its path held still)
+    store["shape.2"].ang = [0.3, -0.7, 1.1, 0.5, -0.9, 1.3]
+    store["pattern.2"].media_phase = 2.5
+    settle(rig)
+    rig.undo.clear()
+    store["shape.1"].ang[0] += 0.4                  # a spin: no step
+    settle(rig)
+    assert rig.undo.stack == []
+    assert e.drop_node("shape.2") is None and e.drop_node("pattern.2") is None
+    assert "shape.2" not in store and "pattern.2" not in store
+    settle(rig)
+    assert rig.undo.undo()
+    assert store["shape.2"].ang == [0.3, -0.7, 1.1, 0.5, -0.9, 1.3]
+    assert store["pattern.2"].media_phase == 2.5
+    assert rig.reg["shape.2.rotate"].value is False
+
+
 def test_each_pattern_runs_its_own_clock():
     """A pattern node's clock moves at its own SPEED, never another's."""
     from hyperspace.patterns import SPEED
@@ -104,6 +176,17 @@ def test_each_pattern_runs_its_own_clock():
     assert r._pattern_clock(s, 1.0, "pattern.2") == 2.0
     assert r._pattern_clock(s, 1.5, "pattern.1") == 1.5
     assert r._pattern_clock(s, 1.5, "pattern.2") == 3.0
+
+
+def test_the_faces_read_the_pattern_node_their_shape_handed_over(ctx):
+    """In a frame the faces read the pattern node `Shape.prepare` handed the
+    pass (None: none, the un-driven pattern); outside a frame, `pattern.1`."""
+    from hyperspace.render import Renderer
+
+    r = Renderer(ctx)
+    for handed, want in ((False, "pattern.1"), (None, None), ("pattern.2", "pattern.2")):
+        r._face_pattern = handed
+        assert r._faces_pattern() == want, handed
 
 
 def test_a_section_holds_any_number_of_shapes_and_patterns():

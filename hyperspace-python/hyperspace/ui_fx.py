@@ -152,8 +152,9 @@ def _end_of(dst: str, kind: str | None, node: str, port: str) -> str:
     """The group a wire into `dst` ends a path in."""
     if dst in _ENDS:
         return _ENDS[dst]
-    if (kind, port) in _PORT_ENDS:
-        return _PORT_ENDS[(kind, port)]
+    got = _PORT_ENDS.get((kind, port)) if kind is not None else None
+    if got is not None:
+        return got
     if kind == "output":
         return f"→ output {node.partition('.')[2]}"
     if port == "aux":

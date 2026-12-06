@@ -343,7 +343,7 @@ ROUTED, MOVED, ON, DESKED = "routed", "moved", "on", "on the desk"
 
 
 def ranked(params: list[tuple[str, str]], values, defaults, routed, on_desk,
-           shows=None, media: bool | None = None, drawn: frozenset[str] | None = None
+           shows=None, media: frozenset[str] | None = None, drawn: frozenset[str] | None = None
            ) -> tuple[list[tuple[str, str]], list[tuple[str, list[str]]]]:
     """Click-to-map's offer: the params this loadable patch uses,
     ranked, then the rest by group. A pure function.

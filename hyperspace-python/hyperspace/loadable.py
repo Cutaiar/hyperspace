@@ -116,7 +116,7 @@ from __future__ import annotations
 import copy
 import json
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -344,6 +344,43 @@ GRAPH_KEY = "graph"
 FX_GROUP = "fx"          # the effects' param group (no module presets)
 
 
+class _Held:
+    """The state of a graph's shape and pattern nodes that no param holds —
+    a shape's spin (`ang`, `body`, `held`), a pattern's media path's phase —
+    by node id, as a mark took it (`GraphSection.mark`). It moves every
+    frame, so it is no part of what a mark is: any two are equal, and a mark
+    with nothing else changed is no undo step. A restore gives it back only
+    to a node the restore made again (`GraphSection.put`)."""
+
+    def __init__(self, states: dict[str, dict]):
+        self.states = states
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _Held)
+
+    __hash__ = None  # type: ignore[assignment]
+
+    @staticmethod
+    def take(store: dict) -> _Held:
+        out: dict[str, dict] = {}
+        for sid, st in store.items():
+            kind = store_kind(sid)
+            if kind == SHAPE_KIND and hasattr(st, "ang"):
+                out[sid] = {"ang": list(st.ang), "body": copy.deepcopy(st.body),
+                            "held": st.held}
+            elif kind == PATTERN_KIND and hasattr(st, "media_phase"):
+                out[sid] = {"media_phase": st.media_phase}
+        return _Held(out)
+
+    def give(self, store: dict, made: Iterable[str]) -> None:
+        """Each of `made` (nodes a restore declared afresh) its state again."""
+        for sid in made:
+            st, got = store.get(sid), self.states.get(sid)
+            if st is not None and got is not None:
+                for k, v in got.items():
+                    setattr(st, k, copy.deepcopy(v))
+
+
 class GraphSection:
     """The loaded patch's ``graph`` section, landed.
 
@@ -544,14 +581,19 @@ class GraphSection:
         which effect instances exist (`FxState.held`)."""
         held = getattr(self.fx, "held", None)
         return (self.spec, copy.deepcopy(self.doc), copy.deepcopy(getattr(self, "free", None)),
-                held)
+                held, _Held.take(node_store(self.reg)))
 
     def put(self, mark: tuple) -> None:
         """Land what `mark` held again (an undo of a load), first. (A mark
         may hold no free section: `free` is then None.)"""
         spec, doc, free = (*mark, None)[:3]
         if (spec, doc, free) != (self.spec, self.doc, getattr(self, "free", None)):
+            had = set(node_store(self.reg))
             self.land(spec, doc, free)
+            # a node this made again (an undone delete) gets back its own
+            # state no param holds: a shape's spin, a pattern's media phase
+            if len(mark) > 4 and isinstance(mark[4], _Held):
+                mark[4].give(node_store(self.reg), set(node_store(self.reg)) - had)
         # the instances that existed (every file, before a graph
         # had landed), as they were
         fx = self.fx

@@ -3342,10 +3342,12 @@ class Shape(Node):
         at = frame.at(self.size_for("faces", frame))
         return src if src.reads(at) else None
 
-    def pattern(self) -> PatternNode | None:
+    def pattern(self, frame: Frame | None = None) -> PatternNode | None:
         """The pattern node the faces' wires lead back to:
         straight, or through effects and their slots, switches and composites —
-        whatever reads it on the way — or None."""
+        whatever reads it on the way — or None. In a frame a switch is followed
+        through the input it picks (`SwitchNode.selected`), as `faces` follows
+        it; without one, through each of its inputs."""
         todo, seen = [self.inputs.get("faces")], set()
         while todo:
             n = todo.pop()
@@ -3354,6 +3356,9 @@ class Shape(Node):
             seen.add(id(n))
             if isinstance(n, PatternNode):
                 return n
+            if isinstance(n, SwitchNode) and frame is not None:
+                todo.append(n.selected(frame))
+                continue
             todo.extend(v for _, v in sorted(n.inputs.items(), reverse=True))
         return None
 
@@ -3383,7 +3388,7 @@ class Shape(Node):
 
     def _prepare(self, frame: Frame) -> None:
         r = frame.r
-        pattern = self.pattern()
+        pattern = self.pattern(frame)
         r._face_layer = None
         r._face_plain = self.inputs.get("faces") is None
         r._face_pattern = pattern.name if isinstance(pattern, PatternNode) else None
