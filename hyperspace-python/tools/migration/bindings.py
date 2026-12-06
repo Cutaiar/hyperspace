@@ -444,17 +444,18 @@ def handmask_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
 
 
 def picture_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
-    """Each row's target, and a sink row's ``param:<id>`` source, on an
-    output's picture mute by its id today (`pictureids.rename`:
+    """Each row's ends (a sink row's ``param:<id>`` source) and its `scale`
+    on an output's picture mute by its id today (`pictureids.rename`:
     ``output.1.scene`` → ``output.1.picture``). Returns (rows, a note per
     row that moved)."""
     out, notes = [], []
     for b in rows:
         target, source = pictureids.rename(b.target), pictureids.rename(b.source)
-        if (source, target) != (b.source, b.target):
+        scale = pictureids.rename(b.scale)
+        if (source, target, scale) != (b.source, b.target, b.scale):
             notes.append(f"renamed {b.source} → {b.target} to {source} → {target} "
                          "(an output's picture mute)")
-            b = replace(b, source=source, target=target)
+            b = replace(b, source=source, target=target, scale=scale)
         out.append(b)
     return out, notes
 

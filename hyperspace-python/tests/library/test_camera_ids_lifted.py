@@ -38,7 +38,7 @@ def _nineteen(**over):
 
 def test_a_nineteen_gives_each_scene_its_camera_wired_in_with_its_eyes_values():
     out = loadables.migrate(_nineteen()).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/22"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/23"
     sec = out["graph"]
     assert sec["nodes"] == [{"kind": "scene", "instance": 2}, {"kind": "camera"},
                             {"kind": "camera", "instance": 2}]
@@ -75,7 +75,7 @@ def test_a_patch_ten_gives_a_scene_past_the_first_its_camera_and_the_first_none(
            "values": {"eye.2.fov": 40.0},
            "routes": [{"source": "lane:0", "target": "eye.2.yaw", "op": "push"}]}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/13"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/14"
     assert out["nodes"] == [{"kind": "scene", "instance": 2}, {"kind": "camera", "instance": 2}]
     assert out["wires"] == [{"from": "camera.2", "to": "scene.2.camera"}]
     assert out["ports"] == doc["ports"]                 # (no node is renamed)

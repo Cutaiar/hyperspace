@@ -18,8 +18,11 @@ params `pattern.1.<key>` (`patternids.fragment`), which ``/10`` is the first
 to promise, then each scene's camera node (`cameraids.fragment`), which
 ``/11`` is the first to promise, then each geometry's copies as an
 instancing node (`instanceids.fragment`), which ``/12`` is the first to
-promise, and last a hand mask's chosen camera as a wire into its `camera`
-(`handmaskids.fragment`), which ``/13`` is the first to promise. A step that renames a group patch's group (`cameraids.GROUPS`: the
+promise, then a hand mask's chosen camera as a wire into its `camera`
+(`handmaskids.fragment`), which ``/13`` is the first to promise, and last
+an output's picture mute as `output.<n>.picture` wherever a reference names
+it (`pictureids.document`), which ``/14`` is the first to promise. A step
+that renames a group patch's group (`cameraids.GROUPS`: the
 `camera` group of before ``/11`` is today's `transform`) runs only on a
 patch older than the version that renamed it, so a group named today is
 never renamed again.
@@ -41,6 +44,7 @@ from . import (
     idrule,
     instanceids,
     patternids,
+    pictureids,
     shapeids,
 )
 from .loadables import bitmap_ids, pan_world
@@ -224,7 +228,7 @@ def moved_note(src: str, dst: str, name: str, values: dict) -> str:
 
 def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None,
             moved: dict | None = None) -> dict:
-    """Fragment `doc` as a ``patch/13``, a copy; one already current as it
+    """Fragment `doc` as a ``patch/14``, a copy; one already current as it
     is, less the bitmap's ids (`loadables.bitmap_ids`). `files`: the effect specs its depths are measured against
     (`retaper.fx_files`; the shader folder's when None); `notes`, given,
     takes what the lift says (`backdrops.fragment`'s rows kept onto a host's
@@ -272,6 +276,8 @@ def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = N
         out = cameraids.fragment(out, notes)
     # the copies: each geometry's an instancing node's
     out = instanceids.fragment(out, notes, moved)
-    # a hand mask's camera choice, last of all
+    # a hand mask's camera choice
     out = handmaskids.fragment(out, notes)
+    # an output's picture mute, last of all
+    out = pictureids.document(out, notes)
     return {**out, "schema": SCHEMA}

@@ -44,7 +44,7 @@ def _eighteen(**over):
 def test_an_eighteen_names_the_pattern_and_its_params():
     got = loadables.migrate(_eighteen())
     out = got.doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/22"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/23"
     assert out["values"] == {"pattern.1.mode": 3, "pattern.1.mix": 0.5,
                              "pattern.1.media_path": 2, "pattern.1.media_alpha": 0.4,
                              "pattern.1.mod.3": 1.5, "shape.1.faces": True}
@@ -88,7 +88,7 @@ def test_a_patch_nine_names_the_pattern_in_its_wires_ports_and_rows():
            "layout": {"render:pattern": [0, 0]}}
     notes: list[str] = []
     out = fragments.forward(doc, None, notes)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/13"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/14"
     assert out["nodes"] == [{"kind": "pattern"}]
     assert out["wires"] == [{"from": "pattern.1", "to": "acid.1.image"}]
     assert out["values"] == {"pattern.1.mode": 2, "pattern.1.mod.7": 0.5}
