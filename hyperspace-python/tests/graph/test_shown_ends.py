@@ -3,23 +3,14 @@ into a single plain window, else once into a frame texture every user shows."""
 
 from __future__ import annotations
 
+import frame_runs
 from support.graph_frame import views as frame_views
 from support.outputs import rig, run, views
 
 from hyperspace import graph as G
 from hyperspace.outputs import Switches
-from tools.migration import graphmigrate as M
-from tools.migration import oldsection as O
 
 S = Switches
-
-
-def landed(section: dict | None = None, look: str = "off", **kw) -> dict:
-    """`section` (an old one) as a load lands it: renamed, written as a wired
-    frame, its look-back split as `look` says."""
-    section = section or {}
-    return M.split_lookback(M.wired_section(M.renamed(section), O.read(section), **kw),
-                            look)
 
 
 def _count(r):
@@ -41,7 +32,12 @@ def _end(g: G.Graph) -> str:
 
 
 def test_two_windows_of_one_picture_share_one_end():
-    g = G.build_graph(frame_views(2), G.read_graph(landed({})).wiring())
+    g = G.build_graph(frame_views(2), frame_runs.run())
+    import _eq  # TEMP-EQ
+
+    from tools.migration import graphmigrate as M  # TEMP-EQ
+    from tools.migration import oldsection as O  # TEMP-EQ
+    _eq.same(M.split_lookback(M.wired_section(M.renamed({}), O.read({})), 'off'), frame_runs.run())  # TEMP-EQ
     ends = [n for n in g.order if isinstance(n, G.Shown)]
     assert len(ends) == 1
     assert all(out.inputs["image"] is ends[0] for out in g.outputs)

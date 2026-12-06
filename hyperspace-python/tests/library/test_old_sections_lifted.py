@@ -153,3 +153,8 @@ def test_a_mask_or_geometry_on_an_aux_is_refused_as_a_note():
     for src in ("media.a", "scene", "history"):
         assert O.wire_error(G.Wire(src, "blend.1.aux")) is None, src
     assert "no port" in O.wire_error(G.Wire("scene", "blend.1.extra"))
+
+
+def test_an_unwired_section_keys_nothing():
+    old = O.read({"nodes": [], "keys": ["scene"]})
+    assert old.keys == () and old.notes
