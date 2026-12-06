@@ -9,7 +9,7 @@ from imgui_bundle import imgui
 from support.ui_shell import build_rig, instances_frame, with_instances
 from ui_driver import Driver
 
-from hyperspace import ui_graph, ui_instances
+from hyperspace import ui_fields, ui_graph, ui_instances
 from hyperspace.field import NAMES
 from panel._1 import TALL, WIDE, copies_page
 
@@ -48,6 +48,24 @@ def test_selecting_the_node_shows_its_copies_and_what_they_are_of(tmp_path, monk
         tops = [d.rect(f"instances.1.{k}")[1] for k in ("count", "layout", "amplitude",
                                                          "spacing")]
         assert tops == sorted(tops)
+
+
+def test_the_motion_row_draws_amplitude_and_rate_as_knobs_side_by_side(tmp_path, monkeypatch):
+    with _pane(tmp_path, monkeypatch) as (r, d):
+        r.reg["instances.1.count"].set(12)
+        r.reg["instances.1.motion"].set(1)
+        d.run(d.wait(3))
+        amp, rate = "instances.1.amplitude", "instances.1.rate"
+        assert ui_fields.is_knob(r.panel, amp) and ui_fields.is_knob(r.panel, rate)
+        assert not ui_fields.is_knob(r.panel, "instances.1.phase")
+        ax0, ay0, ax1, ay1 = d.rect(amp)
+        rx0, ry0, rx1, ry1 = d.rect(rate)
+        assert ax1 - ax0 == ay1 - ay0 and rx1 - rx0 == ry1 - ry0   # a knob is square
+        assert ay1 - ay0 > ui_fields.slider_h() / 2 and rx1 - rx0 == ax1 - ax0
+        assert ay0 == ry0 and ax1 <= rx0                       # one row, amplitude first
+        pane_x = imgui.get_io().display_size.x - ui_graph.SIDE_W
+        assert ax0 >= pane_x and rx1 <= imgui.get_io().display_size.x
+        assert d.rect("instances.1.phase")[1] >= max(ay1, ry1)  # phase: a slider row below
 
 
 def test_the_rows_past_the_count_show_only_with_more_than_one(tmp_path, monkeypatch):

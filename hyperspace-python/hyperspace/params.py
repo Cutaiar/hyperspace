@@ -1782,10 +1782,10 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
                         "comes from its place in the layout, so the field moves as one "
                         "figure.")
     r.continuous(f"{name}.amplitude", label("Amplitude"), *_attr(st, "amplitude"),
-                 lo=0.0, hi=1.0, fmt=lambda v: f"amp {v:.2f}", group=g,
+                 lo=0.0, hi=1.0, fmt=lambda v: f"amp {v:.2f}", group=g, widget="knob",
                  tip="How far the motion moves each copy, in cells.")
     r.continuous(f"{name}.rate", label("Rate"), *_attr(st, "rate"), lo=0.0, hi=6.0,
-                 fmt=lambda v: f"rate {v:.1f}", group=g,
+                 fmt=lambda v: f"rate {v:.1f}", group=g, widget="knob",
                  tip="How fast the motion turns, in radians a second.")
     # where the motion is in its turn: moved by the host every frame, so no
     # base (no undo step, no dirty dot) and never saved, but a modulation
