@@ -73,7 +73,7 @@ import warnings
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
+from typing import Any, NamedTuple
 
 from . import ghost as ghosts
 from . import groupwords, patterns, tapers, undo, writes
@@ -1458,6 +1458,7 @@ UNITS_KEY = "units"
 DEPTH_UNIT, DEPTH_TAPER = "fx.depth", "taper"
 UNITS = {DEPTH_UNIT: DEPTH_TAPER}
 PAN_IDS = (f"{SHAPE}.position.x", f"{SHAPE}.position.y")
+PAN_FLIP = "y"           # a pan's y runs down the screen: a pad over it shows y reversed (`ui_fields.pad`)
 
 
 _attr = writes.cell
@@ -1802,6 +1803,22 @@ CLOUD_GROUP = "cloud"
 _CLOUD_LOOK = ("size", "scale", "bright", "colors")
 _CLOUD_TURN = ("yaw", "pitch", "pan.x", "pan.y")
 _CLOUD_KEYS = (*_CLOUD_LOOK, *_CLOUD_TURN)
+
+
+class NodePad(NamedTuple):
+    """Params of one node kind that its side pane draws as one pad
+    (`ui_fields.pad`): their keys after the node's name, the pad's label,
+    and the axes in `flip`."""
+    keys: tuple[str, ...]
+    label: str
+    flip: str = ""
+
+
+# the pads a render node kind's pane draws, by the kind its name carries
+# (`graphview.kind_of`: `cloud` for `cloud.2`)
+NODE_PADS: dict[str, tuple[NodePad, ...]] = {
+    "cloud": (NodePad(("pan.x", "pan.y"), "Pan", PAN_FLIP),),
+}
 
 
 # ---- the shape node's params ----

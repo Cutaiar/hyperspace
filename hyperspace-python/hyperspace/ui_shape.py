@@ -35,7 +35,7 @@ from imgui_bundle import imgui
 
 from . import fractal, ui, ui_fields, ui_kit
 from .geometry import SHAPES, geom
-from .params import PLANES, Kind
+from .params import PAN_FLIP, PAN_IDS, PLANES, Kind
 
 SHAPE = "shape.1"
 FORM = f"{SHAPE}.form"
@@ -107,7 +107,7 @@ def held_w(panel) -> str:
 
 def transform_spec() -> list:
     fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
-    return [[(f"{SHAPE}.position.x", fh), (f"{SHAPE}.position.y", fh)],
+    return [[ui_fields.pad_cell(PAN_IDS, "Position", flip=PAN_FLIP)],
             [(f"{SHAPE}.scale", fh)],
             [(f"{SHAPE}.yaw", fh), (f"{SHAPE}.pitch", fh)],
             [(f"{SHAPE}.reset", rh)]]
@@ -213,7 +213,11 @@ def cells(form_spec) -> list[str]:
     out: list[str] = []
     for row in form_spec:
         for c in row:
-            if c is not None:
+            if c is None:
+                continue
+            if isinstance(c[0], ui_fields.PadCell):
+                out += list(c[0].pids)
+            else:
                 out += list(PLANE_IDS) if c[0] == PLANES_CELL else [c[0]]
     return out
 

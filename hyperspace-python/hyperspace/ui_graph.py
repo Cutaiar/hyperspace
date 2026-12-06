@@ -294,7 +294,7 @@ from .hands import panel as ui_hands
 from .learn import META_UNDO, PairAsk
 from .library import LibraryError
 from .outputs import CANVAS_FITS, CanvasState
-from .params import KEY_GROUP, Kind
+from .params import KEY_GROUP, NODE_PADS, Kind
 from .routing import PAIR_SCHEME, Binding, base_refusal, is_macro, row_words
 from .view import CAMERA_KIND, INSTANCES_KIND, SHAPE
 from .view import RED as RED_RGB
@@ -5999,9 +5999,34 @@ def _param_rows(panel, st: dict, n: graphview.VNode) -> bool:
                 continue
         elif len(groups) > 1:
             ui._micro(name)
+        pads = node_pads(n, pids)
+        done: set[str] = set()
         for pid in pids:
-            _param_row(panel, pid)
+            if pid in done:
+                continue
+            if pid in pads:
+                got, label, flip = pads[pid]
+                done.update(got)
+                ui_fields.inline_pad(panel, got, label, flip)
+                imgui.dummy(imgui.ImVec2(0.0, ui_kit.mod("tokens").SPACE[3]))
+            else:
+                _param_row(panel, pid)
     return True
+
+
+def node_pads(n: graphview.VNode, pids) -> dict[str, tuple[tuple[str, ...], str, str]]:
+    """The pads node `n`'s pane draws among `pids` (`params.NODE_PADS` for
+    its kind): {the first of a pad's param ids in `pids`: (its param ids,
+    label, flip)}. A pad whose params are not all among `pids` is left to
+    its rows."""
+    out = {}
+    name, _ = graphview.spec_name(n.id)
+    kind = graphview.kind_of(name) if name else None
+    for pad in NODE_PADS.get(kind or "", ()):
+        got = tuple(f"{name}.{key}" for key in pad.keys)
+        if all(pid in pids for pid in got):
+            out[min(got, key=pids.index)] = (got, pad.label, pad.flip)
+    return out
 
 
 def _param_row(panel, pid: str) -> None:

@@ -56,6 +56,7 @@ from __future__ import annotations
 import math
 from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from imgui_bundle import imgui
 
@@ -667,10 +668,12 @@ def pad_h(w: float, n: int) -> float:
     return head_h() + T.SPACE[1] + body
 
 
-def pad(panel, k, pids, label: str, rect) -> dict:
+def pad(panel, k, pids, label: str, rect, flip: str = "") -> dict:
     """Two params (an XY pad) or three (an XYZ volume) in `rect`: a header
     (the pad's label), the square, and a knob per axis, its value under it.
-    Returns {param id: (its knob's min, max)} for a caller that frames them
+    `flip` names the square's axes ("x", "y") whose param runs the other
+    way (a y-down param): the square shows it reversed, so up on the pad is
+    up on screen; its knob keeps the param's own direction. Returns {param id: (its knob's min, max)} for a caller that frames them
     again (`ui_fx._relearn_frame`)."""
     T = _m("tokens")
     x, y, w, _h = rect
@@ -681,7 +684,7 @@ def pad(panel, k, pids, label: str, rect) -> dict:
     text(k.dl, x, y, hh, ui.fit_micro(label, w), "micro", ui.FONT_MICRO, ui.DIM)
     top = y + hh + T.SPACE[1]
     side, beside = _knob_layout(w, len(pids))
-    _square(panel, k, acts, ps, x, top, side, label)
+    _square(panel, k, acts, ps, x, top, side, label, flip)
     out = {}
     kw = 2 * ui.KNOB_R
     for i, (a, p) in enumerate(zip(acts, ps)):
@@ -696,13 +699,18 @@ def pad(panel, k, pids, label: str, rect) -> dict:
     return out
 
 
-def _square(panel, k, acts, ps, x, y, side, label) -> None:
+def _square(panel, k, acts, ps, x, y, side, label, flip: str = "") -> None:
     """The pad's square: X right, Y up, a click or a drag sets both bases
     at the pointer (⇧ held: a tenth of the drag, from where they were); the
     dot at the bases, the effective values a white dot while a lane rides
-    either, and a volume's depth a halo about each."""
+    either, and a volume's depth a halo about each. An axis in `flip` is
+    drawn and dragged reversed (`pad`)."""
     dl = k.dl
     px, py = ps[0], ps[1]
+    fx, fy = "x" in flip, "y" in flip
+
+    def view(t, flipped):                   # a throw fraction to the square's, and back
+        return 1.0 - t if flipped else t
     shapes = [shape_of(panel, p) for p in ps]
     imgui.set_cursor_screen_pos(imgui.ImVec2(x, y))
     imgui.invisible_button(f"##pad.{acts[0].id}", imgui.ImVec2(side, side))
@@ -711,7 +719,8 @@ def _square(panel, k, acts, ps, x, y, side, label) -> None:
         ui.tooltip(f"{label}: x {acts[0].label}, y {acts[1].label}"
                    + (f", z (the halo) {acts[2].label}" if len(acts) > 2 else "")
                    + f"\ndrag to set x and y together\n{ui.FINE_TIP}")
-    st = _held(panel, f"pad.{acts[0].id}", active and not _dim(panel), lambda: (px.norm, py.norm))
+    st = _held(panel, f"pad.{acts[0].id}", active and not _dim(panel),
+               lambda: (view(px.norm, fx), view(py.norm, fy)))
     if st is not None:
         io = imgui.get_io()
         st["fine"] = st["fine"] or io.key_shift
@@ -725,8 +734,8 @@ def _square(panel, k, acts, ps, x, y, side, label) -> None:
         else:
             m = imgui.get_mouse_pos()
             st["t"] = [(m.x - x) / side, 1.0 - (m.y - y) / side]
-        moved = _write_norm(px, st["t"][0])
-        moved = _write_norm(py, st["t"][1]) or moved
+        moved = _write_norm(px, view(st["t"][0], fx))
+        moved = _write_norm(py, view(st["t"][1], fy)) or moved
         if moved:
             undo.by_hand(True)
     # the ground, a frame, the neutral cross and the quarters
@@ -737,8 +746,8 @@ def _square(panel, k, acts, ps, x, y, side, label) -> None:
         c = ui.u32(ui.LINE)
         dl.add_line(imgui.ImVec2(x + side * q, y + 2), imgui.ImVec2(x + side * q, y + side - 2), c, 1.0)
         dl.add_line(imgui.ImVec2(x + 2, y + side * q), imgui.ImVec2(x + side - 2, y + side * q), c, 1.0)
-    nx = shapes[0].detent if shapes[0].detent is not None else 0.5
-    ny = shapes[1].detent if shapes[1].detent is not None else 0.5
+    nx = view(shapes[0].detent if shapes[0].detent is not None else 0.5, fx)
+    ny = view(shapes[1].detent if shapes[1].detent is not None else 0.5, fy)
     c = ui.u32(ui.FAINT)
     dl.add_line(imgui.ImVec2(x + side * nx, y + 2), imgui.ImVec2(x + side * nx, y + side - 2), c, 1.0)
     dl.add_line(imgui.ImVec2(x + 2, y + side * (1 - ny)), imgui.ImVec2(x + side - 2, y + side * (1 - ny)),
@@ -750,7 +759,7 @@ def _square(panel, k, acts, ps, x, y, side, label) -> None:
     def halo(t):                            # a volume's depth: a ring about the dot
         return ui.PAD_DOT_R + 4 + t * side * 0.15
 
-    dot = at(px.norm, py.norm)
+    dot = at(view(px.norm, fx), view(py.norm, fy))
     # the crosshair through the dot, the value fill's red
     fill = ui.u32(ui.FILL)
     dl.add_line(imgui.ImVec2(dot.x, y + 1), imgui.ImVec2(dot.x, y + side - 1), fill, 2.0)
@@ -760,7 +769,7 @@ def _square(panel, k, acts, ps, x, y, side, label) -> None:
         dl.add_circle_filled(dot, halo(ps[2].norm), ui.u32(ui.FILL), 48)
         dl.add_circle(dot, halo(ps[2].norm), ui.u32(ui.RED), 48, 1.5)
     if any(p.modulated for p in ps):        # where the lanes have it now
-        g = at(px.eff_norm, py.eff_norm)
+        g = at(view(px.eff_norm, fx), view(py.eff_norm, fy))
         dl.add_line(dot, g, ui.u32(ui.GHOST), 1.5)
         if len(ps) > 2:
             dl.add_circle(g, halo(ps[2].eff_norm), ui.u32(ui.GHOST), 48, 1.5)
@@ -1107,14 +1116,15 @@ def _centred(dl, cx: float, y: float, h: float, s: str, room: float, col) -> Non
     text(dl, cx - w / 2, y, h, s, "num", ui.FONT_NUM, col)
 
 
-def inline_pad(panel, pids, label: str) -> dict:
+def inline_pad(panel, pids, label: str, flip: str = "") -> dict:
     """`pad` the full width at the cursor, in imgui's flow (the fx strip's
-    row for a `@pair` or `@volume`). Its knobs' rects, by param id."""
+    row for a `@pair` or `@volume`, a node pane's declared pair). Its knobs'
+    rects, by param id."""
     k = ui_kit.begin(panel)
     x, y, w, _ = ui_kit.block(0.0)
     h = pad_h(w, len(pids))
     with _m("uictx").chrome(k):
-        rects = pad(panel, k, list(pids), label, (x, y, w, h))
+        rects = pad(panel, k, list(pids), label, (x, y, w, h), flip)
     ui_kit.end_block((x, y, w, h))
     return rects
 
@@ -1302,18 +1312,36 @@ def labelled(panel, k, pid: str, rect) -> bool:
 
 # ---------------------------------------------------------------- forms
 
+class PadCell(NamedTuple):
+    """A form cell that is one XY pad or XYZ volume (`pad`) over `pids`,
+    labelled `label`, its axes in `flip` reversed. It is the cell's key; its
+    height is `pad_cell`'s."""
+    pids: tuple[str, ...]
+    label: str
+    flip: str = ""
+
+
+def pad_cell(pids, label: str, flip: str = "", grow: float = 1.0) -> tuple:
+    """A spec cell for `rows` / `form`: one pad over `pids` (2 or 3), as tall
+    as `pad_h` says for the width the row gives it. `form` draws it."""
+    pids = tuple(pids)
+    return (PadCell(pids, label, flip), lambda w: pad_h(w, len(pids)), grow)
+
+
 def rows(w: float, spec, *, gap_x: float | None = None, gap_y: float | None = None
          ) -> tuple[dict, float]:
     """Lay a form out `w` wide from (0, 0): `spec` is its rows down, each a
     list of cells across — (key, height) or (key, height, grow) — sharing
     the row's width by their grow (1 each by default), `gap_x` apart; the
-    rows `gap_y` apart, each as tall as its tallest cell. A row of one
+    rows `gap_y` apart, each as tall as its tallest cell. A height may be a
+    function of the cell's width (`pad_cell`). A row of one
     ``None`` is a further step of space (the gap between groups). Returns
     ({key: (x, y, w, h)}, the form's height). `box.flex` both ways, on
     `tokens.SPACE`'s steps."""
     B, T = _m("box"), _m("tokens")
     gx = T.SPACE[3] if gap_x is None else gap_x
     gy = T.SPACE[3] if gap_y is None else gap_y
+    spec = [row if row == [None] else _heighted(w, row, gx) for row in spec]
     heights = [T.SPACE[1] if row == [None] else max(c[1] for c in row) for row in spec]
     total = sum(heights) + gy * max(len(spec) - 1, 0)
     bands = B.flex(B.Rect(0.0, 0.0, w, total), [B.Item(h=h, shrink=0) for h in heights],
@@ -1329,20 +1357,38 @@ def rows(w: float, spec, *, gap_x: float | None = None, gap_y: float | None = No
     return out, total
 
 
+def _heighted(w: float, row, gap: float) -> list:
+    """`row` with each cell's height a number: a function of the cell's
+    width is called with the width the row gives it."""
+    if all(not callable(c[1]) for c in row):
+        return row
+    B = _m("box")
+    widths = B.flex(B.Rect(0.0, 0.0, w, 0.0),
+                    [B.Item(grow=c[2] if len(c) > 2 else 1.0, h=0.0) for c in row],
+                    direction="row", gap=gap, align="start")
+    return [(c[0], c[1](r.w) if callable(c[1]) else c[1], *c[2:])
+            for c, r in zip(row, widths)]
+
+
 def form(panel, k, spec, draw_cell, **gaps) -> None:
     """A form at the window's cursor: `rows(spec)` laid out the content's
     width, `draw_cell(key, rect)` for each cell, then imgui's flow told the
     block's size (`ui_kit.end_block`). A cell for a param drawn as a knob
-    (`is_knob`) is grown to a knob field's height, whatever its spec says."""
+    (`is_knob`) is grown to a knob field's height, whatever its spec says;
+    a `pad_cell` is drawn here, not handed to `draw_cell`."""
     reg = panel.reg
     spec = [row if row == [None] else
             [(c[0], max(c[1], knob_field_h()), *c[2:])
-             if c[0] in reg and is_knob(panel, c[0]) else c for c in row]
+             if isinstance(c[0], str) and c[0] in reg and is_knob(panel, c[0]) else c
+             for c in row]
             for row in spec]
     x, y, w, _ = ui_kit.block(0.0)
     cells, h = rows(w, spec, **gaps)
     for key, (cx, cy, cw, ch) in cells.items():
-        draw_cell(key, (x + cx, y + cy, cw, ch))
+        if isinstance(key, PadCell):
+            pad(panel, k, key.pids, key.label, (x + cx, y + cy, cw, ch), key.flip)
+        else:
+            draw_cell(key, (x + cx, y + cy, cw, ch))
     ui_kit.end_block((x, y, w, h))
 
 

@@ -62,7 +62,7 @@ def spec(node: str, title: str) -> list:
     if title == "projection":
         return [[(f"{node}.fov", fh)]]
     return [[(f"{node}.distance", fh)], [(f"{node}.yaw", fh), (f"{node}.pitch", fh)],
-            [(f"{node}.target.x", fh), (f"{node}.target.y", fh)], [(f"{node}.target.z", fh)]]
+            [ui_fields.pad_cell([f"{node}.target.{a}" for a in "xyz"], "Target")]]
 
 
 def _cell(panel, k, pid: str, rect) -> None:
