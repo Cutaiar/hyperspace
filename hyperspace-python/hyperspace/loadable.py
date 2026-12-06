@@ -48,7 +48,7 @@ node id (`STATE_KEY`, ``"shape.2"``): the **spin's pose**, every save's six
 plane angles by plane name (`POSE_KEY`: a phase is no base, so ``values``
 stays the bases), its body folded in (`ShapeState.angles`), which a load
 **sets** (`set_angles`), so the same loadable patch opens on the same turn;
-and, `shape.1`'s alone (DEBT: fractal-dive-is-shape-1s), the fractal's
+and, `shape.1`'s alone, the fractal's
 settings (`FRACTAL_KEY`) and where the view is inside it (`DIVE_KEY`). A
 file with no pose (one the migration rewrote: `headless.resave`) leaves the
 turn spinning.
@@ -1453,10 +1453,11 @@ class LoadedPatch:
             p.set(held)
         return notes
 
+    # DEBT: fractal-dive-is-shape-1s
     def _shape(self):
         """This deck's `shape.1`'s state (`view.ShapeState`, read by its
         methods: a hot reload of `view` re-classes it), None on a registry
-        with none: the shape whose dive is kept (DEBT: fractal-dive-is-shape-1s)."""
+        with none: the shape whose fractal settings and dive are saved."""
         return self._shapes().get(SHAPE)
 
     def _shapes(self) -> dict[str, Any]:

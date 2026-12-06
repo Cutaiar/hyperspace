@@ -121,8 +121,9 @@ def test_the_first_frame_and_a_frame_after_nothing_read_nothing(ctx):
     (second,) = _frame(ctx, r, s, vs, (160, 120), 0)
     assert r.face_error == "" and not np.array_equal(second, plain)
 
-    # a feed lost: the delay writes nothing, so the faces fall back to the pattern
-    size, s = (160, 120), _faces(mode=2)
+    # a feed lost: the delay writes nothing, so the faces fall back to the
+    # un-driven pattern (they read no pattern node)
+    size, s = (160, 120), _faces()
     plain_r = _renderer(ctx, _media())
     plain_vs = [View(Switches(), size, target=_fbo(ctx, *size))]
     plain = [_frame(ctx, plain_r, s, plain_vs, size, k)[0] for k in range(4)]

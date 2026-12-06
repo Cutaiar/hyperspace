@@ -59,12 +59,12 @@ def test_a_second_deck_shares_the_context_and_the_clock_and_takes_the_running_cl
     assert b.now(3.25) == a.now(3.25) == 3.25
 
     # copy on air takes the patterns' and effects' running clocks
-    a._ptime, a._ptime_at = 7.5, 2.0
+    a._ptime = {"pattern.1": (7.5, 2.0), "pattern.2": (1.0, 2.0)}
     a.fx.state.phase["colour.1"] = 2.5
     a.fx.state._clocks()["colour.1"] = {"u_x": 3.0}
     a.fx.state.phase["not_in_b"] = 9.0
     b.take_running(a)
-    assert (b._ptime, b._ptime_at) == (7.5, 2.0)
+    assert b._ptime == a._ptime and b._ptime is not a._ptime
     assert b.fx.state.phase["colour.1"] == 2.5
     assert b.fx.state._clocks()["colour.1"] == {"u_x": 3.0}
     assert b.fx.state._clocks()["colour.1"] is not a.fx.state._clocks()["colour.1"]

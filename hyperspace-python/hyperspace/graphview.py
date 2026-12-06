@@ -1745,7 +1745,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     # the faces pattern's params in one run: the selector, the mix and the
     # eight inputs (`_sub_group`'s "pattern"), then its media
     for pat in nodes.values():
-        if pat.kind == "render" and kind_of(pat.name) == PATTERN_KIND:
+        if pat.kind == "render" and kind_of(pat.id.partition(":")[2]) == PATTERN_KIND:
             pat.ports.sort(key=lambda q: (q.param is not None,
                                           q.param is not None and q.group == "media"))
 
@@ -5956,7 +5956,7 @@ def render_add(edit: Edit, kind: str, file: str | None = None, **settings) -> st
         if isinstance(got, str):
             return got
         edit.added = got[0]
-        return _land(edit, doc, f"add {kind}", got[1])
+        return _land(edit, doc, f"add {got[0]}", got[1])
     if kind in ("layer", "guide"):
         held = sorted(h.n for h in (spec.hands if spec is not None else ()))
         n = settings.get("instance") or next(

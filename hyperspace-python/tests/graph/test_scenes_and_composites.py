@@ -454,7 +454,8 @@ def test_two_scenes_of_one_shape_pose_it_once_a_frame(ctx):
     r.pose_shape = lambda *a, **k: posed.append(1) or real(*a, **k)
     faced = []
     real_face = r._face_picture
-    r._face_picture = lambda s, t, paint=None: faced.append(paint) or real_face(s, t, paint)
+    r._face_picture = lambda s, t, paint=None, name="shape.1": (
+        faced.append(paint) or real_face(s, t, paint, name))
     vs = [View(Switches(), (96, 64), target=_fbo(ctx, 96, 64)) for _ in range(2)]
     for k in range(3):
         before = len(posed)
@@ -470,6 +471,7 @@ def test_two_scenes_of_one_shape_pose_it_once_a_frame(ctx):
                        [*nodes, {"kind": "effect", "file": "kaleido"}])
     faced = []
     real_face = r._face_picture
-    r._face_picture = lambda s, t, paint=None: faced.append(paint) or real_face(s, t, paint)
+    r._face_picture = lambda s, t, paint=None, name="shape.1": (
+        faced.append(paint) or real_face(s, t, paint, name))
     r.draw_outputs(_faces(), 96, 64, 1.0, vs, t_now=2.0)
     assert faced and all(p is not None for p in faced)

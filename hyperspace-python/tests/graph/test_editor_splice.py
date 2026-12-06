@@ -511,8 +511,8 @@ def test_the_cable_menu_and_place_node_insert_any_kind_by_its_table(rig, tmp_pat
     assert {k: why for k, _, why in graphview.insert_items(e)}["pattern"] is None
     assert e.add_node("pattern") is None
     items = {k: why for k, _, why in graphview.insert_items(e)}
-    assert items["pattern"] == "Faces pattern 1 is in the graph already: drag it onto the cable"
-    assert items["composite"] is None and "backdrop" not in items   # (any number)
+    # (any number of each: a second pattern is `pattern.2`)
+    assert items["pattern"] is None and items["composite"] is None and "backdrop" not in items
     assert e.insert_node(c, "channel") == graphview.CHANNEL_INSERT
     assert e.insert_node(c, "composite") == graphview.PICK_INLET.format(
         name="composite", ports="under or over", src="acid.1")

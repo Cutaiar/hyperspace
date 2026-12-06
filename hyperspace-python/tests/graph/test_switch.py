@@ -270,9 +270,10 @@ def _instance(file: str, n: int) -> dict:
 
 def test_a_branch_reading_nothing_leaves_the_faces_the_pattern(ctx):
     """The channel feeding the faces has nothing (an empty
-    slot), or loses its feed mid-show: the faces show the pattern that
-    frame — the faces-unwired frame — never black."""
-    s = _faces(mode=2)
+    slot), or loses its feed mid-show: the faces show the un-driven pattern
+    that frame (they read no pattern node) — the faces-unwired frame of a
+    pattern at its defaults — never black."""
+    s = _faces()
     unwired = _draw(ctx, faces_renderer(ctx, _media()), s)[0]
     assert unwired[..., :3].max() > 40
     pairs = [("media.a", "hueturn.2.image"), ("hueturn.2", "shape.1.faces")]

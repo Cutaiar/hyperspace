@@ -121,3 +121,28 @@ def test_a_section_holds_any_number_of_shapes_and_patterns():
     shapes = [n for n in g.order if isinstance(n, G.Shape)]
     assert [n.name for n in shapes] == ["shape.1", "shape.2"]
     assert shapes[1].pattern().name == "pattern.2" and shapes[0].pattern() is None
+
+
+def test_the_picker_adds_another_shape_and_pattern_each_with_its_own_params(tmp_path):
+    """The picker adds `shape.2` beside `shape.1` and `pattern.2` beside
+    `pattern.1`, each unwired, its params its own; a shape deleted takes its
+    params and its state with it."""
+    from support.graph_edit import free_rig
+
+    free, e, pushed = free_rig(tmp_path, ("shape.1", "scene.geometry"),
+                               ("pattern.1", "shape.1.faces"), ("scene", ALL))
+    assert e.add_node("shape") is None and e.added == "shape.2"
+    assert e.add_node("pattern") is None and e.added == "pattern.2"
+    assert e.add_node("shape") is None and e.added == "shape.3"
+    spec = free.loaded_patch.graph.spec
+    assert {"shape.2", "shape.3", "pattern.2"} <= {x.name for x in spec.frame_nodes}
+    assert pushed == ["add shape.2", "add pattern.2", "add shape.3"]
+    reg, store = free.reg, free.reg.node_state
+    for pid in ("shape.2.form", "shape.2.position.x", "shape.3.faces", "pattern.2.mix"):
+        assert pid in reg, pid
+    reg["shape.2.form"].set(5)
+    reg["pattern.2.mode"].set(4)
+    assert store["shape.2"].form == 5 and store["shape.1"].form != 5
+    assert store["pattern.2"].mode == 4 and store["pattern.1"].mode != 4
+    assert e.drop_node("shape.3") is None
+    assert "shape.3.form" not in reg and "shape.3" not in store and "shape.2.form" in reg

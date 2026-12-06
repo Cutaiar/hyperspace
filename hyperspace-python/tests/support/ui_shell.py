@@ -286,10 +286,10 @@ def page_frame(panel, page=None):
     panel._node_body = page if page in (SHAPE_BODY, PATTERN_BODY, INSTANCES_BODY) else None
     if page == SHAPE_BODY:
         from hyperspace import ui_shape
-        body = lambda dt: ui_shape.draw(panel, (), getattr(panel.view, "dive", None))
+        body = lambda dt: ui_shape.draw(panel, "shape.1", (), getattr(panel.view, "dive", None))
     elif page == PATTERN_BODY:
         from hyperspace import ui_pattern
-        body = lambda dt: ui_pattern.draw(panel, ())
+        body = lambda dt: ui_pattern.draw(panel, "pattern.1", ())
     elif page == INSTANCES_BODY:
         from hyperspace import ui_instances
         body = lambda dt: ui_instances.draw(panel, INSTANCES, (), "shape.1")

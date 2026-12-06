@@ -338,7 +338,7 @@ class FacesRig(PageRig):
         imgui.set_next_window_pos(imgui.ImVec2(0, 0))
         imgui.set_next_window_size(imgui.ImVec2(ui.PANEL_W, self.size[1]))
         imgui.begin("page", None, imgui.WindowFlags_.no_title_bar | imgui.WindowFlags_.no_move)
-        ui_pattern.draw(self.panel, ())
+        ui_pattern.draw(self.panel, "pattern.1", ())
         imgui.end()
         imgui.end_frame()
 
