@@ -152,7 +152,6 @@ from .view import (
     MATTE_FEATHER,
     MATTE_FROM,
     ONE_COPY,
-    PATTERN,
     PATTERN_KIND,
     RESIZE_ASPECTS,
     RESIZE_FILTERS,
@@ -162,7 +161,6 @@ from .view import (
     SEGMENT_LEARN,
     SEGMENT_MODES,
     SEGMENT_QUALITY,
-    SHAPE,
     SHAPE_KIND,
     BodyMaskState,
     CameraState,
@@ -1370,10 +1368,6 @@ DEPTH_TAKES = ("{dst} takes the scene's depth (scene.depth), for the hands laid 
 LAYER_TAKES_HANDS = "{dst} takes a hands node (hands.1, hands.2 …): the hands it draws"
 BODYMASK_TAKES_CLOUD = ("{dst} takes a point cloud (cloud.1, cloud.2 …): the body fitted "
                         "to its points")
-ONE_SHAPE = "{name}: a frame holds one shape, shape.1"
-ONE_PATTERN = "{name}: a frame holds one faces pattern, pattern.1"
-# the pattern's media layer's input
-PATTERN_MEDIA = f"{PATTERN}.media"
 INSTANCES_TAKES = ("{dst} takes a shape or a point cloud (shape.1, cloud.1 …): the "
                    "geometry it copies")
 SCENE_TAKES_CAMERA = ("{dst} takes a camera (camera.1, camera.2 …): what the scene is "
@@ -1711,27 +1705,42 @@ class SceneAt(_FrameAt):
 
 
 @dataclass(frozen=True)
-class ShapeAt(_FrameAt):
-    """The polytope, `shape.1` by the id rule (a frame holds one), its faces
-    the pattern or what is wired into `faces`."""
+class _NumberedFrameAt(_FrameAt):
+    """A frame node by the id rule, `<kind>.<n>` from 1, any number of them:
+    declared by a wire naming it, its entry (`{"kind": <kind>, "instance":
+    n}`, no `instance` for 1) what keeps it while it is unwired."""
 
-    KIND: ClassVar[str] = SHAPE_KIND
+    n: int = 1
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.n, int) or isinstance(self.n, bool) or self.n < 1:
+            raise ValueError(f"{self.KIND} instance {self.n!r}: a whole number from 1")
 
     @property
     def name(self) -> str:
-        return SHAPE
+        return node_name(self.KIND, self.n)
+
+    def to_json(self) -> dict:
+        d: dict[str, Any] = {"kind": self.KIND}
+        if self.n != 1:
+            d["instance"] = self.n
+        return d
 
 
 @dataclass(frozen=True)
-class PatternAt(_FrameAt):
-    """The faces pattern, `pattern.1` by the id rule (a frame holds one), and
-    its media layer's input, `pattern.1.media`."""
+class ShapeAt(_NumberedFrameAt):
+    """A polytope, `shape.<n>`, its faces the pattern or what is wired into
+    `faces`; its state its own (`view.ShapeState` under its id)."""
+
+    KIND: ClassVar[str] = SHAPE_KIND
+
+
+@dataclass(frozen=True)
+class PatternAt(_NumberedFrameAt):
+    """A faces pattern, `pattern.<n>`, and its media layer's input,
+    `pattern.<n>.media`; its state its own (`view.PatternState` under its id)."""
 
     KIND: ClassVar[str] = PATTERN_KIND
-
-    @property
-    def name(self) -> str:
-        return PATTERN
 
 
 @dataclass(frozen=True)
@@ -1792,23 +1801,16 @@ class SlotAt:
         return slot_name(self.effect, self.k)
 
 
-def _frame_entry(cls):
-    def read(e: dict) -> _FrameAt:
-        _entry_keys(e, cls.KIND, ())
-        return cls()
-    return read
 
 
 def _picture_entry(cls):
-    def read(e: dict) -> _HandsPictureAt:
+    def read(e: dict) -> _FrameAt:
         _entry_keys(e, cls.KIND, ("instance",))
         return cls(_instance(e))
     return read
 
 
-for _cls in (ShapeAt, PatternAt):
-    NODE_KINDS[_cls.KIND] = _frame_entry(_cls)
-for _cls in (LayerAt, GuideAt, SceneAt):
+for _cls in (LayerAt, GuideAt, SceneAt, ShapeAt, PatternAt):
     NODE_KINDS[_cls.KIND] = _picture_entry(_cls)
 del _cls
 
@@ -2038,10 +2040,6 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
     if makes != want and not (makes in (MASK, FIELD) and want == IMAGE) and want != STACK:
         return f"{w.src} makes {TYPE_WORDS[makes]}, {w.dst} takes {TYPE_WORDS[want]}"
     for name, k in ((w.src, src_kind), (node, kind)):
-        if k == SHAPE_KIND and name != SHAPE:
-            return ONE_SHAPE.format(name=name)
-        if k == PATTERN_KIND and name != PATTERN:
-            return ONE_PATTERN.format(name=name)
         if k == "slot":
             # a slot is its effect's, declared by the effect's entry
             effect, n = split_slot(name)
@@ -2562,7 +2560,7 @@ def _through_missing(raw: Any, ctx: _WireCtx, wires: tuple[Wire, ...],
     every, _ = _read_wires(raw, replace(ctx, effects=None))
     probe = replace(spec, wires=every)
     found = [*run_back(probe, f"{ALL_OUTPUTS}.image"),
-             *run_of(probe, PATTERN, f"{SHAPE}.faces")]
+             *(e for p, f in _faces_ends(probe) for e in run_of(probe, p, f))]
     missing = {e for e in found if split_instance(e)[0] not in files}
     if not missing:
         return wires, notes
@@ -2711,6 +2709,16 @@ def run_back(spec: GraphSpec, end: str) -> tuple[str, ...]:
         run.insert(0, src)
         src = next((w.src for w in wires if w.dst == f"{src}.image"), None)
     return tuple(run)
+
+
+def _faces_ends(spec: GraphSpec) -> list[tuple[str, str]]:
+    """Each (pattern, shape's faces port) pair section `spec`'s wires name:
+    the runs a faces' chain may be (`run_of`)."""
+    names = {n for w in spec.all_wires() for n in (w.src, w.node)}
+    of = {n: m.group(1) for n in names if (m := _ID_RULE.fullmatch(n)) is not None}
+    return [(p, f"{s}.faces")
+            for p in sorted(n for n, k in of.items() if k == PATTERN_KIND)
+            for s in sorted(n for n, k in of.items() if k == SHAPE_KIND)]
 
 
 def run_of(spec: GraphSpec, head: str = "frame", end: str = "fx.image") -> tuple[str, ...]:
@@ -3350,28 +3358,39 @@ class Shape(Node):
         return None
 
     def prepare(self, frame: Frame) -> None:
-        r = frame.r
-        # seen by a second scene this frame, the faces' picture
-        # painted for the first is handed to its pass too, not painted again
+        """This frame's faces, this shape's own (`_hand`): its picture
+        painted into its own target, its pattern's layer, whether they are
+        plain and the pattern node they read. Seen by a second scene this
+        frame, the faces made for the first are handed to its pass too, not
+        painted again."""
         key = self.name + "#prepared"
-        got = frame.root.data.get(key)
-        if got is not None:
-            r._pic, r._face_layer, r._face_plain = got
+        if key in frame.root.data:
+            self._hand(frame)
             return
+        r = frame.r
         try:
             self._prepare(frame)
         finally:
-            frame.root.data[key] = (r._pic, r._face_layer, r._face_plain)
+            frame.root.data[key] = (r._pic, r._face_layer, r._face_plain, r._face_pattern)
+
+    def _hand(self, frame: Frame) -> None:
+        """This frame's faces (`prepare`) handed to the scene pass, for this
+        shape's draw."""
+        got = frame.root.data.get(self.name + "#prepared")
+        if got is not None:
+            r = frame.r
+            r._pic, r._face_layer, r._face_plain, r._face_pattern = got
 
     def _prepare(self, frame: Frame) -> None:
         r = frame.r
         pattern = self.pattern()
         r._face_layer = None
         r._face_plain = self.inputs.get("faces") is None
+        r._face_pattern = pattern.name if isinstance(pattern, PatternNode) else None
         try:
             # (the layer read only for faces that draw: a channel nothing
             # shows is not read)
-            if isinstance(pattern, PatternNode) and _faces_on(frame.s):
+            if isinstance(pattern, PatternNode) and _faces_on(frame.s, self.name):
                 r._face_layer = pattern.layer(frame)
             src = self.faces(frame)
         except Exception as e:  # noqa: BLE001 — the faces' picture must not take the frame down
@@ -3384,7 +3403,7 @@ class Shape(Node):
 
             def paint(dst: moderngl.Framebuffer, src: Node = src, at: Frame = at) -> None:
                 src.paint(at, dst)
-        r._pic = r._face_picture(frame.s, frame.t, paint)
+        r._pic = r._face_picture(frame.s, frame.t, paint, self.name)
 
     def posed(self, frame: Frame):
         """This frame's pose of the shape (`Renderer.pose_shape`) for the
@@ -3397,7 +3416,7 @@ class Shape(Node):
         got = frame.root.data.get(key)
         if got is None:
             got = frame.root.data[key] = frame.r.pose_shape(frame.s, frame.w, frame.h,
-                                                            frame.dpr, frame.t, cam)
+                                                            frame.dpr, frame.t, cam, self.name)
             frame.stats["posed"] = frame.stats.get("posed", 0) + 1
         return got
 
@@ -3409,9 +3428,7 @@ class Shape(Node):
         more = {} if copies is None else {"copies": copies}
         # this frame's faces (`prepare`), handed to each draw of the shape:
         # an instancing node draws it again after the last draw let them go
-        got = frame.root.data.get(self.name + "#prepared")
-        if got is not None:
-            r._pic, r._face_layer, r._face_plain = got
+        self._hand(frame)
         try:
             if hasattr(r, "pose_shape"):
                 # one pose a frame a camera, drawn through this scene's
@@ -3419,11 +3436,12 @@ class Shape(Node):
                              **more)
             else:                        # (a stand-in renderer: the one pass)
                 r.draw_shape(frame.s, frame.w, frame.h, frame.dpr, frame.t, clear=clear,
-                             **more)
+                             name=self.name, **more)
         finally:
-            frame.r._pic = None          # handed to that one scene pass only
+            frame.r._pic = None          # handed to that one draw only
             frame.r._face_layer = False  # (and the layer: outside a frame, the wiring's)
             frame.r._face_plain = False  # (and plain faces: outside a frame, as ever)
+            frame.r._face_pattern = False   # (and the pattern: outside a frame, PATTERN)
 
 
 class Hands(Node):
@@ -3968,13 +3986,15 @@ class Scene(Node):
             # raises before the shape's own draw must not leave them stale)
             r._pic = None
             r._face_layer = False
+            r._face_pattern = False
 
     def _run(self, frame: Frame) -> None:
         r, ctx = frame.r, frame.ctx
         r.scene.ensure(frame.size, frame.samples)
         # (the faces the last pass left are this frame's only
-        # if a shape draws them again — the cover of a scene with none is empty)
-        r._face_verts, r._copies, r._cover_cells = 0, 0, None
+        # if a shape draws them again — the cover of a scene with none is
+        # empty; each shape's draw adds its own)
+        r._face_verts, r._copies, r._covers = 0, 0, ()
         for unit in range(4):
             r._blank.use(location=unit)
         geometries = self.geometries()
@@ -4203,7 +4223,7 @@ class PatternNode(Node):
     TIMED = False                 # its time is the scene's, or its consumer's
     SIZED: ClassVar[frozenset[str]] = frozenset({"media"})
 
-    def __init__(self, name: str = PATTERN, after: tuple[Node, ...] = (),
+    def __init__(self, name: str, after: tuple[Node, ...] = (),
                  channel: str = "", **inputs: Node | None):
         if channel and (channel not in MEDIA_CHANNELS or len(channel) != 1):
             raise ValueError(f"pattern node {name!r}: channel {channel!r}, one letter "
@@ -4235,7 +4255,7 @@ class PatternNode(Node):
         if key not in root.data:
             got = None
             src = self.inputs["media"]
-            if float(pattern_of(root.s).media_alpha) <= 0.0:
+            if float(pattern_of(root.s, self.name).media_alpha) <= 0.0:
                 pass                       # the layer off: nothing read for it
             elif self.channel:
                 get = getattr(root.r, "_channel_layer", None)
@@ -4259,11 +4279,12 @@ class PatternNode(Node):
     def image(self, frame: Frame) -> moderngl.Texture | None:
         key = self.name + "#image"
         if key not in frame.data:
-            frame.data[key] = frame.r._pattern_picture(frame.s, frame.t, self.layer(frame))
+            frame.data[key] = frame.r._pattern_picture(frame.s, frame.t, self.layer(frame),
+                                                       self.name)
         return frame.data[key]
 
     def paint(self, frame: Frame, dst: moderngl.Framebuffer) -> None:
-        frame.r._pattern_into(dst, frame.s, frame.t, self.layer(frame))
+        frame.r._pattern_into(dst, frame.s, frame.t, self.layer(frame), self.name)
 
 
 class SwitchNode(Node):
@@ -6599,10 +6620,11 @@ class Effect(Node):
             self.said = said[self.effect]
 
 
-def _faces_on(s) -> bool:
-    """Does the shape of view state `s` draw its faces (`shape.1.faces`)? A
-    state with no shape node (a stand-in's) is asked as if it did."""
-    return bool(getattr(getattr(s, "nodes", {}).get(SHAPE), "faces", True))
+def _faces_on(s, name: str) -> bool:
+    """Does shape node `name` of view state `s` draw its faces
+    (`<name>.faces`)? A state with no such node (a stand-in's) is asked as
+    if it did."""
+    return bool(getattr(getattr(s, "nodes", {}).get(name), "faces", True))
 
 
 def _field_of(node: Node | None, frame: Frame) -> moderngl.Texture | None:
@@ -7376,9 +7398,10 @@ def _effects_of(node: Node | None) -> list[Effect]:
     return out
 
 
-def _scene_order(node: Node) -> int:
-    """A scene's number (`scene` 1, `scene.2` 2 …), for the order the
-    cameras of the geometries are chosen in (`set_seen_through`)."""
+def _number_order(node: Node) -> int:
+    """A node's number (`scene` 1, `scene.2` 2, `shape.3` 3 …): the order
+    the cameras of the geometries are chosen in (`set_seen_through`) and
+    the frame's own nodes of a kind run in."""
     return node_number(node.name) or 1
 
 
@@ -7391,7 +7414,7 @@ def set_seen_through(built: list[Node], outputs: list[Node],
     draws, the camera of the first scene whose depth its layer is laid
     against (at an output or by a depth composite); else None, the default
     camera."""
-    scenes = sorted((n for n in built if isinstance(n, Scene)), key=_scene_order)
+    scenes = sorted((n for n in built if isinstance(n, Scene)), key=_number_order)
     for scene in scenes:
         for g in scene.geometries():
             base = g.inputs.get("geometry") if isinstance(g, Instances) else g
@@ -7858,11 +7881,11 @@ class _Build:
 
     def _by_name(self, name: str) -> bool:
         """Whether every reached wire out of channel `name` goes where the
-        channel is read by its letter, never by a node: `pattern.1.media` (`PatternNode.channel`) and, straight,
+        channel is read by its letter, never by a node: a pattern's `media` (`PatternNode.channel`) and, straight,
         a composite's `under` (the composite's own `MediaNode`) — so the reach
         makes no second, unread node of it."""
         outs = [w for w in self.wires if w.src == name]
-        return bool(outs) and all(w.dst == PATTERN_MEDIA
+        return bool(outs) and all((_kind(w.node) == PATTERN_KIND and w.port == "media")
                                   or (_kind(w.node) == "composite" and w.port == "under")
                                   for w in outs)
 
@@ -7940,12 +7963,14 @@ class _Build:
         # into the graph in the frame's order: the frame's own nodes, the
         # run, each through's composite and slots, the capture's picture,
         # the ends, the writes, the capture, the outputs
-        made = self.made
         roots: list[Node | None] = [*(n for n in self.built if isinstance(n, PointCloud)),
-                                    made.get(PATTERN), made.get(SHAPE)]
+                                    *sorted((n for n in self.built if isinstance(n, PatternNode)),
+                                            key=_number_order),
+                                    *sorted((n for n in self.built if isinstance(n, Shape)),
+                                            key=_number_order)]
         roots += [n for n in self.built if isinstance(n, Hands)]
         # (each scene, by number, then its cover)
-        for scene in sorted((n for n in self.built if isinstance(n, Scene)), key=_scene_order):
+        for scene in sorted((n for n in self.built if isinstance(n, Scene)), key=_number_order):
             roots += [scene, self.covers.get(scene.name)]
         roots += [n for n in self.built if isinstance(n, MediaNode) and n.alpha_of]
         roots += [*layers, *(n for n in self.built if isinstance(n, Readout))]

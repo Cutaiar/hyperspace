@@ -435,7 +435,13 @@ class Deck:
                  for x in ((sp, "render", "ScenePass"), (sp.target, "render", "SceneTarget"),
                            (sp.cover, "render", "CoverTarget"))),
                (r.fx, "fx", "FxChain"),
-               (r.fx.state, "fx", "FxState")] if r is not None else []),
+               (r.fx.state, "fx", "FxState"),
+               # each shape's faces' picture and each pattern's, by node
+               *(x for ft in (getattr(r, "face_pics", None), getattr(r, "pattern_pics", None))
+                 if ft is not None
+                 for x in ((ft, "render", "FaceTargets"),
+                           *((t, "render", "FaceTarget") for t in ft.of.values())))]
+             if r is not None else []),
             (self.view, "view", "ViewState"),
             # each node's state in the view's store, as it is at this swap
             # (its params are bound to it, so it is re-classed, never

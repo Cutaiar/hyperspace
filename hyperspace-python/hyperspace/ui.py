@@ -2219,18 +2219,19 @@ class Panel:
             p.set(i)
         return changed
 
-    def _shape_combo(self) -> bool:
-        """shape.1.form as a menu grouped by kind (geometry.menu): 4D, 3D and
+    def _shape_combo(self, pid: str) -> bool:
+        """A shape node's form (`pid`, `shape.2.form`) as a menu grouped by
+        kind (geometry.menu): 4D, 3D and
         Compound shapes, each in families — regular polytopes, Platonic solids … —
         in index order. The index stays the shape's identity — a loadable patch
         holds it — so only the menu groups them."""
-        a = self.reg["shape.1.form"]
+        a = self.reg[pid]
         p = self._real(a)
         cur = int(p.base)
         changed = False
         imgui.set_next_item_width(-1)
         # as tall as the window allows: the groups are the point of it
-        if imgui.begin_combo("##shape.1.form", p.names[cur], imgui.ComboFlags_.height_largest):
+        if imgui.begin_combo(f"##{pid}", p.names[cur], imgui.ComboFlags_.height_largest):
             section = None
             for sec, fam, ids in menu():
                 if sec != section:
