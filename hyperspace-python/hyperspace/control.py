@@ -129,6 +129,13 @@ class Control:
 
     # ---- presets ----
 
+    def forget(self, ident: str) -> None:
+        """Analyzer `ident` is a new one: it is on no preset, nothing landed, and its open
+        band is the first."""
+        self.current.pop(ident, None)
+        self._landed.pop(ident, None)
+        self.sel.pop(ident, None)
+
     def preset_names(self) -> list[str]:
         """The band presets in the library's list order; none without a library."""
         lib = self.library

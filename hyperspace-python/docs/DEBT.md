@@ -34,13 +34,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a saved key for it in the show's GRAPH layout, which is a file-format change: a backup before the first rewrite, a mapping that reads an old file, and a test that opens an old file end to end.
 - **Cost while it stays:** a rig worked on with its analyzers drawn unfolds them again each launch.
 
-### analyzer-rename
-
-- **Where:** `hyperspace/ui_analyzers.py:body`
-- **What it does now:** an analyzer device's name on screen is its entry's `name`, set when the entry is written (by hand, or by a group). `DeviceList.update` can set it, but the analyzer's pane has no field that calls it.
-- **The proper fix:** a rename field in the analyzer's pane, calling `DeviceList.update(role, name=…)` and then the registry's `relist`.
-- **Cost while it stays:** naming `scar-1` "kick" means editing `devices.json` (or the group that brings it) by hand.
-
 ### migration-analyzer-id-taken
 
 - **Where:** `tools/migration/analyzerids.py:collision`, `tools/migrate_library.py:main`

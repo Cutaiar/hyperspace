@@ -7,7 +7,7 @@ import pytest
 from support.devicelist import XBOX, on_disk, roles
 
 from devices._13 import EDGE, LIST, Clock, lands, macs  # noqa: F401
-from hyperspace import devicelist
+from hyperspace import devicelist, interface_map
 from hyperspace.devicelist import FILE, DeviceList
 
 SCAR = {"role": "scar-1", "kind": "analyzer", "source": "scarlett", "taps": [[1, 1.0]], "name": ""}
@@ -393,3 +393,71 @@ def test_an_update_made_while_an_adopt_is_being_written_is_written_after(macs): 
     settle(a, b)
     for got in (a.raw, b.raw, on_disk(root)):
         assert entry(got, role).get("name") == "fresh"
+
+
+# ---- an analyzer entry adopted ----
+
+def test_an_adopted_analyzer_reaches_the_file_and_the_other_mac_and_can_be_edited(macs):  # noqa: F811
+    root, ha, hb = macs
+    a, b, _ = two(root, ha, hb, [*LIST, BOARD])
+    made = interface_map.analyzer_entry("scarlett", interface_map.next_role(a.raw, "scarlett"),
+                                        "kick", (2,))
+    assert a.adopt(made) == "scarlett-1"
+    settle(a, b)
+    for got in (a.raw, b.raw, on_disk(root)):
+        assert entry(got, "scarlett-1") == made
+    assert b.update("scarlett-1", taps=[[3, 1.0]], name="snare")
+    settle(a, b)
+    assert entry(a.raw, "scarlett-1")["taps"] == [[3, 1.0]]
+    assert entry(on_disk(root), "scarlett-1")["name"] == "snare"
+
+
+def test_two_macs_adding_an_analyzer_at_once_each_keep_theirs_under_distinct_roles(macs):  # noqa: F811
+    root, ha, hb = macs
+    a, b, _ = two(root, ha, hb, [*LIST, BOARD])
+    first = a.adopt(interface_map.analyzer_entry("scarlett", "scarlett-1", "a", (1,)))
+    second = b.adopt(interface_map.analyzer_entry("scarlett", "scarlett-1", "b", (2,)))
+    assert first == second == "scarlett-1"
+    settle(a, b)
+    for got in (a.raw, b.raw, on_disk(root)):
+        mine = [e for e in got if e.get("kind") == "analyzer"]
+        assert sorted(e["name"] for e in mine) == ["a", "b"]
+        assert len({e["role"] for e in mine}) == 2
+
+
+def test_an_adopted_analyzer_of_a_role_held_takes_the_next_free_one(macs):  # noqa: F811
+    root, ha, hb = macs
+    a, _, _ = two(root, ha, hb, [*LIST, BOARD, SCAR])
+    assert a.adopt(interface_map.analyzer_entry("scarlett", "scar-1", "", (2,))) == "scar-1-2"
+
+
+def test_a_write_of_the_other_mac_over_ours_of_one_length_is_read_again(macs, monkeypatch):  # noqa: F811
+    root, ha, hb = macs
+    a, b, _ = two(root, ha, hb, [*LIST, BOARD])
+    before = on_disk(root)
+    a._asked = b._asked = True              # (no cycle of their own: the test runs them by hand)
+    a.adopt(interface_map.analyzer_entry("scarlett", "scarlett-1", "a", (1,)))
+    b.adopt(interface_map.analyzer_entry("scarlett", "scarlett-1", "b", (2,)))
+    job_a, job_b = a._job(), b._job()
+    real_put, real_read = devicelist._put, devicelist._read
+    ran = {}
+
+    def put_then_theirs(path, text, tmp=None, **more):
+        real_put(path, text, tmp, **more)
+        if path.name == FILE and not ran:   # the other Mac read the file before ours, wrote after
+            ran["b"] = True
+            monkeypatch.setattr(devicelist, "_read", lambda p, r: ([dict(e) for e in before],
+                                                                    devicelist._OK, ""))
+            ran["seen"] = devicelist._cycle(b.path, b.root, job_b, "b.tmp")
+            monkeypatch.setattr(devicelist, "_read", real_read)
+
+    monkeypatch.setattr(devicelist, "_put", put_then_theirs)
+    seen_a = devicelist._cycle(a.path, a.root, job_a, "a.tmp")
+    monkeypatch.setattr(devicelist, "_put", real_put)
+    a._landed(seen_a)
+    b._landed(ran["seen"])
+    settle(a, b)
+    for got in (a.raw, b.raw, on_disk(root)):
+        mine = [e for e in got if e.get("kind") == "analyzer"]
+        assert sorted(e["name"] for e in mine) == ["a", "b"]
+        assert len({e["role"] for e in mine}) == 2
