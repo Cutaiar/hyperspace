@@ -20,7 +20,8 @@ one):
 * `rect.py` - `Rect`, popover placement, and the component geometry that is
   nothing but rectangles (`card_body`, `slider_geom`, `switch_geom`,
   `scroll_thumb`, `stretched_hit`).
-* `flex.py` - `Flow`, `Item`, `flex`, `stack`. Needs `Rect`.
+* `flex.py` - `Flow`, `Item`, `flex`, `flex_wrap`, `Wrapped`, `stack`.
+  Needs `Rect`.
 * `tree.py` - `Node`, `AUTO`, `measure_tree`, `place_tree`, `lay`,
   `lay_auto`, `wants`. Needs `Rect`, `Item` and `flex`.
 
@@ -32,7 +33,7 @@ Code may import from a layer directly or through this facade.
 
 from __future__ import annotations
 
-from .flex import Flow, Item, flex, stack
+from .flex import Flow, Item, Wrapped, flex, flex_wrap, stack
 from .rect import (
                   Rect,
                   card_body,
@@ -53,8 +54,10 @@ __all__ = [
                   "Node",
                   # rect
                   "Rect",
+                  "Wrapped",
                   "card_body",
                   "flex",
+                  "flex_wrap",
                   "lay",
                   "lay_auto",
                   "measure_tree",

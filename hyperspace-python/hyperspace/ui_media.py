@@ -57,7 +57,7 @@ from dataclasses import dataclass
 
 from imgui_bundle import imgui
 
-from . import ui, undo
+from . import ui, ui_kit, undo
 from .graph import channel_name, key_state_id
 from .media import pool, publish
 from .media.adapters import VIDEO_EXT
@@ -325,23 +325,25 @@ def ndi_send_row(panel) -> None:
     """OUTPUT's Send output N: each output this Mac can send over NDI, a
     chip lit while it sends; said in the section's line."""
     st = _state(panel)
-    first = True
-    for sl in getattr(panel, "outputs", None) or ():
-        if not publish.can_ask(sl):
-            continue
+
+    def send(sl) -> ui_kit.Cell:
         name = publish.ndi_of(sl)
-        if not first:
-            ui.beside(ui.chip_w(f"Send output {sl.n}"))
-        first = False
-        if ui.lit_chip(f"Send output {sl.n}##media.ndi.send{sl.n}", bool(name)):
-            st["said"] = send_ndi(panel, sl, not name)
-        if imgui.is_item_hovered():
-            pub = next((p for p in sl.publishers if p.kind == "ndi"), None)
-            ui.tooltip((f"Sending as \"{name}\" — the other Mac finds it as ndi:{name}\n"
-                        + (publish.line(pub) if pub is not None else "starting…"))
-                       if name else
-                       f"Send output {sl.n} over NDI as \"{publish.default_ndi_name(sl.n)}\", "
-                       "for the other Mac (Find NDI there). This Mac remembers it.")
+        label = f"Send output {sl.n}"
+
+        def draw(_rect) -> None:
+            if ui.lit_chip(f"{label}##media.ndi.send{sl.n}", bool(name)):
+                st["said"] = send_ndi(panel, sl, not name)
+            if imgui.is_item_hovered():
+                pub = next((p for p in sl.publishers if p.kind == "ndi"), None)
+                ui.tooltip((f"Sending as \"{name}\" — the other Mac finds it as ndi:{name}\n"
+                            + (publish.line(pub) if pub is not None else "starting…"))
+                           if name else
+                           f"Send output {sl.n} over NDI as \"{publish.default_ndi_name(sl.n)}\", "
+                           "for the other Mac (Find NDI there). This Mac remembers it.")
+
+        return ui_kit.Cell(ui.chip_w(label), draw, h=ui.chip_h())
+
+    ui_kit.row([send(sl) for sl in getattr(panel, "outputs", None) or () if publish.can_ask(sl)])
 
 
 # ---- GRAPH's head: the channels that name a source this Mac lacks ----

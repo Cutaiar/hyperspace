@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import displays, placement, ui, ui_surface
+from . import displays, placement, ui, ui_kit, ui_surface
 from .displays import CONTROL, NOTHING, Running
 from .hotplug import OTHER_MAC
 
@@ -101,15 +101,19 @@ def _row(panel, run: Running, k: int, tag: str, connected: list[str]) -> None:
     if displays.output_of(row["target"]) is None:
         return
     open_on = run.window_on(tag)
-    for i, (key, text, tip) in enumerate((("fullscreen", "fullscreen", TIP_FULLSCREEN),
-                                          ("flip_x", "flip X", TIP_FLIP), ("flip_y", "flip Y", TIP_FLIP))):
-        if i:
-            ui.beside(ui.check_w(text))
-        hit, on = ui.checkbox(f"{text}##display.{k}.{key}", _shown(run, tag, key, row, row["target"]))
-        if imgui.is_item_hovered():
-            ui.tooltip(tip)
-        if hit:
-            _tick(panel, run, tag, key, on, row["target"])
+    def tick(key: str, text: str, tip: str) -> ui_kit.Cell:
+        def draw(_rect) -> None:
+            hit, on = ui.checkbox(f"{text}##display.{k}.{key}",
+                                  _shown(run, tag, key, row, row["target"]))
+            if imgui.is_item_hovered():
+                ui.tooltip(tip)
+            if hit:
+                _tick(panel, run, tag, key, on, row["target"])
+
+        return ui_kit.Cell(ui.check_w(text), draw)
+
+    ui_kit.row([tick("fullscreen", "fullscreen", TIP_FULLSCREEN),
+                tick("flip_x", "flip X", TIP_FLIP), tick("flip_y", "flip Y", TIP_FLIP)])
     if run.surfaces is not None:
         ui_surface.chip(run, tag, k)
         if ui_surface.opened_on(run, tag):
