@@ -3038,6 +3038,20 @@ def build_patch(view, bank=None, fx=None, media=None, *,
                   group=g,
                   tip="Load the previous patch of the PATCHES section's list into the deck "
                       "off air, wrapping at the start. The room does not move.")
+        # the list walked *and* faded in: the Edge's d-pad, so its player can move
+        # between patches smoothly. The one verb that moves the room from a
+        # controller; no loadable patch's row reaches it either
+        r.trigger("preset.fade.next", "Fade into the next patch", lambda: bank.fade_to(1),
+                  group=g,
+                  tip="Load the patch after the one on air onto the deck off air and fade "
+                      "the room into it, over the crossfader's seconds (GRAPH's fade). "
+                      "The D-pad's → on a DualSense Edge. It waits while the crossfader "
+                      "is away from its ends or a fade is running.")
+        r.trigger("preset.fade.prev", "Fade into the previous patch", lambda: bank.fade_to(-1),
+                  group=g,
+                  tip="Load the patch before the one on air onto the deck off air and fade "
+                      "the room into it, over the crossfader's seconds. The D-pad's ← on a "
+                      "DualSense Edge.")
         # home: the show's startup loadable patch. Lit
         # while the show names one — the light the desk's OVERDUB shows
         r.trigger("preset.home", "Home", bank.home, group=g,
