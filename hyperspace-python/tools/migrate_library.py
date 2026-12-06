@@ -9,7 +9,7 @@ this tool; every step that lifts an old file lives in `tools/migration/`,
 which only this tool imports.
 
     uv run python tools/migrate_library.py [--library PATH] [--show NAME] [--apply]
-                                           [--force NAME …]
+                                           [--force NAME …] [--jobs N] [-v]
     uv run python tools/migrate_library.py --library PATH --to FOLDER [--force NAME …]
 
 **The default is a dry run: nothing is written anywhere but a scratch folder.** ``--apply``
@@ -63,6 +63,12 @@ unmounted), this Mac's own files are still lifted, and the run then stops.
 A second run does nothing, and makes no backup. A run after an old build saved into the old
 folders takes those files as well; the app reads only ``loadable/`` and ``installs/``.
 
+The checks of step 4 run ``--jobs N`` at a time, each in a process of its own (default:
+half this Mac's cores; ``--jobs 1`` runs them one by one here). Whatever N, the results and
+what is written are the same. While they run, one line counts them; the summary at the end
+lists every file not written and why. ``--verbose`` says a line for each file as its check
+ends, with its notes, and lets through what the app and the GL driver print as it loads.
+
 ``--to FOLDER`` writes each loadable patch that passed into FOLDER under its own file name:
 the library is read, never written, and no backup is made.
 
@@ -75,6 +81,7 @@ open on this Mac, or two analyzers would merge.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib.util
 import json
 import os
@@ -389,6 +396,130 @@ def check(path: Path, library: Path, scratch: Path, *, picture=None,
     moved = sum(1 for a, b in zip(before, after) if a != b) + abs(len(before) - len(after))
     res.picture = "same" if moved == 0 else f"differs ({moved} of {len(before)} outputs)"
     return res
+
+
+def default_jobs() -> int:
+    """How many checks run at once by default: half this Mac's cores. Each
+    worker holds a whole app and the golden rig, so every core would
+    crowd the memory and the GPU."""
+    return max(1, (os.cpu_count() or 2) // 2)
+
+
+def _check_one(path: Path, library: Path, scratch: Path, show, file: str,
+               clouds: tuple[str, ...]) -> Result:
+    """`check` as a worker process runs it, drawing on the golden rig."""
+    return check(path, library, scratch, show=show, file=file, clouds=clouds)
+
+
+def _silence() -> None:
+    """Points this process's file descriptors 1 and 2 at /dev/null: what a
+    load says goes into its result's notes, and the GL driver writes its
+    own lines past Python's streams."""
+    sys.stdout.flush()
+    sys.stderr.flush()
+    null = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(null, 1)
+    os.dup2(null, 2)
+    os.close(null)
+
+
+@contextlib.contextmanager
+def _silenced(on: bool):
+    """`_silence` for the block, and Python's own streams with it (a caller's
+    may not be descriptors 1 and 2): all given back after it."""
+    if not on:
+        yield
+        return
+    kept = os.dup(1), os.dup(2)
+    try:
+        _silence()
+        with open(os.devnull, "w") as null, contextlib.redirect_stdout(null), \
+                contextlib.redirect_stderr(null):
+            yield
+    finally:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os.dup2(kept[0], 1)
+        os.dup2(kept[1], 2)
+        os.close(kept[0])
+        os.close(kept[1])
+
+
+class Progress:
+    """The one line a quiet run says while it checks: how many of `total`
+    are done and how many failed, rewritten in place on a terminal and
+    said once at the end anywhere else."""
+
+    def __init__(self, total: int, out=None):
+        self.total, self.done, self.failed = total, 0, 0
+        self.out = out if out is not None else sys.stdout
+        self.live = self.out.isatty()
+
+    def words(self) -> str:
+        failed = f", {self.failed} failed" if self.failed else ""
+        return f"checked {self.done} of {self.total} loadable patches{failed}"
+
+    def __call__(self, r: Result) -> None:
+        self.done += 1
+        self.failed += not r.ok
+        if self.live:
+            self.out.write("\r\x1b[K" + self.words() + " so far")
+            self.out.flush()
+
+    def end(self) -> None:
+        self.out.write(("\r\x1b[K" if self.live else "") + self.words() + "\n")
+        self.out.flush()
+
+
+def check_all(files: list[Path], library: Path, read_from: Path, scratch: Path, *,
+              picture=None, show=None, clouds: tuple[str, ...] = (), jobs: int = 1,
+              said=lambda r: None, quiet: bool = False) -> list[Result]:
+    """`check` for every loadable patch in `files` (under `library`, the loads
+    reading `read_from`), each in its own folder under `scratch`: the
+    results in the order of `files`, `said` called with each as it ends.
+
+    With `jobs` above 1 the checks run in that many processes, started with
+    ``spawn``: `headless.resave` points ``HYPERSPACE_HOME`` at its scratch
+    while it loads and the golden rig's GL context is the process's own, so
+    two checks never share a process. A `picture` of the caller's own is not
+    sent to a worker: the checks then run here, one by one. A check whose
+    worker died is an error (nothing written), naming why. `quiet`: what the
+    checks print themselves (the app's warnings, the GL driver's log) goes
+    to /dev/null; the results keep the load's notes."""
+    def job(k: int, path: Path) -> tuple:
+        return path, read_from, scratch / str(k), show, under_folder(library, path), clouds
+
+    if jobs <= 1 or picture is not None or len(files) <= 1:
+        out = []
+        for k, path in enumerate(files):
+            p, lib, where, sh, file, cl = job(k, path)
+            with _silenced(quiet):
+                r = check(p, lib, where, picture=picture, show=sh, file=file, clouds=cl)
+            said(r)
+            out.append(r)
+        return out
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+
+    # (by its package name: a worker imports it so whether this module runs
+    # as a script or was loaded from its file under another name)
+    from tools.migrate_library import _check_one
+
+    out: list[Result | None] = [None] * len(files)
+    with ProcessPoolExecutor(max_workers=min(jobs, len(files)),
+                             mp_context=multiprocessing.get_context("spawn"),
+                             initializer=_silence if quiet else None) as pool:
+        running = {pool.submit(_check_one, *job(k, path)): k for k, path in enumerate(files)}
+        for done in as_completed(running):
+            k = running[done]
+            try:
+                r = done.result()
+            except Exception as e:  # noqa: BLE001 — a worker that died is that file's error, said
+                r = Result(under_folder(library, files[k]),
+                           error=f"its check did not finish: {type(e).__name__}: {e}")
+            said(r)
+            out[k] = r
+    return [r for r in out if r is not None]
 
 
 def _golden_picture():
@@ -1127,7 +1258,17 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     ap.add_argument("--to", type=Path, default=None, metavar="FOLDER",
                     help="write each loadable patch that passed into FOLDER (the library is "
                          "only read; no backup)")
+    ap.add_argument("--jobs", type=int, default=default_jobs(), metavar="N",
+                    help="check N loadable patches at once, each in a process of its own "
+                         f"(default: {default_jobs()}, half this Mac's cores; 1 checks them "
+                         "one by one in this process)")
+    ap.add_argument("--verbose", "-v", action="store_true",
+                    help="a line for every loadable patch as its check ends, its notes, and "
+                         "what the app and the GL driver print while it loads (default: one "
+                         "line counting the checks, then the summary)")
     a = ap.parse_args(argv)
+    if a.jobs < 1:
+        ap.error("--jobs takes 1 or more")
     if a.to is not None and a.apply:
         ap.error("--to writes elsewhere; --apply rewrites the library: one of the two")
     home = machine_home()
@@ -1189,7 +1330,7 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     print(said)
     print("(round-trip picture: the migrated file as this build loads it vs its saved "
           f"{NEW} — not parity with an older build; eyeball dream patches live)")
-    # (review 5: every /11 is computed against the module presets as the retaper leaves
+    # (every /11 is computed against the module presets as the retaper leaves
     # them; a dry run and --to read a retapered scratch copy, so they report what --apply writes)
     retapers = retaper_plan(library, home)
     installs, stayed = install_plan(library) if a.to is None else ([], [])
@@ -1268,19 +1409,18 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     if clouds:
         print(f"point clouds: {', '.join(clouds)} — an old file's scene gets a cloud node each")
     forced = set(a.force)
-    results: list[Result] = []
-    paths: dict[str, Path] = {}
     with tempfile.TemporaryDirectory(prefix="hyperspace-migrate-") as scratch:
-        # (review 2.7: a copy only when a document the loads read is retapered)
+        # (a copy only when a document the loads read is retapered)
         read_from = (retapered_copy(library, retapers, Path(scratch) / "retapered")
                      if not a.apply and shared_retapers(library, retapers) else library)
-        for k, path in enumerate(files):
-            file = under_folder(library, path)
-            r = check(path, read_from, Path(scratch) / str(k), picture=picture, show=show,
-                      file=file, clouds=clouds)
-            results.append(r)
-            paths[file] = path
-            print(line(r), flush=True)
+        progress = Progress(len(files))
+        results = check_all(files, library, read_from, Path(scratch), picture=picture,
+                            show=show, clouds=clouds, jobs=a.jobs, quiet=not a.verbose,
+                            said=((lambda r: print(line(r), flush=True)) if a.verbose
+                                  else progress))
+        if not a.verbose:
+            progress.end()
+        paths = {r.file: path for r, path in zip(results, files)}
     counts: dict[str, int] = {}
     for r in results:
         counts[r.old] = counts.get(r.old, 0) + 1
