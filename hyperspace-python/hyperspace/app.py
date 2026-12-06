@@ -1574,8 +1574,12 @@ class Mouse:
         self.use(self.reg, self.view)
         win, s, drag = self.win, self.view, self.drag
         yaw, pitch, zoom, pan_x, pan_y = self.yaw, self.pitch, self.zoom, self.pan_x, self.pan_y
+        # this frame's wheel, taken whatever happens: one queued while nothing
+        # could take it never moves the next target
+        wheel, self._wheel = self._wheel, 0.0
         if (win is None or yaw is None or pitch is None or zoom is None or pan_x is None
                 or pan_y is None):
+            drag.update(btn=None)       # (a drag held across it starts afresh)
             return                      # no window, or a target with no pose params
         x, y = glfw.get_cursor_pos(win)
         w, h = glfw.get_window_size(win)
@@ -1583,7 +1587,7 @@ class Mouse:
         right = glfw.get_mouse_button(win, glfw.MOUSE_BUTTON_RIGHT) == glfw.PRESS
         # the cursor goes back through the surface only while it drags or zooms
         on = (surfaced(self.surface() if self.surface is not None else None, x, y, w, h)
-              if left or right or self._wheel else (x, y))
+              if left or right or wheel else (x, y))
         x, y = flipped(self.switches, *(on or (x, y)), w, h)
         left, right = left and on is not None, right and on is not None
         # shift+drag pans too — a trackpad has no right button to hold
@@ -1601,7 +1605,6 @@ class Mouse:
             pan_x.nudge((x - drag["x"]) / unit)
             pan_y.nudge((y - drag["y"]) / unit)
             drag.update(x=x, y=y)
-        wheel, self._wheel = self._wheel, 0.0
         if wheel:
             _zoom_about(zoom, pan_x, pan_y, s.nodes.get(self.target),
                         wheel, x, y, w, h, self.camera())

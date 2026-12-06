@@ -62,3 +62,17 @@ def test_the_mouse_writes_the_params_its_target_has_now():
     declare(reg)
     m.poll(False)
     assert m.zoom is reg["shape.2.scale"] and m.zoom is not first
+
+
+def test_a_scroll_with_no_target_never_moves_the_next_one():
+    """The wheel is taken every poll: one turned while the target has no
+    pose params is spent, never handed to the next target."""
+    from hyperspace.app import Mouse
+    from hyperspace.view import ViewState
+
+    reg = Registry()
+    m = Mouse(None, reg, ViewState(), target="shape.2")
+    assert m.zoom is None
+    m._on_scroll(None, 0.0, 3.0)
+    m.poll(False)
+    assert m._wheel == 0.0
