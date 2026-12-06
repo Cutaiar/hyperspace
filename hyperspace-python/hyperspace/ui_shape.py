@@ -37,7 +37,7 @@ from imgui_bundle import imgui
 
 from . import fractal, ui, ui_fields, ui_kit
 from .geometry import SHAPES, geom
-from .params import PLANES, Kind
+from .params import PAN_FLIP, PLANES, Kind
 
 # each section's params by their keys, under the node's id
 FORM = "form"
@@ -113,7 +113,7 @@ def held_w(panel, name: str) -> str:
 def transform_spec(name: str) -> list:
     fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
     s = name
-    return [[(f"{s}.position.x", fh), (f"{s}.position.y", fh)],
+    return [[ui_fields.pad_cell(ids(s, ("position.x", "position.y")), "Position", flip=PAN_FLIP)],
             [(f"{s}.scale", fh)],
             [(f"{s}.yaw", fh), (f"{s}.pitch", fh)],
             [(f"{s}.reset", rh)]]
@@ -121,11 +121,12 @@ def transform_spec(name: str) -> list:
 
 def spin_spec(name: str) -> list:
     fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
+    kh = ui_fields.knob_field_h()
     s = name
     out = [[(PLANES_CELL, rh)], [(f"{s}.rotate", rh), (f"{s}.reset_w", rh)],
            [(f"{s}.speed", fh)], [None]]
     for got in (ids(s, RATE_KEYS), ids(s, PHASE_KEYS)):
-        out += [[(got[i], fh), (got[i + 1], fh)] for i in range(0, len(got), 2)]
+        out += [[(got[i], kh), (got[i + 1], kh)] for i in range(0, len(got), 2)]
     return out
 
 
@@ -220,7 +221,11 @@ def cells(name: str, form_spec) -> list[str]:
     out: list[str] = []
     for row in form_spec:
         for c in row:
-            if c is not None:
+            if c is None:
+                continue
+            if isinstance(c[0], ui_fields.PadCell):
+                out += list(c[0].pids)
+            else:
                 out += list(ids(name, PLANE_KEYS)) if c[0] == PLANES_CELL else [c[0]]
     return out
 
@@ -231,10 +236,10 @@ def _cell(panel, name: str, k, key: str, rect) -> None:
         planes = ids(name, PLANE_KEYS)
         inert = {pid for pid, plane in zip(planes, PLANES) if held and plane.endswith("W")}
         ui_fields.toggles(panel, k, list(planes), list(PLANES), rect, inert=inert)
-    elif key in ids(name, RATE_KEYS):
-        ui_fields.slider(panel, k, key, rect, label=f"{key[-2:]} rate")
-    elif key in ids(name, PHASE_KEYS):
-        ui_fields.slider(panel, k, key, rect, label=f"{key[-2:]} phase")
+    elif key in ids(name, RATE_KEYS) or key in ids(name, PHASE_KEYS):
+        label = f"{key[-2:]} {'rate' if key in ids(name, RATE_KEYS) else 'phase'}"
+        draw = ui_fields.knob_field if ui_fields.is_knob(panel, key) else ui_fields.slider
+        draw(panel, k, key, rect, label=label)
     else:
         ui_fields.labelled(panel, k, key, rect)
 

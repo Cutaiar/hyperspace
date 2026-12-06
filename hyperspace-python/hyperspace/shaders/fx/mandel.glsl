@@ -9,6 +9,9 @@
 // @tip by the view, so a hand moves the picture as far at any depth.
 // @tip It paints the whole frame from nothing: it needs no wire in, and at mix 1 a picture
 // @tip wired into it is not seen.
+// @pair u_z0_x u_z0_y "z₀"
+// @pair u_c_x u_c_y "c"
+// @pair u_pan_x u_pan_y "Pan"
 
 // The maths (smooth count, periodicity, the cardioid, the perturbation
 // recurrence, the rebase) is held against float64 numpy in `hyperspace/mandel.py`,

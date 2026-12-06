@@ -17,7 +17,7 @@
 // `measure (cells) → waveform → cell action ← measure.2 → displace` is Blocks
 uniform float u_amount; // @param 0 4 0.5 amount "Amount" How much a cell does at its number's peak — shift: cells moved; zoom, stretch and bulge: doublings of size; turn: quarter turns; swap: trades at the peak, none at the trough.
 uniform int u_action;   // @param choice [shift|zoom|stretch|turn|bulge|swap] 0 "Action" What a cell does with its number.
-uniform float u_angle;  // @param 0 6.2832 0 wrap "Angle" Shift and stretch: the way they go, radians (0 across). Swap: blocks trade across or up and down, whichever the angle is nearer (the Measures' Pairs says which blocks pair).
+uniform float u_angle;  // @param 0 6.2832 0 wrap knob "Angle" Shift and stretch: the way they go, radians (0 across). Swap: blocks trade across or up and down, whichever the angle is nearer (the Measures' Pairs says which blocks pair).
 
 vec4 effect(vec2 uv) {
     vec4 w = field_in(uv), k = field_port(uv);

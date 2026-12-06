@@ -3584,10 +3584,10 @@ eight.
 **Do:** drag *shape* far away, open the idle box, open *apc40*; click
 **tidy**; press ⌘Z.
 
-**Right if:** everything closed and laid out left to right, each box past
-what feeds it; the line under the buttons says "laid out 31
-nodes, every one collapsed · 22 idle off the canvas"; ⌘Z puts
-*shape* back where you dropped it.
+**Right if:** everything laid out left to right, each box past
+what feeds it, *apc40* still open with room made for it; the line under the
+buttons says "laid out 31 nodes · 22 idle off the canvas"; ⌘Z puts
+*shape* back where you dropped it, *apc40* still open.
 
 **Wrong if:** idle macros left on the canvas; a cable running right to left.
 

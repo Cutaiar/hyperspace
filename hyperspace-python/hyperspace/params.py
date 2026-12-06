@@ -73,7 +73,7 @@ import warnings
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
+from typing import Any, NamedTuple
 
 from . import ghost as ghosts
 from . import groupwords, patterns, tapers, undo, writes
@@ -1490,6 +1490,7 @@ UNITS_KEY = "units"
 DEPTH_UNIT, DEPTH_TAPER = "fx.depth", "taper"
 UNITS = {DEPTH_UNIT: DEPTH_TAPER}
 PAN_IDS = (f"{SHAPE}.position.x", f"{SHAPE}.position.y")
+PAN_FLIP = "y"           # a pan's y runs down the screen: a pad over it shows y reversed (`ui_fields.pad`)
 
 
 _attr = writes.cell
@@ -1752,18 +1753,19 @@ INSTANCES_TIP = ("Synchronized copies of the geometry wired in, laid out as Layo
 
 
 def _turn_params(r: Registry, obj, pid: Callable[[str], str], label: Callable[[str], str],
-                 g: str, pan_tip: str, place: str = "pan") -> None:
+                 g: str, pan_tip: str, place: str = "pan", turn_widget: str = "slider") -> None:
     """An object's turn and place in the world — `yaw`, `pitch` (the shape's
     turntable, `geometry._turn3`) and `<place>.x`, `<place>.y` (world units,
     y down) — over `obj`'s `yaw`, `pitch` and `pan`: the shape's
     `shape.1.yaw` … `shape.1.position.x` and a point cloud's `cloud.<n>.pan.x`,
-    one set of ranges and words."""
+    one set of ranges and words. `turn_widget` is how `yaw` and `pitch` are
+    drawn where the panel may choose: "knob" is an endless ring."""
     r.continuous(pid("yaw"), label("Yaw"), *_attr(obj, "yaw"), lo=-math.pi, hi=math.pi,
-                 wrap=True, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
+                 wrap=True, widget=turn_widget, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
     # pitch wraps like yaw: the camera is a turn of the points,
     # with no up vector to flip, so tumbling over the top is just more turn
     r.continuous(pid("pitch"), label("Pitch"), *_attr(obj, "pitch"), lo=-math.pi, hi=math.pi,
-                 wrap=True, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
+                 wrap=True, widget=turn_widget, fmt=lambda v: f"{math.degrees(v):.0f}°", group=g)
     for i, axis in enumerate("xy"):
         r.continuous(pid(f"{place}.{axis}"), label(f"{place.capitalize()} {axis.upper()}"),
                      (lambda i=i: obj.pan[i]), (lambda v, i=i: _pan_put(obj, i, v)),
@@ -1815,7 +1817,7 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
                      "below 1 the copies overlap. With Fit on, more room makes each copy "
                      "smaller in its cell.")
     r.continuous(f"{name}.perspective", label("Perspective"), *_attr(st, "perspective"),
-                 lo=0.0, hi=1.0, fmt=lambda v: f"depth {v:.2f}", group=g,
+                 lo=0.0, hi=1.0, fmt=lambda v: f"perspective {v:.2f}", group=g,
                  tip="A 3D lattice's own perspective: 0 every copy one size, 1 the "
                      "nearest copies drawn 2.5× the middle's. Nearer copies draw over "
                      "farther ones, which fade.")
@@ -1824,16 +1826,17 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
                         "comes from its place in the layout, so the field moves as one "
                         "figure.")
     r.continuous(f"{name}.amplitude", label("Amplitude"), *_attr(st, "amplitude"),
-                 lo=0.0, hi=1.0, fmt=lambda v: f"amp {v:.2f}", group=g,
+                 lo=0.0, hi=1.0, fmt=lambda v: f"amplitude {v:.2f}", group=g, widget="knob",
                  tip="How far the motion moves each copy, in cells.")
     r.continuous(f"{name}.rate", label("Rate"), *_attr(st, "rate"), lo=0.0, hi=6.0,
-                 fmt=lambda v: f"rate {v:.1f}", group=g,
+                 fmt=lambda v: f"rate {v:.1f}", group=g, widget="knob",
                  tip="How fast the motion turns, in radians a second.")
     # where the motion is in its turn: moved by the host every frame, so no
     # base (no undo step, no dirty dot) and never saved, but a modulation
     # target — a lane adds a phase offset on top of the integrator
     r.continuous(f"{name}.phase", label("Phase"), *_attr(st, "phase"), lo=0.0,
-                 hi=float(INST_PERIOD), wrap=True, fmt=lambda v: f"phase {v:.2f}", group=g,
+                 hi=float(INST_PERIOD), wrap=True, widget="knob",
+                 fmt=lambda v: f"phase {v:.2f}", group=g,
                  persist=False, tip="Where the motion is in its turn right now.")
 
 
@@ -1842,6 +1845,22 @@ CLOUD_GROUP = "cloud"
 _CLOUD_LOOK = ("size", "scale", "bright", "colors")
 _CLOUD_TURN = ("yaw", "pitch", "pan.x", "pan.y")
 _CLOUD_KEYS = (*_CLOUD_LOOK, *_CLOUD_TURN)
+
+
+class NodePad(NamedTuple):
+    """Params of one node kind that its side pane draws as one pad
+    (`ui_fields.pad`): their keys after the node's name, the pad's label,
+    and the axes in `flip`."""
+    keys: tuple[str, ...]
+    label: str
+    flip: str = ""
+
+
+# the pads a render node kind's pane draws, by the kind its name carries
+# (`graphview.kind_of`: `cloud` for `cloud.2`)
+NODE_PADS: dict[str, tuple[NodePad, ...]] = {
+    "cloud": (NodePad(("pan.x", "pan.y"), "Pan", PAN_FLIP),),
+}
 
 
 # ---- the shape node's params ----
@@ -1968,7 +1987,7 @@ def _shape_spin(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     fold = lambda a: math.remainder(a, 2 * math.pi)   # ±π stay put, the rest folds
     for p, name in enumerate(PLANES):
         r.continuous(f"{sid}.rate.{name}", f"{name} rate", *_item(lambda: st.rate, p),
-                     lo=-ROT_RATE_MAX, hi=ROT_RATE_MAX, fmt=lambda v: f"{v:+.2f}×", group=g,
+                     lo=-ROT_RATE_MAX, hi=ROT_RATE_MAX, fmt=lambda v: f"{v:+.2f}×", group=g, widget="knob",
                      tip=f"Rotation rate multiplier for the {name} plane; negative reverses. "
                          "Route an audio lane here (routing.py) to drive the plane.")
     for p, name in enumerate(PLANES):
@@ -1977,6 +1996,7 @@ def _shape_spin(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
                      (lambda v, p=p: st.ang.__setitem__(p, v)),
                      lo=-math.pi, hi=math.pi, wrap=True,
                      fmt=lambda v: f"{math.degrees(v):.0f}°", group=g, persist=False,
+                     widget="knob",
                      tip=f"Where the {name} plane is in its turn right now.")
 
     # the 4D spin back to its origin (the pad's right-stick click):
@@ -2018,7 +2038,8 @@ def _shape_place(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     # position are declared by the one helper a point cloud's pose is
     _turn_params(r, st, lambda k: f"{sid}.{k}", lambda w: w, g,
                  "Where the shape sits in the world, in shape radii (the shape's own "
-                 "size): x right, y down. The hands do not move.", place="position")
+                 "size): x right, y down. The hands do not move.", place="position",
+                 turn_widget="knob")
 
     def reset_view():
         st.ang = [0.0] * 6
@@ -2181,14 +2202,14 @@ def _camera_params(r: Registry, name: str, st: CameraState) -> None:
                      "the default camera's.")
     r.continuous(f"{name}.yaw", f"Camera {n} yaw",
                  *_orbit_cell(st, lambda o: o.yaw, lambda o, v: setattr(o, "yaw", v)),
-                 lo=-math.pi, hi=math.pi, wrap=True,
+                 lo=-math.pi, hi=math.pi, wrap=True, widget="knob",
                  fmt=lambda v: f"{math.degrees(v):.0f}°", group=g,
                  tip="Where the camera stands round its target, still looking at it: 0° in "
                      "front. Turns the camera, not the shape (the shape's own yaw is "
                      "shape.1.yaw).")
     r.continuous(f"{name}.pitch", f"Camera {n} pitch",
                  *_orbit_cell(st, lambda o: o.pitch, lambda o, v: setattr(o, "pitch", v)),
-                 lo=-CAMERA_PITCH_MOST, hi=CAMERA_PITCH_MOST,
+                 lo=-CAMERA_PITCH_MOST, hi=CAMERA_PITCH_MOST, widget="knob",
                  fmt=lambda v: f"{math.degrees(v):.0f}°", group=g,
                  tip="How high the camera stands over its target, looking at it: 0° level; "
                      "up to just short of straight down.")

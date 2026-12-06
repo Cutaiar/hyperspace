@@ -5088,73 +5088,9 @@ def bezier(p0, p3, strength: float = LINK_STRENGTH, steps: int = 16) -> list[tup
     return cubic(p0, (p0[0] + strength, p0[1]), (p3[0] - strength, p3[1]), p3, steps)
 
 
-# ---- a cable that runs back: the sling ----
-#
-# A cable whose end sits left of its start is not drawn as the widget's S
-# (out to the right, across every node between, in from the left): it
-# drops from the bottom of the node it leaves, runs under everything
-# between its two nodes, and rises into the bottom of the node it enters —
-# or over the top, whichever way round is shorter. The page draws it
-# between two pins of its own on each node (`back_pin`), their direction
-# down (or up) and their handles as long as the way round needs
-# (`sling`), so the widget's own curve is the sling and hovering,
-# selecting and deleting it work as for any cable.
-
-BACK_RUN = 24.0            # a cable whose end is not this far right of its start runs back
-BACK_CLEAR = GAP           # how far a sling passes clear of the nodes it goes round
-BACK_MIN = 60.0            # its shortest handles: a sling between two near nodes still bends
-DOWN, UP = "down", "up"
-SLING_DIR = (0.6, 0.8)     # a sling's handles: out and down (or up) — clear of a node
-                           # straight above or below the end it leaves or enters
-
-
-def back_pin(nid: str, side: str, kind: str) -> str:
-    """The canvas id of node `nid`'s sling pin: `side` DOWN (its bottom
-    edge) or UP (its top), `kind` "out" (the cable leaves there) or "in"."""
-    return f"back:{side}:{kind}:{nid}"
-
-
-def runs_back(a: tuple, b: tuple) -> bool:
-    """Does a cable from pin `a` to pin `b` (canvas positions) run back —
-    its end not `BACK_RUN` right of its start?"""
-    return b[0] < a[0] + BACK_RUN
-
+BACK_CLEAR = GAP           # how far a cable that runs back passes clear of the nodes it goes round
 
 Box = tuple[float, float, float, float]     # x0, y0, x1, y1 in canvas units
-
-
-def sling(src: Box, dst: Box, boxes: Iterable[Box]) -> tuple[str, float]:
-    """Which way round a cable from node box `src` back to node box `dst`
-    goes, and its handles' length: DOWN under, or UP over, every box of
-    `boxes` (the drawn nodes, the two ends among them) across the run
-    between them, `BACK_CLEAR` clear — whichever needs the shorter
-    handles, DOWN on a tie, never under `BACK_MIN`. A cubic whose handles
-    are `s` long, `SLING_DIR` down from y0 and y3, reaches
-    (y0 + y3) / 2 + ¾ s·dy."""
-    dy = SLING_DIR[1]
-    lo, hi = min(src[0], dst[0]), max(src[2], dst[2])
-    span = [bx for bx in (*boxes, src, dst) if bx[0] < hi and bx[2] > lo]
-    floor = max(bx[3] for bx in span) + BACK_CLEAR
-    roof = min(bx[1] for bx in span) - BACK_CLEAR
-    down = (floor - (src[3] + dst[3]) / 2) / (0.75 * dy)
-    up = ((src[1] + dst[1]) / 2 - roof) / (0.75 * dy)
-    return (DOWN, max(BACK_MIN, down)) if down <= up else (UP, max(BACK_MIN, up))
-
-
-def sling_curve(p0, p3, side: str, strength: float, steps: int = 16) -> list[tuple]:
-    """A sling as the widget draws it: a cubic from pin `p0` to pin `p3`,
-    both handles `strength` long along `sling_way` (out right of `p0`,
-    out left of `p3`, down for `side` DOWN or up)."""
-    (ox, oy), (ix, iy) = sling_way(side, "out"), sling_way(side, "in")
-    return cubic(p0, (p0[0] + ox * strength, p0[1] + oy * strength),
-                 (p3[0] + ix * strength, p3[1] + iy * strength), p3, steps)
-
-
-def sling_way(side: str, kind: str) -> tuple[float, float]:
-    """A sling pin's direction (`SLING_DIR`): right from an out pin, left
-    into an in pin; down for `side` DOWN, up for UP."""
-    hx, vy = SLING_DIR
-    return (hx if kind == "out" else -hx, vy if side == DOWN else -vy)
 
 
 def cubic(p0, p1, p2, p3, steps: int = 16) -> list[tuple]:
@@ -5212,9 +5148,9 @@ def cables_near(view: View, pins: Mapping[str, tuple], point, within: float = NE
     does not draw. So does a value cable drawn one wire to a collapsed
     node's stub: `ends` (cable id → the pins the page drew it between,
     `wiring`'s singles) says where each wire runs, and a value cable not in
-    it is in a bundle, which nothing splices into. A cable drawn as a sling
-    (`curves`: cable id → its points, as the page drew them) is measured
-    along that."""
+    it is in a bundle, which nothing splices into. A cable the page strokes
+    itself (`curves`: cable id → its points, as the page drew them) is
+    measured along that."""
     skip = set(skip)
     curves = curves or {}
     box = None
@@ -5245,7 +5181,7 @@ def cable_near(view: View, pins: Mapping[str, tuple], point, within: float = NEA
                kinds=("route", "input"), skip: Iterable[str] = (),
                curves: Mapping[str, list] | None = None) -> VCable | None:
     """The cable of `kinds` nearest `point` (canvas units) within
-    `within` (`cables_near`'s first, a sling measured along `curves`); None."""
+    `within` (`cables_near`'s first, a cable in `curves` measured along it); None."""
     near = cables_near(view, pins, point, within, kinds, skip, curves=curves)
     return near[0][1] if near else None
 

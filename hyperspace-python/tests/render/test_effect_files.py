@@ -161,6 +161,28 @@ def test_an_amount_flag_wants_a_float_from_zero():
     assert a.signature() != b.signature()
 
 
+def test_a_knob_flag_declares_the_param_as_a_knob_and_is_part_of_the_signature(fxdir):
+    from hyperspace.params import Widget
+
+    src = ('uniform float u_a; // @param 0 6.2832 0 wrap knob "A" t\n'
+           'uniform float u_b; // @param 0 2 1 bipolar knob "B" t\n'
+           'uniform float u_c; // @param 0 2 1 "C" t\n'
+           'uniform float u_d; // @param 0 2 1 amount knob "D" t\n'
+           'vec4 effect(vec2 uv) { return vec4(0); }')
+    spec = fx.parse("t", src)
+    by = {p.key: p for p in spec.params}
+    assert [by[k].knob for k in "abcd"] == [True, True, False, True]
+    assert by["a"].wrap and by["b"].polarity == "bipolar"
+    write(fxdir, "t", src)
+    st = FxState(fxdir)
+    st.set_instances({})
+    reg = Registry()
+    declare(reg, st)
+    assert [reg[f"t.1.{k}"].widget for k in "abcd"] == [Widget.KNOB, Widget.KNOB, Widget.SLIDER,
+                                                        Widget.KNOB]
+    assert fx.parse("t", src.replace(" knob", "")).signature() != spec.signature()
+
+
 def test_the_file_declares_its_hook_and_a_wrong_hook_is_refused():
     assert FxState().specs["mandel.1"].hook == "mandel"
     with pytest.raises(SpecError, match="@hook"):
