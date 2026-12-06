@@ -124,9 +124,8 @@ def test_the_box_is_the_calibrated_ranges_else_the_defaults():
 
 
 @pytest.mark.parametrize("mode", sorted(G.MODES))
-@pytest.mark.parametrize("aspect", [16 / 9, 4 / 3, 0.6])
 @pytest.mark.parametrize("boxed", [False, True], ids=["explicit", "set on the tracker"])
-def test_the_ghost_camera_frames_the_padded_box(mode, aspect, boxed):
+def test_the_calibration_frames_the_padded_box_on_the_reference_picture(mode, boxed):
     m = G.basis(mode)
     if boxed:
         # with a box, `box_of` is the box — and the axis ranges for a coordinate it leaves open
@@ -150,7 +149,7 @@ def test_the_ghost_camera_frames_the_padded_box(mode, aspect, boxed):
         box = G.box_of(io)
     else:
         box = ((-150.0, 140.0), (110.0, 330.0), (-90.0, 80.0))
-    vp, _ = G.camera(box, m, aspect)
+    vp, _ = G.through_eye(G.calibration(box, m), G.CAL_ASPECT)
     st = np.array([(x, y, z) for x in box[0] for y in box[1] for z in box[2]]) @ m.T
     lo, hi = st.min(0) - G.PAD, st.max(0) + G.PAD
     corners = np.array([(x, y, z, 1.0) for x in (lo[0], hi[0]) for y in (lo[1], hi[1])
@@ -162,12 +161,9 @@ def test_the_ghost_camera_frames_the_padded_box(mode, aspect, boxed):
     assert np.abs(cn[:, :2]).max() > 0.99
 
 
-@pytest.mark.parametrize("camera", ["ghost", "shared"])
-def test_desktop_keeps_left_on_the_left_and_mirror_flips_it(camera):
+def test_desktop_keeps_left_on_the_left_and_mirror_flips_it():
     def vp_of(m):
-        if camera == "ghost":                         # one camera, mirrored or not
-            return G.camera(G.box_of(None), G.basis("desktop"), 1.5)[0]
-        return G.shared_camera(BOX, m, 1.5)[0]
+        return G.through_eye(G.calibration(BOX, m), 1.5)[0]
 
     def screen(p, mirror):
         m = G.basis("desktop", mirror)
@@ -192,8 +188,7 @@ def test_the_hands_calibration_is_the_meta_reference_eye():
     assert list(inspect.signature(ghost.calibration).parameters) == ["box", "m", "units"]
     ref = ghost.calibration(box, m)
     zoom = CameraState(fov=30.0)
-    cal_zoomed = ghost.through_eye(ref, 1.6, zoom)
-    assert np.allclose(cal_zoomed[0], ghost.shared_camera(box, m, 1.6, camera=zoom)[0])
+    assert np.allclose(ghost.calibration(box, m).model3(), ref.model3())
     lo, hi = ghost.stage_box(box, m)
     pts = np.array([lo, hi, (lo + hi) / 2 + [30.0, 20.0, 0.0]])
 
@@ -201,8 +196,8 @@ def test_the_hands_calibration_is_the_meta_reference_eye():
         c = np.c_[q, np.ones(len(q))] @ vp.T
         return c[:, :2] / c[:, 3:4]
 
-    base, _ = ghost.shared_camera(box, m, 1.6)
-    zoomed, _ = ghost.shared_camera(box, m, 1.6, camera=zoom)
+    base, _ = ghost.through_eye(ghost.calibration(box, m), 1.6)
+    zoomed, _ = ghost.through_eye(ghost.calibration(box, m), 1.6, zoom)
     ratio = math.tan(math.radians(geo.EYE_FOV) / 2) / math.tan(math.radians(30.0) / 2)
     assert ndc2(zoomed, pts) == pytest.approx(ndc2(base, pts) * ratio)
     # the shape's points through the same two eyes scale by the same ratio
@@ -220,7 +215,7 @@ def test_a_calibration_in_mm_puts_the_hands_at_that_scale():
     cal = ghost.calibration(BOX, m, u)
     p = ghost.leap_to_world(cal, m) @ np.array([100.0, 200.0, 0.0, 1.0])
     assert p[:3] == pytest.approx([1.0, 0.0, 0.0])
-    vp, _ = ghost.shared_camera(BOX, m, 1.5, u)
+    vp, _ = ghost.through_eye(ghost.calibration(BOX, m, u), 1.5)
     a = ndc(vp, np.array([[100.0, 200.0, 0.0]]))[0]
     b = ndc(geo.eye_matrix(1.5, 1.0), np.array([[1.0, 0.0, 0.0]]))[0]
     assert a == pytest.approx(b)
@@ -247,10 +242,9 @@ def test_the_ghost_fits_its_calibration_once_until_the_meta_changes(monkeypatch)
     assert len(fits) == 4
 
 
-def test_the_shared_camera_frames_the_padded_box_like_the_ghost_camera():
-    """The hands draw through `shared_camera`: the shape's
-    eye after the calibration. From the box it frames the padded box as
-    `camera` frames it on a 16:9 picture (`ghost.CAL_ASPECT`, the party
+def test_the_reference_eye_frames_the_padded_box_on_a_sixteen_by_nine_picture():
+    """The hands draw through the shape's eye after the calibration
+    (`through_eye`). From the box it frames the padded box on a 16:9 picture (`ghost.CAL_ASPECT`, the party
     projector's; a square frame on the shorter side would draw the hands
     at two thirds of their size on a landscape output):
     its centre at the picture's centre, every corner in a 16:9 frame, the
@@ -261,19 +255,19 @@ def test_the_shared_camera_frames_the_padded_box_like_the_ghost_camera():
     lo, hi = ghost.stage_box(BOX, m)
     corners = np.array([(x, y, z) for x in (lo[0], hi[0]) for y in (lo[1], hi[1])
                         for z in (lo[2], hi[2])])
-    ref, _ = ghost.shared_camera(BOX, m, ghost.CAL_ASPECT)
+    ref, _ = ghost.through_eye(ghost.calibration(BOX, m), ghost.CAL_ASPECT)
     c = ndc(ref, corners)
     assert (np.abs(c[:, :2]) <= 1.0 + 1e-9).all() and (np.abs(c[:, 2]) < 1).all()
     assert np.abs(c[:, :2]).max() == pytest.approx(1.0, abs=1e-9)
     cal = ghost.calibration(BOX, m)
     for aspect in (16 / 9, 1.0, 9 / 16):
-        vp, eye = ghost.shared_camera(BOX, m, aspect)
+        vp, eye = ghost.through_eye(ghost.calibration(BOX, m), aspect)
         assert np.allclose(ghost.calibration(BOX, m).model3(), cal.model3())
         # the same world: on any landscape picture the box's height is the same
         if aspect >= 1.0:
             assert ndc(vp, corners)[:, 1] == pytest.approx(c[:, 1], abs=1e-9)
         assert ndc(vp, ((lo + hi) / 2)[None])[0, :2] == pytest.approx([0.0, 0.0], abs=1e-12)
-        # the eye is above and behind the hands, as the ghost camera stands
+        # the eye is above and behind the hands, tilted by ELEVATION
         centre = (lo + hi) / 2
         back = (eye - centre) / np.linalg.norm(eye - centre)
         e = math.radians(ghost.ELEVATION)
@@ -311,7 +305,7 @@ def test_every_style_draws_from_the_same_poses():
     # the cage turns with the palm: a palm rolled a quarter turn turns its corners
     m = np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]])
     turned = G.HandPose(right.side, right.palm, m @ right.normal, right.direction, right.width,
-                        right.joints, right.widths, right.rots, right.basis)
+                        right.joints, right.widths)
     a = np.array([c for c, _ in G.cage_parts(right)[0]]) - right.palm
     b = np.array([c for c, _ in G.cage_parts(turned)[0]]) - right.palm
     assert not np.allclose(a, b)
@@ -754,7 +748,7 @@ def test_the_guide_is_its_own_layer_apart_from_the_hands(ctx):
     for p in poses:
         assert p.guide[0] and p.guide[1]
         bare = G.HandPose(p.side, p.palm, p.normal, p.direction, p.width, p.joints, p.widths,
-                          p.rots, p.basis, p.fade, p.colour)
+                          p.fade, p.colour)
         for fn in G.PARTS:
             assert repr(fn(p)) == repr(fn(bare))
     src = guided_src()

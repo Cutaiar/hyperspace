@@ -3,7 +3,6 @@ families and the bins; files an older branch wrote load through the tool's
 lift, and a newer build's save is refused whole."""
 
 import json
-from pathlib import Path
 
 import pytest
 from lifted import lifted
@@ -13,10 +12,15 @@ from support.modulator_wiring import make_app
 from hyperspace import loadable, schema
 from hyperspace.library import LibraryError
 
-FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "merge-31-32"
 V2, V3, V4 = "hyperspace.preset/2", "hyperspace.preset/3", "hyperspace.preset/4"
 V6 = "hyperspace.loadable/22"
 CLIP = "shared:loops/tunnel.mp4"
+# what the pattern family's code (a pattern, `/3`) and the media family's (one
+# view value, `/2`) wrote for the same state
+V3_ONLY = {"schema": V3, "name": "pattern", "units": {"camera.pan": "world"},
+           "values": {"seq.1.1": True, "seq.3.5": True, "env.1.attack": 0.4}}
+MEDIA_FREE = {"schema": V2, "name": "plain", "units": {"camera.pan": "world"},
+              "values": {"view.bright": 1.5}}
 
 
 
@@ -117,7 +121,7 @@ def test_what_each_branch_wrote_loads_and_saves_as_6(app, tmp_path):
     """The files the pattern family's code (a pattern, `/3`) and the media
     family's (one view value, `/2`) wrote for the same state, lifted by the
     tool, load with what they said and save the current schema with it."""
-    doc = json.loads((FIXTURES / "v3-only.json").read_text())
+    doc = dict(V3_ONLY)
     assert doc["schema"] == V3
     assert app.loaded_patch.load_doc(lifted(doc)) == []
     reg = app.reg
@@ -126,7 +130,7 @@ def test_what_each_branch_wrote_loads_and_saves_as_6(app, tmp_path):
     out = app.loaded_patch.document("pattern")
     assert out["schema"] == V6 and out["values"]["seq.1.1"] is True
     r = boot(tmp_path / "plain")
-    doc = json.loads((FIXTURES / "media-free.json").read_text())
+    doc = dict(MEDIA_FREE)
     assert doc["schema"] == V2
     assert r.loaded_patch.load_doc(lifted(doc)) == []
     assert r.reg["shape.1.bright"].value == pytest.approx(1.5)
