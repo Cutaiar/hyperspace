@@ -26,8 +26,8 @@ a wire drawn this frame ends on it (`lit_pins`). A drag onto a collapsed
 node's stub opens a picker of its ports (`open_land`, `land`) and lands
 through `Edit.connect`; right-click a node for Learn on any of its params.
 The collapse state is the page's UI state (`st["open"]`), saved nowhere.
-**Turbo Tidy** (the head's chip, flames off it while hovered, or T) collapses every node, forgets every
-position and says what it did, leaving the canvas where you left it; the details chip shows only with a selection on a narrow page.
+**Turbo Tidy** (the head's chip, flames off it while hovered, or T) forgets every
+position, lays the nodes out again as they are (an expanded node stays expanded) and says what it did, leaving the canvas where you left it; the details chip shows only with a selection on a narrow page.
 
 An expanded node folds its port groups (the hands' axes, the desk's
 knobs) one by one. (`is_open` and `drawn_cable` serve any cable inside a
@@ -191,13 +191,13 @@ not drawn (`drawn_node`) until it is patched or the picker brings it on
 (`reveal_node`: macro ▸, media ▸, LFO ▸ and envelope ▸ above "new", the
 sequencer, and **external ▸** for what is outside the patch);
 Delete on one brought on that way takes it off again (`take_off`).
-**Tidy** (`tidy`) collapses every node, forgets every position on the
-canvas and lays them all
-out again left to right by the flow layout (`graphview.flow`:
+**Tidy** (`tidy`) forgets every position on the
+canvas and lays the nodes all
+out again, each at the size it has (an expanded node stays expanded), left to right by the flow layout (`graphview.flow`:
 each node one column past what feeds it, a passing
 cable given a lane in each column it crosses, the order down a column
 picked for the fewest crossings) — one undo step for the positions (`forget`) —
-and says so on the head ("laid out 36 nodes, every one collapsed ·
+and says so on the head ("laid out 36 nodes ·
 12 idle off the canvas", or "already
 tidy"). **T** does it too (`KEY`, `tidy_pressed`: no row in
 `routing.keymap`, the key left the overlay for it, and a
@@ -346,8 +346,8 @@ KEY = "T"                # tidies: no row in `routing.keymap` (a test holds it s
 FIT_KEY = "GRAVE_ACCENT"  # ` …and fits: every node in view, as a load does. No row either
 ADD_KEY = "A"            # …and opens the add menu where the pointer is. No row either
 TIDY_CHIP = "Turbo Tidy##graph"     # the flow layout's tidy chip
-TIDY_TIP = ("Collapse every node, forget every position on the canvas and lay them all "
-            "out again left to right, the way the signal flows: each node one column past "
+TIDY_TIP = ("Forget every position on the canvas and lay the nodes all out again, expanded "
+            "ones still expanded, left to right, the way the signal flows: each node one column past "
             "what feeds it, each cable given room past the columns it crosses "
             "(T does it too; ⌘Z puts the positions back)")
 COPY_NOTHING = "nothing to copy: select an effect, then ⌘C"
@@ -848,7 +848,7 @@ def forget(panel, view: graphview.View) -> None:
                 del m[nid]
 
 
-TIDIED = "laid out {n} nodes, every one collapsed"
+TIDIED = "laid out {n} nodes"
 TIDIED_IDLE = " · {i} idle off the canvas"
 ALREADY_TIDY = "already tidy"
 
@@ -881,16 +881,15 @@ def tidied(view: graphview.View) -> str:
 
 def tidy(panel, st: dict, view: graphview.View) -> str:
     """The head's **tidy** (it always does something you can
-    see, or says why not): every node collapsed, every position on the
+    see, or says why not): every position on the
     canvas forgotten (`forget`, one undo step), every node laid out again
-    by its cables — and the head says
-    what it did (`tidied`: "laid out 36 nodes, every one
-    collapsed · 12 idle off the canvas"), or "already tidy" when nothing
-    moved or folded. The canvas itself does not move: the zoom and the
+    by its cables at the size it has — and the head says
+    what it did (`tidied`: "laid out 36 nodes · 12 idle off the
+    canvas"), or "already tidy" when nothing
+    moved. Which nodes are expanded is left as it is, so the undo of the
+    positions is the whole undo. The canvas itself does not move: the zoom and the
     place you are looking at are yours, and a tidy under them lays the
     nodes out where they were laid out before."""
-    was_open = bool(st["open"])
-    st["open"] = set()
     before = dict(st["applied"])
     forget(panel, view)
     st["sat"] = {}                          # the layout's own places go too
@@ -898,7 +897,7 @@ def tidy(panel, st: dict, view: graphview.View) -> str:
     moved = sum(1 for n in view.nodes if drawn_node(st, n) and (
                 before.get(n.id) is None or tuple(round(v) for v in before[n.id])
                 != tuple(round(v) for v in auto.get(n.id, (0.0, 0.0)))))
-    said = tidied(view) if (moved or was_open) else ALREADY_TIDY
+    said = tidied(view) if moved else ALREADY_TIDY
     st["note"], st["said"] = "", said
     return said
 
@@ -2401,7 +2400,7 @@ def _place(panel, st: dict, view: graphview.View) -> None:
     is left alone. The layout never moves a node that is on the canvas: a
     node dragged away leaves its spot empty (no layout runs on
     its own) — only a new loadable patch, or the head's **tidy** (`tidy`, which
-    collapses every node and forgets the positions in both maps), lays
+    forgets the positions in both maps), lays
     them out."""
     if st["tidy"]:
         st["tidy"] = False
