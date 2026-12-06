@@ -328,6 +328,23 @@ def choice(panel, k, key: str, rect, names, cur: int, tip: str = "", *,
     return None
 
 
+def labelled_choice_h() -> float:
+    """The row `labelled_choice` wants: a header and the select, as an enum's
+    in `labelled_h`."""
+    return head_h() + _m("tokens").SPACE[1] + ui.FIELD_ROW_H
+
+
+def labelled_choice(panel, k, key: str, rect, label: str, names, cur: int,
+                    tip: str = "") -> int | None:
+    """`choice` under its label, laid out as `labelled` lays an enum: a row a
+    pane stacks with its params. The chosen index, or None."""
+    x, y, w, _ = rect
+    hh = head_h()
+    text(k.dl, x, y, hh, ui.fit_micro(label, w), "micro", ui.FONT_MICRO, ui.DIM)
+    sy = y + hh + _m("tokens").SPACE[1]
+    return choice(panel, k, key, (x, sy, w, ui.FIELD_ROW_H), names, cur, tip)
+
+
 # ---------------------------------------------------------------- shapes
 #
 # One abstraction draws every continuous fader: what kind of quantity it is
