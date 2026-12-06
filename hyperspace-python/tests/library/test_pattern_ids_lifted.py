@@ -367,13 +367,15 @@ def test_the_app_reads_no_eighteen_and_no_old_pattern_id():
     assert "old id" in routing.sink_refusal(b)
 
 
-def test_a_frame_holds_one_faces_pattern():
+def test_a_frame_holds_any_number_of_faces_patterns():
     spec = G.read_graph({"frame": "wired",
                          "wires": [{"from": "pattern.2", "to": "shape.1.faces"}]})
-    assert G.ONE_PATTERN.format(name="pattern.2") in " ".join(spec.notes), spec.notes
-    spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "pattern"}]})
-    assert spec.notes == () and spec.frame_nodes == (G.PatternAt(),)
+    assert spec.notes == ()
+    spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "pattern"},
+                                                     {"kind": "pattern", "instance": 3}]})
+    assert spec.notes == () and spec.frame_nodes == (G.PatternAt(), G.PatternAt(3))
     assert G.PatternAt().name == view.PATTERN == "pattern.1"
+    assert G.PatternAt(3).name == "pattern.3"
 
 
 def test_the_patterns_params_are_the_patchs_read_off_their_id():

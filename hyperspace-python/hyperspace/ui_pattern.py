@@ -1,6 +1,8 @@
-"""The faces pattern node's panel: everything the pattern is, in the side
-pane while `pattern.1` is selected on the canvas (`ui_graph._node_side`,
-under its name line).
+"""A faces pattern node's panel: everything the pattern is, in the side
+pane while it is selected on the canvas (`ui_graph._node_side`, under its
+name line). Every pattern node has its own: each function takes the node's
+id (`pattern.2`) and reads its params, `<id>.<key>` (the sections hold the
+keys).
 
 Top to bottom (`SECTIONS`):
 
@@ -11,14 +13,14 @@ Top to bottom (`SECTIONS`):
   (`Renderer.want_swatches`): what face 0 shows of that mode on the
   inputs as they are now, one mode redrawn a frame, so the strip is also
   a preview of the current inputs on every pattern. A chip's hover is its
-  mode's one line (`patterns.MODES[k].about`); a click is `pattern.1.mode`'s
+  mode's one line (`patterns.MODES[k].about`); a click is its `mode`'s
   Param.set — one undo step, like any choice; a right-click is the
   param's menu (learn a knob to step the patterns). Under the chips: the
   mode on show, its line, and the GLSL error while patterns.glsl does not
-  compile (the last good version keeps drawing); while the shape's faces
-  are off a line says the pattern shows on nothing, with a chip that
-  switches them on.
-- **inputs**: the eight pattern inputs (`pattern.1.mod.0–7`), two lines
+  compile (the last good version keeps drawing); while the faces of the
+  shapes it is wired into are off a line says the pattern shows on
+  nothing, with a chip that switches them on.
+- **inputs**: the eight pattern inputs (`pattern.<n>.mod.0–7`), two lines
   each. The first is the convention's name, what the input does *in this
   mode* (`patterns.effect`) and, at its right end, what drives it. The
   second is the slider — `base → effective` while a source rides it, the
@@ -34,7 +36,7 @@ Top to bottom (`SECTIONS`):
   panel. "all neutral" puts every base back at 1.0 as one undo step. On
   FLAT, which runs no pattern, the rows are dimmed but live.
 - **media**: the layer over the pattern — the picture wired into
-  `pattern.1.media` — its alpha, size and path, and the path's depth and
+  its `media` — its alpha, size and path, and the path's depth and
   rate;
 - any other param the node has (a keyed node's black is clear) under a
   header of its own, so the panel shows every one of the node's params;
@@ -50,22 +52,26 @@ own named step first.
 
 from __future__ import annotations
 
+import re
+
 from imgui_bundle import imgui
 
 from . import learn, patterns, ui, ui_routing, undo
 from .params import Kind
 from .patterns import INPUTS, MODES, N_INPUTS
 from .routing import PATTERN_DEPTH
+from .view import SHAPE_KIND
 
-PATTERN = "pattern.1"
-MODE, MIX = f"{PATTERN}.mode", f"{PATTERN}.mix"
-MOD_IDS = tuple(f"{PATTERN}.mod.{k}" for k in range(N_INPUTS))
-MEDIA = tuple(f"{PATTERN}.media_{k}" for k in ("alpha", "scale", "path", "amp", "rate"))
-FACES = "shape.1.faces"        # the shape's faces, which the pattern shows on
-# (title, the registry group whose preset strip heads it, its params)
+# each section's params by their keys, under the node's id
+MODE, MIX = "mode", "mix"
+MOD_KEYS = tuple(f"mod.{k}" for k in range(N_INPUTS))
+MEDIA = tuple(f"media_{k}" for k in ("alpha", "scale", "path", "amp", "rate"))
+# a shape's faces switch, which a pattern shows on
+SHAPE_FACES = re.compile(rf"{SHAPE_KIND}\.[1-9][0-9]*\.faces")
+# (title, the registry group whose preset strip heads it, its params' keys)
 SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
     ("pattern", "pattern", (MODE, MIX)),
-    ("inputs", None, MOD_IDS),
+    ("inputs", None, MOD_KEYS),
     ("media", None, MEDIA),
 )
 OTHER = "other"          # the header over a param of the node no section names
@@ -94,32 +100,48 @@ ROWS_GAP = 5.0          # px between one input and the next
 IDLE_ALPHA = 0.45       # how much of FLAT's rows shows through the veil (ui_fx's)
 
 
-def draw(panel, pids) -> None:
-    """The pattern node's sections (`SECTIONS`), then any of `pids` — the
+def ids(name: str, keys) -> tuple[str, ...]:
+    """Pattern node `name`'s params of `keys`: `ids("pattern.2", MOD_KEYS)`."""
+    return tuple(f"{name}.{k}" for k in keys)
+
+
+def faces_of(panel, name: str) -> list[str]:
+    """The faces switches pattern node `name` shows on: those of the shapes
+    its wires go into the faces of (`shape.2.faces`); with none straight (a
+    run of effects between, or no graph to ask), every shape's."""
+    spec = panel.graph_now()[1] if hasattr(panel, "graph_now") else None
+    wires = spec.all_wires() if spec is not None else ()
+    fed = [f"{w.node}.faces" for w in wires if w.src == name and w.port == "faces"]
+    got = fed or [p.id for p in panel.reg if SHAPE_FACES.fullmatch(p.id)]
+    return [pid for pid in got if pid in panel.reg]
+
+
+def draw(panel, name: str, pids) -> None:
+    """Pattern node `name`'s sections (`SECTIONS`), then any of `pids` — the
     node's param ids — that no section names, under `OTHER`, then the hint."""
     r = panel.reg
-    if MODE not in r:
+    if f"{name}.{MODE}" not in r:
         return
     rend = panel.renderer
     if rend is not None and hasattr(rend, "want_swatches"):
-        rend.want_swatches()            # the strip's pictures: drawn only while asked
-    p = r[MODE]
+        rend.want_swatches(name)        # the strip's pictures: drawn only while asked
+    p = r[f"{name}.{MODE}"]
     mode = int(p.value)                 # what shows: the effective choice
     mode = mode if 0 <= mode < len(MODES) else 0
 
     imgui.spacing()
     panel._section("pattern", "pattern")
-    panel._slider(MIX)
+    panel._slider(f"{name}.{MIX}")
     _browser(panel, p, mode)
-    _about(panel, p, mode)
+    _about(panel, name, p, mode)
     imgui.spacing()
-    _inputs(panel, mode)
+    _inputs(panel, name, mode)
     imgui.spacing()
-    panel._section("media", note=f"the picture wired into {PATTERN}.media")
-    for pid in MEDIA:
+    panel._section("media", note=f"the picture wired into {name}.media")
+    for pid in ids(name, MEDIA):
         ui._micro(panel.reg[pid].label, ui.FAINT)     # its name over it: the slider says the value
         _stock(panel, pid)
-    named = {pid for _, _, ids in SECTIONS for pid in ids}
+    named = {pid for _, _, keys in SECTIONS for pid in ids(name, keys)}
     rest = [pid for pid in pids if pid not in named and pid in r]
     if rest:
         imgui.spacing()
@@ -221,15 +243,16 @@ def _swatch(panel, k: int):
     return get(k) if get is not None else None
 
 
-def _about(panel, p, mode: int) -> None:
+def _about(panel, name: str, p, mode: int) -> None:
     """The mode on show: its name and its line, wrapped short of ‹ ›,
     which sit at the right end of its first line. In the line's place, so
     the panel is no taller for them: the GLSL error while patterns.glsl
-    does not compile, else while Faces is off a line saying so and a chip
-    that switches them on."""
+    does not compile, else while the faces it shows on are off a line
+    saying so and a chip that switches them on."""
     m = MODES[mode]
     err = " ".join((getattr(panel.renderer, "pattern_error", "") or "").split())
-    off = FACES in panel.reg and not panel.reg[FACES].value
+    faces = faces_of(panel, name)
+    off = bool(faces) and not any(panel.reg[pid].value for pid in faces)
     sp = imgui.get_style().item_spacing.x
     avail = imgui.get_content_region_avail().x
     left, y0 = imgui.get_cursor_pos_x(), imgui.get_cursor_pos_y()
@@ -247,9 +270,10 @@ def _about(panel, p, mode: int) -> None:
     elif off:
         imgui.text_colored(ui.WARN, FACES_OFF)
         imgui.same_line()
-        f = panel.reg[FACES]
+        f = panel.reg[faces[0]]
         if ui.chip(f"faces on##idle.{f.id}"):
-            f.set(True)
+            for pid in faces:
+                panel.reg[pid].set(True)
         panel._tip(f, "Switch the faces on.")
     else:
         imgui.push_text_wrap_pos(stop)
@@ -263,7 +287,7 @@ def _about(panel, p, mode: int) -> None:
 
 # ---- the inputs ----
 
-def _inputs(panel, mode: int) -> None:
+def _inputs(panel, name: str, mode: int) -> None:
     """The section header ("all neutral" at its right end) and a row per
     input."""
     sp = imgui.get_style().item_spacing.x
@@ -274,7 +298,7 @@ def _inputs(panel, mode: int) -> None:
     ui._micro(f"inputs · {MODES[mode].name}", ui.TEXT)
     imgui.same_line(left + avail - ui.chip_w(label))
     if ui.chip(label):
-        neutral_all(panel)
+        neutral_all(panel, name)
     if imgui.is_item_hovered():
         ui.tooltip(ALL_NEUTRAL_TIP)
     imgui.separator()
@@ -284,16 +308,16 @@ def _inputs(panel, mode: int) -> None:
     gap = imgui.get_style().item_spacing
     imgui.push_style_var(imgui.StyleVar_.item_spacing, imgui.ImVec2(gap.x, ROWS_GAP))
     for k in range(N_INPUTS):
-        _input_row(panel, k, mode, sp)
+        _input_row(panel, name, k, mode, sp)
     imgui.pop_style_var()
     if mode == 0:
         _dim(top, imgui.ImVec2(right, imgui.get_cursor_screen_pos().y))
 
 
-def _input_row(panel, k: int, mode: int, sp: float) -> None:
+def _input_row(panel, node: str, k: int, mode: int, sp: float) -> None:
     """Two lines: the name, what it does in this mode and what drives it;
     then the slider and the neutral chip."""
-    pid = MOD_IDS[k]
+    pid = f"{node}.{MOD_KEYS[k]}"
     p = panel.reg[pid]
     name = INPUTS[k].name
     x0 = imgui.get_cursor_pos_x()
@@ -394,10 +418,10 @@ def suggest(panel, k: int) -> tuple[str, str] | None:
     return source, str(labels[i])
 
 
-def neutral_all(panel) -> None:
-    """Every input's base back to 1.0, as one named undo step — pushed
-    before the first write and only when something moves."""
-    ps = [panel.reg[pid] for pid in MOD_IDS]
+def neutral_all(panel, name: str) -> None:
+    """Every input of pattern node `name` back to 1.0, as one named undo
+    step — pushed before the first write and only when something moves."""
+    ps = [panel.reg[pid] for pid in ids(name, MOD_KEYS)]
     moved = [p for p in ps if abs(p.base - NEUTRAL) > 1e-9]
     if not moved:
         return

@@ -6,7 +6,6 @@ import json
 from types import SimpleNamespace
 
 from conftest import opened_last
-from lifted import lifted
 
 from hyperspace import envelope, framewords, lfo, loadable, routing, sequencer, tempo
 from hyperspace import graph as G
@@ -50,23 +49,16 @@ def boot(home, show: str | None = None):
                            router=router, loaded_patch=loaded_patch, clock=clock, home=home)
 
 
-# the last schema whose graph section was unwired
-OLD_UNWIRED = "hyperspace.preset/5"
-
-
 def put(home, name, **doc):
-    """A user loadable patch file, the rest of the shape filled in: the
-    current schema, the factory frame unless `graph` says otherwise. A
-    document in an older schema (`schema=`), or one naming a retired word,
-    is written as the tool lifts it (`lifted`); so is an unwired `graph`
-    section, which only an older file holds (read as a `/5`'s)."""
-    graph = doc.get("graph")
-    if isinstance(graph, dict) and graph.get("frame") != "wired" and "schema" not in doc:
-        doc = {**doc, "schema": OLD_UNWIRED}
-    frame = ({"graph": copy.deepcopy(framewords.FACTORY_SECTION)}
-             if doc.get("schema", loadable.SAVE_SCHEMA) == loadable.SAVE_SCHEMA else {})
-    body = lifted({"schema": loadable.SAVE_SCHEMA, "name": name, **frame, "values": {},
-                   "routes": [], "desk": [], "macros": {}, **doc})
+    """A user loadable patch file in the current schema, the rest of the
+    shape filled in: the factory frame unless `graph` says otherwise
+    (`graph=None`: no graph section)."""
+    assert doc.get("schema", loadable.SAVE_SCHEMA) == loadable.SAVE_SCHEMA, doc.get("schema")
+    body = {"schema": loadable.SAVE_SCHEMA, "name": name,
+            "graph": copy.deepcopy(framewords.FACTORY_SECTION), "values": {},
+            "routes": [], "desk": [], "macros": {}, **doc}
+    if body["graph"] is None:
+        del body["graph"]
     path = home / "loadable" / f"{name.lower()}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(body))
@@ -101,13 +93,11 @@ def have_instances(rig) -> None:
     """The loaded patch's graph with an instancing node, `instances.1`,
     between the shape and the scene (as the tool and the canvas put one),
     landed (no undo step): the deck then holds its `instances.1.*` params."""
-    from tools.migration import instanceids
+    import frame_runs
 
     gs = rig.loaded_patch.graph
     doc = (gs.spec if gs.spec is not None else G.read_graph({G.FRAME_KEY: G.WIRED_FRAME})).to_json()
-    nodes, wires, _ = instanceids.insert(doc.get("nodes") or [], doc.get("wires") or [],
-                                         "shape.1")
-    spec = G.read_graph({**doc, "nodes": nodes, "wires": wires})
+    spec = G.read_graph(frame_runs.instanced(doc))
     gs.land(spec, spec.to_json())
 
 

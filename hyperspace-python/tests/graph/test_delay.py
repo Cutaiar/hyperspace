@@ -7,6 +7,7 @@ import math
 from itertools import pairwise
 from types import SimpleNamespace
 
+import frame_runs
 import numpy as np
 import pytest
 from support.graph_delay import _frame
@@ -19,7 +20,6 @@ from support.graph_faces import (
     _px,
     _renderer,
     _rgba,
-    section,
 )
 from support.graph_frame import views
 from support.graph_frame import wired as wired_frame
@@ -29,8 +29,6 @@ from hyperspace import media_tex
 from hyperspace.fx import FxState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
-from tools.migration import oldsection as O
-from tools.migration.graphmigrate import wired_wiring
 
 from ._3 import (
     RESIZE,
@@ -98,7 +96,7 @@ def _mid(px):
 def test_a_delay_shows_last_frames_picture(ctx):
     size = (160, 120)
     still = Still(_rgba(16, 9, RED))
-    r = _renderer(ctx, _media(a=still), [("media.a", "delay.1.image"),
+    r = _renderer(ctx, _media(a=still), [("channel.a", "delay.1.image"),
                                          ("delay.1", "output.2.image")], DELAY)
     vs = _views(ctx, size)
     s = _faces()
@@ -121,12 +119,13 @@ def test_the_first_frame_and_a_frame_after_nothing_read_nothing(ctx):
     (second,) = _frame(ctx, r, s, vs, (160, 120), 0)
     assert r.face_error == "" and not np.array_equal(second, plain)
 
-    # a feed lost: the delay writes nothing, so the faces fall back to the pattern
-    size, s = (160, 120), _faces(mode=2)
+    # a feed lost: the delay writes nothing, so the faces fall back to the
+    # un-driven pattern (they read no pattern node)
+    size, s = (160, 120), _faces()
     plain_r = _renderer(ctx, _media())
     plain_vs = [View(Switches(), size, target=_fbo(ctx, *size))]
     plain = [_frame(ctx, plain_r, s, plain_vs, size, k)[0] for k in range(4)]
-    pairs = [("media.a", "delay.1.image"), ("delay.1", "shape.1.faces")]
+    pairs = [("channel.a", "delay.1.image"), ("delay.1", "shape.1.faces")]
     still = Still(_rgba(16, 9))
     r = _renderer(ctx, _media(a=still), pairs, DELAY)
     vs = [View(Switches(), size, target=_fbo(ctx, *size))]
@@ -149,10 +148,11 @@ def test_the_first_frame_and_a_frame_after_nothing_read_nothing(ctx):
 def test_the_delay_write_runs_once_after_its_readers_and_every_end():
     # after the delay and what reads it
     vs = [View(Switches(), (64, 48))]
-    spec = O.read(section(("frame", "fx.image"), ("scene", "delay.1.image"),
-                          ("delay.1", "shape.faces"), nodes=DELAY))
+    spec = G.read_graph(frame_runs.over(frame_runs.section(), ("scene", "delay.1.image"),
+                                        ("delay.1", "shape.1.faces"), nodes=DELAY))
     assert not spec.notes, spec.notes
-    g = G.build_graph(vs, wired_wiring(spec.wiring()))
+    g = G.build_graph(vs, spec.wiring())
+
     order = [n.name for n in g.order]
     write = g.nodes["delay.1(write)"]
     assert isinstance(write, G.DelayWrite) and write.delay == "delay.1"
@@ -285,7 +285,7 @@ def test_every_third_frame_holds_the_taken_picture_between(ctx):
 
     size = (160, 120)
     still = Still(_rgba(16, 9, RED))
-    r = _renderer(ctx, _media(a=still), [("media.a", "delay.1.image"),
+    r = _renderer(ctx, _media(a=still), [("channel.a", "delay.1.image"),
                                          ("delay.1", "output.2.image")], DELAY)
     vs, s = _views(ctx, size), _faces()
     s.nodes["delay.1"] = DelayState(frames=3)
@@ -302,7 +302,7 @@ def test_every_third_frame_holds_the_taken_picture_between(ctx):
 def test_a_delay_survives_a_rebuild_and_a_size_change_and_a_load_resets_it(ctx):
     # a size change loses no frame: the read side keeps its size
     still = Still(_rgba(16, 9, RED))
-    r = _renderer(ctx, _media(a=still), [("media.a", "delay.1.image"),
+    r = _renderer(ctx, _media(a=still), [("channel.a", "delay.1.image"),
                                          ("delay.1", "output.2.image")], DELAY)
     s = _faces()
     vs = _views(ctx, (240, 150))
@@ -319,15 +319,15 @@ def test_a_delay_survives_a_rebuild_and_a_size_change_and_a_load_resets_it(ctx):
 
     # a rebuild for a rewire elsewhere keeps the held picture
     size = (160, 120)
-    pairs = [("media.a", "delay.1.image"), ("delay.1", "output.2.image")]
+    pairs = [("channel.a", "delay.1.image"), ("delay.1", "output.2.image")]
     r = _renderer(ctx, _media(a=Still(_rgba(16, 9)), b=Still(_rgba(16, 9, BLUE))), pairs,
                   DELAY)
     vs, s = _views(ctx, size, 3), _faces()
     for k in range(2):
         _frame(ctx, r, s, vs, size, k)
     old = r._graph
-    r.wiring = wired_wiring(O.read(section(("frame", "fx.image"), *pairs,
-                                    ("media.b", "output.3.image"), nodes=DELAY)).wiring())
+    r.wiring = G.read_graph(frame_runs.over(frame_runs.section(), *pairs,
+                                            ("channel.b", "output.3.image"), nodes=DELAY)).wiring()
     got = _frame(ctx, r, s, vs, size, 2)
     assert r._graph is not old and r.delay_pair("delay.1").holds
     assert _mid(got[1]) == RED and _mid(got[2]) == BLUE
@@ -337,7 +337,7 @@ def test_a_delay_survives_a_rebuild_and_a_size_change_and_a_load_resets_it(ctx):
     vs = _views(ctx, size)
     for k in range(2):
         assert _mid(_frame(ctx, r, s, vs, size, k)[1]) == ((0, 0, 0) if k == 0 else RED)
-    r.wiring = wired_wiring(O.read(section(("frame", "fx.image"), *pairs, nodes=DELAY)).wiring())
+    r.wiring = G.read_graph(frame_runs.over(frame_runs.section(), *pairs, nodes=DELAY)).wiring()
     assert _mid(_frame(ctx, r, s, vs, size, 2)[1]) == RED
     r.reset_delays()
     assert _mid(_frame(ctx, r, s, vs, size, 3)[1]) == (0, 0, 0)

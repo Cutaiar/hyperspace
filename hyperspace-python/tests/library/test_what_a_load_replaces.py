@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+import frame_runs
 import pytest
 from support.loadable import boot as boot_loadable
 from support.loadable import put
@@ -70,7 +71,8 @@ def test_a_load_sets_every_patch_param_to_the_file_or_its_build_value(rig):
     assert table.desk() == []                               # the file's `desk: []`
     assert rig.loaded_patch.current == "PARTIAL" and not lib.is_dirty("loadable")
 
-    # an old file's module labels name nothing, and a missing id is the build value
+    # a patch names no module patch: the group's label goes, and a missing
+    # id is the build value
     fresh = lib._fresh_of("transform")
     other = {pid: (v + 0.5 if isinstance(v, float) else v) for pid, v in fresh.items()}
     folder = rig.home / "patches" / "transform"
@@ -80,8 +82,7 @@ def test_a_load_sets_every_patch_param_to_the_file_or_its_build_value(rig):
     lib._sync()
     assert lib.default_name("transform") == "default"
     lib.label("transform", "stale")                          # a label from before
-    put(rig.home, "LABELS", schema="hyperspace.preset/9", values={"shape.1.scale": 1.25},
-        modules={"transform": "default", "fx": "trip"})
+    put(rig.home, "LABELS", graph=None, values={"shape.1.scale": 1.25})
     rig.loaded_patch.load("LABELS")
     assert lib.current("transform") is None
     assert lib.current("fx") is None and not lib.is_dirty("transform")
@@ -309,8 +310,7 @@ def test_a_deck_load_never_reaches_the_shared_table_or_the_other_deck(tmp_path, 
     shared = {p.id: p for p in two.meta}
     other = {p.id: p for p in holds.reg}
     rows = [b for b in holds.table.bindings if is_meta_row(b)]
-    many = {"nodes": [{"kind": "hands", "into": "scene"}, {"kind": "hands", "instance": 2},
-                      {"kind": "hands", "instance": 3}]}
+    many = frame_runs.as_saved(frame_runs.section(scene_hands=(1,), more_hands=(2, 3)))
     two.land(drops, "Many", many)
     drops.lfos.add()
     drops.envs.add()

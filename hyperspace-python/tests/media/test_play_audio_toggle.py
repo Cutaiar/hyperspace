@@ -7,7 +7,6 @@ import threading
 
 import numpy as np
 import pytest
-from lifted import lifted
 from support.loadable import boot, have_channels
 from support.media_channels import EIGHT
 from support.media_loadable import save_text
@@ -287,11 +286,11 @@ def test_the_audio_and_gain_params_load_and_drive_each_channel(booted):
     assert doc["values"]["channel.a.audio"] is False and doc["values"]["channel.a.gain"] == 1.0
     on = json.loads(json.dumps(doc))
     on["values"]["channel.a.audio"], on["values"]["channel.a.gain"] = True, 0.5
-    assert booted.loaded_patch.load_doc(lifted(on)) == [] and booted.loaded_patch.notes == []
+    assert booted.loaded_patch.load_doc(on) == [] and booted.loaded_patch.notes == []
     assert reg["channel.a.audio"].value is True and reg["channel.a.gain"].value == 0.5
     old = json.loads(json.dumps(doc))
     for c in EIGHT:
         del old["values"][f"channel.{c}.audio"], old["values"][f"channel.{c}.gain"]
-    assert booted.loaded_patch.load_doc(lifted(old)) == [] and booted.loaded_patch.notes == []
+    assert booted.loaded_patch.load_doc(old) == [] and booted.loaded_patch.notes == []
     assert reg["channel.a.audio"].value is False and reg["channel.a.gain"].value == 1.0
     assert json.loads(save_text(booted, "y"))["schema"] == old["schema"]

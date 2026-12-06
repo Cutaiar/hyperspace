@@ -23,7 +23,7 @@ ECHOES = 8
 DW, DH = 480, 320
 SIZE = (320, 200)
 
-EIGHT = [Thru(scene=a, hands=b, through=c)
+EIGHT = [Thru(picture=a, hands=b, through=c)
          for a in (True, False) for b in (True, False) for c in (False, True)]
 
 

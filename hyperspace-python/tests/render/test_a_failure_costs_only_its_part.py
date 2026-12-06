@@ -189,7 +189,7 @@ def test_a_face_pass_that_raises_leaves_the_frame_and_the_window_bound(ctx):
     r = carded(Renderer(ctx, fx=aimed("plasma")), c)
 
     def broken(*a, **k):
-        r.face_pic.fbo.use()                         # mid-chain: its own framebuffer bound,
+        r.face_pics["shape.1"].fbo.use()                         # mid-chain: its own framebuffer bound,
         ctx.disable(moderngl.BLEND)                  # blending off
         raise RuntimeError("the chain broke")
 
@@ -207,7 +207,7 @@ def test_a_face_pass_that_raises_leaves_the_frame_and_the_window_bound(ctx):
 
     def once(*a, **k):
         r.draw_posed = real
-        assert r._pic is r.face_pic.tex              # the picture was handed over…
+        assert r._pic is r.face_pics["shape.1"].tex              # the picture was handed over…
         raise RuntimeError("one bad frame")
 
     r.draw_posed = once
@@ -586,7 +586,6 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
     delay taking a picture every 2 frames, a trail of them added on the
     scene), and as the viewport changes size; the next frame reaches the
     window."""
-    from hyperspace.graph import Wiring
 
     if case == "raise":
         win = window(ctx)
@@ -613,7 +612,7 @@ def test_every_exit_of_draw_outputs_leaves_the_window_bound(ctx, case):
     elif case == "cadence":
         win = window(ctx)
         r = Renderer(ctx)
-        with_echoes(r, Wiring())
+        with_echoes(r, frame_runs.section())
         s = _history_view()
         prev = None
         for k in range(3):

@@ -21,7 +21,7 @@ def _built(keys, wires, nodes=(), effects=()):
 
 def _renderer(ctx, media):
     from support.media_render import _renderer as make
-    return make(ctx, media, wires=[G.Wire("media.a", "output.1.image")])
+    return make(ctx, media, pairs=[("channel.a", "output.1.image")])
 
 
 def _passes(ctx):
