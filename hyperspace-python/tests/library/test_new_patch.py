@@ -3,23 +3,23 @@
 import json
 from types import SimpleNamespace
 
+import frame_runs
 import pytest
 from support.loadable import boot, put
 from support.undo import boot as boot_deck
 
 from hyperspace import graphview, lfo, loadable, routing
-from tools.migration import graphmigrate
-from tools.migration import oldsection as O
 
 from ._2 import make
 
-RESIZE_OLD = {"nodes": [{"kind": "resize", "instance": 2}],
-              "wires": [{"from": "frame", "to": "fx.image"},
-                        {"from": "media.a", "to": "resize.2.image"}]}
+RESIZE_2 = {"kind": "resize", "instance": 2}
 
 
-def _resize_section(section=RESIZE_OLD):
-    return graphmigrate.wired_section(graphmigrate.renamed(section), O.read(section))
+def _resize_section():
+    """The factory frame, as saved, with channel a into `resize.2`, which
+    nothing reads."""
+    return frame_runs.as_saved(frame_runs.over(frame_runs.section(),
+                                               ("channel.a", "resize.2.image"), nodes=[RESIZE_2]))
 
 
 @pytest.fixture()
