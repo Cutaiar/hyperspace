@@ -14,8 +14,8 @@ from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.undo import boot, settle
 from ui_driver import Driver
 
-from hyperspace import graphview, ui_graph
-from hyperspace.library import INSTALL_SCHEMA, LOADABLE
+from hyperspace import graphview, ui_graph, undo
+from hyperspace.library import INSTALL_SCHEMA, LOADABLE, Marks
 from hyperspace.routing import Binding
 
 from ._3 import segment_page
@@ -176,14 +176,17 @@ def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
     zoom, pan, rect = st["zoom"], st["pan"], st["seen_rect"]
 
     d.run(d.key(imgui.Key.t), d.wait(4))
-    assert st["open"] == set()                                        # every node collapsed
+    assert st["open"] == set(ids[:3])                                 # the expanded stay expanded
     assert not [k for k in pre.layout if k in set(ids)]               # every position forgotten
-    assert st["said"].startswith("laid out") and "every one collapsed" in st["said"]
+    assert st["said"].startswith("laid out") and "collapsed" not in st["said"]
     assert (st["zoom"], st["pan"], st["seen_rect"]) == (zoom, pan, rect)   # zoom and place stay
 
     # left to right by signal flow: no cable runs back, and no picture cable is laid over a node
     view = st["view"]
-    lay = graphview.layout(view, collapsed=lambda nid: True)
+    lay = ui_graph.laid_out(st, view)                                 # each node at the size it has
+
+    def tall(n):
+        return graphview.height(n, st["unfolded"], collapsed=ui_graph.collapsed(st, n.id))
     assert all(st["applied"][nid] == xy for nid, xy in lay.nodes.items() if nid in st["applied"])
     cables = 0
     for c in view.cables:
@@ -204,11 +207,11 @@ def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
             if n.id in (src.id, dst.id) or n.id not in lay.nodes or n.idle:
                 continue
             nx, ny = lay.nodes[n.id]
-            h = graphview.height(n, collapsed=True)
+            h = tall(n)
             assert not any(nx <= px <= nx + ui_graph.NODE_W and ny <= py <= ny + h
                            for px, py in line), (src.id, dst.id, n.id)
     assert cables > 50
-    boxes = [(nid, *xy, graphview.height(view.node(nid), collapsed=True))
+    boxes = [(nid, *xy, tall(view.node(nid)))
              for nid, xy in lay.nodes.items() if view.node(nid) is not None
              and not view.node(nid).idle]
     assert apart(boxes)
@@ -221,6 +224,34 @@ def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
     assert shown and all(x0 - 1 <= b[0] and b[2] <= x1 + 1 and y0 - 1 <= b[1] and b[3] <= y1 + 1
                          for b in shown)
     assert st["zoom"] >= 1.0 / r.panel.graph_start_zoom - 1e-6
+
+
+
+def test_undoing_a_tidy_puts_the_positions_back_and_leaves_the_expanded_nodes_expanded(canvas):
+    r, d, _seen = canvas
+    st, pre = _st(r), r.lib.loaded_patch
+    u = undo.Undo(r.reg, r.router.table, marks=Marks(r.lib))
+    undo.install(u)
+    try:
+        u.tick(1.0)
+        u.tick(2.0)
+        ids = [n.id for n in st["view"].nodes if ui_graph.drawn_node(st, n)]
+        muddle = {nid: [7 * k, 13 * k] for k, nid in enumerate(ids)}
+        pre.layout.update(muddle)
+        st["open"] = set(ids[:3])
+        d.run(d.wait(3))
+
+        d.run(d.key(imgui.Key.t), d.wait(4))
+        assert not [k for k in pre.layout if k in muddle]
+        assert st["open"] == set(ids[:3])
+
+        assert u.undo()
+        d.run(d.wait(3))
+        assert {k: pre.layout[k] for k in muddle} == muddle
+        assert st["open"] == set(ids[:3])
+        assert all(tuple(st["applied"][nid]) == tuple(xy) for nid, xy in muddle.items())
+    finally:
+        undo.install(None)
 
 
 def test_graphs_keys_fire_only_bare_and_stand_down_for_a_table_row(canvas, monkeypatch):
@@ -288,6 +319,36 @@ def _tap_a(d):
     the one frame."""
     imgui.get_io().add_input_character(ord("a"))
     yield from d.key(imgui.Key.a)
+
+
+def test_c_collapses_every_node_and_shift_c_expands_every_node(canvas):
+    r, d, _seen = canvas
+    st = _st(r)
+    drawn = {n.id for n in st["view"].nodes if ui_graph.drawn_node(st, n)}
+    some = set(sorted(drawn)[:3])
+
+    st["open"] = set(some)
+    d.run(d.key(imgui.Key.c), d.wait(2))
+    assert st["open"] == set() and st["said"] == ui_graph.COLLAPSED_ALL
+    d.run(d.key(imgui.Key.c), d.wait(2))                      # a second press opens nothing
+    assert st["open"] == set()
+    d.run(d.key(imgui.Key.c, imgui.Key.mod_shift), d.wait(2))
+    assert st["open"] == drawn and st["said"] == ui_graph.EXPANDED_ALL
+
+    # any other modifier is not the canvas's: ⌘C is its copy
+    st["open"] = set(some)
+    for mods in ((imgui.Key.mod_ctrl,), (imgui.Key.mod_alt,), (imgui.Key.mod_super,),
+                 (imgui.Key.mod_shift, imgui.Key.mod_super)):
+        d.run(d.key(imgui.Key.c, *mods), d.wait(2))
+        assert st["open"] == some, mods
+
+    # a row learned onto C takes the key back
+    assert not [b for b in r.router.table.of("key") if b.key_name == ui_graph.ALL_KEY]
+    r.router.table.add(Binding(source=f"key:{ui_graph.ALL_KEY}", target="shape.1.points",
+                               op="toggle"))
+    for mods in ((), (imgui.Key.mod_shift,)):
+        d.run(d.key(imgui.Key.c, *mods), d.wait(2))
+        assert st["open"] == some, mods
 
 
 def test_a_opens_the_add_menu_where_the_pointer_is(canvas, monkeypatch):

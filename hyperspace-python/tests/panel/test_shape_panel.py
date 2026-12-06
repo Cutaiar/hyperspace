@@ -3,7 +3,11 @@ section only while the shape is a fractal."""
 
 from __future__ import annotations
 
-from hyperspace import ui_graph, ui_pane, ui_shape
+import itertools
+
+import pytest
+
+from hyperspace import ui, ui_fields, ui_graph, ui_pane, ui_shape
 from hyperspace.geometry import shape_index
 from panel._1 import shape_page, shape_pane
 
@@ -113,3 +117,23 @@ def test_a_select_on_the_shapes_panel_keeps_clear_of_every_label(tmp_path, monke
                 if other != pid:
                     apart = lx1 <= x0 or lx0 >= x1 or ly1 <= y0 or ly0 >= y1
                     assert apart, (pid, other, (x0, y0, x1, y1), (lx0, ly0, lx1, ly1))
+
+
+def test_the_spin_section_draws_its_rates_and_phases_as_knobs_two_to_a_row(tmp_path, monkeypatch):
+    with shape_pane(tmp_path, monkeypatch) as (r, d):
+        ids = (*ui_shape.ids(S, ui_shape.RATE_KEYS), *ui_shape.ids(S, ui_shape.PHASE_KEYS))
+        assert all(ui_fields.is_knob(r.panel, pid) for pid in ids)
+        rects = [d.rect(pid) for pid in ids]
+        # the knob is the control's rect: round, not a slider's full-width track
+        for x0, y0, x1, y1 in rects:
+            assert x1 - x0 == pytest.approx(2 * ui.KNOB_R) and y1 - y0 == pytest.approx(2 * ui.KNOB_R)
+        # each pair shares a row; the rows are a knob field apart, rates then phases
+        for left, right in zip(rects[0::2], rects[1::2]):
+            assert left[1] == pytest.approx(right[1]) and left[0] < right[0]
+        tops = [rect[1] for rect in rects[0::2]]
+        assert tops == sorted(tops)
+        for above, below in itertools.pairwise(tops):
+            assert below - above >= ui_fields.knob_field_h() - 1
+        # inside the pane
+        (px, _), (pw, _) = ui_graph._state(r.panel)["details_rect"]
+        assert all(px <= rect[0] and rect[2] <= px + pw for rect in rects)

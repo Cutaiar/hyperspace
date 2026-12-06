@@ -293,3 +293,10 @@ fix deletes the entry and its pointers.
 - **What it does now:** `seq.length` spans 1–16. A desk set row or a macro endpoint on it stores a fraction of that range, so one saved while the range was 1–8 now picks a different length (3/7 picked four steps, and now picks seven). A patch's own `seq.length` value is in steps and loads unchanged. No factory row or library patch targets it.
 - **The proper fix:** a bindings schema bump whose lift tool rewrites every stored normalized value on `seq.length` through the old step count into the new range, with a test that loads an old table and fires the row.
 - **Cost while it stays:** a user's own desk button or macro on the length plays a longer pattern than it did, until it is re-set.
+
+### palette-hue-rows-stay-sliders
+
+- **Where:** `hyperspace/ui_fx.py:strip` (the packed `_hue/_sat/_val` and `_from/_to/_turn` rows), `hyperspace/shaders/fx/palette.glsl`
+- **What it does now:** the Palette's wrapping params (`hue_turn`, `a1_hue` … `a4_hue`) are drawn by its colour views, and in its plain-slider view as sliders in packed rows beside their saturation, value or slice ends; none carries the `knob` flag.
+- **The proper fix:** a packed row that can hold a knob among its sliders (a hue knob beside its sat and val sliders, the slice's turn as a knob after from → to), then the flag on those params.
+- **Cost while it stays:** the Palette's hue params slide while every other wrapping hue or angle in the strips turns.

@@ -1010,6 +1010,7 @@ CHEATSHEET = [
     ("Cmd+[ ]", "panel section back · forward"),
     ("H / ?", "panel / this sheet"),
     ("T", "tidy the graph: lay every node out again, where you are"),
+    ("C", "collapse every node of the graph · ⇧ expands"),
     ("A", "add a node, where the pointer is"),
     ("G", "overlay: clicks through / back"),
     # Xbox-layout gamepad, Bluetooth or USB (gamepad.py holds the map)

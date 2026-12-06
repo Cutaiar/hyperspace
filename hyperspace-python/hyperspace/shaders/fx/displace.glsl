@@ -13,7 +13,7 @@
 // transparent black) is no slope at all
 uniform float u_amount;  // @param 0 0.5 0.02 amount "Amount" How far the brightest and darkest of the aux push, in frame heights.
 uniform int   u_mode;    // @param choice [luma|red/green] 0 "Mode" Luma pushes along the angle by the aux's brightness; red/green pushes x by its red and y by its green.
-uniform float u_angle;   // @param 0 6.2832 0 "Angle" Luma mode, or a scalar field on the field port: the direction a bright aux or a positive field pushes, radians (0 right, a quarter turn up).
+uniform float u_angle;   // @param 0 6.2832 0 wrap knob "Angle" Luma mode, or a scalar field on the field port: the direction a bright aux or a positive field pushes, radians (0 right, a quarter turn up).
 uniform float u_split;   // @param 0 1 0 "Split" Parts the colours along the push: red moves this much further, blue this much less (as Wave's and Blocks').
 
 vec4 effect(vec2 uv) {

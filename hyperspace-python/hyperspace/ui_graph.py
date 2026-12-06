@@ -26,8 +26,8 @@ a wire drawn this frame ends on it (`lit_pins`). A drag onto a collapsed
 node's stub opens a picker of its ports (`open_land`, `land`) and lands
 through `Edit.connect`; right-click a node for Learn on any of its params.
 The collapse state is the page's UI state (`st["open"]`), saved nowhere.
-**Turbo Tidy** (the head's chip, flames off it while hovered, or T) collapses every node, forgets every
-position and says what it did, leaving the canvas where you left it; the details chip shows only with a selection on a narrow page.
+**Turbo Tidy** (the head's chip, flames off it while hovered, or T) forgets every
+position, lays the nodes out again as they are (an expanded node stays expanded) and says what it did, leaving the canvas where you left it; the details chip shows only with a selection on a narrow page.
 
 An expanded node folds its port groups (the hands' axes, the desk's
 knobs) one by one. (`is_open` and `drawn_cable` serve any cable inside a
@@ -191,17 +191,19 @@ not drawn (`drawn_node`) until it is patched or the picker brings it on
 (`reveal_node`: macro ▸, media ▸, LFO ▸ and envelope ▸ above "new", the
 sequencer, and **external ▸** for what is outside the patch);
 Delete on one brought on that way takes it off again (`take_off`).
-**Tidy** (`tidy`) collapses every node, forgets every position on the
-canvas and lays them all
-out again left to right by the flow layout (`graphview.flow`:
+**Tidy** (`tidy`) forgets every position on the
+canvas and lays the nodes all
+out again, each at the size it has (an expanded node stays expanded), left to right by the flow layout (`graphview.flow`:
 each node one column past what feeds it, a passing
 cable given a lane in each column it crosses, the order down a column
 picked for the fewest crossings) — one undo step for the positions (`forget`) —
-and says so on the head ("laid out 36 nodes, every one collapsed ·
+and says so on the head ("laid out 36 nodes ·
 12 idle off the canvas", or "already
 tidy"). **T** does it too (`KEY`, `tidy_pressed`: no row in
 `routing.keymap`, the key left the overlay for it, and a
-row the owner learns onto T takes it back). The tidy does not move the
+row the owner learns onto T takes it back). **C** collapses every node and
+**⇧C** expands every node (`ALL_KEY`, `_all_key`: what the canvas menu's
+chip does, said on the head). The tidy does not move the
 canvas: the zoom and the place you are looking at stay as they are. **`**
 is what frames every node in what the pane leaves of the canvas (`FIT_KEY`,
 `ask_fit`, as the canvas's open and every load do). **A** opens the add
@@ -294,7 +296,7 @@ from .hands import panel as ui_hands
 from .learn import META_UNDO, PairAsk
 from .library import LibraryError
 from .outputs import CANVAS_FITS, CanvasState
-from .params import KEY_GROUP, Kind
+from .params import KEY_GROUP, NODE_PADS, Kind
 from .routing import PAIR_SCHEME, Binding, base_refusal, is_macro, row_words
 from .view import CAMERA_KIND, INSTANCES_KIND
 from .view import RED as RED_RGB
@@ -345,9 +347,10 @@ TIMES = 120              # draws the SYSTEM line's median is over
 KEY = "T"                # tidies: no row in `routing.keymap` (a test holds it so)
 FIT_KEY = "GRAVE_ACCENT"  # ` …and fits: every node in view, as a load does. No row either
 ADD_KEY = "A"            # …and opens the add menu where the pointer is. No row either
+ALL_KEY = "C"            # …and collapses every node; with SHIFT, expands every node. No row either
 TIDY_CHIP = "Turbo Tidy##graph"     # the flow layout's tidy chip
-TIDY_TIP = ("Collapse every node, forget every position on the canvas and lay them all "
-            "out again left to right, the way the signal flows: each node one column past "
+TIDY_TIP = ("Forget every position on the canvas and lay the nodes all out again, expanded "
+            "ones still expanded, left to right, the way the signal flows: each node one column past "
             "what feeds it, each cable given room past the columns it crosses "
             "(T does it too; ⌘Z puts the positions back)")
 COPY_NOTHING = "nothing to copy: select an effect, then ⌘C"
@@ -376,7 +379,9 @@ BUNDLE_MAX = 7.5         # the cap: a bundle of ten cables or more (3 + 9 × 0.5
 EXPAND_TIP = "Expand this node: a row per port, its real cables"
 COLLAPSE_TIP = "Collapse this node: its title and a few lines, one wire per neighbour"
 ALL_TIP = ("Expand every node (a row per port, every cable) — or collapse them all back "
-           "to a handful of boxes and wires")
+           "to a handful of boxes and wires (C collapses them all, ⇧C expands them all)")
+COLLAPSED_ALL = "every node collapsed"
+EXPANDED_ALL = "every node expanded"
 # the **preset only** chip starts lit, for every loadable patch
 # (a constant so the tests' autouse fixture can start them on the full canvas)
 PATCH_ONLY = True
@@ -848,7 +853,7 @@ def forget(panel, view: graphview.View) -> None:
                 del m[nid]
 
 
-TIDIED = "laid out {n} nodes, every one collapsed"
+TIDIED = "laid out {n} nodes"
 TIDIED_IDLE = " · {i} idle off the canvas"
 ALREADY_TIDY = "already tidy"
 
@@ -881,16 +886,15 @@ def tidied(view: graphview.View) -> str:
 
 def tidy(panel, st: dict, view: graphview.View) -> str:
     """The head's **tidy** (it always does something you can
-    see, or says why not): every node collapsed, every position on the
+    see, or says why not): every position on the
     canvas forgotten (`forget`, one undo step), every node laid out again
-    by its cables — and the head says
-    what it did (`tidied`: "laid out 36 nodes, every one
-    collapsed · 12 idle off the canvas"), or "already tidy" when nothing
-    moved or folded. The canvas itself does not move: the zoom and the
+    by its cables at the size it has — and the head says
+    what it did (`tidied`: "laid out 36 nodes · 12 idle off the
+    canvas"), or "already tidy" when nothing
+    moved. Which nodes are expanded is left as it is, so the undo of the
+    positions is the whole undo. The canvas itself does not move: the zoom and the
     place you are looking at are yours, and a tidy under them lays the
     nodes out where they were laid out before."""
-    was_open = bool(st["open"])
-    st["open"] = set()
     before = dict(st["applied"])
     forget(panel, view)
     st["sat"] = {}                          # the layout's own places go too
@@ -898,7 +902,7 @@ def tidy(panel, st: dict, view: graphview.View) -> str:
     moved = sum(1 for n in view.nodes if drawn_node(st, n) and (
                 before.get(n.id) is None or tuple(round(v) for v in before[n.id])
                 != tuple(round(v) for v in auto.get(n.id, (0.0, 0.0)))))
-    said = tidied(view) if (moved or was_open) else ALREADY_TIDY
+    said = tidied(view) if moved else ALREADY_TIDY
     st["note"], st["said"] = "", said
     return said
 
@@ -1484,14 +1488,16 @@ def _row_on_key(panel, name: str) -> bool:
     return any(b.key_name == name for b in rows)
 
 
-def _bare(key, panel, name: str) -> bool:
-    """`key` pressed this frame, bare, and nothing else wants it: no text
-    field being typed in, no modifier held, no control active, no popup
+def _bare(key, panel, name: str, shift: bool = False) -> bool:
+    """`key` pressed this frame, bare (with SHIFT and nothing else when
+    `shift`), and nothing else wants it: no text
+    field being typed in, no other modifier held, no control active, no popup
     open, and no row of the live table on `name`."""
     io = imgui.get_io()
     return (imgui.is_key_pressed(key, False)
             and not io.want_text_input
-            and not (io.key_ctrl or io.key_super or io.key_alt or io.key_shift)
+            and not (io.key_ctrl or io.key_super or io.key_alt)
+            and bool(io.key_shift) == shift
             and not imgui.is_any_item_active()
             and not imgui.is_popup_open("", imgui.PopupFlags_.any_popup_id)
             and not _row_on_key(panel, name))
@@ -1575,6 +1581,15 @@ def _tidy_key(panel, st: dict) -> None:
         st["tidy"] = True
     if _bare(imgui.Key.grave_accent, panel, FIT_KEY):
         ask_fit(st)
+
+
+def _all_key(panel, st: dict, view: graphview.View) -> None:
+    """C collapses every node and ⇧C expands every node (`expand_all`, as
+    the canvas menu's chip does), and the head says which."""
+    for on in (False, True):
+        if _bare(imgui.Key.c, panel, ALL_KEY, shift=on):
+            expand_all(st, view, on)
+            st["note"], st["said"] = "", EXPANDED_ALL if on else COLLAPSED_ALL
 
 
 def _select(st: dict, view: graphview.View) -> None:
@@ -2401,7 +2416,7 @@ def _place(panel, st: dict, view: graphview.View) -> None:
     is left alone. The layout never moves a node that is on the canvas: a
     node dragged away leaves its spot empty (no layout runs on
     its own) — only a new loadable patch, or the head's **tidy** (`tidy`, which
-    collapses every node and forgets the positions in both maps), lays
+    forgets the positions in both maps), lays
     them out."""
     if st["tidy"]:
         st["tidy"] = False
@@ -2619,7 +2634,8 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     _create(panel, st, view)
     _delete_key()
     _copy_paste(panel, st, view)        # ⌘C / ⌘V: a copy of the selected effect
-    _tidy_key(panel, st)                # T and 0: the tidy and the fit, from the keyboard
+    _tidy_key(panel, st)                # T and `: the tidy and the fit, from the keyboard
+    _all_key(panel, st, view)           # C and ⇧C: every node collapsed, every node expanded
     _delete(panel, st, view)
     _menus(panel, st, view)
     _hover(st, view, panel)
@@ -5665,13 +5681,14 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     if graphview.kind_of(name) == CAMERA_KIND:  # a camera's panel: its state in sections
         wires = view.spec.all_wires() if view.spec is not None else ()
         ui_camera.draw(panel, name, [pid for _, pids in side_groups(panel, n) for pid in pids],
-                       tuple(w.node for w in wires if w.src == name and w.port == "camera"))
+                       tuple(w.node for w in wires if w.src == name and w.port == "camera"),
+                       n.label)
         return
     if graphview.kind_of(name) == INSTANCES_KIND:   # an instancing node's panel: its copies
         wires = view.spec.all_wires() if view.spec is not None else ()
         ui_instances.draw(panel, name, [pid for _, pids in side_groups(panel, n) for pid in pids],
                           next((w.src for w in wires if w.node == name
-                                and w.port == "geometry"), None))
+                                and w.port == "geometry"), None), n.label)
         return
     if isinstance(n.ref, rgraph.SwitchNode):
         _switch_block(panel, view, n)
@@ -5994,9 +6011,34 @@ def _param_rows(panel, st: dict, n: graphview.VNode) -> bool:
                 continue
         elif len(groups) > 1:
             ui._micro(name)
+        pads = node_pads(n, pids)
+        done: set[str] = set()
         for pid in pids:
-            _param_row(panel, pid)
+            if pid in done:
+                continue
+            if pid in pads:
+                got, label, flip = pads[pid]
+                done.update(got)
+                ui_fields.inline_pad(panel, got, label, flip)
+                imgui.dummy(imgui.ImVec2(0.0, ui_kit.mod("tokens").SPACE[3]))
+            else:
+                _param_row(panel, pid)
     return True
+
+
+def node_pads(n: graphview.VNode, pids) -> dict[str, tuple[tuple[str, ...], str, str]]:
+    """The pads node `n`'s pane draws among `pids` (`params.NODE_PADS` for
+    its kind): {the first of a pad's param ids in `pids`: (its param ids,
+    label, flip)}. A pad whose params are not all among `pids` is left to
+    its rows."""
+    out = {}
+    name, _ = graphview.spec_name(n.id)
+    kind = graphview.kind_of(name) if name else None
+    for pad in NODE_PADS.get(kind or "", ()):
+        got = tuple(f"{name}.{key}" for key in pad.keys)
+        if all(pid in pids for pid in got):
+            out[min(got, key=pids.index)] = (got, pad.label, pad.flip)
+    return out
 
 
 def _param_row(panel, pid: str) -> None:
