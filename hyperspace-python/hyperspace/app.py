@@ -2206,31 +2206,35 @@ def palms_in_world(src, mirror: bool = False) -> dict:
     return {side: palm_in_world(sk, cal) for side, sk in skel.items()}
 
 
+PLACED_KINDS = ("shape", "cloud", "camera")   # placed at their state's own `pose`
+HANDS_KIND = "hands"                         # placed at the tracker's calibration
+
+
 def placements(view, src=None, mirror: bool = False) -> dict:
     """Node id → its pose, for every node of `view`'s store placed in the
-    world (`world.World.sync`): each geometry node and camera. A shape's and
-    a point cloud's pose is its state's (`view.Placed`), a camera's its
-    `CameraState.pose`, a hands node's the calibration of the hands tracker
-    `src` (`ghost.calibration`, through the tracking mode and the room's
-    `mirror`; the identity with no tracker). The state classes are looked up
-    in their modules as they are now, so a hot reload's re-classed states
-    are still placed."""
-    views = sys.modules[f"{__package__}.view"]
-    ghost_mod = sys.modules[f"{__package__}.ghost"]
-    placed = (views.Placed, views.CameraState)
+    world (`world.World.sync`): each geometry node and camera, chosen by the
+    kind its id names (`world.kind_of`), never by its state's class, so a
+    state a hot reload has or has not re-classed is placed alike. A shape's,
+    a point cloud's and a camera's pose is its state's `pose`, a hands
+    node's the calibration of the hands tracker `src` (`ghost.calibration`,
+    through the tracking mode and the room's `mirror`; the identity with no
+    tracker)."""
     hands = None
     out: dict = {}
     for nid, st in getattr(view, "nodes", {}).items():
-        if isinstance(st, placed):
-            out[nid] = st.pose
-        elif isinstance(st, ghost_mod.GhostState):
+        kind = worlds.kind_of(nid)
+        if kind in PLACED_KINDS:
+            pose = getattr(st, "pose", None)
+            if pose is not None:
+                out[nid] = pose
+        elif kind == HANDS_KIND:
             if hands is None:
                 hands = worlds.Pose()
                 if src is not None:
                     cfg = getattr(src, "cfg", None) or {}
-                    m = ghost_mod.basis(cfg.get("mode", "desktop"), bool(mirror))
-                    hands = ghost_mod.calibration(ghost_mod.box_of(src), m,
-                                                  getattr(src, "units", None))
+                    m = ghosts.basis(cfg.get("mode", "desktop"), bool(mirror))
+                    hands = ghosts.calibration(ghosts.box_of(src), m,
+                                               getattr(src, "units", None))
             out[nid] = hands
     return out
 
