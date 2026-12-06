@@ -35,7 +35,7 @@ helpers every effect can call)::
 the uniform name without its ``u_`` is the id suffix. ``bipolar`` and
 ``unipolar`` say how the panel draws the fader, and nothing else:
 bipolar fills from its zero with a detent there, unipolar from the left.
-Neither said, the panel infers it (`ui_fields.shape_of`: a range across 0
+Neither said, the panel infers it (`ui_fields.marks_of`: a range across 0
 with a 0 default is bipolar). ``amount`` marks a
 param whose range is 0 … hi with a meaningful zero — how much of the
 effect there is — and puts it on the zero-safe log taper
@@ -202,7 +202,7 @@ class ParamSpec:
     choices: tuple[str, ...] = ()   # a discrete choice's names (`@param choice`): an enum
     amount: bool = False            # 0 … hi on the zero-safe log taper
     # `bipolar` or `unipolar` as the line says it, "" when it says
-    # neither (the panel infers it, `ui_fields.shape_of`). Drawing only: it
+    # neither (the panel infers it, `ui_fields.marks_of`). Drawing only: it
     # declares nothing, so it is not in `EffectSpec.signature`
     polarity: str = ""
     # drawn as a rotary knob in the strip (`Widget.KNOB`); read with a default,

@@ -127,7 +127,7 @@ SLIDER_MIN = 60.0   # a slider sharing a row in a narrow pane is never thinner
 FIELD_SLIDER_H = 20.0
 FIELD_ROW_H = 28.0
 FIELD_NOTCH = 3.0
-# the faders' shapes (`ui_fields.Shape`): a stepped control's ticks
+# the faders' marks (`ui_fields.FaderMarks`): a stepped control's ticks
 # are never closer than TICK_GAP (thinned past it), TICK_H tall under the
 # track; a drag within DETENT_PX of a bipolar or unity detent lands on it
 TICK_GAP = 6.0
@@ -1837,11 +1837,11 @@ class Panel:
         return min(g, usable) / 2 + 2.0
 
     def _origin(self, p: Param) -> float:
-        """Where the fill starts (the param's `ui_fields.Shape`) —
+        """Where the fill starts (the param's `ui_fields.FaderMarks`) —
         a bipolar param's zero, a unity param's 1, else the left end."""
         if p.kind is not Kind.CONTINUOUS:
             return 0.0
-        return ui_fields.shape_of(self, p).origin
+        return ui_fields.marks_of(self, p).origin
 
     def _track(self, draw, norm: float, origin: float = 0.0, steps: int = 0,
                knob: bool = True) -> tuple:
