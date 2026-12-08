@@ -73,9 +73,10 @@ MODULES = (
     "ui_lfo", "ui_tempo", "ui_media", "ui_diagram", "ui_desk", "ui_pad_lab", "ui_pad_nvg", "ui_pad_views", "ui_pad", "hands.panel", "ui_players", "ui_surface", "ui_displays", "ui_playlist", "dkit.tokens", "dkit.ease", "dkit.icons", "dkit.rect", "dkit.flex", "dkit.tree", "dkit.box", "dkit.draw", "dkit.uictx", "dkit.wheel", "dkit.comp_button", "dkit.interact", "dkit.menu", "dkit.combobox_tokens", "dkit.combobox_items", "dkit.combobox_select", "dkit.combobox_measure", "dkit.layer", "dkit.comp_combobox", "dkit.comp_command", "dkit.comp_context_menu", "dkit", "ui_kit", "ui_menu", "ui_dial", "ui_fields", "ui_shape", "ui_instances", "ui_pane", "ui_switcher", "ui_strip", "ui_effect_picker", "ui_kinect", "ui_graph", "ui_seq", "ui_knobs", "ui_knob_lab", "ui",
 )
 # (`masks` sits after `glsl`, whose QUAD_VS it binds, and before
-# `render`, which binds its MaskPasses. `segment` and `bodytrack` are left out —
-# cold, as `app` is: a worker module whose threads outlive any reload, so a
-# re-executed copy would be a second module beside the live workers.)
+# `render`, which binds its MaskPasses. `segment`, `bodytrack` and
+# `media.record` are left out — cold, as `app` is: a worker module whose
+# threads outlive any reload, so a re-executed copy would be a second module
+# beside the live workers.)
 
 
 def _enums(mod) -> dict[str, type[Enum]]:

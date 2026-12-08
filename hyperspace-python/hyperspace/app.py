@@ -123,11 +123,12 @@ from .library import NO_LIBRARY, Library
 from .library import home as library_home
 from .media import pool as media_pool
 from .media import proxy as media_proxy
-from .media import publish
+from .media import publish, record
 from .media.channels import Channels, MediaState
 from .media.folder import MediaFolder
 from .media.panel import GRAPH as PANEL_GRAPH
 from .media.panel import PanelSource
+from .media.record import Recorder, record_folder
 from .midiports import port_names
 from .multitouch import install as install_multitouch
 from .outputs import (
@@ -1100,7 +1101,8 @@ def _surfaced(ho: Handoff | None, display: str, surfaces) -> Handoff | None:
 
 
 def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, flush=None,
-                 preview=None, monitor=None, fade=None, panel_deck=None, surfaces=None) -> None:
+                 preview=None, monitor=None, fade=None, panel_deck=None, surfaces=None,
+                 recorder=None) -> None:
     """One render frame onto every output; the picture depends on no display:
 
     1. the root's context current; the stranded-target check; the handover,
@@ -1151,7 +1153,11 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
 
     `surfaces` (a `surfacelist.SurfaceList`): each window is presented through the surface
     of the display it is on (`Handoff.surface`, step 6), after the publishers took the
-    picture, so what is published is never one projector's calibration."""
+    picture, so what is published is never one projector's calibration.
+
+    `recorder` (a `media.record.Recorder`): its start or stop asked since the last frame
+    is carried out at step 1; while it records it rides on output 1's view as one more
+    publisher, through output 1's tap, else its own, so the file is what output 1 shows."""
     first = slots[0]
     # overlay mode's cut-through is the floating window's, output 1's
     renderer.cut_through = bool(getattr(first.switches, "cut_through", True))
@@ -1160,6 +1166,8 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     for sl in slots:
         if sl.ndi_asked is not None:
             publish.take_ask(sl, ctx, Offscreen)
+    if recorder is not None:
+        recorder.take(ctx)
     # the frame target, bound explicitly every frame: the renderer draws into
     # whatever is bound, and a frame that once left another offscreen
     # framebuffer bound froze the picture with no error.
@@ -1199,6 +1207,8 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     if (shown_to_panel and not own) or watched:
         pv = monitor if watched else preview
         pubs, tap = [*pubs, pv], tap if tap is not None else pv.tap
+    if recorder is not None and recorder.on:
+        pubs, tap = [*pubs, recorder], tap if tap is not None else recorder.tap
     try:
         target = root.frame.fit((fbw, fbh))
         target.use()
@@ -1743,6 +1753,7 @@ class Host:
     learn: object | None = None       # learn.Learn: what MIDI and the hands complete
     media: MediaIO | None = None      # the media folder and channels
     render_watch: RenderWatch | None = None   # the render window's health (watchdog.py)
+    recorder: Recorder | None = None  # output 1 to a file (media/record.py): fed the sound
     undo: object | None = None        # undo.Undo of the panel's deck
     # every undo stack, each ticked once a frame: each deck's and
     # the meta controller's. Empty (a host from a test): `undo` alone
@@ -2117,6 +2128,8 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         audio = h.audio
         audio.step(dt)
         audio.publish(sources)      # every analyzer's lanes and their names, like every source
+        if h.recorder is not None:
+            h.recorder.hear(audio)  # this frame's samples of the recording's sound
         if devs is not None:
             # the devices' feeds: the hands feed `hand` (and complete a
             # hand Learn), the bridge feeds `ext` (its out half is a sink,
@@ -2453,6 +2466,10 @@ def main(argv: list[str] | None = None) -> None:
     made = DeckHooksMade()          # what each hook below returned, filled by Deck.build
     mix = Mix()               # output.xfade and its seconds
     canvas = CanvasState()          # output.canvas.*: the picture behind GRAPH's nodes
+    # record.on and the OUTPUT page's Record: output 1 to a file (media/record.py)
+    recorder = Recorder(ctx, record_folder(cfg, home), None if args.laptop else home,
+                        make_tap=Offscreen, say=library.say)
+    recorder.notes = cfg.setdefault("notes", [])
     rendering = [renderer]    # the renderers whose segment workers an exit closes
 
     def hands_setup(reg: Registry):
@@ -2466,6 +2483,7 @@ def main(argv: list[str] | None = None) -> None:
         output = _make_output(render_win, reg, cfg)
         register_xfade(reg, mix)               # the deck fade: meta controls
         register_canvas(reg, canvas)
+        record.register(reg, recorder)
         slots[0].output = output
         for sl in slots[1:]:                   # no params: the config says
             if sl.opened:
@@ -2522,6 +2540,7 @@ def main(argv: list[str] | None = None) -> None:
                                      surfaces=surface_list)
         panel.preview = Preview(ctx)           # the picture behind the GRAPH page's nodes
         panel.canvas = canvas
+        panel.recorder = recorder
         panel.monitor = Preview(ctx)           # on the deck off air, what is on air's inset there
         panel.canvas_tap = CanvasTap(ui_gl)    # the GRAPH canvas as `panel:graph`
         return panel
@@ -2736,7 +2755,7 @@ def main(argv: list[str] | None = None) -> None:
         on_air = meta.on_air
         _draw_render(on_air.renderer, ctx, on_air.view, slots, root, render_watch,
                      preview=panel.preview, monitor=panel.monitor, fade=fade,
-                     panel_deck=meta.panel, surfaces=surface_list)
+                     panel_deck=meta.panel, surfaces=surface_list, recorder=recorder)
 
     titled = [None]                     # what the control window's title last said
 
@@ -2792,6 +2811,7 @@ def main(argv: list[str] | None = None) -> None:
 
     # both exits close the publishers, in the root's context
     publishers = _Closer(lambda: _close_each((lambda: _close_publishers(root_win, slots),
+                                              recorder.close,
                                               panel.preview.close, panel.monitor.close,
                                               fade.close)))
 
@@ -2820,7 +2840,7 @@ def main(argv: list[str] | None = None) -> None:
                                          save=save_windows, windows=all_windows()),
                 quit=lambda: glfw.set_window_should_close(ctrl_win, True),
                 devices=device_reg, dream_io=dream_io, learn=deck.learn, render_watch=render_watch,
-                undo=deck.undo, media=media,
+                undo=deck.undo, media=media, recorder=recorder,
                 outputs=_outputs_now(slots), deck=deck,
                 off_air=meta.parked, stacks=(*meta.stacks, meta.device_undo), on_air_pointer=meta.on_air_pointer,
                 panel_pointer=meta.panel_pointer, keys_pointer=meta.pointer(KEYS), meta=meta,
