@@ -21,8 +21,11 @@ this one read the same rows, so an edit on either is on both next frame.
   ``device:<role>/global``, `device_nodes`); a role this environment lists no
   device for, a grey placeholder of that id (its cables waiting);
   ``source`` — the
-  keys, which are no device; ``analyzer`` — one port per band lane, drawn under
+  keys, which are no device; an analyzer device — one port per band lane, drawn under
   its interface's node (``audio-in``, `VCluster`) while that is unfolded;
+- ``analyzer`` — each analyzer node of the loadable patch (``analyzer:<id>``,
+  `analyzer_vnode`), one outlet per band lane (``lane@<id>:<i>``), grey while it
+  hears nothing; built before the devices, so a lane it shadows is its port;
 - ``lfo`` — each LFO (``lfo.<n>``), its knobs (`lfo.<n>.*`) as input
   ports and its lane as the output; ``env`` — each envelope
   (``env.<n>``), the same way; ``seq`` — the step sequencer (one node,
@@ -164,7 +167,7 @@ IMAGE, GEOMETRY, MASK = rgraph.IMAGE, rgraph.GEOMETRY, rgraph.MASK
 FIELD = rgraph.FIELD
 TYPES = (VALUE, TRIGGER, IMAGE, GEOMETRY, MASK, FIELD)
 
-KINDS = ("device", "source", "lfo", "env", "seq", "modifier", "macro", "group",
+KINDS = ("device", "source", "analyzer", "lfo", "env", "seq", "modifier", "macro", "group",
          "render", "output", "channel")
 # the kinds a wired frame's node is drawn as (its render-side ones)
 FRAME_VKINDS = ("render", "output", "channel")
@@ -723,6 +726,138 @@ def device_nodes(d, table=None) -> list[tuple[VNode, list]]:
 
 def _port_type(kind: str) -> str:
     return TRIGGER if kind == TRIGGER else VALUE
+
+
+# ---------------------------------------------------------------- analyzer nodes
+#
+# An analyzer node of the loadable patch (`graph.AnalyzerAt`) is an ordinary
+# node of it: ``analyzer:<id>`` (`patches.analyzer_canvas`), one outlet per
+# band lane (``lane@<id>:<i>``), its position in the patch's layout map, gone
+# with Delete like any node. Its deck runs it (`deck.AnalyzerNodes`); the
+# page reads the running `audio.Listener` for its bands and whether it hears.
+
+ANALYZER = rgraph.ANALYZER_KIND
+ANALYZER_ADDED = "{label} added on {source}: cable a band out to a param"
+ANALYZER_DELETED = "{label} deleted: the routes on its lanes rest"
+NO_ANALYZER = "no analyzer {ident!r} in this patch"
+
+
+def analyzer_node_id(ident: str) -> str:
+    """Analyzer node `ident`'s canvas id (``analyzer:bass``)."""
+    return patches.analyzer_canvas(ident)
+
+
+def analyzer_ident(nid: str) -> str | None:
+    """The analyzer id canvas id `nid` names (``analyzer:bass`` → ``bass``), or None."""
+    head, colon, ident = (nid or "").partition(":")
+    return ident if colon and head == ANALYZER and ident else None
+
+
+def taps_words(source: str, taps: Iterable) -> str:
+    """``in:13, in:14 ×0.5``: taps on `source`."""
+    return ", ".join(f"{source}:{c}" + ("" if g == 1.0 else f" ×{g:g}") for c, g in taps)
+
+
+def analyzer_status(a, lst) -> str:
+    """What analyzer node `a` (`graph.AnalyzerAt`) is doing, with `lst` its
+    running analysis (None: no engine runs it), for its hover."""
+    said = f"analyzer · {taps_words(a.source, a.taps)}"
+    if lst is None:
+        return f"{said} · not running"
+    if not lst.live:
+        return f"{said} · waiting for {a.source}: its lanes rest"
+    return f"{said} · {_count(lst.chain.n, 'band')}"
+
+
+def analyzer_vnode(a, lst) -> VNode:
+    """Analyzer node `a`'s canvas node: titled by its name (else its id), grey
+    while it hears nothing (no engine, or its source is not here), its `ref` the
+    entry."""
+    return VNode(analyzer_node_id(a.id), ANALYZER, a.name or a.id,
+                 grey=lst is None or not lst.live, status=analyzer_status(a, lst), ref=a)
+
+
+def analyzer_bands(a, lst, router: Router | None = None) -> list[str]:
+    """Analyzer node `a`'s band names, its ports in order: its analysis's,
+    else what its deck last published for ``lane@<id>``; none known, none."""
+    if lst is not None:
+        return list(lst.chain.band_names)
+    labels = getattr(router, "labels", {}) if router is not None else {}
+    try:
+        return list(labels.get(f"lane@{a.id}") or ())
+    except Exception:  # noqa: BLE001 — a reading never takes the page down
+        return []
+
+
+def analyzers_key(analyzers: Mapping[str, Any] | None) -> tuple:
+    """What the analyzer nodes' canvas nodes are made of beside the section,
+    cheaply compared each frame: whether each hears, and its bands."""
+    return tuple((ident, lst.live, tuple(lst.chain.band_names))
+                 for ident, lst in (analyzers or {}).items())
+
+
+def free_analyzer_id(spec, base: str = rgraph.ANALYZER_KIND) -> str:
+    """The id a new analyzer node takes: `base` while the patch holds none of it,
+    else the lowest free ``<base><k>`` from 2 (`patches.spawn`'s rule: ``analyzer``,
+    ``analyzer2`` …)."""
+    held = {a.id for a in getattr(spec, "analyzers", ())} if spec is not None else set()
+    new, k = base, 2
+    while new in held:
+        new, k = f"{base}{k}", k + 1
+    return new
+
+
+def _analyzer_entry(doc: dict, ident: str) -> dict | None:
+    return next((e for e in doc.get("nodes", [])
+                 if e.get("kind") == ANALYZER and e.get("id") == ident), None)
+
+
+def analyzer_add(edit: Edit, source: str = rgraph.ANALYZER_DEFAULT_SOURCE,
+                 taps=((1, 1.0),), name: str = "") -> str | None:
+    """A new analyzer node in the patch, one undo step: the next free id
+    (`free_analyzer_id`) on `source` through `taps`. `edit.added` is its canvas
+    id. The refusal, or None."""
+    ident = free_analyzer_id(_spec(edit))
+    doc = _doc(edit)
+    doc["nodes"].append(rgraph.AnalyzerAt(ident, source, tuple(tuple(t) for t in taps),
+                                          name).to_json())
+    edit.added = analyzer_node_id(ident)
+    return _land(edit, doc, f"add analyzer {ident}",
+                 ANALYZER_ADDED.format(label=name or ident, source=source))
+
+
+def analyzer_set(edit: Edit, ident: str, **fields) -> str | None:
+    """Analyzer node `ident`'s `source`, `taps` (``[[channel, gain], …]``) or
+    `name` set, one undo step. The refusal, or None."""
+    doc = _doc(edit)
+    e = _analyzer_entry(doc, ident)
+    if e is None:
+        return NO_ANALYZER.format(ident=ident)
+    for k, v in fields.items():
+        if k == "taps":
+            e[k] = [[int(c), float(g)] for c, g in v]
+        elif k == "name" and not v:
+            e.pop("name", None)
+        elif k in ("source", "name"):
+            e[k] = v
+        else:
+            return f"an analyzer has no setting {k!r}"
+    what = ", ".join(sorted(fields))
+    return _land(edit, doc, f"analyzer {ident} {what}", f"{e.get('name') or ident}: {what} set")
+
+
+def analyzer_drop(edit: Edit, ident: str) -> str | None:
+    """Analyzer node `ident` deleted, one undo step: its entry goes, and with it
+    (its deck settling the section) its analysis and its params. The routes on
+    its lanes stay in the patch: they rest while nothing this deck reads
+    publishes ``lane@<id>``. The refusal, or None."""
+    doc = _doc(edit)
+    e = _analyzer_entry(doc, ident)
+    if e is None:
+        return NO_ANALYZER.format(ident=ident)
+    doc["nodes"].remove(e)
+    return _land(edit, doc, f"delete analyzer {ident}",
+                 ANALYZER_DELETED.format(label=e.get("name") or ident))
 
 
 # ---------------------------------------------------------------- the wired frame
@@ -1432,7 +1567,8 @@ def frame_of(spec, render_graph=None):
 
 def build(table: Bindings, reg: Registry, router: Router | None = None, devices=None,
           render_graph: rgraph.Graph | None = None, spec=None, *, slots=(), bus_cuts=None,
-          groups=None, open_clusters: Iterable[str] = ()) -> View:
+          groups=None, open_clusters: Iterable[str] = (),
+          analyzers: Mapping[str, Any] | None = None) -> View:
     """The view of `table`, `reg`, `router`, the device registry `devices`
     and the render graph `render_graph` (the renderer's last), with the
     loadable patch's graph `spec` kept on the view. `slots` the meta
@@ -1442,7 +1578,9 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     it was built with; `groups` the loadable patch's groups
     (`loadable.GROUPS_KEY` entries: `View.groups`); `open_clusters` the
     interface nodes (``device:<role>``) whose analyzers are drawn
-    (`attach_clusters`)."""
+    (`attach_clusters`); `analyzers` the deck's running analyzer nodes by id
+    (`deck.AnalyzerNodes.held`: each node's `audio.Listener`), whose bands are
+    its node's ports."""
     view = View(spec=spec)
     if bus_cuts is None:
         bus_cuts = getattr(render_graph, "bus_cuts", None)
@@ -1498,6 +1636,15 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                               bipolar=bipolar, layer=layer))
         lpins[k] = pin
         return pin
+
+    # the loadable patch's analyzer nodes, before the devices: a lane this
+    # deck's node shadows (`lane@<id>`, the router reads the deck's first) is
+    # the node's port, never an analyzer device's of the same id
+    for a in (getattr(spec, "analyzers", ()) if spec is not None else ()):
+        lst = (analyzers or {}).get(a.id)
+        n = add_node(analyzer_vnode(a, lst))
+        for i, name in enumerate(analyzer_bands(a, lst, router)):
+            add_source(n, f"lane@{a.id}:{i}", name)
 
     listed = list(devices or ())
     kinects = [d for d in listed if getattr(d, "kind", "") == "kinect"]
@@ -1559,6 +1706,9 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             owner = nodes.get(SEQ)
         elif base == modmod.SCHEME:
             owner = nodes.get(modmod.id_of(addr) or "")
+        elif base == "lane" and at and role:
+            # this patch's analyzer node of that id (a band past its count rests there)
+            owner = nodes.get(analyzer_node_id(role))
         if owner is None and at and role:
             # whoever publishes the address (a player's name, which a
             # role may be spelled as), else the role it names
@@ -2785,7 +2935,7 @@ def _patch_only(view: View) -> frozenset[str]:
             if x in have and x not in shown:
                 shown.add(x)
                 todo.append(x)
-    shown |= {nid for nid, n in have.items() if n.kind in ("output", "channel")}
+    shown |= {nid for nid, n in have.items() if n.kind in ("output", "channel", ANALYZER)}
     # a Kinect's point cloud is no lane, so its node has no cable to the loadable patch, and
     # its control panel is that node's side pane: it is drawn, as an output is; so is an
     # analyzer's, whose node is the one way to open it, wired or not, and an interface's
@@ -2809,13 +2959,13 @@ def outside(n: VNode) -> bool:
 
 def home(n: VNode) -> str:
     """Which layout map holds node `n`'s position: the loadable patch's for what
-    a loadable patch holds (modifiers, macros, the render nodes, a performance
-    group's node, the LFOs,
+    a loadable patch holds (modifiers, macros, the render nodes, its analyzer
+    nodes, a performance group's node, the LFOs,
     the envelopes and the sequencer: a bank's membership is loadable patch
     content), the show's for the meta controller (devices — a layered desk's every
-    node, a placeholder — sources, the analyzer, the outputs, a meta controller
+    node, a placeholder, an analyzer device — sources, the outputs, a meta controller
     group's node)."""
-    if n.kind in ("modifier", "macro", "render", "channel", *BANK_SCHEMES, SEQ):
+    if n.kind in ("modifier", "macro", "render", "channel", ANALYZER, *BANK_SCHEMES, SEQ):
         return PATCH_SECTION
     if n.kind == "group":
         group = n.id.partition(":")[2]
@@ -2906,6 +3056,13 @@ def summary(n: VNode) -> list[str]:
     lines: list[str]
     if n.kind == "device" and getattr(n.ref, "kind", "") == "audio-in":
         lines = _interface_lines(n)
+    elif n.kind == ANALYZER:
+        a = n.ref
+        lines = [f"{_count(len(n.ports), 'band')} · {patched} patched",
+                 _loudest(p for p in outs if p.patched),
+                 taps_words(a.source, a.taps) if a is not None else ""]
+        if n.grey:
+            lines.append(n.status.rpartition(" · ")[2])
     elif n.kind in ("device", "source"):
         # "band" here is the plain audio word for one of an analyzer's
         # parts, not the fixture's name

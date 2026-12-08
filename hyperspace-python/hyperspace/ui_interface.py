@@ -1,23 +1,26 @@
 """An audio interface's body in GRAPH's side pane (its node selected): its
-channels, whether it is there, and the analyzers listening to it as rows, each
-with its name, the channels it taps, its band preset and a delete, and an
-add-analyzer action.
+channels, whether it is there, the analyzer devices listening to it as rows, each
+with its name, the channels it taps, its band preset and a delete, and an add that
+makes an analyzer node of the loaded patch on this interface.
 
-An analyzer is an entry of the shared device list (`interface_map`), so every
-edit here is `DeviceList.update` or `adopt` and then `DeviceRegistry.relist`: the
+An analyzer device is an entry of the shared device list (`interface_map`), so
+every edit of a row is `DeviceList.update` and then `DeviceRegistry.relist`: the
 device reopens, the engine's `Listener` keeps its layout and knobs, and the
 other Mac follows. A delete is GRAPH's own removal question
 (`ui_graph.remove_devices`). The name, the taps and the source are the entry's
 and outlast a relaunch; which band preset an analyzer is on is the panel's
-`Control`'s, for the run only.
+`Control`'s, for the run only. No new analyzer device is made here: **add** makes
+an analyzer node of the patch (`ui_analyzer_node.add`) listening to this
+interface's bus on its first channel no node of the patch taps, selected, its
+pane where it is set.
 
 The functions that edit take the panel and say what they refused in words;
-`body` draws. `name_field` is the one name field: an analyzer whose source is not an
-interface (``audio``, ``mic``) has it on its own pane (`ui_analyzers.body`). A row
-scrolled out of the pane is a gap of its last height, so a long list costs what it shows. Control ids (the text after ``##``): ``interface.<role>.name``,
-``interface.<role>.ch.<n>``, ``interface.<role>.preset``,
-``interface.<role>.remove``, and on the interface's own role
-``interface.<role>.add`` and ``interface.<role>.newpreset``.
+`body` draws. `name_field` is the one name field of an analyzer device: one whose
+source is not an interface (``audio``, ``mic``) has it on its own pane
+(`ui_analyzers.body`). A row scrolled out of the pane is a gap of its last height,
+so a long list costs what it shows. Control ids (the text after ``##``):
+``interface.<role>.name``, ``interface.<role>.ch.<n>``, ``interface.<role>.preset``,
+``interface.<role>.remove``, and on the interface's own role ``interface.<role>.add``.
 """
 
 from __future__ import annotations
@@ -29,10 +32,10 @@ from . import interface_map, ui, ui_analyzers
 NO_LIST = "no device list on this Mac: analyzers can't be edited here"
 NO_CHANNELS = "its channels are listed once the interface is connected"
 NO_ANALYZERS = "no analyzer listens to this interface yet"
-NEW_PRESET = "new patch"
-ADD = "add"
-ADD_TIP = ("Add an analyzer on this interface: its channel and its band patch, set here "
-           "and changed any time. It is listed with the interface on every Mac.")
+ADD = "add to patch"
+ADD_TIP = ("Add an analyzer node to the loaded patch, listening to this interface: its "
+           "channels, name and band patch are set on its own pane. It is the patch's, saved "
+           "with it.")
 NAME_HINT = "name"
 NAME_TIP = "What this analyzer is called, on the canvas and in the route picker. Enter keeps it."
 REMOVE = "×"
@@ -44,16 +47,15 @@ CUT = "the name was cut to {n} characters"
 DROPPED = "{name} was not opened on {role}"
 NOT_RUNNING = "{role} is not running"
 PRESET_TIP = "Its band patch: opens on this analyzer. Which patch it is on is kept for this run."
-NEW_PRESET_TIP = "The band patch a new analyzer opens on; none leaves the default bands."
 SHARED = "shares channels with {others}"
 
 
 def state(panel) -> dict:
-    """The pane's own state: each analyzer's name as typed and not yet kept, the band
-    patch a new analyzer opens on, per interface, the last refusal's words, and each row's
-    last drawn height (`heights`) at the width it was drawn (`width`)."""
+    """The pane's own state: each analyzer's name as typed and not yet kept, the last
+    refusal's words, and each row's last drawn height (`heights`) at the width it was
+    drawn (`width`)."""
     return panel.__dict__.setdefault(
-        "_interface_state", {"draft": {}, "preset": {}, "said": "", "heights": {}, "width": 0.0})
+        "_interface_state", {"draft": {}, "said": "", "heights": {}, "width": 0.0})
 
 
 def is_interface_node(n) -> bool:
@@ -139,12 +141,6 @@ def toggled(have, channel: int) -> list[int]:
     return out
 
 
-def first_free_channel(rows: list[interface_map.Row], n_channels: int) -> int:
-    """The lowest channel of 1..`n_channels` no analyzer taps, else 1."""
-    taken = {c for r in rows for c in r.channels}
-    return next((c for c in range(1, n_channels + 1) if c not in taken), 1)
-
-
 def land_preset(panel, role: str, name: str) -> bool:
     """Open band preset `name` on analyzer `role` (`Control.load_preset`). False, said, when
     there is no control, the analyzer is not running, or the preset would not open."""
@@ -162,31 +158,26 @@ def land_preset(panel, role: str, name: str) -> bool:
     return True
 
 
-def add_analyzer(panel, device, preset: str | None = None) -> str | None:
-    """List a new analyzer on interface `device`: the next free role
-    (`interface_map.next_role`), an entry on its first untapped channel
-    (`interface_map.analyzer_entry`) adopted into the shared list, the registry relisted
-    (which opens it and lists its `Listener`), and band preset `preset` landed on it. What
-    an earlier analyzer of that role was on is forgotten (`Control.forget`), so it starts
-    on no patch. The new role, or None with the words said."""
-    store = store_of(panel)
-    if store is None:
-        _said(panel, NO_LIST)
-        return None
-    taken = [*store.raw]
-    mine = interface_map.rows(taken, device.role)
-    role = interface_map.next_role(taken, device.role)
-    entry = interface_map.analyzer_entry(device.role, role, "",
-                                         (first_free_channel(mine, device.channels),))
-    role = store.adopt(entry)
-    control = getattr(panel, "control", None)
-    if control is not None and hasattr(control, "forget"):
-        control.forget(role)
-    _relist(panel)
-    _said(panel, "")
-    if preset:
-        land_preset(panel, role, preset)
-    return role
+def node_channel(spec, source: str, n_channels: int) -> int:
+    """The lowest channel of 1..`n_channels` no analyzer node of the patch (`spec`)
+    on `source` taps, else 1."""
+    taken = {c for a in (getattr(spec, "analyzers", ()) if spec is not None else ())
+             if a.source == source for c, _ in a.taps}
+    return next((c for c in range(1, n_channels + 1) if c not in taken), 1)
+
+
+def add_node(panel, device) -> str | None:
+    """An analyzer node of the loaded patch on interface `device` (its bus, by its
+    role) through its first channel no node of the patch taps
+    (`ui_analyzer_node.add`), selected. Its canvas id, or None (refused, said on
+    the canvas)."""
+    from . import ui_analyzer_node
+    gs = getattr(getattr(getattr(panel, "library", None), "loaded_patch", None), "graph", None)
+    ch = node_channel(getattr(gs, "spec", None), device.role, max(int(device.channels), 1))
+    nid = ui_analyzer_node.add(panel, None, source=device.role, taps=((ch, 1.0),))
+    if nid is not None and hasattr(panel, "select_graph_node"):
+        panel.select_graph_node(nid)
+    return nid
 
 
 def remove_analyzer(panel, role: str) -> None:
@@ -320,21 +311,8 @@ def _rows(panel, rows: list[interface_map.Row], n: int) -> None:
 
 
 def _add_row(panel, device) -> None:
-    st = state(panel)
-    control = getattr(panel, "control", None)
-    can_preset = control is not None and hasattr(control, "load_preset")
-    chosen = st["preset"].get(device.role)
-    if can_preset:
-        room = -(ui.chip_w(ADD) + imgui.get_style().item_spacing.x)
-        pick = ui_analyzers.preset_picker(panel, f"interface.{device.role}.newpreset", room,
-                                          chosen or NEW_PRESET, chosen)
-        if imgui.is_item_hovered():
-            ui.tooltip(NEW_PRESET_TIP)
-        if pick is not None:
-            st["preset"][device.role] = pick
-        imgui.same_line()
     if ui.chip(f"{ADD}##interface.{device.role}.add"):
-        add_analyzer(panel, device, st["preset"].get(device.role))
+        add_node(panel, device)
     if imgui.is_item_hovered():
         ui.tooltip(ADD_TIP)
 
@@ -358,9 +336,8 @@ def body(panel, device) -> None:
         imgui.text_disabled(NO_ANALYZERS)
     imgui.begin_disabled(not editable)
     _rows(panel, rows, n)
-    if editable:
-        _add_row(panel, device)
     imgui.end_disabled()
+    _add_row(panel, device)
     if not editable:
         imgui.push_text_wrap_pos(0.0)
         imgui.text_colored(ui.WARN, NO_LIST)
