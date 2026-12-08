@@ -9258,6 +9258,16 @@ Headless: `tests/graph/test_analyzer_node.py` (the entry read and written, refus
 
 **1010. The library as it was.** (Mac, the rig's show) Run through the library's loadables on both decks with music playing. *Pass:* every one loads with no new note and moves as it did before this build. *Fail:* a new note on a load, or a look that no longer reacts.
 
+### §4.5 GRAPH and the panes (rows 1246–1247)
+
+Headless: `tests/graph/test_analyzer_node_canvas.py` (on a real deck: the next free id, a band out per lane, a cable to a param a route, an edit in place, a delete as one undo step with its routes resting, a node over a device of its id, a five-node stems patch spawned), `tests/panel/test_analyzer_node_pane.py` (the add menu, the pane's source combo, channel chips and name, a source not on this Mac, + / −, the node menu's delete with no question, the scale menu, the interface's add, a stems patch saved and spawned from spawn ▸), `tests/panel/test_pane_fit.py::test_an_analyzer_nodes_pane_stays_inside_the_pane_at_every_layout`. Live: `tests/audio/test_live_analyzer_node_pane.py` (BlackHole 16ch channels 13–16, the node made through the pane).
+
+**1014. An analyzer made on GRAPH.** (Mac, an input playing music on two channels) Right-click the canvas ▸ **analyzer**; in its pane pick the input as source, its two channels as chips and drop channel 1; name it; cable a band out to a shape param; save the patch and load it again. *Pass:* the node is green with six band outs, the param moves with the music, the name is on the node, and after the reload the node, its source, taps and name come back. *Fail:* the node grey with its source playing, a chip that does not stick, or the node gone after a reload.
+
+**1015. A patch from the other Mac.** (both Macs, the Drive library) On one Mac make 1014's node on an input the other Mac does not have (a name only it has), save, and load the patch on the other Mac. *Pass:* the node is grey, its pane's source reads "<name> — not on this Mac" and "it rests", its routes do nothing, and nothing else of the patch changes; the first Mac's patch is untouched until saved there. *Fail:* the node listening to some other input, or the load refused.
+
+**1016. Delete, and the old analyzers left alone.** (Mac, the rig's show with its analyzer devices) Select 1014's node and press Delete, then ⌘Z, then Delete again. *Pass:* no sheet asks anything; ⌘Z brings it back with its tuning; after the second delete its routes rest, the head's "devices missing" names its id, and every analyzer device, its interface's rows and the interface's × (which still asks) are as before. The interface's **add to patch** makes a node of the patch, never a row of the device list. *Fail:* a question about every patch, an analyzer device changed, or a new device-list entry.
+
 ## FT. The Kinect (row 1130, 2026-11-24)
 
 Headless: `tests/test_kinect.py` (depth to points, the device over a stand-in sensor).

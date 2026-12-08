@@ -44,9 +44,10 @@ a lane at the asymptote on the param's end stop), a fraction of the
 throw for `position`; `rest` (push rows only) is the source reading that
 pushes nothing — normally the source's own, what its adapter publishes
 in `Router.rests`, shown dimmed; dragging it makes the row's own number,
-"auto" gives it back; scale names the meta controller's attenuator — a **shared meta**
-param (an analyzer's drive, `band.<id>.gain`) — or none, never a performance
-param: a macro scales a route as its depth
+"auto" gives it back; scale names an attenuator — a **shared meta**
+param (an analyzer device's drive, `band.<id>.gain`) or the drive of an
+analyzer node of this deck's patch (`node_drive`) — or none, never any other
+performance param: a macro scales a route as its depth
 subscriber, shown read-only as a "× macro.N" chip. No
 route lands on a meta param (`route_target`: tuning
 happens before the show), so the combo does not offer one and the param's
@@ -145,7 +146,14 @@ from .modifiers import KINDS as MOD_KINDS
 from .modifiers import PARAMS as MOD_PARAMS
 from .modifiers import Modifier, smooth_motion
 from .motion import Motion
-from .params import Kind, Param, is_per_deck_meta_id, part_of
+from .params import (
+    ANALYZER_NODE_GROUP,
+    Kind,
+    Param,
+    analyzer_id_of,
+    is_per_deck_meta_id,
+    part_of,
+)
 from .routing import (
     OP_WORDS,
     QUALIFIER,
@@ -1144,12 +1152,19 @@ def _scales(panel, target: str | None = None) -> list[Param]:
     (an analyzer's drive, `band.<id>.gain`, on the rate routes) — a
     macro scales a route as a depth subscriber, shown on the
     row as a chip, and a patch param is no attenuator a loadable patch could
-    carry — less the row's own target: a row scaled by what it pushes
-    strobes (the push grows the scale grows the push, then clamps and lets
-    go, every frame)."""
+    carry — and the drive of each analyzer node of this deck's patch
+    (``band.<id>.gain``, `params.is_scale_id`), less the row's own target: a
+    row scaled by what it pushes strobes (the push grows the scale grows the
+    push, then clamps and lets go, every frame)."""
     reg = panel.reg
-    return [q for q in reg if q.kind is Kind.CONTINUOUS and not q.alias
-            and part_of(q) == "shared_meta" and q.id != target]
+    return [q for q in reg if q.kind is Kind.CONTINUOUS and not q.alias and q.id != target
+            and (part_of(q) == "shared_meta" or node_drive(q))]
+
+
+def node_drive(p: Param) -> bool:
+    """Is `p` an analyzer node's drive (``band.<id>.gain`` of the patch's group)?"""
+    ident = analyzer_id_of(p.id)
+    return p.group == ANALYZER_NODE_GROUP and ident is not None and p.id == f"band.{ident}.gain"
 
 
 def _depth_chips(router: Router, b: Binding) -> list[str]:

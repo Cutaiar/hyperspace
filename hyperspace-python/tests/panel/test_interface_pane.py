@@ -1,6 +1,7 @@
-"""An interface's pane on GRAPH: its channels, its analyzers as rows (name, channels, band
-patch, delete) and adding one. Every edit is the shared device list's own call, so it
-outlasts a relaunch and reaches the other Mac."""
+"""An interface's pane on GRAPH: its channels, its analyzer devices as rows (name,
+channels, band patch, delete), each edit the shared device list's own call, so it
+outlasts a relaunch and reaches the other Mac; and its add, which makes an analyzer
+node of the loaded patch on the interface, never a device."""
 
 from __future__ import annotations
 
@@ -121,25 +122,6 @@ def test_a_toggle_picks_a_channel_or_drops_it():
     assert ui_interface.toggled([2], 2) == []
 
 
-def test_an_add_adopts_the_next_free_role_on_the_first_untapped_channel_then_lands_the_patch():
-    panel, store = fake()
-    device = SimpleNamespace(role="scarlett", channels=4)
-    assert ui_interface.add_analyzer(panel, device, "Balanced") == "scarlett-3"
-    (kind, entry), = store.calls
-    assert kind == "adopt"
-    assert entry == interface_map.analyzer_entry("scarlett", "scarlett-3", "", (3,))
-    assert panel.devices.relists == 1
-    assert panel.control.loaded == [("Balanced", "scarlett-3")]
-    assert panel.control.forgotten == ["scarlett-3"], "a new analyzer starts on no patch"
-
-
-def test_an_add_takes_channel_one_when_every_channel_is_tapped_and_lands_no_patch_unasked():
-    panel, store = fake()
-    device = SimpleNamespace(role="scarlett", channels=2)
-    ui_interface.add_analyzer(panel, device)
-    assert store.calls[0][1]["taps"] == [[1, 1.0]] and panel.control.loaded == []
-
-
 def test_a_name_that_is_cut_says_so_and_is_still_kept():
     panel, _ = fake()
     assert ui_interface.rename(panel, "scarlett-1", "x" * 90) is None
@@ -150,9 +132,8 @@ def test_a_name_that_is_cut_says_so_and_is_still_kept():
 
 def test_a_preset_that_does_not_open_is_said():
     panel, _ = fake(ok=False)
-    device = SimpleNamespace(role="scarlett", channels=4)
-    ui_interface.add_analyzer(panel, device, "Balanced")
-    assert "Balanced was not opened on scarlett-3" in ui_interface.state(panel)["said"]
+    assert ui_interface.land_preset(panel, "scarlett-1", "Balanced") is False
+    assert "Balanced was not opened on scarlett-1" in ui_interface.state(panel)["said"]
 
 
 def test_a_preset_on_an_analyzer_that_is_not_running_is_said_and_not_opened():
@@ -165,8 +146,6 @@ def test_a_preset_on_an_analyzer_that_is_not_running_is_said_and_not_opened():
 
 def test_with_no_device_list_nothing_is_edited_and_it_is_said():
     panel = SimpleNamespace(devices=SimpleNamespace(entries=KIT), control=Control())
-    device = SimpleNamespace(role="scarlett", channels=4)
-    assert ui_interface.add_analyzer(panel, device) is None
     assert ui_interface.rename(panel, "scarlett-1", "x") == ui_interface.NO_LIST
     assert ui_interface.retap(panel, "scarlett-1", [1], 4) == ui_interface.NO_LIST
 
@@ -258,17 +237,13 @@ def test_two_analyzers_on_one_channel_are_said_and_not_refused(rig):
     assert "shares channels with kick" in seen
 
 
-def test_add_lists_a_new_analyzer_on_the_next_free_role_with_its_patch(rig):
+def test_add_makes_an_analyzer_node_of_the_patch_on_this_interface_not_a_device(rig):
     d = rig.d
-    d.run(d.pick("interface.scarlett.newpreset", 1), d.wait(2))
-    chosen = ui_interface.state(rig.panel)["preset"]["scarlett"]
     d.run(d.click("interface.scarlett.add"), d.park(), d.wait(3))
-    assert _roles(rig) == ["scarlett", "scarlett-1", "scarlett-2", "vox", "scarlett-3"]
-    made = _entry(rig, "scarlett-3")
-    assert made["source"] == "scarlett" and made["taps"] == [[3, 1.0]]
-    assert rig.eng.analyzer("scarlett-3") is not None
-    assert rig.panel.control.current["scarlett-3"] == chosen
-    d.rect("interface.scarlett-3.name")
+    assert _roles(rig) == ["scarlett", "scarlett-1", "scarlett-2", "vox"]
+    (a,) = rig.panel.library.loaded_patch.graph.spec.analyzers
+    assert (a.id, a.source, a.taps) == ("analyzer", "scarlett", ((1, 1.0),))
+    assert rig.panel.graph_selected == "analyzer:analyzer"
 
 
 def test_a_row_changes_its_patch_from_its_combo(rig):
@@ -344,19 +319,6 @@ def test_a_remap_keeps_the_gains_set_by_hand(rig):
     assert _entry(rig, "scarlett-2")["taps"] == [[1, 1.0], [2, 1.0], [3, 1.0]]
 
 
-def test_an_analyzer_added_after_one_was_removed_starts_on_no_patch(rig):
-    d = rig.d
-    d.run(d.pick("interface.scarlett-2.preset", 0), d.wait(2))
-    assert "scarlett-2" in rig.panel.control.current
-    d.run(d.click("interface.scarlett-2.remove"), d.park(), d.wait(2))
-    ui_routing.settle_removal(rig.panel, True)
-    d.run(d.wait(3))
-    assert "scarlett-2" not in rig.panel.control.current
-    d.run(d.click("interface.scarlett.add"), d.park(), d.wait(3))
-    assert "scarlett-2" in _roles(rig) and "scarlett-2" not in rig.panel.control.current
-    assert "scarlett-2" not in rig.panel.control._landed
-
-
 def test_an_analyzer_of_no_interface_is_named_on_its_own_pane(rig):
     d = rig.d
     rig.panel.select_graph_node("device:vox")
@@ -367,11 +329,11 @@ def test_an_analyzer_of_no_interface_is_named_on_its_own_pane(rig):
     assert rig.eng.analyzer("vox").name == "room"
 
 
-def test_with_no_device_list_the_rows_and_the_add_are_disabled(rig, monkeypatch):
+def test_with_no_device_list_the_rows_are_disabled_and_the_patchs_add_is_not(rig, monkeypatch):
     d = rig.d
     rig.panel.devices.store = None
     made = []
-    for fn in ("rename", "retap", "add_analyzer"):
+    for fn in ("rename", "retap"):
         monkeypatch.setattr(ui_interface, fn, lambda *a, _f=fn, **k: made.append(_f))
     monkeypatch.setattr(rig.panel.control, "load_preset", lambda *a, **k: made.append("preset"))
     d.run(d.wait(2))
@@ -382,7 +344,7 @@ def test_with_no_device_list_the_rows_and_the_add_are_disabled(rig, monkeypatch)
           d.key(ui_interface.imgui.Key.enter), d.wait(2))
     d.run(d.pick("interface.scarlett-1.preset", 0), d.wait(2))
     assert made == [] and rig.store.raw == before
-    assert "interface.scarlett.add" not in d.rects
+    d.rect("interface.scarlett.add")
     assert ui_routing.removal_sheet(rig.panel) is None
 
 

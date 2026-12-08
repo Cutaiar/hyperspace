@@ -266,6 +266,7 @@ from . import (
     patches,
     pinch,
     ui,
+    ui_analyzer_node,
     ui_analyzers,
     ui_browse,
     ui_camera,
@@ -381,6 +382,8 @@ COLLAPSE_TIP = "Collapse this node: its title and a few lines, one wire per neig
 SHOW_ANALYZERS_TIP = ("Show the analyzers listening to this interface, a node each "
                       "(a lane with no cable yet is wired from its analyzer's node)")
 FOLD_ANALYZERS_TIP = "Fold the analyzers into this node: their cables leave it, one outlet a lane"
+ADD_ANALYZER_TIP = ("An analyzer of this patch: a node with a band out per lane, listening to "
+                    "AUDIO's pick until its pane points it at an input. Saved with the patch.")
 ALL_TIP = ("Expand every node (a row per port, every cable) — or collapse them all back "
            "to a handful of boxes and wires (C collapses them all, ⇧C expands them all)")
 COLLAPSED_ALL = "every node collapsed"
@@ -708,11 +711,14 @@ def view_of(panel) -> graphview.View | None:
     # the loadable patch's groups (made, opened, renamed: a new view)
     groups = getattr(getattr(getattr(panel, "library", None), "loaded_patch", None), "groups", None)
     unfolded = unfolded_clusters(st, devices)
-    k = (graphview.key(table, reg, router, devices, rgraph, spec), groups_key(groups), unfolded)
+    # the deck's analyzer nodes, running (`deck.AnalyzerNodes.held`)
+    held = getattr(getattr(gs, "analyzers", None), "held", None)
+    k = (graphview.key(table, reg, router, devices, rgraph, spec), groups_key(groups), unfolded,
+         graphview.analyzers_key(held))
     if st["view"] is None or st["key"] != k:
         st["view"] = graphview.build(table, reg, router, devices, rgraph, spec,
                                      slots=getattr(panel, "outputs", None) or (),
-                                     groups=groups, open_clusters=unfolded)
+                                     groups=groups, open_clusters=unfolded, analyzers=held)
         st["key"] = k
     else:
         graphview.refresh(st["view"], reg, router, lambda nid: collapsed(st, nid))
@@ -3284,7 +3290,7 @@ SHUT_GLYPH, OPEN_GLYPH = "\u25b8", "\u25be"      # …off the kit
 # a band's colour by what its node is. Red and orange are the error's and
 # the brand's, so no kind takes one
 CONTROL_HUE = (0.90, 0.72, 0.30)     # what a hand moves: a device, a source
-AUDIO_HUE = (0.36, 0.78, 0.46)       # an analyzer's device node
+AUDIO_HUE = (0.36, 0.78, 0.46)       # an analyzer: a patch's node, or a device's
 MOD_HUE = (0.62, 0.50, 0.92)         # what moves a param by itself
 MEDIA_HUE = (0.34, 0.62, 0.96)       # what brings a picture in
 WORLD_HUE = (0.28, 0.76, 0.80)       # what is drawn in the world, and what draws it
@@ -3292,7 +3298,7 @@ EFFECT_HUE = (0.84, 0.46, 0.80)      # what works on a picture
 OUTPUT_HUE = (0.56, 0.62, 0.74)
 PARAMS_HUE = (0.50, 0.50, 0.54)      # a node of loose params
 KIND_HUE: dict[str, tuple[float, float, float]] = {
-    "device": CONTROL_HUE, "source": CONTROL_HUE,
+    "device": CONTROL_HUE, "source": CONTROL_HUE, graphview.ANALYZER: AUDIO_HUE,
     "lfo": MOD_HUE, "env": MOD_HUE, "seq": MOD_HUE, "modifier": MOD_HUE, "macro": MOD_HUE,
     "channel": MEDIA_HUE, "output": OUTPUT_HUE, "group": PARAMS_HUE,
 }
@@ -5939,6 +5945,9 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     if ui_kinect.is_kinect_node(n):             # the Kinect's controls and telemetry
         ui_kinect.body(panel, n.ref)
         return
+    if ui_analyzer_node.is_node(n):             # the patch's analyzer: source, taps, its bands
+        ui_analyzer_node.body(panel, n)
+        return
     if ui_analyzers.is_analyzer_node(n):        # an analyzer device: meters, knobs, its strip
         ui_analyzers.body(panel, n.ref)
         return
@@ -7943,6 +7952,15 @@ def _device_node_cut(panel, st: dict, view: graphview.View, n: graphview.VNode) 
     remove_devices(panel, n.id)
 
 
+def _analyzer_node_cut(panel, st: dict, view: graphview.View, n: graphview.VNode) -> None:
+    """Delete pressed on an analyzer node of the patch: it goes like any node of
+    the patch, one undo step, its params and its analysis with it
+    (`ui_analyzer_node.delete`); the routes on its lanes stay in the patch,
+    resting. Nothing outside this patch reads it, so nothing is asked."""
+    if ed.accept_deleted_item(False):
+        ui_analyzer_node.delete(panel, n.ref.id)
+
+
 def _voice_node_cut(panel, st: dict, view: graphview.View, n: graphview.VNode) -> None:
     """Delete pressed on an LFO or an envelope node: it goes
     through its bank, without its cables (a route on its lane stays,
@@ -7970,7 +7988,8 @@ DELETE["lane"] = _lane_cut
 DELETE_NODE = {"modifier": _value_node_cut, "macro": _value_node_cut,
                "lfo": _voice_node_cut, "env": _voice_node_cut,
                "render": _delete_render_node, "output": _delete_render_node,
-               "channel": _delete_render_node, "device": _device_node_cut}
+               "channel": _delete_render_node, "device": _device_node_cut,
+               graphview.ANALYZER: _analyzer_node_cut}
 
 
 def _leave(panel, role: str) -> None:
@@ -8313,6 +8332,8 @@ def _node_menu(panel, view: graphview.View, n: graphview.VNode, m: ui_menu.Menu)
                             _pin_menu(panel, view, f"{graphview.MOD}:{pid}", m)
     if n.kind in ("modifier", "macro"):
         m.item("delete", lambda: remove_node(panel, n.id), variant="destructive")
+    if n.kind == graphview.ANALYZER:
+        m.item("delete", lambda: ui_analyzer_node.delete(panel, n.ref.id), variant="destructive")
     if n.kind == "device" and graphview.device_removal(
             getattr(getattr(panel, "devices", None), "devices", ()), n.id) is not None:
         m.item("delete", lambda: remove_devices(panel, n.id), variant="destructive",
@@ -8327,7 +8348,8 @@ def _node_menu(panel, view: graphview.View, n: graphview.VNode, m: ui_menu.Menu)
 
 def picker(panel, view: graphview.View, at, m: ui_menu.Menu) -> None:
     """The node picker (right-click on the canvas): a modifier of each
-    kind, a macro not on the canvas yet; the node lands at `at` — in hand,
+    kind, an analyzer of the patch's own (`ui_analyzer_node.add`), a macro
+    not on the canvas yet; the node lands at `at` — in hand,
     under the pointer until a click, when `at` is the add menu's (`InHand`);
     where a cable was let go when it is the sprout's.
 
@@ -8352,6 +8374,8 @@ def picker(panel, view: graphview.View, at, m: ui_menu.Menu) -> None:
                    enabled=why is None)
     for n in unused(st, view, graphview.SEQ):   # the one sequencer, while it is not drawn
         m.item(n.label, lambda n=n: bring_on(panel, n, at), id=n.id)
+    m.item(graphview.ANALYZER, lambda: ui_analyzer_node.add(panel, at),   # the patch's own
+           id=f"graph.pick.{graphview.ANALYZER}", tip=ADD_ANALYZER_TIP)
     render_picker(panel, at, m)                 # an effect, a switch …
     _spawn_menu(panel, at, m)                   # a patch, spawned here
     free = macros_free(panel, view)
