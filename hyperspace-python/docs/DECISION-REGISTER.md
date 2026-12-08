@@ -1059,6 +1059,9 @@ here; overturn → the change, then the same.
 | 1227 | How the fit finds a person: seeded upright facing the sensor on the blob, its height tried as the blob's and at 97, 91 and 85 % of it (raised hands make a blob taller) and the closest fit kept; each limb searched over 64 directions for the points no other part explains (at a seed, and when a limb loses its points while tracking); free space pushes only within 25 cm of a measured surface (a tube over the background is beside the body, not in front of it) | 986, 989 | (rec) — pending the owner |
 | 1228 | The Kinect pane's body section sets the tracker's weights, budget and height **for the run**: nothing is saved | 986 | (rec) — pending the owner |
 | 1229 | **Open**: the network term (plan 94 B7: A2J on the depth picture, or a 2D pose model on the infrared picture lifted by depth) is not built; it would be one more term and the re-seed | — | open |
+| 1238 | A deck owns its analyzers under **its router's lane layer** (`routing_sources.LaneLayer`), which is both the engine's key for that deck and where its analyzers' lanes publish; a deck calls `Deck.add_analyzer` / `drop_analyzer` / `drop_analyzers` / `analyzers`. A deck's analyzer dropped is forgotten (its settings are the patch's); the environment's waits unlisted as before | 1002, 1003 | (rec) — pending the owner |
+| 1239 | The warm start (row 1235) **band by band**: each band of the new analyzer with the centre, Q and curve of a band of the first running analyzer on its source and taps takes that band's trackers and shaper scratch; the warm-up count only when every band matches (else the new one seeds as a fresh one does); its settings never copied | 1003 | (rec) — pending the owner |
+| 1240 | The desk's analyzer follows on air (row 1233): the meta controller tells the engine which deck is on air, and the desk's controls are rebuilt only when a crossfade changes which analyzer they reach. Sinks and the bridge (`lanes_of`, `band_count`) still read the **environment's** lanes only | 1004, 1005 | (rec) — pending the owner |
 
 "—": no hand check shows it; tests only.
 
@@ -16583,3 +16586,24 @@ PR #426 wrote the row and no section. These are that PR's own words, from its bo
 - **Why.** Plan 94 B7, separate by the plan's build order.
 - **Answer.** open.
 - **Judge it.** —.
+
+### 1238. A deck's analyzers are held by its lane layer
+
+- **What.** `audio.AudioEngine.add_analyzer(..., owner=)`, `drop_analyzer`, `drop_owner`, `publish`; `deck.Deck.add_analyzer`, `drop_analyzer`, `drop_analyzers`, `analyzers`, `analyzer_owner`.
+- **Why.** The layer is the one object a deck's own lanes already live in (`DECK_SCHEMES`), and no other deck's pass reads it, so a lane published there cannot reach another deck by construction. Keying the engine by it needs no second registry of decks. A dropped deck analyzer keeps nothing because its settings will be patch params, saved in the loadable (§4.3).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1002, 1003.
+
+### 1239. The warm start, band by band
+
+- **What.** `audio.AudioEngine._warm_start`.
+- **Why.** A patch's analyzer may have a band layout other than the running one on its channels; a band at the same place hears the same thing, one elsewhere does not. Copying the warm-up count only when the layouts agree keeps the seeding (which opens each band's window on its first frames) for a layout that is partly new.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1003.
+
+### 1240. The desk's analyzer follows on air; sinks stay the environment's
+
+- **What.** `audio.AudioEngine.controls`, `on_air`, `on_air_moved`; `deck.MetaController.__init__`.
+- **Why.** Row 1233's rule. Rebuilding the desk's params only when the analyzer they reach changes keeps a crossfade between decks with no analyzer of their own free of work. Which deck's lanes a sink row sends is a question for the patch's analyzer node and the desk (§4.3, §4.4), so sinks are left as they are.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1004, 1005.

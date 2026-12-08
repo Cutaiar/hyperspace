@@ -39,7 +39,7 @@ import soundfile as sf
 
 from .analysis import FFT_SIZE, Analyser, to_db
 from .analyzer import Analyzer
-from .analyzer_pool import Pool
+from .analyzer_pool import STATE, Pool
 from .bands import CEIL
 
 MIX_IDLE_FRAMES = 6    # frames with no push from the mixer before the mix reads silence
@@ -59,6 +59,11 @@ LOOPBACK_NAMES = ("blackhole", "loopback", "soundflower")
 AUDIO_SOURCE = "audio"
 # the sources the engine runs itself; a source device's role may not be one
 INTERNAL_SOURCES = ("mic", "file", "mix", AUDIO_SOURCE)
+# the environment as an analyzer's owner: the analyzer devices, whose lanes
+# are the shared sources'. Every other owner is a deck's lane layer
+# (`routing_sources.LaneLayer`, its router's `lanes`): the key it holds its
+# analyzers by, and where their lanes are published
+ENV = "environment"
 
 
 def is_loopback(name: str) -> bool:
@@ -190,25 +195,30 @@ def parse_taps(raw) -> list[tuple[int, float]]:
 
 
 class Listener:
-    """One analyzer device's analysis, owned by the engine: the source it
+    """One analyzer's analysis, run by the engine: the source it
     listens to (a bus name), its taps on that source's channels — each
     ``(channel, gain)``, summed to mono; gain 0 mutes — and its own
-    Analyser and Analyzer. `live` says whether its source was there this
+    Analyser and Analyzer. `owner` is whose it is (`ENV`, or a deck's lane
+    layer). `live` says whether its source was there this
     frame; while it is not, its lanes are not live and its routes rest.
-    A Listener outlives its device's absence (`listed` False): its
-    layout and knobs wait for it to come back."""
+    An environment's Listener outlives its device's absence (`listed`
+    False): its layout and knobs wait for it to come back. `cold`: a deck's
+    new one whose trackers have not yet been warmed from a running twin
+    (`AudioEngine._warm_start`)."""
 
     def __init__(self, ident: str, source: str, taps, name: str = "",
-                 rate: float = 48_000.0):
+                 rate: float = 48_000.0, owner=ENV):
         self.id = ident
         self.source = source
         self.taps = list(taps)
         self.name = name
+        self.owner = owner
         self.an = Analyser(rate)
         self.chain = Analyzer(self.an)
         self.chain.show_history = False
         self.live = False
         self.listed = True
+        self.cold = owner != ENV
 
     @property
     def label(self) -> str:
@@ -290,8 +300,8 @@ class Channel:
 
 
 class AudioEngine:
-    """The environment's audio: its source buses, and the analyzer devices
-    that listen to them.
+    """The environment's audio: its source buses, and the analyzers that
+    listen to them, each held by its owner.
 
     `buses` holds every source the environment has this frame, by name: an
     `audio-in` device's (its role, all its channels; `attach_bus`), and the
@@ -303,9 +313,18 @@ class AudioEngine:
 
     AUDIO runs one internal source at a time (`mode`: mic, file or mix),
     published each frame as the ``audio`` source, mono: the mic's
-    `channel`, the file's channels averaged, the mix as it comes. The
-    analyzer a desk controls is the listed one with the lowest id
-    (`controls`)."""
+    `channel`, the file's channels averaged, the mix as it comes.
+
+    An analyzer's owner is the environment (`ENV`: the analyzer devices,
+    `analyzers`, whose lanes are the shared sources') or a deck (its lane
+    layer, `routing_sources.LaneLayer`: that deck's analyzers, in `owned`,
+    whose lanes are that deck's alone). An id is unique within its owner
+    only: two decks may each hold ``bass``, each with its own settings and
+    trackers, and a deck's ``lane@bass`` shadows the environment's for that
+    deck. Every owner's analyzers run in one pooled step, each tapped
+    channel transformed once a frame however many owners tap it. The
+    analyzer a desk controls is the on-air deck's with the lowest id, else
+    the environment's (`controls`); `on_air` says which deck is on air."""
 
     MIX_RATE = 48_000.0    # media.video.AUDIO_RATE — not imported: the audio stack stays below media
 
@@ -322,7 +341,9 @@ class AudioEngine:
         self.blocks: dict[str, np.ndarray] = {}   # this frame's samples, by source
         self.channel = 0                          # the mic's channel the audio source is
         self._bus = Bus(1, sample_rate)           # the running internal source's bus
-        self.analyzers: dict[str, Listener] = {}  # the analyzer devices', by id
+        self.analyzers: dict[str, Listener] = {}  # the environment's (analyzer devices'), by id
+        self.owned: dict = {}                     # a deck's lane layer → its analyzers, by id
+        self.on_air = None                        # () → the on-air deck's owner (`MetaController`)
         self.channels: dict[tuple[str, int], Channel] = {}   # (source, channel) → its window
         self.pool = Pool()                        # every analyzer's bands, stepped as one
         self.on_analyzers = None                  # rebuilds their params; set by build_meta
@@ -403,57 +424,115 @@ class AudioEngine:
             self.buses.pop(name, None)
             self.blocks.pop(name, None)
 
-    # ---- the analyzer devices ----
+    # ---- the analyzers, by owner ----
 
-    def add_analyzer(self, ident: str, source: str, taps=None, name: str = "") -> Listener:
-        """List the analyzer `ident` on `source` (`devices.AnalyzerDevice`
-        opening). One listed before keeps its layout and knobs."""
+    def held(self, owner=ENV) -> dict[str, Listener]:
+        """`owner`'s analyzers by id, listed or not (the environment's wait
+        unlisted); an owner holding none, an empty dict."""
+        if owner == ENV:
+            return self.analyzers
+        return self.__dict__.setdefault("owned", {}).get(owner, {})
+
+    def add_analyzer(self, ident: str, source: str, taps=None, name: str = "",
+                     owner=ENV) -> Listener:
+        """List the analyzer `ident` of `owner` on `source`: the
+        environment's (`devices.AnalyzerDevice` opening; one listed before
+        keeps its layout and knobs), or a deck's (its lane layer;
+        `deck.Deck.add_analyzer`), which updates in place when it holds
+        `ident` already. A deck's new one starts from the trackers of a
+        running analyzer with its source and taps, any owner's, at its
+        first step (`_warm_start`); its settings are its own."""
         why = id_refusal(ident)
         if why is not None:
             raise ValueError(why)
         taps = parse_taps(taps)
-        lst = self.analyzers.get(ident)
+        if owner == ENV:
+            mine = self.analyzers
+        else:
+            mine = self.__dict__.setdefault("owned", {}).setdefault(owner, {})
+        lst = mine.get(ident)
         if lst is None:
-            lst = self.analyzers[ident] = Listener(ident, source, taps, name, self.sr)
+            lst = mine[ident] = Listener(ident, source, taps, name, self.sr, owner)
         else:
             lst.source, lst.taps, lst.name, lst.listed = source, taps, name, True
         self.analyzers_changed()
         return lst
 
-    def drop_analyzer(self, ident: str) -> None:
-        """Unlist `ident` (its device closed): its lanes stop, its settings wait."""
-        lst = self.analyzers.get(ident)
-        if lst is not None and lst.listed:
-            lst.listed = lst.live = False
-            self.analyzers_changed()
+    def drop_analyzer(self, ident: str, owner=ENV) -> None:
+        """Unlist `ident` of `owner`. The environment's (its device closed)
+        stops its lanes and keeps its settings for its return. A deck's (its
+        node gone, its patch unloaded) is forgotten, its settings being the
+        patch's, and its lanes leave the deck's layer at once, so a shared
+        lane of that id reads through again."""
+        if owner == ENV:
+            lst = self.analyzers.get(ident)
+            if lst is not None and lst.listed:
+                lst.listed = lst.live = False
+                self.analyzers_changed()
+            return
+        owned = self.__dict__.setdefault("owned", {})
+        mine = owned.get(owner, {})
+        if mine.pop(ident, None) is None:
+            return
+        if not mine:
+            owned.pop(owner, None)
+        self._unpublish(owner, f"lane@{ident}")
+        self.analyzers_changed()
 
-    def listed(self) -> list[Listener]:
-        """The analyzer devices this environment has, in the order listed."""
-        return [lst for lst in self.analyzers.values() if lst.listed]
+    def drop_owner(self, owner) -> None:
+        """Every analyzer a deck holds dropped at once (its patch unloaded)."""
+        mine = self.__dict__.setdefault("owned", {}).pop(owner, None)
+        if not mine:
+            return
+        for ident in mine:
+            self._unpublish(owner, f"lane@{ident}")
+        self.analyzers_changed()
 
-    def analyzer(self, ident: str) -> Listener | None:
-        lst = self.analyzers.get(ident)
+    def listed(self, owner=ENV) -> list[Listener]:
+        """`owner`'s analyzers in the order listed: by default the
+        environment's (the analyzer devices)."""
+        return [lst for lst in self.held(owner).values() if lst.listed]
+
+    def every(self) -> list[Listener]:
+        """Every owner's listed analyzers: the environment's, then each deck's."""
+        out = self.listed()
+        for mine in self.__dict__.get("owned", {}).values():
+            out += [lst for lst in mine.values() if lst.listed]
+        return out
+
+    def analyzer(self, ident: str, owner=ENV) -> Listener | None:
+        lst = self.held(owner).get(ident)
         return lst if lst is not None and lst.listed else None
 
     def controls(self) -> Listener | None:
         """The analyzer a desk's analyzer controls and the renderer's levels
-        reach (`params` ``band.ctl.*``, ``band.sel.*``; `u_levels`): the listed
-        one with the lowest id, None with none."""
-        listed = self.listed()
+        reach (`params` ``band.ctl.*``, ``band.sel.*``; `u_levels`): the
+        on-air deck's listed one with the lowest id (`on_air`), else the
+        environment's with the lowest id; None with none."""
+        on_air = self.__dict__.get("on_air")
+        owner = on_air() if on_air is not None else None
+        listed = (self.listed(owner) if owner is not None else []) or self.listed()
         return min(listed, key=lambda lst: lst.id) if listed else None
+
+    def on_air_moved(self) -> None:
+        """The deck on air changed (`deck.MetaController`): rebuild what
+        depends on the analyzer the desk controls when that one changed."""
+        if self.controls() is not self.__dict__.get("_controlled"):
+            self.analyzers_changed()
 
     def analyzers_changed(self) -> None:
         """The set of analyzers, or one's band layout, changed: rebuild what
         depends on it (their params)."""
+        self._controlled = self.controls()
         if self.on_analyzers is not None:
             self.on_analyzers()
 
-    def lanes_of(self, scheme: str) -> np.ndarray | None:
+    def lanes_of(self, scheme: str, owner=ENV) -> np.ndarray | None:
         """A lane scheme's vector as a route reads it (out / CEIL):
-        ``lane@<id>`` an analyzer device's while its source is there; None
+        ``lane@<id>`` `owner`'s analyzer while its source is there; None
         while not live, and for any other scheme."""
         head, at, ident = scheme.partition("@")
-        lst = self.analyzer(ident) if head == "lane" and at else None
+        lst = self.analyzer(ident, owner) if head == "lane" and at else None
         return lst.chain.lanes / CEIL if lst is not None and lst.live else None
 
     def _own_bus(self, name: str, bus: Bus) -> None:
@@ -620,21 +699,24 @@ class AudioEngine:
 
     def step(self, dt: float) -> None:
         """Called once per render frame: drain every source bus into
-        `blocks` (and AUDIO's pick into ``audio``), then run every listed
-        analyzer whose source is there this frame as one pooled step
+        `blocks` (and AUDIO's pick into ``audio``), then run every owner's
+        listed analyzer whose source is there this frame as one pooled step
         (`analyzer_pool.Pool`)."""
         self.blocks = {name: bus.drain() for name, bus in self.buses.items()}
         self.rates = {name: float(bus.rate) for name, bus in self.buses.items()}
         self._hear_audio()
         members, power, rows, scales = [], [_QUIET], [], []
         shared: dict[tuple[str, int], int] = {}    # a channel's row in `power`
-        self._hear_channels(dt)
-        for lst in self.listed():
+        running = self.every()
+        self._hear_channels(dt, running)
+        for lst in running:
             block = self.blocks.get(lst.source)
             lst.live = block is not None
             if block is None:
                 continue
             lst._rate(self.rates[lst.source])
+            if lst.__dict__.get("cold"):
+                self._warm_start(lst, running)
             mag, row, scale = self._spectrum(lst, block.shape[1], power, shared)
             if lst.chain.show_history:
                 lst.chain._hist_push(to_db(mag), dt)
@@ -643,15 +725,16 @@ class AudioEngine:
             scales.append(scale)
         self.pool.step(members, power, rows, scales, dt)
 
-    def _hear_channels(self, dt: float) -> None:
-        """Feed every channel a listed analyzer taps this frame's samples;
+    def _hear_channels(self, dt: float, running: list[Listener] | None = None) -> None:
+        """Feed every channel a listed analyzer of any owner (`running`,
+        else `every`) taps this frame's samples, once whoever taps it;
         drop the windows of channels no analyzer taps any more. A channel is
         silent by its peak as its loudest listener hears it (`_boost`), so a
         tap's gain and an analyzer's trims never lift a signal the skip
         already dropped."""
         boost: dict[tuple[str, int], float] = {}
         rates: dict[str, float] = {}
-        for lst in self.listed():
+        for lst in self.every() if running is None else running:
             block = self.blocks.get(lst.source)
             if block is None:
                 continue
@@ -675,16 +758,52 @@ class AudioEngine:
 
     def targets(self) -> list[tuple]:
         """The hot reloader's swap targets beyond the engine: the pool, every
-        analyzer device's listener, its analyser, its analyzer and its
-        knobs, and the channels' windows."""
+        owner's listener, its analyser, its analyzer and its knobs, and the
+        channels' windows."""
         out: list[tuple] = [(self.pool, "analyzer_pool", "Pool")]
-        for lst in self.analyzers.values():
+        held = [*self.analyzers.values(),
+                *(lst for mine in self.__dict__.get("owned", {}).values()
+                  for lst in mine.values())]
+        for lst in held:
             out += [(lst, "audio", "Listener"), (lst.an, "analysis", "Analyser"),
                     (lst.chain, "analyzer", "Analyzer"),
                     *[(p, "bands", "Params") for p in lst.chain.params]]
         for c in self.channels.values():
             out += [(c, "audio", "Channel"), (c.an, "analysis", "Analyser")]
         return out
+
+    def _warm_start(self, lst: Listener, running: list[Listener]) -> None:
+        """A deck's new analyzer starts from the trackers of a running one
+        on its source with its taps, any owner's (the first in `running`):
+        each of its bands whose centre, Q and curve a band of that one has
+        takes that band's trackers and shaper scratch, and when every band
+        matches it takes the warm-up count too, so a patch loading on the
+        other deck does not make its lanes jump. Its smoothing of a mix of
+        taps comes along; its settings (knobs, trims) stay its own. With no
+        such twin it starts fresh."""
+        lst.cold = False
+        twin = next((o for o in running if o is not lst and not o.__dict__.get("cold")
+                     and o.source == lst.source and o.taps == lst.taps
+                     and o.chain.warm > 0 and o.an.sample_rate == lst.an.sample_rate), None)
+        if twin is None:
+            return
+        mine, theirs = lst.chain, twin.chain
+        free: dict[tuple, list[int]] = {}
+        for j, sp in enumerate(theirs.spec):
+            free.setdefault((sp.f, sp.q, sp.curve), []).append(j)
+        hits = 0
+        for i, sp in enumerate(mine.spec):
+            js = free.get((sp.f, sp.q, sp.curve))
+            if not js:
+                continue
+            j = js.pop(0)
+            hits += 1
+            for name in STATE:               # in place: a seated chain's are the pool's views
+                getattr(mine, name)[i] = getattr(theirs, name)[j]
+            mine.sc[i] = theirs.sc[j]
+        if hits == mine.n == theirs.n:
+            mine.warm = theirs.warm
+        lst.an._smooth = twin.an._smooth.copy()
 
     def _spectrum(self, lst: Listener, channels: int, power: list, shared: dict) -> tuple:
         """(magnitude, row in `power`, gain²) of what `lst` hears. One tap
@@ -745,14 +864,18 @@ class AudioEngine:
         return block[:, 0] if block.shape[1] == 1 else block.mean(axis=1)
 
     def publish(self, sources) -> None:
-        """The lanes' names to the shared sources (routing_sources.Sources;
-        a router stands in for its own), once a frame like every
-        other source (lfo.py's `publish` is the pattern): a lane is
-        named by its band. It publishes no rests — a scheme that says
-        nothing rests at 0 (`Router.rest_of`), which is where a lane idles.
-        Each analyzer device's lanes are fed here as ``lane@<id>`` (out /
-        CEIL, None while its source is not there), and one no longer listed
-        is fed None once, so its routes let go."""
+        """Every owner's lanes, once a frame like every other source (lfo.py's
+        `publish` is the pattern): a lane is named by its band. It publishes
+        no rests — a scheme that says nothing rests at 0 (`Router.rest_of`),
+        which is where a lane idles. Each lane scheme is ``lane@<id>`` (out /
+        CEIL, None while its source is not there).
+
+        The environment's go to the shared sources (routing_sources.Sources;
+        a router stands in for its own), and one no longer listed is fed None
+        once, so its routes let go. A deck's go into its own lane layer and
+        nowhere else, so only that deck's rows read them, and there they
+        shadow a shared lane of the same id; a deck's dropped one left its
+        layer when it was dropped (`drop_analyzer`)."""
         fed = set()
         for lst in self.listed():
             scheme = f"lane@{lst.id}"
@@ -763,3 +886,16 @@ class AudioEngine:
             sources.feed(scheme, None)
             sources.labels.pop(scheme, None)
         self._fed = fed
+        for layer, mine in self.__dict__.get("owned", {}).items():
+            for lst in mine.values():
+                scheme = f"lane@{lst.id}"
+                layer.labels[scheme] = lst.chain.band_names
+                layer.feeds[scheme] = (lst.chain.lanes / CEIL
+                                       if lst.listed and lst.live else None)
+
+    @staticmethod
+    def _unpublish(layer, scheme: str) -> None:
+        """`scheme` out of a deck's lane layer: none of its lanes, labels or rests left."""
+        drop = getattr(layer, "drop", None)
+        if drop is not None:
+            drop(scheme)

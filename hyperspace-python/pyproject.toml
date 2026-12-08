@@ -128,6 +128,7 @@ markers = [
     "slow: ~1 s or more each (whole-library walks, soaks, golden frames, undo, torch dream); out of the fast tier, run by .github/workflows/sweeps.yml",
     "live: Syphon / NDI / real-file loopbacks with timeouts, flaky under load; one at a time across every pytest process on the machine (tests/live_lock.py)",
     "empty_frame: a bare Renderer keeps the app's empty frame (plan 36 T3)",
+    "live_audio: real audio through BlackHole 16ch channels 13-16; skipped unless HYPERSPACE_LIVE_AUDIO=1",
 ]
 
 [tool.ruff]
