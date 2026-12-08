@@ -199,8 +199,13 @@ PATCH_GROUPS = ("view", "rot", "transform", "camera", "instances", "pattern", "f
 ANALYZER_NODE_GROUP = "bands"
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
+# `input`: this Mac's inputs' gains (``input.<name>.gain``, `inputs.Inputs.declare`)
 SHARED_META_GROUPS = ("tempo", "hands", "band", "audio", "output",
-                  "overlay", "ui", "desk", "playlist", "world", "analyzer")
+                  "overlay", "ui", "desk", "playlist", "world", "analyzer", "input")
+# the shared meta groups that are this Mac's own: kept in the Mac's home, never saved
+# with an install nor landed from one (installs are in the library both Macs share).
+# They stay params, so the panel, undo and a desk reach them as any other
+HERE_GROUPS = ("input",)
 
 # the shared meta params whose group is not their id's first segment
 # (`edit.undo`, `app.restart`: group `ui`; `seq.page`: group `desk`). The app's
@@ -906,6 +911,12 @@ def is_scale_id(pid: str | None) -> bool:
     analyzer's own (its drive, ``band.<id>.gain``: an analyzer node's inside
     the deck that holds one, an analyzer device's elsewhere)."""
     return is_shared_meta_id(pid) or (isinstance(pid, str) and is_analyzer_id(pid))
+
+
+def is_here_id(pid: str | None) -> bool:
+    """Does `pid` name a param of a group this Mac keeps for itself (`HERE_GROUPS`),
+    which no install saves or lands?"""
+    return bool(pid) and pid.partition(".")[0] in HERE_GROUPS
 
 
 def is_meta_id(pid: str | None) -> bool:
@@ -2963,6 +2974,11 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
     build_analyzers()
     if hasattr(audio, "on_analyzers"):
         audio.on_analyzers = build_analyzers
+
+    # ---- this Mac's inputs: each one's gain (`inputs.Inputs`) ----
+    ins = getattr(audio, "inputs", None)
+    if ins is not None:
+        ins.declare(r)
 
     # ---- audio transport (only what the engine exposes headlessly) ----
     g = "audio"

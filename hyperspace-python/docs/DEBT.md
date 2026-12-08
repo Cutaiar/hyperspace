@@ -321,3 +321,10 @@ fix deletes the entry and its pointers.
 - **What it does now:** the file is a plain MP4, whose index is written when the recording stops. A recording cut short by a crash, a force-quit or a power cut leaves a `.mp4.part` no player opens.
 - **The proper fix:** a fragmented MP4 (`movflags=frag_keyframe+empty_moov`), playable up to its last fragment, checked against Instagram's upload and the editors the owner uses; or a periodic `.mov` with a recovery remux at the next launch.
 - **Cost while it stays:** a crash loses the whole take, not its last second.
+
+### portaudio-device-list-at-launch
+
+- **Where:** `hyperspace/audio.py:input_devices`, `hyperspace/inputs.py:Inputs._connect`, `hyperspace/devices.py:AudioInDevice._connect`
+- **What it does now:** PortAudio reads the device list once, when `sounddevice` is imported; `query_devices` returns that list for the rest of the run. An input (or an `audio-in` device) whose device is first plugged in after launch is never found by its retries, and AUDIO's device list doesn't show it, until a restart (⌘R). Whether one present at launch is found again after it is unplugged and plugged back depends on CoreAudio giving it the same id (check 1000).
+- **The proper fix:** re-initialise PortAudio (`sd._terminate()` / `sd._initialize()`) on a CoreAudio device-list change, with every stream the app holds (the mic, each input, each `audio-in` device, the media mixer's output, the recorder's capture) closed first and reopened after, off the frame where a show can't hear the gap.
+- **Cost while it stays:** a USB interface plugged in mid-session needs a restart before an input can open it.

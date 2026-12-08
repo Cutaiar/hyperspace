@@ -49,6 +49,7 @@ from . import (
     ui_feel,
     ui_fields,
     ui_graph,
+    ui_inputs,
     ui_kit,
     ui_loadable,
     ui_media,
@@ -3233,6 +3234,7 @@ class Panel:
             imgui.align_text_to_frame_padding()
             _readout(clock, DIM)
         imgui.spacing()
+        ui_inputs.section(self)          # this Mac's inputs (inputs.py)
 
 
     def _page_graph(self, dt: float) -> None:

@@ -72,15 +72,27 @@ def is_loopback(name: str) -> bool:
 
 
 def input_devices() -> list[dict]:
-    """Input-capable devices: [{index, name, loopback, channels}], in device
-    order. `channels` is the device's `max_input_channels`: an interface
-    opens all of them on one stream (PortAudio has no channel subset)."""
+    """Input-capable devices: [{index, name, loopback, channels, rate}], in
+    device order. `channels` is the device's `max_input_channels`: an
+    interface opens all of them on one stream (PortAudio has no channel
+    subset). `rate` is the device's own (its default sample rate), 0 when
+    PortAudio doesn't say."""
     out = []
     for i, d in enumerate(sd.query_devices()):
         if d["max_input_channels"] > 0:
             out.append({"index": i, "name": d["name"], "loopback": is_loopback(d["name"]),
-                        "channels": int(d["max_input_channels"])})
+                        "channels": int(d["max_input_channels"]),
+                        "rate": float(d.get("default_samplerate") or 0.0)})
     return out
+
+
+def default_input() -> str | None:
+    """The name of the system's default input device, None when there is none
+    (or PortAudio can't say)."""
+    try:
+        return str(sd.query_devices(kind="input")["name"])
+    except Exception:  # noqa: BLE001 — no default input is an answer, not a failure
+        return None
 
 
 def find_input(name: str) -> dict | None:
@@ -107,11 +119,14 @@ class Bus:
     """One source's samples, callback → frame loop: a single-producer
     single-consumer ring of `channels` columns at `rate`. A capture
     callback pushes its block whole (`frames × channels`); the frame loop
-    drains everything pushed since its last drain, once a frame."""
+    drains everything pushed since its last drain, once a frame, times
+    `gain` (an input's, `inputs.Input.gain`): whatever reads the source
+    reads it after the gain, and the callback only copies."""
 
     def __init__(self, channels: int = 1, rate: float = 48_000.0, seconds: float = 2.0):
         self.channels = max(1, int(channels))
         self.rate = float(rate)
+        self.gain = 1.0
         self.cap = max(1, int(self.rate * seconds))
         self.buf = np.zeros((self.cap, self.channels))
         self.w = 0
@@ -149,7 +164,8 @@ class Bus:
             i = (self.w - n) % self.cap
             first = min(n, self.cap - i)
             out = np.concatenate([self.buf[i : i + first], self.buf[: n - first]])
-        return out
+        gain = self.__dict__.get("gain", 1.0)
+        return out if gain == 1.0 else out * gain
 
 
 # what an analyzer id may not be: the words of the controls a desk reaches the
@@ -307,8 +323,9 @@ class AudioEngine:
     """The environment's audio: its source buses, and the analyzers that
     listen to them, each held by its owner.
 
-    `buses` holds every source the environment has this frame, by name: an
-    `audio-in` device's (its role, all its channels; `attach_bus`), and the
+    `buses` holds every source the environment has this frame, by name: each
+    of this Mac's inputs (`inputs.Inputs`, under its name, all its
+    channels) and an `audio-in` device's (its role; both `attach_bus`), and the
     internal ones while they run — ``mic`` (the selected input device),
     ``file`` (the track, one column per channel of the file) and ``mix``
     (the media mix, mono). Each is drained once a frame in `step` into
@@ -351,6 +368,7 @@ class AudioEngine:
         self.channels: dict[tuple[str, int], Channel] = {}   # (source, channel) → its window
         self.pool = Pool()                        # every analyzer's bands, stepped as one
         self.on_analyzers = None                  # rebuilds their params; set by build_meta
+        self.inputs = None                        # this Mac's inputs (`inputs.Inputs`); the host's
         self._stream: sd.InputStream | sd.OutputStream | None = None
         # transport (file mode)
         self.track: np.ndarray | None = None   # mono, at the file's own rate (_track_sr)
@@ -415,8 +433,9 @@ class AudioEngine:
     # ---- the environment's source buses ----
 
     def attach_bus(self, name: str, bus: Bus) -> None:
-        """A source device's bus (`devices.AudioInDevice`), under its role.
-        The internal names (mic, file, mix) are the engine's own."""
+        """An input's bus (`inputs.Inputs`) under its name, or a source
+        device's (`devices.AudioInDevice`) under its role. The internal names
+        (mic, file, mix, audio) are the engine's own."""
         if name in INTERNAL_SOURCES:
             raise ValueError(f"{name!r} is an internal source's name")
         self.buses[name] = bus
@@ -791,6 +810,9 @@ class AudioEngine:
                     *[(p, "bands", "Params") for p in lst.chain.params]]
         for c in self.channels.values():
             out += [(c, "audio", "Channel"), (c.an, "analysis", "Analyser")]
+        inputs = self.__dict__.get("inputs")
+        if inputs is not None:
+            out += inputs.targets()
         return out
 
     def _warm_start(self, lst: Listener, running: list[Listener]) -> None:
