@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "stack-echo",
  "note": "An echo: a delay keeps the last second of the shape (32 frames, one every 1/30 s) and Read shows the one 20 frames back, added over the shape now. The sub band pushes how far back.",
  "graph": {"frame": "wired",
@@ -8,7 +8,8 @@
   {"kind": "delay"},
   {"kind": "effect", "file": "read"},
   {"kind": "composite", "blend": "add"},
-  {"kind": "camera"}
+  {"kind": "camera"},
+  {"kind": "analyzer", "id": "analyzer", "source": "audio", "taps": [[1, 1.0]]}
  ],
  "wires": [
   {"from": "camera.1", "to": "scene.camera"},
@@ -53,5 +54,8 @@
  },
  "media": {
   "channels": {}
+ },
+ "layout": {
+  "analyzer:analyzer": [-650, 0]
  }
 }

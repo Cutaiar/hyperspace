@@ -744,9 +744,8 @@ class DeviceList:
     # ---- adopting, and on or off ----
 
     def adopt(self, entry: dict) -> str:
-        """`entry` into the list, at its end: a controller (`midi_entry`, `pad_entry`) or an
-        analyzer (`interface_map.analyzer_entry`); its role, the entry's own when free, else the
-        next free one (`free_role`). A MIDI port already listed, adopted a moment ago on the other Mac,
+        """`entry` into the list, at its end: a controller (`midi_entry`, `pad_entry`); its
+        role, the entry's own when free, else the next free one (`free_role`). A MIDI port already listed, adopted a moment ago on the other Mac,
         keeps that entry. The caller applies the list. Memory only: the worker writes it,
         and if the file gave its name away meanwhile, `renames` says what it became."""
         self._take()
@@ -800,9 +799,8 @@ class DeviceList:
 
     def remove_many(self, roles) -> list[str]:
         """Drop every entry of `roles` in one edit: one list in memory and one write, so
-        the other Mac never reads a list with some of them gone and the rest left (an
-        interface's analyzers with their interface, say). Each is held as `remove` holds
-        it. Returns the roles the list held, in the order given. The caller applies the
+        the other Mac never reads a list with some of them gone and the rest left. Each is
+        held as `remove` holds it. Returns the roles the list held, in the order given. The caller applies the
         list."""
         self._take()
         held = {str(e.get("role", "")) for e in self.raw}

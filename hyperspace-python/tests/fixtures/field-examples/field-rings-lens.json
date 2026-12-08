@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "field-rings-lens",
  "note": "Rings, as a direction, push every pixel out from a Point: a lens. The sub band pumps Displace's Amount; the right hand's height moves the Point across.",
  "graph": {"frame": "wired",
@@ -8,7 +8,8 @@
   {"kind": "effect", "file": "point"},
   {"kind": "effect", "file": "rings"},
   {"kind": "effect", "file": "displace"},
-  {"kind": "camera"}
+  {"kind": "camera"},
+  {"kind": "analyzer", "id": "analyzer", "source": "audio", "taps": [[1, 1.0]]}
  ],
  "wires": [
   {"from": "camera.1", "to": "scene.camera"},
@@ -53,5 +54,8 @@
  },
  "media": {
   "channels": {}
+ },
+ "layout": {
+  "analyzer:analyzer": [-650, 0]
  }
 }

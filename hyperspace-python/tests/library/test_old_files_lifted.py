@@ -121,17 +121,17 @@ def test_an_old_loadable_with_per_frame_echo_ids_is_lifted_in_seconds(rig):
 def test_a_wired_loadable_saves_as_the_one_schema_it_reads(rig):
     """Every save is the one schema a load reads — the frame edited or not —
     and a schema no build wrote is refused in its words."""
-    assert loadable.VERSIONS == (26,) and loadable.SAVE_SCHEMA == "hyperspace.loadable/26"
+    assert loadable.VERSIONS == (27,) and loadable.SAVE_SCHEMA == "hyperspace.loadable/27"
     rig.loaded_patch.load_doc({"schema": loadable.SAVE_SCHEMA, "name": "edited", "values": {},
                                "graph": copy.deepcopy(framewords.FACTORY_SECTION)})
     section = rig.loaded_patch.graph.free_doc()
     assert section["frame"] == "wired"
     edited = {**section, "wires": [w for w in section["wires"]
                                    if w["to"] != "lookback.capture"]}
-    assert rig.loaded_patch.document("edited")["schema"] == "hyperspace.loadable/26"
+    assert rig.loaded_patch.document("edited")["schema"] == "hyperspace.loadable/27"
     rig.loaded_patch.graph.land(G.read_graph(edited), edited)
     doc = rig.loaded_patch.document("edited")
-    assert doc["schema"] == "hyperspace.loadable/26" and doc["graph"] == edited
+    assert doc["schema"] == "hyperspace.loadable/27" and doc["graph"] == edited
     (rig.home / "loadable").mkdir(parents=True, exist_ok=True)
     (rig.home / "loadable" / "eleven.json").write_text(json.dumps(
         {"schema": "hyperspace.preset/11", "name": "ELEVEN"}))

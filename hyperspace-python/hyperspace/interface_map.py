@@ -1,35 +1,18 @@
-"""An audio interface's analyzers as a map of its channels: which channels
-each analyzer taps, a new analyzer's entry, the next free role. Pure
-functions over device-list entries; no I/O, no drawing.
+"""An analyzer node's taps as a map of its source's channels: which channels
+it taps, the taps a pick of channels makes, its name checked. Pure functions;
+no I/O, no drawing.
 
-An analyzer entry is ``{"role", "kind": "analyzer", "source", "taps", "name"}``
-where `source` is the interface's role and `taps` is a list of
-``[channel, gain]`` pairs, channels 1-based, summed to mono. Two analyzers may
-tap one channel: `rows` reports it as an overlap and never refuses it."""
+Taps are a list of ``[channel, gain]`` pairs, channels 1-based, summed to mono
+(`graph.AnalyzerAt.taps`). Two analyzers may tap one channel."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
 
-from . import config
 from .bandrig import taps_of
-from .devicelist import free_role
 
 NAME_MAX = 40
 EVEN_TOL = 1e-6      # how near an even share a gain is taken to be one
-
-
-@dataclass(frozen=True)
-class Row:
-    """One analyzer on an interface: its entry's `name` (may be empty), its
-    `role`, the 1-based `channels` it taps in tap order, and the `overlap`: the
-    roles of the interface's other analyzers that tap any of those channels."""
-
-    name: str
-    role: str
-    channels: tuple[int, ...]
-    overlap: tuple[str, ...]
 
 
 def taps_for(channels: Sequence[int], n_channels: int) -> list[list[float]]:
@@ -37,7 +20,7 @@ def taps_for(channels: Sequence[int], n_channels: int) -> list[list[float]]:
     Raises ValueError, in words a user can read, for none, a repeat, or a
     channel outside 1..`n_channels`."""
     if n_channels < 1:
-        raise ValueError("the interface has no channels to tap yet")
+        raise ValueError("the source has no channels to tap yet")
     picked = list(channels)
     if not picked:
         raise ValueError("pick at least one channel")
@@ -77,14 +60,14 @@ def gains_of(taps: Iterable | None) -> dict[int, float]:
 
 
 def retaps(taps: Iterable | None, channels: Sequence[int], n_channels: int) -> list[list[float]]:
-    """The taps for an analyzer holding `taps` once it listens to `channels` of an interface
-    of `n_channels`. A channel the interface lacks is dropped; ValueError, in words, when none
-    is left or the interface has no channels. Taps that are an even share (a new analyzer's,
+    """The taps for an analyzer holding `taps` once it listens to `channels` of a source
+    of `n_channels`. A channel the source lacks is dropped; ValueError, in words, when none
+    is left or the source has no channels. Taps that are an even share (a new analyzer's,
     and `taps_for`'s) become the even share of `channels`; otherwise a channel that stays
     keeps its gain, and a new one takes the mean of the gains that stay (an even share when
     none stays)."""
     if n_channels < 1:
-        raise ValueError("the interface has no channels to tap yet")
+        raise ValueError("the source has no channels to tap yet")
     picked = [c for c in dict.fromkeys(channels)
               if isinstance(c, int) and not isinstance(c, bool) and 1 <= c <= n_channels]
     if not picked:
@@ -100,18 +83,6 @@ def retaps(taps: Iterable | None, channels: Sequence[int], n_channels: int) -> l
     return [[c, held.get(c, fill)] for c in picked]
 
 
-def next_role(entries: list[dict], interface_role: str) -> str:
-    """The first free ``<interface_role>-1``, ``-2``, … in the whole device
-    list: never a role in `entries`, a player's name or the DAW sink's
-    (`devicelist.free_role`)."""
-    n = 1
-    while True:
-        want = f"{interface_role}-{n}"
-        if free_role({"role": want}, entries) == want:
-            return want
-        n += 1
-
-
 def validate_name(name: str) -> str:
     """`name` stripped and cut to `NAME_MAX` characters. Raises ValueError for a
     character that does not print: a tab, a newline, a zero-width or direction mark."""
@@ -124,31 +95,3 @@ def validate_name(name: str) -> str:
 def name_is_cut(name: str) -> bool:
     """Would `validate_name` cut `name` short?"""
     return len(str(name).strip()) > NAME_MAX
-
-
-def analyzer_entry(interface_role: str, role: str, name: str = "",
-                   channels: Sequence[int] = (1,)) -> dict:
-    """A new analyzer entry in `config.ANALYZER`'s shape, listening to
-    `interface_role` on `channels` at an even share. The channels are not
-    range-checked here (`taps_for` does that against the interface's count)."""
-    taps = taps_of(tuple(channels))
-    return {**config.ANALYZER, "role": role, "kind": "analyzer", "source": interface_role,
-            "taps": taps, "name": validate_name(name)}
-
-
-def rows(entries: list[dict], interface_role: str) -> list[Row]:
-    """The analyzers listening to `interface_role`, in list order."""
-    mine = [(str(e.get("role", "")), e) for e in entries
-            if e.get("kind") == "analyzer" and e.get("source") == interface_role]
-    tapped = {role: set(channels_of(e.get("taps"))) for role, e in mine}
-    return [Row(name=str(e.get("name") or ""), role=role,
-                channels=tuple(channels_of(e.get("taps"))),
-                overlap=tuple(o for o, _ in mine if o != role and tapped[o] & tapped[role]))
-            for role, e in mine]
-
-
-def channel_labels(channel_names: Sequence[str] | None, n: int) -> list[str]:
-    """A label for each of channels 1..`n`: the interface's name for it
-    (``scarlett:3``, `AudioInDevice.channel_names`), else its number."""
-    names = list(channel_names or ())
-    return [str(names[k]) if k < len(names) and names[k] else str(k + 1) for k in range(n)]

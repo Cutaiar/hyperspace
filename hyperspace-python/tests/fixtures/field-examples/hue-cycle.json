@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "hue-cycle",
  "note": "Hue cycle, taken apart: Hue turn turns the hues by its clock, and its bands are field nodes — a diagonal Line and Rings, mixed by two Scales, added, × Spread (a third Scale) — wired into its Turn. The sub band pumps the bands' ×; the right hand's height turns the hues.",
  "values": {
@@ -61,7 +61,8 @@
   {"kind": "effect", "file": "scale", "instance": 2},
   {"kind": "effect", "file": "combine"},
   {"kind": "effect", "file": "scale", "instance": 3},
-  {"kind": "camera"}
+  {"kind": "camera"},
+  {"kind": "analyzer", "id": "analyzer", "source": "audio", "taps": [[1, 1.0]]}
  ],
  "wires": [
   {"from": "line.1.slot.1", "to": "scale.1.slot.1.image"},
@@ -78,5 +79,8 @@
   {"from": "hands.1.layer", "to": "output.all.guide"},
   {"from": "scene", "to": "hueturn.1.slot.1.image"},
   {"from": "hueturn.1.slot.1", "to": "output.all.image"}
- ]}
+ ]},
+ "layout": {
+  "analyzer:analyzer": [-650, 0]
+ }
 }

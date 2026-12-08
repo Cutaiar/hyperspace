@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
-"""Write the band rig (`hyperspace.bandrig`) into a library: node groups that
-bring the interface and an analyzer per microphone, and the loadable patch
-that drives the shape from them.
+"""Write the band rig (`hyperspace.bandrig`) into a library: patches of analyzer
+nodes, one per microphone, and the loadable patch that drives the shape from
+them (spawn a group into it).
 
   uv run python tools/band_rig.py --list-devices                 # what is plugged in
   uv run python tools/band_rig.py                                # into [library] path
   uv run python tools/band_rig.py --library ~/Drive/Hyperspace
-  uv run python tools/band_rig.py --device AudioBox --move vox=1,gtr=2
+  uv run python tools/band_rig.py --move vox=1,gtr=2
   uv run python tools/band_rig.py --rehearse                     # FL Studio via BlackHole
   uv run python tools/band_rig.py --sheet                        # FL insert → channel table
 
-`--rehearse` writes the groups again as "(BlackHole)" ones whose analyzers listen to one
-BlackHole 16ch, stereo inserts tapped on both sides: the same ids and look, so the
-rows read them unchanged. `--device` is a part of the interface's name as `--list-devices` shows it, for
-rehearsing on another interface; `--move` re-taps analyzers onto the inputs
-that exist (id=input, 1-based), so two mics on a two-input interface can stand
-in for the band. A group already in the library with the same text is left as
-it is; a different one is kept in the library's trash before it is written
-over. The look is never written over a file the library already has, unless
-`--force`.
+Each node listens to an input of the Mac by name (``scarlett`` and ``fl``; ``bh``
+with `--rehearse`): name the Mac's inputs so on the AUDIO page, each on its own
+hardware. `--rehearse` writes the groups again as "(BlackHole)" ones whose analyzers
+listen to one BlackHole 16ch, stereo inserts tapped on both sides: the same ids and
+look, so the rows read them unchanged. `--move` re-taps analyzers onto the
+channels that exist (id=channel, 1-based), so two mics on a two-input interface
+can stand in for the band. A group already in the library with the same text is
+left as it is; a different one is kept in the library's trash before it is
+written over. The look is never written over a file the library already has,
+unless `--force`.
 """
 
 from __future__ import annotations
@@ -38,13 +39,13 @@ from hyperspace import bandrig, config, library
 
 def moves(text: str) -> dict[str, int]:
     """`kick=1,vox=2` → {"kick": 1, "vox": 2}; SystemExit for a word that is
-    no analyzer of the rig or an input below 1."""
+    no analyzer of the rig or a channel below 1."""
     held = {m.ident for m in bandrig.MICS}
     out: dict[str, int] = {}
     for part in filter(None, (p.strip() for p in text.split(","))):
         who, _, n = part.partition("=")
         if who not in held or not n.isdecimal() or int(n) < 1:
-            raise SystemExit(f"--move {part!r}: want id=input, the id one of {', '.join(sorted(held))}")
+            raise SystemExit(f"--move {part!r}: want id=channel, the id one of {', '.join(sorted(held))}")
         out[who] = int(n)
     return out
 
@@ -101,13 +102,10 @@ def list_devices() -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--library", type=Path, help="the library folder (default: [library] path)")
-    ap.add_argument("--device", default=None,
-                    help="the band's interface, a part of its name (default: the Scarlett, "
-                         "or BlackHole 16ch with --rehearse)")
     ap.add_argument("--rehearse", action="store_true",
                     help="every analyzer on one BlackHole 16ch, FL Studio's inserts")
     ap.add_argument("--sheet", action="store_true", help="print FL's routing table and stop")
-    ap.add_argument("--move", default="", help="analyzers onto other inputs: id=input,…")
+    ap.add_argument("--move", default="", help="analyzers onto other channels: id=channel,…")
     ap.add_argument("--force", action="store_true", help="write the look over a different one")
     ap.add_argument("--list-devices", action="store_true", help="list the inputs and stop")
     args = ap.parse_args(argv)
@@ -122,8 +120,10 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("--move is for the Scarlett: the rehearsal's inputs are REHEARSAL's")
     lib = library.Library(library_root(args.library), period=0.0)
     for section in (None, *bandrig.SECTIONS):
-        print(f"wrote {lib.save_patch(bandrig.group_doc(section, args.device, moved, args.rehearse))}")
+        print(f"wrote {lib.save_patch(bandrig.group_doc(section, moved, args.rehearse))}")
     print(f"{bandrig.LOOK}: {write_look(lib.home, bandrig.look_doc(), args.force)}")
+    names = ", ".join(bandrig.inputs_of(rehearse=args.rehearse))
+    print(f"the analyzers listen to this Mac's inputs {names}: name them so on the AUDIO page")
     return 0
 
 

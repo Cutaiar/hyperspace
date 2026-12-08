@@ -52,7 +52,7 @@ def _wires(sec: dict) -> list[tuple[str, str]]:
 
 def test_a_twenty_whose_copies_were_not_one_gets_an_instancing_node_before_every_scene():
     out = loadables.migrate(_twenty(COPIES)).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
     sec = out["graph"]
     assert sec["nodes"][-1] == {"kind": "instances"}
     assert _wires(sec) == [
@@ -157,7 +157,7 @@ def _patch(values: dict, **over) -> dict:
 
 def test_a_patch_eleven_puts_the_node_on_its_wires_and_its_outlet_and_keeps_was():
     out = fragments.forward(_patch({"view.instances": 3, "view.inst_amp": 0.25}))
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/16"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
     assert out["nodes"] == [{"kind": "shape"}, {"kind": "scene", "instance": 2},
                             {"kind": "instances"}]
     assert out["wires"] == [{"from": "shape.1", "to": "instances.1.geometry"},

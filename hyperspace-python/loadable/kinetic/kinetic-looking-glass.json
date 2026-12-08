@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "kinetic-looking-glass",
  "note": "Step in front of the webcam. You are the backdrop, folded into a kaleidoscope, and you are on every face of the tesseract. Right hand height counts the mirrors, rolling it swirls them, two hands apart zooms in. Raise the left hand and you turn to neon line art.",
  "graph": {
@@ -14,6 +14,17 @@
    },
    {
     "kind": "camera"
+   },
+   {
+    "kind": "analyzer",
+    "id": "analyzer",
+    "source": "audio",
+    "taps": [
+     [
+      1,
+      1.0
+     ]
+    ]
    }
   ],
   "wires": [
@@ -166,5 +177,11 @@
     "camera:FaceTime HD Camera"
    ]
   }
+ },
+ "layout": {
+  "analyzer:analyzer": [
+   -650,
+   0
+  ]
  }
 }

@@ -20,8 +20,7 @@ stands — a row's ends, its `scale`, a modifier's input, a macro's or a
 depth's subscriber, a value's key — and the GRAPH positions of an install.
 A band preset (a patch of the group `band`) names no analyzer: its
 `band.<i>.<key>` values are a band's, landed on whichever analyzer opens it,
-so it is left as it is. A shared device list with no `analyzer` gets one,
-and an install's band preset (`modules`) becomes that analyzer's layout in
+so it is left as it is. An install's band preset (`modules`) becomes that analyzer's layout in
 its tuning. On a document already in today's form this step changes nothing.
 
 A rig whose device list already holds a device of its own as `analyzer`
@@ -152,23 +151,6 @@ def rows(table: list, notes: list[str] | None = None) -> list:
     out = _walk(table, said, desk)
     if notes is not None:
         notes += said
-    return out
-
-
-def device_list(entries: list, notes: list[str] | None = None) -> list:
-    """A device list's entries with each send in today's ids and, when none is
-    `analyzer`, the default analyzer added at the end."""
-    out = []
-    for e in entries:
-        if isinstance(e, dict) and "send" in e:
-            send = e["send"]
-            e = {**e, "send": [rename(x) for x in send] if isinstance(send, list)
-                 else rename(send)}
-        out.append(e)
-    if not any(isinstance(e, dict) and e.get("role") == DEFAULT for e in out):
-        out.append(dict(ENTRY))
-        if notes is not None:
-            notes.append(ADDED.format(who=DEFAULT))
     return out
 
 

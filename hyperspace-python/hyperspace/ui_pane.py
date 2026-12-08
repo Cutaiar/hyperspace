@@ -225,15 +225,13 @@ def left(panel) -> None:
     a panel hidden or collapsed says nothing is (`where`, `Panel.in_meta_section`)."""
     from . import (  # (late: ui_graph imports this module)
         ui_analyzer_node,
-        ui_analyzers,
         ui_graph,
         ui_spectrogram,
     )
     undo.by_hand(_working())
     panel._param_under = None
-    panel._device_under = None
     # every analyzer whose pane drew no spectrogram last frame stops keeping its history
-    ui_spectrogram.release(panel, [*ui_analyzers.listed(panel), *ui_analyzer_node.running(panel)])
+    ui_spectrogram.release(panel, ui_analyzer_node.running(panel))
     st = panel.__dict__.get(ui_graph.STATE)
     if st is not None:
         st["pane_under"] = None

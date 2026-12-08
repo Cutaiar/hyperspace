@@ -29,19 +29,24 @@ def frames(samples: np.ndarray, sr: float, fps: float):
         yield samples[start : start + hop], hop / sr
 
 
-# the analyzer a fresh home has (`config.DEFAULT_ANALYZER`)
+# the analyzer a migrated loadable patch holds (`tools/migration/analyzernodes.py`)
 DEFAULT = "analyzer"
 
 
 def engine(ident: str = DEFAULT, *, sr: float = 48_000.0, chain=None, live: bool = False):
-    """An audio engine listing one analyzer device, `ident`, on the ``audio``
-    source — what a fresh home has — and its `audio.Listener`. `chain` (an
-    `analyzer.Analyzer`) stands in for the listener's own; `live` marks its
-    lanes live without a source stepping it, so `lanes_of` reads them."""
+    """An audio engine running one analyzer, `ident`, on the ``audio`` source,
+    held by a lane layer of its own that the engine takes as the deck on air
+    (`AudioEngine.on_air`), so it is the one a desk controls — and its
+    `audio.Listener` (its `owner` that layer). `chain` (an `analyzer.Analyzer`)
+    stands in for the listener's own; `live` marks its lanes live without a
+    source stepping it, so `lanes_of` reads them."""
     from hyperspace.audio import AudioEngine
+    from hyperspace.routing_sources import LaneLayer
 
     eng = AudioEngine(sr)
-    lst = eng.add_analyzer(ident, "audio")
+    layer = LaneLayer()
+    eng.on_air = lambda: layer
+    lst = eng.add_analyzer(ident, "audio", owner=layer)
     if chain is not None:
         lst.chain, lst.an = chain, chain.an
         eng.analyzers_changed()

@@ -153,7 +153,7 @@ F_KEYS = 8
 # the patch / meta controller split, by group, declared
 # once. Performance is what a loadable patch (loadable.py) holds and
 # replaces: the look, its LFOs and its macros. The meta controller is everything and the
-# room (the clock, the hands' feel, the analyzer and its source, the
+# room (the clock, the hands' feel, the audio source and this Mac's inputs, the
 # output, the UI, the desk's own feel: `desk.slew`, routing.register_desk),
 # which a loadable patch never moves, so a tapped BPM or the band
 # scene survives a loadable patch load. Every persisted param is in exactly one
@@ -194,14 +194,13 @@ PATCH_GROUPS = ("view", "rot", "transform", "camera", "instances", "pattern", "f
                       "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "bands",
                       "mod")
 # an analyzer node's params (`declare_analyzer_node`: ``band.<id>.*``), the patch's: its
-# layout, drive, dynamics, trim and each band's strip. The environment's analyzer
-# devices' params of the same spelling are group `analyzer`, the meta controller's
+# layout, drive, dynamics, trim and each band's strip
 ANALYZER_NODE_GROUP = "bands"
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
 # `input`: this Mac's inputs' gains (``input.<name>.gain``, `inputs.Inputs.declare`)
 SHARED_META_GROUPS = ("tempo", "hands", "band", "audio", "output",
-                  "overlay", "ui", "desk", "playlist", "world", "analyzer", "input")
+                  "overlay", "ui", "desk", "playlist", "world", "input")
 # the shared meta groups that are this Mac's own: kept in the Mac's home, never saved
 # with an install nor landed from one (installs are in the library both Macs share).
 # They stay params, so the panel, undo and a desk reach them as any other
@@ -850,7 +849,7 @@ def chase_reaches(p: Param) -> bool:
             and p.group not in CHASE_REFUSED_GROUPS)
 
 
-# the alias family of the analyzer a desk controls, the lowest id's
+# the alias family of the analyzer a desk controls, the on-air deck's lowest id's
 # (`AudioEngine.controls`): ``band.ctl.<i>.<key>``, ``band.ctl.gain``
 CTL = "ctl"
 # the words under ``band.`` that are the desk's controls, never an analyzer's id
@@ -859,7 +858,7 @@ CTL_WORDS = ("select", "sel", "add", "remove", "reset", "preset", "reload", CTL)
 
 
 def is_analyzer_id(pid: str) -> bool:
-    """Is `pid` an analyzer device's own param, ``band.<id>.…`` (an id never
+    """Is `pid` an analyzer node's own param, ``band.<id>.…`` (an id never
     decimal and never one of `CTL_WORDS`)?"""
     head, dot, rest = pid.partition(".")
     ident, dot2, _ = rest.partition(".")
@@ -878,7 +877,7 @@ def analyzer_id_of(pid: object) -> str | None:
 def is_ctl_id(pid: str) -> bool:
     """Is `pid` one of the desk's controls of the analyzer it controls —
     ``band.select``, ``band.sel.fn``, ``band.ctl.2.post``, ``band.preset`` —
-    rather than an analyzer device's own (``band.<id>.*``, an id never one of
+    rather than an analyzer node's own (``band.<id>.*``, an id never one of
     `CTL_WORDS`)?"""
     head, dot, rest = pid.partition(".")
     return head == "band" and bool(dot) and rest.partition(".")[0] in CTL_WORDS
@@ -908,8 +907,7 @@ def is_shared_meta_id(pid: str | None) -> bool:
 
 def is_scale_id(pid: str | None) -> bool:
     """May a route's `scale` name `pid`: a shared meta param, or an
-    analyzer's own (its drive, ``band.<id>.gain``: an analyzer node's inside
-    the deck that holds one, an analyzer device's elsewhere)."""
+    analyzer node's own (its drive, ``band.<id>.gain``)."""
     return is_shared_meta_id(pid) or (isinstance(pid, str) and is_analyzer_id(pid))
 
 
@@ -954,9 +952,7 @@ def part_of_id(pid: str, group: str | None = None) -> str | None:
     show it) are the patch's whatever their node."""
     if pid in SHARED_META_IDS:
         return "shared_meta"
-    # an analyzer's own settings, ``band.<id>.*``, are a patch's by their spelling
-    # (an analyzer node's); an analyzer device's, of the same spelling, are classed
-    # by their group (`analyzer`) where the registry holds them. DEBT: analyzer-ids-two-parts
+    # an analyzer node's own settings, ``band.<id>.*``, are a patch's by their spelling
     if group is None and is_analyzer_id(pid):
         return "patch"
     if group is None and (is_node_param(pid)
@@ -1070,24 +1066,7 @@ class Registry:
         meta_reg = self.meta_reg
         if meta_reg is not None and meta_reg is not self and part_of(p) == "shared_meta":
             return meta_reg.add(p)            # (its one duplicate check, every deck)
-        held = self._p.get(p.id)
-        if (held is not None and part_of(p) == "patch" and meta_reg is not None
-                and meta_reg is not self and meta_reg._p.get(p.id) is held):
-            return self._shadow(p)
         return self._put(p)
-
-    def _shadow(self, p: Param) -> Param:
-        """`p`, this deck's own, over the shared meta param of its id: an
-        analyzer node ``bass``'s ``band.bass.gain`` over the analyzer device
-        ``bass``'s. Inside this deck the id is `p`'s (its rows, its undo,
-        its save); the meta registry and every other deck keep the shared
-        one, which reads through again when `p` is removed (`remove`)."""
-        self.__dict__.setdefault("_shadowed", set()).add(p.id)
-        self._p[p.id] = p
-        self.serial += 1
-        if self.chasing:
-            p._chase = chase_reaches(p)
-        return p
 
     def __getitem__(self, pid: str) -> Param:
         return self._p[pid]
@@ -1142,12 +1121,6 @@ class Registry:
         if p is not None and p.modulated:
             p._held = False
             p.apply()            # hand the object its base back
-        shadowed = self.__dict__.get("_shadowed")
-        if p is not None and shadowed is not None and pid in shadowed:
-            shadowed.discard(pid)
-            q = meta_reg.get(pid) if meta_reg is not None and meta_reg is not self else None
-            if q is not None:
-                self._p[pid] = q          # the shared one this deck's own shadowed
         return p
 
     def remove_prefix(self, prefix: str) -> list[Param]:
@@ -1452,22 +1425,6 @@ class MetaRegistry(Registry):
     def __init__(self):
         super().__init__()
         self._decks: list[Any] = []       # weak references to the following registries
-        # values of analyzers this environment does not list yet, by id
-        # (`hold`): landed when the analyzer is listed (`build_meta`)
-        self.held: dict[str, Any] = {}
-
-    def hold(self, values: dict[str, Any]) -> list[str]:
-        """Keep each value of `values` that is an analyzer device's
-        (`is_analyzer_id`) until that analyzer is listed — a show's tuning
-        lands before the devices open; returns the ids it did not keep."""
-        held = self.__dict__.setdefault("held", {})
-        rest = []
-        for pid, v in values.items():
-            if is_analyzer_id(pid):
-                held[pid] = v
-            else:
-                rest.append(pid)
-        return rest
 
     def _follow(self, deck: Registry) -> None:
         import weakref
@@ -1521,15 +1478,11 @@ class MetaRegistry(Registry):
             raise ValueError(f"{p.id} closes over one deck: each deck's own, never shared")
         decks = self.decks
         for d in decks:
-            held = d._p.get(p.id)
-            if held is not None and part_of(held) != "patch":
+            if p.id in d._p:
                 raise ValueError(f"duplicate param id {p.id}")
         self._put(p)
         for d in decks:
-            if p.id in d._p:          # the deck's own of this id shadows it there (`_shadow`)
-                d.__dict__.setdefault("_shadowed", set()).add(p.id)
-            else:
-                d._put(p)
+            d._put(p)
         return p
 
     def remove(self, pid: str) -> Param | None:
@@ -2643,8 +2596,8 @@ def build_registry(view, control, audio, bank=None, fx=None,
                    meta_reg: MetaRegistry | None = None) -> Registry:
     """Declare every parameter the surface owns.
 
-    `audio` is the audio engine; a stand-in without `listed` has no
-    analyzer (`build_meta`). Its capture side is optional too: with `start_mic` / `stop` and a
+    `audio` is the audio engine; a stand-in without `controls` has no
+    analyzer the desk controls (`build_meta`). Its capture side is optional too: with `start_mic` / `stop` and a
     `devices` list (audio.AudioEngine) ``audio.mic`` and ``audio.device`` do
     something; without them they are declared anyway, so a key row (`M`)
     resolves with or without a panel. `fx` (fx.FxState, the renderer's
@@ -2720,8 +2673,7 @@ def _master_params(r: Registry, pre: str, label: str, chain, g: str,
                    alias: bool = False, modulatable: bool = False) -> None:
     """An analyzer's three master knobs under `pre` on `r`: drive, dynamics
     and trim. `modulatable`: an analyzer node's are route targets as every
-    patch param is; an analyzer device's are the meta controller's, and an
-    alias is none."""
+    patch param is; the desk's alias of them is none."""
     r.continuous(f"{pre}.gain", f"{label} drive",
                  lambda: chain().gain, lambda v: setattr(chain(), "gain", v),
                  taper=tapers.T_DRIVE, fmt=tapers.fmt_gain, group=g, modulatable=modulatable,
@@ -2745,16 +2697,13 @@ def _master_params(r: Registry, pre: str, label: str, chain, g: str,
 
 def analyzer_node_ids(r: Registry, ident: str) -> list[str]:
     """The ids of analyzer node `ident`'s own params `r` holds (``band.<id>.*``,
-    group `ANALYZER_NODE_GROUP`), in registry order; an analyzer device's of
-    the same id are not among them."""
+    group `ANALYZER_NODE_GROUP`), in registry order."""
     pre = f"band.{ident}."
     return [p.id for p in r if p.id.startswith(pre) and p.group == ANALYZER_NODE_GROUP]
 
 
 def drop_analyzer_node(r: Registry, ident: str) -> list[str]:
-    """Analyzer node `ident`'s params out of `r`; where an analyzer device's
-    of the same id was shadowed by one, the device's reads through again
-    (`Registry.remove`). Returns the ids dropped."""
+    """Analyzer node `ident`'s params out of `r`. Returns the ids dropped."""
     gone = analyzer_node_ids(r, ident)
     for pid in gone:
         r.remove(pid)
@@ -2768,10 +2717,9 @@ def declare_analyzer_node(r: Registry, lst, relayout: Callable[[], None]) -> lis
     preset it is on ``band.<id>.patch`` (text, empty for none; kept on `lst`,
     so a rebuild keeps it), its master knobs ``band.<id>.gain|dyn|trim``, each
     band's strip ``band.<id>.<i>.*`` and each band's reset
-    ``band.<id>.<i>.reset`` (to its stock strip). Beside ``.patch``, the block
-    an analyzer device declares on the meta registry, under the same ids:
-    inside this deck the node's shadow the
-    device's (`Registry.add`), and nowhere else. `lst` is the node's
+    ``band.<id>.<i>.reset`` — back to what its band patch landed, as the
+    desk's ``band.reset`` (`control.Control.reset_band`, the meta registry's
+    `control`), else to its stock strip. `lst` is the node's
     `audio.Listener`, read at each get and set; `relayout` rebuilds this
     block when a layout landing changes the bands. Any block of `lst.id` the
     registry held before is dropped first. Returns the ids declared."""
@@ -2796,6 +2744,10 @@ def declare_analyzer_node(r: Registry, lst, relayout: Callable[[], None]) -> lis
         ch().st[i] = {}
 
     def reset(i: int) -> None:
+        control = getattr(r.meta_reg, "control", None)
+        if control is not None and control.home(lst) is r:
+            control.reset_band(i, lst.id, lst.owner)
+            return
         strip = band_strip(stock_values(ch().band_names), ch().n, bands=(i,))
         for pid, v in strip.items():
             p = r.get(f"{pre}.{pid.partition('.')[2]}")
@@ -2814,28 +2766,30 @@ def declare_analyzer_node(r: Registry, lst, relayout: Callable[[], None]) -> lis
         _band_params(r, f"{pre}.{i}", (lambda i=i: i),
                      lambda lb, b=name: f"{lst.label} {b} {lb.lower()}", ch, g, set_shaper)
         r.trigger(f"{pre}.{i}.reset", f"{lst.label} {name} reset", lambda i=i: reset(i),
-                  group=g, tip="Puts this band's whole strip back to its stock strip.")
+                  group=g, tip="Puts this band's whole strip back to what the analyzer's band "
+                               "patch landed, or to its stock strip when it is on none.")
     return analyzer_node_ids(r, lst.id)
 
 
 def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
-    """Declare the meta controller's params once: each analyzer device's
-    (``band.<id>.*``, rebuilt when the set of analyzers or one's layout
-    changes) and the desk's controls of the analyzer it controls (`CTL_WORDS`:
-    ``band.select``, ``band.sel.*``, ``band.ctl.*``, its presets), the audio
+    """Declare the meta controller's params once: the desk's controls of the
+    analyzer it controls (`CTL_WORDS`: ``band.select``, ``band.sel.*``,
+    ``band.ctl.*``, its presets; rebuilt when which analyzer that is, or its
+    bands, change), this Mac's inputs' gains, the audio
     transport, `app.restart` and the undo keys. What every deck shares by
     reference (`MetaRegistry`); the rest of the meta controller — the clock's,
     the hands', the outputs', the desk's, the panel's — is declared later on
     a deck's registry, which hands it here (`Registry.add`). `audio` is the
-    engine, or anything with `listed` and `controls` (tests pass a stand-in;
-    with neither, no analyzer); `control` the desk's analyzer controls
-    (`control.Control`); `restart` is the host's restart request; `media`
+    engine, or anything with `controls` (tests pass a stand-in;
+    with none, no analyzer); `control` the desk's analyzer controls
+    (`control.Control`), kept as the registry's `control`; `restart` is the host's restart request; `media`
     the meta controller's media sources (`media.channels.MediaSources`, or
     the deck's `Channels` that reads through them), whose mixer `audio.mix`
     listens to — none, a stand-in nobody feeds, and the toggle is not
     declared."""
     r = MetaRegistry()
     control.reg = r
+    r.control = control
 
     def band_params(*a, **k) -> None:
         _band_params(r, *a, **k)
@@ -2843,46 +2797,8 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
     def master_params(*a, **k) -> None:
         _master_params(r, *a, **k)
 
-    # ---- the analyzer devices ----
-    # One block per analyzer the engine lists (`AudioEngine.listed`), each
-    # under ``band.<id>.``, group `analyzer`: its layout as text (what a
-    # show saves; landing it rebuilds this block), its three master knobs,
-    # a strip per band and each band's reset.
-    def analyzer_params(lst) -> None:
-        g = "analyzer"
-        pre = f"band.{lst.id}"
-        ch = lambda: lst.chain
-
-        def set_layout(text: str) -> None:
-            try:
-                layout = json.loads(text)
-                before = ch().layout_version
-                ch().apply_layout(layout)
-            except (ValueError, TypeError, KeyError) as e:
-                warnings.warn(f"{pre}.layout: {e}", stacklevel=2)
-                return
-            if ch().layout_version != before:
-                audio.analyzers_changed()
-
-        def set_shaper(i: int, fn: int) -> None:
-            ch().params[i].fn = fn
-            ch().st[i] = {}
-
-        r.text(f"{pre}.layout", f"{lst.label} layout",
-               lambda: json.dumps(ch().layout(), sort_keys=True), set_layout, group=g,
-               tip="The analyzer's bands, where each listens. Saved with the show.")
-        master_params(pre, lst.label, ch, g)
-        for i, name in enumerate(ch().band_names):
-            band_params(f"{pre}.{i}", (lambda i=i: i),
-                        lambda lb, b=name: f"{lst.label} {b} {lb.lower()}",
-                        ch, g, set_shaper)
-            r.trigger(f"{pre}.{i}.reset", f"{lst.label} {name} reset",
-                      lambda i=i, ident=lst.id: control.reset_band(i, ident), group=g,
-                      tip="Puts this band's whole strip back to what the analyzer's current "
-                          "patch landed, or to the default strip when none is loaded.")
-
     # ---- the desk's controls of the analyzer it controls ----
-    # The listed analyzer with the lowest id (`AudioEngine.controls`): views
+    # The on-air deck's analyzer node with the lowest id (`AudioEngine.controls`): views
     # onto its params, never saved (`CTL_WORDS`). ``band.sel.*`` is its open
     # band's strip, ``band.ctl.<i>.*`` its band i's, ``band.ctl.gain|dyn|trim``
     # its master knobs; with no analyzer, none is declared.
@@ -2935,9 +2851,8 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
         if lst is None:
             return p
         # an analyzer node's params are its deck's, the deck on air whose
-        # analyzer the desk controls (`AudioEngine.controls`); a device's are here
-        from .audio import ENV
-        home = r if getattr(lst, "owner", ENV) == ENV else (r.on_air_reg or r)
+        # analyzer the desk controls (`AudioEngine.controls`)
+        home = r.on_air_reg or r
         if p.id.startswith("band.sel."):
             return home.get(f"band.{lst.id}.{control.selb}.{p.id[9:]}") or p
         if p.id.startswith(f"band.{CTL}."):
@@ -2945,24 +2860,9 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
         return p
 
     def build_analyzers() -> None:
-        for pid in [p.id for p in r if p.group == "analyzer" or is_ctl_id(p.id)]:
+        for pid in [p.id for p in r if is_ctl_id(p.id)]:
             r.remove(pid)
-        listed = list(audio.listed()) if hasattr(audio, "listed") else []
-        for lst in listed:
-            analyzer_params(lst)
         controls_params()
-        # a value held for an analyzer listed now lands: its layout first,
-        # which builds its bands, then the rest
-        held = r.__dict__.get("held") or {}
-        for lst in listed:
-            pre = f"band.{lst.id}."
-            mine = {pid: held.pop(pid) for pid in [k for k in held if k.startswith(pre)]}
-            if not mine:
-                continue
-            layout = mine.pop(f"{pre}layout", None)
-            if layout is not None:
-                r.restore({f"{pre}layout": layout})
-            r.restore(mine)
         # an analyzer node's layout may have moved with these (a band added
         # through the desk's controls): each deck rebuilds what moved
         for d in r.decks:
@@ -3030,8 +2930,9 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
                lambda i: setattr(audio, "channel", int(i)),
                lambda: [f"input {k + 1}" for k in range(audio.device_channels)],
                group=g, persist=False, modulatable=False,
-               tip="Which of the input device's channels the analyzer hears. An interface "
-                   "opens all its channels; this picks one, and changing it is immediate.")
+               tip="Which of the input device's channels the audio source is. An input of "
+                   "this Mac opens all its channels; this picks one, and changing it is "
+                   "immediate.")
     if hasattr(audio, "rescan"):
         r.trigger("audio.rescan", "Rescan devices", audio.rescan, group=g, modulatable=False,
                   tip="Read the input device list again — for a driver or an interface "

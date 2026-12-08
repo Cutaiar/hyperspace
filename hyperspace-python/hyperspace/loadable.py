@@ -1,8 +1,8 @@
 """The loadable patch: one file that holds everything a performance moment is.
-A save writes ``hyperspace.loadable/26`` (`SAVE_SCHEMA`), and a load reads
+A save writes ``hyperspace.loadable/27`` (`SAVE_SCHEMA`), and a load reads
 that schema only.
 
-  {"schema": "hyperspace.loadable/26", "name": "TRIP", "note": "…",
+  {"schema": "hyperspace.loadable/27", "name": "TRIP", "note": "…",
    "values": {id: base, …},            the patch part (params.PARTS)
    "routes": [row, …],                 the performer rows (routing.Binding)
    "desk":   [row, …],                 the APC40's patch layer (routing.Binding)
@@ -693,15 +693,12 @@ group_number = schema.group_number    # `group.3` → 3 (the one rule, GRAPH's t
 
 def group_entry(g: dict) -> dict:
     """A group's entry in the file's key order: id, name, patch (when it
-    has one), nodes, the roles of its device members (`devices`, the
-    environment's, when it has any), open — and `kept_by_host` (the rows a
-    spawn's conflict sheet gave the loadable patch) when present."""
+    has one), nodes, open — and `kept_by_host` (the rows a spawn's conflict
+    sheet gave the loadable patch) when present."""
     out = {"id": g["id"], "name": g["name"]}
     if g.get("patch"):
         out["patch"] = g["patch"]
     out["nodes"] = list(g["nodes"])
-    if g.get("devices"):
-        out["devices"] = list(g["devices"])
     out["open"] = bool(g.get("open"))
     if g.get("kept_by_host"):
         out["kept_by_host"] = copy.deepcopy(list(g["kept_by_host"]))
@@ -717,8 +714,7 @@ def read_groups(raw, held, refusal: Callable[[list[str]], tuple[set, list[str]]]
     not hold (`refusal(ids)` → (the ids kept, the words for the rest):
     `patches.groupable`'s rule) is left out in its words; a node already in an
     earlier group is left out of the later; a group left with no member is
-    dropped, said — but a group of devices alone (an interface's) stands; an
-    entry that is not a group is ignored, said. Pure."""
+    dropped, said; an entry that is not a group is ignored, said. Pure."""
     groups: list[dict] = []
     notes: list[str] = []
     seen: dict[str, str] = {}
@@ -747,9 +743,7 @@ def read_groups(raw, held, refusal: Callable[[list[str]], tuple[set, list[str]]]
             ok, words = refusal(kept)
             notes += [GROUP_REFUSED.format(name=name, why=w) for w in words]
             kept = [cid for cid in kept if cid in ok]
-        devices = [d for d in dict.fromkeys(g.get("devices") or ())
-                   if isinstance(d, str) and d] if isinstance(g.get("devices"), list) else []
-        if not kept and not devices:
+        if not kept:
             notes.append(GROUP_EMPTY.format(name=name))
             continue
         for cid in kept:
@@ -757,7 +751,7 @@ def read_groups(raw, held, refusal: Callable[[list[str]], tuple[set, list[str]]]
         patch = g.get("patch") if isinstance(g.get("patch"), str) else None
         kept_by = g.get("kept_by_host") if isinstance(g.get("kept_by_host"), list) else None
         groups.append(group_entry({"id": g["id"], "name": name, "patch": patch, "nodes": kept,
-                                   "devices": devices, "open": g.get("open") is True,
+                                   "open": g.get("open") is True,
                                    "kept_by_host": kept_by}))
     if bad:
         notes.append(GROUP_BAD)
@@ -1106,8 +1100,7 @@ class LoadedPatch:
             members[scheme], bank_notes = bank.parse(doc.get(bank.KEY))
             notes += bank_notes
         bank_ids = {f"{s}.{n}." for s, ids in members.items() for n in ids}
-        # the file's analyzer nodes: their ``band.<id>.*`` are theirs, whatever
-        # an analyzer device of the same id holds here (the node's shadow it)
+        # the file's analyzer nodes: their ``band.<id>.*`` land once the graph has made them
         analyzer_ids = {a.id for a in spec.analyzers} if spec is not None else set()
         for pid, v in dict(doc.get("values") or {}).items():
             p = reg.get(pid)
@@ -1170,7 +1163,7 @@ class LoadedPatch:
             # on a meta param goes on to the referee, which drops it in its
             # own words, so a later save writes the file without it
             tp = reg.get(b.target)
-            if tp is not None and not tp.modulatable and meta_refusal(b.target, tp) is None:
+            if tp is not None and not tp.modulatable and meta_refusal(b.target) is None:
                 notes.append(f"dropped {b.source} → {b.target}: not modulatable")
                 continue
             routes.append(b)
@@ -1468,7 +1461,7 @@ class LoadedPatch:
         doc.update(values=values,
                    # (not a row a hot reload left standing on a meta param)
                    routes=[b.to_json() for b in table.routes()
-                           if meta_row_refusal(b, reg=self.reg) is None],
+                           if meta_row_refusal(b) is None],
                    **self._modifiers_part(name),
                    **self._desk_part(name), macros=table.macros_doc(),
                    **{UNITS_KEY: dict(UNITS)})
@@ -1790,7 +1783,7 @@ class LoadedPatch:
             left = [cid for cid in nodes if cid in held]
             if len(left) == len(nodes):
                 continue
-            if left or g.get("devices"):           # (a group of devices alone stands)
+            if left:
                 g["nodes"] = left
             else:
                 groups.remove(g)
@@ -1807,7 +1800,7 @@ class LoadedPatch:
         out = []
         for g in groups:
             nodes = [cid for cid in g.get("nodes", ()) if cid in held]
-            if nodes or g.get("devices"):           # (a group of devices alone stands)
+            if nodes:
                 out.append(group_entry({**g, "nodes": nodes}))
         return out
 
@@ -1815,7 +1808,7 @@ class LoadedPatch:
         """What a save writes for the desk: ``{"desk": rows}``, the whole
         patch layer (the desk templates are retired)."""
         return {"desk": desk_json(b for b in self.router.table.desk()
-                                  if meta_row_refusal(b, reg=self.reg) is None)}
+                                  if meta_row_refusal(b) is None)}
 
     def signature(self) -> tuple:
         """What the strip's dirty dot compares: the performance bases, the

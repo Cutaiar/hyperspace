@@ -440,11 +440,10 @@ class Bridge:
     def lanes(self, audio) -> list[float]:
         """This frame's outbound readings, one per slot, in [0, 1]; `audio`
         is the audio engine, or None. ``lane@<id>`` is the on-air deck's
-        analyzer of that id when that deck holds one, else the environment's
-        (`AudioEngine.sent_lanes`)."""
+        analyzer node of that id (`AudioEngine.sent_lanes`)."""
         from .routing import band_count
         out: list[float] = []
-        lanes_of = getattr(audio, "sent_lanes", None) or getattr(audio, "lanes_of", None)
+        lanes_of = getattr(audio, "sent_lanes", None)
         for spec in self.send_spec:
             scheme, _, addr = spec.partition(":")
             if scheme.partition("@")[0] == "lane" and "@" in scheme:
