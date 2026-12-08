@@ -406,3 +406,19 @@ def test_rows_scrolled_out_of_the_pane_do_not_ask_whether_they_moved(rig, monkey
     rig.d.run(rig.d.wait(1))
     assert len(interface_map.rows(rig.store.raw, "scarlett")) == 20
     assert len(asked) < 12, asked
+
+
+def test_choosing_this_mac_s_hardware_is_this_mac_s_word_and_never_the_shared_entry(tmp_path):
+    root, home = tmp_path / "lib", tmp_path / "home"
+    root.mkdir()
+    home.mkdir()
+    store = DeviceList(root, home, seed=KIT)
+    reg = Registry(store)
+    panel = SimpleNamespace(devices=reg)
+    ui_interface.set_here_device(panel, "scarlett", "Volt 276")
+    assert store.device_here("scarlett") == "Volt 276"
+    assert ui_interface.shared_device(panel, "scarlett") == "Scarlett 18i20"
+    assert reg.relists == 1
+    ui_interface.set_here_device(panel, "scarlett", "Scarlett 18i20")
+    assert store.device_here("scarlett") is None, "the list's own name is no word of this Mac's"
+    store.close()
