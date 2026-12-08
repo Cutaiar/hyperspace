@@ -304,10 +304,12 @@ an idealized control object; draft PR #342 is its record.
   `struct {uint8 ver; uint8 id; float qw, qx, qy, qz}`, little-endian,
   100 Hz; orientation deltas go to the XW / YW / ZW phase offsets, never
   to a speed; a silent prop decays to no contribution.
-- DJ Link tempo: `{bpm, beat_phase, bar_phase, master_deck, on_air[]}`;
-  a pure-Python source first, Beat-Link-Trigger over OSC as the fallback.
-  MIDI clock in is the other tempo source. (DECISIONS currently says
-  neither is built: tempo is tap-only.)
+- Pro DJ Link from CDJs and DJM mixers on the wire (CDJ-3000, DJM-V10):
+  their beat packets carry the BPM and the beat within the bar, so the
+  bar could follow too, and their status packets the master deck and
+  what is on air. Not on a computer running Rekordbox's own Pro DJ Link
+  (one program per interface holds its ports). Rekordbox on the same
+  computer is followed by Ableton Link (`linkfollow.py`).
 - Audio delay compensation: stream latency + analysis latency − about
   1 ms, calibrated with a metronome.
 - FL Studio does not fuse 14-bit MSB/LSB pairs in "Link to controller":
