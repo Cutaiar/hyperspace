@@ -15,10 +15,11 @@ With no file, the first launch seeds one input, ``in``, on the system's default 
 device, and writes it. A file that can't be read is not written over: its inputs are not
 opened and the AUDIO page says why.
 
-**Gain.** Each input's `gain` is the shared meta param ``input.<name>.gain`` (group
-`GROUP`), saved with the install like the rest of the shared meta, and kept in the file as
-this Mac's last value. The bus applies it as it is drained (`Bus.gain`), so every analyzer
-tapping the input hears it after the gain.
+**Gain.** Each input's `gain` compensates for this Mac's hardware, so it is kept in this
+file alone. It is the shared meta param ``input.<name>.gain`` (group `GROUP`, one of
+`params.HERE_GROUPS`), so the panel, undo and a desk reach it, but no install saves or lands
+it: installs are in the library both Macs share. The bus applies it as it is drained
+(`Bus.gain`), so every analyzer tapping the input hears it after the gain.
 
 **Lost.** An input whose device isn't plugged in, or whose stream stops under it, is lost:
 its bus leaves the engine, `why` says why, and `poll` tries again on the registry's retry
@@ -389,7 +390,7 @@ class Inputs:
                              taper=tapers.T_DRIVE, fmt=tapers.fmt_gain, group=GROUP,
                              modulatable=False, widget="knob",
                              tip="This Mac's gain on the input, before any analyzer taps it: "
-                                 "the venue's level. Saved with the install.")
+                                 "this Mac's own, kept on this Mac and in no install.")
         build()
         self.on_change = build
 

@@ -246,3 +246,32 @@ def test_tone_refuses_the_live_rigs_channels_unless_asked():
     sig = tone.signal([(13, 220.0), (15, 3000.0)], 0.1, 48_000.0, 16)
     assert sig.shape == (4800, 16) and not sig[:, [c for c in range(16) if c not in (12, 14)]].any()
     assert np.abs(sig[:, 12]).max() == pytest.approx(tone.LEVEL, rel=0.01)
+
+
+def test_the_gain_is_this_macs_and_no_install_saves_or_lands_it(fake_sd, tmp_path):
+    from hyperspace.library import Library
+    from hyperspace.params import build_registry
+    from hyperspace.view import ViewState
+
+    fake_sd.devices.append(dict(SIXTEEN))
+    home = tmp_path / "home"
+    home.mkdir()
+    _write(home, {"in": {"device": "BlackHole 16ch", "gain": 1.0}})
+    eng, ins = _load(home)
+    lib = Library(tmp_path / "lib", period=0.0)
+    reg = build_registry(ViewState(), Control(eng), eng, lib.install)
+    lib.attach(reg)
+    reg["input.in.gain"].set(2.0)
+    lib.install.save("rig")
+    path = tmp_path / "lib" / "installs" / "rig.json"
+    doc = json.loads(path.read_text())
+    assert not [pid for pid in doc["tuning"] if pid.startswith("input.")]
+    reg["input.in.gain"].set(0.5)
+    assert not lib.install.is_dirty(), "this Mac's gain is no change to the install"
+    doc["tuning"]["input.in.gain"] = 4.0           # another Mac's, or an older build's
+    path.write_text(json.dumps(doc))
+    lib.install.load("rig")
+    assert ins.inputs["in"].gain == 0.5 and reg["input.in.gain"].value == 0.5
+    assert "input.in.gain" not in lib.install.session
+    ins.sync()
+    assert json.loads((home / FILE).read_text())["inputs"]["in"]["gain"] == 0.5

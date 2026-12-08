@@ -197,6 +197,10 @@ PATCH_GROUPS = ("view", "rot", "transform", "camera", "instances", "pattern", "f
 # `input`: this Mac's inputs' gains (``input.<name>.gain``, `inputs.Inputs.declare`)
 SHARED_META_GROUPS = ("tempo", "hands", "band", "audio", "output",
                   "overlay", "ui", "desk", "playlist", "world", "analyzer", "input")
+# the shared meta groups that are this Mac's own: kept in the Mac's home, never saved
+# with an install nor landed from one (installs are in the library both Macs share).
+# They stay params, so the panel, undo and a desk reach them as any other
+HERE_GROUPS = ("input",)
 
 # the shared meta params whose group is not their id's first segment
 # (`edit.undo`, `app.restart`: group `ui`; `seq.page`: group `desk`). The app's
@@ -887,6 +891,12 @@ def is_shared_meta_id(pid: str | None) -> bool:
     deck shares? By its group prefix, so a param this registry lacks (a band a layout has
     not built yet) is still classed."""
     return bool(pid) and part_of_id(pid) == "shared_meta"
+
+
+def is_here_id(pid: str | None) -> bool:
+    """Does `pid` name a param of a group this Mac keeps for itself (`HERE_GROUPS`),
+    which no install saves or lands?"""
+    return bool(pid) and pid.partition(".")[0] in HERE_GROUPS
 
 
 def is_meta_id(pid: str | None) -> bool:

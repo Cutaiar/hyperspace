@@ -5,7 +5,7 @@ The device combo lists `audio.input_devices()` when it is opened, and keeps that
 while it stays open: PortAudio is asked on a click, never every frame. A name is kept
 on Enter or on leaving the field (`Inputs.rename`); a refusal is said under the section.
 The gain is the shared meta param ``input.<name>.gain``, drawn as the panel draws any
-param, so its edit is undoable and saved with the install.
+param, so its edit is undoable; it is kept in this Mac's `inputs.json`, never an install.
 
 Control ids (the text after ``##``): ``inputs.<name>.name``, ``inputs.<name>.device``,
 ``inputs.<name>.remove``, ``inputs.add``; the gain's is its param id.
