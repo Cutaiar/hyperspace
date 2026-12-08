@@ -70,6 +70,7 @@ from .analyzer import N_MAX
 from .audio import AudioEngine
 from .bands import CEIL, KNEE
 from .control import Control
+from .control import key as analyzer_key
 from .geometry import SHAPES, menu
 from .graph import (
     ALL_OUTPUTS,
@@ -2426,7 +2427,7 @@ class Panel:
         # lines so the bar reads as working range / headroom / peak zone.
         a = lst.chain
         ctl = self.control.lst is lst and self.reg.get("band.select") is not None
-        selb = self.control.selected(lst.id, a.n)
+        selb = self.control.selected(lst, a.n)
         pin_in = self.__dict__.setdefault("_pins", {}).setdefault((lst.id, 0), [0.0] * N_MAX)
         pin_out = self._pins.setdefault((lst.id, 1), [0.0] * N_MAX)
         dl = imgui.get_window_draw_list()
@@ -2485,7 +2486,7 @@ class Panel:
                 if ctl:
                     self.reg["band.select"].set(i)
                 else:
-                    self.control.sel[lst.id] = i
+                    self.control.sel[analyzer_key(lst)] = i
             if imgui.is_item_hovered():
                 lo, hi = a.edges(i)
                 tooltip(f"{name} {lo:.0f}–{hi:.0f} Hz{self._lane_plane(i, f'lane@{lst.id}')}")

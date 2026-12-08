@@ -129,6 +129,7 @@ class AnalyzerNodes:
         self.held: dict[str, Any] = {}        # node id → its `audio.Listener`
         self.versions: dict[str, int] = {}    # node id → the layout its params were declared at
         reg.on_analyzers = self.moved
+        reg.analyzer_nodes = self              # how the desk finds a node's deck (`Control.home`)
 
     def settle(self, nodes) -> None:
         """Make the deck's analyzers exactly `nodes` (`graph.AnalyzerAt`s), in

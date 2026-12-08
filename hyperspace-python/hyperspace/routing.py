@@ -1018,9 +1018,11 @@ def sink_rows_from_send(role: str, send: Iterable, lanes: int | None = None
 
 
 def band_count(audio, scheme: str) -> int:
-    """How many bands the analyzer of lane scheme ``lane@<id>`` has while it
-    is listed, its lanes resting or not; 0 for none."""
-    find = getattr(audio, "analyzer", None)
+    """How many bands the analyzer of lane scheme ``lane@<id>`` that a sink or
+    the bridge sends has while it is listed (`AudioEngine.sent`: the on-air
+    deck's of that id, else the environment's), its lanes resting or not; 0
+    for none."""
+    find = getattr(audio, "sent", None) or getattr(audio, "analyzer", None)
     lst = find(scheme.partition("@")[2]) if find is not None else None
     return 0 if lst is None else int(lst.chain.n)
 
@@ -1035,12 +1037,15 @@ def sink_values(rows: Iterable[Binding], reg: Registry, analyzer=None) -> dict[i
     rests); ``lane@<id>:*`` every lane of it from its channel on, its band
     count whether it rests or not, so its lanes fall to 0 while it rests
     (nothing once it is no longer listed). A row on a channel a star also
-    fills wins it. `analyzer` is the audio engine (`AudioEngine.lanes_of`)."""
+    fills wins it. `analyzer` is the audio engine; ``lane@<id>`` is the on-air
+    deck's analyzer of that id when that deck holds one, else the
+    environment's (`AudioEngine.sent_lanes`)."""
     out: dict[int, float] = {}
     rows = [b for b in rows if b.enabled and b.is_sink]
     if not rows:
         return out
-    vector = getattr(analyzer, "lanes_of", None) or (lambda scheme: None)
+    vector = (getattr(analyzer, "sent_lanes", None) or getattr(analyzer, "lanes_of", None)
+              or (lambda scheme: None))
     seen: dict[str, np.ndarray | None] = {}
 
     def vec(head: str) -> np.ndarray | None:

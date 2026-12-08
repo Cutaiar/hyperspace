@@ -213,7 +213,8 @@ def _rows(panel, pre: str, keys, words: dict) -> None:
 
 def _presets(panel, lst) -> None:
     """The analyzer's band preset: a combo of the library's presets (a pick
-    opens it on this analyzer), reload, and save over it or as a new one."""
+    opens it on this analyzer), reload, and save over it or as a new one. `lst`
+    is a device's analysis or a deck's node's (`control.Control`, by its owner)."""
     control, lib = getattr(panel, "control", None), getattr(panel, "library", None)
     if control is None or lib is None or not hasattr(control, "load_preset"):
         return
@@ -222,16 +223,17 @@ def _presets(panel, lst) -> None:
     if ui_loadable._name_field(panel, key, lambda n: _save(panel, control, lst, n),
                                hint="patch name"):
         return
-    cur = control.current.get(lst.id)
+    owner = lst.owner
+    cur = control.on_preset(lst.id, owner)
     words = ["reload", "save", "as"]
-    shown = (cur + (" ●" if control.moved(lst.id) else "")) if cur else NO_PRESET
+    shown = (cur + (" ●" if control.moved(lst.id, owner) else "")) if cur else NO_PRESET
     width = -(sum(ui.chip_w(w) for w in words) + 3 * imgui.get_style().item_spacing.x)
     pick = preset_picker(panel, f"preset.{lst.id}", width, shown, cur)
     if pick is not None:
-        control.load_preset(pick, lst.id)
+        control.load_preset(pick, lst.id, owner)
     imgui.same_line()
     if ui.chip(f"reload##{lst.id}") and cur:
-        control.reload_preset(lst.id)
+        control.reload_preset(lst.id, owner)
     imgui.same_line()
     if ui.chip(f"save##{lst.id}"):
         if cur:
@@ -264,7 +266,7 @@ def _save(panel, control, lst, name: str) -> bool:
     """Write band preset `name` from analyzer `lst`; a refusal is the library's to say."""
     from .library import LibraryError
     try:
-        control.save_preset(name, lst.id)
+        control.save_preset(name, lst.id, lst.owner)
     except LibraryError as e:
         panel.library.say(warning=str(e))
         return False

@@ -2753,11 +2753,13 @@ def drop_analyzer_node(r: Registry, ident: str) -> list[str]:
 def declare_analyzer_node(r: Registry, lst, relayout: Callable[[], None]) -> list[str]:
     """Analyzer node `lst`'s params on a deck's registry `r`, as patch params
     (group `ANALYZER_NODE_GROUP`): ``band.<id>.layout`` (its bands as text,
-    which a load lands first: landing it rebuilds this block), its master
-    knobs ``band.<id>.gain|dyn|trim``, each band's strip
-    ``band.<id>.<i>.*`` and each band's reset ``band.<id>.<i>.reset`` (to its
-    stock strip). The block an analyzer device declares on the meta
-    registry, under the same ids: inside this deck the node's shadow the
+    which a load lands first: landing it rebuilds this block), the band
+    preset it is on ``band.<id>.patch`` (text, empty for none; kept on `lst`,
+    so a rebuild keeps it), its master knobs ``band.<id>.gain|dyn|trim``, each
+    band's strip ``band.<id>.<i>.*`` and each band's reset
+    ``band.<id>.<i>.reset`` (to its stock strip). Beside ``.patch``, the block
+    an analyzer device declares on the meta registry, under the same ids:
+    inside this deck the node's shadow the
     device's (`Registry.add`), and nowhere else. `lst` is the node's
     `audio.Listener`, read at each get and set; `relayout` rebuilds this
     block when a layout landing changes the bands. Any block of `lst.id` the
@@ -2792,6 +2794,10 @@ def declare_analyzer_node(r: Registry, lst, relayout: Callable[[], None]) -> lis
     r.text(f"{pre}.layout", f"{lst.label} layout",
            lambda: json.dumps(ch().layout(), sort_keys=True), set_layout, group=g,
            tip="The analyzer's bands, where each listens. Saved with the patch.")
+    r.text(f"{pre}.patch", f"{lst.label} band patch", lambda: lst.patch,
+           lambda v: setattr(lst, "patch", str(v or "")), group=g,
+           tip="The band patch this analyzer is on (`control.Control.load_preset`): what "
+               "the desk's band reset goes back to. Saved with the patch.")
     _master_params(r, pre, lst.label, ch, g, modulatable=True)
     for i, name in enumerate(ch().band_names):
         _band_params(r, f"{pre}.{i}", (lambda i=i: i),

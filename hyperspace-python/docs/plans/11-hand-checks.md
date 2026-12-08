@@ -9258,6 +9258,16 @@ Headless: `tests/graph/test_analyzer_node.py` (the entry read and written, refus
 
 **1010. The library as it was.** (Mac, the rig's show) Run through the library's loadables on both decks with music playing. *Pass:* every one loads with no new note and moves as it did before this build. *Fail:* a new note on a load, or a look that no longer reacts.
 
+### §4.4 Desk controls, band patches and sinks (rows 1244–1245)
+
+Headless: `tests/routing/test_desk_on_analyzer_node.py` (with the on-air deck's node the one the desk controls: the desk's band reset, a band patch from `band.preset`, a band added and removed land on the node in its deck's registry and on its deck's stack, never on the device of its id; a node and a device of one id keep their own open band; with no node on air the device as before; a band patch handed by owner; the node's patch saved in the loadable and read back after a fresh rig; a sink and the bridge sending the on-air deck's `lane@<id>`, a resting node sent resting), `tests/library/test_analyzer_node_patches.py` (a patch of nodes and old analyzer / audio-in device members lands only the device members in the device list). Live: `tests/audio/test_live_desk_on_node.py` (BlackHole 16ch channels 13–16). Restart. GRAPH does not offer a node's pane yet (§4.5): these use 1006's hand-made copy, its node renamed `analyzer` as in 1009.
+
+**1011. The desk on the on-air deck's node.** (Mac, the APC40, 1009's copy loaded on deck 1 and on air, the rig's device `analyzer` running) Under SHIFT, press a band patch pad, then move a SHIFT fader, then press the band reset; ⌘Z over the deck. *Pass:* the deck's look reacts to the patch; the reset puts the band back to that patch's; ⌘Z takes back the desk's changes on the deck (not on the analyzer device's pane); AUDIO's analyzer device's pane and the show's tuning of it are unchanged throughout. Crossfade to a deck with no node and press a band patch pad: it lands on the device, as before. *Fail:* the device's tuning changed, or ⌘Z reaching the device's stack for a change made on the node.
+
+**1012. The node's band patch after a relaunch.** (Mac, 1011's deck) Save the patch, quit, launch, load it. Move a band's fader off and press the band reset. *Pass:* the band goes back to the patch's setting, not the default strip; the patch's file has `band.analyzer.patch` naming the band patch. *Fail:* the reset landing the default strip, or a load note about `band.analyzer.patch`.
+
+**1013. A sink sends the on-air deck's analyzer.** (Mac, the bridge or any sink row on `lane@analyzer:*`, FL Studio or a MIDI monitor reading it; 1009's copy with its node on a different channel than the device's) Play a part only the node hears, then one only the device hears; crossfade between a deck holding the node and one without it. *Pass:* with the node's deck on air the sink follows the node's part only; with the other deck on air it follows the device's. *Fail:* the sink following the deck off air, or the device behind a node that rests.
+
 ## FT. The Kinect (row 1130, 2026-11-24)
 
 Headless: `tests/test_kinect.py` (depth to points, the device over a stand-in sensor).
