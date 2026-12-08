@@ -402,6 +402,11 @@ def pad(role, name="", controller="any"):
     return {"role": role, "kind": "gamepad", "controller": controller, "name": name}
 
 
+def desk(role, name, port):
+    """A generic MIDI desk entry under `role` on `port` (one no list holds), its name `name`."""
+    return {"role": role, "kind": "midi", "profile": "generic", "port": port, "name": name}
+
+
 def test_an_adopted_entry_reaches_the_file_and_the_other_mac_and_can_be_edited(macs):  # noqa: F811
     root, ha, hb = macs
     a, b, _ = two(root, ha, hb, list(LIST))
@@ -419,8 +424,8 @@ def test_an_adopted_entry_reaches_the_file_and_the_other_mac_and_can_be_edited(m
 def test_two_macs_adopting_one_role_at_once_each_keep_theirs_under_distinct_roles(macs):  # noqa: F811
     root, ha, hb = macs
     a, b, _ = two(root, ha, hb, list(LIST))
-    first = a.adopt(pad("stick", "a", "xbox"))
-    second = b.adopt(pad("stick", "b", "edge"))
+    first = a.adopt(desk("stick", "a", "Desk A"))
+    second = b.adopt(desk("stick", "b", "Desk B"))
     assert first == second == "stick"
     settle(a, b)
     for got in (a.raw, b.raw, on_disk(root)):
@@ -440,8 +445,8 @@ def test_a_write_of_the_other_mac_over_ours_of_one_length_is_read_again(macs, mo
     a, b, _ = two(root, ha, hb, list(LIST))
     before = on_disk(root)
     a._asked = b._asked = True              # (no cycle of their own: the test runs them by hand)
-    a.adopt(pad("stick", "a", "xbox"))
-    b.adopt(pad("stick", "b", "edge"))
+    a.adopt(desk("stick", "a", "Desk A"))
+    b.adopt(desk("stick", "b", "Desk B"))
     job_a, job_b = a._job(), b._job()
     real_put, real_read = devicelist._put, devicelist._read
     ran = {}

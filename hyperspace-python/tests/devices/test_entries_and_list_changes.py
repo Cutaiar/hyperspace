@@ -349,7 +349,7 @@ def test_the_list_is_watched_and_a_moved_list_closes_opens_and_reopens_only_what
     # no `[[devices]]` at all: the default list, as at launch
     _write(p, "", 1006.0)
     assert reg.watch() is True
-    assert [d.role for d in reg] == ["pad", "apc40", "leap", "bridge", "analyzer"]
+    assert [d.role for d in reg] == ["pad", "apc40", "leap", "bridge"]
     # no path: nothing is watched
     assert devices.DeviceRegistry([]).watch() is False
 
