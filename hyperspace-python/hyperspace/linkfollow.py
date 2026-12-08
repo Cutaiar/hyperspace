@@ -300,15 +300,16 @@ class Follower:
 
     # ---- once a frame ----
 
-    def poll(self, t: float) -> tuple[float, float] | None:
-        """``(bpm, beat)`` at frame time `t` — taken as now — or None."""
+    def poll(self, t: float) -> tuple[float, float, int] | None:
+        """``(bpm, beat, 1)`` at frame time `t` — taken as now — or None: the
+        session's beat says nothing of a bar, so only its phase counts."""
         if self._thread is None:
             self.step()
         with self._lock:
             tl = self.timeline()
             if tl is None or self.offset_us is None:
                 return None
-            return tl.bpm, tl.beat_at(self.now() * 1e6 + self.offset_us)
+            return tl.bpm, tl.beat_at(self.now() * 1e6 + self.offset_us), 1
 
     def timeline(self) -> Timeline | None:
         """The timeline of the measured session, from whichever of its peers
@@ -391,10 +392,11 @@ class Follower:
             self.watch.stop()
 
 
-def connect(clock, follower: Follower | None = None, watch=None) -> Follower:
-    """`clock` follows a Link session from now on: Rekordbox's, once its LINK is on."""
+def connect(clock, source=None, watch=None):
+    """`clock` follows `source` from now on (anything with `poll` and `close`):
+    by default a Link session, Rekordbox's once its LINK is on."""
     disconnect(clock)
-    clock.link = follower if follower is not None else Follower(watch=watch)
+    clock.link = source if source is not None else Follower(watch=watch)
     return clock.link
 
 

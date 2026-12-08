@@ -53,14 +53,16 @@ step's time, so it too reads exactly phase 0 (lfo.py). Nothing here
 imports from the host: `register` takes the registry as a duck-typed argument, the
 way hands/core.py does.
 
-**Linked** (`link`, a `linkfollow.Follower` or anything with its `poll`),
-each `tick` takes the session's BPM and the phase of its beat: the BPM
-through `set_bpm`, then the downbeat moved by under half a beat so the
-clock's beat, nudge aside, lands on the session's. The whole beats are
-left alone, so the trigger still says which beat is the one — pressed
-while linked, it lands on the session's nearest beat — and the nudge still
-shifts the grid, now against the DJ's beat. A tap, a step or a typed BPM
-holds for one frame. While the session is silent the clock runs free from
+**Linked** (`link`, anything `Followed`: a CDJ's beats, `prolink.Listener`,
+before Rekordbox's Link session, `linkfollow.Follower`, in an `Either`),
+each `tick` takes the source's BPM and its beat: the BPM through
+`set_bpm`, then the downbeat moved by the shorter way so the clock's
+beat, nudge aside, lands on the source's. Link's beat names no bar, so
+only its phase is taken: the trigger still says which beat is the one —
+pressed while linked, it lands on the session's nearest beat. A CDJ
+counts its bar in fours, so in 4/4 the clock's bar 1 is the player's. The
+nudge shifts the grid against the DJ's beat. A tap, a step or a typed BPM
+holds for one frame. While the source is silent the clock runs free from
 where it left it.
 """
 
@@ -84,9 +86,36 @@ GROUP = "tempo"
 
 
 class Followed(Protocol):
-    """What a clock may follow (`linkfollow.Follower`): a tempo and a beat at `t`."""
+    """What a clock may follow (`linkfollow.Follower`, `prolink.Listener`): a
+    tempo, a beat and the beats it counts a bar in (1: none) at `t`."""
 
-    def poll(self, t: float) -> tuple[float, float] | None: ...
+    def poll(self, t: float) -> tuple[float, float, int] | None: ...
+
+
+class Either:
+    """Several sources, the first that answers followed: CDJs on the network
+    before Rekordbox's Link session. `close` closes them all."""
+
+    def __init__(self, *sources):
+        self.sources = sources
+        self.answered = None              # the source followed this frame
+
+    def poll(self, t: float) -> tuple[float, float, int] | None:
+        for s in self.sources:
+            got = s.poll(t)
+            if got is not None:
+                self.answered = s
+                return got
+        self.answered = None
+        return None
+
+    @property
+    def linked(self) -> bool:
+        return self.answered is not None
+
+    def close(self) -> None:
+        for s in self.sources:
+            s.close()
 
 
 def _clamp(x, a, b):
@@ -124,18 +153,22 @@ class Clock:
         if self.link is not None:
             got = self.link.poll(t)
             if got is not None:
-                bpm, beat = got
-                self.follow(bpm, beat, t)
+                bpm, beat, bar = got
+                self.follow(bpm, beat, t, bar)
 
-    def follow(self, bpm: float, beat: float, t: float | None = None) -> None:
-        """Take `bpm`, and put the clock's beat (nudge aside) on `beat`'s phase
-        by the shorter way round; its whole beats, so the bar, stay. A BPM
-        past the clock's range is clamped, and its phase is not followed."""
+    def follow(self, bpm: float, beat: float, t: float | None = None, bar: int = 1) -> None:
+        """Take `bpm`, and put the clock's beat (nudge aside) on `beat` by the
+        shorter way round, modulo `bar`: 1 takes the beat's phase alone and
+        leaves the whole beats, so the bar, to the trigger; a `bar` of the
+        meter's own beats (a CDJ's 4 in 4/4) puts the clock's bar 1 on the
+        source's. A bar of another length is taken as 1. A BPM past the
+        clock's range is clamped, and its beat is not followed."""
         t = self._t(t)
         self.set_bpm(bpm, t)
         if self.bpm != bpm:
             return
-        err = (beat - (self.beat(t) - self.nudge) + 0.5) % 1.0 - 0.5
+        n = bar if bar == self.beats_per_bar else 1
+        err = (beat - (self.beat(t) - self.nudge) + n / 2) % n - n / 2
         self.t0 -= err * 60.0 / self.bpm
 
     def _t(self, t: float | None) -> float:

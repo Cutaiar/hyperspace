@@ -134,7 +134,8 @@ def test_the_offset_is_measured_from_pongs_and_the_beat_follows_the_timeline(fol
     assert wire.sent[0][1] == ("127.0.0.1", 40000)    # the pings go to its endpoint
     measured(now, wire, f)
     assert f.offset_us == pytest.approx(OFFSET_US)
-    bpm, beat = f.poll(now.t)
+    bpm, beat, bar = f.poll(now.t)
+    assert bar == 1
     assert bpm == pytest.approx(120.0)
     # ghost time is ours plus the offset; 120 BPM is two beats a second
     assert beat == pytest.approx(10.0 + 2 * (now.t + OFFSET_US / 1e6))
@@ -285,7 +286,7 @@ def test_a_follower_on_this_computer_hears_a_peer_by_multicast_and_locks_to_it()
             time.sleep(0.02)
             got = f.poll(time.perf_counter())
         assert got is not None, f.words()
-        bpm, beat = got
+        bpm, beat, _bar = got
         assert bpm == pytest.approx(124.0, abs=1e-3)
         expect = (time.perf_counter() * 1e6 + OFFSET_US) / 1e6 * 124.0 / 60.0
         assert beat == pytest.approx(expect, abs=0.01)        # within 5 ms at 124
@@ -305,7 +306,7 @@ class Session:
         self.on = True
 
     def poll(self, t):
-        return (self.bpm, self.beat_at_0 + t * self.bpm / 60.0) if self.on else None
+        return (self.bpm, self.beat_at_0 + t * self.bpm / 60.0, 1) if self.on else None
 
 
 def frac(x):

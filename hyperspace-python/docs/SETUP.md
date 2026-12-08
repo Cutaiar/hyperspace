@@ -241,14 +241,28 @@ axes = ["/1/fader1", "/1/fader2"]   # → phone:1/fader1, phone:1/fader2
 hits = ["/1/push1"]                 # → phone:1/push1, a button
 ```
 
-## Rekordbox's tempo
+## The DJ's tempo: CDJs or Rekordbox
 
-With Rekordbox on the same Mac, the clock can follow the DJ: tempo and beat.
+The clock can follow the DJ's tempo and beat: from CDJs and a DJM mixer on
+the network, or from Rekordbox on the same Mac.
+
+**CDJs** (CDJ-2000NXS2, CDJ-3000, a DJM-900NXS2 or DJM-V10): plug this
+Mac into the same switch as the players and the mixer, then press **Link
+to Rekordbox or CDJs**. The row says "Following player 2 · on air" while a
+deck plays. Hyperspace only listens; it appears nowhere on the DJ's
+network. It follows the playing deck that is on air (it cannot tell which
+deck is the tempo master), and in 4/4 its bar too, so **one** is not
+needed. Tracks must be analysed in Rekordbox (beat grid set), or the
+players send no beats. Not while Rekordbox runs on this Mac: its own link
+to CDJs needs the port, so Hyperspace leaves it alone and follows
+Rekordbox by Link instead.
+
+**Rekordbox** on the same Mac:
 
 1. In Rekordbox (Performance mode), turn on the global **LINK** button,
    then **LINK** on the deck that should set the tempo — usually the one
    you press **MASTER** on.
-2. In Hyperspace, press **Link to Rekordbox** under the tempo pad on
+2. In Hyperspace, press **Link to Rekordbox or CDJs** under the tempo pad on
    GRAPH's head. The row says what it hears: "Rekordbox isn't running",
    "Turn on LINK in Rekordbox", then "Linked · 1 Link peer". The pad
    says LINK.
@@ -259,7 +273,6 @@ With Rekordbox on the same Mac, the clock can follow the DJ: tempo and beat.
 
 Nothing Hyperspace does changes Rekordbox's tempo. Press the row again to
 unlink; the clock runs on from where it was. A launch starts unlinked.
-CDJs and DJM mixers on a network (Pro DJ Link) are not followed.
 
 ## The Ultraleap hands
 

@@ -28,13 +28,15 @@ shows — one block, `BLOCK_W` × `BLOCK_H`:
   pick from; **one** fires ``lfo.trigger`` (⇧B, the APC's METRONOME): the
   downbeat is now, and every synced LFO and the sequencer's grid land on
   it;
-- the **link** (`link_row`), under both: "Link to Rekordbox" until it is
-  pressed, then what the link hears (`linkfollow.Follower.words`): whether
-  Rekordbox runs, whether its LINK is on, and linked, how many Link peers.
+- the **link** (`link_row`), under both: "Link to Rekordbox or CDJs" until
+  it is pressed (`link_up`), then what it hears (`link_words`): a CDJ
+  followed (`prolink.Listener`), else whether Rekordbox runs, whether its
+  LINK is on, and linked, how many Link peers (`linkfollow.Follower`).
   Pressed again it lets go and the clock runs free from where it was.
   Linked, the pad says LINK where it said TAP: the tempo and the beat are
-  the DJ's, and a tap, a step or a typed tempo holds for a frame; **one**
-  still puts beat 1 on the nearest beat, and nudge still shifts the grid.
+  the DJ's — from a CDJ in 4/4 the bar too — and a tap, a step or a typed
+  tempo holds for a frame; by Link **one** still puts beat 1 on the
+  nearest beat, and nudge still shifts the grid.
 
 The tempo node on the canvas (``group:tempo``, there while a desk row or a
 route reaches the clock) shows the block as its selection view, and under
@@ -51,7 +53,7 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import idle_lights, linkfollow, ui
+from . import idle_lights, linkfollow, prolink, tempo, ui
 from .lfo import GROUP as LFO_GROUP
 from .tempo import GAP, METERS
 from .tempo import GROUP as TEMPO_GROUP
@@ -127,19 +129,50 @@ def block(panel) -> None:
 # ---------------------------------------------------------------- the link
 
 LINK = "tempo.link"   # the row's imgui id: the link is no param
-LINK_WORDS = "Link to Rekordbox"
-REKORDBOX = "rekordbox"   # its process, for the row's words
-LINK_TIP = ("Follow Rekordbox's tempo and beat. In Rekordbox (Performance mode) turn on "
-            "the global LINK button, and LINK on the deck that sets the tempo. Nothing "
-            "here changes Rekordbox's tempo. Linked, one still says which beat is bar 1.")
-LINKED_TIP = ("{words}. Rekordbox's tempo and beat drive the clock; one puts bar 1 on the "
-              "nearest beat, nudge shifts the grid against it. Click to unlink: the clock "
-              "runs free from where it is.")
+LINK_WORDS = "Link to Rekordbox or CDJs"
+REKORDBOX = "rekordbox"   # its process: while it runs here, the CDJs' port is its own
+LINK_TIP = ("Follow the DJ's tempo and beat. CDJs on this Mac's network are followed first: "
+            "the playing deck that is on air, and its bar. Else Rekordbox on this Mac: in "
+            "Performance mode turn on the global LINK button and LINK on the deck that sets "
+            "the tempo; one still says which beat is bar 1. Nothing here changes the DJ's tempo.")
+LINKED_TIP = ("{words}. The DJ's tempo and beat drive the clock (from CDJs, the bar too, in "
+              "4/4); nudge shifts the grid against it. Click to unlink: the clock runs free "
+              "from where it is.")
+
+
+def link_up(clock) -> None:
+    """Link the clock to the CDJs on the network, else to Rekordbox by Link.
+    The CDJs' port is not touched while Rekordbox runs on this computer: its
+    own link to CDJs needs it. The first look at the process list is the
+    listener's, off the frame, before it opens the port."""
+    watch = idle_lights.AppWatch([REKORDBOX])
+    looked = []
+
+    def allowed() -> bool:
+        if not looked:
+            watch.check()
+            looked.append(True)
+        return not watch.running
+
+    linkfollow.connect(clock, tempo.Either(prolink.Listener(allowed=allowed),
+                                           linkfollow.Follower(watch=watch)))
 
 
 def link_words(clock) -> str:
-    """The link row's words: the offer, or what the link hears."""
-    return LINK_WORDS if clock.link is None else clock.link.words()
+    """The link row's words: the offer, or what the link hears — the CDJs'
+    when one is followed or any was heard and Link has nobody, else Link's."""
+    link = clock.link
+    if link is None:
+        return LINK_WORDS
+    sources = getattr(link, "sources", None)
+    if not sources:
+        return link.words()
+    cdjs, session = sources
+    if cdjs.linked:
+        return cdjs.words()
+    if session.linked:
+        return session.words()
+    return cdjs.words() or session.words()
 
 
 def linked(clock) -> bool:
@@ -155,7 +188,7 @@ def link_row(panel, width: float) -> None:
     imgui.pop_font()
     if hit:
         if clock.link is None:
-            linkfollow.connect(clock, watch=idle_lights.AppWatch([REKORDBOX]))
+            link_up(clock)
         else:
             linkfollow.disconnect(clock)
     if imgui.is_item_hovered():

@@ -304,12 +304,13 @@ an idealized control object; draft PR #342 is its record.
   `struct {uint8 ver; uint8 id; float qw, qx, qy, qz}`, little-endian,
   100 Hz; orientation deltas go to the XW / YW / ZW phase offsets, never
   to a speed; a silent prop decays to no contribution.
-- Pro DJ Link from CDJs and DJM mixers on the wire (CDJ-3000, DJM-V10):
-  their beat packets carry the BPM and the beat within the bar, so the
-  bar could follow too, and their status packets the master deck and
-  what is on air. Not on a computer running Rekordbox's own Pro DJ Link
-  (one program per interface holds its ports). Rekordbox on the same
-  computer is followed by Ableton Link (`linkfollow.py`).
+- Pro DJ Link, the next step past listening (`prolink.py` follows the
+  players' broadcast beats and the mixer's on-air flags today): a
+  virtual CDJ — keep-alives to port 50000 every 1.5 s under an unused
+  player number, status packets to port 50002 — would say which player
+  is the tempo master, and with the players' database queries (TCP) the
+  track's title, artist and key. It puts Hyperspace on the DJ's network
+  as a device, so it wants the owner's word and a check on real gear.
 - Audio delay compensation: stream latency + analysis latency − about
   1 ms, calibrated with a metronome.
 - FL Studio does not fuse 14-bit MSB/LSB pairs in "Link to controller":
