@@ -9244,6 +9244,20 @@ Headless: `tests/audio/test_analyzer_owners.py` (two owners each holding `bass`,
 
 **1005. The desk's analyzer across a crossfade.** (Mac, the APC40, only the environment's analyzers) Move a SHIFT fader, crossfade to the other deck and move it again. *Pass:* both moves reach the analyzer with the lowest id, and its pane says "controls: this one" throughout. *Fail:* the desk's faders reaching nothing, or another analyzer, after the crossfade.
 
+### §4.3 The analyzer node and its params (rows 1241–1243)
+
+Headless: `tests/graph/test_analyzer_node.py` (the entry read and written, refused in words, building nothing of the picture, drawn on GRAPH), `tests/registry/test_analyzer_node_params.py` (its params in its deck alone, saved and landed layout first, undo, a route onto one, the shadowing of a device of its id, a device's still refused), `tests/routing/test_analyzer_node_lanes.py` (it runs for its deck alone, an edit in place, a delete, a patch going, an undo of a load, a patch with no node on the environment's lane, the desk's controls on the on-air deck's node, a spawn through GRAPH), `tests/library/test_analyzer_node_patches.py` (lift, check, spawn under a free id). Live: `tests/audio/test_live_analyzer_node.py` (BlackHole 16ch channels 13–16). GRAPH does not draw the node or offer one yet (§4.5): a check below adds one to a copy of a loadable by hand.
+
+**1006. A patch holding an analyzer node.** (Mac, a scratch copy of a loadable in the library, an input playing music on two channels) Add to its `graph.nodes` `{"kind": "analyzer", "id": "bass", "source": "<the input's role>", "taps": [[<ch>, 1.0], [<ch+1>, 1.0]]}` and to its `routes` `{"source": "lane@bass:1", "target": "shape.1.bright", "op": "push", "value": 0.6}`; load it on deck 1. *Pass:* the shape brightens with the bass on deck 1; loaded on deck 2 too, each deck moves with its own; deck 2 with another loadable does not move. *Fail:* a load note about the node, no movement, or the other deck moving with it.
+
+**1007. An older build reading it.** (both Macs, one on this build and one before it, the Drive library) Save 1006's patch on this build and open it on the other Mac. *Pass:* the older build says the graph section is not read (an unknown node kind `analyzer`) and draws black, the file untouched; this build opens it whole. *Fail:* the older build crashing, or the file rewritten.
+
+**1008. Its settings save with the patch.** (Mac, 1006's patch on air, the APC40) With that deck on air, move a SHIFT fader (the desk's analyzer is the on-air deck's node), save the patch, load another and load it again. *Pass:* the node, its taps and the moved setting come back. *Fail:* the setting at its default, or the environment's analyzer moved instead.
+
+**1009. A node and a device of one id.** (Mac, the rig's show, its analyzer device `analyzer` running) In 1006's copy rename the node to `analyzer`; load it on deck 1, another loadable reading `lane@analyzer` on deck 2. *Pass:* deck 1 follows its node's taps, deck 2 the device's; AUDIO's analyzer pane and the show's tuning of it are unchanged after a save of the patch and of the show. *Fail:* the device's tuning changed by the patch, or deck 2 following deck 1's node.
+
+**1010. The library as it was.** (Mac, the rig's show) Run through the library's loadables on both decks with music playing. *Pass:* every one loads with no new note and moves as it did before this build. *Fail:* a new note on a load, or a look that no longer reacts.
+
 ## FT. The Kinect (row 1130, 2026-11-24)
 
 Headless: `tests/test_kinect.py` (depth to points, the device over a stand-in sensor).

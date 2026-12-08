@@ -4298,7 +4298,7 @@ class Edit:
             if not is_continuous(scheme):
                 return KEY_ROWS if _scheme(addr) == "key" else DESK_NO_MOD.format(
                     what=_desk_noun(addr))
-            why = meta_refusal(p.id)
+            why = meta_refusal(p.id, p)
             if why is not None:
                 return why
             if not p.modulatable:
@@ -4325,7 +4325,7 @@ class Edit:
             if why is not None:
                 return learnmod.blocked_words(addr, why)
             # what is left would land in the patch layer
-            return meta_refusal(p.id)
+            return meta_refusal(p.id, p)
         return None
 
     def _input_refusal(self, skind: str, addr: str | None, pid: str) -> str | None:
@@ -4514,7 +4514,7 @@ class Edit:
             return NO_PARAM.format(pid=to.partition(":")[2])
         if p.id == picked.ref.target:
             return ALREADY
-        why = meta_row_refusal(picked.ref, p.id)
+        why = meta_row_refusal(picked.ref, p.id, self.reg)
         if why is not None:
             return why
         if not p.modulatable:

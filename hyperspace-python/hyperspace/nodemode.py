@@ -217,7 +217,7 @@ def _knob_enum(p: Any) -> bool:
 def _ours(reg: Any, pid: str) -> Any:
     """The param `pid` names when a controller may fill it at all: no alias, no meta."""
     p = reg.get(pid)
-    if p is None or p.alias or meta_refusal(pid) is not None:
+    if p is None or p.alias or meta_refusal(pid, p) is not None:
         return None
     return p
 
@@ -266,6 +266,6 @@ def enter_refusal(reg: Any, node: str | None, ids: Iterable[str],
     word = node.removeprefix("render:")
     if not ids:
         return NO_PARAMS.format(node=word)
-    if all(meta_refusal(pid) is not None for pid in ids):
+    if all(meta_refusal(pid, reg.get(pid)) is not None for pid in ids):
         return ONLY_META.format(node=word)
     return NO_FILLABLE.format(node=word)

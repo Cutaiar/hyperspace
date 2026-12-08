@@ -73,7 +73,16 @@ from .library import DeckInstall, Marks, MetaMarks
 from .loadable import LoadedPatch
 from .media import channels as media_channels
 from .outputs import Offscreen, OutputDraw, preview_size
-from .params import MetaRegistry, Registry, build_registry, part_of, store_kind
+from .params import (
+    MetaRegistry,
+    Registry,
+    analyzer_node_ids,
+    build_registry,
+    declare_analyzer_node,
+    drop_analyzer_node,
+    part_of,
+    store_kind,
+)
 from .players import THERE, UNPLUGGED, Duty, Players
 from .pointer import Pointer, deck_number
 from .routing import Bindings, Router, Sources
@@ -87,6 +96,102 @@ def _unseen(shape) -> None:
     d = getattr(shape, "dive", None)
     if d is not None:
         d.seen = None
+
+
+class AnalyzerNodes:
+    """A deck's analyzer nodes: what its loaded patch's graph holds of kind
+    ``analyzer`` (`graph.AnalyzerAt`), each run for this deck and only this
+    deck, with its params in this deck's registry.
+
+    The graph section hands it the nodes at every landing (`settle`: a load,
+    an undo of one, a GRAPH edit). A node it did not hold is added
+    (`audio.AudioEngine.add_analyzer` with this deck's `owner`, as
+    `Deck.add_analyzer` does, and `params.declare_analyzer_node`); one it
+    holds whose source, taps or name moved is updated in place, its
+    trackers and tuning kept; one the graph no longer holds is dropped, its
+    lanes and params with it. Its params are patch params ``band.<id>.*``:
+    saved in the loadable's `values`, landed layout first, under the deck's
+    undo, route targets. A node's layout landing a new band count rebuilds
+    its block (`relayout`), and so does a band added or removed through the
+    desk's controls (`moved`, which the meta registry calls when the engine
+    says its analyzers changed).
+
+    `audio` is the meta controller's engine; None (a stand-in deck, or deck 2
+    before `Deck.beside` hands it the first deck's) runs nothing: each node
+    is then a `Listener` the engine does not hold, so its params are there
+    to load and save. `owner` is the deck's router's lane layer
+    (`Deck.analyzer_owner`)."""
+
+    def __init__(self, reg, owner, audio=None):
+        self.reg = reg
+        self.owner = owner
+        self.audio = audio
+        self.held: dict[str, Any] = {}        # node id → its `audio.Listener`
+        self.versions: dict[str, int] = {}    # node id → the layout its params were declared at
+        reg.on_analyzers = self.moved
+
+    def settle(self, nodes) -> None:
+        """Make the deck's analyzers exactly `nodes` (`graph.AnalyzerAt`s), in
+        their order."""
+        want = {a.id: a for a in nodes}
+        for ident in [i for i in self.held if i not in want]:
+            self.drop(ident)
+        for a in nodes:
+            lst = self.held.get(a.id)
+            taps = list(a.taps)
+            if (lst is None or (lst.source, list(lst.taps), lst.name) != (a.source, taps, a.name)
+                    or (self.audio is not None and lst is not self._engine_has(a.id))):
+                lst = self._run(a.id, a.source, taps, a.name)
+            if (self.versions.get(a.id) != lst.chain.layout_version
+                    or not analyzer_node_ids(self.reg, a.id)):
+                self._declare(a.id)
+
+    def drop(self, ident: str) -> None:
+        """Node `ident` gone: its analysis stops, its lanes leave this deck,
+        its params leave its registry."""
+        self.held.pop(ident, None)
+        self.versions.pop(ident, None)
+        if self.audio is not None:
+            self.audio.drop_analyzer(ident, owner=self.owner)
+        drop_analyzer_node(self.reg, ident)
+
+    def relayout(self, ident: str) -> None:
+        """Node `ident`'s bands changed by a layout landing: through the
+        engine (which rebuilds the desk's controls and asks `moved`), else
+        its block at once."""
+        if self.audio is not None:
+            self.audio.analyzers_changed()
+        if ident in self.held and self.versions.get(ident) != self.held[ident].chain.layout_version:
+            self._declare(ident)
+
+    def moved(self) -> None:
+        """The engine's analyzers changed: rebuild the block of each node
+        whose bands moved since it was declared."""
+        for ident, lst in list(self.held.items()):
+            if ident in self.versions and self.versions[ident] != lst.chain.layout_version:
+                self._declare(ident)
+
+    def _engine_has(self, ident: str):
+        return None if self.audio is None else self.audio.held(self.owner).get(ident)
+
+    def _run(self, ident: str, source: str, taps: list, name: str):
+        if self.audio is not None:
+            lst = self.audio.add_analyzer(ident, source, taps, name, owner=self.owner)
+        else:
+            from . import audio as audiomod
+            lst = self.held.get(ident)
+            if lst is None:
+                lst = audiomod.Listener(ident, source, audiomod.parse_taps(taps), name,
+                                        owner=self.owner)
+            else:
+                lst.source, lst.taps, lst.name = source, audiomod.parse_taps(taps), name
+        self.held[ident] = lst
+        return lst
+
+    def _declare(self, ident: str) -> None:
+        lst = self.held[ident]
+        declare_analyzer_node(self.reg, lst, lambda: self.relayout(ident))
+        self.versions[ident] = lst.chain.layout_version
 
 
 class DiveFrame:
@@ -418,6 +523,8 @@ class Deck:
         # the loadable patches (loadable.py): the library's `loadable/` files, landed on the
         # registry and the table; the project's bank loads through it
         loaded_patch = LoadedPatch(on_deck, reg, router)
+        # its analyzer nodes run for this deck, from the first landing on
+        loaded_patch.graph.analyzers = AnalyzerNodes(reg, router.lanes, audio)
         if renderer is not None:
             # a loadable patch's graph section sets the renderer's wiring and
             # hands it every hands node's state (`Renderer.ghost_states`)
@@ -490,6 +597,7 @@ class Deck:
             meta_reg=first.meta_reg, sources=first.sources,
             attach=False, startup=False, install=False, on_air=False)
         deck.audio = first.audio           # the one engine, which runs this deck's analyzers too
+        deck.loaded_patch.graph.analyzers.audio = first.audio
         return deck
 
     def targets(self) -> list[tuple[Any, str, str]]:
@@ -539,6 +647,10 @@ class Deck:
             *([(on, "library", "DeckLibrary"), (on.install, "library", "DeckInstall")]
               if (on := getattr(self.loaded_patch, "lib", None)) is not None else []),
             (self.loaded_patch.graph, "loadable", "GraphSection"),
+            # its analyzer nodes (getattr: a stand-in deck has none)
+            *([(an, "deck", "AnalyzerNodes")]
+              if (an := getattr(self.loaded_patch.graph, "analyzers", None)) is not None
+              else []),
             (self.learn, "learn", "Learn"),
             (self.clock, "tempo", "Clock"),
             (self.lfos, "lfo", "LFOs"),

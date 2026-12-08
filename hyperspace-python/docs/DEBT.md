@@ -20,6 +20,13 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### analyzer-ids-two-parts
+
+- **Where:** `hyperspace/params.py:part_of_id`, `hyperspace/routing.py:meta_refusal`, `tests/registry/test_flags_and_layers.py:layer_faults`
+- **What it does now:** by the id alone `band.<id>.*` is a patch's (an analyzer node's), while an analyzer device's params under the same spelling are the meta controller's by their group. The doors that hold the deck's registry refuse a patch row on a device's param by its part; the ones that judge an id alone (the referee with no registry, `patches.check`, a table built bare) let one through, where it stands dormant: a device's param is not modulatable, and the deck's own table judges every row against its registry.
+- **The proper fix:** §4.6 removes analyzer devices, and with them the one place the id and the part disagree; the exemption in `layer_faults` goes with it.
+- **Cost while it stays:** a patch file holding a row on a device's `band.<id>.*` is not refused by `patches.check`, only when it lands; `part_of_id` and `part_of` disagree for a device's params.
+
 ### device-list-edit-lost-without-library
 
 - **Where:** `hyperspace/devicelist.py:DeviceList.update`, `hyperspace/devicelist.py:DeviceList.remove`, `hyperspace/devicelist.py:DeviceList.close`

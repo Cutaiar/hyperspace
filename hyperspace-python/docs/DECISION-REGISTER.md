@@ -1062,6 +1062,9 @@ here; overturn → the change, then the same.
 | 1238 | A deck owns its analyzers under **its router's lane layer** (`routing_sources.LaneLayer`), which is both the engine's key for that deck and where its analyzers' lanes publish; a deck calls `Deck.add_analyzer` / `drop_analyzer` / `drop_analyzers` / `analyzers`. A deck's analyzer dropped is forgotten (its settings are the patch's); the environment's waits unlisted as before | 1002, 1003 | (rec) — pending the owner |
 | 1239 | The warm start (row 1235) **band by band**: each band of the new analyzer with the centre, Q and curve of a band of the first running analyzer on its source and taps takes that band's trackers and shaper scratch; the warm-up count only when every band matches (else the new one seeds as a fresh one does); its settings never copied | 1003 | (rec) — pending the owner |
 | 1240 | The desk's analyzer follows on air (row 1233): the meta controller tells the engine which deck is on air, and the desk's controls are rebuilt only when a crossfade changes which analyzer they reach. Sinks and the bridge (`lanes_of`, `band_count`) still read the **environment's** lanes only | 1004, 1005 | (rec) — pending the owner |
+| 1241 | The analyzer node is an entry `{"kind": "analyzer", "id", "source", "taps", "name"}` of the graph section, **named by its analyzer id** (`bass`; `audio.id_refusal`'s rule), not `<kind>.<n>`: the id spells its params and lanes, unique in the patch. Its canvas id is `analyzer:<id>`; a spawn into a host holding that id takes the lowest free `<id><k>` from 2 (`bass2`). **No schema bump**: an older build refuses a section holding one in words (rows 1214, 1219) | 1006, 1007 | (rec) — pending the owner |
+| 1242 | Its params are **patch params of a new group, `bands`**, in its deck's registry, and every one is a route target, the drive, dynamics and trim among them (row 1232). By the id alone `band.<id>.*` is now a patch's; an analyzer device's of that spelling stays the meta controller's by its group, refused at every door that holds the deck's registry (the table through `Bindings.reg`, Learn, the panel, a load, a save) and dormant at one that does not (DEBT `analyzer-ids-two-parts`, until §4.6). A route's `scale` may name an analyzer's own (`is_scale_id`) | 1008 | (rec) — pending the owner |
+| 1243 | A node and an analyzer device of **one id coexist by shadowing**: inside the node's deck its `band.<id>.*` are the node's (`Registry._shadow`), the meta registry and the other deck keep the device's, and the device's reads through again when the node goes. The desk's `band.ctl.*` / `band.sel.*` reach the on-air deck's node (`real_of` asks the on-air deck's registry); the desk's band add / remove rebuilds the node's block. The desk's band presets, its band reset and which undo stack its add / remove steps land on still assume a device (§4.4) | 1009, 1010 | (rec) — pending the owner |
 
 "—": no hand check shows it; tests only.
 
@@ -16607,3 +16610,24 @@ PR #426 wrote the row and no section. These are that PR's own words, from its bo
 - **Why.** Row 1233's rule. Rebuilding the desk's params only when the analyzer they reach changes keeps a crossfade between decks with no analyzer of their own free of work. Which deck's lanes a sink row sends is a question for the patch's analyzer node and the desk (§4.3, §4.4), so sinks are left as they are.
 - **Answer.** (rec) — pending the owner.
 - **Judge it.** 1004, 1005.
+
+### 1241. The analyzer node, named by its analyzer id, with no schema bump
+
+- **What.** `graph.AnalyzerAt`, `graph.ANALYZER_KIND`, `graph.analyzer_id_refusal`, `graph.analyzer_taps`, `GraphSpec.analyzers`; `patches.analyzer_canvas`, `patches.spawn` (the free id).
+- **Why.** The plan keeps the spellings `lane@<id>:<i>` and `band.<id>.<i>.<key>`, and an analyzer id holds no `.`, so `analyzer.1` cannot be one; the plan's own names for the nodes are `analyzer`, `bass`. A free id by a number on the end reads as the id it came from. The precedent for a new kind is rows 1214 and 1219: both Macs run one build.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1006, 1007.
+
+### 1242. Its params: group `bands`, every one a route target; the id classes `band.<id>.*` as a patch's
+
+- **What.** `params.declare_analyzer_node`, `ANALYZER_NODE_GROUP`, `part_of_id`, `is_scale_id`; `routing.meta_refusal(pid, p)`, `meta_row_refusal(..., reg)`, `referee(rows, reg)`, `Bindings.reg`; `loadable.LoadedPatch.load_doc` (an analyzer node's values sorted after the graph lands, its layout first); the doors in `learn`, `ui_routing`, `graphview`, `nodemode` judging the param they hold.
+- **Why.** Row 1232: a patch param is a target, so the node's must be one, and the doors judge by the id where they have no registry (the referee, `patches.check`). The id cannot say both "patch" for a node and "meta" for a device of one spelling; it says what §4.6 makes true everywhere, and the doors that hold the registry still refuse the device's. Group `analyzer` is the device's, so the node's needs its own.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1008.
+
+### 1243. A node shadows a device of its id inside its deck
+
+- **What.** `params.Registry.add` / `_shadow` / `remove`, `MetaRegistry.add`; the meta registry's `real_of`; `deck.AnalyzerNodes.moved` (called from `build_meta`'s rebuild).
+- **Why.** The plan's migration adds a node `analyzer` to loadables while the device `analyzer` still runs (until §4.6), and a deck's `lane@<id>` already shadows the environment's (row 1238); its params follow the same rule so the node's row, its undo and its save are its own and the device's tuning is never touched. The desk's presets and reset live in `control.py`, which keys them by id against the meta registry: §4.4's.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1009, 1010.

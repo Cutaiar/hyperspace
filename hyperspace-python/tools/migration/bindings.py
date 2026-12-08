@@ -60,7 +60,7 @@ from hyperspace.params import (
     F_KEYS,
     PLANES,
     UNITS_KEY,
-    is_shared_meta_id,
+    is_scale_id,
 )
 from hyperspace.routing import (
     SCHEMA,
@@ -576,7 +576,7 @@ def migrate_scales(rows: list[Binding], macros: dict[str, Macro]) -> list[str]:
     is. Edits `rows` and `macros` in place; returns a note per row."""
     notes: list[str] = []
     for b in rows:
-        if b.scale is None or is_shared_meta_id(b.scale):
+        if b.scale is None or is_scale_id(b.scale):
             continue
         if not is_macro(b.scale):
             notes.append(f"dropped the scale {b.scale} of {b.source} → {b.target}: a route's "
