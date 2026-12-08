@@ -1,10 +1,9 @@
 """The desk's analyzer controls on an analyzer node: with the on-air deck's
 node the one the desk controls, a band reset, a band patch, a band added or
 removed land on the node's params in that deck's registry and one step on
-that deck's stack, never on an environment device of the same id. Which band
-patch a node is on is its patch's, so it comes back with the loadable. A sink
-or the bridge sending ``lane@<id>`` reads the on-air deck's analyzer of that
-id when that deck holds one, else the environment's."""
+that deck's stack. Which band patch a node is on is its patch's, so it comes
+back with the loadable. A sink or the bridge sending ``lane@<id>`` reads the
+on-air deck's analyzer of that id, and nothing while that deck holds none."""
 
 from __future__ import annotations
 
@@ -14,11 +13,11 @@ import numpy as np
 import pytest
 from built import patch
 from support import band_presets
+from support.analyzer import hold
 from support.meta_controller import _pointed
 from support.undo import boot
 
-from hyperspace import undo
-from hyperspace.audio import ENV, Bus
+from hyperspace.audio import Bus
 from hyperspace.bridge import Bridge
 from hyperspace.routing import SINK_OP, Binding, sink_values
 
@@ -51,45 +50,33 @@ def _rig(home):
 
 @pytest.fixture()
 def x(tmp_path):
-    """Deck 2 on air holding node ``analyzer``, the environment's device
-    ``analyzer`` beside it: one id, two analyzers."""
+    """Deck 2 on air holding node ``analyzer``; deck 1 holding none."""
     x = _rig(tmp_path / "home")
     x.two.loaded_patch.load_doc(loadable("A", node()))
     x.meta._go_on_air(x.two)
     (x.node,) = x.two.analyzers()
-    x.dev = x.audio.analyzer("analyzer")
-    assert x.control.lst is x.node and x.dev is not None and x.dev is not x.node
+    assert x.control.lst is x.node
     x.two.undo.clear()
     return x
 
 
-def _device_pre(x) -> float:
-    return float(x.meta_reg[PRE].base)
-
-
-def test_the_desks_band_reset_resets_the_nodes_band_and_not_the_devices(x):
+def test_the_desks_band_reset_resets_the_nodes_band(x):
     x.two.reg[PRE].set(2.5)
-    x.meta_reg[PRE].set(2.25)
     x.control.selb = 0
     x.meta_reg["band.reset"].fire()
     stock = x.node.chain.params[0].pre
     assert x.two.reg[PRE].base == pytest.approx(stock) != pytest.approx(2.5)
-    assert _device_pre(x) == pytest.approx(2.25), "the device of its id is not touched"
+    assert PRE not in x.meta_reg and PRE not in x.one.reg, "the node's params are its deck's"
 
 
 def test_a_band_patch_from_the_desk_lands_on_the_node_one_step_on_its_decks_stack(x):
     names = x.control.preset_names()
-    dev_before = _device_pre(x)
-    device_stack = undo.device_stack("analyzer")
-    dev_steps = len(device_stack.stack) if device_stack is not None else 0
     x.meta_reg["band.preset"].set(names.index(ENGINE))
     assert x.two.reg[PRE].base == pytest.approx(1.4)
     assert x.two.reg["band.analyzer.patch"].base == ENGINE
     assert x.control.preset == names.index(ENGINE) and x.control.on_preset() == ENGINE
-    assert "analyzer" not in x.control.current, "a device's preset is not the node's"
-    assert _device_pre(x) == pytest.approx(dev_before)
-    assert (len(device_stack.stack) if device_stack is not None else 0) == dev_steps
     assert [s.label for s in x.two.undo.stack] == [f"load {ENGINE}"]
+    assert x.one.undo.stack == [], "the deck off air takes no step"
     assert x.two.undo.undo()
     assert x.two.reg[PRE].base != pytest.approx(1.4)
     assert x.two.reg["band.analyzer.patch"].base == "" and x.control.on_preset() is None
@@ -109,34 +96,34 @@ def test_band_add_and_remove_from_the_desk_are_steps_on_the_nodes_deck(x):
     n = x.node.chain.n
     assert x.control.add_band() is not None
     assert x.node.chain.n == n + 1 and f"band.analyzer.{n}.atk" in x.two.reg
-    assert x.dev.chain.n == n, "the device of its id keeps its bands"
     assert [s.label for s in x.two.undo.stack] == ["add a band"]
     assert x.two.undo.undo()
     assert x.node.chain.n == n and f"band.analyzer.{n}.atk" not in x.two.reg
     x.control.remove_band(0)
-    assert x.node.chain.n == n - 1 and x.dev.chain.n == n
+    assert x.node.chain.n == n - 1
     assert x.two.undo.stack[-1].label.startswith("remove ")
     assert x.two.undo.undo()
     assert x.node.chain.n == n
 
 
-def test_a_node_and_a_device_of_one_id_keep_their_own_open_band(x):
+def test_two_decks_nodes_of_one_id_keep_their_own_open_band(x):
+    (other,) = hold(x.one, node())
+    assert other is not x.node
     x.control.selb = 3
-    assert x.control.selected(x.dev, x.dev.chain.n) == 0
+    assert x.control.selected(other, other.chain.n) == 0
     x.meta._go_on_air(x.one)
-    assert x.control.lst is x.dev and x.control.selb == 0
+    assert x.control.lst is other and x.control.selb == 0
     x.meta._go_on_air(x.two)
     assert x.control.selb == 3
 
 
-def test_with_no_node_on_air_the_desk_reaches_the_device_as_before(x):
+def test_with_no_node_on_air_the_desk_reaches_no_analyzer(x):
     x.meta._go_on_air(x.one)
-    assert x.control.lst is x.dev
-    x.control.load_preset(ENGINE)
-    assert _device_pre(x) == pytest.approx(1.4) and x.control.current["analyzer"] == ENGINE
+    assert x.control.lst is None and "band.reset" not in x.meta_reg
+    assert not x.control.load_preset(ENGINE)
     assert x.two.reg[PRE].base != pytest.approx(1.4)
     assert x.two.reg["band.analyzer.patch"].base == ""
-    assert x.two.undo.stack == []
+    assert x.two.undo.stack == [] and x.one.undo.stack == []
 
 
 def test_a_patch_given_by_owner_lands_on_that_node_off_air(x):
@@ -144,7 +131,6 @@ def test_a_patch_given_by_owner_lands_on_that_node_off_air(x):
     x.meta._go_on_air(x.one)
     assert x.control.load_preset(ENGINE, "analyzer", x.two.analyzer_owner)
     assert x.two.reg[PRE].base == pytest.approx(1.4)
-    assert _device_pre(x) != pytest.approx(1.4)
     assert x.control.on_preset("analyzer", x.two.analyzer_owner) == ENGINE
     assert x.control.on_preset("analyzer") is None
 
@@ -176,12 +162,11 @@ def _frames(x, n: int, **tones) -> None:
             block[:, int(name[1:]) - 1] = 0.4 * np.sin(2 * np.pi * hz * t)
         x.bus.push(block)
         x.audio.step(DT)
-        x.audio.publish(x.one.sources)
+        x.audio.publish()
 
 
 def test_a_sink_and_the_bridge_send_the_on_air_decks_analyzer_of_that_id(x):
-    """Deck 2's ``analyzer`` hears channel 1, the device of that id channel 2."""
-    x.dev.source, x.dev.taps = "desk", [(2, 1.0)]
+    """Deck 2's ``analyzer`` hears channel 1; deck 1 holds none."""
     hz = float(x.node.chain.spec[0].f)
     _frames(x, 40, c1=hz)
     row = Binding("lane@analyzer:0", "bridge:0", SINK_OP)
@@ -190,16 +175,16 @@ def test_a_sink_and_the_bridge_send_the_on_air_decks_analyzer_of_that_id(x):
     on_air = sink_values([row], x.meta_reg, x.audio)[0], bridge.lanes(x.audio)[0]
     assert x.audio.sent("analyzer") is x.node
     assert on_air[0] > 0.2 and on_air[1] == pytest.approx(on_air[0])
-    x.meta._go_on_air(x.one)               # no node there: the environment's
-    assert x.audio.sent("analyzer") is x.dev
+    x.meta._go_on_air(x.one)               # no node there: nothing is sent
+    assert x.audio.sent("analyzer") is None
     off = sink_values([row], x.meta_reg, x.audio)[0], bridge.lanes(x.audio)[0]
     assert off == (pytest.approx(0.0, abs=1e-3), pytest.approx(0.0, abs=1e-3))
 
 
-def test_a_resting_node_is_sent_resting_never_the_device_behind_it(x):
+def test_a_resting_node_is_sent_resting_never_another_decks_of_its_id(x):
     x.node.source = "nowhere"
-    x.dev.source, x.dev.taps = "desk", [(1, 1.0)]
-    _frames(x, 40, c1=float(x.dev.chain.spec[0].f))
+    (other,) = hold(x.one, node())
+    _frames(x, 40, c1=float(other.chain.spec[0].f))
     assert x.audio.sent("analyzer") is x.node and not x.node.live
     assert x.audio.sent_lanes("lane@analyzer") is None
-    assert x.audio.lanes_of("lane@analyzer", ENV) is not None
+    assert x.audio.lanes_of("lane@analyzer", x.one.analyzer_owner) is not None

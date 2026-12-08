@@ -482,9 +482,9 @@ def test_gates_modifiers_and_dropdown_buttons_avoid_what_rows_read(request, case
 
 def a_meta_param_is_never_filled(app):
     reg = app.reg
-    assert routing.meta_refusal("band.analyzer.gain", reg["band.analyzer.gain"]) is not None
-    assert "band.analyzer.gain" not in nodemode.fillable(reg, ["band.analyzer.gain"])
-    assert nodemode.enter_refusal(reg, "render:out", ["band.analyzer.gain"]) == (
+    assert routing.meta_refusal("tempo.bpm") is not None
+    assert "tempo.bpm" not in nodemode.fillable(reg, ["tempo.bpm"])
+    assert nodemode.enter_refusal(reg, "render:out", ["tempo.bpm"]) == (
         nodemode.ONLY_META.format(node="out"))
 
 
@@ -544,7 +544,7 @@ def a_reserved_control_is_no_freedom_whatever_the_profile_lists(rig, monkeypatch
 def no_row_on_a_meta_param_and_a_param_no_route_can_move_is_left_out(pad_rig):
     reg = pad_rig.one.reg
     still = next(p.id for p in reg if p.kind.name == "CONTINUOUS" and not p.modulatable
-                 and not p.alias and nodemode.meta_refusal(p.id, p) is None)
+                 and not p.alias and nodemode.meta_refusal(p.id) is None)
     meta = next(p.id for p in reg if nodemode.meta_refusal(p.id) is not None)
     mine = params_for(pad_rig.one, 2)
     point(pad_rig, still, meta, *mine)
@@ -650,7 +650,7 @@ def you_enter_with_a_node_selected_and_a_node_with_no_params_cannot(app):
     assert nodemode.enter_refusal(reg, "render:acid.1", []) == nodemode.NO_PARAMS.format(node="acid.1")
     discrete = next(p.id for p in reg if p.kind is nodemode.Kind.TOGGLE
                     and routing.meta_refusal(p.id) is None)
-    mixed = ["band.analyzer.gain", discrete]                       # not only the meta one's fault
+    mixed = ["tempo.bpm", discrete]                       # not only the meta one's fault
     assert nodemode.enter_refusal(reg, "render:acid.1", mixed) == (
         nodemode.NO_FILLABLE.format(node="acid.1"))
     pid = nodemode.fillable(reg, [p.id for p in reg])[0]
@@ -670,7 +670,7 @@ def a_desk_of_no_known_shape_and_a_node_with_nothing_are_refused(rig):
 def refusals_are_the_routes(pad_rig):
     reg = pad_rig.one.reg
     still = next(p.id for p in reg if p.kind.name == "CONTINUOUS" and not p.modulatable
-                 and not p.alias and nodemode.meta_refusal(p.id, p) is None)
+                 and not p.alias and nodemode.meta_refusal(p.id) is None)
     node = a_node(pad_rig.one)
     word = node.removeprefix("render:")
     pad_rig.patch.node_params = lambda _n: [still]

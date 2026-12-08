@@ -7,7 +7,7 @@ lane, a sink's), its band settings `band.<i>.<key>` (and a band's reset
 `band.<i>.reset`), its drive, dynamics and trim `master.gain`, `master.dyn`
 and `master.trim`; on GRAPH its node was `analyzer`.
 
-Today every analyzer is a device, `kind = "analyzer"`, named by its id. The
+From `/24` to `/26` every analyzer was a device, `kind = "analyzer"`, named by its id (today a node of the patch: `analyzernodes`). The
 one that stands in for the old one is `analyzer` (`DEFAULT`), on the source
 `audio` (`ENTRY`): its lanes are `lane@analyzer:<i>`, its settings
 `band.analyzer.<i>.<key>` and `band.analyzer.gain|dyn|trim`, its node

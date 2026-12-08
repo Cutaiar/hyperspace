@@ -627,8 +627,6 @@ DESK_GROUPS = (INVARIANT, "track knobs", "device knobs", "knobs", "faders", "cli
 # — `SCHEME_ROLE`, devices.py's (imported above)
 # schemes that are no device's: the keyboard, the built-in lanes, the modifiers
 NO_DEVICE = ("key", "lane", "lfo", "env", SEQ, modmod.SCHEME)
-# a resting ``lane@<id>`` row's grey source: the patch holds no analyzer node of that id
-NO_ANALYZER = "no analyzer {ident} in this patch: its rows rest"
 PLACEHOLDER_STATUS = ("not set up on this Mac: its cables wait for it. "
                       "[[devices]] in config.toml lists it")
 

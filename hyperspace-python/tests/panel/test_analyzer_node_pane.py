@@ -1,7 +1,7 @@
 """An analyzer node on the GRAPH page, driven through the panel: added from the
 canvas's add menu, its pane (name, source, channel chips, band editor) editing
-the node of the loaded patch, a lane cabled to a param, Delete from its menu as
-one undo step, and the interface's add making a node of the patch."""
+the node of the loaded patch, a lane cabled to a param, and Delete from its
+menu as one undo step."""
 
 from __future__ import annotations
 
@@ -12,9 +12,8 @@ from support.graph_areas import drawn_ids
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import devices as D
 from hyperspace import graph as G
-from hyperspace import graphview, ui_analyzer_node, ui_graph, ui_interface, ui_menu, ui_routing
+from hyperspace import graphview, ui_analyzer_node, ui_graph, ui_menu, ui_routing
 from hyperspace.audio import AudioEngine, Bus
 from hyperspace.deck import AnalyzerNodes
 
@@ -137,7 +136,6 @@ def test_a_lane_cabled_to_a_param_is_a_route_and_delete_keeps_it_resting(rig):
                "delete")
     rig.d.run(rig.d.wait(2))
     assert rig.gs.spec.analyzers == () and "band.analyzer.gain" not in rig.panel.reg
-    assert ui_routing.removal_sheet(rig.panel) is None, "no question: it is the patch's"
     assert ("lane@analyzer:0", TARGET) in {(b.source, b.target)
                                            for b in rig.router.table.routes()}
 
@@ -146,19 +144,6 @@ def test_the_scale_menu_offers_this_decks_node_drive(rig):
     _add(rig)
     got = [p.id for p in ui_routing._scales(rig.panel, TARGET)]
     assert "band.analyzer.gain" in got and "band.analyzer.0.atk" not in got
-
-
-def test_the_interfaces_add_makes_a_node_of_the_patch_on_its_bus(rig):
-    face = D.make({"role": "bh", "kind": "audio-in", "device": "BlackHole 16ch"},
-                  D.Context(audio=rig.eng))
-    face.bus, face.io = rig.bus, object()
-    rig.panel.devices = D.DeviceRegistry([], devices=[face])
-    assert ui_interface.add_node(rig.panel, face) == NODE
-    rig.d.run(rig.d.wait(4))
-    assert rig.panel.graph_selected == NODE
-    assert (_node(rig).source, _node(rig).taps) == ("bh", ((1, 1.0),))
-    assert ui_interface.add_node(rig.panel, face) == "analyzer:analyzer2"
-    assert rig.gs.spec.analyzers[1].taps == ((2, 1.0),), "its first channel no node taps"
 
 
 STEMS = ("kick", "snare", "hats", "bass", "vox")

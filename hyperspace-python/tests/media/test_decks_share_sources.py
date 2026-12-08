@@ -112,7 +112,7 @@ def road(tmp_path, fake_sd):  # noqa: F811
 
     def step(n: int = 30) -> None:
         """`n` frames in the app's order: the channels, the blocks the sound card
-        pulls, the analyzer, its lanes published to each `Deck`'s routes."""
+        pulls, the analyzer and its lanes published, each `Deck`'s routes."""
         for _ in range(n):
             t.now += DT
             io.poll(DT, t.now)
@@ -120,8 +120,8 @@ def road(tmp_path, fake_sd):  # noqa: F811
                 for _block in range(BLOCKS_A_FRAME):
                     s.pull()
             engine.step(DT)
+            engine.publish()
             for deck in (one, two):
-                engine.publish(deck.router.sources)
                 deck.router.modulate(DT, t.now)
                 deck.reg.apply()
 

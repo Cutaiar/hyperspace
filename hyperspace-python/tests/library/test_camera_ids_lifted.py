@@ -17,6 +17,9 @@ from hyperspace import patches, routing, schema, view
 from hyperspace.params import CAMERA_KEYS, NODE_PARAMS, part_of_id
 from tools.migration import bindings, cameraids, fragments, loadables, machine, shows
 
+# the analyzer node the ladder adds for the bare lane the route reads
+ANALYZER = {"kind": "analyzer", "id": "analyzer", "source": "audio", "taps": [[1, 1.0]]}
+
 
 def _nineteen(**over):
     doc = {"schema": "hyperspace.loadable/19", "name": "t",
@@ -41,7 +44,7 @@ def test_a_nineteen_gives_each_scene_its_camera_wired_in_with_its_eyes_values():
     assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
     sec = out["graph"]
     assert sec["nodes"] == [{"kind": "scene", "instance": 2}, {"kind": "camera"},
-                            {"kind": "camera", "instance": 2}]
+                            {"kind": "camera", "instance": 2}, ANALYZER]
     assert [(w["from"], w["to"]) for w in sec["wires"]] == [
         ("scene", "output.1.image"), ("camera.1", "scene.camera"),
         ("shape.1", "scene.geometry"), ("camera.2", "scene.2.camera"),
@@ -51,7 +54,8 @@ def test_a_nineteen_gives_each_scene_its_camera_wired_in_with_its_eyes_values():
     assert [r["target"] for r in out["routes"]] == ["camera.1.fov", "camera.2.pitch"]
     assert out["desk"][0]["target"] == "camera.1.distance"
     assert out["macros"]["macro.1"]["subs"][0]["base"] == "camera.2.distance"
-    assert out["layout"] == {"render:camera.1": [1, 2], "render:scene": [3, 4]}
+    assert {k: v for k, v in out["layout"].items() if k != "analyzer:analyzer"} == {
+        "render:camera.1": [1, 2], "render:scene": [3, 4]}
     spec = G.read_graph(sec)
     assert spec.notes == () and [c.name for c in spec.cameras] == ["camera.1", "camera.2"]
     # the step is a fixed point

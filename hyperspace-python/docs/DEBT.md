@@ -20,26 +20,12 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
-### analyzer-ids-two-parts
-
-- **Where:** `hyperspace/params.py:part_of_id`, `hyperspace/routing.py:meta_refusal`, `tests/registry/test_flags_and_layers.py:layer_faults`
-- **What it does now:** by the id alone `band.<id>.*` is a patch's (an analyzer node's), while an analyzer device's params under the same spelling are the meta controller's by their group. The doors that hold the deck's registry refuse a patch row on a device's param by its part; the ones that judge an id alone (the referee with no registry, `patches.check`, a table built bare) let one through, where it stands dormant: a device's param is not modulatable, and the deck's own table judges every row against its registry.
-- **The proper fix:** §4.6 removes analyzer devices, and with them the one place the id and the part disagree; the exemption in `layer_faults` goes with it.
-- **Cost while it stays:** a patch file holding a row on a device's `band.<id>.*` is not refused by `patches.check`, only when it lands; `part_of_id` and `part_of` disagree for a device's params.
-
 ### device-list-edit-lost-without-library
 
 - **Where:** `hyperspace/devicelist.py:DeviceList.update`, `hyperspace/devicelist.py:DeviceList.remove`, `hyperspace/devicelist.py:DeviceList.close`
 - **What it does now:** an `update` or `remove` is held in memory and merged into the shared file by the worker. This Mac's copy (`devices.last.json`) keeps the edited list but not the pending edit, so an edit still unwritten at quit is lost: the library was unreachable and did not come back, or a cycle was out and the final cycle failed or took longer than `CLOSE_S`, whether the library is mounted or not. At the next launch the library's entry returns.
 - **The proper fix:** persist pending edits in `devices.last.json`, as `unwritten` does for adopts. That is a file-format change: a backup before the first rewrite, a mapping that reads an old copy, and a test that opens an old file end to end.
 - **Cost while it stays:** the edit is made again.
-
-### interface-fold-session-only
-
-- **Where:** `hyperspace/ui_graph.py:unfolded_clusters`
-- **What it does now:** whether an interface's analyzers are drawn is the interface node's expanded state, which is page state like every node's: every launch and every reload of the page starts folded.
-- **The proper fix:** a saved key for it in the show's GRAPH layout, which is a file-format change: a backup before the first rewrite, a mapping that reads an old file, and a test that opens an old file end to end.
-- **Cost while it stays:** a rig worked on with its analyzers drawn unfolds them again each launch.
 
 ### migration-analyzer-id-taken
 
@@ -51,16 +37,9 @@ fix deletes the entry and its pointers.
 ### analyzer-bands-by-position
 
 - **Where:** `hyperspace/analyzer.py:Analyzer.add_band`, `remove_band`, `move_band`; every `lane@<id>:<i>` and `band.<id>.<i>.*`
-- **What it does now:** a band's number is its place in the analyzer's strip. Adding a band inserts it in frequency order and removing one closes the gap, so every band above it takes a new number, and every route, sink row and saved knob on those numbers now means the next band.
-- **The proper fix:** a band number that is its identity for life (the next free number for a new band, a gap where one was removed, the strip's order kept apart from the numbers; an old show's bands numbered as listed), or routes that name a band (`lane@kick:snap`). Which is the owner's open decision.
-- **Cost while it stays:** with analyzers shared by every patch, a band added in one look's analyzer silently moves the routes on it in every other look, and a removed band's routes slide onto its neighbour rather than going dormant.
-
-### analyzer-current-patch-lasts-the-run
-
-- **Where:** `hyperspace/control.py:Control.current`, `Control._landed`
-- **What it does now:** which band patch each analyzer **device** is on, and what it landed, is kept for the run only. The device's values are the show's and come back, but after a relaunch its pane says "no patch", the dirty dot is gone, and a band's reset goes to the default strip rather than the patch's. An analyzer node's is its patch param `band.<id>.patch`, saved with the loadable (row 1245), so this is the devices' alone.
-- **The proper fix:** plan 102 §4.6 removes analyzer devices; their tuning moves into each loadable's analyzer node, which keeps its patch. Nothing more is to be built for devices.
-- **Cost while it stays:** on a device, a reset after a relaunch lands the default strip on a band tuned from a patch; reload asks for the patch to be picked again.
+- **What it does now:** a band's number is its place in the analyzer node's strip. Adding a band inserts it in frequency order and removing one closes the gap, so every band above it takes a new number, and every route, sink row and saved knob on those numbers now means the next band.
+- **The proper fix:** a band number that is its identity for life (the next free number for a new band, a gap where one was removed, the strip's order kept apart from the numbers), or routes that name a band (`lane@kick:snap`). Which is the owner's open decision.
+- **Cost while it stays:** inside one patch, a band added to or removed from its analyzer node moves that patch's own routes and saved knobs on the bands above it onto other bands, and a removed band's routes slide onto its neighbour rather than going dormant. It no longer crosses patches: each patch's analyzer node is its own. A sink row on the desk (`lane@<id>:<i>`, the meta controller's) still reads whichever on-air node has that id, so it moves with that node's bands.
 
 ### undo-tag-unused
 

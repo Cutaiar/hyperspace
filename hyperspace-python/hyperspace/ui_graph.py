@@ -3254,7 +3254,7 @@ SHUT_GLYPH, OPEN_GLYPH = "\u25b8", "\u25be"      # …off the kit
 # a band's colour by what its node is. Red and orange are the error's and
 # the brand's, so no kind takes one
 CONTROL_HUE = (0.90, 0.72, 0.30)     # what a hand moves: a device, a source
-AUDIO_HUE = (0.36, 0.78, 0.46)       # an analyzer: a patch's node, or a device's
+AUDIO_HUE = (0.36, 0.78, 0.46)       # an analyzer node
 MOD_HUE = (0.62, 0.50, 0.92)         # what moves a param by itself
 MEDIA_HUE = (0.34, 0.62, 0.96)       # what brings a picture in
 WORLD_HUE = (0.28, 0.76, 0.80)       # what is drawn in the world, and what draws it
@@ -3422,9 +3422,7 @@ def _section_bands(st: dict, nid: str, bands: list[tuple[float, bool | None]]) -
 
 def node_hue(n: graphview.VNode) -> tuple[float, float, float]:
     """The hue that says what node `n` is (`KIND_HUE`; a render node's by
-    its class, `RENDER_HUE`; an analyzer's device node `AUDIO_HUE`). Pure: no imgui."""
-    if n.kind == "device" and getattr(n.ref, "kind", "") == "analyzer":
-        return AUDIO_HUE
+    its class, `RENDER_HUE`; an analyzer node `AUDIO_HUE`). Pure: no imgui."""
     if n.kind in graphview.FRAME_VKINDS and n.ref is not None:
         for cls in type(n.ref).__mro__:
             if cls.__name__ in RENDER_HUE:
@@ -6238,7 +6236,7 @@ def page_node(n: graphview.VNode) -> str | None:
     are `ui.META_SECTIONS`: the Leap's device node (hands), an output
     window and All outputs (output), and the group node of those sections'
     params — output and hands. None for every other node, which keeps its
-    selection view — an analyzer's device node and the Canvas among them,
+    selection view — an analyzer node and the Canvas among them,
     whose controls are their own rows. Pure: no imgui."""
     if n.kind == "device" and _stands_for_hands(n):
         return "hands"

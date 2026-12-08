@@ -4,6 +4,7 @@ not end a learn."""
 from types import SimpleNamespace as NS
 
 import pytest
+from library._3 import make as make_library
 from support.analyzer import engine
 from support.loadable import boot as loadable_boot
 from support.midi import FakeIn, FakeOut
@@ -20,7 +21,7 @@ from hyperspace.params import CHASE_PARAM, build_registry, declare_nodes
 from hyperspace.render import ViewState
 from hyperspace.routing import Bindings
 
-WORDS = "band.analyzer.gain is the meta controller's"
+WORDS = "desk.pad.attack is the meta controller's"
 
 
 @pytest.fixture()
@@ -69,27 +70,29 @@ def test_a_desk_learn_on_a_meta_param_ends_while_a_bare_arm_waits_for_a_pad_butt
     table = r.router.table
     lrn = Learn(r.reg, table)
     rows = list(table.bindings)
-    lrn.arm("band.analyzer.trim", "desk")
+    lrn.arm("desk.pad.release", "desk")
     assert lrn.learn_control("cc:3:16") is False
-    assert lrn.refused and "band.analyzer.trim is the meta controller's" in lrn.last
+    assert lrn.refused and "desk.pad.release is the meta controller's" in lrn.last
     assert lrn.learning is None and table.bindings == rows
-    lrn.arm("band.analyzer.trim")
-    assert lrn.learn_control("cc:3:16") is False and lrn.learning == "band.analyzer.trim"
+    lrn.arm("desk.pad.release")
+    assert lrn.learn_control("cc:3:16") is False and lrn.learning == "desk.pad.release"
     assert lrn.learn_pad_button("pad:S") is True
-    assert any(b.source == "pad:S" and b.target == "band.analyzer.trim" for b in table.bindings)
+    assert any(b.source == "pad:S" and b.target == "desk.pad.release" for b in table.bindings)
 
 
-def test_a_hand_learn_on_a_band_alias_is_refused_as_the_band_is(rig):
-    """`band.sel.*` is a non-modulatable alias the router skips, and the
-    route would go on the band it stands for. A band is the meta controller's,
-    so the learn is refused in words, whichever is selected."""
-    lrn, t, reg = rig.learn, rig.table, rig.reg
+def test_a_hand_learn_on_a_band_alias_lands_on_the_band_it_stands_for(tmp_path):
+    """`band.sel.*` is a non-modulatable alias the router skips, so the route
+    goes on the band it stands for: the selected band of the analyzer node the
+    desk controls, a patch param."""
+    rig = make_library(tmp_path, analyzer=True)
+    reg, t = rig.reg, Bindings()
+    lrn = Learn(reg, t)
     assert reg["band.sel.thr"].alias and not reg["band.sel.thr"].modulatable
     rig.control.selb = 2
     lrn.arm("band.sel.thr")
     lrn.learn_source("hand:7")
-    assert t.owner("band.sel.thr") is None and t.owner("band.analyzer.2.thr") is None
-    assert lrn.refused and "band.analyzer.2.thr is the meta controller's" in lrn.last
+    assert not lrn.refused
+    assert t.owner("band.sel.thr") is None and t.owner("band.analyzer.2.thr").source == "hand:7"
     # the rule is the registry's (Registry.real), the one the panel's
     # widgets read through; a registry without one learns the alias as armed
     assert reg.real(reg["band.sel.thr"]) is reg["band.analyzer.2.thr"]
@@ -125,13 +128,13 @@ def test_a_pair_learn_on_a_meta_param_lands_nothing_and_says_the_rule(tmp_path):
     param, so the flag is never read there and the menu is as it was. A learn armed for
     it anyway ends at the rule, not the flag."""
     r = loadable_boot(tmp_path)
-    for pid in ("band.analyzer.gain", "band.analyzer.0.post", "tempo.bpm"):
+    for pid in ("desk.pad.attack", "desk.slew", "tempo.bpm"):
         assert not ui_routing.desk_target(r.reg[pid]) and ui_routing.pad_target(r.reg[pid])
     lrn = Learn(r.reg, r.router.table)
-    lrn.arm("band.analyzer.gain", PAIR_SPRING_WANT)
+    lrn.arm("desk.pad.attack", PAIR_SPRING_WANT)
     assert lrn.learn_pair("pair:hat.N/hat.S")
     assert lrn.refused and WORDS in lrn.last
-    assert not r.router.table.routes_to("band.analyzer.gain")
+    assert not r.router.table.routes_to("desk.pad.attack")
 
 
 def test_a_hand_learn_on_a_setting_is_refused_naming_the_road_that_can(rig):
@@ -180,7 +183,7 @@ STICK = [1.0, 0.0, 0.0, 0.0, -1.0, -1.0]                  # a stick, well past d
 
 
 @pytest.mark.parametrize("road, which, button, axes, source", [
-    (_meta_road, "band.analyzer.gain", gamepad.A, STICK, "pad:S"),        # a meta param
+    (_meta_road, "desk.pad.attack", gamepad.A, STICK, "pad:S"),        # a meta param
     (_setting_road, None, gamepad.GUIDE, None, "pad:GUIDE"),       # a setting no hand can drive
 ])
 def test_stick_drift_never_ends_a_pad_learn_a_button_can_land(

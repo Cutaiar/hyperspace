@@ -15,7 +15,7 @@ from support import live_audio
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import audio, devices, graphview, ui_analyzer_node, ui_graph, ui_menu
+from hyperspace import audio, graphview, ui_analyzer_node, ui_graph, ui_menu
 from hyperspace.deck import AnalyzerNodes
 
 BLACKHOLE = "BlackHole 16ch"
@@ -56,7 +56,7 @@ def _swing(r, secs: float) -> tuple[float, float]:
     end = time.monotonic() + secs
     while time.monotonic() < end:
         r.eng.step(FRAME)
-        r.eng.publish(r.router.sources)
+        r.eng.publish()
         r.router.modulate(FRAME)
         r.reg.apply()
         most = max(most, abs(float(p.value) - base))
@@ -70,9 +70,7 @@ def test_a_node_made_on_the_page_hears_its_channels_and_no_other(tmp_path, monke
     info = _blackhole()
     rate = float(audio.sd.query_devices(info["index"])["default_samplerate"])
     eng = audio.AudioEngine()
-    bh = devices.AudioInDevice("bh", {"device": BLACKHOLE, "rate": rate},
-                               devices.Context(audio=eng))
-    bh.open()
+    bh = live_audio.open_input(eng, "bh")
     try:
         with build_rig(tmp_path, audio=eng) as r:
             gs = r.loaded_patch.graph

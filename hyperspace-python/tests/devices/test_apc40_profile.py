@@ -65,13 +65,13 @@ def test_only_track_eights_clip_stop_is_reserved(rig):  # noqa: F811
 
 def test_no_performer_row_moves_a_meta_controller_param(turn_app, tmp_path):  # noqa: F811
     """A real room lane and a closed clutch, which turn a patch's param through the
-    same script: only the flag stops the row on `band.analyzer.gain`."""
-    gain, bright = turn_app.reg["band.analyzer.gain"], turn_app.reg["shape.1.bright"]
+    same script: only the flag stops the row on `band.ctl.gain`."""
+    gain, bright = turn_app.reg["band.ctl.gain"], turn_app.reg["shape.1.bright"]
     gain.set_norm(0.5)
     bright.set_norm(0.5)
-    for pid in ("band.analyzer.gain", "shape.1.bright"):
+    for pid in ("band.ctl.gain", "shape.1.bright"):
         turn_app.table.bindings.append(Binding(YAW, pid, TURN_OP, when=GRAB))
     Run(turn_app, tmp_path, closing() + [fist(yaw=float(k)) for k in range(31)],
-        target="band.analyzer.gain")
+        target="band.ctl.gain")
     assert bright.norm > 0.5                                # the script does turn
     assert gain.norm == pytest.approx(0.5)

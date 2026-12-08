@@ -279,7 +279,6 @@ def test_system_lists_one_line_per_device_and_every_alert(rig, monkeypatch, tmp_
 
 HAND_ROW = Binding("hand:right.y", "shape.1.bright", "position")
 DESK = {"role": "apc40", "kind": "midi", "enabled": True, "port": "APC40", "profile": "apc40"}
-ANALYZER = {"role": "analyzer", "kind": "analyzer", "source": "audio"}   # the rig's routes' lanes
 
 
 def test_a_missing_device_is_said_on_output_the_graph_head_and_system(rig, monkeypatch):  # noqa: F811
@@ -297,9 +296,8 @@ def test_a_missing_device_is_said_on_output_the_graph_head_and_system(rig, monke
     frame(p, "graph")
     frame(p, "graph")
     assert not any("missing" in s for s in seen)          # no registry: nothing
-    p.devices = devices.DeviceRegistry([DESK, ANALYZER], devices.Context(audio=p.audio))
-    p.devices.get("analyzer").io = lst = p.audio.analyzer("analyzer")    # listed, hearing
-    lst.live = True
+    # (the rig's routes read `lane@analyzer`: a lane is a patch's analyzer's, never a device)
+    p.devices = devices.DeviceRegistry([DESK], devices.Context(audio=p.audio))
     rig.router.table.bindings.append(HAND_ROW)
     frame(p, "graph")
     assert "2 devices missing##wants" in seen

@@ -1,14 +1,13 @@
 """A deck's own analyzers: added by the deck, run by the one engine, read by
 that deck's rows alone. Deck 1's ``lane@bass`` never reaches deck 2's rows,
-a deck's own ``lane@<id>`` shadows the environment's for that deck only, and
-the desk controls the on-air deck's analyzer."""
+and the desk controls the on-air deck's analyzer."""
 
 import numpy as np
 import pytest
 from support.meta_controller import _pointed
 from support.undo import boot
 
-from hyperspace.audio import ENV, Bus
+from hyperspace.audio import Bus
 from hyperspace.routing import Binding
 
 DT = 1 / 60
@@ -44,7 +43,7 @@ def _frames(x, n: int, **tones) -> None:
         x.k += 1
         x.bus.push(block)
         x.audio.step(DT)
-        x.audio.publish(x.one.sources)
+        x.audio.publish()
         for d in (x.one, x.two):
             d.router.modulate(DT)
             d.reg.apply()
@@ -85,17 +84,6 @@ def test_deck_ones_analyzer_never_reaches_deck_twos_rows(decks):
     assert _moved(x.two, base) == 0.0
 
 
-def test_a_decks_own_lane_shadows_the_environments_for_that_deck_only(decks):
-    x = decks
-    x.audio.add_analyzer("bass", "desk", [3])       # the environment's, an analyzer device's
-    own = x.one.add_analyzer("bass", "desk", [1])
-    _frames(x, 40, c3=_hz(own))
-    assert x.one.router.feeds["lane@bass"].max() == 0.0     # its own, on silent channel 1
-    assert x.two.router.feeds["lane@bass"].max() > 0.2      # the environment's
-    x.one.drop_analyzer("bass")
-    assert x.one.router.feeds["lane@bass"] is x.one.sources.feeds["lane@bass"]
-
-
 def test_a_patch_unloading_drops_every_analyzer_of_its_deck(decks):
     x = decks
     x.one.add_analyzer("bass", "desk", [1])
@@ -114,15 +102,14 @@ def test_deck_two_beside_deck_one_runs_on_the_same_engine(decks):
 
 def test_the_desk_controls_the_on_air_decks_analyzer(decks):
     x = decks
-    env = x.audio.controls()
-    assert env is not None and env.owner == ENV       # boot's: the environment's `analyzer`
+    assert x.audio.controls() is None                 # deck 1, on air, holds none
     bass = x.two.add_analyzer("bass", "desk", [1])
-    assert x.audio.controls() is env                  # deck 2 is off air
+    assert x.audio.controls() is None                 # deck 2 is off air
     x.meta._go_on_air(x.two)
     assert x.audio.controls() is bass
     assert x.audio.__dict__["_controlled"] is bass    # its params were rebuilt with it
     x.meta._go_on_air(x.one)
-    assert x.audio.controls() is env
+    assert x.audio.controls() is None
 
 
 def test_a_deck_with_no_engine_refuses_an_analyzer(decks):

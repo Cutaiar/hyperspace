@@ -197,7 +197,7 @@ def _a_param_with_no_port_of_its_own_gets_one(rig):
     """A continuous param no route can move has no port until something reaches it."""
     node, _ = pick_node(rig.one)
     free = next(p.id for p in rig.one.reg if not p.modulatable and not p.alias
-                and p.kind.name == "CONTINUOUS" and routing.meta_refusal(p.id, p) is None)
+                and p.kind.name == "CONTINUOUS" and routing.meta_refusal(p.id) is None)
     assert f"{graphview.BASE}:{free}" not in view_of(rig.one, rig.devs).pins
     rig.one.loaded_patch.node_params = lambda _n: [free]
     rig.one.loaded_patch.point_node_mode(1, "midi", node)

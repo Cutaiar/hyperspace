@@ -8,7 +8,8 @@ The app opens only those schemas and refuses an older file in words naming
 this tool; every step that lifts an old file lives in `tools/migration/`,
 which only this tool imports.
 
-    uv run python tools/migrate_library.py [--library PATH] [--show NAME] [--apply]
+    uv run python tools/migrate_library.py [--library PATH] [--show NAME] [--install NAME]
+                                           [--input NAME=DEVICE …] [--apply]
                                            [--force NAME …] [--jobs N] [-v]
     uv run python tools/migrate_library.py --library PATH --to FOLDER [--force NAME …]
 
@@ -28,7 +29,8 @@ never see the other Mac: quit there first), then, in this order, because of what
    `migration.loadables.migrate` (the point clouds the patch's own nodes, one per cloud
    device this Mac lists that its scene drew; an old file takes the eye, looks and cuts of
    **the environment's show**: ``--show NAME``, else this Mac's last show, else the library's one
-   show), then loaded and saved by the app (`hyperspace.headless.resave`), and what the app
+   show; and an analyzer node per analyzer id its rows read, set up as the device list had that
+   analyzer, its tuning the installs', `migration.analyzernodes`), then loaded and saved by the app (`hyperspace.headless.resave`), and what the app
    saved is written. Three checks: it loads; it is a fixed point (loaded and saved untouched
    again, the same bytes); and the migrated file and the app's save of it draw the same on
    the golden-frame rig, every output's hash matching. The app no longer draws the old file,
@@ -47,8 +49,22 @@ never see the other Mac: quit there first), then, in this order, because of what
    reads (`migration.leftovers`): every install file as ``/2`` in today's ids, the retired module
    groups' folders deleted, this Mac's trash under its old folder names, its ``last_show``
    as its ``last_install``.
-7. **The folder move, last of all:** ``presets/`` to ``loadable/``, a rename, so a failure
+7. **The analyzers and interfaces out of the shared files**, only when no loadable patch was
+   skipped (a second run still finds what it lifts them from): the library's ``devices.json``
+   and this Mac's copy lose their ``analyzer`` and ``audio-in`` entries, each install its
+   analyzers' tuning and their GRAPH positions, and this Mac's ``<home>/inputs.json`` gains an
+   input per ``audio-in`` role the lists held, named by the role, opening the entry's
+   ``device`` (``--input NAME=DEVICE`` names another; with no file, the ``in`` a first launch
+   makes comes first). Each is copied into ``<home>/machine-backup-<stamp>/`` first. The
+   other Mac's home is never written: its own run seeds its inputs, from the copy of the
+   device list it kept (`fold_plan`, `migration.analyzernodes`).
+8. **The folder move, last of all:** ``presets/`` to ``loadable/``, a rename, so a failure
    before it leaves today's paths.
+
+**What each analyzer was is read before any step rewrites a file** (`migration.analyzernodes.rig_of`):
+each analyzer's setup from the library's device list, else this Mac's copy, else a patch's
+device members of that id (an id nothing names is a node on ``audio``, said); its tuning from
+the installs, where every install that tunes it agrees, else the one ``--install NAME`` names.
 
 **A rig that would merge two analyzers is not run at all**: a device list that already
 holds a device of its own as ``analyzer`` while a file still names the old analyzer

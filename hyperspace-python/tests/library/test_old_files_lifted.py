@@ -705,7 +705,7 @@ def test_a_quiet_run_says_one_count_and_verbose_a_line_per_patch(tmp_path, monke
         assert tool.main(argv, picture=chatty, running=_closed) == 0
         got = capfd.readouterr()
         said = got.out + got.err
-        lines = [ln for ln in said.splitlines() if " → 26 " in ln]
+        lines = [ln for ln in said.splitlines() if " → 27 " in ln]
         if verbose:
             assert len(lines) == 3 and "CHATTER" in said and "DRIVER" in said
         else:

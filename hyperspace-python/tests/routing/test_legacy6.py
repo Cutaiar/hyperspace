@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from support.analyzer import feed
+from support.analyzer import feed, seat
 from support.routing import legacy6_routes, rig
 
 from hyperspace.bands import BANDS
@@ -19,6 +19,7 @@ TRACE = [
 
 def test_legacy6_routes_drive_the_reference_rate_and_a_gated_band_stops_its_plane():
     r = rig()
+    seat(r.reg, r.audio)
     table = Bindings.factory()
     table.set_routes(legacy6_routes())
     router = Router(r.reg, table)

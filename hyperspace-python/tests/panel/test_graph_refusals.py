@@ -34,7 +34,7 @@ def _route_end_moved(rig):  # noqa: F811
     b = table.add(Binding("hand:left.y", "shape.1.bright", "push", 0.3))
     view = graphview.build(table, rig.reg, rig.router, None, None, None)
     e = graphview.Edit(table, rig.reg, rig.router, view)
-    res = e.move("mod:shape.1.bright", "mod:band.analyzer.gain")
+    res = e.move("mod:shape.1.bright", "mod:output.bg")
     assert isinstance(res, graphview.Refusal) and res
     assert b.target == "shape.1.bright"
 
@@ -42,14 +42,14 @@ def _route_end_moved(rig):  # noqa: F811
 def _add_route(rig):  # noqa: F811
     panel = rig.panel
     table = ui_routing.router_of(panel).table
-    assert ui_routing.add_route(panel, "band.analyzer.gain") is None
-    assert not table.routes_to("band.analyzer.gain")
+    assert ui_routing.add_route(panel, "output.bg") is None
+    assert not table.routes_to("output.bg")
     assert ui_routing._state(panel)["error"]
 
 
 def _route_from_items(rig):  # noqa: F811
     panel, reg = rig.panel, rig.reg
-    assert ui_graph.route_from_items(panel, reg["band.analyzer.gain"]) is None
+    assert ui_graph.route_from_items(panel, reg["output.bg"]) is None
     assert ui_graph.route_from_items(panel, reg["shape.1.bright"])
 
 
@@ -57,7 +57,7 @@ def _pickers(rig):  # noqa: F811
     panel, reg = rig.panel, rig.reg
     for offered in (ui_routing._targets(panel), ui_routing._desk_targets(panel)):
         assert offered and not [p for p in offered if part_of(p) == "shared_meta"]
-    gain = reg["band.analyzer.gain"]
+    gain = reg["output.bg"]
     assert not ui_routing.route_target(gain) and not ui_routing.desk_target(gain)
     assert ui_routing.pad_target(gain)
     assert ui_routing.route_target(reg["shape.1.bright"]) and ui_routing.desk_target(reg["shape.1.bright"])
@@ -78,8 +78,8 @@ def _view_has_no_mod_stub_but_the_meta_row_stands(rig):  # noqa: F811
 
 
 DOORS = {
-    "a_mod_cable": _cable_door("out:hand:left.y", "mod:band.analyzer.gain", "mod:shape.1.bright"),
-    "a_base_cable": _cable_door("out:cc:3:16", "base:band.analyzer.gain", None),
+    "a_mod_cable": _cable_door("out:hand:left.y", "mod:output.bg", "mod:shape.1.bright"),
+    "a_base_cable": _cable_door("out:cc:3:16", "base:output.bg", None),
     "a_route_end_moved": _route_end_moved,
     "add_route": _add_route,
     "route_from_items": _route_from_items,

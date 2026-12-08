@@ -1,16 +1,16 @@
-"""The engine holds analyzers by owner: the environment's (the analyzer
-devices) and each deck's. Two owners may each hold one id with their own
-settings and trackers; a deck's lanes go into its own lane layer and never
-into the shared sources; each tapped channel is still transformed once a
+"""The engine holds analyzers by owner, each deck's lane layer. Two owners
+may each hold one id with their own settings and trackers; a deck's lanes go
+into its own lane layer; each tapped channel is still transformed once a
 frame whoever taps it; a deck's new analyzer starts warm from a running twin;
-the desk controls the on-air deck's analyzer, else the environment's."""
+the desk controls the on-air deck's analyzer, and none while that deck holds
+none."""
 
 import numpy as np
 import pytest
 
-from hyperspace.audio import ENV, AudioEngine, Bus
+from hyperspace.audio import AudioEngine, Bus
 from hyperspace.bands import CEIL
-from hyperspace.routing_sources import LaneLayer, Sources
+from hyperspace.routing_sources import LaneLayer
 
 RATE = 48_000.0
 DT = 1 / 60
@@ -39,40 +39,38 @@ def _push(bus, k: int, **tones) -> None:
 
 def test_two_owners_each_hold_one_id_with_their_own_settings():
     eng, _bus = _rig()
-    one, two = LaneLayer(), LaneLayer()
+    one, two, three = LaneLayer(), LaneLayer(), LaneLayer()
     a = eng.add_analyzer("bass", "desk", [1], owner=one)
     b = eng.add_analyzer("bass", "desk", [2], owner=two)
-    env = eng.add_analyzer("bass", "desk", [3])
-    assert len({id(a), id(b), id(env)}) == 3
+    c = eng.add_analyzer("bass", "desk", [3], owner=three)
+    assert len({id(a), id(b), id(c)}) == 3
     assert eng.analyzer("bass", one) is a and eng.analyzer("bass", two) is b
-    assert eng.analyzer("bass") is env
+    assert eng.analyzer("bass", three) is c
     a.chain.dyn = 0.25
     a.chain.params[0].atk = 0.5
-    assert b.chain.dyn == env.chain.dyn == 1.0
+    assert b.chain.dyn == c.chain.dyn == 1.0
     assert b.chain.params[0] is not a.chain.params[0]
-    assert a.owner is one and env.owner == ENV
-    # the environment's list (what the analyzer devices' params are built from) is its own
-    assert eng.listed() == [env]
-    assert eng.listed(one) == [a] and eng.every() == [env, a, b]
+    assert a.owner is one and c.owner is three
+    assert eng.listed(one) == [a] and eng.listed(LaneLayer()) == []
+    assert eng.every() == [a, b, c]
 
 
-def test_a_decks_lanes_go_to_its_own_layer_and_never_the_shared_sources():
+def test_a_decks_lanes_go_to_its_own_layer():
     eng, bus = _rig()
-    one, two = LaneLayer(), LaneLayer()
+    one, two, three = LaneLayer(), LaneLayer(), LaneLayer()
     eng.add_analyzer("bass", "desk", [1], owner=one)
     eng.add_analyzer("bass", "desk", [2], owner=two)
-    src = Sources()
     for k in range(30):
         _push(bus, k, c1=80.0)
         eng.step(DT)
-        eng.publish(src)
-    assert "lane@bass" not in src.feeds and "lane@bass" not in src.labels
+        eng.publish()
     lit, dark = one.feeds["lane@bass"], two.feeds["lane@bass"]
     assert lit is not None and dark is not None
     assert lit.max() > 0.2 and dark.max() == 0.0
     assert one.labels["lane@bass"] == eng.analyzer("bass", one).chain.band_names
     np.testing.assert_allclose(lit, eng.lanes_of("lane@bass", one))
-    assert eng.lanes_of("lane@bass") is None          # the environment holds no bass
+    assert eng.lanes_of("lane@bass", three) is None   # a deck holding no bass
+    assert not three.feeds and not three.labels
 
 
 def test_a_decks_analyzer_dropped_leaves_its_layer_at_once():
@@ -82,28 +80,19 @@ def test_a_decks_analyzer_dropped_leaves_its_layer_at_once():
     eng.add_analyzer("kick", "desk", [1], owner=one)
     _push(bus, 0, c1=80.0)
     eng.step(DT)
-    eng.publish(Sources())
-    eng.drop_analyzer("bass", one)
+    eng.publish()
+    assert "lane@bass" in one.feeds
+    eng.drop_analyzer("bass", owner=one)
     assert "lane@bass" not in one.feeds and "lane@bass" not in one.labels
     assert eng.analyzer("bass", one) is None and "bass" not in eng.held(one)
     eng.drop_owner(one)
     assert not one.feeds and not one.labels and eng.every() == []
 
 
-def test_an_environment_analyzer_dropped_keeps_its_settings_as_before():
-    eng, _bus = _rig()
-    lst = eng.add_analyzer("bass", "desk", [1])
-    lst.chain.dyn = 0.3
-    eng.drop_analyzer("bass")
-    assert eng.analyzer("bass") is None and eng.analyzers["bass"].listed is False
-    assert eng.add_analyzer("bass", "desk", [1]) is lst and lst.chain.dyn == 0.3
-
-
 def test_every_owner_on_one_channel_shares_its_one_transform(monkeypatch):
     eng, bus = _rig(2)
-    eng.add_analyzer("bass", "desk", [1])
-    eng.add_analyzer("bass", "desk", [1], owner=LaneLayer())
-    eng.add_analyzer("bass", "desk", [[1, 0.5]], owner=LaneLayer())
+    for taps in ([1], [1], [[1, 0.5]]):
+        eng.add_analyzer("bass", "desk", taps, owner=LaneLayer())
     calls = []
     rfft = np.fft.rfft
     monkeypatch.setattr(np.fft, "rfft", lambda x, *a, **k: calls.append(1) or rfft(x, *a, **k))
@@ -114,7 +103,7 @@ def test_every_owner_on_one_channel_shares_its_one_transform(monkeypatch):
 
 def test_a_decks_new_analyzer_starts_from_a_running_twins_trackers():
     eng, bus = _rig()
-    env = eng.add_analyzer("analyzer", "desk", [1])
+    env = eng.add_analyzer("analyzer", "desk", [1], owner=LaneLayer())
     for k in range(120):
         _push(bus, k, c1=80.0)
         eng.step(DT)
@@ -132,7 +121,7 @@ def test_a_decks_new_analyzer_starts_from_a_running_twins_trackers():
 
 def test_a_warm_started_analyzer_keeps_its_own_settings():
     eng, bus = _rig()
-    env = eng.add_analyzer("analyzer", "desk", [1])
+    env = eng.add_analyzer("analyzer", "desk", [1], owner=LaneLayer())
     for k in range(60):
         _push(bus, k, c1=80.0)
         eng.step(DT)
@@ -149,7 +138,7 @@ def test_a_warm_started_analyzer_keeps_its_own_settings():
 
 def test_a_warm_start_takes_only_the_bands_the_twin_has():
     eng, bus = _rig()
-    env = eng.add_analyzer("analyzer", "desk", [1])
+    env = eng.add_analyzer("analyzer", "desk", [1], owner=LaneLayer())
     for k in range(60):
         _push(bus, k, c1=80.0)
         eng.step(DT)
@@ -162,47 +151,40 @@ def test_a_warm_start_takes_only_the_bands_the_twin_has():
     assert lst.chain.env[new] == 0.0 and lst.chain.warm == 0   # it seeds as a new one does
 
 
-def test_the_environments_analyzers_do_not_warm_start():
-    eng, _bus = _rig()
-    assert eng.add_analyzer("bass", "desk", [1]).cold is False
-    assert eng.add_analyzer("bass", "desk", [1], owner=LaneLayer()).cold is True
-
-
-def test_the_desk_controls_the_on_air_decks_lowest_id_else_the_environments():
+def test_the_desk_controls_the_on_air_decks_lowest_id_and_none_while_it_holds_none():
     eng, _bus = _rig()
     one, two = LaneLayer(), LaneLayer()
-    env = eng.add_analyzer("zz", "desk", [1])
-    eng.add_analyzer("aa", "desk", [1])
+    assert eng.controls() is None                  # no deck on air
     on_air = {"deck": one}
     eng.on_air = lambda: on_air["deck"]
-    assert eng.controls().id == "aa" and eng.controls().owner == ENV    # deck 1 holds none
+    assert eng.controls() is None                  # deck 1 holds none
     kick = eng.add_analyzer("kick", "desk", [1], owner=one)
     eng.add_analyzer("snare", "desk", [1], owner=one)
     bass = eng.add_analyzer("bass", "desk", [1], owner=two)
     assert eng.controls() is kick
     on_air["deck"] = two
     assert eng.controls() is bass
-    eng.drop_analyzer("bass", two)
-    assert eng.controls() is eng.analyzer("aa")
+    eng.drop_analyzer("bass", owner=two)
+    assert eng.controls() is None
     eng.on_air = None
-    assert eng.controls() is eng.analyzer("aa") and env.listed
+    assert eng.controls() is None and kick.listed
 
 
 def test_the_controlled_analyzer_moving_with_on_air_rebuilds_its_params():
     eng, _bus = _rig()
-    one, two = LaneLayer(), LaneLayer()
-    eng.add_analyzer("analyzer", "desk", [1])
+    one, two, three = LaneLayer(), LaneLayer(), LaneLayer()
     eng.add_analyzer("bass", "desk", [1], owner=two)
     on_air = {"deck": one}
     eng.on_air = lambda: on_air["deck"]
     built = []
     eng.on_analyzers = lambda: built.append(eng.controls())
     eng.analyzers_changed()
-    eng.on_air_moved()                        # still the environment's: nothing to rebuild
-    assert [lst.id for lst in built] == ["analyzer"]
+    on_air["deck"] = three
+    eng.on_air_moved()                        # still none controlled: nothing to rebuild
+    assert built == [None]
     on_air["deck"] = two
     eng.on_air_moved()
-    assert [lst.id for lst in built] == ["analyzer", "bass"]
+    assert [lst and lst.id for lst in built] == [None, "bass"]
 
 
 @pytest.mark.parametrize("ident", ["sel", "a.b", "12", ""])
@@ -214,10 +196,10 @@ def test_a_decks_analyzer_id_follows_the_one_id_rule(ident):
 
 def test_the_hot_reloader_sees_every_owners_analyzers():
     eng, _bus = _rig()
-    eng.add_analyzer("bass", "desk", [1])
-    deck = eng.add_analyzer("bass", "desk", [1], owner=LaneLayer())
+    one = eng.add_analyzer("bass", "desk", [1], owner=LaneLayer())
+    two = eng.add_analyzer("bass", "desk", [1], owner=LaneLayer())
     held = [t[0] for t in eng.targets() if t[2] == "Listener"]
-    assert deck in held and len(held) == 2
+    assert one in held and two in held and len(held) == 2
 
 
 def test_lanes_read_as_a_route_reads_them():

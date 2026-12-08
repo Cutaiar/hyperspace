@@ -275,14 +275,14 @@ def test_desk_fader_rows_land_lit_and_drive_their_params_after_pickup(rig):
     push(rig, cc(FADER, _at(rig, "shape.1.points_alpha")), cc(FADER, band))
     shift(rig)
     push(rig, cc(FADER, band + 2 if band < 120 else band - 2))
-    assert reg["band.analyzer.0.post"].norm == pytest.approx(
+    assert reg["band.ctl.0.post"].norm == pytest.approx(
         (band + 2 if band < 120 else band - 2) / 127, abs=0.02)
 
 def test_a_save_writes_no_row_on_a_meta_param(tmp_path):
     r = boot_loadable(tmp_path)
     table = r.router.table
-    table.bindings.append(Binding("hand:left.y", "band.analyzer.gain", "push", 0.375))
+    table.bindings.append(Binding("hand:left.y", "desk.slew", "push", 0.375))
     table.bindings.append(Binding("cc:3:16", "tempo.bpm", "abs", layer="preset"))
     doc = r.loaded_patch.document("LEFT")
-    assert not [x for x in doc["routes"] if x["target"] == "band.analyzer.gain"]
+    assert not [x for x in doc["routes"] if x["target"] == "desk.slew"]
     assert not [x for x in doc["desk"] if x["target"] == "tempo.bpm"]

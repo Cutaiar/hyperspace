@@ -43,12 +43,12 @@ def test_every_deck_holds_the_same_shared_param_objects():
     for deck in (a, b):
         assert [p.id for p in deck if p.id in meta_reg] == shared      # the same order
         assert all(deck[pid] is meta_reg[pid] for pid in shared)
-    assert a["band.analyzer.gain"] is b["band.analyzer.gain"] is meta_reg["band.analyzer.gain"]
+    assert a["band.ctl.gain"] is b["band.ctl.gain"] is meta_reg["band.ctl.gain"]
     assert a["shape.1.bright"] is not b["shape.1.bright"]
     assert "shape.1.bright" not in meta_reg
     assert a[CHASE_PARAM] is not b[CHASE_PARAM] and CHASE_PARAM not in meta_reg
-    a["band.analyzer.gain"].set(1.7)
-    assert b["band.analyzer.gain"].base == pytest.approx(1.7)
+    a["band.ctl.gain"].set(1.7)
+    assert b["band.ctl.gain"].base == pytest.approx(1.7)
     a["shape.1.bright"].set(0.3)
     assert b["shape.1.bright"].base != pytest.approx(0.3)
     # a shared meta param declared on one deck is the meta controller's, and the other's
@@ -71,7 +71,7 @@ def test_every_deck_holds_the_same_shared_param_objects():
     # the aliases the meta controller declares are answered from any deck
     assert a.real(a["band.sel.f"]) is meta_reg.real(meta_reg["band.sel.f"])
     # a band removed leaves every deck
-    gone = next(p.id for p in meta_reg if p.id.startswith("band.analyzer.0."))
+    gone = next(p.id for p in meta_reg if p.id.startswith("band.ctl.0."))
     with pytest.warns(UserWarning, match="is shared"):
         assert a.remove(gone) is None and gone in a and gone in meta_reg
     meta_reg.remove(gone)
@@ -87,12 +87,12 @@ def test_the_meta_registry_refuses_a_patch_or_per_deck_param_and_a_duplicate():
         MetaRegistry().add(Param("deck.x", "x", Kind.TOGGLE, group="deck"))
     with pytest.raises(ValueError, match="performance param"):
         meta_reg.add(Param("view.x", "x", Kind.TOGGLE, group="view"))
-    assert part_of(a["hands.mirror"]) == "shared_meta" == part_of(meta_reg["band.analyzer.gain"])
+    assert part_of(a["hands.mirror"]) == "shared_meta" == part_of(meta_reg["band.ctl.gain"])
     assert part_of(a["shape.1.bright"]) == "patch"
     assert part_of(a[CHASE_PARAM]) != "patch" and part_of(a[CHASE_PARAM]) != "shared_meta"
     for deck in (a, b):
-        with pytest.raises(ValueError, match="duplicate param id band.analyzer.gain"):
-            deck.continuous("band.analyzer.gain", "x", lambda: 0.0, lambda v: None, group="analyzer")
+        with pytest.raises(ValueError, match="duplicate param id band.ctl.gain"):
+            deck.continuous("band.ctl.gain", "x", lambda: 0.0, lambda v: None, group="band")
 
 
 @pytest.fixture()

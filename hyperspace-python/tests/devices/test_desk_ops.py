@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import mido
 import pytest
+from support.analyzer import seat
 from support.midi import cc, note, push, rig, shift  # noqa: F401
 from support.undo import boot
 
@@ -101,9 +102,10 @@ def test_abs_rows_set_the_norm(rig):
 
 def test_the_factory_shift_faders_ride_the_controlled_analyzers_band_and_master(rig):
     """The APC itself, nothing added: SHIFT up, S1 is `band.ctl.0.post`, S7
-    `band.ctl.dyn`, S8 `band.ctl.trim` — the analyzer's `band.analyzer.0.post`,
+    `band.ctl.dyn`, S8 `band.ctl.trim` — the analyzer node's `band.analyzer.0.post`,
     `.dyn`, `.trim` — each caught at its own value, then moved."""
     r = rig
+    seat(r.reg, r.audio)
     shift(r)
     for channel, pid in ((0, "band.analyzer.0.post"), (6, "band.analyzer.dyn"),
                          (7, "band.analyzer.trim")):

@@ -38,6 +38,23 @@ def wait(timeout: float = 15.0) -> None:
             raise AssertionError(f"tools/tone.py exited {code}: {err.strip()[-400:]}")
 
 
+def open_input(engine, name: str):
+    """BlackHole 16ch opened on `engine` as this Mac's input `name`
+    (`inputs.Inputs`): every channel into a bus under that name, at the
+    device's rate. The `Inputs`; `close` it when done."""
+    import time
+
+    from hyperspace.inputs import Inputs
+
+    ins = Inputs(engine)
+    first = ins.add(DEVICE)
+    if first != name:
+        assert ins.rename(first, name) is None
+    ins.poll(time.monotonic())
+    assert ins.inputs[name].status == "connected", ins.inputs[name].last
+    return ins
+
+
 def stop() -> None:
     """End every tone still playing."""
     while _running:
