@@ -300,3 +300,17 @@ fix deletes the entry and its pointers.
 - **What it does now:** the Palette's wrapping params (`hue_turn`, `a1_hue` … `a4_hue`) are drawn by its colour views, and in its plain-slider view as sliders in packed rows beside their saturation, value or slice ends; none carries the `knob` flag.
 - **The proper fix:** a packed row that can hold a knob among its sliders (a hue knob beside its sat and val sliders, the slice's turn as a knob after from → to), then the flag on those params.
 - **Cost while it stays:** the Palette's hue params slide while every other wrapping hue or angle in the strips turns.
+
+### record-first-two-channels
+
+- **Where:** `hyperspace/media/record.py:_Writer._sound`, `hyperspace/media/record.py:_DeviceCapture.open`
+- **What it does now:** a recording's sound source with more than two channels (an audio interface, an `audio-in` bus) gives the file its first two; a device captured for the recording opens at most two channels.
+- **The proper fix:** a channel pair (or a mixdown) chosen beside the sound on the OUTPUT page, kept in `record.here.json`, and the device's stream opened at the channels the pair needs.
+- **Cost while it stays:** an interface whose show mix is not on inputs 1–2 records the wrong channels; the workaround is a loopback device (BlackHole) carrying the mix.
+
+### record-plain-mp4
+
+- **Where:** `hyperspace/media/record.py:_Writer._open`
+- **What it does now:** the file is a plain MP4, whose index is written when the recording stops. A recording cut short by a crash, a force-quit or a power cut leaves a `.mp4.part` no player opens.
+- **The proper fix:** a fragmented MP4 (`movflags=frag_keyframe+empty_moov`), playable up to its last fragment, checked against Instagram's upload and the editors the owner uses; or a periodic `.mov` with a recovery remux at the next launch.
+- **Cost while it stays:** a crash loses the whole take, not its last second.

@@ -23,7 +23,7 @@ list. A row clicked goes into the cell the picker is for.
 
 Elsewhere: GRAPH's head says how many channels name a source this Mac
 lacks (`missing_chip`, asked once a second), OUTPUT sends an output over
-NDI (`ndi_send_row`), SYSTEM says the mixer's line (`mixer_line`), and a
+NDI (`ndi_send_row`) and records output 1 to a file (`record_row`), SYSTEM says the mixer's line (`mixer_line`), and a
 file dropped on a window or pasted goes into the channel last selected
 (`intake`).
 
@@ -59,7 +59,7 @@ from imgui_bundle import imgui
 
 from . import ui, undo
 from .graph import channel_name, key_state_id
-from .media import pool, publish
+from .media import pool, publish, record
 from .media.adapters import VIDEO_EXT
 from .media.channels import BIN, EMPTY
 from .media.live import HOLD_S
@@ -342,6 +342,57 @@ def ndi_send_row(panel) -> None:
                        if name else
                        f"Send output {sl.n} over NDI as \"{publish.default_ndi_name(sl.n)}\", "
                        "for the other Mac (Find NDI there). This Mac remembers it.")
+
+
+def record_row(panel) -> None:
+    """OUTPUT's Record: a chip lit while output 1 is recorded (``record.on``,
+    so Learn reaches it), the preset and the sound for the next recording,
+    and a line — the time, the frame rate, what was dropped or filled, the
+    crop — or, stopped, where the last file went."""
+    rec = getattr(panel, "recorder", None)
+    reg = getattr(panel, "reg", None)
+    if rec is None or reg is None or record.RECORD_ON not in reg:
+        return
+    on = rec.recording
+    if ui.lit_chip(f"{'Stop' if on else 'Record'}##record.on", on):
+        reg[record.RECORD_ON].set(not on)
+    if imgui.is_item_hovered():
+        ui.tooltip(f"Record output 1 to {rec.folder} at {rec.preset.label}, "
+                   f"{rec.preset.size[0]}×{rec.preset.size[1]}, {rec.preset.fps} fps, "
+                   "H.264 with the chosen sound. A key or a desk can learn record.on.")
+    imgui.begin_disabled(on)
+    imgui.same_line()
+    imgui.set_next_item_width(110)
+    if imgui.begin_combo("##record.preset", rec.preset.label):
+        for p in record.PRESETS:
+            hit, _ = imgui.selectable(f"{p.label}  {p.size[0]}×{p.size[1]} {p.fps}##{p.key}",
+                                      p.key == rec.preset.key)
+            if hit:
+                rec.choose(preset=p.key)
+        imgui.end_combo()
+    imgui.same_line()
+    imgui.set_next_item_width(-1)
+    choices = record.audio_choices(getattr(panel, "audio", None))
+    label = dict(choices).get(rec.audio) or f"{record.choice_label(rec.audio)} (not here)"
+    if imgui.begin_combo("##record.audio", label):
+        for key, text in choices:
+            hit, _ = imgui.selectable(f"{text}##record.audio.{key}", key == rec.audio)
+            if hit:
+                rec.choose(audio=key)
+        imgui.end_combo()
+    if imgui.is_item_hovered():
+        ui.tooltip("The sound a recording takes: AUDIO's pick, a source the device list has, "
+                   "or any input device (BlackHole for what this Mac plays). More than two "
+                   "channels: the first two.")
+    imgui.end_disabled()
+    line = rec.line()
+    size = rec.src_size or getattr(getattr(panel.renderer, "scene", None), "size", None)
+    crop = rec.note(tuple(size)) if size else ""
+    if line:
+        imgui.text_colored(ui.WARN if line.startswith("error") else
+                           ui.RED if rec.on else ui.DIM, line)
+    if crop:
+        imgui.text_disabled(crop)
 
 
 # ---- GRAPH's head: the channels that name a source this Mac lacks ----
