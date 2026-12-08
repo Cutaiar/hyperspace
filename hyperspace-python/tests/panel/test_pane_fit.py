@@ -874,3 +874,47 @@ def test_an_interfaces_pane_stays_inside_the_pane_at_every_layout(tmp_path, monk
         lines = {round(d.rect(f"interface.scarlett-1.ch.{c}")[1]) for c in range(1, 19)}
         if layout == "min":
             assert len(lines) > 1, "the chips wrap at the narrowest"
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_an_analyzer_nodes_pane_stays_inside_the_pane_at_every_layout(tmp_path, monkeypatch,
+                                                                      layout):
+    """An analyzer node of the patch selected, named at the limit, on a 16-channel bus
+    with every channel tapped, and another on a source this Mac lacks: every control
+    inside the pane's right edge, no body scrolls sideways, the chips wrap at the
+    narrowest."""
+    from hyperspace import graphview, interface_map
+    from hyperspace.audio import AudioEngine, Bus
+    from hyperspace.deck import AnalyzerNodes
+
+    eng = AudioEngine()
+    eng.attach_bus("blackhole-sixteen", Bus(16, 48_000.0))
+    with build_rig(tmp_path, audio=eng) as r:
+        gs = r.loaded_patch.graph
+        gs.analyzers = AnalyzerNodes(r.reg, r.router.lanes, eng)
+        e = ui_graph.render_edit(r.panel)
+        assert graphview.analyzer_add(e, "blackhole-sixteen",
+                                      [(c, 1 / 16) for c in range(1, 17)],
+                                      "n" * interface_map.NAME_MAX) is None
+        assert graphview.analyzer_add(e, "a-very-long-input-name-from-the-other-mac") is None
+        d = _focus_rig(r, monkeypatch, layout)
+        size = imgui.get_io().display_size
+        imgui.get_io().display_size = imgui.ImVec2(size.x, 3000)   # (every row on screen)
+        st = _st(r)
+        for node, ids in (("analyzer:analyzer", ("ch.16", "ch.1", "name", "source", "band")),
+                          ("analyzer:analyzer2", ("name", "source"))):
+            r.panel.select_graph_node(node)
+            _only(r, ui_pane.SELECTION)
+            d.run(d.wait(4))
+            assert r.panel.graph_selected == node
+            ident = node.partition(":")[2]
+            for pid in ids:
+                d.rect(f"analyzer.{ident}.{pid}")
+            assert not _spills(d, st), sorted(_spills(d, st))
+            assert not _sideways(st), _sideways(st)
+        if layout == "min":
+            r.panel.select_graph_node("analyzer:analyzer")
+            d.run(d.wait(4))
+            lines = {round(d.rect(f"analyzer.analyzer.ch.{c}")[1]) for c in range(1, 17)}
+            assert len(lines) > 1, "the chips wrap at the narrowest"
