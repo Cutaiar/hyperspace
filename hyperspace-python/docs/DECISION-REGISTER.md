@@ -1059,6 +1059,12 @@ here; overturn → the change, then the same.
 | 1227 | How the fit finds a person: seeded upright facing the sensor on the blob, its height tried as the blob's and at 97, 91 and 85 % of it (raised hands make a blob taller) and the closest fit kept; each limb searched over 64 directions for the points no other part explains (at a seed, and when a limb loses its points while tracking); free space pushes only within 25 cm of a measured surface (a tube over the background is beside the body, not in front of it) | 986, 989 | (rec) — pending the owner |
 | 1228 | The Kinect pane's body section sets the tracker's weights, budget and height **for the run**: nothing is saved | 986 | (rec) — pending the owner |
 | 1229 | **Open**: the network term (plan 94 B7: A2J on the depth picture, or a 2D pose model on the infrared picture lifted by depth) is not built; it would be one more term and the re-seed | — | open |
+| 1230 | Plan 102: **a Mac names its audio inputs** (`in` to start, the system's default input), each opening any device PortAudio lists; a patch names an input, and a Mac with none of that name says so on the node and the analyzer rests — no fallback to another input | 998 | (rec) — pending the owner |
+| 1231 | Plan 102: `audio` (AUDIO's pick of mic, file, mix) **stays an engine source**; the migrated `analyzer` node listens to it, so every loadable behaves as before | 1017 | (rec) — pending the owner |
+| 1232 | Plan 102: an analyzer node's settings (`band.<id>.*`) are **patch params and so route targets**, by the one rule | 1008 | (rec) — pending the owner |
+| 1233 | Plan 102: the desk's analyzer controls (`band.ctl.*`, `band.sel.*`) and the renderer's levels reach **the on-air deck's analyzer node with the lowest id**, else the environment's while it has any | 1011 | (rec) — pending the owner |
+| 1234 | Plan 102: a venue's tuning is **a gain on this Mac's input** (`input.<name>.gain`, shared meta, saved with the install); the analyzer's drive, dyn, trim and bands are the patch's, and the migration folds an install's analyzer tuning into each loadable's `analyzer` node | 1000, 1018 | (rec) — pending the owner |
+| 1235 | Plan 102: **a warm start** — a new analyzer node whose source and taps match one already running starts from its trackers, its settings its own | 1004 | (rec) — pending the owner |
 
 "—": no hand check shows it; tests only.
 
@@ -16583,3 +16589,45 @@ PR #426 wrote the row and no section. These are that PR's own words, from its bo
 - **Why.** Plan 94 B7, separate by the plan's build order.
 - **Answer.** open.
 - **Judge it.** —.
+
+### 1230. Each Mac names its audio inputs
+
+- **What.** **a Mac names its audio inputs** (`in` to start, the system's default input), each opening any device PortAudio lists; a patch names an input, and a Mac with none of that name says so on the node and the analyzer rests — no fallback to another input.
+- **Why.** Plan 102 §3: analyzers live in the patch; hardware is each Mac's (`docs/plans/102-analyzers-in-patches.md`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 998.
+
+### 1231. `audio` stays an engine source
+
+- **What.** `audio` (AUDIO's pick of mic, file, mix) **stays an engine source**; the migrated `analyzer` node listens to it, so every loadable behaves as before.
+- **Why.** Plan 102 §3: analyzers live in the patch; hardware is each Mac's (`docs/plans/102-analyzers-in-patches.md`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1017.
+
+### 1232. An analyzer's settings are route targets
+
+- **What.** an analyzer node's settings (`band.<id>.*`) are **patch params and so route targets**, by the one rule.
+- **Why.** Plan 102 §3: analyzers live in the patch; hardware is each Mac's (`docs/plans/102-analyzers-in-patches.md`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1008.
+
+### 1233. What the desk's analyzer controls reach
+
+- **What.** the desk's analyzer controls (`band.ctl.*`, `band.sel.*`) and the renderer's levels reach **the on-air deck's analyzer node with the lowest id**, else the environment's while it has any.
+- **Why.** Plan 102 §3: analyzers live in the patch; hardware is each Mac's (`docs/plans/102-analyzers-in-patches.md`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1011.
+
+### 1234. A venue's tuning is the input's gain
+
+- **What.** a venue's tuning is **a gain on this Mac's input** (`input.<name>.gain`, shared meta, saved with the install); the analyzer's drive, dyn, trim and bands are the patch's, and the migration folds an install's analyzer tuning into each loadable's `analyzer` node.
+- **Why.** Plan 102 §3: analyzers live in the patch; hardware is each Mac's (`docs/plans/102-analyzers-in-patches.md`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1000, 1018.
+
+### 1235. A warm start
+
+- **What.** **a warm start** — a new analyzer node whose source and taps match one already running starts from its trackers, its settings its own.
+- **Why.** Plan 102 §3: analyzers live in the patch; hardware is each Mac's (`docs/plans/102-analyzers-in-patches.md`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1004.
