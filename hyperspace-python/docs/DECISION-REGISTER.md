@@ -1058,6 +1058,8 @@ here; overturn → the change, then the same.
 | 1226 | No cloud-file version bump for the recordings' `depth`, `view` and `accel`: optional keys an older build ignores (it plays the points) | — | (rec) — pending the owner |
 | 1227 | How the fit finds a person: seeded upright facing the sensor on the blob, its height tried as the blob's and at 97, 91 and 85 % of it (raised hands make a blob taller) and the closest fit kept; each limb searched over 64 directions for the points no other part explains (at a seed, and when a limb loses its points while tracking); free space pushes only within 25 cm of a measured surface (a tube over the background is beside the body, not in front of it) | 986, 989 | (rec) — pending the owner |
 | 1228 | The Kinect pane's body section sets the tracker's weights, budget and height **for the run**: nothing is saved | 986 | (rec) — pending the owner |
+| 1236 | **This Mac's inputs** (plan 102 §4.1): `<home>/inputs.json` (`inputs/1`), seeded once with `in` on the system's default input; each input opens every channel of its device at the device's own rate; a missing device is lost and retried; a name is never an engine source's, and an `audio-in` role in the device list wins over an input of its name (the input stays closed and says so); a file that won't read is never written over | 998, 999, 1000 | (rec) — pending the owner |
+| 1237 | **An input's gain is this Mac's only** (`input.<name>.gain`, a new shared meta group `input`, in `params.HERE_GROUPS`): kept in `inputs.json` alone, never saved with an install nor landed from one (an `input.*` value in an install is ignored); applied as the bus drains, before any analyzer; `tapers.T_DRIVE` (off, 0.03×–8×), no route target | 1001 | (rec) — pending the owner |
 | 1229 | **Open**: the network term (plan 94 B7: A2J on the depth picture, or a 2D pose model on the infrared picture lifted by depth) is not built; it would be one more term and the re-seed | — | open |
 
 "—": no hand check shows it; tests only.
@@ -16583,3 +16585,17 @@ PR #426 wrote the row and no section. These are that PR's own words, from its bo
 - **Why.** Plan 94 B7, separate by the plan's build order.
 - **Answer.** open.
 - **Judge it.** —.
+
+### 1236. This Mac's inputs
+
+- **What.** `inputs.Inputs`, `audio.input_devices` (`rate`), `audio.default_input`, `ui_inputs.section`.
+- **Why.** Plan 102 §2.1: what is stable is "the audio coming into this Mac", never one box, so each Mac names its own inputs and the other Mac's choice never reaches it. Opening at the device's own rate leaves the device's clock as every other client has it (BlackHole is shared with the live rig). The role winning a name clash keeps every analyzer of an `audio-in` device listening where it did until plan 102 §4.6 removes that casting.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 998, 999, 1000.
+
+### 1237. An input's gain
+
+- **What.** `inputs.Inputs.declare`, `audio.Bus.gain`, `params.SHARED_META_GROUPS` (`input`), `params.HERE_GROUPS`, `library._session_of`, `library._install_values`.
+- **Why.** An input's gain compensates for this Mac's hardware. Installs live in the library both Macs share, so a gain saved with one would land the other Mac's level for its hardware on this Mac's input: the cross-Mac clash plan 102 removes. It stays a param (the panel, undo and a desk reach it as any other) in a group an install's values leave out, on save, on load and in the dirty dot. Applied as the bus drains so the callback only copies, and every reader of the source — each analyzer, the recorder — hears the same level. This narrows row 1234's "saved with the install".
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1001.

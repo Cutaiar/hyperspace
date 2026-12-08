@@ -125,10 +125,12 @@ from .groupwords import group_word
 from .hot_slots import DeckInstallSlots, DeckLibrarySlots
 from .params import (
     F_KEYS,
+    HERE_GROUPS,
     PATCH_GROUPS,
     SHARED_META_GROUPS,
     Registry,
     in_group,
+    is_here_id,
 )
 from .pointer import Through
 
@@ -729,7 +731,7 @@ class Install:
         self.path = path
         # the file's own name, which a launch finds the show by (`stem`)
         self._stem = install_stem(where) if where.endswith(INSTALL_SUFFIX) else None
-        self.session = dict(doc.get("session") or {})
+        self.session = _install_values(doc.get("session") or {})
         self.modules = dict(doc.get("modules") or {})
         bank = [str(s) if isinstance(s, str) and s else None
                 for s in list(doc.get("bank") or [])[:SLOTS]]
@@ -904,7 +906,7 @@ class Install:
         missing = lib.restore(self.session) if self.session else []
         # ids the file lacks (a param added since) take the state this load
         # left, so an untouched project is not dirty the moment it opens
-        for pid, v in (lib.reg.snapshot(part="shared_meta") if lib.reg is not None else {}).items():
+        for pid, v in (_session_of(lib.reg) if lib.reg is not None else {}).items():
             self.session.setdefault(pid, v)
         for group, name, doc, laid in docs:
             vals = (lib.reg.snapshot(group) if doc is None
@@ -919,7 +921,7 @@ class Install:
         if lib.reg is not None:
             named = {g for g, _n, _d, _l in docs}
             for group in SHARED_META_GROUPS:
-                if group not in named and group not in lib._kinds:
+                if group not in named and group not in lib._kinds and group not in HERE_GROUPS:
                     lib._landed(group, None, lib.reg.snapshot(group))
         # the bank lights the slot naming the loadable patch still loaded, if any
         self.follow()
@@ -1377,7 +1379,7 @@ class Install:
             self.name = name
             self.path = self.path_for(name)
         # an analyzer this environment does not list keeps its values
-        self.session = {**self.waiting(), **lib.reg.snapshot(part="shared_meta")}
+        self.session = {**self.waiting(), **_session_of(lib.reg)}
         self.modules = {}
         for group, cur in lib._current.items():
             if (cur is None or group in lib._kinds or group not in SHARED_META_GROUPS
@@ -1445,9 +1447,20 @@ class Install:
         if reg is None:
             return False
         return (self.path is None
-                or not undo.alike(self.session, reg.snapshot(part="shared_meta"))
+                or not undo.alike(self.session, _session_of(reg))
                 or (self.bank, self.startup) != self._saved
                 or getattr(self, "layout", {}) != getattr(self, "_saved_layout", {}))
+
+def _install_values(values: dict) -> dict[str, Any]:
+    """An install's values without this Mac's own (`params.HERE_GROUPS`): what a file
+    holds of them, from another Mac or an older build, is never landed."""
+    return {pid: v for pid, v in dict(values).items() if not is_here_id(pid)}
+
+
+def _session_of(reg) -> dict[str, Any]:
+    """The registry's shared meta values as an install holds them: without this Mac's own."""
+    return _install_values(reg.snapshot(part="shared_meta"))
+
 
 def listed(index: dict[str, Path]) -> list[str]:
     """A group's names in list order: case folded, and two names that differ

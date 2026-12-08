@@ -1857,8 +1857,9 @@ class AudioInDevice(Base):
 
 class AnalyzerDevice(Base):
     """An analyzer as a device of the environment (`kind = "analyzer"`):
-    pointed at one source — an `audio-in` device's role, or the engine's own
-    ``mic``, ``file`` or ``mix`` — through its `taps` (``[channel, gain]``
+    pointed at one source — one of this Mac's inputs by name (`inputs.Inputs`), an
+    `audio-in` device's role, or the engine's own ``audio``, ``mic``, ``file`` or
+    ``mix`` — through its `taps` (``[channel, gain]``
     pairs, 1-based, summed to mono; ``[[1, 1.0]]`` by default), and named
     for its use by `name` (``kick``). Its role is its id, fixed when it is
     made: what its lanes (``lane@<id>:3``) and its settings
@@ -1902,7 +1903,8 @@ class AnalyzerDevice(Base):
         if add is None:
             raise ValueError("no audio engine to analyse with")
         if not self.source:
-            raise ValueError("an analyzer entry needs a source (an audio-in role, mic, file or mix)")
+            raise ValueError("an analyzer entry needs a source (an input, an audio-in role, "
+                             "audio, mic, file or mix)")
         self.io = add(self.role, self.source, self.entry.get("taps"),
                       str(self.entry.get("name") or ""))
 

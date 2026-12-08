@@ -74,6 +74,34 @@ def pytest_collection_modifyitems(config, items):
     slow = _ci_durations().get("tests", {})
     if slow:
         items.sort(key=lambda item: -slow.get(item.nodeid, 0.0))
+    live_audio = [item for item in items
+                  if isinstance(item, pytest.Item) and item.get_closest_marker("live_audio")]
+    if live_audio:
+        why_not = _live_audio_why_not()
+        if why_not:
+            for item in live_audio:
+                item.add_marker(pytest.mark.skip(reason=why_not))
+
+
+LIVE_AUDIO_ENV = "HYPERSPACE_LIVE_AUDIO"
+LIVE_AUDIO_DEVICE = "BlackHole 16ch"
+
+
+def _live_audio_why_not() -> str | None:
+    """Why a `live_audio` test can't run here, or None: it plays into and listens to
+    BlackHole 16ch, so it runs only when asked (`HYPERSPACE_LIVE_AUDIO=1`) and the device
+    is there."""
+    if os.environ.get(LIVE_AUDIO_ENV) != "1":
+        return f"live audio: set {LIVE_AUDIO_ENV}=1 to play tones through {LIVE_AUDIO_DEVICE}"
+    try:
+        import sounddevice as sd
+
+        names = [d["name"] for d in sd.query_devices()]
+    except Exception as e:  # noqa: BLE001 — no PortAudio is a reason to skip
+        return f"live audio: no device list ({e})"
+    if LIVE_AUDIO_DEVICE not in names:
+        return f"live audio: no {LIVE_AUDIO_DEVICE} on this machine"
+    return None
 
 
 def _ci_durations() -> dict:
