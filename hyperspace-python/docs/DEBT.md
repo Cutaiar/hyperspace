@@ -58,9 +58,9 @@ fix deletes the entry and its pointers.
 ### analyzer-current-patch-lasts-the-run
 
 - **Where:** `hyperspace/control.py:Control.current`, `Control._landed`
-- **What it does now:** which band patch each analyzer is on, and what it landed, is kept for the run only. The analyzer's values are the show's and come back, but after a relaunch its pane says "no patch", the dirty dot is gone, and a band's reset goes to the default strip rather than the patch's.
-- **The proper fix:** the show keeps each analyzer's band patch by its id (the install's `modules`, keyed `band.<id>`, read back as the landed reference, as a shared meta group's module is).
-- **Cost while it stays:** a reset after a relaunch lands the default strip on a band tuned from a patch; reload asks for the patch to be picked again.
+- **What it does now:** which band patch each analyzer **device** is on, and what it landed, is kept for the run only. The device's values are the show's and come back, but after a relaunch its pane says "no patch", the dirty dot is gone, and a band's reset goes to the default strip rather than the patch's. An analyzer node's is its patch param `band.<id>.patch`, saved with the loadable (row 1245), so this is the devices' alone.
+- **The proper fix:** plan 102 §4.6 removes analyzer devices; their tuning moves into each loadable's analyzer node, which keeps its patch. Nothing more is to be built for devices.
+- **Cost while it stays:** on a device, a reset after a relaunch lands the default strip on a band tuned from a patch; reload asks for the patch to be picked again.
 
 ### undo-tag-unused
 

@@ -206,6 +206,10 @@ class Listener:
     new one whose trackers have not yet been warmed from a running twin
     (`AudioEngine._warm_start`)."""
 
+    # the band preset a node's patch says it is on (``band.<id>.patch``,
+    # `params.declare_analyzer_node`); a device's is `control.Control.current`
+    patch = ""
+
     def __init__(self, ident: str, source: str, taps, name: str = "",
                  rate: float = 48_000.0, owner=ENV):
         self.id = ident
@@ -533,6 +537,23 @@ class AudioEngine:
         while not live, and for any other scheme."""
         head, at, ident = scheme.partition("@")
         lst = self.analyzer(ident, owner) if head == "lane" and at else None
+        return lst.chain.lanes / CEIL if lst is not None and lst.live else None
+
+    def sent(self, ident: str) -> Listener | None:
+        """The analyzer a sink row or the bridge sending ``lane@<id>`` reads
+        (the meta controller's rows, which belong to no deck): the on-air
+        deck's of that id when that deck holds one, live or resting, else
+        the environment's; None with neither."""
+        on_air = self.__dict__.get("on_air")
+        owner = on_air() if on_air is not None else None
+        mine = self.analyzer(ident, owner) if owner is not None else None
+        return mine if mine is not None else self.analyzer(ident)
+
+    def sent_lanes(self, scheme: str) -> np.ndarray | None:
+        """`lanes_of` for what a sink or the bridge sends: ``lane@<id>`` of
+        `sent`'s analyzer, None while it rests and for any other scheme."""
+        head, at, ident = scheme.partition("@")
+        lst = self.sent(ident) if head == "lane" and at else None
         return lst.chain.lanes / CEIL if lst is not None and lst.live else None
 
     def _own_bus(self, name: str, bus: Bus) -> None:

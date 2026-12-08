@@ -67,3 +67,24 @@ def test_a_spawn_lands_it_as_a_member_under_a_free_id():
     assert landing.group["nodes"] == ["analyzer:bass2"]
     assert "lane@bass2" not in landing.wants          # its own lane is no want
     assert patches.check({**doc, "nodes": [BASS, BASS]}) == ["an analyzer node named twice"]
+
+
+KIT = ({"role": "scarlett", "kind": "audio-in", "device": "Scarlett 18i20"},
+       {"role": "scar-1", "kind": "analyzer", "source": "scarlett", "taps": [[1, 1.0]]})
+
+
+def test_a_patch_of_nodes_and_old_device_members_lands_only_the_devices_as_devices():
+    """Analyzer nodes are ordinary members; analyzer and audio-in device
+    members still land in the environment's list, once by role."""
+    spec, table, values = _host()
+    doc, _ = patches.lift(spec, table, values, {}, ["analyzer:bass"])
+    doc = {**doc, "name": "stems", patches.DEVICES: [dict(e) for e in KIT]}
+    assert patches.check(doc) == []
+    landing = spawn(doc, Host())
+    assert landing.nodes == (BASS,)
+    assert landing.devices == KIT
+    assert landing.group["nodes"] == ["analyzer:bass"]
+    assert landing.group["devices"] == ["scarlett", "scar-1"]
+    plan = patches.device_plan(landing.devices, [])
+    assert [e["role"] for e in plan.add] == ["scarlett", "scar-1"]
+    assert patches.device_plan(landing.devices, KIT).same == ("scarlett", "scar-1")
