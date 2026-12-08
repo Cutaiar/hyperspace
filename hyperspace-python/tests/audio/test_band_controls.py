@@ -1,6 +1,7 @@
 # ruff: noqa: F811 — `shell_rig` is taken from support.ui_shell as the fixture argument
-"""The analyzer's band params on the panel: band presets opened and reloaded,
-band resets, and band edits through the registry."""
+"""An analyzer node's band params and the desk's aliases of the one it
+controls: band presets opened and reloaded, band resets, and band edits
+through the registry."""
 
 import json
 import warnings
@@ -9,19 +10,17 @@ from pathlib import Path
 import numpy as np
 import pytest
 from support import band_presets
-from support.analyzer import engine
+from support.analyzer import hold
+from support.meta_controller import _pointed
 from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.undo import boot
 
 from hyperspace import analyzer as A
 from hyperspace.analyzer import CURVES
 from hyperspace.bands import BANDS, default_band_params, default_params
-from hyperspace.control import Control
-from hyperspace.deck import Deck
-from hyperspace.library import Library, slug
-from hyperspace.params import build_registry
+from hyperspace.library import slug
+from hyperspace.params import ANALYZER_NODE_GROUP
 from hyperspace.routing import Binding, Bindings, act
-from hyperspace.view import ViewState
 
 
 def put_band(home: Path, name: str, doc: dict) -> Path:
@@ -32,22 +31,15 @@ def put_band(home: Path, name: str, doc: dict) -> Path:
     return path
 
 
-def rig():
-    """A deck's registry over an engine listing the analyzer ``analyzer``;
-    (registry, control, its `Listener`)."""
-    audio, lst = engine()
-    control = Control(audio)
-    reg = build_registry(ViewState(), control, audio)
-    return reg, control, lst
-
-
-def wired(tmp_path):
-    """A rig with a library on tmp_path, wired the way app.py wires it."""
-    reg, control, lst = rig()
-    lib = Library(tmp_path)
-    control.library = lib
-    lib.attach(reg)
-    return reg, control, lst, lib
+def rig(home: Path):
+    """Two decks over one meta controller, the band presets' library on
+    `home`; deck 1, on air, holds analyzer node ``analyzer``, the one the desk
+    controls. (deck 1's registry, the control, the node's `Listener`, the
+    library)."""
+    x = _pointed(boot(home))
+    (lst,) = hold(x.one)
+    assert x.r.control.lst is lst
+    return x.one.reg, x.r.control, lst, x.r.lib
 
 
 def strip_of(chain):
@@ -55,19 +47,15 @@ def strip_of(chain):
             for p in chain.params]
 
 
-class Two:
-    """Two real decks over one meta controller, deck a from the rig."""
-
-    def __init__(self, home):
-        self.rig = boot(home)
-        self.decks = {"a": self.rig.deck, "b": Deck.beside(self.rig.deck)}
-        self.a, self.b = self.decks["a"], self.decks["b"]
-        self.meta = self.a.meta_reg
-
-
 @pytest.fixture()
 def two(tmp_path):
-    return Two(tmp_path / "home")
+    """Deck 1 on air holding node ``analyzer``, deck 2 holding none."""
+    x = _pointed(boot(tmp_path / "home"))
+    (x.lst,) = hold(x.one)
+    x.a, x.b = x.one, x.two
+    x.decks = {"a": x.a, "b": x.b}
+    x.meta_reg = x.one.reg.meta_reg
+    return x
 
 
 def _shared_drops(caught) -> list[str]:
@@ -77,11 +65,12 @@ def _shared_drops(caught) -> list[str]:
 
 
 def test_the_desk_opens_a_band_preset_by_its_place_in_the_list(tmp_path):
-    reg, control, lst, lib = wired(tmp_path)
+    home = tmp_path / "home"
+    reg, control, lst, lib = rig(home)
     assert reg["band.preset"].names == [] and reg["band.preset"].value == -1
     reg["band.preset"].set(0)                         # nothing listed: nothing loads
-    assert control.current == {}
-    band_presets.seed(tmp_path)
+    assert control.on_preset() is None
+    band_presets.seed(home)
     names = list(band_presets.NAMES)
     assert reg["band.preset"].names == names == lib.list("band")
     k = names.index("Kick & Sizzle")
@@ -89,43 +78,46 @@ def test_the_desk_opens_a_band_preset_by_its_place_in_the_list(tmp_path):
     reg["band.preset"].set(k)
     want = band_presets.doc("Kick & Sizzle")["values"]["band.1.atk"]
     p = reg["band.analyzer.1.atk"]
-    assert control.current["analyzer"] == "Kick & Sizzle" and reg["band.preset"].value == k
-    assert p.base == want and not control.moved("analyzer"), "a preset load lands on the base"
+    assert control.on_preset() == "Kick & Sizzle" and reg["band.preset"].value == k
+    assert p.base == want and not control.moved("analyzer", lst.owner), (
+        "a preset load lands on the base")
     assert lst.chain.band_names == [b.id for b in BANDS], "the layout carries the names"
     reg["band.preset"].set(len(names))                # past the list's end: nothing
-    assert control.current["analyzer"] == "Kick & Sizzle"
+    assert control.on_preset() == "Kick & Sizzle"
     control.add_band()                                # a band added: the same pad reloads
     reg["band.preset"].set(k)
-    assert lst.chain.n == 6 and control.current["analyzer"] == "Kick & Sizzle"
+    assert lst.chain.n == 6 and control.on_preset() == "Kick & Sizzle"
     p = reg["band.analyzer.1.atk"]
     # a band's reset puts back the current preset's strip
     p.set_value(0.4)
     control.reset_band(1)
-    assert p.base == want and not control.moved("analyzer")
-    control.load_preset("Balanced", "analyzer")       # the analyzer pane's road moves the desk's too
+    assert p.base == want and not control.moved("analyzer", lst.owner)
+    control.load_preset("Balanced", "analyzer", lst.owner)   # the node pane's road moves the desk's too
     assert reg["band.preset"].value == names.index("Balanced")
 
 
 def test_reload_loads_the_current_band_preset_again_whole(tmp_path):
-    reg, control, lst, _lib = wired(tmp_path)
+    home = tmp_path / "home"
+    reg, control, lst, _lib = rig(home)
     added = control.add_band()
     reg["band.reload"].fire()                         # none current: nothing
-    assert lst.chain.n == 7 and control.current == {}
+    assert lst.chain.n == 7 and control.on_preset() is None
     control.reset_band(added)                         # none current: the default strip
     assert lst.chain.params[added] == default_band_params()
     lst.chain.params[1].atk = 0.4
     control.reset_band(1)                             # …and a stock band its own
     assert lst.chain.params[1] == default_params()[1]
-    band_presets.seed(tmp_path, "Glacial Drift")
+    band_presets.seed(home, "Glacial Drift")
     control.load_preset("Glacial Drift")
     post = lst.chain.params[2].post
     control.add_band()
     lst.chain.params[2].post = 3.3
     reg["band.reload"].fire()
     assert lst.chain.n == 6, "a reload is a whole load, layout included"
-    assert lst.chain.params[2].post == post and not control.moved("analyzer")
+    assert lst.chain.params[2].post == post and not control.moved("analyzer", lst.owner)
     # no library: the desk lists nothing and reloads nothing
-    reg, control, lst = rig()
+    reg, control, lst, _lib = rig(tmp_path / "bare")
+    control.library = None
     assert reg["band.preset"].names == []
     reg["band.reload"].fire()
     assert lst.chain.n == 6
@@ -135,8 +127,9 @@ def test_reload_loads_the_current_band_preset_again_whole(tmp_path):
 
 
 @pytest.mark.parametrize("deck", ["a", "b"])
-def test_adding_removing_or_moving_a_band_rebuilds_its_params_on_both_decks(two, deck):
-    reg, control, lst = rig()
+def test_adding_removing_or_moving_a_band_rebuilds_its_params_on_both_decks(
+        two, deck, tmp_path):
+    reg, control, lst, _lib = rig(tmp_path / "one")
     ids = lambda: [p.id for p in reg if p.id.startswith("band.")]
     assert "band.analyzer.5.f" in reg and "band.analyzer.6.f" not in reg
     assert reg["band.select"].names == [b.id for b in BANDS]
@@ -167,34 +160,39 @@ def test_adding_removing_or_moving_a_band_rebuilds_its_params_on_both_decks(two,
     assert "band.analyzer.0.atk" in reg and "band.analyzer.1.atk" not in reg
 
     # moving a band keeps the open strip on it
-    reg, control, lst = rig()
+    reg, control, lst, _lib = rig(tmp_path / "two")
     control.selb = 0
     control.move_band(0, 5)
     assert control.selb == 5 and lst.chain.band_names[5] == "sub"
     assert reg["band.ctl.5.fn"].label.startswith("sub ")
 
-    # a band removed by the app's verb leaves both decks' registries, with no
-    # shared warning: the verb drops through the meta registry
-    reg, chain = two.decks[deck].reg, two.rig.chain
+    # a band removed by the app's verb, from either deck, leaves the node's
+    # deck's registry and the desk's aliases leave both decks' registries,
+    # with no shared warning: the verb drops through the meta registry
+    reg, chain, meta = two.decks[deck].reg, two.lst.chain, two.meta_reg
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         reg["band.add"].fire()
         last = chain.n - 1
-        gone = [p.id for p in two.meta
-                if p.id.startswith((f"band.analyzer.{last}.", f"band.ctl.{last}."))]
-        assert gone and all(pid in two.a.reg and pid in two.b.reg for pid in gone)
-        two.rig.control.selb = last
+        own = [p.id for p in two.one.reg if p.id.startswith(f"band.analyzer.{last}.")]
+        aliases = [p.id for p in meta if p.id.startswith(f"band.ctl.{last}.")]
+        assert own and aliases
+        assert all(pid in two.a.reg and pid in two.b.reg for pid in aliases)
+        assert not [pid for pid in own if pid in two.b.reg or pid in meta]
+        two.r.control.selb = last
         reg["band.remove"].fire()
     assert _shared_drops(caught) == []
     assert chain.n == last
-    for pid in gone:
-        assert pid not in two.meta and pid not in two.a.reg and pid not in two.b.reg
-    for pid in (p.id for p in two.meta if p.id.startswith("band.")):
-        assert two.a.reg[pid] is two.meta[pid] is two.b.reg[pid]
+    for pid in own:
+        assert pid not in two.one.reg
+    for pid in aliases:
+        assert pid not in meta and pid not in two.a.reg and pid not in two.b.reg
+    for pid in (p.id for p in meta if p.id.startswith("band.")):
+        assert two.a.reg[pid] is meta[pid] is two.b.reg[pid]
 
 
-def test_landing_a_layout_rebuilds_the_params_and_restore_lands_the_values():
-    reg, _control, lst = rig()
+def test_landing_a_layout_rebuilds_the_params_and_restore_lands_the_values(tmp_path):
+    reg, _control, lst, _lib = rig(tmp_path / "home")
     lay = {"bands": [{"f": 80, "q": 1}, {"f": 800, "q": 1, "curve": "BUTTER"}]}
     reg["band.analyzer.layout"].set(json.dumps(lay))
     assert lst.chain.n == 2 and "band.analyzer.2.f" not in reg and "band.ctl.2.f" not in reg
@@ -203,17 +201,18 @@ def test_landing_a_layout_rebuilds_the_params_and_restore_lands_the_values():
     assert missing == ["band.analyzer.9.atk"]
     assert lst.chain.params[1].atk == 0.02 and lst.chain.spec[1].q == 3.0
     assert lst.chain.layout()["bands"][1]["curve"] == "butter"
-    snap = reg.snapshot("analyzer")
+    snap = reg.snapshot(ANALYZER_NODE_GROUP)
     assert "band.analyzer.1.q" in snap and "band.analyzer.layout" in snap
     assert "band.sel.q" not in snap and "band.ctl.1.q" not in snap and "band.select" not in snap
 
 
 def test_an_edited_band_preset_reloads_with_its_layout(tmp_path):
-    reg, control, lst, _lib = wired(tmp_path)
+    home = tmp_path / "home"
+    reg, control, lst, _lib = rig(home)
     doc = band_presets.doc("Balanced")
     doc["name"] = "Warm"
     doc["values"]["band.1.atk"] = 0.777
-    path = put_band(tmp_path, "Warm", doc)
+    path = put_band(home, "Warm", doc)
     control.add_band()
     control.add_band()
     assert lst.chain.n == 8
@@ -224,13 +223,13 @@ def test_an_edited_band_preset_reloads_with_its_layout(tmp_path):
     control.add_band()
     reg["band.reload"].fire()
     assert lst.chain.n == 6 and lst.chain.params[1].atk == 0.555
-    assert control.current["analyzer"] == "Warm"
+    assert control.on_preset() == "Warm"
 
 
 @pytest.mark.parametrize("row", [
     Binding("pad:S", "output.passthrough", "toggle"),
     Binding("pad:S", "band.ctl.0.curve", "step", 1.0),
-    Binding("key:b", "band.analyzer.0.fn", "step", 1.0),
+    Binding("key:b", "band.ctl.0.fn", "step", 1.0),
     Binding("pad:S", "tempo.bpm", "step", 1.0),
 ])
 def test_a_key_or_pad_button_moves_a_band_meta_param(shell_rig, row):

@@ -1,6 +1,6 @@
 # ruff: noqa: F811 — `fake_sd` is support.audio's fixture, taken as each test's argument
-"""The environment's audio sources: an input device's every channel, the file's
-channels, and an interface as an `audio-in` device whose bus the engine lists."""
+"""The engine's audio sources: an input device's every channel, the file's
+channels, and any bus attached to the engine, drained once a frame."""
 
 import numpy as np
 import pytest
@@ -9,11 +9,9 @@ from support.analyzer import engine
 from support.audio import FakeStream, fake_sd  # noqa: F401
 
 from hyperspace import audio as A
-from hyperspace import config
 from hyperspace.analysis import Analyser
 from hyperspace.audio import AudioEngine, Bus
 from hyperspace.control import Control
-from hyperspace.devices import AudioInDevice, Context, make
 from hyperspace.params import build_registry
 from hyperspace.view import ViewState
 
@@ -104,69 +102,3 @@ def test_the_input_channel_is_a_choice_over_the_selected_devices_channels(fake_s
     assert reg["audio.channel"].names == ["input 1", "input 2"]
     reg["audio.channel"].set(1)
     assert a.channel == 1 and not reg["audio.channel"].persist
-
-
-def _scarlett(fake_sd, **more):
-    eng = AudioEngine()
-    entry = {"role": "scarlett", "kind": "audio-in", "device": "Scarlett 18i20", **more}
-    return eng, make(entry, Context(audio=eng))
-
-
-def test_an_interface_opens_every_channel_into_a_bus_the_engine_lists(fake_sd):
-    fake_sd.devices.append(dict(SCARLETT))
-    eng, d = _scarlett(fake_sd)
-    assert isinstance(d, AudioInDevice) and d.feeds == () and d.sources == ()
-    d.open()
-    s = FakeStream.opened[-1]
-    assert d.status == "connected" and s.channels == 18 and s.device == 3 and s.samplerate == 48_000
-    assert eng.buses["scarlett"] is d.bus and d.channel_names()[0] == "scarlett:1"
-    assert d.last == "Focusrite Scarlett 18i20  ·  18 ch  ·  48.0 kHz"
-    s.push(np.ones((32, 18)))
-    eng.step(1 / 60)
-    assert eng.blocks["scarlett"].shape == (32, 18)
-    d.close()
-    assert "scarlett" not in eng.buses and s.closed
-
-    eng, d = _scarlett(fake_sd, channels=8, rate=44_100)
-    d.open()
-    assert FakeStream.opened[-1].channels == 8 and d.bus.rate == 44_100
-
-
-def test_an_interface_not_plugged_in_waits_and_opens_when_it_arrives(fake_sd):
-    eng, d = _scarlett(fake_sd)
-    d.open()
-    assert d.status == "lost" and d.last == "waiting for Scarlett 18i20" and "scarlett" not in eng.buses
-    fake_sd.devices.append(dict(SCARLETT))
-    d.poll(1 / 60, 0.0)
-    assert d.status == "connected" and "scarlett" in eng.buses
-
-
-def test_an_interface_unplugged_drops_its_bus_and_is_looked_for_again(fake_sd):
-    fake_sd.devices.append(dict(SCARLETT))
-    eng, d = _scarlett(fake_sd)
-    d.open()
-    first = FakeStream.opened[-1]
-    first.active = False                          # the stream stopped under us
-    fake_sd.devices.pop()
-    d.poll(1 / 60, 10.0)
-    assert d.status == "lost" and "scarlett" not in eng.buses and "went away" in d.last
-    fake_sd.devices.append(dict(SCARLETT))
-    d.poll(1 / 60, 10.5)
-    assert d.status == "lost", "not before the retry schedule says"
-    d.poll(1 / 60, 12.5)
-    assert d.status == "connected" and FakeStream.opened[-1] is not first
-
-
-@pytest.mark.parametrize("entry, words", [
-    ({}, "needs a device"),
-    ({"device": "Scarlett", "role": "mix"}, "internal source"),
-])
-def test_an_entry_that_cannot_name_a_source_is_an_error(fake_sd, entry, words):
-    d = make({"role": "scarlett", "kind": "audio-in", **entry}, Context(audio=AudioEngine()))
-    with pytest.raises(ValueError, match=words):
-        d.open()
-
-
-def test_an_audio_in_entry_carries_its_own_keys_with_defaults():
-    got = config._kind_defaults("audio-in")
-    assert got == {"device": "", "channels": 0, "rate": 0}

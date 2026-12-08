@@ -25,9 +25,12 @@ imports them back, and re-exports `Sources`, so no importer changes.
 
 What is a deck's stays off the sources: the
 lanes a deck makes for itself — its LFOs', envelopes', sequencer's and
-modifiers' (`DECK_SCHEMES`) — live in that router's own `LaneLayer`, read
-over these sources through `Layered`. A scheme the layer does not hold falls
-through to the sources, so whatever feeds one with no bank still feeds it.
+modifiers' (`DECK_SCHEMES`), and its own analyzers' ``lane@<id>`` (the audio
+engine publishes them there, `audio.AudioEngine.publish`) — live in that
+router's own `LaneLayer`, read over these sources through `Layered`. A scheme
+the layer does not hold falls through to the sources, so whatever feeds one
+with no bank still feeds it, and a deck's own ``lane@bass`` shadows the
+environment's ``lane@bass`` for that deck alone.
 
 A leaf below `routing`: it imports `motion`, `pointer` and numpy, and `glfw` /
 `gamepad` only lazily, to resolve key and pad names
@@ -55,9 +58,10 @@ from .motion import OFF, Motion
 # the schemes no device feeds — the LFOs, the envelopes and the sequencer's
 # trigger lanes — in offer order; devices.py's BUILTIN_SCHEMES, restated
 # (routing never imports devices), the two held equal by a test. An
-# analyzer's lanes are its device's (``lane@<id>``)
+# analyzer's lanes are its owner's (``lane@<id>``)
 BUILTIN_LANES = ("lfo", "env", "seq")
-# an analyzer device's lane scheme, less its ``@<id>``
+# an analyzer's lane scheme, less its ``@<id>``: a deck's own analyzer node's, in
+# that deck's `LaneLayer`
 LANE_SCHEME = "lane"
 # the schemes a deck makes for itself and no device feeds: its banks' lanes
 # and its modifiers'. Each router keeps its own
@@ -277,9 +281,12 @@ class Layered(MutableMapping):
 
 
 class LaneLayer:
-    """One deck's own lanes: what its banks and its
-    modifiers publish — the five per-scheme dicts the sources hold for the
-    meta controller's — and nobody else's pass or panel reads."""
+    """One deck's own lanes: what its banks, its
+    modifiers and its analyzers publish — the five per-scheme dicts the
+    sources hold for the meta controller's — and nobody else's pass or panel
+    reads. The layer is also the key the audio engine holds that deck's
+    analyzers by (`audio.AudioEngine.add_analyzer`'s `owner`), so it is
+    hashed by identity."""
 
     __slots__ = ("feeds", "gates", "labels", "lane_kinds", "rests")
 
@@ -517,7 +524,7 @@ class Sources:
         of a controller whose pointer is on another deck, so a row acts only on
         the `Deck` its player is on. Asked of the device registry (`holders`:
         scheme → that controller's pointer), a pointer's move counting at once.
-        The analyzer is nobody's, a deck's own lanes are its own, and a bare
+        An analyzer is nobody's, a deck's own lanes are its own, and a bare
         registry or none holds nothing, so nothing is hidden. Kept on the router
         until a pointer moves or the list changes: the panel asks per cable."""
         holders = getattr(self.__dict__.get("devices"), "holders", None)

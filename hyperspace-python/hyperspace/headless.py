@@ -25,8 +25,8 @@ from types import SimpleNamespace
 
 from . import envelope, grip, lfo, loadable, routing, sequencer, tempo
 from .audio import AudioEngine
-from .config import DEFAULT_ANALYZER
 from .control import Control
+from .deck import AnalyzerNodes
 from .envelope import Envelopes
 from .fx import FxState
 from .lfo import LFOs
@@ -40,13 +40,11 @@ def make_app(home: Path, env_seq: bool = True, *, machine: Path | None = None):
     """The app's registry, library, router and loadable patches over the library at
     `home` (`machine`: the home for this machine's files — bindings.json,
     last_install — default `home`); `env_seq` False builds
-    without envelopes and sequencer. Its audio engine lists the default
-    analyzer (`config.DEFAULT_ANALYZER`) on the ``audio`` source, as a fresh
-    home does, so a route scaled by its drive keeps its scale."""
+    without envelopes and sequencer. The loaded patch's analyzer nodes run on
+    its audio engine (`deck.AnalyzerNodes`), so their params load and save."""
     home = Path(home)
     machine = home if machine is None else Path(machine)
     audio = AudioEngine()
-    audio.add_analyzer(DEFAULT_ANALYZER, "audio")
     control = Control(audio)
     lib = Library(home, period=0.0) if machine == home else Library(
         home, machine=machine, period=0.0)
@@ -70,6 +68,7 @@ def make_app(home: Path, env_seq: bool = True, *, machine: Path | None = None):
         router.use_bank(envs, clock)
         router.use_sequencer(seq, envs)
     loaded_patch = loadable.LoadedPatch(lib, reg, router)
+    loaded_patch.graph.analyzers = AnalyzerNodes(reg, router.lanes, audio)
     return SimpleNamespace(lib=lib, reg=reg, router=router, loaded_patch=loaded_patch, lfos=lfos,
                            envs=envs, seq=seq, clock=clock)
 

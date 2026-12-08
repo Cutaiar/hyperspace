@@ -29,19 +29,24 @@ def frames(samples: np.ndarray, sr: float, fps: float):
         yield samples[start : start + hop], hop / sr
 
 
-# the analyzer a fresh home has (`config.DEFAULT_ANALYZER`)
+# the analyzer a migrated loadable patch holds (`tools/migration/analyzernodes.py`)
 DEFAULT = "analyzer"
 
 
 def engine(ident: str = DEFAULT, *, sr: float = 48_000.0, chain=None, live: bool = False):
-    """An audio engine listing one analyzer device, `ident`, on the ``audio``
-    source — what a fresh home has — and its `audio.Listener`. `chain` (an
-    `analyzer.Analyzer`) stands in for the listener's own; `live` marks its
-    lanes live without a source stepping it, so `lanes_of` reads them."""
+    """An audio engine running one analyzer, `ident`, on the ``audio`` source,
+    held by a lane layer of its own that the engine takes as the deck on air
+    (`AudioEngine.on_air`), so it is the one a desk controls — and its
+    `audio.Listener` (its `owner` that layer). `chain` (an `analyzer.Analyzer`)
+    stands in for the listener's own; `live` marks its lanes live without a
+    source stepping it, so `lanes_of` reads them."""
     from hyperspace.audio import AudioEngine
+    from hyperspace.routing_sources import LaneLayer
 
     eng = AudioEngine(sr)
-    lst = eng.add_analyzer(ident, "audio")
+    layer = LaneLayer()
+    eng.on_air = lambda: layer
+    lst = eng.add_analyzer(ident, "audio", owner=layer)
     if chain is not None:
         lst.chain, lst.an = chain, chain.an
         eng.analyzers_changed()
@@ -60,3 +65,36 @@ def feed(target, lanes, ident: str = DEFAULT) -> None:
     chain = getattr(lanes, "chain", lanes)
     vec = getattr(chain, "lanes", chain)
     src.feed(f"lane@{ident}", None if vec is None else np.asarray(vec, dtype=float) / CEIL)
+
+
+def node(ident: str = DEFAULT, source: str = "audio", taps=((1, 1.0),)) -> dict:
+    """Analyzer node `ident` on `source` through `taps`, as a loadable's graph
+    section holds one."""
+    return {"kind": "analyzer", "id": ident, "source": source,
+            "taps": [list(t) for t in taps]}
+
+
+def seat(reg, audio):
+    """`reg`, a deck's registry over `audio` (an `engine`'s), on air, made to
+    hold the engine's analyzer as its node: its ``band.<id>.*`` declared there
+    (`deck.AnalyzerNodes`), so the desk's ``band.ctl.*`` and ``band.sel.*``
+    reach them. The `AnalyzerNodes`."""
+    from hyperspace.deck import AnalyzerNodes
+    from hyperspace.graph import AnalyzerAt
+
+    lst = audio.controls()
+    nodes = AnalyzerNodes(reg, lst.owner, audio)
+    nodes.settle([AnalyzerAt(lst.id, lst.source, tuple(lst.taps), lst.name)])
+    assert nodes.held[lst.id] is lst
+    return nodes
+
+
+def hold(deck, *nodes, name: str = "A", values: dict | None = None) -> list:
+    """`deck` loads the loadable patch `name` whose graph holds `nodes` (one
+    analyzer ``analyzer`` on ``audio`` when none is given) and `values`; the
+    deck's analyzers (`audio.Listener`), as listed."""
+    from built import patch
+
+    graph = {"frame": "wired", "nodes": list(nodes or [node()])}
+    deck.loaded_patch.load_doc(patch(name, graph=graph, values=values))
+    return deck.analyzers()

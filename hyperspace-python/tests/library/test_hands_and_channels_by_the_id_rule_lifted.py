@@ -54,7 +54,7 @@ def _sixteen():
 
 def test_a_sixteen_names_every_hands_node_and_its_params_and_a_channels_by_the_rule():
     out = M.forward(_sixteen(), {}).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
     sec = out["graph"]
     # hands 1 was there with no entry: its entry declares it now, first of the hands
     # and the scene its camera (`cameraids`)
@@ -133,7 +133,7 @@ def test_a_patch_seven_lifts_its_hands_and_spawns_beside_a_hosts_hands_1():
                       "was": "output.all.hands"}],
            "layout": {"render:hands.2": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/16"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
     assert out["values"] == {"hands.2.alpha": 0.5, "channel.a.rate": 2.0}
     assert out["routes"][0]["target"] == "hands.2.alpha"
     assert patches.check(out) == []

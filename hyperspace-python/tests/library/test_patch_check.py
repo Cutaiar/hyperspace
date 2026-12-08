@@ -13,7 +13,7 @@ from hyperspace import graphview, patches
 from hyperspace.library import PATCHES, Library, LibraryError
 from hyperspace.patches import read
 
-WORDS = "band.analyzer.gain is the meta controller's"
+WORDS = "tempo.bpm is the meta controller's"
 
 
 def _swap(doc):
@@ -60,11 +60,11 @@ def _swap(doc):
     (_swap({"schema": patches.SCHEMA, "name": "x", "nodes": [{"id": "wobble", "kind": "effect"}],
             "values": {"pad.dial.left": 1}}), "pad.dial.left", False),
     # a route, macro or desk row on a meta param is refused, naming the row
-    (_swap(_with(routes=[{"source": "lfo:0", "target": "band.analyzer.gain", "op": "push",
+    (_swap(_with(routes=[{"source": "lfo:0", "target": "tempo.bpm", "op": "push",
                           "value": 0.2}])), WORDS, False),
-    (_swap(_with(macros={"macro.3": {"subs": [{"base": "band.analyzer.gain"}]}})), WORDS, False),
+    (_swap(_with(macros={"macro.3": {"subs": [{"base": "tempo.bpm"}]}})), WORDS, False),
     (_swap(_with(macros={"macro.3": {"subs": [
-        {"depth": {"source": "lfo:0", "target": "band.analyzer.gain"}}]}})), WORDS, False),
+        {"depth": {"source": "lfo:0", "target": "tempo.bpm"}}]}})), WORDS, False),
     (_swap(_with(desk=[{"source": "lfo:0", "target": "tempo.bpm", "op": "abs"}])),
      "tempo.bpm is the meta controller's", False),
 ])

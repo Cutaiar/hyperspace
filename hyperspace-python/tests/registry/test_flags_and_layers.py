@@ -11,6 +11,7 @@ from hyperspace import headless, params, routing, view
 from hyperspace.control import Control
 from hyperspace.pads import models
 from hyperspace.params import (
+    ANALYZER_NODE_GROUP,
     META_PARTS,
     PARTS,
     PATCH_GROUPS,
@@ -107,14 +108,13 @@ def test_no_meta_param_is_modulatable_whatever_its_declaration_says(panel):
     reg = panel.reg
     meta = [p for p in reg if part_of(p) in META_PARTS]
     assert len(meta) > 102 and not [p.id for p in meta if p.modulatable]
-    for pid in ("band.analyzer.gain", "band.analyzer.dyn", "band.analyzer.trim",
-                "band.analyzer.0.f", "band.analyzer.0.curve", "band.analyzer.layout",
-                "band.ctl.gain", "band.ctl.0.post", "band.sel.atk", "band.reset", "tempo.bpm", "tempo.nudge", "output.bg", "output.alpha",
+    for pid in ("band.ctl.gain", "band.ctl.0.post", "band.sel.atk", "band.reset", "tempo.bpm", "tempo.nudge", "output.bg", "output.alpha",
                 "band.preset", "band.reload", "audio.mic", "preset.load.0", "preset.next"):
         assert is_meta_id(pid) and not reg[pid].modulatable, pid
     assert reg["shape.1.bright"].modulatable and reg["shape.1.speed"].modulatable
     say = {"kind": Kind.CONTINUOUS, "modulatable": True}
-    assert not Param("band.new", "New", group="analyzer", **say).modulatable
+    assert not Param("band.new", "New", group="band", **say).modulatable
+    assert Param("band.new.gain", "New", group="bands", **say).modulatable
     assert Param("view.new", "New", group="view", **say).modulatable
     # a group of the patch's with one key of the meta controller's goes by its part
     assert not Param("hands.mirror", "Mirror", group="ghost", **say).modulatable
@@ -142,7 +142,7 @@ def test_every_param_of_the_app_is_in_exactly_one_layer(which, tmp_path):
             assert any(p.group == "ui" for p in reg)        # the panel's own
             assert any(p.id.startswith("output.") for p in reg)
             persisted = [p for p in reg if p.persist]
-            for must in ("hands", "tempo", "lfo", "output", "macro", "analyzer", "desk"):
+            for must in ("hands", "tempo", "lfo", "output", "macro", "desk"):
                 assert any(p.group == must for p in persisted), must
             # the desk: knob smoothing is the meta controller's and a show
             # keeps it; the layer latch beside it is still never saved
@@ -163,10 +163,10 @@ def test_every_param_of_the_app_is_in_exactly_one_layer(which, tmp_path):
         assert part_of(p) in ("patch", "shared_meta"), p.id
         # (an effect node's params are `<node id>.<key>`, in the effects'
         # group; a hands node's in its look's, `ghost`; the shape's in the
-        # sections that show them; an analyzer device's `band.<id>.<key>`,
-        # in the group `analyzer`)
+        # sections that show them; an analyzer node's `band.<id>.<key>`,
+        # in the group `bands`)
         assert p.id.partition(".")[0] == p.group or (
-            p.group == "analyzer" and p.id.startswith("band.")) or (
+            p.group == ANALYZER_NODE_GROUP and p.id.startswith("band.")) or (
             p.group == "fx" and view.effect_owner(p.id) is not None) or (
             p.group == "ghost" and view.node_owner(p.id) is not None) or (
             p.group in ("view", "rot", "transform") and view.node_owner(p.id) == view.SHAPE), p.id
@@ -177,6 +177,7 @@ def test_part_of_id_agrees_with_part_of_and_classes_unknown_ids(tmp_path):
     Over a whole app's registry the two can never disagree."""
     app = headless.make_app(tmp_path)
     assert not [p.id for p in app.reg if part_of(p) != part_of_id(p.id)]
+    assert part_of_id("band.bass.0.atk") == "patch" and part_of_id("band.ctl.0.atk") == "shared_meta"
     assert is_meta_id("preset.a.new.verb") and is_per_deck_meta_id("poi.a.new.dial")
     assert meta_refusal("preset.a.new.verb") is not None
     assert not is_meta_id(None) and not is_meta_id("")

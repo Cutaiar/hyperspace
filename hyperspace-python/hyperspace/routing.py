@@ -33,7 +33,7 @@ Sources are one string, ``scheme:address``:
   cc:<ch>:<n>      MIDI control change n on 0-based channel ch, or * for any
   note:<ch>:<n>    MIDI note n
   pitch:<ch>       MIDI pitch bend
-  lane@<id>:<i>    analyzer `id`'s lane i (an analyzer device's, `audio.Listener`) —
+  lane@<id>:<i>    analyzer `id`'s lane i (this deck's analyzer node, `audio.Listener`) —
                    continuous, held every frame it is live
   ext:<i>          an external MIDI lane
   lfo:<i>          LFO i's output in [0, 1], resting at 0.5 (lfo.py)
@@ -285,6 +285,7 @@ from .params import (
     Registry,
     is_meta_id,
     is_per_deck_meta_id,
+    is_scale_id,
     is_shared_meta_id,
     part_of,
     part_of_id,
@@ -1017,9 +1018,10 @@ def sink_rows_from_send(role: str, send: Iterable, lanes: int | None = None
 
 
 def band_count(audio, scheme: str) -> int:
-    """How many bands the analyzer of lane scheme ``lane@<id>`` has while it
-    is listed, its lanes resting or not; 0 for none."""
-    find = getattr(audio, "analyzer", None)
+    """How many bands the analyzer of lane scheme ``lane@<id>`` that a sink or
+    the bridge sends has (`AudioEngine.sent`: the on-air deck's node of that
+    id), its lanes resting or not; 0 for none."""
+    find = getattr(audio, "sent", None)
     lst = find(scheme.partition("@")[2]) if find is not None else None
     return 0 if lst is None else int(lst.chain.n)
 
@@ -1033,13 +1035,15 @@ def sink_values(rows: Iterable[Binding], reg: Registry, analyzer=None) -> dict[i
     analyzer's lane as a route reads it, ``lane / CEIL`` (0 while it
     rests); ``lane@<id>:*`` every lane of it from its channel on, its band
     count whether it rests or not, so its lanes fall to 0 while it rests
-    (nothing once it is no longer listed). A row on a channel a star also
-    fills wins it. `analyzer` is the audio engine (`AudioEngine.lanes_of`)."""
+    (nothing while the deck on air holds no node of that id). A row on a
+    channel a star also fills wins it. `analyzer` is the audio engine;
+    ``lane@<id>`` is the on-air deck's analyzer node of that id
+    (`AudioEngine.sent_lanes`)."""
     out: dict[int, float] = {}
     rows = [b for b in rows if b.enabled and b.is_sink]
     if not rows:
         return out
-    vector = getattr(analyzer, "lanes_of", None) or (lambda scheme: None)
+    vector = getattr(analyzer, "sent_lanes", None) or (lambda scheme: None)
     seen: dict[str, np.ndarray | None] = {}
 
     def vec(head: str) -> np.ndarray | None:
@@ -1358,7 +1362,7 @@ PER_DECK_WORDS = "{pid} is the meta controller's, one per deck, a person's own; 
 
 def meta_refusal(pid: str | None) -> str | None:
     """Why no row of a loadable patch may drive `pid`, or None when one may. The hard
-    rule: tuning like an analyzer's drive (`band.<id>.gain`) happens before
+    rule: tuning for the room (the output's dim, the tempo) happens before
     the show, and the refusal says which params belong in the loadable patch. By the
     id (`is_shared_meta_id`), so a table with no registry and a param this build
     has not made yet are still classed; it says what `part_of` says of every
@@ -1430,13 +1434,13 @@ def settle_bases(doc: dict | None, reg: Registry | None = None
 
 def scale_refusal(b: Binding) -> str | None:
     """Why `b`'s `scale` is not one a stored row may carry, or None. A
-    route's scale is the meta controller's attenuator, so it names a shared
-    meta param (an analyzer's drive, `band.<id>.gain`); a macro attenuates a route
-    as its depth subscriber."""
-    if b.scale is None or is_shared_meta_id(b.scale):
+    route's scale is an attenuator outside the look: a shared meta param, or
+    an analyzer's drive (`band.<id>.gain`, `is_scale_id`); a macro attenuates
+    a route as its depth subscriber."""
+    if b.scale is None or is_scale_id(b.scale):
         return None
     return (f"{b.source} → {b.target} is scaled by {b.scale}, which is no shared meta "
-            "param")
+            "param nor an analyzer's")
 
 
 # ---------------------------------------------------------------- the desk

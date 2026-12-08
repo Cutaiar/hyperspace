@@ -27,13 +27,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** persist pending edits in `devices.last.json`, as `unwritten` does for adopts. That is a file-format change: a backup before the first rewrite, a mapping that reads an old copy, and a test that opens an old file end to end.
 - **Cost while it stays:** the edit is made again.
 
-### interface-fold-session-only
-
-- **Where:** `hyperspace/ui_graph.py:unfolded_clusters`
-- **What it does now:** whether an interface's analyzers are drawn is the interface node's expanded state, which is page state like every node's: every launch and every reload of the page starts folded.
-- **The proper fix:** a saved key for it in the show's GRAPH layout, which is a file-format change: a backup before the first rewrite, a mapping that reads an old file, and a test that opens an old file end to end.
-- **Cost while it stays:** a rig worked on with its analyzers drawn unfolds them again each launch.
-
 ### migration-analyzer-id-taken
 
 - **Where:** `tools/migration/analyzerids.py:collision`, `tools/migrate_library.py:main`
@@ -44,16 +37,9 @@ fix deletes the entry and its pointers.
 ### analyzer-bands-by-position
 
 - **Where:** `hyperspace/analyzer.py:Analyzer.add_band`, `remove_band`, `move_band`; every `lane@<id>:<i>` and `band.<id>.<i>.*`
-- **What it does now:** a band's number is its place in the analyzer's strip. Adding a band inserts it in frequency order and removing one closes the gap, so every band above it takes a new number, and every route, sink row and saved knob on those numbers now means the next band.
-- **The proper fix:** a band number that is its identity for life (the next free number for a new band, a gap where one was removed, the strip's order kept apart from the numbers; an old show's bands numbered as listed), or routes that name a band (`lane@kick:snap`). Which is the owner's open decision.
-- **Cost while it stays:** with analyzers shared by every patch, a band added in one look's analyzer silently moves the routes on it in every other look, and a removed band's routes slide onto its neighbour rather than going dormant.
-
-### analyzer-current-patch-lasts-the-run
-
-- **Where:** `hyperspace/control.py:Control.current`, `Control._landed`
-- **What it does now:** which band patch each analyzer is on, and what it landed, is kept for the run only. The analyzer's values are the show's and come back, but after a relaunch its pane says "no patch", the dirty dot is gone, and a band's reset goes to the default strip rather than the patch's.
-- **The proper fix:** the show keeps each analyzer's band patch by its id (the install's `modules`, keyed `band.<id>`, read back as the landed reference, as a shared meta group's module is).
-- **Cost while it stays:** a reset after a relaunch lands the default strip on a band tuned from a patch; reload asks for the patch to be picked again.
+- **What it does now:** a band's number is its place in the analyzer node's strip. Adding a band inserts it in frequency order and removing one closes the gap, so every band above it takes a new number, and every route, sink row and saved knob on those numbers now means the next band.
+- **The proper fix:** a band number that is its identity for life (the next free number for a new band, a gap where one was removed, the strip's order kept apart from the numbers), or routes that name a band (`lane@kick:snap`). Which is the owner's open decision.
+- **Cost while it stays:** inside one patch, a band added to or removed from its analyzer node moves that patch's own routes and saved knobs on the bands above it onto other bands, and a removed band's routes slide onto its neighbour rather than going dormant. It no longer crosses patches: each patch's analyzer node is its own. A sink row on the desk (`lane@<id>:<i>`, the meta controller's) still reads whichever on-air node has that id, so it moves with that node's bands.
 
 ### undo-tag-unused
 
@@ -314,3 +300,10 @@ fix deletes the entry and its pointers.
 - **What it does now:** the file is a plain MP4, whose index is written when the recording stops. A recording cut short by a crash, a force-quit or a power cut leaves a `.mp4.part` no player opens.
 - **The proper fix:** a fragmented MP4 (`movflags=frag_keyframe+empty_moov`), playable up to its last fragment, checked against Instagram's upload and the editors the owner uses; or a periodic `.mov` with a recovery remux at the next launch.
 - **Cost while it stays:** a crash loses the whole take, not its last second.
+
+### portaudio-device-list-at-launch
+
+- **Where:** `hyperspace/audio.py:input_devices`, `hyperspace/inputs.py:Inputs._connect`, `hyperspace/devices.py:AudioInDevice._connect`
+- **What it does now:** PortAudio reads the device list once, when `sounddevice` is imported; `query_devices` returns that list for the rest of the run. An input (or an `audio-in` device) whose device is first plugged in after launch is never found by its retries, and AUDIO's device list doesn't show it, until a restart (⌘R). Whether one present at launch is found again after it is unplugged and plugged back depends on CoreAudio giving it the same id (check 1000).
+- **The proper fix:** re-initialise PortAudio (`sd._terminate()` / `sd._initialize()`) on a CoreAudio device-list change, with every stream the app holds (the mic, each input, each `audio-in` device, the media mixer's output, the recorder's capture) closed first and reopened after, off the frame where a show can't hear the gap.
+- **Cost while it stays:** a USB interface plugged in mid-session needs a restart before an input can open it.

@@ -5,6 +5,7 @@ deck, loads on the other deck, the meta controller's rows and players."""
 import json
 
 import pytest
+from support.analyzer import hold
 from support.undo_stacks import bases, go, here_is_meta
 
 from hyperspace import routing, undo
@@ -17,27 +18,24 @@ from undo._2 import pointed, stacks  # noqa: F401
 PANEL_HANDLES = ("reg", "view", "renderer", "router", "learn", "undo", "lfos", "envs", "seq")
 
 
-def test_each_deck_the_meta_controller_and_each_analyzer_have_a_stack_and_watch_apart(stacks):
-    """A deck's stack holds the loadable patch's params, the meta controller's the meta
-    params, an analyzer device's its own settings: every watched param is on exactly one
+def test_each_deck_and_the_meta_controller_have_a_stack_and_watch_apart(stacks):
+    """A deck's stack holds the loadable patch's params, its analyzer nodes' among them,
+    the meta controller's the meta params: every watched param is on exactly one
     layer's."""
     rig = stacks
+    hold(rig.one)
     one, two, meta = rig.meta.stacks
     assert (one, two, meta) == (rig.one.undo, rig.two.undo, rig.meta.undo)
     assert len({id(one), id(two), id(meta)}) == 3
-    rig.meta.device_undo.audio = rig.r.audio
-    rig.meta.device_undo.tick(rig.r.t)
-    assert set(rig.meta.device_undo.stacks) == {"analyzer"}
-    d = {p.id for p in rig.meta.device_undo.stacks["analyzer"]._params()}
-    assert d and all(i.startswith("band.analyzer.") for i in d)
     m = {p.id for p in meta._params()}
-    assert not d & m
+    node = {p.id for p in one._params() if p.id.startswith("band.analyzer.")}
+    assert node and not node & m
     for u, deck in ((one, rig.one), (two, rig.two)):
         ids = {p.id for p in u._params()}
         assert ids and all(part_of(deck.reg[i]) == "patch" for i in ids)
-        assert not ids & m and not ids & d
+        assert not ids & m
         # (between them, every watched param of the deck: nothing fell through)
-        assert ids | m | d == {p.id for p in deck.reg if undo.watched(p)}
+        assert ids | m == {p.id for p in deck.reg if undo.watched(p)}
     assert all(part_of(rig.reg[i]) != "patch" for i in m)
     assert meta.reg is rig.one.meta_reg and meta.table.table is rig.one.meta_table
 

@@ -74,7 +74,7 @@ META_MODULES = _mods(
     "hotreload", "watchdog", "midiports", "midi", "apc40", "generic", "desk_heard", "idle_lights", "gamepad", "pads", "hands", "bridge",
     "osc", "kinect", "skeleton", "bodytrack", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "bands",
     "tempo", "linkfollow", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
-    "interfaces", "bandrig")
+    "interfaces", "bandrig", "inputs")
 # one module holding both layers' classes, which an import cannot tell apart. `META_NAMES`
 # below stands guard over what a patch module takes from them. DEBT: both-layers-modules
 BOTH_LAYERS = _mods("params", "routing", "routing_sources", "library", "undo", "learn",
@@ -113,7 +113,7 @@ META_NAMES = ("SHARED_META_", "PER_DECK_", "META_", "MetaRegistry", "MetaTable",
               "install_meta")
 SURFACE_NAMES = {
     "loadable": {"SHARED_META_GROUPS": "which groups a file's values may not hold",
-               "is_meta_id": "a route's row goes on to the referee, in its words",
+               "meta_refusal": "a route's row on a meta param goes on to the referee, in its words",
                "meta_row_refusal": "a save filters a row no load would land"},
     "patches": {"meta_refusal": "a patch file naming a meta param is refused"},
     "nodemode": {"meta_refusal": "a node's meta params fill no degree of freedom"},

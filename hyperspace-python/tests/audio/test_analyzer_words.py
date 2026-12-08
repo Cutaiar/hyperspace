@@ -77,8 +77,7 @@ def test_a_group_that_is_not_text_never_raises_and_is_refused_in_words(tmp_path)
 def test_the_band_group_and_the_analyzer_page_slot_stay(shell_rig):
     reg = shell_rig.reg
     assert reg["band.select"].group == "band"
-    assert "band.analyzer.0.atk" in reg and "band.analyzer.0.post" in reg
     assert "band.ctl.0.atk" in reg and reg["band.ctl.0.atk"].group == "band"
-    assert "analyzer" in shell_rig.lib.groups(), "an analyzer device's params are saved"
+    assert "band.analyzer.0.atk" not in reg, "an analyzer's own params are its deck's"
     assert "analyzer" in ui.PAGE_KEYS, "a retired slot keeps its index"
     assert "analyzer" not in ui_pane.KEYS

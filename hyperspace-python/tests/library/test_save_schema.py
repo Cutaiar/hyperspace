@@ -12,7 +12,7 @@ from hyperspace import loadable, schema
 from hyperspace.library import LibraryError
 
 V2, V3, V4 = "hyperspace.preset/2", "hyperspace.preset/3", "hyperspace.preset/4"
-V6 = "hyperspace.loadable/26"
+V6 = "hyperspace.loadable/27"
 CLIP = "shared:loops/tunnel.mp4"
 
 
@@ -52,7 +52,7 @@ def _pattern_and_bin(app) -> None:
 
 
 def test_the_app_reads_one_schema_and_the_tool_every_older_one():
-    assert loadable.VERSIONS == (26,) and loadable.SAVE_SCHEMA == V6
+    assert loadable.VERSIONS == (27,) and loadable.SAVE_SCHEMA == V6
     assert all(schema.is_old(v) for v in (V2, V3, V4, "hyperspace.loadable/12", "hyperspace.loadable/13"))
     assert not schema.is_old(V6) and not schema.is_old("hyperspace.preset/1")
 

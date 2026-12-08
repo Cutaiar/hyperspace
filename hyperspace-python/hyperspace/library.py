@@ -125,10 +125,12 @@ from .groupwords import group_word
 from .hot_slots import DeckInstallSlots, DeckLibrarySlots
 from .params import (
     F_KEYS,
+    HERE_GROUPS,
     PATCH_GROUPS,
     SHARED_META_GROUPS,
     Registry,
     in_group,
+    is_here_id,
 )
 from .pointer import Through
 
@@ -194,7 +196,7 @@ BANK_FULL = "the bank is full: it is in the patch list"
 # what `Install.home` says when the show names no startup loadable patch
 HOME_UNSET = "home: this install names no startup patch"
 # where the GRAPH page's nodes sit, ``{"<node id>": [x, y]}`` —
-# a show's own key for the meta controller's nodes (devices, the analyzer, the LFOs,
+# a show's own key for the meta controller's nodes (devices, the LFOs,
 # the outputs), a loadable patch's (loadable.LAYOUT_KEY) for the look's. No key: every
 # node is laid out automatically, and nothing is dirty
 LAYOUT = "layout"
@@ -688,7 +690,7 @@ class Install:
     whole project into a snapshot of the moment.
 
     ``session`` is the meta controller part of the registry (params.PARTS: tempo,
-    hands, the analyzer, output), landed on a project load and never
+    hands, output), landed on a project load and never
     touched by a loadable patch. The **bank** is ``SLOTS`` loadable patch names (or None):
     a slot is a pointer to a loadable patch file (loadable.py), loaded through
     ``Library.loaded_patch`` — the APC40's clip rows 1, 4 and 5 load one each,
@@ -729,7 +731,7 @@ class Install:
         self.path = path
         # the file's own name, which a launch finds the show by (`stem`)
         self._stem = install_stem(where) if where.endswith(INSTALL_SUFFIX) else None
-        self.session = dict(doc.get("session") or {})
+        self.session = _install_values(doc.get("session") or {})
         self.modules = dict(doc.get("modules") or {})
         bank = [str(s) if isinstance(s, str) and s else None
                 for s in list(doc.get("bank") or [])[:SLOTS]]
@@ -763,25 +765,13 @@ class Install:
             doc[LAYOUT] = {k: list(layout[k]) for k in sorted(layout)}
         return doc
 
-    def waiting(self) -> dict[str, Any]:
-        """The open install's values of analyzers not listed yet, kept on the
-        meta registry (`MetaRegistry.hold`) until each is: the open install's
-        alone, since an install load or New replaces them (`_apply`) and a
-        save writes them back. A registry with no such store: an empty map."""
-        reg = self.lib.reg
-        meta = _meta_of(reg) if reg is not None else None
-        if meta is None or not hasattr(meta, "hold"):
-            return {}
-        return meta.__dict__.setdefault("held", {})
-
     def mark(self) -> tuple:
         """The show as held, opaque, for an undo to hand back (`remark`):
         name, note, path, stem, meta controller, modules, bank, startup and the
         bank and startup as on disk — copies, so a later edit of the live
         show never reaches a mark; then the GRAPH page's positions of the
         meta controller's nodes, live and as on disk; then the playlist a
-        launch starts (the bus cuts are the loadable patch's: `Marks`); then
-        the values waiting for an analyzer not listed yet (`waiting`)."""
+        launch starts (the bus cuts are the loadable patch's: `Marks`)."""
         return (self.name, self.note, self.path, getattr(self, "_stem", None),
                 copy.deepcopy(self.session), copy.deepcopy(self.modules), list(self.bank),
                 self.startup, (list(self._saved[0]), self._saved[1]),
@@ -789,20 +779,16 @@ class Install:
                 copy.deepcopy(getattr(self, "layout", {})),
                 copy.deepcopy(getattr(self, "_saved_layout", {})),
                 # the playlist a launch starts
-                getattr(self, "plays", None),
-                copy.deepcopy(self.waiting()))
+                getattr(self, "plays", None))
 
     # the mark's fixed head, and where its later parts start
     MARK_LAYOUT = 9          # the GRAPH page's layout, and as on disk
     MARK_PLAYS = 11          # the playlist a launch starts
-    MARK_WAITING = 12        # the values waiting for an analyzer not listed yet
 
     def remark(self, mark: tuple) -> None:
         """Put back what `mark()` returned: the show's own fields — no file is
         read or written, and `active` is the caller's to recompute
-        (`Marks.put`). The meta values land through undo.py, but for the
-        values that were waiting for an analyzer: those listed since land
-        here, the rest wait again (`Library.restore`)."""
+        (`Marks.put`). The meta values land through undo.py."""
         (self.name, self.note, self.path, self._stem,
          session, modules, bank, self.startup, saved) = mark[:self.MARK_LAYOUT]
         if len(mark) > self.MARK_LAYOUT:   # the show's layout, and as on disk
@@ -810,11 +796,6 @@ class Install:
             self._saved_layout = copy.deepcopy(mark[self.MARK_LAYOUT + 1])
         if len(mark) > self.MARK_PLAYS:    # the playlist a launch starts
             self.plays = mark[self.MARK_PLAYS]
-        if len(mark) > self.MARK_WAITING:  # the values waiting for an analyzer
-            self.waiting().clear()
-            back = copy.deepcopy(mark[self.MARK_WAITING])
-            if back and self.lib.reg is not None:
-                self.lib.restore(back)     # an analyzer listed since: they land on it
         self.session, self.modules = copy.deepcopy(session), copy.deepcopy(modules)
         self.bank = list(bank)
         self._saved = (list(saved[0]), saved[1])
@@ -854,24 +835,13 @@ class Install:
         return docs
 
     def check(self, doc: dict, where: str) -> None:
-        """Refuse a show whose modules won't land, or whose tuning holds an
-        analyzer layout that won't read (`band.<id>.layout`), in words naming
-        `where` and what: the one check every road that applies a show takes
-        (`load`, `Library.attach`) before anything lands."""
+        """Refuse a show whose modules won't land, in words naming `where` and
+        what: the one check every road that applies a show takes (`load`,
+        `Library.attach`) before anything lands."""
         try:
             self._module_docs(dict(doc.get("modules") or {}))
         except LibraryError as e:
             raise LibraryError(f"{where}: {e}") from e
-        from .analyzer import layout_refusal
-        for pid, text in dict(doc.get(TUNING) or {}).items():
-            if not (pid.startswith("band.") and pid.endswith(".layout")):
-                continue
-            try:
-                why = layout_refusal(json.loads(text))
-            except (TypeError, ValueError) as e:
-                why = f"a band layout that won't read ({e})"
-            if why is not None:
-                raise LibraryError(f"{where}: {pid}: {why}")
 
     def _apply(self) -> list[str]:
         """Push the document's meta controller into the registry; returns unknown
@@ -895,7 +865,6 @@ class Install:
             if mark[0] is not None or mark[1] is not None:
                 lib.reland(group, mark)
         docs = self._module_docs(self.modules)
-        self.waiting().clear()                        # the install before's are not this one's
         for group, _name, doc, _laid in docs:
             hook = lib._layout_hooks.get(group)
             if doc is not None and hook is not None and doc.get("layout") is not None:
@@ -904,7 +873,7 @@ class Install:
         missing = lib.restore(self.session) if self.session else []
         # ids the file lacks (a param added since) take the state this load
         # left, so an untouched project is not dirty the moment it opens
-        for pid, v in (lib.reg.snapshot(part="shared_meta") if lib.reg is not None else {}).items():
+        for pid, v in (_session_of(lib.reg) if lib.reg is not None else {}).items():
             self.session.setdefault(pid, v)
         for group, name, doc, laid in docs:
             vals = (lib.reg.snapshot(group) if doc is None
@@ -919,7 +888,7 @@ class Install:
         if lib.reg is not None:
             named = {g for g, _n, _d, _l in docs}
             for group in SHARED_META_GROUPS:
-                if group not in named and group not in lib._kinds:
+                if group not in named and group not in lib._kinds and group not in HERE_GROUPS:
                     lib._landed(group, None, lib.reg.snapshot(group))
         # the bank lights the slot naming the loadable patch still loaded, if any
         self.follow()
@@ -1376,8 +1345,7 @@ class Install:
         if name:
             self.name = name
             self.path = self.path_for(name)
-        # an analyzer this environment does not list keeps its values
-        self.session = {**self.waiting(), **lib.reg.snapshot(part="shared_meta")}
+        self.session = _session_of(lib.reg)
         self.modules = {}
         for group, cur in lib._current.items():
             if (cur is None or group in lib._kinds or group not in SHARED_META_GROUPS
@@ -1445,9 +1413,20 @@ class Install:
         if reg is None:
             return False
         return (self.path is None
-                or not undo.alike(self.session, reg.snapshot(part="shared_meta"))
+                or not undo.alike(self.session, _session_of(reg))
                 or (self.bank, self.startup) != self._saved
                 or getattr(self, "layout", {}) != getattr(self, "_saved_layout", {}))
+
+def _install_values(values: dict) -> dict[str, Any]:
+    """An install's values without this Mac's own (`params.HERE_GROUPS`): what a file
+    holds of them, from another Mac or an older build, is never landed."""
+    return {pid: v for pid, v in dict(values).items() if not is_here_id(pid)}
+
+
+def _session_of(reg) -> dict[str, Any]:
+    """The registry's shared meta values as an install holds them: without this Mac's own."""
+    return _install_values(reg.snapshot(part="shared_meta"))
+
 
 def listed(index: dict[str, Path]) -> list[str]:
     """A group's names in list order: case folded, and two names that differ
@@ -2518,19 +2497,16 @@ class Library:
 
     def restore(self, values: dict[str, Any]) -> list[str]:
         """restore() in registry order, whatever order the file had. A value
-        whose param a value landed before it made — an analyzer device's
-        band, built when its layout landed — lands on a second pass. A value
-        of an analyzer not listed yet is held until it is
-        (`MetaRegistry.hold`); returns the ids neither landed nor held."""
+        whose param a value landed before it made — an analyzer node's band,
+        built when its layout landed — lands on a second pass. Returns the
+        ids that did not land."""
         reg = self._need_reg()
         ordered = {p.id: values[p.id] for p in reg if p.id in values}
         reg.restore(ordered)
         later = {p.id: values[p.id] for p in reg if p.id in values and p.id not in ordered}
         if later:
             reg.restore(later)
-        missing = [k for k in values if k not in reg]
-        hold = getattr(_meta_of(reg), "hold", None)
-        return hold({k: values[k] for k in missing}) if hold is not None else missing
+        return [k for k in values if k not in reg]
 
     def _need_reg(self) -> Registry:
         if self.reg is None:

@@ -87,8 +87,8 @@ def test_a_picked_control_is_refused_on_a_meta_param_and_nothing_is_left_armed(t
     r = loadable_boot(tmp_path)
     lrn = Learn(r.reg, r.router.table)
     lrn.pick("cc:3:16")
-    assert lrn.map_picked("band.analyzer.trim") is False
-    assert lrn.refused and "band.analyzer.trim is the meta controller's" in lrn.last
+    assert lrn.map_picked("desk.pad.release") is False
+    assert lrn.refused and "desk.pad.release is the meta controller's" in lrn.last
     assert lrn.control == "cc:3:16" and lrn.learning is None
 
 

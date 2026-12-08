@@ -454,23 +454,23 @@ def _band_tags(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         r.panel.desk = False
         r.panel.page = PAGE_KEYS.index("graph")
-        list_analyzer(r.panel)
+        chain = list_analyzer(r.panel).chain
         d = _tall_driver(r, monkeypatch)
         d.run(d.wait(2))
         _st(r)["side_w"] = ui_graph.SIDE_MIN
         r.panel.select_graph_node(ANALYZER_NODE)            # its pane: the meters
         d.run(d.wait(3))
         assert r.panel.graph_selected == ANALYZER_NODE
-        assert set(r.chain.band_names) <= set(tags)           # all six read at the narrowest
-        while r.chain.n < N_MAX:
+        assert set(chain.band_names) <= set(tags)           # all six read at the narrowest
+        while chain.n < N_MAX:
             r.panel.control.add_band()
         r.panel.control.selb = 7
         tags.clear()
         d.run(d.wait(1))
         tags.clear()
         d.step()
-        shown = sorted(tags[n] for n in r.chain.band_names if n in tags)
-        assert r.chain.band_names[7] in tags and 1 < len(shown) < N_MAX
+        shown = sorted(tags[n] for n in chain.band_names if n in tags)
+        assert chain.band_names[7] in tags and 1 < len(shown) < N_MAX
         assert all(a[1] < b[0] for a, b in itertools.pairwise(shown)), shown
 
 
@@ -835,42 +835,43 @@ def test_no_view_of_the_pane_scrolls_sideways(tmp_path, monkeypatch, layout):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("layout", LAYOUTS)
-def test_an_interfaces_pane_stays_inside_the_pane_at_every_layout(tmp_path, monkeypatch, layout):
-    """An 18-channel interface selected, with analyzers named at the limit on every channel
-    and a band patch each: every control inside the pane's right edge, no body scrolls
-    sideways, and the new-analyzer row is up."""
-    from types import SimpleNamespace
-
-    from hyperspace import devices as D
-    from hyperspace import interface_map
+def test_an_analyzer_nodes_pane_stays_inside_the_pane_at_every_layout(tmp_path, monkeypatch,
+                                                                      layout):
+    """An analyzer node of the patch selected, named at the limit, on a 16-channel bus
+    with every channel tapped, and another on a source this Mac lacks: every control
+    inside the pane's right edge, no body scrolls sideways, the chips wrap at the
+    narrowest."""
+    from hyperspace import graphview, interface_map
     from hyperspace.audio import AudioEngine, Bus
+    from hyperspace.deck import AnalyzerNodes
 
-    entries = [{"role": "scarlett", "kind": "audio-in", "device": "Scarlett 18i20"}]
-    for k in (1, 2, 3):
-        entries.append(interface_map.analyzer_entry(
-            "scarlett", f"scarlett-{k}", "n" * interface_map.NAME_MAX, range(1, 19)))
     eng = AudioEngine()
-    bus = Bus(18, 48_000.0)
-    eng.attach_bus("scarlett", bus)
+    eng.attach_bus("blackhole-sixteen", Bus(16, 48_000.0))
     with build_rig(tmp_path, audio=eng) as r:
-        reg = D.DeviceRegistry(entries, D.Context(audio=eng))
-        reg.open_all()
-        face = reg.devices[0]
-        face.bus, face.io = bus, SimpleNamespace(active=True)
-        r.panel.devices = reg
+        gs = r.loaded_patch.graph
+        gs.analyzers = AnalyzerNodes(r.reg, r.router.lanes, eng)
+        e = ui_graph.render_edit(r.panel)
+        assert graphview.analyzer_add(e, "blackhole-sixteen",
+                                      [(c, 1 / 16) for c in range(1, 17)],
+                                      "n" * interface_map.NAME_MAX) is None
+        assert graphview.analyzer_add(e, "a-very-long-input-name-from-the-other-mac") is None
         d = _focus_rig(r, monkeypatch, layout)
         size = imgui.get_io().display_size
         imgui.get_io().display_size = imgui.ImVec2(size.x, 3000)   # (every row on screen)
-        r.panel.select_graph_node("device:scarlett")
-        _only(r, ui_pane.SELECTION)
-        d.run(d.wait(4))
         st = _st(r)
-        assert r.panel.graph_selected == "device:scarlett"
-        last = "interface.scarlett-1" if layout == "band" else "interface.scarlett-3"
-        for pid in (f"{last}.ch.18", "interface.scarlett-1.name", "interface.scarlett-1.remove"):
-            d.rect(pid)
-        assert not _spills(d, st), sorted(_spills(d, st))
-        assert not _sideways(st), _sideways(st)
-        lines = {round(d.rect(f"interface.scarlett-1.ch.{c}")[1]) for c in range(1, 19)}
+        for node, ids in (("analyzer:analyzer", ("ch.16", "ch.1", "name", "source", "band")),
+                          ("analyzer:analyzer2", ("name", "source"))):
+            r.panel.select_graph_node(node)
+            _only(r, ui_pane.SELECTION)
+            d.run(d.wait(4))
+            assert r.panel.graph_selected == node
+            ident = node.partition(":")[2]
+            for pid in ids:
+                d.rect(f"analyzer.{ident}.{pid}")
+            assert not _spills(d, st), sorted(_spills(d, st))
+            assert not _sideways(st), _sideways(st)
         if layout == "min":
+            r.panel.select_graph_node("analyzer:analyzer")
+            d.run(d.wait(4))
+            lines = {round(d.rect(f"analyzer.analyzer.ch.{c}")[1]) for c in range(1, 17)}
             assert len(lines) > 1, "the chips wrap at the narrowest"

@@ -1,8 +1,8 @@
 """The loadable patch: one file that holds everything a performance moment is.
-A save writes ``hyperspace.loadable/26`` (`SAVE_SCHEMA`), and a load reads
+A save writes ``hyperspace.loadable/27`` (`SAVE_SCHEMA`), and a load reads
 that schema only.
 
-  {"schema": "hyperspace.loadable/26", "name": "TRIP", "note": "…",
+  {"schema": "hyperspace.loadable/27", "name": "TRIP", "note": "…",
    "values": {id: base, …},            the patch part (params.PARTS)
    "routes": [row, …],                 the performer rows (routing.Binding)
    "desk":   [row, …],                 the APC40's patch layer (routing.Binding)
@@ -161,6 +161,7 @@ from .library import (
 from .media import channels as media_channels
 from .modifiers import Modifier
 from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadable.* names
+    ANALYZER_NODE_GROUP,
     BODYMASK_GROUP,
     CUT_GROUP,
     DELAY_GROUP,
@@ -181,17 +182,17 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     SWITCH_GROUP,
     UNITS,
     UNITS_KEY,
+    analyzer_id_of,
     declare_channels,
     declare_nodes,
     is_channel_id,
-    is_meta_id,
     is_node_param,
     node_store,
     part_of,
     part_of_id,
     store_kind,
 )
-from .routing import MOD_OPS, Binding, is_continuous, meta_row_refusal
+from .routing import MOD_OPS, Binding, is_continuous, meta_refusal, meta_row_refusal
 
 # what every save writes and the one schema a load reads
 SAVE_SCHEMA = schema.SAVE_SCHEMA
@@ -439,7 +440,12 @@ class GraphSection:
       `Renderer.ghost_states` (every hands node's state, from the node
       store, each drawn by its own `Ghost`);
     - **the effects**: exactly the nodes the section names exist
-      (`FxState.hold`).
+      (`FxState.hold`);
+    - **the analyzers** (`analyzers`, the deck's `deck.AnalyzerNodes`, when
+      one is handed in): each analyzer node the section holds runs for this
+      deck and its params ``band.<id>.*`` are declared, and the others are
+      dropped. With none handed in an analyzer node is read and saved and
+      runs nowhere.
 
     Owned by `LoadedPatch` (`LoadedPatch.graph`); the app and the tools attach the
     renderer."""
@@ -460,6 +466,9 @@ class GraphSection:
         # points it at `settle_groups`, so a group's member list loses a
         # deleted node in the same operation, never on the next draw or save
         self.on_land: Callable[[], None] | None = None
+        # the deck's analyzer nodes (`deck.AnalyzerNodes`: `settle(spec.analyzers)`);
+        # None: no deck runs them
+        self.analyzers: Any = None
         if renderer is not None:
             self.attach(renderer)
 
@@ -592,6 +601,10 @@ class GraphSection:
             declare_nodes(reg, kind, [*kept.always, *names.get(kind, [])])
         # each media channel's params, and the deck's channels held
         declare_channels(reg, names.get("channel", []))
+        # each analyzer node run for this deck, its params declared; the others gone
+        nodes = self.__dict__.get("analyzers")
+        if nodes is not None:
+            nodes.settle(spec.analyzers if spec is not None else ())
 
     def free_doc(self) -> dict | None:
         """The section in the free graph's words (the
@@ -672,7 +685,7 @@ GROUP_BAD = "groups: an entry that is not a group, ignored"
 # any other patch group
 NO_MODULE = ("macro", modifiers.GROUP, SWITCH_GROUP, DELAY_GROUP, RESIZE_GROUP, MATTE_GROUP, CUT_GROUP,
              HANDMASK_GROUP, BODYMASK_GROUP,
-             SEGMENT_GROUP)
+             SEGMENT_GROUP, ANALYZER_NODE_GROUP)
 
 
 group_number = schema.group_number    # `group.3` → 3 (the one rule, GRAPH's too)
@@ -680,15 +693,12 @@ group_number = schema.group_number    # `group.3` → 3 (the one rule, GRAPH's t
 
 def group_entry(g: dict) -> dict:
     """A group's entry in the file's key order: id, name, patch (when it
-    has one), nodes, the roles of its device members (`devices`, the
-    environment's, when it has any), open — and `kept_by_host` (the rows a
-    spawn's conflict sheet gave the loadable patch) when present."""
+    has one), nodes, open — and `kept_by_host` (the rows a spawn's conflict
+    sheet gave the loadable patch) when present."""
     out = {"id": g["id"], "name": g["name"]}
     if g.get("patch"):
         out["patch"] = g["patch"]
     out["nodes"] = list(g["nodes"])
-    if g.get("devices"):
-        out["devices"] = list(g["devices"])
     out["open"] = bool(g.get("open"))
     if g.get("kept_by_host"):
         out["kept_by_host"] = copy.deepcopy(list(g["kept_by_host"]))
@@ -704,8 +714,7 @@ def read_groups(raw, held, refusal: Callable[[list[str]], tuple[set, list[str]]]
     not hold (`refusal(ids)` → (the ids kept, the words for the rest):
     `patches.groupable`'s rule) is left out in its words; a node already in an
     earlier group is left out of the later; a group left with no member is
-    dropped, said — but a group of devices alone (an interface's) stands; an
-    entry that is not a group is ignored, said. Pure."""
+    dropped, said; an entry that is not a group is ignored, said. Pure."""
     groups: list[dict] = []
     notes: list[str] = []
     seen: dict[str, str] = {}
@@ -734,9 +743,7 @@ def read_groups(raw, held, refusal: Callable[[list[str]], tuple[set, list[str]]]
             ok, words = refusal(kept)
             notes += [GROUP_REFUSED.format(name=name, why=w) for w in words]
             kept = [cid for cid in kept if cid in ok]
-        devices = [d for d in dict.fromkeys(g.get("devices") or ())
-                   if isinstance(d, str) and d] if isinstance(g.get("devices"), list) else []
-        if not kept and not devices:
+        if not kept:
             notes.append(GROUP_EMPTY.format(name=name))
             continue
         for cid in kept:
@@ -744,7 +751,7 @@ def read_groups(raw, held, refusal: Callable[[list[str]], tuple[set, list[str]]]
         patch = g.get("patch") if isinstance(g.get("patch"), str) else None
         kept_by = g.get("kept_by_host") if isinstance(g.get("kept_by_host"), list) else None
         groups.append(group_entry({"id": g["id"], "name": name, "patch": patch, "nodes": kept,
-                                   "devices": devices, "open": g.get("open") is True,
+                                   "open": g.get("open") is True,
                                    "kept_by_host": kept_by}))
     if bad:
         notes.append(GROUP_BAD)
@@ -1093,11 +1100,13 @@ class LoadedPatch:
             members[scheme], bank_notes = bank.parse(doc.get(bank.KEY))
             notes += bank_notes
         bank_ids = {f"{s}.{n}." for s, ids in members.items() for n in ids}
+        # the file's analyzer nodes: their ``band.<id>.*`` land once the graph has made them
+        analyzer_ids = {a.id for a in spec.analyzers} if spec is not None else set()
         for pid, v in dict(doc.get("values") or {}).items():
             p = reg.get(pid)
             if pid in schema.RETIRED_IDS:
                 continue
-            if p is None and _bank_prefix(pid) in bank_ids:
+            if analyzer_id_of(pid) in analyzer_ids or p is None and _bank_prefix(pid) in bank_ids:
                 later[pid] = v
             elif pid.startswith(modifiers.PREFIX):
                 # a modifier's param is set by its entry (`modifiers`), never here
@@ -1154,7 +1163,7 @@ class LoadedPatch:
             # on a meta param goes on to the referee, which drops it in its
             # own words, so a later save writes the file without it
             tp = reg.get(b.target)
-            if tp is not None and not tp.modulatable and not is_meta_id(b.target):
+            if tp is not None and not tp.modulatable and meta_refusal(b.target) is None:
                 notes.append(f"dropped {b.source} → {b.target}: not modulatable")
                 continue
             routes.append(b)
@@ -1230,6 +1239,11 @@ class LoadedPatch:
         # refused whole, never half a graph
         try:
             gs.land(spec, section)
+            # each analyzer node's layout before its bands' values are
+            # looked at: landing it makes them
+            self._restore({pid: later[pid] for pid in later
+                           if analyzer_id_of(pid) in analyzer_ids
+                           and pid == f"band.{analyzer_id_of(pid)}.layout"})
             # a load's delays start
             # empty — no trail of the loadable patch before in this one
             reset = getattr(gs.renderer, "reset_delays", None)
@@ -1681,13 +1695,14 @@ class LoadedPatch:
 
     def _held_canvas(self) -> set[str]:
         """The GRAPH canvas ids the loaded patch holds that a
-        group may name — its section's render nodes (``render:acid.2``), its
-        modifiers, its LFOs and envelopes (the bank's ids; with no bank —
+        group may name — its section's render nodes (``render:acid.2``) and
+        analyzer nodes (``analyzer:bass``), its modifiers, its LFOs and envelopes (the bank's ids; with no bank —
         a test's bare router — the voices the registry holds, the canvas's
         own rule, `graphview.bank_ids`: never an id nothing holds) and the
         eight macros."""
         spec = getattr(self._graph_section(), "spec", None)
         held = {f"render:{n}" for n in patches.spec_names(spec)}
+        held |= {patches.analyzer_canvas(a.id) for a in getattr(spec, "analyzers", ())}
         held |= {m.id for m in getattr(self.router.table, "modifiers", ())}
         banks = self.banks()
         for scheme in ("lfo", "env"):
@@ -1768,7 +1783,7 @@ class LoadedPatch:
             left = [cid for cid in nodes if cid in held]
             if len(left) == len(nodes):
                 continue
-            if left or g.get("devices"):           # (a group of devices alone stands)
+            if left:
                 g["nodes"] = left
             else:
                 groups.remove(g)
@@ -1785,7 +1800,7 @@ class LoadedPatch:
         out = []
         for g in groups:
             nodes = [cid for cid in g.get("nodes", ()) if cid in held]
-            if nodes or g.get("devices"):           # (a group of devices alone stands)
+            if nodes:
                 out.append(group_entry({**g, "nodes": nodes}))
         return out
 

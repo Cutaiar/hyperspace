@@ -8,7 +8,7 @@ analyzers of N bands each, every one on its own channel of noise.
 
 Two ways of running them, each line timing both:
 
-  engine  the frame loop's way: A analyzer devices on one source of A
+  engine  the frame loop's way: A analyzer nodes on one source of A
           channels, `AudioEngine.step` — one FFT per channel, every band
           of every analyzer in one pooled step
   alone   each analyzer fed and stepped by itself (`Analyser.feed`,
@@ -35,6 +35,7 @@ DEFAULT = ("1x6", "18x6", "16x16", "32x8")
 RATE = 48_000.0
 DT = 1 / 60
 WARM = 60
+OWNER = "cost"           # the one owner every analyzer here is held by (a deck's lane layer in the app)
 
 
 def _shape(a: Analyzer, bands: int) -> Analyzer:
@@ -69,7 +70,7 @@ def engine(count: int, bands: int, frames: int) -> float:
     bus = Bus(count, RATE)
     eng.attach_bus("src", bus)
     for k in range(count):
-        _shape(eng.add_analyzer(f"a{k}", "src", [k + 1]).chain, bands)
+        _shape(eng.add_analyzer(f"a{k}", "src", [k + 1], owner=OWNER).chain, bands)
     block = int(RATE * DT)
     total = []
     for k in range(frames + WARM):

@@ -255,7 +255,7 @@ def test_a_refused_answer_leaves_every_stack_and_latch_as_it_was(stacks, choice,
     go(s)
     undo.by_hand(hand)
     s.meta.undo.latched = True           # a shut stack is the case a push could open
-    row = Binding(UP_DOWN, "band.analyzer.gain", "push", 0.5)
+    row = Binding(UP_DOWN, "desk.pad.attack", "push", 0.5)
     asked = PairAsk(s.table, row, lambda: s.table.replace_owner(row))
     asked.replaced = s.table.routes_replaced_n
     before, rows = stacks_as_they_are(s), list(s.table.bindings)

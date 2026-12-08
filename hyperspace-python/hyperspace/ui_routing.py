@@ -44,9 +44,10 @@ a lane at the asymptote on the param's end stop), a fraction of the
 throw for `position`; `rest` (push rows only) is the source reading that
 pushes nothing — normally the source's own, what its adapter publishes
 in `Router.rests`, shown dimmed; dragging it makes the row's own number,
-"auto" gives it back; scale names the meta controller's attenuator — a **shared meta**
-param (an analyzer's drive, `band.<id>.gain`) — or none, never a performance
-param: a macro scales a route as its depth
+"auto" gives it back; scale names an attenuator — a **shared meta**
+param or the drive of an analyzer node of this deck's patch (`node_drive`,
+`band.<id>.gain`) — or none, never any other
+performance param: a macro scales a route as its depth
 subscriber, shown read-only as a "× macro.N" chip. No
 route lands on a meta param (`route_target`: tuning
 happens before the show), so the combo does not offer one and the param's
@@ -122,7 +123,7 @@ from dataclasses import replace
 
 from imgui_bundle import imgui
 
-from . import apc40, motion, patches, ui, ui_feel, ui_loadable, undo
+from . import apc40, motion, ui, ui_feel, ui_loadable, undo
 from .groupwords import group_word
 from .learn import (
     CANCEL,
@@ -145,7 +146,14 @@ from .modifiers import KINDS as MOD_KINDS
 from .modifiers import PARAMS as MOD_PARAMS
 from .modifiers import Modifier, smooth_motion
 from .motion import Motion
-from .params import Kind, Param, is_shared_meta_id, part_of
+from .params import (
+    ANALYZER_NODE_GROUP,
+    Kind,
+    Param,
+    analyzer_id_of,
+    is_per_deck_meta_id,
+    part_of,
+)
 from .routing import (
     OP_WORDS,
     QUALIFIER,
@@ -563,20 +571,8 @@ def answer(panel, replace_it: bool) -> None:
 # is up the hands learn nothing (`Learn.hold`, kept in step every frame).
 
 SHEET_W = 560.0
-DEVICE_SHEET_TIP = ("Each device: which setup it has, the environment's or the group's. The "
-                    "group's changes the entry in the device list")
 SHEET_TIP = ("Each row: which keeps this control — the patch's row, or the one the loadable "
              "patch has. A row the loadable patch keeps is not added; the group says so")
-
-
-def device_differs(panel, landing) -> dict[str, tuple[dict, dict]]:
-    """The landing's device members the environment lists set up differently
-    in a field the group's setup can be taken for (`patches.DevicePlan.offered`),
-    the sheet's device rows; {} with no device list on this Mac."""
-    store = getattr(getattr(panel, "devices", None), "store", None)
-    if store is None or not landing.devices:
-        return {}
-    return patches.device_plan(landing.devices, store.raw).offered
 
 
 def sheet(panel):
@@ -592,20 +588,9 @@ def choose(panel, k: int, which: str) -> None:
         q[1][k] = which
 
 
-def choose_device(panel, role: str, which: str) -> None:
-    """Device `role`'s row answered: ``"patch"`` (the group's setup) or
-    ``"preset"`` (the environment's). The answers are keyed by role beside
-    the conflicts' indexes."""
-    q = getattr(panel, "spawn_question", None)
-    if q is not None and role in device_differs(panel, q[0]):
-        q[1][role] = which
-
-
 def keep_all(panel, which: str = "preset") -> None:
     """**keep all existing** (every control row to the loadable patch) — or, with
-    ``"patch"``, **take all** (every control row back to the patch). The device
-    rows are not touched: each is answered on its own, since the group's
-    setup changes the shared device list."""
+    ``"patch"``, **take all** (every control row back to the patch)."""
     q = getattr(panel, "spawn_question", None)
     if q is not None:
         for k in range(len(q[0].conflicts)):
@@ -625,79 +610,6 @@ def settle_sheet(panel, go: bool):
         lrn.hold(False)
     _landing, choices, on_spawn, on_cancel = q
     return on_spawn(dict(choices)) if go else on_cancel()
-
-
-# ---- the removal sheet — deleting devices from the shared list ----
-#
-# `panel.removal_question = (removal, names, on_remove, on_cancel)`: a
-# `graphview.Removal` (the roles to take out of the device list and the rows that
-# go dormant), each role's words, and what Remove and Cancel do. The same modal
-# draws it, at the Replace / Keep prompt's width, and holds the hands' learn.
-
-REMOVAL_TIP = ("The device list is the rig's, shared by every patch and both Macs: the "
-               "devices leave it for all of them, and no patch file is touched")
-DORMANT_TIP = ("A row whose source is gone rests, and stays in the patch; it wakes when "
-               "a device of the same role is listed again")
-
-
-def removal_sheet(panel):
-    """(removal, names) of the removal sheet up now, or None."""
-    q = getattr(panel, "removal_question", None)
-    return None if q is None else (q[0], q[1])
-
-
-def settle_removal(panel, go: bool):
-    """**Remove** (`go`) or **Cancel** (nothing changes). The sheet goes first,
-    so the hands may learn again; returns what the answer returned."""
-    q = getattr(panel, "removal_question", None)
-    if q is None:
-        return None
-    panel.removal_question = None
-    lrn = getattr(panel, "learn", None)
-    if lrn is not None and hasattr(lrn, "hold"):
-        lrn.hold(False)
-    return q[2]() if go else q[3]()
-
-
-def resting_words(n: int) -> str:
-    """"3 routes in this patch will rest until a device of those roles is listed
-    again"; "" for none."""
-    if n <= 0:
-        return ""
-    return (f"{n} route{'' if n == 1 else 's'} in this patch will rest until a device of "
-            f"{'that role is' if n == 1 else 'those roles is'} listed again; "
-            "other patches' rows rest too")
-
-
-def _removal_body(panel, removal, names) -> None:
-    """The sheet's body: what leaves the list, the routes that rest, **Remove** /
-    **Cancel**."""
-    ui._micro("remove from the device list")
-    imgui.text_wrapped("Every patch loses:")
-    if imgui.is_item_hovered():
-        ui.tooltip(REMOVAL_TIP)
-    imgui.indent()
-    for role in removal.roles:
-        imgui.text_wrapped(names.get(role, role))
-    imgui.unindent()
-    words = resting_words(removal.dormant)
-    if words:
-        imgui.spacing()
-        imgui.text_colored(ui.WARN, words)
-        if imgui.is_item_hovered():
-            ui.tooltip(DORMANT_TIP)
-    imgui.spacing()
-    if ui.chip("Remove##removal"):
-        settle_removal(panel, True)
-        imgui.close_current_popup()
-    if imgui.is_item_hovered():
-        ui.tooltip(REMOVAL_TIP)
-    imgui.same_line()
-    if ui.chip("Cancel##removal"):
-        settle_removal(panel, False)
-        imgui.close_current_popup()
-    if imgui.is_item_hovered():
-        ui.tooltip("Remove nothing")
 
 
 def conflict_words(c) -> tuple[str, str, str]:
@@ -759,9 +671,6 @@ def _sheet(panel, landing, choices) -> None:
     imgui.text_wrapped(sheet_title(panel, landing))
     if landing.conflicts:
         _control_rows(panel, landing, choices)
-    differ = device_differs(panel, landing)
-    if differ:
-        _device_rows(differ, panel, choices)
     wants = sheet_wants(panel, landing)
     if wants:
         imgui.spacing()
@@ -812,45 +721,6 @@ def _control_rows(panel, landing, choices) -> None:
         ui.tooltip("Every row back to the patch")
 
 
-DEVICE_WORDS_MAX = 36           # characters of a device's fields a sheet chip shows; the tooltip has all
-
-
-def device_words(setup: dict) -> str:
-    """A device's differing fields as the sheet says them: "taps [[2, 1.0]]"."""
-    return ", ".join(f"{k} {v}" for k, v in setup.items())
-
-
-def _short(words: str) -> str:
-    return words if len(words) <= DEVICE_WORDS_MAX else words[:DEVICE_WORDS_MAX - 1] + "…"
-
-
-def _device_rows(differ, panel, choices) -> None:
-    """The sheet's device rows: per role the environment lists set up
-    differently, **the environment's** / **the group's**, lit as answered
-    (the environment's at first: nothing listed is changed unasked)."""
-    plan = patches.DevicePlan((), (), differ)
-    imgui.spacing()
-    imgui.text_disabled(f"{len(differ)} device{'' if len(differ) == 1 else 's'} the "
-                        "environment lists set up differently: which keeps each?")
-    if imgui.is_item_hovered():
-        ui.tooltip(DEVICE_SHEET_TIP)
-    for role in differ:
-        have, mine = plan.differing(role)
-        imgui.text(f"{role}:")
-        imgui.indent()
-        if ui.lit_chip(f"the environment's: {_short(device_words(have))}##sheet.{role}.env",
-                       choices.get(role) != "patch"):
-            choose_device(panel, role, "preset")
-        if imgui.is_item_hovered():
-            ui.tooltip(device_words(have))
-        if ui.lit_chip(f"the group's: {_short(device_words(mine))}##sheet.{role}.group",
-                       choices.get(role) == "patch"):
-            choose_device(panel, role, "patch")
-        if imgui.is_item_hovered():
-            ui.tooltip(device_words(mine))
-        imgui.unindent()
-
-
 def modal(panel) -> None:
     """The Replace / Keep modal, drawn by the panel every frame — before
     anything else it draws, so a question shows on any page, with the
@@ -863,14 +733,12 @@ def modal(panel) -> None:
     sq = getattr(panel, "spawn_question", None)
     lrn = getattr(panel, "learn", None)
     pair = pair_question_up(panel)
-    rq = getattr(panel, "removal_question", None)
     if lrn is not None and hasattr(lrn, "hold"):
-        lrn.hold(sq is not None or pair is not None or rq is not None)
+        lrn.hold(sq is not None or pair is not None)
     q = _question(panel)
     st["modal"] = False                 # did the modal draw this frame (tests read it)
     st["sheet"] = False                 # …and was it the spawn's sheet
-    st["removal"] = False               # …or the removal's
-    if q is None and sq is None and pair is None and rq is None:
+    if q is None and sq is None and pair is None:
         if imgui.is_popup_open(PROMPT):                  # stale: the question went away
             opened, _ = imgui.begin_popup_modal(PROMPT, None, imgui.WindowFlags_.no_title_bar)
             if opened:
@@ -895,11 +763,6 @@ def modal(panel) -> None:
         return
     if pair is not None:
         _pair_body(panel, pair)
-        imgui.end_popup()
-        return
-    if rq is not None:
-        st["removal"] = True
-        _removal_body(panel, rq[0], rq[1])
         imgui.end_popup()
         return
     old, new, _ = q
@@ -966,7 +829,7 @@ def ctx_item(panel, p: Param) -> None:
         return
     why = meta_refusal(real.id)
     if why is not None:                 # the refusal, in words
-        imgui.text_disabled(META_LINE if is_shared_meta_id(real.id) else PER_DECK_LINE)
+        imgui.text_disabled(PER_DECK_LINE if is_per_deck_meta_id(real.id) else META_LINE)
         if imgui.is_item_hovered():
             ui.tooltip(why)
         return
@@ -1011,11 +874,11 @@ def _sources(panel, router: Router) -> list[tuple[str, str]]:
     labels = getattr(router, "labels", {})
     out: list[tuple[str, str]] = []
     schemes = source_schemes(router)
-    # each analyzer device's lanes, by the analyzer's name (`analyzer_words`);
+    # each analyzer node's lanes, by the analyzer's name (`analyzer_words`);
     # one whose name another shares is told apart by its id, and one this
-    # environment does not list offers the lanes its rows name, by number.
+    # patch does not hold offers the lanes its rows name, by number.
     # Until the engine has published (a panel with no frame loop behind it)
-    # a listed analyzer's names are its own, so the combo always offers them
+    # a running analyzer's names are its own, so the combo always offers them
     analyzers = [sc for sc in schemes if base_scheme(sc) == "lane"]
     words = {sc: analyzer_words(panel, sc) for sc in analyzers}
     for scheme in analyzers:
@@ -1046,18 +909,19 @@ def _sources(panel, router: Router) -> list[tuple[str, str]]:
 
 
 def _band_names(panel, ident: str) -> list[str]:
-    """Listed analyzer `ident`'s band names, none for one not listed."""
-    find = getattr(getattr(panel, "audio", None), "analyzer", None)
-    lst = find(ident) if find is not None else None
+    """This deck's analyzer node `ident`'s band names, none for one it does not run."""
+    from . import ui_analyzer_node  # (late: it imports ui_graph, which imports this module)
+    lst = ui_analyzer_node.listener(panel, ident)
     return list(lst.chain.band_names) if lst is not None else []
 
 
 def analyzer_words(panel, scheme: str) -> str:
-    """An analyzer device's lane scheme (``lane@scar-1``) as a person calls it:
-    the analyzer's name (``kick``), else its id; its id while the engine does
-    not list it."""
+    """An analyzer node's lane scheme (``lane@bass``) as a person calls it:
+    the analyzer's name (``bass guitar``), else its id; its id while this
+    deck does not run it."""
+    from . import ui_analyzer_node
     ident = scheme.partition(QUALIFIER)[2]
-    lst = getattr(getattr(panel, "audio", None), "analyzer", lambda _i: None)(ident)
+    lst = ui_analyzer_node.listener(panel, ident)
     return lst.label if lst is not None else ident
 
 
@@ -1144,12 +1008,19 @@ def _scales(panel, target: str | None = None) -> list[Param]:
     (an analyzer's drive, `band.<id>.gain`, on the rate routes) — a
     macro scales a route as a depth subscriber, shown on the
     row as a chip, and a patch param is no attenuator a loadable patch could
-    carry — less the row's own target: a row scaled by what it pushes
-    strobes (the push grows the scale grows the push, then clamps and lets
-    go, every frame)."""
+    carry — and the drive of each analyzer node of this deck's patch
+    (``band.<id>.gain``, `params.is_scale_id`), less the row's own target: a
+    row scaled by what it pushes strobes (the push grows the scale grows the
+    push, then clamps and lets go, every frame)."""
     reg = panel.reg
-    return [q for q in reg if q.kind is Kind.CONTINUOUS and not q.alias
-            and part_of(q) == "shared_meta" and q.id != target]
+    return [q for q in reg if q.kind is Kind.CONTINUOUS and not q.alias and q.id != target
+            and (part_of(q) == "shared_meta" or node_drive(q))]
+
+
+def node_drive(p: Param) -> bool:
+    """Is `p` an analyzer node's drive (``band.<id>.gain`` of the patch's group)?"""
+    ident = analyzer_id_of(p.id)
+    return p.group == ANALYZER_NODE_GROUP and ident is not None and p.id == f"band.{ident}.gain"
 
 
 def _depth_chips(router: Router, b: Binding) -> list[str]:

@@ -81,6 +81,7 @@ from hyperspace.schema import (
 
 from . import (
     analyzerids,
+    analyzernodes,
     backdrops,
     cameraids,
     diveids,
@@ -200,7 +201,11 @@ TWENTY_FIVE = 25
 # (`diveids`)
 TWENTY_SIX_SCHEMA = f"{LOADABLE_KIND}/26"
 TWENTY_SIX = 26
-SAVE_SCHEMA = TWENTY_SIX_SCHEMA
+# `/27`: every analyzer a node of the patch that reads it, no analyzer device
+# (`analyzernodes`)
+TWENTY_SEVEN_SCHEMA = f"{LOADABLE_KIND}/27"
+TWENTY_SEVEN = 27
+SAVE_SCHEMA = TWENTY_SEVEN_SCHEMA
 # an old section's first backdrop, which an effect placed after the scene sat after
 OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
@@ -3535,7 +3540,8 @@ def eleven(doc: dict) -> dict:
 
 
 def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any = None,
-            look: dict | None = None, cuts: Any = None, clouds: tuple[str, ...] = ()) -> Forward:
+            look: dict | None = None, cuts: Any = None, clouds: tuple[str, ...] = (),
+            analyzers: analyzernodes.Rig | None = None) -> Forward:
     """The one ladder for a whole loadable patch (the steps a load runs,
     in order, each only for a file older than it): before `/7` the one-way
     migration (`seven`, said), before `/9` the eye and the camera's GRAPH
@@ -3556,7 +3562,8 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
     one (a `/6` or older one's, which `seven` writes, are made so after the
     `/13` step); last, at
     any version, a Hue cycle made Hue turn and its bands' field nodes
-    (`hue_turns`; said). A
+    (`hue_turns`; said). Before `/27` every analyzer its rows read a node of
+    its own, made from `analyzers` (`analyzernodes.loadable`; said). A
     fragment's ladder is `patches.forward`; the two are the one reader of
     the one shape (`patches.reading_of` says which a file is)."""
     notes: list[str] = []
@@ -3681,4 +3688,9 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         # a saved dive's place and turn its shape's pose, last
         doc = diveids.document(doc)
         doc = {**doc, "schema": TWENTY_SIX_SCHEMA}
+    if version is None or version < TWENTY_SEVEN:
+        # every analyzer it reads a node of its own (`analyzers`: what the
+        # device list and the install held), last
+        doc = analyzernodes.loadable(doc, analyzers or analyzernodes.Rig(), migrate_notes)
+        doc = {**doc, "schema": TWENTY_SEVEN_SCHEMA}
     return Forward(doc, tuple(notes), tuple(migrate_notes), migrated, frozenset(from_show))

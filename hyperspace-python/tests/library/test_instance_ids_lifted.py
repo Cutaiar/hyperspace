@@ -22,6 +22,9 @@ DEFAULTS = {"view.instances": 1, "view.inst_layout": 0, "view.inst_motion": 0,
             "view.inst_amp": 0.25, "view.inst_rate": 1.0, "view.inst_fit": False,
             "view.inst_spacing": 1.0, "view.inst_persp": 0.5}
 
+# the analyzer node the ladder adds for the bare lane a route reads
+ANALYZER = {"kind": "analyzer", "id": "analyzer", "source": "audio", "taps": [[1, 1.0]]}
+
 
 def _twenty(values: dict, **over) -> dict:
     """A `/20` loadable patch: the shape seen by two scenes, cloud 1 in the first."""
@@ -52,9 +55,9 @@ def _wires(sec: dict) -> list[tuple[str, str]]:
 
 def test_a_twenty_whose_copies_were_not_one_gets_an_instancing_node_before_every_scene():
     out = loadables.migrate(_twenty(COPIES)).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
     sec = out["graph"]
-    assert sec["nodes"][-1] == {"kind": "instances"}
+    assert sec["nodes"][-2:] == [{"kind": "instances"}, ANALYZER]
     assert _wires(sec) == [
         ("camera.1", "scene.camera"), ("shape.1", "instances.1.geometry"),
         ("instances.1", "scene.geometry"), ("cloud.1", "scene.geometry"),
@@ -157,7 +160,7 @@ def _patch(values: dict, **over) -> dict:
 
 def test_a_patch_eleven_puts_the_node_on_its_wires_and_its_outlet_and_keeps_was():
     out = fragments.forward(_patch({"view.instances": 3, "view.inst_amp": 0.25}))
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/16"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
     assert out["nodes"] == [{"kind": "shape"}, {"kind": "scene", "instance": 2},
                             {"kind": "instances"}]
     assert out["wires"] == [{"from": "shape.1", "to": "instances.1.geometry"},

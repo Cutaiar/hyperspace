@@ -18,6 +18,7 @@ from hyperspace.library import Library
 from hyperspace.params import NODE_PARAMS, part_of_id
 from tools.migration import (
     analyzerids,
+    analyzernodes,
     bindings,
     fragments,
     loadables,
@@ -49,15 +50,17 @@ def _eighteen(**over):
     return {**doc, **over}
 
 
-# the later step's notes: the two rows' bare lanes as the `analyzer` device's
-LANES_MOVED = [analyzerids.MOVED.format(old=f"lane:{i}", new=f"lane@analyzer:{i}",
-                                        who=analyzerids.DEFAULT) for i in (0, 1)]
+# the later steps' notes: the two rows' bare lanes as the `analyzer`'s, and
+# the analyzer node they read added
+LANES_MOVED = [*(analyzerids.MOVED.format(old=f"lane:{i}", new=f"lane@analyzer:{i}",
+                                          who=analyzerids.DEFAULT) for i in (0, 1)),
+               analyzernodes.ADDED.format(who="analyzer", source="audio", taps=[[1, 1.0]])]
 
 
 def test_an_eighteen_names_the_pattern_and_its_params():
     got = loadables.migrate(_eighteen())
     out = got.doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
     assert out["values"] == {"pattern.1.mode": 3, "pattern.1.mix": 0.5,
                              "pattern.1.media_path": 2, "pattern.1.media_alpha": 0.4,
                              "pattern.1.mod.3": 1.5, "shape.1.faces": True}
@@ -66,7 +69,8 @@ def test_an_eighteen_names_the_pattern_and_its_params():
     subs = out["macros"]["macro.1"]["subs"]
     assert subs[0]["base"] == "pattern.1.media_scale"
     assert subs[1]["depth"]["target"] == "pattern.1.mod.1"
-    assert out["layout"] == {"render:pattern.1": [1, 2], "render:scene": [3, 4]}
+    assert {k: v for k, v in out["layout"].items() if k != "analyzer:analyzer"} == {
+        "render:pattern.1": [1, 2], "render:scene": [3, 4]}
     pairs = [(w["from"], w["to"]) for w in out["graph"]["wires"]]
     assert ("pattern.1", "shape.1.faces") in pairs and ("channel.a", "pattern.1.media") in pairs
     assert out["graph"]["keys"] == ["pattern.1"]
@@ -101,7 +105,7 @@ def test_a_patch_nine_names_the_pattern_in_its_wires_ports_and_rows():
            "layout": {"render:pattern": [0, 0]}}
     notes: list[str] = []
     out = fragments.forward(doc, None, notes)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/16"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
     assert out["nodes"] == [{"kind": "pattern"}]
     assert out["wires"] == [{"from": "pattern.1", "to": "acid.1.slot.1.image"}]
     assert out["values"] == {"pattern.1.mode": 2, "pattern.1.mod.7": 0.5}

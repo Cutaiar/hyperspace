@@ -53,13 +53,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seconds", type=float, default=0.0, help="stop after this long (0: Ctrl-C)")
     args = ap.parse_args(argv)
     import sounddevice as sd
-    devs = bandrig.devices_of(bandrig.MICS, args.device, moves(args.move), args.rehearse)
-    faces = {d["role"]: d["device"] for d in devs if d["kind"] == "audio-in"}
-    sources = sorted({d["source"] for d in devs if d["kind"] == "analyzer"})
+    nodes = bandrig.nodes_of(bandrig.MICS, moves(args.move), args.rehearse)
+    sources = sorted({d["source"] for d in nodes})
     if len(sources) > 1:
         raise SystemExit("the soundcheck listens to one interface: use --rehearse, or "
                          "--move onto the Scarlett's inputs and run it for the band alone")
-    name = faces[sources[0]]
+    name = args.device or bandrig.FACES.get(sources[0], bandrig.FACES["fl"])
     found = [d for d in sd.query_devices()
              if name.lower() in d["name"].lower() and d["max_input_channels"] > 0]
     if not found:
@@ -79,13 +78,11 @@ def main(argv: list[str] | None = None) -> int:
                 print("no audio arrived")
                 continue
             block = np.concatenate(got)
-            for d in devs:
-                if d["kind"] != "analyzer":
-                    continue
+            for d in nodes:
                 lv = level(block, d["taps"])
                 taps = "+".join(str(int(c)) for c, _ in d["taps"])
                 shown = "  --" if lv is None else f"{lv[0]:6.1f} rms {lv[1]:6.1f} pk  {bar(lv[0])}"
-                print(f"{d['role']:9} in {taps:6} {shown}")
+                print(f"{d['id']:9} in {taps:6} {shown}")
             print()
     return 0
 

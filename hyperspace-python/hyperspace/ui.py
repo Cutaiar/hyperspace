@@ -49,6 +49,7 @@ from . import (
     ui_feel,
     ui_fields,
     ui_graph,
+    ui_inputs,
     ui_kit,
     ui_loadable,
     ui_media,
@@ -62,14 +63,11 @@ from . import (
     undo,
 )
 from . import players as players_mod
-
-# the analyzer devices' param group, whose params are on each device's own undo stack
-# (`deck.DeviceStacks`); ui_analyzers.GROUP, restated (that module imports this one)
-DEVICE_GROUP = "analyzer"
 from .analyzer import N_MAX
 from .audio import AudioEngine
 from .bands import CEIL, KNEE
 from .control import Control
+from .control import key as analyzer_key
 from .geometry import SHAPES, menu
 from .graph import (
     ALL_OUTPUTS,
@@ -852,38 +850,15 @@ def beside(w: float) -> bool:
     return False
 
 
-ANALYZER_INDENT = "    ↳ "     # an analyzer's line under the source it listens to
-
-
 def device_lines(registry) -> list[str]:
     """The SYSTEM page's device lines, one per listed device, in the
     list's order: ``role  ·  kind  ·  status  ·  n sources  ·  last``
-    (the last part only when the device has one) — but an analyzer's line
-    stands under the device it listens to (`AnalyzerDevice.source`),
-    indented, in list order; one on the engine's own source (mic, file,
-    mix) or on a source not listed stays where it is, indented the same."""
-    sources = {d.role: str(getattr(d, "source", "")) for d in getattr(registry, "devices", ())
-               if getattr(d, "kind", "") == "analyzer"}
-    rows = registry.lines()
-    listed = {r[0] for r in rows}
-    under: dict[str, list] = {}
-    for r in rows:
-        src = sources.get(r[0])
-        if src is not None and src in listed and src not in sources:
-            under.setdefault(src, []).append(r)
-
-    def said(role, kind, status, n, last, indent="") -> str:
-        line = f"{indent}{role}  ·  {kind}  ·  {status}  ·  {n} source{'' if n == 1 else 's'}"
+    (the last part only when the device has one)."""
+    def said(role, kind, status, n, last) -> str:
+        line = f"{role}  ·  {kind}  ·  {status}  ·  {n} source{'' if n == 1 else 's'}"
         return f"{line}  ·  {last}" if last else line
 
-    out = []
-    placed = {r[0] for rs in under.values() for r in rs}
-    for r in rows:
-        if r[0] in placed:
-            continue
-        out.append(said(*r, indent=ANALYZER_INDENT if r[0] in sources else ""))
-        out += [said(*a, indent=ANALYZER_INDENT) for a in under.get(r[0], ())]
-    return out
+    return [said(*r) for r in registry.lines()]
 
 
 def wanted_lines(registry, table) -> list[str]:
@@ -1043,12 +1018,12 @@ CHEATSHEET = [
 # section's (`ui_pane.section_of`).
 # the sections that hold the meta controller's params: ⌘Z there takes its stack
 # (`Panel.in_meta_section`): hands and output; audio holds the source and
-# nothing of a loadable patch. An analyzer's settings are on its own stack,
-# from its node's pane (`ui_analyzers`)
+# nothing of a loadable patch. An analyzer's settings are its patch's, on its deck's
+# stack, from its node's pane (`ui_analyzer_node`)
 META_SECTIONS = ("output", "audio", "hands")
 
-# An analyzer is one for both looks, so what it hears of the video on air reaches the
-# look off air's routes; the panel says so.
+# The media mix is one for both looks: an analyzer node of the look off air listening to
+# `mix` hears the video on air, and its routes react to it; the panel says so.
 VIDEO_SOUND_REACHES = "Off air reacts to on air's video sound."
 
 # (the slots of retired sections — `view`, `faces`, `media`, `camera`, `lookback`, `fx`,
@@ -1331,18 +1306,12 @@ class Panel:
         """What ⌘Z goes by, through `undo.where`: its meta stack here, else the
         panel's deck's. **What is under the mouse decides:** a param undo watches
         says by its own layer, wherever it is drawn (a mixed section: hands with
-        `hands.<n>.*`, SYSTEM with `desk.slew`, a fixture node in the selection), an analyzer
-        device's param or its pane its own stack (`undo.DEVICE` + its id); else the
+        `hands.<n>.*`, SYSTEM with `desk.slew`, a fixture node in the selection); else the
         section under it (`ui_pane.where`); else the deck. Over the player screen, its
         own window too, `undo.BOARD`: the meta stack, for a player's moves alone.
         None over the playlist (its popup on GRAPH's deck row, `ui_playlist.popup`):
         no stack, since an edit there is on none of them (`undo.here`)."""
         p = getattr(self, "_param_under", None)
-        if p is not None and p.group == DEVICE_GROUP:     # an analyzer device's own
-            return undo.DEVICE + p.id.split(".")[1]
-        device = getattr(self, "_device_under", None)
-        if device is not None:
-            return undo.DEVICE + device
         if p is not None and undo.watched(p):
             return part_of(p) != "patch"
         if ui_players.over(self):
@@ -2426,7 +2395,7 @@ class Panel:
         # lines so the bar reads as working range / headroom / peak zone.
         a = lst.chain
         ctl = self.control.lst is lst and self.reg.get("band.select") is not None
-        selb = self.control.selected(lst.id, a.n)
+        selb = self.control.selected(lst, a.n)
         pin_in = self.__dict__.setdefault("_pins", {}).setdefault((lst.id, 0), [0.0] * N_MAX)
         pin_out = self._pins.setdefault((lst.id, 1), [0.0] * N_MAX)
         dl = imgui.get_window_draw_list()
@@ -2485,7 +2454,7 @@ class Panel:
                 if ctl:
                     self.reg["band.select"].set(i)
                 else:
-                    self.control.sel[lst.id] = i
+                    self.control.sel[analyzer_key(lst)] = i
             if imgui.is_item_hovered():
                 lo, hi = a.edges(i)
                 tooltip(f"{name} {lo:.0f}–{hi:.0f} Hz{self._lane_plane(i, f'lane@{lst.id}')}")
@@ -3232,6 +3201,7 @@ class Panel:
             imgui.align_text_to_frame_padding()
             _readout(clock, DIM)
         imgui.spacing()
+        ui_inputs.section(self)          # this Mac's inputs (inputs.py)
 
 
     def _page_graph(self, dt: float) -> None:

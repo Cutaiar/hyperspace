@@ -11,7 +11,6 @@ from support.media_mixer import DT, opened, rig
 from hyperspace.analysis import FFT_SIZE, Analyser
 from hyperspace.audio import AudioEngine, Bus
 from hyperspace.media import mixer as M
-from hyperspace.routing_sources import Sources
 
 
 def heard(n=1, amp=0.5, amp_r=None):
@@ -83,14 +82,14 @@ def test_callbacks_only_fill_the_ring_and_the_frame_step_runs_the_analyzer(fake_
 
 def test_each_frame_the_engine_names_the_lanes_by_band_and_publishes_no_rests():
     a, lst = engine()
-    sources = Sources()
-    a.publish(sources)
-    assert sources.labels["lane@analyzer"] == lst.chain.band_names
-    assert not sources.rests.get("lane@analyzer")
+    layer = lst.owner
+    a.publish()
+    assert layer.labels["lane@analyzer"] == lst.chain.band_names
+    assert not layer.rests.get("lane@analyzer")
     lst.chain.set_band(0, name="thump")
     lst.chain.add_band(f=5000, name="hiss")
-    a.publish(sources)
-    assert sources.labels["lane@analyzer"] == lst.chain.band_names
-    assert sources.labels["lane@analyzer"][0] == "thump" and "hiss" in sources.labels["lane@analyzer"]
-    assert len(sources.labels["lane@analyzer"]) == lst.chain.n == 7
-    assert "lane@analyzer" not in sources.rests
+    a.publish()
+    assert layer.labels["lane@analyzer"] == lst.chain.band_names
+    assert layer.labels["lane@analyzer"][0] == "thump" and "hiss" in layer.labels["lane@analyzer"]
+    assert len(layer.labels["lane@analyzer"]) == lst.chain.n == 7
+    assert "lane@analyzer" not in layer.rests

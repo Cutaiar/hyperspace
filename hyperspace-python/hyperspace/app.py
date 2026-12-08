@@ -118,6 +118,7 @@ from .geometry import camera_px_per_unit
 from .hotplug import Hotplug
 from .hotreload import HotReloader
 from .imgui_gl import ControlRenderer
+from .inputs import Inputs
 from .learn import Learn
 from .library import NO_LIBRARY, Library
 from .library import home as library_home
@@ -1042,8 +1043,8 @@ def _say_gl_error(ctx, watch) -> None:
 
 
 def _bands(audio) -> tuple[float, ...]:
-    """The lanes of the analyzer a desk controls (`AudioEngine.controls`, the
-    lowest id's) normalized, or () while it rests or there is none. Never
+    """The lanes of the analyzer a desk controls (`AudioEngine.controls`, the on-air
+    deck's lowest id's) normalized, or () while it rests or there is none. Never
     raises: it feeds a picture, not a control."""
     try:
         find = getattr(audio, "controls", None)
@@ -2126,8 +2127,11 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     # record it and keep the loop alive so the next save can fix it ----
     try:
         audio = h.audio
+        inputs = audio.__dict__.get("inputs")
+        if inputs is not None:
+            inputs.poll(now)        # a lost input tried again, a stopped one dropped
         audio.step(dt)
-        audio.publish(sources)      # every analyzer's lanes and their names, like every source
+        audio.publish()             # every analyzer's lanes, into its own deck's layer
         if h.recorder is not None:
             h.recorder.hear(audio)  # this frame's samples of the recording's sound
         if devs is not None:
@@ -2436,6 +2440,9 @@ def main(argv: list[str] | None = None) -> None:
 
     audio = AudioEngine()
     audio.rescan()                         # the one PortAudio scan, here at startup — never mid-set on a first read
+    # this Mac's audio inputs (<home>/inputs.json), each a bus under its name: before the
+    # meta params, which declare each one's gain
+    inputs = Inputs.load(audio, home)
     control = Control(audio)
     # loadable patches, installs, the loadable patch bank (its install's): in the home, or in
     # the folder [library] path names — the machine files
@@ -2641,8 +2648,6 @@ def main(argv: list[str] | None = None) -> None:
     # the owner of the two decks: every holder's pointer, each on
     # deck 1 and moved by nothing yet. Each handle reads through its own from here
     meta = MetaController(deck, deck2, players, mix=mix)
-    meta.device_undo.audio = audio            # each analyzer device's own undo stack
-    meta.device_undo.control = control        # …which puts back the band patch it was on
     fade = Fade(deck, deck2, mix, ctx, dream=dream_io, pointer=meta.on_air_pointer)
     media.seat(meta)
     fade.said = lambda text: library.say(warning=text)    # a warm draw's failure, at once
@@ -2832,7 +2837,7 @@ def main(argv: list[str] | None = None) -> None:
                 renderer=deck.renderer, panel=panel, reloader=reloader,
                 render_current=lambda: glfw.make_context_current(root_win),
                 draw_render=draw_render, draw_panel=draw_panel,
-                restart=lambda: _restart(audio, (watchdog, awake, panel, *host.adapters,
+                restart=lambda: _restart(audio, (watchdog, awake, panel, *host.adapters, inputs,
                                                  publishers, segmenters,
                                                  *([display_list] if display_list else []),
                                                  *([surface_list] if surface_list else [])), impl,
@@ -2842,7 +2847,7 @@ def main(argv: list[str] | None = None) -> None:
                 devices=device_reg, dream_io=dream_io, learn=deck.learn, render_watch=render_watch,
                 undo=deck.undo, media=media, recorder=recorder,
                 outputs=_outputs_now(slots), deck=deck,
-                off_air=meta.parked, stacks=(*meta.stacks, meta.device_undo), on_air_pointer=meta.on_air_pointer,
+                off_air=meta.parked, stacks=meta.stacks, on_air_pointer=meta.on_air_pointer,
                 panel_pointer=meta.panel_pointer, keys_pointer=meta.pointer(KEYS), meta=meta,
                 world=world)
 
@@ -2939,7 +2944,7 @@ def main(argv: list[str] | None = None) -> None:
         _quiet(display_list.close)
     if surface_list is not None:
         _quiet(surface_list.close)
-    close_all(audio, watchdog, awake, panel, *host.adapters, publishers, segmenters)
+    close_all(audio, watchdog, awake, panel, *host.adapters, inputs, publishers, segmenters)
     impl.shutdown()
     _destroy_windows(all_windows())   # every window before terminate: the exit crash
     glfw.terminate()

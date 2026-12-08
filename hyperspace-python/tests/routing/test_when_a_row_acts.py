@@ -5,7 +5,7 @@ target may be driven."""
 
 import numpy as np
 import pytest
-from support.analyzer import feed
+from support.analyzer import feed, hold
 from support.loadable import boot
 from support.meta_controller import _pointed
 from support.paired_axes import rig as paired_rig  # noqa: F401
@@ -126,22 +126,23 @@ def test_a_gate_holds_a_row_shut_until_a_fed_source_opens_it(tmp_path):
 
 def test_a_route_onto_a_meta_or_unmodulatable_param_does_nothing_and_keeps_no_follower(tmp_path):
     p = _pointed(deck_boot(tmp_path / "home"))
+    (node,) = hold(p.one)                 # the analyzer the desk's band.ctl.* stand for
     feel = Motion("follow", atk=0.2, rel=0.2)
     dt = 1 / 60
     for deck in (p.one, p.two):
         reg, router, table = deck.reg, deck.router, deck.table
         table.set_routes([])
-        gain, thr = reg["band.analyzer.gain"], reg["band.analyzer.3.thr"]
-        gain_was, thr_was, analyzer_thr = gain.value, thr.value, p.r.chain.params[3].thr
-        table.bindings.append(Binding("lane@analyzer:0", "band.analyzer.gain", "push", 1.0, motion=feel))
-        table.bindings.append(Binding("lane@analyzer:3", "band.analyzer.3.thr", "push", 1.0, motion=feel))
+        gain, thr = reg["output.dim"], reg["band.ctl.3.thr"]
+        gain_was, thr_was, analyzer_thr = gain.value, thr.value, node.chain.params[3].thr
+        table.bindings.append(Binding("lane@analyzer:0", "output.dim", "push", 1.0, motion=feel))
+        table.bindings.append(Binding("lane@analyzer:3", "band.ctl.3.thr", "push", 1.0, motion=feel))
         for _ in range(3):
             feed(router, lanes_at_ceiling())
             router.modulate(dt)
             reg.apply()
         assert not gain.modulated and gain.value == gain_was
         assert not thr.modulated and thr.value == thr_was
-        assert p.r.chain.params[3].thr == analyzer_thr == thr.value
+        assert node.chain.params[3].thr == analyzer_thr == thr.value
         # a live row keeps its feel: it glides in from the base, and does again once re-enabled
         live = Binding("lane@analyzer:0", "shape.1.bright", "push", 0.5, motion=feel)
         table.add(live)

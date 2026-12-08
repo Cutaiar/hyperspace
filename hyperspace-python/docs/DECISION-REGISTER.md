@@ -1058,7 +1058,27 @@ here; overturn → the change, then the same.
 | 1226 | No cloud-file version bump for the recordings' `depth`, `view` and `accel`: optional keys an older build ignores (it plays the points) | — | (rec) — pending the owner |
 | 1227 | How the fit finds a person: seeded upright facing the sensor on the blob, its height tried as the blob's and at 97, 91 and 85 % of it (raised hands make a blob taller) and the closest fit kept; each limb searched over 64 directions for the points no other part explains (at a seed, and when a limb loses its points while tracking); free space pushes only within 25 cm of a measured surface (a tube over the background is beside the body, not in front of it) | 986, 989 | (rec) — pending the owner |
 | 1228 | The Kinect pane's body section sets the tracker's weights, budget and height **for the run**: nothing is saved | 986 | (rec) — pending the owner |
+| 1236 | **This Mac's inputs** (plan 102 §4.1): `<home>/inputs.json` (`inputs/1`), seeded once with `in` on the system's default input; each input opens every channel of its device at the device's own rate; a missing device is lost and retried; a name is never an engine source's, and an `audio-in` role in the device list wins over an input of its name (the input stays closed and says so); a file that won't read is never written over | 998, 999, 1000 | (rec) — pending the owner |
+| 1237 | **An input's gain is this Mac's only** (`input.<name>.gain`, a new shared meta group `input`, in `params.HERE_GROUPS`): kept in `inputs.json` alone, never saved with an install nor landed from one (an `input.*` value in an install is ignored); applied as the bus drains, before any analyzer; `tapers.T_DRIVE` (off, 0.03×–8×), no route target | 1001 | (rec) — pending the owner |
 | 1229 | **Open**: the network term (plan 94 B7: A2J on the depth picture, or a 2D pose model on the infrared picture lifted by depth) is not built; it would be one more term and the re-seed | — | open |
+| 1238 | A deck owns its analyzers under **its router's lane layer** (`routing_sources.LaneLayer`), which is both the engine's key for that deck and where its analyzers' lanes publish; a deck calls `Deck.add_analyzer` / `drop_analyzer` / `drop_analyzers` / `analyzers`. A deck's analyzer dropped is forgotten (its settings are the patch's); the environment's waits unlisted as before | 1002, 1003 | (rec) — pending the owner |
+| 1239 | The warm start (row 1235) **band by band**: each band of the new analyzer with the centre, Q and curve of a band of the first running analyzer on its source and taps takes that band's trackers and shaper scratch; the warm-up count only when every band matches (else the new one seeds as a fresh one does); its settings never copied | 1003 | (rec) — pending the owner |
+| 1240 | The desk's analyzer follows on air (row 1233): the meta controller tells the engine which deck is on air, and the desk's controls are rebuilt only when a crossfade changes which analyzer they reach. Which analyzer sinks and the bridge send: row 1244 | 1004, 1005 | (rec) — pending the owner |
+| 1241 | The analyzer node is an entry `{"kind": "analyzer", "id", "source", "taps", "name"}` of the graph section, **named by its analyzer id** (`bass`; `audio.id_refusal`'s rule), not `<kind>.<n>`: the id spells its params and lanes, unique in the patch. Its canvas id is `analyzer:<id>`; a spawn into a host holding that id takes the lowest free `<id><k>` from 2 (`bass2`). **No schema bump**: an older build refuses a section holding one in words (rows 1214, 1219) | 1006, 1007 | (rec) — pending the owner |
+| 1242 | Its params are **patch params of a new group, `bands`**, in its deck's registry, and every one is a route target, the drive, dynamics and trim among them (row 1232). By the id alone `band.<id>.*` is now a patch's; an analyzer device's of that spelling stays the meta controller's by its group, refused at every door that holds the deck's registry (the table through `Bindings.reg`, Learn, the panel, a load, a save) and dormant at one that does not (DEBT `analyzer-ids-two-parts`, until §4.6). A route's `scale` may name an analyzer's own (`is_scale_id`) | 1008 | (rec) — pending the owner |
+| 1243 | A node and an analyzer device of **one id coexist by shadowing**: inside the node's deck its `band.<id>.*` are the node's (`Registry._shadow`), the meta registry and the other deck keep the device's, and the device's reads through again when the node goes. The desk's `band.ctl.*` / `band.sel.*` reach the on-air deck's node (`real_of` asks the on-air deck's registry); the desk's band add / remove rebuilds the node's block. The desk's band presets, its band reset and which undo stack its add / remove steps land on still assume a device (§4.4) | 1009, 1010 | (rec) — pending the owner |
+| 1244 | A **sink row or the bridge sending `lane@<id>`** sends the on-air deck's analyzer of that id when that deck holds one (live or resting: a resting node sends rest, never the device behind it), else the environment's (`AudioEngine.sent`, `sent_lanes`; `routing.sink_values`, `band_count`, `Bridge.lanes`). Sinks are the meta controller's rows and belong to no deck, so they follow on air as the desk does (row 1233) | 1013 | (rec) — pending the owner |
+| 1245 | **Which band patch a node is on is its patch param `band.<id>.patch`** (text, group `bands`, empty for none): saved in the loadable's `values`, put back by its deck's undo, carried by a lift and a spawn with the node's other params. What it landed is read again from the library when asked, so after a relaunch a reset goes to the patch as the library holds it then. The desk's band reset, band patches and band add / remove on a node land in its deck's registry and on its deck's stack (`Control.home`) | 1011, 1012 | (rec) — pending the owner |
+| 1246 | On GRAPH an analyzer node is **an ordinary node of the patch** (`analyzer:<id>`, a band out per lane, the patch's layout map), added from the add menu's **analyzer** (the next free id on `audio`, one tap) or an interface's **add to patch** (on its bus, its first channel no node taps). Its pane edits name, source and taps through the section (one undo step each) and its bands through its params. The sources offered are the engine's own and **every bus this Mac holds now**; a source it lacks is shown as the node's ("— not on this Mac") and the node rests, no other source standing in | 1014, 1015 | (rec) — pending the owner |
+| 1247 | **Delete is a node delete**: one undo step, no question asked (nothing outside the patch reads it). The routes on its lanes stay and rest, drawn from a grey `source:lane@<id>` node and counted on the head's "devices missing" chip — except where an analyzer device of that id is listed, which the deck then reads again (row 1243, until §4.6). GRAPH no longer makes an analyzer **device**: the interface cluster, its rows and its removal question stay for the devices that exist. The ROUTING scale menu offers each node's drive beside the devices' | 1016 | (rec) — pending the owner |
+| 1248 | **The migration** (`tools/migration/analyzernodes.py`, run by `tools/migrate_library.py`; `hyperspace.loadable/27`, `hyperspace.patch/17`): each loadable patch gets an `analyzer` node per id its rows read (`lane@<id>`, `band.<id>.*`) and holds none of, set up as the shared device list (else this Mac's copy) had that id — an id no list named as a patch's device members had it, the one on an interface the list holds first, else on `audio`, said — its tuning from the installs where every install that tunes that id agrees (else `--install NAME`; the loadable's own values win), placed two columns left of the patch's leftmost node; no row is rewritten. A patch's analyzer members become its nodes and its interface members go. Last, and only when no loadable patch was skipped: the device list and this Mac's copy lose their analyzer and `audio-in` entries, each install its analyzer tuning and their GRAPH positions, and this Mac's `inputs.json` gains an input per `audio-in` role, named by the role, on the entry's device (`--input NAME=DEVICE` over it; with no file, `in` on the default input first), each backed up first; never the other Mac's home | 1017, 1018 | (rec) — pending the owner |
+| 1249 | **The old casting removed**: no analyzer or `audio-in` device kind, no environment-owned analyzer (the engine holds analyzers only by deck; the desk controls the on-air deck's lowest id, else none; sinks and the bridge send the on-air deck's node, else rest), no analyzer params on the meta registry, no device undo stacks, no interface cluster, pane or removal question, no device members in a patch. A resting `lane@<id>` row is drawn as "no analyzer <id> in this patch" and is never a missing device. A node's own band reset goes to its band patch, as the desk's does. The band rig (`bandrig.py`, `tools/band_rig.py`) writes patches of analyzer nodes; the generic interface groups (`interfaces.py`, `tools/interface_groups.py`) are gone | 1019 | (rec) — pending the owner |
+| 1230 | Plan 102: **a Mac names its audio inputs** (`in` to start, the system's default input), each opening any device PortAudio lists; a patch names an input, and a Mac with none of that name says so on the node and the analyzer rests — no fallback to another input | 998 | (rec) — pending the owner |
+| 1231 | Plan 102: `audio` (AUDIO's pick of mic, file, mix) **stays an engine source**; the migrated `analyzer` node listens to it, so every loadable behaves as before | 1017 | (rec) — pending the owner |
+| 1232 | Plan 102: an analyzer node's settings (`band.<id>.*`) are **patch params and so route targets**, by the one rule | 1008 | (rec) — pending the owner |
+| 1233 | Plan 102: the desk's analyzer controls (`band.ctl.*`, `band.sel.*`) and the renderer's levels reach **the on-air deck's analyzer node with the lowest id**, else the environment's while it has any | 1011 | (rec) — pending the owner |
+| 1234 | Plan 102: a venue's tuning is **a gain on this Mac's input** (`input.<name>.gain`, kept in this Mac's `inputs.json` only, never in an install: installs are shared, hardware is not); the analyzer's drive, dyn, trim and bands are the patch's, and the migration folds an install's analyzer tuning into each loadable's `analyzer` node | 1000, 1018 | (rec) — pending the owner |
+| 1235 | Plan 102: **a warm start** — a new analyzer node whose source and taps match one already running starts from its trackers, its settings its own | 1004 | (rec) — pending the owner |
 
 "—": no hand check shows it; tests only.
 
@@ -16583,3 +16603,140 @@ PR #426 wrote the row and no section. These are that PR's own words, from its bo
 - **Why.** Plan 94 B7, separate by the plan's build order.
 - **Answer.** open.
 - **Judge it.** —.
+
+### 1238. A deck's analyzers are held by its lane layer
+
+- **What.** `audio.AudioEngine.add_analyzer(..., owner=)`, `drop_analyzer`, `drop_owner`, `publish`; `deck.Deck.add_analyzer`, `drop_analyzer`, `drop_analyzers`, `analyzers`, `analyzer_owner`.
+- **Why.** The layer is the one object a deck's own lanes already live in (`DECK_SCHEMES`), and no other deck's pass reads it, so a lane published there cannot reach another deck by construction. Keying the engine by it needs no second registry of decks. A dropped deck analyzer keeps nothing because its settings will be patch params, saved in the loadable (§4.3).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1002, 1003.
+
+### 1239. The warm start, band by band
+
+- **What.** `audio.AudioEngine._warm_start`.
+- **Why.** A patch's analyzer may have a band layout other than the running one on its channels; a band at the same place hears the same thing, one elsewhere does not. Copying the warm-up count only when the layouts agree keeps the seeding (which opens each band's window on its first frames) for a layout that is partly new.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1003.
+
+### 1240. The desk's analyzer follows on air
+
+- **What.** `audio.AudioEngine.controls`, `on_air`, `on_air_moved`; `deck.MetaController.__init__`.
+- **Why.** Row 1233's rule. Rebuilding the desk's params only when the analyzer they reach changes keeps a crossfade between decks with no analyzer of their own free of work. Which deck's lanes a sink row sends is row 1244's.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1004, 1005.
+
+### 1241. The analyzer node, named by its analyzer id, with no schema bump
+
+- **What.** `graph.AnalyzerAt`, `graph.ANALYZER_KIND`, `graph.analyzer_id_refusal`, `graph.analyzer_taps`, `GraphSpec.analyzers`; `patches.analyzer_canvas`, `patches.spawn` (the free id).
+- **Why.** The plan keeps the spellings `lane@<id>:<i>` and `band.<id>.<i>.<key>`, and an analyzer id holds no `.`, so `analyzer.1` cannot be one; the plan's own names for the nodes are `analyzer`, `bass`. A free id by a number on the end reads as the id it came from. The precedent for a new kind is rows 1214 and 1219: both Macs run one build.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1006, 1007.
+
+### 1242. Its params: group `bands`, every one a route target; the id classes `band.<id>.*` as a patch's
+
+- **What.** `params.declare_analyzer_node`, `ANALYZER_NODE_GROUP`, `part_of_id`, `is_scale_id`; `routing.meta_refusal(pid, p)`, `meta_row_refusal(..., reg)`, `referee(rows, reg)`, `Bindings.reg`; `loadable.LoadedPatch.load_doc` (an analyzer node's values sorted after the graph lands, its layout first); the doors in `learn`, `ui_routing`, `graphview`, `nodemode` judging the param they hold.
+- **Why.** Row 1232: a patch param is a target, so the node's must be one, and the doors judge by the id where they have no registry (the referee, `patches.check`). The id cannot say both "patch" for a node and "meta" for a device of one spelling; it says what §4.6 makes true everywhere, and the doors that hold the registry still refuse the device's. Group `analyzer` is the device's, so the node's needs its own.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1008.
+
+### 1243. A node shadows a device of its id inside its deck
+
+- **What.** `params.Registry.add` / `_shadow` / `remove`, `MetaRegistry.add`; the meta registry's `real_of`; `deck.AnalyzerNodes.moved` (called from `build_meta`'s rebuild).
+- **Why.** The plan's migration adds a node `analyzer` to loadables while the device `analyzer` still runs (until §4.6), and a deck's `lane@<id>` already shadows the environment's (row 1238); its params follow the same rule so the node's row, its undo and its save are its own and the device's tuning is never touched. The desk's presets, reset and band add / remove reach the node's params and its deck's stack: row 1245.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1009, 1010.
+
+### 1244. A sink or the bridge sends the on-air deck's analyzer of the id
+
+- **What.** `audio.AudioEngine.sent`, `sent_lanes`; `routing.sink_values`, `routing.band_count`, `bridge.Bridge.lanes`.
+- **Why.** A sink row (`lane@bass:* → bridge:0`) is the meta controller's and names an id, not a deck. Once a patch may hold its own `bass`, the id means the on-air deck's as it does for the desk (row 1233), so what leaves the room is what the room sees. A node that rests sends rest: falling back to a device of its id would be a hidden edge. The deck off air is never sent: no route reaches it from the meta controller's rows.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1013.
+
+### 1245. A node's band patch is a patch param; the desk's edits land on its deck
+
+- **What.** `params.declare_analyzer_node` (``band.<id>.patch``), `audio.Listener.patch`; `control.Control.home`, `on_preset`, `_push`, `_landed_of`, `key`; `deck.AnalyzerNodes` (`reg.analyzer_nodes`); `ui_analyzers._presets`.
+- **Why.** Which patch a node is on is the patch's state, so it is saved where the patch's state is saved. A value is the smallest place that already does every part of it: `load_doc` lands it after the node's layout, a save writes it, a lift and a spawn rename it with the node, and the deck's undo puts it back with the values the preset landed, in one step. A field of the graph entry would need a graph edit for each preset load, and undo does not hold the graph section. Reading what it landed from the library keeps no copy of a preset in each loadable. A device's patch still lasts the run (DEBT `analyzer-current-patch-lasts-the-run`), until §4.6 removes devices.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1011, 1012.
+### 1246. The analyzer node on GRAPH and its pane
+
+- **What.** `graphview.analyzer_vnode` / `analyzer_bands` (built before the devices in `build`), `analyzer_add`, `analyzer_set`, `free_analyzer_id`; `ui_analyzer_node.py` (the pane: `sources`, `here`, `channel_count`, `set_source`, `set_channels`, `rename`, `add_band`, `remove_band`, `land_preset`); `ui_graph.picker`'s **analyzer**; `ui_interface.add_node`.
+- **Why.** The owner: analyzers live in the patch. A node made on the canvas is the patch's from the start, so it is edited like one: entry edits land the section (the deck settles it in place, trackers and tuning kept), band edits are its patch params. A source picked from what this Mac has now is the one honest list (the inputs of §4.1 once they land are buses under their names); a node saved on the other Mac names a source this one may lack, and saying so beats choosing another for it.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1014, 1015.
+
+### 1247. Delete is a node delete; no new analyzer devices from GRAPH
+
+- **What.** `graphview.analyzer_drop`, `ui_graph._analyzer_node_cut` (`DELETE_NODE`), the node's menu's delete; `ui_interface`'s add now `add_node`; `ui_routing.node_drive` in `_scales`.
+- **Why.** The owner: deleting one should never warn that it breaks every patch. A node is the patch's, so its delete is the patch's undo step and nothing else is asked. A route on its lanes is kept, as a route onto a removed LFO's lane is. While the old casting stands a deck's `lane@<id>` falls through to an analyzer device of that id (row 1238), so a node deleted over a device gives the lane back to it; §4.6 removes that case. The interface's add stops listing devices so no new work lands in the casting §4.6 removes.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1016.
+
+### 1248. The migration to analyzer nodes and this Mac's inputs
+
+- **What.** `tools/migration/analyzernodes.py` (`rig_of`, `loadable`, `fragment`, `device_list`, `install`, `install_tuning`, `inputs`), its step in `graphmigrate.forward` and `fragments.forward`, `tools/migrate_library.py` (`--install`, `--input`, `install_docs`, `fold_plan`), `schema.SAVE_VERSION` 27, `patches.VERSION` 17.
+- **Why.** The owner: both Macs update together, saves write the newest only and the library is migrated forward. Every loadable patch must keep reacting as it did, so each id its rows read becomes a node set up as the device it read was, and its tuning, which lived in the install, moves into it; no route is rewritten, since the spellings stay. An id no device list named could have read nothing, so its node is made from a patch's member of that id where one exists and said either way. Where the installs disagree, which one a loadable belongs to is not known, so nothing is folded and the owner names one. The list, the installs and the inputs are rewritten last and only when every loadable was written, so a second run after a skip still finds what it needs. Each Mac runs it for its own inputs; the shared list's `bh` names the device of whichever Mac edited it last, so `--input bh=…` names this Mac's.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1017, 1018.
+
+### 1249. The old casting removed
+
+- **What.** `devices.kinds`, `config.DEFAULT_DEVICES`, `audio.AudioEngine` (no `ENV`), `params.build_meta`, `control.Control`, `deck.py` (no `DeviceStacks`), `undo.py` (no device stacks), `graphview.py` / `ui_graph.py` / `ui_routing.py` (no cluster, removal sheet or device rows), `patches.py` (no `devices`), `ui_analyzers.py` (the node pane's helpers), `interface_map.py` (taps only), `bandrig.py`, `tools/band_rig.py`, `tools/band_soundcheck.py`; `ui_interface.py`, `interfaces.py`, `tools/interface_groups.py` deleted; `devices.NO_DEVICE_SCHEMES` (`lane`), `graphview.NO_ANALYZER`; `params.declare_analyzer_node` (the reset).
+- **Why.** No loadable patch may affect another, and the graph is what runs: with every analyzer a node, nothing outside a patch reads its lanes, so the environment's analyzers, their shared tuning, their own undo and the two-part check of `band.<id>.*` have nothing left to serve. A row on a lane the patch has no node for rests as a row onto a removed LFO does: the patch is missing a node, not the Mac a device, so the chip that names missing devices leaves it out. The band rig is the owner's tooling for a live band, so it is rewritten to make patches of nodes; the generic interface groups only made device groups and go (the library's existing groups are migrated).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1019.
+### 1236. This Mac's inputs
+
+- **What.** `inputs.Inputs`, `audio.input_devices` (`rate`), `audio.default_input`, `ui_inputs.section`.
+- **Why.** Plan 102 §2.1: what is stable is "the audio coming into this Mac", never one box, so each Mac names its own inputs and the other Mac's choice never reaches it. Opening at the device's own rate leaves the device's clock as every other client has it (BlackHole is shared with the live rig). The role winning a name clash keeps every analyzer of an `audio-in` device listening where it did until plan 102 §4.6 removes that casting.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 998, 999, 1000.
+
+### 1237. An input's gain
+
+- **What.** `inputs.Inputs.declare`, `audio.Bus.gain`, `params.SHARED_META_GROUPS` (`input`), `params.HERE_GROUPS`, `library._session_of`, `library._install_values`.
+- **Why.** An input's gain compensates for this Mac's hardware. Installs live in the library both Macs share, so a gain saved with one would land the other Mac's level for its hardware on this Mac's input: the cross-Mac clash plan 102 removes. It stays a param (the panel, undo and a desk reach it as any other) in a group an install's values leave out, on save, on load and in the dirty dot. Applied as the bus drains so the callback only copies, and every reader of the source — each analyzer, the recorder — hears the same level. This narrows row 1234's "saved with the install".
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1001.
+### 1230. Each Mac names its audio inputs
+
+- **What.** **a Mac names its audio inputs** (`in` to start, the system's default input), each opening any device PortAudio lists; a patch names an input, and a Mac with none of that name says so on the node and the analyzer rests — no fallback to another input.
+- **Why.** Plan 102 §3: analyzers live in the patch; hardware is each Mac's (`docs/plans/102-analyzers-in-patches.md`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 998.
+
+### 1231. `audio` stays an engine source
+
+- **What.** `audio` (AUDIO's pick of mic, file, mix) **stays an engine source**; the migrated `analyzer` node listens to it, so every loadable behaves as before.
+- **Why.** Plan 102 §3: analyzers live in the patch; hardware is each Mac's (`docs/plans/102-analyzers-in-patches.md`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1017.
+
+### 1232. An analyzer's settings are route targets
+
+- **What.** an analyzer node's settings (`band.<id>.*`) are **patch params and so route targets**, by the one rule.
+- **Why.** Plan 102 §3: analyzers live in the patch; hardware is each Mac's (`docs/plans/102-analyzers-in-patches.md`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1008.
+
+### 1233. What the desk's analyzer controls reach
+
+- **What.** the desk's analyzer controls (`band.ctl.*`, `band.sel.*`) and the renderer's levels reach **the on-air deck's analyzer node with the lowest id**, else the environment's while it has any.
+- **Why.** Plan 102 §3: analyzers live in the patch; hardware is each Mac's (`docs/plans/102-analyzers-in-patches.md`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1011.
+
+### 1234. A venue's tuning is the input's gain
+
+- **What.** a venue's tuning is **a gain on this Mac's input** (`input.<name>.gain`, kept in this Mac's `inputs.json` only, never in an install: installs are shared, hardware is not); the analyzer's drive, dyn, trim and bands are the patch's, and the migration folds an install's analyzer tuning into each loadable's `analyzer` node.
+- **Why.** Plan 102 §3: analyzers live in the patch; hardware is each Mac's (`docs/plans/102-analyzers-in-patches.md`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1000, 1018.
+
+### 1235. A warm start
+
+- **What.** **a warm start** — a new analyzer node whose source and taps match one already running starts from its trackers, its settings its own.
+- **Why.** Plan 102 §3: analyzers live in the patch; hardware is each Mac's (`docs/plans/102-analyzers-in-patches.md`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 1004.

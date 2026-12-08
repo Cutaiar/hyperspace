@@ -73,7 +73,16 @@ from .library import DeckInstall, Marks, MetaMarks
 from .loadable import LoadedPatch
 from .media import channels as media_channels
 from .outputs import Offscreen, OutputDraw, preview_size
-from .params import MetaRegistry, Registry, build_registry, part_of, store_kind
+from .params import (
+    MetaRegistry,
+    Registry,
+    analyzer_node_ids,
+    build_registry,
+    declare_analyzer_node,
+    drop_analyzer_node,
+    part_of,
+    store_kind,
+)
 from .players import THERE, UNPLUGGED, Duty, Players
 from .pointer import Pointer, deck_number
 from .routing import Bindings, Router, Sources
@@ -87,6 +96,103 @@ def _unseen(shape) -> None:
     d = getattr(shape, "dive", None)
     if d is not None:
         d.seen = None
+
+
+class AnalyzerNodes:
+    """A deck's analyzer nodes: what its loaded patch's graph holds of kind
+    ``analyzer`` (`graph.AnalyzerAt`), each run for this deck and only this
+    deck, with its params in this deck's registry.
+
+    The graph section hands it the nodes at every landing (`settle`: a load,
+    an undo of one, a GRAPH edit). A node it did not hold is added
+    (`audio.AudioEngine.add_analyzer` with this deck's `owner`, as
+    `Deck.add_analyzer` does, and `params.declare_analyzer_node`); one it
+    holds whose source, taps or name moved is updated in place, its
+    trackers and tuning kept; one the graph no longer holds is dropped, its
+    lanes and params with it. Its params are patch params ``band.<id>.*``:
+    saved in the loadable's `values`, landed layout first, under the deck's
+    undo, route targets. A node's layout landing a new band count rebuilds
+    its block (`relayout`), and so does a band added or removed through the
+    desk's controls (`moved`, which the meta registry calls when the engine
+    says its analyzers changed).
+
+    `audio` is the meta controller's engine; None (a stand-in deck, or deck 2
+    before `Deck.beside` hands it the first deck's) runs nothing: each node
+    is then a `Listener` the engine does not hold, so its params are there
+    to load and save. `owner` is the deck's router's lane layer
+    (`Deck.analyzer_owner`)."""
+
+    def __init__(self, reg, owner, audio=None):
+        self.reg = reg
+        self.owner = owner
+        self.audio = audio
+        self.held: dict[str, Any] = {}        # node id → its `audio.Listener`
+        self.versions: dict[str, int] = {}    # node id → the layout its params were declared at
+        reg.on_analyzers = self.moved
+        reg.analyzer_nodes = self              # how the desk finds a node's deck (`Control.home`)
+
+    def settle(self, nodes) -> None:
+        """Make the deck's analyzers exactly `nodes` (`graph.AnalyzerAt`s), in
+        their order."""
+        want = {a.id: a for a in nodes}
+        for ident in [i for i in self.held if i not in want]:
+            self.drop(ident)
+        for a in nodes:
+            lst = self.held.get(a.id)
+            taps = list(a.taps)
+            if (lst is None or (lst.source, list(lst.taps), lst.name) != (a.source, taps, a.name)
+                    or (self.audio is not None and lst is not self._engine_has(a.id))):
+                lst = self._run(a.id, a.source, taps, a.name)
+            if (self.versions.get(a.id) != lst.chain.layout_version
+                    or not analyzer_node_ids(self.reg, a.id)):
+                self._declare(a.id)
+
+    def drop(self, ident: str) -> None:
+        """Node `ident` gone: its analysis stops, its lanes leave this deck,
+        its params leave its registry."""
+        self.held.pop(ident, None)
+        self.versions.pop(ident, None)
+        if self.audio is not None:
+            self.audio.drop_analyzer(ident, owner=self.owner)
+        drop_analyzer_node(self.reg, ident)
+
+    def relayout(self, ident: str) -> None:
+        """Node `ident`'s bands changed by a layout landing: through the
+        engine (which rebuilds the desk's controls and asks `moved`), else
+        its block at once."""
+        if self.audio is not None:
+            self.audio.analyzers_changed()
+        if ident in self.held and self.versions.get(ident) != self.held[ident].chain.layout_version:
+            self._declare(ident)
+
+    def moved(self) -> None:
+        """The engine's analyzers changed: rebuild the block of each node
+        whose bands moved since it was declared."""
+        for ident, lst in list(self.held.items()):
+            if ident in self.versions and self.versions[ident] != lst.chain.layout_version:
+                self._declare(ident)
+
+    def _engine_has(self, ident: str):
+        return None if self.audio is None else self.audio.held(self.owner).get(ident)
+
+    def _run(self, ident: str, source: str, taps: list, name: str):
+        if self.audio is not None:
+            lst = self.audio.add_analyzer(ident, source, taps, name, owner=self.owner)
+        else:
+            from . import audio as audiomod
+            lst = self.held.get(ident)
+            if lst is None:
+                lst = audiomod.Listener(ident, source, audiomod.parse_taps(taps), name,
+                                        owner=self.owner)
+            else:
+                lst.source, lst.taps, lst.name = source, audiomod.parse_taps(taps), name
+        self.held[ident] = lst
+        return lst
+
+    def _declare(self, ident: str) -> None:
+        lst = self.held[ident]
+        declare_analyzer_node(self.reg, lst, lambda: self.relayout(ident))
+        self.versions[ident] = lst.chain.layout_version
 
 
 class DiveFrame:
@@ -225,11 +331,54 @@ class Deck:
     # `build(sources=…)` hands a meta controller's one in, so two routers
     # read one feed
     sources: Sources | None = None
+    # the meta controller's audio engine (audio.AudioEngine), which runs this
+    # deck's own analyzers (`add_analyzer`); None on a stand-in deck
+    audio: Any = None
 
     @property
     def graph(self):
         """The loadable patches' graph section (`loadable.GraphSection`)."""
         return self.loaded_patch.graph
+
+    # ---- this deck's own analyzers ----
+    # What a loaded patch's analyzers call when the patch lands or goes: the
+    # engine runs them beside the environment's, their lanes are this deck's
+    # (``lane@<id>`` in its router's own layer) and no other deck's rows read
+    # them. An id is this deck's alone: deck 2 may hold a ``bass`` too.
+
+    @property
+    def analyzer_owner(self):
+        """This deck as the audio engine's owner key: its router's own lane
+        layer (`routing_sources.LaneLayer`), which is where the engine
+        publishes its analyzers' lanes."""
+        return self.router.lanes
+
+    def add_analyzer(self, ident: str, source: str, taps=None, name: str = ""):
+        """Run analyzer `ident` for this deck on `source` (a bus the engine
+        has: an input's name, or ``audio``,
+        ``mic``, ``file``, ``mix``) through `taps` (`audio.parse_taps`), or
+        retune the one it has under that id; its `audio.Listener`. A new one
+        starts from the trackers of a running analyzer with its source and
+        taps (`AudioEngine._warm_start`). A ValueError for an id an analyzer
+        may not have (`audio.id_refusal`), or with no engine."""
+        if self.audio is None:
+            raise ValueError("this deck has no audio engine to analyse with")
+        return self.audio.add_analyzer(ident, source, taps, name, owner=self.analyzer_owner)
+
+    def drop_analyzer(self, ident: str) -> None:
+        """This deck's analyzer `ident` gone: its lanes leave this deck's
+        rows at once (a shared ``lane@<id>`` reads through again)."""
+        if self.audio is not None:
+            self.audio.drop_analyzer(ident, owner=self.analyzer_owner)
+
+    def drop_analyzers(self) -> None:
+        """Every analyzer of this deck gone (its patch unloaded)."""
+        if self.audio is not None:
+            self.audio.drop_owner(self.analyzer_owner)
+
+    def analyzers(self) -> list:
+        """This deck's analyzers (`audio.Listener`), in the order added."""
+        return [] if self.audio is None else self.audio.listed(self.analyzer_owner)
 
     @property
     def meta_reg(self) -> MetaRegistry | None:
@@ -375,6 +524,8 @@ class Deck:
         # the loadable patches (loadable.py): the library's `loadable/` files, landed on the
         # registry and the table; the project's bank loads through it
         loaded_patch = LoadedPatch(on_deck, reg, router)
+        # its analyzer nodes run for this deck, from the first landing on
+        loaded_patch.graph.analyzers = AnalyzerNodes(reg, router.lanes, audio)
         if renderer is not None:
             # a loadable patch's graph section sets the renderer's wiring and
             # hands it every hands node's state (`Renderer.ghost_states`)
@@ -423,7 +574,7 @@ class Deck:
             undos.install(undo_obj)        # what undo.push and the edit.* triggers reach
         return cls(reg=reg, view=s, table=router.table, router=router, lfos=lfos, envs=envs,
                    seq=seq, clock=clock, loaded_patch=loaded_patch, learn=learn, undo=undo_obj, marks=marks,
-                   renderer=renderer, sources=sources)
+                   renderer=renderer, sources=sources, audio=audio)
 
     def chase(self, on: bool) -> bool:
         """Hold or let go of the base chase on this deck: the
@@ -440,12 +591,15 @@ class Deck:
         It attaches to nothing, loads nothing, installs nothing: the library,
         the strip and the undo keys stay `first`'s until `MetaController.point_panel`
         moves them. Nothing points at it yet."""
-        return cls.build(
+        deck = cls.build(
             library=first.loaded_patch.lib, control=None, audio=None,
             table=lambda reg: Bindings([], meta_table=first.table.meta_table),
             renderer=renderer, media=media, lfos=lfos,
             meta_reg=first.meta_reg, sources=first.sources,
             attach=False, startup=False, install=False, on_air=False)
+        deck.audio = first.audio           # the one engine, which runs this deck's analyzers too
+        deck.loaded_patch.graph.analyzers.audio = first.audio
+        return deck
 
     def targets(self) -> list[tuple[Any, str, str]]:
         """The live objects a hot reload re-classes, as (object, module,
@@ -494,6 +648,10 @@ class Deck:
             *([(on, "library", "DeckLibrary"), (on.install, "library", "DeckInstall")]
               if (on := getattr(self.loaded_patch, "lib", None)) is not None else []),
             (self.loaded_patch.graph, "loadable", "GraphSection"),
+            # its analyzer nodes (getattr: a stand-in deck has none)
+            *([(an, "deck", "AnalyzerNodes")]
+              if (an := getattr(self.loaded_patch.graph, "analyzers", None)) is not None
+              else []),
             (self.learn, "learn", "Learn"),
             (self.clock, "tempo", "Clock"),
             (self.lfos, "lfo", "LFOs"),
@@ -590,101 +748,10 @@ def meta_stack(first: Deck, moves: MetaPlayers | None = None) -> undos.Undo:
     """The meta controller's undo stack: an `Undo` over the
     `MetaRegistry` and the `MetaTable` every deck holds by reference, what
     is loaded through the library's `MetaMarks`, and with `moves` who holds what.
-    `first` is whichever deck has the band hooks; the stack is no deck's. An
-    environment device's own settings are its own stack's (`DeviceStacks`)."""
+    `first` is whichever deck has the band hooks; the stack is no deck's."""
     return undos.Undo(first.meta_reg, MetaRows(first.meta_table), moves=moves,
                       called="on the meta controller",
-                      marks=MetaMarks(first.loaded_patch.lib.base),
-                      only=lambda p: p.group not in DEVICE_GROUPS)
-
-
-# the param groups that are environment devices' own settings, each device on a
-# stack of its own (`DeviceStacks`): an analyzer device's `band.<id>.*`
-DEVICE_GROUPS = ("analyzer",)
-
-
-class NoRows:
-    """A table with nothing in it, as `undo.Undo` reads one: a device's stack
-    watches params alone."""
-
-    bindings: tuple = ()
-    macros: dict = {}  # noqa: RUF012 — never mutated: there are none
-
-    def routes(self) -> tuple:
-        return ()
-
-    def desk(self) -> tuple:
-        return ()
-
-    def macros_doc(self) -> dict:
-        return {}
-
-
-class LayoutMarks:
-    """What is loaded, for an analyzer device's stack: its band layout
-    (`band.<id>.layout`), put back first so its bands exist before their values,
-    and the band patch it is on (`control.Control.current`, what it landed),
-    put back last."""
-
-    def __init__(self, reg, role: str, control=None):
-        self.reg, self.role, self.pid, self.control = reg, role, f"band.{role}.layout", control
-
-    def take(self):
-        p = self.reg.get(self.pid)
-        c = self.control
-        on = (None, None) if c is None else (
-            c.current.get(self.role), copy.deepcopy(c._landed.get(self.role)))
-        return (None if p is None else p.base, *on)
-
-    def before(self, mark) -> None:
-        p = self.reg.get(self.pid)
-        if p is not None and mark is not None and mark[0] is not None and p.base != mark[0]:
-            p.set(mark[0])
-
-    def put(self, mark) -> None:
-        c = self.control
-        if c is None or mark is None:
-            return
-        _layout, name, landed = mark
-        for table, v in ((c.current, name), (c._landed, landed)):
-            if v is None:
-                table.pop(self.role, None)
-            else:
-                table[self.role] = copy.deepcopy(v)
-
-
-class DeviceStacks:
-    """An undo stack for each environment device with settings of its own — each
-    analyzer device the engine lists (`AudioEngine.listed`), over its
-    `band.<id>.*` params on the `MetaRegistry`, its layout as what is loaded —
-    kept in step with the list and ticked with the other stacks, each installed
-    for ⌘Z by its role (`undo.install_device`)."""
-
-    def __init__(self, reg, audio=None, control=None):
-        self.reg, self.audio, self.control = reg, audio, control
-        self.stacks: dict[str, undos.Undo] = {}
-
-    def _sync(self) -> None:
-        listed = getattr(self.audio, "listed", None)
-        have = {lst.id: lst for lst in listed()} if listed is not None else {}
-        for role in [r for r in self.stacks if r not in have]:
-            del self.stacks[role]
-            undos.install_device(role, None)
-        for role, lst in have.items():
-            if role not in self.stacks:
-                pre = f"band.{role}."
-                u = undos.Undo(self.reg, NoRows(), tagged=(), watches_reg=False,
-                               marks=LayoutMarks(self.reg, role,
-                                                 getattr(self, "control", None)),
-                               called=f"on analyzer {lst.label}",
-                               only=lambda p, pre=pre: p.id.startswith(pre))
-                self.stacks[role] = u
-                undos.install_device(role, u)
-
-    def tick(self, now: float) -> None:
-        self._sync()
-        for u in list(self.stacks.values()):
-            u.tick(now)
+                      marks=MetaMarks(first.loaded_patch.lib.base))
 
 
 def _carry(src: Deck, dst: Deck) -> None:
@@ -799,9 +866,13 @@ class MetaController:
         self.pointers: dict[str, Pointer] = {}
         self.on_panel: list[Callable[[Deck], Any]] = []   # told after the panel moves
         self.undo = meta_stack(first, MetaPlayers(self))
-        self.device_undo = DeviceStacks(getattr(first, "meta_reg", None))   # its engine: `app.main`
         undos.install_meta(self.undo)
         undos.on_air(first.undo)
+        # the analyzer the desk controls is the on-air deck's (`AudioEngine.controls`)
+        audio = getattr(first, "audio", None)
+        if audio is not None and hasattr(audio, "on_air_moved"):
+            audio.on_air = lambda: self.on_air.analyzer_owner
+            self.on_air_moved.append(lambda _deck: audio.on_air_moved())
 
     @property
     def on_air(self) -> Deck:
@@ -871,7 +942,7 @@ class MetaController:
 
     @property
     def stacks(self) -> tuple[undos.Undo, ...]:
-        """Every deck's undo stack and this one's; the devices' are `device_undo`'s."""
+        """Every deck's undo stack and this one's."""
         return (self.decks[0].undo, self.decks[1].undo, self.undo)
 
     def pointer(self, holder: str) -> Pointer:

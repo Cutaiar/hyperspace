@@ -295,8 +295,7 @@ def test_the_tool_seeds_the_shared_list_with_only_what_the_old_tables_changed(
     assert not (home / devicelist.HERE).exists()
     assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
     listed = json.loads((lib / devicelist.FILE).read_text())["devices"]
-    assert listed == [edge, {"role": "pad", "kind": "gamepad", "usb": False},
-                      {"role": "analyzer", "kind": "analyzer", "source": "audio"}]
+    assert listed == [edge, {"role": "pad", "kind": "gamepad", "usb": False}]
     here = json.loads((home / devicelist.HERE).read_text())
     assert here == {"schema": devicelist.HERE_SCHEMA, "on": {"apc40": False}}
     cfg = config.load(home / "config.toml")
@@ -304,7 +303,7 @@ def test_the_tool_seeds_the_shared_list_with_only_what_the_old_tables_changed(
     store = DeviceList.open(cfg, home)
     store.sync()
     assert [e["role"] for e in json.loads((lib / devicelist.FILE).read_text())["devices"]] == [
-        "edge", "pad", "analyzer"]
+        "edge", "pad"]
     store.close()
 
     # a Mac with no shared list yet makes it from its old tables, whole
@@ -316,8 +315,7 @@ def test_the_tool_seeds_the_shared_list_with_only_what_the_old_tables_changed(
     assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
     made = json.loads((lib2 / devicelist.FILE).read_text())["devices"]
     assert [(e["role"], e.get("enabled")) for e in made] == [
-        ("pad", None), ("apc40", None), ("leap", True), ("bridge", False),
-        ("analyzer", None)]
+        ("pad", None), ("apc40", None), ("leap", True), ("bridge", False)]
     assert json.loads((home2 / devicelist.HERE).read_text())["on"] == {"leap": True}
 
 
@@ -448,13 +446,13 @@ def test_a_missing_shared_list_is_made_from_this_macs_copy_and_the_seed(tmp_path
     (home / devicelist.COPY).write_text(devicelist._text([edge], library=str(lib)))
     assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
     made = json.loads((lib / devicelist.FILE).read_text())["devices"]
-    assert made[0] == edge and [e["role"] for e in made] == ["edge", "apc40", "analyzer"]
+    assert made[0] == edge and [e["role"] for e in made] == ["edge", "apc40"]
     # a copy marked held is a launch's defaults, not a list: the whole old seed instead
     home2, lib2, _ = _unseeded(tmp_path, monkeypatch, name="machine2", lib_name="Drive2")
     (home2 / devicelist.COPY).write_text(devicelist._text([edge], held=True))
     assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
     assert [e["role"] for e in json.loads((lib2 / devicelist.FILE).read_text())["devices"]] == [
-        "pad", "apc40", "leap", "bridge", "analyzer"]
+        "pad", "apc40", "leap", "bridge"]
 
 
 def test_a_dry_run_draws_the_clouds_of_the_list_its_seed_would_write(tmp_path, monkeypatch,

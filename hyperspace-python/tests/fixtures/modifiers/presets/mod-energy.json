@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "MOD ENERGY",
  "note": "plan 28 N1's fixture preset: the right hand's energy, smoothed, times band 0, into the acid's mix",
  "values": {
@@ -19,7 +19,11 @@
   "fx.depth": "taper"
  },
  "graph": {"frame": "wired",
- "nodes": [{"kind": "hands"}, {"kind": "camera"}],
+ "nodes": [
+  {"kind": "hands"},
+  {"kind": "camera"},
+  {"kind": "analyzer", "id": "analyzer", "source": "audio", "taps": [[1, 1.0]]}
+ ],
  "wires": [
   {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
@@ -29,5 +33,8 @@
   {"from": "hands.1.layer", "to": "output.all.guide"},
   {"from": "pattern.1", "to": "shape.1.faces"},
   {"from": "hands.1", "to": "hands.1.layer.hands"}
- ]}
+ ]},
+ "layout": {
+  "analyzer:analyzer": [-650, 0]
+ }
 }

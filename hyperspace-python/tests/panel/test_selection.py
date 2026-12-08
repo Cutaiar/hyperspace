@@ -207,7 +207,7 @@ def test_a_page_node_shows_its_section_in_place_of_the_selection(pane, monkeypat
     ui.go_view(p, hist.step(-1))                        # back from the last section: the node before
     d.run(note(4))
     assert ui_pane.showing(p) == "selection" and p.graph_selected == nid
-    # an analyzer's device node is no page node: it shows the selection, its own pane
+    # an analyzer node is no page node: it shows the selection, its own pane
     list_analyzer(p)
     d.run(note(2))
     p.select_graph_node(ANALYZER_NODE)

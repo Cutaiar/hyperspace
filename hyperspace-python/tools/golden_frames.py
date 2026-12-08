@@ -121,11 +121,9 @@ import numpy as np
 
 from hyperspace import envelope, lfo, sequencer, tempo
 from hyperspace import graph as G
-from hyperspace.analyzer import Analyzer, legacy_layout
 from hyperspace.audio import AudioEngine
-from hyperspace.bands import default_params
-from hyperspace.config import DEFAULT_ANALYZER
 from hyperspace.control import Control
+from hyperspace.deck import AnalyzerNodes
 from hyperspace.fx import FxState
 from hyperspace.ghost import GhostState
 from hyperspace.graph import read_graph
@@ -247,11 +245,8 @@ class Rig:
         (`headless.SHARED_FOLDERS`) — for `picture`."""
         self.t = T0
         self.view, self.fx = ViewState(), FxState()
-        # a fresh home's one analyzer, on the legacy layout
+        # the engine a loadable patch's analyzer nodes run on (never stepped: their lanes rest)
         audio = AudioEngine(48_000)
-        lst = audio.add_analyzer(DEFAULT_ANALYZER, "audio")
-        lst.chain = Analyzer(lst.an, default_params(), layout=legacy_layout())
-        audio.analyzers_changed()
         # the channels the `media.*` params write and the loadable patch's
         # bins fill, as app.main makes them (here over the golden stills)
         self.media = MediaState(GoldenMedia())
@@ -291,6 +286,7 @@ class Rig:
         self.router.use_bank(self.envs, self.clock)
         self.router.use_sequencer(self.seq, self.envs, self.clock)
         loaded_patch = self.loaded_patch = LoadedPatch(lib, reg, self.router)
+        loaded_patch.graph.analyzers = AnalyzerNodes(reg, self.router.lanes, audio)
         self.missing = loaded_patch.load(slug)
         self.notes = list(loaded_patch.notes)
         self.seeded = False          # the phases, set on the first frame (`frame`)

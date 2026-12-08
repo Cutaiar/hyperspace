@@ -1,6 +1,6 @@
-"""A whole band on one audio interface: node groups that bring the interface and
-one analyzer per microphone, and a loadable patch that gives each player a part
-of the shape of their own.
+"""A whole band on one audio interface: patches of analyzer nodes, one per
+microphone, and a loadable patch that gives each player a part of the shape of
+their own.
 
 A player is a **voice**: a family of the shape's params nothing else drives (a
 target has one performer). Drums are size and punch, the bass the 4D turns, the guitar the 3D tumble, the vocals the 4D
@@ -8,12 +8,14 @@ cross-section's phases, and the backing track (FL Studio) the copies. Each
 analyzer keeps the default six bands, so a route picks its lane by what the band
 hears: lane 0 sub, 1 bass, 2 low mid, 3 mid, 4 upper mid, 5 air.
 
-The devices are the environment's and the routes the look's, so they are two
-documents: `group_doc` (`patches.DEVICES`, no routes: a group's rows must
-involve its own members) and `look_doc` (a loadable patch whose rows read the
-analyzers' lanes by id). `tools/band_rig.py` writes both into a library. A
-mic moves to another input, or the interface to another name, without
-touching a route: `taps` and `device` are all that name hardware.
+The analyzers and the routes are two documents: `group_doc` (a patch of
+analyzer nodes, `graph.AnalyzerAt`, no routes: a group's rows must involve its
+own members) and `look_doc` (a loadable patch whose rows read the analyzers'
+lanes by id; spawn a group into it). `tools/band_rig.py` writes both into a
+library. Each node listens to an input of this Mac by name (``scarlett``,
+``fl``, ``bh``: `inputs.py`), which each Mac points at its own hardware; a mic
+moves to another input without touching a route: `taps` is all that names a
+channel.
 """
 
 from __future__ import annotations
@@ -25,21 +27,23 @@ from . import patches, schema
 NAME = "Full band"
 LOOK = "full-band"
 FOLDER = "live-band"
-NOTE = ("A band on a Scarlett 18i20 and a backing track on BlackHole 16: an analyzer per "
-        "microphone. Spawn this group once; the look reads the analyzers by id. Input 8 is free.")
-REHEARSE_NOTE = ("The band as FL Studio plays it, one BlackHole 16ch: stereo inserts on channel pairs, "
-                 "bass mono, an analyzer per insert. Same ids as the Scarlett group, so the look "
-                 "reads them unchanged. Run tools/band_rig.py --sheet for FL's routing.")
+NOTE = ("A band on a Scarlett 18i20 (input scarlett) and a backing track on BlackHole 16 "
+        "(input fl): an analyzer per microphone. Spawn this group into the look; it reads the "
+        "analyzers by id. Input 8 is free.")
+REHEARSE_NOTE = ("The band as FL Studio plays it, one BlackHole 16ch (input bh): stereo inserts on "
+                 "channel pairs, bass mono, an analyzer per insert. Same ids as the Scarlett "
+                 "group, so the look reads them unchanged. Run tools/band_rig.py --sheet for FL's "
+                 "routing.")
 LOOK_NOTE = ("Each player drives a part of the shape of their own. Drums: kick is size, snare "
              "spins it and flashes the faces, the room tilts it. Bass: the three W turns. "
              "Guitar: the 3D tumble and its sway. Vocals: the 4D phases. FL Studio: the copies. "
-             "Spawn the Full band group first, or its sections.")
+             "Spawn the Full band group into it, or its sections.")
 
 
 @dataclass(frozen=True)
 class Mic:
-    """One analyzer: its id, what it is called, the role of the interface it
-    listens to and the input (1-based)."""
+    """One analyzer: its id, what it is called, the input of this Mac it
+    listens to and the channel (1-based)."""
 
     ident: str
     name: str
@@ -47,6 +51,7 @@ class Mic:
     channel: int
 
 
+# the device each input opens on the band's Mac (`tools/band_soundcheck.py` opens it)
 FACES = {"scarlett": "Scarlett 18i20", "fl": "BlackHole 16ch"}
 
 # the software rehearsal: FL Studio's mixer inserts on one BlackHole 16ch, a
@@ -120,38 +125,41 @@ def taps_of(channels: tuple[int, ...]) -> list[list[float]]:
     return [[c, 1.0 / len(channels)] for c in channels]
 
 
-def devices_of(mics: tuple[Mic, ...], device: str | None = None,
-               moved: dict[str, int] | None = None, rehearse: bool = False) -> list[dict]:
-    """The device members for `mics`: each interface they listen to once, then
-    the analyzers in order. `device` is the interface's name as the system
-    lists it (a substring of it will do; the Scarlett's, or BlackHole's when
-    `rehearse`), `moved` an analyzer id to the input it listens to instead
-    (the Scarlett only). `rehearse` puts every analyzer on one BlackHole by
-    `REHEARSAL`."""
+def nodes_of(mics: tuple[Mic, ...], moved: dict[str, int] | None = None,
+             rehearse: bool = False) -> list[dict]:
+    """The analyzer nodes for `mics`, in order: each on its input by name.
+    `moved` is an analyzer id to the channel it listens to instead (the
+    Scarlett only); `rehearse` puts every analyzer on the one input
+    `REHEARSE_ROLE` by `REHEARSAL`."""
     if rehearse:
-        out = [{"role": REHEARSE_ROLE, "kind": "audio-in", "device": device or FACES["fl"],
-                "channels": 0, "rate": 0}]
-        return out + [{"role": m.ident, "kind": "analyzer", "source": REHEARSE_ROLE,
-                       "taps": taps_of(REHEARSAL[m.ident]), "name": m.name} for m in mics]
+        return [{"kind": "analyzer", "id": m.ident, "source": REHEARSE_ROLE,
+                 "taps": taps_of(REHEARSAL[m.ident]), "name": m.name} for m in mics]
     moved = moved or {}
-    names = {**FACES, "scarlett": device or FACES["scarlett"]}
-    out = [{"role": role, "kind": "audio-in", "device": names[role], "channels": 0, "rate": 0}
-           for role in dict.fromkeys(m.source for m in mics)]
-    out += [{"role": m.ident, "kind": "analyzer", "source": m.source,
+    return [{"kind": "analyzer", "id": m.ident, "source": m.source,
              "taps": [[moved.get(m.ident, m.channel), 1.0]], "name": m.name} for m in mics]
-    return out
 
 
-def group_doc(section: str | None = None, device: str | None = None,
-              moved: dict[str, int] | None = None, rehearse: bool = False) -> dict:
+def inputs_of(mics: tuple[Mic, ...] = MICS, rehearse: bool = False) -> list[str]:
+    """The inputs `mics`' nodes listen to, each once, in order."""
+    return [REHEARSE_ROLE] if rehearse else list(dict.fromkeys(m.source for m in mics))
+
+
+# the canvas step between two nodes of a group (`graphview.COL_W`'s row of nodes, restated)
+NODE_STEP = 300
+
+
+def group_doc(section: str | None = None, moved: dict[str, int] | None = None,
+              rehearse: bool = False) -> dict:
     """A group's patch document: the whole band's, or one `section`'s (a key of
     `SECTIONS`); with `rehearse`, named apart and listening to one BlackHole."""
     mics = MICS if section is None else SECTIONS[section]
     name = (NAME if section is None else f"Band: {section}") + (REHEARSE_TAIL if rehearse else "")
     note = (REHEARSE_NOTE if rehearse else NOTE) if section is None else f"{section}: " + ", ".join(m.name for m in mics) + "."
-    return {"schema": patches.SCHEMA, "name": name, "note": note, "nodes": [], "wires": [],
+    nodes = nodes_of(mics, moved, rehearse)
+    return {"schema": patches.SCHEMA, "name": name, "note": note, "nodes": nodes, "wires": [],
             "values": {}, "modifiers": [], "routes": [], "desk": [], "macros": {}, "lfos": [],
-            "envs": [], "ports": [], "layout": {}, patches.DEVICES: devices_of(mics, device, moved, rehearse)}
+            "envs": [], "ports": [],
+            "layout": {f"analyzer:{e['id']}": [0, k * NODE_STEP] for k, e in enumerate(nodes)}}
 
 
 def routes_of(mics: tuple[Mic, ...] = MICS) -> list[dict]:

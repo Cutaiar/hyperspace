@@ -58,7 +58,7 @@ def test_a_saved_patch_loads_back_as_the_same_look_and_clean(loaded):
     assert path == rig.home / "loadable" / "round-trip.json"
     doc = json.loads(path.read_text())
     # every save is the newest schema
-    assert doc["schema"] == "hyperspace.loadable/26" and doc["name"] == "Round Trip"
+    assert doc["schema"] == "hyperspace.loadable/27" and doc["name"] == "Round Trip"
     assert doc["desk"] == desk and doc["macros"] == macros and doc["note"] == "a note"
     assert "modules" not in doc                     # the labels are retired
     # every performance base, the media family's too, and no retired id
@@ -205,7 +205,7 @@ def test_a_patch_carries_its_dial_readings_resize_values_and_node_mode(tmp_path)
     assert r.loaded_patch.load("CROP") == []
     assert r.reg["resize.2.crop_x"].value == 0.3
     saved = r.loaded_patch.save_as("CROP").read_text()
-    assert json.loads(saved)["schema"] == "hyperspace.loadable/26"
+    assert json.loads(saved)["schema"] == "hyperspace.loadable/27"
     assert json.loads(saved)["values"]["resize.2.crop_x"] == 0.3
     (b / "loadable").mkdir(parents=True)
     (b / "loadable" / "crop.json").write_text(saved)
@@ -275,14 +275,14 @@ def test_desk_fader_rows_land_lit_and_drive_their_params_after_pickup(rig):
     push(rig, cc(FADER, _at(rig, "shape.1.points_alpha")), cc(FADER, band))
     shift(rig)
     push(rig, cc(FADER, band + 2 if band < 120 else band - 2))
-    assert reg["band.analyzer.0.post"].norm == pytest.approx(
+    assert reg["band.ctl.0.post"].norm == pytest.approx(
         (band + 2 if band < 120 else band - 2) / 127, abs=0.02)
 
 def test_a_save_writes_no_row_on_a_meta_param(tmp_path):
     r = boot_loadable(tmp_path)
     table = r.router.table
-    table.bindings.append(Binding("hand:left.y", "band.analyzer.gain", "push", 0.375))
+    table.bindings.append(Binding("hand:left.y", "desk.slew", "push", 0.375))
     table.bindings.append(Binding("cc:3:16", "tempo.bpm", "abs", layer="preset"))
     doc = r.loaded_patch.document("LEFT")
-    assert not [x for x in doc["routes"] if x["target"] == "band.analyzer.gain"]
+    assert not [x for x in doc["routes"] if x["target"] == "desk.slew"]
     assert not [x for x in doc["desk"] if x["target"] == "tempo.bpm"]

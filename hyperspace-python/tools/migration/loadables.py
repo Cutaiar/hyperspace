@@ -1,5 +1,5 @@
 """A whole loadable patch, of any schema the ladder knows, as its
-``hyperspace.loadable/26``.
+``hyperspace.loadable/27``.
 
 `migrate` runs, in order, what the app's load ran on an old file before it
 read only the current schema:
@@ -26,13 +26,14 @@ read only the current schema:
    then the old analyzer's bare ids as the `analyzer` device's (`analyzerids.document`),
    each effect's first picture as its slot 1 (`slotids.document`),
    each placed node's pose by its pose params and each spin by its
-   quaternions (`poseids.document`), and a saved dive's place along z and
-   its turn in its shape's pose params (`diveids.document`);
+   quaternions (`poseids.document`), a saved dive's place along z and
+   its turn in its shape's pose params (`diveids.document`), and every
+   analyzer it reads a node of its own (`analyzernodes.loadable`);
 7. a route's `scale` settled (`route_scales`, said);
 8. the one bitmap file's ids (`bitmap_ids`, said), its alpha then named as
    the faces pattern's (`patternids.loadable`).
 
-A file already at ``/26`` comes back as it is, but for the steps keyed on
+A file already at ``/27`` comes back as it is, but for the steps keyed on
 its content: the retired Hue cycle, look-back and dream (`retired_words`),
 the route scales and the bitmap ids. The result is the document
 the app then loads (`hyperspace.headless.resave`); the app's own save of it
@@ -53,11 +54,11 @@ from hyperspace.params import (
     DEPTH_TAPER,
     DEPTH_UNIT,
     UNITS_KEY,
-    is_shared_meta_id,
+    is_scale_id,
 )
 from hyperspace.routing import Binding, macros_of
 
-from . import graphmigrate, patternids, poseids, retired, slotids
+from . import analyzernodes, graphmigrate, patternids, poseids, retired, slotids
 from .bindings import migrate_scales
 from .lookback import FRAME_IDS, fade_depth, migrate_row, migrate_values
 from .palettecompat import palette_slice
@@ -99,7 +100,7 @@ class Show:
 
 @dataclass
 class Migrated:
-    """A migrated loadable patch: the document at ``/26``, the notes the
+    """A migrated loadable patch: the document at ``/27``, the notes the
     migration said, the line saying it was migrated ("" for a file already
     current), and the look ids the show handed on (a leftover the graph does
     not declare is the show's, not the patch's)."""
@@ -265,7 +266,7 @@ def route_scales(doc: dict) -> tuple[dict, list[str]]:
     route needs it."""
     rows = doc.get("routes") or []
     if not any(isinstance(r, dict) and r.get("scale") is not None
-               and not is_shared_meta_id(r["scale"]) for r in rows):
+               and not is_scale_id(r["scale"]) for r in rows):
         return doc, []
     routes = [Binding.from_json(r) for r in rows]
     macros = macros_of(doc.get("macros"))
@@ -277,19 +278,22 @@ def route_scales(doc: dict) -> tuple[dict, list[str]]:
 
 
 def is_current(doc: Any) -> bool:
-    """Whether `doc` is already a ``hyperspace.loadable/26``."""
+    """Whether `doc` is already a ``hyperspace.loadable/27``."""
     return isinstance(doc, dict) and doc.get("schema") == schema.SAVE_SCHEMA
 
 
 def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict | None = None,
-            show: Show | None = None, clouds: tuple[str, ...] = ()) -> Migrated:
+            show: Show | None = None, clouds: tuple[str, ...] = (),
+            analyzers: analyzernodes.Rig | None = None) -> Migrated:
     """`doc` (a loadable patch of any schema the ladder knows) as its
-    ``/26``, a copy. `specs`: each effect file's `(@order, @mix)`
+    ``/27``, a copy. `specs`: each effect file's `(@order, @mix)`
     (`graphmigrate.specs_of`; the shader folder's when None); `files`: the
     effect specs the depths are measured against (`retaper.fx_files`; the retired
     files' are added, `retired.with_retired`); `show`:
     what the old show held (`Show`); `clouds`: the environment's cloud devices'
-    roles, what a file from before `/13` draws a point cloud for. A file
+    roles, what a file from before `/13` draws a point cloud for; `analyzers`:
+    what the device list and the install held of each analyzer, what a file
+    from before `/27` makes its analyzer nodes of (`analyzernodes.rig_of`). A file
     already current is returned untouched, with no note — unless it still
     names the retired Hue cycle, look-back or dream, whose parts are made
     as for an older file (`retired_words`), a route still has a scale to
@@ -332,7 +336,8 @@ def migrate(doc: dict, *, specs: graphmigrate.Specs | None = None, files: dict |
         out[LAYOUT_KEY] = graphmigrate.renamed_layout(layout)
     show = show or Show()
     fwd = graphmigrate.forward(out, specs, eye=show.eye or None, camera_at=show.camera_at,
-                               look=show.look or None, cuts=show.cuts, clouds=tuple(clouds))
+                               look=show.look or None, cuts=show.cuts, clouds=tuple(clouds),
+                               analyzers=analyzers)
     out = dict(fwd.doc)
     notes += [*fwd.notes, *fwd.migrate_notes]
     out, more = route_scales(out)
