@@ -1781,6 +1781,16 @@ class AudioInDevice(Base):
         from .audio import channel_names
         return channel_names(self.role, self.channels)
 
+    @staticmethod
+    def inputs() -> list[str]:
+        """The names of this Mac's input devices, as PortAudio lists them now (a query of
+        the audio host: call it on a click, not every frame). Empty when it can't say."""
+        from . import audio
+        try:
+            return [str(d["name"]) for d in audio.input_devices()]
+        except Exception:  # noqa: BLE001 — no audio host is an empty list, not a crash
+            return []
+
     def open(self) -> None:
         from .audio import INTERNAL_SOURCES
         if not self.device:

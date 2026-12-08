@@ -45,6 +45,13 @@ says, the launch stays on its copy: an adopt waits there for a good launch.
 what a Mac that has never said goes by. `<home>/devices.here.json` holds what this Mac
 said: seeded once from its config.toml, and set from the player board.
 
+**So is an interface's hardware.** An `audio-in` entry names one `device`, but each Mac has
+its own (BlackHole on one, a Volt on the other), while its role and its analyzers are
+shared so a patch reads the same lanes on both. `devices.here.json`'s ``device`` table
+(role → a device name, or part of one) says which this Mac opens; `checked` lays it over
+the shared entry, and the shared file is never written for it (`set_device_here`, from the
+interface's pane). A role with no word here opens what the list names.
+
 **The library not there.** The Drive may be unmounted at launch: the show still starts, on
 `<home>/devices.last.json`, the list as this Mac last saw it, else this Mac's seed. `said`
 says so on the board and a note on the SYSTEM page. Nothing is created in a folder that
@@ -106,6 +113,7 @@ COPY = "devices.last.json"      # in the home, beside players.json
 HERE = "devices.here.json"      # …and what's on, on this Mac
 SCHEMA = "devices/1"
 HERE_SCHEMA = "devices.here/1"
+AUDIO_IN = "audio-in"           # the kind whose `device` each Mac may name for itself
 EDIT_FIGHTS = 2                 # times an edit is put back over a file that differs, after it was written
 HOLD_S = 600.0                  # how long a written adopt or edit is put back if a file lacks it
 EDITABLE = ("name", "taps", "source", "device", "channels")     # the fields `update` sets
@@ -386,6 +394,7 @@ class DeviceList:
         self.waiting: dict[str, _Waiting] = {}
         self.edits: dict[str, _Edit] = {}       # role -> an update or remove, held like `waiting`
         self.here: dict[str, bool] = {}
+        self.here_device: dict[str, str] = {}   # role -> this Mac's hardware for that interface
         self.renames: list[tuple[str, str]] = []     # roles a rename moved: the holders follow
         self._said = ""
         self._unread = False
@@ -433,9 +442,17 @@ class DeviceList:
         """(entries, problems, notes): `config.listed_devices` over the list, and on or off
         as this Mac says. Whatever the list holds, it doesn't raise."""
         try:
-            return config.listed_devices(self.raw, self.base, self.here)
+            return config.listed_devices(self._as_here(self.raw), self.base, self.here)
         except Exception as e:  # noqa: BLE001 — a shared file never stops the show
             return [], [f"devices: {FILE} would not check: {type(e).__name__}: {e}"[:200]], []
+
+    def _as_here(self, raw: list[dict]) -> list[dict]:
+        """`raw` with each interface this Mac names its own hardware for opening that."""
+        if not self.here_device:
+            return raw
+        return [{**e, "device": self.here_device[str(e.get("role", ""))]}
+                if e.get("kind") == AUDIO_IN and str(e.get("role", "")) in self.here_device else e
+                for e in raw]
 
     @property
     def said(self) -> str:
@@ -472,10 +489,14 @@ class DeviceList:
         return [e for e in raw if isinstance(e, dict)], kept
 
     def _read_here(self) -> dict[str, bool] | None:
-        """What this Mac has said of on and off; None: it has never been read from config.toml."""
+        """What this Mac has said of on and off; None: it has never been read from config.toml.
+        Its interfaces' hardware lands in `here_device`."""
         doc = self._read_local(self.here_path)
         if doc is None or doc.get("schema") != HERE_SCHEMA or not isinstance(doc.get("on"), dict):
             return None
+        dev = doc.get("device")
+        self.here_device = ({str(r): v.strip() for r, v in dev.items() if isinstance(v, str) and v.strip()}
+                            if isinstance(dev, dict) else {})
         return {str(r): v for r, v in doc["on"].items() if isinstance(v, bool)}
 
     def _open(self, seed: list[dict], listed: bool, said_here: dict[str, bool], hold: bool) -> None:
@@ -586,8 +607,11 @@ class DeviceList:
             self.waiting.pop(old, None)
             self.waiting[new] = _Waiting(made)
             self.renames.append((old, new))
-            if old in self.here:            # what this Mac said was of this controller
-                self.here[new] = self.here.pop(old)
+            if old in self.here or old in self.here_device:     # what this Mac said of it
+                if old in self.here:
+                    self.here[new] = self.here.pop(old)
+                if old in self.here_device:
+                    self.here_device[new] = self.here_device.pop(old)
                 self._save_here()
             self._note(f"devices: the other Mac named another controller {old}: this one is {new}")
         self._held_list = False
@@ -648,7 +672,10 @@ class DeviceList:
     def _save_here(self) -> None:
         # (not on a launch that didn't read config.toml: the file is the mark of that read)
         if self.here_path is not None and not self._hold:
-            text = json.dumps({"schema": HERE_SCHEMA, "on": self.here}, indent=2) + "\n"
+            doc: dict = {"schema": HERE_SCHEMA, "on": self.here}
+            if self.here_device:
+                doc["device"] = self.here_device
+            text = json.dumps(doc, indent=2) + "\n"
             self._here_text = text
             self._local.give(lambda path=self.here_path, text=text: self._put_local(path, text))
 
@@ -813,8 +840,9 @@ class DeviceList:
         for role in gone:
             self.waiting.pop(role, None)
             self.edits[role] = _Edit(None)
-            if role in self.here:           # (what this Mac said was of that controller)
-                del self.here[role]
+            if role in self.here or role in self.here_device:   # (what this Mac said of it)
+                self.here.pop(role, None)
+                self.here_device.pop(role, None)
                 self._save_here()
         self._edited_now()
         return gone
@@ -844,6 +872,20 @@ class DeviceList:
     def set_here(self, role: str, on: bool) -> None:
         """`role` on or off, on this Mac alone, from now on. The caller applies the list."""
         self.here[role] = bool(on)
+        self._save_here()
+
+    def device_here(self, role: str) -> str | None:
+        """The hardware this Mac opens for interface `role` when it names its own; else None."""
+        return self.here_device.get(role)
+
+    def set_device_here(self, role: str, device: str | None) -> None:
+        """Interface `role` opens `device` (a name, or part of one) on this Mac alone, from
+        now on; None or blank: what the shared list names. The caller applies the list."""
+        name = (device or "").strip()
+        if name:
+            self.here_device[role] = name
+        else:
+            self.here_device.pop(role, None)
         self._save_here()
 
     def take_renames(self) -> list[tuple[str, str]]:

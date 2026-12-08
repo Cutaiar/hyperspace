@@ -17,7 +17,9 @@ interface (``audio``, ``mic``) has it on its own pane (`ui_analyzers.body`). A r
 scrolled out of the pane is a gap of its last height, so a long list costs what it shows. Control ids (the text after ``##``): ``interface.<role>.name``,
 ``interface.<role>.ch.<n>``, ``interface.<role>.preset``,
 ``interface.<role>.remove``, and on the interface's own role
-``interface.<role>.add`` and ``interface.<role>.newpreset``.
+``interface.<role>.add``, ``interface.<role>.newpreset`` and ``interface.<role>.here``
+(which hardware it opens on this Mac: `DeviceList.set_device_here`, never the shared
+list).
 """
 
 from __future__ import annotations
@@ -46,6 +48,12 @@ NOT_RUNNING = "{role} is not running"
 PRESET_TIP = "Its band patch: opens on this analyzer. Which patch it is on is kept for this run."
 NEW_PRESET_TIP = "The band patch a new analyzer opens on; none leaves the default bands."
 SHARED = "shares channels with {others}"
+HERE_SHARED = "on this Mac: {d} (as listed)"
+HERE_MINE = "on this Mac: {d}"
+AS_LISTED = "as listed: {d}"
+HERE_TIP = ("Which hardware this interface opens on this Mac only. Its analyzers and their "
+            "names stay shared, so a patch reads the same lanes on both Macs; the other Mac "
+            "keeps its own pick.")
 
 
 def state(panel) -> dict:
@@ -89,6 +97,48 @@ def _said(panel, words: str) -> str:
 
 def _entry(panel, role: str) -> dict | None:
     return next((e for e in entries_of(panel) if e.get("role") == role), None)
+
+
+def shared_device(panel, role: str) -> str:
+    """The hardware the shared list names for interface `role` (what a Mac with no word of
+    its own opens); "" when the list holds no such role."""
+    store = store_of(panel)
+    entry = next((e for e in getattr(store, "raw", None) or () if e.get("role") == role), None)
+    return str((entry or {}).get("device") or "")
+
+
+def set_here_device(panel, role: str, device: str | None) -> None:
+    """Interface `role` opens `device` on this Mac only (`DeviceList.set_device_here`); None,
+    or the shared list's own, goes back to what the list names. The registry relisted."""
+    store = store_of(panel)
+    if store is None or not hasattr(store, "set_device_here"):
+        _said(panel, NO_LIST)
+        return
+    store.set_device_here(role, None if device in (None, shared_device(panel, role)) else device)
+    _relist(panel)
+    _said(panel, "")
+
+
+def _here_row(panel, device) -> None:
+    """Which hardware this interface opens on this Mac: the shared list's, or one of this
+    Mac's inputs. The inputs are asked for only while the combo is open."""
+    store = store_of(panel)
+    if store is None or not hasattr(store, "device_here"):
+        return
+    role = device.role
+    shared = shared_device(panel, role)
+    mine = store.device_here(role)
+    imgui.set_next_item_width(-1)
+    if imgui.begin_combo(f"##interface.{role}.here", HERE_MINE.format(d=mine) if mine
+                         else HERE_SHARED.format(d=shared or "nothing")):
+        if imgui.selectable(AS_LISTED.format(d=shared or "nothing"), mine is None)[0]:
+            set_here_device(panel, role, None)
+        for name in type(device).inputs() if hasattr(type(device), "inputs") else ():
+            if imgui.selectable(f"{name}##interface.{role}.here.{name}", mine == name)[0]:
+                set_here_device(panel, role, name)
+        imgui.end_combo()
+    if imgui.is_item_hovered():
+        ui.tooltip(HERE_TIP)
 
 
 def rename(panel, role: str, name: str) -> str | None:
@@ -349,6 +399,7 @@ def body(panel, device) -> None:
         imgui.push_text_wrap_pos(0.0)
         imgui.text_disabled(last)
         imgui.pop_text_wrap_pos()
+    _here_row(panel, device)
     _channels_line(device, n)
     imgui.separator()
     rows = interface_map.rows(entries_of(panel), device.role)
