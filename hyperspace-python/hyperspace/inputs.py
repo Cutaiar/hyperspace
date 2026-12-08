@@ -38,6 +38,7 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from . import audio, tapers
 from .sharedfile import Worker
@@ -72,7 +73,7 @@ class Input:
         self.name = name
         self.device = device
         self.gain = float(gain)
-        self.stream = None
+        self.stream: Any = None    # an `audio.sd.InputStream` while open
         self.bus: audio.Bus | None = None
         self.info: dict | None = None
         self.why = ""
@@ -351,7 +352,7 @@ class Inputs:
         with self._lock:
             self._queued = False
             text = self._text
-        if text == self._written:
+        if text == self._written or self.path is None:
             return
         try:
             _put(self.path, text)
