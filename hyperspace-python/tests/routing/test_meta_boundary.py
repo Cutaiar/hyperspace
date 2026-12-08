@@ -26,7 +26,7 @@ PER_DECK = ["preset.next", "preset.select", "preset.save.0", "preset.save.7", "p
             "preset.home", "preset.load.0", "preset.prev", "preset.list.next",
             "preset.list.prev", "deck.chase", "totem.on", "totem.reset", "poi.on",
             "poi.length", "poi.reset"]
-SHARED = ["band.analyzer.gain", "edit.undo", "edit.redo", "app.restart", "seq.page", "seq.select"]
+SHARED = ["tempo.bpm", "edit.undo", "edit.redo", "app.restart", "seq.page", "seq.select"]
 LIBRARY_VERBS = ["preset.select", "preset.next", "preset.prev", "preset.home", "preset.load.0",
                  "preset.list.next", "preset.list.prev"]
 SAVE_VERBS = ["preset.save.0", "preset.save.7", "preset.save_new"]
@@ -140,13 +140,13 @@ def test_macro_subscribers_on_a_meta_param_are_dropped_with_a_note(tmp_path):
     assert any("macro.1's base subscriber tempo.bpm" in n and "never a patch's" in n for n in notes)
     assert any("macro.1's base subscriber band.sel.trim" in n for n in notes)
     # set_macros on its own: the same rule, by group prefix with no registry
-    got = Bindings().set_macros({"macro.2": {"subs": [{"base": "band.analyzer.gain"},
+    got = Bindings().set_macros({"macro.2": {"subs": [{"base": "tempo.bpm"},
                                                        {"base": "shape.1.lines_alpha"}]}})
-    assert len(got) == 1 and "band.analyzer.gain" in got[0]
+    assert len(got) == 1 and "tempo.bpm" in got[0]
     t = Bindings()
     notes = t.set_macros({"macro.1": {"subs": [
-        {"base": "band.analyzer.gain"},
-        {"depth": {"source": "hand:1", "target": "band.analyzer.gain"}},
+        {"base": "tempo.bpm"},
+        {"depth": {"source": "hand:1", "target": "tempo.bpm"}},
         {"depth": {"source": "hand:1", "target": "shape.1.bright"}}]}})
     assert len(notes) == 2 and any("depth subscriber" in n for n in notes)
     assert t.macros["macro.1"].subs == [Sub(depth=("hand:1", "shape.1.bright"))]

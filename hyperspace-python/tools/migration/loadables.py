@@ -53,7 +53,7 @@ from hyperspace.params import (
     DEPTH_TAPER,
     DEPTH_UNIT,
     UNITS_KEY,
-    is_shared_meta_id,
+    is_scale_id,
 )
 from hyperspace.routing import Binding, macros_of
 
@@ -265,7 +265,7 @@ def route_scales(doc: dict) -> tuple[dict, list[str]]:
     route needs it."""
     rows = doc.get("routes") or []
     if not any(isinstance(r, dict) and r.get("scale") is not None
-               and not is_shared_meta_id(r["scale"]) for r in rows):
+               and not is_scale_id(r["scale"]) for r in rows):
         return doc, []
     routes = [Binding.from_json(r) for r in rows]
     macros = macros_of(doc.get("macros"))

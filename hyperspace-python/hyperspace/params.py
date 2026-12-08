@@ -77,7 +77,7 @@ from typing import Any, NamedTuple
 
 from . import fractal, groupwords, patterns, tapers, undo, writes
 from . import ghost as ghosts
-from .analyzer import CURVES, F_HI, F_LO, Q_HI, Q_LO
+from .analyzer import CURVES, F_HI, F_LO, Q_HI, Q_LO, band_strip, stock_values
 from .bands import CEIL, NORMS, SHAPERS
 from .fx import FACE_MAPS, FxState
 from .fx import declare as declare_fx
@@ -191,7 +191,12 @@ F_KEYS = 8
 PATCH_GROUPS = ("view", "rot", "transform", "camera", "instances", "pattern", "fx", "channel",
                       "composite", "switch", "resize", "matte", "cut", "segment", "key", "delay",
                       "ghost",
-                      "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod")
+                      "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "bands",
+                      "mod")
+# an analyzer node's params (`declare_analyzer_node`: ``band.<id>.*``), the patch's: its
+# layout, drive, dynamics, trim and each band's strip. The environment's analyzer
+# devices' params of the same spelling are group `analyzer`, the meta controller's
+ANALYZER_NODE_GROUP = "bands"
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
 SHARED_META_GROUPS = ("tempo", "hands", "band", "audio", "output",
@@ -857,6 +862,14 @@ def is_analyzer_id(pid: str) -> bool:
             and not ident.isdecimal() and ident not in CTL_WORDS)
 
 
+def analyzer_id_of(pid: object) -> str | None:
+    """The analyzer whose own param `pid` is (``band.bass.0.atk`` → ``bass``),
+    or None for any other id (`is_analyzer_id`)."""
+    if not isinstance(pid, str) or not is_analyzer_id(pid):
+        return None
+    return pid.split(".", 2)[1]
+
+
 def is_ctl_id(pid: str) -> bool:
     """Is `pid` one of the desk's controls of the analyzer it controls —
     ``band.select``, ``band.sel.fn``, ``band.ctl.2.post``, ``band.preset`` —
@@ -886,6 +899,13 @@ def is_shared_meta_id(pid: str | None) -> bool:
     deck shares? By its group prefix, so a param this registry lacks (a band a layout has
     not built yet) is still classed."""
     return bool(pid) and part_of_id(pid) == "shared_meta"
+
+
+def is_scale_id(pid: str | None) -> bool:
+    """May a route's `scale` name `pid`: a shared meta param, or an
+    analyzer's own (its drive, ``band.<id>.gain``: an analyzer node's inside
+    the deck that holds one, an analyzer device's elsewhere)."""
+    return is_shared_meta_id(pid) or (isinstance(pid, str) and is_analyzer_id(pid))
 
 
 def is_meta_id(pid: str | None) -> bool:
@@ -923,6 +943,11 @@ def part_of_id(pid: str, group: str | None = None) -> str | None:
     show it) are the patch's whatever their node."""
     if pid in SHARED_META_IDS:
         return "shared_meta"
+    # an analyzer's own settings, ``band.<id>.*``, are a patch's by their spelling
+    # (an analyzer node's); an analyzer device's, of the same spelling, are classed
+    # by their group (`analyzer`) where the registry holds them. DEBT: analyzer-ids-two-parts
+    if group is None and is_analyzer_id(pid):
+        return "patch"
     if group is None and (is_node_param(pid)
                           or (node_owner(pid) or "").partition(".")[0] == SHAPE_KIND):
         return "patch"
@@ -1034,7 +1059,24 @@ class Registry:
         meta_reg = self.meta_reg
         if meta_reg is not None and meta_reg is not self and part_of(p) == "shared_meta":
             return meta_reg.add(p)            # (its one duplicate check, every deck)
+        held = self._p.get(p.id)
+        if (held is not None and part_of(p) == "patch" and meta_reg is not None
+                and meta_reg is not self and meta_reg._p.get(p.id) is held):
+            return self._shadow(p)
         return self._put(p)
+
+    def _shadow(self, p: Param) -> Param:
+        """`p`, this deck's own, over the shared meta param of its id: an
+        analyzer node ``bass``'s ``band.bass.gain`` over the analyzer device
+        ``bass``'s. Inside this deck the id is `p`'s (its rows, its undo,
+        its save); the meta registry and every other deck keep the shared
+        one, which reads through again when `p` is removed (`remove`)."""
+        self.__dict__.setdefault("_shadowed", set()).add(p.id)
+        self._p[p.id] = p
+        self.serial += 1
+        if self.chasing:
+            p._chase = chase_reaches(p)
+        return p
 
     def __getitem__(self, pid: str) -> Param:
         return self._p[pid]
@@ -1089,6 +1131,12 @@ class Registry:
         if p is not None and p.modulated:
             p._held = False
             p.apply()            # hand the object its base back
+        shadowed = self.__dict__.get("_shadowed")
+        if p is not None and shadowed is not None and pid in shadowed:
+            shadowed.discard(pid)
+            q = meta_reg.get(pid) if meta_reg is not None and meta_reg is not self else None
+            if q is not None:
+                self._p[pid] = q          # the shared one this deck's own shadowed
         return p
 
     def remove_prefix(self, prefix: str) -> list[Param]:
@@ -1462,11 +1510,15 @@ class MetaRegistry(Registry):
             raise ValueError(f"{p.id} closes over one deck: each deck's own, never shared")
         decks = self.decks
         for d in decks:
-            if p.id in d._p:
+            held = d._p.get(p.id)
+            if held is not None and part_of(held) != "patch":
                 raise ValueError(f"duplicate param id {p.id}")
         self._put(p)
         for d in decks:
-            d._put(p)
+            if p.id in d._p:          # the deck's own of this id shadows it there (`_shadow`)
+                d.__dict__.setdefault("_shadowed", set()).add(p.id)
+            else:
+                d._put(p)
         return p
 
     def remove(self, pid: str) -> Param | None:
@@ -2600,6 +2652,155 @@ def build_registry(view, control, audio, bank=None, fx=None,
     return build_patch(view, bank, fx=fx, media=media, meta_reg=meta_reg)
 
 
+def _fmt_hz(v: float) -> str:
+    return f"{v:.0f} Hz" if v < 1000 else f"{v / 1000:.2f} kHz"
+
+
+def _band_params(r: Registry, prefix: str, idx: Callable[[], int],
+                 label_of: Callable[[str], str], chain, g: str, set_shaper,
+                 alias: bool = False) -> None:
+    """One band's strip under `prefix` on `r`: where it listens (centre, Q
+    and curve retune the analyzer in place: weights recomputed, trackers keep
+    running), its transfer, its normalise and its knobs (`tapers.KNOBS`).
+    `chain` and `idx` are read at each get and set, so an alias follows
+    the analyzer and band it stands for."""
+    shaper_tags = [s.tag for s in SHAPERS]
+    curve_tags = [c.tag for c in CURVES]
+    r.continuous(f"{prefix}.f", label_of("Centre"),
+                 lambda: chain().spec[idx()].f,
+                 lambda v: chain().set_band(idx(), f=v),
+                 lo=F_LO, hi=F_HI, log=True, fmt=_fmt_hz, group=g, alias=alias,
+                 tip="log, 20 Hz to 20 kHz. The band's centre frequency; the edges "
+                     "follow from it and Q.")
+    r.continuous(f"{prefix}.q", label_of("Q"),
+                 lambda: chain().spec[idx()].q,
+                 lambda v: chain().set_band(idx(), q=v),
+                 lo=Q_LO, hi=Q_HI, log=True, fmt=lambda v: f"Q {v:.2f}", group=g,
+                 alias=alias,
+                 tip="log, 0.1 to 20. Centre over bandwidth: 1 is an octave-ish "
+                     "band, 0.1 spans most of the spectrum, 20 is a sliver.")
+    r.enum(f"{prefix}.curve", label_of("Curve"),
+           lambda: chain().spec[idx()].curve,
+           lambda c: chain().set_band(idx(), curve=c), curve_tags, group=g, alias=alias,
+           tip="How the FFT bins between the edges are weighted: rect is every "
+               "bin equally (the reference), the others taper toward the edges.")
+    r.enum(f"{prefix}.fn", label_of("Transfer"),
+           lambda: chain().params[idx()].fn,
+           lambda fn: set_shaper(idx(), fn), shaper_tags, group=g, alias=alias)
+    r.enum(f"{prefix}.norm", label_of("Normalise"),
+           lambda: chain().params[idx()].norm,
+           lambda v: setattr(chain().params[idx()], "norm", int(v)), NORMS,
+           group=g, alias=alias, modulatable=False,
+           tip="auto: the reference's adaptive window — it undoes a limiter, and "
+               "cancels most of a trim (a 6–12 dB cut can even drive harder). "
+               "manual: no window; the trim is a plain gain and the band follows "
+               "its level, 1.0 at nominal.")
+    for knob in tapers.KNOBS:
+        r.continuous(
+            f"{prefix}.{knob.key}", label_of(knob.label),
+            (lambda k=knob.key: getattr(chain().params[idx()], k)),
+            (lambda v, k=knob.key: setattr(chain().params[idx()], k, v)),
+            taper=knob.t, fmt=knob.fmt, tip=knob.tip, group=g, alias=alias,
+            widget="knob",
+        )
+
+
+def _master_params(r: Registry, pre: str, label: str, chain, g: str,
+                   alias: bool = False, modulatable: bool = False) -> None:
+    """An analyzer's three master knobs under `pre` on `r`: drive, dynamics
+    and trim. `modulatable`: an analyzer node's are route targets as every
+    patch param is; an analyzer device's are the meta controller's, and an
+    alias is none."""
+    r.continuous(f"{pre}.gain", f"{label} drive",
+                 lambda: chain().gain, lambda v: setattr(chain(), "gain", v),
+                 taper=tapers.T_DRIVE, fmt=tapers.fmt_gain, group=g, modulatable=modulatable,
+                 alias=alias, widget="knob",
+                 tip="Gain on every band's fader of this analyzer, after the transfer stage.")
+    r.continuous(f"{pre}.dyn", f"{label} dynamics",
+                 lambda: chain().dyn, lambda v: setattr(chain(), "dyn", v),
+                 taper=tapers.T_DYN, fmt=tapers.fmt_gain, group=g, modulatable=modulatable,
+                 alias=alias, widget="knob",
+                 tip="How much of the range a limiter took is put back. At 0 the analyzer "
+                     "is a plain level follower; up to 1× it blends toward the moving "
+                     "window and grows the expansion; past 1× only the expansion keeps "
+                     "growing.")
+    r.continuous(f"{pre}.trim", f"{label} trim",
+                 lambda: chain().trim, lambda v: setattr(chain(), "trim", v),
+                 taper=tapers.T_TRIM, fmt=tapers.fmt_db, group=g, modulatable=modulatable,
+                 alias=alias, widget="knob",
+                 tip="One offset added to every band's trim of this analyzer, at the very "
+                     "head — moves a whole song down into the 56 dB working window.")
+
+
+def analyzer_node_ids(r: Registry, ident: str) -> list[str]:
+    """The ids of analyzer node `ident`'s own params `r` holds (``band.<id>.*``,
+    group `ANALYZER_NODE_GROUP`), in registry order; an analyzer device's of
+    the same id are not among them."""
+    pre = f"band.{ident}."
+    return [p.id for p in r if p.id.startswith(pre) and p.group == ANALYZER_NODE_GROUP]
+
+
+def drop_analyzer_node(r: Registry, ident: str) -> list[str]:
+    """Analyzer node `ident`'s params out of `r`; where an analyzer device's
+    of the same id was shadowed by one, the device's reads through again
+    (`Registry.remove`). Returns the ids dropped."""
+    gone = analyzer_node_ids(r, ident)
+    for pid in gone:
+        r.remove(pid)
+    return gone
+
+
+def declare_analyzer_node(r: Registry, lst, relayout: Callable[[], None]) -> list[str]:
+    """Analyzer node `lst`'s params on a deck's registry `r`, as patch params
+    (group `ANALYZER_NODE_GROUP`): ``band.<id>.layout`` (its bands as text,
+    which a load lands first: landing it rebuilds this block), its master
+    knobs ``band.<id>.gain|dyn|trim``, each band's strip
+    ``band.<id>.<i>.*`` and each band's reset ``band.<id>.<i>.reset`` (to its
+    stock strip). The block an analyzer device declares on the meta
+    registry, under the same ids: inside this deck the node's shadow the
+    device's (`Registry.add`), and nowhere else. `lst` is the node's
+    `audio.Listener`, read at each get and set; `relayout` rebuilds this
+    block when a layout landing changes the bands. Any block of `lst.id` the
+    registry held before is dropped first. Returns the ids declared."""
+    g = ANALYZER_NODE_GROUP
+    pre = f"band.{lst.id}"
+    drop_analyzer_node(r, lst.id)
+    ch = lambda: lst.chain
+
+    def set_layout(text: str) -> None:
+        try:
+            layout = json.loads(text)
+            before = ch().layout_version
+            ch().apply_layout(layout)
+        except (ValueError, TypeError, KeyError) as e:
+            warnings.warn(f"{pre}.layout: {e}", stacklevel=2)
+            return
+        if ch().layout_version != before:
+            relayout()
+
+    def set_shaper(i: int, fn: int) -> None:
+        ch().params[i].fn = fn
+        ch().st[i] = {}
+
+    def reset(i: int) -> None:
+        strip = band_strip(stock_values(ch().band_names), ch().n, bands=(i,))
+        for pid, v in strip.items():
+            p = r.get(f"{pre}.{pid.partition('.')[2]}")
+            if p is not None:
+                p.set(v)
+
+    r.text(f"{pre}.layout", f"{lst.label} layout",
+           lambda: json.dumps(ch().layout(), sort_keys=True), set_layout, group=g,
+           tip="The analyzer's bands, where each listens. Saved with the patch.")
+    _master_params(r, pre, lst.label, ch, g, modulatable=True)
+    for i, name in enumerate(ch().band_names):
+        _band_params(r, f"{pre}.{i}", (lambda i=i: i),
+                     lambda lb, b=name: f"{lst.label} {b} {lb.lower()}", ch, g, set_shaper)
+        r.trigger(f"{pre}.{i}.reset", f"{lst.label} {name} reset", lambda i=i: reset(i),
+                  group=g, tip="Puts this band's whole strip back to its stock strip.")
+    return analyzer_node_ids(r, lst.id)
+
+
 def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
     """Declare the meta controller's params once: each analyzer device's
     (``band.<id>.*``, rebuilt when the set of analyzers or one's layout
@@ -2618,72 +2819,12 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
     declared."""
     r = MetaRegistry()
     control.reg = r
-    shaper_tags = [s.tag for s in SHAPERS]
-    curve_tags = [c.tag for c in CURVES]
-    fmt_hz = lambda v: f"{v:.0f} Hz" if v < 1000 else f"{v / 1000:.2f} kHz"
 
-    def band_params(prefix: str, idx: Callable[[], int], label_of: Callable[[str], str],
-                    chain, g: str, set_shaper, alias: bool = False):
-        # where the band listens: centre, Q and curve retune the analyzer in
-        # place (weights recomputed, trackers keep running)
-        r.continuous(f"{prefix}.f", label_of("Centre"),
-                     lambda: chain().spec[idx()].f,
-                     lambda v: chain().set_band(idx(), f=v),
-                     lo=F_LO, hi=F_HI, log=True, fmt=fmt_hz, group=g, alias=alias,
-                     tip="log, 20 Hz to 20 kHz. The band's centre frequency; the edges "
-                         "follow from it and Q.")
-        r.continuous(f"{prefix}.q", label_of("Q"),
-                     lambda: chain().spec[idx()].q,
-                     lambda v: chain().set_band(idx(), q=v),
-                     lo=Q_LO, hi=Q_HI, log=True, fmt=lambda v: f"Q {v:.2f}", group=g,
-                     alias=alias,
-                     tip="log, 0.1 to 20. Centre over bandwidth: 1 is an octave-ish "
-                         "band, 0.1 spans most of the spectrum, 20 is a sliver.")
-        r.enum(f"{prefix}.curve", label_of("Curve"),
-               lambda: chain().spec[idx()].curve,
-               lambda c: chain().set_band(idx(), curve=c), curve_tags, group=g, alias=alias,
-               tip="How the FFT bins between the edges are weighted: rect is every "
-                   "bin equally (the reference), the others taper toward the edges.")
-        r.enum(f"{prefix}.fn", label_of("Transfer"),
-               lambda: chain().params[idx()].fn,
-               lambda fn: set_shaper(idx(), fn), shaper_tags, group=g, alias=alias)
-        r.enum(f"{prefix}.norm", label_of("Normalise"),
-               lambda: chain().params[idx()].norm,
-               lambda v: setattr(chain().params[idx()], "norm", int(v)), NORMS,
-               group=g, alias=alias, modulatable=False,
-               tip="auto: the reference's adaptive window — it undoes a limiter, and "
-                   "cancels most of a trim (a 6–12 dB cut can even drive harder). "
-                   "manual: no window; the trim is a plain gain and the band follows "
-                   "its level, 1.0 at nominal.")
-        for knob in tapers.KNOBS:
-            r.continuous(
-                f"{prefix}.{knob.key}", label_of(knob.label),
-                (lambda k=knob.key: getattr(chain().params[idx()], k)),
-                (lambda v, k=knob.key: setattr(chain().params[idx()], k, v)),
-                taper=knob.t, fmt=knob.fmt, tip=knob.tip, group=g, alias=alias,
-                widget="knob",
-            )
+    def band_params(*a, **k) -> None:
+        _band_params(r, *a, **k)
 
-    def master_params(pre: str, label: str, chain, g: str, alias: bool = False) -> None:
-        r.continuous(f"{pre}.gain", f"{label} drive",
-                     lambda: chain().gain, lambda v: setattr(chain(), "gain", v),
-                     taper=tapers.T_DRIVE, fmt=tapers.fmt_gain, group=g, modulatable=False,
-                     alias=alias, widget="knob",
-                     tip="Gain on every band's fader of this analyzer, after the transfer stage.")
-        r.continuous(f"{pre}.dyn", f"{label} dynamics",
-                     lambda: chain().dyn, lambda v: setattr(chain(), "dyn", v),
-                     taper=tapers.T_DYN, fmt=tapers.fmt_gain, group=g, modulatable=False,
-                     alias=alias, widget="knob",
-                     tip="How much of the range a limiter took is put back. At 0 the analyzer "
-                         "is a plain level follower; up to 1× it blends toward the moving "
-                         "window and grows the expansion; past 1× only the expansion keeps "
-                         "growing.")
-        r.continuous(f"{pre}.trim", f"{label} trim",
-                     lambda: chain().trim, lambda v: setattr(chain(), "trim", v),
-                     taper=tapers.T_TRIM, fmt=tapers.fmt_db, group=g, modulatable=False,
-                     alias=alias, widget="knob",
-                     tip="One offset added to every band's trim of this analyzer, at the very "
-                         "head — moves a whole song down into the 56 dB working window.")
+    def master_params(*a, **k) -> None:
+        _master_params(r, *a, **k)
 
     # ---- the analyzer devices ----
     # One block per analyzer the engine lists (`AudioEngine.listed`), each
@@ -2776,10 +2917,14 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
         lst = control.lst
         if lst is None:
             return p
+        # an analyzer node's params are its deck's, the deck on air whose
+        # analyzer the desk controls (`AudioEngine.controls`); a device's are here
+        from .audio import ENV
+        home = r if getattr(lst, "owner", ENV) == ENV else (r.on_air_reg or r)
         if p.id.startswith("band.sel."):
-            return r.get(f"band.{lst.id}.{control.selb}.{p.id[9:]}") or p
+            return home.get(f"band.{lst.id}.{control.selb}.{p.id[9:]}") or p
         if p.id.startswith(f"band.{CTL}."):
-            return r.get(f"band.{lst.id}.{p.id[len(CTL) + 6:]}") or p
+            return home.get(f"band.{lst.id}.{p.id[len(CTL) + 6:]}") or p
         return p
 
     def build_analyzers() -> None:
@@ -2801,6 +2946,12 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
             if layout is not None:
                 r.restore({f"{pre}layout": layout})
             r.restore(mine)
+        # an analyzer node's layout may have moved with these (a band added
+        # through the desk's controls): each deck rebuilds what moved
+        for d in r.decks:
+            moved = d.__dict__.get("on_analyzers")
+            if moved is not None:
+                moved()
 
     r.real_of = real_of
     build_analyzers()

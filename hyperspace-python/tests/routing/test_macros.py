@@ -125,7 +125,7 @@ def test_a_route_scaled_by_anything_but_a_shared_meta_param_is_refused(tmp_path,
     offered = {q.id for q in ui_routing._scales(SimpleNamespace(reg=r.reg), "shape.1.rate.ZW")}
     assert "band.analyzer.gain" in offered and "shape.1.speed" not in offered
     assert not any(pid.startswith("macro.") for pid in offered)
-    assert all(routing.is_shared_meta_id(pid) for pid in offered)
+    assert all(routing.is_scale_id(pid) for pid in offered)
 
 
 def test_a_depth_range_crossing_zero_flips_the_route():

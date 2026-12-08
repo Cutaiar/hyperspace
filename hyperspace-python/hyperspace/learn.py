@@ -918,7 +918,7 @@ class Learn:
         if why == "global":
             self.refuse(blocked_words(named(b), why, verb="learn"))
             return False
-        why = meta_refusal(pid)          # (only now: a row on these two is the meta controller's)
+        why = meta_refusal(pid, self.reg.get(pid) if pid else None)   # (only now: a row on these two is the meta controller's)
         if why is not None:
             if self.is_desk_want():
                 self.take()
@@ -1236,7 +1236,7 @@ class Learn:
         p = self.target_for(pid)
         if p is None:
             return
-        why = meta_refusal(p.id)
+        why = meta_refusal(p.id, p)
         if why is not None:
             self.refuse(f"{why} — not learned")
             return

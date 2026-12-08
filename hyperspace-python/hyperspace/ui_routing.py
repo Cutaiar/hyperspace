@@ -145,7 +145,7 @@ from .modifiers import KINDS as MOD_KINDS
 from .modifiers import PARAMS as MOD_PARAMS
 from .modifiers import Modifier, smooth_motion
 from .motion import Motion
-from .params import Kind, Param, is_shared_meta_id, part_of
+from .params import Kind, Param, is_per_deck_meta_id, part_of
 from .routing import (
     OP_WORDS,
     QUALIFIER,
@@ -964,9 +964,9 @@ def ctx_item(panel, p: Param) -> None:
     real = panel._real(p)
     if router_of(panel) is None:
         return
-    why = meta_refusal(real.id)
+    why = meta_refusal(real.id, real)
     if why is not None:                 # the refusal, in words
-        imgui.text_disabled(META_LINE if is_shared_meta_id(real.id) else PER_DECK_LINE)
+        imgui.text_disabled(PER_DECK_LINE if is_per_deck_meta_id(real.id) else META_LINE)
         if imgui.is_item_hovered():
             ui.tooltip(why)
         return
@@ -1132,7 +1132,7 @@ def route_target(p: Param) -> bool:
 def undriven_words(p: Param) -> str:
     """Why a row standing on `p`, which no lane may drive, does nothing: the
     rule's words on a meta param, as `ctx_item` says it."""
-    return f"{meta_refusal(p.id) or f'{p.id} is not modulatable'} — the row is dormant"
+    return f"{meta_refusal(p.id, p) or f'{p.id} is not modulatable'} — the row is dormant"
 
 
 def _targets(panel) -> list[Param]:
@@ -1707,7 +1707,7 @@ def desk_target(p: Param) -> bool:
     target combo and for the menu's "Learn desk" (`Panel._desk_target`). Not
     on a meta param either: both of those land a preset-
     layer row."""
-    return pad_target(p) and meta_refusal(p.id) is None
+    return pad_target(p) and meta_refusal(p.id, p) is None
 
 
 def pad_target(p: Param) -> bool:

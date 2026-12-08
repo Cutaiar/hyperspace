@@ -71,6 +71,11 @@ And the kinds that wrap what exists:
 - **Switch** (`SwitchNode`, `switch.1`, `switch.2` …): eight pictures in, the
   one its `select` picks out (`Frame.selects`) — a cut; only the picked
   input's branch is made (`Graph.pulled`).
+- **Analyzer** (`AnalyzerAt`, kind `analyzer`, by its analyzer id: `bass`):
+  an entry of the section and no node of the frame — no pins, no wires,
+  nothing built. The deck the patch is loaded on runs it
+  (`deck.AnalyzerNodes`); its lanes are that deck's ``lane@<id>``, its
+  params ``band.<id>.*``.
 
 **Materialised and painted images.** A Scene or Layer node *makes* a
 texture that lives until the next frame (`image(frame)`); the History,
@@ -1111,6 +1116,103 @@ def _instances_entry(e: dict) -> InstancesAt:
 NODE_KINDS[INSTANCES_KIND] = _instances_entry
 
 
+# An analyzer node: one analysis of the patch's own, run by the audio engine
+# for the deck the patch is loaded on (`deck.AnalyzerNodes`). It is a lane
+# source, never a picture: no pins, no wires, nothing `build_graph` builds. Its
+# id is the analyzer's (``bass``), the second segment of its params
+# (``band.<id>.*``) and the qualifier of its lanes (``lane@<id>``), so it
+# follows the analyzer id rule (`analyzer_id_refusal`) rather than
+# ``<kind>.<n>``: unique within the patch, as every node id is.
+ANALYZER_KIND = "analyzer"
+# the engine's own sources an analyzer may listen to (`audio.INTERNAL_SOURCES`,
+# restated: this module imports no audio module); any other source is a bus
+# by its name (an input, an `audio-in` device's role)
+ANALYZER_SOURCES = ("audio", "mic", "file", "mix")
+ANALYZER_DEFAULT_SOURCE = "audio"
+# the analyzer id rule (`audio.id_refusal`, restated): the desk's words under
+# ``band.`` and the characters an id cannot hold
+ANALYZER_RESERVED_IDS = frozenset(("sel", "select", "add", "remove", "reset", "preset",
+                                   "reload", "ctl"))
+ANALYZER_ID_FORBIDDEN = ".@: "
+
+
+def analyzer_id_refusal(ident: object) -> str | None:
+    """Why `ident` cannot name an analyzer node, or None (`audio.id_refusal`'s
+    rule, the one an analyzer device's role follows)."""
+    if not isinstance(ident, str) or not ident:
+        return "an analyzer needs an id"
+    if any(c in ident for c in ANALYZER_ID_FORBIDDEN):
+        return f"{ident!r}: an analyzer id holds no '.', '@', ':' or space"
+    if ident.isdecimal():
+        return f"{ident!r}: an analyzer id is never only digits"
+    if ident in ANALYZER_RESERVED_IDS:
+        return f"{ident!r} is a word the desk's analyzer controls use"
+    return None
+
+
+def analyzer_taps(raw: object) -> tuple[tuple[int, float], ...]:
+    """An analyzer entry's `taps` as ((channel, gain), …) by `audio.parse_taps`'
+    rule, restated: each a channel number from 1 (gain 1) or a ``[channel,
+    gain]`` pair; none, channel 1. A ValueError for anything else."""
+    if raw is None:
+        return ((1, 1.0),)
+    items = raw if isinstance(raw, list | tuple) else [raw]
+    out: list[tuple[int, float]] = []
+    for t in items:
+        ch, gain = (t[0], t[1]) if isinstance(t, list | tuple) and len(t) == 2 else (t, 1.0)
+        if isinstance(ch, bool) or not isinstance(ch, int) or ch < 1:
+            raise ValueError(f"a tap's channel is a number from 1, not {ch!r}")
+        if isinstance(gain, bool) or not isinstance(gain, int | float):
+            raise ValueError(f"a tap's gain is a number, not {gain!r}")  # noqa: TRY004
+        out.append((int(ch), float(gain)))
+    return tuple(out) or ((1, 1.0),)
+
+
+@dataclass(frozen=True)
+class AnalyzerAt:
+    """An analyzer node the loadable patch's graph holds: its `id`, the
+    `source` it listens to (an engine source, `ANALYZER_SOURCES`, or a bus by
+    its name), its `taps` on that source's channels (``(channel, gain)``,
+    summed to mono) and a `name` to show (empty: the id). Its band layout and
+    tuning are its params (``band.<id>.*``) in the patch's values, never the
+    entry."""
+
+    id: str
+    source: str = ANALYZER_DEFAULT_SOURCE
+    taps: tuple[tuple[int, float], ...] = ((1, 1.0),)
+    name: str = ""
+
+    def __post_init__(self) -> None:
+        why = analyzer_id_refusal(self.id)
+        if why is not None:
+            raise ValueError(f"analyzer node: {why}")
+        if not isinstance(self.source, str) or not self.source:
+            raise ValueError(f"analyzer {self.id}: source {self.source!r}, a source's name")
+        if not isinstance(self.name, str):
+            raise ValueError(f"analyzer {self.id}: name {self.name!r}, text")  # noqa: TRY004
+        object.__setattr__(self, "taps", analyzer_taps(list(self.taps)))
+
+    def to_json(self) -> dict:
+        d: dict[str, Any] = {"kind": ANALYZER_KIND, "id": self.id, "source": self.source,
+                             "taps": [[c, g] for c, g in self.taps]}
+        if self.name:
+            d["name"] = self.name
+        return d
+
+
+def _analyzer_entry(e: dict) -> AnalyzerAt:
+    _entry_keys(e, ANALYZER_KIND, ("id", "source", "taps", "name"))
+    try:
+        taps = analyzer_taps(e.get("taps"))
+    except ValueError as why:
+        raise GraphError(f"analyzer node {e.get('id')!r}: {why}") from why
+    return AnalyzerAt(e.get("id"), e.get("source", ANALYZER_DEFAULT_SOURCE), taps,
+                      e.get("name", ""))
+
+
+NODE_KINDS[ANALYZER_KIND] = _analyzer_entry
+
+
 # ---------------------------------------------------------------- the wired frame
 #
 # A section that says `"frame": "wired"` holds the whole frame in its wires
@@ -2080,6 +2182,12 @@ class GraphSpec:
         return tuple(sorted((got for k, got in self.others if k == kind), key=lambda o: o.n))
 
     @property
+    def analyzers(self) -> tuple[AnalyzerAt, ...]:
+        """The analyzer nodes the section holds, in section order (no
+        picture: `wiring` leaves them out)."""
+        return tuple(got for k, got in self.others if k == ANALYZER_KIND)
+
+    @property
     def delays(self) -> tuple[DelayAt, ...]:
         """The delay nodes the section adds, by instance."""
         return self._of("delay")
@@ -2276,6 +2384,9 @@ def read_graph(section: Any, effects: set[str] | frozenset[str] | None = None) -
             if kind in DECLARED and any(
                     k == kind and o.n == got.n for k, o in others):
                 raise GraphError(f"two {kind} nodes of instance {got.n}")
+            if kind == ANALYZER_KIND and any(
+                    k == kind and o.id == got.id for k, o in others):
+                raise GraphError(f"two analyzer nodes {got.id!r}")
             others.append((kind, got))
     # any hands node may have a layer, so `laid` sits on the entry whose
     # layer is laid — one of them
@@ -2704,7 +2815,7 @@ def graph_words(spec: GraphSpec | None, dormant: dict[str, str] | None = None) -
     if blend_words(w.blend):
         parts.append("laid " + blend_words(w.blend))
     parts += [f"{f} ×{n}" for f, n in sorted(spec.effect_counts().items())]
-    parts += [kind for kind, _ in spec.others if kind != "composite"]
+    parts += [kind for kind, _ in spec.others if kind not in ("composite", ANALYZER_KIND)]
     dormant = dormant or {}
     parts += [dormant.get(str(x)) or wire_words(x) for x in w.wires]
     return "graph: " + (" · ".join(parts) if parts else "empty")
