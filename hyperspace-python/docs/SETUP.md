@@ -241,6 +241,26 @@ axes = ["/1/fader1", "/1/fader2"]   # → phone:1/fader1, phone:1/fader2
 hits = ["/1/push1"]                 # → phone:1/push1, a button
 ```
 
+## Rekordbox's tempo
+
+With Rekordbox on the same Mac, the clock can follow the DJ: tempo and beat.
+
+1. In Rekordbox (Performance mode), turn on the global **LINK** button,
+   then **LINK** on the deck that should set the tempo — usually the one
+   you press **MASTER** on.
+2. In Hyperspace, press **Link to Rekordbox** under the tempo pad on
+   GRAPH's head. The row says what it hears: "Rekordbox isn't running",
+   "Turn on LINK in Rekordbox", then "Linked · 1 Link peer". The pad
+   says LINK.
+3. Press **one** on a downbeat. Rekordbox's bar 1 does not come over
+   Link, so the clock keeps yours; it lands on Rekordbox's nearest beat.
+   **Nudge** shifts the grid against the DJ's beat, to make up for a
+   projector's delay.
+
+Nothing Hyperspace does changes Rekordbox's tempo. Press the row again to
+unlink; the clock runs on from where it was. A launch starts unlinked.
+CDJs and DJM mixers on a network (Pro DJ Link) are not followed.
+
 ## The Ultraleap hands
 
 1. Install **Ultraleap Hand Tracking** for macOS and check its control
