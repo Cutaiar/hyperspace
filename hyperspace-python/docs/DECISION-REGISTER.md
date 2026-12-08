@@ -1063,7 +1063,7 @@ here; overturn → the change, then the same.
 | 1231 | Plan 102: `audio` (AUDIO's pick of mic, file, mix) **stays an engine source**; the migrated `analyzer` node listens to it, so every loadable behaves as before | 1017 | (rec) — pending the owner |
 | 1232 | Plan 102: an analyzer node's settings (`band.<id>.*`) are **patch params and so route targets**, by the one rule | 1008 | (rec) — pending the owner |
 | 1233 | Plan 102: the desk's analyzer controls (`band.ctl.*`, `band.sel.*`) and the renderer's levels reach **the on-air deck's analyzer node with the lowest id**, else the environment's while it has any | 1011 | (rec) — pending the owner |
-| 1234 | Plan 102: a venue's tuning is **a gain on this Mac's input** (`input.<name>.gain`, shared meta, saved with the install); the analyzer's drive, dyn, trim and bands are the patch's, and the migration folds an install's analyzer tuning into each loadable's `analyzer` node | 1000, 1018 | (rec) — pending the owner |
+| 1234 | Plan 102: a venue's tuning is **a gain on this Mac's input** (`input.<name>.gain`, kept in this Mac's `inputs.json` only, never in an install: installs are shared, hardware is not); the analyzer's drive, dyn, trim and bands are the patch's, and the migration folds an install's analyzer tuning into each loadable's `analyzer` node | 1000, 1018 | (rec) — pending the owner |
 | 1235 | Plan 102: **a warm start** — a new analyzer node whose source and taps match one already running starts from its trackers, its settings its own | 1004 | (rec) — pending the owner |
 
 "—": no hand check shows it; tests only.
@@ -16620,7 +16620,7 @@ PR #426 wrote the row and no section. These are that PR's own words, from its bo
 
 ### 1234. A venue's tuning is the input's gain
 
-- **What.** a venue's tuning is **a gain on this Mac's input** (`input.<name>.gain`, shared meta, saved with the install); the analyzer's drive, dyn, trim and bands are the patch's, and the migration folds an install's analyzer tuning into each loadable's `analyzer` node.
+- **What.** a venue's tuning is **a gain on this Mac's input** (`input.<name>.gain`, kept in this Mac's `inputs.json` only, never in an install: installs are shared, hardware is not); the analyzer's drive, dyn, trim and bands are the patch's, and the migration folds an install's analyzer tuning into each loadable's `analyzer` node.
 - **Why.** Plan 102 §3: analyzers live in the patch; hardware is each Mac's (`docs/plans/102-analyzers-in-patches.md`).
 - **Answer.** (rec) — pending the owner.
 - **Judge it.** 1000, 1018.

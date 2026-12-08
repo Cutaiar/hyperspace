@@ -75,7 +75,7 @@ does.
 | 1231 | What does `audio` (AUDIO's pick: mic, file, mix) become? | **It stays an engine source.** The migrated `analyzer` node listens to `audio`, so every loadable behaves as today. |
 | 1232 | Are an analyzer's settings route targets once they are patch params? | **Yes, by the one rule**: every patch param is a target. |
 | 1233 | What do the desk's analyzer controls (`band.ctl.*`, `band.sel.*`) and the renderer's levels (`u_levels`) reach? | **The on-air deck's analyzer node with the lowest id**, as today's `controls()` picks the lowest listed id. |
-| 1234 | Where does a venue's tuning go (an install's drive / trim for the analyzer)? | **A gain on the input, this Mac's** (`input.<name>.gain`, shared meta, saved with the install). The analyzer's own drive, dyn, trim and bands are the patch's. The migration folds an install's analyzer tuning into each loadable's `analyzer` node. |
+| 1234 | Where does a venue's tuning go (an install's drive / trim for the analyzer)? | **A gain on the input, this Mac's** (`input.<name>.gain`, kept in this Mac's `inputs.json` only, never in an install: installs are shared, hardware is not). The analyzer's own drive, dyn, trim and bands are the patch's. The migration folds an install's analyzer tuning into each loadable's `analyzer` node. |
 | 1235 | Warm start: does a new analyzer node inherit a running one's trackers? | **Yes, when source and taps match**; its settings are its own. |
 
 ## 4. The pull requests
@@ -91,7 +91,7 @@ register rows 1230–1235; this plan in `plans/README.md`.
 - `<home>/inputs.json` (`inputs/1`): `{name: {"device": <name or part>, "gain": 1.0}}`, this Mac's only, never in the library. Seeded once with `in` → the system's default input.
 - The engine opens each input as a bus under its name (today's `AudioInDevice` → `Bus` path, minus the device list). An input whose device isn't there is *lost*, retries itself, and says why.
 - AUDIO page: an **Inputs** section — each input, its device picked from `audio.input_devices()` (listed on a click, never per frame), its channel count, its gain, add / rename / remove.
-- `input.<name>.gain` as shared meta (row 1234).
+- `input.<name>.gain`, this Mac's only: kept in `inputs.json`, never saved with an install (row 1234).
 - An analyzer device's `source` may name an input as well as an `audio-in` role (coexistence until 4.6).
 - **`tools/tone.py`**: plays sine tones into chosen channels of a device (`--device "BlackHole 16ch" --ch 13=220 --ch 15=3000 --secs 2`); and a live-audio test marker (`@pytest.mark.live_audio`, skipped unless `HYPERSPACE_LIVE_AUDIO=1` and BlackHole 16ch is there) — see §5.
 - Owns: `audio.py` (inputs/buses), a new `inputs.py`, the AUDIO page's new section, `tools/tone.py`, `tests/audio/`.
