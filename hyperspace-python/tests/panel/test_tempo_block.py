@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from imgui_bundle import imgui
 
-from hyperspace import ui_graph, ui_tempo
+from hyperspace import linkfollow, ui_graph, ui_tempo
 from hyperspace.tempo import GAP, METERS, Clock
 
 from ._3 import pane  # noqa: F401
@@ -140,3 +140,41 @@ def test_escape_leaves_the_tempo_as_it_was(pane):  # noqa: F811
                                        ("abc", None), ("0", None)])
 def test_what_the_field_says_is_a_tempo_or_nothing(text, bpm):
     assert ui_tempo.typed_bpm(text) == bpm
+
+
+def test_the_link_row_links_the_clock_says_what_it_hears_and_unlinks(pane,  # noqa: F811
+                                                                     monkeypatch):
+    r, d = pane
+    made: list[linkfollow.Follower] = []
+    real = linkfollow.Follower
+
+    def follower(*_a, **_k):
+        made.append(real(sockets=(None, None)))
+        return made[-1]
+
+    monkeypatch.setattr(linkfollow, "Follower", follower)
+    monkeypatch.setattr(ui_tempo.idle_lights, "AppWatch", lambda names: None)
+    pad, row = d.rects[ui_tempo.TAP], d.rects[ui_tempo.LINK]
+    assert row[1] > pad[3] and row[0] == pytest.approx(pad[0])   # under the pad, its left
+    assert ui_tempo.link_words(r.clock) == ui_tempo.LINK_WORDS
+    d.run(d.click(ui_tempo.LINK), d.park())
+    assert r.clock.link is made[0]
+    assert ui_tempo.link_words(r.clock) == "Listening for Link…"
+    d.run(d.click(ui_tempo.LINK), d.park())
+    assert r.clock.link is None and made[0].mcast is None
+
+
+def test_linked_the_pad_says_link_where_it_said_tap():
+    c = Clock(bpm=120.0, now=lambda: 0.0)
+    assert not ui_tempo.linked(c)
+
+    class Session:
+        linked = True
+
+        def poll(self, t):
+            return 128.0, t * 128 / 60
+
+    c.link = Session()
+    assert ui_tempo.linked(c)
+    c.tick(1.0)
+    assert c.bpm == 128.0

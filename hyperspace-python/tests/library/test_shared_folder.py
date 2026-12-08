@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -204,3 +205,20 @@ def test_a_config_that_will_not_parse_keeps_the_library_where_it_last_was(tmp_pa
     copy_path.write_text(json.dumps({"library": str(drive)}))
     assert sharedfile.library_root(str(tmp_path / "Other"), False, copy_path, home,
                                    displays.FILE) == (tmp_path / "Other", False)
+
+
+def test_a_stat_of_a_file_changed_within_the_racy_window_never_reads_as_unchanged(tmp_path):
+    path = tmp_path / "devices.json"
+    path.write_text("a")
+    sharedfile.put(path, "b")
+    first, second = sharedfile.stat(path, tmp_path), sharedfile.stat(path, tmp_path)
+    assert first[:2] == second[:2]
+    assert first != second
+
+
+def test_a_stat_of_a_file_older_than_the_racy_window_is_its_mtime_and_size(tmp_path):
+    path = tmp_path / "devices.json"
+    path.write_text("abc")
+    old = 1_000_000_000_000_000_000
+    os.utime(path, ns=(old, old))
+    assert sharedfile.stat(path, tmp_path) == sharedfile.stat(path, tmp_path) == (old, 3)

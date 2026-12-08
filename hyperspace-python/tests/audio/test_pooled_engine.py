@@ -12,11 +12,13 @@ from hyperspace.analyzer import Analyzer
 from hyperspace.analyzer_pool import SCRATCH, VECTOR
 from hyperspace.audio import AudioEngine, Bus
 from hyperspace.bands import SHAPERS
+from hyperspace.routing_sources import LaneLayer
 
 RATE = 48_000.0
 DT = 1 / 60
 BLOCK = 800
 NEAR = 1e-9      # pooled against alone: last bits apart, never more
+DECK = LaneLayer()   # the deck holding every analyzer here
 
 
 def _signal(rng, n: int, channels: int) -> np.ndarray:
@@ -39,9 +41,9 @@ def test_pooled_analyzers_move_like_each_one_stepped_alone():
     eng = AudioEngine(RATE)
     bus = Bus(3, RATE)
     eng.attach_bus("desk", bus)
-    one = eng.add_analyzer("one", "desk", [1])
-    half = eng.add_analyzer("half", "desk", [[2, 0.5]])
-    mix = eng.add_analyzer("mix", "desk", [[1, 1.0], [3, 0.5]])
+    one = eng.add_analyzer("one", "desk", [1], owner=DECK)
+    half = eng.add_analyzer("half", "desk", [[2, 0.5]], owner=DECK)
+    mix = eng.add_analyzer("mix", "desk", [[1, 1.0], [3, 0.5]], owner=DECK)
     half.chain.add_band(f=3000)
     mix.chain.params[0].fn = 13                    # a spring: the shaper left scalar
     mix.chain.params[4].norm = 1
@@ -68,9 +70,9 @@ def test_analyzers_on_one_channel_share_its_transform(monkeypatch):
     eng = AudioEngine(RATE)
     bus = Bus(2, RATE)
     eng.attach_bus("desk", bus)
-    eng.add_analyzer("sub", "desk", [1])
-    eng.add_analyzer("click", "desk", [[1, 2.0]])
-    eng.add_analyzer("off", "desk", [[2, 0.0]])    # muted: no transform at all
+    eng.add_analyzer("sub", "desk", [1], owner=DECK)
+    eng.add_analyzer("click", "desk", [[1, 2.0]], owner=DECK)
+    eng.add_analyzer("off", "desk", [[2, 0.0]], owner=DECK)    # muted: no transform at all
     calls = []
     rfft = np.fft.rfft
     monkeypatch.setattr(np.fft, "rfft", lambda x, *a, **k: calls.append(1) or rfft(x, *a, **k))
@@ -83,7 +85,7 @@ def test_a_silent_channel_skips_its_transform_and_its_analyzers_step_on_silence(
     eng = AudioEngine(RATE)
     bus = Bus(2, RATE)
     eng.attach_bus("desk", bus)
-    lst = eng.add_analyzer("room", "desk", [2])
+    lst = eng.add_analyzer("room", "desk", [2], owner=DECK)
     twin = _alone(lst)
     rng = np.random.default_rng(1)
     calls = []
@@ -116,11 +118,11 @@ def test_a_silent_channel_skips_its_transform_and_its_analyzers_step_on_silence(
     assert not eng.channels[("desk", 2)].silent and len(calls) == 1
 
 
-def test_a_device_analyzer_keeps_its_history_only_when_asked():
+def test_an_analyzer_keeps_its_history_only_when_asked():
     eng = AudioEngine(RATE)
     bus = Bus(1, RATE)
     eng.attach_bus("desk", bus)
-    lst = eng.add_analyzer("kick", "desk")
+    lst = eng.add_analyzer("kick", "desk", owner=DECK)
     assert not lst.chain.show_history
     for _ in range(10):
         bus.push(_signal(np.random.default_rng(0), BLOCK, 1))
@@ -153,8 +155,8 @@ def test_a_mix_and_a_single_tap_on_one_channel_share_its_transform(monkeypatch):
     eng = AudioEngine(RATE)
     bus = Bus(2, RATE)
     eng.attach_bus("desk", bus)
-    eng.add_analyzer("kick", "desk", [1])
-    eng.add_analyzer("both", "desk", [[1, 1.0], [2, 0.5]])
+    eng.add_analyzer("kick", "desk", [1], owner=DECK)
+    eng.add_analyzer("both", "desk", [[1, 1.0], [2, 0.5]], owner=DECK)
     calls = []
     rfft = np.fft.rfft
     monkeypatch.setattr(np.fft, "rfft", lambda x, *a, **k: calls.append(1) or rfft(x, *a, **k))
@@ -167,15 +169,15 @@ def test_a_quiet_channel_a_tap_lifts_is_never_skipped():
     eng = AudioEngine(RATE)
     bus = Bus(2, RATE)
     eng.attach_bus("desk", bus)
-    eng.add_analyzer("plain", "desk", [1])
-    eng.add_analyzer("lifted", "desk", [[2, 32.0]])
+    eng.add_analyzer("plain", "desk", [1], owner=DECK)
+    eng.add_analyzer("lifted", "desk", [[2, 32.0]], owner=DECK)
     quiet = np.full((BLOCK, 2), 10 ** ((audio.SILENT_DB - 1) / 20))
     for _ in range(90):
         bus.push(quiet)
         eng.step(DT)
     assert eng.channels[("desk", 1)].silent, "under the floor as heard: skipped"
     assert not eng.channels[("desk", 2)].silent, "×32 lifts it over the floor: heard"
-    lst = eng.analyzer("plain")
+    lst = eng.analyzer("plain", DECK)
     lst.chain.trim = 12.0
     lst.chain.params[0].trim = 12.0                # +24 dB in all: heard again at once
     bus.push(quiet)
@@ -187,7 +189,7 @@ def test_a_hot_reload_reaches_the_pool_listeners_and_channels():
     eng = AudioEngine(RATE)
     bus = Bus(1, RATE)
     eng.attach_bus("desk", bus)
-    lst = eng.add_analyzer("kick", "desk", [1])
+    lst = eng.add_analyzer("kick", "desk", [1], owner=DECK)
     bus.push(_signal(np.random.default_rng(4), BLOCK, 1))
     eng.step(DT)
     got = {(type(o).__name__, mod) for o, mod, _cls in eng.targets()}

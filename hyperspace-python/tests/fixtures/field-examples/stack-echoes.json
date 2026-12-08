@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "stack-echoes",
  "note": "Several echoes, spaced: a delay keeps 6 frames, one every 0.2 s (its rate, 5 Hz), and Trail lays them all, each fainter by its age, added over the shape now — six copies, a second back. The sub band slows the rate: the copies spread further apart.",
  "graph": {"frame": "wired",
@@ -8,7 +8,8 @@
   {"kind": "delay"},
   {"kind": "effect", "file": "trail"},
   {"kind": "composite", "blend": "add"},
-  {"kind": "camera"}
+  {"kind": "camera"},
+  {"kind": "analyzer", "id": "analyzer", "source": "audio", "taps": [[1, 1.0]]}
  ],
  "wires": [
   {"from": "camera.1", "to": "scene.camera"},
@@ -55,5 +56,8 @@
  },
  "media": {
   "channels": {}
+ },
+ "layout": {
+  "analyzer:analyzer": [-650, 0]
  }
 }

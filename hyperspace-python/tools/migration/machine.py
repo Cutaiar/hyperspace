@@ -665,9 +665,10 @@ def surfaces_doc(doc: dict) -> dict | None:
 
 def devices_doc(doc: dict) -> dict | None:
     """A shared device list's document (or this Mac's copy of it) with each
-    entry's `send` naming its params by the id rule (`_source`), and the
-    default analyzer when no entry is `analyzer` (`analyzerids.device_list`);
-    None when nothing moves."""
+    entry's `send` naming its params by the id rule (`_source`); None when
+    nothing moves. Its analyzers and interfaces leave it once every loadable
+    patch holds its own (`analyzernodes.device_list`, tools/migrate_library.py's
+    last step)."""
     out = copy.deepcopy(doc)
     entries = [e for e in out.get("devices") or () if isinstance(e, dict)]
     entries += [w["entry"] for w in out.get("unwritten") or ()
@@ -680,8 +681,6 @@ def devices_doc(doc: dict) -> dict | None:
             del e["send"]
         elif isinstance(send, str):
             e["send"] = _source(send)
-    if isinstance(out.get("devices"), list):
-        out["devices"] = analyzerids.device_list(out["devices"])
     return None if out == doc else out
 
 

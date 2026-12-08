@@ -39,7 +39,7 @@ def _seventeen():
 def test_a_seventeen_names_the_shape_and_its_params_and_keeps_its_state_in_the_shape():
     got = loadables.migrate(_seventeen())
     out = got.doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
     assert out["values"] == {"shape.1.form": 3, "shape.1.bright": 0.5, "shape.1.scale": 1.5,
                              "shape.1.position.x": 0.25, "shape.1.position.y": -0.5,
                              "shape.1.orientation.x": 0.0, "shape.1.orientation.y": 0.2,
@@ -75,7 +75,7 @@ def test_a_patch_eight_names_the_shape_in_its_wires_ports_and_rows():
            "layout": {"render:shape": [0, 0]}}
     notes: list[str] = []
     out = fragments.forward(doc, None, notes)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/16"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
     assert out["wires"] == [{"from": "shape.1", "to": "scene.geometry"}]
     assert out["values"] == {"shape.1.scale": 2.0}
     assert out["routes"][0]["target"] == "shape.1.rate.XW"

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The one migration: a library to the schemas this build reads — every
-loadable patch to ``hyperspace.loadable/26``, every patch to the current
+loadable patch to ``hyperspace.loadable/27``, every patch to the current
 ``hyperspace.patch``, its shows and older install files to ``hyperspace.install/2``,
 and this Mac's ``bindings.json`` to ``hyperspace.bindings/15``.
 
@@ -8,7 +8,8 @@ The app opens only those schemas and refuses an older file in words naming
 this tool; every step that lifts an old file lives in `tools/migration/`,
 which only this tool imports.
 
-    uv run python tools/migrate_library.py [--library PATH] [--show NAME] [--apply]
+    uv run python tools/migrate_library.py [--library PATH] [--show NAME] [--install NAME]
+                                           [--input NAME=DEVICE …] [--apply]
                                            [--force NAME …] [--jobs N] [-v]
     uv run python tools/migrate_library.py --library PATH --to FOLDER [--force NAME …]
 
@@ -24,11 +25,12 @@ never see the other Mac: quit there first), then, in this order, because of what
    itself as ``bindings.json.bak-v<schema>`` first; with no ``bindings.json``, an old
    ``<home>/midi_map.json`` is read into one, and left as it is); then module presets and
    older patches into the current one (`group_plan`, `migration.fragments`).
-4. **Every loadable patch to** ``hyperspace.loadable/26``, in place: lifted by
+4. **Every loadable patch to** ``hyperspace.loadable/27``, in place: lifted by
    `migration.loadables.migrate` (the point clouds the patch's own nodes, one per cloud
    device this Mac lists that its scene drew; an old file takes the eye, looks and cuts of
    **the environment's show**: ``--show NAME``, else this Mac's last show, else the library's one
-   show), then loaded and saved by the app (`hyperspace.headless.resave`), and what the app
+   show; and an analyzer node per analyzer id its rows read, set up as the device list had that
+   analyzer, its tuning the installs', `migration.analyzernodes`), then loaded and saved by the app (`hyperspace.headless.resave`), and what the app
    saved is written. Three checks: it loads; it is a fixed point (loaded and saved untouched
    again, the same bytes); and the migrated file and the app's save of it draw the same on
    the golden-frame rig, every output's hash matching. The app no longer draws the old file,
@@ -47,8 +49,22 @@ never see the other Mac: quit there first), then, in this order, because of what
    reads (`migration.leftovers`): every install file as ``/2`` in today's ids, the retired module
    groups' folders deleted, this Mac's trash under its old folder names, its ``last_show``
    as its ``last_install``.
-7. **The folder move, last of all:** ``presets/`` to ``loadable/``, a rename, so a failure
+7. **The analyzers and interfaces out of the shared files**, only when no loadable patch was
+   skipped (a second run still finds what it lifts them from): the library's ``devices.json``
+   and this Mac's copy lose their ``analyzer`` and ``audio-in`` entries, each install its
+   analyzers' tuning and their GRAPH positions, and this Mac's ``<home>/inputs.json`` gains an
+   input per ``audio-in`` role the lists held, named by the role, opening the entry's
+   ``device`` (``--input NAME=DEVICE`` names another; with no file, the ``in`` a first launch
+   makes comes first). Each is copied into ``<home>/machine-backup-<stamp>/`` first. The
+   other Mac's home is never written: its own run seeds its inputs, from the copy of the
+   device list it kept (`fold_plan`, `migration.analyzernodes`).
+8. **The folder move, last of all:** ``presets/`` to ``loadable/``, a rename, so a failure
    before it leaves today's paths.
+
+**What each analyzer was is read before any step rewrites a file** (`migration.analyzernodes.rig_of`):
+each analyzer's setup from the library's device list, else this Mac's copy, else a patch's
+device members of that id (an id nothing names is a node on ``audio``, said); its tuning from
+the installs, where every install that tunes it agrees, else the one ``--install NAME`` names.
 
 **A rig that would merge two analyzers is not run at all**: a device list that already
 holds a device of its own as ``analyzer`` while a file still names the old analyzer
@@ -106,7 +122,7 @@ PROJECTS = "projects"
 INSTALLS = "installs"
 SHOW_SUFFIX = ".hyp.json"
 BACKUP_PREFIX = "library-backup-"
-NEWEST = "hyperspace.loadable/26"
+NEWEST = "hyperspace.loadable/27"
 NEW = "/" + NEWEST.rpartition("/")[2]     # how the words say it ("/17")
 OLD_BACKUPS = "presets-backup-"           # a hand-made copy, deleted with the trash
 TRASH = "trash"
@@ -325,11 +341,13 @@ def _unknown_line(ids: list[str]) -> str:
 
 
 def check(path: Path, library: Path, scratch: Path, *, picture=None,
-          show=None, file: str | None = None, clouds: tuple[str, ...] = ()) -> Result:
+          show=None, file: str | None = None, clouds: tuple[str, ...] = (),
+          analyzers=None) -> Result:
     """Migrate, load, save, re-save and draw loadable patch file `path`.
     The old file is lifted to ``/17`` by the migration (`migration.loadables`,
     the environment's show `show` handing it its eye and look, `clouds` this Mac's
-    cloud devices' roles); the app then loads that and saves it, and what it
+    cloud devices' roles, `analyzers` what its analyzer nodes are made of,
+    `migration.analyzernodes.Rig`); the app then loads that and saves it, and what it
     saved is what a write puts there. Checked: it loads; it is a fixed point
     (loaded and saved untouched again, the same bytes); and the migrated file
     and the app's save of it draw the same (`picture`: the golden rig's,
@@ -350,7 +368,7 @@ def check(path: Path, library: Path, scratch: Path, *, picture=None,
         res.error = f"not JSON: {e}"
         return res
     try:
-        got = loadables.migrate(doc, show=show, clouds=clouds)
+        got = loadables.migrate(doc, show=show, clouds=clouds, analyzers=analyzers)
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         res.error = f"does not migrate: {e}"
         return res
@@ -406,9 +424,10 @@ def default_jobs() -> int:
 
 
 def _check_one(path: Path, library: Path, scratch: Path, show, file: str,
-               clouds: tuple[str, ...]) -> Result:
+               clouds: tuple[str, ...], analyzers) -> Result:
     """`check` as a worker process runs it, drawing on the golden rig."""
-    return check(path, library, scratch, show=show, file=file, clouds=clouds)
+    return check(path, library, scratch, show=show, file=file, clouds=clouds,
+                 analyzers=analyzers)
 
 
 def _silence() -> None:
@@ -472,7 +491,8 @@ class Progress:
 
 
 def check_all(files: list[Path], library: Path, read_from: Path, scratch: Path, *,
-              picture=None, show=None, clouds: tuple[str, ...] = (), jobs: int = 1,
+              picture=None, show=None, clouds: tuple[str, ...] = (), analyzers=None,
+              jobs: int = 1,
               said=lambda r: None, quiet: bool = False) -> list[Result]:
     """`check` for every loadable patch in `files` (under `library`, the loads
     reading `read_from`), each in its own folder under `scratch`: the
@@ -487,14 +507,16 @@ def check_all(files: list[Path], library: Path, read_from: Path, scratch: Path, 
     checks print themselves (the app's warnings, the GL driver's log) goes
     to /dev/null; the results keep the load's notes."""
     def job(k: int, path: Path) -> tuple:
-        return path, read_from, scratch / str(k), show, under_folder(library, path), clouds
+        return (path, read_from, scratch / str(k), show, under_folder(library, path), clouds,
+                analyzers)
 
     if jobs <= 1 or picture is not None or len(files) <= 1:
         out = []
         for k, path in enumerate(files):
-            p, lib, where, sh, file, cl = job(k, path)
+            p, lib, where, sh, file, cl, an = job(k, path)
             with _silenced(quiet):
-                r = check(p, lib, where, picture=picture, show=sh, file=file, clouds=cl)
+                r = check(p, lib, where, picture=picture, show=sh, file=file, clouds=cl,
+                          analyzers=an)
             said(r)
             out.append(r)
         return out
@@ -784,6 +806,84 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
     if made and (library / INSTALLS).is_dir() and not any((library / INSTALLS).iterdir()):
         (library / INSTALLS).rmdir()
     return todo, left
+
+
+def install_docs(library: Path) -> list[tuple[str, dict]]:
+    """The library's install files, (stem, document), by name; one that does not read left out."""
+    folder = library / INSTALLS
+    out = []
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else ():
+        if not path.name.startswith(".") and ".bak-" not in path.name:
+            doc = _read(path)
+            if doc is not None:
+                out.append((path.stem, doc))
+    return out
+
+
+def fold_plan(library: Path, home: Path, interfaces: dict[str, str], roles: set[str],
+              given: dict[str, str], rig) -> tuple[list, list[str]]:
+    """What the analyzer step writes once every loadable patch holds its own
+    analyzer nodes (`migration.analyzernodes`), as `migration.machine.Lift`s:
+    the library's device list and this Mac's copy without their analyzers
+    and interfaces, each install without its analyzers' tuning and positions
+    (`roles`: the analyzer and interface devices the lists held), and this
+    Mac's ``inputs.json`` with an input per interface (`interfaces`: role →
+    device; `given`, ``--input``, over it). Never the other Mac's home.
+    Returns (the lifts, a line each, and a line per source an analyzer
+    listens to that is neither the engine's nor an input here)."""
+    from hyperspace import audio, devicelist, inputs
+    from hyperspace.library import _json_text
+    from tools.migration import analyzernodes as N
+    from tools.migration.machine import Lift
+
+    lifts: list[Lift] = []
+    said: list[str] = []
+
+    def lift(path: Path, where: str, new_doc, text, words: str) -> None:
+        old = path.read_bytes() if path.is_file() else b""
+        new = text(new_doc).encode()
+        if new != old:
+            lifts.append(Lift(path, old, new, where, [words]))
+            said.append(f"write {path.name} ({where}): {words}")
+
+    for path, where in ((library / devicelist.FILE, "library"), (home / devicelist.COPY, "home")):
+        doc = _read(path)
+        out = N.device_list(doc)
+        if doc is not None and out is not doc:
+            gone = [str(e.get("role")) for e in N._entries(doc) if N.retired(e)]
+            lift(path, where, out, lambda d: json.dumps(d, indent=2, default=str) + "\n",
+                 f"without the analyzers and interfaces {', '.join(gone)}")
+    for stem, doc in install_docs(library):
+        out = N.install(doc, roles)
+        if out is not doc:
+            n = sum(1 for k in (doc.get("tuning") or {}) if N.analyzer_param(k))
+            at = sum(1 for k in (doc.get("layout") or {}) if k in {f"device:{r}" for r in roles})
+            lift(library / INSTALLS / f"{stem}.json", "library", out, _json_text,
+                 f"without its analyzers' tuning ({n} value(s), folded into the loadable "
+                 f"patches) and {at} analyzer or interface position(s)")
+    wanted = {**interfaces, **given}
+    path = home / inputs.FILE
+    doc = _read(path) if path.is_file() else None
+    unread = path.is_file() and doc is None
+    seed = None if path.is_file() else (inputs.SEED, audio.default_input() or "")
+    new, words = (None, []) if unread else N.inputs(doc, wanted, seed)
+    if unread:
+        said.append(f"{path} does not read: left as it is; add the inputs on the AUDIO page")
+    elif new is not None:
+        lift(path, "home", new, lambda d: json.dumps(d, indent=2) + "\n", "; ".join(words))
+    else:
+        said += words
+    held = (new or doc or {}).get("inputs") if not unread else None
+    have = set(held) if isinstance(held, dict) else set()
+    sources = {e["source"] for e in rig.entries.values()} | {
+        e.get("source") for p in N.patch_files(library)
+        for e in ((_read(p) or {}).get(N.DEVICES_KEY) or ()) if isinstance(e, dict)
+        and e.get("kind") == N.ANALYZER_KIND}
+    for name in sorted(s for s in sources if isinstance(s, str) and s
+                       and s not in audio.INTERNAL_SOURCES and s not in have):
+        said.append(f"input {name}: an analyzer listens to it and this Mac has no input of "
+                    f"that name — add it on AUDIO ▸ inputs, or run with --input {name}=DEVICE")
+    return lifts, said
 
 
 def install_write(todo: list[InstallMove]) -> list[str]:
@@ -1246,6 +1346,14 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     ap.add_argument("--show", default=None, metavar="NAME",
                     help="the show whose eye, looks and bus cuts an old file takes (its file "
                          "stem; default: this Mac's last show, else the library's only show)")
+    ap.add_argument("--install", default=None, metavar="NAME",
+                    help="the install whose analyzer tuning the loadable patches' analyzer "
+                         "nodes take (its file stem; default: each analyzer's tuning where "
+                         "every install that tunes it agrees)")
+    ap.add_argument("--input", action="append", default=[], metavar="NAME=DEVICE",
+                    help="this Mac's input NAME opens DEVICE (a name, or part of one), in "
+                         "place of the device the list's interface of that role named; "
+                         "repeatable")
     ap.add_argument("--apply", action="store_true",
                     help="back the library up, then write: without it, nothing is written")
     ap.add_argument("--force", action="append", default=[], metavar="NAME",
@@ -1269,6 +1377,12 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     a = ap.parse_args(argv)
     if a.jobs < 1:
         ap.error("--jobs takes 1 or more")
+    given: dict[str, str] = {}
+    for words in a.input:
+        name, eq, device = words.partition("=")
+        if not eq or not name.strip():
+            ap.error(f"--input {words!r}: NAME=DEVICE")
+        given[name.strip()] = device.strip()
     if a.to is not None and a.apply:
         ap.error("--to writes elsewhere; --apply rewrites the library: one of the two")
     home = machine_home()
@@ -1301,6 +1415,15 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     if merged is not None:
         print(f"not run: {merged}", file=sys.stderr)
         return 2
+    # what each analyzer and interface was, read before any step rewrites the
+    # device list or an install
+    from tools.migration import analyzernodes
+    rig, interfaces, retired_roles, rig_said = analyzernodes.rig_of(
+        library, home, devices_file=devicelist.FILE, copy_file=devicelist.COPY,
+        installs=install_docs(library), install=a.install)
+    if a.install is not None and a.install not in dict(install_docs(library)):
+        print(f"no install {a.install!r} under {library / INSTALLS}", file=sys.stderr)
+        return 2
     # this Mac's config.toml and hands.json, and the surfaces, each lifted on its own
     from tools.migration import machine
     lifts, machine_troubles = (machine.plan(home, library if has_library else None)
@@ -1328,6 +1451,11 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
           + ("" if a.apply else f"  — written to {a.to}" if a.to is not None
              else "  — dry run, nothing is written"))
     print(said)
+    print(f"analyzers: {len(rig.entries)} set up ("
+          + ", ".join(f"{i} on {e['source']}" for i, e in sorted(rig.entries.items()))
+          + f"); {len({k.split('.')[1] for k in rig.tuning})} tuned from the installs")
+    for words in rig_said:
+        print(f"  {words}")
     print("(round-trip picture: the migrated file as this build loads it vs its saved "
           f"{NEW} — not parity with an older build; eyeball dream patches live)")
     # (every /11 is computed against the module presets as the retaper leaves
@@ -1373,10 +1501,14 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     old_folder = a.to is None and (library / OLD_LOADABLE).is_dir()
     if old_folder:
         print(f"move: {OLD_LOADABLE}/ → {LOADABLE}/, last of all")
+    folds, fold_said = (fold_plan(library, home, interfaces, retired_roles, given, rig)
+                        if a.to is None else ([], []))
+    for words in fold_said:
+        print(("would " if not a.apply and words.startswith("write ") else "") + words)
     if a.apply:
         stale = any(_owed(p) for p in files)
         if not (stale or retapers or installs or moves or trash or tidy or empties or old_folder
-                or stayed or table or left_over):
+                or stayed or table or left_over or folds):
             print("nothing to do: this library is already moved")
             return 1 if table_problems or machine_troubles else 0
         try:
@@ -1415,7 +1547,8 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
                      if not a.apply and shared_retapers(library, retapers) else library)
         progress = Progress(len(files))
         results = check_all(files, library, read_from, Path(scratch), picture=picture,
-                            show=show, clouds=clouds, jobs=a.jobs, quiet=not a.verbose,
+                            show=show, clouds=clouds, analyzers=rig, jobs=a.jobs,
+                            quiet=not a.verbose,
                             said=((lambda r: print(line(r), flush=True)) if a.verbose
                                   else progress))
         if not a.verbose:
@@ -1462,6 +1595,17 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
             print(f"wrote {len(installs)} install file(s)")
             troubles += delete(tidy_plan(library))
         troubles += leftovers.apply(leftovers.plan(library, home))
+        if skipped:
+            troubles.append("the device list's analyzers and interfaces, the installs' analyzer "
+                            "tuning and this Mac's inputs left as they are: a loadable patch "
+                            "not written still needs them; --force or fix it, then run again")
+        else:
+            # over what the steps above wrote: the installs' tuning, the lists' entries
+            folds, _ = fold_plan(library, home, interfaces, retired_roles, given, rig)
+            kept, problems = machine.write(folds, home)
+            troubles += problems
+            if folds:
+                print(f"wrote {len(folds)} file(s) without analyzer devices; kept in {kept}")
         troubles += delete(empty_folders(library))
         troubles += folder_move(library)
         for words in troubles:

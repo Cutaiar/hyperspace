@@ -4,16 +4,15 @@ import json
 from pathlib import Path
 
 from support import band_presets
-from support.analyzer import engine
+from support.analyzer import hold
+from support.meta_controller import _pointed
+from support.undo import boot
 
 from hyperspace import analyzer as A
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer, stock_values
 from hyperspace.bands import default_band_params
-from hyperspace.control import Control
-from hyperspace.library import Library, slug
-from hyperspace.params import build_registry
-from hyperspace.view import ViewState
+from hyperspace.library import slug
 
 
 def put_band(home: Path, name: str, doc: dict) -> Path:
@@ -23,20 +22,19 @@ def put_band(home: Path, name: str, doc: dict) -> Path:
     return path
 
 
-def wired(tmp_path):
-    """An analyzer, control and registry with a library on tmp_path, wired the way app.py wires it."""
-    audio, lst = engine()
-    control = Control(audio)
-    reg = build_registry(ViewState(), control, audio)
-    lib = Library(tmp_path)
-    control.library = lib
-    lib.attach(reg)
-    return reg, control, lst, lib
+def wired(home: Path):
+    """Deck 1, on air, holding analyzer node ``analyzer``, over a library on
+    `home`, wired the way app.py wires it; (the desk's control, the node's
+    `Listener`)."""
+    x = _pointed(boot(home))
+    (lst,) = hold(x.one)
+    return x.r.control, lst
 
 
 def test_a_strip_lands_complete_on_every_loaded_band_and_a_missing_key_takes_its_default(
         tmp_path):
-    _, control, lst, _lib = wired(tmp_path)
+    home = tmp_path / "home"
+    control, lst = wired(home)
     a = lst.chain
     a.add_band()
     layout = a.layout()
@@ -51,7 +49,7 @@ def test_a_strip_lands_complete_on_every_loaded_band_and_a_missing_key_takes_its
     doc = band_presets.doc("Percussive")
     doc["name"] = "Perc Lite"
     del doc["values"]["band.2.exp"]
-    put_band(tmp_path, "Perc Lite", doc)
+    put_band(home, "Perc Lite", doc)
     assert control.load_preset("Perc Lite")
     name = a.band_names[2]
     assert a.params[2].exp == stock_values([name])["band.0.exp"] != default_band_params().exp

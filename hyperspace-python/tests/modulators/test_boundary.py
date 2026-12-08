@@ -11,6 +11,7 @@ PKG = Path(__file__).resolve().parents[2] / "hyperspace"
 LEAVES = {
     "modbank": set(),
     "tempo": set(),
+    "linkfollow": set(),
     "lfo": {"modbank", "writes"},
     "envelope": {"modbank", "writes"},
     "sequencer": {"writes"},

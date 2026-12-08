@@ -15,7 +15,7 @@ from support import live_audio
 from support.meta_controller import _pointed
 from support.undo import boot
 
-from hyperspace import audio, devices
+from hyperspace import audio
 
 BLACKHOLE = "BlackHole 16ch"
 LIT = 0.2          # a lane the tone reaches reads above this
@@ -50,7 +50,7 @@ def _peaks(x, secs: float) -> tuple[float, float]:
     end = time.monotonic() + secs
     while time.monotonic() < end:
         x.audio.step(FRAME)
-        x.audio.publish(x.one.sources)
+        x.audio.publish()
         for k, d in enumerate((x.one, x.two)):
             v = d.router.feeds.get("lane@bass")
             if v is not None:
@@ -64,10 +64,8 @@ def test_a_tone_raises_only_the_deck_whose_analyzer_taps_its_channel(tmp_path):
     rate = float(audio.sd.query_devices(info["index"])["default_samplerate"])
     x = _pointed(boot(tmp_path / "home"))
     x.audio = x.r.audio
-    # the input opened as an audio-in device opens it, at the device's own rate
-    bh = devices.AudioInDevice("bh", {"device": BLACKHOLE, "rate": rate},
-                               devices.Context(audio=x.audio))
-    bh.open()
+    # BlackHole as this Mac's input ``bh``, at the device's own rate
+    bh = live_audio.open_input(x.audio, "bh")
     try:
         one = x.one.add_analyzer("bass", "bh", [13, 14])
         two = x.two.add_analyzer("bass", "bh", [15, 16])

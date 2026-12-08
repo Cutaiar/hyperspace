@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "mask-as-picture",
  "note": "plan 39 T2's proof preset (a test fixture, never a factory preset): the still on channel a made a mask by its brightness (matte.key 0.95, feathered 4 px: the white disc passes) and the mask wired straight into All outputs (channel.a → matte.image, matte → output.all.image) — white where it passes, black elsewhere (decision 2, hand check AJ.6)",
  "values": {
@@ -98,10 +98,14 @@
  "graph": {"frame": "wired",
  "nodes": [
   {"kind": "hands"},
-  {"kind": "matte"}
+  {"kind": "matte"},
+  {"kind": "analyzer", "id": "analyzer", "source": "audio", "taps": [[1, 1.0]]}
  ],
  "wires": [
   {"from": "channel.a", "to": "matte.1.image"},
   {"from": "matte.1", "to": "output.all.image"}
- ]}
+ ]},
+ "layout": {
+  "analyzer:analyzer": [-650, 0]
+ }
 }

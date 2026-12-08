@@ -25,7 +25,9 @@ it (`pictureids.document`), which ``/14`` is the first to promise, then
 the old analyzer's bare ids as the `analyzer` device's (`analyzerids.fragment`),
 which ``/15`` is the first to promise, and last each effect's first picture
 as its slot 1 (`slotids.document`) and each placed node's pose by its pose
-params (`poseids.document`), which ``/16`` is the first to promise. A step
+params (`poseids.document`), which ``/16`` is the first to promise, then its
+analyzer and interface device members as analyzer nodes
+(`analyzernodes.fragment`), which ``/17`` is the first to promise. A step
 that renames a group patch's group (`cameraids.GROUPS`: the
 `camera` group of before ``/11`` is today's `transform`) runs only on a
 patch older than the version that renamed it, so a group named today is
@@ -42,6 +44,7 @@ from hyperspace.patches import GROUP_KEY, KEYED, KIND, MODULE_KIND, MODULE_VERSI
 
 from . import (
     analyzerids,
+    analyzernodes,
     backdrops,
     cameraids,
     graphmigrate,
@@ -235,7 +238,7 @@ def moved_note(src: str, dst: str, name: str, values: dict) -> str:
 
 def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None,
             moved: dict | None = None) -> dict:
-    """Fragment `doc` as a ``patch/16``, a copy; one already current as it
+    """Fragment `doc` as a ``patch/17``, a copy; one already current as it
     is, less the bitmap's ids (`loadables.bitmap_ids`). `files`: the effect specs its depths are measured against
     (`retaper.fx_files`; the shader folder's when None); `notes`, given,
     takes what the lift says (`backdrops.fragment`'s rows kept onto a host's
@@ -288,9 +291,11 @@ def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = N
     # an output's picture mute
     out = pictureids.document(out, notes)
     # the old analyzer's bare ids the `analyzer` device's
-    out = analyzerids.fragment(out, notes, P.DEVICES)
+    out = analyzerids.fragment(out, notes, analyzernodes.DEVICES_KEY)
     # an effect's first picture its slot 1
     out = slotids.document(out)
-    # a placed node's pose by its pose params, last of all
+    # a placed node's pose by its pose params
     out = poseids.document(out, fractals=False)
+    # its analyzers and interfaces as analyzer nodes, last of all
+    out = analyzernodes.fragment(out, notes)
     return {**out, "schema": SCHEMA}

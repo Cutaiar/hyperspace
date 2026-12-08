@@ -94,8 +94,7 @@ def _a_meta_param_in_a_decks_section_takes_the_meta_stack(pane):
 
 def _a_param_undo_does_not_watch_leaves_it_to_the_section(pane):
     """`audio.mic` is never saved: over it in the audio section, the section says. A
-    desk's alias of an analyzer's param (`band.ctl.*`) is none of undo's either; an
-    analyzer device's own param says its own stack."""
+    desk's alias of an analyzer's param (`band.ctl.*`) is none of undo's either."""
     r, d = pane
     p = r.panel
     frame(p, "audio")
@@ -104,8 +103,6 @@ def _a_param_undo_does_not_watch_leaves_it_to_the_section(pane):
     assert p.in_meta_section()
     p._param_under = r.reg["band.ctl.0.thr"]
     assert not undo.watched(p._param_under) and p.in_meta_section() is True
-    p._param_under = r.reg["band.analyzer.0.thr"]
-    assert p.in_meta_section() == undo.DEVICE + "analyzer"
 
 
 def _the_canvas_is_the_panels_deck_whatever_has_the_focus(pane):
@@ -130,7 +127,7 @@ def test_cmd_z_reaches_the_stack_of_the_section_or_param_under_the_mouse(pane, s
 
 
 def test_every_meta_section_named_is_a_real_panel_section():
-    """Output, hands and audio; an analyzer's settings are its device's, on no section."""
+    """Output, hands and audio; an analyzer's settings are its node's, on no section."""
     assert {"audio", "hands", "output"} <= set(META_SECTIONS)
     assert set(META_SECTIONS) <= set(PAGE_KEYS) and set(META_SECTIONS) <= set(ui_pane.KEYS)
     assert not {"view", "graph", "routing", "lfo", "loadable", "analyzer"} & set(META_SECTIONS)

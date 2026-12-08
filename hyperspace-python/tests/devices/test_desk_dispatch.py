@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import pytest
 from support import band_presets
+from support.analyzer import seat
 from support.device_inputs import APC, LAUNCH, build, entries, frame  # noqa: F401
 from support.midi import cc, note, push, rig, shift  # noqa: F401
 
@@ -76,6 +77,7 @@ def test_invariant_controls_mean_one_thing_on_both_layers(rig):
 
 def test_an_unmapped_control_is_dark_and_does_nothing_on_either_layer(rig):
     reg = rig.reg
+    seat(reg, rig.audio)
     # patch layer: device knobs 5–8 are free in the factory desk (1–4 are
     # apc40.SCENE) — their rings off, their turns dead;
     # the analyzer presets' clip row is dark
@@ -87,7 +89,7 @@ def test_an_unmapped_control_is_dark_and_does_nothing_on_either_layer(rig):
     assert sent_notes(rig, apc40.N_CLIP[1], channel=0)[-1] == 0
     band_presets.seed(rig.home)
     push(rig, note(apc40.N_CLIP[1], channel=4))
-    assert rig.control.current.get("analyzer") is None
+    assert rig.control.on_preset() is None
     # global layer: track knobs 6–8 are free — dark and dead, no fall-through
     # to the loadable patch's view faders
     rig.out.sent.clear()
@@ -204,6 +206,7 @@ def test_shift_layer_controls_drive_the_selected_band(rig):
     so it continues from the ring it was just sent — no pickup —
     and a band switch re-draws the ring, which re-bases it again."""
     reg, control = rig.reg, rig.control
+    seat(reg, rig.audio)
     atk = reg["band.sel.atk"]
     before = atk.norm
     push(rig, cc(0x15, 0))            # the patch layer: nothing there
@@ -226,8 +229,9 @@ def test_shift_layer_controls_drive_the_selected_band(rig):
     for x in rig.midi.bindings:
         x.pickup = False
     push(rig, cc(apc40.CC_FADER, 0, channel=2))
-    assert rig.audio.analyzer("analyzer").chain.params[2].post == 0.0
-    assert rig.audio.analyzer("analyzer").chain.params[1].post == 1.0
+    chain = rig.audio.controls().chain
+    assert chain.params[2].post == 0.0
+    assert chain.params[1].post == 1.0
     push(rig, cc(apc40.CC_FADER, 0, channel=7))
-    assert rig.audio.analyzer("analyzer").chain.params[7 - 7].post == 1.0  # channel 8 is master trim
+    assert chain.params[7 - 7].post == 1.0  # channel 8 is master trim
     assert rig.reg["band.analyzer.trim"].position() == 0

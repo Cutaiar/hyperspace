@@ -9,6 +9,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+from support.analyzer import seat
 from support.device_inputs import APC, LAUNCH, build, entries, frame  # noqa: F401
 from support.midi import K_MIX, TICK, cc, note, push, rig, shift, slew_rig  # noqa: F401
 from support.undo import boot, frames, settle
@@ -54,6 +55,7 @@ def push_port(r, port: str, *msgs) -> None:
 # ---------------------------------------------------------------- pickup
 
 def test_an_abs_fader_does_nothing_until_it_reaches_its_params_value(rig):
+    seat(rig.reg, rig.audio)
     # a knob exactly on its value is caught and follows
     b = rig.reg["shape.1.bright"]
     b.set_norm(0.5)
@@ -338,6 +340,7 @@ def test_a_reconnect_forgets_where_every_fader_was(rig):
     is known, so only an on-value catch counts). The same for MASTER, an
     invariant fader, through the power-up alone."""
     reg = rig.reg
+    seat(reg, rig.audio)
     band, gain = reg["band.analyzer.0.post"], reg["output.dim"]
     shift(rig)
     band.set_norm(0.5)

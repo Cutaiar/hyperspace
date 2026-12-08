@@ -267,13 +267,11 @@ from . import (
     pinch,
     ui,
     ui_analyzer_node,
-    ui_analyzers,
     ui_browse,
     ui_camera,
     ui_fields,
     ui_fx,
     ui_instances,
-    ui_interface,
     ui_kinect,
     ui_kit,
     ui_lfo,
@@ -379,9 +377,6 @@ BUNDLE_STEP = 0.5        # px a cable, past the first
 BUNDLE_MAX = 7.5         # the cap: a bundle of ten cables or more (3 + 9 × 0.5)
 EXPAND_TIP = "Expand this node: a row per port, its real cables"
 COLLAPSE_TIP = "Collapse this node: its title and a few lines, one wire per neighbour"
-SHOW_ANALYZERS_TIP = ("Show the analyzers listening to this interface, a node each "
-                      "(a lane with no cable yet is wired from its analyzer's node)")
-FOLD_ANALYZERS_TIP = "Fold the analyzers into this node: their cables leave it, one outlet a lane"
 ADD_ANALYZER_TIP = ("An analyzer of this patch: a node with a band out per lane, listening to "
                     "AUDIO's pick until its pane points it at an input. Saved with the patch.")
 ALL_TIP = ("Expand every node (a row per port, every cable) — or collapse them all back "
@@ -710,34 +705,18 @@ def view_of(panel) -> graphview.View | None:
     spec = getattr(gs, "spec", None)
     # the loadable patch's groups (made, opened, renamed: a new view)
     groups = getattr(getattr(getattr(panel, "library", None), "loaded_patch", None), "groups", None)
-    unfolded = unfolded_clusters(st, devices)
     # the deck's analyzer nodes, running (`deck.AnalyzerNodes.held`)
     held = getattr(getattr(gs, "analyzers", None), "held", None)
-    k = (graphview.key(table, reg, router, devices, rgraph, spec), groups_key(groups), unfolded,
+    k = (graphview.key(table, reg, router, devices, rgraph, spec), groups_key(groups),
          graphview.analyzers_key(held))
     if st["view"] is None or st["key"] != k:
         st["view"] = graphview.build(table, reg, router, devices, rgraph, spec,
                                      slots=getattr(panel, "outputs", None) or (),
-                                     groups=groups, open_clusters=unfolded, analyzers=held)
+                                     groups=groups, analyzers=held)
         st["key"] = k
     else:
         graphview.refresh(st["view"], reg, router, lambda nid: collapsed(st, nid))
     return st["view"]
-
-
-def unfolded_clusters(st: dict, devices=None) -> frozenset[str]:
-    """The interface nodes whose analyzers are drawn: an interface's node is
-    expanded (`is_open`) while its analyzers are, and every one starts
-    collapsed, so folded. Page state for this session only, as every node's
-    expanded state is (`toggle_open`). Only the nodes of the `audio-in`
-    devices of `devices`: expanding any other node leaves the view as it is."""
-    # DEBT: interface-fold-session-only
-    opened = st.setdefault("open", set())
-    if not opened:
-        return frozenset()
-    mine = {f"device:{getattr(d, 'role', '')}" for d in devices or ()
-            if getattr(d, "kind", "") == "audio-in"}
-    return frozenset(opened & mine)
 
 
 def groups_key(groups) -> tuple:
@@ -792,9 +771,8 @@ def hidden_ids(st: dict, view: graphview.View) -> frozenset[str]:
     holes), so a node shown again lands where the layout of everything
     would put it, and the next tidy lays it in.
     And a folded group's members, whatever the chip —
-    their group's node stands for them until +, and a folded interface's
-    analyzers, which its node stands for."""
-    fold = frozenset(graphview.folded(view)) | frozenset(graphview.folded_clusters(view))
+    their group's node stands for them until +."""
+    fold = frozenset(graphview.folded(view))
     if not st.get("patch_only", PATCH_ONLY):
         return fold
     keep = graphview.patch_only(view) | st.get("revealed", set())
@@ -879,8 +857,7 @@ def laid_out(st: dict, view: graphview.View, stored=None) -> graphview.Layout:
     title and lines, an expanded one its ports, the idle nodes brought
     on (`reveal_node`) under the rest; a node the preset only view hides takes no room (a
     folded group's member still does: its group's node sits where it is)."""
-    hidden = (frozenset(st.get("hide", ())) - frozenset(graphview.folded(view))
-              - frozenset(graphview.folded_clusters(view)))
+    hidden = frozenset(st.get("hide", ())) - frozenset(graphview.folded(view))
     return graphview.layout(
         view, stored, st["unfolded"], collapsed=lambda nid: collapsed(st, nid),
         revealed=st.get("revealed", ()),
@@ -1615,11 +1592,6 @@ def _select(st: dict, view: graphview.View) -> None:
     GRAPH"), selected and brought on screen."""
     if st.pop("deselect", False):
         ed.clear_selection()
-    tucked = graphview.folded_clusters(view)
-    under = [tucked[i] for i in selected_ids(st) if i in tucked]
-    if under:                                   # folded over the selection: the interface
-        ed.clear_selection()
-        ed.select_node(ed.NodeId(_id(st, "n:" + under[0].id)))
     gid = st.pop("select_group", None)          # Rename… (its side pane's name)
     g = view.group(gid) if gid else None
     if g is not None:
@@ -1628,13 +1600,6 @@ def _select(st: dict, view: graphview.View) -> None:
         return
     nid = st.pop("select_node", None)
     got = view.node(nid) if nid else None
-    cluster = graphview.folded_clusters(view).get(got.id) if got is not None else None
-    if cluster is not None:
-        # an analyzer under a folded interface: unfold it, and select the analyzer
-        # once it is drawn (next frame)
-        st["open"].add(cluster.id)
-        st["select_node"] = nid
-        return
     if got is not None and not drawn_node(st, got):
         # a member of a folded group: the group is what is drawn, so it is selected
         g = graphview.folded(view).get(got.id)
@@ -3040,7 +3005,7 @@ def _wiring(st: dict, view: graphview.View):
         held = st["wiring"] = (k, graphview.wiring(
             view, lambda nid: collapsed(st, nid), lambda c: drawn_cable(st, c),
             lambda nid: _drawn_id(st, view, nid),
-            folded={**graphview.folded(view), **graphview.folded_clusters(view)}))
+            folded=graphview.folded(view)))
     else:
         graphview.readings(held[1][1])
     return held[1]
@@ -3153,7 +3118,6 @@ def _set_detail(st: dict, view: graphview.View) -> None:
         st["sketch_view"], st["sketches"] = view, {}
         # a pin a cable ends on: `VPort.patched` is the row's, any of its pins
         st["wired"] = {e for c in view.cables for e in (c.src_port, c.dst_port)}
-        st["wired"].update(p.id for c in view.clusters for p in c.ports)
 
 
 def _sketch_key(st: dict, n: graphview.VNode) -> tuple:
@@ -3290,7 +3254,7 @@ SHUT_GLYPH, OPEN_GLYPH = "\u25b8", "\u25be"      # …off the kit
 # a band's colour by what its node is. Red and orange are the error's and
 # the brand's, so no kind takes one
 CONTROL_HUE = (0.90, 0.72, 0.30)     # what a hand moves: a device, a source
-AUDIO_HUE = (0.36, 0.78, 0.46)       # an analyzer: a patch's node, or a device's
+AUDIO_HUE = (0.36, 0.78, 0.46)       # an analyzer node
 MOD_HUE = (0.62, 0.50, 0.92)         # what moves a param by itself
 MEDIA_HUE = (0.34, 0.62, 0.96)       # what brings a picture in
 WORLD_HUE = (0.28, 0.76, 0.80)       # what is drawn in the world, and what draws it
@@ -3458,9 +3422,7 @@ def _section_bands(st: dict, nid: str, bands: list[tuple[float, bool | None]]) -
 
 def node_hue(n: graphview.VNode) -> tuple[float, float, float]:
     """The hue that says what node `n` is (`KIND_HUE`; a render node's by
-    its class, `RENDER_HUE`; an analyzer's device node `AUDIO_HUE`). Pure: no imgui."""
-    if n.kind == "device" and getattr(n.ref, "kind", "") == "analyzer":
-        return AUDIO_HUE
+    its class, `RENDER_HUE`; an analyzer node `AUDIO_HUE`). Pure: no imgui."""
     if n.kind in graphview.FRAME_VKINDS and n.ref is not None:
         for cls in type(n.ref).__mro__:
             if cls.__name__ in RENDER_HUE:
@@ -3522,8 +3484,7 @@ def _node_head(st: dict, n: graphview.VNode, live: bool, shut: bool,
         toggle_open(st, n.id)
     if live and imgui.is_item_hovered():
         ed.suspend()
-        ui.tooltip((SHOW_ANALYZERS_TIP if shut else FOLD_ANALYZERS_TIP) if n.children
-                   else EXPAND_TIP if shut else COLLAPSE_TIP)
+        ui.tooltip(EXPAND_TIP if shut else COLLAPSE_TIP)
         ed.resume()
     imgui.same_line(at_words)
     _mid(y0, head_row(), imgui.get_font_size())
@@ -3556,19 +3517,13 @@ def _node(st: dict, n: graphview.VNode, drawn: set[str]) -> None:
     live = hot(st, n.id)
     shut = collapsed(st, n.id)
     has_in = any(p.direction == graphview.IN for p in n.ports)
-    # (an interface's outlets are rows, not a stub's: its cables end at them)
-    has_out = not n.children and any(p.direction == graphview.OUT for p in n.ports)
+    has_out = any(p.direction == graphview.OUT for p in n.ports)
     deep = _node_head(st, n, live, shut, has_in, has_out, drawn)
     # every row from the first header down: its top, and what it is (`_section_bands`)
     bands: list[tuple[float, bool | None]] = []
     if n.thumb is not None:                     # collapsed or not
         _thumb(st, n, last=shut)
-    if n.children:                              # an interface: its channels, then its outlets
-        for line in graphview.summary(n):
-            imgui.text_disabled(ui.fit_text(line, NODE_W))
-        for port in n.ports:
-            _port(st, port, drawn)
-    elif shut:                                  # its title and at most five lines
+    if shut:                                  # its title and at most five lines
         # (a picture node's lines are its hover's)
         for line in (graphview.summary(n) if n.thumb is None else ()):
             imgui.text_disabled(ui.fit_text(line, NODE_W))
@@ -3650,8 +3605,6 @@ def group_edit(panel) -> graphview.Edit | None:
     e.push = lambda label: undo.push(label, load=True)
     e.loaded_patch = getattr(getattr(panel, "library", None), "loaded_patch", None)
     e.slots = getattr(panel, "outputs", None) or ()     # (a window's name, in the chip's words)
-    store = getattr(getattr(panel, "devices", None), "store", None)
-    e.device_entries = (lambda: list(store.raw)) if store is not None else (lambda: ())
     return e
 
 
@@ -4157,8 +4110,6 @@ WIRE_AS_SAVED_TIP = ("Wire each open pin as the patch was saved, where this load
 SAVE_PATCH_TIP = ("Save this group as a patch: its nodes, values, wires, rows and the cables "
                   "across its edge — the patch's file, nothing else written")
 SHEET_UP = "{n} control{s} the loadable patch already uses: the sheet asks which keeps each"
-SHEET_DEVICES_UP = ("{n} device{s} set up differently in the environment: the sheet asks "
-                    "which keeps each")
 SPAWN_CANCELLED = "spawn of {name} cancelled: nothing landed"
 NO_LIBRARY = "no library: nothing to spawn"
 WAITS_FOR = "waits for "    # a spawn's rows the meta controller lacks (`devices.want_words`')
@@ -4239,9 +4190,6 @@ def view_centre(panel) -> tuple[float, float]:
     return (round((x0 + x1) / 2 - px), round((y0 + y1) / 2 - py))
 
 
-NO_DEVICE_LIST = "no device list on this Mac: {roles} not added"
-
-
 def spawn(panel, slug: str, at=None, splice=None, hand: bool = False) -> str | None:
     """Spawn patch `slug`: `Library.read_patch`, then
     `patches.spawn` over a `Host` of the live parts, its layout placed at
@@ -4280,17 +4228,15 @@ def spawn(panel, slug: str, at=None, splice=None, hand: bool = False) -> str | N
         if why is not None:
             _note(st, why)
             return why
-    differ = ui_routing.device_differs(panel, landing)
-    if not landing.conflicts and not differ:
+    if not landing.conflicts:
         return land_spawn(panel, landing, {}, splice, hand)
     name = landing.group.get("name") or stem
 
     def cancelled() -> None:
         _note(st, None)
         st["said"] = SPAWN_CANCELLED.format(name=name)
-    panel.spawn_question = (landing, {**{k: graphview.PATCH_SIDE
-                                         for k in range(len(landing.conflicts))},
-                                      **dict.fromkeys(differ, graphview.LOADABLE_SIDE)},
+    panel.spawn_question = (landing, {k: graphview.PATCH_SIDE
+                                      for k in range(len(landing.conflicts))},
                             lambda choices: land_spawn(panel, landing, choices, splice, hand),
                             cancelled)
     lrn = getattr(panel, "learn", None)
@@ -4298,9 +4244,7 @@ def spawn(panel, slug: str, at=None, splice=None, hand: bool = False) -> str | N
         lrn.hold(True)                      # the hands learn nothing while it asks
     k = len(landing.conflicts)
     _note(st, None)
-    n = len(differ)
-    st["said"] = (SHEET_UP.format(n=k, s="" if k == 1 else "s") if k
-                  else SHEET_DEVICES_UP.format(n=n, s="" if n == 1 else "s"))
+    st["said"] = SHEET_UP.format(n=k, s="" if k == 1 else "s")
     return None
 
 
@@ -4313,11 +4257,7 @@ def land_spawn(panel, landing, choices, splice=None, hand: bool = False) -> str 
     e = group_edit(panel)
     if e is None:
         return NO_LIBRARY
-    sides = {k: v for k, v in choices.items() if isinstance(k, str)}
-    devices = land_devices(panel, landing, sides)   # the environment's, before the patch's
     why = e.splice(landing, splice, choices) if splice is not None else e.spawn(landing, choices)
-    if why is None and devices:
-        e.said = f"{e.said}; {devices}" if e.said else devices
     if why is None and e.said:
         waits = ui_routing.sheet_wants(panel, landing, choices)
         if waits:
@@ -4326,38 +4266,6 @@ def land_spawn(panel, landing, choices, splice=None, hand: bool = False) -> str 
         # every member, not only the ones the patch saved a place for
         pick_up(panel, list(dict.fromkeys([*landing.group.get("nodes", ()), *landing.layout])))
     return _group_said(panel, e, why)
-
-
-def land_devices(panel, landing, sides=None) -> str:
-    """A landing's device members into the environment's device list
-    (`patches.device_plan` against it): each new role adopted
-    (`DeviceList.adopt`) and the list applied once (`DeviceRegistry.relist`);
-    a role listed already is used, not copied. One set up differently keeps
-    the environment's, unless `sides` (role → ``"patch"`` / ``"preset"``, the
-    sheet's) answers the group's: its own fields then replace the entry's
-    (`DeviceList.update`). What to say ("" for a patch with none). The devices
-    land whatever the patch then does: removing a group leaves its devices
-    too."""
-    if not landing.devices:
-        return ""
-    regs = getattr(panel, "devices", None)
-    store = getattr(regs, "store", None)
-    if regs is None or store is None:
-        return NO_DEVICE_LIST.format(roles=", ".join(e["role"] for e in landing.devices))
-    plan = patches.device_plan(landing.devices, store.raw)
-    for entry in plan.add:
-        store.adopt(entry)
-    taken = []
-    for role in plan.offered:
-        if (sides or {}).get(role) != graphview.PATCH_SIDE:
-            continue
-        before = next(dict(e) for e in store.raw if e.get("role") == role)
-        store.update(role, **plan.fields(role))
-        if next(e for e in store.raw if e.get("role") == role) != before:
-            taken.append(role)
-    if plan.add or taken:
-        regs.relist()
-    return plan.words_for(taken)
 
 
 def wire_as_saved(panel, gid: str) -> str | None:
@@ -5389,9 +5297,6 @@ def _hover(st: dict, view: graphview.View, panel=None) -> None:
         elif n is not None and n.faint:
             tip = (f"{n.label}\n{UNFED_TIP.format(need=graphview.needs_input(n)) if n.unfed else FAINT_TIP}"
                    + (f"\n{n.status}" if n.status else ""))
-        elif n is not None and n.children:
-            names = graphview.channel_names(n)
-            tip = "\n".join([n.label, n.status, *([", ".join(names)] if names else [])])
         elif n is not None and n.status:
             tip = f"{n.label}\n{n.status}"
     if tip:
@@ -5948,12 +5853,6 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     if ui_analyzer_node.is_node(n):             # the patch's analyzer: source, taps, its bands
         ui_analyzer_node.body(panel, n)
         return
-    if ui_analyzers.is_analyzer_node(n):        # an analyzer device: meters, knobs, its strip
-        ui_analyzers.body(panel, n.ref)
-        return
-    if ui_interface.is_interface_node(n):       # an interface: its channels, its analyzers' map
-        ui_interface.body(panel, n.ref)
-        return
     if n.kind == "channel":                     # a channel: picture, bin, source, transport
         ui_media.body(panel, rgraph.channel_letter(n.id.partition(":")[2]) or "a")
         return
@@ -6337,7 +6236,7 @@ def page_node(n: graphview.VNode) -> str | None:
     are `ui.META_SECTIONS`: the Leap's device node (hands), an output
     window and All outputs (output), and the group node of those sections'
     params — output and hands. None for every other node, which keeps its
-    selection view — an analyzer's device node and the Canvas among them,
+    selection view — an analyzer node and the Canvas among them,
     whose controls are their own rows. Pure: no imgui."""
     if n.kind == "device" and _stands_for_hands(n):
         return "hands"
@@ -7860,98 +7759,6 @@ def _fixture_node_cut(panel, st: dict, view: graphview.View, n: graphview.VNode)
     _note(st, graphview.NOT_REMOVABLE.format(label=n.label))
 
 
-REMOVED = "removed from the device list: {roles}"
-REMOVE_CANCELLED = "nothing removed"
-NO_REMOVE = "no device list on this Mac: nothing removed"
-REMOVE_NAMES = {"audio-in": "{role} (interface)", "analyzer": "{role} (analyzer)"}
-
-
-def remove_devices(panel, *nids: str) -> str | None:
-    """Delete on device nodes of the list: an interface (and the analyzers
-    listening to it) or an analyzer (`graphview.device_removal`), asked first —
-    the removal sheet (`panel.removal_question`, drawn by `ui_routing.modal`) names
-    the devices and how many of the loaded patch's routes will rest. Remove takes them
-    out of the shared device list in one edit (`land_removal`), so out of every
-    patch, and the registry relists; Cancel changes nothing. A sheet already up
-    takes these as well: one sheet, one count. It is not an undo step: the list is
-    not the patch's. None when no node is such a device, "" once asked; with no
-    device list there is no sheet, only a note."""
-    st = _state(panel)
-    regs = getattr(panel, "devices", None)
-    store = getattr(regs, "store", None)
-    devs = list(getattr(regs, "devices", ()) or ())
-    if store is None:
-        if graphview.device_removal(devs, nids) is None:
-            return None
-        _note(st, NO_REMOVE)
-        return NO_REMOVE
-    pending = ui_routing.removal_sheet(panel)
-    ids = [*(f"device:{r}" for r in pending[0].roles), *nids] if pending else list(nids)
-    router = ui_routing.router_of(panel)
-    rows = router.table.bindings if router is not None else ()
-    resting = [str(d.role) for d in devs if not store.is_on(str(d.role))]
-    removal = graphview.device_removal(devs, ids, rows, resting)
-    if removal is None:
-        return None
-    kinds: dict[str, str] = {str(d.role): str(d.kind) for d in devs}
-    names = {r: REMOVE_NAMES[kinds[r]].format(role=r) for r in removal.roles}
-
-    def cancelled() -> None:
-        _note(st, None)
-        st["said"] = REMOVE_CANCELLED
-
-    panel.removal_question = (removal, names, lambda: land_removal(panel, removal), cancelled)
-    lrn = getattr(panel, "learn", None)
-    if lrn is not None and hasattr(lrn, "hold"):
-        lrn.hold(True)                      # the hands learn nothing while it asks
-    _note(st, None)
-    st["said"] = ""
-    return ""
-
-
-def land_removal(panel, removal: graphview.Removal) -> str:
-    """Take `removal.roles` out of the device list in one edit
-    (`DeviceList.remove_many`) and apply it once (`DeviceRegistry.relist`). The
-    roles are worked out again from the list as it is now: an analyzer of a
-    removed interface that arrived since the sheet went up goes with it, and none
-    is left listening to an interface that is gone. The routes that read their
-    lanes stay in the patch, resting. The words said."""
-    st = _state(panel)
-    regs = getattr(panel, "devices", None)
-    store = getattr(regs, "store", None)
-    if regs is None or store is None:
-        _note(st, NO_REMOVE)
-        return NO_REMOVE
-    boards = {r for r in removal.roles
-              if any(e.get("role") == r and e.get("kind") == "audio-in" for e in store.raw)}
-    roles = [*removal.roles, *(str(e["role"]) for e in store.raw
-                               if e.get("kind") == "analyzer" and e.get("source") in boards)]
-    gone = store.remove_many(roles)
-    if gone:
-        regs.relist()
-        control = getattr(panel, "control", None)
-        for r in gone:
-            if control is not None and hasattr(control, "forget"):
-                control.forget(r)
-        st.setdefault("open", set()).difference_update(f"device:{r}" for r in gone)
-        st.setdefault("revealed", set()).difference_update(f"device:{r}" for r in gone)
-    _note(st, None)
-    st["said"] = REMOVED.format(roles=", ".join(gone) or "nothing")
-    return st["said"]
-
-
-def _device_node_cut(panel, st: dict, view: graphview.View, n: graphview.VNode) -> None:
-    """Delete pressed on a device node: an interface or an analyzer stays on the
-    canvas until the sheet is answered (`remove_devices`); any other device is the meta
-    controller's, as `_fixture_node_cut` says."""
-    if graphview.device_removal(
-            getattr(getattr(panel, "devices", None), "devices", ()), n.id) is None:
-        _fixture_node_cut(panel, st, view, n)
-        return
-    ed.reject_deleted_item()
-    remove_devices(panel, n.id)
-
-
 def _analyzer_node_cut(panel, st: dict, view: graphview.View, n: graphview.VNode) -> None:
     """Delete pressed on an analyzer node of the patch: it goes like any node of
     the patch, one undo step, its params and its analysis with it
@@ -7988,7 +7795,7 @@ DELETE["lane"] = _lane_cut
 DELETE_NODE = {"modifier": _value_node_cut, "macro": _value_node_cut,
                "lfo": _voice_node_cut, "env": _voice_node_cut,
                "render": _delete_render_node, "output": _delete_render_node,
-               "channel": _delete_render_node, "device": _device_node_cut,
+               "channel": _delete_render_node,
                graphview.ANALYZER: _analyzer_node_cut}
 
 
@@ -8334,10 +8141,6 @@ def _node_menu(panel, view: graphview.View, n: graphview.VNode, m: ui_menu.Menu)
         m.item("delete", lambda: remove_node(panel, n.id), variant="destructive")
     if n.kind == graphview.ANALYZER:
         m.item("delete", lambda: ui_analyzer_node.delete(panel, n.ref.id), variant="destructive")
-    if n.kind == "device" and graphview.device_removal(
-            getattr(getattr(panel, "devices", None), "devices", ()), n.id) is not None:
-        m.item("delete", lambda: remove_devices(panel, n.id), variant="destructive",
-               tip="Removes it from the device list, for every patch")
     if n.kind in graphview.BANK_SCHEMES:          # an LFO, an envelope
         why = voice_refusal(n)
         m.item("delete", (lambda: remove_node(panel, n.id)) if why is None else None,

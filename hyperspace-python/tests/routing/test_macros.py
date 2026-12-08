@@ -104,7 +104,7 @@ def test_a_performer_on_a_macro_moves_only_its_depth_subscribers_the_same_frame(
 @pytest.mark.parametrize("scale", ["shape.1.speed", "macro.4"])
 def test_a_route_scaled_by_anything_but_a_shared_meta_param_is_refused(tmp_path, scale):
     shared = {"source": "lane@analyzer:0", "target": "shape.1.rate.ZW", "op": "push", "value": 0.0625,
-              "scale": "band.analyzer.gain"}
+              "scale": "tempo.bpm"}
     rows = [{"source": "hand:1", "target": "shape.1.bright", "op": "push", "value": 0.3,
              "scale": scale}, shared]
     r = boot(tmp_path)
@@ -117,13 +117,13 @@ def test_a_route_scaled_by_anything_but_a_shared_meta_param_is_refused(tmp_path,
     assert r.router.table.routes() == before                  # nothing landed
     put(tmp_path, "SHARED", routes=[shared], macros={})
     r.loaded_patch.load("SHARED")
-    assert [b.scale for b in r.router.table.routes()] == ["band.analyzer.gain"]
+    assert [b.scale for b in r.router.table.routes()] == ["tempo.bpm"]
     # the ROUTING page's combo offers shared meta params only
     from types import SimpleNamespace
 
     from hyperspace import ui_routing
     offered = {q.id for q in ui_routing._scales(SimpleNamespace(reg=r.reg), "shape.1.rate.ZW")}
-    assert "band.analyzer.gain" in offered and "shape.1.speed" not in offered
+    assert "tempo.bpm" in offered and "shape.1.speed" not in offered
     assert not any(pid.startswith("macro.") for pid in offered)
     assert all(routing.is_scale_id(pid) for pid in offered)
 

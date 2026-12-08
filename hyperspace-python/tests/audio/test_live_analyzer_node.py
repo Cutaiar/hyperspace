@@ -17,7 +17,7 @@ from support import live_audio
 from support.meta_controller import _pointed
 from support.undo import boot
 
-from hyperspace import audio, devices
+from hyperspace import audio
 
 BLACKHOLE = "BlackHole 16ch"
 TARGET = "shape.1.bright"
@@ -54,7 +54,7 @@ def _swing(x, secs: float) -> float:
     end = time.monotonic() + secs
     while time.monotonic() < end:
         x.audio.step(FRAME)
-        x.audio.publish(x.one.sources)
+        x.audio.publish()
         x.one.router.modulate(FRAME)
         x.one.reg.apply()
         most = max(most, abs(float(p.value) - base))
@@ -68,9 +68,7 @@ def test_a_tone_moves_the_patchs_route_and_the_node_survives_a_save(tmp_path):
     x = _pointed(boot(tmp_path / "home"))
     x.audio = x.r.audio
     lp = x.one.loaded_patch
-    bh = devices.AudioInDevice("bh", {"device": BLACKHOLE, "rate": rate},
-                               devices.Context(audio=x.audio))
-    bh.open()
+    bh = live_audio.open_input(x.audio, "bh")
     try:
         lp.load_doc(patch("bass-live", graph={"frame": "wired", "nodes": [
             {"kind": "analyzer", "id": "bass", "source": "bh", "taps": [13, 14]}]},

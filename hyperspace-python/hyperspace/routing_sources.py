@@ -60,8 +60,8 @@ from .motion import OFF, Motion
 # (routing never imports devices), the two held equal by a test. An
 # analyzer's lanes are its owner's (``lane@<id>``)
 BUILTIN_LANES = ("lfo", "env", "seq")
-# an analyzer's lane scheme, less its ``@<id>``: an analyzer device's in the
-# sources, a deck's own analyzer's in that deck's `LaneLayer`
+# an analyzer's lane scheme, less its ``@<id>``: a deck's own analyzer node's, in
+# that deck's `LaneLayer`
 LANE_SCHEME = "lane"
 # the schemes a deck makes for itself and no device feeds: its banks' lanes
 # and its modifiers'. Each router keeps its own

@@ -16,6 +16,7 @@ from hyperspace.audio import AudioEngine
 from hyperspace.control import Control
 from hyperspace.inputs import FILE, Inputs
 from hyperspace.params import build_meta, is_shared_meta_id, part_of
+from hyperspace.routing_sources import LaneLayer
 
 SIXTEEN = {"name": "BlackHole 16ch", "max_input_channels": 16, "default_samplerate": 44_100.0}
 
@@ -92,7 +93,7 @@ def test_the_gain_is_on_the_samples_before_any_analyzer_hears_them(fake_sd, tmp_
     _write(tmp_path, {"bh": {"device": "BlackHole 16ch", "gain": 2.0}})
     eng, ins = _load(tmp_path)
     ins.poll(0.0)
-    lst = eng.add_analyzer("kick", "bh", [[13, 1.0]])
+    lst = eng.add_analyzer("kick", "bh", [[13, 1.0]], owner=LaneLayer())
     block = np.zeros((480, 16))
     block[:, 12] = 0.25
     FakeStream.opened[-1].callback(block, 480, None, None)
@@ -144,27 +145,6 @@ def test_names_refused_by_shape_and_by_another_input(fake_sd):
     assert ins.rename("in", "room") is None and list(ins.inputs) == ["room", "in-2"]
 
 
-def test_an_input_named_as_an_audio_in_role_in_the_device_list_is_not_opened(fake_sd, tmp_path):
-    fake_sd.devices.append(dict(SIXTEEN))
-    roles = {"scarlett"}
-    _write(tmp_path, {"scarlett": {"device": "BlackHole 16ch", "gain": 1.0}})
-    eng, ins = _load(tmp_path, taken=lambda: roles)
-    ins.poll(0.0)
-    assert not FakeStream.opened and "audio-in device's role" in ins.inputs["scarlett"].last
-    roles.add("in")
-    other = ins.add("BlackHole 16ch")
-    assert other == "in-2", "a new input takes no role's name"
-    assert "audio-in device's role" in ins.rename(other, "in")
-    ins.remove(other)
-    roles.discard("in")
-    roles.clear()                                 # the role left the list
-    ins.poll(1.0)
-    assert ins.inputs["scarlett"].status == "connected" and "scarlett" in eng.buses
-    roles.add("scarlett")                         # …and came back: the role wins
-    ins.poll(2.0)
-    assert ins.inputs["scarlett"].status == "lost" and "scarlett" not in eng.buses
-
-
 def test_rename_moves_the_open_bus_and_remove_closes_it(fake_sd, tmp_path):
     fake_sd.devices.append(dict(SIXTEEN))
     _write(tmp_path, {"bh": {"device": "BlackHole 16ch", "gain": 1.0}})
@@ -209,20 +189,16 @@ def test_the_gain_is_a_shared_meta_param_rebuilt_with_the_inputs(fake_sd, tmp_pa
     assert "input.in.gain" not in r
 
 
-def test_an_analyzer_device_may_name_an_input_as_its_source(fake_sd, tmp_path):
-    from hyperspace.devices import AnalyzerDevice, Context, make
-
+def test_an_analyzer_may_name_an_input_as_its_source(fake_sd, tmp_path):
     fake_sd.devices.append(dict(SIXTEEN))
     _write(tmp_path, {"in": {"device": "BlackHole 16ch", "gain": 1.0}})
     eng, ins = _load(tmp_path)
     ins.poll(0.0)
-    d = make({"role": "hats", "kind": "analyzer", "source": "in", "taps": [15, 16]},
-             Context(audio=eng))
-    assert isinstance(d, AnalyzerDevice)
-    d.open()
+    lst = eng.add_analyzer("hats", "in", [15, 16], owner=LaneLayer())
+    assert not lst.live
     FakeStream.opened[-1].callback(np.zeros((480, 16)), 480, None, None)
     eng.step(1 / 60)
-    assert d.status == "connected" and "in:15" in d.last
+    assert lst.live and lst.taps == [(15, 1.0), (16, 1.0)]
 
 
 def test_close_closes_every_stream(fake_sd, tmp_path):

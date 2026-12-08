@@ -1,5 +1,5 @@
-"""The analyzer the engine ran itself as an ordinary analyzer device,
-`analyzer`: the tool lifts every stored surface that named it by bare ids
+"""The analyzer the engine ran itself named `analyzer`, by its id: the tool
+lifts every stored surface that named it by bare ids
 (`tools/migration/analyzerids.py`), and the app reads only today's form."""
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ def test_a_loadable_patch_lifts_to_today_with_its_routes_on_the_analyzer_device(
                                {"from": "shape.1", "to": "scene.geometry"},
                                {"from": "scene", "to": "output.all.image"}]}}
     out = loadables.migrate(doc).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
     assert [(r["source"], r.get("scale")) for r in out["routes"]] == [
         ("lane@analyzer:0", "band.analyzer.gain"), ("hand:right.y", None)]
     assert out["modifiers"][0]["in"] == ["lane@analyzer:2", "lfo:0"]
@@ -68,16 +68,19 @@ def test_a_loadable_patch_lifts_to_today_with_its_routes_on_the_analyzer_device(
     assert loadables.migrate(out).doc == out
 
 
-def test_a_patch_that_reads_the_old_lanes_carries_the_analyzer_it_reads():
+def test_a_patch_that_reads_the_old_lanes_carries_the_analyzer_it_reads_as_a_node():
     doc = {"schema": "hyperspace.patch/14", "name": "p", "note": "", "nodes": [], "wires": [],
            "values": {}, "modifiers": [], "routes": copy.deepcopy(ROUTES[:1]), "desk": [],
            "macros": {}, "lfos": [], "envs": [], "ports": [], "layout": {},
-           patches.DEVICES: [{"role": "scarlett", "kind": "audio-in", "device": "x",
-                              "channels": 0, "rate": 0}]}
+           "devices": [{"role": "scarlett", "kind": "audio-in", "device": "x",
+                        "channels": 0, "rate": 0}]}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/16"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
     assert out["routes"][0]["source"] == "lane@analyzer:0"
-    assert out[patches.DEVICES][-1] == analyzerids.ENTRY
+    assert out["nodes"] == [{"kind": "analyzer", "id": "analyzer", "source": "audio",
+                             "taps": [[1, 1.0]]}]
+    assert "analyzer:analyzer" in out["layout"]
+    assert "devices" not in out, "an interface member is dropped"
     assert fragments.forward(out) == out
 
 
@@ -109,12 +112,12 @@ def test_a_bindings_table_points_its_desk_at_the_analyzer_it_controls():
     assert bindings.migrate(out)[0] == out
 
 
-def test_a_device_list_gets_the_analyzer_once_and_its_sends_on_it():
+def test_a_device_lists_sends_name_the_analyzer_and_no_analyzer_is_added():
     doc = {"schema": "devices/1", "devices": [
         {"role": "bridge", "kind": "bridge", "send": ["lane:*", "param:master.gain"]}]}
     out = machine.devices_doc(doc)
-    assert out["devices"][0]["send"] == ["lane@analyzer:*", "param:band.analyzer.gain"]
-    assert out["devices"][-1] == analyzerids.ENTRY
+    assert out["devices"] == [{"role": "bridge", "kind": "bridge",
+                               "send": ["lane@analyzer:*", "param:band.analyzer.gain"]}]
     assert machine.devices_doc(out) is None
     mine = {"schema": "devices/1", "devices": [{"role": "analyzer", "kind": "analyzer",
                                                 "source": "scarlett"}]}
@@ -126,7 +129,7 @@ def test_an_install_holds_the_analyzers_settings_its_layout_and_its_node(tmp_pat
                         {"f": 5000.0, "q": 1.0, "curve": "rect", "name": "hat"}]}
     band = tmp_path / "patches" / "band"
     band.mkdir(parents=True)
-    (band / "two.json").write_text(json.dumps({"schema": "hyperspace.patch/16",
+    (band / "two.json").write_text(json.dumps({"schema": "hyperspace.patch/17",
                                                "group": "band", "name": "Two",
                                                "layout": layout, "values": {}}))
     doc = {"schema": "hyperspace.install/1", "name": "rig", "startup": None, "bank": [],

@@ -122,15 +122,6 @@ def test_delete_is_one_undo_step_its_routes_stay_resting_and_an_undo_brings_it_b
     assert x.one.reg["band.bass.gain"].value == pytest.approx(2.0)
 
 
-def test_a_node_deleted_over_an_analyzer_device_of_its_id_gives_the_lane_back_to_it(x):
-    """Until the old casting goes: the environment's ``analyzer`` device is
-    shadowed in this deck while the node stands, and read again once it goes."""
-    graphview.analyzer_add(_edit(x))
-    assert x.one.reg["band.analyzer.gain"].group == "bands"
-    assert graphview.analyzer_drop(_edit(x), "analyzer") is None
-    assert x.one.reg["band.analyzer.gain"].group == "analyzer"
-
-
 def test_a_stems_patch_of_five_nodes_spawns_drawn_and_placed(x):
     nodes = [G.AnalyzerAt(s, "in", ((k + 1, 1.0),), s.title()).to_json()
              for k, s in enumerate(STEMS)]

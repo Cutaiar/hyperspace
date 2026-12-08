@@ -5,7 +5,7 @@
 import math
 
 import pytest
-from support.analyzer import feed
+from support.analyzer import feed, seat
 from support.pad_learn import ScriptedPad
 from support.pad_learn import rig as pad_rig  # noqa: F401
 from support.routing import rig
@@ -94,6 +94,7 @@ def test_a_push_adds_depth_times_deflection_from_the_rest_the_source_publishes(p
 
 def test_an_analyzer_lane_is_read_as_lane_over_ceil():
     r = rig()
+    seat(r.reg, r.audio)
     b = r.reg["shape.1.bright"]
     b.set_value(1.0)
     base = b.norm

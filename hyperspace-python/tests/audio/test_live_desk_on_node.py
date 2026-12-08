@@ -1,10 +1,10 @@
 """Real audio through BlackHole 16ch into the on-air deck's analyzer node, with
 the desk's controls on it: deck 1, on air, holds node ``analyzer`` on channels
-13–14 beside the environment's device ``analyzer``. A band patch opened from the
-desk (``band.preset``) changes how the node's band 1 answers a tone on 13; with
-that band put back to its stock strip, the desk's band reset (``band.reset``)
-puts it back to the patch's and leaves the device's alone. BlackHole loops each
-output channel back to the same input channel.
+13–14. A band patch opened from the desk (``band.preset``) changes how the
+node's band 1 answers a tone on 13; with that band's trim moved off the
+patch's, the node's own band reset and the desk's (``band.reset``) each put it
+back to the patch's.
+BlackHole loops each output channel back to the same input channel.
 
 Channels 13–16 only: BlackHole mixes every client, and the live rig listens
 on 1–12. Runs with ``HYPERSPACE_LIVE_AUDIO=1`` and BlackHole 16ch present."""
@@ -19,7 +19,7 @@ from support import band_presets, live_audio
 from support.meta_controller import _pointed
 from support.undo import boot
 
-from hyperspace import audio, devices
+from hyperspace import audio
 
 BLACKHOLE = "BlackHole 16ch"
 SECS = 2.0
@@ -55,7 +55,7 @@ def _peak(x, secs: float) -> tuple[float, float]:
     end = time.monotonic() + secs
     while time.monotonic() < end:
         x.audio.step(FRAME)
-        x.audio.publish(x.one.sources)
+        x.audio.publish()
         x.one.router.modulate(FRAME)
         x.one.reg.apply()
         v = x.audio.sent_lanes("lane@analyzer")
@@ -83,6 +83,14 @@ def _heard(x, hz: float, rate: float) -> float:
     pytest.fail(f"no tone reached {BLACKHOLE} channel 13 in {TRIES} tries")
 
 
+def _stock_band_1(x, node) -> None:
+    """Band 1 of `node` set to its stock strip param by param, as a hand would."""
+    from hyperspace.analyzer import band_strip, stock_values
+    strip = band_strip(stock_values(node.chain.band_names), node.chain.n, bands=(1,))
+    for pid, v in strip.items():
+        x.one.reg[f"band.analyzer.{pid.partition('.')[2]}"].set(v)
+
+
 def test_a_desk_band_patch_and_reset_reach_the_on_air_node(tmp_path):
     info = _blackhole()
     rate = float(audio.sd.query_devices(info["index"])["default_samplerate"])
@@ -91,9 +99,7 @@ def test_a_desk_band_patch_and_reset_reach_the_on_air_node(tmp_path):
     band_presets.seed(home)
     x.audio, control = x.r.audio, x.r.control
     meta = x.one.reg.meta_reg
-    bh = devices.AudioInDevice("bh", {"device": BLACKHOLE, "rate": rate},
-                               devices.Context(audio=x.audio))
-    bh.open()
+    bh = live_audio.open_input(x.audio, "bh")
     try:
         x.one.loaded_patch.load_doc(patch("node", graph={"frame": "wired", "nodes": [
             {"kind": "analyzer", "id": "analyzer", "source": "bh", "taps": [13, 14]}]}))
@@ -104,9 +110,11 @@ def test_a_desk_band_patch_and_reset_reach_the_on_air_node(tmp_path):
         meta["band.preset"].set(control.preset_names().index(PATCH))
         trimmed = _heard(x, hz, rate)
         landed = float(x.one.reg[TRIM].base)
-        device_trim = float(meta[TRIM].base)
-        x.one.reg["band.analyzer.1.reset"].fire()      # the node's band 1 to its stock strip
+        _stock_band_1(x, node)                         # band 1 off the patch, by hand
         off = _heard(x, hz, rate)
+        x.one.reg["band.analyzer.1.reset"].fire()      # the node's own reset: back to the patch's
+        own = _heard(x, hz, rate)
+        _stock_band_1(x, node)
         control.selb = 1
         meta["band.reset"].fire()                      # the desk's reset: back to the patch's
         reset = _heard(x, hz, rate)
@@ -117,9 +125,8 @@ def test_a_desk_band_patch_and_reset_reach_the_on_air_node(tmp_path):
           f"\n  stock strip     {stock:.3f}"
           f"\n  {PATCH:<15} {trimmed:.3f}  (node {TRIM} {landed:g})"
           f"\n  band 1 stock    {off:.3f}"
-          f"\n  desk's reset    {reset:.3f}  (node {TRIM} {x.one.reg[TRIM].base:g}, "
-          f"device {TRIM} {float(meta[TRIM].base):g})")
+          f"\n  node's reset    {own:.3f}"
+          f"\n  desk's reset    {reset:.3f}  (node {TRIM} {x.one.reg[TRIM].base:g})")
     assert stock > 0.2 and trimmed < stock - 0.1 and off > trimmed + 0.1
     assert landed == pytest.approx(-14.0) and x.one.reg[TRIM].base == pytest.approx(-14.0)
-    assert reset < off - 0.1
-    assert float(meta[TRIM].base) == pytest.approx(device_trim), "the device's band is untouched"
+    assert own < off - 0.1 and reset < off - 0.1

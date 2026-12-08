@@ -33,7 +33,7 @@ Sources are one string, ``scheme:address``:
   cc:<ch>:<n>      MIDI control change n on 0-based channel ch, or * for any
   note:<ch>:<n>    MIDI note n
   pitch:<ch>       MIDI pitch bend
-  lane@<id>:<i>    analyzer `id`'s lane i (an analyzer device's, `audio.Listener`) —
+  lane@<id>:<i>    analyzer `id`'s lane i (this deck's analyzer node, `audio.Listener`) —
                    continuous, held every frame it is live
   ext:<i>          an external MIDI lane
   lfo:<i>          LFO i's output in [0, 1], resting at 0.5 (lfo.py)
@@ -1019,10 +1019,9 @@ def sink_rows_from_send(role: str, send: Iterable, lanes: int | None = None
 
 def band_count(audio, scheme: str) -> int:
     """How many bands the analyzer of lane scheme ``lane@<id>`` that a sink or
-    the bridge sends has while it is listed (`AudioEngine.sent`: the on-air
-    deck's of that id, else the environment's), its lanes resting or not; 0
-    for none."""
-    find = getattr(audio, "sent", None) or getattr(audio, "analyzer", None)
+    the bridge sends has (`AudioEngine.sent`: the on-air deck's node of that
+    id), its lanes resting or not; 0 for none."""
+    find = getattr(audio, "sent", None)
     lst = find(scheme.partition("@")[2]) if find is not None else None
     return 0 if lst is None else int(lst.chain.n)
 
@@ -1036,16 +1035,15 @@ def sink_values(rows: Iterable[Binding], reg: Registry, analyzer=None) -> dict[i
     analyzer's lane as a route reads it, ``lane / CEIL`` (0 while it
     rests); ``lane@<id>:*`` every lane of it from its channel on, its band
     count whether it rests or not, so its lanes fall to 0 while it rests
-    (nothing once it is no longer listed). A row on a channel a star also
-    fills wins it. `analyzer` is the audio engine; ``lane@<id>`` is the on-air
-    deck's analyzer of that id when that deck holds one, else the
-    environment's (`AudioEngine.sent_lanes`)."""
+    (nothing while the deck on air holds no node of that id). A row on a
+    channel a star also fills wins it. `analyzer` is the audio engine;
+    ``lane@<id>`` is the on-air deck's analyzer node of that id
+    (`AudioEngine.sent_lanes`)."""
     out: dict[int, float] = {}
     rows = [b for b in rows if b.enabled and b.is_sink]
     if not rows:
         return out
-    vector = (getattr(analyzer, "sent_lanes", None) or getattr(analyzer, "lanes_of", None)
-              or (lambda scheme: None))
+    vector = getattr(analyzer, "sent_lanes", None) or (lambda scheme: None)
     seen: dict[str, np.ndarray | None] = {}
 
     def vec(head: str) -> np.ndarray | None:
@@ -1202,20 +1200,19 @@ def seq_missing(rows: Iterable[Binding]) -> str | None:
             "SEND A enters it")
 
 
-def referee(rows: Iterable[Binding], reg: Registry | None = None
-            ) -> tuple[list[Binding], list[tuple[Binding, str]]]:
+def referee(rows: Iterable[Binding]) -> tuple[list[Binding], list[tuple[Binding, str]]]:
     """First performer per target wins: (kept, [(dropped row, why)]).
 
     What a loadable patch or a file gets instead of a prompt — the loader asks
     nothing, so the rule is fixed: table order decides. A loadable patch's row on a
-    meta controller param (`meta_row_refusal`, against `reg` when given) goes first,
+    meta controller param (`meta_row_refusal`) goes first,
     on or off: it owns nothing and nothing may keep it.
     """
     kept: list[Binding] = []
     dropped: list[tuple[Binding, str]] = []
     owners: dict[str, Binding] = {}
     for b in rows:
-        why = meta_row_refusal(b, reg=reg)
+        why = meta_row_refusal(b)
         if why is not None:
             dropped.append((b, why))
             continue
@@ -1363,7 +1360,7 @@ META_WORDS = "{pid} is the meta controller's, tuned before the show; no patch ro
 PER_DECK_WORDS = "{pid} is the meta controller's, one per deck, a person's own; no patch's row may drive it"
 
 
-def meta_refusal(pid: str | None, p: Param | None = None) -> str | None:
+def meta_refusal(pid: str | None) -> str | None:
     """Why no row of a loadable patch may drive `pid`, or None when one may. The hard
     rule: tuning for the room (the output's dim, the tempo) happens before
     the show, and the refusal says which params belong in the loadable patch. By the
@@ -1372,30 +1369,20 @@ def meta_refusal(pid: str | None, p: Param | None = None) -> str | None:
     param a registry holds. And a meta param that is one per `Deck`: from a row a load lands on the other deck
     and a save writes over a slot's file, so a patch's row on `preset.*` would
     be one patch changing another, which the absolute rule forbids; `deck.chase`,
-    `totem.*` and `poi.*` are a person's controls, in no look.
-
-    `p`, the param a registry holds under `pid`, is judged by its part as
-    well: an analyzer's ``band.<id>.*`` is a patch's by its spelling (an
-    analyzer node's), but the analyzer device of that id holds the meta
-    controller's under it where the deck has no such node."""
-    if is_shared_meta_id(pid) or (p is not None and part_of(p) == "shared_meta"):
+    `totem.*` and `poi.*` are a person's controls, in no look."""
+    if is_shared_meta_id(pid):
         return META_WORDS.format(pid=pid)
     return PER_DECK_WORDS.format(pid=pid) if is_per_deck_meta_id(pid) else None
 
 
-def meta_row_refusal(b: Binding, target: str | None = None,
-                     reg: Registry | None = None) -> str | None:
+def meta_row_refusal(b: Binding, target: str | None = None) -> str | None:
     """`meta_refusal` for row `b` (aimed at `target`, when it is moving), but
     only if the row is a loadable patch's. The line is `is_meta_row`, what the
     meta controller's table holds, and no list of ids: a route of any op and
     a patch-layer desk row are a loadable patch's; an invariant or global-layer desk
     row (the APC's MASTER fader on `output.dim`), a key, a pad button and a
-    sink are the meta controller's own and stay. `reg`: the deck's registry,
-    whose param under the target is judged too (`meta_refusal`)."""
-    if is_meta_row(b):
-        return None
-    pid = b.target if target is None else target
-    return meta_refusal(pid, reg.get(pid) if reg is not None else None)
+    sink are the meta controller's own and stay."""
+    return None if is_meta_row(b) else meta_refusal(b.target if target is None else target)
 
 
 def base_refusal(pid: str, reg: Registry | None = None) -> str | None:
@@ -1433,8 +1420,7 @@ def settle_bases(doc: dict | None, reg: Registry | None = None
         keep = []
         for s in m.subs:
             why = base_refusal(s.base, reg) if s.base is not None else None
-            depth = (meta_refusal(s.depth[1], reg.get(s.depth[1]) if reg is not None else None)
-                     if s.depth is not None else None)
+            depth = meta_refusal(s.depth[1]) if s.depth is not None else None
             if why is not None:
                 notes.append(f"dropped {mid}'s base subscriber {s.base}: {why}")
             elif depth is not None:
@@ -2010,10 +1996,6 @@ class Bindings:
     # pointing is no row of the other's. Never in `bindings`, so never saved, no
     # learn's, and no pair asks over one (`Learn`). None: no rows
     node_desk: NodeRows | None = None
-    # the deck's registry (`Router` sets it): a patch's row on a param it holds
-    # as the meta controller's is refused at every door, whatever its id says
-    # (`meta_row_refusal`). None: by the id alone
-    reg: Registry | None = None
 
     # what the launch found in the file (`MetaTable.said`, `error`, `refused`):
     # properties onto the meta table, made from `META_TABLE_ATTRS` below
@@ -2542,7 +2524,7 @@ class Bindings:
                     continue
                 notes.append(f"dropped {b.source} → {b.target}: that control is "
                              "invariant, the meta controller's")
-            elif (why := meta_row_refusal(b, reg=self.reg)) is not None:
+            elif (why := meta_row_refusal(b)) is not None:
                 notes.append(f"dropped {b.source} → {b.target}: {why}")
             else:
                 new.append(b)
@@ -2587,7 +2569,7 @@ class Bindings:
         that moved only the row would leave the macro behind. Raises
         `ValueError` before anything moves when a loadable patch's row is aimed at a
         meta param."""
-        why = meta_row_refusal(b, target, self.reg) if target is not None else None
+        why = meta_row_refusal(b, target) if target is not None else None
         if why is not None:
             raise ValueError(why)
         old = (b.source, b.target)
@@ -2633,7 +2615,7 @@ class Bindings:
         if self._lane_only(b) and b.op not in MOD_OPS:
             return (f"{b.op!r} is not an op for a {b.scheme} source; "
                     f"one of {', '.join(MOD_OPS)}")
-        return latch_refusal(b) or meta_row_refusal(b, reg=self.reg)
+        return latch_refusal(b) or meta_row_refusal(b)
 
     def _check(self, b: Binding) -> None:
         """The referee: a performer joining the table (or waking up) must
@@ -2666,7 +2648,7 @@ class Bindings:
         is written unless `write` is False (a knob Learn: the row is the
         loaded patch's). Returns the rows dropped.
         """
-        why = latch_refusal(b) or meta_row_refusal(b, reg=self.reg)
+        why = latch_refusal(b) or meta_row_refusal(b)
         if why is not None:
             raise ValueError(why)
         if not b.is_midi:
@@ -2736,7 +2718,7 @@ class Bindings:
         standing after the swap (`Owned`), or a loadable patch's row on a meta param
         (`ValueError`), said before anything moves."""
         pid = new.target if target is None else target
-        why = meta_row_refusal(new, pid, self.reg)
+        why = meta_row_refusal(new, pid)
         if why is not None:
             raise ValueError(why)
         if self._lane_only(new) and new.op not in MOD_OPS:
@@ -2788,7 +2770,7 @@ class Bindings:
     def set_routes(self, routes: Iterable[Binding]) -> None:
         """Replace every performer row, keeping the input bindings. Two
         rows on one target: the first stays, the rest go to `dropped`."""
-        kept, self.dropped = referee(routes, self.reg)
+        kept, self.dropped = referee(routes)
         self.notes = []
         self.bindings = [b for b in self.bindings if b.op not in MOD_OPS] + kept
         self.routes_replaced_n += 1
@@ -2923,7 +2905,6 @@ class Router:
                  devices=None):
         self.reg = reg
         self.table = table
-        table.reg = reg                      # what its doors judge a patch's row against
         self.sources = sources if sources is not None else Sources()
         if devices is not None:
             self.use(devices)

@@ -38,8 +38,8 @@ renames it to ``<name>.mp4`` once the file is whole.
 
 **Sound** (`Recorder.audio`, `audio_choices`): none; a source the audio
 engine already has this frame — ``audio`` (AUDIO's pick, what the analyzers
-hear), the running mic / file / mix bus, an ``audio-in`` device's bus by its
-role — read from `AudioEngine.blocks` once a frame after `step`; or any
+hear), the running mic / file / mix bus, an input of this Mac's bus by its
+name — read from `AudioEngine.blocks` once a frame after `step`; or any
 input device by name, captured by the recorder's own stream, opened on the
 pool when the recording starts. A source with more than two channels gives
 its first two. While the source is absent (not running, the stream not open

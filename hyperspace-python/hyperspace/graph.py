@@ -1126,7 +1126,7 @@ NODE_KINDS[INSTANCES_KIND] = _instances_entry
 ANALYZER_KIND = "analyzer"
 # the engine's own sources an analyzer may listen to (`audio.INTERNAL_SOURCES`,
 # restated: this module imports no audio module); any other source is a bus
-# by its name (an input, an `audio-in` device's role)
+# by its name (an input of this Mac, `inputs.py`)
 ANALYZER_SOURCES = ("audio", "mic", "file", "mix")
 ANALYZER_DEFAULT_SOURCE = "audio"
 # the analyzer id rule (`audio.id_refusal`, restated): the desk's words under
@@ -1138,7 +1138,7 @@ ANALYZER_ID_FORBIDDEN = ".@: "
 
 def analyzer_id_refusal(ident: object) -> str | None:
     """Why `ident` cannot name an analyzer node, or None (`audio.id_refusal`'s
-    rule, the one an analyzer device's role follows)."""
+    rule)."""
     if not isinstance(ident, str) or not ident:
         return "an analyzer needs an id"
     if any(c in ident for c in ANALYZER_ID_FORBIDDEN):

@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 import pytest
+from support.analyzer import hold
 from support.undo import SETTLE, boot, frames, labels, settle
 from support.undo_stacks import go as go_stacks
 
@@ -96,6 +97,7 @@ def test_the_clock_and_integrated_state_are_not_watched(rig):
                 "preset.select", "band.preset", "band.ctl.0.thr", "desk.shift", "audio.mic",
                 "edit.undo"):
         assert pid in reg and not undo.watched(reg[pid]), pid
+    hold(rig.deck)                                      # a patch holding the analyzer node
     params.declare_nodes(reg, "hands", ["hands.1"])     # a hands node the graph holds
     for pid in ("shape.1.bright", "band.analyzer.gain", "hands.smooth", "hands.1.on",
                 "hands.mirror", "output.bg", "shape.1.orientation.y", "band.analyzer.0.thr",

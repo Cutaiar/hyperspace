@@ -13,8 +13,8 @@ param, so every knob is undoable on the deck's stack and saved with the
 loadable; adding or removing a band is a step there that holds the layout.
 
 The sources offered are the ones this Mac has now: the engine's own
-(`graph.ANALYZER_SOURCES`) and every bus the engine holds (an input, an
-interface's role). A source this Mac does not have is still shown as the
+(`graph.ANALYZER_SOURCES`) and every bus the engine holds (this Mac's inputs,
+`inputs.Inputs`). A source this Mac does not have is still shown as the
 node's ("— not on this Mac") and the node rests: nothing stands in for it.
 
 Control ids (the text after ``##``): ``analyzer.<id>.name``,
@@ -42,7 +42,6 @@ SOURCE_TIP = ("What it listens to: an input of this Mac, or the engine's own (au
 CHANNELS_TIP = ("The channels it listens to, summed to one. An even share stays even as you "
                 "pick; gains set by hand stay as they are. One channel stays.")
 GONE_TIP = "{source} has no channel {c}: click to drop it."
-PRESET_TIP = "Its band patch: opens on this analyzer."
 NOT_OPENED = "{name} was not opened on {ident}"
 
 
@@ -161,7 +160,7 @@ def add_band(panel, lst) -> bool:
     layout = lst.chain.layout()
     layout["bands"].append({"f": lst.chain._widest_gap(), "q": 1.0, "curve": "rect"})
     panel.reg[f"band.{lst.id}.layout"].set(json.dumps(layout, sort_keys=True))
-    ui_analyzers._sel(panel)[lst.id] = lst.chain.n - 1
+    ui_analyzers.select(panel, lst, lst.chain.n - 1)
     return True
 
 
@@ -179,10 +178,12 @@ def remove_band(panel, lst, i: int) -> bool:
 
 
 def land_preset(panel, ident: str, name: str) -> bool:
-    """Open band preset `name` on analyzer node `ident` (`Control.load_preset`).
-    False, said, when it does not open there."""
+    """Open band preset `name` on this deck's analyzer node `ident`
+    (`Control.load_preset`). False, said, when it does not open there."""
     control = getattr(panel, "control", None)
-    if control is None or not hasattr(control, "load_preset") or not control.load_preset(name, ident):
+    lst = listener(panel, ident)
+    if (control is None or lst is None or not hasattr(control, "load_preset")
+            or not control.load_preset(name, ident, lst.owner)):
         _said(panel, NOT_OPENED.format(name=name, ident=ident))
         return False
     return True
@@ -238,8 +239,33 @@ def _source(panel, a) -> None:
         ui.tooltip(SOURCE_TIP)
 
 
+def toggled(have, channel: int) -> list[int]:
+    """`have` with `channel` picked if it was not, dropped if it was."""
+    out = list(dict.fromkeys(have))
+    if channel in out:
+        out.remove(channel)
+    else:
+        out.append(channel)
+    return out
+
+
+def _wrapped(items) -> list[bool]:
+    """Chips `items` (``(label, lit, tip, colour)``, the label ``<words>##<id>``) side by
+    side, wrapping to a new line where the next would pass the pane's right edge. Which were
+    clicked, in order."""
+    right = imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x
+    gap = imgui.get_style().item_spacing.x
+    hits = []
+    for i, (label, lit, tip, colour) in enumerate(items):
+        if i and imgui.get_item_rect_max().x + gap + ui.chip_w(label) <= right:
+            imgui.same_line()
+        hits.append(ui.lit_chip(label, lit, colour))
+        if tip and imgui.is_item_hovered():
+            ui.tooltip(tip)
+    return hits
+
+
 def _channels(panel, a) -> None:
-    from . import ui_interface
     n = channel_count(getattr(panel, "audio", None), a.source)
     have = interface_map.channels_of(a.taps)
     if n < 1:
@@ -247,26 +273,13 @@ def _channels(panel, a) -> None:
             channels=", ".join(str(c) for c in have) or "nothing"))
         return
     shown = [*range(1, n + 1), *(c for c in sorted(have) if c > n)]
-    hits = ui_interface._wrapped([
+    hits = _wrapped([
         (f"{c}##analyzer.{a.id}.ch.{c}", c in have,
          GONE_TIP.format(source=a.source, c=c) if c > n else CHANNELS_TIP,
          ui.WARN if c > n else None) for c in shown])
     for c, hit in zip(shown, hits):
         if hit:
-            set_channels(panel, a, ui_interface.toggled(have, c), n)
-
-
-def _preset(panel, a, lst) -> None:
-    control = getattr(panel, "control", None)
-    if control is None or not hasattr(control, "load_preset"):
-        return
-    cur = getattr(control, "current", {}).get(a.id)
-    pick = ui_analyzers.preset_picker(panel, f"analyzer.{a.id}.preset", -1,
-                                      cur or ui_analyzers.NO_PRESET, cur)
-    if imgui.is_item_hovered():
-        ui.tooltip(PRESET_TIP)
-    if pick is not None:
-        land_preset(panel, a.id, pick)
+            set_channels(panel, a, toggled(have, c), n)
 
 
 def _bands(panel, lst) -> None:
@@ -276,13 +289,12 @@ def _bands(panel, lst) -> None:
     ui_analyzers._rows(panel, f"band.{lst.id}", ui_analyzers.MASTER_KEYS,
                        ui_analyzers.MASTER_WORDS)
     imgui.separator()
-    n = lst.chain.n
-    k = ui_analyzers.selected(panel, lst.id, n)
-    ui_spectrogram.draw(panel, lst, k, lambda i: ui_analyzers._sel(panel).__setitem__(lst.id, i))
+    k = ui_analyzers.selected(panel, lst)
+    ui_spectrogram.draw(panel, lst, k, lambda i: ui_analyzers.select(panel, lst, i))
     imgui.set_next_item_width(-ui.button_w("+") - ui.button_w("−") - 16)
     changed, pick = imgui.combo(f"##analyzer.{lst.id}.band", k, lst.chain.band_names)
     if changed:
-        ui_analyzers._sel(panel)[lst.id] = pick
+        ui_analyzers.select(panel, lst, pick)
         k = pick
     imgui.same_line()
     if ui.button(f"+##analyzer.{lst.id}.add_band") and add_band(panel, lst):
@@ -315,7 +327,7 @@ def body(panel, n) -> None:
             imgui.text_colored(ui.DIM, ui_analyzers.CONTROLS)
             if imgui.is_item_hovered():
                 ui.tooltip(ui_analyzers.CONTROLS_TIP)
-        _preset(panel, a, lst)
+        ui_analyzers._presets(panel, lst)
         _bands(panel, lst)
     finally:
         imgui.pop_id()

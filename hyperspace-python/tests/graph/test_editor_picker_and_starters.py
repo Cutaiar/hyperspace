@@ -4,12 +4,12 @@ one undo step."""
 from __future__ import annotations
 
 import pytest
+from panel._3 import list_analyzer
 from support.graph_edit import free_rig, wired_wires
 from support.graphview import views
 from support.ui_shell import _click, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
-from hyperspace import devices as D
 from hyperspace import graph as G
 from hyperspace import graphview, learn, loadable, ui_graph, ui_loadable, ui_menu, ui_routing, undo
 from hyperspace.library import Marks
@@ -77,10 +77,7 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     # node delete: a modifier and a macro go (a route on the modifier's lane
     # stays, dormant); the meta controller's nodes are refused
     panel, table = rig.panel, rig.router.table
-    analyzer = D.make({"role": "analyzer", "kind": "analyzer", "source": "audio"},
-                      D.Context(audio=panel.audio))
-    analyzer.io = panel.audio.analyzer("analyzer")
-    panel.devices = D.DeviceRegistry([], devices=[analyzer])
+    list_analyzer(panel)                     # an analyzer node: its lanes are out ports
     frame(panel, "graph")
     m = ui_graph.add_modifier(panel, "combine", at=(300, 40))
     view = ui_graph.view_of(panel)
@@ -130,8 +127,8 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     assert table.modifier(t.id) is None and fires.source == t.address
     ui_graph.remove_node(panel, "macro.7")
     assert "macro.7" not in table.macros
-    assert ui_graph.remove_node(panel, "device:analyzer") == graphview.NOT_REMOVABLE.format(
-        label=view.node("device:analyzer").label)
+    assert ui_graph.remove_node(panel, "group:tempo") == graphview.NOT_REMOVABLE.format(
+        label=view.node("group:tempo").label)
     # an LFO is the loadable patch's: it goes through its bank,
     # and a rig whose router steps none says so
     assert ui_graph.remove_node(panel, "lfo.1") == graphview.NO_BANK.format(what="LFO")

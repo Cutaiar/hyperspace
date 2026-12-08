@@ -12,6 +12,7 @@ shows — one block, `BLOCK_W` × `BLOCK_H`:
   │                      │ │ − │
   │ ▬▬▬ ▬▬▬ ▬▬▬ ▬▬▬      │ │one│
   └──────────────────────┘ └───┘
+  (    Link to Rekordbox        )
 
 - the **pad** (`pad`) is ``tempo.tap`` (B, the APC's TAP TEMPO), the
   tempo printed on it. It taps on the press, not the release: a tap is
@@ -26,7 +27,14 @@ shows — one block, `BLOCK_W` × `BLOCK_H`:
   a tenth with ⇧; the **meter** (``tempo.meter``) opens the meters to
   pick from; **one** fires ``lfo.trigger`` (⇧B, the APC's METRONOME): the
   downbeat is now, and every synced LFO and the sequencer's grid land on
-  it.
+  it;
+- the **link** (`link_row`), under both: "Link to Rekordbox" until it is
+  pressed, then what the link hears (`linkfollow.Follower.words`): whether
+  Rekordbox runs, whether its LINK is on, and linked, how many Link peers.
+  Pressed again it lets go and the clock runs free from where it was.
+  Linked, the pad says LINK where it said TAP: the tempo and the beat are
+  the DJ's, and a tap, a step or a typed tempo holds for a frame; **one**
+  still puts beat 1 on the nearest beat, and nudge still shifts the grid.
 
 The tempo node on the canvas (``group:tempo``, there while a desk row or a
 route reaches the clock) shows the block as its selection view, and under
@@ -43,7 +51,7 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import ui
+from . import idle_lights, linkfollow, ui
 from .lfo import GROUP as LFO_GROUP
 from .tempo import GAP, METERS
 from .tempo import GROUP as TEMPO_GROUP
@@ -54,6 +62,8 @@ RAIL_W = 36.0
 RAIL_GAP = 6.0        # px between the pad and the rail
 RAIL_STEP_GAP = 4.0   # px between the rail's chips
 BLOCK_W = PAD_W + RAIL_GAP + RAIL_W
+LINK_H = 20.0         # the link's row under the pad and the rail
+LINK_GAP = 6.0        # px between the pad and the link's row
 PAD_ROUND = 14.0
 PAD_INSET = imgui.ImVec2(10, 8)
 READ_PX = 38.0        # the tempo's whole beats on the pad
@@ -109,7 +119,47 @@ def block(panel) -> None:
     if not across:
         imgui.same_line(0.0, RAIL_GAP)
     rail(panel, across)
+    imgui.dummy(imgui.ImVec2(0.0, LINK_GAP - imgui.get_style().item_spacing.y))
+    link_row(panel, PAD_W if across else BLOCK_W)
     imgui.end_group()
+
+
+# ---------------------------------------------------------------- the link
+
+LINK = "tempo.link"   # the row's imgui id: the link is no param
+LINK_WORDS = "Link to Rekordbox"
+REKORDBOX = "rekordbox"   # its process, for the row's words
+LINK_TIP = ("Follow Rekordbox's tempo and beat. In Rekordbox (Performance mode) turn on "
+            "the global LINK button, and LINK on the deck that sets the tempo. Nothing "
+            "here changes Rekordbox's tempo. Linked, one still says which beat is bar 1.")
+LINKED_TIP = ("{words}. Rekordbox's tempo and beat drive the clock; one puts bar 1 on the "
+              "nearest beat, nudge shifts the grid against it. Click to unlink: the clock "
+              "runs free from where it is.")
+
+
+def link_words(clock) -> str:
+    """The link row's words: the offer, or what the link hears."""
+    return LINK_WORDS if clock.link is None else clock.link.words()
+
+
+def linked(clock) -> bool:
+    return clock.link is not None and bool(getattr(clock.link, "linked", False))
+
+
+def link_row(panel, width: float) -> None:
+    """The link: a click links the clock to Rekordbox, another lets it go."""
+    clock = panel.clock
+    words = link_words(clock)
+    imgui.push_font(_face("micro"), ui.FONT_MICRO)
+    hit = ui.chip(f"{words}##{LINK}", imgui.ImVec2(width, LINK_H))
+    imgui.pop_font()
+    if hit:
+        if clock.link is None:
+            linkfollow.connect(clock, watch=idle_lights.AppWatch([REKORDBOX]))
+        else:
+            linkfollow.disconnect(clock)
+    if imgui.is_item_hovered():
+        ui.tooltip(LINK_TIP if clock.link is None else LINKED_TIP.format(words=words))
 
 
 # ---------------------------------------------------------------- the pad
@@ -179,7 +229,8 @@ def pad(panel) -> None:
     x0, y0 = pos.x + PAD_INSET.x, pos.y + PAD_INSET.y
     inner = PAD_W - 2 * PAD_INSET.x
     micro = _face("micro")
-    dl.add_text(micro, ui.FONT_MICRO, imgui.ImVec2(x0, y0), ui.u32(sub), "TAP")
+    dl.add_text(micro, ui.FONT_MICRO, imgui.ImVec2(x0, y0), ui.u32(sub),
+                "LINK" if linked(clock) else "TAP")
     words = burst_words(clock)
     imgui.push_font(micro, ui.FONT_MICRO)
     ww = imgui.calc_text_size(words).x

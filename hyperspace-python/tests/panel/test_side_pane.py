@@ -9,15 +9,14 @@ from support.analyzer import engine
 from support.ui_pane import _click_view, _only, _spills, _st, _tall_driver
 from support.ui_shell import build_rig, frame
 
-from hyperspace import routing, ui, ui_analyzers, ui_graph, ui_pane, ui_switcher
+from hyperspace import routing, ui, ui_graph, ui_pane, ui_switcher
 from hyperspace.ui import PAGE_KEYS
 
-from ._3 import SECTION_IDS, inside, list_analyzer, pane, pane_rig  # noqa: F401
+from ._3 import SECTION_IDS, inside, pane, pane_rig  # noqa: F401
 
 
 def test_the_pane_shows_one_view_at_a_time_owned_by_ui_page(tmp_path, monkeypatch):
-    # every page draws headless, twice (the second frame has layout state); the analyzer
-    # device's pane (GRAPH's side pane on its node) follows its band count
+    # every page draws headless, twice (the second frame has layout state)
     from hyperspace.control import Control
     from hyperspace.ui import Panel, apply_style, load_fonts
     from hyperspace.view import ViewState
@@ -29,29 +28,18 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_ui_page(tmp_path, monkeypatc
         io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
         apply_style()
         load_fonts()
-        audio, lst = engine()
+        audio, _lst = engine()
         panel = Panel(Control(audio), audio, ViewState())  # no library: no strips
-        dev = list_analyzer(panel)
 
-        def draw(pane=False):
+        def draw():
             imgui.new_frame()
             panel.draw(1 / 60, 60.0)
-            if pane:
-                imgui.begin("pane")
-                ui_analyzers.body(panel, dev)
-                imgui.end()
             imgui.end_frame()
 
         for k in range(len(PAGE_KEYS)):
             panel.reg["ui.page"].set(k)
             draw()
             draw()
-        panel.reg["ui.page"].set(PAGE_KEYS.index("graph"))
-        for change in (panel.reg["band.remove"].fire, panel.reg["band.add"].fire,
-                       panel.reg["band.add"].fire):
-            change()
-            draw(pane=True)
-        assert lst.chain.n == 7
     finally:
         imgui.destroy_context(ctx)
 

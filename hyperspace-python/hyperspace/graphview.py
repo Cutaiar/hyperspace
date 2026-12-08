@@ -21,11 +21,10 @@ this one read the same rows, so an edit on either is on both next frame.
   ``device:<role>/global``, `device_nodes`); a role this environment lists no
   device for, a grey placeholder of that id (its cables waiting);
   ``source`` — the
-  keys, which are no device; an analyzer device — one port per band lane, drawn under
-  its interface's node (``audio-in``, `VCluster`) while that is unfolded;
+  keys, which are no device;
 - ``analyzer`` — each analyzer node of the loadable patch (``analyzer:<id>``,
   `analyzer_vnode`), one outlet per band lane (``lane@<id>:<i>``), grey while it
-  hears nothing; built before the devices, so a lane it shadows is its port;
+  hears nothing;
 - ``lfo`` — each LFO (``lfo.<n>``), its knobs (`lfo.<n>.*`) as input
   ports and its lane as the output; ``env`` — each envelope
   (``env.<n>``), the same way; ``seq`` — the step sequencer (one node,
@@ -282,9 +281,6 @@ class VNode:
     # None before the first copy
     thumb: str | None = None
     picture: tuple[int, int] | None = None
-    # an interface's node: how many analyzers listen to it (`attach_clusters`);
-    # while it is folded its ports are their lanes' outlets
-    children: int = 0
 
     def port(self, pid: str) -> VPort | None:
         return next((p for p in self.ports if p.id == pid), None)
@@ -341,16 +337,10 @@ class View:
     pins: dict[str, tuple[str, str]] = field(default_factory=dict)   # pin → (node, port)
     # the loadable patch's groups on the canvas (`attach_groups`)
     groups: list = field(default_factory=list)
-    # the interfaces with analyzers listening (`attach_clusters`)
-    clusters: list = field(default_factory=list)
 
     def group(self, gid: str):
         """Group `gid` (a `VGroup`), or None."""
         return next((g for g in self.groups if g.id == gid), None)
-
-    def cluster(self, nid: str):
-        """The cluster whose interface node is `nid` (a `VCluster`), or None."""
-        return next((c for c in self.clusters if c.id == nid), None)
 
     def node(self, nid: str) -> VNode | None:
         # by an index kept while the node list is the same list of the same
@@ -377,8 +367,7 @@ class View:
         this length. A built view's lists are only ever added to or replaced."""
         return (id(self.nodes), len(self.nodes), id(self.cables), len(self.cables),
                 len(self.pins), id(self.spec), sum(len(n.ports) for n in self.nodes),
-                tuple((id(g), len(g.members)) for g in self.groups),
-                tuple((id(c), c.open) for c in self.clusters))
+                tuple((id(g), len(g.members)) for g in self.groups))
 
     def source_owners(self) -> list[tuple[VNode, VPort | None] | None]:
         """`owner` of each cable's source pin, in the cables' order: the
@@ -1567,8 +1556,7 @@ def frame_of(spec, render_graph=None):
 
 def build(table: Bindings, reg: Registry, router: Router | None = None, devices=None,
           render_graph: rgraph.Graph | None = None, spec=None, *, slots=(), bus_cuts=None,
-          groups=None, open_clusters: Iterable[str] = (),
-          analyzers: Mapping[str, Any] | None = None) -> View:
+          groups=None, analyzers: Mapping[str, Any] | None = None) -> View:
     """The view of `table`, `reg`, `router`, the device registry `devices`
     and the render graph `render_graph` (the renderer's last), with the
     loadable patch's graph `spec` kept on the view. `slots` the meta
@@ -1576,9 +1564,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     config name); `bus_cuts` the meta controller's own wires
     (`graph.BusCuts`: the bus cables drawn), else the render graph's — what
     it was built with; `groups` the loadable patch's groups
-    (`loadable.GROUPS_KEY` entries: `View.groups`); `open_clusters` the
-    interface nodes (``device:<role>``) whose analyzers are drawn
-    (`attach_clusters`); `analyzers` the deck's running analyzer nodes by id
+    (`loadable.GROUPS_KEY` entries: `View.groups`); `analyzers` the deck's running analyzer nodes by id
     (`deck.AnalyzerNodes.held`: each node's `audio.Listener`), whose bands are
     its node's ports."""
     view = View(spec=spec)
@@ -1637,9 +1623,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         lpins[k] = pin
         return pin
 
-    # the loadable patch's analyzer nodes, before the devices: a lane this
-    # deck's node shadows (`lane@<id>`, the router reads the deck's first) is
-    # the node's port, never an analyzer device's of the same id
+    # the loadable patch's analyzer nodes: each band lane (`lane@<id>:<i>`) a port
     for a in (getattr(spec, "analyzers", ()) if spec is not None else ()):
         lst = (analyzers or {}).get(a.id)
         n = add_node(analyzer_vnode(a, lst))
@@ -1736,8 +1720,10 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                                                      placeholder=True))
         if owner is None:
             nid = f"source:{scheme}"
+            said = (NO_ANALYZER.format(ident=role) if base == "lane" and at and role
+                    else "no device publishes it")
             owner = nodes.get(nid) or add_node(VNode(nid, "source", scheme, grey=True,
-                                                     status="no device publishes it"))
+                                                     status=said))
         return add_source(owner, addr, addr.partition(":")[2] or addr)
 
     def row_pin(b: Binding, shadowed: bool = False) -> tuple[str, str]:
@@ -2120,7 +2106,6 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         n.off = effect_off(n, reg)
     view.nodes = list(nodes.values())
     attach_groups(view, groups, table)      # after the nodes and cables
-    attach_clusters(view, listed, open_clusters)
     refresh(view, reg, router)
     return view
 
@@ -2294,10 +2279,9 @@ def key(table: Bindings, reg: Registry, router: Router | None, devices,
         out = []
         for d in devices:
             try:
-                out.append((getattr(d, "role", ""), d.status, len(d.sources),
-                            d.source if getattr(d, "kind", "") == "analyzer" else ""))
+                out.append((getattr(d, "role", ""), d.status, len(d.sources)))
             except Exception:  # noqa: BLE001
-                out.append((getattr(d, "role", ""), "error", 0, ""))
+                out.append((getattr(d, "role", ""), "error", 0))
         devs = tuple(out)
     labels = getattr(router, "labels", {}) if router is not None else {}
     return (id(table), rows, getattr(table, "macros_serial", 0), subs,
@@ -2358,7 +2342,7 @@ def new_layout(at: tuple[float, float]) -> dict[str, list[int]]:
 
 # which kinds may sit idle (`is_idle`): a node of any other kind is always
 # drawn — a modifier just picked (it is dropped onto a cable next), a
-# render node, a connected device, an analyzer's device, a placeholder (it has rows)
+# render node, a connected device, an analyzer node, a placeholder (it has rows)
 IDLE_KINDS = ("macro", "lfo", "env", SEQ, "group", "device")
 # No group node is always drawn: each idles like any group.
 ALWAYS_DRAWN: tuple[str, ...] = ()
@@ -2399,9 +2383,7 @@ def is_idle(n: VNode, macros: Mapping[str, Macro] | None = None,
     label and no subscriber (an idle knob of the meta controller's eight — the picker
     names one to bring it on); an LFO and a group node are idle on that
     alone; a device only while it is lost or off (grey, not a placeholder:
-    a connected device is drawn even unmapped — it says the meta controller has it),
-    never an analyzer's, resting or not (its node is the one way to open it),
-    nor an interface's (the one node its analyzers stand under).
+    a connected device is drawn even unmapped — it says the meta controller has it).
     A render node is never idle: an effect switched off stays drawn (`VNode.off`)."""
     if n.kind not in IDLE_KINDS or n.wires or n.id in ALWAYS_DRAWN:
         return False
@@ -2412,8 +2394,7 @@ def is_idle(n: VNode, macros: Mapping[str, Macro] | None = None,
         m = (macros or {}).get(n.id)
         return m is None or m.empty
     if n.kind == "device":
-        return (n.grey and not n.placeholder
-                and getattr(n.ref, "kind", "") not in ("analyzer", "audio-in"))
+        return n.grey and not n.placeholder
     return True
 
 
@@ -2763,8 +2744,6 @@ def height(n: VNode, unfolded=frozenset(), collapsed: bool = False) -> float:
     (`summary`)."""
     pic = THUMB_H if n.thumb is not None else 0.0
     head = HEAD_H + BAND_AIR
-    if n.children:      # an interface: its lines always, and its folded outlets
-        return head + ROW_H * (len(summary(n)) + len(n.ports))
     if collapsed:
         # (a picture node's lines are its hover's)
         return head + (pic if n.thumb is not None else ROW_H * len(summary(n)))
@@ -2796,9 +2775,7 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
     id)` (the page's default, every node) says which nodes draw only their
     title and lines; the rest are expanded, and `unfolded` says which of
     their sections are (`visible`), so an expanded node is as tall as it
-    is drawn. A folded cluster's analyzers (`folded_clusters`) are left out
-    and their cables are the interface's node's; an open one's analyzers
-    are laid after it."""
+    is drawn."""
     placed = placed or {}
     seen = set(revealed)
     keep = shown or (lambda nid: True)
@@ -2806,21 +2783,6 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
     nodes = [n for n in nodes if keep(n.id)]
     ids = {n.id for n in nodes}
     links = {ab: w for ab, w in links.items() if ab[0] in ids and ab[1] in ids}
-    tucked = {nid: c.id for nid, c in folded_clusters(view).items() if nid in ids}
-    if tucked:
-        merged: dict[tuple[str, str], float] = {}
-        for (a, b), w in links.items():
-            ab = (tucked.get(a, a), tucked.get(b, b))
-            if ab[0] != ab[1]:
-                merged[ab] = min(PICTURE_PULL, merged.get(ab, 0.0) + w)
-        links = merged
-        nodes = [n for n in nodes if n.id not in tucked]
-        ids -= tucked.keys()
-    for c in view.clusters:
-        if c.open and c.id in ids:
-            for m in c.members:
-                if m.id in ids:
-                    links.setdefault((c.id, m.id), 1.0)
 
     def size(n: VNode) -> float:
         shut = bool(collapsed(n.id)) if collapsed is not None else False
@@ -2867,18 +2829,9 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
     for n in nodes:
         if n.id not in placed:
             out.nodes[n.id] = at[n.id]
-    for c in view.clusters:                 # an open one's analyzers beside a placed interface
-        at_head = placed.get(c.id)
-        todo = [m for m in c.members if m.id in out.nodes and m.id in ids]
-        if not c.open or at_head is None or not todo:
-            continue
-        y0 = float(at_head[1])
-        for m in todo:
-            out.nodes[m.id] = (float(at_head[0]) + COL_W, float(round(y0)))
-            y0 += size(m) + FLOW_GAP
     y = max((tops[n.id] + lift + room(n) for n in items), default=0.0) + FLOW_GAP
     for n in view.nodes:                    # a revealed idle node: under the canvas
-        if n.id in cols or n.id in tucked or not keep(n.id) or (n.idle and n.id not in seen):
+        if n.id in cols or not keep(n.id) or (n.idle and n.id not in seen):
             continue
         if n.id not in placed:
             out.nodes[n.id] = (0.0, float(round(y)))
@@ -2907,8 +2860,8 @@ def patch_only(view: View) -> frozenset[str]:
     hop, so a controller's other bindings pull nothing else in), every
     output — All outputs and each window, wired or not: they are where a
     picture is wired to, so one the loadable patch no longer reaches must stay on
-    the canvas to be wired again; a Kinect's node, an analyzer's and an
-    interface's (no cable needed: each is where its panel opens) — and, the same way, every media channel: a channel always exists, empty or not, and is where a file
+    the canvas to be wired again; a Kinect's node and an analyzer node (no cable
+    needed: each is where its panel opens) — and, the same way, every media channel: a channel always exists, empty or not, and is where a file
     is dropped or a source picked and what a picture is wired from.
     Only a drawing choice: nothing in `view` is changed. A view with no
     section (`view.spec` None) draws everything. Worked out once a view."""
@@ -2937,11 +2890,9 @@ def _patch_only(view: View) -> frozenset[str]:
                 todo.append(x)
     shown |= {nid for nid, n in have.items() if n.kind in ("output", "channel", ANALYZER)}
     # a Kinect's point cloud is no lane, so its node has no cable to the loadable patch, and
-    # its control panel is that node's side pane: it is drawn, as an output is; so is an
-    # analyzer's, whose node is the one way to open it, wired or not, and an interface's
+    # its control panel is that node's side pane: it is drawn, as an output is
     shown |= {nid for nid, n in have.items()
-              if n.kind == "device"
-              and getattr(n.ref, "kind", "") in ("kinect", "analyzer", "audio-in")}
+              if n.kind == "device" and getattr(n.ref, "kind", "") == "kinect"}
     # a group's members are the loadable patch's (a group holds nothing
     # of the meta controller's: `patches.groupable`), so a group is drawn, open or folded
     shown |= {n.id for g in view.groups for n in g.members}
@@ -2963,7 +2914,7 @@ def home(n: VNode) -> str:
     nodes, a performance group's node, the LFOs,
     the envelopes and the sequencer: a bank's membership is loadable patch
     content), the show's for the meta controller (devices — a layered desk's every
-    node, a placeholder, an analyzer device — sources, the outputs, a meta controller
+    node, a placeholder — sources, the outputs, a meta controller
     group's node)."""
     if n.kind in ("modifier", "macro", "render", "channel", ANALYZER, *BANK_SCHEMES, SEQ):
         return PATCH_SECTION
@@ -3054,9 +3005,7 @@ def summary(n: VNode) -> list[str]:
     pics = [p for p in n.ports if p.type in RENDER_TYPES and p.type != rgraph.CAMERA]
     patched = sum(p.patched for p in n.ports)
     lines: list[str]
-    if n.kind == "device" and getattr(n.ref, "kind", "") == "audio-in":
-        lines = _interface_lines(n)
-    elif n.kind == ANALYZER:
+    if n.kind == ANALYZER:
         a = n.ref
         lines = [f"{_count(len(n.ports), 'band')} · {patched} patched",
                  _loudest(p for p in outs if p.patched),
@@ -3064,10 +3013,7 @@ def summary(n: VNode) -> list[str]:
         if n.grey:
             lines.append(n.status.rpartition(" · ")[2])
     elif n.kind in ("device", "source"):
-        # "band" here is the plain audio word for one of an analyzer's
-        # parts, not the fixture's name
-        noun = "band" if getattr(n.ref, "kind", "") == "analyzer" else "port"
-        lines = [f"{_count(len(n.ports), noun)} · {patched} patched",
+        lines = [f"{_count(len(n.ports), 'port')} · {patched} patched",
                  _loudest(p for p in outs if p.patched)]
         if n.layer:
             lines.append(f"{n.layer} layer · {'up' if n.up else 'down'}")
@@ -3108,27 +3054,6 @@ def summary(n: VNode) -> list[str]:
         if n.faint:                         # unreached, said first
             lines.insert(0, FED_BY_NOTHING if n.unfed else REACHES_NOTHING)
     return lines[:SUMMARY_LINES]
-
-
-def channel_names(n: VNode) -> list[str]:
-    """Interface node `n`'s channels (``<role>:<n>``), [] while it has none."""
-    try:
-        return list(n.ref.channel_names())
-    except Exception:  # noqa: BLE001 — a line never takes the page down
-        return []
-
-
-def _interface_lines(n: VNode) -> list[str]:
-    """An interface node's lines: how many channels it has, how many
-    analyzers listen, and why it is grey (`channel_names` is its hover's)."""
-    names = channel_names(n)
-    lines = []
-    if names:
-        lines.append(_count(len(names), "channel"))
-    lines.append(_count(n.children, "analyzer"))
-    if n.grey:
-        lines.append(n.status.rpartition(" · ")[2] or "not connected")
-    return lines
 
 
 def picture_hover(n: VNode, gpu_ms: float | None = None) -> str:
@@ -3409,7 +3334,6 @@ PATCH_EXISTS = "a patch named {name} exists — Update patch, or another name"
 # a group holds any node the loadable patch saves; the save is where what a
 # patch cannot carry (a lane envelope) is refused
 SAVE_REFUSED = "{name} not saved as a patch: {why}"
-DEVICES_GONE = "{roles} not in this environment's device list, nor in the patch it came from"
 FIXTURE_KINDS = patches.FIXTURE_KINDS   # always there: the meta controller's own nodes
 # …and All outputs, whose kind is its own, so an outlet lands on it with
 # nothing yet wired in: what a patch's wire may name though no section does
@@ -3629,147 +3553,6 @@ def _boundary(view: View, g: VGroup, mem) -> None:
         src = g.real[pics[-1].id]
         g.thumb = view.pins.get(src, ("",))[0] or None
         g.thumb_pin = pin_picture(view, src)
-
-
-@dataclass
-class VCluster:
-    """An interface (an `audio-in` device) and the analyzers listening to
-    it (`AnalyzerDevice.source` is the interface's role), drawn as one node:
-    `id` (the interface's node id, ``device:<role>``), `head` that node,
-    `members` the analyzers' nodes in list order, whether it is `open`
-    (the analyzers drawn, each one node with a port per band lane) or folded
-    (the default: the analyzers left off the canvas, the cables from their
-    lanes leaving the head's `ports`, one outlet per lane a cable leaves).
-    A folded cluster's `ends` (each such cable's id → the outlet pin it is
-    re-ended at, as `VGroup.ends`), `real` (each outlet pin → the lane pin
-    behind it, what a drag from it starts from) and `rows` (each outlet →
-    its cables). Presentation only: the analyzers stay entries of the device
-    list, and no cable or row changes."""
-
-    id: str
-    head: VNode
-    members: list[VNode] = field(default_factory=list)
-    open: bool = False
-    ports: list[VPort] = field(default_factory=list)
-    ends: dict[str, tuple[str | None, str | None]] = field(default_factory=dict)
-    real: dict[str, str] = field(default_factory=dict)
-    rows: dict[str, list[VCable]] = field(default_factory=dict)
-
-    @property
-    def name(self) -> str:
-        return self.head.label
-
-    @property
-    def ids(self) -> frozenset[str]:
-        """The analyzers' node ids."""
-        return frozenset(n.id for n in self.members)
-
-    def port(self, pin: str) -> VPort | None:
-        return next((p for p in self.ports if p.id == pin), None)
-
-
-def folded_clusters(view: View) -> dict[str, VCluster]:
-    """Each analyzer node id of a folded cluster → its cluster (the page
-    leaves those nodes off the canvas, and `wiring` re-ends their cables at
-    the interface's node)."""
-    return {n.id: c for c in view.clusters if not c.open for n in c.members}
-
-
-def attach_clusters(view: View, devices, open_ids: Iterable[str] = ()) -> None:
-    """`view.clusters` from the listed `devices`: one for each `audio-in`
-    device that has a node and at least one analyzer device with a node
-    whose `source` is its role. An analyzer of an internal source (audio,
-    mic, file, mix) or of an interface the list lacks is in no cluster: it
-    stays a device node of its own. A cluster is folded unless its interface
-    node's id is in `open_ids`; folded, its interface node's ports are the
-    outlets (`VCluster`) and its analyzers' cables are re-ended at them."""
-    view.clusters = []
-    have = {n.id: n for n in view.nodes}
-    listed = list(devices or ())
-    opened = set(open_ids)
-    for d in listed:
-        if getattr(d, "kind", "") != "audio-in":
-            continue
-        head = have.get(f"device:{getattr(d, 'role', '')}")
-        if head is None:
-            continue
-        kids = [have[f"device:{a.role}"] for a in listed
-                if getattr(a, "kind", "") == "analyzer"
-                and getattr(a, "source", "") == d.role and f"device:{a.role}" in have]
-        if not kids:
-            continue
-        c = VCluster(head.id, head, kids, open=head.id in opened)
-        head.children = len(kids)
-        if not c.open:
-            _outlets(view, c)
-        view.clusters.append(c)
-
-
-@dataclass(frozen=True)
-class Removal:
-    """What deleting device nodes takes out of the shared device list: `roles`
-    (in the list's order: an interface before its analyzers) and `dormant`, the rows
-    of the loaded patch that are live now and name a removed analyzer's lanes
-    (``lane@<role>:...``, as source or gate) and rest while it is gone."""
-
-    roles: tuple[str, ...]
-    dormant: int
-
-
-def device_removal(devices, nids: str | Iterable[str], rows=(),
-                   resting: Iterable[str] = ()) -> Removal | None:
-    """The removal that deleting node `nids` (``device:<role>``, one or several)
-    means over the listed `devices` and the patch's `rows` (anything with a
-    `source`, and perhaps a `when` and `enabled`): an `audio-in` device takes
-    its analyzers with it (entries whose `source` is its role), an analyzer goes
-    alone, and a role asked for twice goes once. A row that is switched off, or
-    reads an analyzer in `resting` (off on this Mac), is not counted: it rests
-    already. None when no node is a device the list holds or none can be removed;
-    one that cannot is left out. Nothing is changed."""
-    listed = list(devices or ())
-    ids = [nids] if isinstance(nids, str) else list(nids)
-    kinds = {str(getattr(d, "role", "")): getattr(d, "kind", "") for d in listed}
-    asked = [n[len("device:"):] for n in ids if n.startswith("device:")]
-    asked = [r for r in dict.fromkeys(asked) if kinds.get(r) in ("audio-in", "analyzer")]
-    if not asked:
-        return None
-    analyzers = [r for r in asked if kinds[r] == "analyzer"]
-    for d in listed:
-        if (getattr(d, "kind", "") == "analyzer" and getattr(d, "source", "") in asked
-                and kinds.get(getattr(d, "source", "")) == "audio-in"):
-            analyzers.append(str(d.role))
-    analyzers = list(dict.fromkeys(analyzers))
-    gone = {*analyzers, *(r for r in asked if kinds[r] == "audio-in")}
-    quiet = set(resting)
-    lanes = tuple(f"lane@{r}:" for r in analyzers if r not in quiet)
-    live = [b for b in rows if getattr(b, "enabled", True)]
-    dormant = sum(1 for b in live
-                  if str(getattr(b, "source", "")).startswith(lanes)
-                  or str(getattr(b, "when", None) or "").startswith(lanes)) if lanes else 0
-    return Removal(tuple(r for r in kinds if r in gone), dormant)
-
-
-def _outlets(view: View, c: VCluster) -> None:
-    """Folded cluster `c`'s outlets: a port on the interface's node for each
-    analyzer lane a cable leaves, the cable re-ended there."""
-    where = {n.id: i for i, n in enumerate(c.members)}
-    lanes: dict[str, VPort] = {}
-    order: dict[str, tuple[int, int]] = {}
-    for cab in view.cables:
-        hit = view.owner(cab.src_port)
-        if hit is None or hit[0].id not in where or hit[1] is None:
-            continue
-        port = lanes.get(cab.src_port)
-        if port is None:
-            pin = group_pin(c.id, OUT, cab.src_port)
-            port = lanes[cab.src_port] = VPort(pin, f"{hit[0].label} {hit[1].name}", OUT,
-                                               cab.type, patched=True)
-            order[pin] = (where[hit[0].id], hit[0].ports.index(hit[1]))
-            c.real[pin] = cab.src_port
-        c.ends[cab.id] = (port.id, None)
-        c.rows.setdefault(port.id, []).append(cab)
-    c.ports = sorted(lanes.values(), key=lambda p: order[p.id])
-    c.head.ports = list(c.ports)
 
 
 def pin_picture(view: View, pin: str) -> str | None:
@@ -4017,19 +3800,17 @@ def patch_words(doc: Mapping, names: Callable[[str], str | None] | None = None) 
     return " · ".join(parts)
 
 
-def view_group_of_pin(view: View, pin: str) -> VGroup | VCluster | None:
-    """The group a boundary pin (``gin:group.1/…``) is on, or the cluster
-    whose outlet it is (``gout:device:scarlett/…``), or None."""
+def view_group_of_pin(view: View, pin: str) -> VGroup | None:
+    """The group a boundary pin (``gin:group.1/…``) is on, or None."""
     if not is_group_pin(pin):
         return None
     gid = pin.partition(":")[2].partition("/")[0]
-    return view.group(gid) or view.cluster(gid)
+    return view.group(gid)
 
 
 def real_pin(view: View, pin: str) -> str:
     """What a folded group's boundary pin stands for in a drag: the member pin behind it (a member's picture port, a param's
-    ``mod`` stub, a modifier's input, a member's lane), or for a folded
-    cluster's outlet the analyzer's lane; any other pin is itself."""
+    ``mod`` stub, a modifier's input, a member's lane); any other pin is itself."""
     if not is_group_pin(pin):
         return pin
     g = view_group_of_pin(view, pin)
@@ -4183,9 +3964,6 @@ class Edit:
         # `layout` the group verbs edit (None: no group verb lands)
         self.loaded_patch = None
         self.spawned = None     # the group entry the last spawn landed
-        # the environment's device entries (the shared device list's), for a
-        # group's device members at its save; none: only the patch's own
-        self.device_entries: Callable[[], Iterable[dict]] = tuple
 
     # ---- the render graph: each returns None (done; its
     # words in `said`) or a refusal in words, nothing changed ----
@@ -4455,7 +4233,7 @@ class Edit:
             if not is_continuous(scheme):
                 return KEY_ROWS if _scheme(addr) == "key" else DESK_NO_MOD.format(
                     what=_desk_noun(addr))
-            why = meta_refusal(p.id, p)
+            why = meta_refusal(p.id)
             if why is not None:
                 return why
             if not p.modulatable:
@@ -4482,7 +4260,7 @@ class Edit:
             if why is not None:
                 return learnmod.blocked_words(addr, why)
             # what is left would land in the patch layer
-            return meta_refusal(p.id, p)
+            return meta_refusal(p.id)
         return None
 
     def _input_refusal(self, skind: str, addr: str | None, pid: str) -> str | None:
@@ -4671,7 +4449,7 @@ class Edit:
             return NO_PARAM.format(pid=to.partition(":")[2])
         if p.id == picked.ref.target:
             return ALREADY
-        why = meta_row_refusal(picked.ref, p.id, self.reg)
+        why = meta_row_refusal(picked.ref, p.id)
         if why is not None:
             return why
         if not p.modulatable:
@@ -4901,8 +4679,6 @@ class Edit:
         if entry.get("patch"):
             g["patch"] = str(entry["patch"])
         g["nodes"] = list(dict.fromkeys(entry.get("nodes") or ()))
-        if entry.get("devices"):
-            g["devices"] = list(dict.fromkeys(entry["devices"]))
         g["open"] = bool(entry.get("open"))
         if entry.get("kept_by_host"):
             g["kept_by_host"] = list(entry["kept_by_host"])
@@ -5387,27 +5163,6 @@ class Edit:
             wired.append(f"{w['from']} → {w['to']}")
         return doc, wired, cuts, refused
 
-    def _group_devices(self, g: dict, lib) -> tuple[list[dict], list[str]]:
-        """Group `g`'s device members as full entries for its patch, and the
-        roles found nowhere: each from the environment's list as it stands
-        (`device_entries`, the shared entries: an `enabled = false` there is kept,
-        so the device lands off where it is new), else from the patch the group
-        came from."""
-        roles = list(g.get("devices") or ())
-        if not roles:
-            return [], []
-        have = {str(e.get("role", "")): e for e in self.device_entries()}
-        if lib is not None and g.get("patch") and any(r not in have for r in roles):
-            try:
-                saved = lib.read_patch(g["patch"]).get(patches.DEVICES) or ()
-            except Exception:  # noqa: BLE001 — gone or unreadable: the environment's alone
-                saved = ()
-            for e in saved:
-                have.setdefault(str(e.get("role", "")), e)
-        out = [{k: v for k, v in have[r].items() if k != "enabled" or v is False}
-               for r in roles if r in have]
-        return out, [r for r in roles if r not in have]
-
     def save_patch(self, gid: str, name: str, note: str = "") -> str | None:
         """**Save as patch…** / **Update patch**: group
         `gid` cut out of the loaded patch (`patches.lift` over
@@ -5438,14 +5193,8 @@ class Edit:
             return SAVE_REFUSED.format(name=g["name"], why="; ".join(refused))
         media = getattr(self.loaded_patch, "media", None)
         bins = media.to_json()["channels"] if media is not None else None
-        devices, missing = self._group_devices(g, lib)
-        if missing:
-            return SAVE_REFUSED.format(name=g["name"], why=DEVICES_GONE.format(
-                roles=", ".join(missing)))
         doc, said = patches.lift(spec, table, values, layout, g["nodes"], bins)
         doc["name"], doc["note"] = name, str(note or "").strip()
-        if devices:
-            doc[patches.DEVICES] = devices
         try:
             path = self.loaded_patch.lib.save_patch(doc)
         except Exception as e:  # noqa: BLE001 — LibraryError, OSError: said, nothing landed

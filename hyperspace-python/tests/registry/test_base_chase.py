@@ -285,7 +285,7 @@ def test_the_hold_reaches_continuous_modulatable_patch_params_and_new_ones(reg):
     for p in deck:
         if p.id in reached:
             assert p.modulatable and p.kind.value == "continuous"
-    assert "band.analyzer.gain" not in reached, "a meta controller param is the room's"
+    assert "band.ctl.gain" not in reached, "a meta controller param is the room's"
     assert not any(p.id in reached for p in meta_reg)
     deck["macro.1"]                            # declared
     assert not any(i.startswith("macro.") for i in reached), "a macro's base moves its subscribers"
@@ -313,7 +313,7 @@ def test_one_deck_chasing_leaves_the_other_deck_and_the_shared_params_alone():
     assert a.chasing and not b.chasing and not b[CHASE_PARAM].value
     pa, pb = a["shape.1.bright"], b["shape.1.bright"]
     was_a, was_b = pa.base, pb.base
-    m = meta_reg["band.analyzer.gain"]
+    m = meta_reg["band.ctl.gain"]
     gain = m.base
     for q in (pa, pb, m):
         q.modulate(0.05)

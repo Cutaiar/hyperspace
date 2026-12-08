@@ -14,6 +14,7 @@ import pytest
 from hyperspace.audio import AudioEngine
 from hyperspace.bands import CEIL
 from hyperspace.inputs import Inputs
+from hyperspace.routing_sources import LaneLayer
 
 pytestmark = [pytest.mark.live, pytest.mark.live_audio]
 
@@ -34,12 +35,12 @@ def _tone(ch: int, hz: float) -> subprocess.Popen:
 
 def _listen(eng: AudioEngine, ins: Inputs, secs: float) -> dict[str, float]:
     """Step the engine in real time for `secs`; each analyzer's loudest lane seen."""
-    peak = {lst.id: 0.0 for lst in eng.listed()}
+    peak = {lst.id: 0.0 for lst in eng.every()}
     end = time.monotonic() + secs
     while time.monotonic() < end:
         ins.poll(time.monotonic())
         eng.step(1 / 60)
-        for lst in eng.listed():
+        for lst in eng.every():
             if lst.live:
                 peak[lst.id] = max(peak[lst.id], float(np.max(lst.chain.lanes)) / CEIL)
         time.sleep(1 / 60)
@@ -54,8 +55,9 @@ def test_a_tone_on_one_analyzers_channels_moves_its_lanes_and_not_the_others():
     try:
         assert ins.inputs[name].status == "connected", ins.inputs[name].last
         assert ins.inputs[name].channels >= 16
-        eng.add_analyzer("low", name, [13, 14])
-        eng.add_analyzer("high", name, [15, 16])
+        deck = LaneLayer()
+        eng.add_analyzer("low", name, [13, 14], owner=deck)
+        eng.add_analyzer("high", name, [15, 16], owner=deck)
         quiet = _listen(eng, ins, 1.0)
         print(f"\nsilence:      {quiet}")
         assert all(v <= REST for v in quiet.values()), quiet

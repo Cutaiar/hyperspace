@@ -23,8 +23,8 @@ it: installs are in the library both Macs share. The bus applies it as it is dra
 
 **Lost.** An input whose device isn't plugged in, or whose stream stops under it, is lost:
 its bus leaves the engine, `why` says why, and `poll` tries again on the registry's retry
-schedule. An input whose name is an engine source's (`audio.INTERNAL_SOURCES`) or an
-``audio-in`` role still in the device list (`taken`) is not opened, and says so.
+schedule. An input whose name is an engine source's (`audio.INTERNAL_SOURCES`) is not
+opened, and says so.
 
 **No disk on the frame thread.** Every write runs on a worker of its own
 (`sharedfile.Worker`), at most one queued, carrying the newest text. The file is read once,
@@ -38,6 +38,7 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from . import audio, tapers
 from .sharedfile import Worker
@@ -72,7 +73,7 @@ class Input:
         self.name = name
         self.device = device
         self.gain = float(gain)
-        self.stream = None
+        self.stream: Any = None    # an `audio.sd.InputStream` while open
         self.bus: audio.Bus | None = None
         self.info: dict | None = None
         self.why = ""
@@ -123,17 +124,14 @@ class Inputs:
     """This Mac's inputs, in the order the file lists them, and the engine they open into
     (whose `inputs` it becomes).
 
-    `path` None: nothing is read or written (a test rig, a laptop with no home). `taken`
-    names the ``audio-in`` roles the device list holds now; `clock` is `poll`'s time when
-    it is given none."""
+    `path` None: nothing is read or written (a test rig, a laptop with no home); `clock`
+    is `poll`'s time when it is given none."""
 
     def __init__(self, engine, path: Path | None = None, *,
-                 taken: Callable[[], set[str]] | None = None,
                  clock: Callable[[], float] = time.monotonic):
         self.engine = engine
         engine.inputs = self
         self.path = Path(path) if path is not None else None
-        self.taken = taken if taken is not None else set
         self.clock = clock
         self.inputs: dict[str, Input] = {}
         self.said = ""                 # the file's trouble, for the AUDIO page
@@ -194,15 +192,9 @@ class Inputs:
             return f"there is already an input called {name!r}"
         return None
 
-    def _clash(self, name: str, taken: set[str]) -> str | None:
-        if name in taken:
-            return (f"{name!r} is an audio-in device's role in the device list: this input "
-                    "isn't opened while it is there (rename one)")
-        return self._name_refusal(name, other=name)
-
     def free_name(self) -> str:
-        """`SEED`, else its first free ``-2``, ``-3``…: not an input's nor a role's."""
-        taken = set(self.inputs) | set(self.taken())
+        """`SEED`, else its first free ``-2``, ``-3``…: no input's."""
+        taken = set(self.inputs)
         name, n = SEED, 1
         while name in taken:
             n += 1
@@ -226,8 +218,7 @@ class Inputs:
         new = new.strip()
         if new == old:
             return None
-        why = self._name_refusal(new, other=old) or (
-            f"{new!r} is an audio-in device's role in the device list" if new in self.taken() else None)
+        why = self._name_refusal(new, other=old)
         if why is not None:
             return why
         self._drop(inp)
@@ -271,13 +262,12 @@ class Inputs:
 
     def poll(self, now: float | None = None) -> None:
         """Once a frame: each input that is lost and due is tried; one whose stream stopped
-        under it is dropped; one whose name clashes is closed."""
+        under it is dropped; one whose name is refused is closed."""
         if not self.writable:
             return
         now = self.clock() if now is None else now
-        taken = set(self.taken())
         for inp in self.inputs.values():
-            why = self._clash(inp.name, taken)
+            why = self._name_refusal(inp.name, other=inp.name)
             if why is not None:
                 self._drop(inp)
                 inp.why = why
@@ -362,7 +352,7 @@ class Inputs:
         with self._lock:
             self._queued = False
             text = self._text
-        if text == self._written:
+        if text == self._written or self.path is None:
             return
         try:
             _put(self.path, text)

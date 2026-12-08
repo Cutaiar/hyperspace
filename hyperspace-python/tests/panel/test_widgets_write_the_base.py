@@ -14,7 +14,6 @@ from support.pad_learn import ScriptedPad
 from support.ui_shell import (
     INSTANCES_BODY,
     SHAPE_BODY,
-    _selected_frame,
     build_rig,
     frame,
     with_instances,
@@ -35,7 +34,7 @@ from panel._1 import (
     shape_pane,
     strip,
 )
-from panel._3 import ANALYZER_NODE, list_analyzer
+from panel._3 import list_analyzer
 
 # ---- a modulated widget draws its base and a ghost ----
 
@@ -78,10 +77,9 @@ def _fader_in_a_table(tmp_path, monkeypatch):
 
 def _meta_param_draws_none(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
-        # a meta param's own pane draws no ghost, since no lane may drive one
-        list_analyzer(r.panel)
-        hold(r.reg, {"band.analyzer.gain": -0.1})
-        _selected_frame(r.panel, ANALYZER_NODE)
+        # a meta param's own page draws no ghost, since no lane may drive one
+        hold(r.reg, {"output.dim": -0.1})
+        frame(r.panel, "output")
         assert r.panel.ghosts == 0
 
 
@@ -107,12 +105,13 @@ def _faces_input(tmp_path, monkeypatch):
 
 def _macro(tmp_path, monkeypatch):
     """A macro scales a route as its depth subscriber, so the row's scale combo offers every
-    other continuous param (an analyzer's gain among them) and no macro, and the row shows the macro as a
+    other continuous param (an analyzer node's gain among them) and no macro, and the row shows the macro as a
     read-only chip. The macros are still targets like any other, and draw in a strip over the
     rows as the panel's own sliders: a hand that positions one shows as the usual
     `base -> effective` readout and a ghost."""
     with build_rig(tmp_path) as r:
         panel, reg = r.panel, r.reg
+        list_analyzer(panel)
         ids = [p.id for p in ui_routing._scales(panel)]
         assert "band.analyzer.gain" in ids and not any(i.startswith("macro.") for i in ids)
         assert all(p.kind is Kind.CONTINUOUS and not p.alias for p in ui_routing._scales(panel))

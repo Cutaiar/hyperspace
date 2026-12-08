@@ -22,8 +22,6 @@ class GroupWords:
 
 
 GROUPS = {"band": GroupWords("analyzer", "analyzer tuning", "band"),
-          # the analyzer devices' settings: `band.<id>.*`
-          "analyzer": GroupWords("analyzers", "analyzer devices", "band"),
           # the loadable patches' group
           "loadable": GroupWords("patch", "patches", "patch")}
 

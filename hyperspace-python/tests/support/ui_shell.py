@@ -47,8 +47,8 @@ def build_rig(tmp_path, renderer=None, audio=None):
     """The panel with everything app.py gives it, on a headless imgui
     context. With a `renderer` the registry's `fx.*` are its
     own states and the panel draws over it, as in the app. With an `audio`
-    engine (audio.AudioEngine) the panel's audio is it, its analyzer devices'
-    params declared; else a stand-in with the main analyzer alone."""
+    engine (audio.AudioEngine) the panel's audio is it, the desk's controls of
+    the analyzer it controls declared; else a stand-in engine."""
     ctx = imgui.create_context()
     pctx = implot.create_context()      # the spectrogram plots (ui_spectrogram.py)
     io = imgui.get_io()

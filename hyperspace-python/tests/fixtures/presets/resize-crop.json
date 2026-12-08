@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "resize-crop",
  "note": "plan 34 T4's proof preset (a test fixture, never a factory preset): channel a's still cropped to its left-centre half (resize.crop_x 0.35, crop_w 0.5, crop_h 0.5) at 128, through acid.2 onto output 2 alone (channel.a → resize.image, resize → acid.2.image, acid.2 → output.2.image) — the effect runs at the resize's size",
  "values": {
@@ -111,7 +111,8 @@
   {"kind": "hands"},
   {"kind": "resize"},
   {"kind": "effect", "file": "acid", "instance": 2},
-  {"kind": "camera"}
+  {"kind": "camera"},
+  {"kind": "analyzer", "id": "analyzer", "source": "audio", "taps": [[1, 1.0]]}
  ],
  "wires": [
   {"from": "channel.a", "to": "resize.1.image"},
@@ -124,5 +125,8 @@
   {"from": "hands.1.layer", "to": "output.all.guide"},
   {"from": "pattern.1", "to": "shape.1.faces"},
   {"from": "hands.1", "to": "hands.1.layer.hands"}
- ]}
+ ]},
+ "layout": {
+  "analyzer:analyzer": [-650, 0]
+ }
 }

@@ -8,7 +8,7 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
-from support.analyzer import feed
+from support.analyzer import feed, seat
 from support.loadable import boot
 from support.node_desk import rig as desk_rig  # noqa: F401
 from support.routing import legacy6_routes, rig
@@ -396,6 +396,7 @@ def test_with_nothing_held_what_stays_cut_is_what_is_cut(desk_rig):
 
 def test_editing_a_row_changes_the_next_pass():
     r = rig()
+    seat(r.reg, r.audio)
     router = Router(r.reg, house())
     r.chain.out[:] = 1.0
     feed(router, r.chain)

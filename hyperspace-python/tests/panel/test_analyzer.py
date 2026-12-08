@@ -1,4 +1,4 @@
-"""The analyzer device's pane on GRAPH (its node's side pane), and what the panel calls it."""
+"""An analyzer node's pane on GRAPH (its node's side pane), and what the panel calls it."""
 
 import ast
 from pathlib import Path
@@ -8,17 +8,17 @@ from imgui_bundle import imgui
 from support.ui_shell import _selected_frame, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import devices as D
-from hyperspace import groupwords, ui, ui_analyzers
+from hyperspace import groupwords, ui, ui_analyzer_node, ui_analyzers
 from hyperspace.analyzer import F_LO, N_MAX, Q_HI, centre_q
-from hyperspace.routing import Binding
+from hyperspace.params import ANALYZER_NODE_GROUP
 
 from ._3 import ANALYZER_NODE, list_analyzer
 
 
 @pytest.fixture()
 def rig(shell_rig):  # noqa: F811 — pytest hands the shell's rig through under its name
-    shell_rig.dev = list_analyzer(shell_rig.panel)
+    shell_rig.lst = list_analyzer(shell_rig.panel)
+    shell_rig.chain = shell_rig.lst.chain
     return shell_rig
 
 
@@ -28,8 +28,8 @@ def rig(shell_rig):  # noqa: F811 — pytest hands the shell's rig through under
 def test_adding_or_removing_a_band_rebuilds_the_params_and_the_pane_follows(rig, monkeypatch):
     panel, control, chain, reg = rig.panel, rig.panel.control, rig.chain, rig.reg
     drawn = []
-    body = ui_analyzers.body
-    monkeypatch.setattr(ui_analyzers, "body", lambda p, dev: (drawn.append(dev.role), body(p, dev)))
+    body = ui_analyzer_node.body
+    monkeypatch.setattr(ui_analyzer_node, "body", lambda p, n: (drawn.append(n.ref.id), body(p, n)))
     _selected_frame(panel, ANALYZER_NODE)
     assert drawn and set(drawn) == {"analyzer"}, "a click on its node opens its pane"
     reg["band.add"].fire()
@@ -52,7 +52,7 @@ def test_adding_or_removing_a_band_rebuilds_the_params_and_the_pane_follows(rig,
     assert chain.n == N_MAX and control.selb < N_MAX
     frame(panel)
     # the pane's open band is the Control's: a desk's band buttons and the pane agree
-    assert ui_analyzers.selected(panel, "analyzer", chain.n) == control.selb
+    assert ui_analyzers.selected(panel, rig.lst) == control.selb
 
 
 def test_the_pane_draws_meters_a_preset_row_and_says_which_one_the_desk_controls(
@@ -76,16 +76,12 @@ def test_the_pane_draws_meters_a_preset_row_and_says_which_one_the_desk_controls
     assert {"reload##analyzer", "save##analyzer", "as##analyzer"} <= set(chips)
     # a second analyzer, its id above the first's: no desk reaches it, and its pane does not
     # say so
-    other = D.make({"role": "room", "kind": "analyzer", "source": "audio"},
-                   D.Context(audio=panel.audio))
-    other.open()
-    panel.devices = D.DeviceRegistry([], devices=[rig.dev, other])
-    assert ui_analyzers.controls_this(panel, rig.dev.io)
-    assert not ui_analyzers.controls_this(panel, other.io)
-    rig.router.table.add(Binding("lane@room:0", "shape.1.speed", "push", 0.2))  # not idle: drawn
+    other = list_analyzer(panel, "room")
+    assert ui_analyzers.controls_this(panel, rig.lst)
+    assert not ui_analyzers.controls_this(panel, other)
     frame(panel)
-    _selected_frame(panel, "device:room")
-    assert panel.graph_selected == "device:room"
+    _selected_frame(panel, "analyzer:room")
+    assert panel.graph_selected == "analyzer:room"
     said.clear()
     met.clear()
     frame(panel)
@@ -113,20 +109,17 @@ def test_a_bands_f_and_q_write_the_analyzer_through_the_registry_and_clamp(rig):
 def test_the_analyzer_groups_are_called_the_analyzer_in_every_word(rig):
     assert (groupwords.group_word("band"), groupwords.group_title("band"),
             groupwords.group_part("band")) == ("analyzer", "analyzer tuning", "band")
-    assert (groupwords.group_word("analyzer"), groupwords.group_title("analyzer"),
-            groupwords.group_part("analyzer")) == ("analyzers", "analyzer devices", "band")
     for other in ("view", "eye", ""):
         assert (groupwords.group_word(other), groupwords.group_title(other),
                 groupwords.group_part(other)) == (other,) * 3
     for odd in (None, 3, 1.5, ["band"], ("band",), {"band": 1}, b"band"):
         for words in (groupwords.group_word, groupwords.group_title, groupwords.group_part):
             assert words(odd) == str(odd)
-    # an analyzer's own settings are group `analyzer`, ids `band.<id>.*`; the desk's
+    # an analyzer node's own settings are group `bands`, ids `band.<id>.*`; the desk's
     # controls of the one it reaches are group `band`
-    assert rig.reg["band.analyzer.0.f"].group == "analyzer"
+    assert rig.reg["band.analyzer.0.f"].group == ANALYZER_NODE_GROUP
     assert rig.reg["band.ctl.0.f"].group == "band"
     assert rig.reg.group_word("band") == "analyzer"
-    assert rig.reg.group_word("analyzer") == "analyzers"
     imported = {n.module for n in ast.walk(ast.parse(Path(groupwords.__file__).read_text()))
                 if isinstance(n, ast.ImportFrom) and n.module}
     assert not {m for m in imported if m == "hyperspace" or m.startswith("hyperspace.")}

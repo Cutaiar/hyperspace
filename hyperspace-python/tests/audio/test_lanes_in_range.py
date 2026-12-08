@@ -5,8 +5,9 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from support.analyzer import fixture_wavs, frames  # noqa: F401
-from support.routing import rig
+from support.analyzer import fixture_wavs, frames, hold  # noqa: F401
+from support.meta_controller import _pointed
+from support.undo import boot
 
 from hyperspace import bands
 from hyperspace.analysis import Analyser
@@ -60,19 +61,19 @@ def test_a_band_under_its_gate_reads_exactly_zero(fixture_wavs):
         assert np.all(drive[:, plane] == 0.0)
 
 
-def test_a_band_strip_value_moves_its_lane():
-    """What a person sets on an analyzer's band strip reaches it: more post-drive makes more lane."""
+def test_a_band_strip_value_moves_its_lane(tmp_path):
+    """What a person sets on an analyzer node's band strip reaches it: more post-drive makes more lane."""
     tone = np.sin(2 * np.pi * 60.0 * np.arange(800) / 48_000.0).astype(np.float32)
     out = {}
     for at in (0.5, 1.5):
-        r = rig()
-        post = r.reg["band.analyzer.0.post"]
-        assert not post.modulatable
+        x = _pointed(boot(tmp_path / f"home-{at}"))
+        (lst,) = hold(x.one)
+        post = x.one.reg["band.analyzer.0.post"]
         post.set(at)
-        assert r.chain.params[0].post == pytest.approx(at)
+        assert lst.chain.params[0].post == pytest.approx(at)
         for _ in range(40):
-            r.chain.an.feed(tone)
-            lanes = r.chain.step(1 / 60)
+            lst.chain.an.feed(tone)
+            lanes = lst.chain.step(1 / 60)
         out[at] = float(lanes[0])
     assert out[1.5] > out[0.5] > 0.0
 

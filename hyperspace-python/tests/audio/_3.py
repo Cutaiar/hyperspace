@@ -1,4 +1,5 @@
-"""Two `Deck`s over one media mixer and one analyzer, shared by the mix-listening tests."""
+"""Two `Deck`s over one media mixer and one analyzer, the off-air deck's, shared by the
+mix-listening tests."""
 
 from __future__ import annotations
 
@@ -7,7 +8,6 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
-from support.analyzer import engine as analyzer_engine
 from support.audio_mix import HZ, Sine
 from support.media_channels import EIGHT, Here
 from support.media_mixer import DT, Factory, VideoOpener
@@ -16,6 +16,7 @@ from support.undo import boot
 from hyperspace import app, lfo, undo
 from hyperspace.analysis import FFT_SIZE, Analyser
 from hyperspace.analyzer import Analyzer
+from hyperspace.audio import AudioEngine
 from hyperspace.deck import Deck, MetaController
 from hyperspace.media import mixer as M
 from hyperspace.media.channels import Channels, MediaSources
@@ -44,7 +45,8 @@ def _lane_of_the_tone() -> int:
 def road(tmp_path, fake_sd):
     """Two `Deck`s as `app.main` makes them, each with its own channels over the one
     media sources and the one analyzer, listening to the mix. Each `Deck` has one video
-    with its own soundtrack; neither's sound is on yet. The `Deck` off air has one route."""
+    with its own soundtrack; neither's sound is on yet. The `Deck` off air holds the
+    analyzer and one route on its lanes."""
     r = boot(tmp_path / "home")
     sources = MediaSources(Here(ON_AIR_VIDEO, OFF_AIR_VIDEO), opener=VideoOpener())
     streams = Factory()
@@ -60,13 +62,15 @@ def road(tmp_path, fake_sd):
     io.poll(DT, 0.0)                                         # the sources open
     first.channels["a"].source.audio = Sine(0.5)
     second.channels["a"].source.audio = Sine(0.5)
-    engine, _ = analyzer_engine(sr=AUDIO_RATE)
+    engine = AudioEngine(AUDIO_RATE)
+    engine.on_air = lambda: meta.on_air.analyzer_owner
+    engine.add_analyzer("analyzer", "audio", owner=two.analyzer_owner)
     assert engine.start_mix(first.live_mixer())
     t = NS(now=1.0)
 
     def step(n: int = 30) -> None:
         """`n` frames in the app's order: the channels, the blocks the sound card pulls,
-        the analyzer, its lanes published to each `Deck`'s routes."""
+        the analyzer, its lanes published to its `Deck`'s routes."""
         for _ in range(n):
             t.now += DT
             io.poll(DT, t.now)
@@ -74,8 +78,8 @@ def road(tmp_path, fake_sd):
                 for _block in range(BLOCKS_A_FRAME):
                     s.pull()
             engine.step(DT)
+            engine.publish()
             for deck in (one, two):
-                engine.publish(deck.router.sources)
                 deck.router.modulate(DT, t.now)
                 deck.reg.apply()
 
@@ -92,7 +96,8 @@ def others(reg) -> dict:
 
 
 def lanes(engine) -> float:
-    chain = engine.analyzer("analyzer").chain
+    (lst,) = engine.every()
+    chain = lst.chain
     return float(np.max(chain.lanes[: chain.n]))
 
 

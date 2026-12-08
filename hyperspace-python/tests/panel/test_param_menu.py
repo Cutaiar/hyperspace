@@ -101,7 +101,7 @@ def _a_rows_label(rig, monkeypatch):
     shape = lambda: page_frame(panel, SHAPE_BODY)
     pane = lambda: _selected_frame(panel, ANALYZER_NODE)
     for draw, pid in ((shape, "shape.1.bright"),            # a `_fader`
-                      (pane, "band.analyzer.gain"),         # no desk row: the meta controller's
+                      (pane, "band.analyzer.gain"),         # an analyzer node's, in its pane
                       (shape, "shape.1.rate.XY")):          # a `half`, in a table cell
         labels.clear()
         draw()
@@ -194,7 +194,6 @@ def _every_meter(rig, monkeypatch):
     panel, reg = rig.panel, rig.reg
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
     _learn_over(rig)
-    n = rig.chain.n
     keys: list[str] = []
     rects: dict[str, tuple] = {}
     real = Panel._ctx
@@ -206,7 +205,7 @@ def _every_meter(rig, monkeypatch):
             rects[key] = (lo.x, lo.y, hi.x, hi.y)
         return real(self, a, key, extra)
     monkeypatch.setattr(Panel, "_ctx", ctx)
-    list_analyzer(panel)
+    n = list_analyzer(panel).chain.n
     _selected_frame(panel, ANALYZER_NODE)       # the analyzer the desk controls: its pane
     keys.clear()
     frame(panel)
@@ -513,7 +512,7 @@ def _says_why_on_a_meta_param(rig, monkeypatch, tmp_path):
     monkeypatch.setattr(ui_routing.imgui, "text_disabled", seen.append)
     monkeypatch.setattr(ui_routing.imgui, "menu_item_simple",
                         lambda label, *a, **k: items.append(label) or False)
-    ui_routing.ctx_item(panel, reg["band.analyzer.gain"])
+    ui_routing.ctx_item(panel, reg["output.bg"])
     assert seen == [ui_routing.META_LINE] and items == []
     seen.clear()
     ui_routing.ctx_item(panel, reg["shape.1.bright"])

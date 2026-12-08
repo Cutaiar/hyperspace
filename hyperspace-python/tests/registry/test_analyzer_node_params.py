@@ -1,8 +1,7 @@
 """An analyzer node's params: ``band.<id>.*`` in its deck's registry as patch
 params, declared when the node lands and dropped when it goes, saved in the
 loadable's values and landed layout first, under the deck's undo, route
-targets. An analyzer device of the same id keeps its own everywhere else:
-inside the deck the node's shadow it."""
+targets."""
 
 from __future__ import annotations
 
@@ -13,9 +12,7 @@ from built import patch
 from support.meta_controller import _pointed
 from support.undo import boot, settle
 
-from hyperspace import routing
-from hyperspace.params import ANALYZER_NODE_GROUP, META_PARTS, part_of
-from hyperspace.routing import Binding
+from hyperspace.params import ANALYZER_NODE_GROUP, part_of
 
 GAIN = "band.bass.gain"
 
@@ -113,48 +110,6 @@ def test_a_route_onto_it_lands_and_drives_it(x):
         {"source": "lfo:0", "target": "band.bass.0.atk", "op": "push", "value": 0.5}]))
     assert [b.target for b in x.one.table.routes()] == ["band.bass.0.atk"]
     assert not [n for n in x.one.loaded_patch.notes if "band.bass" in n]
-
-
-def test_the_node_shadows_an_analyzer_device_of_its_id_inside_its_deck_only(x):
-    """`Registry.add` puts the node's param over the device's in the deck's map;
-    the meta registry and deck 2 hold the device's; a rebuild of the device's
-    block while it is shadowed leaves the node's standing; dropping the node
-    lets the device's read through again."""
-    audio = x.r.audio
-    audio.add_analyzer("bass", "audio", [1])               # the environment's device `bass`
-    one, two, meta = x.one.reg, x.two.reg, x.one.reg.meta_reg
-    dev = meta[GAIN]
-    assert one[GAIN] is dev and two[GAIN] is dev and part_of(dev) in META_PARTS
-    x.one.loaded_patch.load_doc(patch("A", graph=graph(node()), values={GAIN: 3.0}))
-    own, dev = one[GAIN], meta[GAIN]       # (the device's block is rebuilt on any analyzer change)
-    assert own is not dev and own.group == ANALYZER_NODE_GROUP and dev.group == "analyzer"
-    assert two[GAIN] is dev
-    assert own.value == pytest.approx(3.0) and dev.value != pytest.approx(3.0)
-    own.set(4.0)
-    assert dev.value != pytest.approx(4.0)
-    audio.analyzers_changed()                              # the device's block rebuilt
-    assert one[GAIN] is own and two[GAIN] is meta[GAIN] is not own
-    # the deck's rows: its own param, never the device's
-    assert routing.meta_row_refusal(Binding("lfo:0", GAIN, "push", 0.5), reg=one) is None
-    assert routing.meta_row_refusal(Binding("lfo:0", GAIN, "push", 0.5), reg=two) is not None
-    # what the deck saves is the node's
-    assert x.one.loaded_patch.document("A")["values"][GAIN] == pytest.approx(4.0)
-    x.one.loaded_patch.load_doc(patch("B"))
-    assert one[GAIN] is meta[GAIN] and part_of(one[GAIN]) in META_PARTS
-
-
-def test_a_row_on_an_analyzer_devices_param_is_still_refused_where_no_node_shadows_it(x):
-    """By the id alone ``band.<id>.*`` is an analyzer node's, a patch's; where the
-    deck holds the device's under it, every door with the deck's registry
-    refuses a patch's row on it."""
-    table = x.one.table
-    with pytest.raises(ValueError, match="meta controller's"):
-        table.add(Binding("lfo:0", "band.analyzer.gain", "push", 0.5))
-    assert table.set_desk([Binding("cc:0:14", "band.analyzer.gain", "abs", layer="preset")])
-    assert not [b for b in table.desk() if b.target == "band.analyzer.gain"]
-    x.one.loaded_patch.load_doc(patch("A", routes=[
-        {"source": "lfo:0", "target": "band.analyzer.gain", "op": "push", "value": 0.5}]))
-    assert not table.routes_to("band.analyzer.gain")
 
 
 def test_with_no_engine_a_node_is_read_and_saved_and_runs_nowhere(x):

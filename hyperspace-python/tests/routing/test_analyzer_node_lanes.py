@@ -1,8 +1,7 @@
 """A loaded patch's analyzer nodes are its deck's analyzers: a node landing
 runs one for that deck, its ``lane@<id>`` reaches that deck's rows alone, an
 edit of the node updates it in place, and a node or a patch going drops it.
-A patch with no analyzer node reads the environment's ``lane@analyzer`` as
-before, and the desk's controls reach the on-air deck's node."""
+The desk's controls reach the on-air deck's node."""
 
 from __future__ import annotations
 
@@ -14,7 +13,7 @@ from support.undo import boot
 
 from hyperspace import graph as G
 from hyperspace import graphview, patches
-from hyperspace.audio import ENV, Bus
+from hyperspace.audio import Bus
 
 DT = 1 / 60
 BLOCK = 800
@@ -52,7 +51,7 @@ def _frames(x, n: int, **tones) -> None:
         x.k += 1
         x.bus.push(block)
         x.audio.step(DT)
-        x.audio.publish(x.one.sources)
+        x.audio.publish()
         for d in (x.one, x.two):
             d.router.modulate(DT)
             d.reg.apply()
@@ -113,24 +112,12 @@ def test_an_undo_of_the_load_brings_the_node_back(x):
     assert [a.id for a in x.one.analyzers()] == ["bass"] and "band.bass.gain" in x.one.reg
 
 
-def test_a_patch_with_no_analyzer_node_reads_the_environments_lane(x):
-    """The startup's ``lane@analyzer``: the environment's device, as before."""
-    env = x.audio.analyzer("analyzer")
-    env.source, env.taps = "desk", [(1, 1.0)]
-    x.one.loaded_patch.load_doc(loadable(route="lane@analyzer:0"))
-    assert x.one.analyzers() == []
-    base = float(x.one.reg[TARGET].value)
-    _frames(x, 40, c1=_hz(env))
-    assert x.one.router.feeds["lane@analyzer"] is x.one.sources.feeds["lane@analyzer"]
-    assert abs(float(x.one.reg[TARGET].value) - base) > 0.05
-
-
 def test_the_desks_controls_reach_the_on_air_decks_node(x):
     """`band.ctl.*` and `band.sel.*` are views onto the analyzer the desk controls;
     an analyzer node's real params are its deck's (`Registry.real`)."""
     meta = x.one.reg.meta_reg
     x.two.loaded_patch.load_doc(loadable(node()))
-    assert x.audio.controls().owner == ENV
+    assert x.audio.controls() is None             # deck 1, on air, holds none
     x.meta._go_on_air(x.two)
     (lst,) = x.two.analyzers()
     assert x.audio.controls() is lst
@@ -145,7 +132,7 @@ def test_the_desks_controls_reach_the_on_air_decks_node(x):
     assert lst.chain.n == n + 1 and f"band.bass.{n}.atk" in x.two.reg
     assert f"band.ctl.{n}.atk" in meta
     x.meta._go_on_air(x.one)
-    assert x.audio.controls().owner == ENV
+    assert x.audio.controls() is None and "band.ctl.gain" not in meta
 
 
 def test_a_spawned_patch_of_analyzer_nodes_lands_them_on_the_deck(x):

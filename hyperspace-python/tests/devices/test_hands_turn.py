@@ -31,7 +31,7 @@ from support.hands_turn import (  # noqa: F401
 from support.ui_shell import build_rig
 from support.undo import boot, settle
 
-from hyperspace import graphview, learn, ui_routing, undo
+from hyperspace import graphview, learn, loadable, ui_routing, undo
 from hyperspace.deck import Deck
 from hyperspace.hands import core as hc
 from hyperspace.hands import room as R
@@ -640,7 +640,7 @@ def test_a_saved_patch_carries_the_turn_row_and_the_turned_camera(deck, tmp_path
     Run(deck, tmp_path, script, steps=deck.undo)
     path = deck.loaded_patch.save_as("ORBIT")
     doc = json.loads(path.read_text())
-    assert doc["schema"].endswith("/26")                  # the newest schema
+    assert doc["schema"] == loadable.SAVE_SCHEMA          # the newest schema
     assert doc["values"]["shape.1.orientation.y"] == pytest.approx(math.radians(30.0), abs=0.01)
     assert {"source": YAW, "target": "shape.1.orientation.y", "op": TURN_OP, "when": GRAB}.items() <= next(
         r for r in doc["routes"] if r["target"] == "shape.1.orientation.y").items()

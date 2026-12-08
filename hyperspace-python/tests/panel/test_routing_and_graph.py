@@ -16,6 +16,7 @@ from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.routing import Binding, Bindings, Router
 
 from ._2 import TARGET, UP_DOWN, rows, with_router
+from ._3 import list_analyzer
 
 
 def test_a_route_added_on_routing_is_a_cable_on_graph_next_frame(rig):  # noqa: F811
@@ -169,7 +170,8 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     lfos = panel.lfos
     router = Router(reg, Bindings([]))
     panel.router = router
-    panel.audio.publish(router.sources)        # the analyzer's lanes and their names
+    list_analyzer(panel)                       # an analyzer node of this deck's
+    panel.audio.publish()                      # its lanes and their names
     before = ui_routing._sources(panel, router)
     assert before and all(s.startswith("lane@analyzer:") for s, _ in before)
     lfos.publish(router)
@@ -191,8 +193,7 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     offered = ui_routing.base_targets(panel)
     ids = {q.id for q in offered}
     assert "shape.1.bright" in ids and "shape.1.lines_alpha" in ids
-    assert not ids & {"tempo.bpm", "band.analyzer.gain", "band.analyzer.0.trim", "band.sel.trim",
-                      "band.ctl.0.trim"}
+    assert not ids & {"tempo.bpm", "output.bg", "band.sel.trim", "band.ctl.0.trim"}
     assert all(part_of(q) == "patch" and q.persist and not q.alias for q in offered)
     assert not any(q.group == "macro" for q in offered)
     assert all(routing.base_refusal(q.id, reg) is None for q in offered)
