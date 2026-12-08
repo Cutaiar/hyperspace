@@ -11,9 +11,9 @@ on 1–12. Runs with ``HYPERSPACE_LIVE_AUDIO=1`` and BlackHole 16ch present."""
 import os
 import time
 
-import numpy as np
 import pytest
 from built import patch
+from support import live_audio
 from support.meta_controller import _pointed
 from support.undo import boot
 
@@ -44,10 +44,7 @@ def _blackhole() -> dict:
 def _tone(ch: int, hz: float, rate: float):
     """A sine at `hz` into output channel `ch` (13–16 only) of BlackHole, for `SECS`."""
     assert 13 <= ch <= 16
-    t = np.arange(int(rate * SECS)) / rate
-    fade = np.minimum(1.0, np.minimum(t, SECS - t) / 0.05)
-    audio.sd.play((0.3 * np.sin(2 * np.pi * hz * t) * fade).astype(np.float32),
-                  samplerate=rate, device=BLACKHOLE, mapping=[ch])
+    live_audio.play(ch, hz, SECS)
 
 
 def _swing(x, secs: float) -> float:
@@ -84,13 +81,13 @@ def test_a_tone_moves_the_patchs_route_and_the_node_survives_a_save(tmp_path):
         quiet = _swing(x, 1.5)
         _tone(13, hz, rate)
         on_13 = _swing(x, SECS)
-        audio.sd.wait()
+        live_audio.wait()
         _swing(x, 1.5)                   # let the lane fall back
         _tone(15, hz, rate)
         on_15 = _swing(x, SECS)
-        audio.sd.wait()
+        live_audio.wait()
     finally:
-        audio.sd.stop()
+        live_audio.stop()
         bh.close()
     print(f"\n{BLACKHOLE} at {rate:g} Hz, a {hz:g} Hz tone; {TARGET} off its base, at most:"
           f"\n  silence     {quiet:.3f}\n  tone on 13  {on_13:.3f}\n  tone on 15  {on_15:.3f}")

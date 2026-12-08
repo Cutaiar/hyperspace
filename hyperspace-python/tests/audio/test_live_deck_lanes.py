@@ -11,6 +11,7 @@ import time
 
 import numpy as np
 import pytest
+from support import live_audio
 from support.meta_controller import _pointed
 from support.undo import boot
 
@@ -40,10 +41,7 @@ def _tone(ch: int, hz: float, rate: float):
     """A sine at `hz` into output channel `ch` (13–16 only) of BlackHole, for
     `SECS`; the other channels of the stream carry zeros."""
     assert 13 <= ch <= 16
-    t = np.arange(int(rate * SECS)) / rate
-    fade = np.minimum(1.0, np.minimum(t, SECS - t) / 0.05)
-    audio.sd.play((0.3 * np.sin(2 * np.pi * hz * t) * fade).astype(np.float32),
-                  samplerate=rate, device=BLACKHOLE, mapping=[ch])
+    live_audio.play(ch, hz, SECS)
 
 
 def _peaks(x, secs: float) -> tuple[float, float]:
@@ -77,13 +75,13 @@ def test_a_tone_raises_only_the_deck_whose_analyzer_taps_its_channel(tmp_path):
         quiet = _peaks(x, 1.5)
         _tone(13, hz, rate)
         on_13 = _peaks(x, SECS)
-        audio.sd.wait()
+        live_audio.wait()
         _peaks(x, 1.0)                    # let deck 1's lanes fall back
         _tone(15, hz, rate)
         on_15 = _peaks(x, SECS)
-        audio.sd.wait()
+        live_audio.wait()
     finally:
-        audio.sd.stop()
+        live_audio.stop()
         bh.close()
     print(f"\n{BLACKHOLE} at {rate:g} Hz, a {hz:g} Hz tone; lane@bass peaks (deck 1, deck 2):"
           f"\n  silence     {quiet[0]:.3f}  {quiet[1]:.3f}"

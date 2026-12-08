@@ -15,7 +15,7 @@ import time
 import numpy as np
 import pytest
 from built import patch
-from support import band_presets
+from support import band_presets, live_audio
 from support.meta_controller import _pointed
 from support.undo import boot
 
@@ -45,10 +45,7 @@ def _blackhole() -> dict:
 def _tone(ch: int, hz: float, rate: float):
     """A sine at `hz` into output channel `ch` (13–16 only) of BlackHole, for `SECS`."""
     assert 13 <= ch <= 16
-    t = np.arange(int(rate * SECS)) / rate
-    fade = np.minimum(1.0, np.minimum(t, SECS - t) / 0.05)
-    audio.sd.play((0.3 * np.sin(2 * np.pi * hz * t) * fade).astype(np.float32),
-                  samplerate=rate, device=BLACKHOLE, mapping=[ch])
+    live_audio.play(ch, hz, SECS)
 
 
 def _peak(x, secs: float) -> tuple[float, float]:
@@ -78,10 +75,10 @@ def _heard(x, hz: float, rate: float) -> float:
         _peak(x, 1.0)                      # the lane falls back first
         _tone(13, hz, rate)
         got, raw = _peak(x, SECS)
-        audio.sd.wait()
+        live_audio.wait()
         if raw > 0.0:
             return got
-        audio.sd.stop()
+        live_audio.stop()
         time.sleep(1.0)
     pytest.fail(f"no tone reached {BLACKHOLE} channel 13 in {TRIES} tries")
 
@@ -114,7 +111,7 @@ def test_a_desk_band_patch_and_reset_reach_the_on_air_node(tmp_path):
         meta["band.reset"].fire()                      # the desk's reset: back to the patch's
         reset = _heard(x, hz, rate)
     finally:
-        audio.sd.stop()
+        live_audio.stop()
         bh.close()
     print(f"\n{BLACKHOLE} at {rate:g} Hz, a {hz:g} Hz tone on 13; lane@analyzer:1 sent, at most:"
           f"\n  stock strip     {stock:.3f}"

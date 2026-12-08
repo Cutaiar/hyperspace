@@ -9232,6 +9232,18 @@ Setup for all: (Mac, G Hub not running) the Kinect's entry in the device list; a
 
 ## GP. Plan 102: analyzers in the patch
 
+### §4.1 This Mac's inputs (rows 1236–1237)
+
+Headless: `tests/audio/test_inputs.py` (the file seeded once and written on a worker, a file that won't read left alone, every channel into a bus under the name at the device's rate, the gain before any analyzer, lost and found again, the names refused, an `audio-in` role winning, the gain as shared meta rebuilt with the inputs, the gain in no install saved and untouched by one loaded, an analyzer device naming an input, `tools/tone.py`'s refusal), `tests/panel/test_inputs_section.py` (the section's rows, the device list asked for once per open, add, rename, remove, a refused name said). Live: `tests/audio/test_live_inputs.py` (`HYPERSPACE_LIVE_AUDIO=1`: an input on BlackHole 16ch, analyzers on 13–14 and 15–16, tones on 13 then 15 through `tools/tone.py`).
+
+**998. The first launch's input.** (Mac) Move `~/Hyperspace/inputs.json` aside if there is one, and launch. *Pass:* AUDIO's **inputs** section lists one input, `in`, on the Mac's default input device (System Settings ▸ Sound ▸ Input), with its channel count and rate; `~/Hyperspace/inputs.json` holds it; a relaunch keeps whatever you change there. *Fail:* no input, an input on another device, or a file rewritten to `in` after you changed it.
+
+**999. An input on BlackHole, heard by an analyzer.** (Mac) In **inputs**, open `in`'s device list and pick BlackHole 16ch: it says 16 ch. Point an analyzer at it (GRAPH, an analyzer's source `in`, taps 13–14). Run `uv run python tools/tone.py --device "BlackHole 16ch" --ch 13=220 --secs 3`. *Pass:* that analyzer's meters rise for the three seconds and fall after; an analyzer on 15–16 doesn't move; `tools/tone.py --ch 5=220` is refused in words. *Fail:* nothing moves, the wrong analyzer moves, or the device list stutters the panel while closed.
+
+**1000. Lost and back; add, rename, remove.** (Mac, a USB interface plugged in at launch) Add an input on the interface; unplug it. *Pass:* its row says it went away, in red, and analyzers on it rest; plug it back and within ~10 s it reopens by itself (if it doesn't until ⌘R, note it on DEBT `portaudio-device-list-at-launch`). Rename it `room` (Enter): an analyzer whose source is `room` hears it, and the old name is gone from the file; rename it `mic`: refused in words; give an input the name of an `audio-in` role in the device list: refused; remove it: the row goes and its analyzers rest. *Fail:* an input that stays lost after its device is back, a refused name kept, or the other Mac's `inputs.json` changed.
+
+**1001. The input's gain is this Mac's.** (Mac) Turn `in`'s gain to about 2×. *Pass:* every analyzer on `in` reads louder at once; ⌘Z over AUDIO takes it back; set it to 2× again, save the install, set the gain to 1×, load the install again: it stays at 1× (no install holds it), and the install doesn't show as changed for it; quit and relaunch: the gain is where you left it. On the other Mac, load the same install: its own gain is untouched. *Fail:* the gain moving only one analyzer, not undoable, lost on a relaunch, or changed by an install load.
+
 ### §4.2 The engine: analyzers owned per deck (rows 1238–1240)
 
 Headless: `tests/audio/test_analyzer_owners.py` (two owners each holding `bass`, a deck's lanes in its own layer and never the shared sources, one FFT per channel across owners, the warm start, the desk's analyzer following the deck on air), `tests/routing/test_deck_analyzers.py` (two real decks: deck 1's `lane@bass` never reaches deck 2's rows, a deck's own lane shadowing the environment's, an unload dropping a deck's every analyzer). Live: `tests/audio/test_live_deck_lanes.py` (BlackHole 16ch channels 13–16). Nothing on the panel offers a deck's analyzer yet (the analyzer node is §4.3), so these checks are of what must not have changed and of the live test on the rig's Mac.
@@ -9461,18 +9473,6 @@ Only a person can settle these:
 - NanoVG in the control window on the Mac's GL (417): the tests draw the
   lab's drawings through a stand-in NanoVG, and the shots were rendered
   on Mesa's software rasteriser; one look on Dillon's Mac so far.
-
-## GP. Plan 102: analyzers in the patch (rows 1230–1249, 2026-12-08)
-
-Headless: `tests/audio/test_inputs.py` (the file seeded once and written on a worker, a file that won't read left alone, every channel into a bus under the name at the device's rate, the gain before any analyzer, lost and found again, the names refused, an `audio-in` role winning, the gain as shared meta rebuilt with the inputs, the gain in no install saved and untouched by one loaded, an analyzer device naming an input, `tools/tone.py`'s refusal), `tests/panel/test_inputs_section.py` (the section's rows, the device list asked for once per open, add, rename, remove, a refused name said). Live: `tests/audio/test_live_inputs.py` (`HYPERSPACE_LIVE_AUDIO=1`: an input on BlackHole 16ch, analyzers on 13–14 and 15–16, tones on 13 then 15 through `tools/tone.py`).
-
-**998. The first launch's input.** (Mac) Move `~/Hyperspace/inputs.json` aside if there is one, and launch. *Pass:* AUDIO's **inputs** section lists one input, `in`, on the Mac's default input device (System Settings ▸ Sound ▸ Input), with its channel count and rate; `~/Hyperspace/inputs.json` holds it; a relaunch keeps whatever you change there. *Fail:* no input, an input on another device, or a file rewritten to `in` after you changed it.
-
-**999. An input on BlackHole, heard by an analyzer.** (Mac) In **inputs**, open `in`'s device list and pick BlackHole 16ch: it says 16 ch. Point an analyzer at it (GRAPH, an analyzer's source `in`, taps 13–14). Run `uv run python tools/tone.py --device "BlackHole 16ch" --ch 13=220 --secs 3`. *Pass:* that analyzer's meters rise for the three seconds and fall after; an analyzer on 15–16 doesn't move; `tools/tone.py --ch 5=220` is refused in words. *Fail:* nothing moves, the wrong analyzer moves, or the device list stutters the panel while closed.
-
-**1000. Lost and back; add, rename, remove.** (Mac, a USB interface plugged in at launch) Add an input on the interface; unplug it. *Pass:* its row says it went away, in red, and analyzers on it rest; plug it back and within ~10 s it reopens by itself (if it doesn't until ⌘R, note it on DEBT `portaudio-device-list-at-launch`). Rename it `room` (Enter): an analyzer whose source is `room` hears it, and the old name is gone from the file; rename it `mic`: refused in words; give an input the name of an `audio-in` role in the device list: refused; remove it: the row goes and its analyzers rest. *Fail:* an input that stays lost after its device is back, a refused name kept, or the other Mac's `inputs.json` changed.
-
-**1001. The input's gain is this Mac's.** (Mac) Turn `in`'s gain to about 2×. *Pass:* every analyzer on `in` reads louder at once; ⌘Z over AUDIO takes it back; set it to 2× again, save the install, set the gain to 1×, load the install again: it stays at 1× (no install holds it), and the install doesn't show as changed for it; quit and relaunch: the gain is where you left it. On the other Mac, load the same install: its own gain is untouched. *Fail:* the gain moving only one analyzer, not undoable, lost on a relaunch, or changed by an install load.
 
 ## GC. Thumbnails at 25 Hz (row 1150, 2026-11-24)
 

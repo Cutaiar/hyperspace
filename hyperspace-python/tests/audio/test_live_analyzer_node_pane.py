@@ -10,8 +10,8 @@ on 1–12. Runs with ``HYPERSPACE_LIVE_AUDIO=1`` and BlackHole 16ch present."""
 import os
 import time
 
-import numpy as np
 import pytest
+from support import live_audio
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
@@ -45,10 +45,7 @@ def _blackhole() -> dict:
 def _tone(ch: int, hz: float, rate: float):
     """A sine at `hz` into output channel `ch` (13–16 only) of BlackHole, for `SECS`."""
     assert 13 <= ch <= 16
-    t = np.arange(int(rate * SECS)) / rate
-    fade = np.minimum(1.0, np.minimum(t, SECS - t) / 0.05)
-    audio.sd.play((0.3 * np.sin(2 * np.pi * hz * t) * fade).astype(np.float32),
-                  samplerate=rate, device=BLACKHOLE, mapping=[ch])
+    live_audio.play(ch, hz, SECS)
 
 
 def _swing(r, secs: float) -> tuple[float, float]:
@@ -105,13 +102,13 @@ def test_a_node_made_on_the_page_hears_its_channels_and_no_other(tmp_path, monke
             quiet = _swing(r, 1.5)
             _tone(13, hz, rate)
             on_13 = _swing(r, SECS)
-            audio.sd.wait()
+            live_audio.wait()
             _swing(r, 1.5)                   # let the lane fall back
             _tone(15, hz, rate)
             on_15 = _swing(r, SECS)
-            audio.sd.wait()
+            live_audio.wait()
     finally:
-        audio.sd.stop()
+        live_audio.stop()
         bh.close()
     print(f"\n{BLACKHOLE} at {rate:g} Hz, a {hz:g} Hz tone; node {a.id} on {a.source} "
           f"taps {list(a.taps)}; ({TARGET} off its base, lane@analyzer:1) at most:"
