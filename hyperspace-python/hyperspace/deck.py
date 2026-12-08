@@ -225,11 +225,54 @@ class Deck:
     # `build(sources=…)` hands a meta controller's one in, so two routers
     # read one feed
     sources: Sources | None = None
+    # the meta controller's audio engine (audio.AudioEngine), which runs this
+    # deck's own analyzers (`add_analyzer`); None on a stand-in deck
+    audio: Any = None
 
     @property
     def graph(self):
         """The loadable patches' graph section (`loadable.GraphSection`)."""
         return self.loaded_patch.graph
+
+    # ---- this deck's own analyzers ----
+    # What a loaded patch's analyzers call when the patch lands or goes: the
+    # engine runs them beside the environment's, their lanes are this deck's
+    # (``lane@<id>`` in its router's own layer) and no other deck's rows read
+    # them. An id is this deck's alone: deck 2 may hold a ``bass`` too.
+
+    @property
+    def analyzer_owner(self):
+        """This deck as the audio engine's owner key: its router's own lane
+        layer (`routing_sources.LaneLayer`), which is where the engine
+        publishes its analyzers' lanes."""
+        return self.router.lanes
+
+    def add_analyzer(self, ident: str, source: str, taps=None, name: str = ""):
+        """Run analyzer `ident` for this deck on `source` (a bus the engine
+        has: an input's or an `audio-in` device's name, or ``audio``,
+        ``mic``, ``file``, ``mix``) through `taps` (`audio.parse_taps`), or
+        retune the one it has under that id; its `audio.Listener`. A new one
+        starts from the trackers of a running analyzer with its source and
+        taps (`AudioEngine._warm_start`). A ValueError for an id an analyzer
+        may not have (`audio.id_refusal`), or with no engine."""
+        if self.audio is None:
+            raise ValueError("this deck has no audio engine to analyse with")
+        return self.audio.add_analyzer(ident, source, taps, name, owner=self.analyzer_owner)
+
+    def drop_analyzer(self, ident: str) -> None:
+        """This deck's analyzer `ident` gone: its lanes leave this deck's
+        rows at once (a shared ``lane@<id>`` reads through again)."""
+        if self.audio is not None:
+            self.audio.drop_analyzer(ident, owner=self.analyzer_owner)
+
+    def drop_analyzers(self) -> None:
+        """Every analyzer of this deck gone (its patch unloaded)."""
+        if self.audio is not None:
+            self.audio.drop_owner(self.analyzer_owner)
+
+    def analyzers(self) -> list:
+        """This deck's analyzers (`audio.Listener`), in the order added."""
+        return [] if self.audio is None else self.audio.listed(self.analyzer_owner)
 
     @property
     def meta_reg(self) -> MetaRegistry | None:
@@ -423,7 +466,7 @@ class Deck:
             undos.install(undo_obj)        # what undo.push and the edit.* triggers reach
         return cls(reg=reg, view=s, table=router.table, router=router, lfos=lfos, envs=envs,
                    seq=seq, clock=clock, loaded_patch=loaded_patch, learn=learn, undo=undo_obj, marks=marks,
-                   renderer=renderer, sources=sources)
+                   renderer=renderer, sources=sources, audio=audio)
 
     def chase(self, on: bool) -> bool:
         """Hold or let go of the base chase on this deck: the
@@ -440,12 +483,14 @@ class Deck:
         It attaches to nothing, loads nothing, installs nothing: the library,
         the strip and the undo keys stay `first`'s until `MetaController.point_panel`
         moves them. Nothing points at it yet."""
-        return cls.build(
+        deck = cls.build(
             library=first.loaded_patch.lib, control=None, audio=None,
             table=lambda reg: Bindings([], meta_table=first.table.meta_table),
             renderer=renderer, media=media, lfos=lfos,
             meta_reg=first.meta_reg, sources=first.sources,
             attach=False, startup=False, install=False, on_air=False)
+        deck.audio = first.audio           # the one engine, which runs this deck's analyzers too
+        return deck
 
     def targets(self) -> list[tuple[Any, str, str]]:
         """The live objects a hot reload re-classes, as (object, module,
@@ -802,6 +847,11 @@ class MetaController:
         self.device_undo = DeviceStacks(getattr(first, "meta_reg", None))   # its engine: `app.main`
         undos.install_meta(self.undo)
         undos.on_air(first.undo)
+        # the analyzer the desk controls is the on-air deck's (`AudioEngine.controls`)
+        audio = getattr(first, "audio", None)
+        if audio is not None and hasattr(audio, "on_air_moved"):
+            audio.on_air = lambda: self.on_air.analyzer_owner
+            self.on_air_moved.append(lambda _deck: audio.on_air_moved())
 
     @property
     def on_air(self) -> Deck:

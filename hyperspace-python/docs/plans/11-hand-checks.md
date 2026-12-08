@@ -9230,6 +9230,20 @@ Setup for all: (Mac, G Hub not running) the Kinect's entry in the device list; a
 
 **997. A cropped recording.** List recording `b` as a `kind = "cloud"` device, name it as the device of a cloud node holding 994's `crop`, and put a body mask on that cloud as in 991. *Pass:* the couch is gone from the recorded cloud and the mask follows the seated person at the recording's end. *Fail:* the couch still in the cloud, or no body while seated.
 
+## GP. Plan 102: analyzers in the patch
+
+### §4.2 The engine: analyzers owned per deck (rows 1238–1240)
+
+Headless: `tests/audio/test_analyzer_owners.py` (two owners each holding `bass`, a deck's lanes in its own layer and never the shared sources, one FFT per channel across owners, the warm start, the desk's analyzer following the deck on air), `tests/routing/test_deck_analyzers.py` (two real decks: deck 1's `lane@bass` never reaches deck 2's rows, a deck's own lane shadowing the environment's, an unload dropping a deck's every analyzer). Live: `tests/audio/test_live_deck_lanes.py` (BlackHole 16ch channels 13–16). Nothing on the panel offers a deck's analyzer yet (the analyzer node is §4.3), so these checks are of what must not have changed and of the live test on the rig's Mac.
+
+**1002. Today's analyzers as they were.** (Mac, the show the rig runs) Play music into the analyzers the device list has; watch GRAPH's analyzer nodes and a patch whose rows read `lane@analyzer`. *Pass:* the lanes move as before, every analyzer device's pane and its settings as before, the patch reacts as before on both decks. *Fail:* a lane at rest with its source playing, or an analyzer device's settings lost on launch.
+
+**1003. The live-audio test on the rig's Mac.** (Mac, nothing playing into BlackHole 16ch channels 13–16) From `hyperspace-python/`: `HYPERSPACE_LIVE_AUDIO=1 uv run pytest -q -p no:cacheprovider tests/audio/test_live_deck_lanes.py -s`. *Pass:* it passes, printing deck 1's peak high and deck 2's at 0 for the tone on 13, the other way round for 15. *Fail:* a deck's lane rising for the other deck's channel, or the show's audio on 1–12 disturbed.
+
+**1004. The frame's cost.** (Mac, SYSTEM open, the rig's analyzers running) Note the frame time against the build before. *Pass:* no change you can see. *Fail:* a slower frame with the same analyzers.
+
+**1005. The desk's analyzer across a crossfade.** (Mac, the APC40, only the environment's analyzers) Move a SHIFT fader, crossfade to the other deck and move it again. *Pass:* both moves reach the analyzer with the lowest id, and its pane says "controls: this one" throughout. *Fail:* the desk's faders reaching nothing, or another analyzer, after the crossfade.
+
 ## FT. The Kinect (row 1130, 2026-11-24)
 
 Headless: `tests/test_kinect.py` (depth to points, the device over a stand-in sensor).
