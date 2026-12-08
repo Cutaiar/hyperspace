@@ -194,8 +194,9 @@ PATCH_GROUPS = ("view", "rot", "transform", "camera", "instances", "pattern", "f
                       "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod")
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
+# `input`: this Mac's inputs' gains (``input.<name>.gain``, `inputs.Inputs.declare`)
 SHARED_META_GROUPS = ("tempo", "hands", "band", "audio", "output",
-                  "overlay", "ui", "desk", "playlist", "world", "analyzer")
+                  "overlay", "ui", "desk", "playlist", "world", "analyzer", "input")
 
 # the shared meta params whose group is not their id's first segment
 # (`edit.undo`, `app.restart`: group `ui`; `seq.page`: group `desk`). The app's
@@ -2806,6 +2807,11 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
     build_analyzers()
     if hasattr(audio, "on_analyzers"):
         audio.on_analyzers = build_analyzers
+
+    # ---- this Mac's inputs: each one's gain (`inputs.Inputs`) ----
+    ins = getattr(audio, "inputs", None)
+    if ins is not None:
+        ins.declare(r)
 
     # ---- audio transport (only what the engine exposes headlessly) ----
     g = "audio"
