@@ -78,7 +78,7 @@ Hand back each `*.json`, each `*.<side>-config.json` and the tapes.
 Run on the MacBook (macOS 26.6, Broadcom BCM4388, Apple's own Bluetooth
 stack) with both controllers, no headset, fresh batteries in the left.
 The evidence is in [`assets/102-reverb-g2/`](assets/102-reverb-g2/):
-`findings.json` and a filtered `bluetoothd` log of one connect.
+`findings.json` and a filtered `bluetoothd` log of one authenticated connect.
 
 **1. Can this Mac connect directly? No, not through macOS's Bluetooth.**
 Neither controller ever paired, so neither ever became a HID device and
