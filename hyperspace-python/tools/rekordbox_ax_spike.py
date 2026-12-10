@@ -318,7 +318,8 @@ LOCATORS = {
     "remaining_tenths": "the AXStaticText '.N' right after remaining",
     "elapsed": "after remaining, the AXStaticText whose value looks like 'MM:SS'",
     "elapsed_tenths": "the AXStaticText '.N' right after elapsed",
-    "bpm": "the AXStaticText of height ≥ 18 nearest before the k-th '%' text",
+    "bpm": "before the k-th '%' text, the one whose AXHelp is 'Deck BPM display:' (a loaded "
+           "deck's AXTextArea), else the AXStaticText of height ≥ 18 nearest before it",
     "tempo": "the AXStaticTexts between bpm and '%', joined (sign and number)",
     "tempo_range": "the AXStaticText right after '%' ('± N')",
     "buttons": "AXButton by the first line of AXHelp: " + ", ".join(HELP),
@@ -407,12 +408,16 @@ def build_layout(nodes: list[Node]) -> Layout:
         headers.append(f)
 
     # BPM blocks: anchored on each '%' text
+    # (a loaded deck's BPM readout is an AXTextArea whose tooltip is
+    # 'Deck BPM display:'; an empty deck's is an AXStaticText)
+    readable = [n for n in nodes if n.role in ("AXStaticText", "AXTextArea")]
     pcts = [t for t in texts if (t.value or "").strip() == "%"]
     bpms = []
     for k, p in enumerate(pcts):
         f = {}
-        before = [t for t in texts if p.index - 8 <= t.index < p.index]
-        big = next((t for t in reversed(before) if t.size and t.size[1] >= 18), None)
+        before = [t for t in readable if p.index - 8 <= t.index < p.index]
+        big = next((t for t in reversed(before) if t.help == "Deck BPM display:"), None) \
+            or next((t for t in reversed(before) if t.size and t.size[1] >= 18), None)
         if big is None:
             missing.append(f"deck {k + 1}: bpm")
         else:
@@ -1415,6 +1420,42 @@ def _midi_lag(midi, by_field, args):
 
 # ---------------------------------------------------------------- phase
 
+LIVE_S = 0.1          # the live line's redraw interval
+FLASH = 1 / 6         # the live line's beat block is lit for this fraction of a beat
+
+
+def _live_line(vals: dict, n_decks: int, only, live: dict) -> None:
+    """One terminal line, redrawn in place: per loaded deck its BPM and tempo
+    texts, the elapsed text, the fitted playhead and bar.beat off the grid,
+    and a block lit at the start of each beat."""
+    parts = []
+    for dk in range(n_decks):
+        if only is not None and dk != only:
+            continue
+        s = deck_state(vals, dk)
+        if not s["title"] or s["title"] == "Not Loaded.":
+            continue
+        tempo = f"{s['tempo_pct']:+.1f}%" if s["tempo_pct"] is not None else "?"
+        el = f"{s['elapsed_s']:6.1f}" if s["elapsed_s"] is not None else "   ?  "
+        text = f"D{dk + 1} {s['bpm'] or 0:6.2f} {tempo:>6} el {el}"
+        if dk in live:
+            here, grid = live[dk]
+            i = grid.index_after(here) - 1
+            if 0 <= i < len(grid.times_s):
+                frac = (here - grid.times_s[i]) / (grid.period_at(i) or 0.5)
+                bar = sum(1 for b in grid.beat_in_bar[:i + 1] if b == 1)
+                lit = "█" if frac < FLASH else "·"
+                text += f" fit {here:7.2f} {bar:3d}.{grid.beat_in_bar[i]} {lit}"
+            else:
+                text += f" fit {here:7.2f}  (off grid)"
+        else:
+            text += " (no fit: not playing, or no grid)"
+        parts.append(text)
+    line = "   |   ".join(parts) or "no deck loaded"
+    sys.stdout.write("\r\x1b[2K" + line)
+    sys.stdout.flush()
+
+
 def cmd_phase(args):
     pid = rekordbox_pid()
     axr = AX(pid)
@@ -1447,6 +1488,8 @@ def cmd_phase(args):
           f"{'audio ' + audio.name if audio else ''}{' + ' if audio and link else ''}{'Link' if link else ''}"
           f"{'none' if not audio and not link else ''}")
     cpu.start()
+    live: dict = {}                  # deck → (fitted playhead s, grid)
+    live_at = 0.0
     while nxt < t_end:
         if tick % args.slow_every == 0:
             vals.update(slow.read())
@@ -1495,12 +1538,18 @@ def cmd_phase(args):
                             round(free[1], 6) if free else None, round(rms * 1e3, 2),
                             s["tempo_pct"], s["bpm"]))
             predict(predictions, (dk, title), dk + 1, grid, a, r, rms, now, args.lead)
+            live[dk] = (here, grid)
+        if args.live and t1 - live_at >= LIVE_S:
+            live_at = t1
+            _live_line(vals, len(reader.layout.decks), deck_choice, live)
         prev_t = 0.5 * (t + t1)
         nxt += period
         w = nxt - time.perf_counter()
         if w > 0:
             time.sleep(w)
     cpu_res = cpu.stop()
+    if args.live:
+        print()
     if audio:
         audio.stop()
     preds = sorted(predictions.values(), key=lambda p: p["t"])
@@ -1827,6 +1876,8 @@ def main(argv=None):
     sp.add_argument("--lead", type=float, default=0.5, help="predict beats up to this far ahead (s)")
     sp.add_argument("--input", help="audio input to hear kicks on (name substring or index)")
     sp.add_argument("--link", action="store_true", help="score against the Link session too")
+    sp.add_argument("--live", action="store_true",
+                    help="redraw one status line in place: BPM, tempo, playhead, bar.beat, a beat block")
     sp = add("simulate", cmd_simulate, help="the phase pipeline on a modelled display")
     sp.add_argument("--title", help="track whose grid to use (default: the first analysed track)")
     sp.add_argument("--rate", type=float, default=60.0)
