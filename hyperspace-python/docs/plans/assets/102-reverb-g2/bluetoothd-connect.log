@@ -1,4 +1,4 @@
-# bluetoothd, Settings ▸ Connect on Motion controller - Right, fresh from pairing mode (filtered: link, security, SDP)
+# bluetoothd: IOBluetooth openConnection(authenticationRequired: true) to Motion controller - Right, 2 s after a scan saw it (filtered: link, security, SDP). Settings ▸ Connect logs the same sequence.
 2026-12-09 16:15:58.131 Df bluetoothd[48514:c3dcbba] [com.apple.bluetooth:Stack.HCI]  Allocating ACL connection for B4:A9:FC:ED:11:F2 at state:1 while numAclConnections is 0
 2026-12-09 16:16:00.423 Df bluetoothd[48514:c3eb2fc] [com.apple.bluetooth:CBStackDeviceMonitor] ACL connected: B4:A9:FC:ED:11:F2, result 0
 2026-12-09 16:16:00.433 Df bluetoothd[48514:c3dcbbb] [com.apple.bluetooth:Stack.DEVMGR]  Remote classic version information: status=OI_OK, addr=B4:A9:FC:ED:11:F2 LMPVersion=00000008, mfgrName=00000131, LMPSubVersion=0000220B
