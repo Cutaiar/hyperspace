@@ -14,6 +14,12 @@ Bluetooth ("Motion controller - Left" / "- Right"); it buzzes once paired.
 A controller paired to a headset's radio has to be paired again here. Close
 anything else holding it: hidapi opens it exclusively.
 
+macOS's own Bluetooth stack cannot pair a Reverb G2 controller: it runs
+service discovery before pairing, and the controller stops answering
+discovery on a link that is not yet paired, so the link drops after 5 s and
+the controller never becomes a HID device. This probe reads only a controller
+that is already a HID device on this machine.
+
 **Connecting** sends the controller the commands a Windows Mixed Reality
 driver sends over Bluetooth, in order: a reset of its internal state, a
 restart of its tasks, reads of firmware blocks 0 (the firmware revision
