@@ -1915,6 +1915,27 @@ class MetaTable:
         return out
 
     @property
+    def claims(self) -> dict[str, tuple[str, str]]:
+        """The controls a client's own rows hold (the control API's ``claim``):
+        source → (the client's id, what the control does there, in words).
+        Learn refuses a claimed control in those words (`learn.blocked`); a
+        client's claims go when it does."""
+        return self.__dict__.setdefault("client_claims", {})
+
+    def claimed(self, source: str) -> str | None:
+        """What a client's claim on the control `source` names says it does,
+        or None: an any-channel claim holds every channel's control."""
+        claims = self.__dict__.get("client_claims")
+        if not claims:
+            return None
+        got = claims.get(source)
+        if got is None:
+            b = Binding(source, "", "toggle")
+            got = next((w for s, w in claims.items()
+                        if b.is_midi and Binding(s, "", "toggle").overlaps(b)), None)
+        return None if got is None else got[1]
+
+    @property
     def lights(self) -> dict[str, int]:
         """The desk LEDs a client lit (the control API's ``light``): note
         source → velocity. A row with feedback on the same control draws it

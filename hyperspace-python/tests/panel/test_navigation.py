@@ -131,10 +131,14 @@ def test_a_press_reaches_the_rows_on_its_control_and_layer():
                                send=lambda *cmds, label="": sent.extend(cmds))
     ui_nav.frame(p)
     assert (p.open, p.cheatsheet, p.desk, p.pad_diagram) == (False, True, False, True)
-    assert [(c.verb, c.id, c.args) for c in sent] == [("light", DEVICE_ON, {"velocity": 0})]
+    lights = [(c.id, c.args) for c in sent if c.verb == "light"]
+    assert lights == [(DEVICE_ON, {"velocity": 0})]
+    claimed = [c.id for c in sent if c.verb == "claim"]
+    assert claimed == [DEVICE_ON, "note:*:60", "note:0:61", "pad@p2:S"]
+    n = len(sent)
     presses = [("note:0:61", "global")]
     ui_nav.frame(p)
-    assert p.desk is True and len(sent) == 1             # its light unchanged: not sent again
+    assert p.desk is True and len(sent) == n             # its light unchanged: not sent again
 
 
 def test_device_on_hides_the_panel_and_its_led_follows_through_the_engine(rig):  # noqa: F811
@@ -205,7 +209,7 @@ def test_one_light_a_note_the_invariant_row_drawing_it_and_a_refused_one_sent_ag
                           ui_nav.Row(DEVICE_ON, "ui.panel", "toggle", feedback="led")])
 
     def send(*cmds, label=""):
-        sent.extend((c.id, c.args["velocity"]) for c in cmds)
+        sent.extend((c.id, c.args["velocity"]) for c in cmds if c.verb == "light")
         return take[0]
     p.client = SimpleNamespace(take_presses=list, send=send)
     ui_nav.frame(p)
@@ -228,3 +232,23 @@ def test_a_panel_key_stands_down_for_a_row_of_either_table():
     bare = [Binding("key:O", "shape.1.points", "toggle")]
     assert routing.keys_fire(bare, "O", {"SUPER"})                     # alone: bare O takes ⌘O
     assert not routing.keys_fire(bare, "O", {"SUPER"}, {"SUPER"})     # beside the panel's ⌘O
+
+
+def test_a_learn_onto_a_control_the_panel_holds_is_refused_in_its_words(rig):  # noqa: F811
+    api = Surface(deck=SimpleNamespace(reg=rig.reg, table=rig.midi.table, router=None))
+    p = Panel()
+    p.client = PanelClient(api, ClientsDevice(api), lands=True)
+    p.client.frame()
+    ui_nav.frame(p)
+    p.client.frame()                                    # the claims have landed
+    meta = rig.midi.table.meta_table
+    assert meta.claimed(DEVICE_ON) == "the panel's: shows and hides the panel"
+    lrn = rig.midi.learner
+    lrn.arm("shape.1.points", "desk")
+    push(rig, note(apc40.N_DEVICE_ON), note(apc40.N_DEVICE_ON, 0))
+    assert lrn.last == "B6 (DEVICE ON/OFF) is the panel's: shows and hides the panel — not learned"
+    assert not [b for b in rig.midi.table.bindings if b.source == DEVICE_ON]
+    assert p.open is True                               # the learn's press hides nothing
+    # the panel gone, the button is free to learn again
+    api.bye(p.client.me.id)
+    assert meta.claimed(DEVICE_ON) is None

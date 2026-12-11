@@ -23,7 +23,9 @@ holds no row on it: the panel keeps its own rows and acts on them itself.
   the panel as the control API's ``pressed`` event (`PanelClient.take_presses`),
   and a row on it acts as a key's does. A row on a layer hears the press only
   with that layer up on its desk. An LED row lights its note through the
-  API's ``light`` (`lights`), where no engine row draws the control.
+  API's ``light`` (`lights`), where no engine row draws the control, and
+  each control a row is on is the panel's through the API's ``claim``
+  (`claims`), so a Learn onto it is refused in words.
 
 A row's op is one of `OPS`, acting as the engine's ops act on a param
 (`routing.act`): ``toggle`` flips a switch, steps a choice round its end and
@@ -428,8 +430,41 @@ def frame(panel: Any) -> None:
             if r.hears(source, layer):
                 act(panel, r)
     lights(panel, client, rows)
+    claims(panel, client, rows)
 
 
+# what a row on each target does, as a refused Learn says it
+DOES = {"ui.panel": "shows and hides the panel", "ui.cheatsheet": "shows and hides the cheat sheet",
+        "ui.desk": "shows and hides the desk diagram",
+        "ui.pad_diagram": "shows and hides the pad diagram",
+        "ui.pad_view": "steps the pad diagram's view", "ui.page": "shows a section of the side pane"}
+
+
+def does(row: Row) -> str:
+    """What `row` does, in words: "shows and hides the panel"."""
+    if row.target == "ui.page" and row.op == "set" and 0 <= int(row.value) < len(ui.PAGE_KEYS):
+        return f"shows the side pane's {ui.PAGE_KEYS[int(row.value)]}"
+    return DOES.get(row.target, "shows a section of the side pane")
+
+
+def claims(panel: Any, client: ui_client.PanelClient, rows: Iterable[Row]) -> None:
+    """Each desk and pad control an enabled row of the panel's is on, the
+    panel's through the API's ``claim``, in the first such row's words: sent
+    once for each client the panel has, and again when the engine did not
+    take it."""
+    who = getattr(getattr(client, "me", None), "id", None)
+    st = panel.__dict__.setdefault("_nav_claimed", {})
+    if st.get("client") != who:
+        st.clear()
+        st["client"] = who
+    sent = st.setdefault("sources", set())
+    for r in rows:
+        if not r.enabled or r.source in sent:
+            continue
+        taken = client.send(Command("claim", r.source, {"words": f"the panel's: {does(r)}"}),
+                            label="claim")
+        if taken is not False:
+            sent.add(r.source)
 def lit(panel: Any, row: Row) -> bool:
     """Is `row`'s LED on (`is_lit`); a disabled row's never."""
     return row.enabled and is_lit(panel, row.target, row.op, row.value)
@@ -485,8 +520,8 @@ def desk_rows(panel: Any, layer: str | None) -> list[Row]:
 def lights(panel: Any, client: ui_client.PanelClient, rows: Iterable[Row]) -> None:
     """Each desk note's light through the API's ``light``, sent when it
     changes: of the enabled LED rows on a note, an invariant one draws it, else
-    the first (the panel does not follow the desk's layer: DEBT
-    `panel-nav-claims`). A light the engine did not take is sent again."""
+    the first, whichever layer is up. A light the engine did not take is
+    sent again."""
     drawn: dict[str, Row] = {}
     for r in rows:
         if r.feedback != "led" or r.scheme != "note" or not r.enabled:

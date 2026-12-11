@@ -135,6 +135,7 @@ class Surface:
         """The client `cid` has gone: its session ends."""
         c = self.clients.pop(cid, None)
         self._end_gestures(cid)
+        self._let_claims_go(cid)
         if c is not None:
             self.watched.say({"kind": "client", "id": cid, "role": c.role, "here": False})
 
@@ -365,7 +366,7 @@ class Surface:
         """A `written` event for the params and nodes `commands` wrote (a
         select, an undo or a redo writes none of its own: none for those)."""
         ids = list(dict.fromkeys(x.id for x in commands
-                                 if x.verb not in (*NO_ID, "answer", "light")))
+                                 if x.verb not in (*NO_ID, "answer", "light", "claim")))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
 
@@ -468,6 +469,8 @@ class Surface:
             return self._graph(c, deck, cmd)
         if cmd.verb == "light":
             return self._light(deck, cmd)
+        if cmd.verb == "claim":
+            return self._claim(c, deck, cmd)
         p = deck.reg.get(cmd.id)
         if p is None:
             return Refusal(NO_PARAM, f"there is no param {cmd.id} on {self.words(deck)}")
@@ -512,6 +515,42 @@ class Surface:
             meta.lights[cmd.id] = v
             return {"verb": "light", "id": cmd.id, "velocity": v}
         return land
+
+    def _claim(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
+        """A desk or pad control the client's own rows hold (`MetaTable.claims`),
+        refused to a Learn in the client's words; empty words let it go."""
+        words = cmd.args["words"]
+        if not isinstance(words, str):
+            return Refusal(BAD_VALUE, f"claim {cmd.id} takes its words as text, not {words!r}")
+        try:
+            b = Binding(cmd.id, "", "toggle")
+        except (ValueError, TypeError):
+            b = None
+        if b is None or not (b.is_midi or b.scheme in ("pad", "hat")):
+            return Refusal(BAD_COMMAND, f"{cmd.id} is no desk or pad control: only those are learned")
+        meta = getattr(getattr(deck, "table", None), "meta_table", None)
+        if meta is None:
+            return Refusal(BAD_COMMAND, f"{self.words(deck)} has no desk to claim on")
+        held = meta.claims.get(cmd.id)
+        if held is not None and held[0] != c.id and held[0] in self.clients:
+            return Refusal(BAD_COMMAND, f"{cmd.id} is {held[0]}'s: {held[1]}")
+
+        def land() -> dict[str, Any]:
+            if words:
+                meta.claims[cmd.id] = (c.id, words)
+            else:
+                meta.claims.pop(cmd.id, None)
+            return {"verb": "claim", "id": cmd.id, "words": words}
+        return land
+
+    def _let_claims_go(self, cid: str) -> None:
+        """Client `cid` has gone: what it claimed is free."""
+        tables = {id(t): t for d in decks_of(self)
+                  if (t := getattr(getattr(d, "table", None), "meta_table", None)) is not None}
+        for t in tables.values():
+            claims = t.__dict__.get("client_claims") or {}
+            for source in [s for s, (who, _w) in claims.items() if who == cid]:
+                del claims[source]
 
     # ---- questions ----
 

@@ -39,6 +39,11 @@ The verbs and their arguments (`VERBS`):
   ``velocity`` (0–127), where no row of the engine's draws that control: a
   panel's own row on a desk button lights it so. It writes no param and is
   no undo step.
+- ``claim``: the desk or pad control `id` names (``note:0:59``,
+  ``pad:MENU``) is the client's, doing what ``words`` says ("the panel's:
+  shows and hides the panel"); a Learn onto it is refused in those words.
+  Empty words let it go, and a client's claims go when it does. It writes no
+  param and is no undo step.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it. The edit layer's verbs
@@ -79,6 +84,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "select": ((), ()),
     "answer": ((), ("choice",)),
     "light": (("velocity",), ()),
+    "claim": (("words",), ()),
 }
 # the verbs that may name no id, and those that are a batch of their own
 NO_ID = ("undo", "redo", "select")

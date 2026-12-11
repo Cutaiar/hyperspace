@@ -84,3 +84,39 @@ def test_a_light_is_refused_in_words(rig):  # noqa: F811
     got = api.land(Batch(them.id, (Command("light", DEVICE_ON, {"velocity": 1}),)), them)
     assert not got.ok and got.refusal.code == "role"
     assert rig.midi.table.meta_table.lights == {}
+
+
+def test_a_claim_is_the_clients_until_it_lets_go_or_goes(rig):  # noqa: F811
+    api = _api(rig)
+    me = api.hello("panel", role=PANEL)
+    other = api.hello("panel", role=PANEL)
+    them = api.hello("telephone", role=PERFORMER)
+    meta = rig.midi.table.meta_table
+    claim = Command("claim", DEVICE_ON, {"words": "the panel's: shows and hides the panel"})
+    assert api.land(Batch(me.id, (claim,), dry=True), me).ok and meta.claims == {}
+    assert api.land(Batch(me.id, (claim,)), me).ok
+    assert meta.claimed(DEVICE_ON) == "the panel's: shows and hides the panel"
+    got = api.land(Batch(other.id, (claim,)), other)
+    assert not got.ok and f"is {me.id}'s" in got.refusal.words
+    assert api.land(Batch(them.id, (claim,)), them).refusal.code == "role"
+    for cmd, words in ((Command("claim", "key:H", {"words": "x"}), "no desk or pad control"),
+                       (Command("claim", DEVICE_ON, {"words": 3}), "as text")):
+        got = api.land(Batch(me.id, (cmd,)), me)
+        assert not got.ok and words in got.refusal.words, words
+    assert api.land(Batch(me.id, (Command("claim", DEVICE_ON, {"words": ""}),)), me).ok
+    assert meta.claimed(DEVICE_ON) is None
+    api.land(Batch(me.id, (Command("claim", "note:*:60", {"words": "mine"}),)), me)
+    assert meta.claimed("note:3:60") == "mine"           # an any-channel claim holds them all
+    api.bye(me.id)
+    assert meta.claims == {}
+
+
+def test_a_pad_learn_onto_a_claimed_button_is_refused_in_its_words(rig):  # noqa: F811
+    api = _api(rig)
+    me = api.hello("panel", role=PANEL)
+    api.land(Batch(me.id, (Command("claim", "pad:MENU", {"words": "the panel's: x"}),)), me)
+    lrn = rig.midi.learner
+    lrn.arm("shape.1.points", "pad")
+    assert not lrn.learn_pad_button("pad:MENU")
+    assert lrn.last == "pad:MENU is the panel's: x — not learned"
+    assert not [b for b in rig.midi.table.bindings if b.source == "pad:MENU"]
