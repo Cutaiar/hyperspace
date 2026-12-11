@@ -255,13 +255,13 @@ def test_a_view_reads_the_effective_value_a_source_rides_on_top_of_the_base(rig)
     p.set_norm(0.4)
     _frame(rig, 2, read=["shape.1.scale"])
     v = rig.pc.view("shape.1.scale")
-    assert v.eff == v.base == pytest.approx(p.base)
+    assert v.value == v.base == pytest.approx(p.base)
     for _ in range(2):                      # a source rides it every frame
         p.modulate(0.3)
         _frame(rig, 1, read=["shape.1.scale"])
     v = rig.pc.view("shape.1.scale")
     assert v.modulated and v.base == pytest.approx(p.base)
-    assert v.eff == pytest.approx(p.value, abs=1e-4) and v.eff != pytest.approx(v.base)
+    assert v.value == pytest.approx(p.value, abs=1e-4) and v.value != pytest.approx(v.base)
 
 
 def test_the_panel_reads_what_the_catalog_says_of_a_shape(rig):

@@ -75,7 +75,7 @@ def value(panel, pid: str) -> float:
     """`pid`'s effective value: what the shape draws with now (0 where the
     deck has no such param)."""
     v = panel._view_of(pid)
-    got = v.eff if v is not None else None
+    got = v.value if v is not None else None
     return float(got) if got is not None else 0.0
 
 
@@ -83,7 +83,7 @@ def form(panel, name: str) -> int | None:
     """Shape node `name`'s form, an index into the shape catalog (None:
     the deck has no such node)."""
     v = panel._view_of(f"{name}.{FORM}")
-    got = v.eff if v is not None else None
+    got = v.value if v is not None else None
     return int(got) if got is not None else None
 
 
