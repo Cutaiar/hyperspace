@@ -87,14 +87,15 @@ def test_the_deck_tip_keeps_the_paragraphs_facts_as_separate_lines():
     assert any("new makes its patch" in line for line in lines)
 
 
-def test_tooltip_dispatches_a_tip_to_the_structured_card(monkeypatch):
+def test_tooltip_dispatches_a_tip_to_the_structured_card(tip_context, monkeypatch):
     said = []
-    monkeypatch.setattr(ui, "draw_tip", said.append)
-    monkeypatch.setattr(ui.imgui, "begin_tooltip", lambda: True)
-    monkeypatch.setattr(ui.imgui, "end_tooltip", lambda: None)
+    seen = []
+    monkeypatch.setattr(ui, "draw_tip", lambda tip, **kw: seen.append(tip))
+    monkeypatch.setattr(imgui, "begin_tooltip", lambda: True)
+    monkeypatch.setattr(imgui, "end_tooltip", lambda: None)
     tip = ui.Tip(title="depth")
     ui.tooltip(tip)
-    assert said == [tip]
+    assert seen == [tip]
 
 
 def _owner_view():
@@ -164,3 +165,108 @@ def test_every_graph_card_draws_inside_the_tooltip(tip_context):
         ui.tooltip(cable_card(view, cable))
         ui.tooltip(pin_card({}, view, "shape.1.form", view.owner("shape.1.form")))
     _frame(body)
+
+
+# ---- disclosure: compact first, full on the dwell or / ----
+
+
+def _keys(monkeypatch, down=False, now=0.0):
+    """Slash and the clock as `tip_frame` and `_disclosed` read them."""
+    monkeypatch.setattr(imgui, "is_key_down", lambda key: down)
+    monkeypatch.setattr(imgui, "get_time", lambda: now)
+
+
+def _reset():
+    ui._tip.update(id=None, since=0.0, mode=False, slash_at=None, off_by_press=False)
+
+
+@pytest.fixture
+def tips(tip_context, monkeypatch):
+    """Tooltip text captured rather than drawn, the disclosure state fresh."""
+    _reset()
+    said = []
+    monkeypatch.setattr(imgui, "begin_tooltip", lambda: True)
+    monkeypatch.setattr(imgui, "end_tooltip", lambda: None)
+    monkeypatch.setattr(imgui, "push_text_wrap_pos", lambda x: None)
+    monkeypatch.setattr(imgui, "pop_text_wrap_pos", lambda: None)
+    monkeypatch.setattr(imgui, "calc_text_size", lambda s: imgui.ImVec2(8, 8))
+    monkeypatch.setattr(imgui, "text_unformatted", said.append)
+    monkeypatch.setattr(ui, "draw_tip", lambda tip, width=320.0, full=True: said.append(("tip", full)))
+    yield said
+    _reset()
+
+
+def test_a_string_tip_opens_compact(monkeypatch, tips):
+    _keys(monkeypatch, now=1.0)
+    ui.tooltip("depth\nhow far the route pushes")
+    assert tips == ["depth"]
+
+
+def test_the_dwell_discloses(monkeypatch, tips):
+    _keys(monkeypatch, now=1.0)
+    ui.tooltip("depth\nthe rest")
+    _keys(monkeypatch, now=1.0 + ui.TIP_DWELL)
+    ui.tooltip("depth\nthe rest")
+    assert tips[-1] == "depth\nthe rest"
+
+
+def test_moving_to_another_hover_starts_the_dwell_over(monkeypatch, tips):
+    _keys(monkeypatch, now=1.0)
+    ui.tooltip("depth\nthe rest")
+    _keys(monkeypatch, now=1.0 + ui.TIP_DWELL)
+    ui.tooltip("width\nother")
+    assert tips[-1] == "width"
+
+
+def test_a_slash_tap_turns_full_disclosure_on(monkeypatch, tips):
+    _keys(monkeypatch, down=True, now=1.0)
+    ui.tip_frame()
+    _keys(monkeypatch, now=1.1)          # released within TIP_TAP: a tap
+    ui.tip_frame()
+    ui.tooltip("depth\nthe rest")
+    assert tips[-1] == "depth\nthe rest"
+
+
+def test_a_second_tap_turns_it_back_off(monkeypatch, tips):
+    for down, t in ((True, 1.0), (False, 1.1), (True, 2.0), (False, 2.1)):
+        _keys(monkeypatch, down=down, now=t)
+        ui.tip_frame()
+    ui.tooltip("depth\nthe rest")
+    assert tips[-1] == "depth"
+
+
+def test_a_slash_hold_is_momentary(monkeypatch, tips):
+    _keys(monkeypatch, down=True, now=1.0)
+    ui.tip_frame()
+    ui.tooltip("depth\nthe rest")
+    assert tips[-1] == "depth\nthe rest"
+    _keys(monkeypatch, down=False, now=1.0 + ui.TIP_TAP + 0.1)   # let go after a hold
+    ui.tip_frame()
+    assert not ui._tip["mode"]
+    ui._tip.update(id=None, since=2.0)    # a fresh hover, its dwell not run out
+    _keys(monkeypatch, now=2.1)
+    ui.tooltip("depth\nthe rest")
+    assert tips[-1] == "depth"
+
+
+def test_slash_is_no_disclosure_key_while_typing(monkeypatch, tips):
+    io = imgui.get_io()
+    _keys(monkeypatch, down=True, now=1.0)
+    io.want_text_input = True
+    try:
+        ui.tip_frame()
+    finally:
+        io.want_text_input = False
+    assert ui._tip["slash_at"] is None
+    assert not ui._tip["mode"]
+
+
+def test_a_card_discloses_to_its_full_blocks(monkeypatch, tips):
+    _keys(monkeypatch, now=1.0)
+    tip = ui.Tip(title="depth", summary="prose")
+    ui.tooltip(tip)
+    assert tips[-1] == ("tip", False)
+    _keys(monkeypatch, down=True, now=1.1)
+    ui.tip_frame()
+    ui.tooltip(tip)
+    assert tips[-1] == ("tip", True)
