@@ -127,3 +127,20 @@ def test_the_panel_sends_its_selection_again_until_the_engine_holds_it(rig):
     _frame(rig)
     ui_graph._published(panel, "render:camera.1")
     assert len(rig.cd.waiting) == 0 and rig.api.selection("panel") == "render:camera.1"
+
+
+@pytest.mark.parametrize("nid", ["render:canvas", "render:output.all", "render:ground", "render:output.1"])
+def test_a_node_the_canvas_always_draws_is_selectable_and_seen_by_another_client(rig, nid):
+    t, other = rig.api.hello("telephone"), rig.api.hello("tablet")
+    assert _select(rig, t, nid).ok
+    rig.api.now = 10.0
+    seen = rig.api.snapshot(other)["clients"]
+    assert any(c["id"] == "telephone" and c["selected"] == nid for c in seen)
+
+
+def test_a_declared_macro_is_selectable_and_an_output_that_is_no_window_is_not(rig):
+    t = rig.api.hello("telephone")
+    assert "macro.1" in rig.reg
+    assert _select(rig, t, "macro.1").ok
+    for bad in ("render:output.0", "render:output.x"):
+        assert not _select(rig, t, bad).ok, bad
