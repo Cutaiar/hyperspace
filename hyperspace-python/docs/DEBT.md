@@ -20,6 +20,13 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### bumble-libusb-pin
+
+- **Where:** `pyproject.toml` `[tool.uv] override-dependencies`
+- **What it does now:** bumble 0.0.236 pins `libusb-package==1.0.26.4` exactly; the override installs the project's `>=1.0.30.0` for it too. bumble calls only `libusb_package.get_library_path` and `libusb_package.find`, which are the same in both, and the dongle opens, loads its firmware and pairs with 1.0.30.
+- **The proper fix:** a bumble release that allows libusb-package 1.0.30 (a request upstream), then drop the override.
+- **Cost while it stays:** a bumble upgrade is not checked against its own libusb pin; after one, open the dongle (`tools/wmr_probe.py --dongle usb:2357:0604 --list`) before trusting it.
+
 ### device-list-edit-lost-without-library
 
 - **Where:** `hyperspace/devicelist.py:DeviceList.update`, `hyperspace/devicelist.py:DeviceList.remove`, `hyperspace/devicelist.py:DeviceList.close`
