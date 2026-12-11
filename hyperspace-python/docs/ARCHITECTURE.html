@@ -790,7 +790,7 @@
     <div class="frame">
       <div class="step"><div class="n">0</div><div class="d">Clock tick, hot-reload poll, quit and restart keys</div><div class="chip c-read">—</div></div>
       <div class="step"><div class="n">1</div><div class="d">Key rows — <b>router.keys()</b>; the arrow keys ride the 4D depth</div><div class="chip c-base">base</div></div>
-      <div class="step"><div class="n">2</div><div class="d">Devices poll — <b>devices.poll()</b>, in list order: the pad's rows and its sticks' camera job, each MIDI desk's active layer plus invariant rows and knob glides, OSC hits</div><div class="chip c-base">base</div></div>
+      <div class="step"><div class="n">2</div><div class="d">Devices poll — <b>devices.poll()</b>, in list order: the pad's rows and its sticks' camera job, each MIDI desk's active layer plus invariant rows and knob glides, OSC hits; then, last, the control API's clients — their batches in arrival order, capped per frame, and their ramps</div><div class="chip c-base">base</div></div>
       <div class="step"><div class="n">3</div><div class="d">Macros — <b>follow_macros()</b> lands the base subscribers</div><div class="chip c-base">base</div></div>
       <div class="step mark"><div class="n">4</div><div class="d">Undo tick — compares watched bases against last frame</div><div class="chip c-read">watch</div></div>
       <div class="step"><div class="n">5</div><div class="d">Output switches, background alpha and dim</div><div class="chip c-read">rig</div></div>

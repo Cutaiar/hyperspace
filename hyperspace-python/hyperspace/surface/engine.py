@@ -11,7 +11,9 @@ engine's words, and nothing is written. Otherwise one undo step is pushed,
 named by the batch's label and its client, before the first write, on each
 stack the batch touches (the client's deck's, the meta controller's); then
 every command lands, in order, through `Param.set*`, the one path a base is
-written by. `dry` stops after the checks.
+written by. `dry` stops after the checks. A batch that ramps holds its deck's
+step open while its glides run (`glide.Hold`); `step` moves the glides once a
+frame, in the scene-setter slot (`device.ClientsDevice`).
 
 A client writes **bases** only. A param a performer owns has its base
 written, and the reply says who owns it in `Router.describe`'s words: the
@@ -36,7 +38,8 @@ from .. import undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from .clients import PERFORMER, ROLES, Client
-from .commands import Batch, Command, Reply, finite
+from .commands import UNITS, Batch, Command, Reply, finite
+from .glide import Glide, Hold
 from .refusal import (
     BAD_COMMAND,
     BAD_VALUE,
@@ -66,11 +69,17 @@ class Surface:
     decks the clients' pointers move between; `deck`: the one deck, when
     there is no meta controller."""
 
+    # the frame's time, as the scene-setter slot last stepped it (`step`): when a
+    # ramp landed this frame starts
+    now: float = 0.0
+
     def __init__(self, *, meta: Any = None, deck: Any = None):
         if meta is None and deck is None:
             raise ValueError("a surface needs a meta controller or a deck")
         self.meta, self.deck = meta, deck
         self.clients: dict[str, Client] = {}
+        self.glides: list[Glide] = []
+        self._hold: Hold | None = None       # the hold of the batch landing now
 
     # ---- sessions ----
 
@@ -140,19 +149,78 @@ class Surface:
             return self._reply(deck, dry=True,
                                results=[{"id": cmd.id, "verb": cmd.verb} for cmd in batch.commands])
         label = f"{c.id}: {batch.label}" if batch.label else f"{c.id}: {_summary(batch)}"
-        if "deck" in stacks:
+        hold = Hold()
+        stack = getattr(deck, "undo", None)
+        if "deck" in stacks and stack is not None and any(x.verb == "ramp" for x in batch.commands):
+            hold.stack, hold.held = stack, True
+            undo.keep_open(label, stack, on_end=hold.ended)
+        elif "deck" in stacks:
             undo.push_on(deck.reg, label)
         if "meta" in stacks:
             undo.push_meta(label)
         results = []
-        for i, landing in enumerate(landings):
-            try:
-                results.append(landing())
-            except Exception as e:  # noqa: BLE001 — a write that raises is said, never the frame's end
-                words = (f"{batch.commands[i].id} raised {type(e).__name__}: {e}; what landed "
-                         "before it stays, in one undo step")
-                return self._reply(deck, ok=False, refusal=Refusal(FAILED, words, i), results=results)
+        self._hold = hold
+        try:
+            for i, landing in enumerate(landings):
+                try:
+                    results.append(landing())
+                except Exception as e:  # noqa: BLE001 — a write that raises is said, never the frame's end
+                    words = (f"{batch.commands[i].id} raised {type(e).__name__}: {e}; what landed "
+                             "before it stays, in one undo step")
+                    return self._reply(deck, ok=False, refusal=Refusal(FAILED, words, i),
+                                       results=results)
+        finally:
+            self._hold = None
+            if hold.held and hold.live <= 0:
+                hold.live = 1
+                hold.done()
         return self._reply(deck, results=results)
+
+    # ---- the glides, once a frame ----
+
+    def step(self, now: float) -> None:
+        """The scene-setter slot: every glide moved one frame, the ended ones dropped."""
+        self.now = now
+        glides = self.__dict__.setdefault("glides", [])     # (a surface from before a hot reload)
+        if glides:
+            self.glides = [g for g in glides if not g.step(now)]
+
+    def _glide(self, c: Client, deck: Any, p: Param, args: Any) -> Landing | Refusal:
+        over, unit = args["over"], args.get("unit", "s")
+        if not finite(over) or not over > 0:
+            return Refusal(BAD_VALUE, f"{p.id} takes a ramp over a time above 0, not {over!r}")
+        if unit not in UNITS:
+            return Refusal(BAD_VALUE, f"a ramp's unit is {', '.join(UNITS)}, not {unit!r}")
+        target = {k: v for k, v in args.items() if k not in ("over", "unit")}
+        final = _set(p, target, deck)
+        if isinstance(final, Refusal):
+            return final
+        goal = _goal(p, target)
+        clock = getattr(deck, "clock", None)
+
+        def start() -> dict[str, Any]:
+            self._cancel(deck, p.id)
+            hold = self._hold if self._hold is not None else Hold()
+            beats = unit != "s"
+            length = float(over) * (clock.beats_per_bar if unit == "bars" and clock is not None else 1)
+            g = Glide(p, deck, c.id, p.norm, goal, 0.0, length, "beats" if beats else "s",
+                      lambda: final(), hold)
+            g.t0 = g.at(self.now)
+            hold.live += 1
+            self.__dict__.setdefault("glides", []).append(g)
+            out = _result(p, deck)
+            out["ramp"] = {"over": float(over), "unit": unit}
+            return out
+        return start
+
+    def _cancel(self, deck: Any, pid: str) -> int:
+        """End the glides on `pid` on `deck` where they are; how many ended."""
+        n = 0
+        for g in self.__dict__.get("glides", []):
+            if g.deck is deck and g.param.id == pid and not g.ended:
+                g.end()
+                n += 1
+        return n
 
     def _reply(self, deck: Any, *, ok: bool = True, refusal: Refusal | None = None,
                results: list[dict[str, Any]] | None = None, dry: bool = False) -> Reply:
@@ -176,6 +244,14 @@ class Surface:
             return _set(p, cmd.args, deck)
         if cmd.verb == "nudge":
             return _nudge(p, cmd.args, deck)
+        if cmd.verb == "ramp":
+            return self._glide(c, deck, p, cmd.args)
+        if cmd.verb == "cancel":
+            def cancel() -> dict[str, Any]:
+                out = _result(p, deck)
+                out["cancelled"] = self._cancel(deck, p.id)
+                return out
+            return cancel
         if cmd.verb == "press":
             if p.kind is not Kind.TRIGGER:
                 return Refusal(KIND, f"{p.id} is {_kind(p)}, not a trigger: set it")
@@ -265,6 +341,20 @@ def _nudge(p: Param, args: Any, deck: Any) -> Landing | Refusal:
     if not finite(d):
         return Refusal(BAD_VALUE, f"{p.id} takes a nudge in its own units, not {d!r}")
     return lambda: (p.nudge(float(d)), _result(p, deck))[1]
+
+
+def _goal(p: Param, target: Any) -> float:
+    """The norm a glide heads for: a ramp's target in `set`'s forms."""
+    if "norm" in target:
+        return float(target["norm"])
+    if "value" in target and p.kind is Kind.CONTINUOUS:
+        v = float(target["value"])
+        lo, hi = p._bounds()
+        v = lo + (v - lo) % (hi - lo) if p.wrap else min(max(v, lo), hi)
+        return float(p._norm_of(v))
+    if "choice" in target:
+        return float(p._norm_of(list(p.names).index(target["choice"])))
+    return 1.0 if target.get("on") else 0.0
 
 
 def _json_value(p: Param) -> Any:

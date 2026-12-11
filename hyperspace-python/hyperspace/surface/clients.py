@@ -36,8 +36,8 @@ ROLES = (PANEL, PERFORMER, PLUGIN)
 # role → the verbs it may send (None: every verb)
 VERBS_OF: dict[str, frozenset[str] | None] = {
     PANEL: None,
-    PERFORMER: frozenset({"set", "nudge", "press"}),
-    PLUGIN: frozenset({"set", "nudge", "press"}),
+    PERFORMER: frozenset({"set", "nudge", "press", "ramp", "cancel"}),
+    PLUGIN: frozenset({"set", "nudge", "press", "ramp", "cancel"}),
 }
 
 # the knobs that can cost a frame, by id: taps, iterations, copy counts,

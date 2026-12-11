@@ -1,0 +1,236 @@
+"""The control API's clients in the scene-setter slot: polled after every
+listed device so their writes land last, capped per frame, bounded per
+client; and the ramp, the engine's glide on a base."""
+
+from __future__ import annotations
+
+import pytest
+from support.undo import DT, SETTLE, boot, labels
+
+from hyperspace import devices, surface, undo
+from hyperspace.surface import Batch, ClientsDevice, Command
+from hyperspace.surface import device as client_device
+
+
+@pytest.fixture()
+def rig(tmp_path):
+    r = boot(tmp_path / "home")
+    r.table.set_routes([])
+    r.api = surface.Surface(deck=r.deck)
+    r.cd = ClientsDevice(r.api)
+    yield r
+    undo.install(None)
+
+
+def _frame(r, n: int = 1) -> None:
+    for _ in range(n):
+        r.t += DT
+        r.clock.tick(r.t)
+        r.cd.poll(DT, r.t)
+        r.undo.tick(r.t)
+        r.reg.apply()
+
+
+def _send(r, c, *cmds, answer=None, **kw):
+    return r.cd.send(c, Batch(c.id, tuple(cmds), **kw), answer)
+
+
+def _set(pid, **args):
+    return Command("set", pid, args)
+
+
+def _ramp(pid, **args):
+    return Command("ramp", pid, args)
+
+
+class _Desk:
+    """A listed device whose rows write `pid` in the scene-setter slot."""
+
+    role = kind = "desk"
+    error = ""
+
+    def __init__(self, reg, pid, norm):
+        self.reg, self.pid, self.norm = reg, pid, norm
+        self.io = object()
+
+    def poll(self, dt, now):
+        self.reg[self.pid].set_norm(self.norm)
+
+    def learn(self, learn):
+        pass
+
+    def act(self, router):
+        pass
+
+    @property
+    def status(self):
+        return "connected"
+
+
+def test_a_clients_write_lands_after_a_desks_in_the_same_frame(rig):
+    reg = devices.DeviceRegistry(devices=[_Desk(rig.reg, "shape.1.bright", 0.2)])
+    reg.clients = rig.cd
+    t = rig.api.hello("telephone")
+    _send(rig, t, _set("shape.1.bright", norm=0.8))
+    reg.poll(DT, rig.t)
+    assert rig.reg["shape.1.bright"].norm == pytest.approx(0.8)
+
+
+def test_between_clients_the_batch_that_arrived_last_lands_last(rig):
+    a, b = rig.api.hello("telephone"), rig.api.hello("plugin", role=surface.PLUGIN)
+    _send(rig, b, _set("shape.1.bright", norm=0.3))
+    _send(rig, a, _set("shape.1.bright", norm=0.7))
+    _frame(rig)
+    assert rig.reg["shape.1.bright"].norm == pytest.approx(0.7)
+
+
+def test_the_drain_stops_at_its_cap_and_the_rest_wait_for_the_next_frame(rig):
+    t = rig.api.hello("telephone")
+    got = []
+    for i in range(client_device.MAX_BATCHES + 4):
+        assert _send(rig, t, _set("shape.1.bright", norm=0.5), answer=got.append) is None
+    _frame(rig)
+    assert len(got) == client_device.MAX_BATCHES and len(rig.cd.waiting) == 4
+    _frame(rig)
+    assert len(got) == client_device.MAX_BATCHES + 4 and all(r.ok for r in got)
+
+
+def test_a_client_that_sends_faster_than_the_frame_lands_is_refused_busy(rig):
+    t, other = rig.api.hello("telephone"), rig.api.hello("plugin", role=surface.PLUGIN)
+    for _ in range(client_device.QUEUE):
+        assert _send(rig, t, _set("shape.1.bright", norm=0.5)) is None
+    full = _send(rig, t, _set("shape.1.bright", norm=0.5))
+    assert full is not None and full.code == "busy"
+    assert _send(rig, other, _set("shape.1.bright", norm=0.5)) is None
+
+
+def test_an_answer_that_raises_is_the_devices_error_and_the_others_still_hear(rig):
+    reg = devices.DeviceRegistry(devices=[])
+    reg.clients = rig.cd
+    t = rig.api.hello("telephone")
+    heard = []
+    _send(rig, t, _set("shape.1.bright", norm=0.4), answer=lambda r: 1 / 0)
+    _send(rig, t, _set("shape.1.speed", norm=0.4), answer=heard.append)
+    reg.poll(DT, rig.t)
+    assert heard and heard[0].ok
+    assert "telephone's answer raised ZeroDivisionError" in rig.cd.error and reg.error
+
+
+def test_an_idle_client_slot_lands_nothing_and_marks_nothing(rig):
+    from hyperspace import writes
+    rig.api.hello("telephone")
+    serial = writes.serial()
+    rig.cd.poll(DT, rig.t)
+    assert writes.serial() == serial
+
+
+# ---- the ramp
+
+def test_a_ramp_in_seconds_glides_the_base_and_lands_the_goal_exactly(rig):
+    t = rig.api.hello("telephone")
+    p = rig.reg["shape.1.bright"]
+    p.set_norm(0.0)
+    got = []
+    _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=1.0), answer=got.append)
+    _frame(rig)
+    assert got[0].ok and got[0].results[0]["ramp"] == {"over": 1.0, "unit": "s"}
+    _frame(rig, 29)
+    assert 0.35 < p.norm < 0.65
+    _frame(rig, 40)
+    assert p.norm == pytest.approx(1.0) and rig.api.glides == []
+
+
+def test_a_ramp_in_bars_follows_the_clock_and_its_meter(rig):
+    t = rig.api.hello("telephone")
+    p = rig.reg["shape.1.bright"]
+    p.set_norm(0.0)
+    rig.clock.set_bpm(120.0)
+    _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=1, unit="bars"))
+    _frame(rig)
+    g = rig.api.glides[0]
+    assert g.unit == "beats" and g.length == rig.clock.beats_per_bar
+    _frame(rig, 60)                                 # one second: two beats of four
+    assert 0.4 < p.norm < 0.6
+    _frame(rig, 61)
+    assert p.norm == pytest.approx(1.0)
+
+
+def test_anyone_elses_write_ends_a_ramp_and_it_writes_nothing_more(rig):
+    t = rig.api.hello("telephone")
+    p = rig.reg["shape.1.bright"]
+    p.set_norm(0.0)
+    _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=1.0))
+    _frame(rig, 10)
+    p.set_norm(0.1)                                 # a desk's knob, say
+    _frame(rig, 5)
+    assert p.norm == pytest.approx(0.1) and rig.api.glides == []
+
+
+def test_a_choice_ramps_by_switching_at_the_end(rig):
+    t = rig.api.hello("telephone")
+    form = rig.reg["shape.1.form"]
+    was = form.text()
+    _send(rig, t, _ramp("shape.1.form", choice="Cube", over=0.5))
+    _frame(rig, 20)
+    assert form.text() == was
+    _frame(rig, 20)
+    assert form.text() == "Cube"
+
+
+def test_cancel_ends_a_ramp_where_it_is(rig):
+    t = rig.api.hello("telephone")
+    p = rig.reg["shape.1.bright"]
+    p.set_norm(0.0)
+    _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=1.0))
+    _frame(rig, 20)
+    got = []
+    _send(rig, t, Command("cancel", "shape.1.bright"), answer=got.append)
+    _frame(rig)
+    at = p.norm
+    _frame(rig, 50)
+    assert got[0].results[0]["cancelled"] == 1
+    assert p.norm == at and 0.2 < at < 0.5
+
+
+def test_a_new_ramp_on_the_same_param_takes_over_the_old(rig):
+    t = rig.api.hello("telephone")
+    p = rig.reg["shape.1.bright"]
+    p.set_norm(0.0)
+    _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=1.0))
+    _frame(rig, 10)
+    _send(rig, t, _ramp("shape.1.bright", norm=0.0, over=0.2))
+    _frame(rig, 30)
+    assert p.norm == pytest.approx(0.0) and rig.api.glides == []
+
+
+def test_a_ramp_is_one_undo_step_however_long_it_runs(rig):
+    undo.install(rig.undo)
+    _frame(rig, SETTLE)
+    t = rig.api.hello("telephone")
+    p = rig.reg["shape.1.bright"]
+    was = p.norm
+    _send(rig, t, _ramp("shape.1.bright", norm=1.0 if was < 0.5 else 0.0, over=2.0),
+          _set("shape.1.speed", norm=0.9), label="fade it up")
+    _frame(rig, 130 + SETTLE)
+    assert labels(rig).count("telephone: fade it up") == 1
+    assert labels(rig)[-1] == "telephone: fade it up"
+    rig.undo.undo()
+    assert p.norm == pytest.approx(was)
+
+
+@pytest.mark.parametrize(("args", "code"), [
+    ({"norm": 1.0, "over": 0}, "bad-value"),
+    ({"norm": 1.0, "over": 1, "unit": "minutes"}, "bad-value"),
+    ({"norm": 2.0, "over": 1}, "bad-value"),
+])
+def test_a_ramp_it_cannot_run_is_refused_in_words(rig, args, code):
+    t = rig.api.hello("telephone")
+    got = []
+    _send(rig, t, _ramp("shape.1.bright", **args), answer=got.append)
+    _frame(rig)
+    assert not got[0].ok and got[0].refusal.code == code and rig.api.glides == []
+
+
+def test_a_ramp_needs_its_time():
+    got = Batch.from_json({"client": "t", "commands": [{"verb": "ramp", "id": "a", "norm": 1}]})
+    assert isinstance(got, surface.Refusal) and got.words == "ramp a needs over"
