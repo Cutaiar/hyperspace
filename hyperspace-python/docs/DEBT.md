@@ -86,7 +86,7 @@ fix deletes the entry and its pointers.
 ### panel-reach-ratchet
 
 - **Where:** every `ui*.py` module and `hands/panel.py`, counted in `tools/panel_reach_baseline.json`
-- **What it does now:** the panel reads and writes the engine's objects in place (live `Param` objects in every widget, the table's rows, the library, devices, pictures) and pushes its own undo steps, rather than going through the control API. `tools/panel_reach.py check` holds each module's count where it is.
+- **What it does now:** the panel reads and writes the engine's objects in place (live `Param` objects in every widget, the table's rows, the library, devices, pictures) and pushes its own undo steps, rather than going through the control API. `tools/panel_reach.py check` holds each module's count where it is. The scan follows engine handles from imports and attribute chains only: an engine object a panel helper returns (`ui_graph.render_edit`, `group_edit` giving a `graphview.Edit`) is counted where it is made, and the calls made on it are not, so a new call on such an editor leaves the count where it was.
 - **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the named pure leaves.
 - **Cost while it stays:** the panel cannot run in another process, a second panel cannot be built on the API, and a write the panel makes is not a command: no compare-and-set, no client label on its undo step.
 
