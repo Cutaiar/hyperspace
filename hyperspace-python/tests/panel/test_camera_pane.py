@@ -11,8 +11,9 @@ from support.ui_shell import _selected_frame, build_rig
 from ui_driver import Driver
 
 from hyperspace import graph as G
-from hyperspace import ui_fields, ui_graph
+from hyperspace import ui_camera, ui_client, ui_fields, ui_graph
 from hyperspace.params import Widget
+from hyperspace.view import orbit_pose
 from panel._1 import TALL, WIDE
 
 CAMERA_NODE = "render:camera.1"
@@ -123,3 +124,39 @@ def test_the_camera_group_is_titled_and_holds_its_controls_inside_the_pane(
                     "camera.1.target.x", "camera.1.target.y", "camera.1.target.z"):
             x0, y0, x1, y1 = d.rect(pid)
             assert x < x0 and x1 < x + w and y < y0 and y1 < y + h, pid
+
+
+@pytest.mark.parametrize("distance, yaw, pitch, target", [
+    (0.0, 0.0, 0.0, (0.0, 0.0, 0.0)),
+    (3.5, 0.0, 0.0, (0.0, 0.0, 0.0)),
+    (2.0, math.pi / 2, 0.0, (1.0, -2.0, 0.5)),
+    (4.0, -2.7, 1.2, (-3.0, 0.25, 7.0)),
+    (1.5, 3.1, -1.4, (0.0, 5.0, -1.0)),
+])
+def test_the_pane_puts_the_camera_where_the_renderers_orbit_does(distance, yaw, pitch, target):
+    want = orbit_pose(distance, yaw, pitch, target).position[:3]
+    got = ui_camera.orbit_position(distance, yaw, pitch, target)
+    assert all(math.isclose(a, b, abs_tol=1e-12) for a, b in zip(got, want, strict=True))
+
+
+def _where(reg, node: str) -> str:
+    v = {k: float(reg[f"{node}.{k}"].value)
+         for k in ("distance", "yaw", "pitch", "target.x", "target.y", "target.z")}
+    at = orbit_pose(v["distance"], v["yaw"], v["pitch"],
+                    (v["target.x"], v["target.y"], v["target.z"])).position
+    return f"stands at x {at[0]:+.2f}  y {at[1]:+.2f}  z {at[2]:+.2f}, looking at its target"
+
+
+def test_the_pose_line_says_where_the_effective_orbit_stands_the_camera(tmp_path, monkeypatch):
+    with camera_pane(tmp_path, monkeypatch) as (r, d):
+        r.reg["camera.1.yaw"].set(0.6)
+        r.reg["camera.1.target.y"].set(1.25)
+        d.run(d.wait(2))
+        assert ui_camera.pose_line(r.panel, "camera.1") == _where(r.reg, "camera.1")
+        distance = r.reg["camera.1.distance"]
+        base = distance.base
+        distance.modulate(0.1)          # a lane's offset this frame, as the Router writes it
+        r.reg.apply()
+        ui_client.of(r.panel).frame()
+        assert distance.modulated and distance.value != base
+        assert ui_camera.pose_line(r.panel, "camera.1") == _where(r.reg, "camera.1")

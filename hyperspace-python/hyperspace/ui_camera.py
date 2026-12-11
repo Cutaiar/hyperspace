@@ -13,18 +13,20 @@ Its sections, top to bottom (`SECTIONS`):
 - any other param the node has under a header of its own, so the panel
   shows every one of the node's params.
 
-Every value is read through the registry by its id, never off the deck's
-render state. On the kit (`ui_fields`) where it is there; else the stock
+Every value is read through the panel's client (`ui_client`) by its id,
+never off the deck's render state; where the orbit puts the camera is worked
+out here from those values (`orbit_position`). On the kit (`ui_fields`) where it is there; else the stock
 widgets, one row per param.
 """
 
 from __future__ import annotations
 
+import math
+
 from imgui_bundle import imgui
 
 from . import ui_fields, ui_kit
 from .params import Kind
-from .view import orbit_pose
 
 OTHER = "other"          # the header over a param of the node no section names
 GROUP = "camera"
@@ -41,18 +43,34 @@ def ids(node: str) -> dict[str, tuple[str, ...]]:
 SECTIONS: tuple[tuple[str, str | None], ...] = (("projection", GROUP), ("orbit", None))
 
 
-def value(panel, pid: str) -> float:
-    """`pid`'s effective value: what the camera is now."""
-    return float(panel.reg[pid].value)
+def has(panel, pid: str) -> bool:
+    """Does the deck hold param `pid`."""
+    return panel._view_of(pid) is not None
+
+
+def value(panel, pid: str) -> float | None:
+    """`pid`'s effective value: what the camera is now (None: no such param)."""
+    got = panel._view_of(pid)
+    return None if got is None or got.value is None else float(got.value)
+
+
+def orbit_position(distance: float, yaw: float, pitch: float,
+                   target: tuple[float, float, float]) -> tuple[float, float, float]:
+    """Where an orbit stands its camera, in world units (y up): `distance`
+    from `target`, `yaw` radians round the world's y, then `pitch` radians
+    up; at 0, 0 on +z of the target. The position of `view.orbit_pose`."""
+    flat = distance * math.cos(pitch)
+    return (target[0] + flat * math.sin(yaw), target[1] + distance * math.sin(pitch),
+            target[2] + flat * math.cos(yaw))
 
 
 def pose_line(panel, node: str) -> str:
     """Where the orbit puts camera `node` now, in world units (y up)."""
     def v(key: str) -> float:
-        pid = f"{node}.{key}"
-        return value(panel, pid) if pid in panel.reg else 0.0
-    at = orbit_pose(v("distance"), v("yaw"), v("pitch"),
-                    (v("target.x"), v("target.y"), v("target.z"))).position
+        got = value(panel, f"{node}.{key}")
+        return 0.0 if got is None else got
+    at = orbit_position(v("distance"), v("yaw"), v("pitch"),
+                        (v("target.x"), v("target.y"), v("target.z")))
     return f"stands at x {at[0]:+.2f}  y {at[1]:+.2f}  z {at[2]:+.2f}, looking at its target"
 
 
@@ -83,10 +101,9 @@ def draw(panel, node: str, pids, into: tuple[str, ...] = (), title: str = "") ->
 
 
 def _draw(panel, node: str, pids, into: tuple[str, ...]) -> None:
-    reg = panel.reg
     kit = ui_kit.ready()
     for title, group in SECTIONS:
-        want = [pid for pid in ids(node)[title] if pid in reg]
+        want = [pid for pid in ids(node)[title] if has(panel, pid)]
         if not want:
             continue
         imgui.spacing()
@@ -106,7 +123,7 @@ def _draw(panel, node: str, pids, into: tuple[str, ...]) -> None:
             for pid in want:
                 _stock(panel, pid)
     named = {pid for t in ids(node).values() for pid in t}
-    rest = [pid for pid in pids if pid not in named and pid in reg]
+    rest = [pid for pid in pids if pid not in named and has(panel, pid)]
     if rest:
         imgui.spacing()
         panel._section(OTHER)
@@ -116,7 +133,7 @@ def _draw(panel, node: str, pids, into: tuple[str, ...]) -> None:
 
 def _stock(panel, pid: str) -> None:
     """One param as the stock widget for its kind, without the kit."""
-    kind = panel._real(panel.reg[pid]).kind
+    kind = panel._view(pid).kind
     if kind is Kind.CONTINUOUS:
         panel._slider(pid)
     elif kind is Kind.TOGGLE:
