@@ -94,7 +94,7 @@ PARAMS = {
     "envs": "envelope", "seq": "sequencer", "learn": "learn", "undo": "undo",
     "library": "library", "lib": "library", "renderer": "render",
     "devices": "devices", "media": "media", "audio": "audio", "control": "control",
-    "param": "params", "prm": "params",
+    "param": "params", "prm": "params", "run": "displays",
 }
 
 CLASSES = (
@@ -183,15 +183,28 @@ CONTAINER = {"append", "add", "extend", "insert", "update", "pop", "clear", "set
 
 # Panel-held flow state: a modal, a sheet, a question, a pending choice, a selection.
 FLOW = re.compile(r"(modal|sheet|question|conflict|confirm|pending|picking|armed|selected"
-                  r"|selection|_sel$|^page$|dialog|removal|drag)")
+                  r"|selection|_sel$|^page$|dialog|removal|drag|^prompt$|^pair$)")
+
+
+def _getattr(node: ast.AST) -> tuple[ast.expr, str] | None:
+    """(object, name) for `getattr(object, "name"[, default])`, else None."""
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            and node.func.id == "getattr" and len(node.args) >= 2
+            and isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str)):
+        return node.args[0], node.args[1].value
+    return None
 
 
 def _chain(node: ast.AST) -> tuple[ast.AST, list[str]]:
     """The root of an attribute/subscript/call chain and its attribute names, outermost
-    last."""
+    last. `getattr(x, "name")` reads as `x.name`."""
     names: list[str] = []
     while True:
-        if isinstance(node, ast.Attribute):
+        got = _getattr(node)
+        if got is not None:
+            names.append(got[1])
+            node = got[0]
+        elif isinstance(node, ast.Attribute):
             names.append(node.attr)
             node = node.value
         elif isinstance(node, ast.Subscript):
@@ -219,7 +232,9 @@ class Scan(ast.NodeVisitor):
         self.parents: dict[ast.AST, ast.AST] = {}
         self.taken: set[int] = set()
         self.panel_mods: dict[str, str] = {}   # name an import binds -> the panel module
-        self.calls: list[tuple[tuple[str, str], int, str]] = []   # ((module, name), line, caller)
+        # ((module, name, lexical), line, caller): `lexical` for a bare name, resolved
+        # against the caller's enclosing functions
+        self.calls: list[tuple[tuple[str, str, bool], int, str]] = []
 
     # imports ------------------------------------------------------------
     def _engine_of(self, absolute: str) -> str | None:
@@ -252,9 +267,10 @@ class Scan(ast.NodeVisitor):
             full = f"{base}.{a.name}" if base else a.name
             if is_panel(full):
                 self.panel_mods[a.asname or a.name] = full
-            elif is_panel(a.name) and not base:
+                continue
+            if is_panel(a.name) and not base:
                 self.panel_mods[a.asname or a.name] = a.name
-            full = f"{base}.{a.name}" if base else a.name
+                continue
             e = self._engine_of(full) or self._engine_of(base)
             if e:
                 self.imports[a.asname or a.name] = e
@@ -280,7 +296,9 @@ class Scan(ast.NodeVisitor):
                 scope[a.arg] = MODULE_CLASS.get(PARAMS[a.arg], "param")
         self.scopes.append(scope)
         self.aliases.append(set(scope))
-        self.func.append(".".join([*self.cls, node.name]))
+        outer = self.func[-1]
+        self.func.append(f"{outer}.{node.name}" if outer != "<module>"
+                         else ".".join([*self.cls, node.name]))
         for stmt in node.body:
             self.visit(stmt)
         self.func.pop()
@@ -321,8 +339,11 @@ class Scan(ast.NodeVisitor):
             return "local", loc, names
         return None
 
-    def _refine(self, cls: str, names: list[str], call: bool, name_used: str) -> str:
-        for n in names[1:] if names else []:
+    def _refine(self, cls: str, names: list[str], call: bool, name_used: str,
+                handle: bool) -> str:
+        """A narrower class from the words on the chain; a handle's own name is skipped
+        (`panel.renderer` is not a picture, `r.thumbs` is)."""
+        for n in names[1:] if handle else names:
             for pat, c in REFINE:
                 if pat.match(n):
                     return c
@@ -340,20 +361,20 @@ class Scan(ast.NodeVisitor):
             return
         how, cls, names = found
         root, _ = _chain(node)
-        call = isinstance(node, ast.Call)
+        call = isinstance(node, ast.Call) and _getattr(node) is None
         last = names[-1] if names else root.id
         if write and how == "handle" and len(names) == 1 and isinstance(node, ast.Attribute):
             return   # the app handing the panel a handle: wiring, not a write
         if call and WRITE.match(last.lstrip("_")) and not QUERY.search(last):
             write = True
-            if last in CONTAINER and how == "local" and len(names) == 1 \
-                    and root.id not in self.aliases[-1]:
+            if last in CONTAINER and how == "local" and root.id not in self.aliases[-1] \
+                    and all(n in CONTAINER or n == "get" for n in names):
                 write = False
         if call and not names and how.startswith("import:"):
             # a function an import binds: classify by its own name
             write = write or bool(WRITE.match(root.id.lstrip("_"))
                                   and not QUERY.search(root.id))
-        cls = self._refine(cls, names, call, root.id)
+        cls = self._refine(cls, names, call, root.id, how == "handle")
         if cls == "static" and write:
             cls = MODULE_CLASS.get(how.removeprefix("import:"), "param")
         text = ".".join([root.id, *names]) + ("()" if call else "")
@@ -374,7 +395,9 @@ class Scan(ast.NodeVisitor):
         cur = node
         while True:
             par = self.parents.get(cur)
-            if isinstance(par, ast.Attribute) and par.value is cur or isinstance(par, ast.Subscript) and par.value is cur or isinstance(par, ast.Call) and par.func is cur:
+            if (isinstance(par, (ast.Attribute, ast.Subscript)) and par.value is cur) or (
+                    isinstance(par, ast.Call) and (par.func is cur or (
+                        _getattr(par) is not None and par.args[0] is cur))):
                 cur = par
             else:
                 return cur
@@ -428,7 +451,12 @@ class Scan(ast.NodeVisitor):
                 self._record(t, True)
             else:
                 root, names = _chain(t)
-                if (isinstance(root, ast.Name) and (root.id in PANEL_ROOTS or root.id == "self")
+                key = t.slice.value if isinstance(t, ast.Subscript) and isinstance(
+                    t.slice, ast.Constant) and isinstance(t.slice.value, str) else None
+                if key is not None and FLOW.search(key):
+                    # a key of a state dict the panel keeps: `_state(panel)["prompt"]`
+                    self.flow[key] += 1
+                elif (isinstance(root, ast.Name) and (root.id in PANEL_ROOTS or root.id == "self")
                         and names and FLOW.search(names[-1])):
                     self.flow[names[-1]] += 1
             for sub in ast.walk(t):
@@ -455,20 +483,20 @@ class Scan(ast.NodeVisitor):
             del self.scopes[-1][t.id]
             self.aliases[-1].discard(t.id)
 
-    def _callee(self, f: ast.expr) -> tuple[str, str] | None:
-        """The panel function a call names, as (module, name): `panel._slider` is
-        ("ui", "_slider"), `ui_fields.row` ("ui_fields", "row"), a bare `_row` this
-        module's."""
+    def _callee(self, f: ast.expr) -> tuple[str, str, bool] | None:
+        """The panel function a call names, as (module, name, lexical): `panel._slider` is
+        ("ui", "Panel._slider"), `ui_fields.row` ("ui_fields", "row"), a bare `_row`
+        this module's, looked up from the caller outwards."""
         if isinstance(f, ast.Name):
-            return (self.mod, f.id)
+            return (self.mod, f.id, True)
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name):
             rid = f.value.id
             if rid in self.panel_mods:
-                return (self.panel_mods[rid], f.attr)
+                return (self.panel_mods[rid], f.attr, False)
             panelish = (rid in PANEL_ROOTS and self._local(rid) in (None, PANEL)) \
                 or self._local(rid) == PANEL or (rid == "self" and self.cls[-1:] == ["Panel"])
             if panelish and f.attr not in HANDLES:
-                return ("ui", f.attr)
+                return ("ui", f"Panel.{f.attr}", False)
         return None
 
     def visit_Call(self, node: ast.Call) -> None:
@@ -487,6 +515,17 @@ class Scan(ast.NodeVisitor):
 
     def visit_Attribute(self, node: ast.Attribute) -> None:
         self._record(self._outer(node), False)
+        self.generic_visit(node)
+
+    def visit_Subscript(self, node: ast.Subscript) -> None:
+        self._record(self._outer(node), False)
+        self.generic_visit(node)
+
+    def visit_Compare(self, node: ast.Compare) -> None:
+        # `pid in reg`: a membership test reads the engine object itself
+        for op, right in zip(node.ops, node.comparators):
+            if isinstance(op, (ast.In, ast.NotIn)) and isinstance(right, ast.Name):
+                self._record(right, False)
         self.generic_visit(node)
 
     def visit_Name(self, node: ast.Name) -> None:
@@ -524,10 +563,10 @@ def back_reaches(pkg: Path, engine: set[str]) -> list[dict]:
         attrs: Counter = Counter()
         for n in ast.walk(tree):
             if isinstance(n, ast.ImportFrom):
-                names = [n.module or ""] if n.module else [a.name for a in n.names]
                 if n.module and n.level == 0 and not n.module.startswith("hyperspace"):
                     continue
-                for nm in [*names, *(a.name for a in n.names)]:
+                names = ([n.module] if n.module else []) + [a.name for a in n.names]
+                for nm in names:
                     leaf = nm.split(".")[-1]
                     if is_panel(leaf) or leaf == "graphview":
                         panel_imports[leaf] += 1
@@ -537,13 +576,34 @@ def back_reaches(pkg: Path, engine: set[str]) -> list[dict]:
                     if a.name.startswith("hyperspace") and is_panel(leaf):
                         panel_imports[leaf] += 1
             elif isinstance(n, ast.Attribute):
-                if isinstance(n.value, ast.Name) and n.value.id == "panel" or isinstance(n.value, ast.Attribute) and n.value.attr == "panel" \
-                        and isinstance(n.value.value, ast.Name) and n.value.value.id in ("h", "app"):
+                on_panel = isinstance(n.value, ast.Name) and n.value.id == "panel"
+                on_host = (isinstance(n.value, ast.Attribute) and n.value.attr == "panel"
+                           and isinstance(n.value.value, ast.Name)
+                           and n.value.value.id in ("h", "app"))
+                if on_panel or on_host:
                     attrs[n.attr] += 1
         if panel_imports or attrs:
             out.append({"module": mod, "imports": dict(sorted(panel_imports.items())),
                         "panel_attrs": dict(sorted(attrs.items()))})
     return out
+
+
+def _resolve(callee: tuple[str, str, bool], caller: str,
+             writers: dict[tuple[str, str], Counter]) -> tuple[str, str] | None:
+    """The writer a call names: a bare name from the caller's own scope outwards
+    (a `rect` nested in one function is not another function's `rect`), a qualified
+    one as written, then by its last part."""
+    mod, name, lexical = callee
+    tried = []
+    if lexical:
+        parts = caller.split(".") if caller != "<module>" else []
+        tried += [".".join([*parts[:n], name]) for n in range(len(parts), -1, -1)]
+    else:
+        tried += [name, name.split(".")[-1]]
+    for q in tried:
+        if (mod, q) in writers:
+            return (mod, q)
+    return None
 
 
 def widget_sites(scans: list[Scan], sites: list[dict]) -> list[dict]:
@@ -555,21 +615,22 @@ def widget_sites(scans: list[Scan], sites: list[dict]) -> list[dict]:
     writers: dict[tuple[str, str], Counter] = defaultdict(Counter)
     for s in sites:
         if s["kind"] == "write" and s["class"] != "static":
-            writers[(s["module"], s["function"].split(".")[-1])][s["class"]] += 1
+            writers[(s["module"], s["function"])][s["class"]] += 1
     out: list[dict] = []
     seen: set[tuple] = set()
     for sc in scans:
         for callee, line, caller in sc.calls:
-            if callee not in writers or callee == (sc.mod, caller.split(".")[-1]):
+            hit = _resolve(callee, caller, writers)
+            if hit is None or hit == (sc.mod, caller):
                 continue
-            key = (sc.mod, line, callee)
+            key = (sc.mod, line, hit)
             if key in seen:
                 continue
             seen.add(key)
-            cls = writers[callee].most_common(1)[0][0]
+            cls = writers[hit].most_common(1)[0][0]
             out.append({"module": sc.mod, "line": line, "function": caller,
                         "how": "widget", "kind": "write", "class": cls,
-                        "chain": f"{callee[0]}.{callee[1]}()"})
+                        "chain": f"{hit[0]}.{hit[1]}()"})
     return out
 
 

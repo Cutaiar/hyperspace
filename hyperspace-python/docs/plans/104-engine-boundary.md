@@ -63,7 +63,7 @@ plan proposes replacing that row (§7.1).
 | A client and a desk write the same base in one frame (§3.2) | **Last writer wins.** An unlikely edge case, not to be a point of contention | No tie rule and no test to pin today's order. The client slot runs last in the scene-setter slot, so a panel write still lands after a desk's, as today |
 | Two full panels live at once (§3.3) | **Yes, and gracefully: it need not be polished, but it must never crash or break.** Node positions on the graph need not be shared between panels; they can be each panel's own state | Two panels is a Phase 1 requirement with its own tests (§3.3, §5). GRAPH's layout becomes panel-local (§3.3) |
 | Networked machines (§3.7, §3.8) | **Deferred.** Build primitives that would work across a network, but assume one machine. No LAN, no second Mac, no live pictures to another machine yet | Phase 2 is loopback only. The phone, the second Mac and encoded pictures move to "Later" (§4) |
-| The transport (§3.8) | **Not decided, and not sold on HTTP or WebSocket.** Open to any option that is fast, low-latency and reliable, with a well-developed ecosystem that is easy to integrate | §3.8 is now a comparison of transports, and a transport spike (P0.5) decides between them on measurements |
+| The transport (§3.8) | **Not sold on HTTP or WebSocket.** Open to any option that is fast, low-latency and reliable, with a well-developed ecosystem that is easy to integrate. Then: **"ZeroMQ sounds good"**; browsers are not a priority, but explicitly not supporting them is a concern | §3.8 compares the transports and leans to ZeroMQ, which the spike (P0.5) confirms or overturns. Browsers reach the engine through a bridge process that speaks HTTP and WebSocket to the browser and ZeroMQ to the engine (§3.8, "Browsers"), proven by a small page in Phase 2 (P2.5) |
 
 ### 0.2 What the owner must still decide
 
@@ -76,7 +76,7 @@ The rest of §8. The decisions that gate Phase 1 are these:
 | E3 | Where does a client's command land? | The scene-setter slot, drained through a `ClientsDevice` in `DeviceRegistry.poll`, capped per frame; last writer wins (the owner's) (§3.2) |
 | E4 | Who owns undo? | The engine. A command carries its own step, and `undo.push` leaves the panel (§3.4) |
 | E5 | Are the panel's modals engine questions? | Yes (§3.5) |
-| E6 | What is the first transport? | Decided by the transport spike (P0.5) between ZeroMQ, WebSocket and gRPC, behind a protocol that names no transport. My lean is ZeroMQ (§3.8). Loopback only (the owner's) |
+| E6 | What is the first transport? | ZeroMQ, which the owner favours, unless the spike (P0.5) shows a reason not to; behind a protocol that names no transport; a browser bridge beside it; one machine (the owner's) (§3.8) |
 | E7 | Threads | Follows E6: with ZeroMQ, none of the engine's own; with WebSocket or gRPC, one I/O thread (§3.8) |
 | E8 | Phase 1's wall | A ratchet (counts may only fall), not a wall that must hold on day one (§4) |
 
@@ -152,11 +152,15 @@ call ends in a verb (`set`, `push`, `wire`, `land`, …). A query suffix (`wire_
 `kind_of`) makes it a read. Its **class** comes from what its root stands for,
 refined by the words on the chain. Both rules are heuristics over names.
 
+`getattr(x, "name")` reads as `x.name`; a bare name is resolved to the function
+nested nearest the caller; a subscript or a membership test on a local that holds an
+engine object counts.
+
 To check them, I read a random sample of 40 write sites: about 30 were real writes
 into the engine [M]. The rest were mostly `graphview` building its own description
 objects, which a name rule cannot tell from the engine's. To check recall, every
-line in the panel that calls `.set(` or `.set_base(`: 39 of 43 are found [M]. The
-four it misses are locals bound through a helper the pass does not follow. Treat
+line in the panel that calls `.set(` or `.set_base(`: 40 of 43 are found [M]. The
+three it misses are locals bound through a helper the pass does not follow. Treat
 the counts as ±25 %; their **proportions** are what the plan rests on. Run the tool
 again and its numbers replace these:
 
@@ -172,26 +176,26 @@ module, line, function, class and chain.
 
 ### 2.2 The numbers [M]
 
-**4,245 sites: 3,582 reads and 663 writes.** The panel imports **62 engine modules**.
-The roots: 1,385 imports, 400 handles, 2,093 locals and 367 widget calls.
+**5,305 sites: 4,537 reads and 768 writes.** The panel imports **62 engine modules**.
+The roots: 1,390 imports, 578 handles, 2,912 locals and 425 widget calls.
 
 | Class | Reads | Writes | What it is |
 |---|---:|---:|---|
-| param | 544 | 247 | `Param` objects read for base, offset, owner, names and readout, and set through widgets |
-| table/route | 695 | 96 | `Bindings` rows, macros, modifiers, LFO/envelope/sequencer voices |
-| graph | 739 | 119 | the graph section, `graphview` model, `view` shapes, projection surfaces (`ui_surface`) |
-| library/file | 202 | 56 | `Library`, loadable patches, patches, the playlist |
-| device | 384 | 19 | `DeviceRegistry`, pad, desks, Kinect, hands, displays |
-| learn | 83 | 23 | `Learn` arm, unbind, pair asks |
-| picture/texture | 31 | 0 | thumbnails, previews, media cells, the canvas tap |
-| stats/meters/lanes | 45 | 2 | GPU stats, analyzers' chains, watchdog lines |
-| clock/tempo | 26 | 3 | `tempo.Clock` |
-| deck/crossfade | 66 | 12 | `MetaController`, pointers, players, `overlay.Output` |
-| undo | 16 | 86 | `undo.push` by hand, and the functions that wrap it |
-| static | 750 | 0 | constants, types, pure word functions (`graph` 222, `library` 78, `params` 52, `gamepad` 52) |
-| modal/question, selection/ui-state | 1 | 0 | these live on the panel, not the engine (§2.3) |
+| param | 650 | 256 | `Param` objects read for base, offset, owner, names and readout, and set through widgets |
+| table/route | 788 | 96 | `Bindings` rows, macros, modifiers, LFO/envelope/sequencer voices |
+| graph | 903 | 120 | the graph section, `graphview` model, `view` shapes, projection surfaces (`ui_surface`) |
+| library/file | 291 | 86 | `Library`, loadable patches, patches, the playlist, GRAPH's saved layout |
+| device | 582 | 80 | `DeviceRegistry`, pad, desks, Kinect, hands, displays and their surfaces |
+| learn | 129 | 52 | `Learn` arm, unbind, pair asks |
+| picture/texture | 103 | 1 | thumbnails, previews, the ON AIR inset, media cells, the canvas tap |
+| stats/meters/lanes | 114 | 4 | GPU stats, analyzers' chains, watchdog lines |
+| clock/tempo | 36 | 3 | `tempo.Clock` |
+| deck/crossfade | 110 | 11 | `MetaController`, pointers, players, `overlay.Output` |
+| undo | 19 | 59 | `undo.push` by hand, and the functions that wrap it |
+| static | 804 | 0 | constants, types, pure word functions (`graph` 222, `library` 78, `params` 52, `gamepad` 52) |
+| modal/question, selection/ui-state | 8 | 0 | these live on the panel, not the engine (§2.3) |
 
-The undo row deserves a note. The 86 writes are hand-written `undo.push` calls plus
+The undo row deserves a note. The 59 writes are hand-written `undo.push` calls plus
 the panel functions that wrap them (`ui_graph.render_edit`, `ui_graph.group_edit`,
 `ui_routing.add_modifier`). In today's panel, **undo is a chore of the caller, not
 part of the command**. The structural audit found the same thing (its §5: 17 sites in
@@ -202,16 +206,16 @@ own step in `graphview._land`.
 
 | Module | Lines | Engine modules imported | Reads | Writes | Mostly |
 |---|---:|---:|---:|---:|---|
-| `graphview` | 7,602 | 16 | 1,046 | 81 | graph, table, static |
-| `ui` | 3,716 | 19 | 417 | 72 | param (widgets), deck, stats |
-| `ui_routing` | 2,372 | 11 | 377 | 79 | table/route |
-| `ui_surface` | 884 | 3 | 258 | 86 | projection surfaces, dragged |
-| `ui_graph` | 8,366 | 16 | 171 | 104 | undo, graph, param, pictures |
-| `ui_desk` | 1,296 | 5 | 211 | 9 | table, device |
-| `ui_pad` | 1,023 | 5 | 189 | 14 | device, table |
-| `ui_loadable` | 1,096 | 4 | 117 | 37 | library |
-| `ui_fields` | 1,800 | 4 | 66 | 17 | param (widgets) |
-| 13 modules | — | 0–2 | 0–9 | 0–5 | already near-clean: `ui_kit`, `ui_knobs`, `ui_menu`, `ui_pad_nvg`, `ui_dial`, `ui_diagram`, `ui_switcher`, `ui_knob_lab`, `ui_palette`, `ui_strip`, `ui_effect_picker`, `ui_lfo`, `ui_pane` |
+| `graphview` | 7,602 | 16 | 1,207 | 81 | graph, static, table, param |
+| `ui` | 3,716 | 18 | 537 | 75 | param (widgets), stats, learn |
+| `ui_routing` | 2,372 | 11 | 429 | 89 | table/route |
+| `ui_surface` | 884 | 3 | 367 | 134 | projection surfaces, dragged, committed to the displays |
+| `ui_graph` | 8,366 | 15 | 317 | 131 | library (layouts), param, device, graph, undo, pictures |
+| `ui_desk` | 1,296 | 5 | 263 | 15 | table, device |
+| `ui_pad` | 1,023 | 5 | 225 | 14 | device, param, table |
+| `ui_loadable` | 1,096 | 4 | 138 | 31 | library |
+| `ui_fields` | 1,800 | 4 | 75 | 17 | param (widgets) |
+| 14 modules | — | 0–2 | 0–13 | 0–4 | already near-clean: `ui_kit`, `ui_knobs`, `ui_menu`, `ui_pad_nvg`, `ui_dial`, `ui_diagram`, `ui_switcher`, `ui_knob_lab`, `ui_palette`, `ui_strip`, `ui_effect_picker`, `ui_lfo`, `ui_pane`, `ui_pad_lab` |
 
 `ui_graph` (8,366 lines) has fewer sites than `graphview` because it reaches the
 engine *through* `graphview`. The GRAPH page is therefore closer to a client of a
@@ -220,8 +224,10 @@ command layer than its size suggests.
 ### 2.3 The panel's own flow state [M] [R]
 
 The tool counts assignments to the panel's flow attributes (`summary.json`,
-`panel_flow_state`): `page`, `_picking`, `_file_dialog`, `_fine_drag`, `dialog_error`,
-`graph_selected`/`graph_selected_at`, `removal_question`, `spawn_question`, `_hands_sel`.
+`panel_flow_state`, which also reads the string keys of the state dicts the panel
+keeps): `page`, `_picking`, `_file_dialog`, `_fine_drag` and the other drags,
+`dialog_error`, `graph_selected`/`graph_selected_at`, `removal_question`,
+`spawn_question`, the routing state's `prompt` and `pair`, `_hands_sel`.
 Read against the code:
 
 - **Questions the panel holds.**
@@ -248,7 +254,7 @@ Read against the code:
 
 `summary.json`, `engine_reaches_back`:
 
-- **`app`** imports `ui`, `ui_kit` and `ui_media`, and touches 40 panel attributes.
+- **`app`** imports `ui`, `ui_kit` and `ui_media`, and touches 41 panel attributes.
   It sets the handles, and it reads `restart_requested`, `canvas_px`,
   `in_meta_section` and `draw`. `app.Keys` reads key state "across both windows",
   gated on imgui's `want_capture_keyboard`.
@@ -286,7 +292,7 @@ each].
    frame, and `_learn_frame` reads the armed state per control. The read model must
    give the panel these for every *visible* control at frame rate, without a snapshot
    per frame.
-4. **Drags.** `ui_surface` alone has 86 write sites: corner pins, mesh warp and slices
+4. **Drags.** `ui_surface` alone has 134 write sites: corner pins, mesh warp and slices
    dragged at 60 Hz (`ui_surface._canvas`, `_warp_canvas`, `_slice_rows`). DEBT
    `surface-undo` records that these edits are no undo step. The fine drag
    (`Panel._fine_drag`) and the knob widgets are the same pattern. A drag must be a
@@ -362,7 +368,7 @@ A **batch** is a list of commands landed whole or refused whole, as one undo ste
   subscribes to nothing.
 - **Descriptions.** 103 D6's export: static, versioned, fetched once per build.
 
-**Static vocabulary.** The 750 static reads (§2.2) are constants, enums and pure word
+**Static vocabulary.** The 804 static reads (§2.2) are constants, enums and pure word
 functions: `params.Kind`, `graph.NODE_KINDS`, `framewords`, `groupwords`, the refusal
 templates. These are not engine *state*. I recommend the wall allow the panel to
 import named pure leaves (modules that import nothing from the package, as
@@ -527,7 +533,7 @@ on top.
 
 **My recommendation: B now, C if Telephone needs it.**
 
-- Every command pushes its own step. The 86 undo write sites in the panel go to
+- Every command pushes its own step. The 59 undo write sites in the panel go to
   zero, enforced by the Phase 1 ratchet.
 - `undo(stack)` names its stack. The panel computes the stack from what it shows,
   as `in_meta_section` does today, and sends it.
@@ -669,11 +675,49 @@ checks the claims that matter]:
   a network", with no change but the address.
 - The engine needs no thread of its own to serve it. That keeps plan 103 D9's
   "no thread", and DECISIONS line 329's "nothing blocks the frame thread" at once.
-- Its cost is reach: no browser. A phone or a web page later would need a small
-  WebSocket bridge [I]. The owner has deferred both.
+- Its cost is reach: a browser cannot open a ZeroMQ socket. The answer is a bridge,
+  below, not a second protocol.
 
-WebSocket is the choice if browser reach matters sooner than speed. gRPC is the
-choice if one typed schema across Python, C++ and Swift matters most.
+WebSocket alone would be the choice if browser reach mattered more than the
+patterns. gRPC would be the choice if one typed schema across Python, C++ and Swift
+mattered most.
+
+**Browsers: a bridge, not a second protocol.** A browser speaks HTTP and WebSocket
+only. The owner does not need browsers yet, but does not want them ruled out. They
+are not ruled out, because the protocol names no transport (above): every message
+is the same JSON whatever carries it, so a bridge only moves messages from one
+transport to the other. It translates nothing.
+
+```text
+ browser ──HTTP: hello, snapshot, batch──▶ ┌────────┐ ──DEALER: batch──────────▶ ┌────────┐
+         ◀─WebSocket: events, feeds──────── │ bridge │ ◀─SUB: events, feeds─────── │ engine │
+                                            └────────┘                           └────────┘
+```
+
+- **It is a separate process, a client of the engine like any other.** The engine
+  stays as it is, with ZeroMQ only and no thread of its own. The bridge holds a
+  token and a role (§3.3). Each browser behind it is its own client, so the
+  allowlist, the deck pointer, the epoch guard and the two-panel rules all apply to
+  a browser unchanged. A crashed bridge costs the engine nothing.
+- **Its size** is small [I]: an HTTP and WebSocket server (Python's `websockets`
+  or `aiohttp`, or a Node server with `zeromq.js`) and one DEALER and one SUB socket
+  per browser. Commands go through as they are, replies come back to the browser
+  that asked, and events and feeds are forwarded. Feeds stay latest-wins: the
+  bridge keeps only the newest value per id for a browser that reads slowly, so a
+  slow browser never backs up the engine.
+- **The codec stays browser-friendly.** It is JSON, or msgpack, which browsers read
+  with a small library. It never becomes a format only Python and C++ can read.
+- **It is kept honest by a test, not a promise.** Phase 2 builds the bridge and one
+  small page (P2.5): read the snapshot, follow the events, send a `set`. A test
+  drives the bridge from a WebSocket client in CI. Without that, "browsers could
+  work" would rot unnoticed.
+- **It is also the network door later.** When the owner takes networked control up,
+  the bridge (or ZeroMQ's `tcp://` with CURVE) is where a phone or another machine
+  comes in. The engine's own sockets can stay on `ipc://`.
+
+ZeroMQ has drafts for carrying it over WebSocket itself (ZWS) and JavaScript ports of
+it [W]. I would not rely on them: a bridge we own is smaller than a dependency that
+is not widely used.
 
 **The transport spike (P0.5).** Build the same three messages (a `batch` with its
 `reply`, an `event` stream, a 60 Hz `feed` of 200 ids) on ZeroMQ, on WebSocket
@@ -843,7 +887,7 @@ transport.
 | P1.6 Undo in the command: every `Edit` verb and every new verb pushes its own step; the stack named per command | M | E4 |
 | P1.7 Questions as engine state (§3.5): Replace/Keep and the pair ask first (`learn` already holds them), then the spawn and removal sheets moved from `ui_graph` into `graphview` | M | E5 |
 | P1.8 **The ratchet**: a test that runs `tools/panel_reach.py`'s scan and fails if any panel module's count of non-static engine sites, or of `undo` writes, rises above a committed baseline (as `tools/prose_audit.py baseline` does for prose) | S | E8 |
-| P1.9 Page migrations, one PR per page, each lowering the baseline: the 13 near-clean modules first, then the widgets in `ui.Panel` (`_slider`, `_combo`, `_check`, `_mod_dot`, `_learn_frame`), then `ui_loadable`, `ui_routing`, `ui_desk`, `ui_pad`, `ui_surface` (gestures), and GRAPH last | L (many S) | can run as several parallel sessions, one per page |
+| P1.9 Page migrations, one PR per page, each lowering the baseline: the 14 near-clean modules first, then the widgets in `ui.Panel` (`_slider`, `_combo`, `_check`, `_mod_dot`, `_learn_frame`), then `ui_loadable`, `ui_routing`, `ui_desk`, `ui_pad`, `ui_surface` (gestures), and GRAPH last | L (many S) | can run as several parallel sessions, one per page |
 | P1.10 The selection published as a command; node mode reads the holder's selection, not the panel's | S | removes §2.4's dependency |
 | P1.11 GRAPH's layout made panel-local (§3.3): node drags leave the command path; the engine suggests a new node's position; a save writes the saving panel's layout | S–M | the owner's |
 | P1.12 **Two clients at once** (§3.3): every stale id refused in words, questions answered once, a gap in events heals by a snapshot; a test that runs two panel mirrors and a Telephone stub against one engine with interleaved random commands for many frames, and asserts no exception and that each mirror matches the engine's snapshot at the end | M | the owner's "never crash"; the second *window* comes in Phase 3 |
@@ -855,7 +899,7 @@ Two corrections to the expected shape:
   spike picked, on one machine, with the token file) into Phase 1 for Telephone
   alone, while the panel stays in process.
 - **"The panel talks only to the client API, enforced by an import wall" cannot
-  hold on the first day of Phase 1.** There are 4,245 sites (§2.2). Phase 1 ends when
+  hold on the first day of Phase 1.** There are 5,305 sites (§2.2). Phase 1 ends when
   the ratchet reaches zero non-static sites outside the named pure leaves. Only then
   does it become a wall: a test in `tests/panel/test_import_walls.py`, beside
   `test_graphview_imports_no_imgui`, that no panel module imports an engine module
@@ -891,6 +935,7 @@ the test rig driving commands without a window (`headless.make_app` plus `surfac
 | P2.2 Fast ingest into a feed lane (R3, `host`), latest-wins, with host timestamps (R5): on the picked transport if it has a drop-old channel (ZeroMQ does), else datagrams read as `osc.py` reads | M | |
 | P2.3 The in-process panel's API calls routed through the same encoder in a test mode, so the encoded API is exercised by the full panel suite | S | catches what JSON cannot carry before Phase 3 |
 | P2.4 The VST plugin attaches: R1, R2, R6 (patch blob in and out), R8 | M | |
+| P2.5 **The browser bridge** (§3.8, "Browsers"): a separate process; HTTP for `hello`, snapshot and batch; WebSocket for events and feeds, latest-wins per browser; one page that reads the snapshot, follows events and sends a `set`; a CI test that drives it from a WebSocket client | S–M | keeps browsers possible without making them a priority |
 | P2.6 *Fallback for the plugin window:* plan 95's offscreen panel plus shared memory plus injected input, if Phase 3 is far off | M | optional |
 | P2.7 Pictures on one Mac, the spike's winner, for outside clients first (a thumbnail feed) | M | after P0.3 |
 
@@ -939,7 +984,7 @@ no transport (§3.8) and pictures are asked for by name (§3.7). What it would t
   pairing and encryption;
 - encoded pictures (NDI or video) and a JPEG thumbnail atlas;
 - a library browser over the API in place of the native file dialog;
-- a phone client, and, if it is a web page, a WebSocket bridge.
+- a phone client, which can be a web page through the browser bridge (P2.5).
 
 ### What runs in parallel
 
@@ -1038,7 +1083,8 @@ Rows for E2–E8 as the owner answers them.
 
 **Answered** (§0.1): the tie in one frame (last writer wins); several panels (yes,
 gracefully, layout not shared); networked machines (deferred, one machine for now);
-the transport (open, to be chosen on measurements).
+the transport (ZeroMQ favoured, confirmed by the spike; browsers through a bridge, not
+ruled out).
 
 **Still open:**
 
@@ -1056,8 +1102,9 @@ the transport (open, to be chosen on measurements).
 6. **A desk turning the panel's page (§3.6).** Does `ui.page` stay something a
    binding can set once the panel is a separate process? With two panels, which
    one does it turn?
-7. **The transport (E6).** Are ZeroMQ, WebSocket and gRPC the right three to spike
-   (P0.5), and are its measures the ones you would choose on? My lean is ZeroMQ.
+7. **The transport (E6).** ZeroMQ is the lean, and you favour it. Should the spike
+   (P0.5) still race it against WebSocket and gRPC, or only check ZeroMQ against its
+   measures (round trip, frame cost, a stalled client, Python and C++ effort)?
 8. **A windowless engine (§3.9).** Is an engine with no window at all a goal, for
    example a render box feeding Syphon or NDI only?
 9. **Plan 95's pixel route (P2.6).** Should the plugin window wait for Phase 3, or
