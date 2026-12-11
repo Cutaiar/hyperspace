@@ -95,7 +95,7 @@ fix deletes the entry and its pointers.
 - **Where:** `hyperspace/ui_client.py:_local`
 - **What it does now:** a panel no host gave a client (the tools' screenshots, the tests of one page) makes one the first time a page asks, over its own registry and the Learn it holds, with no table, meta controller, clock or loaded patch; what it sends lands at its next frame.
 - **The proper fix:** every host gives the panel the engine's client, as `app.main` and `tests/support/ui_shell.build_rig` do; once the panel runs in its own process (plan 104 Phase 3) it always has one, over the transport.
-- **Cost while it stays:** a reach into the engine is counted in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats and cannot use the graph's verbs.
+- **Cost while it stays:** a reach into the engine is counted in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats and cannot use the graph's or the library's verbs: with no library or renderer, it draws no patch strip (`ui_strip`) and the effect picker no tiles.
 
 ### panel-reach-ratchet
 
@@ -103,6 +103,13 @@ fix deletes the entry and its pointers.
 - **What it does now:** the panel reads and writes the engine's objects in place (live `Param` objects in every widget, the table's rows, the library, devices, pictures) and pushes its own undo steps, rather than going through the control API. `tools/panel_reach.py check` holds each module's count where it is. The scan follows engine handles from imports and attribute chains only: an engine object a panel helper returns (`ui_graph.render_edit`, `group_edit` giving a `graphview.Edit`) is counted where it is made, and the calls made on it are not, so a new call on such an editor leaves the count where it was.
 - **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the named pure leaves.
 - **Cost while it stays:** the panel cannot run in another process, a second panel cannot be built on the API, and a write the panel makes is not a command: no compare-and-set, no client label on its undo step.
+
+### panel-copies-of-pure-helpers
+
+- **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/ui_pane.py:write_doc` (a whole write through a temporary file, as `library._write_text` and `sharedfile.put` make one)
+- **What it does now:** the panel computes these itself rather than import an engine module, so that its reach into the engine falls. `tests/panel/test_on_screen_pad.py::test_the_lab_lights_a_joycon_as_its_driver_does_for_every_mask` holds the lights to the driver's; nothing holds the write to the library's.
+- **The proper fix:** name the pure leaves the panel may import (no state, no import from the package) in `tools/panel_reach.py` and in the import wall that replaces the ratchet, move `player_leds` and a whole-file write into such leaves, and have both sides call them.
+- **Cost while it stays:** two spellings of one rule each: a change to the Joy-Con's lights or to how a file is written whole has to be made twice.
 
 ### undo-tag-unused
 

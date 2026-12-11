@@ -5572,20 +5572,13 @@ PICKED_CABLE_GONE = "that cable is gone"
 
 def effect_picker(panel, st: dict, view: graphview.View) -> str | None:
     """The effect picker (`ui_effect_picker`) while it is asked
-    for — its tiles every effect file the menu's effects ▸ listed
-    (`graphview.picker`), with the show's specs for their labels, tips
-    and families, and the renderer's previews. A pick does what the menu's
-    row did (`pick_effect`). Returns the file picked this frame."""
+    for — its tiles every effect file the menu's effects ▸ listed, as the
+    engine lists them (`Surface.effects`), with their previews. A pick does
+    what the menu's row did (`pick_effect`). Returns the file picked this frame."""
     s = fxpick.state(st)
     if s is None:
         return None
-    e = render_edit(panel)
-    files = [f for kind, f, _ in graphview.picker(e) if kind == "effect" and f]
-    fx = getattr(getattr(e, "graph", None), "fx", None)
-    specs = fxpick.specs_of(files, getattr(fx, "files", None))
-    made = getattr(getattr(panel, "renderer", None), "effect_previews", None)
-    cache = made() if callable(made) else None
-    return fxpick.draw(st, specs, lambda f: pick_effect(panel, view, s, f), cache)
+    return fxpick.draw(st, panel, lambda f: pick_effect(panel, view, s, f))
 
 
 def pick_effect(panel, view: graphview.View, s: dict, file: str) -> str | None:
@@ -6002,7 +5995,7 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
         return
     lf = lfo_of(router, n)
     if lf is not None:                          # an LFO: its scope above its knobs
-        ui_lfo.view(panel, lf, getattr(getattr(router, "sources", None), "clock", None))
+        ui_lfo.view(panel, lf)
     if n.id == f"render:{rgraph.wired_hands_name(1)}":     # the hands node IS the hands page: where they are,
         ui_hands.body(panel, 1 / 60, strip=False)   # the pinches, the axes, calibration, the grip
         return

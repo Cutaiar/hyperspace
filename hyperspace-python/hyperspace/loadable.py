@@ -155,6 +155,7 @@ from .graph import (
 )
 from .library import (
     LOADABLE,
+    UNTITLED_PATCH,
     DocKind,
     LibraryError,
     read_positions,
@@ -252,9 +253,7 @@ V3_GROUPS = ("env", "seq")
 # the loadable patch keys a bank writes only off its default (modbank)
 V3_KEYS = ("lfos", "envs")
 GROUP = LOADABLE                   # the library folder, and the strip's group
-# the new loadable patch — what the strip's `new` chip starts,
-# named until it is saved, and what it says
-UNTITLED_PATCH = "untitled"
+# what the new loadable patch (`UNTITLED_PATCH`, the strip's `new`) says
 NEW_SAID = "new patch: default values, shape → scene → All outputs — a shape on every window"
 # the default patch (`LoadedPatch.default`): the same fresh look under a
 # name of its own, landed at a launch that opens no startup patch, so the
