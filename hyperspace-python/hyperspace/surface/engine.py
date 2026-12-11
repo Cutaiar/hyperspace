@@ -57,6 +57,8 @@ from .refusal import (
 # what landing one checked command does: writes, and says what it landed on
 Landing = Callable[[], dict[str, Any]]
 
+MAX_OVER = 3600       # the longest ramp, in its unit: an hour, or that many beats or bars
+
 NOT_KIND = {
     Kind.CONTINUOUS: "a norm or a value",
     Kind.ENUM: "a norm or a choice",
@@ -149,15 +151,20 @@ class Surface:
             return self._reply(deck, dry=True,
                                results=[{"id": cmd.id, "verb": cmd.verb} for cmd in batch.commands])
         label = f"{c.id}: {batch.label}" if batch.label else f"{c.id}: {_summary(batch)}"
-        hold = Hold()
-        stack = getattr(deck, "undo", None)
-        if "deck" in stacks and stack is not None and any(x.verb == "ramp" for x in batch.commands):
-            hold.stack, hold.held = stack, True
-            undo.keep_open(label, stack, on_end=hold.ended)
-        elif "deck" in stacks:
-            undo.push_on(deck.reg, label)
-        if "meta" in stacks:
-            undo.push_meta(label)
+        hold = Hold(landing=True)
+        ramps = {"meta" if is_meta_id(x.id) else "deck" for x in batch.commands if x.verb == "ramp"}
+        for part in sorted(stacks):
+            stack = (getattr(deck, "undo", None) or undo.watching(deck.reg) if part == "deck"
+                     else undo.installed_meta())
+            if stack is not None and stack.keeping:
+                continue        # a held control's step is left to it: the batch lands in it
+            if part in ramps and stack is not None:      # held open while the glides run
+                hold.stacks.append(stack)
+                undo.keep_open(label, stack, on_end=hold.ended)
+            elif part == "deck":
+                undo.push_on(deck.reg, label)
+            else:
+                undo.push_meta(label)
         results = []
         self._hold = hold
         try:
@@ -171,41 +178,56 @@ class Surface:
                                        results=results)
         finally:
             self._hold = None
-            if hold.held and hold.live <= 0:
-                hold.live = 1
-                hold.done()
+            hold.landing = False
+            hold.close()
         return self._reply(deck, results=results)
 
     # ---- the glides, once a frame ----
 
-    def step(self, now: float) -> None:
-        """The scene-setter slot: every glide moved one frame, the ended ones dropped."""
+    def step(self, now: float) -> str:
+        """The scene-setter slot: every glide moved one frame, the ended ones
+        dropped. A glide that raises ends there, and the others go on; the
+        first such raise is returned in words ("" when none raised)."""
         self.now = now
         glides = self.__dict__.setdefault("glides", [])     # (a surface from before a hot reload)
-        if glides:
-            self.glides = [g for g in glides if not g.step(now)]
+        said, kept = "", []
+        for g in glides:
+            try:
+                over = g.step(now)
+            except Exception as e:  # noqa: BLE001 — one glide never stops the others
+                g.end()
+                over = True
+                said = said or f"{g.client}'s ramp on {g.param.id} raised {type(e).__name__}: {e}"
+            if not over:
+                kept.append(g)
+        self.glides = kept
+        return said
 
     def _glide(self, c: Client, deck: Any, p: Param, args: Any) -> Landing | Refusal:
         over, unit = args["over"], args.get("unit", "s")
-        if not finite(over) or not over > 0:
-            return Refusal(BAD_VALUE, f"{p.id} takes a ramp over a time above 0, not {over!r}")
+        if not finite(over) or not 0 < over <= MAX_OVER:
+            return Refusal(BAD_VALUE, f"{p.id} takes a ramp over a time above 0 and at most "
+                                      f"{MAX_OVER}, not {over!r}")
         if unit not in UNITS:
             return Refusal(BAD_VALUE, f"a ramp's unit is {', '.join(UNITS)}, not {unit!r}")
+        clock = getattr(deck, "clock", None)
+        if unit != "s" and clock is None:
+            return Refusal(BAD_VALUE, f"{self.words(deck)} has no clock to ramp in {unit} by; "
+                                      "ramp in seconds")
         target = {k: v for k, v in args.items() if k not in ("over", "unit")}
         final = _set(p, target, deck)
         if isinstance(final, Refusal):
             return final
         goal = _goal(p, target)
-        clock = getattr(deck, "clock", None)
 
         def start() -> dict[str, Any]:
             self._cancel(deck, p.id)
             hold = self._hold if self._hold is not None else Hold()
             beats = unit != "s"
             length = float(over) * (clock.beats_per_bar if unit == "bars" and clock is not None else 1)
-            g = Glide(p, deck, c.id, p.norm, goal, 0.0, length, "beats" if beats else "s",
+            g = Glide(p, deck, c.id, p.norm, goal, length, "beats" if beats else "s",
                       lambda: final(), hold)
-            g.t0 = g.at(self.now)
+            g.begin(self.now)
             hold.live += 1
             self.__dict__.setdefault("glides", []).append(g)
             out = _result(p, deck)

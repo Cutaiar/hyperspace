@@ -598,6 +598,11 @@ class Undo:
         self._action_frame = -1           # the next push is an action of its own
         self._kept, self._on_end = self._open, on_end
 
+    @property
+    def keeping(self) -> bool:
+        """Is a held control keeping a step open (`keep_open`) now?"""
+        return self._kept is not None
+
     def let_close(self) -> None:
         """The hold is over: its step closes now (taken off the stack if the
         hold moved nothing, as any empty step is). Nothing kept: nothing."""
@@ -1307,6 +1312,11 @@ def _refused(at: Undo, verb: str) -> bool:
 
 def installed() -> Undo | None:
     return _installed
+
+
+def installed_meta() -> Undo | None:
+    """The meta controller's stack (`install_meta`), or None."""
+    return _meta
 
 
 def _guarded(what: str, fn, on: Undo | None = None) -> None:

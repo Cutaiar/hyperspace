@@ -26,8 +26,12 @@ def _frame(r, n: int = 1) -> None:
     for _ in range(n):
         r.t += DT
         r.clock.tick(r.t)
-        r.cd.poll(DT, r.t)
+        try:
+            r.cd.poll(DT, r.t)
+        except RuntimeError:
+            pass                                    # the registry's guard's to say
         r.undo.tick(r.t)
+        r.meta_undo.tick(r.t)
         r.reg.apply()
 
 
@@ -222,6 +226,7 @@ def test_a_ramp_is_one_undo_step_however_long_it_runs(rig):
     ({"norm": 1.0, "over": 0}, "bad-value"),
     ({"norm": 1.0, "over": 1, "unit": "minutes"}, "bad-value"),
     ({"norm": 2.0, "over": 1}, "bad-value"),
+    ({"norm": 1.0, "over": 1e308, "unit": "bars"}, "bad-value"),
 ])
 def test_a_ramp_it_cannot_run_is_refused_in_words(rig, args, code):
     t = rig.api.hello("telephone")
@@ -234,3 +239,87 @@ def test_a_ramp_it_cannot_run_is_refused_in_words(rig, args, code):
 def test_a_ramp_needs_its_time():
     got = Batch.from_json({"client": "t", "commands": [{"verb": "ramp", "id": "a", "norm": 1}]})
     assert isinstance(got, surface.Refusal) and got.words == "ramp a needs over"
+
+
+def test_a_glide_that_raises_ends_alone_and_the_others_run_on(rig):
+    t = rig.api.hello("telephone")
+    a, b = rig.reg["shape.1.bright"], rig.reg["shape.1.speed"]
+    a.set_norm(0.0)
+    b.set_norm(0.0)
+    _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=0.5), _ramp("shape.1.speed", norm=1.0, over=0.5))
+    _frame(rig)
+    put = b.put
+    b.put = lambda v: 1 / 0
+    _frame(rig)
+    assert "telephone's ramp on shape.1.speed raised ZeroDivisionError" in rig.cd.error
+    b.put = put
+    _frame(rig, 40)
+    assert a.norm == pytest.approx(1.0) and rig.api.glides == []
+
+
+def test_a_downbeat_triggered_mid_ramp_neither_snaps_it_back_nor_stalls_it(rig):
+    t = rig.api.hello("telephone")
+    p = rig.reg["shape.1.bright"]
+    p.set_norm(0.0)
+    _frame(rig, 600)                                # the clock well past its downbeat
+    _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=2, unit="beats"))
+    _frame(rig, 30)
+    halfway = p.norm
+    rig.clock.trigger(rig.t)
+    _frame(rig)
+    assert p.norm >= halfway
+    _frame(rig, 40)
+    assert p.norm == pytest.approx(1.0)
+
+
+def test_a_batch_that_ramps_and_cancels_one_param_stays_one_undo_step(rig):
+    undo.install(rig.undo)
+    _frame(rig, SETTLE)
+    t = rig.api.hello("telephone")
+    rig.reg["shape.1.bright"].set_norm(0.0)
+    _frame(rig, SETTLE)
+    _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=1.0), Command("cancel", "shape.1.bright"),
+          _ramp("shape.1.bright", norm=0.5, over=0.5), _set("shape.1.speed", norm=0.9),
+          label="settle it")
+    _frame(rig, 40 + SETTLE)
+    assert labels(rig).count("telephone: settle it") == 1 and labels(rig)[-1] == "telephone: settle it"
+    assert rig.reg["shape.1.bright"].norm == pytest.approx(0.5)
+
+
+def test_a_batch_leaves_a_step_a_held_control_keeps_open_to_that_control(rig):
+    ended = []
+    undo.keep_open("a dial held", rig.undo, on_end=lambda: ended.append(1))
+    t = rig.api.hello("telephone")
+    _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=0.2))
+    _frame(rig, 20)
+    assert ended == [] and rig.undo.keeping
+
+
+def test_a_panels_ramp_on_a_meta_param_is_one_step_on_the_meta_stack(rig):
+    _frame(rig, SETTLE)
+    panel = rig.api.hello("panel", role=surface.PANEL)
+    smooth = rig.reg["hands.smooth"]
+    was = smooth.norm
+    _send(rig, panel, _ramp("hands.smooth", norm=0.0 if was > 0.5 else 1.0, over=1.0), label="fade out")
+    _frame(rig, 70 + SETTLE)
+    assert [s.label for s in rig.meta_undo.stack].count("panel: fade out") == 1
+    assert rig.meta_undo.stack[-1].label == "panel: fade out"
+
+
+def test_a_batch_whose_landing_raises_is_answered_failed_and_the_queue_goes_on(rig):
+    t = rig.api.hello("telephone")
+    got = []
+    land = rig.api.land
+    calls = []
+
+    def once(batch, by):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("a param's getter")
+        return land(batch, by)
+    rig.api.land = once
+    _send(rig, t, _set("shape.1.bright", norm=0.4), answer=got.append)
+    _send(rig, t, _set("shape.1.bright", norm=0.6), answer=got.append)
+    _frame(rig)
+    assert [r.ok for r in got] == [False, True] and got[0].refusal.code == "failed"
+    assert rig.reg["shape.1.bright"].norm == pytest.approx(0.6)

@@ -5,19 +5,21 @@ A `Glide` moves a continuous param's base from where it was to its goal, by
 straight steps in the param's norm (the short way round on a wrapped range),
 over a time in seconds or in beats on the one clock (`tempo.Clock.beat`,
 which follows Link; bars are beats × the meter's beats to the bar, fixed when
-the ramp starts). A choice or a toggle holds still and switches at the end.
-The last step lands the goal exactly, as `set` would.
+the ramp starts). Its progress is the time it has seen pass, frame by frame:
+a clock that goes back (a downbeat triggered, a nudge) moves it nowhere that
+frame, and it goes on from where it was. A choice or a toggle holds still and
+switches at the end. The last step lands the goal exactly, as `set` would.
 
 It ends early, writing nothing more, when:
 
 - anyone else writes the param: its base reads more than a detent from what
   the glide last wrote (a choice or a toggle: any change), the rule a desk's
   knob glide keeps;
-- it is cancelled (`cancel`);
+- it is cancelled (`cancel`), or a new ramp starts on the param;
 - the param goes (a load, a node deleted): the registry no longer holds it.
 
-The glides a batch starts share one undo step, held open while any of them
-runs (`Hold`, `undo.keep_open`) and closed when the last ends.
+The glides a batch starts share the undo steps it holds open (`Hold`,
+`undo.keep_open`), closed when the last of them ends.
 
 Imports `params` and `undo`."""
 
@@ -33,43 +35,50 @@ from ..params import Kind, Param
 
 @dataclass
 class Hold:
-    """The undo step a batch's glides keep open: `stack` the deck's `Undo`
-    (None: none held), `live` how many of its glides still run."""
+    """The undo steps a batch's glides keep open: `stacks` the `Undo`s held
+    (none: no step held), `live` how many of its glides still run. While its
+    batch is landing (`landing`) nothing closes, so a batch that ramps and
+    cancels one param stays one step."""
 
-    stack: Any = None
+    stacks: list[Any] = field(default_factory=list)
     live: int = 0
-    held: bool = False
+    landing: bool = False
 
     def ended(self) -> None:
-        """Something else closed the step (an undo, another hold): the glides
-        run on, under no step of their own."""
-        self.held = False
+        """Something else closed a held step (an undo, another hold): the
+        glides run on, under no step of their own."""
+        self.stacks = []
 
     def done(self) -> None:
-        """One of its glides ended; the last closes the step."""
+        """One of its glides ended; the last closes the steps."""
         self.live -= 1
-        if self.live <= 0 and self.held and self.stack is not None:
-            self.held = False
-            undo.let_close(self.stack)
+        self.close()
+
+    def close(self) -> None:
+        if self.live <= 0 and not self.landing:
+            stacks, self.stacks = self.stacks, []
+            for u in stacks:
+                undo.let_close(u)
 
 
 @dataclass
 class Glide:
     """`param` on `deck` from norm `start` to norm `goal`, over `length` in
-    `unit` (``s`` or ``beats``) from `t0`; `final` lands the goal exactly."""
+    `unit` (``s`` or ``beats``); `final` lands the goal exactly."""
 
     param: Param
     deck: Any
     client: str
     start: float
     goal: float
-    t0: float
     length: float
     unit: str
     final: Callable[[], Any]
     hold: Hold
-    last: float = field(init=False)
+    seen: float = 0.0                  # the time it has seen pass, in `unit`
+    last: float = field(init=False)    # the norm it last wrote
     ended: bool = field(default=False, init=False)
+    _then: float | None = field(default=None, init=False)   # the clock's last reading
 
     def __post_init__(self) -> None:
         self.last = self.start
@@ -77,8 +86,7 @@ class Glide:
     def at(self, now: float) -> float:
         """The clock's reading in this glide's unit."""
         if self.unit == "beats":
-            clock = getattr(self.deck, "clock", None)
-            return float(clock.beat()) if clock is not None else now
+            return float(self.deck.clock.beat())
         return now
 
     def interrupted(self) -> bool:
@@ -94,22 +102,33 @@ class Glide:
         d = min(d, 1.0 - d) if p.wrap else d
         return d > 1.0 / steps + 1e-9
 
+    def begin(self, now: float) -> None:
+        """Start counting from the clock as it reads now."""
+        self._then = self.at(now)
+
     def step(self, now: float) -> bool:
         """One frame's move; True when the glide is over."""
         if self.ended:
             return True
         if self.interrupted():
             return self.end()
-        k = (self.at(now) - self.t0) / self.length if self.length > 0 else 1.0
+        t = self.at(now)
+        if self._then is not None:
+            self.seen += max(t - self._then, 0.0)
+        self._then = t
+        k = self.seen / self.length if self.length > 0 else 1.0
         if k >= 1.0:
-            self.final()
-            return self.end()
+            try:
+                self.final()
+            finally:
+                self.end()
+            return True
         p = self.param
         if p.kind is Kind.CONTINUOUS:
             d = self.goal - self.start
             if p.wrap:
                 d = (d + 0.5) % 1.0 - 0.5           # the short way round
-            u = self.start + d * max(k, 0.0)
+            u = self.start + d * k
             u = u % 1.0 if p.wrap else min(max(u, 0.0), 1.0)
             p.set(p._value_of_norm(u))
             self.last = p.norm
