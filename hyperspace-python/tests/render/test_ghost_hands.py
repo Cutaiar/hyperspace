@@ -31,7 +31,7 @@ from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.ghost import GhostState
 from hyperspace.ghost import register as declare_ghost
-from hyperspace.hands import HandSettings, HandsIO, skeleton
+from hyperspace.hands import HandSettings, HandsIO, room, skeleton
 from hyperspace.hands import core as hc
 from hyperspace.params import SHARED_META_GROUPS, Registry, declare_nodes, part_of
 from hyperspace.render import Renderer
@@ -138,7 +138,7 @@ def test_the_box_is_the_calibrated_ranges_else_the_defaults():
     assert x[0] <= -200.0 and x[1] == 150.0
 
 
-@pytest.mark.parametrize("mode", sorted(G.MODES))
+@pytest.mark.parametrize("mode", sorted(room.MODES))
 @pytest.mark.parametrize("boxed", [False, True], ids=["explicit", "set on the tracker"])
 def test_the_calibration_frames_the_padded_box_on_the_reference_picture(mode, boxed):
     m = G.basis(mode)
@@ -237,25 +237,30 @@ def test_a_calibration_in_mm_puts_the_hands_at_that_scale():
     assert a == pytest.approx(b)
 
 
-def test_the_ghost_fits_its_calibration_once_until_the_meta_changes(monkeypatch):
-    """`Ghost.calibrated` fits once and keeps it while the box,
-    the basis and the units stand — whatever the eye or the output's shape
-    — and fits again when one of them moves."""
+def test_the_tracker_is_fitted_once_until_the_room_changes(monkeypatch):
+    """`ghost.fitted` fits a tracker once and keeps the fit on it while
+    its mode, the mirror, its box and its units stand — however many hands
+    nodes, frames, eyes or outputs ask — and fits again when one moves."""
     fits = []
     real = ghost.calibration
     monkeypatch.setattr(ghost, "calibration", lambda *a: fits.append(a) or real(*a))
-    gh = ghost.Ghost.__new__(ghost.Ghost)            # no GL: the cache alone
-    m, box = ghost.basis("desktop"), ghost.box_of(None)
-    a = gh.calibrated(box, m)
+    src = tracker()
+    m, a = ghost.fitted(src)
     for _ in range(3):
-        assert gh.calibrated(box, m) is a
-    assert len(fits) == 1
-    gh.calibrated(box, ghost.basis("desktop", True))        # the mirror
-    u = hc.Units(mm=150.0, origin=(0.0, 200.0, 0.0), tilt=10.0)
-    gh.calibrated(box, m, u)
-    gh.calibrated(box, m, u)
-    gh.calibrated(((-1.0, 1.0), (0.0, 2.0), (-1.0, 1.0)), m, u)  # another box
+        assert ghost.fitted(src)[1] is a
+    assert len(fits) == 1 and np.array_equal(m, ghost.basis("desktop"))
+    ghost.fitted(src, True)                                     # the mirror
+    src.units = hc.Units(mm=150.0, origin=(0.0, 200.0, 0.0), tilt=10.0)
+    ghost.fitted(src, True)
+    ghost.fitted(src, True)
+    src.cfg = {**src.cfg, "mode": "screentop"}                  # another mode
+    ghost.fitted(src, True)
     assert len(fits) == 4
+    # the world's palms and the hands' placement read the same fit
+    from hyperspace import app
+
+    placed = app.placements(NS(nodes={"hands.1": ghost.GhostState()}), src, True)
+    assert placed["hands.1"] is ghost.fitted(src, True)[1] and len(fits) == 4
 
 
 def test_the_reference_eye_frames_the_padded_box_on_a_sixteen_by_nine_picture():
@@ -832,7 +837,7 @@ def test_through_with_no_hand_showing_draws_the_same(ctx, src):
     if src == "off":
         r.ghost_of("hands.1").state.on = False
     elif src == "no hand":
-        r.hands_source.skeleton = {}
+        r.hands_tracker().skeleton = {}
     else:
         sw = [Shows(hands=False), Thru(hands=False)]
     a, b = run(ctx, r, wviews(ctx, r, *sw))

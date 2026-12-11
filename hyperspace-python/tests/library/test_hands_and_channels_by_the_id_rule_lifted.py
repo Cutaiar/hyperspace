@@ -248,14 +248,18 @@ def test_every_hands_nodes_state_lives_in_the_view_store_and_follows_the_rooms_m
     assert "hands.1" not in v.nodes and "hands.1.on" not in reg and "hands.2.on" in reg
 
 
-def test_the_renderer_draws_each_hands_node_from_its_own_state():
+def test_the_renderer_draws_each_hands_node_from_its_own_state_and_tracker():
     from hyperspace.render import Renderer
 
-    r = NS(ghost_states={}, hands_source="tracker", hands_router=None, ctx=None)
+    trackers = NS(hands_tracker=lambda role=None: {None: "tracker", "leap 2": "second"}[role])
+    r = NS(ghost_states={}, hands_devices=trackers, hands_router=None, ctx=None,
+           wiring=G.Wiring(hands=(G.HandsAt(1), G.HandsAt(2), G.HandsAt(3, device="leap 2"))))
+    r.hands_tracker = Renderer.hands_tracker.__get__(r)
     got = Renderer.ghost_of.__get__(r)       # (no GL: a Ghost holds its context only)
-    a, b = got("hands.1"), got("hands.2")
+    a, b, c = got("hands.1"), got("hands.2"), got("hands.3")
     assert a is not b and a.state is r.ghost_states["hands.1"]
-    assert a.source == b.source == "tracker"
+    # a node naming no device follows the one listed; one naming a role, that device
+    assert a.source == b.source == "tracker" and c.source == "second"
 
 
 def _keyed_sixteen():

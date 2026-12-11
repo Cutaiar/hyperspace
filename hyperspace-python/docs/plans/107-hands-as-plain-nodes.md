@@ -419,3 +419,33 @@ corpus cannot be green apart from the code that reads `/28`.
   guide's marks); the guide's own draw is step 2's, unchanged. GLASS
   reads more like glass, not wrong, so it is a hand check (§5), not a
   stop: [layer against scene, GLASS](assets/107-hands-as-plain-nodes/glass-layer-vs-scene.png).
+
+### Step 5 — the tracker as a named source
+
+- A hands entry may carry `"device": <role>`; none, the one hands device.
+  The renderer finds a node's tracker by that role each time it hands the
+  node its `Ghost` (`Renderer.hands_tracker`, `Wiring.device_of`,
+  `DeviceRegistry.hands_tracker`); `Renderer.hands_source` is gone, and an
+  offscreen render or a tool hands it one tracker as `ghost.OneTracker`.
+- **Differs from §3 step 5:** `Renderer.hands_router` stays. It is the
+  deck's routing table the guides light, one per renderer because one per
+  deck; nothing about it is per hands node.
+- The calibration's one owner is the tracker: `ghost.fitted` fits the
+  basis and `calibration` once and keeps the fit on the tracker until the
+  mode, the mirror, the box or the units change; `Ghost.calibrated` and
+  the two per-frame fits in `app.py` (the world's palms, the hands'
+  placement) are gone.
+- One `MODES`: `hands.room.MODES`; `ghost.basis` imports it where it is
+  called, so a module that imports the ghost (the registry, routing) pulls
+  in no part of the instrument. The contracts' wall lists the one new
+  crossing, `ghost` → `hands.room` (`MODES`, `declare_mirror`).
+- `hands.mirror` and its `RoomSetting` are the hands package's
+  (`hands.room`); the ghost's states still follow it.
+- `cfg["hands"]` is gone: `config.hands_entry` reads the first hands
+  device's entry, whose paths the device list already resolved, and the
+  config's own second resolution of `calibration` and `tape` went with the
+  fold. An older `[hands]` section is still refused whole.
+- **The levelling** (`hands.json`'s `room.level`, the stage → room
+  rotation the room lanes read) does not reach `ghost.basis`: applied, it
+  would turn the drawn hands by the rig's levelling, a change of where the
+  hands are drawn. Left as it is and put to the owner (§7).

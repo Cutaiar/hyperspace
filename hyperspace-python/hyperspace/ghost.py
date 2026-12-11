@@ -58,11 +58,8 @@ from .geometry import EYE_DISTANCE, EYE_FOV, eye_matrix
 from .world import Pose, quat_of
 
 # the hands nodes' params' group (`hands.<n>.*`, their drawn look: a
-# patch group), and the tracker's room setting the drawn hands follow — the
-# tracker's own group, `hands`, the meta controller's
+# patch group)
 GROUP = "ghost"
-MIRROR = "hands.mirror"
-MIRROR_GROUP = "hands"
 # a hands node's params' keys, `<node id>.<key>`, in order
 KEYS = ("on", "style", "material")
 # a hands guide node's (`hands.<n>.guide`) params' group and keys, in order
@@ -85,17 +82,6 @@ BONE_R = 0.42       # a bone's capsule radius as a fraction of its reported widt
 # with a faint cool tint on the left, a light red one on the right
 COLOURS = {"left": (0.88, 0.92, 1.00), "right": (1.00, 0.82, 0.78)}
 
-# tracking mode → Leap axes in stage axes: stage = M · leap, rows are the
-# stage's x (right), y (up), z (toward the performer). Desktop is the
-# table in hands/core.py. Screentop and HMD are not measured: screentop is
-# the desktop camera turned over about its z axis (it hangs above the
-# hands, looking down); HMD follows the Ultraleap Unity plugin's default
-# head mount (+y out of the face, +z down). `hands.mirror` flips x after.
-MODES: dict[str, tuple[tuple[float, float, float], ...]] = {
-    "desktop": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
-    "screentop": ((-1.0, 0.0, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0)),
-    "hmd": ((-1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, -1.0, 0.0)),
-}
 
 # ------------------------------------------------------------------ params
 
@@ -145,69 +131,16 @@ def show_look(state: GhostState | None = None) -> GhostState:
     return st
 
 
-class RoomSetting:
-    """The room's one mirror (one for every hands
-    node): the value is held here, on `hands.mirror`, and written to every
-    `GhostState` that follows it, every deck's and every hands node's, each
-    held weakly (a deck rebuilt or dropped lets its old state go, and is never
-    written again)."""
+class OneTracker:
+    """One tracker standing for the room's only one, where no device
+    registry is (an offscreen render, a tool): every hands node follows it,
+    whatever device its entry names (`Renderer.hands_devices`)."""
 
-    def __init__(self, value: bool = False):
-        import weakref
-        self._ref = weakref.ref
-        self.value = bool(value)
-        self._states: list = []
+    def __init__(self, tracker):
+        self.tracker = tracker
 
-    def follow(self, state: GhostState) -> None:
-        """`state` reads this setting from now on, the current value at once."""
-        self._states = [r for r in self._states if r() is not None and r() is not state]
-        self._states.append(self._ref(state))
-        state.mirror = self.value
-
-    @property
-    def states(self) -> list[GhostState]:
-        """The live states that follow, in the order they came."""
-        return [st for r in self._states if (st := r()) is not None]
-
-    def set(self, v) -> None:
-        self.value = bool(v)
-        for st in self.states:
-            st.mirror = self.value
-
-
-def declare_mirror(reg) -> RoomSetting:
-    """`hands.mirror`'s room setting, the param declared here if it isn't
-    yet: the tracker's (group `hands`, the meta controller's — one for the
-    room, kept by the install), read by every hands node's state."""
-    mirror = reg.get(MIRROR)
-    room = mirror.__dict__.get("room") if mirror is not None else None
-    if isinstance(room, RoomSetting):
-        return room
-    if room is not None:
-        # a room from before a hot reload, which re-classes no room by itself:
-        # the same object, so everything that follows it still does
-        room.__class__ = RoomSetting
-        return room
-    if mirror is not None:
-        # a param from before the room existed: its setting kept, given a room
-        # of its own — never declared twice
-        room = RoomSetting(bool(mirror.get()))
-        mirror.get, mirror.put = (lambda: room.value), room.set
-    else:
-        # the meta controller's: one setting for the room, owned by the
-        # meta controller's param and read from there — written to every live deck's
-        # hands state, held weakly so a deck rebuilt lets its old state go
-        room = RoomSetting()
-        mirror = reg.toggle(
-            MIRROR, "Hands mirror", lambda: room.value, room.set, group=MIRROR_GROUP,
-            modulatable=False,
-            tip="Flip the ghost hands left for right, the hands only and every hands "
-                "node — for a real mirror in front of the performer's hands. For a "
-                "Pepper's Ghost glass use Flip X / Flip Y in the OUTPUT section, which "
-                "mirror the whole picture; with an output flip on, leave this off or "
-                "the hands flip twice. The room's, not the patch's: an install keeps it.")
-    mirror.__dict__["room"] = room
-    return room
+    def hands_tracker(self, role: str | None = None):
+        return self.tracker
 
 
 def register(reg, name: str, state: GhostState) -> None:
@@ -216,13 +149,15 @@ def register(reg, name: str, state: GhostState) -> None:
     makes it, in the node store): a loadable patch is a complete look, so it
     carries how the hands are drawn and a load lands it, as it lands the eye.
     The state follows the room's mirror (`hands.mirror`, the tracker's,
-    `declare_mirror`), so a hands node adds nothing to what's shared and none
+    `hands.room.declare_mirror`), so a hands node adds nothing to what's shared and none
     is left behind when a deck drops it. They show on the HANDS page and the
     node's side panel and can be learned onto a desk button or knob. Only
     `on` is modulatable (a hand or an LFO may drive it); `style` and
     `material` are settings — a style stepping under an LFO would swap the
     drawn object mid-gesture. How opaque the hands are laid over a picture
     is the composite's that lays them (`composite.<n>.over_alpha`)."""
+    from .hands.room import declare_mirror  # (the tracker's; see `basis`)
+
     pre, lb = name, "Hands " + name.rpartition(".")[2]
     if f"{pre}.on" in reg:
         # (declared already, each deck's landing of a held node: it follows still,
@@ -280,6 +215,9 @@ def register_guide(reg, name: str, state: GuideState) -> None:
 
 def basis(mode: str, mirror: bool = False) -> np.ndarray:
     """Leap → stage, 3×3, for a tracking mode (desktop when unknown)."""
+    # (the tracker's one table of modes, `hands.room.MODES`, imported here:
+    # what imports the ghost pulls in no part of the instrument)
+    from .hands.room import MODES
     m = np.array(MODES.get(str(mode).lower(), MODES["desktop"]), dtype=np.float64)
     if mirror:
         m[0] *= -1.0
@@ -341,6 +279,32 @@ def stage_box(box, m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 # with no camera wired, so the default camera: the reference eye
 # (`Settled.ref`, the same matrix), they keep their size and place on screen
 # whatever the patch's other cameras do.
+
+def fitted(source, mirror: bool = False) -> tuple[np.ndarray, Pose]:
+    """(the stage basis, the calibration) of hands tracker `source`: its
+    tracking mode's basis (`basis`, `mirror` the room's `hands.mirror`)
+    and `calibration` of its box and hands.json's units — the one fit every
+    hands node, the world's palms and the hands' placement read. Kept on the
+    tracker and made again only when the mode, the mirror, the box or the
+    units change, never a frame."""
+    cfg = getattr(source, "cfg", None) or {}
+    mode = str(cfg.get("mode", "desktop"))
+    box = box_of(source)
+    units = getattr(source, "units", None)
+    key = (mode, bool(mirror), np.asarray(box, dtype=np.float64).tobytes(),
+           getattr(units, "mm", None),
+           None if getattr(units, "origin", None) is None else tuple(units.origin),
+           getattr(units, "tilt", None))
+    hit = getattr(source, "_hands_fit", None)
+    if hit is None or hit[0] != key:
+        m = basis(mode, mirror)
+        hit = (key, (m, calibration(box, m, units)))
+        try:
+            source._hands_fit = hit
+        except AttributeError:          # (a tracker that holds nothing: fitted each ask)
+            pass
+    return hit[1]
+
 
 def calibration(box, m: np.ndarray, units=None) -> Pose:
     """The hands' pose: stage → world, world = s·R_x(tilt)·(q − c) for a
@@ -1532,20 +1496,6 @@ class Ghost:
                 out.append((side, sd.skel, sd.fade))
         return out
 
-    def calibrated(self, box, m: np.ndarray, units=None) -> Pose:
-        """`calibration(box, m, units)`, fitted once and kept until one of
-        the three changes (the fit is the meta controller's — the
-        box, the basis with its mirror, hands.json's units — never the eye
-        or the output, so a zoomed eye costs no fit a frame)."""
-        key = (np.asarray(box, dtype=np.float64).tobytes(), np.asarray(m).tobytes(),
-               getattr(units, "mm", None),
-               None if getattr(units, "origin", None) is None else tuple(units.origin),
-               getattr(units, "tilt", None))
-        hit = getattr(self, "_cal", None)
-        if hit is None or hit[0] != key:
-            hit = self._cal = (key, calibration(box, m, units))
-        return hit[1]
-
     def poses(self, t: float, aspect: float, camera=None, offset=None):
         """This frame's poses and camera, or None when nothing would show.
 
@@ -1574,10 +1524,7 @@ class Ghost:
         seen = self.step(t)
         if not seen:
             return None
-        cfg = getattr(self.source, "cfg", None) or {}
-        m = basis(cfg.get("mode", "desktop"), st.mirror)
-        box = box_of(self.source)
-        cal = self.calibrated(box, m, getattr(self.source, "units", None))
+        m, cal = fitted(self.source, st.mirror)
         place = cal if offset is None or offset.is_identity() else cal.compose(offset)
         vp, eye = through_eye(place, aspect, camera)
         # (the reference eye's, for a guide with no camera wired — one

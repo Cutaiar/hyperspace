@@ -162,7 +162,7 @@ def test_a_second_hands_node_is_its_own_ghost_and_draws_lines_or_solid(ctx):
     vs = views(ctx, S(), S())
     pics = run(ctx, r, vs, frames=PassTimer.LAG + 3)
     g2 = r.ghost_of("hands.2")
-    assert g2 is not r.ghost_of("hands.1") and g2.state is st2 and g2.source is r.hands_source
+    assert g2 is not r.ghost_of("hands.1") and g2.state is st2 and g2.source is r.hands_tracker()
     assert r.stats["hands"]
 
     # the second Ghost drawn in its own style, not the first's

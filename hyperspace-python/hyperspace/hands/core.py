@@ -766,7 +766,7 @@ class HandSettings(Observed):
 def filled_config(cfg: dict | None) -> dict:
     """A hands entry's keys with every default filled in, as a copy that
     shares nothing with the table. Idempotent: config.load fills the
-    section from the same DEFAULTS, and `from_config` and `HandsIO` each
+    device entry from the same DEFAULTS, and `from_config` and `HandsIO` each
     accept a partial one (tests, the probe's overrides), so the fill runs
     wherever a section arrives and there is still one table."""
     return copy.deepcopy({**DEFAULTS, **(cfg or {})})

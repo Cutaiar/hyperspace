@@ -19,6 +19,7 @@ from support.graph_wired import wired
 
 from hyperspace import ghost, masks
 from hyperspace import graph as G
+from hyperspace.ghost import OneTracker
 from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import DEFAULT_CAMERA, SHAPE, HandMaskState, ShapeState
 
@@ -92,7 +93,7 @@ def _renderer(ctx, pairs=OUT, skel=None, nodes=(HANDMASK,)):
     r.wiring = spec.wiring()
     g = r.ghost_of("hands.1")
     g.state.on, g.state.alpha = True, 1.0
-    r.hands_source = tracker(frame_hands() if skel is None else skel)
+    r.hands_devices = OneTracker(tracker(frame_hands() if skel is None else skel))
     return r
 
 

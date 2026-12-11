@@ -10,7 +10,7 @@ from wiredframe import wire_switches
 
 from hyperspace import graph as G
 from hyperspace import outputs as O
-from hyperspace.ghost import GuideState
+from hyperspace.ghost import GuideState, OneTracker
 from hyperspace.view import SHAPE, CompositeState, ShapeState, shape_of
 from support.faces_view import faces_view
 
@@ -78,7 +78,7 @@ def rig(ctx, *, effects=("warp.1",), hands=True, bg=1.0, echoes=False, dim=1.0, 
     g.state.on = hands
     GUIDES[r] = GuideState(show=guide)
     LAID[r] = alpha
-    r.hands_source = _src(guide=bool(guide)) if hands else None
+    r.hands_devices = OneTracker(_src(guide=bool(guide)) if hands else None)
     return r
 
 

@@ -60,8 +60,6 @@ import re
 from imgui_bundle import imgui
 
 from .. import graphview, ui
-from ..ghost import MIRROR as GHOST_MIRROR
-from ..ghost import MODES as GHOST_MODES
 from .core import (
     BOX_AXES,
     BOX_MARGIN,
@@ -77,7 +75,7 @@ from .core import (
     grab_name,
     mirror,
 )
-from .room import ROOM
+from .room import MIRROR, MODES, ROOM
 from .signal import shape
 
 ROW_LABEL_W = 62.0
@@ -360,8 +358,7 @@ def ghost_notes(panel, node: str) -> list[tuple[str, bool]]:
     why it could not build or draw (its `ghost.Ghost.error` — a refused
     build stays until a reload, anything else until the node goes off),
     then, with it on in screentop or HMD, that those modes' axes are
-    reasoned, not seen (ghost.MODES: only desktop's are the hands/core.py
-    table). An unknown mode draws as desktop."""
+    reasoned, not seen (`room.MODES`: only desktop's is measured). An unknown mode draws as desktop."""
     out = []
     made = getattr(getattr(panel, "renderer", None), "made_ghosts", None)
     ghosts = made() if callable(made) else None
@@ -370,7 +367,7 @@ def ghost_notes(panel, node: str) -> list[tuple[str, bool]]:
     if err:
         out.append((err, True))
     mode = ghost_mode(getattr(panel, "hands", None))
-    if panel.reg[f"{node}.on"].value and mode in GHOST_MODES and mode != "desktop":
+    if panel.reg[f"{node}.on"].value and mode in MODES and mode != "desktop":
         note = (f"ghost axes for {mode} are unmeasured: left/right and up may be wrong"
                 " — Mirror flips left for right")
         out.append((note, False))
@@ -390,8 +387,8 @@ def _more_popup(panel, node: str, notes) -> None:
     if not imgui.begin_popup(GHOST_POPUP.format(node=node)):
         return
     reg = panel.reg
-    if GHOST_MIRROR in reg:
-        panel._check(GHOST_MIRROR, "Mirror")
+    if MIRROR in reg:
+        panel._check(MIRROR, "Mirror")
     if notes:
         imgui.separator()
         imgui.push_text_wrap_pos(imgui.get_cursor_pos_x() + GHOST_NOTE_W)

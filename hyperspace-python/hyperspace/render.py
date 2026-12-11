@@ -1591,10 +1591,11 @@ class Renderer:
         # The faces plain — `shape.<n>.faces` unwired, no pattern drawn
         # (`graph.Shape.prepare`; False outside a frame)
         self._face_plain = False
-        # What every hands node draws: the tracker (anything with
-        # ``.skeleton``, `ghost.Ghost.source`; app hands it over, None: no
-        # hands draw) and the routing table the guide lights rows from
-        self.hands_source = None
+        # The routing table the guides light rows from (the deck's), and
+        # where each hands node's tracker is found (`hands_tracker`): the
+        # device registry (`DeviceRegistry.hands_tracker`), or one tracker
+        # standing for the room's only one (`ghost.OneTracker`); None, none
+        self.hands_devices = None
         self.hands_router = None
         # The outputs. A picture with more than one consumer (or
         # one not drawn here) ends in a frame texture, one per end (keyed by the end's
@@ -3531,9 +3532,20 @@ class Renderer:
             if gh is not None:
                 gh.release()
             gh = ghosts[name] = Ghost(self.ctx, state)
-        gh.source = getattr(self, "hands_source", None)
+        gh.source = self.hands_tracker(name)
         gh.router = getattr(self, "hands_router", None)
         return gh
+
+    def hands_tracker(self, name: str | None = None):
+        """The tracker hands node `name` follows: the device its entry names
+        (`Wiring.device_of`), else the one hands device; `name` None, that
+        one. None with no tracker (nothing draws)."""
+        devices = getattr(self, "hands_devices", None)
+        if devices is None:
+            return None
+        wiring = getattr(self, "wiring", None)
+        role = wiring.device_of(name) if name is not None and wiring is not None else None
+        return devices.hands_tracker(role)
 
     def made_ghosts(self) -> dict[str, Ghost]:
         """The hands nodes' `Ghost`s made so far, by node id (what a page

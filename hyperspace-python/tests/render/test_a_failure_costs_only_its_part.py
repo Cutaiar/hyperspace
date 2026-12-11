@@ -29,6 +29,7 @@ from hyperspace import outputs as O
 from hyperspace import render
 from hyperspace.control import Control
 from hyperspace.fx import FxState
+from hyperspace.ghost import OneTracker
 from hyperspace.hands import HandSettings, HandsIO
 from hyperspace.overlay import Output
 from hyperspace.params import build_registry
@@ -65,7 +66,7 @@ def frame(ctx, *, src=None, on=True, fx: FxState | None = None, frames=4,
     if renderer is None and fx is not None:      # its run, as a load lands it
         r.wiring = frame_runs.of_fx(fx)
     r.ghost_of("hands.1").state.on = on
-    r.hands_source = src
+    r.hands_devices = OneTracker(src)
     s = faces_view(nodes={SHAPE: ShapeState.at(ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
                                               pitch=VIEW["pitch"]),
                           "hands.1.guide": guide if guide is not None else G.GuideState()})
@@ -323,7 +324,7 @@ def test_a_raising_hands_pass_costs_no_output_its_frame_or_its_dim(ctx, where, m
         calls = []
         with monkeypatch.context() as m:
             if where == "skeleton":
-                r.hands_source = ragged()
+                r.hands_devices = OneTracker(ragged())
             else:
                 def boom(self, *a, **k):
                     calls.append(1)
@@ -339,7 +340,7 @@ def test_a_raising_hands_pass_costs_no_output_its_frame_or_its_dim(ctx, where, m
                 "ghost hands in the scene: RuntimeError: geometry 1")
         assert ctx.error == "GL_NO_ERROR"
         # the data mended (or the geometry back): the next frames draw the hands
-        r.hands_source = hands()
+        r.hands_devices = OneTracker(hands())
         drawn = dim_frames(ctx, r, 0.5, t0=3.0)
         assert np.abs(drawn - dim_frames(ctx, dim_renderer(ctx, with_hands=False), 0.5,
                                          t0=3.0)).sum() > 1000

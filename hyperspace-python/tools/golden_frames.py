@@ -120,7 +120,7 @@ from hyperspace.bands import default_params
 from hyperspace.config import DEFAULT_ANALYZER
 from hyperspace.control import Control
 from hyperspace.fx import FxState
-from hyperspace.ghost import GhostState
+from hyperspace.ghost import GhostState, OneTracker
 from hyperspace.graph import read_graph
 from hyperspace.hands import HandSettings, HandsIO
 from hyperspace.hands.core import features, skeleton
@@ -308,7 +308,7 @@ class Rig:
         errs = r.fx.compile_all()
         if errs:
             raise RuntimeError(f"fx shaders failed to build: {errs}")
-        r.hands_source, r.hands_router = self.io, self.router
+        r.hands_devices, r.hands_router = OneTracker(self.io), self.router
         self.devices = None          # a device registry, polled each frame
         # the channels on the renderer, as app.main hands them; the
         # stills the loadable patch's slots name opened and decoded before the first

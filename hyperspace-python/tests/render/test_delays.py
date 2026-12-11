@@ -30,6 +30,7 @@ from wiredframe import Shows, Thru
 from hyperspace import graph as G
 from hyperspace import outputs as O
 from hyperspace.fx import FxState
+from hyperspace.ghost import OneTracker
 from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, ShapeState, shape_of
 from render._17 import hand_mask
@@ -234,7 +235,7 @@ def _dim_renderer(ctx, *, hands=True):
     r.wiring = frame_runs.of_fx(fx)
     r.bg_alpha = 1.0
     r.ghost_of("hands.1").state.on = hands
-    r.hands_source = _hands() if hands else None
+    r.hands_devices = OneTracker(_hands() if hands else None)
     main, faces = frame_runs.on(fx)
     return r, frame_runs.section(*main, faces=faces)
 

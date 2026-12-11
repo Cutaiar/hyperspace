@@ -16,6 +16,7 @@ from hyperspace import ghost as G
 from hyperspace import graph as rgraph
 from hyperspace import outputs as O
 from hyperspace.fx import FxState
+from hyperspace.ghost import OneTracker
 from hyperspace.hands import HandSettings, HandsIO, features, skeleton
 from hyperspace.render import Renderer
 from hyperspace.view import (
@@ -109,7 +110,7 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
     if renderer is None and fx is not None:      # its run, as a load lands it
         r.wiring = frame_runs.of_fx(fx)
     r.ghost_of("hands.1").state.on = on
-    r.hands_source = src
+    r.hands_devices = OneTracker(src)
     s = ViewState(nodes={SHAPE: ShapeState.at(ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
                                               pitch=VIEW["pitch"]),
                          "hands.1.guide": G.GuideState(show=guide, tethers=tethers),

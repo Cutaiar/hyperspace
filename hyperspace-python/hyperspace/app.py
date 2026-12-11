@@ -117,6 +117,7 @@ from .displays import COPY as DISPLAYS_COPY
 from .displays import FILE as DISPLAYS_FILE
 from .displays import DisplayList, Running, Wanted, opened_of, wanted
 from .geometry import camera_px_per_unit
+from .hands import room as hands_room
 from .hotplug import Hotplug
 from .hotreload import HotReloader
 from .imgui_gl import ControlRenderer
@@ -1325,7 +1326,7 @@ def _hand_settings(reg: Registry, cfg: dict):
     imports the SDK only inside LeapSource, so this costs nothing."""
     try:
         from . import hands
-        settings = hands.HandSettings.from_config(cfg.get("hands"))
+        settings = hands.HandSettings.from_config(config.hands_entry(cfg))
         hands.register(reg, settings)
         return settings
     except Exception as e:  # noqa: BLE001 — a bad hands setup must not stop the show
@@ -2242,7 +2243,7 @@ def palm_in_world(skel: dict, cal: np.ndarray):
 
 def palms_in_world(src, mirror: bool = False) -> dict:
     """side → `palm_in_world` for the hands tracker `src` (anything with
-    ``.skeleton``, `Renderer.hands_source`) has this frame, through the
+    ``.skeleton``, `Renderer.hands_tracker`) has this frame, through the
     calibration every hands node is placed by (`ghost.calibration`: the
     tracking mode, the room's `mirror` — `hands.mirror` —, the box and
     hands.json's units) — whether or not any hands node is shown. A side
@@ -2250,10 +2251,8 @@ def palms_in_world(src, mirror: bool = False) -> dict:
     skel = (getattr(src, "skeleton", None) or {}) if src is not None else {}
     if not skel:
         return {}
-    cfg = getattr(src, "cfg", None) or {}
-    m = ghosts.basis(cfg.get("mode", "desktop"), bool(mirror))
-    cal = ghosts.leap_to_world(ghosts.calibration(ghosts.box_of(src), m,
-                                                  getattr(src, "units", None)), m)
+    m, fit = ghosts.fitted(src, bool(mirror))
+    cal = ghosts.leap_to_world(fit, m)
     return {side: palm_in_world(sk, cal) for side, sk in skel.items()}
 
 
@@ -2287,10 +2286,7 @@ def placements(view, src=None, mirror: bool = False) -> dict:
             if hands is None:
                 hands = worlds.Pose()
                 if src is not None:
-                    cfg = getattr(src, "cfg", None) or {}
-                    m = ghosts.basis(cfg.get("mode", "desktop"), bool(mirror))
-                    hands = ghosts.calibration(ghosts.box_of(src), m,
-                                               getattr(src, "units", None))
+                    hands = ghosts.fitted(src, bool(mirror))[1]
             out[nid] = hands
     return out
 
@@ -2305,9 +2301,11 @@ def _step_world(h: Host, dt: float) -> None:
     if world is None:
         return
     get = getattr(getattr(h, "reg", None), "get", None)
-    mirror = get(ghosts.MIRROR) if callable(get) else None
+    mirror = get(hands_room.MIRROR) if callable(get) else None
     mirrored = bool(getattr(mirror, "value", False))
-    src = getattr(h.renderer, "hands_source", None)
+    # (the room's one hands tracker: its palms are the world's puppets)
+    trackers = getattr(h.renderer, "hands_devices", None)
+    src = trackers.hands_tracker() if trackers is not None else None
     world.sync(placements(h.view, src, mirrored))
     # the on-air deck's grip (a patch's own, `reg.grip`) sets the shape's
     # body, joint and clutches; a deck switch hands the one world to the other's
@@ -2573,7 +2571,7 @@ def main(argv: list[str] | None = None) -> None:
             panel.pad = device_reg.live_adapter("gamepad")
             panel.hands = device_reg.adapter("hands")
             for r in rendering:                      # either deck can be on air
-                r.hands_source = panel.hands         # no tracker, nothing draws
+                r.hands_devices = device_reg         # each hands node's tracker, by role
             router.follow_devices()                  # the MIDI roles and row schemes, again
         # schemes from the registry: the router asks it which
         # sources are lanes and in what order the pages offer them, the learn
@@ -2632,7 +2630,7 @@ def main(argv: list[str] | None = None) -> None:
     renderer2.segment_cfg = renderer.segment_cfg
     # the meta controller's wires, on both: either deck can be on air
     renderer2.cloud_source, renderer2.poi_source = renderer.cloud_source, renderer.poi_source
-    renderer2.hands_source = renderer.hands_source
+    renderer2.hands_devices = renderer.hands_devices
     channels2 = Channels(sources=media.state.sources)
     renderer2.media = channels2
     rendering.append(renderer2)

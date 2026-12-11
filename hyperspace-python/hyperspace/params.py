@@ -2973,7 +2973,8 @@ def build_patch(view, bank=None, fx=None, media=None, *,
     # the room's mirror every hands node's state follows, the tracker's
     # (`hands.mirror`: the meta controller's); the nodes' own params come
     # with the loadable patch's graph (`declare_nodes`)
-    ghosts.declare_mirror(r)
+    from .hands.room import declare_mirror  # (here: the registry pulls in no part
+    declare_mirror(r)                         # of the instrument)
     declare_dial(r)                     # the sticks' dial readings, this deck's
 
     # ---- macros: the chaining knobs ----

@@ -28,6 +28,7 @@ import sys
 from collections.abc import Iterable
 from pathlib import Path
 
+from hyperspace.ghost import OneTracker
 from hyperspace.hands import tape
 from hyperspace.view import SHAPE, ShapeState
 
@@ -73,7 +74,7 @@ def _record(args) -> None:
     from hyperspace import config
     from hyperspace.hands.core import LeapSource
 
-    mode = args.mode or config.load()["hands"]["mode"]
+    mode = args.mode or (config.hands_entry(config.load()) or {}).get("mode", "desktop")
     try:
         src = LeapSource(mode)
     except ImportError as e:
@@ -208,7 +209,7 @@ def _shots(args) -> None:
         fx.values[f"{name}.1"]["on"] = True
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)  # its run as a load lands it
-    r.ghost_of("hands.1").state.on, r.hands_source = True, io
+    r.ghost_of("hands.1").state.on, r.hands_devices = True, OneTracker(io)
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h))])
     s = ViewState(nodes={SHAPE: ShapeState.at(ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4,
                                               pitch=0.25, faces=True)})

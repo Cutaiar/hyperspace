@@ -279,18 +279,23 @@ def channel_name(c: str) -> str:
 @dataclass(frozen=True)
 class HandsAt:
     """One hands geometry node of the graph: its instance (`n`: node
-    `hands.<n>`, its params `hands.<n>.*`) and how it is drawn (`draw`:
-    `DRAWS`). Where it is drawn is its wires. Each node is its own `Ghost`
+    `hands.<n>`, its params `hands.<n>.*`), how it is drawn (`draw`:
+    `DRAWS`) and the tracker it follows (`device`: a hands device's role,
+    as a point cloud names its device; None, the one hands device listed).
+    Where it is drawn is its wires. Each node is its own `Ghost`
     (`Renderer.ghost_of`)."""
 
     n: int = 1
     draw: str = "solid"
+    device: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.n, int) or isinstance(self.n, bool) or self.n < 1:
             raise ValueError(f"hands instance {self.n!r}: a whole number, 1 or more")
         if self.draw not in DRAWS:
             raise ValueError(f"hands {self.n} draw {self.draw!r}: one of {', '.join(DRAWS)}")
+        if self.device is not None and (not isinstance(self.device, str) or not self.device):
+            raise ValueError(f"hands {self.n} device {self.device!r}: a hands device's role")
 
 
 @dataclass(frozen=True)
@@ -329,6 +334,12 @@ class Wiring:
     def nodes(self) -> list[HandsAt]:
         """Every hands node, by instance."""
         return sorted(self.hands, key=lambda h: h.n)
+
+    def device_of(self, name: str) -> str | None:
+        """The tracker hands node `name` (`hands.2`) names (`HandsAt.device`);
+        None: the one hands device, as for a node the wiring does not hold."""
+        n = split_instance(name)[1] if isinstance(name, str) else None
+        return next((h.device for h in self.hands if h.n == n), None)
 
 
 # the empty wired frame — what a renderer draws before a loadable patch
@@ -416,8 +427,8 @@ def _instance(e: dict) -> int:
 def _hands_entry(e: dict) -> HandsAt:
     # (where the hands are drawn is a wire into a scene's `geometry`; how a
     # scene of them is laid over a picture is its composite's)
-    _entry_keys(e, "hands", ("instance", "draw"))
-    return HandsAt(_instance(e), draw=e.get("draw", "solid"))
+    _entry_keys(e, "hands", ("instance", "draw", "device"))
+    return HandsAt(_instance(e), draw=e.get("draw", "solid"), device=e.get("device"))
 
 
 def _effect_entry(e: dict) -> EffectAt:
@@ -2170,6 +2181,8 @@ class GraphSpec:
                 d["instance"] = h.n
             if h.draw != "solid":
                 d["draw"] = h.draw
+            if h.device is not None:
+                d["device"] = h.device
             nodes.append(d)
         for e in sorted(self.effects, key=lambda e: (e.file, e.n)):
             d = {"kind": "effect", "file": e.file}
@@ -3252,8 +3265,8 @@ class Hands(Node):
 # screen-space quad with a real depth (the point-quad expansion of
 # `draw_shape`'s points, one
 # instance per point). The renderer is handed the device registry
-# (`Renderer.cloud_source`, by `app`, as the hands' tracker is handed to
-# `renderer.hands_source`); this module never imports `devices`: the
+# (`Renderer.cloud_source`, by `app`, as it is `Renderer.hands_devices`
+# for the hands' trackers); this module never imports `devices`: the
 # source is duck-typed — iterable of devices with `kind` and `role`, and
 # a `clouds` mapping ``cloud:<role>`` → the latest cloud with `points`,
 # `colors`, `frame`, `t`, `n`. The node is the loadable patch's own

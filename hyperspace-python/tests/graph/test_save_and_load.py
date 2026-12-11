@@ -95,10 +95,17 @@ def test_a_hands_entry_is_written_as_read_and_takes_no_blend():
     assert spec.to_json() == {"frame": "wired", "nodes": []}        # no hands node: none
     spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "hands", "instance": 2}]})
     assert spec.to_json() == {"frame": "wired", "nodes": [{"kind": "hands", "instance": 2}]}
+    # the tracker a node names is written as read; none named, none written
+    named = {"frame": "wired", "nodes": [{"kind": "hands", "instance": 2, "device": "leap 2"}]}
+    spec = G.read_graph(named)
+    assert spec.to_json() == named and spec.wiring().device_of("hands.2") == "leap 2"
+    assert spec.wiring().device_of("hands.1") is None
+    with pytest.raises(G.GraphError, match="a hands device's role"):
+        G.read_graph({"frame": "wired", "nodes": [{"kind": "hands", "device": ""}]})
     # the blend is the composite's that lays the hands' scene, never the hands entry's
     with pytest.raises(G.GraphError) as err:
         G.read_graph({"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}]})
-    assert str(err.value) == "hands node: no key 'laid' (it takes instance, draw)"
+    assert str(err.value) == "hands node: no key 'laid' (it takes instance, draw, device)"
     with pytest.raises(G.GraphError, match="wired frame"):
         G.read_graph({})
     with pytest.raises(G.GraphError) as err:

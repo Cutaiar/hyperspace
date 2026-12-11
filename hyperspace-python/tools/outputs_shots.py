@@ -39,7 +39,7 @@ from fake_hands import hand  # tests/fake_hands.py
 from hyperspace import ghost as G
 from hyperspace import outputs as O
 from hyperspace.fx import FxState
-from hyperspace.ghost import _font
+from hyperspace.ghost import OneTracker, _font
 from hyperspace.graph import read_graph
 from hyperspace.hands import skeleton
 from hyperspace.render import Renderer
@@ -81,7 +81,7 @@ def renderer(ctx, effects=("warp",), guide=0, **values) -> Renderer:
     r.wiring = wiring_of(fx)  # its run as a load lands it
     r.ghost_of("hands.1").state.on = True
     GUIDES[r] = G.GuideState(show=guide)
-    r.hands_source = hands(guide=bool(guide))
+    r.hands_devices = OneTracker(hands(guide=bool(guide)))
     return r
 
 
@@ -252,9 +252,10 @@ def style(ctx, name: str = "CAGE") -> Path:
     for st in io.state:
         st.follow.y = 0.65
     r = renderer(ctx, effects=("warp", "kaleido"), guide=1)
-    sk = r.hands_source.skeleton
-    r.hands_source = NS(skeleton=sk, cfg={"mode": "desktop"}, axes=io.axes, state=io.state,
-                        gates=io.gates, layout=io.layout, frame=io.frame)
+    sk = r.hands_tracker().skeleton
+    r.hands_devices = OneTracker(NS(skeleton=sk, cfg={"mode": "desktop"}, axes=io.axes,
+                                    state=io.state, gates=io.gates, layout=io.layout,
+                                    frame=io.frame))
     r.hands_router = router
     GUIDES[r].tethers = True
     r.ghost_of("hands.1").state.style = G.STYLES.index(name)
