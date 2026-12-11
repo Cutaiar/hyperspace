@@ -1,7 +1,8 @@
 """The hands are plain nodes: the tool lifts an older file's hands layer to a
 scene of its own, its depth-aware laying to a plain one, the hands node's
 opacity to the composites that lay its hands over a picture, and the guide's
-params to the guide's own (`tools/migration/handsnodes.py`); the app reads
+params to the guide's own and an entry's `draw` to the node's param
+(`tools/migration/handsnodes.py`); the app reads
 only today's form."""
 
 from __future__ import annotations
@@ -119,6 +120,29 @@ def test_the_guides_params_are_its_own():
     assert doc["values"]["hands.1.guide.show"] == 2
     assert doc["values"]["hands.1.guide.tethers"] is True
     assert not {"hands.1.guide", "hands.1.tethers"} & set(doc["values"])
+
+
+def test_a_hands_entrys_draw_is_its_nodes_param_and_said(tmp_path):
+    """An entry drawn as lines gives the node's `hands.<n>.draw` 1; one drawn
+    solid writes nothing (the param's default); either way the entry loses
+    its `draw` and a note names the param. The lifted file loads with it."""
+    doc = old(("hands.1", "scene.geometry"), ("hands.2", "scene.geometry"),
+              ("scene", "output.all.image"),
+              nodes=[{"kind": "hands", "instance": 2, "draw": "lines"},
+                     {"kind": "hands", "instance": 3, "draw": "solid"}])
+    got, notes = lifted(doc)
+    assert got["values"] == {"hands.2.draw": 1}
+    assert not [e for e in got["graph"]["nodes"] if "draw" in e]
+    assert [e for e in got["graph"]["nodes"] if e["kind"] == "hands"] == [
+        {"kind": "hands"}, {"kind": "hands", "instance": 2}, {"kind": "hands", "instance": 3}]
+    for n, how in ((2, "lines"), (3, "solid")):
+        assert any(x.startswith(f"hands {n} drawn {how}: hands.{n}.draw") for x in notes), notes
+    app = headless.make_app(tmp_path)
+    path = tmp_path / LOADABLE / "lines.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(got))
+    assert app.lib.load(LOADABLE, "lines") == []
+    assert app.reg["hands.2.draw"].value == 1 and app.reg["hands.3.draw"].value == 0
 
 
 def test_a_lifted_file_loads_and_the_old_one_is_refused_in_words(tmp_path):

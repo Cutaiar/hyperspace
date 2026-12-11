@@ -1,5 +1,5 @@
 {"schema": "hyperspace.panel-reach-ratchet/1", "modules": {
- "hands.panel": {"reaches": 63, "undo": 0},
+ "hands.panel": {"reaches": 61, "undo": 0},
  "ui": {"reaches": 517, "undo": 0},
  "ui_analyzers": {"reaches": 26, "undo": 2},
  "ui_browse": {"reaches": 33, "undo": 0},
@@ -11,7 +11,7 @@
  "ui_feel": {"reaches": 36, "undo": 0},
  "ui_fields": {"reaches": 78, "undo": 0},
  "ui_fx": {"reaches": 57, "undo": 0},
- "ui_graph": {"reaches": 1235, "undo": 5},
+ "ui_graph": {"reaches": 1232, "undo": 5},
  "ui_instances": {"reaches": 7, "undo": 0},
  "ui_interface": {"reaches": 36, "undo": 0},
  "ui_kinect": {"reaches": 37, "undo": 0},
