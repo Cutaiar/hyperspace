@@ -120,5 +120,39 @@ def decklike():
         actions=(ui.Action("/", "disclose fully"),))
 
 
+def longnames():
+    return ui.Tip(
+        eyebrow="trigger · cable",
+        route=ui.Route("the step sequencer", "shape of things"),
+        lines=("the step sequencer beat → shape of things form",),
+        facts=(ui.Fact("reading", "not live", "warn"),))
+
+
+def crowded():
+    rows = tuple(f"out → shape.1.p{i}" for i in range(10)) + ("+ 2 more",)
+    return ui.Tip(
+        eyebrow="bundle · 12 cables",
+        route=ui.Route("key", "shape", ui.CAUTION),
+        lines=rows,
+        facts=(ui.Fact("reading", "dormant", "warn"),))
+
+
+def errorcard():
+    return ui.Tip(
+        eyebrow="compile error",
+        title="acid",
+        lines=("pass 2: 'bright' is not a param of acid — the closest is 'brightness'",))
+
+
+def longsummary():
+    return ui.Tip(
+        eyebrow="input · value",
+        title="shape.1.fractalization.iterations",
+        summary=("A longer piece of prose that has to wrap within the card's own measure "
+                 "and keep wrapping cleanly at whatever the window hugged, never mid-word "
+                 "spilling over the edge."),
+        facts=(ui.Fact("reading", "0.87", "live"),))
+
+
 if __name__ == "__main__":
-    shoot([pin_tip(), cable(), dormant(), bundle(), group(), decklike()], sys.argv[1] if len(sys.argv) > 1 else "/tmp/tips.png")
+    shoot([pin_tip(), cable(), dormant(), bundle(), group(), decklike()] if "--stress" not in sys.argv else [longnames(), crowded(), errorcard(), longsummary()], sys.argv[1] if len(sys.argv) > 1 else "/tmp/tips.png")
