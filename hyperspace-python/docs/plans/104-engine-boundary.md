@@ -1,8 +1,8 @@
 # Plan 104: the engine boundary, a remote control receiver, and the control window out of the render process
 
-**Status: a plan. The owner has answered four of its questions (§0.1); the rest are
-open.** Every recommendation not marked as the owner's is mine, and the owner
-decides. No application code changes. This branch adds one tool,
+**Status: a plan, decided.** The owner has answered every question but one: what the
+DAW plugin's window shows (§3.12). The decisions are rows in DECISIONS.md, under
+"The control API". Every recommendation not marked as the owner's is mine. No application code changes. This branch adds one tool,
 `tools/panel_reach.py`, its generated output under
 [`assets/104-engine-boundary/`](assets/104-engine-boundary/), and this document.
 
@@ -65,20 +65,24 @@ plan proposes replacing that row (§7.1).
 | Networked machines (§3.7, §3.8) | **Deferred.** Build primitives that would work across a network, but assume one machine. No LAN, no second Mac, no live pictures to another machine yet | Phase 2 is loopback only. The phone, the second Mac and encoded pictures move to "Later" (§4) |
 | The transport (§3.8) | **Not sold on HTTP or WebSocket.** Open to any option that is fast, low-latency and reliable, with a well-developed ecosystem that is easy to integrate. Then: **"ZeroMQ sounds good"**; browsers are not a priority, but explicitly not supporting them is a concern | §3.8 compares the transports and leans to ZeroMQ, which the spike (P0.5) confirms or overturns. Browsers reach the engine through a bridge process that speaks HTTP and WebSocket to the browser and ZeroMQ to the engine (§3.8, "Browsers"), proven by a small page in Phase 2 (P2.5) |
 
-### 0.2 What the owner must still decide
+### 0.2 What the owner decided on the rest
 
-The rest of §8. The decisions that gate Phase 1 are these:
-
-| # | Decision | My recommendation |
+| # | Decision | The owner's answer |
 |---|---|---|
-| E1 | Replace DECISIONS line 33 ("One Python process…") with "the control window is a client of the engine's control API" | Yes, worded as in §7.1 |
-| E2 | Does `graphview` belong to the engine (the edit layer) or to the panel? | The engine. `loadable` already imports it (§2.4) |
-| E3 | Where does a client's command land? | The scene-setter slot, drained through a `ClientsDevice` in `DeviceRegistry.poll`, capped per frame; last writer wins (the owner's) (§3.2) |
-| E4 | Who owns undo? | The engine. A command carries its own step, and `undo.push` leaves the panel (§3.4) |
-| E5 | Are the panel's modals engine questions? | Yes (§3.5) |
-| E6 | What is the first transport? | ZeroMQ, which the owner favours, unless the spike (P0.5) shows a reason not to; behind a protocol that names no transport; a browser bridge beside it; one machine (the owner's) (§3.8) |
-| E7 | Threads | Follows E6: with ZeroMQ, none of the engine's own; with WebSocket or gRPC, one I/O thread (§3.8) |
-| E8 | Phase 1's wall | A ratchet (counts may only fall), not a wall that must hold on day one (§4) |
+| E1 | DECISIONS "One Python process…" | **Replaced** by "the control window is a client of the engine's control API" (§7.1) |
+| E2 | `graphview` | **The engine's edit layer**, and `ui_graph`'s decision logic moves into it |
+| E3 | Where a command lands | **The scene-setter slot**, through a `ClientsDevice` polled last; the last writer wins (§3.2) |
+| E4, E5 | Undo and questions | **In the engine**: a command carries its undo step; the panel's modals become engine questions (§3.4, §3.5) |
+| — | The saved layout | **As recommended**: the patch file keeps a self-contained section of node positions as the starting layout; a load gives every panel the file's, a save writes the saving panel's (§3.3) |
+| — | Undo with several clients | **As recommended**: shared stacks, each step labelled with its client (§3.4) |
+| — | Who answers a question | **As recommended**: the asker by default, any `panel`-role client may answer, and a client may ask to be refused rather than asked (§3.5) |
+| — | Navigation and page | **UI state, each panel's own**: every panel (the Python window, the plugin, a browser) keeps its own navigation and its own key bindings for it; none of it is engine state or shared between panels (§3.6) |
+| E6, E7 | Transport and threads | **ZeroMQ, checked against gRPC by the spike** (P0.5); a browser bridge beside it (§3.8) |
+| — | A windowless engine | **Yes, a goal**: a lightweight daemon that is Hyperspace on the system, and an easy CLI against it: stand the engine up, record headlessly or feed Syphon, then go away (§3.9) |
+| E8 | Phase 1's wall | **A ratchet** first (§4) |
+| — | Names | **`surface`** for the client API, **`hyperspace.control/1`** for the protocol |
+| — | Plan 91's other sessions | **They change nothing.** This boundary subsumes all the network-addressable boundary work planned before it (plan 91's brief, plan 90's "control surface") |
+| — | The plugin's window | **Open**: the owner rejects drawing the panel's pixels into the plugin window, and asked what the alternative is. §3.12 answers |
 
 ---
 
@@ -391,8 +395,9 @@ format and breaks the "one write path" rule silently.
 
 **My recommendation: B.**
 
-**Owner decides:** the package's name, and whether descriptions ship with the
-snapshot or apart.
+The package is `surface` and the protocol `hyperspace.control/1` (the owner's).
+Whether descriptions ship inside the snapshot or are fetched apart is settled when
+P1.4 measures the snapshot's size.
 
 ### 3.2 Where commands land in the frame
 
@@ -574,13 +579,28 @@ asks for that.
 
 ### 3.6 Selection and page state
 
-These stay in the client, except that the selection is published (§3.3). `ui.page`
-stays a param for now, because a binding's `set` writes it (`ui.PAGE_KEYS`). Out of
-process it becomes a client-scoped value the engine forwards to the panel client as
-an event [I].
+**The owner's decision:** navigation is UI state. Each panel keeps its own page,
+view, focus and history, and its own key bindings to move between them: the Python
+control window, the plugin's window and a browser page each bind their own keys.
+None of it is engine state, and none of it is shared between panels. Only the
+selection is published (§3.3), because node mode and Telephone read it.
 
-**Owner decides:** whether a desk button may still turn the panel's page once the
-panel is a separate process.
+What that changes [R]:
+
+- Today the panel declares its navigation as registry params (`ui.Panel._register_panel_params`:
+  `ui.panel`, `ui.cheatsheet`, `ui.desk`, `ui.pad_diagram`, `ui.pad_view`, `ui.page`,
+  `ui.tab.0`–`ui.tab.9`, `ui.tab.prev`, `ui.tab.next`), so the engine's key rows can
+  reach them. The default bindings do: `bindings.default.json` routes keys to
+  `ui.panel`, `ui.cheatsheet` and every `ui.tab.*`.
+- Under this decision those params leave the engine's registry and become the panel's
+  own key bindings. The engine's `router.keys` no longer sees them.
+- **A row on `ui.*` in a saved `bindings.json` is a file format** (REVIEW.md: "a key
+  in … `bindings.json` is part of a file format"). The move needs the three things
+  REVIEW.md asks for: a mapping that reads an old file's `ui.*` rows into the panel's
+  bindings, a backup before the first rewrite, and a test that opens an old file end
+  to end. `ui.PAGE_KEYS` stays append-only for the same reason.
+- A desk button that turns a page is then a panel binding. With two panels, each
+  panel decides whether it listens. That is P1.13.
 
 ### 3.7 Pictures across the boundary
 
@@ -719,10 +739,10 @@ ZeroMQ has drafts for carrying it over WebSocket itself (ZWS) and JavaScript por
 it [W]. I would not rely on them: a bridge we own is smaller than a dependency that
 is not widely used.
 
-**The transport spike (P0.5).** Build the same three messages (a `batch` with its
-`reply`, an `event` stream, a 60 Hz `feed` of 200 ids) on ZeroMQ, on WebSocket
-(`wsproto` and `websockets`), and on gRPC, against a stub engine that runs a
-60 Hz frame. Measure, on the owner's Mac:
+**The transport spike (P0.5): ZeroMQ against gRPC** (the owner's). Build the same
+three messages (a `batch` with its `reply`, an `event` stream, a 60 Hz `feed` of 200
+ids) on ZeroMQ and on gRPC, against a stub engine that runs a 60 Hz frame. WebSocket
+is not raced: browsers come in through the bridge either way. Measure, on the owner's Mac:
 
 - the round trip of a batch on loopback, p50 and p99;
 - the frame thread's cost per frame with 0, 1, 2 and 4 clients attached;
@@ -791,8 +811,40 @@ token and a role whatever the transport.
 
 **My recommendation:** two processes for Phase 3, the engine as the parent.
 
-**Owner decides:** whether a windowless engine (no panel, no output window, render
-only to Syphon/NDI/recording) is a goal or only a consequence.
+**A windowless engine is a goal (the owner's).** A lightweight daemon runs on the
+system and *is* Hyperspace; everything else issues commands against it. An easy CLI
+stands the engine up, records something headlessly or feeds a Syphon feed, and goes
+away:
+
+```text
+hyperspace engine start [--no-window]     # the daemon, one per user
+hyperspace load kinetic/kinetic-tunnel    # a loadable patch, by its library name
+hyperspace record --preset hd --for 30s   # output 1 to a file (media/record.py)
+hyperspace publish syphon on              # output 1 as a Syphon server
+hyperspace set kaleido.1.zoom 40%         # any command the API takes
+hyperspace engine stop
+hyperspace panel                          # the control window, a client
+```
+
+[I: the verbs are an illustration; the CLI is a client of `surface` like any other.]
+
+- **One daemon per user**: a lock file and the endpoint in the per-user directory
+  (plan 90 §3.7's singleton, R7's token file). A second `engine start` finds the
+  first and says so.
+- **The CLI is a client**, not a second way into the engine: each verb is a
+  `hello`, a batch, a reply, then it exits. A verb that waits (a recording of 30 s)
+  follows the event feed until its event arrives.
+- **What exists already** [R]: the picture depends on no display (DECISIONS line 862:
+  a hidden root window holds the render context, the frame goes to an `Offscreen`),
+  so the engine can render with no window shown. `media.record` records output 1, and
+  `media.publish.SyphonOut` publishes it.
+- **What does not** [I]: on macOS a GLFW window, even hidden, needs a session with a
+  window server, so a daemon started over SSH with nobody logged in gets no GL
+  context. A context with no window at all (CGL on macOS) is the proper fix, and it
+  is later work. A logged-in user's daemon works with the hidden root window.
+- **The panel becomes optional.** `hyperspace panel` attaches a control window, and
+  closing it leaves the daemon running. That is Phase 3's supervision (P3.4), seen
+  from the other side.
 
 ### 3.10 Hot reload and protocol versioning
 
@@ -852,6 +904,51 @@ were the owner's words behind plan 91: "the UI out of the hot path".
 - a unit test that the drain stops at its cap;
 - a test that an idle client costs no snapshot.
 
+### 3.12 What the DAW plugin's window shows
+
+**The question** (the owner's). A VST3 or AU plugin is handed a native view inside
+the host's window to draw in (an `NSView` on macOS) [W]. Plan 95 proposed drawing
+today's panel offscreen and sending its pixels into that view, with the mouse and keys
+sent back. The owner rejects that as the architecture, and asked what the
+alternative is. Specifically: would the Python UI run inside FL Studio or Ableton?
+
+**No.** Plan 95 already ruled that out [R]:
+
+- GLFW cannot adopt a view the host owns.
+- Every plugin instance would share one Python interpreter inside the host.
+- A crash in Python would take the DAW down with it.
+
+The plugin is always a small native program (JUCE, C++) in the host's process. The
+question is what it draws.
+
+**The options:**
+
+| Option | What the plugin's window is | For | Against |
+|---|---|---|---|
+| **A. Pixels** (plan 95) | today's panel, drawn offscreen by the engine and shown as an image; input sent back and replayed into imgui | the whole panel at once, no new UI | the owner rejects it; latency on every click; resizing, focus, text entry and the host's own keys all go through a picture; the panel's cost stays on the render frame |
+| **B. A native control surface** (JUCE components) | a compact, purpose-built UI drawn by the plugin itself: the patch name, the slots and their labels, a few performance knobs, the status, "Open the panel" | native look, feel and keys inside every DAW; uses only `surface` (snapshot, events, fast feeds, batches) over ZeroMQ (`cppzmq`); tiny; no picture transport | a second UI to write and keep in step; it is not the whole panel |
+| **C. A web view** (JUCE's `WebBrowserComponent`) [W] | a web page served by the browser bridge (§3.8) inside the plugin's view | the same page serves the plugin, a browser and later a phone: one UI, three places; quick to iterate | a web UI to build; a browser engine inside every plugin instance; the bridge must be running |
+| **D. A window beside the plugin** | the plugin's view holds a small strip (status, slots) and a button; the full control window is the panel process, brought forward and kept above the DAW | the whole real panel, no second copy; the panel process already exists after Phase 3 | a separate window, not inside the DAW's; window ordering across two apps needs care |
+| *E. Embedding the panel's window* | the panel process's window placed inside the host's view | the real panel inside the DAW | macOS does not let one process put its view inside another's [W, as I recall; the spike would confirm]; ruled out |
+
+**My recommendation: B together with D.** The plugin's own view is a native control
+surface over `surface`, holding what a person needs while the DAW has focus: the
+patch, the slots, the knobs the session uses, and the status. The plugin binds its
+own keys (§3.6). A button brings the full Python panel forward as its own window for
+deep editing.
+
+- This needs no picture transport.
+- It puts nothing Python-shaped into the DAW.
+- It reuses the panel process Phase 3 builds anyway.
+
+C is the alternative if the owner would rather build one web UI for the plugin, the
+browser and a phone.
+
+**Cost.** B is M once `surface` and the ZeroMQ transport exist (P2.4 plus a JUCE
+UI). D is S after Phase 3.
+
+**Open for the owner:** B with D (my recommendation), C, or a mix (B now, C later).
+
 ---
 
 ## 4. The phases
@@ -864,16 +961,16 @@ Each phase ships on its own and leaves main green. Sizes are for one agent with 
 | Item | Size | Notes |
 |---|---|---|
 | P0.1 This plan and `tools/panel_reach.py` | done here | |
-| P0.2 The owner answers §8, and the DECISIONS row of §7.1 lands | S | gates P1 |
+| P0.2 The owner answers §8, and the DECISIONS rows of §7.1 land | done | the rows are in DECISIONS.md under "The control API" |
 | P0.3 **Picture-transport spike** on the owner's Mac (§3.7): Syphon with an atlas against raw IOSurface, inset at 60 Hz, 40 thumbnails at 15 Hz, `panel:graph` reversed; render-side cost | M | runs in parallel with all of Phase 1; gates Phase 3's sizing |
 | P0.4 *(dropped: the owner rules last writer wins, so today's tie needs no test)* | — | |
-| P0.5 **Transport spike** (§3.8): a batch and its reply, an event stream and a 60 Hz feed of 200 ids on ZeroMQ, WebSocket and gRPC, against a stub engine at 60 Hz; loopback round trip p50/p99, frame-thread cost with 0, 1, 2 and 4 clients, a stalled client's effect, and the effort of a Python and a C++ client | M | runs in parallel with P1.1–P1.4, which need no transport; gates P1.5 and P2.1 |
+| P0.5 **Transport spike** (§3.8): a batch and its reply, an event stream and a 60 Hz feed of 200 ids on ZeroMQ and gRPC, against a stub engine at 60 Hz; loopback round trip p50/p99, frame-thread cost with 0, 1, 2 and 4 clients, a stalled client's effect, and the effort of a Python and a C++ client | M | runs in parallel with P1.1–P1.4, which need no transport; gates P1.5 and P2.1 |
 
 **Unblocks:** Phase 1.
 
-**Done when:** the decisions are written down as DECISIONS rows, both spikes'
-numbers are in `docs/plans/assets/104-engine-boundary/`, and the owner has picked a
-transport.
+**Done when:** both spikes' numbers are in `docs/plans/assets/104-engine-boundary/`
+and the owner has confirmed ZeroMQ, or chosen gRPC, from them. The decisions are
+already DECISIONS rows.
 
 ### Phase 1: the API in process, Telephone's slice on it, the panel behind a ratchet
 
@@ -890,6 +987,7 @@ transport.
 | P1.9 Page migrations, one PR per page, each lowering the baseline: the 14 near-clean modules first, then the widgets in `ui.Panel` (`_slider`, `_combo`, `_check`, `_mod_dot`, `_learn_frame`), then `ui_loadable`, `ui_routing`, `ui_desk`, `ui_pad`, `ui_surface` (gestures), and GRAPH last | L (many S) | can run as several parallel sessions, one per page |
 | P1.10 The selection published as a command; node mode reads the holder's selection, not the panel's | S | removes §2.4's dependency |
 | P1.11 GRAPH's layout made panel-local (§3.3): node drags leave the command path; the engine suggests a new node's position; a save writes the saving panel's layout | S–M | the owner's |
+| P1.13 Navigation leaves the engine (§3.6): the `ui.*` params become the panel's own key bindings; an old `bindings.json`'s `ui.*` rows read into them, with a backup before the first rewrite and an end-to-end test of an old file | M | the owner's; a file-format change |
 | P1.12 **Two clients at once** (§3.3): every stale id refused in words, questions answered once, a gap in events heals by a snapshot; a test that runs two panel mirrors and a Telephone stub against one engine with interleaved random commands for many frames, and asserts no exception and that each mirror matches the engine's snapshot at the end | M | the owner's "never crash"; the second *window* comes in Phase 3 |
 
 Two corrections to the expected shape:
@@ -936,7 +1034,8 @@ the test rig driving commands without a window (`headless.make_app` plus `surfac
 | P2.3 The in-process panel's API calls routed through the same encoder in a test mode, so the encoded API is exercised by the full panel suite | S | catches what JSON cannot carry before Phase 3 |
 | P2.4 The VST plugin attaches: R1, R2, R6 (patch blob in and out), R8 | M | |
 | P2.5 **The browser bridge** (§3.8, "Browsers"): a separate process; HTTP for `hello`, snapshot and batch; WebSocket for events and feeds, latest-wins per browser; one page that reads the snapshot, follows events and sends a `set`; a CI test that drives it from a WebSocket client | S–M | keeps browsers possible without making them a priority |
-| P2.6 *Fallback for the plugin window:* plan 95's offscreen panel plus shared memory plus injected input, if Phase 3 is far off | M | optional |
+| P2.6 The plugin's window (§3.12): a native JUCE control surface over `surface` (B), once the owner picks the option | M | open: B with D, or C |
+| P2.7a **The daemon and the CLI** (§3.9): `hyperspace engine start/stop` with one daemon per user (lock file, endpoint and token in the per-user directory); `load`, `record`, `publish syphon`, `set`; the engine with no window shown | M | the owner's; needs P2.1 |
 | P2.7 Pictures on one Mac, the spike's winner, for outside clients first (a thumbnail feed) | M | after P0.3 |
 
 **Unblocks:** Telephone and the plugin on the same engine at once, on one machine.
@@ -1042,31 +1141,15 @@ no transport (§3.8) and pictures are asked for by name (§3.7). What it would t
 
 ### 7.1 DECISIONS
 
-To replace line 33 ("One Python process: …"), if the owner agrees (E1):
+Landed with this plan, all the owner's (2026-12-11):
 
-> **The control window is a client of the engine's control API** (plan 104): the
-> engine (registry, router, render, devices, audio, library) is one process that
-> keeps rendering with no panel attached; the panel, Telephone, the DAW plugin and
-> any other controller reach it only through the API, whose commands land in the
-> scene-setter slot as one undo step each. The panel runs in the engine's process
-> until Phase 3, then in its own. The retired web app never runs; it is only the
-> oracle the golden traces were recorded from.
-
-Rows from the owner's answers so far (§0.1), worded for DECISIONS:
-
-> **A client's write and a desk's in the same frame: the last writer wins** (plan
-> 104): the client slot runs after every device in the scene-setter slot; no rule
-> beyond that, by the owner's choice.
-
-> **Several panels on one engine are supported, and never crash or break each
-> other** (plan 104). Each has its own deck pointer, selection, page and GRAPH
-> layout; node positions are not shared between panels. Polish is not required.
-
-> **Control is on one machine for now** (plan 104): no LAN, no second Mac, no
-> pictures to another machine. The protocol names no transport, so networked
-> control can follow without a new one.
-
-Rows for E2–E8 as the owner answers them.
+- **Platform**, the first row is rewritten: "The control window is a client of the
+  engine's control API…".
+- **A new section, "The control API (plan 104)"**, holds the rest. It covers
+  `graphview` as the engine's edit layer, the landing slot and last writer wins,
+  undo and questions in the engine, several panels, the layout section, navigation
+  as panel state, one machine and the transport, the browser bridge, the daemon and
+  its CLI, the ratchet, and this boundary subsuming the earlier ones.
 
 ### 7.2 DEBT, expected
 
@@ -1081,35 +1164,8 @@ Rows for E2–E8 as the owner answers them.
 
 ## 8. Open questions for the owner
 
-**Answered** (§0.1): the tie in one frame (last writer wins); several panels (yes,
-gracefully, layout not shared); networked machines (deferred, one machine for now);
-the transport (ZeroMQ favoured, confirmed by the spike; browsers through a bridge, not
-ruled out).
+Every question in earlier drafts is answered (§0.1, §0.2). One is left:
 
-**Still open:**
-
-1. **The DECISIONS row (E1).** Does §7.1's wording say what you want? It retires "one
-   Python process". The three rows drawn from your answers are in §7.1 as well.
-2. **`graphview` (E2).** May it be named the engine's edit layer, and may `ui_graph`'s
-   decision logic move into it?
-3. **The saved layout (§3.3).** With node positions local to each panel, a save
-   writes the layout of the panel that saved, and a load gives every panel the
-   file's. Is that right?
-4. **Undo (§3.4).** Shared stacks labelled by client (my recommendation), or "undo
-   only mine" from the start? With two panels, ⌘Z on either steps the same stack.
-5. **Questions (§3.5).** May any panel answer a question Telephone caused, or only
-   the asker?
-6. **A desk turning the panel's page (§3.6).** Does `ui.page` stay something a
-   binding can set once the panel is a separate process? With two panels, which
-   one does it turn?
-7. **The transport (E6).** ZeroMQ is the lean, and you favour it. Should the spike
-   (P0.5) still race it against WebSocket and gRPC, or only check ZeroMQ against its
-   measures (round trip, frame cost, a stalled client, Python and C++ effort)?
-8. **A windowless engine (§3.9).** Is an engine with no window at all a goal, for
-   example a render box feeding Syphon or NDI only?
-9. **Plan 95's pixel route (P2.6).** Should the plugin window wait for Phase 3, or
-   take the offscreen-panel route in Phase 2?
-10. **The client API's name** (`surface` is my placeholder) and the protocol's name
-    (`hyperspace.control/1`).
-11. **Plan 91's two other sessions** ("Hyperspace architecture exploration", "Scope a
-    Hyperspace VST plugin"). Do their findings change E3 or E6?
+1. **The plugin's window (§3.12).** A native control surface plus the full panel as
+   its own window (B with D, my recommendation), a web view shared with browsers and
+   a phone (C), or B now and C later?
