@@ -128,3 +128,89 @@ def test_a_pairs_overlap_is_a_question_too(rig):
     assert q.kind == "pair" and q.default == learning.CANCEL and q.words
     got = _answer(rig, rig.panel, q.id, learning.CANCEL)
     assert got.ok and rig.learn.pair_ask is None and landed == []
+
+
+def _pair(r):
+    r.table.add(Binding("hat:N", "shape.1.speed", "step", 1.0))
+    new = Binding("pair:hat.N/hat.S", "shape.1.speed", "step", 1.0)
+    r.learn.pair_ask = learning.PairAsk(r.table, new, lambda: r.table.add(new),
+                                        replaced=r.table.routes_replaced_n)
+    _frame(r)
+    (q,) = _open(r)
+    return q
+
+
+def test_take_over_lands_the_pair_and_takes_the_poles_row(rig):
+    q = _pair(rig)
+    got = _answer(rig, rig.panel, q.id, learning.TAKE_OVER)
+    assert got.ok and got.results[0]["said"]
+    sources = {b.source for b in rig.table.bindings if b.target == "shape.1.speed"}
+    assert "pair:hat.N/hat.S" in sources and "hat:N" not in sources
+
+
+def test_keep_both_lands_the_pair_beside_the_poles_row(rig):
+    q = _pair(rig)
+    assert _answer(rig, rig.panel, q.id, learning.KEEP_BOTH).ok
+    sources = {b.source for b in rig.table.bindings if b.target == "shape.1.speed"}
+    assert {"pair:hat.N/hat.S", "hat:N"} <= sources
+
+
+def test_an_answer_to_a_question_whose_cause_went_is_refused_as_withdrawn(rig):
+    _held(rig)
+    _frame(rig)
+    (q,) = _open(rig)
+    rig.learn.resolve_pending(False)              # the panel's modal, before the next look
+    late = _answer(rig, rig.panel, q.id, "replace")
+    assert not late.ok and late.refusal.code == "no-question"
+    assert late.refusal.words == f"{q.id} was withdrawn: what it asked about changed"
+    assert rig.table.owner("shape.1.bright").source == "hand:3"
+
+
+def test_an_answer_is_a_batch_of_its_own(rig):
+    _held(rig)
+    _frame(rig)
+    (q,) = _open(rig)
+    got = []
+    rig.cd.send(rig.panel, Batch(rig.panel.id, (Command("answer", q.id, {"choice": "keep"}),
+                                                 Command("answer", q.id, {"choice": "replace"}))),
+                got.append)
+    _frame(rig)
+    assert not got[0].ok and got[0].refusal.code == "bad-command" and rig.learn.pending is not None
+
+
+def test_a_replace_answered_on_the_other_deck_is_a_step_on_that_decks_stack(tmp_path):
+    from hyperspace import lfo
+    from hyperspace.deck import Deck, MetaController
+    r = boot(tmp_path / "home")
+    two = Deck.beside(r.deck, lfos=lfo.LFOs(seed=1))
+    meta = MetaController(r.deck, two, mix=r.mix)
+    try:
+        undo.install(r.undo)
+        api = surface.Surface(meta=meta)
+        cd = ClientsDevice(api)
+        panel = api.hello("panel", role=surface.PANEL)
+        panel.pointer.deck = two
+        two.table.set_routes([])
+        two.learn.arm("shape.1.bright")
+        two.learn.learn_source("hand:3")
+        two.learn.arm("shape.1.bright")
+        two.learn.learn_source("hand:7")
+        for _ in range(SETTLE):                     # the learns' own steps settle first
+            r.t += DT
+            cd.poll(DT, r.t)
+            r.undo.tick(r.t)
+            two.undo.tick(r.t)
+        one_steps = len(r.undo.stack)
+        (q,) = list(api.asked.open.values())
+        got = []
+        cd.send(panel, Batch(panel.id, (Command("answer", q.id, {"choice": "replace"}),)), got.append)
+        for _ in range(SETTLE):
+            r.t += DT
+            cd.poll(DT, r.t)
+            r.undo.tick(r.t)
+            two.undo.tick(r.t)
+        assert got[0].ok and two.table.owner("shape.1.bright").source == "hand:7"
+        assert len(r.undo.stack) == one_steps
+        assert [s.label for s in two.undo.stack][-1] == "panel: replace shape.1.bright"
+    finally:
+        undo.install(None)

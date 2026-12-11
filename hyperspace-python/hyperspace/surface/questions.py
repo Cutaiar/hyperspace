@@ -9,7 +9,7 @@ second is refused, saying the answer given. A question whose cause went (it
 was answered on the panel's own modal, or a load replaced what it asked about)
 closes with no choice.
 
-The questions held today are the Learn's (`learn.Learn`):
+The questions held are the Learn's (`learn.Learn`):
 
 - **Replace / Keep** (``replace``): a learned row asks for a param a
   performer holds (`Learn.pending`); *replace* swaps the performer for it,
@@ -78,6 +78,14 @@ def pair_question(qid: str, deck: Any, ask: Any) -> Question:
                     learning.CANCEL, learning.TAKE_OVER, ask)
 
 
+def standing(q: Question) -> bool:
+    """Does what `q` asked about still wait on its deck's Learn?"""
+    lrn = getattr(q.deck, "learn", None)
+    if lrn is None or q.cause is None:
+        return False
+    return (lrn.pending if q.kind == "replace" else lrn.pair_ask) is q.cause
+
+
 @dataclass
 class Asked:
     """The questions open, by id, and those answered lately (so a second
@@ -121,18 +129,19 @@ class Asked:
         surface.watched.say({"kind": "answered", "id": q.id, "choice": choice, "by": by})
 
     def settle(self, surface: Any, q: Question, choice: str, by: str, label: str) -> str:
-        """Answer `q` with `choice` as client `by`: the Learn's own settling,
-        one undo step where the table changes. Returns the words said."""
+        """Answer `q`, still standing, with `choice` as client `by`: the
+        Learn's own settling, one undo step on the question's deck where the
+        table changes (none pushed while a held control keeps a step open
+        there: the change lands in it). Returns the words said."""
         lrn = q.deck.learn
-        said = ""
-        if q.kind == "replace" and lrn.pending is q.cause:
-            new = q.cause[0]
-            if choice == REPLACE:
+        cause = q.cause
+        self.close(surface, q, choice, by)
+        if q.kind == "replace":
+            new = cause[0]
+            stack = getattr(q.deck, "undo", None) or undo.watching(q.deck.reg)
+            if choice == REPLACE and not (stack is not None and stack.keeping):
                 undo.push_on(q.deck.reg, f"{label} {new.target}")
             lrn.resolve_pending(choice == REPLACE)
-            said = f"{choice}: {new.target}"
-        elif q.kind == "pair" and lrn.pair_ask is q.cause:
-            lrn.pair_ask = None
-            said = learning.settle_pair(q.cause, choice, q.deck.reg)
-        self.close(surface, q, choice, by)
-        return said
+            return f"{choice}: {new.target}"
+        lrn.pair_ask = None
+        return learning.settle_pair(cause, choice, q.deck.reg)

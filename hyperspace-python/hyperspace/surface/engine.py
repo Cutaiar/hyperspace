@@ -41,7 +41,7 @@ from ..pointer import Pointer
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import ALONE, GRAPH_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
 from .glide import Glide, Hold
-from .questions import Asked
+from .questions import Asked, standing
 from .read import Watch, decks_of, describe, snapshot, subscribe, values
 from .refusal import (
     ANSWERED,
@@ -472,11 +472,16 @@ class Surface:
 
     def _answer(self, c: Client, cmd: Command) -> Landing | Refusal:
         q = self.asked.open.get(cmd.id)
+        if q is not None and not standing(q):         # what it asked about went since
+            self.asked.close(self, q, None, None)
+            q = None
         if q is None:
             done = self.asked.closed.get(cmd.id)
-            if done is not None:
-                return Refusal(ANSWERED, f"already answered: {done.answer or 'gone'}"
+            if done is not None and done.answer is not None:
+                return Refusal(ANSWERED, f"already answered: {done.answer}"
                                          + (f", by {done.by}" if done.by else ""))
+            if done is not None:
+                return Refusal(NO_QUESTION, f"{cmd.id} was withdrawn: what it asked about changed")
             return Refusal(NO_QUESTION, f"no question {cmd.id} is open")
         choice = cmd.args["choice"]
         if choice not in q.choices:

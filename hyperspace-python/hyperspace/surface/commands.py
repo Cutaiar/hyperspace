@@ -34,7 +34,7 @@ The verbs and their arguments (`VERBS`):
   writes nothing and is no undo step: what node mode and a language client's
   ``selected`` read, and what other clients see of it.
 - ``answer``: question `id` (`questions.Question`) answered with ``choice``,
-  one of its choices. The first answer wins.
+  one of its choices. The first answer wins. A batch of its own.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it. The edit layer's verbs
@@ -77,7 +77,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 }
 # the verbs that may name no id, and those that are a batch of their own
 NO_ID = ("undo", "redo", "select")
-ALONE = ("undo", "redo")
+ALONE = ("undo", "redo", "answer")
 GRAPH_VERBS = ("wire", "unwire", "drop")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
