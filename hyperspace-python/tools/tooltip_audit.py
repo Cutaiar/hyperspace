@@ -252,6 +252,9 @@ class SurfaceScanner(ast.NodeVisitor):
                       or (isinstance(func, ast.Name) and func.id == "tooltip"))
         if is_tooltip and node.args:
             self.add(node.args[0], "hover-call", node.args[0], callee=self.resolver.segment(func))
+        if (isinstance(func, ast.Attribute) and func.attr == "_tip"
+                and len(node.args) >= 2):
+            self.add(node.args[1], "hover-call", node.args[1], callee=self.resolver.segment(func))
         for keyword in node.keywords:
             if keyword.arg == "tip":
                 subject = ""
@@ -351,7 +354,8 @@ def report(doc: dict[str, Any]) -> str:
     by_system = Counter(r["subsystem"] for r in surfaces)
     exact = defaultdict(list)
     for r in static:
-        exact[re.sub(r"\s+", " ", r["text"].strip())].append(r)
+        if VARIANT_BREAK not in r["text"]:
+            exact[re.sub(r"\s+", " ", r["text"].strip())].append(r)
     duplicates = sorted((v for v in exact.values() if len(v) > 1), key=len, reverse=True)
     unused = [p for p in producers if not p["used"]]
 
