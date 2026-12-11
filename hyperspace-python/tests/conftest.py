@@ -316,7 +316,7 @@ def _renderers_draw_todays_frame(request, monkeypatch):
     (`graph.EMPTY`, black) until a loadable patch's graph lands. The tests' bare
     renderers draw a scene to look at, so here — the tests' word, never the
     app's — a new one is handed the factory look (`frame_runs.run()`: the
-    shape in the scene, the hands' layer over it, no effect). A test marked
+    shape in the scene, the hands' own scene and guide over it, no effect). A test marked
     `empty_frame` gets the app's own."""
     if request.node.get_closest_marker("empty_frame") is not None:
         return

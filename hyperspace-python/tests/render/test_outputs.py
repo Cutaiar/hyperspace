@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from support.ghost import hand_mask, tracker
+from support.ghost import tracker
 from support.outputs import (
     H,
     W,
@@ -27,6 +27,7 @@ from wiredframe import Shows, Thru
 from hyperspace import outputs as O
 from hyperspace.outputs import Switches, fit, preview_size
 from hyperspace.view import shape_of
+from render._17 import hand_mask
 from render._18 import (
     DH,
     DW,
@@ -364,8 +365,8 @@ def test_the_frame_through_a_texture_is_the_same_bytes(ctx):
 def test_the_presenter_shows_what_a_target_view_shows(ctx, effects):
     """The presenter follows the `Handoff`'s five steps with its own
     programs: for every switch state, at the frame's size and letterboxed
-    into another shape, with hands.1.alpha, the guide's layer and
-    master × own dim, its picture is the target view's, byte for byte."""
+    into another shape, with the hands and their guide laid at an over alpha
+    below 1 and master × own dim, its picture is the target view's, byte for byte."""
     S = O.Switches
     r = rig(ctx, effects=effects, alpha=0.7, dim=0.8, guide=1)
     pairs = [(sw, (W, H)) for sw in EIGHT]

@@ -10,8 +10,18 @@ from support.ui_shell import _click, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import devices as D
+from hyperspace import (
+    framewords,
+    graphview,
+    learn,
+    loadable,
+    ui_graph,
+    ui_loadable,
+    ui_menu,
+    ui_routing,
+    undo,
+)
 from hyperspace import graph as G
-from hyperspace import framewords, graphview, learn, loadable, ui_graph, ui_loadable, ui_menu, ui_routing, undo
 from hyperspace.library import Marks
 from hyperspace.outputs import Switches
 from hyperspace.routing import Binding

@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import json
 
-import pytest
 import frame_runs
+import pytest
 from support.graph_edit import free_rig
 from support.graph_wires import _edit_rig
 from support.loadable import put

@@ -1,10 +1,11 @@
-"""The hands drawn in the scene or as a layer, the mirror and the flips.
+"""The hands drawn in the scene or in a scene of their own, the mirror and the flips.
 
 Offscreen renders from synthetic hands; no window, screen or tracker.
 With hands 1 wired into the scene (`hands.1 → scene.geometry`) the hands are solid geometry inside the scene,
 drawn before the see-through shape, so the shape's depth puts a hand in
-front of or behind it; as a layer they have their own colour and depth,
-and a depth-aware composite hides the layer where the shape is nearer.
+front of or behind it; in a scene of their own laid over the picture they
+have their own colour and depth, and a depth-aware composite hides them
+where the shape is nearer.
 """
 
 from __future__ import annotations
@@ -39,8 +40,8 @@ def _interior(pic, ground) -> np.ndarray:
 def test_hands_in_the_scene_are_solid_and_depth_tested(ctx):
     """In front of the shape a hand hides it: inside the hand the frame is
     the hands-alone frame exactly. Behind it, the shape's strokes and fills
-    are laid over the hand. The hands are solid (`hands.1.alpha` not
-    applied), an effect bends them with the shape and the history keeps
+    are laid over the hand. The hands are solid (the over alpha of the
+    composites laying their own scene and guide not applied), an effect bends them with the shape and the history keeps
     them."""
     w = IN_SCENE
     ground = np.zeros((H, W, 4), int)
@@ -58,11 +59,11 @@ def test_hands_in_the_scene_are_solid_and_depth_tested(ctx):
             front_alone, front_inner = alone, inner
         else:
             assert (~same).sum() > 0.3 * inner.sum()
-    # solid: the hands alone in the scene are not at hands.1.alpha 0.3, the
-    # palm is as bright as the layer's own opaque picture
-    layer_alone = _draw(ctx, _rig(ctx, None, FRONT, shape=False, alpha=1.0),
-                        views(ctx, S()))[0]
-    assert abs(layer_alone[front_inner][..., :3].mean()
+    # solid: the hands alone in the scene are not at over alpha 0.3, the
+    # palm is as bright as their own scene laid opaque
+    own_alone = _draw(ctx, _rig(ctx, None, FRONT, shape=False, alpha=1.0),
+                      views(ctx, S()))[0]
+    assert abs(own_alone[front_inner][..., :3].mean()
                - front_alone[front_inner][..., :3].mean()) < 6
 
     # the scene holds the hands: the echoes hold them, an effect bends them
@@ -80,8 +81,8 @@ def test_hands_in_the_scene_are_solid_and_depth_tested(ctx):
 
 
 @pytest.mark.slow
-def test_a_depth_aware_layer_goes_behind_a_nearer_shape(ctx):
-    """Hands 1 laid `depth`: the hands' layer is laid on over, except
+def test_a_depth_laid_hands_scene_goes_behind_a_nearer_shape(ctx):
+    """Hands 1's own scene laid `depth`: it is laid on over, except
     where the shape's visible surface is nearer: in front of the shape it is
     plain over, byte for byte; behind it, the hidden texels show the picture
     under them exactly. The depth resolves out of a 4x MSAA scene."""
@@ -115,9 +116,9 @@ def test_a_depth_aware_layer_goes_behind_a_nearer_shape(ctx):
 def test_the_presenter_shows_the_same_hands_as_the_target(ctx):
     """A second output in another context (`Presenter`) under each wiring
     shows its target view's picture byte for byte: the scene with the hands
-    in it, the glass's layer, the hands added, the guide layer and the dim. A
+    in it, the glass's hands scene, the hands added, the guide and the dim. A
     second hands node on the glass matches too, and a glass without the
-    scene still gets the hands layer."""
+    scene still gets the hands."""
     for wiring in (IN_SCENE, {"hands_too": True}, {"laid": "add"}):
         r = _rig(ctx, wiring, alpha=0.7, dim=0.8, guide=1)
         pairs = [(S(dim=0.5), (W, H)), (S(picture=False), (W, H)),
@@ -129,7 +130,7 @@ def test_the_presenter_shows_the_same_hands_as_the_target(ctx):
 
     # a second hands node (its own state) laid on the glass
     r = rig(ctx, effects=(), guide=1, dim=0.8)
-    r.ghost_states["hands.2"] = G.GhostState(on=True, alpha=0.25)
+    r.ghost_states["hands.2"] = G.GhostState(on=True)
     r.wiring = frame_runs.run(scene_hands=(1,), more_hands=(2,))
     pairs = [(S(dim=0.5), (640, 400)), (S(picture=False), (640, 400)),
              (Thru(picture=False), (640, 300))]
@@ -139,8 +140,8 @@ def test_the_presenter_shows_the_same_hands_as_the_target(ctx):
         assert np.array_equal(want, shown), (sw, size)
     assert any(p[1][..., :3].max() > 50 for p in got[1:])     # the glass is lit
 
-    # the hands in the scene on one output and a clean layer on another: the
-    # glass (scene off) shows the hands' layer as the default graph's does
+    # the hands in the scene on one output and in their own scene on another:
+    # the glass (scene off) shows the hands as the default graph's does
     ra, rb = _rig(ctx, IN_SCENE), _rig(ctx)
     a = _draw(ctx, ra, views(ctx, *wire_switches(ra, S(), S(picture=False))))
     b = _draw(ctx, rb, views(ctx, *wire_switches(rb, S(), S(picture=False))))
@@ -191,8 +192,9 @@ def test_the_mirror_and_an_output_flip_each_flip_the_hands_once(ctx):
 @pytest.mark.slow
 def test_the_guide_never_rides_the_scene(ctx):
     """With the hands in the scene and the guide on, the guide and its
-    labels are the guide layer, laid on at the output: the scene texture is the
-    same with the guide on or off; the output differs by the guide layer alone."""
+    labels are the guide's own picture, laid on at the output: the scene
+    texture is the same with the guide on or off; the output differs by the
+    guide alone."""
     pics, scenes = [], []
     for guide in (0, 1):
         r = _rig(ctx, IN_SCENE, guide=guide)

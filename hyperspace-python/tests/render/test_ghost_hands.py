@@ -1,8 +1,8 @@
 """The ghost hands: drawn in the shape's camera, in every style, with the
-guide in a layer of its own.
+guide a picture of its own.
 
 The hands' calibration is fitted to the environment's reference eye, so hands drawn in
-the scene scale with the shape and a hands layer keeps its size; every style
+the scene scale with the shape and hands in a scene of their own keep their size; every style
 draws from the same tracked poses under any material; the guide and tethers
 stay plain and unbent; with ghost off or no hand visible nothing is drawn.
 Offscreen renders from synthetic hands; no window, screen or tracker.
@@ -19,14 +19,13 @@ import numpy as np
 import pytest
 from fake_hands import hand
 from support.ghost import H, W, both, tracker
-from support.hands_node import BEHIND, IN_SCENE, _rig
+from support.hands_node import IN_SCENE, _rig
 from support.outputs import rig, run, views, wviews
 from support.params import make
 from wiredframe import Shows, Thru
 
-from hyperspace import framewords
+from hyperspace import framewords, ghost
 from hyperspace import geometry as geo
-from hyperspace import ghost
 from hyperspace import ghost as G
 from hyperspace import outputs as O
 from hyperspace.fx import FxState
@@ -198,7 +197,8 @@ def test_the_hands_calibration_is_the_meta_reference_eye():
     """No GL: the box is fitted into the world against the environment's
     reference eye whatever the loadable patch's; through a zoomed eye the hands'
     picture scales about the centre as the shape's does (the scene's
-    camera), and the reference eye's picture — a layer's — does not move."""
+    camera), and the reference eye's picture — a scene's with no camera wired —
+    does not move."""
     m, box = ghost.basis("desktop"), ghost.box_of(None)
     # no argument takes an eye: nobody can pass the loadable patch's back in
     assert list(inspect.signature(ghost.calibration).parameters) == ["box", "m", "units"]
@@ -536,11 +536,11 @@ def test_every_material_draws_the_same_bones_differently(ctx):
 @pytest.mark.slow
 @pytest.mark.parametrize("style", range(1, 9))
 def test_every_style_behaves_as_the_hands_in_every_state(ctx, style):
-    """A style is drawn into the same hands' layer, so the
+    """A style is drawn into the same hands' scene, so the
     eight states hold for it as for HANDS — 3 = 4 and 7 = 8, six pictures,
     the style alone on the ground in 5, bent by the effects in 2 and 6 —
-    and with the guide on and a through pipeline the guide is its own layer
-    layer, unbent: the same pixels over and through."""
+    and with the guide on and a through pipeline the guide is its own
+    picture, unbent: the same pixels over and through."""
     fx = ("warp.1", "kaleido.1")
     r = rig(ctx, effects=fx, guide=1)
     r.ghost_of("hands.1").state.style = style

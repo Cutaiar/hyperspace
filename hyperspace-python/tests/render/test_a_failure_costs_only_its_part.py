@@ -20,11 +20,9 @@ from support.outputs import (
     scene_view,
     views,
     with_echoes,
-    wviews,
 )
 from support.params import make
 from support.thumbnails import SIZE, S, _px, _views, _wire
-from wiredframe import Thru
 
 from hyperspace import ghost as G
 from hyperspace import outputs as O

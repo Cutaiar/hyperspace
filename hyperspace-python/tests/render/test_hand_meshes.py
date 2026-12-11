@@ -141,9 +141,8 @@ def test_the_mesh_styles_draw(ctx):
     picture from the capsules'."""
     from types import SimpleNamespace as NS
 
-    from render._17 import drawn_solid
-
     from hyperspace.render import Renderer
+    from render._17 import drawn_solid
 
     skel = {"left": skeleton(hand("left", "open", (-90.0, 210.0, 0.0))),
             "right": skeleton(hand("right", "fist", (90.0, 200.0, 10.0)))}

@@ -12,7 +12,7 @@ import frame_runs
 import numpy as np
 import pytest
 from support.faces_view import faces_view
-from support.ghost import hand_mask, tracker
+from support.ghost import tracker
 from support.graph_faces import _faces, _fbo, _px
 from support.outputs import (
     ECHOES,
@@ -32,6 +32,7 @@ from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, ShapeState, shape_of
+from render._17 import hand_mask
 
 moderngl = pytest.importorskip("moderngl")
 

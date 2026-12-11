@@ -36,7 +36,8 @@ def _rig(ctx, frame=None, z0=None, *, effects=(), shape=True, **kw):
                 sec = frame_runs.over(sec, ("scene", "composite.1.under"),
                                       (frame_runs.HANDS_SCENE, "composite.1.over"),
                                       nodes=[{"kind": "composite"}])
-            r.wiring = G.read_graph(sec).wiring()
+            r.frame = sec
+            r.wiring = frame_runs.wiring_of(G.read_graph(sec))
     if z0 is not None and r.hands_source is not None:
         r.hands_source.units = hc.Units(mm=200.0, origin=(0.0, 205.0, z0), tilt=0.0)
     r._no_shape = not shape

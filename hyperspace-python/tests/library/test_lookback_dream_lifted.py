@@ -7,8 +7,8 @@ import pytest
 
 from hyperspace import graph as G
 from tools.migration import graphmigrate as M
-from tools.migration import oldsection as O
 from tools.migration import handsnodes, outputports, slotids
+from tools.migration import oldsection as O
 
 
 def _pairs(section):

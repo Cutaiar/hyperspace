@@ -228,7 +228,9 @@ def run(ctx, r, vs, frames=4, t0=2.0, spin=0.05):
     if r in GUIDES:
         s.nodes["hands.1.guide"] = GUIDES[r]
     if LAID.get(r, 1.0) != 1.0:
-        for comp in (frame_runs.HANDS_OVER, frame_runs.GUIDE_OVER):
+        held = {f"composite.{e.get('instance', 1)}" for e in (r.frame.get("nodes") or ())
+                if e.get("kind") == "composite"}
+        for comp in {frame_runs.HANDS_OVER, frame_runs.GUIDE_OVER} & held:
             s.nodes[comp] = CompositeState(over_alpha=LAID[r])
     shape = shape_of(s)
     for k in range(frames):
