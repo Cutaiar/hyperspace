@@ -1100,8 +1100,8 @@ def _gate_combo(router: Router, b: Binding, gates: list[tuple[str, str]], width:
                 b.when = addrs[i]
         imgui.end_combo()
     if imgui.is_item_hovered():
-        ui.tooltip("A pinch switch that must be held for this route to act — "
-                          "the same hand movement can then mean two things")
+        ui.tooltip("A switch (a pinch, a pad button) that must be held for this route to act — "
+                          "the same movement can then mean two things")
 
 
 def _live(panel, router: Router, b: Binding) -> float | None:
@@ -1534,8 +1534,8 @@ def _loadable_line(panel, pr, table) -> None:
     imgui.same_line()
     imgui.text(cur or ("—" if pr is not None else "no patch library"))
     if imgui.is_item_hovered():
-        ui.tooltip("The loaded patch: its routes, its desk and its macros are "
-                          "this section. A learn or an edit here changes it — the dot — "
+        ui.tooltip("The loaded patch: its desk and its macros are this section, "
+                          "its routes are on the canvas. A learn or an edit here changes it — the dot — "
                           "and writes nothing until save" if cur else "no patch loaded")
     edited = pr is not None and cur is not None and ui_loadable.dirty(panel, LOADABLE)
     rects = ui_loadable._state(panel)["rects"]

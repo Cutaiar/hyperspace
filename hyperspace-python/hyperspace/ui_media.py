@@ -471,7 +471,7 @@ def _row(panel, st: dict, it: Item) -> None:
         dl.add_rect_filled(a, b, ui.u32(ui.LINE), ui.ROUND)
     if imgui.is_item_hovered():
         ui.tooltip(f"{it.sid}\n{it.status or READY}" + hint(it.status)
-                          + ("" if picked else "\nclick to pick, then click a bin cell"))
+                          + ("" if picked else "\nclick: it goes in the cell"))
     th = ROW_H - 8
     box = (imgui.ImVec2(a.x + 2, a.y + 1), imgui.ImVec2(a.x + 2 + THUMB_W, a.y + 1 + th))
     _thumb(panel, st, it, dl, *box)

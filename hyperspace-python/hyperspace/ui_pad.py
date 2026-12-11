@@ -400,13 +400,13 @@ def label(panel, c: gamepad.Control, b: Binding | None) -> str:
                 + (f"\n{NODE_AWAY_TIP}" if _state(panel)["filled"][id(b)] else ""))
     if b is not None and b in layout_of(_model(panel)).rows:
         return f"{c.glyph} · {b.target} · {said}\n{c.name}\nthis pad's own control: Learn leaves it alone"
-    learn = "right-click a param → Learn pad, then press it here"
+    learn = "right-click a param → Learn → Learn Player n → this pad, then press it here"
     model = gamepad.shown_model(getattr(panel, "pad", None))
     other = gamepad.paired_with(c.source, model)
     if other is not None:             # one degree of freedom with its partner
         word = gamepad.models.glyph(model, gamepad.models.glyph_name(other),
                                      gamepad.glyph(other) or other)
-        learn += f"\none axis with {word}: right-click a param → Learn pair"
+        learn += f"\none axis with {word}: right-click a param → Learn → Learn pair"
     if b is not None and _stick_quiet(panel, c.source):
         return (f"{c.glyph} · {said}\n{c.name}\nits row on {b.target} is heard only while "
                 "the totem reads this pad")
@@ -779,8 +779,8 @@ def totem_word(reg) -> tuple[str, str] | None:
     from . import totem
     tip = ("The Joy-Con as a 4D totem (an experiment) — click to switch it "
            f"{'off' if state.on else 'on'}. Its gyro turns three planes, one per axis "
-           "(x → YZ, y → XZ, z → XY); X / Y / B throw x / y / z into W (XW, YW, ZW); "
-           "A (or ↓; a Joy-Con's − or +) resets the shape to the world's axes from where the pad is; a "
+           "(x → YZ, y → XZ, z → XY); the west / north / east buttons throw x / y / z into W (XW, YW, ZW); "
+           "the south button (or ↓; a Joy-Con's − or +) resets the shape to the world's axes from where the pad is; a "
            "DualSense's tilt moves the shape, a Joy-Con's moves nothing.")
     if not state.on:
         return "totem off", tip
@@ -824,7 +824,7 @@ def poi_word(reg, pad=None) -> tuple[str, str] | None:
            f"switch it {'off' if state.on else 'on'}. The shape is the weight on the "
            "string: swing the pad and it flies round. Length · weight · springiness; "
            "its dials are in the Poi window (\"dials\" beside this) while it is on. "
-           "A (or ↓) resets.")
+           "✕ (or ↓) resets.")
     if not state.on:
         return "poi off", tip
     word = f"poi {poi.readout(state)}"

@@ -2139,8 +2139,8 @@ def _declare_channel(r: Registry, c: str, ch) -> None:
            group=g, tip="At the clip's end: loop, play back (pingpong), or hold the "
                         "last frame (once).")
     r.toggle(f"{pre}.audio", f"{c.upper()} audio", *_attr(ch, "play_audio"), group=g,
-             tip="Play the video's own sound, read at the playhead. Forward "
-                 "play only, with an occasional click; other rates stutter.")
+             tip="Play the video's own sound, read at the playhead. Other rates, "
+                 "reverse and a scrub sound like tape; 0 is silent.")
     r.continuous(f"{pre}.gain", f"{c.upper()} gain", *_attr(ch, "gain"),
                  taper=tapers.T_MEDIA_GAIN, fmt=tapers.fmt_level, group=g,
                  tip="The channel's sound level, off to +6 dB; unity at the notch.")
@@ -2385,7 +2385,7 @@ _KEY_TIPS = {
     "measure": "What counts as bright in {name}: peak, the largest of red, green and blue "
                "(a saturated colour stays); luma, the eye's brightness (a deep blue goes "
                "with the black).",
-    "feather": "Blurs {name}'s clear edge by this many pixels. Two passes more while "
+    "feather": "Blurs {name}'s clear edge by this many pixels. Three passes more while "
                "above 0.",
     "keep": "Keep colour: a dim glow in {name} stays as bright over what is under it "
             "(only the alpha comes from the brightness). Off, colour goes with alpha and "
@@ -2497,7 +2497,7 @@ def _pattern_params(r: Registry, name: str, st: PatternState) -> None:
     g = PATTERN_GROUP
     r.enum(f"{name}.mode", "Pattern", *_attr(st, "mode"), PATTERNS, group=g,
            tip="Face pattern — edit hyperspace/shaders/patterns.glsl while the app runs; "
-               "it hot-reloads on save. Every pattern reads the same eight inputs: "
+               "it hot-reloads on save. Every pattern but flat reads the same eight inputs: "
                + ", ".join(i.name for i in patterns.INPUTS) + ".")
     r.continuous(f"{name}.mix", "Pattern mix", *_attr(st, "mix"),
                  lo=0.0, hi=1.0, fmt=lambda v: f"mix {v:.2f}", group=g)
@@ -2669,7 +2669,7 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
                      lambda: chain().gain, lambda v: setattr(chain(), "gain", v),
                      taper=tapers.T_DRIVE, fmt=tapers.fmt_gain, group=g, modulatable=False,
                      alias=alias, widget="knob",
-                     tip="Gain on every band's fader of this analyzer, after the transfer stage.")
+                     tip="Gain on the routes scaled by this analyzer's drive, after the transfer stage.")
         r.continuous(f"{pre}.dyn", f"{label} dynamics",
                      lambda: chain().dyn, lambda v: setattr(chain(), "dyn", v),
                      taper=tapers.T_DYN, fmt=tapers.fmt_gain, group=g, modulatable=False,
@@ -2872,7 +2872,9 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
     r.trigger("edit.undo", "Undo", lambda: undo.undo(), group="ui", modulatable=False,
               tip="Take back the last gesture or the last load, learn or delete on the "
                   "deck the panel is on; with the mouse on a meta controller setting, or in the output, "
-                  "audio, analyzer, hands or players section, the last meta controller change (Cmd+Z or Ctrl+Z). "
+                  "audio or hands section, the last meta controller change; over an analyzer's "
+                  "controls, that analyzer's last change; over the players board, the last "
+                  "player's move (Cmd+Z or Ctrl+Z). "
                   "After you come to a deck or a meta section it takes nothing back until "
                   "you change something there; after that it goes all the way down.")
     r.trigger("edit.redo", "Redo", lambda: undo.redo(), group="ui", modulatable=False,

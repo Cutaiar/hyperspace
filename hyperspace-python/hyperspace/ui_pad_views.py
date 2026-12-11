@@ -245,7 +245,7 @@ def _tip(c: Ctx, source: str) -> str:
         return f"{name} · {words} · {row.describe()}"
     if words:
         return f"{name} · {words} — the app's own, no row in the table"
-    return f"{name} · free — right-click a param → Learn pad, then use it here"
+    return f"{name} · free — right-click a param → Learn → Learn Player n → this pad, then use it here"
 
 
 def tip_at(c: Ctx, x: float, y: float) -> str | None:
