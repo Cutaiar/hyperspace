@@ -61,7 +61,10 @@ class ClientsDevice:
             if last is not None:
                 _, was, told = self.waiting[last]
                 if (was.gesture, was.phase, was.dry) == (batch.gesture, "perform", batch.dry):
-                    self.waiting[last] = (by, batch, answer)
+                    # it takes the place of the older and lands where it arrived: after
+                    # what another client sent in between
+                    del self.waiting[last]
+                    self.waiting.append((by, batch, answer))
                     if told is not None:
                         self.__dict__.setdefault("superseded", []).append((by, told))
                     return None
