@@ -31,6 +31,7 @@ def test_a_config_that_will_not_parse_is_the_defaults_with_the_error_said(tmp_pa
     ('[gamepad]\nusb = false\n[hands]\nenabled = true\n', "[gamepad], [hands]"),
     ("[[bridge]]\nenabled = true\n", "[bridge]"),
     ('[library]\npath = ""\ngit = true\n', "[library] git"),
+    ("[[output.screens]]\nhands = false\n", "[[output.screens]] hands"),
 ])
 def test_an_older_form_is_refused_whole_and_left_as_it_is(tmp_path, capsys, text, what):
     p = tmp_path / "config.toml"
@@ -128,13 +129,12 @@ def test_the_screens_list_is_checked_entry_by_entry(tmp_path, capsys):
     p.write_text('[output]\nmonitor = 0\nfullscreen = false\nbg = 0.4\n'
                  '[[output.screens]]\nname = "glass"\nmonitor = 1\nfullscreen = true\n'
                  '[[output.screens]]\nname = "projector"\nmonitor = 2\npicture = true\n'
-                 'hands = false\nthrough = true\ndim = 0.6\n')
+                 'through = true\ndim = 0.6\n')
     cfg = config.load(p)
     oc = cfg["output"]
     glass, proj = config.screens(cfg)
     assert glass == {**config.SCREEN, "name": "glass", "monitor": 1, "fullscreen": True}
-    assert proj == {**config.SCREEN, "name": "projector", "monitor": 2, "hands": False,
-                    "dim": 0.6}
+    assert proj == {**config.SCREEN, "name": "projector", "monitor": 2, "dim": 0.6}
     # output 1's entry is what the first window's readers see
     assert (oc["monitor"], oc["fullscreen"], oc["bg"]) == (1, True, 0.4)
     assert cfg["notes"] == [config.THROUGH_IS_WIRING.format(n=2),
@@ -146,7 +146,7 @@ def test_the_screens_list_is_checked_entry_by_entry(tmp_path, capsys):
     cfg = config.load(p)
     assert "notes" not in cfg and len(config.screens(cfg)) == 2
     # every key checked: a wrong kind is the default, with a note, never a dead launch
-    p.write_text('[[output.screens]]\nmonitor = [1]\nfullscreen = "yes"\nhands = 1\n'
+    p.write_text('[[output.screens]]\nmonitor = [1]\nfullscreen = "yes"\npicture = 1\n'
                  'dim = "x"\nmonitr = 2\nname = 7\n')
     cfg = config.load(p)
     (one,) = config.screens(cfg)

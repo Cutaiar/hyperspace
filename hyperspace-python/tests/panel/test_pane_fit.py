@@ -888,7 +888,7 @@ def test_a_folded_hands_over_groups_pane_holds_the_hands_controls_inside_it(tmp_
         assert ui_graph.add_starter(r.panel, "hands", ("scene", "output.all.image"),
                                     (0.0, 0.0)) is None
         (group,) = r.lib.loaded_patch.groups
-        assert group["name"] == "hands over" and not group.get("open")
+        assert group["name"] == "hands overlay" and not group.get("open")
         r.panel.select_graph_node("render:composite.2")     # a member: its folded group
         d.run(d.wait(4))
         st = _st(r)

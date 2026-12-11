@@ -176,7 +176,8 @@ def test_edits_change_the_live_table_and_write_no_patch_file(tmp_path, monkeypat
         reg["output.2.picture"].set(False)
         assert not lib.is_dirty(LOADABLE) and gs.spec.to_json() == graph_before
         drawn, _ = _output_page(rig, monkeypatch)
-        assert drawn.count("picture") == 4 and drawn.count("hands through the effects") == 4
+        # each window's one tick is its picture mute: the hands are the patch's nodes
+        assert drawn.count("picture") == 4 and not [s for s in drawn if s.startswith("hands")]
         assert reg["output.2.picture"].value is False
         assert not lib.is_dirty(LOADABLE) and gs.spec.to_json() == graph_before
 

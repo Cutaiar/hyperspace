@@ -2871,11 +2871,9 @@ class Panel:
 
     def _output_blocks(self) -> None:
         """One block per render output the config lists, a
-        view of the wires: its number and name, its two mutes
-        ("picture", "hands": the window's, never the loadable patch) and "hands
-        through the effects" (the loadable patch's wiring, `graphview.set_through`),
-        its own dim and flips (with two or more outputs), why a tick can do
-        nothing, and "shows:" — its picture port's source in words
+        view of the wires: its number and name, its mute ("picture": the
+        window's, never the loadable patch), its own dim and flips (with two or
+        more outputs), its present's error, and "shows:" — its picture port's source in words
         (`shows_line`) as a combo of the graph's pictures that sets it
         (`graphview.set_picture`), in the warning colour when it is black —
         with "open on GRAPH" beside it. Above them, All outputs' block: the

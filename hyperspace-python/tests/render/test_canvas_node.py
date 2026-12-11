@@ -129,12 +129,13 @@ def test_a_delay_behind_a_canvas_only_delay_is_the_canvas_s_too(ctx):
     assert not {"delay.1", "delay.1(write)", "delay.2(write)"} & g.pulled(_asked(False))
 
 
-def test_the_canvas_leaves_a_window_s_hands_mute_standing(ctx):
-    """A hands composite heading output 1's picture and wired into the canvas
-    as well is still that window's to mute: the canvas shows the window's end."""
+def test_the_canvas_shows_the_hands_composite_a_window_shows(ctx):
+    """A composite laying the hands over output 1's picture and wired into the
+    canvas as well is one node: the canvas shows the window's end, hands and all."""
     g = G.build_graph(_views(ctx)[:1], _wire(
         ("shape.1", "scene.geometry"), ("scene", "composite.1.under"),
         ("hands.1.layer", "composite.1.over"), ("composite.1", "output.1.image"),
         ("composite.1", "canvas.image"), nodes=({"kind": "composite"},)))
-    assert g.nodes["composite.1"].mute_hands == (0,)
-    assert g.canvas_end is g.nodes["output.1"].inputs["image"]
+    end = g.nodes["output.1"].inputs["image"]
+    assert g.canvas_end is end and end.inputs["image"] is g.nodes["composite.1"]
+    assert g.nodes["composite.1"].inputs["over"] is g.nodes["hands.1.layer"]

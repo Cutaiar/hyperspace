@@ -20,15 +20,17 @@ from hyperspace import loadable
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "presets"
 
 FULL_NODES = [
-    {"kind": "scene"}, {"kind": "shape"}, {"kind": "composite"}, {"kind": "pattern"},
+    {"kind": "scene"}, {"kind": "shape"}, {"kind": "composite"},
+    {"kind": "composite", "instance": 2}, {"kind": "composite", "instance": 3}, {"kind": "pattern"},
     {"kind": "layer", "instance": 2}, {"kind": "guide"},
     {"kind": "effect", "file": "acid", "slots": 2}, {"kind": "cut"}]
 FULL_WIRES = [
     ("shape.1", "scene.geometry"), ("hands.1", "scene.geometry"), ("scene", "composite.1.over"),
     ("channel.a", "composite.1.under"), ("composite.1", "cut.1.image"),
-    ("cut.1", "acid.1.slot.1.image"), ("acid.1.slot.1", "output.all.image"),
+    ("cut.1", "acid.1.slot.1.image"), ("acid.1.slot.1", "composite.2.under"),
     ("scene", "acid.1.slot.2.image"), ("acid.1.slot.2", "output.2.image"),
-    ("hands.1.layer", "output.all.hands"), ("hands.1.layer", "output.all.guide"),
+    ("hands.1.layer", "composite.2.over"), ("composite.2", "composite.3.under"),
+    ("hands.1.guide", "composite.3.over"), ("composite.3", "output.all.image"),
     ("pattern.1", "shape.1.faces"), ("scene.cover", "cut.1.mask"),
     ("hands.1", "hands.1.layer.hands"), ("hands.1", "hands.1.guide.hands")]
 
@@ -46,7 +48,7 @@ def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
     assert spec.to_json()["frame"] == "wired" and next(iter(spec.to_json())) == "frame"
     assert spec.frame_nodes == (G.SceneAt(), G.ShapeAt(), G.PatternAt(),
                                 G.LayerAt(2), G.GuideAt())
-    assert spec.composites() == (G.CompositeAt(),)
+    assert spec.composites() == (G.CompositeAt(), G.CompositeAt(2), G.CompositeAt(3))
     assert spec.slots == (G.SlotAt("acid.1", 1), G.SlotAt("acid.1", 2))
     assert [w.to_json() for w in spec.wires] == [{"from": a, "to": b} for a, b in FULL_WIRES]
     for at, name, js in ((G.SceneAt(), "scene", {"kind": "scene"}),
@@ -85,13 +87,16 @@ def test_each_mask_node_entry_round_trips_and_a_bad_instance_or_key_is_refused(
         G.read_graph(wired(nodes=[{"kind": kind, **stray}]))
 
 
-def test_the_hands_entries_and_laid_are_always_written():
+def test_a_hands_entry_is_written_as_read_and_takes_no_blend():
     spec = G.read_graph({"frame": "wired"})
     assert spec.notes == ()
     assert spec.to_json() == {"frame": "wired", "nodes": []}        # no hands node: none
     spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "hands", "instance": 2}]})
-    assert spec.to_json() == {"frame": "wired",
-                              "nodes": [{"kind": "hands", "instance": 2, "laid": "over"}]}
+    assert spec.to_json() == {"frame": "wired", "nodes": [{"kind": "hands", "instance": 2}]}
+    # the blend is the composite's that lays the layer, never the hands entry's
+    with pytest.raises(G.GraphError) as err:
+        G.read_graph({"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}]})
+    assert str(err.value) == "hands node: no key 'laid' (it takes instance, draw)"
     with pytest.raises(G.GraphError, match="wired frame"):
         G.read_graph({})
     with pytest.raises(G.GraphError) as err:

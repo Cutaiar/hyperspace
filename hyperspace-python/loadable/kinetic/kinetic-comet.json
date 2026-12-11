@@ -252,7 +252,7 @@
  "groups": [
   {
    "id": "group.1",
-   "name": "hands over",
+   "name": "hands overlay",
    "nodes": [
     "render:hands.1",
     "render:hands.1.layer",

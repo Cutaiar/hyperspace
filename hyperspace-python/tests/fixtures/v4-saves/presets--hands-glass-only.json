@@ -149,8 +149,8 @@
  },
  "groups": [
   {"id": "group.1", "name": "trail", "nodes": ["render:fade.1", "render:resize.1", "render:delay.1", "render:trail.1", "render:matte.1", "render:cut.1", "render:cut.2"], "open": false},
-  {"id": "group.2", "name": "hands over", "nodes": ["render:composite.2"], "open": false},
-  {"id": "group.3", "name": "hands over", "nodes": ["render:hands.2", "render:hands.2.layer", "render:composite.3", "render:composite.4"], "open": false}
+  {"id": "group.2", "name": "hands overlay", "nodes": ["render:composite.2"], "open": false},
+  {"id": "group.3", "name": "hands overlay", "nodes": ["render:hands.2", "render:hands.2.layer", "render:composite.3", "render:composite.4"], "open": false}
  ],
  "graph": {"frame": "wired",
  "nodes": [

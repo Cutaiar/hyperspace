@@ -60,7 +60,7 @@ def test_a_loadable_patch_lifts_to_today_with_its_routes_on_the_analyzer_device(
                                {"from": "shape.1", "to": "scene.geometry"},
                                {"from": "scene", "to": "output.all.image"}]}}
     out = loadables.migrate(doc).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
     assert [(r["source"], r.get("scale")) for r in out["routes"]] == [
         ("lane@analyzer:0", "band.analyzer.gain"), ("hand:right.y", None)]
     assert out["modifiers"][0]["in"] == ["lane@analyzer:2", "lfo:0"]
@@ -75,7 +75,7 @@ def test_a_patch_that_reads_the_old_lanes_carries_the_analyzer_it_reads():
            patches.DEVICES: [{"role": "scarlett", "kind": "audio-in", "device": "x",
                               "channels": 0, "rate": 0}]}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/16"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
     assert out["routes"][0]["source"] == "lane@analyzer:0"
     assert out[patches.DEVICES][-1] == analyzerids.ENTRY
     assert fragments.forward(out) == out
@@ -99,7 +99,7 @@ def test_a_bindings_table_points_its_desk_at_the_analyzer_it_controls():
                         {"source": "lane:*", "target": "bridge:0", "op": "sink"}],
            "units": {"depth": "taper"}}
     out, notes = bindings.migrate(copy.deepcopy(doc))
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/15"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/16"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("cc:0:7", "band.ctl.0.post"), ("cc:6:7", "band.ctl.dyn"),
         ("note:0:48", "band.ctl.0.reset"), ("note:0:51", "band.select"),
@@ -126,7 +126,7 @@ def test_an_install_holds_the_analyzers_settings_its_layout_and_its_node(tmp_pat
                         {"f": 5000.0, "q": 1.0, "curve": "rect", "name": "hat"}]}
     band = tmp_path / "patches" / "band"
     band.mkdir(parents=True)
-    (band / "two.json").write_text(json.dumps({"schema": "hyperspace.patch/16",
+    (band / "two.json").write_text(json.dumps({"schema": "hyperspace.patch/17",
                                                "group": "band", "name": "Two",
                                                "layout": layout, "values": {}}))
     doc = {"schema": "hyperspace.install/1", "name": "rig", "startup": None, "bank": [],

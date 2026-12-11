@@ -62,6 +62,6 @@
   "channels": {}
  },
  "groups": [
-  {"id": "group.1", "name": "hands over", "nodes": ["render:hands.1", "render:hands.1.layer", "render:composite.2", "render:hands.1.guide", "render:composite.3"], "open": false}
+  {"id": "group.1", "name": "hands overlay", "nodes": ["render:hands.1", "render:hands.1.layer", "render:composite.2", "render:hands.1.guide", "render:composite.3"], "open": false}
  ]
 }

@@ -18,7 +18,7 @@ from hyperspace.view import SHAPE, ShapeState, SwitchState
 
 RED, GREEN = (255, 0, 0), (0, 255, 0)
 SWITCH = {"kind": "switch"}
-HANDS = {"kind": "hands", "laid": "over"}
+HANDS = {"kind": "hands"}
 HUE = {"hueturn": 2}
 HUE_ON = {"hueturn.2": {"on": True, "mix": 1.0}}
 

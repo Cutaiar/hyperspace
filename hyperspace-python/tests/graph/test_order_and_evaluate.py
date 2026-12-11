@@ -28,7 +28,7 @@ def test_order_puts_dependencies_first_and_ties_in_insertion_order():
     cover = g.add(G.Cover("scene(cover)", scene=scene))
     cut = g.add(G.CutNode("cut.1", image=scene, mask=cover))
     end = g.add(G.Shown("shown(cut.1)", after=(hands,), image=cut))
-    g.add(G.Output("output.1", 0, after=(end,), image=end, hands=hands))
+    g.add(G.Output("output.1", 0, after=(end,), image=end))
     assert _names(g) == ["shape", "scene", "hands.1.layer", "scene(cover)", "cut.1",
                          "shown(cut.1)", "output.1"]
     assert g.timed == ["scene", "hands.1.layer", "scene(cover)", "cut.1", "shown(cut.1)",
@@ -71,17 +71,17 @@ def test_a_bad_port_a_missing_input_or_a_second_node_of_one_name_raises():
 
 
 def test_the_built_run_is_in_wire_order(ctx, tmp_path):
-    """All outputs' end reads the last of a run of effect nodes, one per
-    instance in the run's wire order (`scene → … →
-    output.all.image`), the first reading the scene; each output wired
-    with the hands through has a slot of each (`Slot`, named
-    `warp.1.slot.2`, then `warp.1.slot.3` for the next output …) over its
-    composite; none given, the
-    end reads the scene. With every window
-    through, the run is built (All outputs' picture) but no end shows it."""
+    """All outputs' picture reads the last of a run of effect nodes under
+    the hands laid over it, one per instance in the run's wire order
+    (`scene → … → composite.8.under`), the first reading the scene; each
+    output whose own picture lays the hands before the effects has a slot
+    of each (`Slot`, named `warp.1.slot.2`, then `warp.1.slot.3` for the
+    next output …) over its composite; none given, the end reads the scene
+    under the hands. With every window on its own slots, the run is built
+    (All outputs' picture) but no end shows it."""
     spec_doc = frame_runs.over(frame_runs.section(*RUN),
                                nodes=[{"kind": "effect", "file": "acid", "instance": 2}])
-    assert G.run_back(G.read_graph(spec_doc), "output.all.image") == tuple(
+    assert G.run_back(G.read_graph(spec_doc), f"{frame_runs.HANDS_OVER}.under") == tuple(
         G.picture_of(e) for e in RUN)
     shows = [Shows(through=True), Shows(picture=False, through=True)]
     g = graph(shows, spec_doc, effects=tuple(sorted(RUN)))
@@ -89,27 +89,34 @@ def test_the_built_run_is_in_wire_order(ctx, tmp_path):
     assert g.run == RUN
     # (a wiring that says no run has the empty one)
     assert graph(shows, effects=RUN).run == ()
-    assert "shown(palette.1.slot.1)" not in g.nodes and g.nodes["palette.1.slot.1"].inputs["image"] is \
+    all_end = f"shown({frame_runs.GUIDE_OVER})"
+    assert all_end not in g.nodes and g.nodes["palette.1.slot.1"].inputs["image"] is \
         g.nodes["acid.2.slot.1"]
-    for end, src, k in (("shown(palette.1.slot.2)", "composite.1", 2),
-                        ("shown(palette.1.slot.3)", "composite.2", 3)):
+    assert g.nodes[frame_runs.HANDS_OVER].inputs["under"] is g.nodes["palette.1.slot.1"]
+    for end, src, last, k in (("shown(composite.2)", "composite.1", "composite.2", 2),
+                              ("shown(composite.4)", "composite.3", "composite.4", 3)):
         names = [f"{e}.slot.{k}" for e in RUN]
         chain = _effects(g, end)
         assert _run_of(g, end) == list(RUN)
         assert [e.name for e in chain] == names
         assert all(isinstance(e, G.Effect) and e.KIND == "effect" for e in chain)
         assert chain[0].inputs == {"image": g.nodes[src], "aux": None}
-        assert g.nodes[end].inputs["image"] is chain[-1]
+        assert g.nodes[src].inputs["over"] is g.nodes["hands.1.layer"]
+        assert g.nodes[end].inputs["image"] is g.nodes[last]
+        assert g.nodes[last].inputs["under"] is chain[-1]
+        assert g.nodes[last].inputs["over"] is g.nodes["hands.1.guide"]
         order = [n.name for n in g.order]
         assert [order.index(n) for n in names] == sorted(order.index(n) for n in names)
         assert order.index(names[-1]) < order.index(end)
     assert all(isinstance(g.nodes[f"{e}.slot.{k}"], G.Effect) for e in RUN for k in (2, 3))
     # none given: no effect node
     bare = G.build_graph([OutputDraw(S(), (10, 10))], frame_runs.run())
-    assert bare.nodes["shown(scene)"].inputs["image"] is bare.nodes["scene"]
+    assert bare.nodes[all_end].inputs["image"] is bare.nodes[frame_runs.GUIDE_OVER]
+    assert bare.nodes[frame_runs.HANDS_OVER].inputs["under"] is bare.nodes["scene"]
+    assert not _effects(bare, all_end)
 
     # a run written in the file's own wires runs in wire order however the
-    # effects' @order sorts them: `scene → wobble → acid → output.all.image`
+    # effects' @order sorts them: `scene → wobble → acid`
     doc = patch("t", graph=frame_runs.as_saved(frame_runs.section("wobble.1", "acid.1")),
                 values={"acid.1.on": True, "wobble.1.on": True})
     _, r = _loaded(ctx, tmp_path, doc=doc)
@@ -117,7 +124,7 @@ def test_the_built_run_is_in_wire_order(ctx, tmp_path):
     g = r._graph
     assert list(g.run) == ["wobble.1", "acid.1"]
     end = g.outputs[0].inputs["image"]
-    assert [e.effect for e in G._effects_of(end.inputs["image"])] == ["wobble.1", "acid.1"]
+    assert [e.effect for e in G._run_of(end.inputs["image"])] == ["wobble.1", "acid.1"]
     order = [n.name for n in g.order]
     assert order.index("wobble.1.slot.1") < order.index("acid.1.slot.1")
     assert r.stats["effects"] == ["wobble.1.slot.1", "acid.1.slot.1"]

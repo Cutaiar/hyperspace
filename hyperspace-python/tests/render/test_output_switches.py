@@ -208,10 +208,9 @@ def test_one_output_has_no_dim_of_its_own():
 
     reg = _registry()
     assert register_switches(reg, _slots("")) == [
-        "output.1.picture", "output.1.hands", "output.1.flip_x", "output.1.flip_y",
-        "output.1.cut_through"]
+        "output.1.picture", "output.1.flip_x", "output.1.flip_y", "output.1.cut_through"]
     assert "output.1.dim" not in reg
-    assert [reg[f"output.1.{k}"].label for k in ("picture", "hands")] == ["Picture", "Hands"]
+    assert reg["output.1.picture"].label == "Picture"
     # unless a one-entry list gave it a launch dim: then it has its fader
     one = _slots("glass")
     one[0].switches.dim = 0.5
@@ -382,12 +381,14 @@ def test_the_output_switches_are_environment_settings(rig):
     reg = _registry()
     slots = _slots("glass", "projector", "wall", missing=(2,))
     ids = register_switches(reg, slots)
-    assert ids == ["output.1.picture", "output.1.hands", "output.1.flip_x",
+    assert ids == ["output.1.picture", "output.1.flip_x",
                    "output.1.flip_y", "output.1.cut_through", "output.1.dim",
-                   "output.2.picture", "output.2.hands", "output.2.flip_x",
+                   "output.2.picture", "output.2.flip_x",
                    "output.2.flip_y", "output.2.cut_through", "output.2.dim",
-                   "output.3.picture", "output.3.hands", "output.3.flip_x",
+                   "output.3.picture", "output.3.flip_x",
                    "output.3.flip_y", "output.3.cut_through", "output.3.dim"]
+    # a window has no hands switch: the hands are a patch's own nodes
+    assert not [p.id for p in reg if p.id.startswith("output.") and p.id.endswith(".hands")]
     for pid in ids:
         p = reg[pid]
         assert p.group == "output" and part_of(p) == "shared_meta"
@@ -396,12 +397,13 @@ def test_the_output_switches_are_environment_settings(rig):
     assert not any(pid in reg.snapshot(part="shared_meta") for pid in ids)
     assert reg["output.1.picture"].kind is Kind.TOGGLE and reg["output.1.dim"].kind is Kind.CONTINUOUS
     assert reg["output.1.picture"].label == "Glass picture"
-    assert reg["output.3.hands"].label == "Wall hands"
+    assert reg["output.3.flip_x"].label.startswith("Wall ")
     # they write the Switches the app hands the renderer
     sw = slots[2].switches
     reg["output.3.picture"].set(False)
     reg["output.3.dim"].set(0.25)
-    assert (sw.picture, sw.hands, sw.dim) == (False, True, 0.25)
+    assert (sw.picture, sw.dim) == (False, 0.25)
+    assert not hasattr(sw, "hands")
     reg["output.3.dim"].set(4.0)
     assert sw.dim == 1.0 and reg["output.3.dim"].text() == "100%"
     reg["output.3.dim"].set(0.0)

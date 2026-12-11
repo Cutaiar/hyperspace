@@ -9,8 +9,8 @@ into a throwaway library home and loaded through the real `LoadedPatch` over
 a `Router`, with two synthetic hands (`tests/fake_hands.py`: the left open,
 the right a fist) present through the real `HandsIO`, its `graph` section
 landing onto the rig's renderer, and drawn through `Renderer.draw_outputs`
-on eight outputs at once, the eight `Switches` states (scene × hands ×
-through), for `FRAMES` frames at `DT` on a pinned clock (`t_now = T0 +
+on two outputs at once, the window's picture mute on and off (`STATES`),
+for `FRAMES` frames at `DT` on a pinned clock (`t_now = T0 +
 k·DT`). Output 1 is multisampled like the window; the others are plain
 targets. The LFOs, the analyzer, the envelopes and the sequencer are at
 rest, the dream is off, the ghost hands are on and the render cap is the
@@ -20,10 +20,8 @@ ids the rig's media channels find under `tests/golden/media/`
 
 A golden is the SHA-256 of the full-resolution RGBA frame as GL returns
 it, plus a quarter-size PNG for a person (one file per distinct
-picture). The pipeline each state reached (the old `outputs.route`'s
-table, kept here as data, `ROUTES`: SCENE, SCENE+HANDS, HANDS or none,
-and the hands laid over after) is recorded beside it, so the manifest
-lists what each loadable patch actually reaches.
+picture). Whether the window showed a picture or its ground is recorded
+beside it (`route`).
 `tests/render/test_golden_frames.py` compares every hash exactly, on the
 renderer the goldens were recorded on (`GL_RENDERER`), and skips with a
 note elsewhere.
@@ -75,28 +73,24 @@ SAMPLES = 4              # output 1, like the window (app.py: glfw SAMPLES 4)
 RENDER_CAP = (1920, 1080)    # overlay.RENDER_DEFAULT, "1080p"
 THUMB = 4                # the PNG is 1/THUMB of the frame on each side
 
-# the eight output states, in tests/render/_18.py's EIGHT order
-STATES: tuple[tuple[str, dict], ...] = tuple(
-    ("+".join([w for w, on in (("scene", a), ("hands", b), ("through", c)) if on]) or "none",
-     {"scene": a, "hands": b, "through": c})
-    for a in (True, False) for b in (True, False) for c in (False, True))
+# the output states: a window with its picture mute on, and off (its ground).
+# The hands are the patch's own nodes, so a state is the window's alone
+STATES: tuple[tuple[str, dict], ...] = (("scene+hands", {"scene": True}),
+                                        ("none", {"scene": False}))
 HANDS = ("absent", "present")
 # eight windows on the rig as it ships — each shows its own
 # wires, else All outputs' by its bus cables (no switch state emulated):
 # what tools/migrate_library.py draws an old file and its `/7` under
 SHIPPED: tuple[tuple[str, dict], ...] = tuple(
-    ("scene+hands", {"scene": True, "hands": True, "through": False}) for _ in range(8))
+    ("scene+hands", {"scene": True}) for _ in range(8))
 # the proof loadable patches, fixtures, each loaded through the scratch
 # library like a user's loadable patch, its `graph` section landing through
-# the real `LoadedPatch` onto the rig's renderer, hands present, every output
-# state as one rig's outputs
+# the real `LoadedPatch` onto the rig's renderer, hands present, each output
+# state one of the rig's outputs
 FIXTURES = ROOT / "tests" / "fixtures" / "presets"
 # the ones whose bins name stills under tests/golden/media/
 MEDIA_FIXTURES: tuple[str, ...] = ("channel-out-only", "resize-crop", "mask-as-picture",
                                    "cut-out", "segment-motion")
-# wired frames of their own: each state is drawn under its window's mutes
-WIRED_FIXTURES: tuple[str, ...] = ("channel-out-only", "through-one-output", "resize-faces",
-                                   "resize-crop", "mask-as-picture", "cut-out", "segment-motion")
 FIXTURE_LOADABLES: tuple[str, ...] = ("hands-glass-only", *MEDIA_FIXTURES, "through-one-output",
                                       "resize-faces")
 MEDIA = ROOT / "tests" / "golden" / "media"
@@ -120,7 +114,6 @@ import moderngl
 import numpy as np
 
 from hyperspace import envelope, lfo, sequencer, tempo
-from hyperspace import graph as G
 from hyperspace.analyzer import Analyzer, legacy_layout
 from hyperspace.audio import AudioEngine
 from hyperspace.bands import default_params
@@ -141,7 +134,7 @@ from hyperspace.params import build_registry
 from hyperspace.render import Renderer
 from hyperspace.routing import Bindings, Router
 from hyperspace.view import ViewState
-from tools.migration import graphmigrate
+from tools.migration import graphmigrate, outputports
 from tools.migration import oldsection as O
 
 
@@ -211,8 +204,7 @@ class Shot:
     loadable: str
     hands: str
     state: str
-    route: str           # the pipeline the state reached: SCENE, SCENE_HANDS, HANDS, none
-    over: bool           # the hands laid over after the pipeline
+    route: str           # what the window showed: "picture", or "none" (its ground)
     sha256: str
     size: tuple[int, int]
     # (h, w, 4) uint8, top row first: for the PNG and a diff — None when the
@@ -226,7 +218,7 @@ class Shot:
 
     def entry(self) -> dict:
         out = {"preset": self.loadable, "hands": self.hands, "state": self.state,
-               "route": self.route, "hands_over": self.over, "size": list(self.size),
+               "route": self.route, "size": list(self.size),
                "sha256": self.sha256, "png": f"png/{self.sha256[:16]}.png"}
         if self.wired is not None:          # (only a wired output's entry has it)
             out["wired"] = self.wired
@@ -517,27 +509,6 @@ def shared_programs(ctx: moderngl.Context):
         _POOL.end()
 
 
-# the old `outputs.route` table, as data (the goldens'
-# states are wiring, and an output's end is named for its picture, not
-# a pipeline): (scene, hands shown, through with an
-# effect on) → (the pipeline it reached, the hands laid over after)
-ROUTES = {(True, False, False): ("SCENE", False), (True, True, False): ("SCENE", True),
-          (True, True, True): ("SCENE+HANDS", False), (False, False, False): ("none", False),
-          (False, True, False): ("none", True), (False, True, True): ("HANDS", False)}
-
-
-def expected_route(state: dict, fx_on: bool, visible: bool,
-                   through: bool = False) -> tuple[str, bool]:
-    """What an output in `state` shows, by the table (`ROUTES`). An
-    output wired through (`graph.through_of`) shows its chain as
-    wired, every frame — with no hand drawn or no effect on, it does not stand
-    down to the scene with the hands laid over."""
-    if through:
-        return ("SCENE+HANDS" if state["scene"] else "HANDS"), False
-    shown = bool(state["hands"]) and bool(visible)
-    return ROUTES[(bool(state["scene"]), shown, shown and bool(state["through"]) and fx_on)]
-
-
 def source_doc(loaded_patch, slug: str) -> dict:
     """Preset `slug`'s file as the library has it (a fixture: an old file,
     a migration input)."""
@@ -564,45 +535,23 @@ def _placements_wait(loaded_patch, slug: str) -> dict | None:
     return section
 
 
-def rig_section(rig: Rig, slug: str, states) -> dict:
-    """The rig's wired frame: the loadable patch's section as
-    the load wired it, and each view's state as
-    that output's own wires (`output_wires`); the mutes are all on.
-
-    A wired fixture (`WIRED_FIXTURES`, `/6`) is a frame of its own, not
-    a frame under switches: its section is left as it is, but for
-    a through state where All outputs lays the hands (`_lays_hands`), which
-    takes what OUTPUT's "hands through the effects" writes
-    (`Shows(through=True)`); its scene and hands are the window's
-    mutes (`state_views`). An output draws only what is wired."""
+def rig_section(rig: Rig, slug: str) -> dict:
+    """The rig's wired frame: the loadable patch's section as the load wired
+    it. An old file whose frame holds placements (`_placements_wait`) is
+    written here as the migration writes it, to its last step."""
     loaded_patch = rig.loaded_patch
-    late = None
     late = _placements_wait(loaded_patch, slug)
-    wired = late if late is not None else loaded_patch.graph.free_doc()
-    for k, (_, sw) in enumerate(states):
-        if slug not in WIRED_FIXTURES:
-            if graphmigrate.Shows(**sw) == graphmigrate.Shows() and late is None:
-                # (the window as the rig ships it is its own
-                # wires, else All outputs' by its bus — no override to
-                # write; a `/7`'s hands port wired to an effect, an old
-                # `after: hands` as wires, would otherwise be undone)
-                continue
-            wired = graphmigrate.with_output_wires(wired, k + 1, graphmigrate.Shows(**sw))
-        elif sw["through"] and _lays_hands(wired):
-            wired = graphmigrate.with_output_wires(wired, k + 1,
-                                                   graphmigrate.Shows(through=True))
-    if late is not None:
-        wired = graphmigrate.placed_wires(wired, {n.partition(".")[0]
-                                                  for n in loaded_patch.graph.specs()})
-    if late is not None:
-        # (an old file's frame, written here as the migration
-        # writes it, ends with its look-back split as its values had it)
-        values = source_doc(loaded_patch, slug).get("values") or {}
-        # (and, as the ladder's last step, the look-back made its
-        # public parts — the same names the load gave them, its values landed)
-        wired = graphmigrate.split_retired(wired, graphmigrate.look_of(values),
-                                           _rest_of(source_doc(loaded_patch, slug)))
-    return wired
+    if late is None:
+        return loaded_patch.graph.free_doc()
+    wired = graphmigrate.placed_wires(late, {n.partition(".")[0]
+                                             for n in loaded_patch.graph.specs()})
+    # (an old file's frame ends with its look-back split as its values had
+    # it, made its public parts — the names the load gave them — and what
+    # its outputs laid over their picture made composites)
+    values = source_doc(loaded_patch, slug).get("values") or {}
+    wired = graphmigrate.split_retired(wired, graphmigrate.look_of(values),
+                                       _rest_of(source_doc(loaded_patch, slug)))
+    return outputports.loadable({"graph": wired})["graph"]
 
 
 def _rest_of(doc: dict) -> dict:
@@ -611,20 +560,9 @@ def _rest_of(doc: dict) -> dict:
     return {k: v for k, v in doc.items() if k not in ("graph", "schema", "name")}
 
 
-def _lays_hands(section: dict) -> bool:
-    """Whether All outputs lays a hands layer over its picture: only then
-    has "hands through the effects" any hands to put through (a frame that
-    wires no hands shows none, through or not)."""
-    return any(w.get("to") == f"{G.ALL_OUTPUTS}.hands" and w.get("from") != G.GROUND
-               for w in section.get("wires", []))
-
-
-def state_views(slug: str, states, size, targets) -> list[OutputDraw]:
-    """The rig's windows: every mute on (the states are wiring), but for a
-    wired fixture's, whose picture and hands mutes are its state's."""
-    if slug not in WIRED_FIXTURES:
-        return [OutputDraw(Switches(), size, target=f) for f in targets]
-    return [OutputDraw(Switches(picture=sw["scene"], hands=sw["hands"]), size, target=f)
+def state_views(states, size, targets) -> list[OutputDraw]:
+    """The rig's windows, each with its state's picture mute."""
+    return [OutputDraw(Switches(picture=sw["scene"]), size, target=f)
             for f, (_, sw) in zip(targets, states)]
 
 
@@ -638,9 +576,8 @@ def _shoot(slug: str, hands: str, states, size, logical, dpr, *,
     """Render one rig's states, under the loadable patch's own wiring; its
     shots and what the load said. The framebuffers and the renderer are new per rig, so nothing a
     rig drew reaches the next (its programs are lent from the pool,
-    `shared_programs`, each as freshly linked). Each
-    state is its output's wiring (`rig_section`), every window's mutes on.
-    Each shot's state is `label` with the state's name in it; its pixels
+    `shared_programs`, each as freshly linked). Each state is its window's
+    picture mute (`state_views`). Each shot's state is `label` with the state's name in it; its pixels
     are kept only where `keep` says (each frame is hashed as it is read)."""
     with shared_programs(context()):
         return _shoot_rig(slug, hands, states, size, logical, dpr, label=label, keep=keep)
@@ -651,13 +588,13 @@ def _shoot_rig(slug, hands, states, size, logical, dpr, *,
     ctx = context()
     rig = Rig(slug, hands, ctx)
     base = rig.loaded_patch.graph.free_doc() or {}
-    section = rig_section(rig, slug, states)
+    section = rig_section(rig, slug)
     spec = read_graph(section, effects={n.partition(".")[0] for n in rig.fx.specs})
     assert not spec.notes, (slug, spec.notes)
     rig.renderer.wiring = spec.wiring()
     try:
         targets = [_target(ctx, size, SAMPLES if k == 0 else 0) for k in range(len(states))]
-        views = state_views(slug, states, size, targets)
+        views = state_views(states, size, targets)
         for _ in range(FRAMES):
             rig.frame(views, logical, dpr)
         assert ctx.error == "GL_NO_ERROR", ctx.error
@@ -669,16 +606,9 @@ def _shoot_rig(slug, hands, states, size, logical, dpr, *,
         visible = bool(rig.renderer.stats.get("layer") or rig.renderer.stats.get("in_scene"))
         shots = []
         for k, ((name, sw), f) in enumerate(zip(states, targets)):
-            # what the output settled on (its end, the hands laid over):
-            # for a library patch drawn by `picture`, `outputs.route`'s table
-            # (`expected_route`) — a picture where it names one, the hands
-            # over where it lays them
-            key, over = rig.renderer.stats["routes"][k]
-            route_name, hands_over = expected_route(
-                sw, fx_on, visible, G.through_of(spec.wiring(), k + 1) is not None)
-            if slug not in FIXTURE_LOADABLES:
-                assert (key is not None, bool(over)) == (route_name != "none", hands_over), (
-                    slug, name, key, over)
+            # what the output settled on: its end, or its ground
+            key = rig.renderer.stats["routes"][k]
+            route_name = "picture" if key is not None else "none"
             raw = _read(ctx, f, size)
             # an output whose picture is the loadable patch's own wire
             # shows no pipeline of the table: its route reads "none" and its
@@ -692,7 +622,7 @@ def _shoot_rig(slug, hands, states, size, logical, dpr, *,
             state = label.format(name)
             sha = hashlib.sha256(raw.tobytes()).hexdigest()
             kept = keep is None or keep(f"{slug}|{hands}|{state}", sha)
-            shots.append(Shot(slug, hands, state, route_name, bool(over), sha, tuple(size),
+            shots.append(Shot(slug, hands, state, route_name, sha, tuple(size),
                               raw[::-1].copy() if kept else None, wired))
             del raw
         said = {"missing": sorted(rig.missing), "notes": rig.notes,
@@ -741,7 +671,7 @@ def _picture(source, slug, library, states, hands) -> tuple[list[str], list[str]
     ctx = context()
     rig = Rig(slug, hands, ctx, source=source, library=library)
     try:
-        section = rig_section(rig, slug, states)
+        section = rig_section(rig, slug)
         rig.renderer.wiring = read_graph(
             section, effects={n.partition(".")[0] for n in rig.fx.specs}).wiring()
         targets = [_target(ctx, (W, H), SAMPLES if k == 0 else 0) for k in range(len(states))]
@@ -847,11 +777,9 @@ def record(shots: list[Shot], said: dict, renderer: str, only: set[str] | None,
     fixtures.update({k: v for k, v in said.items() if k in FIXTURE_LOADABLES})
     doc = {
         "about": "golden frames: tools/golden_frames.py --record writes this; "
-                 "tests/render/test_golden_frames.py compares every sha256 exactly. Far fewer "
-                 "pictures than goldens are distinct, by design: with hands absent the "
-                 "hands switch and through change nothing, with no effect on through is "
-                 "hands over, and every state with no scene and no hand shown is the "
-                 "same black ground",
+                 "tests/render/test_golden_frames.py compares every sha256 exactly. Each "
+                 "fixture is drawn with its window's picture mute on and off; every "
+                 "muted window is the same black ground",
         "renderer": renderer,
         "gl_version": version,
         "size": [W, H], "dpr": DPR, "frames": FRAMES, "dt": DT, "t0": T0,

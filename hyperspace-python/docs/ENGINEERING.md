@@ -3197,12 +3197,12 @@ its presenter released, destroyed, then `Pacer.choose` between frames (SC3b, whi
 the closing at run time; `tests/render/test_outputs.py`'s `close_output`). Creating one
 costs 35–50 ms, once.
 
-**Per-output switches** (`overlay.register_switches`): `output.N.picture`,
-`output.N.hands`, `output.N.through` ("Hands through effects") and, with
-two or more outputs or a lone entry whose `dim` is under 1,
-`output.N.dim` (multiplied by the master dim). They are **meta settings**:
-set from the config entry at every launch and Cmd+R (defaults scene on,
-hands on, through off, dim 1), never saved, never in a loadable patch, show or
+**Per-output switches** (`overlay.register_switches`): `output.N.picture`
+and, with two or more outputs or a lone entry whose `dim` is under 1,
+`output.N.dim` (multiplied by the master dim). The hands over a picture
+are the loaded patch's own nodes, with no switch here. They are **meta
+settings**: set from the config entry at every launch and Cmd+R (defaults
+picture on, dim 1), never saved, never in a loadable patch, show or
 undo step; a switch flipped mid-set lasts until the restart. They can be
 learned onto a desk button. What every output draws through is the
 loaded patch's one camera (plan 43 C2): the window is the meta controller's, the

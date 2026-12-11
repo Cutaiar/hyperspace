@@ -30,8 +30,8 @@ Node kinds:
 - **Layer** (`HandsLayer`, `HandsGuide`, `Cover`): one geometry into its own
   target. The hands' layer is the hands alone in the shared camera with
   their own colour and depth (`Ghost.layer`); the guide is the hands' marks and
-  the tethers' labels, a texture laid on at the outputs, never through an
-  effect; the cover is the faces' coverage mask.
+  the tethers' labels, a picture of its own that a composite lays over
+  last; the cover is the faces' coverage mask.
 - **Composite** (`Composite`): `over` laid on `under` — over, add, or
   depth-aware (hidden where the scene's visible surface is nearer,
   `render.LAYER_DEPTH_BIAS`); `under` lies over the ground at the
@@ -55,9 +55,10 @@ And the kinds that wrap what exists:
   half `dreamhook.py`); the migration makes a saved one its folded chain
   (`graphmigrate.dreams`), and `read_graph` refuses an old `{"kind":
   "dream"}` entry.
-- **Output** (`Output`): one render output — `fit`, flip, the hands over,
-  the guide, the dim — exactly `Renderer._compose`, so an output in
-  another context gets the same five-step `outputs.Handoff`.
+- **Output** (`Output`): one render output — the one picture wired into
+  it, `fit`, flip, the dim — exactly `Renderer._compose`, so an output in
+  another context gets the same steps as an `outputs.Handoff`. It lays
+  nothing over its picture: the hands over a picture are a composite's.
 - **Media** (`MediaNode`, `channel.a` … `channel.h`): a media channel
   fitted to the frame, into any picture port a wire names; straight into
   a composite's `under`, the composite's own fit of it, at its
@@ -89,8 +90,8 @@ it materialised once a frame (`Composite.image`).
 **What is static and what is per frame.** The node set, the wiring and
 the order are a function of the views' count and the renderer's `Wiring`
 (`graph_key`, `Graph.wiring`): the renderer keeps the last graph and
-builds a new one only when either changes. A window's mutes (picture,
-hands) are read by its output each frame, never a rebuild. Each output is
+builds a new one only when either changes. A window's picture mute is
+read by its output each frame, never a rebuild. Each output is
 wired to its end, and shows exactly that. An end with no output this frame
 is skipped and its nodes read 0 ms.
 
@@ -98,8 +99,8 @@ is skipped and its nodes read 0 ms.
 section, a wired frame: plain JSON listing node instances by kind and
 their wires, never a param (`GraphSpec`, `read_graph`; the kinds in
 `NODE_KINDS`). What it says becomes the `Wiring` the graph is built
-from — every wire, each hands node solid or as lines, how a hands layer
-is laid on — and the effect nodes the chain holds (`FxState.hold`). An
+from — every wire, each hands node solid or as lines, each composite's
+blend — and the effect nodes the chain holds (`FxState.hold`). An
 effect node is named by the id rule, `<file>.<n>` from 1 (`acid.1`,
 `acid.2`, its params `acid.2.*`); a hands node by the same rule,
 `hands.<n>` from 1 (each its own `Ghost`, `Renderer.ghost_of`, its own
@@ -436,7 +437,7 @@ NODE_KINDS: dict[str, Any] = {
 # ---------------------------------------------------------------- wires
 #
 # The loadable patch's graph is nodes plus a wire list: `{"nodes": [...], "wires":
-# [{"from": "hands.2", "to": "output.2.hands"}, {"from": "palette", "to":
+# [{"from": "hands.2", "to": "scene.geometry"}, {"from": "palette.1.slot.1", "to":
 # "output.1.image"}]}`. A wire names a node's output (`from`: the node's
 # name) and an input port (`to`: `<node>.<port>`). An input no wire names
 # reads nothing; an effect is where its wires put it, and one on no wire is
@@ -576,8 +577,8 @@ def _wire_node(dst: Any) -> str | None:
 @dataclass(frozen=True)
 class Wire:
     """One wire of the loadable patch's graph: `src`, a node's name
-    (its output), into `dst`, `<node>.<port>` (`output.2.hands`,
-    `acid.2.image`). JSON `{"from": src, "to": dst}`."""
+    (its output), into `dst`, `<node>.<port>` (`output.2.image`,
+    `acid.2.slot.1.image`). JSON `{"from": src, "to": dst}`."""
 
     src: str
     dst: str
@@ -1576,8 +1577,8 @@ class LayerAt(_HandsPictureAt):
 
 @dataclass(frozen=True)
 class GuideAt(_HandsPictureAt):
-    """The hands' labels and tethers (`hands.<n>.guide`),
-    laid over last and never bent."""
+    """The hands' labels and tethers (`hands.<n>.guide`), a picture a
+    composite lays over last."""
 
     KIND: ClassVar[str] = "guide"
 
@@ -2473,10 +2474,11 @@ def _wired_reach(wires) -> frozenset[str]:
 def run_back(spec: GraphSpec, end: str) -> tuple[str, ...]:
     """The effects' slots wired one after another into input `end`, first
     first, back to the first source that is no slot — whatever heads them
-    (the scene, a composite, a channel)."""
+    (the scene, a composite, a channel). Hands laid over the picture into
+    `end` are seen through (`picture_behind`): the run is the picture's."""
     wires = [w for w in spec.wires if not is_aux(w)]
     run: list[str] = []
-    src = next((w.src for w in wires if w.dst == end), None)
+    src = picture_behind(wires, next((w.src for w in wires if w.dst == end), None))
     while src is not None and wire_node_kind(src) == "slot" and src not in run:
         run.insert(0, src)
         src = next((w.src for w in wires if w.dst == f"{src}.image"), None)
@@ -2840,8 +2842,8 @@ class Node:
     """One node: a unique `name` (the SYSTEM page's line and the timer's
     key), typed input ports (`INPUTS`: port → type) wired to other nodes,
     one output of type `OUTPUT` (None for a sink), and `after`, ordering
-    dependencies that carry no image (the capture after every end, each
-    delay's write and each output's hands and guide: `Capture.after`).
+    dependencies that carry no image (the capture after every end and
+    each delay's write: `Capture.after`).
 
     `run(frame)` is called once a frame, in the graph's order. A node
     whose picture is a texture overrides `image(frame)` (and `depth` when
@@ -5518,11 +5520,11 @@ class HandsLayer(Node):
     once a frame by the `Hands` node — drawn alone in the shared camera,
     opaque with depth and their own MSAA, into their own colour and depth
     textures; and the guide and the tethers' labels into a second one
-    (`Ghost.guide_tex`) that no effect bends — while the layer reaches a live
-    effect (`split_guide` "downstream", the effects in `downstream`: a
-    through output's slots), or always (`split_guide` "always": the hands
-    are also inside the scene, or an effect sits on the layer, so the
-    guide may never be in a picture the effects bend). With no
+    (`Ghost.guide_tex`), which the guide node beside it shows (`HandsGuide`)
+    — while the layer reaches a live effect (`split_guide` "downstream",
+    the effects in `downstream`), or always (`split_guide` "always": the
+    hands are also inside the scene, or an effect sits on the layer); else
+    the guide is in the layer's own picture. With no
     geometry wired it draws nothing (the hands are the wire
     into its `hands` port, never read by name). A pass that raises is
     caught (`Renderer._hands_failed`): the frame goes on without the
@@ -6962,19 +6964,18 @@ def build_graph(views: list[OutputDraw], wiring: Wiring | None = None,
     over `lookback.image`, its cover the wire into `lookback.cover`
     (`scene.cover`, the scene's mask pin); each hands layer and guide
     drawing the hands node wired into its `hands` (none: empty) — a guide
-    is its layer's split-out picture while that layer is built on the same
+    shows its layer's split-out picture while that layer is built on the same
     hands; the clouds by the section's wires into the scene, as the shape; a
-    composite's and an output's depth the wire into its `depth`, an
-    output's hands laid as their layer's `laid` says; effects, their slots,
+    composite's depth the wire into its `depth`; effects, their slots,
     composites (each `under` at the composite's own under alpha, a channel
     straight in fitted at it), switches, channels, the pattern, delays and
     ring pictures);
     then one `Shown` per distinct picture an output or the canvas
     (`canvas.image`, `Canvas`) takes; then the capture
     (`lookback.capture`'s) after every end and every delay's write; then one
-    `Output` per view, each port its own wire else All outputs' by the bus
+    `Output` per view, its picture its own wire else All outputs' by the bus
     cable `bus_cuts` has standing (`window_ports`; None: the meta controller as it
-    ships, every cable standing), through its window's mutes.
+    ships, every cable standing), through its window's mute.
 
     Every frame is this one's, and nothing is built that the wiring does not
     say — None is the empty frame (`EMPTY`, black). The render nodes are

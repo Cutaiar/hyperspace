@@ -19,6 +19,9 @@ from hyperspace import graph as G
 from hyperspace import graphview, patches, ui_graph, ui_routing
 from hyperspace.library import PATCHES
 
+# the factory frame's picture goes under the hands by this port
+UNDER = "composite.8.under"
+
 
 @pytest.fixture()
 def rig(shell_rig):  # noqa: F811
@@ -41,10 +44,11 @@ def closed(u, t0: float = 10.0) -> int:
 
 
 def run_cable(rig):
-    """The drawn cable `scene → output.all.image`."""
+    """The drawn cable `scene → composite.8.under`: the picture under the
+    hands laid over it."""
     frame(rig.panel, "graph")
     view = ui_graph._state(rig.panel)["view"]
-    return next(c for c in view.cables if getattr(c.ref, "dst", None) == "output.all.image")
+    return next(c for c in view.cables if getattr(c.ref, "dst", None) == UNDER)
 
 
 def test_a_conflicting_spawn_or_splice_asks_once_and_keeps_the_hosts_rows(rig):
@@ -60,8 +64,8 @@ def test_a_conflicting_spawn_or_splice_asks_once_and_keeps_the_hosts_rows(rig):
     # keep all: the splice lands, the host's row on the control stays, one undo step
     ui_routing.keep_all(panel)
     assert ui_routing.settle_sheet(panel, True) is None
-    assert ("scene", "acid.1.slot.1.image") in wires(rig) and ("delay.1", "output.all.image") in wires(rig)
-    assert ("scene", "output.all.image") not in wires(rig)
+    assert ("scene", "acid.1.slot.1.image") in wires(rig) and ("delay.1", UNDER) in wires(rig)
+    assert ("scene", UNDER) not in wires(rig)
     desk = [(b.target) for b in table.bindings if b.source == "cc:0:48" and b.layer == "preset"]
     assert desk == ["shape.1.bright"]
     assert closed(u, 30.0) == depth + 1
@@ -104,7 +108,7 @@ def test_wire_as_saved_wires_only_free_ports(rig):
     assert ("delay.1", "output.all.image") not in wires(rig)
     assert closed(u, 20.0) == depth + 1
     # the port freed, it wires
-    assert ui_graph.group_edit(panel).unwire("scene", "output.all.image") is None
+    assert ui_graph.group_edit(panel).unwire("composite.9", "output.all.image") is None
     assert ui_graph.wire_as_saved(panel, gid) is None
     assert ("delay.1", "output.all.image") in wires(rig)
     # a port naming a node the loadable patch lacks is refused, and nothing lands

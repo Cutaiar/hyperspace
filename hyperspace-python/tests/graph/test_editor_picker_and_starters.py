@@ -312,7 +312,7 @@ def test_hands_over_on_a_cable_lays_the_layer_then_the_guide_in_one_folded_group
     order = ("hands.1", "hands.1.layer", "composite.1", "hands.1.guide", "composite.2")
     assert e.placed == tuple(n for n in order if n != "hands.1" or n in e.placed)
     (group,) = rig.loaded_patch.groups
-    assert group["name"] == "hands over" and not group.get("open")
+    assert group["name"] == "hands overlay" and not group.get("open")
     assert group["nodes"] == [f"render:{n}" for n in order]
 
 
@@ -350,3 +350,22 @@ def test_hands_over_from_the_picker_goes_on_the_scenes_one_picture_and_refuses_s
     # a bus cable is the meta controller's: no starter goes on it
     why = e.starter("hands", ("output.all.image", "output.1.image"))
     assert why == graphview.BUS_NO_EFFECT.format(wire="output.all.image → output.1.image")
+
+
+def test_a_picture_pick_and_the_scene_starter_land_under_the_hands_laid_over(tmp_path):
+    rig, e, _ = free_rig(tmp_path, ("shape.1", "scene.geometry"), ("scene", ALL))
+    assert e.starter("hands", ("scene", ALL)) is None
+    spec = rig.loaded_patch.graph.spec
+    assert graphview.picture_now(spec, ALL) == "scene"
+    assert graphview.set_picture(e, ALL, "channel.a") is None
+    got = wired_wires(rig)
+    assert ("channel.a", "composite.1.under") in got and ("composite.2", ALL) in got
+    assert graphview.picture_now(rig.loaded_patch.graph.spec, ALL) == "channel.a"
+    # "nothing" takes the picture from under the hands: they are over the ground
+    assert graphview.set_picture(e, ALL, graphview.NOTHING) is None
+    got = wired_wires(rig)
+    assert not [w for w in got if w[1] == "composite.1.under"] and ("composite.2", ALL) in got
+    # the scene chain goes back in under them
+    assert e.starter("scene") is None
+    got = wired_wires(rig)
+    assert ("scene", "composite.1.under") in got and ("composite.2", ALL) in got

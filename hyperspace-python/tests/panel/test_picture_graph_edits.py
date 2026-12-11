@@ -15,14 +15,13 @@ from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.undo import settle
 
-from hyperspace import framewords as W
 from hyperspace import graph as G
 from hyperspace import graphview, ui_graph, ui_menu
 from hyperspace.library import LOADABLE
 from hyperspace.params import key_ids
-from hyperspace.ui import PAGE_KEYS, shows_line
+from hyperspace.ui import PAGE_KEYS
 
-from ._2 import ACID, DEFAULT, pairs_of, section_with
+from ._2 import DEFAULT, pairs_of, section_with
 
 
 @pytest.fixture()
@@ -148,69 +147,11 @@ def test_a_knob_field_is_wired_with_its_depth_as_one_undo_step(tmp_path):
     assert graphview.depth_choices(G.Wire("scene", "wave.1.slot.1.image")) == []
 
 
-def test_hands_through_writes_only_its_wires_and_refuses_in_words(tmp_path):
-    """`set_through(e, 2, True)` lands `through_wires(…, 2)` — the composite and
-    a slot of each effect of the run into the window's picture, `ground` on its
-    hands, the guide bus kept, one undo step; `False` takes them and their wires
-    away, the section its former `to_json()` again. A picture picked while
-    through is that one wire. A window with a picture of its own, no picture, or
-    its own hands is refused and nothing changes."""
-    rig, e, pushed = free_rig(tmp_path / "on", *pairs_of(ACID), nodes=ACID["nodes"])
-    e.loaded_patch = rig.loaded_patch
-    gs = rig.loaded_patch.graph
-    before = gs.spec.to_json()
-    want = W.through_wires(G.read_graph(before), 2)
-    assert graphview.set_through(e, 2, True) is None and len(pushed) == 1
-    got = gs.spec.to_json()
-    assert all(x in got["nodes"] for x in want if "kind" in x)
-    assert all(x in got["wires"] for x in want if "kind" not in x)
-    guide = [x for x in before["wires"] if x["to"] == "output.2.guide"]
-    assert [x for x in got["wires"] if x["to"] == "output.2.guide"] == guide
-    assert G.through_layer(gs.spec.wiring(), 2) == "hands.1.layer"
-    assert graphview.is_through(gs.spec, 2) and not graphview.is_through(gs.spec, 1)
-    assert shows_line(gs.spec, 2)
-    assert graphview.set_through(e, 2, True) is None and e.said == "already so"
-    assert len(pushed) == 1
-    assert graphview.set_through(e, 2, False) is None and len(pushed) == 2
-    assert gs.spec.to_json() == before
-    # a picture picked while through: that one wire — the chain stays,
-    # reaching nothing (faint), and so does the ground on the hands
-    assert graphview.set_through(e, 2, True) is None
-    thru = gs.spec.to_json()
-    assert graphview.set_picture(e, "output.2.image", "scene") is None
-    got = gs.spec.to_json()
-    assert got["nodes"] == thru["nodes"]
-    assert sorted(map(str, got["wires"])) == sorted(map(str, [
-        *(x for x in thru["wires"] if x["to"] != "output.2.image"),
-        {"from": "scene", "to": "output.2.image"}]))
-    assert "composite.2" in graphview.unreached(gs.spec)
-    # acid's slot 2 reaches nothing; acid's node, reached by its own
-    # slot, is drawn as it was
-    assert "acid.1.slot.2" not in G.reaches(gs.spec) and "acid.1" not in graphview.unreached(gs.spec)
-    # refused: a window with its own picture
-    steps = len(pushed)
-    why = graphview.set_through(e, 2, True)
-    assert why == graphview.THROUGH_OWN_PICTURE.format(label="Output 2", src="Scene")
-    assert len(pushed) == steps and gs.spec.to_json() == got
-
-    # refused: a window whose picture cable from All outputs is cut, and one
-    # whose hands port is wired; each changes nothing
-    for name, setup in (("no_picture", lambda e: e.unwire("output.2.image")),
-                        ("own_hands", lambda e: e.wire("hands.1.layer", "output.2.hands"))):
-        rig, e, pushed = free_rig(tmp_path / name, *pairs_of(ACID), nodes=ACID["nodes"])
-        e.loaded_patch = rig.loaded_patch
-        assert setup(e) is None
-        steps, held = len(pushed), rig.loaded_patch.graph.spec.to_json()
-        why = graphview.set_through(e, 2, True)
-        assert isinstance(why, str) and why, name
-        assert len(pushed) == steps and rig.loaded_patch.graph.spec.to_json() == held, name
-
-
 def test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing(tmp_path):
     """OUTPUT's combo offers every channel whose bin holds a source, though
     nothing wires it yet, and not an empty one nor a filled one on a delay's
     input; its pick wires `channel.<c>` straight into the window's picture (or
-    All outputs'), one landing. "Nothing" is `ground` there; "as All outputs"
+    All outputs', under the hands laid over it), one landing. "Nothing" is `ground` there; "as All outputs"
     removes the override; undo steps back through each; a pick that is so
     already lands nothing."""
     from types import SimpleNamespace as NS
@@ -221,8 +162,8 @@ def test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing(tmp_p
     got = graphview.picture_choices(spec, "output.2.image", reg)
     # the faces' pattern is a picture of the graph's: a wire's
     assert got == ["as All outputs", "nothing", "delay.1", "pattern.1", "scene", "hands.1.layer",
-                   "fade.1.slot.1", "trail.1.slot.1", "composite.1", "resize.1", "channel.b",
-                   "channel.c"]
+                   "hands.1.guide", "fade.1.slot.1", "trail.1.slot.1", "composite.8",
+                   "composite.9", "composite.1", "resize.1", "channel.b", "channel.c"]
     assert graphview.picture_choices(spec, "output.all.image", reg)[-2:] == [
         "channel.b", "channel.c"]
     assert "channel.b" not in graphview.picture_choices(spec, "delay.1.image", reg)
@@ -230,18 +171,31 @@ def test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing(tmp_p
     both = G.read_graph(section_with(DEFAULT, ("channel.c", "shape.1.faces")))
     assert graphview.picture_choices(both, "output.2.image", reg) == [
         "as All outputs", "nothing", "delay.1", "channel.c", "scene", "hands.1.layer",
-        "fade.1.slot.1", "trail.1.slot.1", "composite.1", "resize.1", "channel.b"]
+        "hands.1.guide", "fade.1.slot.1", "trail.1.slot.1", "composite.8", "composite.9",
+        "composite.1", "resize.1", "channel.b"]
     rig, e, pushed = free_rig(tmp_path / "pick", *pairs_of(DEFAULT), nodes=DEFAULT["nodes"])
     assert graphview.set_picture(e, "output.2.image", "channel.b") is None
     assert G.Wire("channel.b", "output.2.image") in rig.loaded_patch.graph.spec.wires
     assert len(pushed) == 1
+    # All outputs' picture has the hands laid over it: the pick lands under them,
+    # the composites and their wire into All outputs as they were
+    spec = rig.loaded_patch.graph.spec
+    assert graphview.picture_port(spec, "output.all.image") == "composite.8.under"
+    assert graphview.picture_now(spec, "output.all.image") == "composite.1"
     assert graphview.set_picture(e, "output.all.image", "channel.c") is None
-    assert G.Wire("channel.c", "output.all.image") in rig.loaded_patch.graph.spec.wires
+    spec = rig.loaded_patch.graph.spec
+    assert G.Wire("channel.c", "composite.8.under") in spec.wires
+    assert {G.Wire("hands.1.layer", "composite.8.over"), G.Wire("composite.8", "composite.9.under"),
+            G.Wire("hands.1.guide", "composite.9.over"),
+            G.Wire("composite.9", "output.all.image")} <= set(spec.wires)
+    assert [w.src for w in spec.wires if w.dst == "output.all.image"] == ["composite.9"]
+    assert graphview.picture_now(spec, "output.all.image") == "channel.c"
     assert len(pushed) == 2
 
-    # (the section's own wire first: the order a landing writes, `_frame_order`)
-    section = {**DEFAULT, "wires": [{"from": "channel.a", "to": "shape.1.faces"},
-                                    *(w for w in DEFAULT["wires"] if w["to"] != "shape.1.faces")]}
+    # (the wires in the order a landing writes them, `_frame_order`)
+    section = {**DEFAULT, "wires": graphview._frame_order([
+        {"from": "channel.a", "to": "shape.1.faces"},
+        *(w for w in DEFAULT["wires"] if w["to"] != "shape.1.faces")])}
     rig, e, pushed = free_rig(tmp_path / "undo", *pairs_of(section), nodes=section["nodes"],
                               undo_rig=True)
     before = rig.loaded_patch.graph.spec.to_json()

@@ -354,6 +354,6 @@
   }
  },
  "groups": [
-  {"id": "group.1", "name": "hands over", "nodes": ["render:hands.1.guide", "render:composite.1"], "open": false}
+  {"id": "group.1", "name": "hands overlay", "nodes": ["render:hands.1.guide", "render:composite.1"], "open": false}
  ]
 }

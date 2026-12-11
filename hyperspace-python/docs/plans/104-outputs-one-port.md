@@ -147,7 +147,7 @@ depth)` becomes one picture:
   bus cut on those ports, and every `laid`.
 - The new composites, with the layer, the guide and their hands node where
   nothing else reads them and no group holds them, are one folded group
-  **hands over**; laid out to the left of the node they feed when the file
+  **hands overlay**; laid out to the left of the node they feed when the file
   has a layout.
 
 - A layer left reaching nothing (the world-check files: the hands in the
@@ -240,10 +240,12 @@ Each leaves the fast tier green (`uv run pytest -q` from
 
 ## 6. Hand checks on the Mac
 
-- `tools/golden_frames.py`: the rig's states lose `hands` and `through`
-  (four of the eight windows repeat); the goldens are re-recorded. Before
-  recording, a diff against the old goldens of the `scene` and `none`
-  states says whether the direct path moved a byte.
+- `tools/golden_frames.py`: the rig's states are the window's picture mute
+  on and off (`scene+hands`, `none`), named as two of the old eight were;
+  the goldens are re-recorded (the slow tier's golden test fails on the Mac
+  until they are). Before recording, `tools/golden_frames.py` with no flag
+  diffs those sixteen frames against the old goldens: a fixture's
+  `scene+hands` frame on a frame-size window should not move a byte.
 - Frame time with the overlay on two windows (one direct, one presenter),
   hands present, against `main`.
 - Depth-aware hands on the second window: behind the shape where they
@@ -266,3 +268,38 @@ objects and adds `HandsGuide.beside`: **restart**, not a hot reload.
   The nearest thing is `hands.<n>.on`, which is the patch's and mutes the
   hands on every window.
 - The poi's guide loses its per-window mute with the hands'.
+
+## 8. The boards and the built canvas
+
+The owner's seven design boards ([`boards.html`](assets/104-outputs-one-port/boards.html),
+rendered below) are **mockups of the target**, drawn before the build. Beside
+boards 2 to 5 is the real canvas, captured from the app by
+`tools/app_driver.py` in a cloud session (software GL, no tracker, one
+window): a screenshot, to compare with its board.
+
+| Board (mockup) | Built (screenshot) |
+|---|---|
+| ![board 1](assets/104-outputs-one-port/board-1.png) | — (what the branch removes) |
+| ![board 2](assets/104-outputs-one-port/board-2.png) | ![a new patch](assets/104-outputs-one-port/built-new-patch.png) |
+| ![board 3](assets/104-outputs-one-port/board-3.png) | ![hands in the scene](assets/104-outputs-one-port/built-hands-in-scene.png) |
+| ![board 4](assets/104-outputs-one-port/board-4.png) | ![the overlay, unfolded](assets/104-outputs-one-port/built-overlay-unfolded.png) |
+| ![board 5](assets/104-outputs-one-port/board-5.png) | ![the overlay, folded](assets/104-outputs-one-port/built-overlay-folded.png) |
+| ![board 6](assets/104-outputs-one-port/board-6.png) | — (a wire from before the group into that window's `image`; not captured: one window here) |
+| ![board 7](assets/104-outputs-one-port/board-7.png) | — |
+
+Where the build differs from the boards:
+
+- **Board 5** shows on, alpha and guide on the folded node itself. Built,
+  they are on the folded group's side pane (select the node): a folded
+  group's node shows pins and a thumbnail, and the pane is where a node's
+  controls are. Putting controls on a folded node is a change to every
+  group, not asked for here.
+- **Board 5's pins** read `picture` and `depth`; built, a folded group names
+  a pin by the member port it is (`Composite 1 under`, `Composite 1 depth`).
+- **Board 4** calls the starter "hands over this picture"; the menu item is
+  **hands over**, under the cable's starters. The group is **hands overlay**
+  as drawn.
+- **Board 4's note** says the guide is never bent by an effect. That holds
+  for what the starter spawns; an effect wired after the group bends it
+  (§2 item 5, and board 7's "you could wire an effect after it by hand").
+

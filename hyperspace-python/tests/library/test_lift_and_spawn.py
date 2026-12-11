@@ -15,7 +15,7 @@ from hyperspace.routing import Binding, Bindings
 def test_lift_renames_to_the_lowest_ids_and_records_each_crossing_as_a_port():
     # acid.2 and acid.4 -> acid, acid.2; mod.3 -> mod.1; lfo.5 -> lfo.1; env.7 -> env.6;
     # macro.2 stays; every reference rewritten; the layout's top-left at (0, 0)
-    sec = {"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"},
+    sec = {"frame": "wired", "nodes": [{"kind": "hands"},
                                        {"kind": "effect", "file": "acid", "instance": 2},
                                        {"kind": "effect", "file": "acid", "instance": 4}],
            "wires": [{"from": "scene", "to": "acid.2.slot.1.image"},
@@ -144,7 +144,7 @@ def _numbered_scene() -> dict:
 def _slots_round_trip() -> None:
     # "slots" is written only above one and read back the same; an effect landing as
     # `acid.3` lands `acid.slot.2` as `acid.3.slot.2`
-    sec = {"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"},
+    sec = {"frame": "wired", "nodes": [{"kind": "hands"},
                                        {"kind": "effect", "file": "acid", "slots": 2}],
            "wires": [{"from": "scene", "to": "acid.1.slot.2.image"},
                      {"from": "acid.1.slot.2", "to": "output.all.image"}]}

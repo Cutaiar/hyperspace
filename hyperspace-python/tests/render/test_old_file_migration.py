@@ -27,7 +27,7 @@ from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, ShapeState
-from tools.migration import fragments, slotids
+from tools.migration import fragments, outputports, slotids
 from tools.migration import graphmigrate as GM
 
 # a fragment from before `/4`: the one the tool lifts, its retired words with it
@@ -81,8 +81,10 @@ def _wires(doc):
 
 
 def _reads(doc):
-    # (the ladder's last step names each effect's picture by its slot 1)
-    today = slotids.document({"graph": GM.todays_names(doc["graph"])})["graph"]
+    # (the ladder's last steps name each effect's picture by its slot 1 and make
+    # an output's hands and guide composites on its picture)
+    today = outputports.loadable(
+        slotids.document({"graph": GM.todays_names(doc["graph"])}))["graph"]
     spec = G.read_graph(today, effects=set(FxState().specs))
     assert not spec.notes, spec.notes
     return spec

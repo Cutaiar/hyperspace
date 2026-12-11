@@ -45,10 +45,23 @@ def test_the_shared_leaves_import_only_the_graph(path):
 def test_the_factory_frame_is_what_a_patch_with_no_section_migrates_to():
     """A renderer with no loadable patch draws the frame an old file with no
     graph section is lifted to: the old words' factory look, its scene given
-    its camera (`cameraids`)."""
-    from tools.migration import cameraids
+    its camera (`cameraids`) and its hands and their guide laid over the
+    picture by two composites (`outputports`). The same wires and nodes; the
+    lift writes a wire where its step makes it, so their order is its own."""
+    import dataclasses
+
+    from tools.migration import cameraids, outputports
     from tools.migration.oldsection import OldWiring
-    assert W.factory_wiring() == G.read_graph(cameraids.section(M.wired_of(OldWiring()))).wiring()
+
+    def unordered(w):
+        return dataclasses.replace(w, wires=tuple(sorted(w.wires, key=lambda x: (x.dst, x.src))))
+
+    old = {"graph": cameraids.section(M.wired_of(OldWiring()))}
+    lifted = G.read_graph(outputports.loadable(old)["graph"])
+    assert lifted.notes == ()
+    assert unordered(W.factory_wiring()) == unordered(lifted.wiring())
+    # (each port of the frame takes one wire, so no order among them is the picture's)
+    assert len({w.dst for w in lifted.wires}) == len(lifted.wires)
 
 
 def test_the_dream_primitive_lands_at_the_old_dreams_defaults():

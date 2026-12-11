@@ -16,6 +16,14 @@ from hyperspace.library import LOADABLE
 ACID_2 = {"kind": "effect", "file": "acid", "instance": 2}
 
 
+def _run(spec) -> tuple[str, ...]:
+    """The effects' slots into All outputs' picture, under the hands laid
+    over it."""
+    into = {w.dst: w.src for w in spec.wires}
+    passed = G.overlays(spec.wires, into.get("output.all.image"))[1]
+    return G.run_back(spec, f"{passed[-1]}.under" if passed else "output.all.image")
+
+
 def _registry(fx):
     from support.analyzer import engine
 
@@ -78,7 +86,7 @@ def test_a_second_instance_carries_its_own_values_through_load_and_save(tmp_path
     reg = rig.reg
     assert missing == [] and rig.loaded_patch.notes == []
     assert reg["acid.1.twist"].value == 0.3 and reg["acid.2.twist"].value == 1.9
-    assert G.run_back(rig.loaded_patch.graph.spec, "output.all.image") == ("acid.1.slot.1", "acid.2.slot.1")
+    assert _run(rig.loaded_patch.graph.spec) == ("acid.1.slot.1", "acid.2.slot.1")
     assert not rig.lib.is_dirty(LOADABLE)
     doc = rig.loaded_patch.document("Twice")
     assert doc["graph"] == rig.loaded_patch.graph.free_doc()          # the frame
@@ -87,8 +95,7 @@ def test_a_second_instance_carries_its_own_values_through_load_and_save(tmp_path
     # an id of an instance the graph does not hold is unknown, as ever
     put(rig.home, "Stray", graph=None, values={"acid.3.twist": 1.0})
     assert rig.lib.load(LOADABLE, "Stray") == ["acid.3.twist"]
-    assert "acid.2.twist" not in reg and G.run_back(
-        rig.loaded_patch.graph.spec, "output.all.image") == ()
+    assert "acid.2.twist" not in reg and _run(rig.loaded_patch.graph.spec) == ()
     rig.lib.load(LOADABLE, "Twice")
     assert reg["acid.2.twist"].value == 1.9
 

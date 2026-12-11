@@ -22,7 +22,7 @@ LB_GROUP = "trail"
 DREAM_GROUP = "dream"
 # the GRAPH group the hands laid over a picture are folded in: a hands
 # node, its layer and its guide, and the two composites that lay them on
-HANDS_GROUP = "hands over"
+HANDS_GROUP = "hands overlay"
 # the dream's key on its Resize: black is clear on the peak, linear, from 0
 # to a quarter, premultiplied (keep colour off), so a dream with no result
 # leaves its picture as it was

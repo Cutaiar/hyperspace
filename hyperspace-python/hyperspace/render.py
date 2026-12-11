@@ -429,8 +429,7 @@ void main() {
 """
 
 # a layer laid onto a picture (`Renderer.lay`: the graph's
-# Composite node, and an output's hands over when its wiring is not plain
-# over): premultiplied × its opacity — `ghost.COMPOSITE_FS`'s arithmetic,
+# Composite node): premultiplied × its opacity — `ghost.COMPOSITE_FS`'s arithmetic,
 # so plain over is the same bytes — mirrored by `u_flip` like the frame;
 # depth-aware (`u_depth_on`), a texel is dropped where the scene's visible
 # surface is nearer the eye than the layer's by more than `u_bias` (world
@@ -3624,8 +3623,7 @@ class Renderer:
                          name: str = PATTERN) -> moderngl.Texture:
         """Pattern node `name`'s picture as a texture: `_pattern_into` a
         FACE_PIC² `FaceTarget` of its own (`pattern_pics`), mipmapped — what
-        a consumer that binds the pattern's picture reads (a composite, an
-        output's hands port)."""
+        a consumer that binds the pattern's picture reads (a composite)."""
         pic = self.pattern_pics[name]
         pic.ensure()
         self._pattern_into(pic.fbo, s, t, media, name)

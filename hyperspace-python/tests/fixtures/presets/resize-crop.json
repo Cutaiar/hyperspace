@@ -137,7 +137,7 @@
   {"from": "composite.4", "to": "output.2.image"}
  ]},
  "groups": [
-  {"id": "group.1", "name": "hands over", "nodes": ["render:composite.1", "render:composite.2"], "open": false},
-  {"id": "group.2", "name": "hands over", "nodes": ["render:composite.3", "render:composite.4"], "open": false}
+  {"id": "group.1", "name": "hands overlay", "nodes": ["render:composite.1", "render:composite.2"], "open": false},
+  {"id": "group.2", "name": "hands overlay", "nodes": ["render:composite.3", "render:composite.4"], "open": false}
  ]
 }

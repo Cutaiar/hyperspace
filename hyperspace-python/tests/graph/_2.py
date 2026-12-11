@@ -17,8 +17,9 @@ def _view(**kw) -> OutputDraw:
 
 
 def _effects(g: G.Graph, end: str) -> list[G.Effect]:
-    """The effects (slots too) end `end` reads, first first."""
-    return G._effects_of(g.nodes[end].inputs["image"])
+    """The effects (slots too) end `end` reads, first first, under the
+    hands a composite lays over them."""
+    return G._run_of(g.nodes[end].inputs["image"])
 
 
 def _run_of(g: G.Graph, end: str) -> list[str]:

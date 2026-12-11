@@ -23,14 +23,13 @@ window-system state is three settings and the params that drive them:
 and, per opened render output N (`register_switches`; the
 config's ``[[output.screens]]``, one output with no list):
 
-  output.N.scene      toggle   "picture": the mute on what is wired into its
-                               image (off, its ground)
-  output.N.hands      toggle   the mute on the hands and the guide wired into it
+  output.N.picture    toggle   the mute on the picture wired into it (off,
+                               its ground)
   output.N.flip_x/_y  toggle   its mirror
   output.N.dim        0–1      that output's own dim, times the master —
                                only when the config lists two or more outputs
 
-("hands through the effects" is the loadable patch's wiring: no switch)
+(the hands over a picture are the loadable patch's own nodes: no switch)
 
 The monitor / fullscreen / overlay params above are output 1's; a later
 output's screen and fullscreen are its config entry's.

@@ -86,3 +86,15 @@ def test_the_effects_under_an_overlay_are_all_outputs_run():
     g = G.build_graph([None], G.read_graph(overlay("warp.1", after=("acid.1",))).wiring(),
                       effects=("warp.1", "acid.1"))
     assert g.run == ("warp.1", "acid.1")
+
+
+def test_the_run_and_the_pages_read_the_picture_behind_the_hands():
+    spec = G.read_graph(overlay("warp.1"), effects={"warp"})
+    assert G.run_back(spec, "output.all.image") == ("warp.1.slot.1",)
+    assert G.overlays(spec.wires, "composite.2") == ("warp.1.slot.1",
+                                                     ("composite.2", "composite.1"))
+    assert G.picture_behind(spec.wires, "scene") == "scene"
+    assert G.hands_words(spec.wiring()) == "hands: over"
+    from hyperspace import graphview
+    assert graphview.picture_port(spec, "output.all.image") == "composite.1.under"
+    assert graphview.picture_now(spec, "output.all.image") == "warp.1.slot.1"

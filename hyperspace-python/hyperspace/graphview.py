@@ -5550,7 +5550,7 @@ def knob_pin(pin: str) -> str | None:
 def spec_name(pin: str, render_graph=None) -> tuple[str | None, str | None]:
     """A canvas pin or node id (`rout:<node>`, `rin:<node>/<port>`,
     `render:<node>`), or a name as the loadable patch's graph says it → (that
-    name — `hands.2`, `acid.2`, `output.2.hands`, `scene.geometry` —,
+    name — `hands.2`, `acid.2`, `output.2.image`, `scene.geometry` —,
     None), or (None, why it is no name a wire may use). The canvas's
     names are the section's, so a pin is its name.
     `render_graph` is unused: kept for the callers' signature."""
@@ -6268,6 +6268,8 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
             if entry not in nodes and not any(e.get("kind") == entry["kind"] for e in nodes):
                 nodes.append(dict(entry))
         for a, b in SCENE_CHAIN:
+            if b == f"{rgraph.ALL_OUTPUTS}.image":
+                b = all_in
             if {"from": a, "to": b} not in wires:
                 wires.append({"from": a, "to": b})
         doc["wires"] = wires
@@ -6678,8 +6680,8 @@ INSERT_MENU = (("composite", "composite"), ("switch", "switch"), ("delay", "dela
 GEOMETRY_NODE = ("{label} makes geometry, not a picture: it goes into scene.geometry, not "
                  "onto a cable")
 SCENE_NODE = "{label} takes geometry, not a picture: it does not go onto a cable"
-HANDS_NODE = ("{label} draws the hands over a picture: wire it into an output's hands or a "
-              "composite's over, it does not go onto a cable")
+HANDS_NODE = ("{label} draws the hands over a picture: wire it into a composite's over "
+              "(starters ▸ hands over does it on a cable), it does not go onto a cable")
 MASK_NODE = "{label} makes a mask, not a picture: wire it into a cut's mask, not onto a cable"
 OUTPUT_NODE = "{label} is a window: a picture is wired into it, it goes onto no cable"
 NOT_ON_CABLE = "{label} does not go onto a cable"

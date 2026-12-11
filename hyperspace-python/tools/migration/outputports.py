@@ -38,7 +38,7 @@ from typing import Any
 PORTS = ("hands", "guide", "depth")
 ALL = "output.all"
 GROUND = "ground"
-GROUP = "hands over"
+GROUP = "hands overlay"
 _PORT = re.compile(r"output\.(all|[1-9][0-9]*)\.(image|hands|guide|depth)")
 _OLD = re.compile(r"output\.[1-9][0-9]*\.hands")
 _LAYER = re.compile(r"hands\.([1-9][0-9]*)\.layer")
