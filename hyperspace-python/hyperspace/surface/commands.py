@@ -1,0 +1,155 @@
+"""The protocol's messages a client sends and the engine answers: a command,
+a batch of them, and the reply.
+
+A **command** is a verb, the id it acts on and its arguments. A **batch** is
+the commands a client sends together: the engine lands it whole, as one undo
+step named by `label`, or refuses it whole, writing nothing. `dry` asks
+whether it would land and writes nothing. `epoch` is the graph epoch the
+client read its ids under (its deck's graph section's, `GraphSection.epoch`);
+a batch read under another is refused, since an id may name another node now.
+
+Each message is JSON as it stands (`to_json`, `from_json`), so a transport
+moves it without knowing what it says. `from_json` refuses what it cannot
+read in words, never raises.
+
+The verbs and their arguments (`VERBS`):
+
+- ``set``: one of ``norm`` (0–1 along the taper), ``value`` (the param's own
+  units, clamped or wrapped and snapped), ``choice`` (an enum's choice by
+  name) or ``on`` (a toggle); ``if``, a norm, is compare-and-set: the batch
+  is refused when the base has moved more than a detent from it.
+- ``nudge``: ``norm`` or ``value``, added to a continuous param's base
+  unsnapped, as the mouse's moves are.
+- ``press``: a trigger fired.
+
+A leaf but for `refusal`."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+from .refusal import BAD_COMMAND, Refusal
+
+PROTOCOL = "hyperspace.control/1"
+
+# verb → the arguments it takes, exactly one of the first group when there is one
+VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "set": (("norm", "value", "choice", "on"), ("if",)),
+    "nudge": (("norm", "value"), ()),
+    "press": ((), ()),
+}
+
+
+def _bad(words: str) -> Refusal:
+    return Refusal(BAD_COMMAND, words)
+
+
+@dataclass(frozen=True)
+class Command:
+    """`verb` on `id` with `args`, as `VERBS` lists them."""
+
+    verb: str
+    id: str = ""
+    args: Mapping[str, Any] = field(default_factory=dict)
+
+    def to_json(self) -> dict[str, Any]:
+        return {"verb": self.verb, "id": self.id, **self.args}
+
+    @classmethod
+    def from_json(cls, doc: Any) -> Command | Refusal:
+        if not isinstance(doc, dict):
+            return _bad(f"a command is an object, not {type(doc).__name__}")
+        verb = doc.get("verb")
+        if verb not in VERBS:
+            return _bad(f"no verb {verb!r}: the verbs are {', '.join(VERBS)}")
+        pid = doc.get("id", "")
+        if not isinstance(pid, str) or not pid:
+            return _bad(f"{verb} names no id")
+        one, also = VERBS[verb]
+        args = {k: v for k, v in doc.items() if k not in ("verb", "id")}
+        extra = sorted(set(args) - set(one) - set(also))
+        if extra:
+            return _bad(f"{verb} takes no {', '.join(extra)}")
+        given = [k for k in one if k in args]
+        if one and len(given) != 1:
+            return _bad(f"{verb} {pid} takes exactly one of {', '.join(one)}")
+        return cls(verb, pid, args)
+
+
+@dataclass(frozen=True)
+class Batch:
+    """A client's commands, landed whole or refused whole (see the module)."""
+
+    client: str
+    commands: tuple[Command, ...]
+    label: str = ""
+    epoch: int | None = None
+    dry: bool = False
+
+    def to_json(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"client": self.client, "label": self.label,
+                               "commands": [c.to_json() for c in self.commands]}
+        if self.epoch is not None:
+            out["epoch"] = self.epoch
+        if self.dry:
+            out["dry"] = True
+        return out
+
+    @classmethod
+    def from_json(cls, doc: Any) -> Batch | Refusal:
+        if not isinstance(doc, dict):
+            return _bad(f"a batch is an object, not {type(doc).__name__}")
+        client, label = doc.get("client"), doc.get("label", "")
+        if not isinstance(client, str) or not client:
+            return _bad("a batch names its client")
+        if not isinstance(label, str):
+            return _bad("a batch's label is words")
+        epoch = doc.get("epoch")
+        if epoch is not None and (isinstance(epoch, bool) or not isinstance(epoch, int)):
+            return _bad(f"an epoch is a whole number, not {epoch!r}")
+        raw = doc.get("commands")
+        if not isinstance(raw, list) or not raw:
+            return _bad("a batch holds a list of one command or more")
+        dry = doc.get("dry", False)
+        if not isinstance(dry, bool):
+            return _bad(f"dry is true or false, not {dry!r}")
+        commands = []
+        for i, c in enumerate(raw):
+            got = Command.from_json(c)
+            if isinstance(got, Refusal):
+                return got.placed(i)
+            commands.append(got)
+        return cls(client, tuple(commands), label, epoch, dry)
+
+
+@dataclass
+class Reply:
+    """What the engine says to a batch: `ok` and each command's `results`
+    (what it landed on, in the three forms), or the `refusal` and nothing
+    written. `deck` names the deck it landed on, as the panel says it;
+    `epoch` and `serial` are the engine's after the batch."""
+
+    ok: bool
+    refusal: Refusal | None = None
+    results: list[dict[str, Any]] = field(default_factory=list)
+    deck: str = ""
+    epoch: int = 0
+    serial: int = 0
+    dry: bool = False
+
+    def to_json(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"ok": self.ok, "deck": self.deck, "epoch": self.epoch,
+                               "serial": self.serial, "results": self.results}
+        if self.refusal is not None:
+            out["refusal"] = self.refusal.to_json()
+        if self.dry:
+            out["dry"] = True
+        return out
+
+
+def finite(v: Any) -> bool:
+    """A number JSON can carry and a param can take: not a bool, not NaN or ±inf."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)

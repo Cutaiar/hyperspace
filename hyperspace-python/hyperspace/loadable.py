@@ -131,6 +131,7 @@ from . import (
     routing,
     schema,
     undo,
+    writes,
 )
 from .fx import declare as declare_fx
 from .geometry import SHAPES
@@ -444,6 +445,10 @@ class GraphSection:
     Owned by `LoadedPatch` (`LoadedPatch.graph`); the app and the tools attach the
     renderer."""
 
+    # the graph epoch this section last landed under (`writes.landed`); class-level
+    # so a section from before a hot reload has one
+    epoch: int = 0
+
     def __init__(self, reg, fx=None, renderer=None):
         self.reg = reg
         self.fx = fx if fx is not None else getattr(reg, "fx_state", None)
@@ -522,7 +527,8 @@ class GraphSection:
         Every media channel the graph has gets an entry of its own
         (`graph.with_channels`): one a wire or a key alone declared stays
         when a later edit takes that wire or key away, so only a Delete
-        removes a channel and its bin."""
+        removes a channel and its bin. Every landing moves the graph epoch
+        and keeps it as the section's (`epoch`, `writes.landed`)."""
         if spec is not None:
             entered = with_channels(spec, spec.channel_letters())
             if entered is not spec:
@@ -530,6 +536,7 @@ class GraphSection:
         self._settle(spec)
         self.spec, self.doc = spec, copy.deepcopy(doc)
         self.free = copy.deepcopy(free)
+        self.epoch = writes.landed()
         self._push()
         if self.on_land is not None:
             self.on_land()
