@@ -112,6 +112,26 @@ class PanelClient:
         e = self.entry(pid)
         return None if e is None else e["value"]
 
+    def library(self, group: str) -> dict[str, Any] | None:
+        """Library group `group` as a strip shows it (`Surface.library`); None: refused."""
+        got = self.api.library(self.me, group)
+        return got if isinstance(got, dict) else None
+
+    def effects(self, query: str = "") -> dict[str, Any] | None:
+        """The effect files the deck can add, by family (`Surface.effects`); None: refused."""
+        got = self.api.effects(self.me, query)
+        return got if isinstance(got, dict) else None
+
+    def picture(self, kind: str, pid: str, at: float | None = None) -> dict[str, Any] | None:
+        """Picture `pid` of `kind`: its texture handle and cell (`Surface.picture`);
+        None while it is not made, or refused."""
+        got = self.api.picture(self.me, kind, pid, at)
+        return got if isinstance(got, dict) else None
+
+    def ask_pictures(self, kind: str, ids: list[str], play: str | None = None) -> None:
+        """These pictures are shown this frame, and `play`'s loop plays (`Surface.ask_pictures`)."""
+        self.api.ask_pictures(self.me, kind, ids, play)
+
     # ---- writing ----
 
     def send(self, *commands: Command, label: str = "") -> None:
