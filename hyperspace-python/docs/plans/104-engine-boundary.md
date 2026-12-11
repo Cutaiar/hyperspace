@@ -1,6 +1,7 @@
 # Plan 104: the engine boundary, a remote control receiver, and the control window out of the render process
 
-**Status: a plan, not a decision.** Every recommendation below is mine, and the owner
+**Status: a plan. The owner has answered four of its questions (§0.1); the rest are
+open.** Every recommendation not marked as the owner's is mine, and the owner
 decides. No application code changes. This branch adds one tool,
 `tools/panel_reach.py`, its generated output under
 [`assets/104-engine-boundary/`](assets/104-engine-boundary/), and this document.
@@ -21,8 +22,8 @@ need. Where they disagree with the code, the code wins.
 
 ## 0. At a glance
 
-**The owner's goal.** A network-addressable control surface over HTTP, the *remote
-control receiver*. Its first consumer is Telephone. The same surface must serve the
+**The owner's goal.** A network-addressable control surface, the *remote control
+receiver*. HTTP was the first word for it, but the transport is open (§0.1). Its first consumer is Telephone. The same surface must serve the
 VST/DAW plugin, a phone and a second Mac, and, in principle, the whole control window
 must be able to run in another process from the one that renders.
 
@@ -39,8 +40,8 @@ plan proposes replacing that row (§7.1).
    It has three channels, as plan 103 D1 proposed: a **snapshot**, a **command
    batch**, and an **event feed**. Two more channels sit beside them: **fast feeds**
    (values and lanes a client has subscribed to, latest-wins) and **pictures**
-   (textures in process, shared surfaces on one Mac, encoded streams across
-   machines).
+   (textures in process, shared surfaces on one Mac, and encoded streams across
+   machines later).
 2. **Commands land in the scene-setter slot (frame step 2), whole or not at all.**
    Each batch is one undo step, carries a compare-and-set guard, and returns the
    engine's own refusal words. `graphview.Edit` is already this shape and becomes
@@ -50,21 +51,33 @@ plan proposes replacing that row (§7.1).
    that any client may answer. `learn.Learn.pending` already works this way.
 4. **The panel moves in four steps:** first behind a ratcheted import wall, then onto
    a mirror, then onto a transport, and only then into its own process. Each step
-   ships on its own. Telephone's first slice is built on the same API in the first
-   phase, so the API is proven by an outside consumer before the panel relies on it.
+   ships on its own. Two panels on one engine are supported from the start, and
+   everything runs on one machine for now (§0.1). Telephone's first slice is built
+   on the same API in the first phase, so the API is proven by an outside consumer
+   before the panel relies on it.
 
-**What the owner must decide** is listed in §8. The decisions that gate Phase 1 are
-these:
+### 0.1 What the owner has answered
+
+| Question | The owner's answer | What changes in this plan |
+|---|---|---|
+| A client and a desk write the same base in one frame (§3.2) | **Last writer wins.** An unlikely edge case, not to be a point of contention | No tie rule and no test to pin today's order. The client slot runs last in the scene-setter slot, so a panel write still lands after a desk's, as today |
+| Two full panels live at once (§3.3) | **Yes, and gracefully: it need not be polished, but it must never crash or break.** Node positions on the graph need not be shared between panels; they can be each panel's own state | Two panels is a Phase 1 requirement with its own tests (§3.3, §5). GRAPH's layout becomes panel-local (§3.3) |
+| Networked machines (§3.7, §3.8) | **Deferred.** Build primitives that would work across a network, but assume one machine. No LAN, no second Mac, no live pictures to another machine yet | Phase 2 is loopback only. The phone, the second Mac and encoded pictures move to "Later" (§4) |
+| The transport (§3.8) | **Not decided, and not sold on HTTP or WebSocket.** Open to any option that is fast, low-latency and reliable, with a well-developed ecosystem that is easy to integrate | §3.8 is now a comparison of transports, and a transport spike (P0.5) decides between them on measurements |
+
+### 0.2 What the owner must still decide
+
+The rest of §8. The decisions that gate Phase 1 are these:
 
 | # | Decision | My recommendation |
 |---|---|---|
 | E1 | Replace DECISIONS line 33 ("One Python process…") with "the control window is a client of the engine's control API" | Yes, worded as in §7.1 |
 | E2 | Does `graphview` belong to the engine (the edit layer) or to the panel? | The engine. `loadable` already imports it (§2.4) |
-| E3 | Where does a client's command land? | The scene-setter slot, drained through a `ClientsDevice` in `DeviceRegistry.poll`, capped per frame (§3.2) |
+| E3 | Where does a client's command land? | The scene-setter slot, drained through a `ClientsDevice` in `DeviceRegistry.poll`, capped per frame; last writer wins (the owner's) (§3.2) |
 | E4 | Who owns undo? | The engine. A command carries its own step, and `undo.push` leaves the panel (§3.4) |
 | E5 | Are the panel's modals engine questions? | Yes (§3.5) |
-| E6 | What is the first transport? | Loopback HTTP + WebSocket with a token file, a UDP datagram port for fast ingest, and nothing on the LAN until a later decision (§3.8) |
-| E7 | Threads | Socket I/O on one I/O thread, parsing and landing on the frame thread. The alternative is plan 103 D9's thread-free polling (§3.8) |
+| E6 | What is the first transport? | Decided by the transport spike (P0.5) between ZeroMQ, WebSocket and gRPC, behind a protocol that names no transport. My lean is ZeroMQ (§3.8). Loopback only (the owner's) |
+| E7 | Threads | Follows E6: with ZeroMQ, none of the engine's own; with WebSocket or gRPC, one I/O thread (§3.8) |
 | E8 | Phase 1's wall | A ratchet (counts may only fall), not a wall that must hold on day one (§4) |
 
 ---
@@ -80,8 +93,9 @@ stakeholder reads, what it writes, how fast it needs both, and what it must neve
 | **Telephone** (plan 103) | a snapshot, the change events, descriptions | `set`/`ramp` batches, later graph edits | < 2 Hz events, one batch per utterance | touch files, devices, outputs or meta params (103 D10) |
 | **VST/DAW plugin** (plan 90 §4) | R1: name, dirty flag, lane labels, status (< 1 Hz); R8: an edited-patch event | R2: rare commands; R3: a 60–120 Hz host feed, latest-wins, "must not go through HTTP"; R4: audio; R6: a patch blob in and out | R5: the host's monotonic clock | R7: be driven by any local process without a token |
 | **DAW plugin spike** (plan 95) | the panel's pixels, offscreen, at a requested size | imgui input; slot gestures (begin/perform/end) | 60 Hz pixels, input at once | embed Python in the DAW |
-| **Phone** [I] | a page of controls and a small picture | bases, a few verbs | 10–30 Hz, LAN | reach files or devices |
-| **Second Mac** [I] | the whole panel, pictures included | everything the panel writes | 60 Hz over the LAN | hold up the render Mac's frame |
+| **A second panel on the same Mac** (the owner's: must work) | what the first panel reads | what the first panel writes | as the panel | crash, or break the first panel |
+| **Phone** [I] (deferred: the owner's) | a page of controls and a small picture | bases, a few verbs | 10–30 Hz, LAN | reach files or devices |
+| **Second Mac** [I] (deferred: the owner's) | the whole panel, pictures included | everything the panel writes | 60 Hz over the LAN | hold up the render Mac's frame |
 | **Dylan's desk, OSC, MIDI** | (unchanged) | bases at step 2, feeds at step 8 | as today | change because of this plan |
 | **Tests, `headless.py`, `tools/app_driver.py`** | the API without GL | commands | synchronous | need a window to drive a command |
 | **Hot reload** (`hotreload.HotReloader`) | | | | lose a socket or a client's session on reload |
@@ -103,8 +117,9 @@ stakeholder reads, what it writes, how fast it needs both, and what it must neve
   fallback (§4, P2.6), not as the architecture.
 - *The second Mac against frame cost.* A panel across the LAN needs encoded pictures.
   Encoding on the render Mac costs GPU and CPU (NDI out already reads back through
-  two PBOs, `media.publish.NdiOut`). That cost must be opt-in per stream and
-  measured.
+  two PBOs, `media.publish.NdiOut`). The owner has deferred networked machines, so
+  this conflict waits. The primitives below are chosen so that it can be met later
+  without a new protocol.
 
 ---
 
@@ -401,22 +416,19 @@ snapshot or apart.
 
 **Conflicts.**
 
-- A changes *who wins* when a device and the panel write the same base in one frame.
-  Today the panel writes last. Under A the panel lands at step 2, and the device's
-  order in `[[devices]]` decides. I found no test that pins the current order [I];
-  it needs one in Phase 1.
+- A changes *when* the panel's write lands in the frame, from step 15 to step 2.
+  The owner's rule is that the last writer wins and the tie is not worth a rule
+  (§0.1). The `ClientsDevice` is polled after every other device, so a client's
+  write in a frame still lands after a desk's, as the panel's does today.
 - C keeps two write paths, which defeats the point.
 
 **Cost.** A is S–M. The landing itself is a short drain loop, but the ordering test
 and the panel's queueing are real work.
 
-**My recommendation: A**, with the `ClientsDevice` first in `[[devices]]` order so a
-physical desk still wins a tie in the same frame. That is my guess at what a show
-wants; the owner decides. Ramps (103 D7) are stepped at the same slot. A drag
-gesture's *perform* updates the queued value latest-wins, so a 120 Hz mouse costs
-one write per frame.
-
-**Owner decides:** the tie rule between a client and a device in the same frame.
+**My recommendation: A**, the `ClientsDevice` polled last. Between clients, commands
+land in the order they arrived, so the last writer wins there too. Ramps (103 D7)
+are stepped at the same slot. A drag gesture's *perform* updates the queued value
+latest-wins, so a 120 Hz mouse costs one write per frame.
 
 ### 3.3 Identity and concurrency across clients
 
@@ -453,16 +465,40 @@ one write per frame.
   `performer` (103 D10's allowlist), or `plugin` (R1–R8). The allowlist is enforced
   in the engine.
 
-**Conflict.** Several panels at once, say the render Mac's and a second Mac's. Do
-they share a pointer or have one each? Do they see each other's selection?
+**Two panels at once (the owner's: yes, gracefully).** The owner's bar is that two
+panels on one engine never crash and never break each other. They need not be
+polished. Each panel has its own pointer, selection, page and editor state. They
+share the engine's state and see each other's writes through events. What can go
+wrong, and what holds it:
 
-**Cost.** M.
+| Failure | What holds it |
+|---|---|
+| A panel acts on a node, row or question the other just removed | Every id-bearing command carries its epoch. A stale id is refused in words, never raised. The panel re-reads its snapshot and drops the stale selection, as `ui_graph.settle` already does when a load lands without the selected node |
+| Two panels answer the same question | The first answer wins. The second gets "already answered" with the answer given |
+| A panel's mirror drifts from the engine | Events carry the write serial. A panel that sees a gap asks for a snapshot |
+| Undo steps from two panels interleave on one stack | Accepted (§3.4): each step is labelled with its client, and ⌘Z on either panel steps the shared stack |
+| One panel's per-frame reads slow the frame for both | Each fast feed costs only the ids that panel subscribed to and only those that changed (§3.11) |
+| One panel crashes | Phase 3: the engine drops its session and keeps rendering. In Phases 1–2, the second panel is a test client in the same process, so a crash there is a test failure |
 
-**My recommendation:** a pointer and a selection per client, with presence events
-("Mac 2 is on deck B, has `kaleido.1` selected") so each panel can show the others
-[I].
+**GRAPH's layout is panel-local (the owner's).** Today a node's position is part of
+the loadable patch (`loadable.LAYOUT_KEY`, read by `loadable.read_positions`; a new
+node's position comes from `graphview.new_layout`), so dragging a node is an engine
+write. Under this plan:
 
-**Owner decides:** whether two full panels may be live at once.
+- Dragging a node changes only that panel's layout. It is not a command, not an
+  undo step, and not sent to other panels.
+- A node added by any client comes with the engine's suggested position
+  (`graphview.new_layout`). Each panel places it there unless it has its own.
+- **The file keeps its layout.** A load gives every panel the file's layout. A save
+  writes the layout of the panel that saved; a save from a client with no layout
+  (Telephone, the plugin) keeps the file's [I]. This keeps the file format as it is
+  (REVIEW.md, "a saved id or key is part of a file format").
+
+**Cost.** M, plus S for the two-panel tests (§5).
+
+**My recommendation:** a pointer and a selection per client, as above, with presence
+events ("panel 2 is on deck B, has `kaleido.1` selected"), so each panel can show
+the other's selection if it wants to [I].
 
 ### 3.4 Undo ownership
 
@@ -559,17 +595,20 @@ textures through the shared context, but obtains them through the API
   simple and portable, but every frame read back costs bandwidth on the render
   thread.
 
-**Across machines.** NDI is already in the build (`media/ndi.py` in,
-`media.publish.NdiOut` out, read back through two PBOs on a thread). The other
-choice is H.264 or MJPEG over the WebSocket. Thumbnails across machines should be
-small JPEGs at a low rate, not video [I].
+**Across machines (deferred: the owner's).** For later: NDI is already in the build
+(`media/ndi.py` in, `media.publish.NdiOut` out, read back through two PBOs on a
+thread). The other choice is H.264 or MJPEG over the transport. Thumbnails across
+machines should be small JPEGs at a low rate, not video [I]. Nothing in this plan
+builds them. The one thing it keeps for them is that a picture is requested by name
+(`picture(kind, id)`), so a later transport can answer with an encoded stream
+instead of a surface.
 
 **Which pictures, at what rate** [I]:
 
-| Picture | Size | Rate | Same Mac | Across machines |
+| Picture | Size | Rate | Same Mac | Across machines (later) |
 |---|---|---|---|---|
 | ON AIR inset, GRAPH backdrop | output-sized | 60 Hz | S1 or S2 | NDI (opt-in) |
-| node thumbnails | ~100 px, many | ≤ 15 Hz | atlas on S1/S2 | JPEG atlas over WS |
+| node thumbnails | ~100 px, many | ≤ 15 Hz | atlas on S1/S2 | JPEG atlas |
 | effect picker previews | ~100 px | on open | atlas | JPEG |
 | media cells | small | ≤ 15 Hz | atlas | JPEG |
 | `panel:graph` (panel → engine) | canvas | 60 Hz | Syphon into `SyphonSource` | NDI into the engine |
@@ -582,53 +621,88 @@ S1 with an atlas against S2 on the owner's Mac for:
 - `panel:graph` in reverse.
 
 It should report the GPU and frame-time cost on the render side. Until the spike
-reports, Phase 3 is not sized.
-
-**Owner decides:** whether a second Mac's panel shows live pictures at all, or only
-thumbnails.
+reports, Phase 3 is not sized. Two panels on one Mac read the same surfaces, so a
+second panel costs no extra render-side picture work under S1 or S2 [I]; the spike
+checks this.
 
 ### 3.8 Transport, encoding, discovery and auth
 
-**Options.**
+**The owner's terms.** One machine for now. The transport is open: it must be fast,
+low-latency and reliable, with a well-developed ecosystem that is easy to integrate.
+Primitives built now should work across a network later without a new protocol.
 
-- **Commands and events:** HTTP for one-shot commands and snapshots, plus one
-  WebSocket per client for events and fast feeds. Alternatives are gRPC, OSC
-  (`osc.py`), and plan 95's Unix socket with newline-delimited JSON.
-- **Fast ingest (R3):** a UDP port of datagrams, read without blocking as
-  `osc.Server.read` reads, capped as `osc.MAX_DATAGRAMS` (512) caps it. The plugin
-  says R3 "must not go through HTTP".
-- **Encoding:** JSON first; msgpack, or a binary frame for fast feeds, if
-  measurement asks.
-- **Discovery:** a per-user file holding the port and token (R7) on loopback. Bonjour
-  (`_hyperspace._tcp`) on the LAN later.
-- **Auth:** a per-user token file on loopback (R7). Pairing on the LAN: a code shown
-  on the render Mac's panel, and a per-client token stored after that. TLS on the
-  LAN [I: Python's `ssl` with a self-signed certificate pinned at pairing].
+**What the transport must carry** (from §3.1 and §1):
 
-**Threads.** The GIL is on in this build (plan 91 [M]).
+| Channel | Direction | Shape | Needs |
+|---|---|---|---|
+| Commands and replies | client → engine → client | request/reply, ordered per client | reliable, in order, a reply per batch |
+| Snapshots | engine → client | large reply, on request | reliable; can be 100s of kB |
+| Events | engine → client | a stream, ordered | reliable, in order; a gap is detectable |
+| Fast feeds | engine → client | a stream per subscription | latest-wins, may drop |
+| Fast ingest (R3) | client → engine | a stream | latest-wins, may drop; "must not go through HTTP" (plan 90 R3); host timestamps (R5) |
+| Pictures | engine ↔ client | surfaces, not bytes (§3.7) | out of band on one Mac |
 
-- *Option T0 (103 D9):* no thread. Every socket is non-blocking and read in the
-  `ClientsDevice`'s `poll`. This is cheap and proven by `osc.py`. But a WebSocket
-  handshake, TLS, or a large snapshot write on the frame thread is a stall risk.
-- *Option T1:* one I/O thread owns the sockets and moves bytes into queues. The frame
-  thread parses and lands. The I/O thread holds the GIL only while it copies bytes.
-  Precedents are the `link-follow` and `media-ndi-out` threads (`linkfollow`,
-  `media.publish.NdiOut`).
+**The protocol names no transport.** Its messages are `hello`, `batch`, `reply`,
+`snapshot`, `event`, `subscribe`, `feed` and `ingest`. They are defined once, with
+a schema and a version (§3.10), and encoded by one codec. JSON first; msgpack if the
+spike asks. A transport is an adapter that moves those messages, and the
+`surface` package never imports one. The in-process panel uses a loopback adapter
+with no sockets. That is what keeps a later network adapter from needing a new
+protocol.
 
-**My recommendation:** T1 for TCP/WebSocket, and T0 for the UDP ingest (the
-`osc.py` pattern). DECISIONS line 329 already bars blocking the frame thread, and T1
-keeps encoding and TLS off it. Snapshots are built on the frame thread (they read
-live state) and encoded on the I/O thread.
+**The options** [W, from each project's documentation as I recall it; the spike
+checks the claims that matter]:
 
-**Loopback first.** The engine binds 127.0.0.1 only until the owner decides the LAN
-(§8).
+| Option | Fits the channels | Ecosystem: Python (engine, Telephone [I]), C++ (the JUCE plugin), TypeScript, Swift | On the frame thread | One machine → network later | Costs |
+|---|---|---|---|---|---|
+| **ZeroMQ** (`pyzmq`, `cppzmq`, `zeromq.js`; libzmq underneath) | all of them, with patterns built in: ROUTER/DEALER for commands and replies, PUB/SUB for events and feeds, a conflating socket for latest-wins (`ZMQ_CONFLATE`, one-part messages only), PULL for ingest | mature in all four; a brokerless C library with bindings everywhere | sockets polled without blocking (`zmq.NOBLOCK`, `zmq.Poller`), so no thread of the engine's own; libzmq does its I/O on its own threads in C, off the GIL | the same code on `ipc://` (Unix socket) now, `tcp://` later | no browser client; no auth on `ipc://` beyond file permissions (fine for R7 on one machine); CURVE encryption exists for later; framing is ours, no schema of its own |
+| **WebSocket** (`websockets` on asyncio, or `wsproto` with no I/O of its own) | commands, events, feeds on one connection; latest-wins is ours; ingest needs a second socket or datagrams | universal, and the only option a browser speaks; JUCE needs a third-party client [I] | `wsproto` can run non-blocking on the frame thread; `websockets` wants an asyncio loop on a thread | the same code on loopback and the network; TLS later | TCP head-of-line blocking for feeds (plan 90 §3.1 rejects it for R3); per-message framing cost; no schema |
+| **gRPC** (`grpcio`, protobuf) | commands as unary calls, events and feeds as server streams, ingest as a client stream | first-class codegen for Python, C++, TypeScript (grpc-web, through a proxy), Swift; typed schema across languages | `grpcio` runs its own threads; the frame thread drains a queue | the same code on a Unix socket and TCP | a heavy dependency; generated modules and hot reload need care [I]; HTTP/2 head-of-line blocking for feeds; the browser needs a proxy |
+| **OSC over UDP** (`osc.py`, `pythonosc`, already in the build) | ingest and feeds | wide in music software | already polled at step 2 (`osc.Server.read`, `MAX_DATAGRAMS`) | yes | not reliable, unordered, no replies: wrong for commands and events |
+| **A Unix socket with our own framing** (plan 95's newline-delimited JSON) | all of them, built by hand | nothing to depend on | non-blocking reads at step 2, as OSC | a TCP socket later, same framing | we own the reconnects, the back-pressure and the latest-wins logic |
 
-**Library [W].** Python's standard library has no WebSocket. Candidates are the
-`websockets` package (asyncio, on the I/O thread) and a small hand-written RFC 6455
-framing.
+**My lean: ZeroMQ, confirmed or overturned by the spike.**
 
-**Owner decides:** the dependency; whether the LAN is in scope this year; whether
-a phone gets a web page served by the engine.
+- It is the only option whose patterns cover every channel above, latest-wins feeds
+  and drop-old ingest included. With the others we would write those ourselves.
+- `ipc://` now and `tcp://` later is the owner's "primitives that would work across
+  a network", with no change but the address.
+- The engine needs no thread of its own to serve it. That keeps plan 103 D9's
+  "no thread", and DECISIONS line 329's "nothing blocks the frame thread" at once.
+- Its cost is reach: no browser. A phone or a web page later would need a small
+  WebSocket bridge [I]. The owner has deferred both.
+
+WebSocket is the choice if browser reach matters sooner than speed. gRPC is the
+choice if one typed schema across Python, C++ and Swift matters most.
+
+**The transport spike (P0.5).** Build the same three messages (a `batch` with its
+`reply`, an `event` stream, a 60 Hz `feed` of 200 ids) on ZeroMQ, on WebSocket
+(`wsproto` and `websockets`), and on gRPC, against a stub engine that runs a
+60 Hz frame. Measure, on the owner's Mac:
+
+- the round trip of a batch on loopback, p50 and p99;
+- the frame thread's cost per frame with 0, 1, 2 and 4 clients attached;
+- what a client dropped or stalled does to the frame;
+- the effort to write a client in Python (Telephone) and in C++ (a JUCE stub for the
+  plugin).
+
+The owner picks from the numbers.
+
+**Threads.** The GIL is on in this build (plan 91 [M]). With ZeroMQ the engine polls
+its sockets at step 2 and needs no thread of its own. With WebSocket (`websockets`)
+or gRPC, one I/O thread owns the sockets and moves bytes into queues, and the frame
+thread parses and lands. With either, snapshots are built on the frame thread,
+because they read live state.
+
+**Discovery and auth, one machine.** A per-user file holding the endpoint and a
+token, readable only by the user (plan 90 R7). On `ipc://` or a Unix socket, the
+socket file's permissions already do most of that work. The token still names the
+client's role (§3.3).
+
+**Later, networked machines (deferred: the owner's).** Discovery on the LAN
+(Bonjour), pairing, and encryption (CURVE for ZeroMQ, TLS for the others) are not
+built. They are listed only so the protocol leaves room for them: `hello` carries a
+token and a role whatever the transport.
 
 ### 3.9 The process and window model
 
@@ -721,7 +795,7 @@ container.
 | fast feeds | after step 11, only the subscribed ids that changed | O(subscribed changes) |
 | snapshots | on request, built on the frame thread | measured, and refused if asked for more often than a cap |
 | pictures | render side | opt-in per stream (§3.7) |
-| encoding and sockets | I/O thread (T1) | off the frame |
+| encoding and sockets | the transport's own threads (libzmq's), or one I/O thread for WebSocket or gRPC (§3.8) | off the frame |
 
 **What the split gives back:** with the panel in its own process (Phase 3), its
 imgui build and draw, 4–6 ms by plan 91's figures, leave the render frame. Those
@@ -741,19 +815,21 @@ were the owner's words behind plan 91: "the UI out of the hot path".
 Each phase ships on its own and leaves main green. Sizes are for one agent with review
 [I].
 
-### Phase 0: inventory, decisions, and the picture spike
+### Phase 0: inventory, decisions, and two spikes
 
 | Item | Size | Notes |
 |---|---|---|
 | P0.1 This plan and `tools/panel_reach.py` | done here | |
 | P0.2 The owner answers §8, and the DECISIONS row of §7.1 lands | S | gates P1 |
 | P0.3 **Picture-transport spike** on the owner's Mac (§3.7): Syphon with an atlas against raw IOSurface, inset at 60 Hz, 40 thumbnails at 15 Hz, `panel:graph` reversed; render-side cost | M | runs in parallel with all of Phase 1; gates Phase 3's sizing |
-| P0.4 A test that pins today's tie between a device's base write and the panel's in one frame | S | so P1.3's change of order is deliberate |
+| P0.4 *(dropped: the owner rules last writer wins, so today's tie needs no test)* | — | |
+| P0.5 **Transport spike** (§3.8): a batch and its reply, an event stream and a 60 Hz feed of 200 ids on ZeroMQ, WebSocket and gRPC, against a stub engine at 60 Hz; loopback round trip p50/p99, frame-thread cost with 0, 1, 2 and 4 clients, a stalled client's effect, and the effort of a Python and a C++ client | M | runs in parallel with P1.1–P1.4, which need no transport; gates P1.5 and P2.1 |
 
 **Unblocks:** Phase 1.
 
-**Done when:** the decisions are written down as DECISIONS rows and the spike's
-numbers are in `docs/plans/assets/104-engine-boundary/`.
+**Done when:** the decisions are written down as DECISIONS rows, both spikes'
+numbers are in `docs/plans/assets/104-engine-boundary/`, and the owner has picked a
+transport.
 
 ### Phase 1: the API in process, Telephone's slice on it, the panel behind a ratchet
 
@@ -769,13 +845,15 @@ numbers are in `docs/plans/assets/104-engine-boundary/`.
 | P1.8 **The ratchet**: a test that runs `tools/panel_reach.py`'s scan and fails if any panel module's count of non-static engine sites, or of `undo` writes, rises above a committed baseline (as `tools/prose_audit.py baseline` does for prose) | S | E8 |
 | P1.9 Page migrations, one PR per page, each lowering the baseline: the 13 near-clean modules first, then the widgets in `ui.Panel` (`_slider`, `_combo`, `_check`, `_mod_dot`, `_learn_frame`), then `ui_loadable`, `ui_routing`, `ui_desk`, `ui_pad`, `ui_surface` (gestures), and GRAPH last | L (many S) | can run as several parallel sessions, one per page |
 | P1.10 The selection published as a command; node mode reads the holder's selection, not the panel's | S | removes §2.4's dependency |
+| P1.11 GRAPH's layout made panel-local (§3.3): node drags leave the command path; the engine suggests a new node's position; a save writes the saving panel's layout | S–M | the owner's |
+| P1.12 **Two clients at once** (§3.3): every stale id refused in words, questions answered once, a gap in events heals by a snapshot; a test that runs two panel mirrors and a Telephone stub against one engine with interleaved random commands for many frames, and asserts no exception and that each mirror matches the engine's snapshot at the end | M | the owner's "never crash"; the second *window* comes in Phase 3 |
 
 Two corrections to the expected shape:
 
 - **Telephone's slice needs a transport in Phase 1.** Telephone is another repository
-  and another process. I recommend pulling a minimal loopback HTTP/WebSocket server
-  (P2.1, with T1 and the token file) into Phase 1 for Telephone alone, while the
-  panel stays in process.
+  and another process. I recommend pulling a minimal form of P2.1 (the transport the
+  spike picked, on one machine, with the token file) into Phase 1 for Telephone
+  alone, while the panel stays in process.
 - **"The panel talks only to the client API, enforced by an import wall" cannot
   hold on the first day of Phase 1.** There are 4,245 sites (§2.2). Phase 1 ends when
   the ratchet reaches zero non-static sites outside the named pure leaves. Only then
@@ -801,28 +879,27 @@ the test rig driving commands without a window (`headless.make_app` plus `surfac
 
 - Telephone sets and ramps a performance param on a running engine through the
   API, and "undo that" undoes the batch.
+- The two-client test (P1.12) passes.
 - The ratchet is at zero and the wall test holds.
 - No panel module calls `undo.push`.
 
-### Phase 2: the transport, and outside clients attach
+### Phase 2: the transport on one machine, and outside clients attach
 
 | Item | Size | Notes |
 |---|---|---|
-| P2.1 The server: HTTP plus WebSocket on loopback, T1 I/O thread, token file (R7), `hello` and versioning, hot-reload survival test | M | its minimal form is pulled into Phase 1 for Telephone |
-| P2.2 UDP fast ingest into a feed lane (R3, `host`), read as `osc.py` reads, with host timestamps (R5) | M | |
+| P2.1 The server on the transport P0.5 picked, on one machine only (`ipc://` or loopback), token file (R7), `hello` and versioning, hot-reload survival test | M | its minimal form is pulled into Phase 1 for Telephone |
+| P2.2 Fast ingest into a feed lane (R3, `host`), latest-wins, with host timestamps (R5): on the picked transport if it has a drop-old channel (ZeroMQ does), else datagrams read as `osc.py` reads | M | |
 | P2.3 The in-process panel's API calls routed through the same encoder in a test mode, so the encoded API is exercised by the full panel suite | S | catches what JSON cannot carry before Phase 3 |
 | P2.4 The VST plugin attaches: R1, R2, R6 (patch blob in and out), R8 | M | |
-| P2.5 A phone client [I: a web page the engine serves, or a native app]: a page of controls and a thumbnail | M | needs a LAN decision (§8) |
 | P2.6 *Fallback for the plugin window:* plan 95's offscreen panel plus shared memory plus injected input, if Phase 3 is far off | M | optional |
 | P2.7 Pictures on one Mac, the spike's winner, for outside clients first (a thumbnail feed) | M | after P0.3 |
 
-**Unblocks:** Telephone, the plugin and a phone on the same engine at once.
+**Unblocks:** Telephone and the plugin on the same engine at once, on one machine.
 
 **Risks:**
 
 - A client floods commands; the per-frame cap and the per-client queue bound must
   hold.
-- The LAN brings security questions this plan does not decide.
 
 **Done when:** two outside clients (Telephone and the plugin) drive the engine while
 the in-process panel shows their writes, with no frame over budget in the frame-time
@@ -836,9 +913,9 @@ run.
 | P3.2 Pictures: the inset, the backdrop, thumbnails and previews over the spike's transport; `panel:graph` published by the panel and read by the engine as a live source | L | sized after P0.3 |
 | P3.3 Keys as events into step 1; `app.Keys` fed by the panel client | M | |
 | P3.4 Supervision: start, restart and report the panel; the engine's `--no-panel`; a test that kills the panel mid-frame and the engine keeps rendering | M | |
-| P3.5 File dialogs: a library browser in the panel over the API, or the dialog runs on the engine's machine. On one Mac either works; across machines only the browser does | M | |
+| P3.5 File dialogs: on one Mac the panel process opens the native dialog itself and sends the path (the library is on the same disk) | S | a library browser over the API is only needed across machines, later |
 | P3.6 The in-process mode kept as an option (the panel client in the engine's process) until the owner retires it | S | rollback |
-| P3.7 A second Mac's panel over the LAN | M | after the LAN decision and encoded pictures |
+| P3.7 **Two panel processes on one engine**: start a second `hyperspace panel`; a test that runs two, edits from both, kills one, and checks the other and the picture carry on | M | the owner's "never crash"; P1.12 made the engine side safe |
 
 **Risks:**
 
@@ -850,15 +927,30 @@ run.
 
 **Done when:** the owner runs a show with the panel in its own process, the panel is
 killed and restarted mid-show with no frame dropped on output 1, and the recording
-stays at a constant 60 fps.
+stays at a constant 60 fps; and two panels run against one engine without either
+breaking.
+
+### Later: networked machines (deferred by the owner)
+
+Not planned in detail. None of it needs a new protocol, because the protocol names
+no transport (§3.8) and pictures are asked for by name (§3.7). What it would take:
+
+- a network adapter for the transport (`tcp://` for ZeroMQ), discovery (Bonjour),
+  pairing and encryption;
+- encoded pictures (NDI or video) and a JPEG thumbnail atlas;
+- a library browser over the API in place of the native file dialog;
+- a phone client, and, if it is a web page, a WebSocket bridge.
 
 ### What runs in parallel
 
-- P0.3 (the spike) runs beside everything in Phase 1.
+- P0.3 (pictures) runs beside everything in Phase 1. P0.5 (transport) runs beside
+  P1.1–P1.4, which need no transport.
 - P1.2–P1.4 come first. After them, P1.5 (Telephone), P1.6 (undo), P1.7 (questions)
   and P1.9 (pages) are independent, and the pages can be one session each.
 - P2.2 (UDP ingest) needs only P1.2 and can start in Phase 1.
 - P2.4 (the plugin) needs P2.1 and P1.4.
+- P1.11 (local layout) and P1.12 (two clients) need P1.2–P1.4 and are independent of
+  the page migrations.
 
 ---
 
@@ -866,12 +958,13 @@ stays at a constant 60 fps.
 
 | Invariant | How each phase is held | Test |
 |---|---|---|
-| **Show safety** | P1: an allowlist enforced in the engine per client role; a `performer`-role command on a meta param or a file op is refused in words. P2: tokens; loopback only. P3: a panel crash never stops the frame | new: `tests/surface/test_allowlist.py`; new in P3: kill-the-panel test |
+| **Show safety** | P1: an allowlist enforced in the engine per client role; a `performer`-role command on a meta param or a file op is refused in words. P2: tokens; one machine only. P3: a panel crash never stops the frame | new: `tests/surface/test_allowlist.py`; new in P3: kill-the-panel test |
+| **Two panels never crash or break each other** (the owner's) | P1: stale ids refused in words; questions answered once; mirrors heal by snapshot. P3: one panel process killed while the other edits | new: P1.12's interleaved two-client test; P3.7's two-process test |
 | **The frame budget; 60 fps recording** | the per-frame drain cap; no snapshot unless asked; I/O off the frame thread; a frame-time run per phase on the owner's Mac | new: drain cap unit test; the recording tests (`tests/media/test_recording.py`) unchanged |
 | **The frame order** | the client slot inside step 2, nothing else moves | `tests/host/test_frame_order.py` updated once, in P1.3 |
 | **Hot reload** | server state on reload targets; a client survives a reload | `tests/host/test_hot_reload.py` gains a connected-client case |
 | **The goldens' pictures** | nothing in the render path changes; the goldens run unchanged every phase | `tests/golden/` |
-| **WYSIWYG graphs** | every graph edit is an `Edit` verb landing the graph section, so the file is what is drawn; no client keeps a hidden edge | `tests/graph/`, `tests/panel/test_picture_graph_edits.py`, plus an API test that a client's `wire` lands in the section |
+| **WYSIWYG graphs** | every graph edit is an `Edit` verb landing the graph section, so the file is what is drawn; no client keeps a hidden edge. A panel-local layout moves nodes, never edges | `tests/graph/`, `tests/panel/test_picture_graph_edits.py`, plus an API test that a client's `wire` lands in the section |
 | **One performer per param; base and offset** | clients are scene-setters; a performing client feeds a lane; `Param.modulate` keeps its one call site | `tests/routing/test_one_performer.py`, `tests/routing/test_import_walls.py::test_only_router_modulate_calls_param_modulate`, and a new test that no `surface` module calls `modulate` |
 | **Undo reaches single edits** (DECISIONS line 760) | each command one step; a gesture one step | `tests/undo/`, plus a per-verb "one step" test in `tests/surface/` |
 | **Saved formats** | ids and keys unchanged; the API reads and writes the same files | `tests/library/`, REVIEW.md's file-format rules |
@@ -914,6 +1007,20 @@ To replace line 33 ("One Python process: …"), if the owner agrees (E1):
 > until Phase 3, then in its own. The retired web app never runs; it is only the
 > oracle the golden traces were recorded from.
 
+Rows from the owner's answers so far (§0.1), worded for DECISIONS:
+
+> **A client's write and a desk's in the same frame: the last writer wins** (plan
+> 104): the client slot runs after every device in the scene-setter slot; no rule
+> beyond that, by the owner's choice.
+
+> **Several panels on one engine are supported, and never crash or break each
+> other** (plan 104). Each has its own deck pointer, selection, page and GRAPH
+> layout; node positions are not shared between panels. Polish is not required.
+
+> **Control is on one machine for now** (plan 104): no LAN, no second Mac, no
+> pictures to another machine. The protocol names no transport, so networked
+> control can follow without a new one.
+
 Rows for E2–E8 as the owner answers them.
 
 ### 7.2 DEBT, expected
@@ -922,42 +1029,40 @@ Rows for E2–E8 as the owner answers them.
   by `tools/panel_reach.py` and held by the ratchet. The proper fix is P1.9 to zero.
 - `in-process-pictures`: in process, the panel draws render-context textures through
   the shared context. The proper fix is P3.2.
+- `one-machine-only`: the transport, pictures and file dialogs assume one machine.
+  The proper fix is "Later: networked machines" (§4).
 
 ---
 
 ## 8. Open questions for the owner
 
+**Answered** (§0.1): the tie in one frame (last writer wins); several panels (yes,
+gracefully, layout not shared); networked machines (deferred, one machine for now);
+the transport (open, to be chosen on measurements).
+
+**Still open:**
+
 1. **The DECISIONS row (E1).** Does §7.1's wording say what you want? It retires "one
-   Python process".
+   Python process". The three rows drawn from your answers are in §7.1 as well.
 2. **`graphview` (E2).** May it be named the engine's edit layer, and may `ui_graph`'s
    decision logic move into it?
-3. **The tie in one frame (§3.2).** When the panel (or any client) and a desk write
-   the same base in the same frame, which wins? Today the panel does, because it
-   writes last.
-4. **Several panels (§3.3).** May two full panels be live at once, for example the
-   render Mac's and a second Mac's? If yes, does each have its own deck pointer and
-   selection?
-5. **Undo (§3.4).** Shared stacks labelled by client (my recommendation), or "undo
-   only mine" from the start?
-6. **Questions (§3.5).** May any panel answer a question Telephone caused, or only
+3. **The saved layout (§3.3).** With node positions local to each panel, a save
+   writes the layout of the panel that saved, and a load gives every panel the
+   file's. Is that right?
+4. **Undo (§3.4).** Shared stacks labelled by client (my recommendation), or "undo
+   only mine" from the start? With two panels, ⌘Z on either steps the same stack.
+5. **Questions (§3.5).** May any panel answer a question Telephone caused, or only
    the asker?
-7. **A desk turning the panel's page (§3.6).** Does `ui.page` stay something a
-   binding can set once the panel is a separate process?
-8. **Threads (E7).** One I/O thread for TCP and WebSocket (my recommendation), or
-   plan 103 D9's thread-free polling for everything?
-9. **The WebSocket dependency (§3.8).** Is adding `websockets` (or similar)
-   acceptable, or should the framing be hand-written?
-10. **The LAN (§3.8).** Is the LAN in scope for Phase 2 (a phone), or only after
-    Phase 3? Is pairing with a code shown on the panel acceptable, and must the LAN
-    be encrypted?
-11. **A phone (P2.5).** A web page the engine serves, or a native app?
-12. **Pictures across machines (§3.7).** Does a second Mac's panel need the live ON
-    AIR inset (NDI-class cost), or are thumbnails enough?
-13. **A windowless engine (§3.9).** Is an engine with no window at all a goal, for
-    example a render box feeding Syphon/NDI only?
-14. **Plan 95's pixel route (P2.6).** Should the plugin window wait for Phase 3, or
-    take the offscreen-panel route in Phase 2?
-15. **The client API's name** (`surface` is my placeholder) and the protocol's name
+6. **A desk turning the panel's page (§3.6).** Does `ui.page` stay something a
+   binding can set once the panel is a separate process? With two panels, which
+   one does it turn?
+7. **The transport (E6).** Are ZeroMQ, WebSocket and gRPC the right three to spike
+   (P0.5), and are its measures the ones you would choose on? My lean is ZeroMQ.
+8. **A windowless engine (§3.9).** Is an engine with no window at all a goal, for
+   example a render box feeding Syphon or NDI only?
+9. **Plan 95's pixel route (P2.6).** Should the plugin window wait for Phase 3, or
+   take the offscreen-panel route in Phase 2?
+10. **The client API's name** (`surface` is my placeholder) and the protocol's name
     (`hyperspace.control/1`).
-16. **Plan 91's two other sessions** ("Hyperspace architecture exploration", "Scope a
-    Hyperspace VST plugin"). Do their findings change E3 or E7?
+11. **Plan 91's two other sessions** ("Hyperspace architecture exploration", "Scope a
+    Hyperspace VST plugin"). Do their findings change E3 or E6?
