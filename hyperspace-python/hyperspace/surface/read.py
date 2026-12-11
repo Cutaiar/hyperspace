@@ -29,6 +29,10 @@ feed, and the fast feeds it subscribed to.
   writer (a ramp, a knob turned) holds one entry, not one a frame. A client
   whose place is not in the log (it fell behind, or its number is from
   another run) is told ``gap`` and reads a snapshot.
+- **A shape** (`shape`) is what the catalog says of a shape node's form,
+  by its index (`geometry.SHAPES`): its names, cell count, dimension,
+  family, symmetry, corners and edges, and whether it is a fractal. The
+  catalog is the build's, the same on every deck.
 - **A fast feed** (`Feed`) is a client's subscription to a set of ids. Once
   a frame it holds, for each id that changed since it was last taken, the
   base's norm and value, the effective norm, whether a performer owns it,
@@ -37,7 +41,8 @@ feed, and the fast feeds it subscribed to.
   frames, never falls behind. It is read in the scene-setter slot, so the
   effective value is the frame before's, as applied.
 
-Imports `writes` and the package's `schema`; the surface is duck-typed."""
+Imports `writes`, the package's `schema` and the shape catalog (`geometry`,
+`fractal`); the surface is duck-typed."""
 
 from __future__ import annotations
 
@@ -47,7 +52,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .. import writes
+from .. import fractal, geometry, writes
 from ..params import Kind
 from ..routing import Binding
 from .schema import SCHEMA as SURFACE_SCHEMA
@@ -306,6 +311,22 @@ def _base(p: Any) -> Any:
     if p.kind is Kind.ENUM:
         return int(v)
     return num(v)
+
+
+def shape(i: Any) -> dict[str, Any] | None:
+    """Shape `i` of the catalog (`geometry.SHAPES`, an index as a shape node's
+    form holds it): its ``name``, ``alias``, ``cells`` (0: none counted),
+    ``dims`` (3 or 4), ``family``, ``sym``, its ``corners`` and ``edges`` as
+    its built geometry counts them (`geometry.geom`: a pentagram's crossings
+    are no corners), and whether it is a ``fractal`` (`fractal.spec_of`).
+    None: no shape has that index."""
+    if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(geometry.SHAPES):
+        return None
+    sh, g = geometry.SHAPES[i], geometry.geom(i)
+    return {"index": i, "name": sh.name, "alias": sh.alias, "cells": sh.cells,
+            "dims": sh.dims, "family": sh.family, "sym": sh.sym,
+            "corners": int(g.get("corners", g["n"])), "edges": int(g["m"]),
+            "fractal": fractal.spec_of(i) is not None}
 
 
 def learning(surface: Any, by: Any) -> str | None:

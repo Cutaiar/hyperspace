@@ -10,7 +10,8 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   is let go. So the panel's reads cost only what it shows.
 - **Describing** (`describe`, `view`): what a param is (its kind, label,
   tip, range, taper, choices, fader marks) as the engine describes it,
-  asked for by id and kept until an event says it may have changed; a
+  asked for by id and kept until an event says it may have changed (and
+  `shape`, what the shape catalog says of a shape node's form); a
   `ParamView` is that description and the mirror's entry under the names a
   `Param` gives them, so a widget's drawing reads either.
 - **Writing** (`send`): commands, landed whole by the engine as one undo step
@@ -186,6 +187,13 @@ class PanelClient:
         if rec["kind"] in ("trigger", "text"):    # nothing the feed watches: its Learn mark alone
             return ParamView(rec, None, armed=self.armed() == pid)
         return ParamView(rec, self.entry(pid))
+
+    def shape(self, i: int) -> dict[str, Any] | None:
+        """Shape `i` of the catalog (`Surface.shape`): its names, cells,
+        dimension, family, symmetry, corners and edges, and whether it is a
+        fractal. None: no shape has that index."""
+        got = self.api.shape(self.me, i)
+        return got if isinstance(got, dict) else None
 
     def armed(self) -> str | None:
         """The id a Learn is armed on (`Surface.learning`), read once a frame."""
@@ -413,6 +421,15 @@ class ParamView:
     @property
     def modulated(self) -> bool:
         return bool(self.e is not None and self.e.get("modulated"))
+
+    @property
+    def eff(self) -> Any:
+        """The effective value in its own units, what the engine draws with:
+        the base while no source rides it, else the effective norm mapped
+        back (None: the mirror holds nothing of it)."""
+        if self.e is None:
+            return None
+        return self._value_of_norm(self.eff_norm) if self.modulated else self.base
 
     @property
     def learning(self) -> bool:

@@ -9,7 +9,7 @@ import json
 import pytest
 from support.undo import DT, boot
 
-from hyperspace import surface, undo
+from hyperspace import geometry, surface, undo
 from hyperspace.routing import Binding
 from hyperspace.surface import Batch, ClientsDevice, Command
 from hyperspace.surface import read as reading
@@ -388,3 +388,21 @@ def test_the_effect_files_read_again_are_said_so_descriptions_are_read_again(rig
     fx.files = dict(fx.files)                       # what a reload of the folder does
     _frame(rig)
     assert "params" in _kinds(rig, seq)
+
+
+def test_a_shape_reads_as_the_catalog_and_its_built_geometry_say(rig):
+    t = rig.api.hello("telephone")
+    i = geometry.shape_index("Tesseract")
+    got = json.loads(json.dumps(rig.api.shape(t, i)))
+    sh, g = geometry.SHAPES[i], geometry.geom(i)
+    assert got == {"index": i, "name": sh.name, "alias": sh.alias, "cells": 8, "dims": 4,
+                   "family": sh.family, "sym": sh.sym, "corners": g["n"], "edges": g["m"],
+                   "fractal": False}
+    assert rig.api.shape(t, geometry.shape_index("Menger sponge"))["fractal"] is True
+
+
+@pytest.mark.parametrize("i", [-1, 10_000, "0", 1.0, True, None])
+def test_an_index_no_shape_has_is_refused(rig, i):
+    t = rig.api.hello("telephone")
+    got = rig.api.shape(t, i)
+    assert isinstance(got, surface.Refusal) and got.code == "bad-value"

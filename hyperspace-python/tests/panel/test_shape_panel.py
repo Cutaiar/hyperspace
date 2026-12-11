@@ -78,8 +78,9 @@ def test_a_click_on_a_shape_panel_control_writes_its_param(tmp_path, monkeypatch
 def test_the_fractal_words_say_how_deep_the_view_is_and_what_a_grab_holds(tmp_path,
                                                                           monkeypatch):
     from types import SimpleNamespace
-    with shape_page(tmp_path, monkeypatch) as (r, _d):
+    with shape_page(tmp_path, monkeypatch) as (r, d):
         r.reg["shape.1.form"].set(shape_index("Menger sponge"))
+        d.run(d.wait(2))                    # the panel reads the engine a frame on
         assert ui_shape.fractal_lines(r.panel, S, None)[1:] == [
             "0 levels in · scale " + f"{r.reg['shape.1.scale'].value:.2f}",
             "outside: a grab holds the shape"]
