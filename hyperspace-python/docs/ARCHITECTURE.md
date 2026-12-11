@@ -1106,11 +1106,15 @@ no param is under `view.`, a retired head (`view.before_id_rule`).
 **A hands node**
 is under the same rule: `hands.<n>` from 1 (`hands.1`), declared by its
 entry or by a wire naming it, its guide `<node id>.guide`; its params
-`<node id>.<key>` (`hands.1.style`, group
-`ghost`, the drawn look's: `ghost.register` through
-`params.NODE_PARAMS["hands"]`) over its `ghost.GhostState` in
+`<node id>.<key>` — `on`, `style`, `material` and `draw` (solid or as
+lines), group `hands.node`, the drawn look's: `ghost.register` through
+`params.NODE_PARAMS["hands"]` — over its `ghost.GhostState` in
 `ViewState.nodes`, which the loaded patch's graph hands the renderer
-(`Renderer.ghost_states`, each drawn by its own `Ghost`, `ghost_of`). A guide's params are its own,
+(`Renderer.ghost_states`, each drawn by its own `Ghost`, `ghost_of`).
+Selecting a hands node on GRAPH shows its own block
+(`hands.panel.ghost_node`: on, style, material, draw, and its notes); the
+tracker's page, HANDS (its status, the room's mirror, the box, the
+pinches, the lanes, calibration and the grip), is its device node's. A guide's params are its own,
 `hands.<n>.guide.show` and `hands.<n>.guide.tethers` (group `guide`,
 `ghost.register_guide` through `params.NODE_PARAMS["guide"]`), over a
 `ghost.GuideState` stored under `hands.<n>.guide` and read by the guide

@@ -449,3 +449,44 @@ corpus cannot be green apart from the code that reads `/28`.
   rotation the room lanes read) does not reach `ghost.basis`: applied, it
   would turn the drawn hands by the rig's levelling, a change of where the
   hands are drawn. Left as it is and put to the owner (§7).
+
+### Step 6 — the panel
+
+- Selecting any hands node shows `ghost_node` for that node (it showed
+  the whole tracker page for `hands.1`); a hands node and its guide have no
+  **open on hands** chip. The HANDS page is the tracker device node's and
+  draws no hands node's block.
+- `hands.mirror` has a row on the tracker page, after the status. The
+  block's "more ▸" popup held only the mirror and the notes, so it is now
+  "! more ▸", shown only while the node has a note.
+- Solid or lines is the param `hands.<n>.draw` (SOLID, LINES; a setting,
+  not modulatable), a combo in the block after material; the render node
+  menu's "draw solid / lines" items and the entry's `draw` are gone. The
+  `/28` rung moves an entry's `draw` to the value (lines: 1), said; the
+  app refuses the key in words (`graph.DRAW_IS_A_PARAM`). The graph line
+  no longer says "as lines": the words are read off the wiring, and the
+  draw is now a value.
+- The params group `ghost` is `hands.node`: no committed file names the
+  group (a Mac hand check: the owner's library, §5).
+
+### §4 pictures (the real app, driven headless; software GL)
+
+A hands tape (`tests/fixtures/hands/rig.json`) as the one hands device:
+
+- [a new patch](assets/107-hands-as-plain-nodes/new-patch.png): no hands
+  node, nothing laid over the scene.
+- [hands in the scene, the node selected](assets/107-hands-as-plain-nodes/hands-in-scene-selected.png):
+  its own block (on, style, material, draw) on the selection.
+- [the hands-over starter, folded](assets/107-hands-as-plain-nodes/hands-over-folded.png):
+  one group node; its pane holds the hands' block, both composites' alphas
+  (over at 0.50) and the guide's block.
+- [the same group open](assets/107-hands-as-plain-nodes/hands-over-open.png):
+  `hands.1 → scene.2`, `scene → composite.1.under`, `scene.2 →
+  composite.1.over`, the guide by `composite.2`.
+- [a `/27` patch whose layer was laid depth-aware, lifted and loaded](assets/107-hands-as-plain-nodes/migrated-depth-laid.png):
+  the hands in `scene.2` laid plain over, in front of the shape, at the
+  layer's old opacity (0.80) on `composite.1.over_alpha`; the rung's three
+  notes said what moved.
+- [the levelling question](assets/107-hands-as-plain-nodes/levelling-question.png):
+  the factory overlay as built, and with an example levelling turned into
+  the ghost's basis.
