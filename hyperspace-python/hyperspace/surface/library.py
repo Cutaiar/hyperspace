@@ -19,9 +19,8 @@ or ``loadable``, the loadable patches (`library.LOADABLE`, a whole look).
 A verb that loads (``load``, ``step``, ``reset``, ``new``) lands a loadable
 patch **off air** unless it says ``air``: on a deck that is on air it is
 refused, so a client never replaces the look the room sees by default. With
-no meta controller the one deck is on air. It waits, as a graph verb does,
-while a step is held on the deck. A module's group loads wherever the client
-is: its strip steps a module's patches on the deck that shows them.
+no meta controller the one deck is on air. A module's group loads wherever
+the client is: its strip steps a module's patches on the deck that shows them.
 
 Each is a batch of its own, in no gesture, and is the ``panel`` role's only
 (`clients.VERBS_OF`). Its undo step is the library's, where the library has
@@ -35,7 +34,7 @@ failed call, and the reply carries the same words.
 patch, whether its values have moved off it, whether that patch has a file,
 its default, and the deck as the panel says it.
 
-Imports `library`, `undo` and the package's `refusal`."""
+Imports `library` and the package's `refusal`."""
 
 from __future__ import annotations
 
@@ -43,9 +42,8 @@ import math
 from collections.abc import Callable
 from typing import Any
 
-from .. import undo
 from ..library import LOADABLE, LibraryError
-from .refusal import BAD_VALUE, BUSY, NOTHING, REFUSED, Refusal
+from .refusal import BAD_COMMAND, BAD_VALUE, NOTHING, REFUSED, Refusal
 
 LOADS = ("load", "step", "reset", "new")    # the verbs that load: off air unless they say air
 
@@ -57,6 +55,14 @@ def library_of(deck: Any) -> Any:
     return getattr(getattr(deck, "loaded_patch", None), "lib", None)
 
 
+def bad_group(group: Any) -> Refusal | None:
+    """Why `group` names no group: not words, or words a file's path could take apart."""
+    if not isinstance(group, str) or not group.strip() or "/" in group or "\\" in group \
+            or group.startswith("."):
+        return Refusal(BAD_COMMAND, f"a library group is a group's name, not {group!r}")
+    return None
+
+
 def on_air(surface: Any, deck: Any) -> bool:
     """Is `deck` what the room sees? With no meta controller, its one deck is."""
     meta = surface.meta
@@ -65,6 +71,8 @@ def on_air(surface: Any, deck: Any) -> bool:
 
 def read(surface: Any, by: Any, group: str) -> dict[str, Any] | Refusal:
     """Group `group` of client `by`'s deck as a strip shows it."""
+    if (why := bad_group(group)) is not None:
+        return why
     deck = surface.deck_of(by)
     lib = library_of(deck)
     if lib is None:
@@ -93,19 +101,16 @@ def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
     if lib is None:
         return Refusal(REFUSED, f"{words} has no library")
     group, args = cmd.id, cmd.args
+    if (why := bad_group(group)) is not None:
+        return why
     air = args.get("air", False)
     if not isinstance(air, bool):
         return Refusal(BAD_VALUE, f"{cmd.verb} {group} takes air as true or false, not {air!r}")
     if group not in lib.groups() and group != LOADABLE:
         return Refusal(REFUSED, f"the library keeps no patches of {group}")
-    if cmd.verb in LOADS:
-        if group == LOADABLE and not air and on_air(surface, deck):
-            return Refusal(REFUSED, f"{words} is on air: a loadable patch loads off air; "
-                                    "say air to load it on air")
-        stack = getattr(deck, "undo", None) or undo.watching(deck.reg)
-        if stack is not None and stack.keeping:
-            return Refusal(BUSY, f"a change is held on {words} (a drag, a ramp, a chase); "
-                                 f"{cmd.verb} waits until it is let go")
+    if cmd.verb in LOADS and group == LOADABLE and not air and on_air(surface, deck):
+        return Refusal(REFUSED, f"{words} is on air: a loadable patch loads off air; "
+                                "say air to load it on air")
     verb = cmd.verb
     if verb == "load":
         name = args["name"]

@@ -150,3 +150,31 @@ def test_the_read_refuses_a_deck_with_no_library_and_a_group_that_is_no_words(ri
     bare = surface.Surface(deck=type("D", (), {"reg": rig.reg, "table": rig.table})())
     c = bare.hello("panel", role=surface.PANEL)
     assert bare.library(c, GROUP).code == REFUSED
+
+
+def test_a_step_lands_while_a_drag_holds_the_decks_step_as_the_strip_always_could(rig):
+    for name, norm in (("a", 0.1), ("b", 0.9)):
+        _away(rig, norm)
+        assert _send(rig, Command("save_as", GROUP, {"name": name})).ok
+    other = "shape.1.speed"
+    held = _send(rig, Command("set", other, {"norm": 0.4}), gesture="knob", phase="begin")
+    assert held.ok and rig.undo.keeping
+    got = _send(rig, Command("step", GROUP, {"by": 1}))
+    assert got.ok and rig.lib.current(GROUP) == "a"
+    assert _send(rig, gesture="knob", phase="end").ok
+
+
+def test_each_landed_library_verb_is_an_event_with_its_verb_and_group(rig):
+    seq = rig.api.watched.seq
+    assert _send(rig, Command("save_as", GROUP, {"name": "said"})).ok
+    events = [e for e in rig.api.events(seq)["events"] if e["kind"] in ("library", "written")]
+    assert events == [{"kind": "library", "by": "panel", "deck": "the deck", "verb": "save_as",
+                       "group": GROUP, "seq": events[0]["seq"]}]
+
+
+@pytest.mark.parametrize("group", ["../view", "view/x", ".hidden", " ", ""])
+def test_a_group_a_path_could_take_apart_is_refused_by_the_read_and_the_verbs(rig, group):
+    assert rig.api.library(rig.panel, group).code == BAD_COMMAND
+    if group:
+        got = _send(rig, Command("save_as", group, {"name": "x"}))
+        assert not got.ok and got.refusal.code == BAD_COMMAND

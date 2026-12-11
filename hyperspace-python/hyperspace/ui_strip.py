@@ -9,7 +9,8 @@ What the strip shows of its group (the current patch, the dirty dot,
 whether the patch has a file, its default) is the engine's library read,
 and what it does is the library's verbs (`step`, `save`, `save_as`, `reset`,
 `new`), both through the panel's client (`ui_client`); a verb lands in the
-next frame, and what the library refuses shows on its warning line. The
+next frame, the group's list is read again once it has, and what the
+library refuses as it lands shows on its warning line. The
 rest is still `ui_loadable`'s: the list a module name opens (`_list_popup`,
 in the same id scope, under ``push_id("strip.<group>")``), the save-as
 field that stands in for the strip while a name is typed (`_name_field`),
@@ -49,11 +50,11 @@ def strip(panel, group: str) -> None:
 
 
 def _send(panel, group: str, cmd: Command, label: str) -> None:
-    """A library verb on `group`, through the panel's client; the group's list is read again."""
+    """A library verb on `group`, through the panel's client; once it has
+    landed, the group's list is read again."""
     client = ui_client.of(panel)
     if client is not None:
-        client.send(cmd, label=label)
-    ui_loadable.invalidate(panel, group)
+        client.send(cmd, label=label, heard=lambda _r: ui_loadable.invalidate(panel, group))
 
 
 def _save_as(panel, group: str, name: str) -> None:

@@ -178,8 +178,6 @@ class Surface:
         """Group `group` of `by`'s deck as a strip shows it (`library.read`):
         its current patch, whether it has moved off it, whether that patch has
         a file, its default. Cheap enough to read a frame."""
-        if not isinstance(group, str) or not group:
-            return Refusal(BAD_COMMAND, "a library read names a group")
         return libverbs.read(self, by, group)
 
     def picture(self, by: Client, kind: str, pid: str,
@@ -391,11 +389,17 @@ class Surface:
 
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
-        select, an undo or a redo writes none of its own: none for those)."""
+        select, an undo or a redo writes none of its own: none for those), and
+        a `library` event for each library verb, its verb and group: a load
+        writes the group's values, which a reader reads again."""
         ids = list(dict.fromkeys(x.id for x in commands
                                  if x.verb not in (*NO_ID, "answer", *LIBRARY_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
+        for x in commands:
+            if x.verb in LIBRARY_VERBS:
+                self.watched.say({"kind": "library", "by": c.id, "deck": self.words(deck),
+                                  "verb": x.verb, "group": x.id})
 
     # ---- the glides, once a frame ----
 

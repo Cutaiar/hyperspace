@@ -134,10 +134,12 @@ class PanelClient:
 
     # ---- writing ----
 
-    def send(self, *commands: Command, label: str = "") -> None:
-        """`commands` as one batch: one undo step, landed in the next scene-setter slot."""
+    def send(self, *commands: Command, label: str = "",
+             heard: Callable[[Reply], object] | None = None) -> None:
+        """`commands` as one batch: one undo step, landed in the next scene-setter
+        slot; `heard` is handed its reply then, after the client has read it."""
         self._wrote(commands)
-        self.send_batch(Batch(self.me.id, tuple(commands), label))
+        self.send_batch(Batch(self.me.id, tuple(commands), label), heard)
 
     def drag(self, key: str, *commands: Command, label: str = "", linger: float = 0.0) -> None:
         """`commands` as this frame's write of drag `key`: its gesture begun
@@ -162,8 +164,9 @@ class PanelClient:
             if c.verb == "set" and "value" in c.args:
                 self.pending[c.id] = {"value": c.args["value"]}
 
-    def send_batch(self, batch: Batch) -> None:
-        busy = self.device.send(self.me, batch, self._heard)
+    def send_batch(self, batch: Batch, heard: Callable[[Reply], object] | None = None) -> None:
+        answer = self._heard if heard is None else (lambda r: (self._heard(r), heard(r)))
+        busy = self.device.send(self.me, batch, answer)
         if busy is not None:
             self.said = busy.words
 
