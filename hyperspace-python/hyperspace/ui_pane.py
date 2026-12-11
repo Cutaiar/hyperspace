@@ -138,7 +138,8 @@ BACK_TIP = "Back to what is selected on the canvas"
 
 # ---------------------------------------------------------------- ui.json
 
-_tmp_ids = itertools.count(1)     # each write's own temporary file
+# each write's own temporary file; kept across a hot reload, so no name comes round again
+_tmp_ids = globals().get("_tmp_ids") or itertools.count(1)
 
 
 def read_doc(machine) -> dict:
@@ -151,7 +152,7 @@ def read_doc(machine) -> dict:
     return doc if isinstance(doc, dict) else {}
 
 
-def write_doc(machine, doc: dict, who: str = "panel") -> None:
+def write_doc(machine, doc: dict, who: str = "panel") -> None:  # DEBT: panel-copies-of-pure-helpers
     """Write `doc` as ``<machine>/ui.json``, whole: the text goes to a
     dot-named temporary file beside it, which then takes the file's place,
     so a synced folder never carries half of it. A failed write says so on

@@ -151,7 +151,7 @@ def _trig(t) -> tuple[str, int, int, int]:
     return ("feedback" if mode == "resist" else "vibration"), start, level, int(getattr(t, "freq", 0) or 0)
 
 
-def joycon_lights(players: int) -> int:
+def joycon_lights(players: int) -> int:  # DEBT: panel-copies-of-pure-helpers
     """The Joy-Con's four player lights, as its driver lights them
     (`pads.nintendo.player_leds`) from the pad vocabulary's five-light mask:
     as many lit from the left as the mask has bits, up to four."""
@@ -862,7 +862,7 @@ def _faithful_joycon(p: Pen, r, st: dict, now: float, players, r_low, r_high) ->
                color="back" if on else "dim", weight=700)
         p.hit(rail_x - 10, y0 - 4, 20, 98, f"pad:{n}")
     lit = joycon_lights(players) if players is not None else 0
-    for i in range(4):
+    for i in range(JOYCON_LIGHTS):
         p.rr(rail_x - 5, 252 + i * 16, 10, 10, 2)
         p.fill("#ffffff" if (lit >> i) & 1 else "#2b3242")
     _rumble_rings(p, r_low, r_high, 200, 470, 200, 555)        # under the stick's well
@@ -917,7 +917,7 @@ def _cockpit_joycon(p: Pen, r, st: dict, now: float, players, r_low, r_high) -> 
     word = f"JOY-CON ({kind.upper()}) · {(r.link or '—').upper()}" if r.on else "NO PAD"
     p.text(word, 22, 40, size=12, align="left", color="dim", weight=700)
     lit = joycon_lights(players) if players is not None else 0
-    for i in range(4):
+    for i in range(JOYCON_LIGHTS):
         p.circle(476 + i * 16, 40, 4.5)
         p.fill("#ffffff" if (lit >> i) & 1 else "#262d3c")
     if r.battery >= 0 or r.on:
