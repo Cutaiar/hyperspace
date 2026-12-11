@@ -208,7 +208,7 @@ class SurfaceScanner(ast.NodeVisitor):
             scope.pop(target.id, None)
             return
         got = self.resolver.object(value)
-        if got is None:
+        if got is None or target.id in scope:
             scope.pop(target.id, None)
         else:
             scope[target.id] = got
