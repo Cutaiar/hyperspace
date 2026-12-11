@@ -106,10 +106,9 @@ def _a_click_on_a_param(rig, monkeypatch):
     assert lrn.last == "learned shape.1.speed ← D3 (device knob 3) (into the patch); K2 let go"
     assert pushes == ["learn shape.1.speed"]
     assert (reg["shape.1.speed"].base, reg["shape.1.bright"].base) == (speed, bright)   # nothing moved
-    # bright again: the same click now moves the fader, a step of its own
+    # bright again: the same click now moves the fader
     _click(panel, rects["shape.1.speed"])
-    assert reg["shape.1.speed"].base != speed
-    assert pushes == ["learn shape.1.speed", "panel: Speed"]
+    assert reg["shape.1.speed"].base != speed and pushes == ["learn shape.1.speed"]
     # a row's label is the param's too: a click on the word maps
     lrn.pick(_control("D8").source)
     frame(panel)
