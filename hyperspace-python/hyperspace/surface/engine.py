@@ -39,7 +39,7 @@ from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import is_macro
-from . import learns, pictures
+from . import learns, pictures, playlists
 from . import library as libverbs
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
@@ -48,6 +48,7 @@ from .commands import (
     LEARN_VERBS,
     LIBRARY_VERBS,
     NO_ID,
+    PLAYLIST_VERBS,
     UNITS,
     Batch,
     Command,
@@ -207,6 +208,12 @@ class Surface:
         a file, its default. Cheap enough to read a frame."""
         return libverbs.read(self, by, group)
 
+    def playlist(self, by: Client) -> dict[str, Any] | Refusal:
+        """The list the meta controller plays, as the panel shows it
+        (`playlists.read`): its name, whether it plays, where it has got to,
+        its entries. Cheap enough to read a frame."""
+        return playlists.read(self)
+
     def picture(self, by: Client, kind: str, pid: str,
                 at: float | None = None) -> dict[str, Any] | None | Refusal:
         """Picture `pid` of `kind` by name (`pictures.picture`): its texture's
@@ -306,7 +313,7 @@ class Surface:
             return self._refused(r, deck)
 
         alone = [x.verb for x in batch.commands
-                 if x.verb in ALONE or x.verb in GRAPH_VERBS or x.verb in LIBRARY_VERBS]
+                 if x.verb in (*ALONE, *GRAPH_VERBS, *LIBRARY_VERBS, *PLAYLIST_VERBS)]
         if alone and (len(batch.commands) > 1 or batch.gesture is not None):
             return refused(Refusal(BAD_COMMAND, f"{alone[0]} is a batch of its own, in no gesture"))
         landings: list[Landing] = []
@@ -322,7 +329,7 @@ class Surface:
             landings.append(got)
             if cmd.verb in GRAPH_VERBS:
                 stacks.add("graph")
-            elif (cmd.verb not in (*NO_ID, *LEARN_VERBS, *LIBRARY_VERBS)
+            elif (cmd.verb not in (*NO_ID, *LEARN_VERBS, *LIBRARY_VERBS, *PLAYLIST_VERBS)
                   and _watched(deck, cmd.id)):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
@@ -424,18 +431,21 @@ class Surface:
 
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
-        select, an undo, a redo, an answer or a Learn verb writes no base of
-        its own: none for those; a table they change is a `table` event), and
-        a `library` event for each library verb, its verb and group: a load
-        writes the group's values, which a reader reads again."""
-        ids = list(dict.fromkeys(x.id for x in commands
-                                 if x.verb not in (*NO_ID, "answer", *LEARN_VERBS, *LIBRARY_VERBS)))
+        select, an undo, a redo, an answer, a Learn verb or a playlist verb
+        writes no base of its own: none for those; a table they change is a
+        `table` event), a `library` event for each library verb, its verb and
+        group: a load writes the group's values, which a reader reads again;
+        and a `playlist` event for each playlist verb, its verb."""
+        ids = list(dict.fromkeys(x.id for x in commands if x.verb not in
+                                 (*NO_ID, "answer", *LEARN_VERBS, *LIBRARY_VERBS, *PLAYLIST_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
             if x.verb in LIBRARY_VERBS:
                 self.watched.say({"kind": "library", "by": c.id, "deck": self.words(deck),
                                   "verb": x.verb, "group": x.id})
+            elif x.verb in PLAYLIST_VERBS:
+                self.watched.say({"kind": "playlist", "by": c.id, "verb": x.verb})
 
     # ---- the glides, once a frame ----
 
@@ -538,6 +548,8 @@ class Surface:
             return self._graph(c, deck, cmd)
         if cmd.verb in LIBRARY_VERBS:
             return libverbs.check(self, deck, cmd)
+        if cmd.verb in PLAYLIST_VERBS:
+            return playlists.check(self, cmd)
         p = deck.reg.get(cmd.id)
         if p is None:
             return Refusal(NO_PARAM, f"there is no param {cmd.id} on {self.words(deck)}")

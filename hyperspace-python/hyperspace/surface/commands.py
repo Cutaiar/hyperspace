@@ -49,6 +49,10 @@ The verbs and their arguments (`VERBS`):
   where its nodes are laid out), ``save`` and ``save_as`` (``name``): the
   library's verbs on the group `id` names, each a batch of its own; those
   that load take ``air`` (`library`, which says what each does).
+- ``choose``, ``create`` and ``append`` (``name``), ``remove`` (``at``,
+  ``name``), ``dwell`` (``at``, ``name``, ``value``) and ``play_at_launch``
+  (``on``): the playlist's verbs on the id ``playlist``, each a batch of its
+  own and no undo step (`playlists`, which says what each does).
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -95,6 +99,12 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "new": ((), ("at", "air")),
     "save": ((), ()),
     "save_as": ((), ("name",)),
+    "choose": ((), ("name",)),
+    "create": ((), ("name",)),
+    "append": ((), ("name",)),
+    "remove": ((), ("at", "name")),
+    "dwell": ((), ("at", "name", "value")),
+    "play_at_launch": ((), ("on",)),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
@@ -103,10 +113,14 @@ NO_ID = ("undo", "redo", "select", "disarm")
 ALONE = ("undo", "redo", "answer", *LEARN_VERBS)
 GRAPH_VERBS = ("wire", "unwire", "drop")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
+PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
 NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",),
-                                     "load": ("name",), "step": ("by",), "save_as": ("name",)}
+                                     "load": ("name",), "step": ("by",), "save_as": ("name",),
+                                     "choose": ("name",), "create": ("name",), "append": ("name",),
+                                     "remove": ("at", "name"), "dwell": ("at", "name", "value"),
+                                     "play_at_launch": ("on",)}
 UNITS = ("s", "beats", "bars")
 
 

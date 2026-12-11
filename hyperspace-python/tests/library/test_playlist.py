@@ -15,10 +15,11 @@ from imgui_bundle import imgui
 from support.ui_pane import _tall_driver
 from support.ui_shell import build_rig
 
-from hyperspace import playlist, ui_pane, ui_playlist
+from hyperspace import playlist, ui_client, ui_pane, ui_playlist
 from hyperspace.library import PLAYLISTS, Library, LibraryError
 from hyperspace.playlist import LEAD_S, Entry, Playing, Playlist
 from hyperspace.render import SceneTarget
+from hyperspace.surface.playlists import state
 from hyperspace.ui import PAGE_KEYS
 
 
@@ -327,7 +328,7 @@ def test_dwell_and_fade_out_of_range_are_refused_in_words(tmp_path):
         assert p.set_dwell(0, "a", typed)
         assert playlist.read(lib, "cart").entries[0].dwell_s == landed, typed
         p.on, p.at, p.fade_at, p.last = True, 0, p.playlist.entries[0].dwell_s, 0.0
-        assert ui_playlist.where(p)                # no OverflowError in the panel's draw
+        assert ui_playlist.where(state(p))         # no OverflowError in the panel's draw
 
 
 def test_a_playlist_of_another_kind_or_a_newer_build_is_refused(tmp_path):
@@ -500,11 +501,15 @@ def test_a_new_list_never_empties_another(tmp_path):
         lib = r.panel.library
         p = r.panel.playing = Playing(StandInMeta(), lib)
         playlist.save(lib, lst("a"))
-        ui_playlist._new(r.panel, p, {"name": "CART!"})    # its slug is cart's
+        refused = {"name": "CART!"}
+        ui_playlist._new(r.panel, refused)                  # its slug is cart's
+        ui_client.of(r.panel).frame()                       # the verb lands
         assert playlist.read(lib, "cart").entries[0].loadable == "a"
         assert "already a list called CART!" in lib.warning
+        assert refused["name"] == "CART!"                   # kept, to be changed
         st = {"name": "second"}
-        ui_playlist._new(r.panel, p, st)
+        ui_playlist._new(r.panel, st)
+        ui_client.of(r.panel).frame()
         assert p.playlist.name == "second" and st["name"] == "" and p.key == "second"
 
 

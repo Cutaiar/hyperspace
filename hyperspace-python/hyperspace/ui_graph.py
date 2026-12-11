@@ -1997,8 +1997,8 @@ def _decks(panel, st: dict, width: float) -> None:
     _wrap_for(ui_loadable.duplicate_w(panel))
     ui_loadable.duplicate_chip(panel)
     # and so is the playlist: its controls in a popup under its chip
-    if getattr(panel, "playing", None) is not None:
-        _wrap_for(ui.chip_w(ui_playlist.label(panel.playing)))
+    if (words := ui_playlist.label(panel)) is not None:
+        _wrap_for(ui.chip_w(words))
         ui_playlist.chip(panel, st)
     chip_w = _deck_chip_w(meta)
     if "output.xfade" not in panel.reg:  # (a test rig with no outputs hook: no fader)
