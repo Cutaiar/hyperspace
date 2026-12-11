@@ -11,7 +11,9 @@ read (`Surface.observe`).
 The drain is capped per frame (`MAX_BATCHES`, all clients together), as the
 OSC device caps its datagrams, and each client may have at most `QUEUE`
 batches waiting: a client that sends faster than the frame lands them is
-refused (`busy`) at once rather than let its queue grow. A batch's reply goes
+refused (`busy`) at once rather than let its queue grow. A gesture's
+``perform`` takes the place of the same gesture's perform still waiting, whose
+answer is told it was superseded: a drag at any rate lands once a frame. A batch's reply goes
 to the `answer` it was sent with, in the frame it lands. A landing, an answer,
 a ramp or the events' reading that raises is this device's error line, never the frame's end:
 the batch is answered `failed`, and the rest of the queue and the ramps go on.
@@ -50,6 +52,13 @@ class ClientsDevice:
     def send(self, by: Client, batch: Batch, answer: Answer | None = None) -> Refusal | None:
         """Queue `batch` from session `by` for the next scene-setter slot;
         `answer` is handed its reply there. A refusal now: the queue is full."""
+        if batch.phase == "perform":
+            for i, (who, was, told) in enumerate(self.waiting):
+                if who is by and was.gesture == batch.gesture and was.phase == "perform":
+                    self.waiting[i] = (by, batch, answer)        # latest-wins
+                    if told is not None:
+                        told(Reply(True, results=[{"superseded": True}]))
+                    return None
         if sum(1 for w in self.waiting if w[0] is by) >= QUEUE:
             return Refusal(BUSY, f"{by.id} has {QUEUE} batches waiting; wait for their replies")
         self.waiting.append((by, batch, answer))
