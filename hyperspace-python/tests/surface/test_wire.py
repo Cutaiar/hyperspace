@@ -1,7 +1,9 @@
 """The control API over ZeroMQ: a client reads the token, says hello, reads
 the snapshot, follows the events and sends batches to a running engine over
 the real socket, and the engine lands them in the scene-setter slot. The
-values are plan 103 §5's worked examples on `kinetic-tunnel`."""
+values are a language controller's sentences on `kinetic-tunnel`: each
+param's base before and after, its readout, and the performer that rides on
+it."""
 
 from __future__ import annotations
 
@@ -105,10 +107,10 @@ def test_a_client_says_hello_and_reads_the_snapshot(rig, eng):
     assert list(rig.api.clients) == ["telephone"]
 
 
-# ---- plan 103 §5's values, over the socket ----
+# ---- a language controller's values, over the socket ----
 
 
-def test_examples_1_to_6_set_by_norm_and_by_value_with_the_performers_words(rig, eng):
+def test_a_set_by_norm_or_value_lands_and_says_the_performer_riding_on_it(rig, eng):
     r = eng.set("hueturn.1.speed", norm=0.55, label="slow the colour cycling right down")
     assert r.ok and r.results[0]["text"] == "+0.016×"
     assert _value(rig, "hueturn.1.speed") == pytest.approx(0.015625)
@@ -136,7 +138,7 @@ def test_examples_1_to_6_set_by_norm_and_by_value_with_the_performers_words(rig,
     assert r.results[0]["norm"] == pytest.approx(0.8)
 
 
-def test_example_7_is_one_batch_and_undo_that_undoes_it_whole(rig, eng):
+def test_two_sets_are_one_batch_and_undo_that_undoes_it_whole(rig, eng):
     r = eng.batch([command("set", "shape.1.speed", value=0.25),
                    command("set", "shape.1.depth4", value=1.8)], label="slower spin, deeper 4D")
     assert r.ok
@@ -150,7 +152,7 @@ def test_example_7_is_one_batch_and_undo_that_undoes_it_whole(rig, eng):
     assert _value(rig, "shape.1.depth4") == pytest.approx(2.6)
 
 
-def test_example_14_fading_the_output_is_refused_in_the_engines_words(rig, eng):
+def test_fading_the_output_is_refused_in_the_engines_words(rig, eng):
     r = eng.ramp("output.dim", value=0, over=16, unit="bars")
     assert not r.ok and r.refusal.code == "meta" and r.refusal.at == 0
     assert r.refusal.words == ("output.dim is the meta controller's, set by a person at the desk or "
@@ -183,9 +185,9 @@ def test_a_ramp_glides_over_seconds_in_the_engine_and_lands_its_goal(rig, eng):
 
 
 def test_a_ramp_in_bars_and_cancel_ends_it_where_it_is(rig, eng):
-    r = eng.ramp("shape.1.speed", value=0.1, over=2, unit="bars")
-    assert r.ok and r.results[0]["ramp"] == {"over": 2.0, "unit": "bars"}
-    rig.frames(20)
+    r = eng.ramp("shape.1.speed", value=0.1, over=32, unit="bars")
+    assert r.ok and r.results[0]["ramp"] == {"over": 32.0, "unit": "bars"}
+    rig.frames(200)
     r = eng.cancel("shape.1.speed")
     assert r.ok and r.results[0]["cancelled"] == 1
     there = _value(rig, "shape.1.speed")

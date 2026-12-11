@@ -8,8 +8,8 @@
     roles = ["performer", "plugin"] # the roles a client may say hello as over the wire
 
 An engine with no such entry, or with it switched off, opens no socket and
-imports no `zmq`. The entry opens three sockets (the transport spike's
-patterns, `docs/plans/assets/104-engine-boundary/transport-spike.md`):
+imports no `zmq`. The entry opens three sockets (DECISIONS, "The transport
+is ZeroMQ"):
 
 - **ROUTER** for the requests and their answers: `hello`, `snapshot`,
   `describe`, `subscribe`, `batch`, `ping`, `bye`. A client's DEALER sends
