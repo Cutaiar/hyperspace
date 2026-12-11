@@ -27,6 +27,20 @@ The verbs and their arguments (`VERBS`):
   switches at the end. The glide ends early when anyone else writes the
   param, on ``cancel``, or when the param goes; it holds one undo step open.
 - ``cancel``: the glides on the id end where they are.
+- ``undo``, ``redo``: one step on ``stack`` (``deck``, the default: the
+  client's deck's; ``meta``: the meta controller's), named by no id. A
+  batch of its own.
+- ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
+  what is wired into port `id` (only from ``from``, given); ``drop``: the node
+  `id` deleted, with every wire on it. The edit layer's verbs
+  (`graphview.Edit`), each landing the graph section.
+
+A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
+undo step the gesture holds, ``perform`` lands under it (a client's newer
+perform of the same gesture takes the place of one still waiting:
+latest-wins), ``end`` lands and closes it: an end may hold no command, and
+an end refused still closes it. So a drag at any rate is one step and one
+write a frame. A graph verb is a batch of its own, in no gesture.
 
 A leaf but for `refusal`."""
 
@@ -48,9 +62,18 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "press": ((), ()),
     "ramp": (("norm", "value", "choice", "on"), ("if", "over", "unit")),
     "cancel": ((), ()),
+    "undo": ((), ("stack",)),
+    "redo": ((), ("stack",)),
+    "wire": ((), ("from",)),
+    "unwire": ((), ("from",)),
+    "drop": ((), ()),
 }
+# the verbs that name no id
+NO_ID = ("undo", "redo")
+GRAPH_VERBS = ("wire", "unwire", "drop")
+PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
-NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",)}
+NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",)}
 UNITS = ("s", "beats", "bars")
 
 
@@ -77,7 +100,7 @@ class Command:
         if not isinstance(verb, str) or verb not in VERBS:
             return _bad(f"no verb {verb!r}: the verbs are {', '.join(VERBS)}")
         pid = doc.get("id", "")
-        if not isinstance(pid, str) or not pid:
+        if not isinstance(pid, str) or (not pid and verb not in NO_ID):
             return _bad(f"{verb} names no id")
         one, also = VERBS[verb]
         args = {k: v for k, v in doc.items() if k not in ("verb", "id")}
@@ -90,6 +113,9 @@ class Command:
         missing = [k for k in NEEDS.get(verb, ()) if k not in args]
         if missing:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
+        for k in ("from", "stack", "unit"):
+            if k in args and (not isinstance(args[k], str) or not args[k]):
+                return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         return cls(verb, pid, args)
 
 
@@ -102,6 +128,8 @@ class Batch:
     label: str = ""
     epoch: int | None = None
     dry: bool = False
+    gesture: str | None = None
+    phase: str = ""
 
     def to_json(self) -> dict[str, Any]:
         out: dict[str, Any] = {"client": self.client, "label": self.label,
@@ -110,6 +138,8 @@ class Batch:
             out["epoch"] = self.epoch
         if self.dry:
             out["dry"] = True
+        if self.gesture is not None:
+            out["gesture"], out["phase"] = self.gesture, self.phase
         return out
 
     @classmethod
@@ -125,18 +155,24 @@ class Batch:
         if epoch is not None and (isinstance(epoch, bool) or not isinstance(epoch, int)):
             return _bad(f"an epoch is a whole number, not {epoch!r}")
         raw = doc.get("commands")
-        if not isinstance(raw, list) or not raw:
-            return _bad("a batch holds a list of one command or more")
+        ends = doc.get("phase") == "end"
+        if not isinstance(raw, list) or (not raw and not ends):
+            return _bad("a batch holds a list of one command or more (a gesture's end may hold none)")
         dry = doc.get("dry", False)
         if not isinstance(dry, bool):
             return _bad(f"dry is true or false, not {dry!r}")
+        gesture, phase = doc.get("gesture"), doc.get("phase", "")
+        if gesture is not None and (not isinstance(gesture, str) or not gesture):
+            return _bad("a gesture is named by words")
+        if (gesture is None) != (phase == "") or (gesture is not None and phase not in PHASES):
+            return _bad(f"a gesture has a phase, one of {', '.join(PHASES)}, and a phase a gesture")
         commands = []
         for i, c in enumerate(raw):
             got = Command.from_json(c)
             if isinstance(got, Refusal):
                 return got.placed(i)
             commands.append(got)
-        return cls(client, tuple(commands), label, epoch, dry)
+        return cls(client, tuple(commands), label, epoch, dry, gesture, phase)
 
 
 @dataclass

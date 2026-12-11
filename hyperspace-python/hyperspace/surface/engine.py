@@ -34,11 +34,12 @@ import math
 from collections.abc import Callable
 from typing import Any
 
-from .. import undo, writes
+from .. import graph as rgraph
+from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
-from .clients import PERFORMER, ROLES, Client
-from .commands import UNITS, Batch, Command, Reply, finite
+from .clients import PANEL, PERFORMER, ROLES, Client
+from .commands import GRAPH_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
 from .glide import Glide, Hold
 from .read import Watch, describe, snapshot, subscribe
 from .refusal import (
@@ -47,10 +48,16 @@ from .refusal import (
     BUSY,
     FAILED,
     KIND,
+    META,
     MOVED,
     NO_CHOICE,
     NO_CLIENT,
+    NO_GESTURE,
+    NO_NODE,
     NO_PARAM,
+    NOT_YOURS,
+    NOTHING,
+    REFUSED,
     STALE_EPOCH,
     STALE_WORDS,
     Refusal,
@@ -62,6 +69,12 @@ Landing = Callable[[], dict[str, Any]]
 MAX_OVER = 3600       # the longest ramp, in its unit: an hour, or that many beats or bars
 SNAPSHOT_S = 0.25     # a client's snapshots are at least this far apart, in frame time
 DESCRIBE_S = 2.0      # …and its descriptions, which are larger and change with the graph
+STACKS = ("deck", "meta")
+# the graph's nodes the meta controller owns: only the panel's role wires them
+META_KINDS = ("output", rgraph.ALL_OUTPUTS, rgraph.CANVAS)
+# the edit layer's words for a node or a wire the graph lacks (`graphview`)
+NOT_IN_GRAPH = "is not in the patch's graph"
+NO_WIRE = ": no such wire"
 PRESS_LAST = "a press lands last in its batch (it may load a patch); send what follows it in a batch of its own"
 
 NOT_KIND = {
@@ -93,17 +106,20 @@ class Surface:
     def hello(self, name: str, role: str = PERFORMER, *, pointer: Pointer | None = None,
               refuse_questions: bool = False, **said: Any) -> Client | Refusal:
         """A client arrives as `name` in `role`: its session, under an id no
-        connected client has (`name`, else `name.2`, `name.3` …). `pointer`:
+        client of this surface has had (`name`, else `name.2`, `name.3` …), so
+        a step labelled with an id is that session's alone. `pointer`:
         the deck pointer it lands through (the in-process panel's is
         `MetaController.panel_pointer`); None: a new one on the panel's deck."""
         if role not in ROLES:
             return Refusal(BAD_COMMAND, f"no role {role!r}: the roles are {', '.join(ROLES)}")
-        if not name:
-            return Refusal(BAD_COMMAND, "a hello names its client")
+        if not name or not isinstance(name, str) or ":" in name:
+            return Refusal(BAD_COMMAND, "a hello names its client, in a name with no colon")
+        given = self.__dict__.setdefault("given", set())
         cid, n = name, 1
-        while cid in self.clients:
+        while cid in self.clients or cid in given:
             n += 1
             cid = f"{name}.{n}"
+        given.add(cid)
         if pointer is None and self.meta is not None:
             pointer = Pointer(self.meta.panel)
         c = Client(cid, role, pointer, refuse_questions, dict(said))
@@ -114,6 +130,7 @@ class Surface:
     def bye(self, cid: str) -> None:
         """The client `cid` has gone: its session ends."""
         c = self.clients.pop(cid, None)
+        self._end_gestures(cid)
         if c is not None:
             self.watched.say({"kind": "client", "id": cid, "role": c.role, "here": False})
 
@@ -205,6 +222,19 @@ class Surface:
         deck = self.deck_of(c)
         if batch.epoch is not None and batch.epoch != self.epoch_of(deck):
             return self._refused(Refusal(STALE_EPOCH, STALE_WORDS), deck)
+        gesture = self._gesture_of(c, batch)
+        if isinstance(gesture, Refusal):
+            return self._refused(gesture, deck)
+
+        def refused(r: Refusal) -> Reply:
+            if batch.phase == "end" and isinstance(gesture, Hold):   # an end refused still ends it
+                self.__dict__.get("gestures", {}).pop((c.id, batch.gesture), None)
+                gesture.done()
+            return self._refused(r, deck)
+
+        alone = [x.verb for x in batch.commands if x.verb in NO_ID or x.verb in GRAPH_VERBS]
+        if alone and (len(batch.commands) > 1 or batch.gesture is not None):
+            return refused(Refusal(BAD_COMMAND, f"{alone[0]} is a batch of its own, in no gesture"))
         landings: list[Landing] = []
         stacks: set[str] = set()
         for i, cmd in enumerate(batch.commands):
@@ -214,34 +244,22 @@ class Surface:
                 return self._refused(Refusal(BAD_COMMAND, PRESS_LAST, i), deck)
             got = self._check(c, deck, cmd)
             if isinstance(got, Refusal):
-                return self._refused(got.placed(i), deck)
+                return refused(got.placed(i))
             landings.append(got)
-            stacks.add("meta" if is_meta_id(cmd.id) else "deck")
+            if cmd.verb not in NO_ID:
+                stacks.add("graph" if cmd.verb in GRAPH_VERBS else
+                           "meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
             return self._reply(deck, dry=True,
                                results=[{"id": cmd.id, "verb": cmd.verb} for cmd in batch.commands])
-        label = f"{c.id}: {batch.label}" if batch.label else f"{c.id}: {_summary(batch)}"
-        hold = Hold(landing=True)
-        ramps = {"meta" if is_meta_id(x.id) else "deck" for x in batch.commands if x.verb == "ramp"}
-        joined: Hold | None = None
-        for part in sorted(stacks):
-            stack = (getattr(deck, "undo", None) or undo.watching(deck.reg) if part == "deck"
-                     else undo.installed_meta())
-            if stack is not None and stack.keeping:
-                # a held control's step, or one a client's glides hold: the batch lands in
-                # it (a glide's later writes never fall into a step of the batch's own)
-                joined = joined or self._holding(stack)
-                continue
-            if part in ramps and stack is not None:      # held open while the glides run
-                hold.stacks.append(stack)
-                undo.keep_open(label, stack, on_end=lambda u=stack: hold.ended(u), opens=True)
-            elif part == "deck":
-                undo.push_on(deck.reg, label, own=True)
-            else:
-                undo.push_meta(label, own=True)
-        if joined is not None:          # the batch's glides join the hold already there
-            joined.stacks += hold.stacks
-            joined.landing, hold = True, joined
+        label = (f"{c.id}: {batch.label}" if batch.label
+                 else f"{c.id}: {_summary(batch)}" if batch.commands else f"{c.id}: {batch.gesture}")
+        hold = gesture if gesture is not None else Hold()
+        hold.landing = True
+        if batch.phase in ("", "begin"):
+            hold = self._push(c, deck, batch, label, stacks, hold)
+        if batch.phase == "begin" and gesture is not None:
+            self.__dict__.setdefault("gestures", {})[(c.id, batch.gesture)] = hold
         results = []
         self._hold = hold
         try:
@@ -258,9 +276,73 @@ class Surface:
         finally:
             self._hold = None
             hold.landing = False
-            hold.close()
+            if batch.phase == "end":
+                self.__dict__.get("gestures", {}).pop((c.id, batch.gesture), None)
+                hold.done()
+            elif batch.phase != "perform":
+                hold.close()
         self._written(c, deck, batch.commands)
         return self._reply(deck, results=results)
+
+    def _push(self, c: Client, deck: Any, batch: Batch, label: str, stacks: set[str],
+              hold: Hold) -> Hold:
+        """The batch's undo step, before its first write, on each stack it
+        touches: held open (`hold`) when it ramps or begins a gesture, unless
+        it lands the graph (a step that carries the section, which nothing
+        holds); a step a held control or a client's glides keep open left to
+        them, the batch landing in it. Returns the hold the batch lands under:
+        `hold`, or the glides' hold it joined."""
+        held = {"meta" if is_meta_id(x.id) else "deck" for x in batch.commands if x.verb == "ramp"}
+        if batch.phase == "begin":
+            held = {"meta" if p == "meta" else "deck" for p in stacks}
+        graph = "graph" in stacks
+        joined: Hold | None = None
+        for part in sorted({"meta" if p == "meta" else "deck" for p in stacks}):
+            stack = (getattr(deck, "undo", None) or undo.watching(deck.reg) if part == "deck"
+                     else undo.installed_meta())
+            if stack is not None and stack.keeping:
+                # a held control's step, or one a client's glides hold: the batch lands in
+                # it (a glide's later writes never fall into a step of the batch's own)
+                joined = joined or self._holding(stack)
+                continue
+            load = graph and part == "deck"         # a step that holds the graph section, never held
+            if part in held and stack is not None and not load:
+                hold.stacks.append(stack)
+                undo.keep_open(label, stack, on_end=lambda u=stack: hold.ended(u), opens=True)
+            elif part == "deck":
+                undo.push_on(deck.reg, label, load=load, own=True)
+            else:
+                undo.push_meta(label, own=True)
+        if joined is None:
+            return hold
+        # the batch's glides (and a gesture it begins) join the hold already there
+        joined.stacks += hold.stacks
+        joined.live += hold.live
+        joined.landing = True
+        return joined
+
+    def _gesture_of(self, c: Client, batch: Batch) -> Hold | Refusal | None:
+        """The hold a gesture's batch lands under: a new one for ``begin``,
+        the begun one for ``perform`` and ``end``; None for no gesture."""
+        if batch.gesture is None:
+            return None
+        key = (c.id, batch.gesture)
+        held = self.__dict__.setdefault("gestures", {})
+        if batch.phase == "begin":
+            if key in held:
+                return Refusal(BAD_COMMAND, f"{c.id} has a gesture {batch.gesture} begun already; "
+                                            "end it first")
+            return Hold(live=1)
+        got = held.get(key)
+        if got is None:
+            return Refusal(NO_GESTURE, f"{c.id} began no gesture {batch.gesture}")
+        return got
+
+    def _end_gestures(self, cid: str) -> None:
+        """A client gone: the steps its gestures held close."""
+        held = self.__dict__.get("gestures", {})
+        for key in [k for k in held if k[0] == cid]:
+            held.pop(key).done()
 
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck),
@@ -338,6 +420,10 @@ class Surface:
                 n += 1
         return n
 
+    def superseded(self, by: Client) -> Reply:
+        """The reply to a gesture's perform that a newer one took the place of."""
+        return self._reply(self.deck_of(by), results=[{"superseded": True}])
+
     def _reply(self, deck: Any, *, ok: bool = True, refusal: Refusal | None = None,
                results: list[dict[str, Any]] | None = None, dry: bool = False) -> Reply:
         return Reply(ok, refusal, list(results or []), self.words(deck) if deck is not None else "",
@@ -351,6 +437,10 @@ class Surface:
     def _check(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
         if (why := c.may(cmd.verb)) is not None:
             return why
+        if cmd.verb in NO_ID:
+            return self._undo(c, deck, cmd)
+        if cmd.verb in GRAPH_VERBS:
+            return self._graph(c, deck, cmd)
         p = deck.reg.get(cmd.id)
         if p is None:
             return Refusal(NO_PARAM, f"there is no param {cmd.id} on {self.words(deck)}")
@@ -373,6 +463,101 @@ class Surface:
                 return Refusal(KIND, f"{p.id} is {_kind(p)}, not a trigger: set it")
             return lambda: (p.fire(), _result(p, deck))[1]
         return Refusal(BAD_COMMAND, f"no verb {cmd.verb!r}")
+
+
+    # ---- undo and the graph ----
+
+    def _undo(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
+        which = cmd.args.get("stack", "deck")
+        if which not in STACKS:
+            return Refusal(BAD_VALUE, f"a stack is {' or '.join(STACKS)}, not {which!r}")
+        stack = (getattr(deck, "undo", None) or undo.watching(deck.reg) if which == "deck"
+                 else undo.installed_meta())
+        where = self.words(deck) if which == "deck" else "the meta controller"
+        if stack is None:
+            return Refusal(NOTHING, f"{where} keeps no undo stack")
+        back = cmd.verb == "undo"
+        mine = c.role == PANEL
+        if not mine and (getattr(stack, "_open", None) is not None or stack.keeping):
+            return Refusal(BUSY, f"a change on {where} is still being made; {cmd.verb} once it settles")
+        steps, other = (stack.stack, stack.redos) if back else (stack.redos, stack.stack)
+        top = steps[-1] if steps else None
+        if top is None and not mine:
+            return Refusal(NOTHING, f"nothing to {cmd.verb} on {where}")
+        if top is not None and not mine and not str(top.label).startswith(f"{c.id}: "):
+            return Refusal(NOT_YOURS, f"the last step on {where} is {top.label or 'a change'!r}, "
+                                      f"not one of {c.id}'s; a {c.role} {cmd.verb}s only its own")
+
+        def land() -> dict[str, Any]:
+            had = len(steps)
+            ok = stack.undo() if back else stack.redo()
+            # a stack takes the newest step with something to put back: one passed over
+            # was not this client's to take, so what it took is put back
+            if not mine and ok and len(steps) != had - 1:
+                stack.redo() if back else stack.undo()
+                raise RuntimeError(f"{getattr(top, 'label', '')!r} has nothing left to {cmd.verb}")
+            took = other[-1] if ok and other else None
+            return {"verb": cmd.verb, "stack": which, "step": took.label if took else None,
+                    "done": bool(ok), "said": getattr(stack, "status", "")}
+        return land
+
+    def _graph(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
+        """A graph verb through the edit layer, asked dry first (`Edit.dry`):
+        its refusal in the edit layer's words, nothing changed. A role other
+        than the panel's never reaches an output, All outputs or the canvas
+        (the meta controller's), and a graph verb waits while a step is held
+        on the deck: its own step must carry the section."""
+        lp = getattr(deck, "loaded_patch", None)
+        gs = getattr(lp, "graph", None)
+        if gs is None:
+            return Refusal(REFUSED, "no patch is loaded")
+        if c.role != PANEL:
+            ends = [cmd.id, str(cmd.args.get("from", ""))]
+            for node in {n for name in ends for n in _nodes_named(name)}:
+                if graphview.kind_of(node) in META_KINDS:
+                    return Refusal(META, f"{node} is the meta controller's; a {c.role}'s command "
+                                         "may not wire, unwire or delete it")
+        stack = getattr(deck, "undo", None) or undo.watching(deck.reg)
+        if stack is not None and stack.keeping:
+            return Refusal(BUSY, f"a change is held on {self.words(deck)} (a drag, a ramp, a "
+                                 "chase); the graph's verbs wait until it is let go")
+
+        def edit(dry: bool) -> Any:
+            e = graphview.Edit(graph=gs)
+            e.loaded_patch, e.dry = lp, dry
+            return e
+
+        def run(e: Any) -> str | None:
+            if cmd.verb == "wire":
+                return e.wire(str(cmd.args["from"]), cmd.id)
+            if cmd.verb == "unwire":
+                return e.unwire(cmd.args.get("from", cmd.id), cmd.id if "from" in cmd.args else None)
+            return e.drop_node(cmd.id)
+
+        why = run(edit(True))
+        if why:
+            missing = why.startswith("no node") or why.endswith((NOT_IN_GRAPH, NO_WIRE))
+            return Refusal(NO_NODE if missing else REFUSED, why)
+
+        def land() -> dict[str, Any]:
+            e = edit(False)
+            why = run(e)
+            if why:
+                raise RuntimeError(why)
+            return {"verb": cmd.verb, "id": cmd.id, "said": e.said, "epoch": self.epoch_of(deck)}
+        return land
+
+
+def _nodes_named(name: str) -> list[str]:
+    """The nodes a graph verb's end `name` may reach, in every form the edit
+    layer reads it (a section name, a canvas pin `rin:`/`rout:`/`render:`,
+    a knob's pin), so a role check sees the node whichever form names it."""
+    forms = [name]
+    for pin in (graphview.knob_pin(name), name):
+        got = graphview.spec_name(pin)[0] if pin else None
+        if got:
+            forms.append(got)
+    return [f if graphview.kind_of(f) is not None else f.rpartition(".")[0] for f in forms]
 
 
 def _kind(p: Param) -> str:

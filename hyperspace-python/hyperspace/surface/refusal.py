@@ -29,10 +29,15 @@ BAD_COMMAND = "bad-command"    # a command or a batch the protocol cannot read
 NO_CLIENT = "no-client"        # a client id that said no hello, or not the session's own
 FAILED = "failed"              # a write raised after the batch was checked
 BUSY = "busy"                  # a client's queue is full: it sends faster than the frame lands
+NOT_YOURS = "not-yours"        # an undo or redo of a step another client made
+NOTHING = "nothing"            # nothing to undo or redo on the stack
+NO_NODE = "no-node"            # a graph verb's node or port is not in the graph
+NO_GESTURE = "no-gesture"      # a perform or an end of a gesture that was not begun
 REFUSED = "refused"            # an engine refusal with no code of its own (a graph verb's words)
 
 CODES = (NO_PARAM, KIND, BAD_VALUE, NO_CHOICE, MOVED, STALE_EPOCH, META, OUTSIDE, COST, ALIAS, ROLE,
-         BAD_COMMAND, NO_CLIENT, FAILED, BUSY, REFUSED)
+         BAD_COMMAND, NO_CLIENT, FAILED, BUSY, NOT_YOURS, NOTHING, NO_NODE, NO_GESTURE,
+         REFUSED)
 
 STALE_WORDS = "the graph changed since you read it; read again"
 
