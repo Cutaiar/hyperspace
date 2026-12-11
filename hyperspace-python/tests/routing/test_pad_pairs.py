@@ -165,6 +165,19 @@ def test_the_d_pad_and_the_cluster_are_two_namespaces():
     assert [p.source for p in face] == ["pad:N", "pad:S"] and not any(p.hat for p in face)
 
 
+@pytest.mark.parametrize("addr, names", [
+    ("hat.N/hat.S", ("hat.N", "hat.S")), ("N/S", ("N", "S")), ("hat.N/N", ("hat.N", "N")),
+    ("LP/RP", ("LP", "RP")), ("N/N", None), ("hat.X/S", None), ("Q/S", None), ("N", None)])
+def test_the_pads_words_and_the_router_agree_on_which_addresses_are_pairs(addr, names):
+    from hyperspace.pads import models
+    assert models.PAIR_SEP == routing_sources.PAIR_SEP
+    assert models.pair_of(addr) == names
+    poles = routing_sources.pair_poles(addr)
+    assert (poles is None) == (names is None)
+    if poles is not None:
+        assert tuple(models.pole_name(p.source) for p in poles) == names
+
+
 @pytest.mark.parametrize("first", ["the row", "a lookup before the first frame"])
 def test_a_pair_resolves_only_from_two_real_buttons(rig, first):
     pad = ScriptedPad()

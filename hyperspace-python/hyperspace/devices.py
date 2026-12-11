@@ -751,6 +751,7 @@ class PadDevice(Base):
         rows name it — qualified for every pad but the primary
         (``axis@p2:LX``), as `MidiDevice.sources` does for a desk."""
         from . import gamepad as g
+        from .pads import lanes, models
         q = self.qualifier
 
         def sc(s: str) -> str:
@@ -761,8 +762,7 @@ class PadDevice(Base):
             return model is None or model.has_control(n)
         axes = [Port(n, lb, rest=r, bipolar=n in g.STICKS,
                      group="sticks" if n in g.STICKS else "triggers", scheme=sc("axis"))
-                for n, lb, r in zip(g.AXES, g.AXIS_LABELS, g.AXIS_RESTS, strict=True) if has(n)]
-        from .pads import models
+                for n, lb, r in zip(g.AXES, lanes.AXIS_LABELS, g.AXIS_RESTS, strict=True) if has(n)]
         pairs = [Port(f"{a}/{b}", models.pair_label(model, a, b), rest=0.5, bipolar=True,
                       group="pairs", scheme=sc(g.PAIR_SCHEME))
                  for a, b in models.natural_pairs(model)]

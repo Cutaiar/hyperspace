@@ -189,6 +189,8 @@ HAT_PREFIX = "hat."
 HAT_NAMES = frozenset(f"{HAT_PREFIX}{d}" for d in "NESW")
 HAT_WORDS = {"N": "up", "E": "right", "S": "down", "W": "left"}     # what a person reads
 FACE_WORDS = {"N": "north", "E": "east", "S": "south", "W": "west"}  # what a person reads
+# between a pair's two controls in its address (routing_sources.PAIR_SEP, restated)
+PAIR_SEP = "/"
 # a face button's letter where the model prints none of its own: the Xbox pad's
 XBOX_FACE = {"S": "A", "E": "B", "W": "X", "N": "Y"}
 
@@ -236,6 +238,16 @@ def pair_label(model: Model | None, pos: str, neg: str) -> str:
     return f"{one(pos)} / {one(neg)}"
 
 
+def pair_of(addr: str) -> tuple[str, str] | None:
+    """The two controls a pair's address names (``hat.N/hat.S`` →
+    ``("hat.N", "hat.S")``), or None unless two different controls a pad
+    can have."""
+    pos, sep, neg = addr.partition(PAIR_SEP)
+    if sep and pos != neg and all(n in HAT_NAMES or n in CANON for n in (pos, neg)):
+        return pos, neg
+    return None
+
+
 SPECS_WORDS = ("any",) + tuple(MODELS) + tuple(sorted({m.family for m in MODELS.values()}))
 
 
@@ -278,6 +290,25 @@ def parse_spec(spec) -> str | None:
             return None
         return s
     return None
+
+
+def shown_model(pad):
+    """The model the on-screen pad draws: the one read now, else the one
+    the entry's ``controller =`` names, else None (the Xbox face)."""
+    m = getattr(pad, "model", None) if getattr(pad, "on", False) else None
+    if is_model(m):
+        return m
+    spec = parse_spec(getattr(pad, "controller", "any") or "any")
+    return MODELS.get(spec) if spec else None
+
+
+def nintendo_kind(model_id: str) -> str:
+    """"l", "r" or "pro" for a Nintendo model id."""
+    if model_id == "joycon-r":
+        return "r"
+    if model_id == "procon":
+        return "pro"
+    return "l"
 
 
 def matches(spec: str | None, model: Model, vid: int | None = None,

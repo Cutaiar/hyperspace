@@ -10,7 +10,11 @@ The panel is `PANEL`: the `ui*.py` modules and `hands/panel.py`.
 `graphview.py` is the engine's edit layer, so a call into it is an engine
 site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
 `fonts`) and the control API (`API`: `surface`) are neither side. Every
-other module of the package is the engine.
+other module of the package is the engine. Of the engine, the pure leaves
+(`LEAVES`: a pad's models, lanes and gesture words, holding no state and
+importing nothing of the package but each other) are rules, not state: a
+site rooted in one, or in a local bound from one, is ``static``, and a call
+on it is a read whatever its name, though an assignment to it still writes.
 
 A **site** is one maximal expression the panel evaluates against the engine:
 an attribute chain, a subscript or a call whose root is
@@ -69,10 +73,12 @@ SCHEMA = "hyperspace.panel-reach/2"
 LIBS = ("dkit", "imgui_gl", "fonts")
 # the control API: what the panel is meant to call, so a call into it is no reach
 API = ("surface",)
+# the engine's pure leaves, which the panel may call as it calls a constant
+LEAVES = ("pads.models", "pads.gesture", "pads.lanes")
 BASELINE = Path(__file__).resolve().parent / "panel_reach_baseline.json"
 RATCHET = ("reaches", "undo")
 # how `ratchet_counts` measures: a change to the scan that moves the counts bumps it
-RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/1"
+RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/3"
 
 
 def panel_files(pkg: Path = PKG) -> list[Path]:
@@ -316,7 +322,8 @@ class Scan(ast.NodeVisitor):
                 scope[a.arg] = PANEL
             elif engine_ann:
                 m = self.imports[engine_ann[0]]
-                scope[a.arg] = MODULE_CLASS.get(m) or MODULE_CLASS.get(m.split(".")[0], "param")
+                scope[a.arg] = "static" if m in LEAVES else (
+                    MODULE_CLASS.get(m) or MODULE_CLASS.get(m.split(".")[0], "param"))
             elif a.arg in PARAMS and a.arg not in PANEL_ROOTS:
                 scope[a.arg] = MODULE_CLASS.get(PARAMS[a.arg], "param")
         self.scopes.append(scope)
@@ -356,6 +363,8 @@ class Scan(ast.NodeVisitor):
             return "local", "param", names
         if rid in self.imports and self._local(rid) is None:
             m = self.imports[rid]
+            if m in LEAVES:
+                return "import:" + m, "static", names
             top = m.split(".")[0]
             cls = MODULE_CLASS.get(m) or MODULE_CLASS.get(top) or "param"
             return "import:" + m, cls, names
@@ -391,12 +400,13 @@ class Scan(ast.NodeVisitor):
         last = names[-1] if names else root.id
         if write and how == "handle" and len(names) == 1 and isinstance(node, ast.Attribute):
             return   # the app handing the panel a handle: wiring, not a write
-        if call and WRITE.match(last.lstrip("_")) and not QUERY.search(last):
+        leaf = cls == "static"      # rooted in a pure leaf: a call on it changes no engine state
+        if call and not leaf and WRITE.match(last.lstrip("_")) and not QUERY.search(last):
             write = True
             if last in CONTAINER and how == "local" and root.id not in self.aliases[-1] \
                     and all(n in CONTAINER or n == "get" for n in names):
                 write = False
-        if call and not names and how.startswith("import:"):
+        if call and not leaf and not names and how.startswith("import:"):
             # a function an import binds: classify by its own name
             write = write or bool(WRITE.match(root.id.lstrip("_"))
                                   and not QUERY.search(root.id))
