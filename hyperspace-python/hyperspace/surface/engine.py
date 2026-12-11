@@ -62,6 +62,7 @@ Landing = Callable[[], dict[str, Any]]
 MAX_OVER = 3600       # the longest ramp, in its unit: an hour, or that many beats or bars
 SNAPSHOT_S = 0.25     # a client's snapshots are at least this far apart, in frame time
 DESCRIBE_S = 2.0      # …and its descriptions, which are larger and change with the graph
+PRESS_LAST = "a press lands last in its batch (it may load a patch); send what follows it in a batch of its own"
 
 NOT_KIND = {
     Kind.CONTINUOUS: "a norm or a value",
@@ -207,6 +208,10 @@ class Surface:
         landings: list[Landing] = []
         stacks: set[str] = set()
         for i, cmd in enumerate(batch.commands):
+            if cmd.verb == "press" and i < len(batch.commands) - 1:
+                # a press may load a patch, and what follows was checked against the old
+                # graph: it would land after the load or not at all, never whole
+                return self._refused(Refusal(BAD_COMMAND, PRESS_LAST, i), deck)
             got = self._check(c, deck, cmd)
             if isinstance(got, Refusal):
                 return self._refused(got.placed(i), deck)
@@ -218,11 +223,15 @@ class Surface:
         label = f"{c.id}: {batch.label}" if batch.label else f"{c.id}: {_summary(batch)}"
         hold = Hold(landing=True)
         ramps = {"meta" if is_meta_id(x.id) else "deck" for x in batch.commands if x.verb == "ramp"}
+        joined: Hold | None = None
         for part in sorted(stacks):
             stack = (getattr(deck, "undo", None) or undo.watching(deck.reg) if part == "deck"
                      else undo.installed_meta())
-            if stack is not None and stack.keeping and not self._ramping(stack):
-                continue        # a held control's step is left to it: the batch lands in it
+            if stack is not None and stack.keeping:
+                # a held control's step, or one a client's glides hold: the batch lands in
+                # it (a glide's later writes never fall into a step of the batch's own)
+                joined = joined or self._holding(stack)
+                continue
             if part in ramps and stack is not None:      # held open while the glides run
                 hold.stacks.append(stack)
                 undo.keep_open(label, stack, on_end=lambda u=stack: hold.ended(u), opens=True)
@@ -230,20 +239,13 @@ class Surface:
                 undo.push_on(deck.reg, label, own=True)
             else:
                 undo.push_meta(label, own=True)
+        if joined is not None:          # the batch's glides join the hold already there
+            joined.stacks += hold.stacks
+            joined.landing, hold = True, joined
         results = []
         self._hold = hold
-        epoch, reg = self.epoch_of(deck), deck.reg
         try:
             for i, landing in enumerate(landings):
-                if self.epoch_of(deck) != epoch or deck.reg is not reg:
-                    # an earlier command loaded a patch: each command after it is checked
-                    # again, against the graph that is there now
-                    got = self._check(c, deck, batch.commands[i])
-                    if isinstance(got, Refusal):
-                        words = f"{got.words}; an earlier command loaded a patch, and what landed before it stays"
-                        return self._reply(deck, ok=False, refusal=Refusal(got.code, words, i),
-                                           results=results)
-                    landing = got
                 try:
                     results.append(landing())
                 except Exception as e:  # noqa: BLE001 — a write that raises is said, never the frame's end
@@ -320,9 +322,11 @@ class Surface:
             return out
         return start
 
-    def _ramping(self, stack: Any) -> bool:
-        """Is `stack`'s kept step one a client's glides hold (and not a held control's)?"""
-        return any(stack in g.hold.stacks for g in self.__dict__.get("glides", []) if not g.ended)
+    def _holding(self, stack: Any) -> Hold | None:
+        """The hold of a client's glides that keeps `stack`'s step open, if
+        any (None: a held control's, or nothing kept)."""
+        return next((g.hold for g in self.__dict__.get("glides", [])
+                     if not g.ended and stack in g.hold.stacks), None)
 
     def _cancel(self, p: Param) -> int:
         """End the glides on `p` where they are; how many ended. A param both
