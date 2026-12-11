@@ -1,0 +1,205 @@
+"""The protocol's messages a client sends and the engine answers: a command,
+a batch of them, and the reply.
+
+A **command** is a verb, the id it acts on and its arguments. A **batch** is
+the commands a client sends together: the engine lands it whole, as one undo
+step named by `label`, or refuses it whole, writing nothing. `dry` asks
+whether it would land and writes nothing. `epoch` is the graph epoch the
+client read its ids under (its deck's graph section's, `GraphSection.epoch`);
+a batch read under another is refused, since an id may name another node now.
+
+Each message is JSON as it stands (`to_json`, `from_json`), so a transport
+moves it without knowing what it says. `from_json` refuses what it cannot
+read in words, never raises.
+
+The verbs and their arguments (`VERBS`):
+
+- ``set``: one of ``norm`` (0–1 along the taper), ``value`` (the param's own
+  units, clamped or wrapped and snapped), ``choice`` (an enum's choice by
+  name) or ``on`` (a toggle); ``if``, a norm, is compare-and-set: the batch
+  is refused when the base has moved more than a detent from it.
+- ``nudge``: ``norm`` or ``value``, added to a continuous param's base
+  unsnapped, as the mouse's moves are.
+- ``press``: a trigger fired.
+- ``ramp``: what ``set`` takes, reached over ``over`` (a number above 0) in
+  ``unit``: ``s`` (the default), ``beats`` or ``bars`` on the one clock, which
+  follows Link. The engine glides the base once a frame; a choice or a toggle
+  switches at the end. The glide ends early when anyone else writes the
+  param, on ``cancel``, or when the param goes; it holds one undo step open.
+- ``cancel``: the glides on the id end where they are.
+- ``undo``, ``redo``: one step on ``stack`` (``deck``, the default: the
+  client's deck's; ``meta``: the meta controller's), named by no id. A
+  batch of its own.
+- ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
+  what is wired into port `id` (only from ``from``, given); ``drop``: the node
+  `id` deleted, with every wire on it. The edit layer's verbs
+  (`graphview.Edit`), each landing the graph section.
+
+A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
+undo step the gesture holds, ``perform`` lands under it (a client's newer
+perform of the same gesture takes the place of one still waiting:
+latest-wins), ``end`` lands and closes it: an end may hold no command, and
+an end refused still closes it. So a drag at any rate is one step and one
+write a frame. A graph verb is a batch of its own, in no gesture.
+
+A leaf but for `refusal`."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+from .refusal import BAD_COMMAND, Refusal
+
+PROTOCOL = "hyperspace.control/1"
+
+# verb → the arguments it takes, exactly one of the first group when there is one
+VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "set": (("norm", "value", "choice", "on"), ("if",)),
+    "nudge": (("norm", "value"), ()),
+    "press": ((), ()),
+    "ramp": (("norm", "value", "choice", "on"), ("if", "over", "unit")),
+    "cancel": ((), ()),
+    "undo": ((), ("stack",)),
+    "redo": ((), ("stack",)),
+    "wire": ((), ("from",)),
+    "unwire": ((), ("from",)),
+    "drop": ((), ()),
+}
+# the verbs that name no id
+NO_ID = ("undo", "redo")
+GRAPH_VERBS = ("wire", "unwire", "drop")
+PHASES = ("begin", "perform", "end")
+# verb → the arguments it cannot go without
+NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",)}
+UNITS = ("s", "beats", "bars")
+
+
+def _bad(words: str) -> Refusal:
+    return Refusal(BAD_COMMAND, words)
+
+
+@dataclass(frozen=True)
+class Command:
+    """`verb` on `id` with `args`, as `VERBS` lists them."""
+
+    verb: str
+    id: str = ""
+    args: Mapping[str, Any] = field(default_factory=dict)
+
+    def to_json(self) -> dict[str, Any]:
+        return {"verb": self.verb, "id": self.id, **self.args}
+
+    @classmethod
+    def from_json(cls, doc: Any) -> Command | Refusal:
+        if not isinstance(doc, dict):
+            return _bad(f"a command is an object, not {type(doc).__name__}")
+        verb = doc.get("verb")
+        if not isinstance(verb, str) or verb not in VERBS:
+            return _bad(f"no verb {verb!r}: the verbs are {', '.join(VERBS)}")
+        pid = doc.get("id", "")
+        if not isinstance(pid, str) or (not pid and verb not in NO_ID):
+            return _bad(f"{verb} names no id")
+        one, also = VERBS[verb]
+        args = {k: v for k, v in doc.items() if k not in ("verb", "id")}
+        extra = sorted(set(args) - set(one) - set(also))
+        if extra:
+            return _bad(f"{verb} takes no {', '.join(extra)}")
+        given = [k for k in one if k in args]
+        if one and len(given) != 1:
+            return _bad(f"{verb} {pid} takes exactly one of {', '.join(one)}")
+        missing = [k for k in NEEDS.get(verb, ()) if k not in args]
+        if missing:
+            return _bad(f"{verb} {pid} needs {', '.join(missing)}")
+        for k in ("from", "stack", "unit"):
+            if k in args and (not isinstance(args[k], str) or not args[k]):
+                return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
+        return cls(verb, pid, args)
+
+
+@dataclass(frozen=True)
+class Batch:
+    """A client's commands, landed whole or refused whole (see the module)."""
+
+    client: str
+    commands: tuple[Command, ...]
+    label: str = ""
+    epoch: int | None = None
+    dry: bool = False
+    gesture: str | None = None
+    phase: str = ""
+
+    def to_json(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"client": self.client, "label": self.label,
+                               "commands": [c.to_json() for c in self.commands]}
+        if self.epoch is not None:
+            out["epoch"] = self.epoch
+        if self.dry:
+            out["dry"] = True
+        if self.gesture is not None:
+            out["gesture"], out["phase"] = self.gesture, self.phase
+        return out
+
+    @classmethod
+    def from_json(cls, doc: Any) -> Batch | Refusal:
+        if not isinstance(doc, dict):
+            return _bad(f"a batch is an object, not {type(doc).__name__}")
+        client, label = doc.get("client"), doc.get("label", "")
+        if not isinstance(client, str) or not client:
+            return _bad("a batch names its client")
+        if not isinstance(label, str):
+            return _bad("a batch's label is words")
+        epoch = doc.get("epoch")
+        if epoch is not None and (isinstance(epoch, bool) or not isinstance(epoch, int)):
+            return _bad(f"an epoch is a whole number, not {epoch!r}")
+        raw = doc.get("commands")
+        ends = doc.get("phase") == "end"
+        if not isinstance(raw, list) or (not raw and not ends):
+            return _bad("a batch holds a list of one command or more (a gesture's end may hold none)")
+        dry = doc.get("dry", False)
+        if not isinstance(dry, bool):
+            return _bad(f"dry is true or false, not {dry!r}")
+        gesture, phase = doc.get("gesture"), doc.get("phase", "")
+        if gesture is not None and (not isinstance(gesture, str) or not gesture):
+            return _bad("a gesture is named by words")
+        if (gesture is None) != (phase == "") or (gesture is not None and phase not in PHASES):
+            return _bad(f"a gesture has a phase, one of {', '.join(PHASES)}, and a phase a gesture")
+        commands = []
+        for i, c in enumerate(raw):
+            got = Command.from_json(c)
+            if isinstance(got, Refusal):
+                return got.placed(i)
+            commands.append(got)
+        return cls(client, tuple(commands), label, epoch, dry, gesture, phase)
+
+
+@dataclass
+class Reply:
+    """What the engine says to a batch: `ok` and each command's `results`
+    (what it landed on, in the three forms), or the `refusal` and nothing
+    written. `deck` names the deck it landed on, as the panel says it;
+    `epoch` and `serial` are the engine's after the batch."""
+
+    ok: bool
+    refusal: Refusal | None = None
+    results: list[dict[str, Any]] = field(default_factory=list)
+    deck: str = ""
+    epoch: int = 0
+    serial: int = 0
+    dry: bool = False
+
+    def to_json(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"ok": self.ok, "deck": self.deck, "epoch": self.epoch,
+                               "serial": self.serial, "results": self.results}
+        if self.refusal is not None:
+            out["refusal"] = self.refusal.to_json()
+        if self.dry:
+            out["dry"] = True
+        return out
+
+
+def finite(v: Any) -> bool:
+    """A number JSON can carry and a param can take: not a bool, not NaN or ±inf."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)

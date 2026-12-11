@@ -585,18 +585,25 @@ class Undo:
     _kept: Step | None = None     # the step no quiet closes
     _on_end = None                # what to tell the holder when it closes
 
-    def keep_open(self, label: str, on_end=None) -> None:
+    def keep_open(self, label: str, on_end=None, *, opens: bool = False) -> None:
         """A held control's step, its own: whatever was open closes first,
         and no quiet closes this one, so one hold is one step however still
         the hold goes. `let_close` ends it. Anything else that closes it (an
         undo, an action's push, a band reshape, `clear`) ends the hold too:
         `on_end` is called, so the held control lets go and one hold is
-        never more than one step."""
+        never more than one step. `opens`: the step opens the latch as an
+        action's would (a client's ramp); a held control's opens none."""
         self._flush()
         self.push(label)
-        self._opens = False               # a held control's writes open no latch
+        if not opens:
+            self._opens = False           # a held control's writes open no latch
         self._action_frame = -1           # the next push is an action of its own
         self._kept, self._on_end = self._open, on_end
+
+    @property
+    def keeping(self) -> bool:
+        """Is a held control keeping a step open (`keep_open`) now?"""
+        return self._kept is not None
 
     def let_close(self) -> None:
         """The hold is over: its step closes now (taken off the stack if the
@@ -751,7 +758,7 @@ class Undo:
 
     # ---- steps ----
 
-    def push(self, label: str, *, load: bool = False) -> None:
+    def push(self, label: str, *, load: bool = False, own: bool = False) -> None:
         """A replacing action is about to change something: open its step.
         Called **before** the change. `load`: the step also carries what
         is loaded (the library's names and references; a band layout).
@@ -760,10 +767,11 @@ class Undo:
         learn): the outer label stands. Not so a load pushed under an open
         action that is no load — nothing nests that way, so it is another
         action (a delete at the end of one frame, an F-key at the start of
-        the next) and gets its own step."""
+        the next) and gets its own step. `own`: an action that is nobody's
+        inside (a client's batch): never the same action as one before it."""
         if self._restoring:
             return
-        inner = self._action_frame == self._frame and self._open is not None
+        inner = not own and self._action_frame == self._frame and self._open is not None
         if inner and not (load and not self._open.load):
             return
         self._flush()
@@ -1309,6 +1317,11 @@ def installed() -> Undo | None:
     return _installed
 
 
+def installed_meta() -> Undo | None:
+    """The meta controller's stack (`install_meta`), or None."""
+    return _meta
+
+
 def _guarded(what: str, fn, on: Undo | None = None) -> None:
     """The safety net must not be what breaks a load or a frame: a raise
     in here is said (stderr, the status line) and the caller goes on. `on`:
@@ -1321,36 +1334,36 @@ def _guarded(what: str, fn, on: Undo | None = None) -> None:
         u._say(f"undo: {what} failed ({type(e).__name__}: {e})"[:120])
 
 
-def push(label: str, *, load: bool = False) -> None:
+def push(label: str, *, load: bool = False, own: bool = False) -> None:
     """`Undo.push` on the installed instance; nothing installed: a no-op.
     Call it before a replacing action changes anything."""
     if _installed is not None:
-        _guarded("push", lambda u: u.push(label, load=load))
+        _guarded("push", lambda u: u.push(label, load=load, own=own))
 
 
-def push_on(reg, label: str, *, load: bool = False) -> None:
+def push_on(reg, label: str, *, load: bool = False, own: bool = False) -> None:
     """`Undo.push` on the stack over `reg` (`watching`), whichever is installed
     (a load into a deck the panel is not on opens no step on
     the panel's); no such stack: the installed one, as `push`."""
     u = watching(reg)
     if u is None or u is _installed:
-        push(label, load=load)
+        push(label, load=load, own=own)
     else:
-        _guarded("push", lambda v: v.push(label, load=load), on=u)
+        _guarded("push", lambda v: v.push(label, load=load, own=own), on=u)
         if load:                              # a pad, a copy, with the panel on air
             _await_load(u)
 
 
-def push_meta(label: str, *, load: bool = False) -> None:
+def push_meta(label: str, *, load: bool = False, own: bool = False) -> None:
     """`Undo.push` on the meta controller's stack (a show, an analyzer loadable patch);
     none installed: a no-op."""
     if _meta is not None:
-        _guarded("push", lambda u: u.push(label, load=load), on=_meta)
+        _guarded("push", lambda u: u.push(label, load=load, own=own), on=_meta)
 
 
-def keep_open(label: str, on: Undo, *, on_end=None) -> None:
+def keep_open(label: str, on: Undo, *, on_end=None, opens: bool = False) -> None:
     """`Undo.keep_open` on a deck's `Undo`, guarded as `push` is."""
-    _guarded("keep open", lambda u: u.keep_open(label, on_end), on)
+    _guarded("keep open", lambda u: u.keep_open(label, on_end, opens=opens), on)
 
 
 def let_close(on: Undo) -> None:

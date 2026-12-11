@@ -1,8 +1,8 @@
 # Plan 104: the engine boundary, a remote control receiver, and the control window out of the render process
 
-**Status: a plan, decided.** The owner has answered every question but one: what the
-DAW plugin's window shows (§3.12). The decisions are rows in DECISIONS.md, under
-"The control API". Every recommendation not marked as the owner's is mine. No application code changes. This branch adds one tool,
+**Status: a plan, decided.** The owner has answered every question. The decisions
+are rows in DECISIONS.md, under "The control API". Every recommendation not marked as
+the owner's is mine. No application code changes. This branch adds one tool,
 `tools/panel_reach.py`, its generated output under
 [`assets/104-engine-boundary/`](assets/104-engine-boundary/), and this document.
 
@@ -82,7 +82,7 @@ plan proposes replacing that row (§7.1).
 | E8 | Phase 1's wall | **A ratchet** first (§4) |
 | — | Names | **`surface`** for the client API, **`hyperspace.control/1`** for the protocol |
 | — | Plan 91's other sessions | **They change nothing.** This boundary subsumes all the network-addressable boundary work planned before it (plan 91's brief, plan 90's "control surface") |
-| — | The plugin's window | **Open**: the owner rejects drawing the panel's pixels into the plugin window, and asked what the alternative is. §3.12 answers |
+| — | The plugin's window | **B with D**: a native control surface built from JUCE components, drawn generically from the snapshot's descriptions, plus a button that brings the full Python panel forward as its own window. Not the panel's pixels, and not a second copy of the panel in C++ (§3.12) |
 
 ---
 
@@ -931,7 +931,7 @@ question is what it draws.
 | **D. A window beside the plugin** | the plugin's view holds a small strip (status, slots) and a button; the full control window is the panel process, brought forward and kept above the DAW | the whole real panel, no second copy; the panel process already exists after Phase 3 | a separate window, not inside the DAW's; window ordering across two apps needs care |
 | *E. Embedding the panel's window* | the panel process's window placed inside the host's view | the real panel inside the DAW | macOS does not let one process put its view inside another's [W, as I recall; the spike would confirm]; ruled out |
 
-**My recommendation: B together with D.** The plugin's own view is a native control
+**The owner's decision: B, in JUCE components, together with D.** The plugin's own view is a native control
 surface over `surface`, holding what a person needs while the DAW has focus: the
 patch, the slots, the knobs the session uses, and the status. The plugin binds its
 own keys (§3.6). A button brings the full Python panel forward as its own window for
@@ -941,13 +941,33 @@ deep editing.
 - It puts nothing Python-shaped into the DAW.
 - It reuses the panel process Phase 3 builds anyway.
 
-C is the alternative if the owner would rather build one web UI for the plugin, the
-browser and a phone.
+**B is drawn from data, so the UI is never kept in two languages.** The owner's
+concern is maintaining the same UI in Python and C++. B avoids it because the plugin
+knows no particular param. The engine owns every name, range, taper, choice and
+readout (plan 103 D4, D6), and the snapshot carries them. The plugin has a handful of
+widget kinds and renders whatever the snapshot describes:
+
+- a knob for a continuous param;
+- a toggle;
+- a choice;
+- a trigger;
+- a status line.
+
+So a new param or node needs no plugin change. The Python panel stays the one place
+for full editing.
+
+**JUCE components, not Dear ImGui in C++** (the owner's). Dear ImGui could run in the
+plugin, through a `juce::OpenGLContext` and an input backend written for JUCE's
+events. JUCE's own components behave natively in every host for keyboard focus,
+Retina scaling and accessibility, which is the lower risk.
+
+C (a web view) stays possible later through the browser bridge, if a phone or browser
+UI becomes real. It would render the same generic surface.
 
 **Cost.** B is M once `surface` and the ZeroMQ transport exist (P2.4 plus a JUCE
 UI). D is S after Phase 3.
 
-**Open for the owner:** B with D (my recommendation), C, or a mix (B now, C later).
+**Decided:** B in JUCE components, with D.
 
 ---
 
@@ -1034,7 +1054,7 @@ the test rig driving commands without a window (`headless.make_app` plus `surfac
 | P2.3 The in-process panel's API calls routed through the same encoder in a test mode, so the encoded API is exercised by the full panel suite | S | catches what JSON cannot carry before Phase 3 |
 | P2.4 The VST plugin attaches: R1, R2, R6 (patch blob in and out), R8 | M | |
 | P2.5 **The browser bridge** (§3.8, "Browsers"): a separate process; HTTP for `hello`, snapshot and batch; WebSocket for events and feeds, latest-wins per browser; one page that reads the snapshot, follows events and sends a `set`; a CI test that drives it from a WebSocket client | S–M | keeps browsers possible without making them a priority |
-| P2.6 The plugin's window (§3.12): a native JUCE control surface over `surface` (B), once the owner picks the option | M | open: B with D, or C |
+| P2.6 The plugin's window (§3.12): a generic control surface in JUCE components over `surface`, drawn from the snapshot's descriptions (knob, toggle, choice, trigger, status), with a button that brings the panel process forward (D, after P3.1) | M | the owner's |
 | P2.7a **The daemon and the CLI** (§3.9): `hyperspace engine start/stop` with one daemon per user (lock file, endpoint and token in the per-user directory); `load`, `record`, `publish syphon`, `set`; the engine with no window shown | M | the owner's; needs P2.1 |
 | P2.7 Pictures on one Mac, the spike's winner, for outside clients first (a thumbnail feed) | M | after P0.3 |
 
@@ -1164,8 +1184,4 @@ Landed with this plan, all the owner's (2026-12-11):
 
 ## 8. Open questions for the owner
 
-Every question in earlier drafts is answered (§0.1, §0.2). One is left:
-
-1. **The plugin's window (§3.12).** A native control surface plus the full panel as
-   its own window (B with D, my recommendation), a web view shared with browsers and
-   a phone (C), or B now and C later?
+None. Every question is answered (§0.1, §0.2).

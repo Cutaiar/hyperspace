@@ -103,6 +103,7 @@ from . import (
 )
 from . import ghost as ghosts
 from . import graph as rgraph
+from . import surface as control_api
 from . import undo as undos
 from . import world as worlds
 from .audio import AudioEngine
@@ -2658,6 +2659,9 @@ def main(argv: list[str] | None = None) -> None:
     # `ui.py` re-classes the panel and a bound method would keep the old function
     undos.where(lambda: panel.in_meta_section())
     device_reg.point(meta.pointer, meta.panel_pointer)
+    # the control API: a client's batches land after every listed device, in the
+    # scene-setter slot, on the deck its pointer is on (a new one: the panel's)
+    device_reg.clients = control_api.ClientsDevice(control_api.Surface(meta=meta))
     node_desk.install(meta, device_reg)     # what each deck's patch points its desks at
     # who holds what names a pad's rows, so the list is read again when it
     # changes; a mapping on either deck moves the controller mapped

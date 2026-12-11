@@ -98,7 +98,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
@@ -2141,6 +2141,11 @@ class DeviceRegistry:
     way. The status is only read: the hardware is polled once, by its
     device, as before."""
 
+    # the control API's clients (`surface.device.ClientsDevice`), polled after every
+    # listed device in the scene-setter slot, so their writes land last; None: no
+    # client can reach the engine. Class-level, so a registry from before a hot reload has it
+    clients: Any = None
+
     def said(self, role: str, before: str | None, after: str) -> None:
         """The status-change hook: a no-op until the app sets
         an instance's own (`device_reg.said = …`, app.py)."""
@@ -2464,7 +2469,7 @@ class DeviceRegistry:
         """The hot reloader's swap targets: each device's adapter object,
         the shims and the registry itself."""
         out: list[tuple] = [(self, "devices", "DeviceRegistry")]
-        for d in self.devices:
+        for d in [*self.devices, *([self.clients] if self.clients is not None else [])]:
             mod = type(d).__module__.removeprefix(f"{__package__}.")
             out.append((d, mod, type(d).__name__))
             out += d.targets()
@@ -2637,7 +2642,8 @@ class DeviceRegistry:
     def poll(self, dt: float, now: float, *, router=None, learn=None) -> None:
         """The scene-setter slot: each open device polled, offered to the
         armed Learn, then its rows delivered (`act`), on the router of the
-        deck that device is on (`router`: one with no pointer). A device that
+        deck that device is on (`router`: one with no pointer); then the
+        control API's clients (`clients`), whose batches land last. A device that
         would not open is tried again when its schedule says; the config list
         is re-read when the file changed (`watch`)."""
         self.error = ""
@@ -2660,6 +2666,10 @@ class DeviceRegistry:
                 p = getattr(d, "pointer", None)
                 on = p.deck.router if p is not None else router
                 self._guard(d, lambda d=d, on=on: d.act(on))
+        # the control API's clients last of all: the last writer wins
+        c = self.clients
+        if c is not None:
+            self._guard(c, lambda: c.poll(dt, now))
         # after every device's poll, what changed is said; a
         # hardware that came back inside its adapter (midi.Ports.retry →
         # MidiIO._connected, which relit the desk already) tells the

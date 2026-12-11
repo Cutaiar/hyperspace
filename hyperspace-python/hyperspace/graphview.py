@@ -4046,6 +4046,9 @@ class Edit:
         # the environment's device entries (the shared device list's), for a
         # group's device members at its save; none: only the patch's own
         self.device_entries: Callable[[], Iterable[dict]] = tuple
+        # every landing only checked, nothing landed (`_land`): a verb with no `dry` of its own
+        # asked whether it would land, as the control API does before a batch
+        self.dry = False
 
     # ---- the render graph: each returns None (done; its
     # words in `said`) or a refusal in words, nothing changed ----
@@ -5773,7 +5776,7 @@ def _bus_source(name: str | None) -> bool:
 def _land(edit: Edit, doc: dict, label: str, said: str, dry: bool = False,
           bus_cuts: rgraph.BusCuts | None = None) -> str | None:
     """Read `doc` back as a loadable patch would (a note is the refusal, nothing
-    changed); else, unless `dry`, the undo step and the landing. `bus_cuts`:
+    changed); else, unless `dry` (or the edit's own `Edit.dry`), the undo step and the landing. `bus_cuts`:
     the loadable patch's bus cuts after the edit, set
     in the same undo step — refused with no loadable patches to hold them."""
     if bus_cuts is not None and bus_cuts != _bus_cuts(edit) and getattr(edit, "loaded_patch", None) is None:
@@ -5799,7 +5802,7 @@ def _land(edit: Edit, doc: dict, label: str, said: str, dry: bool = False,
         return str(e)
     if spec.notes:
         return spec.notes[0]
-    if dry:
+    if dry or getattr(edit, "dry", False):
         return None
     new = spec.to_json()
     same = new == _doc(edit) and getattr(edit.graph, "spec", None) is not None
@@ -7281,10 +7284,10 @@ def drop_slot(edit: Edit, slot: str) -> str | None:
         said += f"; {', '.join(lost)} fed by nothing now"
     # (the registry the section declares its knobs in: the landed graph's)
     reg = getattr(edit, "reg", None) or getattr(getattr(edit, "graph", None), "reg", None)
-    if keyed and reg is not None:
+    if keyed and reg is not None and not getattr(edit, "dry", False):
         # (a keyed later slot keeps its black-is-clear values under its new
         # name — moved only once the section is known to land: a refused
-        # removal leaves every key as it was)
+        # removal, or one only asked, leaves every key as it was)
         why = _land(edit, doc, f"remove {slot}", said, dry=True)
         if why is not None:
             return why
