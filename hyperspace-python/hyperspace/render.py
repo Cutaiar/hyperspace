@@ -1595,7 +1595,7 @@ class Renderer:
         # where each hands node's tracker is found (`hands_tracker`): the
         # device registry (`DeviceRegistry.hands_tracker`), or one tracker
         # standing for the room's only one (`ghost.OneTracker`); None, none
-        self.hands_devices = None
+        self.hands_devices: Any = None
         self.hands_router = None
         # The outputs. A picture with more than one consumer (or
         # one not drawn here) ends in a frame texture, one per end (keyed by the end's
