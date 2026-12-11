@@ -23,9 +23,8 @@ import random
 import time
 from pathlib import Path
 
-import zmq
-
 import wire
+import zmq
 
 EVENT_HWM = 10_000
 FEED_HWM = 4

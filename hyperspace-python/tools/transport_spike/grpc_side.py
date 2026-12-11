@@ -29,7 +29,6 @@ from concurrent import futures
 from pathlib import Path
 
 import grpc
-
 import wire
 
 HERE = Path(__file__).resolve().parent
@@ -58,7 +57,7 @@ pb, pb_grpc = _generated()
 
 
 class _Slot:
-    __slots__ = ("done", "data")
+    __slots__ = ("data", "done")
 
     def __init__(self):
         self.done = threading.Event()
@@ -85,7 +84,7 @@ def _session(context) -> str | None:
 
 
 class _Servicer(pb_grpc.ControlServicer):
-    def __init__(self, srv: "GrpcServer"):
+    def __init__(self, srv: GrpcServer):
         self.srv = srv
 
     def Call(self, request, context):

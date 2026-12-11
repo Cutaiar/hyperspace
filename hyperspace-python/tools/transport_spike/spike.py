@@ -16,6 +16,7 @@ installed, and records why when they are not.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import os
 import platform
@@ -142,7 +143,7 @@ def cmd_client(a) -> None:
         stall = a.t0_ns + int(a.stall_at * 1e9) if a.stall_at is not None else None
         try:
             c.run_load(a.rate, a.t0_ns + int(a.seconds * 1e9), stall, rec)
-        except Exception as exc:       # a stopped client wakes to a gone engine
+        except Exception as exc:  # noqa: BLE001 - a stopped client wakes to a gone engine
             out["error"] = repr(exc)[:300]
     out["cpu_s"] = time.process_time() - cpu0
     out["rss"] = psutil.Process().memory_info().rss
@@ -185,8 +186,8 @@ def feed_window(c: dict, lo_ns: int, hi_ns: int) -> dict:
     fs = [f for f in c["feeds"] if lo_ns <= f[0] < hi_ns]
     if len(fs) < 3:
         return {"feeds": len(fs)}
-    gaps = [(b[0] - a[0]) / 1e6 for a, b in zip(fs, fs[1:])]
-    skipped = sum(max(0, b[1] - a[1] - 1) for a, b in zip(fs, fs[1:]))
+    gaps = [(b[0] - a[0]) / 1e6 for a, b in itertools.pairwise(fs)]
+    skipped = sum(max(0, b[1] - a[1] - 1) for a, b in itertools.pairwise(fs))
     return {
         "feeds": len(fs),
         "skipped_frames": skipped,
@@ -211,8 +212,8 @@ def resumed_feed(c: dict, lo_ns: int, hi_ns: int) -> dict:
 
 def event_summary(c: dict) -> dict:
     s = c["event_seqs"]
-    gaps = sum(max(0, b - a - 1) for a, b in zip(s, s[1:]))
-    return {"events": len(s), "missed_in_gaps": gaps, "in_order": all(b > a for a, b in zip(s, s[1:]))}
+    gaps = sum(max(0, b - a - 1) for a, b in itertools.pairwise(s))
+    return {"events": len(s), "missed_in_gaps": gaps, "in_order": all(b > a for a, b in itertools.pairwise(s))}
 
 
 def mem_summary(e: dict, lo_ns: int = 0, hi_ns: int = 1 << 62) -> dict:
@@ -304,7 +305,7 @@ def bench_load(root: Path, transport: str, n_clients: int, seconds: float, work_
     run.finish()
     e = run.load("engine.json")
     cs = [run.load(f"c{i}.json") for i in range(n_clients)]
-    s = lambda x: t0 + int(x * 1e9)  # noqa: E731
+    s = lambda x: t0 + int(x * 1e9)
     out: dict = {"clients": n_clients, "batch_rate_hz": rate, "seconds": seconds, "work_ms": work_ms,
                  "engine_cpu_process_s": round(e["cpu_process_s"], 3),
                  "engine_cpu_frame_thread_s": round(e["cpu_frame_thread_s"], 3),
@@ -356,14 +357,14 @@ def build_cpp(build: Path) -> dict:
     build.mkdir(parents=True, exist_ok=True)
     t = time.monotonic()
     cfg = subprocess.run([cmake, "-S", str(HERE / "cpp"), "-B", str(build), "-DCMAKE_BUILD_TYPE=Release"],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, check=False)
     if cfg.returncode:
         return {"built": False, "why": "cmake configure failed", "log": cfg.stdout[-1500:] + cfg.stderr[-1500:]}
     out = {}
     for target in ("zmq_client", "grpc_client"):
         t1 = time.monotonic()
         b = subprocess.run([cmake, "--build", str(build), "--target", target, "-j", "4"],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, check=False)
         exe = build / target
         out[target] = ({"built": True, "build_s": round(time.monotonic() - t1, 1),
                         "binary_kb": exe.stat().st_size // 1024} if b.returncode == 0 and exe.exists()
@@ -382,7 +383,7 @@ def bench_cpp(root: Path, build: Path, transport: str, n: int) -> dict:
         run = Run(root, f"cpp-{transport}-{label}")
         start_engine(run, transport, "ipc", hz, 60 if hz == 0 else 8, 0, lead_s=0)
         p = subprocess.run([str(exe), str(run.disc), str(n if hz == 0 else 50), "0" if hz == 0 else "3"],
-                           capture_output=True, text=True, timeout=300)
+                           capture_output=True, text=True, timeout=300, check=False)
         run.procs[0].send_signal(signal.SIGINT)
         run.procs[0].wait(15)
         try:
