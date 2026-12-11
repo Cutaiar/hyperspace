@@ -62,6 +62,7 @@ START = math.pi / 2 + (2 * math.pi - SWEEP) / 2     # t = 0: bottom-left; clockw
 NOTCH = 0.02                     # a wheel notch, in throw fractions
 TRACK_W = 0.14                   # a ring's stroke, in radii
 TIP = "drag ↕ to turn  ·  ⇧ fine  ·  wheel nudges  ·  double-click resets"
+PICKUP_TIP = "drag ↕ to turn  ·  ⇧ fine  ·  wheel nudges  ·  double-click catches the value"
 
 
 # ---------------------------------------------------------------- the readouts
@@ -129,9 +130,9 @@ def _turn(key: str, cx: float, cy: float, r: float) -> Turn:
     return Turn(active, hovered, dy, dx, nudge, reset)
 
 
-def _tip(t: Turn, label: str, said: str) -> None:
+def _tip(t: Turn, label: str, said: str, how: str = TIP) -> None:
     if t.hovered and not t.active:
-        ui.tooltip(f"{label}: {said}\n{TIP}")
+        ui.tooltip(f"{label}: {said}\n{how}")
 
 
 def _leave(x: float, y: float, w: float, h: float) -> None:
@@ -457,7 +458,7 @@ def pickup(key: str, st: Pickup, r: float, label: str = "soft pickup") -> bool:
     if t.reset:
         st.move(st.value)
     _tip(t, label, f"value {st.value:.2f}  ·  hardware {st.hw:.2f}"
-         + ("" if st.caught else "  ·  not caught"))
+         + ("" if st.caught else "  ·  not caught"), PICKUP_TIP)
     dl = imgui.get_window_draw_list()
     ring = r * 0.86
     w = r * TRACK_W

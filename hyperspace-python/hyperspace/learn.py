@@ -532,7 +532,7 @@ def _split_pairs(table: Bindings, b: Binding, bare: tuple[str, ...]) -> tuple[li
 KEEP_BOTH, TAKE_OVER, CANCEL = "keep both", "take over", "cancel"
 # where a meta row's step is: the stack, not a promise of the next ⌘Z (a stack just
 # come to may refuse until a change is made on it). `ui.META_SECTIONS`
-META_UNDO = "undo it on the meta controller's stack: mouse over OUTPUT, AUDIO, ANALYZER or HANDS"
+META_UNDO = "undo it on the meta controller's stack: mouse over OUTPUT, AUDIO or HANDS"
 
 
 def file_refusal(table) -> str | None:

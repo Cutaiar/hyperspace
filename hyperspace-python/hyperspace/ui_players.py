@@ -903,7 +903,7 @@ def _board(panel, s: float = 1.0) -> None:
             if imgui.is_item_hovered() and st["drag"] is None:
                 ui.tooltip(f"{role}  ·  {h.name}  ·  {STATE_WORDS[h.state]}  ·  "
                            f"{_on_deck(meta, role)}.\nDrag to another player, or click it "
-                           "to turn it on or off on this Mac.")
+                           "to pick it: its on / off on this Mac chip shows under the board.")
     store = getattr(getattr(panel, "devices", None), "store", None)
     for k, (h, rect) in enumerate(zip(tray, bd.tray_cells, strict=False)):
         hit = _button(f"##players.tray.{k}", rect, over=False)

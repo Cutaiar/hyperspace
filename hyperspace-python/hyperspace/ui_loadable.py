@@ -728,7 +728,7 @@ def _list_row(panel, group: str, name: str, cur: str | None, drawn: dict, rect) 
         if imgui.is_item_hovered():
             ui.tooltip("Give it another name: the file, and every install that names it"
                        if chip == "rename" else
-                       "To the trash — restore it from there (the list's foot)")
+                       "To the trash — restore it from there (the patches section's trash line)")
         if not hit:
             continue
         if chip == "rename":
