@@ -31,6 +31,8 @@ def test_inventory_finds_hover_calls_and_param_tips(inv):
     xfade = next(r for r in rows if r["subject"] == "output.xfade")
     assert xfade["source"] == "tip-kwarg" and "crossfader" in xfade["text"]
     assert any(r["dynamic"] for r in rows)
+    crop = next(r for r in rows if r["file"] == "hyperspace/ui_kinect.py" and "edit crop quad" in r["expression"])
+    assert crop["source"] == "tips-list" and crop["dynamic"]
 
 
 def test_inventory_is_sorted_and_report_names_the_review_queues(tool, inv):

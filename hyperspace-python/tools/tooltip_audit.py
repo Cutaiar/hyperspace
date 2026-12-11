@@ -221,9 +221,12 @@ class SurfaceScanner(ast.NodeVisitor):
                 if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
                     subject = node.args[0].value
                 self.add(keyword.value, "tip-kwarg", keyword.value, callee=self.resolver.segment(func), subject=subject)
-            elif keyword.arg == "tips" and isinstance(keyword.value, (ast.List, ast.Tuple)):
-                for item in keyword.value.elts:
-                    self.add(item, "tips-list", item, callee=self.resolver.segment(func))
+            elif keyword.arg == "tips":
+                if isinstance(keyword.value, (ast.List, ast.Tuple)):
+                    for item in keyword.value.elts:
+                        self.add(item, "tips-list", item, callee=self.resolver.segment(func))
+                else:
+                    self.add(keyword.value, "tips-list", keyword.value, callee=self.resolver.segment(func))
         self.generic_visit(node)
 
 

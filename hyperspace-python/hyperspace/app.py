@@ -22,7 +22,7 @@ fullscreen, overlay) through the output.* params. ``hyperspace --laptop``
   Cmd+R  restart the whole process (same terminal, cold reload)
   ↑ / ↓  4D perspective — holding accelerates toward the range limit
   drag  turn        ⇧drag / right-drag  pan   scroll  zoom about cursor
-  L  lines          F  faces          ?  cheat sheet
+  L  lines          F  faces
   T  overlay: float the render over the screen    G  clicks through it
      (only with [output] overlay = true in config.toml)
   F1–F8  load a loadable patch of the bank               ⇧F1–F8  save the live state as it
