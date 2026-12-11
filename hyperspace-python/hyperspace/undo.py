@@ -20,6 +20,16 @@ move in its last bits (the norm round trip in `Param.modulate` /
 `Param.apply`), so two fingerprints are *the same* when every float pair
 is within `REL_TOL` / `ABS_TOL`.
 
+A **client's command** (`surface`) is an action whose step closes when it
+has landed (`landed`), in the frame it lands, never waiting for the settle
+time: a person's change after it opens a step of its own. A ramp is such a
+command with a target, interpolated by the engine over many frames; its
+glide registers here (`glide`), and while it runs and nobody else has
+written its param the stack reads that param at the target, so its writes
+are the command's own and open no step. A restore that writes the param
+ends the glide: undoing a ramp mid-way cancels it and puts the before back,
+and a redo lands the target at once.
+
 A **replacing action** — a loadable patch or show load, a Learn landing, an
 Unbind, a route or macro delete, Replace in the Replace / Keep prompt —
 calls `push(label)` *before* it changes anything: the step is then named
@@ -342,6 +352,8 @@ class Undo:
     _rowlist: Any = None  # the table's rows then, by identity; None: rows that do not mark
     _polled: Any = ()     # (index in `_watched`, param): the bases no write marks
     _quiet: Any = None    # `beside.take()` as of the last quiet frame
+    _glides: Any = ()     # the clients' ramps on this stack's params (`glide`)
+    _at: Any = None       # `id(param)` → its index in `_watched`
 
     # DEBT: undo-tag-unused
     def __init__(self, reg, table, *, marks=None, tag=None, tagged=(),
@@ -404,7 +416,40 @@ class Undo:
             if ids != self._ids:          # (else the same tuple: `_still` asks by identity)
                 self._ids = ids
             self._polled = self._unmarked(every)
+            self._at = None
         return self._watched
+
+    def _index(self) -> dict:
+        """`id(param)` → its place in `_watched`, made when first asked after
+        the registry's params change."""
+        if self._at is None:
+            self._at = {id(p): i for i, p in enumerate(self._watched)}
+        return self._at
+
+    # ---- a client's ramp ----
+
+    def glide(self, g) -> None:
+        """A client's ramp (`surface.glide.Glide`) on `g.param`: until it ends,
+        the stack reads the param's base as `g.value`, its target, while
+        nobody else has written it (`g.interrupted()`). `g.end()` is called
+        when a restore writes the param; the glide calls `unglide` when it
+        ends."""
+        self._glides = (*self._glides, g)
+
+    def unglide(self, g) -> None:
+        """The ramp `g` has ended: its param is read as it is."""
+        self._glides = tuple(x for x in self._glides if x is not g)
+
+    def _gliding(self) -> dict:
+        """The glides this stack reads at their targets, by `id` of their
+        param: those running, on a watched param, that nobody else has
+        written since they last did."""
+        if not self._glides:
+            return {}
+        self._params()
+        at = self._index()
+        return {id(g.param): g for g in self._glides
+                if not g.ended and id(g.param) in at and not g.interrupted()}
 
     def _unmarked(self, every: list) -> list:
         """The watched params whose base may move with no mark (writes.py), read
@@ -451,7 +496,12 @@ class Undo:
         self._reading = writes() if writes is not None else None    # before anything is read
         ps = self._params()
         table = self.table
-        return (self._ids, tuple([_base_of(p) for p in ps]), _rows(table.routes()),
+        bases = [_base_of(p) for p in ps]
+        if self._glides:
+            at = self._index()
+            for key, g in self._gliding().items():
+                bases[at[key]] = g.value
+        return (self._ids, tuple(bases), _rows(table.routes()),
                 _rows([b for b in table.bindings if b.layer == "preset"]),
                 _macros(table), self._tag(), self._mods(), self._bank_ids(),
                 _rows(self._table_rows()), self._moves_doc())
@@ -561,8 +611,10 @@ class Undo:
         """The state as it is now; `marks`: with what is loaded."""
         table = self.table
         bases = {}
+        gliding = self._gliding()
         for p in self._params():
-            v = p.base
+            g = gliding.get(id(p))
+            v = p.base if g is None else g.value
             bases[p.id] = list(v) if isinstance(v, list) else v
         return State(bases, tuple(replace(b) for b in table.routes()),
                      tuple(replace(b) for b in table.desk()), table.macros_doc(),
@@ -746,6 +798,22 @@ class Undo:
             return bool(equal(mark) if equal is not None else self.marks.take() == mark)
         except Exception:  # noqa: BLE001 — marks that will not compare are kept
             return False
+
+    def look(self) -> None:
+        """Bring the watcher up to date as of now, as the tick would, closing
+        nothing: a change its tick has not seen opens its step, so the newest
+        step is what it will be when the frame ends."""
+        self._observe(self._fingerprint())
+
+    def landed(self) -> None:
+        """The action pushed this frame has landed whole (a client's
+        command): its step closes now. A step held open (`keep_open`), one
+        the watcher opened, or an action of an earlier frame is left as it
+        is."""
+        step = self._open
+        if (step is not None and step.action and step is not self._kept
+                and self._action_frame == self._frame):
+            self._flush()
 
     def _flush(self) -> None:
         """Bring the watcher up to date as of now — an edit this frame's
@@ -952,15 +1020,19 @@ class Undo:
             drift = getattr(state, "drift", None) or {}
             kept = self._follows_kept(state, self._beside_take())
             wrote: set[str] = set()
+            gliding = self._gliding()
             for _ in range(PASSES):
                 todo = {}
+                ending = []
                 for p in reg:
                     if p.id not in state.bases or not self._watches(p):
                         continue
                     v = state.bases[p.id]
                     then = drift.get(p.id, 0.0)
-                    if (_same(p.base, v) if then == _drift(p) or not kept
-                            else _same_own(p, v, then, p.base, _drift(p))):
+                    g = gliding.get(id(p))
+                    base = p.base if g is None else g.value
+                    if (_same(base, v) if then == _drift(p) or not kept
+                            else _same_own(p, v, then, base, _drift(p))):
                         continue
                     if not on_tag and self._is_tagged(p.id):
                         left = True
@@ -970,8 +1042,12 @@ class Undo:
                     if kept:
                         v = own(p, v, then)
                     todo[p.id] = list(v) if isinstance(v, list) else v
+                    if g is not None:
+                        ending.append(gliding.pop(id(p)))
                 if not todo:
                     break
+                for ramp in ending:           # a ramp on what goes back ends where it is
+                    ramp.end()
                 wrote.update(todo)
                 reg.restore(todo, trims=state.trims)
             # 5½. what lives beside the shape's placement (the dive's framing),
@@ -1364,6 +1440,16 @@ def push_meta(label: str, *, load: bool = False, own: bool = False) -> None:
 def keep_open(label: str, on: Undo, *, on_end=None, opens: bool = False) -> None:
     """`Undo.keep_open` on a deck's `Undo`, guarded as `push` is."""
     _guarded("keep open", lambda u: u.keep_open(label, on_end, opens=opens), on)
+
+
+def landed(on: Undo) -> None:
+    """`Undo.landed` on a deck's `Undo`, guarded as `push` is."""
+    _guarded("land", lambda u: u.landed(), on)
+
+
+def look(on: Undo) -> None:
+    """`Undo.look` on a deck's `Undo`, guarded as `push` is."""
+    _guarded("look", lambda u: u.look(), on)
 
 
 def let_close(on: Undo) -> None:

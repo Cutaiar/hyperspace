@@ -196,6 +196,17 @@ def test_a_ramp_in_bars_and_cancel_ends_it_where_it_is(rig, eng):
     assert _value(rig, "shape.1.speed") == there
 
 
+def test_undo_mid_ramp_cancels_it_at_once_and_redo_lands_its_target(rig, eng):
+    was = _value(rig, "shape.1.bright")
+    assert eng.ramp("shape.1.bright", value=2.0, over=30, label="slowly").ok
+    rig.frames(10)
+    r = eng.undo()
+    assert r.ok and r.results[0]["step"] == "telephone: slowly"
+    assert _value(rig, "shape.1.bright") == pytest.approx(was)
+    r = eng.redo()
+    assert r.ok and _value(rig, "shape.1.bright") == pytest.approx(2.0)
+
+
 def test_a_dry_batch_says_it_would_land_and_writes_nothing(rig, eng):
     r = eng.set("hueturn.1.speed", norm=0.55, dry=True)
     assert r.ok and r.dry and r.results == [{"id": "hueturn.1.speed", "verb": "set"}]
