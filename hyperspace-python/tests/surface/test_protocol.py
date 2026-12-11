@@ -36,6 +36,7 @@ def test_a_reply_and_a_refusal_are_json():
     ({"client": "t", "commands": []}, "a batch holds a list of one command or more"),
     ({"client": "t", "epoch": "7", "commands": [{"verb": "press", "id": "a"}]}, "an epoch is a whole number"),
     ({"client": "t", "commands": [{"verb": "fly", "id": "a"}]}, "no verb 'fly'"),
+    ({"client": "t", "commands": [{"verb": ["set"], "id": "a"}]}, "no verb ['set']"),
     ({"client": "t", "commands": [{"verb": "set", "id": "a"}]}, "set a takes exactly one of norm, value, choice, on"),
     ({"client": "t", "commands": [{"verb": "set", "id": "a", "norm": 1, "value": 2}]},
      "set a takes exactly one of"),
