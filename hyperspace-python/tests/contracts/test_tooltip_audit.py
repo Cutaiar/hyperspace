@@ -57,3 +57,5 @@ def test_resolver_keeps_templates_without_inventing_values(tool):
     resolver = tool.Resolver("f'input {port.name}: not live'", constants)
     fnode = ast.parse("f'input {port.name}: not live'", mode="eval").body
     assert resolver.text(fnode) == "input {port.name}: not live"
+    metrics = tool.text_metrics("short" + tool.VARIANT_BREAK + "x" * 80)
+    assert metrics["chars"] == 80 and metrics["wrapped_lines"] == 2

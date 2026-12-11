@@ -142,13 +142,17 @@ def short_expression(text: str, limit: int = 240) -> str:
 
 
 def text_metrics(text: str) -> dict[str, int]:
-    lines = text.splitlines() or [text]
-    return {
-        "chars": len(text),
-        "lines": len(lines),
-        "wrapped_lines": sum(max(1, math.ceil(len(line) / WRAP_CHARS)) for line in lines),
-        "sentences": len(re.findall(r"[.!?](?:\s|$)", text)),
-    }
+    def one(variant: str) -> dict[str, int]:
+        lines = variant.splitlines() or [variant]
+        return {
+            "chars": len(variant),
+            "lines": len(lines),
+            "wrapped_lines": sum(max(1, math.ceil(len(line) / WRAP_CHARS)) for line in lines),
+            "sentences": len(re.findall(r"[.!?](?:\s|$)", variant)),
+        }
+
+    variants = [one(v) for v in text.split(VARIANT_BREAK)]
+    return {key: max(v[key] for v in variants) for key in variants[0]}
 
 
 def subsystem(file: str) -> str:
