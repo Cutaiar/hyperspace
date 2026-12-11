@@ -1,0 +1,89 @@
+"""The selection is the engine's, one a client: a `select` command holds it,
+writes nothing and is no undo step; the snapshot and the events say each
+client's; the panel publishes its GRAPH selection through its own client."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+from support.undo import DT, SETTLE, boot
+
+from hyperspace import surface, ui_client, ui_graph, undo, writes
+from hyperspace.surface import Batch, ClientsDevice, Command
+
+
+@pytest.fixture()
+def rig(tmp_path):
+    r = boot(tmp_path / "home")
+    undo.install(r.undo)
+    r.api = surface.Surface(deck=r.deck)
+    r.cd = ClientsDevice(r.api)
+    yield r
+    undo.install(None)
+
+
+def _frame(r, n: int = 1) -> None:
+    for _ in range(n):
+        r.t += DT
+        r.clock.tick(r.t)
+        r.cd.poll(DT, r.t)
+        r.undo.tick(r.t)
+        r.reg.apply()
+
+
+def _select(r, c, nid: str = ""):
+    got = []
+    r.cd.send(c, Batch(c.id, (Command("select", nid),)), got.append)
+    _frame(r)
+    return got[0]
+
+
+def test_a_select_holds_the_clients_selection_and_writes_nothing(rig):
+    _frame(rig, SETTLE)
+    t = rig.api.hello("telephone")
+    serial, steps = writes.serial(), len(rig.undo.stack)
+    assert _select(rig, t, "kaleido.1").ok
+    assert rig.api.selection("telephone") == "kaleido.1" and t.selected == "kaleido.1"
+    _frame(rig, SETTLE)
+    assert writes.serial() == serial and len(rig.undo.stack) == steps
+    assert _select(rig, t).ok and rig.api.selection("telephone") is None
+
+
+def test_each_client_holds_its_own_and_the_others_see_it(rig):
+    a, b = rig.api.hello("panel", role=surface.PANEL), rig.api.hello("panel")
+    _select(rig, a, "kaleido.1")
+    _select(rig, b, "acid.1")
+    snap = rig.api.snapshot(a)
+    assert snap["selected"] == "kaleido.1"
+    assert {c["id"]: c["selected"] for c in snap["clients"]} == {"panel": "kaleido.1", "panel.2": "acid.1"}
+
+
+def test_a_new_selection_is_said_once_and_the_same_one_not_again(rig):
+    t = rig.api.hello("telephone")
+    seq = rig.api.watched.seq
+    _select(rig, t, "kaleido.1")
+    _select(rig, t, "kaleido.1")
+    said = [e for e in rig.api.events(seq)["events"] if e["kind"] == "selection"]
+    assert [(e["by"], e["node"]) for e in said] == [("telephone", "kaleido.1")]
+
+
+def test_select_may_share_a_batch_and_needs_no_id(rig):
+    t = rig.api.hello("telephone")
+    got = []
+    rig.cd.send(t, Batch(t.id, (Command("select", "camera.1"), Command("set", "shape.1.bright",
+                                                                      {"norm": 0.3}))), got.append)
+    _frame(rig)
+    assert got[0].ok and rig.api.selection("telephone") == "camera.1"
+    assert isinstance(Batch.from_json({"client": "t", "commands": [{"verb": "select"}]}), Batch)
+
+
+def test_the_panel_publishes_its_graph_selection_through_its_client(rig):
+    panel = SimpleNamespace(reg=rig.reg)
+    panel.client = ui_client.PanelClient(rig.api, rig.cd)
+    ui_graph._published(panel, "kaleido.1")
+    _frame(rig)
+    assert rig.api.selection("panel") == "kaleido.1"
+    ui_graph._published(panel, None)
+    _frame(rig)
+    assert rig.api.selection("panel") is None

@@ -269,6 +269,7 @@ from . import (
     ui_analyzers,
     ui_browse,
     ui_camera,
+    ui_client,
     ui_fields,
     ui_fx,
     ui_instances,
@@ -298,6 +299,7 @@ from .library import LibraryError
 from .outputs import CANVAS_FITS, CanvasState
 from .params import KEY_GROUP, NODE_PADS, Kind
 from .routing import PAIR_SCHEME, Binding, base_refusal, is_macro, row_words
+from .surface import Command
 from .view import CAMERA_KIND, INSTANCES_KIND
 from .view import RED as RED_RGB
 
@@ -1411,7 +1413,8 @@ def select_id(panel, nid: str) -> None:
 def publish(panel, st: dict, sel) -> None:
     """The canvas's selection on the panel (`Panel.
     graph_selected`, `graph_selected_at`), for whoever is not this view —
-    a controller's node mode, the side pane. The one
+    a controller's node mode, the side pane — and in the engine, as the
+    panel client's (`select`), for every other client. The one
     selected node's id when `sel` is a node and it is the only node
     selected; None for nothing, a cable, a bundle, a group or several
     nodes. Written each frame the panel draws (GRAPH is
@@ -1426,6 +1429,14 @@ def publish(panel, st: dict, sel) -> None:
     if nid != getattr(panel, "graph_selected", None):
         panel.graph_selected = nid
         panel.graph_selected_at = imgui.get_frame_count()
+        _published(panel, nid)
+
+
+def _published(panel, nid: str | None) -> None:
+    """The selection as the engine holds it, the panel client's own (`select`)."""
+    client = ui_client.of(panel)
+    if client is not None:
+        client.send(Command("select", nid or ""))
 
 
 def settle(panel) -> None:
@@ -1445,6 +1456,7 @@ def settle(panel) -> None:
     if nid is not None and not still_held(panel, nid, spec):
         panel.graph_selected = None
         panel.graph_selected_at = imgui.get_frame_count()
+        _published(panel, None)
 
 
 def still_held(panel, nid: str, spec) -> bool:

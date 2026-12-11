@@ -39,8 +39,8 @@ ROLES = (PANEL, PERFORMER, PLUGIN)
 VERBS_OF: dict[str, frozenset[str] | None] = {
     PANEL: None,
     PERFORMER: frozenset({"set", "nudge", "press", "ramp", "cancel", "undo", "redo",
-                          "wire", "unwire", "drop"}),
-    PLUGIN: frozenset({"set", "nudge", "press", "ramp", "cancel", "undo", "redo"}),
+                          "wire", "unwire", "drop", "select"}),
+    PLUGIN: frozenset({"set", "nudge", "press", "ramp", "cancel", "undo", "redo", "select"}),
 }
 
 # the knobs that can cost a frame, by id: taps, iterations, copy counts,
@@ -83,6 +83,7 @@ class Client:
     refuse_questions: bool = False
     said: dict[str, Any] = field(default_factory=dict)    # what its hello carried
     feed: Any = None                                      # its fast feed (`read.Feed`), if it watches
+    selected: str | None = None                           # the node it has selected (`select`)
 
     def may(self, verb: str) -> Refusal | None:
         """Why this client may not send `verb`, or None."""

@@ -30,6 +30,9 @@ The verbs and their arguments (`VERBS`):
 - ``undo``, ``redo``: one step on ``stack`` (``deck``, the default: the
   client's deck's; ``meta``: the meta controller's), named by no id. A
   batch of its own.
+- ``select``: the client's selection, the node `id` names (no id: none). It
+  writes nothing and is no undo step: what node mode and a language client's
+  ``selected`` read, and what other clients see of it.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it. The edit layer's verbs
@@ -67,9 +70,11 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "wire": ((), ("from",)),
     "unwire": ((), ("from",)),
     "drop": ((), ()),
+    "select": ((), ()),
 }
-# the verbs that name no id
-NO_ID = ("undo", "redo")
+# the verbs that may name no id, and those that are a batch of their own
+NO_ID = ("undo", "redo", "select")
+ALONE = ("undo", "redo")
 GRAPH_VERBS = ("wire", "unwire", "drop")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without

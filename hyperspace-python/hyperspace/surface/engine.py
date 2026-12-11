@@ -39,7 +39,7 @@ from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from .clients import PANEL, PERFORMER, ROLES, Client
-from .commands import GRAPH_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
+from .commands import ALONE, GRAPH_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
 from .glide import Glide, Hold
 from .read import Watch, describe, snapshot, subscribe, values
 from .refusal import (
@@ -234,7 +234,7 @@ class Surface:
                 gesture.done()
             return self._refused(r, deck)
 
-        alone = [x.verb for x in batch.commands if x.verb in NO_ID or x.verb in GRAPH_VERBS]
+        alone = [x.verb for x in batch.commands if x.verb in ALONE or x.verb in GRAPH_VERBS]
         if alone and (len(batch.commands) > 1 or batch.gesture is not None):
             return refused(Refusal(BAD_COMMAND, f"{alone[0]} is a batch of its own, in no gesture"))
         landings: list[Landing] = []
@@ -417,7 +417,9 @@ class Surface:
     def _check(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
         if (why := c.may(cmd.verb)) is not None:
             return why
-        if cmd.verb in NO_ID:
+        if cmd.verb == "select":
+            return self._select(c, deck, cmd)
+        if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
             return self._graph(c, deck, cmd)
@@ -444,6 +446,25 @@ class Surface:
             return lambda: (p.fire(), _result(p, deck))[1]
         return Refusal(BAD_COMMAND, f"no verb {cmd.verb!r}")
 
+
+    # ---- the selection ----
+
+    def selection(self, cid: str) -> str | None:
+        """The node client `cid` has selected, or None: what node mode and a
+        language client's ``selected`` read, the holder's own."""
+        c = self.clients.get(cid)
+        return getattr(c, "selected", None) if c is not None else None
+
+    def _select(self, c: Client, deck: Any, cmd: Command) -> Landing:
+        nid = cmd.id or None
+
+        def land() -> dict[str, Any]:
+            if getattr(c, "selected", None) != nid:
+                c.selected = nid
+                self.watched.say({"kind": "selection", "by": c.id, "deck": self.words(deck),
+                                  "node": nid})
+            return {"verb": "select", "id": nid}
+        return land
 
     # ---- undo and the graph ----
 
