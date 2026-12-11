@@ -1,6 +1,7 @@
 """The control API's messages are JSON as they stand, and a message the
 protocol cannot read is refused in words, never raised; the package names
-no transport, imports no panel and never modulates."""
+no transport but in its one adapter, `wire/`, imports no panel and never
+modulates."""
 
 from __future__ import annotations
 
@@ -64,6 +65,8 @@ def _imports(path: Path) -> set[str]:
             out.add(n.module)
         elif isinstance(n, ast.ImportFrom) and n.module:
             out.add("." * n.level + n.module)
+        elif isinstance(n, ast.ImportFrom):
+            out |= {"." * n.level + a.name for a in n.names}
     return out
 
 
@@ -72,11 +75,17 @@ TRANSPORTS = ("zmq", "grpc", "socket", "socketserver", "websockets", "wsproto", 
 
 
 def test_the_surface_names_no_transport_imports_no_panel_and_never_modulates():
-    for path in sorted(PKG.glob("*.py")):
+    """The package's own modules name no transport and never import its
+    adapter, `wire/`; the adapter, like them, imports no panel and never
+    modulates."""
+    for path in sorted(PKG.rglob("*.py")):
         mods = _imports(path)
         heads = {m.lstrip(".").split(".")[0] for m in mods}
-        assert not heads & set(TRANSPORTS), f"{path.name} imports {sorted(heads & set(TRANSPORTS))}"
+        if path.parent == PKG:
+            assert not heads & set(TRANSPORTS), f"{path.name} imports {sorted(heads & set(TRANSPORTS))}"
+            assert "wire" not in heads, f"{path.name} imports the transport adapter"
         assert not any(h == "ui" or h.startswith(("ui_", "imgui", "dkit")) for h in heads), path.name
         for n in ast.walk(ast.parse(path.read_text())):
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute):
                 assert n.func.attr not in ("modulate", "feed"), f"{path.name}:{n.lineno}"
+    assert sorted(p.name for p in PKG.iterdir() if p.is_dir() and p.name != "__pycache__") == ["wire"]

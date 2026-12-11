@@ -1,0 +1,371 @@
+"""A Python client of ``hyperspace.control/1`` over ZeroMQ, for a language
+controller such as Telephone's bridge.
+
+It imports nothing of the engine's (only `zmq` and the standard library), so
+it may be copied into another repository as it stands.
+
+    from client import Engine, command
+
+    with Engine.connect(name="telephone") as eng:     # reads the token file
+        snap = eng.state                               # the snapshot read at connect
+        r = eng.set("hueturn.1.speed", norm=0.55, label="slow the colour")
+        if not r.ok:
+            print(r.refusal.code, r.refusal.words)     # the engine's own words
+        eng.ramp("shape.1.bright", value=2.0, over=4, unit="beats")
+        eng.batch([command("set", "shape.1.speed", value=0.25),
+                   command("set", "shape.1.depth4", value=1.8)], label="slower, deeper")
+        eng.undo()                                     # "undo that": its last batch, one step
+        for event in eng.poll(0.1):                    # what changed; a gap re-reads the snapshot
+            ...
+
+**What it does.** `connect` reads the discovery file the engine wrote
+(``~/.hyperspace/control/control.json`` unless told another), says
+``hello`` with the protocol, the token and a role, subscribes to the
+events and reads a snapshot. A request waits for its answer; while it
+waits, the events and the feed that arrive are kept for `poll`. A batch is
+answered in the frame it lands, so a reply takes up to a frame.
+
+**The events.** Each carries the log's ``run`` and a ``seq``. One whose
+``seq`` is not the last plus one, or whose ``run`` is another, means some
+were missed: the client reads a snapshot again (`state`), and `poll`
+hands over a ``gap`` event first; `stale` is true until it lands, and a
+snapshot the engine refuses ``busy`` (it reads a client's at most every
+quarter second) is asked for again at the next `poll`. Events that arrive
+before a snapshot lands are held, and those it does not cover follow it.
+
+**Commands.** `command(verb, id, **args)` is one command as the protocol
+has it (``if_`` for the compare-and-set's ``if``). `batch` sends several,
+landed whole or refused whole; `set`, `ramp`, `cancel`, `undo` and `redo`
+send one each. A batch names the graph epoch of the last snapshot unless
+told otherwise (``epoch=None`` sends none), so ids read before a graph
+change are refused ``stale-epoch`` rather than land on another node.
+
+**The fast feed.** `subscribe(ids)` asks for the ids' values each frame
+they change; `feed` is the newest of them, latest-wins."""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from collections import deque
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Self
+
+import zmq
+
+PROTOCOL = "hyperspace.control/1"
+DIR = "~/.hyperspace/control"
+DISCOVERY = "control.json"
+EVENT_TOPIC = b"E"
+EVENT_HWM = 10_000
+TIMEOUT_S = 5.0
+PING_S = 10.0          # a quiet client pings this often from `poll`, so its session stays
+RETRY_S = 0.3          # a refused snapshot is asked for again after this long
+
+
+class EngineError(RuntimeError):
+    """The engine did not answer, or refused a request that is not a batch:
+    `code` and `words` are its own when it refused."""
+
+    def __init__(self, code: str, words: str):
+        super().__init__(f"{code}: {words}")
+        self.code, self.words = code, words
+
+
+@dataclass(frozen=True)
+class Refusal:
+    code: str
+    words: str
+    at: int | None = None
+
+
+@dataclass
+class Reply:
+    """A batch's reply: `ok`, or the `refusal` and nothing written; each
+    command's `results` (what it landed on); the deck, epoch and write
+    serial after it."""
+
+    ok: bool
+    refusal: Refusal | None = None
+    results: list[dict[str, Any]] = field(default_factory=list)
+    deck: str = ""
+    epoch: int = 0
+    serial: int = 0
+    dry: bool = False
+
+    @classmethod
+    def from_json(cls, doc: dict[str, Any]) -> Reply:
+        r = doc.get("refusal")
+        return cls(bool(doc.get("ok")),
+                   Refusal(r["code"], r["words"], r.get("at")) if isinstance(r, dict) else None,
+                   list(doc.get("results", [])), doc.get("deck", ""), int(doc.get("epoch", 0)),
+                   int(doc.get("serial", 0)), bool(doc.get("dry", False)))
+
+
+def command(verb: str, pid: str = "", **args: Any) -> dict[str, Any]:
+    """One command: `verb` on `pid` with `args` (``if_`` is sent as ``if``)."""
+    if "if_" in args:
+        args["if"] = args.pop("if_")
+    return {"verb": verb, "id": pid, **args}
+
+
+def discovery(folder: str | Path | None = None) -> dict[str, Any]:
+    """The engine's discovery file in `folder` (default `DIR`), read."""
+    path = Path(folder if folder is not None else DIR).expanduser() / DISCOVERY
+    try:
+        return json.loads(path.read_text())
+    except FileNotFoundError:
+        raise EngineError("no-engine", f"no engine serves control here: {path} is missing") from None
+
+
+class Engine:
+    """One session with the engine (see the module)."""
+
+    def __init__(self, found: dict[str, Any], *, name: str = "telephone", role: str = "performer",
+                 timeout: float = TIMEOUT_S, token: str | None = None,
+                 refuse_questions: bool = True, read: bool = True):
+        self.found, self.timeout = found, timeout
+        self.ctx = zmq.Context()
+        self.dealer = self._socket(zmq.DEALER)
+        self.dealer.connect(found["cmd"])
+        self.events_sock = self.feed_sock = None
+        self.asked = 0
+        self.kept: deque[dict[str, Any]] = deque()       # events arrived, for `poll`
+        self.held: deque[dict[str, Any]] = deque(maxlen=EVENT_HWM)   # events before a snapshot
+        self.early: dict[int, dict[str, Any]] = {}       # answers to asks no longer waited on
+        self.feed: dict[str, dict[str, Any]] = {}
+        self.state: dict[str, Any] | None = None
+        self.seq: int | None = None
+        self.run: str | None = None
+        self.stale = False
+        self.retry_at = 0.0
+        self.said_at = time.monotonic()
+        try:
+            hello = self.ask({"op": "hello", "proto": PROTOCOL, "name": name, "role": role,
+                              "token": found.get("token", "") if token is None else token,
+                              "refuse_questions": refuse_questions})
+            self.welcome = hello
+            self.id, self.role = hello["client"], hello["role"]
+            self.events_sock = self._socket(zmq.SUB, RCVHWM=EVENT_HWM)
+            self.events_sock.connect(hello["events"])
+            self.events_sock.setsockopt(zmq.SUBSCRIBE, EVENT_TOPIC)
+            self.feed_sock = self._socket(zmq.SUB, CONFLATE=1)
+            self.feed_sock.connect(hello["feed"])
+            self.feed_sock.setsockopt(zmq.SUBSCRIBE, hello["topic"].encode())
+            self.topic = hello["topic"].encode()
+            if read:
+                self.snapshot()
+        except BaseException:
+            self.ctx.destroy(linger=0)
+            raise
+
+    @classmethod
+    def connect(cls, folder: str | Path | None = None, **kw: Any) -> Engine:
+        """A session with the engine whose discovery file is in `folder`."""
+        return cls(discovery(folder), **kw)
+
+    def _socket(self, kind: int, **opts: int) -> Any:
+        s = self.ctx.socket(kind)
+        s.setsockopt(zmq.LINGER, 0)
+        for k, v in opts.items():
+            s.setsockopt(getattr(zmq, k), v)
+        return s
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    # ---- requests ----
+
+    def ask(self, msg: dict[str, Any], timeout: float | None = None) -> dict[str, Any]:
+        """`msg` sent and its answer returned; a refusal raises `EngineError`."""
+        self.asked += 1
+        ask = self.asked
+        self.dealer.send(json.dumps({**msg, "ask": ask}).encode())
+        self.said_at = time.monotonic()
+        end = time.monotonic() + (self.timeout if timeout is None else timeout)
+        while True:
+            got = self.early.pop(ask, None)
+            if got is None:
+                left = end - time.monotonic()
+                if left <= 0:
+                    raise EngineError("timeout", f"the engine did not answer {msg.get('op')} in time")
+                self._read(left)
+                continue
+            if got.get("op") == "refusal":
+                r = got.get("refusal", {})
+                raise EngineError(r.get("code", ""), r.get("words", ""))
+            return got
+
+    def _read(self, wait: float) -> None:
+        """Whatever has arrived on the three sockets, waiting up to `wait` s for any."""
+        poller = zmq.Poller()
+        for s in (self.dealer, self.events_sock, self.feed_sock):
+            if s is not None:
+                poller.register(s, zmq.POLLIN)
+        ready = dict(poller.poll(max(0, int(wait * 1000))))
+        if self.dealer in ready:
+            while True:
+                try:
+                    got = json.loads(self.dealer.recv(zmq.NOBLOCK))
+                except zmq.Again:
+                    break
+                self.early[got.get("ask")] = got
+        if self.events_sock is not None and self.events_sock in ready:
+            while True:
+                try:
+                    data = self.events_sock.recv(zmq.NOBLOCK)
+                except zmq.Again:
+                    break
+                self._event(json.loads(data[len(EVENT_TOPIC):]))
+        if self.feed_sock is not None and self.feed_sock in ready:
+            while True:
+                try:
+                    data = self.feed_sock.recv(zmq.NOBLOCK)
+                except zmq.Again:
+                    break
+                self.feed = json.loads(data[len(self.topic):]).get("ids", {})
+
+    def _event(self, e: dict[str, Any]) -> None:
+        if self.seq is None or self.stale:
+            self.held.append(e)              # read once the snapshot lands
+            return
+        seq, run = e.get("seq"), e.get("run")
+        if run == self.run and isinstance(seq, int) and seq <= self.seq:
+            return                           # the snapshot already holds it
+        if run != self.run or seq != self.seq + 1:
+            self.kept.append({"kind": "gap", "seq": seq, "run": run})
+            self.stale = True
+            self.held.append(e)
+            return
+        self.seq = seq
+        self.kept.append(e)
+
+    def snapshot(self, *, wait: float | None = None) -> dict[str, Any]:
+        """The client's deck as it stands; the events go on from it. The
+        engine reads a client's snapshots at most every quarter second: one
+        it refuses ``busy`` is asked for again, for up to `wait` s (default
+        the timeout)."""
+        end = time.monotonic() + (self.timeout if wait is None else wait)
+        while True:
+            try:
+                got = self.ask({"op": "snapshot"})["snapshot"]
+                break
+            except EngineError as e:
+                if e.code != "busy" or time.monotonic() >= end:
+                    raise
+                self._read(RETRY_S / 3)
+        self.state, self.seq, self.run = got, got["seq"], got["run"]
+        self.stale = False
+        held, self.held = list(self.held), deque(maxlen=EVENT_HWM)
+        for e in held:
+            self._event(e)
+        return got
+
+    def describe(self) -> dict[str, Any]:
+        """Every param of the client's deck as the parameter surface describes it."""
+        return self.ask({"op": "describe"})["describe"]
+
+    def subscribe(self, ids: list[str]) -> dict[str, Any]:
+        """The fast feed watches `ids` (none: nothing); `feed` holds their newest values."""
+        self.feed = {}
+        return self.ask({"op": "subscribe", "ids": list(ids)})["subscribed"]
+
+    @property
+    def epoch(self) -> int | None:
+        return None if self.state is None else self.state.get("epoch")
+
+    def batch(self, commands: list[dict[str, Any]], *, label: str = "", dry: bool = False,
+              epoch: int | None | str = "read") -> Reply:
+        """`commands` landed whole or refused whole, as one undo step named
+        `label`. `epoch`: ``"read"``, the last snapshot's; None, none."""
+        doc: dict[str, Any] = {"client": self.id, "label": label, "commands": list(commands)}
+        e = self.epoch if epoch == "read" else epoch
+        if e is not None:
+            doc["epoch"] = e
+        if dry:
+            doc["dry"] = True
+        return Reply.from_json(self.ask({"op": "batch", "batch": doc})["reply"])
+
+    def set(self, pid: str, *, label: str = "", dry: bool = False, **args: Any) -> Reply:
+        """One `set`: ``norm=``, ``value=``, ``choice=`` or ``on=``, and ``if_=``."""
+        return self.batch([command("set", pid, **args)], label=label, dry=dry)
+
+    def ramp(self, pid: str, *, over: float, unit: str = "s", label: str = "", dry: bool = False,
+             **args: Any) -> Reply:
+        """One `ramp` to what `set` takes, over `over` ``s``, ``beats`` or ``bars``."""
+        return self.batch([command("ramp", pid, over=over, unit=unit, **args)], label=label, dry=dry)
+
+    def cancel(self, pid: str) -> Reply:
+        """The ramps on `pid` end where they are."""
+        return self.batch([command("cancel", pid)])
+
+    def undo(self, stack: str = "deck", *, wait: float | None = None) -> Reply:
+        """One step back on `stack`: this client's newest step there. A step
+        still being made (the engine says ``busy``) is waited for, up to
+        `wait` s (default the timeout)."""
+        return self._stepping("undo", stack, wait)
+
+    def redo(self, stack: str = "deck", *, wait: float | None = None) -> Reply:
+        return self._stepping("redo", stack, wait)
+
+    def _stepping(self, verb: str, stack: str, wait: float | None) -> Reply:
+        end = time.monotonic() + (self.timeout if wait is None else wait)
+        while True:
+            r = self.batch([command(verb, stack=stack)], epoch=None)
+            if r.ok or r.refusal is None or r.refusal.code != "busy" or time.monotonic() >= end:
+                return r
+            self._read(0.05)
+
+    # ---- the stream ----
+
+    def poll(self, wait: float = 0.0) -> list[dict[str, Any]]:
+        """The events that arrived, waiting up to `wait` s for the first;
+        a gap reads the snapshot again (a ``gap`` event first)."""
+        if not self.kept:
+            self._read(wait)
+        self._read(0.0)
+        now = time.monotonic()
+        if self.stale and now >= self.retry_at:
+            try:
+                self.snapshot(wait=0)
+            except EngineError as e:
+                if e.code != "busy":
+                    raise
+                self.retry_at = now + RETRY_S
+        elif now - self.said_at >= PING_S:
+            self.ask({"op": "ping"})
+        out = list(self.kept)
+        self.kept.clear()
+        return out
+
+    def close(self) -> None:
+        """Say bye and close the sockets."""
+        try:
+            if not self.dealer.closed:
+                self.ask({"op": "bye"}, timeout=0.5)
+        except EngineError:
+            pass
+        finally:
+            self.ctx.destroy(linger=0)
+
+
+def main() -> None:
+    """``python client.py [folder]``: say hello, print the snapshot's head and follow the events."""
+    import sys
+
+    with Engine.connect(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("HYPERSPACE_CONTROL")) as eng:
+        s = eng.state or {}
+        print(f"{eng.id} ({eng.role}) on {s.get('deck')}: {s.get('patch')}, epoch {s.get('epoch')}, "
+              f"{len(s.get('values', {}).get('rows', []))} params")
+        while True:
+            for e in eng.poll(1.0):
+                print(e)
+
+
+if __name__ == "__main__":
+    main()
