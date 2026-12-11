@@ -4,6 +4,7 @@ often, than `tools/panel_reach_baseline.json` says."""
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import json
 from pathlib import Path
@@ -59,6 +60,33 @@ def test_a_call_into_the_control_api_is_no_reach_and_an_engine_call_is(reach, tm
         "    return params.X\n")})
     counts = reach.ratchet_counts(reach.scan(pkg))
     assert counts == {"ui_a": {"reaches": 2, "undo": 1}}
+
+
+def test_a_pure_leaf_is_static_to_the_panel_and_what_it_returns_is_the_panels(reach, tmp_path):
+    pkg = _pkg(tmp_path, {"motion.py": "class Motion:\n    mode = 'off'\n"
+                                       "def follow(m):\n    return m\n",
+                          "ui_a.py": (
+        "from . import motion, params\n"
+        "from .motion import Motion\n"
+        "def draw(m: Motion, pid):\n"
+        "    f = motion.follow(m)\n"
+        "    for n in motion.follow([m]):\n"
+        "        n.mode\n"
+        "    return m.mode, f.mode, params.get(pid)\n"),
+                          "ui_b.py": "from . import motion\ndef draw():\n    motion.X = 1\n"})
+    counts = reach.ratchet_counts(reach.scan(pkg))
+    assert counts["ui_a"] == {"reaches": 1, "undo": 0}
+    assert counts["ui_b"] == {"reaches": 1, "undo": 0}
+
+
+def test_every_pure_leaf_imports_nothing_from_the_package(reach):
+    for stem in reach.PURE:
+        tree = ast.parse((reach.PKG / f"{stem}.py").read_text())
+        inside = [ast.unparse(n) for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
+                  and (n.level or (n.module or "").startswith("hyperspace"))]
+        inside += [ast.unparse(n) for n in ast.walk(tree) if isinstance(n, ast.Import)
+                   and any(a.name.startswith("hyperspace") for a in n.names)]
+        assert not inside, f"{stem} is classed pure to the panel but imports {inside}"
 
 
 def test_a_call_into_a_panel_helper_is_counted_once_inside_the_helper(reach, tmp_path):

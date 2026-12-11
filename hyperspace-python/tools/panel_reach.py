@@ -10,7 +10,8 @@ The panel is `PANEL`: the `ui*.py` modules and `hands/panel.py`.
 `graphview.py` is the engine's edit layer, so a call into it is an engine
 site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
 `fonts`) and the control API (`API`: `surface`) are neither side. Every
-other module of the package is the engine.
+other module of the package is the engine; of it, a leaf of pure functions
+and constants (`PURE`: `motion`) is static to the panel, which may import it.
 
 A **site** is one maximal expression the panel evaluates against the engine:
 an attribute chain, a subscript or a call whose root is
@@ -72,7 +73,10 @@ API = ("surface",)
 BASELINE = Path(__file__).resolve().parent / "panel_reach_baseline.json"
 RATCHET = ("reaches", "undo")
 # how `ratchet_counts` measures: a change to the scan that moves the counts bumps it
-RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/1"
+RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/2"
+# Engine leaves of pure functions and constants: every site into one is static. Each is
+# held to importing nothing from the package (tests/contracts/test_panel_reach.py).
+PURE = ("motion",)
 
 
 def panel_files(pkg: Path = PKG) -> list[Path]:
@@ -150,7 +154,7 @@ MODULE_CLASS = {
     "bridge": "device", "pads": "device", "desk_heard": "device", "node_desk": "device",
     "generic": "device", "multitouch": "device", "displays": "device", "hotplug": "device",
     "bodytrack": "device", "skeleton": "device", "handmesh": "device", "handmodels": "device",
-    "pinch": "device", "grip": "device", "motion": "device", "segment": "device",
+    "pinch": "device", "grip": "device", "segment": "device",
     "bandrig": "device", "idle_lights": "device",
     "learn": "learn",
     "outputs": "picture/texture", "previews": "picture/texture", "media_tex": "picture/texture",
@@ -209,6 +213,11 @@ CONTAINER = {"append", "add", "extend", "insert", "update", "pop", "clear", "set
 # Panel-held flow state: a modal, a sheet, a question, a pending choice, a selection.
 FLOW = re.compile(r"(modal|sheet|question|conflict|confirm|pending|picking|armed|selected"
                   r"|selection|_sel$|^page$|dialog|removal|drag|^prompt$|^pair$)")
+
+
+def _pure(how: str) -> bool:
+    """Whether a site's root is an import of a pure leaf (`PURE`)."""
+    return how.startswith("import:") and how.removeprefix("import:").split(".")[0] in PURE
 
 
 def _getattr(node: ast.AST) -> tuple[ast.expr, str] | None:
@@ -311,7 +320,8 @@ class Scan(ast.NodeVisitor):
         args = [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs]
         for a in args:
             ann = ast.unparse(a.annotation) if a.annotation is not None else ""
-            engine_ann = [w for w in re.findall(r"[A-Za-z_]\w*", ann) if w in self.imports]
+            engine_ann = [w for w in re.findall(r"[A-Za-z_]\w*", ann)
+                          if w in self.imports and not _pure("import:" + self.imports[w])]
             if "Panel" in ann:
                 scope[a.arg] = PANEL
             elif engine_ann:
@@ -357,6 +367,8 @@ class Scan(ast.NodeVisitor):
         if rid in self.imports and self._local(rid) is None:
             m = self.imports[rid]
             top = m.split(".")[0]
+            if top in PURE:
+                return "import:" + m, "static", names
             cls = MODULE_CLASS.get(m) or MODULE_CLASS.get(top) or "param"
             return "import:" + m, cls, names
         loc = self._local(rid)
@@ -391,6 +403,11 @@ class Scan(ast.NodeVisitor):
         last = names[-1] if names else root.id
         if write and how == "handle" and len(names) == 1 and isinstance(node, ast.Attribute):
             return   # the app handing the panel a handle: wiring, not a write
+        if _pure(how):
+            # a call into a pure leaf computes; only assigning into the module writes it
+            write = write and not call
+            self._site(node, how, "param" if write else "static", write, root, names, call)
+            return
         if call and WRITE.match(last.lstrip("_")) and not QUERY.search(last):
             write = True
             if last in CONTAINER and how == "local" and root.id not in self.aliases[-1] \
@@ -403,6 +420,10 @@ class Scan(ast.NodeVisitor):
         cls = self._refine(cls, names, call, root.id, how == "handle")
         if cls == "static" and write:
             cls = MODULE_CLASS.get(how.removeprefix("import:"), "param")
+        self._site(node, how, cls, write, root, names, call)
+
+    def _site(self, node: ast.AST, how: str, cls: str, write: bool, root: ast.Name,
+              names: list[str], call: bool) -> None:
         text = ".".join([root.id, *names]) + ("()" if call else "")
         self.sites.append({
             "module": self.mod, "line": node.lineno, "function": self.func[-1],
@@ -449,7 +470,7 @@ class Scan(ast.NodeVisitor):
     def visit_For(self, node: ast.For) -> None:
         self.visit(node.iter)
         found = self._root_class(node.iter)
-        if found and isinstance(node.target, ast.Name):
+        if found and isinstance(node.target, ast.Name) and not _pure(found[0]):
             self.scopes[-1][node.target.id] = found[1]
         for s in [*node.body, *node.orelse]:
             self.visit(s)
@@ -499,6 +520,8 @@ class Scan(ast.NodeVisitor):
                     found = self._root_class(sub)
                     if found:
                         break
+        if found and _pure(found[0]):
+            found = None    # what a pure leaf returns is the panel's own value
         if found:
             self.scopes[-1][t.id] = found[1]
             plain = isinstance(value, (ast.Attribute, ast.Subscript, ast.Name)) or (

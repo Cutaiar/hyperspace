@@ -1,0 +1,997 @@
+{
+ "schema": "hyperspace.panel-reach/2",
+ "panel_modules": 42,
+ "panel_lines": 35334,
+ "engine_modules_imported": [
+  "analyzer",
+  "apc40",
+  "audio",
+  "bands",
+  "control",
+  "crops",
+  "devicelist",
+  "devices",
+  "displays",
+  "envelope",
+  "field",
+  "fractal",
+  "fx",
+  "gamepad",
+  "geometry",
+  "ghost",
+  "graph",
+  "graphview",
+  "groupwords",
+  "hands",
+  "hotplug",
+  "idle_lights",
+  "interface_map",
+  "kinect",
+  "learn",
+  "lfo",
+  "library",
+  "linkfollow",
+  "loadable",
+  "media",
+  "midi",
+  "midiports",
+  "modifiers",
+  "motion",
+  "multitouch",
+  "nodemode",
+  "outputs",
+  "pads",
+  "params",
+  "patches",
+  "patterns",
+  "pinch",
+  "placement",
+  "players",
+  "playlist",
+  "poi",
+  "pointer",
+  "previews",
+  "routing",
+  "routing_sources",
+  "sequencer",
+  "skeleton",
+  "surfacelist",
+  "surfaces",
+  "tapers",
+  "tempo",
+  "totem",
+  "undo",
+  "view"
+ ],
+ "sites": 4847,
+ "reads": 4238,
+ "writes": 609,
+ "by_class": {
+  "param": {
+   "read": 1323,
+   "write": 214
+  },
+  "table/route": {
+   "read": 525,
+   "write": 65
+  },
+  "graph": {
+   "read": 438,
+   "write": 94
+  },
+  "library/file": {
+   "read": 258,
+   "write": 50
+  },
+  "device": {
+   "read": 540,
+   "write": 78
+  },
+  "learn": {
+   "read": 108,
+   "write": 29
+  },
+  "modal/question": {
+   "read": 4
+  },
+  "selection/ui-state": {
+   "read": 3
+  },
+  "picture/texture": {
+   "read": 114,
+   "write": 5
+  },
+  "stats/meters/lanes": {
+   "read": 116,
+   "write": 4
+  },
+  "clock/tempo": {
+   "read": 35,
+   "write": 3
+  },
+  "deck/crossfade": {
+   "read": 107,
+   "write": 8
+  },
+  "undo": {
+   "read": 14,
+   "write": 59
+  },
+  "static": {
+   "read": 653
+  }
+ },
+ "by_how": {
+  "handle": 474,
+  "import": 1186,
+  "local": 2861,
+  "widget": 326
+ },
+ "by_engine_module": {
+  "graphview": 324,
+  "library": 83,
+  "gamepad": 69,
+  "params": 69,
+  "routing": 62,
+  "surfaces": 57,
+  "graph": 56,
+  "apc40": 31,
+  "media": 30,
+  "undo": 29,
+  "pads": 28,
+  "hands": 26,
+  "learn": 26,
+  "motion": 26,
+  "kinect": 24,
+  "analyzer": 19,
+  "envelope": 19,
+  "devices": 18,
+  "patterns": 16,
+  "pointer": 13,
+  "outputs": 11,
+  "view": 11,
+  "skeleton": 10,
+  "displays": 9,
+  "interface_map": 9,
+  "players": 9,
+  "bands": 8,
+  "modifiers": 8,
+  "crops": 7,
+  "groupwords": 7,
+  "patches": 7,
+  "sequencer": 7,
+  "geometry": 6,
+  "tempo": 6,
+  "totem": 6,
+  "previews": 5,
+  "lfo": 4,
+  "devicelist": 3,
+  "ghost": 3,
+  "pinch": 3,
+  "fx": 2,
+  "linkfollow": 2,
+  "multitouch": 2,
+  "playlist": 2,
+  "poi": 2,
+  "field": 1,
+  "fractal": 1,
+  "hotplug": 1,
+  "idle_lights": 1,
+  "loadable": 1,
+  "midi": 1,
+  "midiports": 1,
+  "nodemode": 1,
+  "placement": 1,
+  "routing_sources": 1,
+  "surfacelist": 1,
+  "tapers": 1
+ },
+ "by_panel_module": {
+  "ui_graph": {
+   "lines": 8423,
+   "imports": 17,
+   "_read": 1358,
+   "_write": 184,
+   "clock/tempo": 2,
+   "deck/crossfade": 29,
+   "device": 52,
+   "graph": 36,
+   "learn": 6,
+   "library/file": 84,
+   "modal/question": 3,
+   "param": 1024,
+   "picture/texture": 38,
+   "static": 186,
+   "stats/meters/lanes": 18,
+   "table/route": 32,
+   "undo": 32
+  },
+  "ui_routing": {
+   "lines": 2372,
+   "imports": 11,
+   "_read": 429,
+   "_write": 82,
+   "deck/crossfade": 6,
+   "device": 16,
+   "learn": 50,
+   "library/file": 20,
+   "param": 51,
+   "static": 41,
+   "stats/meters/lanes": 10,
+   "table/route": 304,
+   "undo": 13
+  },
+  "ui_surface": {
+   "lines": 884,
+   "imports": 3,
+   "_read": 367,
+   "_write": 134,
+   "device": 107,
+   "graph": 375,
+   "static": 19
+  },
+  "ui": {
+   "lines": 3772,
+   "imports": 18,
+   "_read": 455,
+   "_write": 26,
+   "deck/crossfade": 35,
+   "device": 32,
+   "graph": 24,
+   "learn": 36,
+   "library/file": 33,
+   "param": 146,
+   "picture/texture": 31,
+   "selection/ui-state": 1,
+   "static": 52,
+   "stats/meters/lanes": 60,
+   "table/route": 28,
+   "undo": 3
+  },
+  "ui_desk": {
+   "lines": 1296,
+   "imports": 6,
+   "_read": 264,
+   "_write": 15,
+   "deck/crossfade": 5,
+   "device": 71,
+   "graph": 1,
+   "learn": 35,
+   "library/file": 4,
+   "param": 40,
+   "selection/ui-state": 2,
+   "static": 25,
+   "table/route": 96
+  },
+  "ui_pad": {
+   "lines": 1023,
+   "imports": 5,
+   "_read": 225,
+   "_write": 11,
+   "clock/tempo": 2,
+   "device": 100,
+   "param": 55,
+   "static": 29,
+   "table/route": 50
+  },
+  "ui_loadable": {
+   "lines": 1096,
+   "imports": 4,
+   "_read": 138,
+   "_write": 31,
+   "deck/crossfade": 8,
+   "library/file": 106,
+   "param": 5,
+   "static": 41,
+   "stats/meters/lanes": 4,
+   "table/route": 4,
+   "undo": 1
+  },
+  "ui_media": {
+   "lines": 1084,
+   "imports": 11,
+   "_read": 97,
+   "_write": 14,
+   "device": 13,
+   "graph": 16,
+   "library/file": 2,
+   "modal/question": 1,
+   "param": 12,
+   "picture/texture": 40,
+   "static": 18,
+   "stats/meters/lanes": 3,
+   "undo": 6
+  },
+  "ui_seq": {
+   "lines": 621,
+   "imports": 4,
+   "_read": 85,
+   "_write": 12,
+   "clock/tempo": 2,
+   "param": 10,
+   "static": 26,
+   "stats/meters/lanes": 6,
+   "table/route": 49,
+   "undo": 4
+  },
+  "ui_players": {
+   "lines": 1026,
+   "imports": 9,
+   "_read": 87,
+   "_write": 6,
+   "deck/crossfade": 20,
+   "device": 52,
+   "library/file": 3,
+   "static": 14,
+   "undo": 4
+  },
+  "hands.panel": {
+   "lines": 905,
+   "imports": 5,
+   "_read": 87,
+   "_write": 4,
+   "device": 24,
+   "graph": 4,
+   "param": 32,
+   "static": 24,
+   "stats/meters/lanes": 1,
+   "table/route": 6
+  },
+  "ui_kinect": {
+   "lines": 779,
+   "imports": 4,
+   "_read": 74,
+   "_write": 7,
+   "device": 28,
+   "graph": 8,
+   "param": 5,
+   "picture/texture": 1,
+   "static": 39
+  },
+  "ui_pattern": {
+   "lines": 482,
+   "imports": 6,
+   "_read": 61,
+   "_write": 9,
+   "graph": 7,
+   "learn": 3,
+   "param": 26,
+   "static": 15,
+   "table/route": 17,
+   "undo": 2
+  },
+  "ui_displays": {
+   "lines": 154,
+   "imports": 3,
+   "_read": 53,
+   "_write": 13,
+   "device": 58,
+   "graph": 1,
+   "param": 4,
+   "static": 3
+  },
+  "ui_fx": {
+   "lines": 616,
+   "imports": 3,
+   "_read": 63,
+   "_write": 2,
+   "graph": 43,
+   "learn": 6,
+   "param": 9,
+   "static": 7
+  },
+  "ui_tempo": {
+   "lines": 430,
+   "imports": 4,
+   "_read": 50,
+   "_write": 14,
+   "clock/tempo": 31,
+   "device": 1,
+   "param": 25,
+   "static": 7
+  },
+  "ui_pad_views": {
+   "lines": 539,
+   "imports": 5,
+   "_read": 47,
+   "_write": 3,
+   "device": 23,
+   "static": 26,
+   "table/route": 1
+  },
+  "ui_browse": {
+   "lines": 278,
+   "imports": 2,
+   "_read": 42,
+   "_write": 5,
+   "deck/crossfade": 7,
+   "library/file": 25,
+   "static": 11,
+   "stats/meters/lanes": 1,
+   "table/route": 3
+  },
+  "ui_interface": {
+   "lines": 372,
+   "imports": 1,
+   "_read": 35,
+   "_write": 6,
+   "device": 1,
+   "learn": 1,
+   "param": 36,
+   "static": 1,
+   "stats/meters/lanes": 2
+  },
+  "ui_feel": {
+   "lines": 402,
+   "imports": 1,
+   "_read": 37,
+   "device": 36,
+   "static": 1
+  },
+  "ui_analyzers": {
+   "lines": 285,
+   "imports": 5,
+   "_read": 24,
+   "_write": 11,
+   "library/file": 2,
+   "param": 16,
+   "static": 4,
+   "stats/meters/lanes": 9,
+   "undo": 4
+  },
+  "ui_shape": {
+   "lines": 269,
+   "imports": 3,
+   "_read": 27,
+   "graph": 12,
+   "param": 5,
+   "static": 10
+  },
+  "ui_spectrogram": {
+   "lines": 351,
+   "imports": 2,
+   "_read": 21,
+   "_write": 5,
+   "param": 8,
+   "static": 11,
+   "stats/meters/lanes": 6,
+   "undo": 1
+  },
+  "ui_playlist": {
+   "lines": 247,
+   "imports": 2,
+   "_read": 18,
+   "_write": 6,
+   "deck/crossfade": 4,
+   "library/file": 14,
+   "static": 6
+  },
+  "ui_camera": {
+   "lines": 129,
+   "imports": 2,
+   "_read": 14,
+   "graph": 4,
+   "param": 7,
+   "static": 3
+  },
+  "ui_client": {
+   "lines": 519,
+   "imports": 1,
+   "_read": 14,
+   "param": 1,
+   "static": 13
+  },
+  "ui_strip": {
+   "lines": 194,
+   "imports": 0,
+   "_read": 13,
+   "deck/crossfade": 1,
+   "library/file": 12
+  },
+  "ui_instances": {
+   "lines": 132,
+   "imports": 2,
+   "_read": 12,
+   "graph": 1,
+   "param": 6,
+   "static": 5
+  },
+  "ui_pane": {
+   "lines": 419,
+   "imports": 2,
+   "_read": 7,
+   "_write": 4,
+   "library/file": 3,
+   "param": 5,
+   "static": 2,
+   "undo": 1
+  },
+  "ui_fields": {
+   "lines": 1727,
+   "imports": 2,
+   "_read": 10,
+   "static": 8,
+   "undo": 2
+  },
+  "ui_effect_picker": {
+   "lines": 252,
+   "imports": 1,
+   "_read": 9,
+   "picture/texture": 9
+  },
+  "ui_pad_lab": {
+   "lines": 1058,
+   "imports": 2,
+   "_read": 6,
+   "device": 3,
+   "static": 3
+  },
+  "ui_knob_lab": {
+   "lines": 311,
+   "imports": 0,
+   "_read": 3,
+   "_write": 1,
+   "param": 4
+  },
+  "ui_lfo": {
+   "lines": 85,
+   "imports": 1,
+   "_read": 4,
+   "clock/tempo": 1,
+   "static": 3
+  },
+  "ui_switcher": {
+   "lines": 224,
+   "imports": 0,
+   "_write": 4,
+   "param": 4
+  },
+  "ui_palette": {
+   "lines": 813,
+   "imports": 1,
+   "_read": 2,
+   "device": 1,
+   "param": 1
+  },
+  "ui_diagram": {
+   "lines": 13,
+   "imports": 0
+  },
+  "ui_dial": {
+   "lines": 124,
+   "imports": 0
+  },
+  "ui_kit": {
+   "lines": 213,
+   "imports": 0
+  },
+  "ui_knobs": {
+   "lines": 547,
+   "imports": 0
+  },
+  "ui_menu": {
+   "lines": 542,
+   "imports": 0
+  },
+  "ui_pad_nvg": {
+   "lines": 326,
+   "imports": 0
+  }
+ },
+ "widest_functions": [
+  {
+   "function": "ui_graph:_node_side",
+   "classes": [
+    "clock/tempo",
+    "graph",
+    "param",
+    "stats/meters/lanes",
+    "table/route",
+    "undo"
+   ]
+  },
+  {
+   "function": "ui_graph:view_of",
+   "classes": [
+    "device",
+    "graph",
+    "library/file",
+    "param",
+    "picture/texture"
+   ]
+  },
+  {
+   "function": "ui_graph:spawn",
+   "classes": [
+    "learn",
+    "library/file",
+    "modal/question",
+    "param",
+    "undo"
+   ]
+  },
+  {
+   "function": "ui_graph:render_edit",
+   "classes": [
+    "graph",
+    "library/file",
+    "param",
+    "picture/texture",
+    "undo"
+   ]
+  },
+  {
+   "function": "ui_graph:page",
+   "classes": [
+    "deck/crossfade",
+    "device",
+    "library/file",
+    "param",
+    "stats/meters/lanes"
+   ]
+  },
+  {
+   "function": "ui_graph:group_edit",
+   "classes": [
+    "device",
+    "library/file",
+    "param",
+    "picture/texture",
+    "undo"
+   ]
+  },
+  {
+   "function": "ui_desk:offer",
+   "classes": [
+    "graph",
+    "learn",
+    "library/file",
+    "param",
+    "table/route"
+   ]
+  },
+  {
+   "function": "ui_routing:desk_elsewhere",
+   "classes": [
+    "deck/crossfade",
+    "device",
+    "stats/meters/lanes",
+    "table/route"
+   ]
+  },
+  {
+   "function": "ui_media:record_row",
+   "classes": [
+    "graph",
+    "param",
+    "picture/texture",
+    "stats/meters/lanes"
+   ]
+  },
+  {
+   "function": "ui_graph:edit_of",
+   "classes": [
+    "device",
+    "graph",
+    "library/file",
+    "param"
+   ]
+  },
+  {
+   "function": "ui:Panel._page_system",
+   "classes": [
+    "library/file",
+    "param",
+    "stats/meters/lanes",
+    "table/route"
+   ]
+  },
+  {
+   "function": "ui:Panel._page_output",
+   "classes": [
+    "deck/crossfade",
+    "device",
+    "graph",
+    "param"
+   ]
+  },
+  {
+   "function": "ui:Panel._output_blocks",
+   "classes": [
+    "device",
+    "graph",
+    "param",
+    "picture/texture"
+   ]
+  },
+  {
+   "function": "ui:Panel._message",
+   "classes": [
+    "learn",
+    "library/file",
+    "stats/meters/lanes",
+    "undo"
+   ]
+  },
+  {
+   "function": "ui:Panel._ctx_learn",
+   "classes": [
+    "deck/crossfade",
+    "device",
+    "learn",
+    "param"
+   ]
+  },
+  {
+   "function": "ui_seq:_lane_label",
+   "classes": [
+    "param",
+    "stats/meters/lanes",
+    "table/route"
+   ]
+  },
+  {
+   "function": "ui_seq:_grid",
+   "classes": [
+    "param",
+    "stats/meters/lanes",
+    "table/route"
+   ]
+  },
+  {
+   "function": "ui_routing:router_of",
+   "classes": [
+    "device",
+    "param",
+    "table/route"
+   ]
+  },
+  {
+   "function": "ui_routing:page",
+   "classes": [
+    "param",
+    "table/route",
+    "undo"
+   ]
+  },
+  {
+   "function": "ui_routing:modal",
+   "classes": [
+    "learn",
+    "param",
+    "undo"
+   ]
+  },
+  {
+   "function": "ui_routing:macros",
+   "classes": [
+    "param",
+    "table/route",
+    "undo"
+   ]
+  },
+  {
+   "function": "ui_routing:dormant_words",
+   "classes": [
+    "param",
+    "stats/meters/lanes",
+    "table/route"
+   ]
+  },
+  {
+   "function": "ui_routing:desk",
+   "classes": [
+    "param",
+    "table/route",
+    "undo"
+   ]
+  },
+  {
+   "function": "ui_routing:add_route",
+   "classes": [
+    "learn",
+    "param",
+    "table/route"
+   ]
+  },
+  {
+   "function": "ui_routing:_row",
+   "classes": [
+    "learn",
+    "param",
+    "table/route"
+   ]
+  }
+ ],
+ "most_writes": [
+  {
+   "function": "ui_surface:body",
+   "writes": 30
+  },
+  {
+   "function": "ui_surface:_slice_rows",
+   "writes": 29
+  },
+  {
+   "function": "ui_routing:_row",
+   "writes": 15
+  },
+  {
+   "function": "ui_surface:_canvas",
+   "writes": 13
+  },
+  {
+   "function": "ui_surface:_warp_rows",
+   "writes": 13
+  },
+  {
+   "function": "ui_graph:onto_plan",
+   "writes": 12
+  },
+  {
+   "function": "ui_surface:_warp_canvas",
+   "writes": 12
+  },
+  {
+   "function": "ui_surface:_keys",
+   "writes": 10
+  },
+  {
+   "function": "ui_routing:macros",
+   "writes": 9
+  },
+  {
+   "function": "ui_displays:_tick",
+   "writes": 7
+  },
+  {
+   "function": "ui_graph:_canvas",
+   "writes": 7
+  },
+  {
+   "function": "ui:Panel._register_panel_params",
+   "writes": 6
+  },
+  {
+   "function": "ui_graph:_node_side",
+   "writes": 6
+  },
+  {
+   "function": "ui_loadable:strip",
+   "writes": 6
+  },
+  {
+   "function": "ui_routing:_sub",
+   "writes": 6
+  },
+  {
+   "function": "ui_graph:_node_shown",
+   "writes": 5
+  },
+  {
+   "function": "ui_kinect:_crop",
+   "writes": 5
+  },
+  {
+   "function": "ui_routing:desk",
+   "writes": 5
+  },
+  {
+   "function": "ui_surface:_mask_rows",
+   "writes": 5
+  },
+  {
+   "function": "ui_surface:_reorder",
+   "writes": 5
+  },
+  {
+   "function": "ui_analyzers:_presets",
+   "writes": 4
+  },
+  {
+   "function": "ui_graph:_sprout_settle",
+   "writes": 4
+  },
+  {
+   "function": "ui_graph:page",
+   "writes": 4
+  },
+  {
+   "function": "ui_graph:render_edit",
+   "writes": 4
+  },
+  {
+   "function": "ui_graph:spawn",
+   "writes": 4
+  }
+ ],
+ "panel_flow_state": {
+  "empty_armed": 7,
+  "page": 6,
+  "drag": 5,
+  "_picking": 4,
+  "drags": 4,
+  "pending": 4,
+  "_file_dialog": 3,
+  "_fine_drag": 3,
+  "dialog": 3,
+  "dialog_error": 3,
+  "graph_selected": 3,
+  "graph_selected_at": 3,
+  "_armed": 2,
+  "armed": 2,
+  "crop_drag": 2,
+  "drag_seen": 2,
+  "modal": 2,
+  "no_drag": 2,
+  "pair": 2,
+  "patch_drag": 2,
+  "prompt": 2,
+  "removal": 2,
+  "removal_question": 2,
+  "sheet": 2,
+  "side_drag": 2,
+  "spawn_question": 2,
+  "_hands_sel": 1,
+  "_sheet_h": 1,
+  "_sheet_w": 1,
+  "cheatsheet": 1,
+  "hot_selected": 1,
+  "menu_sel": 1
+ },
+ "engine_reaches_back": [
+  {
+   "module": "app",
+   "imports": {
+    "ui": 1,
+    "ui_client": 1,
+    "ui_kit": 1,
+    "ui_media": 1
+   },
+   "panel_attrs": {
+    "__dict__": 1,
+    "_pad_nvg": 1,
+    "canvas": 1,
+    "canvas_px": 2,
+    "canvas_tap": 3,
+    "client": 2,
+    "clock": 1,
+    "config_error": 1,
+    "config_notes": 1,
+    "deck": 1,
+    "devices": 1,
+    "displays": 4,
+    "draw": 1,
+    "dream_error": 2,
+    "envs": 1,
+    "fade": 1,
+    "graph_start_zoom": 1,
+    "hand_settings": 1,
+    "hands": 2,
+    "in_meta_section": 1,
+    "learn": 1,
+    "lfos": 1,
+    "media": 1,
+    "meta": 1,
+    "meta_undo": 1,
+    "midi": 1,
+    "monitor": 3,
+    "output": 1,
+    "outputs": 1,
+    "pad": 1,
+    "playing": 1,
+    "pointer": 1,
+    "preview": 3,
+    "publish_home": 1,
+    "recorder": 1,
+    "reloader": 1,
+    "render_watch": 1,
+    "restart_requested": 2,
+    "router": 1,
+    "seq": 1,
+    "undo": 1,
+    "watchdog": 1
+   }
+  }
+ ]
+}
