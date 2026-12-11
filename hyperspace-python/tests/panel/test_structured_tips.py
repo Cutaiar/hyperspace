@@ -142,7 +142,7 @@ def test_a_dormant_cable_card_marks_the_reading_and_the_route():
     tip = cable_card(view, cable)
     assert tip.facts[0].value == "dormant" and tip.facts[0].tone == "warn"
     assert tip.route.color is not None
-    plain, plain_cable = _owner_view()
+    plain, _ = _owner_view()
     assert cable_card(plain, plain.cables[0]).route.color is None
 
 
