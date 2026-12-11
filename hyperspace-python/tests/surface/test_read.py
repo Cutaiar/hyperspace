@@ -61,7 +61,8 @@ def test_a_snapshot_is_the_clients_deck_as_it_stands_and_is_json(rig):
     assert not any(x[0] == "shape.1.reset" for x in snap["values"]["rows"])     # a trigger has no value
     assert snap["graph"] == rig.loaded_patch.graph.doc
     assert {"source": "hand:0", "target": "shape.1.bright"}.items() <= snap["routes"][0].items()
-    assert snap["clients"] == [{"id": "telephone", "role": "performer", "deck": "the deck"}]
+    assert snap["clients"] == [{"id": "telephone", "role": "performer", "deck": "the deck",
+                                "selected": None}]
 
 
 def test_a_snapshot_says_an_armed_learn_and_a_running_ramp(rig):
