@@ -31,6 +31,10 @@ and the motion sensors on. Nothing is written to the controller's storage.
 The calibration is saved beside ``--out`` (``<out>.<side>-config.json``):
 the LEDs' positions and normals and the sensors' placement and bias.
 
+**The tape** (``--record``) opens with a `header` line holding the absolute
+``time.monotonic()`` it started at; every later line is a report or a note,
+its ``t`` in seconds since then.
+
 **Live**, a line a second per controller: buttons, stick, trigger, grip,
 battery, |accel| in g and the turn in deg/s (scaled, not calibrated: the
 calibration's mix matrix and bias are not applied), the report rate as it
@@ -52,6 +56,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import platform
 import signal
 import statistics
 import struct
@@ -280,13 +285,22 @@ def describe(d: dict) -> str:
             f"path {d.get('path')!r}")
 
 
+def header(t0: float) -> dict:
+    """A tape's first line: the absolute `time.monotonic()` its `t` counts
+    from and the host, so another process's recording on the same Mac lines
+    up with it (`t0 + t` is that process's clock)."""
+    return {"t0_monotonic": t0, "host": platform.node(), "tick_s": TICK_S}
+
+
 class Tape:
-    """Every report, timed, as JSON lines; notes between them."""
+    """Every report, timed, as JSON lines after a `header`; notes between them."""
 
     def __init__(self, path: Path | None):
         self.f = path.open("w") if path else None
         self.t0 = time.monotonic()
         self.lock = threading.Lock()
+        if self.f:
+            self.f.write(json.dumps(header(self.t0)) + "\n")
 
     def report(self, side: str, t: float, r: bytes) -> None:
         if self.f:

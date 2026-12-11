@@ -156,3 +156,13 @@ def test_connect_reads_the_three_blocks_saves_the_calibration_and_turns_the_sens
     assert (tmp_path / "found.right-config.json").read_bytes() == text
     assert fake.sent[-2][:5] == P.STATUS_ON and fake.sent[-1][:5] == P.SENSORS_ON
     assert all(len(s) == P.CMD_LEN for s in fake.sent)
+
+
+def test_a_tape_opens_with_the_absolute_monotonic_time_its_t_counts_from(tmp_path):
+    path = tmp_path / "t.jsonl"
+    tape = P.Tape(path)
+    tape.report("right", tape.t0 + 0.5, b"\x01\x02")
+    tape.close()
+    first, second = (json.loads(x) for x in path.read_text().splitlines())
+    assert first["t0_monotonic"] == tape.t0 and first["tick_s"] == P.TICK_S and "host" in first
+    assert second == {"t": 0.5, "side": "right", "r": "0102"}
