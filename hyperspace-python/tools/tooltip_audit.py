@@ -299,7 +299,7 @@ def scan_file(path: Path) -> dict[str, Any]:
     }
 
 
-def inventory(root: Path = ROOT) -> dict[str, Any]:
+def inventory() -> dict[str, Any]:
     surfaces: list[dict[str, Any]] = []
     producers: list[dict[str, Any]] = []
     skipped: list[str] = []
@@ -317,7 +317,6 @@ def inventory(root: Path = ROOT) -> dict[str, Any]:
     producers.sort(key=lambda r: (r["file"], r["name"], r["key"]))
     return {
         "version": 1,
-        "root": str(root),
         "wrap_chars": WRAP_CHARS,
         "surfaces": surfaces,
         "producers": producers,
