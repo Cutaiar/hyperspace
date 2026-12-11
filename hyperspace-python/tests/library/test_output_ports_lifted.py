@@ -223,7 +223,8 @@ def test_a_patch_loses_laid_and_an_outlet_that_fed_a_gone_port_feeds_the_picture
     out = fragments.forward(copy.deepcopy(doc), notes=notes)
     assert out["schema"] == patches.SCHEMA == "hyperspace.patch/18"
     assert out["nodes"][0] == {"kind": "hands"}
-    assert out["ports"] == [{"id": "out", "from": "hands.1.layer", "was": "output.all.image"}]
+    # (the layer the outlet left is a scene of its own)
+    assert out["ports"] == [{"id": "out", "from": "scene.2", "was": "output.all.image"}]
     assert any("laid add" in n for n in notes) and any("output.all.image" in n for n in notes)
     assert fragments.forward(out) == out
 

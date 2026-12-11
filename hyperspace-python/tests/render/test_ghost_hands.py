@@ -460,6 +460,26 @@ def test_off_or_no_tracker_shows_nothing_and_forgets():
 # ---------------------------------------------------------------- GL
 
 
+def drawn_solid(ctx, gh, size=(W, H), frames=4, t0=1.0):
+    """Hands node `gh` settled `frames` frames at 30 fps (faded fully in)
+    and drawn solid (`Ghost.draw_solid`) into a cleared framebuffer of its
+    own with a depth buffer, as a scene's pass draws them: (colour, depth),
+    the colour RGBA bytes and the depth floats, both bottom row first."""
+    w, h = size
+    tex, depth = ctx.texture(size, 4), ctx.depth_texture(size)
+    fbo = ctx.framebuffer(color_attachments=[tex], depth_attachment=depth)
+    for k in range(frames):
+        fbo.use()
+        ctx.viewport = (0, 0, w, h)
+        ctx.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
+        assert gh.draw_solid(gh.settle(t0 + k / 30, w / h))
+    rgba = np.frombuffer(tex.read(), dtype=np.uint8).reshape(h, w, 4).astype(int)
+    d = np.frombuffer(depth.read(), dtype="f4").reshape(h, w).copy()
+    for res in (fbo, depth, tex):
+        res.release()
+    return rgba, d
+
+
 @pytest.mark.slow
 def test_a_depth_laid_hands_layer_is_in_the_world_through_the_eye(ctx):
     """A hands layer laid depth-aware compares its
@@ -543,12 +563,10 @@ def test_every_material_draws_the_same_bones_differently(ctx):
     seen = []
     for mat in range(len(G.MATERIALS)):
         gh = Renderer(ctx).ghost_of("hands.1")
-        gh.state.on, gh.state.alpha = True, 1.0
+        gh.state.on = True
         gh.state.style, gh.state.material = G.STYLES.index("BONES"), mat
         gh.source = NS(skeleton=skel, cfg={"mode": "desktop"})
-        for k in range(3):
-            assert gh.layer((320, 200), 1.0 + k / 30)
-        px = np.frombuffer(gh.tex.read(), dtype=np.uint8).reshape(200, 320, 4)
+        px, _ = drawn_solid(ctx, gh, (320, 200), frames=3)
         assert (px[..., 3] > 0).sum() > 300, G.MATERIALS[mat]
         seen.append(px.tobytes())
     assert len(set(seen)) == len(G.MATERIALS)
@@ -593,13 +611,11 @@ def test_glass_leaves_the_scene_visible_through_the_hand(ctx):
     written = {}
     for name in ("PLAIN", "GLASS"):
         gh = Renderer(ctx).ghost_of("hands.1")
-        gh.state.on, gh.state.alpha = True, 1.0
+        gh.state.on = True
         gh.state.style = G.STYLES.index("MESH")
         gh.state.material = G.MATERIALS.index(name)
         gh.source = src
-        for k in range(4):
-            assert gh.layer((320, 200), 1.0 + k / 30)
-        d = np.frombuffer(gh.depth.read(), dtype="f4").reshape(200, 320)
+        _, d = drawn_solid(ctx, gh, (320, 200))
         written[name] = d < 1.0                      # nearer than the far plane
     assert written["PLAIN"].sum() > 0, "the hand never drew"
     # every pixel GLASS writes is one PLAIN writes: it opens holes, never spreads
@@ -628,40 +644,44 @@ def test_on_draws_both_hands_and_off_is_the_old_frame_exactly(ctx):
 
 
 @pytest.mark.slow
-def test_one_layer_composites_onto_many_targets_as_draw_does(ctx):
-    """`layer` renders the hands once, `composite` lays them
-    over any number of targets — each the same bytes `draw` leaves — and
-    `tex` is the layer only while one was drawn. With nothing to show,
-    `layer` says so and `composite` touches nothing."""
+def test_one_settled_frame_draws_the_same_hands_into_every_scene_that_binds_it(ctx):
+    """`settle` steps the hands once a frame and `draw_solid` draws what it
+    settled into whatever framebuffer is bound — every scene that draws the
+    hands gets the same bytes, the fades not stepped again — and draws no
+    guide. With nothing settled (no hand), `draw_solid` says so and
+    touches nothing."""
     def ground():
-        fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
+        fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)],
+                              depth_attachment=ctx.depth_renderbuffer((W, H)))
         fbo.use()
         ctx.viewport = (0, 0, W, H)
-        ctx.clear(0.1, 0.2, 0.3, 1.0)
+        ctx.clear(0.1, 0.2, 0.3, 1.0, depth=1.0)
         return fbo
 
     def px(fbo):
         return np.frombuffer(fbo.read(components=4), dtype=np.uint8).copy()
 
-    a = Renderer(ctx).ghost_of("hands.1")
-    a.state.on, a.state.alpha, a.source = True, 0.7, tracker()
-    want = ground()
-    assert a.draw(want, (0, 0, W, H), 1.0)
-    b = Renderer(ctx).ghost_of("hands.1")
-    b.state.on, b.state.alpha, b.source = True, 0.7, tracker()
-    assert b.tex is None
-    assert b.layer((W, H), 1.0) and b.tex is not None and b.tex.size == (W, H)
+    gh = Renderer(ctx).ghost_of("hands.1")
+    gh.state.on, gh.source = True, tracker()
+    for k in range(4):
+        now = gh.settle(1.0 + k / 30, W / H)
+    assert now is not None and gh.now is now
+    first = ground()
+    assert gh.draw_solid(now)
+    want = px(first)
+    assert not np.array_equal(want, px(ground()))                 # the hands drew
     for _ in range(2):
         got = ground()
-        assert b.composite(got, (0, 0, W, H), opaque=True)
+        assert gh.draw_solid(gh.now)
         assert ctx.fbo is got and ctx.viewport == (0, 0, W, H)
-        assert np.array_equal(px(got), px(want))
-        got.release()
-    assert b.guide_tex is None                           # the layer draws no guide
-    b.source = tracker({})                             # no hand: no layer, nothing composited
-    assert not b.layer((W, H), 2.0) and b.tex is None
+        assert np.array_equal(px(got), want)
+    assert gh.guide_tex is None                                  # the hands draw no guide
+    gh.source = tracker({})                                      # no hand: nothing settled
+    for k in range(20):
+        gh.settle(2.0 + k / 30, W / H)
+    assert gh.now is None
     empty = ground()
-    assert not b.composite(empty, (0, 0, W, H))
+    assert not gh.draw_solid(gh.now)
     assert np.array_equal(px(empty), px(ground()))
     assert ctx.error == "GL_NO_ERROR"
 
@@ -747,7 +767,7 @@ def test_the_guide_draws_beside_and_on_the_hand_and_keeps_the_alpha(ctx):
 
 @pytest.mark.slow
 def test_the_guide_is_a_picture_of_its_own_apart_from_the_hands(ctx):
-    """In every style the hands' layer is the same bytes whatever the guide
+    """In every style the hands drawn solid are the same bytes whatever the guide
     says, and the guide is its own picture (`draw_guide` into `guide_tex`),
     drawn behind the hands' depth for HANDS: where a palm hides an ON HAND
     gauge, the guide picture is empty. With the guide off there is no guide
@@ -764,13 +784,12 @@ def test_the_guide_is_a_picture_of_its_own_apart_from_the_hands(ctx):
 
     def drawn(guide, style=0):
         gh = Renderer(ctx).ghost_of("hands.1")
-        gh.state.on, gh.state.alpha, gh.state.style = True, 1.0, style
+        gh.state.on, gh.state.style = True, style
         gh.source = src
-        for k in range(4):                                # faded fully in
-            assert gh.layer((W, H), 1.0 + k / 30)
+        hands, _ = drawn_solid(ctx, gh)                         # faded fully in
         drew = gh.draw_guide((W, H), gh.now, G.GuideState(show=guide))
         rd = lambda t: np.frombuffer(t.read(), dtype=np.uint8).reshape(H, W, 4).astype(int)
-        return gh, rd(gh.tex), (rd(gh.guide_tex) if drew else None)
+        return gh, hands, (rd(gh.guide_tex) if drew else None)
 
     seen = set()
     for style in range(len(G.STYLES)):
@@ -780,7 +799,7 @@ def test_the_guide_is_a_picture_of_its_own_apart_from_the_hands(ctx):
         assert np.array_equal(same, hands), G.STYLES[style]
         assert ro is not None and ro[..., 3].max() == 255
         seen.add(hands.tobytes())
-    assert len(seen) == len(G.STYLES)                             # a different layer each
+    assert len(seen) == len(G.STYLES)                             # a different picture each
 
     _, hands_only, _ = drawn(0)
     gh, _, ro = drawn(2)
@@ -807,14 +826,13 @@ def test_the_guide_is_drawn_plain_and_unbent_under_every_material_and_effect(
     seen = {}
     for mat in range(len(G.MATERIALS)):
         gh = Renderer(ctx).ghost_of("hands.1")
-        gh.state.on, gh.state.alpha = True, 1.0
+        gh.state.on = True
         gh.state.style, gh.state.material = G.STYLES.index(style), mat
         gh.source = src
-        for k in range(4):
-            assert gh.layer((W, H), 1.0 + k / 30)
+        hands, _ = drawn_solid(ctx, gh)
         assert gh.draw_guide((W, H), gh.now, G.GuideState(show=guide))
         rd = lambda t: np.frombuffer(t.read(), dtype=np.uint8).reshape(H, W, 4).astype(int)
-        seen[mat] = rd(gh.tex), rd(gh.guide_tex)
+        seen[mat] = hands, rd(gh.guide_tex)
     plain_hands, plain_guide = seen[0]
     assert (plain_guide[..., 3] == 255).sum() > 150
     for mat in range(1, len(G.MATERIALS)):

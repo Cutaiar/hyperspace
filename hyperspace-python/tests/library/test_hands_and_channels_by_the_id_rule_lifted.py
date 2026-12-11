@@ -150,17 +150,23 @@ def test_a_patch_seven_lifts_its_hands_and_spawns_beside_a_hosts_hands_1():
            "ports": [{"id": "out", "type": "image", "from": "hands.2.layer",
                       "was": "output.all.hands"}],
            "layout": {"render:hands.2": [0, 0]}}
-    out = fragments.forward(doc)
+    notes: list[str] = []
+    out = fragments.forward(doc, notes=notes)
     assert out["schema"] == patches.SCHEMA == "hyperspace.patch/18"
-    assert out["values"] == {"hands.2.alpha": 0.5, "channel.a.rate": 2.0}
-    assert out["routes"][0]["target"] == "hands.2.alpha"
+    # the layer is a scene of its own, and the port leaves it; no composite of the patch
+    # lays hands 2, so their opacity (value and route) goes, said
+    assert {"kind": "scene", "instance": 2} in out["nodes"]
+    assert out["ports"][0]["from"] == "scene.2"
+    assert out["values"] == {"channel.a.rate": 2.0}
+    assert out["routes"] == []
+    assert sum("hands.2.alpha" in n for n in notes) == 2
     assert patches.check(out) == []
     assert fragments.forward(out) == out
     landing = patches.spawn(out, patches.Host(names=frozenset({"hands.1"})))
     assert landing.refusal is None
     # the patch's hands node is numbered from 1 and lands as the host's next
-    assert landing.values["hands.2.alpha"] == 0.5
-    assert {(w["from"], w["to"]) for w in landing.wires} == {("hands.2", "hands.2.layer.hands")}
+    assert landing.values["channel.a.rate"] == 2.0
+    assert {(w["from"], w["to"]) for w in landing.wires} == {("hands.2", "scene.2.geometry")}
 
 
 def test_a_bindings_six_moves_its_hands_and_channel_ids_and_nothing_else():
@@ -270,10 +276,14 @@ def _keyed_sixteen():
 def test_a_keyed_first_hands_layers_and_guides_knobs_and_rows_follow_it(tmp_path):
     from hyperspace import headless, library
 
+    # (the layer is a scene of its own, `scene.2`: its key and knobs are the scene's;
+    # the composites laying it and the guide take the show's opacity)
     out = M.forward(_keyed_sixteen(), {}).doc
-    assert out["graph"]["keys"] == ["hands.1.layer", "hands.1.guide"]
-    assert out["values"] == {"hands.1.layer.key.level": 0.9, "hands.1.guide.key.soft": 0.4}
-    assert out["routes"][0]["target"] == "hands.1.layer.key.soft"
+    assert out["graph"]["keys"] == ["scene.2", "hands.1.guide"]
+    assert ("hands.1", "scene.2.geometry") in {(w["from"], w["to"]) for w in out["graph"]["wires"]}
+    assert out["values"] == {"scene.2.key.level": 0.9, "hands.1.guide.key.soft": 0.4,
+                             "composite.1.over_alpha": 0.5, "composite.2.over_alpha": 0.5}
+    assert out["routes"][0]["target"] == "scene.2.key.soft"
     assert M.forward(out, {}).doc == out
     # and the app lands them on the keyed layer's knobs
     folder = tmp_path / library.LOADABLE
@@ -281,10 +291,10 @@ def test_a_keyed_first_hands_layers_and_guides_knobs_and_rows_follow_it(tmp_path
     (folder / "keyed.json").write_text(json.dumps(out))
     app = headless.make_app(tmp_path)
     assert app.loaded_patch.load("keyed") == []
-    assert app.reg["hands.1.layer.key.level"].base == pytest.approx(0.9)
+    assert app.reg["scene.2.key.level"].base == pytest.approx(0.9)
     assert app.reg["hands.1.guide.key.soft"].base == pytest.approx(0.4)
     assert [(b.source, b.target) for b in app.router.table.routes()
-            if ".key." in b.target] == [("lfo:1", "hands.1.layer.key.soft")]
+            if ".key." in b.target] == [("lfo:1", "scene.2.key.soft")]
 
 
 def test_a_value_an_older_file_holds_wins_over_its_shows_look():
