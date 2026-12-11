@@ -41,7 +41,7 @@ from ..pointer import Pointer
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import GRAPH_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
 from .glide import Glide, Hold
-from .read import Watch, describe, snapshot, subscribe
+from .read import Watch, describe, snapshot, subscribe, values
 from .refusal import (
     BAD_COMMAND,
     BAD_VALUE,
@@ -179,6 +179,13 @@ class Surface:
             return Refusal(BAD_COMMAND, "a subscription is a list of param ids")
         return subscribe(self, by, ids)
 
+    def values(self, by: Client, ids: Any) -> dict[str, dict[str, Any]] | Refusal:
+        """What `by`'s fast feed would say of `ids`, a list of param ids, now
+        (`read.values`): its first read of an id, before its feed has sent it."""
+        if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
+            return Refusal(BAD_COMMAND, "a read is a list of param ids")
+        return values(self, by, ids)
+
     def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
         """What changed of `by`'s watched ids since it last took them."""
         feed = getattr(by, "feed", None)
@@ -246,9 +253,10 @@ class Surface:
             if isinstance(got, Refusal):
                 return refused(got.placed(i))
             landings.append(got)
-            if cmd.verb not in NO_ID:
-                stacks.add("graph" if cmd.verb in GRAPH_VERBS else
-                           "meta" if is_meta_id(cmd.id) else "deck")
+            if cmd.verb in GRAPH_VERBS:
+                stacks.add("graph")
+            elif cmd.verb not in NO_ID and _watched(deck, cmd.id):
+                stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
             return self._reply(deck, dry=True,
                                results=[{"id": cmd.id, "verb": cmd.verb} for cmd in batch.commands])
@@ -546,6 +554,13 @@ class Surface:
                 raise RuntimeError(why)
             return {"verb": cmd.verb, "id": cmd.id, "said": e.said, "epoch": self.epoch_of(deck)}
         return land
+
+
+def _watched(deck: Any, pid: str) -> bool:
+    """Does undo keep `pid`'s base (`undo.watched`)? A panel setting, a trigger
+    or an alias takes no step: a batch of them pushes none."""
+    p = deck.reg.get(pid)
+    return p is not None and undo.watched(p)
 
 
 def _nodes_named(name: str) -> list[str]:
