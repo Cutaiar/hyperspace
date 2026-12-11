@@ -4444,7 +4444,8 @@ def save_patch(panel, gid: str, name: str, note: str = "") -> str | None:
     e = group_edit(panel)
     if e is None:
         return None
-    why = _group_said(panel, e, e.save_patch(gid, name, note))
+    with ui_loadable.saved_by(panel):
+        why = _group_said(panel, e, e.save_patch(gid, name, note))
     if why is None:
         st = _state(panel)
         st["patch_form"], st["patch_list"] = None, None
@@ -6801,7 +6802,7 @@ def _place_new(panel, nid: str, at) -> None:
         engine = getattr(owner, "layout", None)
         if engine is None:
             engine = owner.layout = {}
-        if nid in engine or nid in own_layout(panel).own(owner):
+        if nid in engine or nid in own_layout(panel).mine(owner):
             own_layout(panel).put(owner, nid, xy)    # one already placed: moved on this panel
         else:
             engine[nid] = xy                    # a new node: the place every panel starts it at

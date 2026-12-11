@@ -181,6 +181,12 @@ def _strip_beside(chips: tuple[str, ...], dirty_: bool, extra: float = 0.0) -> f
             + (2 * ui.DOT_R + 2 if dirty_ else 0.0) + extra)
 
 
+def saved_by(panel):
+    """``with saved_by(panel):`` a save made inside writes this panel's GRAPH
+    layout (`library.saving`)."""
+    return saving(ui_client.layout_of(panel))
+
+
 def _guard(panel, fn, *args):
     """Run a library call; a bad file or a full disk shows, never raises."""
     try:
@@ -359,7 +365,7 @@ def duplicate(panel) -> str | None:
     if lib is None or SAVE_PARAM not in reg:
         return None
     was = lib.current(LOADABLE)
-    with saving(ui_client.layout_of(panel)):        # this panel's layout is the one written
+    with saved_by(panel):
         reg[SAVE_PARAM].fire()
     now = lib.current(LOADABLE)
     if now is None or now == was:
@@ -376,7 +382,7 @@ def save_named(panel, name: str) -> str | None:
     lib = panel.library
     if lib is None:
         return None
-    with saving(ui_client.layout_of(panel)):        # this panel's layout is the one written
+    with saved_by(panel):
         if not _guard(panel, lib.install.save_named, name):
             return None
     now = lib.current(LOADABLE)
@@ -1083,7 +1089,7 @@ def _beside(right: float, w: float) -> None:
 
 
 def _project_save_as(panel, name: str) -> None:
-    with saving(ui_client.layout_of(panel)):
+    with saved_by(panel):
         _guard(panel, panel.library.install.save, name)
     invalidate(panel, PROJECT)
 

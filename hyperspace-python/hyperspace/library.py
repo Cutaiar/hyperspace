@@ -309,10 +309,17 @@ def written_layout(owner: Any) -> dict[str, list[float]]:
     return {k: list(v) for k, v in (getattr(owner, "layout", None) or {}).items()}
 
 
+# the last layout serial handed out, by any map: a serial is never handed out twice,
+# so one an undo puts back names that load's arrangements alone
+_serials: list[int] = globals().get("_serials", [0])
+
+
 def gave_layout(owner: Any) -> None:
     """A load gave `owner` its map: every panel takes it as it is, its own
-    positions over it let go."""
-    owner.layout_serial = getattr(owner, "layout_serial", 0) + 1
+    positions over the map before put by (an undo of the load puts the
+    serial, and so them, back: `Marks`, `Install.mark`)."""
+    _serials[0] += 1
+    owner.layout_serial = _serials[0]
 
 
 # library roots that were named but not there at launch: no
@@ -833,7 +840,8 @@ class Install:
         show never reaches a mark; then the GRAPH page's positions of the
         meta controller's nodes, live and as on disk; then the playlist a
         launch starts (the bus cuts are the loadable patch's: `Marks`); then
-        the values waiting for an analyzer not listed yet (`waiting`)."""
+        the values waiting for an analyzer not listed yet (`waiting`); then the
+        layout's serial (`gave_layout`)."""
         return (self.name, self.note, self.path, getattr(self, "_stem", None),
                 copy.deepcopy(self.session), copy.deepcopy(self.modules), list(self.bank),
                 self.startup, (list(self._saved[0]), self._saved[1]),
@@ -842,12 +850,15 @@ class Install:
                 copy.deepcopy(getattr(self, "_saved_layout", {})),
                 # the playlist a launch starts
                 getattr(self, "plays", None),
-                copy.deepcopy(self.waiting()))
+                copy.deepcopy(self.waiting()),
+                # which load the GRAPH page's arrangements are of
+                getattr(self, "layout_serial", 0))
 
     # the mark's fixed head, and where its later parts start
     MARK_LAYOUT = 9          # the GRAPH page's layout, and as on disk
     MARK_PLAYS = 11          # the playlist a launch starts
     MARK_WAITING = 12        # the values waiting for an analyzer not listed yet
+    MARK_SERIAL = 13         # the layout's serial (`gave_layout`)
 
     def remark(self, mark: tuple) -> None:
         """Put back what `mark()` returned: the show's own fields — no file is
@@ -855,13 +866,13 @@ class Install:
         (`Marks.put`). The meta values land through undo.py, but for the
         values that were waiting for an analyzer: those listed since land
         here, the rest wait again (`Library.restore`)."""
-        if self.ident_of(mark) != self.ident():
-            gave_layout(self)              # another show's map: every panel takes it
         (self.name, self.note, self.path, self._stem,
          session, modules, bank, self.startup, saved) = mark[:self.MARK_LAYOUT]
         if len(mark) > self.MARK_LAYOUT:   # the show's layout, and as on disk
             self.layout = copy.deepcopy(mark[self.MARK_LAYOUT])
             self._saved_layout = copy.deepcopy(mark[self.MARK_LAYOUT + 1])
+        if len(mark) > self.MARK_SERIAL:   # which load the arrangements are of
+            self.layout_serial = mark[self.MARK_SERIAL]
         if len(mark) > self.MARK_PLAYS:    # the playlist a launch starts
             self.plays = mark[self.MARK_PLAYS]
         if len(mark) > self.MARK_WAITING:  # the values waiting for an analyzer
@@ -1594,7 +1605,8 @@ class Marks(_Landings):
         cuts (`LoadedPatch.bus`), its node mode
         (`LoadedPatch.node_mode`) and whether it was opened from no file
         (`LoadedPatch.unsaved`: undoing New hands back a patch that has one,
-        and Save writes that file as it always did)."""
+        and Save writes that file as it always did), and its layout's serial
+        (`gave_layout`: an undone load hands every panel its arrangement back)."""
         pre = self.lib.loaded_patch
         gs = getattr(pre, "graph", None)
         return (self._show(), self.lands(),
@@ -1607,7 +1619,8 @@ class Marks(_Landings):
                 getattr(pre, "group_high", 0),
                 getattr(pre, "bus", None),
                 getattr(pre, "node_mode", None),
-                bool(getattr(pre, "unsaved", False)))
+                bool(getattr(pre, "unsaved", False)),
+                getattr(pre, "layout_serial", 0))
 
     @staticmethod
     def _bins(pre):
@@ -1645,8 +1658,6 @@ class Marks(_Landings):
         unsaved = mark[10] if len(mark) > 10 else None
         if show[0] == pr.ident():
             pr.layout = copy.deepcopy(show[1])
-        # another patch on the deck again (a load undone): every panel takes its map
-        another = (landed.get(LOADABLE) or (None,))[0] != (self.lands().get(LOADABLE) or (None,))[0]
         self._reland(landed)
         # the loaded patch is duck-typed here: this module never imports
         # `loadable` (that import runs the other way)
@@ -1654,8 +1665,8 @@ class Marks(_Landings):
         if pre is not None:
             pre.note, pre.notes, pre.desk_notes = note[0], list(note[1]), list(note[2])
             pre.layout = copy.deepcopy(layout)   # the GRAPH page's positions
-            if another:
-                gave_layout(pre)
+            if len(mark) > 11:                   # which load the arrangements are of
+                pre.layout_serial = mark[11]
             media = getattr(pre, "media", None)
             if bins is not None and media is not None:
                 media.from_json(bins)            # the bins

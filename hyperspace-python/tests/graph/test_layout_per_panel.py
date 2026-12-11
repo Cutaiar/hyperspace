@@ -141,3 +141,36 @@ def test_a_save_writes_the_saving_panels_layout_and_a_client_with_none_the_files
     # no panel's positions reached the engine or the other panel
     assert pre.layout[NID] == PLACES[NID]
     assert _placed(rig.panel, pre)[NID] == mine and _placed(b, pre)[NID] == [-50, 900]
+
+
+def test_undoing_a_load_brings_back_each_panels_arrangement(rig, monkeypatch):
+    _, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
+    pre, b = rig.lib.loaded_patch, _other(rig)
+    u = _undo(rig)
+    try:
+        drag_to(rig, probe, NID, (300.0, 450.0))
+        ui_graph._put(b, ui_graph._state(rig.panel)["view"].node(NID), (-50, 900))
+        mine = _placed(rig.panel, pre)[NID]
+        _settle(rig, u, 10.0)
+        rig.lib.load("loadable", "Drag")                   # a reload: the file's again
+        _settle(rig, u, 20.0)
+        assert _placed(rig.panel, pre)[NID] == PLACES[NID] == _placed(b, pre)[NID]
+        assert u.undo()
+        _settle(rig, u, 30.0)
+        assert _placed(rig.panel, pre)[NID] == mine and _placed(b, pre)[NID] == [-50, 900]
+        assert u.redo()
+        _settle(rig, u, 40.0)
+        assert _placed(rig.panel, pre)[NID] == PLACES[NID] == _placed(b, pre)[NID]
+    finally:
+        undo.install(None)
+
+
+def test_a_place_the_engine_gives_a_node_again_is_taken_over_the_panels_old_one():
+    owner = NS(layout={"render:acid.2": [0, 0]}, layout_serial=1)
+    mine = ui_client.Layout()
+    mine.put(owner, "render:acid.2", (40, 50))
+    mine.forget(owner, ["render:wobble.1"])
+    assert mine.placed(owner) == {"render:acid.2": [40, 50]}
+    # the node deleted, the id made again by a spawn, which places it
+    owner.layout = {"render:acid.2": [700, 80], "render:wobble.1": [900, 80]}
+    assert mine.placed(owner) == owner.layout

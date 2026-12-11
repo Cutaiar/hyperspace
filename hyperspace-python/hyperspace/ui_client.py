@@ -33,7 +33,8 @@ nothing another panel sees. The engine's maps (a loaded patch's `layout`, the
 show's) are the starting positions, and the place the engine suggests for a
 node any client adds; this panel's own entries sit over them. A load gives
 every panel the file's layout: the engine moves the map's `layout_serial`,
-and the panel's entries over that map are let go.
+and the panel's entries over that map are put by; an undo of the load moves
+the serial back, and they are the panel's again.
 
 Imports the control API (`surface`) and nothing else of the engine."""
 
@@ -50,24 +51,41 @@ from .surface import PANEL, Batch, ClientsDevice, Command, Reply, Surface
 Spot = list[int]
 
 
+# how many of a panel's arrangements it keeps, one per map per load, so an
+# undone load brings back the arrangement it replaced
+KEPT_LAYOUTS = 64
+
+
 class Layout:
     """One panel's own GRAPH layout, over the engine's maps. A map's owner
     (a loaded patch, the show) holds `layout` ({node id: [x, y]}) and
-    `layout_serial`, which a load moves. Per owner this keeps {node id:
-    [x, y]} where this panel put a node, or None where it forgot one (the
-    tidy: laid out by the flow layout, whatever the engine's map says)."""
+    `layout_serial`, which a load moves and an undo of the load moves back.
+    Per owner and serial this keeps, for each node this panel placed, where
+    it put it ([x, y]) or that it forgot it (None: the tidy, laid out by the
+    flow layout) — with the engine's position it was placed over. When the
+    engine gives that node another position (a spawn making the id again),
+    the engine's is taken."""
 
     def __init__(self) -> None:
-        self._own: dict[int, tuple[Any, int, dict[str, Spot | None]]] = {}
+        self._own: dict[tuple[int, int], tuple[Any, dict[str, tuple[Spot | None, Any]]]] = {}
 
-    def own(self, owner: Any) -> dict[str, Spot | None]:
-        """This panel's entries over `owner`'s map, let go when a load moved
-        its `layout_serial` since they were made."""
-        serial = getattr(owner, "layout_serial", 0)
-        got = self._own.get(id(owner))
-        if got is None or got[0] is not owner or got[1] != serial:
-            got = self._own[id(owner)] = (owner, serial, {})
-        return got[2]
+    def _entries(self, owner: Any) -> dict[str, tuple[Spot | None, Any]]:
+        key = (id(owner), getattr(owner, "layout_serial", 0))
+        got = self._own.get(key)
+        if got is None or got[0] is not owner:
+            got = self._own[key] = (owner, {})
+            while len(self._own) > KEPT_LAYOUTS:
+                del self._own[next(iter(self._own))]
+        return got[1]
+
+    def mine(self, owner: Any) -> dict[str, Spot | None]:
+        """This panel's entries over `owner`'s map as it stands: none from
+        another load, none the engine has placed anew since."""
+        base = getattr(owner, "layout", None) or {}
+        got = self._entries(owner)
+        for k in [k for k, (_xy, over) in got.items() if base.get(k) != over]:
+            del got[k]
+        return {k: xy for k, (xy, _over) in got.items()}
 
     def placed(self, owner: Any) -> dict[str, Spot]:
         """`owner`'s map as this panel has it: the engine's positions with
@@ -76,22 +94,26 @@ class Layout:
         if owner is None:
             return {}
         base = getattr(owner, "layout", None) or {}
-        own = self.own(owner)
+        own = self.mine(owner)
         out = {k: list(v) for k, v in base.items() if k not in own}
         out.update({k: list(v) for k, v in own.items() if v is not None})
         return out
 
+    def _set(self, owner: Any, nid: str, xy: Spot | None) -> None:
+        over = (getattr(owner, "layout", None) or {}).get(nid)
+        self._entries(owner)[nid] = (xy, None if over is None else list(over))
+
     def put(self, owner: Any, nid: str, xy: Any) -> None:
         """Node `nid` put at `xy` (layout units) on this panel."""
-        self.own(owner)[nid] = [round(float(xy[0])), round(float(xy[1]))]
+        self._set(owner, nid, [round(float(xy[0])), round(float(xy[1]))])
 
     def forget(self, owner: Any, ids: Any) -> bool:
         """Every position of `ids` forgotten on this panel, the engine's
         among them; True when one was held."""
-        own, base = self.own(owner), getattr(owner, "layout", None) or {}
+        own, base = self.mine(owner), getattr(owner, "layout", None) or {}
         held = [k for k in ids if own.get(k) is not None or (k in base and k not in own)]
         for k in held:
-            own[k] = None
+            self._set(owner, k, None)
         return bool(held)
 
 
