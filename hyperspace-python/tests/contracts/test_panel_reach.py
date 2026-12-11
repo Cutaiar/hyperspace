@@ -61,6 +61,16 @@ def test_a_call_into_the_control_api_is_no_reach_and_an_engine_call_is(reach, tm
     assert counts == {"ui_a": {"reaches": 2, "undo": 1}}
 
 
+def test_a_call_into_a_named_leaf_is_no_reach_and_each_leaf_imports_nothing(reach, tmp_path):
+    pkg = _pkg(tmp_path, {"bandshape.py": "def edges(f, q):\n    return f, q\n", "ui_a.py": (
+        "from .bandshape import edges\n"
+        "def draw(f):\n"
+        "    return edges(f, 1.0)\n")})
+    assert reach.ratchet_counts(reach.scan(pkg)) == {}
+    for leaf in reach.LEAVES:
+        assert reach.leaf_imports(leaf) == [], f"{leaf} imports from the package"
+
+
 def test_a_call_into_a_panel_helper_is_counted_once_inside_the_helper(reach, tmp_path):
     helper = "from . import undo\ndef act(label):\n    undo.push(label)\n"
     calls = "from .ui_h import act\ndef a():\n    act('a')\ndef b():\n    act('b')\n"

@@ -2663,7 +2663,7 @@ def main(argv: list[str] | None = None) -> None:
     # the control API: a client's batches land after every listed device, in the
     # scene-setter slot, on the deck its pointer is on (a new one: the panel's). The
     # panel is one of its clients, on its own pointer
-    api = control_api.Surface(meta=meta)
+    api = control_api.Surface(meta=meta, audio=audio)
     device_reg.clients = control_api.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, device_reg.clients, meta.panel_pointer,

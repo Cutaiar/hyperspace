@@ -147,8 +147,11 @@ def _write_private(path: Path, text: str) -> None:
 
 
 def _finite(x: Any) -> Any:
-    """`x` with every float JSON cannot hold (NaN, ±inf) as None, and
-    anything else it cannot hold as its words."""
+    """`x` with every float JSON cannot hold (NaN, ±inf) as None, an array
+    (a stream's spectrum) as its list, and anything else it cannot hold as
+    its words."""
+    if hasattr(x, "tolist"):
+        return _finite(x.tolist())
     if isinstance(x, float):
         return x if math.isfinite(x) else None
     if isinstance(x, dict):

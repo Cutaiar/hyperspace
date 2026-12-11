@@ -17,7 +17,7 @@ there that holds the layout. A band preset is the library's (`patches/band/`) an
 lands on whichever analyzer opens it (`control.Control.load_preset`).
 
 The spectrogram is `ui_spectrogram`'s; its history is kept only while this pane
-draws it (`release`, from `ui_pane.left`). Pure draw over the panel: which band's strip is open, per analyzer, is the
+draws it (a feed watches it: `surface.streams`). Pure draw over the panel: which band's strip is open, per analyzer, is the
 panel's `Control`'s (`Control.sel`), so a desk's band buttons and this pane agree.
 """
 
@@ -113,12 +113,6 @@ def remove_band(panel, lst, i: int) -> bool:
     return True
 
 
-def release(panel) -> None:
-    """A frame's draw begins: an analyzer whose pane did not draw its spectrogram in the
-    last frame stops keeping its history (`ui_spectrogram.release`)."""
-    ui_spectrogram.release(panel, listed(panel))
-
-
 def listed(panel) -> list:
     """Every analyzer device's analysis this environment lists, in listed order."""
     find = getattr(getattr(panel, "audio", None), "listed", None)
@@ -181,7 +175,7 @@ def body(panel, device) -> None:
     imgui.separator()
     n = lst.chain.n
     k = selected(panel, lst.id, n)
-    ui_spectrogram.draw(panel, lst, k, lambda i: _sel(panel).__setitem__(lst.id, i))
+    ui_spectrogram.draw(panel, lst.id, k, lambda i: _sel(panel).__setitem__(lst.id, i))
     names = lst.chain.band_names
     imgui.set_next_item_width(-ui.button_w("+") - ui.button_w("−") - 16)
     changed, pick = imgui.combo("##band", k, names)

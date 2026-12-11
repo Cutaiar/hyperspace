@@ -129,7 +129,9 @@ class PanelClient:
 
     def entry(self, pid: str) -> dict[str, Any] | None:
         """What the mirror holds of `pid` (its norm, value, effective norm,
-        owner and learn marks, readout), read at once the first time."""
+        owner and learn marks, readout), read at once the first time. A
+        stream's id (`surface.streams`: a lane, an analyzer's spectrum) reads
+        what its feed says of it."""
         self.asked.add(pid)
         got = self.mirror.get(pid)
         if got is None or (pid not in self.watching and pid not in self.pending):
@@ -498,13 +500,17 @@ def _buttons_down() -> bool:
 
 
 class _PanelDeck:
-    """The deck a panel's own client lands on: its registry and the Learn the
-    panel holds; no table, so no performer."""
+    """The deck a panel's own client lands on: its registry, the Learn the
+    panel holds and its router's lanes; no table, so no performer."""
 
-    table = router = None
+    table = None
 
     def __init__(self, panel: Any, reg: Any):
         self.panel, self.reg = panel, reg
+
+    @property
+    def router(self) -> Any:
+        return getattr(self.panel, "router", None)
 
     @property
     def learn(self) -> Any:

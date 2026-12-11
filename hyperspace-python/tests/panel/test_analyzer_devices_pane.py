@@ -14,8 +14,8 @@ from support.ui_shell import build_rig
 
 from hyperspace import devices as D
 from hyperspace import ui, ui_analyzers, ui_client, ui_routing, ui_spectrogram, undo
-from hyperspace.analyzer import F_HI, F_LO, Q_HI, Q_LO, edges
 from hyperspace.audio import AudioEngine, Bus
+from hyperspace.bandshape import F_HI, F_LO, Q_HI, Q_LO, edges
 
 
 @pytest.fixture()
@@ -32,6 +32,8 @@ def rig(tmp_path):
 
 
 def _draw(r) -> None:
+    """One frame of the pane, its lanes' names published first, as the app's frame does."""
+    r.eng.publish(r.panel.router.sources)
     imgui.new_frame()
     ui_client.frame(r.panel)
     imgui.set_next_window_size(imgui.ImVec2(320, 800))
@@ -231,12 +233,18 @@ def test_a_click_on_a_pane_knob_leaves_its_value(rig, monkeypatch):
 # ------------------------------------------------------------- the spectrogram
 
 def _pump(r, frames: int = 6) -> None:
-    """Frames of the engine over a tone and the pane, `ui_pane.left` at the start of each."""
+    """Frames of the engine over a tone and the pane."""
     for _ in range(frames):
         r.bus.push(np.ones((800, 4)) * 0.2)
         r.eng.step(1 / 60)
-        ui_analyzers.release(r.panel)
         _draw(r)
+
+
+def _undrawn(r) -> None:
+    """A frame of the engine over a tone and of the panel's client, the pane not drawn."""
+    r.bus.push(np.ones((800, 4)) * 0.2)
+    r.eng.step(1 / 60)
+    ui_client.frame(r.panel)
 
 
 def _written(lst) -> int:
@@ -252,9 +260,7 @@ def test_the_history_is_kept_only_while_the_pane_draws_the_spectrogram(rig):
     assert lst.chain.show_history and _written(lst) > 0
     kept = _written(lst)
     for _ in range(4):                                   # the pane is not drawn
-        rig.bus.push(np.ones((800, 4)) * 0.2)
-        rig.eng.step(1 / 60)
-        ui_analyzers.release(rig.panel)
+        _undrawn(rig)
     assert not lst.chain.show_history
     assert _written(lst) <= kept + 2, "a frame or two of lag at most, then no more columns"
     rest = _written(lst)
@@ -279,22 +285,21 @@ def test_the_pane_draws_its_spectrogram_without_an_engine(tmp_path):
         ui_analyzers.body(r.panel, SimpleNamespace(role="x", status="gone"))
         imgui.end()
         imgui.end_frame()
-        ui_analyzers.release(r.panel)
 
 
 def test_the_pane_draws_the_spectrogram_of_every_analyzer_in_turn(rig):
     other = D.make({"role": "scar-2", "kind": "analyzer", "source": "scarlett", "taps": [[2, 1.0]]},
                    D.Context(audio=rig.eng))
     other.open()
-    for dev in (rig.dev, other, rig.dev):
+    for dev in (rig.dev, other, rig.dev, rig.dev, rig.dev):
         rig.eng.step(1 / 60)
-        ui_analyzers.release(rig.panel)
+        rig.eng.publish(rig.panel.router.sources)
         imgui.new_frame()
+        ui_client.frame(rig.panel)
         imgui.begin("pane")
         ui_analyzers.body(rig.panel, dev)
         imgui.end()
         imgui.end_frame()
-    ui_analyzers.release(rig.panel)
     assert rig.dev.io.chain.show_history and not other.io.chain.show_history
 
 
@@ -305,12 +310,12 @@ class _Plot:
         self.size = None
         real = ui_spectrogram._handles
 
-        def spy(panel, lst, sel):
+        def spy(panel, bands, sel):
             self.pos, self.size = implot.get_plot_pos(), implot.get_plot_size()
             y1 = implot.plot_to_pixels(implot.Point(-1.0, math.log2(100.0))).y
             y2 = implot.plot_to_pixels(implot.Point(-1.0, math.log2(1600.0))).y
             self.y1, self.slope = y1, (y2 - y1) / 4.0
-            return real(panel, lst, sel)
+            return real(panel, bands, sel)
         monkeypatch.setattr(ui_spectrogram, "_handles", spy)
 
     def y(self, f: float) -> float:

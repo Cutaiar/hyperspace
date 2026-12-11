@@ -9,8 +9,9 @@ writes.
 The panel is `PANEL`: the `ui*.py` modules and `hands/panel.py`.
 `graphview.py` is the engine's edit layer, so a call into it is an engine
 site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
-`fonts`) and the control API (`API`: `surface`) are neither side. Every
-other module of the package is the engine.
+`fonts`), the control API (`API`: `surface`) and the pure leaves both sides
+read (`LEAVES`: no state, nothing imported from the package) are neither
+side. Every other module of the package is the engine.
 
 A **site** is one maximal expression the panel evaluates against the engine:
 an attribute chain, a subscript or a call whose root is
@@ -69,10 +70,13 @@ SCHEMA = "hyperspace.panel-reach/2"
 LIBS = ("dkit", "imgui_gl", "fonts")
 # the control API: what the panel is meant to call, so a call into it is no reach
 API = ("surface",)
+# pure leaves the engine and the panel both read, one spelling of a rule: each
+# holds no state and imports nothing from the package (`leaf_imports`)
+LEAVES = ("bandshape",)
 BASELINE = Path(__file__).resolve().parent / "panel_reach_baseline.json"
 RATCHET = ("reaches", "undo")
 # how `ratchet_counts` measures: a change to the scan that moves the counts bumps it
-RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/1"
+RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/2"
 
 
 def panel_files(pkg: Path = PKG) -> list[Path]:
@@ -89,8 +93,18 @@ def is_panel(mod: str) -> bool:
 
 
 def is_lib(mod: str) -> bool:
-    """The panel's own libraries and the control API: neither side."""
-    return mod.split(".")[0] in LIBS + API
+    """The panel's own libraries, the control API and the pure leaves: neither side."""
+    return mod.split(".")[0] in LIBS + API + LEAVES
+
+
+def leaf_imports(mod: str, pkg: Path = PKG) -> list[str]:
+    """What leaf `mod` imports from the package (a leaf: none)."""
+    tree = ast.parse((pkg / f"{mod}.py").read_text())
+    got = [f"{'.' * n.level}{n.module or ''}" for n in ast.walk(tree)
+           if isinstance(n, ast.ImportFrom) and (n.level or (n.module or "").startswith("hyperspace"))]
+    got += [a.name for n in ast.walk(tree) if isinstance(n, ast.Import)
+            for a in n.names if a.name.startswith("hyperspace")]
+    return got
 
 
 # What a handle the app sets on the panel holds, by the engine area it stands for.

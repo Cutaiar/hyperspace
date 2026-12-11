@@ -1,4 +1,4 @@
-{"schema": "hyperspace.panel-reach-ratchet/1", "modules": {
+{"schema": "hyperspace.panel-reach-ratchet/2", "modules": {
  "hands.panel": {"reaches": 64, "undo": 0},
  "ui": {"reaches": 419, "undo": 0},
  "ui_analyzers": {"reaches": 26, "undo": 2},
@@ -30,7 +30,6 @@
  "ui_routing": {"reaches": 432, "undo": 6},
  "ui_seq": {"reaches": 66, "undo": 2},
  "ui_shape": {"reaches": 17, "undo": 0},
- "ui_spectrogram": {"reaches": 12, "undo": 0},
  "ui_strip": {"reaches": 13, "undo": 0},
  "ui_surface": {"reaches": 429, "undo": 0},
  "ui_tempo": {"reaches": 51, "undo": 0}
