@@ -22,7 +22,7 @@ from support.outputs import (
     views,
     wviews,
 )
-from wiredframe import Thru
+from wiredframe import Shows, Thru
 
 from hyperspace import outputs as O
 from hyperspace.outputs import Switches, fit, preview_size
@@ -156,7 +156,8 @@ def test_overlay_adds_the_hands_coverage_before_or_after(ctx):
     dark = alone_thru[..., :3].max(axis=2) == 0                # the ground stays see-through
     assert dark.sum() > 0.5 * dark.size and alone_thru[..., 3][dark].max() <= 2
     assert not np.array_equal(alone_thru, alone)
-    faded = run(ctx, rig(ctx, bg=0.0, dim=0.5), views(ctx, S(picture=False), bg=0.0))[0]
+    dimmed = rig(ctx, bg=0.0, dim=0.5)
+    faded = run(ctx, dimmed, wviews(ctx, dimmed, Shows(picture=False), bg=0.0))[0]
     assert abs(faded[..., 3][mask].mean() - 127.5) <= 1
 
 
@@ -178,18 +179,20 @@ def test_each_of_the_eight_states_shows_its_picture(ctx):
     holds the hands undistorted; 2 and 6 differ from 1 and 5 where the
     hands are (the effects bend them); 5 is the hands alone on the
     ground; 6 is the hands alone through the chain, with no scene; 7 is
-    black. Three pictures through the effects (the run, and
-    the copies of the two through outputs that show a hand), three chain
-    runs."""
+    black. Five ends: the picture with the hands over, the picture alone,
+    the hands alone, and the two through windows that show a hand; the four
+    of them an effect is on the way of count a chain run each."""
 
     fx = ("warp.1", "kaleido.1")
     r = rig(ctx, effects=fx)
     p = run(ctx, r, wviews(ctx, r, *EIGHT))
-    assert len(r.stats["ends"]) == r.stats["chain_runs"] == 3
+    assert (len(r.stats["ends"]), r.stats["chain_runs"]) == (5, 4)
     s1, s2, s3, s4, s5, s6, s7, s8 = p
     assert np.array_equal(s3, s4) and np.array_equal(s7, s8)
     assert len({a.tobytes() for a in p}) == 6
-    assert np.array_equal(s1, today(ctx, rig(ctx, effects=fx)))          # the default
+    # the default (the run's picture is made once for the window that takes it
+    # alone too, so a step of rounding off Apple's GL: `same_bytes`)
+    assert same_bytes(ctx, s1, today(ctx, rig(ctx, effects=fx)))
     solid, cover = hand_mask(ctx, _src(), solid=True), hand_mask(ctx, _src())
     assert np.array_equal(s1[solid], s5[solid])                         # unbent, over the scene
     assert s5[~cover][..., :3].max() == 0                               # the hands alone
@@ -323,8 +326,9 @@ def test_an_output_of_another_aspect_is_letterboxed_and_the_hands_stay_registere
         shifted = np.abs(np.roll(inner, (dy, dx), axis=(0, 1)) - half)[..., :3].mean()
         assert shifted > 3 * err + 1, (dx, dy, shifted, err)
     # the hands alone, letterboxed: they land where the frame's hands land
-    hands, small_hands = run(ctx, rig(ctx), views(ctx, S(picture=False), S(picture=False),
-                                                 sizes={1: (240, 240)}))
+    alone = rig(ctx)
+    hands, small_hands = run(ctx, alone, wviews(ctx, alone, Shows(picture=False),
+                                                Shows(picture=False), sizes={1: (240, 240)}))
     lit_big = hands[..., :3].max(axis=2).reshape(h, 2, w, 2).max(axis=(1, 3)) > 40
     lit_small = small_hands[y:y + h, x:x + w][..., :3].max(axis=2) > 40
     assert lit_small.sum() > 200

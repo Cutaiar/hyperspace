@@ -383,8 +383,7 @@ def _raiser():
 @pytest.mark.parametrize("where", ["target", "pipeline"])
 def test_a_raising_view_falls_back_to_its_ground_and_the_rest_are_drawn(ctx, monkeypatch, where):
     """A view whose target raises, or whose effect chain raises, records the
-    error; the outputs it fed show their ground (and the hands over it,
-    dimmed); the views after it are drawn, the first target is bound with its
+    error; the outputs it fed show their ground; the views after it are drawn, the first target is bound with its
     rect, the dim runs; `Renderer.draw` raises the chain's error, as a frame
     always did, after the dim."""
     S_ = O.Switches
@@ -401,15 +400,16 @@ def test_a_raising_view_falls_back_to_its_ground_and_the_rest_are_drawn(ctx, mon
 
     from hyperspace.fx import FxChain
 
-    want_hands = run(ctx, rig(ctx, dim=0.5), views(ctx, S_(picture=False)))[0]
+    want_ground = run(ctx, rig(ctx, dim=0.5), views(ctx, S_(picture=False)))[0]
     r = rig(ctx, dim=0.5)
     with monkeypatch.context() as m:
         # the frame's effects run one pass each (`FxChain.run_one`)
         m.setattr(FxChain, "run_one",
                   lambda self, *a: (_ for _ in ()).throw(RuntimeError("chain")))
-        broken, hands_only = run(ctx, r, (vs := views(ctx, S_(), S_(picture=False))))
-        assert vs[0].error == "shown(warp.1.slot.1): RuntimeError: chain" and vs[1].error == ""
-        assert np.array_equal(broken, want_hands) and np.array_equal(hands_only, want_hands)
+        broken, muted = run(ctx, r, (vs := views(ctx, S_(), S_(picture=False))))
+        assert vs[0].error == f"shown({frame_runs.GUIDE_OVER}): RuntimeError: chain"
+        assert vs[1].error == ""
+        assert np.array_equal(broken, want_ground) and np.array_equal(muted, want_ground)
         win = fbo(ctx)
         win.use()
         ctx.viewport = (0, 0, W, H)

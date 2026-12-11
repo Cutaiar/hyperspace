@@ -118,7 +118,7 @@ def with_echoes(r, sec: dict, *, hands_too: bool = False) -> None:
     add = f"composite.{k}"
     # the run's head: the scene's picture into the first effect, or All outputs
     head = next(w for w in wires if w["from"] == "scene"
-                and not w["to"].startswith("composite"))
+                and not (hands_too and w["to"] == "composite.1.under"))
     wires.remove(head)
     wires += [{"from": held, "to": "delay.1.image"}, {"from": "delay.1", "to": "trail.1.slot.1.stack"},
               {"from": "scene", "to": f"{add}.under"}, {"from": "trail.1.slot.1", "to": f"{add}.over"},
