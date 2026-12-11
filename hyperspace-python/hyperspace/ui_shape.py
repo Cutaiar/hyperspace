@@ -79,30 +79,39 @@ def value(panel, pid: str) -> float:
     return float(got) if got is not None else 0.0
 
 
-def form(panel, name: str) -> int:
-    """Shape node `name`'s form, an index into the shape catalog."""
-    return int(value(panel, f"{name}.{FORM}"))
+def form(panel, name: str) -> int | None:
+    """Shape node `name`'s form, an index into the shape catalog (None:
+    the deck has no such node)."""
+    v = panel._view_of(f"{name}.{FORM}")
+    got = v.eff if v is not None else None
+    return int(got) if got is not None else None
+
+
+# `shape`'s word for "not read yet": the functions below read it themselves
+_ASK: Any = object()
 
 
 def shape(panel, name: str) -> dict[str, Any] | None:
     """What the catalog says of shape node `name`'s form now
     (`PanelClient.shape`); None where it names no shape."""
-    c = ui_client.of(panel)
-    return c.shape(form(panel, name)) if c is not None else None
+    c, i = ui_client.of(panel), form(panel, name)
+    return c.shape(i) if c is not None and i is not None else None
 
 
-def is_fractal(panel, name: str) -> bool:
-    """Is shape node `name` a fractal now: the fractal section shows only then."""
-    sh = shape(panel, name)
+def is_fractal(panel, name: str, sh: Any = _ASK) -> bool:
+    """Is shape node `name` a fractal now: the fractal section shows only
+    then. `sh` its `shape`, where the caller has read it this frame."""
+    sh = shape(panel, name) if sh is _ASK else sh
     return sh is not None and bool(sh["fractal"])
 
 
-def shown(panel, name: str) -> tuple[str, ...]:
+def shown(panel, name: str, sh: Any = _ASK) -> tuple[str, ...]:
     """The sections drawn now, in order: the fractal's only for a fractal."""
-    return tuple(t for t, _, _ in SECTIONS if t != "fractal" or is_fractal(panel, name))
+    frac = is_fractal(panel, name, sh)
+    return tuple(t for t, _, _ in SECTIONS if t != "fractal" or frac)
 
 
-def fractal_lines(panel, name: str, dive) -> list[str]:
+def fractal_lines(panel, name: str, dive, sh: Any = _ASK) -> list[str]:
     """What the fractal section says above its controls: the shape, how
     many levels in and the scale, and whether a grab holds the shape or the
     space. `dive` the shape's dive (`fractal.Dive`), None for none."""
@@ -111,16 +120,16 @@ def fractal_lines(panel, name: str, dive) -> list[str]:
     where = ("inside: a grab holds the space" if inside
              else "outside: a grab holds the shape")
     scale = value(panel, f"{name}.scale")
-    sh = shape(panel, name)
+    sh = shape(panel, name) if sh is _ASK else sh
     return [sh["name"] if sh is not None else "",
             f"{depth} level{'s' if depth != 1 else ''} in · scale {scale:.2f}",
             where]
 
 
-def held_w(panel, name: str) -> str:
+def held_w(panel, name: str, sh: Any = _ASK) -> str:
     """Why the W planes do nothing now ("" while they act): a 3D shape has
     no w, and the 3D switch holds it."""
-    sh = shape(panel, name)
+    sh = shape(panel, name) if sh is _ASK else sh
     if sh is not None and sh["dims"] == 3:
         return "a 3D shape has no w"
     return "the 3D switch holds w" if value(panel, f"{name}.three_d") else ""
@@ -173,10 +182,10 @@ def fractal_spec(name: str) -> list:
 
 # ---------------------------------------------------------------- drawing
 
-def hero(panel, name: str) -> None:
+def hero(panel, name: str, sh: Any = _ASK) -> None:
     """The shape section's head: the big cell count, the shape's names,
     its dimension, vertices and edges, and its symmetry beside it."""
-    sh = shape(panel, name)
+    sh = shape(panel, name) if sh is _ASK else sh
     if sh is None:
         return
     imgui.push_font(ui._FONTS["micro"], ui.FONT_BIG)
@@ -197,25 +206,28 @@ def hero(panel, name: str) -> None:
 def draw(panel, name: str, pids, dive=None) -> None:
     """Shape node `name`'s sections (`SECTIONS`), then any of `pids` — the
     node's param ids — that no section names, under `OTHER`. `dive` the
-    shape's dive, for the fractal section's words."""
+    shape's dive, for the fractal section's words. The shape is read once,
+    before the first section: a pick on its menu shows from the next frame."""
     kit = ui_kit.ready()
+    sh = shape(panel, name)
+    drawn = shown(panel, name, sh)
     for title, group, _keys in SECTIONS:
-        if title not in shown(panel, name):
+        if title not in drawn:
             continue
         imgui.spacing()
         panel._section(title, group)
         if title == "shape":
-            hero(panel, name)
+            hero(panel, name, sh)
             panel._shape_combo(f"{name}.{FORM}")
             continue
         if title == "fractal":
-            for i, s in enumerate(fractal_lines(panel, name, dive)):
+            for i, s in enumerate(fractal_lines(panel, name, dive, sh)):
                 (imgui.text if i == 0 else imgui.text_disabled)(s)
         if kit:
             k = ui_kit.begin(panel)
             with ui_kit.mod("uictx").chrome(k):
                 ui_fields.form(panel, k, spec(panel, name, title),
-                               lambda key, r, k=k: _cell(panel, name, k, key, r))
+                               lambda key, r, k=k: _cell(panel, name, k, key, r, sh))
         else:
             for pid in cells(name, spec(panel, name, title)):
                 _stock(panel, pid)
@@ -250,9 +262,9 @@ def cells(name: str, form_spec) -> list[str]:
     return out
 
 
-def _cell(panel, name: str, k, key: str, rect) -> None:
+def _cell(panel, name: str, k, key: str, rect, sh: Any = _ASK) -> None:
     if key == PLANES_CELL:
-        held = held_w(panel, name)
+        held = held_w(panel, name, sh)
         planes = ids(name, PLANE_KEYS)
         inert = {pid for pid, plane in zip(planes, PLANES) if held and plane.endswith("W")}
         ui_fields.toggles(panel, k, list(planes), list(PLANES), rect, inert=inert)
