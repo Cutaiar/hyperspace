@@ -249,7 +249,6 @@ import json
 import math
 import os
 import random
-import re
 import tempfile
 import time
 from contextlib import contextmanager, suppress
@@ -4035,9 +4034,6 @@ def _group_side(panel, st: dict, view: graphview.View, g) -> None:
     _group_chips(panel, g)
 
 
-HANDS_NODE_ID = re.compile(r"hands\.[1-9][0-9]*")     # a hands node's id, by the id rule
-
-
 def _group_controls(panel, st: dict, g) -> None:
     """A folded group's members' controls on its side pane, so what it holds
     is played without opening it: a hands node's own block (on, opacity,
@@ -4047,7 +4043,7 @@ def _group_controls(panel, st: dict, g) -> None:
     for m in g.members:
         name = m.id.partition(":")[2] if m.id.startswith("render:") else ""
         rows = side_groups(panel, m)
-        if rows and HANDS_NODE_ID.fullmatch(name):
+        if rows and ui_hands.HANDS_NODE.fullmatch(name):
             ui._micro(m.label)
             ui_hands.ghost_node(panel, name)
         elif rows:

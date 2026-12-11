@@ -1524,7 +1524,7 @@ class HandsIO:
         the grab switches (1 a closed fist, 0 open or away) and the room
         lanes (the whole circle, 0.5 level, NaN while away or without a
         skeleton)."""
-        lay = self._layout()
+        lay = self.layout
         out = [math.nan] * lay.n
         out[:lay.n_axes] = [st.y if st.follow.live else math.nan for st in self.state]
         for s in SIDES:
@@ -1534,9 +1534,9 @@ class HandsIO:
             if self.present[s]:
                 for k, v in zip(DANCE, self.dance[s].values()):
                     out[lay.dance[(s, k)]] = v
-            out[lay.grab[s]] = 1.0 if self._grabs()[s].on else 0.0
+            out[lay.grab[s]] = 1.0 if self.grab[s].on else 0.0
             for k in ROOM:
-                out[lay.room[(s, k)]] = self._rooms()[s].value(k)
+                out[lay.room[(s, k)]] = self.room[s].value(k)
         return out
 
     def rests(self) -> list[float]:
@@ -1544,7 +1544,7 @@ class HandsIO:
         push row centred on it pushes nothing from an absent hand whatever
         the setup says `rest` is; presence, pinches, the dance sources and
         the grabs 0 (an open, still hand); the room lanes level."""
-        lay = self._layout()
+        lay = self.layout
         out = [0.0] * lay.n
         out[:lay.n_axes] = [float(a.rest_value) for a in self.axes]
         for i in lay.room.values():
@@ -1565,13 +1565,10 @@ class HandsIO:
     def _dances(self, dt: float, t: float, fresh: bool) -> None:
         """Step each hand's dance sources and the pair's from this frame's
         features (`frame`, present hands only) and skeletons."""
-        if getattr(self, "dance", None) is None:      # a HandsIO from before a hot reload
-            self.dance = {s: Dance() for s in SIDES}
-            self.pair = {k: Smooth() for k in PAIR}
         for s in SIDES:
             self.dance[s].step(dt, t, fresh, self.frame[s], self.skeleton.get(s))
             # the grab: from this hand's raw curls; a hand that left drops it
-            gate = self._grabs()[s]
+            gate = self.grab[s]
             if self.frame[s] is None:
                 gate.reset()
             else:
@@ -1580,21 +1577,6 @@ class HandsIO:
         both = left is not None and right is not None
         for k, fn in (("gap", gap), ("twist", twist)):
             self.pair[k].step(dt, fn(left, right) if both else None, PAIR_S, PAIR_S)
-
-    def _grabs(self) -> dict[str, Gate]:
-        """The grab switches, made for a HandsIO from before a hot reload."""
-        if getattr(self, "grab", None) is None:
-            self.grab = {s: Gate() for s in SIDES}
-        return self.grab
-
-    def _rooms(self) -> dict[str, Palm]:
-        """The room lanes' state, made for a HandsIO from before a hot reload."""
-        if getattr(self, "room", None) is None:
-            self.room = {s: Palm() for s in SIDES}
-            self._room_doc = load_room(getattr(self, "cal_path", None))
-            self.level = self._level_from(self._room_doc)
-            self._room_m, self._level_seen, self._level_until = None, None, 0.0
-        return self.room
 
     @property
     def on_tape(self) -> bool:
@@ -1626,7 +1608,7 @@ class HandsIO:
     def _step_rooms(self, t: float, fresh: bool) -> None:
         """Each hand's palm in the room, from this frame's skeleton; a hand
         away, or with no skeleton to read, forgets."""
-        rooms, g = self._rooms(), self.settings
+        rooms, g = self.room, self.settings
         for s in SIDES:
             sk = self.skeleton.get(s)
             n, d = (sk.get("normal"), sk.get("direction")) if sk else (None, None)
@@ -1652,21 +1634,12 @@ class HandsIO:
         if n and d:
             self._level_seen.append((n, d))
 
-    def _layout(self) -> Layout:
-        """The layout, rebuilt when it is one from before a hot reload
-        (no address map, no dance, pair, grab or room lanes)."""
-        if (getattr(self.layout, "pair_index", None) is None
-                or getattr(self.layout, "grab", None) is None
-                or getattr(self.layout, "room", None) is None):
-            self.layout = Layout(self.axes)
-        return self.layout
-
     def _publish(self, router) -> None:
         """The layout to the router: the address map, names and switches
         once per router (they only change with the setup, which builds a
         new adapter), the rests only when a rest value moved. `feed` is
         every frame."""
-        lay = self._layout()
+        lay = self.layout
         names = getattr(router, "names", None)      # None: a router that knows no names
         if router.labels.get("hand") is not lay.names or (
                 names is not None and names.get("hand") is not lay.index):
@@ -1716,25 +1689,21 @@ class HandsIO:
             # the bounds — past a face by BOX_EDGE before a hand that is in
             # goes out, so one on a face does not flicker. No box bounds
             # nothing, and a sweep ignores it, or it could never be swept
-            # wider. (getattr: a HandsIO from before a hot reload has none.)
+            # wider.
             # The edge's state is the palm's own (`_in_box`), kept through a
             # frame the confidence floor drops, so a dip in confidence cannot
             # put a hand in the edge band out for good; it is forgotten when
             # the tracker has no hand at all.
             tracked = h is not None and h[1] >= self.min_conf
-            box = getattr(self, "box", None)
-            if getattr(self, "_in_box", None) is None:
-                self._in_box = {sd: False for sd in SIDES}
+            box = self.box
             if h is None:
                 self._in_box[side] = False
             elif box is not None:
                 self._in_box[side] = inside(box, h[0],
                                             BOX_EDGE if self._in_box[side] else 0.0)
             here = tracked and (box is None or self._cal is not None or self._in_box[side])
-            if getattr(self, "outside", None) is None:
-                self.outside = {sd: None for sd in SIDES}
             self.outside[side] = h[0] if tracked and not here else None
-            palm = getattr(self, "_palm", None)
+            palm = self._palm
             if tracked and fresh and self._cal is not None and palm is not None:
                 at = tuple(float(h[0].get(c, math.nan)) for c in BOX_AXES)
                 if all(math.isfinite(v) for v in at):     # a partial frame is no sample
@@ -1781,7 +1750,7 @@ class HandsIO:
                 msgs += encode(a.out, a.channel - 1, a.number, q)
         self._finish_calibration(now)
         self._finish_level(now)
-        if getattr(self, "out", None) is not None:
+        if self.out is not None:
             self._deliver(msgs, self._send)
         else:
             # the carrier's (the host's hands-daw sink): this frame's only —
@@ -1952,7 +1921,6 @@ class HandsIO:
         self._cal = {a.name: [] for a in self.axes}
         self._palm = []
         self._cal_until = self.clock() + seconds
-        self._rooms()
         self._level_seen = None         # moving palms are no levelling
         self.cal_note = "sweep every axis end to end"
 
@@ -1976,7 +1944,7 @@ class HandsIO:
                 done += 1
         missed = len(self.axes) - done
         self.cal_note = f"calibrated {done} axes" + (f", {missed} not reached" if missed else "")
-        palm, self._palm = getattr(self, "_palm", None), None
+        palm, self._palm = self._palm, None
         self.cal_note += " · " + self._sweep_box(palm or [])
         self.save_ranges()
 
@@ -2017,7 +1985,6 @@ class HandsIO:
     @property
     def levelling(self) -> float:
         """Seconds left in a levelling, 0 when none is running."""
-        self._rooms()
         if self._level_seen is None:
             return 0.0
         wait = 0.0 if len(self._level_seen) >= CAL_MIN_SAMPLES else LEVEL_WAIT_S
@@ -2028,7 +1995,6 @@ class HandsIO:
         become the room's, so a tilted mount reads level and its fingers
         point the way "forward" means. Not during a sweep, whose
         palms are moving, and not from a tape, which is not this environment."""
-        self._rooms()
         if self.calibrating > 0:
             return
         if self.on_tape:
@@ -2041,7 +2007,6 @@ class HandsIO:
     def clear_level(self) -> None:
         """Back to the tracking mode's own frame. Not from a tape: the file
         is the meta controller's."""
-        self._rooms()
         if self.on_tape:
             return
         self.level, self._level_seen, self._room_doc, self._room_m = None, None, None, None
@@ -2093,14 +2058,13 @@ class HandsIO:
         refused (`refusal`): then `cal_note` says why, and the file stays."""
         if self.cal_path is None:
             return
-        if getattr(self, "cal_refused", ""):
+        if self.cal_refused:
             self.cal_note = f"not saved: {self.cal_refused}"
             return
         try:
             save_calibration(self.cal_path,
                              {a.name: (st.lo, st.hi) for a, st in zip(self.axes, self.state)},
-                             getattr(self, "box", None), getattr(self, "units", None),
-                             getattr(self, "_room_doc", None))
+                             self.box, self.units, self._room_doc)
         except OSError as e:
             self.cal_note = f"save: {e}"[:120]
 

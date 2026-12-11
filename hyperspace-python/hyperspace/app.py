@@ -1328,7 +1328,7 @@ def _hand_settings(reg: Registry, cfg: dict):
         settings = hands.HandSettings.from_config(cfg.get("hands"))
         hands.register(reg, settings)
         return settings
-    except Exception as e:  # noqa: BLE001 — a bad [hands] must not stop the show
+    except Exception as e:  # noqa: BLE001 — a bad hands setup must not stop the show
         print(f"hands: {e}", file=sys.stderr)
         return None
 
@@ -1338,7 +1338,7 @@ def _open_devices(cfg: dict, ctx: devices.Context, home: Path | None,
     """The device registry (devices.py) over the config's
     `[[devices]]` list — the default list when there is none — every device opened
     behind its own entry. One that would not open (no `leap` package, a
-    `[hands] tape` that is missing) is said on stderr and in
+    hands device's `tape` that is missing) is said on stderr and in
     `cfg["notes"]`, which the SYSTEM page lists and the HANDS page shows
     in place of "tracker off", and is tried again on
     the Ports schedule. With a `store` (`devicelist.DeviceList`, `main`'s) the

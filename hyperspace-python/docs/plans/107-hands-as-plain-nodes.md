@@ -275,3 +275,46 @@ what a saved file means, is put to the owner with a concrete recommendation
 before it is built. Known candidates: a style whose see-through parts read
 wrong when blended in a scene (step 3); the levelling reaching the drawn
 hands (step 5).
+
+## 8. Build record
+
+Built on `claude/hands-as-plain-nodes`, one commit (or a few) per step of
+§3, each green on the fast tier, `ruff check .`,
+`tools/prose_audit.py check`, `tools/panel_reach.py check` and the type
+ratchet before the next. Baseline before step 1: fast tier 5845 passed,
+3 skipped (191 s, four workers, software GL).
+
+### Step 1 — tidy up
+
+- Deleted `ghost.CapsuleHands` and `ghost.eye_of` (no reference left in
+  code, tests or tools).
+- `Ghost.draw` and `Ghost.layer` stay for this step: the tests' hand mask
+  (`tests/support/ghost.py`) and `tools/hands_tape.py` draw through them,
+  and step 3 removes the layer they draw. `HandsIO.out` stays: it is the
+  instrument's documented injection point (`hands/__init__.py`), and the
+  tools that drive the hands without a host (`tools/control_shots.py`)
+  and the instrument's own tests use it; moving them is not small.
+- The hot-reload rebuilds in `hands/core.py` (`_grabs`, `_rooms`,
+  `_layout`, the dance's, the box's, `save_ranges`' and
+  `_finish_calibration`'s `getattr`s) and `hands/device.py` are gone:
+  `hotreload.py`'s contract is that a changed `__init__` does not re-run
+  on a live object and its new attributes wait for a restart, so a
+  rebuild in a method only served objects made before those attributes
+  existed. `HandsIO.on_tape` keeps its duck test: a reload re-classes
+  the tape, so `isinstance` would fail on the live one.
+- Stale words fixed: `hands.<n>.on`'s tip, the `Ghost` docstring,
+  `outputs.PRESENT_FS`' `u_k`, `Effect.ghost`, `hands/panel.py`'s header
+  (no library strip, what is and is not a param, Material),
+  `hands/__init__.py` on `out`, the `[hands]` table in `device.py`,
+  `tape.py` and `app.py` (`core.py` held none); ARCHITECTURE's
+  `ghost.shared_camera` (now `through_eye`) and its `skin_prims` and
+  `eye_of`.
+- DECISIONS: the duplicate `ghost.2.*` row and "the hands show on the
+  main projection by default" removed; `hands.<n>.on`'s row says where
+  the hands show is the wiring; the three-places row no longer allows
+  the `[hands]` table.
+- One pattern for a hands node id: `hands.panel.HANDS_NODE`, which
+  `ui_graph` reads (a pattern in `view` would count as a new reach of the
+  engine in `tools/panel_reach.py`).
+- The kind-recognisers are left as they are for step 3, which removes
+  them; no test showed a disagreement worth a fix first.

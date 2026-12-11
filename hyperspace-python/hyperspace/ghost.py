@@ -225,8 +225,9 @@ def register(reg, name: str, state: GhostState) -> None:
         declare_mirror(reg).follow(state)
         return
     reg.toggle(f"{pre}.on", f"{lb} on", *writes.cell(state, "on", bool), group=GROUP,
-               tip="Draw both tracked hands over the render, after every effect — "
-                   "so a newcomer sees their hands are in there. Needs the tracker on.")
+               tip="Draw both tracked hands where this node is wired — in a scene, or "
+                   "over a picture — so a newcomer sees their hands are in there. "
+                   "Needs the tracker on.")
     reg.continuous(f"{pre}.alpha", f"{lb} opacity", *writes.cell(state, "alpha", float), lo=0.0, hi=1.0,
                    fmt=lambda v: f"{v * 100:.0f}%", group=GROUP,
                    tip="How solid the ghost hands are over the picture.")
@@ -1269,20 +1270,6 @@ PARTS = (hands_parts, joints_parts, palms_parts, cage_parts, marionette_parts,
          mesh_parts, leap_parts, lowpoly_parts, bones_parts)
 
 
-def eye_of(view_proj: np.ndarray) -> np.ndarray:
-    """Where `view_proj` sees from, as (x, y, z, 1) — or, for a parallel
-    view, the direction it looks in as (x, y, z, 0): the point its x, y
-    and w rows all send to zero."""
-    m = np.asarray(view_proj, dtype=np.float64)[[0, 1, 3], :]
-    c = np.linalg.svd(m)[2][-1]
-    if abs(c[3]) > 1e-9:
-        return np.array([*(c[:3] / c[3]), 1.0])
-    d = c[:3] / max(np.linalg.norm(c[:3]), 1e-12)
-    # looking along +d: a point ahead of the eye has a larger clip depth
-    far = np.asarray(view_proj, dtype=np.float64) @ np.array([*d, 0.0])
-    return np.array([*(d if far[2] > 0 else -d), 0.0])
-
-
 SKINMESH_VS = """
 #version 330
 in vec3 in_pos;
@@ -1488,12 +1475,6 @@ class Geometry:
             res.release()
 
 
-class CapsuleHands(Geometry):
-    """The first geometry's name, kept: a `Geometry` that draws HANDS."""
-
-    parts = staticmethod(hands_parts)
-
-
 # ------------------------------------------------------------------ the pass
 
 @dataclass
@@ -1505,8 +1486,8 @@ class _Side:
 class Ghost:
     """The ghost hands: `settle` steps them once a frame (the graph's
     `Hands` node); `layer` renders them into their own texture (`tex`, and
-    its depth), `composite` lays it over a target — after the FX chain,
-    onto each output that shows the hands; `draw_solid`
+    its depth), `composite` lays it over a target — what the hands
+    layer node does (graph.py `HandsLayer`); `draw_solid`
     draws them into the scene. `draw` is `layer` and
     `composite` together, onto one target.
 

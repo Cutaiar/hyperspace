@@ -2,8 +2,8 @@
 
 Top to bottom:
 
-  hands  ◀ setup ▶ …       the library strip for the `hands` group: a
-                           setup is every per-axis and global setting
+  hands                    the section's header; no library strip (the
+                           group is in `library.NO_PRESETS`)
   status                   tracker, each hand (● in the box, ◌ tracked
                            but outside it, ○ not seen), DAW port, the
                            last MIDI sent
@@ -17,9 +17,10 @@ Top to bottom:
                            tracked but outside it is a hollow, dim ring —
                            it reads absent. Beside it a height gauge: a
                            tick per hand, a bracket for the box's y
-  ghost hands              the switch; while on, Opacity and "more ▸"
-                           (Mirror, Tethers, the ghost's notes), then
-                           Style and Guide (see _ghost)
+  ghost hands              each hands node's switch; while on, Opacity
+                           and "more ▸" (Mirror, Tethers, the ghost's
+                           notes), then Style, Material and Guide (see
+                           ghost_node)
   the axes               one row each: the output y as a white bar,
                            where the hand is (the shaped target) as a
                            hairline, the rest value as a dim tick, the
@@ -43,8 +44,10 @@ Top to bottom:
                            and the interaction box; "reset ranges" puts
                            the ranges back and opens the box
 
-Every control is a registry param (hands.register), so the widgets are
-the panel's own and right-click → Learn works on them too.
+The settings are registry params (hands.register) drawn with the panel's
+own widgets, so right-click → Learn works on them too; the status, the
+box, the pinches and the dance lines are read-outs, and calibrate, reset
+and level are buttons.
 """
 
 from __future__ import annotations
@@ -251,13 +254,14 @@ def grip(panel, *, strip: bool = True) -> None:
 GHOST_MORE = "more ▸"          # the chip that opens the ghost's popup
 GHOST_MORE_WARN = "! more ▸"   # …while the popup holds a note to read
 GHOST_POPUP = "##{node}.more"
-_HANDS_ON = re.compile(r"(hands\.[1-9][0-9]*)\.on")
+HANDS_NODE = re.compile(r"hands\.[1-9][0-9]*")     # a hands node's id, by the id rule
 
 
 def hands_nodes(reg) -> list[str]:
     """The hands nodes the loaded patch's graph holds, by their params
     (`hands.1`, `hands.2` …), in instance order."""
-    got = [m.group(1) for p in reg if (m := _HANDS_ON.fullmatch(p.id))]
+    got = [p.id[:-3] for p in reg
+           if p.id.endswith(".on") and HANDS_NODE.fullmatch(p.id[:-3])]
     return sorted(got, key=lambda n: int(n.rpartition(".")[2]))
 
 
@@ -676,7 +680,7 @@ def _dance(io, h: float) -> None:
     Each a small bar like an axis's output, hollow while it reads nothing
     (the hand away, no skeleton). Hover a bar for its address and value:
     what a ROUTING row names."""
-    lay = io._layout()
+    lay = io.layout
     lanes, pair = io.lanes(), io.pair_lanes()
     imgui.begin_group()
     for s in SIDES:

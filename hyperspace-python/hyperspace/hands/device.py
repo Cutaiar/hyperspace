@@ -49,7 +49,7 @@ class HandsDevice(Base):
 
     def open(self) -> None:
         if self.ctx.hand_settings is None:
-            raise RuntimeError("no hands setup ([hands] would not read)")
+            raise RuntimeError("no hands setup (the hands device's entry would not read)")
         from . import HandsIO
         e = self.entry
         cal = e.get("calibration")
@@ -85,7 +85,7 @@ class HandsDevice(Base):
             return ()
         lay, axes, rests = io.layout, io.axes, io.rests()
         gates = dict(lay.gates)
-        room = set((getattr(lay, "room", None) or {}).values())   # hot reload: a layout from before
+        room = set(lay.room.values())
         out = []
         for i, (addr, label) in enumerate(zip(lay.addresses, lay.names, strict=True)):
             if i < lay.n_axes:

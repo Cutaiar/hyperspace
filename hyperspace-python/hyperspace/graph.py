@@ -6063,9 +6063,9 @@ class Effect(Node):
         return src.depth(frame) if src is not None else None
 
     def ghost(self, frame: Frame):
-        """The `Ghost` whose layer this effect folds (its source's, through
-        any effects between): an output laying it hands a presenter that
-        Ghost's opacity — and its own layer's, for `hands.2`; None for a
+        """The `Ghost` of the hands picture this effect bends (its
+        source's, through any effects between): where a composite laying
+        this effect's picture says a failure (`Ghost.error`); None for a
         source that is no hands node's."""
         src = self.inputs["image"]
         while isinstance(src, Effect):
