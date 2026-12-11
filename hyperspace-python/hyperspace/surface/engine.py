@@ -54,6 +54,8 @@ from .refusal import (
 # what landing one checked command does: writes, and says what it landed on
 Landing = Callable[[], dict[str, Any]]
 
+PRESS_LAST = "a press lands last in its batch (it may load a patch); send what follows it in a batch of its own"
+
 NOT_KIND = {
     Kind.CONTINUOUS: "a norm or a value",
     Kind.ENUM: "a norm or a choice",
@@ -131,6 +133,10 @@ class Surface:
         landings: list[Landing] = []
         stacks: set[str] = set()
         for i, cmd in enumerate(batch.commands):
+            if cmd.verb == "press" and i < len(batch.commands) - 1:
+                # a press may load a patch, and what follows was checked against the old
+                # graph: it would land after the load or not at all, never whole
+                return self._refused(Refusal(BAD_COMMAND, PRESS_LAST, i), deck)
             got = self._check(c, deck, cmd)
             if isinstance(got, Refusal):
                 return self._refused(got.placed(i), deck)
@@ -145,16 +151,7 @@ class Surface:
         if "meta" in stacks:
             undo.push_meta(label, own=True)
         results = []
-        epoch, reg = self.epoch_of(deck), deck.reg
         for i, landing in enumerate(landings):
-            if self.epoch_of(deck) != epoch or deck.reg is not reg:
-                # an earlier command loaded a patch: each command after it is checked
-                # again, against the graph that is there now
-                got = self._check(c, deck, batch.commands[i])
-                if isinstance(got, Refusal):
-                    words = f"{got.words}; an earlier command loaded a patch, and what landed before it stays"
-                    return self._reply(deck, ok=False, refusal=Refusal(got.code, words, i), results=results)
-                landing = got
             try:
                 results.append(landing())
             except Exception as e:  # noqa: BLE001 — a write that raises is said, never the frame's end
