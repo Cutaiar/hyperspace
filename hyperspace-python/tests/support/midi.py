@@ -7,17 +7,16 @@ import mido
 import pytest
 
 from hyperspace import apc40, hands, lfo, tempo
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.deck import Mix, register_xfade
 from hyperspace.library import Library
 from hyperspace.loadable import LoadedPatch
 from hyperspace.midi import MidiIO
 from hyperspace.overlay import Output
-from hyperspace.params import build_registry
-from hyperspace.routing import Router
-from hyperspace.view import ViewState
+from hyperspace.params import build_registry, declare_nodes
+from hyperspace.routing import TAB_KEYS, Router
+from hyperspace.view import PATTERN, ViewState
+from support.analyzer import engine
 
 
 class FakeIn:
@@ -48,19 +47,20 @@ def note(n, vel=127, channel=0):
 
 @pytest.fixture()
 def rig(tmp_path):
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    audio = SimpleNamespace(chain=chain)
+    audio, _ = engine()
+    control = Control(audio)
     view = ViewState()
     lib = Library(tmp_path)
     project = lib.install
     reg = build_registry(view, control, audio, project)
+    declare_nodes(reg, "pattern", [PATTERN])      # the faces pattern node: the map's rows reach it
+    declare_nodes(reg, "instances", ["instances.1"])   # and the shape's copies'
+    control.library = lib
     lib.attach(reg)
     reg.toggle("ui.panel", "Panel", lambda: True, lambda v: None)
     reg.toggle("ui.cheatsheet", "Sheet", lambda: True, lambda v: None)
-    reg.trigger("audio.restart", "Restart", lambda: None)
-    reg.trigger("audio.stop", "Stop", lambda: None)
-    reg.toggle("audio.play", "Play", lambda: False, lambda v: None)
+    for word in (*range(TAB_KEYS), "prev", "next"):
+        reg.trigger(f"ui.tab.{word}", f"Tab {word}", lambda: None)
     Output(None, None).register(reg)
     register_xfade(reg, Mix())
     clock = tempo.Clock(now=lambda: 0.0)       # the transport corner: tap, nudge, trigger
@@ -70,8 +70,9 @@ def rig(tmp_path):
     inp, out = FakeIn(), FakeOut()
     m = MidiIO(reg, path=tmp_path / "midi_map.json", inp=inp, out=out)
     LoadedPatch(lib, reg, Router(reg, m.table))     # the bank the clip row and QUANT load
-    return SimpleNamespace(reg=reg, view=view, control=control, audio=audio,
-                           loaded_patch=project, midi=m, inp=inp, out=out, clock=clock)
+    return SimpleNamespace(reg=reg, view=view, control=control, audio=audio, lib=lib,
+                           home=tmp_path, loaded_patch=project, midi=m, inp=inp, out=out,
+                           clock=clock)
 
 
 def push(r, *msgs):
@@ -95,7 +96,7 @@ TICK = 1 / 64               # a frame, exact in binary: so are the sums below
 GLIDE = 0.125               # desk.slew for these tests: eight frames
 
 
-K_MIX = 0x33                # track knob 4 on the patch layer: view.pattern_mix, 100 detents
+K_MIX = 0x33                # track knob 4 on the patch layer: pattern.1.mix, 100 detents
 
 
 def slew_rig(rig, seconds=GLIDE):

@@ -70,10 +70,11 @@ PATCH_MODULES = _mods(
     "segment", "dream", "dreamhook", "media", "previews", "crops")
 # what is set for a performance or an install
 META_MODULES = _mods(
-    "deck", "playlist", "players", "pointer", "app", "devices", "devicelist", "sharedfile", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement",
-    "hotreload", "watchdog", "midiports", "midi", "apc40", "generic", "idle_lights", "gamepad", "pads", "hands", "bridge",
-    "osc", "kinect", "skeleton", "bodytrack", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "bands",
-    "tempo", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip")
+    "deck", "playlist", "players", "pointer", "app", "devices", "devicelist", "interface_map", "sharedfile", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement",
+    "hotreload", "watchdog", "midiports", "midi", "apc40", "generic", "desk_heard", "idle_lights", "gamepad", "pads", "hands", "bridge",
+    "osc", "kinect", "skeleton", "bodytrack", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "bands",
+    "tempo", "linkfollow", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
+    "interfaces", "bandrig")
 # one module holding both layers' classes, which an import cannot tell apart. `META_NAMES`
 # below stands guard over what a patch module takes from them. DEBT: both-layers-modules
 BOTH_LAYERS = _mods("params", "routing", "routing_sources", "library", "undo", "learn",
@@ -94,6 +95,15 @@ SURFACE = {
     ("dream", "config"): ({"DEFAULTS"}, "the dream's model paths; lazily, on its worker"),
     ("media.live", "devices"): ({"*"}, "a live source is a device kind (`Port`)"),
     ("loadable", "graphview"): ({"*"}, "LISTED, should not cross: a new look's chain, the panel's model"),
+    ("view", "world"): ({"Pose", "qmul", "rot3", "qexp", "qlog", "W_PLANES", "pair_matrix",
+                         "pair_power", "pair_turn", "plane_turn", "three_part"},
+                        ("a shape's placement is a world pose and its spin a quaternion pair: "
+                         "the value, its quaternions and the pair's turns")),
+    ("shapeframe", "world"): ({"aligned"},
+                              "a shape is drawn at its world pose: the world's offset on it"),
+    ("graph", "world"): ({"aligned"},
+                         "a point cloud is drawn at its world pose: the world's offset on it"),
+    ("ghost", "world"): ({"Pose", "quat_of"}, "the hands' calibration is their world pose"),
     ("render", "poi"): ({"*"}, "LISTED, should not cross: the guide's state, an experiment's"),
     ("render", "poi_guide"): ({"PoiGuide"}, "LISTED, should not cross: drawn over the outputs"),
 }

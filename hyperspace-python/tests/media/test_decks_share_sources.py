@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from support.audio import fake_sd  # noqa: F401 — the fixture
-from support.media_channels import FakeOpener, Here
+from support.media_channels import EIGHT, FakeOpener, Here
 from support.media_mixer import DT, Factory, VideoOpener
 from support.undo import boot
 
@@ -24,7 +24,7 @@ BLOCKS_A_FRAME = max(1, round(AUDIO_RATE * DT / M.BLOCK))  # the sound card keep
 
 def state(*files, **kw):
     op = FakeOpener(**kw)
-    return Channels(Here(*files), opener=op), op
+    return Channels(Here(*files), opener=op, letters=EIGHT), op
 
 
 def test_a_gl_poll_source_hands_its_gpu_frame_to_the_channel():
@@ -58,7 +58,7 @@ class Counting:
 def test_a_source_is_read_once_a_frame_however_many_ask(gl):
     sources = MediaSources(Here())
     src = Counting(gl)
-    one, two = Channels(sources=sources), Channels(sources=sources)
+    one, two = Channels(sources=sources, letters=EIGHT), Channels(sources=sources, letters=EIGHT)
     one.channels["a"].source = two.channels["a"].source = src
 
     first, second = one.frame("a"), two.frame("a")      # before any begin_frame: fresh reads
@@ -74,8 +74,8 @@ def test_a_source_is_read_once_a_frame_however_many_ask(gl):
 
 
 def test_two_decks_share_the_sources_and_mixer_but_not_their_channels():
-    a = Channels(resolver=NoResolver())
-    b = Channels(sources=a.sources)
+    a = Channels(resolver=NoResolver(), letters=EIGHT)
+    b = Channels(sources=a.sources, letters=EIGHT)
     assert isinstance(a.sources, MediaSources) and b.sources is a.sources
     assert b.resolver is a.resolver and b.live_mixer() is a.live_mixer()
     assert b.closer is a.closer and b.opener is a.opener
@@ -88,15 +88,14 @@ def test_two_decks_share_the_sources_and_mixer_but_not_their_channels():
 def road(tmp_path, fake_sd):  # noqa: F811
     """Two `Deck`s as `app.main` makes them, each with its own channels over the one
     media sources, listening to the mix. Each has one video with its own soundtrack."""
+    from support.analyzer import engine as analyzer_engine
     from support.audio_mix import Sine
-
-    from hyperspace.audio import AudioEngine
 
     r = boot(tmp_path / "home")
     sources = MediaSources(Here(ON_AIR_VIDEO, OFF_AIR_VIDEO), opener=VideoOpener())
     streams = Factory()
     sources.mixer = M.Mixer(make=streams)
-    first, second = Channels(sources=sources), Channels(sources=sources)
+    first, second = Channels(sources=sources, letters=EIGHT), Channels(sources=sources, letters=EIGHT)
     one = Deck.beside(r.deck, media=first, lfos=lfo.LFOs(seed=1))
     two = Deck.beside(r.deck, media=second, lfos=lfo.LFOs(seed=1))
     meta = MetaController(one, two, mix=r.mix)
@@ -107,13 +106,13 @@ def road(tmp_path, fake_sd):  # noqa: F811
     io.poll(DT, 0.0)                                         # the sources open
     first.channels["a"].source.audio = Sine(0.5)
     second.channels["a"].source.audio = Sine(0.5)
-    engine = AudioEngine()
+    engine, _ = analyzer_engine()
     assert engine.start_mix(first.live_mixer())
     t = NS(now=1.0)
 
     def step(n: int = 30) -> None:
         """`n` frames in the app's order: the channels, the blocks the sound card
-        pulls, the analyzer, each `Deck`'s routes."""
+        pulls, the analyzer, its lanes published to each `Deck`'s routes."""
         for _ in range(n):
             t.now += DT
             io.poll(DT, t.now)
@@ -122,7 +121,8 @@ def road(tmp_path, fake_sd):  # noqa: F811
                     s.pull()
             engine.step(DT)
             for deck in (one, two):
-                deck.router.modulate(engine.chain, DT, t.now)
+                engine.publish(deck.router.sources)
+                deck.router.modulate(DT, t.now)
                 deck.reg.apply()
 
     yield NS(one=one, two=two, meta=meta, first=first, second=second, engine=engine,

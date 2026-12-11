@@ -113,7 +113,7 @@ def _row(panel, run: Running, k: int, tag: str, connected: list[str]) -> None:
     if run.surfaces is not None:
         ui_surface.chip(run, tag, k)
         if ui_surface.opened_on(run, tag):
-            ui_surface.body(run, tag, k)
+            ui_surface.body(panel, run, tag, k)
     wrong = open_on[1].error if open_on is not None and open_on[1] is not None else ""
     if wrong:
         imgui.text_colored(ui.WARN, ui.fit_text(wrong, imgui.get_content_region_avail().x))

@@ -13,43 +13,66 @@ import pytest
 
 from hyperspace import grip as R
 from hyperspace import world as W
+from world._2 import placed
 
 
-def test_the_default_world_is_the_shape_and_two_puppeted_hands_with_no_bodies():
+def test_the_default_world_is_two_puppeted_palms_with_no_bodies():
     w = W.World.default()
-    assert list(w.objects) == ["shape", "hand.left", "hand.right"]
-    assert [w[o].kind for o in w.objects] == ["shape", "hand", "hand"]
+    assert list(w.objects) == ["hand.left", "hand.right"]
+    assert [w[o].kind for o in w.objects] == ["hand", "hand"]
     assert {o: p.side for o, p in w.puppets.items()} == {"hand.left": "left",
                                                          "hand.right": "right"}
     assert w.bodies == w.joints == w.clip == {}
     assert all(o.offset.is_identity() for o in w.objects.values())
 
 
-def test_a_registry_refuses_an_unknown_object_a_duplicate_id_or_a_bad_kind():
+def test_sync_places_every_node_by_its_id_and_its_kind_off_the_id():
     w = W.World.default()
+    at = W.Pose((1.0, 2.0, 0.0), scale=0.5)
+    w.sync({"shape.1": at, "cloud.2": W.Pose(), "camera.1": W.Pose(), "hands.1": W.Pose()})
+    assert [w[o].kind for o in ("shape.1", "cloud.2", "camera.1", "hands.1")] == [
+        "shape", "cloud", "camera", "hands"]
+    assert w["shape.1"].home is at and w["shape.1"].offset.is_identity()
+    w.body("cloud.2")
+    w.sync({"shape.1": at})                       # cloud.2 left the deck: out of every registry
+    assert "cloud.2" not in w and "cloud.2" not in w.bodies
+    assert "hand.left" in w and "hand.right" in w    # the palms are the tracker's: they stay
+
+
+def test_the_world_places_a_node_at_its_pose_and_its_offset_on_it():
+    w = W.World.default()
+    home = W.Pose((0.5, 0.0, 0.0), W.qexp([0.0, 0.4, 0.0]), W.qexp([0.0, 0.4, 0.0]), 2.0)
+    w.sync({"shape.1": home})
+    assert w.placed("shape.1", home) is home          # no offset: the pose itself
+    w["shape.1"].offset = W.Pose((0.0, 0.1, 0.0))
+    got = w.placed("shape.1", home)
+    assert np.allclose(got.position, home.apply(np.array([0.0, 0.1, 0.0, 0.0])))
+    assert w.placed("cloud.9", home) is home          # not in the world: the pose itself
+
+
+def test_a_registry_refuses_an_unknown_object_or_a_duplicate_id():
+    w = placed()
     with pytest.raises(KeyError):
         w.body("poi")
     with pytest.raises(KeyError):
         w.puppet("poi", W.Palm("left"))
     with pytest.raises(ValueError):
-        w.add("shape", "shape")
-    with pytest.raises(ValueError):
-        w.add("poi", "string")
+        w.add("shape.1", "shape")
 
 
 def test_removing_an_object_clears_every_registry_and_a_bodyless_object_stays_still():
-    w = W.World.default()
-    w.body("shape", W.Body(velocity=np.array([1.0, 0, 0, 0])))
+    w = placed()
+    w.body("shape.1", W.Body(velocity=np.array([1.0, 0, 0, 0])))
     w.joint("hand.left", W.Joint("hand.right", "shape"))   # no body, never moves
     w.clip["hand.left"] = object()
     w.step(0.1)
-    assert w["shape"].offset.position[0] > 0.09     # the body moved its offset
+    assert w["shape.1"].offset.position[0] > 0.09     # the body moved its offset
     assert w["hand.left"].offset.is_identity()      # no body: never moved
     # out of bodies: still drawn, and still
-    w.bodies.pop("shape")
-    was = w["shape"].offset.position.copy()
+    w.bodies.pop("shape.1")
+    was = w["shape.1"].offset.position.copy()
     w.step(0.1)
-    assert "shape" in w and np.array_equal(w["shape"].offset.position, was)
+    assert "shape.1" in w and np.array_equal(w["shape.1"].offset.position, was)
     # out of the world: out of every registry
     w.remove("hand.left")
     assert "hand.left" not in w
@@ -63,7 +86,8 @@ from hyperspace.hotreload import HotReloader
 from hyperspace.params import MetaRegistry
 
 w = W.World.default()
-w.body("shape", W.Body(velocity=np.array([1.0, 0, 0, 0])))
+w.sync({"shape.1": W.Pose()})
+w.body("shape.1", W.Body(velocity=np.array([1.0, 0, 0, 0])))
 w.frame(1 / 60, {"left": ((0.1, 0.2, 0.3), np.eye(3))})
 w.frame(1 / 60, {"left": ((0.1, 0.2, 0.3), np.eye(3))})
 meta = MetaRegistry()
@@ -77,7 +101,7 @@ assert N.World is not old, "the reload should make a new class"
 assert type(w) is N.World
 assert all(type(o) is N.WorldObject and type(o.home) is N.Pose and type(o.offset) is N.Pose
            for o in w.objects.values())
-assert type(w.bodies["shape"]) is N.Body and type(w.puppets["hand.left"]) is N.Palm
+assert type(w.bodies["shape.1"]) is N.Body and type(w.puppets["hand.left"]) is N.Palm
 assert type(w.puppets["hand.left"].last) is N.Pose
 N.World.reset = lambda self: setattr(self, "reset_by", "new")
 meta["world.reset"].fire()

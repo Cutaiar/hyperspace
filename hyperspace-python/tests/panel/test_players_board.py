@@ -11,7 +11,7 @@ from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
 from hyperspace import deck as deck_mod
-from hyperspace import devicelist, devices, routing, ui_graph, ui_players, undo
+from hyperspace import devicelist, devices, ui_graph, ui_players, undo
 from hyperspace.deck import MetaController
 from hyperspace.midiports import PortNames
 from hyperspace.pads import models
@@ -192,17 +192,17 @@ def _drop(d, grip, to):
     d.run(d.move(to(), frames=6), d.wait(1), d.press(False), d.wait(1))
 
 
-def _spying_window(monkeypatch):
+def _spying_tick(monkeypatch):
     """What the board took of Esc and what GRAPH was told, each frame Esc was pressed."""
     seen = []
-    real = ui_players.window
+    real = ui_players.tick
 
     def spying(panel):
         pressed = imgui.is_key_pressed(imgui.Key.escape, False)
         real(panel)
         if pressed:
             seen.append((ui_players.took_escape(), ui_graph.escaped()))
-    monkeypatch.setattr(ui_players, "window", spying)
+    monkeypatch.setattr(ui_players, "tick", spying)
     return seen
 
 
@@ -216,25 +216,18 @@ SAID_DUTY = {
 
 
 @pytest.mark.parametrize("number", [1, 2, 3], ids=["small-holder", "holder-two", "empty-seat"])
-@pytest.mark.parametrize("big", ["", "big."], ids=["small-board", "large-board"])
 @pytest.mark.parametrize("how", ["drag", "click"])
 def test_a_token_dragged_or_clicked_across_changes_duty_as_one_said_step(rig, tmp_path, monkeypatch,
-                                                                         how, big, number):
+                                                                         how, number):
     r, d, meta = rig, rig.d, rig.meta
     st = ui_players._state(r.panel)
-    if big:
-        _click(d, "players.open")
-        assert st["large"], "the footer chip opens it large"
-        d.run(d.wait(2))
-        small, large = d.rect("players.p1"), d.rect("players.big.p1")
-        assert large[2] - large[0] > (small[2] - small[0]) * 1.5, "large is large"
     pushed = []
     real = deck_mod.undos.push_meta
     monkeypatch.setattr(deck_mod.undos, "push_meta",
                         lambda words, *a, **k: (pushed.append(words), real(words, *a, **k))[1])
 
     def move(lane):
-        head, to = _head(d, f"players.{big}p{number}"), _corner(d, f"players.{big}lane.{lane}")
+        head, to = _head(d, f"players.p{number}"), _corner(d, f"players.lane.{lane}")
         if how == "drag":
             _drag(d, head, to)
             return
@@ -370,29 +363,12 @@ def _hidden(r):
     d.run(d.move(aim, frames=4), d.wait(1))
     st = ui_players._state(r.panel)
     assert st["drag"] is not None
-    r.reg["ui.page"].set(PAGE_KEYS.index("view"))
+    r.reg["ui.page"].set(PAGE_KEYS.index("seq"))
     d.run(d.press(False), d.wait(3))
     r.reg["ui.page"].set(PAGE_KEYS.index("players"))
     d.run(d.wait(3))
     assert st["drag"] is None
     return ""
-
-
-def _large_closed(r):
-    d = r.d
-    st = ui_players._state(r.panel)
-    st["large"] = True
-    d.run(d.wait(2))
-    d.run(d.move(_head(d, "players.big.p2")), d.wait(1), d.press(True), d.wait(1))
-    d.run(d.move(_corner(d, "players.big.lane.off_air"), frames=4), d.wait(1))
-    assert st["drag"] is not None and st["drag"][0] == ".big"
-    st["large"] = False
-    d.run(d.wait(3))
-    assert st["drag"] is None
-    d.run(d.press(False), d.wait(2))
-    st["large"] = True
-    d.run(d.wait(3))
-    return "big."
 
 
 def _esc(r):
@@ -409,12 +385,12 @@ def _esc(r):
     return ""
 
 
-@pytest.mark.parametrize("case", [_hidden, _large_closed, _esc], ids=lambda f: f.__name__)
+@pytest.mark.parametrize("case", [_hidden, _esc], ids=lambda f: f.__name__)
 def test_a_drag_dies_with_its_board_or_esc(rig, tmp_path, case):
     r, d, meta = rig, rig.d, rig.meta
-    big = case(r)
+    case(r)
     assert meta.players.get(2).duty == Duty.ON_AIR and not (tmp_path / FILE).exists()
-    _drag(d, _head(d, f"players.{big}p2"), _corner(d, f"players.{big}lane.off_air"))
+    _drag(d, _head(d, "players.p2"), _corner(d, "players.lane.off_air"))
     assert meta.players.get(2).duty == Duty.OFF_AIR, "the next press drags as ever"
 
 
@@ -720,80 +696,24 @@ def test_the_chip_turns_a_controller_on_or_off_on_this_mac_alone(tray):
 
 # ---------------------------------------------------------------- keys
 
-def _key_opens_and_esc_closes(r):
-    d = r.d
-    st = ui_players._state(r.panel)
-    d.run(d.key(imgui.Key.o))
-    assert st["large"]
-    d.run(d.key(imgui.Key.o))
-    assert not st["large"]
-    d.run(d.key(imgui.Key.o))
-    assert st["large"]
-    d.run(d.key(imgui.Key.escape), d.wait(1))
-    assert not st["large"]
-    d.run(d.key(imgui.Key.o, d.ctrl))
-    assert not st["large"], "a modified O is not O"
+# ---------------------------------------------------------------- keys
+
+def test_bare_o_is_no_players_key(rig):
+    d = rig.d
+    st = ui_players._state(rig.panel)
+    _click(d, _head(d, "players.p2"))
+    d.run(d.key(imgui.Key.o), d.wait(2))
+    assert st["sel"] == (ui_players.SEL_PLAYER, 2), "O takes no pick and clears none"
+    assert "players.p2" in d.rects
 
 
-def _a_row_on_the_key(r):
-    d = r.d
-    st = ui_players._state(r.panel)
-    table = r.panel.router.table
-    table.set_routes([*table.routes(),
-                      routing.Binding(f"key:{ui_players.KEY}", "view.bright", "push", 1.0)])
-    d.run(d.key(imgui.Key.o))
-    assert not st["large"]
-
-
-def _the_panel_folded(r):
-    d = r.d
-    r.panel.open = False
-    d.run(d.wait(1), d.key(imgui.Key.o), d.wait(2))
-    assert "players.big.p1" in d.rects
-
-
-def _no_meta_controller(r):
-    d = r.d
-    d.run(d.wait(4), d.key(imgui.Key.o))
-    assert "players.open" not in d.rects and "players.lane.on_air" not in d.rects
-
-
-@pytest.mark.parametrize("fixture,case", [
-    ("rig", _key_opens_and_esc_closes), ("rig", _a_row_on_the_key), ("rig", _the_panel_folded),
-    ("bare", _no_meta_controller)], ids=lambda v: v if isinstance(v, str) else v.__name__)
-def test_the_o_key_opens_the_board_only_bare(request, fixture, case):
-    case(request.getfixturevalue(fixture))
-
-
-def _esc_in_a_text_field(r, monkeypatch):
-    d = r.d
-    st = ui_players._state(r.panel)
-    r.reg["ui.page"].set(PAGE_KEYS.index("view"))
-    d.run(d.wait(3))
-    st["large"] = True
-    d.run(d.wait(2))
-    io = imgui.get_io()
-    d.run(d.move("view.instances"), d.wait(1))
-    io.add_key_event(d.ctrl, True)
-    d.run(d.press(True), d.press(False))
-    io.add_key_event(d.ctrl, False)
-    d.run(d.wait(2))
-    assert io.want_text_input, "the field is open"
-    d.run(d.key(imgui.Key.escape), d.wait(1))
-    assert st["large"], "only the field closed"
-    d.run(d.key(imgui.Key.escape), d.wait(1))
-    assert not st["large"], "the next one is the board's"
-
-
-def _esc_closes_the_board_not_graph(r, monkeypatch):
-    d = r.d
-    st = ui_players._state(r.panel)
-    st["large"] = True
-    d.run(d.wait(2))
-    seen = _spying_window(monkeypatch)
-    d.run(d.key(imgui.Key.escape), d.wait(1))
-    assert not st["large"] and seen == [(True, False)]
-    assert ui_players.took_escape() is False, "only for the frame it was taken"
+def test_a_drag_picked_before_a_hot_reload_is_dropped(rig):
+    d = rig.d
+    st = ui_players._state(rig.panel)
+    st["drag"] = (".big", ui_players.SEL_CTL, "leap")      # the old tuple, with its board suffix
+    st["drag_seen"] = imgui.get_frame_count()
+    d.run(d.wait(1))
+    assert st["drag"] is None
 
 
 def _esc_lets_go_of_the_pick(r, monkeypatch):
@@ -813,7 +733,7 @@ def _esc_with_no_board_is_graphs(r, monkeypatch):
     d.run(d.park(), d.wait(3))
     assert "players" not in ui_graph._state(r.panel)["pane_drawn"]
     assert st["sel"] is None, "it went with its board"
-    seen = _spying_window(monkeypatch)
+    seen = _spying_tick(monkeypatch)
     d.run(d.key(imgui.Key.escape), d.wait(1))
     assert seen == [(False, True)], "the board took nothing: GRAPH has it"
 
@@ -822,21 +742,20 @@ def _a_stale_stamp(r, monkeypatch):
     d = r.d
     r.panel.meta = None
     seen = []
-    real = ui_players.window
+    real = ui_players.tick
 
     def spying(panel):
         ui_players._esc_frame = imgui.get_frame_count()      # the coincidence
         real(panel)
         seen.append(ui_players.took_escape())
-    monkeypatch.setattr(ui_players, "window", spying)
+    monkeypatch.setattr(ui_players, "tick", spying)
     d.run(d.wait(1))
     assert seen and not any(seen)
 
 
-@pytest.mark.parametrize("case", [_esc_in_a_text_field, _esc_closes_the_board_not_graph,
-                                  _esc_lets_go_of_the_pick, _esc_with_no_board_is_graphs,
+@pytest.mark.parametrize("case", [_esc_lets_go_of_the_pick, _esc_with_no_board_is_graphs,
                                   _a_stale_stamp], ids=lambda f: f.__name__)
-def test_esc_goes_to_the_text_field_then_the_board_then_graph(rig, monkeypatch, case):
+def test_esc_goes_to_the_pick_then_graph(rig, monkeypatch, case):
     case(rig, monkeypatch)
 
 
@@ -846,6 +765,6 @@ def test_the_app_hands_the_panel_its_meta_controller(bare, tmp_path, monkeypatch
     meta = _with_meta(r, tmp_path, monkeypatch)
     assert r.panel.meta is meta
     r.d.run(r.d.wait(4))
-    assert "players.lane.on_air" in r.d.rects and "players.open" in r.d.rects
+    assert "players.lane.on_air" in r.d.rects
     _drag(r.d, _head(r.d, "players.p2"), _corner(r.d, "players.lane.off_air"))
     assert meta.players.get(2).duty == Duty.OFF_AIR

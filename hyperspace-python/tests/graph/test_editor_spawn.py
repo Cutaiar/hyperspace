@@ -60,18 +60,18 @@ def test_a_conflicting_spawn_or_splice_asks_once_and_keeps_the_hosts_rows(rig):
     # keep all: the splice lands, the host's row on the control stays, one undo step
     ui_routing.keep_all(panel)
     assert ui_routing.settle_sheet(panel, True) is None
-    assert ("scene", "acid.image") in wires(rig) and ("delay", "output.all.image") in wires(rig)
+    assert ("scene", "acid.1.slot.1.image") in wires(rig) and ("delay.1", "output.all.image") in wires(rig)
     assert ("scene", "output.all.image") not in wires(rig)
     desk = [(b.target) for b in table.bindings if b.source == "cc:0:48" and b.layer == "preset"]
-    assert desk == ["view.bright"]
+    assert desk == ["shape.1.bright"]
     assert closed(u, 30.0) == depth + 1
     assert u.undo() and state(rig) == before
     # a source conflict the table refuses leaves the host's rows whole, a note said
     from hyperspace.routing import Binding, Bindings
-    host = Binding("hand:right.y", "view.bright", "position")
+    host = Binding("hand:right.y", "shape.1.bright", "position")
     held = Bindings([host])
-    row = {"source": "hand:right.y", "target": "fx.acid.speed", "op": "abs", "value": 0.5}
-    c = patches.Conflict("source", "hand:right.y", "view.bright", "fx.acid.speed", row,
+    row = {"source": "hand:right.y", "target": "acid.1.speed", "op": "abs", "value": 0.5}
+    c = patches.Conflict("source", "hand:right.y", "shape.1.bright", "acid.1.speed", row,
                          host.to_json())
     landing = SimpleNamespace(routes=[row], desk=[], conflicts=[c])
     e = graphview.Edit(held)
@@ -79,12 +79,12 @@ def test_a_conflicting_spawn_or_splice_asks_once_and_keeps_the_hosts_rows(rig):
     assert e._spawn_rows(landing, {0: graphview.PATCH_SIDE}, notes) == []
     assert held.bindings == [host]
     (note,) = notes
-    assert note.startswith("hand:right.y → fx.acid.speed: 'abs' is not an op for a hand source")
+    assert note.startswith("hand:right.y → acid.1.speed: 'abs' is not an op for a hand source")
     # a patch with two inlets is refused: nothing lands, no sheet
     two = json.loads(ACID_WASH.read_text())
     two["name"] = "two in"
     two["ports"] = [*two["ports"],
-                    {"id": "in2", "type": "image", "to": "wobble.image", "was": "scene"}]
+                    {"id": "in2", "type": "image", "to": "wobble.1.slot.1.image", "was": "scene"}]
     (rig.lib.home / PATCHES / "two-in.json").write_text(json.dumps(two))
     why = ui_graph.spawn(panel, "two-in", (1.0, 2.0), splice=cable)
     assert why == graphview.SPLICE_ONE.format(name="two in", i=2, si="s", o=1, so="")
@@ -100,18 +100,18 @@ def test_wire_as_saved_wires_only_free_ports(rig):
     depth = closed(u)
     # the free inlet is wired, the taken outlet refused, in one undo step
     assert ui_graph.wire_as_saved(panel, gid) == "output.all.image is taken"
-    assert ("scene", "acid.image") in wires(rig)
-    assert ("delay", "output.all.image") not in wires(rig)
+    assert ("scene", "acid.1.slot.1.image") in wires(rig)
+    assert ("delay.1", "output.all.image") not in wires(rig)
     assert closed(u, 20.0) == depth + 1
     # the port freed, it wires
     assert ui_graph.group_edit(panel).unwire("scene", "output.all.image") is None
     assert ui_graph.wire_as_saved(panel, gid) is None
-    assert ("delay", "output.all.image") in wires(rig)
+    assert ("delay.1", "output.all.image") in wires(rig)
     # a port naming a node the loadable patch lacks is refused, and nothing lands
-    spec = G.read_graph({"frame": "wired", "wires": [{"from": "shape", "to": "scene.geometry"}],
+    spec = G.read_graph({"frame": "wired", "wires": [{"from": "shape.1", "to": "scene.geometry"}],
                          "nodes": [{"kind": "effect", "file": "acid"}]})
-    entry = {"id": "group.1", "name": "g", "nodes": ["render:acid"],
-             "ports": [{"id": "in", "type": "image", "to": "acid.image", "was": "tripcolour"}]}
+    entry = {"id": "group.1", "name": "g", "nodes": ["render:acid.1"],
+             "ports": [{"id": "in", "type": "image", "to": "acid.1.slot.1.image", "was": "tripcolour"}]}
     assert graphview.open_ports(spec, entry) == [entry["ports"][0]]
 
     class GS:
@@ -154,7 +154,7 @@ def test_save_as_patch_writes_its_own_file_only(rig):
         name="other")
     assert files(home) == held
     # a group the canvas may hold but a patch cannot (a hands layer) is refused, no file written
-    assert ui_graph.group_nodes(panel, ["render:hands.layer"]) is not None
+    assert ui_graph.group_nodes(panel, ["render:hands.1.layer"]) is not None
     hands = pre.groups[-1]["id"]
     why = ui_graph.save_patch(panel, hands, "hands thing")
     assert why is not None and why.startswith(f"{pre.groups[-1]['name']} not saved as a patch")
@@ -165,12 +165,12 @@ def test_save_as_patch_writes_its_own_file_only(rig):
     assert "patches.groupable(" in inspect.getsource(graphview.Edit.group)
     assert "patches.groupable(" in inspect.getsource(graphview.attach_groups)
     assert "patches.crossing(" in inspect.getsource(graphview._boundary)
-    spec = G.read_graph({"frame": "wired", "wires": [{"from": "scene", "to": "warp.image"},
-                                                      {"from": "warp", "to": "output.all.image"}]})
-    ids = ["render:scene", "render:warp", "render:output.all", "env.2"]
+    spec = G.read_graph({"frame": "wired", "wires": [{"from": "scene", "to": "warp.1.slot.1.image"},
+                                                      {"from": "warp.1.slot.1", "to": "output.all.image"}]})
+    ids = ["render:scene", "render:warp.1", "render:output.all", "env.2"]
     canvas, said = patches.groupable(spec, None, ids)
-    assert canvas.render == ("scene", "warp") and canvas.envs == (2,)
+    assert canvas.render == ("scene", "warp.1") and canvas.envs == (2,)
     assert said == [patches.WINDOW_WORDS.format(name="output.all")]
     saved, said = patches.select(spec, None, ids)
-    assert saved.render == ("scene", "warp") and saved.envs == ()
+    assert saved.render == ("scene", "warp.1") and saved.envs == ()
     assert len(said) == 2

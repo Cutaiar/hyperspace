@@ -32,7 +32,6 @@ def test_envelopes_and_the_sequencer_are_drawn_idle_until_routed(page, monkeypat
     seq = view.node(graphview.SEQ)
     assert seq is not None and seq.kind == "seq" and seq.label == "sequencer"
     for n in (*envs, seq):
-        assert n.area == graphview.MODULATION
         assert graphview.home(n) == graphview.PATCH_SECTION     # the loadable patch's layout
     # every envelope param on its envelope's node, the grid's on the sequencer
     assert view.owner("mod:env.3.decay")[0].id == "env.3"
@@ -49,9 +48,11 @@ def test_envelopes_and_the_sequencer_are_drawn_idle_until_routed(page, monkeypat
     assert all(n.idle for n in view.nodes if n.kind in ("env", "seq"))
     assert not [n for n in view.nodes if n.placeholder or n.kind == "source"]
     assert not [c for c in view.cables if c.kind == "lane"]
-    idle = [n for n in view.nodes if n.idle and n.area == graphview.MODULATION]
-    words = graphview.idle_words(idle)
-    assert "5 idle envelopes" in words and "1 idle sequencer" in words
+    # an idle node has no place on the canvas until it is brought on
+    lay = graphview.layout(view)
+    assert not {"env.1", graphview.SEQ} & lay.nodes.keys()
+    assert {"env.1", graphview.SEQ} <= graphview.layout(
+        view, revealed={"env.1", graphview.SEQ}).nodes.keys()
     # a routed envelope is drawn with one bundle to its target
     r = rig([Binding("env:1", "t.x", "position", 1.0),
              Binding("env:1", "t.hit", "fire", 1.0, enabled=False)])
@@ -73,8 +74,8 @@ def test_envelopes_and_the_sequencer_are_drawn_idle_until_routed(page, monkeypat
     assert c.type == graphview.TRIGGER
     assert not view.node(graphview.SEQ).idle
     assert not [n for n in view.nodes if n.placeholder or n.kind == "source"]
-    # a fresh LFO is idle, so its area's idle line would hide it until opened — and preset
-    # only would too: the picker's add reveals it, drawn with the line closed, until deleted
+    # a fresh LFO is idle, so it would not be drawn — and preset only would hide it
+    # too: the picker's add reveals it, drawn until deleted
     monkeypatch.setattr(ui_graph, "PATCH_ONLY", True)
     panel = page.panel
     nid = ui_graph.add_voice(panel, "lfo", at=(10, 20))
@@ -83,7 +84,7 @@ def test_envelopes_and_the_sequencer_are_drawn_idle_until_routed(page, monkeypat
     st = ui_graph._state(panel)
     st["hide"] = ui_graph.hidden_ids(st, view)
     n = view.node(nid)
-    assert n is not None and n.idle and n.area not in st["idle_open"]
+    assert n is not None and n.idle
     assert nid in st["revealed"] and ui_graph.drawn_node(st, n)
     assert not isinstance(ui_graph.remove_node(panel, nid), graphview.Refusal)
     assert nid not in st["revealed"]
@@ -204,3 +205,22 @@ def test_banks_add_and_remove_voices_in_one_undo_step_and_keep_their_gaps(page):
     assert graphview.bank_ids(None, r.reg, "lfo") == [1, 3, 4]
     c = next(c for c in view.cables if c.kind == "route")
     assert view.owner(c.src_port)[0].id == "lfo.3"   # lfo:2 is LFO 3, its id unmoved
+
+
+def test_the_picker_brings_an_idle_node_on_and_delete_takes_it_off(page):  # noqa: F811
+    panel = page.panel
+    view = ui_graph.view_of(panel)
+    st = ui_graph._state(panel)
+    # the patch's own unused nodes sit under their kind; external ▸ holds only what is
+    # outside the patch
+    assert [n.id for n in ui_graph.unused(st, view, graphview.SEQ)] == [graphview.SEQ]
+    assert [n.id for n in ui_graph.unused(st, view, "env")] == [f"env.{k}" for k in range(1, 6)]
+    assert all(graphview.outside(n) for n in ui_graph.external(st, view))
+    assert not [n for n in ui_graph.external(st, view) if n.kind in ("lfo", "env", "seq")]
+    seq = view.node(graphview.SEQ)
+    ui_graph.bring_on(panel, seq, at=(10, 20))
+    assert ui_graph.drawn_node(st, seq) and not ui_graph.unused(st, view, graphview.SEQ)
+    assert graphview.SEQ in ui_graph.layout_of(st, view)
+    # Delete: off the canvas again, the sequencer itself untouched
+    assert ui_graph.take_off(st, seq) is not None
+    assert not ui_graph.drawn_node(st, seq) and ui_graph.view_of(panel).node(graphview.SEQ) is not None

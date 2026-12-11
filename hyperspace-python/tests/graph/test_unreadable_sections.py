@@ -11,7 +11,7 @@ from hyperspace import graph as G
 from hyperspace import loadable
 from hyperspace.library import LOADABLE
 
-RUN = {"from": "pattern", "to": "output.all.image"}
+RUN = {"from": "pattern.1", "to": "output.all.image"}
 
 
 def _wired(*nodes, wires=()):
@@ -49,14 +49,13 @@ UNREADABLE = [
                  id="effect-file-not-snake-case"),
     pytest.param(_wired({"kind": "effect", "instance": 2}), id="effect-names-no-file"),
     pytest.param({"frame": "wired", "nodes": [], "values": {}}, id="section-unknown-key"),
-    *[pytest.param(_wired({"kind": "backdrop", "instance": n}), id=f"backdrop-instance-{n!r}")
-      for n in (0, -1, True, "2")],
+    pytest.param(_wired({"kind": "backdrop"}), id="backdrop-is-no-kind"),
     *[pytest.param(_echo(n), id=f"echo-index-{n!r}") for n in (0, 33, "3")],
     pytest.param(_wired({"kind": "echo"}), id="echo-index-missing"),
     pytest.param({"nodes": [{"kind": "scene"}]}, id="scene-outside-a-wired-frame"),
     pytest.param({"nodes": [{"kind": "lookback"}]}, id="lookback-outside-a-wired-frame"),
     pytest.param({"nodes": [{"kind": "copy", "of": "acid"}]}, id="copy-outside-a-wired-frame"),
-    *[pytest.param(_wired(wires=[{"from": "line", "to": "wave.amount", "depth": d}]),
+    *[pytest.param(_wired(wires=[{"from": "line.1.slot.1", "to": "wave.1.amount", "depth": d}]),
                    id=f"depth-{d!r}") for d in ("2", None, float("nan"), True)],
 ]
 
@@ -72,10 +71,10 @@ def test_an_unknown_node_kind_lands_black_with_a_note_and_the_file_is_kept(tmp_p
     rig = boot(tmp_path)
     stub = Stub()
     rig.loaded_patch.graph.attach(stub)
-    section = {"nodes": [{"kind": "teapot", "spout": 3}, {"kind": "hands", "into": "scene"}]}
-    put(rig.home, "Odd", values={"view.bright": 3.0}, graph=section)
+    section = {"frame": "wired", "nodes": [{"kind": "teapot", "spout": 3}]}
+    put(rig.home, "Odd", values={"shape.1.bright": 3.0}, graph=section)
     rig.lib.load(LOADABLE, "Odd")
-    assert rig.reg["view.bright"].value == 3.0
+    assert rig.reg["shape.1.bright"].value == 3.0
     assert stub.wiring == G.EMPTY and rig.loaded_patch.graph.spec is None
     note = rig.loaded_patch.notes[0]
     assert note.startswith("graph: unknown node kind 'teapot'") and \

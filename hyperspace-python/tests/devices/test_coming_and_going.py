@@ -12,7 +12,7 @@ from hyperspace import devices, modifiers, ui
 from hyperspace.devices import Want
 from hyperspace.routing import Binding, Bindings
 
-HAND_ROWS = (Binding("hand:right.y", "view.bright", "position"),
+HAND_ROWS = (Binding("hand:right.y", "shape.1.bright", "position"),
              Binding("hand:right.roll", "view.spin", "push", 0.5),
              Binding("hand:left.x", "view.zoom", "position"))
 
@@ -97,7 +97,7 @@ class _Pad(Fake):
 def test_a_connect_or_loss_is_said_once_with_its_controls_and_the_listeners_told_once_a_frame(
         inputs_build):  # noqa: F811
     # the launch says nothing, steady frames fire nothing, a change fires once
-    t = table_of(*(Binding(f"cc:0:{48 + k}", "view.bright", "abs", layer="preset")
+    t = table_of(*(Binding(f"cc:0:{48 + k}", "shape.1.bright", "abs", layer="preset")
                    for k in range(6)))
     d = _Flip("apc40")
     rig = devices.DeviceRegistry(devices=[d], ctx=devices.Context(table=t))
@@ -273,13 +273,13 @@ def test_the_system_page_has_one_line_per_device_and_a_raising_status_is_a_line(
 
 def test_the_patchs_wanted_devices_are_its_own_rows_in_words():
     # only the loadable's rows count: a meta row, a disabled row and the
-    # built-in schemes are no device's
-    t = table_of(Binding("cc:0:48", "view.bright", "abs", layer="preset"),
-                 Binding("cc:0:49", "view.bright", "abs", layer="global"),
-                 Binding("cc:0:50", "view.bright", "abs"),
-                 Binding("pad:S", "view.faces", "toggle"),
-                 Binding("key:B", "view.faces", "toggle"),
-                 Binding("lane:0", "view.zoom", "push", 0.5),
+    # built-in schemes are no device's; an analyzer's lane is that analyzer's
+    t = table_of(Binding("cc:0:48", "shape.1.bright", "abs", layer="preset"),
+                 Binding("cc:0:49", "shape.1.bright", "abs", layer="global"),
+                 Binding("cc:0:50", "shape.1.bright", "abs"),
+                 Binding("pad:S", "shape.1.faces", "toggle"),
+                 Binding("key:B", "shape.1.faces", "toggle"),
+                 Binding("lane@analyzer:0", "view.zoom", "push", 0.5),
                  Binding("lfo:0", "view.zoom", "push", 0.5),
                  Binding("env:0", "view.zoom", "push", 0.5),
                  Binding("seq:0", "view.zoom", "push", 0.5),
@@ -287,21 +287,22 @@ def test_the_patchs_wanted_devices_are_its_own_rows_in_words():
                  Binding("axis:LX", "view.spin", "push", 0.5, enabled=False))
     t.modifiers = (modifiers.Modifier("mod.1", "smooth", ("hand:left.x",)),)
     ws = devices.wants(t, None)
-    assert [(w.role, w.rows) for w in ws] == [("apc40", ("K1",)), ("leap", ("left hand x",))]
+    assert [(w.role, w.rows) for w in ws] == [("apc40", ("K1",)), ("analyzer", ("analyzer 1",)),
+                                              ("leap", ("left hand x",))]
     # the same knob on two params is one control
-    t2 = table_of(Binding("cc:0:48", "view.bright", "abs", layer="preset"),
+    t2 = table_of(Binding("cc:0:48", "shape.1.bright", "abs", layer="preset"),
                   Binding("cc:0:48", "view.zoom", "abs", layer="preset"))
     assert devices.wants(t2, None)[0].rows == ("K1",)
 
     # wants_for keeps the rows that land on the ids, and want_words say them
-    t = table_of(Binding("cc:0:48", "fx.acid.2.speed", "abs", layer="preset"),
-                 Binding("cc:0:49", "fx.acid.2.mix", "abs", layer="preset"),
-                 Binding("cc:0:50", "view.bright", "abs", layer="preset"),
-                 Binding("hand:right.y", "fx.wobble.2.amount", "position"),
+    t = table_of(Binding("cc:0:48", "acid.2.speed", "abs", layer="preset"),
+                 Binding("cc:0:49", "acid.2.mix", "abs", layer="preset"),
+                 Binding("cc:0:50", "shape.1.bright", "abs", layer="preset"),
+                 Binding("hand:right.y", "wobble.2.amount", "position"),
                  Binding("hand:left.x", "view.zoom", "position"))
     t.modifiers = (modifiers.Modifier("mod.3", "smooth", ("hand:right.roll",)),)
     rig = rig_of(DESK)
-    ws = devices.wants_for(t, rig, ["fx.acid.2", "fx.wobble.2.amount", "mod.3"])
+    ws = devices.wants_for(t, rig, ["acid.2", "wobble.2.amount", "mod.3"])
     assert ws == [Want("apc40", "lost", "cc", ("K1", "K2")),
                   Want("leap", "missing", "hand", ("right hand y", "right hand roll"))]
     assert devices.want_words(ws) == ("waits for apc40 (lost): K1, K2 · "

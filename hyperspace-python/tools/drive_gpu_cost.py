@@ -9,7 +9,7 @@ effect switched off saying it made nothing.
 The frames worth a look are named in ``<out>/marks.json`` when
 ``GPU_COST_MARKS`` names a file (app_driver's frame numbers). Under Xvfb the
 times are Mesa's software rasteriser's: the marks are right, the numbers say
-nothing about the rig.
+nothing about the environment.
 """
 
 import json
@@ -42,7 +42,6 @@ def _wait(k):
 def script(d, panel):
     st = ui_graph._state(panel)
     _mark.n = 20                         # app_driver's settle: the frame the script starts on
-    panel.reg["fx.on"].set(True)         # (the party show bypasses every effect)
     yield from d.park()
     yield from _wait(30)
     _mark("off")
@@ -66,6 +65,6 @@ def script(d, panel):
     yield from _wait(120)
     _mark("effects")
     # Bloom switched off: it made nothing from the next frame
-    panel.reg["fx.bloom.on"].set(False)
+    panel.reg["bloom.1.on"].set(False)
     yield from _wait(40)
     _mark("bloom-off")

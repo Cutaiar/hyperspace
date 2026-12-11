@@ -6,10 +6,10 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from support.analyzer import feed
 from support.meta_controller import DESK, _pointed
 from support.midi import FakeIn, FakeOut
 from support.node_desk import K1, pick_node
@@ -119,7 +119,7 @@ def _pad_rig(tmp_path):
 
 
 def _params_for(deck, n=30) -> list[str]:
-    """Modulatable params no row of `deck` touches, on no camera job, for a node to hold."""
+    """Modulatable params no row of `deck` touches, on no steering job, for a node to hold."""
     used = {b.target for b in deck.table.bindings}
     jobs = ("camera.", "rot.", "ui.", "totem.", "poi.", "output.", "tempo.", "desk.", "edit.")
     out = [p.id for p in deck.reg if p.modulatable and not p.alias and p.id not in used
@@ -160,7 +160,7 @@ def _modulated(rig, deck=None):
     node, params = pick_node(deck)
     pid = next(p for p in params[:24] if deck.reg[p].modulatable)
     deck.loaded_patch.node_params = lambda _n: [pid, *[p for p in params if p != pid]]
-    route = Binding("lane:0", pid, "push", 0.5)
+    route = Binding("lane@analyzer:0", pid, "push", 0.5)
     deck.table.set_routes([*deck.table.routes(), route])
     deck.reg[pid].set_norm(0.25)
     return node, pid, route
@@ -170,7 +170,8 @@ def _pass(deck) -> float:
     """One pass with the analyzer's first lane full up: the param's value after it."""
     lanes = np.zeros(32)
     lanes[:] = CEIL
-    deck.router.modulate(SimpleNamespace(lanes=lanes), 1 / 60, 100.0)
+    feed(deck.router, lanes)
+    deck.router.modulate(1 / 60, 100.0)
     deck.reg.apply()
 
 

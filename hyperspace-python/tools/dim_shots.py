@@ -9,7 +9,7 @@ docs/plans/assets/15-safety-net/dim.png. Under each tile it
 prints the mean of the picture and its lowest alpha: the colour scales,
 the opaque ground's alpha does not.
 
-An offscreen render, not the rig: it shows what the pass does to the
+An offscreen render, not the environment: it shows what the pass does to the
 framebuffer, not how the throw feels on the glass.
 
     uv run python tools/dim_shots.py [--effect warp] [--frames 30]
@@ -36,7 +36,7 @@ from fake_hands import hand  # tests/fake_hands.py
 from hyperspace.fx import FxState
 from hyperspace.hands import skeleton
 from hyperspace.render import Renderer
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState, ViewState, orientation_of
 from tools.migration.graphmigrate import wiring_of
 
 OUT = ROOT / "docs" / "plans" / "assets" / "15-safety-net"
@@ -46,9 +46,9 @@ LABEL = 20
 
 
 def view() -> ViewState:
-    s = ViewState(shape=10, faces=True, pattern=2, bright=1.3)
+    s = ViewState(pattern=2, nodes={SHAPE: ShapeState(form=10, faces=True, bright=1.3)})
     s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
-    s.yaw, s.pitch = 0.4, 0.25
+    s.orientation = orientation_of(0.4, 0.25)
     return s
 
 
@@ -64,10 +64,10 @@ def shot(ctx, dim: float, effect: str, frames: int) -> np.ndarray:
     """`frames` frames at 60 fps with the master at `dim`; the last as RGBA."""
     fx = FxState()
     if effect:
-        fx.values[effect]["on"] = True
+        fx.values[f"{effect}.1"]["on"] = True
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)  # its run, as a load lands it
-    r.ghost.state.on, r.ghost.state.alpha, r.ghost.source = True, 1.0, hands()
+    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha, r.hands_source = True, 1.0, hands()
     r.dim = dim
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
     s = view()
@@ -75,8 +75,8 @@ def shot(ctx, dim: float, effect: str, frames: int) -> np.ndarray:
         fbo.use()
         ctx.viewport = (0, 0, W, H)
         r.draw(s, W, H, t_now=4.0 + k / 60)
-    if r.dim_error or r.ghost.error:
-        print("  errors:", r.dim_error, r.ghost.error)
+    if r.dim_error or r.ghost_of("hands.1").error:
+        print("  errors:", r.dim_error, r.ghost_of("hands.1").error)
     img = np.frombuffer(fbo.read(components=4), dtype=np.uint8).reshape(H, W, 4)[::-1].copy()
     fbo.release()
     return img

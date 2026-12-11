@@ -308,9 +308,6 @@
       "reportOptionalMemberAccess": 6,
       "reportReturnType": 1
     },
-    "hyperspace/ui_lfo.py": {
-      "reportOptionalMemberAccess": 1
-    },
     "hyperspace/ui_media.py": {
       "reportOptionalMemberAccess": 1
     },
@@ -338,7 +335,7 @@
       "reportGeneralTypeIssues": 1,
       "reportOptionalMemberAccess": 7
     },
-    "hyperspace/ui_patterns.py": {
+    "hyperspace/ui_pattern.py": {
       "reportOptionalSubscript": 3
     },
     "hyperspace/ui_players.py": {

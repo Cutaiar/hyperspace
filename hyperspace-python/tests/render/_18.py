@@ -5,26 +5,25 @@ overlay's window backend and the root's hidden windows."""
 from __future__ import annotations
 
 import gc
-from types import SimpleNamespace
 
+import frame_runs
 import numpy as np
 import pytest
+from support.analyzer import engine
+from support.faces_view import faces_view
 from support.ghost import tracker
 from support.outputs import VIEW, H, W, fbo, px, scene_view
 from wiredframe import Thru
 
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.params import build_registry
-from hyperspace.view import ViewState
-from tools.migration.graphmigrate import wired_wiring
+from hyperspace.view import SHAPE, ShapeState, shape_of
 
 ECHOES = 8
 DW, DH = 480, 320
 SIZE = (320, 200)
 
-EIGHT = [Thru(scene=a, hands=b, through=c)
+EIGHT = [Thru(picture=a, hands=b, through=c)
          for a in (True, False) for b in (True, False) for c in (False, True)]
 
 
@@ -33,7 +32,7 @@ def today(ctx, r, frames=4, t0=2.0, spin=0.05, samples=0, size=(W, H)):
     s = scene_view()
     win = fbo(ctx, *size, samples=samples)
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape_of(s).ang = [a + spin for a in shape_of(s).ang]
         win.use()
         ctx.viewport = (0, 0, *size)
         r.draw(s, W, H, t_now=t0 + k / 30)
@@ -57,14 +56,13 @@ def dim_renderer(ctx, *, effect=True, hands=True, bg_alpha=1.0):
     """A renderer with an effect on and the ghost hands over it."""
     from hyperspace.fx import FxState
     from hyperspace.render import Renderer
-    from tools.migration.graphmigrate import wiring_of
     fx = FxState()
-    fx.values["warp"]["on"] = effect
+    fx.values["warp.1"]["on"] = effect
     r = Renderer(ctx, fx=fx)
-    r.wiring = wired_wiring(wiring_of(fx))  # its run, as a load lands it
+    r.wiring = frame_runs.of_fx(fx)  # its run, as a load lands it
     r.bg_alpha = bg_alpha
-    r.ghost.state.on, r.ghost.state.alpha = hands, 1.0
-    r.ghost.source = tracker() if hands else None
+    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = hands, 1.0
+    r.hands_source = tracker() if hands else None
     return r
 
 
@@ -76,11 +74,12 @@ def dim_frames(ctx, r, dim, frames=4, t0=2.0, spin=0.0):
     target = ctx.framebuffer(color_attachments=[ctx.renderbuffer((DW, DH), 4)])
     if dim is not None:
         r.dim = dim
-    s = ViewState(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
-                  pitch=VIEW["pitch"], faces=True, pattern=2)
-    s.delay = {"delay": DelayState(depth=ECHOES)}
+    s = faces_view(mode=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]),
+                                                         yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+                                                         faces=True)})
+    s.nodes["delay.1"] = DelayState(depth=ECHOES)
     for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
+        shape_of(s).ang = [a + spin for a in shape_of(s).ang]
         target.use()
         ctx.viewport = (0, 0, DW, DH)
         r.draw(s, DW, DH, t_now=t0 + k / 30)
@@ -138,8 +137,8 @@ class FakeBackend:
 
 
 def registry():
-    chain = Analyzer(Analyser())
-    return build_registry(ViewState(), Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    return build_registry(faces_view(), Control(audio), audio)
 
 
 class Stage:

@@ -58,15 +58,15 @@ class _Rig:
     def chain(self, values: dict[str, dict], instances: dict[str, int] | None = None):
         st = FxState()
         if instances:
-            st.set_instances(instances)
+            st.set_node_counts(instances)
         for n, v in values.items():
-            st.values[n].update(on=True, **v)
+            st.values[n if "." in n else f"{n}.1"].update(on=True, **v)
         return FxChain(self.ctx, st)
 
     def octaves(self, times=TIMES, field=None, **v) -> np.ndarray:
         c, fbo = self.chain({"octaves": v}), self.target()
         for t in times:
-            c.run_one("octaves", self.src, fbo, t, opaque=1, res=(W, H), field=field)
+            c.run_one("octaves.1", self.src, fbo, t, opaque=1, res=(W, H), field=field)
         assert c.errors == {} and self.ctx.error == "GL_NO_ERROR", c.errors
         c.release()
         return self.read(fbo)
@@ -74,7 +74,7 @@ class _Rig:
     def noises(self, n, scale, drift, times=TIMES) -> list[np.ndarray]:
         """Noise at Scale × 2^k for k < n, each read from the point shifted by
         OFFSET × k of its own cells, after the same frames."""
-        names = ["noise"] + [f"noise.{k + 1}" for k in range(1, n)]
+        names = ["noise.1"] + [f"noise.{k + 1}" for k in range(1, n)]
         c = self.chain({m: {"out": 0, "scale": scale * 2.0 ** k, "drift": drift}
                         for k, m in enumerate(names)}, {"noise": n} if n > 1 else None)
         fbos = [self.target() for _ in names]
@@ -139,7 +139,7 @@ def test_a_point_on_the_field_port_moves_it(ctx):
 
 
 def test_only_roughness_takes_a_field():
-    spec = FxState().specs["octaves"]
+    spec = FxState().specs["octaves.1"]
     assert knob_refusal(spec, "roughness") is None
     for key, word in (("octaves", "count"), ("out", "choice"), ("scale", "rate"), ("drift", "rate")):
         why = knob_refusal(spec, key)

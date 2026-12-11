@@ -8,7 +8,8 @@ from __future__ import annotations
 import threading
 from types import SimpleNamespace as NS
 
-from support.ui_shell import build_rig, frame, page_frame
+from support.media_channels import EIGHT
+from support.ui_shell import SHAPE_BODY, build_rig, frame
 
 from hyperspace import app, ui_media
 from hyperspace.media import live
@@ -75,7 +76,7 @@ def test_the_resolver_answers_panel_graph_with_one_shared_object():
     assert r.live(GRAPH) is src and r.live(GRAPH) is src
     assert r.live("ndi:X") is feeds["ndi:X"]
     assert r.live("panel:other") is None
-    ms = MediaState(r)
+    ms = MediaState(r, letters=EIGHT)
     ms.channels["a"].bin[0] = GRAPH
     ms.poll(1 / 60, 1.0)
     assert ms.channels["a"].source is src and src.held == 1
@@ -167,7 +168,7 @@ def test_a_frozen_channel_keeps_its_texture_through_the_lease():
     clock, tap = Clock(), FakeTap()
     src = PanelSource(tap, clock=clock)
     r = app.MediaResolver(NS(path=lambda sid: None), builtin={GRAPH: src})
-    ms = MediaState(r)
+    ms = MediaState(r, letters=EIGHT)
     for c in "ab":
         ms.channels[c].bin[0] = GRAPH
     ms.poll(1 / 60, 1.0)
@@ -271,7 +272,7 @@ def test_the_canvas_size_is_recorded_while_the_panel_draws(tmp_path):
         assert size[0] >= 80 and size[1] >= 80 and scale == (1.0, 1.0)
         assert page.startswith("CONTROLS/##page_") and "/" not in page[len("CONTROLS/"):]
         assert omit[1] > omit[0]                      # the pane, selected or not
-        frame(panel, "view")
+        frame(panel, SHAPE_BODY)
         assert panel.canvas_px is not None            # GRAPH is always drawn
         panel.open = False
         frame(panel)
@@ -342,7 +343,7 @@ def test_the_pane_decorations_are_noted_for_the_replay_to_cut_out(tmp_path):
                 assert not on_pane(kept, -16.0).any()          # nothing else inside it (clear of the canvas outline's rounded corners)
 
 
-def test_the_media_page_lists_panel_graph_first_among_live_feeds(tmp_path):
+def test_the_library_lists_panel_graph_first_among_live_feeds(tmp_path):
     with build_rig(tmp_path) as rig:
         state = rig.reg.media
         src = PanelSource(FakeTap())
@@ -355,11 +356,9 @@ def test_the_media_page_lists_panel_graph_first_among_live_feeds(tmp_path):
         assert rows[0].name == "graph" and rows[0].kind == "live" and rows[0].status == LOST
         ui_media._state(rig.panel)["search"] = "graph"
         assert [i.sid for i in ui_media.items(rig.panel, 2)] == [GRAPH]
-        page_frame(rig.panel, "media")                     # the page draws it
         # the panel hidden, no canvas: the row says `off page`, with why
         src.on_page = lambda: False
         [row] = ui_media.items(rig.panel, 2)
         assert row.status == OFF_PAGE
         assert "while the panel is up" in ui_media.hint(OFF_PAGE) and ui_media.hint(LOST) == ""
         assert f"{live.HOLD_S:g} s" in ui_media.hint(OFF_PAGE)
-        page_frame(rig.panel, "media")

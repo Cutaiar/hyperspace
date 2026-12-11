@@ -38,7 +38,7 @@ yourself, at the video's frame rate.
 The headless rig (`tests/support/ui_shell.build_rig`) plus a `Driver`:
 
 ```python
-d = Driver(step=lambda: frame(r.panel, "view"))
+d = Driver(step=lambda: shape_frame(r.panel))   # the shape node selected: its panel
 d.record(monkeypatch.setattr)            # notes every widget's rect by its id
 d.run(d.click("view.inst_fit"), d.park())
 d.run(d.pick("view.inst_layout", NAMES.index("FCC")))
@@ -69,9 +69,11 @@ worked example.
   drawn: read it, it names the right one.
 - **There are no pages** (plan 49): GRAPH is always drawn and the rest are
   sections of its side pane, shown one at a time.
-  `panel.reg["ui.page"].set(PAGE_KEYS.index("view"))` shows one (GRAPH's
-  slot is the selection); do that a frame or two before looking for its
-  controls. A body can be taller than the pane: the
+  `panel.reg["ui.page"].set(PAGE_KEYS.index("seq"))` shows one (GRAPH's
+  slot is the selection); a node's panel is the selection, so
+  `panel.select_graph_node("render:shape.1")` shows the shape's (its
+  transform, spin, look, fractal and copies). Do that a frame or two
+  before looking for its controls. A body can be taller than the pane: the
   driver's actions scroll a control into view first (`Driver.reveal`).
 - **Menus and exact values by keyboard**: `pick` opens a combo and walks
   it with the arrow keys; `enter` Ctrl+clicks a slider and types (Cmd on a
@@ -87,8 +89,8 @@ worked example.
 - `app_driver.py` makes a fresh, empty home and a config with no devices
   and no dream. An empty home opens an unwired preset, so the output is
   black, by design: a script loads or builds the patch it shows.
-- A show or preset brings its own camera: set `camera.zoom`, `yaw`,
-  `pitch`, `pan` in the script before judging framing (a show left zoom at
+- A show or preset brings its own placement: set `shape.1.scale`, `yaw`,
+  `pitch`, `position.x` / `.y` in the script before judging framing (a show left zoom at
   1.3 once and cropped every fitted field in a demo).
 - Load another preset with `panel.library.loaded_patch.load(name)`.
 

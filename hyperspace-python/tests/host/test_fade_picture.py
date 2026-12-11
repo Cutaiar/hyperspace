@@ -11,7 +11,7 @@ from support.app_boundary import _Ctx, _Pres, _Renderer, _rig_root, _rig_slots, 
 
 from hyperspace import app
 from hyperspace.deck import REST_FRAMES, between_ends, draw_size, hand_over
-from hyperspace.outputs import Preview, Switches, View
+from hyperspace.outputs import OutputDraw, Preview, Switches
 
 from ._7 import (
     _draw,
@@ -65,13 +65,13 @@ def test_above_the_end_the_off_air_deck_draws_first_at_each_outputs_size(monkeyp
 
     main = SimpleNamespace(cloud_source=None, poi_source=None, bands=(0.5,), bg_alpha=0.5,
                            max_frame=(1920, 1080), dim=0.3,
-                           ghost=SimpleNamespace(source=None))
-    r = SimpleNamespace(ghost=SimpleNamespace(source="hands"), wiring="its own", media="its own",
+                           hands_source=None)
+    r = SimpleNamespace(hands_source="hands", wiring="its own", media="its own",
                         cloud_source="clouds", poi_source="poi")
     hand_over(main, r)
     assert r.max_frame == (1920, 1080) and r.dim == 1.0 and r.bg_alpha == 0.5
     assert r.bands == (0.5,)
-    assert (r.cloud_source, r.poi_source, r.ghost.source) == ("clouds", "poi", "hands")
+    assert (r.cloud_source, r.poi_source, r.hands_source) == ("clouds", "poi", "hands")
     assert r.wiring == "its own" and r.media == "its own"
 
     log: list[str] = []
@@ -101,7 +101,7 @@ def test_a_raise_in_the_off_air_draw_costs_the_on_air_picture_nothing(monkeypatc
 def test_back_at_the_end_the_fade_is_forgotten_and_its_targets_go():
     log: list[str] = []
     fade = _fade(log, 0.5)
-    fade.draw([View(Switches(), (8, 8), target="t")], 8, 8, 1.0)
+    fade.draw([OutputDraw(Switches(), (8, 8), target="t")], 8, 8, 1.0)
     fade.error = "stale"
     assert fade.drew and len(fade.targets) == 1
     tgt = fade.targets[0]
@@ -145,7 +145,7 @@ def test_the_mix_is_linear_ends_on_the_other_decks_bytes_and_comes_before_the_di
     white = _solid(ctx, size, (255, 255, 255, 255))
     pic = _solid(ctx, size, (0, 0, 0, 255))
     _, fbo = _target(ctx, size, (0, 0, 0, 255))
-    v = View(Switches(dim=0.5), size, target=fbo, viewport=(0, 0, *size), mix=white, mix_k=1.0)
+    v = OutputDraw(Switches(dim=0.5), size, target=fbo, viewport=(0, 0, *size), mix=white, mix_k=1.0)
     r._compose(v, "k", False, {"k": pic}, set(), size)
     assert abs(int(_read(fbo, size)[0, 0, 0]) - 128) <= 1
 
@@ -284,6 +284,47 @@ def test_the_graph_preview_rides_on_output_1_only_when_asked():
     assert not quiet.publish and quiet.tap is None
     assert asked.publish == [pv] and asked.tap is pv.tap
     assert not pv.wanted
+
+
+def test_a_picture_wired_into_the_canvas_is_the_backdrop_and_output_1_is_not_copied(
+        monkeypatch):
+    """With a wire into `canvas.image` the page's backdrop is the renderer's own
+    canvas picture: output 1's view gets no publisher and no tap for it, and
+    the renderer is asked only on a frame the page wanted it."""
+    log: list[str] = []
+    ctx, slots, root = _draws(monkeypatch, log)
+    calls, asked = [], []
+
+    def draw(s, w, h, dpr, views, t_now=None):
+        calls.append(views)
+        asked.append(main.canvas_wanted)
+        main.canvas_tex = "canvas-tex" if main.canvas_wanted else None
+
+    main = NS(bg_alpha=1.0, draw_outputs=draw, canvas_wired=lambda: True)
+    preview = Preview()
+    preview.tap = object()
+    app._draw_render(main, ctx, object(), slots, root, flush=lambda: log.append("flush"),
+                     preview=preview)
+    preview.want()
+    app._draw_render(main, ctx, object(), slots, root, flush=lambda: log.append("flush"),
+                     preview=preview)
+    assert asked == [False, True]
+    assert all(not views[0].publish and views[0].tap is None for views in calls)
+    assert preview.tex == "canvas-tex" and preview.own and log.count("flush") == 1
+    # the page's Output 1 node then asks the other preview for output 1 itself
+    monitor = Preview()
+    monitor.tap = object()
+    monitor.want()
+    app._draw_render(main, ctx, object(), slots, root, flush=lambda: None,
+                     preview=preview, monitor=monitor)
+    assert calls[-1][0].publish == [monitor] and calls[-1][0].tap is monitor.tap
+    # unwired again, the backdrop is output 1's and the other preview is left alone
+    main.canvas_wired = lambda: False
+    preview.want()
+    monitor.want()
+    app._draw_render(main, ctx, object(), slots, root, flush=lambda: None,
+                     preview=preview, monitor=monitor)
+    assert calls[-1][0].publish == [preview] and not preview.own and monitor.wanted
 
 
 def test_a_new_graph_off_air_is_warm_drawn_once_and_a_save_is_not():

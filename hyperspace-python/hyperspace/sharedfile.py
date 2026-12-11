@@ -1,19 +1,22 @@
 """What a file both Macs share needs, whatever it holds: the worker no
-stalled Drive can hold up, a whole write, a backup before a newer format's first write, and
-a stat that says a folder has gone. `devicelist`
+stalled Drive can hold up, a whole write, and a stat that says a folder has gone. `devicelist`
 and `displays` each keep their own merge and their own words. No GL, no imgui, nothing of the
 package.
 """
 
 from __future__ import annotations
 
+import itertools
 import json
 import threading
+import time
 from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 
 OK, ABSENT, GONE, BAD, SAME = "ok", "absent", "gone", "bad", "same"
+RACY_S = 2.0        # an mtime this close to now may be shared by the next write (FAT's tick is 2 s)
+_racy = itertools.count()
 
 
 def put(path: Path, text: str, tmp_name: str | None = None,
@@ -35,30 +38,18 @@ def put(path: Path, text: str, tmp_name: str | None = None,
         raise
 
 
-def backup(path: Path, version: str) -> Path | None:
-    """The file as it is, kept beside itself before a newer format first writes over it:
-    ``<file>.bak-v<version>``, else ``<file>.bak-v<version>-<n>`` at the first free n, so
-    nothing already there is overwritten. The path written; None, said nowhere, when it
-    could not be made (the write goes ahead: the rows are in memory and this Mac's copy)."""
-    for n in range(1, 1000):
-        bak = path.with_name(f"{path.name}.bak-v{version}" + (f"-{n}" if n > 1 else ""))
-        try:
-            with open(bak, "xb") as f:
-                f.write(path.read_bytes())
-            return bak
-        except FileExistsError:
-            continue
-        except OSError:
-            return None
-    return None
-
-
 def stat(path: Path, root: Path) -> tuple:
-    """(mtime, size), or (`ABSENT`,) in a folder that is there, or (`GONE`,) with none."""
+    """(mtime, size), or (`ABSENT`,) in a folder that is there, or (`GONE`,) with none.
+
+    Two writes of one size within one tick of the file system's clock leave one (mtime,
+    size), so a stat taken within `RACY_S` of the mtime can't say the file is unchanged: it
+    carries a number no other stat has, and the next look reads the file."""
     try:
         st = path.stat()
     except OSError:
         return (ABSENT if root.is_dir() else GONE,)
+    if abs(time.time_ns() - st.st_mtime_ns) < RACY_S * 1e9:
+        return st.st_mtime_ns, st.st_size, next(_racy)
     return st.st_mtime_ns, st.st_size
 
 

@@ -50,28 +50,28 @@ def _second(d):
 
 def test_a_stick_learns_a_centred_push_route_past_learn_travel(rig):
     pad, lrn, t = ScriptedPad(), rig.learn, rig.table
-    lrn.arm("camera.yaw", "pad")
+    lrn.arm("shape.1.orientation.y", "pad")
     pad.frame(axes=[0.3, 0, 0, 0, -1, -1])          # inside LEARN_TRAVEL: nothing yet
-    assert gp.learn_from(pad, lrn) is False and lrn.learning == "camera.yaw"
+    assert gp.learn_from(pad, lrn) is False and lrn.learning == "shape.1.orientation.y"
     pad.frame(axes=[1.0, 0, 0, 0, -1, -1])
     gp.learn_from(pad, lrn)
-    b = t.owner("camera.yaw")
+    b = t.owner("shape.1.orientation.y")
     assert (b.source, b.op, b.value) == ("axis:LX", "push", PUSH_DEPTH)
     assert not any(d.get("source") == "axis:LX" for d in on_file(rig.path)) \
-        if rig.path.exists() else True             # a route is the loadable patch's, not the rig's
+        if rig.path.exists() else True             # a route is the loadable patch's, not the environment's
 
     # a trigger on a one-sided fader is its position
     t.set_routes([])
-    lrn.arm("view.inst_amp", "pad")
+    lrn.arm("instances.1.amplitude", "pad")
     pad.frame(axes=[0, 0, 0, 0, -1, 1.0])
     gp.learn_from(pad, lrn)
-    b = t.owner("view.inst_amp")
+    b = t.owner("instances.1.amplitude")
     assert (b.source, b.op, b.value) == ("axis:RT", "position", 1.0)
 
     # a stick that is no dial still learns its axis
     t.set_routes([])
     pad.frame()
-    lrn.arm("view.inst_amp", "pad")
+    lrn.arm("instances.1.amplitude", "pad")
     pad.frame(axes=[1.0, 0.0, 0.0, 0.0, -1.0, -1.0])
     gp.learn_from(pad, lrn)
     assert [b.source for b in t.routes()] == ["axis:LX"]
@@ -79,34 +79,34 @@ def test_a_stick_learns_a_centred_push_route_past_learn_travel(rig):
     # a dialed stick learns the sector it points into
     t.set_routes([])
     pad.frame()
-    lrn.arm("view.inst_amp", "pad")
+    lrn.arm("instances.1.amplitude", "pad")
     x, y = at(135)
     pad.frame(axes=[x, -y, 0.0, 0.0, -1.0, -1.0])            # down-right
     gp.learn_from(pad, lrn, dials=lambda: {"L"})
-    assert [(b.source, b.target) for b in t.routes()] == [("axis:L.SE", "view.inst_amp")]
+    assert [(b.source, b.target) for b in t.routes()] == [("axis:L.SE", "instances.1.amplitude")]
 
 
 def test_a_second_pads_learns_land_its_qualified_rows_only_from_it(rig, tmp_path):
     # a second pad's rows carry its role (``pad@p2:S``, ``axis@p2:LX``), the primary's stay
     # unqualified
     two, lrn, t = ScriptedPad(), rig.learn, rig.table
-    lrn.arm("view.points", "pad")
+    lrn.arm("shape.1.points", "pad")
     two.frame()
     two.frame(held={gp.A})
     assert gp.learn_from(two, lrn, role="p2") is True
-    assert [(b.source, b.op) for b in t.bindings if b.target == "view.points"
+    assert [(b.source, b.op) for b in t.bindings if b.target == "shape.1.points"
             and b.source.startswith("pad@")] == [("pad@p2:S", "toggle")]
-    assert any(d.get("source") == "pad@p2:S" for d in on_file(rig.path))   # the rig's
+    assert any(d.get("source") == "pad@p2:S" for d in on_file(rig.path))   # the environment's
     assert any(b.source == "pad:S" for b in t.bindings)                   # the primary's stays
-    lrn.arm("camera.yaw", "pad")
+    lrn.arm("shape.1.orientation.y", "pad")
     two.frame(axes=[1.0, 0, 0, 0, -1, -1])
     gp.learn_from(two, lrn, role="p2")
-    b = t.owner("camera.yaw")
+    b = t.owner("shape.1.orientation.y")
     assert (b.source, b.op, b.value) == ("axis@p2:LX", "push", PUSH_DEPTH)
-    lrn.arm("view.inst_amp", "pad")
+    lrn.arm("instances.1.amplitude", "pad")
     two.frame(hat=gp.HAT_DOWN)
     assert gp.learn_from(two, lrn, role="p2") is True
-    b = next(b for b in t.bindings if b.target == "view.inst_amp" and b.source.startswith("hat"))
+    b = next(b for b in t.bindings if b.target == "instances.1.amplitude" and b.source.startswith("hat"))
     assert (b.source, b.op, b.value) == ("hat@p2:S", "step", -1.0)    # DOWN steps down
 
     # "Learn p2", the second pad's own want: a press on the primary does not complete it; a
@@ -117,17 +117,17 @@ def test_a_second_pads_learns_land_its_qualified_rows_only_from_it(rig, tmp_path
     lrn.devices = devices.DeviceRegistry(devices=[
         devices.PadDevice("pad", io=one), _second(devices.PadDevice("p2", io=two))])
     assert lrn.wants() == ("desk", "pad", "pair", "pair (spring)", "p2")
-    lrn.arm("view.points", "p2")
+    lrn.arm("shape.1.points", "p2")
     one.frame()
     one.frame(held={gp.A})
-    assert gp.learn_from(one, lrn) is False and lrn.learning == "view.points"
+    assert gp.learn_from(one, lrn) is False and lrn.learning == "shape.1.points"
     two.frame()
     two.frame(held={gp.A})
     assert gp.learn_from(two, lrn, role="p2") is True
-    assert [b.source for b in t.bindings if b.target == "view.points"
+    assert [b.source for b in t.bindings if b.target == "shape.1.points"
             and b.source.startswith("pad@")] == ["pad@p2:S"]
     assert lrn.accepts("pad@p2:S") is False                 # (it landed: nothing armed)
-    lrn.arm("view.points", "p2")
+    lrn.arm("shape.1.points", "p2")
     assert lrn.accepts("pad@p2:E") and lrn.accepts("axis@p2:LX")
     assert not lrn.accepts("pad:E") and not lrn.accepts("axis:LX")
 
@@ -135,7 +135,7 @@ def test_a_second_pads_learns_land_its_qualified_rows_only_from_it(rig, tmp_path
 class Armed:
     """A Learn armed for "pad", keeping what it lands."""
 
-    learning = "view.bright"
+    learning = "shape.1.bright"
 
     def __init__(self):
         self.got: list = []
@@ -217,7 +217,7 @@ UP, DOWN = gp.HAT_UP, gp.HAT_DOWN
 def test_a_pair_learn_lands_a_step_row_or_a_spring_route(pair_rig, tmp_path):
     rig = pair_rig
     assert PAIR_WANT in BARE_WANTS and PAIR_SPRING_WANT in BARE_WANTS
-    p = rig.reg["view.speed"]
+    p = rig.reg["shape.1.speed"]
     was = p.position()
     rig.learn.arm(p.id, PAIR_WANT)
     pad = PairPad()
@@ -247,7 +247,7 @@ def test_a_pair_learn_lands_a_step_row_or_a_spring_route(pair_rig, tmp_path):
 
     # a spring pair learn lands a route like a stick
     rig = learn_rig(tmp_path / "spring")
-    p = rig.reg["view.speed"]
+    p = rig.reg["shape.1.speed"]
     rig.learn.arm(p.id, PAIR_SPRING_WANT)
     pad = PairPad()
     pad.frame()
@@ -263,11 +263,11 @@ def test_a_pair_learn_lands_a_step_row_or_a_spring_route(pair_rig, tmp_path):
 
 def test_a_desk_learn_ignores_the_pad(rig):
     pad, lrn = ScriptedPad(), rig.learn
-    lrn.arm("view.faces", "desk")
+    lrn.arm("shape.1.faces", "desk")
     pad.frame()
     pad.frame(held={gp.A}, axes=[1.0, 0, 0, 0, -1, -1])
     assert gp.learn_from(pad, lrn) is False
-    assert lrn.learning == "view.faces"
+    assert lrn.learning == "shape.1.faces"
 
 
 def test_buttons_the_totem_poi_or_layout_hold_learn_nothing():

@@ -1,5 +1,5 @@
-"""Rigs the panel batch's GRAPH-page tests share: the side pane's driver rig and the saved
-segment patch drawn on the page."""
+"""Rigs the panel batch's GRAPH-page tests share: the side pane's driver rig, the saved
+segment patch drawn on the page, and the analyzer device listed on the panel."""
 
 from __future__ import annotations
 
@@ -9,19 +9,30 @@ from pathlib import Path
 
 import pytest
 from imgui_bundle import imgui
+from support.analyzer import DEFAULT
 from support.graph_segment import FIXTURE
 from support.ui_pane import WIDE, _st  # noqa: F401
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
+from hyperspace import devices as D
 from hyperspace import ui_graph
 
 # a control each section draws, by the id its page draws it under
 SECTION_IDS = {
     "loadable": "new##new",           # the preset strip's new chip (ui_loadable.strip)
-    "faces": "view.faces",
-    "analyzer": "scene.select",
 }
+ANALYZER_NODE = f"device:{DEFAULT}"   # the fresh home's analyzer, on GRAPH
+
+
+def list_analyzer(panel, ident: str = DEFAULT):
+    """`panel.devices` holding the engine's analyzer `ident` as its device, so GRAPH
+    draws its node (``device:<ident>``) and its side pane opens on a click: the device."""
+    dev = D.make({"role": ident, "kind": "analyzer", "source": "audio"},
+                 D.Context(audio=panel.audio))
+    dev.io = panel.audio.analyzer(ident)
+    panel.devices = D.DeviceRegistry([], devices=[dev])
+    return dev
 
 
 @contextmanager

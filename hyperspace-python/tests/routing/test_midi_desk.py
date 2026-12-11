@@ -27,7 +27,7 @@ def test_a_midi_message_goes_to_its_own_devices_rows_only():
     """`cc@<role>:<ch>:<n>`: the scheme is still `cc`, the role is the qualifier, the
     address parts are unchanged, and two rows on the same numbers of two devices are
     two controls; an unqualified row is the first MIDI role's, whatever its profile."""
-    b = Binding("cc@launch:0:7", "view.bright", "abs")
+    b = Binding("cc@launch:0:7", "shape.1.bright", "abs")
     assert (b.scheme, b.kind, b.device, b.channel, b.number) == ("cc", "cc", "launch", 0, 7)
     assert b.is_midi and not b.is_performer and b.bare == "cc:0:7"
     assert Binding.midi_source("cc", 0, 7, "launch") == "cc@launch:0:7"
@@ -35,10 +35,10 @@ def test_a_midi_message_goes_to_its_own_devices_rows_only():
     assert Binding.midi_source("note", None, 60) == "note:*:60"         # unqualified as ever
     p = Binding("pitch@launch:3", "x", "abs")
     assert (p.scheme, p.device, p.channel) == ("pitch", "launch", 3)
-    plain = Binding("cc:0:7", "view.speed", "abs")
+    plain = Binding("cc:0:7", "shape.1.speed", "abs")
     assert plain.device == "" and plain.bare == "cc:0:7"
     assert not b.overlaps(plain) and not plain.overlaps(b)
-    assert b.overlaps(Binding("cc@launch:*:7", "view.speed", "abs"))
+    assert b.overlaps(Binding("cc@launch:*:7", "shape.1.speed", "abs"))
     assert b.matches("cc", 0, 7)                     # (the table picks the device: `serves`)
     # any scheme takes the qualifier, and the qualified head stays the Router key
     h = Binding("hand@x:1", "x", "push")
@@ -46,19 +46,19 @@ def test_a_midi_message_goes_to_its_own_devices_rows_only():
     assert routing.is_continuous("hand") and routing.is_continuous("osc")
     assert not routing.is_continuous("cc@launch") and not routing.is_continuous("pad")
 
-    t = Bindings([Binding("cc:0:7", "view.speed", "abs"),
-                  Binding("cc@apc40:0:7", "view.bright", "abs"),
-                  Binding("cc@gen:0:7", "view.inst_amp", "abs")])
+    t = Bindings([Binding("cc:0:7", "shape.1.speed", "abs"),
+                  Binding("cc@apc40:0:7", "shape.1.bright", "abs"),
+                  Binding("cc@gen:0:7", "instances.1.amplitude", "abs")])
     # a table told no roles: the unqualified rows are its one desk's, a qualified row
     # some other device's
-    assert [b.target for b in t.dispatch("cc", 0, 7)] == ["view.speed"]
-    t.midi_roles = ("gen", "apc40")                  # a rig listing the generic desk first
-    assert [b.target for b in t.dispatch("cc", 0, 7, "gen")] == ["view.speed", "view.inst_amp"]
-    assert [b.target for b in t.dispatch("cc", 0, 7, "apc40")] == ["view.bright"]
-    assert [b.target for b in t.dispatch("cc", 0, 7)] == ["view.speed", "view.inst_amp"]
+    assert [b.target for b in t.dispatch("cc", 0, 7)] == ["shape.1.speed"]
+    t.midi_roles = ("gen", "apc40")                  # an environment listing the generic desk first
+    assert [b.target for b in t.dispatch("cc", 0, 7, "gen")] == ["shape.1.speed", "instances.1.amplitude"]
+    assert [b.target for b in t.dispatch("cc", 0, 7, "apc40")] == ["shape.1.bright"]
+    assert [b.target for b in t.dispatch("cc", 0, 7)] == ["shape.1.speed", "instances.1.amplitude"]
     t.midi_roles = ("apc40", "gen")
-    assert [b.target for b in t.dispatch("cc", 0, 7, "apc40")] == ["view.speed", "view.bright"]
-    assert [b.target for b in t.dispatch("cc", 0, 7, "gen")] == ["view.inst_amp"]
+    assert [b.target for b in t.dispatch("cc", 0, 7, "apc40")] == ["shape.1.speed", "shape.1.bright"]
+    assert [b.target for b in t.dispatch("cc", 0, 7, "gen")] == ["instances.1.amplitude"]
     assert t.role_of(t.bindings[0]) == "apc40" and t.role_of(t.bindings[2]) == "gen"
 
 
@@ -76,20 +76,20 @@ def test_only_the_first_apc_desk_reserves_its_controls():
 
 def test_a_layered_row_on_a_reserved_control_never_acts():
     t = Bindings([Binding(f"cc:0:{apc40.CC_XFADE}", "output.xfade", "abs", enabled=False),
-                  Binding(f"cc:0:{apc40.CC_XFADE}", "view.bright", "abs", layer="global"),
-                  Binding("cc:0:1", "view.speed", "abs", layer="global")])
+                  Binding(f"cc:0:{apc40.CC_XFADE}", "shape.1.bright", "abs", layer="global"),
+                  Binding("cc:0:1", "shape.1.speed", "abs", layer="global")])
     t.set_layer("global")
     assert t.dispatch("cc", 0, apc40.CC_XFADE) == []
-    assert [b.target for b in t.active() if b.layer == "global"] == ["view.speed"]
+    assert [b.target for b in t.active() if b.layer == "global"] == ["shape.1.speed"]
     assert t.is_invariant(t.bindings[1], [])
-    other = Bindings([Binding(f"cc:0:{apc40.CC_XFADE}", "view.bright", "abs", layer="global")],
+    other = Bindings([Binding(f"cc:0:{apc40.CC_XFADE}", "shape.1.bright", "abs", layer="global")],
                      profile="generic")
     other.set_layer("global")
-    assert [b.target for b in other.dispatch("cc", 0, apc40.CC_XFADE)] == ["view.bright"]
+    assert [b.target for b in other.dispatch("cc", 0, apc40.CC_XFADE)] == ["shape.1.bright"]
 
 
 def test_a_qualified_midi_row_wants_its_own_role():
-    t = Bindings([Binding("cc@launch:0:7", "view.bright", "abs", layer="preset"),
+    t = Bindings([Binding("cc@launch:0:7", "shape.1.bright", "abs", layer="preset"),
                   Binding("cc:0:48", "view.zoom", "abs", layer="preset")])
     ws = devices.wants(t, devices.DeviceRegistry([DESK]))
     by = {w.role: w for w in ws}
@@ -101,13 +101,13 @@ def test_a_qualified_midi_row_wants_its_own_role():
 def test_set_desk_drops_rows_on_invariant_controls_with_a_note(rig):
     t = rig.midi.table
     notes = t.set_desk([
-        {"source": "cc:0:14", "target": "view.speed", "op": "abs"},         # MASTER
-        {"source": f"note:0:{SHIFT}", "target": "view.faces", "op": "toggle"},  # SHIFT
-        {"source": "key:Z", "target": "view.faces", "op": "toggle"},        # not the desk's
-        {"source": "cc:0:16", "target": "view.speed", "op": "abs", "layer": "global"},
+        {"source": "cc:0:14", "target": "shape.1.speed", "op": "abs"},         # MASTER
+        {"source": f"note:0:{SHIFT}", "target": "shape.1.faces", "op": "toggle"},  # SHIFT
+        {"source": "key:Z", "target": "shape.1.faces", "op": "toggle"},        # not the desk's
+        {"source": "cc:0:16", "target": "shape.1.speed", "op": "abs", "layer": "global"},
     ])
     assert len(notes) == 3
-    assert "cc:0:14 → view.speed" in notes[0] and "invariant" in notes[0]
+    assert "cc:0:14 → shape.1.speed" in notes[0] and "invariant" in notes[0]
     assert f"note:0:{SHIFT}" in notes[1] and "invariant" in notes[1]
     assert "key:Z" in notes[2] and "not a desk control" in notes[2]
     assert [(b.source, b.layer) for b in t.desk()] == [("cc:0:16", "preset")]  # layer forced
@@ -122,8 +122,8 @@ def test_a_row_that_could_latch_the_held_only_param_is_refused(row):
     assert latch_refusal(row) is not None
     with pytest.raises(ValueError):
         Bindings().bind(row, write=False)
-    kept = Bindings.from_json({"bindings": [row.to_json()]}, desk=False)
-    assert not [b for b in kept.bindings if b.target == CHASE_PARAM]
+    with pytest.raises(ValueError, match="takes only a momentary row"):
+        Bindings.from_json({"schema": routing.SCHEMA, "bindings": [row.to_json()]})
 
 
 def _light_reg() -> Registry:

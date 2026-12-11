@@ -10,7 +10,7 @@ shared `routing_sources.Sources`),
 are devices: `MidiDevice` — one per MIDI entry, each with its own
 `profile` (`apc40`, `generic`) and its own rows (`cc@<role>:…` for every
 MIDI role but the first) —, `PadDevice` (the gamepad: its rows, its axis
-lanes and the sticks' default camera job) and the hands'
+lanes and the sticks' default steering job) and the hands'
 `hands.device.HandsDevice` (a thin wrapper over the liftable `HandsIO`);
 the bridge is one device with both halves (`BridgeDevice`: its `ext` lanes
 a source, its out half a sink) and a `midi-out` entry is a sink alone
@@ -77,10 +77,10 @@ and the old one stands.
 **Sinks.** A sink takes values *out* of the app: a device's
 `sinks` are its sink ports (a `Port` whose `scheme` is the device's role and
 whose `name` is the channel, so its `address` is ``<role>:<channel>`` —
-``bridge:3``), and its `send(reg, analyzer)` runs in the slot after
+``bridge:3``), and its `send(reg, audio)` runs in the slot after
 `reg.apply`, reading **effective** values. What a sink sends is the
 meta controller's *sink rows* (routing.py, `SINK_OP`): a `Binding` from a param
-(``param:<id>``) or a lane (``lane:<i>``, ``lane:*``) to a sink port, in
+(``param:<id>``) or an analyzer's lane (``lane@<id>:<i>``, ``lane@<id>:*``) to a sink port, in
 `bindings.json` (sinks are meta controller), made on the ROUTING page or by the param
 menu's "Learn sink ▸ <role>:<channel>" (learn.Learn.learn_sink) — the same
 table and Learn as a hand routed to a param, with no referee (a sink row is
@@ -114,9 +114,9 @@ RETRY_SLOW_S = 10.0
 WATCH_FRAMES = 30        # the device list's mtime is looked at this often (as the shaders are)
 REOPEN_S = 3.0           # a device reopened while connected: longer than one `RETRY_S` to find it
 STATUSES = ("connected", "lost", "off")     # …and "error: <why>"
-# fed by the analyzer, the LFOs, the envelopes and the sequencer,
-# not a device
-BUILTIN_SCHEMES = ("lane", "lfo", "env", "seq")
+# fed by the LFOs, the envelopes and the sequencer, not a device (an
+# analyzer is a device: its lanes are ``lane@<id>``)
+BUILTIN_SCHEMES = ("lfo", "env", "seq")
 # the schemes no device feeds, which `wants` never names — the
 # built-in lanes, the modifiers' outputs (modifiers.SCHEME, restated: this
 # module imports nothing of the app at its top) and the keyboard
@@ -275,6 +275,9 @@ class Base:
     repeatable = False
     # the device's qualifier: "" for its kind's primary, else its role
     qualifier = ""
+    # is it a controller a player holds (one that feeds or has rows)? An
+    # analyzer is not: its lanes are the environment's, nobody's
+    controller = True
     # which deck this controller is on (`pointer.Pointer`); None,
     # no meta controller yet: `ctx`'s registry and table, and the frame's router
     pointer = None
@@ -512,6 +515,9 @@ class MidiDevice(Base):
                 idle.close()        # its app watch's thread goes with it
             raise
         self.io.idle = idle
+        if not hasattr(self.io.profile, "degrees_of_freedom"):
+            from .desk_heard import HeardControls
+            self.io.heard = HeardControls(e.get("port") or self.io.port_match, c.home)
 
     def _primary(self) -> bool:
         table = self.table
@@ -597,7 +603,7 @@ class PadDevice(Base):
     never an error), offered to an armed Learn pad (`gamepad.learn_from`),
     then in `act` its rows delivered (`Router.pad`: the axis lanes fed —
     their names, labels and rests published by the pad, `gamepad.publish`
-    — and the button and D-pad rows) and **the sticks' default camera
+    — and the button and D-pad rows) and **the sticks' default steering
     job** run (`gamepad.steer`: each axis no
     route names, a relative move on the base, through the pad's feel).
     All in the scene-setter slot.
@@ -605,7 +611,7 @@ class PadDevice(Base):
     Several at once: the kind is `repeatable`. The first
     enabled pad entry is the primary — its rows unqualified (``pad:S``,
     ``axis:LX``), the factory pad rows its, the
-    sticks' camera job its alone; each later pad publishes under its
+    sticks' steering job its alone; each later pad publishes under its
     role (``pad@p2:S``, ``axis@p2:LX``) and starts with no rows. Each
     reads its own controller (`gamepad.Pad.attach` on the registry's
     shared `Context.pads`): the next free GLFW joystick in list order, or
@@ -882,8 +888,8 @@ class PadDevice(Base):
         return self._taken
 
     def act(self, router) -> None:
-        """The pad's rows, then the sticks' camera job — on the registry
-        of the deck it is on (`Base.reg`), else the router's. The camera
+        """The pad's rows, then the sticks' steering job — on the registry
+        of the deck it is on (`Base.reg`), else the router's. The steering
         job is one pad's on each deck (decision 24: defaults
         author no look; `steers`): another's unrouted axes do nothing."""
         self._router = router       # `close` lets go through it: no later frame will
@@ -919,12 +925,17 @@ class PadDevice(Base):
             routed = (claimed(axis) or ()) if claimed is not None else ()
             self._dialed = gamepad.dialed(routed)
             if reg is not None and self.steers(router):
+                got = getattr(reg, "get", None)
+                chosen = getattr(got("world.sticks_target") if callable(got) else None,
+                                 "value", None)
                 gamepad.steer(io, router, reg, self.__dict__.get("_dt", 0.0),
-                              routed={*(set(routed) - quiet), *self._no_camera_job(model, reg)},
-                              scheme=axis)
+                              routed={*(set(routed) - quiet), *self._no_steering_job(model, reg)},
+                              scheme=axis,
+                              target=chosen if isinstance(chosen, str) and chosen
+                              else gamepad.TARGET)
 
     def steers(self, router) -> bool:
-        """Is the camera job this pad's: the first pad listed on the deck it is on?
+        """Is the steering job this pad's: the first pad listed on the deck it is on?
         So with every player on air it is the first pad's, as ever, and
         a player off air alone, or the only pad given to player 2, keeps a stick
         that orbits. With no pointer or no list: the primary's."""
@@ -998,9 +1009,9 @@ class PadDevice(Base):
         return frozenset(gamepad.LANES.index(b.parts[0]) for b in rows(self.role)
                          if b.scheme == "axis")
 
-    def _no_camera_job(self, model, reg) -> tuple[int, ...]:
+    def _no_steering_job(self, model, reg) -> tuple[int, ...]:
         """The axes a pad with a layout of its own (a Joy-Con) keeps off the
-        sticks' camera job (`gamepad.steer`), free for a learned route: its
+        sticks' steering job (`gamepad.steer`), free for a learned route: its
         triggers always, and its stick while the totem reads this pad, whose
         gyro has the rotation."""
         from . import gamepad, totem
@@ -1148,7 +1159,7 @@ class BridgeDevice(Base):
     ports looked for again in `poll`; the inbound lanes fed as ``ext``,
     with their labels and rests, in the feed slot (`receive`, `publish`);
     and the out half a **sink** — in the slot after `reg.apply`, the
-    meta controller's sink rows on this role (``param:view.bright → bridge:3``,
+    meta controller's sink rows on this role (``param:shape.1.bright → bridge:3``,
     routing.sink_values) read as effective values and sent through the
     bridge's gate (`send_values`). With no binding table in the context (a
     bare shim) the out half sends the entry's old `send` list, as a
@@ -1165,7 +1176,6 @@ class BridgeDevice(Base):
                  io=None, audio=None):
         super().__init__(role, entry, ctx, io=io)
         self.audio = audio if audio is not None else self.ctx.audio
-        self._n = 0          # the analyzer's lane count, last seen: `lane:*` falls to 0 once
 
     def open(self) -> None:
         from . import bridge
@@ -1216,12 +1226,10 @@ class BridgeDevice(Base):
             return
         table = self.table
         if table is None or not hasattr(table, "sinks"):
-            io.transmit(analyzer)                    # a bare shim: the old `send` list
+            io.transmit(analyzer)     # a bare shim: the old `send` list
             return
         from .routing import sink_values
-        io.send_values(sink_values(table.sinks(self.role), reg, analyzer, self._n))
-        if analyzer is not None:
-            self._n = int(getattr(analyzer, "n", self._n))
+        io.send_values(sink_values(table.sinks(self.role), reg, analyzer))
 
     def targets(self) -> list[tuple]:
         return [(self.io, "bridge", "Bridge")] if self.io is not None else []
@@ -1271,7 +1279,6 @@ class MidiOutDevice(Base):
         super().__init__(role, entry, ctx, io=io)
         self.sender = sender
         self._resync: list = []      # the carried DAW's notes, to go first after a reconnect
-        self._n = 0
         self._last = ""
 
     @property
@@ -1356,11 +1363,9 @@ class MidiOutDevice(Base):
             rows = table.sinks(self.role)
             if rows and io.on:
                 from .routing import sink_values
-                for m in self.sender.messages(sink_values(rows, reg, analyzer, self._n)):
+                for m in self.sender.messages(sink_values(rows, reg, analyzer)):
                     if not self._send(m):
                         break
-        if analyzer is not None:
-            self._n = int(getattr(analyzer, "n", self._n))
 
     def targets(self) -> list[tuple]:
         return [(self.io, "bridge", "OutPort")] if self.io is not None else []
@@ -1735,6 +1740,205 @@ class CloudDevice(Base):
         super().close()
 
 
+class AudioInDevice(Base):
+    """An audio interface as a source (`kind = "audio-in"`): the input
+    device whose name holds `device` (``"Scarlett 18i20"``, ``"BlackHole
+    16ch"``), every channel it has (or the first `channels` of them) on one
+    stream at `rate` (0: the engine's capture rate), pushed whole into a
+    bus (`audio.Bus`) the engine lists under the role (`AudioEngine.attach_bus`).
+    Its channels are ``<role>:1`` … ``<role>:<C>`` (`channel_names`).
+
+    It feeds the Router nothing: it is what analyzers listen to. An
+    interface that is not plugged in, or that stops under us (its stream no
+    longer `active`), is `lost`, and the device looks for it again itself,
+    on the registry's retry schedule (`retry_after`); its bus leaves the
+    engine while it is gone. A role that is an internal source's name (mic,
+    file, mix) is an error."""
+
+    kind = "audio-in"
+    schemes: tuple[str, ...] = ()
+    feeds: tuple[str, ...] = ()
+    wants: tuple[str, ...] = ()
+
+    def __init__(self, role: str, entry: dict | None = None, ctx: Context | None = None, *,
+                 io=None):
+        super().__init__(role, entry, ctx, io=io)
+        self.bus = None          # audio.Bus while the stream runs
+        self.info: dict | None = None
+        self._misses = 0
+        self._retry_at = 0.0
+        self._why = ""
+
+    @property
+    def device(self) -> str:
+        return str(self.entry.get("device") or "")
+
+    @property
+    def channels(self) -> int:
+        return self.bus.channels if self.bus is not None else 0
+
+    def channel_names(self) -> list[str]:
+        from .audio import channel_names
+        return channel_names(self.role, self.channels)
+
+    def open(self) -> None:
+        from .audio import INTERNAL_SOURCES
+        if not self.device:
+            raise ValueError("an audio-in entry needs a device (a name, or part of one)")
+        if self.role in INTERNAL_SOURCES:
+            raise ValueError(f"{self.role!r} is an internal source's name: pick another role")
+        self._connect()
+
+    def _connect(self) -> bool:
+        """Open the stream if the device is there; False (and `lost`) if not."""
+        from . import audio
+        info = audio.find_input(self.device)
+        if info is None:
+            self._why = f"waiting for {self.device}"
+            return False
+        channels = int(info["channels"])
+        cap = int(self.entry.get("channels") or 0)
+        if cap > 0:
+            channels = min(channels, cap)
+        engine = self.ctx.audio
+        rate = float(self.entry.get("rate") or 0) or float(getattr(engine, "sr", 48_000.0))
+        bus = audio.Bus(channels, rate)
+        stream = audio.sd.InputStream(device=info["index"], channels=channels, samplerate=rate,
+                                      callback=lambda indata, *_: bus.push(indata))
+        stream.start()
+        self.io, self.bus, self.info, self._why = stream, bus, info, ""
+        self._misses = 0
+        attach = getattr(engine, "attach_bus", None)
+        if attach is not None:
+            attach(self.role, bus)
+        return True
+
+    def _drop(self) -> None:
+        io, bus = self.io, self.bus
+        self.io = self.bus = None
+        detach = getattr(self.ctx.audio, "detach_bus", None)
+        if detach is not None:
+            detach(self.role, bus)
+        if io is not None:
+            try:
+                io.stop()
+                io.close()
+            except Exception as e:  # noqa: BLE001 — a stream gone with its device
+                self._why = f"{self.device}: {e}"
+
+    def poll(self, dt: float, now: float) -> None:
+        if self.io is not None:
+            if getattr(self.io, "active", True):
+                return
+            self._drop()                       # unplugged, or stopped under us
+            self._why = f"{self.device} went away"
+            self._retry_at = now + retry_after(self._misses)
+            return
+        if now < self._retry_at:
+            return
+        try:
+            ok = self._connect()
+        except Exception as e:  # noqa: BLE001 — a device that will not open is said, then retried
+            ok, self._why = False, f"could not open {self.device}: {e}"
+        if not ok:
+            self._misses += 1
+            self._retry_at = now + retry_after(self._misses)
+
+    def close(self) -> None:
+        self._drop()
+
+    @property
+    def last(self) -> str:
+        if self.bus is None:
+            return self._why
+        name = (self.info or {}).get("name", self.device)
+        return f"{name}  ·  {self.bus.channels} ch  ·  {self.bus.rate / 1000:.1f} kHz"
+
+
+class AnalyzerDevice(Base):
+    """An analyzer as a device of the environment (`kind = "analyzer"`):
+    pointed at one source — an `audio-in` device's role, or the engine's own
+    ``mic``, ``file`` or ``mix`` — through its `taps` (``[channel, gain]``
+    pairs, 1-based, summed to mono; ``[[1, 1.0]]`` by default), and named
+    for its use by `name` (``kick``). Its role is its id, fixed when it is
+    made: what its lanes (``lane@<id>:3``) and its settings
+    (``band.<id>.*``) are saved under, so renaming it (`name`) moves
+    nothing stored.
+
+    The device is a view: the engine owns the analysis
+    (`AudioEngine.add_analyzer`, a `audio.Listener`), steps it once a
+    frame and feeds its lanes. Opening lists it with the engine; closing
+    unlists it, its settings kept for its return. It is `connected` while
+    its source is there and `lost` ("waiting for <source>") while not,
+    its lanes resting. No player holds it (`controller` False), and a
+    Learn is never armed for it."""
+
+    kind = "analyzer"
+    wants: tuple[str, ...] = ()
+    controller = False
+
+    def __init__(self, role: str, entry: dict | None = None, ctx: Context | None = None, *,
+                 io=None):
+        super().__init__(role, entry, ctx, io=io)
+        self.schemes, self.feeds, _ = self.publishes(role, entry)
+
+    @classmethod
+    def publishes(cls, role: str, entry: dict | None = None
+                  ) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+        scheme = f"lane@{role}"
+        return (scheme,), (scheme,), ()
+
+    @property
+    def source(self) -> str:
+        return str(self.entry.get("source") or "")
+
+    @property
+    def listener(self):
+        find = getattr(self.ctx.audio, "analyzer", None)
+        return find(self.role) if find is not None else None
+
+    def open(self) -> None:
+        add = getattr(self.ctx.audio, "add_analyzer", None)
+        if add is None:
+            raise ValueError("no audio engine to analyse with")
+        if not self.source:
+            raise ValueError("an analyzer entry needs a source (an audio-in role, mic, file or mix)")
+        self.io = add(self.role, self.source, self.entry.get("taps"),
+                      str(self.entry.get("name") or ""))
+
+    def close(self) -> None:
+        drop = getattr(self.ctx.audio, "drop_analyzer", None)
+        if self.io is not None and drop is not None:
+            drop(self.role)
+        self.io = None
+
+    @property
+    def status(self) -> str:
+        if self.error or self.io is None:
+            return super().status
+        return "connected" if self.io.live else "lost"
+
+    @property
+    def last(self) -> str:
+        lst = self.io
+        if lst is None:
+            return ""
+        if not lst.live:
+            return f"waiting for {lst.source}"
+        taps = ", ".join(f"{lst.source}:{ch}" + ("" if g == 1.0 else f" ×{g:g}")
+                         for ch, g in lst.taps)
+        return f"{lst.label}  ·  {taps}  ·  {lst.chain.n} bands"
+
+    @property
+    def sources(self) -> tuple[Port, ...]:
+        lst = self.io
+        if lst is None:
+            return ()
+        scheme = f"lane@{self.role}"
+        return tuple(Port(str(i), name, scheme=scheme)
+                     for i, name in enumerate(lst.chain.band_names))
+
+
 def _new_tracker(old: bodytrack.BodyTracker | None, name: str) -> bodytrack.BodyTracker:
     """A fresh tracker for a device opening (its thread starts on the first
     ask), keeping the fit's settings of the one it had."""
@@ -1770,6 +1974,8 @@ def kinds() -> dict[str, type[Base]]:
         "ndi": NdiKind,                     # live media feeds, `media_feeds`
         "syphon": SyphonKind,
         "camera": CameraKind,
+        "audio-in": AudioInDevice,          # an interface's channels, for the analyzers
+        "analyzer": AnalyzerDevice,         # lanes of its own, from one source's taps
     }
 
 
@@ -1829,7 +2035,7 @@ def _controllers_in(entries: list[dict]) -> list[str]:
     out = []
     for e in entries:
         cls = kind_class(str(e.get("kind", "")))
-        if cls is not None:
+        if cls is not None and cls.controller:
             _, feeds, rows = cls.publishes(str(e.get("role", "")), e)
             if feeds or rows:
                 out.append(str(e.get("role", "")))
@@ -1937,7 +2143,7 @@ class DeviceRegistry:
 
     def said(self, role: str, before: str | None, after: str) -> None:
         """The status-change hook: a no-op until the app sets
-        an instance's own (`rig.said = …`, app.py)."""
+        an instance's own (`device_reg.said = …`, app.py)."""
 
     def renamed(self, old: str, new: str) -> None:
         """A controller adopted here is `new`: the file gave `old` to the other Mac's. A
@@ -2103,7 +2309,7 @@ class DeviceRegistry:
         return out
 
     def wants(self) -> tuple[str, ...]:
-        """What a Learn can be armed for on this rig (`Learn.wants`), in
+        """What a Learn can be armed for in this environment (`Learn.wants`), in
         list order, off devices' included (the learn completes once the
         device is on): each device's `wants` — ``desk`` for every MIDI
         role, ``pad``, ``hand:left`` / ``hand:right``, a new device's role."""
@@ -2124,7 +2330,7 @@ class DeviceRegistry:
 
     def _seed_sinks(self, entries: list[dict]) -> None:
         """An enabled entry's old `send` list (`[bridge] send`, the bridge's
-        default ``["lane:*"]`` included) becomes the meta controller's sink rows on
+        default ``["lane@analyzer:*"]`` included) becomes the meta controller's sink rows on
         its role — **once per role**, marked done in `bindings.json` itself
         (`Bindings.sinks_seeded`, never by consuming the owner's config
         key): a role in that list is never seeded again, so deleting every
@@ -2157,10 +2363,8 @@ class DeviceRegistry:
                        "ROUTING (sinks)")
             for why in bad:
                 self._note(f"bindings: [{e.get('kind', role)}] send {why} — not translated")
-        # a file still holding a loadable patch's part waits for the first-launch
-        # migration to rewrite it (routing.Bindings.load): the rows are in
-        # memory until then, and that rewrite keeps them
-        if added and hasattr(table, "write") and getattr(table, "carried", None) is None:
+        # (a file the launch refused is not written: `MetaTable.refused`)
+        if added and hasattr(table, "write"):
             table.write()
 
     def _say_players(self) -> None:
@@ -2330,6 +2534,9 @@ class DeviceRegistry:
         close list for a quit and a restart (the pad included)."""
         for d in reversed(self.devices):
             self._close(d)
+        pads = getattr(self.ctx, "pads", None)
+        if pads is not None:
+            pads.close()                    # the hid hub's scan thread, joined
         store = self.__dict__.get("store")
         if store is not None:
             store.close()
@@ -2371,14 +2578,15 @@ class DeviceRegistry:
     def holders(self) -> dict:
         """scheme → the pointer of the controller that feeds it: what
         `Sources.away_from` asks, so a row acts only on the deck its controller
-        is on. A device with no pointer holds nothing. Made once per device
+        is on. A device with no pointer, or that is no controller (an
+        analyzer: both decks hear it), holds nothing. Made once per device
         list; a pointer's move is seen through the pointer."""
         got = self.__dict__.get("_holders")
         if got is None:
             got = {}
             for d in self.devices:
                 p = getattr(d, "pointer", None)
-                if p is not None:
+                if p is not None and getattr(d, "controller", True):
                     for s in getattr(d, "feeds", ()):
                         got.setdefault(s, p)
             self._holders = got
@@ -2674,8 +2882,8 @@ class Want:
     """One device role the loaded patch's rows name: `state`
     is the registry's view this frame — ``connected`` (listed, live),
     ``lost`` (listed, the hardware away, or in error), ``off`` (listed,
-    ``enabled = false``) or ``missing`` (no entry for the role: "not in this
-    rig"); `scheme` the first scheme a row of it names (``cc``, ``hand``);
+    ``enabled = false``) or ``missing`` (no entry for the role: "not set up on this
+    Mac"); `scheme` the first scheme a row of it names (``cc``, ``hand``);
     `rows` those rows' sources in words, each once, in table order
     ("K1", "right hand y" — routing.row_words)."""
 
@@ -2770,8 +2978,8 @@ def wants(table, registry, only=None) -> list[Want]:
     (graphview). A built-in scheme (`NO_DEVICE_SCHEMES`: ``lane``,
     ``lfo``, ``env``, ``seq``, ``mod``, the keys) is no device's and never
     named. `only`, when given, keeps the rows that land on those ids — a
-    param id, a modifier id, or an id a landing starts with (``fx.acid.2``
-    covers ``fx.acid.2.speed``): `wants_for`. Pure: reads the table and
+    param id, a modifier id, or an id a landing starts with (``acid.2``
+    covers ``acid.2.speed``): `wants_for`. Pure: reads the table and
     the registry (`registry` None: a test rig with nothing listed).
 
     >>> [(w.role, w.state, w.rows) for w in wants(table, meta controller)]   # doctest: +SKIP
@@ -2827,7 +3035,7 @@ def wants_for(table, registry, ids) -> list[Want]:
     """The wants whose rows land on `ids` (for a group node): a collection of param ids and modifier ids, each covering the
     ids under it — `wants(table, registry, only=ids)`.
 
-    >>> wants_for(table, device_reg, ["fx.acid.2", "mod.3"])            # doctest: +SKIP
+    >>> wants_for(table, device_reg, ["acid.2", "mod.3"])            # doctest: +SKIP
     [Want(role='apc40', state='lost', scheme='cc', rows=('K1', 'K2'))]
     """
     return wants(table, registry, only=frozenset(ids))
@@ -2872,8 +3080,8 @@ def missing_chip(ws) -> str | None:
 
 def wanted_lines(ws) -> list[str]:
     """The SYSTEM page's lines under the device lines, one per
-    wanted role the meta controller lacks: "wanted by the preset: leap — not in this
-    rig; 3 rows wait", "wanted by the preset: apc40 — lost; 6 controls
+    wanted role the meta controller lacks: "wanted by the patch: leap — not set up on this
+    Mac; 3 rows wait", "wanted by the patch: apc40 — lost; 6 controls
     wait". Nothing for a connected role, nothing when the loadable patch wants
     nothing."""
     return [f"wanted by the patch: {w.role} — {STATE_WORDS[w.state]}; {w.count} wait"

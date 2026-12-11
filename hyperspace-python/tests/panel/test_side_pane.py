@@ -5,19 +5,19 @@ from __future__ import annotations
 
 import pytest
 from imgui_bundle import imgui
+from support.analyzer import engine
 from support.ui_pane import _click_view, _only, _spills, _st, _tall_driver
 from support.ui_shell import build_rig, frame
 
-from hyperspace import ui, ui_graph, ui_pane
+from hyperspace import routing, ui, ui_analyzers, ui_graph, ui_pane, ui_switcher
 from hyperspace.ui import PAGE_KEYS
 
-from ._3 import SECTION_IDS, inside, pane, pane_rig  # noqa: F401
+from ._3 import SECTION_IDS, inside, list_analyzer, pane, pane_rig  # noqa: F401
 
 
 def test_the_pane_shows_one_view_at_a_time_owned_by_ui_page(tmp_path, monkeypatch):
-    # every page draws headless, twice (the second frame has layout state), the strip
-    # following the analyzer's band count
-    from hyperspace.audio import AudioEngine
+    # every page draws headless, twice (the second frame has layout state); the analyzer
+    # device's pane (GRAPH's side pane on its node) follows its band count
     from hyperspace.control import Control
     from hyperspace.ui import Panel, apply_style, load_fonts
     from hyperspace.view import ViewState
@@ -29,22 +29,29 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_ui_page(tmp_path, monkeypatc
         io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
         apply_style()
         load_fonts()
-        audio = AudioEngine()
-        panel = Panel(Control(audio.chain), audio, ViewState())  # no library: no strips
+        audio, lst = engine()
+        panel = Panel(Control(audio), audio, ViewState())  # no library: no strips
+        dev = list_analyzer(panel)
+
+        def draw(pane=False):
+            imgui.new_frame()
+            panel.draw(1 / 60, 60.0)
+            if pane:
+                imgui.begin("pane")
+                ui_analyzers.body(panel, dev)
+                imgui.end()
+            imgui.end_frame()
+
         for k in range(len(PAGE_KEYS)):
             panel.reg["ui.page"].set(k)
-            for _ in range(2):
-                imgui.new_frame()
-                panel.draw(1 / 60, 60.0)
-                imgui.end_frame()
-        panel.reg["ui.page"].set(PAGE_KEYS.index("analyzer"))
+            draw()
+            draw()
+        panel.reg["ui.page"].set(PAGE_KEYS.index("graph"))
         for change in (panel.reg["band.remove"].fire, panel.reg["band.add"].fire,
                        panel.reg["band.add"].fire):
             change()
-            imgui.new_frame()
-            panel.draw(1 / 60, 60.0)
-            imgui.end_frame()
-        assert audio.chain.n == 7
+            draw(pane=True)
+        assert lst.chain.n == 7
     finally:
         imgui.destroy_context(ctx)
 
@@ -52,7 +59,7 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_ui_page(tmp_path, monkeypatc
         st = _st(r)
         # a walk through the views: each shown alone, the one before gone; GRAPH's slot is the
         # selection again
-        for key in ("lfo", "seq", "audio"):
+        for key in ("loadable", "seq", "audio"):
             r.reg["ui.page"].set(PAGE_KEYS.index(key))
             d.run(d.wait(2))
             assert st["pane_drawn"] == [key], key
@@ -73,9 +80,9 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_ui_page(tmp_path, monkeypatc
 
         # a click on the selection's chip with a section up: `ui.page` and `Panel.page` say so
         # too, so the history has it
-        r.reg["ui.page"].set(PAGE_KEYS.index("fx"))
+        r.reg["ui.page"].set(PAGE_KEYS.index("hands"))
         d.run(d.wait(3))
-        assert r.reg["ui.page"].value == PAGE_KEYS.index("fx")
+        assert r.reg["ui.page"].value == PAGE_KEYS.index("hands")
         d.run(d.click("pane.selection"), d.park())
         assert ui_pane.showing(r.panel) == "selection" and PAGE_KEYS[r.panel.page] == "graph"
         assert r.reg["ui.page"].value == PAGE_KEYS.index("graph")
@@ -92,30 +99,33 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_ui_page(tmp_path, monkeypatc
 def test_page_keys_are_append_only_so_saved_indices_keep_their_slot(pane):  # noqa: F811
     r, d = pane
     st = _st(r)
-    # the FX page is gone; its slot stays, so a key row or an old show that names it lands on
-    # the effects
+    # a retired slot (view, fx, camera, analyzer, fractal: no section of that name) stays in
+    # its place, so a key row or a binding that names one lands on the selection
     assert PAGE_KEYS == [
         "output", "view", "faces", "media", "camera", "lookback", "fx", "audio", "analyzer",
         "routing", "graph", "lfo", "seq", "hands", "loadable", "system", "players", "playlist",
         "fractal"]                                       # (appended, every slot kept)
-    fx = PAGE_KEYS.index("fx")
-    assert "fx" not in st["pane_drawn"]
-    r.reg["ui.page"].set(fx)
-    assert PAGE_KEYS[r.panel.page] == "fx"
-    d.run(d.wait(3))
-    assert ui_pane.showing(r.panel) == "fx" and st["pane_drawn"] == ["fx"]
-    assert inside(d.rect("fx.on"), st["details_rect"])
+    for retired in ("view", "fx", "camera", "analyzer", "fractal"):
+        r.reg["ui.page"].set(PAGE_KEYS.index(retired))
+        assert PAGE_KEYS[r.panel.page] == retired
+        d.run(d.wait(3))
+        assert ui_pane.showing(r.panel) == "selection" and st["pane_drawn"] == ["selection"]
     # set straight, not through the param (⌘[ / ⌘]'s history): the same
+    r.panel.page = PAGE_KEYS.index("seq")
+    d.run(d.wait(3))
+    assert ui_pane.showing(r.panel) == "seq" and st["pane_drawn"] == ["seq"]
+    # the LFO page is gone: its slot shows the selection, where an LFO node is edited
     r.panel.page = PAGE_KEYS.index("lfo")
     d.run(d.wait(3))
-    assert ui_pane.showing(r.panel) == "lfo" and st["pane_drawn"] == ["lfo"]
+    assert ui_pane.showing(r.panel) == "selection" and "lfo" not in st["pane_drawn"]
 
     # the table `ui.page` indexes names a section in every slot, GRAPH's being the selection;
-    # the playlist's slot is kept for saved bindings (the meta controller's now) and shows the
-    # selection, the LOOKBACK page's too and shows fx
+    # the retired slots are kept for saved bindings and show the selection
     assert ui_pane.section_of("graph") == "selection"
-    assert {k for k in PAGE_KEYS if ui_pane.section_of(k) != k} == {"graph", "playlist",
-                                                                    "lookback"}
+    retired = {"view", "faces", "playlist", "lookback", "fx", "camera", "lfo", "media",
+               "analyzer", "fractal"}
+    assert {k for k in PAGE_KEYS if ui_pane.section_of(k) != k} == {"graph"} | retired
+    assert {ui_pane.section_of(k) for k in retired} == {"selection"}
     assert set(ui_pane.KEYS) - set(PAGE_KEYS) == {"selection"}
     # append-only: every saved binding keeps its slot
     assert PAGE_KEYS.index("players") == 16 and PAGE_KEYS.index("system") == 15
@@ -144,7 +154,7 @@ def test_every_section_has_an_icon_and_a_place_in_the_row():
     assert whole[:len(ui_pane.TABS)] == ui_pane.TABS
 
 
-@pytest.mark.parametrize("w, kept", [(0.0, 1), (80.0, 1), (320.0, 7), (10_000.0, 17)])
+@pytest.mark.parametrize("w, kept", [(0.0, 1), (80.0, 1), (320.0, 7), (10_000.0, 9)])
 def test_the_row_holds_what_its_width_allows_and_the_ellipsis_the_rest(w, kept):
     """`split` hands the row as many sections as fit and the ellipsis the
     rest — every section, once, in the row's order; a row wide enough for all
@@ -155,6 +165,30 @@ def test_the_row_holds_what_its_width_allows_and_the_ellipsis_the_rest(w, kept):
     assert shown + rest == list(ui_switcher.order())
     assert len(shown) == kept
     assert (rest == []) == (len(shown) == len(ui_pane.KEYS))
+
+
+def test_the_number_row_picks_a_section_and_minus_and_equal_step_round_them(pane):  # noqa: F811
+    r, d = pane
+    whole = ui_switcher.order()
+    rows = {b.source: b.target for b in routing.keymap() if b.target.startswith("ui.tab.")}
+    assert rows == {**{f"key:{(n + 1) % 10}": f"ui.tab.{n}" for n in range(routing.TAB_KEYS)},
+                    "key:MINUS": "ui.tab.prev", "key:EQUAL": "ui.tab.next"}
+    # 1 is the first tab, 0 the tenth: the row's own order, the menu's sections after
+    for n in (3, 0, min(routing.TAB_KEYS, len(whole)) - 1):
+        r.reg[f"ui.tab.{n}"].fire()
+        d.run(d.wait(2))
+        assert ui_pane.showing(r.panel) == whole[n], n
+    # = and - walk every section, round the end, back to where they began
+    r.reg["ui.tab.0"].fire()
+    seen = []
+    for _ in whole:
+        r.reg["ui.tab.next"].fire()
+        d.run(d.wait(2))
+        seen.append(ui_pane.showing(r.panel))
+    assert seen == [*whole[1:], whole[0]]
+    r.reg["ui.tab.prev"].fire()
+    d.run(d.wait(2))
+    assert ui_pane.showing(r.panel) == whole[-1]
 
 
 @pytest.mark.slow
@@ -202,7 +236,7 @@ def test_cmd_brackets_walk_back_and_forth_through_every_view_shown(pane):  # noq
     a, b = picked[0], next(n for n in picked[1:] if n.id != picked[0].id)
     home = ui_graph.home_page(b)[0]
     d.run(_click_view(d, "loadable"), note())
-    d.run(_click_view(d, "lfo"), note())
+    d.run(_click_view(d, "seq"), note())
     p.select_graph_node(a.id)                          # by code, in a section: no step
     d.run(note(3))
     d.run(d.click("pane.selection"), d.park(), note(2))
@@ -214,12 +248,12 @@ def test_cmd_brackets_walk_back_and_forth_through_every_view_shown(pane):  # noq
     assert step(-1) == (home, b.id)
     assert step(-1) == ("selection", b.id)
     assert step(-1) == ("selection", a.id)             # A selected and centred again
-    assert step(-1)[0] == "lfo"
+    assert step(-1)[0] == "seq"
     assert step(-1)[0] == "loadable"
     assert step(-1) == ("selection", None)             # launch: nothing selected
     assert hist.step(-1) is None
     assert step(1)[0] == "loadable"
-    assert step(1)[0] == "lfo"
+    assert step(1)[0] == "seq"
     assert step(1) == ("selection", a.id)
 
 
@@ -240,12 +274,8 @@ def test_a_section_shown_by_a_click_has_its_controls_found_by_id(pane, key):  # 
 
 
 STAGE2_IDS = {
-    "fx": "fx.on",
-    "media": "media.a.rate",
-    "lfo": "tempo.bpm",
     "seq": "chip.seq.run",
     "audio": "audio.mic",
-    "camera": "camera.zoom",
     "output": "output.fullscreen",
 }
 
@@ -286,9 +316,8 @@ def test_each_later_section_draws_in_the_pane_and_nothing_passes_its_edge(
 
 
 STAGE3_IDS = {
-    "view": "view.bright",
     "routing": "macro.1",
-    "hands": "ghost.on",
+    "hands": "hands.1.on",
     "system": "ui.cheatsheet",
 }
 

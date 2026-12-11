@@ -89,6 +89,7 @@ def run(ctx, state: FxState, name: str, param: str, before: float, after: float,
     at these knobs left it (phase × its rate, `fx.clock_rate` as the app
     reads it), or where `clocks` (uniform → phase) puts it. Every frame is
     DT apart; the clocks move through `run_one`."""
+    name = name if "." in name else f"{name}.1"         # (a file's first node)
     v = state.values[name]
     v.update(on=True, mix=1.0)
     v.update(values or {})

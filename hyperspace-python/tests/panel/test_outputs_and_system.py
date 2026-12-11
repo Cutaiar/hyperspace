@@ -9,6 +9,7 @@ import pytest
 from imgui_bundle import imgui
 from support.ui_pane import _only, _st, _tall_driver
 from support.ui_shell import (
+    SHAPE_BODY,
     _drawn,
     _output_page,
     build_rig,
@@ -30,23 +31,23 @@ from hyperspace.watchdog import RenderWatch, Watchdog
 
 def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monkeypatch):  # noqa: F811
     # the words and the reason, as a pure function of the mutes, the wiring and the frame
-    T = wiring(Wiring())
+    T = wiring()
     words, why = output_shows(S(), False, True, 1.0, T)
     assert why == "" and "scene" in words and "hands" in words
     words, why = output_shows(S(), False, False, 1.0, T)
     assert why == "" and "scene" in words and "hands" not in words
-    words, why = output_shows(S(), True, True, 1.0, wiring(Wiring(), Shows(through=True)))
+    words, why = output_shows(S(), True, True, 1.0, wiring(None, Shows(through=True)))
     assert why == "" and "through" in words
     assert "over" in output_shows(S(), True, True, 1.0, T)[0]
-    words, why = output_shows(S(scene=False), True, True, 1.0, T)
+    words, why = output_shows(S(picture=False), True, True, 1.0, T)
     assert why == "" and "hands" in words and "scene" not in words
-    words, why = output_shows(S(), True, True, 1.0, wiring(Wiring(), Shows(scene=False,
+    words, why = output_shows(S(), True, True, 1.0, wiring(None, Shows(picture=False,
                                                                            through=True)))
     assert why == "" and "hands" in words and "through" in words and "scene" not in words
     words, why = output_shows(S(hands=False, dim=0.8), True, True, 0.8, T)
     assert why == "" and "scene" in words and "64%" in words
-    assert output_shows(S(scene=False, hands=False), True, True, 1.0, T)[1] == "nothing"
-    assert output_shows(S(scene=False), True, False, 1.0, T)[1] == "no hand"
+    assert output_shows(S(picture=False, hands=False), True, True, 1.0, T)[1] == "nothing"
+    assert output_shows(S(picture=False), True, False, 1.0, T)[1] == "no hand"
     assert output_shows(S(dim=0.0), True, True, 1.0, T)[1] == "dim"
     assert output_shows(S(), True, True, 0.0, T)[1] == "master"
     # the page: one "shows:" line per output, a black one saying why, an output that did not
@@ -54,7 +55,7 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     reg, slots = rig.reg, rig.slots
     reg["output.2.hands"].set(False)
     reg["output.2.dim"].set(0.6)
-    reg["output.3.scene"].set(False)
+    reg["output.3.picture"].set(False)
     reg["output.3.hands"].set(False)
     slots[1].error = "present: RuntimeError: lost the context"
     drawn, _ = _output_page(rig, monkeypatch, body=True)
@@ -63,7 +64,7 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     assert len(shows) == len(slots) + 1               # one per window, All outputs' first
     assert "60%" in shows[2] and "black" in shows[3] and "black" not in shows[1]
     assert "present: RuntimeError: lost the context" in drawn
-    reg["ghost.on"].set(False)
+    reg["hands.1.on"].set(False)
     drawn, _ = _output_page(rig, monkeypatch, body=True)
     assert any(s.startswith("hands:") and "ghost" in s for s in drawn)
     slots[1].win, slots[1].missing = None, "screen 2 is not connected"
@@ -71,8 +72,8 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     assert any("projector" in s and "screen 2 is not connected" in s for s in drawn)
     assert len([s for s in drawn if s.startswith("shows: as All")]) == 3
     # black_outputs answers fresh over everything an output is made of
-    wired = Wiring(wires=(Wire("scene", "output.all.image"),), wired=True)
-    sw, other = (NS(scene=True, hands=True, dim=1.0) for _ in range(2))
+    wired = Wiring(wires=(Wire("scene", "output.all.image"),))
+    sw, other = (NS(picture=True, hands=True, dim=1.0) for _ in range(2))
     st = NS(fx=False, hand=False, master=1.0, wiring=wired, cuts=BusCuts())
     p = object.__new__(ui.Panel)
     p.outputs = [NS(n=1, opened=True, switches=sw), NS(n=2, opened=True, switches=other)]
@@ -92,16 +93,16 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     assert black() == []
     sw.dim = 0.0
     assert black() == [1]
-    sw.dim, other.scene = 1.0, False
+    sw.dim, other.picture = 1.0, False
     assert black() == [2]
-    other.scene = True
+    other.picture = True
     st.master = 0.0
     assert black() == []                              # the footer's own "dim black"
     st.master, st.cuts = 1.0, BusCuts(frozenset({bus_wire(2, BUS_PORTS[0])}))
     assert black() == [2]
     st.cuts, st.wiring = BusCuts(), EMPTY             # another patch
     assert black() == [1, 2]
-    st.wiring = Wiring(wires=(Wire("hands.layer", "output.all.hands"),), wired=True)
+    st.wiring = Wiring(wires=(Wire("hands.1.layer", "output.all.hands"),))
     assert black() == [1, 2]
     st.hand = True
     assert black() == []
@@ -115,21 +116,21 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
 
 def test_the_footer_names_a_black_output_and_a_dim(rig, monkeypatch):  # noqa: F811
     reg = rig.reg
-    drawn, _ = _output_page(rig, monkeypatch, "view")
+    drawn, _ = _output_page(rig, monkeypatch, "faces")
     assert not any("black" in s for s in drawn)
-    reg["output.2.scene"].set(False)
+    reg["output.2.picture"].set(False)
     reg["output.2.hands"].set(False)
-    for page in ("view", "loadable", "output"):
+    for page in ("faces", "loadable", "output"):
         drawn, _ = _output_page(rig, monkeypatch, page)
         assert "·  output 2 black" in drawn, page
     reg["output.4.dim"].set(0.0)
-    drawn, _ = _output_page(rig, monkeypatch, "view")
+    drawn, _ = _output_page(rig, monkeypatch, "faces")
     assert "·  outputs 2, 4 black" in drawn
     # the master at black: the footer's "dim black" says it; no output is named for it
-    reg["output.2.scene"].set(True)
+    reg["output.2.picture"].set(True)
     reg["output.4.dim"].set(1.0)
     reg["output.dim"].set(0.0)
-    drawn, _ = _output_page(rig, monkeypatch, "view")
+    drawn, _ = _output_page(rig, monkeypatch, "faces")
     assert "·  dim black" in drawn and not any(s.endswith(" black") and "output" in s
                                                 for s in drawn)
     # the master dim is OUTPUT's first row, and the footer reads `dim NN%` on every page while
@@ -144,13 +145,13 @@ def test_the_footer_names_a_black_output_and_a_dim(rig, monkeypatch):  # noqa: F
     assert rows[0] == "output.dim"
     assert not any("dim " in s for s in said)
     reg["output.dim"].set(0.4)
-    for page in ("output", "view", "system"):
+    for page in ("output", "faces", "system"):
         said.clear()
         frame(rig.panel, page)
         assert "·  dim 40%" in said, page
     reg["output.dim"].set(0.0)
     said.clear()
-    frame(rig.panel, "view")
+    frame(rig.panel, SHAPE_BODY)
     assert "·  dim black" in said
     rig.panel.renderer = NS(dim_error="dim: Error: refused", pattern_error="")
     said.clear()
@@ -202,7 +203,7 @@ def test_system_lists_one_line_per_device_and_every_alert(rig, monkeypatch, tmp_
     # the config error and notes show while they are true
     said = _drawn(monkeypatch)
     rig.panel.config_error = "config: Expected ']' at line 1"
-    rig.panel.config_notes = ["config: [overlay] is now [output] — rename the section"]
+    rig.panel.config_notes = ["config: [output] bg = 'x' is not a number — 0.0"]
     frame(rig.panel, "system")
     assert rig.panel.config_error in said and rig.panel.config_notes[0] in said
     said.clear()
@@ -276,8 +277,9 @@ def test_system_lists_one_line_per_device_and_every_alert(rig, monkeypatch, tmp_
     assert rig.panel.alerts() == []
 
 
-HAND_ROW = Binding("hand:right.y", "view.bright", "position")
+HAND_ROW = Binding("hand:right.y", "shape.1.bright", "position")
 DESK = {"role": "apc40", "kind": "midi", "enabled": True, "port": "APC40", "profile": "apc40"}
+ANALYZER = {"role": "analyzer", "kind": "analyzer", "source": "audio"}   # the rig's routes' lanes
 
 
 def test_a_missing_device_is_said_on_output_the_graph_head_and_system(rig, monkeypatch):  # noqa: F811
@@ -295,7 +297,9 @@ def test_a_missing_device_is_said_on_output_the_graph_head_and_system(rig, monke
     frame(p, "graph")
     frame(p, "graph")
     assert not any("missing" in s for s in seen)          # no registry: nothing
-    p.devices = devices.DeviceRegistry([DESK])
+    p.devices = devices.DeviceRegistry([DESK, ANALYZER], devices.Context(audio=p.audio))
+    p.devices.get("analyzer").io = lst = p.audio.analyzer("analyzer")    # listed, hearing
+    lst.live = True
     rig.router.table.bindings.append(HAND_ROW)
     frame(p, "graph")
     assert "2 devices missing##wants" in seen
@@ -374,7 +378,7 @@ def test_the_footer_shows_each_library_line_once_per_saying(rig, monkeypatch):  
     proj = lib.install
     clock = [1000.0]
     monkeypatch.setattr(ui.time, "monotonic", lambda: clock[0])
-    page_frame(panel, "view")                                      # the first look only remembers
+    page_frame(panel, SHAPE_BODY)                                      # the first look only remembers
     assert panel._message() == ("", False)
     # a line said twice shows twice
     proj.bank[2] = None
@@ -399,7 +403,7 @@ def test_the_footer_shows_each_library_line_once_per_saying(rig, monkeypatch):  
         assert panel._message() == ("install: saved MINE", False)
     # a line assigned in the same words every frame is not said again, and clears on time
     clock[0] += ui.MESSAGE_S + 1
-    frame(panel, "view")
+    frame(panel, SHAPE_BODY)
     lib.say(warning=HOME_UNSET)
     said = dict(lib.said)
     shown = []
@@ -412,22 +416,3 @@ def test_the_footer_shows_each_library_line_once_per_saying(rig, monkeypatch):  
     assert shown[0] == HOME_UNSET and shown[-1] == "" and lib.said == said
     assert "" in shown and all(s == "" for s in shown[shown.index(""):])
     assert abs(shown.index("") * 0.1 - ui.MESSAGE_S) < 0.25   # gone on time
-    # the same scene sent many times in one turn is said once, when it changes
-    scene = reg["scene.select"]
-    panel.control.library = lib                               # as app.py wires it
-    clock[0] += ui.MESSAGE_S + 1
-    scene.set(1)
-    line = lib.status
-    assert line.startswith("analyzer: ") and panel._message() == (line, False)
-    said = dict(lib.said)
-    lib.say(warning=HOME_UNSET)                               # news, a frame later
-    seen = []
-    for _ in range(50):
-        scene.set(1)
-        assert lib.status == line
-        seen.append(panel._message()[0])
-        clock[0] += 0.1
-    assert seen[0] == HOME_UNSET and set(seen) == {HOME_UNSET, ""} and seen[-1] == ""
-    assert lib.said["status"] == said["status"]
-    scene.set(2)
-    assert lib.status != line and panel._message() == (lib.status, False)

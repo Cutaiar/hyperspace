@@ -39,12 +39,12 @@ def _a_meta_sections_body_is_meta_and_another_sections_is_not(pane):
     r, d = pane
     st = ui_graph._state(r.panel)
     p = r.panel
-    d.run(_click_view(d, "analyzer"), d.wait(1))
-    assert st["pane_drawn"] == ["analyzer"]
-    d.run(d.reveal("scene.select"))
-    x0, y0, _x1, _y1 = d.rect("scene.select")          # its top: the pane may clip its bottom
+    d.run(_click_view(d, "audio"), d.wait(1))
+    assert st["pane_drawn"] == ["audio"]
+    d.run(d.reveal("audio.mic"))
+    x0, y0, _x1, _y1 = d.rect("audio.mic")           # its top: the pane may clip its bottom
     d.run(d.move((x0 + 4, y0 + 3)), d.wait(1))
-    assert ui_pane.where(p) == "analyzer" and p.in_meta_section()
+    assert ui_pane.where(p) == "audio" and p.in_meta_section()
     d.run(d.click("pane.loadable"), d.park(), d.wait(1))
     new = "strip.loadable:new" if ui_kit.ready() else "new##new"     # (ui_strip on the kit)
     d.run(d.move(new), d.wait(1))                       # the loadable patches section
@@ -54,13 +54,13 @@ def _a_meta_sections_body_is_meta_and_another_sections_is_not(pane):
 
 
 def _the_focus_never_says_where_you_are(pane):
-    """A key row or a pad focused the analyzer, or a click did an hour ago, and the
+    """A key row or a pad focused the audio section, or a click did an hour ago, and the
     mouse is off the panel, on the desk or in the render window: the deck."""
     r, d = pane
     p = r.panel
     d.run(d.park(), d.wait(1))
-    frame(p, "analyzer")
-    assert ui_pane.showing(p) == "analyzer"
+    frame(p, "audio")
+    assert ui_pane.showing(p) == "audio"
     d.run(d.move((-50.0, -50.0)), d.wait(2))
     assert ui_pane.where(p) is None and not p.in_meta_section()
     assert undo.here() is undo.installed()
@@ -93,44 +93,28 @@ def _a_meta_param_in_a_decks_section_takes_the_meta_stack(pane):
 
 
 def _a_param_undo_does_not_watch_leaves_it_to_the_section(pane):
-    """`band.sel.*` are aliases: over one in the analyzer section, the section says."""
+    """`audio.mic` is never saved: over it in the audio section, the section says. A
+    desk's alias of an analyzer's param (`band.ctl.*`) is none of undo's either; an
+    analyzer device's own param says its own stack."""
     r, d = pane
     p = r.panel
-    frame(p, "analyzer")
-    d.run(d.move("band.sel.thr"), d.wait(2))
-    assert p._param_under is not None and not undo.watched(p._param_under)
+    frame(p, "audio")
+    d.run(d.move("audio.mic"), d.wait(2))
+    assert p._param_under is r.reg["audio.mic"] and not undo.watched(p._param_under)
     assert p.in_meta_section()
+    p._param_under = r.reg["band.ctl.0.thr"]
+    assert not undo.watched(p._param_under) and p.in_meta_section() is True
+    p._param_under = r.reg["band.analyzer.0.thr"]
+    assert p.in_meta_section() == undo.DEVICE + "analyzer"
 
 
 def _the_canvas_is_the_panels_deck_whatever_has_the_focus(pane):
     r, d = pane
     p = r.panel
-    frame(p, "analyzer")
+    frame(p, "audio")
     (x, y), _size = ui_graph._state(p)["details_rect"]
     d.run(d.move((x - 200, y + 200)), d.wait(2))       # left of the pane: the canvas
     assert ui_pane.where(p) is None and not p.in_meta_section()
-
-
-def _a_selected_meta_nodes_param_takes_the_meta_stack(pane):
-    """The selection section shows a node's params: over a meta one of a fixture node
-    it is the meta stack, though the selection is no meta section."""
-    r, d = pane
-    p = r.panel
-    view = ui_graph.view_of(p)
-
-    def metas(n):
-        return [k for _g, pids in ui_graph.side_groups(p, n)[:1] for k in pids
-                if undo.watched(r.reg[k]) and part_of(r.reg[k]) == "shared_meta"]
-
-    node = next((n for n in view.nodes if metas(n)), None)
-    assert node is not None, sorted({n.kind for n in view.nodes})
-    p.select_graph_node(node.id)
-    d.run(d.wait(3))
-    st = ui_graph._state(p)
-    assert "selection" in st["pane_drawn"]
-    meta = metas(node)
-    d.run(d.reveal(meta[0]), d.move(meta[0]), d.wait(2))
-    assert ui_pane.where(p) == "selection" and p.in_meta_section()
 
 
 @pytest.mark.parametrize("scenario", [
@@ -140,14 +124,13 @@ def _a_selected_meta_nodes_param_takes_the_meta_stack(pane):
     _a_meta_param_in_a_decks_section_takes_the_meta_stack,
     _a_param_undo_does_not_watch_leaves_it_to_the_section,
     _the_canvas_is_the_panels_deck_whatever_has_the_focus,
-    _a_selected_meta_nodes_param_takes_the_meta_stack,
 ], ids=lambda f: f.__name__.strip("_"))
 def test_cmd_z_reaches_the_stack_of_the_section_or_param_under_the_mouse(pane, scenario):
     scenario(pane)
 
 
 def test_every_meta_section_named_is_a_real_panel_section():
-    """The owner's three, and audio, which holds the master faders."""
-    assert {"analyzer", "hands", "output"} <= set(META_SECTIONS)
-    assert set(META_SECTIONS) <= set(PAGE_KEYS)
-    assert not {"view", "graph", "routing", "lfo", "loadable"} & set(META_SECTIONS)
+    """Output, hands and audio; an analyzer's settings are its device's, on no section."""
+    assert {"audio", "hands", "output"} <= set(META_SECTIONS)
+    assert set(META_SECTIONS) <= set(PAGE_KEYS) and set(META_SECTIONS) <= set(ui_pane.KEYS)
+    assert not {"view", "graph", "routing", "lfo", "loadable", "analyzer"} & set(META_SECTIONS)

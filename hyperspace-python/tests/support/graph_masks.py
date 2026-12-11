@@ -6,7 +6,7 @@ from __future__ import annotations
 import numpy as np
 
 from hyperspace import graph as G
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 from support.graph_faces import _fbo, _px, _rgba
 from support.graph_resize import FACTORY_FRAME
 from support.graph_wired import wired
@@ -14,18 +14,18 @@ from support.graph_wired import wired
 MATTE = {"kind": "matte"}
 BLACK = (0, 0, 0)
 SIZE = (64, 48)
-OUT = [("channel.a", "matte.image"), ("matte", "output.2.image")]
+OUT = [("channel.a", "matte.1.image"), ("matte.1", "output.2.image")]
 
 
 def _views(n=2, size=(64, 48)):
-    return [View(Switches(), size) for _ in range(n)]
+    return [OutputDraw(Switches(), size) for _ in range(n)]
 
 
 def _renderer(ctx, media=None, pairs=OUT, nodes=(MATTE,)):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = media
     spec = G.read_graph(wired(*pairs, *FACTORY_FRAME, nodes=list(nodes)),
                         effects=set(r.fx.state.specs))
@@ -35,13 +35,13 @@ def _renderer(ctx, media=None, pairs=OUT, nodes=(MATTE,)):
 
 
 def _draw(ctx, r, s, size=SIZE, n=2):
-    vs = [View(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
+    vs = [OutputDraw(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
     r.draw_outputs(s, *size, 1.0, vs, t_now=2.0)
     assert ctx.error == "GL_NO_ERROR"
     return _px(vs[1].target)
 
 
-def _mask(r, name="matte"):
+def _mask(r, name="matte.1"):
     keys = [k for k in r._frames if isinstance(k, tuple) and k[0] == f"{name}#mask"]
     assert len(keys) == 1, keys
     return r._frames[keys[0]][0]

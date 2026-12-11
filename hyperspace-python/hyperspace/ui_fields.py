@@ -20,25 +20,49 @@ modulation dot (`_mod_dot`) and a picked desk control (`_ctx_pick`, through
 - `toggles`: TOGGLEs side by side as one joined group, lit while on;
 - `button`: a TRIGGER — the kit's Button;
 - `pad`: two or three CONTINUOUS params as one XY pad (an XYZ volume with a
-  third), a knob for each.
+  third), a knob for each;
+- `knob_field`: a CONTINUOUS param as a knob with its label and readout
+  beside it; `knob_field_h` is its height. `dial` is the knob itself, the
+  one a pad's axis turns too: it keeps everything `slider` keeps (menu,
+  label menu, learn frame, FINE tooltip, ⇧ fine, detent snap, Ctrl+click
+  typing, undo, the effective value, the desk pick's disabled look).
 
-Every CONTINUOUS fader is drawn by its `Shape`: unipolar, filled
+Which of a slider and a knob a CONTINUOUS param gets is the param's own
+(`Param.widget`, a slider unless it says knob), honoured by the places
+that size themselves from the control: `any_param`, `labelled`, `height`,
+`labelled_h`, `form` and `inline_fader`. `slider` always draws a slider.
+The panel's one-frame-tall calls — `inline_slider`, behind `Panel._slider`,
+`_row` and `half` — draw a slider whatever the param asks: their rows are
+laid out against one frame's height.
+
+Every CONTINUOUS fader is drawn by its `FaderMarks`: unipolar, filled
 from the left; bipolar, filled from its zero with a detent there; unity, a
 multiplier filled from its 1 with a detent there; and a stepped (integer)
 one with a tick per step, thinned where they would crowd.
 
 A rectangle is (x, y, w, h) in screen pixels, as `ui_kit.block` gives one.
+
+`group` frames whatever is drawn inside it with a thin rounded border and the
+group's title set into the top edge; the border and its padding stay inside
+the pane's width, and every control inside keeps its own behaviour. A param
+label that starts with the title of the group it is drawn in is shown
+without it (`group_label`): "Camera 1 yaw" reads "Yaw" in the frame
+titled "Camera 1". The param's own label, which its menus and tooltips use,
+is unchanged.
 """
 
 from __future__ import annotations
 
 import math
+from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from imgui_bundle import imgui
 
-from . import fx, ui, ui_kit, undo
-from .params import Kind
+from . import fx, ui, ui_dial, ui_kit, undo
+from .params import Kind, Widget
+from .view import effect_owner
 
 SELECT_SIZE = "sm"       # 28 tall, as `ui.FIELD_ROW_H`
 BUTTON_SIZE = "sm"
@@ -88,6 +112,84 @@ def _label_hit(panel, a, x: float, y: float, w: float, h: float) -> None:
     panel._ctx_label(a)
 
 
+# ---------------------------------------------------------------- group
+
+_TITLES: list[str] = []   # the titles of the groups being drawn, innermost last
+
+
+def group_label(title: str, label: str) -> str:
+    """`label` without its leading `title` and the space after it, its first
+    letter capitalised; `label` as it was when it does not start so or
+    would be left empty."""
+    head = title + " "
+    if not title or not label.startswith(head) or not label[len(head):].strip():
+        return label
+    rest = label[len(head):]
+    return rest[0].upper() + rest[1:]
+
+
+def words_of(a, label: str | None = None) -> str:
+    """The label a control for param `a` shows: `label` where given, else
+    the param's own, without the title of the group it is drawn in."""
+    if label is not None:
+        return label
+    return group_label(_TITLES[-1], a.label) if _TITLES else a.label
+
+
+@contextmanager
+def group(title: str):
+    """Everything drawn in the block frames itself: a thin rounded border
+    (`ui.LINE`, `ui.ROUND`) round it, `title` in the label face set into the
+    top edge, padded by `tokens.SPACE[2]` each side. The content is as wide as
+    the window's content less that padding both sides, so a form or a line
+    of wrapped text in it stays inside the border. Without the kit, the
+    block alone."""
+    if not ui_kit.ready():
+        yield
+        return
+    T = _m("tokens")
+    pad = T.SPACE[2]
+    hh = head_h()
+    imgui.spacing()
+    p0 = imgui.get_cursor_screen_pos()
+    x, y, w = p0.x, p0.y, imgui.get_content_region_avail().x
+    win = imgui.internal.get_current_window()
+    right, region = win.work_rect.max.x, win.content_region_rect.max.x
+    win.work_rect.max.x = right - pad
+    win.content_region_rect.max.x = region - pad
+    imgui.indent(pad)
+    imgui.set_cursor_screen_pos(imgui.ImVec2(x + pad, y + hh + T.SPACE[2]))
+    _TITLES.append(title)
+    try:
+        yield
+    finally:
+        _TITLES.pop()
+        imgui.unindent(pad)
+        win.work_rect.max.x = right
+        win.content_region_rect.max.x = region
+    bottom = imgui.get_cursor_screen_pos().y + pad - imgui.get_style().item_spacing.y
+    top = y + hh / 2
+    dl = imgui.get_window_draw_list()
+    tw = ui._micro_width(title)
+    _frame(dl, x + 0.5, top + 0.5, w - 1.0, bottom - top - 1.0, ui.ROUND,
+           x + pad - T.SPACE[1], x + pad + tw + T.SPACE[1])
+    text(dl, x + pad, y, hh, title, "micro", ui.FONT_MICRO, ui.DIM)
+    ui_kit.end_block((x, y, w, bottom - y))
+
+
+def _frame(dl, x: float, y: float, w: float, h: float, r: float, gap0: float, gap1: float) -> None:
+    """A rounded border round (x, y, w, h) as one stroke, its top edge open
+    from `gap0` to `gap1` (x) for the title."""
+    col = ui.u32(ui.LINE)
+    half = math.pi / 2
+    dl.path_line_to(imgui.ImVec2(gap1, y))
+    for cx, cy, a in ((x + w - r, y + r, -half), (x + w - r, y + h - r, 0.0),
+                      (x + r, y + h - r, half), (x + r, y + r, 2 * half)):
+        dl.path_arc_to(imgui.ImVec2(cx, cy), r, a, a + half, 8)
+    dl.path_line_to(imgui.ImVec2(gap0, y))
+    dl.path_stroke(col, thickness=1.0)
+
+
 # ---------------------------------------------------------------- slider
 
 def slider(panel, k, pid: str, rect, label: str | None = None, *,
@@ -128,12 +230,12 @@ def readout(label: str, value: str) -> str:
 def _head(panel, k, a, p, x, y, w, h, label) -> None:
     B, T = _m("box"), _m("tokens")
     value = panel._mod_text(p) if p.modulated else p.text()
-    value = readout(a.label if label is None else label, value)
+    words = words_of(a, label)
+    value = readout(words, value)
     tw = ui._readout_width(value)
     lab, val = B.flex(B.Rect(x, y, w, h), [B.Item(grow=1), B.Item(w=tw, shrink=0)],
                       direction="row", gap=T.SPACE[2])
-    words = ui.fit_micro(a.label if label is None else label, lab.w)
-    text(k.dl, lab.x, y, h, words, "micro", ui.FONT_MICRO, ui.DIM)
+    text(k.dl, lab.x, y, h, ui.fit_micro(words, lab.w), "micro", ui.FONT_MICRO, ui.DIM)
     text(k.dl, val.x, y, h, value, "num", ui.FONT_NUM, ui.RED if p.modulated else ui.TEXT)
     _label_hit(panel, a, lab.x, y, lab.w, h)
 
@@ -175,7 +277,7 @@ def _slider(panel, k, a, p, x, y, w, h, box=None) -> bool:
     imgui.push_style_var(imgui.StyleVar_.frame_padding, imgui.ImVec2(0, (h - ui.FONT_NUM) / 2))
     imgui.push_style_var(imgui.StyleVar_.grab_min_size, thumb)
     imgui.push_font(ui._FONTS["num"], ui.FONT_NUM)
-    shape = shape_of(panel, p)
+    fm = marks_of(panel, p)
     # Ctrl+click: a typed value is not snapped. Last frame's answer, read
     # before the slider writes this frame's: Enter ends the text entry on
     # the frame the value lands
@@ -183,7 +285,7 @@ def _slider(panel, k, a, p, x, y, w, h, box=None) -> bool:
     try:
         changed, nv = I.slider(k, a.id, x, y, w, h, value, lo, hi, fine=False,
                                disabled=_dim(panel), fmt=shown, flags=flags, frac=t0,
-                               origin=shape.origin, box=box is not None)
+                               origin=fm.origin, box=box is not None)
     finally:
         imgui.pop_font()
         imgui.pop_style_var(2)
@@ -202,9 +304,9 @@ def _slider(panel, k, a, p, x, y, w, h, box=None) -> bool:
     panel._learn_frame(a)
     cy = y + h / 2
     if box is None:                         # (a value box: no marks, no ghost on a track)
-        marks(k.dl, shape, x + thumb / 2, span, cy, tbl["track_h"] / 2)
+        marks(k.dl, fm, x + thumb / 2, span, cy, tbl["track_h"] / 2)
     if changed and not own and not typed:
-        nv = _snap(p, shape, nv, span)      # a drag near a detent lands on it
+        nv = _snap(p, fm, nv, span)      # a drag near a detent lands on it
     if p.modulated:                         # the effective value: a white tick on the track
         gx = x + thumb / 2 + span * min(max(p.eff_norm, 0.0), 1.0)
         k.dl.add_rect_filled(imgui.ImVec2(gx - 1.5, cy - 5), imgui.ImVec2(gx + 1.5, cy + 5),
@@ -225,7 +327,126 @@ def _slider(panel, k, a, p, x, y, w, h, box=None) -> bool:
     return True
 
 
-# ---------------------------------------------------------------- shapes
+LOG_ZERO = 1e-3           # the floor imgui's logarithmic slider uses where its range starts at 0
+
+
+@dataclass(frozen=True)
+class Reading:
+    """What a `field` did this frame: `changed` when the value moved (`value`
+    is the new one), `active` while the pointer holds the thumb, `let_go` on
+    the frame it is released after an edit."""
+
+    changed: bool
+    value: float
+    active: bool
+    let_go: bool
+
+
+def field_h() -> float:
+    """The height `field` wants: a slider field's."""
+    return slider_h()
+
+
+def field(panel, k, key: str, rect, label: str, value: float, lo: float, hi: float,
+          fmt: str, tip: str = "", *, whole: bool = False, log: bool = False,
+          disabled: bool = False, origin: float | None = None) -> Reading:
+    """A slider field with no `Param` behind it, in `rect` (`field_h` tall):
+    `label` (DIM, cut to fit) and the readout (`fmt % value`) in a header over
+    the kit's slider — the look `slider` gives a param. The caller owns the
+    value: it reads `Reading.value` when `changed`. `whole` steps through whole
+    numbers, `log` is logarithmic (`lo` > 0), `origin` the throw fraction the
+    fill starts from (0, or the zero of a range that holds one). ⇧-drag is the
+    panel's fine mode. The control's imgui id is ``##<key>`` and its item is
+    the last one when this returns; `tip` shows over it."""
+    B, T = _m("box"), _m("tokens")
+    x, y, w, _ = rect
+    value = float(value)
+    log = log and lo >= 0 and hi > 0
+    z = lo if lo > 0 else LOG_ZERO         # imgui's log scale starts from a floor where lo is 0
+    t0 = ((math.log(value / z) / math.log(hi / z) if value > z else 0.0) if log
+          else (value - lo) / ((hi - lo) or 1.0))
+    if origin is None:
+        origin = -lo / (hi - lo) if lo < 0 < hi else 0.0
+    shown = fmt % (round(value) if whole else value) if "%" in fmt else fmt
+    hh = head_h()
+    tw = ui._readout_width(shown)
+    lab, val = B.flex(B.Rect(x, y, w, hh), [B.Item(grow=1), B.Item(w=tw, shrink=0)],
+                      direction="row", gap=T.SPACE[2])
+    text(k.dl, lab.x, y, hh, ui.fit_micro(label, lab.w), "micro", ui.FONT_MICRO, ui.DIM)
+    text(k.dl, val.x, y, hh, shown, "num", ui.FONT_NUM, ui.DIM if disabled else ui.TEXT)
+    sy, sh = y + hh + T.SPACE[1], ui.FIELD_SLIDER_H
+    thumb = k.slider_tbl["thumb"]
+    imgui.push_style_var(imgui.StyleVar_.frame_padding, imgui.ImVec2(0, (sh - ui.FONT_NUM) / 2))
+    imgui.push_style_var(imgui.StyleVar_.grab_min_size, thumb)
+    imgui.push_font(ui._FONTS["num"], ui.FONT_NUM)
+    try:
+        changed, v = _m("interact").slider(
+            k, key, x, sy, w, sh, value, lo, hi, fine=False, disabled=disabled,
+            fmt=shown.replace("%", "%%"),
+            flags=imgui.SliderFlags_.logarithmic if log else 0,
+            frac=min(max(t0, 0.0), 1.0), origin=origin)
+    finally:
+        imgui.pop_font()
+        imgui.pop_style_var(2)
+    active = imgui.is_item_active()
+    let_go = imgui.is_item_deactivated_after_edit()
+    own, t = panel._fine_throw(t0, w - thumb - 2 * GRAB_PAD)
+    if own:
+        changed = t is not None
+        if t is None:
+            v = value
+        elif log:
+            v = lo if t <= 0.0 else z * (hi / z) ** t
+        else:
+            v = lo + t * (hi - lo)
+    if tip and imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
+        ui.tooltip(tip)
+    if changed:
+        if not math.isfinite(v):            # a typed "nan" or "inf" writes nothing
+            return Reading(False, value, bool(active), False)
+        undo.by_hand(True)
+        v = min(max(round(v) if whole else v, lo), hi)
+    return Reading(bool(changed), float(v), bool(active), bool(let_go))
+
+
+def choice(panel, k, key: str, rect, names, cur: int, tip: str = "", *,
+           disabled: bool = False) -> int | None:
+    """A Select with no `Param` behind it, in `rect`: a row per name, `cur`
+    checked. The chosen index when another is picked, else None. The
+    control's imgui id is ``##<key>``; `tip` shows over it."""
+    M = _m("menu")
+    x, y, w, h = rect
+    items = [M.Item(id=str(i), label=n, checked=i == cur) for i, n in enumerate(names)]
+    cap = 2 * M.PAD + SELECT_ROWS_MAX * M.ITEM_H
+    chosen, _open = _m("interact").select(
+        k, key, x, y + (h - ui.FIELD_ROW_H) / 2, w,
+        names[cur] if 0 <= cur < len(names) else "", items,
+        size=SELECT_SIZE, disabled=disabled, max_h=cap)
+    if tip and imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
+        ui.tooltip(tip)
+    if chosen is not None and int(chosen) != cur:
+        return int(chosen)
+    return None
+
+
+def labelled_choice_h() -> float:
+    """The row `labelled_choice` wants: a header and the select, as an enum's
+    in `labelled_h`."""
+    return head_h() + _m("tokens").SPACE[1] + ui.FIELD_ROW_H
+
+
+def labelled_choice(panel, k, key: str, rect, label: str, names, cur: int,
+                    tip: str = "") -> int | None:
+    """`choice` under its label, laid out as `labelled` lays an enum: a row a
+    pane stacks with its params. The chosen index, or None."""
+    x, y, w, _ = rect
+    hh = head_h()
+    text(k.dl, x, y, hh, ui.fit_micro(label, w), "micro", ui.FONT_MICRO, ui.DIM)
+    sy = y + hh + _m("tokens").SPACE[1]
+    return choice(panel, k, key, (x, sy, w, ui.FIELD_ROW_H), names, cur, tip)
+
+
+# ---------------------------------------------------------------- marks
 #
 # One abstraction draws every continuous fader: what kind of quantity it is
 # says where its fill starts, where its detent is, and whether it has steps.
@@ -235,7 +456,7 @@ TICK_STRIDES = (1, 2, 4, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000)
 
 
 @dataclass(frozen=True)
-class Shape:
+class FaderMarks:
     """How a CONTINUOUS param's fader is drawn.
 
     - `polarity`: UNIPOLAR (0..1-like, rests at 0 or the top: filled from
@@ -262,7 +483,7 @@ class Shape:
 def _spec_of(panel, p):
     """The effect file's `@param` behind `p` (`fx.ParamSpec`), or None for
     a param that is not an effect's own uniform."""
-    if not p.id.startswith("fx."):
+    if effect_owner(p.id) is None:
         return None
     files = getattr(getattr(panel.reg, "fx_state", None), "files", None)
     got = fx.param_of(p.id, files) if files else None
@@ -290,8 +511,8 @@ def polarity(lo: float, hi: float, log: bool, default: float | None, said: str =
     return UNIPOLAR
 
 
-def shape_of(panel, p) -> Shape:
-    """`p`'s `Shape`, from its range, its taper, and — for an effect's own
+def marks_of(panel, p) -> FaderMarks:
+    """`p`'s `FaderMarks`, from its range, its taper, and — for an effect's own
     param — its file's `@param` line (its default and any marker)."""
     spec = _spec_of(panel, p)
     log = bool(p.log or (p.taper is not None and p.taper.log and p.lo > 0))
@@ -320,7 +541,7 @@ def shape_of(panel, p) -> Shape:
         u = p.taper.unity / steps
         if detent is None or abs(u - detent) > 1e-9:
             notches += (u,)
-    return Shape(polarity=pol, origin=0.0 if detent is None else detent, detent=detent,
+    return FaderMarks(polarity=pol, origin=0.0 if detent is None else detent, detent=detent,
                  neutral=neutral, notches=notches, lo=lo, hi=hi)
 
 
@@ -344,35 +565,35 @@ def ticks(lo: int, hi: int, span: float, gap: float | None = None) -> list[float
     return [0.0, *inner, 1.0]
 
 
-def marks(dl, shape: Shape, x0: float, span: float, cy: float, half: float) -> None:
+def marks(dl, fm: FaderMarks, x0: float, span: float, cy: float, half: float) -> None:
     """A fader's marks over its throw (`x0`, `span` px; the track `half`
     tall each side of `cy`): a notch above and below at each of the
-    shape's notches, and a stepped param's ticks under the track."""
+    marks' notches, and a stepped param's ticks under the track."""
     col = ui.u32(ui.FAINT)
-    for t in shape.notches:
+    for t in fm.notches:
         nx = x0 + span * t
         dl.add_line(imgui.ImVec2(nx, cy - half - ui.FIELD_NOTCH - 3),
                     imgui.ImVec2(nx, cy - half - ui.FIELD_NOTCH), col, 1.5)
         dl.add_line(imgui.ImVec2(nx, cy + half + ui.FIELD_NOTCH),
                     imgui.ImVec2(nx, cy + half + ui.FIELD_NOTCH + 3), col, 1.5)
-    if shape.hi > shape.lo:
+    if fm.hi > fm.lo:
         tc = ui.u32(ui.TICK)
         y0 = cy + half + ui.FIELD_NOTCH
-        for t in ticks(shape.lo, shape.hi, span):
+        for t in ticks(fm.lo, fm.hi, span):
             tx = round(x0 + span * t) + 0.5
             dl.add_line(imgui.ImVec2(tx, y0), imgui.ImVec2(tx, y0 + ui.TICK_H), tc, 1.0)
 
 
-def _snap(p, shape: Shape, nv: float, span: float) -> float:
+def _snap(p, fm: FaderMarks, nv: float, span: float) -> float:
     """A dragged fader's new value `nv` (a taper's position) moved onto
-    the shape's detent when it lands within `ui.DETENT_PX` of it."""
-    if shape.detent is None or shape.neutral is None or span <= 0:
+    its marks' detent when it lands within `ui.DETENT_PX` of it."""
+    if fm.detent is None or fm.neutral is None or span <= 0:
         return nv
     try:
         t = nv / p.taper.steps if p.taper is not None else float(p._norm_of(nv))
     except Exception:  # noqa: BLE001 — a value the param cannot place
         return nv
-    return shape.neutral if abs(t - shape.detent) * span <= ui.DETENT_PX else nv
+    return fm.neutral if abs(t - fm.detent) * span <= ui.DETENT_PX else nv
 
 
 # ---------------------------------------------------------------- pads
@@ -447,10 +668,12 @@ def pad_h(w: float, n: int) -> float:
     return head_h() + T.SPACE[1] + body
 
 
-def pad(panel, k, pids, label: str, rect) -> dict:
+def pad(panel, k, pids, label: str, rect, flip: str = "") -> dict:
     """Two params (an XY pad) or three (an XYZ volume) in `rect`: a header
     (the pad's label), the square, and a knob per axis, its value under it.
-    Returns {param id: (its knob's min, max)} for a caller that frames them
+    `flip` names the square's axes ("x", "y") whose param runs the other
+    way (a y-down param): the square shows it reversed, so up on the pad is
+    up on screen; its knob keeps the param's own direction. Returns {param id: (its knob's min, max)} for a caller that frames them
     again (`ui_fx._relearn_frame`)."""
     T = _m("tokens")
     x, y, w, _h = rect
@@ -461,7 +684,7 @@ def pad(panel, k, pids, label: str, rect) -> dict:
     text(k.dl, x, y, hh, ui.fit_micro(label, w), "micro", ui.FONT_MICRO, ui.DIM)
     top = y + hh + T.SPACE[1]
     side, beside = _knob_layout(w, len(pids))
-    _square(panel, k, acts, ps, x, top, side, label)
+    _square(panel, k, acts, ps, x, top, side, label, flip)
     out = {}
     kw = 2 * ui.KNOB_R
     for i, (a, p) in enumerate(zip(acts, ps)):
@@ -476,14 +699,20 @@ def pad(panel, k, pids, label: str, rect) -> dict:
     return out
 
 
-def _square(panel, k, acts, ps, x, y, side, label) -> None:
+def _square(panel, k, acts, ps, x, y, side, label, flip: str = "") -> None:
     """The pad's square: X right, Y up, a click or a drag sets both bases
-    at the pointer (⇧ held: a tenth of the drag, from where they were); the
+    at the pointer, each axis onto its detent within `ui.DETENT_PX` of it
+    (⇧ held: a tenth of the drag, from where they were); the
     dot at the bases, the effective values a white dot while a lane rides
-    either, and a volume's depth a halo about each."""
+    either, and a volume's depth a halo about each. An axis in `flip` is
+    drawn and dragged reversed (`pad`)."""
     dl = k.dl
     px, py = ps[0], ps[1]
-    shapes = [shape_of(panel, p) for p in ps]
+    fx, fy = "x" in flip, "y" in flip
+
+    def view(t, flipped):                   # a throw fraction to the square's, and back
+        return 1.0 - t if flipped else t
+    fms = [marks_of(panel, p) for p in ps]
     imgui.set_cursor_screen_pos(imgui.ImVec2(x, y))
     imgui.invisible_button(f"##pad.{acts[0].id}", imgui.ImVec2(side, side))
     active, hovered = imgui.is_item_active(), imgui.is_item_hovered()
@@ -491,7 +720,8 @@ def _square(panel, k, acts, ps, x, y, side, label) -> None:
         ui.tooltip(f"{label}: x {acts[0].label}, y {acts[1].label}"
                    + (f", z (the halo) {acts[2].label}" if len(acts) > 2 else "")
                    + f"\ndrag to set x and y together\n{ui.FINE_TIP}")
-    st = _held(panel, f"pad.{acts[0].id}", active and not _dim(panel), lambda: (px.norm, py.norm))
+    st = _held(panel, f"pad.{acts[0].id}", active and not _dim(panel),
+               lambda: (view(px.norm, fx), view(py.norm, fy)))
     if st is not None:
         io = imgui.get_io()
         st["fine"] = st["fine"] or io.key_shift
@@ -505,8 +735,13 @@ def _square(panel, k, acts, ps, x, y, side, label) -> None:
         else:
             m = imgui.get_mouse_pos()
             st["t"] = [(m.x - x) / side, 1.0 - (m.y - y) / side]
-        moved = _write_norm(px, st["t"][0])
-        moved = _write_norm(py, st["t"][1]) or moved
+        tx, ty = view(st["t"][0], fx), view(st["t"][1], fy)
+        if not st["fine"]:                  # a plain drag near an axis's detent lands on it
+            tx, ty = (s.detent if s.detent is not None and abs(t - s.detent) * side <= ui.DETENT_PX
+                      else t for s, t in zip(fms, (tx, ty)))
+            st["t"] = [view(tx, fx), view(ty, fy)]     # ⇧ joining later starts from the snap
+        moved = _write_norm(px, tx)
+        moved = _write_norm(py, ty) or moved
         if moved:
             undo.by_hand(True)
     # the ground, a frame, the neutral cross and the quarters
@@ -517,8 +752,8 @@ def _square(panel, k, acts, ps, x, y, side, label) -> None:
         c = ui.u32(ui.LINE)
         dl.add_line(imgui.ImVec2(x + side * q, y + 2), imgui.ImVec2(x + side * q, y + side - 2), c, 1.0)
         dl.add_line(imgui.ImVec2(x + 2, y + side * q), imgui.ImVec2(x + side - 2, y + side * q), c, 1.0)
-    nx = shapes[0].detent if shapes[0].detent is not None else 0.5
-    ny = shapes[1].detent if shapes[1].detent is not None else 0.5
+    nx = view(fms[0].detent if fms[0].detent is not None else 0.5, fx)
+    ny = view(fms[1].detent if fms[1].detent is not None else 0.5, fy)
     c = ui.u32(ui.FAINT)
     dl.add_line(imgui.ImVec2(x + side * nx, y + 2), imgui.ImVec2(x + side * nx, y + side - 2), c, 1.0)
     dl.add_line(imgui.ImVec2(x + 2, y + side * (1 - ny)), imgui.ImVec2(x + side - 2, y + side * (1 - ny)),
@@ -530,7 +765,7 @@ def _square(panel, k, acts, ps, x, y, side, label) -> None:
     def halo(t):                            # a volume's depth: a ring about the dot
         return ui.PAD_DOT_R + 4 + t * side * 0.15
 
-    dot = at(px.norm, py.norm)
+    dot = at(view(px.norm, fx), view(py.norm, fy))
     # the crosshair through the dot, the value fill's red
     fill = ui.u32(ui.FILL)
     dl.add_line(imgui.ImVec2(dot.x, y + 1), imgui.ImVec2(dot.x, y + side - 1), fill, 2.0)
@@ -540,7 +775,7 @@ def _square(panel, k, acts, ps, x, y, side, label) -> None:
         dl.add_circle_filled(dot, halo(ps[2].norm), ui.u32(ui.FILL), 48)
         dl.add_circle(dot, halo(ps[2].norm), ui.u32(ui.RED), 48, 1.5)
     if any(p.modulated for p in ps):        # where the lanes have it now
-        g = at(px.eff_norm, py.eff_norm)
+        g = at(view(px.eff_norm, fx), view(py.eff_norm, fy))
         dl.add_line(dot, g, ui.u32(ui.GHOST), 1.5)
         if len(ps) > 2:
             dl.add_circle(g, halo(ps[2].eff_norm), ui.u32(ui.GHOST), 48, 1.5)
@@ -552,72 +787,274 @@ def _square(panel, k, acts, ps, x, y, side, label) -> None:
                   ui.u32(ui.TEXT), 32, 2.0 if active or hovered else 1.5)
 
 
-KNOB_SWEEP = 1.5 * math.pi     # radians the knob turns over its throw, the gap at the bottom
+# ---------------------------------------------------------------- knobs
+#
+# A knob is a param's control as a slider is: its `##<id>` item last, so the
+# panel's menu, label menu, learn frame, tooltip and desk pick act on it, and
+# every write lands on the base. It turns by a vertical drag (up raises it)
+# over `ui.KNOB_THROW` px; ⇧ held, a tenth as far (none for an integer, as a
+# slider has none). A drag is relative: it adds up unrounded (`_held`), so a
+# slow one crosses a taper's detents, and it lands on its marks' detent
+# when it comes within `ui.DETENT_PX` of it — once it has been outside that
+# zone, so a drag that starts on the detent moves off it by a pixel. A
+# double-click returns it to its detent (or, for an effect's param with no
+# detent, the file's default). Ctrl+click types a value: imgui's own text
+# entry over the knob (`temp_input_text`, as `imgui.slider_float` does it),
+# in the slider's units — a taper's detent, an integer's whole value, else
+# the value — and, like a slider's, not snapped. While a desk control is
+# picked it is disabled and drawn faded.
+#
+# Its look comes from the param, as a fader's does from `marks_of`:
+# unipolar, an arc filled from the start; bipolar or unity, filled from the
+# detent with a notch there, lit while the base sits on it; a log range,
+# 1-2-5 scale ticks round it (`ui_dial.ticks`); integer or tapered steps, a
+# dot per step (thinned as `ticks` thins a fader's); `wrap`, endless — a
+# whole ring with no stops, the value wrapping round it; and while a lane
+# rides it the effective value a white dot on the ring with the span from
+# the base to it.
+
+
+def _ink(col, fade: float = 1.0) -> int:
+    """`col` as the draw list takes it, its alpha × `fade` (a disabled knob's)."""
+    return ui.u32(imgui.ImVec4(col.x, col.y, col.z, col.w * fade))
+
+
+def at(cx: float, cy: float, r: float, a: float) -> imgui.ImVec2:
+    """The point `r` from (`cx`, `cy`) at screen angle `a`."""
+    return imgui.ImVec2(cx + math.cos(a) * r, cy + math.sin(a) * r)
+
+
+def arc(dl, cx: float, cy: float, r: float, t0: float, t1: float, col: int, w: float,
+        endless: bool = False) -> None:
+    """A stroke of colour `col` (packed) along a knob's throw from `t0` to
+    `t1`, either order — `ui_dial.angle`'s, or with `endless` a whole turn
+    per unit from straight up (`ui_dial.turn_angle`)."""
+    if endless:
+        a0 = -math.pi / 2 + 2 * math.pi * min(t0, t1)
+        a1 = -math.pi / 2 + 2 * math.pi * max(t0, t1)
+    else:
+        a0, a1 = sorted((ui_dial.angle(t0), ui_dial.angle(t1)))
+    if a1 - a0 < 1e-3:
+        return
+    dl.path_arc_to(imgui.ImVec2(cx, cy), r, a0, a1, max(6, int((a1 - a0) * r / 3)))
+    dl.path_stroke(col, thickness=w)
+
+
+def _log_range(p) -> tuple[float, float] | None:
+    """`p`'s range when its throw is logarithmic and starts above 0, for
+    its scale ticks; else None."""
+    if p.lo > 0 and (p.log or (p.taper is not None and p.taper.log)):
+        return float(p.lo), float(p.hi)
+    return None
+
+
+def _home(panel, p, fm: FaderMarks) -> float | None:
+    """The throw fraction a double-click returns `p` to: its detent, else
+    an effect's file default, else None."""
+    if fm.detent is not None:
+        return fm.detent
+    spec = _spec_of(panel, p)
+    if spec is None:
+        return None
+    try:
+        return min(max(float(p._norm_of(spec.default)), 0.0), 1.0)
+    except Exception:  # noqa: BLE001 — a default the param cannot place
+        return None
+
+
+def _typed_text(p) -> str:
+    """The value Ctrl+click puts in the field, in the slider's units."""
+    if p.taper is not None:
+        return str(p.position())
+    if p.integer:
+        return str(int(p.base))
+    return f"{float(p.base):.6g}"
+
+
+def _write_typed(p, v: float) -> bool:
+    """Write a typed value `v` (the slider's units) to `p`'s base, unsnapped.
+    True when written; a non-finite value writes nothing."""
+    if not math.isfinite(v):
+        return False
+    if p.taper is not None:
+        p.set_position(round(v))
+    elif p.integer:
+        p.set_value(round(v))
+    else:
+        p.set_value(v)
+    return True
+
+
+def _turn(p, fm: FaderMarks, st: dict, dy: float) -> bool:
+    """A held knob moved `dy` px (down positive): its unrounded throw `st`
+    turned, wrapped or clamped, and the base written — onto the detent when
+    a plain drag comes back within `ui.DETENT_PX` of it. True when written."""
+    io = imgui.get_io()
+    fine = io.key_shift and not p.integer
+    t = st["t"][0] - dy / ui.KNOB_THROW * (ui.FINE if fine else 1.0)
+    t = ui_dial.wrap(t) if p.wrap else min(max(t, 0.0), 1.0)
+    st["t"][0] = t
+    land = t
+    if fm.detent is not None and not p.wrap:
+        near = abs(t - fm.detent) * ui.KNOB_THROW <= ui.DETENT_PX
+        if near and st.get("out") and not fine:
+            land = fm.detent
+        elif not near:
+            st["out"] = True
+    return _write_norm(p, land)
+
+
+def _entry(a, p, x0: float, y0: float, side: float, iid: int) -> bool:
+    """Ctrl+click's text entry over a knob whose square is at (`x0`, `y0`),
+    `side` across: imgui's own (`temp_input_text`) in the readout face, as
+    wide as `ui.KNOB_ENTRY_W` and as tall as the square, so the click that
+    opened it lands inside it. True when a typed value was written."""
+    w = max(side, ui.KNOB_ENTRY_W)
+    bb = imgui.internal.ImRect(x0, y0, x0 + w, y0 + side)
+    imgui.push_font(ui._FONTS["num"], ui.FONT_NUM)
+    imgui.push_style_var(imgui.StyleVar_.frame_padding,
+                         imgui.ImVec2(imgui.get_style().frame_padding.x, (side - ui.FONT_NUM) / 2))
+    try:
+        edited, s = imgui.internal.temp_input_text(
+            bb, iid, f"##{a.id}", _typed_text(p),
+            imgui.InputTextFlags_.auto_select_all | imgui.InputTextFlags_.chars_scientific)
+    finally:
+        imgui.pop_style_var()
+        imgui.pop_font()
+    if not edited:
+        return False
+    try:
+        v = float(s)
+    except ValueError:
+        return False
+    if not _write_typed(p, v):
+        return False
+    undo.by_hand(True)                      # (typed into it)
+    return True
+
+
+def dial(panel, k, a, p, cx: float, cy: float, r: float) -> tuple[bool, tuple]:
+    """The knob for param `a` (reading and writing `p`), radius `r` about
+    (`cx`, `cy`): its item, its turn, its marks (the section's rules above).
+    Returns (written, its item's (min, max))."""
+    fm = marks_of(panel, p)
+    dim = _dim(panel)
+    io = imgui.get_io()
+    label = f"##{a.id}"
+    x0, y0, side = cx - r, cy - r, 2 * r
+    iid = imgui.get_id(label)
+    typing = imgui.internal.temp_input_is_active(iid)
+    if dim:
+        imgui.begin_disabled()
+    if typing:                              # the field is the item; no button under it
+        imgui.internal.item_add(imgui.internal.ImRect(x0, y0, x0 + side, y0 + side), iid)
+    else:
+        imgui.set_cursor_screen_pos(imgui.ImVec2(x0, y0))
+        imgui.invisible_button(label, imgui.ImVec2(side, side))
+        typing = bool(imgui.is_item_activated() and io.key_ctrl and not dim)
+    if dim:
+        imgui.end_disabled()
+    active = imgui.is_item_active() and not typing
+    hovered = imgui.is_item_hovered()
+    rect = (imgui.get_item_rect_min(), imgui.get_item_rect_max())
+    moved = False
+    if not dim and not typing:
+        st = _held(panel, f"knob.{a.id}", active, lambda: (p.norm,))
+        if st is not None:
+            if "out" not in st:             # the press frame: motion before it is not a drag
+                st["out"] = fm.detent is None or \
+                    abs(p.norm - fm.detent) * ui.KNOB_THROW > ui.DETENT_PX
+            elif io.mouse_delta.y:
+                moved = _turn(p, fm, st, io.mouse_delta.y)
+        if hovered and imgui.is_mouse_double_clicked(0):
+            home = _home(panel, p, fm)
+            if home is not None:
+                moved = _write_norm(p, home) or moved
+                if st is not None:          # the second press held on into a drag: from home
+                    st["t"][0], st["out"] = home, False
+        if moved:
+            undo.by_hand(True)
+    if not typing:                          # (no tooltip over the field being typed in)
+        panel._fine_tip(a, p)
+    if active and not hovered and io.key_shift and not p.integer:
+        ui.tooltip(ui.FINE_TIP)             # a fine drag gone off the knob: no hover to show it
+    panel._ctx(a)
+    panel._learn_frame(a)
+    _draw_dial(panel, k.dl, p, fm, cx, cy, r, hot=active or hovered,
+               fade=imgui.get_style().disabled_alpha if dim else 1.0)
+    if typing:                              # over the knob, drawn last
+        moved = _entry(a, p, x0, y0, side, iid) or moved
+    return moved, rect
+
+
+def _draw_dial(panel, dl, p, fm: FaderMarks, cx: float, cy: float, r: float, *,
+               hot: bool, fade: float) -> None:
+    """A knob's picture (the section's rules above): its track, fill,
+    marks, cap and pointer, and the effective value while a lane rides it."""
+    ring = r - 3
+    w = ui.KNOB_TRACK
+    t = p.norm
+    endless = bool(p.wrap)
+    track, fill = _ink(ui.LINE, fade), _ink(ui.RED, fade)
+    if endless:
+        dl.add_circle(imgui.ImVec2(cx, cy), ring, track, 48, w)
+        u = ui_dial.turn_angle(t)
+        dl.add_circle_filled(at(cx, cy, ring, u), w * 0.9, fill, 12)
+    else:
+        arc(dl, cx, cy, ring, 0.0, 1.0, track, w)
+        arc(dl, cx, cy, ring, fm.origin, t, fill, w)
+        u = ui_dial.angle(t)
+        _marks(dl, p, fm, cx, cy, r, fade)
+    dl.add_circle_filled(imgui.ImVec2(cx, cy), ring - w - 1,
+                         _ink(ui.FAINT if hot else ui.LINE, fade), 24)
+    dl.add_line(at(cx, cy, 3, u), at(cx, cy, ring - 1, u), _ink(ui.TEXT, fade), 2.5)
+    if p.modulated:                         # where the lanes have it now
+        g = p.eff_norm
+        ghost = ui.GHOST
+        span = _ink(imgui.ImVec4(ghost.x, ghost.y, ghost.z, ghost.w * 0.35), fade)
+        if endless:
+            arc(dl, cx, cy, ring + 3, t, g, span, 2.0, endless=True)
+            ga = ui_dial.turn_angle(g)
+        else:
+            arc(dl, cx, cy, ring + 3, t, g, span, 2.0)
+            ga = ui_dial.angle(g)
+        dl.add_circle_filled(at(cx, cy, ring, ga), w * 0.9, _ink(ghost, fade), 12)
+        panel.ghosts += 1
+
+
+def _marks(dl, p, fm: FaderMarks, cx: float, cy: float, r: float, fade: float) -> None:
+    """A stopped knob's marks outside its ring: a log range's 1-2-5 ticks
+    (the decades longer), a stepped range's dots, and its notches — the
+    detent lit while the base is on it."""
+    logged = _log_range(p)
+    if logged is not None:
+        lo, hi = logged
+        for v, named in ui_dial.ticks(lo, hi):
+            a = ui_dial.angle(p._norm_of(v))
+            dl.add_line(at(cx, cy, r + 1, a), at(cx, cy, r + (5 if named else 3), a),
+                        _ink(ui.DIM if named else ui.FAINT, fade), 1.5 if named else 1.0)
+    lo, hi = (fm.lo, fm.hi) if fm.hi > fm.lo else \
+        ((0, p.taper.steps) if p.taper is not None and logged is None else (0, 0))
+    if hi > lo:
+        dot = _ink(ui.TICK, fade)
+        for s in ticks(lo, hi, (r + 3) * ui_dial.SWEEP):
+            dl.add_circle_filled(at(cx, cy, r + 3, ui_dial.angle(s)), 1.2, dot, 8)
+    for n in fm.notches:
+        lit = n == fm.detent and abs(p.norm - n) < 1e-6
+        a = ui_dial.angle(n)
+        dl.add_line(at(cx, cy, r + 1, a), at(cx, cy, r + 6, a),
+                    _ink(ui.RED if lit else ui.FAINT, fade), 3.0 if lit else 1.5)
 
 
 def knob(panel, k, a, p, x, y, words: str, room: float | None = None):
-    """A small knob for param `a` (reading and writing `p`) at (x, y): a
-    vertical drag turns it, a full throw over `ui.KNOB_THROW` px (⇧ held, a
-    tenth); a double-click returns it to its detent. Its arc fills from
-    the shape's origin; a lane's effective value is a white tick. Its
-    words — `words`, its value — under it. It is the param's control: its
-    `##<id>` (the driver finds it), menu, learn frame and tooltip. Returns
-    its rect."""
+    """A pad's knob for param `a` (reading and writing `p`), `ui.KNOB_R`
+    about its centre, its square's corner at (x, y) — `dial`'s knob — with
+    its words under it: `words`, its value, and where a lane rides it the
+    effective value on a line of its own. Returns its item's rect."""
     r = ui.KNOB_R
     cx, cy = x + r, y + r
-    shape = shape_of(panel, p)
-    imgui.set_cursor_screen_pos(imgui.ImVec2(x, y))
-    imgui.invisible_button(f"##{a.id}", imgui.ImVec2(2 * r, 2 * r))
-    active, hovered = imgui.is_item_active(), imgui.is_item_hovered()
-    rect = (imgui.get_item_rect_min(), imgui.get_item_rect_max())
-    if not _dim(panel):
-        moved = False
-        st = _held(panel, f"knob.{a.id}", active, lambda: (p.norm,))
-        if st is not None:
-            io = imgui.get_io()
-            dt = -io.mouse_delta.y / ui.KNOB_THROW * (ui.FINE if io.key_shift else 1.0)
-            if dt:
-                st["t"][0] = min(max(st["t"][0] + dt, 0.0), 1.0)
-                moved = _write_norm(p, st["t"][0])
-        if hovered and imgui.is_mouse_double_clicked(0) and shape.detent is not None:
-            moved = _write_norm(p, shape.detent) or moved
-            if st is not None:              # the second press held on into a drag: from the detent
-                st["t"][0] = shape.detent
-        if moved:
-            undo.by_hand(True)
-    panel._tip(a)
-    panel._ctx(a)
-    panel._learn_frame(a)
+    _moved, rect = dial(panel, k, a, p, cx, cy, r)
     dl = k.dl
-    start = math.pi / 2 + (2 * math.pi - KNOB_SWEEP) / 2     # bottom-left, clockwise
-
-    def ang(t):
-        return start + KNOB_SWEEP * min(max(t, 0.0), 1.0)
-
-    ring = r - 3
-    dl.path_arc_to(imgui.ImVec2(cx, cy), ring, ang(0), ang(1), 40)
-    dl.path_stroke(ui.u32(ui.LINE), thickness=4.0)
-    a0, a1 = sorted((ang(shape.origin), ang(p.norm)))
-    if a1 - a0 > 1e-3:
-        dl.path_arc_to(imgui.ImVec2(cx, cy), ring, a0, a1, 40)
-        dl.path_stroke(ui.u32(ui.RED), thickness=4.0)
-    for t in shape.notches:                 # a detent: a tick outside the ring
-        u = ang(t)
-        dl.add_line(imgui.ImVec2(cx + math.cos(u) * (r + 1), cy + math.sin(u) * (r + 1)),
-                    imgui.ImVec2(cx + math.cos(u) * (r + 4), cy + math.sin(u) * (r + 4)),
-                    ui.u32(ui.FAINT), 1.5)
-    u = ang(p.norm)
-    dl.add_circle_filled(imgui.ImVec2(cx, cy), ring - 5,
-                         ui.u32(ui.LINE if not (active or hovered) else ui.FAINT), 24)
-    dl.add_line(imgui.ImVec2(cx + math.cos(u) * 3, cy + math.sin(u) * 3),
-                imgui.ImVec2(cx + math.cos(u) * (ring - 1), cy + math.sin(u) * (ring - 1)),
-                ui.u32(ui.TEXT), 2.5)
-    if p.modulated:
-        g = ang(p.eff_norm)
-        dl.add_line(imgui.ImVec2(cx + math.cos(g) * (ring - 4), cy + math.sin(g) * (ring - 4)),
-                    imgui.ImVec2(cx + math.cos(g) * (ring + 3), cy + math.sin(g) * (ring + 3)),
-                    ui.u32(ui.GHOST), 3.0)
-        panel.ghosts += 1
     hh = head_h()
     # the readout, each line inside the knob's column `room`: its letter and
     # the base, then — a lane riding it — "→ effective" on a line of its own
@@ -639,6 +1076,44 @@ def knob(panel, k, a, p, x, y, words: str, room: float | None = None):
     return rect
 
 
+def knob_field_h() -> float:
+    """A knob field's height: its knob with the room its marks take round
+    it, or its three lines of words (label, value, effective), the taller."""
+    return max(2 * (ui.KNOB_R + ui.KNOB_MARGIN), 3 * head_h())
+
+
+def knob_field(panel, k, pid: str, rect, label: str | None = None) -> bool:
+    """A CONTINUOUS param as a knob in `rect` (`knob_field_h` tall): the
+    knob at the left, and beside it its label (DIM, the label face, cut to
+    fit; a right-click on it opens the param's menu), its value in the
+    readout face, and while a lane rides it "→ effective" under that, both
+    in red. What `any_param` draws for a param whose `widget` is
+    `Widget.KNOB`. True when written."""
+    T = _m("tokens")
+    x, y, w, h = rect
+    a = panel.reg[pid]
+    p = panel._real(a)
+    r, m = ui.KNOB_R, ui.KNOB_MARGIN
+    cx, cy = x + m + r, y + h / 2
+    tx = x + 2 * (r + m) + T.SPACE[2]
+    tw = max(x + w - tx, 1.0)
+    hh = head_h()
+    words = words_of(a, label)
+    ty = cy - (3 if p.modulated else 2) * hh / 2
+    _label_hit(panel, a, tx, ty, tw, hh)
+    changed, _rect = dial(panel, k, a, p, cx, cy, r)
+    col = ui.RED if p.modulated else ui.TEXT
+    text(k.dl, tx, ty, hh, ui.fit_micro(words, tw), "micro", ui.FONT_MICRO, ui.DIM)
+    imgui.push_font(ui._FONTS["num"], ui.FONT_NUM)
+    value = ui.fit_text(readout(words, p.text()), tw)
+    eff = ui.fit_text(f"→ {readout(words, panel._eff_text(p))}", tw) if p.modulated else ""
+    imgui.pop_font()
+    text(k.dl, tx, ty + hh, hh, value, "num", ui.FONT_NUM, col)
+    if eff:
+        text(k.dl, tx, ty + 2 * hh, hh, eff, "num", ui.FONT_NUM, col)
+    return changed
+
+
 def _centred(dl, cx: float, y: float, h: float, s: str, room: float, col) -> None:
     """`s` in the readout face centred on `cx`, cut to `room` px."""
     imgui.push_font(ui._FONTS["num"], ui.FONT_NUM)
@@ -648,14 +1123,15 @@ def _centred(dl, cx: float, y: float, h: float, s: str, room: float, col) -> Non
     text(dl, cx - w / 2, y, h, s, "num", ui.FONT_NUM, col)
 
 
-def inline_pad(panel, pids, label: str) -> dict:
+def inline_pad(panel, pids, label: str, flip: str = "") -> dict:
     """`pad` the full width at the cursor, in imgui's flow (the fx strip's
-    row for a `@pair` or `@volume`). Its knobs' rects, by param id."""
+    row for a `@pair` or `@volume`, a node pane's declared pair). Its knobs'
+    rects, by param id."""
     k = ui_kit.begin(panel)
     x, y, w, _ = ui_kit.block(0.0)
     h = pad_h(w, len(pids))
     with _m("uictx").chrome(k):
-        rects = pad(panel, k, list(pids), label, (x, y, w, h))
+        rects = pad(panel, k, list(pids), label, (x, y, w, h), flip)
     ui_kit.end_block((x, y, w, h))
     return rects
 
@@ -674,7 +1150,7 @@ def switch(panel, k, pid: str, rect, label: str | None = None) -> bool:
     a = panel.reg[pid]
     p = panel._real(a)
     sw, sh, _ = T.SWITCH_SIZES["default"]
-    words = a.label if label is None else label
+    words = words_of(a, label)
     imgui.push_font(ui._FONTS["ui"], ui.FONT_BASE)
     words = ui.fit_text(words, w - sw - T.SPACE[2])
     imgui.pop_font()
@@ -684,8 +1160,12 @@ def switch(panel, k, pid: str, rect, label: str | None = None) -> bool:
     imgui.set_cursor_screen_pos(imgui.ImVec2(x, y))
     word_hit = imgui.invisible_button(f"##words.{pid}", imgui.ImVec2(max(w - sw - T.SPACE[2], 1), h))
     panel._ctx_label(a)
+    # the switch's target is the rest of the row, not the kit's own: that one reaches
+    # 11 px past the switch, so past the row's end, and a window scrolls as far as its
+    # widest item
     clicked, _on = _m("interact").switch(k, pid, x + w - sw, y + (h - sh) / 2, bool(p.base),
-                                          disabled=_dim(panel))
+                                          disabled=_dim(panel),
+                                          row=(x + w - sw - T.SPACE[2], y, sw + T.SPACE[2], h))
     panel._tip(a)
     panel._ctx(a)
     panel._learn_frame(a)
@@ -774,7 +1254,7 @@ def button(panel, k, pid: str, rect, label: str | None = None, *,
     C = _m("comp_button")
     x, y, w, h = rect
     a = panel.reg[pid]
-    words = a.label if label is None else label
+    words = words_of(a, label)
     bw = min(button_w(k, words), w)
     bh = C.BUTTON_SIZES[BUTTON_SIZE]["h"]
     st = C.ui_button(k, pid, x, y + (h - bh) / 2, bw, bh, words, variant=variant,
@@ -788,11 +1268,20 @@ def button(panel, k, pid: str, rect, label: str | None = None, *,
     return False
 
 
+def is_knob(panel, pid: str) -> bool:
+    """Does `pid` ask to be drawn as a knob (`Param.widget`) where the place
+    it is drawn can take one: a CONTINUOUS param whose widget is `Widget.KNOB`."""
+    a = panel.reg[pid]
+    return a.widget is Widget.KNOB and panel._real(a).kind is Kind.CONTINUOUS
+
+
 def any_param(panel, k, pid: str, rect) -> bool:
-    """`pid` drawn as its kind asks: a slider field, a switch, a select or
-    a button."""
+    """`pid` drawn as its kind asks: a slider field — or, for a param whose
+    `widget` is a knob, a knob field — a switch, a select or a button."""
     kind = panel._real(panel.reg[pid]).kind
     if kind is Kind.CONTINUOUS:
+        if is_knob(panel, pid):
+            return knob_field(panel, k, pid, rect)
         return slider(panel, k, pid, rect)
     if kind is Kind.TOGGLE:
         return switch(panel, k, pid, rect)
@@ -803,23 +1292,67 @@ def any_param(panel, k, pid: str, rect) -> bool:
 
 def height(panel, pid: str) -> float:
     """The row `any_param` wants for `pid`."""
-    return slider_h() if panel._real(panel.reg[pid]).kind is Kind.CONTINUOUS else ui.FIELD_ROW_H
+    if panel._real(panel.reg[pid]).kind is not Kind.CONTINUOUS:
+        return ui.FIELD_ROW_H
+    return knob_field_h() if is_knob(panel, pid) else slider_h()
+
+
+def labelled_h(panel, pid: str) -> float:
+    """The row `labelled` wants for `pid`: a slider field's, or — an enum
+    under its label — a header and the select."""
+    if panel._real(panel.reg[pid]).kind is Kind.ENUM:
+        return head_h() + _m("tokens").SPACE[1] + ui.FIELD_ROW_H
+    return height(panel, pid)
+
+
+def labelled(panel, k, pid: str, rect) -> bool:
+    """`any_param`, with an enum's label over its select as a slider field's
+    is over its track (a switch and a button carry theirs): every kind of
+    param as a row a pane can stack. True when written."""
+    a = panel.reg[pid]
+    if panel._real(a).kind is not Kind.ENUM:
+        return any_param(panel, k, pid, rect)
+    T = _m("tokens")
+    x, y, w, _ = rect
+    hh = head_h()
+    text(k.dl, x, y, hh, ui.fit_micro(words_of(a), w), "micro", ui.FONT_MICRO, ui.DIM)
+    _label_hit(panel, a, x, y, w, hh)
+    sy = y + hh + T.SPACE[1]
+    return select(panel, k, pid, (x, sy, w, ui.FIELD_ROW_H))
 
 
 # ---------------------------------------------------------------- forms
+
+class PadCell(NamedTuple):
+    """A form cell that is one XY pad or XYZ volume (`pad`) over `pids`,
+    labelled `label`, its axes in `flip` reversed. It is the cell's key; its
+    height is `pad_cell`'s."""
+    pids: tuple[str, ...]
+    label: str
+    flip: str = ""
+
+
+def pad_cell(pids, label: str, flip: str = "", grow: float = 1.0) -> tuple:
+    """A spec cell for `rows` / `form`: one pad over `pids` (2 or 3), as tall
+    as `pad_h` says for the width the row gives it. `form` draws it."""
+    pids = tuple(pids)
+    return (PadCell(pids, label, flip), lambda w: pad_h(w, len(pids)), grow)
+
 
 def rows(w: float, spec, *, gap_x: float | None = None, gap_y: float | None = None
          ) -> tuple[dict, float]:
     """Lay a form out `w` wide from (0, 0): `spec` is its rows down, each a
     list of cells across — (key, height) or (key, height, grow) — sharing
     the row's width by their grow (1 each by default), `gap_x` apart; the
-    rows `gap_y` apart, each as tall as its tallest cell. A row of one
+    rows `gap_y` apart, each as tall as its tallest cell. A height may be a
+    function of the cell's width (`pad_cell`). A row of one
     ``None`` is a further step of space (the gap between groups). Returns
     ({key: (x, y, w, h)}, the form's height). `box.flex` both ways, on
     `tokens.SPACE`'s steps."""
     B, T = _m("box"), _m("tokens")
     gx = T.SPACE[3] if gap_x is None else gap_x
     gy = T.SPACE[3] if gap_y is None else gap_y
+    spec = [row if row == [None] else _heighted(w, row, gx) for row in spec]
     heights = [T.SPACE[1] if row == [None] else max(c[1] for c in row) for row in spec]
     total = sum(heights) + gy * max(len(spec) - 1, 0)
     bands = B.flex(B.Rect(0.0, 0.0, w, total), [B.Item(h=h, shrink=0) for h in heights],
@@ -835,14 +1368,38 @@ def rows(w: float, spec, *, gap_x: float | None = None, gap_y: float | None = No
     return out, total
 
 
+def _heighted(w: float, row, gap: float) -> list:
+    """`row` with each cell's height a number: a function of the cell's
+    width is called with the width the row gives it."""
+    if all(not callable(c[1]) for c in row):
+        return row
+    B = _m("box")
+    widths = B.flex(B.Rect(0.0, 0.0, w, 0.0),
+                    [B.Item(grow=c[2] if len(c) > 2 else 1.0, h=0.0) for c in row],
+                    direction="row", gap=gap, align="start")
+    return [(c[0], c[1](r.w) if callable(c[1]) else c[1], *c[2:])
+            for c, r in zip(row, widths)]
+
+
 def form(panel, k, spec, draw_cell, **gaps) -> None:
     """A form at the window's cursor: `rows(spec)` laid out the content's
     width, `draw_cell(key, rect)` for each cell, then imgui's flow told the
-    block's size (`ui_kit.end_block`)."""
+    block's size (`ui_kit.end_block`). A cell for a param drawn as a knob
+    (`is_knob`) is grown to a knob field's height, whatever its spec says;
+    a `pad_cell` is drawn here, not handed to `draw_cell`."""
+    reg = panel.reg
+    spec = [row if row == [None] else
+            [(c[0], max(c[1], knob_field_h()), *c[2:])
+             if isinstance(c[0], str) and c[0] in reg and is_knob(panel, c[0]) else c
+             for c in row]
+            for row in spec]
     x, y, w, _ = ui_kit.block(0.0)
     cells, h = rows(w, spec, **gaps)
     for key, (cx, cy, cw, ch) in cells.items():
-        draw_cell(key, (x + cx, y + cy, cw, ch))
+        if isinstance(key, PadCell):
+            pad(panel, k, key.pids, key.label, (x + cx, y + cy, cw, ch), key.flip)
+        else:
+            draw_cell(key, (x + cx, y + cy, cw, ch))
     ui_kit.end_block((x, y, w, h))
 
 
@@ -854,6 +1411,16 @@ def form(panel, k, spec, draw_cell, **gaps) -> None:
 # written against `ui.check_w`, `ui.button_w`, `ui.chip_w` — holds unchanged,
 # and every section that calls them is on the kit without its layout being
 # touched.
+
+def _check_words(words: str, fh: float) -> str:
+    """A check's `words`, cut with an ellipsis (`ui.fit_text`) to the room
+    left on its line after its box, `fh` wide: a check never passes the
+    region's right edge."""
+    if not words:
+        return words
+    room = imgui.get_content_region_avail().x - fh - imgui.get_style().item_inner_spacing.x
+    return ui.fit_text(words, room)
+
 
 def inline_check(panel, pid: str, label: str | None = None) -> bool:
     """`Panel._check` on the kit: the kit's small Switch centred in the box
@@ -872,8 +1439,8 @@ def inline_check(panel, pid: str, label: str | None = None) -> bool:
     a = panel.reg[pid]
     p = panel._real(a)
     on = bool(p.base)
-    words = (a.label if label is None else label).split("##")[0]
     fh = imgui.get_frame_height()
+    words = _check_words((a.label if label is None else label).split("##")[0], fh)
     w = ui.check_w(words)
     x, y, _, _ = ui_kit.block(fh)
     sw, sh, _ = _m("tokens").SWITCH_SIZES["sm"]
@@ -931,12 +1498,15 @@ def inline_button(panel, pid: str, label: str | None = None, small: bool = False
 def inline_fader(panel, pid: str) -> bool:
     """`Panel._fader` on the kit: the slider field (`slider`) the full width
     at the cursor — its label and readout over the kit's track, a tick at
-    a taper's unity detent. True when written."""
+    a taper's unity detent — or, for a param whose `widget` is a knob, its
+    knob field: the block takes the field's own height, so either fits.
+    True when written."""
     k = ui_kit.begin(panel)
     x, y, w, _ = ui_kit.block(0.0)
-    h = slider_h()
+    knobbed = is_knob(panel, pid)
+    h = knob_field_h() if knobbed else slider_h()
     with _m("uictx").chrome(k):
-        changed = slider(panel, k, pid, (x, y, w, h))
+        changed = (knob_field if knobbed else slider)(panel, k, pid, (x, y, w, h))
     ui_kit.end_block((x, y, w, h))
     return changed
 
@@ -975,8 +1545,8 @@ def inline_slider(panel, pid: str, width: float = -1) -> bool:
     -1 the rest of the line, under 0 that much short of it): the kit's track,
     its readout at the row's end in the readout face — the value alone, the
     label beside it already says what (`readout`); red while a lane rides
-    it. One frame tall, so a row of them keeps its height. True when
-    written."""
+    it. One frame tall, so a row of them keeps its height — and so a
+    slider even for a param whose `widget` is a knob. True when written."""
     k = ui_kit.begin(panel)
     a = panel.reg[pid]
     p = panel._real(a)
@@ -1028,15 +1598,19 @@ CHIP_VARIANT = "outline"  # an unlit chip: the kit's outline Button, a border an
 CHIP_RADIUS = "sm"        # its corners (tokens.RADII): a button's, not a pill's
 
 
+ICON_GAP = 5.0           # px between a chip's icon and the short word after it
+
+
 def chip(label: str, size=None, lit: bool = False, color=None, *, pad=None,
          pill: bool = False, icon: str | None = None, variant: str | None = None,
-         reveal: float = 1.0, join=None) -> bool:
+         reveal: float = 1.0, join=None, short: str = "") -> bool:
     """`ui.chip` / `ui.lit_chip` on the kit — and, with `pill` off and its
     own `pad`, `ui.button` / `ui.small_button` / `ui.arrow_button`: the kit's
     Button chrome at the stock widget's size (its words and `pad`, by
     default `ui.CHIP_PAD`; or `size`), lit solid in the one red; the words
     in the panel's own face through imgui's RenderText — TEXT, or `color`
-    (an unlit `lit_chip`'s DIM) — or a Lucide `icon` in their place.
+    (an unlit `lit_chip`'s DIM) — or a Lucide `icon` in their place, with
+    `short` (a word or two standing for the label) after it where given.
 
     The hit is an `invisible_button` with the widget's own label, so its
     imgui id is the stock one's exactly (the label's hash), and the panel
@@ -1050,12 +1624,20 @@ def chip(label: str, size=None, lit: bool = False, color=None, *, pad=None,
     k = ui_kit.begin(None)
     D = _m("draw")
     pad = ui.CHIP_PAD if pad is None else pad
-    words = "" if icon else label.split("##")[0]
+    words = (short if icon else label.split("##")[0])
     sx = size.x if size is not None else 0.0
     sy = size.y if size is not None else 0.0
     line = imgui.get_text_line_height()
-    w = sx if sx > 0 else (line + 2 * pad.y if icon else imgui.calc_text_size(words).x + 2 * pad.x)
     h = sy if sy > 0 else line + 2 * pad.y
+    g = min(16.0, h - 6.0)                      # an icon's box
+    if sx > 0:
+        w = sx
+    elif icon and words:
+        w = g + ICON_GAP + imgui.calc_text_size(words).x + 2 * pad.x
+    elif icon:
+        w = line + 2 * pad.y
+    else:
+        w = imgui.calc_text_size(words).x + 2 * pad.x
     p = imgui.get_cursor_screen_pos()
     x, y = p.x, p.y
     dl = imgui.get_window_draw_list()
@@ -1075,19 +1657,23 @@ def chip(label: str, size=None, lit: bool = False, color=None, *, pad=None,
     # lit: white on the red; an unlit lit_chip: its colour; anything else: TEXT
     ink = imgui.ImVec4(1, 1, 1, 1) if lit else (color if color is not None else ui.TEXT)
     ink = imgui.ImVec4(ink.x, ink.y, ink.z, ink.w * reveal)
+    tx = None                                   # where the words start; None: centred
     if icon:
-        g = min(16.0, h - 6.0)
+        tw = imgui.calc_text_size(words).x if words else 0.0
+        ix = x + (w - g - (ICON_GAP + tw if words else 0.0)) / 2
+        tx = ix + g + ICON_GAP
         if reveal > 0.01:
-            D.icon(dl, icon, x + (w - g) / 2, y + (h - g) / 2, g,
+            D.icon(dl, icon, ix, y + (h - g) / 2, g,
                    (ink.x, ink.y, ink.z, ink.w * (0.5 if dim else 1.0)))
-    elif words and reveal > 0.01:
+    if words and reveal > 0.01:
         tw = imgui.calc_text_size(words).x
         # through imgui's own RenderText, as a stock button draws its words:
         # no item, and nothing a reader of the draw list's add_text calls
         # (the desk's glyph tests) would take for a drawing of its own
         imgui.push_style_color(imgui.Col_.text, ink)
-        imgui.internal.render_text(imgui.ImVec2(round(x + (w - tw) / 2), round(y + (h - line) / 2)),
-                                   words)
+        imgui.internal.render_text(
+            imgui.ImVec2(round(x + (w - tw) / 2 if tx is None else tx), round(y + (h - line) / 2)),
+            words)
         imgui.pop_style_color()
     return bool(hit)
 
@@ -1101,8 +1687,8 @@ def check(label: str, value: bool) -> tuple[bool, bool]:
     Disabled (`begin_disabled`) it dims and takes no click, as imgui's."""
     k = ui_kit.begin(None)
     D = _m("draw")
-    words = label.split("##")[0]
     fh = imgui.get_frame_height()
+    words = _check_words(label.split("##")[0], fh)
     w = ui.check_w(words)
     p = imgui.get_cursor_screen_pos()
     x, y = p.x, p.y

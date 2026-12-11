@@ -2,9 +2,10 @@
 
 The analyzer's expressiveness is a handful of one-pole followers: the level
 path's asymmetric attack / decay per band, the transient path's fast
-tracker, the STAC and SLEW shapers. They are `pole` and `follow` here, and
-the chain calls them (analyzer.py, bands.py) — the same arithmetic, to the
-bit, so the parity oracle still holds. Beside them, `spring`: a damped
+tracker, the STAC and SLEW shapers. They are `pole` and `follow` here:
+bands.py's scalar shapers call them, and the pooled chain
+(analyzer_pool.py) runs the same arithmetic over arrays. Beside them,
+`spring`, which the SPRG shaper runs band by band: a damped
 spring, solved exactly per step, so it is frame-rate independent and stable
 at any dt.
 
@@ -13,7 +14,7 @@ row carries one (`routing.Binding.motion`) and the Router runs it on the
 row's reading before push / position, so a stick that snaps back to centre
 arrives at the param as a glide or a bounce. A row with none takes its
 source's own feel (`Router.feel_of`): the pad's, a meta controller setting, for
-the `axis` lanes — the same knobs drive the sticks' default camera job.
+the `axis` lanes — the same knobs drive the sticks' default steering job.
 
   follow   asymmetric one-pole, the analyzer's level path: `atk` seconds
            moving away from rest, `rel` seconds moving back toward it.

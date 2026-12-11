@@ -16,6 +16,7 @@ import textwrap
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 from support.meta_controller import _pointed
 from support.undo import boot
@@ -235,13 +236,14 @@ def test_every_package_module_but_the_cold_core_is_watched():
     # never the running app's
     # pinch and multitouch are cold too: each adds to the module its callback
     # was made in, so a reloaded copy would sum nothing
-    # segment and bodytrack are cold: worker modules, their threads outlive a reload
+    # segment, bodytrack and media.record are cold: worker modules, their threads
+    # outlive a reload
     # hot_slots is what a hot class's slots stand on across a reload
     # imgui_gl holds the control window's backend: one live object, made at launch
     # dkit.dev is the kit's workbench (its tests, gallery, oracles): the app
     # never imports it
     cold = {"app", "hotreload", "offline", "watchdog", "headless", "pinch", "multitouch",
-            "segment", "bodytrack",
+            "segment", "bodytrack", "media.record",
             "hot_slots",
             "imgui_gl"}
     names = {n for n in names if n != "dkit.dev" and not n.startswith("dkit.dev.")}
@@ -500,6 +502,306 @@ def test_a_refused_target_or_raising_hook_strands_no_other(pkg, src, bad, named)
     assert r.status == ""
 
 
+def test_a_save_of_view_py_keeps_the_node_states_a_switch_picks_and_a_cloud_moves_by(
+        tmp_path, monkeypatch):
+    """A reload of view.py re-classes each node state in the view's store
+    (`Deck.targets`): a switch keeps its pick in the renderer's picks
+    (`ViewState.selects`), a cloud is re-classed, the faces pattern's media path
+    keeps moving (`integrate`), the pattern's params still write it, a camera
+    and its orbit are re-classed and its orbit params still write its pose, and an
+    effect node's values stay the ones its params write and its chain reads.
+    The reload is a copy of view.py executed into a fresh module (as the
+    deck's own test does); the classes are put back afterwards."""
+    from hyperspace import fx as fxmod
+    from hyperspace import params as paramsmod
+    from hyperspace import view as viewmod
+
+    r = boot(tmp_path / "home")
+    deck = r.deck
+    fx = deck.reg.fx_state
+    fxmod.declare(deck.reg, fx, fx.hold({"acid.1"}))
+    deck.reg["acid.1.mix"].set(0.25)
+    paramsmod.declare_nodes(deck.reg, "switch", ["switch.1"])
+    paramsmod.declare_nodes(deck.reg, "cloud", ["cloud.1"])
+    paramsmod.declare_nodes(deck.reg, "pattern", ["pattern.1"])
+    paramsmod.declare_nodes(deck.reg, "camera", ["camera.1"])
+    deck.reg["switch.1.select"].set(2)
+    deck.reg["pattern.1.media_rate"].set(2.0)
+    mod = sys.modules["hyperspace.view"]
+    copy = tmp_path / "view.py"
+    src = (PKG / "view.py").read_text()
+    copy.write_text(src)
+    monkeypatch.setattr(mod, "__file__", str(copy))
+
+    def reload(m):
+        spec = importlib.util.spec_from_file_location("hyperspace.view", copy)
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        monkeypatch.setitem(sys.modules, "hyperspace.view", fresh)
+        return fresh
+
+    monkeypatch.setattr(hotreload, "importlib", SimpleNamespace(reload=reload))
+    kept = [(o, type(o)) for o, m, _ in deck.targets() if m == "view"]
+    try:
+        hot = HotReloader(deck.targets, modules=("view",), period=0.0)
+        copy.write_text(src + "\n")
+        st = copy.stat()
+        os.utime(copy, (st.st_atime, st.st_mtime + 5))
+        assert hot.poll(now=1.0) and hot.error == "", hot.error
+        fresh = sys.modules["hyperspace.view"]
+        assert fresh is not mod and type(deck.view) is fresh.ViewState
+        assert type(deck.view.nodes["switch.1"]) is fresh.SwitchState
+        assert deck.view.selects() == {"switch.1": 2}
+        assert type(deck.view.nodes["cloud.1"]) is fresh.CloudState
+        deck.reg["switch.1.select"].set(3)
+        assert deck.view.selects() == {"switch.1": 3}     # its param still writes it
+        pattern = deck.view.nodes["pattern.1"]
+        assert type(pattern) is fresh.PatternState and fresh.pattern_of(deck.view) is pattern
+        before = pattern.media_phase
+        deck.view.integrate(0.25)                           # its media path still moves
+        assert pattern.media_phase == pytest.approx(before + 0.5)
+        deck.reg["pattern.1.mode"].set(3)
+        assert pattern.mode == 3                            # …and its params still write it
+        camera = deck.view.nodes["camera.1"]
+        assert type(camera) is fresh.CameraState and type(camera.orbit) is fresh.Orbit
+        deck.reg["camera.1.yaw"].set(0.5)                   # its orbit still writes its pose
+        assert camera.orbit.yaw == 0.5
+        assert np.allclose(camera.pose.position, fresh.orbit_pose(camera.orbit.distance,
+                                                                  0.5).position)
+        acid = deck.view.nodes["acid.1"]
+        assert type(acid) is fresh.EffectState and acid["mix"] == 0.25
+        deck.reg["acid.1.mix"].set(0.5)
+        assert fx.values["acid.1"] is acid and acid["mix"] == 0.5
+    finally:
+        for o, cls in kept:
+            o.__class__ = cls
+    assert type(deck.view.nodes["switch.1"]) is viewmod.SwitchState
+    assert type(deck.view.nodes["acid.1"]) is viewmod.EffectState
+
+
+def test_a_hot_reload_re_classes_the_renderers_own_pass_and_every_scenes(tmp_path, ctx):
+    """`Deck.targets` lists the renderer's own scene pass and every scene's,
+    each with its target and its cover, so a reload of render.py re-classes
+    them all, the first scene's no differently from any other's."""
+    from hyperspace.render import Renderer
+
+    deck = boot(tmp_path / "home").deck
+    deck.renderer = Renderer(ctx)
+    own = deck.renderer.scene_pass_now()
+    first, second = deck.renderer.scene_pass_of("scene"), deck.renderer.scene_pass_of("scene.2")
+    got = {(id(o), m, c) for o, m, c in deck.targets()}
+    for sp in (own, first, second):
+        assert (id(sp), "render", "ScenePass") in got
+        assert (id(sp.target), "render", "SceneTarget") in got
+        assert (id(sp.cover), "render", "CoverTarget") in got
+
+
+def test_a_hot_reload_keeps_every_shape_and_pattern_nodes_state_and_pictures(
+        tmp_path, ctx, monkeypatch):
+    """A second shape node and a second pattern node are as any: their
+    states are in the view's store and their pictures in the renderer's
+    targets (`Deck.targets`), so a reload of view.py re-classes each state,
+    never replaces it, and its params still write it."""
+    from hyperspace import params as paramsmod
+    from hyperspace import view as viewmod
+    from hyperspace.render import Renderer
+
+    deck = boot(tmp_path / "home").deck
+    deck.renderer = r = Renderer(ctx)
+    paramsmod.declare_nodes(deck.reg, "shape", ["shape.1", "shape.2"])
+    paramsmod.declare_nodes(deck.reg, "pattern", ["pattern.1", "pattern.2"])
+    shape, pattern = deck.view.nodes["shape.2"], deck.view.nodes["pattern.2"]
+    pics = (r.face_pics["shape.2"], r.pattern_pics["pattern.2"])
+    got = {(id(o), m, c) for o, m, c in deck.targets()}
+    assert {(id(shape), "view", "ShapeState"), (id(pattern), "view", "PatternState"),
+            (id(r.face_pics), "render", "FaceTargets"),
+            (id(r.pattern_pics), "render", "FaceTargets"),
+            *((id(p), "render", "FaceTarget") for p in pics)} <= got
+    deck.reg["shape.2.orientation.y"].set(0.3)
+    mod = sys.modules["hyperspace.view"]
+    copy = tmp_path / "view.py"
+    src = (PKG / "view.py").read_text()
+    copy.write_text(src)
+    monkeypatch.setattr(mod, "__file__", str(copy))
+
+    def reload(m):
+        spec = importlib.util.spec_from_file_location("hyperspace.view", copy)
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        monkeypatch.setitem(sys.modules, "hyperspace.view", fresh)
+        return fresh
+
+    monkeypatch.setattr(hotreload, "importlib", SimpleNamespace(reload=reload))
+    kept = [(o, type(o)) for o, m, _ in deck.targets() if m == "view"]
+    try:
+        hot = HotReloader(deck.targets, modules=("view",), period=0.0)
+        copy.write_text(src + "\n")
+        st = copy.stat()
+        os.utime(copy, (st.st_atime, st.st_mtime + 5))
+        assert hot.poll(now=1.0) and hot.error == "", hot.error
+        fresh = sys.modules["hyperspace.view"]
+        assert deck.view.nodes["shape.2"] is shape and type(shape) is fresh.ShapeState
+        assert deck.view.nodes["pattern.2"] is pattern and type(pattern) is fresh.PatternState
+        assert shape.orientation[1] == 0.3
+        deck.reg["shape.2.form"].set(5)
+        deck.reg["pattern.2.mix"].set(0.25)
+        assert shape.form == 5 and pattern.mix == 0.25      # …and their params still write them
+    finally:
+        for o, cls in kept:
+            o.__class__ = cls
+    assert type(shape) is viewmod.ShapeState
+
+
+def test_a_save_of_view_py_keeps_an_instancing_nodes_copies_its_params_write(
+        tmp_path, monkeypatch):
+    """An instancing node's `InstancesState` is in the view's store
+    (`Deck.targets`): a reload of view.py re-classes it, never replaces it —
+    its motion still moves (`ViewState.integrate`) and its params still
+    write it. The reload is a copy of view.py executed into a fresh module;
+    the classes are put back afterwards."""
+    from hyperspace import params as paramsmod
+    from hyperspace import view as viewmod
+
+    r = boot(tmp_path / "home")
+    deck = r.deck
+    paramsmod.declare_nodes(deck.reg, "instances", ["instances.1"])
+    copies = deck.view.nodes["instances.1"]
+    assert ("view", "InstancesState") in {(m, c) for o, m, c in deck.targets() if o is copies}
+    deck.reg["instances.1.count"].set(7)
+    deck.reg["instances.1.rate"].set(2.0)
+    mod = sys.modules["hyperspace.view"]
+    copy = tmp_path / "view.py"
+    src = (PKG / "view.py").read_text()
+    copy.write_text(src)
+    monkeypatch.setattr(mod, "__file__", str(copy))
+
+    def reload(m):
+        spec = importlib.util.spec_from_file_location("hyperspace.view", copy)
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        monkeypatch.setitem(sys.modules, "hyperspace.view", fresh)
+        return fresh
+
+    monkeypatch.setattr(hotreload, "importlib", SimpleNamespace(reload=reload))
+    kept = [(o, type(o)) for o, m, _ in deck.targets() if m == "view"]
+    try:
+        hot = HotReloader(deck.targets, modules=("view",), period=0.0)
+        copy.write_text(src + "\n")
+        st = copy.stat()
+        os.utime(copy, (st.st_atime, st.st_mtime + 5))
+        assert hot.poll(now=1.0) and hot.error == "", hot.error
+        fresh = sys.modules["hyperspace.view"]
+        assert deck.view.nodes["instances.1"] is copies
+        assert type(copies) is fresh.InstancesState and copies.count == 7
+        before = copies.phase
+        deck.view.integrate(0.25)                           # its motion still moves
+        assert copies.phase == pytest.approx(before + 0.5)
+        deck.reg["instances.1.layout"].set(3)
+        assert copies.layout == 3                           # …and its params still write it
+    finally:
+        for o, cls in kept:
+            o.__class__ = cls
+    assert type(copies) is viewmod.InstancesState
+
+
+def test_a_save_of_view_py_keeps_the_shapes_state_its_params_write(tmp_path, monkeypatch):
+    """The shape node's `ShapeState` is in the view's store (`Deck.targets`):
+    a reload of view.py re-classes it, never replaces it — its params still
+    write it, its placement reads back what was set, and its spin still
+    turns. The reload is a copy of view.py executed into a fresh module; the
+    classes are put back afterwards."""
+    from hyperspace import view as viewmod
+
+    r = boot(tmp_path / "home")
+    deck = r.deck
+    shape = deck.view.nodes[viewmod.SHAPE]
+    assert ("view", "ShapeState") in {(m, c) for o, m, c in deck.targets() if o is shape}
+    deck.reg["shape.1.orientation.y"].set(0.3)
+    deck.reg["shape.1.scale"].set(2.0)
+    mod = sys.modules["hyperspace.view"]
+    copy = tmp_path / "view.py"
+    src = (PKG / "view.py").read_text()
+    copy.write_text(src)
+    monkeypatch.setattr(mod, "__file__", str(copy))
+
+    def reload(m):
+        spec = importlib.util.spec_from_file_location("hyperspace.view", copy)
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        monkeypatch.setitem(sys.modules, "hyperspace.view", fresh)
+        return fresh
+
+    monkeypatch.setattr(hotreload, "importlib", SimpleNamespace(reload=reload))
+    kept = [(o, type(o)) for o, m, _ in deck.targets() if m == "view"]
+    try:
+        hot = HotReloader(deck.targets, modules=("view",), period=0.0)
+        copy.write_text(src + "\n")
+        st = copy.stat()
+        os.utime(copy, (st.st_atime, st.st_mtime + 5))
+        assert hot.poll(now=1.0) and hot.error == "", hot.error
+        fresh = sys.modules["hyperspace.view"]
+        assert deck.view.nodes[viewmod.SHAPE] is shape and type(shape) is fresh.ShapeState
+        assert shape.orientation[1] == 0.3 and shape.zoom == 2.0
+        deck.reg["shape.1.position.x"].set(0.5)
+        assert shape.pan == [0.5, 0.0] and shape.orientation[1] == 0.3
+        deck.reg["shape.1.plane.XY"].set(True)
+        before = shape.ang[0]
+        deck.view.integrate(0.5)
+        assert shape.ang[0] > before
+    finally:
+        for o, cls in kept:
+            o.__class__ = cls
+    assert type(shape) is viewmod.ShapeState
+
+
+def test_a_save_of_ghost_py_keeps_each_hands_nodes_state_in_the_store(tmp_path, monkeypatch):
+    """A hands node's `GhostState` is in the view's store (`Deck.targets`,
+    by its class's module): a reload of ghost.py re-classes it, its param
+    still writing it and the room's mirror still reaching it. The reload is
+    a copy of ghost.py executed into a fresh module; the classes are put
+    back afterwards."""
+    from hyperspace import ghost as ghostmod
+    from hyperspace import params as paramsmod
+
+    r = boot(tmp_path / "home")
+    deck = r.deck
+    paramsmod.declare_nodes(deck.reg, "hands", ["hands.1", "hands.2"])
+    deck.reg["hands.2.alpha"].set(0.25)
+    assert ("ghost", "GhostState") in {(m, c) for o, m, c in deck.targets()
+                                       if o is deck.view.nodes["hands.2"]}
+    mod = sys.modules["hyperspace.ghost"]
+    copy = tmp_path / "ghost.py"
+    src = (PKG / "ghost.py").read_text()
+    copy.write_text(src)
+    monkeypatch.setattr(mod, "__file__", str(copy))
+
+    def reload(m):
+        spec = importlib.util.spec_from_file_location("hyperspace.ghost", copy)
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        monkeypatch.setitem(sys.modules, "hyperspace.ghost", fresh)
+        return fresh
+
+    monkeypatch.setattr(hotreload, "importlib", SimpleNamespace(reload=reload))
+    kept = [(o, type(o)) for o, m, _ in deck.targets() if m == "ghost"]
+    try:
+        hot = HotReloader(deck.targets, modules=("ghost",), period=0.0)
+        copy.write_text(src + "\n")
+        st = copy.stat()
+        os.utime(copy, (st.st_atime, st.st_mtime + 5))
+        assert hot.poll(now=1.0) and hot.error == "", hot.error
+        fresh = sys.modules["hyperspace.ghost"]
+        two = deck.view.nodes["hands.2"]
+        assert fresh is not mod and type(two) is fresh.GhostState and two.alpha == 0.25
+        deck.reg["hands.2.alpha"].set(0.5)
+        deck.reg["hands.mirror"].set(True)
+        assert two.alpha == 0.5 and two.mirror and deck.view.nodes["hands.1"].mirror
+    finally:
+        for o, cls in kept:
+            o.__class__ = cls
+    assert type(deck.view.nodes["hands.2"]) is ghostmod.GhostState
+
+
 def test_every_swap_target_lives_in_a_watched_module(tmp_path):
     """Over `Deck.targets()` and the app's own list: each (object, module,
     class) names a watched module that defines the class, and the object is
@@ -538,3 +840,69 @@ def test_the_meta_controller_and_its_pointers_are_swap_targets(rig):
         assert type(obj) is getattr({"deck": deckmod, "pointer": pointermod, "undo": undomod,
                                      "players": playersmod,
                                      "library": librarymod}[mod], cls)
+
+
+def test_a_save_of_view_py_keeps_every_placed_node_and_the_grip_in_the_world(
+        tmp_path, monkeypatch):
+    """The world places a node by the kind its id names (`app.placements`),
+    whatever its state's class: after a reload of view.py re-classes the
+    shape's, a point cloud's and a camera's states, the next sync still
+    places all three and the grip's hold on the shape stays; and a cloud
+    the reload left on the old class (a reload that failed partway) keeps
+    its world object, its offset, its body and its joint."""
+    from hyperspace import app, grip
+    from hyperspace import view as viewmod
+    from hyperspace import world as worlds
+
+    r = boot(tmp_path / "home")
+    deck = r.deck
+    deck.view.nodes["cloud.1"] = viewmod.CloudState()
+    deck.view.nodes["camera.1"] = viewmod.CameraState()
+    deck.view.nodes["cloud.2"] = old = viewmod.CloudState()
+    w = worlds.World.default()
+    w.sync(app.placements(deck.view))
+    placed = {"shape.1", "cloud.1", "camera.1"}
+    assert placed | {"cloud.2"} <= set(w.objects)
+    st = grip.GripState(on=True)
+    grip.apply(w, st, lambda a: False)
+    joint, body = w.joints["shape.1"], w.bodies["shape.1"]
+    stray = w["cloud.2"]
+    stray.offset = worlds.Pose((0.2, 0.0, 0.0))
+    stray_body = w.body("cloud.2")
+    stray_joint = w.joint("cloud.2", worlds.Joint("hand.right", "hand.left"))
+    mod = sys.modules["hyperspace.view"]
+    copy = tmp_path / "view.py"
+    src = (PKG / "view.py").read_text()
+    copy.write_text(src)
+    monkeypatch.setattr(mod, "__file__", str(copy))
+
+    def reload(m):
+        spec = importlib.util.spec_from_file_location("hyperspace.view", copy)
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        monkeypatch.setitem(sys.modules, "hyperspace.view", fresh)
+        return fresh
+
+    monkeypatch.setattr(hotreload, "importlib", SimpleNamespace(reload=reload))
+    states = [deck.view.nodes[n] for n in sorted(placed)]
+    kept = [(o, type(o)) for o in states]
+    try:
+        hot = HotReloader(lambda: [(o, "view", type(o).__name__) for o in states],
+                          modules=("view",), period=0.0)
+        copy.write_text(src + "\n")
+        stat = copy.stat()
+        os.utime(copy, (stat.st_atime, stat.st_mtime + 5))
+        assert hot.poll(now=1.0) and hot.error == "", hot.error
+        fresh = sys.modules["hyperspace.view"]
+        assert all(type(o).__module__ == fresh.__name__ and type(o) is not cls
+                   for o, cls in kept)
+        assert type(old) is not fresh.CloudState          # the stray, on the old class
+        w.sync(app.placements(deck.view))
+        assert placed <= set(w.objects)
+        assert w["cloud.2"] is stray and stray.offset.position[0] == 0.2
+        assert w.bodies["cloud.2"] is stray_body and w.joints["cloud.2"] is stray_joint
+        grip.apply(w, st, lambda a: False)
+        assert w.joints["shape.1"] is joint and w.bodies["shape.1"] is body
+    finally:
+        for o, cls in kept:
+            o.__class__ = cls

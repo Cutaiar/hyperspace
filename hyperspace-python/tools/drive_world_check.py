@@ -14,6 +14,7 @@ import os
 import shutil
 from pathlib import Path
 
+from hyperspace.schema import SAVE_SCHEMA
 from hyperspace.ui import PAGE_KEYS
 
 OUT = Path(os.environ.get("WC_OUT", "/tmp/world-check"))
@@ -23,54 +24,59 @@ GRAPH = {
     "frame": "wired",
     "nodes": [{"kind": "effect", "file": "palette"}],
     "wires": [
-        {"from": "shape", "to": "scene.geometry"},
-        {"from": "hands", "to": "scene.geometry"},      # the hands inside the scene, with depth
-        {"from": "scene", "to": "palette.image"},       # one effect after the scene
-        {"from": "palette", "to": "output.all.image"},
-        {"from": "hands", "to": "hands.layer.hands"},
-        {"from": "hands.layer", "to": "output.all.guide"},   # the guide over it, clean
+        {"from": "shape.1", "to": "scene.geometry"},
+        {"from": "hands.1", "to": "scene.geometry"},      # the hands inside the scene, with depth
+        {"from": "scene", "to": "palette.1.image"},       # one effect after the scene
+        {"from": "palette.1", "to": "output.all.image"},
+        {"from": "hands.1", "to": "hands.1.layer.hands"},
+        {"from": "hands.1.layer", "to": "output.all.guide"},   # the guide over it, clean
     ],
 }
-STILL = {f"rot.rate.{p}": 0.0 for p in ("XY", "XZ", "YZ", "XW", "YW", "ZW")}
+STILL = {f"shape.1.rate.{p}": 0.0 for p in ("XY", "XZ", "YZ", "XW", "YW", "ZW")}
 BASE = {
-    **STILL, "view.rotate": False, "view.shape": 3,           # the tesseract, standing still
-    "view.lines": True, "view.points": True, "view.faces": False, "view.bright": 1.4,
-    "view.depth4": 2.6, "view.instances": 1, "view.inst_fit": False, "view.inst_motion": 0,
-    "camera.zoom": 1.0, "camera.yaw": 0.5, "camera.pitch": 0.35,
-    "camera.pan.x": 0.0, "camera.pan.y": 0.0,
-    "ghost.on": True, "ghost.alpha": 1.0, "ghost.guide": 1, "ghost.style": 0,
-    "fx.on": True, "dream.on": False,
-    "fx.palette.on": True, "fx.palette.mix": 1.0, "fx.palette.mode": 0,
-    "fx.palette.hue_from": 170.0, "fx.palette.hue_to": 300.0, "fx.palette.sat_from": 0.55,
+    **STILL, "shape.1.rotate": False, "shape.1.form": 3,           # the tesseract, standing still
+    "shape.1.lines": True, "shape.1.points": True, "shape.1.faces": False, "shape.1.bright": 1.4,
+    "shape.1.depth4": 2.6,
+    "shape.1.scale": 1.0, "shape.1.orientation.y": 0.5, "shape.1.orientation.x": 0.35,
+    "shape.1.position.x": 0.0, "shape.1.position.y": 0.0,
+    "hands.1.on": True, "hands.1.alpha": 1.0, "hands.1.guide": 1, "hands.1.style": 0,
+    "dream.on": False,
+    "palette.1.on": True, "palette.1.mix": 1.0, "palette.1.mode": 0,
+    "palette.1.hue_from": 170.0, "palette.1.hue_to": 300.0, "palette.1.sat_from": 0.55,
 }
 # where the still shape stands in its 4D turn: pinned, so a rebuild writes the same files
-POSE = {"rot.phase.XY": 0.0, "rot.phase.XZ": 0.0, "rot.phase.YZ": 0.09,
-        "rot.phase.XW": 0.29, "rot.phase.YW": 0.0, "rot.phase.ZW": 0.0}
+POSE = {"shape.1.phase.XY": 0.0, "shape.1.phase.XZ": 0.0, "shape.1.phase.YZ": 0.09,
+        "shape.1.phase.XW": 0.29, "shape.1.phase.YW": 0.0, "shape.1.phase.ZW": 0.0}
+# the frame with an instancing node between the shape and the scene: the copies
+COPIED = {**GRAPH, "nodes": [*GRAPH["nodes"], {"kind": "instances"}],
+          "wires": [{"from": "shape.1", "to": "instances.1.geometry"},
+                    {"from": "instances.1", "to": "scene.geometry"},
+                    *(w for w in GRAPH["wires"] if w["from"] != "shape.1")]}
 VARIANTS = [
-    ("1 one shape", "659: the shape, hands in the scene, one effect", {}),
-    ("2 field", "659 again: seven copies, Fit off (the offset's path)",
-     {"view.instances": 7, "view.inst_layout": 1, "camera.zoom": 0.55}),
-    ("3 fit", "659 again: nine copies, Fit on (no offset there)",
-     {"view.instances": 9, "view.inst_layout": 0, "view.inst_fit": True}),
+    ("1 one shape", "659: the shape, hands in the scene, one effect", GRAPH, {}),
+    ("2 field", "659 again: seven copies, Fit off", COPIED,
+     {"instances.1.count": 7, "instances.1.layout": 1, "shape.1.scale": 0.55}),
+    ("3 fit", "659 again: nine copies, Fit on", COPIED,
+     {"instances.1.count": 9, "instances.1.layout": 0, "instances.1.fit": True}),
 ]
 
 
 def script(d, panel):
     lp = panel.library.loaded_patch
     report = {}
-    for name, note, extra in VARIANTS:
+    for name, note, graph, extra in VARIANTS:
         # landed straight from the document (`LoadedPatch.load_doc`): no seed file
         # is written into the library, so nothing of a real library is touched
         # but the three patches the save writes
-        missing = lp.load_doc({"schema": "hyperspace.preset/7", "name": name, "note": note,
-                               "graph": GRAPH, "values": {**BASE, **extra}, "pose": POSE,
+        missing = lp.load_doc({"schema": SAVE_SCHEMA, "name": name, "note": note,
+                               "graph": graph, "values": {**BASE, **extra, **POSE},
                                "routes": [], "macros": {}})
         yield from d.wait(10)
         path = lp.save_as(f"{FOLDER}/{name}")
         report[name] = {"missing": missing, "path": str(path)}
         yield from d.wait(150)                  # screenshots of this one
     lp.load(f"{FOLDER}/1 one shape")
-    panel.reg["ui.page"].set(PAGE_KEYS.index("camera"))
+    panel.reg["ui.page"].set(PAGE_KEYS.index("hands"))     # Reset world: the grip's
     yield from d.wait(20)
     yield from d.click("world.reset", frames=10)
     yield from d.park()

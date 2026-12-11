@@ -10,50 +10,49 @@ import pytest
 from fake_hands import hand
 
 from hyperspace import app
-from hyperspace import ghost as GH
 from hyperspace import grip as R
 from hyperspace import world as W
 from hyperspace.hands import HandSettings, HandsIO, features, skeleton
 from hyperspace.hands import tape as T
-from world._2 import RNG, frame, palm, quat, rigged, same_pose
+from world._2 import RNG, frame, home, palm, placed, quat, rigged, same_pose
 
 
 @pytest.mark.parametrize("coupling", [1.0, 0.6, 0.0])
 def test_closing_the_clutch_at_any_pose_moves_nothing_on_that_frame(coupling):
     for _ in range(10):
         w, st, gates = rigged(coupling)
-        w["shape"].offset = W.Pose.turn3(quat(), RNG.uniform(-0.3, 0.3, 3))
+        w["shape.1"].offset = W.Pose.turn3(quat(), RNG.uniform(-0.3, 0.3, 3))
         hand_palm = palm(quat(), RNG.uniform(-0.5, 0.5, 3))
         frame(w, st, gates, 1 / 60, {"right": hand_palm})
-        before = w["shape"].pose
+        before = w["shape.1"].pose
         gates["hand:right.grab"] = True
         frame(w, st, gates, 1 / 60, {"right": hand_palm})
-        assert w.joints["shape"].rel is not None
-        assert same_pose(w["shape"].pose, before, 1e-12)
+        assert w.joints["shape.1"].rel is not None
+        assert same_pose(w["shape.1"].pose, before, 1e-12)
 
 
 def test_welded_the_shape_follows_the_hand_with_the_hands_velocity():
     w, st, gates = rigged(1.0)
-    w["shape"].offset = W.Pose.turn3(quat(), (0.1, -0.2, 0.3))
+    w["shape.1"].offset = W.Pose.turn3(quat(), (0.1, -0.2, 0.3))
     gates["hand:right.grab"] = True
     for k in range(40):
         q = W.qnorm(W.qmul(W.qexp([0.05 * k, 0.03 * k, -0.02 * k]), [0.1, 0.2, 0.3, 0.9]))
         frame(w, st, gates, 1 / 60, {"right": palm(q, (0.3 + 0.01 * k, 0.1 * math.sin(k), 0.0))})
-        want = w["hand.right"].home.compose(w.joints["shape"].rel)
-        assert same_pose(w["shape"].pose, want, 1e-9)
+        want = w["hand.right"].home.compose(w.joints["shape.1"].rel)
+        assert same_pose(w["shape.1"].pose, want, 1e-9)
     # unzoomed and at home, the hand carried right at 0.6 units/s, then let go
     w, st, gates = rigged(1.0, zoom=1.0, pan=(0.0, 0.0))
     gates["hand:right.grab"] = True
     for k in range(10):
         frame(w, st, gates, 1 / 60, {"right": palm([0, 0, 0, 1], (0.01 * k, 0.0, 0.0))})
-    b = w.bodies["shape"]
+    b = w.bodies["shape.1"]
     assert b.velocity[:3] == pytest.approx((0.6, 0.0, 0.0))
     gates["hand:right.grab"] = False
-    x0 = w["shape"].pose.position[0]
+    x0 = w["shape.1"].pose.position[0]
     for _ in range(6):
         frame(w, st, gates, 1 / 60, {"right": palm([0, 0, 0, 1], (0.09, 0.0, 0.0))})
-    assert w.joints["shape"].rel is None
-    assert w["shape"].pose.position[0] - x0 == pytest.approx(0.6 * 0.1, rel=1e-6)   # no drag
+    assert w.joints["shape.1"].rel is None
+    assert w["shape.1"].pose.position[0] - x0 == pytest.approx(0.6 * 0.1, rel=1e-6)   # no drag
 
 
 def test_a_turning_hand_swings_the_shape_round_it():
@@ -61,12 +60,12 @@ def test_a_turning_hand_swings_the_shape_round_it():
     round that centre: the target's velocity is ω × r, so a throw at the end
     of a swing flies off along the swing."""
     w, st, gates = rigged(1.0, zoom=1.0, pan=(0.0, 0.0))
-    w["shape"].offset = W.Pose((1.0, 0.0, 0.0))
+    w["shape.1"].offset = W.Pose((1.0, 0.0, 0.0))
     gates["hand:right.grab"] = True
     for k in range(10):                          # 1 rad/s about z, the shape 1 unit out on x
         frame(w, st, gates, 1 / 60, {"right": palm(W.qexp([0, 0, k / 60]), (0, 0, 0))})
-    b = w.bodies["shape"]
-    r = w["shape"].pose.position[:3]
+    b = w.bodies["shape.1"]
+    r = w["shape.1"].pose.position[:3]
     assert b.velocity[:3] == pytest.approx(np.cross((0, 0, 1.0), r), abs=1e-9)
     assert b.spin_l == pytest.approx((0, 0, 1.0))
 
@@ -77,18 +76,18 @@ def test_a_lost_hand_lets_go_and_the_body_keeps_its_velocity():
     for k in range(5):
         frame(w, st, gates, 1 / 60, {"right": palm([0, 0, 0, 1], (0.0, 0.02 * k, 0.0))})
     frame(w, st, gates, 1 / 60, {})
-    assert w.joints["shape"].rel is None
-    assert w.bodies["shape"].velocity[1] == pytest.approx(1.2)
+    assert w.joints["shape.1"].rel is None
+    assert w.bodies["shape.1"].velocity[1] == pytest.approx(1.2)
 
 
 def test_changing_hands_lets_go():
     w, st, gates = rigged(1.0)
     gates["hand:right.grab"] = True
     frame(w, st, gates, 1 / 60, {"right": palm([0, 0, 0, 1], (0, 0, 0))})
-    assert w.joints["shape"].rel is not None
+    assert w.joints["shape.1"].rel is not None
     st.hand = 0
     frame(w, st, gates, 1 / 60, {"right": palm([0, 0, 0, 1], (0, 0, 0))})
-    assert w.joints["shape"].hand == "hand.left" and w.joints["shape"].rel is None
+    assert w.joints["shape.1"].hand == "hand.left" and w.joints["shape.1"].rel is None
 
 
 def _hands_tape() -> dict:
@@ -117,10 +116,8 @@ def test_a_tape_held_by_its_grab_welds_the_shape_to_the_palm():
     clock = _Clock()
     io = HandsIO(HandSettings.from_config({}), {"out": ""},
                  source=T.TapeSource(_hands_tape(), clock), clock=clock)
-    gh = GH.Ghost(ctx=None, state=GH.GhostState(on=True))
-    gh.source = io
-    w = W.World.default()
-    w.home("shape", W.shape_home(0.8, (0.0, 0.0)))
+    w = placed()
+    w.home("shape.1", home(0.8, (0.0, 0.0)))
     st = R.GripState(on=True, coupling=1.0)
     closed = lambda a: a == "hand:right.grab" and io.grab["right"].on   # the lane's Gate
     held = 0
@@ -128,11 +125,11 @@ def test_a_tape_held_by_its_grab_welds_the_shape_to_the_palm():
         clock.t = k / 90 + 1e-4
         io.poll(1 / 90)
         R.apply(w, st, closed)
-        w.frame(1 / 90, app.palms_in_world(gh))
-        j = w.joints["shape"]
+        w.frame(1 / 90, app.palms_in_world(io))
+        j = w.joints["shape.1"]
         if j.rel is not None:
             held += 1
-            assert same_pose(w["shape"].pose, w["hand.right"].home.compose(j.rel), 1e-9)
+            assert same_pose(w["shape.1"].pose, w["hand.right"].home.compose(j.rel), 1e-9)
     assert held > 30
 
 
@@ -167,12 +164,12 @@ def test_a_step_of_the_hand_settles_as_the_springs_frequency_and_damping_say(cou
     worst = 0.0
     for k in range(1, int(3.0 / dt)):
         frame(w, st, gates, dt, {"right": palm([0, 0, 0, 1], (0.5, 0, 0))})
-        got = w["shape"].pose.position[0] / 0.5
+        got = w["shape.1"].pose.position[0] / 0.5
         worst = max(worst, abs(got - _step_response(k * dt, wn, zeta)))
     assert worst < 0.02
     settle = 4.0 / (zeta * wn)                         # 2% settling time
     if settle < 3.0:
-        assert abs(w["shape"].pose.position[0] - 0.5) < 0.5 * 0.02
+        assert abs(w["shape.1"].pose.position[0] - 0.5) < 0.5 * 0.02
 
 
 def test_the_rotation_spring_settles_through_a_90_degree_pitch():
@@ -184,5 +181,5 @@ def test_the_rotation_spring_settles_through_a_90_degree_pitch():
     q = W.qmul(W.qexp([0, math.pi / 2, 0]), W.qexp([2.0, 0, 0]))
     for _ in range(240):
         frame(w, st, gates, 1 / 60, {"right": palm(q, (0, 0, 0))})
-    want = w["hand.right"].home.compose(w.joints["shape"].rel)
-    assert same_pose(w["shape"].pose, want, 1e-6)
+    want = w["hand.right"].home.compose(w.joints["shape.1"].rel)
+    assert same_pose(w["shape.1"].pose, want, 1e-6)

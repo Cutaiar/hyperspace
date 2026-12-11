@@ -17,14 +17,13 @@ The patches visited are the library's loadable patches, ``loadable/`` and
 lists them (`migrate_library.loadable_files`: hidden folders, dot-files,
 ``.bak-`` copies and ``trash/`` left out). In each that loads:
 
-- ``ghost.on``, ``ghost.alpha``, ``ghost.style`` and ``ghost.material`` are
-  set to the show look, and so are ``ghost.<n>.*`` for every extra hands node
-  the graph holds (``{"kind": "hands", "instance": n}``). ``guide``,
-  ``tethers`` and the room's ``mirror`` are not touched, nor any route or desk
-  row onto them;
+- every hands node's ``hands.<n>.on``, ``.alpha``, ``.style`` and
+  ``.material`` the graph holds (an entry or a wire naming it) are set to the
+  show look. ``guide``, ``tethers`` and the room's ``hands.mirror`` are not
+  touched, nor any route or desk row onto them;
 - a hands layer that reaches no output (`graph.reaches`) gets the standard
-  wires, each only where it is missing: ``hands → hands.layer.hands``,
-  ``hands.layer → output.all.hands`` and ``hands.layer → output.all.guide``.
+  wires, each only where it is missing: ``hands.1 → hands.1.layer.hands``,
+  ``hands.1.layer → output.all.hands`` and ``hands.1.layer → output.all.guide``.
   A layer that reaches an output another way (through an effect, say) is left
   as it is wired.
 
@@ -67,6 +66,7 @@ from hyperspace.graph import (
     wired_layer_name,
 )
 from hyperspace.schema import SAVE_SCHEMA
+from hyperspace.view import node_owner
 
 # the standard wires of the hands' layer
 LAYER = wired_layer_name(1)
@@ -104,18 +104,14 @@ class Change:
 
 
 def hands_prefixes(section) -> list[str]:
-    """The param prefixes of the graph's hands nodes: ``ghost`` (hands 1 is
-    always there), then ``ghost.<n>`` for each extra ``hands`` entry."""
-    out = [ghost.prefix(1)]
-    nodes = section.get("nodes", []) if isinstance(section, dict) else []
-    for e in nodes if isinstance(nodes, list) else ():
-        if isinstance(e, dict) and e.get("kind") == "hands":
-            n = e.get("instance", 1)
-            if isinstance(n, int) and not isinstance(n, bool) and n >= 2:
-                p = ghost.prefix(n)
-                if p not in out:
-                    out.append(p)
-    return out
+    """The param prefixes of the graph's hands nodes, their ids (`hands.1`
+    …), by instance: each one an entry or a wire declares; none for a
+    section this build cannot read."""
+    try:
+        spec = read_graph(section)
+    except GraphError:
+        return []
+    return [wired_hands_name(h.n) for h in spec.hands]
 
 
 def look(doc: dict) -> tuple[dict, list[str]]:
@@ -146,7 +142,7 @@ def wire_layer(doc: dict, effects) -> tuple[dict, list[str]]:
     A graph this build cannot read raises `GraphError`."""
     section = doc.get("graph")
     spec = read_graph(section, effects=effects)
-    if not spec.wired or LAYER in reaches(spec):
+    if LAYER in reaches(spec):
         return doc, []
     wires = section.setdefault("wires", [])
     have = {(w.get("from"), w.get("to")) for w in wires if isinstance(w, dict)}
@@ -184,7 +180,7 @@ def landed(doc: dict) -> dict:
     values = out.get("values")
     if isinstance(values, dict):
         out["values"] = {k: v for k, v in values.items()
-                         if not (k.startswith(ghost.GROUP + ".")
+                         if not (node_owner(k) is not None and k.startswith("hands.")
                                  and k.rpartition(".")[2] in ghost.SHOW_LOOK)}
     return out
 
@@ -200,8 +196,8 @@ def plan(path: Path, library: Path, effects, scratch: Path, *, file: str = "") -
     except (OSError, ValueError) as e:
         c.skipped = f"not read: {e}"
         return c
-    from hyperspace.patches import LOADABLE_SHAPE, shape_of
-    if not isinstance(doc, dict) or shape_of(doc) != LOADABLE_SHAPE:
+    from hyperspace.patches import LOADABLE_READING, reading_of
+    if not isinstance(doc, dict) or reading_of(doc) != LOADABLE_READING:
         c.skipped = "not a loadable patch"
         return c
     if doc.get("schema") != SAVE_SCHEMA:

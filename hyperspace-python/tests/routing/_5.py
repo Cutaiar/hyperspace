@@ -6,24 +6,23 @@ from types import SimpleNamespace as NS
 from typing import ClassVar
 
 import pytest
+from support.analyzer import engine
 from support.meta_controller import _pointed
 from support.totem import FakePad
 from support.undo import boot
 
 import hyperspace.gamepad as gp
 from hyperspace import devicelist, devices, gamepad, lfo, undo
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.deck import Deck, MetaController
 from hyperspace.library import Library
-from hyperspace.params import build_registry
+from hyperspace.params import build_registry, declare_nodes
 from hyperspace.players import FILE, Players
 from hyperspace.render import ViewState
 from hyperspace.routing import Binding, Bindings, Router
 
 DT = 1 / 60
-PX, PY = "camera.pan.x", "camera.pan.y"
+PX, PY = "shape.1.position.x", "shape.1.position.y"
 ONE_STICK, TWO_STICK = "axis:LX", "axis@p2:LX"
 YAW, GRAB = "hand:right.room.yaw", "hand:right.grab"
 
@@ -41,10 +40,11 @@ class ScriptedPad(gp.Pad):
 
 @pytest.fixture()
 def motion_rig(tmp_path):
-    chain = Analyzer(Analyser())
+    audio, _ = engine()
     lib = Library(tmp_path)
-    reg = build_registry(ViewState(), Control(chain), NS(chain=chain), lib.install)
-    table = Bindings.load(tmp_path / "bindings.json", legacy_midi=None)
+    reg = build_registry(ViewState(), Control(audio), audio, lib.install)
+    declare_nodes(reg, "instances", ["instances.1"])   # the shape's copies' node
+    table = Bindings.load(tmp_path / "bindings.json")
     return NS(reg=reg, table=table, router=Router(reg, table))
 
 
@@ -119,7 +119,7 @@ def players_rig(tmp_path):
             p.devs.poll(DT, p.now, router=one.router)
             p.devs.feed(one.sources)
             for d in p.meta.decks:
-                d.router.modulate(None, DT, p.now)
+                d.router.modulate(DT, p.now)
                 d.reg.apply()
     p.frame = frame
     yield p

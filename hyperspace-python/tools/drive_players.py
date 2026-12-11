@@ -1,6 +1,6 @@
 """tools/app_driver.py script: the player screen with a full set of controllers
 (stood in: the driver's home lists none), by mouse — at 320 and 240 px in the pane,
-a token dragged across, then the large window and a controller dragged between tokens,
+a token dragged across, then a controller dragged between tokens,
 each taken back by ⌘Z over the board, and redone; a controller unplugged since
 is refused in words. Each step's words go to stderr; a step that does not do what it
 should stops the run. Then a MIDI port and a pad nobody lists, waiting in the tray, each
@@ -88,12 +88,9 @@ def script(d, panel):
     yield from press(d, panel, "edit.redo", lambda: meta.players.get(2).duty.value == "off_air",
                      "redid player 2 to off air")
     yield from d.wait(60)
-    yield from d.click("players.open", frames=10)
-    yield from d.park()
-    yield from d.wait(60)         # large
-    yield from d.move("players.big.ctl.osc", frames=10)
+    yield from d.move("players.ctl.osc", frames=10)
     yield from d.press(True)
-    yield from d.move(head(d, "players.big.p4"), frames=30)
+    yield from d.move(head(d, "players.p4"), frames=30)
     yield from d.wait(30)         # a controller in the air
     yield from d.press(False)
     yield from d.wait(60)         # who holds it, said; the mouse still over the board
@@ -131,26 +128,26 @@ def script(d, panel):
     yield from d.wait(60)           # two in the tray; nothing written
     regs.store.sync()
     assert "launch-control-xl" not in regs.store.path.read_text()
-    yield from d.move("players.big.tray.0", frames=10)
+    yield from d.move("players.tray.0", frames=10)
     yield from d.press(True)
-    yield from d.move(head(d, "players.big.p2"), frames=30)
+    yield from d.move(head(d, "players.p2"), frames=30)
     yield from d.wait(30)           # a new one in the air
     yield from d.press(False)
     seen.clear()
     ui_players._state(panel)["loose_at"] = -1e9
     yield from d.park()
     yield from d.wait(60)           # adopted, and said
-    yield from d.move("players.big.tray.0", frames=10)
+    yield from d.move("players.tray.0", frames=10)
     yield from d.press(True)
-    yield from d.move(head(d, "players.big.p4"), frames=30)
+    yield from d.move(head(d, "players.p4"), frames=30)
     yield from d.press(False)
     pads.clear()
     ui_players._state(panel)["loose_at"] = -1e9
     yield from d.park()
     yield from d.wait(60)
-    yield from d.click("players.big.ctl.launch-control-xl", frames=10)
+    yield from d.click("players.ctl.launch-control-xl", frames=10)
     yield from d.wait(20)           # picked: its on-or-off chip, for this Mac
-    yield from d.click("players.big.here", frames=10)
+    yield from d.click("players.here", frames=10)
     yield from d.park()
     yield from d.wait(30)
     assert regs.store.here["launch-control-xl"] is False

@@ -4,11 +4,10 @@ the other deck, holding the routes it rests, offering leave when selected."""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 import numpy as np
 import pytest
 from imgui_bundle import imgui
+from support.analyzer import feed
 from support.meta_controller import _pointed
 from support.midi import FakeIn, FakeOut
 from support.node_desk import K1, K2, pick_node
@@ -107,7 +106,7 @@ def pad_rig(tmp_path):
 
 
 def pad_params(deck, n=30):
-    """Modulatable params no row of `deck` touches, on no camera job, for a node to hold."""
+    """Modulatable params no row of `deck` touches, on no steering job, for a node to hold."""
     used = {b.target for b in deck.table.bindings}
     jobs = ("camera.", "rot.", "ui.", "totem.", "poi.", "output.", "tempo.", "desk.", "edit.")
     out = [p.id for p in deck.reg if p.modulatable and not p.alias and p.id not in used
@@ -129,7 +128,8 @@ def pad_step(p, axes=AT_REST):
     """One frame: the pad's rows, then the router's pass, then the land."""
     p.io.frame(axes)
     p.pad.act(p.one.router)
-    p.one.router.modulate(SimpleNamespace(lanes=np.zeros(32)), DT, 100.0)
+    feed(p.one.router, np.zeros(32))
+    p.one.router.modulate(DT, 100.0)
     p.one.reg.apply()
 
 
@@ -322,7 +322,7 @@ def _route_cable(rig, route):
 
 def _a_route_at_rest_says_so_and_comes_back(rig):
     node, params = pick_node(rig.one)
-    route = Binding("lane:0", params[0], "push", 0.5)
+    route = Binding("lane@analyzer:0", params[0], "push", 0.5)
     rig.one.table.set_routes([*rig.one.table.routes(), route])
     assert graphview.NODE_MODE_HOLDS not in _route_cable(rig, route).label
     was = graphview.key(rig.one.table, rig.one.reg, rig.one.router, rig.devs, None, None)
@@ -338,6 +338,7 @@ def _a_route_at_rest_says_so_and_comes_back(rig):
 
 
 def _a_route_a_loop_will_cut_is_promised_nothing(rig):
+    rig.one.lfos.add(1)
     route = Binding("lfo:0", "lfo.1.rate", "push", 0.5)     # the voice's output onto its own knob
     router, t = rig.one.router, rig.one.table
     t.set_routes([*t.routes(), route])
@@ -361,7 +362,7 @@ def _a_route_a_loop_will_cut_is_promised_nothing(rig):
 
 def _a_switched_off_route_is_promised_nothing(rig):
     node, params = pick_node(rig.one)
-    route = Binding("lane:0", params[0], "push", 0.5)
+    route = Binding("lane@analyzer:0", params[0], "push", 0.5)
     route.enabled = False
     rig.one.table.set_routes([*rig.one.table.routes(), route])
     rig.nd1.enter(rig.desk.role, node)
@@ -482,10 +483,10 @@ def test_the_pane_counts_this_desks_resting_routes(rig):
                  and not set(patch.node_params(n)) & set(params)
                  and not any(b.target in patch.node_params(n) for b in rig.one.table.bindings))
     theirs = nodemode.fillable(rig.one.reg, patch.node_params(other))[0]
-    off = Binding("lane:1", params[1], "push", 0.5)
+    off = Binding("lane@analyzer:1", params[1], "push", 0.5)
     off.enabled = False
-    rig.one.table.set_routes([*rig.one.table.routes(), Binding("lane:0", params[0], "push", 0.5),
-                              off, Binding("lane:0", theirs, "push", 0.5)])
+    rig.one.table.set_routes([*rig.one.table.routes(), Binding("lane@analyzer:0", params[0], "push", 0.5),
+                              off, Binding("lane@analyzer:0", theirs, "push", 0.5)])
     _second_desk(rig, other)
     rig.nd1.enter(rig.desk.role, node)
     assert theirs in rig.one.table.node_held()      # held, by the other desk, on the other node

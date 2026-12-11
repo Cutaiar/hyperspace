@@ -9,28 +9,31 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from built import patch, put, put_show, show
+from support.analyzer import engine, feed
 from support.app_boundary import ORDER, Stub, _host
+from support.faces_view import copies_of
+from support.loadable import have_instances
+from support.media_channels import EIGHT
 from support.media_mixer import rig as media_rig
 from support.media_mixer import track
 from support.meta_controller import DESK, _pointed
 from support.undo import DT, boot
 
 from hyperspace import app, graphview, lfo, loadable, tempo, undo
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import CEIL, Analyzer
+from hyperspace.bands import CEIL
 from hyperspace.control import Control
 from hyperspace.deck import KEYS, MIDDLE, MOUSE, Deck, MetaController
 from hyperspace.fx import FxState
 from hyperspace.geometry import SHAPES
-from hyperspace.ghost import GhostState
 from hyperspace.graph import EMPTY
 from hyperspace.library import LOADABLE, Library
 from hyperspace.media.channels import Channels, MediaSources
 from hyperspace.media.frame import MediaFrame
-from hyperspace.params import part_of
+from hyperspace.params import is_channel_id, is_node_param, part_of
 from hyperspace.pointer import Pointer
 from hyperspace.routing import Binding, Bindings, Sources
 from hyperspace.routing_sources import DECK_SCHEMES
+from hyperspace.view import pattern_of, shape_of
 
 from ._8 import chased, fade_of, fading, frame, one_pass, pair
 
@@ -71,7 +74,8 @@ def test_deck_build_wires_the_routers_envelopes_and_sequencer(tmp_path):
     for _ in range(120):
         r.t += DT
         r.clock.tick(r.t)
-        r.router.modulate(r.chain, DT, r.t)
+        feed(r.router, r.chain)
+        r.router.modulate(DT, r.t)
         r.reg.apply()
         pulsed = pulsed or r.router.feeds["seq"][0] > 0.0
         rose = rose or r.router.feeds["env"][0] > 0.0
@@ -82,7 +86,7 @@ def test_deck_build_wires_the_routers_envelopes_and_sequencer(tmp_path):
     assert r.router.banks["lfo"] is deck.lfos
 
 
-@pytest.mark.parametrize("case", ["clock", "fx", "ghost", "both"])
+@pytest.mark.parametrize("case", ["clock", "fx"])
 def test_deck_build_refuses_a_foreign_clock_or_stand_in_states_with_a_renderer(tmp_path, case):
     if case == "clock":
         called = []
@@ -93,14 +97,12 @@ def test_deck_build_refuses_a_foreign_clock_or_stand_in_states_with_a_renderer(t
                        sources=Sources(clock=tempo.Clock()), clock=tempo.Clock())
         assert called == []
         return
-    kw = {"fx": {"fx": FxState()}, "ghost": {"ghost": GhostState()},
-          "both": {"fx": FxState(), "ghost": GhostState()}}[case]
+    kw = {"fx": FxState()}
     lib = Library(tmp_path / "home", period=0.0)
-    chain = Analyzer(Analyser())
-    renderer = SimpleNamespace(fx=SimpleNamespace(state=FxState()),
-                               ghost=SimpleNamespace(state=GhostState()))
-    with pytest.raises(ValueError, match=", ".join(kw)):
-        Deck.build(library=lib, control=Control(chain), audio=SimpleNamespace(chain=chain),
+    audio, _ = engine()
+    renderer = SimpleNamespace(fx=SimpleNamespace(state=FxState()))
+    with pytest.raises(ValueError, match="fx given with a renderer"):
+        Deck.build(library=lib, control=Control(audio), audio=audio,
                    table=lambda reg: Bindings(), renderer=renderer, **kw)
 
 
@@ -112,8 +114,8 @@ def test_a_launch_with_no_startup_patch_comes_up_on_the_default_patch(tmp_path):
     assert lp.current == loadable.DEFAULT_PATCH and lp.unsaved
     assert lp.graph.wiring != EMPTY
     assert [(w.src, w.dst) for w in lp.graph.wiring.wires] == list(graphview.SCENE_CHAIN)
-    assert r.view.shape == TESSERACT and r.view.playing and r.view.speed > 0.0
-    assert any(r.view.planes)                      # it turns on its own, with nothing routed
+    assert shape_of(r.view).form == TESSERACT and shape_of(r.view).playing and shape_of(r.view).speed > 0.0
+    assert any(shape_of(r.view).planes)                      # it turns on its own, with nothing routed
     assert r.deck.undo.stack == []                 # the launch starts on an empty stack
     assert "unknown id" not in r.lib.warning       # the effects it holds none of are no news
     assert lp.layout == {}                         # no stored positions: GRAPH opens tidy
@@ -121,11 +123,11 @@ def test_a_launch_with_no_startup_patch_comes_up_on_the_default_patch(tmp_path):
 
 def test_a_show_that_names_a_startup_patch_lands_that_one_instead(tmp_path):
     home = tmp_path / "home"
-    put(home, patch("TRIP", values={"view.bright": 0.5}))
+    put(home, patch("TRIP", values={"shape.1.bright": 0.5}))
     put_show(home, show("party", [None] * 8, startup="TRIP"))
     r = boot(home, show="party")
     assert r.loaded_patch.current == "TRIP" and not r.loaded_patch.unsaved
-    assert r.reg["view.bright"].value == 0.5
+    assert r.reg["shape.1.bright"].value == 0.5
 
 
 def test_a_deck_beside_shares_the_meta_and_holds_its_own_look(tmp_path):
@@ -135,7 +137,7 @@ def test_a_deck_beside_shares_the_meta_and_holds_its_own_look(tmp_path):
     assert b.reg is not a.reg and b.view is not a.view and b.router is not a.router
     assert b.lfos is not a.lfos and b.undo is not a.deck.undo and b.loaded_patch is not a.deck.loaded_patch
     assert b.reg["output.dim"] is a.reg["output.dim"]             # the room's, by reference
-    assert b.reg["view.bright"] is not a.reg["view.bright"]       # the look's, its own
+    assert b.reg["shape.1.bright"] is not a.reg["shape.1.bright"]       # the look's, its own
     assert a.deck.meta_reg.on_air_reg is a.reg                           # the first stays the lead
 
 
@@ -143,19 +145,19 @@ def test_a_deck_beside_installs_and_writes_nothing(tmp_path, monkeypatch):
     from hyperspace.library import Library as Lib
 
     calls: list[str] = []
-    ONCE = ["on_layout:band", "extra:band", "on_load:band"]
 
-    def band() -> list[str]:          # the loadable patches kind's own on_load is the deck's
-        return [c for c in calls if c.endswith(":band")]
+    def hooked() -> list[str]:        # the loadable patches kind's own on_load is the deck's
+        return [c for c in calls if not c.endswith(f":{LOADABLE}")]
 
     for name in ("on_layout", "extra", "on_load"):
         real = getattr(Lib, name)
-        monkeypatch.setattr(Lib, name, lambda self, group, hook, _n=name, _r=real: (
-            calls.append(f"{_n}:{group}"), _r(self, group, hook))[1])
+        monkeypatch.setattr(Lib, name, lambda self, group, *hooks, _n=name, _r=real: (
+            calls.append(f"{_n}:{group}"), _r(self, group, *hooks))[1])
     r = boot(tmp_path / "home")
-    assert band() == ONCE
+    once = hooked()
+    assert not any(c.endswith(":band") for c in once), "a band preset is the control's"
     assert r.control.library is r.lib
-    hooks = (r.lib._layout_hooks["band"], r.lib._extra_hooks["band"], r.lib._load_hooks["band"])
+    hooks = (dict(r.lib._layout_hooks), dict(r.lib._extra_hooks))
     startups: list = []
     real_startup = type(r.lib.install).load_startup
     monkeypatch.setattr(type(r.lib.install), "load_startup",
@@ -168,9 +170,8 @@ def test_a_deck_beside_installs_and_writes_nothing(tmp_path, monkeypatch):
     assert r.lib.reg is r.reg and undo.installed() is r.undo      # the first deck's still
     assert startups == [] and r.loaded_patch.current == loaded         # nothing re-landed
     assert second.loaded_patch.current is None and r.lib.loaded_patch is r.loaded_patch
-    assert band() == ONCE                                                 # still once
-    assert (r.lib._layout_hooks["band"], r.lib._extra_hooks["band"],
-            r.lib._load_hooks["band"]) == hooks
+    assert hooked() == once                                               # still once
+    assert (r.lib._layout_hooks, r.lib._extra_hooks) == hooks
     assert second.reg is not r.reg and r.control.library is r.lib
 
     b = Deck.beside(r.deck)
@@ -195,11 +196,11 @@ def test_each_deck_has_its_own_lanes_over_one_sources(tmp_path):
     def wire(r, many: bool) -> None:
         t, reg = r.table, r.reg
         if many:
-            t.add_modifier("smooth", ["lane:0"], reg, release=0.4)     # mod.1, with memory
+            t.add_modifier("smooth", ["lane@analyzer:0"], reg, release=0.4)     # mod.1, with memory
             t.add_modifier("scale", ["mod:1"], reg, mul=0.5)           # mod.2
             t.add_modifier("delay", ["mod:2"], reg)                    # mod.3, a frame late
         else:
-            t.add_modifier("scale", ["lane:1"], reg, mul=2.0)          # mod.1
+            t.add_modifier("scale", ["lane@analyzer:1"], reg, mul=2.0)          # mod.1
 
     for k, r in rigs.items():
         wire(r, k.endswith("a"))
@@ -209,7 +210,8 @@ def test_each_deck_has_its_own_lanes_over_one_sources(tmp_path):
                                     + [0.0] * (len(chain.out) - 2))
         for name in ("solo_a", "solo_b", "a", "b"):
             r = rigs[name]
-            r.router.modulate(chain, DT, 100.0 + k * DT)
+            feed(r.router, chain)
+            r.router.modulate(DT, 100.0 + k * DT)
             r.reg.apply()
             solo = rigs["solo_" + name[-1]] if name in ("a", "b") else None
             if solo is not None:                 # straight after its own pass
@@ -221,9 +223,11 @@ def test_each_deck_has_its_own_lanes_over_one_sources(tmp_path):
 
     # two decks' LFOs and modifiers publish into their own layers, whichever ran last
     a, b = pair(tmp_path / "beside")
-    a.table.add_modifier("scale", ["lane:0"], a.reg, mul=0.5)
-    a.table.add_modifier("scale", ["lane:1"], a.reg, mul=0.5)
-    b.table.add_modifier("scale", ["lane:2"], b.reg, mul=2.0)
+    a.table.add_modifier("scale", ["lane@analyzer:0"], a.reg, mul=0.5)
+    a.table.add_modifier("scale", ["lane@analyzer:1"], a.reg, mul=0.5)
+    b.table.add_modifier("scale", ["lane@analyzer:2"], b.reg, mul=2.0)
+    for deck in (a.deck, b):
+        deck.lfos.set([1])
     a.chain.out = CEIL * np.linspace(0.1, 0.9, len(a.chain.out))
     b.reg["lfo.1.rate"].set(0.5 * a.reg["lfo.1.rate"].value + 0.3)
     one_pass((a.router, a.reg), (b.router, b.reg), chain=a.chain)
@@ -247,7 +251,8 @@ def test_the_experiments_are_on_both_decks_over_one_state(pointed):
     poi.register(one.reg, swing, {})
     app._share_experiments(one.reg, two.reg, poi_cfg={})
     assert totem.state_of(two.reg) is state and poi.state_of(two.reg) is swing
-    assert {p.id for p in one.reg} - {p.id for p in two.reg} == set()
+    # (a media channel's and a graph node's params are its deck's patch's)
+    assert {p.id for p in one.reg if not is_channel_id(p.id) and not is_node_param(p.id)} - {p.id for p in two.reg} == set()
     two.reg["totem.on"].set(True)
     assert state.on is True
 
@@ -292,25 +297,33 @@ def test_the_keys_run_on_their_own_deck():
     h = _host(log)
     h.keys_pointer = Pointer(SimpleNamespace(router=Stub("keyed", log), reg=Stub("kreg", log)))
     assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
-    assert log == ["keyed.keys" if s == "router.keys" else s for s in ORDER]
+    want = ["keyed.keys" if s == "router.keys" else s for s in ORDER]
+    assert log == want
 
 
 # ---- copy on air to off air
 
 def test_a_copy_carries_the_running_state_as_separate_objects(rig):
     meta, one, two = rig.meta, rig.one, rig.two
-    one.view.ang = [100.5, -7.25, 3.0, 0.25, 9.0, 0.5]
-    one.view.inst_phase, one.view.media_phase = 1.25, 2.5
+    shape_of(one.view).ang = [100.5, -7.25, 3.0, 0.25, 9.0, 0.5]
+    from hyperspace import framewords
+    from hyperspace import graph as G
+
+    spec = G.read_graph(framewords.FACTORY_SECTION)     # the faces pattern among its nodes
+    one.loaded_patch.graph.land(spec, spec.to_json())
+    have_instances(one)                                  # and an instancing node
+    copies_of(one.view).phase, pattern_of(one.view).media_phase = 1.25, 2.5
     one.reg["pad.dial.left"].set(1)
-    one.table.add(Binding("axis:LX", "view.bright", "push", 0.5))
+    one.table.add(Binding("axis:LX", "shape.1.bright", "push", 0.5))
     assert meta.copy_on_air() == []
-    assert two.view.ang == one.view.ang and two.view.ang is not one.view.ang
-    assert two.view.inst_phase == 1.25 and two.view.media_phase == 2.5
+    assert shape_of(two.view).ang == shape_of(one.view).ang and shape_of(two.view).ang is not shape_of(one.view).ang
+    assert copies_of(two.view).phase == 1.25 and pattern_of(two.view).media_phase == 2.5
+    assert pattern_of(two.view) is not pattern_of(one.view)
     assert two.reg["pad.dial.left"].text() == "blend"
     assert two.reg["pad.dial.left"] is not one.reg["pad.dial.left"]
     look = one.reg.snapshot(part="patch")
     rows = [b.to_json() for b in one.table.routes()]
-    two.reg["view.bright"].set(0.1)
+    two.reg["shape.1.bright"].set(0.1)
     two.table.remove(two.table.routes()[0])
     two.lfos.add()
     assert one.reg.snapshot(part="patch") == look
@@ -322,7 +335,7 @@ def test_a_copy_carries_the_running_state_as_separate_objects(rig):
 def test_a_copy_after_a_chase_keeps_the_ledger_and_does_not_jump(rig, other_row):
     two = rig.two
     if other_row:                 # the deck copied onto had another row there
-        two.table.add(Binding("axis:RX", "view.bright", "push", 0.5))
+        two.table.add(Binding("axis:RX", "shape.1.bright", "push", 0.5))
         for _ in range(2):
             frame(rig)
     p = chased(rig)
@@ -336,12 +349,12 @@ def test_a_copy_after_a_chase_keeps_the_ledger_and_does_not_jump(rig, other_row)
 
 def test_a_copy_leaves_the_shared_mirror(rig):
     meta, one, two = rig.meta, rig.one, rig.two
-    mirror = one.reg["ghost.mirror"]
-    assert two.reg["ghost.mirror"] is mirror and part_of(mirror) == "shared_meta"
+    mirror = one.reg["hands.mirror"]
+    assert two.reg["hands.mirror"] is mirror and part_of(mirror) == "shared_meta"
     mirror.set(1)
     was = mirror.base
     doc = one.loaded_patch.document("x")
-    assert "ghost.mirror" not in doc["values"]
+    assert "hands.mirror" not in doc["values"]
     meta.copy_on_air()
     assert mirror.base == was
 
@@ -408,7 +421,7 @@ def test_no_lend_without_a_dream_or_below_the_threshold(case):
             fade.lend()
     else:
         fade = fade_of([], 1.0, dream=worker, dreams=case != "no node")
-        fade.off_air.renderer.fx.state.values["dream"]["on"] = case != "off"
+        fade.off_air.renderer.fx.state.values["dream.1"]["on"] = case != "off"
         fade.on_air.renderer.fx.dream_source = worker
         fade.lend()
     assert lent == [] and fade.on_air.renderer.fx.dream_source is worker
@@ -416,7 +429,7 @@ def test_no_lend_without_a_dream_or_below_the_threshold(case):
 
 def test_the_lent_worker_dreams_from_a_clean_buffer():
     """`DreamWorker.lend` (dream.py): the knobs come with each picture (the
-    effect's `fx.dream.*`), the dream restarts on the new deck's frame, and
+    effect's `dream.1.*`), the dream restarts on the new deck's frame, and
     nothing of the last deck's is published as the new deck's."""
     dream = pytest.importorskip("hyperspace.dream")
     pytest.importorskip("torch")
@@ -517,7 +530,7 @@ def test_media_starts_the_frame_polls_the_deck_not_heard_first_and_plays_only_on
 def test_each_channel_is_read_once_a_frame_for_both_decks():
     feed = _Feed()
     src = MediaSources(opener=lambda sid, resolver: feed)
-    one, two = Channels(sources=src), Channels(sources=src)
+    one, two = Channels(sources=src, letters=EIGHT), Channels(sources=src, letters=EIGHT)
     for c in (one, two):
         c.channels["a"].source = feed
     src.begin_frame()
@@ -534,9 +547,9 @@ def test_a_deck_off_air_feeds_the_mixer_nothing_and_lets_its_soundtrack_go():
     src = MediaSources()
     src.mixer = SimpleNamespace(feed=lambda voices, asked: fed.append(asked), close=lambda b: True)
     src._mixer = lambda: src.mixer
-    Channels(sources=src).poll(DT, 1.0, heard=False)
+    Channels(sources=src, letters=EIGHT).poll(DT, 1.0, heard=False)
     assert fed == []
-    Channels(sources=src).poll(DT, 1.0)
+    Channels(sources=src, letters=EIGHT).poll(DT, 1.0)
     assert fed == [False]
 
     # the deck left does not decode on, and turning play-audio off on the other
@@ -561,14 +574,15 @@ def test_a_deck_off_air_feeds_the_mixer_nothing_and_lets_its_soundtrack_go():
 def test_undoing_a_camera_step_inside_a_fractal_takes_its_framing_back(tmp_path):
     r = boot(tmp_path / "home")
     settle = math.ceil(undo.SETTLE_S / DT) + 3
-    dive = r.view.dive
+    dive = shape_of(r.view).dive
 
     def frames(n=settle):
         for _ in range(n):
             r.t += DT
             r.clock.tick(r.t)
             r.undo.tick(r.t)
-            r.router.modulate(r.chain, DT, r.t)
+            feed(r.router, r.chain)
+            r.router.modulate(DT, r.t)
             r.reg.apply()
 
     def framed(*xs):
@@ -577,7 +591,7 @@ def test_undoing_a_camera_step_inside_a_fractal_takes_its_framing_back(tmp_path)
     frames()
     framed(0.1, 0.2, 0.0, 0.0)
     frames()
-    pan = r.reg["camera.pan.x"]
+    pan = r.reg["shape.1.position.x"]
     was = pan.base
 
     # a pan made inside the fractal moves the framing; its undo takes both back
@@ -591,7 +605,7 @@ def test_undoing_a_camera_step_inside_a_fractal_takes_its_framing_back(tmp_path)
     # an edit that is not the camera's leaves the framing where the performer put it
     framed(0.7, 0.8, 0.0, 0.0)
     frames()
-    bright = r.reg["view.bright"]
+    bright = r.reg["shape.1.bright"]
     bright_was = bright.base
     bright.set(0.3)
     frames()

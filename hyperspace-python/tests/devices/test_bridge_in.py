@@ -41,33 +41,33 @@ def test_every_14_bit_value_round_trips_in_both_encodings(encoding, v):
 
 def test_the_ext_vector_is_no_source_until_the_first_message_and_let_go_when_the_port_goes():
     r = rig()
-    router = Router(r.reg, Bindings([Binding("ext:0", "view.bright", "push", 0.2)]))
-    p = r.reg["view.bright"]
+    router = Router(r.reg, Bindings([Binding("ext:0", "shape.1.bright", "push", 0.2)]))
+    p = r.reg["shape.1.bright"]
     p.set_norm(0.5)
     base = p.norm
     b, inp, _ = bridge(r.reg)
     b.step(None, router)                      # nothing in: not a source yet
-    router.modulate(None)
+    router.modulate()
     r.reg.apply()
     assert not p.modulated
     inp.queue.append(pw(0, FULL))
     b.step(None, router)
-    router.modulate(None)
+    router.modulate()
     r.reg.apply()
     assert p.eff_norm == pytest.approx(base + 0.2, abs=1e-9)
     b.step(None, router)                      # held between messages
-    router.modulate(None)
+    router.modulate()
     r.reg.apply()
     assert p.eff_norm == pytest.approx(base + 0.2, abs=1e-9)
     inp.queue.append(pw(0, quantize(0.5)))
     b.step(None, router)
-    router.modulate(None)
+    router.modulate()
     r.reg.apply()
     assert p.eff_norm == pytest.approx(base + 0.1, abs=1e-4)
 
     # the input vanishing lets the rows go
     r = rig()
-    router = Router(r.reg, Bindings([Binding("ext:0", "view.bright", "push", 0.2)]))
+    router = Router(r.reg, Bindings([Binding("ext:0", "shape.1.bright", "push", 0.2)]))
     b, inp, _ = bridge(r.reg)
     inp.queue.append(pw(0, FULL))
     b.step(None, router)

@@ -62,10 +62,12 @@ def node(dev) -> graphview.VNode:
 
 
 class Pane:
-    """The pane drawn in a window of a width, a frame at a time."""
+    """The side pane of the device's node (or of `shown`) drawn in a window of a width, a
+    frame at a time."""
 
-    def __init__(self, r, monkeypatch, dev, width, height=1800):
+    def __init__(self, r, monkeypatch, dev, width, height=1800, shown=None):
         self.r, self.dev, self.size = r, dev, (width, height)
+        self.shown = shown if shown is not None else node(dev)
         imgui.get_io().display_size = imgui.ImVec2(width + 40, height + 40)
         self.d = Driver(step=self.frame)
         self.d.record(monkeypatch.setattr)
@@ -78,7 +80,7 @@ class Pane:
         imgui.set_next_window_pos(imgui.ImVec2(10, 10))
         imgui.set_next_window_size(imgui.ImVec2(*self.size))
         imgui.begin(PANE_WINDOW, None, imgui.WindowFlags_.no_move)
-        ui_graph._side(r.panel, st, st["view"], ("node", node(self.dev)))
+        ui_graph._side(r.panel, st, st["view"], ("node", self.shown))
         imgui.end()
         imgui.end_frame()
 
@@ -166,6 +168,15 @@ def _auto_exposure_first_turns_off(d, dev):
 def test_every_control_asks_through_request_with_its_value(rig, monkeypatch, tele, case):
     dev = Dev(**tele)
     case(Pane(rig, monkeypatch, dev, ui_graph.SIDE_W).d, dev)
+
+
+def test_a_typed_value_that_is_not_a_number_sends_nothing(rig, monkeypatch):
+    dev = Dev()
+    p = Pane(rig, monkeypatch, dev, ui_graph.SIDE_W)
+    for word in (float("nan"), float("inf"), 1e40):
+        p.d.run(p.d.enter("kinect.ir", word), p.d.park())
+    p.d.run(p.d.wait(2))
+    assert [k for k, v in dev.asked if k == "ir" and not 1 <= v <= 50] == []
 
 
 def test_drawing_asks_nothing_and_writes_no_param(rig, monkeypatch):
@@ -396,3 +407,21 @@ def test_the_radar_draws_the_crop_as_it_draws_near_and_far(rig, monkeypatch):
     red = ui.u32(ui.RED)
     assert sum(1 for col, th in lines if col == red and th == 1.5) >= 4 + 4    # near, far, 2 edges; 4 quad edges
     assert dots.count(ui.u32(ui_kinect.CROPPED_DOT)) >= 12 and dots.count(ui.u32(ui.TEXT)) >= 20
+
+
+def test_a_cloud_s_side_pane_picks_its_device(rig, monkeypatch):
+    """The point cloud's pane has its device as a select over its params: a pick is the
+    node's menu's edit, and none takes the device off again."""
+    e = ui_graph.render_edit(rig.panel)
+    assert graphview.render_add(e, "cloud") is None
+    name = e.added
+    monkeypatch.setattr(graphview, "cloud_devices", lambda edit: [Dev.role])
+    frame(rig.panel, "graph")
+    cloud = ui_graph._state(rig.panel)["view"].node(f"render:{name}")
+    d = Pane(rig, monkeypatch, Dev(), ui_graph.SIDE_W, height=2600, shown=cloud).d
+    assert ui_graph.CLOUD_DEVICE_KEY in d.rects
+    assert graphview.cloud_device(ui_graph.render_edit(rig.panel), name) == ""
+    d.run(d.pick(ui_graph.CLOUD_DEVICE_KEY, 0))
+    assert graphview.cloud_device(ui_graph.render_edit(rig.panel), name) == Dev.role
+    d.run(d.pick(ui_graph.CLOUD_DEVICE_KEY, 1))
+    assert graphview.cloud_device(ui_graph.render_edit(rig.panel), name) == ""

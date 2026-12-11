@@ -11,7 +11,9 @@ import mido
 import numpy as np
 import pytest
 from imgui_bundle import imgui
+from support.analyzer import feed
 from support.graph_json import Stub
+from support.loadable import have_channels
 from support.meta_controller import DESK, _pointed
 from support.midi import FakeIn, FakeOut
 from support.node_desk import K1, K2, K3, pick_node
@@ -24,8 +26,8 @@ from hyperspace import (
     graphview,
     node_desk,
     nodemode,
-    ui,
     ui_graph,
+    ui_menu,
     undo,
 )
 from hyperspace.bands import CEIL
@@ -109,14 +111,14 @@ def _fader_row(params, invariant=False):
 
 
 AWKWARD = {
-    "disabled invariant": lambda ps: [Binding(f"cc:0:{K1}", "view.speed", "abs", enabled=False)],
-    "invariant": lambda ps: [Binding(f"cc:0:{K2}", "view.speed", "abs")],
-    "any-channel invariant": lambda ps: [Binding(f"cc:*:{FADER}", "view.speed", "abs", ring=0)],
+    "disabled invariant": lambda ps: [Binding(f"cc:0:{K1}", "shape.1.speed", "abs", enabled=False)],
+    "invariant": lambda ps: [Binding(f"cc:0:{K2}", "shape.1.speed", "abs")],
+    "any-channel invariant": lambda ps: [Binding(f"cc:*:{FADER}", "shape.1.speed", "abs", ring=0)],
     "any-channel mapping": lambda ps: [_fader_row(ps)],
     "qualified mapping": lambda ps: [Binding(f"cc@{DESK}:0:{K1}", ps[0], "abs", layer="preset")],
-    "qualified invariant": lambda ps: [Binding(f"cc@{DESK}:0:{K3}", "view.speed", "abs")],
-    "qualified any-channel": lambda ps: [Binding(f"cc@{DESK}:*:{FADER}", "view.speed", "abs")],
-    "one channel of a device knob": lambda ps: [Binding(f"cc:3:{D1}", "view.speed", "abs")],
+    "qualified invariant": lambda ps: [Binding(f"cc@{DESK}:0:{K3}", "shape.1.speed", "abs")],
+    "qualified any-channel": lambda ps: [Binding(f"cc@{DESK}:*:{FADER}", "shape.1.speed", "abs")],
+    "one channel of a device knob": lambda ps: [Binding(f"cc:3:{D1}", "shape.1.speed", "abs")],
     "disabled mapping": lambda ps: [Binding(f"cc:0:{K1}", ps[0], "abs", layer="preset",
                                             enabled=False)],
     "global row on the node": lambda ps: [Binding(f"cc:0:{K1}", ps[0], "abs", layer="global")],
@@ -154,7 +156,7 @@ def modulated(rig, deck=None):
     node, params = pick_node(deck)
     pid = next(p for p in params[:24] if deck.reg[p].modulatable)
     deck.loaded_patch.node_params = lambda _n: [pid, *[p for p in params if p != pid]]
-    route = Binding("lane:0", pid, "push", 0.5)
+    route = Binding("lane@analyzer:0", pid, "push", 0.5)
     deck.table.set_routes([*deck.table.routes(), route])
     deck.reg[pid].set_norm(0.25)
     return node, pid, route
@@ -164,7 +166,8 @@ def _pass(deck) -> None:
     """One pass with the analyzer's first lane full up."""
     lanes = np.zeros(32)
     lanes[:] = CEIL
-    deck.router.modulate(SimpleNamespace(lanes=lanes), 1 / 60, 100.0)
+    feed(deck.router, lanes)
+    deck.router.modulate(1 / 60, 100.0)
     deck.reg.apply()
 
 
@@ -185,7 +188,8 @@ def _at(deck, level: float) -> None:
     """One pass with the analyzer's lanes at `level` of their range."""
     lanes = np.zeros(32)
     lanes[:] = level * CEIL
-    deck.router.modulate(SimpleNamespace(lanes=lanes), 1 / 60, 100.0)
+    feed(deck.router, lanes)
+    deck.router.modulate(1 / 60, 100.0)
     deck.reg.apply()
 
 
@@ -245,6 +249,8 @@ def push(**axes):
 
 def make_pad_rig(tmp_path, model=None, *, second=None, desk=False):
     p = _pointed(boot(tmp_path / "home"))
+    for deck in (p.one, p.two):         # a channel each: its dropdowns are a node's to hold
+        have_channels(deck, "a")
     ctx = devices.Context(reg=p.one.reg, table=p.one.table)
     made = []
     if desk:
@@ -277,7 +283,7 @@ def pad_rig(tmp_path):
 
 
 def params_for(deck, n=30, skip=()) -> list[str]:
-    """Modulatable params no row of `deck` touches, on no camera job, for a node to hold."""
+    """Modulatable params no row of `deck` touches, on no steering job, for a node to hold."""
     used = {b.target for b in deck.table.bindings}
     jobs = ("camera.", "rot.", "ui.", "totem.", "poi.", "output.", "tempo.", "desk.", "edit.")
     out = [p.id for p in deck.reg if p.modulatable and not p.alias and p.id not in used
@@ -312,12 +318,13 @@ def rows(p, role=ROLE, deck=None):
 
 
 def step(p, axes=AT_REST, deck=None, *, held=(), hat=0, pad=None):
-    """One frame: the pad's rows and camera job, then the pass, then the land."""
+    """One frame: the pad's rows and steering job, then the pass, then the land."""
     deck = deck or p.one
     pad = pad or p.pad
     pad.io.frame(axes, held, hat)
     pad.act(deck.router)
-    deck.router.modulate(SimpleNamespace(lanes=np.zeros(32)), DT, 100.0)
+    feed(deck.router, np.zeros(32))
+    deck.router.modulate(DT, 100.0)
     deck.reg.apply()
 
 
@@ -332,7 +339,7 @@ def dropdowns_for(deck, n=3) -> list[str]:
 
 
 def route_on(deck, pid):
-    route = Binding("lane:0", pid, "push", 0.5)
+    route = Binding("lane@analyzer:0", pid, "push", 0.5)
     deck.table.set_routes([*deck.table.routes(), route])
     deck.reg[pid].set_norm(0.25)
     return route
@@ -340,7 +347,8 @@ def route_on(deck, pid):
 
 def pass_value(deck) -> None:
     lanes = np.full(32, CEIL, dtype=float)
-    deck.router.modulate(SimpleNamespace(lanes=lanes), DT, 100.0)
+    feed(deck.router, lanes)
+    deck.router.modulate(DT, 100.0)
     deck.reg.apply()
 
 
@@ -352,23 +360,25 @@ def cables(view):
 
 
 def block(panel, nd, monkeypatch, chips, press=None):
-    """`node_mode_block` drawn on a stand-in desk; `press`: the chip label to press."""
+    """A selected node's controllers on a stand-in desk: the menu's rows
+    (`desk_rows`) into `chips`, `press` the start of the row to pick; and the
+    words under the name drawn."""
     monkeypatch.setattr(ui_graph, "_node_desk", lambda _p: nd)
-
-    def chip(label, size=None):
-        chips.append(label.split("##")[0])
-        return press is not None and label.startswith(press)
-    monkeypatch.setattr(ui, "chip", chip)
-    monkeypatch.setattr(ui, "lit_chip", lambda label, lit, color=None, size=None: chip(label))
+    m = ui_menu.Menu("t")
+    ui_graph.desk_rows(panel, nd, "render:acid.1", m)
+    chips.extend(m.labels())
+    row = m.starting(press) if press is not None else None
+    if row is not None:
+        m.pick(row.id)
     imgui.new_frame()
     imgui.begin("t")
-    ui_graph.node_mode_block(panel, SimpleNamespace(id="render:acid"))
+    ui_graph._desk_words(panel, nd, SimpleNamespace(id="render:acid.1"))
     imgui.end()
     imgui.end_frame()
 
 
 def fake_nd(**kw) -> Any:
-    h = SimpleNamespace(role="apc40", player=1, node="render:acid", on_here=False,
+    h = SimpleNamespace(role="apc40", player=1, node="render:acid.1", on_here=False,
                         fit=nodemode.Fit(), rows=(), kind="midi")
     h.__dict__.update(kw)
     entered = []

@@ -1,4 +1,4 @@
-"""Deck test helper: one frame of the rig's sources."""
+"""Deck test helper: one frame of the environment's sources."""
 
 import numpy as np
 
@@ -7,7 +7,7 @@ from hyperspace.routing import Sources
 
 
 def _feed(src: Sources, t: float) -> None:
-    """One frame of what the rig's sources say, into `src`: the hands'
+    """One frame of what the environment's sources say, into `src`: the hands'
     lanes (named, as the adapter publishes them) and the pad's axes, each
     a slow wave of its own; the analyzer's lanes are the chain's."""
     from hyperspace import gamepad

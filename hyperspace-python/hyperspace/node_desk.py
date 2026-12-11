@@ -45,7 +45,7 @@ reason for the look to jump.
 stick has no ring to catch and a pad's rows are routes: each is a `push` about the base at
 `PAD_DEPTH`, with the pad's own feel, so a stick at rest moves nothing and the look comes back on
 release. `Router` runs them while the pad is on this `Deck` (`routed`), and that is also how
-the camera job stands down (`Router.claimed`) and a Joy-Con's stick stays heard
+the steering job stands down (`Router.claimed`) and a Joy-Con's stick stays heard
 (`PadDevice.quiet_stick`). Its freedoms are its axes, then its natural pairs, for its
 continuous params; a lone button has no lane for a route to read. **Its dropdowns** go on the buttons those left, bumpers first (`PAD_BUTTONS`), one a button,
 each a `toggle` row that `Router.pad` fires (`pressed`): a press the next choice, kept, as a desk's knob
@@ -89,7 +89,8 @@ CYCLE_OP = "toggle"
 NOT_FIRST = "{role} is player {player}'s second desk: a patch points at a player's first"
 NOT_FIRST_PAD = ("{role} is not player {player}'s pad in hand: a patch points at a player's "
                  "first connected")
-NO_SHAPE = "{role} has no known knobs or faders to fill"
+NO_SHAPE = ("{role} has no known knobs or faders to fill: move each one you want filled "
+            "through its range once, and it is known from then on")
 
 
 def _address(source: str, qualifier: str) -> str:
@@ -113,7 +114,8 @@ def profile_of(devices, role: str):
 
 
 def freedoms_of(profile) -> list[tuple[str, ...]]:
-    """What a MIDI profile's desk has to fill: none for a desk of unknown shape."""
+    """What a MIDI profile's desk has to fill: none for a profile that lists none (a generic
+    desk's come from what it has been heard to have, `NodeDesk.freedoms`)."""
     fn = getattr(profile, "degrees_of_freedom", None)
     return fn() if fn is not None else []
 
@@ -259,6 +261,19 @@ class NodeDesk:
     def _profile(self, role: str):
         return profile_of(self.devices, role)
 
+    def _heard(self, role: str):
+        """The desk's heard knobs and faders (`desk_heard.HeardControls`), None for one with none."""
+        return getattr(getattr(self.devices.get(role), "io", None), "heard", None)
+
+    def freedoms(self, role: str) -> list[tuple[str, ...]]:
+        """What desk `role` has to fill: its profile's list, else what it has been heard
+        to have (`desk_heard`), in the order its controls were first moved."""
+        listed = freedoms_of(self._profile(role))
+        if listed:
+            return listed
+        heard = self._heard(role)
+        return heard.freedoms() if heard is not None else []
+
     # ---- the rows ----
 
     def _cached(self, what: str, make):
@@ -390,19 +405,20 @@ class NodeDesk:
         kind = self.kind_of(role)
         node = deck.loaded_patch.node_mode.of(player, kind) if self.is_first(role) else None
         dev = self.devices.get(role)
-        shape: tuple = ()
+        pad_key: tuple = ()
         before: tuple[str, ...] = ()
         pad = kind == PAD_KIND
         model = self.devices.pad_model(dev) if pad else None
         if pad and node is not None:
             before = self._filled_before(role)
-            shape = (getattr(model, "id", ""), dev.qualifier,
+            pad_key = (getattr(model, "id", ""), dev.qualifier,
                      getattr(t, "primaries", {}).get("pad", ""), before,
                      tuple(b.when for b in t.bindings if b.when),
                      tuple(a for m in t.modifiers for a in m.inputs))
         key = (node, player, getattr(deck.reg, "serial", 0), id(t.bindings), len(t.bindings),
                t.rows_serial, t.desk_serial, getattr(t, "redraw_serial", 0),
-               getattr(dev, "profile", ""), t.is_primary(role), shape)
+               getattr(dev, "profile", ""), getattr(self._heard(role), "serial", 0),
+               t.is_primary(role), pad_key)
         if key == now.key:
             return now
         now.key, now.node, now.player = key, node, player
@@ -424,7 +440,7 @@ class NodeDesk:
             fit = nodemode.Fit(fit.slots + cycles.slots, fit.kept + cycles.kept,
                                fit.over + cycles.over)
         elif node is not None:
-            freedoms = freedoms_of(self._profile(role))
+            freedoms = self.freedoms(role)
             ids = self.params_of(node)
             drops = nodemode.dropdowns(deck.reg, ids)
             # the continuous params fill as they did before dropdowns did, so a saved map
@@ -452,12 +468,14 @@ class NodeDesk:
         q = "" if t.is_primary(role) else role
         keep = {(b.source, b.target): b for b in had}
         profile = self._profile(role)
+        heard = self._heard(role)
         out = []
         for slot in fit.slots:
             source = _address(slot.sources[0], q)
             b = keep.get((source, slot.param))
             if b is None:
-                b = Row(source, slot.param, "abs", layer="preset",
+                op = heard.op_of(slot.sources[0]) if heard is not None else "abs"
+                b = Row(source, slot.param, op, layer="preset",
                         words=reg[slot.param].label or slot.param)
                 b.feedback_from(profile)
             out.append(b)
@@ -551,7 +569,7 @@ class NodeDesk:
         pad = self.kind_of(role) == PAD_KIND
         if not self.is_first(role):
             return (NOT_FIRST_PAD if pad else NOT_FIRST).format(role=role, player=self.player_of(role))
-        if not pad and not freedoms_of(self._profile(role)):
+        if not pad and not self.freedoms(role):
             return NO_SHAPE.format(role=role)
         return nodemode.enter_refusal(self.deck.reg, node, self.params_of(node) if node else (),
                                       routed=pad)

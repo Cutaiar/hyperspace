@@ -9,8 +9,8 @@ import numpy as np
 
 from hyperspace import graph as G
 from hyperspace import view
-from hyperspace.outputs import Switches, View
-from hyperspace.view import SegmentState
+from hyperspace.outputs import OutputDraw, Switches
+from hyperspace.view import SHAPE, SegmentState, ShapeState
 from support.graph_faces import Still, _fbo, _media, _px, _rgba
 from support.graph_resize import FACTORY_FRAME
 from support.graph_wired import wired
@@ -75,7 +75,7 @@ def _renderer(ctx, media, pairs, nodes=(SEGMENT,), worker=None, cfg=None):
     from hyperspace.render import Renderer
 
     r = Renderer(ctx)
-    r.ghost.state.on = False
+    r.ghost_of("hands.1").state.on = False
     r.media = media
     made: list[str] = []
     if worker is not None:
@@ -97,12 +97,12 @@ def _renderer(ctx, media, pairs, nodes=(SEGMENT,), worker=None, cfg=None):
 def _s(**seg) -> view.ViewState:
     from hyperspace.view import ViewState
 
-    return ViewState(lines=False, points=False, faces=False,
-                     segments={"segment": SegmentState(**seg)})
+    return ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                            "segment.1": SegmentState(**seg)})
 
 
 def _draw(ctx, r, s, size=SIZE, n=2, t=2.0, views=None):
-    vs = views or [View(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
+    vs = views or [OutputDraw(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
     r.draw_outputs(s, *size, 1.0, vs, t_now=t)
     assert ctx.error == "GL_NO_ERROR"
     return [_px(v.target) for v in vs]

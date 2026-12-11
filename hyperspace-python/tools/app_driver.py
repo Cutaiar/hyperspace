@@ -6,7 +6,7 @@ windows — for a demo video or a look at a change working end to end.
 
 A script is a Python file with ``script(d, panel)``: a generator of
 `tests/ui_driver.Driver` actions, one ``yield`` a frame, finding controls by
-param id (``yield from d.click("view.inst_fit")``). The app's own loop steps
+param id (``yield from d.click("instances.1.fit")``). The app's own loop steps
 it once a frame after the panel draws; when it ends, the app closes.
 
 Each window's frames land in ``OUT/<window>/NNNNN.png`` every ``--every``
@@ -18,15 +18,16 @@ A known start: a fresh home (``--home`` to keep one) with an empty library
 (``<home>/library``, its ``[library] path``), which opens the default patch
 — a tesseract turning in the scene, no node placed on the canvas — a config
 with no devices and no dream, the mouse parked. A script loads or builds what it shows. The panel opens where a fresh home
-opens it (GRAPH, the pane on the selection): a script shows the section it
-wants first — ``panel.reg["ui.page"].set(PAGE_KEYS.index("view"))``, a frame or
+opens it (GRAPH, the pane on the selection): a script shows the view it
+wants first — a node's panel with ``panel.select_graph_node("render:shape.1")``,
+a section with ``panel.reg["ui.page"].set(PAGE_KEYS.index("seq"))``, a frame or
 two before it looks for a control, or a click on its chip (``pane.<key>``, or
 ``pane.sections`` and then the menu's row) —
 and loads a loadable patch with ``panel.library.loaded_patch.load(name)`` if it wants another.
 
 Off the Mac, run it under the virtual display (the cloud session's
 DISPLAY=:99, or ``xvfb-run -a``). The software rasteriser draws what the
-Mac draws, slower: the app's FPS readout here says nothing about the rig.
+Mac draws, slower: the app's FPS readout here says nothing about the environment.
 """
 
 from __future__ import annotations

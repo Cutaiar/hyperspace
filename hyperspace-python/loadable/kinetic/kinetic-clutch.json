@@ -1,0 +1,112 @@
+{
+ "schema": "hyperspace.loadable/26",
+ "name": "kinetic-clutch",
+ "note": "A DualSense Edge with its back buttons as clutches. Hold the right back button and turn the pad: the shape turns with it, one to one, and stays where you leave it when you let go. Hold the left back button and tilt the pad: the tilt is how fast the shape turns through 4D, and it stops when you let go. With neither held the pad moves freely and the shape is still.",
+ "values": {
+  "hands.1.on": true,
+  "hands.1.alpha": 0.35,
+  "shape.1.form": 10,
+  "shape.1.faces": true,
+  "pattern.1.mode": 5,
+  "shape.1.speed": 1.0,
+  "shape.1.scale": 0.75,
+  "shape.1.plane.XY": true,
+  "shape.1.plane.XZ": true,
+  "shape.1.plane.YZ": true,
+  "shape.1.plane.XW": true,
+  "shape.1.plane.YW": true,
+  "shape.1.plane.ZW": true,
+  "shape.1.rate.XY": 0.0,
+  "shape.1.rate.XZ": 0.0,
+  "shape.1.rate.YZ": 0.0,
+  "shape.1.rate.XW": 0.0,
+  "shape.1.rate.YW": 0.0,
+  "shape.1.rate.ZW": 0.0
+ },
+ "routes": [
+  {
+   "source": "motion:spin.roll",
+   "target": "shape.1.rate.XY",
+   "op": "push",
+   "value": -0.1523,
+   "when": "pad:RP"
+  },
+  {
+   "source": "motion:spin.yaw",
+   "target": "shape.1.rate.XZ",
+   "op": "push",
+   "value": 0.2008,
+   "when": "pad:RP"
+  },
+  {
+   "source": "motion:spin.pitch",
+   "target": "shape.1.rate.YZ",
+   "op": "push",
+   "value": 0.3045,
+   "when": "pad:RP"
+  },
+  {
+   "source": "motion:roll",
+   "target": "shape.1.rate.XW",
+   "op": "push",
+   "value": 0.015,
+   "when": "pad:LP"
+  },
+  {
+   "source": "motion:pitch",
+   "target": "shape.1.rate.YW",
+   "op": "push",
+   "value": 0.019,
+   "when": "pad:LP"
+  }
+ ],
+ "macros": {},
+ "units": {
+  "fx.depth": "taper"
+ },
+ "media": {
+  "channels": {}
+ },
+ "graph": {
+  "frame": "wired",
+  "nodes": [
+   {
+    "kind": "hands",
+    "laid": "over"
+   },
+   {
+    "kind": "camera"
+   }
+  ],
+  "wires": [
+   {
+    "from": "camera.1",
+    "to": "scene.camera"
+   },
+   {
+    "from": "shape.1",
+    "to": "scene.geometry"
+   },
+   {
+    "from": "pattern.1",
+    "to": "shape.1.faces"
+   },
+   {
+    "from": "scene",
+    "to": "output.all.image"
+   },
+   {
+    "from": "hands.1",
+    "to": "hands.1.layer.hands"
+   },
+   {
+    "from": "hands.1.layer",
+    "to": "output.all.hands"
+   },
+   {
+    "from": "hands.1.layer",
+    "to": "output.all.guide"
+   }
+  ]
+ }
+}

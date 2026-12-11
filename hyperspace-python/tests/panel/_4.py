@@ -7,13 +7,12 @@ from contextlib import contextmanager
 from types import SimpleNamespace
 
 from imgui_bundle import imgui, implot
+from support.analyzer import engine
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
 from hyperspace import deck as deck_mod
 from hyperspace import devices, lfo, tempo, ui_players, undo
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.control import Control
 from hyperspace.deck import MetaController
@@ -126,7 +125,7 @@ def drop(d, grip, to):
     d.run(d.move(to(), frames=6), d.wait(1), d.press(False), d.wait(1))
 
 
-# ---- the LFO page's panel ----
+# ---- a panel with the clock ----
 
 
 @contextmanager
@@ -139,9 +138,8 @@ def lfo_rig(tmp_path):
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
     apply_style()
     load_fonts()
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
+    audio, _ = engine()
+    control = Control(audio)
     view = ViewState()
     lib = Library(tmp_path, period=0.0)
     reg = build_registry(view, control, audio, lib.install)
@@ -160,7 +158,7 @@ def lfo_rig(tmp_path):
 
 
 def lfo_frame(panel):
-    panel.reg["ui.page"].set(PAGE_KEYS.index("lfo"))
+    panel.reg["ui.page"].set(PAGE_KEYS.index("graph"))
     imgui.new_frame()
     panel.draw(1 / 60, 60.0)
     imgui.end_frame()

@@ -1,0 +1,137 @@
+"""An instancing node's panel: its copies' section, which rows show by what is
+on, every control writing its own param."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+
+from imgui_bundle import imgui
+from support.ui_shell import build_rig, instances_frame, with_instances
+from ui_driver import Driver
+
+from hyperspace import ui_fields, ui_graph, ui_instances
+from hyperspace.field import NAMES
+from panel._1 import TALL, WIDE, copies_page
+
+
+@contextmanager
+def _pane(tmp_path, monkeypatch):
+    """The panel with the instancing node selected (the frame copies the shape
+    through it), its panel in GRAPH's pane beside the canvas, the window tall
+    enough that every row is on screen."""
+    with build_rig(tmp_path) as r:
+        with_instances(r.loaded_patch)
+        r.panel.desk = False
+        imgui.get_io().display_size = imgui.ImVec2(WIDE[0], TALL)
+        d = Driver(step=lambda: instances_frame(r.panel))
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(2))
+        ui_graph._state(r.panel)["side_w"] = ui_graph.SIDE_W
+        d.run(d.wait(4))
+        yield r, d
+
+
+def test_selecting_the_node_shows_its_copies_and_what_they_are_of(tmp_path, monkeypatch):
+    said: list[str] = []
+    real = imgui.text_disabled
+    monkeypatch.setattr(imgui, "text_disabled", lambda s, *a: (said.append(s), real(s, *a))[1])
+    with _pane(tmp_path, monkeypatch) as (r, d):
+        assert r.panel.graph_selected == "render:instances.1"
+        r.reg["instances.1.count"].set(12)
+        r.reg["instances.1.layout"].set(NAMES.index("fcc"))
+        r.reg["instances.1.motion"].set(1)
+        d.run(d.wait(3))
+        for k in ("count", "fit", "layout", "motion", "amplitude", "rate", "phase", "spacing",
+                  "perspective"):
+            d.rect(f"instances.1.{k}")                  # drawn (raises if not)
+        assert ui_instances.of_line("shape.1") in said
+        tops = [d.rect(f"instances.1.{k}")[1] for k in ("count", "layout", "amplitude",
+                                                         "spacing")]
+        assert tops == sorted(tops)
+
+
+def test_the_motion_row_draws_amplitude_and_rate_as_knobs_side_by_side(tmp_path, monkeypatch):
+    with _pane(tmp_path, monkeypatch) as (r, d):
+        r.reg["instances.1.count"].set(12)
+        r.reg["instances.1.motion"].set(1)
+        d.run(d.wait(3))
+        amp, rate = "instances.1.amplitude", "instances.1.rate"
+        assert ui_fields.is_knob(r.panel, amp) and ui_fields.is_knob(r.panel, rate)
+        assert ui_fields.is_knob(r.panel, "instances.1.phase")
+        ax0, ay0, ax1, ay1 = d.rect(amp)
+        rx0, ry0, rx1, ry1 = d.rect(rate)
+        assert ax1 - ax0 == ay1 - ay0 and rx1 - rx0 == ry1 - ry0   # a knob is square
+        assert ay1 - ay0 > ui_fields.slider_h() / 2 and rx1 - rx0 == ax1 - ax0
+        assert ay0 == ry0 and ax1 <= rx0                       # one row, amplitude first
+        pane_x = imgui.get_io().display_size.x - ui_graph.SIDE_W
+        assert ax0 >= pane_x and rx1 <= imgui.get_io().display_size.x
+        assert d.rect("instances.1.phase")[1] >= max(ay1, ry1)  # phase: its own row below
+
+
+def test_the_rows_past_the_count_show_only_with_more_than_one(tmp_path, monkeypatch):
+    with copies_page(tmp_path, monkeypatch) as (r, d):
+        assert "instances.1.perspective" in d.rects and "instances.1.layout" in d.rects
+        assert "instances.1.amplitude" not in d.rects          # still: no motion rows
+        r.reg["instances.1.motion"].set(2)
+        d.run(d.wait(2))
+        assert "instances.1.amplitude" in d.rects and "instances.1.rate" in d.rects
+        r.reg["instances.1.layout"].set(NAMES.index("grid"))
+        d.run(d.wait(2))
+        assert "instances.1.perspective" not in d.rects and "instances.1.spacing" in d.rects
+        r.reg["instances.1.count"].set(1)
+        d.run(d.wait(2))
+        assert "instances.1.count" in d.rects and "instances.1.fit" in d.rects
+        assert "instances.1.layout" not in d.rects and "instances.1.spacing" not in d.rects
+
+
+def test_a_click_on_the_nodes_panel_writes_its_param(tmp_path, monkeypatch):
+    with _pane(tmp_path, monkeypatch) as (r, d):
+        was = bool(r.reg["instances.1.fit"].base)
+        d.run(d.click("instances.1.fit"), d.park(), d.wait(1))
+        assert bool(r.reg["instances.1.fit"].base) is not was
+        assert r.view.nodes["instances.1"].fit is not was
+
+
+def test_a_select_on_the_nodes_panel_keeps_clear_of_every_label(tmp_path, monkeypatch):
+    """The layout's and the motion's selects, with every row up: each trigger ends
+    before the next row's slider label begins, so a right-click on a label opens
+    that label's param's menu."""
+    from hyperspace.ui import Panel
+
+    labels: dict[str, tuple] = {}
+    real = Panel._ctx_label
+
+    def ctx_label(self, a):
+        lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        labels[a.id] = (lo.x, lo.y, hi.x, hi.y)
+        return real(self, a)
+    monkeypatch.setattr(Panel, "_ctx_label", ctx_label)
+    with _pane(tmp_path, monkeypatch) as (r, d):
+        r.reg["instances.1.count"].set(12)
+        r.reg["instances.1.layout"].set(NAMES.index("fcc"))
+        r.reg["instances.1.motion"].set(1)
+        d.run(d.wait(3))
+        labels.clear()
+        d.run(d.wait(1))
+        assert {"instances.1.amplitude", "instances.1.rate"} <= set(labels)
+        for pid in ("instances.1.layout", "instances.1.motion"):
+            x0, y0, x1, y1 = d.rect(pid)
+            for other, (lx0, ly0, lx1, ly1) in labels.items():
+                if other != pid:
+                    apart = lx1 <= x0 or lx0 >= x1 or ly1 <= y0 or ly0 >= y1
+                    assert apart, (pid, other, (x0, y0, x1, y1), (lx0, ly0, lx1, ly1))
+
+
+def test_the_copies_sit_in_a_group_titled_with_the_node_and_drop_its_name(tmp_path, monkeypatch):
+    words: list[str] = []
+    real = ui_fields.text
+    monkeypatch.setattr(ui_fields, "text", lambda dl, x, y, h, s, *a: (words.append(s),
+                                                                        real(dl, x, y, h, s, *a))[1])
+    with _pane(tmp_path, monkeypatch) as (r, d):
+        r.reg["instances.1.count"].set(12)
+        r.reg["instances.1.motion"].set(1)
+        d.run(d.wait(3))
+        assert "Instances 1" in words
+        assert {"Amplitude", "Rate", "Spacing", "Phase", "Count", "Layout"} <= set(words)
+        assert not any(w.startswith("Instances 1 ") for w in words)
+        assert r.reg["instances.1.amplitude"].label.startswith("Instances 1 ")

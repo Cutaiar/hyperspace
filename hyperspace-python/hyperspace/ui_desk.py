@@ -376,6 +376,11 @@ def footer_line(panel, now: float | None = None) -> tuple[str, bool] | None:
     return f"{c.glyph} picked ({secs} s): click a param to put it here", True
 
 
+
+def _selects(view) -> dict[str, int] | None:
+    """Each switch's pick on `view` (`ViewState.selects`), None with no view."""
+    return view.selects() if hasattr(view, "selects") else None
+
 def offer(panel, table) -> tuple[list[tuple[str, str]], list[tuple[str, list[str]]]]:
     """What a picked control is offered: `learn.ranked` over
     every param a desk control may take (`ui_routing.desk_target`) — this
@@ -402,7 +407,7 @@ def offer(panel, table) -> tuple[list[tuple[str, str]], list[tuple[str, list[str
     on_desk = {b.target for b in table.desk() if b.enabled}
     # (whether the faces show a picture is the graph's wire)
     spec = panel.graph_now()[1] if hasattr(panel, "graph_now") else None
-    media = learn.faces_media(spec, getattr(getattr(panel, "view", None), "switch", None))
+    media = learn.faces_media(spec, _selects(getattr(panel, "view", None)))
     # (a look-back's and the dream's knobs show while drawn)
     out = learn.ranked(params, values, defaults, routed, on_desk, media=media,
                        drawn=learn.drawn_of(spec))
@@ -649,12 +654,12 @@ def _room(panel) -> tuple[float, float, float, float]:
 # What a few targets do, where their label alone does not say it on the
 # desk: MASTER select and PAN only
 # matter in overlay mode, which config.toml's [output] overlay must allow;
-# STOP ALL resets the analyzer to the selected scene and a second press within
-# 8 s undoes it; QUANT walks the bank, not the preset list
+# STOP ALL reloads the current analyzer patch; QUANT walks the bank, not the
+# preset list
 DESK_WORDS = {
     "output.overlay": "Overlay (if config allows)",
     "output.passthrough": "Click-through (overlay)",
-    "scene.reset_all": "Reset analyzer (again: undo)",
+    "band.reload": "Reload analyzer patch",
     "preset.next": "Next bank patch",
     FINE_PARAM: "Fine (hold)",
 }
@@ -670,7 +675,7 @@ STEP_WORDS = {"band.select": group_part("band").capitalize()}
 def text(reg, b: Binding) -> str:
     """What a lit control does, in the panel's words: a
     `set` row on an enum → that value's name (the bank row reads the
-    loadable patches' names, a scene pad the scene's; `SET_WORDS` puts a word
+    loadable patches' names, an analyzer preset pad the preset's; `SET_WORDS` puts a word
     before it — "analyzer SUB"); a `step` row → the label and the step
     ("Brightness +3"); a toggle row on an enum, which steps it → the
     label, the value now and "next" ("SUB Transfer: SQ · next"); a target
@@ -795,7 +800,7 @@ def _layer_word(table, b: Binding) -> str:
 
 
 def label(table, c: apc40.Control, b: Binding | None, reg=None) -> str:
-    """The hover: "D3 · fx.kaleido.segments · Kaleidoscope segments ·
+    """The hover: "D3 · kaleido.1.segments · Kaleidoscope segments ·
     preset layer", then Akai's name. Without a registry (or when the text
     is the id) the param's words are left out."""
     if b is None:

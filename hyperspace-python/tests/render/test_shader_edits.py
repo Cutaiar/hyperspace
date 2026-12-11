@@ -12,9 +12,10 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from support.faces_view import faces_view
 
 from hyperspace.fx import FX_DIR, FxChain, FxState
-from hyperspace.view import ViewState
+from hyperspace.view import SHAPE, ShapeState
 
 from ._1 import (
     VIEW,
@@ -78,7 +79,7 @@ def test_a_broken_effect_edit_keeps_the_last_good_program_and_says_its_line(ctx,
         write(fxdir, "test", EFFECT.replace("vec4 effect(", "vec4 oops("))
         st.poll()
         assert "no 'vec4 effect" in st.errors["test"]
-        assert "test" in st.specs and st.specs["test"].params
+        assert "test.1" in st.specs and st.specs["test.1"].params
         return
 
     # a file that does not compile says why (`error`), and its node reads
@@ -87,16 +88,16 @@ def test_a_broken_effect_edit_keeps_the_last_good_program_and_says_its_line(ctx,
     write(fxdir, "bad", EFFECT.replace("src(uv) * u_amount", "src(uv) * nope"))
     st = FxState(fxdir)
     for n in ("good", "bad"):
-        st.values[n]["on"] = True
+        st.values[f"{n}.1"]["on"] = True
     chain = FxChain(ctx, st)
     errs = chain.compile_all()
     assert set(errs) == {"bad"} and "line" in errs["bad"]
     assert chain.error("bad") == errs["bad"]
-    assert chain.ready("good") and not chain.ready("bad")
+    assert chain.ready("good.1") and not chain.ready("bad.1")
     (src, src_fbo), (_, dst_fbo) = chain.pool((8, 8))
     src_fbo.use()
     ctx.clear(0.5, 0.25, 0.75, 1.0)
-    chain.run_one("bad", src, dst_fbo, 0.0)
+    chain.run_one("bad.1", src, dst_fbo, 0.0)
     px = np.frombuffer(dst_fbo.read(components=4, dtype="f2"), dtype=np.float16)
     assert np.allclose(px.reshape(8, 8, 4)[4, 4], [0.5, 0.25, 0.75, 1.0], atol=1e-3)
 
@@ -126,7 +127,7 @@ def test_a_face_program_that_did_not_build_runs_no_face_pass(ctx, monkeypatch):
         m.setattr(R, "FACE_FS_TAIL", R.FACE_PX + "void main() { nope; }")
         r = R.Renderer(ctx, fx=aimed("plasma"))
     assert r.pattern_error and r._face_prog is None and r._seed_prog is None
-    got = fdraw(ctx, r, face_view(pattern=2, lines=True), frames=2)
+    got = fdraw(ctx, r, face_view(mode=2, lines=True), frames=2)
     assert unused(r) and r.face_error == ""
     assert np.array_equal(got, fdraw(ctx, R.Renderer(ctx), face_view(faces=False, lines=True),
                                      frames=2))
@@ -146,8 +147,8 @@ def test_a_pattern_file_that_reads_the_faces_inputs_builds_the_seed_too(ctx, tmp
     monkeypatch.setattr(R, "PATTERNS_GLSL", f)
     r = R.Renderer(ctx, fx=aimed("plasma"))
     assert r.pattern_error == "" and r._face_prog is not None and r._seed_prog is not None
-    got = fdraw(ctx, r, face_view(pattern=1))
-    assert r.face_error == "" and r.face_pic.tex is not None and got[..., :3].max() > 20
+    got = fdraw(ctx, r, face_view(mode=1))
+    assert r.face_error == "" and r.face_pics["shape.1"].tex is not None and got[..., :3].max() > 20
 
 
 @pytest.mark.slow
@@ -160,26 +161,26 @@ def test_a_reload_rebuilds_the_face_seed_and_wire_programs_and_draws(ctx, monkey
     import hyperspace.render as R
 
     r = R.Renderer(ctx, fx=aimed("plasma"))
-    want = fdraw(ctx, r, face_view(pattern=2))
-    face, seed, pic = r._face_prog, r._seed_prog, r.face_pic
+    want = fdraw(ctx, r, face_view(mode=2))
+    face, seed, pic = r._face_prog, r._seed_prog, r.face_pics["shape.1"]
     assert seed is not None and pic.tex is not None
     r.face_fx = R.FxChain(ctx, r.fx.state)          # a renderer with the older faces chain
     keep = (r.fx, r.cover, r._lbuf, r._pbuf, r._fbuf)
     old = (r._lines, r._points, r._cover_prog)
     r.on_reload()
     assert r._face_prog is not face and r._seed_prog is not seed
-    assert r.face_pic is not pic and pic.tex is None and not hasattr(r, "face_fx")
+    assert r.face_pics["shape.1"] is not pic and pic.tex is None and not hasattr(r, "face_fx")
     assert (r.fx, r.cover, r._lbuf, r._pbuf, r._fbuf) == keep
     assert all(a is not b for a, b in zip(old, (r._lines, r._points, r._cover_prog)))
-    assert np.array_equal(fdraw(ctx, r, face_view(pattern=2)), want)
+    assert np.array_equal(fdraw(ctx, r, face_view(mode=2)), want)
 
     # the next frame draws, lit
     w, h = 320, 200
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h))])
-    s = ViewState(shape=10, ang=list(VIEW["ang"]), faces=True, pattern=2)
+    s = faces_view(mode=2, nodes={SHAPE: ShapeState.at(form=10, ang=list(VIEW["ang"]), faces=True)})
     fbo.use()
     ctx.viewport = (0, 0, w, h)
-    r.draw_scene(s, w, h, t_now=0.3)
+    r.draw_shape(s, w, h, t_now=0.3)
     assert ctx.error == "GL_NO_ERROR"
     assert rgba(ctx, fbo, w, h, 0).max() > 0
     fbo.release()
@@ -190,7 +191,7 @@ def test_a_reload_rebuilds_the_face_seed_and_wire_programs_and_draws(ctx, monkey
         m.setattr(R, "SEED_FS_TAIL", R.FACE_PX + "void main() { nope; }")
         r._build_face_program()
     assert r.pattern_error and r._face_prog is face and r._seed_prog is seed
-    assert np.array_equal(fdraw(ctx, r, face_view(pattern=2)), want)
+    assert np.array_equal(fdraw(ctx, r, face_view(mode=2)), want)
     r._build_face_program()
     assert r.pattern_error == "" and r._seed_prog is not seed
 
@@ -269,8 +270,8 @@ def test_the_file_hot_reloads(ctx, tmp_path):
                                              '@param 0 360 180 "Hue to"'))
     later = path.stat().st_mtime + 5
     os.utime(path, (later, later))
-    assert "palette" in st.poll()
-    assert {p.key: p.default for p in st.specs["palette"].params}["hue_to"] == 180.0
+    assert "palette.1" in st.poll()
+    assert {p.key: p.default for p in st.specs["palette.1"].params}["hue_to"] == 180.0
     assert chain.compile_all() == {}
 
 

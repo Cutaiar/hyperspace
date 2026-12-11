@@ -6,6 +6,7 @@ import itertools
 import math
 
 import pytest
+from support.faces_view import copies_of
 from support.params import make
 
 from hyperspace import fx, tapers
@@ -32,7 +33,7 @@ def detent(r: Registry, state: fx.FxState, name: str, key: str) -> tuple[float, 
     (the taper, log or linear, wrapped or not) — one down from the top,
     where a step up is a no-op. Leaves the value as it found it."""
     v = state.values[name]
-    par = r[f"fx.{name}.{key}"]
+    par = r[f"{name}.{key}"]
     before = v[key]
     par.step(1)
     if v[key] == before:
@@ -78,14 +79,14 @@ def test_a_shipped_knob_default_sits_one_detent_from_its_neighbour(shipped):
     (fade's level, palette's ends and its anchors sit there by default) —
     never two."""
     state, r = shipped
-    fade = state.specs["fade"].params[0]
-    assert fade.key == "level" and state.values["fade"]["level"] == fade.hi
-    assert detent(r, state, "palette", "anchors") == (4, 3)
+    fade = state.specs["fade.1"].params[0]
+    assert fade.key == "level" and state.values["fade.1"]["level"] == fade.hi
+    assert detent(r, state, "palette.1", "anchors") == (4, 3)
     for name, spec in state.specs.items():
         for p in spec.params:
             if p.choices:
                 continue
-            par = r[f"fx.{name}.{p.key}"]
+            par = r[f"{name}.{p.key}"]
             before, after = detent(r, state, name, p.key)
             k0 = par.position()
             state.values[name][p.key] = after
@@ -149,20 +150,20 @@ def test_a_count_taper_reaches_every_whole_count(rig):
     from hyperspace.tapers import T_INSTANCES
 
     reg, view, *_ = rig
-    inst = reg["view.instances"]
+    inst = reg["instances.1.count"]
     assert (inst.lo, inst.hi) == (0, 4096) and inst.modulatable and inst.persist
     assert inst.taper is T_INSTANCES and inst.integer and inst.steps == 304
-    assert view.instances == 1                      # the default stays 1
+    assert copies_of(view).count == 1                      # the default stays 1
     inst.set_norm(0.0)                  # the knob's bottom, the slider's left end
-    assert view.instances == 0 and isinstance(view.instances, int)
+    assert copies_of(view).count == 0 and isinstance(copies_of(view).count, int)
     assert inst.norm == 0.0
     inst.step(1)
-    assert view.instances == 1
+    assert copies_of(view).count == 1
     for n in range(65):                 # every count to 64 is a detent
         inst.set_value(n)
-        assert view.instances == n and inst.position() == n
+        assert copies_of(view).count == n and inst.position() == n
     inst.step(40)                       # then 40 detents double it
-    assert view.instances == 128
+    assert copies_of(view).count == 128
     counts = [T_INSTANCES.map(p) for p in range(inst.steps + 1)]
     assert counts == sorted(set(counts)) and counts[-1] == 4096
     assert all(T_INSTANCES.unmap(c) == p for p, c in enumerate(counts))
@@ -171,12 +172,12 @@ def test_a_count_taper_reaches_every_whole_count(rig):
     inst.set_value(10)
     inst.modulate(0.1)
     inst.apply()
-    assert isinstance(view.instances, int) and view.instances == T_INSTANCES.map(10 + 30)
+    assert isinstance(copies_of(view).count, int) and copies_of(view).count == T_INSTANCES.map(10 + 30)
     inst.apply()                        # the lane let go: the base comes back
-    assert view.instances == 10
+    assert copies_of(view).count == 10
     # zero is a value like any other to a snapshot
     inst.set_value(0)
-    snap = reg.snapshot("view")
+    snap = reg.snapshot("instances")
     inst.set_value(7)
     reg.restore(snap)
-    assert view.instances == 0
+    assert copies_of(view).count == 0

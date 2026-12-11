@@ -32,10 +32,10 @@ from hyperspace.routing import Binding
 OUT = Path(__file__).resolve().parents[1] / "docs" / "plans" / "assets" / "42-controllers"
 JOYCON_OUT = Path(__file__).resolve().parents[1] / "docs" / "plans" / "assets" / "46-joycon"
 ROWS = (  # touch and motion mapped as rows
-    Binding("touch:x", "fx.zoomblur.cx", "position"),
-    Binding("touch:pinch", "camera.zoom", "push", 0.5),
-    Binding("motion:roll", "fx.hueturn.speed", "position"),
-    Binding("axis:RT", "fx.kaleido.mix", "position"),
+    Binding("touch:x", "zoomblur.1.cx", "position"),
+    Binding("touch:pinch", "shape.1.scale", "push", 0.5),
+    Binding("motion:roll", "hueturn.1.speed", "position"),
+    Binding("axis:RT", "kaleido.1.mix", "position"),
 )
 
 

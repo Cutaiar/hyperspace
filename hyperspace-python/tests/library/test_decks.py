@@ -30,9 +30,9 @@ def _two_decks(home, launch=None):
     """Two decks as `app.main` builds them: the launch readings on the meta controller's
     registry before any deck's is built."""
     r = boot(home)
-    meta_reg = build_meta(r.control, NS(chain=r.chain))
+    meta_reg = build_meta(r.control, r.audio)
     meta_reg.dial_launch = launch
-    first = Deck.build(library=r.lib, control=r.control, audio=NS(chain=r.chain),
+    first = Deck.build(library=r.lib, control=r.control, audio=r.audio,
                        table=lambda reg: Bindings([]), meta_reg=meta_reg,
                        startup=False, install=False)
     second = Deck.beside(first, lfos=lfo.LFOs(seed=1))

@@ -12,7 +12,7 @@ rebuilds the graph. "Hands through the effects" is wiring in
 the loadable patch, not a switch. This module is the pure half of
 that: what a window's mutes are (`Switches`), where the frame sits in an
 output of another shape (`fit`), and the one-frame record the renderer
-fills in for an output (`View`, with `Handoff` for an output in another
+fills in for an output (`OutputDraw`, with `Handoff` for an output in another
 window's context). `Renderer.draw_outputs` (render.py) does the
 drawing. It also holds the meta controller's side: `Slot`, one listed output for the run
 (app.py fills it from `[[output.screens]]`), and `Presenter`, which shows
@@ -48,21 +48,25 @@ FRAME_SAMPLES = 4
 @dataclass
 class Switches:
     """One window's mutes and its own look — what the output.N.* params
-    write. `scene` is the picture mute (off: the
+    write. `picture` is the picture mute (off: the
     window ignores the picture wired into it), `hands` the hands mute (off:
     it ignores the hands and the guide); read by its `Output` each frame,
     never a rebuild. "Hands through the
     effects" is the loadable patch's wiring, not a switch."""
 
-    scene: bool = True         # the picture (its label "picture"; the id is kept)
+    picture: bool = True
     hands: bool = True
     dim: float = 1.0           # this output's own dim, times the master's
     # this output's picture mirrored as its last step, inside
-    # the fit rect — the frame, the hands laid after and the readout alike,
+    # the fit rect — the frame, the hands laid after and the guide alike,
     # so a Pepper's Ghost glass's own mirror is undone (the dim covers the
     # whole rect and needs none). Off, the output is bit-identical
     flip_x: bool = False       # left-right
     flip_y: bool = False       # top-bottom
+    # overlay only: the translucent faces (and faint lines) lower the
+    # window's alpha, so the screen behind it shows through them
+    # (`Renderer.cut_through`, output 1's: the window overlay mode floats)
+    cut_through: bool = True
 
 
 def capped(size: tuple[int, int], cap: tuple[int, int] | None) -> tuple[int, int]:
@@ -96,7 +100,7 @@ def fit(src: tuple[int, int], dst: tuple[int, int]) -> tuple[int, int, int, int]
 @dataclass
 class Handoff:
     """What `Renderer.draw_outputs` leaves for an output it cannot draw
-    itself — one in another window's context (`View.presenter`). Every
+    itself — one in another window's context (`OutputDraw.presenter`). Every
     texture belongs to the renderer's context (a share group shares
     textures, not framebuffers or vertex arrays); the presenter wraps
     each GL name with `ctx.external_texture` and, in its own context, in
@@ -107,14 +111,15 @@ class Handoff:
        `rect` (in its framebuffer, the view's `viewport` included) — 1:1 when `rect`'s size is `frame_size`, else scaled; with
        `bg_alpha` 1 it writes alpha 1. `frame` None: the ground only;
     3. lays `hands` (the hands' layer, premultiplied, frame-sized) over the
-       same `rect` at `alpha`: colour ONE / ONE_MINUS_SRC_ALPHA, and alpha
+       same `rect` at `alpha` (the laid node's opacity): colour ONE / ONE_MINUS_SRC_ALPHA, and alpha
        ZERO / ONE on an opaque ground (`bg_alpha` 1) — `Ghost.composite`'s
        blend; with `blend` "add" colour ONE / ONE instead, and
        alpha ONE / ONE_MINUS_SRC_ALPHA on a see-through ground. None: no
        hands after the effects on this output;
-    4. lays `readout` (the guide and the tethers' labels when they are a
+    4. lays `guide` (the guide and the tethers' labels when they are a
        layer of their own — on every output that shows the hands,
-       over or through) into `rect` the same way. None: nothing;
+       over or through) into `rect` the same way, at `guide_alpha` (the
+       opacity of the hands node whose guide it is). None: nothing;
     4½. mixes `mix`, the other deck's finished picture for this
        output (premultiplied, the whole framebuffer), in at `mix_k`
        (`Renderer.mix_pass`'s blend). None: no fade on;
@@ -144,8 +149,9 @@ class Handoff:
     frame_size: tuple[int, int]
     rect: tuple[int, int, int, int]
     hands: moderngl.Texture | None = None
-    readout: moderngl.Texture | None = None
+    guide: moderngl.Texture | None = None
     alpha: float = 1.0
+    guide_alpha: float = 1.0
     factor: float = 1.0
     bg_alpha: float = 1.0
     flip: tuple[bool, bool] = (False, False)   # steps 2–4 mirrored in `rect`
@@ -178,7 +184,7 @@ class Handoff:
 
 
 @dataclass
-class View:
+class OutputDraw:
     """One output, for one frame. `target` is a framebuffer on the
     renderer's context (the first output's `Offscreen`); `presenter`
     an output in another window's context,
@@ -260,7 +266,7 @@ class Slot:
     opened. `output` is its `overlay.Output`, `presenter` its
     `Presenter` (every opened output), `error` the last present that
     raised ("" once one succeeds), `size` its framebuffer at the last frame.
-    The app fills it; the renderer never sees it, only the `View` built
+    The app fills it; the renderer never sees it, only the `OutputDraw` built
     from it each frame.
 
     `syphon` / `ndi` are the names it is published under ("" =
@@ -406,9 +412,54 @@ def preview_size(full: tuple[int, int], cap: tuple[int, int] | None = None) -> t
     return max(round(w * k), 1), max(round(h * k), 1)
 
 
+CANVAS_ALPHA = 0.75      # how strongly the canvas's picture shows by default
+CANVAS_ON, CANVAS_ALPHA_ID = "output.canvas.on", "output.canvas.alpha"
+CANVAS_TIP = ("The picture behind the GRAPH page's nodes, fixed to the page: output 1's, "
+              "or what is wired into the Canvas node. Never saved.")
+CANVAS_ALPHA_TIP = "How strongly the picture behind the GRAPH page's nodes shows. Never saved."
+CANVAS_FIT_ID = "output.canvas.fit"
+# how the picture meets a canvas of another shape, by index (`CanvasState.fit`)
+CANVAS_FITS = ("fill", "fit", "stretch")
+CANVAS_FIT_TIP = ("How the picture behind the GRAPH page's nodes meets a canvas of another "
+                  "shape. fill: it covers the canvas, its overhang cut. fit: the whole "
+                  "picture, with bars beside it. stretch: the whole picture, its shape "
+                  "bent to the canvas's. Never saved.")
+
+
+@dataclass
+class CanvasState:
+    """The canvas node's values (`output.canvas.on`, `.alpha`, `.fit`): whether
+    the GRAPH page draws a picture behind its nodes, how strongly, and how it
+    meets a canvas of another shape (an index into `CANVAS_FITS`)."""
+
+    on: bool = True
+    alpha: float = CANVAS_ALPHA
+    fit: int = 0
+
+
+def register_canvas(reg, state: CanvasState) -> list[str]:
+    """`output.canvas.on`, `output.canvas.alpha` and `output.canvas.fit` over `state`: the meta
+    controller's, group `output`, never persisted and not modulatable — how
+    the editor is looked at, part of no look — so a desk can learn them and no
+    file holds them."""
+    settings = {"group": "output", "persist": False}
+    reg.toggle(CANVAS_ON, "Canvas on", lambda: state.on,
+               lambda v: setattr(state, "on", bool(v)), tip=CANVAS_TIP,
+               modulatable=False, **settings)
+    reg.continuous(CANVAS_ALPHA_ID, "Canvas alpha", lambda: state.alpha,
+                   lambda v: setattr(state, "alpha", min(1.0, max(0.0, float(v)))),
+                   lo=0.0, hi=1.0, fmt=lambda v: f"canvas {v:.2f}", tip=CANVAS_ALPHA_TIP,
+                   modulatable=False, **settings)
+    reg.enum(CANVAS_FIT_ID, "Canvas fit", lambda: state.fit,
+             lambda i: setattr(state, "fit", min(len(CANVAS_FITS) - 1, max(0, int(i)))),
+             list(CANVAS_FITS), tip=CANVAS_FIT_TIP, modulatable=False, **settings)
+    return [CANVAS_ON, CANVAS_ALPHA_ID, CANVAS_FIT_ID]
+
+
 class Preview:
-    """Output 1's picture for the control window (the GRAPH
-    page's backdrop): a publisher in shape — `_draw_render` adds it to
+    """The picture behind the GRAPH page's nodes, for the control window:
+    output 1's, or the canvas node's own when one is wired into it
+    (`Renderer.canvas_tex`). A publisher in shape — `_draw_render` adds it to
     output 1's view, with this tap when the window has none of its own, on
     a frame after the page `want`ed it — that keeps the texture it is
     handed. Wanted only while the page draws it, so a closed page costs no
@@ -425,6 +476,9 @@ class Preview:
         self.tap = Offscreen(ctx) if ctx is not None else None
         self.tex: Any = None
         self.wanted = False
+        # its picture is what the deck wires into `canvas.image`, not output
+        # 1's: the page then reads output 1 from its other `Preview`
+        self.own = False
 
     def want(self) -> None:
         """The page draws the picture this frame: copy it next frame."""
@@ -507,7 +561,7 @@ class CanvasTap:
     pool of RGBA8 textures on the control window's context, written by
     `replay.grab` at the end of a frame the canvas was wanted on. Each
     grab goes into a texture no frame holds (`Lease`): a frame a channel
-    keeps (`media.<c>.rate` 0) names a texture no later grab writes and no
+    keeps (`channel.<c>.rate` 0) names a texture no later grab writes and no
     resize frees, however many readers go on grabbing beside it — the
     pool is two textures with every reader live (written in turn) and
     grows by one per frame held. Wanted only while a channel polls the
@@ -1073,7 +1127,7 @@ class PreviewTextures:
 
 # a frame texture or a layer into a rect of a presenter's framebuffer:
 # 1:1 by texelFetch (the renderer's SHOW_FS) or scaled by the sampler,
-# times `u_k` (1 for the frame, ghost.alpha for a layer); on an opaque
+# times `u_k` (1 for the frame, hands.<n>.alpha for a layer); on an opaque
 # ground the frame writes alpha 1
 PRESENT_FS = """
 #version 330
@@ -1419,7 +1473,7 @@ class Presenter:
     arrays, so the renderer's cannot draw here.
 
     `present(handoff, size)` follows `Handoff`'s five steps in this
-    context: the ground, the frame into its rect, the hands, the readout,
+    context: the ground, the frame into its rect, the hands, the guide,
     the dim. The handoff's textures belong to the renderer's context and
     are wrapped by GL name (`ctx.external_texture`); the caller has flushed
     that context first. Builds nothing until the first `present`, which
@@ -1528,9 +1582,10 @@ class Presenter:
                 prog["u_k"].value = 1.0
                 prog["u_opaque"].value = int(opaque)
                 vao.render(moderngl.TRIANGLES, vertices=3)
-            # the hands' blend (screen too); the readout is over
+            # the hands' blend (screen too); the guide is over
             how = getattr(ho, "blend", "over")
-            for layer, laid in ((ho.hands, how), (ho.readout, "over")):         # 3, 4
+            for layer, laid, k in ((ho.hands, how, ho.alpha),                   # 3, 4
+                                   (ho.guide, "over", getattr(ho, "guide_alpha", ho.alpha))):
                 if layer is None or rect[2] <= 0 or rect[3] <= 0:
                     continue
                 ctx.viewport = rect
@@ -1544,7 +1599,7 @@ class Presenter:
                 self._wrap(layer).use(location=0)
                 prog["u_scaled"].value = 1          # as Ghost.composite samples it
                 prog["u_origin"].value = rect[:2]
-                prog["u_k"].value = float(ho.alpha)
+                prog["u_k"].value = float(k)
                 prog["u_opaque"].value = 0
                 vao.render(moderngl.TRIANGLES, vertices=3)
             self._mix(ho, full, opaque)                                         # 4½

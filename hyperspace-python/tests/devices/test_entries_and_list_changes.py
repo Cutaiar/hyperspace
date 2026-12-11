@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from types import SimpleNamespace as NS
 
 import pytest
+from support.analyzer import engine
 from support.device_inputs import LAUNCH, ScriptedPad, build, entries, frame  # noqa: F401
 from support.devicelist import toml
 from support.midi import cc
@@ -149,7 +150,7 @@ def test_a_role_listed_twice_or_a_second_feeder_of_a_scheme_is_refused_naming_bo
     assert refused.status == "error: feeds 'axis', which pad already feeds — not opened"
     off = devices.DeviceRegistry([{"role": "phone", "kind": "osc", "enabled": False,
                                    "hits": ["/hit"]}])
-    assert off.continuous_schemes() == ("lane", "lfo", "env", "seq", "phone")
+    assert off.continuous_schemes() == ("lfo", "env", "seq", "phone")
     assert off.row_schemes() == ("phone",) and off.wants() == ("phone",)
     no_hits = devices.DeviceRegistry([{"role": "phone", "kind": "osc", "enabled": True}])
     assert no_hits.row_schemes() == ()               # no hits: a button row on it is refused
@@ -202,8 +203,8 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
     assert "hat@p2:N" in [p.address for p in two.sources]
     assert reg.schemes() == ("axis", "pair", "pad", "hat", "touch", "motion",
                              "axis@p2", "pair@p2", "pad@p2", "hat@p2", "touch@p2", "motion@p2")
-    assert reg.continuous_schemes() == ("lane", "lfo", "env", "seq", "axis", "pair", "touch",
-                                        "motion", "axis@p2", "pair@p2", "touch@p2", "motion@p2")
+    assert reg.continuous_schemes() == ("lfo", "env", "seq", "axis", "pair", "touch", "motion",
+                                        "axis@p2", "pair@p2", "touch@p2", "motion@p2")
     assert reg.row_schemes() == ("pad", "hat", "pad@p2", "hat@p2")
     # Learn pad (whichever pad moves) and "Learn p2" (that pad only)
     assert reg.wants() == ("pad", "pair", "pair (spring)", "p2")
@@ -248,7 +249,7 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
             {"role": "p2", "kind": "gamepad", "enabled": True, "usb": False}]
     r = build(entries() + pads, bindings=text)
     t = r.table
-    assert t.notes == [] and t.said == "" and not t.changed and t.error == ""
+    assert t.notes == [] and t.said == "" and not t.refused and t.error == ""
     rows = t.of("pad", "hat")
     assert rows and all(not b.device and t.role_of(b) == "pad" for b in rows)
     lib = r.lib
@@ -257,27 +258,28 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
         frame(r)
         assert not lib.is_dirty("loadable"), name
     one, two = r.devices.get("pad").io, r.devices.get("p2").io
-    faces = r.reg["view.faces"].value                    # pad:S's
+    faces = r.reg["shape.1.faces"].value                    # pad:S's
     one.frame()
     two.frame()
     frame(r)
     two.frame(held={gp.A})
     frame(r)
-    assert r.reg["view.faces"].value == faces            # the second pad's A: none of the file's
+    assert r.reg["shape.1.faces"].value == faces            # the second pad's A: none of the file's
     one.frame(held={gp.A})
     frame(r)
-    assert r.reg["view.faces"].value != faces            # the primary's A: the file's row
+    assert r.reg["shape.1.faces"].value != faces            # the primary's A: the file's row
     # ROUTING's combo offers the second pad's axes under its role, after
     # the primary's (no page change: the registry's feeds, the pad's labels)
     assert ui_routing.source_schemes(r.router) == ["lfo", "env", "seq", "axis", "pair", "touch",
                                                    "motion", "axis@p2", "pair@p2", "touch@p2",
                                                    "motion@p2"]
-    panel = NS(audio=NS(chain=NS(band_names=["LOW"])))
+    audio, _ = engine()
+    panel = NS(audio=audio)
     offered = dict(ui_routing._sources(panel, r.router))
     assert offered["axis@p2:LX"] == "axis@p2 left stick X"
     assert offered["axis:LX"] == "axis left stick X"
-    # a route on a pad this rig does not list still shows its source
-    r.table.add(Binding("axis@p3:RT", "view.inst_amp", "position", 1.0))
+    # a route on a pad this environment does not list still shows its source
+    r.table.add(Binding("axis@p3:RT", "instances.1.amplitude", "position", 1.0))
     assert "axis@p3" in ui_routing.source_schemes(r.router)
     assert r.path.read_text() == text                    # never rewritten
     assert not r.notes
@@ -285,16 +287,16 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
 
 def test_a_meta_hit_row_waits_dormant_while_its_device_is_not_listed(tmp_path):
     path = tmp_path / "bindings.json"
-    table = routing.Bindings.load(path, legacy_midi=None)
-    on = Binding("phone:hit", "view.points", "toggle")
-    off = Binding("phone:pad", "view.lines", "fire", enabled=False)
+    table = routing.Bindings.load(path)
+    on = Binding("phone:hit", "shape.1.points", "toggle")
+    off = Binding("phone:pad", "shape.1.lines", "fire", enabled=False)
     table.bindings += [on, off]
     table.write()
-    again = routing.Bindings.load(path, legacy_midi=None)
+    again = routing.Bindings.load(path)
     rows = {(b.source, b.target, b.op, b.enabled) for b in again.bindings
             if b.source.startswith("phone:")}
-    assert rows == {("phone:hit", "view.points", "toggle", True),
-                    ("phone:pad", "view.lines", "fire", False)}
+    assert rows == {("phone:hit", "shape.1.points", "toggle", True),
+                    ("phone:pad", "shape.1.lines", "fire", False)}
     again.write()
     assert "phone:hit" in path.read_text() and "phone:pad" in path.read_text()
     (row,) = [b for b in again.bindings if b.source == "phone:pad"]
@@ -339,11 +341,15 @@ def test_the_list_is_watched_and_a_moved_list_closes_opens_and_reopens_only_what
     _write(p, "[[devices\n", 1004.0)
     assert reg.watch() is False and list(reg) == kept
     assert notes[-1].startswith("config: [[devices]] not applied — config: ")
-    # no `[[devices]]` at all: the old tables, translated, as at launch
-    _write(p, "[midi]\nenabled = false\n[gamepad]\nenabled = false\n", 1005.0)
+    # an older form: refused as one that will not parse, the file left as it is
+    _write(p, "[midi]\nenabled = false\n", 1005.0)
+    assert reg.watch() is False and list(reg) == kept
+    assert "is an older form ([midi])" in notes[-1]
+    assert p.read_text() == "[midi]\nenabled = false\n"
+    # no `[[devices]]` at all: the default list, as at launch
+    _write(p, "", 1006.0)
     assert reg.watch() is True
-    assert [(d.role, d.status) for d in reg] == [("pad", "off"), ("apc40", "off"),
-                                                 ("leap", "off"), ("bridge", "off")]
+    assert [d.role for d in reg] == ["pad", "apc40", "leap", "bridge", "analyzer"]
     # no path: nothing is watched
     assert devices.DeviceRegistry([]).watch() is False
 

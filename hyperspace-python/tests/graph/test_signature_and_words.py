@@ -23,25 +23,25 @@ def _wiring(*pairs, nodes=()):
 
 def test_the_signature_follows_what_the_outputs_and_sinks_read():
     """Two frames alike but for what a delay writes (`scene` or
-    `backdrop -> delay.image`) differ in `signature`: the sinks are read by
+    `composite -> delay.1.image`) differ in `signature`: the sinks are read by
     their chains."""
-    head = (("shape", "scene.geometry"), ("channel.a", "backdrop.image"),
-            ("scene", "backdrop.scene"), ("backdrop", "output.all.image"))
+    head = (("shape.1", "scene.geometry"), ("channel.a", "composite.1.under"),
+            ("scene", "composite.1.over"), ("composite.1", "output.all.image"))
 
     def sig(*pairs, nodes=()):
-        spec = G.read_graph(wired(*head, *pairs, nodes=nodes))
+        spec = G.read_graph(wired(*head, *pairs, nodes=[{"kind": "composite"}, *nodes]))
         assert not spec.notes, spec.notes
         # (two windows: a wire into an output not open builds nothing)
         return G.signature(G.build_graph(views(2), spec.wiring()))
 
     d = [{"kind": "delay"}]
-    assert (sig(("scene", "delay.image"), ("delay", "output.2.image"), nodes=d)
-            != sig(("backdrop", "delay.image"), ("delay", "output.2.image"), nodes=d))
+    assert (sig(("scene", "delay.1.image"), ("delay.1", "output.2.image"), nodes=d)
+            != sig(("composite.1", "delay.1.image"), ("delay.1", "output.2.image"), nodes=d))
 
 
 def _renamed(n, channel="a"):
-    comp = "composite" if n == 1 else f"composite.{n}"
-    spec = G.read_graph(wired(("shape", "scene.geometry"), ("scene", f"{comp}.under"),
+    comp = "composite.1" if n == 1 else f"composite.{n}"
+    spec = G.read_graph(wired(("shape.1", "scene.geometry"), ("scene", f"{comp}.under"),
                               (f"channel.{channel}", f"{comp}.over"), (comp, "output.all.image"),
                               nodes=[{"kind": "composite", "instance": n}]))
     assert not spec.notes, spec.notes
@@ -79,7 +79,7 @@ def test_the_output_and_graph_words_say_what_the_wires_draw():
     """`ui.output_shows` over wired sections: an output whose scene holds the
     hands says so (no layer over it); a layer names its node, lines and blend;
     the black outputs say why."""
-    in_scene = [("shape", "scene.geometry"), ("hands", "scene.geometry"),
+    in_scene = [("shape.1", "scene.geometry"), ("hands.1", "scene.geometry"),
                 ("scene", "output.all.image")]
     lines = [{"kind": "hands", "draw": "lines"}]
     today = _wiring(*FACTORY_FRAME)
@@ -90,12 +90,12 @@ def test_the_output_and_graph_words_say_what_the_wires_draw():
     assert output_shows(S(), True, True, 1.0, inside) == (
         "scene + hands: in the scene as lines", "")
     # a layer alone, as lines, with no scene wired into the output
-    glass = _wiring(("hands.layer", "output.all.hands"), nodes=lines)
+    glass = _wiring(("hands.1.layer", "output.all.hands"), nodes=lines)
     assert output_shows(S(), True, True, 1.0, glass) == ("hands as lines", "")
-    assert output_shows(S(scene=False), True, True, 1.0, inside)[1] == "no hand"
+    assert output_shows(S(picture=False), True, True, 1.0, inside)[1] == "no hand"
     # a hands layer through the effects: a composite whose over is the layer
-    thru = _wiring(("shape", "scene.geometry"), ("scene", "composite.under"),
-                   ("hands.layer", "composite.over"), ("composite", "output.all.image"),
+    thru = _wiring(("shape.1", "scene.geometry"), ("scene", "composite.1.under"),
+                   ("hands.1.layer", "composite.1.over"), ("composite.1", "output.all.image"),
                    nodes=[{"kind": "composite"}])
     assert output_shows(S(), True, False, 1.0, thru) == ("scene", "")
     assert output_shows(S(), True, True, 1.0, thru) == (
@@ -104,8 +104,8 @@ def test_the_output_and_graph_words_say_what_the_wires_draw():
         laid = _wiring(*FACTORY_FRAME, nodes=[{"kind": "hands", "laid": blend}])
         assert output_shows(S(), True, True, 1.0, laid) == (
             f"scene + hands over the effects · {words}", "")
-    two = _wiring(("shape", "scene.geometry"), ("hands", "scene.geometry"),
-                  ("hands.2.layer", "composite.over"), ("composite", "output.all.image"),
+    two = _wiring(("shape.1", "scene.geometry"), ("hands.1", "scene.geometry"),
+                  ("hands.2.layer", "composite.1.over"), ("composite.1", "output.all.image"),
                   nodes=[{"kind": "composite"}, {"kind": "hands", "instance": 2}])
     assert output_shows(S(), True, True, 0.5, two) == (
         "hands through the effects (2) · 50%", "")
@@ -114,12 +114,28 @@ def test_the_output_and_graph_words_say_what_the_wires_draw():
     assert output_shows(S(hands=False), True, False, 1.0, inside) == (
         "scene + hands: in the scene as lines", "")
     assert G.hands_words(inside, S(hands=False)) == "hands: in the scene as lines"
-    assert G.hands_words(inside, S(scene=False, hands=False)) == "hands: off"
+    assert G.hands_words(inside, S(picture=False, hands=False)) == "hands: off"
     # why an output is black
-    assert output_shows(S(scene=False, hands=False), True, True, 1.0, today)[1] == "nothing"
+    assert output_shows(S(picture=False, hands=False), True, True, 1.0, today)[1] == "nothing"
     assert output_shows(S(dim=0.0), True, True, 1.0, today)[1] == "dim"
     assert output_shows(S(), True, True, 0.0, today)[1] == "master"
     # an output's own wire is named
     wired_out = _wiring(*FACTORY_FRAME, ("channel.a", "output.2.image"))
     assert output_shows(S(), True, True, 1.0, wired_out, 2) == ("channel a by a wire", "")
     assert output_shows(S(), True, True, 1.0, wired_out, 1)[0] == "scene + hands over the effects"
+
+
+def test_the_graph_line_says_the_wired_frame():
+    """`graph_words`: the hands drawn as lines, how a layer is laid on, the
+    files with several effects, then each wire in words, or why it builds nothing."""
+    spec = G.read_graph(wired(("shape.1", "scene.geometry"), ("scene", "acid.1.slot.1.image"),
+                              ("acid.1.slot.1", "output.all.image"),
+                              ("hands.1.layer", "output.2.hands"),
+                              nodes=[{"kind": "hands", "draw": "lines", "laid": "depth"}]))
+    assert not spec.notes, spec.notes
+    assert G.graph_words(spec) == (
+        "graph: hands 1 as lines · laid depth-aware · the scene reads shape 1 · "
+        "acid 1 slot 1 reads the scene · output all shows acid 1 slot 1 · hands 1 over output 2")
+    dormant = {"hands.1.layer → output.2.hands": "no output 2 this frame"}
+    assert G.graph_words(spec, dormant).endswith("shows acid 1 slot 1 · no output 2 this frame")
+    assert G.graph_words(None) == "graph: empty"

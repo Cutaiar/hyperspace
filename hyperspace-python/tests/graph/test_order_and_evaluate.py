@@ -2,18 +2,19 @@
 
 from __future__ import annotations
 
+import frame_runs
 import pytest
+from built import patch
 from support.outputs import run, views
 from wiredframe import Shows, graph
 
 from hyperspace import graph as G
-from hyperspace.outputs import Switches, View
-from tools.migration.graphmigrate import wired_wiring
+from hyperspace.outputs import OutputDraw, Switches
 
-from ._2 import _effects, _loaded, _names, _run_of, section
+from ._2 import _effects, _loaded, _names, _run_of
 
 S = Switches
-RUN = ("warp", "acid", "acid.2", "palette")
+RUN = ("warp.1", "acid.1", "acid.2", "palette.1")
 
 
 def test_order_puts_dependencies_first_and_ties_in_insertion_order():
@@ -23,14 +24,14 @@ def test_order_puts_dependencies_first_and_ties_in_insertion_order():
     g = G.Graph()
     shape = g.add(G.Shape("shape"))
     scene = g.add(G.Scene("scene", geometry=shape))
-    hands = g.add(G.HandsLayer("hands.layer"))
+    hands = g.add(G.HandsLayer("hands.1.layer"))
     cover = g.add(G.Cover("scene(cover)", scene=scene))
-    cut = g.add(G.CutNode("cut", image=scene, mask=cover))
-    end = g.add(G.Shown("shown(cut)", after=(hands,), image=cut))
+    cut = g.add(G.CutNode("cut.1", image=scene, mask=cover))
+    end = g.add(G.Shown("shown(cut.1)", after=(hands,), image=cut))
     g.add(G.Output("output.1", 0, after=(end,), image=end, hands=hands))
-    assert _names(g) == ["shape", "scene", "hands.layer", "scene(cover)", "cut",
-                         "shown(cut)", "output.1"]
-    assert g.timed == ["scene", "hands.layer", "scene(cover)", "cut", "shown(cut)",
+    assert _names(g) == ["shape", "scene", "hands.1.layer", "scene(cover)", "cut.1",
+                         "shown(cut.1)", "output.1"]
+    assert g.timed == ["scene", "hands.1.layer", "scene(cover)", "cut.1", "shown(cut.1)",
                        "output.1"]
 
 
@@ -44,9 +45,9 @@ def test_a_bad_port_a_missing_input_or_a_second_node_of_one_name_raises():
     assert (scene.OUTPUT, cover.OUTPUT, shape.OUTPUT) == (G.IMAGE, G.MASK, G.GEOMETRY)
     # (a cut takes the same two types)
     with pytest.raises(TypeError, match="takes image, 'cover' makes mask"):
-        G.CutNode("cut", image=cover, mask=cover)
+        G.CutNode("cut.1", image=cover, mask=cover)
     with pytest.raises(TypeError, match="takes mask"):
-        G.CutNode("cut", image=scene, mask=scene)
+        G.CutNode("cut.1", image=scene, mask=scene)
     with pytest.raises(ValueError, match="no port \\['picture'\\]"):
         G.Composite("c", picture=scene)
     with pytest.raises(ValueError, match="two nodes named 'scene'"):
@@ -71,26 +72,27 @@ def test_a_bad_port_a_missing_input_or_a_second_node_of_one_name_raises():
 
 def test_the_built_run_is_in_wire_order(ctx, tmp_path):
     """All outputs' end reads the last of a run of effect nodes, one per
-    instance in the run's wire order (`lookback → … →
-    output.all.image`), the first reading the look-back; each output wired
+    instance in the run's wire order (`scene → … →
+    output.all.image`), the first reading the scene; each output wired
     with the hands through has a slot of each (`Slot`, named
-    `warp.slot.2`, then `warp.slot.3` for the next output …) over its
+    `warp.1.slot.2`, then `warp.1.slot.3` for the next output …) over its
     composite; none given, the
-    end reads the look-back. With every window
+    end reads the scene. With every window
     through, the run is built (All outputs' picture) but no end shows it."""
-    wires = [{"from": a, "to": f"{b}.image"} for a, b in zip(("frame", *RUN), RUN)]
-    spec_doc = {"nodes": [{"kind": "effect", "file": "acid", "instance": 2}],
-               "wires": [*wires, {"from": RUN[-1], "to": "fx.image"}]}
-    assert G.read_graph(spec_doc).wiring().run == RUN
-    shows = [Shows(through=True), Shows(scene=False, through=True)]
+    spec_doc = frame_runs.over(frame_runs.section(*RUN),
+                               nodes=[{"kind": "effect", "file": "acid", "instance": 2}])
+    assert G.run_back(G.read_graph(spec_doc), "output.all.image") == tuple(
+        G.picture_of(e) for e in RUN)
+    shows = [Shows(through=True), Shows(picture=False, through=True)]
     g = graph(shows, spec_doc, effects=tuple(sorted(RUN)))
+
     assert g.run == RUN
     # (a wiring that says no run has the empty one)
     assert graph(shows, effects=RUN).run == ()
-    assert "shown(palette)" not in g.nodes and g.nodes["palette"].inputs["image"] is \
-        g.nodes["acid.2"]
-    for end, src, k in (("shown(palette.slot.2)", "composite", 2),
-                        ("shown(palette.slot.3)", "composite.2", 3)):
+    assert "shown(palette.1.slot.1)" not in g.nodes and g.nodes["palette.1.slot.1"].inputs["image"] is \
+        g.nodes["acid.2.slot.1"]
+    for end, src, k in (("shown(palette.1.slot.2)", "composite.1", 2),
+                        ("shown(palette.1.slot.3)", "composite.2", 3)):
         names = [f"{e}.slot.{k}" for e in RUN]
         chain = _effects(g, end)
         assert _run_of(g, end) == list(RUN)
@@ -101,24 +103,21 @@ def test_the_built_run_is_in_wire_order(ctx, tmp_path):
         order = [n.name for n in g.order]
         assert [order.index(n) for n in names] == sorted(order.index(n) for n in names)
         assert order.index(names[-1]) < order.index(end)
-    assert all(isinstance(g.nodes[f"{e}.slot.{k}"], G.Slot) for e in RUN for k in (2, 3))
+    assert all(isinstance(g.nodes[f"{e}.slot.{k}"], G.Effect) for e in RUN for k in (2, 3))
     # none given: no effect node
-    bare = G.build_graph([View(S(), (10, 10))], wired_wiring(G.Wiring()))
+    bare = G.build_graph([OutputDraw(S(), (10, 10))], frame_runs.run())
     assert bare.nodes["shown(scene)"].inputs["image"] is bare.nodes["scene"]
 
     # a run written in the file's own wires runs in wire order however the
-    # effects' @order sorts them: `frame → wobble → acid → fx.image`
-    doc = {"schema": "hyperspace.preset/2", "name": "t",
-           "graph": section(("frame", "wobble.image"), ("wobble", "acid.image"),
-                            ("acid", "fx.image")),
-           "values": {"fx.acid.on": True, "fx.acid.order": 1, "fx.wobble.on": True,
-                      "fx.wobble.order": 90}}
+    # effects' @order sorts them: `scene → wobble → acid → output.all.image`
+    doc = patch("t", graph=frame_runs.as_saved(frame_runs.section("wobble.1", "acid.1")),
+                values={"acid.1.on": True, "wobble.1.on": True})
     _, r = _loaded(ctx, tmp_path, doc=doc)
     run(ctx, r, views(ctx, Switches()), frames=1)
     g = r._graph
-    assert list(g.run) == ["wobble", "acid"]
+    assert list(g.run) == ["wobble.1", "acid.1"]
     end = g.outputs[0].inputs["image"]
-    assert [e.effect for e in G._effects_of(end.inputs["image"])] == ["wobble", "acid"]
+    assert [e.effect for e in G._effects_of(end.inputs["image"])] == ["wobble.1", "acid.1"]
     order = [n.name for n in g.order]
-    assert order.index("wobble") < order.index("acid")
-    assert r.stats["effects"] == ["wobble", "acid"]
+    assert order.index("wobble.1.slot.1") < order.index("acid.1.slot.1")
+    assert r.stats["effects"] == ["wobble.1.slot.1", "acid.1.slot.1"]

@@ -13,7 +13,7 @@ JULIA = {"slice": 1.0, "centre_x": 0.0, "centre_y": 0.0, "zoom": 1.7, "c_x": -0.
 
 def values(**kw) -> dict:
     """The effect's defaults as FxState holds them, with `kw` over them."""
-    v = dict(FxState().values["mandel"])
+    v = dict(FxState().values["mandel.1"])
     v.update(kw)
     return v
 
@@ -23,7 +23,7 @@ def test_a_new_values_dict_never_takes_a_freed_ones_measure():
     is handed to the next one: a stale entry under the new dict's id, left
     there as a freed dict would leave it, is not that dict's, and its drive
     moves at the rate measured for it."""
-    spec = FxState().specs["mandel"]
+    spec = FxState().specs["mandel.1"]
     want = values(**dict(JULIA, c_drive_x=1.0))
     M.advance(spec, want, 1 / 60)
     v = values(**dict(JULIA, c_drive_x=1.0))

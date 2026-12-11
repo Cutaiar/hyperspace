@@ -38,7 +38,7 @@ differs: undoing one slider sets one param. It never calls
 What is watched (`watched`): a param that is persisted, not an alias, not
 a trigger, and not in `EXCLUDED_GROUPS` (the clock: a tap burst rewrites
 `tempo.bpm` on every tap, slower than the settle time). The integrated
-angles (`rot.phase.*`), selections, the panel's own state, transport and
+angles (`shape.1.phase.*`), selections, the panel's own state, transport and
 the meta controller's output settings are all `persist=False`.
 
 **Three stacks**: one `Undo` per
@@ -50,6 +50,12 @@ invariant and global-layer MIDI rows, sinks) and who holds what (`moves`:
 `deck.MetaPlayers`). Those rows live in `bindings.json` and the players in
 `players.json` the moment they change, so their restores (`MetaTable.set_rows`,
 `MetaController.put_players`) write those files: the two writes a restore makes.
+
+**A device of the environment has a stack of its own** (`install_device`): an
+analyzer device's settings live outside every patch, so its stack watches only
+its own params (`only`), no table, and holds its band layout as what is loaded,
+so a band added or removed is a step there (`push_device`, with `load`). The
+meta stack leaves those params to it.
 
 **⌘Z goes by where you are** (`here`): the panel's `Deck`, except with the mouse
 in a meta section or on a meta param (`where`), which takes the meta stack. Never the newest of all stacks: a
@@ -75,22 +81,21 @@ stack ⌘Z reaches without moving focus, since what it would take back has chang
 you: the panel's deck going on or off air (`on_air`), and, with the panel on air, a load
 landing on the other deck (`push_on`).
 
-The band layout: a band added, removed or moved re-declares every
-`band.*` param and is **not** a step. Each state is tagged with the shape
-its `tagged` ids live on (`tag()`: the bands' names in strip order), and
-a `band.*` value is put back only when the tag is the same as when the
-state was taken — a strip's values never land on another band. A load
-step carries the layout in its marks and puts it back first.
+A shape: ids that are re-declared when a shape changes under them (`tagged`
+prefixes) — a change of the watched ids is **not** a step. Each state is
+tagged with the shape they live on (`tag()`), and a tagged value is put back
+only when the tag is the same as when the state was taken. A load step carries what is loaded in its
+marks (an analyzer's band layout, `deck.LayoutMarks`) and puts it back first.
 
 **A move written another way**: a fractal's dive
-writes camera.zoom's and camera.pan's bases every frame it runs
+writes shape.1.scale's and shape.1.position's bases every frame it runs
 (`Param.follow`: a re-root, the dive rate, the settle) — the same picture, not
 an edit. The watcher reads a base less what `follow` moved it (`_drift`), so
 a running dive makes no step and keeps none open: two edits a second apart
 are two steps. A restore puts back what the user set and keeps the follows
 made since, so an undo never yanks the dive back to where it stood. A step
-also holds what lives beside the camera (`beside`: the dive's framing,
-`Dive.frame`), put back only when a restore writes the camera.
+also holds what lives beside the shape's placement (`beside`: the dive's
+framing, `Dive.frame`), put back only when a restore writes the placement.
 
 The modulator banks (the LFOs) are not that: adding or
 removing an LFO is a step, pushed by the panel's chip like a modifier's.
@@ -124,7 +129,7 @@ EXCLUDED_GROUPS = ("tempo",)          # the clock
 # modifiers' — adding one declares its params, and a step must
 # hold the node and its params together (`table.modifiers_doc(reg)`)
 TABLE_GROUPS = ("mod",)
-PASSES = 3            # restore passes: a setter with side effects (scene.select) needs a second
+PASSES = 3            # restore passes: a setter with side effects needs a second
 
 # the row fields the fingerprint reads — every one a file would hold; the
 # ROUTING page edits rows in place, so there is no serial to read instead
@@ -159,7 +164,7 @@ def alike(a, b) -> bool:
     dirty dot compares with (library.py): a base a performer
     took and gave back differs from the file's in its last bits only, and
     that is not an edit — one detent of any param is far outside it. A
-    whole number in a file (`"camera.zoom": 1`) is a number like any
+    whole number in a file (`"shape.1.scale": 1`) is a number like any
     other here: it compares with the float base the same way."""
     if a == b:                            # the usual case, at dict-compare cost
         return True
@@ -268,7 +273,7 @@ class State:
     rows: tuple = ()          # the meta controller's rows (`deck.MetaRows`)
     moves: Any = None         # who holds what and who is where (`Undo.moves`)
     # how far `Param.follow` had moved each base
-    # then, those it had moved; and what lives beside the camera (`beside`)
+    # then, those it had moved; and what lives beside the shape's placement (`beside`)
     drift: Any = None
     beside: Any = None
 
@@ -302,7 +307,7 @@ class Undo:
     optional: `lands()`, a cheap read of every group's landed name, taken
     each quiet frame, and `mend(pre, lands)`, called after the restore of
     a step that is not a load — a setter's side effect may have moved a
-    name (`scene.select` adopts its scene), and `mend` puts those back. `tag` (optional)
+    name, and `mend` puts those back. `tag` (optional)
     is a callable naming the shape the `tagged` id prefixes live on.
     `on_restore` is called after every restore's writes. `banks`
     (optional) is the modulator banks by scheme (the LFOs), or
@@ -318,8 +323,8 @@ class Undo:
     `refuses(doc, then)`, the words why it may not go back now (else None, and the step
     stays where it is, as under the latch); `trouble()`, what went wrong in the last
     `put`, for the status; and `heard`, what ⌘Z last said over the board, for its line.
-    `beside` (optional: `deck.DiveFrame`) is state the camera's bases
-    carry with them that no param holds: `ids`, the params it goes with; `take()`
+    `beside` (optional: `deck.DiveFrame`) is state the shape's placement's
+    bases carry with them that no param holds: `ids`, the params it goes with; `take()`
     to hold; `continues(then, now)`, whether the follows made between two takes
     are to be kept on a restore (else bases go back as they were);
     `put(doc, kept)`, called when a restore writes any of `ids`.
@@ -338,18 +343,20 @@ class Undo:
     _polled: Any = ()     # (index in `_watched`, param): the bases no write marks
     _quiet: Any = None    # `beside.take()` as of the last quiet frame
 
-    def __init__(self, reg, table, *, marks=None, tag=None, tagged=("band.",),
+    # DEBT: undo-tag-unused
+    def __init__(self, reg, table, *, marks=None, tag=None, tagged=(),
                  on_restore=None, banks=None, only=None, called=None, moves=None,
-                 beside=None):
+                 beside=None, watches_reg=True):
         self.reg, self.table = reg, table
         self.moves = moves
         self.beside = beside
         if called is not None:
             self.called = called
-        try:
-            _watching[reg] = ref(self)
-        except TypeError:                 # a stand-in registry: found only by `installed`
-            pass
+        if watches_reg:                   # (a device's stack is never its registry's own)
+            try:
+                _watching[reg] = ref(self)
+            except TypeError:             # a stand-in registry: found only by `installed`
+                pass
         self.marks, self.tag, self.tagged = marks, tag, tuple(tagged)
         self.only = only
         self.on_restore = on_restore
@@ -495,7 +502,7 @@ class Undo:
         return beside.take() if beside is not None else None
 
     def _quiet_take(self):
-        """`beside` and the bases it goes with (`beside.ids`: the camera's),
+        """`beside` and the bases it goes with (`beside.ids`: the shape's placement),
         each with its drift, as of this frame — what a step that begins on
         the next one holds of them. The settled state's are as old as the
         last step: a running dive has moved them since without a step, and a
@@ -663,13 +670,13 @@ class Undo:
         step.then = self._then()
         quiet = getattr(self, "_quiet", None)
         if getattr(self, "beside", None) is not None and quiet is not None:
-            # what lives beside the camera, and the camera itself, as of the
+            # what lives beside the shape's placement, and the placement, as of the
             # last quiet frame (`_quiet_take`): one frame of the dive, where a
             # restore can put them back as they were
-            side, cam = quiet
+            side, placed = quiet
             before = step.before
             bases, drift = dict(before.bases), dict(getattr(before, "drift", None) or {})
-            for pid, (v, d) in cam.items():
+            for pid, (v, d) in placed.items():
                 if pid in bases:
                     bases[pid] = list(v) if isinstance(v, list) else v
                     if d:
@@ -760,8 +767,8 @@ class Undo:
         if inner and not (load and not self._open.load):
             return
         self._flush()
-        # an action is pushed before it writes: the camera beside it is as it
-        # is now (a quiet frame's may be from before an open step's writes)
+        # an action is pushed before it writes: the placement beside it is as
+        # it is now (a quiet frame's may be from before an open step's writes)
         self._quiet = self._quiet_take()
         before = self._settled
         if load and self.marks is not None:
@@ -959,11 +966,12 @@ class Undo:
                     break
                 wrote.update(todo)
                 reg.restore(todo, trims=state.trims)
-            # 5½. what lives beside the camera (the dive's framing),
-            #     with it: only when this restore wrote the camera
+            # 5½. what lives beside the shape's placement (the dive's framing),
+            #     with it: only when this restore wrote the placement or is a
+            #     load's (which puts back the space's turn too)
             beside = getattr(self, "beside", None)
-            if beside is not None and wrote.intersection(beside.ids):
-                beside.put(getattr(state, "beside", None), kept)
+            if beside is not None and (load or wrote.intersection(beside.ids)):
+                beside.put(getattr(state, "beside", None), kept, load=load)
             # 6. the macros' bases are acted on: nothing re-lands next frame
             if self.on_restore is not None:
                 self.on_restore()
@@ -1043,6 +1051,8 @@ _focused: Undo | None = globals().get("_focused", _installed)   # what the latch
 _hand: bool = globals().get("_hand", False)   # the person is working the panel (`by_hand`)
 _room: Undo | None = globals().get("_room")   # the stack of the deck on air (`on_air`)
 _loading: Undo | None = globals().get("_loading")   # a load's step still open (`_await_load`)
+# each environment device's own stack, by its role (`install_device`)
+_devices: dict = globals().get("_devices") or {}
 
 
 # each registry's own `Undo`, a deck's whether or not it is the installed one, so
@@ -1098,19 +1108,58 @@ def where(inside_meta) -> None:
     _where = inside_meta
 
 
+def install_device(role: str, u: Undo | None) -> None:
+    """Make `u` the stack of environment device `role` (`deck.DeviceStacks`); None
+    drops it, and focus on it goes nowhere."""
+    global _focused
+    old = _devices.pop(role, None)
+    if u is not None:
+        _devices[role] = u
+    elif old is not None and _focused is old:
+        _focused = None
+
+
+def device_stack(role: str) -> Undo | None:
+    return _devices.get(role)
+
+
+def push_device(role: str, label: str, *, load: bool = False) -> None:
+    """`Undo.push` on device `role`'s stack (a band added to an analyzer: `load`, so
+    the step holds its layout); none: a no-op."""
+    u = _devices.get(role)
+    if u is not None:
+        _guarded("push", lambda s: s.push(label, load=load), on=u)
+
+
 NOTHING_HERE = "nothing to undo here: a playlist's edit is on no stack"
 BOARD = "board"       # what `where` says over the player screen: the meta stack, for moves alone
+DEVICE = "device:"    # …and over an environment device's own controls, `DEVICE` + its role
 
 
 def here() -> Undo | None:
-    """The stack ⌘Z acts on: the meta controller's inside a meta section, else
-    that of the panel's `Deck`. Never the newest of them.
+    """The stack ⌘Z acts on: a device's own over its controls (`DEVICE` + its
+    role), the meta controller's inside a meta section, else that of the panel's
+    `Deck`. Never the newest of them.
     None where `where` says None: there, nothing is taken back (a playlist's section);
     and with no stack installed. `_on_no_stack` tells the two apart."""
+    got = _asked()
+    if isinstance(got, str) and got.startswith(DEVICE):
+        return _devices.get(got[len(DEVICE):])
     inside = _inside()
     if inside is None:
         return None
     return _meta if inside else _installed
+
+
+def _asked():
+    """What `where` says now, as it says it (a device's key among them); False with
+    nothing to ask."""
+    if _meta is not None and _where is not None:
+        try:
+            return _where()
+        except Exception:  # noqa: BLE001 — said by `_inside`, which asks again
+            return False
+    return False
 
 
 def _inside() -> bool | None:
@@ -1182,10 +1231,11 @@ def _focus(u: Undo | None) -> None:
 
 def _begun_on(u: Undo) -> bool:
     """A step begins on `u`: does it open the latch when it lands? The person's own
-    change in the panel takes the focus there (only a stack ⌘Z can reach: a bank pad on
+    change in the panel takes the focus there (only a stack ⌘Z can reach, a device's own
+    among them: a bank pad on
     the on-screen desk loads off air), by the step's own stack and not by the mouse. A
     controller's opens the stack in focus and moves nothing."""
-    if _hand and (u is _installed or u is _meta):
+    if _hand and (u is _installed or u is _meta or any(u is d for d in _devices.values())):
         _focus(u)
     return u is _focused
 

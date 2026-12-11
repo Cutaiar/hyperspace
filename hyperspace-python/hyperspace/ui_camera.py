@@ -1,93 +1,129 @@
-"""The CAMERA section on dkit (`ui_kit`, `ui_fields`): the orbit's five
-params and the eye's two as slider fields, Reset view as the kit's Button
-with its key beside it as a Kbd.
+"""A camera node's panel: everything the camera is, in the side pane while a
+`camera.<n>` is selected on the canvas (`ui_graph._node_side`, under the
+name line).
 
-The first section ported (the kit's HANDOFF item 5); the fields it needed
-are `ui_fields` now, and what is left here is the section's layout:
-`box.flex` on `tokens.SPACE`'s steps (REVIEW: space is a scale). Without
-the kit (``HYPERSPACE_KIT=0``, or no `hyperspace/dkit`), the section is drawn as
-before (`Panel._camera_stock`). `Panel._page_camera` is the section's
-entry, as every section's is its `_page_<key>`.
+Its sections, top to bottom (`SECTIONS`):
+
+- **projection**: its field of view; the camera group's preset strip in
+  the header;
+- **orbit**: the strategy that places it — how far from its target it
+  stands, its yaw and pitch about the target, and the target; above them,
+  where the orbit puts it (`pose_line`: its position in the world and the
+  scenes it is wired into);
+- any other param the node has under a header of its own, so the panel
+  shows every one of the node's params.
+
+Every value is read through the registry by its id, never off the deck's
+render state. On the kit (`ui_fields`) where it is there; else the stock
+widgets, one row per param.
 """
 
 from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import ui, ui_fields, ui_kit
+from . import ui_fields, ui_kit
+from .params import Kind
+from .view import orbit_pose
 
-ORBIT = ("camera.zoom", "camera.yaw", "camera.pitch", "camera.pan.x", "camera.pan.y")
-EYE = ("eye.fov", "eye.distance")    # the eye the world is seen through
-RESET = "camera.reset"
-HINT_KEY = "R"                       # the key bound to Reset view (bindings.default.json)
-HINT = "· stick click"               # … and the pad's (gamepad.py)
-
-
-def page(panel, dt: float) -> None:
-    """The CAMERA section: on the kit when it is there, else as it was."""
-    if not ui_kit.ready():
-        panel._camera_stock(dt)
-        return
-    panel._section("camera", "camera")
-    k = ui_kit.begin(panel)
-    with ui_kit.mod("uictx").chrome(k):
-        draw(panel, k)
+OTHER = "other"          # the header over a param of the node no section names
+GROUP = "camera"
 
 
-def layout(w: float, field_h: float, row_h: float) -> list[tuple[str, tuple]]:
-    """The body, `w` wide from (0, 0): ("field:<id>", rect) for each param,
-    then ("actions", rect). The orbit's five and the eye's two are a step
-    further apart than the fields in each."""
-    B, T = ui_kit.mod("box"), ui_kit.mod("tokens")
-    sp = T.SPACE
-    items, keys = [], []
-    for g, group in enumerate((ORBIT, EYE)):
-        if g:
-            items.append(B.Item(h=sp[1], shrink=0))
-            keys.append("gap")
-        for pid in group:
-            items.append(B.Item(h=field_h, shrink=0))
-            keys.append(f"field:{pid}")
-    items += [B.Item(h=sp[1], shrink=0), B.Item(h=row_h, shrink=0)]
-    keys += ["gap", "actions"]
-    total = sum(i.h for i in items) + sp[3] * (len(items) - 1)
-    rows = B.flex(B.Rect(0.0, 0.0, w, total), items, direction="column", gap=sp[3])
-    return [(key, (r.x, r.y, r.w, r.h)) for key, r in zip(keys, rows) if key != "gap"]
+def ids(node: str) -> dict[str, tuple[str, ...]]:
+    """Camera `node`'s sections' param ids, by section title."""
+    return {"projection": (f"{node}.fov",),
+            "orbit": (f"{node}.distance", f"{node}.yaw", f"{node}.pitch",
+                      f"{node}.target.x", f"{node}.target.y", f"{node}.target.z")}
 
 
-def draw(panel, k) -> None:
-    """The body, on the kit `Ui` `k`, in the window's flow at the cursor."""
-    x, y, w, _ = ui_kit.block(0.0)
-    rows = layout(w, ui_fields.slider_h(), ui.FIELD_ROW_H)
-    h = max(r[1] + r[3] for _, r in rows)
-    for what, (rx, ry, rw, rh) in rows:
-        rect = (x + rx, y + ry, rw, rh)
-        if what.startswith("field:"):
-            ui_fields.slider(panel, k, what[len("field:"):], rect)
+# (title, the registry group whose preset strip heads it)
+SECTIONS: tuple[tuple[str, str | None], ...] = (("projection", GROUP), ("orbit", None))
+
+
+def value(panel, pid: str) -> float:
+    """`pid`'s effective value: what the camera is now."""
+    return float(panel.reg[pid].value)
+
+
+def pose_line(panel, node: str) -> str:
+    """Where the orbit puts camera `node` now, in world units (y up)."""
+    def v(key: str) -> float:
+        pid = f"{node}.{key}"
+        return value(panel, pid) if pid in panel.reg else 0.0
+    at = orbit_pose(v("distance"), v("yaw"), v("pitch"),
+                    (v("target.x"), v("target.y"), v("target.z"))).position
+    return f"stands at x {at[0]:+.2f}  y {at[1]:+.2f}  z {at[2]:+.2f}, looking at its target"
+
+
+def spec(node: str, title: str) -> list:
+    """Section `title`'s form, as `ui_fields.rows` takes it."""
+    fh = ui_fields.slider_h()
+    if title == "projection":
+        return [[(f"{node}.fov", fh)]]
+    return [[(f"{node}.distance", fh)], [(f"{node}.yaw", fh), (f"{node}.pitch", fh)],
+            [ui_fields.pad_cell([f"{node}.target.{a}" for a in "xyz"], "Target")]]
+
+
+def _cell(panel, k, pid: str, rect) -> None:
+    """One param's field; a knob where the param asks."""
+    if ui_fields.is_knob(panel, pid):
+        ui_fields.knob_field(panel, k, pid, rect)
+    else:
+        ui_fields.slider(panel, k, pid, rect)
+
+
+def draw(panel, node: str, pids, into: tuple[str, ...] = (), title: str = "") -> None:
+    """Camera `node`'s sections (`SECTIONS`), then any of `pids` — the
+    node's param ids — that no section names, under `OTHER`, all inside a
+    group titled `title` (the node's name; its params' labels drop it).
+    `into`: the scenes it is wired into, said under the orbit's head."""
+    with ui_fields.group(title):
+        _draw(panel, node, pids, into)
+
+
+def _draw(panel, node: str, pids, into: tuple[str, ...]) -> None:
+    reg = panel.reg
+    kit = ui_kit.ready()
+    for title, group in SECTIONS:
+        want = [pid for pid in ids(node)[title] if pid in reg]
+        if not want:
+            continue
+        imgui.spacing()
+        panel._section(title, group)
+        if title == "orbit":
+            imgui.push_text_wrap_pos(0.0)          # (the pane's width: long lines wrap)
+            imgui.text_disabled(pose_line(panel, node))
+            imgui.text_disabled("seen through by " + ", ".join(into) if into
+                                else "wired into no scene: wire it into a scene's camera")
+            imgui.pop_text_wrap_pos()
+        if kit:
+            k = ui_kit.begin(panel)
+            with ui_kit.mod("uictx").chrome(k):
+                ui_fields.form(panel, k, spec(node, title),
+                               lambda key, r, k=k: _cell(panel, k, key, r))
         else:
-            _actions(panel, k, rect)
-    ui_kit.end_block((x, y, w, h))
+            for pid in want:
+                _stock(panel, pid)
+    named = {pid for t in ids(node).values() for pid in t}
+    rest = [pid for pid in pids if pid not in named and pid in reg]
+    if rest:
+        imgui.spacing()
+        panel._section(OTHER)
+        for pid in rest:
+            _stock(panel, pid)
 
 
-def _actions(panel, k, rect) -> None:
-    """Reset view, then its key and the pad's click beside it while they fit."""
-    B, T, D = (ui_kit.mod(n) for n in ("box", "tokens", "draw"))
-    x, y, w, h = rect
-    tbl = k.anim.store.setdefault("kbd_tbl", {}).get(k.theme_name)
-    if tbl is None:
-        tbl = k.anim.store["kbd_tbl"][k.theme_name] = T.kbd_table(k.theme_name)
-    kw, kh = D.kbd_size(HINT_KEY, k.faces, tbl)
-    imgui.push_font(ui._FONTS["ui"], ui.FONT_BASE)
-    hw = imgui.calc_text_size(HINT).x
-    imgui.pop_font()
-    bw = ui_fields.button_w(k, panel.reg[RESET].label)
-    button, key, hint = B.flex(
-        B.Rect(x, y, w, h),
-        [B.Item(w=bw, shrink=0), B.Item(w=kw, h=kh, shrink=0), B.Item(w=hw, shrink=0)],
-        direction="row", gap=T.SPACE[2], align="center")
-    ui_fields.button(panel, k, RESET, (button.x, y, button.w, h))
-    if hint.x + hint.w <= x + w:              # the words only where they fit the pane
-        D.kbd(k.dl, key.x, key.y, HINT_KEY, k.faces, k.theme, tbl)
-        ui_fields.text(k.dl, hint.x, y, h, HINT, "ui", ui.FONT_BASE, ui.FAINT)
-    elif key.x + key.w <= x + w:
-        D.kbd(k.dl, key.x, key.y, HINT_KEY, k.faces, k.theme, tbl)
+def _stock(panel, pid: str) -> None:
+    """One param as the stock widget for its kind, without the kit."""
+    kind = panel._real(panel.reg[pid]).kind
+    if kind is Kind.CONTINUOUS:
+        panel._slider(pid)
+    elif kind is Kind.TOGGLE:
+        panel._check(pid)
+    elif kind is Kind.ENUM:
+        panel._combo(pid, -1)
+    else:
+        panel._button(pid)
+
+

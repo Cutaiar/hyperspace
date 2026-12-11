@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from support.analyzer import feed
 from support.deck import _feed
 from support.undo import DT, boot
 
@@ -19,9 +20,11 @@ def pair(tmp_path):
 
 def one_pass(*pairs, chain=None, t=100.0):
     """One frame's pass in `app.frame`'s order: the lead's, then each deck
-    off air's, each with its apply."""
+    off air's, each with its apply; `chain`'s lanes fed as the analyzer's."""
     for router, reg in pairs:
-        router.modulate(chain, DT, t)
+        if chain is not None:
+            feed(router, chain)
+        router.modulate(DT, t)
         reg.apply()
 
 
@@ -38,23 +41,24 @@ def frame(rig) -> None:
     for d in (on, off):
         d.undo.tick(r.t)
     for d in (on, off):
-        d.router.modulate(rig.chain, DT, r.t)
+        feed(d.router, rig.chain)
+        d.router.modulate(DT, r.t)
         d.reg.apply()
     for d in (on, off):
         d.view.integrate(DT)
 
 
 def chased(rig):
-    """On air: a chase with a push still out on `view.bright`, a real route."""
+    """On air: a chase with a push still out on `shape.1.bright`, a real route."""
     one = rig.one
-    one.table.add(Binding("axis:LX", "view.bright", "push", 0.5))
+    one.table.add(Binding("axis:LX", "shape.1.bright", "push", 0.5))
     one.chase(True)
     for _ in range(20):
         frame(rig)
     one.chase(False)
     for _ in range(3):
         frame(rig)
-    p = one.reg["view.bright"]
+    p = one.reg["shape.1.bright"]
     assert p._trim, "the proof needs a push out"
     return p
 
@@ -67,9 +71,9 @@ class _R:
 
     def __init__(self, log, name, boom=False):
         self.log, self.name, self.boom = log, name, boom
-        self.ghost = SimpleNamespace(source=None)
+        self.hands_source = None
         self.fx = SimpleNamespace(dream_source=None,
-                                  state=SimpleNamespace(values={"dream": {"on": True}}))
+                                  state=SimpleNamespace(values={"dream.1": {"on": True}}))
         self.calls = []
         self.released = 0
 
@@ -100,7 +104,7 @@ class _Target:
 
 def _spec(dreams=True):
     """A stand-in graph spec: a `dream` instance of the effect, or none."""
-    return SimpleNamespace(effects=[SimpleNamespace(name="dream", file="dream")] if dreams else [],
+    return SimpleNamespace(effects=[SimpleNamespace(name="dream.1", file="dream")] if dreams else [],
                            wires=[])
 
 
@@ -122,12 +126,12 @@ class Dream:
 
 def fading(dreams=(True, True)):
     def deck(name, on):
-        effects = [SimpleNamespace(name="dream", file="dream")] if on else []
+        effects = [SimpleNamespace(name="dream.1", file="dream")] if on else []
         spec = SimpleNamespace(effects=effects, wires=[])
         return SimpleNamespace(reg=f"reg {name}", graph=SimpleNamespace(spec=spec),
                                renderer=SimpleNamespace(fx=SimpleNamespace(
                                    dream_source=None,
-                                   state=SimpleNamespace(values={"dream": {"on": True}}))))
+                                   state=SimpleNamespace(values={"dream.1": {"on": True}}))))
 
     a, b = deck("a", dreams[0]), deck("b", dreams[1])
     dream = Dream()

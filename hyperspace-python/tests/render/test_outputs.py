@@ -26,6 +26,7 @@ from wiredframe import Thru
 
 from hyperspace import outputs as O
 from hyperspace.outputs import Switches, fit, preview_size
+from hyperspace.view import shape_of
 from render._18 import (
     DH,
     DW,
@@ -132,7 +133,7 @@ def test_the_mouse_is_mirrored_on_a_flipped_output_one():
 
 @pytest.mark.slow
 def test_overlay_adds_the_hands_coverage_before_or_after(ctx):
-    """Overlay's see-through ground (the first output only, in the rig):
+    """Overlay's see-through ground (the first output only, in the environment):
     the hands add their coverage to the alpha whether they are laid over
     the effects or put through them; the ground with no hands stays
     see-through; the dim fades both."""
@@ -141,7 +142,7 @@ def test_overlay_adds_the_hands_coverage_before_or_after(ctx):
     mask = hand_mask(ctx, _src(), solid=True)
     r = rig(ctx, bg=0.0)
     with_scene, alone, scene_thru, alone_thru = run(ctx, r, wviews(
-        ctx, r, S(), S(scene=False), Thru(), Thru(scene=False), bg=0.0))
+        ctx, r, S(), S(picture=False), Thru(), Thru(picture=False), bg=0.0))
     for img in (with_scene, alone):
         assert img[..., 3][mask].min() == 255
     outside = ~hand_mask(ctx, _src())
@@ -155,19 +156,19 @@ def test_overlay_adds_the_hands_coverage_before_or_after(ctx):
     dark = alone_thru[..., :3].max(axis=2) == 0                # the ground stays see-through
     assert dark.sum() > 0.5 * dark.size and alone_thru[..., 3][dark].max() <= 2
     assert not np.array_equal(alone_thru, alone)
-    faded = run(ctx, rig(ctx, bg=0.0, dim=0.5), views(ctx, S(scene=False), bg=0.0))[0]
+    faded = run(ctx, rig(ctx, bg=0.0, dim=0.5), views(ctx, S(picture=False), bg=0.0))[0]
     assert abs(faded[..., 3][mask].mean() - 127.5) <= 1
 
 
 @pytest.mark.slow
 def test_through_with_no_effect_on_is_hands_over(ctx):
     """With no effect on, a through window draws what the hands over draws,
-    and with no guide there is no readout layer."""
+    and with no guide there is no guide layer layer."""
     S = O.Switches
     r = rig(ctx, effects=())
-    a, b, c, d = run(ctx, r, wviews(ctx, r, S(), Thru(), S(scene=False), Thru(scene=False)))
+    a, b, c, d = run(ctx, r, wviews(ctx, r, S(), Thru(), S(picture=False), Thru(picture=False)))
     assert np.array_equal(a, b) and np.array_equal(c, d)
-    assert r.stats["readout"] is False
+    assert r.stats["split_guide"] is False
 
 
 @pytest.mark.slow
@@ -181,7 +182,7 @@ def test_each_of_the_eight_states_shows_its_picture(ctx):
     the copies of the two through outputs that show a hand), three chain
     runs."""
 
-    fx = ("warp", "kaleido")
+    fx = ("warp.1", "kaleido.1")
     r = rig(ctx, effects=fx)
     p = run(ctx, r, wviews(ctx, r, *EIGHT))
     assert len(r.stats["ends"]) == r.stats["chain_runs"] == 3
@@ -217,10 +218,10 @@ def test_a_capped_frame_is_drawn_smaller_and_shown_whole_on_output_one(ctx):
     vs = views(ctx, S(), sizes={0: (2 * W, 2 * H)})
     s = scene_view()
     for k in range(4):
-        s.ang = [a + 0.05 for a in s.ang]
+        shape_of(s).ang = [a + 0.05 for a in shape_of(s).ang]
         r.draw_outputs(s, W, H, 2.0, vs, t_now=2.0 + k / 30)
     assert ctx.error == "GL_NO_ERROR"
-    assert r.scene.size == (W, H) and r.stats["direct"] is False
+    assert r.scene_pass_of("scene").target.size == (W, H) and r.stats["direct"] is False
     big = px(ctx, vs[0].target)
     assert big.shape == (2 * H, 2 * W, 4)
     down = big.reshape(H, 2, W, 2, 4).mean(axis=(1, 3))
@@ -229,7 +230,7 @@ def test_a_capped_frame_is_drawn_smaller_and_shown_whole_on_output_one(ctx):
     # uncapped, the same framebuffer draws at its own size, direct
     r.max_frame = None
     r.draw_outputs(s, W, H, 2.0, vs, t_now=3.0)
-    assert r.scene.size == (2 * W, 2 * H) and r.stats["direct"] is True
+    assert r.scene_pass_of("scene").target.size == (2 * W, 2 * H) and r.stats["direct"] is True
 
 
 @pytest.mark.slow
@@ -287,7 +288,7 @@ def test_a_crossfade_lines_up_on_a_further_display_of_another_shape(stage):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("effects", [(), ("warp", "kaleido")])
+@pytest.mark.parametrize("effects", [(), ("warp.1", "kaleido.1")])
 def test_a_presenter_output_flips_like_a_target_view(ctx, effects):
     """Output 2+ (the Presenter's own shader, the Handoff carrying the
     flags): the same picture a flipped target view gets, at the frame's
@@ -301,6 +302,67 @@ def test_a_presenter_output_flips_like_a_target_view(ctx, effects):
     (fx_t, _), _, (plain, _) = got
     assert np.array_equal(fx_t, mirror(plain, True, False))
 
+
+@pytest.mark.slow
+@pytest.mark.parametrize("alpha", [0.25, 1.0])
+def test_a_presented_guide_goes_on_at_its_hands_nodes_opacity(ctx, alpha):
+    """The scene on an output's hands port and hands 1's layer on its
+    guide port: a presenter lays the guide at hands 1's opacity, as a
+    target view does, not at the laid picture's."""
+    from hyperspace import graph as G
+
+    r = rig(ctx, effects=(), guide=1, alpha=alpha)
+    section = {"frame": "wired", "nodes": [{"kind": "hands"}],
+               "wires": [{"from": "shape.1", "to": "scene.geometry"},
+                         {"from": "scene", "to": "output.all.image"},
+                         {"from": "scene", "to": "output.all.hands"},
+                         {"from": "hands.1.layer", "to": "output.all.guide"},
+                         {"from": "pattern.1", "to": "shape.1.faces"},
+                         {"from": "hands.1", "to": "scene.geometry"},
+                         {"from": "hands.1", "to": "hands.1.layer.hands"}]}
+    spec = G.read_graph(section)
+    assert not spec.notes, spec.notes
+    r.wiring = spec.wiring()
+    pres = O.Presenter(ctx)
+    vs = [O.OutputDraw(Switches(), (W, H), target=fbo(ctx)),
+          O.OutputDraw(Switches(), (W, H), presenter=pres)]
+    target, _ = run(ctx, r, vs)
+    assert vs[1].handoff.guide is not None
+    assert vs[1].handoff.guide_alpha == pytest.approx(alpha)
+    dst = fbo(ctx)
+    pres.present(vs[1].handoff, (W, H), target=dst)
+    presented = px(ctx, dst)
+    vs[0].target.use()
+    pres.release()
+    assert np.array_equal(target, presented)
+
+@pytest.mark.slow
+def test_a_presenter_shows_a_handoff_made_before_a_reload_of_outputs(ctx):
+    """A Handoff of the shape before `guide_alpha` (the app's, built by a
+    module the reload left alone) with no guide layer presents as today's."""
+    from dataclasses import fields
+
+    frame = ctx.texture((W, H), 4)
+    pic = np.zeros((H, W, 4), dtype=np.uint8)
+    pic[..., 3] = 255
+    pic[40:80, 60:120, 0] = 255
+    frame.write(pic.tobytes())
+    hands = ctx.texture((W, H), 4)
+    lay = np.zeros((H, W, 4), dtype=np.uint8)
+    lay[100:160, 200:260] = (0, 255, 0, 255)
+    hands.write(lay.tobytes())
+    new = O.Handoff(frame, (W, H), (0, 0, W, H), hands=hands, alpha=0.5)
+    old = SimpleNamespace(**{f.name: getattr(new, f.name) for f in fields(new)
+                             if f.name != "guide_alpha"})
+    pres = O.Presenter(ctx)
+    got = []
+    for ho in (new, old):
+        dst = fbo(ctx)
+        pres.present(ho, (W, H), target=dst)
+        got.append(px(ctx, dst))
+    pres.release()
+    assert got[0][..., 1].max() > 100
+    assert np.array_equal(got[0], got[1])
 
 @pytest.mark.slow
 def test_an_output_of_another_aspect_is_letterboxed_and_the_hands_stay_registered(ctx):
@@ -322,7 +384,7 @@ def test_an_output_of_another_aspect_is_letterboxed_and_the_hands_stay_registere
         shifted = np.abs(np.roll(inner, (dy, dx), axis=(0, 1)) - half)[..., :3].mean()
         assert shifted > 3 * err + 1, (dx, dy, shifted, err)
     # the hands alone, letterboxed: they land where the frame's hands land
-    hands, small_hands = run(ctx, rig(ctx), views(ctx, S(scene=False), S(scene=False),
+    hands, small_hands = run(ctx, rig(ctx), views(ctx, S(picture=False), S(picture=False),
                                                  sizes={1: (240, 240)}))
     lit_big = hands[..., :3].max(axis=2).reshape(h, 2, w, 2).max(axis=(1, 3)) > 40
     lit_small = small_hands[y:y + h, x:x + w][..., :3].max(axis=2) > 40
@@ -337,7 +399,7 @@ def test_the_frame_through_a_texture_is_the_same_bytes(ctx):
     the effects on and off, at 0 and 4 samples."""
     from hyperspace.render import Renderer
 
-    for effects in ((), ("warp",)):
+    for effects in ((), ("warp.1",)):
         want = today(ctx, rig(ctx, effects=effects))
         r = rig(ctx, effects=effects)
         vs = views(ctx, O.Switches(), O.Switches())
@@ -348,24 +410,24 @@ def test_the_frame_through_a_texture_is_the_same_bytes(ctx):
     want = today(ctx, rig(ctx), samples=4)
     r = rig(ctx)
     a, b = fbo(ctx, samples=4), fbo(ctx)
-    vs = [O.View(O.Switches(), (W, H), target=a), O.View(O.Switches(), (W, H), target=b)]
+    vs = [O.OutputDraw(O.Switches(), (W, H), target=a), O.OutputDraw(O.Switches(), (W, H), target=b)]
     run(ctx, r, vs)
     assert same_bytes(ctx, px(ctx, a, 4), want) and same_bytes(ctx, px(ctx, b), want)
     assert isinstance(r, Renderer)
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("effects", [(), ("warp", "kaleido")])
+@pytest.mark.parametrize("effects", [(), ("warp.1", "kaleido.1")])
 def test_the_presenter_shows_what_a_target_view_shows(ctx, effects):
     """The presenter follows the `Handoff`'s five steps with its own
     programs: for every switch state, at the frame's size and letterboxed
-    into another shape, with ghost.alpha, the guide's readout layer and
+    into another shape, with hands.1.alpha, the guide's layer and
     master × own dim, its picture is the target view's, byte for byte."""
     S = O.Switches
     r = rig(ctx, effects=effects, alpha=0.7, dim=0.8, guide=1)
     pairs = [(sw, (W, H)) for sw in EIGHT]
     pairs += [(S(dim=0.5), (300, 300)), (Thru(dim=0.6), (W, H)),
-              (S(scene=False), (640, 300))]
+              (S(picture=False), (640, 300))]
     got = _presented(ctx, r, pairs)
     for (sw, size), (want, shown) in zip(pairs, got, strict=True):
         assert np.array_equal(want, shown), (sw, size)
@@ -377,16 +439,16 @@ def test_the_presenter_shows_what_a_target_view_shows(ctx, effects):
 @pytest.mark.parametrize("fx, fy", [(True, False), (False, True), (True, True)])
 def test_a_flipped_output_is_its_picture_mirrored_once(ctx, fx, fy):
     """Each flag mirrors that output's whole picture (the frame, the hands laid
-    after and the guide's readout) inside its fit rect, once, and nothing on
+    after and the guide's layer) inside its fit rect, once, and nothing on
     another output."""
     S = O.Switches
-    # output 2 sends the hands through the effect, so the guide's readout
-    # is a layer of its own and output 1 lays frame, hands and readout
+    # output 2 sends the hands through the effect, so the guide's layer
+    # is a layer of its own and output 1 lays frame, hands and guide
     r0 = rig(ctx, guide=1)
     plain, other = run(ctx, r0, wviews(ctx, r0, S(), Thru()))
     r = rig(ctx, guide=1)
     flipped, still = run(ctx, r, wviews(ctx, r, S(flip_x=fx, flip_y=fy), Thru()))
-    assert r.ghost.readout is not None and r.stats["layer"] and r.stats["readout"]
+    assert r.ghost_of("hands.1").guide_tex is not None and r.stats["layer"] and r.stats["split_guide"]
     assert np.array_equal(flipped, mirror(plain, fx, fy))
     assert np.array_equal(still, other)                       # output 2 untouched
     assert not np.array_equal(flipped, plain)
@@ -398,9 +460,9 @@ def test_a_flipped_output_is_its_picture_mirrored_once(ctx, fx, fy):
     assert np.array_equal(flipped[:y], plain[:y]) and np.array_equal(flipped[y + h:], plain[y + h:])
     assert np.array_equal(flipped[y:y + h, x:x + w], mirror(plain[y:y + h, x:x + w], fx, fy))
     # hands through an effect: flipped once, never twice
-    r0 = rig(ctx, effects=("warp",))
+    r0 = rig(ctx, effects=("warp.1",))
     plain = run(ctx, r0, wviews(ctx, r0, Thru()))[0]
-    r = rig(ctx, effects=("warp",))
+    r = rig(ctx, effects=("warp.1",))
     flipped = run(ctx, r, wviews(ctx, r, Thru(flip_x=fx, flip_y=fy)))[0]
     assert r.stats["chain_runs"] == 1
     assert np.array_equal(flipped, mirror(plain, fx, fy))
@@ -428,7 +490,7 @@ def test_a_screen_lay_is_premultiplied_screen(ctx):
 @pytest.mark.slow
 def test_an_opaque_grounds_alpha_is_untouched_in_every_state(ctx):
     S = O.Switches
-    for effects in ((), ("warp",), ("warp", "kaleido")):
+    for effects in ((), ("warp.1",), ("warp.1", "kaleido.1")):
         r = rig(ctx, effects=effects, alpha=0.6, dim=0.7)
         for img in run(ctx, r, wviews(ctx, r, *EIGHT, S(dim=0.2), sizes={4: (300, 300)})):
             assert img[..., 3].min() == 255

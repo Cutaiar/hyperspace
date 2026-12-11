@@ -12,8 +12,9 @@ Per LFO:
 
   shape   sine · tri · saw · square · random — random is sample-and-hold,
           one value per cycle, drawn when the cycle count changes
-  sync    Hz, or a division: 4 bars · 2 bars · 1 bar · 1/2 · 1/4 · 1/8 ·
-          1/16 (DIVISIONS, in cycles per beat of the 4/4 clock)
+  sync    Hz, or a division: 4 bars · 2 bars · 1 bar (BARS, in the
+          clock's meter: a bar of 3/4 is three beats) · 1/2 · 1/4 · 1/8 ·
+          1/16 (DIVISIONS, in cycles per beat, the beat a quarter)
   rate    Hz, used only in Hz mode; the phase integrates rate · dt
   depth   0–1; the output is ``u = 0.5 + 0.5 · depth · wave`` with the
           wave in [−1, 1], so an LFO *rests* at 0.5 (REST) — the rest a
@@ -62,8 +63,14 @@ the moment it is chosen.
 Addresses: the router's source addresses are 0-based (``lfo:0`` is
 "LFO 1") while the param ids are 1-based (``lfo.1.depth``).
 
-**N of them**: the bank is a `modbank.Bank` — four by
-default (`N`), up to 16, each added or removed by its stable id. Ids
+**The trigger is the clock's control.** The panel draws ``lfo.trigger``
+beside tap and nudge (`ui_tempo`) and GRAPH on the tempo node
+(``group:tempo``). Each deck registers its own, whose press also restarts
+that deck's synced LFOs; a patch with no LFOs still has it.
+
+**N of them**: the bank is a `modbank.Bank` — none in a new patch
+(`FRESH`), four in a file without ``"lfos"`` (`N`, `DEFAULT`), up to 16,
+each added or removed by its stable id. Ids
 never compact: with LFO 2 removed, LFO 3 is still ``lfo:2`` and
 ``lfo.3.*``, so every route and loadable patch keeps its meaning, and
 LFO 2's lane reads NaN (dormant). The membership is the loadable patch's
@@ -87,9 +94,12 @@ from .writes import Observed, cell
 
 SHAPES = ["sine", "tri", "saw", "square", "random"]
 SYNCS = ["Hz", "4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/16"]
-# a division's cycles per beat: a bar of 4/4 is a quarter cycle per beat
-DIVISIONS = {"4 bars": 1 / 16, "2 bars": 1 / 8, "1 bar": 1 / 4, "1/2": 1 / 2,
-             "1/4": 1.0, "1/8": 2.0, "1/16": 4.0}
+# a note division's cycles per beat, the tapped beat counted as a quarter
+DIVISIONS = {"1/2": 1 / 2, "1/4": 1.0, "1/8": 2.0, "1/16": 4.0}
+# a bar division's bars per cycle: its cycles per beat are 1 / (bars · the
+# clock's beats to the bar), so a bar-long wave spans the bar in any meter
+BARS = {"4 bars": 4, "2 bars": 2, "1 bar": 1}
+BEATS_PER_BAR = 4     # a clock that names no meter (a test's) is in 4/4
 RATE_LO, RATE_HI = 0.01, 20.0
 N = 4                 # the default bank: LFO 1–4 (a file without "lfos")
 REST = 0.5
@@ -131,6 +141,7 @@ class LFO(Observed):
     x: float = field(default=0.0, repr=False)       # this frame's phase
     out: float = field(default=REST, repr=False)    # this frame's u
     last_sync: int | None = field(default=None, repr=False)  # the mode last stepped in
+    last_ratio: float | None = field(default=None, repr=False)  # the cycles per beat last stepped at
     pending: bool = field(default=False, repr=False)  # a reset held for the next step
     fresh: bool = field(default=False, repr=False)    # restarted: the next step begins the cycle
     at: float | None = field(default=None, repr=False)  # the t this LFO last stepped at
@@ -139,10 +150,15 @@ class LFO(Observed):
     def synced(self) -> bool:
         return self.sync > 0
 
-    @property
-    def ratio(self) -> float:
-        """Cycles per beat in a division; 0 in Hz mode."""
-        return DIVISIONS[SYNCS[self.sync]] if self.synced else 0.0
+    def ratio(self, clock=None) -> float:
+        """Cycles per beat in a division, a bar one in `clock`'s meter; 0 in Hz mode."""
+        if not self.synced:
+            return 0.0
+        words = SYNCS[self.sync]
+        if words in BARS:
+            n = getattr(clock, "beats_per_bar", BEATS_PER_BAR)
+            return 1.0 / (BARS[words] * n)
+        return DIVISIONS[words]
 
     def wave_at(self, x: float) -> float:
         return self.hold if self.shape == RANDOM else wave(self.shape, x)
@@ -167,11 +183,15 @@ class LFO(Observed):
                 # loadable patch set it — an earlier per-LFO reset's offset belonged
                 # to the old ratio and goes
                 self.shift = 0.0
-        self.last_sync = self.sync
+        ratio = self.ratio(clock)
+        if (self.synced and not self.fresh and self.sync == self.last_sync
+                and self.last_ratio is not None and ratio != self.last_ratio):
+            self.shift = 0.0              # a new meter: the offset was in the old bar's units
+        self.last_sync, self.last_ratio = self.sync, ratio
         if self.fresh:                    # the cycle begins at this step, not dt into it
             self.fresh, dt = False, 0.0
         if self.synced:
-            cycles = clock.beat(t) * self.ratio + self.shift
+            cycles = clock.beat(t) * ratio + self.shift
         else:
             self.acc += self.rate * dt
             cycles = self.acc
@@ -190,7 +210,7 @@ class LFO(Observed):
         """The cycle begins now (its `phase` offset stays on top): the next
         step reads phase 0 exactly, whether it comes before or after this."""
         if self.synced:
-            self.shift = 0.0 if clock is None else -clock.beat(t) * self.ratio
+            self.shift = 0.0 if clock is None else -clock.beat(t) * self.ratio(clock)
         else:
             self.acc = 0.0
         self.fresh = True
@@ -201,7 +221,8 @@ class LFOs(Bank):
     """The bank (modbank.Bank): stepped once a frame, published as the ``lfo`` source."""
 
     SCHEME, LABEL, KEY = GROUP, "LFO", "lfos"
-    DEFAULT = tuple(range(1, N + 1))
+    DEFAULT = tuple(range(1, N + 1))   # a file without "lfos": LFO 1–4
+    FRESH = ()                         # a new patch: none, each added as a node
     REST = REST
     KNOBS = KNOBS
     SHARED: ClassVar[dict[str, str]] = {f"{GROUP}.trigger": "trigger"}
@@ -248,8 +269,12 @@ class LFOs(Bank):
     def trigger(self, clock=None, t: float | None = None) -> None:
         """The global trigger: the downbeat is now and every synced LFO
         restarts together. Free-running (Hz) ones are untouched. Fired
-        after this frame's step, it is held for the next one."""
-        if self.late(clock, t):
+        after this frame's step, it is held for the next one. With no LFO the
+        bank's `begin` marks the step: the sequencer has read the clock by then."""
+        if t is None:
+            t = getattr(clock, "t", None)
+        begun = t is not None and t == getattr(self, "begun_at", None)
+        if self.late(clock, t) or (not self.voices and begun):
             self.pending = True
         else:
             self._trigger(clock, t)
@@ -272,11 +297,12 @@ def register(reg, lfos: LFOs, clock) -> None:
     knobs the same way and one removed drops them."""
     if f"{GROUP}.trigger" in reg:
         return
-    reg.trigger(f"{GROUP}.trigger", "LFO trigger", lambda: lfos.trigger(clock), group=GROUP,
+    # DEBT: lfo-trigger-id
+    reg.trigger(f"{GROUP}.trigger", "Trigger", lambda: lfos.trigger(clock), group=GROUP,
                 lit=clock.on_beat,
-                tip="The downbeat is now: every synced LFO restarts together, on this "
-                    "press (⇧B, the APC's METRONOME — its LED blinks on the beat). "
-                    "Free-running Hz LFOs are untouched.")
+                tip="The downbeat is now: every synced LFO and the sequencer's grid "
+                    "restart together, on this press (⇧B, the APC's METRONOME — its LED "
+                    "blinks on the beat). Free-running Hz LFOs are untouched.")
     lfos.bind(reg, lambda reg, n, lf: declare(reg, lfos, clock, n, lf))
 
 
@@ -287,17 +313,18 @@ def declare(reg, lfos: LFOs, clock, n: int, lf: LFO) -> None:
     reg.enum(f"{p}.shape", f"{name} shape", *cell(lf, "shape", int), SHAPES, group=GROUP,
              tip="The wave. Random is sample-and-hold: one value per cycle.")
     reg.continuous(f"{p}.rate", f"{name} rate", *cell(lf, "rate", float),
-                   lo=RATE_LO, hi=RATE_HI, log=True, fmt=hz, group=GROUP,
+                   lo=RATE_LO, hi=RATE_HI, log=True, fmt=hz, group=GROUP, widget="knob",
                    tip="Cycles per second while Sync is Hz; a division ignores it.")
     reg.enum(f"{p}.sync", f"{name} sync", *cell(lf, "sync", int), SYNCS, group=GROUP,
              tip="Free-running at the rate, or locked to the clock: a division "
                  "lands on the downbeat and follows the global trigger.")
     reg.continuous(f"{p}.depth", f"{name} depth", *cell(lf, "depth", float),
                    lo=0.0, hi=1.0, fmt=lambda v: f"depth {v:.2f}", group=GROUP,
+                   widget="knob",
                    tip="How far the output swings about its rest of 0.5; 0 is still.")
     reg.continuous(f"{p}.phase", f"{name} phase", *cell(lf, "phase", float),
                    lo=0.0, hi=1.0, wrap=True, fmt=lambda v: f"phase {v:.2f}",
-                   group=GROUP,
+                   group=GROUP, widget="knob",
                    tip="An offset into the cycle, on top of the clock or the "
                        "free-running phase.")
     reg.trigger(f"{p}.reset", f"{name} reset", lambda n=n: lfos.reset(n - 1, clock),

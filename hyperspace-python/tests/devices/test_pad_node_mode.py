@@ -1,14 +1,13 @@
 
 """A pad's node-mode map from its model, and its rows as pushes: what fills which
-control, which pad holds the mode, and the camera job standing down only on the
+control, which pad holds the mode, and the steering job standing down only on the
 axes the mode holds. Over two `Deck`s and a stand-in pad on the real router."""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 import numpy as np
 import pytest
+from support.analyzer import feed
 from support.meta_controller import DESK, _pointed
 from support.undo import boot
 
@@ -87,7 +86,7 @@ def rig(tmp_path):
 
 
 def params_for(deck, n=30, skip=()) -> list[str]:
-    """Modulatable params no row of `deck` touches, on no camera job, for a node to hold."""
+    """Modulatable params no row of `deck` touches, on no steering job, for a node to hold."""
     used = {b.target for b in deck.table.bindings}
     jobs = ("camera.", "rot.", "ui.", "totem.", "poi.", "output.", "tempo.", "desk.", "edit.")
     out = [p.id for p in deck.reg if p.modulatable and not p.alias and p.id not in used
@@ -122,12 +121,13 @@ def rows(p, role=ROLE, deck=None):
 
 
 def step(p, axes=AT_REST, deck=None, *, held=(), hat=0, pad=None):
-    """One frame: the pad's rows and camera job, then the pass, then the land."""
+    """One frame: the pad's rows and steering job, then the pass, then the land."""
     deck = deck or p.one
     pad = pad or p.pad
     pad.io.frame(axes, held, hat)
     pad.act(deck.router)
-    deck.router.modulate(SimpleNamespace(lanes=np.zeros(32)), DT, 100.0)
+    feed(deck.router, np.zeros(32))
+    deck.router.modulate(DT, 100.0)
     deck.reg.apply()
 
 
@@ -149,7 +149,7 @@ def _home(tmp_path, name):
 
 
 def test_the_node_mode_map_fills_from_the_pads_model(tmp_path):
-    # a Joy-Con's trigger fills, with no camera job to stand down, and pushes its param to full
+    # a Joy-Con's trigger fills, with no steering job to stand down, and pushes its param to full
     p = _rig(_home(tmp_path, "trigger"), MODELS["joycon-l"])
     pids = point(p, *params_for(p.one, 3))
     assert rows(p)[2].source == "axis:LT"
@@ -233,18 +233,18 @@ def test_node_mode_stands_the_camera_down_only_on_the_axes_it_holds(rig, tmp_pat
     # the camera yaw stops on the held axis while pitch still orbits
     point(rig, *params_for(rig.one, 1))             # LX alone
     reg = rig.one.reg
-    yaw, pitch = reg["camera.yaw"].base, reg["camera.pitch"].base
+    yaw, pitch = reg["shape.1.orientation.y"].base, reg["shape.1.orientation.x"].base
     for _ in range(5):
         step(rig, push(lx=1.0, ly=1.0))
-    assert reg["camera.yaw"].base == pytest.approx(yaw, abs=1e-9)
-    assert reg["camera.pitch"].base != pytest.approx(pitch, abs=1e-6)
+    assert reg["shape.1.orientation.y"].base == pytest.approx(yaw, abs=1e-9)
+    assert reg["shape.1.orientation.x"].base != pytest.approx(pitch, abs=1e-6)
 
     # leaving gives the stick back to the view
     rig.patch.leave_node_mode(1, "gamepad")
-    yaw = reg["camera.yaw"].base
+    yaw = reg["shape.1.orientation.y"].base
     for _ in range(5):
         step(rig, push(lx=1.0))
-    assert reg["camera.yaw"].base != pytest.approx(yaw, abs=1e-6)
+    assert reg["shape.1.orientation.y"].base != pytest.approx(yaw, abs=1e-6)
     undo.install(None)
 
     # a Joy-Con's stick reads NaN with the totem off, so a claim on it would be dead with the
@@ -256,12 +256,12 @@ def test_node_mode_stands_the_camera_down_only_on_the_axes_it_holds(rig, tmp_pat
         pid = point(p, *params_for(p.one, 1))[0]
         q = reg[pid]
         q.set_norm(0.5)
-        yaw, pitch = reg["camera.yaw"].base, reg["camera.pitch"].base
+        yaw, pitch = reg["shape.1.orientation.y"].base, reg["shape.1.orientation.x"].base
         for _ in range(4):
             step(p, push(lx=1.0, ly=1.0))
         assert q.eff_norm == pytest.approx(1.0, abs=1e-6)
-        assert reg["camera.yaw"].base == pytest.approx(yaw, abs=1e-9)
-        assert reg["camera.pitch"].base != pytest.approx(pitch, abs=1e-6)   # LY, unheld, orbits
+        assert reg["shape.1.orientation.y"].base == pytest.approx(yaw, abs=1e-9)
+        assert reg["shape.1.orientation.x"].base != pytest.approx(pitch, abs=1e-6)   # LY, unheld, orbits
         quiet = p.pad.quiet_stick(MODELS[model], reg, p.one.router)
         assert gamepad.AX_LX not in quiet and gamepad.AX_LY in quiet
         assert p.pad.quiet_stick(MODELS[model], reg) == quiet               # as the window asks

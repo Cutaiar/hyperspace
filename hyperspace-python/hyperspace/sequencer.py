@@ -1,4 +1,4 @@
-"""The step sequencer — five lanes of eight steps, read straight off the clock.
+"""The step sequencer — five lanes of up to sixteen steps, read straight off the clock.
 
 A sequencer is a source like the LFOs: `Sequencer.step` runs
 once a frame, fires each lane's envelope on the steps it crosses, and
@@ -13,16 +13,22 @@ velocity later without a new file format.
 
 Per sequencer (all global):
 
-  span    1/2 bar · 1 bar · 2 bars · 4 bars — the time the eight steps
-          cover, so a step is a 16th, an 8th, a quarter or a half
-          (``steps_per_beat = 8 / (bars · 4)``)
-  length  1–8: the pattern wraps after this many steps
-  swing   0–0.5 of a step: how late every odd step lands
+  span    1/2 bar · 1 bar · 2 bars · 4 bars of the clock's meter. It sets
+          a step's note value — a 16th, an 8th, a quarter or a half
+          (`PER_QUARTER`) — and the span holds as many steps as fit
+          (`columns`): in 4/4 eight at every span, at 1 bar six in 3/4,
+          ten in 5/4, seven in 7/8, twelve in 12/8. ``steps_per_beat =
+          PER_QUARTER · 4 / v``, v the beat's note value, since a beat of
+          an /8 meter is an eighth. A clock that names no meter is in 4/4
+  length  1–16: the pattern wraps after this many steps, and never later
+          than the span's last (`pattern`): a length past the span plays
+          the whole span, and comes back when a meter or a span has room
+  swing   0–0.5 of a step: how late every odd step of the span lands
   gate    0.05–1 of a step: how long a fired gate-mode envelope holds
           before it releases (`gate_seconds`; a one-shot ignores it)
   run     the transport; meta controller state, never in a loadable patch
 
-Per lane: the eight steps, `mute`, and `env`, the envelope it fires —
+Per lane: the sixteen steps, `mute`, and `env`, the envelope it fires —
 lane l fires envelope l by default.
 
 **The position is the clock's, never integrated.** ``s(t) = (clock.beat(t)
@@ -89,10 +95,13 @@ from dataclasses import dataclass, field
 from . import writes
 
 LANES = 5
-STEPS = 8
+STEPS = 16                   # a lane's cells: twelve hold a bar of 12/8 in eighths
 SPANS = ["1/2 bar", "1 bar", "2 bars", "4 bars"]
 BARS = {"1/2 bar": 0.5, "1 bar": 1.0, "2 bars": 2.0, "4 bars": 4.0}
-BEATS_PER_BAR = 4            # 4/4, as tempo.py assumes
+# a step's note value at each span, as steps to a quarter: 16ths, 8ths, quarters, halves
+PER_QUARTER = {"1/2 bar": 4.0, "1 bar": 2.0, "2 bars": 1.0, "4 bars": 0.5}
+BEATS_PER_BAR = 4            # a clock that names no meter (a test's) is in 4/4
+BEAT_VALUE = 4               # …of quarters
 SWING_HI = 0.5
 GATE_LO, GATE_HI, GATE = 0.05, 1.0, 0.5   # a fired note's gate, in steps
 # the highest envelope id a lane may name: modbank.MAX_ID, copied (a leaf
@@ -101,7 +110,7 @@ GATE_LO, GATE_HI, GATE = 0.05, 1.0, 0.5   # a fired note's gate, in steps
 # the bank lacks fires nothing)
 ENV_HI = 64
 REST = 0.0                   # a trigger lane rests low: a pulse is its rising edge
-STALL = STEPS                # more steps than this in one call is a stall, not a slow frame
+STALL = 8                    # more steps than this in one call is a stall, not a slow frame
 REALIGN = STEPS              # a jump back further than this is a re-anchor, not a nudge
 GROUP = "seq"
 
@@ -128,7 +137,7 @@ class Lane(writes.Observed):
 
 
 class Sequencer(writes.Observed):
-    """Five lanes × eight steps over a span, stepped off the tempo clock."""
+    """Five lanes × up to sixteen steps over a span, stepped off the tempo clock."""
 
     LANES = LANES
     STEPS = STEPS
@@ -142,21 +151,34 @@ class Sequencer(writes.Observed):
     shift: float = 0.0              # beats: seq.trigger's offset from the clock
     pending: bool = False           # a seq.trigger held for the next step
     last_spb: float | None = None   # the span last stepped in
+    last_cycle: int | None = None   # its steps, which place the swing
+    t_last: float | None = None     # the time of the last call
     was_running: bool = False
     stopped: bool = False           # this call saw `run` go off
 
     def __init__(self):
         self.lanes = [Lane(env=i + 1) for i in range(LANES)]
         self.span = SPANS.index("1 bar")
-        self.length = STEPS
+        self.length = STEPS          # the whole span, whatever it holds
         self.swing = 0.0
         self.gate = GATE
         self.run = False
 
-    @property
-    def steps_per_beat(self) -> float:
-        """8 steps over the span: 4 (16ths) at 1/2 bar … 0.5 (halves) at 4 bars."""
-        return STEPS / (BARS[SPANS[self.span]] * BEATS_PER_BAR)
+    def steps_per_beat(self, clock=None) -> float:
+        """The span's step to `clock`'s beat: in 4/4, 4 (16ths) at 1/2 bar …
+        0.5 (halves) at 4 bars; in an /8 meter half that, a beat being an eighth."""
+        v = getattr(clock, "beat_value", BEAT_VALUE)
+        return PER_QUARTER[SPANS[self.span]] * 4.0 / v
+
+    def columns(self, clock=None) -> int:
+        """The steps the span holds in `clock`'s meter: 8 in 4/4, 6 at 1 bar of 3/4."""
+        n = getattr(clock, "beats_per_bar", BEATS_PER_BAR)
+        cells = round(BARS[SPANS[self.span]] * n * self.steps_per_beat(clock))
+        return int(_clamp(cells, 1, STEPS))
+
+    def pattern(self, clock=None) -> int:
+        """The steps that play: `length`, never past the span's last."""
+        return min(int(_clamp(self.length, 1, STEPS)), self.columns(clock))
 
     def gate_seconds(self, clock) -> float:
         """How long a step's fire holds a gate-mode envelope open: `gate`
@@ -164,7 +186,7 @@ class Sequencer(writes.Observed):
         ``gate · 60 / (bpm · steps_per_beat)``, so a tempo change or a new
         span changes the next note's gate."""
         g = float(_clamp(getattr(self, "gate", GATE), GATE_LO, GATE_HI))
-        return g * 60.0 / (clock.bpm * self.steps_per_beat)
+        return g * 60.0 / (clock.bpm * self.steps_per_beat(clock))
 
     @property
     def labels(self) -> list[str]:
@@ -172,21 +194,28 @@ class Sequencer(writes.Observed):
 
     # ---- the grid in step units ----
 
-    def boundary(self, k: int) -> float:
-        """Where step k starts, in steps: odd steps sit `swing` late."""
-        return k + (self.swing if k % 2 else 0.0)
+    @staticmethod
+    def offbeat(k: int, cycle: int = STEPS) -> bool:
+        """Whether step k swings: an odd step of its span's cycle of
+        `cycle` steps, so the cycle's first step is on time even when the
+        cycle is odd (seven steps of 7/8)."""
+        return (k % cycle) % 2 == 1
 
-    def reached(self, s: float) -> int:
+    def boundary(self, k: int, cycle: int = STEPS) -> float:
+        """Where step k starts, in steps: an offbeat sits `swing` late."""
+        return k + (self.swing if self.offbeat(k, cycle) else 0.0)
+
+    def reached(self, s: float, cycle: int = STEPS) -> int:
         """The last step whose boundary s has reached."""
         f = math.floor(s)
-        if f % 2 and s < f + self.swing:
+        if self.offbeat(f, cycle) and s < f + self.swing:
             return f - 1
         return f
 
     def time_of(self, k: int, clock) -> float:
         """t_k: the clock time step k's boundary falls on — tempo.py's
         ``beat(t) = (t − t0) · bpm / 60 + nudge`` inverted."""
-        beat = self.boundary(k) / self.steps_per_beat - self.shift
+        beat = self.boundary(k, self.columns(clock)) / self.steps_per_beat(clock) - self.shift
         return clock.t0 + (beat - clock.nudge) * 60.0 / clock.bpm
 
     # ---- the frame ----
@@ -200,8 +229,8 @@ class Sequencer(writes.Observed):
         """One frame at time t: fire every step crossed since the last call
         (see the module docstring), set `playhead` and `pulses`, and return
         `pulses`."""
-        spb = self.steps_per_beat
-        length = int(_clamp(self.length, 1, STEPS))
+        spb = self.steps_per_beat(clock)
+        length = self.pattern(clock)
         restart = False
         epoch = getattr(clock, "epoch", 0)
         if self.epoch_seen is not None and epoch != self.epoch_seen:
@@ -217,7 +246,8 @@ class Sequencer(writes.Observed):
             self.shift = -clock.beat(t)
             restart = True
         s = (clock.beat(t) + self.shift) * spb
-        k = self.reached(s)
+        cycle = self.columns(clock)
+        k = self.reached(s, cycle)
         if restart:
             # step 0's boundary is the trigger's time, and it fires this call
             # even when the float puts s a hair under 0 (the nudge folded in)
@@ -225,8 +255,13 @@ class Sequencer(writes.Observed):
         elif self.k_last is None or spb != self.last_spb:
             # first call, or a new span: start at the next boundary — one
             # exactly now counts, so a fresh clock at beat 0 fires step 0
-            self.k_last = k - 1 if s == self.boundary(k) else k
-        self.last_spb = spb
+            self.k_last = k - 1 if s == self.boundary(k, cycle) else k
+        # a new meter at the same rate moves only the swung boundaries: the
+        # steps keep their numbers, and one it moves before the last call
+        # has passed unheard
+        regrid = not restart and self.last_cycle is not None and cycle != self.last_cycle
+        t_prev = self.t_last if regrid else None
+        self.last_spb, self.last_cycle = spb, cycle
 
         self.stopped = self.was_running and not running
         self.was_running = running
@@ -245,6 +280,8 @@ class Sequencer(writes.Observed):
             if running:
                 for j in crossed:
                     at = self.time_of(j, clock)
+                    if t_prev is not None and at < t_prev:
+                        continue
                     i_step = j % length
                     for i, lane in enumerate(self.lanes):
                         v = lane.steps[i_step]
@@ -252,6 +289,7 @@ class Sequencer(writes.Observed):
                             fire(i, lane.env, at, v)
                             pulses[i] = max(pulses[i], v)
             self.k_last = k
+        self.t_last = t
         self.pulses = pulses
         self.playhead = (max(k, 0) % length) if running else None
         if self.stopped and release is not None:
@@ -278,7 +316,7 @@ def register(reg, seq: Sequencer, clock=None) -> None:
     """The grid and its globals as params in the ``seq`` group. The steps,
     mutes, envelope ids, span, length and swing persist — the pattern is
     the loadable patch's; `run` and the read-only playhead do not.
-    `clock` is unused; it is taken for the shape of lfo.register."""
+    `clock` says how many steps the span holds (``seq.columns``)."""
     if f"{GROUP}.run" in reg:
         return
     g = GROUP
@@ -307,14 +345,21 @@ def register(reg, seq: Sequencer, clock=None) -> None:
                        tip="The envelope this lane's steps fire.")
     reg.enum(f"{g}.span", "Seq span", *writes.cell(seq, "span", lambda v: int(_clamp(int(v), 0, len(SPANS) - 1))), SPANS,
              group=g,
-             tip="The time the eight steps cover: 1/2 bar is 16ths, 1 bar 8ths, 2 bars "
-                 "quarters, 4 bars halves.")
+             tip="A step's note value: 1/2 bar is 16ths, 1 bar 8ths, 2 bars quarters, 4 "
+                 "bars halves. The span holds as many as fit the meter: eight in 4/4, six "
+                 "at 1 bar of 3/4, seven at 1 bar of 7/8.")
     reg.continuous(f"{g}.length", "Seq length", *writes.cell(seq, "length", lambda v: int(_clamp(round(v), 1, STEPS))),
-                   lo=1, hi=STEPS, integer=True, fmt=lambda v: f"{int(v)} steps", group=g,
-                   tip="The pattern wraps after this many steps.")
+                   lo=1, hi=STEPS, integer=True,
+                   fmt=lambda v: f"{min(int(v), seq.columns(clock))} steps", group=g,
+                   tip="The pattern wraps after this many steps, and at the span's last "
+                       "at the latest.")
+    reg.continuous(f"{g}.columns", "Seq columns", lambda: seq.columns(clock), lambda v: None,
+                   lo=1, hi=STEPS, integer=True, fmt=lambda v: f"{int(v)} steps a span",
+                   group=g, persist=False, modulatable=False,
+                   tip="The steps the span holds in the clock's meter, read only.")
     reg.continuous(f"{g}.swing", "Seq swing", *writes.cell(seq, "swing", lambda v: float(_clamp(v, 0.0, SWING_HI))),
                    lo=0.0, hi=SWING_HI, fmt=lambda v: f"swing {v:.2f}", group=g,
-                   tip="How late every odd step lands, as a fraction of a step.")
+                   tip="How late every second step (2, 4, 6…) lands, as a fraction of a step.")
     reg.continuous(f"{g}.gate", "Seq gate", *writes.cell(seq, "gate", lambda v: float(_clamp(v, GATE_LO, GATE_HI))),
                    lo=GATE_LO, hi=GATE_HI, fmt=lambda v: f"gate {v:.2f}", group=g,
                    tip="How long a step holds a gate-mode envelope open, as a fraction "

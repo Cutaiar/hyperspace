@@ -5,7 +5,7 @@ from support.undo_stacks import go, here_is_meta
 
 from hyperspace import undo
 
-BRIGHT = "view.bright"
+BRIGHT = "shape.1.bright"
 META = "hands.smooth"
 
 

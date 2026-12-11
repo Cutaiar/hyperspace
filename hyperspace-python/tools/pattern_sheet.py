@@ -49,7 +49,7 @@ from hyperspace.bands import CEIL
 from hyperspace.patterns import INPUTS, MODES, N_INPUTS, SPEED, SPREAD, effect
 from hyperspace.render import Renderer
 from hyperspace.routing import PATTERN_DEPTH
-from hyperspace.view import ViewState
+from hyperspace.view import PATTERN, PatternState, ViewState
 
 OUT = ROOT / "docs" / "plans" / "assets" / "22-face-patterns"
 VALUES = (0.0, 1.0, 2.6)
@@ -62,7 +62,7 @@ def tile(r: Renderer, mode: int, k: int, v: float, t: float, n: int) -> np.ndarr
     """Mode `mode` with input `k` at `v` (the rest at 1.0), as an n² tile."""
     mods = [1.0] * N_INPUTS
     mods[k] = v
-    s = ViewState(pattern=mode, pattern_mod=mods)
+    s = ViewState(nodes={PATTERN: PatternState(mode=mode, mod=mods)})
     if k == SPEED:
         span, count = EXPOSURE
         acc = sum(r.pattern_tile(s, n, t + span * j / (count - 1), FID).astype(np.float32)
@@ -170,7 +170,7 @@ def gallery(r: Renderer, t: float, n: int) -> Image.Image:
         d.text((10, y + n // 2 + 2), MODES[mode].about[:44], fill=DIM, font=small)
         for c, (_, out, depth) in enumerate(PASSAGES):
             r.bands = tuple(o / CEIL for o in out)
-            s = ViewState(pattern=mode, pattern_mod=factory_inputs(out, depth))
+            s = ViewState(nodes={PATTERN: PatternState(mode=mode, mod=factory_inputs(out, depth))})
             img.paste(Image.fromarray(r.pattern_tile(s, n, t, FID)), (lw + c * (n + gap), y))
     r.bands = ()
     return img

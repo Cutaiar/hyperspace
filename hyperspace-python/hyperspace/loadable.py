@@ -1,8 +1,8 @@
 """The loadable patch: one file that holds everything a performance moment is.
-A save writes ``hyperspace.loadable/13`` (`SAVE_SCHEMA`), and a load reads
+A save writes ``hyperspace.loadable/26`` (`SAVE_SCHEMA`), and a load reads
 that schema only.
 
-  {"schema": "hyperspace.loadable/13", "name": "TRIP", "note": "…",
+  {"schema": "hyperspace.loadable/26", "name": "TRIP", "note": "…",
    "values": {id: base, …},            the patch part (params.PARTS)
    "routes": [row, …],                 the performer rows (routing.Binding)
    "desk":   [row, …],                 the APC40's patch layer (routing.Binding)
@@ -23,31 +23,34 @@ A ``media`` section holds the channels' bins:
 wired frame that says everything (every edge a wire, the hands entries and
 `laid` written, effects only where the section names them), today's node ids
 and canvas ids, every value the registry holds (the media family, the
-envelopes and the sequencer, the eye), the groups where there are any, the
-spin's pose, no retired id written back. Both Macs run the same build, so
+envelopes and the sequencer, the cameras), the groups where there are any, the
+spin, no retired id written back. Both Macs run the same build, so
 nothing is written for an older one. **A file of any other schema is refused
 whole**, in words that name the tool (`schema.old_words`): nothing lands and
 the file is untouched. tools/migrate_library.py lifts an old library's files
 to this schema, once (`tools/migration/`).
 
-**The look made whole**: the hands' look (``ghost.*`` but ``ghost.mirror``,
-the room's) and the clouds' (``cloud.*``) are patch params, saved and landed
+**The look made whole**: each hands node's look (``hands.<n>.*``; the
+mirror, ``hands.mirror``, is the tracker's room setting) and the clouds'
+(``cloud.<n>.*``) are patch params, saved and landed
 like any value; and the **bus cuts** (which of the meta controller's cables
 from All outputs into a window this loadable patch cuts: `graph.BusCuts`) are
 `LoadedPatch.bus`: read from ``bus`` by a load (none: every cable stands),
 written by a save when any is cut, in the dirty dot and in a load's undo step,
 and what the renderer reads (`bus_source` is the loadable patches,
-`graph.bus_cuts_of` reads `rig`).
+`graph.bus_cuts_of` reads `bus_cuts`).
 
-**The one orbit camera**: a loadable patch is a complete look, so the camera
-is all of it: `camera.*` (the shape's pose and scale in the world) and
-`eye.*` (the eye it is seen through), landed like any value, and the **spin's
-pose**: every save writes the six `rot.phase.*` (`params.POSE_IDS`) under
-``"pose"`` (`POSE_KEY`, beside ``values``, which stays the bases: a phase is
-no base), `view.body` folded in (`ViewState.pose`), and a load **sets** the
-turn there (`set_pose`), so the same loadable patch opens on the same turn. A
-file with no pose (one the migration rewrote: `headless.resave`) leaves the
-turn spinning.
+**The shapes' state**: a loadable patch is a complete look, so each shape's
+scale, place and turn (`shape.<n>.scale`, `shape.<n>.position.*`,
+`shape.<n>.orientation.*`) and the camera's it is seen through (`camera.<n>.*`)
+land like any value; what of a shape is no base is under ``"state"`` → its
+node id (`STATE_KEY`, ``"shape.2"``): the **spin's orientation**, every
+save's pair of quaternions (`SPIN_KEY`: a phase is no base, so ``values``
+stays the bases; `ShapeState.saved_spin`), which a load **sets**
+(`set_spin`), so the same loadable patch opens on the same turn; and, for
+each shape that is a fractal, the fractal's settings (`FRACTAL_KEY`) and
+where the view is inside it (`DIVE_KEY`). A file with no spin (one the
+migration rewrote: `headless.resave`) leaves the turn spinning.
 
 One file per loadable patch, ``<library>/loadable/<slug>.json``: one tier,
 every loadable patch the user's (nothing ships, nothing is "factory", nothing
@@ -70,8 +73,8 @@ replaces rows, never an offset. In order:
 2. land the values: **every** persisted param of every patch group
    gets the file's value or the value its object was built with
    (`Library._fresh_of`, never a group's ``default.json``), in registry order,
-   in one go. A shared meta param is never touched. The rotation phases (not
-   persisted) are set to the file's pose when it has one, else left spinning;
+   in one go. A shared meta param is never touched. The spin (not
+   persisted) is set to the file's when it has one, else left spinning;
 3. replace every performer row with ``routes`` (`Bindings.set_routes`;
    the referee is first-wins, the rest in ``table.dropped`` for the
    ROUTING page);
@@ -91,7 +94,7 @@ replaces rows, never an offset. In order:
    scene-setter of record: a param a base subscriber names ends at the
    subscriber's value even when ``values`` names it too;
 6. each patch group's strip is clean against the values just
-   landed, naming no module preset (the ``modules`` labels are retired);
+   landed, naming no module preset (a loadable patch names none);
 7. the notes from step 1 are kept in ``notes`` and summed up in
    ``Library.warning`` for the panel.
 
@@ -112,9 +115,11 @@ from __future__ import annotations
 import copy
 import json
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
+
+import numpy as np
 
 from . import (
     apc40,
@@ -129,24 +134,26 @@ from . import (
 )
 from .fx import declare as declare_fx
 from .geometry import SHAPES
-from .ghost import GhostState, show_look
-from .ghost import prefix as ghost_prefix
-from .ghost import register as declare_ghost
 from .graph import (
     EMPTY,
     FRAME_KEY,
-    MEDIA_CHANNELS,
+    PATTERN_KIND,
+    SHAPE_KIND,
     WIRED_FRAME,
     BusCuts,
     GraphError,
     GraphSpec,
+    PatternAt,
+    ShapeAt,
     Wiring,
     channel_name,
     read_graph,
+    split_instance,
+    wired_hands_name,
+    with_channels,
 )
 from .library import (
     LOADABLE,
-    RETIRED_MODULES,
     DocKind,
     LibraryError,
     read_positions,
@@ -160,45 +167,29 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     DEPTH_TAPER,
     DEPTH_UNIT,
     HANDMASK_GROUP,
+    HANDS_KIND,
     MATTE_GROUP,
+    NODE_PARAMS,
     PAN_IDS,
     PATCH_GROUPS,
     PLANES,
     POSE_IDS,
     RESIZE_GROUP,
     SEGMENT_GROUP,
+    SHAPE,
     SHARED_META_GROUPS,
     SWITCH_GROUP,
     UNITS,
     UNITS_KEY,
-    declare_backdrops,
-    declare_bodymasks,
-    declare_clouds,
-    declare_cuts,
-    declare_delays,
-    declare_handmasks,
-    declare_keys,
-    declare_mattes,
-    declare_resizes,
-    declare_scenes,
-    declare_segments,
-    declare_switches,
-    is_backdrop_id,
-    is_bodymask_id,
-    is_cloud_id,
-    is_cut_id,
-    is_delay_id,
-    is_eye_id,
-    is_handmask_id,
-    is_instance_id,
-    is_key_id,
-    is_matte_id,
+    declare_channels,
+    declare_nodes,
+    is_channel_id,
     is_meta_id,
-    is_resize_id,
-    is_segment_id,
-    is_switch_id,
+    is_node_param,
+    node_store,
     part_of,
     part_of_id,
+    store_kind,
 )
 from .routing import MOD_OPS, Binding, is_continuous, meta_row_refusal
 
@@ -213,29 +204,48 @@ BUS_KEY = schema.BUS_KEY
 # what the controllers point at, `nodemode.NodeMode`'s JSON; no
 # key: nothing does
 NODE_MODE_KEY = nodemode.KEY
-# the spin's pose, `{"rot.phase.XY": angle, …}` — the
-# six `POSE_IDS` in radians — beside `values` (a phase moves every frame: it
-# is no base, so `values` stays the bases' snapshot)
-POSE_KEY = "pose"
+# each shape's state beyond its bases, by its node id, `{"shape.1": {"spin": …,
+# "fractal": …, "dive": …}, "shape.2": {"spin": …}}`, each key optional
+STATE_KEY = "state"
+# the spin's orientation, `{"ql": [x, y, z, w], "qr": [x, y, z, w]}` — its
+# pair of unit quaternions (`ShapeState.saved_spin`) — and, a compound
+# shape's, each layer's own pair, `"layers": [{"spin": f, "flat": bool, "ql":
+# …, "qr": …}, …]` (`ShapeState.saved_layers`), in the shape's state (it moves
+# every frame: it is no base, so `values` stays the bases' snapshot)
+SPIN_KEY = "spin"
+SPIN_HALVES = ("ql", "qr")
+SPIN_LAYERS = "layers"
 # where a view is inside its fractal — the cells it has gone
 # into, its depth, and inside its own turn and room placement
-# (`fractal.Dive.to_json`). Optional: written only while the view is inside a
-# fractal, so every other loadable patch saves byte for byte as it did; no
-# schema of its own, as node mode's
+# (`fractal.Dive.to_json`), in the shape's state. Optional: written only
+# while the view is inside a fractal
 DIVE_KEY = "dive"
-# a fractal's own settings — the FRACTAL section's Detail,
-# Reach and Near (`view.frac_detail`, `view.frac_far`, `view.frac_near`), and
-# Dive (`view.frac_dive`), `{"detail", "far", "near",
-# "dive"}`. Optional: written only while the look's shape is a fractal, so
-# every other look saves byte for byte as before; a load with none — or a key
-# with no "dive" — sets the fractal's own (1, 0, 0, 0)
+# inside a fractal, the space's own turn (`ShapeState.dive_turn`), a 3×3 row by
+# row, in each shape's state while it is not the identity
+DIVE_TURN_KEY = "dive_turn"
+# a fractal's own settings — the shape panel's fractal rows, Detail,
+# Reach and Near (`<shape>.frac_detail`, `.frac_far`, `.frac_near`), and
+# Dive (`<shape>.frac_dive`), `{"detail", "far", "near", "dive"}`, in each
+# shape's state. Optional: written while that shape is a fractal or any is
+# not the fractal's own; a load with none — or a key with no "dive" — sets
+# the fractal's own (1, 0, 0, 0)
 FRACTAL_KEY = "fractal"
-FRACTAL_IDS = {"detail": "view.frac_detail", "far": "view.frac_far", "near": "view.frac_near",
-               "dive": "view.frac_dive"}
+FRACTAL_KEYS = ("detail", "far", "near", "dive")
 FRACTAL_OWN = {"detail": 1.0, "far": 0.0, "near": 0.0, "dive": 0.0}
-FRACTAL_PIDS = frozenset(FRACTAL_IDS.values())
-# what a load says of a pose it could not read (six numbers, by `POSE_IDS`)
-POSE_UNREAD = "pose: not six numbers, ignored — the turn is left spinning"
+
+
+def fractal_ids(sid: str) -> dict[str, str]:
+    """Shape node `sid`'s fractal settings by their keys in `FRACTAL_KEY`."""
+    return {k: f"{sid}.frac_{k}" for k in FRACTAL_KEYS}
+
+
+def is_fractal_id(pid: str) -> bool:
+    """Whether `pid` is a shape node's fractal setting, saved in its state
+    and not among the values."""
+    head, _, key = pid.rpartition(".")
+    return store_kind(head) == SHAPE_KIND and key in {f"frac_{k}" for k in FRACTAL_KEYS}
+# what a load says of a spin it could not read (two quaternions)
+SPIN_UNREAD = "spin: not two quaternions of four numbers, ignored — the turn is left spinning"
 # the registry groups (and lane schemes) a /2 file never names
 V3_GROUPS = ("env", "seq")
 # the loadable patch keys a bank writes only off its default (modbank)
@@ -258,48 +268,72 @@ DEFAULT_SAID = ("hypercube: the default patch — a tesseract turning in the sce
 UNKNOWN_IDS = "unknown id(s)"
 # a `/7` with no graph section, or an empty one — the strip says so
 NO_GRAPH_SAID = "no graph: nothing is wired — black until something is wired to an output"
-# … and one whose section is not a wired frame (no `"frame": "wired"`)
-UNWIRED_SAID = ("graph: a section is a wired frame (\"frame\": \"wired\"); this one is "
-                "not read — black")
 
 # the media section
 MEDIA_KEY = "media"
-BMP_PREFIX = "view.bmp_"          # DEBT: install-tuning-old-ids
 
 
-# the largest saved angle: π rounded *down* to the file's six places, so a
-# written angle is always strictly inside (−π, π) and reads back as itself
-POSE_EDGE = math.floor(math.pi * 1e6) / 1e6
+def spin_number(x: float) -> float:
+    """One number of a saved spin: rounded to nine places (no −0.0 in a file)."""
+    return round(float(x), 9) + 0.0
 
 
-def pose_angle(a: float) -> float:
-    """One angle of `ViewState.pose` as a pose saves it: rounded to six
-    places, and — an angle on the folded roads, inside [−π, π] — held to ±`POSE_EDGE`: π itself would round to 3.141593 > π,
-    fold to −π on the next save and write −3.141593, so save → load → save
-    would not be a fixed point. A scene's unfolded angle (its layers spin
-    at fractions of it, `ViewState.pose`) is only rounded: it is never
-    folded, so its rounding is its fixed point. Every value this returns
-    is its own rounding."""
-    a = float(a)
-    r = round(a, 6)
-    if -math.pi <= a <= math.pi:
-        r = min(max(r, -POSE_EDGE), POSE_EDGE)
-    return r + 0.0
+def shape_state(doc: Any, sid: str = SHAPE) -> dict:
+    """A file's state of shape node `sid` (`STATE_KEY` → `shape.2`): {} for none."""
+    state = doc.get(STATE_KEY) if isinstance(doc, dict) else None
+    got = state.get(sid) if isinstance(state, dict) else None
+    return got if isinstance(got, dict) else {}
 
 
-def read_pose(pose: Any) -> list[float] | None:
-    """A file's pose section: its six `rot.phase.*`
-    angles in `POSE_IDS` order, each a finite number — else None (no pose,
-    or not all of one: the load says so and leaves the turn spinning)."""
-    if not isinstance(pose, dict):
+def _numbered(spec: GraphSpec, cls, kind: str) -> list[str]:
+    """The nodes of frame kind `kind` section `spec` holds, by their entries
+    (`cls`) or a wire naming one, in number order."""
+    names = {x.name for x in spec.frame_nodes if isinstance(x, cls)}
+    names |= {n for w in spec.all_wires() for n in (w.src, w.node)
+              if store_kind(n) == kind}
+    return sorted(names, key=lambda n: split_instance(n)[1])
+
+
+def shape_states(doc: Any) -> dict[str, dict]:
+    """A file's state of every shape node it names, by node id."""
+    state = doc.get(STATE_KEY) if isinstance(doc, dict) else None
+    if not isinstance(state, dict):
+        return {}
+    return {sid: got for sid, got in state.items()
+            if store_kind(sid) == SHAPE_KIND and isinstance(got, dict)}
+
+
+def _pair(doc: Any) -> tuple[list[float], list[float]] | None:
+    if not isinstance(doc, dict):
         return None
-    out: list[float] = []
-    for pid in POSE_IDS:
-        v = pose.get(pid)
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+    out = []
+    for half in SPIN_HALVES:
+        q = doc.get(half)
+        if not isinstance(q, list) or len(q) != 4 or not all(
+                isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+                for v in q) or not any(q):
             return None
-        out.append(float(v))
-    return out
+        out.append([float(v) for v in q])
+    return out[0], out[1]
+
+
+def read_spin(spin: Any) -> tuple[list[float], list[float], list] | None:
+    """A file's spin: its two quaternions (`SPIN_HALVES`), each four finite
+    numbers not all 0, and its layers' (`SPIN_LAYERS`: (fraction, 3D, qL,
+    qR) each) — else None (no spin, or not all of one: the load says so and
+    leaves the turn spinning)."""
+    pair = _pair(spin)
+    if pair is None:
+        return None
+    layers = []
+    for one in spin.get(SPIN_LAYERS) or []:
+        got = _pair(one)
+        f = one.get("spin") if isinstance(one, dict) else None
+        if (got is None or isinstance(f, bool) or not isinstance(f, (int, float))
+                or not isinstance(one.get("flat"), bool)):
+            return None
+        layers.append((float(f), one["flat"], *got))
+    return pair[0], pair[1], layers
 
 
 def desk_json(rows) -> list[dict]:
@@ -330,6 +364,51 @@ GRAPH_KEY = "graph"
 FX_GROUP = "fx"          # the effects' param group (no module presets)
 
 
+class _Held:
+    """The state of a graph's shape and pattern nodes that no param holds —
+    a shape's spin (`phases`, `offsets`, `spins`), a pattern's media path's phase —
+    by node id, as a mark took it (`GraphSection.mark`). It moves every
+    frame, so it is no part of what a mark is: any two are equal, and a mark
+    with nothing else changed is no undo step. A restore gives it back only
+    to a node the restore made again (`GraphSection.put`)."""
+
+    def __init__(self, states: dict[str, dict]):
+        self.states = states
+
+    def __eq__(self, other: object) -> bool:
+        # (by name, not class: one from before a hot reload of this module
+        # is the same kind of thing)
+        return type(other).__name__ == "_Held"
+
+    __hash__ = None  # type: ignore[assignment]
+
+    @staticmethod
+    def take(store: dict) -> _Held:
+        out: dict[str, dict] = {}
+        for sid, st in store.items():
+            kind = store_kind(sid)
+            if kind == SHAPE_KIND and hasattr(st, "spins"):
+                out[sid] = {"phases": list(st.phases), "offsets": list(st.offsets),
+                            "spins": copy.deepcopy(st.spins)}
+            elif kind == PATTERN_KIND and hasattr(st, "media_phase"):
+                out[sid] = {"media_phase": st.media_phase}
+        return _Held(out)
+
+    @staticmethod
+    def give(held: object, store: dict, made: Iterable[str]) -> None:
+        """Each of `made` (nodes a restore declared afresh) its state again
+        from `held` — read by its `states`, so one taken before a hot reload
+        of this module gives as well."""
+        states = getattr(held, "states", None)
+        if not isinstance(states, dict):
+            return
+        for sid in made:
+            st, got = store.get(sid), states.get(sid)
+            if st is not None and isinstance(got, dict):
+                for k, v in got.items():
+                    setattr(st, k, copy.deepcopy(v))
+
+
 class GraphSection:
     """The loaded patch's ``graph`` section, landed.
 
@@ -345,25 +424,22 @@ class GraphSection:
 
     Landing a graph (`land`) is a scene-setter over three objects:
 
-    - **the registry**: an extra effect instance's params, `fx.acid.2.*`
-      (`FxState.set_instances` + `fx.declare`: its own on, mix, order,
-      clock — patch params, so the loadable patch's `values` carry them),
-      and an extra hands node's, `ghost.2.*` (`ghost.register`: the
-      loadable patch's, like `ghost.*`, its values in the loadable patch's `values`, on a
-      `GhostState` of its own that is kept while the app runs and follows the
-      room's one mirror, `ghost.mirror`); and
-      each switch's `switch[.n].select` (`params.declare_switches`: a
-      patch param, its pick in the loadable patch's `values`); each resize's `resize[.n].*` (`params.declare_resizes`, by its
-      entry, reached or not); each matte's `matte[.n].*`
-      (`params.declare_mattes`, likewise); each cut's
-      `cut[.n].*` (`params.declare_cuts`, likewise); each
-      segment's `segment[.n].*` (`params.declare_segments`, likewise);
+    - **the registry**: each effect node's params, `acid.1.*`, `acid.2.*`
+      (`FxState.hold` + `fx.declare`: its own on, mix, speed, blend and
+      knobs — patch params, so the loadable patch's `values` carry them),
+      and each node of an id-rule kind's `<node id>.<key>` (a switch's
+      `switch.1.select`, a resize's `resize.1.*` …: `params.declare_nodes`,
+      by its entry, reached or not; patch params, their values in the
+      loadable patch's `values`), a hands node's `hands.<n>.*` among them
+      (its `GhostState` in the node store, following the room's mirror,
+      `hands.mirror`), and each keyed node's black is clear,
+      `<node id>.key.*`;
     - **the renderer** (when attached, `attach`): `Renderer.wiring` (what
       the frame is built from: `graph.EMPTY` with nothing landed) and
-      `Renderer.ghost_states` (the extra hands nodes' states, each drawn
-      by its own `Ghost`);
-    - **the effects**: exactly the instances the section
-      names exist (`FxState.hold`) — instance 1 of a file too.
+      `Renderer.ghost_states` (every hands node's state, from the node
+      store, each drawn by its own `Ghost`);
+    - **the effects**: exactly the nodes the section names exist
+      (`FxState.hold`).
 
     Owned by `LoadedPatch` (`LoadedPatch.graph`); the app and the tools attach the
     renderer."""
@@ -379,8 +455,7 @@ class GraphSection:
         # this the wired frame the load made of it, which a save writes.
         # None: `doc` is the section (a GRAPH edit's)
         self.free: dict | None = None
-        self.states: dict[str, GhostState] = {}  # extra hands nodes' states, by node name
-        self.declared: set[str] = set()         # the extra hands nodes whose params exist
+
         # told after every landing — `LoadedPatch`
         # points it at `settle_groups`, so a group's member list loses a
         # deleted node in the same operation, never on the next draw or save
@@ -419,9 +494,6 @@ class GraphSection:
             spec = read_graph(section, effects=files)
         except GraphError as e:
             return None, copy.deepcopy(section), [f"graph: {e}; not read — black"]
-        if not spec.wired:
-            # (an old file's words: only the migration reads them)
-            return None, copy.deepcopy(section), [UNWIRED_SAID]
         return spec, spec.to_json(), [f"graph: {n}; dropped" for n in spec.notes]
 
     def files(self) -> set[str] | None:
@@ -443,17 +515,18 @@ class GraphSection:
         is both. Every load's and every GRAPH edit's graph is a
         wired frame, and that is what a save writes.
 
-        An extra hands node's look is the loadable patch's values;
-        its mirror is the room's one, `ghost.mirror`. Dropping a node
-        takes only this deck's params."""
-        wiring = spec.wiring() if spec is not None else EMPTY
-        reg = self.reg
-        want = {ghost_prefix(h.n): h.n for h in wiring.extra}
-        for name in sorted(self.declared - set(want)):
-            reg.remove_prefix(name + ".")
-        for name, n in want.items():
-            declare_ghost(reg, self.states.setdefault(name, show_look()), n)
-        self.declared = set(want)
+        A hands node's look is the loadable patch's values; its mirror
+        is the room's one, `hands.mirror`. Dropping a node takes only this
+        deck's params.
+
+        Every media channel the graph has gets an entry of its own
+        (`graph.with_channels`): one a wire or a key alone declared stays
+        when a later edit takes that wire or key away, so only a Delete
+        removes a channel and its bin."""
+        if spec is not None:
+            entered = with_channels(spec, spec.channel_letters())
+            if entered is not spec:
+                spec, doc, free = entered, entered.to_json(), None
         self._settle(spec)
         self.spec, self.doc = spec, copy.deepcopy(doc)
         self.free = copy.deepcopy(free)
@@ -464,13 +537,19 @@ class GraphSection:
     def names(self, spec: GraphSpec | None) -> dict[str, Any]:
         """The node instances `spec` declares (None: none), by kind — what a landing
         settles: ``fx`` (the effect instances that exist, `FxState.held`'s word),
-        ``switch``, ``resize``, ``delay``, ``matte``, ``cut``,
-        ``segment``, ``key`` (the nodes keyed), ``handmask`` and ``bodymask``."""
+        ``hands``, ``switch``, ``resize``, ``delay``, ``matte``, ``cut``,
+        ``segment``, ``key`` (the nodes keyed), ``handmask``, ``bodymask``,
+        ``cloud``, ``composite``, ``shape`` and ``pattern`` (entered or
+        wired), ``camera``, ``instances`` and ``channel`` (the media channels'
+        letters)."""
         if spec is None:
-            return {"fx": frozenset(), "switch": [], "resize": [], "delay": [],
+            return {"fx": frozenset(), "hands": [], "switch": [], "resize": [], "delay": [],
                     "matte": [], "cut": [], "segment": [], "key": [], "cloud": [],
-                    "handmask": [], "bodymask": [], "backdrop": [], "scene": []}
+                    "handmask": [], "bodymask": [], "composite": [], "shape": [], "pattern": [],
+                    "camera": [], "instances": [], "channel": []}
         return {"fx": frozenset(spec.effect_names()),
+                # the hands nodes, by their entries
+                "hands": [wired_hands_name(h.n) for h in spec.hands],
                 "switch": [sw.name for sw in spec.switches],
                 "resize": [z.name for z in spec.resizes],
                 "delay": [d.name for d in spec.delays],
@@ -482,12 +561,20 @@ class GraphSection:
                 "segment": [x.name for x in spec.segments],
                 # the point clouds, by their entries
                 "cloud": [c.name for c in spec.clouds],
-                # the backdrops past the first, by their entries
-                "backdrop": [b.name for b in spec.backdrops],
-                # the scenes past the first, by their entries
-                "scene": [x.name for x in spec.scenes],
+                # the composites, by their entries
+                "composite": [c.name for c in spec.composites()],
+                # the shapes and the faces patterns, by their entries or a
+                # wire naming one
+                "shape": _numbered(spec, ShapeAt, SHAPE_KIND),
+                "pattern": _numbered(spec, PatternAt, PATTERN_KIND),
+                # the cameras, by their entries
+                "camera": [x.name for x in spec.cameras],
+                # the instancing nodes, by their entries
+                "instances": [x.name for x in spec.instancers],
                 # the nodes the graph keys (black is clear)
-                "key": list(getattr(spec, "keys", ()))}
+                "key": list(getattr(spec, "keys", ())),
+                # the media channels, by letter: entered, wired or keyed
+                "channel": list(spec.channel_letters())}
 
     def _settle(self, spec: GraphSpec | None) -> None:
         """Declare `spec`'s instances and drop the others'."""
@@ -497,31 +584,14 @@ class GraphSection:
             changed = self.fx.hold(names["fx"])
             if changed:
                 declare_fx(reg, self.fx, changed)
-        # each switch's `select`, as the effect instances' params
-        declare_switches(reg, names["switch"])
-        # each resize's values, by its entry — reached or not, so
-        # an unwired resize keeps its knobs as an unwired switch its pick
-        declare_resizes(reg, names["resize"])
-        # each delay's rate, by its entry, as a resize's
-        declare_delays(reg, names["delay"])
-        # each matte's values, by its entry, as a resize's
-        declare_mattes(reg, names["matte"])
-        # each cut's values, by its entry, as a matte's
-        declare_cuts(reg, names["cut"])
-        # each hand mask's values, by its entry, as a cut's
-        declare_handmasks(reg, names["handmask"])
-        # each body mask's values, likewise
-        declare_bodymasks(reg, names["bodymask"])
-        # each segment's values, by its entry, as a cut's
-        declare_segments(reg, names["segment"])
-        # each keyed node's black is clear, by the section's `keys`
-        declare_keys(reg, names["key"])
-        # each point cloud's look, pose and copies, by its entry, as a matte's
-        declare_clouds(reg, names.get("cloud", []))
-        # each backdrop past the first's alpha, by its entry, as a matte's
-        declare_backdrops(reg, names.get("backdrop", []))
-        # each scene past the first's eye, by its entry, as a matte's
-        declare_scenes(reg, names.get("scene", []))
+        # each node of an id-rule kind its params, by its entry — reached
+        # or not, so an unwired node keeps its knobs —, each keyed node
+        # its black is clear, by the section's `keys`, and the nodes every
+        # deck has whatever the section names (`NodeParams.always`: the shape)
+        for kind, kept in NODE_PARAMS.items():
+            declare_nodes(reg, kind, [*kept.always, *names.get(kind, [])])
+        # each media channel's params, and the deck's channels held
+        declare_channels(reg, names.get("channel", []))
 
     def free_doc(self) -> dict | None:
         """The section in the free graph's words (the
@@ -536,14 +606,19 @@ class GraphSection:
         which effect instances exist (`FxState.held`)."""
         held = getattr(self.fx, "held", None)
         return (self.spec, copy.deepcopy(self.doc), copy.deepcopy(getattr(self, "free", None)),
-                held)
+                held, _Held.take(node_store(self.reg)))
 
     def put(self, mark: tuple) -> None:
         """Land what `mark` held again (an undo of a load), first. (A mark
         may hold no free section: `free` is then None.)"""
         spec, doc, free = (*mark, None)[:3]
         if (spec, doc, free) != (self.spec, self.doc, getattr(self, "free", None)):
+            had = set(node_store(self.reg))
             self.land(spec, doc, free)
+            # a node this made again (an undone delete) gets back its own
+            # state no param holds: a shape's spin, a pattern's media phase
+            if len(mark) > 4:
+                _Held.give(mark[4], node_store(self.reg), set(node_store(self.reg)) - had)
         # the instances that existed (every file, before a graph
         # had landed), as they were
         fx = self.fx
@@ -558,7 +633,9 @@ class GraphSection:
         if r is None:
             return
         r.wiring = self.wiring
-        r.ghost_states = {name: self.states[name] for name in sorted(self.declared)}
+        store = node_store(self.reg)
+        r.ghost_states = {sid: st for sid, st in store.items()
+                          if store_kind(sid) == HANDS_KIND}
 
 
 # the loadable patch's modifier nodes (`modifiers.Modifier`), a list of
@@ -587,18 +664,15 @@ GROUP_REFUSED = "group {name}: {why}"
 GROUP_EMPTY = "group {name}: nothing of it is in the patch — left out"
 GROUP_TWICE = "group {name}: {node} is in group {other} already — left out"
 GROUP_BAD = "groups: an entry that is not a group, ignored"
-# the patch groups with no module presets: a macro's meaning is its
+# the patch groups a load leaves unlabelled: a macro's meaning is its
 # subscribers and a modifier's params are its entry, both the loadable patch's
 # (a switch's pick means nothing without the loadable patch's graph; nor a
-# resize's values, a matte's, a cut's or a segment's) — and the effects',
-# whose module loadable patches are retired outright: a save writes no fx label
+# resize's values, a matte's, a cut's or a segment's). The effects' group has
+# no module presets either (`library.NO_PRESETS`), and is labelled clean like
+# any other patch group
 NO_MODULE = ("macro", modifiers.GROUP, SWITCH_GROUP, DELAY_GROUP, RESIZE_GROUP, MATTE_GROUP, CUT_GROUP,
              HANDMASK_GROUP, BODYMASK_GROUP,
-             SEGMENT_GROUP, FX_GROUP)
-# the groups whose module presets are retired
-# (`library.RETIRED_MODULES`): a file that still names one keeps the label
-# on load, quietly — it never loaded anything — and the next save
-# drops it (`NO_MODULE`)
+             SEGMENT_GROUP)
 
 
 group_number = schema.group_number    # `group.3` → 3 (the one rule, GRAPH's too)
@@ -606,12 +680,15 @@ group_number = schema.group_number    # `group.3` → 3 (the one rule, GRAPH's t
 
 def group_entry(g: dict) -> dict:
     """A group's entry in the file's key order: id, name, patch (when it
-    has one), nodes, open — and `kept_by_host` (the rows a spawn's
-    conflict sheet gave the loadable patch) when present."""
+    has one), nodes, the roles of its device members (`devices`, the
+    environment's, when it has any), open — and `kept_by_host` (the rows a
+    spawn's conflict sheet gave the loadable patch) when present."""
     out = {"id": g["id"], "name": g["name"]}
     if g.get("patch"):
         out["patch"] = g["patch"]
     out["nodes"] = list(g["nodes"])
+    if g.get("devices"):
+        out["devices"] = list(g["devices"])
     out["open"] = bool(g.get("open"))
     if g.get("kept_by_host"):
         out["kept_by_host"] = copy.deepcopy(list(g["kept_by_host"]))
@@ -627,7 +704,8 @@ def read_groups(raw, held, refusal: Callable[[list[str]], tuple[set, list[str]]]
     not hold (`refusal(ids)` → (the ids kept, the words for the rest):
     `patches.groupable`'s rule) is left out in its words; a node already in an
     earlier group is left out of the later; a group left with no member is
-    dropped, said; an entry that is not a group is ignored, said. Pure."""
+    dropped, said — but a group of devices alone (an interface's) stands; an
+    entry that is not a group is ignored, said. Pure."""
     groups: list[dict] = []
     notes: list[str] = []
     seen: dict[str, str] = {}
@@ -656,7 +734,9 @@ def read_groups(raw, held, refusal: Callable[[list[str]], tuple[set, list[str]]]
             ok, words = refusal(kept)
             notes += [GROUP_REFUSED.format(name=name, why=w) for w in words]
             kept = [cid for cid in kept if cid in ok]
-        if not kept:
+        devices = [d for d in dict.fromkeys(g.get("devices") or ())
+                   if isinstance(d, str) and d] if isinstance(g.get("devices"), list) else []
+        if not kept and not devices:
             notes.append(GROUP_EMPTY.format(name=name))
             continue
         for cid in kept:
@@ -664,7 +744,8 @@ def read_groups(raw, held, refusal: Callable[[list[str]], tuple[set, list[str]]]
         patch = g.get("patch") if isinstance(g.get("patch"), str) else None
         kept_by = g.get("kept_by_host") if isinstance(g.get("kept_by_host"), list) else None
         groups.append(group_entry({"id": g["id"], "name": name, "patch": patch, "nodes": kept,
-                                   "open": g.get("open") is True, "kept_by_host": kept_by}))
+                                   "devices": devices, "open": g.get("open") is True,
+                                   "kept_by_host": kept_by}))
     if bad:
         notes.append(GROUP_BAD)
     return groups, notes
@@ -743,14 +824,20 @@ def _grip_unless_used(values: dict[str, Any], state) -> dict[str, Any]:
     """`values` less every `grip.*` while each is its default — a look
     that never used the grip says nothing of it, so every look from before
     saves byte for byte as it did, and loads with the grip off (a missing id is
-    its default). The defaults are a fresh state of the grip's own class
-    (`grip.GripState`), read duck-typed: this module imports no grip."""
+    its default. A look that uses it says nothing of its target while that is
+    the default (`grip.target`, `shape.1`), so a look saved before the grip had
+    a target saves byte for byte as it did. The defaults are a fresh state of
+    the grip's own class (`grip.GripState`), read duck-typed: this module
+    imports no grip."""
     if state is None:
         return values
     fresh = type(state)()
     grip = {k: v for k, v in values.items() if k.startswith(GRIP_PREFIX)}
     if all(getattr(fresh, k[len(GRIP_PREFIX):], object()) == v for k, v in grip.items()):
         return {k: v for k, v in values.items() if not k.startswith(GRIP_PREFIX)}
+    target = f"{GRIP_PREFIX}target"
+    if target in values and getattr(fresh, "target", object()) == values[target]:
+        return {k: v for k, v in values.items() if k != target}
     return values
 
 
@@ -891,11 +978,12 @@ class LoadedPatch:
         nothing of the loadable patch loaded before survives), no routes, the desk
         written out as the default patch layer (a file with no `desk` key
         gets that layer and `"desk": []` an empty one — the blank loadable patch
-        says which), and a section of the scene chain
-        alone — `shape → scene → output.all.image`, plain faces
+        says which), and a section of the scene chain and no media channel —
+        `shape → scene → output.all.image` and `camera.1 → scene.camera`, plain faces
         (`graphview.SCENE_CHAIN`) — so, with the meta controller's bus cables, a shape
-        on every window. Its three nodes are laid left to right in the
-        loadable patch's layout map from `at` (layout units: the GRAPH page's
+        on every window. Its nodes are laid out in the
+        loadable patch's layout map from `at`
+        (`graphview.new_layout`; layout units: the GRAPH page's
         `ui_graph.in_view`), not left to the automatic layout. The
         meta controller's params stay. One undo step, named `untitled`, dirty and
         `unsaved` until it is saved."""
@@ -939,25 +1027,31 @@ class LoadedPatch:
         """Land the fresh look — the library's fresh values for every patch
         group, no routes, the default patch layer, the scene chain — as the
         unsaved loadable patch `name`, and say `said`. `at` lays the chain's
-        three nodes out from there; None carries no layout at all, leaving
+        nodes out from there; None carries no layout at all, leaving
         every node to the canvas's own."""
         lib, reg = self.lib, self.reg
         values = {k: v for k, v in lib._fresh_all().items()
                   if k in reg and reg[k].group in PATCH_GROUPS
                   and reg[k].group != modifiers.GROUP and reg[k].persist
-                  and not is_instance_id(k) and not is_switch_id(k)
-                  and not is_resize_id(k) and not is_delay_id(k)
-                  and not is_matte_id(k) and not is_cut_id(k) and not is_handmask_id(k)
-                  and not is_bodymask_id(k)
-                  and not is_segment_id(k) and not is_key_id(k) and not is_cloud_id(k)
-                  and not is_backdrop_id(k) and not is_eye_id(k)}
+                  and not is_node_param(k)}
         doc = {"schema": SAVE_SCHEMA, "name": name, "values": values,
                "routes": [], "macros": {},
                "desk": desk_json(fresh_desk(self.router.table.profile)),
-               GRAPH_KEY: read_graph({FRAME_KEY: WIRED_FRAME, "wires": [
-                   {"from": a, "to": b} for a, b in graphview.SCENE_CHAIN]}).to_json()}
+               GRAPH_KEY: read_graph({
+                   FRAME_KEY: WIRED_FRAME, "nodes": [dict(e) for e in graphview.SCENE_NODES],
+                   "wires": [{"from": a, "to": b} for a, b in graphview.SCENE_CHAIN]}).to_json()}
+        # each bank's voices a new patch starts with, and only their knobs
+        voices = {f"{bank.SCHEME}.{n}." for bank in self.banks().values() for n in bank.fresh()}
+        for bank in self.banks().values():
+            if bank.fresh() != list(bank.DEFAULT):
+                doc[bank.KEY] = bank.fresh()
+        banked = {bank.SCHEME for bank in self.banks().values()}
+        values = {k: v for k, v in values.items()
+                  if k.partition(".")[0] not in banked or not _bank_prefix(k)
+                  or _bank_prefix(k) in voices}
+        doc["values"] = values
         if at is not None:
-            doc[LAYOUT_KEY] = graphview.chain_layout(graphview.NEW_CHAIN, at)
+            doc[LAYOUT_KEY] = graphview.new_layout(at)
         lib.land_unsaved(GROUP, name, doc)
         self.unsaved = True               # (after the load hook cleared it)
         lib.say(said)
@@ -985,7 +1079,7 @@ class LoadedPatch:
         notes += graph_notes
         # 1. what the file names that a loadable patch may not carry — all parsed
         #    before anything lands, so a bad row leaves the state alone. An
-        #    id of a node instance (`fx.acid.2.mix`, `ghost.2.on`) is looked
+        #    id of a node instance (`acid.2.mix`, `hands.2.on`) is looked
         #    at once this file's graph has landed — against the params that
         #    graph holds, never the ones the last loadable patch's graph left
         values: dict[str, Any] = {}
@@ -999,32 +1093,20 @@ class LoadedPatch:
             members[scheme], bank_notes = bank.parse(doc.get(bank.KEY))
             notes += bank_notes
         bank_ids = {f"{s}.{n}." for s, ids in members.items() for n in ids}
-        bmp_alpha: dict[str, Any] = {}    # an old view.bmp_alpha, by the id it stands for
         for pid, v in dict(doc.get("values") or {}).items():
             p = reg.get(pid)
+            if pid in schema.RETIRED_IDS:
+                continue
             if p is None and _bank_prefix(pid) in bank_ids:
                 later[pid] = v
-            elif pid.startswith(BMP_PREFIX):
-                # the one bitmap file is gone; the faces
-                # read a media channel (view.media). Its values are dropped
-                # and the file it named is said — but for the alpha, whose
-                # alias (params.BMP_ALPHA) lands it on view.media_alpha
-                if p is not None and p.alias:
-                    bmp_alpha[reg.real(p).id] = v
-                elif pid == "view.bmp_file" and v:
-                    notes.append(f"bitmap file {v} is no longer read: put it on a media channel")
             elif pid.startswith(modifiers.PREFIX):
                 # a modifier's param is set by its entry (`modifiers`), never here
                 notes.append(f"{pid} is a modifier's: set in its entry, ignored")
-            elif (is_instance_id(pid) or is_switch_id(pid) or is_resize_id(pid) or is_delay_id(pid)
-                  or is_matte_id(pid) or is_cut_id(pid) or is_handmask_id(pid)
-                  or is_bodymask_id(pid)
-                  or is_segment_id(pid) or is_key_id(pid) or is_cloud_id(pid) or is_backdrop_id(pid)
-                  or is_eye_id(pid)
+            elif (is_node_param(pid) or is_channel_id(pid)
                   or schema.effect_of(pid) is not None):
                 # (a switch's `select` too — its graph declares it;
                 # and a resize's, matte's and cut's values; and every
-                # effect's — instance 1 exists only where its graph names it)
+                # effect node's — it exists only where its graph names it)
                 later[pid] = v
             elif p is None:
                 unknown.append(pid)
@@ -1034,30 +1116,40 @@ class LoadedPatch:
                 notes.append(f"{pid} is not part of a patch, ignored")
             else:
                 values[pid] = v
-        for pid, v in bmp_alpha.items():      # the file's own new id wins
-            values.setdefault(pid, v)
         if unknown:
             shown = ", ".join(unknown[:4]) + ("…" if len(unknown) > 4 else "")
             notes.append(f"{len(unknown)} unknown id(s): {shown}")
-        # the pose is all six angles or none — a part
-        # of one, or a value that is no finite number, is said and the turn
-        # left spinning, as a file with no pose leaves it
-        turn = read_pose(doc.get(POSE_KEY))
-        if doc.get(POSE_KEY) is not None and turn is None:
-            notes.append(POSE_UNREAD)
+        # each shape's spin is both quaternions or none — a part of one, or
+        # a value that is no finite number, is said and the turn left
+        # spinning, as a file with no spin leaves it
+        turns: dict[str, tuple[list[float], list[float], list]] = {}
+        for sid, own in shape_states(doc).items():
+            turn = read_spin(own.get(SPIN_KEY))
+            if own.get(SPIN_KEY) is not None and turn is None:
+                notes.append(f"{sid}: {SPIN_UNREAD}" if sid != SHAPE else SPIN_UNREAD)
+            elif turn is not None:
+                turns[sid] = turn
         # the media section's bins, read now, landed with the
         # values; no section is every bin empty
         bins, media_notes = media_channels.read_bins(doc.get(MEDIA_KEY))
         notes += media_notes
+        # a channel whose bin holds anything is the patch's, wired or not
+        filled = [c for c, b in bins.items() if any(sid is not None for sid in b)]
+        if spec is not None:
+            entered = with_channels(spec, filled)
+            if entered is not spec:
+                spec, section = entered, entered.to_json()
         routes: list[Binding] = []
         for row in doc.get("routes") or []:
             b = Binding.from_json(row)
+            if b.target in schema.RETIRED_IDS:
+                continue
             if not is_continuous(b.scheme) or b.op not in MOD_OPS:
                 notes.append(f"dropped {b.source} → {b.target} ({b.op}): not a performer row")
                 continue
             # a route on a param no performer may drive — one saved before
-            # it stopped being modulatable (ghost.mirror / .guide /
-            # .tethers) — is dropped with a note; the file is
+            # it stopped being modulatable (a hands node's guide /
+            # tethers) — is dropped with a note; the file is
             # not rewritten. An id this build lacks is kept (dormant). A row
             # on a meta param goes on to the referee, which drops it in its
             # own words, so a later save writes the file without it
@@ -1069,7 +1161,8 @@ class LoadedPatch:
         # no `desk` key: a fresh loadable patch's, the default patch layer; an
         # explicit [] is an empty one (every loadable patch control dark)
         if "desk" in doc:
-            desk = [Binding.from_json(row) for row in doc.get("desk") or []]
+            desk = [b for b in (Binding.from_json(row) for row in doc.get("desk") or [])
+                    if b.target not in schema.RETIRED_IDS]
         else:
             desk = fresh_desk(table.profile)
         # the modifiers, read before the routes land — each
@@ -1103,11 +1196,17 @@ class LoadedPatch:
                 continue
             kept_routes.append(b)
         routes = kept_routes
-        # a bad subscriber raises before anything lands; a route's scale is
-        # settled as the table's are: on a
-        # macro a depth subscriber, on a patch param dropped, noted
+        # a bad subscriber raises before anything lands, and so does a route
+        # scaled by anything but a shared meta param: the tool settles that
+        for b in routes:
+            if (why := routing.scale_refusal(b)) is not None:
+                where = path.name if path is not None else "the patch"
+                raise LibraryError(f"{where}: {why} — run {schema.MIGRATE_TOOL}. "
+                                   "The file is untouched")
         held = routing.macros_of(doc.get("macros"))
-        notes += routing.migrate_scales(routes, held)
+        for m in held.values():
+            m.subs = [s for s in m.subs
+                      if (s.base if s.depth is None else s.depth[1]) not in schema.RETIRED_IDS]
         macros = {mid: m.to_json() for mid, m in held.items()}
         # the file parsed, nothing landed yet: one undo step for the whole
         # load, by whichever road it came (undo.py) — with
@@ -1117,6 +1216,8 @@ class LoadedPatch:
         # 1½. the graph lands first: its instances' params
         #     exist before their values do; the ids read for it are sorted now
         held_graph, held_values = gs.mark(), reg.snapshot(part="patch")
+        # (the bins, which a landing that drops a channel takes with it)
+        held_bins = self.media.to_json() if self.media is not None else None
         # (membership and every bank voice's values, before anything moves)
         held_mods = table.modifiers_doc(reg)
         held_banks = {s: b.doc() for s, b in self.banks().items()}
@@ -1143,8 +1244,11 @@ class LoadedPatch:
             late: list[str] = []
             for pid, v in later.items():
                 p = reg.get(pid)
+                if p is None and is_channel_id(pid):
+                    # a channel the patch does not have: its values are
+                    # nothing anyone could see
+                    continue
                 if p is None and part_of_id(pid) == "shared_meta":
-                    # (`ghost.<n>.mirror`, no param now, in an old file)
                     notes.append(f"{pid} is the meta controller's, ignored")
                 elif p is None:
                     late.append(pid)
@@ -1160,8 +1264,7 @@ class LoadedPatch:
                              + ("…" if len(late) > 4 else ""))
             # 2. every patch param: the file's value, else the value its
             #    object was built with (`_fresh_of`, never a
-            #    group's `default.json`; a shared meta key of a performance
-            #    group, `ghost.mirror`, is never touched)
+            #    group's `default.json`)
             by_group: dict[str, dict[str, Any]] = {g: {} for g in PATCH_GROUPS}
             for pid, v in values.items():
                 by_group[reg[pid].group][pid] = v
@@ -1179,11 +1282,13 @@ class LoadedPatch:
             except (ValueError, TypeError) as e:
                 self._restore(before)
                 raise ValueError(f"a value would not land ({e}); nothing loaded") from e
-            # 2. and the turn: set to the file's pose
-            view = getattr(reg, "view", None)
-            if turn is not None and callable(getattr(view, "set_pose", None)):
-                view.set_pose(turn)
-                reg.forget_commits(POSE_IDS)    # (a load's pose holds no commit)
+            # 2. and each shape's turn: set to the file's spin
+            shapes = self._shapes()
+            for sid, turn in turns.items():
+                if sid in shapes:
+                    shapes[sid].set_spin(*turn)
+                    # (a load's spin holds no commit)
+                    reg.forget_commits(tuple(f"{sid}.phase.{p}" for p in PLANES))
         except BaseException:
             if table.modifiers_doc(reg) != held_mods:     # the modifiers as they were
                 table.set_modifiers(held_mods, reg)
@@ -1193,6 +1298,8 @@ class LoadedPatch:
                     bank.set(ids)
             if gs.mark() != held_graph:          # the graph as it was
                 gs.put(held_graph)
+            if held_bins is not None and self.media is not None:   # …and its bins
+                self.media.from_json(held_bins)
             # then every value as it was — the graph instances', and a bank
             # voice's that the load removed and the line above re-added
             # fresh (`held_values` was taken before `bank.set`): a refused
@@ -1201,19 +1308,34 @@ class LoadedPatch:
             self.groups, self.group_high = held_groups, held_high
             self.node_mode = held_mode
             raise
-        # 2¼. where the view is inside its fractal: the
+        # 2¼. where the view is inside each shape's fractal: the
         #     file's, for the shape it landed on; none, the top — a dive means
         #     something only under the camera it was made with
-        dive_note = self._land_dive(doc.get(DIVE_KEY))
-        if dive_note:
-            notes.append(dive_note)
-        notes += self._land_fractal(doc.get(FRACTAL_KEY))
+        for sid in self._shapes():
+            dive_note = self._land_dive(shape_state(doc, sid).get(DIVE_KEY), sid)
+            dive_note = self._land_dive_turn(shape_state(doc, sid).get(DIVE_TURN_KEY),
+                                             sid) or dive_note
+            if dive_note:
+                notes.append(f"{sid}: {dive_note}" if sid != SHAPE else dive_note)
+            more = self._land_fractal(shape_state(doc, sid).get(FRACTAL_KEY), sid)
+            notes += [f"{sid}: {n}" for n in more] if sid != SHAPE else more
         # 2½. the bins: each channel opens what its slot names at
         #     the next frame's poll
         media = self.media
         if media is not None:
             media.set_bins(bins)
-        # 3. every performer row replaced; the referee keeps the first
+        # 3. every performer row replaced; the referee keeps the first. A
+        #    row on a node's setting no performer may drive (a hands node's
+        #    guide), whose param the graph declared only now, is dropped as
+        #    one on any other setting is
+        kept = []
+        for b in routes:
+            tp = reg.get(b.target)
+            if tp is not None and not tp.modulatable and is_node_param(b.target):
+                notes.append(f"dropped {b.source} → {b.target}: not modulatable")
+                continue
+            kept.append(b)
+        routes = kept
         table.set_routes(routes)
         notes += [f"dropped {b.source} → {b.target}: {why}" for b, why in table.dropped]
         # 4. the desk's patch layer replaced; the layer drops to it
@@ -1230,7 +1352,7 @@ class LoadedPatch:
         # 6. each patch group's strip clean against what landed, naming
         #    no module preset (the labels are retired)
         for group in PATCH_GROUPS:
-            if group in NO_MODULE and group not in RETIRED_MODULES:
+            if group in NO_MODULE:
                 continue
             lib.label(group, None)
         # 6¼. the bus cuts: the file's, else every cable standing
@@ -1322,11 +1444,7 @@ class LoadedPatch:
         held = schema.section_effects(doc[GRAPH_KEY])
         values = {k: v for k, v in values.items()
                   if schema.effect_of(k) in (None, *held)}
-        # the spin's pose, after the bases — every save
-        # (the migration's resave takes it back out of a file that had none:
-        # `headless.resave`)
-        pose = self._pose()
-        doc.update(values=values, **({POSE_KEY: pose} if pose else {}),
+        doc.update(values=values,
                    # (not a row a hot reload left standing on a meta param)
                    routes=[b.to_json() for b in table.routes()
                            if meta_row_refusal(b) is None],
@@ -1346,13 +1464,7 @@ class LoadedPatch:
         groups = self.live_groups()
         if groups:
             doc[GROUPS_KEY] = groups
-        # a view inside its fractal writes where it is
-        dive = self._dive_part()
-        if dive is not None:
-            doc[DIVE_KEY] = dive
-        frac = self._fractal_part()
-        if frac is not None:
-            doc[FRACTAL_KEY] = frac
+
         # a loadable patch that points at nothing writes nothing
         if self.node_mode:
             doc[NODE_MODE_KEY] = self.node_mode.to_json()
@@ -1360,30 +1472,57 @@ class LoadedPatch:
         media = self.media
         if media is not None:
             doc[MEDIA_KEY] = media.to_json()
+        # each shape's state, last: its spin — every save (the migration's
+        # resave takes it back out of a file that had none:
+        # `headless.resave`) — and, a fractal, its settings and where a view
+        # inside it is
+        state: dict[str, Any] = {}
+        for sid, shape in self._shapes().items():
+            own: dict[str, Any] = {SPIN_KEY: self._spin(shape)}
+            frac = self._fractal_part(sid)
+            if frac is not None:
+                own[FRACTAL_KEY] = frac
+            dive = self._dive_part(sid)
+            if dive is not None:
+                own[DIVE_KEY] = dive
+            D = fractal.dive_turn(shape)
+            if not np.array_equal(D, np.eye(3)):
+                own[DIVE_TURN_KEY] = [float(x) for x in D.ravel()]
+            state[sid] = own
+        if state:
+            doc[STATE_KEY] = state
         return doc
 
-    def _fractal_part(self) -> dict | None:
-        """The FRACTAL section's settings as a loadable patch keeps them, None
-        while the look's shape (the param's base) is not a fractal."""
+    def _fractal_part(self, sid: str) -> dict | None:
+        """Shape `sid`'s fractal settings as a loadable patch keeps them: while
+        its shape (the param's base) is a fractal, or while any is not the
+        fractal's own (they apply once it is one); else None."""
         reg = self.reg
-        p = reg.get("view.shape")
-        if p is None or fractal.spec_of(int(p.base)) is None:
+        p = reg.get(f"{sid}.form")
+        ids = fractal_ids(sid)
+        if p is None or not all(pid in reg for pid in ids.values()):
             return None
-        if not all(pid in reg for pid in FRACTAL_IDS.values()):
+        got = {k: round(float(reg[pid].base), 6) for k, pid in ids.items()}
+        if fractal.spec_of(int(p.base)) is None and got == FRACTAL_OWN:
             return None
-        return {k: round(float(reg[pid].base), 6) for k, pid in FRACTAL_IDS.items()}
+        return got
 
-    def _land_fractal(self, doc) -> list[str]:
-        """The file's fractal settings onto this deck's params, the fractal's
+    def _fractal_parts(self) -> dict:
+        """Every shape's `_fractal_part`, by its id: what the dirty dot reads."""
+        return {sid: self._fractal_part(sid) for sid in self._shapes()}
+
+    def _land_fractal(self, doc, sid: str) -> list[str]:
+        """The file's fractal settings onto shape `sid`'s params, the fractal's
         own where it names none — a look without the key draws as it always
         did. A value that is not a number is refused and one outside its range
         held to it, each said."""
         reg = self.reg
-        if not all(pid in reg for pid in FRACTAL_IDS.values()):
+        ids = fractal_ids(sid)
+        if not all(pid in reg for pid in ids.values()):
             return []
         doc = doc if isinstance(doc, dict) else {}
         notes = []
-        for k, pid in FRACTAL_IDS.items():
+        for k, pid in ids.items():
             v = doc.get(k, FRACTAL_OWN[k])
             if (isinstance(v, bool) or not isinstance(v, (int, float))
                     or not math.isfinite(v)):
@@ -1396,38 +1535,75 @@ class LoadedPatch:
             p.set(held)
         return notes
 
-    def _view_dive(self) -> tuple[Any, Any] | None:
-        """This deck's view and its dive (`fractal.Dive`, read by its fields: a
-        hot reload leaves the live one an older class); None with no view."""
-        view = getattr(self.reg, "view", None)
-        dive = getattr(view, "dive", None)
-        ok = isinstance(getattr(dive, "path", None), list) and hasattr(dive, "inside")
-        return (view, dive) if ok else None
+    def _shapes(self) -> dict[str, Any]:
+        """Every shape node's state in this deck's store, by node id in
+        number order (read by its methods: a hot reload of `view`
+        re-classes it)."""
+        store = node_store(self.reg)
+        got = {sid: st for sid, st in store.items()
+               if store_kind(sid) == SHAPE_KIND and callable(getattr(st, "saved_spin", None))}
+        return dict(sorted(got.items(), key=lambda kv: int(kv[0].rpartition(".")[2])))
 
-    def _dive_part(self) -> dict | None:
-        """This deck's view's dive as a loadable patch keeps it, None while the
-        view is not inside a fractal."""
-        vd = self._view_dive()
+    def _view_dive(self, sid: str) -> tuple[Any, Any] | None:
+        """Shape `sid`'s state and its dive (`fractal.Dive`, read by its
+        fields: a hot reload leaves the live one an older class); None with no
+        such shape."""
+        shape = self._shapes().get(sid)
+        dive = getattr(shape, "dive", None)
+        ok = isinstance(getattr(dive, "path", None), list) and hasattr(dive, "inside")
+        return (shape, dive) if ok else None
+
+    def _dive_part(self, sid: str) -> dict | None:
+        """Shape `sid`'s dive as a loadable patch keeps it, None while the
+        view is not inside its fractal."""
+        vd = self._view_dive(sid)
         # (inside, or gone into a cell: a deck off air re-roots without the
         # on-air crossing, so its dive has a path and no `inside` of its own)
         if vd is None or not (vd[1].inside or vd[1].path):
             return None
-        if fractal.spec_of(vd[0].shape) is None:
+        if fractal.spec_of(vd[0].form) is None:
             return None
-        return vd[1].to_json(SHAPES[int(vd[0].shape)].name)
+        return vd[1].to_json(SHAPES[int(vd[0].form)].name, float(vd[0].pose.position[3]))
 
-    def _land_dive(self, doc) -> str:
-        """The file's dive onto this deck's view (`fractal.Dive.from_json`): the
-        top when it names none; what was refused, said."""
-        vd = self._view_dive()
+    def _land_dive(self, doc, sid: str) -> str:
+        """The file's dive onto shape `sid`'s (`fractal.Dive.from_json`): the
+        top when it names none; what was refused, said. The place along the
+        fourth axis it carries goes onto the shape's pose while it lands
+        inside, else that place is 0."""
+        vd = self._view_dive(sid)
         if vd is None:
             return ""
-        view, dive = vd
+        said = self._dive_into(doc, sid, *vd)
+        fractal.set_w(vd[0], fractal.w_of(doc) if vd[1].inside else 0.0)
+        return said
+
+    def _land_dive_turn(self, doc, sid: str) -> str:
+        """The file's space turn onto shape `sid` (`ShapeState.dive_turn`)
+        while its dive landed inside, else the identity; one that is no turn
+        is refused, said."""
+        vd = self._view_dive(sid)
+        if vd is None or not hasattr(vd[0], "dive_turn"):
+            return ""
+        shape, dive = vd
+        shape.dive_turn = np.eye(3)
+        if doc is None or not dive.inside:
+            return ""
+        D = (np.asarray(doc, dtype=np.float64).reshape(3, 3)
+             if isinstance(doc, list) and len(doc) == 9
+             and all(isinstance(x, (int, float)) and not isinstance(x, bool)
+                     and math.isfinite(x) for x in doc) else None)
+        if (D is None or not np.allclose(D @ D.T, np.eye(3), atol=1e-6)
+                or np.linalg.det(D) <= 0.0):
+            return "the saved dive's turn is no turn; the space unturned"
+        shape.dive_turn = D
+        return ""
+
+    def _dive_into(self, doc, sid: str, shape, dive) -> str:
         # the shape drawn now, or the one this load landed (the param's base:
         # a route may hold the live shape elsewhere) — a dive is saved for the
         # shape drawn, and lands on whichever of the two it names
-        live = int(view.shape)
-        p = self.reg.get("view.shape")
+        live = int(shape.form)
+        p = self.reg.get(f"{sid}.form")
         landed = int(p.base) if p is not None else live
         named = doc.get("shape") if isinstance(doc, dict) else None
         if named is not None and fractal.spec_of(live) is not None and SHAPES[live].name == named:
@@ -1454,14 +1630,19 @@ class LoadedPatch:
         banks = getattr(self.router, "_banks", None)
         return banks() if callable(banks) else {}
 
-    def _pose(self) -> dict[str, float]:
-        """The spin's pose, the `pose` section: the view's six
-        angles, its body folded in (`ViewState.pose`), by `POSE_IDS` — none
-        on a registry with no view (a test's)."""
-        view = getattr(self.reg, "view", None)
-        if not callable(getattr(view, "pose", None)):
-            return {}
-        return {pid: pose_angle(a) for pid, a in zip(POSE_IDS, view.pose(), strict=True)}
+    @staticmethod
+    def _spin(shape) -> dict[str, Any]:
+        """A shape's spin, its state's `spin`: the pair of quaternions it is
+        drawn at (`ShapeState.saved_spin`) and a compound shape's layers'
+        (`saved_layers`)."""
+        out: dict[str, Any] = {half: [spin_number(x) for x in q]
+                               for half, q in zip(SPIN_HALVES, shape.saved_spin(), strict=True)}
+        layers = [{"spin": float(f), "flat": bool(flat), "ql": [spin_number(x) for x in ql],
+                   "qr": [spin_number(x) for x in qr]}
+                  for f, flat, ql, qr in shape.saved_layers()]
+        if layers:
+            out[SPIN_LAYERS] = layers
+        return out
 
     def _values(self) -> dict[str, Any]:
         """The loadable patch's `values`: every performance base but the modifiers'
@@ -1469,7 +1650,7 @@ class LoadedPatch:
         older build with no unknown id)."""
         # (a fractal's settings are the `fractal` key's, `_fractal_part`)
         values = {k: v for k, v in self.reg.snapshot(part="patch").items()
-                  if not k.startswith(modifiers.PREFIX) and k not in FRACTAL_PIDS}
+                  if not k.startswith(modifiers.PREFIX) and not is_fractal_id(k)}
         return _grip_unless_used(values, getattr(self.reg, "grip", None))
 
     def _modifiers_part(self, name: str | None = None) -> dict:
@@ -1519,11 +1700,12 @@ class LoadedPatch:
     def _pointable(self, held: set[str] | None = None) -> set[str]:
         """The canvas ids node mode may point at: what a group may name
         (`held`, `_held_canvas`), and the nodes with params every loadable patch has
-        and no group holds: the camera, the sequencer, the eight channels. A node
-        with no params here is `nodemode.enter_refusal`'s."""
+        and no group holds: the sequencer, the patch's media channels. A
+        node with no params here is `nodemode.enter_refusal`'s."""
+        media = self.media
+        letters = media.channels if media is not None else ()
         return (self._held_canvas() if held is None else held) | {
-            f"render:{graphview.CAMERA}", graphview.SEQ,
-            *(f"render:{channel_name(c)}" for c in MEDIA_CHANNELS)}
+            graphview.SEQ, *(f"render:{channel_name(c)}" for c in letters)}
 
     @property
     def node_mode(self) -> nodemode.NodeMode:
@@ -1586,7 +1768,7 @@ class LoadedPatch:
             left = [cid for cid in nodes if cid in held]
             if len(left) == len(nodes):
                 continue
-            if left:
+            if left or g.get("devices"):           # (a group of devices alone stands)
                 g["nodes"] = left
             else:
                 groups.remove(g)
@@ -1603,7 +1785,7 @@ class LoadedPatch:
         out = []
         for g in groups:
             nodes = [cid for cid in g.get("nodes", ()) if cid in held]
-            if nodes:
+            if nodes or g.get("devices"):           # (a group of devices alone stands)
                 out.append(group_entry({**g, "nodes": nodes}))
         return out
 
@@ -1640,8 +1822,8 @@ class LoadedPatch:
                 json.dumps(self.bus.to_json(), sort_keys=True),
                 # a controller pointed at another node (an edit)
                 self.node_mode,
-                # the FRACTAL section's settings, while the shape is one
-                json.dumps(self._fractal_part(), sort_keys=True))
+                # each shape's fractal settings, while it is one
+                json.dumps(self._fractal_parts(), sort_keys=True))
 
     # ---- internals ----
 

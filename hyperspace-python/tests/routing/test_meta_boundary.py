@@ -26,7 +26,7 @@ PER_DECK = ["preset.next", "preset.select", "preset.save.0", "preset.save.7", "p
             "preset.home", "preset.load.0", "preset.prev", "preset.list.next",
             "preset.list.prev", "deck.chase", "totem.on", "totem.reset", "poi.on",
             "poi.length", "poi.reset"]
-SHARED = ["master.gain", "edit.undo", "edit.redo", "app.restart", "seq.page", "seq.select"]
+SHARED = ["band.analyzer.gain", "edit.undo", "edit.redo", "app.restart", "seq.page", "seq.select"]
 LIBRARY_VERBS = ["preset.select", "preset.next", "preset.prev", "preset.home", "preset.load.0",
                  "preset.list.next", "preset.list.prev"]
 SAVE_VERBS = ["preset.save.0", "preset.save.7", "preset.save_new"]
@@ -65,12 +65,12 @@ def test_no_patch_row_reaches_a_meta_param_by_any_door(pid, words):
     assert t.set_desk([Binding("note:0:60", pid, "toggle")]) and not t.desk()
     assert meta_refusal(pid) is not None and base_refusal(pid) is not None
     # a row already in the table is not moved or woken onto it
-    b = t.add(Binding("hand:left.y", "view.bright", "push", 0.3))
+    b = t.add(Binding("hand:left.y", "shape.1.bright", "push", 0.3))
     for call in (lambda: t.move_route(b, target=pid),
                  lambda: t.replace_owner(b, target=pid)):
         with pytest.raises(ValueError, match=re.escape(words) if pid in SHARED else None):
             call()
-    assert b.target == "view.bright" and t.bindings == [b]        # nothing moved
+    assert b.target == "shape.1.bright" and t.bindings == [b]        # nothing moved
     t.move_route(b, source="hand:left.x")                         # any other move is free
     assert b.source == "hand:left.x"
     # the meta controller's own rows on a library or save verb pass: invariant,
@@ -124,32 +124,32 @@ def test_macro_subscribers_on_a_meta_param_are_dropped_with_a_note(tmp_path):
     macros = {"macro.1": {"label": "Mixed", "subs": [
         {"base": "tempo.bpm", "from": 1.0, "to": 1.0},               # session: dropped
         {"base": "band.sel.trim", "from": 1.0, "to": 1.0},           # an alias: dropped
-        {"base": "view.bright", "from": 0.0, "to": 0.6},             # performance: kept
-        depth_sub("hand:1", "master.gain", 0.0, 1.0)]}}              # a depth: dropped
-    routes = [{"source": "hand:1", "target": "master.gain", "op": "push", "value": 0.3}]
+        {"base": "shape.1.bright", "from": 0.0, "to": 0.6},             # performance: kept
+        depth_sub("hand:1", "band.analyzer.gain", 0.0, 1.0)]}}              # a depth: dropped
+    routes = [{"source": "hand:1", "target": "band.analyzer.gain", "op": "push", "value": 0.3}]
     put(tmp_path, "MIXED", routes=routes, macros=macros, values={"macro.1": 0.5})
     r.loaded_patch.load("MIXED")
     assert reg["tempo.bpm"].value == pytest.approx(bpm)              # never written
     assert real.value == pytest.approx(trim)
-    assert reg["view.bright"].norm == pytest.approx(0.3, abs=1e-6)
+    assert reg["shape.1.bright"].norm == pytest.approx(0.3, abs=1e-6)
     assert table.macros_doc()["macro.1"] == {"label": "Mixed", "subs": [
-        {"base": "view.bright", "from": 0.0, "to": 0.6}]}
-    assert not table.routes_to("master.gain")
+        {"base": "shape.1.bright", "from": 0.0, "to": 0.6}]}
+    assert not table.routes_to("band.analyzer.gain")
     notes = r.loaded_patch.notes
-    assert any("macro.1's depth subscriber on hand:1 → master.gain" in n for n in notes)
+    assert any("macro.1's depth subscriber on hand:1 → band.analyzer.gain" in n for n in notes)
     assert any("macro.1's base subscriber tempo.bpm" in n and "never a patch's" in n for n in notes)
     assert any("macro.1's base subscriber band.sel.trim" in n for n in notes)
     # set_macros on its own: the same rule, by group prefix with no registry
-    got = Bindings().set_macros({"macro.2": {"subs": [{"base": "master.gain"},
-                                                       {"base": "fx.mix"}]}})
-    assert len(got) == 1 and "master.gain" in got[0]
+    got = Bindings().set_macros({"macro.2": {"subs": [{"base": "band.analyzer.gain"},
+                                                       {"base": "shape.1.lines_alpha"}]}})
+    assert len(got) == 1 and "band.analyzer.gain" in got[0]
     t = Bindings()
     notes = t.set_macros({"macro.1": {"subs": [
-        {"base": "master.gain"},
-        {"depth": {"source": "hand:1", "target": "master.gain"}},
-        {"depth": {"source": "hand:1", "target": "view.bright"}}]}})
+        {"base": "band.analyzer.gain"},
+        {"depth": {"source": "hand:1", "target": "band.analyzer.gain"}},
+        {"depth": {"source": "hand:1", "target": "shape.1.bright"}}]}})
     assert len(notes) == 2 and any("depth subscriber" in n for n in notes)
-    assert t.macros["macro.1"].subs == [Sub(depth=("hand:1", "view.bright"))]
+    assert t.macros["macro.1"].subs == [Sub(depth=("hand:1", "shape.1.bright"))]
     assert isinstance(t.macros["macro.1"], Macro)
 
 

@@ -1,9 +1,10 @@
-"""The instance field: where each copy of the shape sits on screen.
+"""The instance field: where each copy of a geometry sits on screen.
 
-The renderer projects the shape once and the GPU draws it once per copy
-(render.py, instanced draws). What it needs per copy is four numbers —
-the copy's centre on screen, its scale and its alpha — and that is all
-this module makes. Pure numpy and no GL, so the layouts, the fit and the
+An instancing node (`graph.Instances`, its `view.InstancesState`) copies
+the geometry wired into it. The renderer projects the geometry once and the
+GPU draws it once per copy (render.py, instanced draws). What it needs per
+copy is four numbers — the copy's centre on screen, its scale and its
+alpha — and that is all this module makes. Pure numpy and no GL, so the layouts, the fit and the
 cull are tested without a context.
 
 Units. A *cell* is the room one copy is given: ``CELL · min(w, h)`` px
@@ -16,14 +17,14 @@ never cut by its edge.
 Layouts. Three are flat, in the screen's plane — GRID, HEX (a honeycomb
 spiral from the centre), RING. Six are 3D lattices with the nearest
 neighbours one cell apart — CUBIC, BCC, FCC, HCP, HEX PRISM (stacked
-honeycombs), DIAMOND — turned by the view's camera (yaw and pitch, the
+honeycombs), DIAMOND — turned by the geometry's turn (yaw and pitch, the
 turn every copy's own projection takes) and seen through the field's own
 perspective (`perspective`): copies nearer the viewer are drawn larger
 and brighter, and the field is drawn far to near so the painter's order
 holds between copies as it does inside one.
 
-Fit (`view.inst_fit`). Off, the field is laid out about the centre and the
-camera's zoom and pan look over it: copies past the edge are cut.
+Fit (`instances.<n>.fit`). Off, the field is laid out about the centre and
+the geometry's scale and position look over it: copies past the edge are cut.
 On, the field is fitted to the screen: a flat grid or
 honeycomb takes the rows and columns that give a copy the most room at
 the screen's aspect (whole rows; a part row is centred) and stretches to
@@ -45,17 +46,15 @@ from functools import lru_cache
 
 import numpy as np
 
-from .geometry import _camera
-
 CELL = 0.72            # a cell, as a fraction of the viewport's shorter side, at zoom 1
 SHAPE_EXTENT = 0.94    # the widest any shape's projection gets, in cells (any pose)
 PAD_PX = 5.0           # what a copy draws past its vertices at scale 1: a point's radius, half a line
 EDGE_PX = 1.5          # and at any scale: a line or point is never drawn under a pixel
-MAX_INSTANCES = 4096   # the instance count's top (params.T_INSTANCES)
+MAX_INSTANCES = 4096   # the copies' count's top (tapers.T_INSTANCES)
 
 (LAYOUT_GRID, LAYOUT_HEX, LAYOUT_RING,
  LAYOUT_CUBIC, LAYOUT_BCC, LAYOUT_FCC, LAYOUT_HCP, LAYOUT_HEXPRISM, LAYOUT_DIAMOND) = range(9)
-# params.INST_LAYOUT's names, in this order
+# the layouts' names, in this order (`instances.<n>.layout`)
 NAMES = ["grid", "hex", "ring", "cubic", "bcc", "fcc", "hcp", "hex prism", "diamond"]
 LAYOUTS_3D = frozenset(range(LAYOUT_CUBIC, LAYOUT_DIAMOND + 1))
 SNAPS = frozenset((LAYOUT_GRID, LAYOUT_HEX))   # fitted layouts whose zoom snaps to cells
@@ -64,14 +63,6 @@ _HEX_STEPS = ((1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1))   # axial (q, 
 _R3 = math.sqrt(3.0)
 
 
-
-def takes_offset(s) -> bool:
-    """Whether the scene pass composes the world's offset into the
-    shape's model matrix: one copy, or a flat field with Fit off
-    (`render.draw_scene` branches on this); Fit and the 3D lattices carry the camera in
-    each copy's row and take none."""
-    return not getattr(s, "inst_fit", False) and (
-        int(s.instances) <= 1 or not is_3d(int(getattr(s, "inst_layout", 0))))
 
 def is_3d(layout: int) -> bool:
     return int(layout) in LAYOUTS_3D
@@ -101,7 +92,7 @@ def _hex_spiral(n: int) -> np.ndarray:
 
 def inst_positions(n: int, layout: int) -> tuple[np.ndarray, np.ndarray]:
     """(gx, gy) for `n` copies, float32, in cells, y down: where each copy
-    sits about the centre before the camera. Pure: no GL, no state.
+    sits about the centre before the geometry's placement. Pure: no GL, no state.
 
     GRID (and any layout it does not know) — rows of ``ceil(sqrt(n))``,
     centred. HEX — a honeycomb spiral from the centre: whole hexagons at
@@ -345,7 +336,7 @@ def _motion(g: np.ndarray, mode: int, amp: float, ph: float) -> np.ndarray:
     flat = g.shape[1] == 2
     gx, gy = g[:, 0], g[:, 1]
     gz = np.zeros_like(gx) if flat else g[:, 2]
-    if mode == 1:      # ORBIT — circles in a traveling wave
+    if mode == 1:      # CIRCLE — circles in a traveling wave
         th = ph + (gx + gy + gz) * 0.9
         d = [np.cos(th), np.sin(th), np.zeros_like(th)]
     elif mode == 2:    # WAVE — bob by column, sway by row
@@ -370,41 +361,42 @@ def perspective(z: np.ndarray, radius: float, persp: float) -> np.ndarray:
     return eye / np.maximum(eye - z, 0.25 * eye)     # never past 4×, whatever moves
 
 
-def field(s, w: float, h: float, *, radius_px: float | None = None,
-          pad_px: float = PAD_PX) -> np.ndarray:
-    """Where the copies of view `s` go in a (w, h) viewport at its motion's
-    phase `s.inst_phase` (`inst_rate` integrated by the host):
+def field(c, w: float, h: float, place, *, extent: float = SHAPE_EXTENT,
+          radius_px: float | None = None, pad_px: float = PAD_PX) -> np.ndarray:
+    """Where copies `c` (an instancing node's `view.InstancesState`:
+    `count`, `layout`, `fit`, `spacing`, `perspective`, `motion`,
+    `amplitude`, its motion's `phase`) go in a (w, h) viewport, about `place`
+    — the geometry they are copies of: its `zoom`, `pan` (px, y down) and
+    its `turn()` (a 3D lattice's turn, 3×3):
     (m, 4) float32 rows of (cx, cy, k, alpha) — each drawn copy's centre
-    on screen (logical px), its scale against the shape at zoom 1, and its
-    alpha. Ordered far to near; copies wholly off screen are dropped when
-    `radius_px` (the shape's projected radius at zoom 1) is given. Fit
-    gives each copy room for its widest pose and `pad_px` round it — the
-    widest being `s.inst_extent` cells at zoom 1 when the view says it (a
-    point cloud's own size), else any shape's (`SHAPE_EXTENT`). No
-    copies is (0, 4).
+    on screen (logical px), its scale against the geometry at zoom 1, and
+    its alpha. Ordered far to near; copies wholly off screen are dropped
+    when `radius_px` (the geometry's projected radius at zoom 1) is given.
+    Fit gives each copy room for its widest pose and `pad_px` round it —
+    the widest being `extent` cells at zoom 1 (a point cloud's own size;
+    by default any shape's, `SHAPE_EXTENT`). No copies is (0, 4).
 
-    One copy with fit off is the camera alone: centre + pan, scale zoom."""
-    n = max(0, int(s.instances))
+    One copy with fit off is the placement alone: centre + pan, scale zoom."""
+    n = max(0, int(c.count))
     if n == 0:
         return np.zeros((0, 4), dtype=np.float32)
-    layout = int(getattr(s, "inst_layout", 0))
-    fit = bool(getattr(s, "inst_fit", False))
-    spacing = max(float(getattr(s, "inst_spacing", 1.0)), 0.05)
-    persp = float(getattr(s, "inst_persp", 0.5))
-    zoom = max(float(s.zoom), 1e-3)
-    pan = (float(s.pan[0]), float(s.pan[1]))
+    layout = int(c.layout)
+    fit = bool(c.fit)
+    spacing = max(float(c.spacing), 0.05)
+    persp = float(c.perspective)
+    zoom = max(float(place.zoom), 1e-3)
+    pan = (float(place.pan[0]), float(place.pan[1]))
     cell0 = CELL * min(w, h)                    # a cell at zoom 1, px
     # the widest a copy draws at scale 1, in cells — never under one, so a
     # fitted copy keeps the gap it has a cell from its neighbour
-    extent = float(getattr(s, "inst_extent", SHAPE_EXTENT))
-    size = max(1.0, (extent * cell0 + 2.0 * max(pad_px, 0.0)) / cell0)
-    ph = float(s.inst_phase)
-    mode, amp = int(s.inst_motion), float(s.inst_amp)
+    size = max(1.0, (float(extent) * cell0 + 2.0 * max(pad_px, 0.0)) / cell0)
+    ph = float(c.phase)
+    mode, amp = int(c.motion), float(c.amplitude)
     if n == 1 and not fit:
         return np.array([[w / 2 + pan[0], h / 2 + pan[1], zoom, 1.0]], dtype=np.float32)
     if is_3d(layout):
         out = _field_3d(n, layout, fit, spacing, persp, zoom, pan, w, h, cell0, size,
-                        s.yaw, s.pitch, mode, amp, ph)
+                        _turn_of(place), mode, amp, ph)
     elif fit and layout in SNAPS:
         out = _field_snapped(n, layout, spacing, zoom, pan, w, h, cell0, size, mode, amp, ph)
     elif fit:
@@ -493,17 +485,24 @@ def _field_framed_flat(n, layout, spacing, zoom, pan, w, h, cell0, size, mode, a
     return out
 
 
+def _turn_of(place) -> np.ndarray:
+    """The geometry's orientation, 3×3 (`view.Placed.turn`); none, unturned."""
+    turn = getattr(place, "turn", None)
+    return np.asarray(turn() if callable(turn) else np.eye(3), dtype=np.float64)
+
+
 def _field_3d(n, layout, fit, spacing, persp, zoom, pan, w, h, cell0, size,
-              yaw, pitch, mode, amp, ph) -> np.ndarray:
-    """A lattice: turned by the camera, through the field's perspective,
-    far to near; dimmer with distance. Fit off: about the centre at the
-    camera's zoom and pan. On: a brick of the screen's shape, framed."""
+              turn, mode, amp, ph) -> np.ndarray:
+    """A lattice: turned by the geometry's turn, through the field's
+    perspective, far to near; dimmer with distance. Fit off: about the
+    centre at the geometry's scale and position. On: a brick of the
+    screen's shape, framed."""
     box = (w / h, 1.0, 1.0) if fit else None
     g = lattice(n, layout, box)
     # the eye is placed from the still field, so the motion never moves it
     radius = float(np.sqrt((g * g).sum(axis=1)).max()) * spacing + 0.5
     g = g * spacing + _motion(g, mode, amp, ph)
-    x1, y1, z1 = _camera(g[:, 0], g[:, 1], g[:, 2], yaw, pitch)
+    x1, y1, z1 = (g @ np.asarray(turn, dtype=np.float64).T).T
     kp = perspective(z1, radius, persp)
     q = np.stack([x1 * kp, -y1 * kp], axis=1)
     out = np.empty((n, 4))

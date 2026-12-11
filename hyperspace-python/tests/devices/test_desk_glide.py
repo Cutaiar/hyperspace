@@ -12,6 +12,7 @@ from devices._4 import row, sent_cc
 from hyperspace import apc40, routing
 from hyperspace.params import Kind
 from hyperspace.routing import Binding
+from hyperspace.view import shape_of
 
 SHIFT = apc40.N_SHIFT
 
@@ -20,7 +21,7 @@ def test_a_glide_arrives_desk_slew_after_the_last_message_where_set_norm_would(r
     # one message, eight frames: the base moves on every poll, by the same
     # amount each time, between detents on the way, and on the poll GLIDE after
     # the message it is exactly what `set_norm(u)` gives: the detent
-    mix = rig.reg["view.pattern_mix"]
+    mix = rig.reg["pattern.1.mix"]
     mix.set_norm(0.0)
     at = slew_rig(rig)
     at(TICK, cc(K_MIX, 90))                        # the message: lands at TICK + GLIDE
@@ -34,7 +35,7 @@ def test_a_glide_arrives_desk_slew_after_the_last_message_where_set_norm_would(r
     steps = [b - a for a, b in zip([0.0, *seen], seen, strict=False)]
     assert all(s == pytest.approx(steps[0], abs=1e-12) and s > 0 for s in steps)
     assert sum(abs(u * 100 - round(u * 100)) > 0.01 for u in seen) >= 6   # between detents
-    assert "view.pattern_mix" in rig.midi._slews
+    assert "pattern.1.mix" in rig.midi._slews
     at(9 * TICK)                                    # GLIDE after the message: the landing
     landed = mix.value
     assert rig.midi._slews == {} and mix.position() == 71 and mix.norm == 0.71
@@ -48,7 +49,7 @@ def test_a_glide_arrives_desk_slew_after_the_last_message_where_set_norm_would(r
     # one, and it lands GLIDE after the last. A second control on the same
     # param re-aims the same glide: one per param.
     mix.set_norm(0.0)
-    rig.midi.table.add(Binding("cc:0:60", "view.pattern_mix", "abs", layer="preset",
+    rig.midi.table.add(Binding("cc:0:60", "pattern.1.mix", "abs", layer="preset",
                                pickup=False))
     at = slew_rig(rig)
     at(TICK, cc(K_MIX, 127))
@@ -58,10 +59,10 @@ def test_a_glide_arrives_desk_slew_after_the_last_message_where_set_norm_would(r
     assert 0.3 < up < 0.4
     at(4 * TICK, cc(K_MIX, 0))                     # turned back: from here, downward
     assert 0.0 < mix.norm < up and up - mix.norm < 0.1
-    s = rig.midi._slews["view.pattern_mix"]
+    s = rig.midi._slews["pattern.1.mix"]
     at(5 * TICK, cc(60, 127))                      # the other control takes the same glide
-    assert list(rig.midi._slews) == ["view.pattern_mix"]
-    assert rig.midi._slews["view.pattern_mix"] is s
+    assert list(rig.midi._slews) == ["pattern.1.mix"]
+    assert rig.midi._slews["pattern.1.mix"] is s
     low = mix.norm
     for k in range(6, 13):
         at(k * TICK)
@@ -73,7 +74,7 @@ def test_a_glide_arrives_desk_slew_after_the_last_message_where_set_norm_would(r
     # real knob messages land alike with smoothing on and off, on a tapered,
     # a logarithmic and a wrapped param
     table, drawn = rig.midi.table, 0
-    for k, pid in enumerate(("view.bright", "view.frac_detail", "camera.yaw")):
+    for k, pid in enumerate(("shape.1.bright", "shape.1.frac_detail", "shape.1.orientation.y")):
         p = rig.reg[pid]
         assert p.kind is Kind.CONTINUOUS and not p.integer
         number = 70 + k
@@ -110,40 +111,40 @@ def test_a_glide_arrives_desk_slew_after_the_last_message_where_set_norm_would(r
 def test_only_abs_rows_on_continuous_params_glide(rig):
     """With smoothing on: the cue knob (`rel`) and a `rel64` encoder step
     detents at once, a note `set` lands at once, and an `abs` row on an
-    enum, on a toggle and on an integer param (`view.instances`: its steps
+    enum, on a toggle and on an integer param (`instances.1.count`: its steps
     are the integers) writes the value in the poll that reads it."""
     reg, t = rig.reg, rig.midi.table
-    for src, target, op in (("cc:0:60", "view.pattern_mix", "rel64"),
-                            ("cc:0:61", "view.shape", "abs"),
-                            ("cc:0:62", "view.faces", "abs"),
-                            ("note:0:120", "view.pattern_mix", "set")):
+    for src, target, op in (("cc:0:60", "pattern.1.mix", "rel64"),
+                            ("cc:0:61", "shape.1.form", "abs"),
+                            ("cc:0:62", "shape.1.faces", "abs"),
+                            ("note:0:120", "pattern.1.mix", "set")):
         t.add(Binding(src, target, op, value=0.25, layer="preset", pickup=False))
-    assert reg["view.shape"].kind is Kind.ENUM and reg["view.faces"].kind is Kind.TOGGLE
-    assert reg["view.instances"].integer
+    assert reg["shape.1.form"].kind is Kind.ENUM and reg["shape.1.faces"].kind is Kind.TOGGLE
+    assert reg["instances.1.count"].integer
     at = slew_rig(rig)
-    mix = reg["view.pattern_mix"]
+    mix = reg["pattern.1.mix"]
     mix.set_norm(0.5)
     at(TICK)
-    rig.view.shape = 5
+    shape_of(rig.view).form = 5
     at(2 * TICK, cc(apc40.CC_CUE, 1))              # rel: the cue knob
-    assert rig.view.shape == 6
+    assert shape_of(rig.view).form == 6
     at(3 * TICK, cc(60, 64 + 3))                   # rel64: three detents
     assert mix.norm == pytest.approx(0.53)
     at(4 * TICK, note(120))                         # a note `set`
     assert mix.value == pytest.approx(0.25)
     at(5 * TICK, cc(61, 127))                       # abs on an enum
-    assert reg["view.shape"].norm == 1.0
-    faces = reg["view.faces"].value
+    assert reg["shape.1.form"].norm == 1.0
+    faces = reg["shape.1.faces"].value
     at(6 * TICK, cc(62, 0 if faces else 127))       # abs on a toggle
-    assert reg["view.faces"].value is (not faces)
-    inst = reg["view.instances"]
+    assert reg["shape.1.faces"].value is (not faces)
+    inst = reg["instances.1.count"]
     at(7 * TICK, cc(0x32, 127))                     # abs on an integer param
     assert inst.norm == 1.0 and inst.value == inst.hi
     assert rig.midi._slews == {}
 
 
 def test_at_slew_0_every_write_is_immediate(rig):
-    slew, mix = rig.reg["desk.slew"], rig.reg["view.pattern_mix"]
+    slew, mix = rig.reg["desk.slew"], rig.reg["pattern.1.mix"]
     slew.set(9.0)                                   # clamped to the maximum
     assert rig.midi.table.slew == routing.SLEW_MAX_S
     slew.set(0.0)
@@ -155,7 +156,7 @@ def test_at_slew_0_every_write_is_immediate(rig):
 def test_anyone_elses_write_ends_the_glide_and_a_moving_param_is_written_at_once(rig):
     # the panel, a key, an undo: a write the adapter did not make ends the
     # glide the next poll, and that value stands
-    mix = rig.reg["view.pattern_mix"]
+    mix = rig.reg["pattern.1.mix"]
     mix.set_norm(0.0)
     at = slew_rig(rig)
     at(TICK, cc(K_MIX, 127))
@@ -179,18 +180,18 @@ def test_anyone_elses_write_ends_the_glide_and_a_moving_param_is_written_at_once
     # partial step); from then on the knob writes the phase at once, as with
     # smoothing off. A param that holds still is unaffected.
     view = rig.view
-    phase = rig.reg["rot.phase.XY"]
-    rig.midi.table.add(Binding("cc:0:60", "rot.phase.XY", "abs", layer="preset", pickup=False))
+    phase = rig.reg["shape.1.phase.XY"]
+    rig.midi.table.add(Binding("cc:0:60", "shape.1.phase.XY", "abs", layer="preset", pickup=False))
     at = slew_rig(rig)
 
     def turning(t, *msgs):                         # the plane turns between polls
-        view.ang[0] += 0.01
+        shape_of(view).ang[0] += 0.01
         at(t, *msgs)
 
     turning(TICK, cc(60, 127))
-    assert "rot.phase.XY" in rig.midi._slews
+    assert "shape.1.phase.XY" in rig.midi._slews
     turning(2 * TICK)
-    assert rig.midi._slews == {} and rig.midi._restless == {"rot.phase.XY"}
+    assert rig.midi._slews == {} and rig.midi._restless == {"shape.1.phase.XY"}
     turning(3 * TICK, cc(60, 32))                  # now: where set_norm puts it, this poll
     landed = phase.value
     phase.set_norm(32 / 127)
@@ -198,7 +199,7 @@ def test_anyone_elses_write_ends_the_glide_and_a_moving_param_is_written_at_once
     mix.set_norm(0.0)
     turning(4 * TICK)                              # (the ring re-bases the knob there)
     turning(5 * TICK, cc(K_MIX, 127))              # a still param glides as ever
-    assert 0.0 < mix.norm < 1.0 and list(rig.midi._slews) == ["view.pattern_mix"]
+    assert 0.0 < mix.norm < 1.0 and list(rig.midi._slews) == ["pattern.1.mix"]
 
 
 def test_a_glide_under_a_performer_moves_the_return_value(rig):
@@ -207,7 +208,7 @@ def test_a_glide_under_a_performer_moves_the_return_value(rig):
     position-style offset, the effective value stays the performer's all
     the way, and when the performer leaves the param is where the knob
     put it."""
-    reg, mix = rig.reg, rig.reg["view.pattern_mix"]
+    reg, mix = rig.reg, rig.reg["pattern.1.mix"]
     mix.set_norm(0.0)
     at = slew_rig(rig)
     hand = 0.9                                      # where the hand holds the param
@@ -242,7 +243,7 @@ def test_a_load_ends_every_glide_but_a_shared_meta_params(rig, same_poll):
     stands, while MASTER's and the crossfader's glides arrive and their
     faders keep their hold."""
     reg, t = rig.reg, rig.midi.table
-    mix, dim, xf = reg["view.pattern_mix"], reg["output.dim"], reg["output.xfade"]
+    mix, dim, xf = reg["pattern.1.mix"], reg["output.dim"], reg["output.xfade"]
     mix.set_norm(0.3)
     reg.trigger("test.load", "Load", lambda: t.set_desk(t.desk()))   # a load that moves nothing
     t.add(Binding("note:0:121", "test.load", "toggle"))
@@ -277,7 +278,7 @@ def test_slew_0_the_port_going_or_close_lands_every_glide(rig, how):
     """Each road out lands every glide on the detent the knob was sending it
     to, and leaves a glide someone else has ended where they put it."""
     reg = rig.reg
-    mix, amp, rate = reg["view.pattern_mix"], reg["view.inst_amp"], reg["view.inst_rate"]
+    mix, amp, rate = reg["pattern.1.mix"], reg["instances.1.amplitude"], reg["instances.1.rate"]
     dim = reg["output.dim"]
     push(rig, cc(apc40.CC_MASTER, 127))
     for p in (mix, amp, rate):
@@ -309,7 +310,7 @@ def test_a_layer_switch_leaves_a_glide_to_finish(rig):
     on its detent. Back on the patch layer its ring shows where it landed;
     a redraw during a glide shows the glide's target."""
     reg, t = rig.reg, rig.midi.table
-    mix, ret = reg["view.pattern_mix"], reg["hands.sel.return"]
+    mix, ret = reg["pattern.1.mix"], reg["hands.sel.return"]
     assert row(rig, "hands.sel.return", "global").number == K_MIX
     mix.set_norm(0.0)
     at = slew_rig(rig)

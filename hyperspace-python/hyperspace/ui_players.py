@@ -20,10 +20,7 @@ on that stack; the line under the lanes says what ⌘Z did. A controller unplugg
 stays where it is, and that is said too.
 
 **Where it lives.** A section of the side pane (`ui_pane`, its own chip,
-PLAYERS) and the same board large, in a window of its own, over
-whatever is drawn (`window`). The footer's chip and the O key open and close the
-large one, with the panel folded too. Esc closes it. O has no row in `routing.keymap`, and
-if one is learned onto it the row has it and the board does not (`_key_toggles`). Both are the one `_board`; every
+PLAYERS), and nowhere else: no window of its own, and no key opens it. Every
 size is `lay_out`, a plain function of the width, tested at 240, 320 and large.
 
 **The tray** is what nobody holds. Every listed controller has a
@@ -36,8 +33,7 @@ A token may hold nothing: a player with no controller is drawn dim, as an empty 
 and takes a controller like any other.
 
 **Ids** for `tests/ui_driver.py`: ``players.lane.on_air``, ``players.lane.off_air``,
-``players.p<n>``, ``players.ctl.<role>``, ``players.open`` (the footer's chip),
-``players.large`` (the section's chip); the large window's are ``players.big.…``.
+``players.p<n>``, ``players.ctl.<role>``, ``players.tray.<k>``, ``players.here``.
 
 Drawn with imgui's draw list, as the desk is, so it draws in a headless test.
 """
@@ -58,7 +54,7 @@ from .pads import models
 from .players import Duty
 from .pointer import deck_number
 
-STATE = "_players_ui"     # on the panel: {"sel", "drag", "said", "large", …}
+STATE = "_players_ui"     # on the panel: {"sel", "drag", "said", …}
 SEL_PLAYER, SEL_CTL, SEL_TRAY = "player", "ctl", "tray"
 LANES = (Duty.ON_AIR, Duty.OFF_AIR)
 WORDS = {Duty.ON_AIR: "on air", Duty.OFF_AIR: "off air"}
@@ -69,13 +65,9 @@ CARD_MIN = 78.0
 BADGE = 30.0
 CELL_W, CELL_H = 42.0, 42.0
 BESIDE = 440.0           # this wide, the lanes side by side; narrower, one over the other
-BIG_W, BIG_H = 980.0, 620.0   # the large window at first, at most
-BIG_DESIGN = 520.0       # its scale: its width over this
-BIG_MAX = 2.4
 DRAG_PX = 4.0            # past this a press on a token is a drag
 LOOSE_S = 1.0            # how often the tray looks for a controller nobody lists
 OURS = "hyperspace"      # a virtual port of our own is listed as an input too: never loose
-KEY = "O"                # opens the board: no row in `routing.keymap` (a test holds it so)
 STAYS = " Stays until moved."
 HINT = "Drag a player across to change duty. Drag a controller to another player, or a new one from the tray."
 TRAY_NONE = "nothing loose"
@@ -89,8 +81,6 @@ ADOPT_TIP = ("Seen on this Mac, and nobody holds it. Drag it to a player: it joi
 TWINS_TIP = " Two desks with one name show as one here: MIDI can't tell them apart."
 HERE_TIP = "On this Mac only. The other Mac says for itself, as it may not have this one."
 TRAY_TIP = "Seen on this Mac, and nobody can hold it here: this panel has no device list."
-OPEN_TIP = "The player screen, large: who is on air, and what they hold (O)"
-LARGE_TIP = "The same board, large, for across the room (O, or the footer's chip)"
 STATE_WORDS = {"on": "connected", "lost": "lost", "off": "off on this Mac",
                "error": "error", "gone": "not listed now"}
 
@@ -204,7 +194,7 @@ def _meta(panel):
 
 
 def _state(panel) -> dict:
-    return panel.__dict__.setdefault(STATE, {"sel": None, "drag": None, "said": "", "large": False})
+    return panel.__dict__.setdefault(STATE, {"sel": None, "drag": None, "said": ""})
 
 
 def glyph_of_model(model) -> str:
@@ -817,11 +807,11 @@ def _button(ident: str, r: Rect, over: bool = True) -> bool:
     return imgui.invisible_button(ident, _v(max(r[2] - r[0], 1.0), max(r[3] - r[1], 1.0)))
 
 
-def _dragging(st: dict, sfx: str, what: tuple) -> None:
+def _dragging(st: dict, what: tuple) -> None:
     """The item just drawn: a press on it held past `DRAG_PX` picks it up."""
     if (st["drag"] is None and not st.get("no_drag") and imgui.is_item_active()
             and imgui.is_mouse_dragging(0, DRAG_PX)):
-        st["drag"] = (sfx, *what)
+        st["drag"] = what
         st["sel"] = None
         st["drag_seen"] = imgui.get_frame_count()
 
@@ -837,16 +827,16 @@ def _drop_on(bd: Board, what: str, x: float, y: float):
 def _draw_carried(hold: dict, drag: tuple, mouse, s: float) -> None:
     """What the mouse carries, over everything."""
     dl = imgui.get_foreground_draw_list()
-    if drag[1] == SEL_PLAYER:
-        n = drag[2]
+    if drag[0] == SEL_PLAYER:
+        n = drag[1]
         w, h = CARD_MIN * s, (BADGE + 2 * PAD) * s
         x0, y0, x1, y1 = mouse.x - w / 2, mouse.y - h / 2, mouse.x + w / 2, mouse.y + h / 2
         dl.add_rect_filled(_v(x0, y0), _v(x1, y1), ui.u32(CARD), 6 * s)
         dl.add_rect(_v(x0, y0), _v(x1, y1), ui.u32(_accent(n)), 6 * s, 2.5 * s)
         _badge(dl, n, x0 + PAD * s, y0 + PAD * s, s)
         return
-    h = drag[2] if drag[1] == SEL_TRAY else next(
-        (x for hs in hold.values() for x in hs if x.role == drag[2]), None)
+    h = drag[1] if drag[0] == SEL_TRAY else next(
+        (x for hs in hold.values() for x in hs if x.role == drag[1]), None)
     if h is not None:
         w, tall = CELL_W * s, CELL_H * s
         r = (mouse.x - w / 2, mouse.y - tall / 2, mouse.x + w / 2, mouse.y + tall / 2)
@@ -859,9 +849,8 @@ def _on_deck(meta, role: str) -> str:
     return "no deck yet" if p is None else f"on deck {_deck_no(meta, p.deck)}"
 
 
-def _board(panel, sfx: str, s: float) -> None:
-    """The board, at the cursor, as wide as the room; `sfx` keeps the large window's
-    ids and drag apart from the pane's."""
+def _board(panel, s: float = 1.0) -> None:
+    """The board, at the cursor, as wide as the room, at scale `s`."""
     meta = _meta(panel)
     st = _state(panel)
     st["board_seen"] = imgui.get_frame_count()
@@ -878,15 +867,15 @@ def _board(panel, sfx: str, s: float) -> None:
     win, size = imgui.get_window_pos(), imgui.get_window_size()
     # a part of the board scrolled out of this window is no place to drop
     inside = _in((win.x, win.y, win.x + size.x, win.y + size.y), mouse.x, mouse.y)
-    drag = st["drag"] if st["drag"] is not None and st["drag"][0] == sfx else None
-    aim = _drop_on(bd, drag[1], mouse.x, mouse.y) if drag is not None and inside else None
+    drag = st["drag"]
+    aim = _drop_on(bd, drag[0], mouse.x, mouse.y) if drag is not None and inside else None
 
     for duty in LANES:
         _draw_lane(dl, duty, bd.lanes[duty], _deck_no(meta, meta.deck_for(duty)), s, aim == duty,
                    not any(d == duty for d in duties.values()))
     for n, card in bd.cards.items():
         _draw_token(dl, card, hold[n], s, st["sel"],
-                    ghost=drag is not None and drag[1] == SEL_PLAYER and drag[2] == n,
+                    ghost=drag is not None and drag[0] == SEL_PLAYER and drag[1] == n,
                     target=aim == n)
     x0, y0, x1, _y1 = bd.tray
     imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO * min(s, 1.6))
@@ -901,27 +890,27 @@ def _board(panel, sfx: str, s: float) -> None:
     act = None
     free = st["drag"] is None and not st.get("no_drag")   # a release ending a drag is no click
     for duty in LANES:
-        if _button(f"##players{sfx}.lane.{duty.value}", bd.lanes[duty]) and free:
+        if _button(f"##players.lane.{duty.value}", bd.lanes[duty]) and free:
             act = partial(_clicked_lane, panel, st, duty)
     for n, card in bd.cards.items():
-        if _button(f"##players{sfx}.p{n}", card.rect) and free:
+        if _button(f"##players.p{n}", card.rect) and free:
             act = partial(_clicked_card, panel, st, n)
-        _dragging(st, sfx, (SEL_PLAYER, n))
+        _dragging(st, (SEL_PLAYER, n))
         for h, (role, rect) in zip(hold[n], card.cells, strict=False):
-            if _button(f"##players{sfx}.ctl.{role}", rect, over=False) and free:
+            if _button(f"##players.ctl.{role}", rect, over=False) and free:
                 act = partial(_clicked_ctl, panel, st, role)
-            _dragging(st, sfx, (SEL_CTL, role))
+            _dragging(st, (SEL_CTL, role))
             if imgui.is_item_hovered() and st["drag"] is None:
                 ui.tooltip(f"{role}  ·  {h.name}  ·  {STATE_WORDS[h.state]}  ·  "
                            f"{_on_deck(meta, role)}.\nDrag to another player, or click it "
-                           "to turn it on or off on this Mac.")
+                           "to pick it: its on / off on this Mac chip shows under the board.")
     store = getattr(getattr(panel, "devices", None), "store", None)
     for k, (h, rect) in enumerate(zip(tray, bd.tray_cells, strict=False)):
-        hit = _button(f"##players{sfx}.tray.{k}", rect, over=False)
+        hit = _button(f"##players.tray.{k}", rect, over=False)
         if store is not None and h.entry is not None:
             if hit and free:
                 act = partial(_clicked_tray, st, h)
-            _dragging(st, sfx, (SEL_TRAY, h))
+            _dragging(st, (SEL_TRAY, h))
         if imgui.is_item_hovered() and st["drag"] is None:
             ui.tooltip(f"{h.name}. " + (
                 ADOPT_TIP.format(role=store.role_for(h.entry))
@@ -933,19 +922,19 @@ def _board(panel, sfx: str, s: float) -> None:
 
     if not imgui.is_mouse_down(0):
         st["no_drag"] = False
-    drag = st["drag"] if st["drag"] is not None and st["drag"][0] == sfx else None
+    drag = st["drag"]
     if drag is not None:
         st["drag_seen"] = imgui.get_frame_count()
         _draw_carried(hold, drag, mouse, s)
         if not imgui.is_mouse_down(0):
             st["drag"] = None
-            aim = _drop_on(bd, drag[1], mouse.x, mouse.y) if inside else None
+            aim = _drop_on(bd, drag[0], mouse.x, mouse.y) if inside else None
             if isinstance(aim, Duty):
-                move(panel, drag[2], aim)
-            elif aim is not None and drag[1] == SEL_TRAY:
-                adopt(panel, drag[2], aim)
+                move(panel, drag[1], aim)
+            elif aim is not None and drag[0] == SEL_TRAY:
+                adopt(panel, drag[1], aim)
             elif aim is not None:
-                give(panel, drag[2], aim)
+                give(panel, drag[1], aim)
     if act is not None:
         act()
     _heard_undo(meta, st)
@@ -954,7 +943,7 @@ def _board(panel, sfx: str, s: float) -> None:
                        st["said"] or HINT)
     if store is not None and st["sel"] is not None and st["sel"][0] == SEL_CTL and any(
             e.get("role") == st["sel"][1] for e in store.raw):
-        _here_chip(panel, st, store, sfx)
+        _here_chip(panel, st, store)
     # what stands whatever was last done: the library not there; no MIDI to look at
     for words in (getattr(store, "said", ""), st.get("midi_why", "")):
         if words:
@@ -962,12 +951,12 @@ def _board(panel, sfx: str, s: float) -> None:
     imgui.pop_text_wrap_pos()
 
 
-def _here_chip(panel, st: dict, store, sfx: str) -> None:
+def _here_chip(panel, st: dict, store) -> None:
     """The controller picked: on or off on this Mac, which is the door for what config.toml
     used to say (a Mac with no Leap, or one that has it)."""
     role = st["sel"][1]
     on = store.is_on(role)
-    if ui.lit_chip(f"{role}: {'on' if on else 'off'} on this Mac##players{sfx}.here", on):
+    if ui.lit_chip(f"{role}: {'on' if on else 'off'} on this Mac##players.here", on):
         store.set_here(role, not on)
         panel.devices.relist()
         _say(panel, st, f"{role} {'off' if on else 'on'}, on this Mac only.", undoable=False)
@@ -976,42 +965,11 @@ def _here_chip(panel, st: dict, store, sfx: str) -> None:
 
 
 def section(panel, dt: float = 0.0) -> None:
-    """The side pane's section: the board at its plain size, and the chip that opens
-    it large."""
+    """The side pane's section: the board."""
     if _meta(panel) is None:
         imgui.text_disabled("no players here")
         return
-    st = _state(panel)
-    if ui.lit_chip("large  (O)##players.large", st["large"]):
-        st["large"] = not st["large"]
-    if imgui.is_item_hovered():
-        ui.tooltip(LARGE_TIP)
-    _board(panel, "", 1.0)
-
-
-def footer(panel) -> None:
-    """The footer's chip: who is where, at all times, and a click opens the board."""
-    if _meta(panel) is None:
-        return
-    st = _state(panel)
-    imgui.same_line()
-    if ui.lit_chip(f"players: {summary(panel)}##players.open", st["large"]):
-        st["large"] = not st["large"]
-    if imgui.is_item_hovered():
-        ui.tooltip(OPEN_TIP)
-
-
-def _row_on_key(panel) -> bool:
-    """Does the live table have a row on the key? Asked only when it is pressed."""
-    table = getattr(getattr(panel, "router", None), "table", None)
-    rows = table.of("key") if table is not None else ()
-    return any(b.key_name == KEY for b in rows)
-
-
-def _key_toggles(panel) -> bool:
-    io = imgui.get_io()
-    return (not io.want_text_input and not (io.key_ctrl or io.key_super or io.key_alt or io.key_shift)
-            and imgui.is_key_pressed(imgui.Key.o, False) and not _row_on_key(panel))
+    _board(panel)
 
 
 def took_escape() -> bool:
@@ -1022,8 +980,8 @@ def took_escape() -> bool:
 
 def _escape(st: dict) -> None:
     """Esc, when nothing else wants it (`ui_graph.escaped`): drops what is carried, then
-    lets go of what is picked, then closes the large window. A carried thing stays
-    down until the mouse comes up (`no_drag`): the button still holds the press."""
+    lets go of what is picked. A carried thing stays down until the mouse comes up
+    (`no_drag`): the button still holds the press."""
     global _esc_frame
     from . import ui_graph  # (late: ui_graph imports ui_pane, which imports this)
     if not ui_graph.escaped():
@@ -1032,25 +990,26 @@ def _escape(st: dict) -> None:
         st["drag"], st["no_drag"] = None, True
     elif st["sel"] is not None:
         st["sel"] = None
-    elif st["large"]:
-        st["large"] = False
     else:
         return
     _esc_frame = imgui.get_frame_count()
 
 
-def window(panel) -> None:
-    """The board large, in a window of its own over what is drawn, drawn whether or
-    not the panel is folded. P or the footer's chip toggles it; Esc lets go of what
-    is picked up or selected, then closes it."""
+def tick(panel) -> None:
+    """Each frame, before the panel draws: what was carried or picked goes when its board
+    goes undrawn, and Esc is taken here, first, so GRAPH's does not act on it
+    (`took_escape`)."""
     global _esc_frame
     _esc_frame = -1         # first in every frame: a frame count starts again with a context
     if _meta(panel) is None:
         return
     st = _state(panel)
-    # a drag whose board went undrawn (folded, scrolled out, closed) is over: the mouse
-    # may have let go unseen, and it must not land when the board is next drawn. Here,
-    # first in every frame, so another board drawing cannot hide it
+    # a drag whose board went undrawn (folded, scrolled out) is over: the mouse may have
+    # let go unseen, and it must not land when the board is next drawn. Here, first in
+    # every frame, so another board drawing cannot hide it
+    # a drag picked before a hot reload keeps the old tuple (with a board suffix): it is no drag now
+    if st["drag"] is not None and len(st["drag"]) != 2:
+        st["drag"] = None
     if st["drag"] is not None and st.get("drag_seen", -1) < imgui.get_frame_count() - 1:
         st["drag"] = None
     # a pick does not outlive its board: unseen, it could only move someone unseen, and
@@ -1058,34 +1017,10 @@ def window(panel) -> None:
     if st.get("board_seen", -1) < imgui.get_frame_count() - 1:
         st["sel"] = None
     _escape(st)
-    if _key_toggles(panel):
-        st["large"] = not st["large"]
-    if not st["large"]:
-        st["over_big"] = False
-        return
-    io = imgui.get_io()
-    w, h = min(BIG_W, io.display_size.x - 24), min(BIG_H, io.display_size.y - 24)
-    imgui.set_next_window_pos(_v(io.display_size.x / 2, io.display_size.y / 2),
-                              imgui.Cond_.appearing, _v(0.5, 0.5))
-    imgui.set_next_window_size(_v(w, h), imgui.Cond_.appearing)
-    opened, shown = imgui.begin("Players##players.window", True, imgui.WindowFlags_.no_collapse)
-    try:
-        if not imgui.is_popup_open("", imgui.PopupFlags_.any_popup_id):
-            try:
-                imgui.internal.bring_window_to_display_front(imgui.internal.get_current_window())
-            except Exception:  # noqa: BLE001, S110 — an imgui without the internal call
-                pass
-        st["over_big"] = imgui.is_window_hovered(imgui.HoveredFlags_.child_windows)
-        if opened:
-            room = imgui.get_content_region_avail().x
-            _board(panel, ".big", max(1.0, min(BIG_MAX, room / BIG_DESIGN)))
-    finally:
-        imgui.end()
-    st["large"] = bool(shown)
 
 
 def over(panel) -> bool:
-    """Is the mouse over a board, as of the latest draw? ⌘Z there goes to the meta
-    stack, for a player's moves alone (`Panel.in_meta_section`)."""
+    """Is the players section on view? ⌘Z there goes to the meta stack, for a player's
+    moves alone (`Panel.in_meta_section`)."""
     from . import ui_pane  # (late: ui_pane imports this module)
-    return bool(_state(panel).get("over_big")) or ui_pane.where(panel) == "players"
+    return ui_pane.where(panel) == "players"

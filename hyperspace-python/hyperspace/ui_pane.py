@@ -5,9 +5,9 @@ under it, on a narrow page) and shows **one view** at the pane's full
 height:
 
 - **selection**: the selected thing's details (`ui_graph._side`), or,
-  with nothing selected, a line saying so;
+  with nothing selected, an empty view;
 - every other section (`SECTIONS`): the body that was a page, drawn by
-  the page's own function (`Panel._page_loadable`, `ui_fx.page`, …), so a
+  the page's own function (`Panel._page_loadable`, `Panel._page_seq`, …), so a
   section is one row there.
 
 **The view is `ui.page`.** `Panel.page`, an index into `ui.PAGE_KEYS`, is
@@ -23,18 +23,22 @@ node B to node A selects A again and centres it (`ui.go_view`).
 
 **Every view has a mouse route** (nothing
 stranded). Over the body, a row of chips (`_bar`) wrapping at the pane's
-edge: **selection** and the five sections no canvas node leads to (`TABS`:
-patches, audio, routing, players, system), then a **sections**
-chip whose menu holds the other eleven (`MENU`, each also a node's
-**open on …**). The lit chip is the view; the menu's chip names the view
-while it is one of the eleven. A section opened from the selected node's
+edge: **selection** and the five sections no node's **open on …** leads
+to (`TABS`: patches, audio, routing, players, system), then a **sections**
+chip whose menu holds the rest (`MENU`; most also a node's
+**open on …**, or a page node's click). The lit chip is the view; the
+menu's chip names the view while it is one of those. A section opened from the selected node's
 **open on …** has a **← <node>** chip back to it (`draw`'s `home`).
 
 **A click on the canvas shows the selection** (`ui_graph.page`): a node,
 a cable or a group picked by the mouse brings the selection view up, so
-what was clicked is what the pane shows. A selection made by code (FX's
-show on GRAPH, OUTPUT's open on GRAPH, a controller) leaves the view
-where it is: the section being worked in is not thrown away.
+what was clicked is what the pane shows. A selection made by code (OUTPUT's
+open on GRAPH, a controller) leaves the view
+where it is: the section being worked in is not thrown away. A page node
+(`ui_graph.page_node`: the Leap, the analyzer, an output, the meta
+controller's param groups) has no selection view: the selection, while
+one is selected, is its section (`show`), so a click on it shows that
+section and the history holds the section, not the node.
 
 Each section's body is a child of its own (``pane.<key>/##body``), so it
 scrolls by itself and imgui keeps each one's scroll: back to a section is
@@ -56,9 +60,13 @@ view's chip, and each menu row, is ``##pane.<key>``; the menu's chip is
 **Narrow.** The pages were laid out for the panel's width; at the pane's
 (`ui_graph.SIDE_MIN`, 240 px, at the narrowest) a chip or a tick that
 would pass the right edge starts a new row (`ui.beside`), and the MEDIA
-grid, the SEQ grid, the LFO and envelope strips and the OUTPUT blocks
+grid, the SEQ grid, the envelope strips and the OUTPUT blocks
 lay themselves out for the room they are given, as do
-VIEW's rows, ROUTING's head, HANDS and SYSTEM. In the narrow
+ROUTING's head, HANDS and SYSTEM. **No view scrolls sideways**: a body's
+window scrolls as far as its widest item, so every body is drawn with
+its text wrapping at the pane's edge (`_body`; a child a body opens
+sets its own, imgui's wrap being each window's), and a control is no
+wider than the room its line has left. In the narrow
 band under the canvas a section's view grows the band
 (`ui_graph.band_height`); the selection's keeps it `BELOW_H`.
 
@@ -76,58 +84,33 @@ from pathlib import Path
 
 from imgui_bundle import imgui
 
-from . import library, ui, ui_fx, ui_kit, ui_loadable, ui_players, undo
+from . import library, ui, ui_kit, ui_loadable, ui_players, undo
 
 UI_FILE = "ui.json"      # <machine>/ui.json: this Mac's panel settings
 
 
 # each body looked up as it is called, so a hot reload of its page lands; the
-# `Panel._page_<key>` methods are the bodies' one name (the fx browser has
-# no page of its own)
-def _fx(panel, dt: float) -> None:
-    ui_fx.page(panel, dt)
-
-
+# `Panel._page_<key>` methods are the bodies' one name
 def _paged(key: str) -> Callable:
     def body(panel, dt: float) -> None:
         getattr(panel, f"_page_{key}")(dt)
     return body
 
 
-def _wrapped(key: str) -> Callable:
-    """A body of long status lines (HANDS, SYSTEM: paths, device lines,
-    timings): in the pane's width they wrap rather than run off its edge."""
-    def body(panel, dt: float) -> None:
-        imgui.push_text_wrap_pos(0.0)
-        try:
-            getattr(panel, f"_page_{key}")(dt)
-        finally:
-            imgui.pop_text_wrap_pos()
-    return body
-
-
 # (key, title, the groups for its dirty dot, the body — the page's own
 # draw; None for selection, whose body `draw` is handed), in the sections
-# menu's order: the graph's own things first (what is selected, the loadable patch, the shape,
-# its effects and pictures), then the voices that move them and the desk's
+# menu's order: the graph's own things first (what is selected, the loadable patch),
+# then the voices that move them and the desk's
 # rows, then the room and the meta controller
 SECTIONS: tuple[tuple[str, str, tuple[str, ...], Callable | None], ...] = (
     ("selection", "selection", (), None),
     ("loadable", "patches", ("loadable",), _paged("loadable")),
-    ("view", "view", ("view",), _paged("view")),
-    ("fractal", "fractal", ("view",), _paged("fractal")),
-    ("fx", "fx", ("fx",), _fx),
-    ("faces", "faces", ("pattern",), _paged("faces")),
-    ("media", "media", ("media", "backdrop"), _paged("media")),
-    ("lfo", "lfo", ("lfo", "tempo"), _paged("lfo")),
     ("seq", "seq", ("seq", "env"), _paged("seq")),
-    ("hands", "hands", ("hands",), _wrapped("hands")),
+    ("hands", "hands", ("hands",), _paged("hands")),
     ("routing", "routing", (), _paged("routing")),
-    ("analyzer", "analyzer", ("band",), _paged("analyzer")),
-    ("audio", "audio", ("master",), _paged("audio")),
-    ("camera", "camera", ("camera",), _paged("camera")),
+    ("audio", "audio", (), _paged("audio")),
     ("output", "output", ("output",), _paged("output")),
-    ("system", "system", (), _wrapped("system")),
+    ("system", "system", (), _paged("system")),
     ("players", "players", (), _paged("players")),
 )
 KEYS = tuple(k for k, *_ in SECTIONS)
@@ -145,8 +128,7 @@ CHIP_MAX = 220.0         # px: the most a chip's words take
 SECTIONS_WORD = "sections"
 WRITE_AFTER_S = 0.5      # a setting in ui.json is written this long after the last change
 COST_KEEP = 0.9          # a body's running mean: this much the last mean, the rest the newest
-NOTHING = "nothing selected — click a node, a cable or a group on the canvas"
-VIEW_TIP = "Show this in the pane (⌘[ / ⌘] step back and forward)"
+VIEW_TIP = "Show this in the pane (1–9 and 0 pick a section, - / = the one before and after)"
 MENU_TIP = "The sections that do not fit the row: show one in the pane"
 BACK_TIP = "Back to what is selected on the canvas"
 
@@ -184,16 +166,11 @@ def write_key(machine, key: str, value, who: str = "panel") -> None:
 
 # ---------------------------------------------------------------- the view
 
-# a retired page's slot (its index stays, `ui.PAGE_KEYS`) → the section it
-# retired into (the LOOKBACK page into fx)
-RETIRED_SLOTS = {"lookback": "fx"}
-
-
 def section_of(page: str | None) -> str:
-    """The view `ui.PAGE_KEYS`' name `page` shows: the section of its name
-    (a retired page's, the one it retired into), the selection for GRAPH's
-    (the canvas is always there), or for a name that is no section."""
-    page = RETIRED_SLOTS.get(page, page) if isinstance(page, str) else page
+    """The view `ui.PAGE_KEYS`' name `page` shows: the section of its name,
+    else the selection — for GRAPH's (the canvas is always there) and for a
+    retired slot (`view`, `faces`, `lookback`, `fx`, `camera`, `playlist`, `media`,
+    `fractal`), whose index stays so a binding's `set` still names a slot."""
     return page if page in KEYS else SELECTION
 
 
@@ -212,7 +189,12 @@ def showing(panel) -> str:
 def show(panel, key: str) -> None:
     """Show view `key` in the pane: through ``ui.page`` (so its history, ⌘[
     / ⌘], has it too), straight on `Panel.page` for a panel without the
-    param."""
+    param. The selection, while a page node is what is selected
+    (`ui_graph.page_node`, as of the latest draw), is that node's section:
+    the history never holds a selection view of one."""
+    if key == SELECTION:
+        from . import ui_graph  # (late: ui_graph imports this module)
+        key = (panel.__dict__.get(ui_graph.STATE) or {}).get("sel_page") or key
     k = slot_of(key)
     if "ui.page" in getattr(panel, "reg", ()):
         panel.reg["ui.page"].set(k)
@@ -241,9 +223,11 @@ def _working() -> bool:
 def left(panel) -> None:
     """A frame's draw begins: nothing is under the mouse until the draw says so, so
     a panel hidden or collapsed says nothing is (`where`, `Panel.in_meta_section`)."""
-    from . import ui_graph  # (late: ui_graph imports this module)
+    from . import ui_analyzers, ui_graph  # (late: ui_graph imports this module)
     undo.by_hand(_working())
     panel._param_under = None
+    panel._device_under = None
+    ui_analyzers.release(panel)
     st = panel.__dict__.get(ui_graph.STATE)
     if st is not None:
         st["pane_under"] = None
@@ -263,7 +247,7 @@ def draw(panel, st: dict, dt: float, selection: Callable[[], None] | None,
          said: str = "", home: str | None = None) -> None:
     """The pane inside the pane's child: the row of chips (`_bar`), then the
     view's body at all the height left. `selection` draws the selected
-    thing's details (None: nothing is selected, and the view says so);
+    thing's details (None: nothing is selected, and the view is empty);
     `said` names it on the back chip and the selection chip's tooltip. `home`: the section the selected node's
     **open on …** leads to — shown, it has a **←** chip back to the
     selection."""
@@ -283,7 +267,6 @@ def draw(panel, st: dict, dt: float, selection: Callable[[], None] | None,
             show(panel, SELECTION)
         if imgui.is_item_hovered():
             ui.tooltip(BACK_TIP)
-    imgui.separator()
     body = next(b for k, _, _, b in SECTIONS if k == key)
     _body(panel, st, key, body, dt, selection, 0.0, drawn)
 
@@ -334,8 +317,8 @@ def _dot() -> None:
 def _body(panel, st: dict, key: str, body, dt: float, selection, h: float,
           drawn: list) -> None:
     """Section `key`'s body, `h` tall (0: all the height left), under its
-    own id: the page's draw, or the selection's details (or words saying
-    there is none). Its time is kept for the SYSTEM section
+    own id: the page's draw, or the selection's details (or nothing, when
+    none is selected). Its time is kept for the SYSTEM section
     (`timing_line`). While a desk control is picked every body but
     ROUTING's is drawn disabled, and a click on a param is
     `Panel._ctx_pick`'s (ROUTING: the picked control's own line is what the
@@ -350,12 +333,14 @@ def _body(panel, st: dict, key: str, body, dt: float, selection, h: float,
             if imgui.is_window_hovered(imgui.HoveredFlags_.child_windows):
                 st["pane_under"] = key     # what ⌘Z goes by (`where`)
             t0 = time.perf_counter()
-            if body is not None:
-                body(panel, dt)
-            elif selection is None:
-                imgui.text_wrapped(NOTHING)
-            else:
-                selection()
+            imgui.push_text_wrap_pos(0.0)
+            try:
+                if body is not None:
+                    body(panel, dt)
+                elif selection is not None:
+                    selection()
+            finally:
+                imgui.pop_text_wrap_pos()
             drawn.append(key)
             ms = (time.perf_counter() - t0) * 1000.0
             cost = st.setdefault("pane_ms", {})

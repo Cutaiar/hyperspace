@@ -2,8 +2,8 @@
 screen, as a mask (`graph.HandMaskNode`, `graph.hand_polygon`,
 `masks.MaskPasses.polygon`).
 
-Each hand's thumb tip and index tip go through the camera the hands are
-drawn with, the hands layer's or the scene's, to the frame's pixels, and the
+Each hand's thumb tip and index tip go through the camera the mask's choice
+names, the hands layer's or a camera node's, to the frame's pixels, and the
 four are filled as one closed polygon. Synthetic hands; no tracker, window or
 screen outside the GL tests.
 """
@@ -19,8 +19,8 @@ from support.graph_wired import wired
 
 from hyperspace import ghost, masks
 from hyperspace import graph as G
-from hyperspace.outputs import Switches, View
-from hyperspace.view import HANDMASK_EYES, HandMaskState
+from hyperspace.outputs import OutputDraw, Switches
+from hyperspace.view import DEFAULT_CAMERA, SHAPE, HandMaskState, ShapeState
 
 HANDMASK = {"kind": "handmask"}
 CUT = {"kind": "cut"}
@@ -42,15 +42,16 @@ def _pose(side, thumb, index, fade=1.0):
 FLAT = np.eye(4)
 
 
-def test_the_polygon_is_the_four_fingertips_round_their_centre_through_the_chosen_eye():
+def test_the_polygon_is_the_four_fingertips_round_their_centre_through_the_chosen_camera():
     """Left thumb, left index, right index, right thumb through the camera to
     the frame's pixels (first row at the bottom), in order round their centre
     whatever order the hands came in, so the polygon never crosses itself.
-    `eye` 0 (the default) projects through the hands layer's camera, 1 through
-    the scene's, and a settle with no layer camera falls back to the scene's."""
+    No camera (choice 0, the default) projects through the hands layer's
+    camera, a camera through that camera, and a settle with no layer camera
+    falls back to the camera it was settled through."""
     now = ghost.Settled([_pose("right", (0.5, -0.5, 0), (0.5, 0.5, 0)),
                          _pose("left", (-0.5, -0.5, 0), (-0.5, 0.5, 0))], FLAT, None)
-    pts, strength, why = G.hand_polygon(now, 1, (200, 100))
+    pts, strength, why = G.hand_polygon(now, DEFAULT_CAMERA, (200, 100))
     assert why == "" and strength == 1.0
     assert sorted(map(tuple, pts.round(6).tolist())) == [(50.0, 25.0), (50.0, 75.0),
                                                          (150.0, 25.0), (150.0, 75.0)]
@@ -58,16 +59,15 @@ def test_the_polygon_is_the_four_fingertips_round_their_centre_through_the_chose
     for a, b in zip(pts, np.roll(pts, -1, axis=0), strict=True):
         assert a[0] == b[0] or a[1] == b[1]
 
-    assert HANDMASK_EYES == ("layer", "scene") and HandMaskState().eye == 0
     half = np.diag([0.5, 0.5, 1.0, 1.0])
     poses = [_pose("left", (-1, -1, 0), (-1, 1, 0)), _pose("right", (1, -1, 0), (1, 1, 0))]
     now = ghost.Settled(poses, FLAT, None, layer=(half, None))
-    layer = G.hand_polygon(now, 0, (100, 100))[0]
-    scene = G.hand_polygon(now, 1, (100, 100))[0]
+    layer = G.hand_polygon(now, None, (100, 100))[0]
+    scene = G.hand_polygon(now, DEFAULT_CAMERA, (100, 100))[0]
     assert layer.min() == 25.0 and layer.max() == 75.0
     assert scene.min() == 0.0 and scene.max() == 100.0
     alone = ghost.Settled(poses, FLAT, None)
-    assert np.array_equal(G.hand_polygon(alone, 0, (100, 100))[0], scene)
+    assert np.array_equal(G.hand_polygon(alone, None, (100, 100))[0], scene)
 
 
 def frame_hands() -> dict:
@@ -81,7 +81,7 @@ def frame_hands() -> dict:
 
 
 SIZE = (96, 64)
-OUT = [("hands", "handmask.hands"), ("handmask", "output.2.image")]
+OUT = [("hands.1", "handmask.1.hands"), ("handmask.1", "output.2.image")]
 
 
 def _renderer(ctx, pairs=OUT, skel=None, nodes=(HANDMASK,)):
@@ -90,17 +90,17 @@ def _renderer(ctx, pairs=OUT, skel=None, nodes=(HANDMASK,)):
     r = Renderer(ctx)
     spec = _spec(*pairs, nodes=nodes)
     r.wiring = spec.wiring()
-    g = r.ghost
+    g = r.ghost_of("hands.1")
     g.state.on, g.state.alpha, g.state.guide = True, 1.0, 0
-    g.source = tracker(frame_hands() if skel is None else skel)
+    r.hands_source = tracker(frame_hands() if skel is None else skel)
     return r
 
 
 def _s(**kw):
     from hyperspace.view import ViewState
 
-    return ViewState(lines=False, points=False, faces=False,
-                     handmasks={"handmask": HandMaskState(**kw)})
+    return ViewState(nodes={SHAPE: ShapeState(lines=False, points=False, faces=False),
+                            "handmask.1": HandMaskState(**kw)})
 
 
 def _fbo(ctx, w, h):
@@ -108,7 +108,7 @@ def _fbo(ctx, w, h):
 
 
 def _draw(ctx, r, s, frames=12):
-    vs = [View(Switches(), SIZE, target=_fbo(ctx, *SIZE)) for _ in range(2)]
+    vs = [OutputDraw(Switches(), SIZE, target=_fbo(ctx, *SIZE)) for _ in range(2)]
     for k in range(frames):                  # (the hands fade in over the first frames)
         r.draw_outputs(s, *SIZE, 1.0, vs, t_now=2.0 + k / 10)
     assert ctx.error == "GL_NO_ERROR"
@@ -116,7 +116,7 @@ def _draw(ctx, r, s, frames=12):
 
 
 def _mask(r):
-    keys = [k for k in r._frames if isinstance(k, tuple) and k[0] == "handmask#mask"]
+    keys = [k for k in r._frames if isinstance(k, tuple) and k[0] == "handmask.1#mask"]
     assert len(keys) == 1, keys
     tex = r._frames[keys[0]][0]
     w, h = tex.size
@@ -150,22 +150,22 @@ def _px(f) -> np.ndarray:
 def test_without_two_whole_hands_in_front_there_is_no_polygon_and_a_reason(ctx):
     poses = [_pose("left", (-1, -1, 0), (-1, 1, 0), fade=0.25),
              _pose("right", (1, -1, 0), (1, 1, 0), fade=0.8)]
-    assert G.hand_polygon(ghost.Settled(poses, FLAT, None), 1, (10, 10))[1] == 0.25
-    one = G.hand_polygon(ghost.Settled(poses[1:], FLAT, None), 1, (10, 10))
+    assert G.hand_polygon(ghost.Settled(poses, FLAT, None), DEFAULT_CAMERA, (10, 10))[1] == 0.25
+    one = G.hand_polygon(ghost.Settled(poses[1:], FLAT, None), DEFAULT_CAMERA, (10, 10))
     assert one == (None, 0.0, G.HANDMASK_ONE_HAND)
-    assert G.hand_polygon(None, 1, (10, 10)) == (None, 0.0, G.HANDMASK_NO_HANDS)
+    assert G.hand_polygon(None, DEFAULT_CAMERA, (10, 10)) == (None, 0.0, G.HANDMASK_NO_HANDS)
     # a palm-only skeleton has no fingertips: no hand for the polygon
     palm = NS(side="left", joints=np.zeros((0, 5, 3)), fade=1.0)
-    got = G.hand_polygon(ghost.Settled([palm, poses[1]], FLAT, None), 1, (10, 10))
+    got = G.hand_polygon(ghost.Settled([palm, poses[1]], FLAT, None), DEFAULT_CAMERA, (10, 10))
     assert got[2] == G.HANDMASK_ONE_HAND
     # a hand faded out is gone
     gone = [poses[0], _pose("right", (1, -1, 0), (1, 1, 0), fade=0.0)]
-    assert G.hand_polygon(ghost.Settled(gone, FLAT, None), 1, (10, 10))[2] == G.HANDMASK_ONE_HAND
+    assert G.hand_polygon(ghost.Settled(gone, FLAT, None), DEFAULT_CAMERA, (10, 10))[2] == G.HANDMASK_ONE_HAND
 
     behind = np.eye(4)
     behind[3] = (0.0, 0.0, -1.0, 0.0)            # w = -z: a point at z >= 0 is behind
     poses = [_pose("left", (-1, -1, 1), (-1, 1, -1)), _pose("right", (1, -1, -1), (1, 1, -1))]
-    assert G.hand_polygon(ghost.Settled(poses, behind, None), 1, (10, 10))[2] == G.HANDMASK_BEHIND
+    assert G.hand_polygon(ghost.Settled(poses, behind, None), DEFAULT_CAMERA, (10, 10))[2] == G.HANDMASK_BEHIND
 
     one = frame_hands()
     del one["right"]
@@ -182,7 +182,7 @@ def test_the_mask_passes_inside_the_polygon_and_grow_feather_invert_move_its_edg
     take the one-pixel anti-aliased edge."""
     r = _renderer(ctx)
     _draw(ctx, r, _s())
-    pts, strength, why = G.hand_polygon(r.ghost.now, 0, SIZE)
+    pts, strength, why = G.hand_polygon(r.ghost_of("hands.1").now, None, SIZE)
     assert why == "" and strength == 1.0
     m = _mask(r)
     assert m.max() == 255 and m.min() == 0
@@ -236,13 +236,13 @@ def test_the_hand_mask_cuts_a_picture(ctx):
 
     def shown(pairs, nodes):
         r = _renderer(ctx, pairs=pairs, nodes=nodes)
-        s = ViewState(handmasks={"handmask": HandMaskState(grow=8.0)})
+        s = ViewState(nodes={SHAPE: ShapeState(), "handmask.1": HandMaskState(grow=8.0)})
         vs = _draw(ctx, r, s)
         return r, _px(vs[1].target)
 
-    _, whole = shown([("hands", "handmask.hands"), ("scene", "output.2.image")], (HANDMASK,))
-    r, cut = shown([("hands", "handmask.hands"), ("scene", "cut.image"),
-                    ("handmask", "cut.mask"), ("cut", "output.2.image")], (HANDMASK, CUT))
+    _, whole = shown([("hands.1", "handmask.1.hands"), ("scene", "output.2.image")], (HANDMASK,))
+    r, cut = shown([("hands.1", "handmask.1.hands"), ("scene", "cut.1.image"),
+                    ("handmask.1", "cut.1.mask"), ("cut.1", "output.2.image")], (HANDMASK, CUT))
     m = _mask(r)
     out, inn = m == 0, m == 255
     assert out.any() and inn.any()
@@ -252,18 +252,18 @@ def test_the_hand_mask_cuts_a_picture(ctx):
 
 
 def test_a_hand_mask_round_trips_and_takes_only_hands():
-    spec = _spec(("hands", "handmask.hands"), ("channel.a", "cut.image"),
-                 ("handmask", "cut.mask"), ("cut", "output.2.image"), nodes=(HANDMASK, CUT))
+    spec = _spec(("hands.1", "handmask.1.hands"), ("channel.a", "cut.1.image"),
+                 ("handmask.1", "cut.1.mask"), ("cut.1", "output.2.image"), nodes=(HANDMASK, CUT))
     assert spec.handmasks == (G.HandMaskAt(1),)
     assert {"kind": "handmask"} in spec.to_json()["nodes"]
     assert G.HandMaskAt(2).to_json() == {"kind": "handmask", "instance": 2}
     assert G.read_graph(spec.to_json()).handmasks == spec.handmasks
-    bad = G.read_graph(wired(("shape", "handmask.hands"), ("handmask", "output.2.image"),
+    bad = G.read_graph(wired(("shape.1", "handmask.1.hands"), ("handmask.1", "output.2.image"),
                              *FACTORY_FRAME, nodes=[HANDMASK]))
-    took = G.HANDMASK_TAKES_HANDS.format(dst="handmask.hands")
-    assert bad.notes == (f"wire shape → handmask.hands — {took}",)
-    pic = G.read_graph(wired(("channel.a", "cut.mask"), ("cut", "output.2.image"),
-                             ("channel.a", "cut.image"), *FACTORY_FRAME, nodes=[CUT]))
+    took = G.HANDMASK_TAKES_HANDS.format(dst="handmask.1.hands")
+    assert bad.notes == (f"wire shape.1 → handmask.1.hands — {took}",)
+    pic = G.read_graph(wired(("channel.a", "cut.1.mask"), ("cut.1", "output.2.image"),
+                             ("channel.a", "cut.1.image"), *FACTORY_FRAME, nodes=[CUT]))
     assert pic.notes            # (a picture is never a mask: the rule stands)
     # a hand mask's name is reserved: no effect file is named for it
     assert not G._PLACE_EFFECT.fullmatch("handmask")

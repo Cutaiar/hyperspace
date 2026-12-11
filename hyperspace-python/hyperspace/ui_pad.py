@@ -17,14 +17,14 @@ What is lit is what a control **does**:
   layout unit is `LABEL_UNIT` wide, carries its param's label in
   the bright ink — the same words the desk prints (`ui_desk.text`);
 * the six axes have a **built-in** meaning when no route claims them
-  (`BUILT_IN`, app.frame: the left stick orbits, the right stick's Y
+  (`BUILT_IN`, app.frame: the left stick turns the target, the right stick's Y
   zooms and its X rides the W planes' rates, the triggers ride the 4D
   depth). Such a lane is lit with its label in grey — nothing in the
   table, nothing to unbind, the app's own hand on it, as a grey label on
   the desk is a row that is the meta controller's;
 * a stick a route reads as a dial (``axis:L.NE`` …) shows its eight
   sectors in its well, each filled to how far it reads, and its X and Y say
-  "Left dial · petal" in grey: off the camera job, the reading the panel's
+  "Left dial · petal" in grey: off the steering job, the reading the panel's
   deck's (`pad.dial.*`);
 * every other control is dark: its glyph only.
 
@@ -86,7 +86,7 @@ LABEL_UNIT_H = 28.0
 # left stick orbits, the right stick's Y zooms about centre and its X
 # rides the three W planes' rates, the triggers ride the 4D depth.
 BUILT_IN = {
-    "axis:LX": "Orbit yaw", "axis:LY": "Orbit pitch",
+    "axis:LX": "Turn yaw", "axis:LY": "Turn pitch",
     "axis:RX": "4D spin (W planes)", "axis:RY": "Zoom",
     "axis:LT": "4D depth out", "axis:RT": "4D depth in",
 }
@@ -207,7 +207,7 @@ def _stick_quiet(panel, source: str) -> bool:
 
 def built_in(panel, source: str) -> str:
     """What an axis does with no route on it, for the pad read now: `BUILT_IN`,
-    less what a pad with a layout of its own keeps free (`PadDevice._no_camera_job`)."""
+    less what a pad with a layout of its own keeps free (`PadDevice._no_steering_job`)."""
     model = _model(panel)
     if totem.own_layout(model):
         if source in ("axis:LT", "axis:RT"):
@@ -248,7 +248,7 @@ def _key(table) -> tuple:
 
 def dialed(table) -> set[str]:
     """The sticks ("L", "R") an enabled route reads as a dial (``axis:L.NE`` …,
-    gamepad.DIAL_LANES): their X and Y are off the camera job, as `gamepad.claims` has it."""
+    gamepad.DIAL_LANES): their X and Y are off the steering job, as `gamepad.claims` has it."""
     out = set()
     for b in table.of("axis"):
         stick, dot, sector = b.source.partition(":")[2].partition(".")
@@ -391,7 +391,7 @@ def says(panel, c: gamepad.Control, b: Binding | None) -> str:
 
 
 def label(panel, c: gamepad.Control, b: Binding | None) -> str:
-    """The hover: "LB · view.shape · Shape · pad LB", then how to change
+    """The hover: "LB · shape.1.form · Shape · pad LB", then how to change
     it; a free axis names the app's own hand on it, a dark control says
     it is free."""
     said = says(panel, c, b)
@@ -400,13 +400,13 @@ def label(panel, c: gamepad.Control, b: Binding | None) -> str:
                 + (f"\n{NODE_AWAY_TIP}" if _state(panel)["filled"][id(b)] else ""))
     if b is not None and b in layout_of(_model(panel)).rows:
         return f"{c.glyph} · {b.target} · {said}\n{c.name}\nthis pad's own control: Learn leaves it alone"
-    learn = "right-click a param → Learn pad, then press it here"
+    learn = "right-click a param → Learn → Learn Player n → this pad, then press it here"
     model = gamepad.shown_model(getattr(panel, "pad", None))
     other = gamepad.paired_with(c.source, model)
     if other is not None:             # one degree of freedom with its partner
         word = gamepad.models.glyph(model, gamepad.models.glyph_name(other),
                                      gamepad.glyph(other) or other)
-        learn += f"\none axis with {word}: right-click a param → Learn pair"
+        learn += f"\none axis with {word}: right-click a param → Learn → Learn pair"
     if b is not None and _stick_quiet(panel, c.source):
         return (f"{c.glyph} · {said}\n{c.name}\nits row on {b.target} is heard only while "
                 "the totem reads this pad")
@@ -418,7 +418,7 @@ def label(panel, c: gamepad.Control, b: Binding | None) -> str:
     if stick is not None:
         reading = panel.reg.get(dial_id(stick))
         dial = (f"\nread as a dial ({reading.text() if reading is not None else ''}): its "
-                f"routes are axis:{stick}.N … axis:{stick}.NW, off the camera; GRAPH's "
+                f"routes are axis:{stick}.N … axis:{stick}.NW, off the steering job; GRAPH's "
                 "pad node has each sector's param, and the reading")
     if said:
         whose = "" if dial else " — the app's own, no row in the table"
@@ -662,7 +662,7 @@ def state(panel) -> tuple[str, str]:
     the pad is read, or why there is none."""
     pad = getattr(panel, "pad", None)
     if pad is None:
-        return "off", "No pad is on: click one on the player board (O) to turn it on on this Mac."
+        return "off", "No pad is on: click one in the PLAYERS section to turn it on on this Mac."
     source = getattr(pad, "source", None)
     read = "The pad is read raw, over Bluetooth or USB (gamepad.py)."
     if source == "usb":
@@ -779,8 +779,8 @@ def totem_word(reg) -> tuple[str, str] | None:
     from . import totem
     tip = ("The Joy-Con as a 4D totem (an experiment) — click to switch it "
            f"{'off' if state.on else 'on'}. Its gyro turns three planes, one per axis "
-           "(x → YZ, y → XZ, z → XY); X / Y / B throw x / y / z into W (XW, YW, ZW); "
-           "A (or ↓; a Joy-Con's − or +) resets the shape to the world's axes from where the pad is; a "
+           "(x → YZ, y → XZ, z → XY); the west / north / east buttons throw x / y / z into W (XW, YW, ZW); "
+           "the south button (or ↓; a Joy-Con's − or +) resets the shape to the world's axes from where the pad is; a "
            "DualSense's tilt moves the shape, a Joy-Con's moves nothing.")
     if not state.on:
         return "totem off", tip
@@ -804,6 +804,11 @@ def _totem(panel) -> None:
         ui.tooltip(tip)
         if imgui.is_mouse_clicked(imgui.MouseButton_.left):
             reg["totem.on"].set(not on)
+    if on and reg is not None and reg.get("totem.target") is not None \
+            and hasattr(panel, "_target_combo"):
+        # what it turns: the deck's geometry nodes
+        imgui.same_line()
+        panel._target_combo("totem.target", width=ui.chip_w("shape.1") + 40)
 
 
 def poi_word(reg, pad=None) -> tuple[str, str] | None:
@@ -819,7 +824,7 @@ def poi_word(reg, pad=None) -> tuple[str, str] | None:
            f"switch it {'off' if state.on else 'on'}. The shape is the weight on the "
            "string: swing the pad and it flies round. Length · weight · springiness; "
            "its dials are in the Poi window (\"dials\" beside this) while it is on. "
-           "A (or ↓) resets.")
+           "✕ (or ↓) resets.")
     if not state.on:
         return "poi off", tip
     word = f"poi {poi.readout(state)}"
@@ -894,6 +899,8 @@ def poi_window(panel) -> None:
             except Exception:  # noqa: BLE001, S110 — an imgui without the internal call
                 pass
         if opened:
+            if reg is not None and reg.get("poi.target") is not None:
+                panel._target_combo("poi.target", "weight")
             for key in POI_DIALS:
                 panel.half(f"poi.{key}", label=key)
             panel._check("poi.depth", "depth zooms")

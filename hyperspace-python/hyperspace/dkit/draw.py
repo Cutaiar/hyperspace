@@ -475,7 +475,7 @@ def meter(dl, x, y, w, h, frac, theme, *, track="muted", bar="primary"):
 def sparkline(dl, x, y, w, h, values, col, *, lo=0.0, hi=1.0, fill_a=0.18):
     """A filled area chart. Two polylines rather than a tessellated mesh: the
     fill is a concave polygon, so it goes through add_concave_poly_filled -
-    the same call ui_bands.py:261 already uses for the spectrogram."""
+    the same call ui_spectrogram.py already uses for the spectrogram."""
     if len(values) < 2:
         return
     span = max(hi - lo, 1e-6)
@@ -541,6 +541,10 @@ def icon(dl, name, x, y, size, col, *, width=None, kept=None, slot=None) -> bool
     c = _u32(col)
     if kept is None:
         for ops in subs:
+            dot = _icon_dot(ops)
+            if dot is not None:
+                dl.add_circle_filled(imgui.ImVec2(x + dot[0] * s, y + dot[1] * s), w / 2.0, c)
+                continue
             flags = _icon_path(dl, ops, x, y, s)
             # imgui_bundle orders this (col, thickness, flags), reversing the
             # C++ order; always pass these by keyword
@@ -551,13 +555,35 @@ def icon(dl, name, x, y, size, col, *, width=None, kept=None, slot=None) -> bool
     if got is None or got[0] is not subs or got[1] != at:
         lines = []
         for ops in subs:
+            dot = _icon_dot(ops)
+            if dot is not None:
+                lines.append((imgui.ImVec2(x + dot[0] * s, y + dot[1] * s), None))
+                continue
             flags = _icon_path(dl, ops, x, y, s)
             lines.append(([imgui.ImVec2(p.x, p.y) for p in dl._path], flags))
             dl.path_clear()
         got = kept[slot] = (subs, at, lines)
     for pts, flags in got[2]:              # `path_stroke`, which is `add_polyline` of the path
-        dl.add_polyline(pts, c, thickness=w, flags=flags)
+        if flags is None:                  # a dot: its centre
+            dl.add_circle_filled(pts, w / 2.0, c)
+        else:
+            dl.add_polyline(pts, c, thickness=w, flags=flags)
     return True
+
+
+ICON_DOT = 0.05     # BOX units: a two-point stroke no longer than this is a dot
+
+
+def _icon_dot(ops) -> tuple[float, float] | None:
+    """The centre of a stroke that is a dot, else None. Lucide writes a dot
+    as a line too short to see, for its round caps to make round; the draw
+    list strokes with no caps, so a dot is a filled circle the pen's width."""
+    if len(ops) != 2 or ops[0][0] != "M" or ops[1][0] != "L":
+        return None
+    (_, x0, y0), (_, x1, y1) = ops
+    if abs(x1 - x0) > ICON_DOT or abs(y1 - y0) > ICON_DOT:
+        return None
+    return (x0 + x1) / 2.0, (y0 + y1) / 2.0
 
 
 def _icon_path(dl, ops, x, y, s) -> int:
@@ -748,7 +774,7 @@ def cover_corners(dl, x, y, w, h, radius, backdrop, *, seg: int = 0) -> None:
 
     The shape is `corner_notches`; this is only the draw. Each notch goes up
     as an explicit polygon through add_concave_poly_filled (the call
-    ui_bands.py:261 already uses for the spectrogram) rather than through the
+    ui_spectrogram.py already uses for the spectrogram) rather than through the
     path API's convex fill, which would bridge the arc and cover the box's
     own corner.
     """

@@ -324,21 +324,21 @@ def test_infrared_and_exposure_sink_rows_are_requested_only_when_they_move(monke
 
     # a row sends its reading as a request only when it moves
     monkeypatch.setattr(kinect, "SINK_S", 0.05)
-    d, s = sink_device(sink_row("room", 0, "view.bright"))
+    d, s = sink_device(sink_row("room", 0, "shape.1.bright"))
     d.open()
     try:
         live(d)
-        d.send(Reg(**{"view.bright": 1.0}), None)
+        d.send(Reg(**{"shape.1.bright": 1.0}), None)
         assert until(lambda: [k for _, k, _ in s.applied] == ["ir"])
         assert s.applied[0][2] == 50 and d.driven == {"ir"}
         for _ in range(5):
-            d.send(Reg(**{"view.bright": 1.0}), None)        # the same reading: not asked again
+            d.send(Reg(**{"shape.1.bright": 1.0}), None)        # the same reading: not asked again
         time.sleep(0.1)
         assert len(s.applied) == 1
-        d.send(Reg(**{"view.bright": 0.0}), None)             # a rate limit: too soon after the last
+        d.send(Reg(**{"shape.1.bright": 0.0}), None)             # a rate limit: too soon after the last
         assert len(s.applied) == 1
         time.sleep(0.06)
-        d.send(Reg(**{"view.bright": 0.0}), None)
+        d.send(Reg(**{"shape.1.bright": 0.0}), None)
         assert until(lambda: [v for _, _, v in s.applied] == [50, 1])
     finally:
         d.close()

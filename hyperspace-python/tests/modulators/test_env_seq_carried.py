@@ -149,7 +149,7 @@ def test_a_refused_load_keeps_the_extra_voices_and_their_values(tmp_path):
     app = make_app(tmp_path)
     reg = app.reg
     doc = app.loaded_patch.document("x")  # four LFOs, five envelopes
-    bad = {**doc, "values": {**doc["values"], "view.bright": "fast"}}
+    bad = {**doc, "values": {**doc["values"], "shape.1.bright": "fast"}}
     n = app.lfos.add()
     reg[f"lfo.{n}.depth"].set(0.9)
     reg[f"lfo.{n}.rate"].set(7.0)
@@ -254,12 +254,11 @@ def test_the_refusal_names_the_count_or_the_ids():
 def test_the_tooltips_and_the_graph_picker_say_the_banks_reason():
     from types import SimpleNamespace
 
-    from hyperspace import ui_graph, ui_lfo, ui_seq
+    from hyperspace import ui_graph, ui_seq
 
     r = rig()
     r.lfos.add(modbank.MAX_ID)
     r.envs.add(modbank.MAX_ID)
-    assert ui_lfo.add_tip(r.lfos) == r.lfos.refusal()
     assert ui_seq.add_tip(r.envs) == r.envs.refusal()
     panel = SimpleNamespace(router=r.router, reg=r.reg, library=None, midi=None)
     assert ui_graph.add_refusal(panel, "lfo") == r.lfos.refusal()
@@ -268,7 +267,7 @@ def test_the_tooltips_and_the_graph_picker_say_the_banks_reason():
     e = graphview.Edit(r.router.table, r.reg, r.router, view)
     assert e.add_voice("env") == r.envs.refusal()
     # with room, the tip offers the next one
-    assert "LFO" in ui_lfo.add_tip(rig().lfos) and "env 6" in ui_seq.add_tip(rig().envs)
+    assert "env 6" in ui_seq.add_tip(rig().envs)
 
 
 def test_removing_the_top_voice_then_adding_does_not_reuse_its_id():

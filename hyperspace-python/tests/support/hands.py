@@ -7,16 +7,15 @@ import math
 from types import SimpleNamespace as NS
 
 from hyperspace import hands
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.hands import HandSettings, HandsIO, features
 from hyperspace.learn import Learn
 from hyperspace.library import Library
 from hyperspace.midi import MidiIO
-from hyperspace.params import build_registry
+from hyperspace.params import build_registry, declare_nodes
 from hyperspace.routing import Bindings, Router
 from hyperspace.view import ViewState
+from support.analyzer import engine
 
 DT = 1 / 60
 
@@ -105,12 +104,13 @@ def run(r, frames=1, *hs_, learn=None, router=None, fresh=True):
 
 def make_app(tmp_path):
     """The host's half the hands meet: registry, table, Learn, MIDI, router."""
-    chain = Analyzer(Analyser())
-    control = Control(chain)
+    audio, _ = engine()
+    control = Control(audio)
     view = ViewState()
     lib = Library(tmp_path)
-    reg = build_registry(view, control, NS(chain=chain), lib.install)
-    table = Bindings.load(tmp_path / "bindings.json", legacy_midi=None)
+    reg = build_registry(view, control, audio, lib.install)
+    declare_nodes(reg, "instances", ["instances.1"])   # the shape's copies' node
+    table = Bindings.load(tmp_path / "bindings.json")
 
     class Quiet:
         def iter_pending(self):

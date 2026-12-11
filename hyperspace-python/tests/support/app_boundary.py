@@ -10,6 +10,7 @@ import pytest
 
 from hyperspace import app, devices
 from hyperspace.ui import PageHistory
+from hyperspace.view import SHAPE
 
 
 class FakeGlfw:
@@ -63,7 +64,7 @@ class Stub:
         return call
 
     def __getitem__(self, pid):
-        """reg["view.depth4"]: a param stub named by its id, recording its
+        """reg["shape.1.depth4"]: a param stub named by its id, recording its
         relative writes (`nudge`, `scale`) on the same log."""
         return Stub(pid, self._log, base=2.0, lo=1.0, hi=20.0)
 
@@ -91,24 +92,25 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
     panel = Stub("panel", log, restart_requested=False, page=1, history=PageHistory(1))
     renderer = Stub("renderer", log)
     # the four devices as the registry's shims over recording stubs, in
-    # today's list order (config.DEVICE_TABLES): the pad, MIDI, the hands,
+    # the default list's order (config.DEFAULT_DEVICES): the pad, MIDI, the hands,
     # the bridge — each counted open because it holds an adapter
     midi = Stub("midi", log, on=True, error="", last="", bindings=[])
     midi.name = ""
     rig = devices.DeviceRegistry(devices=[
-        devices.PadDevice("pad", None, devices.Context(reg=reg), io=pad),   # its camera job's reg
+        devices.PadDevice("pad", None, devices.Context(reg=reg), io=pad),   # its steering job's reg
         devices.MidiDevice("apc40", io=midi),
         devices.HandsDevice("leap", io=Stub("hands", log, status="tracking", last="",
                                             source=SimpleNamespace(on=True))),
         # the bridge's sink half reads the table's sink rows:
-        # `table.sinks` then `bridge.send_values`, the path a live rig runs
+        # `table.sinks` then `bridge.send_values`, the path a live environment runs
         devices.BridgeDevice(
             "bridge", None,
             devices.Context(table=SimpleNamespace(
                 sinks=lambda role: log.append("table.sinks") or [])),
             io=Stub("bridge", log, on=True, error=""), audio=audio)])
     h = app.Host(
-        reg=reg, view=Stub("view", log, zoom=1.0, pan=[0.0, 0.0]), control=Stub("control", log),
+        reg=reg, view=Stub("view", log, nodes={SHAPE: Stub("shape", log, zoom=1.0, pan=[0.0, 0.0])}),
+        control=Stub("control", log),
         audio=audio,
         # the router's sources are what the feeds go to
         router=Stub("router", log, sources=Stub("sources", log)),
@@ -129,7 +131,7 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
 # the draw. The devices poll in the scene-setter slot (the
 # registry, in list order — the pad's rows, then MIDI's), the sources feed
 # in the feed slot (the hands feed `hand`, the bridge feeds `ext`), and the
-# sinks run after `reg.apply` (`devices.send`). The sticks' camera job is the pad device's own (`gamepad.steer`, in
+# sinks run after `reg.apply` (`devices.send`). The sticks' steering job is the pad device's own (`gamepad.steer`, in
 # its `act`), so it runs right after the pad's rows, before MIDI's. The bridge is two halves — its ports looked for again in its `poll`,
 # the ext lanes received and published in the feed slot, the out half a
 # sink after `reg.apply` (effective values, no longer a frame behind)
@@ -152,8 +154,9 @@ ORDER = [
     "router.modulate", "reg.apply",                  # the pass (the LFOs step inside it,
                                                      # then one commit
     "table.sinks", "bridge.send_values",             # devices.send: the sinks' rows
-    "view.integrate", "view.reroot",                 # the turn; a fractal's view re-rooted
-    "world.home", "world.frame",                     # the shape's home, puppets, physics
+    "view.integrate", "shape.reroot",                # the turn; a fractal's view re-rooted
+    "world.sync", "world.frame",                     # every node placed, puppets, physics
+    "audio.controls",                                # the renderer's bands: the desk's analyzer's
     "render.draw", "panel.draw",                     # the two windows
 ]
 

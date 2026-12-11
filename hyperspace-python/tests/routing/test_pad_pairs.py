@@ -56,19 +56,19 @@ def test_a_pair_lane_reads_its_poles_and_rests_at_half(rig, script):
 @pytest.mark.parametrize("how", ["pad lost", "device closed"])
 def test_a_lost_or_closed_pad_unfeeds_its_pairs_and_the_route_lets_go(rig, how):
     clear_pad_rows(rig.table)            # the factory `hat:N` row would step the base too
-    p = rig.reg["view.bright"]
+    p = rig.reg["shape.1.bright"]
     rig.table.add(Binding(HAT, p.id, "push", 0.5))
     pad, other = ScriptedPad(), ScriptedPad()
     pad.frame()
     rig.router.pad(pad, 0.0)
-    rig.router.modulate(None, dt=1 / 60)
+    rig.router.modulate(dt=1 / 60)
     rig.reg.apply()
     rest = p.value
     pad.frame(hat=UP)
     other.frame(hat=UP)
     rig.router.pad(pad, 0.1)
     rig.router.pad(other, 0.1, role="p2")
-    rig.router.modulate(None, dt=1 / 60)
+    rig.router.modulate(dt=1 / 60)
     rig.reg.apply()
     assert p.value > rest
     assert rig.router.feeds["pair"] is not None
@@ -80,7 +80,7 @@ def test_a_lost_or_closed_pad_unfeeds_its_pairs_and_the_route_lets_go(rig, how):
         rig.router.pad_lost()
     assert rig.router.feeds["pair"] is None
     assert rig.router.feeds["pair@p2"] is not None      # the second pad's is its own
-    rig.router.modulate(None, dt=1 / 60)
+    rig.router.modulate(dt=1 / 60)
     rig.reg.apply()
     assert p.value == pytest.approx(rest)
     rig.router.pad_lost("p2")
@@ -90,7 +90,7 @@ def test_a_lost_or_closed_pad_unfeeds_its_pairs_and_the_route_lets_go(rig, how):
 def test_a_step_row_on_a_pair_acts_as_the_two_rows_it_stands_for(rig):
     """The step model, the neutral default: the same steps, in the same order,
     as `hat:N +3` and `hat:S −3`, the file's two rows."""
-    p = rig.reg["view.bright"]
+    p = rig.reg["shape.1.bright"]
     script = [{"hat": UP}, {}, {"hat": UP | DOWN}, {"hat": DOWN}, {}, {"hat": DOWN}]
 
     def run(rows) -> list[int]:
@@ -116,7 +116,7 @@ def test_a_step_row_on_a_pair_acts_as_the_two_rows_it_stands_for(rig):
 
 def test_other_button_ops_on_a_pair_are_refused(rig):
     with pytest.raises(ValueError):
-        rig.table.add(Binding("pair:hat.N/hat.S", "view.faces", "toggle"))
+        rig.table.add(Binding("pair:hat.N/hat.S", "shape.1.faces", "toggle"))
 
 
 def test_a_second_pads_pair_is_its_own(rig, players_rig):
@@ -127,7 +127,7 @@ def test_a_second_pads_pair_is_its_own(rig, players_rig):
     rig.router.pad(second, 0.0, role="p2")
     assert lane(rig, "pair:hat.N/hat.S") == 0.5
     assert lane(rig, "pair@p2:hat.N/hat.S") == 1.0
-    p = rig.reg["view.speed"]
+    p = rig.reg["shape.1.speed"]
     rig.table.add(Binding("pair@p2:hat.N/hat.S", p.id, "step", 1.0))
     was = p.position()
     first.frame(hat=UP)
@@ -144,8 +144,8 @@ def test_a_second_pads_pair_is_its_own(rig, players_rig):
     # two players' pads on two decks: a pair at p2 fires from player 2's pad only
     swapped(players_rig)
     rig = players_rig
-    q = rig.one.reg["view.bright"]
-    rig.one.table.add(Binding("pair@p2:S/E", "view.bright", "step", 1.0))
+    q = rig.one.reg["shape.1.bright"]
+    rig.one.table.add(Binding("pair@p2:S/E", "shape.1.bright", "step", 1.0))
     rig.frame()
     was = q.value
     rig.pad2.press("S")                          # role `p2`: player 1's, the bare pad
@@ -170,10 +170,10 @@ def test_a_pair_resolves_only_from_two_real_buttons(rig, first):
     pad = ScriptedPad()
     if first == "the row":
         # a pair no model has is declared by its row: the pass reads the row
-        rig.table.add(Binding("pair:S/hat.N", "view.bright", "push", 0.5))
+        rig.table.add(Binding("pair:S/hat.N", "shape.1.bright", "push", 0.5))
         pad.frame()
         rig.router.pad(pad, 0.0)
-        rig.router.modulate(None, dt=1 / 60)
+        rig.router.modulate(dt=1 / 60)
         pad.frame(hat=UP)
         rig.router.pad(pad, 0.1)
         assert lane(rig, "pair:S/hat.N") == 0.0

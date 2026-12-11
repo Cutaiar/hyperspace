@@ -5,12 +5,14 @@ beat, every light is change-gated, and a redraw darkens what no row draws."""
 from __future__ import annotations
 
 import pytest
+from support import band_presets
 from support.midi import K_MIX, TICK, cc, note, push, rig, shift, slew_rig  # noqa: F401
 
 from devices._4 import rings, sent_cc, sent_notes
 from hyperspace import apc40, ui_routing
 from hyperspace.midi import PICKUP_TOL
 from hyperspace.routing import Binding
+from hyperspace.view import shape_of
 
 
 def test_a_ring_shows_the_base_and_never_chases_a_performer(rig):
@@ -18,7 +20,7 @@ def test_a_ring_shows_the_base_and_never_chases_a_performer(rig):
     the base, so a performer moving the effective value sends nothing, the base
     moving does, and the knob itself turns the base while the performer's
     offset stays exactly where it was."""
-    reg, b = rig.reg, rig.reg["view.bright"]
+    reg, b = rig.reg, rig.reg["shape.1.bright"]
 
     def bright_rings():
         return [m.value for m in rig.out.sent
@@ -57,8 +59,8 @@ def test_a_ring_shows_the_base_and_never_chases_a_performer(rig):
     # without smoothing sends, on the same poll, never the base in flight, so
     # the encoder is left where the hand has it. The whole turn's ring
     # messages are the ones smoothing-off sends.
-    mix = reg["view.pattern_mix"]
-    row = next(x for x in rig.midi.bindings if x.target == "view.pattern_mix")
+    mix = reg["pattern.1.mix"]
+    row = next(x for x in rig.midi.bindings if x.target == "pattern.1.mix")
     turn = [70, 71, 73, 76, 80, 90, 127, 126, 64, 63, 0]
 
     def play(seconds):
@@ -91,7 +93,7 @@ def test_a_ring_shows_the_base_and_never_chases_a_performer(rig):
 
 
 def test_feedback_is_change_gated(rig):
-    b = rig.reg["view.bright"]
+    b = rig.reg["shape.1.bright"]
     sent = [m for m in rig.out.sent if m.type == "control_change" and m.control == 0x30]
     assert len(sent) == 1 and sent[0].value == round(b.norm * 127)  # sent on connect
     rig.out.sent.clear()
@@ -104,19 +106,21 @@ def test_feedback_is_change_gated(rig):
     assert sent[-1].value == round(0.25 * 127)
 
 
-def test_select_and_scene_leds_and_the_band_rings_show_the_selection(rig):
+def test_select_and_analyzer_preset_leds_and_the_band_rings_show_the_selection(rig):
     push(rig, note(apc40.N_SELECT, channel=4))
     assert rig.control.selb == 4
     lit = {(m.channel, m.note): m.velocity for m in rig.out.sent if m.type == "note_on"}
     assert lit[(4, apc40.N_SELECT)] == 1
     assert lit[(0, apc40.N_SELECT)] == 0
-    shift(rig)                                    # the band scenes are the global layer's
-    push(rig, note(apc40.N_CLIP[1], channel=3))   # scene 3
-    assert rig.control.scene == 3
+    band_presets.seed(rig.home)
+    shift(rig)                                    # the analyzer presets are the global layer's
+    push(rig, note(apc40.N_CLIP[1], channel=3))   # the list's fourth
+    assert rig.control.current.get("analyzer") == band_presets.NAMES[3]
+    rig.midi.poll()
     lit = {(m.channel, m.note): m.velocity for m in rig.out.sent if m.type == "note_on"}
     assert lit[(3, apc40.N_CLIP[1])] == apc40.YELLOW
-    push(rig, note(apc40.N_CLIP[2], channel=1))   # scene 9
-    assert rig.control.scene == 9
+    push(rig, note(apc40.N_CLIP[2], channel=1))   # the list's tenth
+    assert rig.control.current.get("analyzer") == band_presets.NAMES[9]
 
     # the strip's rings are the global layer's, which is still up
     def ring(ccn):
@@ -124,8 +128,8 @@ def test_select_and_scene_leds_and_the_band_rings_show_the_selection(rig):
                 if m.type == "control_change" and m.control == ccn][-1]
 
     assert rig.midi.table.layer == "global"
-    rig.reg["band.0.thr"].set_norm(0.1)
-    rig.reg["band.2.thr"].set_norm(0.9)
+    rig.reg["band.analyzer.0.thr"].set_norm(0.1)
+    rig.reg["band.analyzer.2.thr"].set_norm(0.9)
     rig.control.selb = 0
     rig.midi.poll()
     assert ring(0x17) == round(0.1 * 127)
@@ -161,10 +165,10 @@ def test_a_load_relights_the_whole_desk_and_a_control_with_no_row_goes_dark(rig)
     the up layer goes is sent dark, by a load with a smaller desk and by the
     ROUTING page's x, not left showing the old state while it does nothing."""
     t, view = rig.midi.table, rig.view
-    # view.plane.ZW (activator 1) and view.inst_rate: preset-only (the
+    # view.plane.ZW (activator 1) and instances.1.rate: preset-only (the
     # render toggles on scene launch 1-4 are invariant)
     points, knob6 = apc40.N_ACTIVATOR, 0x35
-    rig.reg["view.plane.ZW"].set(True)
+    rig.reg["shape.1.plane.ZW"].set(True)
     rig.midi.poll()
     assert sent_notes(rig, points)[-1] > 0                           # lit
     assert sent_cc(rig, knob6 + 8)[-1] != apc40.RING_OFF             # a ring style
@@ -191,12 +195,12 @@ def test_a_load_relights_the_whole_desk_and_a_control_with_no_row_goes_dark(rig)
                 assert off.value in sent_cc(rig, off.control, off.channel), c.source
     # a load whose desk leaves both unmapped
     rig.out.sent.clear()
-    t.set_desk([{"source": f"note:0:{apc40.N_SCENE[4]}", "target": "view.faces",
+    t.set_desk([{"source": f"note:0:{apc40.N_SCENE[4]}", "target": "shape.1.faces",
                  "op": "toggle", "feedback": "led", "on": 1}])
     rig.midi.poll()
     assert sent_notes(rig, points) == [0]
     assert sent_cc(rig, knob6 + 8) == [apc40.RING_OFF]
-    view.faces = True
+    shape_of(view).faces = True
     rig.midi.poll()
     faces = apc40.N_SCENE[4]
     assert sent_notes(rig, faces)[-1] == 1

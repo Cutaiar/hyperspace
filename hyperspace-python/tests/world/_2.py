@@ -6,12 +6,27 @@ import numpy as np
 
 from hyperspace import grip as R
 from hyperspace import world as W
+from hyperspace.view import ShapeState
 
 RNG = np.random.default_rng(60)
 
 
 def quat() -> np.ndarray:
     return W.qnorm(RNG.normal(size=4))
+
+
+def home(zoom: float = 1.0, pan=(0.0, 0.0), yaw: float = 0.0, pitch: float = 0.0) -> W.Pose:
+    """The shape node's pose at scale `zoom`, position `pan` (y down), turned
+    `yaw` then `pitch`: what the world places `shape.1` at."""
+    return ShapeState.at(zoom=zoom, pan=pan, yaw=yaw, pitch=pitch).pose
+
+
+def placed(at: W.Pose | None = None) -> W.World:
+    """The default world (the palms) with the shape node `shape.1` placed at
+    `at` (None the identity), as `World.sync` places it."""
+    w = W.World.default()
+    w.sync({"shape.1": at if at is not None else W.Pose()})
+    return w
 
 
 def palm(q, at) -> tuple:
@@ -21,8 +36,8 @@ def palm(q, at) -> tuple:
 def rigged(coupling: float = 1.0, *, zoom: float = 0.7, pan=(0.2, 0.1), drag: float = 0.0,
            **state) -> tuple[W.World, R.GripState, dict]:
     """A world with the grip on, the holding clutch a dict entry the test flips."""
-    w = W.World.default()
-    w.home("shape", W.shape_home(zoom, pan))
+    w = placed()
+    w.home("shape.1", home(zoom, pan))
     st = R.GripState(on=True, coupling=coupling, drag=drag, **state)
     gates: dict[str, bool] = {}
     R.apply(w, st, lambda a: gates.get(a, False))

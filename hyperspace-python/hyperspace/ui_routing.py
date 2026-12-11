@@ -23,7 +23,8 @@ strip, ⇧F) writes the loadable patch. New desk rows come from Learn (right-cli
 a control, then move a knob or button — midi.py's `_learned`).
 
 The routes. Rows are the router's `push` / `position` routes from
-`lane:i` (and `ext:i` / `hand:<name>` when the bridge / hands feed them), two lines each:
+an analyzer's `lane@<id>:i` (and `ext:i` / `hand:<name>` when the bridge / hands feed
+them), two lines each:
 
   [on] source        target ▾        feel   op ▾        ×
        depth ──────── rest  × scale ▾   ▮▮▮▯▯│ live
@@ -44,7 +45,7 @@ throw for `position`; `rest` (push rows only) is the source reading that
 pushes nothing — normally the source's own, what its adapter publishes
 in `Router.rests`, shown dimmed; dragging it makes the row's own number,
 "auto" gives it back; scale names the meta controller's attenuator — a **shared meta**
-param (the drive fader, `master.gain`) — or none, never a performance
+param (an analyzer's drive, `band.<id>.gain`) — or none, never a performance
 param: a macro scales a route as its depth
 subscriber, shown read-only as a "× macro.N" chip. No
 route lands on a meta param (`route_target`: tuning
@@ -108,7 +109,8 @@ meant to set; until it does, the table is found through the MIDI
 adapter (it shares it) and a Router is made over it — everything works
 but the bridge's `ext` feeds, which that router never sees. Right-click
 on any widget elsewhere offers "Route a lane here…" (`ctx_item`): a
-`lane:<selected band>` → that param `push` route at `learn.LANE_DEPTH`
+`lane@<id>:<selected band>` of the analyzer the desk controls → that param `push`
+route at `learn.LANE_DEPTH`
 (the calm depth a band lane lands at everywhere), and the page opens on it.
 """
 
@@ -120,8 +122,7 @@ from dataclasses import replace
 
 from imgui_bundle import imgui
 
-from . import apc40, motion, ui, ui_feel, ui_loadable, undo
-from .bands import CEIL
+from . import apc40, motion, patches, ui, ui_feel, ui_loadable, undo
 from .groupwords import group_word
 from .learn import (
     CANCEL,
@@ -147,6 +148,7 @@ from .motion import Motion
 from .params import Kind, Param, is_shared_meta_id, part_of
 from .routing import (
     OP_WORDS,
+    QUALIFIER,
     SAVE_PARAM,
     SHIFT_PARAM,
     TURN_OP,
@@ -156,6 +158,7 @@ from .routing import (
     Router,
     Sub,
     base_refusal,
+    base_scheme,
     base_sub,
     factory_desk,
     is_meta_row,
@@ -405,14 +408,18 @@ def router_of(panel) -> Router | None:
 
 def add_route(panel, target: str, source: str | None = None, depth: float = LANE_DEPTH,
               op: str = "push") -> Binding | None:
-    """A new `push` row from the selected band's lane (or `source`) to
-    target, into the loaded patch (no file written); it rests where its
-    source does and travels on the default feel (`motion.DEFAULT_ROUTE_FEEL`,
-    the `smooth` spring). None when the target
+    """A new `push` row from the selected band's lane of the analyzer the desk
+    controls (or `source`) to target, into the loaded patch (no file written);
+    it rests where its source does and travels on the default feel
+    (`motion.DEFAULT_ROUTE_FEEL`, the `smooth` spring). None when the target
     already has a performer — the prompt is up, and *Replace* puts the
-    row in."""
+    row in — or when there is no source: no `source` and no analyzer."""
     router = router_of(panel)
-    src = source or f"lane:{panel.control.selb}"
+    lst = panel.control.lst
+    src = source or (f"lane@{lst.id}:{panel.control.selb}" if lst is not None else None)
+    if src is None:
+        _state(panel)["error"] = "routing: no analyzer to route from"
+        return None
     b = Binding(src, target, op, depth, motion=motion.DEFAULT_ROUTE_FEEL)
     why = router.table.refusal(b)
     if why is not None:                  # the referee's words, where the page shows them
@@ -556,8 +563,20 @@ def answer(panel, replace_it: bool) -> None:
 # is up the hands learn nothing (`Learn.hold`, kept in step every frame).
 
 SHEET_W = 560.0
+DEVICE_SHEET_TIP = ("Each device: which setup it has, the environment's or the group's. The "
+                    "group's changes the entry in the device list")
 SHEET_TIP = ("Each row: which keeps this control — the patch's row, or the one the loadable "
              "patch has. A row the loadable patch keeps is not added; the group says so")
+
+
+def device_differs(panel, landing) -> dict[str, tuple[dict, dict]]:
+    """The landing's device members the environment lists set up differently
+    in a field the group's setup can be taken for (`patches.DevicePlan.offered`),
+    the sheet's device rows; {} with no device list on this Mac."""
+    store = getattr(getattr(panel, "devices", None), "store", None)
+    if store is None or not landing.devices:
+        return {}
+    return patches.device_plan(landing.devices, store.raw).offered
 
 
 def sheet(panel):
@@ -573,9 +592,20 @@ def choose(panel, k: int, which: str) -> None:
         q[1][k] = which
 
 
+def choose_device(panel, role: str, which: str) -> None:
+    """Device `role`'s row answered: ``"patch"`` (the group's setup) or
+    ``"preset"`` (the environment's). The answers are keyed by role beside
+    the conflicts' indexes."""
+    q = getattr(panel, "spawn_question", None)
+    if q is not None and role in device_differs(panel, q[0]):
+        q[1][role] = which
+
+
 def keep_all(panel, which: str = "preset") -> None:
-    """**keep all existing** (every row to the loadable patch) — or, with
-    ``"patch"``, **take all** (every row back to the patch)."""
+    """**keep all existing** (every control row to the loadable patch) — or, with
+    ``"patch"``, **take all** (every control row back to the patch). The device
+    rows are not touched: each is answered on its own, since the group's
+    setup changes the shared device list."""
     q = getattr(panel, "spawn_question", None)
     if q is not None:
         for k in range(len(q[0].conflicts)):
@@ -597,10 +627,83 @@ def settle_sheet(panel, go: bool):
     return on_spawn(dict(choices)) if go else on_cancel()
 
 
+# ---- the removal sheet — deleting devices from the shared list ----
+#
+# `panel.removal_question = (removal, names, on_remove, on_cancel)`: a
+# `graphview.Removal` (the roles to take out of the device list and the rows that
+# go dormant), each role's words, and what Remove and Cancel do. The same modal
+# draws it, at the Replace / Keep prompt's width, and holds the hands' learn.
+
+REMOVAL_TIP = ("The device list is the rig's, shared by every patch and both Macs: the "
+               "devices leave it for all of them, and no patch file is touched")
+DORMANT_TIP = ("A row whose source is gone rests, and stays in the patch; it wakes when "
+               "a device of the same role is listed again")
+
+
+def removal_sheet(panel):
+    """(removal, names) of the removal sheet up now, or None."""
+    q = getattr(panel, "removal_question", None)
+    return None if q is None else (q[0], q[1])
+
+
+def settle_removal(panel, go: bool):
+    """**Remove** (`go`) or **Cancel** (nothing changes). The sheet goes first,
+    so the hands may learn again; returns what the answer returned."""
+    q = getattr(panel, "removal_question", None)
+    if q is None:
+        return None
+    panel.removal_question = None
+    lrn = getattr(panel, "learn", None)
+    if lrn is not None and hasattr(lrn, "hold"):
+        lrn.hold(False)
+    return q[2]() if go else q[3]()
+
+
+def resting_words(n: int) -> str:
+    """"3 routes in this patch will rest until a device of those roles is listed
+    again"; "" for none."""
+    if n <= 0:
+        return ""
+    return (f"{n} route{'' if n == 1 else 's'} in this patch will rest until a device of "
+            f"{'that role is' if n == 1 else 'those roles is'} listed again; "
+            "other patches' rows rest too")
+
+
+def _removal_body(panel, removal, names) -> None:
+    """The sheet's body: what leaves the list, the routes that rest, **Remove** /
+    **Cancel**."""
+    ui._micro("remove from the device list")
+    imgui.text_wrapped("Every patch loses:")
+    if imgui.is_item_hovered():
+        ui.tooltip(REMOVAL_TIP)
+    imgui.indent()
+    for role in removal.roles:
+        imgui.text_wrapped(names.get(role, role))
+    imgui.unindent()
+    words = resting_words(removal.dormant)
+    if words:
+        imgui.spacing()
+        imgui.text_colored(ui.WARN, words)
+        if imgui.is_item_hovered():
+            ui.tooltip(DORMANT_TIP)
+    imgui.spacing()
+    if ui.chip("Remove##removal"):
+        settle_removal(panel, True)
+        imgui.close_current_popup()
+    if imgui.is_item_hovered():
+        ui.tooltip(REMOVAL_TIP)
+    imgui.same_line()
+    if ui.chip("Cancel##removal"):
+        settle_removal(panel, False)
+        imgui.close_current_popup()
+    if imgui.is_item_hovered():
+        ui.tooltip("Remove nothing")
+
+
 def conflict_words(c) -> tuple[str, str, str]:
     """A conflict as the sheet says it (`patches.Conflict`): (what is
     contested, the patch's side, the loadable patch's side) — "K1", then
-    ``fx.acid.2.speed`` and ``view.bright``; a param a performer owns, then
+    ``acid.2.speed`` and ``shape.1.bright``; a param a performer owns, then
     each side's source in words."""
     from .routing import row_words
 
@@ -614,8 +717,8 @@ def conflict_words(c) -> tuple[str, str, str]:
 
 def sheet_wants(panel, landing, choices=None) -> list[str]:
     """The patch's wants the meta controller lacks, one line per device role
-    (the words over the landing's rows): "apc40 (lost): K1", "leap (not
-    in this rig): right hand y". With the sheet's `choices` (conflict index
+    (the words over the landing's rows): "apc40 (lost): K1", "leap (not set up
+    on this Mac): right hand y". With the sheet's `choices` (conflict index
     → ``"patch"`` / ``"preset"``), a row the loadable patch kept is not the patch's
     and waits for nothing (what `land_spawn` says after the landing)."""
     from types import SimpleNamespace
@@ -656,6 +759,9 @@ def _sheet(panel, landing, choices) -> None:
     imgui.text_wrapped(sheet_title(panel, landing))
     if landing.conflicts:
         _control_rows(panel, landing, choices)
+    differ = device_differs(panel, landing)
+    if differ:
+        _device_rows(differ, panel, choices)
     wants = sheet_wants(panel, landing)
     if wants:
         imgui.spacing()
@@ -706,6 +812,45 @@ def _control_rows(panel, landing, choices) -> None:
         ui.tooltip("Every row back to the patch")
 
 
+DEVICE_WORDS_MAX = 36           # characters of a device's fields a sheet chip shows; the tooltip has all
+
+
+def device_words(setup: dict) -> str:
+    """A device's differing fields as the sheet says them: "taps [[2, 1.0]]"."""
+    return ", ".join(f"{k} {v}" for k, v in setup.items())
+
+
+def _short(words: str) -> str:
+    return words if len(words) <= DEVICE_WORDS_MAX else words[:DEVICE_WORDS_MAX - 1] + "…"
+
+
+def _device_rows(differ, panel, choices) -> None:
+    """The sheet's device rows: per role the environment lists set up
+    differently, **the environment's** / **the group's**, lit as answered
+    (the environment's at first: nothing listed is changed unasked)."""
+    plan = patches.DevicePlan((), (), differ)
+    imgui.spacing()
+    imgui.text_disabled(f"{len(differ)} device{'' if len(differ) == 1 else 's'} the "
+                        "environment lists set up differently: which keeps each?")
+    if imgui.is_item_hovered():
+        ui.tooltip(DEVICE_SHEET_TIP)
+    for role in differ:
+        have, mine = plan.differing(role)
+        imgui.text(f"{role}:")
+        imgui.indent()
+        if ui.lit_chip(f"the environment's: {_short(device_words(have))}##sheet.{role}.env",
+                       choices.get(role) != "patch"):
+            choose_device(panel, role, "preset")
+        if imgui.is_item_hovered():
+            ui.tooltip(device_words(have))
+        if ui.lit_chip(f"the group's: {_short(device_words(mine))}##sheet.{role}.group",
+                       choices.get(role) == "patch"):
+            choose_device(panel, role, "patch")
+        if imgui.is_item_hovered():
+            ui.tooltip(device_words(mine))
+        imgui.unindent()
+
+
 def modal(panel) -> None:
     """The Replace / Keep modal, drawn by the panel every frame — before
     anything else it draws, so a question shows on any page, with the
@@ -718,12 +863,14 @@ def modal(panel) -> None:
     sq = getattr(panel, "spawn_question", None)
     lrn = getattr(panel, "learn", None)
     pair = pair_question_up(panel)
+    rq = getattr(panel, "removal_question", None)
     if lrn is not None and hasattr(lrn, "hold"):
-        lrn.hold(sq is not None or pair is not None)
+        lrn.hold(sq is not None or pair is not None or rq is not None)
     q = _question(panel)
     st["modal"] = False                 # did the modal draw this frame (tests read it)
     st["sheet"] = False                 # …and was it the spawn's sheet
-    if q is None and sq is None and pair is None:
+    st["removal"] = False               # …or the removal's
+    if q is None and sq is None and pair is None and rq is None:
         if imgui.is_popup_open(PROMPT):                  # stale: the question went away
             opened, _ = imgui.begin_popup_modal(PROMPT, None, imgui.WindowFlags_.no_title_bar)
             if opened:
@@ -748,6 +895,11 @@ def modal(panel) -> None:
         return
     if pair is not None:
         _pair_body(panel, pair)
+        imgui.end_popup()
+        return
+    if rq is not None:
+        st["removal"] = True
+        _removal_body(panel, rq[0], rq[1])
         imgui.end_popup()
         return
     old, new, _ = q
@@ -830,23 +982,24 @@ def ctx_item(panel, p: Param) -> None:
 # ---- the rows ----
 
 def source_schemes(router: Router) -> list[str]:
-    """The continuous schemes the combo offers after the analyzer's lanes,
-    in order (no fixed list here): the router's — the device
-    registry's `continuous_schemes`, `lfo` then each listed device's feeds
-    — then any other scheme a performer row names, so a loadable patch's row on a
-    device this rig lacks still shows its source."""
-    out = [sc for sc in router.schemes() if sc != "lane"]
+    """The continuous schemes the combo offers, in order (no fixed list
+    here): the router's — the device registry's `continuous_schemes`, `lfo`
+    then each listed device's feeds — then any other scheme a performer row
+    names, so a loadable patch's row on a device this environment lacks
+    still shows its source."""
+    out = list(router.schemes())
     for b in router.table.routes():
         # its Router key, qualifier and all (``axis@p2``)
-        if b.head != "lane" and b.head not in out:
+        if b.head not in out:
             out.append(b.head)
     return out
 
 
 def _sources(panel, router: Router) -> list[tuple[str, str]]:
-    """(source, label) the combo offers: every analyzer lane as "i NAME"
-    (the names the audio engine publishes each frame, `AudioEngine.publish`),
-    then each continuous scheme the registry lists (`source_schemes`) that
+    """(source, label) the combo offers: each analyzer's lanes first, by its
+    name and the band's (the names the audio engine publishes each frame,
+    `AudioEngine.publish`), then each continuous scheme the registry lists
+    (`source_schemes`) that
     is around — its device has published labels, it is being fed this
     frame, or a row names it — one
     entry per lane, labelled as the adapter says ("lfo LFO 1") or by
@@ -856,12 +1009,28 @@ def _sources(panel, router: Router) -> list[tuple[str, str]]:
     lanes' labels like any device, and a scheme no device
     publishes offers the lanes its rows name."""
     labels = getattr(router, "labels", {})
-    # the lanes as the engine published them (AudioEngine.publish, each
-    # frame); until it has — a panel with no frame loop behind it — the
-    # chain's own names, so the combo always offers the lanes
-    lanes = labels.get("lane") or panel.audio.chain.band_names
-    out = [(f"lane:{i}", f"{i} {name}") for i, name in enumerate(lanes)]
-    for scheme in source_schemes(router):
+    out: list[tuple[str, str]] = []
+    schemes = source_schemes(router)
+    # each analyzer device's lanes, by the analyzer's name (`analyzer_words`);
+    # one whose name another shares is told apart by its id, and one this
+    # environment does not list offers the lanes its rows name, by number.
+    # Until the engine has published (a panel with no frame loop behind it)
+    # a listed analyzer's names are its own, so the combo always offers them
+    analyzers = [sc for sc in schemes if base_scheme(sc) == "lane"]
+    words = {sc: analyzer_words(panel, sc) for sc in analyzers}
+    for scheme in analyzers:
+        ident = scheme.partition(QUALIFIER)[2]
+        who = words[scheme]
+        if who != ident and list(words.values()).count(who) > 1:
+            who = f"{who} ({ident})"
+        names = list(labels.get(scheme) or _band_names(panel, ident))
+        named = [b.index + 1 for b in router.table.bindings if b.head == scheme]
+        n = len(names) or max(named, default=0)
+        out += [(f"{scheme}:{i}", f"{who} {names[i] if i < len(names) else i}")
+                for i in range(n)]
+    for scheme in schemes:
+        if scheme in analyzers:
+            continue
         names = labels.get(scheme) or []
         vec = router.feeds.get(scheme)
         used = any(b.head == scheme for b in router.table.bindings)
@@ -874,6 +1043,22 @@ def _sources(panel, router: Router) -> list[tuple[str, str]]:
         out += [(router.address(scheme, i), f"{scheme} {names[i] if i < len(names) else i}")
                 for i in range(n) if not (i < len(names) and names[i] == "")]
     return out
+
+
+def _band_names(panel, ident: str) -> list[str]:
+    """Listed analyzer `ident`'s band names, none for one not listed."""
+    find = getattr(getattr(panel, "audio", None), "analyzer", None)
+    lst = find(ident) if find is not None else None
+    return list(lst.chain.band_names) if lst is not None else []
+
+
+def analyzer_words(panel, scheme: str) -> str:
+    """An analyzer device's lane scheme (``lane@scar-1``) as a person calls it:
+    the analyzer's name (``kick``), else its id; its id while the engine does
+    not list it."""
+    ident = scheme.partition(QUALIFIER)[2]
+    lst = getattr(getattr(panel, "audio", None), "analyzer", lambda _i: None)(ident)
+    return lst.label if lst is not None else ident
 
 
 def _gates(router: Router) -> list[tuple[str, str]]:
@@ -915,8 +1100,8 @@ def _gate_combo(router: Router, b: Binding, gates: list[tuple[str, str]], width:
                 b.when = addrs[i]
         imgui.end_combo()
     if imgui.is_item_hovered():
-        ui.tooltip("A pinch switch that must be held for this route to act — "
-                          "the same hand movement can then mean two things")
+        ui.tooltip("A switch (a pinch, a pad button) that must be held for this route to act — "
+                          "the same movement can then mean two things")
 
 
 def _live(panel, router: Router, b: Binding) -> float | None:
@@ -930,11 +1115,6 @@ def reading(panel, router: Router, source: str) -> float | None:
     if not source:
         return None
     scheme, i = router.lane(source)        # a number, or a name (`Router.names`)
-    if scheme == "lane":
-        a = panel.audio
-        if not getattr(a, "on", False) or not 0 <= i < a.chain.n:
-            return None
-        return float(a.chain.lanes[i]) / CEIL
     vec = router.feeds.get(scheme)
     if vec is None or not 0 <= i < len(vec):
         return None
@@ -961,7 +1141,7 @@ def _targets(panel) -> list[Param]:
 
 def _scales(panel, target: str | None = None) -> list[Param]:
     """What a row's scale may be: a continuous **meta controller** param
-    (master.gain on the rate routes) — a
+    (an analyzer's drive, `band.<id>.gain`, on the rate routes) — a
     macro scales a route as a depth subscriber, shown on the
     row as a chip, and a patch param is no attenuator a loadable patch could
     carry — less the row's own target: a row scaled by what it pushes
@@ -1168,7 +1348,7 @@ def _row(panel, router: Router, b: Binding, k: int) -> bool:
         b.scale = scale
     if imgui.is_item_hovered():
         ui.tooltip("A meta controller param whose live value multiplies the depth — "
-                          "master.gain, the drive fader, on the rate routes. Never the "
+                          "an analyzer's drive on the rate routes. Never the "
                           "row's own target, never a performance param: a macro scales "
                           "a route through its depth subscriber.")
     if gates:
@@ -1354,8 +1534,8 @@ def _loadable_line(panel, pr, table) -> None:
     imgui.same_line()
     imgui.text(cur or ("—" if pr is not None else "no patch library"))
     if imgui.is_item_hovered():
-        ui.tooltip("The loaded patch: its routes, its desk and its macros are "
-                          "this section. A learn or an edit here changes it — the dot — "
+        ui.tooltip("The loaded patch: its desk and its macros are this section, "
+                          "its routes are on the canvas. A learn or an edit here changes it — the dot — "
                           "and writes nothing until save" if cur else "no patch loaded")
     edited = pr is not None and cur is not None and ui_loadable.dirty(panel, LOADABLE)
     rects = ui_loadable._state(panel)["rects"]
@@ -1508,7 +1688,7 @@ def _dark_signature(table) -> tuple:
 
 def unmapped(table) -> list[Binding]:
     """The patch-layer controls the loaded patch leaves dark.
-    A pairwise scan of the table (~10 ms on the rig), so the ROUTING page
+    A pairwise scan of the table (~10 ms on the environment), so the ROUTING page
     draw remembers the last answer until the table's signature changes."""
     sig = _dark_signature(table)
     if _DARK.get("sig") != sig:
@@ -1760,7 +1940,7 @@ def macros(panel, router: Router) -> None:
         if roomy:
             imgui.same_line()
         if ui.chip("+ base"):
-            q = panel.reg.get("view.bright") or base_targets(panel)[0]
+            q = panel.reg.get("shape.1.bright") or base_targets(panel)[0]
             # from where the param sits to its fader's end
             _macro(table, p.id).subs.append(base_sub(q))
             _macros_edited(table)
@@ -2071,7 +2251,7 @@ def sink_hay(panel, router: Router, b: Binding) -> tuple[str, ...]:
 
 def sinks(panel, router: Router) -> None:
     """The sink rows: what goes *out* — a param's effective value or a
-    lane to a sink port (``param:view.bright → bridge:3``), the meta controller's
+    lane to a sink port (``param:shape.1.bright → bridge:3``), the meta controller's
     (bindings.json; sinks are meta controller). A row's checkbox and its × write the
     file now; a new one comes from a param's right-click → Learn sink ▸."""
     table = router.table
@@ -2176,6 +2356,8 @@ def page(panel, dt: float) -> None:
     # the desk, the macros, the meta controller and the sinks scroll together if
     # they must; the head and the pointer stay put
     if imgui.begin_child("##routes", imgui.ImVec2(0, 0)):
+        # a child does not inherit its parent's wrap: a long target wraps at this one's edge
+        imgui.push_text_wrap_pos(0.0)
         desk(panel, router)
         imgui.separator()
         macros(panel, router)
@@ -2183,6 +2365,7 @@ def page(panel, dt: float) -> None:
         meta_rows(panel, router)
         imgui.separator()
         sinks(panel, router)
+        imgui.pop_text_wrap_pos()
         # every line is drawn: a control with no line (dark on the global
         # layer) has nothing to scroll to
         st["goto"] = None

@@ -33,11 +33,11 @@ def _config_toml_is_read_once_and_then_says_nothing(macs):  # noqa: F811
 def _config_toml_disagreeing_later_is_said_and_the_board_stands(macs):  # noqa: F811
     root, one, _ = macs
     opened(toml(one, f'[library]\npath = "{root}"\n'), one)
-    cfg = toml(one, f'[library]\npath = "{root}"\n[hands]\nenabled = false\n')
+    cfg = toml(one, f'[library]\npath = "{root}"\n[[devices]]\nrole = "leap"\nkind = "hands"\nenabled = false\n')
     opened(cfg, one)
     assert not any("leap" in n and "otherwise" in n for n in cfg["notes"]), "it agrees"
     (one / HERE).write_text(json.dumps({"schema": devicelist.HERE_SCHEMA, "on": {"leap": True}}))
-    cfg = toml(one, f'[library]\npath = "{root}"\n[hands]\nenabled = false\n')
+    cfg = toml(one, f'[library]\npath = "{root}"\n[[devices]]\nrole = "leap"\nkind = "hands"\nenabled = false\n')
     opened(cfg, one)
     assert any("leap" in n and "otherwise" in n for n in cfg["notes"])
     assert next(e for e in config.devices(cfg) if e["role"] == "leap")["enabled"] is True
@@ -80,18 +80,7 @@ def _the_other_mac_adds_only_what_the_list_lacks_and_only_once(macs):  # noqa: F
     assert roles(on_disk(root)) == ["pad", "launch"]
 
 
-def _a_second_mac_on_the_old_tables_adds_what_it_said_and_no_defaults(macs):  # noqa: F811
-    root, _, two = macs
-    lands(root, [{"role": "edge", "kind": "gamepad", "controller": "edge"}])
-    cfg = toml(two, f'[library]\npath = "{root}"\n[midi]\nprofile = "generic"\nport = "Box"\n')
-    opened(cfg, two)
-    got = roles(on_disk(root))
-    assert "generic" in got, "what its table said"
-    assert "pad" not in got and "leap" not in got, "a default isn't saying anything"
-
-
-@pytest.mark.parametrize("scenario", [_the_other_mac_adds_only_what_the_list_lacks_and_only_once,
-                                      _a_second_mac_on_the_old_tables_adds_what_it_said_and_no_defaults],
+@pytest.mark.parametrize("scenario", [_the_other_mac_adds_only_what_the_list_lacks_and_only_once],
                          ids=lambda f: f.__name__.strip("_"))
 def test_a_second_mac_adds_only_what_the_list_lacks_and_no_defaults(macs, scenario):  # noqa: F811
     scenario(macs)
@@ -149,10 +138,11 @@ def _an_adopt_survives_two_launches_that_did_not_read(macs):  # noqa: F811
     assert roles(on_disk(root)) == ["pad", "launch", "xbox"]
 
 
-def _an_old_tables_seed_is_not_lost_to_a_broken_launchs_copy(macs):  # noqa: F811
+def _a_seed_is_not_lost_to_a_broken_launchs_copy(macs):  # noqa: F811
     root, home, _ = macs
     broken(root, home).sync()
-    text = f'[library]\npath = "{root}"\n[midi]\nprofile = "generic"\nport = "Box"\n'
+    text = (f'[library]\npath = "{root}"\n'
+            '[[devices]]\nrole = "generic"\nkind = "midi"\nprofile = "generic"\nport = "Box"\n')
     opened(toml(home, text), home)
     assert "generic" in roles(on_disk(root))
 
@@ -183,7 +173,7 @@ BROKEN = [_a_config_that_did_not_read_seeds_nothing_and_spends_nothing,
           _a_config_that_did_not_read_starts_on_the_list_there_is,
           _an_adopt_with_a_config_that_did_not_read_makes_no_file_of_defaults,
           _an_adopt_survives_two_launches_that_did_not_read,
-          _an_old_tables_seed_is_not_lost_to_a_broken_launchs_copy,
+          _a_seed_is_not_lost_to_a_broken_launchs_copy,
           _an_adopt_with_a_config_that_did_not_read_lands_in_a_list_that_is_there,
           _on_or_off_with_a_config_that_did_not_read_spends_no_read]
 
@@ -198,7 +188,7 @@ def _on_or_off_is_each_macs_whatever_the_list_says(macs):  # noqa: F811
     cfg = toml(one, f'[library]\npath = "{root}"\n')
     a = opened(cfg, one)
     assert not next(e for e in config.devices(cfg) if e["role"] == "leap")["enabled"]
-    cfg = toml(two, f'[library]\npath = "{root}"\n[hands]\nenabled = true\n')
+    cfg = toml(two, f'[library]\npath = "{root}"\n[[devices]]\nrole = "leap"\nkind = "hands"\nenabled = true\n')
     b = opened(cfg, two)
     assert next(e for e in config.devices(cfg) if e["role"] == "leap")["enabled"], "B has a Leap"
     assert not a.is_on("leap") and b.is_on("leap")

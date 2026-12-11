@@ -11,6 +11,7 @@ import os
 import shutil
 import time
 
+import frame_runs
 import numpy as np
 import pytest
 import uv_flow
@@ -28,8 +29,7 @@ from hyperspace.fx import (
     parse,
 )
 from hyperspace.params import Registry
-from hyperspace.view import ViewState
-from tools.migration.graphmigrate import wired_wiring
+from hyperspace.view import SHAPE, ShapeState, ViewState
 
 from ._11 import aimed, face_view, fdraw
 
@@ -124,9 +124,9 @@ def test_a_rate_may_be_a_product_of_params(fxdir):
     assert swapped.signature() == s.signature()
     write(fxdir, "scroll", CLOCKED.replace("// @clock u_scroll rate", "// @clock u_scroll rate*gain"))
     st = FxState(fxdir)
-    st.values["scroll"].update(speed=2.0, rate=3.0, gain=0.5)
+    st.values["scroll.1"].update(speed=2.0, rate=3.0, gain=0.5)
     st.advance(0.5)
-    assert st.clocks["scroll"]["u_scroll"] == pytest.approx(1.5)        # 0.5 x 2 x 3 x 0.5
+    assert st.clocks["scroll.1"]["u_scroll"] == pytest.approx(1.5)        # 0.5 x 2 x 3 x 0.5
 
 
 def test_the_file_may_not_declare_the_clocks_uniform():
@@ -147,59 +147,59 @@ def test_the_file_may_not_declare_the_clocks_uniform():
 
 def test_a_clock_integrates_speed_times_rate_and_wraps(fxdir):
     st = FxState(fxdir)
-    assert st.clocks == {"scroll": {"u_scroll": 0.0}, "twin": {}, "pulse": {"u_beat": 0.0}}
-    st.values["scroll"].update(speed=2.0, rate=3.0)
-    st.values["pulse"].update(speed=1.0, rate=4.0)
+    assert st.clocks == {"scroll.1": {"u_scroll": 0.0}, "twin.1": {}, "pulse.1": {"u_beat": 0.0}}
+    st.values["scroll.1"].update(speed=2.0, rate=3.0)
+    st.values["pulse.1"].update(speed=1.0, rate=4.0)
     st.advance(0.5)
-    assert st.clocks["scroll"]["u_scroll"] == pytest.approx(3.0)        # 0.5 x 2 x 3
-    assert st.phase["scroll"] == pytest.approx(1.0)                     # u_phase as before
-    assert st.clocks["pulse"]["u_beat"] == pytest.approx(2.0)
-    st.values["scroll"]["rate"] = 0.0                                   # a stilled rate holds
-    st.values["pulse"]["rate"] = 8.0
+    assert st.clocks["scroll.1"]["u_scroll"] == pytest.approx(3.0)        # 0.5 x 2 x 3
+    assert st.phase["scroll.1"] == pytest.approx(1.0)                     # u_phase as before
+    assert st.clocks["pulse.1"]["u_beat"] == pytest.approx(2.0)
+    st.values["scroll.1"]["rate"] = 0.0                                   # a stilled rate holds
+    st.values["pulse.1"]["rate"] = 8.0
     st.advance(0.5)
-    assert st.clocks["scroll"]["u_scroll"] == pytest.approx(3.0)
-    assert st.clocks["pulse"]["u_beat"] == pytest.approx((2.0 + 4.0) % math.tau)
-    st.values["pulse"]["rate"] = -20.0                                  # backwards wraps too
+    assert st.clocks["scroll.1"]["u_scroll"] == pytest.approx(3.0)
+    assert st.clocks["pulse.1"]["u_beat"] == pytest.approx((2.0 + 4.0) % math.tau)
+    st.values["pulse.1"]["rate"] = -20.0                                  # backwards wraps too
     st.advance(0.5)
-    assert 0.0 <= st.clocks["pulse"]["u_beat"] < math.tau
+    assert 0.0 <= st.clocks["pulse.1"]["u_beat"] < math.tau
 
     shipped = FxState()
-    shipped.values["warp"]["speed"] = 2.0
-    shipped.values["acid"]["speed"] = -1.0
+    shipped.values["warp.1"]["speed"] = 2.0
+    shipped.values["acid.1"]["speed"] = -1.0
     shipped.advance(0.5)
-    shipped.values["warp"]["speed"] = 0.0    # freezing keeps the phase where it was
+    shipped.values["warp.1"]["speed"] = 0.0    # freezing keeps the phase where it was
     shipped.advance(0.5)
-    assert shipped.phase["warp"] == pytest.approx(1.0)
-    assert shipped.phase["acid"] == pytest.approx(-1.0)
+    assert shipped.phase["warp.1"] == pytest.approx(1.0)
+    assert shipped.phase["acid.1"] == pytest.approx(-1.0)
 
 
 def test_a_knob_step_changes_the_rate_and_never_the_phase(fxdir):
     """The phase after a step is where it was plus the new rate x dt: no
     `phase x delta-rate` term."""
     st = FxState(fxdir)
-    st.values["scroll"]["rate"] = 1.0
+    st.values["scroll.1"]["rate"] = 1.0
     for _ in range(600):
         st.advance(1 / 60)
-    before = st.clocks["scroll"]["u_scroll"]
+    before = st.clocks["scroll.1"]["u_scroll"]
     assert before == pytest.approx(10.0)
-    st.values["scroll"]["rate"] = 1.1
+    st.values["scroll.1"]["rate"] = 1.1
     st.advance(1 / 60)
-    assert st.clocks["scroll"]["u_scroll"] == pytest.approx(before + 1.1 / 60)
+    assert st.clocks["scroll.1"]["u_scroll"] == pytest.approx(before + 1.1 / 60)
     # the twin's shader reads u_phase x rate: the same step moves it by phase x 0.1
-    assert st.phase["twin"] * 1.1 - st.phase["twin"] * 1.0 == pytest.approx(1.0, abs=0.01)
+    assert st.phase["twin.1"] * 1.1 - st.phase["twin.1"] * 1.0 == pytest.approx(1.0, abs=0.01)
 
 
 def test_an_edit_keeps_a_clock_it_keeps_and_forgets_one_it_drops(fxdir):
     st = FxState(fxdir)
-    st.values["scroll"]["rate"] = 1.0
+    st.values["scroll.1"]["rate"] = 1.0
     st.advance(1.0)
-    assert st.clocks["scroll"]["u_scroll"] == pytest.approx(1.0)
+    assert st.clocks["scroll.1"]["u_scroll"] == pytest.approx(1.0)
     write(fxdir, "scroll", CLOCKED.replace('"Gain"', '"Loudness"'))     # the clock stays
-    assert st.poll() == {"scroll"}
-    assert st.clocks["scroll"]["u_scroll"] == pytest.approx(1.0)
+    assert st.poll() == {"scroll.1"}
+    assert st.clocks["scroll.1"]["u_scroll"] == pytest.approx(1.0)
     write(fxdir, "scroll", CLOCKED.replace("u_scroll", "u_slide"))      # renamed: starts over
     st.poll()
-    assert st.clocks["scroll"] == {"u_slide": 0.0}
+    assert st.clocks["scroll.1"] == {"u_slide": 0.0}
     (fxdir / "scroll.glsl").unlink()                                   # gone: forgotten
     st.poll()
     assert "scroll" not in st.clocks and "scroll" not in st.values
@@ -207,28 +207,28 @@ def test_an_edit_keeps_a_clock_it_keeps_and_forgets_one_it_drops(fxdir):
 
 def test_an_instance_has_its_own_clock(fxdir):
     st = FxState(fxdir)
-    st.set_instances({"scroll": 2})
-    st.values["scroll"]["rate"] = 1.0
+    st.set_node_counts({"scroll": 2})
+    st.values["scroll.1"]["rate"] = 1.0
     st.values["scroll.2"]["rate"] = 2.0
     st.advance(1.0)
-    assert st.clocks["scroll"]["u_scroll"] == pytest.approx(1.0)
+    assert st.clocks["scroll.1"]["u_scroll"] == pytest.approx(1.0)
     assert st.clocks["scroll.2"]["u_scroll"] == pytest.approx(2.0)
-    st.set_instances({})
+    st.set_node_counts({})
     assert "scroll.2" not in st.clocks
 
 
 def test_advance_to_moves_the_clocks_once_per_frame_time():
     st = FxState()
-    st.values["warp"]["speed"] = 2.0
+    st.values["warp.1"]["speed"] = 2.0
     assert st.advance_to(5.0) == 0.0                         # the first call: no dt yet
     assert st.advance_to(5.1) == pytest.approx(0.1)
     assert st.advance_to(5.1) == 0.0                         # a second node, same frame
-    assert st.phase["warp"] == pytest.approx(0.2)
+    assert st.phase["warp.1"] == pytest.approx(0.2)
     assert st.advance_to(9.0) == 0.25                        # a stall is clamped
     assert st.advance_to(8.0) == 0.0                         # and time never runs back
-    assert st.phase["warp"] == pytest.approx(0.7)
+    assert st.phase["warp.1"] == pytest.approx(0.7)
     old = FxState()                                          # a state without the later fields, as after a hot reload
-    del old._t_last, old.face_map
+    del old._t_last
     assert old.advance_to(1.0) == 0.0 and old.advance_to(1.5) == 0.25
 
 
@@ -240,31 +240,31 @@ def test_two_chains_or_nodes_in_a_frame_run_the_clocks_once(ctx):
     def run(two: bool) -> dict:
         st = FxState()
         for n, speed in (("warp", 2.0), ("plasma", -1.0), ("acid", 0.5)):
-            st.values[n].update(on=True, speed=speed)
+            st.values[n if "." in n else f"{n}.1"].update(on=True, speed=speed)
         chain = FxChain(ctx, st)
         (src, _), (_, dst) = chain.pool((16, 16))
         for k in range(5):
             t = 3.0 + k * 0.1
-            chain.run_one("warp", src, dst, t)
+            chain.run_one("warp.1", src, dst, t)
             if two:                                   # a second node, the same frame
-                chain.run_one("plasma", src, dst, t)
+                chain.run_one("plasma.1", src, dst, t)
         return dict(st.phase)
 
     one, two = run(False), run(True)
-    assert one["warp"] == pytest.approx(0.8) and one["plasma"] == pytest.approx(-0.4)
+    assert one["warp.1"] == pytest.approx(0.8) and one["plasma.1"] == pytest.approx(-0.4)
     assert two == pytest.approx(one)
 
     def phases(split: bool):
         fx_state = aimed("plasma", speed=1.5) if split else FxState()
-        fx_state.values["plasma"].update(on=True, speed=1.5)
-        fx_state.values["warp"].update(on=True, speed=-2.0)
+        fx_state.values["plasma.1"].update(on=True, speed=1.5)
+        fx_state.values["warp.1"].update(on=True, speed=-2.0)
         r = R.Renderer(ctx, fx=fx_state)
         fdraw(ctx, r, face_view(), frames=7, t=3.0)
         assert bool(getattr(r, "_pools", {})) is split       # a faces' run ran
         return dict(fx_state.phase)
 
     one, two = phases(False), phases(True)
-    assert one["plasma"] == pytest.approx(1.5 * 6 / 30) and one["warp"] == pytest.approx(-0.4)
+    assert one["plasma.1"] == pytest.approx(1.5 * 6 / 30) and one["warp.1"] == pytest.approx(-0.4)
     assert two == pytest.approx(one)
 
 
@@ -273,19 +273,18 @@ def test_one_clock_reaches_the_patterns_and_the_effects(ctx):
     """The renderer's clock is the frame's one `t`, pinned by `t_now` or
     read once from perf_counter, and the effect chain runs on that same
     number rather than on a clock of its own."""
-    from tools.migration.graphmigrate import wiring_of
 
     r = R.Renderer(ctx)
     seen = []
-    r.fx.state.values["warp"]["on"] = True
-    r.wiring = wired_wiring(wiring_of(r.fx.state))
+    r.fx.state.values["warp.1"]["on"] = True
+    r.wiring = frame_runs.of_fx(r.fx.state)
     r.fx.run_one = lambda name, src, dst, t: seen.append(t)
     fbo = ctx.framebuffer(color_attachments=[ctx.texture((64, 48), 4)])
     fbo.use()
-    r.draw(ViewState(shape=3), 64, 48, t_now=2.5)
+    r.draw(ViewState(nodes={SHAPE: ShapeState(form=3)}), 64, 48, t_now=2.5)
     assert seen == [2.5]
     r._t0 -= 100.0                              # the free-running clock, moved on
-    r.draw(ViewState(shape=3), 64, 48)
+    r.draw(ViewState(nodes={SHAPE: ShapeState(form=3)}), 64, 48)
     assert 100.0 <= seen[1] < 101.0 and seen[1] == pytest.approx(r.now(), abs=0.5)
     fbo.release()
 
@@ -295,15 +294,15 @@ def test_the_clock_reaches_the_shader(ctx, fxdir):
     """The uniform fx.py declares is bound each pass: a scroll of 0.25
     screens reads the source a quarter of the way along."""
     st = FxState(fxdir)
-    st.values["scroll"].update(on=True, rate=1.0)
+    st.values["scroll.1"].update(on=True, rate=1.0)
     chain = FxChain(ctx, st)
     assert chain.compile_all() == {}
     (src, _), (_, dst) = chain.pool((uv_flow.W, uv_flow.H))
     src.write(uv_flow.uv_source().tobytes())
-    chain.run_one("scroll", src, dst, 1.0)
-    chain.run_one("scroll", src, dst, 3.5)                            # dt is clamped to 0.25
-    chain.run_one("scroll", src, dst, 3.75)                           # ... twice: 0.5 s at rate 1
-    assert st.clocks["scroll"]["u_scroll"] == pytest.approx(0.5)
+    chain.run_one("scroll.1", src, dst, 1.0)
+    chain.run_one("scroll.1", src, dst, 3.5)                            # dt is clamped to 0.25
+    chain.run_one("scroll.1", src, dst, 3.75)                           # ... twice: 0.5 s at rate 1
+    assert st.clocks["scroll.1"]["u_scroll"] == pytest.approx(0.5)
     field = uv_flow.decode(dst.read(components=4, dtype="f2"))
     # a scroll of 0.05 screens: each pixel sampled 16 px to its right
     middle = field[uv_flow.H // 2, 40:200, 0] - (np.arange(40, 200) + 0.5)
@@ -527,7 +526,7 @@ def detent(r: Registry, state: fx.FxState, name: str, key: str) -> tuple[float, 
     (the taper, log or linear, wrapped or not) — one down from the top,
     where a step up is a no-op. Leaves the value as it found it."""
     v = state.values[name]
-    par = r[f"fx.{name}.{key}"]
+    par = r[f"{name}.{key}"]
     before = v[key]
     par.step(1)
     if v[key] == before:
@@ -565,6 +564,7 @@ def effect_report(ctx, state: fx.FxState, r: Registry, name: str,
     (declared on `r`): every amount-type param but the one stepped at half
     its range, so the effect shows (their defaults are calm); a
     second picture on the aux input (`uv_flow.uv_mirror`)."""
+    name = name if "." in name else f"{name}.1"         # (a file's first node)
     spec = state.specs[name]
     v = state.values[name]
     rest = dict(v)
@@ -602,8 +602,16 @@ def effect_report(ctx, state: fx.FxState, r: Registry, name: str,
     return out
 
 
+# Mandelbrot's sweep (twenty knobs under four settings of its choices, each
+# at 512 steps) runs near three minutes on a software GL, past the run's
+# per-test timeout, whose thread method ends the whole worker.
+SLOW_EFFECTS = {"mandel": 480}
+
+
 @pytest.mark.slow
-@pytest.mark.parametrize("name", EFFECTS)
+@pytest.mark.parametrize("name", [
+    pytest.param(n, marks=pytest.mark.timeout(SLOW_EFFECTS[n])) if n in SLOW_EFFECTS else n
+    for n in EFFECTS])
 def test_every_knob_of_every_effect_steps_the_same_an_hour_in(ctx, shipped, name):
     """Each param's small step, late against early: no growth. A failure
     names the param and both sizes; the fix is the shader's: integrate a
@@ -632,7 +640,7 @@ def test_speed_and_amount_params_are_on_their_tapers(reg):
     `speed` is on `T_SPEED`, and `mix` and the shape params keep their
     ranges."""
     state = FxState()
-    amounts = {f"fx.{n}.{p.key}": p for n, spec in state.specs.items()
+    amounts = {f"{n}.{p.key}": p for n, spec in state.specs.items()
                for p in spec.params if p.amount}
     assert amounts
     for pid, p in amounts.items():
@@ -640,23 +648,23 @@ def test_speed_and_amount_params_are_on_their_tapers(reg):
         assert par.taper is fx.amount_taper(p.hi), pid
         assert (par.lo, par.steps) == (0.0, 200) and par.taper.map(par.steps) == par.hi, pid
     speeds = {p.id for p in reg if p.taper is fx.T_SPEED}
-    assert speeds == {f"fx.{n}.speed" for n in state.specs}
+    assert speeds == {f"{n}.speed" for n in state.specs}
     for pid in speeds:
         p = reg[pid]
         assert (p.lo, p.hi, p.steps) == (-8.0, 8.0, 400)
     tapered = {p.id for p in reg if p.taper is not None}
     assert tapered == set(amounts) | speeds
-    for pid in ("fx.warp.mix", "fx.warp.scale", "fx.warp.drift", "fx.kaleido.swirl",
-                "fx.hueturn.paint", "fx.zoomblur.glow", "fx.mix"):
+    for pid in ("warp.1.mix", "warp.1.scale", "warp.1.drift", "kaleido.1.swirl",
+                "hueturn.1.paint", "zoomblur.1.glow"):
         assert reg[pid].taper is None, pid
-    assert reg["fx.warp.scale"].log
+    assert reg["warp.1.scale"].log
 
 
 def test_a_seven_bit_knob_reaches_a_twentieth_of_the_speed_and_the_amount(reg):
     """An APC knob (128 values through `set_norm`) lands 0.05x and 5 % of an
     amount's range within a step; on linear ranges 0.05x was 0.003 of the
     throw, under one MIDI value."""
-    speed, amount = reg["fx.warp.speed"], reg["fx.warp.amount"]
+    speed, amount = reg["warp.1.speed"], reg["warp.1.amount"]
     hits = [speed.base for k in range(128) if (speed.set_norm(k / 127) or True)
             and 0.045 <= speed.base <= 0.055]
     assert hits, "no knob value lands 0.05×"

@@ -1,11 +1,10 @@
-"""The output switches and the window cover as rig settings, headless against a fake backend."""
+"""The output switches and the window cover as environment settings, headless against a fake backend."""
 
 from types import SimpleNamespace
 
 import pytest
+from support.analyzer import engine
 
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
 from hyperspace.overlay import Output
 from hyperspace.params import Kind, build_registry
@@ -47,8 +46,8 @@ class FakeBackend:
 
 
 def _registry():
-    chain = Analyzer(Analyser())
-    return build_registry(ViewState(), Control(chain), SimpleNamespace(chain=chain))
+    audio, _ = engine()
+    return build_registry(ViewState(), Control(audio), audio)
 
 
 def _make(allowed):
@@ -86,7 +85,7 @@ def test_dim_is_a_meta_setting_that_starts_bright(rig):
     assert p.kind is Kind.CONTINUOUS and (p.lo, p.hi) == (0.0, 1.0) and p.value == 1.0
     assert not p.persist and not p.modulatable and not p.alias
     assert p.group == "output" and part_of(p) == "shared_meta"
-    assert "overlay.dim" not in r
+    assert not [q for q in r if q.id.startswith("overlay.")]
     assert "output.dim" not in r.snapshot("output") and "output.dim" not in r.snapshot()
     p.set_norm(0.4)
     assert out.dim == pytest.approx(0.4)
@@ -209,9 +208,10 @@ def test_one_output_has_no_dim_of_its_own():
 
     reg = _registry()
     assert register_switches(reg, _slots("")) == [
-        "output.1.scene", "output.1.hands", "output.1.flip_x", "output.1.flip_y"]
+        "output.1.picture", "output.1.hands", "output.1.flip_x", "output.1.flip_y",
+        "output.1.cut_through"]
     assert "output.1.dim" not in reg
-    assert [reg[f"output.1.{k}"].label for k in ("scene", "hands")] == ["Picture", "Hands"]
+    assert [reg[f"output.1.{k}"].label for k in ("picture", "hands")] == ["Picture", "Hands"]
     # unless a one-entry list gave it a launch dim: then it has its fader
     one = _slots("glass")
     one[0].switches.dim = 0.5
@@ -242,8 +242,7 @@ def test_overlay_is_shut_by_default_and_every_road_respects_it():
     assert master["target"] == "output.overlay"
     routing.act(r, routing.Binding.from_json(master))         # MASTER select
     r["output.overlay"].set(True)                             # the panel's toggle
-    r["overlay.on"].toggle()
-    r.restore({"output.overlay": True, "overlay.on": True})   # a loadable patch naming it
+    r.restore({"output.overlay": True})                       # a loadable patch naming it
     out.apply()
     assert out.overlay is False and out.mode == "window"
     assert r["output.overlay"].get() is False
@@ -252,7 +251,7 @@ def test_overlay_is_shut_by_default_and_every_road_respects_it():
 
     # the ground and opacity do nothing while shut
     gated = _make(False)
-    gated.reg["overlay.bg"].set_norm(0.0)
+    gated.reg["output.bg"].set_norm(0.0)
     gated.reg["output.alpha"].set_norm(0.2)
     gated.out.overlay = True        # even a forced flag: mode reads the gate
     gated.out.apply()
@@ -365,7 +364,7 @@ def test_the_flips_come_from_the_config_never_a_loadable(tmp_path):
     assert _slots(cfg)[0].switches.flip_y is False and any("flip_y" in n for n in cfg["notes"])
 
 
-def test_the_output_switches_are_rig_settings(rig):
+def test_the_output_switches_are_environment_settings(rig):
     from hyperspace import undo
     from hyperspace.overlay import register_switches
     from hyperspace.params import part_of
@@ -383,26 +382,26 @@ def test_the_output_switches_are_rig_settings(rig):
     reg = _registry()
     slots = _slots("glass", "projector", "wall", missing=(2,))
     ids = register_switches(reg, slots)
-    assert ids == ["output.1.scene", "output.1.hands", "output.1.flip_x",
-                   "output.1.flip_y", "output.1.dim",
-                   "output.2.scene", "output.2.hands", "output.2.flip_x",
-                   "output.2.flip_y", "output.2.dim",
-                   "output.3.scene", "output.3.hands", "output.3.flip_x",
-                   "output.3.flip_y", "output.3.dim"]
+    assert ids == ["output.1.picture", "output.1.hands", "output.1.flip_x",
+                   "output.1.flip_y", "output.1.cut_through", "output.1.dim",
+                   "output.2.picture", "output.2.hands", "output.2.flip_x",
+                   "output.2.flip_y", "output.2.cut_through", "output.2.dim",
+                   "output.3.picture", "output.3.hands", "output.3.flip_x",
+                   "output.3.flip_y", "output.3.cut_through", "output.3.dim"]
     for pid in ids:
         p = reg[pid]
         assert p.group == "output" and part_of(p) == "shared_meta"
         assert not p.persist and not p.modulatable and not p.alias and not undo.watched(p)
     assert not any(pid in reg.snapshot() for pid in ids)
     assert not any(pid in reg.snapshot(part="shared_meta") for pid in ids)
-    assert reg["output.1.scene"].kind is Kind.TOGGLE and reg["output.1.dim"].kind is Kind.CONTINUOUS
-    assert reg["output.1.scene"].label == "Glass picture"
+    assert reg["output.1.picture"].kind is Kind.TOGGLE and reg["output.1.dim"].kind is Kind.CONTINUOUS
+    assert reg["output.1.picture"].label == "Glass picture"
     assert reg["output.3.hands"].label == "Wall hands"
     # they write the Switches the app hands the renderer
     sw = slots[2].switches
-    reg["output.3.scene"].set(False)
+    reg["output.3.picture"].set(False)
     reg["output.3.dim"].set(0.25)
-    assert (sw.scene, sw.hands, sw.dim) == (False, True, 0.25)
+    assert (sw.picture, sw.hands, sw.dim) == (False, True, 0.25)
     reg["output.3.dim"].set(4.0)
     assert sw.dim == 1.0 and reg["output.3.dim"].text() == "100%"
     reg["output.3.dim"].set(0.0)
@@ -410,7 +409,7 @@ def test_the_output_switches_are_rig_settings(rig):
     # the launch values are the slot's (the config's) as the params find them
     from hyperspace.outputs import Slot, Switches
 
-    seeded = Slot(1, win="w", switches=Switches(scene=False, dim=0.4))
+    seeded = Slot(1, win="w", switches=Switches(picture=False, dim=0.4))
     reg2 = _registry()
     register_switches(reg2, [seeded, *_slots("x", "y")[1:]])
-    assert reg2["output.1.scene"].value is False and reg2["output.1.dim"].value == 0.4
+    assert reg2["output.1.picture"].value is False and reg2["output.1.dim"].value == 0.4

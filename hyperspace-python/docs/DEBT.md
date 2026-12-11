@@ -20,6 +20,48 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### device-list-edit-lost-without-library
+
+- **Where:** `hyperspace/devicelist.py:DeviceList.update`, `hyperspace/devicelist.py:DeviceList.remove`, `hyperspace/devicelist.py:DeviceList.close`
+- **What it does now:** an `update` or `remove` is held in memory and merged into the shared file by the worker. This Mac's copy (`devices.last.json`) keeps the edited list but not the pending edit, so an edit still unwritten at quit is lost: the library was unreachable and did not come back, or a cycle was out and the final cycle failed or took longer than `CLOSE_S`, whether the library is mounted or not. At the next launch the library's entry returns.
+- **The proper fix:** persist pending edits in `devices.last.json`, as `unwritten` does for adopts. That is a file-format change: a backup before the first rewrite, a mapping that reads an old copy, and a test that opens an old file end to end.
+- **Cost while it stays:** the edit is made again.
+
+### interface-fold-session-only
+
+- **Where:** `hyperspace/ui_graph.py:unfolded_clusters`
+- **What it does now:** whether an interface's analyzers are drawn is the interface node's expanded state, which is page state like every node's: every launch and every reload of the page starts folded.
+- **The proper fix:** a saved key for it in the show's GRAPH layout, which is a file-format change: a backup before the first rewrite, a mapping that reads an old file, and a test that opens an old file end to end.
+- **Cost while it stays:** a rig worked on with its analyzers drawn unfolds them again each launch.
+
+### migration-analyzer-id-taken
+
+- **Where:** `tools/migration/analyzerids.py:collision`, `tools/migrate_library.py:main`
+- **What it does now:** a rig whose device list already holds a device of its own as `analyzer` while a file still names the old analyzer by bare ids is refused whole, in words, before any file is written: the old analyzer would become `analyzer` too, and the two analyzers' settings and lanes would merge.
+- **The proper fix:** a free id for the old analyzer (`analyzer-2`), chosen once per run and threaded through every surface the tool rewrites — device lists, tunings, loadable patches, patches, bindings rows and sinks, sends and GRAPH positions — kept the same across a run that stops partway and a second run.
+- **Cost while it stays:** such a rig is lifted only after the person renames that device and its ids by hand.
+
+### analyzer-bands-by-position
+
+- **Where:** `hyperspace/analyzer.py:Analyzer.add_band`, `remove_band`, `move_band`; every `lane@<id>:<i>` and `band.<id>.<i>.*`
+- **What it does now:** a band's number is its place in the analyzer's strip. Adding a band inserts it in frequency order and removing one closes the gap, so every band above it takes a new number, and every route, sink row and saved knob on those numbers now means the next band.
+- **The proper fix:** a band number that is its identity for life (the next free number for a new band, a gap where one was removed, the strip's order kept apart from the numbers; an old show's bands numbered as listed), or routes that name a band (`lane@kick:snap`). Which is the owner's open decision.
+- **Cost while it stays:** with analyzers shared by every patch, a band added in one look's analyzer silently moves the routes on it in every other look, and a removed band's routes slide onto its neighbour rather than going dormant.
+
+### analyzer-current-patch-lasts-the-run
+
+- **Where:** `hyperspace/control.py:Control.current`, `Control._landed`
+- **What it does now:** which band patch each analyzer is on, and what it landed, is kept for the run only. The analyzer's values are the show's and come back, but after a relaunch its pane says "no patch", the dirty dot is gone, and a band's reset goes to the default strip rather than the patch's.
+- **The proper fix:** the show keeps each analyzer's band patch by its id (the install's `modules`, keyed `band.<id>`, read back as the landed reference, as a shared meta group's module is).
+- **Cost while it stays:** a reset after a relaunch lands the default strip on a band tuned from a patch; reload asks for the patch to be picked again.
+
+### undo-tag-unused
+
+- **Where:** `hyperspace/undo.py:Undo.__init__` (`tag`, `tagged`; `State.tag`, `_differs`, `_restore`)
+- **What it does now:** a stack can be given a shape its tagged ids live on, and leaves those ids alone when the shape has changed. No stack is given one: the analyzer the engine ran itself was its only user, and every analyzer's bands are now on its own stack, its layout a mark.
+- **The proper fix:** delete `tag`, `tagged`, `State.tag` and the `left` they return, and the words that say a value was left because the bands changed.
+- **Cost while it stays:** dead branches in the undo core that every restore walks and every reader has to understand.
+
 ### private-multitouch
 
 - **Where:** `hyperspace/multitouch.py` (the whole module), read by `hyperspace/ui_graph.py:_scroll`, switched on by `[trackpad] multitouch` (`hyperspace/config.py`), started in `hyperspace/app.py:main`
@@ -55,13 +97,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a drag-and-drop list (imgui's drag-drop source and target on each row), the ↑ / ↓ kept for the keys.
 - **Cost while it stays:** moving a slice from the bottom of a long list to the top takes a click per place.
 
-### backup-twice
-
-- **Where:** `hyperspace/sharedfile.py:backup`, `hyperspace/routing.py:backup`
-- **What it does now:** two functions keep a file beside itself before a newer format rewrites it: `routing.backup` (stamped names, a note on stderr) for the bindings and projects, `sharedfile.backup` (numbered names, silent, on the shared file's worker) for `surfaces.json`.
-- **The proper fix:** one, in `sharedfile` (no package imports, so `routing` can use it), with the stamped naming, and `routing.backup` calling it.
-- **Cost while it stays:** a backup's name differs by file (`.bak-v1-2` against `.bak-v3-20261130-120000`), and a fix to one is not a fix to the other.
-
 ### noise-drift-precision
 
 - **Where:** `hyperspace/shaders/fx/noise.glsl` and `octaves.glsl` (their `@clock u_drift_t drift*scale`); `hyperspace/shaders/fx/_lib.glsl:perlin`
@@ -79,7 +114,7 @@ fix deletes the entry and its pointers.
 ### segment-subject-mode
 
 - **Where:** `hyperspace/graph.py:SegmentNode._make` (and the mode list in the class docstring); `hyperspace/view.py:SEGMENT_MODES`
-- **What it does now:** `subject` is one of the `segment.mode` choices but makes no matte: `_make` refuses it with "subject is not in this build".
+- **What it does now:** `subject` is one of the `segment.<n>.mode` choices but makes no matte: `_make` refuses it with "subject is not in this build".
 - **The proper fix:** a subject-segmentation worker alongside the person worker.
 - **Cost while it stays:** choosing `subject` yields no matte; `fg` is the input whole and `bg` nothing.
 
@@ -111,13 +146,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** read `input_queue_characters` in the trigger path of `interact.select` and run `next_match` over the items.
 - **Cost while it stays:** a keyboard parity gap with the browser's Select.
 
-### legacy-ghost-n-mirror-id
-
-- **Where:** `hyperspace/params.py:SHARED_META_KEYS`
-- **What it does now:** `ghost.<n>.mirror` is no param (a hands node's state follows `ghost.mirror`), but an old show may still hold the id. Shared meta is matched on an id's last segment, so `SHARED_META_KEYS` keeps classing that id as the meta controller's, and no look takes it.
-- **The proper fix:** once old shows no longer carry `ghost.<n>.mirror` (a migration drops it on read), match shared meta on the exact id and drop the leftover case.
-- **Cost while it stays:** shared meta is matched by last segment rather than exact id, so a future `ghost.<n>.<key>` param named `mirror` would be classed as the room's without anyone choosing it.
-
 ### family-from-order-band
 
 - **Where:** `hyperspace/previews.py:ORDER_FAMILIES`, `hyperspace/previews.py:family_of`
@@ -139,40 +167,12 @@ fix deletes the entry and its pointers.
 - **The proper fix:** split each module by layer, so the boundary test can check imports directly and `BOTH_LAYERS` and `META_NAMES` go away.
 - **Cost while it stays:** the guard is by name prefix, so a meta-layer name that does not start with a `META_NAMES` prefix crosses unseen; the attribute-handle test covers only the listed handles.
 
-### graph-reads-old-sections
-
-- **Where:** `hyperspace/graph.py`: the unwired section's reading (`read_graph` with no `"frame": "wired"`, `GraphSpec.wiring`'s run and placements, `PLACE_KEYS`, `split_wires`), the `copy` entry, the `lookback` kind and its `legacy` read, `OLD_ECHOES`, the old canvas ids (`old_id`, `NEW_IDS`); their callers are `tools/migration/graphmigrate.py` and the tests
-- **What it does now:** the app reads only a wired `/13` section, and the migration that lifts an old one lives in `tools/migration/`, but the code that reads an old section's words is still in `graph.py`, because the migration reads old sections through `read_graph` and `GraphSpec`. The app never reaches it: an old file is refused before its section is read, and a wired frame that names one of these words is refused in words.
-- **The proper fix:** give the migration a reader of its own for the old section (the unwired `GraphSpec`, placements, copies, the old look-back and the old ids) under `tools/migration/`, and delete those branches from `graph.py`.
-- **Cost while it stays:** `graph.py` is longer than the app needs, and a change to the live graph's reader can break the migration's.
-
-### tests-build-wirings-from-old-words
-
-- **Where:** about fifty test files import `tools.migration.graphmigrate` (`wired_wiring`, `wiring_of`, `wiring_for`, `wired_of`) to build a renderer's wiring from the words before the wired frame, and `tests/wiredframe.py` lays the retired switch states over one (`output_wires`, `Shows`)
-- **What it does now:** a render or graph test says its picture as an old `Wiring` (a run, placements) and has the tool's migration wire it, so those tests run the migration code although they test the renderer.
-- **The proper fix:** build each test's wired frame in current words (`tests/built.py`'s builders, or a section literal), and keep the migration code to the migration tests.
-- **Cost while it stays:** a change to the migration moves render tests that have nothing to do with it, and the render suite cannot run without `tools/migration/`.
-
-### old-schema-test-inputs
-
-- **Where:** the fixtures still in an older schema, each read only through the tool's code: `tests/fixtures/camera/`, `desk-trust/old-desk.json`, `driven-saves/`, `merge-31-32/`, `desk-templates/presets/templated.json`, `patches/acid-wash-1.json`; and `tests/support/loadable.put`, which lifts a document given an older schema (or an unwired `graph`) before writing it
-- **What it does now:** the migration tests that stood on these files read them through `tools/migration/` (`tests/lifted.py`) and check what the app makes of the result, rather than building a minimal old document in code.
-- **The proper fix:** replace each with the smallest old document its test needs, built in the test, and drop the fixture.
-- **Cost while it stays:** a test's old input is a file to read rather than the two or three keys it is about.
-
-### install-tuning-old-ids
-
-- **Where:** `hyperspace/library.py:Install._take` (`routing.renamed_session`, the stick spring's `desk.pad.hz` / `.damp` read as today's knobs) and `Install.write` (`SPRING_BACKUP`); `hyperspace/loadable.py:LoadedPatch.load_doc` (`BMP_PREFIX`, the one bitmap file's ids)
-- **What it does now:** an install file's tuning, or a current loadable patch's values, that still names one of these old ids is read as it was at load, keyed on the id rather than a schema.
-- **The proper fix:** move the renames into the tool's migration (`tools/migration/shows.py`, `loadables.py`) and drop them from the app, as the schema ladders were.
-- **Cost while it stays:** two small content-keyed migrations still run at load, against the rule that old files are the tool's.
-
 ### bodymask-first-eye-first-copy
 
-- **Where:** `hyperspace/graph.py:BodyMaskNode.polygon` (`PointCloud.placement`, `eye_of_frame` outside a scene pass)
-- **What it does now:** the body's joints go through the cloud's first copy on screen and the view's own eye. A cloud wired into a numbered scene (`scene.2`, its own eye) or drawn in several copies is followed only as the first scene's first copy would draw it.
-- **The proper fix:** take the eye of the scene the cloud is wired into (its `ScenePass`), and make one polygon per copy (`MaskPasses.polygon` taking several polygons, or one pass per copy into the same target).
-- **Cost while it stays:** with the cloud in `scene.2` or copied, the mask sits where the first scene's first copy would be, not on the person the audience sees.
+- **Where:** `hyperspace/graph.py:BodyMaskNode.polygon` (`PointCloud.placement`)
+- **What it does now:** the body's joints go through the cloud's own pose on screen (one copy: the body mask takes the cloud itself, never an instancing node's copies of it) and the camera of the first scene, by number, that draws the cloud (`graph.seen_by`). A cloud copied by an instancing node, or drawn by several scenes through several cameras, is followed only as that one scene would draw the cloud alone.
+- **The proper fix:** where the cloud is copied, make one polygon per copy of the instancing node it is drawn through (`MaskPasses.polygon` taking several polygons, or one pass per copy into the same target); a mask per scene where several cameras see the cloud.
+- **Cost while it stays:** with the cloud copied, or seen by two cameras, the mask sits where one scene would draw the cloud alone, not on every person the audience sees.
 
 
 ### skeleton-unseen-limbs
@@ -203,3 +203,114 @@ fix deletes the entry and its pointers.
 - **What it does now:** a patch's crop quads are a key on its cloud node, edited in the Kinect pane, and applied on the Kinect's device thread in numpy: a per-pixel depth limit made once per set of quads (about 7 ms) and one comparison a pixel each frame (0.1 ms).
 - **The proper fix (the owner's direction):** a crop is geometry: its own node wired into the cloud's crop port, a volume of hyperplanes closed by a flat floor and ceiling (or anything bounded), so its properties are instanced and edited in its own selection panel; the cloud node's `crop` key becomes a migration into that node. Set inclusion for any bounded volume runs as GPU compute off the frame thread. On the Mac, OpenGL stops at 4.1 (no compute shaders), so the compute side is Metal (wgpu, or torch on MPS, already a dependency) or fragment passes in a context shared with the display's; and graphics memory gets one owner that other threads post work to (an active object), each frame drawing the newest result committed, as devices already publish by one reference swap.
 - **Cost while it stays:** a crop is quads only, one patch's cloud node per Kinect edited from the pane, and a change of quads costs about 7 ms on the device thread (a depth frame may be dropped while a slider is dragged).
+
+### world-dive-shift-off-the-offset
+
+- **Where:** `hyperspace/fractal.py` (`Dive.shift`, `go_inside`, `go_outside`, `fold_flight`), `hyperspace/shapeframe.py:drawn_offset`, `hyperspace/world.py` (`World.to_space`, `to_object`), `hyperspace/app.py` (`_space`, `_fly`)
+- **What it does now:** a fractal's dive is its shape's pose (scale, 4D position) and the shape's own space turn (`ShapeState.dive_turn`), but the room placement the shape had as an object when the view went inside is kept on the dive (`Dive.shift`, a move in world units after the divide) and drawn by `drawn_offset` while inside. The world object's offset restarts at the identity at the crossing (`World.to_space`) and carries the grip's flight, which `fold_flight` folds into the pose each frame by its change since the last fold (`Dive.flown`).
+- **The proper fix:** the shift is the world object's offset: `to_space` keeps it, `drawn_offset` reads only the world's offset, and the flight's change is folded into the pose while the offset is written back to the shift each frame (the body's place and a joint's hold re-taken), so the crossing hands nothing between the two.
+- **Cost while it stays:** a crossing converts the shift to and from the object's offset (`go_inside`, `go_outside`); what is drawn after a fractal's walk inside is the dive's, not the world's.
+
+### world-pose-written-through-params
+
+- **Where:** `hyperspace/app.py` (`Mouse`, `_zoom_about`, `_px_per_unit`), `hyperspace/poi.py` (`_write`, `box_for`), `hyperspace/render.py:field_px_per_unit`, `hyperspace/geometry.py:camera_px_per_unit`
+- **What it does now:** every mover writes a node's pose through its pose params (`world.pose_ids`: `position.*`, `orientation.*`, `scale`), the turns composed in the world's axes (`world.turn_params`). The mouse, the poi and a fitted field convert screen pixels at the world origin's depth through the camera, as if the target stood there.
+- **The proper fix:** a screen move converts at the target's own depth (its pose's position seen through the camera of the scene it is drawn in: `geometry.eye_matrix` of that camera, the target's depth before it).
+- **Cost while it stays:** a pose moved far toward or away from the camera (`position.z`, or a camera dollied in) pans by the wrong amount under the mouse and the poi.
+
+### deck-always-holds-shape-1
+
+- **Where:** `hyperspace/params.py:NODE_PARAMS` (the shape's `always`), `params.build_patch`, the deck's own controls and maps that name `shape.1.*` (`bindings.default.json`, `apc40.SCENE`, `gamepad.steer`'s default target, `world.MOVER_TARGET`)
+- **What it does now:** `shape.1` is every deck's, whatever its graph holds: its state and params are declared with the registry, in its order, so a save writes its `values` among the rest and the factory maps can name it.
+- **The proper fix:** the deck keeps no shape its graph does not hold: `shape.1`'s params declared by the graph like any shape's, the factory maps naming their target by the controls' target pickers (as the movers already do) and the save's value order read off the graph.
+- **Cost while it stays:** a deck whose graph has no `shape.1` still carries its params and state, and the first shape is special in the registry's order.
+### shapes-unsorted-against-each-other
+
+- **Where:** `hyperspace/graph.py:Scene._run`, `hyperspace/render.py:draw_posed` (`_depth_pass`)
+- **What it does now:** a scene draws its see-through geometries one after another in its wire order, each painter-sorted within itself and depth-tested against what solid depth is there. Each shape outside the overlap is pixel-identical to it drawn alone, and each keeps its own faces, picture, pattern and cover; but where two overlap, one shape's faint faces (below `DEPTH_ALPHA`, no depth written) are drawn over by the other even where it is behind.
+- **The proper fix:** the scene sorts the see-through primitives of all its shapes together (one painter order over every shape's faces, edges and points), or draws them order-independent.
+- **Cost while it stays:** two shapes that interpenetrate show the later-wired one's faint faces in front of the other's wherever they overlap.
+
+### first-scene-is-named-bare
+
+- **Where:** `hyperspace/graph.py:PARAM_PREFIX`, `param_prefix`, `scene_name`, `_geometry_port`; `hyperspace/patches.py:lift`, `spawn` (a numbered scene never renumbered to the first); and each kind below
+- **What it does now:** the id rule (`<kind>.<n>` from 1, params `<node id>.<key>` over the node-state store `ViewState.nodes`) holds for the composite, switch, delay, resize, matte, cut, segment, hand mask, body mask, point cloud, shape, faces pattern, camera and instancing node (`view.ID_RULE_KINDS`), for every effect node (its kind its file, `acid.1`), for every hands node (`hands.1`, its state a `GhostState` in the store), for every keyed node's black is clear (`<node id>.key.*`), and a media channel's params are `channel.<c>.<key>`. For the other kinds the first instance is still stored, named and handled differently from the rest. The first scene is named bare, `scene` (`scene_name`), so a patch's numbered scene is never renumbered to it (`patches.lift`, `spawn`). The first geometry port is `geometry`. Outputs are numbered from `output.1`, though output 1 alone sets the frame's size and samples.
+- **The proper fix (the owner's direction):** first-instance handling goes entirely. Every node's id is `<kind>.<n>` numbered from 1, and every instance is named and stored the same way, by its node id, in the node-state store: each kind joins the id rule (`view.node_owner`, `params.NODE_PARAMS` or a declaration of its own as the effects' `fx.declare`), and the migration names it (the camera).
+- **Cost while it stays:** each of those kinds carries two code paths and its own prefix (`PARAM_PREFIX`); a migration has to know every exception.
+
+### canvas-and-output-ownership-tables
+
+- **Where:** `hyperspace/graphview.py:OWNERS` and its owner functions, `params_of`; `hyperspace/patches.py:_param_rows`, `EYE_KEYS`; `hyperspace/graph.py:PARAM_PREFIX`, `param_prefix`; `hyperspace/params.py:PATCH_GROUPS`, `SHARED_META_GROUPS`, `part_of_id`
+- **What it does now:** an id-rule node's (the shape's `shape.1.*`, the faces pattern's, a camera's and an instancing node's among them), an effect node's, a hands node's and a channel's params and every keyed node's black is clear are read off their ids (`view.node_owner`), with no table. The params not under the id rule still say their owner in tables: `OWNERS` (the canvas's ports) sends an output's `output.<n>.*` and the canvas's `output.canvas.*` to their nodes by a rule over the id; `patches._param_rows` restates the canvas's for patch membership through `PARAM_PREFIX`, which maps the canvas to `output.canvas`. Which part a param belongs to (the patch or the meta controller) is decided by its group (a per-node param is the patch's whatever its node).
+- **The proper fix:** every kind under the id rule (`first-scene-is-named-bare`), so ownership is read off the id and these tables go; which part a node belongs to is a property of the node.
+- **Cost while it stays:** each table must be kept in step by hand (a test holds two of them equal).
+
+### overloaded-words
+
+- **Where:** the stored ids and the wide code-only names below
+- **What it does now:** the code-only meanings each have their own name (DECISIONS, "One meaning per word in code"). These still carry two: **shape**: the grip's inertia factor (`grip.shape`, `grip.shape_clutch`, `GripState.shape`, `Joint.shape`, `world.shaped_inertia`), and a generic desk's file of heard controls (`desk_heard.FILE`, `desk-shapes.json`, schema `desk-shapes/1`). **hands**: the hands node `hands.<n>` and the Leap tracker's settings (`hands.<setting>`, group `hands`) share the head. **geometry**: a port type, the scene's `geometry` port (which takes many), and `geometry.py`, which holds the catalog and the projection both. **eye**: the hands' reference eye and the camera's `geometry.eye_matrix` / `EYE_*`. **instances**: the instancing node's kind (`instances.<n>`) beside a numbered node's `"instance"` key in a graph entry. **layer**: the hands' layer node, a routing table's layer (`"global"` / `"preset"`), a compound form's `Layer`s and a saved spin's `layers`, `dream.layer`. **frame**: a time step, the graph section (`"frame": "wired"`), `graph.Frame` (one evaluation), a media frame. **preset**: module presets (`hyperspace.preset`, `presets/`), the bank's `preset.*` params, the routing layer `"preset"`. **view**: `graphview.View` (the canvas's) and `skeleton.View` (a depth camera's intrinsics) beside `ViewState`. **orbit**: the catalog's "Orbit" form (a great circle) beside the camera's orbit.
+- **The proper fix:** one name each, a stored one through one migration step: `grip.heft` / `grip.heft_clutch` (loadable values and references, patches, `bindings.json`, device sends, the `grip` group's presets); `tracker.<setting>` for the tracker's settings (`bindings.json`, `bindings.default.json`, installs, learn tables); `desk-controls.json` moved by the machine step; `geometry.py` split into the catalog and the projection; the camera's constants and matrix as `CAMERA_*` / `camera_matrix`; the routing layers as `"shared"` / `"patch"`; the bank's params as `bank.*`; the compound form's parts as `parts`; the graph section's key and `graph.Frame` under words that do not say frame.
+- **Cost while it stays:** a reader meets one word for two things at these sites, and a rename of one meaning risks hitting the other. Each stored one moves a schema of every library file or machine table it touches, for no change in behaviour.
+
+### lfo-trigger-id
+
+- **Where:** `hyperspace/lfo.py:register` (`lfo.trigger`, group `lfo`), `hyperspace/graphview.py:ON_GROUP`, `hyperspace/ui_tempo.py:TRIGGER`
+- **What it does now:** the global trigger, which sets the meta controller's downbeat, keeps the id `lfo.trigger` and the patch group `lfo`, and each deck registers its own copy, because it also restarts that deck's synced LFOs and their per-LFO reset offsets. The panel draws it with the clock's controls and GRAPH puts it on the tempo node by name.
+- **The proper fix:** a shared meta param `tempo.trigger` that only calls `Clock.trigger`, with each LFO dropping its reset offset when it sees `clock.epoch` move and holding a late trigger itself; the bindings file, the APC40's map, ⇧B and any loadable patch route renamed through a mapping that reads an old file as it was, with a backup before the first rewrite and a test that opens an old `bindings.json` end to end.
+- **Cost while it stays:** the trigger's id and group say LFO, so a param list, ROUTING and a Learn message name an LFO control for what is the clock's; a route onto it is a patch's row on each deck rather than one meta row; and a special case in `graphview` moves its port onto the tempo node.
+
+### canvas-shares-hands-mute
+
+- **Where:** `hyperspace/graph.py:_Build._mute_hands`, `graph.Canvas`
+- **What it does now:** a picture wired into both a window and `canvas.image` is one `Shown` end, painted once. A hands composite heading that picture lays nothing over while the window's hands are muted (`Composite.mute_hands`), so the GRAPH backdrop loses the hands too, although the canvas has no mute of its own. The canvas is deliberately not counted as a reader that keeps the hands: that would switch a window's mute off whenever the page asked for its backdrop.
+- **The proper fix:** paint the chain a second time for the canvas with the mute left out: its own end, and its own key for every picture and pool texture the chain holds for the frame (`picture`, `Frame.data`), with an effect that keeps state between frames (trail, a delay's write) stepped once, not once per variant.
+- **Cost while it stays:** with a hands composite wired to a window and to the canvas, muting that window's hands hides them on the backdrop as well. A canvas wired to its own composite, or to anything the window does not show, is not affected.
+
+### migration-writes-retired-fx-ids
+
+- **Where:** `tools/migration/graphmigrate.py` (`state_values`, `master_switch`, and the look-back and dream steps that call it)
+- **What it does now:** lifting an older file into the current schema still writes `fx.on` and `fx.mix` into its values, turns them on and to 1 where a look-back or dream needed the master switch, and notes that it did. The loader drops both ids without a note (`schema.RETIRED_IDS`), so the file loads as if they were not there, and its next save leaves them out.
+- **The proper fix:** the tool stops writing the two ids; where a migrated file relied on the master switch off or the master mix below 1, it carries that into each effect's own `on` and `mix` instead, with a note, and the migration tests check the effect values.
+- **Cost while it stays:** a freshly lifted file names two ids no build reads until it is saved once; a file whose master switch was off or master mix below 1 now draws its effects at their own settings, brighter or wetter than before, with nothing said.
+
+### kind-tag-off-kit
+
+- **Where:** `hyperspace/ui.py:tag` (the selected node's kind, `ui_graph._name_line`), and `ui.word_chip`'s `slim` size (`ui.SLIM_PAD`, the controllers' chip on the same row)
+- **What it does now:** the kind tag is drawn straight onto the draw list in `ui.py` — a rounded rect, an outline, a Lucide icon and the micro face — because dkit has no Badge. The controllers' chip beside it is the kit's Button chrome at a height the kit's size table does not hold, a text line tall, and it carries no chevron to say it opens a menu.
+- **The proper fix:** a measured Badge in dkit (`comp_badge.py`, its variants and sizes from the kit's tokens) that `ui.tag` calls; a text-line Button size in `comp_button`'s table, with a trailing chevron slot, that the chip takes instead of its own padding.
+- **Cost while it stays:** a change to the kit's radii, borders or type does not reach the tag; the next badge anywhere in the panel is drawn by hand a second time or borrows this one's constants.
+
+### seq-length-normalized-rows
+
+- **Where:** `hyperspace/sequencer.py:register` (`seq.length`, 1–`STEPS`), read by `hyperspace/routing.py` desk set rows and macro destinations through `set_norm`
+- **What it does now:** `seq.length` spans 1–16. A desk set row or a macro endpoint on it stores a fraction of that range, so one saved while the range was 1–8 now picks a different length (3/7 picked four steps, and now picks seven). A patch's own `seq.length` value is in steps and loads unchanged. No factory row or library patch targets it.
+- **The proper fix:** a bindings schema bump whose lift tool rewrites every stored normalized value on `seq.length` through the old step count into the new range, with a test that loads an old table and fires the row.
+- **Cost while it stays:** a user's own desk button or macro on the length plays a longer pattern than it did, until it is re-set.
+
+### band-rig-one-shape
+
+- **Where:** `hyperspace/bandrig.py` (`ROUTES`, `look_doc`), `tools/band_rig.py`
+- **What it does now:** the band rig's players are voices on the one shape a frame may hold (`world-shape-is-a-singleton`): drums drive its scale, position, speed, faces and tilt, the bass the W turns, the guitar the 3D turns, the vocals the phases, the backing track the copies. Each analyzer keeps the default six bands and every route picks its lane by what that band hears; the group cannot carry an analyzer's band layout or strips (`band.<id>.*` are the show's), so a mic is not tuned to its instrument.
+- **The proper fix:** after several shapes land, one shape per player, each its own state and pose, the rows retargeted from `shape.1.*` to `shape.<n>.*`; an analyzer device's band layout and strips carried by the group that brings it, so a kick's bands sit on the kick.
+- **Cost while it stays:** the players share one body, so a hit from one reads on all of it; a kick's fast lane is the default bass band at 98 Hz, not a band tuned to the drum, and a sustained player's lanes are as slow as the default strips make them.
+
+### palette-hue-rows-stay-sliders
+
+- **Where:** `hyperspace/ui_fx.py:strip` (the packed `_hue/_sat/_val` and `_from/_to/_turn` rows), `hyperspace/shaders/fx/palette.glsl`
+- **What it does now:** the Palette's wrapping params (`hue_turn`, `a1_hue` … `a4_hue`) are drawn by its colour views, and in its plain-slider view as sliders in packed rows beside their saturation, value or slice ends; none carries the `knob` flag.
+- **The proper fix:** a packed row that can hold a knob among its sliders (a hue knob beside its sat and val sliders, the slice's turn as a knob after from → to), then the flag on those params.
+- **Cost while it stays:** the Palette's hue params slide while every other wrapping hue or angle in the strips turns.
+
+### record-first-two-channels
+
+- **Where:** `hyperspace/media/record.py:_Writer._sound`, `hyperspace/media/record.py:_DeviceCapture.open`
+- **What it does now:** a recording's sound source with more than two channels (an audio interface, an `audio-in` bus) gives the file its first two; a device captured for the recording opens at most two channels.
+- **The proper fix:** a channel pair (or a mixdown) chosen beside the sound on the OUTPUT page, kept in `record.here.json`, and the device's stream opened at the channels the pair needs.
+- **Cost while it stays:** an interface whose show mix is not on inputs 1–2 records the wrong channels; the workaround is a loopback device (BlackHole) carrying the mix.
+
+### record-plain-mp4
+
+- **Where:** `hyperspace/media/record.py:_Writer._open`
+- **What it does now:** the file is a plain MP4, whose index is written when the recording stops. A recording cut short by a crash, a force-quit or a power cut leaves a `.mp4.part` no player opens.
+- **The proper fix:** a fragmented MP4 (`movflags=frag_keyframe+empty_moov`), playable up to its last fragment, checked against Instagram's upload and the editors the owner uses; or a periodic `.mov` with a recovery remux at the next launch.
+- **Cost while it stays:** a crash loses the whole take, not its last second.

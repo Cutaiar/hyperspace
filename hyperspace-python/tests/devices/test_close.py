@@ -151,15 +151,15 @@ def test_a_desk_closed_lets_go_of_its_presses_and_returns_to_generic_mode(chase_
 def test_a_momentary_held_when_the_desk_moves_is_let_go_on_the_deck_it_held(meta_rig):
     rig = meta_rig
     meta, one, two = rig.meta, rig.one, rig.two
-    one.table.add(Binding("note:0:70", "view.lines", "momentary", layer="preset"))
-    one.reg["view.lines"].set(False)
-    two.reg["view.lines"].set(True)
+    one.table.add(Binding("note:0:70", "shape.1.lines", "momentary", layer="preset"))
+    one.reg["shape.1.lines"].set(False)
+    two.reg["shape.1.lines"].set(True)
     rig.r.inp.queue.extend([note(70)])
     rig.r.midi.poll()
-    assert one.reg["view.lines"].value is True
+    assert one.reg["shape.1.lines"].value is True
     meta.point(DESK, two)
     rig.r.midi.poll()
-    assert one.reg["view.lines"].value is False and two.reg["view.lines"].value is True
+    assert one.reg["shape.1.lines"].value is False and two.reg["shape.1.lines"].value is True
 
 
 def test_the_leap_closes_and_swallows_a_failing_disconnect(leap):

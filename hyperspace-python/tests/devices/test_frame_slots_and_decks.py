@@ -10,6 +10,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from support.device_inputs import build, entries, frame  # noqa: F401
+from support.loadable import have_instances
 from support.meta_controller import DESK, _pointed
 from support.midi import cc, note, push
 from support.pad_learn import ScriptedPad
@@ -119,9 +120,9 @@ def _two_decks(home, launch=None):
     """Two decks as `app.main` builds them: the launch readings on the meta controller's
     registry before any deck's is built."""
     r = boot(home)
-    meta_reg = build_meta(r.control, NS(chain=r.chain))
+    meta_reg = build_meta(r.control, r.audio)
     meta_reg.dial_launch = launch
-    first = Deck.build(library=r.lib, control=r.control, audio=NS(chain=r.chain),
+    first = Deck.build(library=r.lib, control=r.control, audio=r.audio,
                        table=lambda reg: Bindings([]), meta_reg=meta_reg,
                        startup=False, install=False)
     second = Deck.beside(first, lfos=lfo.LFOs(seed=1))
@@ -283,10 +284,10 @@ def test_a_device_gets_its_pointer_whenever_it_opens_and_its_own_io_takes_one_wi
 
 def _desk_on_deck_2(rig):
     meta, one, two, midi = rig.meta, rig.one, rig.two, rig.r.midi
-    mine, other = one.reg["view.pattern_mix"], two.reg["view.pattern_mix"]
+    mine, other = one.reg["shape.1.speed"], two.reg["shape.1.speed"]
     assert mine is not other
-    one.table.add(Binding("cc:0:60", "view.pattern_mix", "abs", layer="preset", pickup=False))
-    two.table.add(Binding("cc:0:61", "view.pattern_mix", "abs", layer="preset", pickup=False))
+    one.table.add(Binding("cc:0:60", "shape.1.speed", "abs", layer="preset", pickup=False))
+    two.table.add(Binding("cc:0:61", "shape.1.speed", "abs", layer="preset", pickup=False))
     mine.set_norm(0.0)
     other.set_norm(0.0)
     _send(rig, cc(60, 127))
@@ -306,8 +307,8 @@ def _desk_on_deck_2(rig):
 
 def _pad_on_deck_2(rig):
     meta, one, two = rig.meta, rig.one, rig.two
-    one.table.add(Binding("pad:RP", "view.lines", "toggle", layer="preset"))
-    two.table.add(Binding("pad:LP", "view.lines", "toggle", layer="preset"))
+    one.table.add(Binding("pad:RP", "shape.1.lines", "toggle", layer="preset"))
+    two.table.add(Binding("pad:LP", "shape.1.lines", "toggle", layer="preset"))
     pad = devices.PadDevice("pad", None, devices.Context(reg=one.reg, table=one.table),
                             io=DeckPad())
     registry = devices.DeviceRegistry(devices=[pad])
@@ -316,21 +317,22 @@ def _pad_on_deck_2(rig):
     meta.point("pad", two)
     assert pad.reg is two.reg and pad.table is two.table
     assert registry.table_of("pad") is two.table
-    before, was = _look(one), two.reg["view.lines"].base
+    before, was = _look(one), two.reg["shape.1.lines"].base
     registry.poll(1 / 60, 1.0, router=one.router)            # the frame's: for one unpointed
     assert not registry.error
-    assert two.reg["view.lines"].base != was
+    assert two.reg["shape.1.lines"].base != was
     assert _look(one) == before
 
 
 def _learn_on_the_panels_deck(rig):
     meta, one, two, midi = rig.meta, rig.one, rig.two, rig.r.midi
     meta.point_panel(two)
+    have_instances(two)                       # deck 2 copies its shape
     before = _look(one)
-    midi.learner.arm("view.inst_amp")
-    assert two.learn.learning == "view.inst_amp" and one.learn.learning is None
+    midi.learner.arm("instances.1.amplitude")
+    assert two.learn.learning == "instances.1.amplitude" and one.learn.learning is None
     _send(rig, cc(99, 64), cc(99, 90))
-    assert [b for b in two.table.bindings if b.target == "view.inst_amp" and "99" in b.source]
+    assert [b for b in two.table.bindings if b.target == "instances.1.amplitude" and "99" in b.source]
     assert _look(one) == before
 
 
@@ -344,32 +346,32 @@ def _gesture_in_flight(rig):
     """A glide in flight and a note down: gone at the first look after the move, so the
     glide does not step and the release does not fire on the new deck."""
     meta, one, two, midi = rig.meta, rig.one, rig.two, rig.r.midi
-    one.table.add(Binding("cc:0:60", "view.pattern_mix", "abs", layer="preset", pickup=False))
-    one.table.add(Binding("note:0:70", "view.lines", "toggle", layer="preset"))
+    one.table.add(Binding("cc:0:60", "shape.1.speed", "abs", layer="preset", pickup=False))
+    one.table.add(Binding("note:0:70", "shape.1.lines", "toggle", layer="preset"))
     one.table.slew = 1.0
     _send(rig, cc(60, 127), note(70))
     assert midi._held and midi._slews
-    other_was = two.reg["view.pattern_mix"].base, two.reg["view.lines"].base
+    other_was = two.reg["shape.1.speed"].base, two.reg["shape.1.lines"].base
     meta.point(DESK, two)
     _send(rig, note(70, 0))
-    assert midi._held == {} and "view.pattern_mix" not in midi._slews
-    assert (two.reg["view.pattern_mix"].base, two.reg["view.lines"].base) == other_was
+    assert midi._held == {} and "shape.1.speed" not in midi._slews
+    assert (two.reg["shape.1.speed"].base, two.reg["shape.1.lines"].base) == other_was
 
 
 def _release_after_the_move(rig):
     """A press on deck 1, the desk moved, the note-off: the control's `momentary`
     row on deck 2 does not hear a release, so its latched toggle stays on."""
     meta, one, two, midi = rig.meta, rig.one, rig.two, rig.r.midi
-    one.table.add(Binding("note:0:70", "view.lines", "toggle", layer="preset"))
-    two.table.add(Binding("note:0:70", "view.lines", "momentary", layer="preset"))
-    two.reg["view.lines"].set(True)
+    one.table.add(Binding("note:0:70", "shape.1.lines", "toggle", layer="preset"))
+    two.table.add(Binding("note:0:70", "shape.1.lines", "momentary", layer="preset"))
+    two.reg["shape.1.lines"].set(True)
     _send(rig, note(70))
     meta.point(DESK, two)
     _send(rig, note(70, 0))
-    assert two.reg["view.lines"].value is True
+    assert two.reg["shape.1.lines"].value is True
     assert midi._held == {}                                  # that release spent its key
     _send(rig, note(70), note(70, 0))                         # the next press is the new deck's
-    assert two.reg["view.lines"].value is False
+    assert two.reg["shape.1.lines"].value is False
 
 
 @pytest.mark.parametrize("case", [_gesture_in_flight, _release_after_the_move],

@@ -6,8 +6,9 @@ from types import SimpleNamespace as NS
 
 from support.graph_edit import free_rig
 from support.ui_shell import frame
+from support.ui_shell import rig as shell_rig  # noqa: F401
 
-from hyperspace import envelope, graphview, ui_graph, ui_lfo, ui_seq, undo
+from hyperspace import envelope, graphview, ui_graph, ui_menu, ui_seq, undo
 from hyperspace import ui_effect_picker as fxpick
 from hyperspace.routing import Bindings, Router
 
@@ -20,16 +21,16 @@ def test_a_node_dropped_on_a_cable_is_spliced_into_it(tmp_path):
     dropped node must come to a cable grows with the canvas zoomed out, so it is
     never under `NEAR` screen px; zoomed in it stays `NEAR`."""
     rig, e, pushed = free_rig(
-        tmp_path, ("scene", "output.all.image"), ("acid.slot.2", "output.2.image"),
+        tmp_path, ("scene", "output.all.image"), ("acid.1.slot.2", "output.2.image"),
         nodes=[{"kind": "effect", "file": "acid", "slots": 2}])
-    assert e.place_node(("scene", "output.all.image"), "acid") is None
+    assert e.place_node(("scene", "output.all.image"), "acid.1") is None
     gs = rig.loaded_patch.graph
     assert [n for n in gs.doc["nodes"] if n["kind"] == "effect"] == [
         {"kind": "effect", "file": "acid", "slots": 2}]
     assert not gs.spec.notes
     wires = {(w.src, w.dst) for w in gs.spec.wires}
-    assert {("scene", "acid.image"), ("acid", "output.all.image"),
-            ("acid.slot.2", "output.2.image")} <= wires
+    assert {("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "output.all.image"),
+            ("acid.1.slot.2", "output.2.image")} <= wires
     assert len(pushed) == 1
 
     assert graphview.drop_reach() == graphview.NEAR
@@ -39,8 +40,8 @@ def test_a_node_dropped_on_a_cable_is_spliced_into_it(tmp_path):
 
 def test_a_node_with_several_inlets_asks_which_on_release_and_a_source_takes_over(tmp_path):
     rig, e, pushed = free_rig(
-        tmp_path, ("scene", "composite.under"), ("channel.c", "composite.over"),
-        ("composite", "acid.image"), ("acid", "output.all.image"), ("channel.a", "backdrop.image"),
+        tmp_path, ("scene", "composite.1.under"), ("channel.c", "composite.1.over"),
+        ("composite.1", "acid.1.slot.1.image"), ("acid.1.slot.1", "output.all.image"), ("channel.a", "pattern.1.media"),
         nodes=[{"kind": "composite"}])
     gs = rig.loaded_patch.graph
 
@@ -48,19 +49,20 @@ def test_a_node_with_several_inlets_asks_which_on_release_and_a_source_takes_ove
         return {(w.src, w.dst) for w in gs.spec.wires}
     before, steps = wires(), len(pushed)
     # two inlets: asked which, and nothing lands until answered
-    asked = e.place_node(("acid", "output.all.image"), "composite")
-    assert asked == graphview.PICK_INLET.format(name="composite", ports="under or over", src="acid")
+    asked = e.place_node(("acid.1.slot.1", "output.all.image"), "composite.1")
+    assert asked == graphview.PICK_INLET.format(name="composite.1", ports="under or over",
+                                           src="acid.1.slot.1")
     assert wires() == before and len(pushed) == steps
-    assert e.place_node(("acid", "output.all.image"), "composite", "between")
+    assert e.place_node(("acid.1.slot.1", "output.all.image"), "composite.1", "between")
     assert wires() == before and len(pushed) == steps
     # answered: it lands
-    assert e.place_node(("acid", "output.all.image"), "composite", "under") is None
-    assert {("acid", "composite.under"), ("composite", "output.all.image")} <= wires()
+    assert e.place_node(("acid.1.slot.1", "output.all.image"), "composite.1", "under") is None
+    assert {("acid.1.slot.1", "composite.1.under"), ("composite.1", "output.all.image")} <= wires()
     assert len(pushed) == steps + 1
     # a source dropped on a cable takes it over, and says what it leaves
-    assert e.place_node(("composite", "output.all.image"), "channel.a") is None
+    assert e.place_node(("composite.1", "output.all.image"), "channel.a") is None
     assert ("channel.a", "output.all.image") in wires()
-    assert ("channel.a", "backdrop.image") not in wires()
+    assert ("channel.a", "pattern.1.media") not in wires()
     assert "channel.a" in e.said and "nothing now" in e.said
 
 
@@ -75,23 +77,28 @@ def test_the_picker_offers_every_effect_file_and_each_cloud_device():
     assert graphview.cloud_devices(graphview.Edit(graph=NS(renderer=None))) == []
 
 
-def test_an_lfo_or_envelope_added_or_removed_is_one_undo_step_through_its_bank(bank_rig):  # noqa: F811
-    """The chips' actions (add_lfo, remove_lfo, add_env, remove_env) are one undo
-    step each, and × asks nothing."""
+def test_a_cloud_device_pick_offers_the_listed_roles_the_named_one_and_none():
+    devs = [NS(kind="cloud", role="scan"), NS(kind="kinect", role="room")]
+
+    def edit(*clouds):
+        return graphview.Edit(graph=NS(renderer=NS(cloud_source=devs), spec=NS(clouds=clouds)))
+
+    named = edit(NS(name="cloud", device="room"), NS(name="cloud.2", device=""))
+    assert graphview.cloud_device(named, "cloud") == "room"
+    assert graphview.cloud_device_choices(named, "cloud") == (["scan", "room", ""], 1)
+    assert graphview.cloud_device_choices(named, "cloud.2") == (["scan", "room", ""], 2)
+    # a role the patch names that this Mac does not list stays in the pick, and none is last
+    away = edit(NS(name="cloud", device="stage"))
+    assert graphview.cloud_device_choices(away, "cloud") == (["scan", "room", "stage", ""], 2)
+    assert ui_graph.cloud_device_names(["scan", "stage", ""], ["scan", "room"]) == [
+        "scan", ui_graph.CLOUD_DEVICE_ABSENT.format(role="stage"), "none"]
+
+
+def test_an_envelope_added_or_removed_is_one_undo_step_through_its_bank(bank_rig):  # noqa: F811
+    """The SEQ page's chips (add_env, remove_env) are one undo step each, and
+    × asks nothing."""
     rig = bank_rig
     try:
-        u, settle = bank_undo(rig, lfo=rig.lfos)
-        n = ui_lfo.add_lfo(rig.panel, rig.lfos)
-        settle()
-        assert n == 5 and rig.lfos.ids() == [1, 2, 3, 4, 5]
-        ui_lfo.remove_lfo(rig.panel, rig.lfos, 2)
-        settle()
-        assert rig.lfos.ids() == [1, 3, 4, 5] and "lfo.2.rate" not in rig.reg
-        assert u.undo() and rig.lfos.ids() == [1, 2, 3, 4, 5]
-        assert u.undo() and rig.lfos.ids() == [1, 2, 3, 4] and "lfo.5.rate" not in rig.reg
-        assert u.redo() and rig.lfos.ids() == [1, 2, 3, 4, 5]
-        frame(rig.panel, "lfo")
-
         u, settle = bank_undo(rig, env=rig.envs)
         n = ui_seq.add_env(rig.panel, rig.envs)
         settle()
@@ -117,7 +124,9 @@ def test_a_full_bank_refuses_another_lfo_or_envelope(bank_rig):  # noqa: F811
     router.use_bank(rig.envs, rig.clock)
     panel.router = router
     e = graphview.Edit(router.table, reg, router, graphview.build(router.table, reg, router))
-    adds = {"lfo": (rig.lfos, lambda: ui_lfo.add_lfo(panel, rig.lfos), "lfo.5"),
+    # each bank's own door beside the canvas's: an envelope has the SEQ page's
+    # chip, an LFO the canvas alone
+    adds = {"lfo": (rig.lfos, lambda: None, "lfo.5"),
             "env": (rig.envs, lambda: ui_seq.add_env(panel, rig.envs), "env.6")}
     for scheme, (bank, add, nid) in adds.items():
         # with room: allowed
@@ -133,8 +142,7 @@ def test_a_full_bank_refuses_another_lfo_or_envelope(bank_rig):  # noqa: F811
         assert ui_graph.add_refusal(panel, scheme)
         assert isinstance(e.add_voice(scheme), graphview.Refusal)
         assert bank.ids() == held
-    frame(panel, "lfo")                              # the disabled chip draws
-    frame(panel, "seq")
+    frame(panel, "seq")                              # the disabled chip draws
 
 
 def test_lane_envelopes_are_never_removed(bank_rig):  # noqa: F811
@@ -149,3 +157,67 @@ def test_lane_envelopes_are_never_removed(bank_rig):  # noqa: F811
         assert rig.envs.ids() == [1, 2, 3, 4, 5] and len(u.stack) == depth
     finally:
         undo.install(None)
+
+
+def _node_at(st, nid):
+    from imgui_bundle import imgui_node_editor as ed
+    ed.set_current_editor(st["editor"])
+    p = ed.get_node_position(ed.NodeId(ui_graph._id(st, "n:" + nid)))
+    return (p.x, p.y)
+
+
+def _press_delete(st, nid):
+    from imgui_bundle import imgui_node_editor as ed
+    ed.set_current_editor(st["editor"])
+    ed.delete_node(ed.NodeId(ui_graph._id(st, "n:" + nid)))
+
+
+def test_all_outputs_deleted_stays_where_it_sat(shell_rig):  # noqa: F811
+    panel, lib = shell_rig.panel, shell_rig.lib
+    lib.loaded_patch.new((0.0, 0.0))
+    frame(panel, "graph")
+    frame(panel, "graph")
+    st = ui_graph._state(panel)
+    nid = "render:output.all"
+    was, saved = _node_at(st, nid), list(lib.loaded_patch.layout[nid])
+    assert was != (0.0, 0.0)
+    _press_delete(st, nid)
+    for _ in range(4):
+        frame(panel, "graph")
+    # its wires went, the node did not, and neither did its place
+    assert ("scene", "output.all.image") not in {
+        (w.src, w.dst) for w in lib.loaded_patch.graph.spec.wires}
+    n = st["view"].node(nid)
+    assert n is not None and ui_graph.drawn_node(st, n)
+    assert _node_at(st, nid) == was and lib.loaded_patch.layout[nid] == saved
+
+
+def test_the_picker_offers_the_ground_while_no_wire_names_it(shell_rig):  # noqa: F811
+    panel, lib = shell_rig.panel, shell_rig.lib
+    lib.loaded_patch.new((0.0, 0.0))
+    frame(panel, "graph")
+    frame(panel, "graph")
+    st = ui_graph._state(panel)
+
+    def offered():
+        m = ui_menu.Menu("t.menu")
+        ui_graph.picker(panel, st["view"], (400.0, 300.0), m)
+        return [r for r in m.walk() if r.kind == ui_menu.ITEM and r.id == graphview.GROUND_ID]
+
+    ground = st["view"].node(graphview.GROUND_ID)
+    assert ground.idle and not ui_graph.drawn_node(st, ground)
+    assert [r.label for r in offered()] == ["ground"]
+    ui_graph.bring_on(panel, ground, (400.0, 300.0))
+    frame(panel, "graph")
+    frame(panel, "graph")
+    assert ui_graph.drawn_node(st, st["view"].node(graphview.GROUND_ID))
+    assert _node_at(st, graphview.GROUND_ID) == (400.0, 300.0) and not offered()
+    # wired, it is on the canvas by its wire; deleted, it is the picker's again
+    assert ui_graph.render_edit(panel).wire("ground", "output.all.image") is None
+    frame(panel, "graph")
+    assert not st["view"].node(graphview.GROUND_ID).idle
+    _press_delete(st, graphview.GROUND_ID)
+    for _ in range(3):
+        frame(panel, "graph")
+    ground = st["view"].node(graphview.GROUND_ID)
+    assert ground.idle and not ui_graph.drawn_node(st, ground) and offered()

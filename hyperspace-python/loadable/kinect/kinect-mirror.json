@@ -1,100 +1,98 @@
 {
- "schema": "hyperspace.loadable/13",
+ "schema": "hyperspace.loadable/26",
  "name": "kinect-mirror",
  "note": "Stand 1 to 3 m from the Kinect. Look (switch select) 1 is everything; 2 you as a cloud of points around the tesseract, the picture bent by your depth; 3 a window cut to your body; 4 neon outlines that trail; 5 the raw depth. Channel B slot 2 puts the colour camera on the faces (colors = true); Cloud colours tints the points with it. Bass fattens the points, mids bend harder, treble spins the hue.",
  "values": {
-  "switch.select": 1,
-  "view.shape": 3,
-  "view.faces": true,
-  "view.points": false,
-  "view.speed": 0.2,
-  "view.media_alpha": 0.6,
-  "camera.zoom": 1.1,
-  "fx.face_map": 0,
-  "cloud.size": 1.5,
-  "cloud.scale": 0.8,
-  "cloud.bright": 0.9,
-  "cloud.colors": false,
-  "media.a.fit": 0,
-  "media.b.fit": 0,
-  "media.b.slot": 0,
-  "matte.from": 0,
-  "matte.key": 0.1,
-  "matte.soft": 0.04,
-  "matte.feather": 3.0,
-  "fx.edges.on": true,
-  "fx.edges.threshold": 0.04,
-  "fx.edges.glow": 2.0,
-  "fx.edges.colour": 0,
-  "fx.zoomblur.on": true,
-  "fx.fade.on": true,
-  "fx.fade.level": 0.86,
-  "fx.plasma.on": true,
-  "fx.plasma.level": 0.6,
-  "fx.plasma.scale": 5.0,
-  "fx.tofield.on": true,
-  "fx.tofield.read": 0,
-  "fx.tofield.about": 1,
-  "fx.displace.on": true,
-  "fx.displace.amount": 0.08,
-  "fx.hueturn.on": true,
-  "fx.hueturn.paint": 1.0,
-  "fx.line.on": true,
-  "fx.line.angle": 0.7853981633974483,
-  "fx.line.scale": 1.4142135623730951,
-  "fx.line.out": 0,
-  "fx.rings.on": true,
-  "fx.rings.scale": 2.0,
-  "fx.rings.out": 0,
-  "fx.scale.on": true,
-  "fx.scale.mul": 0.5,
-  "fx.scale.offset": 0.0,
-  "fx.scale.2.on": true,
-  "fx.scale.2.mul": 0.5,
-  "fx.scale.2.offset": 0.0,
-  "fx.combine.on": true,
-  "fx.combine.how": 0,
-  "fx.scale.3.on": true,
-  "fx.scale.3.mul": 0.8,
-  "fx.scale.3.offset": 0.0
+  "switch.1.select": 1,
+  "shape.1.form": 3,
+  "shape.1.faces": true,
+  "shape.1.points": false,
+  "shape.1.speed": 0.2,
+  "shape.1.scale": 1.1,
+  "shape.1.face_map": 0,
+  "cloud.1.size": 1.5,
+  "cloud.1.scale": 0.8,
+  "cloud.1.bright": 0.9,
+  "cloud.1.colors": false,
+  "channel.a.fit": 0,
+  "channel.b.fit": 0,
+  "channel.b.slot": 0,
+  "matte.1.from": 0,
+  "matte.1.key": 0.1,
+  "matte.1.soft": 0.04,
+  "matte.1.feather": 3.0,
+  "edges.1.on": true,
+  "edges.1.threshold": 0.04,
+  "edges.1.glow": 2.0,
+  "edges.1.colour": 0,
+  "zoomblur.1.on": true,
+  "fade.1.on": true,
+  "fade.1.level": 0.86,
+  "plasma.1.on": true,
+  "plasma.1.level": 0.6,
+  "plasma.1.scale": 5.0,
+  "tofield.1.on": true,
+  "tofield.1.read": 0,
+  "tofield.1.about": 1,
+  "displace.1.on": true,
+  "displace.1.amount": 0.08,
+  "hueturn.1.on": true,
+  "hueturn.1.paint": 1.0,
+  "line.1.on": true,
+  "line.1.angle": 0.7853981633974483,
+  "line.1.scale": 1.4142135623730951,
+  "line.1.out": 0,
+  "rings.1.on": true,
+  "rings.1.scale": 2.0,
+  "rings.1.out": 0,
+  "scale.1.on": true,
+  "scale.1.mul": 0.5,
+  "scale.1.offset": 0.0,
+  "scale.2.on": true,
+  "scale.2.mul": 0.5,
+  "scale.2.offset": 0.0,
+  "combine.1.on": true,
+  "combine.1.how": 0,
+  "scale.3.on": true,
+  "scale.3.mul": 0.8,
+  "scale.3.offset": 0.0
  },
  "routes": [
   {
-   "source": "lane:0",
-   "target": "cloud.size",
+   "source": "lane@analyzer:0",
+   "target": "cloud.1.size",
    "op": "push",
    "value": 0.3
   },
   {
-   "source": "lane:2",
-   "target": "fx.displace.amount",
+   "source": "lane@analyzer:2",
+   "target": "displace.1.amount",
    "op": "push",
    "value": 0.2
   },
   {
-   "source": "lane:4",
-   "target": "fx.hueturn.speed",
+   "source": "lane@analyzer:4",
+   "target": "hueturn.1.speed",
    "op": "push",
    "value": 0.2
   },
   {
-   "source": "lane:1",
-   "target": "rot.rate.XW",
+   "source": "lane@analyzer:1",
+   "target": "shape.1.rate.XW",
    "op": "push",
    "value": 0.0625,
-   "scale": "master.gain"
+   "scale": "band.analyzer.gain"
   },
   {
-   "source": "lane:3",
-   "target": "rot.rate.YW",
+   "source": "lane@analyzer:3",
+   "target": "shape.1.rate.YW",
    "op": "push",
    "value": -0.0625,
-   "scale": "master.gain"
+   "scale": "band.analyzer.gain"
   }
  ],
  "macros": {},
  "units": {
-  "camera.pan": "world",
   "fx.depth": "taper"
  },
  "media": {
@@ -111,6 +109,9 @@
  "graph": {
   "frame": "wired",
   "nodes": [
+   {
+    "kind": "hands"
+   },
    {
     "kind": "matte"
    },
@@ -163,112 +164,119 @@
    {
     "kind": "cloud",
     "device": "room"
+   },
+   {
+    "kind": "camera"
    }
   ],
   "wires": [
    {
-    "from": "cloud",
+    "from": "camera.1",
+    "to": "scene.camera"
+   },
+   {
+    "from": "cloud.1",
     "to": "scene.geometry"
    },
    {
-    "from": "line",
-    "to": "scale.image"
+    "from": "line.1.slot.1",
+    "to": "scale.1.slot.1.image"
    },
    {
-    "from": "rings",
-    "to": "scale.2.image"
+    "from": "rings.1.slot.1",
+    "to": "scale.2.slot.1.image"
    },
    {
-    "from": "scale",
-    "to": "combine.image"
+    "from": "scale.1.slot.1",
+    "to": "combine.1.slot.1.image"
    },
    {
-    "from": "scale.2",
-    "to": "combine.field"
+    "from": "scale.2.slot.1",
+    "to": "combine.1.slot.1.field"
    },
    {
-    "from": "combine",
-    "to": "scale.3.image"
+    "from": "combine.1.slot.1",
+    "to": "scale.3.slot.1.image"
    },
    {
-    "from": "scale.3",
-    "to": "hueturn.turn",
+    "from": "scale.3.slot.1",
+    "to": "hueturn.1.turn",
     "depth": 360.0
    },
    {
-    "from": "shape",
+    "from": "shape.1",
     "to": "scene.geometry"
    },
    {
     "from": "channel.b",
-    "to": "shape.faces"
+    "to": "shape.1.faces"
    },
    {
     "from": "channel.a",
-    "to": "edges.image"
+    "to": "edges.1.slot.1.image"
    },
    {
-    "from": "edges",
-    "to": "hueturn.image"
+    "from": "edges.1.slot.1",
+    "to": "hueturn.1.slot.1.image"
    },
    {
-    "from": "hueturn",
-    "to": "composite.over"
+    "from": "hueturn.1.slot.1",
+    "to": "composite.1.over"
    },
    {
-    "from": "composite",
-    "to": "delay.image"
+    "from": "composite.1",
+    "to": "delay.1.image"
    },
    {
-    "from": "delay",
-    "to": "zoomblur.image"
+    "from": "delay.1",
+    "to": "zoomblur.1.slot.1.image"
    },
    {
-    "from": "zoomblur",
-    "to": "fade.image"
+    "from": "zoomblur.1.slot.1",
+    "to": "fade.1.slot.1.image"
    },
    {
-    "from": "fade",
-    "to": "composite.under"
-   },
-   {
-    "from": "channel.a",
-    "to": "plasma.image"
-   },
-   {
-    "from": "plasma",
-    "to": "cut.image"
+    "from": "fade.1.slot.1",
+    "to": "composite.1.under"
    },
    {
     "from": "channel.a",
-    "to": "matte.image"
+    "to": "plasma.1.slot.1.image"
    },
    {
-    "from": "matte",
-    "to": "cut.mask"
+    "from": "plasma.1.slot.1",
+    "to": "cut.1.image"
    },
    {
-    "from": "cut",
+    "from": "channel.a",
+    "to": "matte.1.image"
+   },
+   {
+    "from": "matte.1",
+    "to": "cut.1.mask"
+   },
+   {
+    "from": "cut.1",
     "to": "composite.2.over"
    },
    {
-    "from": "composite",
+    "from": "composite.1",
     "to": "composite.2.under"
    },
    {
     "from": "channel.a",
-    "to": "tofield.image"
+    "to": "tofield.1.slot.1.image"
    },
    {
-    "from": "tofield",
-    "to": "displace.field"
+    "from": "tofield.1.slot.1",
+    "to": "displace.1.slot.1.field"
    },
    {
     "from": "scene",
-    "to": "displace.image"
+    "to": "displace.1.slot.1.image"
    },
    {
-    "from": "displace",
+    "from": "displace.1.slot.1",
     "to": "composite.3.over"
    },
    {
@@ -277,26 +285,26 @@
    },
    {
     "from": "composite.3",
-    "to": "switch.in1"
+    "to": "switch.1.in1"
    },
    {
-    "from": "displace",
-    "to": "switch.in2"
+    "from": "displace.1.slot.1",
+    "to": "switch.1.in2"
    },
    {
-    "from": "cut",
-    "to": "switch.in3"
+    "from": "cut.1",
+    "to": "switch.1.in3"
    },
    {
-    "from": "composite",
-    "to": "switch.in4"
+    "from": "composite.1",
+    "to": "switch.1.in4"
    },
    {
     "from": "channel.a",
-    "to": "switch.in5"
+    "to": "switch.1.in5"
    },
    {
-    "from": "switch",
+    "from": "switch.1",
     "to": "output.all.image"
    }
   ]

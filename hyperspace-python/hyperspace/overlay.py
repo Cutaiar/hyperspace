@@ -43,16 +43,12 @@ orbit and zoom stop reaching it (keys, the gamepad and MIDI still do via
 the control window) — G, or the pan button on the APC40, takes clicks
 back.
 
-Rig-specific settings (monitor, fullscreen, overlay, passthrough, dim,
+Environment settings (monitor, fullscreen, overlay, passthrough, dim,
 and every output.N.*) never persist in a loadable patch. No ``output.*`` param can be
-modulated; ground and opacity are still saved until the migration moves them. The dim is the operator's: it
+modulated; the ground and the opacity are saved with a loadable patch. The dim is the operator's: it
 is not a window-system setting — the renderer multiplies the finished
 frame by it (render.Renderer.dim_pass; app.frame hands it over beside
-the ground) — it has no config key, so a launch always starts at full,
-and no ``overlay.*`` alias. The ``overlay.*`` ids from before the split stay registered as
-aliases of the ``output.*`` params; the factory table (routing.py) and
-the APC40 profile bind the alias ids, so they are the live names for
-those rows, not a shim.
+the ground) — it has no config key, so a launch always starts at full.
 
 Overlay is there only when the config asks: ``[output] overlay = true``. Otherwise the render window is created
 without a transparent framebuffer (app._windows) and ``output.overlay``
@@ -72,8 +68,9 @@ injectable so the state machine tests headlessly.
 from __future__ import annotations
 
 import sys
+from typing import Any
 
-from .params import Param, Registry
+from .params import Registry
 
 # macOS: NSWindow collection behaviour bits and the level that beats a
 # fullscreen Space. GLFW's FLOATING is NSFloatingWindowLevel (3), which
@@ -233,7 +230,7 @@ class Output:
 
     def register(self, reg: Registry) -> None:
         g = "output"
-        settings = {"persist": False}
+        settings: dict[str, Any] = {"persist": False}
         # index 0 is "follow window" (monitor −1: the screen holding the
         # window, resolved by _target_monitor); the screens follow
         reg.enum("output.monitor", "Screen", lambda: self.monitor + 1,
@@ -279,15 +276,6 @@ class Output:
                            "and the ghost hands alike: 0 black, 1 full. The APC40's "
                            "MASTER fader. Never saved; a launch starts "
                            "at full and a patch load never moves it.", **settings)
-        # the pre-split ids: views onto the params above, never saved or
-        # driven. The factory table and apc40.py bind these (overlay.on /
-        # .passthrough), so they are what the rows name
-        for old, new in (("on", "overlay"), ("passthrough", "passthrough"),
-                         ("bg", "bg"), ("alpha", "alpha"), ("monitor", "monitor")):
-            p = reg[f"output.{new}"]
-            reg.add(Param(f"overlay.{old}", p.label, p.kind, p.get, p.put, group=g,
-                          tip=p.tip, lo=p.lo, hi=p.hi, fmt=p.fmt, choices=p.choices,
-                          alias=True))
 
     @staticmethod
     def _dim_text(v: float) -> str:
@@ -477,7 +465,8 @@ def register_switches(reg: Registry, slots) -> list[str]:
     ``output.N.scene`` (labelled "picture") and ``output.N.hands`` — the
     window's two mutes (off, it ignores what is wired
     into that port; never the loadable patch's structure, never a rebuild) —,
-    ``output.N.flip_x`` / ``.flip_y`` (the output's mirror) and
+    ``output.N.flip_x`` / ``.flip_y`` (the output's mirror), ``output.N.cut_through``
+    (overlay mode's faces cutting the window's alpha: output 1's window) and
     — only when the config lists two or more outputs — ``output.N.dim``.
     No ``.through``: "hands through the effects" is the loadable patch's wiring. They
     write the slot's `outputs.Switches`, which `app._draw_render` hands the
@@ -492,7 +481,7 @@ def register_switches(reg: Registry, slots) -> list[str]:
     toggle. Every slot gets them, whether or not a display shows it: a display
     can take an output up while the app runs, and params turning up then would
     move ids and bindings. Returns the ids."""
-    settings = {"persist": False, "modulatable": False}
+    settings: dict[str, Any] = {"persist": False, "modulatable": False}
     several = len(slots) > 1
     ids: list[str] = []
     for sl in slots:
@@ -500,7 +489,7 @@ def register_switches(reg: Registry, slots) -> list[str]:
         who = _cap(sl.name or f"output {sl.n}")
 
         def label(what: str, who=who) -> str:
-            # one output: "Scene"; several: "Glass scene" (the desk and Learn name it)
+            # one output: "Picture"; several: "Glass picture" (the desk and Learn name it)
             return f"{who} {what}" if several else _cap(what)
 
         def flag(attr: str, sw=sw):
@@ -508,20 +497,19 @@ def register_switches(reg: Registry, slots) -> list[str]:
                     lambda v: setattr(sw, attr, bool(v)))
 
         whose = f" on {sl.label}" if several else ""
-        # the window's mutes — the id `scene` kept for
-        # the bindings, the label what it mutes
-        reg.toggle(f"{pre}.scene", label("picture"), *flag("scene"), group="output",
+        # the window's mutes
+        reg.toggle(f"{pre}.picture", label("picture"), *flag("picture"), group="output",
                    tip=f"The picture wired into this window{whose} (GRAPH, OUTPUT). Off: "
                        "this window ignores the picture wired into it and shows its "
                        "ground, the hands over. A mute, not the patch: a meta controller setting, "
                        "the config's launch value comes back at a restart.", **settings)
         reg.toggle(f"{pre}.hands", label("hands"), *flag("hands"), group="output",
                    tip=f"The hands and the guide wired into this window{whose}. Off: "
-                       "a mute — this window ignores them. Ghost hands (HANDS section) is "
-                       "the switch for every output at once.", **settings)
+                       "a mute — this window ignores them. A hands node's own on switch (HANDS "
+                       "section) is the switch for every output it is wired to.", **settings)
         # this output's mirror, its last step — the scene, the
         # hands and the readout together, to undo a Pepper's Ghost glass
-        mirror = ("Ghost mirror (HANDS section) flips the hands only: with this on, "
+        mirror = ("Hands mirror (HANDS section) flips the hands only: with this on, "
                   "leave it off or the hands flip twice. Launch value: the "
                   "config's flip_x / flip_y.")
         reg.toggle(f"{pre}.flip_x", label("flip X"), *flag("flip_x"), group="output",
@@ -531,7 +519,15 @@ def register_switches(reg: Registry, slots) -> list[str]:
         reg.toggle(f"{pre}.flip_y", label("flip Y"), *flag("flip_y"), group="output",
                    tip=f"Mirror the whole picture top-bottom{whose} — for a screen lying "
                        f"flat under a 45° glass. {mirror}", **settings)
-        ids += [f"{pre}.scene", f"{pre}.hands", f"{pre}.flip_x", f"{pre}.flip_y"]
+        reg.toggle(f"{pre}.cut_through", label("cut-through"), *flag("cut_through"),
+                   group="output",
+                   tip="Overlay mode only: on, the translucent faces (and faint lines) cut "
+                       "the window's alpha, so the screen behind the render window shows "
+                       "through them; off, they draw over the ground and whatever layer is "
+                       "under them. In window and fullscreen the picture is always opaque, "
+                       "on or off.", **settings)
+        ids += [f"{pre}.picture", f"{pre}.hands", f"{pre}.flip_x", f"{pre}.flip_y",
+                f"{pre}.cut_through"]
         # one output: the master dim is its dim — unless the config gave it a
         # launch dim of its own, which must then have a fader
         if several or float(sw.dim) < 1.0:

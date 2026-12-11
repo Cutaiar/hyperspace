@@ -9,37 +9,42 @@ from contextlib import contextmanager
 
 import pytest
 from imgui_bundle import imgui
-from support.ui_shell import build_rig, frame, page_frame
+from support.faces_view import copies_of
+from support.ui_shell import INSTANCES_BODY, build_rig, page_frame
 from ui_driver import Driver
 
-from hyperspace import ui, ui_graph, ui_kit, undo
+from hyperspace import ui, ui_kit, undo
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.motion import Motion
 from panel._1 import (
     DX,
-    camera,
+    copies_page,
     drag,
     fine_and_plain,
     plain_and_fine,
     route_page,
+    shape_page,
+    shape_pane,
     shift,
     strip,
-    view_page,
 )
 
 
 @contextmanager
 def _open(kind, tmp_path, monkeypatch):
-    """The rig a case runs on: the VIEW page, a route's rows, the CAMERA section, an effect's
-    strip, or the bare `tmp_path`."""
-    if kind == "view":
-        with view_page(tmp_path, monkeypatch) as rig:
+    """The rig a case runs on: the shape's panel's body, the instancing node's, a route's rows,
+    the shape's panel in the pane, an effect's strip, or the bare `tmp_path`."""
+    if kind == "shape":
+        with shape_page(tmp_path, monkeypatch) as rig:
+            yield rig
+    elif kind == "copies":
+        with copies_page(tmp_path, monkeypatch) as rig:
             yield rig
     elif kind == "route":
         with route_page(tmp_path, monkeypatch) as rig:
             yield rig
-    elif kind == "camera":
-        with camera(tmp_path, monkeypatch) as rig:
+    elif kind == "pane":
+        with shape_pane(tmp_path, monkeypatch) as rig:
             yield rig
     elif kind.startswith("strip:"):
         with strip(tmp_path, monkeypatch, kind.split(":")[1]) as rig:
@@ -59,38 +64,38 @@ def _run(cases, case, tmp_path, monkeypatch):
 
 def _float_slider(rig, monkeypatch):
     r, d = rig
-    p = r.reg["view.inst_persp"]
-    plain, fine = plain_and_fine(d, "view.inst_persp", lambda: p.base, lambda: p.set_value(0.3))
+    p = r.reg["instances.1.perspective"]
+    plain, fine = plain_and_fine(d, "instances.1.perspective", lambda: p.base, lambda: p.set_value(0.3))
     assert plain > 0.2                                   # the plain drag went somewhere
     assert fine == pytest.approx(plain * ui.FINE, rel=0.05)
 
 
 def _tapered_fader(rig, monkeypatch):
     r, d = rig
-    p = r.reg["view.bright"]
-    plain, fine = plain_and_fine(d, "view.bright", lambda: p.position(),
+    p = r.reg["shape.1.bright"]
+    plain, fine = plain_and_fine(d, "shape.1.bright", lambda: p.position(),
                                  lambda: p.set_position(p.steps // 4))
     assert plain >= 10                                   # detents (100 across the throw)
     assert fine == pytest.approx(plain * ui.FINE, abs=1)  # whole detents
     assert 0 < fine < plain
 
 
-def _camera_slider(rig, monkeypatch):
-    """The panel's own fine mode, measured over the kit thumb's throw: the same 100 px moves the
+def _kit_slider(rig, monkeypatch):
+    """The panel's own fine mode, measured over the kit thumb's throw: the same 60 px moves the
     value a tenth as far."""
     r, d = rig
-    p = r.reg["camera.pan.x"]
+    p = r.reg["shape.1.points_alpha"]
 
     def drag_by(held: bool) -> float:
-        p.set_value(0.0)
+        p.set_value(0.5)                # the thumb at the middle, where the press lands
         d.run(d.wait(2))
-        x, y = d.centre("camera.pan.x")
+        x, y = d.centre("shape.1.points_alpha")
         io = imgui.get_io()
         d.run(d.move((x, y)), d.press(True))
         start = p.base
         if held:
             io.add_key_event(imgui.Key.mod_shift, True)
-        d.run(d.move((x + 100, y), 8), d.press(False))
+        d.run(d.move((x + 60, y), 8), d.press(False))
         if held:
             io.add_key_event(imgui.Key.mod_shift, False)
         d.run(d.park())
@@ -104,7 +109,7 @@ def _macro_subscriber(rig, monkeypatch):
     with build_rig(rig) as r:
         imgui.get_io().display_size = imgui.ImVec2(1600, 1200)
         table = r.router.table
-        table.set_macros({"macro.1": {"subs": [{"base": "view.depth4", "from": 0.2, "to": 0.8}]}},
+        table.set_macros({"macro.1": {"subs": [{"base": "shape.1.depth4", "from": 0.2, "to": 0.8}]}},
                          r.reg)
         d = Driver(step=lambda: page_frame(r.panel, "routing"))
         d.record(monkeypatch.setattr)
@@ -141,30 +146,13 @@ def _log_feel(rig, monkeypatch):
     assert plain > 0.05 and fine == pytest.approx(plain * ui.FINE, rel=0.1)
 
 
-def _graph_backdrop(rig, monkeypatch):
-    with build_rig(rig) as r:
-        r.panel.desk = False
-        imgui.get_io().display_size = imgui.ImVec2(1600, 900)
-        d = Driver(step=lambda: frame(r.panel))
-        frame(r.panel, "graph")
-        d.record(monkeypatch.setattr)
-        d.run(d.wait(2))
-        st = ui_graph._state(r.panel)
-        st["backdrop"] = True
-        d.run(d.wait(2), d.click("graph.canvas", frames=2), d.wait(2))      # its menu
-        fine, plain = fine_and_plain(d, "graph.backdrop", lambda: st["backdrop_alpha"],
-                                     lambda: st.__setitem__("backdrop_alpha", 0.3), 20)
-        assert plain > 0.1 and fine == pytest.approx(plain * ui.FINE, rel=0.1)
-
-
 TENTH = {
-    "float_slider": ("view", _float_slider),
-    "tapered_fader": ("view", _tapered_fader),
-    "camera_slider": ("camera", _camera_slider),
+    "float_slider": ("copies", _float_slider),
+    "tapered_fader": ("shape", _tapered_fader),
+    "kit_slider": ("pane", _kit_slider),
     "macro_subscriber": ("bare", _macro_subscriber),
     "route_depth_and_rest": ("route", _route_depth_and_rest),
     "log_feel": ("route", _log_feel),
-    "graph_backdrop": ("bare", _graph_backdrop),
 }
 
 
@@ -178,10 +166,10 @@ def test_a_shift_drag_moves_any_continuous_slider_a_tenth_as_far(case, tmp_path,
 
 def _press_far_from_the_grab(rig, monkeypatch):
     r, d = rig
-    p = r.reg["view.inst_persp"]
+    p = r.reg["instances.1.perspective"]
     p.set_value(0.1)
     d.run(d.wait(1))
-    x0, y0, x1, y1 = d.rect("view.inst_persp")
+    x0, y0, x1, y1 = d.rect("instances.1.perspective")
     d.run(shift(True), d.move((x0 + (x1 - x0) * 0.8, (y0 + y1) / 2)), d.press(True), d.wait(2))
     assert p.base == pytest.approx(0.1)                  # a plain press would land near 0.8
     d.run(d.press(False), shift(False), d.park())
@@ -200,15 +188,15 @@ def _press_on_an_auto_rest(rig, monkeypatch):
 
 
 def _press_on_a_log_slider(rig, monkeypatch):
-    """`view.inst_spacing` is a log range: a press that has not moved leaves its base bit-for-bit,
+    """`instances.1.spacing` is a log range: a press that has not moved leaves its base bit-for-bit,
     so no undo step opens."""
     r, d = rig
-    p = r.reg["view.inst_spacing"]
+    p = r.reg["instances.1.spacing"]
     u = undo.Undo(r.reg, r.router.table)
     clock = [0.0]
 
     def step():
-        page_frame(r.panel, "view")
+        page_frame(r.panel, INSTANCES_BODY)
         clock[0] += 1 / 60
         u.tick(clock[0])
 
@@ -217,7 +205,7 @@ def _press_on_a_log_slider(rig, monkeypatch):
     d.run(d.wait(40))
     u.clear()
     was = p.base
-    x0, y0, x1, y1 = d.rect("view.inst_spacing")
+    x0, y0, x1, y1 = d.rect("instances.1.spacing")
     d.run(shift(True), d.move((x0 + (x1 - x0) * 0.85, (y0 + y1) / 2)), d.press(True),
           d.wait(3), d.press(False), shift(False), d.park(), d.wait(40))
     assert p.base == was
@@ -237,15 +225,15 @@ def _press_between_detents(rig, monkeypatch):
             imgui.set_next_window_pos(imgui.ImVec2(0, 0))
             imgui.set_next_window_size(imgui.ImVec2(700, 200))
             imgui.begin("fine test")
-            r.panel._slider("view.bright", 600)
+            r.panel._slider("shape.1.bright", 600)
             imgui.end()
             imgui.end_frame()
 
         d = Driver(step=step)
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
-        p = r.reg["view.bright"]
-        x0, y0, x1, y1 = d.rect("view.bright")
+        p = r.reg["shape.1.bright"]
+        x0, y0, x1, y1 = d.rect("shape.1.bright")
         x, y = x0 + (x1 - x0) * 0.8, (y0 + y1) / 2
         d.run(d.move((x, y)), d.press(True))
         at_press = p.position()
@@ -264,10 +252,10 @@ def _press_between_detents(rig, monkeypatch):
 
 def _letting_go_mid_drag(rig, monkeypatch):
     r, d = rig
-    p = r.reg["view.inst_persp"]
+    p = r.reg["instances.1.perspective"]
     p.set_value(0.2)
     d.run(d.wait(1))
-    x0, y0, x1, y1 = d.rect("view.inst_persp")
+    x0, y0, x1, y1 = d.rect("instances.1.perspective")
     x, y = (x0 + x1) / 2, (y0 + y1) / 2          # the mouse sits far from the grab's 0.2
     d.run(shift(True), d.move((x, y)), d.press(True), d.move((x + 60, y), 4))
     fine = p.base - 0.2
@@ -286,8 +274,8 @@ def _joining_mid_drag(rig, monkeypatch):
     rate from where the grab was, not lost, and the grab never steps back to last frame's
     value."""
     r, d = rig
-    p = r.reg["view.inst_persp"]
-    x0, y0, x1, y1 = d.rect("view.inst_persp")
+    p = r.reg["instances.1.perspective"]
+    x0, y0, x1, y1 = d.rect("instances.1.perspective")
     x, y = (x0 + x1) / 2, (y0 + y1) / 2
     d.run(d.move((x, y)), d.press(True), d.move((x + 40, y), 4))   # a plain drag
     coarse = p.base
@@ -309,8 +297,8 @@ def _joining_mid_drag(rig, monkeypatch):
 
 def _letting_go_on_the_pad(rig, monkeypatch):
     r, d, _st = rig
-    cx = r.reg["fx.prism.cx"]
-    x0, y0, x1, y1 = d.rect("pad.fx.prism.cx")
+    cx = r.reg["prism.1.cx"]
+    x0, y0, x1, y1 = d.rect("pad.prism.1.cx")
     mx, my = (x0 + x1) / 2, (y0 + y1) / 2
     io = imgui.get_io()
     d.run(d.move((mx, my)), d.press(True))
@@ -342,13 +330,13 @@ def _depth_out_of_range(rig, monkeypatch):
 
 
 NO_JUMP = {
-    "press_far_from_the_grab": ("view", _press_far_from_the_grab),
+    "press_far_from_the_grab": ("copies", _press_far_from_the_grab),
     "press_on_an_auto_rest": ("route", _press_on_an_auto_rest),
-    "press_on_a_log_slider": ("view", _press_on_a_log_slider),
+    "press_on_a_log_slider": ("copies", _press_on_a_log_slider),
     "press_between_detents": ("bare", _press_between_detents),
-    "letting_go_mid_drag": ("view", _letting_go_mid_drag),
-    "joining_mid_drag": ("view", _joining_mid_drag),
-    "letting_go_on_the_pad": ("strip:prism", _letting_go_on_the_pad),
+    "letting_go_mid_drag": ("copies", _letting_go_mid_drag),
+    "joining_mid_drag": ("copies", _joining_mid_drag),
+    "letting_go_on_the_pad": ("strip:prism.1", _letting_go_on_the_pad),
     "depth_out_of_range": ("route", _depth_out_of_range),
 }
 
@@ -365,9 +353,9 @@ def _slow_drag_on_a_tapered_knob(rig, monkeypatch):
     """A Shift drag a few px a frame on Zoom burst's Amount (a 200-detent taper): each frame's
     move is under half a detent, and together they cross several."""
     r, d, _st = rig
-    amt = r.reg["fx.zoomblur.amount"]
+    amt = r.reg["zoomblur.1.amount"]
     pos = amt.position()
-    x, y = d.centre("fx.zoomblur.amount")
+    x, y = d.centre("zoomblur.1.amount")
     io = imgui.get_io()
     d.run(d.move((x, y)), d.press(True))
     io.add_key_event(imgui.Key.mod_shift, True)
@@ -404,7 +392,7 @@ def _slider_keeps_its_shape(rig, monkeypatch):
 
 
 SLOW = {
-    "tapered_knob_adds_up": ("strip:zoomblur", _slow_drag_on_a_tapered_knob),
+    "tapered_knob_adds_up": ("strip:zoomblur.1", _slow_drag_on_a_tapered_knob),
     "raw_slider_keeps_its_shape": ("route", _slider_keeps_its_shape),
 }
 
@@ -418,13 +406,13 @@ def test_a_slow_fine_drag_adds_up_and_carries_to_the_end(case, tmp_path, monkeyp
 
 
 def test_a_fine_drag_is_one_undo_step(tmp_path, monkeypatch):
-    with view_page(tmp_path, monkeypatch) as (r, d):
-        p = r.reg["view.inst_persp"]
+    with copies_page(tmp_path, monkeypatch) as (r, d):
+        p = r.reg["instances.1.perspective"]
         u = undo.Undo(r.reg, r.router.table)
         clock = [0.0]
 
         def step():
-            page_frame(r.panel, "view")
+            page_frame(r.panel, INSTANCES_BODY)
             clock[0] += 1 / 60
             u.tick(clock[0])
 
@@ -432,7 +420,7 @@ def test_a_fine_drag_is_one_undo_step(tmp_path, monkeypatch):
         d.step = step
         d.run(d.wait(40))                            # settled: the set is behind us
         u.clear()
-        d.run(drag(d, "view.inst_persp", DX, held=True, frames=30))
+        d.run(drag(d, "instances.1.perspective", DX, held=True, frames=30))
         moved = p.base
         assert moved > 0.4
         d.run(d.wait(40))
@@ -442,13 +430,13 @@ def test_a_fine_drag_is_one_undo_step(tmp_path, monkeypatch):
 
 
 def test_integers_enums_and_toggles_ignore_shift(tmp_path, monkeypatch):
-    with view_page(tmp_path, monkeypatch) as (r, d):
+    with copies_page(tmp_path, monkeypatch) as (r, d):
         v = r.view
-        fit = v.inst_fit
-        d.run(shift(True), d.click("view.inst_fit"), shift(False), d.park())
-        assert v.inst_fit is not fit                 # a shift-click toggles as a click does
-        p = r.reg["view.instances"]
-        x0, y0, x1, y1 = d.rect("view.instances")
+        fit = copies_of(v).fit
+        d.run(shift(True), d.click("instances.1.fit"), shift(False), d.park())
+        assert copies_of(v).fit is not fit                 # a shift-click toggles as a click does
+        p = r.reg["instances.1.count"]
+        x0, y0, x1, y1 = d.rect("instances.1.count")
         at = (x0 + (x1 - x0) * 0.7, (y0 + y1) / 2)
         d.run(d.click(at), d.park())
         plain = p.base
@@ -465,12 +453,12 @@ def _tooltip_over_a_float_and_an_integer(rig, monkeypatch):
     _, d = rig
     said: list[str] = []
     monkeypatch.setattr(ui, "tooltip", said.append)
-    d.run(d.move("view.inst_persp"), d.wait(1))
+    d.run(d.move("instances.1.perspective"), d.wait(1))
     assert said and not any("FINE" in s for s in said)
     said.clear()
     d.run(shift(True), d.wait(1))
     assert said and said[-1].startswith(ui.FINE_TIP)
-    d.run(d.move("view.instances"))
+    d.run(d.move("instances.1.count"))
     said.clear()
     d.run(d.wait(1))                             # an integer: no fine mode, no word
     assert not any("FINE" in s for s in said)
@@ -495,7 +483,7 @@ def _tooltip_over_a_raw_slider(rig, monkeypatch):
 
 
 TIPS = {
-    "float_and_integer": ("view", _tooltip_over_a_float_and_an_integer),
+    "float_and_integer": ("copies", _tooltip_over_a_float_and_an_integer),
     "raw_slider": ("route", _tooltip_over_a_raw_slider),
 }
 

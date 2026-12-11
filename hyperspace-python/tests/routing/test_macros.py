@@ -1,12 +1,17 @@
 """Macros: depth subscribers scale routes, base subscribers follow the macro's base."""
 
+import json
+
 import pytest
+from support.analyzer import feed
 from support.loadable import boot, put
 from support.routing import rig
 
 from hyperspace import routing
 from hyperspace.bands import CEIL
+from hyperspace.library import LibraryError
 from hyperspace.routing import Binding, Bindings, Router
+from hyperspace.view import shape_of
 
 
 def depth_sub(source, target, lo=0.0, hi=1.0):
@@ -24,13 +29,13 @@ def test_a_performer_on_a_macro_moves_only_its_depth_subscribers_the_same_frame(
     # a hand owning macro.1 deepens its depth subscriber's route, leaves the base subscribers to the knob
     r = rig()
     reg = r.reg
-    table = Bindings([Binding("lfo:0", "view.bright", "push", 0.5),
+    table = Bindings([Binding("lfo:0", "shape.1.bright", "push", 0.5),
                       Binding("hand:0", "macro.1", "position")])
     table.set_macros({"macro.1": {"subs": [
-        {"base": "view.speed", "from": 0.0, "to": 1.0},
-        depth_sub("lfo:0", "view.bright")]}})
+        {"base": "shape.1.speed", "from": 0.0, "to": 1.0},
+        depth_sub("lfo:0", "shape.1.bright")]}})
     router = Router(reg, table)
-    m, bright, speed = reg["macro.1"], reg["view.bright"], reg["view.speed"]
+    m, bright, speed = reg["macro.1"], reg["shape.1.bright"], reg["shape.1.speed"]
     m.set_norm(0.2)
     bright.set_norm(0.4)
     router.feed("lfo", [1.0])
@@ -53,70 +58,72 @@ def test_a_performer_on_a_macro_moves_only_its_depth_subscribers_the_same_frame(
 
     # a macro owned by a hand scales a lane's push the same frame, and lets go with it
     r = rig()
-    bright, macro = r.reg["view.bright"], r.reg["macro.2"]
+    bright, macro = r.reg["shape.1.bright"], r.reg["macro.2"]
     bright.set_value(1.0)
     base = bright.norm
     at = lambda off: pytest.approx(bright._value_of_norm(base + off))
     router = Router(r.reg, Bindings([
-        Binding("lane:0", "view.bright", "push", 0.5, scale="macro.2"),
+        Binding("lane@analyzer:0", "shape.1.bright", "push", 0.5, scale="macro.2"),
         Binding("hand:0", "macro.2", "position"),
     ]))
     r.chain.out[:] = 0
     r.chain.out[0] = CEIL * 0.5                     # u = 0.5; a lane rests at 0
     router.feed("hand", [0.6])
-    router.modulate(r.chain)
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
     # frame 1: the macro reads the hand, and brightness is pushed x 0.6 already
     assert macro.modulated and macro.value == pytest.approx(0.6) and macro.base == 1.0
-    assert bright.modulated and r.view.bright == at(0.5 * 0.6 * 0.5)
-    router.modulate(r.chain)
+    assert bright.modulated and shape_of(r.view).bright == at(0.5 * 0.6 * 0.5)
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
-    assert r.view.bright == at(0.5 * 0.6 * 0.5)      # frame 2: still x 0.6
+    assert shape_of(r.view).bright == at(0.5 * 0.6 * 0.5)      # frame 2: still x 0.6
     router.feed("hand", [0.2])
-    router.modulate(r.chain)
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
-    assert macro.value == pytest.approx(0.2) and r.view.bright == at(0.5 * 0.2 * 0.5)
-    router.modulate(r.chain)
+    assert macro.value == pytest.approx(0.2) and shape_of(r.view).bright == at(0.5 * 0.2 * 0.5)
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
-    assert r.view.bright == at(0.5 * 0.2 * 0.5)
+    assert shape_of(r.view).bright == at(0.5 * 0.2 * 0.5)
     router.feed("hand", None)                       # the hand leaves: the macro lets go
-    router.modulate(r.chain)
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
     assert not macro.modulated and macro.value == 1.0
-    assert r.view.bright == at(0.5 * 1.0 * 0.5)      # and the push is x 1 this frame
-    router.modulate(r.chain)
+    assert shape_of(r.view).bright == at(0.5 * 1.0 * 0.5)      # and the push is x 1 this frame
+    feed(router, r.chain)
+    router.modulate()
     r.reg.apply()
-    assert r.view.bright == at(0.5 * 1.0 * 0.5)
+    assert shape_of(r.view).bright == at(0.5 * 1.0 * 0.5)
     assert bright.modulated and bright.norm == base  # the lane never touched the base
 
 
-def test_a_scale_on_a_patch_param_is_refused_with_a_note(tmp_path):
-    rows = [{"source": "hand:1", "target": "view.bright", "op": "push", "value": 0.3,
-             "scale": "view.speed"},                                  # performance: dropped
-            {"source": "lfo:1", "target": "fx.mix", "op": "push", "value": 0.3,
-             "scale": "macro.4"},                                     # a macro: a subscriber
-            {"source": "lane:0", "target": "rot.rate.ZW", "op": "push", "value": 0.0625,
-             "scale": "master.gain"}]                                 # session: kept
-    # the live table
-    t = Bindings.from_json({"schema": routing.SCHEMA, "bindings": rows})
-    assert [b.scale for b in t.bindings] == [None, None, "master.gain"]
-    assert t.bindings[0].value == 0.3 and t.changed
-    assert any("dropped the scale view.speed of hand:1 → view.bright" in n and "meta controller param" in n
-               for n in t.notes)
-    assert t.macros_doc() == {"macro.4": {"subs": [depth_sub("lfo:1", "fx.mix")]}}
-    # a loadable patch's load
+@pytest.mark.parametrize("scale", ["shape.1.speed", "macro.4"])
+def test_a_route_scaled_by_anything_but_a_shared_meta_param_is_refused(tmp_path, scale):
+    shared = {"source": "lane@analyzer:0", "target": "shape.1.rate.ZW", "op": "push", "value": 0.0625,
+              "scale": "band.analyzer.gain"}
+    rows = [{"source": "hand:1", "target": "shape.1.bright", "op": "push", "value": 0.3,
+             "scale": scale}, shared]
     r = boot(tmp_path)
-    put(tmp_path, "SCALED", routes=rows, macros={})
-    r.loaded_patch.load("SCALED")
-    assert [b.scale for b in r.router.table.routes()] == [None, None, "master.gain"]
-    assert any("dropped the scale view.speed" in n for n in r.loaded_patch.notes)
-    assert r.router.table.macros_doc()["macro.4"]["subs"] == [depth_sub("lfo:1", "fx.mix")]
+    path = put(tmp_path, "SCALED", macros={})
+    doc = json.loads(path.read_text())
+    path.write_text(json.dumps({**doc, "routes": rows}))     # as no tool would leave it
+    before = r.router.table.routes()
+    with pytest.raises(LibraryError, match=f"scaled by {scale}, which is no shared meta param"):
+        r.loaded_patch.load("SCALED")
+    assert r.router.table.routes() == before                  # nothing landed
+    put(tmp_path, "SHARED", routes=[shared], macros={})
+    r.loaded_patch.load("SHARED")
+    assert [b.scale for b in r.router.table.routes()] == ["band.analyzer.gain"]
     # the ROUTING page's combo offers shared meta params only
     from types import SimpleNamespace
 
     from hyperspace import ui_routing
-    offered = {q.id for q in ui_routing._scales(SimpleNamespace(reg=r.reg), "rot.rate.ZW")}
-    assert "master.gain" in offered and "view.speed" not in offered
+    offered = {q.id for q in ui_routing._scales(SimpleNamespace(reg=r.reg), "shape.1.rate.ZW")}
+    assert "band.analyzer.gain" in offered and "shape.1.speed" not in offered
     assert not any(pid.startswith("macro.") for pid in offered)
     assert all(routing.is_shared_meta_id(pid) for pid in offered)
 
@@ -124,10 +131,10 @@ def test_a_scale_on_a_patch_param_is_refused_with_a_note(tmp_path):
 def test_a_depth_range_crossing_zero_flips_the_route():
     r = rig()
     reg = r.reg
-    table = Bindings([Binding("lfo:0", "view.bright", "push", 0.4)])
-    table.set_macros({"macro.3": {"subs": [depth_sub("lfo:0", "view.bright", -1.0, 1.0)]}})
+    table = Bindings([Binding("lfo:0", "shape.1.bright", "push", 0.4)])
+    table.set_macros({"macro.3": {"subs": [depth_sub("lfo:0", "shape.1.bright", -1.0, 1.0)]}})
     router = Router(reg, table)
-    bright, m = reg["view.bright"], reg["macro.3"]
+    bright, m = reg["shape.1.bright"], reg["macro.3"]
     bright.set_norm(0.5)
     router.feed("lfo", [1.0])
     router.rests["lfo"] = [0.5]
@@ -142,13 +149,13 @@ def test_a_depth_range_crossing_zero_flips_the_route():
 
 
 def test_a_depth_subscriber_follows_its_route_when_the_row_moves():
-    table = Bindings([Binding("lfo:1", "fx.mix", "push", 0.3)])
-    table.set_macros({"macro.1": {"subs": [depth_sub("lfo:1", "fx.mix")]}})
+    table = Bindings([Binding("lfo:1", "shape.1.lines_alpha", "push", 0.3)])
+    table.set_macros({"macro.1": {"subs": [depth_sub("lfo:1", "shape.1.lines_alpha")]}})
     b = table.bindings[0]
     table.move_route(b, source="lfo:0")
-    assert [s.depth for _, s in table.depth_subs(b)] == [("lfo:0", "fx.mix")]
-    table.move_route(b, target="view.bright")
-    assert table.macros["macro.1"].subs[0].depth == ("lfo:0", "view.bright")
+    assert [s.depth for _, s in table.depth_subs(b)] == [("lfo:0", "shape.1.lines_alpha")]
+    table.move_route(b, target="shape.1.bright")
+    assert table.macros["macro.1"].subs[0].depth == ("lfo:0", "shape.1.bright")
     table.remove(b)
     assert table.macros_doc() == {}
 
@@ -158,12 +165,12 @@ def test_base_subscribers_follow_the_macro_base_along_their_fader():
     r = rig()
     reg = r.reg
     router = Router(reg, Bindings())
-    bright, speed, m = reg["view.bright"], reg["view.speed"], reg["macro.1"]
+    bright, speed, m = reg["shape.1.bright"], reg["shape.1.speed"], reg["macro.1"]
     bright.set_norm(0.3)
     speed.set_norm(1.0)
     subs = [routing.base_sub(bright), routing.base_sub(speed)]
-    assert (subs[0].base, subs[0].lo, subs[0].hi) == ("view.bright", pytest.approx(0.3), 1.0)
-    assert (subs[1].base, subs[1].lo, subs[1].hi) == ("view.speed", 1.0, 0.0)
+    assert (subs[0].base, subs[0].lo, subs[0].hi) == ("shape.1.bright", pytest.approx(0.3), 1.0)
+    assert (subs[1].base, subs[1].lo, subs[1].hi) == ("shape.1.speed", 1.0, 0.0)
     assert all(s.lo != s.hi for s in subs)
     router.table.macros["macro.1"] = routing.Macro("Test", subs)
     router.table.macros_serial += 1
@@ -178,9 +185,9 @@ def test_base_subscribers_follow_the_macro_base_along_their_fader():
     reg = r.reg
     router = Router(reg, Bindings())
     router.table.set_macros({"macro.1": {"label": "Heat", "subs": [
-        {"base": "view.bright", "from": 0.0, "to": 0.6},
-        {"base": "view.speed", "from": 0.8, "to": 0.3}]}})
-    bright, speed, m = reg["view.bright"], reg["view.speed"], reg["macro.1"]
+        {"base": "shape.1.bright", "from": 0.0, "to": 0.6},
+        {"base": "shape.1.speed", "from": 0.8, "to": 0.3}]}})
+    bright, speed, m = reg["shape.1.bright"], reg["shape.1.speed"], reg["macro.1"]
     seen = []
     for v in (0.0, 0.25, 0.5, 1.0):
         m.set_norm(v)

@@ -10,7 +10,7 @@ from tools.migration import fragments, loadables
 
 def lifted(doc: dict, **kw) -> dict:
     """Loadable patch document `doc`, of any schema the ladder knows, as its
-    ``/13`` (`loadables.migrate`; `kw` its show, clouds and specs)."""
+    ``/15`` (`loadables.migrate`; `kw` its show, clouds and specs)."""
     return loadables.migrate(doc, **kw).doc
 
 

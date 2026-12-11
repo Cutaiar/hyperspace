@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-from lifted import lifted
 from support.modulator_wiring import make_app
 
 from hyperspace import graph as G
-from hyperspace.outputs import Switches, View
+from hyperspace.outputs import OutputDraw, Switches
 
 
 def _names(g: G.Graph) -> list[str]:
     return [n.name for n in g.order]
 
 
-def _view(**kw) -> View:
-    return View(Switches(**kw), (480, 320))
+def _view(**kw) -> OutputDraw:
+    return OutputDraw(Switches(**kw), (480, 320))
 
 
 def _effects(g: G.Graph, end: str) -> list[G.Effect]:
@@ -59,5 +58,5 @@ def _loaded(ctx, tmp_path, slug: str | None = None, doc: dict | None = None):
     if slug is not None:
         app.lib.load("loadable", slug)
     if doc is not None:
-        assert app.loaded_patch.load_doc(lifted(doc)) == []
+        assert app.loaded_patch.load_doc(doc) == []
     return app, r
