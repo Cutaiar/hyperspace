@@ -16,8 +16,13 @@ dongle is still resetting is lost, and the controller pages again.
     uv run --with bumble==0.0.236 python tools/wmr_probe.py --dongle usb:2357:0604 --list
 
 The dongle must be one macOS leaves alone and Bumble can drive: a Realtek
-RTL8761B one such as the TP-Link UB500 (`2357:0604`). Its firmware is
-fetched once with ``bumble-rtk-fw-download --single rtl8761bu``.
+RTL8761B one such as the TP-Link UB500 (`2357:0604`). Bumble's Realtek driver
+loads the chip's firmware, ``rtl8761bu_fw.bin`` and ``rtl8761bu_config.bin``
+from linux-firmware's ``rtl_bt/``, from ``~/Library/Application
+Support/com.google.bumble/firmware/realtek`` (or ``$BUMBLE_RTK_FIRMWARE_DIR``).
+Bumble's ``bumble-rtk-fw-download --single rtl8761bu`` fetches them, but as
+packaged in 0.0.236 it imports a top-level ``tools`` module and fails; fetching
+the two files into that folder by hand does the same.
 
 A `Link` reads and writes like a hidapi device, so `wmr_probe.Controller`
 drives it unchanged; reports wait in a queue, and `Link.arrival` says when the

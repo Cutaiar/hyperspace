@@ -133,7 +133,10 @@ def _i24(b: bytes, o: int) -> int:
 
 @dataclass(frozen=True)
 class Input:
-    """One input report of a Reverb G2 controller, scaled but uncalibrated."""
+    """One input report of a Reverb G2 controller, scaled but uncalibrated:
+    one sensor sample. The report after a sensor restart (each reset, each
+    firmware read) has all-zero sensors and 0x02 where `rest[6]` is normally
+    0x03; it is no sample."""
     stick_click: bool
     home: bool
     menu: bool

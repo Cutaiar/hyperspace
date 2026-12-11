@@ -1,8 +1,9 @@
 # Plan 102 — Reverb G2 controllers: the connect spike
 
-**Status:** spike, nothing in the app. The tool is `tools/wmr_probe.py`;
-its bytes are tested in `tests/devices/test_wmr_probe.py` against a fake
-controller, never against a real one.
+**Status:** spike run on hardware, nothing in the app. The tools are
+`tools/wmr_probe.py` and, for the USB dongle, `tools/wmr_bumble.py`. Their
+bytes are tested in `tests/devices/test_wmr_probe.py` and
+`tests/devices/test_wmr_bumble.py`, the latter against real reports.
 
 ## Why
 
@@ -45,18 +46,23 @@ the controller's own choice, which is exactly what the spike asks.
 
 ## Running it
 
-On the Mac, from `hyperspace-python/`, with the app closed:
+On the Mac, from `hyperspace-python/`, with the app closed and a TP-Link
+UB500 plugged in (macOS's own Bluetooth cannot pair these controllers; see
+below):
 
 ```bash
-uv run python tools/wmr_probe.py --list
-uv run python tools/wmr_probe.py --check --side left  --out reverb-left.json  --record reverb-left.jsonl
-uv run python tools/wmr_probe.py --check --side right --out reverb-right.json --record reverb-right.jsonl
-uv run python tools/wmr_probe.py --record reverb-both.jsonl      # both at once, a minute of dancing
+P="uv run --with bumble==0.0.236 python tools/wmr_probe.py --dongle usb:2357:0604"
+$P --list --scan-s 180
+$P --check --side left  --out reverb-left.json  --record reverb-left.jsonl  --scan-s 180
+$P --check --side right --out reverb-right.json --record reverb-right.jsonl --scan-s 180
+$P --want 2 --scan-s 600 --out both.json --record both.jsonl   # both at once, a minute of dancing; Ctrl-C ends it
 ```
 
-Pairing: hold the Windows button to turn it on. Take off the battery
-cover and press the small button near the wrist strap until the ring
-flashes half on, half off. Then pick it in System Settings ▸ Bluetooth.
+Pairing a new controller: hold the Windows button to turn it on. Take off
+the battery cover and press the small button near the wrist strap until the
+ring flashes half on, half off, while the probe is waiting, with System
+Settings closed. A controller that has paired with the dongle needs only
+waking (the Windows button, or picking it up), after the probe starts.
 
 Hand back each `*.json`, each `*.<side>-config.json` and the tapes.
 
@@ -75,65 +81,85 @@ Hand back each `*.json`, each `*.<side>-config.json` and the tapes.
 
 ## What the controllers said
 
-Run on the MacBook (macOS 26.6, Broadcom BCM4388, Apple's own Bluetooth
-stack) with both controllers, no headset, fresh batteries in the left.
-The evidence is in [`assets/102-reverb-g2/`](assets/102-reverb-g2/):
-`findings.json` and a filtered `bluetoothd` log of one authenticated connect.
+Run on the MacBook (macOS 26.6, Broadcom BCM4388), with both controllers and
+no headset. The evidence is in [`assets/102-reverb-g2/`](assets/102-reverb-g2/):
+each side's `--check` findings (`reverb-<side>.json`), each calibration
+(`reverb-<side>.<side>-config.json`), the two-controller summary
+(`both-dancing.json`), macOS's attempts (`findings-macos-bluetooth.json`), and a filtered
+`bluetoothd` log of one failed connect.
 
-**1. Can this Mac connect directly? No, not through macOS's Bluetooth.**
-Neither controller ever paired, so neither ever became a HID device and
-`--list` never saw one. Each controller is a Bluetooth Classic HID device
-(a Cypress radio, Bluetooth 4.2, Secure Simple Pairing). What happens,
-every time, for both:
+**1. Can this Mac connect directly? Not through macOS's Bluetooth; yes
+through a USB dongle with our own host stack.**
 
-- In pairing mode it answers a scan. macOS lists it, first as "Gamepad",
-  then as "Motion controller - Left/Right" once the name comes back.
-- A connection opens only if it is made within about 2 s of the controller
-  answering a scan. After that, or after one failed connect, every page
-  times out until the controller is switched off and on. That is why it
-  "disappears" from Nearby Devices.
-- On the open link, macOS runs service discovery **before pairing**, at
-  security level 0 with no link key. The controller answers the service
-  search and the first part of its HID record, then never answers the
-  continuation. The link closes exactly 5.0 s after it opened. No pairing
-  step (IO capabilities, confirmation, link key) is ever reached. The
-  controller then flashes until its pairing window ends and buzzes three
-  times.
+*macOS's stack.* Neither controller ever paired. Each is a Bluetooth Classic
+HID device (a Cypress radio, Bluetooth 4.2, Secure Simple Pairing). In
+pairing mode it answers a scan, and a page sent within about 2 s of that
+opens a link. Later pages, or any after one failed connect, time out until
+the controller is switched off and on. On the link, macOS runs service
+discovery before pairing, at security level 0 with no link key. The
+controller answers the service search and the first part of its HID record,
+then never answers the continuation, and the link closes 5.0 s after it
+opened. System Settings, `blueutil`, and IOBluetooth
+`openConnection(authenticationRequired: true)` all hit the same daemon order.
 
-Things tried: System Settings ▸ Connect (four times, both sides);
-`blueutil --pair` in a loop (page timeouts, and its paging hid the
-controller from Settings' scan); `blueutil --inquiry` (finds nothing at
-all on this macOS); IOBluetooth `openConnection(authenticationRequired:
-true)` then `IOBluetoothDevicePair`, fired 2 s after a scan saw the
-controller. The last opened the link, but bluetoothd still ran service
-discovery first and stalled the same way. The order (discovery, then
-pairing) is the daemon's, and nothing an app can call changes it.
+*A TP-Link UB500 (Realtek RTL8761B, `2357:0604`) driven by Bumble.* macOS
+leaves the dongle alone. Bumble loads its firmware from linux-firmware and
+drives it over libusb. `tools/wmr_bumble.py` connects within the 2 s window,
+authenticates and encrypts first, then opens HID channels 0x11 and 0x13 with
+no service discovery. Both controllers paired on the first try. A paired
+controller pages the dongle when woken and opens the channels itself, from
+the stored link key, with no pairing mode. `wmr_probe.py --dongle` reads
+through it with the same bytes as over hidapi. A controller sleeps after
+lying still for a while, and the Windows button or a pick-up wakes it.
 
-**2. Reports, rates, gaps, bursts, lost samples: not measured.** No link
-lasted past service discovery. No connect bytes were sent, so the probe's
-command layout is still untested against hardware.
+**2. Reports and rates.** The controller sends report `0x01` (45 bytes, one
+sensor sample each) as soon as the channels open, even before "sensors on".
+The connect sequence works as Monado sends it. Reset and restart are
+answered, and blocks 0, 3 and 2 read: firmware `1bd08d5` (left) and
+`23ce9af` (right), the serials, and the calibration. The decoder's layout
+holds against the real controllers: every button bit, the trigger and grip
+bytes, and |accel| = 1.00–1.03 g at rest. Two extra facts:
 
-**3. The LED ring.** By eye, without the headset: steady when on and not
-paired, half-on half-off flashing in pairing mode. The phone-camera check
-and the ring with the sensors on were not reached.
+- the report after each sensor restart (two per connect) has all-zero
+  sensors, and byte 39 reads `0x02` where normal reports read `0x03`;
+- the left's battery byte reads 225–243 and moves, while the right's reads a
+  steady 79–84. Its meaning is not known.
 
-**LED count from the calibration: not read.**
+| | one controller (right, 78 s) | two at once, left (83 s dancing) | two at once, right |
+|---|---|---|---|
+| sensor sample rate (its clock) | 199.0 Hz | 200.3 Hz | 199.0 Hz |
+| reports arriving | 198.4 Hz | 191.2 Hz | 196.5 Hz |
+| arrival gap median / p95 / max | 5.0 / 7.2 / 236 ms | 1.3 / 25 / 47 ms | 2.4 / 25 / 40 ms |
+| samples lost (its clock) | 49, all at connect | 760 (4.6 %), spread | 213 (1.3 %) |
 
-**Sensors at their limit in the shake: not reached.**
+With one controller, reports arrive at an even 5 ms. With two, they arrive in
+batches about every 25 ms, and a few percent of samples drop, about 9 a
+second on the left. The sensor clock (100 ns ticks) stamps every sample, so
+timestamps should come from it and not from arrival. The `--check` files'
+arrival rates read thousands of Hz because reports queued while a prompt
+waited; the probe now times a dongle report by its arrival, and the sensor
+figures are unaffected.
 
-**Row landed on:** *Not listed, or won't pair.* The cause is the macOS
-Bluetooth stack's order (service discovery before pairing) meeting a
-controller that stalls discovery on an unauthenticated link. The candidates
-that table row names, in the order they cost:
+**3. The LED ring.** By eye and through a phone's front camera, on both
+controllers: steady when on and connected, before and after the sensors come
+on. It flashes half on, half off only in pairing mode. Nothing commands it
+over Bluetooth, so it does not strobe.
 
-- **Our own Bluetooth stack on a USB dongle.** A user-space host stack
-  (Google's Bumble, in Python, over libusb, the same road as the wired 360
-  pad) drives the dongle without `bluetoothd`. It can pair first and then
-  open the HID channels (L2CAP PSM 0x11 and 0x13) directly, with no
-  service discovery. Cost: a dongle Bumble supports and a small spike.
-  Untested whether the controller answers once paired.
-- **A Linux machine as a bridge.** BlueZ pairs before discovery, and
-  Monado's driver reads the controllers there. Reports would reach the Mac
-  over the network.
-- **No radio at all.** Ground on the body fit's wrists (`skeleton.py`), as
-  in the "ring off" row.
+**LED count from the calibration: 32 per controller,** each with a position
+and a normal, plus two gyros and two accelerometers.
+
+**Sensors at their limit in the shake: no.** The peaks were 9.5 g and
+2,624 °/s (left) and 7.1 g and 1,353 °/s (right), scaled but uncalibrated.
+The largest raw value was 3.5 M against the 24-bit limit of 8.4 M.
+
+**Row landed on:** *Ring visible to the eye, steady.* The colour-camera plan
+stands, with the LED model free from the calibration. Before building on
+it:
+
+- Two controllers need the sensor clock for timestamps, and must tolerate
+  about 5 % lost samples and 25 ms batches.
+- A phone's front camera has an infrared filter, so the check does not say
+  whether the LEDs also emit infrared. The Kinects' infrared streams stay
+  untested.
+- The dongle should sit away from USB 3 ports. Bumble runs with
+  `uv run --with bumble==0.0.236`, not from the lockfile.
