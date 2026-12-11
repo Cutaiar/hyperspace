@@ -1,4 +1,4 @@
-"""What the panel may import and call: the panel never modulates, only the ui modules import
+"""What the panel and the edit layer may import and call: neither modulates, only the ui modules import
 ui, the leaf modules import nothing of the package, and the kit's workbench is the app's
 to never import."""
 
@@ -39,11 +39,18 @@ def _is_ui(module: str) -> bool:
     return module == "ui" or module.startswith("ui_")
 
 
-def test_graphview_imports_no_imgui():
+PANEL_LIBRARIES = ("dkit", "imgui_gl", "fonts")
+
+
+def test_the_edit_layer_imports_no_imgui_and_no_panel_library():
+    """`graphview` is the engine's edit layer: a client with no window calls it."""
     tree = ast.parse((PKG / "graphview.py").read_text())
     names = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     names |= {n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
     assert not any("imgui" in m for m in names)
+    ours = _imports("graphview", PKG / "graphview.py")
+    bad = {m for m in ours if m.split(".")[0] in PANEL_LIBRARIES or _is_ui(m.split(".")[0])}
+    assert not bad, f"graphview imports {sorted(bad)}"
 
 
 def test_the_panel_never_modulates_and_only_ui_modules_import_ui():

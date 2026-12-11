@@ -742,8 +742,13 @@
         <div class="chip c-read">Reads</div>
       </div>
       <div class="rrow">
-        <div><div class="name">Panel</div><div class="mods">ui · ui_* · ui_graph · graphview · hands/panel · control</div></div>
-        <div class="what">The imgui control window — pages, the routing editor, the band and FX editors, the Replace-or-Keep modal, the GRAPH page: both graphs on one node-editor canvas, edited by dragging cables through the table's own calls, every picture node drawn as its live picture (plan 37: a thumbnail made at the frame's end only for nodes on screen; while the projector is held, by the preview's renderer), and the SEQ page's step grid in the APC40's LED colours.</div>
+        <div><div class="name">Panel</div><div class="mods">ui · ui_* · ui_graph · hands/panel · control</div></div>
+        <div class="what">The imgui control window — pages, the routing editor, the band and FX editors, the Replace-or-Keep modal, the GRAPH page: both graphs on one node-editor canvas, edited by dragging cables through the edit layer's verbs, every picture node drawn as its live picture (plan 37: a thumbnail made at the frame's end only for nodes on screen; while the projector is held, by the preview's renderer), and the SEQ page's step grid in the APC40's LED colours.</div>
+        <div class="chip c-base">Base</div>
+      </div>
+      <div class="rrow">
+        <div><div class="name">Edit layer</div><div class="mods">graphview</div></div>
+        <div class="what">The engine's edits as verbs, for every client: the model of both graphs as nodes, ports and cables, and <code>Edit</code> — wire, unwire, insert, drop, spawn, splice, group, connect, add a modifier or a voice — each landing whole as one undo step through the table's own calls or the graph section read back, or refused in words; <code>dry</code> asks first. <span>Imports no imgui and none of the panel's libraries.</span></div>
         <div class="chip c-base">Base</div>
       </div>
       <div class="rrow">
@@ -958,7 +963,7 @@
         dragged is the row a Learn would make, or a wire in the preset's
         graph; Learn starts from a port. Positions live in the preset and
         the show.</p>
-        <span class="path">graphview · ui_graph · imgui_node_editor</span>
+        <span class="path">graphview (the edit layer) · ui_graph · imgui_node_editor</span>
       </div>
       <div class="sub">
         <h4>Render graph</h4>
