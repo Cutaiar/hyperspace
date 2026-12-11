@@ -157,3 +157,74 @@ def test_device_on_hides_the_panel_and_its_led_follows_through_the_engine(rig): 
     frame()
     push(rig)
     assert leds(rig, apc40.N_DEVICE_ON, since=n) == [0]
+
+
+def test_a_hand_edited_row_with_a_bad_field_is_refused_not_raised(tmp_path):
+    path = tmp_path / ui_nav.FILE
+    for bad, words in (({"value": "x"}, "no number"), ({"value": None}, "no number"),
+                       ({"on": 300}, "0 to 127"), ({"layer": "both"}, "no layer"),
+                       ({"enabled": "yes"}, "true or false"), ({"feedback": "ring"}, "no feedback")):
+        text = json.dumps({"schema": ui_nav.SCHEMA, "bindings": [
+            {"source": "key:H", "target": "ui.panel", "op": "toggle", **bad}]})
+        path.write_text(text)
+        got = ui_nav.Table.load(path)
+        assert got.rows == ui_nav.factory() and words in got.said, bad
+        assert path.read_text() == text
+
+
+def test_a_table_made_before_a_reload_is_kept():
+    p = Panel()
+    old = SimpleNamespace(rows=[ui_nav.Row("key:J", "ui.panel", "toggle")])
+    p.nav = old                                  # another class than today's `Table`
+    assert ui_nav.table_of(p) is old
+
+
+def test_each_op_acts_as_the_engines_op_acts_on_a_param():
+    p, shown = Panel(), []
+    import hyperspace.ui_switcher as sw
+    real = sw.pick
+    sw.pick = lambda panel, n: shown.append(n)
+    try:
+        ui_nav.act(p, ui_nav.Row("note:0:60", "ui.tab.2", "step"))     # a trigger fires
+        ui_nav.act(p, ui_nav.Row("note:0:60", "ui.tab.2", "set", 0))
+    finally:
+        sw.pick = real
+    assert shown == [2, 2]
+    ui_nav.act(p, ui_nav.Row("note:0:61", "ui.panel", "step", 0))       # no detent: no flip
+    ui_nav.act(p, ui_nav.Row("note:0:61", "ui.panel", "fire"))          # a switch: no fire
+    assert p.open is True
+    ui_nav.act(p, ui_nav.Row("note:0:61", "ui.panel", "step", 1))
+    assert p.open is False
+
+
+def test_one_light_a_note_the_invariant_row_drawing_it_and_a_refused_one_sent_again():
+    p, sent, take = Panel(), [], [False]
+    p.cheatsheet = False
+    p.nav = ui_nav.Table([ui_nav.Row(DEVICE_ON, "ui.cheatsheet", "toggle", feedback="led",
+                                     layer="preset"),
+                          ui_nav.Row(DEVICE_ON, "ui.panel", "toggle", feedback="led")])
+
+    def send(*cmds, label=""):
+        sent.extend((c.id, c.args["velocity"]) for c in cmds)
+        return take[0]
+    p.client = SimpleNamespace(take_presses=list, send=send)
+    ui_nav.frame(p)
+    ui_nav.frame(p)
+    assert sent == [(DEVICE_ON, 1), (DEVICE_ON, 1)]       # refused busy: sent again
+    take[0] = True
+    sent.clear()
+    for _ in range(3):
+        ui_nav.frame(p)
+    assert sent == [(DEVICE_ON, 1)]                       # the panel's row, once: no flicker
+
+
+def test_a_panel_key_stands_down_for_a_row_of_either_table():
+    p = Panel()
+    p.nav = ui_nav.Table([ui_nav.Row("key:SUPER+O", "ui.cheatsheet", "toggle")])
+    assert ui_nav.fires(p, "O", {"SUPER"})
+    assert not ui_nav.fires(p, "O", {"CONTROL"})
+    assert not ui_nav.fires(p, "O", set(), beside=[("O", frozenset())])
+    assert ui_nav.key_chords(p) == [("O", frozenset({"SUPER"}))]
+    bare = [Binding("key:O", "shape.1.points", "toggle")]
+    assert routing.keys_fire(bare, "O", {"SUPER"})                     # alone: bare O takes ⌘O
+    assert not routing.keys_fire(bare, "O", {"SUPER"}, {"SUPER"})     # beside the panel's ⌘O

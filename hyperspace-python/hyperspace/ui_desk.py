@@ -13,7 +13,7 @@ prints in its messages — so a row can be found on the device by looking.
 **It takes the room it has** (`room`): the space left of
 the panel, bottom-left, above the cheat sheet when that shows and under
 the pad diagram when that is up (ui_pad.py); with the
-panel hidden (`ui.panel`: H, DEVICE ON/OFF, the header's `big` chip) it is
+panel hidden (`Panel.open`: H, DEVICE ON/OFF, the header's `big` chip) it is
 the whole control window. There is no DESK page and no param for its
 size. Once a layout unit is `LABEL_UNIT` px wide every lit control also
 carries **what it does** (`text`): its param's label, or the value's name
@@ -1125,7 +1125,7 @@ def diagram(panel) -> None:
 def _chip(panel) -> None:
     """The header's one widget, flush right: `big` hides the panel (the
     desk takes the window), `panel` brings it back. Nothing new behind
-    it: it sets `ui.panel`, as H and DEVICE ON/OFF do."""
+    it: it sets `Panel.open`, as H and DEVICE ON/OFF do (`ui_nav`)."""
     name = BIG if panel.open else PANEL
     if ui.chip(f"{name}##desk"):
         _show_panel(panel, not panel.open)

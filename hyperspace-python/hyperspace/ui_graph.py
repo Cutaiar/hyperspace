@@ -212,7 +212,7 @@ background's right-click offers, searchable from the first keystroke.
 **The side pane is always on** (`ui_pane.py`), one
 view at a time at its full height: the selection's details
 (`_side`; with nothing selected, an empty view), or the body of one
-of the other pages, which this page's pane is the only home of (no rail; this page is always drawn, and `ui.page` is the view).
+of the other pages, which this page's pane is the only home of (no rail; this page is always drawn, and `Panel.page` is the view).
 A left click on the canvas that leaves something selected brings the
 selection view up (`_note_pick`). It lies under the canvas on the panel's narrow
 page; the **details beside / below** chip moves it (a page 720 px wide
@@ -1515,11 +1515,12 @@ def delete_pressed() -> bool:
 def _row_on_key(panel, name: str) -> bool:
     """Does the live table have a row on key `name`? Asked only when it is
     pressed. The factory table has none on either of the canvas's two, but
-    a row the owner learns onto one is the owner's: the canvas stands
-    down for it."""
+    a row the owner learns onto one is the owner's, and so is one of the
+    panel's own (`ui_nav`): the canvas stands down for it."""
     table = getattr(getattr(panel, "router", None), "table", None)
     rows = table.of("key") if table is not None else ()
-    return any(b.key_name == name for b in rows)
+    return (any(b.key_name == name for b in rows)
+            or any(n == name for n, _ in ui_nav.key_chords(panel)))
 
 
 def _bare(key, panel, name: str, shift: bool = False) -> bool:
@@ -6420,7 +6421,7 @@ def home_page(n: graphview.VNode):
 
 
 def open_on(panel, home) -> None:
-    """Show `home`'s section in the pane (through ``ui.page``) with its item
+    """Show `home`'s section in the pane (`Panel.page`, `ui_pane.show`) with its item
     selected there."""
     key, sel = home
     if sel is not None:

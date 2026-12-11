@@ -7,10 +7,9 @@ desk diagram and the pad diagram are up, and the pad diagram's readout. None
 of it is a param of the engine's registry, and the engine's binding table
 holds no row on it: the panel keeps its own rows and acts on them itself.
 
-- **Targets** (`TARGETS`): what a row can move, by id. The ids are the ones
-  the navigation had as params (``ui.panel`` … ``ui.tab.next``), so a row an
-  older ``bindings.json`` held reads here as it was, and a ``set`` on
-  ``ui.page`` is still an index into `ui.PAGE_KEYS`, which is append-only.
+- **Targets** (`TARGETS`): what a row can move, by id (``ui.panel`` …
+  ``ui.tab.next``). A ``set`` on ``ui.page`` names a slot of `ui.PAGE_KEYS`
+  by index, which is why that list is append-only.
 - **The table** (`Table`): the panel's rows, in ``<home>/navigation.json``
   (`SCHEMA`). With no file the panel has the factory's (`factory`); a file
   this build does not read is refused in words and left as it is, and the
@@ -26,14 +25,17 @@ holds no row on it: the panel keeps its own rows and acts on them itself.
   with that layer up on its desk. An LED row lights its note through the
   API's ``light`` (`lights`), where no engine row draws the control.
 
-A row's op is one of `OPS`: ``toggle`` flips a switch, steps a choice round
-its end and fires a trigger; ``step`` moves a choice by its value, flips a
-switch; ``set`` puts a switch or a choice at its value; ``fire`` fires a
-trigger."""
+A row's op is one of `OPS`, acting as the engine's ops act on a param
+(`routing.act`): ``toggle`` flips a switch, steps a choice round its end and
+fires a trigger; ``step`` moves a choice by its value and stops at its ends,
+flips a switch when its value is not 0, and fires a trigger; ``set`` puts a
+switch or a choice at its value and fires a trigger; ``fire`` fires a
+trigger and leaves a switch or a choice alone."""
 
 from __future__ import annotations
 
 import json
+import math
 import sys
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -254,6 +256,27 @@ def refusal(data: object) -> str | None:
             return f"{d.get('source')} → {d.get('target')}: no such target"
         if d.get("op") not in OPS:
             return f"{d['source']} → {d['target']}: no op {d.get('op')!r} ({', '.join(OPS)})"
+        why = _field_refusal(d)
+        if why is not None:
+            return f"{d['source']} → {d['target']}: {why}"
+    return None
+
+
+def _field_refusal(d: dict[str, Any]) -> str | None:
+    """Why a row's other fields are not what `Row.from_json` reads, or None."""
+    v = d.get("value", 1.0)
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        return f"a value that is no number ({v!r})"
+    for k in ("on", "off"):
+        n = d.get(k, 0)
+        if isinstance(n, bool) or not isinstance(n, int) or not 0 <= n <= 127:
+            return f"an {k} velocity that is no whole number from 0 to 127 ({n!r})"
+    if not isinstance(d.get("enabled", True), bool):
+        return f"an enabled that is no true or false ({d.get('enabled')!r})"
+    if d.get("layer") not in (None, "preset", "global"):
+        return f"no layer {d.get('layer')!r}: a row hears on the patch layer, the global or both"
+    if d.get("feedback") not in (None, "led"):
+        return f"no feedback {d.get('feedback')!r} (led)"
     return None
 
 
@@ -293,7 +316,7 @@ class Table:
 def table_of(panel: Any) -> Table:
     """The panel's table: the one its host loaded (`app.main`), else the factory's."""
     got = panel.__dict__.get("nav")
-    if not isinstance(got, Table):
+    if got is None or not hasattr(got, "rows"):      # (one made before a reload is kept)
         got = panel.__dict__["nav"] = Table(factory())
     return got
 
@@ -304,12 +327,16 @@ def act(panel: Any, row: Row) -> None:
     if t is None or not row.enabled:
         return
     if t.kind == "trigger":
-        if row.op != "step":
-            fire(panel, t.id)
+        fire(panel, t.id)
+        return
+    if row.op == "fire":
         return
     v = value(panel, t.id)
     if t.kind == "toggle":
-        put(panel, t.id, bool(row.value) if row.op == "set" else not v)
+        if row.op == "set":
+            put(panel, t.id, bool(row.value))
+        elif row.op == "toggle" or int(row.value):
+            put(panel, t.id, not v)
         return
     n = len(names(t.id))
     if row.op == "set":
@@ -337,28 +364,47 @@ def keys(panel: Any, edges: Any, beside: Iterable[tuple[str, frozenset[str]]] = 
     control(). `beside`: the engine's key rows as (key name, modifiers).
     On a pressed key a row fires when its modifiers equal the held
     modifiers some row on the key, of either table, names."""
-    by_name: dict[str, list[tuple[frozenset[str], Row]]] = {}
-    for r in table_of(panel).rows:
-        k = r.key
-        if k is not None:
-            by_name.setdefault(k[0], []).append((k[1], r))
+    by_name = _by_key(panel)
     if not by_name:
         return
-    used: dict[str, set[str]] = {}
-    for name, mods in beside:
-        if name in by_name:
-            used.setdefault(name, set()).update(mods)
+    beside = list(beside)
     held: frozenset[str] | None = None
-    for name, rows in by_name.items():
+    for name in by_name:
         code = getattr(glfw, f"KEY_{name}", None)
         if code is None or not edges.pressed(code):
             continue
         if held is None:
             held = frozenset(m for m in MODIFIERS if getattr(edges, m.lower(), bool)())
-        chord = held & used.get(name, set()).union(*(m for m, _ in rows))
-        for mods, r in rows:
-            if mods == chord:
-                act(panel, r)
+        for r in _chord(by_name, name, held, beside):
+            act(panel, r)
+
+
+def _by_key(panel: Any) -> dict[str, list[tuple[frozenset[str], Row]]]:
+    by_name: dict[str, list[tuple[frozenset[str], Row]]] = {}
+    for r in table_of(panel).rows:
+        k = r.key
+        if k is not None:
+            by_name.setdefault(k[0], []).append((k[1], r))
+    return by_name
+
+
+def _chord(by_name: dict[str, list[tuple[frozenset[str], Row]]], name: str,
+           held: frozenset[str], beside: Iterable[tuple[str, frozenset[str]]]) -> list[Row]:
+    """The panel's rows on key `name` a press with `held` fires: those whose
+    modifiers equal the held ones some row on the key, of either table, names."""
+    rows = by_name.get(name, [])
+    used = set().union(*(m for n, m in beside if n == name), *(m for m, _ in rows))
+    chord = held & used
+    return [r for mods, r in rows if mods == chord]
+
+
+def fires(panel: Any, name: str, held: Iterable[str],
+          beside: Iterable[tuple[str, frozenset[str]]] = ()) -> bool:
+    """Does an enabled row of the panel's own fire on key `name` (a GLFW name)
+    pressed with `held` modifiers, its chord settled with the engine's rows
+    (`beside`)? A panel key of its own stands down where it does."""
+    held = frozenset(m.upper() for m in held)
+    return any(r.enabled for r in _chord(_by_key(panel), name.upper(), held, beside))
 
 
 def frame(panel: Any) -> None:
@@ -431,15 +477,23 @@ def desk_rows(panel: Any, layer: str | None) -> list[Row]:
 
 
 def lights(panel: Any, client: ui_client.PanelClient, rows: Iterable[Row]) -> None:
-    """Each desk LED row's light through the API's ``light``, sent when it changes."""
-    was = panel.__dict__.setdefault("_nav_lit", {})
+    """Each desk note's light through the API's ``light``, sent when it
+    changes: of the enabled LED rows on a note, an invariant one draws it, else
+    the first (the panel does not follow the desk's layer: DEBT
+    `panel-nav-claims`). A light the engine did not take is sent again."""
+    drawn: dict[str, Row] = {}
     for r in rows:
-        if r.feedback != "led" or r.scheme != "note":
+        if r.feedback != "led" or r.scheme != "note" or not r.enabled:
             continue
+        if r.source not in drawn or (r.layer is None and drawn[r.source].layer is not None):
+            drawn[r.source] = r
+    was = panel.__dict__.setdefault("_nav_lit", {})
+    for source, r in drawn.items():
         v = r.on if lit(panel, r) else r.off
-        if was.get(r.source) != v:
-            was[r.source] = v
-            client.send(Command("light", r.source, {"velocity": v}), label="light")
+        if was.get(source) != v:
+            taken = client.send(Command("light", source, {"velocity": v}), label="light")
+            if taken is not False:
+                was[source] = v
 
 
 # ---- the controls on the SYSTEM section and the pad's pane ----

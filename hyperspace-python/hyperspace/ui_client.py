@@ -134,10 +134,11 @@ class PanelClient:
 
     # ---- writing ----
 
-    def send(self, *commands: Command, label: str = "") -> None:
-        """`commands` as one batch: one undo step, landed in the next scene-setter slot."""
+    def send(self, *commands: Command, label: str = "") -> bool:
+        """`commands` as one batch: one undo step, landed in the next scene-setter
+        slot. False when the engine would not queue it (`busy`)."""
         self._wrote(commands)
-        self.send_batch(Batch(self.me.id, tuple(commands), label))
+        return self.send_batch(Batch(self.me.id, tuple(commands), label))
 
     def drag(self, key: str, *commands: Command, label: str = "", linger: float = 0.0) -> None:
         """`commands` as this frame's write of drag `key`: its gesture begun
@@ -162,10 +163,12 @@ class PanelClient:
             if c.verb == "set" and "value" in c.args:
                 self.pending[c.id] = {"value": c.args["value"]}
 
-    def send_batch(self, batch: Batch) -> None:
+    def send_batch(self, batch: Batch) -> bool:
+        """`batch` queued for the next scene-setter slot; False when refused `busy`."""
         busy = self.device.send(self.me, batch, self._heard)
         if busy is not None:
             self.said = busy.words
+        return busy is None
 
     def _heard(self, reply: Reply) -> None:
         self.said = reply.refusal.words if not reply.ok and reply.refusal is not None else ""

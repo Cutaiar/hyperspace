@@ -904,7 +904,8 @@ def chord_rows(rows: Iterable[Binding], held: Iterable[str],
     return [b for b in rows if b.modifiers == chord]
 
 
-def keys_fire(table_rows: Iterable[Binding], name: str, held: Iterable[str]) -> bool:
+def keys_fire(table_rows: Iterable[Binding], name: str, held: Iterable[str],
+              beside: Iterable[str] = ()) -> bool:
     """Does the live table fire anything on key `name` (a GLFW name, "O")
     pressed with the `held` modifiers? A panel key of its own — GRAPH's,
     the picker's ⌘O — asks this and stands down where it is True: a row the
@@ -913,9 +914,10 @@ def keys_fire(table_rows: Iterable[Binding], name: str, held: Iterable[str]) -> 
     A disabled row acts on nothing (`act`), so it holds no key: it still
     claims its chord against the other rows on the key, as it does in
     `Router.keys`, but the press it claims fires nothing and the panel
-    keeps it."""
+    keeps it. `beside`: the modifiers the panel's own rows on the key name
+    (`chord_rows`)."""
     on_key = [b for b in table_rows if b.scheme == "key" and b.key_name == name.upper()]
-    return any(b.enabled for b in chord_rows(on_key, held))
+    return any(b.enabled for b in chord_rows(on_key, held, beside))
 
 
 def act(reg: Registry, b: Binding) -> None:
