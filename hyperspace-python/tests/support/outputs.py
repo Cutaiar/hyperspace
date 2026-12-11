@@ -99,15 +99,15 @@ def with_echoes(r, sec: dict, *, hands_too: bool = False) -> None:
     into a delay (keeping `ECHOES`, every frame: `scene_view`'s), its stack
     into a trail laid add, the trail added onto the run's picture by a
     composite (blend add). `hands_too`: the delay keeps the scene with hands
-    1's layer laid on by a composite (blend as the layer's). The section is
+    1's layer laid on by a composite (the blend the frame lays it by). The section is
     kept whole as the base `wire_switches` wires the windows' states over
     (a `Wiring` keeps no delay entry, only the wires to it)."""
     wires = [dict(w) for w in sec["wires"]]
     nodes = list(sec.get("nodes") or [])
     held = "scene"
     if hands_too:
-        laid = next((e.get("laid") for e in nodes if e.get("kind") == "hands"
-                     and e.get("instance", 1) == 1), None)
+        laid = next((e.get("blend") for e in nodes if e.get("kind") == "composite"
+                     and e.get("instance", 1) == frame_runs.HANDS), None)
         nodes.append({"kind": "composite", **({"blend": laid} if laid not in (None, "over")
                                               else {})})
         wires += [{"from": "scene", "to": "composite.1.under"},

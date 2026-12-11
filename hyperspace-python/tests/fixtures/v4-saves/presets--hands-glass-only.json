@@ -1,7 +1,7 @@
 {
  "schema": "hyperspace.loadable/27",
  "name": "hands-glass-only",
- "note": "plan 28 N4's proof preset (a test fixture, never a factory preset): two hands nodes \u2014 ghost drawn in the scene as lines, ghost.2 the layer \u2014 and one wire, hands.2 into output 2's hands port, so output 2 (the glass) lays hands 2 over whatever its switches show; every other output keeps its switches",
+ "note": "A test fixture, never a factory patch: two hands nodes — hands 1 drawn in the scene as lines, hands 2 as its layer — the guide of hands 1 laid over All outputs' picture, and on output 2 (the glass) alone hands 2's layer laid over that picture by a composite, then the guide.",
  "values": {
   "shape.1.form": 7,
   "shape.1.bright": 2.0,

@@ -457,7 +457,7 @@ def takes_of(node: str, kind: str | None) -> dict[str, str]:
         base = {"image": IMAGE, "aux": IMAGE}
         made, takes = G.effect_ports(effect_of(node))
         return {**base, **takes} if made == IMAGE else base
-    if kind in (LOOKBACK, "echo"):
+    if kind in (LOOKBACK, "echo", "output"):
         return WIRED_TAKES[kind]
     return G.takes_of(node, kind)
 

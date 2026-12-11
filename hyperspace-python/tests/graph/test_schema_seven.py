@@ -19,8 +19,8 @@ import json
 
 import pytest
 
-from hyperspace import graph as G
 from hyperspace import framewords, graphview, loadable, ui_fx
+from hyperspace import graph as G
 from hyperspace.headless import make_app
 from hyperspace.outputs import OutputDraw, Switches
 from tools.migration import graphmigrate as M

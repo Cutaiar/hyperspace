@@ -2354,7 +2354,7 @@ def _through_missing(raw: Any, ctx: _WireCtx, wires: tuple[Wire, ...],
 # the ports a picture goes into (a geometry port or the history's cover is no
 # picture): what `reaches` follows
 _PICTURE_PORTS = frozenset({"image", "aux", "under", "over", "media", "faces",
-                            "hands", "guide", STACK_PORT, *SWITCH_PORTS})
+                            STACK_PORT, *SWITCH_PORTS})
 
 
 # the words for an effect fed by nothing, the one phrase every place says them in: the builder's dormant

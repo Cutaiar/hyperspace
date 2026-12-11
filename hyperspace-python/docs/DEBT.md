@@ -259,6 +259,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a shared meta param `tempo.trigger` that only calls `Clock.trigger`, with each LFO dropping its reset offset when it sees `clock.epoch` move and holding a late trigger itself; the bindings file, the APC40's map, ⇧B and any loadable patch route renamed through a mapping that reads an old file as it was, with a backup before the first rewrite and a test that opens an old `bindings.json` end to end.
 - **Cost while it stays:** the trigger's id and group say LFO, so a param list, ROUTING and a Learn message name an LFO control for what is the clock's; a route onto it is a patch's row on each deck rather than one meta row; and a special case in `graphview` moves its port onto the tempo node.
 
+### tidy-guide-cable-crosses
+
+- **Where:** `hyperspace/graphview.py:_ranks`, `flow`; `tests/panel/test_layout_and_keys.py::test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place`
+- **What it does now:** with the hands laid over a picture and the group open, Turbo Tidy puts a hands node's guide in the column after its hands node, four columns left of the composite that lays it on, and its cable is drawn across the composite that lays the layer on. The test that no picture cable is laid over a node leaves that one cable out.
+- **The proper fix:** the flow layout places a node that only adapts a source (a hands layer, a guide) beside its one consumer and gives a cable that skips columns the lane it was ranked into, so the drawn curve follows it. Moving every node with slack right (tried) moves the crossing to the hands node's own cable.
+- **Cost while it stays:** one cable drawn over one node after Tidy on an open hands overlay; folded, as the starter and the migration leave it, the group is one node and nothing crosses.
+
 ### migration-writes-retired-fx-ids
 
 - **Where:** `tools/migration/graphmigrate.py` (`state_values`, `master_switch`, and the look-back and dream steps that call it)

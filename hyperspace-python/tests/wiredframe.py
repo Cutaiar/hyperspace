@@ -96,9 +96,12 @@ def output_wires(sec: dict, n: int, shows: Shows) -> list[dict]:
     entries: list[dict] = []
     out: list[dict] = []
     k = FW.next_composite(spec)
+    held = {c.n for c in spec.composites()}
 
     def composite(blend: str = "over") -> str:
         nonlocal k
+        while k in held:
+            k += 1
         entries.append(G.CompositeAt(k, blend).to_json())
         k += 1
         return f"composite.{k - 1}"

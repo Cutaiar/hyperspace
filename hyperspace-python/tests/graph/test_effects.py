@@ -247,7 +247,7 @@ def test_an_effect_whose_file_is_missing_reads_through_and_comes_back(ctx, tmp_p
     assert [e.effect for e in G._run_of(g.outputs[0].inputs["image"].inputs["image"])
             ] == ["warp.1"]
     assert g.dormant["acid.1.slot.1"].endswith("no acid effect in this build")
-    assert G.run_back(spec, UNDER) == ("warp.1.slot.1", "acid.1.slot.1") and G.Wire("acid.1.slot.1", UNDER) in spec.wires
+    assert G.run_back(spec, ALL) == ("warp.1.slot.1", "acid.1.slot.1") and G.Wire("acid.1.slot.1", UNDER) in spec.wires
     assert not np.array_equal(got, with_acid)
     # the run without acid, from a state of its own stepped the same frames
     # (the clocks: two frames, then two more from the same start)
@@ -269,7 +269,7 @@ def test_an_effect_whose_file_is_missing_reads_through_and_comes_back(ctx, tmp_p
 
     spec = G.read_graph(frame_runs.section("foo.1", "acid.1"), effects={"acid", "wobble"})
     assert spec.notes == ()
-    assert G.run_back(spec, UNDER) == ("foo.1.slot.1", "acid.1.slot.1")
+    assert G.run_back(spec, ALL) == ("foo.1.slot.1", "acid.1.slot.1")
     g = G.build_graph(plain_views(Switches()), spec.wiring(), effects=("acid.1", "wobble.1"))
     assert g.run == ("acid.1",)
     assert [e.effect for e in G._run_of(g.outputs[0].inputs["image"].inputs["image"])
@@ -308,7 +308,7 @@ def test_two_instances_of_one_effect_are_two_passes_with_their_own_values(ctx):
     b = run(ctx, two, views(ctx, S()))[0]
     assert two.stats["chain_runs"] == 1 and not np.array_equal(a, b)
     assert G.run_back(G.read_graph(frame_runs.section("acid.1", "acid.2")),
-                      UNDER) == ("acid.1.slot.1", "acid.2.slot.1")
+                      "output.all.image") == ("acid.1.slot.1", "acid.2.slot.1")
     assert {(w.src, w.dst) for w in two.wiring.wires} >= {("acid.1.slot.1", "acid.2.slot.1.image")}
     first = dict(fx.values["acid.1"])
 

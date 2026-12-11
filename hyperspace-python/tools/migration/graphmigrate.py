@@ -1238,7 +1238,10 @@ def wired_wiring(wiring: G.Wiring | O.OldWiring, look: str = "off") -> G.Wiring:
 
 @functools.lru_cache(maxsize=64)
 def _wired_wiring(wiring: O.OldWiring, look: str = "off") -> G.Wiring:
-    return O.read(wired_of(wiring, look=look)).wiring().live()
+    # (the old words' frame lays the hands at its outputs: today those are
+    # composites into each output's picture)
+    section = outputports.loadable({"graph": wired_of(wiring, look=look)})["graph"]
+    return O.read(section).wiring().live()
 
 
 # ---------------------------------------------------------------- placements as wires

@@ -81,7 +81,7 @@ def test_the_built_run_is_in_wire_order(ctx, tmp_path):
     (All outputs' picture) but no end shows it."""
     spec_doc = frame_runs.over(frame_runs.section(*RUN),
                                nodes=[{"kind": "effect", "file": "acid", "instance": 2}])
-    assert G.run_back(G.read_graph(spec_doc), f"{frame_runs.HANDS_OVER}.under") == tuple(
+    assert G.run_back(G.read_graph(spec_doc), "output.all.image") == tuple(
         G.picture_of(e) for e in RUN)
     shows = [Shows(through=True), Shows(picture=False, through=True)]
     g = graph(shows, spec_doc, effects=tuple(sorted(RUN)))

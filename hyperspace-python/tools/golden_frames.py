@@ -675,7 +675,7 @@ def _picture(source, slug, library, states, hands) -> tuple[list[str], list[str]
         rig.renderer.wiring = read_graph(
             section, effects={n.partition(".")[0] for n in rig.fx.specs}).wiring()
         targets = [_target(ctx, (W, H), SAMPLES if k == 0 else 0) for k in range(len(states))]
-        views = state_views(slug, states, (W, H), targets)
+        views = state_views(states, (W, H), targets)
         for _ in range(FRAMES):
             rig.frame(views, (W, H), DPR)
         errors = [v.error for v in views if v.error]

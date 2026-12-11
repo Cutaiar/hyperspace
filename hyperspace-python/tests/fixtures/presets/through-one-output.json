@@ -1,7 +1,7 @@
 {
  "schema": "hyperspace.loadable/27",
  "name": "through-one-output",
- "note": "plan 35 T3's proof preset (a test fixture, never a factory preset): acid on All outputs over the look-back with the hands laid over, and on output 2 alone a copy of acid over a composite of the look-back and the hands layer \u2014 the hands through the effects there (row 377), its hands port ground",
+ "note": "A test fixture, never a factory patch: acid on All outputs with the hands laid over by a composite and their guide by a second; on output 2 alone the hands layer laid on the scene before a second slot of acid, the guide laid over after it.",
  "values": {
   "shape.1.form": 3,
   "shape.1.speed": 0.2,

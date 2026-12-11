@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import frame_runs
 import numpy as np
-import pytest
 from support.black_is_clear import Still, _media, _renderer, _section
 from support.graph_faces import Still as FacesStill
 from support.graph_faces import _draw as faces_draw

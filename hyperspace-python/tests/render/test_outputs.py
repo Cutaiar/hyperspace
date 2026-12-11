@@ -304,67 +304,6 @@ def test_a_presenter_output_flips_like_a_target_view(ctx, effects):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("alpha", [0.25, 1.0])
-def test_a_presented_guide_goes_on_at_its_hands_nodes_opacity(ctx, alpha):
-    """The scene on an output's hands port and hands 1's layer on its
-    guide port: a presenter lays the guide at hands 1's opacity, as a
-    target view does, not at the laid picture's."""
-    from hyperspace import graph as G
-
-    r = rig(ctx, effects=(), guide=1, alpha=alpha)
-    section = {"frame": "wired", "nodes": [{"kind": "hands"}],
-               "wires": [{"from": "shape.1", "to": "scene.geometry"},
-                         {"from": "scene", "to": "output.all.image"},
-                         {"from": "scene", "to": "output.all.hands"},
-                         {"from": "hands.1.layer", "to": "output.all.guide"},
-                         {"from": "pattern.1", "to": "shape.1.faces"},
-                         {"from": "hands.1", "to": "scene.geometry"},
-                         {"from": "hands.1", "to": "hands.1.layer.hands"}]}
-    spec = G.read_graph(section)
-    assert not spec.notes, spec.notes
-    r.wiring = spec.wiring()
-    pres = O.Presenter(ctx)
-    vs = [O.OutputDraw(Switches(), (W, H), target=fbo(ctx)),
-          O.OutputDraw(Switches(), (W, H), presenter=pres)]
-    target, _ = run(ctx, r, vs)
-    assert vs[1].handoff.guide is not None
-    assert vs[1].handoff.guide_alpha == pytest.approx(alpha)
-    dst = fbo(ctx)
-    pres.present(vs[1].handoff, (W, H), target=dst)
-    presented = px(ctx, dst)
-    vs[0].target.use()
-    pres.release()
-    assert np.array_equal(target, presented)
-
-@pytest.mark.slow
-def test_a_presenter_shows_a_handoff_made_before_a_reload_of_outputs(ctx):
-    """A Handoff of the shape before `guide_alpha` (the app's, built by a
-    module the reload left alone) with no guide layer presents as today's."""
-    from dataclasses import fields
-
-    frame = ctx.texture((W, H), 4)
-    pic = np.zeros((H, W, 4), dtype=np.uint8)
-    pic[..., 3] = 255
-    pic[40:80, 60:120, 0] = 255
-    frame.write(pic.tobytes())
-    hands = ctx.texture((W, H), 4)
-    lay = np.zeros((H, W, 4), dtype=np.uint8)
-    lay[100:160, 200:260] = (0, 255, 0, 255)
-    hands.write(lay.tobytes())
-    new = O.Handoff(frame, (W, H), (0, 0, W, H), hands=hands, alpha=0.5)
-    old = SimpleNamespace(**{f.name: getattr(new, f.name) for f in fields(new)
-                             if f.name != "guide_alpha"})
-    pres = O.Presenter(ctx)
-    got = []
-    for ho in (new, old):
-        dst = fbo(ctx)
-        pres.present(ho, (W, H), target=dst)
-        got.append(px(ctx, dst))
-    pres.release()
-    assert got[0][..., 1].max() > 100
-    assert np.array_equal(got[0], got[1])
-
-@pytest.mark.slow
 def test_an_output_of_another_aspect_is_letterboxed_and_the_hands_stay_registered(ctx):
     """A square output half the frame's width shows the whole frame
     centred, scaled, with black bars; the hands are laid in the same rect,
