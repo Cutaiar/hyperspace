@@ -1,4 +1,4 @@
-"""What the panel may import and call: the panel never modulates, only the ui modules import
+"""What the panel and the edit layer may import and call: neither modulates, only the ui modules import
 ui, the leaf modules import nothing of the package, and the kit's workbench is the app's
 to never import."""
 
@@ -39,20 +39,27 @@ def _is_ui(module: str) -> bool:
     return module == "ui" or module.startswith("ui_")
 
 
-def test_graphview_imports_no_imgui():
+PANEL_LIBRARIES = ("dkit", "imgui_gl", "fonts")
+
+
+def test_the_edit_layer_imports_no_imgui_and_no_panel_library():
+    """`graphview` is the engine's edit layer: a client with no window calls it."""
     tree = ast.parse((PKG / "graphview.py").read_text())
     names = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     names |= {n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
     assert not any("imgui" in m for m in names)
+    ours = _imports("graphview", PKG / "graphview.py")
+    bad = {m for m in ours if m.split(".")[0] in PANEL_LIBRARIES or _is_ui(m.split(".")[0])}
+    assert not bad, f"graphview imports {sorted(bad)}"
 
 
 def test_the_panel_never_modulates_and_only_ui_modules_import_ui():
     mods = _modules()
-    panel = [n for n in mods if _is_ui(n) or n in ("hands.panel", "control", "graphview")]
-    assert len(panel) > 20
+    writers_of_bases = [n for n in mods if _is_ui(n) or n in ("hands.panel", "control", "graphview")]
+    assert len(writers_of_bases) > 20
 
-    # nothing in the panel calls Param.modulate or writes an offset
-    for name in panel:
+    # nothing in the panel or the edit layer calls Param.modulate or writes an offset
+    for name in writers_of_bases:
         for node in ast.walk(ast.parse(mods[name].read_text())):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
                 assert node.func.attr != "modulate", f"{name}:{node.lineno} calls modulate"
