@@ -171,22 +171,24 @@ def page(panel, dt: float) -> None:
 
 
 def body(panel, dt: float, *, strip: bool = True) -> None:
-    """Everything the HANDS page draws under its header: status, the box from
-    above, the pinches, the ghost, the axes and their editor, feel &
-    calibration, and the grip. The GRAPH page's hands node draws it as its
-    selection (`strip=False`: no library strip on the grip — the hands'
-    settings are the node's own, not a preset's to compose)."""
+    """Everything the HANDS page — the tracker's, which its device node on
+    GRAPH shows — draws under its header: status, the room's mirror
+    (`hands.mirror`), the box from above, the pinches, the axes and their
+    editor, feel & calibration, and the grip (`strip=False`: no library
+    strip on it). A hands node's own controls are its block
+    (`ghost_node`), on its selection."""
     settings = getattr(panel, "hand_settings", None)
     io = getattr(panel, "hands", None)
     if settings is None:
         imgui.text_disabled("no hands setup — the SYSTEM page says why")
         return
     _status(io, getattr(panel, "config_notes", None) or ())
+    if MIRROR in panel.reg:     # the room's, the tracker's: every hands node follows it
+        panel._check(MIRROR, "Mirror")
     _box(io)
     if _has_pinches(io):        # the switches beside the box, where there is room
         ui.beside(PINCHES_W)    # (under it in a narrow pane)
         _pinches(io)
-    _ghost(panel)
     k = _axes(panel, io, settings)
     imgui.spacing()
     _editor(panel, io, settings, k)
@@ -249,8 +251,7 @@ def grip(panel, *, strip: bool = True) -> None:
             p.set(text)
 
 
-GHOST_MORE = "more ▸"          # the chip that opens the ghost's popup
-GHOST_MORE_WARN = "! more ▸"   # …while the popup holds a note to read
+GHOST_MORE_WARN = "! more ▸"   # the chip that opens a hands node's notes
 GHOST_POPUP = "##{node}.more"
 HANDS_NODE = re.compile(r"hands\.[1-9][0-9]*")     # a hands node's id, by the id rule
 GUIDE_NODE = re.compile(r"hands\.[1-9][0-9]*\.guide")     # a hands guide node's id
@@ -264,23 +265,15 @@ def hands_nodes(reg) -> list[str]:
     return sorted(got, key=lambda n: int(n.rpartition(".")[2]))
 
 
-def _ghost(panel) -> None:
-    """Each hands node's display (hyperspace/ghost.py) — the host's
-    params, shown here because this is where the hands are looked at."""
-    for node in hands_nodes(panel.reg):
-        ghost_node(panel, node)
-
-
 def ghost_node(panel, node: str) -> None:
-    """Hands node `node`'s display. Two lines while it is on — the page has
-    no room for a third (tests/panel/test_pane_fit.py): ``[x] Hands 1 on
-    more ▸`` then ``STYLE [combo]  MATERIAL [combo]``. How opaque the hands
+    """Hands node `node`'s block, its selection and a folded group's pane:
+    while it is on, ``[x] Hands 1 on  ! more ▸`` then ``STYLE [combo]
+    MATERIAL [combo]  DRAW [combo]``, each beside the last where it fits
+    (tests/panel/test_pane_fit.py). How opaque the hands
     are laid over a picture is the composite's that lays them
-    (`composite.<n>.over_alpha`), never the node's.
-    "more ▸" opens a popup with the room's Mirror (the tracker's
-    `hands.mirror`) and the node's notes;
-    while there is a note the chip reads "! more ▸" in the warning colour
-    and its hover says it. Each group goes on the line only when it fits
+    (`composite.<n>.over_alpha`), never the node's; the room's mirror is
+    the tracker's page's. "! more ▸", in the warning colour and only while
+    the node has a note, opens a popup with its notes; its hover says them. Each group goes on the line only when it fits
     beside what is there, so a narrower panel wraps it rather than drawing
     it over its neighbour. With the node off: the switch, and its error
     under it if it has one."""
@@ -294,12 +287,13 @@ def ghost_node(panel, node: str) -> None:
         if err:             # a refused build says so with the ghost off too
             _note_line(err[0])
         return
-    more = GHOST_MORE_WARN if notes else GHOST_MORE
-    if _beside(right, ui.chip_w(more)):
-        imgui.same_line()
-    _more_chip(panel, node, more, notes)
+    if notes:
+        if _beside(right, ui.chip_w(GHOST_MORE_WARN)):
+            imgui.same_line()
+        _more_chip(panel, node, GHOST_MORE_WARN, notes)
     for k, (pid, label) in enumerate(((f"{node}.style", "Style"),
-                                     (f"{node}.material", "Material"))):
+                                     (f"{node}.material", "Material"),
+                                     (f"{node}.draw", "Draw"))):
         if pid not in reg:
             continue
         lw = ui._micro_width(label) + ui.LABEL_GAP
@@ -379,18 +373,14 @@ def _more_chip(panel, node: str, label: str, notes) -> None:
                    ui.WARN if notes else None):
         imgui.open_popup(GHOST_POPUP.format(node=node))
     if imgui.is_item_hovered():
-        ui.tooltip("\n".join(["Mirror, and the hands' notes.", *(t for t, _ in notes)]))
+        ui.tooltip("\n".join(t for t, _ in notes))
 
 
 def _more_popup(panel, node: str, notes) -> None:
-    """The room's mirror and the node's notes, off "more ▸"."""
+    """The node's notes, off "! more ▸"."""
     if not imgui.begin_popup(GHOST_POPUP.format(node=node)):
         return
-    reg = panel.reg
-    if MIRROR in reg:
-        panel._check(MIRROR, "Mirror")
     if notes:
-        imgui.separator()
         imgui.push_text_wrap_pos(imgui.get_cursor_pos_x() + GHOST_NOTE_W)
         for text, warn in notes:
             if warn:

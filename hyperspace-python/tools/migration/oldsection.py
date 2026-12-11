@@ -126,6 +126,8 @@ HISTORY_OF = ("scene", "scene+hands")
 # where an old frame drew the hands geometry: its own layer, laid on at the
 # outputs or before the effects, or inside the scene
 HANDS_IN = ("layer", "scene")
+# how an old entry drew a hands node: solid, or its parts' edges
+OLD_DRAWS = ("solid", "lines")
 # the channels an old file's `media.<c>` names (`NEW_IDS`): its eight
 OLD_CHANNELS = "abcdefgh"
 # an old wired frame's kinds beyond today's: its look-back is a frame kind,
@@ -195,19 +197,23 @@ WIRED_TAKES = {**G.WIRED_TAKES,
 
 @dataclass(frozen=True)
 class OldHandsAt(HandsAt):
-    """A hands node of an old section: `graph.HandsAt` and where the old
-    frame drew it (`into`: `HANDS_IN`)."""
+    """A hands node of an old section: `graph.HandsAt`, where the old
+    frame drew it (`into`: `HANDS_IN`) and how (`draw`: `OLD_DRAWS`, its
+    entry's, which `handsnodes` makes the node's param)."""
 
     into: str = "layer"
+    draw: str = "solid"
 
     def __post_init__(self) -> None:
         super().__post_init__()
         if self.into not in HANDS_IN:
             raise ValueError(f"hands {self.n} into {self.into!r}: one of {', '.join(HANDS_IN)}")
+        if self.draw not in OLD_DRAWS:
+            raise ValueError(f"hands {self.n} draw {self.draw!r}: one of {', '.join(OLD_DRAWS)}")
 
     def live(self) -> HandsAt:
         """The hands node as a wired frame holds it."""
-        return HandsAt(self.n, draw=self.draw)
+        return HandsAt(self.n)
 
 
 @dataclass(frozen=True)
@@ -349,7 +355,7 @@ class OldWiring:
         if not self.wired or self.placed:
             raise ValueError("an unwired or placed wiring is the words before the wired "
                              "frame: wire it by the migration (graphmigrate.wired_wiring)")
-        return G.Wiring(hands=tuple(HandsAt(h.n, draw=h.draw) for h in self.hands),
+        return G.Wiring(hands=tuple(HandsAt(h.n) for h in self.hands),
                         wires=self.wires, composites=self.composites,
                         slots=self.slots, keys=self.keys, clouds=self.clouds)
 

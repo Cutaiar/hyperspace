@@ -98,8 +98,7 @@ does not exist, a loop: the cable goes red and the tooltip says the
 words a loadable patch file would get; a geometry cable from a hands node into
 the scene or the layer is where that node is drawn. Right-click the
 canvas for the picker (an effect instance, a hands node, a composite);
-right-click a render node to delete it, draw its hands as lines or set
-a composite's blend;
+right-click a render node to delete it or set a composite's blend;
 Delete — or ⌫, a Mac's delete key — takes a selected render cable or
 node out of the graph, with the canvas focused (`_delete_key`). A box
 dragged on the background selects the nodes in it; with ⌥ (Option) held,
@@ -5696,18 +5695,13 @@ def insert_effect(panel, cable: graphview.VCable, file: str, at=None) -> str | N
 
 
 def render_node_menu(panel, n, m: ui_menu.Menu) -> None:
-    """A render node's menu items: a hands node drawn solid or as lines, a
-    composite's blend, a point cloud's **device ▸**, an effect's slots
+    """A render node's menu items: a composite's blend, a point cloud's **device ▸**, an effect's slots
     (**add slot**, **remove slot k**), black is clear on any picture node, a
     picture node's "add feedback after"
     (`_feedback_after_menu`, `add_feedback_after`), delete."""
     e = render_edit(panel)
     name, _ = graphview.spec_name(n.id, e.render)
     kind = graphview.kind_of(name) if name else None
-    if kind in ("hands", "guide"):              # (the new ids)
-        for how in rgraph.DRAWS:
-            m.item(f"draw {how}", lambda how=how: _render_said(
-                panel, e, lambda e, how=how: e.set_node(name, draw=how)))
     if kind == "composite":
         for how in rgraph.BLENDS:
             m.item(f"laid {how}", lambda how=how: _render_said(
@@ -5989,8 +5983,8 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     lf = lfo_of(router, n)
     if lf is not None:                          # an LFO: its scope above its knobs
         ui_lfo.view(panel, lf, getattr(getattr(router, "sources", None), "clock", None))
-    if n.id == f"render:{rgraph.wired_hands_name(1)}":     # the hands node IS the hands page: where they are,
-        ui_hands.body(panel, 1 / 60, strip=False)   # the pinches, the axes, calibration, the grip
+    if ui_hands.HANDS_NODE.fullmatch(name):      # a hands node: its own block (the
+        ui_hands.ghost_node(panel, name)          # tracker's page is the tracker's node)
         return
     if ui_hands.GUIDE_NODE.fullmatch(name):      # a guide's settings: its own block
         ui_hands.guide_node(panel, name)
@@ -6390,10 +6384,11 @@ def home_page(n: graphview.VNode):
     page node (`page_node`: its selection is its page) and for a node with
     no page: a switch (the side panel is its control), a modifier (GRAPH is
     its editor), an LFO, a media channel, the shape and the faces pattern
-    (each one's selection view is its whole editor), a macro, a controller. Pure: no imgui."""
+    (each one's selection view is its whole editor), a hands node and its
+    guide (each one's selection is its own block; the tracker's page is the
+    tracker device node's), a macro, a controller. Pure: no imgui."""
     if page_node(n) is not None:
         return None
-    r = n.ref
     voice = graphview.voice_of(n.id)
     if voice is not None:
         scheme, k = voice
@@ -6403,8 +6398,6 @@ def home_page(n: graphview.VNode):
     if n.kind == "group":
         key = _page_of_group(n.id.partition(":")[2])    # the group's key; the label is words
         return (key, None) if key is not None else None
-    if isinstance(r, (rgraph.Hands, rgraph.HandsGuide)):
-        return ("hands", None)
     return None
 
 

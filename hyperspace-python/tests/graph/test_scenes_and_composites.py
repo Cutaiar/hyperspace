@@ -143,7 +143,7 @@ def test_a_second_hands_node_is_its_own_ghost_and_draws_lines_or_solid(ctx):
     another: two Ghosts, the second over its own state following the first's
     tracker, drawn in its own style; each has a time on the SYSTEM page;
     the second Ghost goes with a graph that no longer holds it. A hands node
-    drawn as lines is its meshes' edges, in the scene and in a scene of its
+    whose `draw` state is lines (1, its param `hands.<n>.draw`) is its meshes' edges, in the scene and in a scene of its
     own: another picture than the solid hands, in the same place, and the
     wireframe is off again after."""
     from hyperspace.ghost import STYLES, GhostState
@@ -187,14 +187,15 @@ def test_a_second_hands_node_is_its_own_ghost_and_draws_lines_or_solid(ctx):
 
     def pic(pairs, nodes, draw):
         rr = rig(ctx, effects=())
-        rr.wiring = _wiring(*pairs, nodes=[{"kind": "hands", "draw": draw}, *nodes])
+        rr.ghost_of("hands.1").state.draw = draw
+        rr.wiring = _wiring(*pairs, nodes=[{"kind": "hands"}, *nodes])
         return run(ctx, rr, views(ctx, S()))[0], rr
 
     own_scene = (("hands.1", "scene.2.geometry"), ("scene.2", "output.1.image"))
     hands_only = (("hands.1", "scene.geometry"), ("scene", "output.1.image"))
     for pairs, nodes in ((own_scene, [scene_2]), (hands_only, [])):
-        solid, _ = pic(pairs, nodes, "solid")
-        lines, rr = pic(pairs, nodes, "lines")
+        solid, _ = pic(pairs, nodes, 0)
+        lines, rr = pic(pairs, nodes, 1)
         assert rr.stats["hands"] and not np.array_equal(solid, lines)
         drawn = lambda p: p[..., :3].sum(axis=2) > 30          
         both = (drawn(solid) & drawn(lines)).sum()

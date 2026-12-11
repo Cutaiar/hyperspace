@@ -168,7 +168,7 @@ def test_every_param_of_the_app_is_in_exactly_one_layer(which, tmp_path):
         assert p.id.partition(".")[0] == p.group or (
             p.group == "analyzer" and p.id.startswith("band.")) or (
             p.group == "fx" and view.effect_owner(p.id) is not None) or (
-            p.group in ("ghost", "guide") and view.node_owner(p.id) is not None) or (
+            p.group in ("hands.node", "guide") and view.node_owner(p.id) is not None) or (
             p.group in ("view", "rot", "transform") and view.node_owner(p.id) == view.SHAPE), p.id
 
 

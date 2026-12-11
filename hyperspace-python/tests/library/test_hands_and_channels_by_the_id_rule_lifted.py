@@ -60,7 +60,9 @@ def test_a_sixteen_names_every_hands_node_and_its_params_and_a_channels_by_the_r
     # and the scene its camera (`cameraids`); the layer on All outputs' hands is a
     # composite's `over` on the picture (`outputports`); each hands layer is a scene of
     # its own, numbered after the scenes the section holds (`handsnodes`)
-    assert sec["nodes"] == [{"kind": "hands"}, *_sixteen()["graph"]["nodes"], {"kind": "camera"},
+    # (hands 2's entry `draw` is its param `hands.2.draw` now)
+    assert sec["nodes"] == [{"kind": "hands"}, {"kind": "hands", "instance": 2},
+                            {"kind": "channel", "channel": "a"}, {"kind": "camera"},
                             {"kind": "composite"}, {"kind": "scene", "instance": 2},
                             {"kind": "scene", "instance": 3}]
     # (hands 2's layer reaches nothing: its hands wire stands, into its scene; hands 1's
@@ -74,7 +76,8 @@ def test_a_sixteen_names_every_hands_node_and_its_params_and_a_channels_by_the_r
     assert sec["keys"] == ["channel.a"]
     # hands 1's opacity is the opacity of the composite that lays their scene
     assert out["values"] == {"hands.1.on": True, "composite.1.over_alpha": 0.4,
-                             "hands.2.style": 3, "channel.a.rate": 0.5, "shape.1.speed": 0.4}
+                             "hands.2.style": 3, "channel.a.rate": 0.5, "shape.1.speed": 0.4,
+                             "hands.2.draw": 1}
     assert out["routes"][0]["target"] == "composite.1.over_alpha"
     # the tracker's own settings keep their ids
     assert [r["target"] for r in out["desk"]] == ["channel.a.gain", "hands.smooth"]

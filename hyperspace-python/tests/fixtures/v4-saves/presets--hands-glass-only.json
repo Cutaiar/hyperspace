@@ -115,7 +115,8 @@
   "cut.2.invert": true,
   "composite.2.over_alpha": 0.5,
   "composite.4.over_alpha": 0.5,
-  "composite.3.over_alpha": 0.5
+  "composite.3.over_alpha": 0.5,
+  "hands.1.draw": 1
  },
  "routes": [],
  "desk": [
@@ -157,7 +158,7 @@
  ],
  "graph": {"frame": "wired",
  "nodes": [
-  {"kind": "hands", "draw": "lines"},
+  {"kind": "hands"},
   {"kind": "hands", "instance": 2},
   {"kind": "composite", "blend": "add"},
   {"kind": "effect", "file": "fade"},

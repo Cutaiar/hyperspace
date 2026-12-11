@@ -242,10 +242,6 @@ BLEND_WORDS = {"over": "", "add": "added", "depth": "depth-aware", "screen": "sc
 def blend_words(blend: str) -> str:
     """`blend`'s words (`BLEND_WORDS`): "" for over or one this build has not."""
     return BLEND_WORDS.get(blend, "")
-# how a hands node draws its style's parts: solid, or
-# as lines — the edges of the same meshes (`Ghost.draw_solid(…, lines)`),
-# a node's setting in the loadable patch's graph, not a param
-DRAWS = ("solid", "lines")
 # the letters a media channel is named by (`channel.a` … `channel.z`):
 # `media.channels.CHANNELS`, kept here because this module imports no media
 # module (the render stack's rule); `test_the_tables_other_parts_mirror_stay_equal`
@@ -279,21 +275,18 @@ def channel_name(c: str) -> str:
 @dataclass(frozen=True)
 class HandsAt:
     """One hands geometry node of the graph: its instance (`n`: node
-    `hands.<n>`, its params `hands.<n>.*`), how it is drawn (`draw`:
-    `DRAWS`) and the tracker it follows (`device`: a hands device's role,
+    `hands.<n>`, its params `hands.<n>.*`, solid or as lines among them:
+    `hands.<n>.draw`) and the tracker it follows (`device`: a hands device's role,
     as a point cloud names its device; None, the one hands device listed).
     Where it is drawn is its wires. Each node is its own `Ghost`
     (`Renderer.ghost_of`)."""
 
     n: int = 1
-    draw: str = "solid"
     device: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.n, int) or isinstance(self.n, bool) or self.n < 1:
             raise ValueError(f"hands instance {self.n!r}: a whole number, 1 or more")
-        if self.draw not in DRAWS:
-            raise ValueError(f"hands {self.n} draw {self.draw!r}: one of {', '.join(DRAWS)}")
         if self.device is not None and (not isinstance(self.device, str) or not self.device):
             raise ValueError(f"hands {self.n} device {self.device!r}: a hands device's role")
 
@@ -427,8 +420,12 @@ def _instance(e: dict) -> int:
 def _hands_entry(e: dict) -> HandsAt:
     # (where the hands are drawn is a wire into a scene's `geometry`; how a
     # scene of them is laid over a picture is its composite's)
-    _entry_keys(e, "hands", ("instance", "draw", "device"))
-    return HandsAt(_instance(e), draw=e.get("draw", "solid"), device=e.get("device"))
+    # (solid or lines is the node's param, `hands.<n>.draw`: an entry's
+    # `draw` is an older file's, which the migration moves there)
+    if "draw" in e:
+        raise GraphError(DRAW_IS_A_PARAM.format(n=_instance(e)))
+    _entry_keys(e, "hands", ("instance", "device"))
+    return HandsAt(_instance(e), device=e.get("device"))
 
 
 def _effect_entry(e: dict) -> EffectAt:
@@ -1177,6 +1174,10 @@ DEPTH_TAKES = ("{dst} takes the scene's depth (scene.depth), for what it lays ov
 LAYER_TAKES_HANDS = "{dst} takes a hands node (hands.1, hands.2 …): the hands it draws"
 # an old file's hands layer, `hands.<n>.layer`: the hands over a picture are
 # a scene of their own, laid over by a composite
+# an older file's hands entry saying how the node is drawn: today the
+# node's param
+DRAW_IS_A_PARAM = ("hands node {n}: draw is the node's param hands.{n}.draw now, not its "
+                   "entry's: run tools/migrate_library.py")
 LAYER_GONE = ("{name} is a hands layer, which this build has no more (the hands over a "
               "picture are a scene of their own): run tools/migrate_library.py")
 BODYMASK_TAKES_CLOUD = ("{dst} takes a point cloud (cloud.1, cloud.2 …): the body fitted "
@@ -2024,7 +2025,7 @@ class GraphSpec:
 
         "graph": {"frame": "wired",
                   "nodes": [{"kind": "hands"},
-                            {"kind": "hands", "instance": 2, "draw": "lines"},
+                            {"kind": "hands", "instance": 2, "device": "leap"},
                             {"kind": "effect", "file": "acid", "instance": 2}],
                   "wires": [{"from": "shape.1", "to": "scene.geometry"},
                             {"from": "scene", "to": "acid.2.image"},
@@ -2179,8 +2180,6 @@ class GraphSpec:
             d: dict[str, Any] = {"kind": "hands"}
             if h.n != 1:
                 d["instance"] = h.n
-            if h.draw != "solid":
-                d["draw"] = h.draw
             if h.device is not None:
                 d["device"] = h.device
             nodes.append(d)
@@ -2666,11 +2665,8 @@ def hands_words(wiring: Wiring, n: int = 1, bus_cuts: BusCuts | None = None,
 
 
 def _node_words(wiring: Wiring, k: int) -> str:
-    """` (2)` when the graph has more than one hands node, ` as lines`."""
-    nodes = {h.n: h for h in wiring.nodes()}
-    h = nodes.get(k, HandsAt(k))
-    return ((f" ({k})" if len(nodes) > 1 else "")
-            + (" as lines" if h.draw == "lines" else ""))
+    """` (2)` when the graph has more than one hands node."""
+    return f" ({k})" if len(wiring.nodes()) > 1 else ""
 
 
 def _effect_words(name: str) -> str:
@@ -2690,19 +2686,17 @@ def _node_said(name: str) -> str:
 
 def graph_words(spec: GraphSpec | None, dormant: dict[str, str] | None = None) -> str:
     """The loaded patch's graph in one line (the OUTPUT page): `graph:
-    empty`, or what it holds — `graph: hands 2 as lines ·
-    acid ×2 · switch · output 2 shows acid 2`: each hands node drawn as
-    lines (and every hands node when there are several), the files with several effects, the other kinds,
+    empty`, or what it holds — `graph: hands 1 · hands 2 ·
+    acid ×2 · switch · output 2 shows acid 2`: every hands node when there
+    are several, the files with several effects, the other kinds,
     then each wire in words or — `dormant`, the built graph's
     `Graph.dormant` — why it builds nothing this frame."""
     if spec is None:
         return "graph: empty"
     w, parts = spec.wiring(), []
     several = len(w.nodes()) > 1
-    for h in w.nodes():
-        if h.draw == "solid" and not several:
-            continue
-        parts.append(f"hands {h.n}" + (" as lines" if h.draw == "lines" else ""))
+    if several:
+        parts += [f"hands {h.n}" for h in w.nodes()]
     parts += [f"{f} ×{n}" for f, n in sorted(spec.effect_counts().items())]
     parts += [kind for kind, _ in spec.others if kind != "composite"]
     dormant = dormant or {}
@@ -3202,13 +3196,6 @@ class Hands(Node):
     SOLID = True
     TIMED = False             # timed under its own name by the scene that draws it
 
-    def __init__(self, name: str, after: tuple[Node, ...] = (), draw: str = "solid",
-                 **inputs: Node | None):
-        if draw not in DRAWS:
-            raise ValueError(f"hands {name!r}: draw {draw!r}, one of {', '.join(DRAWS)}")
-        super().__init__(name, after, **inputs)
-        self.draw_as = draw
-
     def ghost(self, frame: Frame):
         """This node's `Ghost` (`Renderer.ghost_of`), by its id."""
         return ghost_of(frame.r, self.name)
@@ -3248,8 +3235,9 @@ class Hands(Node):
                     and hasattr(now, "through")):
                 # settled once, seen through this scene's camera
                 now = now.through(cam)
-            drew = bool(gh.draw_solid(now, lines=True) if self.draw_as == "lines"
-                        else gh.draw_solid(now))
+            # (solid or lines: the node's own param, read each frame)
+            lines = int(getattr(gh.state, "draw", 0)) == 1
+            drew = bool(gh.draw_solid(now, lines=True) if lines else gh.draw_solid(now))
             frame.stats["hands"] = bool(frame.stats.get("hands")) or drew
         except Exception as e:  # noqa: BLE001 — the hands must not take the scene down
             if not gh.error:
@@ -6983,7 +6971,6 @@ class _Build:
             self.into.setdefault(w.dst, []).append(w)
         self.blends = {c.name: c.blend for c in getattr(wiring, "composites", ())}
         self.slot_names = {x.name for x in getattr(wiring, "slots", ())}
-        self.draws = {h.n: h.draw for h in wiring.nodes()}
         self.made: dict[str, Node | None] = {}       # a wire's name → what it reads as
         self.built: list[Node] = []                  # every node made, in order
         # each point cloud the section declares, by name → the device it names
@@ -7131,7 +7118,7 @@ class _Build:
             return self._keep(Shape(name, faces=self._from(f"{name}.faces")))
         if kind == "hands":
             n = split_instance(name)[1]
-            return self._keep(Hands(wired_hands_name(n), draw=self.draws.get(n, "solid")))
+            return self._keep(Hands(wired_hands_name(n)))
         if kind == "cloud":
             # a declared cloud, the device its entry names ("" none:
             # built, drawing nothing — its node says why)

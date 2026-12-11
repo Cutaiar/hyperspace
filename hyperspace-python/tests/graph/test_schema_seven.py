@@ -229,8 +229,8 @@ def test_every_declared_hands_entry_is_written_and_holds_no_blend():
     got = G.read_graph({"frame": "wired"}).to_json()
     assert got["nodes"] == []
     got = G.read_graph({"frame": "wired", "nodes": [
-        {"kind": "hands", "instance": 2, "draw": "lines"}]}).to_json()
-    assert got["nodes"] == [{"kind": "hands", "instance": 2, "draw": "lines"}]
+        {"kind": "hands", "instance": 2}]}).to_json()
+    assert got["nodes"] == [{"kind": "hands", "instance": 2}]
     with pytest.raises(G.GraphError, match="hands node: no key 'laid'"):
         G.read_graph({"frame": "wired", "nodes": [
-            {"kind": "hands", "instance": 2, "draw": "lines", "laid": "depth"}]})
+            {"kind": "hands", "instance": 2, "laid": "depth"}]})

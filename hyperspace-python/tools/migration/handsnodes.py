@@ -12,7 +12,8 @@ Up to `hyperspace.loadable/27` and `hyperspace.patch/17`:
 - what a guide drew was said on its hands node, `hands.<n>.guide` (off,
   beside, on the hand) and `hands.<n>.tethers`, and a guide drawn alone was
   seen through the camera its hands were settled through: the camera of the
-  first scene, by number, that drew them.
+  first scene, by number, that drew them;
+- whether a hands node was drawn solid or as lines was its entry's `draw`.
 
 Today the hands over a picture are the hands in a scene of their own, with
 no camera (the default camera: the reference eye), laid over by a
@@ -39,6 +40,8 @@ into its `camera` (none: the reference eye). So:
   graph holds no guide of those hands is dropped, said;
 - a guide whose hands a scene draws, with no layer of them, is given that
   scene's camera, so the marks stay on the hands.
+- a hands entry's `draw` becomes the node's param `hands.<n>.draw` (lines
+  1; solid, the default, written as nothing), said.
 
 A document's words (`schema`, `name`, `note`) are left as they are. On a
 document in today's form it changes nothing. It runs last.
@@ -81,6 +84,9 @@ LAYER = ("{layer} is {scene}, a scene of its own with no camera: the hands drawn
 DEPTH = ("{comp} laid {layer} depth-aware against {depth}: it lays {scene} over now, and the "
          "hands sit in front of the shape — to pass behind it, wire hands.{n} into the "
          "scene that draws the shape")
+# a hands entry's `draw` is the node's param `hands.<n>.draw` (0 solid, 1 lines)
+LINES = 1
+DRAW = "hands {n} drawn {how}: hands.{n}.draw, the node's own control, not its entry's"
 ALPHA = "{pid} is {targets}: the opacity of what lays hands {n} over a picture"
 ALPHA_GONE = ("dropped {what}: {pid}, hands {n}'s opacity, is the opacity of a composite "
               "that lays them, and none does")
@@ -266,6 +272,10 @@ def section(graph: Any, said: list[str]) -> tuple[Any, dict[str, str], dict[int,
         out["wires"] = new_wires
         if isinstance(out.get("keys"), list):
             out["keys"] = [renamed.get(x, x) for x in out["keys"]]
+    # an entry's `draw` is the node's param now (`_draws`, `_values`)
+    for e in out.get("nodes", []) if isinstance(out.get("nodes"), list) else ():
+        if isinstance(e, dict) and e.get("kind") == "hands" and "draw" in e:
+            del e["draw"]
     if isinstance(out.get("wires"), list):
         out["wires"] = _guide_cameras(out["wires"], said, set(layers))
     lays: dict[int, list[str]] = {}
@@ -381,8 +391,14 @@ def _fan(e: Any, lays: dict[int, list[str]], said: list[str], what: str) -> list
     return out
 
 
+def _draws(nodes: Any) -> dict[int, str]:
+    """Each hands entry's `draw` ("lines" or "solid"), by instance."""
+    return {int(e.get("instance", 1)): str(e["draw"]) for e in nodes or ()
+            if isinstance(e, dict) and e.get("kind") == "hands" and "draw" in e}
+
+
 def _values(values: Any, guides: set[int] | None, lays: dict[int, list[str]],
-            laid: set[int], said: list[str]) -> Any:
+            laid: set[int], said: list[str], draws: dict[int, str] | None = None) -> Any:
     """`values` in today's form: each guide param renamed (one whose hands
     have no guide in `guides` dropped, said; None: every one renamed — a
     patch that holds no graph lands its values on the graph it is loaded
@@ -426,6 +442,10 @@ def _values(values: Any, guides: set[int] | None, lays: dict[int, list[str]],
         out[new] = v
     for n in sorted(laid - saved):
         alpha(n, SHOW_ALPHA, False)
+    for n, how in sorted((draws or {}).items()):
+        if how == "lines":
+            out[f"hands.{n}.draw"] = LINES
+        said.append(DRAW.format(n=n, how=how))
     return out
 
 
@@ -470,8 +490,10 @@ def loadable(doc: Any, notes: list[str] | None = None) -> Any:
     sec, renamed, lays = section(graph, said)
     laid = set(lays)
     out = {k: (v if k in _SKIP else _walk(v, lays, said, k)) for k, v in doc.items()}
-    if "values" in doc or laid:
-        out["values"] = _values(doc.get("values", {}), _guides(nodes, wires), lays, laid, said)
+    draws = _draws(nodes)
+    if "values" in doc or laid or draws:
+        out["values"] = _values(doc.get("values", {}), _guides(nodes, wires), lays, laid, said,
+                                draws)
     if isinstance(graph, dict):
         out["graph"] = sec
     if renamed:
@@ -496,10 +518,11 @@ def fragment(doc: Any, notes: list[str] | None = None) -> Any:
                                   **({"keys": doc["keys"]} if "keys" in doc else {})}, said)
     laid = set(lays)
     out = {k: (v if k in _SKIP else _walk(v, lays, said, k)) for k, v in doc.items()}
-    if "values" in doc:
-        out["values"] = _values(doc["values"],
+    draws = _draws(doc.get("nodes"))
+    if "values" in doc or draws:
+        out["values"] = _values(doc.get("values", {}),
                                 _guides(doc.get("nodes"), doc.get("wires")) if held else None,
-                                lays, laid, said)
+                                lays, laid, said, draws)
     for k in ("nodes", "wires", "keys"):
         if k in doc:
             out[k] = sec[k]

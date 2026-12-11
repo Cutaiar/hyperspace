@@ -536,8 +536,9 @@ def _every_ghost_line(rig) -> None:
 
 
 def _ghost_rects(rig, monkeypatch, display, panel_w):
-    """Every item the ghost block draws as screen rects, and the page's right edge, after three
-    frames at `display`; with `panel_w`, at a window that makes CONTROLS that wide."""
+    """Every item hands 1's block draws as screen rects, and the room it had's right edge,
+    after three frames of GRAPH with `render:hands.1` selected at `display`; with
+    `panel_w`, at a window that makes CONTROLS that wide."""
     import hyperspace.hands.panel as hp
 
     rects: list[tuple[str, tuple]] = []
@@ -553,33 +554,31 @@ def _ghost_rects(rig, monkeypatch, display, panel_w):
                 rects.append((key, (lo.x, lo.y, hi.x, hi.y)))
             return out
         return rec
-    real_ghost = hp._ghost
+    real_block = hp.ghost_node
 
-    def ghost(panel):
+    def block(panel, node):
+        if node != "hands.1":
+            return real_block(panel, node)
         right.append(imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x)
         live[0] = True
         try:
-            real_ghost(panel)
+            return real_block(panel, node)
         finally:
             live[0] = False
     with monkeypatch.context() as m:
         for fn in ("checkbox", "slider_float", "slider_int", "combo", "button", "dummy",
                    "invisible_button"):
             m.setattr(ui.imgui, fn, item(fn, getattr(imgui, fn)))
-        m.setattr(hp, "_ghost", ghost)
+        m.setattr(hp, "ghost_node", block)
         if panel_w is not None:
             display = (panel_w, display[1])
-            rig.panel.desk = False
+        rig.panel.desk = False
         imgui.get_io().display_size = imgui.ImVec2(*display)
+        rig.panel.select_graph_node("render:hands.1")
         for _ in range(3):
             rects.clear()
-            if panel_w is None:
-                page_frame(rig.panel, "hands")
-                continue
-            imgui.new_frame()
-            rig.panel.reg["ui.page"].set(PAGE_KEYS.index("hands"))
-            rig.panel.draw(1 / 60, 60.0)
-            imgui.end_frame()
+            frame(rig.panel, "graph")
+    assert right, "hands 1's block was not drawn"
     return rects, right[-1]
 
 
@@ -591,7 +590,8 @@ def _ghost_controls(tmp_path, monkeypatch, display, panel_w):
         _every_ghost_line(rig)
         rects, right = _ghost_rects(rig, monkeypatch, display, panel_w)
         names = [k.split("##")[-1] for k, _ in rects]
-        for want in ("hands.1.on", "hands.1.style", "hands.1.material", "hands.1.more"):
+        for want in ("hands.1.on", "hands.1.style", "hands.1.material", "hands.1.draw",
+                     "hands.1.more"):
             assert want in names, (want, names)
         for k, (a, ra) in enumerate(rects):
             assert ra[2] <= right + 0.5, f"{a!r} runs past the page ({ra[2]:.1f} > {right:.1f})"

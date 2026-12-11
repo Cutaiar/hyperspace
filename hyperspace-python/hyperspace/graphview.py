@@ -2076,7 +2076,7 @@ def _sub_group(pid: str, p: Param | None) -> str:
     node = rgraph.effect_owner(pid)
     if node is not None:
         return node
-    if p.group in ("ghost", "guide"):
+    if p.group in ("hands.node", "guide"):
         return node_owner(pid) or p.group
     if p.group in ("fx", "output"):
         seg = pid.split(".")
@@ -4168,7 +4168,7 @@ class Edit:
         return slot_names(_spec(self), effect)[1:]
 
     def set_node(self, node: str, **settings) -> str | None:
-        """A node's setting: a hands node's `draw`, a composite's `blend`."""
+        """A node's setting kept on its entry: a composite's `blend`."""
         return render_set(self, node, **settings)
 
     def set_key(self, node: str, on: bool) -> str | None:
@@ -6176,14 +6176,13 @@ def render_add(edit: Edit, kind: str, file: str | None = None, **settings) -> st
         doc["nodes"].append({"kind": kind, **({"instance": n} if n != 1 else {})})
         return _land(edit, doc, f"add {name}", f"{label_of(name)} added: {ADDED[kind]}")
     if kind == "hands":
-        draw = ({"draw": settings["draw"]} if settings.get("draw", "solid") != "solid" else {})
         held = {h.n for h in (spec.hands if spec is not None else ())}
         held |= {e.get("instance", 1) for e in doc.get("nodes", []) if e.get("kind") == "hands"}
         if not held:
             # the first hands node: drawn in the scene where there is one,
             # else drawn nowhere until a wire puts it into a scene
             first = edit.added = rgraph.wired_hands_name(1)
-            doc["nodes"].insert(0, {"kind": "hands", **draw})
+            doc["nodes"].insert(0, {"kind": "hands"})
             if "scene" in named:
                 doc["wires"] = [*doc.get("wires", []), {"from": first, "to": "scene.geometry"}]
                 said = "Hands added, drawn in the scene"
@@ -6191,10 +6190,10 @@ def render_add(edit: Edit, kind: str, file: str | None = None, **settings) -> st
                 said = "Hands added: wire them into a scene's geometry"
             return _land(edit, doc, f"add {first}", said)
         n = max(held) + 1
-        doc["nodes"].append({"kind": "hands", "instance": n, **draw})
+        doc["nodes"].append({"kind": "hands", "instance": n})
         name = edit.added = rgraph.wired_hands_name(n)
         return _land(edit, doc, f"add {name}", f"{label_of(name)} added: wire it into "
-                                               "scene.geometry, or add its layer")
+                                               "a scene's geometry")
     if kind == "slot":
         return add_slot(edit, file or "")
     if kind in ("effect", "switch", "composite", "delay", "resize", "scene",
@@ -7385,6 +7384,7 @@ def render_drop(edit: Edit, node: str) -> str | None:
 # where the hands are drawn is a wire, never a setting of the hands node
 HANDS_INTO_IS_A_WIRE = ("{hands} into: the hands go into the scene by a wire — "
                         "wire {hands} into scene.geometry")
+HANDS_DRAW_IS_A_PARAM = "{hands}: solid or lines is its own control, {hands}.draw"
 
 
 def render_set(edit: Edit, node: str, **settings) -> str | None:
@@ -7395,18 +7395,10 @@ def render_set(edit: Edit, node: str, **settings) -> str | None:
     doc = _doc(edit)
     if kind in ("hands", "guide"):
         hands = name if kind == "hands" else rgraph.hands_of(name)
-        _, n = rgraph.split_instance(hands)
         if "into" in settings:
             return HANDS_INTO_IS_A_WIRE.format(hands=hands)
-        e = _hands_entry(doc, n)
-        if e is None:
-            return f"no {hands} hands node in this graph"
-        how = settings.get("draw", "solid")
-        if how == "solid":
-            e.pop("draw", None)
-        else:
-            e["draw"] = how
-        return _land(edit, doc, f"{hands} {how}", f"{label_of(hands)} drawn {how}")
+        # (solid or lines is the node's param, `hands.<n>.draw`)
+        return HANDS_DRAW_IS_A_PARAM.format(hands=hands)
     if kind == "composite":
         _, n = rgraph.split_instance(name)
         blend = settings.get("blend", "over")

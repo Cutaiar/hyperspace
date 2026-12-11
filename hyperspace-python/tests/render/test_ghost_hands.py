@@ -61,7 +61,7 @@ from render._17 import (
 def test_the_params_are_the_looks_but_the_mirror_off_by_default_and_learnable(tmp_path):
     reg = make(tmp_path)[0]
     # a hands node's look is the loadable patch's; the mirror the tracker's, the room's
-    assert "ghost" not in SHARED_META_GROUPS
+    assert "hands.node" not in SHARED_META_GROUPS
     declare_nodes(reg, "hands", ["hands.1"])
     declare_nodes(reg, "guide", ["hands.1.guide"])
     reg.node_state["hands.1"].__dict__.update(vars(GhostState()))   # (the neutral draw)
@@ -106,13 +106,14 @@ def test_the_show_look_is_bones_in_plain_on_at_50_and_the_bare_state_stays_neutr
     while `GhostState()` stays the neutral draw."""
     st = G.show_look()
     assert st.on and framewords.HANDS_ALPHA == 0.5
-    assert set(vars(st)) == {"on", "mirror", "style", "material"}
+    assert set(vars(st)) == {"on", "mirror", "style", "material", "draw"}
+    assert st.draw == 0                                  # solid
     assert G.STYLES[st.style] == "BONES" and G.MATERIALS[st.material] == "PLAIN"
     held = G.GhostState(mirror=True, style=2)
     assert G.show_look(held) is held and held.mirror and held.on
     assert G.STYLES[held.style] == "BONES"
     bare = G.GhostState()
-    assert not bare.on and bare.style == 0 and bare.material == 0
+    assert not bare.on and bare.style == 0 and bare.material == 0 and bare.draw == 0
 
 
 def test_the_box_is_the_calibrated_ranges_else_the_defaults():

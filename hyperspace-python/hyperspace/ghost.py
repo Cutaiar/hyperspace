@@ -58,10 +58,10 @@ from .geometry import EYE_DISTANCE, EYE_FOV, eye_matrix
 from .world import Pose, quat_of
 
 # the hands nodes' params' group (`hands.<n>.*`, their drawn look: a
-# patch group)
-GROUP = "ghost"
+# patch group; the tracker's own settings are `hands`)
+GROUP = "hands.node"
 # a hands node's params' keys, `<node id>.<key>`, in order
-KEYS = ("on", "style", "material")
+KEYS = ("on", "style", "material", "draw")
 # a hands guide node's (`hands.<n>.guide`) params' group and keys, in order
 GUIDE_GROUP = "guide"
 GUIDE_KEYS = ("show", "tethers")
@@ -94,6 +94,9 @@ STYLES = ["HANDS", "JOINTS", "PALMS", "CAGE", "MARIONETTE", "MESH",
 # (`SHADE_FS`, `u_mat`), so a material costs nothing a frame. PLAIN is the
 # look the ghost always had, and stays the default.
 MATERIALS = ["PLAIN", "BONE", "GLASS", "EMBER"]
+# How a hands node's parts are drawn: solid, or their edges alone — the
+# same meshes as lines (`Ghost.draw_solid(…, lines)`)
+DRAWS = ["SOLID", "LINES"]
 
 @dataclass
 class GhostState(writes.Observed):
@@ -105,6 +108,7 @@ class GhostState(writes.Observed):
     mirror: bool = False
     style: int = 0          # STYLES: what is drawn from the poses (HANDS, the capsules)
     material: int = 0       # MATERIALS: what it is made of (PLAIN, the look it had)
+    draw: int = 0           # DRAWS: solid, or as lines
 
 
 @dataclass
@@ -150,10 +154,10 @@ def register(reg, name: str, state: GhostState) -> None:
     carries how the hands are drawn and a load lands it, as it lands the eye.
     The state follows the room's mirror (`hands.mirror`, the tracker's,
     `hands.room.declare_mirror`), so a hands node adds nothing to what's shared and none
-    is left behind when a deck drops it. They show on the HANDS page and the
-    node's side panel and can be learned onto a desk button or knob. Only
-    `on` is modulatable (a hand or an LFO may drive it); `style` and
-    `material` are settings — a style stepping under an LFO would swap the
+    is left behind when a deck drops it. They show on the node's own block (its
+    selection, a folded group's pane) and can be learned onto a desk button or knob. Only
+    `on` is modulatable (a hand or an LFO may drive it); `style`,
+    `material` and `draw` (solid or lines) are settings — a style stepping under an LFO would swap the
     drawn object mid-gesture. How opaque the hands are laid over a picture
     is the composite's that lays them (`composite.<n>.over_alpha`)."""
     from .hands.room import declare_mirror  # (the tracker's; see `basis`)
@@ -190,6 +194,11 @@ def register(reg, name: str, state: GhostState) -> None:
                  "shows as its own silhouette), EMBER (lit from within, cool at the "
                  "middle and hot at the rim). The guide and the tethers are PLAIN "
                  "whatever this says.")
+    reg.enum(f"{pre}.draw", f"{lb} draw", lambda: getattr(state, "draw", 0),
+             lambda i: setattr(state, "draw", int(i)), DRAWS, group=GROUP,
+             modulatable=False,
+             tip="SOLID draws the style's parts as surfaces; LINES draws only their "
+                 "edges, the same meshes as wire, in every scene that draws this node.")
 
 
 def register_guide(reg, name: str, state: GuideState) -> None:

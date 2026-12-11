@@ -105,7 +105,12 @@ def test_a_hands_entry_is_written_as_read_and_takes_no_blend():
     # the blend is the composite's that lays the hands' scene, never the hands entry's
     with pytest.raises(G.GraphError) as err:
         G.read_graph({"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}]})
-    assert str(err.value) == "hands node: no key 'laid' (it takes instance, draw, device)"
+    assert str(err.value) == "hands node: no key 'laid' (it takes instance, device)"
+    # solid or lines is the node's param: an entry's `draw` is refused, naming the param
+    with pytest.raises(G.GraphError) as err:
+        G.read_graph({"frame": "wired", "nodes": [{"kind": "hands", "instance": 2,
+                                                  "draw": "lines"}]})
+    assert str(err.value) == G.DRAW_IS_A_PARAM.format(n=2)
     with pytest.raises(G.GraphError, match="wired frame"):
         G.read_graph({})
     with pytest.raises(G.GraphError) as err:
