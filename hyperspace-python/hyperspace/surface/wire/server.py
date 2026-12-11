@@ -33,8 +33,11 @@ protocol's name and version as this engine speaks it, that token, and a
 role from `roles`; the panel's role is not admitted over the wire unless the
 entry lists it. A session is keyed by its ROUTER identity: the engine hands
 `Surface.land` the session its connection said hello as, never one the
-message names. A session ends on `bye`, when its peer is gone, or after
-`SILENT_S` with nothing heard (the client pings).
+message names. A session ends on `bye`, or when its peer has gone: every
+`PROBE_S` each session is sent a ``here``, which ROUTER_MANDATORY refuses at
+once for a peer no longer connected (libzmq's heartbeats find a TCP peer
+that went silently). A client that is idle but connected keeps its session
+however long it says nothing.
 
 **The frame.** `ControlDevice.poll` runs at its place in the scene-setter
 slot, before the registry's `ClientsDevice`: it publishes the events and
@@ -52,6 +55,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import math
 import os
 import secrets
 import stat
@@ -65,7 +69,7 @@ from ... import __version__
 from ...devices import Base
 from ..clients import PERFORMER, PLUGIN, ROLES
 from ..commands import PROTOCOL, Batch, Reply
-from ..refusal import BAD_COMMAND, BAD_TOKEN, FAILED, NO_CLIENT, ROLE, WRONG_PROTOCOL, Refusal
+from ..refusal import BAD_COMMAND, BAD_TOKEN, NO_CLIENT, ROLE, WRONG_PROTOCOL, Refusal
 
 DIR = "~/.hyperspace/control"
 DISCOVERY = "control.json"
@@ -76,8 +80,8 @@ MAX_BYTES = 1 << 20        # a request's largest; a peer that sends more is drop
 EVENT_HWM = 10_000         # events queued a subscriber before it loses the oldest
 FEED_HWM = 4
 EVENT_TOPIC = b"E"
-SILENT_S = 60.0            # a session with nothing heard this long ends
-SWEEP_S = 1.0              # how often the silent sessions are looked for
+PROBE_S = 1.0              # how often each session's peer is asked whether it is still there
+HEARTBEAT_MS = (1000, 5000)   # libzmq's heartbeat on the ROUTER: its interval, and silence that drops a peer
 IPC_MAX = 100              # an ipc:// path's longest, in bytes (macOS's sun_path is 104)
 OPS = ("hello", "snapshot", "describe", "subscribe", "batch", "ping", "bye")
 
@@ -90,13 +94,12 @@ HELLO_FIRST = "say hello first"
 @dataclass
 class Session:
     """One connection that said hello: its ROUTER identity, its surface
-    `client`, its feed topic, when it was last heard, and its feed's ids as
-    last read (`feed`), sent whole."""
+    `client`, its feed topic, and its feed's ids as last read (`feed`),
+    sent whole."""
 
     ident: bytes
     client: Any
     topic: bytes
-    heard: float
     feed: dict[str, Any] = field(default_factory=dict)
 
 
@@ -121,7 +124,7 @@ def _private(folder: Path) -> None:
 
 
 def _alive(pid: Any) -> bool:
-    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0 or pid == os.getpid():
+    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
         return False
     try:
         os.kill(pid, 0)
@@ -143,8 +146,26 @@ def _write_private(path: Path, text: str) -> None:
     os.replace(tmp, path)
 
 
+def _finite(x: Any) -> Any:
+    """`x` with every float JSON cannot hold (NaN, ±inf) as None, and
+    anything else it cannot hold as its words."""
+    if isinstance(x, float):
+        return x if math.isfinite(x) else None
+    if isinstance(x, dict):
+        return {str(k): _finite(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_finite(v) for v in x]
+    if x is None or isinstance(x, (str, int)):
+        return x
+    return str(x)
+
+
 def _encode(doc: dict[str, Any]) -> bytes:
-    return json.dumps(doc, separators=(",", ":"), allow_nan=False).encode()
+    """`doc` as strict JSON; never raises: what JSON cannot hold is made so (`_finite`)."""
+    try:
+        return json.dumps(doc, separators=(",", ":"), allow_nan=False).encode()
+    except (ValueError, TypeError):
+        return json.dumps(_finite(doc), separators=(",", ":"), allow_nan=False).encode()
 
 
 class Server:
@@ -162,10 +183,14 @@ class Server:
             other = json.loads(self.path.read_text()).get("pid")
         except (OSError, ValueError, AttributeError):
             other = None
+        if other == os.getpid():
+            raise ValueError(f"this engine already serves control from {folder}")
         if _alive(other):
-            raise ValueError(f"another engine (pid {other}) serves control from {folder}")
+            raise ValueError(f"another engine (pid {other}) serves control from {folder}; if none "
+                             f"runs, remove {self.path}")
         self.ctx = zmq.Context(io_threads=1)
-        self.router = self._socket(zmq.ROUTER, ROUTER_MANDATORY=1, MAXMSGSIZE=MAX_BYTES)
+        self.router = self._socket(zmq.ROUTER, ROUTER_MANDATORY=1, MAXMSGSIZE=MAX_BYTES,
+                                   HEARTBEAT_IVL=HEARTBEAT_MS[0], HEARTBEAT_TIMEOUT=HEARTBEAT_MS[1])
         self.events = self._socket(zmq.PUB, SNDHWM=EVENT_HWM)
         self.feeds = self._socket(zmq.PUB, SNDHWM=FEED_HWM)
         self.addr: dict[str, str] = {}
@@ -189,7 +214,7 @@ class Server:
             raise
         self.sessions: dict[bytes, Session] = {}
         self.sent: int | None = None        # the last event seq published
-        self.swept = 0.0
+        self.probed = 0.0
         self.drops = 0                      # answers a full or gone peer could not take
         self.gone: list[str] = []           # clients whose peer went while answered, ended next frame
         self.cost = 0.0                     # the last frame's serve, in ms
@@ -224,11 +249,12 @@ class Server:
             if len(frames) != 2:
                 continue                     # not a DEALER's one-part message
             ident, data = frames
-            self._handle(ident, data, clients, surface, now)
-        if now - self.swept >= SWEEP_S or now < self.swept:
-            self.swept = now
-            for s in [s for s in self.sessions.values() if now - s.heard > SILENT_S]:
-                self._end(s, surface)
+            self._handle(ident, data, clients, surface)
+        if now - self.probed >= PROBE_S or now < self.probed:
+            self.probed = now
+            for s in list(self.sessions.values()):
+                self.send(s.ident, {"op": "here"})
+            self.settle(surface)
         self.cost = (time.perf_counter() - t0) * 1000.0
 
     def _publish(self, surface: Any) -> None:
@@ -261,7 +287,7 @@ class Server:
 
     # ---- one request ----
 
-    def _handle(self, ident: bytes, data: bytes, clients: Any, surface: Any, now: float) -> None:
+    def _handle(self, ident: bytes, data: bytes, clients: Any, surface: Any) -> None:
         try:
             msg = json.loads(data)
         except ValueError as e:
@@ -272,13 +298,12 @@ class Server:
             return
         op, ask = msg.get("op"), msg.get("ask")
         if op == "hello":
-            self._hello(ident, ask, msg, surface, now)
+            self._hello(ident, ask, msg, surface)
             return
         s = self.sessions.get(ident)
         if s is None:
             self._refuse(ident, ask, Refusal(NO_CLIENT, HELLO_FIRST))
             return
-        s.heard = now
         c = s.client
         if op == "snapshot":
             self._answer(ident, ask, "snapshot", surface.snapshot(c))
@@ -286,7 +311,8 @@ class Server:
             self._answer(ident, ask, "describe", surface.describe(c))
         elif op == "subscribe":
             got = surface.subscribe(c, msg.get("ids"))
-            s.feed = {}
+            if not isinstance(got, Refusal):
+                s.feed = {}
             self._answer(ident, ask, "subscribed", got)
         elif op == "batch":
             self._batch(s, ask, msg.get("batch"), clients)
@@ -298,7 +324,7 @@ class Server:
         else:
             self._refuse(ident, ask, Refusal(BAD_COMMAND, f"no op {op!r}: the ops are {', '.join(OPS)}"))
 
-    def _hello(self, ident: bytes, ask: Any, msg: dict[str, Any], surface: Any, now: float) -> None:
+    def _hello(self, ident: bytes, ask: Any, msg: dict[str, Any], surface: Any) -> None:
         # DEBT: control-token-names-no-role
         proto = msg.get("proto")
         if proto != PROTOCOL:
@@ -321,7 +347,7 @@ class Server:
             self._refuse(ident, ask, got)
             return
         topic = secrets.token_hex(6).encode()
-        self.sessions[ident] = Session(ident, got, topic, now)
+        self.sessions[ident] = Session(ident, got, topic)
         self.send(ident, {"op": "welcome", "ask": ask, "proto": PROTOCOL, "build": __version__,
                           "client": got.id, "role": got.role, "topic": topic.decode(),
                           "events": self.addr["events"], "feed": self.addr["feed"]})
@@ -350,11 +376,7 @@ class Server:
     def send(self, ident: bytes, doc: dict[str, Any]) -> None:
         """`doc` to the peer `ident`, now or never: a full peer's answer is
         counted, a gone peer's session ended."""
-        try:
-            data = _encode(doc)
-        except ValueError as e:
-            data = _encode({"op": "refusal", "ask": doc.get("ask"),
-                            "refusal": Refusal(FAILED, f"the answer could not be sent as JSON: {e}").to_json()})
+        data = _encode(doc)
         zmq = self.zmq
         try:
             self.router.send_multipart([ident, data], zmq.NOBLOCK)
@@ -392,7 +414,7 @@ class Server:
         if mine:
             with contextlib.suppress(OSError):
                 self.path.unlink()
-        if self.transport == "ipc":
+        if mine and self.transport == "ipc":
             for addr in self.addr.values():
                 with contextlib.suppress(OSError):
                     Path(addr.removeprefix("ipc://")).unlink()

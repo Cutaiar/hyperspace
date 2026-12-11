@@ -341,13 +341,11 @@ def test_a_flood_is_read_at_most_max_messages_a_frame_and_refused_busy(rig, eng)
 
 
 def test_a_client_that_goes_without_bye_ends_its_session(rig):
+    """Its peer gone, the next probe cannot reach it, and the session ends."""
     e = Engine.connect(rig.dir, name="gone")
-    e.ctx.destroy(linger=0)                         # no bye: the peer is simply gone
     with rig.held():
-        server = rig.control.io
         assert "gone" in rig.api.clients
-        s = next(iter(server.sessions.values()))
-        server.send(s.ident, {"op": "pong", "ask": 0})    # an answer to a peer no longer there
+    e.ctx.destroy(linger=0)                         # no bye: the peer is simply gone
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
         with rig.held():
@@ -358,12 +356,33 @@ def test_a_client_that_goes_without_bye_ends_its_session(rig):
         assert "gone" not in rig.api.clients and not rig.control.io.sessions
 
 
-def test_a_silent_session_ends(rig, eng):
+def test_an_idle_client_keeps_its_session_however_long_it_says_nothing(rig, eng):
     with rig.held() as h:
-        h.t += wire_server.SILENT_S + 1             # a minute of frame time with nothing heard
-    rig.frames(3)
+        h.t += 600.0                                # ten minutes of frame time, nothing said
+    rig.frames(5)
     with rig.held():
-        assert rig.api.clients == {} and rig.control.io.sessions == {}
+        assert list(rig.api.clients) == ["telephone"]
+    assert eng.set("shape.1.bright", value=2.0).ok
+
+
+def test_a_feed_that_cannot_be_json_never_stops_the_server_reading(rig, eng):
+    assert eng.subscribe(["shape.1.bright"])["ids"] == ["shape.1.bright"]
+    with rig.held():
+        s = next(iter(rig.control.io.sessions.values()))
+        s.feed["shape.1.bright"] = {"norm": float("nan"), "eff": float("inf")}
+        rig.control.io.send(s.ident, {"op": "here", "nan": float("nan")})
+    assert eng.set("shape.1.bright", value=2.0).ok
+    assert not rig.errors
+
+
+def test_a_refused_subscription_keeps_the_feed_it_had(rig, eng):
+    eng.subscribe(["shape.1.bright", "shape.1.speed"])
+    with pytest.raises(EngineError) as e:
+        eng.ask({"op": "subscribe", "ids": "shape.1.bright"})     # a string, not a list of ids
+    assert e.value.code == "bad-command"
+    with rig.held():
+        s = next(iter(rig.control.io.sessions.values()))
+        assert s.client.feed is not None and set(s.client.feed.ids) == {"shape.1.bright", "shape.1.speed"}
 
 
 def test_closing_the_device_ends_every_session_and_removes_its_files(tmp_path):
@@ -385,8 +404,15 @@ def test_a_folder_another_engine_serves_from_is_refused(tmp_path):
     other = wire_server.ControlDevice("control", {"dir": str(folder)})
     with pytest.raises(ValueError) as e:
         other.open()
-    assert str(e.value) == f"another engine (pid {os.getppid()}) serves control from {folder}"
+    assert str(e.value).startswith(f"another engine (pid {os.getppid()}) serves control from {folder}")
     assert other.io is None
+
+
+def test_a_folder_this_engine_serves_from_is_refused_and_left_as_it_is(rig, eng):
+    other = wire_server.ControlDevice("control", {"dir": str(rig.dir), "transport": "tcp"})
+    with pytest.raises(ValueError, match="this engine already serves control from"):
+        other.open()
+    assert (rig.dir / "cmd.sock").exists() and eng.set("shape.1.bright", value=2.0).ok
 
 
 def test_a_folder_others_can_read_is_refused(tmp_path):

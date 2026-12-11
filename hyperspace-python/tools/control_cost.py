@@ -25,6 +25,7 @@ import argparse
 import json
 import multiprocessing as mp
 import random
+import shutil
 import sys
 import tempfile
 import time
@@ -85,7 +86,7 @@ def run(n: int, seconds: float) -> dict:
         time.sleep(1.0)                  # the clients connect and read their snapshots
         with rig.lock:
             k = len(rig.costs)
-        time.sleep(seconds - 1.5 if n else seconds)
+        time.sleep(max(seconds - 1.5, 0.5) if n else seconds)
         with rig.lock:
             serve, slot = rig.costs[k:], rig.landing[k:]
         got = [out.get(timeout=seconds + 30) for _ in procs]
@@ -93,6 +94,9 @@ def run(n: int, seconds: float) -> dict:
             p.join()
     finally:
         rig.close()
+        shutil.rmtree(home.parent, ignore_errors=True)
+    if not serve:
+        raise SystemExit("no frames measured: run for longer (--seconds)")
     rtt = [x for g in got for x in g["rtt"]]
     return {"clients": n, "frames": len(serve),
             "serve_ms": [round(_pct(serve, q), 3) for q in (0.5, 0.99)] + [round(max(serve), 3)],

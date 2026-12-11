@@ -61,7 +61,6 @@ DISCOVERY = "control.json"
 EVENT_TOPIC = b"E"
 EVENT_HWM = 10_000
 TIMEOUT_S = 5.0
-PING_S = 10.0          # a quiet client pings this often from `poll`, so its session stays
 RETRY_S = 0.3          # a refused snapshot is asked for again after this long
 
 
@@ -141,7 +140,7 @@ class Engine:
         self.run: str | None = None
         self.stale = False
         self.retry_at = 0.0
-        self.said_at = time.monotonic()
+        self.pending: set[int] = set()                   # asks waited on now
         try:
             hello = self.ask({"op": "hello", "proto": PROTOCOL, "name": name, "role": role,
                               "token": found.get("token", "") if token is None else token,
@@ -185,21 +184,30 @@ class Engine:
         """`msg` sent and its answer returned; a refusal raises `EngineError`."""
         self.asked += 1
         ask = self.asked
-        self.dealer.send(json.dumps({**msg, "ask": ask}).encode())
-        self.said_at = time.monotonic()
-        end = time.monotonic() + (self.timeout if timeout is None else timeout)
-        while True:
-            got = self.early.pop(ask, None)
-            if got is None:
-                left = end - time.monotonic()
-                if left <= 0:
-                    raise EngineError("timeout", f"the engine did not answer {msg.get('op')} in time")
-                self._read(left)
-                continue
-            if got.get("op") == "refusal":
-                r = got.get("refusal", {})
-                raise EngineError(r.get("code", ""), r.get("words", ""))
-            return got
+        self.pending.add(ask)
+        try:
+            self.dealer.send(json.dumps({**msg, "ask": ask}).encode())
+            end = time.monotonic() + (self.timeout if timeout is None else timeout)
+            while True:
+                got = self.early.pop(ask, None)
+                if got is None:
+                    left = end - time.monotonic()
+                    if left <= 0:
+                        raise EngineError("timeout", f"the engine did not answer {msg.get('op')} in time")
+                    self._read(left)
+                    continue
+                if got.get("op") == "refusal":
+                    r = got.get("refusal", {})
+                    raise EngineError(r.get("code", ""), r.get("words", ""))
+                return got
+        finally:
+            self.pending.discard(ask)
+
+    def _wait(self, seconds: float) -> None:
+        """`seconds` pass, reading whatever arrives meanwhile."""
+        end = time.monotonic() + seconds
+        while (left := end - time.monotonic()) > 0:
+            self._read(left)
 
     def _read(self, wait: float) -> None:
         """Whatever has arrived on the three sockets, waiting up to `wait` s for any."""
@@ -214,7 +222,8 @@ class Engine:
                     got = json.loads(self.dealer.recv(zmq.NOBLOCK))
                 except zmq.Again:
                     break
-                self.early[got.get("ask")] = got
+                if got.get("ask") in self.pending:      # an answer no one waits for is dropped
+                    self.early[got.get("ask")] = got
         if self.events_sock is not None and self.events_sock in ready:
             while True:
                 try:
@@ -258,7 +267,7 @@ class Engine:
             except EngineError as e:
                 if e.code != "busy" or time.monotonic() >= end:
                     raise
-                self._read(RETRY_S / 3)
+                self._wait(min(RETRY_S, max(end - time.monotonic(), 0.0)))
         self.state, self.seq, self.run = got, got["seq"], got["run"]
         self.stale = False
         held, self.held = list(self.held), deque(maxlen=EVENT_HWM)
@@ -272,8 +281,9 @@ class Engine:
 
     def subscribe(self, ids: list[str]) -> dict[str, Any]:
         """The fast feed watches `ids` (none: nothing); `feed` holds their newest values."""
+        got = self.ask({"op": "subscribe", "ids": list(ids)})["subscribed"]
         self.feed = {}
-        return self.ask({"op": "subscribe", "ids": list(ids)})["subscribed"]
+        return got
 
     @property
     def epoch(self) -> int | None:
@@ -319,16 +329,17 @@ class Engine:
             r = self.batch([command(verb, stack=stack)], epoch=None)
             if r.ok or r.refusal is None or r.refusal.code != "busy" or time.monotonic() >= end:
                 return r
-            self._read(0.05)
+            self._wait(0.05)
 
     # ---- the stream ----
 
     def poll(self, wait: float = 0.0) -> list[dict[str, Any]]:
         """The events that arrived, waiting up to `wait` s for the first;
         a gap reads the snapshot again (a ``gap`` event first)."""
-        if not self.kept:
-            self._read(wait)
+        end = time.monotonic() + wait
         self._read(0.0)
+        while not self.kept and (left := end - time.monotonic()) > 0:
+            self._read(left)
         now = time.monotonic()
         if self.stale and now >= self.retry_at:
             try:
@@ -337,8 +348,6 @@ class Engine:
                 if e.code != "busy":
                     raise
                 self.retry_at = now + RETRY_S
-        elif now - self.said_at >= PING_S:
-            self.ask({"op": "ping"})
         out = list(self.kept)
         self.kept.clear()
         return out
