@@ -3,6 +3,8 @@ the engine reaches back into the panel, as one JSON document and a TSV of the
 writes.
 
     .venv/bin/python tools/panel_reach.py OUT_DIR
+    .venv/bin/python tools/panel_reach.py check       # the ratchet: no module's count rises
+    .venv/bin/python tools/panel_reach.py baseline    # rewrite the baseline (only ever lower it)
 
 The panel is `PANEL`: the `ui*.py` modules and `hands/panel.py`.
 `graphview.py` is the engine's edit layer, so a call into it is an engine
@@ -34,6 +36,16 @@ modal, a sheet, a question or a selection (`FLOW`), and every engine module
 that imports the panel or reads a panel attribute (`back`).
 
 The output is deterministic for a given tree.
+
+**The ratchet** (`check`, `baseline`). The panel moves behind the control
+API by a count that may only fall (DECISIONS, "The control API"). For each
+panel module `ratchet_counts` takes two numbers: its **reaches**, every site
+whose class is not ``static`` (a constant, a type or a pure word function
+needs no API), and its **undo** writes, the `undo.push` calls a command
+should carry. `BASELINE` holds them per module. `check` fails when any
+module's count is above it, or a new module reaches the engine at all;
+`baseline` writes the counts as they are and refuses to raise one. When
+every count is zero the ratchet becomes an import wall.
 """
 
 from __future__ import annotations
@@ -50,6 +62,8 @@ PKG = ROOT / "hyperspace"
 SCHEMA = "hyperspace.panel-reach/2"
 
 LIBS = ("dkit", "imgui_gl", "fonts")
+BASELINE = Path(__file__).resolve().parent / "panel_reach_baseline.json"
+RATCHET = ("reaches", "undo")
 
 
 def panel_files(pkg: Path = PKG) -> list[Path]:
@@ -712,9 +726,70 @@ def summarise(res: dict) -> dict:
     }
 
 
+def ratchet_counts(res: dict) -> dict[str, dict[str, int]]:
+    """Per panel module: its reaches into the engine (every site whose class
+    is not ``static``) and its undo writes. A module with neither is left out."""
+    out: dict[str, Counter] = defaultdict(Counter)
+    for s in res["sites"]:
+        if s["class"] != "static":
+            out[s["module"]]["reaches"] += 1
+        if s["class"] == "undo" and s["kind"] == "write":
+            out[s["module"]]["undo"] += 1
+    return {m: {k: c[k] for k in RATCHET} for m, c in sorted(out.items())}
+
+
+def risen(base: dict[str, dict[str, int]], now: dict[str, dict[str, int]]) -> list[str]:
+    """Each count in `now` above `base`, in words: a module the baseline
+    lacks counts from zero."""
+    out = []
+    for m, counts in now.items():
+        for k in RATCHET:
+            was = base.get(m, {}).get(k, 0)
+            if counts[k] > was:
+                out.append(f"{m}: {k} {was} → {counts[k]}")
+    return out
+
+
+def check(base_path: Path = BASELINE) -> int:
+    base = json.loads(base_path.read_text())["modules"]
+    now = ratchet_counts(scan())
+    up = risen(base, now)
+    if up:
+        print("panel reach: these panel modules reach further into the engine than the baseline:\n  "
+              + "\n  ".join(up)
+              + "\nreach the engine through the control API (`surface`) instead; never raise the baseline")
+        return 1
+    down = [m for m in base if any(now.get(m, {}).get(k, 0) < base[m][k] for k in RATCHET)]
+    total = {k: sum(c[k] for c in now.values()) for k in RATCHET}
+    print(f"panel reach: ok ({total['reaches']} reaches, {total['undo']} undo writes"
+          + (f"; {len(down)} modules lower than the baseline, run `baseline` to lock in" if down else "")
+          + ")")
+    return 0
+
+
+def baseline(base_path: Path = BASELINE) -> int:
+    now = ratchet_counts(scan())
+    if base_path.exists():
+        up = risen(json.loads(base_path.read_text())["modules"], now)
+        if up:
+            print("refusing to raise the baseline for:\n  " + "\n  ".join(up), file=sys.stderr)
+            return 1
+    # one module a line, so two page migrations that lower two modules merge cleanly
+    lines = [f' {json.dumps(m)}: {json.dumps(c)}' for m, c in now.items()]
+    base_path.write_text('{"schema": ' + json.dumps(SCHEMA) + ', "modules": {\n'
+                         + ",\n".join(lines) + "\n}}\n")
+    total = {k: sum(c[k] for c in now.values()) for k in RATCHET}
+    print(f"baseline: {total['reaches']} reaches and {total['undo']} undo writes in {len(now)} modules")
+    return 0
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) == 2 and argv[1] == "check":
+        return check()
+    if len(argv) == 2 and argv[1] == "baseline":
+        return baseline()
     if len(argv) != 2:
-        print("usage: panel_reach.py OUT_DIR", file=sys.stderr)
+        print("usage: panel_reach.py OUT_DIR | check | baseline", file=sys.stderr)
         return 2
     out = Path(argv[1])
     out.mkdir(parents=True, exist_ok=True)
