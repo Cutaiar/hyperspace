@@ -166,14 +166,16 @@ def described(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, 
     target as it stands (``target``).
     An id the deck lacks is left out."""
     deck = surface.deck_of(by)
-    names = named_tapers()
+    names: dict[int, str] | None = None      # built once, and only for a taper's name
     files = getattr(getattr(deck.reg, "fx_state", None), "files", None)
     out = {}
     for pid in ids:
         p = deck.reg.get(pid)
         if p is None:
             continue
-        rec = param_record(p, names)
+        if p.taper is not None and names is None:
+            names = named_tapers()
+        rec = param_record(p, names or {})
         for k in ("default", "default_norm", "default_text", "default_error"):
             rec.pop(k, None)
         rec["writable"] = by.can_write(p)
@@ -229,13 +231,14 @@ class Watch:
         self.serial = s
         for deck in decks_of(surface):
             landing = landing_of(deck)
+            files = getattr(getattr(deck.reg, "fx_state", None), "files", None)
             now = (surface.epoch_of(deck), table_mark(deck.table), id(landing),
-                   getattr(deck.reg, "serial", 0))
+                   (getattr(deck.reg, "serial", 0), id(files)))
             was = self.marks.get(id(deck))
             self.marks[id(deck)] = now
             # the objects whose ids are marked, kept alive so no other takes their id
             self.__dict__.setdefault("held", {})[id(deck)] = (
-                getattr(deck.table, "bindings", None), landing)
+                getattr(deck.table, "bindings", None), landing, files)
             if was is None:
                 continue
             words = surface.words(deck)
@@ -261,11 +264,11 @@ def entry(p: Any, owned: bool, learning: bool) -> tuple[tuple, dict[str, Any]]:
     said = {"norm": norm, "value": _base(p), "eff": eff, "modulated": ridden,
             "owned": owned, "learning": learning, "text": p.text()}
     if ridden:
-        said["eff_text"] = eff_text(p)
+        said["eff_text"] = _eff_text(p)
     return key, said
 
 
-def eff_text(p: Any) -> str:
+def _eff_text(p: Any) -> str:
     """The effective value's readout, in the param's own format."""
     v = p.value
     if p.kind is Kind.CONTINUOUS:
@@ -287,16 +290,13 @@ def real(reg: Any, p: Any) -> Any:
     return p if got is None else got(p)
 
 
-def owner_words(deck: Any) -> dict[str, str]:
-    """Each performed param's performer, in `Router.describe`'s words."""
+def _performer(deck: Any, b: Any) -> str:
+    """Performer row `b`, in `Router.describe`'s words."""
     router = getattr(deck, "router", None)
-    out = {}
-    for pid, b in owners(getattr(deck, "table", None)).items():
-        try:
-            out[pid] = router.describe(b) if router is not None else str(b.source)
-        except Exception:  # noqa: BLE001 — a row its router cannot name is named by its source
-            out[pid] = str(getattr(b, "source", "a performer"))
-    return out
+    try:
+        return router.describe(b) if router is not None else str(b.source)
+    except Exception:  # noqa: BLE001 — a row its router cannot name is named by its source
+        return str(getattr(b, "source", "a performer"))
 
 
 def _base(p: Any) -> Any:
@@ -308,6 +308,11 @@ def _base(p: Any) -> Any:
     return num(v)
 
 
+def learning(surface: Any, by: Any) -> str | None:
+    """The id a Learn is armed on, on client `by`'s deck; None: none is."""
+    return getattr(getattr(surface.deck_of(by), "learn", None), "learning", None)
+
+
 def values(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any]]:
     """What a fast feed would say of each of `ids` now: a client's first read
     of an id, before its feed has sent it, with who performs it besides
@@ -315,7 +320,7 @@ def values(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any
     send. An id its deck lacks, or that has no norm (a trigger, a text
     param), is left out."""
     deck = surface.deck_of(by)
-    owned = owner_words(deck)
+    owned = owners(getattr(deck, "table", None))
     learning = getattr(getattr(deck, "learn", None), "learning", None)
     out = {}
     for pid in ids:
@@ -324,7 +329,8 @@ def values(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any
             continue
         try:
             said = entry(p, p.id in owned, pid == learning)[1]
-            said["owner"] = owned.get(p.id)
+            b = owned.get(p.id)
+            said["owner"] = None if b is None else _performer(deck, b)
             out[pid] = said
         except Exception:  # noqa: BLE001, S112 — a param that will not read now is left out
             continue

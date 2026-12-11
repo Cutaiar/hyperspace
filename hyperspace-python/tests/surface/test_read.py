@@ -379,3 +379,12 @@ def test_an_alias_reads_and_writes_the_base_of_the_param_it_stands_for(rig):
     assert rig.api.values(p, ["band.ctl.gain"])["band.ctl.gain"]["norm"] == pytest.approx(real.norm)
     reply = rig.api.land(Batch(p.id, (Command("set", "band.ctl.gain", {"norm": 0.7}),), "gain"), p)
     assert reply.ok and real.norm == pytest.approx(0.7)
+
+
+def test_the_effect_files_read_again_are_said_so_descriptions_are_read_again(rig):
+    _frame(rig)
+    seq = rig.api.watched.seq
+    fx = rig.reg.fx_state
+    fx.files = dict(fx.files)                       # what a reload of the folder does
+    _frame(rig)
+    assert "params" in _kinds(rig, seq)

@@ -43,7 +43,17 @@ from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import ALONE, GRAPH_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
 from .glide import Glide, Hold
 from .questions import Asked, standing
-from .read import Watch, decks_of, describe, described, real, snapshot, subscribe, values
+from .read import (
+    Watch,
+    decks_of,
+    describe,
+    described,
+    learning,
+    real,
+    snapshot,
+    subscribe,
+    values,
+)
 from .refusal import (
     ANSWERED,
     BAD_COMMAND,
@@ -195,6 +205,11 @@ class Surface:
         if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
             return Refusal(BAD_COMMAND, "a read is a list of param ids")
         return values(self, by, ids)
+
+    def learning(self, by: Client) -> str | None:
+        """The id a Learn is armed on, on `by`'s deck (`read.learning`); None:
+        none is. What marks a control the feed does not watch (a trigger)."""
+        return learning(self, by)
 
     def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
         """What changed of `by`'s watched ids since it last took them."""

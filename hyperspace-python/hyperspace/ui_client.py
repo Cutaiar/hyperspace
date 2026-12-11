@@ -38,8 +38,9 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable
-from types import SimpleNamespace
 from typing import Any
+
+from imgui_bundle import imgui
 
 from .params import RAW_STEPS, Kind, Widget
 from .surface import PANEL, Batch, ClientsDevice, Command, Reply, Surface
@@ -61,6 +62,8 @@ class PanelClient:
     _live: set[str]
     _fresh: set[str]
     _seen: tuple[Any, int, str | None]
+    _missing: set[str]
+    _armed: tuple[str | None, ...]
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -89,6 +92,8 @@ class PanelClient:
         d.setdefault("_live", set())            # described ids whose choices move
         d.setdefault("_fresh", set())           # …of those, the ones asked again this frame
         d.setdefault("_seen", (None, -1, None))  # (deck, event seq, run) the frame last saw
+        d.setdefault("_missing", set())         # ids the deck lacked, until an event says again
+        d.setdefault("_armed", ())              # (the id a Learn is armed on,) once read this frame
 
     # ---- the frame ----
 
@@ -100,6 +105,7 @@ class PanelClient:
             self.mirror[pid] = e
         self.pending = {}
         self._kept()
+        self._armed = ()
         self._stale()
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching:
@@ -153,6 +159,8 @@ class PanelClient:
         to another deck; an enum whose choices move is asked again each
         frame. None: the deck has no such param."""
         got = self.described.get(pid)
+        if got is None and pid in self._missing:
+            return None
         if got is None or (pid in self._live and pid not in self._fresh):
             if self._seen[0] is None:       # the first description: the events from here on
                 w = self.api.watched
@@ -161,6 +169,7 @@ class PanelClient:
             got = read.get(pid) if isinstance(read, dict) else None
             if got is None:
                 self.described.pop(pid, None)
+                self._missing.add(pid)
                 return None
             self.described[pid] = got
             if got.get("choices_live"):
@@ -174,8 +183,15 @@ class PanelClient:
         rec = self.describe(pid)
         if rec is None:
             return None
-        kind = rec["kind"]
-        return ParamView(rec, self.entry(pid) if kind not in ("trigger", "text") else None)
+        if rec["kind"] in ("trigger", "text"):    # nothing the feed watches: its Learn mark alone
+            return ParamView(rec, None, armed=self.armed() == pid)
+        return ParamView(rec, self.entry(pid))
+
+    def armed(self) -> str | None:
+        """The id a Learn is armed on (`Surface.learning`), read once a frame."""
+        if not self._armed:
+            self._armed = (self.api.learning(self.me),)
+        return self._armed[0]
 
     def _stale(self) -> None:
         """Forget the descriptions an event since the last frame may have
@@ -190,6 +206,7 @@ class PanelClient:
                                   for e in self.api.events(seq, run)["events"]):
             self.described.clear()
             self._live.clear()
+            self._missing.clear()
         self._seen = (deck, watch.seq, watch.run)
 
     # ---- writing ----
@@ -288,10 +305,10 @@ class ParamView:
     `Param` gives the same things, so a widget's drawing reads either. It is
     a reading: a control writes through the client's commands, never here."""
 
-    __slots__ = ("e", "kind", "rec", "taper")
+    __slots__ = ("armed", "e", "kind", "rec", "taper")
 
-    def __init__(self, rec: dict[str, Any], e: dict[str, Any] | None):
-        self.rec, self.e = rec, e
+    def __init__(self, rec: dict[str, Any], e: dict[str, Any] | None, *, armed: bool = False):
+        self.rec, self.e, self.armed = rec, e, armed
         self.kind = KINDS[rec["kind"]]
         t = rec.get("taper")
         self.taper = Detents(t, rec["detents"]) if t is not None and rec.get("detents") else None
@@ -399,7 +416,9 @@ class ParamView:
 
     @property
     def learning(self) -> bool:
-        return bool(self.e is not None and self.e.get("learning"))
+        """Is a Learn armed on it: the feed's mark, or for a param the feed
+        does not watch (a trigger) what the client read this frame."""
+        return bool(self.e.get("learning")) if self.e is not None else self.armed
 
     def text(self) -> str:
         return "" if self.e is None else self.e["text"]
@@ -465,9 +484,31 @@ def _local(panel: Any) -> PanelClient | None:
     reg = getattr(panel, "reg", None)
     if reg is None:
         return None
-    api = Surface(deck=SimpleNamespace(reg=reg, table=None, router=None))
-    got = panel.__dict__["client"] = PanelClient(api, ClientsDevice(api), lands=True)
+    api = Surface(deck=_PanelDeck(panel, reg))
+    got = panel.__dict__["client"] = PanelClient(
+        api, ClientsDevice(api), lands=True,
+        held=_buttons_down)
     return got
+
+
+def _buttons_down() -> bool:
+    """Is a mouse button down in the panel's imgui? None is without a context."""
+    return imgui.get_current_context() is not None and any(
+        imgui.is_mouse_down(b) for b in (0, 1, 2))
+
+
+class _PanelDeck:
+    """The deck a panel's own client lands on: its registry and the Learn the
+    panel holds; no table, so no performer."""
+
+    table = router = None
+
+    def __init__(self, panel: Any, reg: Any):
+        self.panel, self.reg = panel, reg
+
+    @property
+    def learn(self) -> Any:
+        return getattr(self.panel, "learn", None)
 
 
 def frame(panel: Any) -> None:

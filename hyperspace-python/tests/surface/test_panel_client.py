@@ -209,3 +209,41 @@ def test_a_write_to_an_alias_is_one_undo_step_on_the_param_it_stands_for(rig):
     assert real.norm == pytest.approx(0.9)
     steps = [s for u in (rig.undo, rig.meta_undo) for s in u.stack if s.label == "panel: gain"]
     assert len(steps) == 1
+
+
+def test_a_trigger_reads_an_armed_learn_though_no_feed_watches_it(rig):
+    assert not rig.pc.view("band.add").learning
+    rig.deck.learn.arm("band.add")
+    _frame(rig)
+    assert rig.pc.view("band.add").learning and not rig.pc.view("band.remove").learning
+
+
+def test_an_id_the_deck_lacks_is_asked_once_until_a_param_comes_or_goes(rig, monkeypatch):
+    asked = []
+    real = rig.api.describe
+    monkeypatch.setattr(rig.api, "describe", lambda by, ids=None: (asked.append(ids), real(by, ids))[1])
+    for _ in range(3):
+        assert rig.pc.view("planes.cell") is None
+        _frame(rig)
+    assert asked == [["planes.cell"]]
+    rig.reg.remove("shape.1.speed")
+    _frame(rig)
+    rig.pc.view("planes.cell")
+    assert asked == [["planes.cell"], ["planes.cell"]]
+
+
+def test_a_panel_of_its_own_reads_the_learn_it_holds_and_a_held_drag_is_one_gesture(rig):
+    from types import SimpleNamespace
+    panel = SimpleNamespace(reg=rig.reg, learn=rig.deck.learn)
+    c = ui_client.of(panel)
+    rig.deck.learn.arm("shape.1.bright")
+    assert c.view("shape.1.bright").learning
+    down = [True]
+    c.held = lambda: down[0]
+    for i in range(3):
+        c.drag("knob", Command("set", "shape.1.bright", {"norm": i / 10}))
+        ui_client.frame(panel)
+    assert len(c.drags) == 1
+    down[0] = False
+    ui_client.frame(panel)
+    assert not c.drags
