@@ -11,8 +11,9 @@ control API"). The protocol is `PROTOCOL`, ``hyperspace.control/1``.
 - `device`: `ClientsDevice`, the device registry's last scene-setter, which
   lands the batches clients sent, capped per frame.
 
-The package names no transport: in process a client calls `Surface` itself,
-and a transport is an adapter that moves the same messages. Nothing in it
+The modules above name no transport: in process a client calls `Surface`
+itself, and a transport is an adapter that moves the same messages. The one
+adapter is `wire/` (ZeroMQ on one machine), which nothing here imports. Nothing in it
 calls `modulate`, feeds a lane or imports the panel."""
 
 from __future__ import annotations
