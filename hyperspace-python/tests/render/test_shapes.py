@@ -124,6 +124,12 @@ FROZEN = [
     ('Icosahedron flake', 104, 300), ('Sierpinski 5-cell', 65, 190),
     ('4D Cantor dust', 256, 480), ('4D Vicsek cross', 736, 1824),
     ('Snub icosidodecadodecahedron', 60, 180),
+    ('Cinquefoil knot', 960, 1920), ('Septafoil knot', 1344, 2688),
+    ('3,4-torus knot', 960, 1920), ('3,5-torus knot', 1200, 2400),
+    ('Figure-eight knot', 960, 1920), ("Solomon's link", 1024, 2048),
+    ('Borromean rings', 1536, 3072), ('Cabled trefoil', 1152, 2304),
+    ('Clifford trefoil', 240, 240), ('Clifford cinquefoil', 240, 240),
+    ('Spun trefoil', 706, 744),
 ]
 
 CENTRES = {'4D Cantor dust': 'bcb46c9a5ad8230b',
