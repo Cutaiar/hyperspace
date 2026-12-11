@@ -409,15 +409,14 @@ PAN_PX = 10.0
 MONITOR_W = 0.22
 MONITOR_TIP = "What is on air: output 1, as the room sees it. Behind the nodes is the deck off air."
 # the head's deck row
-def deck_tip(meta, deck) -> ui.Tip:
-    """The deck chip's hover as a structured card: the deck and whether it
-    is on air as the title, what off air means, who the controllers play
-    and where the loads land as separated lines."""
-    on = deck is meta.on_air
-    shown = deck is meta.panel
+def deck_tip(name: str, on: bool, shown: bool) -> ui.Tip:
+    """The deck chip's hover as a structured card: the deck `name` and
+    whether it is `on` air as the title, what off air means, who the
+    controllers play and where the loads land as separated lines. `shown`:
+    the deck is the one this panel shows."""
     return ui.Tip(
         eyebrow="deck",
-        title=f"{meta.deck_name(deck)} is {'on air' if on else 'off air'}",
+        title=f"{name} is {'on air' if on else 'off air'}",
         summary=("This is the deck this panel shows and edits." if shown
                  else "Click: this panel shows and edits it."),
         lines=(
@@ -1931,8 +1930,13 @@ def _deck_chip_w(meta) -> float:
     beside the fader that changed width there would move the track under the
     pointer, and the track is absolute, so the mix would jump as the words
     changed. One width, and the words change under a fader that does not move."""
-    return max(ui.chip_w(f"{meta.deck_name(d)} · {said}")
-               for d in meta.decks for said in ("on air", "off air"))
+    return max(ui.chip_w(_deck_words(meta.deck_name(d), on))
+               for d in meta.decks for on in (True, False))
+
+
+def _deck_words(name: str, on: bool) -> str:
+    """A deck chip's words: "deck 1 · on air", "deck 2 · off air"."""
+    return f"{name} · {'on air' if on else 'off air'}"
 
 
 def _deck_chip(panel, meta, st: dict, i: int, w: float) -> None:
@@ -1940,11 +1944,12 @@ def _deck_chip(panel, meta, st: dict, i: int, w: float) -> None:
     air, lit while it is the one the panel shows. A click moves the panel to it;
     a click on the one it is on moves nothing."""
     deck = meta.decks[i]
-    if ui.lit_chip(f"{meta.words(deck)}##graph.deck.{i}", deck is meta.panel,
-                   size=imgui.ImVec2(w, 0)) and deck is not meta.panel:
+    name, on, shown = meta.deck_name(deck), deck is meta.on_air, deck is meta.panel
+    if ui.lit_chip(f"{_deck_words(name, on)}##graph.deck.{i}", shown,
+                   size=imgui.ImVec2(w, 0)) and not shown:
         st["panel_to"] = deck
     if imgui.is_item_hovered():
-        ui.tooltip(deck_tip(meta, deck))
+        ui.tooltip(deck_tip(name, on, shown))
 
 
 def _mixer_w(panel, meta, fader_w: float = XFADE_W) -> float:
