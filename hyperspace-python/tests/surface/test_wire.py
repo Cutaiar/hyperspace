@@ -339,9 +339,11 @@ def test_a_flood_is_read_at_most_max_messages_a_frame_and_refused_busy(rig, eng)
     ctx, sock = _raw(rig, "flood", rcvhwm=1)
     try:
         cmd = {"client": "flood", "commands": [{"verb": "set", "id": "shape.1.speed", "norm": 0.5}]}
-        for i in range(1000):
+        # five times the answers the ROUTER's queue to one peer holds (ZeroMQ's
+        # SNDHWM, 1000) on top of what the socket buffers take: some are dropped
+        for i in range(5000):
             sock.send(json.dumps({"op": "batch", "ask": i + 1, "batch": cmd}).encode())
-        rig.frames(60)
+        rig.frames(200)
         assert eng.set("shape.1.bright", value=2.0).ok
         with rig.held():
             assert max(rig.reads) == wire_server.MAX_MESSAGES
