@@ -345,7 +345,8 @@ class Scan(ast.NodeVisitor):
         (`panel.renderer` is not a picture, `r.thumbs` is)."""
         for n in names[1:] if handle else names:
             for pat, c in REFINE:
-                if pat.match(n):
+                # a device's `take` drains its input (`pinch.take`): it stays a device's
+                if pat.match(n) and not (cls == "device" and c == "deck/crossfade"):
                     return c
         if not call and names and (names[-1].isupper() or names[-1][:1].isupper()):
             return "static" if cls != "picture/texture" else cls

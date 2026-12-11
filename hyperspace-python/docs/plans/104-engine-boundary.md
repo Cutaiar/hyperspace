@@ -185,12 +185,12 @@ The roots: 1,390 imports, 578 handles, 2,912 locals and 425 widget calls.
 | table/route | 788 | 96 | `Bindings` rows, macros, modifiers, LFO/envelope/sequencer voices |
 | graph | 903 | 120 | the graph section, `graphview` model, `view` shapes, projection surfaces (`ui_surface`) |
 | library/file | 291 | 86 | `Library`, loadable patches, patches, the playlist, GRAPH's saved layout |
-| device | 582 | 80 | `DeviceRegistry`, pad, desks, Kinect, hands, displays and their surfaces |
+| device | 582 | 83 | `DeviceRegistry`, pad, desks, Kinect, hands, displays and their surfaces |
 | learn | 129 | 52 | `Learn` arm, unbind, pair asks |
 | picture/texture | 103 | 1 | thumbnails, previews, the ON AIR inset, media cells, the canvas tap |
 | stats/meters/lanes | 114 | 4 | GPU stats, analyzers' chains, watchdog lines |
 | clock/tempo | 36 | 3 | `tempo.Clock` |
-| deck/crossfade | 110 | 11 | `MetaController`, pointers, players, `overlay.Output` |
+| deck/crossfade | 110 | 8 | `MetaController`, pointers, players, `overlay.Output` |
 | undo | 19 | 59 | `undo.push` by hand, and the functions that wrap it |
 | static | 804 | 0 | constants, types, pure word functions (`graph` 222, `library` 78, `params` 52, `gamepad` 52) |
 | modal/question, selection/ui-state | 8 | 0 | these live on the panel, not the engine (§2.3) |

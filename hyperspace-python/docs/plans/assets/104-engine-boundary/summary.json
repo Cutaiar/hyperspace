@@ -88,7 +88,7 @@
   },
   "device": {
    "read": 582,
-   "write": 80
+   "write": 83
   },
   "learn": {
    "read": 129,
@@ -114,7 +114,7 @@
   },
   "deck/crossfade": {
    "read": 110,
-   "write": 11
+   "write": 8
   },
   "undo": {
    "read": 19,
@@ -257,8 +257,8 @@
    "_read": 317,
    "_write": 131,
    "clock/tempo": 2,
-   "deck/crossfade": 32,
-   "device": 52,
+   "deck/crossfade": 29,
+   "device": 55,
    "graph": 50,
    "learn": 7,
    "library/file": 108,
@@ -613,6 +613,16 @@
    ]
   },
   {
+   "function": "ui_graph:page",
+   "classes": [
+    "deck/crossfade",
+    "device",
+    "library/file",
+    "param",
+    "stats/meters/lanes"
+   ]
+  },
+  {
    "function": "ui_graph:group_edit",
    "classes": [
     "device",
@@ -676,15 +686,6 @@
     "library/file",
     "picture/texture",
     "undo"
-   ]
-  },
-  {
-   "function": "ui_graph:page",
-   "classes": [
-    "deck/crossfade",
-    "library/file",
-    "param",
-    "stats/meters/lanes"
    ]
   },
   {
