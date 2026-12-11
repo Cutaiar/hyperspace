@@ -102,7 +102,7 @@ class Command:
         if not isinstance(doc, dict):
             return _bad(f"a command is an object, not {type(doc).__name__}")
         verb = doc.get("verb")
-        if verb not in VERBS:
+        if not isinstance(verb, str) or verb not in VERBS:
             return _bad(f"no verb {verb!r}: the verbs are {', '.join(VERBS)}")
         pid = doc.get("id", "")
         if not isinstance(pid, str) or (not pid and verb not in NO_ID):

@@ -138,3 +138,23 @@ def test_a_reply_that_lands_clears_the_last_refusal_and_a_read_is_a_list(rig):
     _frame(rig)
     assert rig.pc.said == ""
     assert rig.api.values(rig.pc.me, "shape.1.bright").code == "bad-command"
+
+
+def test_a_drag_on_a_latched_stack_opens_it_so_the_undo_key_takes_the_drag_back(rig):
+    _frame(rig, SETTLE)
+    p = rig.reg["shape.1.bright"]
+    was = p.norm
+    rig.undo.latched = True
+    undo.by_hand(True)
+    try:
+        rig.down = True
+        for i in range(10):
+            rig.pc.drag("knob", Command("set", "shape.1.bright", {"norm": i / 20}), label="bright")
+            _frame(rig)
+        rig.down = False
+        _frame(rig, 2 + SETTLE)
+        assert not rig.undo.latched
+        undo.undo()
+        assert p.norm == pytest.approx(was)
+    finally:
+        undo.by_hand(False)

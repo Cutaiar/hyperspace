@@ -38,12 +38,14 @@ Imports `writes` and the package's `schema`; the surface is duck-typed."""
 from __future__ import annotations
 
 import collections
+import secrets
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
 from .. import writes
 from ..params import Kind
+from ..routing import Binding
 from .schema import SCHEMA as SURFACE_SCHEMA
 from .schema import named_tapers, num, param_record
 
@@ -60,10 +62,13 @@ def decks_of(surface: Any) -> list[Any]:
 
 def table_mark(table: Any) -> tuple:
     """A cheap reading of a table that moves with every edit of its rows,
-    macros or modifiers: what a per-frame reader compares, never the rows."""
+    macros or modifiers, a row edited in place among them (any table's: a
+    row's cells count edits by class): what a per-frame reader compares,
+    never the rows."""
     rows = getattr(table, "bindings", None)
     return (id(rows), len(rows) if rows is not None else 0, getattr(table, "rows_serial", 0),
-            getattr(table, "macros_serial", 0), getattr(table, "modifiers_serial", 0))
+            getattr(table, "macros_serial", 0), getattr(table, "modifiers_serial", 0),
+            writes.edits(Binding))
 
 
 def landing_of(deck: Any) -> Any:
@@ -107,14 +112,14 @@ def snapshot(surface: Any, by: Any) -> dict[str, Any]:
             base = norm = said = None
         rows.append([p.id, base, norm, said, _value(p), None if b is None else b.source,
                      None if b is None else router.describe(b),
-                     by.may_write(p) is None, p.id == learning])
+                     by.can_write(p), p.id == learning])
     landing = landing_of(deck)
     gs = getattr(getattr(deck, "loaded_patch", None), "graph", None)
     return {
         "schema": PROTOCOL_SNAPSHOT,
         "client": by.id, "role": by.role,
         "deck": surface.words(deck), "epoch": surface.epoch_of(deck),
-        "serial": writes.serial(), "seq": surface.watch.seq,
+        "serial": writes.serial(), "seq": surface.watch.seq, "run": surface.watch.run,
         "patch": landing[0] if isinstance(landing, tuple) and landing else None,
         "values": {"columns": list(COLUMNS), "rows": rows},
         "graph": getattr(gs, "doc", None),
@@ -140,7 +145,7 @@ def describe(surface: Any, by: Any) -> dict[str, Any]:
         rec = param_record(p, names)
         for k in ("default", "default_norm", "default_text", "default_error"):
             rec.pop(k, None)
-        rec["writable"] = by.may_write(p) is None
+        rec["writable"] = by.can_write(p)
         out.append(rec)
     return {"schema": SURFACE_SCHEMA, "deck": surface.words(deck),
             "epoch": surface.epoch_of(deck), "params": out}
@@ -163,13 +168,21 @@ class Watch:
             self.log.pop()
         self.log.append({"seq": self.seq, **event})
 
-    def since(self, seq: Any) -> dict[str, Any]:
-        """The events after `seq`: ``{"seq": now, "events": [...]}``, or a
-        lone ``gap`` when the log does not hold the place `seq` names."""
+    @property
+    def run(self) -> str:
+        """This log's own name: a place read from another (an engine run
+        before a restart) names nothing here, whatever its number."""
+        return self.__dict__.setdefault("_run", secrets.token_hex(6))
+
+    def since(self, seq: Any, run: str | None = None) -> dict[str, Any]:
+        """The events after `seq`: ``{"seq": now, "run": …, "events": [...]}``,
+        or a lone ``gap`` when the log does not hold the place `seq` names, or
+        `run` names another log."""
         first = self.log[0]["seq"] if self.log else self.seq + 1
-        if isinstance(seq, bool) or not isinstance(seq, int) or not first - 1 <= seq <= self.seq:
-            return {"seq": self.seq, "events": [{"seq": self.seq, "kind": "gap"}]}
-        return {"seq": self.seq, "events": [e for e in self.log if e["seq"] > seq]}
+        if (isinstance(seq, bool) or not isinstance(seq, int) or not first - 1 <= seq <= self.seq
+                or (run is not None and run != self.run)):
+            return {"seq": self.seq, "run": self.run, "events": [{"seq": self.seq, "kind": "gap"}]}
+        return {"seq": self.seq, "run": self.run, "events": [e for e in self.log if e["seq"] > seq]}
 
     def observe(self, surface: Any) -> None:
         """Once a frame: say what moved since the last frame."""
@@ -179,7 +192,8 @@ class Watch:
         self.serial = s
         for deck in decks_of(surface):
             landing = landing_of(deck)
-            now = (surface.epoch_of(deck), table_mark(deck.table), id(landing))
+            now = (surface.epoch_of(deck), table_mark(deck.table), id(landing),
+                   getattr(deck.reg, "serial", 0))
             was = self.marks.get(id(deck))
             self.marks[id(deck)] = now
             # the objects whose ids are marked, kept alive so no other takes their id
@@ -195,6 +209,8 @@ class Watch:
             if now[2] != was[2]:
                 name = landing[0] if isinstance(landing, tuple) and landing else None
                 self.say({"kind": "patch", "deck": words, "name": name})
+            if len(was) > 3 and now[3] != was[3]:
+                self.say({"kind": "params", "deck": words})
 
 
 def entry(p: Any, owned: bool, learning: bool) -> tuple[tuple, dict[str, Any]]:
