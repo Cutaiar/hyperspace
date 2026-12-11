@@ -4,8 +4,9 @@ writes.
 
     .venv/bin/python tools/panel_reach.py OUT_DIR
 
-The panel is `PANEL`: the `ui*.py` modules, `graphview.py` and
-`hands/panel.py`. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
+The panel is `PANEL`: the `ui*.py` modules and `hands/panel.py`.
+`graphview.py` is the engine's edit layer, so a call into it is an engine
+site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
 `fonts`) are neither side. Every other module of the package is the engine.
 
 A **site** is one maximal expression the panel evaluates against the engine:
@@ -46,13 +47,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "hyperspace"
-SCHEMA = "hyperspace.panel-reach/1"
+SCHEMA = "hyperspace.panel-reach/2"
 
 LIBS = ("dkit", "imgui_gl", "fonts")
 
 
 def panel_files(pkg: Path = PKG) -> list[Path]:
-    return sorted([*pkg.glob("ui*.py"), pkg / "graphview.py", pkg / "hands" / "panel.py"])
+    return sorted([*pkg.glob("ui*.py"), pkg / "hands" / "panel.py"])
 
 
 def module_name(path: Path, pkg: Path = PKG) -> str:
@@ -61,7 +62,7 @@ def module_name(path: Path, pkg: Path = PKG) -> str:
 
 
 def is_panel(mod: str) -> bool:
-    return mod.startswith("ui") and "." not in mod or mod in ("graphview", "hands.panel")
+    return mod.startswith("ui") and "." not in mod or mod == "hands.panel"
 
 
 def is_lib(mod: str) -> bool:
@@ -82,7 +83,7 @@ HANDLES = {
     "reloader": "hotreload",
 }
 PANEL_ROOTS = ("panel", "pn")
-# Handles any panel-side object may carry as its own attribute (`graphview.Edit.reg`).
+# Handles any panel-side object may carry as its own attribute (`self.reg` in a panel class).
 SELF_HANDLES = ("reg", "registry", "router", "table", "learn", "undo", "library", "lib",
                 "deck", "meta", "clock", "lfos", "envs", "seq")
 PANEL = "<panel>"   # a local that holds the panel itself
@@ -569,7 +570,7 @@ def back_reaches(pkg: Path, engine: set[str]) -> list[dict]:
                 names = ([n.module] if n.module else []) + [a.name for a in n.names]
                 for nm in names:
                     leaf = nm.split(".")[-1]
-                    if is_panel(leaf) or leaf == "graphview":
+                    if is_panel(leaf):
                         panel_imports[leaf] += 1
             elif isinstance(n, ast.Import):
                 for a in n.names:
