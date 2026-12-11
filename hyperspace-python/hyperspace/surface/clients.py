@@ -23,11 +23,12 @@ Imports `params` and the package's `refusal`."""
 
 from __future__ import annotations
 
+import functools
 import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..params import Param, is_meta_id, part_of
+from ..params import Kind, Param, is_meta_id, part_of
 from .refusal import ALIAS, COST, META, OUTSIDE, ROLE, Refusal
 
 PANEL, PERFORMER, PLUGIN = "panel", "performer", "plugin"
@@ -62,6 +63,12 @@ OUTSIDE_WORDS = "{pid} is no part of a patch; a {role}'s command may not write i
 ROLE_WORDS = "a {role} client may not {verb}"
 
 
+@functools.lru_cache(maxsize=8192)
+def _meta(pid: str) -> bool:
+    """`is_meta_id`, kept by id: an id's part never changes, and a snapshot asks of every param."""
+    return is_meta_id(pid)
+
+
 @dataclass
 class Client:
     """One connection: its `id` (unique while it is connected), its `role`,
@@ -73,6 +80,7 @@ class Client:
     pointer: Any = None
     refuse_questions: bool = False
     said: dict[str, Any] = field(default_factory=dict)    # what its hello carried
+    feed: Any = None                                      # its fast feed (`read.Feed`), if it watches
 
     def may(self, verb: str) -> Refusal | None:
         """Why this client may not send `verb`, or None."""
@@ -81,13 +89,21 @@ class Client:
             return None
         return Refusal(ROLE, ROLE_WORDS.format(role=self.role, verb=verb))
 
+    def can_write(self, p: Param) -> bool:
+        """Has this client a command that writes `p`: the allowlist lets it,
+        `p` is no text (which no command sets), and its role has the verb
+        `p` takes (`press` for a trigger, `set` for the rest)."""
+        if p.kind is Kind.TEXT or self.may_write(p) is not None:
+            return False
+        return self.may("press" if p.kind is Kind.TRIGGER else "set") is None
+
     def may_write(self, p: Param) -> Refusal | None:
         """Why this client may not write `p`'s base, or None: the allowlist."""
         if self.role == PANEL:
             return None
         if p.alias:
             return Refusal(ALIAS, ALIAS_WORDS.format(pid=p.id))
-        if is_meta_id(p.id):
+        if _meta(p.id):
             return Refusal(META, META_WORDS.format(pid=p.id, role=self.role))
         if part_of(p) != "patch":
             return Refusal(OUTSIDE, OUTSIDE_WORDS.format(pid=p.id, role=self.role))

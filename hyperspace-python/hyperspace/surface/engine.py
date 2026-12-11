@@ -40,9 +40,11 @@ from ..pointer import Pointer
 from .clients import PERFORMER, ROLES, Client
 from .commands import UNITS, Batch, Command, Reply, finite
 from .glide import Glide, Hold
+from .read import Watch, describe, snapshot, subscribe
 from .refusal import (
     BAD_COMMAND,
     BAD_VALUE,
+    BUSY,
     FAILED,
     KIND,
     MOVED,
@@ -58,6 +60,8 @@ from .refusal import (
 Landing = Callable[[], dict[str, Any]]
 
 MAX_OVER = 3600       # the longest ramp, in its unit: an hour, or that many beats or bars
+SNAPSHOT_S = 0.25     # a client's snapshots are at least this far apart, in frame time
+DESCRIBE_S = 2.0      # …and its descriptions, which are larger and change with the graph
 PRESS_LAST = "a press lands last in its batch (it may load a patch); send what follows it in a batch of its own"
 
 NOT_KIND = {
@@ -104,11 +108,72 @@ class Surface:
             pointer = Pointer(self.meta.panel)
         c = Client(cid, role, pointer, refuse_questions, dict(said))
         self.clients[cid] = c
+        self.watched.say({"kind": "client", "id": cid, "role": role, "here": True})
         return c
 
     def bye(self, cid: str) -> None:
         """The client `cid` has gone: its session ends."""
-        self.clients.pop(cid, None)
+        c = self.clients.pop(cid, None)
+        if c is not None:
+            self.watched.say({"kind": "client", "id": cid, "role": c.role, "here": False})
+
+    # ---- reading ----
+
+    @property
+    def watched(self) -> Watch:
+        """The event feed (`read.Watch`), made on first use, so a surface
+        from before a hot reload has one too."""
+        got = self.__dict__.get("watch")
+        if got is None:
+            got = self.__dict__["watch"] = Watch()
+        return got
+
+    def snapshot(self, by: Client) -> dict[str, Any] | Refusal:
+        """`by`'s deck as it stands, built now (`read.snapshot`); at most one
+        a client every `SNAPSHOT_S` of frame time, else refused `busy`: a
+        snapshot is built on the frame thread."""
+        return self._paced("snapshot_at", SNAPSHOT_S, by, "a snapshot") or snapshot(self, by)
+
+    def describe(self, by: Client) -> dict[str, Any] | Refusal:
+        """Every param of `by`'s deck as the parameter surface describes it
+        (`read.describe`); at most one a client every `DESCRIBE_S` of frame
+        time, else refused `busy`."""
+        return self._paced("describe_at", DESCRIBE_S, by, "the descriptions") or describe(self, by)
+
+    def _paced(self, key: str, every: float, by: Client, what: str) -> Refusal | None:
+        """A refusal when `by` asked for `what` less than `every` seconds of
+        frame time ago; else None, and the ask is noted."""
+        last = self.__dict__.setdefault(key, {})
+        at = last.get(by.id)
+        if at is not None and self.now - at < every:
+            return Refusal(BUSY, f"{by.id} read {what} {self.now - at:.2f} s ago; once every "
+                                 f"{every} s at most, and the events say what changed since")
+        last[by.id] = self.now
+        return None
+
+    def events(self, since: int, run: str | None = None) -> dict[str, Any]:
+        """The events after sequence number `since` in the log named `run`
+        (`read.Watch.since`; the snapshot gives both)."""
+        return self.watched.since(since, run)
+
+    def subscribe(self, by: Client, ids: Any) -> dict[str, Any] | Refusal:
+        """`by`'s fast feed watches `ids`, a list of param ids (`read.subscribe`)."""
+        if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
+            return Refusal(BAD_COMMAND, "a subscription is a list of param ids")
+        return subscribe(self, by, ids)
+
+    def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
+        """What changed of `by`'s watched ids since it last took them."""
+        feed = getattr(by, "feed", None)
+        return feed.take() if feed is not None else {}
+
+    def observe(self) -> None:
+        """Once a frame, in the scene-setter slot: the events, and every fast feed read."""
+        self.watched.observe(self)
+        for c in list(self.clients.values()):
+            feed = getattr(c, "feed", None)
+            if feed is not None:
+                feed.read(self.deck_of(c))
 
     # ---- where a client lands ----
 
@@ -186,13 +251,20 @@ class Surface:
                 except Exception as e:  # noqa: BLE001 — a write that raises is said, never the frame's end
                     words = (f"{batch.commands[i].id} raised {type(e).__name__}: {e}; what landed "
                              "before it stays, in one undo step")
+                    if i:
+                        self._written(c, deck, batch.commands[:i])
                     return self._reply(deck, ok=False, refusal=Refusal(FAILED, words, i),
                                        results=results)
         finally:
             self._hold = None
             hold.landing = False
             hold.close()
+        self._written(c, deck, batch.commands)
         return self._reply(deck, results=results)
+
+    def _written(self, c: Client, deck: Any, commands: Any) -> None:
+        self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck),
+                          "ids": list(dict.fromkeys(x.id for x in commands))})
 
     # ---- the glides, once a frame ----
 
@@ -212,6 +284,9 @@ class Surface:
                 said = said or f"{g.client}'s ramp on {g.param.id} raised {type(e).__name__}: {e}"
             if not over:
                 kept.append(g)
+            else:
+                self.watched.say({"kind": "ramp", "id": g.param.id, "by": g.client,
+                                "deck": self.words(g.deck), "landed": getattr(g, "landed", False)})
         self.glides = kept
         return said
 
