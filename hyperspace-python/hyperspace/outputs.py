@@ -4,13 +4,12 @@ One frame is drawn per loop; each output — a window on its own screen,
 or an offscreen target standing in for one — shows what the loadable patch's
 graph wires into it (its own wires, else All
 outputs' by the meta controller's bus cable into that port, `graph.window_ports`) through
-its window's two mutes, the picture and the hands, with its mirror and
-its own dim. A mute is the window's, never the loadable patch's structure: off,
-the window ignores the picture (or the hands and the guide) wired into
-it and shows its ground, the hands over — it builds nothing, so it never
-rebuilds the graph. "Hands through the effects" is wiring in
-the loadable patch, not a switch. This module is the pure half of
-that: what a window's mutes are (`Switches`), where the frame sits in an
+its window's picture mute, with its mirror and its own dim. The mute is
+the window's, never the loadable patch's structure: off, the window
+ignores the picture wired into it and shows its ground — it builds
+nothing, so it never rebuilds the graph. An output takes one picture: the
+hands over a picture are the patch's own nodes. This module is the pure half of
+that: what a window's mute is (`Switches`), where the frame sits in an
 output of another shape (`fit`), and the one-frame record the renderer
 fills in for an output (`OutputDraw`, with `Handoff` for an output in another
 window's context). `Renderer.draw_outputs` (render.py) does the
@@ -47,19 +46,15 @@ FRAME_SAMPLES = 4
 
 @dataclass
 class Switches:
-    """One window's mutes and its own look — what the output.N.* params
-    write. `picture` is the picture mute (off: the
-    window ignores the picture wired into it), `hands` the hands mute (off:
-    it ignores the hands and the guide); read by its `Output` each frame,
-    never a rebuild. "Hands through the
-    effects" is the loadable patch's wiring, not a switch."""
+    """One window's mute and its own look — what the output.N.* params
+    write. `picture` is the picture mute (off: the window ignores the
+    picture wired into it and shows its ground); read by its `Output` each
+    frame, never a rebuild."""
 
     picture: bool = True
-    hands: bool = True
     dim: float = 1.0           # this output's own dim, times the master's
     # this output's picture mirrored as its last step, inside
-    # the fit rect — the frame, the hands laid after and the guide alike,
-    # so a Pepper's Ghost glass's own mirror is undone (the dim covers the
+    # the fit rect, so a Pepper's Ghost glass's own mirror is undone (the dim covers the
     # whole rect and needs none). Off, the output is bit-identical
     flip_x: bool = False       # left-right
     flip_y: bool = False       # top-bottom
@@ -110,26 +105,16 @@ class Handoff:
     2. draws `frame` (RGBA8 or half float, below; `frame_size`, premultiplied, LINEAR) into
        `rect` (in its framebuffer, the view's `viewport` included) — 1:1 when `rect`'s size is `frame_size`, else scaled; with
        `bg_alpha` 1 it writes alpha 1. `frame` None: the ground only;
-    3. lays `hands` (the hands' layer, premultiplied, frame-sized) over the
-       same `rect` at `alpha` (the laid node's opacity): colour ONE / ONE_MINUS_SRC_ALPHA, and alpha
-       ZERO / ONE on an opaque ground (`bg_alpha` 1) — `Ghost.composite`'s
-       blend; with `blend` "add" colour ONE / ONE instead, and
-       alpha ONE / ONE_MINUS_SRC_ALPHA on a see-through ground. None: no
-       hands after the effects on this output;
-    4. lays `guide` (the guide and the tethers' labels when they are a
-       layer of their own — on every output that shows the hands,
-       over or through) into `rect` the same way, at `guide_alpha` (the
-       opacity of the hands node whose guide it is). None: nothing;
-    4½. mixes `mix`, the other deck's finished picture for this
+    3. mixes `mix`, the other deck's finished picture for this
        output (premultiplied, the whole framebuffer), in at `mix_k`
        (`Renderer.mix_pass`'s blend). None: no fade on;
-    5. multiplies the whole framebuffer by `factor` when it is under 1
+    4. multiplies the whole framebuffer by `factor` when it is under 1
        (`Renderer.dim_pass`'s blend: colour only on an opaque ground,
        colour and alpha otherwise);
-    6. with a `surface` that changes something (or the `testcard`, or `marks`): steps 1–5
+    5. with a `surface` that changes something (or the `testcard`, or `marks`): steps 1–4
        (or the test card) go into a texture of the window's size instead, and the window
        is cleared to the ground and shows that texture through the surface's slices — a
-       slice's `src` is a fraction of what steps 1–5 made, top-left origin — in list
+       slice's `src` is a fraction of what steps 1–4 made, top-left origin — in list
        order, each over the last, its `dst` edge feathered; a slice off or refused is
        skipped (`surfaces.drawn`) — then its masks, then the `marks`. Outside every
        slice, and where a mask lets no light through, is the ground.
@@ -138,9 +123,8 @@ class Handoff:
     context must be flushed (`glFlush`) before the presenter's samples
     them (otherwise it sees last frame's).
 
-    `frame` or `hands` may be a half-float texture of the
-    effects' pool rather than RGBA8 — an output's frame through an effect
-    placed into it, the hands' layer through one placed after the hands.
+    `frame` may be a half-float texture of the effects' pool rather than
+    RGBA8 — an output's frame through an effect placed into it.
     The presenter wraps every name as "f1" (`Presenter._ext`); that
     declares the wrapper's dtype only, and a shader samples the texture
     by its name whatever its real format, so the picture is right."""
@@ -148,15 +132,10 @@ class Handoff:
     frame: moderngl.Texture | None
     frame_size: tuple[int, int]
     rect: tuple[int, int, int, int]
-    hands: moderngl.Texture | None = None
-    guide: moderngl.Texture | None = None
-    alpha: float = 1.0
-    guide_alpha: float = 1.0
     factor: float = 1.0
     bg_alpha: float = 1.0
-    flip: tuple[bool, bool] = (False, False)   # steps 2–4 mirrored in `rect`
-    blend: str = "over"                        # step 3's blend, "over", "add" or "screen"
-    mix: moderngl.Texture | None = None        # step 4½
+    flip: tuple[bool, bool] = (False, False)   # step 2 mirrored in `rect`
+    mix: moderngl.Texture | None = None        # step 3
     mix_k: float = 0.0
     # `mix` is mirrored as it was drawn; a further display of this output with
     # other flips (`Also`) says how far off that is
@@ -164,10 +143,10 @@ class Handoff:
     # `mix` is that display's shape, and this window may have another: the viewport
     # that lays the picture in it over this one's `rect`. None: the whole framebuffer
     mix_viewport: tuple[int, int, int, int] | None = None
-    # step 6, the display's surface (`surfaces.Surface`): what steps 1–5 made, drawn
-    # through its slices and masks. None, or one that changes nothing: steps 1–5 as ever
+    # step 5, the display's surface (`surfaces.Surface`): what steps 1–4 made, drawn
+    # through its slices and masks. None, or one that changes nothing: steps 1–4 as ever
     surface: surfaces.Surface | None = None
-    # the test card (`TESTCARD_FS`) in place of steps 1–5, through the surface
+    # the test card (`TESTCARD_FS`) in place of steps 1–4, through the surface
     testcard: bool = False
     # a warp's grid on the test card in place of its tenths, inside that slice's part of the
     # picture: `surfaces.card_grid`'s (cols, rows, then the picture → the slice's unit
@@ -1167,7 +1146,7 @@ out vec4 f_color;
 void main() { f_color = vec4(0.0, 0.0, 0.0, u_factor); }
 """
 
-# ---------------------------------------------------------------- step 6, the surface
+# ---------------------------------------------------------------- step 5, the surface
 
 MARK_CORNER, MARK_POINT, MARK_SELECTED = 0, 1, 2
 MAX_MARKS = 128
@@ -1414,7 +1393,7 @@ void main() {{
 
 
 def stage_wanted(ho) -> bool:
-    """Whether `ho` asks for step 6: a surface that changes something, the test card, or
+    """Whether `ho` asks for step 5: a surface that changes something, the test card, or
     handles."""
     s = getattr(ho, "surface", None)
     return bool(getattr(ho, "testcard", False) or getattr(ho, "marks", ())
@@ -1472,9 +1451,8 @@ class Presenter:
     group shares textures and programs, never framebuffers or vertex
     arrays, so the renderer's cannot draw here.
 
-    `present(handoff, size)` follows `Handoff`'s five steps in this
-    context: the ground, the frame into its rect, the hands, the guide,
-    the dim. The handoff's textures belong to the renderer's context and
+    `present(handoff, size)` follows `Handoff`'s steps in this
+    context: the ground, the frame into its rect, the deck fade, the dim. The handoff's textures belong to the renderer's context and
     are wrapped by GL name (`ctx.external_texture`); the caller has flushed
     that context first. Builds nothing until the first `present`, which
     runs with this context current; `on_reload` only marks the programs
@@ -1488,7 +1466,7 @@ class Presenter:
         self._ext: dict[tuple[int, tuple[int, int]], moderngl.Texture] = {}
         self._stale = False
         self.presented = 0
-        self._staged: dict[str, Any] = {}       # step 6's programs and arrays, made on its first use
+        self._staged: dict[str, Any] = {}       # step 5's programs and arrays, made on its first use
         self._stage: tuple | None = None        # (size, texture, framebuffer)
         self._mask: tuple | None = None         # ((surface, size), texture, framebuffer)
         self._meshes: dict[int, tuple] = {}     # slice index: ((slice, size), vbo, ibo, vao)
@@ -1526,8 +1504,8 @@ class Presenter:
 
     def present(self, ho: Handoff, size: tuple[int, int], target=None) -> None:
         """Draw `ho` into this window's framebuffer (`target`: another
-        framebuffer on this context, for the tests) of `size` px: steps 1–5 straight
-        into it, or through step 6 when `ho` asks for it (`stage_wanted`)."""
+        framebuffer on this context, for the tests) of `size` px: steps 1–4 straight
+        into it, or through step 5 when `ho` asks for it (`stage_wanted`)."""
         fb = target if target is not None else self.ctx.screen
         if not stage_wanted(ho):
             self._compose(ho, size, fb)
@@ -1571,7 +1549,7 @@ class Presenter:
             prog, vao = self._prog, self._vao
             prog["u_src"].value = 0
             fl = tuple(int(bool(v)) for v in getattr(ho, "flip", (False, False)))
-            prog["u_flip"].value = fl                    # steps 2–4 alike; 5 covers it all
+            prog["u_flip"].value = fl                    # step 2; 4 covers it all
             rect = tuple(int(v) for v in ho.rect)
             if ho.frame is not None and rect[2] > 0 and rect[3] > 0:            # 2
                 ctx.viewport = rect
@@ -1582,29 +1560,9 @@ class Presenter:
                 prog["u_k"].value = 1.0
                 prog["u_opaque"].value = int(opaque)
                 vao.render(moderngl.TRIANGLES, vertices=3)
-            # the hands' blend (screen too); the guide is over
-            how = getattr(ho, "blend", "over")
-            for layer, laid, k in ((ho.hands, how, ho.alpha),                   # 3, 4
-                                   (ho.guide, "over", getattr(ho, "guide_alpha", ho.alpha))):
-                if layer is None or rect[2] <= 0 or rect[3] <= 0:
-                    continue
-                ctx.viewport = rect
-                ctx.enable(moderngl.BLEND)
-                rgb = (moderngl.ONE if laid == "add" else
-                       moderngl.ONE_MINUS_SRC_COLOR if laid == "screen" else
-                       moderngl.ONE_MINUS_SRC_ALPHA)
-                ctx.blend_func = ((moderngl.ONE, rgb, moderngl.ZERO, moderngl.ONE) if opaque else
-                                  (moderngl.ONE, rgb, moderngl.ONE,
-                                   moderngl.ONE_MINUS_SRC_ALPHA))
-                self._wrap(layer).use(location=0)
-                prog["u_scaled"].value = 1          # as Ghost.composite samples it
-                prog["u_origin"].value = rect[:2]
-                prog["u_k"].value = float(k)
-                prog["u_opaque"].value = 0
-                vao.render(moderngl.TRIANGLES, vertices=3)
-            self._mix(ho, full, opaque)                                         # 4½
+            self._mix(ho, full, opaque)                                         # 3
             factor = min(max(float(ho.factor), 0.0), 1.0)
-            if factor < 1.0:                                                    # 5
+            if factor < 1.0:                                                    # 4
                 ctx.viewport = full
                 ctx.enable(moderngl.BLEND)
                 ctx.blend_func = (moderngl.ZERO, moderngl.SRC_ALPHA, moderngl.ZERO,
@@ -1619,7 +1577,7 @@ class Presenter:
             ctx.viewport = full
 
     def _mix(self, ho: Handoff, full: tuple[int, int, int, int], opaque: bool) -> None:
-        """Step 4½: `Renderer.mix_pass` in this context — what is here
+        """Step 3: `Renderer.mix_pass` in this context — what is here
         multiplied by 1 − k, then the other deck's picture × k added."""
         k = min(max(float(getattr(ho, "mix_k", 0.0)), 0.0), 1.0)
         mix = getattr(ho, "mix", None)
@@ -1667,10 +1625,10 @@ class Presenter:
         self._ext = {}
         self._staged, self._stage, self._mask, self._meshes = {}, None, None, {}
 
-    # ---- step 6 ----
+    # ---- step 5 ----
 
     def _build_stage(self) -> None:
-        """Step 6's programs, in this context, once (again after a reload's `_drop`)."""
+        """Step 5's programs, in this context, once (again after a reload's `_drop`)."""
         if not hasattr(self, "_meshes"):
             self._meshes = {}
         if getattr(self, "_staged", None):
@@ -1691,7 +1649,7 @@ class Presenter:
         self._card, self._card_vao = made["card"], made["card_vao"]
 
     def _stage_target(self, size: tuple[int, int]):
-        """(texture, framebuffer) of `size`, steps 1–5's when step 6 runs; made again on a
+        """(texture, framebuffer) of `size`, steps 1–4's when step 5 runs; made again on a
         resize."""
         have = getattr(self, "_stage", None)
         size = (int(size[0]), int(size[1]))
@@ -1736,7 +1694,7 @@ class Presenter:
         return tex
 
     def _surface(self, ho: Handoff, size: tuple[int, int], fb, tex) -> None:
-        """Step 6: `tex` (steps 1–5, or the test card) onto `fb` through the surface, then the
+        """Step 5: `tex` (steps 1–4, or the test card) onto `fb` through the surface, then the
         handles."""
         ctx = self.ctx
         full = (0, 0, int(size[0]), int(size[1]))
@@ -1808,7 +1766,7 @@ class Presenter:
                 res.release()
 
     def _slice_by_slice(self, use, size: tuple[int, int], mask, ground: float) -> None:
-        """Step 6 for slices `use` (`surfaces.drawn`'s) of which one is warped, onto the bound
+        """Step 5 for slices `use` (`surfaces.drawn`'s) of which one is warped, onto the bound
         framebuffer: the ground, each slice over it in order (a warped one as its mesh, a
         flat one through its homography), then the masks."""
         ctx, staged = self.ctx, self._staged

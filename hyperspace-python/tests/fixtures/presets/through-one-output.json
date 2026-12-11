@@ -1,7 +1,7 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "through-one-output",
- "note": "plan 35 T3's proof preset (a test fixture, never a factory preset): acid on All outputs over the look-back with the hands laid over, and on output 2 alone a copy of acid over a composite of the look-back and the hands layer — the hands through the effects there (row 377), its hands port ground",
+ "note": "A test fixture, never a factory patch: acid on All outputs with the hands laid over by a composite and their guide by a second; on output 2 alone the hands layer laid on the scene before a second slot of acid, the guide laid over after it.",
  "values": {
   "shape.1.form": 3,
   "shape.1.speed": 0.2,
@@ -104,21 +104,32 @@
   {"kind": "hands"},
   {"kind": "effect", "file": "acid", "slots": 2},
   {"kind": "composite", "instance": 2},
-  {"kind": "camera"}
+  {"kind": "camera"},
+  {"kind": "composite", "instance": 3},
+  {"kind": "composite", "instance": 4},
+  {"kind": "composite", "instance": 5}
  ],
  "wires": [
   {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "scene", "to": "acid.1.slot.1.image"},
-  {"from": "acid.1.slot.1", "to": "output.all.image"},
-  {"from": "hands.1.layer", "to": "output.all.hands"},
-  {"from": "hands.1.layer", "to": "output.all.guide"},
   {"from": "scene", "to": "composite.2.under"},
   {"from": "hands.1.layer", "to": "composite.2.over"},
   {"from": "composite.2", "to": "acid.1.slot.2.image"},
-  {"from": "acid.1.slot.2", "to": "output.2.image"},
-  {"from": "ground", "to": "output.2.hands"},
   {"from": "pattern.1", "to": "shape.1.faces"},
-  {"from": "hands.1", "to": "hands.1.layer.hands"}
- ]}
+  {"from": "hands.1", "to": "hands.1.layer.hands"},
+  {"from": "acid.1.slot.1", "to": "composite.3.under"},
+  {"from": "hands.1.layer", "to": "composite.3.over"},
+  {"from": "hands.1", "to": "hands.1.guide.hands"},
+  {"from": "composite.3", "to": "composite.4.under"},
+  {"from": "hands.1.guide", "to": "composite.4.over"},
+  {"from": "acid.1.slot.2", "to": "composite.5.under"},
+  {"from": "hands.1.guide", "to": "composite.5.over"},
+  {"from": "composite.4", "to": "output.all.image"},
+  {"from": "composite.5", "to": "output.2.image"}
+ ]},
+ "groups": [
+  {"id": "group.1", "name": "hands overlay", "nodes": ["render:composite.3", "render:composite.4"], "open": false},
+  {"id": "group.2", "name": "hands overlay", "nodes": ["render:composite.5"], "open": false}
+ ]
 }

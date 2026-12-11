@@ -1,6 +1,6 @@
 """The wired frame's shared words: the factory frame, the pins its hidden
-edges are wired from, the names a folded look-back or dream takes on GRAPH,
-and the OUTPUT edit that sends the hands through the effects.
+edges are wired from, and the names a folded look-back, dream or hands
+overlay takes on GRAPH.
 
 Pure data: it reads dicts and `graph.GraphSpec`, touches no params, and
 nothing here draws.
@@ -12,7 +12,6 @@ import functools
 from typing import Any
 
 from . import graph as G
-from .schema import wired_kind
 
 # the scene's pins the hidden edges are wired from: its depth (a
 # composite laid `depth`) and its cover (the look-back's)
@@ -21,6 +20,9 @@ COVER_PIN = "scene.cover"
 # the GRAPH group a look-back's or a dream's parts are folded in
 LB_GROUP = "trail"
 DREAM_GROUP = "dream"
+# the GRAPH group the hands laid over a picture are folded in: a hands
+# node, its layer and its guide, and the two composites that lay them on
+HANDS_GROUP = "hands overlay"
 # the dream's key on its Resize: black is clear on the peak, linear, from 0
 # to a quarter, premultiplied (keep colour off), so a dream with no result
 # leaves its picture as it was
@@ -30,16 +32,22 @@ DREAM_SIZE = 5     # the dream's Resize: `view.RESIZE_SIDES[5]`, 512 on the long
 DREAM_LEVEL = 0.7  # the level of the dream's Fade: how much of it is laid over its input
 
 # what a renderer with no loadable patch draws: the shape in the scene, the
-# hands' layer over it and its guide, every output reading All outputs
+# hands' layer laid over it by one composite and its guide by a second,
+# every output reading All outputs
 FACTORY_SECTION: dict[str, Any] = {
-    "frame": "wired", "nodes": [{"kind": "hands"}, {"kind": "camera"}],
+    "frame": "wired",
+    "nodes": [{"kind": "hands"}, {"kind": "camera"}, {"kind": "composite"},
+              {"kind": "composite", "instance": 2}],
     "wires": [{"from": "camera.1", "to": "scene.camera"},
               {"from": "shape.1", "to": "scene.geometry"},
-              {"from": "scene", "to": "output.all.image"},
-              {"from": "hands.1.layer", "to": "output.all.hands"},
-              {"from": "hands.1.layer", "to": "output.all.guide"},
               {"from": "pattern.1", "to": "shape.1.faces"},
-              {"from": "hands.1", "to": "hands.1.layer.hands"}]}
+              {"from": "hands.1", "to": "hands.1.layer.hands"},
+              {"from": "hands.1", "to": "hands.1.guide.hands"},
+              {"from": "scene", "to": "composite.1.under"},
+              {"from": "hands.1.layer", "to": "composite.1.over"},
+              {"from": "composite.1", "to": "composite.2.under"},
+              {"from": "hands.1.guide", "to": "composite.2.over"},
+              {"from": "composite.2", "to": "output.all.image"}]}
 
 
 @functools.cache
@@ -127,56 +135,3 @@ def merge_entries(nodes: list, adds: list) -> list:
                 continue
         out.append(add)
     return out
-
-
-def through_wires(spec: G.GraphSpec, n: int, bus_cuts: G.BusCuts | None = None) -> list[dict]:
-    """OUTPUT's "hands through the effects" on window `n` as the wires it
-    names: a `composite.k` (the lowest free instance, its blend the hands'
-    `laid`) laying All outputs' hands layer `over` the head of All outputs'
-    picture (behind its run; nothing `under` while the window's picture is
-    `ground`: the hands alone), one new slot of each effect of that run,
-    each with its effect's aux wire, `composite.k → acid.slot.k → … →
-    output.<n>.image` (the effects' entries carrying the slots:
-    `merge_entries`), and `ground → output.<n>.hands` — the layer goes
-    through, not over again. Nothing else: the guide, and every other wire
-    of `spec`, are left as they are. Entries first (the dicts with `kind`),
-    then the wires. `spec` is a wired frame whose All outputs lays a hands
-    layer on (the page refuses otherwise, `graphview.through_refusal`).
-    `bus_cuts`: the bus cables standing — a window with no picture of its
-    own and its picture cable cut counts as `ground` (the page refuses that
-    too)."""
-    wires = spec.wires
-    allp = {w.port: w.src for w in wires if w.node == G.ALL_OUTPUTS}
-    pictures = [w for w in wires if w.port == "image"]
-    # (All outputs' run back through its effects and their slots —
-    # each pass by its own name, for its own input and aux wire)
-    run: list[str] = []
-    head = allp.get("image")
-    while head is not None and wired_kind(head) in ("effect", "slot") and head not in run:
-        run.insert(0, head)
-        head = src_into(pictures, f"{head}.image")
-    port = f"output.{n}."
-    own = src_into(wires, port + "image")
-    alone = own == G.GROUND or (own is None and bus_cuts is not None
-                                and not bus_cuts.has(G.bus_wire(n, "image")))
-    k = next_composite(spec)
-    comp = named("composite", k)
-    entries = [G.CompositeAt(k, spec.laid).to_json()]
-    out: list[dict] = []
-    if head is not None and not alone:
-        out.append(wire(head, f"{comp}.under"))
-    out.append(wire(allp["hands"], f"{comp}.over"))
-    if spec.laid == "depth" and "scene" in G._wired_reach(wires):
-        # laid depth-aware against the scene's depth, as a wire
-        out.append(wire(DEPTH_PIN, f"{comp}.{G.DEPTH_PORT}"))
-    src = comp
-    aux = {w.node: w.src for w in wires if w.port == G.AUX}
-    made, slots = next_slots(spec, [G.effect_of(p) for p in run])
-    entries += made
-    for e, name in zip(run, slots):
-        out.append(wire(src, f"{name}.image"))
-        if e in aux:
-            out.append(wire(aux[e], f"{name}.aux"))
-        src = name
-    out += [wire(src, port + "image"), wire(G.GROUND, port + "hands")]
-    return [*entries, *out]

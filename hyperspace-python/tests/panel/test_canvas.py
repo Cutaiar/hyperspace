@@ -34,32 +34,41 @@ from ._3 import list_analyzer
 def test_every_wire_of_the_section_is_a_cable_on_the_canvas():
     """Every wire of the wired frame is one `render` cable of its port's type,
     its `ref` the wire — geometry into the scene, a picture along the chain —
-    and an effect on the hands' layer before an output is a node like any
-    other, its cables picture cables. Nothing the render graph makes for itself
-    (an end, the cover, the capture) is drawn: none is a node of the section."""
+    and an effect on the hands' layer before a composite lays it on an output's
+    picture is a node like any other, its cables picture cables. Nothing the
+    render graph makes for itself (an end, the cover, the capture) is drawn:
+    none is a node of the section."""
     from hyperspace.routing import Bindings
     spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "effect", "file": "acid",
-                                                      "instance": 2}],
+                                                      "instance": 2},
+                                                     {"kind": "composite"}],
                          "wires": [{"from": "shape.1", "to": "scene.geometry"},
                                    {"from": "hands.1", "to": "scene.geometry"},
                                    {"from": "scene", "to": "output.all.image"},
                                    {"from": "hands.1.layer", "to": "acid.2.slot.1.image"},
-                                   {"from": "acid.2.slot.1", "to": "output.1.hands"}]})
+                                   {"from": "scene", "to": "composite.1.under"},
+                                   {"from": "acid.2.slot.1", "to": "composite.1.over"},
+                                   {"from": "composite.1", "to": "output.1.image"}]})
     assert not spec.notes
-    g = G.build_graph(views(Switches()), spec.wiring(), effects=("acid.2",))
+    g = G.build_graph(views(Switches(), Switches()), spec.wiring(), effects=("acid.2",))
     view = graphview.build(Bindings(), Registry(), None, None, g, spec)
     wires = [c for c in view.cables if c.kind == "render" and not G.is_fixture_wire(c.ref)]
     assert [c.ref for c in wires] == list(spec.wires)
-    # and the meta controller's bus cables into the ports the section
-    # leaves to All outputs (its own wire takes output.1.hands)
+    # and the meta controller's bus cable into the one port a window leaves to
+    # All outputs (output 1's own wire takes its image)
     assert [c.ref for c in view.cables if c.kind == "render" and G.is_bus(c.ref)] == [
-        G.bus_wire(1, "image"), G.bus_wire(1, "guide"), G.bus_wire(1, "depth")]
+        G.bus_wire(2, "image")]
     by = {(c.ref.src, c.ref.node): c for c in wires}
     assert by[("shape.1", "scene")].type == by[("hands.1", "scene")].type == graphview.GEOMETRY
     assert by[("hands.1.layer", "acid.2.slot.1")].type == graphview.IMAGE
-    assert by[("acid.2.slot.1", "output.1")].type == graphview.IMAGE
-    c = by[("acid.2.slot.1", "output.1")]
-    assert c.src_port == "rout:acid.2.slot.1" and c.dst_port == "rin:output.1/hands"
+    assert by[("acid.2.slot.1", "composite.1")].type == graphview.IMAGE
+    c = by[("acid.2.slot.1", "composite.1")]
+    assert c.src_port == "rout:acid.2.slot.1" and c.dst_port == "rin:composite.1/over"
+    c = by[("composite.1", "output.1")]
+    assert c.type == graphview.IMAGE and c.dst_port == "rin:output.1/image"
+    # an output has its picture's inlet alone
+    assert [p.id for p in view.node("render:output.1").ports if p.id.startswith("rin:")] == [
+        "rin:output.1/image"]
     assert not [n.id for n in view.nodes if "(" in n.id or n.id == "render:shown"]
     assert view.node("render:acid.2").kind == "render"
     assert view.node("render:output.1").kind == "output"

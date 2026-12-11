@@ -4,9 +4,8 @@ swinging on.
 
 An operator's guide, as the hands' readout is: drawn once a frame into
 its own layer (with depth, so the handle and the string occlude each other
-right, and multisampled) and laid over each output after the hands, never
-through the effects or into the look-back. An output's hands switch
-(`output.N.hands`) mutes it with the hands; `poi.guide` turns it off.
+right, and multisampled) and laid over each output's frame, never
+through the effects or into the look-back. `poi.guide` turns it off.
 Nothing draws while the poi is off or has not yet written the pan.
 
 **Where things are**, in the world the shape is drawn in (y up; seen

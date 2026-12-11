@@ -1,0 +1,134 @@
+<!doctype html><meta charset="utf-8">
+<style>
+body{margin:0;background:#0d0f12;font-family:"DejaVu Sans",sans-serif}
+.board{width:1600px;padding:36px 44px 40px;box-sizing:border-box;background:#0d0f12;color:#e8eaed}
+h1{font-size:30px;margin:0 0 6px;font-weight:600}
+p.sub{font-size:17px;color:#9aa3ad;margin:0 0 18px;max-width:1300px;line-height:1.4}
+.note{font-size:15px;color:#c5ccd3;line-height:1.5;margin-top:14px}
+.note b{color:#fff}
+.tag{display:inline-block;font-size:13px;padding:3px 10px;border-radius:11px;margin-right:8px}
+.bad{background:#4a1f1f;color:#ffb3b3}.good{background:#173a2a;color:#a6f0c6}.info{background:#1d2f4a;color:#b5d4ff}
+svg{display:block;background:#14171c;border-radius:10px;background-image:radial-gradient(#262b33 1px,transparent 1px);background-size:24px 24px}
+table{border-collapse:collapse;font-size:16px;margin-top:8px;width:100%}
+td,th{border-bottom:1px solid #2a2f37;padding:10px 12px;text-align:left;vertical-align:top}
+th{color:#9aa3ad;font-weight:500}
+</style>
+<body>
+<script>
+const C={image:"#35c9b5",geo:"#f0a23a",depth:"#9c8cf0",cam:"#6aa8ff",bus:"#6b7480"};
+const W=176,H=28,R=24;
+function board(id,title,sub,w,h,nodes,cables,extra,notes){
+  const pos={};let s="";
+  for(const f of (extra&&extra.frames||[])){
+    s+=`<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="12" fill="${f.fill||'rgba(240,162,58,.06)'}" stroke="${f.stroke||'#f0a23a'}" stroke-dasharray="6 5"/>`+
+       `<text x="${f.x+12}" y="${f.y+22}" fill="${f.stroke||'#f0a23a'}" font-size="14">${f.label}</text>`;}
+  let ns="";
+  for(const n of nodes){
+    const rows=Math.max(n.ins.length,n.outs.length,1), hh=H+rows*R+8, w0=n.w||W;
+    const col=n.col||"#2b313a", st=n.dim?"#3a3f47":(n.hot?"#ffd166":"#4a525e");
+    ns+=`<g opacity="${n.dim?0.45:1}"><rect x="${n.x}" y="${n.y}" width="${w0}" height="${hh}" rx="8" fill="#1d2127" stroke="${st}" stroke-width="${n.hot?2.5:1.2}"/>`+
+      `<path d="M${n.x} ${n.y+H} v-${H-8} a8 8 0 0 1 8 -8 h${w0-16} a8 8 0 0 1 8 8 v${H-8} z" fill="${col}"/>`+
+      `<text x="${n.x+10}" y="${n.y+19}" fill="#fff" font-size="14" font-weight="600">${n.t}</text>`;
+    n.ins.forEach((p,i)=>{const [name,typ,flag]=p;const y=n.y+H+14+i*R;pos[n.id+".i."+name]=[n.x,y];
+      ns+=`<circle cx="${n.x}" cy="${y}" r="5.5" fill="${C[typ]}" ${flag=='x'?'stroke="#ff6b6b" stroke-width="3"':''}/><text x="${n.x+12}" y="${y+5}" fill="${flag=='x'?'#ff9c9c':'#c5ccd3'}" font-size="13">${name}</text>`});
+    n.outs.forEach((p,i)=>{const [name,typ]=p;const y=n.y+H+14+i*R;pos[n.id+".o."+name]=[n.x+w0,y];
+      ns+=`<circle cx="${n.x+w0}" cy="${y}" r="5.5" fill="${C[typ]}"/><text x="${n.x+w0-12}" y="${y+5}" fill="#c5ccd3" font-size="13" text-anchor="end">${name}</text>`});
+    if(n.foot) ns+=`<text x="${n.x+10}" y="${n.y+hh+16}" fill="#9aa3ad" font-size="12">${n.foot}</text>`;
+    ns+="</g>";}
+  for(const c of cables){const a=pos[c[0]],b=pos[c[1]];if(!a||!b){console.error("missing",c);continue}
+    const dx=Math.max(50,Math.abs(b[0]-a[0])*0.5);
+    s+=`<path d="M${a[0]} ${a[1]} C${a[0]+dx} ${a[1]} ${b[0]-dx} ${b[1]} ${b[0]} ${b[1]}" fill="none" stroke="${C[c[2]]}" stroke-width="${c[3]=='bus'?2:3}" ${c[3]=='bus'?'stroke-dasharray="7 5"':''} opacity="${c[3]=='dim'?0.35:0.95}"/>`;}
+  let ex="";
+  for(const t of (extra&&extra.texts||[])) ex+=`<text x="${t.x}" y="${t.y}" fill="${t.fill||'#9aa3ad'}" font-size="${t.size||14}" ${t.bold?'font-weight="600"':''}>${t.s}</text>`;
+  ex+=(extra&&extra.raw)||"";
+  document.body.insertAdjacentHTML("beforeend",`<div class="board" id="${id}"><h1>${title}</h1><p class="sub">${sub}</p><svg width="${w}" height="${h}">${s}${ns}${ex}</svg><div class="note">${notes||""}</div></div>`);
+}
+const G="#5a3f17",P="#12403b",O="#2c3644",D="#3a3270";
+board("b1","1 · Today: every output carries a hands rig",
+"Four ports on All outputs and on every window, and four bus cables per window. Three of the four exist only for the Ultraleap — and they are there even when no hands are plugged in.",
+1512,470,[
+ {id:"cam",x:40,y:60,t:"camera.1",col:"#1e3a5f",ins:[],outs:[["",'cam']]},
+ {id:"shape",x:40,y:170,t:"shape.1",col:G,ins:[],outs:[["",'geo']]},
+ {id:"scene",x:300,y:90,t:"scene",col:G,ins:[["camera",'cam'],["geometry",'geo']],outs:[["image",'image'],["depth",'depth']]},
+ {id:"hands",x:40,y:310,t:"hands.1",col:G,ins:[],outs:[["",'geo']]},
+ {id:"layer",x:300,y:270,t:"hands layer",col:P,ins:[["hands",'geo']],outs:[["",'image']]},
+ {id:"guide",x:300,y:370,t:"hands guide",col:P,ins:[["hands",'geo']],outs:[["",'image']]},
+ {id:"all",x:760,y:150,t:"All outputs",col:O,ins:[["image",'image'],["hands",'image','x'],["guide",'image','x'],["depth",'depth','x']],outs:[["image",'image'],["hands",'image'],["guide",'image'],["depth",'depth']]},
+ {id:"o1",x:1120,y:70,t:"Output 1",col:O,ins:[["image",'image'],["hands",'image','x'],["guide",'image','x'],["depth",'depth','x']],outs:[]},
+ {id:"o2",x:1120,y:270,t:"Output 2",col:O,ins:[["image",'image'],["hands",'image','x'],["guide",'image','x'],["depth",'depth','x']],outs:[]},
+],[
+ ["cam.o.","scene.i.camera","cam"],["shape.o.","scene.i.geometry","geo"],["scene.o.image","all.i.image","image"],["scene.o.depth","all.i.depth","depth"],
+ ["hands.o.","layer.i.hands","geo"],["hands.o.","guide.i.hands","geo"],["layer.o.","all.i.hands","image"],["guide.o.","all.i.guide","image"],
+ ...["image","hands","guide","depth"].flatMap(p=>[["all.o."+p,"o1.i."+p,p=="depth"?"depth":"image","bus"],["all.o."+p,"o2.i."+p,p=="depth"?"depth":"image","bus"]])
+],{texts:[{x:1320,y:130,s:"+ hands mute",fill:"#ff9c9c"},{x:1320,y:330,s:"+ hands mute",fill:"#ff9c9c"},{x:760,y:300,s:"red ring = exists only for hands",fill:"#ff9c9c",size:13}]},
+`<span class="tag bad">special case</span>The window does a composite of its own inside: <b>hands</b> over <b>image</b>, hidden behind the shape using <b>depth</b> (the scene's distance-per-pixel, so a hand behind the shape is covered by it), then <b>guide</b> on top. None of that is visible as a node.`);
+board("b2","2 · Proposed: an output is a picture, nothing else",
+"What you see with no Ultraleap — which is most of the time. One port, one bus cable per window. A new patch looks like this.",
+1512,300,[
+ {id:"cam",x:40,y:50,t:"camera.1",col:"#1e3a5f",ins:[],outs:[["",'cam']]},
+ {id:"shape",x:40,y:160,t:"shape.1",col:G,ins:[],outs:[["",'geo']]},
+ {id:"scene",x:300,y:90,t:"scene",col:G,ins:[["camera",'cam'],["geometry",'geo']],outs:[["image",'image'],["depth",'depth']]},
+ {id:"all",x:760,y:100,t:"All outputs",col:O,ins:[["image",'image']],outs:[["image",'image']]},
+ {id:"o1",x:1120,y:50,t:"Output 1",col:O,ins:[["image",'image']],outs:[]},
+ {id:"o2",x:1120,y:170,t:"Output 2",col:O,ins:[["image",'image']],outs:[]},
+],[["cam.o.","scene.i.camera","cam"],["shape.o.","scene.i.geometry","geo"],["scene.o.image","all.i.image","image"],
+ ["all.o.image","o1.i.image","image","bus"],["all.o.image","o2.i.image","image","bus"]],{},
+`<span class="tag good">no special case</span>A window shows its own picture wire, else All outputs', else its background — the rule you already know, for one port instead of four.`);
+board("b3","3 · Hands, the easy way: they are geometry in the scene",
+"Add menu ▸ hands. One node, one cable. This already works today — it becomes the main way, not a side door.",
+1512,330,[
+ {id:"cam",x:40,y:40,t:"camera.1",col:"#1e3a5f",ins:[],outs:[["",'cam']]},
+ {id:"shape",x:40,y:140,t:"shape.1",col:G,ins:[],outs:[["",'geo']]},
+ {id:"hands",x:40,y:230,t:"hands.1",col:G,hot:1,ins:[],outs:[["",'geo']],foot:"on · alpha · style · material"},
+ {id:"scene",x:300,y:90,t:"scene",col:G,ins:[["camera",'cam'],["geometry",'geo']],outs:[["image",'image'],["depth",'depth']]},
+ {id:"fx",x:540,y:100,t:"kaleido.1",col:P,ins:[["image",'image']],outs:[["",'image']]},
+ {id:"all",x:800,y:100,t:"All outputs",col:O,ins:[["image",'image']],outs:[["image",'image']]},
+ {id:"o1",x:1120,y:100,t:"Output 1",col:O,ins:[["image",'image']],outs:[]},
+],[["cam.o.","scene.i.camera","cam"],["shape.o.","scene.i.geometry","geo"],["hands.o.","scene.i.geometry","geo"],["scene.o.image","fx.i.image","image"],["fx.o.","all.i.image","image"],["all.o.image","o1.i.image","image","bus"]],
+{texts:[{x:230,y:300,s:"new",fill:"#ffd166",bold:1}]},
+`<span class="tag info">what you get</span>Hands sit in the same world as the shape, so the shape covers them correctly with no depth cable at all. Effects after the scene bend the hands too. <b>hands.1.on</b> is the mute.`);
+board("b4","4 · Hands kept clean, over the effects: one starter, one folded group",
+"Right-click the picture cable ▸ starters ▸ hands over this picture. It spawns exactly what the output does internally today — as ordinary nodes you can see, move and delete.",
+1512,560,[
+ {id:"scene",x:40,y:70,t:"scene",col:G,ins:[["camera",'cam'],["geometry",'geo']],outs:[["image",'image'],["depth",'depth']]},
+ {id:"fx",x:280,y:70,t:"kaleido.1",col:P,ins:[["image",'image']],outs:[["",'image']]},
+ {id:"hands",x:300,y:330,t:"hands.1",col:G,ins:[],outs:[["",'geo']]},
+ {id:"layer",x:530,y:290,t:"hands layer",col:P,ins:[["hands",'geo']],outs:[["",'image']]},
+ {id:"guide",x:530,y:410,t:"hands guide",col:P,ins:[["hands",'geo']],outs:[["",'image']]},
+ {id:"c1",x:790,y:230,t:"composite · hands",col:P,ins:[["under",'image'],["over",'image'],["depth",'depth']],outs:[["",'image']]},
+ {id:"c2",x:1030,y:330,t:"composite · guide",col:P,ins:[["under",'image'],["over",'image']],outs:[["",'image']]},
+ {id:"all",x:1290,y:330,t:"All outputs",col:O,ins:[["image",'image']],outs:[["image",'image']]},
+],[["scene.o.image","fx.i.image","image"],["fx.o.","c1.i.under","image"],["scene.o.depth","c1.i.depth","depth"],["hands.o.","layer.i.hands","geo"],["hands.o.","guide.i.hands","geo"],
+ ["layer.o.","c1.i.over","image"],["c1.o.","c2.i.under","image"],["guide.o.","c2.i.over","image"],["c2.o.","all.i.image","image"]],
+{frames:[{x:270,y:200,w:960,h:330,label:"group: hands overlay   (spawned by the starter, one undo step)"}]},
+`<span class="tag info">same result as board 1</span>Hands laid over the finished picture, hidden behind the shape by the scene's <b>depth</b>, the guide on top and never bent by an effect — because the starter puts it last, not because the window is special.`);
+board("b5","5 · …and folded, it is one node on the cable",
+"The group folds to a single node, so the everyday canvas stays as short as board 2. Its switch is the hands mute.",
+1512,300,[
+ {id:"scene",x:40,y:80,t:"scene",col:G,ins:[["camera",'cam'],["geometry",'geo']],outs:[["image",'image'],["depth",'depth']]},
+ {id:"fx",x:300,y:80,t:"kaleido.1",col:P,ins:[["image",'image']],outs:[["",'image']]},
+ {id:"g",x:580,y:70,w:210,t:"▸ hands overlay",col:"#5a3f17",hot:1,ins:[["picture",'image'],["depth",'depth']],outs:[["",'image']],foot:"on ● · alpha · guide on ●"},
+ {id:"all",x:900,y:80,t:"All outputs",col:O,ins:[["image",'image']],outs:[["image",'image']]},
+ {id:"o1",x:1180,y:40,t:"Output 1",col:O,ins:[["image",'image']],outs:[]},
+ {id:"o2",x:1180,y:160,t:"Output 2",col:O,ins:[["image",'image']],outs:[]},
+],[["scene.o.image","fx.i.image","image"],["fx.o.","g.i.picture","image"],["scene.o.depth","g.i.depth","depth"],["g.o.","all.i.image","image"],["all.o.image","o1.i.image","image","bus"],["all.o.image","o2.i.image","image","bus"]],{},
+`<span class="tag good">not node hell</span>Two gestures to set up (right-click the cable, pick the starter). One node to live with. Delete the node and the patch is back to board 2.`);
+board("b6","6 · One window without hands: wire it from before the overlay",
+"Today that is a hidden per-window mute. Proposed: the audience window takes the picture after the overlay, the clean window takes it from before. You can see which is which.",
+1512,330,[
+ {id:"fx",x:60,y:110,t:"kaleido.1",col:P,ins:[["image",'image']],outs:[["",'image']]},
+ {id:"g",x:380,y:60,w:210,t:"▸ hands overlay",col:"#5a3f17",ins:[["picture",'image'],["depth",'depth']],outs:[["",'image']]},
+ {id:"all",x:740,y:60,t:"All outputs",col:O,ins:[["image",'image']],outs:[["image",'image']]},
+ {id:"o1",x:1120,y:40,t:"Output 1 · projector",col:O,w:200,ins:[["image",'image']],outs:[],foot:"with hands"},
+ {id:"o2",x:1120,y:190,t:"Output 2 · recording",col:O,w:200,ins:[["image",'image']],outs:[],foot:"no hands: its own wire"},
+],[["fx.o.","g.i.picture","image"],["g.o.","all.i.image","image"],["all.o.image","o1.i.image","image","bus"],["fx.o.","o2.i.image","image"]],{},
+`<span class="tag info">trade</span>This replaces a switch with a cable. If you want it on a button mid-show, a <b>switch</b> node in front of that window does it — and can be mapped like any other param.`);
+document.body.insertAdjacentHTML("beforeend",`<div class="board" id="b7"><h1>7 · Where each built-in thing goes</h1><p class="sub">Nothing is lost; each piece moves from inside the window to a node you can see.</p>
+<table><tr><th>Today, inside every output</th><th>Proposed</th><th>Cost</th></tr>
+<tr><td><b>hands</b> port</td><td>hands in the scene (board 3), or the overlay group's composite (board 4)</td><td>none when unused; one group when used</td></tr>
+<tr><td><b>depth</b> port</td><td>the composite's own depth port, wired from the scene — it already has one</td><td>none</td></tr>
+<tr><td><b>guide</b> port</td><td>a last composite the starter places at the end</td><td>the "never bent" rule becomes "the starter puts it last"; you could wire an effect after it by hand</td></tr>
+<tr><td>per-window <b>hands mute</b></td><td>the group's switch (all windows); a window's own wire or a switch node (one window)</td><td>one window differing is a cable, not a checkbox</td></tr>
+<tr><td>4 bus cables per window</td><td>1</td><td>old patches need a migration that spawns the overlay group where hands were wired</td></tr>
+</table></div>`);
+</script>

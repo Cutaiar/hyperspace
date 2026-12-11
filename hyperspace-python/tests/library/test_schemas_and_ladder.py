@@ -13,7 +13,6 @@ from conftest import boot_home
 from support.analyzer import engine
 from support.graph_frame import views
 
-from hyperspace import framewords as W
 from hyperspace import graph as G
 from hyperspace import headless, library, patches
 from hyperspace.control import Control
@@ -23,7 +22,7 @@ from hyperspace.params import Kind, build_registry
 from hyperspace.routing import Bindings as _Bindings
 from hyperspace.routing import Router as _Router
 from hyperspace.view import ViewState
-from tools.migration import cameraids, fragments, shows, slotids
+from tools.migration import cameraids, fragments, outputports, shows, slotids
 from tools.migration import graphmigrate as M
 
 from ._2 import make
@@ -56,7 +55,7 @@ def test_a_file_from_a_newer_build_is_refused_with_update_words(tmp_path, kind):
         return
     rig = boot_home(tmp_path / "h")
     path = _put(tmp_path / "h/loadable/next.json",
-                {"schema": "hyperspace.loadable/27", "name": "next"})
+                {"schema": "hyperspace.loadable/28", "name": "next"})
     body = path.read_text()
     with pytest.raises(LibraryError, match="git pull and uv sync"):
         rig.lib.read(LOADABLE, "next")
@@ -123,7 +122,8 @@ def test_an_old_patch_with_copies_opens_with_them_as_effect_slots():
         _w("composite.1", "acid.2.slot.2.image"), _w("acid.2.slot.2", "acid.1.slot.3.image"),
         _w("acid.1.slot.3", "output.3.image")]
     assert got["keys"] == ["acid.1.slot.3", "acid.1"]
-    spec = G.read_graph(slotids.document({"graph": M.todays_names(got)})["graph"])
+    spec = G.read_graph(outputports.loadable(
+        slotids.document({"graph": M.todays_names(got)}))["graph"])
     assert spec.notes == ()
     assert spec.slots == (G.SlotAt("acid.1", 1), G.SlotAt("acid.1", 2), G.SlotAt("acid.1", 3),
                           G.SlotAt("acid.2", 1), G.SlotAt("acid.2", 2))
@@ -155,12 +155,12 @@ def test_an_old_patch_with_copies_opens_with_them_as_effect_slots():
            "groups": [{"id": "group.1", "name": "g", "open": False,
                        "nodes": ["render:copy", "render:acid.1"]}]}
     fwd = M.forward(copy.deepcopy(doc), {})
-    assert fwd.doc["schema"] == M.TWENTY_SIX_SCHEMA == M.SAVE_SCHEMA
+    assert fwd.doc["schema"] == M.TWENTY_SEVEN_SCHEMA == M.SAVE_SCHEMA
     assert fwd.migrated == M.SLOTS_MIGRATED_NOTE.format(old=M.ELEVEN_SCHEMA,
-                                                        new=M.TWENTY_SIX_SCHEMA)
+                                                        new=M.TWENTY_SEVEN_SCHEMA)
     assert fwd.migrate_notes == (M.COPY_DROPPED.format(name="copy.4", of="teapot.1"),)
-    assert fwd.doc["graph"] == slotids.document({"graph": cameraids.section(
-        M.todays_names(M.slots_of_copies(OLD)[0]))})["graph"]
+    assert fwd.doc["graph"] == outputports.loadable(slotids.document({"graph": cameraids.section(
+        M.todays_names(M.slots_of_copies(OLD)[0]))}))["graph"]
     assert fwd.doc["layout"] == {"render:acid.1": [1, 2]}
     assert fwd.doc["groups"][0]["nodes"] == ["render:acid.1"]
     again = M.forward(copy.deepcopy(fwd.doc), {})
@@ -382,27 +382,6 @@ def test_a_hue_cycle_fragment_retires_through_its_ladder():
     assert got["ports"][1]["from"] == "hueturn.1.slot.1"
     assert {"from": "scale.3.slot.1", "to": "hueturn.1.turn", "depth": 360.0} in got["wires"]
     assert patches.check(got) == []
-
-
-# ---------------------------------------------------------------- hands through the effects
-
-def test_hands_through_the_effects_runs_through_every_pass_and_slot():
-    sec = {"frame": "wired", "nodes": [{"kind": "effect", "file": "acid", "slots": 2}],
-           "wires": [_w("shape.1", "scene.geometry"), _w("hands.1", "hands.1.layer.hands"),
-                     _w("scene", "acid.1.slot.1.image"), _w("scene", "acid.1.slot.1.aux"),
-                     _w("acid.1.slot.1", "acid.1.slot.2.image"),
-                     _w("hands.1.layer", "acid.1.slot.2.aux"),
-                     _w("acid.1.slot.2", "output.all.image"),
-                     _w("hands.1.layer", "output.all.hands")]}
-    got = W.through_wires(G.read_graph(sec), 2)
-    assert [e for e in got if "kind" in e][1:] == [
-        {"kind": "effect", "file": "acid", "slots": 4}]
-    wires = [(w["from"], w["to"]) for w in got if "kind" not in w]
-    assert ("composite.1", "acid.1.slot.3.image") in wires
-    assert ("scene", "acid.1.slot.3.aux") in wires
-    assert ("acid.1.slot.3", "acid.1.slot.4.image") in wires
-    assert ("hands.1.layer", "acid.1.slot.4.aux") in wires
-    assert ("acid.1.slot.4", "output.2.image") in wires
 
 
 # ---------------------------------------------------------------- the shipped patches

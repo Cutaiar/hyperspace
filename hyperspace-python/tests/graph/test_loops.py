@@ -42,10 +42,10 @@ def _wires(*pairs):
 
 @pytest.mark.parametrize("sec, effects, loop, found, stands, notes", [
     (wired(("acid.2.slot.1", "palette.1.slot.1.image"), ("palette.1.slot.1", "acid.2.slot.1.image"),
-           ("hands.1.layer", "output.1.hands"),
+           ("hands.1.layer", "output.1.image"),
            nodes=[{"kind": "effect", "file": "acid", "instance": 2}]),
      FILES, [("acid.2.slot.1", "palette.1.slot.1.image"), ("palette.1.slot.1", "acid.2.slot.1.image")], 2,
-     [("hands.1.layer", "output.1.hands")],
+     [("hands.1.layer", "output.1.image")],
      (("wire acid.2.slot.1 → palette.1.slot.1.image — that makes a loop (palette.1.slot.1 → "
        "acid.2.slot.1 → palette.1.slot.1): wire it through a delay for last frame's picture"),
       ("wire palette.1.slot.1 → acid.2.slot.1.image — that makes a loop (acid.2.slot.1 → "

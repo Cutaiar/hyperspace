@@ -23,14 +23,13 @@ window-system state is three settings and the params that drive them:
 and, per opened render output N (`register_switches`; the
 config's ``[[output.screens]]``, one output with no list):
 
-  output.N.scene      toggle   "picture": the mute on what is wired into its
-                               image (off, its ground)
-  output.N.hands      toggle   the mute on the hands and the guide wired into it
+  output.N.picture    toggle   the mute on the picture wired into it (off,
+                               its ground)
   output.N.flip_x/_y  toggle   its mirror
   output.N.dim        0–1      that output's own dim, times the master —
                                only when the config lists two or more outputs
 
-("hands through the effects" is the loadable patch's wiring: no switch)
+(the hands over a picture are the loadable patch's own nodes: no switch)
 
 The monitor / fullscreen / overlay params above are output 1's; a later
 output's screen and fullscreen are its config entry's.
@@ -462,13 +461,13 @@ def _cap(s: str) -> str:
 def register_switches(reg: Registry, slots) -> list[str]:
     """The per-output switches: for each render output
     N (an `outputs.Slot`, numbered by its place in the config's list),
-    ``output.N.scene`` (labelled "picture") and ``output.N.hands`` — the
-    window's two mutes (off, it ignores what is wired
-    into that port; never the loadable patch's structure, never a rebuild) —,
+    ``output.N.picture`` — the window's mute (off, it ignores the picture
+    wired into it and shows its ground; never the loadable patch's
+    structure, never a rebuild) —,
     ``output.N.flip_x`` / ``.flip_y`` (the output's mirror), ``output.N.cut_through``
     (overlay mode's faces cutting the window's alpha: output 1's window) and
     — only when the config lists two or more outputs — ``output.N.dim``.
-    No ``.through``: "hands through the effects" is the loadable patch's wiring. They
+    The hands over a picture are the loadable patch's own nodes: no switch here. They
     write the slot's `outputs.Switches`, which `app._draw_render` hands the
     renderer each frame in that output's `View`; the renderer only reads
     them (ARCHITECTURE §3).
@@ -497,16 +496,12 @@ def register_switches(reg: Registry, slots) -> list[str]:
                     lambda v: setattr(sw, attr, bool(v)))
 
         whose = f" on {sl.label}" if several else ""
-        # the window's mutes
+        # the window's mute
         reg.toggle(f"{pre}.picture", label("picture"), *flag("picture"), group="output",
                    tip=f"The picture wired into this window{whose} (GRAPH, OUTPUT). Off: "
                        "this window ignores the picture wired into it and shows its "
-                       "ground, the hands over. A mute, not the patch: a meta controller setting, "
+                       "ground. A mute, not the patch: a meta controller setting, "
                        "the config's launch value comes back at a restart.", **settings)
-        reg.toggle(f"{pre}.hands", label("hands"), *flag("hands"), group="output",
-                   tip=f"The hands and the guide wired into this window{whose}. Off: "
-                       "a mute — this window ignores them. A hands node's own on switch (HANDS "
-                       "section) is the switch for every output it is wired to.", **settings)
         # this output's mirror, its last step — the scene, the
         # hands and the readout together, to undo a Pepper's Ghost glass
         mirror = ("Hands mirror (HANDS section) flips the hands only: with this on, "
@@ -526,7 +521,7 @@ def register_switches(reg: Registry, slots) -> list[str]:
                        "through them; off, they draw over the ground and whatever layer is "
                        "under them. In window and fullscreen the picture is always opaque, "
                        "on or off.", **settings)
-        ids += [f"{pre}.picture", f"{pre}.hands", f"{pre}.flip_x", f"{pre}.flip_y",
+        ids += [f"{pre}.picture", f"{pre}.flip_x", f"{pre}.flip_y",
                 f"{pre}.cut_through"]
         # one output: the master dim is its dim — unless the config gave it a
         # launch dim of its own, which must then have a fader

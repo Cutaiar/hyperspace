@@ -29,8 +29,11 @@ LOADABLE_KIND = "hyperspace.loadable"
 # params, `<node>.position.*` and `<node>.orientation.*`, no yaw, pitch or
 # pan; a shape's spin saved as its quaternion pair, `state.<shape>.spin`; a
 # saved dive's place along z and its turn in its shape's pose params, the dive
-# keeping only its path, its place along w, its room placement and framing)
-SAVE_VERSION = 26
+# keeping only its path, its place along w, its room placement and framing;
+# an output taking one picture, `image` — no wire into an output's `hands`,
+# `guide` or `depth`, no bus cut on one, no `laid` on a hands entry: what is
+# laid over a picture is a composite's)
+SAVE_VERSION = 27
 SAVE_SCHEMA = f"{LOADABLE_KIND}/{SAVE_VERSION}"
 # the loadable patch's bus cuts, `graph.BusCuts`'s JSON
 BUS_KEY = "bus"

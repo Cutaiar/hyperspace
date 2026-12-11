@@ -115,7 +115,7 @@ fix deletes the entry and its pointers.
 
 - **Where:** `hyperspace/ui_surface.py:_canvas` (the wall and the source), `_warp_canvas`
 - **What it does now:** the editor's canvases draw the window's outline, the slices' quads and the masks over a plain ground, not the picture: the source canvas shows where each slice's `src` sits but not what part of the picture that is. The projector itself shows the picture (or the test card) with the handles on it.
-- **The proper fix:** the stage texture (steps 1–5 of the display's present), or output N's `Preview`, drawn under the source canvas's handles, and the presented picture under the wall's.
+- **The proper fix:** the stage texture (steps 1–4 of the display's present), or output N's `Preview`, drawn under the source canvas's handles, and the presented picture under the wall's.
 - **Cost while it stays:** calibrating needs a view of the projection itself; from the control window alone a mask can't be traced around what the picture shows, and a slice's source is chosen by its coordinates, not by what it frames.
 
 ### surface-warp-marks-cap
@@ -294,12 +294,12 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a shared meta param `tempo.trigger` that only calls `Clock.trigger`, with each LFO dropping its reset offset when it sees `clock.epoch` move and holding a late trigger itself; the bindings file, the APC40's map, ⇧B and any loadable patch route renamed through a mapping that reads an old file as it was, with a backup before the first rewrite and a test that opens an old `bindings.json` end to end.
 - **Cost while it stays:** the trigger's id and group say LFO, so a param list, ROUTING and a Learn message name an LFO control for what is the clock's; a route onto it is a patch's row on each deck rather than one meta row; and a special case in `graphview` moves its port onto the tempo node.
 
-### canvas-shares-hands-mute
+### tidy-guide-cable-crosses
 
-- **Where:** `hyperspace/graph.py:_Build._mute_hands`, `graph.Canvas`
-- **What it does now:** a picture wired into both a window and `canvas.image` is one `Shown` end, painted once. A hands composite heading that picture lays nothing over while the window's hands are muted (`Composite.mute_hands`), so the GRAPH backdrop loses the hands too, although the canvas has no mute of its own. The canvas is deliberately not counted as a reader that keeps the hands: that would switch a window's mute off whenever the page asked for its backdrop.
-- **The proper fix:** paint the chain a second time for the canvas with the mute left out: its own end, and its own key for every picture and pool texture the chain holds for the frame (`picture`, `Frame.data`), with an effect that keeps state between frames (trail, a delay's write) stepped once, not once per variant.
-- **Cost while it stays:** with a hands composite wired to a window and to the canvas, muting that window's hands hides them on the backdrop as well. A canvas wired to its own composite, or to anything the window does not show, is not affected.
+- **Where:** `hyperspace/graphview.py:_ranks`, `flow`; `tests/panel/test_layout_and_keys.py::test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place`
+- **What it does now:** with the hands laid over a picture and the group open, Turbo Tidy puts a hands node's guide in the column after its hands node, four columns left of the composite that lays it on, and its cable is drawn across the composite that lays the layer on. The test that no picture cable is laid over a node leaves that one cable out.
+- **The proper fix:** the flow layout places a node that only adapts a source (a hands layer, a guide) beside its one consumer and gives a cable that skips columns the lane it was ranked into, so the drawn curve follows it. Moving every node with slack right (tried) moves the crossing to the hands node's own cable.
+- **Cost while it stays:** one cable drawn over one node after Tidy on an open hands overlay; folded, as the starter and the migration leave it, the group is one node and nothing crosses.
 
 ### migration-writes-retired-fx-ids
 

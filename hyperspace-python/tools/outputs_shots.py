@@ -43,6 +43,7 @@ from hyperspace.hands import skeleton
 from hyperspace.render import Renderer
 from hyperspace.view import PATTERN, SHAPE, PatternState, ShapeState, ViewState
 from tools.migration import graphmigrate as M
+from tools.migration import outputports
 from tools.migration.graphmigrate import wiring_of
 
 OUT = ROOT / "docs" / "plans" / "assets" / "21-outputs-and-the-hands"
@@ -82,15 +83,16 @@ def renderer(ctx, effects=("warp",), guide=0, **values) -> Renderer:
 
 
 def wire(r, *shows: M.Shows) -> None:
-    """`r`'s run with each output's state (`graphmigrate.Shows`,
-    the retired switches: "hands through the effects" is wiring now) written
-    into its wiring, as a load and the golden tool write them; every
-    window's mutes stay on."""
+    """`r`'s run with each output's state (`graphmigrate.Shows`: its
+    picture, its hands, over or through the effects) written into its
+    wiring as the migration writes an old file's — each window's own
+    picture, the hands laid on by composites (`outputports`); every
+    window's mute stays on."""
     sec = M.wired_of(r.wiring)
     for k, sh in enumerate(shows):
         if sh != M.Shows():
             sec = M.with_output_wires(sec, k + 1, sh)
-    r.wiring = read_graph(sec).wiring()
+    r.wiring = read_graph(outputports.loadable({"graph": sec})["graph"]).wiring()
 
 
 def view_state() -> ViewState:
@@ -125,9 +127,9 @@ def stats_line(r) -> str:
 def compose(ctx) -> Path:
     """Three switch combinations, each on two outputs at once: the glass
     (the frame's size) and a square projector, letterboxed and at 60%."""
-    S = O.Switches
+    S = M.Shows
     rows = [("scene + hands", S()), ("scene only", S(hands=False)),
-            ("hands only", S(picture=False))]
+            ("hands only", S(scene=False))]
     side = 400
     pad, head, foot = 16, 30, 26
     title = _font(18)
@@ -136,14 +138,15 @@ def compose(ctx) -> Path:
     height = pad + 34 + len(rows) * (head + max(FH, side) + foot + pad)
     sheet = Image.new("RGB", (width, height), BG)
     d = ImageDraw.Draw(sheet)
-    d.text((pad, pad), "One frame, two outputs, three switch states "
+    d.text((pad, pad), "One frame, two outputs, three wirings "
            "(offscreen, synthetic hands, warp on)", fill=INK, font=title)
     y = pad + 34
     for label, sw in rows:
         r = renderer(ctx)
-        glass = O.OutputDraw(sw, (FW, FH), target=target(ctx, (FW, FH)))
-        proj = O.OutputDraw(O.Switches(picture=sw.picture, hands=sw.hands, dim=0.6), (side, side),
-                      target=target(ctx, (side, side)))
+        wire(r, sw, sw)
+        glass = O.OutputDraw(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
+        proj = O.OutputDraw(O.Switches(dim=0.6), (side, side),
+                            target=target(ctx, (side, side)))
         frames(ctx, r, [glass, proj])
         d.text((pad, y), f"{label}:  output 1 'glass' {FW}×{FH}", fill=INK, font=small)
         _, y0, w0, h0 = O.fit((FW, FH), (side, side))
@@ -168,7 +171,7 @@ EIGHT = [M.Shows(scene=a, hands=b, through=c)
 
 
 def _state_label(k: int, sw: M.Shows) -> str:
-    return (f"{k}  picture {'on' if sw.picture else 'off'} · hands {'on' if sw.hands else 'off'}"
+    return (f"{k}  picture {'on' if sw.scene else 'off'} · hands {'on' if sw.hands else 'off'}"
             f" · {'through' if sw.through else 'over'} effects")
 
 
@@ -213,7 +216,7 @@ def through(ctx) -> Path:
            "them (offscreen, synthetic hands, warp + kaleido, guide beside)", fill=INK,
            font=title)
     for k, (v, lab) in enumerate(((glass, "output 1 'glass' — hands over the effects"),
-                                  (proj, "output 2 'projector' — hands through the effects"))):
+                                  (proj, "output 2 'projector' — hands laid on before the effects"))):
         x = pad + k * (FW + pad)
         d.text((x, 34), lab, fill=(240, 200, 120), font=small)
         sheet.paste(pixels(v.target), (x, 34 + head))

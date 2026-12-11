@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "kinetic-clay",
  "note": "Grab it. Close the right fist and turn: the shape turns with your hand and stays where you leave it. Pull two hands apart to stretch it bigger. Left hand height pushes it through 4D; a left fist twisted like a throttle sets the spin. Move fast and it leaves a wake.",
  "values": {
@@ -68,11 +68,12 @@
   "channels": {}
  },
  "groups": [
-  {"id": "group.1", "name": "trail", "nodes": ["render:fade.1", "render:resize.1", "render:delay.1", "render:trail.1", "render:matte.1", "render:cut.1", "render:cut.2"], "open": false}
+  {"id": "group.1", "name": "trail", "nodes": ["render:fade.1", "render:resize.1", "render:delay.1", "render:trail.1", "render:matte.1", "render:cut.1", "render:cut.2"], "open": false},
+  {"id": "group.2", "name": "hands overlay", "nodes": ["render:hands.1", "render:hands.1.layer", "render:composite.2", "render:hands.1.guide", "render:composite.3"], "open": false}
  ],
  "graph": {"frame": "wired",
  "nodes": [
-  {"kind": "hands", "laid": "over"},
+  {"kind": "hands"},
   {"kind": "composite", "blend": "add"},
   {"kind": "effect", "file": "fade"},
   {"kind": "resize"},
@@ -81,7 +82,9 @@
   {"kind": "matte"},
   {"kind": "cut"},
   {"kind": "cut", "instance": 2},
-  {"kind": "camera"}
+  {"kind": "camera"},
+  {"kind": "composite", "instance": 2},
+  {"kind": "composite", "instance": 3}
  ],
  "wires": [
   {"from": "scene", "to": "fade.1.slot.1.image"},
@@ -98,10 +101,13 @@
   {"from": "pattern.1", "to": "shape.1.faces"},
   {"from": "scene", "to": "composite.1.under"},
   {"from": "cut.2", "to": "composite.1.over"},
-  {"from": "composite.1", "to": "output.all.image"},
   {"from": "hands.1", "to": "hands.1.layer.hands"},
-  {"from": "hands.1.layer", "to": "output.all.hands"},
-  {"from": "hands.1.layer", "to": "output.all.guide"}
+  {"from": "composite.1", "to": "composite.2.under"},
+  {"from": "hands.1.layer", "to": "composite.2.over"},
+  {"from": "hands.1", "to": "hands.1.guide.hands"},
+  {"from": "composite.2", "to": "composite.3.under"},
+  {"from": "hands.1.guide", "to": "composite.3.over"},
+  {"from": "composite.3", "to": "output.all.image"}
  ],
  "keys": ["fade.1.slot.1"]}
 }

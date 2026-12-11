@@ -48,6 +48,7 @@ from . import (
     handmaskids,
     idrule,
     instanceids,
+    outputports,
     patternids,
     pictureids,
     poseids,
@@ -235,7 +236,7 @@ def moved_note(src: str, dst: str, name: str, values: dict) -> str:
 
 def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = None,
             moved: dict | None = None) -> dict:
-    """Fragment `doc` as a ``patch/16``, a copy; one already current as it
+    """Fragment `doc` as a ``patch/17``, a copy; one already current as it
     is, less the bitmap's ids (`loadables.bitmap_ids`). `files`: the effect specs its depths are measured against
     (`retaper.fx_files`; the shader folder's when None); `notes`, given,
     takes what the lift says (`backdrops.fragment`'s rows kept onto a host's
@@ -293,4 +294,6 @@ def forward(doc: Mapping, files: dict | None = None, notes: list[str] | None = N
     out = slotids.document(out)
     # a placed node's pose by its pose params, last of all
     out = poseids.document(out, fractals=False)
+    # an output's three ports that are gone, and a hands entry's `laid`
+    out = outputports.fragment(out, notes)
     return {**out, "schema": SCHEMA}

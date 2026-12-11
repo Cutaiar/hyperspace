@@ -53,7 +53,7 @@ def _twenty_three() -> dict:
 def test_a_loadable_twenty_three_names_every_picture_by_its_slot():
     doc = _twenty_three()
     out = loadables.migrate(copy.deepcopy(doc)).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
     pairs = [(w["from"], w["to"]) for w in out["graph"]["wires"]]
     assert {("scene", "acid.1.slot.1.image"), ("scene", "acid.1.slot.1.aux"),
             ("wave.1.slot.1", "acid.1.slot.2.image"), ("acid.1.slot.1", "output.all.image"),
@@ -81,7 +81,7 @@ def test_a_patch_fourteen_names_its_wires_ports_keys_and_layout_by_the_slot():
                      {"id": "in2", "type": "image", "to": "wobble.1.aux", "was": "zoomblur.2"}],
            "layout": {"render:acid.1": [0, 0], "render:wobble.1": [1, 0]}}
     out = fragments.forward(copy.deepcopy(doc))
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/16"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
     assert out["wires"] == [{"from": "acid.1.slot.1", "to": "wobble.1.slot.1.image"}]
     assert out["keys"] == ["wobble.1.slot.1"]
     assert out["values"] == {"wobble.1.slot.1.key.level": 0.1}
@@ -102,7 +102,7 @@ def test_a_bindings_thirteen_gets_only_the_rename():
                         {"source": "key:Z", "target": "shape.1.reset", "op": "fire"}],
            "units": {"depth": "taper"}}
     out, notes = bindings.migrate(copy.deepcopy(doc))
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/15"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/16"
     assert [(r["source"], r["target"], r.get("scale")) for r in out["bindings"]] == [
         ("param:fade.1.slot.1.key.level", "b:0", None),
         ("cc:0:48", "band.ctl.gain", None), ("key:Z", "shape.1.reset", None)]

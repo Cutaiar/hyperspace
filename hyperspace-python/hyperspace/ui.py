@@ -80,11 +80,8 @@ from .graph import (
     bus_cuts_of,
     graph_words,
     hands_words,
-    in_scene_hands,
-    layer_words,
     output_ports,
-    through_layer,
-    through_of,
+    overlays,
     wire_words,
 )
 from .hands import panel as ui_hands
@@ -656,7 +653,6 @@ def fit_text(text: str, width: float) -> str:
 
 
 GROUND_WORDS = "nothing — its ground"
-THROUGH_WORDS = "hands through the effects"     # OUTPUT's checkbox
 OPEN_ON_GRAPH = "open on graph"                 # a window's block: its node selected there
 NAME_ROOM = 64.0     # px: an OUTPUT block name needs this beside its ticks, or they go under it
 
@@ -666,10 +662,10 @@ def shows_line(spec, n: int | None, slots=(), bus_cuts=None) -> str:
     (`graphview.page_spec`: None is the factory frame): window `n`'s
     picture port — its own wire's source by its title (`graphview.
     label_of`: "Channel A"), "as All outputs" with no wire of its own, or
-    "nothing — its ground" for a `ground` wire or nothing anywhere; a
-    window putting the hands through the effects says so after. `n` None:
-    All outputs' own picture. The mutes are not read: they are the
-    window's ticks beside the words. `bus_cuts`: the loaded patch's
+    "nothing — its ground" for a `ground` wire or nothing anywhere — the
+    picture behind any hands laid over it (`graphview.picture_now`). `n`
+    None: All outputs' own picture. The mute is not read: it is the
+    window's tick beside the words. `bus_cuts`: the loaded patch's
     wires — a window whose bus cable is cut shows nothing by it."""
     spec = graphview.page_spec(spec)
     alls = graphview.picture_now(spec, f"{graphview.rgraph.ALL_OUTPUTS}.image")
@@ -681,88 +677,50 @@ def shows_line(spec, n: int | None, slots=(), bus_cuts=None) -> str:
             now = graphview.NOTHING
     words = GROUND_WORDS if now == graphview.NOTHING else graphview.picture_label(
         spec, now, slots)
-    if n is not None and graphview.is_through(spec, n, bus_cuts):
-        words += f" · the {THROUGH_WORDS}"
     return f"shows: {words}"
 
 
-def output_shows(sw, fx_on: bool, visible: bool, master: float,
-                 wiring: Wiring | None = None, n: int | None = None,
+def output_shows(sw, master: float, wiring: Wiring | None = None, n: int | None = None,
                  bus_cuts=None) -> tuple[str, str]:
     """What one render output shows, in words, and why it is black ("" when
-    it is not): words, no picture. Used by the
-    picture combo's hover, its black words after `shows_line`'s, and the
-    footer's black outputs: its window's mutes (`sw`: the picture, the hands),
-    whether an effect is on, whether a hand shows (`visible`: the ghost
-    hands are on and the layer drew), with master × its own dim.
-    The reasons: "nothing" (both muted), "no hand" (the picture muted and no
-    hand showing), "dim" (its own dim at 0), "master" (the MASTER fader at
-    black — the footer already says "dim black").
+    it is not): words, no picture. Used by the picture combo's hover, its
+    black words after `shows_line`'s, and the footer's black outputs: its
+    window's picture mute (`sw`), with master × its own dim. The reasons:
+    "nothing" (the picture muted, or nothing wired into it), "dim" (its own
+    dim at 0), "master" (the MASTER fader at black — the footer already says
+    "dim black").
 
-    The words read the wires (None is the empty
-    frame, `graph.EMPTY`) — "hands through the
-    effects" where output `n`'s picture is a chain over the layer laid on
-    (`graph.through_layer`; it bends only with an effect on and a hand
-    drawn, else the hands go over), "scene + hands in the scene" where the
-    scene holds them (`graph.hands_words`), a layer's node when there are
-    two, "as lines", a blend that is not plainly over; a picture or hands
-    by a wire of the output's own.
-    `bus_cuts`, the bus wires — a port whose bus cable is cut is empty."""
+    The words read the wires (None is the empty frame, `graph.EMPTY`): the
+    picture behind any hands laid over it (`graph.overlays`) — "scene", or
+    its source "by a wire" where the output has a wire of its own — then
+    where its hands come from (`graph.hands_words`: in the scene, over, a
+    node's number when there are two, "as lines", a blend that is not
+    plainly over). `bus_cuts`, the bus wires: a window whose bus cable is
+    cut is empty."""
     w = wiring if wiring is not None else EMPTY
     k = n if n is not None else 1
-    shown = bool(sw.hands) and bool(visible)
-    thru = through_of(w, k, bus_cuts)
-    got = output_ports(w, k, bus_cuts)
-    through = thru is not None
-    bent = through and shown and fx_on
-    # (a through over nothing is the hands alone: no scene in its picture)
-    picture = (bool(sw.picture) and got["image"] is not None
-               and not (through and thru[1] is None))
-    inside = bool(in_scene_hands(w)) and picture
-    after = shown and not bent and not inside and got["hands"] is not None
+    src = output_ports(w, k, bus_cuts)["image"]
     own = float(sw.dim)
-    # the loadable patch's wires into this output's own ports (a
-    # through's chain and a port wired to show nothing are not "a wire")
-    ports = ({x.port: x for x in w.wires if x.node == f"output.{k}" and x.src != GROUND}
-             if n is not None else {})
-    if through:
-        ports.pop("image", None)
-    if ports:
-        if own <= 0.0:
-            return "black — dim 0", "dim"
-        if master <= 0.0:
-            return "black — master dim", "master"
-        if "image" in ports and sw.picture:
-            words = wire_words(ports["image"]).partition(" shows ")[2] + " by a wire"
-        elif not picture and not after:
-            words = "ground"
-        else:
-            words = output_shows(sw, fx_on, visible, 1.0, w)[0]
-        words += "".join(" · " + wire_words(x) for p, x in sorted(ports.items())
-                         if p != "image")
-        factor = min(1.0, master * own)
-        if factor < 1.0:
-            words += f" · {min(99, max(1, round(factor * 100)))}%"
-        return words, ""
-    if not picture and not after and not bent:
-        if not sw.picture and not sw.hands:
-            return "black — nothing switched on", "nothing"
-        return "black — the scene is off and no hand shows", "no hand"
+    if not sw.picture:
+        return "black — its picture is muted", "nothing"
+    if src is None:
+        return "black — nothing is wired into it", "nothing"
     if own <= 0.0:
         return "black — dim 0", "dim"
     if master <= 0.0:
         return "black — master dim", "master"
-    if bent:
-        words = "scene + hands through the effects" if picture else "hands through the effects"
-    elif picture:
-        words = "scene + hands over the effects" if after else "scene"
+    behind, passed = overlays(w.wires, src)
+    wire = next((x for x in w.wires if x.node == f"output.{k}" and x.src != GROUND), None) \
+        if n is not None else None
+    if behind is None:
+        words = "hands" if passed else "ground"
+    elif wire is not None:
+        words = wire_words(type(wire)(behind, wire.dst)).partition(" shows ")[2] + " by a wire"
     else:
-        words = "hands"
-    if inside:
-        words = "scene + " + hands_words(w, sw, k, bus_cuts)
-    elif after or bent:
-        # a layer laid on: its node, "as lines", its blend
-        words += layer_words(w, thru[0] if bent else got["hands"])
+        words = "scene" if behind == "scene" else behind.replace(".", " ")
+    hands = hands_words(w, k, bus_cuts).removeprefix("hands: ")
+    if hands != "none" and behind is not None:
+        words += f" + hands {hands}"
     factor = min(1.0, master * own)
     if factor < 1.0:
         words += f" · {min(99, max(1, round(factor * 100)))}%"
@@ -2842,20 +2800,10 @@ class Panel:
         if self.output.error:
             imgui.text_colored(WARN, self.output.error)
 
-    def _outputs_now(self) -> tuple[bool, bool, float]:
-        """(an effect is on, a ghost hand showed last frame, the master dim):
-        what `output_shows` reads, from the renderer as it last drew. Any
-        piece missing (no renderer, a stand-in) reads as off / full."""
-        r = self.renderer
-        # as the renderer drew it (`Frame.fx_on`, its `stats["fx_on"]`: an
-        # effect of a pipeline's run is live — a placed effect
-        # bends no pipeline; the run is the wires, so no
-        # effect's own state says it)
-        drawn = (getattr(r, "stats", None) or {}).get("fx_on")
-        fx_on = drawn if isinstance(drawn, bool) else False
-        visible = bool((getattr(r, "stats", None) or {}).get("layer", False))
+    def _outputs_now(self) -> float:
+        """The master dim, which `output_shows` reads; full with no such param."""
         dim = self.reg.get("output.dim")
-        return fx_on, visible, (dim.value if dim is not None else 1.0)
+        return dim.value if dim is not None else 1.0
 
     def graph_now(self):
         """(the renderer's wiring, the loaded patch's graph spec or None):
@@ -2895,25 +2843,25 @@ class Panel:
         """The opened outputs showing nothing for a reason other than the
         master dim (which the footer already says): the footer names them
         on every page."""
-        fx_on, visible, master = self._outputs_now()
+        master = self._outputs_now()
         wiring, _ = self.graph_now()
         bus_cuts = self.bus_cuts_now()
         return [sl.n for sl in (getattr(self, "outputs", None) or [])
                 if getattr(sl, "drawn", sl.opened)
-                and self._black_why(sl, fx_on, visible, master, wiring, bus_cuts)
+                and self._black_why(sl, master, wiring, bus_cuts)
                 not in ("", "master")]
 
-    def _black_why(self, sl, fx_on: bool, visible: bool, master: float, wiring, bus_cuts) -> str:
+    def _black_why(self, sl, master: float, wiring, bus_cuts) -> str:
         """`output_shows`' reason for one output, kept while everything it is made
         of is the same: the wires (immutable, so by the object), the bus cuts (by
-        value), the window's mutes and dim, and the function (a hot reload's is new)."""
+        value), the window's mute and dim, and the function (a hot reload's is new)."""
         sw = sl.switches
-        of = (output_shows, sw.picture, sw.hands, sw.dim, fx_on, visible, master, bus_cuts)
+        of = (output_shows, sw.picture, sw.dim, master, bus_cuts)
         kept = self.__dict__.setdefault("_black_kept", {})
         got = kept.get(sl.n)
         if got is None or got[0] is not wiring or got[1] != of:
-            got = kept[sl.n] = (wiring, of, output_shows(sw, fx_on, visible, master, wiring,
-                                                         n=sl.n, bus_cuts=bus_cuts)[1])
+            got = kept[sl.n] = (wiring, of, output_shows(sw, master, wiring, n=sl.n,
+                                                         bus_cuts=bus_cuts)[1])
         return got[2]
 
     @staticmethod
@@ -2925,11 +2873,9 @@ class Panel:
 
     def _output_blocks(self) -> None:
         """One block per render output the config lists, a
-        view of the wires: its number and name, its two mutes
-        ("picture", "hands": the window's, never the loadable patch) and "hands
-        through the effects" (the loadable patch's wiring, `graphview.set_through`),
-        its own dim and flips (with two or more outputs), why a tick can do
-        nothing, and "shows:" — its picture port's source in words
+        view of the wires: its number and name, its mute ("picture": the
+        window's, never the loadable patch), its own dim and flips (with two or
+        more outputs), its present's error, and "shows:" — its picture port's source in words
         (`shows_line`) as a combo of the graph's pictures that sets it
         (`graphview.set_picture`), in the warning colour when it is black —
         with "open on GRAPH" beside it. Above them, All outputs' block: the
@@ -2943,9 +2889,7 @@ class Panel:
         # them for the run, and the rows say which display shows what)
         slots_all, slots = slots, [sl for sl in slots if getattr(sl, "drawn", sl.opened) or sl.missing]
         several = len(slots) > 1
-        fx_on, visible, master = self._outputs_now()
-        hands_on = [p for n in ui_hands.hands_nodes(self.reg)
-                    if (p := self.reg.get(f"{n}.on")) is not None]
+        master = self._outputs_now()
         # the render graph the outputs are wired by — the
         # loaded patch's `graph` section, or the default; the
         # wired frame the pages read and edit (`graphview.page_spec`)
@@ -2964,10 +2908,10 @@ class Panel:
         self._picture_combo(frame, f"{ALL_OUTPUTS}.image", shows_line(frame, None, slots), -1,
                             False, f"{graphview.hover_of(ALL_OUTPUTS)}\n{said}", slots)
         # the switches line up after the widest "N  name", which is cut so
-        # the three ticks always fit the page's width
-        ticks = sum(imgui.calc_text_size(s).x for s in ("picture", "hands", THROUGH_WORDS))
-        ticks += 3 * (imgui.get_frame_height() + 2 * imgui.get_style().item_inner_spacing.x)
-        ticks += 3 * imgui.get_style().item_spacing.x
+        # the ticks always fit the page's width
+        ticks = sum(imgui.calc_text_size(s).x for s in ("picture", "cut-through"))
+        ticks += 2 * (imgui.get_frame_height() + 2 * imgui.get_style().item_inner_spacing.x)
+        ticks += 2 * imgui.get_style().item_spacing.x
         # in the side pane the ticks go under the name,
         # wrapped where they would pass the edge (`beside`)
         narrow = imgui.get_content_region_avail().x - ticks - 8 < NAME_ROOM
@@ -2988,14 +2932,8 @@ class Panel:
             imgui.text(labels[sl.n])
             if not narrow:
                 imgui.same_line(col)
-            # the window's two mutes (the meta controller's, never
-            # the loadable patch); "hands through the effects" is the loadable patch's
-            # wiring, written from here (T6, `graphview.set_through`)
+            # the window's mute (the meta controller's, never the loadable patch)
             self._check(f"{pre}.picture", "picture")
-            beside(check_w("hands"))
-            self._check(f"{pre}.hands", "hands")
-            beside(check_w(THROUGH_WORDS))
-            self._through_check(frame, sl.n, slots, bus_cuts)
             if sl.n == 1:
                 # overlay mode's: the window it floats is output 1's
                 beside(check_w("cut-through"))
@@ -3021,14 +2959,8 @@ class Panel:
                 flips = []
             sw = sl.switches
             why = []
-            if sw.hands and hands_on and not any(p.value for p in hands_on):
-                why.append("hands: ghost hands are off (hands section)")
-            elif sw.hands and getattr(self, "hands", None) is None:
-                why.append("hands: no tracker")
-            if through_layer(wiring, sl.n, bus_cuts) is not None and not fx_on:
-                why.append("through: no effect on")
-            # one line for what is wrong: its present's error first (warning
-            # colour, the whole on hover), then why a switch can do nothing
+            # one line for what is wrong: its present's error (warning
+            # colour, the whole on hover)
             if sl.error:
                 why.insert(0, sl.error)
             if why:
@@ -3037,23 +2969,19 @@ class Panel:
                                    fit_text(line, imgui.get_content_region_avail().x))
                 if imgui.is_item_hovered():
                     tooltip(line)
-            # the words say the wiring too — the switches above
-            # and the loaded patch's graph set it (`hands: in the scene`);
-            # the whole graph in words on the line's hover
-            # the effects placed on what it shows, and on hover
-            # why a placed one runs nowhere this frame (`Graph.dormant`)
-            # "shows:" is the window's picture port as the wires
-            # say it, and the combo that sets it (`graphview.set_picture`);
-            # the retired route table's words (`output_shows`) on its hover,
-            # and after the words when it is black or dimmed
-            words, black = output_shows(sw, fx_on, visible, master, wiring, n=sl.n, bus_cuts=bus_cuts)
+            # "shows:" is the window's picture port as the wires say it, and
+            # the combo that sets it (`graphview.set_picture`); what it shows
+            # in words (`output_shows`), where its hands come from and the
+            # whole graph on its hover, and the words after it when it is
+            # black or dimmed
+            words, black = output_shows(sw, master, wiring, n=sl.n, bus_cuts=bus_cuts)
             line = shows_line(frame, sl.n, slots, bus_cuts)
             factor = min(1.0, master * float(sw.dim))
             if black:
                 line += f" · {words}"
             elif 0.0 < factor < 1.0:
                 line += f" · {min(99, max(1, round(factor * 100)))}%"
-            tip = f"{words}\n{hands_words(wiring, sw, sl.n, bus_cuts)}\n{said}"
+            tip = f"{words}\n{hands_words(wiring, sl.n, bus_cuts)}\n{said}"
             gw = chip_w(OPEN_ON_GRAPH) + st.item_spacing.x
             self._picture_combo(frame, f"{pre}.image", line, -(gw + (fw + 8 if flips else 0)),
                                 bool(black), tip, slots, bus_cuts=bus_cuts)
@@ -3136,22 +3064,6 @@ class Panel:
             tooltip(tip)
         if pick is not None:
             self._graph_edit(lambda e: graphview.set_picture(e, port, pick), key)
-
-    def _through_check(self, frame, n: int, slots=(), bus_cuts=None) -> None:
-        """Window `n`'s "hands through the effects": ticked while
-        its picture is a chain over the hands layer laid on; a tick is
-        `graphview.set_through`. Drawn disabled, with why on its hover,
-        where it can do nothing (`graphview.through_refusal`)."""
-        on = graphview.is_through(frame, n, bus_cuts)
-        why = None if on else graphview.through_refusal(frame, n, slots, bus_cuts)
-        imgui.begin_disabled(why is not None)
-        changed, v = checkbox(f"{THROUGH_WORDS}##through.{n}", on)
-        imgui.end_disabled()
-        if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
-            tooltip(why or "the hands bent by the effects on this output (written "
-                              "into the patch's graph: a composite before the effects)")
-        if changed:
-            self._graph_edit(lambda e: graphview.set_through(e, n, v), "output_said")
 
     def open_file_dialog(self, title: str, filters: list[str]):
         """The native file dialog (portable_file_dialogs), or None with the

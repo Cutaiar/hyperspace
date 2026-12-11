@@ -35,7 +35,7 @@ def test_a_bindings_twelve_gets_the_rename_and_nothing_else():
                         {"source": "key:Z", "target": "shape.1.reset", "op": "fire"}],
            "units": {"depth": "taper"}}
     out, notes = bindings.migrate(copy.deepcopy(doc))
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/15"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/16"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("note:0:53", "output.1.picture"), ("param:output.2.picture", "b:0"),
         ("key:Z", "shape.1.reset")]
@@ -63,14 +63,25 @@ CONFIG = ('# the rig\r\n[output]\r\nmonitor = 1\r\n\r\n'
 
 
 def test_config_renames_each_screens_key_and_send_and_keeps_every_other_byte():
-    assert config.older_form(tomllib.loads(CONFIG)) == "[[output.screens]] scene"
+    assert config.older_form(tomllib.loads(CONFIG)) == (
+        "[[output.screens]] scene, [[output.screens]] hands")
     new, notes = machine.config_text(CONFIG)
+    # (the hands mute's line goes whole: the hands are a patch's own nodes)
     assert new == CONFIG.replace("  scene = false", "  picture = false").replace(
-        '"scene" = true', "picture = true").replace("output.2.scene", "output.2.picture")
+        '"scene" = true', "picture = true").replace("output.2.scene", "output.2.picture").replace(
+        "hands = false\r\n", "")
     assert config.older_form(tomllib.loads(new)) == ""
     assert [s["picture"] for s in tomllib.loads(new)["output"]["screens"]] == [False, True]
-    assert len(notes) == 3
-    assert machine.config_text(new) == (new, [])
+    assert not [s for s in tomllib.loads(new)["output"]["screens"] if "hands" in s]
+    # a note per rename, one for the mute's line, and one for the window whose
+    # picture is off with the hands left on: it shows its ground
+    assert len(notes) == 5
+    assert [n for n in notes if "output 1: picture = false" in n and "ground" in n]
+    assert [n for n in notes if "output 2's hands is gone" in n]
+    # the lifted text is a fixed point; a window with its picture off is said each run
+    again, standing = machine.config_text(new)
+    assert again == new
+    assert standing == [n for n in notes if "output 1: picture = false" in n]
 
 
 def test_config_never_writes_a_screens_key_it_cannot_rename():
@@ -97,7 +108,7 @@ def test_the_app_reads_no_scene_key_and_no_scene_id(tmp_path):
     cfg = config.load(p)
     assert "tools/migrate_library.py" in cfg["error"]
     assert config.screens(cfg)[0]["picture"] is True
-    assert "hyperspace.bindings/15" in routing.refusal({"schema": "hyperspace.bindings/12",
+    assert "hyperspace.bindings/16" in routing.refusal({"schema": "hyperspace.bindings/12",
                                                        "bindings": []})
     assert view.before_id_rule("output.1.scene")
     assert not view.before_id_rule("output.1.picture")
@@ -124,7 +135,7 @@ def test_a_loadable_twenty_two_names_the_picture_in_every_reference_and_nowhere_
     doc = _scaled_twenty_two()
     got = loadables.migrate(copy.deepcopy(doc))
     out = got.doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
     assert out["routes"][0]["scale"] == "output.1.picture"
     assert out["macros"]["macro.1"]["subs"][0]["base"] == "output.2.picture"
     assert (out["name"], out["note"], out["macros"]["macro.1"]["label"]) == (
@@ -142,7 +153,7 @@ def test_a_patch_thirteen_names_the_picture_in_its_route_scale():
            "desk": [], "macros": {}, "lfos": [], "envs": [], "ports": [], "layout": {}}
     notes: list[str] = []
     out = fragments.forward(copy.deepcopy(doc), notes=notes)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/16"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
     assert out["routes"][0]["scale"] == "output.1.picture"
     assert any("picture mute" in n for n in notes)
     assert fragments.forward(copy.deepcopy(out)) == out

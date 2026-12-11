@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "segment-motion",
  "note": "plan 39 T4's proof preset (a test fixture, never a factory preset): a motion segment — the scene laid over the still on channel a (scene → composite.over, channel.a → composite.under), that picture into a segment in motion mode (composite → segment.image), its foreground into All outputs (segment.fg → output.all.image). The background model learns the first frame whole; the rig's later frames on its pinned clock are the second picture: the polytope has turned, the still has not — so the turning polytope is the foreground and the still, background, is cut away (hand check AJ.4)",
  "values": {

@@ -92,7 +92,7 @@ def test_a_load_sets_every_patch_param_to_the_file_or_its_build_value(rig):
     assert reg[left].base == fresh[left]
     assert reg[left].base != other[left]                  # no default.json
     doc = rig.loaded_patch.document("LABELS")
-    assert "modules" not in doc and doc["schema"] == "hyperspace.loadable/26"
+    assert "modules" not in doc and doc["schema"] == "hyperspace.loadable/27"
     reg["shape.1.scale"].set(1.5)
     assert lib.is_dirty("transform")                           # the dot is live against the load
 

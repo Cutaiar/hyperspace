@@ -7,7 +7,7 @@
   absent from the build, the FX page and the registry otherwise.
 - An old frame's `into` / `after` are the wires they stood for (`placed_wires`); a
   `/7` frame reads no placement key.
-- The hands entries and `laid` are always written.
+- Every declared hands entry is written; it holds no blend (`laid` is refused).
 - `/4`–`/6` are lifted by the tool's one-way migration to `/7`
   (`graphmigrate.seven`) — and a current file is never migrated, so a
   migrated wire the owner cuts stays cut through a save and a reload.
@@ -19,8 +19,8 @@ import json
 
 import pytest
 
+from hyperspace import framewords, graphview, loadable, ui_fx
 from hyperspace import graph as G
-from hyperspace import graphview, loadable, ui_fx
 from hyperspace.headless import make_app
 from hyperspace.outputs import OutputDraw, Switches
 from tools.migration import graphmigrate as M
@@ -30,9 +30,10 @@ from tools.migration import oldsection as O
 SIZE = (240, 150)
 SEVEN = loadable.SAVE_SCHEMA    # the schema a load reads, read as it is
 SAVED = M.SAVE_SCHEMA           # what a save writes
-# today's frame: what a section-less old loadable patch migrates to (`wired_of(Wiring())`;
-# its look-back off in the old values — none drawn)
-TODAY = [("shape.1", "scene.geometry"), ("scene", "output.all.image"),
+# the `/7` frame a section-less old loadable patch is lifted to (`wired_of(Wiring())`;
+# its look-back off in the old values — none drawn): the hands and their
+# guide on All outputs' own ports, which the later rungs make composites
+SEVENTH = [("shape.1", "scene.geometry"), ("scene", "output.all.image"),
          ("hands.1.layer", "output.all.hands"), ("hands.1.layer", "output.all.guide"),
          ("pattern.1", "shape.1.faces"), ("hands.1", "hands.1.layer.hands")]
 
@@ -92,7 +93,10 @@ def test_the_renderer_and_the_canvas_draw_nothing_unasked():
     assert G.Wiring() == G.EMPTY
     w = M.wired_wiring(O.OldWiring())
     assert isinstance(w, G.Wiring)
-    assert sorted((x.src, x.dst) for x in w.wires) == sorted(TODAY)
+    # (the factory frame: the hands and their guide laid over the scene)
+    camera = ("camera.1", "scene.camera")
+    assert sorted({(x.src, x.dst) for x in w.wires} - {camera}) == sorted(
+        set(_pairs(framewords.FACTORY_SECTION)) - {camera})
     assert graphview._frame_doc(None) == G.read_graph({"frame": "wired"}).to_json()
     assert graphview.frame_of(None).wires == ()
 
@@ -189,13 +193,20 @@ def test_the_migration_drops_the_values_of_effects_not_in_the_section():
 # ---------------------------------------------------------------- old files, one way
 
 def test_an_old_section_less_loadable_migrates_to_todays_frame():
-    """A `/2` with no section is today's
-    frame, each hidden edge a wire, as `/7`."""
-    out, notes = M.seven({"schema": "hyperspace.preset/2", "values": {}}, {})
+    """A `/2` with no section is lifted to `/7` with each hidden edge a
+    wire, and by the whole ladder to the factory frame: the hands laid over
+    the scene by one composite and their guide by a second, into All
+    outputs' picture."""
+    old = {"schema": "hyperspace.preset/2", "values": {}}
+    out, notes = M.seven(old, {})
     assert out["schema"] == M.WIRED_SCHEMA and notes == []
-    assert sorted(_pairs(out["graph"])) == sorted(TODAY)
-    spec = G.read_graph(out["graph"])
+    assert sorted(_pairs(out["graph"])) == sorted(SEVENTH)
+    got = loadables.migrate(old).doc
+    assert got["schema"] == SEVEN
+    assert sorted(_pairs(got["graph"])) == sorted(_pairs(framewords.FACTORY_SECTION))
+    spec = G.read_graph(got["graph"])
     assert spec.notes == ()
+    assert spec.composites() == (G.CompositeAt(), G.CompositeAt(2))
 
 
 def test_a_seven_frame_reads_no_placement():
@@ -211,11 +222,15 @@ def test_a_seven_frame_reads_no_placement():
     assert not hasattr(G, "_place") and not hasattr(G, "_place_one")
 
 
-def test_the_hands_entries_and_laid_are_always_written():
+def test_every_declared_hands_entry_is_written_and_holds_no_blend():
     """A wired frame writes every declared hands node — none is there
-    undeclared, the first neither — and `laid` on the layer's, `over` too."""
+    undeclared, the first neither; an entry's `laid` is refused in words
+    (the blend is the composite's that lays the layer)."""
     got = G.read_graph({"frame": "wired"}).to_json()
     assert got["nodes"] == []
     got = G.read_graph({"frame": "wired", "nodes": [
-        {"kind": "hands", "instance": 2, "draw": "lines", "laid": "depth"}]}).to_json()
-    assert got["nodes"] == [{"kind": "hands", "instance": 2, "draw": "lines", "laid": "depth"}]
+        {"kind": "hands", "instance": 2, "draw": "lines"}]}).to_json()
+    assert got["nodes"] == [{"kind": "hands", "instance": 2, "draw": "lines"}]
+    with pytest.raises(G.GraphError, match="hands node: no key 'laid'"):
+        G.read_graph({"frame": "wired", "nodes": [
+            {"kind": "hands", "instance": 2, "draw": "lines", "laid": "depth"}]})

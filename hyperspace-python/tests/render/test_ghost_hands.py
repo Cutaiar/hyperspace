@@ -22,7 +22,7 @@ from support.ghost import H, W, both, hand_mask, tracker
 from support.hands_node import BEHIND, IN_SCENE, _rig
 from support.outputs import rig, run, views, wviews
 from support.params import make
-from wiredframe import Thru
+from wiredframe import Shows, Thru
 
 from hyperspace import geometry as geo
 from hyperspace import ghost
@@ -866,7 +866,7 @@ def test_through_with_no_hand_showing_draws_the_same(ctx, src):
     elif src == "no hand":
         r.hands_source.skeleton = {}
     else:
-        sw = [S(hands=False), Thru(hands=False)]
+        sw = [Shows(hands=False), Thru(hands=False)]
     a, b = run(ctx, r, wviews(ctx, r, *sw))
     assert np.array_equal(a, b), src
     assert r.ghost_of("hands.1").guide_tex is None, src

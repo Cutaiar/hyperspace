@@ -1,7 +1,7 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "resize-crop",
- "note": "plan 34 T4's proof preset (a test fixture, never a factory preset): channel a's still cropped to its left-centre half (resize.crop_x 0.35, crop_w 0.5, crop_h 0.5) at 128, through acid.2 onto output 2 alone (channel.a → resize.image, resize → acid.2.image, acid.2 → output.2.image) — the effect runs at the resize's size",
+ "note": "plan 34 T4's proof preset (a test fixture, never a factory preset): channel a's still cropped to its left-centre half (resize.crop_x 0.35, crop_w 0.5, crop_h 0.5) at 128, through acid.2 onto output 2 alone (channel.a \u2192 resize.image, resize \u2192 acid.2.image, acid.2 \u2192 output.2.image) \u2014 the effect runs at the resize's size",
  "values": {
   "shape.1.form": 3,
   "shape.1.speed": 0.2,
@@ -111,18 +111,33 @@
   {"kind": "hands"},
   {"kind": "resize"},
   {"kind": "effect", "file": "acid", "instance": 2},
-  {"kind": "camera"}
+  {"kind": "camera"},
+  {"kind": "composite"},
+  {"kind": "composite", "instance": 2},
+  {"kind": "composite", "instance": 3},
+  {"kind": "composite", "instance": 4}
  ],
  "wires": [
   {"from": "channel.a", "to": "resize.1.image"},
   {"from": "resize.1", "to": "acid.2.slot.1.image"},
-  {"from": "acid.2.slot.1", "to": "output.2.image"},
   {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
-  {"from": "scene", "to": "output.all.image"},
-  {"from": "hands.1.layer", "to": "output.all.hands"},
-  {"from": "hands.1.layer", "to": "output.all.guide"},
   {"from": "pattern.1", "to": "shape.1.faces"},
-  {"from": "hands.1", "to": "hands.1.layer.hands"}
- ]}
+  {"from": "hands.1", "to": "hands.1.layer.hands"},
+  {"from": "scene", "to": "composite.1.under"},
+  {"from": "hands.1.layer", "to": "composite.1.over"},
+  {"from": "hands.1", "to": "hands.1.guide.hands"},
+  {"from": "composite.1", "to": "composite.2.under"},
+  {"from": "hands.1.guide", "to": "composite.2.over"},
+  {"from": "acid.2.slot.1", "to": "composite.3.under"},
+  {"from": "hands.1.layer", "to": "composite.3.over"},
+  {"from": "composite.3", "to": "composite.4.under"},
+  {"from": "hands.1.guide", "to": "composite.4.over"},
+  {"from": "composite.2", "to": "output.all.image"},
+  {"from": "composite.4", "to": "output.2.image"}
+ ]},
+ "groups": [
+  {"id": "group.1", "name": "hands overlay", "nodes": ["render:composite.1", "render:composite.2"], "open": false},
+  {"id": "group.2", "name": "hands overlay", "nodes": ["render:composite.3", "render:composite.4"], "open": false}
+ ]
 }

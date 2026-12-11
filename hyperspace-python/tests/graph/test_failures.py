@@ -18,7 +18,9 @@ SCENE = (("shape.1", "scene.geometry"), ("scene", "output.1.image"))
 OTHER = (("channel.a", "output.2.image"),)
 FACES = (*SCENE, *OTHER, ("pattern.1", "kaleido.1.slot.1.image"), ("kaleido.1.slot.1", "shape.1.faces"))
 HANDS = (*SCENE, *OTHER, ("hands.1", "scene.geometry"))
-LAYER = (*SCENE, *OTHER, ("hands.1", "hands.1.layer.hands"), ("hands.1.layer", "output.1.hands"))
+LAYER = (("shape.1", "scene.geometry"), ("scene", "composite.1.under"),
+         ("hands.1", "hands.1.layer.hands"), ("hands.1.layer", "composite.1.over"),
+         ("composite.1", "output.1.image"), *OTHER)
 DELAY = (*SCENE, ("scene", "delay.1.image"), ("delay.1", "output.2.image"),
          ("channel.a", "output.3.image"))
 END = (*SCENE, *OTHER)

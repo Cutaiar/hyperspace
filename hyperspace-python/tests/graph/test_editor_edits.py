@@ -27,23 +27,26 @@ def test_an_edit_lands_through_the_section_as_one_undo_step_and_a_refusal_change
     assert edit.wire("hands.1", "output.1.image") == (
         "wire hands.1 → output.1.image — hands.1 makes geometry, output.1.image takes a picture")
     assert pushed == [] and rig.loaded_patch.graph.doc == base
-    assert edit.wire("hands.1.layer", "output.2.hands") is None
-    assert pushed == ["wire hands.1.layer → output.2.hands"]
-    assert edit.said == "wired hands.1.layer → output.2.hands"
-    assert G.Wire("hands.1.layer", "output.2.hands") in stub.wiring.wires
+    assert edit.wire("hands.1.layer", "output.2.hands") == (
+        "wire hands.1.layer → output.2.hands — output.2 has no port 'hands' (it takes image)")
+    assert pushed == [] and rig.loaded_patch.graph.doc == base
+    assert edit.wire("hands.1.layer", "output.2.image") is None
+    assert pushed == ["wire hands.1.layer → output.2.image"]
+    assert edit.said == "wired hands.1.layer → output.2.image"
+    assert G.Wire("hands.1.layer", "output.2.image") in stub.wiring.wires
     assert rig.lib.is_dirty(LOADABLE)
     assert loadable.GRAPH_KEY in rig.loaded_patch.document("Base")
-    assert edit.wire("scene", "output.2.hands") is None          # replaces it
+    assert edit.wire("scene", "output.2.image") is None          # replaces it
     wires = set(rig.loaded_patch.graph.spec.wires)
-    assert G.Wire("scene", "output.2.hands") in wires
-    assert G.Wire("hands.1.layer", "output.2.hands") not in wires
+    assert G.Wire("scene", "output.2.image") in wires
+    assert G.Wire("hands.1.layer", "output.2.image") not in wires
     # an effect wired after a node: a branch reaching nothing, not a
     # short-key `after`
     assert edit.wire("hands.1.layer", "palette.1.slot.1.image") is None
     assert "palette.1" in graphview.unreached(rig.loaded_patch.graph.spec)
     assert edit.unwire("hands.1.layer", "palette.1.slot.1.image") is None
     assert edit.drop_node("palette.1") is None
-    assert edit.unwire("scene", "output.2.hands") is None
+    assert edit.unwire("scene", "output.2.image") is None
     assert not [w for w in rig.loaded_patch.graph.spec.wires if w.node == "output.2"]
     # (no default edge is left to refuse - a wire the section
     # does not have is the one refusal)
@@ -56,9 +59,9 @@ def test_an_edit_lands_through_the_section_as_one_undo_step_and_a_refusal_change
                                              {"kind": "effect", "file": "palette"}]})
     rig.lib.load(LOADABLE, "Placed")
     before = set(rig.loaded_patch.graph.spec.wires)
-    assert edit.wire("palette.1.slot.1", "output.1.hands") is None
+    assert edit.wire("palette.1.slot.1", "output.1.image") is None
     spec = rig.loaded_patch.graph.spec
-    assert set(spec.wires) - before == {G.Wire("palette.1.slot.1", "output.1.hands")}
+    assert set(spec.wires) - before == {G.Wire("palette.1.slot.1", "output.1.image")}
     # a geometry cable: the hands into the scene is a wire before the shape
     assert edit.wire("hands.1", "scene.geometry") is None
     into = [w.src for w in rig.loaded_patch.graph.spec.wires if w.dst == "scene.geometry"]
@@ -76,10 +79,10 @@ def test_an_edit_lands_through_the_section_as_one_undo_step_and_a_refusal_change
     before = stub.wiring.wires
     edit = graphview.Edit(graph=r.loaded_patch.graph,
                           push=lambda label: undo.push(label, load=True))
-    assert edit.wire("hands.1.layer", "output.2.hands") is None
+    assert edit.wire("hands.1.layer", "output.2.image") is None
     settle(r)
-    assert G.Wire("hands.1.layer", "output.2.hands") in stub.wiring.wires
-    assert r.undo.undo() and r.undo.status.endswith("wire hands.1.layer → output.2.hands")
+    assert G.Wire("hands.1.layer", "output.2.image") in stub.wiring.wires
+    assert r.undo.undo() and r.undo.status.endswith("wire hands.1.layer → output.2.image")
     assert stub.wiring.wires == before
 
 
