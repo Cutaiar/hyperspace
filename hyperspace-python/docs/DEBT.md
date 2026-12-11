@@ -34,6 +34,20 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a `cost` flag on `Param`, declared beside each such param (`@param … cost` in an effect file, a keyword on the registry's declaration helpers), which the allowlist reads, and which GRAPH's GPU chip can show.
 - **Cost while it stays:** a new frame-cost knob, or a renamed one, is open to a performer until someone adds it to the pattern.
 
+### client-batch-joins-held-step
+
+- **Where:** `hyperspace/surface/engine.py:Surface._push`
+- **What it does now:** a client's batch that lands while a step is held open on its stack (a person's held control such as a `turn` row or the base chase, or another client's gesture) pushes no step of its own and lands in the held one, under that holder's label. So client B's write during client A's gesture is A's to undo, and B's undo is refused `not-yours`.
+- **The proper fix:** let a held step and a client's own step coexist: the batch's step pushed beside the held one without closing it (a stack holding more than one open step), or the batch's writes recorded as a step of their own once the hold lets go.
+- **Cost while it stays:** the per-command rule (DECISIONS, "Interpolation is the engine's alone, and undo is per command") has this exception: a command sent during someone else's held gesture is not its sender's own step.
+
+### control-token-names-no-role
+
+- **Where:** `hyperspace/surface/wire/server.py:Server._hello`
+- **What it does now:** the control server makes one token at each open and writes it to `control.json`; any client holding it may say hello in any role the `control` entry's `roles` admit (`performer` and `plugin` by default; `panel` only when listed). The token proves the client is this user's, not which role it was granted.
+- **The proper fix:** a token per role (or per client), issued by the engine, so the token itself names the role (plan 104 §3.3) and a client cannot raise its own role by asking; the discovery file then holds only what its reader may use.
+- **Cost while it stays:** a local process that can read the user's files can claim any admitted role. Harmless while only `performer` and `plugin` are admitted (the same allowlist bar), but an entry that admits `panel` admits it to every reader of the file.
+
 ### edit-layer-holds-drawing-aids
 
 - **Where:** `hyperspace/graphview.py`: `cable_near`, `cables_near`, `drop_reach`, `THUMB_H`, `picture_hover`, `auto_layout`, `flow`

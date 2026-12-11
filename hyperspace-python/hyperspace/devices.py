@@ -1962,6 +1962,7 @@ def kinds() -> dict[str, type[Base]]:
     from .media.ndi import NdiKind
     from .media.syphon import SyphonKind
     from .osc import OscDevice  # (osc.py imports pythonosc only when a server opens)
+    from .surface.wire.server import ControlDevice  # (imports zmq only when it opens)
     return {
         "midi": MidiDevice,
         "gamepad": PadDevice,
@@ -1976,6 +1977,7 @@ def kinds() -> dict[str, type[Base]]:
         "camera": CameraKind,
         "audio-in": AudioInDevice,          # an interface's channels, for the analyzers
         "analyzer": AnalyzerDevice,         # lanes of its own, from one source's taps
+        "control": ControlDevice,           # the control API's server: clients over ZeroMQ
     }
 
 

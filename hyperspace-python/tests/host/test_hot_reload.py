@@ -906,3 +906,59 @@ def test_a_save_of_view_py_keeps_every_placed_node_and_the_grip_in_the_world(
     finally:
         for o, cls in kept:
             o.__class__ = cls
+
+
+def test_a_save_of_the_control_api_keeps_every_client_connected(tmp_path, monkeypatch):
+    """The reloader over the control server's targets: a save of
+    `surface/engine.py` re-executes it and the modules after it (the
+    clients device, the server) and re-classes the live surface, device and
+    server; a client connected before it keeps its session and its socket,
+    and its next batch lands. Each module is re-executed from a copy, as
+    for deck.py above, and the classes are put back afterwards."""
+    from support.wire import Engine as Rig
+
+    from hyperspace.surface.wire import server as wire_server  # imported, so it can be reloaded
+    from hyperspace.surface.wire.client import Engine
+
+    names = ("surface.engine", "surface.device", "surface.wire.server")
+    assert wire_server.__name__ == "hyperspace.surface.wire.server"
+    copies = {}
+    for name in names:
+        mod = sys.modules[f"hyperspace.{name}"]
+        copy = tmp_path / f"{name}.py"
+        copy.write_text(Path(mod.__file__).read_text())
+        monkeypatch.setattr(mod, "__file__", str(copy))
+        copies[f"hyperspace.{name}"] = copy
+
+    def reload(m):
+        spec = importlib.util.spec_from_file_location(m.__name__, copies[m.__name__])
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        monkeypatch.setitem(sys.modules, m.__name__, fresh)
+        return fresh
+
+    monkeypatch.setattr(hotreload, "importlib", SimpleNamespace(reload=reload))
+    rig = Rig(tmp_path / "home")
+    live = [(o, type(o)) for o, _, _ in rig.devices.targets()]
+    try:
+        hot = HotReloader(rig.devices.targets, modules=names, period=0.0)
+        rig.start()
+        eng = Engine.connect(rig.dir, name="telephone")
+        server = rig.control.io
+        with rig.held():
+            st = copies["hyperspace.surface.engine"].stat()
+            os.utime(copies["hyperspace.surface.engine"], (st.st_atime, st.st_mtime + 5))
+            assert hot.poll(now=1.0) and hot.error == "", hot.error
+            assert type(rig.api) is sys.modules["hyperspace.surface.engine"].Surface
+            assert type(server) is sys.modules["hyperspace.surface.wire.server"].Server
+            assert type(rig.clients) is sys.modules["hyperspace.surface.device"].ClientsDevice
+        assert eng.set("shape.1.bright", value=2.0).ok
+        with rig.held() as r:
+            assert r.reg["shape.1.bright"].base == pytest.approx(2.0)
+            assert rig.control.io is server and list(rig.api.clients) == ["telephone"]
+        assert eng.snapshot()["client"] == "telephone"
+        eng.close()
+    finally:
+        rig.close()
+        for o, cls in live:
+            o.__class__ = cls
