@@ -26,8 +26,9 @@ feed, and the fast feeds it subscribed to.
   another run) is told ``gap`` and reads a snapshot.
 - **A fast feed** (`Feed`) is a client's subscription to a set of ids. Once
   a frame it holds, for each id that changed since it was last taken, the
-  base's norm, the effective norm, whether a performer owns it and whether a
-  Learn is armed on it: latest-wins, so a client that reads slowly drops
+  base's norm and value, the effective norm, whether a performer owns it,
+  whether a Learn is armed on it and its readout (`entry`); `values` says the
+  same of ids now, a client's first read: latest-wins, so a client that reads slowly drops
   frames, never falls behind. It is read in the scene-setter slot, so the
   effective value is the frame before's, as applied.
 
@@ -78,7 +79,7 @@ def owners(table: Any) -> dict[str, Any]:
     """Each performed param's performer row, as `Bindings.owner` answers it
     (the first performer row on it), read in one pass over the rows."""
     out: dict[str, Any] = {}
-    for b in table.bindings:
+    for b in getattr(table, "bindings", None) or ():
         if b.is_performer:
             out.setdefault(b.target, b)
     return out
@@ -209,6 +210,44 @@ class Watch:
                 self.say({"kind": "params", "deck": words})
 
 
+def entry(p: Any, owned: bool, learning: bool) -> tuple[tuple, dict[str, Any]]:
+    """What a fast feed says of `p`: (what it compares, what it sends) — the
+    base's norm and value in its own units, the effective norm, whether a
+    performer owns it and whether a Learn is armed on it, and its readout."""
+    norm, eff = round(p.norm, 6), round(p.eff_norm, 6)
+    key = (norm, eff, owned, learning)
+    return key, {"norm": norm, "value": _base(p), "eff": eff, "owned": owned,
+                 "learning": learning, "text": p.text()}
+
+
+def _base(p: Any) -> Any:
+    v = p.base
+    if p.kind is Kind.TOGGLE:
+        return bool(v)
+    if p.kind is Kind.ENUM:
+        return int(v)
+    return num(v)
+
+
+def values(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any]]:
+    """What a fast feed would say of each of `ids` now: a client's first read
+    of an id, before its feed has sent it. An id its deck lacks, or that has
+    no norm (a trigger, a text param), is left out."""
+    deck = surface.deck_of(by)
+    owned = owners(deck.table)
+    learning = getattr(getattr(deck, "learn", None), "learning", None)
+    out = {}
+    for pid in ids:
+        p = deck.reg.get(pid)
+        if p is None or p.kind in (Kind.TRIGGER, Kind.TEXT):
+            continue
+        try:
+            out[pid] = entry(p, pid in owned, pid == learning)[1]
+        except Exception:  # noqa: BLE001, S112 — a param that will not read now is left out
+            continue
+    return out
+
+
 @dataclass
 class Feed:
     """One client's fast feed: the ids it watches, what it was last told of
@@ -235,12 +274,11 @@ class Feed:
                 now = (round(p.norm, 6), round(p.eff_norm, 6), pid in self.owned, pid == learning)
                 if self.told.get(pid) == now:
                     continue
-                said = p.text()
+                now, said = entry(p, pid in self.owned, pid == learning)
             except Exception:  # noqa: BLE001, S112 — a param that will not read now is skipped this frame
                 continue
             self.told[pid] = now
-            self.waiting[pid] = {"norm": now[0], "eff": now[1], "owned": now[2],
-                                 "learning": now[3], "text": said}
+            self.waiting[pid] = said
 
     def take(self) -> dict[str, dict[str, Any]]:
         out, self.waiting = self.waiting, {}

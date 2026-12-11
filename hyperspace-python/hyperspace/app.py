@@ -98,6 +98,7 @@ from . import (
     surfaces,
     tempo,
     totem,
+    ui_client,
     ui_kit,
     ui_media,
 )
@@ -2660,8 +2661,13 @@ def main(argv: list[str] | None = None) -> None:
     undos.where(lambda: panel.in_meta_section())
     device_reg.point(meta.pointer, meta.panel_pointer)
     # the control API: a client's batches land after every listed device, in the
-    # scene-setter slot, on the deck its pointer is on (a new one: the panel's)
-    device_reg.clients = control_api.ClientsDevice(control_api.Surface(meta=meta))
+    # scene-setter slot, on the deck its pointer is on (a new one: the panel's). The
+    # panel is one of its clients, on its own pointer
+    api = control_api.Surface(meta=meta)
+    device_reg.clients = control_api.ClientsDevice(api)
+    panel.client = ui_client.PanelClient(
+        api, device_reg.clients, meta.panel_pointer,
+        held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)))
     node_desk.install(meta, device_reg)     # what each deck's patch points its desks at
     # who holds what names a pad's rows, so the list is read again when it
     # changes; a mapping on either deck moves the controller mapped
@@ -2690,6 +2696,7 @@ def main(argv: list[str] | None = None) -> None:
         *[(ch, "media.channels", "Channel") for ch in media.state.channels.values()],
         (media.folder, "media.folder", "MediaFolder"),
         (panel, "ui", "Panel"),
+        *panel.client.targets(),           # the panel's client of the control API
         *([(panel._pad_nvg, "ui_pad_nvg", "Surface")] if "_pad_nvg" in panel.__dict__ else []),
         (control, "control", "Control"),
         (audio, "audio", "AudioEngine"),

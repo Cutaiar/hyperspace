@@ -8,7 +8,7 @@ import pytest
 from imgui_bundle import imgui, implot
 
 from hyperspace import grip as grips
-from hyperspace import hands, lfo, routing, tempo, ui
+from hyperspace import hands, lfo, routing, surface, tempo, ui, ui_client
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.control import Control
 from hyperspace.library import Library
@@ -116,8 +116,17 @@ def build_rig(tmp_path, renderer=None, audio=None):
     today = G.with_channels(G.read_graph(frame_runs.section()), "a")
     loaded_patch.graph.land(today, today.to_json())
     panel.router = router
+    # the panel a client of the control API, as app.main makes it; with no frame
+    # here to poll the clients' slot, the panel's next frame lands what it sent
+    api = surface.Surface(deck=SimpleNamespace(reg=reg, table=table, router=router,
+                                               loaded_patch=loaded_patch, clock=clock,
+                                               learn=getattr(panel, "learn", None)))
+    clients = surface.ClientsDevice(api)
+    panel.client = ui_client.PanelClient(
+        api, clients, held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)), lands=True)
     r = SimpleNamespace(panel=panel, lib=lib, reg=reg, view=view, chain=chain, router=router,
-                        slots=slots, clock=clock, lfos=lfos, loaded_patch=loaded_patch)
+                        slots=slots, clock=clock, lfos=lfos, loaded_patch=loaded_patch,
+                        api=api, clients=clients)
     try:
         yield r
     finally:
