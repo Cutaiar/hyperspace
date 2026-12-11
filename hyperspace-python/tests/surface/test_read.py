@@ -277,3 +277,53 @@ def test_a_trigger_or_a_text_param_is_said_unwatched(rig):
     t = rig.api.hello("telephone")
     got = rig.api.subscribe(t, ["grip.target", "shape.1.reset", "shape.1.bright"])
     assert got == {"ids": ["shape.1.bright"], "unknown": [], "unwatched": ["grip.target", "shape.1.reset"]}
+
+
+def test_a_text_param_reads_unwritable_and_a_trigger_writable_only_to_a_role_that_presses(rig):
+    t = rig.api.hello("telephone")
+    plug = rig.api.hello("plugin", role=surface.PLUGIN)
+    rig.api.now = 10.0
+    snap = rig.api.snapshot(t)
+    assert _row(snap, "grip.target")["writable"] is False
+    assert _row(snap, "shape.1.bright")["writable"] is True
+    trig = rig.reg["shape.1.reset"]
+    assert t.can_write(trig) == (t.may("press") is None)
+    assert plug.can_write(trig) == (plug.may("press") is None)
+    rec = next(r for r in rig.api.describe(t)["params"] if r["id"] == "grip.target")
+    assert rec["writable"] is False
+
+
+def test_a_route_edited_in_place_is_said_as_a_table_change(rig):
+    rig.api.hello("telephone")
+    row = Binding("hand:0", "shape.1.bright", "push", 0.25)
+    rig.table.add(row)
+    _frame(rig)
+    seq = rig.api.watched.seq
+    row.value = 0.75
+    _frame(rig)
+    assert "table" in _kinds(rig, seq)
+
+
+def test_a_param_added_or_removed_is_said_so_descriptions_are_read_again(rig):
+    rig.api.hello("telephone")
+    _frame(rig)
+    seq = rig.api.watched.seq
+    rig.reg.trigger("test.new", "new", lambda: None)
+    _frame(rig)
+    assert "params" in _kinds(rig, seq)
+    seq = rig.api.watched.seq
+    rig.reg.remove("test.new")
+    _frame(rig)
+    assert "params" in _kinds(rig, seq)
+
+
+def test_a_place_read_from_another_engine_run_is_a_gap_whatever_its_number(rig):
+    t = rig.api.hello("telephone")
+    rig.api.now = 10.0
+    snap = rig.api.snapshot(t)
+    _frame(rig)
+    assert "gap" not in [e["kind"] for e in rig.api.events(snap["seq"], snap["run"])["events"]]
+    again = surface.Surface(deck=rig.deck)
+    again.hello("telephone")
+    got = again.events(snap["seq"], snap["run"])
+    assert got["events"] == [{"seq": got["seq"], "kind": "gap"}] and got["run"] != snap["run"]

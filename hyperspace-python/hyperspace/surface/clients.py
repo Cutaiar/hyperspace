@@ -29,7 +29,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..params import Param, is_meta_id, part_of
+from ..params import Kind, Param, is_meta_id, part_of
 from .refusal import ALIAS, COST, META, OUTSIDE, ROLE, Refusal
 
 PANEL, PERFORMER, PLUGIN = "panel", "performer", "plugin"
@@ -90,6 +90,14 @@ class Client:
         if verbs is None or verb in verbs:
             return None
         return Refusal(ROLE, ROLE_WORDS.format(role=self.role, verb=verb))
+
+    def can_write(self, p: Param) -> bool:
+        """Has this client a command that writes `p`: the allowlist lets it,
+        `p` is no text (which no command sets), and its role has the verb
+        `p` takes (`press` for a trigger, `set` for the rest)."""
+        if p.kind is Kind.TEXT or self.may_write(p) is not None:
+            return False
+        return self.may("press" if p.kind is Kind.TRIGGER else "set") is None
 
     def may_write(self, p: Param) -> Refusal | None:
         """Why this client may not write `p`'s base, or None: the allowlist."""
