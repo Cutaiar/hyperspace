@@ -5,7 +5,8 @@ feed, and the fast feeds it subscribed to.
   param's base, norm, readout and effective value, its performer where one
   owns it (`Bindings.owner`, in `Router.describe`'s words), whether the
   client may write it and whether a Learn is armed on it; the graph section
-  as a save writes it, the routes, the running ramps, the client's selection,
+  as a save writes it, the routes, the running ramps, the open questions
+  (`questions.Question`), the client's selection,
   the clients (each with its deck and its selection) and the loaded patch's
   name. It is stamped with the deck's graph epoch, the write
   serial and the event feed's sequence number, so a client knows which
@@ -18,7 +19,8 @@ feed, and the fast feeds it subscribed to.
 - **The event feed** (`Watch`) says what changed, never values: a batch's
   writes and who sent them, the write serial moved, a deck's graph landed
   (its new epoch), a deck's table changed, a patch loaded or saved, a ramp
-  ended, a client came or went or selected another node. `Watch.observe` compares a few numbers once
+  ended, a client came or went or selected another node, a question opened
+  or was answered. `Watch.observe` compares a few numbers once
   a frame, in the scene-setter slot: an idle engine costs that and nothing
   more. The feed is a log of the last `EVENTS` events by sequence number; a
   ``serial`` event takes the place of one at the log's end, so a steady
@@ -123,6 +125,8 @@ def snapshot(surface: Any, by: Any) -> dict[str, Any]:
                    "unit": g.unit, "seen": num(g.seen)}
                   for g in surface.glides if g.deck is deck and not g.ended],
         "selected": getattr(by, "selected", None),
+        "questions": [q.to_json(surface.words(q.deck)) for q in surface.asked.open.values()
+                      if q.deck is deck],
         "clients": [{"id": c.id, "role": c.role, "deck": surface.words(surface.deck_of(c)),
                      "selected": getattr(c, "selected", None)}
                     for c in surface.clients.values()],

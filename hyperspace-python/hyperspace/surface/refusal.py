@@ -33,11 +33,13 @@ NOT_YOURS = "not-yours"        # an undo or redo of a step another client made
 NOTHING = "nothing"            # nothing to undo or redo on the stack
 NO_NODE = "no-node"            # a graph verb's node or port is not in the graph
 NO_GESTURE = "no-gesture"      # a perform or an end of a gesture that was not begun
+NO_QUESTION = "no-question"    # an answer to a question that is not open
+ANSWERED = "answered"          # an answer to a question another client answered first
 REFUSED = "refused"            # an engine refusal with no code of its own (a graph verb's words)
 
 CODES = (NO_PARAM, KIND, BAD_VALUE, NO_CHOICE, MOVED, STALE_EPOCH, META, OUTSIDE, COST, ALIAS, ROLE,
          BAD_COMMAND, NO_CLIENT, FAILED, BUSY, NOT_YOURS, NOTHING, NO_NODE, NO_GESTURE,
-         REFUSED)
+         NO_QUESTION, ANSWERED, REFUSED)
 
 STALE_WORDS = "the graph changed since you read it; read again"
 
