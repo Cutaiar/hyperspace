@@ -576,7 +576,7 @@ def _slots(cfg: dict | None, scr: list | None = None, notes: list | None = None)
 
     out = []
     for k, e in enumerate(config.screens(cfg or {})):
-        sw = Switches(picture=bool(e["picture"]), hands=bool(e["hands"]), dim=float(e["dim"]),
+        sw = Switches(picture=bool(e["picture"]), dim=float(e["dim"]),
                       flip_x=bool(e.get("flip_x", False)), flip_y=bool(e.get("flip_y", False)))
         window = bool(e.get("window", True)) or k == 0
         name, monitor, said = placement.named(e["monitor"]), e["monitor"], ""
@@ -1152,7 +1152,7 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     page asked for it.
 
     `surfaces` (a `surfacelist.SurfaceList`): each window is presented through the surface
-    of the display it is on (`Handoff.surface`, step 6), after the publishers took the
+    of the display it is on (`Handoff.surface`, step 5), after the publishers took the
     picture, so what is published is never one projector's calibration.
 
     `recorder` (a `media.record.Recorder`): its start or stop asked since the last frame

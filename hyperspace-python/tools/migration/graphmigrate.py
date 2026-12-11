@@ -87,6 +87,7 @@ from . import (
     handmaskids,
     idrule,
     instanceids,
+    outputports,
     patternids,
     pictureids,
     poseids,
@@ -200,7 +201,11 @@ TWENTY_FIVE = 25
 # (`diveids`)
 TWENTY_SIX_SCHEMA = f"{LOADABLE_KIND}/26"
 TWENTY_SIX = 26
-SAVE_SCHEMA = TWENTY_SIX_SCHEMA
+# `/27`: an output takes one picture — what it laid over by its `hands`,
+# `guide` and `depth` ports is composites into its `image` (`outputports`)
+TWENTY_SEVEN_SCHEMA = f"{LOADABLE_KIND}/27"
+TWENTY_SEVEN = 27
+SAVE_SCHEMA = TWENTY_SEVEN_SCHEMA
 # an old section's first backdrop, which an effect placed after the scene sat after
 OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
@@ -3681,4 +3686,8 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         # a saved dive's place and turn its shape's pose, last
         doc = diveids.document(doc)
         doc = {**doc, "schema": TWENTY_SIX_SCHEMA}
+    if version is None or version < TWENTY_SEVEN:
+        # what an output laid over its picture, composites into its `image`
+        doc = outputports.loadable(doc, migrate_notes)
+        doc = {**doc, "schema": TWENTY_SEVEN_SCHEMA}
     return Forward(doc, tuple(notes), tuple(migrate_notes), migrated, frozenset(from_show))

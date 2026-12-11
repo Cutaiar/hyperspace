@@ -1,14 +1,16 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "field-knob",
  "note": "Any knob takes a field: Rings' distance from a Point, wired into Wave's Amount at a depth, so the wave is still at the Point and grows toward the edges. The sub band pumps the depth's base, the Amount; the right hand's height moves the Point across.",
  "graph": {"frame": "wired",
  "nodes": [
-  {"kind": "hands", "laid": "over"},
+  {"kind": "hands"},
   {"kind": "effect", "file": "point"},
   {"kind": "effect", "file": "rings"},
   {"kind": "effect", "file": "wave"},
-  {"kind": "camera"}
+  {"kind": "camera"},
+  {"kind": "composite"},
+  {"kind": "composite", "instance": 2}
  ],
  "wires": [
   {"from": "camera.1", "to": "scene.camera"},
@@ -17,10 +19,13 @@
   {"from": "scene", "to": "wave.1.slot.1.image"},
   {"from": "point.1.slot.1", "to": "rings.1.slot.1.field"},
   {"from": "rings.1.slot.1", "to": "wave.1.amount", "depth": 0.06},
-  {"from": "wave.1.slot.1", "to": "output.all.image"},
   {"from": "hands.1", "to": "hands.1.layer.hands"},
-  {"from": "hands.1.layer", "to": "output.all.hands"},
-  {"from": "hands.1.layer", "to": "output.all.guide"}
+  {"from": "wave.1.slot.1", "to": "composite.1.under"},
+  {"from": "hands.1.layer", "to": "composite.1.over"},
+  {"from": "hands.1", "to": "hands.1.guide.hands"},
+  {"from": "composite.1", "to": "composite.2.under"},
+  {"from": "hands.1.guide", "to": "composite.2.over"},
+  {"from": "composite.2", "to": "output.all.image"}
  ]},
  "values": {
   "hands.1.on": true,
@@ -55,5 +60,8 @@
  },
  "media": {
   "channels": {}
- }
+ },
+ "groups": [
+  {"id": "group.1", "name": "hands over", "nodes": ["render:hands.1", "render:hands.1.layer", "render:composite.1", "render:hands.1.guide", "render:composite.2"], "open": false}
+ ]
 }

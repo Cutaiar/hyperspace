@@ -98,7 +98,9 @@ from .routing import Binding, Macro, base_scheme, is_continuous, is_macro, meta_
 from .routing_sources import nsew
 
 KIND = "hyperspace.patch"
-# `/16` is what every save writes and the one version a load reads: a `/15`
+# `/17` is what every save writes and the one version a load reads: a `/16`
+# may say how a hands layer is laid at an output (`laid` on a hands entry) or
+# hold an outlet that fed an output's `hands`, `guide` or `depth`, a `/15`
 # still names an effect's first picture by its node (`acid.1`, `acid.1.image`)
 # and not its slot 1 (`acid.1.slot.1`), a placed node's turn `yaw` and `pitch`
 # and a cloud's place `pan.*` (a route's ends, a value), a `/14`
@@ -117,7 +119,7 @@ KIND = "hyperspace.patch"
 # backdrop, and a `/3` the retired Hue cycle, look-back or dream, so each
 # is lifted by tools/migrate_library.py (`tools/migration/fragments.py`),
 # as is every older patch and module preset
-VERSION = 16
+VERSION = 17
 SCHEMA = f"{KIND}/{VERSION}"
 READS = (VERSION,)
 # a module preset — `hyperspace.preset/1` with a `group`: refused, in

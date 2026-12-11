@@ -123,8 +123,6 @@ from .framewords import (
     DREAM_SIZE,
     HANDS_GROUP,
     LB_GROUP,
-    merge_entries,
-    through_wires,
 )
 from .groupwords import group_title
 from .params import PATCH_GROUPS, Kind, Param, Registry, rename_keys
@@ -778,7 +776,7 @@ HOVERS: dict[str, str] = {
     "hands": ("The tracked hands as geometry: wire them into a scene, or draw them alone as "
               "a hands layer."),
     "layer": "The hands drawn alone, to lay over a picture or put through effects.",
-    "guide": "The hands' labels and tethers, laid over last and never bent.",
+    "guide": "The hands' labels and tethers, to lay over a picture last.",
     "cloud": ("Points from the cloud device you pick for it — a shape with only "
               "vertices: wire it into a scene to see it."),
     INSTANCES_KIND: ("Copies of the shape or point cloud wired into it, laid out in a grid, "
@@ -805,7 +803,7 @@ HOVERS: dict[str, str] = {
                  "screen, from the body fitted to a point cloud. Wire a cloud into it, and it "
                  "into a cut's mask."),
     "echo": "The k-th newest look-back frame.",
-    "output": "A window: shows its picture, the hands over it, the guide over all.",
+    "output": "A window: shows the one picture wired into it.",
     rgraph.ALL_OUTPUTS: ("The meta controller's bus: a window shows it by a cable from here, unless the "
                          "patch cuts that cable or wires that port itself."),
     rgraph.CANVAS: ("The picture behind this page's nodes: output 1's, until a picture is "
@@ -829,10 +827,10 @@ FOLLOWS_ALREADY = "the Canvas already shows output 1"
 # the meta controller's bus cables from All outputs into each
 # window (`graph.BusCuts`) — which of them stand is the loadable patch's
 # (`loadable.LoadedPatch.bus`, saved under `bus`), in words
-BUS_SAID = ("the bus cable: All outputs' {port} on {label} — cut it and {label} shows "
-            "nothing there with this patch (a patch saves its cuts)")
-BUS_IDLE = "nothing is wired into All outputs' {port}"
-BUS_SAME_PORT = "All outputs' {port} goes into a window's {port} (output.1.{port} …)"
+BUS_SAID = ("the bus cable: All outputs' picture on {label} — cut it and {label} shows "
+            "nothing with this patch (a patch saves its cuts)")
+BUS_IDLE = "nothing is wired into All outputs"
+BUS_SAME_PORT = "All outputs' picture goes into a window's (output.1.image …)"
 BUS_NO_SHOW = "no patch is loaded: a patch holds which cables from All outputs stand"
 BUS_NO_EFFECT = ("{wire} is a bus cable: put the node on All outputs' picture, or "
                  "wire the window a picture of its own")
@@ -1437,7 +1435,7 @@ def frame_of(spec, render_graph=None):
         effects = tuple(rgraph.EffectAt(*rgraph.split_instance(e), slots=k)
                         for e, k in sorted(most.items()))
         return rgraph.GraphSpec(
-            hands=tuple(wiring.nodes()), laid=wiring.blend, laid_on=wiring.laid_on,
+            hands=tuple(wiring.nodes()),
             effects=effects, others=tuple(("composite", c) for c in wiring.composites),
             wires=tuple(wiring.wires))
     return rgraph.read_graph({rgraph.FRAME_KEY: rgraph.WIRED_FRAME})
@@ -5701,7 +5699,7 @@ def _frame_order(wires: list[dict]) -> list[dict]:
     section's own wires first, as they stand, then the frame's — the
     scene's geometry, the look-back laid on (its
     occluder, the "add" composite and the dream feeding it), the run,
-    All outputs' picture, hands and guide, the recorded picture's composite
+    All outputs' picture, the recorded picture's composite
     and the look-back's record (`lookback.image`, where the capture was). A
     stable sort: only `scene.geometry` takes several wires, and theirs keep
     their order (it is the draw order). So an edit that brings a frame back
@@ -5730,7 +5728,6 @@ def _frame_order(wires: list[dict]) -> list[dict]:
             and kind_of(x["to"].rpartition(".")[0]) == "composite"}
     groups = {"scene.geometry": 1, "lookback.occluder": 3,
               "dream.image": 3, f"{rgraph.ALL_OUTPUTS}.image": 6,
-              f"{rgraph.ALL_OUTPUTS}.hands": 7, f"{rgraph.ALL_OUTPUTS}.guide": 8,
               "lookback.image": 10}
 
     def group(x: dict) -> int:
@@ -6056,8 +6053,8 @@ ADDED = {
     "shape": "wire it into scene.geometry",
     "pattern": ("wire it into a shape's faces (shape.1.faces …; unwired, the faces are "
                 "plain) and a channel into {name}.media"),
-    "layer": "wire it into an output's hands or a composite's over",
-    "guide": "wire it into an output's guide",
+    "layer": "wire it into a composite's over (starters ▸ hands over does it on a cable)",
+    "guide": "wire it into a composite's over, after the layer's",
 }
 
 
@@ -6245,7 +6242,9 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
             return why
     doc = _with_frame(_doc(edit))
     before = _named(doc)
-    all_in = f"{rgraph.ALL_OUTPUTS}.image"
+    # (All outputs' picture, under the hands laid over it: a starter that
+    # takes it leaves them on)
+    all_in = picture_port(_spec(edit), f"{rgraph.ALL_OUTPUTS}.image")
     if which == "feedback":
         if cable is None:                   # the picker: the scene's one picture, as tracers
             src, dst, n = _scene_feed(doc)
@@ -7462,10 +7461,9 @@ def render_key(edit: Edit, node: str, on: bool) -> str | None:
 
 # ---- the OUTPUT and LOOKBACK pages as views of the wires.
 # A page sets a picture port (a window's, All outputs', the look-back's
-# capture) and a window's "hands through the effects" — each a GRAPH edit
-# through `_land`: one undo step, GRAPH's refusals, and the frame in its
-# canonical wire order, so an edit put back leaves the frame as it was.
-# The mutes are the window's, never written here.
+# capture) — a GRAPH edit through `_land`: one undo step, GRAPH's
+# refusals, and the frame in its canonical wire order, so an edit put back
+# leaves the frame as it was. The mute is the window's, never written here.
 
 AS_ALL = "as All outputs"      # a window's picture port by the meta controller's bus cable
 NOTHING = "nothing"            # a window's: `ground` wired; All outputs', the capture: no wire
@@ -7476,19 +7474,6 @@ PICTURE_ORDER: dict[str, int] = {
     "scene": 1, "layer": 1, "guide": 1,
     "effect": 2, "slot": 2, "composite": 2, "resize": 2,
 }
-THROUGH_NO_LAYER = ("hands through the effects: All outputs lays no hands layer over its "
-                    "picture — wire a hands layer into output.all.hands on GRAPH")
-THROUGH_OWN_PICTURE = ("{label} shows {src} by its own wire: the hands go through All "
-                       "outputs' effects — set its picture to \"as All outputs\" first")
-# a window whose picture cable from All outputs is cut shows no
-# picture to put the hands through; one whose hands port the loadable patch wires
-# keeps that wire (the toggle never drops a wire it did not write)
-THROUGH_NO_PICTURE = ("{label} shows no picture: its cable from All outputs is cut — "
-                      "set its picture to \"as All outputs\" first")
-THROUGH_OWN_HANDS = ("{label}'s hands port is wired ({src} → output.{n}.hands): through "
-                     "puts the hands in its picture instead — unwire that port first")
-
-
 def page_spec(spec):
     """The wired frame a page reads: `spec` itself; with no loadable
     patch landed, the frame a GRAPH edit starts from (`_frame_doc`) read
@@ -7542,23 +7527,27 @@ def _into(spec, dst: str) -> str | None:
     return next((w.src for w in (spec.wires if spec is not None else ()) if w.dst == dst), None)
 
 
+def picture_port(spec, port: str) -> str:
+    """The port a pick for `port` lands in: `port` itself, or, where hands
+    are laid over its picture (`graph.overlays`), the `under` of the
+    composite nearest the picture — a pick changes what the hands are over,
+    never takes them off."""
+    passed = rgraph.overlays(spec.all_wires(), _into(spec, port))[1] if spec is not None else ()
+    return f"{passed[-1]}.under" if passed else port
+
+
 def picture_now(spec, port: str, bus_cuts=None) -> str:
     """The combo's pick for `port` as section `spec` wires it: the source's
-    name; `ground`, or no wire (All outputs', the capture), "nothing"; a
-    window with no wire of its own, "as All outputs" while the meta controller's bus
-    cable into its picture stands (`bus_cuts`; None: every one),
-    else "nothing"; one putting the hands through All outputs' picture
-    (`is_through`), "as All outputs" (a through over nothing — the scene
-    off — "nothing")."""
+    name, read behind the hands laid over it (`picture_port`); `ground`, or
+    no wire (All outputs', the capture), "nothing"; a window with no wire of
+    its own, "as All outputs" while the meta controller's bus cable into its
+    picture stands (`bus_cuts`; None: every one), else "nothing"."""
     n = _window(port)
-    if n is not None and is_through(spec, n, bus_cuts):
-        under = rgraph.through_of(spec.wiring(), n, bus_cuts)[1]
-        return AS_ALL if under is not None else NOTHING
-    src = _into(spec, port)
-    if src is None:
+    if _into(spec, port) is None:
         standing = n is not None and (bus_cuts is None or bus_cuts.has(rgraph.bus_wire(n, "image")))
         return AS_ALL if standing else NOTHING
-    return NOTHING if src == rgraph.GROUND else src
+    src = _into(spec, picture_port(spec, port))
+    return NOTHING if src in (None, rgraph.GROUND) else src
 
 
 def picture_label(spec, name: str, slots=()) -> str:
@@ -7569,63 +7558,16 @@ def picture_label(spec, name: str, slots=()) -> str:
     return label_of(name, slots)
 
 
-def is_through(spec, n: int, bus_cuts=None) -> bool:
-    """Whether window `n` puts the hands through the effects: its picture
-    a chain over a composite laying a hands layer (`graph.through_of`;
-    `bus_cuts`, the bus cables standing)."""
-    return spec is not None and rgraph.through_of(spec.wiring(), n, bus_cuts) is not None
-
-
-def _drop_through(doc: dict, n: int) -> bool:
-    """Window `n`'s "hands through the effects" taken out of section `doc`
-    (the inverse of `framewords.through_wires`): the wire into
-    its picture, the chain of slots back to the
-    composite and the composite — each that nothing else reads, with its
-    entry (a slot: its effect's `slots` one down, `drop_slots`) and its
-    wires — and the `ground` the through put on its hands
-    port, so the layer is laid over again. A through over nothing (the
-    scene off) leaves `ground` on the picture port. False: not through."""
-    wires = doc.get("wires", [])
-    into = {x["to"]: x["from"] for x in wires}
-    port = f"output.{n}."
-    chain: list[str] = []
-    src = into.get(port + "image")
-    while kind_of(src) == "slot" and src not in chain:
-        chain.append(src)
-        src = into.get(f"{src}.image")
-    if kind_of(src) != "composite" or kind_of(into.get(f"{src}.over")) != "layer":
-        return False
-    chain.append(src)
-    under = into.get(f"{src}.under")
-    left = [x for x in wires if x["to"] != port + "image"
-            and not (x["to"] == port + "hands" and x["from"] == rgraph.GROUND)]
-    gone: set[str] = set()
-    for name in chain:                     # the window's end first, back to the composite
-        if any(x["from"] == name for x in left):
-            break                          # (read by something else: kept, and what feeds it)
-        gone.add(name)
-        left = [x for x in left if x["to"].rpartition(".")[0] != name]
-    dropped = [x for x in wires if x not in left]
-    doc["wires"] = left
-    doc["nodes"] = [e for e in doc.get("nodes", []) if _node_name(e) not in gone]
-    # a slot gone is its effect's `slots` one down (its wires went above)
-    drop_slots(doc, [x for x in gone if kind_of(x) == "slot"])
-    if under is None:
-        doc["wires"].append({"from": rgraph.GROUND, "to": port + "image"})
-    _keep_declared(doc, [x["from"] for x in dropped if x["from"] not in gone])
-    return True
-
-
 def set_picture(edit: Edit, port: str, choice: str) -> str | None:
     """A page's picture combo: `choice` into `port` — a
     window's (`output.N.image`), All outputs' or the look-back's capture —
-    the one wire into that port and nothing else. A source is
-    `render_wire(…, port)`; "nothing" is `ground` into a window's port, no
-    wire into the others'; "as All outputs" is the meta controller's bus cable into the
-    window's picture: its own wire goes and the cable is joined if the show
-    had cut it. A through window's chain is not taken out with it (that is
-    the through tick's): what it leaves reaches nothing, drawn faint. One
-    undo step; a pick that is so already lands nothing ("already so")."""
+    the one wire into that port and nothing else; where hands are laid over
+    the port's picture the pick lands under them (`picture_port`). A source
+    is `render_wire(…, port)`; "nothing" is `ground` into a window's port,
+    no wire into the others'; "as All outputs" is the meta controller's bus
+    cable into the window's picture: its own wire goes and the cable is
+    joined if the show had cut it. One undo step; a pick that is so already
+    lands nothing ("already so")."""
     spec = _spec(edit)
     bus_cuts = _bus_cuts(edit)
     if picture_now(spec, port, bus_cuts) == choice:
@@ -7633,80 +7575,19 @@ def set_picture(edit: Edit, port: str, choice: str) -> str | None:
         return None
     n = _window(port)
     doc = _doc(edit)
-    if choice == NOTHING and n is not None:
+    at = port if choice == AS_ALL else picture_port(spec, port)
+    if choice == NOTHING and n is not None and at == port:
         choice = rgraph.GROUND
     if choice not in (AS_ALL, NOTHING):
-        return render_wire(edit, choice, port, doc=doc)
+        return render_wire(edit, choice, at, doc=doc)
     wires = doc.get("wires", [])
-    left = [x for x in wires if x["to"] != port]
+    left = [x for x in wires if x["to"] != at]
     gone = [x for x in wires if x not in left]
     doc["wires"] = left
     _keep_declared(doc, [x["from"] for x in gone])
     if choice == AS_ALL and n is not None:
         return _land(edit, doc, f"unwire {port}", f"{port}: {AS_ALL}",
                      bus_cuts=bus_cuts.joining(rgraph.bus_wire(n, "image")))
-    return _land(edit, doc, f"unwire {port}", f"unwired {port}")
+    return _land(edit, doc, f"unwire {at}", f"unwired {at}")
 
 
-def through_refusal(spec, n: int, slots=(), bus_cuts=None) -> str | None:
-    """Why window `n` cannot put the hands through the effects (the
-    checkbox drawn disabled, its hover these words), or None: All outputs
-    lays no hands layer over its picture (no hands to put through),
-    the window shows a picture of its own by a wire, (`bus_cuts`)
-    its picture cable from All outputs is cut so it shows none, or the
-    loadable patch wires its hands port itself — the toggle would drop that wire,
-    and it never drops a wire it did not write (through off puts back
-    exactly what through on took)."""
-    if kind_of(_into(spec, f"{rgraph.ALL_OUTPUTS}.hands")) != "layer":
-        return THROUGH_NO_LAYER
-    label = label_of(f"output.{n}", slots)
-    own = _into(spec, f"output.{n}.image")
-    if own is not None and own != rgraph.GROUND and not is_through(spec, n, bus_cuts):
-        return THROUGH_OWN_PICTURE.format(label=label, src=picture_label(spec, own))
-    if own is None and bus_cuts is not None and not bus_cuts.has(rgraph.bus_wire(n, "image")):
-        return THROUGH_NO_PICTURE.format(label=label)
-    hands = _into(spec, f"output.{n}.hands")
-    if hands is not None:
-        return THROUGH_OWN_HANDS.format(label=label, src=hands, n=n)
-    return None
-
-
-def set_through(edit: Edit, n: int, on: bool) -> str | None:
-    """OUTPUT's "hands through the effects" on window `n`, as wiring — the
-    wires it names and nothing else (no `_Wiring._put` rule): on, `framewords.through_wires` — a
-    composite laying All outputs' hands layer on its picture's head and a
-    new slot of each effect of its run, into `output.n.image` (with the
-    window's picture `ground`, the hands alone through), and `ground` into
-    `output.n.hands` (the layer goes through, not over again); off, those
-    wires and the composite and slots only they use (`_drop_through`).
-    The guide port is never touched. One undo step each. Refused in words:
-    All outputs laying no hands layer, a window with a picture of
-    its own."""
-    spec = _spec(edit)
-    if spec is None:
-        return "no patch is loaded"
-    label = label_of(f"output.{n}", getattr(edit, "slots", ()))
-    bus_cuts = _bus_cuts(edit)
-    if is_through(spec, n, bus_cuts) == on:
-        edit.said = "already so"
-        return None
-    doc = _doc(edit)
-    if not on:
-        _drop_through(doc, n)
-        return _land(edit, doc, f"hands over on output {n}",
-                     f"{label}: the hands over the effects")
-    why = through_refusal(spec, n, getattr(edit, "slots", ()), bus_cuts)
-    if why is not None:
-        return why
-    try:
-        got = through_wires(spec, n, bus_cuts)
-    except ValueError as e:                 # (an effect at its most slots)
-        return str(e)
-    port = f"output.{n}."
-    doc["nodes"] = merge_entries(doc.get("nodes", []),
-                                              [x for x in got if "kind" in x])
-    doc["wires"] = [x for x in doc.get("wires", [])
-                    if x["to"] not in (port + "image", port + "hands")]
-    doc["wires"] += [x for x in got if "kind" not in x]
-    return _land(edit, doc, f"hands through on output {n}",
-                 f"{label}: the hands through the effects")

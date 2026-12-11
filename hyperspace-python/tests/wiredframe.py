@@ -3,9 +3,9 @@
 A frame is its wires (`graph.build_graph`). A test that wants windows
 showing different things says, per window, whether it shows the picture,
 the hands, and the hands through the effects (`Shows`), and gets that
-output's own wires over All outputs': a port that shows nothing is
-`ground → output.<n>.<port>`, the hands through the effects is the OUTPUT
-page's edit (`framewords.through_wires`). Every window's mutes stay on.
+output's own picture wire over All outputs': the picture alone, the hands
+over nothing, the hands laid on before a second slot of each effect, or
+`ground`. Every window's mute stays on.
 
     graph([Shows(), Shows(through=True)], frame_runs.section("acid.1"))
     wire_switches(r, Thru(), Thru(picture=False))
@@ -47,7 +47,6 @@ def section(src: Any = None) -> dict:
             most[x.effect] = max(most.get(x.effect, 1), x.k)
         return G.GraphSpec(
             hands=tuple(src.nodes()),
-            laid=src.blend, laid_on=src.laid_on,
             effects=tuple(G.EffectAt(*G.split_instance(e), slots=k)
                           for e, k in sorted(most.items())),
             others=tuple(("composite", c) for c in src.composites),
@@ -59,56 +58,94 @@ def section(src: Any = None) -> dict:
 
 
 def output_wires(sec: dict, n: int, shows: Shows) -> list[dict]:
-    """Output `n`'s own wires (entries first, the dicts with `kind`) for
+    """Output `n`'s own picture (entries first, the dicts with `kind`) for
     `shows` over All outputs' in the wired section `sec`: none where it
-    shows what All outputs shows."""
+    shows what All outputs shows.
+
+    All outputs' picture is read as the frame says it: the run's picture,
+    the hands layer a composite lays over it and the guide a second lays
+    last (`graph.overlays`). A window then takes the picture alone, the
+    layer and the guide over it or over nothing, or — through — the layer
+    laid on the picture the run starts from and a new slot of each of the
+    run's effects, the guide last."""
     spec = G.read_graph(sec)
     wires = spec.wires
     assert not any(w.node == f"output.{n}" for w in wires), f"output.{n} is wired already"
-    allp = {w.port: w.src for w in wires if w.node == G.ALL_OUTPUTS}
+    into = {w.dst: w.src for w in wires}
+    behind, passed = G.overlays(wires, into.get(f"{G.ALL_OUTPUTS}.image"))
+    over = {c: into.get(f"{c}.over") for c in passed}
+    hands_at = next((c for c in passed if wired_kind(over[c]) == "layer"), None)
+    guide_at = next((c for c in passed if wired_kind(over[c]) == "guide"), None)
     inside = [w.src for w in wires if w.dst == "scene.geometry" and wired_kind(w.src) == "hands"]
-    if wired_kind(allp.get("hands")) == "layer":
-        layer = allp["hands"]
+    if hands_at is not None:
+        layer = over[hands_at]
     else:
         out_of = [k for k in sorted({1, *(h.n for h in spec.hands)})
                   if G.wired_hands_name(k) not in inside]
         layer = f"{G.wired_hands_name(out_of[0] if out_of else 1)}.layer"
-    port = f"output.{n}."
-    through = shows.hands and shows.through and (not inside or not shows.picture)
-    out: list[dict] = []
-    if through:
-        # the OUTPUT page's edit lays All outputs' hands layer through: with
-        # the hands drawn in the scene, All outputs lays none, so the layer
-        # it lays through is said to it; with no picture, the window's
-        # picture is ground first
-        more = [] if shows.picture else [FW.wire(G.GROUND, port + "image")]
-        if "hands" not in allp:
-            more.append(FW.wire(layer, f"{G.ALL_OUTPUTS}.hands"))
-        if more:
-            spec = G.read_graph({**sec, "wires": [*sec["wires"], *more]})
-        # (the hands go through, not over: `through_wires` grounds the
-        # hands, which an All outputs laying none needs not)
-        out += [w for w in FW.through_wires(spec, n)
-                if "hands" in allp or w != FW.wire(G.GROUND, port + "hands")]
-    elif not shows.picture and allp.get("image") is not None:
-        out.append(FW.wire(G.GROUND, port + "image"))
+    hands = layer.rpartition(".")[0]
+    guide = over[guide_at] if guide_at is not None else f"{hands}.guide"
+    blend = next((c.blend for c in spec.composites() if c.name == hands_at), "over")
+    depth = into.get(f"{hands_at}.depth") if hands_at is not None else None
     layered = shows.hands and (not inside or not shows.picture)
-    if not through:
-        over = layer if layered else None
-        if over != allp.get("hands"):
-            out.append(FW.wire(over if over is not None else G.GROUND, port + "hands"))
-    scene_guide = allp.get("guide") if inside else layer
-    guide = (scene_guide if (inside and shows.picture) else layer) if shows.hands else None
-    if guide != allp.get("guide"):
-        out.append(FW.wire(guide if guide is not None else G.GROUND, port + "guide"))
-    # a layer the window lays that draws nothing yet draws its hands node
+    through = layered and shows.through
+    as_all = (shows.picture and not through and layered == (hands_at is not None)
+              and shows.hands == (guide_at is not None))
+    if as_all:
+        return []
+    entries: list[dict] = []
+    out: list[dict] = []
+    k = FW.next_composite(spec)
+
+    def composite(blend: str = "over") -> str:
+        nonlocal k
+        entries.append(G.CompositeAt(k, blend).to_json())
+        k += 1
+        return f"composite.{k - 1}"
+
+    def lay(under: str | None) -> str:
+        a = composite(blend)
+        if under is not None:
+            out.append(FW.wire(under, f"{a}.under"))
+        out.append(FW.wire(layer, f"{a}.over"))
+        if depth is not None:
+            out.append(FW.wire(depth, f"{a}.depth"))
+        return a
+
+    cur = behind if shows.picture else None
+    if through:
+        # the run back from the picture, each pass by its own name
+        run: list[str] = []
+        head = behind
+        while head is not None and wired_kind(head) in ("effect", "slot") and head not in run:
+            run.insert(0, head)
+            head = into.get(f"{head}.image")
+        cur = lay(head if shows.picture else None)
+        aux = {w.node: w.src for w in wires if w.port == G.AUX}
+        made, slots = FW.next_slots(spec, [G.effect_of(p) for p in run])
+        entries += made
+        for e, name in zip(run, slots):
+            out.append(FW.wire(cur, f"{name}.image"))
+            if e in aux:
+                out.append(FW.wire(aux[e], f"{name}.aux"))
+            cur = name
+    elif layered:
+        cur = lay(cur)
+    if shows.hands and (layered or (inside and shows.picture)):
+        b = composite()
+        if cur is not None:
+            out.append(FW.wire(cur, f"{b}.under"))
+        out.append(FW.wire(guide, f"{b}.over"))
+        cur = b
+    out.append(FW.wire(cur if cur is not None else G.GROUND, f"output.{n}.image"))
+    # a layer or a guide the window lays that draws nothing yet draws its hands node
     fed = {w.dst for w in wires}
     for w in list(out):
         src = w.get("from")
-        if wired_kind(src) == "layer" and f"{src}.hands" not in fed:
+        if wired_kind(src) in ("layer", "guide") and f"{src}.hands" not in fed:
             fed.add(f"{src}.hands")
             out.append(FW.wire(src.rpartition(".")[0], f"{src}.hands"))
-    return out
+    return [*entries, *out]
 
 
 def shown(src: Any = None, *shows: Shows) -> dict:
@@ -151,16 +188,18 @@ class Thru:
 
 
 def wire_switches(r, *states) -> list[Switches]:
-    """Renderer `r` wired for `states` — each a `Thru` or a `Switches`
-    (its picture and hands mutes said as its output's wires) — over its own
+    """Renderer `r` wired for `states` — each a `Thru`, a `Shows`, or a
+    `Switches` (its picture mute said as its output's wire) — over its own
     wiring (kept on `r` the first time, so a second call wires the same
-    base); the windows' `Switches`: their dim and mirror, every mute on."""
+    base); the windows' `Switches`: their dim and mirror, the mute on."""
     base = getattr(r, "_wiredframe_base", None)
     if base is None:
         base = r._wiredframe_base = section(r.wiring)
-    shows = [s.shows if isinstance(s, Thru) else Shows(s.picture, s.hands) for s in states]
+    shows = [s.shows if isinstance(s, Thru) else s if isinstance(s, Shows)
+             else Shows(s.picture, getattr(s, "hands", True)) for s in states]
     r.wiring = wiring(base, *shows)
-    return [Switches(dim=s.dim, flip_x=s.flip_x, flip_y=s.flip_y) for s in states]
+    return [Switches(dim=getattr(s, "dim", 1.0), flip_x=getattr(s, "flip_x", False),
+                     flip_y=getattr(s, "flip_y", False)) for s in states]
 
 
 def views(shows, size=(10, 10)) -> list[OutputDraw]:

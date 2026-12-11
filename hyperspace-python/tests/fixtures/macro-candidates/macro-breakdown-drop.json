@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "MACRO BREAKDOWN DROP",
  "note": "Pull back and release, one knob against two (D1-D3; D4-D7 the scene knobs). 1 BREAK/DROP the whole arc on one throw: down is the breakdown, noon as is, up is the drop. 2 BREAKDOWN up pulls everything back and dims, down releases. 3 DROP up slams every route and scatters the faces. 1 rests at noon, 2 and 3 at zero; play 1 alone, or 2 and 3 as a pair (2 down as 3 goes up).",
  "values": {
@@ -480,7 +480,9 @@
   {"kind": "effect", "file": "scale", "instance": 2},
   {"kind": "effect", "file": "combine"},
   {"kind": "effect", "file": "scale", "instance": 3},
-  {"kind": "camera"}
+  {"kind": "camera"},
+  {"kind": "composite"},
+  {"kind": "composite", "instance": 2}
  ],
  "wires": [
   {"from": "line.1.slot.1", "to": "scale.1.slot.1.image"},
@@ -495,10 +497,16 @@
   {"from": "zoomblur.1.slot.1", "to": "warp.1.slot.1.image"},
   {"from": "warp.1.slot.1", "to": "deconverge.1.slot.1.image"},
   {"from": "deconverge.1.slot.1", "to": "hueturn.1.slot.1.image"},
-  {"from": "hueturn.1.slot.1", "to": "output.all.image"},
-  {"from": "hands.1.layer", "to": "output.all.hands"},
-  {"from": "hands.1.layer", "to": "output.all.guide"},
   {"from": "pattern.1", "to": "shape.1.faces"},
-  {"from": "hands.1", "to": "hands.1.layer.hands"}
- ]}
+  {"from": "hands.1", "to": "hands.1.layer.hands"},
+  {"from": "hueturn.1.slot.1", "to": "composite.1.under"},
+  {"from": "hands.1.layer", "to": "composite.1.over"},
+  {"from": "hands.1", "to": "hands.1.guide.hands"},
+  {"from": "composite.1", "to": "composite.2.under"},
+  {"from": "hands.1.guide", "to": "composite.2.over"},
+  {"from": "composite.2", "to": "output.all.image"}
+ ]},
+ "groups": [
+  {"id": "group.1", "name": "hands over", "nodes": ["render:hands.1", "render:hands.1.layer", "render:composite.1", "render:hands.1.guide", "render:composite.2"], "open": false}
+ ]
 }

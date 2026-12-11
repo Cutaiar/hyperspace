@@ -88,9 +88,8 @@ dream.py, too, is imported only when its gate is open.
                             # mode, never a mode switch (the config
                             # says; output.monitor / output.fullscreen on the
                             # OUTPUT page are output 1's only)
-    picture = true          # optional launch values of this window's mutes:
-    hands = true            #   the picture, the hands ("hands through the
-                            #   effects" is the loadable patch's wiring, no key here), and
+    picture = true          # optional launch values: this window's picture mute
+                            #   (off, it shows its ground), and
     dim = 1.0               #   its own dim, times the master's; under 0.1 is 0.1,
                             #   with a note — the config cannot launch an output black
     flip_x = false          #   mirror this output left-right / top-bottom, its last
@@ -378,7 +377,7 @@ DEFAULTS: dict = {
 # one [[output.screens]] entry's keys and their defaults; the
 # switches are outputs.Switches' launch values
 SCREEN: dict = {"name": "", "monitor": -1, "fullscreen": False,
-                "picture": True, "hands": True, "dim": 1.0,
+                "picture": True, "dim": 1.0,
                 "flip_x": False, "flip_y": False,
                 "syphon": "", "ndi": "", "window": True}
 # the keys that publish an output: a Syphon server's and an
@@ -389,7 +388,7 @@ ONE_WINDOW = ("whether output 1 has a window is the display rows' to say, on the
 DIM_FLOOR = 0.1          # the config cannot launch an output black
 # an entry's `through` is the loadable patch's wiring — read, ignored, said once
 THROUGH_IS_WIRING = ("config: [[output.screens]] output {n}: through is wiring now — "
-                     "OUTPUT's 'hands through the effects' writes it into the patch")
+                     "GRAPH's starters ▸ hands over, on the cable before the effects")
 
 # the kinds whose first entry is folded into a section of the config
 # (`take_devices`), so what reads ``cfg["midi"]`` / ``cfg["hands"]`` reads
@@ -416,8 +415,9 @@ OLDER_SECTIONS = ("overlay", *(section for section, _ in DEVICE_TABLES))
 # library was a shared folder
 OLDER_KEYS = (("library", "git"),)
 # an `[[output.screens]]` entry's keys an older config.toml held: the
-# picture mute's launch value before it was `picture`
-OLDER_SCREEN_KEYS = ("scene",)
+# picture mute's launch value before it was `picture`, and a window's hands
+# mute (the hands are a patch's own nodes)
+OLDER_SCREEN_KEYS = ("scene", "hands")
 MIGRATE_WORDS = ("config: {path} is an older form ({what}): not read, the defaults stand "
                  "and the file is left as it is — run tools/migrate_library.py --apply "
                  "to lift it")
@@ -473,7 +473,7 @@ def _screen(n: int, e: dict, cfg: dict) -> dict:
         if bad:
             _note(cfg, f"{where} monitor = {e['monitor']!r} is not a screen index — "
                        "using the last position")
-    for key in ("fullscreen", "picture", "hands", "flip_x", "flip_y"):
+    for key in ("fullscreen", "picture", "flip_x", "flip_y"):
         if key in e:
             if isinstance(e[key], bool):
                 out[key] = e[key]

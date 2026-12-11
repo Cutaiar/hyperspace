@@ -80,7 +80,7 @@ fix deletes the entry and its pointers.
 
 - **Where:** `hyperspace/ui_surface.py:_canvas` (the wall and the source), `_warp_canvas`
 - **What it does now:** the editor's canvases draw the window's outline, the slices' quads and the masks over a plain ground, not the picture: the source canvas shows where each slice's `src` sits but not what part of the picture that is. The projector itself shows the picture (or the test card) with the handles on it.
-- **The proper fix:** the stage texture (steps 1–5 of the display's present), or output N's `Preview`, drawn under the source canvas's handles, and the presented picture under the wall's.
+- **The proper fix:** the stage texture (steps 1–4 of the display's present), or output N's `Preview`, drawn under the source canvas's handles, and the presented picture under the wall's.
 - **Cost while it stays:** calibrating needs a view of the projection itself; from the control window alone a mask can't be traced around what the picture shows, and a slice's source is chosen by its coordinates, not by what it frames.
 
 ### surface-warp-marks-cap

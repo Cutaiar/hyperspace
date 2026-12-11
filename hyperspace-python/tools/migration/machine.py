@@ -48,6 +48,7 @@ from . import (
     handmaskids,
     idrule,
     instanceids,
+    outputports,
     patternids,
     pictureids,
     poseids,
@@ -286,6 +287,12 @@ def _gone_spans(text: str, item: tuple[int, int], prev_end: int, next_start: int
     return spans
 
 
+def _gone(x: object) -> bool:
+    """Whether a send names a param that is gone with no successor: a hand
+    mask's camera choice, a window's hands mute."""
+    return handmaskids.old(x) or outputports.old(x)
+
+
 def _source(x: Any) -> Any:
     """A device's send in today's ids: every node by the id rule
     (`idrule.source`), the shape's params `shape.1.<key>` (`shapeids.rename`),
@@ -326,10 +333,10 @@ def _sends_lifted(data: dict) -> dict:
     for t in _device_tables(out):
         if isinstance(t, dict) and "send" in t:
             send = t["send"]
-            if isinstance(send, str) and handmaskids.old(send):
+            if isinstance(send, str) and _gone(send):
                 del t["send"]
                 continue
-            t["send"] = ([_source(x) for x in send if not handmaskids.old(x)]
+            t["send"] = ([_source(x) for x in send if not _gone(x)]
                          if isinstance(send, list) else _source(send))
     return out
 
@@ -404,7 +411,7 @@ def sends_text(text: str) -> tuple[str, list[str]]:
         if token[0] in "\"'" and (depth or armed):
             value = tomllib.loads(f"v = {token}")["v"]
             new = _source(value)
-            if handmaskids.old(value):
+            if _gone(value):
                 notes.append(SEND_GONE.format(send=value))
                 if depth:
                     items.append((m.start(), m.end(), value))
@@ -451,14 +458,14 @@ def _gone_in(text: str, items: list[tuple[int, int, Any]], opened: int, closed: 
     put in `gone_at`."""
     out = []
     for k, (s, e, value) in enumerate(items):
-        if not handmaskids.old(value):
+        if not _gone(value):
             continue
         gone_at.append(s)
         prev_end = items[k - 1][1] if k else opened
         next_start = items[k + 1][0] if k + 1 < len(items) else closed
         # (the comma before it is taken only when no comma follows it, and
         # never when the item before is itself cut: that one takes its own)
-        prev_gone = k > 0 and handmaskids.old(items[k - 1][2])
+        prev_gone = k > 0 and _gone(items[k - 1][2])
         out += [(lo, hi, "") for lo, hi in _gone_spans(
             text, (s, e), prev_end if not prev_gone else -1, next_start,
             last_item=prev_gone)]
@@ -525,6 +532,66 @@ def screens_text(text: str) -> tuple[str, list[str]]:
     return new, notes
 
 
+HANDS_KEY = "hands"
+_HANDS_KEY = re.compile(rf"^[ \t]*(?:{HANDS_KEY}|\"{HANDS_KEY}\"|'{HANDS_KEY}')[ \t]*=")
+HANDS_KEY_GONE = ("output {n}'s hands is gone: the hands are the patch's own nodes "
+                  "(starters ▸ hands over on GRAPH)")
+
+
+def _screens_unmuted(data: dict) -> dict:
+    """Parsed config `data` with no screens entry holding a `hands` key."""
+    out = copy.deepcopy(data)
+    for section in ("output", OLD_OUTPUT):
+        t = out.get(section)
+        entries = t.get("screens") if isinstance(t, dict) else None
+        for e in entries if isinstance(entries, list) else ():
+            if isinstance(e, dict):
+                e.pop(HANDS_KEY, None)
+    return out
+
+
+def screens_hands_text(text: str) -> tuple[str, list[str]]:
+    """config.toml `text` less each `[[output.screens]]` entry's `hands` line
+    (a window's hands mute, which is gone); every other byte as it is, a note
+    per line dropped, and one for an entry whose `picture` is false with the
+    hands left on: it showed the hands alone and shows its ground now. A
+    ValueError, in words, when the key is written in a form this does not
+    rewrite (an inline table, a dotted key)."""
+    old = tomllib.loads(text)
+    want = _screens_unmuted(old)
+    notes: list[str] = []
+    k = 0
+    for section in ("output", OLD_OUTPUT):
+        t = old.get(section)
+        for e in (t.get("screens") or []) if isinstance(t, dict) else []:
+            k += 1
+            if (isinstance(e, dict) and e.get(pictureids.KEY, True) is False
+                    and e.get(HANDS_KEY, True) is not False):
+                notes.append(outputports.SCREEN_PICTURE.format(n=k))
+    if _same(want, old):
+        return text, notes
+    out: list[str] = []
+    table, n = "", 0
+    for line in text.splitlines(keepends=True):
+        m = _HEADER.match(line)
+        if m and (m.group(1) == "[[") == (m.group(3) == "]]"):
+            table = _table(f"{m.group(1)}{m.group(2)}{m.group(3)}")
+            n += table in _SCREEN_TABLES
+        elif table in _SCREEN_TABLES and _HANDS_KEY.match(line):
+            notes.append(HANDS_KEY_GONE.format(n=n))
+            continue
+        out.append(line)
+    new = "".join(out)
+    try:
+        got = tomllib.loads(new)
+    except tomllib.TOMLDecodeError:
+        got = None
+    if got is None or not _same(got, want):
+        raise ValueError(f"an output's {HANDS_KEY} is written in a form this tool does not "
+                         "rewrite (an inline table, a dotted key): delete it by hand")
+    return new, notes
+
+
 def config_text(text: str) -> tuple[str, list[str]]:
     """config.toml `text` in the current form, keeping its lines and comments,
     and what was said of the move; `text` itself, and no note, when it is
@@ -534,6 +601,8 @@ def config_text(text: str) -> tuple[str, list[str]]:
     tomllib.loads(text)
     text, sent = sends_text(text)
     text, keys = screens_text(text)
+    sent += keys
+    text, keys = screens_hands_text(text)
     sent += keys
     data = tomllib.loads(text)
     if not config.older_form(data):
@@ -675,8 +744,8 @@ def devices_doc(doc: dict) -> dict | None:
     for e in entries:
         send = e.get("send")
         if isinstance(send, list):
-            e["send"] = [_source(x) for x in send if not handmaskids.old(x)]
-        elif isinstance(send, str) and handmaskids.old(send):
+            e["send"] = [_source(x) for x in send if not _gone(x)]
+        elif isinstance(send, str) and _gone(send):
             del e["send"]
         elif isinstance(send, str):
             e["send"] = _source(send)

@@ -1,7 +1,7 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "resize-faces",
- "note": "plan 34 T4's proof preset (a test fixture, never a factory preset): the owner's headline — the scene made at 64×64 square, nearest (resize), into a delay onto the faces (scene → resize.image, resize → delay.image, delay → shape.faces): the infinite mirror through a small buffer, hard pixels",
+ "note": "plan 34 T4's proof preset (a test fixture, never a factory preset): the owner's headline \u2014 the scene made at 64\u00d764 square, nearest (resize), into a delay onto the faces (scene \u2192 resize.image, resize \u2192 delay.image, delay \u2192 shape.faces): the infinite mirror through a small buffer, hard pixels",
  "values": {
   "shape.1.form": 3,
   "shape.1.speed": 0.2,
@@ -95,7 +95,9 @@
   {"kind": "hands"},
   {"kind": "resize"},
   {"kind": "delay"},
-  {"kind": "camera"}
+  {"kind": "camera"},
+  {"kind": "composite"},
+  {"kind": "composite", "instance": 2}
  ],
  "wires": [
   {"from": "scene", "to": "resize.1.image"},
@@ -103,9 +105,15 @@
   {"from": "delay.1", "to": "shape.1.faces"},
   {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
-  {"from": "scene", "to": "output.all.image"},
-  {"from": "hands.1.layer", "to": "output.all.hands"},
-  {"from": "hands.1.layer", "to": "output.all.guide"},
-  {"from": "hands.1", "to": "hands.1.layer.hands"}
- ]}
+  {"from": "hands.1", "to": "hands.1.layer.hands"},
+  {"from": "scene", "to": "composite.1.under"},
+  {"from": "hands.1.layer", "to": "composite.1.over"},
+  {"from": "hands.1", "to": "hands.1.guide.hands"},
+  {"from": "composite.1", "to": "composite.2.under"},
+  {"from": "hands.1.guide", "to": "composite.2.over"},
+  {"from": "composite.2", "to": "output.all.image"}
+ ]},
+ "groups": [
+  {"id": "group.1", "name": "hands over", "nodes": ["render:hands.1", "render:hands.1.layer", "render:composite.1", "render:hands.1.guide", "render:composite.2"], "open": false}
+ ]
 }

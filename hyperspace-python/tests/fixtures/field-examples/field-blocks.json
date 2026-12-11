@@ -1,16 +1,18 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "field-blocks",
  "note": "Blocks taken apart: a grid of cells numbered on the diagonal (Cells), a square wave over each cell's number (Waveform), each pixel's place in its cell (a second Cells, Out place), and Cell action turning every cell a quarter turn each way as its number snaps (Displace): the picture of distort-blocks-turn. The sub band pushes Amount; the right hand's height brings in the split; the left hand's height, the size of the cells (both Cells together).",
  "graph": {"frame": "wired",
  "nodes": [
-  {"kind": "hands", "laid": "over"},
+  {"kind": "hands"},
   {"kind": "effect", "file": "cells"},
   {"kind": "effect", "file": "cells", "instance": 2},
   {"kind": "effect", "file": "waveform"},
   {"kind": "effect", "file": "cellaction"},
   {"kind": "effect", "file": "displace"},
-  {"kind": "camera"}
+  {"kind": "camera"},
+  {"kind": "composite"},
+  {"kind": "composite", "instance": 2}
  ],
  "wires": [
   {"from": "camera.1", "to": "scene.camera"},
@@ -21,10 +23,13 @@
   {"from": "waveform.1.slot.1", "to": "cellaction.1.slot.1.image"},
   {"from": "cells.2.slot.1", "to": "cellaction.1.slot.1.field"},
   {"from": "cellaction.1.slot.1", "to": "displace.1.slot.1.field"},
-  {"from": "displace.1.slot.1", "to": "output.all.image"},
   {"from": "hands.1", "to": "hands.1.layer.hands"},
-  {"from": "hands.1.layer", "to": "output.all.hands"},
-  {"from": "hands.1.layer", "to": "output.all.guide"}
+  {"from": "displace.1.slot.1", "to": "composite.1.under"},
+  {"from": "hands.1.layer", "to": "composite.1.over"},
+  {"from": "hands.1", "to": "hands.1.guide.hands"},
+  {"from": "composite.1", "to": "composite.2.under"},
+  {"from": "hands.1.guide", "to": "composite.2.over"},
+  {"from": "composite.2", "to": "output.all.image"}
  ]},
  "values": {
   "hands.1.on": true,
@@ -73,5 +78,8 @@
  },
  "media": {
   "channels": {}
- }
+ },
+ "groups": [
+  {"id": "group.1", "name": "hands over", "nodes": ["render:hands.1", "render:hands.1.layer", "render:composite.1", "render:hands.1.guide", "render:composite.2"], "open": false}
+ ]
 }

@@ -1,19 +1,26 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "kinetic-looking-glass",
  "note": "Step in front of the webcam. You are the backdrop, folded into a kaleidoscope, and you are on every face of the tesseract. Right hand height counts the mirrors, rolling it swirls them, two hands apart zooms in. Raise the left hand and you turn to neon line art.",
  "graph": {
   "frame": "wired",
   "nodes": [
    {
-    "kind": "hands",
-    "laid": "over"
+    "kind": "hands"
    },
    {
     "kind": "composite"
    },
    {
     "kind": "camera"
+   },
+   {
+    "kind": "composite",
+    "instance": 2
+   },
+   {
+    "kind": "composite",
+    "instance": 3
    }
   ],
   "wires": [
@@ -46,20 +53,32 @@
     "to": "composite.1.over"
    },
    {
-    "from": "composite.1",
-    "to": "output.all.image"
-   },
-   {
     "from": "hands.1",
     "to": "hands.1.layer.hands"
    },
    {
-    "from": "hands.1.layer",
-    "to": "output.all.hands"
+    "from": "composite.1",
+    "to": "composite.2.under"
    },
    {
     "from": "hands.1.layer",
-    "to": "output.all.guide"
+    "to": "composite.2.over"
+   },
+   {
+    "from": "hands.1",
+    "to": "hands.1.guide.hands"
+   },
+   {
+    "from": "composite.2",
+    "to": "composite.3.under"
+   },
+   {
+    "from": "hands.1.guide",
+    "to": "composite.3.over"
+   },
+   {
+    "from": "composite.3",
+    "to": "output.all.image"
    }
   ]
  },
@@ -166,5 +185,19 @@
     "camera:FaceTime HD Camera"
    ]
   }
- }
+ },
+ "groups": [
+  {
+   "id": "group.1",
+   "name": "hands over",
+   "nodes": [
+    "render:hands.1",
+    "render:hands.1.layer",
+    "render:composite.2",
+    "render:hands.1.guide",
+    "render:composite.3"
+   ],
+   "open": false
+  }
+ ]
 }

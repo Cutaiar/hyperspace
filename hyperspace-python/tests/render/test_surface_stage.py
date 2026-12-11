@@ -1,4 +1,4 @@
-"""Step 6 of a window's present: the picture through a display's surface. A surface that
+"""Step 5 of a window's present: the picture through a display's surface. A surface that
 changes nothing draws byte for byte as none; a pin puts each part of the picture where its
 homography says; outside every slice and where a mask lets no light through is the ground;
 masks join and cut; slices drawn in list order, each with its feathered edge, an off or
@@ -61,7 +61,7 @@ def test_a_surface_that_changes_nothing_is_the_same_bytes_as_none(rig):
     for s in (Surface(), Surface(on=False, slices=(Slice(dst=PIN),),
                                  masks=(Mask(SQUARE),))):
         assert np.array_equal(_show(rig, surface=s), plain)
-    assert rig[3]._stage is None                      # step 6 never ran
+    assert rig[3]._stage is None                      # step 5 never ran
 
 
 def test_a_whole_window_pin_with_a_mask_leaves_the_picture_exact_inside(rig):

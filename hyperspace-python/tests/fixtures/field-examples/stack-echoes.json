@@ -1,27 +1,32 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "stack-echoes",
- "note": "Several echoes, spaced: a delay keeps 6 frames, one every 0.2 s (its rate, 5 Hz), and Trail lays them all, each fainter by its age, added over the shape now — six copies, a second back. The sub band slows the rate: the copies spread further apart.",
+ "note": "Several echoes, spaced: a delay keeps 6 frames, one every 0.2 s (its rate, 5 Hz), and Trail lays them all, each fainter by its age, added over the shape now \u2014 six copies, a second back. The sub band slows the rate: the copies spread further apart.",
  "graph": {"frame": "wired",
  "nodes": [
-  {"kind": "hands", "laid": "over"},
+  {"kind": "hands"},
   {"kind": "delay"},
   {"kind": "effect", "file": "trail"},
   {"kind": "composite", "blend": "add"},
-  {"kind": "camera"}
+  {"kind": "camera"},
+  {"kind": "composite", "instance": 2},
+  {"kind": "composite", "instance": 3}
  ],
  "wires": [
   {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "pattern.1", "to": "shape.1.faces"},
   {"from": "hands.1", "to": "hands.1.layer.hands"},
-  {"from": "hands.1.layer", "to": "output.all.hands"},
-  {"from": "hands.1.layer", "to": "output.all.guide"},
   {"from": "scene", "to": "delay.1.image"},
   {"from": "delay.1", "to": "trail.1.slot.1.stack"},
   {"from": "trail.1.slot.1", "to": "composite.1.over"},
   {"from": "scene", "to": "composite.1.under"},
-  {"from": "composite.1", "to": "output.all.image"}
+  {"from": "composite.1", "to": "composite.2.under"},
+  {"from": "hands.1.layer", "to": "composite.2.over"},
+  {"from": "hands.1", "to": "hands.1.guide.hands"},
+  {"from": "composite.2", "to": "composite.3.under"},
+  {"from": "hands.1.guide", "to": "composite.3.over"},
+  {"from": "composite.3", "to": "output.all.image"}
  ]},
  "values": {
   "hands.1.on": true,
@@ -55,5 +60,8 @@
  },
  "media": {
   "channels": {}
- }
+ },
+ "groups": [
+  {"id": "group.1", "name": "hands over", "nodes": ["render:hands.1", "render:hands.1.layer", "render:composite.2", "render:hands.1.guide", "render:composite.3"], "open": false}
+ ]
 }

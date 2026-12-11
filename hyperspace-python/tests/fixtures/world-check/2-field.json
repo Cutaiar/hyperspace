@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "2 field",
  "note": "659 again: seven copies, Fit off",
  "values": {
@@ -318,10 +318,11 @@
  },
  "graph": {"frame": "wired",
  "nodes": [
-  {"kind": "hands", "laid": "over"},
+  {"kind": "hands"},
   {"kind": "effect", "file": "palette"},
   {"kind": "camera"},
-  {"kind": "instances"}
+  {"kind": "instances"},
+  {"kind": "composite"}
  ],
  "wires": [
   {"from": "camera.1", "to": "scene.camera"},
@@ -329,9 +330,30 @@
   {"from": "instances.1", "to": "scene.geometry"},
   {"from": "hands.1", "to": "scene.geometry"},
   {"from": "scene", "to": "palette.1.slot.1.image"},
-  {"from": "palette.1.slot.1", "to": "output.all.image"},
-  {"from": "hands.1", "to": "hands.1.layer.hands"},
-  {"from": "hands.1.layer", "to": "output.all.guide"}
+  {"from": "hands.1", "to": "hands.1.guide.hands"},
+  {"from": "palette.1.slot.1", "to": "composite.1.under"},
+  {"from": "hands.1.guide", "to": "composite.1.over"},
+  {"from": "composite.1", "to": "output.all.image"}
  ]},
- "state": {"shape.1": {"spin": {"ql": [-0.099833417, 0.0, 0.0, 0.995004165], "qr": [0.188858895, 0.0, 0.0, 0.982004235]}}}
+ "state": {
+  "shape.1": {
+   "spin": {
+    "ql": [
+     -0.099833417,
+     0.0,
+     0.0,
+     0.995004165
+    ],
+    "qr": [
+     0.188858895,
+     0.0,
+     0.0,
+     0.982004235
+    ]
+   }
+  }
+ },
+ "groups": [
+  {"id": "group.1", "name": "hands over", "nodes": ["render:hands.1.guide", "render:composite.1"], "open": false}
+ ]
 }
