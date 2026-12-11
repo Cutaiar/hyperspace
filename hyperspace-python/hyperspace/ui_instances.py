@@ -39,7 +39,7 @@ def value(panel, pid: str) -> float:
     flat layout)."""
     c = ui_client.of(panel)
     v = c.view(pid) if c is not None else None
-    got = v.eff_value if v is not None else None
+    got = v.value if v is not None else None
     return 0.0 if got is None else float(got)
 
 
