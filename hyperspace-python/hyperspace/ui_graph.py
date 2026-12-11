@@ -269,7 +269,6 @@ from . import (
     ui_analyzers,
     ui_browse,
     ui_camera,
-    ui_client,
     ui_fields,
     ui_fx,
     ui_instances,
@@ -1429,13 +1428,15 @@ def publish(panel, st: dict, sel) -> None:
     if nid != getattr(panel, "graph_selected", None):
         panel.graph_selected = nid
         panel.graph_selected_at = imgui.get_frame_count()
-        _published(panel, nid)
+    _published(panel, nid)
 
 
 def _published(panel, nid: str | None) -> None:
-    """The selection as the engine holds it, the panel client's own (`select`)."""
-    client = ui_client.of(panel)
-    if client is not None:
+    """The selection as the engine holds it, the panel client's own (`select`),
+    sent while the engine's differs: a select refused or not yet landed is
+    sent again. A panel its host gave no client publishes none."""
+    client = panel.__dict__.get("client")
+    if client is not None and client.api.selection(client.me.id) != nid:
         client.send(Command("select", nid or ""))
 
 
@@ -1464,12 +1465,7 @@ def still_held(panel, nid: str, spec) -> bool:
     node (`render:…`) the spec names, a modifier (`mod.N`, `modifiers.
     next_id`) the table holds; any other node — a device's, a lane's, a
     group's — is not the loadable patch's and stays."""
-    if nid.startswith("render:"):
-        return nid.partition(":")[2] in graphview.frame_names(spec)
-    if nid.startswith("mod."):
-        table = getattr(ui_routing.router_of(panel), "table", None)
-        return table is None or table.modifier(nid) is not None
-    return True
+    return graphview.holds(spec, getattr(ui_routing.router_of(panel), "table", None), nid)
 
 
 def node_params(panel, nid: str) -> list[str]:

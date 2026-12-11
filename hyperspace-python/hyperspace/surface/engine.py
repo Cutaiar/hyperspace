@@ -188,7 +188,11 @@ class Surface:
 
     def observe(self) -> None:
         """Once a frame, in the scene-setter slot: the events, and every fast feed read."""
+        seq = self.watched.seq
         self.watched.observe(self)
+        if any(e.get("kind") in ("graph", "table", "patch") for e in self.watched.log
+               if e["seq"] > seq):
+            self._let_go()
         for c in list(self.clients.values()):
             feed = getattr(c, "feed", None)
             if feed is not None:
@@ -332,8 +336,11 @@ class Surface:
             held.pop(key).done()
 
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
-        self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck),
-                          "ids": list(dict.fromkeys(x.id for x in commands))})
+        """A `written` event for the params and nodes `commands` wrote (a
+        select, an undo or a redo writes none of its own: none for those)."""
+        ids = list(dict.fromkeys(x.id for x in commands if x.verb not in NO_ID))
+        if ids:
+            self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
 
     # ---- the glides, once a frame ----
 
@@ -455,16 +462,43 @@ class Surface:
         c = self.clients.get(cid)
         return getattr(c, "selected", None) if c is not None else None
 
-    def _select(self, c: Client, deck: Any, cmd: Command) -> Landing:
+    def _select(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
+        """A canvas node, as the edit layer names it (`render:acid.2`, `mod.3`,
+        `lfo.1`); a frame node by its bare name (`acid.2`) is taken as its
+        canvas id. One the patch does not hold, or a param's id, is refused."""
         nid = cmd.id or None
+        gs = getattr(getattr(deck, "loaded_patch", None), "graph", None)
+        spec = getattr(gs, "spec", None)
+        if nid is not None and spec is not None and nid in graphview.frame_names(spec):
+            nid = f"render:{nid}"
+        if nid is not None and deck.reg.get(nid) is not None:
+            return Refusal(NO_NODE, f"{nid} is a param, not a node: select the node it is of")
+        if nid is not None and spec is not None and not graphview.holds(
+                spec, getattr(deck, "table", None), nid):
+            return Refusal(NO_NODE, f"{nid} is not in the patch's graph")
 
         def land() -> dict[str, Any]:
-            if getattr(c, "selected", None) != nid:
-                c.selected = nid
-                self.watched.say({"kind": "selection", "by": c.id, "deck": self.words(deck),
-                                  "node": nid})
+            self._selects(c, deck, nid)
             return {"verb": "select", "id": nid}
         return land
+
+    def _selects(self, c: Client, deck: Any, nid: str | None) -> None:
+        if getattr(c, "selected", None) != nid:
+            c.selected = nid
+            self.watched.say({"kind": "selection", "by": c.id, "deck": self.words(deck), "node": nid})
+
+    def _let_go(self) -> None:
+        """A client's selection whose node its deck no longer holds is let go,
+        said as any selection is; asked only when a deck's graph or table moved."""
+        for c in list(self.clients.values()):
+            nid = getattr(c, "selected", None)
+            if nid is None:
+                continue
+            deck = self.deck_of(c)
+            gs = getattr(getattr(deck, "loaded_patch", None), "graph", None)
+            spec = getattr(gs, "spec", None)
+            if spec is not None and not graphview.holds(spec, getattr(deck, "table", None), nid):
+                self._selects(c, deck, None)
 
     # ---- undo and the graph ----
 

@@ -74,7 +74,7 @@ def test_select_may_share_a_batch_and_needs_no_id(rig):
     rig.cd.send(t, Batch(t.id, (Command("select", "camera.1"), Command("set", "shape.1.bright",
                                                                       {"norm": 0.3}))), got.append)
     _frame(rig)
-    assert got[0].ok and rig.api.selection("telephone") == "camera.1"
+    assert got[0].ok and rig.api.selection("telephone") == "render:camera.1"
     assert isinstance(Batch.from_json({"client": "t", "commands": [{"verb": "select"}]}), Batch)
 
 
@@ -87,3 +87,43 @@ def test_the_panel_publishes_its_graph_selection_through_its_client(rig):
     ui_graph._published(panel, None)
     _frame(rig)
     assert rig.api.selection("panel") is None
+
+
+def test_a_selection_names_a_node_the_patch_holds_and_never_a_param(rig):
+    t = rig.api.hello("telephone")
+    param = _select(rig, t, "shape.1.bright")
+    assert not param.ok and param.refusal.code == "no-node"
+    gone = _select(rig, t, "render:acid.7")
+    assert not gone.ok and gone.refusal.words == "render:acid.7 is not in the patch's graph"
+
+
+def test_a_selection_whose_node_goes_is_let_go_and_said(rig):
+    t = rig.api.hello("telephone")
+    _frame(rig)
+    assert _select(rig, t, "camera.1").ok
+    seq = rig.api.watched.seq
+    got = []
+    panel = rig.api.hello("panel", role=surface.PANEL)
+    rig.cd.send(panel, Batch(panel.id, (Command("drop", "camera.1"),)), got.append)
+    _frame(rig, 2)
+    assert got[0].ok and rig.api.selection("telephone") is None
+    said = [e for e in rig.api.events(seq)["events"] if e["kind"] == "selection"]
+    assert said and said[-1]["node"] is None and said[-1]["by"] == "telephone"
+
+
+def test_a_select_writes_no_written_event(rig):
+    t = rig.api.hello("telephone")
+    seq = rig.api.watched.seq
+    _select(rig, t, "camera.1")
+    assert "written" not in [e["kind"] for e in rig.api.events(seq)["events"]]
+
+
+def test_the_panel_sends_its_selection_again_until_the_engine_holds_it(rig):
+    panel = SimpleNamespace(reg=rig.reg)
+    panel.client = ui_client.PanelClient(rig.api, rig.cd)
+    ui_graph._published(panel, "render:camera.1")
+    ui_graph._published(panel, "render:camera.1")
+    assert len(rig.cd.waiting) == 2                 # not landed yet: sent again
+    _frame(rig)
+    ui_graph._published(panel, "render:camera.1")
+    assert len(rig.cd.waiting) == 0 and rig.api.selection("panel") == "render:camera.1"

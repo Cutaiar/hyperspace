@@ -1225,6 +1225,18 @@ def mover_targets(spec, kinds: tuple[str, ...] = POSE_KINDS) -> list[str]:
     return [n for n in frame_names(spec) if kind_of(n) in kinds] if spec else []
 
 
+def holds(spec, table, nid: str) -> bool:
+    """Does the loadable patch as it stands hold canvas node `nid`: a frame
+    node (`render:…`) its graph `spec` names, a modifier (`mod.N`) its
+    `table` holds (None: not known, so held); any other node — a device's, a
+    lane's, a group's — is not the loadable patch's and is held."""
+    if nid.startswith("render:"):
+        return nid.partition(":")[2] in frame_names(spec)
+    if nid.startswith("mod."):
+        return table is None or table.modifier(nid) is not None
+    return True
+
+
 def frame_names(spec) -> list[str]:
     """Every node wired frame `spec` names, once, in section order: its
     entries' (the hands, the effects, then the rest as read), then each
