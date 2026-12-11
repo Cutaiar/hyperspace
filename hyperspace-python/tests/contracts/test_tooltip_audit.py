@@ -25,9 +25,11 @@ def inv(tool):
 
 def test_inventory_finds_hover_calls_and_param_tips(inv):
     rows = inv["surfaces"]
-    deck = next(r for r in rows if r["file"] == "hyperspace/ui_graph.py" and r["expression"] == "DECK_TIP")
-    assert deck["source"] == "hover-call" and not deck["dynamic"]
-    assert deck["text"].startswith("Which deck this panel shows")
+    monitor = next(r for r in rows if r["file"] == "hyperspace/ui_graph.py" and r["expression"] == "MONITOR_TIP")
+    assert monitor["source"] == "hover-call" and not monitor["dynamic"]
+    assert monitor["text"].startswith("What is on air")
+    deck = next(r for r in rows if "deck_tip" in r["expression"])
+    assert deck["source"] == "hover-call" and deck["dynamic"]
     xfade = next(r for r in rows if r["subject"] == "output.xfade")
     assert xfade["source"] == "tip-kwarg" and "crossfader" in xfade["text"]
     assert any(r["dynamic"] for r in rows)
