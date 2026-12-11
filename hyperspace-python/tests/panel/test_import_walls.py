@@ -55,11 +55,11 @@ def test_the_edit_layer_imports_no_imgui_and_no_panel_library():
 
 def test_the_panel_never_modulates_and_only_ui_modules_import_ui():
     mods = _modules()
-    panel = [n for n in mods if _is_ui(n) or n in ("hands.panel", "control", "graphview")]
-    assert len(panel) > 20
+    writers_of_bases = [n for n in mods if _is_ui(n) or n in ("hands.panel", "control", "graphview")]
+    assert len(writers_of_bases) > 20
 
-    # nothing in the panel calls Param.modulate or writes an offset
-    for name in panel:
+    # nothing in the panel or the edit layer calls Param.modulate or writes an offset
+    for name in writers_of_bases:
         for node in ast.walk(ast.parse(mods[name].read_text())):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
                 assert node.func.attr != "modulate", f"{name}:{node.lineno} calls modulate"

@@ -29,8 +29,8 @@ fix deletes the entry and its pointers.
 
 ### edit-layer-holds-drawing-aids
 
-- **Where:** `hyperspace/graphview.py`: `cable_near`, `cables_near`, `drop_reach`, `THUMBS`, `thumb_of`, `THUMB_H`, `picture_hover`, `auto_layout`, `flow`
-- **What it does now:** the engine's edit layer still holds the GRAPH page's drawing aids: hit tests near a cable, thumbnail sizes, the picture's hover and the canvas's automatic layout. Only the panel calls them.
+- **Where:** `hyperspace/graphview.py`: `cable_near`, `cables_near`, `drop_reach`, `THUMB_H`, `picture_hover`, `auto_layout`, `flow`
+- **What it does now:** the engine's edit layer still holds the GRAPH page's drawing aids: hit tests near a cable, the thumbnail's height, the picture's hover and the canvas's automatic layout. Only the panel calls them (`auto_layout` calls `flow`). `THUMBS` and `thumb_of` are not among them: `graphview.build` sets each node's `thumb` from them, so they are the model's.
 - **The proper fix:** move them beside the page (`ui_graph`, or a panel module of their own) as GRAPH migrates onto the control API and its layout becomes each panel's own.
 - **Cost while it stays:** the edit layer is larger than its verbs, and `tools/panel_reach.py` counts the panel's calls of these aids as reaches into the engine.
 
