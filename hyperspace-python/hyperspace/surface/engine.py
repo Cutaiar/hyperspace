@@ -41,7 +41,7 @@ from ..pointer import Pointer
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import GRAPH_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
 from .glide import Glide, Hold
-from .read import Watch, describe, snapshot, subscribe
+from .read import Watch, describe, snapshot, subscribe, values
 from .refusal import (
     BAD_COMMAND,
     BAD_VALUE,
@@ -173,6 +173,11 @@ class Surface:
         if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
             return Refusal(BAD_COMMAND, "a subscription is a list of param ids")
         return subscribe(self, by, ids)
+
+    def values(self, by: Client, ids: Any) -> dict[str, dict[str, Any]]:
+        """What `by`'s fast feed would say of `ids` now (`read.values`): its
+        first read of an id, before its feed has sent it."""
+        return values(self, by, ids)
 
     def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
         """What changed of `by`'s watched ids since it last took them."""

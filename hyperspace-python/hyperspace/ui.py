@@ -44,6 +44,7 @@ from . import (
     graphview,
     learn,
     ui_browse,
+    ui_client,
     ui_desk,
     ui_displays,
     ui_feel,
@@ -2529,6 +2530,7 @@ class Panel:
             self._alert_banner()
 
     def _draw(self, dt: float, fps: float) -> None:
+        ui_client.frame(self)   # the control API: what the feed sent, what the frame will read
         ui_pane.left(self)
         # Replace / Keep, its own window, before anything can return: a
         # held hand learn is never parked behind a hidden or collapsed panel

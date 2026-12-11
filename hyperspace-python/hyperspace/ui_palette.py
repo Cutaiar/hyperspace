@@ -3,8 +3,10 @@ dots, a gradient with stops, grading wheels and a swatch book instead of
 sliders.
 
 Each view is a skin over the same params (`palette.glsl`): every handle
-writes a param's base through `ui_fields._write_norm`, as its slider would,
-so ids, routing, Learn, modulation and undo are the params' own. A handle
+writes a param's base, in its own units, as its slider would, so ids,
+routing, Learn and modulation are the params' own. It reads and writes
+through the control API (`ui_client`): a base from the panel's mirror, a
+write as this frame's command of the view's drag, so a drag is one undo step. A handle
 that sets one param is that param's control (its tooltip, menu and Learn
 frame); one that sets two or more (a dot's hue and saturation, a swatch)
 has its own id. Which view each mode shows is a panel setting
@@ -19,7 +21,8 @@ import math
 
 from imgui_bundle import imgui
 
-from . import pinch, ui, ui_fields, undo
+from . import pinch, ui, ui_client, ui_fields
+from .surface import Command
 
 COMPRESS_VIEWS = ("wheel", "sliders")
 GRADIENT_VIEWS = ("dots", "bar", "wheels", "sliders")
@@ -130,22 +133,23 @@ def _param(panel, sel: str, key: str):
     return a, panel._real(a)
 
 
-def _set(p, v: float) -> bool:
-    """Write `v`, in the param's own units, to its base as its slider would."""
-    span = p.hi - p.lo
-    return ui_fields._write_norm(p, (float(v) - p.lo) / span if span else 0.0)
+def _client(panel) -> ui_client.PanelClient:
+    got = ui_client.of(panel)
+    if got is None:
+        raise RuntimeError("the palette's views read and write through the panel's client")
+    return got
 
 
 def _write(panel, sel: str, values: dict) -> None:
-    moved = False
-    for key, v in values.items():
-        moved = _set(_param(panel, sel, key)[1], v) or moved
-    if moved:
-        undo.by_hand(True)
+    """`values`, each in its param's own units, written to their bases as
+    their sliders would: this frame's write of the view's drag, one undo step
+    however long it is held."""
+    _client(panel).drag(f"palette.{sel}", *(Command("set", _pid(sel, k), {"value": float(v)})
+                                            for k, v in values.items()), label=f"{sel} colours")
 
 
 def _base(panel, sel: str, key: str) -> float:
-    return float(_param(panel, sel, key)[1].base)
+    return float(_client(panel).base(_pid(sel, key)))
 
 
 def _col(h: float, s: float, v: float, a: float = 1.0) -> int:
@@ -339,8 +343,8 @@ def _switch(panel, mode: int) -> None:
     imgui.push_id(pid)
     got = _chips(views, views.index(view(panel, mode)))
     imgui.pop_id()
-    if got is not None and pid in panel.reg:
-        panel.reg[pid].set(got)
+    if got is not None and _client(panel).entry(pid) is not None:
+        _client(panel).send(Command("set", pid, {"choice": views[got]}), label="palette view")
 
 
 def _anchor_cols(panel, sel: str, n: int) -> list:
@@ -374,15 +378,15 @@ def _wheel(panel, sel: str, rects: dict) -> None:
         arc = ui_fx.slice_arc(hf, ht)
         return hf + turn, hf + turn + arc, val("sat_from"), val("sat_to")
 
-    a0, a1, sf, st = ends(lambda k: float(P[k][1].base))
+    a0, a1, sf, st = ends(lambda k: _base(panel, sel, k))
     mid = (a0 + a1) / 2
-    turn = float(P["hue_turn"][1].base)
+    turn = _base(panel, sel, "hue_turn")
     at = {"hue_from": _polar(cx, cy, a0, rim), "hue_to": _polar(cx, cy, a1, rim),
           "sat_to": _polar(cx, cy, mid, st * R), "sat_from": _polar(cx, cy, mid, sf * R)}
     m = imgui.get_mouse_pos()
 
     def wide():
-        return ui_fx.slice_arc(float(P["hue_from"][1].base), float(P["hue_to"][1].base)) > 180.0
+        return ui_fx.slice_arc(_base(panel, sel, "hue_from"), _base(panel, sel, "hue_to")) > 180.0
 
     held = {k: _dot_item(panel, sel, k, at[k], rects) for k in at}
     # the two hue ends on one spot (a whole wheel, or one hue): the hit is
@@ -419,7 +423,7 @@ def _wheel(panel, sel: str, rects: dict) -> None:
     if d is not None:
         _wheel_scroll(panel, sel, d, at, (cx, cy, R, mid, turn), m, wide)
     # drawn with what was just written
-    a0, a1, sf, st = ends(lambda k: float(P[k][1].base))
+    a0, a1, sf, st = ends(lambda k: _base(panel, sel, k))
     lo, hi = min(sf, st) * R, max(sf, st) * R
     _disk(dl, cx, cy, R, 0.0, R, 0.0, 360.0, DIM_V)
     if a1 - a0 > 0.5:
@@ -504,16 +508,16 @@ def _bright_bar(panel, sel: str, P: dict, rects: dict) -> None:
     m = imgui.get_mouse_pos()
     held = {}
     for k in ("val_to", "val_from"):
-        x = bx + bw * float(P[k][1].base)
+        x = bx + bw * _base(panel, sel, k)
         held[k] = _dot_item(panel, sel, k, imgui.ImVec2(x, o.y + h / 2), rects)
         if held[k]:
             _write(panel, sel, {k: min(max((m.x - bx) / bw, 0.0), 1.0)})
     d = _scroll(panel, f"bright.{sel}", bx - DOT_R, o.y, bw + 2 * DOT_R, h)
     if d is not None:
         k = _target(panel, lambda: min(("val_to", "val_from"), key=lambda k: abs(
-            bx + bw * float(P[k][1].base) - m.x)))
-        _write(panel, sel, {k: min(max(float(P[k][1].base) + _along(d) / bw, 0.0), 1.0)})
-    vf, vt = float(P["val_from"][1].base), float(P["val_to"][1].base)
+            bx + bw * _base(panel, sel, k) - m.x)))
+        _write(panel, sel, {k: min(max(_base(panel, sel, k) + _along(d) / bw, 0.0), 1.0)})
+    vf, vt = _base(panel, sel, "val_from"), _base(panel, sel, "val_to")
     black, white = _col(0, 0, 0), _col(0, 0, 1)
     dl.add_rect_filled_multi_color(imgui.ImVec2(bx, by), imgui.ImVec2(bx + bw, by + BAR_H),
                                    black, white, white, black)

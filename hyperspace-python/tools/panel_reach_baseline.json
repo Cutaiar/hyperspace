@@ -21,7 +21,7 @@
  "ui_pad": {"reaches": 200, "undo": 0},
  "ui_pad_lab": {"reaches": 3, "undo": 0},
  "ui_pad_views": {"reaches": 23, "undo": 0},
- "ui_palette": {"reaches": 5, "undo": 0},
+ "ui_palette": {"reaches": 2, "undo": 0},
  "ui_pane": {"reaches": 6, "undo": 0},
  "ui_pattern": {"reaches": 51, "undo": 1},
  "ui_players": {"reaches": 75, "undo": 0},
