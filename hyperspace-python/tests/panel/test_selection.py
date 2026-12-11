@@ -61,8 +61,8 @@ def node_point(monkeypatch, st) -> dict:
 def in_view(r, nid: str = "source:key", at=(650, 80)) -> None:
     """Node `nid` at a saved position the open canvas shows, clear of the laid-out nodes:
     a node with no page of its own for `node_point` to find."""
-    pre, show = ui_graph._layouts(r.panel)
-    (show if show is not None else pre)[nid] = list(at)
+    pre, show = ui_graph._owners(r.panel)
+    (show if show is not None else pre).layout[nid] = list(at)
 
 
 def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, monkeypatch):  # noqa: F811

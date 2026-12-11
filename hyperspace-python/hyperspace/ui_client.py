@@ -25,8 +25,17 @@ its gesture. A panel its host gave no client (a tool's screenshot, a test of
 one page) makes one over its own registry the first time a page asks (`of`).
 
 The latest reply's refusal is kept as `said` (a reply that lands clears it),
-the panel's to show. Imports the control API (`surface`) and nothing else of
-the engine."""
+the panel's to show.
+
+**The panel's own layout** (`Layout`, `PanelClient.layout`): where this panel
+has put GRAPH's nodes. A drag writes only here: no command, no undo step,
+nothing another panel sees. The engine's maps (a loaded patch's `layout`, the
+show's) are the starting positions, and the place the engine suggests for a
+node any client adds; this panel's own entries sit over them. A load gives
+every panel the file's layout: the engine moves the map's `layout_serial`,
+and the panel's entries over that map are let go.
+
+Imports the control API (`surface`) and nothing else of the engine."""
 
 from __future__ import annotations
 
@@ -36,6 +45,54 @@ from types import SimpleNamespace
 from typing import Any
 
 from .surface import PANEL, Batch, ClientsDevice, Command, Reply, Surface
+
+# where a node sits, in GRAPH's layout units: [x, y], whole numbers
+Spot = list[int]
+
+
+class Layout:
+    """One panel's own GRAPH layout, over the engine's maps. A map's owner
+    (a loaded patch, the show) holds `layout` ({node id: [x, y]}) and
+    `layout_serial`, which a load moves. Per owner this keeps {node id:
+    [x, y]} where this panel put a node, or None where it forgot one (the
+    tidy: laid out by the flow layout, whatever the engine's map says)."""
+
+    def __init__(self) -> None:
+        self._own: dict[int, tuple[Any, int, dict[str, Spot | None]]] = {}
+
+    def own(self, owner: Any) -> dict[str, Spot | None]:
+        """This panel's entries over `owner`'s map, let go when a load moved
+        its `layout_serial` since they were made."""
+        serial = getattr(owner, "layout_serial", 0)
+        got = self._own.get(id(owner))
+        if got is None or got[0] is not owner or got[1] != serial:
+            got = self._own[id(owner)] = (owner, serial, {})
+        return got[2]
+
+    def placed(self, owner: Any) -> dict[str, Spot]:
+        """`owner`'s map as this panel has it: the engine's positions with
+        this panel's over them, a forgotten node in neither. What a save
+        from this panel writes."""
+        if owner is None:
+            return {}
+        base = getattr(owner, "layout", None) or {}
+        own = self.own(owner)
+        out = {k: list(v) for k, v in base.items() if k not in own}
+        out.update({k: list(v) for k, v in own.items() if v is not None})
+        return out
+
+    def put(self, owner: Any, nid: str, xy: Any) -> None:
+        """Node `nid` put at `xy` (layout units) on this panel."""
+        self.own(owner)[nid] = [round(float(xy[0])), round(float(xy[1]))]
+
+    def forget(self, owner: Any, ids: Any) -> bool:
+        """Every position of `ids` forgotten on this panel, the engine's
+        among them; True when one was held."""
+        own, base = self.own(owner), getattr(owner, "layout", None) or {}
+        held = [k for k in ids if own.get(k) is not None or (k in base and k not in own)]
+        for k in held:
+            own[k] = None
+        return bool(held)
 
 
 class PanelClient:
@@ -64,6 +121,7 @@ class PanelClient:
         self.said = ""                          # the latest refusal's words
         self.seconds = seconds                  # the time a drag lingers by
         self._n = 0
+        self.layout = Layout()                  # GRAPH's node positions, this panel's own
 
     # ---- the frame ----
 
@@ -171,6 +229,17 @@ def _local(panel: Any) -> PanelClient | None:
         return None
     api = Surface(deck=SimpleNamespace(reg=reg, table=None, router=None))
     got = panel.__dict__["client"] = PanelClient(api, ClientsDevice(api), lands=True)
+    return got
+
+
+def layout_of(panel: Any) -> Layout:
+    """The panel's own GRAPH layout: its client's (`PanelClient.layout`), else
+    one of its own for a panel with no client."""
+    c = of(panel)
+    holder = c.__dict__ if c is not None else panel.__dict__
+    got = holder.get("layout" if c is not None else "graph_layout")
+    if got is None:
+        got = holder["layout" if c is not None else "graph_layout"] = Layout()
     return got
 
 

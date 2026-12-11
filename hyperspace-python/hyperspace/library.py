@@ -264,6 +264,57 @@ def installs(root: Path) -> list[Path]:
                   if not p.name.startswith("."))
 
 
+# ---- GRAPH's layout: the engine's maps, each panel's own over them ----
+#
+# A map's owner (a loaded patch, the show) holds `layout`, the file's positions
+# and the ones the engine suggests for a node a client adds, and
+# `layout_serial`, which a load moves: every panel then takes the map as it is.
+# A panel's own positions are the panel's (`ui_client.Layout`); a save writes
+# the layout of the panel saving (`saving`), else the host's panel's
+# (`install_saver`), else the engine's map.
+
+# [the host's panel's layout, the panel saving now]: anything with `placed(owner)`
+_savers: list[Any] = globals().get("_savers", [None, None])
+
+
+def install_saver(layout: Any) -> None:
+    """`layout` is the host's panel's: a save no panel asked for (the desk's,
+    a key's, the bank's autosave) writes it. DEBT: layout-saver-by-host"""
+    _savers[0] = layout
+
+
+class saving:
+    """``with saving(layout):`` a save from the panel whose layout this is
+    writes it; ``saving(None)``: a client with no layout, so the engine's map."""
+
+    def __init__(self, layout: Any) -> None:
+        self.layout, self.was = layout, None
+
+    def __enter__(self) -> None:
+        self.was, _savers[1] = _savers[1], (self.layout if self.layout is not None else _NONE)
+
+    def __exit__(self, *exc: object) -> None:
+        _savers[1] = self.was
+
+
+_NONE = object()           # `saving(None)`: no panel's layout, even the host's
+
+
+def written_layout(owner: Any) -> dict[str, list[float]]:
+    """`owner`'s layout as a save writes it: the saving panel's (`saving`),
+    else the host's panel's, else the engine's map."""
+    saver = _savers[1] if _savers[1] is not None else _savers[0]
+    if saver is not None and saver is not _NONE:
+        return saver.placed(owner)
+    return {k: list(v) for k, v in (getattr(owner, "layout", None) or {}).items()}
+
+
+def gave_layout(owner: Any) -> None:
+    """A load gave `owner` its map: every panel takes it as it is, its own
+    positions over it let go."""
+    owner.layout_serial = getattr(owner, "layout_serial", 0) + 1
+
+
 # library roots that were named but not there at launch: no
 # write may land under one — `_write_text` and `to_trash` refuse it, so a
 # writer that forgot to ask `Library.writable` still creates nothing
@@ -740,6 +791,7 @@ class Install:
         self._saved = (list(self.bank), self.startup)
         self.layout, _ = read_layout(doc.get(LAYOUT))
         self._saved_layout = copy.deepcopy(self.layout)
+        gave_layout(self)
 
     @property
     def stem(self) -> str:
@@ -758,7 +810,7 @@ class Install:
         if getattr(self, "plays", None):
             doc[PLAYS] = self.plays
         doc.update({TUNING: self.session, "modules": self.modules})
-        layout = getattr(self, "layout", None)
+        layout = written_layout(self)
         if layout:                       # a show with none writes none
             doc[LAYOUT] = {k: list(layout[k]) for k in sorted(layout)}
         return doc
@@ -803,6 +855,8 @@ class Install:
         (`Marks.put`). The meta values land through undo.py, but for the
         values that were waiting for an analyzer: those listed since land
         here, the rest wait again (`Library.restore`)."""
+        if self.ident_of(mark) != self.ident():
+            gave_layout(self)              # another show's map: every panel takes it
         (self.name, self.note, self.path, self._stem,
          session, modules, bank, self.startup, saved) = mark[:self.MARK_LAYOUT]
         if len(mark) > self.MARK_LAYOUT:   # the show's layout, and as on disk
@@ -1435,7 +1489,7 @@ class Install:
         _write_json(self.path, doc)
         self.lib._sync(self.path)
         self._saved = (list(self.bank), self.startup)
-        self._saved_layout = copy.deepcopy(getattr(self, "layout", {}))
+        self._saved_layout = doc.get(LAYOUT) or {}
         return self.path
 
     def is_dirty(self) -> bool:
@@ -1447,7 +1501,7 @@ class Install:
         return (self.path is None
                 or not undo.alike(self.session, reg.snapshot(part="shared_meta"))
                 or (self.bank, self.startup) != self._saved
-                or getattr(self, "layout", {}) != getattr(self, "_saved_layout", {}))
+                or written_layout(self) != getattr(self, "_saved_layout", {}))
 
 def listed(index: dict[str, Path]) -> list[str]:
     """A group's names in list order: case folded, and two names that differ
@@ -1591,6 +1645,8 @@ class Marks(_Landings):
         unsaved = mark[10] if len(mark) > 10 else None
         if show[0] == pr.ident():
             pr.layout = copy.deepcopy(show[1])
+        # another patch on the deck again (a load undone): every panel takes its map
+        another = (landed.get(LOADABLE) or (None,))[0] != (self.lands().get(LOADABLE) or (None,))[0]
         self._reland(landed)
         # the loaded patch is duck-typed here: this module never imports
         # `loadable` (that import runs the other way)
@@ -1598,6 +1654,8 @@ class Marks(_Landings):
         if pre is not None:
             pre.note, pre.notes, pre.desk_notes = note[0], list(note[1]), list(note[2])
             pre.layout = copy.deepcopy(layout)   # the GRAPH page's positions
+            if another:
+                gave_layout(pre)
             media = getattr(pre, "media", None)
             if bins is not None and media is not None:
                 media.from_json(bins)            # the bins

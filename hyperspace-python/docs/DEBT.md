@@ -83,6 +83,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** the show keeps each analyzer's band patch by its id (the install's `modules`, keyed `band.<id>`, read back as the landed reference, as a shared meta group's module is).
 - **Cost while it stays:** a reset after a relaunch lands the default strip on a band tuned from a patch; reload asks for the patch to be picked again.
 
+### layout-saver-by-host
+
+- **Where:** `hyperspace/library.py:install_saver`, `saving`; `hyperspace/ui_loadable.py` (`duplicate`, `save_named`, `_project_save_as`)
+- **What it does now:** a save writes the layout of the panel that wrapped it in `library.saving`; the panel's own save chips do. Any other save (the desk's two-handed save, ⇧F, the bank's autosave of the show, a `press` of `preset.save_new` landing through the control API) writes the layout of the host's panel, `app.main`'s, set by `install_saver`. The panel's layout is read in process, through the object itself.
+- **The proper fix:** saving is a verb of the control API, and the saving client's batch carries its layout (or names that the client has none); the engine writes that, so the layout never has to be read out of a panel's process.
+- **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but its own save chips (a desk save, a `press` through the API) writes the first panel's positions; and a panel in another process cannot have its layout saved.
+
 ### panel-local-client
 
 - **Where:** `hyperspace/ui_client.py:_local`

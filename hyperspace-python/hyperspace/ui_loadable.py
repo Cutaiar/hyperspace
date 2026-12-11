@@ -48,7 +48,7 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import loadable, ui, ui_kit, undo
+from . import loadable, ui, ui_client, ui_kit, undo
 from .groupwords import group_word
 from .library import (
     LOADABLE,
@@ -56,6 +56,7 @@ from .library import (
     PATCHES,
     LibraryError,
     harmless,
+    saving,
 )
 
 LIST_POLL = 1.0      # seconds between re-listings of a group's loadable patches
@@ -358,7 +359,8 @@ def duplicate(panel) -> str | None:
     if lib is None or SAVE_PARAM not in reg:
         return None
     was = lib.current(LOADABLE)
-    reg[SAVE_PARAM].fire()
+    with saving(ui_client.layout_of(panel)):        # this panel's layout is the one written
+        reg[SAVE_PARAM].fire()
     now = lib.current(LOADABLE)
     if now is None or now == was:
         return None
@@ -372,8 +374,11 @@ def save_named(panel, name: str) -> str | None:
     `Install.save_named`, never over a file) and show it on the chip, as `duplicate`
     does. The name, or None when it was refused (why is on the footer)."""
     lib = panel.library
-    if lib is None or not _guard(panel, lib.install.save_named, name):
+    if lib is None:
         return None
+    with saving(ui_client.layout_of(panel)):        # this panel's layout is the one written
+        if not _guard(panel, lib.install.save_named, name):
+            return None
     now = lib.current(LOADABLE)
     invalidate(panel, LOADABLE)
     _state(panel)["saved"] = (now, imgui.get_time())
@@ -1078,7 +1083,8 @@ def _beside(right: float, w: float) -> None:
 
 
 def _project_save_as(panel, name: str) -> None:
-    _guard(panel, panel.library.install.save, name)
+    with saving(ui_client.layout_of(panel)):
+        _guard(panel, panel.library.install.save, name)
     invalidate(panel, PROJECT)
 
 

@@ -4859,7 +4859,7 @@ class Edit:
     def set_open(self, gid: str, on: bool) -> str | None:
         """Open (`+`) or Fold (`-`): the entry's `open`, saved with the
         loadable patch (D4: "saved, folded until +"), so one undo step and the
-        loadable patch dirty, as a node moved is."""
+        loadable patch dirty."""
         g = self._group(gid)
         if g is None:
             return NO_GROUP.format(gid=gid)
@@ -4869,61 +4869,31 @@ class Edit:
         g["open"] = bool(on)
         return None
 
-    def move_group(self, gid: str, delta: tuple[float, float],
-                   positions: Mapping[str, Any]) -> str | None:
-        """The region's title (or the folded node) dragged by `delta`: every
-        member moved by it — each one's position (`positions`: member id →
-        where it sits now, layout units) written into the loadable patch's layout,
-        one undo step. A group has no position of its own."""
-        g = self._group(gid)
-        if g is None:
-            return NO_GROUP.format(gid=gid)
-        dx, dy = float(delta[0]), float(delta[1])
-        if not (dx or dy):
-            return None
-        lay = getattr(self.loaded_patch, "layout", None)
-        if lay is None:
-            lay = self.loaded_patch.layout = {}
-        self._step(f"move {g['name']}")
-        for cid in g["nodes"]:
-            xy = positions.get(cid)
-            if xy is not None:
-                lay[cid] = [round(float(xy[0]) + dx), round(float(xy[1]) + dy)]
-        return None
-
-    def leave_group(self, gid: str, nid: str, at: tuple[float, float] | None = None
-                    ) -> str | None:
+    def leave_group(self, gid: str, nid: str) -> str | None:
         """A member dragged out of its region (**ungroup one**): its id taken
-        from the list — and, with `at`, its new position written — one undo
-        step; the last member leaving takes the group with it, said."""
-        return self.leave_groups([(gid, nid, at)])
+        from the list, one undo step; the last member leaving takes the group
+        with it, said. Where it went is the panel's own layout."""
+        return self.leave_groups([(gid, nid)])
 
-    def leave_groups(self, moves: Iterable[tuple[str, str, tuple[float, float] | None]]
-                     ) -> str | None:
+    def leave_groups(self, moves: Iterable[tuple[str, str]]) -> str | None:
         """Several members dragged out of their regions at once — each
-        ``(group id, node id, at)`` — as **one** undo step (one gesture, one ⌘Z): each id taken from its list and its new
-        position written; a group its last member leaves goes, said."""
-        todo: list[tuple[dict, str, Any]] = []
-        for gid, nid, at in moves:
+        ``(group id, node id)`` — as **one** undo step (one gesture, one ⌘Z):
+        each id taken from its list; a group its last member leaves goes, said."""
+        todo: list[tuple[dict, str]] = []
+        for gid, nid in moves:
             g = self._group(gid)
             if g is None:
                 return NO_GROUP.format(gid=gid)
             if nid in g["nodes"] and not any(t[1] == nid for t in todo):
-                todo.append((g, nid, at))
+                todo.append((g, nid))
         if not todo:
             return None
-        hit = list({id(g): g for g, _, _ in todo}.values())
+        hit = list({id(g): g for g, _ in todo}.values())
         self._step(f"{todo[0][1]} leaves {hit[0]['name']}" if len(todo) == 1 else
                    f"{len(todo)} nodes leave {', '.join(g['name'] for g in hit)}")
-        lay = getattr(self.loaded_patch, "layout", None)
-        for _g, nid, at in todo:
-            if at is not None:
-                if lay is None:
-                    lay = self.loaded_patch.layout = {}
-                lay[nid] = [round(float(at[0])), round(float(at[1]))]
         said = []
         for g in hit:
-            nids = [nid for gg, nid, _ in todo if gg is g]
+            nids = [nid for gg, nid in todo if gg is g]
             node = ", ".join(nid.removeprefix("render:") for nid in nids)
             if _drop_members(self._groups(), g, set(nids)):
                 said.append(LEFT_EMPTY.format(node=node, name=g["name"]))
