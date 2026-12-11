@@ -48,7 +48,8 @@ The verbs and their arguments (`VERBS`):
 - ``load`` (``name``), ``step`` (``by``, 1 or −1), ``reset``, ``new`` (``at``,
   where its nodes are laid out), ``save`` and ``save_as`` (``name``): the
   library's verbs on the group `id` names, each a batch of its own; those
-  that load take ``air`` (`library`, which says what each does).
+  that load take ``air``, and ``load`` takes ``off_air``, the deck off air by
+  the meta controller's road (`library`, which says what each does).
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -89,7 +90,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unbind": ((), ("desk", "routes")),
     "sink": (("port",), ()),
     "map": ((), ()),
-    "load": ((), ("name", "air")),
+    "load": ((), ("name", "air", "off_air")),
     "step": ((), ("by", "air")),
     "reset": ((), ("air",)),
     "new": ((), ("at", "air")),

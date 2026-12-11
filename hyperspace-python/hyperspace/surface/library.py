@@ -22,6 +22,13 @@ refused, so a client never replaces the look the room sees by default. With
 no meta controller the one deck is on air. A module's group loads wherever
 the client is: its strip steps a module's patches on the deck that shows them.
 
+``load`` with ``off_air`` loads a loadable patch onto the deck **off air**,
+whichever deck the client is on, by the meta controller's road
+(`DeckInstall.load_named`, a pad's): refused while the crossfader is between
+its ends or fading, and where there is no deck off air; the library says what
+loaded on its status line. With no meta controller it loads onto the
+client's one deck, as a pick always could.
+
 Each is a batch of its own, in no gesture, and is the ``panel`` role's only
 (`clients.VERBS_OF`). Its undo step is the library's, where the library has
 one: a load, a step, a reset and a new are one step each on the stack that
@@ -32,7 +39,11 @@ failed call, and the reply carries the same words.
 
 `read(surface, by, group)` is what a strip shows of a group: its current
 patch, whether its values have moved off it, whether that patch has a file,
-its default, and the deck as the panel says it.
+its default, and the deck as the panel says it. `files(surface, by, group)`
+is what a file dialog opens on: the group's folder, the folder its current
+patch's file is in, its patches by name, the name a new save would take, and
+the name a file is listed by; it reads the disk, so it is asked when a dialog
+opens or answers, never once a frame.
 
 Imports `library` and the package's `refusal`."""
 
@@ -40,6 +51,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from ..library import LOADABLE, LibraryError
@@ -94,6 +106,52 @@ def read(surface: Any, by: Any, group: str) -> dict[str, Any] | Refusal:
     }
 
 
+def files(surface: Any, by: Any, group: str, *, off_air: bool = False,
+          at: str | None = None) -> dict[str, Any] | Refusal:
+    """Group `group`'s files as a file dialog opens on them, on client `by`'s
+    deck, or with `off_air` the deck off air's (the client's own where there is
+    none): ``home``, the group's folder; ``folder``, the folder its current
+    patch's file is in, else ``home``; ``current``; ``items``, its patches by
+    name; for the loadable patches ``save_name``, the name a one-press save of
+    the client's deck would give (`Install.next_save_name`); and with `at`, a
+    file's path, ``at``: the name that file is listed by (`Library.name_at`),
+    None for a file that is no patch of the group."""
+    if (why := bad_group(group)) is not None:
+        return why
+    if not isinstance(off_air, bool):
+        return Refusal(BAD_VALUE, f"files takes off_air as true or false, not {off_air!r}")
+    if at is not None and (not isinstance(at, str) or not at):
+        return Refusal(BAD_VALUE, f"files takes at as a file's path, not {at!r}")
+    deck = surface.deck_of(by)
+    own = library_of(deck)
+    if own is None:
+        return Refusal(REFUSED, f"{surface.words(deck)} has no library")
+    lib, shown = own, deck
+    if off_air and surface.meta is not None:
+        where = surface.meta.off_air_project()
+        if where is not None:
+            lib, shown = where.lib, surface.meta.off_air
+    home = lib.home / group
+    cur = lib.current(group)
+    try:
+        path = lib.path_of(group, cur) if cur else None
+    except (LibraryError, OSError):
+        path = None
+    out: dict[str, Any] = {
+        "group": group,
+        "deck": surface.words(shown) if surface.meta is not None else None,
+        "home": str(home),
+        "folder": str(path.parent if path is not None and path.parent.is_dir() else home),
+        "current": cur,
+        "items": lib.list(group),
+    }
+    if group == LOADABLE:
+        out["save_name"] = own.install.next_save_name()
+    if at is not None:
+        out["at"] = lib.name_at(Path(at), group)
+    return out
+
+
 def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
     """Library verb `cmd` checked on `deck`: its landing, or why not."""
     words = surface.words(deck)
@@ -106,9 +164,19 @@ def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
     air = args.get("air", False)
     if not isinstance(air, bool):
         return Refusal(BAD_VALUE, f"{cmd.verb} {group} takes air as true or false, not {air!r}")
+    off_air = args.get("off_air", False)
+    if not isinstance(off_air, bool):
+        return Refusal(BAD_VALUE, f"{cmd.verb} {group} takes off_air as true or false, "
+                                  f"not {off_air!r}")
+    if off_air and (cmd.verb != "load" or group != LOADABLE):
+        return Refusal(REFUSED, f"off_air loads a loadable patch: load {LOADABLE}, "
+                                f"not {cmd.verb} {group}")
     if group not in lib.groups() and group != LOADABLE:
         return Refusal(REFUSED, f"the library keeps no patches of {group}")
-    if cmd.verb in LOADS and group == LOADABLE and not air and on_air(surface, deck):
+    if off_air and surface.meta is not None:
+        return _off_air(surface, args["name"])
+    if cmd.verb in LOADS and group == LOADABLE and not air and not off_air \
+            and on_air(surface, deck):
         return Refusal(REFUSED, f"{words} is on air: a loadable patch loads off air; "
                                 "say air to load it on air")
     verb = cmd.verb
@@ -148,6 +216,28 @@ def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
     if not name.strip():
         return Refusal(BAD_VALUE, "a patch needs a name")
     return _landing(lib, verb, group, lambda: lib.save_as(group, name), name)
+
+
+def _off_air(surface: Any, name: str) -> Landing | Refusal:
+    """Loadable patch `name` loaded onto the deck off air by the meta
+    controller's road (`DeckInstall.load_named`), or why not."""
+    meta = surface.meta
+    if (why := meta.bars_load()) is not None:
+        return Refusal(REFUSED, f"{name}: {why}")
+    where = meta.off_air_project()
+    if where is None:
+        return Refusal(REFUSED, f"{name}: not loaded — there is no deck off air to load")
+    lib = where.lib
+    if name not in lib.list(LOADABLE):
+        return Refusal(NOTHING, f"no patch {name!r} in {LOADABLE}")
+    deck = meta.off_air
+
+    def land() -> dict[str, Any]:
+        if where.load_named(name) is None:      # said on the library's own lines
+            raise RuntimeError(lib.error or lib.warning or f"{name}: not loaded")
+        return {"verb": "load", "id": LOADABLE, "current": lib.current(LOADABLE),
+                "name": name, "deck": surface.words(deck)}
+    return land
 
 
 def _landing(lib: Any, verb: str, group: str, call: Callable[[], Any],

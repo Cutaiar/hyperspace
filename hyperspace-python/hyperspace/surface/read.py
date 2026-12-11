@@ -37,7 +37,10 @@ feed, and the fast feeds it subscribed to.
   frames, never falls behind. It is read in the scene-setter slot, so the
   effective value is the frame before's, as applied.
 
-Imports `writes` and the package's `schema`; the surface is duck-typed."""
+`key_fires` asks whether the deck's live table takes a key press, so a
+client's own key stands down for a row the owner learned onto it.
+
+Imports `writes`, `routing` and the package's `schema`; the surface is duck-typed."""
 
 from __future__ import annotations
 
@@ -49,7 +52,7 @@ from typing import Any
 
 from .. import writes
 from ..params import Kind
-from ..routing import Binding
+from ..routing import Binding, keys_fire
 from .schema import SCHEMA as SURFACE_SCHEMA
 from .schema import effect_spec, fader_marks, named_tapers, num, param_record, readout
 
@@ -311,6 +314,14 @@ def _base(p: Any) -> Any:
 def learning(surface: Any, by: Any) -> str | None:
     """The id a Learn is armed on, on client `by`'s deck; None: none is."""
     return getattr(getattr(surface.deck_of(by), "learn", None), "learning", None)
+
+
+def key_fires(surface: Any, by: Any, key: str, held: Iterable[str]) -> bool:
+    """Does client `by`'s deck's live table fire on key `key` pressed with the
+    modifiers `held` (`routing.keys_fire`)? False for a deck with no table."""
+    table = getattr(surface.deck_of(by), "table", None)
+    rows = table.of("key") if table is not None else ()
+    return keys_fire(rows, key, held)
 
 
 def values(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any]]:

@@ -30,7 +30,9 @@ its gesture. A panel its host gave no client (a tool's screenshot, a test of
 one page) makes one over its own registry the first time a page asks (`of`).
 
 The latest reply's refusal is kept as `said` (a reply that lands clears it),
-the panel's to show. Imports the control API (`surface`) and, of the rest of
+the panel's to show. A page's own warning (a dialog that would not open, a
+refusal it was told of) is `warn`'s: the footer shows it, in the warning
+colour, as it shows the library's. Imports the control API (`surface`) and, of the rest of
 the engine, only `params`' static words (`Kind`, `Widget`, `RAW_STEPS`)."""
 
 from __future__ import annotations
@@ -64,6 +66,8 @@ class PanelClient:
     _seen: tuple[Any, int, str | None]
     _missing: set[str]
     _armed: tuple[str | None, ...]
+    warning: str
+    warned: int
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -94,6 +98,8 @@ class PanelClient:
         d.setdefault("_seen", (None, -1, None))  # (deck, event seq, run) the frame last saw
         d.setdefault("_missing", set())         # ids the deck lacked, until an event says again
         d.setdefault("_armed", ())              # (the id a Learn is armed on,) once read this frame
+        d.setdefault("warning", "")             # a page's warning (`warn`), the footer's
+        d.setdefault("warned", 0)               # …counted, so the same words twice show twice
 
     # ---- the frame ----
 
@@ -212,6 +218,25 @@ class PanelClient:
         """Library group `group` as a strip shows it (`Surface.library`); None: refused."""
         got = self.api.library(self.me, group)
         return got if isinstance(got, dict) else None
+
+    def files(self, group: str, *, off_air: bool = False,
+              at: str | None = None) -> dict[str, Any] | None:
+        """Group `group`'s files as a file dialog opens on them (`Surface.files`),
+        the deck off air's with `off_air`; with `at`, the name that file is
+        listed by. It reads the disk: asked when a dialog opens or answers.
+        None: refused."""
+        got = self.api.files(self.me, group, off_air=off_air, at=at)
+        return got if isinstance(got, dict) else None
+
+    def key_fires(self, key: str, held: frozenset[str]) -> bool:
+        """Does the live table fire on `key` pressed with the modifiers `held`
+        (`Surface.key_fires`)? A refused ask fires nothing."""
+        return self.api.key_fires(self.me, key, sorted(held)) is True
+
+    def warn(self, words: str) -> None:
+        """A page's warning, for the footer (`ui.Panel._message`)."""
+        self.warning = words
+        self.warned += 1
 
     def effects(self, query: str = "") -> dict[str, Any] | None:
         """The effect files the deck can add, by family (`Surface.effects`); None: refused."""

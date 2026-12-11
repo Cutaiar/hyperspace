@@ -61,6 +61,7 @@ from .read import (
     decks_of,
     describe,
     described,
+    key_fires,
     learning,
     real,
     snapshot,
@@ -206,6 +207,25 @@ class Surface:
         its current patch, whether it has moved off it, whether that patch has
         a file, its default. Cheap enough to read a frame."""
         return libverbs.read(self, by, group)
+
+    def files(self, by: Client, group: str, *, off_air: bool = False,
+              at: str | None = None) -> dict[str, Any] | Refusal:
+        """Group `group`'s files as a file dialog opens on them (`library.files`):
+        its folder, the folder of its current patch's file, its patches, the
+        name a new save would take, and with `at` the name a file is listed by.
+        It reads the disk: asked when a dialog opens or answers."""
+        return libverbs.files(self, by, group, off_air=off_air, at=at)
+
+    def key_fires(self, by: Client, key: Any, held: Any) -> bool | Refusal:
+        """Does `by`'s deck's live table fire on key `key` (a GLFW name, "O")
+        pressed with the modifiers `held` (`routing.keys_fire`)? A client's own
+        key asks it, and stands down where a row takes the press."""
+        if not isinstance(key, str) or not key:
+            return Refusal(BAD_COMMAND, f"a key is a key's name, not {key!r}")
+        if not isinstance(held, (list, tuple, set, frozenset)) or \
+                not all(isinstance(m, str) for m in held):
+            return Refusal(BAD_COMMAND, "the modifiers held are a list of names")
+        return key_fires(self, by, key, held)
 
     def picture(self, by: Client, kind: str, pid: str,
                 at: float | None = None) -> dict[str, Any] | None | Refusal:
