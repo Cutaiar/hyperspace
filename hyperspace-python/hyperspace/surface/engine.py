@@ -141,11 +141,20 @@ class Surface:
                                results=[{"id": cmd.id, "verb": cmd.verb} for cmd in batch.commands])
         label = f"{c.id}: {batch.label}" if batch.label else f"{c.id}: {_summary(batch)}"
         if "deck" in stacks:
-            undo.push_on(deck.reg, label)
+            undo.push_on(deck.reg, label, own=True)
         if "meta" in stacks:
-            undo.push_meta(label)
+            undo.push_meta(label, own=True)
         results = []
+        epoch, reg = self.epoch_of(deck), deck.reg
         for i, landing in enumerate(landings):
+            if self.epoch_of(deck) != epoch or deck.reg is not reg:
+                # an earlier command loaded a patch: each command after it is checked
+                # again, against the graph that is there now
+                got = self._check(c, deck, batch.commands[i])
+                if isinstance(got, Refusal):
+                    words = f"{got.words}; an earlier command loaded a patch, and what landed before it stays"
+                    return self._reply(deck, ok=False, refusal=Refusal(got.code, words, i), results=results)
+                landing = got
             try:
                 results.append(landing())
             except Exception as e:  # noqa: BLE001 — a write that raises is said, never the frame's end
