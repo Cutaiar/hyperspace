@@ -897,6 +897,18 @@ def seed_lifts(data: dict, home: Path, library: Path | None, cfg: dict
     return lifts, ""
 
 
+def said_of_config(home: Path) -> list[str]:
+    """What there is to say of this Mac's config.toml that no rewrite says: a
+    screens entry whose `picture` is false showed the hands alone, and shows
+    its ground (`outputports.SCREEN_PICTURE`). None for no file, or one
+    that does not parse."""
+    path = home / config.FILE
+    try:
+        return screens_hands_text(path.read_text())[1] if path.is_file() else []
+    except (OSError, UnicodeDecodeError, ValueError):
+        return []
+
+
 def plan(home: Path, library: Path | None) -> tuple[list[Lift], list[str]]:
     """Every machine file this Mac and its library hold in an older form, with
     what each becomes; and the files that could not be lifted, in words."""

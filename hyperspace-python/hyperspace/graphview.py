@@ -7532,8 +7532,9 @@ def _into(spec, dst: str) -> str | None:
 def picture_port(spec, port: str) -> str:
     """The port a pick for `port` lands in: `port` itself, or, where hands
     are laid over its picture (`graph.overlays`), the `under` of the
-    composite nearest the picture — a pick changes what the hands are over,
-    never takes them off."""
+    composite nearest the picture — a pick changes what the hands are over.
+    A window fed by its bus cable has no picture of its own to pick under:
+    a pick for it is its own wire, without All outputs' hands."""
     passed = rgraph.overlays(spec.all_wires(), _into(spec, port))[1] if spec is not None else ()
     return f"{passed[-1]}.under" if passed else port
 

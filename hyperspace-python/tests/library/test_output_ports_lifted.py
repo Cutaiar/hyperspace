@@ -251,3 +251,28 @@ def test_a_devices_send_of_the_hands_mute_is_dropped():
     out = machine.devices_doc(copy.deepcopy(doc))
     sends = {d["role"]: d.get("send") for d in out["devices"]}
     assert sends["desk"] == ["param:output.dim"] and sends["out"] is None
+
+
+def test_a_layer_no_port_named_keeps_its_wire_and_a_switch_is_seen_through_for_the_blend():
+    doc, notes = lifted(old(
+        ("scene", "output.all.image"), LAYER, ("hands.1.layer", "switch.1.in1"),
+        ("switch.1", "output.all.hands"), ("hands.2", "hands.2.layer.hands"),
+        nodes=[{"kind": "hands", "laid": "add"}, {"kind": "hands", "instance": 2},
+               {"kind": "switch"}]))
+    assert ("hands.2", "hands.2.layer.hands") in wires(doc)
+    assert not any("hands.2" in n for n in notes)
+    assert blends(doc) == {"composite.1": "add"}
+
+
+def test_a_cut_on_a_gone_port_goes_from_a_file_with_no_graph():
+    doc = {"schema": OLD, "name": "bare", "values": {},
+           "bus": {"cut": [{"from": "output.all.hands", "to": "output.2.hands"}]}}
+    got = loadables.migrate(copy.deepcopy(doc)).doc
+    assert "bus" not in got and not outputports.owed(got)
+
+
+def test_a_screen_that_showed_the_hands_alone_is_said_with_nothing_to_rewrite(tmp_path):
+    (tmp_path / config.FILE).write_text("[[output.screens]]\npicture = false\n")
+    said = machine.said_of_config(tmp_path)
+    assert len(said) == 1 and "picture = false" in said[0]
+    assert machine.said_of_config(tmp_path / "nowhere") == []

@@ -98,3 +98,23 @@ def test_the_run_and_the_pages_read_the_picture_behind_the_hands():
     from hyperspace import graphview
     assert graphview.picture_port(spec, "output.all.image") == "composite.1.under"
     assert graphview.picture_now(spec, "output.all.image") == "warp.1.slot.1"
+
+
+def test_a_keyed_layer_keeps_its_guide_beside_it_and_still_draws_the_hands(ctx):
+    keyed = {**overlay(), G.KEYS_KEY: ["hands.1.layer"]}
+    g = G.build_graph([None], G.read_graph(keyed).wiring())
+    assert g.nodes["hands.1.guide"].beside is g.nodes["hands.1.layer"]
+    bare = overlay()
+    bare["wires"] = [w for w in bare["wires"] if "hands.1.layer" not in (w["from"], w["to"])
+                     and w["to"] != "hands.1.layer.hands"]
+    none, _ = drawn(ctx, bare, guide=0)
+    hands, _ = drawn(ctx, keyed, guide=2)
+    assert (np.abs(hands - none).max(axis=2) > 0).sum() > 1000
+
+
+def test_only_a_hands_overlay_is_seen_through_for_the_run():
+    sec = overlay("warp.1")
+    sec["wires"] = [w for w in sec["wires"] if w["to"] != "composite.1.over"]
+    sec["wires"].append({"from": "channel.a", "to": "composite.1.over"})
+    g = G.build_graph([None], G.read_graph(sec).wiring(), effects=("warp.1",))
+    assert g.run == ()

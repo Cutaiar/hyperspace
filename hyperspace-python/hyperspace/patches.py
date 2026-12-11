@@ -1480,8 +1480,6 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
     nodes = []
     for name in render:
         e = dict(entries.get(name) or _entry_for(name))
-        if e.get("kind") == "hands":
-            e.pop("laid", None)          # how the frame's one layer is laid: the host's
         nodes.append(rn.entry(e))
     nodes.sort(key=lambda e: entry_name(e) or "")
     wires, ports = [], []

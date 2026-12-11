@@ -1305,8 +1305,12 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     from tools.migration import machine
     lifts, machine_troubles = (machine.plan(home, library if has_library else None)
                                if a.to is None else ([], []))
-    for words in machine.said(lifts):
+    lift_words = machine.said(lifts)
+    for words in lift_words:
         print(("migrate: " if a.apply else "would migrate: ") + words)
+    for words in (machine.said_of_config(home) if a.to is None else ()):
+        if not any(words in w for w in lift_words):
+            print(words)
     if a.apply and lifts:
         kept, problems = machine.write(lifts, home)
         print(f"machine files backed up in {kept}")

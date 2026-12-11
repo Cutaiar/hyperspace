@@ -2742,7 +2742,6 @@ class Frame:
     fx_on: bool = False
     stats: dict = field(default_factory=dict)
     # filled by the nodes
-    hands: bool = False                      # the hands' layer drew (a hand shows)
     frames: dict[str, moderngl.Texture | None] = field(default_factory=dict)  # end → texture; None: direct
     # the GRAPH page draws the canvas's picture this frame (`Canvas`), and the
     # texture it was given (None: none wired, not asked, or its end failed)
@@ -5602,7 +5601,6 @@ class HandsLayer(Node):
             r._hands_failed(e, frame.target, frame.vp, ghost=gh)
             drew = False
         frame.data[self.name + "#drew"] = bool(drew)
-        frame.hands = frame.hands or bool(drew)
         ro = gh.guide_tex if drew else None
         frame.stats["layer"] = bool(frame.stats.get("layer")) or bool(drew)
         frame.stats["split_guide"] = bool(frame.stats.get("split_guide")) or ro is not None
@@ -7017,13 +7015,25 @@ def _effects_of(node: Node | None) -> list[Effect]:
     return out
 
 
+def _lays_hands(node: Node | None) -> bool:
+    """Whether `node` is a composite laying a hands layer or a guide over
+    its picture (through the effects and a key on the way): a hands overlay,
+    as `overlays` reads one off the wires."""
+    if not isinstance(node, Composite):
+        return False
+    over = node.inputs["over"]
+    while isinstance(over, (Effect, KeyNode)):
+        over = over.inputs["image"]
+    return isinstance(over, (HandsLayer, HandsGuide))
+
+
 def _run_of(node: Node | None) -> list[Effect]:
     """The effects picture `node` runs through, first first, seen through
-    each composite on the way by its `under` (what a composite lays over is
-    not of the run): the effects under a hands overlay are the run's."""
+    each hands overlay on the way by its `under` (`_lays_hands`): the
+    effects under the hands laid over a picture are the run's."""
     out: list[Effect] = []
     seen: set[int] = set()
-    while isinstance(node, (Effect, Composite)) and id(node) not in seen:
+    while (isinstance(node, Effect) or _lays_hands(node)) and id(node) not in seen:
         seen.add(id(node))
         if isinstance(node, Composite):
             node = node.inputs["under"]
@@ -7296,6 +7306,8 @@ class _Build:
                 # its layer draws the same hands, so it draws their guide
                 # too (one pass): this node shows what the layer split out
                 got = self.node(f"{hands}.layer")
+                if isinstance(got, KeyNode):       # (a keyed layer is still the layer)
+                    got = got.inputs["image"]
                 beside = got if isinstance(got, HandsLayer) else None
             n = split_instance(hands)[1]
             return self._keep(HandsGuide(wired_guide_name(n), beside=beside,
@@ -7523,8 +7535,7 @@ class _Build:
         canvas = Canvas(CANVAS, image=self._end(behind)) if behind is not None else None
         g.canvas_end = canvas.inputs["image"] if canvas is not None else None
         for end in self.ends:
-            # (the users an end counts are settled through the layers'
-            # pictures, `Output.settle`: the layers run first)
+            # (the layers run before any end that may show one)
             end.after = layers
             end.chained = any(e.effect in g.run for e in _run_of(end.inputs["image"]))
         outputs = []

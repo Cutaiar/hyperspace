@@ -43,6 +43,7 @@ _PORT = re.compile(r"output\.(all|[1-9][0-9]*)\.(image|hands|guide|depth)")
 _OLD = re.compile(r"output\.[1-9][0-9]*\.hands")
 _LAYER = re.compile(r"hands\.([1-9][0-9]*)\.layer")
 _PASS = re.compile(r"(.+\.slot\.[1-9][0-9]*|resize\.[1-9][0-9]*|delay\.[1-9][0-9]*)")
+_SWITCH = re.compile(r"switch\.[1-9][0-9]*")
 # a document's keys that hold words, never an id
 _WORDS = ("schema", "name", "note")
 # a loadable's and a patch's keys that hold the graph: a wire's `to` there
@@ -66,11 +67,13 @@ NO_GUIDE = ("{layer} was on {out}'s guide port and laid nowhere: it showed no gu
             "none is wired")
 IN_WORLD = ("{comp} lays {layer}, which was laid depth-aware at the outputs: its blend is "
             "depth now, so the layer is still drawn through the scene's camera")
-IN_WORLD_KEPT = ("{comp} lays {layer} over with a depth wired: the layer is drawn through "
-                 "the reference camera now, not the scene's")
+IN_WORLD_KEPT = ("{comp} lays {layer}, which was laid depth-aware at the outputs, by a blend "
+                 "of its own: the layer is drawn through the reference camera now, not the "
+                 "scene's")
 PATCH_LAID = ("hands {n} was laid {laid} at the outputs: lay its layer by a composite "
               "with that blend")
-WAS = "an outlet that fed {was} feeds {now}"
+WAS = ("an outlet that fed {was} is to feed {now}: wire it by hand where that is not what "
+       "is wanted (an output takes one picture)")
 SCREEN_PICTURE = ("config: [[output.screens]] output {n}: picture = false showed the hands "
                   "alone; it shows the ground now — wire that window's picture from a "
                   "hands-over group")
@@ -190,6 +193,8 @@ class _Lift:
                     held.add(int(k))
         self.next = max(held, default=0) + 1
         self.made: dict[tuple, str | None] = {}
+        # the layers a guide port named, whose guide a guide node shows now
+        self.carried: set[str] = set()
         self.groups: list[list[str]] = []
         self.placed: list[tuple[str, str, int]] = []      # (new node, the node it feeds, col)
         self.in_scene = {s for s, d in map(_wire, self.wires) if d.endswith(".geometry")}
@@ -205,14 +210,22 @@ class _Lift:
         return self.laid.get(int(m.group(1)), "over") if m else "over"
 
     def layer_behind(self, src: str | None) -> str | None:
-        seen: set[str] = set()
-        while src is not None and src not in seen:
+        """The hands layer picture `src` shows, through the passes that hand
+        one picture on: a slot, a resize, a delay (`image`), a switch (the
+        first of its inputs that shows one)."""
+        todo, seen = [src], set()
+        while todo:
+            src = todo.pop(0)
+            if src is None or src in seen:
+                continue
             seen.add(src)
             if _LAYER.fullmatch(src):
                 return src
-            if not _PASS.fullmatch(src):
-                return None
-            src = self.into.get(f"{src}.image")
+            if _PASS.fullmatch(src):
+                todo.append(self.into.get(f"{src}.image"))
+            elif _SWITCH.fullmatch(src):
+                todo += [self.into[d] for d in sorted(self.into)
+                         if d.startswith(f"{src}.in")]
         return None
 
     def composite(self, blend: str) -> str:
@@ -271,6 +284,8 @@ class _Lift:
             else:
                 if f"{name}.hands" not in self.into:
                     self.add(self.into.get(f"{guide}.hands") or hands_node, f"{name}.hands")
+                if m is not None:
+                    self.carried.add(guide)
                 b = self.composite("over")
                 if cur is not None:
                     self.add(cur, f"{b}.under")
@@ -328,13 +343,13 @@ class _Lift:
             if not (isinstance(e, dict) and e.get("kind") == "composite"):
                 continue
             comp = f"composite.{e.get('instance', 1)}"
-            if comp in new or e.get("blend", "over") != "over":
+            if comp in new or e.get("blend", "over") == "depth":
                 continue
             layer = self.layer_behind(self.into.get(f"{comp}.over"))
             m = _LAYER.fullmatch(layer or "")
             if m is None or self.laid.get(int(m.group(1))) != "depth":
                 continue
-            if f"{comp}.depth" in self.into:
+            if e.get("blend", "over") != "over" or f"{comp}.depth" in self.into:
                 self.notes.append(IN_WORLD_KEPT.format(comp=comp, layer=layer))
             else:
                 e["blend"] = "depth"
@@ -342,7 +357,7 @@ class _Lift:
 
     def _unread_layers(self) -> None:
         read = {w["from"] for w in self.wires}
-        for d in [d for d in self.into if _LAYER.fullmatch(d.rpartition(".")[0])
+        for d in [d for d in self.into if d.rpartition(".")[0] in self.carried
                   and d.endswith(".hands")]:
             layer = d.rpartition(".")[0]
             if layer not in read:
@@ -407,6 +422,15 @@ def loadable(doc: Any, notes: list[str] | None = None) -> Any:
     said: list[str] = []
     out = {k: v if k in _WORDS or k in _GRAPH else _strip(v, said, k) for k, v in doc.items()}
     sec = doc.get("graph")
+    if not isinstance(sec, dict) and "bus" in doc:
+        # (no section to resolve them into: a cut on a port that is gone goes)
+        cut = [c for c in _cuts(doc) if (w := _wire(c)) is None
+               or (p := _port_of(w[1])) is None or p[1] not in PORTS]
+        if cut != _cuts(doc):
+            if cut:
+                out["bus"] = {**doc["bus"], "cut": cut}
+            else:
+                out.pop("bus")
     if owed(doc) and isinstance(sec, dict):
         lift = _Lift(sec, _cuts(doc), said)
         lift.run()
