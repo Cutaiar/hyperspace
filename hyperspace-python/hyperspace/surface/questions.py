@@ -24,10 +24,12 @@ Two are asked by a command, and held here until they are answered:
   rows collide with the loadable patch's, or whose device members the
   environment lists set up differently (`graphview.SpawnPlan.asks`), lands
   nothing and asks; *spawn* lands it with the answers per row and per device
-  (``sides``: a conflict's index or a device's role → ``patch`` or
-  ``preset``, each unanswered one as `SpawnPlan.sides` has it), one undo step
-  labelled with the client that answered (`graphview.land_spawn`); *cancel*
-  lands nothing.
+  (``sides``: ``{"rows": {index: side}, "devices": {role: side}}``, a side
+  ``patch`` or ``preset``, each unanswered one as `SpawnPlan.sides` has it),
+  one undo step labelled with the client that answered
+  (`graphview.land_spawn`); *cancel* lands nothing. The loadable patch's
+  graph or rows moving under it withdraws it (`spawn_mark`): what it asked
+  was read off them.
 
 - **The device removal** (``removal``): ``drop`` on an interface or an
   analyzer the shared device list holds (`graphview.device_removal`) names
@@ -56,6 +58,7 @@ from typing import Any
 
 from .. import graphview, patches, undo
 from .. import learn as learning
+from .read import table_mark
 
 REPLACE, KEEP = "replace", "keep"
 REPLACE_CHOICES = (REPLACE, KEEP)
@@ -85,11 +88,13 @@ class Question:
     answer: str | None = None
     by: str | None = None
     detail: dict[str, Any] = field(default_factory=dict)
+    mark: Any = field(repr=False, default=None)
 
     def to_json(self, deck_words: str) -> dict[str, Any]:
         return {"id": self.id, "type": self.kind, "deck": deck_words, "words": self.words,
                 "choices": list(self.choices), "default": self.default,
-                "destructive": self.destructive, "asker": self.asker, "detail": self.detail}
+                "destructive": self.destructive, "asker": self.asker,
+                "detail": getattr(self, "detail", {})}
 
 
 def _label(reg: Any, pid: str) -> str:
@@ -140,39 +145,61 @@ def spawn_detail(plan: graphview.SpawnPlan, deck: Any, registry: Any) -> dict[st
             "devices": [{"role": r, "here": diff.differing(r)[0], "group": diff.differing(r)[1]}
                         for r in plan.differ],
             "wants": graphview.spawn_wants(getattr(deck, "table", None), registry, plan.landing),
-            "sides": {str(k): v for k, v in plan.sides().items()}}
+            "sides": wire_sides(plan.sides())}
+
+
+def wire_sides(sides: dict) -> dict[str, dict[str, str]]:
+    """Answers by conflict index (an int) and device role (words) as JSON
+    holds them: ``{"rows": {"0": "patch"}, "devices": {"scar-1": "preset"}}``."""
+    return {"rows": {str(k): v for k, v in sides.items() if isinstance(k, int)},
+            "devices": {k: v for k, v in sides.items() if isinstance(k, str)}}
+
+
+def spawn_mark(deck: Any) -> tuple:
+    """What a spawn's question was read off: the deck's graph epoch and its
+    rows (`read.table_mark`, less the edits of every table's rows)."""
+    lp = getattr(deck, "loaded_patch", None)
+    return (getattr(getattr(lp, "graph", None), "epoch", 0),
+            table_mark(getattr(deck, "table", None))[:-1])
 
 
 def spawn_question(qid: str, deck: Any, plan: graphview.SpawnPlan, detail: dict[str, Any],
                    asker: str) -> Question:
     return Question(qid, "spawn", deck, [detail["title"], plan.up_words()], SPAWN_CHOICES,
-                    CANCEL, SPAWN, plan, asker, detail=detail)
+                    CANCEL, SPAWN, plan, asker, detail=detail, mark=spawn_mark(deck))
 
 
 def read_sides(q: Question, sides: Any) -> dict | str:
     """A question's answers per part as `answer` sends them: a spawn's
-    (``{"0": "preset", "scar-1": "patch"}``: a conflict by its index, a
-    device by its role) over the ones it starts from; {} for any other
-    question, which takes none. Else the words why not."""
+    (``{"rows": {"0": "preset"}, "devices": {"scar-1": "patch"}}``, either part
+    left out at will) over the ones it starts from, by conflict index and
+    device role; {} for any other question, which takes none. Else the words
+    why not."""
     if q.kind != "spawn":
         return {} if sides is None else f"{q.id} is answered with a choice alone, not sides"
     got = dict(q.cause.sides())
     if sides is None:
         return got
-    if not isinstance(sides, dict):
-        return f"a spawn's sides are an object, not {type(sides).__name__}"
-    for k, v in sides.items():
-        key: int | str = int(k) if isinstance(k, str) and k.isdigit() else k
-        if key not in got:
-            return f"{q.id} has no conflict or device {k!r}"
-        if v not in SIDES:
-            return f"a side is {' or '.join(SIDES)}, not {v!r}"
-        got[key] = v
+    if not isinstance(sides, dict) or set(sides) - {"rows", "devices"}:
+        return f"a spawn's sides are {{\"rows\": …, \"devices\": …}}, not {sides!r}"
+    for part, keyed in (("rows", lambda k: int(k) if k.isdigit() else None), ("devices", str)):
+        given = sides.get(part, {})
+        if not isinstance(given, dict):
+            return f"a spawn's {part} are an object, not {type(given).__name__}"
+        for k, v in given.items():
+            key = keyed(k) if isinstance(k, str) else None
+            if key is None or key not in got or isinstance(key, int) != (part == "rows"):
+                return f"{q.id} has no {'conflict' if part == 'rows' else 'device'} {k!r}"
+            if v not in SIDES:
+                return f"a side is {' or '.join(SIDES)}, not {v!r}"
+            got[key] = v
     return got
 
 
 def standing(q: Question) -> bool:
     """Does what `q` asked about still wait: on its deck's Learn, or here?"""
+    if q.kind == "spawn":
+        return q.cause is not None and getattr(q, "mark", None) == spawn_mark(q.deck)
     if q.kind not in LEARN_KINDS:
         return q.cause is not None
     lrn = getattr(q.deck, "learn", None)
@@ -212,7 +239,8 @@ class Asked:
                     self.open[q.id] = q
                     surface.watched.say({"kind": "question", **q.to_json(surface.words(deck))})
                 held.add(q.id)
-        for qid in [k for k, q in self.open.items() if q.kind in LEARN_KINDS and k not in held]:
+        for qid in [k for k, q in self.open.items()
+                    if (k not in held if q.kind in LEARN_KINDS else not standing(q))]:
             self.close(surface, self.open[qid], None, None)
 
     def ask(self, surface: Any, make: Any) -> Question:

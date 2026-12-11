@@ -167,6 +167,7 @@ from .routing import (
     whole_circle,
 )
 from .surface import Command
+from .surface.questions import wire_sides
 
 NAMING = "routing.preset"  # the head's save as name field (ui_loadable._name_field)
 DEPTH_MOD = 1.0           # ±, the depth slider's throw
@@ -580,7 +581,8 @@ def _sides(panel, q: dict) -> dict:
     got = held.get(q["id"])
     if got is None:
         start = (q.get("detail") or {}).get("sides", {})
-        got = held[q["id"]] = {int(k) if k.isdigit() else k: v for k, v in start.items()}
+        got = held[q["id"]] = {**{int(k): v for k, v in start.get("rows", {}).items()},
+                               **start.get("devices", {})}
     return got
 
 
@@ -644,8 +646,7 @@ def settle_sheet(panel, go: bool):
     if not go:
         answer_question(panel, q, "cancel")
         return None
-    sides = {str(k): v for k, v in _sides(panel, q).items()}
-    reply = answer_question(panel, q, "spawn", sides)
+    reply = answer_question(panel, q, "spawn", wire_sides(_sides(panel, q)))
     if reply is None or reply.ok:
         return None
     why = reply.refusal.words if reply.refusal is not None else ""

@@ -45,8 +45,8 @@ The verbs and their arguments (`VERBS`):
   (`questions`): the reply names the question, and nothing is removed until
   it is answered.
 - ``spawn``: the library's patch `id` (its slug) spawned into the loadable
-  patch as a group, its layout at ``at`` (``[x, y]``, layout units; none: as
-  saved), its pins open, or spliced into the picture cable ``into`` (``[from,
+  patch as a group, its layout at ``at`` (``[x, y]``, layout units; none: at
+  the canvas's origin), its pins open, or spliced into the picture cable ``into`` (``[from,
   to]``, as the edit layer names its ends). One whose rows collide with the
   loadable patch's, or whose devices the environment lists set up
   differently, asks instead (`questions`); the reply names the question.

@@ -82,7 +82,7 @@ def test_a_conflicting_spawn_asks_and_lands_nothing(rig):
         "spawn", ("spawn", "cancel"), "cancel", "spawn", rig.panel.id)
     (c,) = q.detail["conflicts"]
     assert (c["kind"], c["control"]) == ("desk", "cc:0:48") and c["what"] and c["loadable"]
-    assert q.detail["sides"] == {"0": graphview.PATCH_SIDE}
+    assert q.detail["sides"] == {"rows": {"0": graphview.PATCH_SIDE}, "devices": {}}
     assert q.detail["title"].startswith("spawn ")
     assert q.words[1] == got.results[0]["said"]
     events = rig.api.events(seq)["events"]
@@ -99,7 +99,7 @@ def test_spawn_lands_with_the_answers_as_one_step_and_a_second_answer_is_told(ri
     depth = len(rig.undo.stack)
     qid = _spawn(rig, rig.panel).results[0]["question"]
     other = rig.api.hello("panel", role=surface.PANEL)
-    got = _answer(rig, other, qid, "spawn", {"0": graphview.LOADABLE_SIDE})
+    got = _answer(rig, other, qid, "spawn", {"rows": {"0": graphview.LOADABLE_SIDE}})
     assert got.ok and got.results[0]["said"].startswith("spawned ")
     assert got.results[0]["nodes"]
     assert _desk(rig) == host                       # the loadable patch kept its row
@@ -156,7 +156,21 @@ def test_bad_arguments_and_answers_are_refused_in_words(rig):
     assert _spawn(rig, rig.panel, at=[1.0]).refusal.code == "bad-value"
     assert _spawn(rig, rig.panel, into=["scene"]).refusal.code == "bad-value"
     qid = _spawn(rig, rig.panel).results[0]["question"]
-    assert _answer(rig, rig.panel, qid, "spawn", {"7": "patch"}).refusal.code == "bad-value"
-    assert _answer(rig, rig.panel, qid, "spawn", {"0": "mine"}).refusal.code == "bad-value"
-    assert _answer(rig, rig.panel, qid, "spawn", ["patch"]).refusal.code == "bad-value"
+    for sides in ({"rows": {"7": "patch"}}, {"rows": {"0": "mine"}}, {"0": "patch"},
+                  {"devices": {"0": "patch"}}, ["patch"]):
+        assert _answer(rig, rig.panel, qid, "spawn", sides).refusal.code == "bad-value"
     assert qid in rig.api.asked.open
+
+
+def test_a_spawn_question_is_withdrawn_when_the_graph_moves_under_it(rig):
+    seq = rig.api.watched.seq
+    qid = _spawn(rig, rig.panel).results[0]["question"]
+    assert _send(rig, rig.panel, Command("spawn", "breath", {"at": [0.0, 0.0]})).ok
+    _frame(rig)
+    assert qid not in rig.api.asked.open
+    answered = [e for e in rig.api.events(seq)["events"] if e["kind"] == "answered"]
+    assert [(e["id"], e["choice"]) for e in answered] == [(qid, None)]
+    stale = _answer(rig, rig.panel, qid, "spawn")
+    assert not stale.ok and stale.refusal.code == "no-question"
+    assert "withdrawn" in stale.refusal.words
+    assert len(rig.deck.loaded_patch.groups) == 1          # breath alone

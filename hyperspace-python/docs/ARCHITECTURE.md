@@ -1487,6 +1487,13 @@ learn, or a ROUTING-page add / enable / retarget that raised `Owned`).
 *Replace* → `replace_owner`; *Keep* → the table is untouched. While a
 question is up, the hands learn nothing more
 (`tests/panel/test_replace_keep_modal.py::test_replace_swaps_the_owner_through_the_table_and_keep_leaves_it`).
+The same modal draws the engine's open questions (a spawn's conflicts, a
+device's removal): `ui_routing.engine_question` reads the open one of a kind
+off the panel's client (`PanelClient.questions`), `answer_question` answers
+it with ``answer`` (landed at once, `PanelClient.ask`), and `on_answer` keeps
+what the asking page does once its own question is answered (its words on
+the head; a spawn's nodes in hand). A dropped cable reaches ``spawn``'s
+``into`` as its two ends (`ui_graph.cable_ends`).
 
 ### 3.6 Chaining, not stacking
 

@@ -7848,7 +7848,8 @@ def remove_devices(panel, *nids: str) -> str | None:
         return None
     client = ui_client.of(panel)
     if client is None:
-        return None
+        _note(st, NO_REMOVE)
+        return NO_REMOVE
     qid, why = None, None
     for nid in dict.fromkeys(nids):
         reply = client.ask(Command("drop", nid))

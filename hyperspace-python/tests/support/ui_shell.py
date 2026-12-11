@@ -121,6 +121,7 @@ def build_rig(tmp_path, renderer=None, audio=None):
     api = surface.Surface(deck=SimpleNamespace(reg=reg, table=table, router=router,
                                                loaded_patch=loaded_patch, clock=clock,
                                                learn=getattr(panel, "learn", None)))
+    api.control = control                 # the analyzers' band patches a removal forgets
     clients = surface.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, clients, held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)), lands=True)
