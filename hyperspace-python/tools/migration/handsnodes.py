@@ -63,6 +63,9 @@ REFS = ("source", "target", "base", "param", "scale")
 # a document's keys that hold words, the graph or the layout, never a param reference
 _SKIP = ("schema", "name", "note", "graph", "nodes", "wires", "ports", "layout", "groups",
          "values", "keys", "state")
+# the keys whose values name no layer by its id (`graph`, `nodes`, `wires`
+# and `keys` are the section's own, renamed by `section`)
+_KEEP = ("schema", "name", "note", "graph", "nodes", "wires", "keys")
 _NEW_KEY = {"guide": "show", "tethers": "tethers"}
 # the opacity a hands layer was laid at with no saved alpha: the show's
 # (`ghost.SHOW_LOOK` before the opacity moved)
@@ -427,13 +430,20 @@ def _values(values: Any, guides: set[int] | None, lays: dict[int, list[str]],
 
 
 def _canvas(v: Any, renamed: dict[str, str]) -> Any:
-    """A layout's or a group's canvas ids with each layer's its scene's:
-    `render:hands.1.layer` → `render:scene.2`, a pin `rin:hands.1.layer/hands`
-    → `rin:scene.2/geometry`."""
+    """Every id naming a layer, its scene's: a canvas id
+    (`render:hands.1.layer` → `render:scene.2`, a pin
+    `rin:hands.1.layer/hands` → `rin:scene.2/geometry`), the node itself (a
+    patch port's `from`), and its black is clear and its knobs, bare or as a
+    source (`hands.1.layer.key.soft` → `scene.2.key.soft`), in keys and
+    values alike."""
     def one(x: Any) -> Any:
         if not isinstance(x, str):
             return x
         for layer, scene in renamed.items():
+            pre = "param:" if x.startswith("param:") else ""
+            bare = x[len(pre):]
+            if bare == layer or bare.startswith(f"{layer}.key"):
+                return pre + scene + bare[len(layer):]
             if x == f"render:{layer}":
                 return f"render:{scene}"
             for pre in ("rin:", "rout:"):
@@ -464,9 +474,8 @@ def loadable(doc: Any, notes: list[str] | None = None) -> Any:
         out["values"] = _values(doc.get("values", {}), _guides(nodes, wires), lays, laid, said)
     if isinstance(graph, dict):
         out["graph"] = sec
-    for k in ("layout", "groups"):
-        if k in doc and renamed:
-            out[k] = _canvas(doc[k], renamed)
+    if renamed:
+        out = {k: (v if k in _KEEP else _canvas(v, renamed)) for k, v in out.items()}
     if out == doc:
         return doc
     if notes is not None:
@@ -494,9 +503,8 @@ def fragment(doc: Any, notes: list[str] | None = None) -> Any:
     for k in ("nodes", "wires", "keys"):
         if k in doc:
             out[k] = sec[k]
-    for k in ("layout", "groups", "ports"):
-        if k in doc and renamed:
-            out[k] = _canvas(doc[k], renamed)
+    if renamed:
+        out = {k: (v if k in _KEEP else _canvas(v, renamed)) for k, v in out.items()}
     if out == doc:
         return doc
     if notes is not None:

@@ -951,7 +951,7 @@ def _pictures_of(section: dict, spec: O.OldSpec) -> list[str]:
                 if wired_kind(x) in ("layer", "guide") and x not in names:
                     names.append(x)
     for e in spec.frame_nodes:
-        if isinstance(e, (G.LayerAt, G.GuideAt)) and e.name not in names:
+        if isinstance(e, (O.LayerAt, G.GuideAt)) and e.name not in names:
             names.append(e.name)
     return names
 
