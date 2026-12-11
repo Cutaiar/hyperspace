@@ -98,11 +98,13 @@ from . import (
     surfaces,
     tempo,
     totem,
+    ui_client,
     ui_kit,
     ui_media,
 )
 from . import ghost as ghosts
 from . import graph as rgraph
+from . import surface as control_api
 from . import undo as undos
 from . import world as worlds
 from .audio import AudioEngine
@@ -576,7 +578,7 @@ def _slots(cfg: dict | None, scr: list | None = None, notes: list | None = None)
 
     out = []
     for k, e in enumerate(config.screens(cfg or {})):
-        sw = Switches(picture=bool(e["picture"]), hands=bool(e["hands"]), dim=float(e["dim"]),
+        sw = Switches(picture=bool(e["picture"]), dim=float(e["dim"]),
                       flip_x=bool(e.get("flip_x", False)), flip_y=bool(e.get("flip_y", False)))
         window = bool(e.get("window", True)) or k == 0
         name, monitor, said = placement.named(e["monitor"]), e["monitor"], ""
@@ -1152,7 +1154,7 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     page asked for it.
 
     `surfaces` (a `surfacelist.SurfaceList`): each window is presented through the surface
-    of the display it is on (`Handoff.surface`, step 6), after the publishers took the
+    of the display it is on (`Handoff.surface`, step 5), after the publishers took the
     picture, so what is published is never one projector's calibration.
 
     `recorder` (a `media.record.Recorder`): its start or stop asked since the last frame
@@ -2658,6 +2660,14 @@ def main(argv: list[str] | None = None) -> None:
     # `ui.py` re-classes the panel and a bound method would keep the old function
     undos.where(lambda: panel.in_meta_section())
     device_reg.point(meta.pointer, meta.panel_pointer)
+    # the control API: a client's batches land after every listed device, in the
+    # scene-setter slot, on the deck its pointer is on (a new one: the panel's). The
+    # panel is one of its clients, on its own pointer
+    api = control_api.Surface(meta=meta)
+    device_reg.clients = control_api.ClientsDevice(api)
+    panel.client = ui_client.PanelClient(
+        api, device_reg.clients, meta.panel_pointer,
+        held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)))
     node_desk.install(meta, device_reg)     # what each deck's patch points its desks at
     # who holds what names a pad's rows, so the list is read again when it
     # changes; a mapping on either deck moves the controller mapped
@@ -2686,6 +2696,7 @@ def main(argv: list[str] | None = None) -> None:
         *[(ch, "media.channels", "Channel") for ch in media.state.channels.values()],
         (media.folder, "media.folder", "MediaFolder"),
         (panel, "ui", "Panel"),
+        *panel.client.targets(),           # the panel's client of the control API
         *([(panel._pad_nvg, "ui_pad_nvg", "Surface")] if "_pad_nvg" in panel.__dict__ else []),
         (control, "control", "Control"),
         (audio, "audio", "AudioEngine"),

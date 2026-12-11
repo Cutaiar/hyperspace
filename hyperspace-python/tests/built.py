@@ -39,11 +39,12 @@ def patch(name: str, *, graph: dict | None = None, values: dict | None = None,
 def plain(name: str = "PLAIN") -> dict:
     """The shape into the scene into All outputs, the hands laid over: no
     effect, no route, no desk row, no macro."""
-    return patch(name, graph={"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}],
+    return patch(name, graph={"frame": "wired", "nodes": [{"kind": "hands"}],
                               "wires": [{"from": "shape.1", "to": "scene.geometry"},
-                                        {"from": "scene", "to": "output.all.image"},
+                                        {"from": "scene", "to": "composite.1.under"},
                                         {"from": "hands.1", "to": "hands.1.layer.hands"},
-                                        {"from": "hands.1.layer", "to": "output.all.hands"}]})
+                                        {"from": "hands.1.layer", "to": "composite.1.over"},
+                                        {"from": "composite.1", "to": "output.all.image"}]})
 
 
 def modulated(name: str = "MODULATED") -> dict:
@@ -62,10 +63,11 @@ def modulated(name: str = "MODULATED") -> dict:
     wires = [{"from": "shape.1", "to": "scene.geometry"},
              {"from": "scene", "to": "acid.1.slot.1.image"},
              {"from": "acid.1.slot.1", "to": "palette.1.slot.1.image"},
-             {"from": "palette.1.slot.1", "to": "output.all.image"},
+             {"from": "palette.1.slot.1", "to": "composite.1.under"},
              {"from": "pattern.1", "to": "shape.1.faces"},
              {"from": "hands.1", "to": "hands.1.layer.hands"},
-             {"from": "hands.1.layer", "to": "output.all.hands"}]
+             {"from": "hands.1.layer", "to": "composite.1.over"},
+             {"from": "composite.1", "to": "output.all.image"}]
     routes = [{"source": f"lane@analyzer:{k}", "target": f"shape.1.rate.{p}", "op": "push",
                "value": 0.0625 if k % 2 == 0 else -0.0625, "scale": "band.analyzer.gain"}
               for k, p in enumerate(BAND_PLANES)]
@@ -75,7 +77,7 @@ def modulated(name: str = "MODULATED") -> dict:
     routes.append({"source": "lfo:1", "target": "shape.1.speed", "op": "push", "value": 0.25})
     desk = [{"source": "cc:0:48", "target": "shape.1.bright", "op": "abs", "feedback": "ring"},
             {"source": "cc:0:49", "target": "shape.1.speed", "op": "abs", "feedback": "ring"}]
-    return patch(name, graph={"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}],
+    return patch(name, graph={"frame": "wired", "nodes": [{"kind": "hands"}],
                               "wires": wires},
                  values={"acid.1.on": True, "palette.1.on": True, "lfo.1.depth": 1.0},
                  routes=routes, desk=desk)

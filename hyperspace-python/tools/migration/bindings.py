@@ -1,6 +1,6 @@
-"""A machine's older ``bindings.json`` to ``hyperspace.bindings/15``.
+"""A machine's older ``bindings.json`` to ``hyperspace.bindings/16``.
 
-The app reads ``hyperspace.bindings/15`` only (`routing.Bindings.load`) and
+The app reads ``hyperspace.bindings/16`` only (`routing.Bindings.load`) and
 refuses anything else in words naming `tools/migrate_library.py`, leaving the
 file as it is (`routing.refusal`). What lifts an older table lives here:
 
@@ -9,7 +9,7 @@ file as it is (`routing.refusal`). What lifts an older table lives here:
   `instance_ids`, `picture_ids`, `analyzer_ids`, `slot_ids`, `pose_ids`), a row on a hand
   mask's old camera choice dropped (`handmask_ids`) and, unmarked, its depths retapered
   (`retaper_rows`); any other table of schema ``/1`` … ``/3`` or none, or a
-  ``/7`` one the app refuses (an earlier build's holds ``pad_layout``), to the ``/15`` document
+  ``/7`` one the app refuses (an earlier build's holds ``pad_layout``), to the ``/16`` document
   the app reads. In order: a ``midi_map.json`` row read as a row
   (`from_midi_v1`); schema 1's performer ops renamed (`migrate_v1`); the
   file's own depths onto retapered effect params measured along their
@@ -84,6 +84,7 @@ from . import (
     handmaskids,
     idrule,
     instanceids,
+    outputports,
     patternids,
     pictureids,
     poseids,
@@ -107,12 +108,13 @@ SCHEMA_V11 = f"{KIND}/11"
 SCHEMA_V12 = f"{KIND}/12"
 SCHEMA_V13 = f"{KIND}/13"
 SCHEMA_V14 = f"{KIND}/14"
+SCHEMA_V15 = f"{KIND}/15"
 OLD_SCHEMAS = (None, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6,
                SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10, SCHEMA_V11, SCHEMA_V12,
-               SCHEMA_V13, SCHEMA_V14)
+               SCHEMA_V13, SCHEMA_V14, SCHEMA_V15)
 # the tables the app read as they were: only their ids move
 READ_AS_THEY_WERE = (SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9,
-                     SCHEMA_V10, SCHEMA_V11, SCHEMA_V12, SCHEMA_V13, SCHEMA_V14)
+                     SCHEMA_V10, SCHEMA_V11, SCHEMA_V12, SCHEMA_V13, SCHEMA_V14, SCHEMA_V15)
 # midi.py's version-1 file: the config's `[midi] map` (or its first MIDI
 # `[[devices]]` entry's), relative to the config's folder, else this name there
 MIDI_MAP = routing.MIDI_MAP
@@ -470,6 +472,22 @@ def handmask_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
     return out, notes
 
 
+def output_ports(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """The rows less each one whose target, sink `param:<id>` source or
+    `scale` is a window's hands mute (`outputports.old`: ``output.2.hands``),
+    which is gone: the hands are a patch's own nodes. Returns (rows, a note
+    per row dropped)."""
+    out, notes = [], []
+    for b in rows:
+        pid = next((x for x in (b.target, b.source, b.scale) if outputports.old(x)), None)
+        if pid is not None:
+            notes.append(outputports.GONE.format(
+                what=f"the row {b.source} → {b.target}", pid=pid.removeprefix("param:")))
+            continue
+        out.append(b)
+    return out, notes
+
+
 def picture_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
     """Each row's ends (a sink row's ``param:<id>`` source) and its `scale`
     on an output's picture mute by its id today (`pictureids.rename`:
@@ -693,7 +711,7 @@ def owed(data: Any) -> bool:
 
 
 def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]]:
-    """An older ``bindings.json`` document as a ``/15`` one, and a note per
+    """An older ``bindings.json`` document as a ``/16`` one, and a note per
     change; `bands`, the library's band presets in list order
     (`renamed_params`). Raises ValueError or TypeError for a document that is
     no binding table this tool knows (a newer schema, another kind)."""
@@ -725,6 +743,8 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
         rows, more = slot_ids(rows)
         notes += more
         rows, more = pose_ids(rows)
+        notes += more
+        rows, more = output_ports(rows)
         notes += more
         rows, retapered = retaper_rows(data, rows)
         units = data.get(UNITS_KEY)
@@ -776,6 +796,8 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
     rows, more = slot_ids(rows)
     notes += more
     rows, more = pose_ids(rows)
+    notes += more
+    rows, more = output_ports(rows)
     notes += more
     kept = []
     for b in rows:

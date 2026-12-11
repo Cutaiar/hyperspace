@@ -22,6 +22,16 @@ frame. `put` writes round the hook: `Param.set` marks for itself, and
 whose getter carries no cell (a list's item, the analyzer's live chain, a
 value worked out from others) is read every frame by undo, as all were.
 
+**The graph epoch.** `landed()` moves a second process-wide number,
+`epoch()`, each time a loadable patch's graph section lands (an edit on
+GRAPH, a load, an undo that puts a section back: every road goes through
+`loadable.GraphSection.land`), and the section keeps the number it landed
+under (`GraphSection.epoch`). A node id read under one epoch may name
+another node under the next (an id is reused once its node is deleted), so a
+client of the control API stamps what it read with its deck's section's
+epoch, and a command carrying another is refused. One counter for every
+section keeps two decks' epochs apart.
+
 A leaf: imports nothing from the package."""
 
 from __future__ import annotations
@@ -34,6 +44,8 @@ from typing import Any
 # still know the cells its live objects' params read
 _serial: int = globals().get("_serial", 0)
 _names: dict[tuple[str, str], set[str]] = globals().get("_names", {})
+_epoch: int = globals().get("_epoch", 0)
+_edits: dict[tuple[str, str], int] = globals().get("_edits", {})
 _MISSING = object()
 
 
@@ -48,6 +60,19 @@ def mark() -> None:
 def serial() -> int:
     """Moves with every `mark`. Only ever compared with an earlier reading."""
     return _serial
+
+
+def landed() -> int:
+    """A graph section landed: the ids a client read before may name other
+    nodes. Returns the new epoch, the section's own."""
+    global _epoch
+    _epoch += 1
+    return _epoch
+
+
+def epoch() -> int:
+    """Moves with every `landed`. Only ever compared with an earlier reading."""
+    return _epoch
 
 
 class Observed:
@@ -74,6 +99,8 @@ class Observed:
             except Exception:  # noqa: BLE001 — values that will not compare: a write
                 same = False
             if not same:
+                k = (type(self).__module__, type(self).__qualname__)
+                _edits[k] = _edits.get(k, 0) + 1
                 mark()
 
     def __delattr__(self, name: str) -> None:
@@ -111,6 +138,12 @@ class ObservedList(list):
                "extend", "insert", "pop", "remove", "reverse", "sort"):
         locals()[_m] = _marked(_m, list)
     del _m
+
+
+def edits(cls: type[Observed]) -> int:
+    """Moves with every change to a cell of a `cls` object (not of a subclass's).
+    Only ever compared with an earlier reading."""
+    return _edits.get((cls.__module__, cls.__qualname__), 0)
 
 
 def watch(cls: type[Observed], *names: str) -> None:

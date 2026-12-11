@@ -768,5 +768,82 @@
   "m": 180,
   "faces": 104,
   "sha256": "5fa61865d6cf6dfed1b884b906f7490f81b209c1e2657b7a5e6d6bf77feb82fd"
+ },
+ "110": {
+  "name": "Cinquefoil knot",
+  "n": 960,
+  "m": 1920,
+  "faces": 960,
+  "sha256": "bdeef4d5437cc3fe77ec51d6792ccc3f4a1b410a34c250e9e52fc78b663f57a0"
+ },
+ "111": {
+  "name": "Septafoil knot",
+  "n": 1344,
+  "m": 2688,
+  "faces": 1344,
+  "sha256": "b23031b43a67d89b353587b8d624321004d8357b48c4649e85aec24267df3d6f"
+ },
+ "112": {
+  "name": "3,4-torus knot",
+  "n": 960,
+  "m": 1920,
+  "faces": 960,
+  "sha256": "3ce91939dd805a7ea19bf324950cd0ae73c97e96754fd15677e394c4695e0d94"
+ },
+ "113": {
+  "name": "3,5-torus knot",
+  "n": 1200,
+  "m": 2400,
+  "faces": 1200,
+  "sha256": "98e1efe231e71f3fff02471bc1346161b7a70e5de1658b5dd023c782daa97c49"
+ },
+ "114": {
+  "name": "Figure-eight knot",
+  "n": 960,
+  "m": 1920,
+  "faces": 960,
+  "sha256": "3199ffc7829ea34a7dab477dc6ba00da444a73b9feea9feaf38048338614ad31"
+ },
+ "115": {
+  "name": "Solomon's link",
+  "n": 1024,
+  "m": 2048,
+  "faces": 1024,
+  "sha256": "3b284188b05fdfe3fc1576d940fa2f545178c00b64842a2c22f5aa0d9b7f5987"
+ },
+ "116": {
+  "name": "Borromean rings",
+  "n": 1536,
+  "m": 3072,
+  "faces": 1536,
+  "sha256": "a318b9033f69ebbd88f9a646cb32b71ef03efc475238d252965f75b1b173125c"
+ },
+ "117": {
+  "name": "Cabled trefoil",
+  "n": 1152,
+  "m": 2304,
+  "faces": 1152,
+  "sha256": "1d559c61a561643bec27df974cbf108caad906716cccc062fed7461dd200883e"
+ },
+ "118": {
+  "name": "Clifford trefoil",
+  "n": 240,
+  "m": 240,
+  "faces": 0,
+  "sha256": "fad89e72f3f524315b50d0adc0067745145dc5fdeda5c717f20310c5a5108440"
+ },
+ "119": {
+  "name": "Clifford cinquefoil",
+  "n": 240,
+  "m": 240,
+  "faces": 0,
+  "sha256": "dd5fe8a6426e6a882169c4970b7a5bf622bd0fc11adac71b5de77b712d7ac7e5"
+ },
+ "120": {
+  "name": "Spun trefoil",
+  "n": 706,
+  "m": 744,
+  "faces": 0,
+  "sha256": "1207ed8af3b605a3e151443f8fcc4829788f2889ba48481739ffcac7b395d037"
  }
 }

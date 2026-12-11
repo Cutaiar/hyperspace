@@ -25,7 +25,7 @@ from support.outputs import (
     with_echoes,
     wviews,
 )
-from wiredframe import Thru
+from wiredframe import Shows, Thru
 
 from hyperspace import graph as G
 from hyperspace import outputs as O
@@ -138,8 +138,8 @@ def test_a_delay_is_turned_once_a_frame_whatever_the_switches(ctx):
     echoes' delay, its stack gains one entry a frame."""
     S = O.Switches
     frames = 3
-    for combo in ((S(),), (S(), S(hands=False), S(picture=False)),
-                  (S(picture=False), S(picture=False, hands=False)), (S(), S()),
+    for combo in ((S(),), (S(), Shows(hands=False), S(picture=False)),
+                  (S(picture=False), Shows(picture=False, hands=False)), (S(), S()),
                   (S(), Thru(), Thru(picture=False)),
                   (Thru(picture=False),)):
         for effects in ((), ("warp.1",)):

@@ -249,6 +249,7 @@ import json
 import math
 import os
 import random
+import re
 import tempfile
 import time
 from contextlib import contextmanager, suppress
@@ -298,6 +299,7 @@ from .library import LibraryError
 from .outputs import CANVAS_FITS, CanvasState
 from .params import KEY_GROUP, NODE_PADS, Kind
 from .routing import PAIR_SCHEME, Binding, base_refusal, is_macro, row_words
+from .surface import Command
 from .view import CAMERA_KIND, INSTANCES_KIND
 from .view import RED as RED_RGB
 
@@ -406,17 +408,32 @@ PAN_PX = 10.0
 MONITOR_W = 0.22
 MONITOR_TIP = "What is on air: output 1, as the room sees it. Behind the nodes is the deck off air."
 # the head's deck row
-DECK_TIP = ("Which deck this panel shows and edits: the lit one. Click the other for it. "
-            "Each says whether it is on air — what an off-air deck holds reaches no room "
-            "until the crossfader brings it up, and the canvas is framed red while you are "
-            "on it. Controllers go where their players' duties say, whichever you look at, "
-            "and a pad or an F-key loads the deck off air. open on this row loads the deck "
-            "off air too; new makes its patch on the deck this panel shows.")
 QUIET_LABEL = "quiet off air"
 QUIET_TIP = ("Off air, the canvas takes a red frame and the inset of what is on air. Quiet: "
              "the deck chips alone say it, so a fade across — a hand's, the playlist's or the "
              "Edge's D-pad — does not land over the nodes you are editing. Lit means a sign is "
              "hushed. Kept until the app quits, and no patch carries it.")
+
+
+def deck_tip(meta, deck) -> ui.Tip:
+    """The deck chip's hover as a structured card: the deck and whether it
+    is on air as the title, what off air means, who the controllers play
+    and where the loads land as separated lines."""
+    on = deck is meta.on_air
+    shown = deck is meta.panel
+    return ui.Tip(
+        eyebrow="deck",
+        title=f"{meta.deck_name(deck)} is {'on air' if on else 'off air'}",
+        summary=("This is the deck this panel shows and edits." if shown
+                 else "Click: this panel shows and edits it."),
+        lines=(
+            ("Off air: what it holds reaches no room until the crossfader brings it up, "
+             "and the canvas is framed red while you are on it."),
+            "Controllers go where their players' duties say, whichever you look at.",
+            ("Loads: a pad or an F-key loads the deck off air; open on this row loads "
+             "there too, and new makes its patch on the deck this panel shows."),
+        ),
+        facts=(ui.Fact("air", "on air" if on else "off air", "live" if on else "warn"),))
 COPY_LABEL = "copy on air to off air"
 COPY_TIP = ("Replace the deck off air with the look on air, running from where it is now, so "
             "the two are one until someone touches either. The deck on air does not move. "
@@ -1416,7 +1433,8 @@ def select_id(panel, nid: str) -> None:
 def publish(panel, st: dict, sel) -> None:
     """The canvas's selection on the panel (`Panel.
     graph_selected`, `graph_selected_at`), for whoever is not this view —
-    a controller's node mode, the side pane. The one
+    a controller's node mode, the side pane — and in the engine, as the
+    panel client's (`select`), for every other client. The one
     selected node's id when `sel` is a node and it is the only node
     selected; None for nothing, a cable, a bundle, a group or several
     nodes. Written each frame the panel draws (GRAPH is
@@ -1431,6 +1449,16 @@ def publish(panel, st: dict, sel) -> None:
     if nid != getattr(panel, "graph_selected", None):
         panel.graph_selected = nid
         panel.graph_selected_at = imgui.get_frame_count()
+    _published(panel, nid)
+
+
+def _published(panel, nid: str | None) -> None:
+    """The selection as the engine holds it, the panel client's own (`select`),
+    sent while the engine's differs: a select refused or not yet landed is
+    sent again. A panel its host gave no client publishes none."""
+    client = panel.__dict__.get("client")
+    if client is not None and client.api.selection(client.me.id) != nid:
+        client.send(Command("select", nid or ""))
 
 
 def settle(panel) -> None:
@@ -1450,6 +1478,7 @@ def settle(panel) -> None:
     if nid is not None and not still_held(panel, nid, spec):
         panel.graph_selected = None
         panel.graph_selected_at = imgui.get_frame_count()
+        _published(panel, None)
 
 
 def still_held(panel, nid: str, spec) -> bool:
@@ -1457,12 +1486,7 @@ def still_held(panel, nid: str, spec) -> bool:
     node (`render:…`) the spec names, a modifier (`mod.N`, `modifiers.
     next_id`) the table holds; any other node — a device's, a lane's, a
     group's — is not the loadable patch's and stays."""
-    if nid.startswith("render:"):
-        return nid.partition(":")[2] in graphview.frame_names(spec)
-    if nid.startswith("mod."):
-        table = getattr(ui_routing.router_of(panel), "table", None)
-        return table is None or table.modifier(nid) is not None
-    return True
+    return graphview.holds(spec, getattr(ui_routing.router_of(panel), "table", None), nid)
 
 
 def node_params(panel, nid: str) -> list[str]:
@@ -1932,7 +1956,7 @@ def _deck_chip(panel, meta, st: dict, i: int, w: float) -> None:
                    size=imgui.ImVec2(w, 0)) and deck is not meta.panel:
         st["panel_to"] = deck
     if imgui.is_item_hovered():
-        ui.tooltip(DECK_TIP)
+        ui.tooltip(deck_tip(meta, deck))
 
 
 def _mixer_w(panel, meta, fader_w: float = XFADE_W) -> float:
@@ -4034,6 +4058,8 @@ def _group_side(panel, st: dict, view: graphview.View, g) -> None:
             if not g.open:
                 set_open(panel, g.id, True)
             st["select_node"] = m.id
+    if not g.open:
+        _group_controls(panel, st, g)
     words = graphview.group_words(view, g)
     if words:
         ui._micro("boundary")
@@ -4042,6 +4068,26 @@ def _group_side(panel, st: dict, view: graphview.View, g) -> None:
     for row in g.kept_by_host:
         imgui.text_disabled(graphview.kept_words(row))
     _group_chips(panel, g)
+
+
+HANDS_NODE_ID = re.compile(r"hands\.[1-9][0-9]*")     # a hands node's id, by the id rule
+
+
+def _group_controls(panel, st: dict, g) -> None:
+    """A folded group's members' controls on its side pane, so what it holds
+    is played without opening it: a hands node's own block (on, opacity,
+    style, material, guide: `ui_hands.ghost_node`), any other member's
+    param rows (`_param_rows`) under its label. A member with no param is
+    left to its chip."""
+    for m in g.members:
+        name = m.id.partition(":")[2] if m.id.startswith("render:") else ""
+        rows = side_groups(panel, m)
+        if rows and HANDS_NODE_ID.fullmatch(name):
+            ui._micro(m.label)
+            ui_hands.ghost_node(panel, name)
+        elif rows:
+            ui._micro(m.label)
+            _param_rows(panel, st, m)
 
 
 def _group_chips(panel, g) -> None:

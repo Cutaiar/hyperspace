@@ -30,8 +30,8 @@ Node kinds:
 - **Layer** (`HandsLayer`, `HandsGuide`, `Cover`): one geometry into its own
   target. The hands' layer is the hands alone in the shared camera with
   their own colour and depth (`Ghost.layer`); the guide is the hands' marks and
-  the tethers' labels, a texture laid on at the outputs, never through an
-  effect; the cover is the faces' coverage mask.
+  the tethers' labels, a picture of its own that a composite lays over
+  last; the cover is the faces' coverage mask.
 - **Composite** (`Composite`): `over` laid on `under` — over, add, or
   depth-aware (hidden where the scene's visible surface is nearer,
   `render.LAYER_DEPTH_BIAS`); `under` lies over the ground at the
@@ -55,9 +55,10 @@ And the kinds that wrap what exists:
   half `dreamhook.py`); the migration makes a saved one its folded chain
   (`graphmigrate.dreams`), and `read_graph` refuses an old `{"kind":
   "dream"}` entry.
-- **Output** (`Output`): one render output — `fit`, flip, the hands over,
-  the guide, the dim — exactly `Renderer._compose`, so an output in
-  another context gets the same five-step `outputs.Handoff`.
+- **Output** (`Output`): one render output — the one picture wired into
+  it, `fit`, flip, the dim — exactly `Renderer._compose`, so an output in
+  another context gets the same steps as an `outputs.Handoff`. It lays
+  nothing over its picture: the hands over a picture are a composite's.
 - **Media** (`MediaNode`, `channel.a` … `channel.h`): a media channel
   fitted to the frame, into any picture port a wire names; straight into
   a composite's `under`, the composite's own fit of it, at its
@@ -89,8 +90,8 @@ it materialised once a frame (`Composite.image`).
 **What is static and what is per frame.** The node set, the wiring and
 the order are a function of the views' count and the renderer's `Wiring`
 (`graph_key`, `Graph.wiring`): the renderer keeps the last graph and
-builds a new one only when either changes. A window's mutes (picture,
-hands) are read by its output each frame, never a rebuild. Each output is
+builds a new one only when either changes. A window's picture mute is
+read by its output each frame, never a rebuild. Each output is
 wired to its end, and shows exactly that. An end with no output this frame
 is skipped and its nodes read 0 ms.
 
@@ -98,8 +99,8 @@ is skipped and its nodes read 0 ms.
 section, a wired frame: plain JSON listing node instances by kind and
 their wires, never a param (`GraphSpec`, `read_graph`; the kinds in
 `NODE_KINDS`). What it says becomes the `Wiring` the graph is built
-from — every wire, each hands node solid or as lines, how a hands layer
-is laid on — and the effect nodes the chain holds (`FxState.hold`). An
+from — every wire, each hands node solid or as lines, each composite's
+blend — and the effect nodes the chain holds (`FxState.hold`). An
 effect node is named by the id rule, `<file>.<n>` from 1 (`acid.1`,
 `acid.2`, its params `acid.2.*`); a hands node by the same rule,
 `hands.<n>` from 1 (each its own `Ghost`, `Renderer.ghost_of`, its own
@@ -298,18 +299,15 @@ class Wiring:
     patch's `graph` section sets it (`GraphSpec.wiring`).
 
     `hands`: every hands node (`HandsAt`), by instance, each its own
-    `Ghost`. `blend` is how the layer of hands node `laid_on` is laid on at
-    an output; any other layer is laid over. `wires` is part of the
-    renderer's graph key (`Renderer._graph_for` compares the wiring)."""
+    `Ghost`. `wires` is part of the renderer's graph key
+    (`Renderer._graph_for` compares the wiring)."""
 
     hands: tuple[HandsAt, ...] = ()
-    blend: str = "over"
     wires: tuple[Wire, ...] = ()
     composites: tuple[CompositeAt, ...] = ()
     # every effect's slots (`SlotAt`: each one's effect and number), by
     # effect and slot
     slots: tuple[SlotAt, ...] = ()
-    laid_on: int = 1
     # the picture nodes keyed, black is clear (`GraphSpec.keys`):
     # each built wrapped in a `KeyNode` (a channel keyed in its own fit pass)
     keys: tuple[str, ...] = ()
@@ -318,8 +316,6 @@ class Wiring:
     clouds: tuple[CloudAt, ...] = ()
 
     def __post_init__(self) -> None:
-        if self.blend not in BLENDS:
-            raise ValueError(f"wiring blend {self.blend!r}: one of {', '.join(BLENDS)}")
         ns = [getattr(h, "n", None) for h in self.hands]
         if any(not isinstance(h, HandsAt) for h in self.hands) or len(set(ns)) != len(ns):
             raise ValueError(f"wiring hands {self.hands!r}: hands nodes, each instance once")
@@ -411,13 +407,11 @@ def _instance(e: dict) -> int:
     return n
 
 
-def _hands_entry(e: dict) -> tuple[HandsAt, str | None]:
-    # (where the hands are drawn is a wire into `scene.geometry` or a layer's `hands`)
-    _entry_keys(e, "hands", ("instance", "draw", "laid"))
-    laid = e.get("laid")
-    if laid is not None and laid not in BLENDS:
-        raise GraphError(f"hands node: laid {laid!r}, one of {', '.join(BLENDS)}")
-    return HandsAt(_instance(e), draw=e.get("draw", "solid")), laid
+def _hands_entry(e: dict) -> HandsAt:
+    # (where the hands are drawn is a wire into `scene.geometry` or a layer's
+    # `hands`; how a layer is laid on is its composite's blend)
+    _entry_keys(e, "hands", ("instance", "draw"))
+    return HandsAt(_instance(e), draw=e.get("draw", "solid"))
 
 
 def _effect_entry(e: dict) -> EffectAt:
@@ -443,7 +437,7 @@ NODE_KINDS: dict[str, Any] = {
 # ---------------------------------------------------------------- wires
 #
 # The loadable patch's graph is nodes plus a wire list: `{"nodes": [...], "wires":
-# [{"from": "hands.2", "to": "output.2.hands"}, {"from": "palette", "to":
+# [{"from": "hands.2", "to": "scene.geometry"}, {"from": "palette.1.slot.1", "to":
 # "output.1.image"}]}`. A wire names a node's output (`from`: the node's
 # name) and an input port (`to`: `<node>.<port>`). An input no wire names
 # reads nothing; an effect is where its wires put it, and one on no wire is
@@ -583,8 +577,8 @@ def _wire_node(dst: Any) -> str | None:
 @dataclass(frozen=True)
 class Wire:
     """One wire of the loadable patch's graph: `src`, a node's name
-    (its output), into `dst`, `<node>.<port>` (`output.2.hands`,
-    `acid.2.image`). JSON `{"from": src, "to": dst}`."""
+    (its output), into `dst`, `<node>.<port>` (`output.2.image`,
+    `acid.2.slot.1.image`). JSON `{"from": src, "to": dst}`."""
 
     src: str
     dst: str
@@ -1140,14 +1134,14 @@ def is_many_port(dst: Any) -> bool:
     """Is `dst` a port several wires go into, in their order — a scene's
     geometry (`scene.geometry`, `scene.2.geometry` …)?"""
     return isinstance(dst, str) and bool(_SCENE_GEOMETRY.fullmatch(dst))
-# what a picture is for in a wired frame (`reaches`): every port of an
-# `output.<n>` or `output.all`, and the canvas's picture
+# what a picture is for in a wired frame (`reaches`): the picture of an
+# `output.<n>` or `output.all`, and the canvas's
 SINK_PORTS = ("output", CANVAS)
 # No edge is read that no wire says. A node's second
 # outputs are pins, named `<node>.<pin>` as a wire's `from` (as All
 # outputs' bus pins are): the scene's faces' coverage mask, which a mask
-# port takes, and its depth, which a composite's or an
-# output's `depth` takes (the hands laid depth-aware). A pin is its node:
+# port takes, and its depth, which a composite's `depth` takes (what it
+# lays over laid depth-aware). A pin is its node:
 # reaching it reaches the node, a loop through it runs through the node.
 # A segment has three — its foreground and background pictures and its
 # matte (`segment.1.fg`, `segment.2.fg` …: `_SEGMENT_PIN`); unlike the scene's, each
@@ -1158,12 +1152,11 @@ DEPTH_PORT = "depth"
 SEGMENT_PINS = {"fg": IMAGE, "bg": IMAGE, "mask": MASK}
 PIN_WORDS = {"scene.cover": "the scene's faces' coverage mask: it goes into a mask port (a "
                             "cut's mask)",
-             "scene.depth": ("the scene's depth: it goes into a composite's or an output's "
-                             "depth")}
+             "scene.depth": "the scene's depth: it goes into a composite's depth"}
 SEGMENT_IS_ITS_PINS = ("{name} makes its pictures on its pins: {name}.fg (the foreground), "
                        "{name}.bg (the background), {name}.mask (the matte)")
-DEPTH_TAKES = ("{dst} takes the scene's depth (scene.depth), for the hands laid "
-               "depth-aware")
+DEPTH_TAKES = ("{dst} takes the scene's depth (scene.depth), for what it lays over "
+               "laid depth-aware")
 LAYER_TAKES_HANDS = "{dst} takes a hands node (hands.1, hands.2 …): the hands it draws"
 BODYMASK_TAKES_CLOUD = ("{dst} takes a point cloud (cloud.1, cloud.2 …): the body fitted "
                         "to its points")
@@ -1247,11 +1240,11 @@ UNWIRED_SECTION = ('a section is a wired frame ("frame": "wired"); one without i
 
 # ---------------------------------------------------------------- the meta controller's wires
 #
-# Window ports, `depth` among them, are fed by drawn cables (`bus_wire`,
-# `window_ports`); `BusCuts` holds which the show cut. A cloud's wire into a
+# A window's port is fed by a drawn cable (`bus_wire`, `window_ports`);
+# `BusCuts` holds which the show cut. A cloud's wire into a
 # scene is an ordinary wire of the patch.
 
-BUS_PORTS = ("image", "hands", "guide", "depth")   # the ports a bus cable feeds, per window
+BUS_PORTS = ("image",)   # the port a bus cable feeds, per window
 
 
 # the canvas's default: with nothing wired into `canvas.image`, output 1's
@@ -1333,7 +1326,7 @@ def bus_cuts_of(source: Any) -> BusCuts:
 
 
 def window_ports(wires, n: int, bus_cuts: BusCuts | None = None) -> dict[str, Wire | None]:
-    """Window `n`'s four ports (`BUS_PORTS`) → the one wire into each, or
+    """Window `n`'s port (`BUS_PORTS`) → the one wire into it, or
     None: its own wire of `wires` (the loadable patch's), else the bus cable when
     `bus_cuts` has it standing — then the wire into All outputs' same port (the
     bus carries it; None while nothing is wired there). Nothing else reaches
@@ -1584,8 +1577,8 @@ class LayerAt(_HandsPictureAt):
 
 @dataclass(frozen=True)
 class GuideAt(_HandsPictureAt):
-    """The hands' labels and tethers (`hands.<n>.guide`),
-    laid over last and never bent."""
+    """The hands' labels and tethers (`hands.<n>.guide`), a picture a
+    composite lays over last."""
 
     KIND: ClassVar[str] = "guide"
 
@@ -1697,8 +1690,8 @@ LOOP_PLAIN = "that makes a loop ({path}): wire it through a delay for last frame
 # a wired frame's ports (the table of the global constraints): what each
 # kind makes and takes. The shape and the hands make geometry, which goes
 # into the scene alone (several wires, `MANY_PORTS`); a slot is an
-# effect's; an output and All outputs take a picture, the hands over it
-# and the guide over all; `ground` makes nothing, as a picture
+# effect's; an output and All outputs take one picture; `ground` makes
+# nothing, as a picture
 WIRED_MAKES = {"scene": IMAGE, "shape": GEOMETRY, "hands": GEOMETRY, "layer": IMAGE,
                "guide": IMAGE, "channel": IMAGE,
                "slot": IMAGE, "output": None, CANVAS: None, GROUND: IMAGE, "effect": None,
@@ -1727,7 +1720,7 @@ WIRED_TAKES: dict[str, dict[str, str]] = {
     "hands": {}, "layer": {"hands": GEOMETRY}, "guide": {"hands": GEOMETRY}, "channel": {},
     GROUND: {}, "cover": {}, DEPTH_PORT: {},
     "slot": {"image": IMAGE, "aux": IMAGE},
-    "output": {"image": IMAGE, "hands": IMAGE, "guide": IMAGE, DEPTH_PORT: IMAGE},
+    "output": {"image": IMAGE},
     CANVAS: {"image": IMAGE},
     "composite": {"under": IMAGE, "over": IMAGE, DEPTH_PORT: IMAGE},
     "effect": {}, "pattern": {"media": IMAGE},
@@ -1747,7 +1740,7 @@ WIRED_TAKES: dict[str, dict[str, str]] = {
     # an instancing node takes the geometry it copies (a shape or a cloud)
     INSTANCES_KIND: {"geometry": GEOMETRY},
 }
-WIRED_TO_WORDS = ("output.1 …, output.all (image, hands, guide, depth), canvas.image, "
+WIRED_TO_WORDS = ("output.1.image …, output.all.image, canvas.image, "
                   "scene.geometry, scene.camera, "
                   "shape.1.faces, hands.1.layer.hands …, "
                   "hands.1.guide.hands …, "
@@ -1773,8 +1766,7 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
     """Why wire `w` of a wired frame cannot be, in words — None when it
     can: `frame` and `fx` are gone, a name that is no node, a port that
     does not exist, a port of another type (geometry goes into the scene
-    alone, `ground` into an output's port alone, an output's guide takes a
-    hands layer or guide), a node the section does not declare, a loop
+    alone, `ground` into an output's port alone), a node the section does not declare, a loop
     into itself. The canvas's drag says the same words."""
     ctx = ctx if ctx is not None else _WireCtx()
     ends = (w.src, w.node)
@@ -1825,7 +1817,7 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
         if pin[0] != "scene":          # (another scene's pin)
             words = words.replace("the scene's", f"{pin[0]}'s", 1)
         return f"{w.src} is {words}"
-    if (port == DEPTH_PORT and kind in ("composite", "output")
+    if (port == DEPTH_PORT and kind == "composite"
             and src_kind not in (DEPTH_PORT, GROUND)):
         return DEPTH_TAKES.format(dst=w.dst)
     if kind in ("layer", "guide") and port == "hands" and src_kind != "hands":
@@ -1886,8 +1878,6 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
             return f'no {name} node in this graph (add one: {{"kind": "{k}"}})'
     if w.src == node:
         return f"{node} into itself makes a loop"
-    if kind == "output" and port == "guide" and src_kind not in ("layer", "guide", GROUND):
-        return f"{w.dst} takes a hands layer or a hands guide (hands.1.layer, hands.1.guide …)"
     return None
 
 
@@ -2024,26 +2014,21 @@ class GraphSpec:
     The JSON (`to_json`, plain and git-diffable)::
 
         "graph": {"frame": "wired",
-                  "nodes": [{"kind": "hands", "laid": "over"},
+                  "nodes": [{"kind": "hands"},
                             {"kind": "hands", "instance": 2, "draw": "lines"},
                             {"kind": "effect", "file": "acid", "instance": 2}],
                   "wires": [{"from": "shape.1", "to": "scene.geometry"},
                             {"from": "scene", "to": "acid.2.image"},
                             {"from": "acid.2", "to": "output.all.image"}]}
 
-    `laid` (how a hands layer is laid on at an output: over, add, depth)
-    sits on the one hands entry whose layer it is (`laid_on`). `notes`: the
-    wires and keys read but refused, each in words — the patch strip says
+    `notes`: the wires and keys read but refused, each in words — the patch strip says
     them; the rest of the graph stands."""
 
     hands: tuple[HandsAt, ...] = ()
-    laid: str = "over"
     effects: tuple[EffectAt, ...] = ()
     others: tuple[tuple[str, Any], ...] = ()      # (kind, what its reader returned)
     notes: tuple[str, ...] = field(default=(), compare=False)
     wires: tuple[Wire, ...] = ()                  # the wire list, as read
-    # the hands entry `laid` sits on: any hands node may have a layer
-    laid_on: int = 1
     # the picture nodes keyed, black is clear (`"keys"`), sorted
     keys: tuple[str, ...] = ()
 
@@ -2061,8 +2046,8 @@ class GraphSpec:
 
     def wiring(self) -> Wiring:
         """The `Wiring` this section says: its wires as they stand."""
-        return Wiring(hands=self.hands, blend=self.laid, wires=self.wires,
-                      composites=self.composites(), slots=self.slots, laid_on=self.laid_on,
+        return Wiring(hands=self.hands, wires=self.wires,
+                      composites=self.composites(), slots=self.slots,
                       keys=self.keys, clouds=self.clouds)
 
     def composites(self) -> tuple[CompositeAt, ...]:
@@ -2176,10 +2161,8 @@ class GraphSpec:
         """The section as a loadable patch writes it: `"frame": "wired"`
         first, then its entries in a fixed order (hands by instance,
         effects by file and instance, then later kinds' entries as read),
-        its wires, and its keyed nodes when there are any.
-
-        Every hands entry is written, and `laid` on the one whose layer it
-        is, `over` too: nothing of it is left for a default to say."""
+        its wires, and its keyed nodes when there are any. Every hands
+        entry is written."""
         nodes: list[dict] = []
         hands = {h.n: h for h in self.hands}
         for n in sorted(hands):
@@ -2189,8 +2172,6 @@ class GraphSpec:
                 d["instance"] = h.n
             if h.draw != "solid":
                 d["draw"] = h.draw
-            if h.n == self.laid_on:
-                d["laid"] = self.laid
             nodes.append(d)
         for e in sorted(self.effects, key=lambda e: (e.file, e.n)):
             d = {"kind": "effect", "file": e.file}
@@ -2219,8 +2200,7 @@ def read_graph(section: Any, effects: set[str] | frozenset[str] | None = None) -
     migration reads), a kind not in `NODE_KINDS` (an old `history`,
     `lookback`, `echo`, `dream` or `copy` entry among them), a key a node
     does not take (an effect's `after` / `into`, the hands' `into`), a
-    value out of its choices, two nodes of one instance, `laid` on two
-    hands entries. The caller notes it; the section is not read (black),
+    value out of its choices, two nodes of one instance. The caller notes it; the section is not read (black),
     nothing filled in.
 
     A wire or a key this build cannot honour is not a reason to drop the
@@ -2241,7 +2221,6 @@ def read_graph(section: Any, effects: set[str] | frozenset[str] | None = None) -
     if not isinstance(entries, list):
         raise GraphError("nodes is not a list")
     hands: dict[int, HandsAt] = {}
-    laid: dict[int, str] = {}
     found: dict[tuple[str, int], EffectAt] = {}
     others: list[tuple[str, Any]] = []
     declared_hands: set[int] = set()
@@ -2260,13 +2239,11 @@ def read_graph(section: Any, effects: set[str] | frozenset[str] | None = None) -
         except (ValueError, TypeError) as err:
             raise GraphError(str(err)) from err
         if kind == "hands":
-            h, how = got
+            h = got
             if h.n in declared_hands:
                 raise GraphError(f"two hands nodes of instance {h.n}")
             declared_hands.add(h.n)
             hands[h.n] = h
-            if how is not None:
-                laid[h.n] = how
         elif kind == "effect":
             key = (got.file, got.n)
             if key in found:
@@ -2277,11 +2254,6 @@ def read_graph(section: Any, effects: set[str] | frozenset[str] | None = None) -
                     k == kind and o.n == got.n for k, o in others):
                 raise GraphError(f"two {kind} nodes of instance {got.n}")
             others.append((kind, got))
-    # any hands node may have a layer, so `laid` sits on the entry whose
-    # layer is laid — one of them
-    if len(laid) > 1:
-        raise GraphError(" and ".join(f"hands {n}" for n in sorted(laid))
-                         + ": laid twice (one hands entry says how the layer is laid on)")
     # a hands node a wire names (its layer's or its guide's too) is declared
     # by it, as an effect node is: any instance, the first no different
     for w in section.get("wires") or ():
@@ -2292,12 +2264,11 @@ def read_graph(section: Any, effects: set[str] | frozenset[str] | None = None) -
             if kind in ("hands", "layer", "guide"):
                 n = split_instance(end if kind == "hands" else hands_of(end))[1]
                 hands.setdefault(n, HandsAt(n))
-    layer = next(iter(laid), min(hands, default=1))
     notes: list[str] = []
     effects_at = tuple(found[k] for k in sorted(found))
     keys = _read_keys(section.get(KEYS_KEY, []), notes)
     spec = GraphSpec(hands=tuple(hands[n] for n in sorted(hands)),
-                     laid=laid.get(layer, "over"), laid_on=layer, effects=effects_at,
+                     effects=effects_at,
                      others=tuple(others), notes=tuple(notes), keys=keys)
     try:
         spec.wiring()
@@ -2383,7 +2354,7 @@ def _through_missing(raw: Any, ctx: _WireCtx, wires: tuple[Wire, ...],
 # the ports a picture goes into (a geometry port or the history's cover is no
 # picture): what `reaches` follows
 _PICTURE_PORTS = frozenset({"image", "aux", "under", "over", "media", "faces",
-                            "hands", "guide", STACK_PORT, *SWITCH_PORTS})
+                            STACK_PORT, *SWITCH_PORTS})
 
 
 # the words for an effect fed by nothing, the one phrase every place says them in: the builder's dormant
@@ -2503,10 +2474,11 @@ def _wired_reach(wires) -> frozenset[str]:
 def run_back(spec: GraphSpec, end: str) -> tuple[str, ...]:
     """The effects' slots wired one after another into input `end`, first
     first, back to the first source that is no slot — whatever heads them
-    (the scene, a composite, a channel)."""
+    (the scene, a composite, a channel). Hands laid over the picture into
+    `end` are seen through (`picture_behind`): the run is the picture's."""
     wires = [w for w in spec.wires if not is_aux(w)]
     run: list[str] = []
-    src = next((w.src for w in wires if w.dst == end), None)
+    src = picture_behind(wires, next((w.src for w in wires if w.dst == end), None))
     while src is not None and wire_node_kind(src) == "slot" and src not in run:
         run.insert(0, src)
         src = next((w.src for w in wires if w.dst == f"{src}.image"), None)
@@ -2572,7 +2544,7 @@ def channel_into(wires, port: str, selects: dict[str, int] | None = None) -> str
 
 def output_ports(wiring: Wiring, n: int, bus_cuts: BusCuts | None = None
                  ) -> dict[str, str | None]:
-    """Output `n`'s three ports under a wired frame: each port's source by
+    """Output `n`'s port under a wired frame: its source by
     `window_ports` (its own wire, else All outputs' by the bus cable `bus_cuts`
     has standing) — None where nothing is wired or `ground` is."""
     got = window_ports(wiring.wires, n, bus_cuts)
@@ -2591,26 +2563,30 @@ def _picture_head(wiring: Wiring, src: str | None) -> str | None:
     return src
 
 
-def through_of(wiring: Wiring, n: int, bus_cuts: BusCuts | None = None
-               ) -> tuple[str, str | None] | None:
-    """(the hands layer output `n` puts through the effects, what it is laid
-    over — None: nothing, the hands alone) — its picture a chain
-    over a composite whose `over` is a layer, "hands through the effects"
-    as wiring — or None. `bus_cuts`: the bus cables standing (`output_ports`)."""
-    w = wiring
-    head = _picture_head(w, output_ports(w, n, bus_cuts)["image"])
-    if wire_node_kind(head or "") != "composite":
-        return None
-    over = next((x.src for x in w.wires if x.dst == f"{head}.over"), None)
-    if wire_node_kind(over or "") != "layer":
-        return None
-    return over, next((x.src for x in w.wires if x.dst == f"{head}.under"), None)
+def overlays(wires, src: str | None) -> tuple[str | None, tuple[str, ...]]:
+    """(the picture behind, the composites passed) — picture `src` walked
+    back through each composite that lays a hands layer or a guide over it
+    (its `over`, through the slots on the way), by its `under`: the hands
+    over a finished picture are part of how it is shown, not the picture.
+    None behind: the hands over nothing."""
+    into = {x.dst: x.src for x in wires}
+    passed: list[str] = []
+    while src is not None and wire_node_kind(src) == "composite" and src not in passed:
+        over = into.get(f"{src}.over")
+        seen: set[str] = set()
+        while over is not None and wire_node_kind(over) == "slot" and over not in seen:
+            seen.add(over)
+            over = into.get(f"{over}.image")
+        if wire_node_kind(over or "") not in ("layer", "guide"):
+            break
+        passed.append(src)
+        src = into.get(f"{src}.under")
+    return src, tuple(passed)
 
 
-def through_layer(wiring: Wiring, n: int, bus_cuts: BusCuts | None = None) -> str | None:
-    """The hands layer output `n` puts through the effects (`through_of`), or None."""
-    got = through_of(wiring, n, bus_cuts)
-    return got[0] if got is not None else None
+def picture_behind(wires, src: str | None) -> str | None:
+    """Picture `src` less the hands laid over it (`overlays`)."""
+    return overlays(wires, src)[0]
 
 
 def in_scene_hands(wiring: Wiring) -> list[int]:
@@ -2619,31 +2595,24 @@ def in_scene_hands(wiring: Wiring) -> list[int]:
                   if x.dst == "scene.geometry" and wire_node_kind(x.src) == "hands")
 
 
-def hands_words(wiring: Wiring, sw, n: int = 1, bus_cuts: BusCuts | None = None) -> str:
+def hands_words(wiring: Wiring, n: int = 1, bus_cuts: BusCuts | None = None) -> str:
     """Where output `n`'s hands come from, in words (the OUTPUT page, read
-    off the wires): `hands: in the scene`
-    (a hands node wired into `scene.geometry`, while its picture shows),
-    `hands: through FX` (its picture a chain over the layer laid on:
-    `through_layer`) or `hands: over` (a layer on its `hands` port) — with
-    the hands node's number when the graph has more than one, `as lines`
-    for a node drawn as lines, and how a layer is laid on when it is not
-    plainly over (`· depth-aware`, `· added`). `hands: off` with the
-    window's hands muted — but an output whose scene holds the hands says
-    so whatever its mute. `bus_cuts`: the bus cables standing (`output_ports`)."""
+    off the wires): `hands: in the scene` (a hands node wired into
+    `scene.geometry`), `hands: over` (a composite lays a hands layer over
+    its picture: `overlays`), both, or `hands: none` — with the node's
+    number when the graph has more than one and `as lines` for one drawn
+    so. `bus_cuts`: the bus cables standing (`output_ports`)."""
     w = wiring
-    inside = in_scene_hands(w)
-    thru = through_of(w, n, bus_cuts)
-    ports = output_ports(w, n, bus_cuts)
-    if (inside and sw.picture and ports["image"] is not None
-            and not (thru is not None and thru[1] is None)):
-        # the scene holds the hands whatever this window's hands mute says
-        # (that mute then mutes only the guide)
-        return "hands: " + " · ".join(f"in the scene{_node_words(w, k)}" for k in inside)
-    if not sw.hands:
-        return "hands: off"
-    if thru is not None:
-        return f"hands: through FX{layer_words(w, thru[0])}"
-    return f"hands: over{layer_words(w, ports['hands'])}"
+    into = {x.dst: x.src for x in w.wires}
+    parts = [f"in the scene{_node_words(w, k)}" for k in in_scene_hands(w)]
+    for comp in overlays(w.wires, output_ports(w, n, bus_cuts)["image"])[1]:
+        over = _picture_head(w, into.get(f"{comp}.over"))
+        if wire_node_kind(over or "") != "layer":
+            continue
+        words = _node_words(w, split_instance(hands_of(over))[1])
+        blend = next((c.blend for c in w.composites if c.name == comp), "over")
+        parts.append(f"over{words}" + (f" · {blend_words(blend)}" if blend_words(blend) else ""))
+    return "hands: " + (" · ".join(parts) if parts else "none")
 
 
 def _node_words(wiring: Wiring, k: int) -> str:
@@ -2652,22 +2621,6 @@ def _node_words(wiring: Wiring, k: int) -> str:
     h = nodes.get(k, HandsAt(k))
     return ((f" ({k})" if len(nodes) > 1 else "")
             + (" as lines" if h.draw == "lines" else ""))
-
-
-def layer_words(wiring: Wiring, layer: str | None = None) -> str:
-    """What a hands layer is, after "over" or "through FX": its hands
-    node's number when there are two, `as lines`, and its blend when it is
-    not plainly over (`· depth-aware`, `· added`); "" for a plain layer.
-    `layer` is the wired layer (`hands.2.layer`); None, All outputs'."""
-    w = wiring
-    if layer is None:
-        layer = output_ports(w, 1)["hands"]
-    k = (split_instance(hands_of(layer))[1]
-         if wire_node_kind(layer or "") == "layer" else 1)
-    words = _node_words(w, k)
-    if blend_words(w.blend):
-        words += " · " + blend_words(w.blend)
-    return words
 
 
 def _effect_words(name: str) -> str:
@@ -2687,10 +2640,9 @@ def _node_said(name: str) -> str:
 
 def graph_words(spec: GraphSpec | None, dormant: dict[str, str] | None = None) -> str:
     """The loaded patch's graph in one line (the OUTPUT page): `graph:
-    empty`, or what it holds — `graph: hands 2 as lines · laid depth-aware ·
+    empty`, or what it holds — `graph: hands 2 as lines ·
     acid ×2 · switch · output 2 shows acid 2`: each hands node drawn as
-    lines (and every hands node when there are several), how the layer is
-    laid on when not plainly over, the files with several effects, the other kinds,
+    lines (and every hands node when there are several), the files with several effects, the other kinds,
     then each wire in words or — `dormant`, the built graph's
     `Graph.dormant` — why it builds nothing this frame."""
     if spec is None:
@@ -2701,8 +2653,6 @@ def graph_words(spec: GraphSpec | None, dormant: dict[str, str] | None = None) -
         if h.draw == "solid" and not several:
             continue
         parts.append(f"hands {h.n}" + (" as lines" if h.draw == "lines" else ""))
-    if blend_words(w.blend):
-        parts.append("laid " + blend_words(w.blend))
     parts += [f"{f} ×{n}" for f, n in sorted(spec.effect_counts().items())]
     parts += [kind for kind, _ in spec.others if kind != "composite"]
     dormant = dormant or {}
@@ -2711,20 +2661,13 @@ def graph_words(spec: GraphSpec | None, dormant: dict[str, str] | None = None) -
 
 
 def wire_words(w: Wire) -> str:
-    """One wire in words (the OUTPUT page): `output 2 shows acid 2`,
-    `hands 2 over output 2`, `the guide of hands 1 on output 1`, `the
+    """One wire in words (the OUTPUT page): `output 2 shows acid 2`, `the
     scene under in composite 1`, `acid 2 reads the scene`."""
     src = _node_said(w.src)
     kind = wire_node_kind(w.node)
     if kind == "output":
         out = _node_said(w.node)
-        if w.port == "image":
-            return f"{out} shows {src}"
-        if w.port == "hands":
-            return f"{src} over {out}"
-        if w.port == DEPTH_PORT:
-            return f"the hands on {out} depth-aware against {src}"
-        return f"the guide of {src} on {out}"
+        return f"{out} shows {src}"
     if kind == "composite":
         return f"{src} {w.port} in {_effect_words(w.node)}"
     return f"{_node_said(w.node)} reads {src}"
@@ -2799,10 +2742,6 @@ class Frame:
     fx_on: bool = False
     stats: dict = field(default_factory=dict)
     # filled by the nodes
-    hands: bool = False                      # the hands' layer drew (a hand shows)
-    guide: moderngl.Texture | None = None
-    # the `Ghost` whose `guide_tex` it is: the hands node that split it out
-    guide_ghost: Any = None
     frames: dict[str, moderngl.Texture | None] = field(default_factory=dict)  # end → texture; None: direct
     # the GRAPH page draws the canvas's picture this frame (`Canvas`), and the
     # texture it was given (None: none wired, not asked, or its end failed)
@@ -2881,15 +2820,13 @@ class Frame:
     def users(self, end: Node) -> list[int]:
         """The views end `end` feeds this frame (indexes into `views`):
         each output's wired end, settled (`Output.settle`). Asked by the
-        ends (`Shown`), which run after the hands' layer —
-        whether a hand shows decides where a through output's picture
-        comes from. Counted through each window's mutes (a
+        ends (`Shown`). Counted through each window's picture mute (a
         window whose picture is muted takes no end), so muting one of two
         windows puts the other back on the direct paint, with no rebuild."""
         if self._users is None:
             users: dict[str, list[int]] = {}
             for out in self.graph.outputs if self.graph is not None else ():
-                got, _ = out.settle(self)
+                got = out.settle(self)
                 if got is not None:
                     users.setdefault(got.name, []).append(out.index)
             self._users = users
@@ -2904,8 +2841,8 @@ class Node:
     """One node: a unique `name` (the SYSTEM page's line and the timer's
     key), typed input ports (`INPUTS`: port → type) wired to other nodes,
     one output of type `OUTPUT` (None for a sink), and `after`, ordering
-    dependencies that carry no image (the capture after every end, each
-    delay's write and each output's hands and guide: `Capture.after`).
+    dependencies that carry no image (the capture after every end and
+    each delay's write: `Capture.after`).
 
     `run(frame)` is called once a frame, in the graph's order. A node
     whose picture is a texture overrides `image(frame)` (and `depth` when
@@ -5582,11 +5519,11 @@ class HandsLayer(Node):
     once a frame by the `Hands` node — drawn alone in the shared camera,
     opaque with depth and their own MSAA, into their own colour and depth
     textures; and the guide and the tethers' labels into a second one
-    (`Ghost.guide_tex`) that no effect bends — while the layer reaches a live
-    effect (`split_guide` "downstream", the effects in `downstream`: a
-    through output's slots), or always (`split_guide` "always": the hands
-    are also inside the scene, or an effect sits on the layer, so the
-    guide may never be in a picture the effects bend). With no
+    (`Ghost.guide_tex`), which the guide node beside it shows (`HandsGuide`)
+    — while the layer reaches a live effect (`split_guide` "downstream",
+    the effects in `downstream`), or always (`split_guide` "always": the
+    hands are also inside the scene, or an effect sits on the layer); else
+    the guide is in the layer's own picture. With no
     geometry wired it draws nothing (the hands are the wire
     into its `hands` port, never read by name). A pass that raises is
     caught (`Renderer._hands_failed`): the frame goes on without the
@@ -5613,12 +5550,11 @@ class HandsLayer(Node):
 
     @property
     def in_world(self) -> bool:
-        """Whether this layer is laid depth-aware —
-        at an output (`laid` "depth") or by a depth composite — and so drawn
+        """Whether this layer is laid depth-aware by a depth composite, and so drawn
         through the scene's (the loadable patch's) eye, its depth comparable with the
         scene's. Otherwise it is a screen-space picture through the meta controller's
         reference eye, keeping its size whatever the loadable patch's eye."""
-        return getattr(self, "laid", "over") == "depth" or getattr(self, "depth_laid", False)
+        return getattr(self, "depth_laid", False)
 
     def split(self, frame: Frame) -> bool:
         """Whether the guide is split out of the layer this frame (once a
@@ -5665,10 +5601,7 @@ class HandsLayer(Node):
             r._hands_failed(e, frame.target, frame.vp, ghost=gh)
             drew = False
         frame.data[self.name + "#drew"] = bool(drew)
-        frame.hands = frame.hands or bool(drew)
         ro = gh.guide_tex if drew else None
-        if ro is not None:
-            frame.guide, frame.guide_ghost = ro, gh
         frame.stats["layer"] = bool(frame.stats.get("layer")) or bool(drew)
         frame.stats["split_guide"] = bool(frame.stats.get("split_guide")) or ro is not None
 
@@ -5703,17 +5636,25 @@ class HandsLayer(Node):
 
 
 class HandsGuide(Node):
-    """The guide alone: the guide and the tethers' labels
-    of the hands its geometry settled, into `Ghost.guide_tex`, for the
-    outputs that show the hands — when the hands are drawn inside the
-    scene and no hands' layer of that geometry runs to draw it
-    (`Ghost.layer(…, hands=False)`). Its own SYSTEM line. Kept per node
-    (a second hands node's guide is its own Ghost's)."""
+    """The guide alone, as a picture: the guide and the tethers' labels of
+    the hands its geometry settled (`Ghost.guide_tex`), which a composite
+    lays on (`Ghost.composite_guide`). Beside a layer of the same hands
+    (`beside`) it draws nothing: its picture is the guide that layer split
+    out, and None while the layer holds its guide itself (`HandsLayer.
+    split`). Alone — the hands are drawn inside the scene and no layer of
+    them runs — it draws the guide (`Ghost.layer(…, hands=False)`), with
+    its own SYSTEM line. Kept per node (a second hands node's guide is its
+    own Ghost's)."""
 
     KIND = "layer"
     INPUTS: ClassVar[dict[str, str]] = {"hands": GEOMETRY}
     OUTPUT = IMAGE
     MAKES = True
+
+    def __init__(self, name: str, after: tuple[Node, ...] = (),
+                 beside: HandsLayer | None = None, **inputs: Node | None):
+        super().__init__(name, (*after, beside) if beside is not None else after, **inputs)
+        self.beside = beside
 
     def ghost(self, frame: Frame):
         geo = self.inputs["hands"]
@@ -5722,7 +5663,7 @@ class HandsGuide(Node):
     def run(self, frame: Frame) -> None:
         r, geo = frame.r, self.inputs["hands"]
         frame.data[self.name] = None
-        if geo is None:
+        if geo is None or getattr(self, "beside", None) is not None:
             return
         gh = geo.ghost(frame)
         try:
@@ -5733,15 +5674,32 @@ class HandsGuide(Node):
         except Exception as e:  # noqa: BLE001 — the guide must not take the frame down
             r._hands_failed(e, frame.target, frame.vp, ghost=gh)
         got = frame.data[self.name]
-        if got is not None:
-            frame.guide, frame.guide_ghost = got, gh
         frame.stats["split_guide"] = bool(frame.stats.get("split_guide")) or got is not None
 
     def image(self, frame: Frame) -> moderngl.Texture | None:
+        beside = getattr(self, "beside", None)
+        if beside is not None:
+            return beside.guide_image(frame)
         return frame.data.get(self.name)
 
     def guide_image(self, frame: Frame) -> moderngl.Texture | None:
-        return frame.data.get(self.name)
+        return self.image(frame)
+
+    def alpha(self, frame: Frame) -> float:
+        gh = self.ghost(frame)
+        return float(gh.state.alpha) if gh is not None else 1.0
+
+    def lay(self, frame: Frame, dst: moderngl.Framebuffer, rect: tuple, blend: str,
+            opaque: bool, flip: tuple[bool, bool] = (False, False),
+            scene_depth: moderngl.Texture | None = None) -> None:
+        """Plain over (and depth-aware: a guide has no depth) is
+        `Ghost.composite_guide`'s blend; add and screen are `Renderer.lay`'s."""
+        if blend in ("over", "depth"):
+            gh = self.ghost(frame)
+            if gh is not None and self.image(frame) is not None:
+                gh.composite_guide(dst, rect, opaque=opaque, flip=flip)
+            return
+        super().lay(frame, dst, rect, blend, opaque, flip, None)
 
 
 def _advance_fx(frame: Frame) -> None:
@@ -5831,21 +5789,6 @@ class Composite(Node):
         # the composite (a wired one, its own name) whose under alpha
         # `under` is laid on at, over the ground; None paints `under` as it is
         self.under_alpha_of = under_alpha_of
-        # the windows (indexes into `Frame.views`) whose
-        # picture this composite heads, laying their hands through the
-        # effects — while each has its hands muted it lays nothing over
-        # (`_Build._mute_hands`); () for any other composite
-        self.mute_hands: tuple[int, ...] = ()
-
-    def muted(self, frame: Frame) -> bool:
-        """Whether every window this composite's picture is for has its
-        hands muted this frame (`mute_hands`): its `over` then lays nothing."""
-        if not self.mute_hands:
-            return False
-        views = getattr(frame, "views", None) or ()
-        return all(i < len(views) and not getattr(views[i].switches, "hands", True)
-                   for i in self.mute_hands)
-
     def reads(self, frame: Frame) -> bool:
         return any(n is not None and n.reads(frame)
                    for n in (self.inputs["under"], self.inputs["over"]))
@@ -5886,7 +5829,7 @@ class Composite(Node):
         else:
             under.paint(frame, dst)
         over = self.inputs["over"]
-        if over is None or self.muted(frame):
+        if over is None:
             return
         try:
             # (`dst`'s pool texture held while `over` is made — an
@@ -6598,9 +6541,7 @@ class Canvas(Node):
     (`Frame.canvas`). It runs only while the page asks (`Frame.
     canvas_wanted`); unasked, nothing pulls it (`Graph.pulled`), so what only
     it reads makes no picture and a delay only it reads records none
-    (`Graph.canvas_only`). It never changes what a window shows: sharing an
-    end with a window, it takes that end as the window's mutes leave it — a
-    hands mute inside the chain (`Composite.mute_hands`) included."""
+    (`Graph.canvas_only`). It never changes what a window shows."""
 
     KIND = "canvas"
     INPUTS: ClassVar[dict[str, str]] = {"image": IMAGE}
@@ -6619,32 +6560,26 @@ class Output(Node):
     """One render output (`Renderer._compose`): the picture on its `image`
     port (its end, `Shown`; already there when painted direct, else shown
     1:1 or scaled into `outputs.fit`'s rect with the rest the view's
-    ground), the layer on its `hands` port over it (`blend`, depth-aware
-    against the `depth` port's scene), the guide, its mirror, its dim
-    (master × its own) — or, for a view with a presenter, the `Handoff`
-    that says the same five steps (a presenter lays the hands plain over:
-    the depth stays in this context). What it shows this frame is
-    `settle`'s: its wired end and layer, through its window's mutes."""
+    ground), its mirror, its dim (master × its own) — or, for a view with a
+    presenter, the `Handoff` that says the same steps. It takes one picture
+    and lays nothing over it: the hands over a picture are a composite's.
+    What it shows this frame is `settle`'s: its wired end, through its
+    window's picture mute."""
 
     KIND = "output"
-    INPUTS: ClassVar[dict[str, str]] = {"image": IMAGE, "hands": IMAGE, "guide": IMAGE,
-                                        "depth": IMAGE}
+    INPUTS: ClassVar[dict[str, str]] = {"image": IMAGE}
     OUTPUT = None
-    REFS: ClassVar[frozenset[str]] = frozenset({"guide", "depth"})
 
     def __init__(self, name: str, index: int, after: tuple[Node, ...] = (),
-                 blend: str = "over", **inputs: Node | None):
+                 **inputs: Node | None):
         super().__init__(name, after, **inputs)
         self.index = index            # the view it draws, in Frame.views
-        self.blend = blend
 
-    def _muted(self, frame: Frame) -> tuple[bool, bool]:
-        """(the picture muted, the hands and guide muted) this frame: an
-        output reads its window's mutes each frame, `picture` off
-        ignores `image`, `hands` off ignores `hands` and the guide; never a
+    def _muted(self, frame: Frame) -> bool:
+        """Whether the picture is muted this frame: an output reads its
+        window's mute each frame, `picture` off ignores `image`; never a
         rebuild."""
-        sw = frame.views[self.index].switches
-        return not getattr(sw, "picture", True), not getattr(sw, "hands", True)
+        return not getattr(frame.views[self.index].switches, "picture", True)
 
     @property
     def folds(self) -> list[Effect]:
@@ -6658,26 +6593,19 @@ class Output(Node):
             src = src.inputs["image"]
         return out[::-1]
 
-    def settle(self, frame: Frame) -> tuple[Node | None, tuple[Node, str] | None]:
-        """(the end it shows this frame or None for its ground, (the layer
-        laid over after it, its blend) or None) — through its window's
-        mutes, nothing else (a hands mute inside a through chain is the
-        composite's, `Composite.mute_hands`)."""
+    def settle(self, frame: Frame) -> Node | None:
+        """The end it shows this frame, or None for its ground — through its
+        window's picture mute, nothing else."""
         key = self.name + "#settle"
         if key in frame.data:
             return frame.data[key]
         end = self.inputs["image"]
         while isinstance(end, Effect):            # the end behind its folds
             end = end.inputs["image"]
-        over, blend = self.inputs["hands"], self.blend
-        no_picture, no_hands = self._muted(frame)
-        if no_picture:
+        if self._muted(frame):
             end = None
-        if no_hands:
-            over = None
-        laid = (over, blend) if over is not None and over.image(frame) is not None else None
-        frame.data[key] = got = (end, laid)
-        return got
+        frame.data[key] = end
+        return end
 
     def _stood_down(self, frame: Frame, folds: list[Effect]) -> None:
         """Each of `folds` dormant this frame in `Graph.dormant` (and
@@ -6695,47 +6623,10 @@ class Output(Node):
 
     def run(self, frame: Frame) -> None:
         r, v = frame.r, frame.views[self.index]
-        # the guide goes on every output that shows the hands, over,
-        # through or in the scene: in its own layer the guide is in none.
-        # the guide of the node wired to this output's port, and the
-        # hands laid over by their own layer's Ghost (a second hands node's
-        # on the glass, the first's in the scene on the projector)
-        src = self.inputs["guide"] if not self._muted(frame)[1] else None
-        ro = None if src is None else (src.guide_image(frame)
-                                       if hasattr(src, "guide_image") else frame.guide)
         try:
-            end, laid = self.settle(frame)
-            if "routes" in frame.stats:          # what this output shows: (end, hands over)
-                frame.stats["routes"][self.index] = (
-                    end.key if end is not None else None, laid is not None)
-            put = None
-            # a layer through a placed effect is laid by the node (its
-            # folded texture), not the Ghost's own `composite` — and so is
-            # anything a wire lays on the hands port that is not a hands'
-            # layer (the scene, a composite): only a HandsLayer is a Ghost's
-            # picture
-            laid_node = laid is not None and not isinstance(laid[0], HandsLayer)
-            if laid is not None and (laid[1] != "over" or laid_node):
-                over, blend = laid
-
-                def put(tgt, rect, opaque, flip, over=over, blend=blend):
-                    lay(frame, blend, over, self.inputs["depth"], tgt, rect, opaque, flip)
-            ghosts: dict[str, Any] = {}
-            if laid is not None and hasattr(laid[0], "ghost"):
-                ghosts["ghost"] = laid[0].ghost(frame)
-            if laid is not None:
-                # (a presenter lays the hands at the laid node's own opacity)
-                ghosts["hands_alpha"] = laid[0].alpha(frame)
-            if laid_node:
-                # a presenter lays the folded layer, not the Ghost's own (or
-                # the wired node's picture)
-                ghosts["hands_tex"] = laid[0].image(frame)
-            get = getattr(src, "ghost", None)
-            if ro is not None:
-                # (the Ghost of the hands node whose guide it is: the
-                # source's, else the one that split out the frame's)
-                got = get(frame) if get is not None else None
-                ghosts["guide_ghost"] = got if got is not None else frame.guide_ghost
+            end = self.settle(frame)
+            if "routes" in frame.stats:          # the end this output shows
+                frame.stats["routes"][self.index] = end.key if end is not None else None
             frames = frame.frames
             folds = self.folds
             if folds and end is not None and end.key not in frame.failed:
@@ -6747,14 +6638,13 @@ class Output(Node):
                         tex = e.fold(frame, tex)
                     frames = {**frame.frames, end.key: tex}
             elif folds and end is None:
-                # a through output standing down to its ground: nothing to
-                # fold this frame — say so where the build's dormant words
-                # are read (`graph_words`, OUTPUT's `dormant:` lines)
+                # an output standing down to its ground: nothing to fold
+                # this frame — say so where the build's dormant words are
+                # read (`graph_words`, OUTPUT's `dormant:` lines)
                 self._stood_down(frame, folds)
             with frame.timed(self.name):
-                r._compose(v, end.key if end is not None else None, laid is not None,
-                           frames, frame.failed, frame.size, ro, lay=put,
-                           blend=laid[1] if laid is not None else "over", **ghosts)
+                r._compose(v, end.key if end is not None else None, frames, frame.failed,
+                           frame.size)
         except Exception as e:  # noqa: BLE001 — one view must not take the others down
             r._view_failed(v, "output", e)
             r._rebind(frame.target, frame.vp)
@@ -7072,19 +6962,18 @@ def build_graph(views: list[OutputDraw], wiring: Wiring | None = None,
     over `lookback.image`, its cover the wire into `lookback.cover`
     (`scene.cover`, the scene's mask pin); each hands layer and guide
     drawing the hands node wired into its `hands` (none: empty) — a guide
-    is its layer's split-out picture while that layer is built on the same
+    shows its layer's split-out picture while that layer is built on the same
     hands; the clouds by the section's wires into the scene, as the shape; a
-    composite's and an output's depth the wire into its `depth`, an
-    output's hands laid as their layer's `laid` says; effects, their slots,
+    composite's depth the wire into its `depth`; effects, their slots,
     composites (each `under` at the composite's own under alpha, a channel
     straight in fitted at it), switches, channels, the pattern, delays and
     ring pictures);
     then one `Shown` per distinct picture an output or the canvas
     (`canvas.image`, `Canvas`) takes; then the capture
     (`lookback.capture`'s) after every end and every delay's write; then one
-    `Output` per view, each port its own wire else All outputs' by the bus
+    `Output` per view, its picture its own wire else All outputs' by the bus
     cable `bus_cuts` has standing (`window_ports`; None: the meta controller as it
-    ships, every cable standing), through its window's mutes.
+    ships, every cable standing), through its window's mute.
 
     Every frame is this one's, and nothing is built that the wiring does not
     say — None is the empty frame (`EMPTY`, black). The render nodes are
@@ -7126,6 +7015,34 @@ def _effects_of(node: Node | None) -> list[Effect]:
     return out
 
 
+def _lays_hands(node: Node | None) -> bool:
+    """Whether `node` is a composite laying a hands layer or a guide over
+    its picture (through the effects and a key on the way): a hands overlay,
+    as `overlays` reads one off the wires."""
+    if not isinstance(node, Composite):
+        return False
+    over = node.inputs["over"]
+    while isinstance(over, (Effect, KeyNode)):
+        over = over.inputs["image"]
+    return isinstance(over, (HandsLayer, HandsGuide))
+
+
+def _run_of(node: Node | None) -> list[Effect]:
+    """The effects picture `node` runs through, first first, seen through
+    each hands overlay on the way by its `under` (`_lays_hands`): the
+    effects under the hands laid over a picture are the run's."""
+    out: list[Effect] = []
+    seen: set[int] = set()
+    while (isinstance(node, Effect) or _lays_hands(node)) and id(node) not in seen:
+        seen.add(id(node))
+        if isinstance(node, Composite):
+            node = node.inputs["under"]
+            continue
+        out.insert(0, node)
+        node = node.inputs["image"]
+    return out
+
+
 def _number_order(node: Node) -> int:
     """A node's number (`scene` 1, `scene.2` 2, `shape.3` 3 …): the order
     the cameras of the geometries are chosen in (`set_seen_through`) and
@@ -7140,8 +7057,7 @@ def set_seen_through(built: list[Node], outputs: list[Node],
     polygon. The camera wired into the first scene, by number, that draws it
     (straight or through an instancing node); for a hands node no scene
     draws, the camera of the first scene whose depth its layer is laid
-    against (at an output or by a depth composite); else None, the default
-    camera."""
+    against by a depth composite; else None, the default camera."""
     scenes = sorted((n for n in built if isinstance(n, Scene)), key=_number_order)
     for scene in scenes:
         for g in scene.geometries():
@@ -7153,8 +7069,6 @@ def set_seen_through(built: list[Node], outputs: list[Node],
     for node in [*built, *outputs]:
         if isinstance(node, Composite) and node.blend == "depth":
             laid.append((node.inputs.get("over"), node.inputs.get(DEPTH_PORT)))
-        elif isinstance(node, Output) and node.inputs.get(DEPTH_PORT) is not None:
-            laid.append((node.inputs.get("hands"), node.inputs.get(DEPTH_PORT)))
     for over, depth in laid:
         if not isinstance(depth, Scene):
             continue
@@ -7169,8 +7083,7 @@ def layers_behind(node: Node | None, writes: dict[str, Node] | None = None) -> l
     one picture on unchanged in kind — an effect or its slot (`image`), a
     resize (`image`), a delay (its write's `image`: `writes`, delay name →
     `DelayWrite`) and a switch (any of its inputs: which one is a value)
-    — the one walk for how a layer is laid on (`_laid_of`) and for a depth
-    composite's layer (`HandsLayer.in_world`)."""
+    — the walk for a depth composite's layer (`HandsLayer.in_world`)."""
     out: list[HandsLayer] = []
     todo, seen = [node], set()
     while todo:
@@ -7190,18 +7103,10 @@ def layers_behind(node: Node | None, writes: dict[str, Node] | None = None) -> l
     return out
 
 
-def _laid_of(node: Node | None, writes: dict[str, Node] | None = None) -> str:
-    """How a picture on an output's hands port is laid on: a
-    hands layer's own `laid` (through the passes placed on it,
-    `layers_behind`), else over."""
-    found = layers_behind(node, writes)
-    return getattr(found[0], "laid", "over") if found else "over"
-
-
 def _through_chain(node: Node | None) -> bool:
     """Whether picture `node` is a chain of slots over a composite laying a
-    hands layer on — "hands through the effects" as wiring. Order only:
-    such a chain is added right after the run; it shows exactly as wired."""
+    hands layer on. Order only: such a chain is added right after the run;
+    it shows exactly as wired."""
     while isinstance(node, Effect):
         node = node.inputs["image"]
     return isinstance(node, Composite) and isinstance(node.inputs["over"], HandsLayer)
@@ -7235,10 +7140,6 @@ class _Build:
         self.built: list[Node] = []                  # every node made, in order
         # each point cloud the section declares, by name → the device it names
         self.cloud_roles = {c.name: c.device for c in getattr(wiring, "clouds", ())}
-        # the layers' blends (`laid` is the hands entry's own word, how its
-        # layer is laid on wherever an output lays it — not one global over
-        # every output)
-        self.laid = {getattr(wiring, "laid_on", 1): wiring.blend}
         # each scene's cover, by its scene
         self.covers: dict[str, Cover] = {}
         self.ends: list[Shown] = []
@@ -7394,19 +7295,23 @@ class _Build:
             # the hands it draws are the wire into its `hands` (none: an empty layer)
             n = split_instance(hands_of(name))[1]
             layer = HandsLayer(wired_layer_name(n), hands=self._from(f"{name}.hands"))
-            layer.laid = self.laid.get(n, "over")
             return self._keep(layer)
         if kind == "guide":
             hands = hands_of(name)
             src = self._one(f"{name}.hands")
             mine = self._one(f"{hands}.layer.hands")
+            beside = None
             if (f"{hands}.layer" in self.reached and src is not None and mine is not None
                     and mine.src == src.src):
-                # its layer's own split-out guide: the layer draws the same
-                # hands, so it draws their guide too (one pass, as ever)
-                return self.node(f"{hands}.layer")
+                # its layer draws the same hands, so it draws their guide
+                # too (one pass): this node shows what the layer split out
+                got = self.node(f"{hands}.layer")
+                if isinstance(got, KeyNode):       # (a keyed layer is still the layer)
+                    got = got.inputs["image"]
+                beside = got if isinstance(got, HandsLayer) else None
             n = split_instance(hands)[1]
-            return self._keep(HandsGuide(wired_guide_name(n), hands=self._from(f"{name}.hands")))
+            return self._keep(HandsGuide(wired_guide_name(n), beside=beside,
+                                         hands=self._from(f"{name}.hands")))
         pin = scene_pin(name)
         if pin is not None and pin[1] == "cover":
             # a scene's faces' coverage mask, made once (each scene its own)
@@ -7568,39 +7473,6 @@ class _Build:
         self.ends.append(end)
         return end
 
-    def _mute_hands(self, ports: list[dict], readers: list[Node]) -> None:
-        """A window's hands mute inside a through chain.
-        Each composite laying a hands layer `over` at the head of a window's
-        picture chain (through its effects and slots) is told the windows
-        it feeds (`Composite.mute_hands`): while every one of them has its
-        hands muted, it lays nothing over — a mute, read per frame, not a
-        rewire. A composite (or a node of its chain) anything else reads —
-        the capture, a delay, another node — keeps its hands: a mute of one
-        window cannot reach another's picture. The canvas is not such a
-        reader: it shows the windows' end as it is, muted hands and all,
-        and never switches a window's mute off."""
-        # DEBT: canvas-shares-hands-mute
-        chains: dict[int, tuple[Composite, set[int], set[int]]] = {}
-        for i, p in enumerate(ports):
-            n, mine = p["image"], set()
-            # (a keyed node's `KeyNode` is part of its chain, as an effect)
-            while isinstance(n, (Effect, KeyNode)):
-                mine.add(id(n))
-                n = n.inputs["image"]
-            over = n.inputs["over"] if isinstance(n, Composite) else None
-            if isinstance(over, KeyNode):            # (a keyed layer is still the hands')
-                over = over.inputs["image"]
-            if isinstance(n, Composite) and isinstance(over, HandsLayer):
-                got = chains.setdefault(id(n), (n, set(), set()))
-                got[1].add(i)
-                got[2].update(mine)
-        for comp, windows, mine in chains.values():
-            inside = mine | {id(comp)}
-            foreign = any(v is not None and id(v) in inside
-                          for r in readers if id(r) not in mine and not isinstance(r, Shown)
-                          for v in r.inputs.values())
-            comp.mute_hands = () if foreign else tuple(sorted(windows))
-
     # ---- the frame
 
     def _under_channel(self, composite: str) -> str:
@@ -7641,11 +7513,7 @@ class _Build:
         self._stacks()
         # the run: All outputs' picture back through its effects (what
         # `frame.fx_on` asks)
-        run: list[Effect] = []
-        n = self._from(f"{ALL_OUTPUTS}.image")
-        while isinstance(n, Effect) and n not in run:
-            run.insert(0, n)
-            n = n.inputs["image"]
+        run = _run_of(self._from(f"{ALL_OUTPUTS}.image"))
         for e in run:
             e.placed = None
         g.run = tuple(e.effect for e in run)
@@ -7667,21 +7535,15 @@ class _Build:
         canvas = Canvas(CANVAS, image=self._end(behind)) if behind is not None else None
         g.canvas_end = canvas.inputs["image"] if canvas is not None else None
         for end in self.ends:
-            # (the users an end counts are settled through the layers'
-            # pictures, `Output.settle`: the layers run first)
+            # (the layers run before any end that may show one)
             end.after = layers
-            end.chained = any(e.effect in g.run for e in _effects_of(end.inputs["image"]))
+            end.chained = any(e.effect in g.run for e in _run_of(end.inputs["image"]))
         outputs = []
         # (each delay's write, so a walk back through a delay finds its picture)
         writes_of = {w.delay: w for w in [*self.built, *writes] if isinstance(w, DelayWrite)}
-        for i, (p, end) in enumerate(zip(ports, shown)):
-            # the hands laid on as their layer says (`laid`, its
-            # hands entry's), depth-aware against the wire into `depth`
-            outputs.append(Output(f"output.{i + 1}", i,
-                                  blend=_laid_of(p["hands"], writes_of), image=end,
-                                  hands=p["hands"], guide=p["guide"],
-                                  depth=p[DEPTH_PORT] if p["hands"] is not None else None))
-        # a hands layer laid depth-aware anywhere — at an output (its `laid`) or by a depth composite — is
+        for i, end in enumerate(shown):
+            outputs.append(Output(f"output.{i + 1}", i, image=end))
+        # a hands layer a depth composite lays is
         # "in the world": drawn through the scene's eye, so its depth and the
         # scene's describe one projection; any other keeps the reference eye
         for node in [*self.built, *outputs]:
@@ -7689,9 +7551,8 @@ class _Build:
                 for layer in layers_behind(node.inputs["over"], writes_of):
                     layer.depth_laid = True
         set_seen_through(self.built, outputs, writes_of)
-        self._mute_hands(ports, [*self.built, *self.ends, *writes])
         # into the graph in the frame's order: the frame's own nodes, the
-        # run, each through's composite and slots, the capture's picture,
+        # run, each chain over a hands composite, the capture's picture,
         # the ends, the writes, the capture, the outputs
         roots: list[Node | None] = [*(n for n in self.built if isinstance(n, PointCloud)),
                                     *sorted((n for n in self.built if isinstance(n, PatternNode)),
@@ -7896,8 +7757,7 @@ def _live_nodes(g: Graph) -> set[int]:
 
 def signature(g: Graph) -> tuple:
     """What a graph shows, node for node: per output, (its index, its
-    picture's chain, its hands', its guide's, its blend, its depth's, and a
-    fixed None slot that keeps the recorded signatures' shape); then every node the frame can show (`_live_nodes`) in
+    picture's chain); then every node the frame can show (`_live_nodes`) in
     the graph's order but the outputs and the ends (`Shown`), each (class, which, the ports wired).
     Names never count — `fx` and `shown(lookback)` are one end — and a
     slot counts as the `Effect` it draws again. A chain follows every wired
@@ -7906,9 +7766,7 @@ def signature(g: Graph) -> tuple:
     capture, each delay's write — by the chain of what it reads."""
     outs = []
     for out in g.outputs:
-        outs.append((out.index, _sig_chain(out.inputs["image"]),
-                     _sig_chain(out.inputs["hands"]), _sig_chain(out.inputs["guide"]),
-                     out.blend, _sig_chain(out.inputs["depth"]), None))
+        outs.append((out.index, _sig_chain(out.inputs["image"])))
     live = _live_nodes(g)
     order = tuple((_sig_class(n), _sig_what(n),
                    tuple(sorted(k for k, v in n.inputs.items() if v is not None)))

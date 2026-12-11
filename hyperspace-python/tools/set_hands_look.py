@@ -20,20 +20,19 @@ lists them (`migrate_library.loadable_files`: hidden folders, dot-files,
 - every hands node's ``hands.<n>.on``, ``.alpha``, ``.style`` and
   ``.material`` the graph holds (an entry or a wire naming it) are set to the
   show look. ``guide``, ``tethers`` and the room's ``hands.mirror`` are not
-  touched, nor any route or desk row onto them;
-- a hands layer that reaches no output (`graph.reaches`) gets the standard
-  wires, each only where it is missing: ``hands.1 → hands.1.layer.hands``,
-  ``hands.1.layer → output.all.hands`` and ``hands.1.layer → output.all.guide``.
-  A layer that reaches an output another way (through an effect, say) is left
-  as it is wired.
+  touched, nor any route or desk row onto them.
+
+No wire is added or moved: where the hands are drawn is the patch's own
+wiring (in the scene, or laid over a picture by GRAPH's starters ▸ hands
+over).
 
 "Loads" is the app's own load and save, headless, in a scratch library
 (`headless.resave`): a file that does not load is named and left as it is.
 Each changed patch is loaded again from what would be written, and must give
 the same load notes as before; one that doesn't is named and not written.
 A file is written in the app's own layout (`loadable.dumps`), so a file the
-app last saved diffs only in the hands' values and wires; a patch already at
-the look with its layer wired is not touched, and a second run finds nothing.
+app last saved diffs only in the hands' values; a patch already at the look
+is not touched, and a second run finds nothing.
 
 The default is a **dry run**: every file is read and every change worked out
 and printed, nothing written. ``--apply`` first copies the whole library to
@@ -58,21 +57,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from hyperspace import ghost
-from hyperspace.graph import (
-    GraphError,
-    reaches,
-    read_graph,
-    wired_hands_name,
-    wired_layer_name,
-)
+from hyperspace.graph import GraphError, read_graph, wired_hands_name
 from hyperspace.schema import SAVE_SCHEMA
 from hyperspace.view import node_owner
-
-# the standard wires of the hands' layer
-LAYER = wired_layer_name(1)
-STANDARD_WIRES = ((wired_hands_name(1), f"{LAYER}.hands"),
-                  (LAYER, "output.all.hands"),
-                  (LAYER, "output.all.guide"))
 
 
 def _migrate_library():
@@ -95,12 +82,11 @@ class Change:
     file: str
     skipped: str = ""                                  # left as it is, and why
     values: list[str] = field(default_factory=list)   # one entry per value that moved
-    wires: list[str] = field(default_factory=list)    # one entry per wire added
     text: str = ""                                     # what a write puts there
 
     @property
     def changed(self) -> bool:
-        return not self.skipped and bool(self.values or self.wires)
+        return not self.skipped and bool(self.values)
 
 
 def hands_prefixes(section) -> list[str]:
@@ -136,33 +122,6 @@ def look(doc: dict) -> tuple[dict, list[str]]:
     return out, moved
 
 
-def wire_layer(doc: dict, effects) -> tuple[dict, list[str]]:
-    """`doc` (changed in place) with its hands layer given the standard
-    wires when it reaches no output: (the document, one line per wire added).
-    A graph this build cannot read raises `GraphError`."""
-    section = doc.get("graph")
-    spec = read_graph(section, effects=effects)
-    if LAYER in reaches(spec):
-        return doc, []
-    wires = section.setdefault("wires", [])
-    have = {(w.get("from"), w.get("to")) for w in wires if isinstance(w, dict)}
-    fed = any(dst == f"{LAYER}.hands" for _, dst in have)   # (another hands node may feed it)
-    added = []
-    for src, dst in STANDARD_WIRES:
-        if dst == f"{LAYER}.hands" and fed:
-            continue
-        if (src, dst) not in have:
-            wires.append({"from": src, "to": dst})
-            added.append(f"{src} → {dst}")
-    # (what was added must read, and reach: else it is no fix)
-    after = read_graph(section, effects=effects)
-    if after.notes and len(after.notes) > len(spec.notes):
-        raise GraphError(f"the standard wires don't read here: {'; '.join(after.notes)}")
-    if LAYER not in reaches(after):
-        raise GraphError("the standard wires don't reach an output here")
-    return doc, added
-
-
 def loads(path: Path, scratch: Path, library: Path) -> tuple[list[str], dict]:
     """The app's load notes for loadable patch file `path`, and what it saves
     from it less the hands' look and the graph (`landed`) — (raises what the
@@ -174,9 +133,9 @@ def loads(path: Path, scratch: Path, library: Path) -> tuple[list[str], dict]:
 
 def landed(doc: dict) -> dict:
     """A saved document less what this tool sets: every hands node's look
-    values and the graph section (whose wires it may add). What remains must
-    be the same before and after a change, or the change moved something else."""
-    out = {k: v for k, v in doc.items() if k != "graph"}
+    values. What remains must be the same before and after a change, or the
+    change moved something else."""
+    out = dict(doc)
     values = out.get("values")
     if isinstance(values, dict):
         out["values"] = {k: v for k, v in values.items()
@@ -214,7 +173,6 @@ def plan(path: Path, library: Path, effects, scratch: Path, *, file: str = "") -
         return c
     try:
         out, c.values = look(doc)
-        out, c.wires = wire_layer(out, effects)
     except GraphError as e:
         c.skipped = f"graph: {e}"
         return c
@@ -247,10 +205,7 @@ def line(c: Change) -> str:
         return f"{c.file:52s} left: {c.skipped}"
     if not c.changed:
         return f"{c.file:52s} already the show look"
-    said = f"{len(c.values)} value(s)"
-    if c.wires:
-        said += f", wired: {', '.join(c.wires)}"
-    return f"{c.file:52s} {said}"
+    return f"{c.file:52s} {len(c.values)} value(s)"
 
 
 def main(argv: list[str] | None = None) -> int:

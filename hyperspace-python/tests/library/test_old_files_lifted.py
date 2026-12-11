@@ -121,17 +121,17 @@ def test_an_old_loadable_with_per_frame_echo_ids_is_lifted_in_seconds(rig):
 def test_a_wired_loadable_saves_as_the_one_schema_it_reads(rig):
     """Every save is the one schema a load reads — the frame edited or not —
     and a schema no build wrote is refused in its words."""
-    assert loadable.VERSIONS == (26,) and loadable.SAVE_SCHEMA == "hyperspace.loadable/26"
+    assert loadable.VERSIONS == (27,) and loadable.SAVE_SCHEMA == "hyperspace.loadable/27"
     rig.loaded_patch.load_doc({"schema": loadable.SAVE_SCHEMA, "name": "edited", "values": {},
                                "graph": copy.deepcopy(framewords.FACTORY_SECTION)})
     section = rig.loaded_patch.graph.free_doc()
     assert section["frame"] == "wired"
     edited = {**section, "wires": [w for w in section["wires"]
                                    if w["to"] != "lookback.capture"]}
-    assert rig.loaded_patch.document("edited")["schema"] == "hyperspace.loadable/26"
+    assert rig.loaded_patch.document("edited")["schema"] == "hyperspace.loadable/27"
     rig.loaded_patch.graph.land(G.read_graph(edited), edited)
     doc = rig.loaded_patch.document("edited")
-    assert doc["schema"] == "hyperspace.loadable/26" and doc["graph"] == edited
+    assert doc["schema"] == "hyperspace.loadable/27" and doc["graph"] == edited
     (rig.home / "loadable").mkdir(parents=True, exist_ok=True)
     (rig.home / "loadable" / "eleven.json").write_text(json.dumps(
         {"schema": "hyperspace.preset/11", "name": "ELEVEN"}))
@@ -508,14 +508,14 @@ def test_a_current_files_placements_and_echo_entries_are_left_out_wires_as_they_
              {"from": "scene", "to": "output.all.image"}]
     doc = {"schema": loadable.SAVE_SCHEMA, "name": "stale",
            "graph": {"frame": "wired",
-                     "nodes": [{"kind": "hands", "laid": "over"},
+                     "nodes": [{"kind": "hands"},
                                {"kind": "effect", "file": "palette", "after": "scene"},
                                {"kind": "echo", "index": 2}],
                      "wires": wires}}
     with pytest.raises(G.GraphError):
         G.read_graph(doc["graph"])
     got = loadables.migrate(copy.deepcopy(doc), specs={"palette": (1, 1.0)})
-    assert got.doc["graph"]["nodes"] == [{"kind": "hands", "laid": "over"},
+    assert got.doc["graph"]["nodes"] == [{"kind": "hands"},
                                          {"kind": "effect", "file": "palette"}]
     assert got.doc["graph"]["wires"] == wires
     assert len(got.notes) == 2
@@ -705,7 +705,7 @@ def test_a_quiet_run_says_one_count_and_verbose_a_line_per_patch(tmp_path, monke
         assert tool.main(argv, picture=chatty, running=_closed) == 0
         got = capfd.readouterr()
         said = got.out + got.err
-        lines = [ln for ln in said.splitlines() if " → 26 " in ln]
+        lines = [ln for ln in said.splitlines() if " → 27 " in ln]
         if verbose:
             assert len(lines) == 3 and "CHATTER" in said and "DRIVER" in said
         else:

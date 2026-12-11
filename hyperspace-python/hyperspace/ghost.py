@@ -1535,8 +1535,8 @@ class Ghost:
         self._shown = False      # `layer` drew this frame: `tex` is the layer
         self.now = None          # this frame's (poses, view_proj, eye), `settle`'s
         # the guide layer: the guide and the tethers apart
-        # from the hands, made on first use, only while a pipeline puts the
-        # hands through the effects with the guide on
+        # from the hands, made on first use, only while the guide is split
+        # out with the guide on
         self._ro_size = (0, 0)
         self._ro_tex: moderngl.Texture | None = None
         self._ro_fbo: moderngl.Framebuffer | None = None
@@ -1754,7 +1754,8 @@ class Ghost:
         False: the hands are in the scene) is drawn through the scene's eye,
         so a gauge on the hand stays on it.
 
-        `split_guide` (a pipeline will put the hands through the effects): the
+        `split_guide` (a live effect is downstream of the layer, or the hands
+        are also in a scene): the
         guide and the tethers go into a second layer, `guide_tex`, instead —
         the hands drawn there depth-only first, so an ON HAND gauge is
         still hidden behind the palm, then the guide's spheres and tubes,

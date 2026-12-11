@@ -33,6 +33,9 @@ the graph section as landed, the routes, and for every performance param
 its base, norm and readout and the performer row that owns it, if one does
 (`Bindings.owner`, worded by `Router.describe`).
 
+Each record is `hyperspace.surface.schema.param_record`'s, the one source the
+control API's descriptions serve too.
+
 The output is deterministic for a given tree: run it twice, get the same
 bytes.
 """
@@ -40,145 +43,22 @@ bytes.
 from __future__ import annotations
 
 import json
-import math
 import os
-import re
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from hyperspace import fx as fxmod
 from hyperspace import graph as rgraph
-from hyperspace import graphview, headless, params, tapers, view
+from hyperspace import graphview, headless, params, view
 from hyperspace.params import Kind
+from hyperspace.surface.schema import SCHEMA, named_tapers, param_record
+from hyperspace.surface.schema import num as _num
 
-SCHEMA = "hyperspace.param-surface/1"
 USAGE = "usage: param_surface.py [--scope all|patch] OUT.json | --scene PATCH.json OUT.json"
-
-
-def _num(x: Any) -> Any:
-    """A float as JSON can hold it: ±inf and NaN as strings, else rounded to
-    9 significant figures so the dump is stable across platforms."""
-    if isinstance(x, bool) or x is None or isinstance(x, (int, str)):
-        return x
-    try:
-        f = float(x)
-    except (TypeError, ValueError):
-        return str(x)
-    if math.isnan(f):
-        return "nan"
-    if math.isinf(f):
-        return "inf" if f > 0 else "-inf"
-    return float(f"{f:.9g}")
-
-
-def _named_tapers() -> dict[int, str]:
-    """Taper object id → the name it is kept under in `tapers` or `fx`."""
-    out: dict[int, str] = {}
-    for mod, pre in ((tapers, "tapers"), (fxmod, "fx")):
-        for k, v in vars(mod).items():
-            if isinstance(v, tapers.Taper):
-                out.setdefault(id(v), f"{pre}.{k}")
-    for knob in tapers.KNOBS:
-        out.setdefault(id(knob.t), f"tapers.KNOBS[{knob.key}]")
-    return out
-
-
-def _taper(p: params.Param, names: dict[int, str]) -> dict | None:
-    t = p.taper
-    if t is None:
-        return None
-    name = names.get(id(t))
-    if name is None:
-        for hi, cached in _amount_tapers().items():
-            if cached is t:
-                name = f"fx.amount_taper({_num(hi)})"
-    marks = sorted({0, t.steps // 4, t.steps // 2, 3 * t.steps // 4, t.steps,
-                    *([t.unity] if t.unity is not None else [])})
-    return {"name": name, "steps": t.steps, "log": t.log, "unity": t.unity,
-            "at": {str(m): _num(t.map(m)) for m in marks}}
-
-
-def _amount_tapers() -> dict[float, tapers.Taper]:
-    """The `amount` tapers `fx.amount_taper` has made, by their hi."""
-    info = getattr(fxmod.amount_taper, "cache_info", None)
-    out = {}
-    if info is None:
-        return out
-    for spec in fxmod.FxState().files.values():
-        for ps in spec.params:
-            if ps.amount:
-                out[ps.hi] = fxmod.amount_taper(ps.hi)
-    return out
-
-
-_NUMBERED = re.compile(r"(?<=\.)[1-9][0-9]*(?=\.|$)")
-
-
-def _pattern(pid: str, owner: str | None) -> str:
-    """`acid.1.mix` → `acid.<n>.mix`, `channel.a.rate` → `channel.<c>.rate`,
-    `seq.2.7` → `seq.<n>.<n>`: the id with its instance parts as slots."""
-    if owner is not None and owner.startswith("channel."):
-        return "channel.<c>" + pid[len(owner):]
-    return _NUMBERED.sub("<n>", pid)
-
-
-def _owner(pid: str) -> tuple[str | None, str]:
-    """(the node a param is of, its kind) — an id-rule or effect node's by
-    `view.node_owner`; else (None, the id's head)."""
-    node = view.node_owner(pid)
-    if node is None:
-        return None, pid.split(".", 1)[0]
-    head = node.split(".", 1)[0]
-    if view.is_effect_kind(head):
-        return node, f"effect:{head}"
-    return node, head
-
-
-def _readout(p: params.Param, v: Any) -> str | None:
-    try:
-        return p.fmt(v)
-    except Exception:  # noqa: BLE001 — a formatter given a value at its range's end it was not made for
-        return None
-
-
-def param_record(p: params.Param, names: dict[int, str]) -> dict:
-    node, kind = _owner(p.id)
-    rec: dict[str, Any] = {
-        "id": p.id, "pattern": _pattern(p.id, node), "node": node, "node_kind": kind,
-        "kind": p.kind.value, "group": p.group, "part": params.part_of(p),
-        "label": p.label, "tip": p.tip,
-        "persist": p.persist, "modulatable": p.modulatable, "alias": p.alias,
-    }
-    if p.kind is Kind.CONTINUOUS:
-        lo, hi = p._bounds()
-        rec.update({
-            "lo": _num(lo), "hi": _num(hi), "steps": p.steps,
-            "curve": ("taper" if p.taper is not None else "log" if p.log else "linear"),
-            "integer": p.integer, "wrap": p.wrap,
-            "taper": _taper(p, names), "widget": p.widget.value,
-            "readout": {"lo": _readout(p, lo), "hi": _readout(p, hi)},
-        })
-    if p.kind is Kind.ENUM:
-        try:
-            rec["choices"] = list(p.names)
-        except Exception:  # noqa: BLE001 — a live list over a stand-in
-            rec["choices"] = None
-        rec["choices_live"] = callable(p.choices)
-    if p.kind is not Kind.TRIGGER:
-        try:
-            v = p.base
-            rec["default"] = _num(v) if p.kind is not Kind.TEXT else v
-            rec["default_norm"] = _num(p.norm) if p.kind is not Kind.TEXT else None
-            rec["default_text"] = p.text()
-        except Exception as e:  # noqa: BLE001 — a getter over a stand-in the headless build lacks
-            rec["default"] = None
-            rec["default_error"] = type(e).__name__
-    return rec
 
 
 def _meta(reg) -> list[str]:
@@ -286,7 +166,7 @@ def build(scope: str = "all") -> dict:
             reg = app.reg
             missing = _meta(reg)
             nodes = _nodes(reg)
-            names = _named_tapers()
+            names = named_tapers()
             recs = [param_record(p, names) for p in reg]
             meta = None
             if scope == "patch":

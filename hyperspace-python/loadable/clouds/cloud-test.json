@@ -1,12 +1,11 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "cloud-test",
  "graph": {
   "frame": "wired",
   "nodes": [
    {
-    "kind": "hands",
-    "laid": "over"
+    "kind": "hands"
    },
    {
     "kind": "cloud",
@@ -24,7 +23,10 @@
    {
     "kind": "camera"
    },
-   {"kind": "instances", "instance": 2}
+   {
+    "kind": "instances",
+    "instance": 2
+   }
   ],
   "wires": [
    {
@@ -524,7 +526,20 @@
  "note": "Plan 93's test patch: three point-cloud nodes. cloud names the recorded device scan, wired into the scene, four copies orbiting on a grid, turned; cloud.2 names the Kinect role room, wired, moved right, white points; cloud.3 names no device and is unwired — pick it a device and wire it on GRAPH.",
  "state": {
   "shape.1": {
-   "spin": {"ql": [0.0, 0.0, 0.0, 1.0], "qr": [0.0, 0.0, 0.0, 1.0]}
+   "spin": {
+    "ql": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "qr": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   }
   }
  }
 }

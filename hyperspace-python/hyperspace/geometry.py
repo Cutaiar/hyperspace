@@ -564,11 +564,13 @@ def polar_prism(r_fn, n: int = 96, depth: float = 0.3, caps: bool = True) -> dic
     )
 
 
-def tube(curve_fn, n: int = 72, m: int = 8, radius: float = 0.32) -> dict:
-    """Circular tube around a closed 3D curve, with parallel-transport
-    frames; the loop's accumulated holonomy is unwound linearly along t so
-    the seam ring meets itself without shear."""
-    C = [np.asarray(curve_fn(2 * math.pi * i / n), dtype=np.float64) for i in range(n)]
+def _parallel_frames(C) -> tuple[list, list, float]:
+    """Parallel-transport frames along the closed polyline C: the unit
+    tangent T and a normal N carried round the loop, and the holonomy —
+    the angle by which the carried normal misses itself on return. A
+    winding measured against N must take off `holonomy · i / len(C)` to
+    close."""
+    n = len(C)
     T = []
     for i in range(n):
         t = C[(i + 1) % n] - C[i - 1]
@@ -582,6 +584,20 @@ def tube(curve_fn, n: int = 72, m: int = 8, radius: float = 0.32) -> dict:
     v = N[-1] - (N[-1] @ T[0]) * T[0]
     v /= np.linalg.norm(v)
     holonomy = math.atan2(float(v @ np.cross(T[0], N[0])), float(v @ N[0]))
+    return T, N, holonomy
+
+
+def _samples(curve_fn, n: int) -> list:
+    """n points of the closed curve f(t), t ∈ [0, 2π)."""
+    return [np.asarray(curve_fn(2 * math.pi * i / n), dtype=np.float64) for i in range(n)]
+
+
+def tube_points(C, m: int = 8, radius: float = 0.32) -> dict:
+    """Circular tube of m sides round the closed polyline C, on
+    parallel-transport frames; the loop's accumulated holonomy is unwound
+    linearly along it so the seam ring meets itself without shear."""
+    n = len(C)
+    T, N, holonomy = _parallel_frames(C)
     grid = []
     for i in range(n):
         B = np.cross(T[i], N[i])
@@ -593,6 +609,11 @@ def tube(curve_fn, n: int = 72, m: int = 8, radius: float = 0.32) -> dict:
             row.append((float(p[0]), float(p[1]), float(p[2])))
         grid.append(row)
     return _mesh3(grid, wrap_u=True, wrap_v=True)[0]
+
+
+def tube(curve_fn, n: int = 72, m: int = 8, radius: float = 0.32) -> dict:
+    """Circular tube around a closed 3D curve, sampled n times."""
+    return tube_points(_samples(curve_fn, n), m, radius)
 
 
 def _heart_xy(t: float) -> tuple[float, float]:
@@ -1185,6 +1206,199 @@ def _build_loxodrome() -> dict:
     return {"V": _w0(pts), "E": [[i, (i + 1) % m] for i in range(m)], "F": [], "curve": True}
 
 
+# ---------------------------------------------------------- knots and links
+#
+# A knot is a closed curve, drawn as a tube round it; a link is several
+# curves at once. Each tube is as thick as its knot allows (_thickness):
+# the strands of a tight knot come close, and a tube fatter than half
+# that would pass through itself.
+
+def _thickness(parts) -> float:
+    """The least distance between two points of `parts` (lists of samples)
+    that are not neighbours along the same curve — a tenth of a curve's
+    samples either side are skipped, since those are close by following
+    it, not by its strands meeting."""
+    best = math.inf
+    for a, A in enumerate(parts):
+        P = np.asarray(A, dtype=np.float64)
+        n = len(P)
+        gap = max(2, n // 10)
+        D = np.linalg.norm(P[:, None, :] - P[None, :, :], axis=2)
+        k = np.abs(np.arange(n)[:, None] - np.arange(n)[None, :])
+        near = np.minimum(k, n - k) < gap
+        D[near] = math.inf
+        best = min(best, float(D.min()))
+        for B in parts[a + 1:]:
+            Q = np.asarray(B, dtype=np.float64)
+            best = min(best, float(np.linalg.norm(P[:, None, :] - Q[None, :, :], axis=2).min()))
+    return best
+
+
+def knot(parts, m: int = 8, fill: float = 0.62) -> dict:
+    """One tube per curve of `parts`, every tube at the same radius:
+    `fill` of the half-distance the curves leave each other."""
+    r = fill * _thickness(parts) / 2
+    return _merge([tube_points(C, m, r) for C in parts])
+
+
+def _torus_curve(p: int, q: int, phase: float = 0.0, height: float = 1.5):
+    """The (p, q) curve on a torus of radii 2 and 1: p turns round the axis
+    to q round the tube, the tube's circle stretched to `height` along it.
+    Coprime p and q close into the (p, q) torus knot; a common factor g
+    closes into a g-component link of (p/g, q/g) curves, one per `phase`."""
+    def c(t: float):
+        a = q * t + phase
+        r = 2 + math.cos(a)
+        return (r * math.cos(p * t), r * math.sin(p * t), height * math.sin(a))
+
+    return c
+
+
+def _build_cinquefoil() -> dict:
+    # 5₁, the (2,5) torus knot: five lobes, two turns
+    return knot([_samples(_torus_curve(2, 5), 120)])
+
+
+def _build_septafoil() -> dict:
+    # 7₁, the (2,7) torus knot
+    return knot([_samples(_torus_curve(2, 7), 168)])
+
+
+def _build_torus_34() -> dict:
+    # 8₁₉, the (3,4) torus knot — the first knot that is both a torus knot
+    # and a Lorenz knot, and the tightest of these for its crossing number
+    return knot([_samples(_torus_curve(3, 4), 120)])
+
+
+def _build_torus_35() -> dict:
+    # 10₁₂₄, the (3,5) torus knot
+    return knot([_samples(_torus_curve(3, 5), 150)])
+
+
+def _build_figure_eight() -> dict:
+    # 4₁: the simplest knot that is not a torus knot, and the simplest
+    # hyperbolic one — its complement is two ideal tetrahedra
+    def c(t: float):
+        r = 2 + math.cos(2 * t)
+        return (r * math.cos(3 * t), r * math.sin(3 * t), 1.5 * math.sin(4 * t))
+
+    return knot([_samples(c, 120)])
+
+
+def _build_solomon_link() -> dict:
+    # 4₁², the (2,4) torus link: two (1,2) curves half a turn of the tube
+    # apart, each one unknotted, the pair linked twice
+    return knot([_samples(_torus_curve(1, 2, phase=k * math.pi), 64) for k in (0, 1)])
+
+
+def _build_borromean() -> dict:
+    # the Borromean rings: the boundaries of three golden rectangles in
+    # perpendicular planes, here as ellipses. No two of the three are
+    # linked, yet the three do not come apart — a Brunnian link
+    def ring(k: int):
+        def c(t: float):
+            v = [0.0, math.cos(t), PHI * math.sin(t)]
+            return tuple(v[(i - k) % 3] for i in range(3))
+
+        return c
+
+    return knot([_samples(ring(k), 64) for k in range(3)])
+
+
+def _cable_points(curve_fn, n: int, p: int, q: int, offset: float) -> list:
+    """The (p, q) cable of a closed curve: a curve on the surface of the
+    tube round it, p turns along the companion to q turns round it. The
+    winding is measured against the parallel-transport frame with the
+    loop's holonomy unwound, the frame that closes, so the cable closes
+    after p turns."""
+    C = _samples(curve_fn, n)
+    T, N, holonomy = _parallel_frames(C)
+    pts = []
+    for k in range(n * p):
+        i = k % n
+        B = np.cross(T[i], N[i])
+        a = 2 * math.pi * q * k / (n * p) - holonomy * i / n
+        pts.append(C[i] + offset * (math.cos(a) * N[i] + math.sin(a) * B))
+    return pts
+
+
+def _trefoil_curve():
+    return _torus_curve(2, 3)
+
+
+def _build_cable_trefoil() -> dict:
+    # a satellite knot: the (2,7) cable of the trefoil — a curve on the
+    # trefoil's own tube, twice round it to seven turns, which no sequence
+    # of moves straightens into a torus knot
+    return knot([_cable_points(_trefoil_curve(), 96, 2, 7, 0.5)], m=6)
+
+
+# ------------------------------------------------------------ knots in 4D
+#
+# Room enough to untie them. A torus knot lies flat on the 3-sphere, where
+# the two circles it winds round are the same size; and every knotted
+# curve comes undone in 4D — what cannot is a knotted surface, so 4D's own
+# knot is a 2-sphere, Artin's spin of a knotted arc.
+
+def _clifford_curve(p: int, q: int):
+    """The (p, q) curve on the Clifford torus: both circles at radius
+    1/√2, so the curve is on the unit 3-sphere and the torus it winds is
+    flat — no inside, no outside, no stretching."""
+    s = 1 / math.sqrt(2)
+
+    def c(t: float):
+        return (s * math.cos(p * t), s * math.sin(p * t),
+                s * math.cos(q * t), s * math.sin(q * t))
+
+    return c
+
+
+def _build_clifford_trefoil() -> dict:
+    # the trefoil as a (2,3) curve on the Clifford torus: in 3D its shadow
+    # crosses itself, in 4D it is a circle's worth of curve on a flat torus
+    return {**_circle(240, _clifford_curve(2, 3)), "curve": True}
+
+
+def _build_clifford_cinquefoil() -> dict:
+    return {**_circle(240, _clifford_curve(2, 5)), "curve": True}
+
+
+def _knotted_arc(n: int) -> list:
+    """A knotted arc of the half-space h ≥ 0, as (x, z, h) with h last: the
+    trefoil cut open at its lowest point, both cut ends dropped straight
+    to the plane h = 0. Closing the arc under the plane gives the trefoil
+    back, so the arc is knotted — an arc of a half-space is knotted when
+    that closure is."""
+    c = _trefoil_curve()
+    cut = min(range(720), key=lambda k: c(2 * math.pi * k / 720)[1]) * 2 * math.pi / 720
+    d = 2 * math.pi / n
+    ts = [cut + d + d * k * (n - 2) / (n - 1) for k in range(n)]
+    pts = [c(t) for t in ts]
+    floor = min(pts[0][1], pts[-1][1]) - 0.4
+    arc = [(p[0], p[2], p[1] - floor) for p in pts]
+    return [(arc[0][0], arc[0][1], 0.0)] + arc + [(arc[-1][0], arc[-1][1], 0.0)]
+
+
+def _build_spun_trefoil() -> dict:
+    # Artin's spun trefoil: a knotted arc of a half-space, spun round the
+    # plane that bounds it through the fourth dimension — a knotted
+    # 2-sphere in 4D, drawn as eight of its turned copies and the circles
+    # eight of its points sweep. The two ends, on the plane, stand still:
+    # they are the sphere's poles
+    arc = _knotted_arc(72)
+    k = len(arc)
+    parts = []
+    for j in range(8):
+        th = 2 * math.pi * j / 8
+        V = [(x, h * math.cos(th), z, h * math.sin(th)) for x, z, h in arc]
+        parts.append({"V": [list(v) for v in V],
+                      "E": [[i, i + 1] for i in range(k - 1)], "F": []})
+    for i in range(1, k - 1, (k - 2) // 8):
+        x, z, h = arc[i]
+        parts.append(_circle(20, lambda th, x=x, z=z, h=h: (
+            x, h * math.cos(th), z, h * math.sin(th))))
+    return {**_merge(parts), "curve": True}
+
 # ----------------------------------------------------------- compound shapes
 #
 # A compound shape is several shapes in one frame, sharing its centre: a sphere
@@ -1588,6 +1802,30 @@ SHAPES = [
     # -------- a uniform star polyhedron (appended after the fractals: index is identity)
     Form("Snub icosidodecadodecahedron", "uniform star · chiral, from the plastic number", 0,
           "| 5/3 3 5", _build_snub_icosidodecadodeca, dims=3, family="Star polyhedra"),
+    # -------- knots and links (appended after the star: index is identity)
+    Form("Cinquefoil knot", "tube round a (2,5) torus knot · 5₁", 0, "sin 5t · e^2it",
+          _build_cinquefoil, dims=3, family="Knots and links"),
+    Form("Septafoil knot", "tube round a (2,7) torus knot · 7₁", 0, "sin 7t · e^2it",
+          _build_septafoil, dims=3, family="Knots and links"),
+    Form("3,4-torus knot", "three turns to four round the tube · 8₁₉", 0, "sin 4t · e^3it",
+          _build_torus_34, dims=3, family="Knots and links"),
+    Form("3,5-torus knot", "three turns to five round the tube · 10₁₂₄", 0, "sin 5t · e^3it",
+          _build_torus_35, dims=3, family="Knots and links"),
+    Form("Figure-eight knot", "the simplest hyperbolic knot · 4₁", 0, "sin 4t · (2+cos 2t)e^3it",
+          _build_figure_eight, dims=3, family="Knots and links"),
+    Form("Solomon's link", "link · two rings linked twice · 4₁²", 0, "(2,4) torus link",
+          _build_solomon_link, dims=3, family="Knots and links"),
+    Form("Borromean rings", "link · no two of the three linked · 6₂³", 0, "three golden ellipses",
+          _build_borromean, dims=3, family="Knots and links"),
+    Form("Cabled trefoil", "satellite · a cable on the trefoil's own tube", 0, "(2,7) on (2,3)",
+          _build_cable_trefoil, dims=3, family="Knots and links"),
+    # -------- knots in 4D
+    Form("Clifford trefoil", "4D · the trefoil flat on the 3-sphere", 0, "(e^2it, e^3it)/√2",
+          _build_clifford_trefoil, family="Knots in 4D"),
+    Form("Clifford cinquefoil", "4D · the (2,5) knot flat on the 3-sphere", 0,
+          "(e^2it, e^5it)/√2", _build_clifford_cinquefoil, family="Knots in 4D"),
+    Form("Spun trefoil", "4D · a knotted 2-sphere, Artin's spin", 0, "S² ⊂ R⁴",
+          _build_spun_trefoil, family="Knots in 4D"),
 ]
 
 # The Shape menu (ui.Panel._shape_combo): sections, each a run of
@@ -1596,9 +1834,10 @@ SHAPES = [
 MENU = (
     ("4D", ("Regular polytopes", "5-cell family", "Tesseract family", "24-cell family",
             "600-cell family", "Catalan duals", "Star polychora", "Prisms and pyramids",
-            "Surfaces and fibrations", "4D fractals")),
-    ("3D", ("Surfaces", "Platonic solids", "Archimedean solids", "Catalan solids",
-            "Star polyhedra", "Compounds", "Mathematical toys", "Fractals", "Vector marks")),
+            "Surfaces and fibrations", "Knots in 4D", "4D fractals")),
+    ("3D", ("Surfaces", "Knots and links", "Platonic solids", "Archimedean solids",
+            "Catalan solids", "Star polyhedra", "Compounds", "Mathematical toys", "Fractals",
+            "Vector marks")),
     ("Compound shapes", ("Compound shapes",)),
 )
 

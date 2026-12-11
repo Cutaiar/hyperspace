@@ -20,6 +20,27 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### bumble-libusb-pin
+
+- **Where:** `pyproject.toml` `[tool.uv] override-dependencies`
+- **What it does now:** bumble 0.0.236 pins `libusb-package==1.0.26.4` exactly; the override installs the project's `>=1.0.30.0` for it too. bumble calls only `libusb_package.get_library_path` and `libusb_package.find`, which are the same in both, and the dongle opens, loads its firmware and pairs with 1.0.30.
+- **The proper fix:** a bumble release that allows libusb-package 1.0.30 (a request upstream), then drop the override.
+- **Cost while it stays:** a bumble upgrade is not checked against its own libusb pin; after one, open the dongle (`tools/wmr_probe.py --dongle usb:2357:0604 --list`) before trusting it.
+
+### cost-knobs-by-pattern
+
+- **Where:** `hyperspace/surface/clients.py:COST_KNOBS`
+- **What it does now:** the knobs that can cost a frame (taps, iterations, copy counts, frames held in GPU memory, resolution, the dream's layer) are named by an id pattern in the control API, and a performer's command on one is refused.
+- **The proper fix:** a `cost` flag on `Param`, declared beside each such param (`@param … cost` in an effect file, a keyword on the registry's declaration helpers), which the allowlist reads, and which GRAPH's GPU chip can show.
+- **Cost while it stays:** a new frame-cost knob, or a renamed one, is open to a performer until someone adds it to the pattern.
+
+### edit-layer-holds-drawing-aids
+
+- **Where:** `hyperspace/graphview.py`: `cable_near`, `cables_near`, `drop_reach`, `THUMB_H`, `picture_hover`, `auto_layout`, `flow`
+- **What it does now:** the engine's edit layer still holds the GRAPH page's drawing aids: hit tests near a cable, the thumbnail's height, the picture's hover and the canvas's automatic layout. Only the panel calls them (`auto_layout` calls `flow`). `THUMBS` and `thumb_of` are not among them: `graphview.build` sets each node's `thumb` from them, so they are the model's.
+- **The proper fix:** move them beside the page (`ui_graph`, or a panel module of their own) as GRAPH migrates onto the control API and its layout becomes each panel's own.
+- **Cost while it stays:** the edit layer is larger than its verbs, and `tools/panel_reach.py` counts the panel's calls of these aids as reaches into the engine.
+
 ### device-list-edit-lost-without-library
 
 - **Where:** `hyperspace/devicelist.py:DeviceList.update`, `hyperspace/devicelist.py:DeviceList.remove`, `hyperspace/devicelist.py:DeviceList.close`
@@ -55,6 +76,20 @@ fix deletes the entry and its pointers.
 - **The proper fix:** the show keeps each analyzer's band patch by its id (the install's `modules`, keyed `band.<id>`, read back as the landed reference, as a shared meta group's module is).
 - **Cost while it stays:** a reset after a relaunch lands the default strip on a band tuned from a patch; reload asks for the patch to be picked again.
 
+### panel-local-client
+
+- **Where:** `hyperspace/ui_client.py:_local`
+- **What it does now:** a panel no host gave a client (the tools' screenshots, the tests of one page) makes one the first time a page asks, over its own registry alone, with no table, meta controller, clock or loaded patch; what it sends lands at its next frame.
+- **The proper fix:** every host gives the panel the engine's client, as `app.main` and `tests/support/ui_shell.build_rig` do; once the panel runs in its own process (plan 104 Phase 3) it always has one, over the transport.
+- **Cost while it stays:** a reach into the engine is counted in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats and cannot use the graph's verbs.
+
+### panel-reach-ratchet
+
+- **Where:** every `ui*.py` module and `hands/panel.py`, counted in `tools/panel_reach_baseline.json`
+- **What it does now:** the panel reads and writes the engine's objects in place (live `Param` objects in every widget, the table's rows, the library, devices, pictures) and pushes its own undo steps, rather than going through the control API. `tools/panel_reach.py check` holds each module's count where it is. The scan follows engine handles from imports and attribute chains only: an engine object a panel helper returns (`ui_graph.render_edit`, `group_edit` giving a `graphview.Edit`) is counted where it is made, and the calls made on it are not, so a new call on such an editor leaves the count where it was.
+- **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the named pure leaves.
+- **Cost while it stays:** the panel cannot run in another process, a second panel cannot be built on the API, and a write the panel makes is not a command: no compare-and-set, no client label on its undo step.
+
 ### undo-tag-unused
 
 - **Where:** `hyperspace/undo.py:Undo.__init__` (`tag`, `tagged`; `State.tag`, `_differs`, `_restore`)
@@ -80,7 +115,7 @@ fix deletes the entry and its pointers.
 
 - **Where:** `hyperspace/ui_surface.py:_canvas` (the wall and the source), `_warp_canvas`
 - **What it does now:** the editor's canvases draw the window's outline, the slices' quads and the masks over a plain ground, not the picture: the source canvas shows where each slice's `src` sits but not what part of the picture that is. The projector itself shows the picture (or the test card) with the handles on it.
-- **The proper fix:** the stage texture (steps 1–5 of the display's present), or output N's `Preview`, drawn under the source canvas's handles, and the presented picture under the wall's.
+- **The proper fix:** the stage texture (steps 1–4 of the display's present), or output N's `Preview`, drawn under the source canvas's handles, and the presented picture under the wall's.
 - **Cost while it stays:** calibrating needs a view of the projection itself; from the control window alone a mask can't be traced around what the picture shows, and a slice's source is chosen by its coordinates, not by what it frames.
 
 ### surface-warp-marks-cap
@@ -259,12 +294,12 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a shared meta param `tempo.trigger` that only calls `Clock.trigger`, with each LFO dropping its reset offset when it sees `clock.epoch` move and holding a late trigger itself; the bindings file, the APC40's map, ⇧B and any loadable patch route renamed through a mapping that reads an old file as it was, with a backup before the first rewrite and a test that opens an old `bindings.json` end to end.
 - **Cost while it stays:** the trigger's id and group say LFO, so a param list, ROUTING and a Learn message name an LFO control for what is the clock's; a route onto it is a patch's row on each deck rather than one meta row; and a special case in `graphview` moves its port onto the tempo node.
 
-### canvas-shares-hands-mute
+### tidy-guide-cable-crosses
 
-- **Where:** `hyperspace/graph.py:_Build._mute_hands`, `graph.Canvas`
-- **What it does now:** a picture wired into both a window and `canvas.image` is one `Shown` end, painted once. A hands composite heading that picture lays nothing over while the window's hands are muted (`Composite.mute_hands`), so the GRAPH backdrop loses the hands too, although the canvas has no mute of its own. The canvas is deliberately not counted as a reader that keeps the hands: that would switch a window's mute off whenever the page asked for its backdrop.
-- **The proper fix:** paint the chain a second time for the canvas with the mute left out: its own end, and its own key for every picture and pool texture the chain holds for the frame (`picture`, `Frame.data`), with an effect that keeps state between frames (trail, a delay's write) stepped once, not once per variant.
-- **Cost while it stays:** with a hands composite wired to a window and to the canvas, muting that window's hands hides them on the backdrop as well. A canvas wired to its own composite, or to anything the window does not show, is not affected.
+- **Where:** `hyperspace/graphview.py:_ranks`, `flow`; `tests/panel/test_layout_and_keys.py::test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place`
+- **What it does now:** with the hands laid over a picture and the group open, Turbo Tidy puts a hands node's guide in the column after its hands node, four columns left of the composite that lays it on, and its cable is drawn across the composite that lays the layer on. The test that no picture cable is laid over a node leaves that one cable out.
+- **The proper fix:** the flow layout places a node that only adapts a source (a hands layer, a guide) beside its one consumer and gives a cable that skips columns the lane it was ranked into, so the drawn curve follows it. Moving every node with slack right (tried) moves the crossing to the hands node's own cable.
+- **Cost while it stays:** one cable drawn over one node after Tidy on an open hands overlay; folded, as the starter and the migration leave it, the group is one node and nothing crosses.
 
 ### migration-writes-retired-fx-ids
 

@@ -54,15 +54,19 @@ def _sixteen():
 
 def test_a_sixteen_names_every_hands_node_and_its_params_and_a_channels_by_the_rule():
     out = M.forward(_sixteen(), {}).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/26"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
     sec = out["graph"]
     # hands 1 was there with no entry: its entry declares it now, first of the hands
-    # and the scene its camera (`cameraids`)
-    assert sec["nodes"] == [{"kind": "hands"}, *_sixteen()["graph"]["nodes"], {"kind": "camera"}]
+    # and the scene its camera (`cameraids`); the layer on All outputs' hands is a
+    # composite's `over` on the picture (`outputports`)
+    assert sec["nodes"] == [{"kind": "hands"}, *_sixteen()["graph"]["nodes"], {"kind": "camera"},
+                            {"kind": "composite"}]
+    # (hands 2's layer reaches nothing: its hands wire stands)
     assert [(w["from"], w["to"]) for w in sec["wires"]] == [
         ("camera.1", "scene.camera"), ("shape.1", "scene.geometry"), ("hands.1", "scene.geometry"),
-        ("hands.2", "hands.2.layer.hands"), ("hands.1", "hands.1.guide.hands"),
-        ("hands.1.layer", "output.all.hands"), ("channel.a", "output.all.image")]
+        ("hands.2", "hands.2.layer.hands"),
+        ("hands.1", "hands.1.guide.hands"), ("channel.a", "composite.1.under"),
+        ("hands.1.layer", "composite.1.over"), ("composite.1", "output.all.image")]
     assert sec["keys"] == ["channel.a"]
     assert out["values"] == {"hands.1.on": True, "hands.1.alpha": 0.4, "hands.2.style": 3,
                              "channel.a.rate": 0.5, "shape.1.speed": 0.4}
@@ -73,6 +77,8 @@ def test_a_sixteen_names_every_hands_node_and_its_params_and_a_channels_by_the_r
     assert out["layout"] == {"render:hands.1": [1, 2], "render:hands.1.layer": [3, 4],
                              "rin:hands.1.guide/hands": [0, 0], "render:hands.2": [5, 6]}
     assert out["groups"][0]["nodes"] == ["render:hands.1", "render:hands.2.layer"]
+    assert [g["nodes"] for g in out["groups"][1:]] == [
+        ["render:hands.1.layer", "render:composite.1"]]
     spec = G.read_graph(sec)
     assert spec.notes == ()
     assert [h.n for h in spec.hands] == [1, 2]
@@ -102,7 +108,7 @@ def test_the_app_reads_no_sixteen_and_no_old_hands_or_channel_id():
     # no hands node is there that no entry or wire declares, the first neither
     assert G.read_graph({"frame": "wired"}).hands == ()
     spec = G.read_graph({"frame": "wired",
-                         "wires": [{"from": "hands.2.layer", "to": "output.all.hands"}]})
+                         "wires": [{"from": "hands.2.layer", "to": "output.all.image"}]})
     assert [h.n for h in spec.hands] == [2] and spec.notes == ()
     for old in ("ghost.on", "ghost.2.alpha", "ghost.mirror", "media.a.rate", "media.b.gain"):
         assert view.before_id_rule(old), old
@@ -133,7 +139,7 @@ def test_a_patch_seven_lifts_its_hands_and_spawns_beside_a_hosts_hands_1():
                       "was": "output.all.hands"}],
            "layout": {"render:hands.2": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/16"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
     assert out["values"] == {"hands.2.alpha": 0.5, "channel.a.rate": 2.0}
     assert out["routes"][0]["target"] == "hands.2.alpha"
     assert patches.check(out) == []
@@ -154,7 +160,7 @@ def test_a_bindings_six_moves_its_hands_and_channel_ids_and_nothing_else():
                         {"source": "key:F10", "target": "ghost.mirror", "op": "toggle"}]}
     assert "tools/migrate_library.py" in routing.refusal(six)
     out, notes = B.migrate(six)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/15"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/16"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("key:F9", "hands.1.on"), ("param:hands.2.alpha", "bridge:4"),
         ("cc:0:51", "hands.sel.return"), ("cc:0:52", "channel.c.jog"),

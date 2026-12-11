@@ -179,7 +179,12 @@ _OUTPUT = re.compile(r"output\.[1-9][0-9]*")
 _MEDIA = re.compile(rf"media\.[{OLD_CHANNELS}]")
 _NUMBERED = re.compile(r"(composite|switch|delay|resize)\.[1-9][0-9]*")
 WIRED_MAKES = {**G.WIRED_MAKES, LOOKBACK: IMAGE, "echo": IMAGE}
-WIRED_TAKES = {**G.WIRED_TAKES, LOOKBACK: {"image": IMAGE, "occluder": IMAGE, "cover": MASK},
+WIRED_TAKES = {**G.WIRED_TAKES,
+               # an old output's four ports: its picture, the hands laid
+               # over it, their guide, and the scene's depth for a layer
+               # laid depth-aware (`outputports` makes them composites)
+               "output": {"image": IMAGE, "hands": IMAGE, "guide": IMAGE, "depth": IMAGE},
+               LOOKBACK: {"image": IMAGE, "occluder": IMAGE, "cover": MASK},
                "echo": {}}
 
 
@@ -340,9 +345,8 @@ class OldWiring:
             raise ValueError("an unwired or placed wiring is the words before the wired "
                              "frame: wire it by the migration (graphmigrate.wired_wiring)")
         return G.Wiring(hands=tuple(HandsAt(h.n, draw=h.draw) for h in self.hands),
-                        blend=self.blend, wires=self.wires, composites=self.composites,
-                        slots=self.slots, laid_on=self.laid_on, keys=self.keys,
-                        clouds=self.clouds)
+                        wires=self.wires, composites=self.composites,
+                        slots=self.slots, keys=self.keys, clouds=self.clouds)
 
 
 def _into(h: HandsAt) -> str:
@@ -453,7 +457,7 @@ def takes_of(node: str, kind: str | None) -> dict[str, str]:
         base = {"image": IMAGE, "aux": IMAGE}
         made, takes = G.effect_ports(effect_of(node))
         return {**base, **takes} if made == IMAGE else base
-    if kind in (LOOKBACK, "echo"):
+    if kind in (LOOKBACK, "echo", "output"):
         return WIRED_TAKES[kind]
     return G.takes_of(node, kind)
 
@@ -1349,6 +1353,10 @@ class OldSpec(GraphSpec):
 
     wired: bool = False
     history: HistoryAt = HistoryAt()
+    # how the layer of hands node `laid_on` was laid on at an output (an old
+    # hands entry's `laid`): over, add, depth, screen
+    laid: str = "over"
+    laid_on: int = 1
 
     def wiring(self) -> OldWiring:
         """The wiring this section says. The wires a

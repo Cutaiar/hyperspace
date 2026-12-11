@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "DANCE SOURCES",
  "note": "Test fixture (plan 24 C4), not a show: each dance source positions one param over its whole throw, so the param reads the source.",
  "values": {},
@@ -27,14 +27,25 @@
   "fx.depth": "taper"
  },
  "graph": {"frame": "wired",
- "nodes": [{"kind": "hands"}, {"kind": "camera"}],
+ "nodes": [
+  {"kind": "hands"},
+  {"kind": "camera"},
+  {"kind": "composite"},
+  {"kind": "composite", "instance": 2}
+ ],
  "wires": [
   {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
-  {"from": "scene", "to": "output.all.image"},
-  {"from": "hands.1.layer", "to": "output.all.hands"},
-  {"from": "hands.1.layer", "to": "output.all.guide"},
   {"from": "pattern.1", "to": "shape.1.faces"},
-  {"from": "hands.1", "to": "hands.1.layer.hands"}
- ]}
+  {"from": "hands.1", "to": "hands.1.layer.hands"},
+  {"from": "scene", "to": "composite.1.under"},
+  {"from": "hands.1.layer", "to": "composite.1.over"},
+  {"from": "hands.1", "to": "hands.1.guide.hands"},
+  {"from": "composite.1", "to": "composite.2.under"},
+  {"from": "hands.1.guide", "to": "composite.2.over"},
+  {"from": "composite.2", "to": "output.all.image"}
+ ]},
+ "groups": [
+  {"id": "group.1", "name": "hands overlay", "nodes": ["render:hands.1", "render:hands.1.layer", "render:composite.1", "render:hands.1.guide", "render:composite.2"], "open": false}
+ ]
 }

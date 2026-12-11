@@ -73,7 +73,7 @@ def test_deleting_an_effect_takes_its_slots_and_closes_the_chain(tmp_path):
     assert n is not None and n.faint and not n.idle
     assert graphview.summary(n)[0] == graphview.REACHES_NOTHING
     doc = json.loads(rig.loaded_patch.save_as("Out").read_text())
-    assert doc["schema"] == "hyperspace.loadable/26"
+    assert doc["schema"] == "hyperspace.loadable/27"
     assert {"kind": "effect", "file": "acid"} in doc["graph"]["nodes"]
     settle(rig)
     assert rig.undo.undo()           # (both unwires inside one settle: one step)
@@ -85,7 +85,7 @@ def test_deleting_an_effect_takes_its_slots_and_closes_the_chain(tmp_path):
     assert e2.unwire("acid.1.slot.1", "output.all.image") is None
     assert e2.wire("rout:scene", "rin:output.all/image") is None
     assert e2.place_effect(("scene", "output.all.image"), "acid.1") is None
-    assert rig2.loaded_patch.graph.spec.to_json()["nodes"] == [{"kind": "hands", "laid": "over"},
+    assert rig2.loaded_patch.graph.spec.to_json()["nodes"] == [{"kind": "hands"},
                                                                   {"kind": "camera"}]
 
 

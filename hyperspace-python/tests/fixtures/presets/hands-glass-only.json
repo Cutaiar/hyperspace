@@ -1,7 +1,7 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/27",
  "name": "hands-glass-only",
- "note": "plan 28 N4's proof preset (a test fixture, never a factory preset): two hands nodes — ghost drawn in the scene as lines, ghost.2 the layer — and one wire, hands.2 into output 2's hands port, so output 2 (the glass) lays hands 2 over whatever its switches show; every other output keeps its switches",
+ "note": "A test fixture, never a factory patch: two hands nodes — hands 1 drawn in the scene as lines, hands 2 as its layer — the guide of hands 1 laid over All outputs' picture, and on output 2 (the glass) alone hands 2's layer laid over that picture by a composite, then the guide.",
  "values": {
   "hands.2.alpha": 0.6,
   "hands.2.style": 0,
@@ -86,7 +86,9 @@
   "fx.depth": "taper"
  },
  "groups": [
-  {"id": "group.1", "name": "trail", "nodes": ["render:fade.1", "render:resize.1", "render:delay.1", "render:trail.1", "render:matte.1", "render:cut.1", "render:cut.2"], "open": false}
+  {"id": "group.1", "name": "trail", "nodes": ["render:fade.1", "render:resize.1", "render:delay.1", "render:trail.1", "render:matte.1", "render:cut.1", "render:cut.2"], "open": false},
+  {"id": "group.2", "name": "hands overlay", "nodes": ["render:composite.2"], "open": false},
+  {"id": "group.3", "name": "hands overlay", "nodes": ["render:hands.2", "render:hands.2.layer", "render:composite.3", "render:composite.4"], "open": false}
  ],
  "graph": {"frame": "wired",
  "nodes": [
@@ -100,7 +102,10 @@
   {"kind": "matte"},
   {"kind": "cut"},
   {"kind": "cut", "instance": 2},
-  {"kind": "camera"}
+  {"kind": "camera"},
+  {"kind": "composite", "instance": 2},
+  {"kind": "composite", "instance": 3},
+  {"kind": "composite", "instance": 4}
  ],
  "wires": [
   {"from": "scene", "to": "fade.1.slot.1.image"},
@@ -112,18 +117,23 @@
   {"from": "matte.1", "to": "cut.1.mask"},
   {"from": "cut.1", "to": "cut.2.image"},
   {"from": "scene.cover", "to": "cut.2.mask"},
-  {"from": "hands.2.layer", "to": "output.2.hands"},
   {"from": "camera.1", "to": "scene.camera"},
   {"from": "hands.1", "to": "scene.geometry"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "scene", "to": "composite.1.under"},
   {"from": "cut.2", "to": "composite.1.over"},
   {"from": "composite.1", "to": "acid.1.slot.1.image"},
-  {"from": "acid.1.slot.1", "to": "output.all.image"},
-  {"from": "hands.1.guide", "to": "output.all.guide"},
   {"from": "pattern.1", "to": "shape.1.faces"},
   {"from": "hands.2", "to": "hands.2.layer.hands"},
-  {"from": "hands.1", "to": "hands.1.guide.hands"}
+  {"from": "hands.1", "to": "hands.1.guide.hands"},
+  {"from": "acid.1.slot.1", "to": "composite.2.under"},
+  {"from": "hands.1.guide", "to": "composite.2.over"},
+  {"from": "acid.1.slot.1", "to": "composite.3.under"},
+  {"from": "hands.2.layer", "to": "composite.3.over"},
+  {"from": "composite.3", "to": "composite.4.under"},
+  {"from": "hands.1.guide", "to": "composite.4.over"},
+  {"from": "composite.2", "to": "output.all.image"},
+  {"from": "composite.4", "to": "output.2.image"}
  ],
  "keys": ["fade.1.slot.1"]}
 }

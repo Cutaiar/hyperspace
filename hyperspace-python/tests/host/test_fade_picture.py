@@ -146,7 +146,7 @@ def test_the_mix_is_linear_ends_on_the_other_decks_bytes_and_comes_before_the_di
     pic = _solid(ctx, size, (0, 0, 0, 255))
     _, fbo = _target(ctx, size, (0, 0, 0, 255))
     v = OutputDraw(Switches(dim=0.5), size, target=fbo, viewport=(0, 0, *size), mix=white, mix_k=1.0)
-    r._compose(v, "k", False, {"k": pic}, set(), size)
+    r._compose(v, "k", {"k": pic}, set(), size)
     assert abs(int(_read(fbo, size)[0, 0, 0]) - 128) <= 1
 
     # a presenter mixes as the pass does: the same bytes at 1, half at 0.5, and before the dim
