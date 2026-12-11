@@ -12,8 +12,10 @@ The drain is capped per frame (`MAX_BATCHES`, all clients together), as the
 OSC device caps its datagrams, and each client may have at most `QUEUE`
 batches waiting: a client that sends faster than the frame lands them is
 refused (`busy`) at once rather than let its queue grow. A gesture's
-``perform`` takes the place of the same gesture's perform still waiting, whose
-answer is told it was superseded: a drag at any rate lands once a frame. A batch's reply goes
+``perform`` takes the place of the same gesture's perform when that is the
+last batch the client has waiting (and both are dry or neither is); the
+answer of the one replaced is told, in the next slot, that it was
+superseded. A drag at any rate lands once a frame. A batch's reply goes
 to the `answer` it was sent with, in the frame it lands. A landing, an answer,
 a ramp or the events' reading that raises is this device's error line, never the frame's end:
 the batch is answered `failed`, and the rest of the queue and the ramps go on.
@@ -53,11 +55,15 @@ class ClientsDevice:
         """Queue `batch` from session `by` for the next scene-setter slot;
         `answer` is handed its reply there. A refusal now: the queue is full."""
         if batch.phase == "perform":
-            for i, (who, was, told) in enumerate(self.waiting):
-                if who is by and was.gesture == batch.gesture and was.phase == "perform":
-                    self.waiting[i] = (by, batch, answer)        # latest-wins
+            # latest-wins: the same gesture's perform, the last this client has waiting
+            last = next((i for i in range(len(self.waiting) - 1, -1, -1)
+                         if self.waiting[i][0] is by), None)
+            if last is not None:
+                _, was, told = self.waiting[last]
+                if (was.gesture, was.phase, was.dry) == (batch.gesture, "perform", batch.dry):
+                    self.waiting[last] = (by, batch, answer)
                     if told is not None:
-                        told(Reply(True, results=[{"superseded": True}]))
+                        self.__dict__.setdefault("superseded", []).append((by, told))
                     return None
         if sum(1 for w in self.waiting if w[0] is by) >= QUEUE:
             return Refusal(BUSY, f"{by.id} has {QUEUE} batches waiting; wait for their replies")
@@ -69,6 +75,12 @@ class ClientsDevice:
         `MAX_BATCHES` batches landed in the order they arrived, then the ramps."""
         self.surface.now = now
         said = ""
+        superseded, self.__dict__["superseded"] = self.__dict__.get("superseded", []), []
+        for by, told in superseded:
+            try:
+                told(self.surface.superseded(by))
+            except Exception as e:  # noqa: BLE001 — one client's answer never stops the frame
+                said = said or f"{by.id}'s answer raised {type(e).__name__}: {e}"[:120]
         for _ in range(min(MAX_BATCHES, len(self.waiting))):
             by, batch, answer = self.waiting.popleft()
             try:

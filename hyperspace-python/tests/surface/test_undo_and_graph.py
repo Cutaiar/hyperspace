@@ -153,7 +153,7 @@ def _doc(r):
 
 
 def test_a_wire_lands_the_section_as_one_step_that_undoes_whole(rig):
-    t = rig.api.hello("telephone")
+    t = rig.api.hello("panel", role=surface.PANEL)
     before = _doc(rig)
     epoch = rig.api.epoch_of(rig.deck)
     got = _send(rig, t, Command("wire", "output.1.image", {"from": "scene"}), label="show it")
@@ -161,7 +161,7 @@ def test_a_wire_lands_the_section_as_one_step_that_undoes_whole(rig):
     assert {"from": "scene", "to": "output.1.image"} in _doc(rig)["wires"]
     assert got.results[0]["epoch"] == rig.api.epoch_of(rig.deck) > epoch
     _frame(rig, SETTLE)
-    assert labels(rig)[-1] == "telephone: show it"
+    assert labels(rig)[-1] == "panel: show it"
     rig.undo.undo()
     assert _doc(rig) == before
 
@@ -169,9 +169,8 @@ def test_a_wire_lands_the_section_as_one_step_that_undoes_whole(rig):
 def test_a_wire_the_graph_refuses_is_said_in_the_edit_layers_words_and_lands_nothing(rig):
     t = rig.api.hello("telephone")
     before = _doc(rig)
-    got = _send(rig, t, _set("shape.1.bright", norm=0.2),
-                Command("wire", "acid.1.image", {"from": "scene"}))
-    assert not got.ok and got.refusal.at == 1 and got.refusal.code == "refused"
+    got = _send(rig, t, Command("wire", "acid.1.image", {"from": "scene"}))
+    assert not got.ok and got.refusal.at == 0 and got.refusal.code == "refused"
     assert got.refusal.words.startswith("wire scene → acid.1.image — acid.1 has no port 'image'")
     assert _doc(rig) == before
 
@@ -181,7 +180,8 @@ def test_unwire_and_drop_land_and_a_missing_node_is_refused(rig):
     assert _send(rig, t, Command("unwire", "scene.camera")).ok
     assert all(w["to"] != "scene.camera" for w in _doc(rig)["wires"])
     gone = _send(rig, t, Command("drop", "nope.3"))
-    assert not gone.ok and gone.refusal.words == "nope 3 is not in the patch's graph"
+    assert not gone.ok and gone.refusal.code == "no-node"
+    assert gone.refusal.words == "nope 3 is not in the patch's graph"
     assert _send(rig, t, Command("drop", "camera.1")).ok
     assert all(w["from"] != "camera.1" for w in _doc(rig)["wires"])
 
@@ -190,3 +190,74 @@ def test_the_plugin_has_no_graph_verbs(rig):
     plug = rig.api.hello("plugin", role=surface.PLUGIN)
     got = _send(rig, plug, Command("drop", "camera.1"))
     assert not got.ok and got.refusal.code == "role"
+
+
+def test_a_performer_never_wires_unwires_or_deletes_an_output(rig):
+    t = rig.api.hello("telephone")
+    before = _doc(rig)
+    for cmd in (Command("wire", "output.1.image", {"from": "scene"}), Command("drop", "output.all"),
+                Command("unwire", "output.all.image")):
+        got = _send(rig, t, cmd)
+        assert not got.ok and got.refusal.code == "meta", cmd
+    assert _doc(rig) == before
+
+
+def test_a_graph_verb_is_a_batch_of_its_own_and_waits_while_a_step_is_held(rig):
+    panel = rig.api.hello("panel", role=surface.PANEL)
+    mixed = _send(rig, panel, _set("shape.1.bright", norm=0.2), Command("unwire", "scene.camera"))
+    assert not mixed.ok and mixed.refusal.code == "bad-command"
+    undo.keep_open("a dial held", rig.undo)
+    held = _send(rig, panel, Command("unwire", "scene.camera"))
+    assert not held.ok and held.refusal.code == "busy"
+
+
+def test_a_refused_end_still_ends_the_gesture_and_an_end_may_hold_nothing(rig):
+    t = rig.api.hello("telephone")
+    _send(rig, t, _set("shape.1.bright", norm=0.2), gesture="g", phase="begin")
+    refused = _send(rig, t, _set("nope.1.x", norm=0.3), gesture="g", phase="end")
+    assert not refused.ok and not rig.undo.keeping
+    _send(rig, t, _set("shape.1.bright", norm=0.2), gesture="h", phase="begin")
+    empty = Batch.from_json({"client": t.id, "gesture": "h", "phase": "end", "commands": []})
+    got = []
+    rig.cd.send(t, empty, got.append)
+    _frame(rig)
+    assert got[0].ok and not rig.undo.keeping
+
+
+def test_a_perform_replaces_only_the_last_batch_waiting_and_only_its_like(rig):
+    t = rig.api.hello("telephone")
+    _send(rig, t, _set("shape.1.bright", norm=0.1), gesture="g", phase="begin")
+    perform = Batch(t.id, (_set("shape.1.bright", norm=0.3),), gesture="g", phase="perform")
+    end = Batch(t.id, (_set("shape.1.bright", norm=0.5),), gesture="g", phase="end")
+    rig.cd.send(t, perform)
+    rig.cd.send(t, end)
+    rig.cd.send(t, Batch(t.id, (_set("shape.1.bright", norm=0.9),), gesture="g", phase="perform"))
+    assert len(rig.cd.waiting) == 3
+    dry = Batch(t.id, (_set("shape.1.bright", norm=0.7),), gesture="g", phase="perform", dry=True)
+    rig.cd.send(t, dry)
+    assert len(rig.cd.waiting) == 4
+
+
+def test_a_superseded_perform_is_told_in_the_next_slot_stamped(rig):
+    t = rig.api.hello("telephone")
+    _send(rig, t, _set("shape.1.bright", norm=0.1), gesture="g", phase="begin")
+    got = []
+    for n in (0.2, 0.3):
+        rig.cd.send(t, Batch(t.id, (_set("shape.1.bright", norm=n),), gesture="g", phase="perform"),
+                    got.append)
+    assert got == []
+    _frame(rig)
+    assert got[0].results == [{"superseded": True}] and got[0].deck == "the deck" and got[0].serial
+
+
+def test_a_from_that_is_not_words_is_refused(rig):
+    got = Batch.from_json({"client": "t", "commands": [{"verb": "unwire", "id": "a.b", "from": 3}]})
+    assert isinstance(got, surface.Refusal) and got.words == "unwire a.b takes from as words, not 3"
+
+
+def test_a_performer_waits_to_undo_while_a_step_is_open(rig):
+    t = rig.api.hello("telephone")
+    rig.reg["shape.1.bright"].set_norm(0.1)
+    rig.undo.tick(rig.t)                            # a change seen: a step open, not settled
+    got = _send(rig, t, Command("undo"))
+    assert not got.ok and got.refusal.code == "busy"

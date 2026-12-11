@@ -38,8 +38,9 @@ The verbs and their arguments (`VERBS`):
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
 perform of the same gesture takes the place of one still waiting:
-latest-wins), ``end`` lands and closes it. So a drag at any rate is one
-step and one write a frame.
+latest-wins), ``end`` lands and closes it: an end may hold no command, and
+an end refused still closes it. So a drag at any rate is one step and one
+write a frame. A graph verb is a batch of its own, in no gesture.
 
 A leaf but for `refusal`."""
 
@@ -112,6 +113,9 @@ class Command:
         missing = [k for k in NEEDS.get(verb, ()) if k not in args]
         if missing:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
+        for k in ("from", "stack", "unit"):
+            if k in args and (not isinstance(args[k], str) or not args[k]):
+                return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         return cls(verb, pid, args)
 
 
@@ -151,8 +155,9 @@ class Batch:
         if epoch is not None and (isinstance(epoch, bool) or not isinstance(epoch, int)):
             return _bad(f"an epoch is a whole number, not {epoch!r}")
         raw = doc.get("commands")
-        if not isinstance(raw, list) or not raw:
-            return _bad("a batch holds a list of one command or more")
+        ends = doc.get("phase") == "end"
+        if not isinstance(raw, list) or (not raw and not ends):
+            return _bad("a batch holds a list of one command or more (a gesture's end may hold none)")
         dry = doc.get("dry", False)
         if not isinstance(dry, bool):
             return _bad(f"dry is true or false, not {dry!r}")

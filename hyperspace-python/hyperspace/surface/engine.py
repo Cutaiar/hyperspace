@@ -34,6 +34,7 @@ import math
 from collections.abc import Callable
 from typing import Any
 
+from .. import graph as rgraph
 from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
@@ -47,6 +48,7 @@ from .refusal import (
     BUSY,
     FAILED,
     KIND,
+    META,
     MOVED,
     NO_CHOICE,
     NO_CLIENT,
@@ -68,6 +70,11 @@ MAX_OVER = 3600       # the longest ramp, in its unit: an hour, or that many bea
 SNAPSHOT_S = 0.25     # a client's snapshots are at least this far apart, in frame time
 DESCRIBE_S = 2.0      # …and its descriptions, which are larger and change with the graph
 STACKS = ("deck", "meta")
+# the graph's nodes the meta controller owns: only the panel's role wires them
+META_KINDS = ("output", rgraph.ALL_OUTPUTS, rgraph.CANVAS)
+# the edit layer's words for a node or a wire the graph lacks (`graphview`)
+NOT_IN_GRAPH = "is not in the patch's graph"
+NO_WIRE = ": no such wire"
 
 NOT_KIND = {
     Kind.CONTINUOUS: "a norm or a value",
@@ -210,17 +217,25 @@ class Surface:
         deck = self.deck_of(c)
         if batch.epoch is not None and batch.epoch != self.epoch_of(deck):
             return self._refused(Refusal(STALE_EPOCH, STALE_WORDS), deck)
-        if any(x.verb in NO_ID for x in batch.commands) and len(batch.commands) > 1:
-            return self._refused(Refusal(BAD_COMMAND, "an undo or a redo is a batch of its own"), deck)
         gesture = self._gesture_of(c, batch)
         if isinstance(gesture, Refusal):
             return self._refused(gesture, deck)
+
+        def refused(r: Refusal) -> Reply:
+            if batch.phase == "end" and isinstance(gesture, Hold):   # an end refused still ends it
+                self.__dict__.get("gestures", {}).pop((c.id, batch.gesture), None)
+                gesture.done()
+            return self._refused(r, deck)
+
+        alone = [x.verb for x in batch.commands if x.verb in NO_ID or x.verb in GRAPH_VERBS]
+        if alone and (len(batch.commands) > 1 or batch.gesture is not None):
+            return refused(Refusal(BAD_COMMAND, f"{alone[0]} is a batch of its own, in no gesture"))
         landings: list[Landing] = []
         stacks: set[str] = set()
         for i, cmd in enumerate(batch.commands):
             got = self._check(c, deck, cmd)
             if isinstance(got, Refusal):
-                return self._refused(got.placed(i), deck)
+                return refused(got.placed(i))
             landings.append(got)
             if cmd.verb not in NO_ID:
                 stacks.add("graph" if cmd.verb in GRAPH_VERBS else
@@ -228,7 +243,8 @@ class Surface:
         if batch.dry:
             return self._reply(deck, dry=True,
                                results=[{"id": cmd.id, "verb": cmd.verb} for cmd in batch.commands])
-        label = f"{c.id}: {batch.label}" if batch.label else f"{c.id}: {_summary(batch)}"
+        label = (f"{c.id}: {batch.label}" if batch.label
+                 else f"{c.id}: {_summary(batch)}" if batch.commands else f"{c.id}: {batch.gesture}")
         hold = gesture if gesture is not None else Hold()
         hold.landing = True
         if batch.phase in ("", "begin"):
@@ -376,6 +392,10 @@ class Surface:
                 n += 1
         return n
 
+    def superseded(self, by: Client) -> Reply:
+        """The reply to a gesture's perform that a newer one took the place of."""
+        return self._reply(self.deck_of(by), results=[{"superseded": True}])
+
     def _reply(self, deck: Any, *, ok: bool = True, refusal: Refusal | None = None,
                results: list[dict[str, Any]] | None = None, dry: bool = False) -> Reply:
         return Reply(ok, refusal, list(results or []), self.words(deck) if deck is not None else "",
@@ -392,7 +412,7 @@ class Surface:
         if cmd.verb in NO_ID:
             return self._undo(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
-            return self._graph(deck, cmd)
+            return self._graph(c, deck, cmd)
         p = deck.reg.get(cmd.id)
         if p is None:
             return Refusal(NO_PARAM, f"there is no param {cmd.id} on {self.words(deck)}")
@@ -429,29 +449,51 @@ class Surface:
         if stack is None:
             return Refusal(NOTHING, f"{where} keeps no undo stack")
         back = cmd.verb == "undo"
-        open_step = getattr(stack, "_open", None)
-        top = (open_step if back and open_step is not None
-               else (stack.stack[-1] if stack.stack else None) if back
-               else (stack.redos[-1] if stack.redos else None))
-        if top is None:
+        mine = c.role == PANEL
+        if not mine and (getattr(stack, "_open", None) is not None or stack.keeping):
+            return Refusal(BUSY, f"a change on {where} is still being made; {cmd.verb} once it settles")
+        steps, other = (stack.stack, stack.redos) if back else (stack.redos, stack.stack)
+        top = steps[-1] if steps else None
+        if top is None and not mine:
             return Refusal(NOTHING, f"nothing to {cmd.verb} on {where}")
-        if c.role != PANEL and not str(top.label).startswith(f"{c.id}: "):
+        if top is not None and not mine and not str(top.label).startswith(f"{c.id}: "):
             return Refusal(NOT_YOURS, f"the last step on {where} is {top.label or 'a change'!r}, "
                                       f"not one of {c.id}'s; a {c.role} {cmd.verb}s only its own")
 
         def land() -> dict[str, Any]:
+            had = len(steps)
             ok = stack.undo() if back else stack.redo()
-            return {"verb": cmd.verb, "stack": which, "step": top.label, "done": bool(ok),
-                    "said": getattr(stack, "status", "")}
+            # a stack takes the newest step with something to put back: one passed over
+            # was not this client's to take, so what it took is put back
+            if not mine and ok and len(steps) != had - 1:
+                stack.redo() if back else stack.undo()
+                raise RuntimeError(f"{getattr(top, 'label', '')!r} has nothing left to {cmd.verb}")
+            took = other[-1] if ok and other else None
+            return {"verb": cmd.verb, "stack": which, "step": took.label if took else None,
+                    "done": bool(ok), "said": getattr(stack, "status", "")}
         return land
 
-    def _graph(self, deck: Any, cmd: Command) -> Landing | Refusal:
+    def _graph(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
         """A graph verb through the edit layer, asked dry first (`Edit.dry`):
-        its refusal in the edit layer's words, nothing changed."""
+        its refusal in the edit layer's words, nothing changed. A role other
+        than the panel's never reaches an output, All outputs or the canvas
+        (the meta controller's), and a graph verb waits while a step is held
+        on the deck: its own step must carry the section."""
         lp = getattr(deck, "loaded_patch", None)
         gs = getattr(lp, "graph", None)
         if gs is None:
             return Refusal(REFUSED, "no patch is loaded")
+        if c.role != PANEL:
+            ends = [cmd.id, str(cmd.args.get("from", ""))]
+            for name in ends:
+                node = name if graphview.kind_of(name) is not None else name.rpartition(".")[0]
+                if graphview.kind_of(node) in META_KINDS:
+                    return Refusal(META, f"{node} is the meta controller's; a {c.role}'s command "
+                                         "may not wire, unwire or delete it")
+        stack = getattr(deck, "undo", None) or undo.watching(deck.reg)
+        if stack is not None and stack.keeping:
+            return Refusal(BUSY, f"a change is held on {self.words(deck)} (a drag, a ramp, a "
+                                 "chase); the graph's verbs wait until it is let go")
 
         def edit(dry: bool) -> Any:
             e = graphview.Edit(graph=gs)
@@ -467,7 +509,8 @@ class Surface:
 
         why = run(edit(True))
         if why:
-            return Refusal(NO_NODE if why.startswith("no node") else REFUSED, why)
+            missing = why.startswith("no node") or why.endswith((NOT_IN_GRAPH, NO_WIRE))
+            return Refusal(NO_NODE if missing else REFUSED, why)
 
         def land() -> dict[str, Any]:
             e = edit(False)

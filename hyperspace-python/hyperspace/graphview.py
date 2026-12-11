@@ -7179,10 +7179,10 @@ def drop_slot(edit: Edit, slot: str) -> str | None:
         said += f"; {', '.join(lost)} fed by nothing now"
     # (the registry the section declares its knobs in: the landed graph's)
     reg = getattr(edit, "reg", None) or getattr(getattr(edit, "graph", None), "reg", None)
-    if keyed and reg is not None:
+    if keyed and reg is not None and not getattr(edit, "dry", False):
         # (a keyed later slot keeps its black-is-clear values under its new
         # name — moved only once the section is known to land: a refused
-        # removal leaves every key as it was)
+        # removal, or one only asked, leaves every key as it was)
         why = _land(edit, doc, f"remove {slot}", said, dry=True)
         if why is not None:
             return why
