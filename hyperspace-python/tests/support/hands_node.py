@@ -8,7 +8,7 @@ import frame_runs
 from hyperspace import graph as G
 from hyperspace.hands import core as hc
 from hyperspace.view import shape_of
-from support.outputs import H, W, frame_of, px, rig, scene_view, with_echoes
+from support.outputs import GUIDES, H, W, frame_of, px, rig, scene_view, with_echoes
 
 # the hands placed in the world by hand: 200 mm a shape unit, no tilt, the
 # palms ~2 units toward the eye from the shape's centre (FRONT) or ~2 away
@@ -46,6 +46,8 @@ def _rig(ctx, frame=None, z0=None, *, effects=(), shape=True, **kw):
 def _draw(ctx, r, vs, frames=4, t0=2.0):
     """`frames` frames of `draw_outputs`; each target view's picture."""
     s = scene_view()
+    if r in GUIDES:
+        s.nodes["hands.1.guide"] = GUIDES[r]
     shape_of(s).lines, shape_of(s).bright = True, 1.6
     if getattr(r, "_no_shape", False):              # (no stroke and no face: nothing drawn)
         sh = shape_of(s)

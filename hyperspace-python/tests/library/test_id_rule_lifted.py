@@ -49,7 +49,7 @@ def _fourteen():
 def test_a_fourteen_names_every_id_rule_node_and_its_params_by_the_rule():
     fwd = M.forward(_fourteen(), {})
     out = fwd.doc
-    assert out["schema"] == M.SAVE_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
+    assert out["schema"] == M.SAVE_SCHEMA == schema.SAVE_SCHEMA == "hyperspace.loadable/28"
     sec = out["graph"]
     # an entry names no node; hands 1, every old frame's, is given its own
     # and the scene its camera (`cameraids`)
@@ -115,7 +115,7 @@ def test_a_patch_five_lifts_its_nodes_ports_and_rows_and_spawns_by_the_rule():
                       "was": "composite.under"}],
            "layout": {"render:delay": [0, 0]}}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/18"
     assert out["wires"] == [{"from": "delay.1", "to": "acid.1.slot.1.image"}]
     assert out["keys"] == ["delay.1"]
     assert out["values"] == {"delay.1.depth": 4, "delay.1.key.level": 0.2, "acid.1.mix": 0.5}

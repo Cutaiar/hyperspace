@@ -190,7 +190,7 @@ F_KEYS = 8
 # is about the hardware, and stays the meta controller's
 PATCH_GROUPS = ("view", "rot", "transform", "camera", "instances", "pattern", "fx", "channel",
                       "composite", "switch", "resize", "matte", "cut", "segment", "key", "delay",
-                      "ghost",
+                      "ghost", "guide",
                       "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod")
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
@@ -1508,6 +1508,8 @@ def _item(get_list, i):
 # its knobs `<node id>.key.<knob>` (`declare_keys`). Whose a param is, is read
 # off its id (`node_of_param`).
 _NUMBERED_SID = re.compile(r"([a-z]+)\.([1-9][0-9]*)")
+# a hands guide node's store id (`hands.1.guide`)
+_GUIDE_SID = re.compile(r"hands\.[1-9][0-9]*\.guide")
 _KEY_SID = ".key"
 
 
@@ -1524,9 +1526,12 @@ def node_store(r: Registry) -> dict[str, Any]:
 
 def store_kind(sid: str) -> str | None:
     """The kind of the state stored under `sid`: `delay` for `delay.1`,
-    `key` for a keyed node's `<node>.key`; None for any other id."""
+    `key` for a keyed node's `<node>.key`, `guide` for a hands guide's
+    `hands.1.guide`; None for any other id."""
     if sid.endswith(_KEY_SID):
         return KEY_GROUP
+    if _GUIDE_SID.fullmatch(sid):
+        return GUIDE_KIND
     m = _NUMBERED_SID.fullmatch(sid)
     return m.group(1) if m is not None and m.group(1) in NODE_PARAMS else None
 
@@ -2371,6 +2376,8 @@ def _bodymask_param(r: Registry, name: str, st: BodyMaskState, pid: str,
 
 # ---- black is clear, on any picture node ----
 KEY_GROUP = "key"
+# a hands guide node's kind (`hands.<n>.guide`, its params `hands.<n>.guide.*`)
+GUIDE_KIND = "guide"
 KEY_FEATHER = MATTE_FEATHER         # the most px a key's feather blurs by (masks.MAX_FEATHER)
 # `<node>.key.<k>`: the knobs of a node the loadable patch's graph keys
 # (`"keys"`), in the panel's order
@@ -2556,6 +2563,8 @@ class NodeParams:
 NODE_PARAMS: dict[str, NodeParams] = {
     HANDS_KIND: NodeParams(ghosts.show_look, ghosts.KEYS, params=ghosts.register,
                            group=ghosts.GROUP),
+    GUIDE_KIND: NodeParams(ghosts.GuideState, ghosts.GUIDE_KEYS, params=ghosts.register_guide,
+                           group=ghosts.GUIDE_GROUP),
     SWITCH_GROUP: NodeParams(SwitchState, ("select",), _switch_param),
     RESIZE_GROUP: NodeParams(ResizeState, _RESIZE_KEYS, _resize_param),
     DELAY_GROUP: NodeParams(DelayState, _DELAY_KEYS, _delay_param),

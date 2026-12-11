@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/27",
+ "schema": "hyperspace.loadable/28",
  "name": "hands-glass-only",
  "note": "A test fixture, never a factory patch: two hands nodes — hands 1 drawn in the scene as lines, hands 2 as its layer — the guide of hands 1 laid over All outputs' picture, and on output 2 (the glass) alone hands 2's layer laid over that picture by a composite, then the guide.",
  "values": {
@@ -195,7 +195,8 @@
   {"from": "composite.3", "to": "composite.4.under"},
   {"from": "hands.1.guide", "to": "composite.4.over"},
   {"from": "composite.2", "to": "output.all.image"},
-  {"from": "composite.4", "to": "output.2.image"}
+  {"from": "composite.4", "to": "output.2.image"},
+  {"from": "camera.1", "to": "hands.1.guide.camera"}
  ],
  "keys": ["fade.1.slot.1"]}
 }

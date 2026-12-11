@@ -47,39 +47,33 @@ def drawn(ctx, sec: dict, *, guide: int, effects: tuple[str, ...] = ()):
     return S.run(ctx, r, vs)[0], r
 
 
-def test_a_guide_beside_its_layer_is_its_own_node_showing_what_the_layer_split_out():
+def test_a_guide_is_its_own_node_whatever_is_beside_it():
     g = G.build_graph([None], G.read_graph(overlay()).wiring())
     guide, layer = g.nodes["hands.1.guide"], g.nodes["hands.1.layer"]
-    assert isinstance(guide, G.HandsGuide) and guide.beside is layer
+    assert isinstance(guide, G.HandsGuide) and isinstance(layer, G.HandsLayer)
+    assert guide.camera is None and layer not in guide.deps()
     assert g.nodes["composite.2"].inputs["over"] is guide
     assert g.nodes["composite.1"].inputs["over"] is layer
 
 
-def test_a_guide_with_no_layer_of_its_hands_draws_itself():
+def test_a_guide_is_seen_through_the_camera_wired_into_it():
     sec = overlay()
-    sec["wires"] = [w for w in sec["wires"] if "hands.1.layer" not in (w["from"], w["to"])
-                    and w["to"] != "hands.1.layer.hands"]
-    sec["wires"].append({"from": "hands.1", "to": "scene.geometry"})
+    sec["wires"].append({"from": "camera.1", "to": "hands.1.guide.camera"})
     g = G.build_graph([None], G.read_graph(sec).wiring())
-    assert g.nodes["hands.1.guide"].beside is None
+    assert g.nodes["hands.1.guide"].camera == "camera.1"
+    bad = overlay()
+    bad["wires"].append({"from": "scene", "to": "hands.1.guide.camera"})
+    assert "takes a camera" in " ".join(G.read_graph(bad).notes)
 
 
-def test_the_overlay_shows_the_guide_once_whether_the_layer_holds_it_or_splits_it(ctx):
+def test_the_overlay_shows_the_guide_its_own_params_say(ctx):
     plain, _ = drawn(ctx, overlay(), guide=0)
-    held, r = drawn(ctx, overlay(), guide=2)
-    assert not r.stats.get("split_guide")          # no effect downstream: in the layer
-    assert not np.array_equal(plain, held)
-    # an effect after the overlay splits the guide out; off, it bends nothing,
-    # so the picture is the one the layer drew with its guide in it
-    bent = overlay(after=("warp.1",))
-    split, r = drawn(ctx, bent, guide=2, effects=("warp.1",))
-    assert r.stats.get("split_guide")
-    r.fx.state.values["warp.1"]["on"] = False
-    vs = S.views(ctx, O.Switches())
-    assert S.same_bytes(ctx, S.run(ctx, r, vs)[0], held)
-    # with no guide composite, a split-out guide is in no picture
-    none, r = drawn(ctx, overlay(after=("warp.1",), guide=False), guide=2, effects=("warp.1",))
-    assert not np.array_equal(none, split)
+    shown, r = drawn(ctx, overlay(), guide=2)
+    assert r.ghost_of("hands.1").guide_tex is not None
+    assert not np.array_equal(plain, shown)
+    # with no guide composite, the guide is in no picture
+    none, _ = drawn(ctx, overlay(guide=False), guide=2)
+    assert np.array_equal(none, plain)
 
 
 def test_the_effects_under_an_overlay_are_all_outputs_run():
@@ -100,15 +94,13 @@ def test_the_run_and_the_pages_read_the_picture_behind_the_hands():
     assert graphview.picture_now(spec, "output.all.image") == "warp.1.slot.1"
 
 
-def test_a_keyed_layer_keeps_its_guide_beside_it_and_still_draws_the_hands(ctx):
+def test_a_keyed_layer_still_draws_the_hands(ctx):
     keyed = {**overlay(), G.KEYS_KEY: ["hands.1.layer"]}
-    g = G.build_graph([None], G.read_graph(keyed).wiring())
-    assert g.nodes["hands.1.guide"].beside is g.nodes["hands.1.layer"]
     bare = overlay()
     bare["wires"] = [w for w in bare["wires"] if "hands.1.layer" not in (w["from"], w["to"])
                      and w["to"] != "hands.1.layer.hands"]
     none, _ = drawn(ctx, bare, guide=0)
-    hands, _ = drawn(ctx, keyed, guide=2)
+    hands, _ = drawn(ctx, keyed, guide=0)
     assert (np.abs(hands - none).max(axis=2) > 0).sum() > 1000
 
 

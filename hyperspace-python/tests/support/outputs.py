@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import weakref
+
 import frame_runs
 import pytest
 from wiredframe import wire_switches
 
 from hyperspace import graph as G
 from hyperspace import outputs as O
+from hyperspace.ghost import GuideState
 from hyperspace.view import SHAPE, ShapeState, shape_of
 from support.faces_view import faces_view
 
@@ -39,6 +42,10 @@ def _src(guide: bool = False, tmp=None):
 W, H = 480, 320                 # the ghost's size: its hand masks line up
 
 
+# each rig's guide (`rig`'s `guide`): the state `run` puts in its view's node store
+GUIDES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
 def rig(ctx, *, effects=("warp.1",), hands=True, bg=1.0, echoes=False, dim=1.0, guide=0,
         alpha=1.0, faces=False, frame=None):
     """A renderer with `effects` on, the ghost hands on (synthetic), the
@@ -65,7 +72,8 @@ def rig(ctx, *, effects=("warp.1",), hands=True, bg=1.0, echoes=False, dim=1.0, 
     if echoes:
         with_echoes(r, r.frame)
     g = r.ghost_of("hands.1")
-    g.state.on, g.state.alpha, g.state.guide = hands, alpha, guide
+    g.state.on, g.state.alpha = hands, alpha
+    GUIDES[r] = GuideState(show=guide)
     r.hands_source = _src(guide=bool(guide)) if hands else None
     return r
 
@@ -212,6 +220,8 @@ def run(ctx, r, vs, frames=4, t0=2.0, spin=0.05):
     """`frames` frames of draw_outputs; each view's last picture. Every
     frame ends on the first view's target with its rect."""
     s = scene_view()
+    if r in GUIDES:
+        s.nodes["hands.1.guide"] = GUIDES[r]
     shape = shape_of(s)
     for k in range(frames):
         shape.ang = [a + spin for a in shape.ang]

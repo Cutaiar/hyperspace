@@ -60,7 +60,7 @@ def test_a_loadable_patch_lifts_to_today_with_its_routes_on_the_analyzer_device(
                                {"from": "shape.1", "to": "scene.geometry"},
                                {"from": "scene", "to": "output.all.image"}]}}
     out = loadables.migrate(doc).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/28"
     assert [(r["source"], r.get("scale")) for r in out["routes"]] == [
         ("lane@analyzer:0", "band.analyzer.gain"), ("hand:right.y", None)]
     assert out["modifiers"][0]["in"] == ["lane@analyzer:2", "lfo:0"]
@@ -75,7 +75,7 @@ def test_a_patch_that_reads_the_old_lanes_carries_the_analyzer_it_reads():
            patches.DEVICES: [{"role": "scarlett", "kind": "audio-in", "device": "x",
                               "channels": 0, "rate": 0}]}
     out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/18"
     assert out["routes"][0]["source"] == "lane@analyzer:0"
     assert out[patches.DEVICES][-1] == analyzerids.ENTRY
     assert fragments.forward(out) == out
@@ -126,7 +126,7 @@ def test_an_install_holds_the_analyzers_settings_its_layout_and_its_node(tmp_pat
                         {"f": 5000.0, "q": 1.0, "curve": "rect", "name": "hat"}]}
     band = tmp_path / "patches" / "band"
     band.mkdir(parents=True)
-    (band / "two.json").write_text(json.dumps({"schema": "hyperspace.patch/17",
+    (band / "two.json").write_text(json.dumps({"schema": "hyperspace.patch/18",
                                                "group": "band", "name": "Two",
                                                "layout": layout, "values": {}}))
     doc = {"schema": "hyperspace.install/1", "name": "rig", "startup": None, "bank": [],

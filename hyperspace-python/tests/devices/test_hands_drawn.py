@@ -129,7 +129,7 @@ def test_the_presenter_shows_the_same_hands_as_the_target(ctx):
 
     # a second hands node (its own state) laid on the glass
     r = rig(ctx, effects=(), guide=1, dim=0.8)
-    r.ghost_states["hands.2"] = G.GhostState(on=True, alpha=0.25, guide=1)
+    r.ghost_states["hands.2"] = G.GhostState(on=True, alpha=0.25)
     r.wiring = frame_runs.run(scene_hands=(1,), more_hands=(2,))
     pairs = [(S(dim=0.5), (640, 400)), (S(picture=False), (640, 400)),
              (Thru(picture=False), (640, 300))]
@@ -198,7 +198,7 @@ def test_the_guide_never_rides_the_scene(ctx):
         r = _rig(ctx, IN_SCENE, guide=guide)
         pics.append(_draw(ctx, r, views(ctx, S()))[0])
         scenes.append(np.frombuffer(r.scene_pass_of("scene").target.tex.read(), dtype=np.uint8).copy())
-        assert r.stats["split_guide"] is bool(guide)
+        assert (r.ghost_of("hands.1").guide_tex is not None) is bool(guide)
         assert "hands.1.guide" in r._graph.nodes
     assert np.array_equal(scenes[0], scenes[1])
     assert not np.array_equal(pics[0], pics[1])

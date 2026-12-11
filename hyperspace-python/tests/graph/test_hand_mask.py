@@ -91,7 +91,7 @@ def _renderer(ctx, pairs=OUT, skel=None, nodes=(HANDMASK,)):
     spec = _spec(*pairs, nodes=nodes)
     r.wiring = spec.wiring()
     g = r.ghost_of("hands.1")
-    g.state.on, g.state.alpha, g.state.guide = True, 1.0, 0
+    g.state.on, g.state.alpha = True, 1.0
     r.hands_source = tracker(frame_hands() if skel is None else skel)
     return r
 

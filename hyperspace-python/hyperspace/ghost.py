@@ -49,7 +49,7 @@ another parts function, or another class with the same `draw`.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from typing import cast
 
@@ -68,7 +68,10 @@ GROUP = "ghost"
 MIRROR = "hands.mirror"
 MIRROR_GROUP = "hands"
 # a hands node's params' keys, `<node id>.<key>`, in order
-KEYS = ("on", "alpha", "guide", "tethers", "style", "material")
+KEYS = ("on", "alpha", "style", "material")
+# a hands guide node's (`hands.<n>.guide`) params' group and keys, in order
+GUIDE_GROUP = "guide"
+GUIDE_KEYS = ("show", "tethers")
 
 FADE_IN = 0.10      # s: a hand that enters comes up this fast
 FADE_OUT = 0.30     # s: one that leaves fades over this, where it was last seen
@@ -119,10 +122,17 @@ class GhostState(writes.Observed):
     on: bool = False
     alpha: float = 0.6
     mirror: bool = False
-    guide: int = 0          # GUIDES: off, a gauge beside each hand, or on the palm
-    tethers: bool = False   # with a guide: a labelled line from each routed mark
     style: int = 0          # STYLES: what is drawn from the poses (HANDS, the capsules)
     material: int = 0       # MATERIALS: what it is made of (PLAIN, the look it had)
+
+
+@dataclass
+class GuideState(writes.Observed):
+    """What a hands guide node's params (`hands.<n>.guide.*`) write, kept in
+    the node store under its id."""
+
+    show: int = 0           # GUIDES: off, a gauge beside each hand, or on the palm
+    tethers: bool = False   # with a guide: a labelled line from each routed mark
 
 
 # The show's ghost hands: on, BONES in PLAIN at 50% — what every library preset
@@ -216,8 +226,8 @@ def register(reg, name: str, state: GhostState) -> None:
     is left behind when a deck drops it. They show on the HANDS page and the
     node's side panel and can be learned onto a desk button or knob. Only
     `on` and `alpha` are modulatable (a hand or an LFO may drive them);
-    `guide`, `tethers`, `style` and `material` are settings — a style stepping
-    under an LFO would swap the drawn object mid-gesture."""
+    `style` and `material` are settings — a style stepping under an LFO
+    would swap the drawn object mid-gesture."""
     pre, lb = name, "Hands " + name.rpartition(".")[2]
     if f"{pre}.on" in reg:
         # (declared already, each deck's landing of a held node: it follows still,
@@ -232,16 +242,6 @@ def register(reg, name: str, state: GhostState) -> None:
                    fmt=lambda v: f"{v * 100:.0f}%", group=GROUP,
                    tip="How solid the ghost hands are over the picture.")
     declare_mirror(reg).follow(state)
-    reg.enum(f"{pre}.guide", f"{lb} guide", *writes.cell(state, "guide", int), GUIDES, group=GROUP,
-             modulatable=False,
-             tip="What each hand is doing: a ball per axis (x red, y green, z blue), a "
-                 "ring per rotation with a dot where the fingers point (pitch, yaw) or "
-                 "the palm faces (roll), and the four pinch switches. All six always "
-                 "show; the ones the setup routes are brighter and show what the table "
-                 "is fed. Beside the hand, or on it.")
-    reg.toggle(f"{pre}.tethers", f"{lb} tethers", *writes.cell(state, "tethers", bool), group=GROUP, modulatable=False,
-               tip="With a guide on: a line from each routed axis, pinch or grab to a "
-                   "label at the edge of the frame naming the params it drives.")
     reg.enum(f"{pre}.style", f"{lb} style", lambda: getattr(state, "style", 0),
              lambda i: setattr(state, "style", int(i)), STYLES, group=GROUP,
              modulatable=False,
@@ -263,6 +263,25 @@ def register(reg, name: str, state: GhostState) -> None:
                  "shows as its own silhouette), EMBER (lit from within, cool at the "
                  "middle and hot at the rim). The guide and the tethers are PLAIN "
                  "whatever this says.")
+
+
+def register_guide(reg, name: str, state: GuideState) -> None:
+    """Hands guide node `name`'s params (`hands.1.guide`: `hands.1.guide.show`,
+    `hands.1.guide.tethers`), patch params over `state` (`params.declare_nodes`
+    makes it, in the node store): what the guide draws. Settings, never
+    modulated."""
+    lb = "Hands " + name.split(".")[1] + " guide"
+    reg.enum(f"{name}.show", lb, *writes.cell(state, "show", int), GUIDES,
+             group=GUIDE_GROUP, modulatable=False,
+             tip="What each hand is doing: a ball per axis (x red, y green, z blue), a "
+                 "ring per rotation with a dot where the fingers point (pitch, yaw) or "
+                 "the palm faces (roll), and the four pinch switches. All six always "
+                 "show; the ones the setup routes are brighter and show what the table "
+                 "is fed. Beside the hand, or on it.")
+    reg.toggle(f"{name}.tethers", f"{lb} tethers", *writes.cell(state, "tethers", bool),
+               group=GUIDE_GROUP, modulatable=False,
+               tip="With the guide on: a line from each routed axis, pinch or grab to a "
+                   "label at the edge of the frame naming the params it drives.")
 
 
 # ------------------------------------------------------------------ camera
@@ -1515,9 +1534,8 @@ class Ghost:
         self._depth: moderngl.Texture | None = None       # the layer's depth
         self._shown = False      # `layer` drew this frame: `tex` is the layer
         self.now = None          # this frame's (poses, view_proj, eye), `settle`'s
-        # the guide layer: the guide and the tethers apart
-        # from the hands, made on first use, only while the guide is split
-        # out with the guide on
+        # the guide picture (`draw_guide`): the guide and the tethers,
+        # made on first use, only while a guide node draws one
         self._ro_size = (0, 0)
         self._ro_tex: moderngl.Texture | None = None
         self._ro_fbo: moderngl.Framebuffer | None = None
@@ -1579,8 +1597,8 @@ class Ghost:
         is drawn in, so the hands can be drawn inside the scene. A
         `Settled`, whose `layer`
         is the same poses through the meta controller's reference eye, for a hands
-        layer (at the default eye the two are one). Steps the fades: call
-        it once a frame (`settle`)."""
+        layer and a guide with no camera wired (at the default eye the two
+        are one). Steps the fades: call it once a frame (`settle`)."""
         st = self.state
         if not st.on or st.alpha <= 0.0 or self.source is None:
             for sd in self.sides.values():           # off: no stale hand on the way back
@@ -1606,27 +1624,6 @@ class Ghost:
         # one 4×4 product off the cached fit, so no shortcut to keep exact)
         ref = through_eye(place, aspect)
         poses = [pose(side, sk, m, fade) for side, sk, fade in seen]
-        if st.guide:
-            lo, hi = stage_box(box, m)
-            span = GUIDE_SPAN * float(hi[0] - lo[0])
-            mid = (lo + hi) / 2.0
-            rows = routed_rows(self.router, self.source)
-            routed = None if rows is None else set(rows)
-            for p in poses:
-                if st.guide == 1:        # beside: a fixed gauge low on the hand's side
-                    # (the hand's side of the room, through the basis: every
-                    # mode maps Leap x onto the stage's x, mirror included)
-                    out = m @ np.array([1.0 if p.side == "right" else -1.0, 0.0, 0.0])
-                    centre = mid + out * 0.36 * float(hi[0] - lo[0]) \
-                        - np.array([0.0, 0.2 * float(hi[1] - lo[1]), 0.0])
-                else:                    # on the hand: about the palm
-                    centre = p.palm
-                anchors: dict = {}
-                p.guide = guide(p.side, guide_values(self.source, p.side, routed),
-                                guide_pinches(self.source, p.side), centre, span, m, p.fade,
-                                anchors)
-                if st.tethers and rows:
-                    p.tethers = tethers(p.side, rows, anchors)
         return Settled(poses, vp, eye, ref, fit=(place, aspect))
 
     def settle(self, t: float, aspect: float, camera=None, offset=None):
@@ -1634,17 +1631,51 @@ class Ghost:
         `run`): the fades stepped and the poses and the camera kept in
         `now` — (poses, view_proj, eye), or None when nothing shows — for
         every draw of this frame: inside the scene (`draw_solid`), into
-        the hands' layer and the guide (`layer(…, now=…)`)."""
+        the hands' layer (`layer(…, now=…)`) and the guide (`draw_guide`)."""
         self.now = self.poses(t, aspect, camera, offset)
         return self.now
+
+    def guided(self, poses: list[HandPose], state: GuideState) -> list[HandPose]:
+        """`poses` with the guide `state` says (`show`: beside each hand or
+        on its palm; `tethers`) on copies of them — the marks and the
+        tethers for what the hands send now, read off the tracker (`source`)
+        and the routing table (`router`). [] while the guide is off or no
+        tracker is set."""
+        show = int(getattr(state, "show", 0))
+        if not show or self.source is None or not poses:
+            return []
+        cfg = getattr(self.source, "cfg", None) or {}
+        m = basis(cfg.get("mode", "desktop"), self.state.mirror)
+        lo, hi = stage_box(box_of(self.source), m)
+        span = GUIDE_SPAN * float(hi[0] - lo[0])
+        mid = (lo + hi) / 2.0
+        rows = routed_rows(self.router, self.source)
+        routed = None if rows is None else set(rows)
+        out = []
+        for p in poses:
+            if show == 1:            # beside: a fixed gauge low on the hand's side
+                # (the hand's side of the room, through the basis: every
+                # mode maps Leap x onto the stage's x, mirror included)
+                side = m @ np.array([1.0 if p.side == "right" else -1.0, 0.0, 0.0])
+                centre = mid + side * 0.36 * float(hi[0] - lo[0]) \
+                    - np.array([0.0, 0.2 * float(hi[1] - lo[1]), 0.0])
+            else:                    # on the hand: about the palm
+                centre = p.palm
+            anchors: dict = {}
+            marks = guide(p.side, guide_values(self.source, p.side, routed),
+                          guide_pinches(self.source, p.side), centre, span, m, p.fade,
+                          anchors)
+            lines = tethers(p.side, rows, anchors) if state.tethers and rows else []
+            out.append(replace(p, guide=marks, tethers=lines))
+        return out
 
     def draw_solid(self, now, lines: bool = False) -> bool:
         """The hands into whatever is bound — the scene's framebuffer, with
         its depth — as solid geometry (hands inside the scene
         are drawn first, opaque, `hands.<n>.alpha` not applied; the
         see-through shape is depth-tested against them after). The style's
-        parts only: the guide and the tethers are the guide layer's, never the
-        scene's. Each hand is premultiplied by its fade and laid over
+        parts only: the guide and the tethers are the guide node's
+        (`draw_guide`), never the scene's. Each hand is premultiplied by its fade and laid over
         (`ONE, ONE_MINUS_SRC_ALPHA`), so a hand fading in or out is
         see-through for those tenths of a second. Leaves the depth test
         off and the frame's blend on, a raise included. True when it
@@ -1693,8 +1724,7 @@ class Ghost:
     @property
     def tex(self) -> moderngl.Texture | None:
         """The hands' layer `layer` drew last (premultiplied by each hand's
-        fade, frame-sized, the guide and the tethers in it unless `split_guide`
-        holds them); None when it drew nothing. Valid until the next
+        fade, frame-sized); None when it drew nothing. Valid until the next
         `layer`."""
         return self._tex if getattr(self, "_shown", False) else None
 
@@ -1707,122 +1737,61 @@ class Ghost:
 
     @property
     def guide_tex(self) -> moderngl.Texture | None:
-        """The guide layer: the guide and the
-        tethers' labels, apart from the hands so the effects never bend
-        them — drawn by `layer(…, split_guide=True)` only while the guide is on;
-        None otherwise (then they are in `tex`)."""
+        """The guide picture `draw_guide` drew last: the guide and the
+        tethers' labels, frame-sized; None when it drew nothing."""
         return self._ro_tex if getattr(self, "_ro_shown", False) else None
 
-    def layer(self, size: tuple[int, int], t: float, split_guide: bool = False,
-              now=None, hands: bool = True, settled: bool = False,
+    def layer(self, size: tuple[int, int], t: float, now=None, settled: bool = False,
               lines: bool = False, world: bool = False) -> bool:
         """Render the hands' layer at `size` (the frame's) for time `t`:
         the fades stepped, the hands drawn opaque with depth into their own
-        framebuffer, the tethers flat over them, resolved into `tex`.
-        False — nothing drawn, no GL state touched when nothing shows —
-        when the ghost is off, no hand shows, or the programs or the
-        target would not build (`error` says why). Called once a frame;
-        `composite` lays it over as many targets as want it. Leaves its own
-        framebuffer bound: the caller binds its target next (a raise
-        included — `draw` and `Renderer._draw_frame` do).
+        framebuffer, resolved into `tex`. False — nothing drawn, no GL
+        state touched when nothing shows — when the ghost is off, no hand
+        shows, or the programs or the target would not build (`error` says
+        why). Called once a frame; `composite` lays it over as many targets
+        as want it. Leaves its own framebuffer bound: the caller binds its
+        target next (a raise included — `draw` and `Renderer._draw_frame`
+        do).
 
-        A layer is screen-space — the hands are
-        drawn through the meta controller's reference eye (`Settled.layer`), so they
-        keep their size and place on screen whatever the loadable patch's eye —
-        unless `world` (the layer is laid depth-aware, `HandsLayer.in_world`:
-        its depth is compared with the scene's, so it is drawn through the
-        scene's eye, one projection for both). The guide alone (`hands`
-        False: the hands are in the scene) is drawn through the scene's eye,
-        so a gauge on the hand stays on it.
+        A layer is screen-space — the hands are drawn through the meta
+        controller's reference eye (`Settled.layer`), so they keep their
+        size and place on screen whatever the loadable patch's eye — unless
+        `world` (the layer is laid depth-aware, `HandsLayer.in_world`: its
+        depth is compared with the scene's, so it is drawn through the
+        scene's eye, one projection for both).
 
-        `split_guide` (a live effect is downstream of the layer, or the hands
-        are also in a scene): the
-        guide and the tethers go into a second layer, `guide_tex`, instead —
-        the hands drawn there depth-only first, so an ON HAND gauge is
-        still hidden behind the palm, then the guide's spheres and tubes,
-        then the tethers. Only while the guide is on; with it off, or if
-        that layer will not build, the one layer as ever.
-
-        `settled` — the hands geometry node settled the frame
-        once (`settle`) and `now` is what it got (the scene may already
-        have drawn those poses); else the layer settles them itself. `hands`
-        False draws the guide alone (the hands are
-        inside the scene and no output wants their own layer): False when
-        there is no guide. `lines` (a hands node drawn as
-        lines): the style's parts as edges; the guide stays solid, drawn
-        after them as for any style but HANDS."""
-        self._shown = self._ro_shown = False
+        `settled` — the hands geometry node settled the frame once
+        (`settle`) and `now` is what it got (the scene may already have
+        drawn those poses); else the layer settles them itself. `lines` (a
+        hands node drawn as lines): the style's parts as edges."""
+        self._shown = False
         w, h = max(int(size[0]), 1), max(int(size[1]), 1)
         got = now if settled else self.settle(t, w / h)
         if got is None:
             return False
         poses, view_proj, eye = got
-        if hands and not world and getattr(got, "layer", None) is not None:
+        if not world and getattr(got, "layer", None) is not None:
             view_proj, eye = got.layer           # (the reference eye's)
-        ctx = self.ctx
         if self.geometry is None and not self._build():
             return False
-        if not hands:
-            split_guide = True
-        elif not self._ensure((w, h)):
+        if not self._ensure((w, h)):
             return False                 # nothing bound, nothing drawn: no layer
-        split = (split_guide and any(p.guide[0] or p.guide[1] or p.tethers for p in poses)
-                 and self._ensure_guide((w, h)))
-        if not hands and not split:
-            return False
-        # the style draws the hands; the guide's rows ride with each pose as
-        # `extra` (no style knows the guide exists).
-        # getattr: a GhostState from before the style existed
         parts = style_parts(getattr(self.state, "style", 0))
-        mat = int(getattr(self.state, "material", 0))
-        guides = [p.guide for p in poses]
         try:
-            if hands:
-                if lines:
-                    self._draw_hands(poses, view_proj, eye, parts, guides, split, lines=True)
-                else:
-                    self._draw_hands(poses, view_proj, eye, parts, guides, split)
-            if split:
-                over = parts is not hands_parts or lines
-                ro = self._ro_msaa if self._ro_msaa is not None else self._ro_fbo
-                ro.use()
-                ctx.viewport = (0, 0, w, h)
-                ctx.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
-                ctx.enable(moderngl.DEPTH_TEST)
-                # the hands into the depth buffer only: moderngl applies a
-                # framebuffer's colour mask when it is bound, hence the use()s.
-                # Only for HANDS: any other style's guide is drawn over it
-                if not over:
-                    ro.color_mask = (False, False, False, False)
-                    try:
-                        ro.use()
-                        self.geometry.draw(poses, view_proj, eye, parts, material=mat)
-                    finally:
-                        ro.color_mask = (True, True, True, True)
-                        ro.use()
-                ctx.viewport = (0, 0, w, h)
-                # the guide shows what the hands send, never a material: PLAIN by the default
-                self.geometry.draw(poses, view_proj, eye, None, guides)
-                ctx.disable(moderngl.DEPTH_TEST)
-                if any(p.tethers for p in poses):
-                    self._draw_tethers(poses, view_proj, (w, h))
-                if self._ro_msaa is not None:
-                    ctx.copy_framebuffer(self._ro_fbo, self._ro_msaa)
+            self._draw_hands(poses, view_proj, eye, parts, lines=lines)
         finally:
             # a raise anywhere above leaves the state the frame's other
             # passes expect: blending on, as the scene pass sets it
+            ctx = self.ctx
             ctx.disable(moderngl.DEPTH_TEST)
             ctx.enable(moderngl.BLEND)
             ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
-        self._shown, self._ro_shown = bool(hands), bool(split)
+        self._shown = True
         return True
 
-    def _draw_hands(self, poses, view_proj, eye, parts, guides, split: bool,
-                    lines: bool = False) -> None:
+    def _draw_hands(self, poses, view_proj, eye, parts, lines: bool = False) -> None:
         """`layer`'s hands: opaque with depth into the layer's own
-        framebuffer, the guide and the tethers with them unless `split`
-        puts them in the guide, resolved into `tex` (and the depth into
-        `depth`)."""
+        framebuffer, resolved into `tex` (and the depth into `depth`)."""
         ctx = self.ctx
         draw_fbo = self._msaa if self._msaa is not None else self._fbo
         draw_fbo.use()
@@ -1830,35 +1799,74 @@ class Ghost:
         ctx.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
         ctx.disable(moderngl.BLEND)
         ctx.enable(moderngl.DEPTH_TEST)
-        # HANDS draws the guide in the same depth-tested pass, as ever (an
-        # ON HAND gauge partly behind the palm). Any other style puts a
-        # solid at the palm far bigger than a guide ball, so its guide
-        # goes over it: the style first, then the depth cleared, then
-        # the guide — the guide reads the same in every style
-        over = parts is not hands_parts or lines
         mat = int(getattr(self.state, "material", 0))
-        draw = self.geometry.draw          # bound once: `geometry` is Optional
-        shown = any(g[0] or g[1] for g in guides)
-        if lines:                       # the parts' edges; the guide solid, after
-            draw(poses, view_proj, eye, parts, None, lines=True, material=mat)
-        else:
-            # the guide rides with the hands only while they are PLAIN; under a
-            # material it is drawn after them instead, in the same depth pass,
-            # so its colours are its own
-            with_hands = not (split or over or mat)
-            draw(poses, view_proj, eye, parts, guides if with_hands else None, material=mat)
-            if mat and not split and not over and shown:
-                draw(poses, view_proj, eye, None, guides)
-        if over and not split and shown:
-            _clear_depth(ctx, draw_fbo)
-            ctx.viewport = (0, 0, *self.size)
-            # the guide shows what the hands send, never a material: PLAIN by the default
-            draw(poses, view_proj, eye, None, guides)
+        self.geometry.draw(poses, view_proj, eye, parts, lines=lines, material=mat)
         ctx.disable(moderngl.DEPTH_TEST)
-        if not split and any(p.tethers for p in poses):
-            self._draw_tethers(poses, view_proj)
         if self._msaa is not None:
             ctx.copy_framebuffer(self._fbo, self._msaa)      # colour and depth
+
+    def draw_guide(self, size: tuple[int, int], now, state: GuideState, camera=None) -> bool:
+        """The guide picture at `size` (the frame's): the marks and the
+        tethers `state` says (`guided`) for the hands settled in `now`
+        (`settle`'s), into their own framebuffer, resolved into
+        `guide_tex`. Seen through `camera` (a `view.CameraState`: the
+        camera wired into the guide node), else the meta controller's
+        reference eye (`Settled.layer`), so beside the hands laid over a
+        picture the marks sit where those hands are. The hands are drawn
+        into the depth buffer first, for HANDS only, so an ON HAND gauge is
+        hidden behind the palm; any other style's guide is drawn over it.
+        False — nothing drawn, no GL state touched — when the guide is off,
+        no hand shows, or the target would not build (`error` says why)."""
+        self._ro_shown = False
+        if now is None:
+            return False
+        poses, view_proj, eye = now
+        if camera is not None and hasattr(now, "through"):
+            poses, view_proj, eye = now.through(camera)
+        elif getattr(now, "layer", None) is not None:
+            view_proj, eye = now.layer
+        poses = self.guided(poses, state)
+        if not any(p.guide[0] or p.guide[1] or p.tethers for p in poses):
+            return False
+        w, h = max(int(size[0]), 1), max(int(size[1]), 1)
+        if self.geometry is None and not self._build():
+            return False
+        if not self._ensure_guide((w, h)):
+            return False
+        ctx = self.ctx
+        parts = style_parts(getattr(self.state, "style", 0))
+        try:
+            ro = self._ro_msaa if self._ro_msaa is not None else self._ro_fbo
+            ro.use()
+            ctx.viewport = (0, 0, w, h)
+            ctx.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
+            ctx.disable(moderngl.BLEND)
+            ctx.enable(moderngl.DEPTH_TEST)
+            # the hands into the depth buffer only: moderngl applies a
+            # framebuffer's colour mask when it is bound, hence the use()s
+            if parts is hands_parts:
+                ro.color_mask = (False, False, False, False)
+                try:
+                    ro.use()
+                    self.geometry.draw(poses, view_proj, eye, parts,
+                                       material=int(getattr(self.state, "material", 0)))
+                finally:
+                    ro.color_mask = (True, True, True, True)
+                    ro.use()
+            ctx.viewport = (0, 0, w, h)
+            # the guide shows what the hands send, never a material: PLAIN by the default
+            self.geometry.draw(poses, view_proj, eye, None, [p.guide for p in poses])
+            ctx.disable(moderngl.DEPTH_TEST)
+            if any(p.tethers for p in poses):
+                self._draw_tethers(poses, view_proj, (w, h))
+            if self._ro_msaa is not None:
+                ctx.copy_framebuffer(self._ro_fbo, self._ro_msaa)
+        finally:
+            ctx.disable(moderngl.DEPTH_TEST)
+            ctx.enable(moderngl.BLEND)
+            ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
+        self._ro_shown = True
+        return True
 
     def composite(self, target: moderngl.Framebuffer, vp: tuple[int, int, int, int],
                   opaque: bool = True, flip: tuple[bool, bool] = (False, False)) -> bool:

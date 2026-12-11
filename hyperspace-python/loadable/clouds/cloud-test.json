@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/27",
+ "schema": "hyperspace.loadable/28",
  "name": "cloud-test",
  "graph": {
   "frame": "wired",
@@ -155,8 +155,6 @@
   "shape.1.face_map": 0,
   "hands.1.on": false,
   "hands.1.alpha": 0.6,
-  "hands.1.guide": 0,
-  "hands.1.tethers": false,
   "hands.1.style": 0,
   "hands.1.material": 0,
   "pad.dial.left": 0,

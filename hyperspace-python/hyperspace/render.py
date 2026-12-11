@@ -2276,7 +2276,7 @@ class Renderer:
         fx.tick()
         fx.opaque = getattr(self, "bg_alpha", 1.0) >= 1.0
         stats = {"ends": [], "chain_runs": 0, "direct": True,
-                 "effects": [], "layer": False, "split_guide": False,
+                 "effects": [], "layer": False,
                  "routes": [None] * len(views)}
         self.stats = stats
         # (the frame's view state, for what a node reads of it while the

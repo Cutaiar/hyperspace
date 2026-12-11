@@ -135,7 +135,7 @@ def test_a_loadable_twenty_two_names_the_picture_in_every_reference_and_nowhere_
     doc = _scaled_twenty_two()
     got = loadables.migrate(copy.deepcopy(doc))
     out = got.doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/28"
     assert out["routes"][0]["scale"] == "output.1.picture"
     assert out["macros"]["macro.1"]["subs"][0]["base"] == "output.2.picture"
     assert (out["name"], out["note"], out["macros"]["macro.1"]["label"]) == (
@@ -153,7 +153,7 @@ def test_a_patch_thirteen_names_the_picture_in_its_route_scale():
            "desk": [], "macros": {}, "lfos": [], "envs": [], "ports": [], "layout": {}}
     notes: list[str] = []
     out = fragments.forward(copy.deepcopy(doc), notes=notes)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/18"
     assert out["routes"][0]["scale"] == "output.1.picture"
     assert any("picture mute" in n for n in notes)
     assert fragments.forward(copy.deepcopy(out)) == out

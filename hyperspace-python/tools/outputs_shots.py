@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import weakref
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -35,6 +36,7 @@ for p in (ROOT, ROOT / "tests"):
 
 from fake_hands import hand  # tests/fake_hands.py
 
+from hyperspace import ghost as G
 from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.ghost import _font
@@ -77,7 +79,8 @@ def renderer(ctx, effects=("warp",), guide=0, **values) -> Renderer:
         fx.values[f"{n}.1"].update(values.get(n, {}))
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)  # its run as a load lands it
-    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha, r.ghost_of("hands.1").state.guide = True, 1.0, guide
+    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = True, 1.0
+    GUIDES[r] = G.GuideState(show=guide)
     r.hands_source = hands(guide=bool(guide))
     return r
 
@@ -95,8 +98,15 @@ def wire(r, *shows: M.Shows) -> None:
     r.wiring = read_graph(outputports.loadable({"graph": sec})["graph"]).wiring()
 
 
-def view_state() -> ViewState:
-    return ViewState(nodes={PATTERN: PatternState(mode=2), SHAPE: ShapeState.at(form=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, faces=True)})
+# each renderer's guide (`renderer`'s `guide`): the state its view holds
+GUIDES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+def view_state(r=None) -> ViewState:
+    s = ViewState(nodes={PATTERN: PatternState(mode=2), SHAPE: ShapeState.at(form=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, faces=True)})
+    if r is not None and r in GUIDES:
+        s.nodes["hands.1.guide"] = GUIDES[r]
+    return s
 
 
 def target(ctx, size):
@@ -111,7 +121,7 @@ def pixels(f) -> Image.Image:
 
 def frames(ctx, r, views, n=12, t0=2.0):
     """`n` frames at 30 fps (the hands fade in, the effects move)."""
-    s = view_state()
+    s = view_state(r)
     for k in range(n):
         s.ang = [a + 0.01 for a in s.ang]
         r.draw_outputs(s, FW, FH, 1.0, views, t_now=t0 + k / 30)
@@ -235,8 +245,6 @@ def style(ctx, name: str = "CAGE") -> Path:
 
     from render._17 import routed_rig
 
-    from hyperspace import ghost as G
-
     pad, head = 14, 26
     small, title = _font(14), _font(17)
     router, io = routed_rig(Path(tempfile.mkdtemp()),
@@ -248,7 +256,7 @@ def style(ctx, name: str = "CAGE") -> Path:
     r.hands_source = NS(skeleton=sk, cfg={"mode": "desktop"}, axes=io.axes, state=io.state,
                         gates=io.gates, layout=io.layout, frame=io.frame)
     r.hands_router = router
-    r.ghost_of("hands.1").state.tethers = True
+    GUIDES[r].tethers = True
     r.ghost_of("hands.1").state.style = G.STYLES.index(name)
     glass = O.OutputDraw(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
     proj = O.OutputDraw(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
@@ -306,7 +314,7 @@ def timing(ctx, n: int = 120) -> Path:
         wire(r, *sws)
         views = [O.OutputDraw(O.Switches(), size, target=fb(4 if k == 0 else 0))
                  for k in range(len(sws))]
-        s = view_state()
+        s = view_state(r)
         times = []
         for k in range(n + 20):
             s.ang = [a + 0.01 for a in s.ang]

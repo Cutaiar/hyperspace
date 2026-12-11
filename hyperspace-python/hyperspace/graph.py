@@ -124,6 +124,7 @@ import functools
 import math
 import re
 from dataclasses import dataclass, field, replace
+from types import SimpleNamespace
 from typing import Any, ClassVar
 
 import moderngl
@@ -1168,6 +1169,8 @@ HANDMASK_TAKES_HANDS = ("{dst} takes a hands node (hands.1, hands.2 …): the fi
                         "polygon is made of")
 HANDMASK_TAKES_CAMERA = ("{dst} takes a camera (camera.1, camera.2 …): what the fingertips are "
                          "seen through")
+GUIDE_TAKES_CAMERA = ("{dst} takes a camera (camera.1, camera.2 …): what the guide is seen "
+                      "through")
 
 
 # the frame kinds whose instance past the first is declared by its entry: the
@@ -1377,10 +1380,10 @@ def param_prefix(name: str) -> str:
     """A wired frame's node id → its params' prefix: the canvas
     `output.canvas`; any other node's prefix is its own id (an id-rule
     node's `switch.1`, a camera's `camera.2`, an effect's `acid.2`, a hands
-    node's `hands.2` — its layer's and its guide's too — a channel's
-    `channel.a`)."""
+    node's `hands.2` — its layer's too; its guide's is its own,
+    `hands.2.guide` — a channel's `channel.a`)."""
     kind = wire_node_kind(name)
-    if kind in ("layer", "guide"):
+    if kind == "layer":
         return hands_of(name)
     head = PARAM_PREFIX.get(kind)
     if head is None:
@@ -1717,7 +1720,8 @@ WIRED_MAKES = {"scene": IMAGE, "shape": GEOMETRY, "hands": GEOMETRY, "layer": IM
 # output's depth
 WIRED_TAKES: dict[str, dict[str, str]] = {
     "scene": {"geometry": GEOMETRY, "camera": CAMERA}, "shape": {"faces": IMAGE},
-    "hands": {}, "layer": {"hands": GEOMETRY}, "guide": {"hands": GEOMETRY}, "channel": {},
+    "hands": {}, "layer": {"hands": GEOMETRY}, "guide": {"hands": GEOMETRY, "camera": CAMERA},
+    "channel": {},
     GROUND: {}, "cover": {}, DEPTH_PORT: {},
     "slot": {"image": IMAGE, "aux": IMAGE},
     "output": {"image": IMAGE},
@@ -1743,7 +1747,7 @@ WIRED_TAKES: dict[str, dict[str, str]] = {
 WIRED_TO_WORDS = ("output.1.image …, output.all.image, canvas.image, "
                   "scene.geometry, scene.camera, "
                   "shape.1.faces, hands.1.layer.hands …, "
-                  "hands.1.guide.hands …, "
+                  "hands.1.guide.hands …, hands.1.guide.camera …, "
                   "pattern.1.media, an effect's knob, a slot's image or aux, a composite's under "
                   "/ over / depth, a switch's in1 … in8, a delay's, a resize's, a "
                   "matte's or a segment's image, a cut's image / mask, a hand mask's hands, a body "
@@ -1829,8 +1833,8 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
     if kind == INSTANCES_KIND and port == "geometry" and src_kind not in (SHAPE_KIND, "cloud"):
         return INSTANCES_TAKES.format(dst=w.dst)
     if want == CAMERA and makes != CAMERA:
-        return (HANDMASK_TAKES_CAMERA if kind == "handmask" else SCENE_TAKES_CAMERA).format(
-            dst=w.dst)
+        return {"handmask": HANDMASK_TAKES_CAMERA, "guide": GUIDE_TAKES_CAMERA}.get(
+            kind, SCENE_TAKES_CAMERA).format(dst=w.dst)
     if makes == GEOMETRY and want != GEOMETRY and kind != "output":
         return GEOMETRY_INTO_SCENE.format(src=w.src)
     if makes == IMAGE and want == MASK:
@@ -5518,16 +5522,10 @@ class HandsLayer(Node):
     """The hands' layer (`Ghost.layer`): its geometry — the hands, settled
     once a frame by the `Hands` node — drawn alone in the shared camera,
     opaque with depth and their own MSAA, into their own colour and depth
-    textures; and the guide and the tethers' labels into a second one
-    (`Ghost.guide_tex`), which the guide node beside it shows (`HandsGuide`)
-    — while the layer reaches a live effect (`split_guide` "downstream",
-    the effects in `downstream`), or always (`split_guide` "always": the
-    hands are also inside the scene, or an effect sits on the layer); else
-    the guide is in the layer's own picture. With no
-    geometry wired it draws nothing (the hands are the wire
-    into its `hands` port, never read by name). A pass that raises is
-    caught (`Renderer._hands_failed`): the frame goes on without the
-    hands and `Ghost.error` says why.
+    textures. With no geometry wired it draws nothing (the hands are the
+    wire into its `hands` port, never read by name). A pass that raises is
+    caught (`Renderer._hands_failed`): the frame goes on without the hands
+    and `Ghost.error` says why.
 
     The layer is its geometry's `Ghost` (`Hands.ghost`) — a
     second hands node's layer (`hands.2`) is a second Ghost's — and what
@@ -5538,13 +5536,8 @@ class HandsLayer(Node):
     OUTPUT = IMAGE
     MAKES = True
 
-    def __init__(self, name: str, after: tuple[Node, ...] = (), split_guide: str = "downstream",
-                 **inputs: Node | None):
+    def __init__(self, name: str, after: tuple[Node, ...] = (), **inputs: Node | None):
         super().__init__(name, after, **inputs)
-        # "always", or "downstream": split while an effect of `downstream`
-        # — what reads the layer, followed on (`_Build._split`) — is live
-        self.split_guide = split_guide
-        self.downstream: tuple[str, ...] = ()
         # laid depth-aware by a composite (`_Build.build` marks it)
         self.depth_laid = False
 
@@ -5555,23 +5548,6 @@ class HandsLayer(Node):
         scene's. Otherwise it is a screen-space picture through the meta controller's
         reference eye, keeping its size whatever the loadable patch's eye."""
         return getattr(self, "depth_laid", False)
-
-    def split(self, frame: Frame) -> bool:
-        """Whether the guide is split out of the layer this frame (once a
-        frame): always while the hands are also in the scene or an effect
-        sits on the layer — the guide is never in a picture the effects
-        bend — else while the layer reaches a live effect (a
-        wired frame's slots)."""
-        key = self.name + "#split"
-        got = frame.data.get(key)
-        if got is None:
-            if getattr(self, "split_guide", "downstream") == "always":
-                got = True
-            else:
-                live = frame.r.fx.state.live
-                got = any(live(e) for e in getattr(self, "downstream", ()))
-            frame.data[key] = got
-        return got
 
     def ghost(self, frame: Frame):
         """The `Ghost` this layer draws: its geometry's; None with nothing
@@ -5589,21 +5565,18 @@ class HandsLayer(Node):
         geo = self.inputs["hands"]
         if geo is None:
             return                  # no hands wired into it — an empty layer
-        split = self.split(frame)
         gh = geo.ghost(frame)
         drew = False
         try:
             with frame.timed(self.name):
                 kw = {"lines": True} if getattr(geo, "draw_as", "solid") == "lines" else {}
-                drew = gh.layer(frame.size, frame.t, split_guide=split, now=geo.now(frame),
-                                settled=True, world=self.in_world, **kw)
+                drew = gh.layer(frame.size, frame.t, now=geo.now(frame), settled=True,
+                                world=self.in_world, **kw)
         except Exception as e:  # noqa: BLE001 — the hands must not take the frame down
             r._hands_failed(e, frame.target, frame.vp, ghost=gh)
             drew = False
         frame.data[self.name + "#drew"] = bool(drew)
-        ro = gh.guide_tex if drew else None
         frame.stats["layer"] = bool(frame.stats.get("layer")) or bool(drew)
-        frame.stats["split_guide"] = bool(frame.stats.get("split_guide")) or ro is not None
 
     def image(self, frame: Frame) -> moderngl.Texture | None:
         gh = self.ghost(frame)
@@ -5612,11 +5585,6 @@ class HandsLayer(Node):
     def depth(self, frame: Frame) -> moderngl.Texture | None:
         gh = self.ghost(frame)
         return gh.depth if gh is not None and self.drew(frame) else None
-
-    def guide_image(self, frame: Frame) -> moderngl.Texture | None:
-        """The guide and the tethers' labels this layer split out, or None."""
-        gh = self.ghost(frame)
-        return gh.guide_tex if gh is not None and self.drew(frame) else None
 
     def alpha(self, frame: Frame) -> float:
         gh = self.ghost(frame)
@@ -5635,26 +5603,32 @@ class HandsLayer(Node):
         super().lay(frame, dst, rect, blend, opaque, flip, scene_depth)
 
 
+# (the values of a guide whose params are not declared yet — `ghost.GuideState`'s
+# defaults: read, never written)
+_GUIDE_DEFAULT = SimpleNamespace(show=0, tethers=False)
+
+
 class HandsGuide(Node):
-    """The guide alone, as a picture: the guide and the tethers' labels of
-    the hands its geometry settled (`Ghost.guide_tex`), which a composite
-    lays on (`Ghost.composite_guide`). Beside a layer of the same hands
-    (`beside`) it draws nothing: its picture is the guide that layer split
-    out, and None while the layer holds its guide itself (`HandsLayer.
-    split`). Alone — the hands are drawn inside the scene and no layer of
-    them runs — it draws the guide (`Ghost.layer(…, hands=False)`), with
-    its own SYSTEM line. Kept per node (a second hands node's guide is its
-    own Ghost's)."""
+    """The guide, as a picture of its own (`hands.<n>.guide`): the marks and
+    the tethers' labels for the hands wired into its `hands` port
+    (`Ghost.draw_guide`), by its own params (`hands.<n>.guide.show`,
+    `.tethers`: `GuideState`, `Frame.state`), seen through the camera node
+    wired into its `camera` (`camera`; none wired: the meta controller's
+    reference eye, where the hands laid over a picture are drawn). It
+    reads no other node and no other wiring; a composite lays it over a
+    picture (`Ghost.composite_guide`). Kept per node (a second hands
+    node's guide is its own Ghost's), with its own SYSTEM line."""
 
     KIND = "layer"
     INPUTS: ClassVar[dict[str, str]] = {"hands": GEOMETRY}
     OUTPUT = IMAGE
     MAKES = True
 
-    def __init__(self, name: str, after: tuple[Node, ...] = (),
-                 beside: HandsLayer | None = None, **inputs: Node | None):
-        super().__init__(name, (*after, beside) if beside is not None else after, **inputs)
-        self.beside = beside
+    def __init__(self, name: str, after: tuple[Node, ...] = (), camera: str | None = None,
+                 **inputs: Node | None):
+        super().__init__(name, after, **inputs)
+        # the camera node wired into its `camera` (None: the reference eye)
+        self.camera = camera
 
     def ghost(self, frame: Frame):
         geo = self.inputs["hands"]
@@ -5663,27 +5637,20 @@ class HandsGuide(Node):
     def run(self, frame: Frame) -> None:
         r, geo = frame.r, self.inputs["hands"]
         frame.data[self.name] = None
-        if geo is None or getattr(self, "beside", None) is not None:
+        if geo is None:
             return
         gh = geo.ghost(frame)
+        st = frame.state(self.name, _GUIDE_DEFAULT)
+        cam = frame.camera_of(self.camera) if self.camera is not None else None
         try:
             with frame.timed(self.name):
-                drew = gh.layer(frame.size, frame.t, split_guide=True, now=geo.now(frame),
-                                settled=True, hands=False)
+                drew = gh.draw_guide(frame.size, geo.now(frame), st, cam)
             frame.data[self.name] = gh.guide_tex if drew else None
         except Exception as e:  # noqa: BLE001 — the guide must not take the frame down
             r._hands_failed(e, frame.target, frame.vp, ghost=gh)
-        got = frame.data[self.name]
-        frame.stats["split_guide"] = bool(frame.stats.get("split_guide")) or got is not None
 
     def image(self, frame: Frame) -> moderngl.Texture | None:
-        beside = getattr(self, "beside", None)
-        if beside is not None:
-            return beside.guide_image(frame)
         return frame.data.get(self.name)
-
-    def guide_image(self, frame: Frame) -> moderngl.Texture | None:
-        return self.image(frame)
 
     def alpha(self, frame: Frame) -> float:
         gh = self.ghost(frame)
@@ -7297,21 +7264,13 @@ class _Build:
             layer = HandsLayer(wired_layer_name(n), hands=self._from(f"{name}.hands"))
             return self._keep(layer)
         if kind == "guide":
-            hands = hands_of(name)
-            src = self._one(f"{name}.hands")
-            mine = self._one(f"{hands}.layer.hands")
-            beside = None
-            if (f"{hands}.layer" in self.reached and src is not None and mine is not None
-                    and mine.src == src.src):
-                # its layer draws the same hands, so it draws their guide
-                # too (one pass): this node shows what the layer split out
-                got = self.node(f"{hands}.layer")
-                if isinstance(got, KeyNode):       # (a keyed layer is still the layer)
-                    got = got.inputs["image"]
-                beside = got if isinstance(got, HandsLayer) else None
-            n = split_instance(hands)[1]
-            return self._keep(HandsGuide(wired_guide_name(n), beside=beside,
-                                         hands=self._from(f"{name}.hands")))
+            # its hands the wire into its `hands`, and the camera it sees them
+            # through the wire into its `camera` (none: the reference eye; a
+            # camera is state, no node of the graph)
+            n = split_instance(hands_of(name))[1]
+            cam = self._one(f"{name}.camera")
+            return self._keep(HandsGuide(wired_guide_name(n), hands=self._from(f"{name}.hands"),
+                                         camera=cam.src if cam is not None else None))
         pin = scene_pin(name)
         if pin is not None and pin[1] == "cover":
             # a scene's faces' coverage mask, made once (each scene its own)
@@ -7585,7 +7544,6 @@ class _Build:
 
         for node in roots:
             add(node)
-        self._split(layers)
         g.placed_names = frozenset(
             n.effect for n in g.nodes.values() if isinstance(n, Effect) and n.placed)
         g.relink()
@@ -7667,40 +7625,6 @@ class _Build:
                 continue
             target.inputs[STACK_PORT] = src
             src.read_as_stack = True
-
-    def _split(self, layers: tuple[HandsLayer, ...]) -> None:
-        """How each layer splits its guide out (`HandsLayer.split`): always
-        while its hands are also in the scene or an effect reads the layer
-        (the guide is never folded), else while an effect it reaches is
-        live (the slots a through output wires)."""
-        readers: dict[int, list[Node]] = {}
-        for c in self.g.nodes.values():
-            for src in c.inputs.values():
-                if src is not None:
-                    readers.setdefault(id(src), []).append(c)
-        # (the hands in any scene)
-        held = {id(g) for sc in self.built if isinstance(sc, Scene) for g in sc.geometries()}
-        for layer in layers:
-            on = any(isinstance(c, Effect)
-                     and c.inputs.get("image") is layer for c in readers.get(id(layer), ()))
-            if id(layer.inputs["hands"]) in held or on:
-                layer.split_guide = "always"
-                continue
-            down: list[str] = []
-            todo, seen = [layer], set()
-            while todo:
-                n = todo.pop()
-                for c in readers.get(id(n), ()):
-                    # (past an end an effect folds an output's picture: not
-                    # the layer bent before it: `into` never splits it)
-                    if id(c) in seen or isinstance(c, (Output, DelayWrite, Shown)):
-                        continue
-                    seen.add(id(c))
-                    if isinstance(c, Effect) and c.effect not in down:
-                        down.append(c.effect)
-                    todo.append(c)
-            layer.split_guide = "downstream"
-            layer.downstream = tuple(down)
 
 
 # ---------------------------------------------------------------- the proof

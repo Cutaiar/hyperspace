@@ -40,7 +40,7 @@ BASE = {
     "shape.1.depth4": 2.6,
     "shape.1.scale": 1.0, "shape.1.orientation.y": 0.5, "shape.1.orientation.x": 0.35,
     "shape.1.position.x": 0.0, "shape.1.position.y": 0.0,
-    "hands.1.on": True, "hands.1.alpha": 1.0, "hands.1.guide": 1, "hands.1.style": 0,
+    "hands.1.on": True, "hands.1.alpha": 1.0, "hands.1.guide.show": 1, "hands.1.style": 0,
     "dream.on": False,
     "palette.1.on": True, "palette.1.mix": 1.0, "palette.1.mode": 0,
     "palette.1.hue_from": 170.0, "palette.1.hue_to": 300.0, "palette.1.sat_from": 0.55,

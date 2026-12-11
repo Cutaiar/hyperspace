@@ -59,8 +59,9 @@ moderngl = pytest.importorskip("moderngl")
 # ---- the hands' frame helpers ----
 
 def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frames=4,
-          renderer: Renderer | None = None, t0: float = 2.0):
-    """(RGBA frame, renderer) after `frames` frames at 30 fps."""
+          renderer: Renderer | None = None, t0: float = 2.0, guide: G.GuideState | None = None):
+    """(RGBA frame, renderer) after `frames` frames at 30 fps; `guide` the
+    guide node's state (none: off)."""
     f = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
     r = renderer or Renderer(ctx, fx=fx)
     if renderer is None and fx is not None:      # its run, as a load lands it
@@ -68,7 +69,8 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = on, alpha
     r.hands_source = src
     s = faces_view(nodes={SHAPE: ShapeState.at(ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
-                                              pitch=VIEW["pitch"])})
+                                              pitch=VIEW["pitch"]),
+                          "hands.1.guide": guide if guide is not None else G.GuideState()})
     for k in range(frames):
         f.use()
         ctx.viewport = (0, 0, W, H)
@@ -93,8 +95,8 @@ def _routed_rig(tmp_path, rows):
 
 
 def _tethered(ctx, tmp_path):
-    """A renderer drawing the guide beside each hand with tethers on, its
-    ghost.* params in a registry of its own, and the source it reads."""
+    """A renderer, its guide's params (beside each hand, tethers on) in a
+    registry of their own, the source it reads and the guide's state."""
     from hyperspace.params import Registry
 
     router, io = _routed_rig(tmp_path, ["hand:left.x", "hand:left.roll", "hand:right.y"])
@@ -105,11 +107,12 @@ def _tethered(ctx, tmp_path):
              gates=io.gates, layout=io.layout, frame=io.frame)
     r = Renderer(ctx)
     reg = Registry()
-    G.register(reg, "hands.1", r.ghost_of("hands.1").state)
+    st = G.GuideState()
+    G.register_guide(reg, "hands.1.guide", st)
     r.hands_router = router
-    reg["hands.1.guide"].set(1)
-    reg["hands.1.tethers"].set(True)
-    return r, reg, src
+    reg["hands.1.guide.show"].set(1)
+    reg["hands.1.guide.tethers"].set(True)
+    return r, reg, src, st
 
 
 # ---- a driver that refuses a program ----
@@ -264,10 +267,10 @@ def test_a_failed_hands_build_leaves_the_no_hands_frame_and_retries(ctx, tmp_pat
         assert not np.array_equal(on, base_later) and gh._fbo is not None
         return
 
-    gimbals_r, _, src = _tethered(ctx, tmp_path)
-    gimbals_r.ghost_of("hands.1").state.tethers = False
-    gimbals, _ = frame(ctx, src=src, renderer=gimbals_r)
-    r, reg, src = _tethered(ctx, tmp_path)
+    gimbals_r, _, src, gimbals_st = _tethered(ctx, tmp_path)
+    gimbals_st.tethers = False
+    gimbals, _ = frame(ctx, src=src, renderer=gimbals_r, guide=gimbals_st)
+    r, reg, src, st = _tethered(ctx, tmp_path)
     tries = []
     with monkeypatch.context() as m:
         if where == "build":
@@ -280,18 +283,18 @@ def test_a_failed_hands_build_leaves_the_no_hands_frame_and_retries(ctx, tmp_pat
                 tries.append(1)
                 raise OSError("no font")
             m.setattr(G.TetherLabels, "_label", no_font)
-        out, _ = frame(ctx, src=src, renderer=r)          # four frames, none raises
-    assert reg["hands.1.tethers"].value is True and r.ghost_of("hands.1").state.tethers is True
+        out, _ = frame(ctx, src=src, renderer=r, guide=st)    # four frames, none raises
+    assert reg["hands.1.guide.tethers"].value is True and st.tethers is True
     assert len(tries) == 1                                # once, not every frame
     assert r.ghost_of("hands.1").error.startswith("ghost tethers: ")
     assert np.array_equal(out, gimbals)                   # the hands and the guide, no tethers
     assert out[..., 3].min() == 255
     # switched off and on: tried again, and now the labels draw
     r.ghost_of("hands.1").state.on = False
-    frame(ctx, src=src, renderer=r, on=False, frames=1)
+    frame(ctx, src=src, renderer=r, on=False, frames=1, guide=st)
     assert r.ghost_of("hands.1").error == ""
-    again, _ = frame(ctx, src=src, renderer=r, t0=4.0)
-    gimbals_later, _ = frame(ctx, src=src, renderer=gimbals_r, t0=4.0)
+    again, _ = frame(ctx, src=src, renderer=r, t0=4.0, guide=st)
+    gimbals_later, _ = frame(ctx, src=src, renderer=gimbals_r, t0=4.0, guide=gimbals_st)
     assert r.ghost_of("hands.1").error == ""
     assert (np.abs(again[..., :3].astype(int) - gimbals_later[..., :3]).sum(axis=2) > 30).sum() > 50
 

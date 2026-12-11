@@ -50,7 +50,6 @@ from render._17 import (
     routed_rig,
     shot,
     span,
-    today,
     values,
 )
 
@@ -62,9 +61,10 @@ def test_the_params_are_the_looks_but_the_mirror_off_by_default_and_learnable(tm
     # a hands node's look is the loadable patch's; the mirror the tracker's, the room's
     assert "ghost" not in SHARED_META_GROUPS
     declare_nodes(reg, "hands", ["hands.1"])
+    declare_nodes(reg, "guide", ["hands.1.guide"])
     reg.node_state["hands.1"].__dict__.update(vars(GhostState()))   # (the neutral draw)
-    for pid in ("hands.1.on", "hands.1.alpha", "hands.mirror", "hands.1.guide", "hands.1.tethers",
-                "hands.1.style"):
+    for pid in ("hands.1.on", "hands.1.alpha", "hands.mirror", "hands.1.guide.show",
+                "hands.1.guide.tethers", "hands.1.style"):
         p = reg[pid]
         want = "shared_meta" if pid == "hands.mirror" else "patch"
         assert p.persist and part_of(p) == want, pid
@@ -72,7 +72,11 @@ def test_the_params_are_the_looks_but_the_mirror_off_by_default_and_learnable(tm
         # hand or an LFO; the rest are settings (still learnable on the desk)
         assert p.modulatable is (pid in ("hands.1.on", "hands.1.alpha")), pid
     assert reg["hands.1.on"].value is False and 0.0 < reg["hands.1.alpha"].value <= 1.0
-    assert G.GUIDES[reg["hands.1.guide"].value] == "OFF" and reg["hands.1.tethers"].value is False
+    assert G.GUIDES[reg["hands.1.guide.show"].value] == "OFF"
+    assert reg["hands.1.guide.tethers"].value is False
+    # the guide's params are its own node's, never its hands node's
+    assert "hands.1.guide" not in reg and "hands.1.tethers" not in reg
+    assert reg["hands.1.guide.show"].group == G.GUIDE_GROUP != reg["hands.1.on"].group
     assert reg["hands.1.style"].names == G.STYLES and G.STYLES[reg["hands.1.style"].value] == "HANDS"
 
 
@@ -93,8 +97,9 @@ def test_the_show_look_is_bones_in_plain_on_at_50_and_the_bare_state_stays_neutr
     st = G.show_look()
     assert st.on and st.alpha == 0.5
     assert G.STYLES[st.style] == "BONES" and G.MATERIALS[st.material] == "PLAIN"
-    held = G.GhostState(mirror=True, guide=1)
-    assert G.show_look(held) is held and held.mirror and held.guide == 1 and held.on
+    held = G.GhostState(mirror=True, style=2)
+    assert G.show_look(held) is held and held.mirror and held.on
+    assert G.STYLES[held.style] == "BONES"
     bare = G.GhostState()
     assert not bare.on and bare.style == 0 and bare.material == 0
 
@@ -642,7 +647,7 @@ def test_one_layer_composites_onto_many_targets_as_draw_does(ctx):
         assert ctx.fbo is got and ctx.viewport == (0, 0, W, H)
         assert np.array_equal(px(got), px(want))
         got.release()
-    assert b.guide_tex is None                           # no guide layer asked for: one layer
+    assert b.guide_tex is None                           # the layer draws no guide
     b.source = tracker({})                             # no hand: no layer, nothing composited
     assert not b.layer((W, H), 2.0) and b.tex is None
     empty = ground()
@@ -662,8 +667,7 @@ def test_tethers_draw_only_when_toggled_and_keep_the_alpha(ctx, tmp_path):
     def shot_(tethers):
         r = Renderer(ctx)
         r.hands_router = router
-        r.ghost_of("hands.1").state.guide, r.ghost_of("hands.1").state.tethers = 1, tethers
-        return frame(ctx, src=src, renderer=r)
+        return frame(ctx, src=src, renderer=r, guide=1, tethers=tethers)
 
     gimbals, _ = shot_(False)
     tethered, r = shot_(True)
@@ -672,9 +676,8 @@ def test_tethers_draw_only_when_toggled_and_keep_the_alpha(ctx, tmp_path):
     assert tethered[..., 3].min() == 255 and r.ghost_of("hands.1").error == ""
     r2 = Renderer(ctx)
     r2.hands_router = router
-    r2.ghost_of("hands.1").state.guide, r2.ghost_of("hands.1").state.tethers = 0, True     # no guide: no tethers
     plain, _ = frame(ctx, src=src)
-    no_guide, _ = frame(ctx, src=src, renderer=r2)
+    no_guide, _ = frame(ctx, src=src, renderer=r2, tethers=True)     # no guide: no tethers
     assert np.array_equal(no_guide, plain)
 
 
@@ -726,23 +729,20 @@ def test_the_guide_draws_beside_and_on_the_hand_and_keeps_the_alpha(ctx):
     src = guided_src()
     plain, _ = frame(ctx, src=src)
     for g in (1, 2):
-        r = Renderer(ctx)
-        r.ghost_of("hands.1").state.guide = g
-        out, _ = frame(ctx, src=src, renderer=r)
+        out, _ = frame(ctx, src=src, guide=g)
         diff = np.abs(out[..., :3].astype(int) - plain[..., :3]).sum(axis=2) > 30
         assert diff.sum() > 300, G.GUIDES[g]
         assert out[..., 3].min() == 255
 
 
 @pytest.mark.slow
-def test_the_guide_is_its_own_layer_apart_from_the_hands(ctx):
-    """In every style the hands' layer with the guide split off is the
-    same bytes as a ghost with no guide, and the guide is in `guide_tex`,
-    drawn behind the hands' depth: where the one-layer picture shows the
-    guide, the guide layer shows the same colour; where a palm hides an ON HAND
-    gauge, the guide layer is empty. With the guide off there is no guide layer, and
-    no style reads the guide: a pose's parts are the same with its guide
-    rows or without."""
+def test_the_guide_is_a_picture_of_its_own_apart_from_the_hands(ctx):
+    """In every style the hands' layer is the same bytes whatever the guide
+    says, and the guide is its own picture (`draw_guide` into `guide_tex`),
+    drawn behind the hands' depth for HANDS: where a palm hides an ON HAND
+    gauge, the guide picture is empty. With the guide off there is no guide
+    picture, and no style reads the guide: a pose's parts are the same with
+    its guide rows or without."""
     poses, _, _ = guided_poses()
     for p in poses:
         assert p.guide[0] and p.guide[1]
@@ -752,41 +752,34 @@ def test_the_guide_is_its_own_layer_apart_from_the_hands(ctx):
             assert repr(fn(p)) == repr(fn(bare))
     src = guided_src()
 
-    def layers(guide, split, style=0):
+    def drawn(guide, style=0):
         gh = Renderer(ctx).ghost_of("hands.1")
-        gh.state.on, gh.state.alpha, gh.state.guide, gh.state.style = True, 1.0, guide, style
+        gh.state.on, gh.state.alpha, gh.state.style = True, 1.0, style
         gh.source = src
         for k in range(4):                                # faded fully in
-            assert gh.layer((W, H), 1.0 + k / 30, split_guide=split)
+            assert gh.layer((W, H), 1.0 + k / 30)
+        drew = gh.draw_guide((W, H), gh.now, G.GuideState(show=guide))
         rd = lambda t: np.frombuffer(t.read(), dtype=np.uint8).reshape(H, W, 4).astype(int)
-        return gh, rd(gh.tex), (rd(gh.guide_tex) if gh.guide_tex is not None else None)
+        return gh, rd(gh.tex), (rd(gh.guide_tex) if drew else None)
 
     seen = set()
     for style in range(len(G.STYLES)):
-        _, hands, none = layers(0, True, style)
+        _, hands, none = drawn(0, style)
         assert none is None
-        _, split, ro = layers(2, True, style)
-        assert np.array_equal(split, hands), G.STYLES[style]
+        _, same, ro = drawn(2, style)
+        assert np.array_equal(same, hands), G.STYLES[style]
         assert ro is not None and ro[..., 3].max() == 255
         seen.add(hands.tobytes())
     assert len(seen) == len(G.STYLES)                             # a different layer each
 
-    _, hands_only, none = layers(0, True)
-    assert none is None                                   # no guide: no guide layer
-    for guide in (1, 2):
-        _, single, none = layers(guide, False)
-        assert none is None
-        gh, hands, ro = layers(guide, True)
-        assert np.array_equal(hands, hands_only), G.GUIDES[guide]
-        solid = ro[..., 3] == 255
-        assert solid.sum() > 150
-        assert np.abs(ro[solid] - single[solid]).max() <= 1
-        if guide == 2:                                    # on the palm: partly hidden by it
-            hidden = (single[..., 3] == 255) & (np.abs(single - hands_only).sum(axis=2) == 0) \
-                & (hands_only[..., 3] == 255)
-            assert hidden.sum() > 500 and ro[hidden][..., 3].max() == 0
-        gh.layer((W, H), 1.2, split_guide=False)              # asked for nothing: back to one layer
-        assert gh.guide_tex is None
+    _, hands_only, _ = drawn(0)
+    gh, _, ro = drawn(2)
+    # on the palm: partly hidden by it — where the hands are solid, little of the gauge shows
+    solid_hands = hands_only[..., 3] == 255
+    assert (ro[..., 3] == 255).sum() > 150
+    assert ((ro[..., 3] > 0) & solid_hands).sum() < (ro[..., 3] > 0).sum()
+    assert not gh.draw_guide((W, H), gh.now, G.GuideState(show=0))   # asked for nothing
+    assert gh.guide_tex is None
 
 
 @pytest.mark.slow
@@ -795,20 +788,21 @@ def test_the_guide_is_its_own_layer_apart_from_the_hands(ctx):
 def test_the_guide_is_drawn_plain_and_unbent_under_every_material_and_effect(
         ctx, style, guide):
     """The guide shows what the hands are sending, not part of the
-    look: the hands take the material and the effects, the guide's own
-    layer does not. Under every material its pixels are the PLAIN ones
-    while the hands change; with the hands through the effects the guide
-    is the same pixels as over them and as the single-layer frame; not
-    needed (no through, no guide, no effect on) no guide layer is drawn."""
+    look: the hands take the material, the guide's own picture does not —
+    under every material its pixels are the PLAIN ones while the hands
+    change. Laid over the picture after the effects (the factory frame),
+    the effects never bend it: its pixels are the same with the effects on
+    as with none."""
     src = guided_src({"right": both(right="open")["right"]})
     seen = {}
     for mat in range(len(G.MATERIALS)):
         gh = Renderer(ctx).ghost_of("hands.1")
-        gh.state.on, gh.state.alpha, gh.state.guide = True, 1.0, guide
+        gh.state.on, gh.state.alpha = True, 1.0
         gh.state.style, gh.state.material = G.STYLES.index(style), mat
         gh.source = src
         for k in range(4):
-            assert gh.layer((W, H), 1.0 + k / 30, split_guide=True)
+            assert gh.layer((W, H), 1.0 + k / 30)
+        assert gh.draw_guide((W, H), gh.now, G.GuideState(show=guide))
         rd = lambda t: np.frombuffer(t.read(), dtype=np.uint8).reshape(H, W, 4).astype(int)
         seen[mat] = rd(gh.tex), rd(gh.guide_tex)
     plain_hands, plain_guide = seen[0]
@@ -816,8 +810,8 @@ def test_the_guide_is_drawn_plain_and_unbent_under_every_material_and_effect(
     for mat in range(1, len(G.MATERIALS)):
         hands, guide_px = seen[mat]
         assert not np.array_equal(hands, plain_hands), G.MATERIALS[mat]   # the hands changed
-        # where a glass palm hides an ON HAND gauge the guide layer is empty, so only the
-        # pixels both layers draw are compared; a gauge beside the hand is never hidden
+        # where a glass palm hides an ON HAND gauge the guide picture is empty, so only the
+        # pixels both draw are compared; a gauge beside the hand is never hidden
         both_solid = (guide_px[..., 3] == 255) & (plain_guide[..., 3] == 255)
         assert both_solid.sum() > 150, (style, G.MATERIALS[mat])
         assert np.array_equal(guide_px[both_solid], plain_guide[both_solid]), (
@@ -830,29 +824,14 @@ def test_the_guide_is_drawn_plain_and_unbent_under_every_material_and_effect(
         r.ghost_of("hands.1").state.style = G.STYLES.index(style)
         return r
 
-    fx = ("warp.1", "kaleido.1")
-    r = make_rig(effects=fx, guide=guide)
-    over, through, alone = run(ctx, r, wviews(ctx, r, O.Switches(), Thru(), Thru(picture=False)))
-    assert r.stats["split_guide"] is True and r.ghost_of("hands.1").guide_tex is not None
+    r = make_rig(effects=("warp.1", "kaleido.1"), guide=guide)
+    bent, = run(ctx, r, views(ctx, O.Switches()))
     solid = guide_alpha(r) == 255
     assert solid.sum() > 150
-    for img in (through, alone):
-        assert np.array_equal(img[solid], over[solid])
-    single = today(ctx, make_rig(effects=fx, guide=guide))         # the guide in the hands' layer
-    assert np.array_equal(over[solid], single[solid])
-    # not needed: no through pipeline — today's frame, no guide layer drawn
-    r2 = make_rig(effects=fx, guide=guide)
-    a, b = run(ctx, r2, views(ctx, O.Switches(), O.Switches(picture=False)))
-    assert r2.ghost_of("hands.1").guide_tex is None and r2.stats["split_guide"] is False
-    assert np.array_equal(a, single)
-    # …or no guide
-    r3 = make_rig(effects=fx)
-    run(ctx, r3, wviews(ctx, r3, O.Switches(), Thru()))
-    assert r3.ghost_of("hands.1").guide_tex is None and r3.stats["split_guide"] is False
-    # …or no effect on: through is over, and the guide layer is not split
-    r4 = make_rig(effects=(), guide=guide)
-    a, b = run(ctx, r4, wviews(ctx, r4, O.Switches(), Thru()))
-    assert r4.ghost_of("hands.1").guide_tex is None and np.array_equal(a, b)
+    r0 = make_rig(effects=(), guide=guide)
+    plain, = run(ctx, r0, views(ctx, O.Switches()))
+    assert np.array_equal(bent[solid], plain[solid])
+    assert not np.array_equal(bent, plain)                    # the effects ran
 
 
 @pytest.mark.slow

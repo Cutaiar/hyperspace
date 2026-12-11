@@ -92,8 +92,10 @@ def guided_src(skel=None):
 
 
 def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frames=4,
-          renderer: Renderer | None = None, t0: float = 2.0):
-    """(RGBA frame, renderer) after `frames` frames at 30 fps."""
+          renderer: Renderer | None = None, t0: float = 2.0, guide: int = 0,
+          tethers: bool = False):
+    """(RGBA frame, renderer) after `frames` frames at 30 fps; `guide` and
+    `tethers` the guide node's (`hands.1.guide.show`, `.tethers`)."""
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
     r = renderer or Renderer(ctx, fx=fx)
     if renderer is None and fx is not None:      # its run, as a load lands it
@@ -101,7 +103,8 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
     r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = on, alpha
     r.hands_source = src
     s = ViewState(nodes={SHAPE: ShapeState.at(ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
-                                              pitch=VIEW["pitch"])})
+                                              pitch=VIEW["pitch"]),
+                         "hands.1.guide": G.GuideState(show=guide, tethers=tethers)})
     for k in range(frames):
         fbo.use()
         ctx.viewport = (0, 0, W, H)
@@ -116,11 +119,12 @@ def guided_poses(skel=None, guide=2, mirror=False, style=0):
     """(poses with their guide rows, view_proj, eye) from a Ghost with no
     GL drawn, the synthetic hands faded fully in."""
     gh = G.Ghost(None)
-    gh.state.on, gh.state.guide, gh.state.mirror, gh.state.style = True, guide, mirror, style
+    gh.state.on, gh.state.mirror, gh.state.style = True, mirror, style
     gh.source = guided_src(skel)
     for k in range(4):
         got = gh.poses(1.0 + k / 30, W / H)
-    return got
+    poses = gh.guided(got[0], G.GuideState(show=guide)) if guide else got[0]
+    return poses, got[1], got[2]
 
 
 def palm_only() -> dict:

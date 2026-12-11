@@ -32,8 +32,10 @@ LOADABLE_KIND = "hyperspace.loadable"
 # keeping only its path, its place along w, its room placement and framing;
 # an output taking one picture, `image` — no wire into an output's `hands`,
 # `guide` or `depth`, no bus cut on one, no `laid` on a hands entry: what is
-# laid over a picture is a composite's)
-SAVE_VERSION = 27
+# laid over a picture is a composite's; the hands guide's params its own,
+# `hands.<n>.guide.show` and `.tethers`, and its camera a wire into its
+# `camera`)
+SAVE_VERSION = 28
 SAVE_SCHEMA = f"{LOADABLE_KIND}/{SAVE_VERSION}"
 # the loadable patch's bus cuts, `graph.BusCuts`'s JSON
 BUS_KEY = "bus"

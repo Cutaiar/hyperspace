@@ -135,18 +135,19 @@ def test_a_pair_learn_on_a_meta_param_lands_nothing_and_says_the_rule(tmp_path):
 
 
 def test_a_hand_learn_on_a_setting_is_refused_naming_the_road_that_can(rig):
-    """`hands.mirror`, `.guide`, `.tethers` and `.style` are
-    not modulatable. A hand completing a learn armed on one (the panel
+    """`hands.mirror`, a guide's `.show` and `.tethers` and a hands node's
+    `.style` are not modulatable. A hand completing a learn armed on one (the panel
     never offers Learn hand there; a bare arm can still get here) makes no
     row, holds no question, ends the learn and says why in a line the
     performer can read; a modulatable ghost param still learns."""
     lrn, t = rig.learn, rig.table
     declare_nodes(rig.reg, "hands", ["hands.1"])             # a hands node the graph holds
+    declare_nodes(rig.reg, "guide", ["hands.1.guide"])       # …and its guide
     lrn.arm("hands.mirror", "hand:right")               # the room's: the meta controller's
     lrn.learn_source("hand:right.x")
     assert lrn.refused and lrn.learning is None and t.owner("hands.mirror") is None
     assert "hands.mirror is the meta controller's" in lrn.last
-    for pid in ("hands.1.guide", "hands.1.tethers", "hands.1.style"):
+    for pid in ("hands.1.guide.show", "hands.1.guide.tethers", "hands.1.style"):
         n = len(t.bindings)
         lrn.arm(pid, "hand:right")
         lrn.learn_source("hand:right.x")
@@ -189,10 +190,11 @@ def test_stick_drift_never_ends_a_pad_learn_a_button_can_land(
     leaves the learn armed and a button still lands it."""
     reg, table, lrn = road(request, tmp_path)
     declare_nodes(reg, "hands", ["hands.1"])                 # a hands node the graph holds
+    declare_nodes(reg, "guide", ["hands.1.guide"])           # …and its guide
     pid = which or _setting(reg)
     assert lrn.routable(reg["shape.1.bright"])
     assert not lrn.routable(reg[pid]) and not lrn.routable(None)
-    assert not lrn.routable(reg["hands.1.guide"])                     # not modulatable
+    assert not lrn.routable(reg["hands.1.guide.show"])                # not modulatable
     pad = ScriptedPad()
     pad.frame()
     lrn.arm(pid, "pad")

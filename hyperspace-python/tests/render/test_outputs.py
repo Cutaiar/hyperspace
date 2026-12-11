@@ -164,12 +164,12 @@ def test_overlay_adds_the_hands_coverage_before_or_after(ctx):
 @pytest.mark.slow
 def test_through_with_no_effect_on_is_hands_over(ctx):
     """With no effect on, a through window draws what the hands over draws,
-    and with no guide there is no guide layer layer."""
+    and with no guide there is no guide picture."""
     S = O.Switches
     r = rig(ctx, effects=())
     a, b, c, d = run(ctx, r, wviews(ctx, r, S(), Thru(), S(picture=False), Thru(picture=False)))
     assert np.array_equal(a, b) and np.array_equal(c, d)
-    assert r.stats["split_guide"] is False
+    assert r.ghost_of("hands.1").guide_tex is None
 
 
 @pytest.mark.slow
@@ -391,7 +391,7 @@ def test_a_flipped_output_is_its_picture_mirrored_once(ctx, fx, fy):
     plain, other = run(ctx, r0, wviews(ctx, r0, S(), Thru()))
     r = rig(ctx, guide=1)
     flipped, still = run(ctx, r, wviews(ctx, r, S(flip_x=fx, flip_y=fy), Thru()))
-    assert r.ghost_of("hands.1").guide_tex is not None and r.stats["layer"] and r.stats["split_guide"]
+    assert r.ghost_of("hands.1").guide_tex is not None and r.stats["layer"]
     assert np.array_equal(flipped, mirror(plain, fx, fy))
     assert np.array_equal(still, other)                       # output 2 untouched
     assert not np.array_equal(flipped, plain)

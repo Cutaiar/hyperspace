@@ -318,3 +318,54 @@ ratchet before the next. Baseline before step 1: fast tier 5845 passed,
   engine in `tools/panel_reach.py`).
 - The kind-recognisers are left as they are for step 3, which removes
   them; no test showed a disagreement worth a fix first.
+
+### Step 2 — the guide draws itself, with its own params
+
+- `HandsGuide` always draws (`Ghost.draw_guide`, which `Ghost.guided`
+  feeds the marks and tethers): through the camera wired into a new
+  `hands.<n>.guide.camera` port, else the reference eye (`Settled.layer`).
+  `beside`, `HandsLayer.split` / `split_guide` / `downstream` /
+  `guide_image`, `_Build._split`, `Ghost.layer`'s `split_guide` and
+  `hands` arguments and the `split_guide` stat are gone. A layer never
+  draws the guide.
+- The guide's params are `hands.<n>.guide.show` and
+  `hands.<n>.guide.tethers` (group `guide`) over a `ghost.GuideState`
+  stored under `hands.<n>.guide`, a node kind of its own in
+  `params.NODE_PARAMS`; the guide node reads it as any id-rule node
+  reads its state (`Frame.state`). They are settings, so they have no
+  canvas port: the guide has a small hand-built block
+  (`hands.panel.guide_node`) on its side pane and a folded group's.
+- **Differs from §2.3:** the guide has no opacity param of its own. It
+  is laid at its hands node's `hands.<n>.alpha` until step 3, then by its
+  composite's `over_alpha` (§2.4): one place for an opacity, not two.
+- The migration step `tools/migration/handsnodes.py` starts here,
+  `hyperspace.loadable/28` and `hyperspace.patch/18`. `bindings.json` is
+  not bumped: it keeps the meta controller's rows only, and no hands
+  node's or guide's param is one. A guide alone beside hands drawn in a
+  scene was seen through that scene's camera (the hands' settle camera);
+  the step wires that camera into the guide's `camera` so the marks stay
+  on the hands (the three world-check fixtures, `hands-glass-only`,
+  `segment-motion`). A guide value whose graph holds no guide of those
+  hands is dropped and said (`cloud-test`'s `hands.1.guide: 0`).
+- The corpus was lifted from the branch's base by a scratch writer that
+  re-renders each file in its own formatting (whole-file styles where one
+  reproduces the file exactly, else only the top-level keys that changed,
+  each in the style its old value was written in).
+- Frame time, the factory overlay with two synthetic hands, software GL
+  (Mesa llvmpipe, four cores), median of 30 frames after 5 warm-up, a
+  relative number only:
+
+  | | before | after |
+  |---|---|---|
+  | 1920×1080, guide beside, one window | 48.1 ms | 73.2 ms |
+  | 1920×1080, guide beside, two windows | 58.9 ms | 85.7 ms |
+  | 1920×1080, guide off, one window | 48.5 ms | 40.8 ms |
+  | 1920×1080, guide off, two windows | 57.7 ms | 49.1 ms |
+  | 1280×720, guide beside, one window | 30.7 ms | 42.0 ms |
+  | 1280×720, guide beside, two windows | 40.9 ms | 46.3 ms |
+
+  With the guide on it is now a picture of its own — a second
+  multisampled target cleared, drawn (the hands' depth first, for
+  HANDS) and resolved — where before the layer held it whenever no
+  effect followed; software GL pays for full-frame passes far more than
+  the Mac's GPU, so the rig's number is a hand check (§5).

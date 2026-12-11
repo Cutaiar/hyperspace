@@ -1116,10 +1116,10 @@ def param_ids(reg, nid: str) -> list[str]:
     # a node's own params, read off their ids (`view.node_owner`: an
     # id-rule node's, an effect's, a hands node's or a channel's
     # `<id>.<key>`, a keyed node's `<id>.key.<knob>`; an effect's slot shows
-    # its effect's knobs, a hands layer and guide their hands node's)
+    # its effect's knobs, a hands layer its hands node's)
     kind = kind_of(name)
     mine = (rgraph.effect_of(name) if kind == "slot"
-            else rgraph.hands_of(name) if kind in ("layer", "guide") else name)
+            else rgraph.hands_of(name) if kind == "layer" else name)
     own = [p.id for p in reg if not p.alias
            and (node_owner(p.id) in (name, mine) or canvas_node(node_owner(p.id)) == name)]
     ids = []
@@ -2077,7 +2077,7 @@ def _sub_group(pid: str, p: Param | None) -> str:
     node = rgraph.effect_owner(pid)
     if node is not None:
         return node
-    if p.group == "ghost":
+    if p.group in ("ghost", "guide"):
         return node_owner(pid) or p.group
     if p.group in ("fx", "output"):
         seg = pid.split(".")

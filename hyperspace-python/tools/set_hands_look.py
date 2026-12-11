@@ -19,8 +19,8 @@ lists them (`migrate_library.loadable_files`: hidden folders, dot-files,
 
 - every hands node's ``hands.<n>.on``, ``.alpha``, ``.style`` and
   ``.material`` the graph holds (an entry or a wire naming it) are set to the
-  show look. ``guide``, ``tethers`` and the room's ``hands.mirror`` are not
-  touched, nor any route or desk row onto them.
+  show look. The guide's own params (``hands.<n>.guide.*``) and the room's
+  ``hands.mirror`` are not touched, nor any route or desk row onto them.
 
 No wire is added or moved: where the hands are drawn is the patch's own
 wiring (in the scene, or laid over a picture by GRAPH's starters ▸ hands

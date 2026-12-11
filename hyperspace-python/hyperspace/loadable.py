@@ -144,6 +144,7 @@ from .graph import (
     BusCuts,
     GraphError,
     GraphSpec,
+    GuideAt,
     PatternAt,
     ShapeAt,
     Wiring,
@@ -167,6 +168,7 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     DELAY_GROUP,
     DEPTH_TAPER,
     DEPTH_UNIT,
+    GUIDE_KIND,
     HANDMASK_GROUP,
     HANDS_KIND,
     MATTE_GROUP,
@@ -293,6 +295,15 @@ def _numbered(spec: GraphSpec, cls, kind: str) -> list[str]:
     names |= {n for w in spec.all_wires() for n in (w.src, w.node)
               if store_kind(n) == kind}
     return sorted(names, key=lambda n: split_instance(n)[1])
+
+
+def _guides(spec: GraphSpec) -> list[str]:
+    """The hands guides section `spec` holds, by their entries or a wire
+    naming one (`hands.1.guide` …), in number order."""
+    names = {x.name for x in spec.frame_nodes if isinstance(x, GuideAt)}
+    names |= {n for w in spec.all_wires() for n in (w.src, w.node)
+              if store_kind(n) == GUIDE_KIND}
+    return sorted(names, key=lambda n: int(n.split(".")[1]))
 
 
 def shape_states(doc: Any) -> dict[str, dict]:
@@ -570,6 +581,8 @@ class GraphSection:
                 "cloud": [c.name for c in spec.clouds],
                 # the composites, by their entries
                 "composite": [c.name for c in spec.composites()],
+                # the hands guides, by a wire naming one
+                "guide": _guides(spec),
                 # the shapes and the faces patterns, by their entries or a
                 # wire naming one
                 "shape": _numbered(spec, ShapeAt, SHAPE_KIND),

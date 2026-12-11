@@ -18,8 +18,9 @@ Top to bottom:
                            it reads absent. Beside it a height gauge: a
                            tick per hand, a bracket for the box's y
   ghost hands              each hands node's switch; while on, Opacity
-                           and "more ▸" (Mirror, Tethers, the ghost's
-                           notes), then Style, Material and Guide (see
+                           and "more ▸" (Mirror, the ghost's notes),
+                           then Style and Material (the guide is its own
+                           node's, `hands.<n>.guide`; see
                            ghost_node)
   the axes               one row each: the output y as a white bar,
                            where the hand is (the shaped target) as a
@@ -255,6 +256,7 @@ GHOST_MORE = "more ▸"          # the chip that opens the ghost's popup
 GHOST_MORE_WARN = "! more ▸"   # …while the popup holds a note to read
 GHOST_POPUP = "##{node}.more"
 HANDS_NODE = re.compile(r"hands\.[1-9][0-9]*")     # a hands node's id, by the id rule
+GUIDE_NODE = re.compile(r"hands\.[1-9][0-9]*\.guide")     # a hands guide node's id
 
 
 def hands_nodes(reg) -> list[str]:
@@ -275,9 +277,9 @@ def _ghost(panel) -> None:
 def ghost_node(panel, node: str) -> None:
     """Hands node `node`'s display. Two lines while it is on — the page has
     no room for a third (tests/panel/test_pane_fit.py): ``[x] Hands 1 on
-    OPACITY [slider]  more ▸`` then ``STYLE [combo]  GUIDE [combo]``.
+    OPACITY [slider]  more ▸`` then ``STYLE [combo]  MATERIAL [combo]``.
     "more ▸" opens a popup with the room's Mirror (the tracker's
-    `hands.mirror`), Tethers once a guide is on, and the node's notes;
+    `hands.mirror`) and the node's notes;
     while there is a note the chip reads "! more ▸" in the warning colour
     and its hover says it. Each group goes on the line only when it fits
     beside what is there, so a narrower panel wraps it rather than drawing
@@ -311,8 +313,7 @@ def ghost_node(panel, node: str) -> None:
         imgui.same_line()
     _more_chip(panel, node, more, notes)
     for k, (pid, label) in enumerate(((f"{node}.style", "Style"),
-                                     (f"{node}.material", "Material"),
-                                     (f"{node}.guide", "Guide"))):
+                                     (f"{node}.material", "Material"))):
         if pid not in reg:
             continue
         lw = ui._micro_width(label) + ui.LABEL_GAP
@@ -322,6 +323,25 @@ def ghost_node(panel, node: str) -> None:
         panel._label_cell(label, width=lw)
         panel._combo(pid, cw)
     _more_popup(panel, node, notes)
+
+
+def guide_node(panel, node: str) -> None:
+    """Hands guide node `node`'s controls (`hands.1.guide`): ``GUIDE [combo]
+    [x] Tethers`` on one line, Tethers on the next where the line has no
+    room, greyed while the guide is off. Its params are settings (never
+    modulated), so they have no port on the canvas: this block is their
+    row on the node's side pane and on a folded group's."""
+    show = panel.reg.get(f"{node}.show")      # (declared with its tethers, or neither)
+    if show is None:
+        return
+    right = imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x
+    panel._label_cell("Guide", width=ui._micro_width("Guide") + ui.LABEL_GAP)
+    panel._combo(f"{node}.show", _combo_w(show.names))
+    if _beside(right, ui.check_w("Tethers")):
+        imgui.same_line()
+    imgui.begin_disabled(not show.value)
+    panel._check(f"{node}.tethers", "Tethers")
+    imgui.end_disabled()
 
 
 def _beside(right: float, w: float) -> bool:
@@ -374,25 +394,16 @@ def _more_chip(panel, node: str, label: str, notes) -> None:
                    ui.WARN if notes else None):
         imgui.open_popup(GHOST_POPUP.format(node=node))
     if imgui.is_item_hovered():
-        tip = "Mirror" + (" and Tethers" if f"{node}.tethers" in panel.reg else "")
-        ui.tooltip("\n".join([f"{tip}, and the hands' notes.", *(t for t, _ in notes)]))
+        ui.tooltip("\n".join(["Mirror, and the hands' notes.", *(t for t, _ in notes)]))
 
 
 def _more_popup(panel, node: str, notes) -> None:
-    """The room's mirror, the node's tethers and its notes, off "more ▸"."""
+    """The room's mirror and the node's notes, off "more ▸"."""
     if not imgui.begin_popup(GHOST_POPUP.format(node=node)):
         return
     reg = panel.reg
     if GHOST_MIRROR in reg:
         panel._check(GHOST_MIRROR, "Mirror")
-    if f"{node}.tethers" in reg:
-        guided = f"{node}.guide" not in reg or bool(reg[f"{node}.guide"].value)
-        imgui.begin_disabled(not guided)
-        panel._check(f"{node}.tethers", "Tethers")
-        imgui.end_disabled()
-        if not guided:
-            imgui.same_line()
-            imgui.text_disabled("with a guide on")
     if notes:
         imgui.separator()
         imgui.push_text_wrap_pos(imgui.get_cursor_pos_x() + GHOST_NOTE_W)

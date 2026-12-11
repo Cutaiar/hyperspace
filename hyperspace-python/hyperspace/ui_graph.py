@@ -4037,7 +4037,8 @@ def _group_side(panel, st: dict, view: graphview.View, g) -> None:
 def _group_controls(panel, st: dict, g) -> None:
     """A folded group's members' controls on its side pane, so what it holds
     is played without opening it: a hands node's own block (on, opacity,
-    style, material, guide: `ui_hands.ghost_node`), any other member's
+    style, material: `ui_hands.ghost_node`), a guide's (`ui_hands.guide_node`),
+    any other member's
     param rows (`_param_rows`) under its label. A member with no param is
     left to its chip."""
     for m in g.members:
@@ -4046,6 +4047,9 @@ def _group_controls(panel, st: dict, g) -> None:
         if rows and ui_hands.HANDS_NODE.fullmatch(name):
             ui._micro(m.label)
             ui_hands.ghost_node(panel, name)
+        elif ui_hands.GUIDE_NODE.fullmatch(name):
+            ui._micro(m.label)
+            ui_hands.guide_node(panel, name)
         elif rows:
             ui._micro(m.label)
             _param_rows(panel, st, m)
@@ -5987,6 +5991,9 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
         ui_lfo.view(panel, lf, getattr(getattr(router, "sources", None), "clock", None))
     if n.id == f"render:{rgraph.wired_hands_name(1)}":     # the hands node IS the hands page: where they are,
         ui_hands.body(panel, 1 / 60, strip=False)   # the pinches, the axes, calibration, the grip
+        return
+    if ui_hands.GUIDE_NODE.fullmatch(name):      # a guide's settings: its own block
+        ui_hands.guide_node(panel, name)
         return
     if _param_rows(panel, st, n):
         return

@@ -85,6 +85,7 @@ from . import (
     cameraids,
     diveids,
     handmaskids,
+    handsnodes,
     idrule,
     instanceids,
     outputports,
@@ -205,7 +206,11 @@ TWENTY_SIX = 26
 # `guide` and `depth` ports is composites into its `image` (`outputports`)
 TWENTY_SEVEN_SCHEMA = f"{LOADABLE_KIND}/27"
 TWENTY_SEVEN = 27
-SAVE_SCHEMA = TWENTY_SEVEN_SCHEMA
+# `/28`: the hands as plain nodes — the guide's own params and camera
+# (`handsnodes`)
+TWENTY_EIGHT_SCHEMA = f"{LOADABLE_KIND}/28"
+TWENTY_EIGHT = 28
+SAVE_SCHEMA = TWENTY_EIGHT_SCHEMA
 # an old section's first backdrop, which an effect placed after the scene sat after
 OLD_BACKDROP = "backdrop"
 # the keys `/10` retired: the module labels and the desk templates
@@ -3693,4 +3698,9 @@ def forward(doc: dict, specs: Specs, *, eye: dict | None = None, camera_at: Any 
         # what an output laid over its picture, composites into its `image`
         doc = outputports.loadable(doc, migrate_notes)
         doc = {**doc, "schema": TWENTY_SEVEN_SCHEMA}
+    if version is None or version < TWENTY_EIGHT:
+        # the hands as plain nodes, last
+        doc = handsnodes.loadable(doc, migrate_notes)
+        from_show = {handsnodes.rename(k) for k in from_show}
+        doc = {**doc, "schema": TWENTY_EIGHT_SCHEMA}
     return Forward(doc, tuple(notes), tuple(migrate_notes), migrated, frozenset(from_show))

@@ -200,11 +200,13 @@ GRAPH_WORDS = ("frame", "fx", "pattern", "shape", "switch", "delay", "resize", "
                "seq", "band", "key", "slot", "instances")
 # A hands node is `hands.<n>` by the same rule, its params `<node id>.<key>`
 # (`hands.1.alpha`) over its `ghost.GhostState` in the same store; its layer
-# and its guide are `<node id>.layer`, `<node id>.guide`. The tracker's own
+# and its guide are `<node id>.layer`, `<node id>.guide`, the guide's params
+# `hands.1.guide.<key>` over its `ghost.GuideState`. The tracker's own
 # settings are `hands.<setting>` (`hands.smooth`, `hands.mirror`), never a
 # number after the head, so none is read as a node's
 HANDS_KIND = "hands"
 _HANDS_PARAM = re.compile(r"hands\.[1-9][0-9]*(?=\.)")
+_GUIDE_PARAM = re.compile(r"hands\.[1-9][0-9]*\.guide(?=\.)")
 # A media channel is `channel.<c>`, a letter (`channel.a`), its params
 # `<node id>.<key>` (`channel.a.rate`) over its `media.channels.Channel`. The
 # letters are `media.channels.CHANNELS`, written out, as this module imports
@@ -361,7 +363,8 @@ def node_owner(pid: object) -> str | None:
     black is clear `delay.2.key.level` too); any keyed node's
     `<node>.key.<knob>` → `<node>` (`acid.1.key.level` → `acid.1`); an
     effect's `<file>.<n>.<key>` → `<file>.<n>` (`acid.1.mix` → `acid.1`);
-    a hands node's `hands.<n>.<key>` → `hands.<n>`; a channel's
+    a hands node's `hands.<n>.<key>` → `hands.<n>`, its guide's
+    `hands.<n>.guide.<key>` → `hands.<n>.guide`; a channel's
     `channel.<c>.<key>` → `channel.<c>`; None for any other id (a tracker
     setting's `hands.smooth` among them)."""
     if not isinstance(pid, str):
@@ -372,7 +375,7 @@ def node_owner(pid: object) -> str | None:
     head, _, knob = pid.rpartition(".")
     if knob in KEY_KNOBS and head.endswith(".key") and len(head) > 4:
         return head[:-4]                 # (a hands layer's keyed: `hands.2.layer`)
-    m = _HANDS_PARAM.match(pid) or _CHANNEL_PARAM.match(pid)
+    m = _GUIDE_PARAM.match(pid) or _HANDS_PARAM.match(pid) or _CHANNEL_PARAM.match(pid)
     if m is not None:
         return m.group(0)
     return effect_owner(pid)

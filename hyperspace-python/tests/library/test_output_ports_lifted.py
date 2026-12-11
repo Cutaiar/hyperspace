@@ -33,7 +33,7 @@ def old(*pairs, nodes=(), **more) -> dict:
 
 def lifted(doc: dict) -> tuple[dict, list[str]]:
     got = loadables.migrate(copy.deepcopy(doc))
-    assert got.doc["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
+    assert got.doc["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/28"
     assert loadables.migrate(copy.deepcopy(got.doc)).doc == got.doc        # a second run: nothing
     spec = G.read_graph(got.doc["graph"])
     assert spec.notes == ()
@@ -85,7 +85,8 @@ def test_hands_in_the_scene_keep_their_guide_and_an_unread_layer_is_let_go():
                             nodes=[{"kind": "hands", "laid": "over"}]))
     assert wires(doc) == {("hands.1", "scene.geometry"), ("hands.1", "hands.1.guide.hands"),
                           ("scene", "composite.1.under"), ("hands.1.guide", "composite.1.over"),
-                          ("composite.1", "output.all.image")}
+                          ("composite.1", "output.all.image"),
+                          ("camera.1", "hands.1.guide.camera")}
     assert any("hands.1.layer carried the guide alone" in n for n in notes)
 
 
@@ -195,7 +196,7 @@ def test_a_patch_loses_laid_and_an_outlet_that_fed_a_gone_port_feeds_the_picture
         patches.forward(doc)
     notes: list[str] = []
     out = fragments.forward(copy.deepcopy(doc), notes=notes)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/18"
     assert out["nodes"][0] == {"kind": "hands"}
     assert out["ports"] == [{"id": "out", "from": "hands.1.layer", "was": "output.all.image"}]
     assert any("laid add" in n for n in notes) and any("output.all.image" in n for n in notes)
