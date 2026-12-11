@@ -905,6 +905,7 @@ phase lands, the code is as ARCHITECTURE describes it.
 | **A windowless engine is a goal**: a lightweight daemon, one per user, is Hyperspace on the system, and an easy CLI stands it up, records headlessly or feeds Syphon, and goes away. | owner |
 | **The DAW plugin's window is a generic control surface in JUCE components, plus the full panel as its own window**: the plugin draws what the snapshot describes (a knob, a toggle, a choice, a trigger, a status line) and knows no particular param, so the UI is never kept in two languages; a button brings the Python panel forward for full editing. Not the panel's pixels in the plugin's view, not Dear ImGui in C++, and no Python inside the DAW. | owner |
 | **The panel moves behind a ratchet first**: a count of its reaches into the engine (`tools/panel_reach.py`) may only fall, and becomes an import wall when it reaches zero. | owner |
+| **`pinch` is the panel's own library**, as `dkit`, `imgui_gl` and `fonts` are: the trackpad's input to the panel's windows (its pinch and its natural-scrolling flag), holding no engine state. A panel module's call into it is no reach (`tools/panel_reach.py` `LIBS`, the ratchet measured as `hyperspace.panel-reach-ratchet/2`), and the edit layer may not import it. | owner |
 
 ## Decided not to build
 
