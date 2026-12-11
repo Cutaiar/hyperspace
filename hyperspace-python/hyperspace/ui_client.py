@@ -13,6 +13,12 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   setting), in the scene-setter slot after the panel's frame: the write shows
   in the next frame's picture. Until it lands, what the frame wrote is what
   `base` and `entry` read, so a handle follows the hand.
+- **Asking and answering** (`ask`, `questions`): a command that asks a
+  question (a device's ``drop``) or answers one lands at once, outside the
+  slot, and its reply comes back to the caller: the sheet a person opened
+  or answered is up, or gone, on the frame of the click, and what the
+  answer landed is said there. `questions` are the engine's open questions,
+  which the panel's modal draws.
 - **Dragging** (`drag`): a gesture. The first write of a drag begins it,
   each later one performs it (latest-wins: at most one lands a frame), and
   it ends once no button is down and `linger` seconds have passed with no
@@ -141,6 +147,17 @@ class PanelClient:
         for c in commands:
             if c.verb == "set" and "value" in c.args:
                 self.pending[c.id] = {"value": c.args["value"]}
+
+    def ask(self, *commands: Command, label: str = "") -> Reply:
+        """`commands` as one batch landed now, its reply returned: a question
+        asked, or answered."""
+        reply = self.api.land(Batch(self.me.id, tuple(commands), label), self.me)
+        self._heard(reply)
+        return reply
+
+    def questions(self) -> list[dict[str, Any]]:
+        """The engine's open questions (`Surface.open_questions`), oldest first."""
+        return self.api.open_questions()
 
     def send_batch(self, batch: Batch) -> None:
         busy = self.device.send(self.me, batch, self._heard)

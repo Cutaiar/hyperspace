@@ -119,10 +119,11 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import replace
+from types import SimpleNamespace
 
 from imgui_bundle import imgui
 
-from . import apc40, motion, patches, ui, ui_feel, ui_loadable, undo
+from . import apc40, motion, patches, ui, ui_client, ui_feel, ui_loadable, undo
 from .groupwords import group_word
 from .learn import (
     CANCEL,
@@ -165,6 +166,7 @@ from .routing import (
     meta_refusal,
     whole_circle,
 )
+from .surface import Command
 
 NAMING = "routing.preset"  # the head's save as name field (ui_loadable._name_field)
 DEPTH_MOD = 1.0           # ±, the depth slider's throw
@@ -627,12 +629,61 @@ def settle_sheet(panel, go: bool):
     return on_spawn(dict(choices)) if go else on_cancel()
 
 
+# ---- the engine's questions, as the modal draws and answers them ----
+#
+# A question the engine holds (`surface.questions`) is read off the panel's
+# client each frame (`PanelClient.questions`) and answered with ``answer``
+# (`PanelClient.ask`: at once). What the panel does once its own question is
+# answered (its words on the head) is kept by the question's id
+# (`on_answer`) and run when it answers.
+
+
+def engine_question(panel, kind: str) -> dict | None:
+    """The engine's open question of `kind` first asked (`Question.to_json`), or
+    None. A panel with no client yet has none open: reading makes it none."""
+    client = panel.__dict__.get("client")
+    if client is None:
+        return None
+    return next((q for q in client.questions() if q.get("type") == kind), None)
+
+
+def on_answer(panel, qid: str, then: Callable[[str, str], None]) -> None:
+    """`then(choice, said)` once this panel answers question `qid`."""
+    _state(panel).setdefault("on_answer", {})[qid] = then
+
+
+def answer_question(panel, q: dict, choice: str) -> str:
+    """Answer engine question `q` with `choice` (`answer`, landed at once); the
+    words said, the answer's or the refusal's. The hands may learn again."""
+    lrn = getattr(panel, "learn", None)
+    if lrn is not None and hasattr(lrn, "hold"):
+        lrn.hold(False)
+    client = ui_client.of(panel)
+    if client is None:
+        return ""
+    reply = client.ask(Command("answer", q["id"], {"choice": choice}))
+    then = _state(panel).setdefault("on_answer", {}).pop(q["id"], None)
+    if not reply.ok:
+        return reply.refusal.words if reply.refusal is not None else ""
+    said = str(reply.results[0].get("said") or "") if reply.results else ""
+    if then is not None:
+        then(choice, said)
+    return said
+
+
+def _forget_answers(panel, open_ids) -> None:
+    """What to do on an answer this panel will never give: its question closed."""
+    held = _state(panel).get("on_answer")
+    if held:
+        for qid in [k for k in held if k not in open_ids]:
+            del held[qid]
+
+
 # ---- the removal sheet — deleting devices from the shared list ----
 #
-# `panel.removal_question = (removal, names, on_remove, on_cancel)`: a
-# `graphview.Removal` (the roles to take out of the device list and the rows that
-# go dormant), each role's words, and what Remove and Cancel do. The same modal
-# draws it, at the Replace / Keep prompt's width, and holds the hands' learn.
+# The engine's ``removal`` question: the roles to take out of the device list,
+# each role's words and the routes that go dormant (its `detail`). The same
+# modal draws it, at the Replace / Keep prompt's width, and holds the hands' learn.
 
 REMOVAL_TIP = ("The device list is the rig's, shared by every patch and both Macs: the "
                "devices leave it for all of them, and no patch file is touched")
@@ -641,46 +692,39 @@ DORMANT_TIP = ("A row whose source is gone rests, and stays in the patch; it wak
 
 
 def removal_sheet(panel):
-    """(removal, names) of the removal sheet up now, or None."""
-    q = getattr(panel, "removal_question", None)
-    return None if q is None else (q[0], q[1])
+    """(removal, names) of the removal question open now, or None: `removal`'s
+    `roles` and `dormant` as the engine counted them, `names` each role's words."""
+    q = engine_question(panel, "removal")
+    if q is None:
+        return None
+    d = q.get("detail") or {}
+    return (SimpleNamespace(roles=tuple(d.get("roles", ())), dormant=int(d.get("dormant", 0))),
+            dict(d.get("names", {})))
 
 
 def settle_removal(panel, go: bool):
-    """**Remove** (`go`) or **Cancel** (nothing changes). The sheet goes first,
-    so the hands may learn again; returns what the answer returned."""
-    q = getattr(panel, "removal_question", None)
+    """**Remove** (`go`) or **Cancel** (nothing changes): the removal question
+    answered; the words said, or None with no question open."""
+    q = engine_question(panel, "removal")
     if q is None:
         return None
-    panel.removal_question = None
-    lrn = getattr(panel, "learn", None)
-    if lrn is not None and hasattr(lrn, "hold"):
-        lrn.hold(False)
-    return q[2]() if go else q[3]()
+    return answer_question(panel, q, "remove" if go else "cancel")
 
 
-def resting_words(n: int) -> str:
-    """"3 routes in this patch will rest until a device of those roles is listed
-    again"; "" for none."""
-    if n <= 0:
-        return ""
-    return (f"{n} route{'' if n == 1 else 's'} in this patch will rest until a device of "
-            f"{'that role is' if n == 1 else 'those roles is'} listed again; "
-            "other patches' rows rest too")
-
-
-def _removal_body(panel, removal, names) -> None:
+def _removal_body(panel, q: dict) -> None:
     """The sheet's body: what leaves the list, the routes that rest, **Remove** /
     **Cancel**."""
+    d = q.get("detail") or {}
+    names = d.get("names", {})
     ui._micro("remove from the device list")
-    imgui.text_wrapped("Every patch loses:")
+    imgui.text_wrapped(q["words"][0])
     if imgui.is_item_hovered():
         ui.tooltip(REMOVAL_TIP)
     imgui.indent()
-    for role in removal.roles:
+    for role in d.get("roles", ()):
         imgui.text_wrapped(names.get(role, role))
     imgui.unindent()
-    words = resting_words(removal.dormant)
+    words = d.get("resting", "")
     if words:
         imgui.spacing()
         imgui.text_colored(ui.WARN, words)
@@ -688,13 +732,13 @@ def _removal_body(panel, removal, names) -> None:
             ui.tooltip(DORMANT_TIP)
     imgui.spacing()
     if ui.chip("Remove##removal"):
-        settle_removal(panel, True)
+        answer_question(panel, q, "remove")
         imgui.close_current_popup()
     if imgui.is_item_hovered():
         ui.tooltip(REMOVAL_TIP)
     imgui.same_line()
     if ui.chip("Cancel##removal"):
-        settle_removal(panel, False)
+        answer_question(panel, q, "cancel")
         imgui.close_current_popup()
     if imgui.is_item_hovered():
         ui.tooltip("Remove nothing")
@@ -721,8 +765,6 @@ def sheet_wants(panel, landing, choices=None) -> list[str]:
     on this Mac): right hand y". With the sheet's `choices` (conflict index
     → ``"patch"`` / ``"preset"``), a row the loadable patch kept is not the patch's
     and waits for nothing (what `land_spawn` says after the landing)."""
-    from types import SimpleNamespace
-
     from . import devices
     router = router_of(panel)
     host = router.table if router is not None else None
@@ -863,7 +905,9 @@ def modal(panel) -> None:
     sq = getattr(panel, "spawn_question", None)
     lrn = getattr(panel, "learn", None)
     pair = pair_question_up(panel)
-    rq = getattr(panel, "removal_question", None)
+    rq = engine_question(panel, "removal")
+    client = panel.__dict__.get("client")
+    _forget_answers(panel, {q["id"] for q in client.questions()} if client is not None else ())
     if lrn is not None and hasattr(lrn, "hold"):
         lrn.hold(sq is not None or pair is not None or rq is not None)
     q = _question(panel)
@@ -899,7 +943,7 @@ def modal(panel) -> None:
         return
     if rq is not None:
         st["removal"] = True
-        _removal_body(panel, rq[0], rq[1])
+        _removal_body(panel, rq)
         imgui.end_popup()
         return
     old, new, _ = q

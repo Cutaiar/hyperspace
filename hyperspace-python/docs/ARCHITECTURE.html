@@ -743,7 +743,7 @@
       </div>
       <div class="rrow">
         <div><div class="name">Panel</div><div class="mods">ui · ui_* · ui_graph · hands/panel · control</div></div>
-        <div class="what">The imgui control window — pages, the routing editor, the band and FX editors, the Replace-or-Keep modal, the GRAPH page: both graphs on one node-editor canvas, edited by dragging cables through the edit layer's verbs, every picture node drawn as its live picture (plan 37: a thumbnail made at the frame's end only for nodes on screen; while the projector is held, by the preview's renderer), and the SEQ page's step grid in the APC40's LED colours.</div>
+        <div class="what">The imgui control window — pages, the routing editor, the band and FX editors, the modal that draws the engine's open questions and answers them, the GRAPH page: both graphs on one node-editor canvas, edited by dragging cables through the edit layer's verbs, every picture node drawn as its live picture (plan 37: a thumbnail made at the frame's end only for nodes on screen; while the projector is held, by the preview's renderer), and the SEQ page's step grid in the APC40's LED colours.</div>
         <div class="chip c-base">Base</div>
       </div>
       <div class="rrow">
@@ -752,8 +752,8 @@
         <div class="chip c-base">Base</div>
       </div>
       <div class="rrow">
-        <div><div class="name">Control API</div><div class="mods">surface/ · refusal · commands · clients · engine · device · read · wire/</div></div>
-        <div class="what">The one way a client reaches the engine (<code>hyperspace.control/1</code>): a batch of commands, landed whole as one undo step labelled with its client, or refused whole in the engine's words with a short code. Each client has a role and a deck pointer; a performer reaches the performance part less the frame-cost knobs, never the meta controller's params. Compare-and-set and the graph epoch guard what a client read. A client reads a snapshot on request, the descriptions once, an event feed of what changed (never values), and a fast feed of the ids it watches, latest-wins. Its one transport, <code>surface/wire</code>, serves it over ZeroMQ on one machine to a client holding the token file, when a <code>control</code> entry is listed. <span>The core names no transport; never modulates.</span></div>
+        <div><div class="name">Control API</div><div class="mods">surface/ · refusal · commands · clients · engine · device · read · questions · wire/</div></div>
+        <div class="what">The one way a client reaches the engine (<code>hyperspace.control/1</code>): a batch of commands, landed whole as one undo step labelled with its client, or refused whole in the engine's words with a short code. Each client has a role and a deck pointer; a performer reaches the performance part less the frame-cost knobs, never the meta controller's params. Compare-and-set and the graph epoch guard what a client read. A client reads a snapshot on request, the descriptions once, an event feed of what changed (never values), and a fast feed of the ids it watches, latest-wins. What waits on a person's answer (Replace or Keep, a pair's overlap, a device's removal) is a question the engine holds: any panel answers, the first answer wins, and a client may ask to be refused rather than asked. Its one transport, <code>surface/wire</code>, serves it over ZeroMQ on one machine to a client holding the token file, when a <code>control</code> entry is listed. <span>The core names no transport; never modulates.</span></div>
         <div class="chip c-base">Base</div>
       </div>
       <div class="rrow">

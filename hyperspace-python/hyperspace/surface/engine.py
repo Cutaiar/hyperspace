@@ -42,7 +42,7 @@ from ..routing import is_macro
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import ALONE, GRAPH_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
 from .glide import Glide, Hold
-from .questions import Asked, standing
+from .questions import Asked, removal_question, standing
 from .read import Watch, decks_of, describe, snapshot, subscribe, values
 from .refusal import (
     ANSWERED,
@@ -64,6 +64,7 @@ from .refusal import (
     REFUSED,
     STALE_EPOCH,
     STALE_WORDS,
+    WOULD_ASK,
     Refusal,
 )
 
@@ -76,6 +77,7 @@ DESCRIBE_S = 2.0      # …and its descriptions, which are larger and change wit
 STACKS = ("deck", "meta")
 # the graph's nodes the meta controller owns: only the panel's role wires them
 META_KINDS = ("output", rgraph.ALL_OUTPUTS, rgraph.CANVAS)
+DEVICE = "device:"    # a listed device's node, as the edit layer names it
 # the edit layer's words for a node or a wire the graph lacks (`graphview`)
 NOT_IN_GRAPH = "is not in the patch's graph"
 NO_WIRE = ": no such wire"
@@ -96,6 +98,11 @@ class Surface:
     # the frame's time, as the scene-setter slot last stepped it (`step`): when a
     # ramp landed this frame starts
     now: float = 0.0
+    # the shared device list a removal question asks over and lands on
+    # (`devices.DeviceRegistry`), and the analyzers' band patches it forgets
+    # (`control.Control`); the app hands both over, None: no device list
+    devices: Any = None
+    control: Any = None
 
     def __init__(self, *, meta: Any = None, deck: Any = None):
         if meta is None and deck is None:
@@ -190,6 +197,11 @@ class Surface:
             return Refusal(BAD_COMMAND, "a read is a list of param ids")
         return values(self, by, ids)
 
+    def open_questions(self) -> list[dict[str, Any]]:
+        """The questions open now, oldest first, as the snapshot lists them
+        (`questions.Question.to_json`): what a panel draws each frame."""
+        return [q.to_json(self.words(q.deck)) for q in self.asked.open.values()]
+
     def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
         """What changed of `by`'s watched ids since it last took them."""
         feed = getattr(by, "feed", None)
@@ -262,6 +274,8 @@ class Surface:
             if isinstance(got, Refusal):
                 return refused(got.placed(i))
             landings.append(got)
+            if getattr(got, "asks", False):
+                continue
             if cmd.verb in GRAPH_VERBS:
                 stacks.add("graph")
             elif cmd.verb not in NO_ID and _watched(deck, cmd.id):
@@ -298,7 +312,7 @@ class Surface:
                 hold.done()
             elif batch.phase != "perform":
                 hold.close()
-        self._written(c, deck, batch.commands)
+        self._written(c, deck, [x for x, r in zip(batch.commands, results) if "question" not in r])
         return self._reply(deck, results=results)
 
     def _push(self, c: Client, deck: Any, batch: Batch, label: str, stacks: set[str],
@@ -463,6 +477,8 @@ class Surface:
             return self._answer(c, cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
+        if cmd.verb == "drop" and cmd.id.startswith(DEVICE):
+            return self._removal(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
             return self._graph(c, deck, cmd)
         p = deck.reg.get(cmd.id)
@@ -498,6 +514,37 @@ class Surface:
         if got is None:
             got = self.__dict__["questions"] = Asked()
         return got
+
+    def _removal(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
+        """``drop`` on a listed device's node: the removal question asked
+        (`questions.removal_question`), nothing removed until it is answered.
+        One already open asks again for both, and is withdrawn."""
+        if c.role != PANEL:
+            return Refusal(META, f"{cmd.id} is on the shared device list, the meta controller's; "
+                                 f"a {c.role}'s command may not remove it")
+        listed = list(getattr(self.devices, "devices", ()) or ())
+        store = getattr(self.devices, "store", None)
+        was = self.asked.of_kind("removal")
+        ids = [*(f"{DEVICE}{r}" for r in (was.cause.roles if was is not None else ())), cmd.id]
+        rows = getattr(getattr(deck, "table", None), "bindings", ())
+        resting = [str(d.role) for d in listed if store is not None and not store.is_on(str(d.role))]
+        removal = graphview.device_removal(listed, ids, rows, resting)
+        if removal is None or graphview.device_removal(listed, cmd.id) is None:
+            return Refusal(NO_NODE, f"{cmd.id} is no interface or analyzer the device list holds")
+        if store is None:
+            return Refusal(REFUSED, graphview.NO_REMOVE)
+        if c.refuse_questions:
+            return Refusal(WOULD_ASK, f"removing {cmd.id[len(DEVICE):]} from the device list asks "
+                                      "a person first; this client asked to be refused instead")
+
+        def land() -> dict[str, Any]:
+            if was is not None and was.id in self.asked.open:
+                self.asked.close(self, was, None, None)
+            names = graphview.removal_names(listed, removal)
+            q = self.asked.ask(self, lambda qid: removal_question(qid, deck, removal, names, c.id))
+            return {"verb": "drop", "id": cmd.id, "question": q.id, "said": ""}
+        land.asks = True    # type: ignore[attr-defined]
+        return land
 
     def _answer(self, c: Client, cmd: Command) -> Landing | Refusal:
         q = self.asked.open.get(cmd.id)

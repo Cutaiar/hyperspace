@@ -3631,6 +3631,55 @@ def device_removal(devices, nids: str | Iterable[str], rows=(),
     return Removal(tuple(r for r in kinds if r in gone), dormant)
 
 
+REMOVED = "removed from the device list: {roles}"
+REMOVE_CANCELLED = "nothing removed"
+NO_REMOVE = "no device list on this Mac: nothing removed"
+REMOVE_NAMES = {"audio-in": "{role} (interface)", "analyzer": "{role} (analyzer)"}
+REMOVE_LOSES = "Every patch loses:"
+
+
+def removal_names(devices, removal: Removal) -> dict[str, str]:
+    """Each role `removal` takes out, as the removal question names it:
+    "scarlett (interface)", "scar-1 (analyzer)"."""
+    kinds = {str(getattr(d, "role", "")): str(getattr(d, "kind", "")) for d in devices or ()}
+    return {r: REMOVE_NAMES[kinds[r]].format(role=r) for r in removal.roles}
+
+
+def resting_words(n: int) -> str:
+    """"3 routes in this patch will rest until a device of those roles is listed
+    again"; "" for none."""
+    if n <= 0:
+        return ""
+    return (f"{n} route{'' if n == 1 else 's'} in this patch will rest until a device of "
+            f"{'that role is' if n == 1 else 'those roles is'} listed again; "
+            "other patches' rows rest too")
+
+
+def unlist_devices(registry, roles: Iterable[str], control=None) -> list[str]:
+    """Take `roles` out of the shared device list in one edit
+    (`DeviceList.remove_many`) and apply it once (`DeviceRegistry.relist`).
+    The roles are worked out again from the list as it is now: an analyzer of
+    a removed interface that arrived since the question was asked goes with
+    it, and none is left listening to an interface that is gone. `control`'s
+    band patches (`control.Control.forget`) let go of each removed analyzer.
+    The routes that read their lanes stay in the patch, resting. Returns the
+    roles that went. No undo step: the list is not the patch's."""
+    store = getattr(registry, "store", None)
+    if store is None:
+        return []
+    asked = list(roles)
+    boards = {r for r in asked
+              if any(e.get("role") == r and e.get("kind") == "audio-in" for e in store.raw)}
+    gone = store.remove_many([*asked, *(str(e["role"]) for e in store.raw
+                                        if e.get("kind") == "analyzer" and e.get("source") in boards)])
+    if gone:
+        registry.relist()
+        for r in gone:
+            if control is not None and hasattr(control, "forget"):
+                control.forget(r)
+    return list(gone)
+
+
 def _outlets(view: View, c: VCluster) -> None:
     """Folded cluster `c`'s outlets: a port on the interface's node for each
     analyzer lane a cable leaves, the cable re-ended there."""

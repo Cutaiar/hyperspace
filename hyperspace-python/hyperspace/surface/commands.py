@@ -38,7 +38,10 @@ The verbs and their arguments (`VERBS`):
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it. The edit layer's verbs
-  (`graphview.Edit`), each landing the graph section.
+  (`graphview.Edit`), each landing the graph section. ``drop`` on a listed
+  device's node (``device:<role>``) asks the device removal instead
+  (`questions`): the reply names the question, and nothing is removed until
+  it is answered.
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
