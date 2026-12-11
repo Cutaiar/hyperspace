@@ -75,6 +75,23 @@ def test_a_performer_may_not_undo_anothers_step_and_the_panel_may(rig):
     assert _send(rig, panel, Command("undo")).ok and p.norm == pytest.approx(was)
 
 
+def test_a_client_that_comes_back_under_the_same_name_may_not_undo_the_gone_sessions_step(rig):
+    t = rig.api.hello("telephone")
+    p = rig.reg["shape.1.bright"]
+    assert _send(rig, t, _set("shape.1.bright", norm=0.9 if p.norm < 0.5 else 0.1), label="mine").ok
+    _frame(rig, SETTLE)
+    rig.api.bye(t.id)
+    again = rig.api.hello("telephone")
+    assert again.id != t.id
+    refused = _send(rig, again, Command("undo"))
+    assert not refused.ok and refused.refusal.code == "not-yours"
+
+
+def test_a_name_with_a_colon_is_refused_so_no_label_reads_as_anothers(rig):
+    got = rig.api.hello("telephone: x")
+    assert isinstance(got, surface.Refusal) and got.code == "bad-command"
+
+
 def test_an_undo_with_nothing_to_undo_is_refused_in_words(rig):
     t = rig.api.hello("telephone")
     while rig.undo.stack:
@@ -196,7 +213,11 @@ def test_a_performer_never_wires_unwires_or_deletes_an_output(rig):
     t = rig.api.hello("telephone")
     before = _doc(rig)
     for cmd in (Command("wire", "output.1.image", {"from": "scene"}), Command("drop", "output.all"),
-                Command("unwire", "output.all.image")):
+                Command("unwire", "output.all.image"),
+                Command("wire", "rin:output.1/image", {"from": "scene"}),
+                Command("wire", "output.1.image", {"from": "rout:canvas"}),
+                Command("drop", "render:output.all"), Command("drop", "render:canvas"),
+                Command("unwire", "rin:output.all/image")):
         got = _send(rig, t, cmd)
         assert not got.ok and got.refusal.code == "meta", cmd
     assert _doc(rig) == before
@@ -261,3 +282,14 @@ def test_a_performer_waits_to_undo_while_a_step_is_open(rig):
     rig.undo.tick(rig.t)                            # a change seen: a step open, not settled
     got = _send(rig, t, Command("undo"))
     assert not got.ok and got.refusal.code == "busy"
+
+
+def test_a_newer_drag_update_lands_after_what_another_client_sent_before_it(rig):
+    t, other = rig.api.hello("telephone"), rig.api.hello("tablet")
+    p = rig.reg["shape.1.bright"]
+    assert _send(rig, t, _set("shape.1.bright", norm=0.1), gesture="g", phase="begin").ok
+    rig.cd.send(t, Batch(t.id, (_set("shape.1.bright", norm=0.2),), gesture="g", phase="perform"))
+    rig.cd.send(other, Batch(other.id, (_set("shape.1.bright", norm=0.5),)))
+    rig.cd.send(t, Batch(t.id, (_set("shape.1.bright", norm=0.8),), gesture="g", phase="perform"))
+    _frame(rig)
+    assert p.norm == pytest.approx(0.8)
