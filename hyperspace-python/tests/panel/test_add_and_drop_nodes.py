@@ -6,8 +6,9 @@ from types import SimpleNamespace as NS
 
 from support.graph_edit import free_rig
 from support.ui_shell import frame
+from support.ui_shell import rig as shell_rig  # noqa: F401
 
-from hyperspace import envelope, graphview, ui_graph, ui_seq, undo
+from hyperspace import envelope, graphview, ui_graph, ui_menu, ui_seq, undo
 from hyperspace import ui_effect_picker as fxpick
 from hyperspace.routing import Bindings, Router
 
@@ -156,3 +157,67 @@ def test_lane_envelopes_are_never_removed(bank_rig):  # noqa: F811
         assert rig.envs.ids() == [1, 2, 3, 4, 5] and len(u.stack) == depth
     finally:
         undo.install(None)
+
+
+def _node_at(st, nid):
+    from imgui_bundle import imgui_node_editor as ed
+    ed.set_current_editor(st["editor"])
+    p = ed.get_node_position(ed.NodeId(ui_graph._id(st, "n:" + nid)))
+    return (p.x, p.y)
+
+
+def _press_delete(st, nid):
+    from imgui_bundle import imgui_node_editor as ed
+    ed.set_current_editor(st["editor"])
+    ed.delete_node(ed.NodeId(ui_graph._id(st, "n:" + nid)))
+
+
+def test_all_outputs_deleted_stays_where_it_sat(shell_rig):  # noqa: F811
+    panel, lib = shell_rig.panel, shell_rig.lib
+    lib.loaded_patch.new((0.0, 0.0))
+    frame(panel, "graph")
+    frame(panel, "graph")
+    st = ui_graph._state(panel)
+    nid = "render:output.all"
+    was, saved = _node_at(st, nid), list(lib.loaded_patch.layout[nid])
+    assert was != (0.0, 0.0)
+    _press_delete(st, nid)
+    for _ in range(4):
+        frame(panel, "graph")
+    # its wires went, the node did not, and neither did its place
+    assert ("scene", "output.all.image") not in {
+        (w.src, w.dst) for w in lib.loaded_patch.graph.spec.wires}
+    n = st["view"].node(nid)
+    assert n is not None and ui_graph.drawn_node(st, n)
+    assert _node_at(st, nid) == was and lib.loaded_patch.layout[nid] == saved
+
+
+def test_the_picker_offers_the_ground_while_no_wire_names_it(shell_rig):  # noqa: F811
+    panel, lib = shell_rig.panel, shell_rig.lib
+    lib.loaded_patch.new((0.0, 0.0))
+    frame(panel, "graph")
+    frame(panel, "graph")
+    st = ui_graph._state(panel)
+
+    def offered():
+        m = ui_menu.Menu("t.menu")
+        ui_graph.picker(panel, st["view"], (400.0, 300.0), m)
+        return [r for r in m.walk() if r.kind == ui_menu.ITEM and r.id == graphview.GROUND_ID]
+
+    ground = st["view"].node(graphview.GROUND_ID)
+    assert ground.idle and not ui_graph.drawn_node(st, ground)
+    assert [r.label for r in offered()] == ["ground"]
+    ui_graph.bring_on(panel, ground, (400.0, 300.0))
+    frame(panel, "graph")
+    frame(panel, "graph")
+    assert ui_graph.drawn_node(st, st["view"].node(graphview.GROUND_ID))
+    assert _node_at(st, graphview.GROUND_ID) == (400.0, 300.0) and not offered()
+    # wired, it is on the canvas by its wire; deleted, it is the picker's again
+    assert ui_graph.render_edit(panel).wire("ground", "output.all.image") is None
+    frame(panel, "graph")
+    assert not st["view"].node(graphview.GROUND_ID).idle
+    _press_delete(st, graphview.GROUND_ID)
+    for _ in range(3):
+        frame(panel, "graph")
+    ground = st["view"].node(graphview.GROUND_ID)
+    assert ground.idle and not ui_graph.drawn_node(st, ground) and offered()

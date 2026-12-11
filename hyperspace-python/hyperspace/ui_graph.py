@@ -189,7 +189,7 @@ nothing in and nothing out — an unused macro, an unpatched LFO, a group no
 cable reaches, a lost device — is
 not drawn (`drawn_node`) until it is patched or the picker brings it on
 (`reveal_node`: macro ▸, media ▸, LFO ▸ and envelope ▸ above "new", the
-sequencer, and **external ▸** for what is outside the patch);
+sequencer, the ground, and **external ▸** for what is outside the patch);
 Delete on one brought on that way takes it off again (`take_off`).
 **Tidy** (`tidy`) forgets every position on the
 canvas and lays the nodes all
@@ -8033,6 +8033,9 @@ def _delete(panel, st: dict, view: graphview.View) -> None:
                         _note(st, graphview.GROUP_NO_DELETE.format(name=g.name))
                     continue
                 DELETE_NODE.get(n.kind, _fixture_node_cut)(panel, st, view, n)
+                # the editor forgets where a node it deleted sat: one drawn
+                # again (kept, brought back on, undone) is placed anew
+                st["applied"].pop(n.id, None)
             lk = ed.LinkId()
             while ed.query_deleted_link(lk):
                 cid = names.get(lk.id(), "")[2:]
@@ -8353,6 +8356,9 @@ def picker(panel, view: graphview.View, at, m: ui_menu.Menu) -> None:
     for n in unused(st, view, graphview.SEQ):   # the one sequencer, while it is not drawn
         m.item(n.label, lambda n=n: bring_on(panel, n, at), id=n.id)
     render_picker(panel, at, m)                 # an effect, a switch …
+    for n in view.nodes:                        # the ground, while no wire names it
+        if n.id == graphview.GROUND_ID and not drawn_node(st, n):
+            m.item(n.label.lower(), lambda n=n: bring_on(panel, n, at), id=n.id)
     _spawn_menu(panel, at, m)                   # a patch, spawned here
     free = macros_free(panel, view)
     if free:
