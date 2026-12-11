@@ -1,0 +1,229 @@
+"""What a client reads: a snapshot on request, the descriptions, an event
+feed, and the fast feeds it subscribed to.
+
+- **The snapshot** (`snapshot`) is the client's deck as it stands: every
+  param's base, norm, readout and effective value, its performer where one
+  owns it (`Bindings.owner`, in `Router.describe`'s words), whether the
+  client may write it and whether a Learn is armed on it; the graph section
+  as a save writes it, the routes, the running ramps, the clients and the
+  loaded patch's name. It is stamped with the deck's graph epoch, the write
+  serial and the event feed's sequence number, so a client knows which
+  events it has already folded in. It is built only when asked for, on the
+  frame thread.
+- **The descriptions** (`describe`) are each param's record in the
+  parameter surface's schema (`schema.param_record`), less the value it
+  stands at, which the snapshot carries. They change only with the build and
+  the graph, so a client fetches them once and again on a ``graph`` event.
+- **The event feed** (`Watch`) says what changed, never values: a batch's
+  writes and who sent them, the write serial moved, a deck's graph landed
+  (its new epoch), a deck's table changed, a patch loaded or saved, a ramp
+  ended, a client came or went. `Watch.observe` compares a few numbers once
+  a frame, in the scene-setter slot: an idle engine costs that and nothing
+  more. The feed is a log of the last `EVENTS` events by sequence number; a
+  client that fell behind it is told ``gap`` and reads a snapshot.
+- **A fast feed** (`Feed`) is a client's subscription to a set of ids. Once
+  a frame it holds, for each id that changed since it was last taken, the
+  base's norm, the effective norm, whether a performer owns it and whether a
+  Learn is armed on it: latest-wins, so a client that reads slowly drops
+  frames, never falls behind. It is read in the scene-setter slot, so the
+  effective value is the frame before's, as applied.
+
+Imports `writes` and the package's `schema`; the surface is duck-typed."""
+
+from __future__ import annotations
+
+import collections
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from typing import Any
+
+from .. import writes
+from ..params import Kind
+from .schema import SCHEMA as SURFACE_SCHEMA
+from .schema import named_tapers, num, param_record
+
+PROTOCOL_SNAPSHOT = "hyperspace.control/1+snapshot"
+EVENTS = 512          # events kept for a client that reads late
+COLUMNS = ("id", "base", "norm", "text", "value", "owner", "owner_words", "writable", "learning")
+
+
+def decks_of(surface: Any) -> list[Any]:
+    """Every deck a client can be on."""
+    meta = surface.meta
+    return list(meta.decks) if meta is not None else [surface.deck]
+
+
+def table_mark(table: Any) -> tuple:
+    """A cheap reading of a table that moves with every edit of its rows,
+    macros or modifiers: what a per-frame reader compares, never the rows."""
+    rows = getattr(table, "bindings", None)
+    return (id(rows), len(rows) if rows is not None else 0, getattr(table, "rows_serial", 0),
+            getattr(table, "macros_serial", 0), getattr(table, "modifiers_serial", 0))
+
+
+def landing_of(deck: Any) -> Any:
+    """What the deck's loaded patch last loaded or saved (`LoadedPatch.landing`)."""
+    return getattr(getattr(deck, "loaded_patch", None), "landing", None)
+
+
+def owners(table: Any) -> dict[str, Any]:
+    """Each performed param's performer row, as `Bindings.owner` answers it
+    (the first performer row on it), read in one pass over the rows."""
+    out: dict[str, Any] = {}
+    for b in table.bindings:
+        if b.is_performer:
+            out.setdefault(b.target, b)
+    return out
+
+
+def _value(p: Any) -> Any:
+    try:
+        return num(p.value) if p.kind is not Kind.TEXT else p.value
+    except Exception:  # noqa: BLE001 — a getter that will not read now is said as nothing
+        return None
+
+
+def snapshot(surface: Any, by: Any) -> dict[str, Any]:
+    """Client `by`'s deck as it stands (see the module)."""
+    deck = surface.deck_of(by)
+    table, router = deck.table, deck.router
+    learning = getattr(getattr(deck, "learn", None), "learning", None)
+    rows = []
+    owner = owners(table)
+    for p in sorted(deck.reg, key=lambda q: q.id):
+        if p.kind is Kind.TRIGGER:
+            continue
+        b = owner.get(p.id)
+        text = p.kind is Kind.TEXT
+        try:
+            base, norm, said = (p.base if text else num(p.base), None if text else num(p.norm),
+                                p.text())
+        except Exception:  # noqa: BLE001 — a getter that will not read now is said as nothing
+            base = norm = said = None
+        rows.append([p.id, base, norm, said, _value(p), None if b is None else b.source,
+                     None if b is None else router.describe(b),
+                     by.may_write(p) is None, p.id == learning])
+    landing = landing_of(deck)
+    gs = getattr(getattr(deck, "loaded_patch", None), "graph", None)
+    return {
+        "schema": PROTOCOL_SNAPSHOT,
+        "client": by.id, "role": by.role,
+        "deck": surface.words(deck), "epoch": surface.epoch_of(deck),
+        "serial": writes.serial(), "seq": surface.watch.seq,
+        "patch": landing[0] if isinstance(landing, tuple) and landing else None,
+        "values": {"columns": list(COLUMNS), "rows": rows},
+        "graph": getattr(gs, "doc", None),
+        "routes": [b.to_json() for b in table.routes()],
+        "ramps": [{"id": g.param.id, "client": g.client, "goal": num(g.goal), "over": num(g.length),
+                   "unit": g.unit, "seen": num(g.seen)}
+                  for g in surface.glides if g.deck is deck and not g.ended],
+        "clients": [{"id": c.id, "role": c.role, "deck": surface.words(surface.deck_of(c))}
+                    for c in surface.clients.values()],
+    }
+
+
+def describe(surface: Any, by: Any) -> dict[str, Any]:
+    """Every param of client `by`'s deck as the parameter surface describes
+    it, with whether `by` may write it; the value each stands at is the
+    snapshot's."""
+    deck = surface.deck_of(by)
+    names = named_tapers()
+    out = []
+    for p in sorted(deck.reg, key=lambda q: q.id):
+        rec = param_record(p, names)
+        for k in ("default", "default_norm", "default_text", "default_error"):
+            rec.pop(k, None)
+        rec["writable"] = by.may_write(p) is None
+        out.append(rec)
+    return {"schema": SURFACE_SCHEMA, "deck": surface.words(deck),
+            "epoch": surface.epoch_of(deck), "params": out}
+
+
+@dataclass
+class Watch:
+    """The event feed: what `observe` saw change, kept by sequence number."""
+
+    seq: int = 0
+    log: collections.deque = field(default_factory=lambda: collections.deque(maxlen=EVENTS))
+    serial: int | None = None
+    marks: dict[int, tuple] = field(default_factory=dict)       # id(deck) → (epoch, table, landing)
+
+    def say(self, event: dict[str, Any]) -> None:
+        self.seq += 1
+        self.log.append({"seq": self.seq, **event})
+
+    def since(self, seq: int) -> dict[str, Any]:
+        """The events after `seq`: ``{"seq": now, "events": [...]}``, or a
+        lone ``gap`` when the log no longer holds the first one wanted."""
+        first = self.log[0]["seq"] if self.log else self.seq + 1
+        if seq < first - 1:
+            return {"seq": self.seq, "events": [{"seq": self.seq, "kind": "gap"}]}
+        return {"seq": self.seq, "events": [e for e in self.log if e["seq"] > seq]}
+
+    def observe(self, surface: Any) -> None:
+        """Once a frame: say what moved since the last frame."""
+        s = writes.serial()
+        if self.serial is not None and s != self.serial:
+            self.say({"kind": "serial", "serial": s})
+        self.serial = s
+        for deck in decks_of(surface):
+            now = (surface.epoch_of(deck), table_mark(deck.table), id(landing_of(deck)))
+            was = self.marks.get(id(deck))
+            self.marks[id(deck)] = now
+            if was is None:
+                continue
+            words = surface.words(deck)
+            if now[0] != was[0]:
+                self.say({"kind": "graph", "deck": words, "epoch": now[0]})
+            if now[1] != was[1]:
+                self.say({"kind": "table", "deck": words})
+            if now[2] != was[2]:
+                landing = landing_of(deck)
+                name = landing[0] if isinstance(landing, tuple) and landing else None
+                self.say({"kind": "patch", "deck": words, "name": name})
+
+
+@dataclass
+class Feed:
+    """One client's fast feed: the ids it watches, what it was last told of
+    each, and what changed since it last took them (latest-wins)."""
+
+    ids: tuple[str, ...] = ()
+    told: dict[str, tuple] = field(default_factory=dict)
+    waiting: dict[str, dict[str, Any]] = field(default_factory=dict)
+    owners_at: tuple = ()
+    owned: frozenset[str] = frozenset()
+
+    def read(self, deck: Any) -> None:
+        """Once a frame: each watched id that changed, kept for `take`."""
+        mark = (id(deck), *table_mark(deck.table))
+        if mark != self.owners_at:
+            self.owners_at = mark
+            self.owned = frozenset(owners(deck.table))
+        learning = getattr(getattr(deck, "learn", None), "learning", None)
+        for pid in self.ids:
+            p = deck.reg.get(pid)
+            if p is None or p.kind in (Kind.TRIGGER, Kind.TEXT):
+                continue
+            try:
+                now = (round(p.norm, 6), round(p.eff_norm, 6), pid in self.owned, pid == learning)
+            except Exception:  # noqa: BLE001, S112 — a getter that will not read now is skipped this frame
+                continue
+            if self.told.get(pid) != now:
+                self.told[pid] = now
+                self.waiting[pid] = {"norm": now[0], "eff": now[1], "owned": now[2],
+                                     "learning": now[3], "text": p.text()}
+
+    def take(self) -> dict[str, dict[str, Any]]:
+        out, self.waiting = self.waiting, {}
+        return out
+
+
+def subscribe(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, Any]:
+    """`by` watches `ids` from now on (none: it watches nothing); an id its
+    deck lacks is said, not kept. Everything watched is sent once, whole."""
+    deck = surface.deck_of(by)
+    want = list(dict.fromkeys(ids))
+    known = [i for i in want if deck.reg.get(i) is not None]
+    by.feed = Feed(tuple(known)) if known else None
+    return {"ids": known, "unknown": [i for i in want if i not in known]}

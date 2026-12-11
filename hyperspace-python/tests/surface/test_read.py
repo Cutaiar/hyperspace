@@ -1,0 +1,210 @@
+"""What a client reads through the control API: a snapshot on request, the
+descriptions in the parameter surface's schema, an event feed of what
+changed (never values), and a fast feed of the ids it watches, latest-wins."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from support.undo import DT, boot
+
+from hyperspace import surface, undo
+from hyperspace.routing import Binding
+from hyperspace.surface import Batch, ClientsDevice, Command
+from hyperspace.surface import read as reading
+from hyperspace.surface.schema import named_tapers, param_record
+
+
+@pytest.fixture()
+def rig(tmp_path):
+    r = boot(tmp_path / "home")
+    r.table.set_routes([])
+    r.api = surface.Surface(deck=r.deck)
+    r.cd = ClientsDevice(r.api)
+    yield r
+    undo.install(None)
+
+
+def _frame(r, n: int = 1) -> None:
+    for _ in range(n):
+        r.t += DT
+        r.clock.tick(r.t)
+        r.cd.poll(DT, r.t)
+        r.reg.apply()
+
+
+def _row(snap, pid):
+    cols = snap["values"]["columns"]
+    row = next(x for x in snap["values"]["rows"] if x[0] == pid)
+    return dict(zip(cols, row, strict=True))
+
+
+def _kinds(r, since=0):
+    return [e["kind"] for e in r.api.events(since)["events"]]
+
+
+# ---- the snapshot
+
+def test_a_snapshot_is_the_clients_deck_as_it_stands_and_is_json(rig):
+    t = rig.api.hello("telephone")
+    rig.table.add(Binding("hand:0", "shape.1.bright", "push", 0.25))
+    rig.reg["shape.1.bright"].set_norm(0.4)
+    snap = json.loads(json.dumps(rig.api.snapshot(t)))
+    assert snap["schema"] == "hyperspace.control/1+snapshot"
+    assert snap["deck"] == "the deck" and snap["epoch"] == rig.api.epoch_of(rig.deck)
+    assert snap["client"] == "telephone" and snap["role"] == "performer"
+    bright = _row(snap, "shape.1.bright")
+    assert bright["norm"] == pytest.approx(0.4) and bright["text"] == rig.reg["shape.1.bright"].text()
+    assert bright["owner"] == "hand:0" and bright["owner_words"]
+    assert bright["writable"] is True and _row(snap, "output.dim")["writable"] is False
+    assert not any(x[0] == "shape.1.reset" for x in snap["values"]["rows"])     # a trigger has no value
+    assert snap["graph"] == rig.loaded_patch.graph.doc
+    assert {"source": "hand:0", "target": "shape.1.bright"}.items() <= snap["routes"][0].items()
+    assert snap["clients"] == [{"id": "telephone", "role": "performer", "deck": "the deck"}]
+
+
+def test_a_snapshot_says_an_armed_learn_and_a_running_ramp(rig):
+    t = rig.api.hello("telephone")
+    rig.deck.learn.arm("shape.1.speed")
+    rig.cd.send(t, Batch(t.id, (Command("ramp", "shape.1.bright", {"norm": 1.0, "over": 4}),)))
+    _frame(rig, 2)
+    snap = rig.api.snapshot(t)
+    assert _row(snap, "shape.1.speed")["learning"] is True
+    assert [g["id"] for g in snap["ramps"]] == ["shape.1.bright"] and snap["ramps"][0]["unit"] == "s"
+
+
+def test_an_idle_engine_builds_no_snapshot_and_says_nothing(rig, monkeypatch):
+    t = rig.api.hello("telephone")
+    _frame(rig)
+    seq = rig.api.watch.seq
+
+    def no(*a, **k):
+        raise AssertionError("a snapshot built unasked")
+    monkeypatch.setattr(reading, "snapshot", no)
+    monkeypatch.setattr(rig.api, "snapshot", no)
+    rig.api.subscribe(t, [])
+    _frame(rig, 30)
+    assert rig.api.watch.seq == seq
+
+
+# ---- the descriptions
+
+def test_the_descriptions_are_the_parameter_surfaces_records_less_the_values(rig):
+    t = rig.api.hello("telephone")
+    d = json.loads(json.dumps(rig.api.describe(t)))
+    assert d["schema"] == "hyperspace.param-surface/1"
+    rec = next(x for x in d["params"] if x["id"] == "shape.1.speed")
+    same = param_record(rig.reg["shape.1.speed"], named_tapers())
+    for k in ("default", "default_norm", "default_text"):
+        same.pop(k, None)
+        assert k not in rec
+    assert {k: v for k, v in rec.items() if k != "writable"} == json.loads(json.dumps(same))
+    assert rec["writable"] is True
+    assert next(x for x in d["params"] if x["id"] == "output.dim")["writable"] is False
+
+
+# ---- the events
+
+def test_a_batch_says_who_wrote_what_and_the_serial_moves(rig):
+    t = rig.api.hello("telephone")
+    _frame(rig)
+    seq = rig.api.watch.seq
+    rig.cd.send(t, Batch(t.id, (Command("set", "shape.1.bright", {"norm": 0.3}),)))
+    _frame(rig)
+    events = rig.api.events(seq)["events"]
+    written = next(e for e in events if e["kind"] == "written")
+    assert written["by"] == "telephone" and written["ids"] == ["shape.1.bright"]
+    assert any(e["kind"] == "serial" for e in events)
+    assert all("norm" not in e and "value" not in e for e in events)      # events, never values
+
+
+def test_a_graph_landing_a_table_edit_and_a_load_are_each_said(rig):
+    rig.api.hello("telephone")
+    _frame(rig)
+    seq = rig.api.watch.seq
+    gs = rig.loaded_patch.graph
+    gs.land(gs.spec, gs.doc)
+    _frame(rig)
+    graph = [e for e in rig.api.events(seq)["events"] if e["kind"] == "graph"]
+    assert graph and graph[0]["epoch"] == rig.api.epoch_of(rig.deck)
+    seq = rig.api.watch.seq
+    rig.table.add(Binding("hand:0", "shape.1.bright", "push", 0.25))
+    _frame(rig)
+    assert "table" in _kinds(rig, seq)
+    seq = rig.api.watch.seq
+    rig.loaded_patch.landing = ("kinetic-tunnel", None, None)
+    _frame(rig)
+    patch = [e for e in rig.api.events(seq)["events"] if e["kind"] == "patch"]
+    assert patch == [{"seq": patch[0]["seq"], "kind": "patch", "deck": "the deck", "name": "kinetic-tunnel"}]
+
+
+def test_a_client_coming_and_going_and_a_ramp_ending_are_said(rig):
+    t = rig.api.hello("telephone")
+    rig.cd.send(t, Batch(t.id, (Command("ramp", "shape.1.bright", {"norm": 1.0, "over": 0.1}),)))
+    _frame(rig, 10)
+    rig.api.bye(t.id)
+    events = rig.api.events(0)["events"]
+    assert events[0]["kind"] == "client" and events[0]["here"] is True
+    ramp = next(e for e in events if e["kind"] == "ramp")
+    assert ramp["id"] == "shape.1.bright" and ramp["by"] == "telephone" and ramp["landed"] is True
+    assert events[-1]["kind"] == "client" and events[-1]["here"] is False
+
+
+def test_a_reader_that_fell_off_the_log_is_told_gap(rig):
+    for i in range(reading.EVENTS + 10):
+        rig.api.watch.say({"kind": "serial", "serial": i})
+    got = rig.api.events(3)
+    assert got["events"] == [{"seq": got["seq"], "kind": "gap"}]
+    latest = rig.api.events(got["seq"] - 2)["events"]
+    assert [e["seq"] for e in latest] == [got["seq"] - 1, got["seq"]]
+
+
+# ---- the fast feed
+
+def test_a_fast_feed_sends_what_it_watches_once_then_only_what_changed(rig):
+    t = rig.api.hello("telephone")
+    said = rig.api.subscribe(t, ["shape.1.bright", "shape.1.speed", "nope.1.x"])
+    assert said == {"ids": ["shape.1.bright", "shape.1.speed"], "unknown": ["nope.1.x"]}
+    _frame(rig)
+    first = rig.api.take_feed(t)
+    assert set(first) == {"shape.1.bright", "shape.1.speed"}
+    _frame(rig)
+    assert rig.api.take_feed(t) == {}
+    rig.reg["shape.1.bright"].set_norm(0.2)
+    _frame(rig)
+    rig.reg["shape.1.bright"].set_norm(0.7)
+    _frame(rig)
+    got = rig.api.take_feed(t)
+    assert list(got) == ["shape.1.bright"] and got["shape.1.bright"]["norm"] == pytest.approx(0.7)
+
+
+def test_a_fast_feed_marks_a_performer_and_an_armed_learn(rig):
+    t = rig.api.hello("telephone")
+    rig.api.subscribe(t, ["shape.1.bright"])
+    _frame(rig)
+    assert rig.api.take_feed(t)["shape.1.bright"]["owned"] is False
+    rig.table.add(Binding("hand:0", "shape.1.bright", "push", 0.25))
+    rig.deck.learn.arm("shape.1.bright")
+    _frame(rig)
+    got = rig.api.take_feed(t)["shape.1.bright"]
+    assert got["owned"] is True and got["learning"] is True
+
+
+def test_a_client_that_watches_nothing_is_sent_nothing(rig):
+    t = rig.api.hello("telephone")
+    rig.api.subscribe(t, ["shape.1.bright"])
+    rig.api.subscribe(t, [])
+    rig.reg["shape.1.bright"].set_norm(0.1)
+    _frame(rig)
+    assert t.feed is None and rig.api.take_feed(t) == {}
+
+
+def test_a_client_reads_one_snapshot_a_quarter_second_at_most(rig):
+    t, other = rig.api.hello("telephone"), rig.api.hello("plugin", role=surface.PLUGIN)
+    assert isinstance(rig.api.snapshot(t), dict)
+    again = rig.api.snapshot(t)
+    assert isinstance(again, surface.Refusal) and again.code == "busy"
+    assert isinstance(rig.api.snapshot(other), dict)
+    _frame(rig, 16)
+    assert isinstance(rig.api.snapshot(t), dict)

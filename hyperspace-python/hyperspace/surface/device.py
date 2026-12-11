@@ -5,7 +5,8 @@ arrived, and lands them in the scene-setter slot (frame step 2), after every
 listed device has delivered its rows (`DeviceRegistry.poll`). So the last
 writer wins: a client's base written in a frame lands after a desk's, and
 between clients the batch that arrived last lands last (DECISIONS, "The
-control API"). Then the ramps step.
+control API"). Then the ramps step, and the events and the fast feeds are
+read (`Surface.observe`).
 
 The drain is capped per frame (`MAX_BATCHES`, all clients together), as the
 OSC device caps its datagrams, and each client may have at most `QUEUE`
@@ -75,6 +76,7 @@ class ClientsDevice:
                 said = said or f"{by.id}'s answer raised {type(e).__name__}: {e}"[:120]
         stepped = self.surface.step(now)          # the ramps step whatever the batches did
         said = said or stepped[:120]
+        self.surface.observe()                    # the events and the fast feeds
         self.error = said
         if said:
             raise RuntimeError(said)

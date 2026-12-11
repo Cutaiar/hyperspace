@@ -23,6 +23,7 @@ Imports `params` and the package's `refusal`."""
 
 from __future__ import annotations
 
+import functools
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -62,6 +63,12 @@ OUTSIDE_WORDS = "{pid} is no part of a patch; a {role}'s command may not write i
 ROLE_WORDS = "a {role} client may not {verb}"
 
 
+@functools.lru_cache(maxsize=8192)
+def _meta(pid: str) -> bool:
+    """`is_meta_id`, kept by id: an id's part never changes, and a snapshot asks of every param."""
+    return is_meta_id(pid)
+
+
 @dataclass
 class Client:
     """One connection: its `id` (unique while it is connected), its `role`,
@@ -73,6 +80,7 @@ class Client:
     pointer: Any = None
     refuse_questions: bool = False
     said: dict[str, Any] = field(default_factory=dict)    # what its hello carried
+    feed: Any = None                                      # its fast feed (`read.Feed`), if it watches
 
     def may(self, verb: str) -> Refusal | None:
         """Why this client may not send `verb`, or None."""
@@ -87,7 +95,7 @@ class Client:
             return None
         if p.alias:
             return Refusal(ALIAS, ALIAS_WORDS.format(pid=p.id))
-        if is_meta_id(p.id):
+        if _meta(p.id):
             return Refusal(META, META_WORDS.format(pid=p.id, role=self.role))
         if part_of(p) != "patch":
             return Refusal(OUTSIDE, OUTSIDE_WORDS.format(pid=p.id, role=self.role))

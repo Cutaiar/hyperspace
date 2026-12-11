@@ -78,6 +78,7 @@ class Glide:
     seen: float = 0.0                  # the time it has seen pass, in `unit`
     last: float = field(init=False)    # the norm it last wrote
     ended: bool = field(default=False, init=False)
+    landed: bool = field(default=False, init=False)          # it reached its goal
     _then: float | None = field(default=None, init=False)   # the clock's last reading
 
     def __post_init__(self) -> None:
@@ -120,6 +121,7 @@ class Glide:
         if k >= 1.0:
             try:
                 self.final()
+                self.landed = True
             finally:
                 self.end()
             return True
