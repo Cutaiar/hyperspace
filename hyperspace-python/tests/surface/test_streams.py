@@ -149,3 +149,22 @@ def test_a_spectrum_goes_over_the_wire_as_lists():
                                   "freqs": np.array([20.0, 200.0, 2000.0]), "seconds": HIST_S}}}
     got = json.loads(_encode(doc))["ids"]["spectrum@a"]
     assert got["db"] == [[-90.0] * 3] * 2 and got["freqs"] == [20.0, 200.0, 2000.0]
+
+
+def test_a_lane_index_that_is_no_ascii_number_is_unknown_not_an_error(rig):
+    t = rig.api.hello("telephone")
+    assert rig.api.subscribe(t, ["ext:²", "ext:1x"])["unknown"] == ["ext:²", "ext:1x"]
+
+
+def test_a_panel_asking_for_a_stream_it_cannot_watch_subscribes_once(rig):
+    from hyperspace import ui_client
+    api = surface.Surface(deck=rig.deck)            # no audio engine: no spectrum
+    client = ui_client.PanelClient(api, ClientsDevice(api), lands=True)
+    calls = []
+    real = api.subscribe
+    api.subscribe = lambda by, ids: calls.append(list(ids)) or real(by, ids)
+    for _ in range(4):
+        client.entry("spectrum@scar-1")
+        client.entry("shape.1.bright")
+        client.frame()
+    assert calls == [["shape.1.bright", "spectrum@scar-1"]]

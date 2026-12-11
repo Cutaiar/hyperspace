@@ -201,7 +201,8 @@ def draw(panel, ident: str, sel: int, select) -> None:
         return
     _context()
     st, bands = _state(panel), Bands(client, ident)
-    spec, freqs, span = got["db"], got["freqs"], float(got["seconds"])
+    spec = np.asarray(got["db"], dtype=np.float32)
+    freqs, span = np.asarray(got["freqs"], dtype=float), float(got["seconds"])
     ly = np.log2(freqs)
     h = float(ly[1] - ly[0])                       # the log bin's height
     ylo, yhi = float(ly[0]) - h / 2, float(ly[-1]) + h / 2

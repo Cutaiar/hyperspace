@@ -163,10 +163,17 @@ def _finite(x: Any) -> Any:
     return str(x)
 
 
+def _listed(x: Any) -> Any:
+    """An array (a stream's spectrum) as its list, at C speed; anything else JSON cannot hold refused."""
+    if hasattr(x, "tolist"):
+        return x.tolist()
+    raise TypeError(type(x).__name__)
+
+
 def _encode(doc: dict[str, Any]) -> bytes:
     """`doc` as strict JSON; never raises: what JSON cannot hold is made so (`_finite`)."""
-    try:
-        return json.dumps(doc, separators=(",", ":"), allow_nan=False).encode()
+    try:  # DEBT: wire-spectrum-whole
+        return json.dumps(doc, separators=(",", ":"), allow_nan=False, default=_listed).encode()
     except (ValueError, TypeError):
         return json.dumps(_finite(doc), separators=(",", ":"), allow_nan=False).encode()
 

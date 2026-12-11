@@ -45,7 +45,7 @@ def _lane(sid: str) -> tuple[str, int | None] | None:
         return None
     if at == EVERY:
         return scheme, None
-    return (scheme, int(at)) if at.isdigit() else None
+    return (scheme, int(at)) if at.isascii() and at.isdigit() else None
 
 
 def _analyzer(surface: Any, sid: str) -> Any:
@@ -64,17 +64,22 @@ def known(surface: Any, deck: Any, sid: str) -> bool:
     return router.feeds.get(got[0]) is not None or got[0] in router.labels
 
 
-def read(surface: Any, deck: Any, sid: str) -> tuple[tuple, dict[str, Any]] | None:
+def read(surface: Any, deck: Any, sid: str,
+         unless: tuple | None = None) -> tuple[tuple, dict[str, Any] | None] | None:
     """What a feed says of stream `sid` now: (what it compares, what it
-    sends); None while what it names is not there."""
+    sends); None while what it names is not there. What it sends is None
+    when what it compares is `unless`: a spectrum is copied only once a
+    change."""
     if sid.startswith(SPECTRUM):
         lst = _analyzer(surface, sid)
         if lst is None:
             return None
         chain = lst.chain
         key = (id(chain), getattr(chain, "columns", None))
+        if key == unless:
+            return key, None
         db, freqs = chain.history()
-        return key, {"db": db, "freqs": freqs, "seconds": HIST_S}
+        return key, {"db": db, "freqs": freqs.copy(), "seconds": HIST_S}
     got = _lane(sid)
     if got is None or not known(surface, deck, sid):
         return None

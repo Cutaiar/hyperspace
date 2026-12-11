@@ -64,6 +64,7 @@ class PanelClient:
     _seen: tuple[Any, int, str | None]
     _missing: set[str]
     _armed: tuple[str | None, ...]
+    _subscribed: tuple[str, ...] | None
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -108,7 +109,8 @@ class PanelClient:
         self._armed = ()
         self._stale()
         asked, self.asked = tuple(sorted(self.asked)), set()
-        if asked != self.watching:
+        if asked != self.watching and asked != self.__dict__.get("_subscribed"):
+            self._subscribed = asked            # an id it could not watch is not asked for again
             got = self.api.subscribe(self.me, list(asked))
             fresh = [p for p in (got.get("ids", ()) if isinstance(got, dict) else ())
                      if p not in self.watching]
@@ -209,6 +211,7 @@ class PanelClient:
             self.described.clear()
             self._live.clear()
             self._missing.clear()
+            self._subscribed = None             # an id it could not watch may be there now
         self._seen = (deck, watch.seq, watch.run)
 
     # ---- writing ----

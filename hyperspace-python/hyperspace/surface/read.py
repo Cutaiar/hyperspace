@@ -360,8 +360,8 @@ class Feed:
     def read(self, deck: Any, surface: Any = None) -> None:
         """Once a frame: each watched id that changed, kept for `take`."""
         for sid in self.__dict__.get("streams", ()):
-            got = _stream(surface, deck, sid)
-            if got is None or self.told.get(sid) == got[0]:
+            got = _stream(surface, deck, sid, self.told.get(sid))
+            if got is None or got[1] is None or self.told.get(sid) == got[0]:
                 continue
             self.told[sid], self.waiting[sid] = got
         mark = (id(deck), *table_mark(deck.table))
@@ -410,10 +410,11 @@ def subscribe(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, Any]:
             "unwatched": [i for i, p in params.items() if p is not None and i not in known]}
 
 
-def _stream(surface: Any, deck: Any, sid: str) -> tuple[tuple, dict[str, Any]] | None:
+def _stream(surface: Any, deck: Any, sid: str,
+            unless: tuple | None = None) -> tuple[tuple, dict[str, Any] | None] | None:
     """`streams.read`, a stream that will not read now taken as not there."""
     try:
-        return streams.read(surface, deck, sid)
+        return streams.read(surface, deck, sid, unless)
     except Exception:  # noqa: BLE001 — a stream that will not read now is skipped this frame
         return None
 
