@@ -317,8 +317,10 @@ def test_the_library_decodes_and_draws_only_rows_in_view(rig, tmp_path, monkeypa
 
     rows.append([]), handed.append(0), made.append(0)
     st = open_picker(rig, "b")
-    st["thumbs"] = NoClear()
     panel = rig.panel
+    # the opening frame's decodes land before the counts start, and stay cached
+    ui_media.wait_thumbs(panel)
+    st["thumbs"] = NoClear(st["thumbs"])
     rows.clear(), handed.clear(), made.clear(), decodes.clear()
     rows.append([]), handed.append(0), made.append(0)
     frame(panel)
