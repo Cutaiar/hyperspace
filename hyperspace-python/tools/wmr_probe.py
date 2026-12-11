@@ -562,6 +562,7 @@ def main(argv=None) -> int:
     p.add_argument("--want", type=int, default=1, help="with --dongle: how many controllers to wait for")
     p.add_argument("--scan-s", type=float, default=120.0, help="with --dongle: how long to wait for them")
     a = p.parse_args(argv)
+    signal.signal(signal.SIGINT, signal.default_int_handler)  # a shell's `&` starts it with SIGINT ignored
     if a.dongle:
         return main_dongle(a)
 

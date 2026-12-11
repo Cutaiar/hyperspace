@@ -1,0 +1,27 @@
+{
+  "rig": {"kinect": "Xbox 360 Kinect (libfreenect 0.7.5)", "lights": "LED room lights only, dim; a window top-left of the view",
+          "controller": "right, on a box at 2.0 m facing the Kinect", "person": "seated in view at about 3 m"},
+  "usb_check": {
+    "color_30s": {"fps": 30.0, "camera_missed_frames": 3, "libfreenect": ["Lost too many packets, resyncing (1)", "Invalid magic (2)"]},
+    "ir_30s": {"fps": 30.0, "camera_missed_frames": 0},
+    "kinect_clock_hz": 60000000, "kinect_ticks_a_frame": 2002155,
+    "controllers": "both ~200 Hz from the sensor, ~1.5 % of samples lost while streaming"
+  },
+  "controller_sleep": {
+    "finding": "ring and sensors switch off together about 30 s after the controller stops moving; the link stays up and sends all-zero sensor reports (rest[6] = 0x02) at ~20 Hz; moving it brings both back",
+    "right_example_tape_s": {"last_motion_until": 17.4, "sensors_off": 47.2, "woken_by_motion": 409.7}
+  },
+  "q1_colour_2m_facing": {
+    "method": "frames where the tape says the right controller was live and still; ring mask from the 33 ms mean; background = p99.9 of the 270x220 crop around it outside the ring's box",
+    "ring_mean_over_local_bg_p999": {"33000us": 2.40, "8000us": 2.28, "2000us": 1.07, "500us": 0.14},
+    "ring_mean_and_peak_0_255": {"33000us": [193, 254], "8000us": [75, 157], "2000us": [15, 52], "500us": [1, 4]},
+    "ring_mean_over_whole_frame_bg_p999": {"33000us": 0.84, "8000us": 0.71, "2000us": 0.34},
+    "pass_mark": ">= 3 at 2 ms and 3 m",
+    "verdict": "fails at 2 ms already at 2 m; shows at 8 ms and longer"
+  },
+  "q1_infrared_2m_projector_on": {
+    "finding": "the controller is a dark ring in the infrared picture at brightness 50 and 1: the dots fall on everything but it, nothing glows",
+    "ir_brightness": "1 dims the dot pattern about 7x (ROI mean 15.3 -> 2.0) but does not remove it",
+    "pending": "projector covered with the lighter (positive) and the controller asleep (negative)"
+  }
+}
