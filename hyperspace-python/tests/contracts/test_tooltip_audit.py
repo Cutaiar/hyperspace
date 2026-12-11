@@ -33,6 +33,9 @@ def test_inventory_finds_hover_calls_and_param_tips(inv):
     assert any(r["dynamic"] for r in rows)
     crop = next(r for r in rows if r["file"] == "hyperspace/ui_kinect.py" and "edit crop quad" in r["expression"])
     assert crop["source"] == "tips-list" and crop["dynamic"]
+    keyed = next(r for r in rows if r["file"] == "hyperspace/params.py"
+                 and r["function"] == "_key_param" and r["expression"] == "tip")
+    assert not keyed["dynamic"] and keyed["template"] and "Black is clear" in keyed["text"]
 
 
 def test_inventory_is_sorted_and_report_names_the_review_queues(tool, inv):

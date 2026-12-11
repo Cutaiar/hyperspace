@@ -61,6 +61,7 @@ class Resolver:
         self.source = source
         self.constants = constants
         self.used: set[str] = set()
+        self.scopes: list[dict[str, Any]] = []
         self.byte_lines = source.encode().splitlines(keepends=True)
 
     def segment(self, node: ast.AST) -> str:
@@ -79,9 +80,13 @@ class Resolver:
             return None
         if isinstance(node, ast.Constant):
             return node.value
-        if isinstance(node, ast.Name) and node.id in self.constants:
-            self.used.add(node.id)
-            return self.constants[node.id]
+        if isinstance(node, ast.Name):
+            for scope in reversed(self.scopes):
+                if node.id in scope:
+                    return scope[node.id]
+            if node.id in self.constants:
+                self.used.add(node.id)
+                return self.constants[node.id]
         if isinstance(node, ast.JoinedStr):
             return self.text(node, depth)
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
@@ -184,10 +189,38 @@ class SurfaceScanner(ast.NodeVisitor):
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         self.scope.append(node.name)
+        self.resolver.scopes.append({})
         self.generic_visit(node)
+        self.resolver.scopes.pop()
         self.scope.pop()
 
     visit_AsyncFunctionDef = visit_FunctionDef
+
+    def assign(self, target: ast.AST, value: ast.AST | None) -> None:
+        if not self.resolver.scopes or not isinstance(target, ast.Name):
+            return
+        scope = self.resolver.scopes[-1]
+        if value is None:
+            scope.pop(target.id, None)
+            return
+        got = self.resolver.object(value)
+        if got is None:
+            scope.pop(target.id, None)
+        else:
+            scope[target.id] = got
+
+    def visit_Assign(self, node: ast.Assign) -> None:
+        if len(node.targets) == 1:
+            self.assign(node.targets[0], node.value)
+        self.generic_visit(node)
+
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+        self.assign(node.target, node.value)
+        self.generic_visit(node)
+
+    def visit_AugAssign(self, node: ast.AugAssign) -> None:
+        self.assign(node.target, None)
+        self.generic_visit(node)
 
     def add(self, node: ast.AST, source: str, expression: ast.AST, *, callee: str = "",
             subject: str = "") -> None:
