@@ -139,11 +139,13 @@ class Glide:
             self.last = p.norm
         return False
 
-    def end(self) -> bool:
-        """It writes nothing more, and the stacks read its param as it is."""
+    def end(self, *, settle: bool = False) -> bool:
+        """It writes nothing more, and the stacks read its param as it is.
+        `settle`: it ended by no one's write or command (it raised), so the
+        stacks settle where it stopped (`Undo.unglide`)."""
         if not self.ended:
             self.ended = True
             stacks, self.stacks = self.stacks, []
             for u in stacks:
-                u.unglide(self)
+                u.unglide(self, settle=settle)
         return True

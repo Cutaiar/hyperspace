@@ -383,6 +383,34 @@ def test_a_batch_during_a_ramp_then_undo_takes_back_that_batch_and_the_ramp_runs
     assert bright.norm == pytest.approx(1.0) and labels(rig)[-1] == "telephone: up"
 
 
+def test_a_ramp_that_raises_mid_way_leaves_no_step_of_its_own(rig):
+    t = rig.api.hello("telephone")
+    p = rig.reg["shape.1.bright"]
+    p.set_norm(0.0)
+    _frame(rig, SETTLE)
+    assert _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=2.0), label="up").ok
+    _frame(rig, 20)
+    put = p.put
+    p.put = lambda v: 1 / 0
+    _frame(rig)
+    p.put = put
+    assert rig.api.glides == [] and 0.0 < p.norm < 1.0
+    _frame(rig, SETTLE)
+    assert labels(rig)[-1] == "telephone: up"
+    assert _send(rig, t, Command("undo")).ok and p.norm == pytest.approx(0.0, abs=1e-6)
+
+
+def test_a_dry_undo_leaves_a_restores_follow_up_frames_alone(rig):
+    t = rig.api.hello("telephone")
+    assert _send(rig, t, _set("shape.1.bright", norm=0.2), label="dim").ok
+    assert _send(rig, t, _set("shape.1.speed", norm=0.7), label="faster").ok
+    rig.undo.undo()
+    absorbing = rig.undo._absorb
+    assert absorbing > 0
+    assert rig.api.land(Batch(t.id, (Command("undo"),), dry=True), t).ok
+    assert rig.undo._absorb == absorbing
+
+
 def test_the_panels_undo_key_mid_ramp_cancels_it_too(rig):
     t = rig.api.hello("telephone")
     p = rig.reg["shape.1.bright"]

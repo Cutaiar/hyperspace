@@ -317,7 +317,7 @@ class Surface:
         pushed = []
         for part in sorted({"meta" if p == "meta" else "deck" for p in stacks}):
             stack = self._stack(deck, part)
-            if stack is None or stack.keeping:
+            if stack is None or stack.keeping:      # DEBT: client-batch-joins-held-step
                 continue
             load = graph and part == "deck"
             if batch.phase == "begin" and gesture is not None and not load:
@@ -381,7 +381,7 @@ class Surface:
             try:
                 over = g.step(now)
             except Exception as e:  # noqa: BLE001 — one glide never stops the others
-                g.end()
+                g.end(settle=True)
                 over = True
                 said = said or f"{g.client}'s ramp on {g.param.id} raised {type(e).__name__}: {e}"
             if not over:

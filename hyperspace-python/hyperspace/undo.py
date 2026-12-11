@@ -436,9 +436,20 @@ class Undo:
         ends."""
         self._glides = (*self._glides, g)
 
-    def unglide(self, g) -> None:
-        """The ramp `g` has ended: its param is read as it is."""
+    def unglide(self, g, *, settle: bool = False) -> None:
+        """The ramp `g` has ended: its param is read as it is. `settle`: it
+        ended on no one's write and by no command (it raised), so where it
+        stopped is taken as the settled state and opens no step."""
         self._glides = tuple(x for x in self._glides if x is not g)
+        i = self._index().get(id(g.param)) if settle else None
+        if i is None or self._open is not None:
+            return
+        p = self._watched[i]
+        fp = self._fp
+        self._fp = (fp[0], (*fp[1][:i], _base_of(p), *fp[1][i + 1:]), *fp[2:])
+        v = p.base
+        self._settled = replace(self._settled, bases={**self._settled.bases,
+                                                      p.id: list(v) if isinstance(v, list) else v})
 
     def _gliding(self) -> dict:
         """The glides this stack reads at their targets, by `id` of their
@@ -500,7 +511,8 @@ class Undo:
         if self._glides:
             at = self._index()
             for key, g in self._gliding().items():
-                bases[at[key]] = g.value
+                d = _drift(g.param)
+                bases[at[key]] = (g.value, d) if d else g.value
         return (self._ids, tuple(bases), _rows(table.routes()),
                 _rows([b for b in table.bindings if b.layer == "preset"]),
                 _macros(table), self._tag(), self._mods(), self._bank_ids(),
@@ -644,7 +656,7 @@ class Undo:
         undo, an action's push, a band reshape, `clear`) ends the hold too:
         `on_end` is called, so the held control lets go and one hold is
         never more than one step. `opens`: the step opens the latch as an
-        action's would (a client's ramp); a held control's opens none."""
+        action's would (a client's gesture); a held control's opens none."""
         self._flush()
         self.push(label)
         if not opens:
@@ -802,8 +814,10 @@ class Undo:
     def look(self) -> None:
         """Bring the watcher up to date as of now, as the tick would, closing
         nothing: a change its tick has not seen opens its step, so the newest
-        step is what it will be when the frame ends."""
-        self._observe(self._fingerprint())
+        step is what it will be when the frame ends. Within a restore's
+        follow-up frames (`ABSORB_FRAMES`) it leaves them to the tick."""
+        if self._absorb == 0:
+            self._observe(self._fingerprint())
 
     def landed(self) -> None:
         """The action pushed this frame has landed whole (a client's
