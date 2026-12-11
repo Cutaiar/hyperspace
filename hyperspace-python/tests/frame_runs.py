@@ -250,7 +250,7 @@ def on(fx: Any, aimed: Any = ()) -> tuple[tuple[str, ...], tuple[str, ...]]:
 def of_fx(fx: Any, aimed: Any = (), **kw: Any) -> G.Wiring:
     """The frame for the effects `fx` has on (`on`), with `section`'s
     other words `kw`."""
-    return G.read_graph(section_of_fx(fx, aimed, **kw)).wiring()
+    return wiring_of(G.read_graph(section_of_fx(fx, aimed, **kw)))
 
 
 def section_of_fx(fx: Any, aimed: Any = (), **kw: Any) -> dict:

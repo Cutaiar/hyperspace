@@ -141,6 +141,8 @@ def test_the_mesh_styles_draw(ctx):
     picture from the capsules'."""
     from types import SimpleNamespace as NS
 
+    from render._17 import drawn_solid
+
     from hyperspace.render import Renderer
 
     skel = {"left": skeleton(hand("left", "open", (-90.0, 210.0, 0.0))),
@@ -148,11 +150,9 @@ def test_the_mesh_styles_draw(ctx):
     seen = []
     for style in ("HANDS", "MESH", "LEAP HAND", "LOW POLY"):
         gh = Renderer(ctx).ghost_of("hands.1")
-        gh.state.on, gh.state.alpha, gh.state.style = True, 1.0, G.STYLES.index(style)
+        gh.state.on, gh.state.style = True, G.STYLES.index(style)
         gh.source = NS(skeleton=skel, cfg={"mode": "desktop"})
-        for k in range(3):
-            assert gh.layer((320, 200), 1.0 + k / 30)
-        px = np.frombuffer(gh.tex.read(), dtype=np.uint8).reshape(200, 320, 4)
+        px, _ = drawn_solid(ctx, gh, (320, 200), frames=3)
         assert (px[..., 3] > 0).sum() > 500, style
         seen.append(px.tobytes())
     assert len(set(seen)) == 4

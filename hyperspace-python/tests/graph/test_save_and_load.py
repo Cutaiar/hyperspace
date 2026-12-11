@@ -95,7 +95,7 @@ def test_a_hands_entry_is_written_as_read_and_takes_no_blend():
     assert spec.to_json() == {"frame": "wired", "nodes": []}        # no hands node: none
     spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "hands", "instance": 2}]})
     assert spec.to_json() == {"frame": "wired", "nodes": [{"kind": "hands", "instance": 2}]}
-    # the blend is the composite's that lays the layer, never the hands entry's
+    # the blend is the composite's that lays the hands' scene, never the hands entry's
     with pytest.raises(G.GraphError) as err:
         G.read_graph({"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}]})
     assert str(err.value) == "hands node: no key 'laid' (it takes instance, draw)"

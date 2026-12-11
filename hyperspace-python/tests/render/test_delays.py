@@ -232,7 +232,7 @@ def _dim_renderer(ctx, *, hands=True):
     r = Renderer(ctx, fx=fx)
     r.wiring = frame_runs.of_fx(fx)
     r.bg_alpha = 1.0
-    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = hands, 1.0
+    r.ghost_of("hands.1").state.on = hands
     r.hands_source = _hands() if hands else None
     main, faces = frame_runs.on(fx)
     return r, frame_runs.section(*main, faces=faces)

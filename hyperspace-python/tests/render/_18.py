@@ -61,7 +61,7 @@ def dim_renderer(ctx, *, effect=True, hands=True, bg_alpha=1.0):
     r = Renderer(ctx, fx=fx)
     r.wiring = frame_runs.of_fx(fx)  # its run, as a load lands it
     r.bg_alpha = bg_alpha
-    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = hands, 1.0
+    r.ghost_of("hands.1").state.on = hands
     r.hands_source = tracker() if hands else None
     return r
 

@@ -18,7 +18,14 @@ from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.hands import HandSettings, HandsIO, features, skeleton
 from hyperspace.render import Renderer
-from hyperspace.view import SHAPE, CameraState, ShapeState, ViewState, shape_of
+from hyperspace.view import (
+    SHAPE,
+    CameraState,
+    CompositeState,
+    ShapeState,
+    ViewState,
+    shape_of,
+)
 
 VIEW = {"ang": [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], "yaw": 0.4, "pitch": 0.25}
 
@@ -95,16 +102,19 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
           renderer: Renderer | None = None, t0: float = 2.0, guide: int = 0,
           tethers: bool = False):
     """(RGBA frame, renderer) after `frames` frames at 30 fps; `guide` and
-    `tethers` the guide node's (`hands.1.guide.show`, `.tethers`)."""
+    `tethers` the guide node's (`hands.1.guide.show`, `.tethers`); `alpha`
+    the over alpha of the composites laying the hands' scene and their guide."""
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
     r = renderer or Renderer(ctx, fx=fx)
     if renderer is None and fx is not None:      # its run, as a load lands it
         r.wiring = frame_runs.of_fx(fx)
-    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = on, alpha
+    r.ghost_of("hands.1").state.on = on
     r.hands_source = src
     s = ViewState(nodes={SHAPE: ShapeState.at(ang=list(VIEW["ang"]), yaw=VIEW["yaw"],
                                               pitch=VIEW["pitch"]),
-                         "hands.1.guide": G.GuideState(show=guide, tethers=tethers)})
+                         "hands.1.guide": G.GuideState(show=guide, tethers=tethers),
+                         **{c: CompositeState(over_alpha=alpha)
+                            for c in (frame_runs.HANDS_OVER, frame_runs.GUIDE_OVER)}})
     for k in range(frames):
         fbo.use()
         ctx.viewport = (0, 0, W, H)
@@ -185,3 +195,35 @@ def today(ctx, r, frames=4, t0=2.0, spin=0.05, size=(W, H)):
     # not released: a framebuffer released while bound makes the next
     # framebuffer made on this context raise GL_INVALID_OPERATION
     return px(ctx, win)
+
+
+def drawn_solid(ctx, gh, size=(W, H), frames=4, t0=1.0):
+    """Hands node `gh` settled `frames` frames at 30 fps (faded fully in)
+    and drawn solid (`Ghost.draw_solid`) into a cleared framebuffer of its
+    own with a depth buffer, as a scene's pass draws them: (colour, depth),
+    the colour RGBA bytes and the depth floats, both bottom row first."""
+    w, h = size
+    tex, depth = ctx.texture(size, 4), ctx.depth_texture(size)
+    fbo = ctx.framebuffer(color_attachments=[tex], depth_attachment=depth)
+    for k in range(frames):
+        fbo.use()
+        ctx.viewport = (0, 0, w, h)
+        ctx.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
+        assert gh.draw_solid(gh.settle(t0 + k / 30, w / h))
+    rgba = np.frombuffer(tex.read(), dtype=np.uint8).reshape(h, w, 4).astype(int)
+    d = np.frombuffer(depth.read(), dtype="f4").reshape(h, w).copy()
+    for res in (fbo, depth, tex):
+        res.release()
+    return rgba, d
+
+
+def hand_mask(ctx, src, solid: bool = False) -> np.ndarray:
+    """Where hands node 1 over `src` covers the frame, top row first: its
+    hands alone over black, drawn solid as a scene with no camera wired
+    draws them (the reference eye). `solid`: only where they cover it fully
+    (the hands' own alpha 1)."""
+    gh = Renderer(ctx).ghost_of("hands.1")
+    gh.state.on, gh.source = True, src
+    rgba, _ = drawn_solid(ctx, gh, (W, H), t0=0.0)
+    rgba = rgba[::-1]
+    return rgba[..., 3] == 255 if solid else rgba[..., :3].max(axis=2) > 0

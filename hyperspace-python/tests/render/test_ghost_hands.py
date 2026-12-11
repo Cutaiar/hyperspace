@@ -18,7 +18,7 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 from fake_hands import hand
-from support.ghost import H, W, both, hand_mask, tracker
+from support.ghost import H, W, both, tracker
 from support.hands_node import BEHIND, IN_SCENE, _rig
 from support.outputs import rig, run, views, wviews
 from support.params import make
@@ -41,10 +41,12 @@ from render._17 import (
     BOX,
     EIGHT,
     boxed_io,
+    drawn_solid,
     frame,
     guide_alpha,
     guided_poses,
     guided_src,
+    hand_mask,
     io_index,
     ndc,
     palm_only,
@@ -460,54 +462,13 @@ def test_off_or_no_tracker_shows_nothing_and_forgets():
 # ---------------------------------------------------------------- GL
 
 
-def drawn_solid(ctx, gh, size=(W, H), frames=4, t0=1.0):
-    """Hands node `gh` settled `frames` frames at 30 fps (faded fully in)
-    and drawn solid (`Ghost.draw_solid`) into a cleared framebuffer of its
-    own with a depth buffer, as a scene's pass draws them: (colour, depth),
-    the colour RGBA bytes and the depth floats, both bottom row first."""
-    w, h = size
-    tex, depth = ctx.texture(size, 4), ctx.depth_texture(size)
-    fbo = ctx.framebuffer(color_attachments=[tex], depth_attachment=depth)
-    for k in range(frames):
-        fbo.use()
-        ctx.viewport = (0, 0, w, h)
-        ctx.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
-        assert gh.draw_solid(gh.settle(t0 + k / 30, w / h))
-    rgba = np.frombuffer(tex.read(), dtype=np.uint8).reshape(h, w, 4).astype(int)
-    d = np.frombuffer(depth.read(), dtype="f4").reshape(h, w).copy()
-    for res in (fbo, depth, tex):
-        res.release()
-    return rgba, d
-
-
 @pytest.mark.slow
-def test_a_depth_laid_hands_layer_is_in_the_world_through_the_eye(ctx):
-    """A hands layer laid depth-aware compares its
-    depth with the scene's, so it is drawn through the scene's eye — it
-    scales with the shape as the eye widens, and behind the shape at a
-    non-default eye the texels it hides show the picture under them
-    exactly (one projection for both depths). Laid plain over it keeps the
-    reference eye."""
-    wide = 60.0
-    ratio = math.tan(math.radians(geo.EYE_FOV) / 2) / math.tan(math.radians(wide) / 2)
-    alone = [span(shot(ctx, _rig(ctx, {"laid": "depth"}, shape=False), f))
-             for f in (geo.EYE_FOV, wide)]
-    (w0, h0), (w1, h1) = alone
-    assert w1 / w0 == pytest.approx(ratio, rel=0.06) and h1 / h0 == pytest.approx(ratio, rel=0.06)
-    depth = shot(ctx, _rig(ctx, {"laid": "depth"}, BEHIND), wide)
-    over = shot(ctx, _rig(ctx, IN_SCENE, BEHIND), wide)   # (in the scene)
-    bare = shot(ctx, _rig(ctx, None, BEHIND, hands=False), wide)
-    hidden = np.abs(depth - bare).sum(axis=2) == 0
-    drawn = np.abs(over - bare).sum(axis=2) > 0                          # where hands fall
-    assert (hidden & drawn).sum() > 50   # behind the shape, hidden where the shape is nearer
-
-
-@pytest.mark.slow
-def test_hands_in_the_scene_scale_with_the_shape_and_a_layer_keeps_its_size(ctx):
+def test_hands_in_the_scene_scale_with_the_shape_and_their_own_scene_keeps_its_size(ctx):
     """Drawn: widening the loadable patch's eye (47.6° →
     60°, out, so nothing leaves the frame) shrinks the shape, and the hands
-    drawn in the scene shrink with it by the same ratio; the hands drawn
-    as a layer are the same picture, pixel for pixel, whatever the eye."""
+    drawn in the scene shrink with it by the same ratio; the hands in a
+    scene of their own with no camera wired (the reference eye) are the
+    same picture, pixel for pixel, whatever the eye."""
     wide = 60.0
     ratio = math.tan(math.radians(geo.EYE_FOV) / 2) / math.tan(math.radians(wide) / 2)
     shape = [span(shot(ctx, _rig(ctx, None, hands=False), f)) for f in (geo.EYE_FOV, wide)]
@@ -516,8 +477,8 @@ def test_hands_in_the_scene_scale_with_the_shape_and_a_layer_keeps_its_size(ctx)
     for (w0, h0), (w1, h1) in (shape, scene):
         assert w1 / w0 == pytest.approx(ratio, rel=0.06)
         assert h1 / h0 == pytest.approx(ratio, rel=0.06)
-    layer = [shot(ctx, _rig(ctx, None, shape=False), f) for f in (geo.EYE_FOV, wide)]
-    assert np.array_equal(layer[0], layer[1]) and span(layer[0])[0] > 20
+    own = [shot(ctx, _rig(ctx, None, shape=False), f) for f in (geo.EYE_FOV, wide)]
+    assert np.array_equal(own[0], own[1]) and span(own[0])[0] > 20
 
 
 @pytest.mark.slow

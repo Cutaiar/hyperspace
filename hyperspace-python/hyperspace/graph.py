@@ -2637,7 +2637,9 @@ def hands_words(wiring: Wiring, n: int = 1, bus_cuts: BusCuts | None = None,
     w = wiring
     into = {x.dst: x.src for x in w.wires}
     passed = overlays(w.wires, output_ports(w, n, bus_cuts)["image"], groups)[1]
-    laid = {_picture_head(w, into.get(f"{comp}.over")) for comp in passed}
+    # (the hands' own scene, laid by any overlay's composite, is not the
+    # scene the hands are in — whether or not this output shows it)
+    laid = {_picture_head(w, into.get(f"{comp}.over")) for comp in (*passed, *groups)}
     scenes = sorted({x.node for x in w.wires
                      if x.port == "geometry" and wire_node_kind(x.node) == "scene"} - laid)
     parts = [f"in the scene{_node_words(w, k)}"
