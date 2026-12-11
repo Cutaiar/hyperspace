@@ -6,7 +6,7 @@ over Bluetooth, and answer the questions only the controller can.
     uv run python tools/wmr_probe.py --listen          # watch what it sends with no command sent
     uv run python tools/wmr_probe.py --record reverb.jsonl          # …and keep a tape of every report
     uv run python tools/wmr_probe.py --check --side left --out reverb-left.json --record reverb-left.jsonl
-    uv run --with bumble==0.0.236 python tools/wmr_probe.py --dongle usb:2357:0604 --want 2   # through a USB dongle
+    uv run python tools/wmr_probe.py --dongle usb:2357:0604 --want 2   # both, through a USB dongle
 
 **Pairing.** Hold the Windows button until the controller turns on. Take
 off the battery cover and press the small button near the wrist-strap end
@@ -543,7 +543,7 @@ def main(argv=None) -> int:
     p.add_argument("--record", type=Path, help="keep every report in this JSON-lines tape")
     p.add_argument("--out", type=Path, default=Path("reverb-findings.json"))
     p.add_argument("--dongle", metavar="TRANSPORT",
-                   help="read through a USB Bluetooth dongle, e.g. usb:2357:0604 (needs bumble)")
+                   help="read through a USB Bluetooth dongle, e.g. usb:2357:0604")
     p.add_argument("--keys", type=Path, help="the dongle's link keys (default ~/Hyperspace/reverb-g2-keys.json)")
     p.add_argument("--want", type=int, default=1, help="with --dongle: how many controllers to wait for")
     p.add_argument("--scan-s", type=float, default=120.0, help="with --dongle: how long to wait for them")
@@ -596,11 +596,12 @@ def main_dongle(a) -> int:
         from tools import wmr_bumble
     except ImportError:  # run as a script: tools/ is the first path entry
         import wmr_bumble
-    try:
-        radio = wmr_bumble.Radio(a.dongle, a.keys or wmr_bumble.KEYS)
-    except ImportError:
-        print("bumble is not installed: run with `uv run --with bumble==0.0.236 ...`", file=sys.stderr)
+    missing = wmr_bumble.missing_firmware(wmr_bumble.firmware_dir())
+    if missing:
+        print(f"The dongle's firmware is missing ({', '.join(missing)}): "
+              "run `uv run python tools/wmr_bumble.py --fetch-firmware` once.", file=sys.stderr)
         return 2
+    radio = wmr_bumble.Radio(a.dongle, a.keys or wmr_bumble.KEYS)
     tape = Tape(a.record)
     try:
         bonded = radio.bonded()

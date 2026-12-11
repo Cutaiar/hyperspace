@@ -96,3 +96,36 @@ def test_real_reports_at_rest_read_one_g_at_two_hundred_samples_a_second():
     steps = [(b.ticks - a.ticks) & 0xFFFFFFFF for a, b in itertools.pairwise(rest)]
     assert abs(statistics.median(steps) * P.TICK_S - 0.005025) < 0.00002
     assert all(x.buttons() == "-" and x.trigger == 0 for x in rest)
+
+
+class FakeResponse:
+    def __init__(self, data: bytes):
+        self.data = data
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self):
+        return self.data
+
+
+def test_the_firmware_fetch_downloads_only_what_is_missing_and_refuses_an_empty_file(tmp_path):
+    asked = []
+
+    def get(url, timeout):
+        asked.append(url)
+        return FakeResponse(b"firmware")
+
+    (tmp_path / B.FIRMWARE[1]).write_bytes(b"kept")
+    written = B.fetch_firmware(tmp_path, get)
+    assert written == [tmp_path / B.FIRMWARE[0]]
+    assert asked == [B.FIRMWARE_URL + B.FIRMWARE[0]]
+    assert (tmp_path / B.FIRMWARE[1]).read_bytes() == b"kept"
+    assert B.missing_firmware(tmp_path) == []
+    empty = tmp_path / "empty"
+    with pytest.raises(OSError):
+        B.fetch_firmware(empty, lambda url, timeout: FakeResponse(b""))
+    assert B.missing_firmware(empty) == list(B.FIRMWARE)

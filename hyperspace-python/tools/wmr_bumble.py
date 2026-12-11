@@ -13,16 +13,16 @@ service discovery. A controller that has paired keeps its link key in
 pages this host and opens the channels itself. A page that arrives while the
 dongle is still resetting is lost, and the controller pages again.
 
-    uv run --with bumble==0.0.236 python tools/wmr_probe.py --dongle usb:2357:0604 --list
+    uv run python tools/wmr_bumble.py --fetch-firmware     # once per Mac
+    uv run python tools/wmr_probe.py --dongle usb:2357:0604 --list
 
 The dongle must be one macOS leaves alone and Bumble can drive: a Realtek
 RTL8761B one such as the TP-Link UB500 (`2357:0604`). Bumble's Realtek driver
-loads the chip's firmware, ``rtl8761bu_fw.bin`` and ``rtl8761bu_config.bin``
-from linux-firmware's ``rtl_bt/``, from ``~/Library/Application
-Support/com.google.bumble/firmware/realtek`` (or ``$BUMBLE_RTK_FIRMWARE_DIR``).
-Bumble's ``bumble-rtk-fw-download --single rtl8761bu`` fetches them, but as
-packaged in 0.0.236 it imports a top-level ``tools`` module and fails; fetching
-the two files into that folder by hand does the same.
+loads the chip's firmware, `FIRMWARE` from linux-firmware's ``rtl_bt/``, from
+``$BUMBLE_RTK_FIRMWARE_DIR`` else Bumble's data folder
+(``~/Library/Application Support/com.google.bumble/firmware/realtek``);
+``--fetch-firmware`` puts it there. (Bumble's own ``bumble-rtk-fw-download``
+imports a top-level ``tools`` module that its wheel does not ship.)
 
 A `Link` reads and writes like a hidapi device, so `wmr_probe.Controller`
 drives it unchanged; reports wait in a queue, and `Link.arrival` says when the
@@ -33,11 +33,15 @@ report) on the interrupt channel.
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
+import os
 import queue
+import sys
 import threading
 import time
+import urllib.request
 from pathlib import Path
 
 DONGLE = "usb:2357:0604"
@@ -47,6 +51,35 @@ DATA_INPUT = 0xA1
 DATA_OUTPUT = 0xA2
 NAME_HINT = "motion controller"
 KEYS = Path.home() / "Hyperspace" / "reverb-g2-keys.json"
+FIRMWARE_URL = "https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain/rtl_bt/"
+FIRMWARE = ("rtl8761bu_fw.bin", "rtl8761bu_config.bin")
+
+
+def firmware_dir() -> Path:
+    """Where Bumble's Realtek driver looks for the dongle's firmware."""
+    if os.environ.get("BUMBLE_RTK_FIRMWARE_DIR"):
+        return Path(os.environ["BUMBLE_RTK_FIRMWARE_DIR"])
+    from bumble.drivers import rtk
+    return Path(rtk.rtk_firmware_dir())
+
+
+def missing_firmware(folder: Path) -> list[str]:
+    return [name for name in FIRMWARE if not (folder / name).is_file()]
+
+
+def fetch_firmware(folder: Path, get=urllib.request.urlopen) -> list[Path]:
+    """Download the firmware files `folder` lacks from linux-firmware; the
+    paths written. A file that comes back empty is an error, not written."""
+    folder.mkdir(parents=True, exist_ok=True)
+    written = []
+    for name in missing_firmware(folder):
+        with get(FIRMWARE_URL + name, timeout=30) as response:
+            data = response.read()
+        if not data:
+            raise OSError(f"{name}: empty download from {FIRMWARE_URL}")
+        (folder / name).write_bytes(data)
+        written.append(folder / name)
+    return written
 
 
 def output_pdu(report: bytes) -> bytes:
@@ -280,3 +313,21 @@ class Radio:
         finally:
             self.loop.call_soon_threadsafe(self.loop.stop)
             self._thread.join(2.0)
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("--fetch-firmware", action="store_true",
+                   help="download the dongle's firmware from linux-firmware, if missing")
+    a = p.parse_args(argv)
+    if a.fetch_firmware:
+        folder = firmware_dir()
+        written = fetch_firmware(folder)
+        print(f"{folder}: " + (", ".join(w.name for w in written) + " fetched" if written else "already there"))
+        return 0
+    p.print_help()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

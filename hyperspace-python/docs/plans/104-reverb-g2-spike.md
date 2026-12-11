@@ -1,4 +1,4 @@
-# Plan 102 — Reverb G2 controllers: the connect spike
+# Plan 104 — Reverb G2 controllers: the connect spike
 
 **Status:** spike run on hardware, nothing in the app. The tools are
 `tools/wmr_probe.py` and, for the USB dongle, `tools/wmr_bumble.py`. Their
@@ -51,7 +51,7 @@ UB500 plugged in (macOS's own Bluetooth cannot pair these controllers; see
 below):
 
 ```bash
-P="uv run --with bumble==0.0.236 python tools/wmr_probe.py --dongle usb:2357:0604"
+P="uv run python tools/wmr_probe.py --dongle usb:2357:0604"   # after tools/wmr_bumble.py --fetch-firmware, once
 $P --list --scan-s 180
 $P --check --side left  --out reverb-left.json  --record reverb-left.jsonl  --scan-s 180
 $P --check --side right --out reverb-right.json --record reverb-right.jsonl --scan-s 180
@@ -82,7 +82,7 @@ Hand back each `*.json`, each `*.<side>-config.json` and the tapes.
 ## What the controllers said
 
 Run on the MacBook (macOS 26.6, Broadcom BCM4388), with both controllers and
-no headset. The evidence is in [`assets/102-reverb-g2/`](assets/102-reverb-g2/):
+no headset. The evidence is in [`assets/104-reverb-g2/`](assets/104-reverb-g2/):
 each side's `--check` findings (`reverb-<side>.json`), each calibration
 (`reverb-<side>.<side>-config.json`), the two-controller summary
 (`both-dancing.json`), macOS's attempts (`findings-macos-bluetooth.json`), and a filtered
@@ -161,5 +161,7 @@ it:
 - A phone's front camera has an infrared filter, so the check does not say
   whether the LEDs also emit infrared. The Kinects' infrared streams stay
   untested.
-- The dongle should sit away from USB 3 ports. Bumble runs with
-  `uv run --with bumble==0.0.236`, not from the lockfile.
+- The dongle should sit away from USB 3 ports.
+
+The dongle road is now the project's: Bumble is a dependency, and the setup
+is in `docs/SETUP.md` ("The Reverb G2 controllers").
