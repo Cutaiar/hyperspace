@@ -298,6 +298,7 @@ from .library import LibraryError
 from .outputs import CANVAS_FITS, CanvasState
 from .params import KEY_GROUP, NODE_PADS, Kind
 from .routing import PAIR_SCHEME, Binding, base_refusal, is_macro, row_words
+from .surface import Command
 from .view import CAMERA_KIND, INSTANCES_KIND
 from .view import RED as RED_RGB
 
@@ -1411,7 +1412,8 @@ def select_id(panel, nid: str) -> None:
 def publish(panel, st: dict, sel) -> None:
     """The canvas's selection on the panel (`Panel.
     graph_selected`, `graph_selected_at`), for whoever is not this view —
-    a controller's node mode, the side pane. The one
+    a controller's node mode, the side pane — and in the engine, as the
+    panel client's (`select`), for every other client. The one
     selected node's id when `sel` is a node and it is the only node
     selected; None for nothing, a cable, a bundle, a group or several
     nodes. Written each frame the panel draws (GRAPH is
@@ -1426,6 +1428,16 @@ def publish(panel, st: dict, sel) -> None:
     if nid != getattr(panel, "graph_selected", None):
         panel.graph_selected = nid
         panel.graph_selected_at = imgui.get_frame_count()
+    _published(panel, nid)
+
+
+def _published(panel, nid: str | None) -> None:
+    """The selection as the engine holds it, the panel client's own (`select`),
+    sent while the engine's differs: a select refused or not yet landed is
+    sent again. A panel its host gave no client publishes none."""
+    client = panel.__dict__.get("client")
+    if client is not None and client.api.selection(client.me.id) != nid:
+        client.send(Command("select", nid or ""))
 
 
 def settle(panel) -> None:
@@ -1445,6 +1457,7 @@ def settle(panel) -> None:
     if nid is not None and not still_held(panel, nid, spec):
         panel.graph_selected = None
         panel.graph_selected_at = imgui.get_frame_count()
+        _published(panel, None)
 
 
 def still_held(panel, nid: str, spec) -> bool:
@@ -1452,12 +1465,7 @@ def still_held(panel, nid: str, spec) -> bool:
     node (`render:…`) the spec names, a modifier (`mod.N`, `modifiers.
     next_id`) the table holds; any other node — a device's, a lane's, a
     group's — is not the loadable patch's and stays."""
-    if nid.startswith("render:"):
-        return nid.partition(":")[2] in graphview.frame_names(spec)
-    if nid.startswith("mod."):
-        table = getattr(ui_routing.router_of(panel), "table", None)
-        return table is None or table.modifier(nid) is not None
-    return True
+    return graphview.holds(spec, getattr(ui_routing.router_of(panel), "table", None), nid)
 
 
 def node_params(panel, nid: str) -> list[str]:

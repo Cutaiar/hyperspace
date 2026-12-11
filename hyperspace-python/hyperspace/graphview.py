@@ -1225,6 +1225,28 @@ def mover_targets(spec, kinds: tuple[str, ...] = POSE_KINDS) -> list[str]:
     return [n for n in frame_names(spec) if kind_of(n) in kinds] if spec else []
 
 
+def holds(spec, table, nid: str, outputs: Iterable[str] | None = None) -> bool:
+    """Does the loadable patch as it stands hold canvas node `nid`: a frame
+    node (`render:…`) its graph `spec` names, or one the canvas draws
+    whatever it names (All outputs, the Canvas, ground, a channel, an output
+    window: one of `outputs`, the windows there are; None: not known, so any
+    `output.N`); a modifier (`mod.N`) its `table` holds (None: not known, so
+    held); any other node — a device's, a lane's, a group's, a macro's — is
+    not the loadable patch's and is held."""
+    if nid.startswith("render:"):
+        name = nid.partition(":")[2]
+        if name in (rgraph.ALL_OUTPUTS, rgraph.CANVAS, rgraph.GROUND) or name in frame_names(spec):
+            return True
+        if kind_of(name) == "output":
+            n = name.partition(".")[2]
+            return name in outputs if outputs is not None else n.isdigit() and int(n) >= 1
+        letters = spec.channel_letters() if spec is not None else ()
+        return name in {rgraph.channel_name(c) for c in letters}
+    if nid.startswith("mod."):
+        return table is None or table.modifier(nid) is not None
+    return True
+
+
 def frame_names(spec) -> list[str]:
     """Every node wired frame `spec` names, once, in section order: its
     entries' (the hands, the effects, then the rest as read), then each

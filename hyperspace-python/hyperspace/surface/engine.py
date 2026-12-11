@@ -38,11 +38,14 @@ from .. import graph as rgraph
 from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
+from ..routing import is_macro
 from .clients import PANEL, PERFORMER, ROLES, Client
-from .commands import GRAPH_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
+from .commands import ALONE, GRAPH_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
 from .glide import Glide, Hold
-from .read import Watch, describe, snapshot, subscribe, values
+from .questions import Asked, standing
+from .read import Watch, decks_of, describe, snapshot, subscribe, values
 from .refusal import (
+    ANSWERED,
     BAD_COMMAND,
     BAD_VALUE,
     BUSY,
@@ -55,6 +58,7 @@ from .refusal import (
     NO_GESTURE,
     NO_NODE,
     NO_PARAM,
+    NO_QUESTION,
     NOT_YOURS,
     NOTHING,
     REFUSED,
@@ -193,7 +197,12 @@ class Surface:
 
     def observe(self) -> None:
         """Once a frame, in the scene-setter slot: the events, and every fast feed read."""
+        seq = self.watched.seq
         self.watched.observe(self)
+        self.asked.observe(self, decks_of(self))
+        if any(e.get("kind") in ("graph", "table", "patch") for e in self.watched.log
+               if e["seq"] > seq):
+            self._let_go()
         for c in list(self.clients.values()):
             feed = getattr(c, "feed", None)
             if feed is not None:
@@ -239,7 +248,7 @@ class Surface:
                 gesture.done()
             return self._refused(r, deck)
 
-        alone = [x.verb for x in batch.commands if x.verb in NO_ID or x.verb in GRAPH_VERBS]
+        alone = [x.verb for x in batch.commands if x.verb in ALONE or x.verb in GRAPH_VERBS]
         if alone and (len(batch.commands) > 1 or batch.gesture is not None):
             return refused(Refusal(BAD_COMMAND, f"{alone[0]} is a batch of its own, in no gesture"))
         landings: list[Landing] = []
@@ -353,8 +362,11 @@ class Surface:
             held.pop(key).done()
 
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
-        self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck),
-                          "ids": list(dict.fromkeys(x.id for x in commands))})
+        """A `written` event for the params and nodes `commands` wrote (a
+        select, an undo or a redo writes none of its own: none for those)."""
+        ids = list(dict.fromkeys(x.id for x in commands if x.verb not in (*NO_ID, "answer")))
+        if ids:
+            self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
 
     # ---- the glides, once a frame ----
 
@@ -445,7 +457,11 @@ class Surface:
     def _check(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
         if (why := c.may(cmd.verb)) is not None:
             return why
-        if cmd.verb in NO_ID:
+        if cmd.verb == "select":
+            return self._select(c, deck, cmd)
+        if cmd.verb == "answer":
+            return self._answer(c, cmd)
+        if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
             return self._graph(c, deck, cmd)
@@ -472,6 +488,86 @@ class Surface:
             return lambda: (p.fire(), _result(p, deck))[1]
         return Refusal(BAD_COMMAND, f"no verb {cmd.verb!r}")
 
+
+    # ---- questions ----
+
+    @property
+    def asked(self) -> Asked:
+        """The questions the engine holds (`questions.Asked`), made on first use."""
+        got = self.__dict__.get("questions")
+        if got is None:
+            got = self.__dict__["questions"] = Asked()
+        return got
+
+    def _answer(self, c: Client, cmd: Command) -> Landing | Refusal:
+        q = self.asked.open.get(cmd.id)
+        if q is not None and not standing(q):         # what it asked about went since
+            self.asked.close(self, q, None, None)
+            q = None
+        if q is None:
+            done = self.asked.closed.get(cmd.id)
+            if done is not None and done.answer is not None:
+                return Refusal(ANSWERED, f"already answered: {done.answer}"
+                                         + (f", by {done.by}" if done.by else ""))
+            if done is not None:
+                return Refusal(NO_QUESTION, f"{cmd.id} was withdrawn: what it asked about changed")
+            return Refusal(NO_QUESTION, f"no question {cmd.id} is open")
+        choice = cmd.args["choice"]
+        if choice not in q.choices:
+            return Refusal(BAD_VALUE, f"{cmd.id} is answered with {', '.join(q.choices)}, "
+                                      f"not {choice!r}")
+
+        def land() -> dict[str, Any]:
+            said = self.asked.settle(self, q, choice, c.id, f"{c.id}: {choice}")
+            return {"verb": "answer", "id": q.id, "choice": choice, "said": said}
+        return land
+
+    # ---- the selection ----
+
+    def selection(self, cid: str) -> str | None:
+        """The node client `cid` has selected, or None: what node mode and a
+        language client's ``selected`` read, the holder's own."""
+        c = self.clients.get(cid)
+        return getattr(c, "selected", None) if c is not None else None
+
+    def _select(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
+        """A canvas node, as the edit layer names it (`render:acid.2`, `mod.3`,
+        `lfo.1`); a frame node by its bare name (`acid.2`) is taken as its
+        canvas id. One the patch does not hold, or a param's id (but a macro's,
+        whose node has its knob's id), is refused."""
+        nid = cmd.id or None
+        gs = getattr(getattr(deck, "loaded_patch", None), "graph", None)
+        spec = getattr(gs, "spec", None)
+        if nid is not None and spec is not None and nid in graphview.frame_names(spec):
+            nid = f"render:{nid}"
+        if nid is not None and deck.reg.get(nid) is not None and not is_macro(nid):
+            return Refusal(NO_NODE, f"{nid} is a param, not a node: select the node it is of")
+        if nid is not None and spec is not None and not graphview.holds(
+                spec, getattr(deck, "table", None), nid):
+            return Refusal(NO_NODE, f"{nid} is not in the patch's graph")
+
+        def land() -> dict[str, Any]:
+            self._selects(c, deck, nid)
+            return {"verb": "select", "id": nid}
+        return land
+
+    def _selects(self, c: Client, deck: Any, nid: str | None) -> None:
+        if getattr(c, "selected", None) != nid:
+            c.selected = nid
+            self.watched.say({"kind": "selection", "by": c.id, "deck": self.words(deck), "node": nid})
+
+    def _let_go(self) -> None:
+        """A client's selection whose node its deck no longer holds is let go,
+        said as any selection is; asked only when a deck's graph or table moved."""
+        for c in list(self.clients.values()):
+            nid = getattr(c, "selected", None)
+            if nid is None:
+                continue
+            deck = self.deck_of(c)
+            gs = getattr(getattr(deck, "loaded_patch", None), "graph", None)
+            spec = getattr(gs, "spec", None)
+            if spec is not None and not graphview.holds(spec, getattr(deck, "table", None), nid):
+                self._selects(c, deck, None)
 
     # ---- undo and the graph ----
 
