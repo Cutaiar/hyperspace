@@ -56,6 +56,10 @@ dependencies = [
     # camera enumeration by name (AVFoundation device list)
     "pyobjc-framework-avfoundation ; sys_platform == 'darwin'",
     "setproctitle>=1.3.8",
+    # the control API's transport (hyperspace/surface/wire/server.py): ZeroMQ on one machine,
+    # `[[devices]] kind = "control"`. Imported only when that entry opens, so
+    # importing app pulls none of it
+    "pyzmq>=27",
 ]
 
 [dependency-groups]

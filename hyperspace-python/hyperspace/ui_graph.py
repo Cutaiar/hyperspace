@@ -406,12 +406,25 @@ PAN_PX = 10.0
 MONITOR_W = 0.22
 MONITOR_TIP = "What is on air: output 1, as the room sees it. Behind the nodes is the deck off air."
 # the head's deck row
-DECK_TIP = ("Which deck this panel shows and edits: the lit one. Click the other for it. "
-            "Each says whether it is on air — what an off-air deck holds reaches no room "
-            "until the crossfader brings it up, and the canvas is framed red while you are "
-            "on it. Controllers go where their players' duties say, whichever you look at, "
-            "and a pad or an F-key loads the deck off air. open on this row loads the deck "
-            "off air too; new makes its patch on the deck this panel shows.")
+def deck_tip(meta, deck) -> ui.Tip:
+    """The deck chip's hover as a structured card: the deck and whether it
+    is on air as the title, what off air means, who the controllers play
+    and where the loads land as separated lines."""
+    on = deck is meta.on_air
+    shown = deck is meta.panel
+    return ui.Tip(
+        eyebrow="deck",
+        title=f"{meta.deck_name(deck)} is {'on air' if on else 'off air'}",
+        summary=("This is the deck this panel shows and edits." if shown
+                 else "Click: this panel shows and edits it."),
+        lines=(
+            ("Off air: what it holds reaches no room until the crossfader brings it up, "
+             "and the canvas is framed red while you are on it."),
+            "Controllers go where their players' duties say, whichever you look at.",
+            ("Loads: a pad or an F-key loads the deck off air; open on this row loads "
+             "there too, and new makes its patch on the deck this panel shows."),
+        ),
+        facts=(ui.Fact("air", "on air" if on else "off air", "live" if on else "warn"),))
 COPY_LABEL = "copy on air to off air"
 COPY_TIP = ("Replace the deck off air with the look on air, running from where it is now, so "
             "the two are one until someone touches either. The deck on air does not move. "
@@ -1927,7 +1940,7 @@ def _deck_chip(panel, meta, st: dict, i: int, w: float) -> None:
                    size=imgui.ImVec2(w, 0)) and deck is not meta.panel:
         st["panel_to"] = deck
     if imgui.is_item_hovered():
-        ui.tooltip(DECK_TIP)
+        ui.tooltip(deck_tip(meta, deck))
 
 
 def _mixer_w(panel, meta, fader_w: float = XFADE_W) -> float:

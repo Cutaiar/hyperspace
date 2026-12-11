@@ -33,6 +33,7 @@ import math
 import os
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any, cast
 
 from imgui_bundle import imgui
@@ -273,15 +274,113 @@ FINE = 0.1
 FINE_TIP = "fine  ·  ⇧ held: a drag moves a tenth as far"
 
 
-def tooltip(text: str) -> None:
+def tooltip(text) -> None:
     """A hover's words as a tooltip, wrapped at `TIP_CH` characters of the
     tooltip's face — where `imgui.set_tooltip` never wraps — and drawn as
-    they are (set_tooltip reads its text as a format: a % went wrong)."""
+    they are (set_tooltip reads its text as a format: a % went wrong).
+    A `Tip` draws as the structured card (`draw_tip`) instead."""
     if imgui.begin_tooltip():
-        imgui.push_text_wrap_pos(imgui.calc_text_size("0").x * TIP_CH)
-        imgui.text_unformatted(text)
-        imgui.pop_text_wrap_pos()
+        if isinstance(text, Tip):
+            draw_tip(text)
+        else:
+            imgui.push_text_wrap_pos(imgui.calc_text_size("0").x * TIP_CH)
+            imgui.text_unformatted(text)
+            imgui.pop_text_wrap_pos()
         imgui.end_tooltip()
+
+
+# ---- the structured tooltip: one typed card behind the same hover ----
+
+TIP_W = 320.0        # a structured tooltip measures this wide, px — well under TIP_CH's prose
+TIP_PAD = 6.0        # inset the card's measure leaves inside the tooltip window's own padding
+
+LIVE = imgui.ImVec4(0.50, 0.85, 0.55, 1.0)   # a reading that is on, flowing, as it should be
+
+# a Fact value's tone, by name: a state to read at a glance, never prose
+STATE_TONES = {"live": LIVE, "warn": CAUTION, "bad": WARN}
+
+
+@dataclass
+class Fact:
+    """One row of a structured tooltip: a label on the left, what it reads
+    on the right, the value in a `STATE_TONES` colour when `tone` names one."""
+    label: str
+    value: str
+    tone: str | None = None
+
+
+@dataclass
+class Action:
+    """One trailing hint: the key or gesture as a chip (`keys`, empty for a
+    mouse gesture) and what it does."""
+    keys: str
+    text: str
+
+
+@dataclass
+class Tip:
+    """A tooltip as typed blocks rather than one paragraph: `eyebrow` the
+    kind of thing this is, `title` what it is or the state it is in,
+    `summary` the one line of prose it needs, `lines` the unrelated things
+    worth knowing as one muted line each (never a paragraph), `facts` the
+    readings as rows, `actions` what the hand can do from here. Every block
+    is optional; a block that is empty draws nothing."""
+    eyebrow: str = ""
+    title: str = ""
+    summary: str = ""
+    lines: tuple[str, ...] = ()
+    facts: tuple[Fact, ...] = ()
+    actions: tuple[Action, ...] = ()
+
+
+def _kbd_chip(text: str) -> None:
+    """A key or gesture as a small bordered chip, in the micro face."""
+    imgui.push_font(_FONTS["micro"], FONT_MICRO)
+    imgui.text_colored(DIM, text)
+    imgui.pop_font()
+    r0, r1 = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+    pad = imgui.ImVec2(4, 1)
+    dl = imgui.get_window_draw_list()
+    dl.add_rect(imgui.ImVec2(r0.x - pad.x, r0.y - pad.y),
+                imgui.ImVec2(r1.x + pad.x, r1.y + pad.y), u32(LINE), 3.0, 1.0)
+    imgui.same_line()
+
+
+def draw_tip(tip: Tip, width: float = TIP_W) -> None:
+    """`tip` inside the open tooltip window, in the panel's own hierarchy:
+    the eyebrow and hints in the micro face, the title in the reading
+    colour, the summary dim, state values in their tone. Facts read
+    label-left, value-right across `width`."""
+    imgui.push_text_wrap_pos(width)
+    if tip.eyebrow:
+        imgui.push_font(_FONTS["micro"], FONT_MICRO)
+        imgui.text_colored(FAINT, tip.eyebrow.upper())
+        imgui.pop_font()
+    if tip.title:
+        imgui.text_unformatted(tip.title)
+    if tip.summary:
+        imgui.text_colored(DIM, tip.summary)
+    if tip.lines or tip.facts:
+        imgui.separator()
+        for line in tip.lines:
+            imgui.text_colored(DIM, line)
+        x0 = imgui.get_cursor_pos_x()
+        for fact in tip.facts:
+            imgui.text_colored(DIM, fact.label)
+            imgui.same_line()
+            color = STATE_TONES.get(fact.tone or "", TEXT)
+            vw = imgui.calc_text_size(fact.value).x
+            imgui.set_cursor_pos_x(max(imgui.get_cursor_pos_x(), x0 + width - TIP_PAD - vw))
+            imgui.text_colored(color, fact.value)
+    if tip.actions:
+        imgui.separator()
+        for action in tip.actions:
+            if action.keys:
+                _kbd_chip(action.keys)
+            imgui.push_font(_FONTS["micro"], FONT_MICRO)
+            imgui.text_colored(FAINT, action.text)
+            imgui.pop_font()
+    imgui.pop_text_wrap_pos()
 
 
 def _micro(text: str, color: imgui.ImVec4 | None = None) -> None:
