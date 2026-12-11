@@ -106,3 +106,72 @@ def test_tooltip_dispatches_a_tip_to_the_structured_card(monkeypatch):
     tip = ui.Tip(title="depth")
     ui.tooltip(tip)
     assert said == [tip]
+
+
+def _owner_view():
+    """A view of two nodes, one cable from key's out to shape's form."""
+    key = NS(id="key.1", label="key")
+    shape = NS(id="shape.1", label="shape")
+    out = NS(name="out", direction="out", type="value", param=None, addr=None,
+             id="key.1.out", live=0.5)
+    form = NS(name="form", direction="in", type="value", param="shape.1.form",
+              addr=None, id="shape.1.form", live=None)
+    owners = {"key.1.out": (key, out), "shape.1.form": (shape, form)}
+    nodes = {"key.1": key, "shape.1": shape}
+    cable = NS(id="c1", src_port="key.1.out", dst_port="shape.1.form", kind="patch",
+               type="value", live=0.5, dormant=False, depth=None, label="", inside=None)
+    return NS(owner=lambda pin: owners.get(pin), node=lambda nid: nodes.get(nid),
+              cables=[cable]), cable
+
+
+def test_a_cable_card_draws_the_route_and_rows():
+    from hyperspace.ui_graph import cable_card
+    view, cable = _owner_view()
+    tip = cable_card(view, cable)
+    assert tip.route.src == "key" and tip.route.dst == "shape"
+    assert tip.eyebrow == "value · cable"
+    assert any("key out" in line and "shape form" in line for line in tip.lines)
+    assert tip.facts[0].label == "reading" and tip.facts[0].value == "0.50"
+    assert tip.facts[0].tone == "live"
+
+
+def test_a_dormant_cable_card_marks_the_reading_and_the_route():
+    from hyperspace.ui_graph import cable_card
+    view, cable = _owner_view()
+    cable.dormant = True
+    tip = cable_card(view, cable)
+    assert tip.facts[0].value == "dormant" and tip.facts[0].tone == "warn"
+    assert tip.route.color is not None
+    plain, plain_cable = _owner_view()
+    assert cable_card(plain, plain.cables[0]).route.color is None
+
+
+def test_a_pin_card_carries_direction_type_reading_and_cables():
+    from hyperspace.ui_graph import pin_card
+    view, _ = _owner_view()
+    hit = view.owner("shape.1.form")
+    tip = pin_card({}, view, "shape.1.form", hit)
+    assert tip.eyebrow == "input · value"
+    assert tip.title.startswith("shape.1.form")
+    labels = {f.label: (f.value, f.tone) for f in tip.facts}
+    assert labels["reading"] == ("not live", "warn")
+    assert labels["connected"] == ("1 cable", None)
+
+
+def test_a_pin_card_lists_what_a_collapsed_desk_hides():
+    from hyperspace.ui_graph import pin_card
+    view, cable = _owner_view()
+    cable.inside = "desk.1"
+    st = {"unfolded": set()}
+    view.cables[0].inside = "desk.1"
+    tip = pin_card(st, view, "shape.1.form", view.owner("shape.1.form"))
+    assert any("collapsed" in line for line in tip.lines)
+
+
+def test_every_graph_card_draws_inside_the_tooltip(tip_context):
+    from hyperspace.ui_graph import cable_card, pin_card
+    view, cable = _owner_view()
+    def body():
+        ui.tooltip(cable_card(view, cable))
+        ui.tooltip(pin_card({}, view, "shape.1.form", view.owner("shape.1.form")))
+    _frame(body)

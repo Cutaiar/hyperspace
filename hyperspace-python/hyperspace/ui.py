@@ -317,6 +317,15 @@ class Action:
 
 
 @dataclass
+class Route:
+    """A relationship drawn rather than written: the two ends as bordered
+    chips, the line between them in `color` (the cable's own, or LINE)."""
+    src: str
+    dst: str
+    color: imgui.ImVec4 | None = None
+
+
+@dataclass
 class Tip:
     """A tooltip as typed blocks rather than one paragraph: `eyebrow` the
     kind of thing this is, `title` what it is or the state it is in,
@@ -327,13 +336,14 @@ class Tip:
     eyebrow: str = ""
     title: str = ""
     summary: str = ""
+    route: Route | None = None
     lines: tuple[str, ...] = ()
     facts: tuple[Fact, ...] = ()
     actions: tuple[Action, ...] = ()
 
 
-def _kbd_chip(text: str) -> None:
-    """A key or gesture as a small bordered chip, in the micro face."""
+def _chip(text: str) -> None:
+    """A small bordered chip, in the micro face (a key, a node at a cable's end)."""
     imgui.push_font(_FONTS["micro"], FONT_MICRO)
     imgui.text_colored(DIM, text)
     imgui.pop_font()
@@ -342,7 +352,29 @@ def _kbd_chip(text: str) -> None:
     dl = imgui.get_window_draw_list()
     dl.add_rect(imgui.ImVec2(r0.x - pad.x, r0.y - pad.y),
                 imgui.ImVec2(r1.x + pad.x, r1.y + pad.y), u32(LINE), 3.0, 1.0)
+
+
+def _kbd_chip(text: str) -> None:
+    """A key or gesture as a small bordered chip, in the micro face."""
+    _chip(text)
     imgui.same_line()
+
+
+def _route(route: Route, width: float) -> None:
+    """`route` as a diagram: the source chip at the left, the destination at
+    the right, a line in the cable's colour joining them."""
+    x0 = imgui.get_cursor_pos_x()
+    _chip(route.src)
+    r_src = imgui.get_item_rect_max()
+    imgui.same_line()
+    dw = imgui.calc_text_size(route.dst).x
+    imgui.set_cursor_pos_x(max(imgui.get_cursor_pos_x(), x0 + width - TIP_PAD - dw - 8))
+    _chip(route.dst)
+    l_dst = imgui.get_item_rect_min()
+    dl = imgui.get_window_draw_list()
+    ymid = (imgui.get_item_rect_min().y + imgui.get_item_rect_max().y) / 2
+    dl.add_line(imgui.ImVec2(r_src.x + 6, ymid), imgui.ImVec2(l_dst.x - 6, ymid),
+                u32(route.color if route.color is not None else LINE), 2.0)
 
 
 def draw_tip(tip: Tip, width: float = TIP_W) -> None:
@@ -359,6 +391,8 @@ def draw_tip(tip: Tip, width: float = TIP_W) -> None:
         imgui.text_unformatted(tip.title)
     if tip.summary:
         imgui.text_colored(DIM, tip.summary)
+    if tip.route is not None:
+        _route(tip.route, width)
     if tip.lines or tip.facts:
         imgui.separator()
         for line in tip.lines:
