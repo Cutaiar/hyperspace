@@ -6001,7 +6001,7 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
         return
     lf = lfo_of(router, n)
     if lf is not None:                          # an LFO: its scope above its knobs
-        ui_lfo.view(panel, lf, getattr(getattr(router, "sources", None), "clock", None))
+        ui_lfo.view(panel, lf)
     if n.id == f"render:{rgraph.wired_hands_name(1)}":     # the hands node IS the hands page: where they are,
         ui_hands.body(panel, 1 / 60, strip=False)   # the pinches, the axes, calibration, the grip
         return

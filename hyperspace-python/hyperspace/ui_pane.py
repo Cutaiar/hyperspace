@@ -77,6 +77,9 @@ One body draws a frame, so the pane costs one section, never all of them.
 
 from __future__ import annotations
 
+import itertools
+import json
+import os
 import sys
 import time
 from collections.abc import Callable
@@ -84,7 +87,7 @@ from pathlib import Path
 
 from imgui_bundle import imgui
 
-from . import library, ui, ui_kit, ui_loadable, ui_players, undo
+from . import ui, ui_kit, ui_loadable, ui_players, undo
 
 UI_FILE = "ui.json"      # <machine>/ui.json: this Mac's panel settings
 
@@ -135,22 +138,39 @@ BACK_TIP = "Back to what is selected on the canvas"
 
 # ---------------------------------------------------------------- ui.json
 
+_tmp_ids = itertools.count(1)     # each write's own temporary file
+
+
 def read_doc(machine) -> dict:
-    """``<machine>/ui.json`` as a dict (`library._read_json`); {} for no
-    file, an unreadable one or one that is not an object. Never raises."""
+    """``<machine>/ui.json`` as a dict; {} for no file, an unreadable one or
+    one that is not an object. Never raises."""
     try:
-        return library._read_json(Path(machine) / UI_FILE)
-    except (library.LibraryError, TypeError):
+        doc = json.loads((Path(machine) / UI_FILE).read_text())
+    except (OSError, ValueError, TypeError):
         return {}
+    return doc if isinstance(doc, dict) else {}
 
 
 def write_doc(machine, doc: dict, who: str = "panel") -> None:
-    """Write `doc` as ``<machine>/ui.json``, atomically
-    (`library._write_text`); a failed write says so on stderr (as `who`)
-    and costs only the memory."""
+    """Write `doc` as ``<machine>/ui.json``, whole: the text goes to a
+    dot-named temporary file beside it, which then takes the file's place,
+    so a synced folder never carries half of it. A failed write says so on
+    stderr (as `who`) and costs only the memory."""
+    tmp = None
     try:
-        library._write_text(Path(machine) / UI_FILE, library._json_text(doc))
-    except (library.LibraryError, OSError, TypeError) as e:
+        path = Path(machine) / UI_FILE
+        tmp = path.parent / f".{path.name}.{os.getpid()}-{next(_tmp_ids)}.tmp"
+        text = json.dumps(doc, indent=1) + "\n"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(tmp, "x", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except (OSError, TypeError, ValueError) as e:
+        try:
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
         print(f"{who}: {UI_FILE} not written ({e})", file=sys.stderr)
 
 

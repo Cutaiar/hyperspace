@@ -21,7 +21,6 @@ import random
 import time
 
 from . import gamepad
-from .pads import nintendo
 
 DESIGN_W, DESIGN_H = 1000.0, 620.0
 FONT_K = 1.3                # the lab's type scale for these two views
@@ -152,6 +151,13 @@ def _trig(t) -> tuple[str, int, int, int]:
     return ("feedback" if mode == "resist" else "vibration"), start, level, int(getattr(t, "freq", 0) or 0)
 
 
+def joycon_lights(players: int) -> int:
+    """The Joy-Con's four player lights, as its driver lights them
+    (`pads.nintendo.player_leds`) from the pad vocabulary's five-light mask:
+    as many lit from the left as the mask has bits, up to four."""
+    return (1 << min(JOYCON_LIGHTS, (int(players) & 0x1F).bit_count())) - 1
+
+
 def _sent(r):
     """What the pad is being shown: (light rgb or None, players bits,
     rumble low, rumble high, left trigger, right trigger, mic)."""
@@ -186,6 +192,7 @@ def _glyph(r, name: str) -> str:
 # a Joy-Con's inks: the (L)'s neon blue, the (R)'s neon red
 JOYCON_INK = {"l": "#3fc1ff", "r": "#ff5f6d", "pro": "#9aa7bf"}
 JOYCON_BODY = {"l": "#162738", "r": "#331a22", "pro": "#1a1f2c"}
+JOYCON_LIGHTS = 4            # a Joy-Con's player lights, on its rail
 
 
 def _ink(r, name: str) -> str:
@@ -722,7 +729,7 @@ def cockpit(p: Pen, r, st: dict) -> None:
 
 def _ticker(p: Pen, r, st: dict, now: float) -> None:
     """Presses, taps and shakes, newest last, fading over `TICKER_S`."""
-    hats = {f"hat:{n}" for n, b in gamepad.HATS.items() if r.hat & b}
+    hats = {f"hat:{n}" for n in gamepad.HATS if r.hat & gamepad.HATS[n]}
     held = frozenset({f"pad:{n}" for n in r.down} | hats)
     if r.motion is not None and r.motion.get("shake"):
         held |= {"motion:shake"}
@@ -854,7 +861,7 @@ def _faithful_joycon(p: Pen, r, st: dict, now: float, players, r_low, r_high) ->
         p.text(_glyph(r, n), rail_x + (22 if left else -22), y0 + 45, size=11,
                color="back" if on else "dim", weight=700)
         p.hit(rail_x - 10, y0 - 4, 20, 98, f"pad:{n}")
-    lit = nintendo.player_leds(players) if players is not None else 0
+    lit = joycon_lights(players) if players is not None else 0
     for i in range(4):
         p.rr(rail_x - 5, 252 + i * 16, 10, 10, 2)
         p.fill("#ffffff" if (lit >> i) & 1 else "#2b3242")
@@ -909,7 +916,7 @@ def _cockpit_joycon(p: Pen, r, st: dict, now: float, players, r_low, r_high) -> 
     p.fill("cockpit")
     word = f"JOY-CON ({kind.upper()}) · {(r.link or '—').upper()}" if r.on else "NO PAD"
     p.text(word, 22, 40, size=12, align="left", color="dim", weight=700)
-    lit = nintendo.player_leds(players) if players is not None else 0
+    lit = joycon_lights(players) if players is not None else 0
     for i in range(4):
         p.circle(476 + i * 16, 40, 4.5)
         p.fill("#ffffff" if (lit >> i) & 1 else "#262d3c")
