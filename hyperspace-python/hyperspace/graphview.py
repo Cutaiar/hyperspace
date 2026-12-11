@@ -1636,6 +1636,8 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
              if kind_of(n) not in ("output", rgraph.ALL_OUTPUTS, rgraph.CANVAS)]
     names += [rgraph.ALL_OUTPUTS, *sorted(outs, key=lambda n: int(n.partition(".")[2])),
               rgraph.CANVAS]
+    if rgraph.GROUND not in names:          # on no wire: idle, the picker brings it on
+        names.append(rgraph.GROUND)
     gone = unreached(frame)
     # among those wired onward, the ones that need an input (`graph.runs_unfed`
     # the generators that do not); one wired to nothing still reaches nothing
@@ -1966,7 +1968,8 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         # unused macro is, whatever its bin holds
         n.faint = n.kind in FRAME_VKINDS and n.id.partition(":")[2] in gone
         n.unfed = n.faint and n.id.partition(":")[2] in hungry
-        n.idle = not n.faint and is_idle(n, macros, named)
+        n.idle = not n.faint and (is_idle(n, macros, named)
+                                  or (n.id == GROUND_ID and not n.wires))
         n.off = effect_off(n, reg)
     view.nodes = list(nodes.values())
     attach_groups(view, groups, table)      # after the nodes and cables
@@ -2206,6 +2209,9 @@ def new_layout(at: tuple[float, float]) -> dict[str, list[int]]:
     return laid
 
 
+# the ground's node: a source with no entry in the section, so it sits idle
+# (off the canvas, in the picker) whenever no wire names it
+GROUND_ID = f"render:{rgraph.GROUND}"
 # which kinds may sit idle (`is_idle`): a node of any other kind is always
 # drawn — a modifier just picked (it is dropped onto a cable next), a
 # render node, a connected device, an analyzer's device, a placeholder (it has rows)

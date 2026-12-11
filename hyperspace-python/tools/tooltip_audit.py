@@ -111,6 +111,13 @@ class Resolver:
                     return container[key]
             except (KeyError, IndexError, TypeError):
                 return None
+        if isinstance(node, ast.Lambda):
+            return self.object(node.body, depth + 1)
+        if isinstance(node, (ast.IfExp, ast.BoolOp)):
+            arms = [node.body, node.orelse] if isinstance(node, ast.IfExp) else node.values
+            texts = [t for t in (self.object(arm, depth + 1) for arm in arms)
+                     if isinstance(t, str) and t]
+            return VARIANT_BREAK.join(dict.fromkeys(texts)) if texts else None
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             base = self.object(node.func.value, depth + 1)
             if node.func.attr == "format" and isinstance(base, str):
@@ -128,7 +135,10 @@ class Resolver:
                 if isinstance(value, ast.Constant) and isinstance(value.value, str):
                     parts.append(value.value)
                 elif isinstance(value, ast.FormattedValue):
-                    parts.append("{" + self.segment(value.value) + "}")
+                    named = (self.object(value.value, depth + 1)
+                             if isinstance(value.value, ast.Name) else None)
+                    parts.append(named if isinstance(named, str)
+                                 else "{" + self.segment(value.value) + "}")
                 else:
                     return None
             return "".join(parts)

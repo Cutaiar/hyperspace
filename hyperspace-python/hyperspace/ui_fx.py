@@ -74,7 +74,7 @@ UNVEILED = frozenset({UNREACHED, UNFED, "mix 0"})
 # (None: a fader mends it, not a click)
 IDLE = {
     "faces off": ("it ends on the faces, and Faces is off", "faces on", "shape.1.faces",
-                  "Switch the faces on (the Faces check in the view and faces sections)."),
+                  "Switch the faces on (the Faces check on the shape's node)."),
 }
 
 

@@ -59,3 +59,22 @@ def test_resolver_keeps_templates_without_inventing_values(tool):
     assert resolver.text(fnode) == "input {port.name}: not live"
     metrics = tool.text_metrics("short" + tool.VARIANT_BREAK + "x" * 80)
     assert metrics["chars"] == 80 and metrics["wrapped_lines"] == 2
+
+
+def test_resolver_follows_conditionals_lambdas_and_named_f_string_parts(tool):
+    import ast
+
+    constants = {"ON_TIP": "Fold it", "OFF_TIP": "Open it", "TAIL": "drag to turn"}
+
+    def text(source):
+        resolver = tool.Resolver(source, constants)
+        return resolver.text(ast.parse(source, mode="eval").body), resolver.used
+
+    got, used = text("ON_TIP if folded else OFF_TIP")
+    assert got == "Fold it" + tool.VARIANT_BREAK + "Open it" and used == {"ON_TIP", "OFF_TIP"}
+    got, used = text("why or OFF_TIP")
+    assert got == "Open it" and used == {"OFF_TIP"}
+    got, used = text("lambda: ON_TIP.format(n=1)")
+    assert got == "Fold it" and used == {"ON_TIP"}
+    got, used = text("f'{label}: {TAIL}'")
+    assert got == "{label}: drag to turn" and used == {"TAIL"}

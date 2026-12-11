@@ -778,6 +778,15 @@ no edge is hidden, and a window shows only its own wires.
   `ui_graph.hidden_ids` hides the rest without mutating or laying out
   anything, except a node the picker added this session
   (`ui_graph.reveal_node`: page state, never saved, 2026-10-31).
+- **Every node GRAPH can draw is in its add menu, or cannot leave the canvas.**
+  A window, All outputs and the Canvas node are always drawn: Delete takes
+  their wires and leaves the node where it sat. `ground` (a source with no
+  entry in the section) is on the canvas while a wire names it; with none it
+  is an idle node (`graphview.GROUND_ID`) that the picker's **ground** row
+  brings on (`ui_graph.bring_on`). The node editor forgets the position of a
+  node whose delete it accepted, so `ui_graph._delete` forgets it too
+  (`st["applied"]`) and `_place` sets it again when the node is next drawn
+  (`tests/panel/test_add_and_drop_nodes.py`).
 - **Known limitation.** The migrated dream dreams the look-back's
   occluded trail, not the raw capture (`plans/36-wysiwyg-graph.md`,
   register row 412).
