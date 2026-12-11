@@ -83,7 +83,7 @@ def _targets() -> dict[str, Target]:
                "The gamepad drawn over the desk, top-left: every control it sends, lit where a "
                "row maps it and named with what it does. A grey label is the app's own hand on "
                "a free axis (turn, zoom, the 4D spin)."),
-        Target("ui.pad_view", "Pad view", "enum", ui_pad_views.VIEW_TIP),
+        Target("ui.pad_view", "Pad view", "enum"),    # its tip is the pad views' (`tip`)
         Target("ui.page", "Side pane view", "enum",
                "What the graph's side pane shows, at its full height: a section, or graph for "
                "what is selected on the canvas. ⌘[ / ⌘] step back and forward."),
@@ -99,6 +99,12 @@ def _targets() -> dict[str, Target]:
 
 
 TARGETS = _targets()
+def tip(t: Target) -> str:
+    """`t`'s tooltip: the pad view's is `ui_pad_views.VIEW_TIP`, read when drawn
+    (that module imports the panel, so not when this one is made)."""
+    return ui_pad_views.VIEW_TIP if t.id == "ui.pad_view" else t.tip
+
+
 # a toggle target → the panel attribute that holds it
 _FLAGS = {"ui.panel": "open", "ui.cheatsheet": "cheatsheet", "ui.desk": "desk",
           "ui.pad_diagram": "pad_diagram"}
@@ -505,11 +511,11 @@ def check(panel: Any, nid: str) -> bool:
     t = TARGETS[nid]
     on = bool(value(panel, nid))
     if ui_kit.ready():
-        flipped = ui_fields.switch_row(panel, nid, t.label, on, t.tip)
+        flipped = ui_fields.switch_row(panel, nid, t.label, on, tip(t))
     else:
         flipped, _ = imgui.checkbox(f"{t.label}##{nid}", on)
-        if t.tip and imgui.is_item_hovered():
-            ui.tooltip(t.tip)
+        if tip(t) and imgui.is_item_hovered():
+            ui.tooltip(tip(t))
     if flipped:
         put(panel, nid, not on)
     return flipped
@@ -527,13 +533,13 @@ def combo(panel: Any, nid: str, width: float = -1) -> bool:
         fh = imgui.get_frame_height()
         x, y, _, _ = ui_kit.block(fh)
         with ui_kit.mod("uictx").chrome(k):
-            got = ui_fields.choice(panel, k, nid, (x, y, w, fh), list(choices), cur, t.tip)
+            got = ui_fields.choice(panel, k, nid, (x, y, w, fh), list(choices), cur, tip(t))
         ui_kit.end_block((x, y, w, fh))
     else:
         imgui.set_next_item_width(width)
         changed, i = imgui.combo(f"##{nid}", cur, list(choices))
-        if t.tip and imgui.is_item_hovered():
-            ui.tooltip(t.tip)
+        if tip(t) and imgui.is_item_hovered():
+            ui.tooltip(tip(t))
         got = i if changed else None
     if got is None or got == cur:
         return False
