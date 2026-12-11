@@ -751,7 +751,7 @@ class Undo:
 
     # ---- steps ----
 
-    def push(self, label: str, *, load: bool = False) -> None:
+    def push(self, label: str, *, load: bool = False, own: bool = False) -> None:
         """A replacing action is about to change something: open its step.
         Called **before** the change. `load`: the step also carries what
         is loaded (the library's names and references; a band layout).
@@ -760,10 +760,11 @@ class Undo:
         learn): the outer label stands. Not so a load pushed under an open
         action that is no load — nothing nests that way, so it is another
         action (a delete at the end of one frame, an F-key at the start of
-        the next) and gets its own step."""
+        the next) and gets its own step. `own`: an action that is nobody's
+        inside (a client's batch): never the same action as one before it."""
         if self._restoring:
             return
-        inner = self._action_frame == self._frame and self._open is not None
+        inner = not own and self._action_frame == self._frame and self._open is not None
         if inner and not (load and not self._open.load):
             return
         self._flush()
@@ -1321,31 +1322,31 @@ def _guarded(what: str, fn, on: Undo | None = None) -> None:
         u._say(f"undo: {what} failed ({type(e).__name__}: {e})"[:120])
 
 
-def push(label: str, *, load: bool = False) -> None:
+def push(label: str, *, load: bool = False, own: bool = False) -> None:
     """`Undo.push` on the installed instance; nothing installed: a no-op.
     Call it before a replacing action changes anything."""
     if _installed is not None:
-        _guarded("push", lambda u: u.push(label, load=load))
+        _guarded("push", lambda u: u.push(label, load=load, own=own))
 
 
-def push_on(reg, label: str, *, load: bool = False) -> None:
+def push_on(reg, label: str, *, load: bool = False, own: bool = False) -> None:
     """`Undo.push` on the stack over `reg` (`watching`), whichever is installed
     (a load into a deck the panel is not on opens no step on
     the panel's); no such stack: the installed one, as `push`."""
     u = watching(reg)
     if u is None or u is _installed:
-        push(label, load=load)
+        push(label, load=load, own=own)
     else:
-        _guarded("push", lambda v: v.push(label, load=load), on=u)
+        _guarded("push", lambda v: v.push(label, load=load, own=own), on=u)
         if load:                              # a pad, a copy, with the panel on air
             _await_load(u)
 
 
-def push_meta(label: str, *, load: bool = False) -> None:
+def push_meta(label: str, *, load: bool = False, own: bool = False) -> None:
     """`Undo.push` on the meta controller's stack (a show, an analyzer loadable patch);
     none installed: a no-op."""
     if _meta is not None:
-        _guarded("push", lambda u: u.push(label, load=load), on=_meta)
+        _guarded("push", lambda u: u.push(label, load=load, own=own), on=_meta)
 
 
 def keep_open(label: str, on: Undo, *, on_end=None) -> None:

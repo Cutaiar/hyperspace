@@ -79,10 +79,10 @@ META_MODULES = _mods(
 # below stands guard over what a patch module takes from them. DEBT: both-layers-modules
 BOTH_LAYERS = _mods("params", "routing", "routing_sources", "library", "undo", "learn",
                     "outputs", "groupwords", "hot_slots", "writes")
-# above both: the panel and the headless tools, which may read either
-# (`dkit`: the panel's component kit, imported by the panel alone, importing nothing of
+# above both: the panel, the edit layer, the control API and the headless tools, which may
+# read either (`dkit`: the panel's component kit, imported by the panel alone, importing nothing of
 # the package's)
-ABOVE = _mods("ui", "graphview", "headless", "offline", "dkit")
+ABOVE = _mods("ui", "graphview", "headless", "offline", "dkit", "surface")
 
 # The named surface: every way a patch module reaches a module of the meta controller's today,
 # (module, what it imports, the names) and why. A new crossing fails the wall until it is named

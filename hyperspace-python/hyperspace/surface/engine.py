@@ -1,0 +1,311 @@
+"""The engine's side of the control API: the clients that said hello, and a
+batch landed whole or refused whole.
+
+`Surface.land(batch, by)` lands a batch for the session `by` that sent it:
+the transport hands over the session its connection said hello as, never one
+the message names, so no client can act in another's role. It checks every
+command first, against the client's role (`clients.Client.may`,
+`may_write`), the param's kind and the value's form, compare-and-set and the
+graph epoch of the client's deck (`epoch_of`). One refusal refuses the batch, in the
+engine's words, and nothing is written. Otherwise one undo step is pushed,
+named by the batch's label and its client, before the first write, on each
+stack the batch touches (the client's deck's, the meta controller's); then
+every command lands, in order, through `Param.set*`, the one path a base is
+written by. `dry` stops after the checks.
+
+A client writes **bases** only. A param a performer owns has its base
+written, and the reply says who owns it in `Router.describe`'s words: the
+performer rides on the new base. Nothing here calls `modulate` or feeds a
+lane.
+
+Each client lands on the deck its pointer is on (`pointer.Pointer`): a new
+client's starts on the deck the panel is on (`MetaController.panel`). With no
+meta controller (a test, a headless tool) every client lands on the one
+deck. The reply names the deck as the panel says it.
+
+The surface names no transport: a transport hands it `Batch` objects and
+moves its `Reply` back."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+from typing import Any
+
+from .. import undo, writes
+from ..params import Kind, Param, is_meta_id
+from ..pointer import Pointer
+from .clients import PERFORMER, ROLES, Client
+from .commands import Batch, Command, Reply, finite
+from .refusal import (
+    BAD_COMMAND,
+    BAD_VALUE,
+    FAILED,
+    KIND,
+    MOVED,
+    NO_CHOICE,
+    NO_CLIENT,
+    NO_PARAM,
+    STALE_EPOCH,
+    STALE_WORDS,
+    Refusal,
+)
+
+# what landing one checked command does: writes, and says what it landed on
+Landing = Callable[[], dict[str, Any]]
+
+PRESS_LAST = "a press lands last in its batch (it may load a patch); send what follows it in a batch of its own"
+
+NOT_KIND = {
+    Kind.CONTINUOUS: "a norm or a value",
+    Kind.ENUM: "a norm or a choice",
+    Kind.TOGGLE: "a norm or on",
+}
+
+
+class Surface:
+    """The control API's engine side. `meta`: the meta controller, whose
+    decks the clients' pointers move between; `deck`: the one deck, when
+    there is no meta controller."""
+
+    def __init__(self, *, meta: Any = None, deck: Any = None):
+        if meta is None and deck is None:
+            raise ValueError("a surface needs a meta controller or a deck")
+        self.meta, self.deck = meta, deck
+        self.clients: dict[str, Client] = {}
+
+    # ---- sessions ----
+
+    def hello(self, name: str, role: str = PERFORMER, *, pointer: Pointer | None = None,
+              refuse_questions: bool = False, **said: Any) -> Client | Refusal:
+        """A client arrives as `name` in `role`: its session, under an id no
+        connected client has (`name`, else `name.2`, `name.3` …). `pointer`:
+        the deck pointer it lands through (the in-process panel's is
+        `MetaController.panel_pointer`); None: a new one on the panel's deck."""
+        if role not in ROLES:
+            return Refusal(BAD_COMMAND, f"no role {role!r}: the roles are {', '.join(ROLES)}")
+        if not name:
+            return Refusal(BAD_COMMAND, "a hello names its client")
+        cid, n = name, 1
+        while cid in self.clients:
+            n += 1
+            cid = f"{name}.{n}"
+        if pointer is None and self.meta is not None:
+            pointer = Pointer(self.meta.panel)
+        c = Client(cid, role, pointer, refuse_questions, dict(said))
+        self.clients[cid] = c
+        return c
+
+    def bye(self, cid: str) -> None:
+        """The client `cid` has gone: its session ends."""
+        self.clients.pop(cid, None)
+
+    # ---- where a client lands ----
+
+    def deck_of(self, c: Client) -> Any:
+        return c.pointer.deck if c.pointer is not None else self.deck
+
+    def words(self, deck: Any) -> str:
+        """`deck` as the panel says it ("deck 1 · on air")."""
+        return self.meta.words(deck) if self.meta is not None else "the deck"
+
+    @staticmethod
+    def epoch_of(deck: Any) -> int:
+        """The graph epoch `deck`'s ids are good for: its graph section's
+        (`GraphSection.epoch`); 0 before any landed."""
+        lp = getattr(deck, "loaded_patch", None)
+        return int(getattr(getattr(lp, "graph", None), "epoch", 0))
+
+    # ---- a batch ----
+
+    def land(self, batch: Batch, by: Client) -> Reply:
+        """`batch` from session `by`, landed whole, or refused whole with
+        nothing written. A batch that names another client, or a session that
+        has said bye, is refused."""
+        if self.clients.get(by.id) is not by:
+            return self._refused(Refusal(NO_CLIENT, f"no client {by.id} has said hello"))
+        c = by
+        if batch.client != c.id:
+            return self._refused(Refusal(NO_CLIENT, f"this connection said hello as {c.id}, not {batch.client}"))
+        deck = self.deck_of(c)
+        if batch.epoch is not None and batch.epoch != self.epoch_of(deck):
+            return self._refused(Refusal(STALE_EPOCH, STALE_WORDS), deck)
+        landings: list[Landing] = []
+        stacks: set[str] = set()
+        for i, cmd in enumerate(batch.commands):
+            if cmd.verb == "press" and i < len(batch.commands) - 1:
+                # a press may load a patch, and what follows was checked against the old
+                # graph: it would land after the load or not at all, never whole
+                return self._refused(Refusal(BAD_COMMAND, PRESS_LAST, i), deck)
+            got = self._check(c, deck, cmd)
+            if isinstance(got, Refusal):
+                return self._refused(got.placed(i), deck)
+            landings.append(got)
+            stacks.add("meta" if is_meta_id(cmd.id) else "deck")
+        if batch.dry:
+            return self._reply(deck, dry=True,
+                               results=[{"id": cmd.id, "verb": cmd.verb} for cmd in batch.commands])
+        label = f"{c.id}: {batch.label}" if batch.label else f"{c.id}: {_summary(batch)}"
+        if "deck" in stacks:
+            undo.push_on(deck.reg, label, own=True)
+        if "meta" in stacks:
+            undo.push_meta(label, own=True)
+        results = []
+        for i, landing in enumerate(landings):
+            try:
+                results.append(landing())
+            except Exception as e:  # noqa: BLE001 — a write that raises is said, never the frame's end
+                words = (f"{batch.commands[i].id} raised {type(e).__name__}: {e}; what landed "
+                         "before it stays, in one undo step")
+                return self._reply(deck, ok=False, refusal=Refusal(FAILED, words, i), results=results)
+        return self._reply(deck, results=results)
+
+    def _reply(self, deck: Any, *, ok: bool = True, refusal: Refusal | None = None,
+               results: list[dict[str, Any]] | None = None, dry: bool = False) -> Reply:
+        return Reply(ok, refusal, list(results or []), self.words(deck) if deck is not None else "",
+                     self.epoch_of(deck) if deck is not None else 0, writes.serial(), dry)
+
+    def _refused(self, r: Refusal, deck: Any = None) -> Reply:
+        return self._reply(deck, ok=False, refusal=r)
+
+    # ---- one command, checked ----
+
+    def _check(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
+        if (why := c.may(cmd.verb)) is not None:
+            return why
+        p = deck.reg.get(cmd.id)
+        if p is None:
+            return Refusal(NO_PARAM, f"there is no param {cmd.id} on {self.words(deck)}")
+        if (why := c.may_write(p)) is not None:
+            return why
+        if cmd.verb == "set":
+            return _set(p, cmd.args, deck)
+        if cmd.verb == "nudge":
+            return _nudge(p, cmd.args, deck)
+        if cmd.verb == "press":
+            if p.kind is not Kind.TRIGGER:
+                return Refusal(KIND, f"{p.id} is {_kind(p)}, not a trigger: set it")
+            return lambda: (p.fire(), _result(p, deck))[1]
+        return Refusal(BAD_COMMAND, f"no verb {cmd.verb!r}")
+
+
+def _kind(p: Param) -> str:
+    return {Kind.CONTINUOUS: "continuous", Kind.ENUM: "a choice", Kind.TOGGLE: "on or off",
+            Kind.TRIGGER: "a trigger", Kind.TEXT: "text"}[p.kind]
+
+
+def _norm_arg(p: Param, u: Any, what: str) -> Refusal | None:
+    if not finite(u) or not 0.0 <= u <= 1.0:
+        return Refusal(BAD_VALUE, f"{p.id} takes {what} as a number from 0 to 1, not {u!r}")
+    return None
+
+
+def _moved(p: Param, now: float, read: float) -> bool:
+    """Has `p`'s base moved from the norm a client `read`? A continuous param
+    by more than a detent (the short way round on a wrapped range); a choice
+    or a toggle by any detent at all."""
+    steps = max(p.steps, 1)
+    if p.kind is not Kind.CONTINUOUS:
+        return round(now * steps) != round(read * steps)
+    d = abs(now - read)
+    d = min(d, 1.0 - d) if p.wrap else d
+    return d > 1.0 / steps + 1e-9
+
+
+def _set(p: Param, args: Any, deck: Any) -> Landing | Refusal:
+    if p.kind is Kind.TRIGGER:
+        return Refusal(KIND, f"{p.id} is a trigger: press it")
+    if p.kind is Kind.TEXT:
+        return Refusal(KIND, f"{p.id} is text, which no command sets")
+    if "if" in args:
+        if (why := _norm_arg(p, args["if"], "if")) is not None:
+            return why
+        now = p.norm
+        if _moved(p, now, float(args["if"])):
+            return Refusal(MOVED, f"{p.id} has moved since it was read: its base is {now:.3f} "
+                                  f"({p.text()}), not {float(args['if']):.3f}; read it again")
+    if "norm" in args:
+        if (why := _norm_arg(p, args["norm"], "a norm")) is not None:
+            return why
+        u = float(args["norm"])
+        return lambda: (p.set_norm(u), _result(p, deck))[1]
+    if "value" in args:
+        if p.kind is not Kind.CONTINUOUS:
+            return Refusal(KIND, f"{p.id} is {_kind(p)}: set it by {NOT_KIND[p.kind]}")
+        v = args["value"]
+        if not finite(v):
+            return Refusal(BAD_VALUE, f"{p.id} takes a value in its own units, not {v!r}")
+        return lambda: (p.set_value(float(v)), _result(p, deck))[1]
+    if "choice" in args:
+        if p.kind is not Kind.ENUM:
+            return Refusal(KIND, f"{p.id} is {_kind(p)}: set it by {NOT_KIND[p.kind]}")
+        names = list(p.names)
+        name = args["choice"]
+        if name not in names:
+            return Refusal(NO_CHOICE, f"{p.id} has no choice {name!r}: its choices are "
+                                      f"{', '.join(map(str, names)) or 'none'}")
+        i = names.index(name)
+        return lambda: (p.set(i), _result(p, deck))[1]
+    on = args["on"]
+    if p.kind is not Kind.TOGGLE:
+        return Refusal(KIND, f"{p.id} is {_kind(p)}: set it by {NOT_KIND[p.kind]}")
+    if not isinstance(on, bool):
+        return Refusal(BAD_VALUE, f"{p.id} takes on as true or false, not {on!r}")
+    return lambda: (p.set(on), _result(p, deck))[1]
+
+
+def _nudge(p: Param, args: Any, deck: Any) -> Landing | Refusal:
+    if p.kind is not Kind.CONTINUOUS:
+        return Refusal(KIND, f"{p.id} is {_kind(p)}: a nudge moves only a continuous param; set it")
+    if "norm" in args:
+        d = args["norm"]
+        if not finite(d) or not -1.0 <= d <= 1.0:
+            return Refusal(BAD_VALUE, f"{p.id} takes a nudge as a norm from -1 to 1, not {d!r}")
+
+        def by_norm() -> dict[str, Any]:
+            u = p.norm + float(d)
+            p.set(p._value_of_norm(u % 1.0 if p.wrap else min(max(u, 0.0), 1.0)))
+            return _result(p, deck)
+        return by_norm
+    d = args["value"]
+    if not finite(d):
+        return Refusal(BAD_VALUE, f"{p.id} takes a nudge in its own units, not {d!r}")
+    return lambda: (p.nudge(float(d)), _result(p, deck))[1]
+
+
+def _json_value(p: Param) -> Any:
+    v: Any = p.base
+    if p.kind is Kind.TOGGLE:
+        return bool(v)
+    if p.kind is Kind.ENUM:
+        return int(v)
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return float(v) if math.isfinite(v) else None
+    return None
+
+
+def _result(p: Param, deck: Any) -> dict[str, Any]:
+    """What `p` landed on, in the three forms, and who owns it."""
+    out: dict[str, Any] = {"id": p.id, "text": p.text()}
+    if p.kind is not Kind.TRIGGER:
+        out["norm"] = round(p.norm, 6)
+        out["value"] = _json_value(p)
+    if p.kind is Kind.CONTINUOUS:
+        out["detent"] = p.position()
+    elif p.kind is Kind.ENUM:
+        names = list(p.names)
+        i = int(_json_value(p))
+        out["choice"] = names[i] if 0 <= i < len(names) else None
+    table = getattr(deck, "table", None)
+    b = table.owner(p.id) if table is not None else None
+    if b is not None:
+        out["owner"] = (f"{deck.router.describe(b)}: the base is {p.text()}; "
+                        "the performer rides on it")
+    return out
+
+
+def _summary(batch: Batch) -> str:
+    """The undo step's name for a batch with no label: what it set."""
+    ids = list(dict.fromkeys(c.id for c in batch.commands))
+    head = ", ".join(ids[:3])
+    return f"{batch.commands[0].verb} {head}" + (f" and {len(ids) - 3} more" if len(ids) > 3 else "")

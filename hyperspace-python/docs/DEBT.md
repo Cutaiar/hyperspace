@@ -27,6 +27,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a bumble release that allows libusb-package 1.0.30 (a request upstream), then drop the override.
 - **Cost while it stays:** a bumble upgrade is not checked against its own libusb pin; after one, open the dongle (`tools/wmr_probe.py --dongle usb:2357:0604 --list`) before trusting it.
 
+### cost-knobs-by-pattern
+
+- **Where:** `hyperspace/surface/clients.py:COST_KNOBS`
+- **What it does now:** the knobs that can cost a frame (taps, iterations, copy counts, frames held in GPU memory, resolution, the dream's layer) are named by an id pattern in the control API, and a performer's command on one is refused.
+- **The proper fix:** a `cost` flag on `Param`, declared beside each such param (`@param … cost` in an effect file, a keyword on the registry's declaration helpers), which the allowlist reads, and which GRAPH's GPU chip can show.
+- **Cost while it stays:** a new frame-cost knob, or a renamed one, is open to a performer until someone adds it to the pattern.
+
 ### edit-layer-holds-drawing-aids
 
 - **Where:** `hyperspace/graphview.py`: `cable_near`, `cables_near`, `drop_reach`, `THUMB_H`, `picture_hover`, `auto_layout`, `flow`

@@ -1,0 +1,97 @@
+"""Who a client is and what it may do: its id, its role, and the show-safety
+allowlist the engine enforces for each role.
+
+A **role** grants verbs and params (DECISIONS, "The control API"):
+
+- ``panel``: every verb, every param a person may set from the control
+  window, the meta controller's included.
+- ``performer`` (a language client such as Telephone): the performance part
+  only, the params a loadable patch holds (`params.part_of` is ``"patch"``),
+  less the knobs that can cost a frame (`COST_KNOBS`). The meta controller's
+  params (the outputs, the dim and the crossfade, tempo, the desk, the
+  analyzers, the bank, the panel's own), files, devices and outputs are
+  refused in words.
+- ``plugin`` (the DAW plugin): as ``performer``.
+
+The allowlist lives here, in the engine, so no client's copy of it can drift:
+a client's grammar may mirror it, never stand in for it.
+
+A client may ask to be refused rather than asked (`Client.refuse_questions`):
+where a command would open a question, the engine refuses it instead.
+
+Imports `params` and the package's `refusal`."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+from ..params import Param, is_meta_id, part_of
+from .refusal import ALIAS, COST, META, OUTSIDE, ROLE, Refusal
+
+PANEL, PERFORMER, PLUGIN = "panel", "performer", "plugin"
+ROLES = (PANEL, PERFORMER, PLUGIN)
+
+# role → the verbs it may send (None: every verb)
+VERBS_OF: dict[str, frozenset[str] | None] = {
+    PANEL: None,
+    PERFORMER: frozenset({"set", "nudge", "press"}),
+    PLUGIN: frozenset({"set", "nudge", "press"}),
+}
+
+# the knobs that can cost a frame, by id: taps, iterations, copy counts,
+# frames held in GPU memory, resolution, the dream's layer. DEBT: cost-knobs-by-pattern
+COST_KNOBS = re.compile(r"""^(?:
+      (?:bloom|prism|zoomblur)\.\d+\.taps
+    | mandel\.\d+\.(?:iters|size|interior|tier|skip)
+    | instances\.\d+\.count
+    | doublevision\.\d+\.copies
+    | octaves\.\d+\.octaves
+    | shape\.\d+\.frac_(?:detail|far)
+    | delay\.\d+\.depth
+    | resize\.\d+\.size
+    | segment\.\d+\.quality
+    | dream\.\d+\.(?:layer|steps|octaves)
+)$""", re.VERBOSE)
+
+META_WORDS = "{pid} is the meta controller's, set by a person at the desk or before the show; a {role}'s command may not write it"
+COST_WORDS = "{pid} can cost a frame; a {role}'s command may not move it"
+ALIAS_WORDS = "{pid} is a view onto another param; write that one"
+OUTSIDE_WORDS = "{pid} is no part of a patch; a {role}'s command may not write it"
+ROLE_WORDS = "a {role} client may not {verb}"
+
+
+@dataclass
+class Client:
+    """One connection: its `id` (unique while it is connected), its `role`,
+    and the `pointer` to the deck its commands land on (`pointer.Pointer`;
+    None: the surface's one deck)."""
+
+    id: str
+    role: str
+    pointer: Any = None
+    refuse_questions: bool = False
+    said: dict[str, Any] = field(default_factory=dict)    # what its hello carried
+
+    def may(self, verb: str) -> Refusal | None:
+        """Why this client may not send `verb`, or None."""
+        verbs = VERBS_OF.get(self.role, frozenset())
+        if verbs is None or verb in verbs:
+            return None
+        return Refusal(ROLE, ROLE_WORDS.format(role=self.role, verb=verb))
+
+    def may_write(self, p: Param) -> Refusal | None:
+        """Why this client may not write `p`'s base, or None: the allowlist."""
+        if self.role == PANEL:
+            return None
+        if p.alias:
+            return Refusal(ALIAS, ALIAS_WORDS.format(pid=p.id))
+        if is_meta_id(p.id):
+            return Refusal(META, META_WORDS.format(pid=p.id, role=self.role))
+        if part_of(p) != "patch":
+            return Refusal(OUTSIDE, OUTSIDE_WORDS.format(pid=p.id, role=self.role))
+        if COST_KNOBS.match(p.id):
+            return Refusal(COST, COST_WORDS.format(pid=p.id, role=self.role))
+        return None
+
