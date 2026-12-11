@@ -45,6 +45,7 @@ from typing import Any
 _serial: int = globals().get("_serial", 0)
 _names: dict[tuple[str, str], set[str]] = globals().get("_names", {})
 _epoch: int = globals().get("_epoch", 0)
+_edits: dict[tuple[str, str], int] = globals().get("_edits", {})
 _MISSING = object()
 
 
@@ -98,6 +99,8 @@ class Observed:
             except Exception:  # noqa: BLE001 — values that will not compare: a write
                 same = False
             if not same:
+                k = (type(self).__module__, type(self).__qualname__)
+                _edits[k] = _edits.get(k, 0) + 1
                 mark()
 
     def __delattr__(self, name: str) -> None:
@@ -135,6 +138,12 @@ class ObservedList(list):
                "extend", "insert", "pop", "remove", "reverse", "sort"):
         locals()[_m] = _marked(_m, list)
     del _m
+
+
+def edits(cls: type[Observed]) -> int:
+    """Moves with every change to a cell of a `cls` object (not of a subclass's).
+    Only ever compared with an earlier reading."""
+    return _edits.get((cls.__module__, cls.__qualname__), 0)
 
 
 def watch(cls: type[Observed], *names: str) -> None:

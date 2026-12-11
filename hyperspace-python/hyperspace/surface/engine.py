@@ -164,9 +164,10 @@ class Surface:
         last[by.id] = self.now
         return None
 
-    def events(self, since: int) -> dict[str, Any]:
-        """The events after sequence number `since` (`read.Watch.since`)."""
-        return self.watched.since(since)
+    def events(self, since: int, run: str | None = None) -> dict[str, Any]:
+        """The events after sequence number `since` in the log named `run`
+        (`read.Watch.since`; the snapshot gives both)."""
+        return self.watched.since(since, run)
 
     def subscribe(self, by: Client, ids: Any) -> dict[str, Any] | Refusal:
         """`by`'s fast feed watches `ids`, a list of param ids (`read.subscribe`)."""
@@ -261,8 +262,18 @@ class Surface:
             self.__dict__.setdefault("gestures", {})[(c.id, batch.gesture)] = gesture
         results = []
         self._hold = hold
+        epoch, reg = self.epoch_of(deck), deck.reg
         try:
             for i, landing in enumerate(landings):
+                if self.epoch_of(deck) != epoch or deck.reg is not reg:
+                    # an earlier command loaded a patch: each command after it is checked
+                    # again, against the graph that is there now
+                    got = self._check(c, deck, batch.commands[i])
+                    if isinstance(got, Refusal):
+                        words = f"{got.words}; an earlier command loaded a patch, and what landed before it stays"
+                        return self._reply(deck, ok=False, refusal=Refusal(got.code, words, i),
+                                           results=results)
+                    landing = got
                 try:
                     results.append(landing())
                 except Exception as e:  # noqa: BLE001 — a write that raises is said, never the frame's end
@@ -297,16 +308,16 @@ class Surface:
         for part in sorted({"meta" if p == "meta" else "deck" for p in stacks}):
             stack = (getattr(deck, "undo", None) or undo.watching(deck.reg) if part == "deck"
                      else undo.installed_meta())
-            if stack is not None and stack.keeping:
+            if stack is not None and stack.keeping and not self._ramping(stack):
                 continue        # a held control's step is left to it: the batch lands in it
             load = graph and part == "deck"         # a step that holds the graph section, never held
             if part in held and stack is not None and not load:
                 hold.stacks.append(stack)
-                undo.keep_open(label, stack, on_end=hold.ended)
+                undo.keep_open(label, stack, on_end=lambda u=stack: hold.ended(u), opens=True)
             elif part == "deck":
-                undo.push_on(deck.reg, label, load=load)
+                undo.push_on(deck.reg, label, load=load, own=True)
             else:
-                undo.push_meta(label)
+                undo.push_meta(label, own=True)
 
     def _gesture_of(self, c: Client, batch: Batch) -> Hold | Refusal | None:
         """The hold a gesture's batch lands under: a new one for ``begin``,
@@ -377,7 +388,7 @@ class Surface:
         goal = _goal(p, target)
 
         def start() -> dict[str, Any]:
-            self._cancel(deck, p.id)
+            self._cancel(p)
             hold = self._hold if self._hold is not None else Hold()
             beats = unit != "s"
             length = float(over) * (clock.beats_per_bar if unit == "bars" and clock is not None else 1)
@@ -391,11 +402,17 @@ class Surface:
             return out
         return start
 
-    def _cancel(self, deck: Any, pid: str) -> int:
-        """End the glides on `pid` on `deck` where they are; how many ended."""
+    def _ramping(self, stack: Any) -> bool:
+        """Is `stack`'s kept step one a client's glides hold (and not a held
+        control's, nor a gesture's, which a batch lands in)?"""
+        return any(stack in g.hold.stacks for g in self.__dict__.get("glides", []) if not g.ended)
+
+    def _cancel(self, p: Param) -> int:
+        """End the glides on `p` where they are; how many ended. A param both
+        decks share is one param, whichever deck the glide began on."""
         n = 0
         for g in self.__dict__.get("glides", []):
-            if g.deck is deck and g.param.id == pid and not g.ended:
+            if g.param is p and not g.ended:
                 g.end()
                 n += 1
         return n
@@ -435,7 +452,7 @@ class Surface:
         if cmd.verb == "cancel":
             def cancel() -> dict[str, Any]:
                 out = _result(p, deck)
-                out["cancelled"] = self._cancel(deck, p.id)
+                out["cancelled"] = self._cancel(p)
                 return out
             return cancel
         if cmd.verb == "press":
