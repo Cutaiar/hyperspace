@@ -45,6 +45,10 @@ The verbs and their arguments (`VERBS`):
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it. The edit layer's verbs
   (`graphview.Edit`), each landing the graph section.
+- ``load`` (``name``), ``step`` (``by``, 1 or −1), ``reset``, ``new`` (``at``,
+  where its nodes are laid out), ``save`` and ``save_as`` (``name``): the
+  library's verbs on the group `id` names, each a batch of its own; those
+  that load take ``air`` (`library`, which says what each does).
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -85,6 +89,12 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unbind": ((), ("desk", "routes")),
     "sink": (("port",), ()),
     "map": ((), ()),
+    "load": ((), ("name", "air")),
+    "step": ((), ("by", "air")),
+    "reset": ((), ("air",)),
+    "new": ((), ("at", "air")),
+    "save": ((), ()),
+    "save_as": ((), ("name",)),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
@@ -92,9 +102,11 @@ LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
 NO_ID = ("undo", "redo", "select", "disarm")
 ALONE = ("undo", "redo", "answer", *LEARN_VERBS)
 GRAPH_VERBS = ("wire", "unwire", "drop")
+LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
-NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",)}
+NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",),
+                                     "load": ("name",), "step": ("by",), "save_as": ("name",)}
 UNITS = ("s", "beats", "bars")
 
 
@@ -134,7 +146,7 @@ class Command:
         missing = [k for k in NEEDS.get(verb, ()) if k not in args]
         if missing:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
-        for k in ("from", "stack", "unit", "want", "port", *(("choice",) if verb == "answer" else ())):
+        for k in ("from", "stack", "unit", "want", "port", "name", *(("choice",) if verb == "answer" else ())):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         return cls(verb, pid, args)
