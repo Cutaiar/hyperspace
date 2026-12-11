@@ -1171,7 +1171,7 @@ SEGMENT_IS_ITS_PINS = ("{name} makes its pictures on its pins: {name}.fg (the fo
                        "{name}.bg (the background), {name}.mask (the matte)")
 DEPTH_TAKES = ("{dst} takes the scene's depth (scene.depth), for what it lays over "
                "laid depth-aware")
-LAYER_TAKES_HANDS = "{dst} takes a hands node (hands.1, hands.2 …): the hands it draws"
+GUIDE_TAKES_HANDS = "{dst} takes a hands node (hands.1, hands.2 …): the hands it draws"
 # an old file's hands layer, `hands.<n>.layer`: the hands over a picture are
 # a scene of their own, laid over by a composite
 # an older file's hands entry saying how the node is drawn: today the
@@ -1831,7 +1831,7 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
             and src_kind not in (DEPTH_PORT, GROUND)):
         return DEPTH_TAKES.format(dst=w.dst)
     if kind == "guide" and port == "hands" and src_kind != "hands":
-        return LAYER_TAKES_HANDS.format(dst=w.dst)
+        return GUIDE_TAKES_HANDS.format(dst=w.dst)
     if kind == "handmask" and port == "hands" and src_kind != "hands":
         return HANDMASK_TAKES_HANDS.format(dst=w.dst)
     if kind == "bodymask" and port == "cloud" and src_kind != "cloud":
@@ -2644,7 +2644,7 @@ def hands_words(wiring: Wiring, n: int = 1, bus_cuts: BusCuts | None = None,
     overlay** group's composite lays over its picture (`groups`, its
     composites: `overlays`), `hands: in the scene` for the hands in the
     scene behind those, both, or `hands: none` — with the node's number
-    when the graph has more than one and `as lines` for one drawn so.
+    when the graph has more than one.
     `bus_cuts`: the bus cables standing (`output_ports`)."""
     w = wiring
     into = {x.dst: x.src for x in w.wires}
@@ -5756,7 +5756,7 @@ class Composite(Node):
                     k=1.0 if self.under_alpha_of is None
                     else alpha_of(frame, self.under_alpha_of, "over_alpha"))
         except Exception as e:  # noqa: BLE001 — the hands must not take the frame down
-            # (said on the hands node whose layer was laid over, if it is one's)
+            # (said on the hands guide's node, when the guide is what was laid)
             get = getattr(over, "ghost", None)
             r._hands_failed(e, frame.target, frame.vp, ghost=get(frame) if get else None)
 

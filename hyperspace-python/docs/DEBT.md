@@ -294,6 +294,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a shared meta param `tempo.trigger` that only calls `Clock.trigger`, with each LFO dropping its reset offset when it sees `clock.epoch` move and holding a late trigger itself; the bindings file, the APC40's map, ⇧B and any loadable patch route renamed through a mapping that reads an old file as it was, with a backup before the first rewrite and a test that opens an old `bindings.json` end to end.
 - **Cost while it stays:** the trigger's id and group say LFO, so a param list, ROUTING and a Learn message name an LFO control for what is the clock's; a route onto it is a patch's row on each deck rather than one meta row; and a special case in `graphview` moves its port onto the tempo node.
 
+### hands-overlay-by-group-name
+
+- **Where:** `hyperspace/graph.py:overlay_composites`, `HANDS_GROUP`; `hyperspace/graphview.py:Edit.rename_group`
+- **What it does now:** the composites the build's run, the FX page, OUTPUT's picture and `hands_words` see through are those of the loaded patch's groups *named* "hands overlay". Renaming that group (or naming another group so) changes what they see through, with nothing said.
+- **The proper fix:** a group entry carries its kind (`"kind": "hands overlay"`, written by the starter and the migration, kept by a rename), read by `overlay_composites`; the name is then only words. A loadable patch bump with a migration that gives the existing groups their kind.
+- **Cost while it stays:** a performer who renames the folded hands group sees the FX page and OUTPUT name the overlay's composite as the picture, and the frame's run starts after it, until the name is put back.
+
 ### tidy-guide-cable-crosses
 
 - **Where:** `hyperspace/graphview.py:_ranks`, `flow`; `tests/panel/test_layout_and_keys.py::test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place`

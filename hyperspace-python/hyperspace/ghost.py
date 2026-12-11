@@ -295,12 +295,13 @@ def fitted(source, mirror: bool = False) -> tuple[np.ndarray, Pose]:
     and `calibration` of its box and hands.json's units — the one fit every
     hands node, the world's palms and the hands' placement read. Kept on the
     tracker and made again only when the mode, the mirror, the box or the
-    units change, never a frame."""
+    units change, never a frame — or the module is reloaded (its two
+    functions are in the key, so an edited fit is fitted again at once)."""
     cfg = getattr(source, "cfg", None) or {}
     mode = str(cfg.get("mode", "desktop"))
     box = box_of(source)
     units = getattr(source, "units", None)
-    key = (mode, bool(mirror), np.asarray(box, dtype=np.float64).tobytes(),
+    key = (calibration, basis, mode, bool(mirror), np.asarray(box, dtype=np.float64).tobytes(),
            getattr(units, "mm", None),
            None if getattr(units, "origin", None) is None else tuple(units.origin),
            getattr(units, "tilt", None))

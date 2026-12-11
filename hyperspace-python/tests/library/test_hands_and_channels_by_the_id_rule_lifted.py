@@ -181,12 +181,15 @@ def test_a_bindings_six_moves_its_hands_and_channel_ids_and_nothing_else():
                         {"source": "key:F10", "target": "ghost.mirror", "op": "toggle"}]}
     assert "tools/migrate_library.py" in routing.refusal(six)
     out, notes = B.migrate(six)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/16"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
-        ("key:F9", "hands.1.on"), ("param:hands.2.alpha", "bridge:4"),
+        ("key:F9", "hands.1.on"),
         ("cc:0:51", "hands.sel.return"), ("cc:0:52", "channel.c.jog"),
         ("key:F10", "hands.mirror")]
-    assert len(notes) == 4 and routing.refusal(out) is None and not B.owed(out)
+    # (a send of hands 2's opacity: the opacity is the laying composite's, a
+    # patch's param the machine's file cannot name — dropped, said)
+    assert any(n.startswith("dropped the row param:hands.2.alpha") for n in notes)
+    assert len(notes) == 5 and routing.refusal(out) is None and not B.owed(out)
     old = Binding("param:ghost.alpha", "bridge:3", routing.SINK_OP)
     assert "tools/migrate_library.py" in routing.sink_refusal(old)
     assert routing.sink_refusal(Binding("param:hands.1.alpha", "bridge:3",
@@ -202,15 +205,15 @@ def test_the_factory_bindings_are_current():
 
 def test_a_devices_send_names_a_hands_nodes_and_a_channels_param_by_the_rule():
     text = ('[[devices]]\nkind = "bridge"\nrole = "bridge"\n'
-            'send = ["param:ghost.alpha", "param:media.b.pos", "param:view.bright"]\n')
+            'send = ["param:ghost.style", "param:media.b.pos", "param:view.bright"]\n')
     new, notes = machine.config_text(text)
     assert tomllib.loads(new)["devices"][0]["send"] == [
-        "param:hands.1.alpha", "param:channel.b.pos", "param:shape.1.bright"]
+        "param:hands.1.style", "param:channel.b.pos", "param:shape.1.bright"]
     assert len(notes) == 3 and machine.config_text(new) == (new, [])
     doc = {"schema": "devices/1",
-           "devices": [{"kind": "bridge", "role": "b", "send": ["param:ghost.3.alpha"]}]}
+           "devices": [{"kind": "bridge", "role": "b", "send": ["param:ghost.3.style"]}]}
     got = machine.devices_doc(doc)
-    assert got is not None and got["devices"][0]["send"] == ["param:hands.3.alpha"]
+    assert got is not None and got["devices"][0]["send"] == ["param:hands.3.style"]
     assert machine.devices_doc(got) is None
 
 

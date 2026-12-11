@@ -3538,8 +3538,9 @@ class Renderer:
 
     def hands_tracker(self, name: str | None = None):
         """The tracker hands node `name` follows: the device its entry names
-        (`Wiring.device_of`), else the one hands device; `name` None, that
-        one. None with no tracker (nothing draws)."""
+        (`Wiring.device_of`), or, naming none, the one hands device listed;
+        `name` None, that one. None with no tracker — none listed, or the
+        role named lists no open hands device — and nothing draws."""
         devices = getattr(self, "hands_devices", None)
         if devices is None:
             return None

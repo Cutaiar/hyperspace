@@ -35,7 +35,7 @@ def test_a_bindings_twelve_gets_the_rename_and_nothing_else():
                         {"source": "key:Z", "target": "shape.1.reset", "op": "fire"}],
            "units": {"depth": "taper"}}
     out, notes = bindings.migrate(copy.deepcopy(doc))
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/16"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("note:0:53", "output.1.picture"), ("param:output.2.picture", "b:0"),
         ("key:Z", "shape.1.reset")]
@@ -108,7 +108,7 @@ def test_the_app_reads_no_scene_key_and_no_scene_id(tmp_path):
     cfg = config.load(p)
     assert "tools/migrate_library.py" in cfg["error"]
     assert config.screens(cfg)[0]["picture"] is True
-    assert "hyperspace.bindings/16" in routing.refusal({"schema": "hyperspace.bindings/12",
+    assert "hyperspace.bindings/17" in routing.refusal({"schema": "hyperspace.bindings/12",
                                                        "bindings": []})
     assert view.before_id_rule("output.1.scene")
     assert not view.before_id_rule("output.1.picture")

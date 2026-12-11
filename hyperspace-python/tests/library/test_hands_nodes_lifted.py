@@ -12,10 +12,10 @@ import json
 
 import pytest
 
-from hyperspace import framewords, headless, patches, schema
+from hyperspace import framewords, headless, patches, routing, schema
 from hyperspace import graph as G
 from hyperspace.library import LOADABLE, LibraryError
-from tools.migration import fragments, handsnodes, loadables
+from tools.migration import bindings, fragments, handsnodes, loadables, machine
 
 OLD = "hyperspace.loadable/27"
 SCENE = [("camera.1", "scene.camera"), ("shape.1", "scene.geometry")]
@@ -190,3 +190,59 @@ def test_a_patch_lifts_its_layer_and_its_opacity():
     assert out["values"] == {"composite.1.over_alpha": 0.25}
     assert notes
     assert fragments.forward(copy.deepcopy(out)) == out
+
+
+def test_hands_laid_through_a_switch_keep_their_opacity_on_the_composite_past_it():
+    # a switch passed its pick's opacity on: the composite past it laid the hands at it
+    pairs = [("hands.1", "hands.1.layer.hands"), ("hands.1.layer", "switch.1.in1"),
+             ("scene", "composite.1.under"), ("switch.1", "composite.1.over"),
+             ("composite.1", "output.all.image")]
+    nodes = [{"kind": "switch"}, {"kind": "composite"}]
+    doc, _ = lifted(old(*pairs, nodes=nodes, values={"hands.1.alpha": 0.3}))
+    assert doc["values"]["composite.1.over_alpha"] == 0.3
+    unsaved, _ = lifted(old(*pairs, nodes=nodes))
+    assert unsaved["values"]["composite.1.over_alpha"] == handsnodes.SHOW_ALPHA
+
+
+def test_hands_laid_through_an_effect_lose_their_opacity_and_the_note_says_why():
+    # an effect laid its picture at full opacity, so the hands' alpha reached nothing
+    pairs = [("hands.1", "hands.1.layer.hands"), ("hands.1.layer", "warp.1.slot.1.image"),
+             ("scene", "composite.1.under"), ("warp.1.slot.1", "composite.1.over"),
+             ("composite.1", "output.all.image")]
+    nodes = [{"kind": "effect", "file": "warp"}, {"kind": "composite"}]
+    doc, notes = lifted(old(*pairs, nodes=nodes, values={"hands.1.alpha": 0.3}))
+    assert "composite.1.over_alpha" not in doc["values"]
+    said = next(n for n in notes if "hands.1.alpha" in n)
+    assert "through an effect" in said and "none does" not in said
+
+
+def test_a_machines_rows_on_a_guide_are_renamed_and_on_the_hands_opacity_dropped_and_said():
+    doc = {"schema": "hyperspace.bindings/16", "profile": "apc40",
+           "bindings": [{"source": "note:0:53", "target": "hands.1.guide", "op": "toggle"},
+                        {"source": "note:0:55", "target": "hands.2.tethers", "op": "toggle"},
+                        {"source": "cc:0:48", "target": "hands.1.alpha", "op": "abs"},
+                        {"source": "note:0:54", "target": "output.1.picture", "op": "toggle"}],
+           "units": {"depth": "taper"}}
+    assert "run tools/migrate_library.py" in routing.refusal(doc)
+    out, notes = bindings.migrate(copy.deepcopy(doc))
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
+    assert [(r["source"], r["target"]) for r in out["bindings"]] == [
+        ("note:0:53", "hands.1.guide.show"), ("note:0:55", "hands.2.guide.tethers"),
+        ("note:0:54", "output.1.picture")]
+    assert sum("guide's own param" in n for n in notes) == 2
+    assert any("hands.1.alpha" in n and n.startswith("dropped") for n in notes)
+    assert routing.refusal(out) is None and bindings.migrate(out)[0] == out
+
+
+def test_a_devices_send_of_a_guide_is_renamed_and_of_the_hands_opacity_dropped():
+    doc = {"schema": "devices/1", "devices": [
+        {"role": "desk", "kind": "midi",
+         "send": ["param:hands.1.guide", "param:hands.1.alpha", "param:output.dim"]},
+        {"role": "out", "kind": "midi-out", "send": "param:hands.2.alpha"}]}
+    out = machine.devices_doc(copy.deepcopy(doc))
+    sends = {d["role"]: d.get("send") for d in out["devices"]}
+    assert sends["desk"] == ["param:hands.1.guide.show", "param:output.dim"]
+    assert sends["out"] is None
+    text = '[[devices]]\nrole = "desk"\nkind = "midi"\nsend = ["param:hands.2.tethers"]\n'
+    got, notes = machine.sends_text(text)
+    assert '"param:hands.2.guide.tethers"' in got and notes

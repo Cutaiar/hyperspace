@@ -844,3 +844,14 @@ def test_through_with_no_hand_showing_draws_the_same(ctx, src):
     a, b = run(ctx, r, wviews(ctx, r, *sw))
     assert np.array_equal(a, b), src
     assert r.ghost_of("hands.1").guide_tex is None, src
+
+
+def test_a_reloaded_fit_is_fitted_again_at_once(monkeypatch):
+    """The tracker's kept fit names the functions that made it: a reload of
+    the ghost's module (a new `calibration`) fits again, nothing else moved."""
+    src = tracker()
+    _, a = ghost.fitted(src)
+    real = ghost.calibration
+    monkeypatch.setattr(ghost, "calibration", lambda *x: real(*x))
+    _, b = ghost.fitted(src)
+    assert b is not a and np.allclose(b.model3(), a.model3())

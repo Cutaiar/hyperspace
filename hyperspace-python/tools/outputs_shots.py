@@ -131,7 +131,7 @@ def stats_line(r) -> str:
     st = r.stats
     names = ", ".join(st["ends"]) or "none"
     return (f"Renderer.stats: ends [{names}] · chain runs {st['chain_runs']} · "
-            f"direct {st['direct']} · captures {st['captures']} · hands' layer {st['layer']}")
+            f"direct {st['direct']} · hands {st['hands']}")
 
 
 def compose(ctx) -> Path:

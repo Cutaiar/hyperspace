@@ -127,7 +127,7 @@ def test_a_bindings_eleven_drops_a_row_on_the_choice_and_keeps_the_rest_as_it_wa
                         {"source": "key:Z", "target": "shape.1.reset", "op": "fire"}],
            "units": {"depth": "taper"}}
     out, notes = bindings.migrate(copy.deepcopy(doc))
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/16"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [("key:Z", "shape.1.reset")]
     assert {k: v for k, v in out.items() if k != "bindings"} == {
         **{k: v for k, v in doc.items() if k != "bindings"}, "schema": routing.SCHEMA,
@@ -211,7 +211,7 @@ def test_the_app_reads_no_twenty_one_and_no_eye_choice():
                                                         where="t")
     with pytest.raises(ValueError, match="run tools/migrate_library.py"):
         patches.forward({"schema": "hyperspace.patch/12", "name": "p"})
-    assert "hyperspace.bindings/16" in routing.refusal({"schema": "hyperspace.bindings/11",
+    assert "hyperspace.bindings/17" in routing.refusal({"schema": "hyperspace.bindings/11",
                                                        "bindings": []})
     for old in ("handmask.1.eye", "handmask.12.eye"):
         assert view.before_id_rule(old), old

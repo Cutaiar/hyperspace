@@ -170,7 +170,7 @@ F_KEYS = 8
 # the loadable patch's, declared while its graph holds the node
 # (`declare_nodes`, `NODE_PARAMS`); `fx`: each effect node's, `<node id>.<key>`
 # (`acid.1.mix`), likewise (`fx.declare`), and `shape.1.face_map`, the shape's;
-# `ghost`: each hands node's look, `<node id>.<key>` (`hands.1.style`),
+# `hands.node`: each hands node's look, `<node id>.<key>` (`hands.1.style`),
 # likewise (`declare_nodes`); `channel`: each media channel's,
 # `channel.<c>.<key>` (`channel.a.rate`), while the patch has the channel
 # (`declare_channels`)

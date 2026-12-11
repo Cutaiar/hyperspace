@@ -1262,8 +1262,7 @@ def frame_names(spec) -> list[str]:
     """Every node wired frame `spec` names, once, in section order: its
     entries' (the hands, the effects, then the rest as read), then each
     wire's ends (`ground` too: drawn so its wires are seen) — with the hands node each
-    layer or guide is of just before it (the hands' params are on that
-    node). A pin (`scene.cover`) is its node's; an
+    guide is of just before it. A pin (`scene.cover`) is its node's; an
     effect's slot its effect's."""
     if spec is None:
         return []
@@ -1291,7 +1290,7 @@ def unreached(spec) -> frozenset[str]:
     """The nodes of section `spec` that reach no sink (`graph.reaches`):
     drawn faint, never run — every kind of node declared or wired with no
     path to an output's port or All outputs' (a hands node by its wire
-    into a layer's or a guide's `hands`, not by name; the windows and All
+    into a scene's `geometry` or a guide's `hands`, not by name; the windows and All
     outputs are the sinks, never faint)."""
     if spec is None:
         return frozenset()
@@ -5771,7 +5770,7 @@ def _frame_order(wires: list[dict]) -> list[dict]:
 def _drawn_edge(x: dict) -> bool:
     """Whether wire `x` is one of the hidden edges' wires
     (`graphmigrate.drawn_edges`, written last in that order): the faces'
-    pattern, the look-back's cover, a layer's or a guide's hands, a depth."""
+    pattern, the look-back's cover, a guide's hands, a depth."""
     src, dst = x["from"], x["to"]
     node, _, port = dst.rpartition(".")
     return ((kind_of(src) == PATTERN_KIND and port == "faces" and kind_of(node) == SHAPE_KIND)
@@ -7300,7 +7299,7 @@ def drop_slot(edit: Edit, slot: str) -> str | None:
 def render_drop(edit: Edit, node: str) -> str | None:
     """Any node of the section goes — its entry and every wire
     touching it, one undo step (an effect and its slots lifted first, so the
-    chain closes over it; a hands node with its layer and its guide, its
+    chain closes over it; a hands node with its guide, its
     params kept in the registry; an effect with its slots). A window
     is the meta controller's: its wires go, and it shows its ground (`OUTPUT_UNWIRED`,
     said, no refusal; with none, `NOTHING_TO_DELETE`); All outputs the

@@ -490,3 +490,30 @@ A hands tape (`tests/fixtures/hands/rig.json`) as the one hands device:
 - [the levelling question](assets/107-hands-as-plain-nodes/levelling-question.png):
   the factory overlay as built, and with an example levelling turned into
   the ghost's basis.
+
+### The review's fixes
+
+An independent review of the whole diff (REVIEW.md) found, and each was
+reproduced before it was fixed, with a test:
+
+- **Hands laid through a switch lost their opacity in the rung.** A switch
+  passed its pick's opacity on, so the composite past it laid the hands at
+  their alpha; the rung looked only at a composite's `over` wired straight.
+  It now walks back through switches; through an effect (which laid at full
+  opacity) the alpha is dropped with a note that says so.
+- **Differs from step 2's note above:** `bindings.json` is bumped after
+  all, to `hyperspace.bindings/17`. A machine's file keeps global-layer
+  rows, keys and sinks onto any param, so rows on `hands.<n>.guide`,
+  `.tethers` and `.alpha` exist; the guide's are renamed, the opacity's
+  dropped and said (`bindings.py:hands_ids`). A device's `send` is lifted
+  the same way (`machine.py`).
+- Words left from the dropped designs (the layer, "as lines", the group
+  `ghost`, the HANDS page's ghost section), and a shot tool reading a gone
+  stat.
+- The tracker's kept fit names the functions that made it, so a reload of
+  the ghost fits again at once.
+- **Left, in DEBT:** the overlay is known by its group's name
+  (`hands-overlay-by-group-name`).
+- A hot reload does not carry this change: `Renderer` gains
+  `hands_devices` and `overlays_of`, `HandsAt` and `GhostState` change
+  shape. Restart the app.

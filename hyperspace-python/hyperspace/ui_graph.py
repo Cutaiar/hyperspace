@@ -159,7 +159,7 @@ its registry ids.
 
 **The wired frame**: the canvas is the loadable patch's wired frame,
 in the owner's ids and words — every node of it titled for what it is
-(`graphview.label_of`: "Look-back", "Hands layer", "Channel A", a window
+(`graphview.label_of`: "Look-back", "Hands guide 1", "Channel A", a window
 by its config name), its hover what it does with its id and its params'
 prefix (`graphview.hover_of`), the side panel's header the same
 (`graphview.side_head`). Every node and wire of it deletes; only a type

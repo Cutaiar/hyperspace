@@ -50,12 +50,12 @@ from hyperspace.graph import (
     GONE_IN_A_WIRED_FRAME,
     GROUND,
     GROUND_ONLY_INTO_OUTPUTS,
+    GUIDE_TAKES_HANDS,
     HANDMASK_TAKES_HANDS,
     IMAGE,
     KEY_NOT_A_NODE,
     KEYS_KEY,
     KNOB_FIELDS_MOST,
-    LAYER_TAKES_HANDS,
     LOOP_FACES,
     LOOP_PLAIN,
     MASK,
@@ -1098,7 +1098,7 @@ def _wired_error(w: Wire, ctx: _WireCtx) -> str | None:
             and src_kind not in (DEPTH_PORT, GROUND)):
         return DEPTH_TAKES.format(dst=w.dst)
     if kind in ("layer", "guide") and port == "hands" and src_kind != "hands":
-        return LAYER_TAKES_HANDS.format(dst=w.dst)
+        return GUIDE_TAKES_HANDS.format(dst=w.dst)
     if kind == "handmask" and port == "hands" and src_kind != "hands":
         return HANDMASK_TAKES_HANDS.format(dst=w.dst)
     if kind == "bodymask" and port == "cloud" and src_kind != "cloud":

@@ -2258,7 +2258,7 @@ def palms_in_world(src, mirror: bool = False) -> dict:
 
 PLACED_KINDS = ("shape", "cloud", "camera")   # placed at their state's own `pose`
 HANDS_KIND = "hands"                         # placed at the tracker's calibration
-# a node id itself, `<kind>.<n>`: never a setting stored beneath one (`hands.1.layer.key`)
+# a node id itself, `<kind>.<n>`: never a setting stored beneath one (`hands.1.guide`)
 PLACED_ID = re.compile(rf"(?:{'|'.join((*PLACED_KINDS, HANDS_KIND))})\.[1-9][0-9]*")
 
 

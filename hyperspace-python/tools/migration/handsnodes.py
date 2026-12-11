@@ -60,6 +60,7 @@ _LAYER = re.compile(r"hands\.([1-9][0-9]*)\.layer")
 _SCENE = re.compile(r"scene(?:\.([1-9][0-9]*))?")
 # a scene or one of its pins and ports, by its number
 _SCENE_END = re.compile(r"scene(?:\.([1-9][0-9]*))?(?:\.(?:depth|cover|geometry|camera))?")
+_SWITCH = re.compile(r"switch\.[1-9][0-9]*")
 _PASS = re.compile(r".+\.slot\.[1-9][0-9]*")
 # the fields of an entry that name a param (`pictureids.REFS`)
 REFS = ("source", "target", "base", "param", "scale")
@@ -90,6 +91,8 @@ DRAW = "hands {n} drawn {how}: hands.{n}.draw, the node's own control, not its e
 ALPHA = "{pid} is {targets}: the opacity of what lays hands {n} over a picture"
 ALPHA_GONE = ("dropped {what}: {pid}, hands {n}'s opacity, is the opacity of a composite "
               "that lays them, and none does")
+ALPHA_THROUGH = ("dropped {what}: {pid}, hands {n}'s opacity, reached nothing: they were "
+                 "laid over through an effect, which laid them at full opacity")
 ALPHA_OFF = ("hands {n} were at opacity 0, which hid them in a scene too: hands.{n}.on is "
              "off")
 
@@ -206,6 +209,32 @@ def _guide_cameras(wires: list, said: list[str], laid: set[int]) -> list:
     return [*wires, *add]
 
 
+def _laid_into(wires: list, port: str) -> list[tuple[str, bool]]:
+    """Each source `port` reads back through switches (any input) and
+    effects' slots: (its name, whether an effect stood on the way)."""
+    into: dict[str, list[str]] = {}
+    for w in wires:
+        src, dst = _ends(w)
+        if src and dst:
+            into.setdefault(dst, []).append(src)
+    out: list[tuple[str, bool]] = []
+    todo = [(src, False) for src in into.get(port, ())]
+    seen: set[str] = set()
+    while todo:
+        src, by_effect = todo.pop()
+        if src in seen:
+            continue
+        seen.add(src)
+        if _PASS.fullmatch(src):
+            todo += [(x, True) for x in into.get(f"{src}.image", ())]
+        elif _SWITCH.fullmatch(src):
+            todo += [(x, by_effect) for d, xs in into.items()
+                     if d.startswith(f"{src}.in") for x in xs]
+        else:
+            out.append((src, by_effect))
+    return out
+
+
 def _over_of(wires: list, comp: str) -> str | None:
     """What feeds composite `comp`'s `over`, back through the effects' slots."""
     into = {_ends(w)[1]: _ends(w)[0] for w in wires}
@@ -221,7 +250,10 @@ def section(graph: Any, said: list[str]) -> tuple[Any, dict[str, str], dict[int,
     hands layer a scene of its own (its depth composite plain over), each
     guide of hands a scene draws given that scene's camera. Returns (the
     section, each layer's name → its scene's, each hands instance → the
-    composites that lay its scene or its guide, which take its alpha)."""
+    composites that lay its scene or its guide — straight or through
+    switches — which take its alpha; [] for hands whose scene or guide
+    reached a composite only through an effect, which laid them at full
+    opacity)."""
     if not isinstance(graph, dict):
         return graph, {}, {}
     nodes = graph.get("nodes") if isinstance(graph.get("nodes"), list) else []
@@ -279,19 +311,23 @@ def section(graph: Any, said: list[str]) -> tuple[Any, dict[str, str], dict[int,
     if isinstance(out.get("wires"), list):
         out["wires"] = _guide_cameras(out["wires"], said, set(layers))
     lays: dict[int, list[str]] = {}
+    wires_now = out.get("wires", []) if isinstance(out.get("wires"), list) else []
     for e in out.get("nodes", []) if isinstance(out.get("nodes"), list) else ():
         if not (isinstance(e, dict) and e.get("kind") == "composite"):
             continue
         comp = f"composite.{e.get('instance', 1)}"
-        over = next((_ends(w)[0] for w in out.get("wires", []) if _ends(w)[1] == f"{comp}.over"),
-                    None)
-        m = _GUIDE.fullmatch(over or "")
-        if m:
-            lays.setdefault(int(m.group(1)), []).append(comp)
-            continue
-        layer = next((x for x, s in renamed.items() if s == over), None)
-        if layer is not None:
-            lays.setdefault(int(layer.split(".")[1]), []).append(comp)
+        # (a switch passed its pick's opacity on: what reaches `over`
+        # through switches was laid at the hands' alpha; through an effect,
+        # at full opacity)
+        for src, by_effect in _laid_into(wires_now, f"{comp}.over"):
+            m = _GUIDE.fullmatch(src)
+            layer = next((x for x, s in renamed.items() if s == src), None)
+            n = int(m.group(1)) if m else int(layer.split(".")[1]) if layer else None
+            if n is None:
+                continue
+            got = lays.setdefault(n, [])
+            if not by_effect and comp not in got:
+                got.append(comp)
     lays = {n: sorted(cs, key=lambda c: int(c.split(".")[1])) for n, cs in lays.items()}
     if out == graph:
         return graph, renamed, lays
@@ -299,6 +335,11 @@ def section(graph: Any, said: list[str]) -> tuple[Any, dict[str, str], dict[int,
 
 
 # ---------------------------------------------------------------- values and references
+
+def _gone(lays: dict[int, list[str]], n: int, what: str, pid: str) -> str:
+    """Why hands `n`'s alpha `pid` is dropped: through an effect, or laid by none."""
+    return (ALPHA_THROUGH if n in lays else ALPHA_GONE).format(what=what, pid=pid, n=n)
+
 
 def _retarget(x: str, lays: dict[int, list[str]]) -> list[str] | None:
     """The ids `x` (a param id, or a `param:<id>` source) is today: a guide
@@ -347,7 +388,7 @@ def _walk(v: Any, lays: dict[int, list[str]], said: list[str], what: str) -> Any
                     said.append(ALPHA.format(pid=f"{what}'s {pid}", n=m.group(1), targets=", ".join(
                         i.removeprefix("param:") for i in ids)))
                 else:
-                    said.append(ALPHA_GONE.format(what=f"{what}'s {k}", pid=pid, n=m.group(1)))
+                    said.append(_gone(lays, int(m.group(1)), f"{what}'s {k}", pid))
                 got += ids
             out[k] = got
         else:
@@ -376,7 +417,7 @@ def _fan(e: Any, lays: dict[int, list[str]], said: list[str], what: str) -> list
     n = int(_ALPHA.fullmatch(pid).group(1))
     targets = lays.get(n, [])
     if not targets:
-        said.append(ALPHA_GONE.format(what=f"an entry of {what}", pid=pid, n=n))
+        said.append(_gone(lays, n, f"an entry of {what}", pid))
         return []
     out = []
     for c in targets:
@@ -412,7 +453,7 @@ def _values(values: Any, guides: set[int] | None, lays: dict[int, list[str]],
     def alpha(n: int, v: Any, saved: bool) -> None:
         targets = lays.get(n, [])
         if saved and not targets:
-            said.append(ALPHA_GONE.format(what="the value", pid=f"hands.{n}.alpha", n=n))
+            said.append(_gone(lays, n, "the value", f"hands.{n}.alpha"))
         for c in targets:
             out[f"{c}.over_alpha"] = v
         if saved and targets:

@@ -7,6 +7,7 @@ Top to bottom:
   status                   tracker, each hand (● in the box, ◌ tracked
                            but outside it, ○ not seen), DAW port, the
                            last MIDI sent
+  mirror                   the room's `hands.mirror`, every hands node's
   pinch                    the eight thumb-to-finger switches, each with
                            the live gap that closes it — the number to
                            watch when setting the threshold
@@ -17,11 +18,6 @@ Top to bottom:
                            tracked but outside it is a hollow, dim ring —
                            it reads absent. Beside it a height gauge: a
                            tick per hand, a bracket for the box's y
-  ghost hands              each hands node's switch; while on, "more ▸"
-                           (Mirror, the ghost's notes), then Style and
-                           Material (the opacity is the composite's that
-                           lays them, the guide its own node's; see
-                           ghost_node)
   the axes               one row each: the output y as a white bar,
                            where the hand is (the shaped target) as a
                            hairline, the rest value as a dim tick, the

@@ -237,7 +237,7 @@ def test_a_row_on_a_windows_hands_mute_is_dropped_and_said():
            "units": {"depth": "taper"}}
     assert "run tools/migrate_library.py" in routing.refusal(doc)
     out, notes = bindings.migrate(copy.deepcopy(doc))
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/16"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("note:0:54", "output.1.picture")]
     assert len(notes) == 2 and all("hands mute" in n for n in notes)
