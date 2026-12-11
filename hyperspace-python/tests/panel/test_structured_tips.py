@@ -88,7 +88,6 @@ def test_the_deck_tip_keeps_the_paragraphs_facts_as_separate_lines():
 
 
 def test_tooltip_dispatches_a_tip_to_the_structured_card(tip_context, monkeypatch):
-    said = []
     seen = []
     monkeypatch.setattr(ui, "draw_tip", lambda tip, **kw: seen.append(tip))
     monkeypatch.setattr(imgui, "begin_tooltip", lambda: True)
