@@ -15,8 +15,8 @@ Its sections, top to bottom (`SECTIONS`):
 
 Every value is read through the panel's client (`ui_client`) by its id,
 never off the deck's render state; where the orbit puts the camera is worked
-out here from those values (`orbit_position`). On the kit (`ui_fields`) where it is there; else the stock
-widgets, one row per param.
+out here from those values (`orbit_position`). On the kit (`ui_fields`) where
+it is there; else the stock widgets, one row per param.
 """
 
 from __future__ import annotations
