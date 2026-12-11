@@ -1,5 +1,5 @@
 """The panel moves behind the control API by a count that may only fall: no
-panel module reaches further into the engine, or writes undo by hand more
+panel module reaches further into the engine, or pushes undo by hand more
 often, than `tools/panel_reach_baseline.json` says."""
 
 from __future__ import annotations
@@ -22,9 +22,10 @@ def reach():
     return mod
 
 
+@pytest.mark.slow
 def test_no_panel_module_reaches_further_into_the_engine_than_the_baseline(reach):
     base = json.loads(reach.BASELINE.read_text())
-    assert base["schema"] == reach.SCHEMA
+    assert base["schema"] == reach.RATCHET_SCHEMA
     now = reach.ratchet_counts(reach.scan())
     up = reach.risen(base["modules"], now)
     assert not up, ("these panel modules reach further into the engine than the baseline; reach "
@@ -38,14 +39,70 @@ def test_a_new_module_counts_from_zero_and_a_lower_count_is_no_failure(reach):
     assert reach.risen(base, {"ui_new": {"reaches": 1, "undo": 0}}) == ["ui_new: reaches 0 → 1"]
 
 
+def _pkg(tmp_path, files: dict[str, str]) -> Path:
+    pkg = tmp_path / "hyperspace"
+    for name, text in {"__init__.py": "", "params.py": "X = 1\ndef get(pid):\n    return pid\n",
+                       "undo.py": "def push(label):\n    pass\n",
+                       "surface.py": "def land(batch):\n    pass\n", **files}.items():
+        (pkg / name).parent.mkdir(parents=True, exist_ok=True)
+        (pkg / name).write_text(text)
+    return pkg
+
+
+def test_a_call_into_the_control_api_is_no_reach_and_an_engine_call_is(reach, tmp_path):
+    pkg = _pkg(tmp_path, {"ui_a.py": (
+        "from . import params, surface, undo\n"
+        "def draw(pid):\n"
+        "    surface.land(pid)\n"
+        "    params.get(pid)\n"
+        "    undo.push('x')\n"
+        "    return params.X\n")})
+    counts = reach.ratchet_counts(reach.scan(pkg))
+    assert counts == {"ui_a": {"reaches": 2, "undo": 1}}
+
+
+def test_a_call_into_a_panel_helper_is_counted_once_inside_the_helper(reach, tmp_path):
+    helper = "from . import undo\ndef act(label):\n    undo.push(label)\n"
+    calls = "from .ui_h import act\ndef a():\n    act('a')\ndef b():\n    act('b')\n"
+    counts = reach.ratchet_counts(reach.scan(_pkg(tmp_path, {"ui_h.py": helper, "ui_c.py": calls})))
+    assert counts == {"ui_h": {"reaches": 1, "undo": 1}}
+
+
+def _write(reach, path, modules, schema=None):
+    path.write_text(json.dumps({"schema": schema or reach.RATCHET_SCHEMA, "modules": modules}))
+
+
+def _scanning(monkeypatch, reach, sites):
+    monkeypatch.setattr(reach, "scan", lambda: {"sites": [
+        {"module": m, "class": c, "kind": k, "how": "import:x"} for m, c, k in sites]})
+
+
 def test_the_baseline_is_never_raised(reach, tmp_path, monkeypatch):
     path = tmp_path / "base.json"
-    monkeypatch.setattr(reach, "scan", lambda: {"sites": [
-        {"module": "ui", "class": "param", "kind": "read"},
-        {"module": "ui", "class": "undo", "kind": "write"},
-        {"module": "ui", "class": "static", "kind": "read"}]})
+    _scanning(monkeypatch, reach, [("ui", "param", "read"), ("ui", "undo", "write"),
+                                   ("ui", "static", "read")])
     assert reach.baseline(path) == 0
     assert json.loads(path.read_text())["modules"] == {"ui": {"reaches": 2, "undo": 1}}
-    path.write_text(json.dumps({"schema": reach.SCHEMA, "modules": {"ui": {"reaches": 1, "undo": 1}}}))
+    _write(reach, path, {"ui": {"reaches": 1, "undo": 1}})
     assert reach.baseline(path) == 1
     assert reach.check(path) == 1
+
+
+def test_a_count_that_only_changed_modules_is_recorded_by_baseline(reach, tmp_path, monkeypatch):
+    path = tmp_path / "base.json"
+    _write(reach, path, {"ui": {"reaches": 2, "undo": 0}})
+    _scanning(monkeypatch, reach, [("ui", "param", "read"), ("ui_split", "param", "read")])
+    assert reach.check(path) == 1
+    assert reach.baseline(path) == 0
+    assert json.loads(path.read_text())["modules"] == {"ui": {"reaches": 1, "undo": 0},
+                                                      "ui_split": {"reaches": 1, "undo": 0}}
+    assert reach.check(path) == 0
+
+
+def test_a_baseline_measured_another_way_is_measured_again(reach, tmp_path, monkeypatch):
+    path = tmp_path / "base.json"
+    _write(reach, path, {"ui": {"reaches": 1}}, schema="hyperspace.panel-reach-ratchet/0")
+    _scanning(monkeypatch, reach, [("ui", "param", "read"), ("ui", "param", "read")])
+    assert reach.check(path) == 1
+    assert reach.baseline(path) == 0
+    assert reach.check(path) == 0

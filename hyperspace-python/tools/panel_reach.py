@@ -9,7 +9,8 @@ writes.
 The panel is `PANEL`: the `ui*.py` modules and `hands/panel.py`.
 `graphview.py` is the engine's edit layer, so a call into it is an engine
 site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
-`fonts`) are neither side. Every other module of the package is the engine.
+`fonts`) and the control API (`API`: `surface`) are neither side. Every
+other module of the package is the engine.
 
 A **site** is one maximal expression the panel evaluates against the engine:
 an attribute chain, a subscript or a call whose root is
@@ -39,13 +40,17 @@ The output is deterministic for a given tree.
 
 **The ratchet** (`check`, `baseline`). The panel moves behind the control
 API by a count that may only fall (DECISIONS, "The control API"). For each
-panel module `ratchet_counts` takes two numbers: its **reaches**, every site
-whose class is not ``static`` (a constant, a type or a pure word function
-needs no API), and its **undo** writes, the `undo.push` calls a command
-should carry. `BASELINE` holds them per module. `check` fails when any
-module's count is above it, or a new module reaches the engine at all;
-`baseline` writes the counts as they are and refuses to raise one. When
-every count is zero the ratchet becomes an import wall.
+panel module `ratchet_counts` takes two numbers from its direct sites (a
+call into a panel helper that writes is counted inside the helper): its
+**reaches**, every site whose class is not ``static`` (a constant or a type
+needs no API; a call into `surface` is no site at all), and its **undo**
+writes, the undo pushes a command should carry. `BASELINE` holds them per
+module, measured as `RATCHET_SCHEMA` says. `check` fails when any module's
+count is above it, a new module reaches the engine at all, or the baseline
+was measured another way. `baseline` writes the counts as they are; it
+refuses a rise, unless no total rose (a module split, a helper moved: the
+count only changed hands) or the scan itself changed (`RATCHET_SCHEMA`
+bumped). When every count is zero the ratchet becomes an import wall.
 """
 
 from __future__ import annotations
@@ -62,12 +67,16 @@ PKG = ROOT / "hyperspace"
 SCHEMA = "hyperspace.panel-reach/2"
 
 LIBS = ("dkit", "imgui_gl", "fonts")
+# the control API: what the panel is meant to call, so a call into it is no reach
+API = ("surface",)
 BASELINE = Path(__file__).resolve().parent / "panel_reach_baseline.json"
 RATCHET = ("reaches", "undo")
+# how `ratchet_counts` measures: a change to the scan that moves the counts bumps it
+RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/1"
 
 
 def panel_files(pkg: Path = PKG) -> list[Path]:
-    return sorted([*pkg.glob("ui*.py"), pkg / "hands" / "panel.py"])
+    return sorted(p for p in [*pkg.glob("ui*.py"), pkg / "hands" / "panel.py"] if p.exists())
 
 
 def module_name(path: Path, pkg: Path = PKG) -> str:
@@ -80,7 +89,8 @@ def is_panel(mod: str) -> bool:
 
 
 def is_lib(mod: str) -> bool:
-    return mod.split(".")[0] in LIBS
+    """The panel's own libraries and the control API: neither side."""
+    return mod.split(".")[0] in LIBS + API
 
 
 # What a handle the app sets on the panel holds, by the engine area it stands for.
@@ -233,9 +243,9 @@ def _chain(node: ast.AST) -> tuple[ast.AST, list[str]]:
 class Scan(ast.NodeVisitor):
     """One panel module's sites."""
 
-    def __init__(self, path: Path, engine: set[str]):
+    def __init__(self, path: Path, engine: set[str], pkg: Path = PKG):
         self.path = path
-        self.mod = module_name(path)
+        self.mod = module_name(path, pkg)
         self.engine = engine
         self.imports: dict[str, str] = {}      # bound name -> engine module
         self.sites: list[dict] = []
@@ -663,7 +673,7 @@ def scan(pkg: Path = PKG) -> dict:
     lines: dict[str, int] = {}
     scans = []
     for f in files:
-        s = Scan(f, engine).run()
+        s = Scan(f, engine, pkg).run()
         scans.append(s)
         sites += s.sites
         flow[s.mod] = s.flow
@@ -727,15 +737,23 @@ def summarise(res: dict) -> dict:
 
 
 def ratchet_counts(res: dict) -> dict[str, dict[str, int]]:
-    """Per panel module: its reaches into the engine (every site whose class
-    is not ``static``) and its undo writes. A module with neither is left out."""
+    """Per panel module: its reaches into the engine (every direct site whose
+    class is not ``static``) and its direct undo writes. A call into a panel
+    function that writes (a ``widget`` site) is left out: the writes inside
+    it are counted where they are. A module with neither is left out."""
     out: dict[str, Counter] = defaultdict(Counter)
     for s in res["sites"]:
+        if s.get("how", "").startswith("widget"):
+            continue
         if s["class"] != "static":
             out[s["module"]]["reaches"] += 1
         if s["class"] == "undo" and s["kind"] == "write":
             out[s["module"]]["undo"] += 1
     return {m: {k: c[k] for k in RATCHET} for m, c in sorted(out.items())}
+
+
+def totals(counts: dict[str, dict[str, int]]) -> dict[str, int]:
+    return {k: sum(c.get(k, 0) for c in counts.values()) for k in RATCHET}
 
 
 def risen(base: dict[str, dict[str, int]], now: dict[str, dict[str, int]]) -> list[str]:
@@ -750,17 +768,32 @@ def risen(base: dict[str, dict[str, int]], now: dict[str, dict[str, int]]) -> li
     return out
 
 
+def moved_only(base: dict[str, dict[str, int]], now: dict[str, dict[str, int]]) -> bool:
+    """Did no total rise? Then any module that rose took its count from
+    another (a module split, a helper moved), and `baseline` may record it."""
+    was, got = totals(base), totals(now)
+    return all(got[k] <= was[k] for k in RATCHET)
+
+
 def check(base_path: Path = BASELINE) -> int:
-    base = json.loads(base_path.read_text())["modules"]
+    doc = json.loads(base_path.read_text())
+    if doc.get("schema") != RATCHET_SCHEMA:
+        print(f"panel reach: the baseline is {doc.get('schema')!r}, measured another way than "
+              f"{RATCHET_SCHEMA!r}; run `baseline` to measure it again")
+        return 1
+    base = doc["modules"]
     now = ratchet_counts(scan())
     up = risen(base, now)
     if up:
+        move = moved_only(base, now)
         print("panel reach: these panel modules reach further into the engine than the baseline:\n  "
               + "\n  ".join(up)
-              + "\nreach the engine through the control API (`surface`) instead; never raise the baseline")
+              + ("\nno total rose, so this is a move between modules: run `baseline` to record it"
+                 if move else
+                 "\nreach the engine through the control API (`surface`) instead; never raise the baseline"))
         return 1
-    down = [m for m in base if any(now.get(m, {}).get(k, 0) < base[m][k] for k in RATCHET)]
-    total = {k: sum(c[k] for c in now.values()) for k in RATCHET}
+    down = [m for m in base if any(now.get(m, {}).get(k, 0) < base[m].get(k, 0) for k in RATCHET)]
+    total = totals(now)
     print(f"panel reach: ok ({total['reaches']} reaches, {total['undo']} undo writes"
           + (f"; {len(down)} modules lower than the baseline, run `baseline` to lock in" if down else "")
           + ")")
@@ -768,17 +801,21 @@ def check(base_path: Path = BASELINE) -> int:
 
 
 def baseline(base_path: Path = BASELINE) -> int:
+    """Write the counts as they are. A rise is refused, unless no total rose
+    (a move between modules) or the baseline was measured another way (a
+    change to the scan, `RATCHET_SCHEMA`)."""
     now = ratchet_counts(scan())
     if base_path.exists():
-        up = risen(json.loads(base_path.read_text())["modules"], now)
-        if up:
+        doc = json.loads(base_path.read_text())
+        up = risen(doc["modules"], now)
+        if up and doc.get("schema") == RATCHET_SCHEMA and not moved_only(doc["modules"], now):
             print("refusing to raise the baseline for:\n  " + "\n  ".join(up), file=sys.stderr)
             return 1
     # one module a line, so two page migrations that lower two modules merge cleanly
     lines = [f' {json.dumps(m)}: {json.dumps(c)}' for m, c in now.items()]
-    base_path.write_text('{"schema": ' + json.dumps(SCHEMA) + ', "modules": {\n'
+    base_path.write_text('{"schema": ' + json.dumps(RATCHET_SCHEMA) + ', "modules": {\n'
                          + ",\n".join(lines) + "\n}}\n")
-    total = {k: sum(c[k] for c in now.values()) for k in RATCHET}
+    total = totals(now)
     print(f"baseline: {total['reaches']} reaches and {total['undo']} undo writes in {len(now)} modules")
     return 0
 
