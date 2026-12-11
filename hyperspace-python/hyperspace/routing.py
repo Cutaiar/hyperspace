@@ -235,7 +235,7 @@ are the loadable patch's. A row's `scale` names a shared meta param
 Rows carry only what differs from the defaults. `Bindings.load` reads
 the file, or builds the factory table when there is none, then gives the
 table the factory rows whose controls nothing uses (`seed_factory`), in
-memory: the load never writes the file. A file that is not a ``/5``
+memory: the load never writes the file. A file that is not a ``/15``
 table of the meta controller's rows (`refusal`) — an older schema, a
 loadable patch's part, a file that won't parse — is refused in words and
 left as it is; ``tools/migrate_library.py`` lifts an older one.
@@ -476,6 +476,11 @@ KEY_NEW_ROWS = (
     ("key:SHIFT+B", "lfo.trigger", "fire", 1.0),
     *[(f"key:{k}", pid, op, 1.0) for k, pid, op in (*LOOP_KEY_ROWS, *TAB_KEY_ROWS)],
 )
+# Exact factory key rows current builds no longer honor, (source, target,
+# op, value) → why. A row the owner changed matches no key and stays.
+RETIRED_FACTORY_KEYS = {
+    ("key:SLASH", "ui.cheatsheet", "toggle", 1.0): "the key is unassigned",
+}
 
 # the legacy rate route: a push on a base of 0 lands the reference's
 # drive — a lane at full drive (out = CEIL, gain 8) reaches shape.1.rate's end
@@ -1089,7 +1094,7 @@ def keymap() -> list[Binding]:
         ("RIGHT", "shape.1.form", "step", 1), ("LEFT", "shape.1.form", "step", -1),
         ("SPACE", "shape.1.rotate", "toggle"), ("P", "shape.1.points", "toggle"),
         ("L", "shape.1.lines", "toggle"), ("F", "shape.1.faces", "toggle"),
-        ("H", "ui.panel", "toggle"), ("SLASH", "ui.cheatsheet", "toggle"),
+        ("H", "ui.panel", "toggle"),
         ("LEFT_BRACKET", "shape.1.bright", "step", -3), ("RIGHT_BRACKET", "shape.1.bright", "step", 3),
         ("COMMA", "shape.1.speed", "step", -4), ("PERIOD", "shape.1.speed", "step", 4),
         ("M", "audio.mic", "toggle"), ("K", "audio.play", "toggle"),
@@ -1228,6 +1233,21 @@ LAYER_WORDS = {"preset": "patch"}     # a desk row's `layer`, saved, in a person
 def layer_word(layer) -> str:
     """A desk layer as a person reads it: the patch layer, the global layer."""
     return LAYER_WORDS.get(layer, str(layer))
+
+
+def _drop_retired_factory_keys(rows: Iterable[Binding]) -> tuple[list[Binding], list[str]]:
+    """`rows` less the exact retired factory key rows (`RETIRED_FACTORY_KEYS`),
+    with a note per row. Returns (rows, the notes)."""
+    out, notes = [], []
+    for b in rows:
+        why = next((w for (source, target, op, value), w in RETIRED_FACTORY_KEYS.items()
+                    if b.enabled and b.source == source and b.target == target
+                    and b.op == op and b.value == value), None)
+        if why is None:
+            out.append(b)
+        else:
+            notes.append(f"ignored {b.source} → {b.target} ({why})")
+    return out, notes
 
 
 def seed_factory(rows: Iterable[Binding], profile: str = "apc40"
@@ -2134,6 +2154,8 @@ class Bindings:
                 return t
         else:
             t = cls.factory(profile, path)
+        t.bindings, retired = _drop_retired_factory_keys(t.bindings)
+        t.notes += retired
         t.bindings, seeded = seed_factory(t.bindings, t.profile)
         t.notes += seeded
         for missing in (save_missing(t.bindings), seq_missing(t.bindings)):

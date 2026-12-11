@@ -1006,7 +1006,7 @@ CHEATSHEET = [
     ("Cmd+O", "load a patch off air: the file picker (or Ctrl+O)"),
     ("Cmd+R", "restart process"),
     ("Cmd+[ ]", "panel section back · forward"),
-    ("H / ?", "panel / this sheet"),
+    ("H", "panel"),
     ("T", "tidy the graph: lay every node out again, where you are"),
     ("C", "collapse every node of the graph · ⇧ expands"),
     ("A", "add a node, where the pointer is"),
@@ -1201,7 +1201,7 @@ class Panel:
             view, control, audio, self.bank
         )
         self.open = True
-        self.cheatsheet = False     # off at every launch; / brings it up
+        self.cheatsheet = False     # off at every launch
         # the APC40 left of the panel: off at launch, the panel filling the
         # window instead (GRAPH is where the time goes);
         # the SYSTEM page's switch brings it back
@@ -1286,8 +1286,7 @@ class Panel:
                  lambda: self.cheatsheet,
                  lambda on: setattr(self, "cheatsheet", bool(on)), group="ui",
                  persist=False, modulatable=False,
-                 tip="Keys, pad and desk legend, bottom-left of this window. "
-                     "/ toggles it.")
+                 tip="Keys, pad and desk legend, bottom-left of this window.")
         r.toggle("ui.desk", "Desk diagram",
                  lambda: self.desk,
                  lambda on: setattr(self, "desk", bool(on)), group="ui",

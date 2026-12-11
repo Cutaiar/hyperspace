@@ -1572,7 +1572,7 @@ referee and `dispatch`; a meta row learned on one deck is every
 deck's. One deck today.
 
 `<home>/bindings.json`, schema `routing.SCHEMA`
-(`hyperspace.bindings/8`), holds the **meta controller's controls** only: the
+(`hyperspace.bindings/15`), holds the **meta controller's controls** only: the
 keys, the pad, OSC hit rows, the invariant and global-layer MIDI rows,
 and the sink rows (plan 27; with `"sinks_seeded"`, the roles whose old
 `send` list has been translated). Its top-level `"profile"` says which
@@ -1588,7 +1588,7 @@ factory meta table is exported to `hyperspace/bindings.default.json`
 (`python -m hyperspace.routing`;
 `tests/routing/test_factory_table.py::test_bindings_default_json_is_the_factory_table`).
 
-On load (`Bindings.load`) the app reads a `hyperspace.bindings/8` file of
+On load (`Bindings.load`) the app reads a `hyperspace.bindings/15` file of
 the meta controller's rows and nothing else (`routing.refusal`): an older
 schema, a file an earlier build wrote (it holds `pad_layout`), a loadable
 patch's part (a performer or patch-layer row, `macros`, `values`), a row
@@ -1597,11 +1597,12 @@ or a file that won't parse is refused in words on the SYSTEM page
 (`Bindings.said`), the table is the factory's, and `MetaTable.refused`
 keeps every write of that session off the file
 (`tests/routing/test_bindings_file.py::test_anything_but_a_current_table_is_refused_in_words_and_left_untouched`).
-A table read is given, in memory, the factory rows whose control nothing
-on it uses (`routing.seed_factory`, `Binding.overlaps`: the APC40's
-`APC_NEW_ROWS`, a reserved control's row, the factory keys); the load
-never writes the file, the next edit does. `tools/migrate_library.py`
-lifts an older file (`tools/migration/bindings.py`: the op renames, the
+A table read first ignores the exact retired factory key rows
+(`routing.RETIRED_FACTORY_KEYS`), then is given, in memory, the factory
+rows whose control nothing on it uses (`routing.seed_factory`,
+`Binding.overlaps`: the APC40's `APC_NEW_ROWS`, a reserved control's row,
+the factory keys); the load never writes the file, the next edit does.
+`tools/migrate_library.py` lifts an older file (`tools/migration/bindings.py`: the op renames, the
 file's own depths along the effect tapers once its rows are read into
 today's ops and before any factory row is seeded, the desk's layers, today's words, the route scales, the factory rows that
 moved and the pad layouts, a loadable patch's part dropped), after a copy
