@@ -5047,7 +5047,8 @@ class Edit:
 
         `choices`: conflict index → ``"patch"`` or ``"preset"`` (a row
         not answered is the patch's). Nothing is attached by itself:
-        with no `splice` every host port is an open pin. No file is written."""
+        with no `splice` every host port is an open pin. No file is written.
+        Under `dry` (the edit's) it only says whether it would land."""
         why = self._spawn_refusal(landing)
         if why is not None:
             return why
@@ -5075,7 +5076,7 @@ class Edit:
         label = (f"spawn {name}" if ends is None
                  else f"splice {name} into {ends[0]} → {ends[1]}")
         why = _land(self, doc, label, "", dry=True)
-        if why is not None:
+        if why is not None or self.dry:
             return why
         self._step(label)
         why = self._land_quiet(doc, label, "")
@@ -6989,6 +6990,186 @@ def splice_target(edit: Edit, cable, name: str, ports) -> str | None:
     if why is not None:
         return why
     return splice_refusal(name, ports, getattr(cable, "type", IMAGE) or IMAGE)
+
+
+NO_LIBRARY = "no library: nothing to spawn"
+NO_DEVICE_LIST = "no device list on this Mac: {roles} not added"
+WAITS_FOR = "waits for "    # a spawn's rows the meta controller lacks (`devices.want_words`')
+SHEET_UP = "{n} control{s} the loadable patch already uses: the sheet asks which keeps each"
+SHEET_DEVICES_UP = ("{n} device{s} set up differently in the environment: the sheet asks "
+                    "which keeps each")
+SPAWN_CANCELLED = "spawn of {name} cancelled: nothing landed"
+
+
+@dataclass
+class SpawnPlan:
+    """A patch read for a spawn over the loadable patch as it stands: its
+    `landing` (`patches.spawn`), the picture cable it splices into (`splice`,
+    its two ends; None: none), its group's `name`, and the device members the
+    environment lists set up differently (`differ`, `device_differs`). It asks
+    (`asks`) when a control row collides or a device differs."""
+
+    landing: Any
+    splice: tuple[str, str] | None
+    name: str
+    differ: dict[str, tuple[dict, dict]]
+
+    @property
+    def asks(self) -> bool:
+        return bool(self.landing.conflicts or self.differ)
+
+    def sides(self) -> dict:
+        """The answers before a person gives any: every control row the
+        patch's, every device the environment's."""
+        return {**dict.fromkeys(range(len(self.landing.conflicts)), PATCH_SIDE),
+                **dict.fromkeys(self.differ, LOADABLE_SIDE)}
+
+    def up_words(self) -> str:
+        """What the head says while the question is open."""
+        k, n = len(self.landing.conflicts), len(self.differ)
+        return (SHEET_UP.format(n=k, s="" if k == 1 else "s") if k
+                else SHEET_DEVICES_UP.format(n=n, s="" if n == 1 else "s"))
+
+
+def conflict_words(c, glyph=None) -> tuple[str, str, str]:
+    """A conflict as the spawn's question says it (`patches.Conflict`): (what
+    is contested, the patch's side, the loadable patch's side) — "K1", then
+    ``acid.2.speed`` and ``shape.1.bright``; a param a performer owns, then
+    each side's source in words. `glyph(source)`: a desk's name for a MIDI
+    source ("K1"), as the wants say it."""
+    def named(src: str) -> str | None:
+        return glyph(src) if glyph is not None and Binding(src, "").is_midi else None
+    if c.kind == "target":
+        return (c.control_or_source, row_words(c.patch_target, named),
+                row_words(c.host_target, named))
+    return row_words(c.control_or_source, named), c.patch_target, c.host_target
+
+
+def device_differs(store, landing) -> dict[str, tuple[dict, dict]]:
+    """The landing's device members the environment's list (`store`, a
+    `DeviceList`) holds set up differently in a field the group's setup can be
+    taken for (`patches.DevicePlan.offered`); {} with no list."""
+    if store is None or not landing.devices:
+        return {}
+    return patches.device_plan(landing.devices, store.raw).offered
+
+
+def spawn_plan(edit: Edit, slug: str, at: tuple[float, float], splice=None,
+               store=None) -> SpawnPlan | str:
+    """Patch `slug` read from the loaded patch's library (`Library.read_patch`)
+    and laid over the loadable patch as `edit` sees it (`patches.spawn` over a
+    `patches.Host` of the live parts, its layout placed at `at`, layout
+    units), with `splice` (a picture cable, `splice_target`) checked and the
+    device members `store` lists set up differently found. Changes nothing.
+    The plan, or the words why not."""
+    pre = edit.loaded_patch
+    lib = getattr(pre, "lib", None)
+    if lib is None or pre is None or edit.graph is None or edit.table is None:
+        return NO_LIBRARY
+    from . import library as libmod
+    try:
+        doc = lib.read_patch(slug)
+    except libmod.LibraryError as err:
+        return str(err)
+    path = lib.path_of(libmod.PATCHES, slug)
+    stem = path.name[:-5] if path is not None else patches.slug(str(doc.get("name") or slug))
+    host = patches.Host.of(edit.graph.spec, edit.table, pre.banks())
+    landing = patches.spawn(doc, host, (float(at[0]), float(at[1])), patch=stem)
+    if landing.refusal is not None:
+        return landing.refusal
+    name = landing.group.get("name") or stem
+    ends = None
+    if splice is not None:
+        why = splice_target(edit, splice, name, landing.ports)
+        if why is not None:
+            return why
+        ends = (str(splice[0]), str(splice[1]))
+    return SpawnPlan(landing, ends, name, device_differs(store, landing))
+
+
+def land_spawn_devices(registry, landing, sides=None) -> str:
+    """A landing's device members into the environment's device list
+    (`patches.device_plan` against it): each new role adopted
+    (`DeviceList.adopt`) and the list applied once (`DeviceRegistry.relist`);
+    a role listed already is used, not copied. One set up differently keeps
+    the environment's, unless `sides` (role → ``"patch"`` / ``"preset"``, the
+    question's) answers the group's: its own fields then replace the entry's
+    (`DeviceList.update`). What to say ("" for a patch with none). The devices
+    land whatever the patch then does: removing a group leaves its devices
+    too."""
+    if not landing.devices:
+        return ""
+    store = getattr(registry, "store", None)
+    if registry is None or store is None:
+        return NO_DEVICE_LIST.format(roles=", ".join(e["role"] for e in landing.devices))
+    plan = patches.device_plan(landing.devices, store.raw)
+    for entry in plan.add:
+        store.adopt(entry)
+    taken = []
+    for role in plan.offered:
+        if (sides or {}).get(role) != PATCH_SIDE:
+            continue
+        before = next(dict(e) for e in store.raw if e.get("role") == role)
+        store.update(role, **plan.fields(role))
+        if next(e for e in store.raw if e.get("role") == role) != before:
+            taken.append(role)
+    if plan.add or taken:
+        registry.relist()
+    return plan.words_for(taken)
+
+
+def spawn_wants(table, registry, landing, choices=None) -> list[str]:
+    """The patch's wants the meta controller lacks, one line per device role
+    (the words over the landing's rows): "apc40 (lost): K1", "leap (not set up
+    on this Mac): right hand y". `table`: the loadable patch's (its profile
+    and its primary role). With `choices` (conflict index → ``"patch"`` /
+    ``"preset"``), a row the loadable patch kept is not the patch's and waits
+    for nothing."""
+    from types import SimpleNamespace
+
+    from . import devices
+    kept = [(c.kind == "desk", dict(c.row)) for k, c in enumerate(landing.conflicts)
+            if (choices or {}).get(k) == LOADABLE_SIDE]
+    rows = [Binding.from_json(dict(r)) for r in landing.routes
+            if (False, dict(r)) not in kept]
+    rows += [Binding.from_json({**dict(r), "layer": "preset"}) for r in landing.desk
+             if (True, dict(r)) not in kept]
+    mods = []
+    for d in landing.modifiers:
+        try:
+            mods.append(modmod.Modifier.from_json(dict(d)))
+        except (ValueError, TypeError):
+            continue
+    rows_only = SimpleNamespace(bindings=rows, modifiers=tuple(mods),
+                                profile=getattr(table, "profile", "apc40"),
+                                primary_role=getattr(table, "primary_role", lambda: ""))
+    return devices.want_lines(devices.wants(rows_only, registry))
+
+
+def land_spawn(edit: Edit, registry, plan: SpawnPlan, choices: Mapping) -> str | None:
+    """Land `plan` with the answers `choices` (conflict index or device role →
+    ``"patch"`` / ``"preset"``): its devices into the environment's list
+    first (`land_spawn_devices`), then `Edit.spawn` / `Edit.splice`, one undo
+    step through the doors. The refusal, or None; what landed is
+    `edit.said`, with what its devices did and what its rows wait for
+    ("…; waits for leap (not set up on this Mac): right hand y")."""
+    sides = {k: v for k, v in choices.items() if isinstance(k, str)}
+    rows = {k: v for k, v in choices.items() if isinstance(k, int)}
+    devices = land_spawn_devices(registry, plan.landing, sides)
+    why = edit.spawn(plan.landing, rows, splice=plan.splice)
+    if why is None and devices:
+        edit.said = f"{edit.said}; {devices}" if edit.said else devices
+    if why is None and edit.said and not edit.dry:
+        waits = spawn_wants(edit.table, registry, plan.landing, rows)
+        if waits:
+            edit.said = f"{edit.said}; {WAITS_FOR}" + " · ".join(waits)
+    return why
+
+
+def spawn_nodes(plan: SpawnPlan) -> list[str]:
+    """Every canvas node a landed spawn made, the ones its patch saved a
+    place for too."""
+    return list(dict.fromkeys([*plan.landing.group.get("nodes", ()), *plan.landing.layout]))
 
 
 def onto_refusal(edit: Edit, cable) -> str | None:

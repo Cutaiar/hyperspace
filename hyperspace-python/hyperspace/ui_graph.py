@@ -4175,10 +4175,11 @@ def _settle_take_over(st: dict) -> None:
 #
 # A group becomes a file (save as patch: `patches.lift` over the loaded
 # parts, `Library.save_patch` — that file and nothing else) and a file
-# becomes a group in any loadable patch (spawn: `patches.spawn` over a `Host` of
-# the live parts, then — when its control rows collide with the loadable patch's —
-# the conflict sheet, `ui_routing`'s modal, else straight on — landed by
-# `graphview.Edit.spawn` through today's doors as one undo step). Nothing
+# becomes a group in any loadable patch (spawn: the control API's ``spawn``,
+# `graphview.spawn_plan` over the live parts, then — when its control rows
+# collide with the loadable patch's — the engine's spawn question, drawn by
+# `ui_routing`'s modal, else straight on — landed by `graphview.land_spawn`
+# through today's doors as one undo step). Nothing
 # is attached by itself: every host port is an open pin on the group
 # node, unless the patch was dropped on a cable (splice) or **wire as
 # saved** is pressed. The browser is the head's **patches** chip and the
@@ -4197,12 +4198,6 @@ WIRE_AS_SAVED_TIP = ("Wire each open pin as the patch was saved, where this load
                      "node and the port is free — the rest said, nothing else touched")
 SAVE_PATCH_TIP = ("Save this group as a patch: its nodes, values, wires, rows and the cables "
                   "across its edge — the patch's file, nothing else written")
-SHEET_UP = "{n} control{s} the loadable patch already uses: the sheet asks which keeps each"
-SHEET_DEVICES_UP = ("{n} device{s} set up differently in the environment: the sheet asks "
-                    "which keeps each")
-SPAWN_CANCELLED = "spawn of {name} cancelled: nothing landed"
-NO_LIBRARY = "no library: nothing to spawn"
-WAITS_FOR = "waits for "    # a spawn's rows the meta controller lacks (`devices.want_words`')
 
 
 def group_entry_of(panel, gid: str) -> dict | None:
@@ -4280,125 +4275,60 @@ def view_centre(panel) -> tuple[float, float]:
     return (round((x0 + x1) / 2 - px), round((y0 + y1) / 2 - py))
 
 
-NO_DEVICE_LIST = "no device list on this Mac: {roles} not added"
-
-
 def spawn(panel, slug: str, at=None, splice=None, hand: bool = False) -> str | None:
-    """Spawn patch `slug`: `Library.read_patch`, then
-    `patches.spawn` over a `Host` of the live parts, its layout placed at
-    `at` (layout units; None: the canvas's centre) — and, when its control rows
-    collide with the loadable patch's, the conflict sheet first
-    (`panel.spawn_question`, drawn by `ui_routing.modal`: every row the
-    patch's) — else landed at once (`land_spawn`: one undo step).
-    `splice`: a picture cable it was dropped on. `hand`: once landed, its
-    nodes are in hand (`pick_up`: the add menu's). Returns the refusal (said
-    on the head), or None."""
+    """Spawn patch `slug`: the control API's ``spawn`` (landed at once,
+    `PanelClient.ask`), its layout placed at `at` (layout units; None: the
+    canvas's centre). The engine lands it as one undo step, or, when its
+    control rows collide with the loadable patch's or its devices are set up
+    differently here, asks the spawn's question first (drawn by
+    `ui_routing.modal`, every row the patch's). `splice`: a picture cable it
+    was dropped on. `hand`: once landed, its nodes are in hand (`pick_up`:
+    the add menu's). Returns the refusal (said on the head), or None."""
     st = _state(panel)
-    lib = getattr(panel, "library", None)
-    pre = getattr(lib, "loaded_patch", None)
-    e = group_edit(panel)
-    if lib is None or pre is None or e is None:
-        _note(st, NO_LIBRARY)
-        return NO_LIBRARY
-    try:
-        doc = lib.read_patch(slug)
-    except LibraryError as err:
-        _note(st, str(err))
-        return str(err)
-    from . import library as libmod
-    path = lib.path_of(libmod.PATCHES, slug)
-    stem = path.name[:-5] if path is not None else patches.slug(str(doc.get("name") or slug))
+    client = ui_client.of(panel)
+    if client is None:
+        _note(st, graphview.NO_LIBRARY)
+        return graphview.NO_LIBRARY
     at = view_centre(panel) if at is None else (float(at[0]), float(at[1]))
-    gs = pre.graph
-    host = patches.Host.of(gs.spec, e.table, pre.banks())
-    landing = patches.spawn(doc, host, at, patch=stem)
-    if landing.refusal is not None:      # before any sheet could ask
-        _note(st, landing.refusal)
-        return landing.refusal
+    args: dict = {"at": [at[0], at[1]]}
     if splice is not None:
-        why = graphview.splice_target(e, splice, landing.group.get("name") or stem,
-                                      landing.ports)
-        if why is not None:
-            _note(st, why)
-            return why
-    differ = ui_routing.device_differs(panel, landing)
-    if not landing.conflicts and not differ:
-        return land_spawn(panel, landing, {}, splice, hand)
-    name = landing.group.get("name") or stem
-
-    def cancelled() -> None:
+        args["into"] = list(cable_ends(splice))
+    reply = client.ask(Command("spawn", slug, args))
+    if not reply.ok:
+        why = reply.refusal.words if reply.refusal is not None else graphview.NO_LIBRARY
+        _note(st, why)
+        return why
+    got = reply.results[0]
+    if "question" in got:
+        ui_routing.on_answer(panel, got["question"],
+                             lambda choice, res: _spawned(panel, res, hand))
         _note(st, None)
-        st["said"] = SPAWN_CANCELLED.format(name=name)
-    panel.spawn_question = (landing, {**{k: graphview.PATCH_SIDE
-                                         for k in range(len(landing.conflicts))},
-                                      **dict.fromkeys(differ, graphview.LOADABLE_SIDE)},
-                            lambda choices: land_spawn(panel, landing, choices, splice, hand),
-                            cancelled)
-    lrn = getattr(panel, "learn", None)
-    if lrn is not None and hasattr(lrn, "hold"):
-        lrn.hold(True)                      # the hands learn nothing while it asks
-    k = len(landing.conflicts)
-    _note(st, None)
-    n = len(differ)
-    st["said"] = (SHEET_UP.format(n=k, s="" if k == 1 else "s") if k
-                  else SHEET_DEVICES_UP.format(n=n, s="" if n == 1 else "s"))
+        st["said"] = got.get("said", "")
+        return None
+    _spawned(panel, got, hand)
     return None
 
 
-def land_spawn(panel, landing, choices, splice=None, hand: bool = False) -> str | None:
-    """Land `landing` with the sheet's `choices` (`Edit.spawn` / `Edit.splice`:
-    one undo step through the doors); its words on the head. Returns the
-    refusal, or None. What its rows wait for is said after the landing
-    ("…; waits for leap (not set up on this Mac): right hand y") —
-    with no conflict there was no sheet to say it before the press."""
-    e = group_edit(panel)
-    if e is None:
-        return NO_LIBRARY
-    sides = {k: v for k, v in choices.items() if isinstance(k, str)}
-    devices = land_devices(panel, landing, sides)   # the environment's, before the patch's
-    why = e.splice(landing, splice, choices) if splice is not None else e.spawn(landing, choices)
-    if why is None and devices:
-        e.said = f"{e.said}; {devices}" if e.said else devices
-    if why is None and e.said:
-        waits = ui_routing.sheet_wants(panel, landing, choices)
-        if waits:
-            e.said = f"{e.said}; {WAITS_FOR}" + " · ".join(waits)
-    if why is None and hand:
-        # every member, not only the ones the patch saved a place for
-        pick_up(panel, list(dict.fromkeys([*landing.group.get("nodes", ()), *landing.layout])))
-    return _group_said(panel, e, why)
+def cable_ends(cable) -> tuple[str, str]:
+    """A drawn cable's two ends as the edit layer names them: its wire's,
+    else its pins."""
+    ref = getattr(cable, "ref", None)
+    if isinstance(ref, rgraph.Wire):
+        return ref.src, ref.dst
+    return cable.src_port, cable.dst_port
 
 
-def land_devices(panel, landing, sides=None) -> str:
-    """A landing's device members into the environment's device list
-    (`patches.device_plan` against it): each new role adopted
-    (`DeviceList.adopt`) and the list applied once (`DeviceRegistry.relist`);
-    a role listed already is used, not copied. One set up differently keeps
-    the environment's, unless `sides` (role → ``"patch"`` / ``"preset"``, the
-    sheet's) answers the group's: its own fields then replace the entry's
-    (`DeviceList.update`). What to say ("" for a patch with none). The devices
-    land whatever the patch then does: removing a group leaves its devices
-    too."""
-    if not landing.devices:
-        return ""
-    regs = getattr(panel, "devices", None)
-    store = getattr(regs, "store", None)
-    if regs is None or store is None:
-        return NO_DEVICE_LIST.format(roles=", ".join(e["role"] for e in landing.devices))
-    plan = patches.device_plan(landing.devices, store.raw)
-    for entry in plan.add:
-        store.adopt(entry)
-    taken = []
-    for role in plan.offered:
-        if (sides or {}).get(role) != graphview.PATCH_SIDE:
-            continue
-        before = next(dict(e) for e in store.raw if e.get("role") == role)
-        store.update(role, **plan.fields(role))
-        if next(e for e in store.raw if e.get("role") == role) != before:
-            taken.append(role)
-    if plan.add or taken:
-        regs.relist()
-    return plan.words_for(taken)
+def _spawned(panel, got: dict, hand: bool) -> None:
+    """A spawn landed, cancelled or refused (`got`: the reply's words, its
+    nodes, or the refusal): its words on the head, its nodes in hand."""
+    st = _state(panel)
+    if "refused" in got:
+        _note(st, got["refused"])
+        return
+    _note(st, None)
+    st["said"] = got.get("said", "")
+    if hand and got.get("nodes"):
+        pick_up(panel, list(got["nodes"]))
 
 
 def wire_as_saved(panel, gid: str) -> str | None:
@@ -7928,7 +7858,7 @@ def remove_devices(panel, *nids: str) -> str | None:
             why = reply.refusal.words
             break
     if qid is not None:
-        ui_routing.on_answer(panel, qid, lambda choice, said: _removal_said(panel, said))
+        ui_routing.on_answer(panel, qid, lambda choice, got: _removal_said(panel, got.get("said", "")))
     _note(st, why)
     st["said"] = ""
     return "" if why is None else why

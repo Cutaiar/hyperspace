@@ -42,7 +42,7 @@ from ..routing import is_macro
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import ALONE, GRAPH_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
 from .glide import Glide, Hold
-from .questions import Asked, removal_question, standing
+from .questions import Asked, read_sides, removal_question, spawn_detail, spawn_question, standing
 from .read import Watch, decks_of, describe, snapshot, subscribe, values
 from .refusal import (
     ANSWERED,
@@ -378,7 +378,7 @@ class Surface:
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
         select, an undo or a redo writes none of its own: none for those)."""
-        ids = list(dict.fromkeys(x.id for x in commands if x.verb not in (*NO_ID, "answer")))
+        ids = list(dict.fromkeys(x.id for x in commands if x.verb not in (*NO_ID, "answer", "spawn")))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
 
@@ -479,6 +479,8 @@ class Surface:
             return self._undo(c, deck, cmd)
         if cmd.verb == "drop" and cmd.id.startswith(DEVICE):
             return self._removal(c, deck, cmd)
+        if cmd.verb == "spawn":
+            return self._spawn(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
             return self._graph(c, deck, cmd)
         p = deck.reg.get(cmd.id)
@@ -563,10 +565,90 @@ class Surface:
         if choice not in q.choices:
             return Refusal(BAD_VALUE, f"{cmd.id} is answered with {', '.join(q.choices)}, "
                                       f"not {choice!r}")
+        sides = read_sides(q, cmd.args.get("sides"))
+        if isinstance(sides, str):
+            return Refusal(BAD_VALUE, sides)
+        if q.kind == "spawn" and choice == q.destructive:
+            stack = getattr(q.deck, "undo", None) or undo.watching(q.deck.reg)
+            if stack is not None and stack.keeping:
+                return Refusal(BUSY, f"a change is held on {self.words(q.deck)} (a drag, a ramp, a "
+                                     "chase); a spawn waits until it is let go")
+            e = self.spawn_edit(q.deck)
+            e.dry = True
+            why = e.spawn(q.cause.landing, {k: v for k, v in sides.items() if isinstance(k, int)},
+                          splice=q.cause.splice)
+            if why:
+                return Refusal(REFUSED, why)
 
         def land() -> dict[str, Any]:
-            said = self.asked.settle(self, q, choice, c.id, f"{c.id}: {choice}")
-            return {"verb": "answer", "id": q.id, "choice": choice, "said": said}
+            got = self.asked.settle(self, q, choice, c.id, f"{c.id}: {choice}", sides)
+            return {"verb": "answer", "id": q.id, "choice": choice, **got}
+        return land
+
+    # ---- the spawn ----
+
+    def spawn_edit(self, deck: Any, push: Callable[[str], None] | None = None) -> Any:
+        """The edit layer's `Edit` a spawn on `deck` lands through: its table,
+        registry, router and loaded patch, the desk's names where its table is
+        the APC40's; `push` the undo step it pushes (None: the batch's)."""
+        lp = getattr(deck, "loaded_patch", None)
+        table = getattr(deck, "table", None)
+        profile = None
+        if getattr(table, "profile", None) == "apc40":
+            from .. import apc40 as profile
+        e = graphview.Edit(table, deck.reg, getattr(deck, "router", None), profile=profile,
+                           graph=getattr(lp, "graph", None), push=push)
+        e.loaded_patch = lp
+        e.show = getattr(getattr(lp, "lib", None), "install", None)
+        store = getattr(self.devices, "store", None)
+        e.device_entries = (lambda: list(store.raw)) if store is not None else (lambda: ())
+        return e
+
+    def _spawn(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
+        """``spawn``: the patch read and laid over the loadable patch
+        (`graphview.spawn_plan`), landed at once (`graphview.land_spawn`, the
+        batch's undo step), or, where it collides, its question asked."""
+        at, into = cmd.args.get("at", (0.0, 0.0)), cmd.args.get("into")
+        if (not isinstance(at, (list, tuple)) or len(at) != 2
+                or not all(finite(x) for x in at)):
+            return Refusal(BAD_VALUE, f"spawn {cmd.id} takes at as [x, y], not {at!r}")
+        if into is not None and (not isinstance(into, (list, tuple)) or len(into) != 2
+                                 or not all(isinstance(x, str) and x for x in into)):
+            return Refusal(BAD_VALUE, f"spawn {cmd.id} takes into as [from, to], not {into!r}")
+        if getattr(getattr(deck, "loaded_patch", None), "graph", None) is None:
+            return Refusal(REFUSED, "no patch is loaded")
+        stack = getattr(deck, "undo", None) or undo.watching(deck.reg)
+        if stack is not None and stack.keeping:
+            return Refusal(BUSY, f"a change is held on {self.words(deck)} (a drag, a ramp, a "
+                                 "chase); the graph's verbs wait until it is let go")
+        e = self.spawn_edit(deck)
+        plan = graphview.spawn_plan(e, cmd.id, (float(at[0]), float(at[1])), into,
+                                    getattr(self.devices, "store", None))
+        if isinstance(plan, str):
+            return Refusal(REFUSED, plan)
+        if plan.asks:
+            if c.refuse_questions:
+                return Refusal(WOULD_ASK, f"spawning {plan.name} asks a person first: "
+                                          f"{plan.up_words()}; this client asked to be refused instead")
+
+            def ask() -> dict[str, Any]:
+                detail = spawn_detail(plan, deck, self.devices)
+                q = self.asked.ask(self, lambda qid: spawn_question(qid, deck, plan, detail, c.id))
+                return {"verb": "spawn", "id": cmd.id, "question": q.id, "said": plan.up_words()}
+            ask.asks = True     # type: ignore[attr-defined]
+            return ask
+        e.dry = True
+        why = e.spawn(plan.landing, {}, splice=plan.splice)
+        if why:
+            return Refusal(REFUSED, why)
+
+        def land() -> dict[str, Any]:
+            e = self.spawn_edit(deck)
+            why = graphview.land_spawn(e, self.devices, plan, {})
+            if why:
+                raise RuntimeError(why)
+            return {"verb": "spawn", "id": cmd.id, "said": e.said,
+                    "nodes": graphview.spawn_nodes(plan), "epoch": self.epoch_of(deck)}
         return land
 
     # ---- the selection ----
