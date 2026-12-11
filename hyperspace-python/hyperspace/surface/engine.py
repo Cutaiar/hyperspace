@@ -38,6 +38,7 @@ from .. import graph as rgraph
 from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
+from ..routing import is_macro
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import ALONE, GRAPH_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
 from .glide import Glide, Hold
@@ -108,17 +109,20 @@ class Surface:
     def hello(self, name: str, role: str = PERFORMER, *, pointer: Pointer | None = None,
               refuse_questions: bool = False, **said: Any) -> Client | Refusal:
         """A client arrives as `name` in `role`: its session, under an id no
-        connected client has (`name`, else `name.2`, `name.3` …). `pointer`:
+        client of this surface has had (`name`, else `name.2`, `name.3` …), so
+        a step labelled with an id is that session's alone. `pointer`:
         the deck pointer it lands through (the in-process panel's is
         `MetaController.panel_pointer`); None: a new one on the panel's deck."""
         if role not in ROLES:
             return Refusal(BAD_COMMAND, f"no role {role!r}: the roles are {', '.join(ROLES)}")
-        if not name:
-            return Refusal(BAD_COMMAND, "a hello names its client")
+        if not name or not isinstance(name, str) or ":" in name:
+            return Refusal(BAD_COMMAND, "a hello names its client, in a name with no colon")
+        given = self.__dict__.setdefault("given", set())
         cid, n = name, 1
-        while cid in self.clients:
+        while cid in self.clients or cid in given:
             n += 1
             cid = f"{name}.{n}"
+        given.add(cid)
         if pointer is None and self.meta is not None:
             pointer = Pointer(self.meta.panel)
         c = Client(cid, role, pointer, refuse_questions, dict(said))
@@ -521,13 +525,14 @@ class Surface:
     def _select(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
         """A canvas node, as the edit layer names it (`render:acid.2`, `mod.3`,
         `lfo.1`); a frame node by its bare name (`acid.2`) is taken as its
-        canvas id. One the patch does not hold, or a param's id, is refused."""
+        canvas id. One the patch does not hold, or a param's id (but a macro's,
+        whose node has its knob's id), is refused."""
         nid = cmd.id or None
         gs = getattr(getattr(deck, "loaded_patch", None), "graph", None)
         spec = getattr(gs, "spec", None)
         if nid is not None and spec is not None and nid in graphview.frame_names(spec):
             nid = f"render:{nid}"
-        if nid is not None and deck.reg.get(nid) is not None:
+        if nid is not None and deck.reg.get(nid) is not None and not is_macro(nid):
             return Refusal(NO_NODE, f"{nid} is a param, not a node: select the node it is of")
         if nid is not None and spec is not None and not graphview.holds(
                 spec, getattr(deck, "table", None), nid):
@@ -604,8 +609,7 @@ class Surface:
             return Refusal(REFUSED, "no patch is loaded")
         if c.role != PANEL:
             ends = [cmd.id, str(cmd.args.get("from", ""))]
-            for name in ends:
-                node = name if graphview.kind_of(name) is not None else name.rpartition(".")[0]
+            for node in {n for name in ends for n in _nodes_named(name)}:
                 if graphview.kind_of(node) in META_KINDS:
                     return Refusal(META, f"{node} is the meta controller's; a {c.role}'s command "
                                          "may not wire, unwire or delete it")
@@ -645,6 +649,18 @@ def _watched(deck: Any, pid: str) -> bool:
     or an alias takes no step: a batch of them pushes none."""
     p = deck.reg.get(pid)
     return p is not None and undo.watched(p)
+
+
+def _nodes_named(name: str) -> list[str]:
+    """The nodes a graph verb's end `name` may reach, in every form the edit
+    layer reads it (a section name, a canvas pin `rin:`/`rout:`/`render:`,
+    a knob's pin), so a role check sees the node whichever form names it."""
+    forms = [name]
+    for pin in (graphview.knob_pin(name), name):
+        got = graphview.spec_name(pin)[0] if pin else None
+        if got:
+            forms.append(got)
+    return [f if graphview.kind_of(f) is not None else f.rpartition(".")[0] for f in forms]
 
 
 def _kind(p: Param) -> str:
