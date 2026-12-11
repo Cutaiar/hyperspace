@@ -412,8 +412,10 @@ class ParamView:
 
     @property
     def eff_value(self) -> Any:
-        """The effective value in its own units, as `Param.value` reads it:
-        the base, or while a source rides it the effective norm mapped back."""
+        """The effective value in its own units, as `Param.value` reads it to
+        the feed's precision: the base, or while a source rides it the
+        effective norm (rounded to six places) mapped back. None: the mirror
+        holds nothing of it."""
         return self._value_of_norm(self.eff_norm) if self.modulated else self.base
 
     @property

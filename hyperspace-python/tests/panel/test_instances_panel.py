@@ -161,3 +161,19 @@ def test_the_rows_follow_the_effective_layout_while_a_source_rides_it(tmp_path, 
         assert r.reg[layout].value == NAMES.index("grid")
         assert r.reg[layout].base == NAMES.index("fcc")
         assert "instances.1.perspective" not in d.rects and "instances.1.spacing" in d.rects
+
+
+def test_a_node_missing_a_param_reads_it_as_nothing_on(tmp_path, monkeypatch):
+    """`spec` over a node whose deck lacks the motion and layout: no motion
+    rows and a flat layout's, rather than a failed frame."""
+    with copies_page(tmp_path, monkeypatch) as (r, _d):
+        assert ui_instances.value(r.panel, "instances.1.nothing") == 0.0
+        drawn = ui_instances.cells(ui_instances.spec(r.panel, "instances.1"))
+        assert "instances.1.perspective" in drawn
+        c = r.panel.client
+        real = c.describe
+        monkeypatch.setattr(c, "describe", lambda pid: None if pid.endswith(
+            (".motion", ".layout")) else real(pid))
+        drawn = ui_instances.cells(ui_instances.spec(r.panel, "instances.1"))
+        assert "instances.1.amplitude" not in drawn and "instances.1.perspective" not in drawn
+        assert "instances.1.spacing" in drawn

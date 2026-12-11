@@ -34,9 +34,13 @@ def ids(node: str) -> dict[str, tuple[str, ...]]:
 
 
 def value(panel, pid: str) -> float:
-    """`pid`'s effective value: what the copies are now. KeyError for an id
-    the deck lacks."""
-    return float(panel._view(pid).eff_value)
+    """`pid`'s effective value: what the copies are now; 0 for an id the deck
+    lacks or the mirror holds nothing of (no copies past one, no motion, a
+    flat layout)."""
+    c = ui_client.of(panel)
+    v = c.view(pid) if c is not None else None
+    got = v.eff_value if v is not None else None
+    return 0.0 if got is None else float(got)
 
 
 def has(panel, pid: str) -> bool:
@@ -61,7 +65,7 @@ def spec(panel, node: str) -> list:
     if value(panel, pid("count")) > 1:
         # a select under its label: as tall as `ui_fields.labelled` draws it
         out.append([(p, ui_fields.labelled_h(panel, p))
-                    for p in (pid("layout"), pid("motion"))])
+                    for p in (pid("layout"), pid("motion")) if has(panel, p)])
         if int(value(panel, pid("motion"))):
             out.append([(pid("amplitude"), fh), (pid("rate"), fh)])
             out.append([(pid("phase"), fh)])
