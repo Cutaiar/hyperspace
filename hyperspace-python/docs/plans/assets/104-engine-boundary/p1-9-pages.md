@@ -17,8 +17,8 @@ line so they merge.
 ## 0. For every brief
 
 **Start from.** `main` with these merged: P1.1 (#681), P1.2 (#682), P1.3 (#684),
-P1.4 (#686), P1.6 (#688), P1.8 (#687) and the pilot page (the `ui_palette`
-PR). If one is still open, branch from the pilot's branch,
+P1.4 (#686), P1.6 (#688), P1.8 (#687) and the pilot page, the panel's client
+and `ui_palette` (#689). If one is still open, branch from the pilot's branch,
 `claude/surface-p1-9-pilot`, and say so in the PR.
 
 **Read first.** The root `CLAUDE.md` and `REVIEW.md`. In ARCHITECTURE, the
