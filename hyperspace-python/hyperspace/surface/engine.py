@@ -387,8 +387,10 @@ class Surface:
 
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
-        select, an undo or a redo writes none of its own: none for those)."""
-        ids = list(dict.fromkeys(x.id for x in commands if x.verb not in (*NO_ID, "answer")))
+        select, an undo, a redo, an answer or a Learn verb writes no base of
+        its own: none for those; a table they change is a `table` event)."""
+        ids = list(dict.fromkeys(x.id for x in commands
+                                 if x.verb not in (*NO_ID, "answer", *LEARN_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
 

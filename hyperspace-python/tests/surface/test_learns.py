@@ -109,3 +109,9 @@ def test_the_verbs_read_from_json_and_refuse_a_want_that_is_not_words():
     assert Command.from_json({"verb": "disarm"}) == Command("disarm")
     assert Command.from_json({"verb": "arm", "id": BRIGHT, "want": 3}).code == "bad-command"
     assert Command.from_json({"verb": "sink", "id": BRIGHT}).code == "bad-command"
+
+
+def test_a_learn_verb_says_no_param_was_written(rig):
+    seq = rig.api.watched.seq
+    _land(rig, Command("arm", BRIGHT))
+    assert not [e for e in rig.api.events(seq)["events"] if e["kind"] == "written"]

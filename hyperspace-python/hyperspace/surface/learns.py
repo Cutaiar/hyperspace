@@ -12,7 +12,8 @@ its own call, so each keeps the Learn's rules and words:
 - ``disarm`` (`Learn.arm(None)`), named by no id: the armed learn lets go.
 - ``unbind`` (`Learn.unbind`): what is bound to `id` in the loaded patch, its
   desk rows unless ``desk`` is false and its routes unless ``routes`` is;
-  one undo step, the Learn's own, named in `row_name`'s words. A meta row
+  one undo step, the Learn's own (DEBT: learn-steps-unlabelled), named in
+  `row_name`'s words. A meta row
   is never taken off: with nothing else to take, it is refused in the
   Learn's words.
 - ``sink`` (`Learn.learn_sink`): `id` sent out on ``port``
@@ -85,10 +86,11 @@ def check(deck: Any, cmd: Command, words: str) -> Callable[[], dict[str, Any]] |
             return routes
         ids = tuple(dict.fromkeys((cmd.id, real(reg, p).id)))   # an alias and its band
         router = getattr(deck, "router", None)
+        table = getattr(router, "table", None) or lrn.table       # the table the menu names from
 
         def unbind() -> dict[str, Any]:
             gone = lrn.unbind(ids, desk=desk, routes=routes,
-                              name=lambda b: row_name(b, lrn.table, router))
+                              name=lambda b: row_name(b, table, router))
             return _said(lrn, cmd, removed=len(gone))
         return unbind
     if cmd.verb == "sink":
