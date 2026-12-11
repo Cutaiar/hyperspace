@@ -1,7 +1,7 @@
-# Plan 105 — Reverb G2 controllers: can the Kinect hold their drift?
+# Plan 106 — Reverb G2 controllers: can the Kinect hold their drift?
 
 **Status:** a procedure, not yet run. Nothing in the app. It follows plan
-104 (the connect spike, `102-reverb-g2-spike.md` until it is renumbered),
+105 (the connect spike, `105-reverb-g2-spike.md`),
 whose findings it takes as given: the controllers connect through the
 TP-Link UB500 and Bumble, send one IMU sample a report at ~200 Hz stamped
 by a 100 ns sensor clock, arrive in ~25 ms batches with 1–5 % lost when
@@ -90,7 +90,7 @@ moving at 3 m/s smears 10 cm (21 px at 2.5 m) in a 33 ms exposure and
   Oculus's infrared constellation, and the headset's tracking cameras as
   visible-light grey cameras that may see a little into the near infrared.
   None of this is a measurement.
-- Over Bluetooth with no headset, plan 104 saw the ring lit and steady, by
+- Over Bluetooth with no headset, plan 105 saw the ring lit and steady, by
   eye and through a phone's front camera. Nothing over Bluetooth commands
   it. Whether that steady glow is the tracking LEDs at full strength or a
   dimmer idle state is unknown.
