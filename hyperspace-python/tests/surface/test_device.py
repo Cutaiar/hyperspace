@@ -323,3 +323,81 @@ def test_a_batch_whose_landing_raises_is_answered_failed_and_the_queue_goes_on(r
     _frame(rig)
     assert [r.ok for r in got] == [False, True] and got[0].refusal.code == "failed"
     assert rig.reg["shape.1.bright"].norm == pytest.approx(0.6)
+
+
+def test_an_edit_that_closes_a_mixed_ramps_deck_step_leaves_its_meta_step_held_to_the_end(rig):
+    undo.install(rig.undo)
+    _frame(rig, SETTLE)
+    panel = rig.api.hello("panel", role=surface.PANEL)
+    smooth = rig.reg["hands.smooth"]
+    _send(rig, panel, _ramp("shape.1.bright", norm=1.0, over=0.5),
+          _ramp("hands.smooth", norm=0.0 if smooth.norm > 0.5 else 1.0, over=0.5), label="both")
+    _frame(rig, 5)
+    assert rig.undo.keeping and rig.meta_undo.keeping
+    undo.push_on(rig.reg, "an edit")
+    assert not rig.undo.keeping and rig.meta_undo.keeping
+    _frame(rig, 40)
+    assert rig.api.glides == [] and not rig.meta_undo.keeping
+    _send(rig, panel, _set("hands.smooth", norm=0.5), label="later")
+    _frame(rig, SETTLE)
+    assert [s.label for s in rig.meta_undo.stack][-2:] == ["panel: both", "panel: later"]
+
+
+def test_a_ramp_that_takes_over_another_is_an_undo_step_of_its_own(rig):
+    undo.install(rig.undo)
+    _frame(rig, SETTLE)
+    t = rig.api.hello("telephone")
+    bright, speed = rig.reg["shape.1.bright"], rig.reg["shape.1.speed"]
+    bright.set_norm(0.0)
+    _frame(rig, SETTLE)
+    _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=2.0), label="up")
+    _frame(rig, 30)
+    was = (bright.norm, speed.norm)
+    _send(rig, t, _set("shape.1.speed", norm=0.9 if was[1] < 0.5 else 0.1),
+          _ramp("shape.1.bright", norm=0.0, over=1.0), label="down")
+    _frame(rig, 70 + 2 * SETTLE)
+    assert labels(rig)[-2:] == ["telephone: up", "telephone: down"]
+    rig.undo.undo()
+    assert (bright.norm, speed.norm) == pytest.approx(was, abs=1e-6)
+
+
+def test_a_ramp_made_first_on_a_latched_stack_is_reached_by_the_undo_key(rig):
+    undo.install(rig.undo)
+    _frame(rig, SETTLE)
+    assert rig.undo.latched
+    t = rig.api.hello("telephone")
+    p = rig.reg["shape.1.bright"]
+    p.set_norm(0.0)
+    rig.undo.stack.clear()
+    _frame(rig, SETTLE)
+    rig.undo.latched = True
+    _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=0.3))
+    _frame(rig, 20 + SETTLE)
+    assert p.norm == pytest.approx(1.0)
+    undo.undo()
+    assert p.norm == pytest.approx(0.0)
+
+
+def test_cancel_and_take_over_reach_a_ramp_on_a_param_both_decks_share(tmp_path):
+    from support.undo import boot as boot_deck
+
+    from hyperspace import lfo
+    from hyperspace.deck import Deck, MetaController
+    r = boot_deck(tmp_path / "home")
+    two = Deck.beside(r.deck, lfos=lfo.LFOs(seed=1))
+    meta = MetaController(r.deck, two, mix=r.mix)
+    try:
+        shared = next(pid for pid in r.deck.reg.ids() if two.reg.get(pid) is r.deck.reg[pid]
+                      and r.deck.reg[pid].kind is surface.engine.Kind.CONTINUOUS)
+        api = surface.Surface(meta=meta)
+        panel = api.hello("panel", role=surface.PANEL)
+        p = r.deck.reg[shared]
+        p.set_norm(0.0)
+        assert api.land(Batch(panel.id, (_ramp(shared, norm=1.0, over=1.0),)), panel).ok
+        panel.pointer.deck = two
+        got = api.land(Batch(panel.id, (Command("cancel", shared),)), panel)
+        assert got.ok and got.results[0]["cancelled"] == 1
+        assert api.land(Batch(panel.id, (_ramp(shared, norm=0.5, over=1.0),)), panel).ok
+        assert len([g for g in api.glides if not g.ended]) == 1
+    finally:
+        undo.install(None)

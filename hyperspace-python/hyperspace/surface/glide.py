@@ -44,10 +44,11 @@ class Hold:
     live: int = 0
     landing: bool = False
 
-    def ended(self) -> None:
-        """Something else closed a held step (an undo, another hold): the
-        glides run on, under no step of their own."""
-        self.stacks = []
+    def ended(self, stack: Any) -> None:
+        """Something else closed the step held on `stack` (an undo, another
+        hold, an action's push): the glides run on, under no step there; a
+        step held on another stack stays held."""
+        self.stacks = [u for u in self.stacks if u is not stack]
 
     def done(self) -> None:
         """One of its glides ended; the last closes the steps."""
