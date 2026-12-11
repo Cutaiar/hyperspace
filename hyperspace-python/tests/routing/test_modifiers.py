@@ -378,3 +378,110 @@ def test_adding_editing_or_repicking_a_modifier_is_one_undo_step(rig):
         assert u.undo() and table.modifier(m.id).inputs == ("lane@analyzer:0",)
     finally:
         undo.install(None)
+
+
+# ---------------------------------------------------------------- gate
+
+
+def test_gate_passes_its_signal_while_the_switch_is_on_else_the_rest():
+    m = Modifier("mod.1", "gate")
+    st = ModState()
+    assert step(m, (0.9, 1.0), st, DT, 0.5) == 0.9          # open: the signal
+    assert step(m, (0.9, 0.5), st, DT, 0.5) == 0.9          # on from 0.5 up
+    assert step(m, (0.9, 0.49), st, DT, 0.5) == 0.5         # shut: where the signal rests
+    assert step(m, (0.9, 0.0), st, DT) == M.REST            # (a lane that rests at 0)
+    assert step(m, (0.9, None), st, DT, 0.5) == 0.5         # a switch not live is shut
+    assert M.INPUTS["gate"] == 2 and m.out == M.VALUE
+
+
+def test_a_latched_gate_flips_on_each_press_and_lets_go_when_the_switch_is_lost():
+    m = Modifier("mod.1", "gate", params={"latch": 1.0})
+    st = ModState()
+    seen = [step(m, (0.8, sw), st, DT, 0.5) for sw in (0, 1, 1, 0, 0, 1, 0)]
+    assert seen == [0.5, 0.8, 0.8, 0.8, 0.8, 0.5, 0.5]      # press: open; press again: shut
+    step(m, (0.8, 1.0), st, DT, 0.5)
+    assert step(m, (0.8, 0.0), st, DT, 0.5) == 0.8          # held open, the button up
+    assert step(m, (0.8, None), st, DT, 0.5) == 0.5         # the switch gone: shut
+    assert step(m, (0.8, 0.0), st, DT, 0.5) == 0.5          # and back: still shut
+    # latch switched off while open: the gate follows the switch again
+    step(m, (0.8, 1.0), st, DT, 0.5)
+    m.params["latch"] = 0.0
+    assert step(m, (0.8, 0.0), st, DT, 0.5) == 0.5
+    assert Modifier.from_json(m.to_json()).params == {"latch": 0.0}
+    assert Modifier("mod.2", "gate", params={"latch": 1.0}).to_json()["latch"] is True
+
+
+def pinched(router, y: float | None, pinch: float | None) -> None:
+    """A hands device's feed: the right hand's height (resting at its
+    centre) and its index pinch."""
+    if "hand" not in router.names:
+        router.names["hand"] = {"right.y": 0, "right.pinch.index": 1}
+        router.labels["hand"] = ["R height", "R ind"]
+        router.rests["hand"] = [0.5, 0.0]
+    router.feed("hand", None if y is None else
+                [y, math.nan if pinch is None else pinch])
+
+
+def test_a_gate_on_a_pinch_returns_a_bipolar_lane_to_its_centre_when_shut(rig):
+    """A push row on a gated hand height: it pushes while pinched and
+    pushes nothing open, where `combine` × the pinch would push the row
+    down by the whole rest."""
+    reg, router = rig.reg, rig.router
+    table = router.table
+    table.set_routes([])
+    pinched(router, 0.9, 0.0)
+    gate = table.add_modifier("gate", ["hand:right.y", "hand:right.pinch.index"], reg)
+    b = table.add(Binding(gate.address, "view.bright", "push", 0.5))
+    b.motion = None
+    p = reg["view.bright"]
+    base = p.norm
+
+    def frame(y, pinch):
+        pinched(router, y, pinch)
+        router.modulate(None, dt=DT)
+        reg.apply()
+        return router.feeds["mod"][gate.n]
+
+    assert frame(0.9, 0.0) == 0.5 and p.eff_norm == pytest.approx(base)   # shut: the centre
+    assert router.rests["mod"][gate.n] == 0.5                # its lane rests where the hand does
+    assert frame(0.9, 1.0) == 0.9                            # pinched: the hand's height
+    assert p.eff_norm == pytest.approx(base + 0.5 * (0.9 - 0.5))
+    # the pinch not live: shut, not open
+    assert frame(0.9, None) == 0.5 and p.eff_norm == pytest.approx(base)
+    assert frame(0.9, 1.0) == 0.9
+    assert math.isnan(frame(None, None)) and not p.modulated  # the hand gone: dormant
+
+
+def test_a_gate_with_no_switch_chosen_stays_shut_and_one_switch_serves_many_routes(rig):
+    reg, router = rig.reg, rig.router
+    table = router.table
+    table.set_routes([])
+    router.feed("ext", [0.8, 0.0])
+    gate = table.add_modifier("gate", ["ext:0"], reg)
+    table.add(Binding(gate.address, "view.bright", "position", 1.0)).motion = None
+    table.add(Binding(gate.address, "camera.zoom", "position", 1.0)).motion = None
+    bright, zoom = reg["view.bright"], reg["camera.zoom"]
+
+    def frame(sig, sw):
+        router.feed("ext", [sig, sw])
+        router.modulate(None, dt=DT)
+        reg.apply()
+        return router.feeds["mod"][gate.n]
+
+    assert frame(0.8, 1.0) == 0.0                            # no switch: shut, at the rest
+    table.set_modifier_input(gate.id, 1, "ext:1", reg)
+    assert frame(0.8, 1.0) == 0.8
+    assert bright.eff_norm == pytest.approx(0.8) and zoom.eff_norm == pytest.approx(0.8)
+    assert frame(0.8, 0.0) == 0.0
+    assert bright.eff_norm == pytest.approx(0.0) and zoom.eff_norm == pytest.approx(0.0)
+    # a gate read through a gate rests where the first signal does
+    router.rests["ext"] = [0.25, 0.0]
+    outer = table.add_modifier("gate", [gate.address, "ext:1"], reg)
+    frame(0.8, 0.0)
+    assert router.feeds["mod"][outer.n] == 0.25 and router.rests["mod"][outer.n] == 0.25
+
+
+def test_a_gates_inputs_are_named_and_every_other_kinds_are_numbered():
+    assert [M.input_name("gate", k) for k in range(2)] == ["signal", "switch"]
+    assert [M.input_name("combine", k) for k in range(2)] == ["in 1", "in 2"]
+    assert M.input_name("curve", 0) == "in"

@@ -1,6 +1,7 @@
 # ruff: noqa: F811 — the fixtures `learn_rig` and `pair_rig` are the support modules', taken as arguments
 """The pad's buttons: momentary, hold and learn presses, per pad and per deck."""
 
+import math
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -14,7 +15,7 @@ from support.paired_axes import rig as pair_rig  # noqa: F401
 from support.routing import rig as registry_rig
 
 import hyperspace.gamepad as gp
-from hyperspace import devices, osc, routing, totem
+from hyperspace import devices, graphview, modifiers, osc, routing, totem, ui_routing
 from hyperspace.pads.models import MODELS
 from hyperspace.params import CHASE_LABEL, CHASE_PARAM
 from hyperspace.players import Duty
@@ -837,3 +838,57 @@ def test_a_route_gated_on_a_pad_button_acts_only_while_it_is_held(tmp_path):
     router.modulate(DT, 0.0)
     r.reg.apply()
     assert zoom.value == rest                           # the pad gone: shut, not held open
+
+
+def test_a_gate_modifier_on_a_pad_button_opens_only_while_it_is_held(tmp_path):
+    r = registry_rig(tmp_path=tmp_path, full=True)
+    table = Bindings([])
+    router = Router(r.reg, table)
+    pad = GatePad()
+    router.pad(pad, buttons=False)
+    gate = table.add_modifier("gate", ["axis:RT", "pad:RP"], r.reg)
+    lacks = table.add_modifier("gate", ["axis:RT", "pad:TOUCH"], r.reg)
+    table.add(Binding(gate.address, "camera.zoom", "push", 0.5))
+    zoom = r.reg["camera.zoom"]
+    rest = zoom.value
+
+    def frame():
+        router.pad(pad, buttons=False)
+        router.modulate(None, DT, 0.0)
+        r.reg.apply()
+        return router.feeds["mod"][gate.n]
+
+    assert frame() == 0.0 and zoom.value == rest        # up: shut, the trigger's rest
+    pad.down_now = {gp.RP}
+    assert frame() == 1.0 and zoom.value != rest        # held: the trigger's reading
+    pad.down_now = {gp.RP, gp.TOUCH}
+    frame()
+    assert router.feeds["mod"][lacks.n] == 0.0          # a button this pad lacks never opens
+    pad.down_now = set()
+    assert frame() == 0.0 and zoom.value == rest
+    pad.down_now = {gp.RP}
+    frame()
+    router.pad_lost()
+    router.modulate(None, DT, 0.0)
+    r.reg.apply()
+    assert math.isnan(router.feeds["mod"][gate.n]) and zoom.value == rest   # the pad gone
+
+
+def test_a_gates_switch_takes_a_pad_button_and_its_signal_does_not(tmp_path):
+    r = registry_rig(tmp_path=tmp_path, full=True)
+    table = Bindings([])
+    router = Router(r.reg, table)
+    router.pad(GatePad(), buttons=False)
+    gate = table.add_modifier("gate", ["axis:RT", ""], r.reg)
+    edit = graphview.Edit(table, r.reg, router)
+    signal, switch = f"in:{gate.id}.0", f"in:{gate.id}.1"
+
+    assert edit.refusal("out:pad:RP", switch) is None
+    assert edit.refusal("out:pad:RP", signal) == graphview.NO_LANE.format(what="a pad button")
+    assert edit.refusal("out:key:a", switch) is not None          # no switch an adapter offers
+    assert "pad:RP" in [a for a, _ in ui_routing.input_sources(router, gate, 1, [])]
+    assert ui_routing.input_sources(router, gate, 0, []) == []
+
+    edit.connect("out:pad:RP", switch)
+    kept = modifiers.Modifier.from_json(table.modifier(gate.id).to_json())
+    assert kept.inputs[1] == "pad:RP"

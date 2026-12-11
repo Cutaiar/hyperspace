@@ -3793,7 +3793,11 @@ class Router:
         evaluation calls it in dependency order. An input that is not live
         leaves the node dormant — its lane NaN, so a route on it lets go
         like a route on that source would — and its memory starts afresh
-        when the input comes back. Returns the output (None: dormant).
+        when the input comes back; a kind's `modifiers.OPTIONAL` input
+        (a gate's switch) is stepped without, and reads as shut. A kind
+        that passes its first input or that input's rest
+        (`modifiers.RESTS_AS_INPUT`) is handed the rest, and its lane
+        rests there. Returns the output (None: dormant).
 
         `early`: a delay that closes a loop, run before its
         input — it emits that input's lane as it stands, last frame's
@@ -3813,14 +3817,18 @@ class Router:
             out = reads[0] if reads[0] is not None else modifiers.REST
             vec[m.n] = out
             return float(out)
-        if cut or any(u is None for u in reads):
+        optional = modifiers.OPTIONAL.get(m.kind, ())
+        if cut or any(u is None for k, u in enumerate(reads) if k not in optional):
             states.pop(mid, None)
             vec[m.n] = math.nan
             return None
         hit = states.get(mid)
         if hit is None or hit[0] != m.kind:
             hit = states[mid] = (m.kind, ModState())
-        out = modifiers.step(m, tuple(reads), hit[1], dt)
+        rest = self._modifier_rest(m)
+        if m.kind in modifiers.RESTS_AS_INPUT:
+            self.lanes.rests[modifiers.SCHEME][m.n] = rest
+        out = modifiers.step(m, tuple(reads), hit[1], dt, rest)
         if not math.isfinite(out):
             # a non-finite output (an input that read ±inf): not live, and
             # its memory is dropped, so the next finite reading starts afresh
@@ -3829,6 +3837,14 @@ class Router:
             return None
         vec[m.n] = out
         return float(out)
+
+    def _modifier_rest(self, m: Modifier) -> float:
+        """Where `m`'s lane rests: `modifiers.REST`, but for a kind that
+        passes its first input or that input's rest
+        (`modifiers.RESTS_AS_INPUT`), which rests where that input does."""
+        if m.kind in modifiers.RESTS_AS_INPUT and m.inputs and m.inputs[0]:
+            return self.rest_of(m.inputs[0])
+        return modifiers.REST
 
     def _publish_modifiers(self) -> None:
         """The ``mod`` scheme's labels, rests, gates, signal kinds and output
@@ -3853,6 +3869,8 @@ class Router:
             vec[:min(n, len(old))] = old[:n]
         layer.feeds[sc] = vec                # written in place per node after this
         layer.labels[sc], layer.rests[sc] = labels, [modifiers.REST] * n
+        for m in mods:      # (a rest read through a later modifier's lane settles as it steps)
+            layer.rests[sc][m.n] = self._modifier_rest(m)
         layer.lane_kinds[sc] = kinds
         # a threshold's fire is a switch a row's `when` can wait on
         layer.gates[sc] = [(m.n, f"mod {m.n} {m.kind}") for m in mods
