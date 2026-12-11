@@ -49,8 +49,15 @@ Every fact in §1 was checked against the code at `d3e10a9`.
   `output.all.guide`; 2 (hands-glass-only) a guide node on All outputs and a
   second hands layer on `output.2.hands`; 1 (through-one-output) a through
   window. None wires a `depth` port, none holds a bus cut, none names
-  `output.N.hands` in a value, route, binding or send. 47 hands entries say
-  `"laid": "over"`.
+  `output.N.hands` in a value, route, binding or send. 46 hands entries say
+  `"laid": "over"`. `tests/golden/frames/frames.json`, the goldens'
+  manifest, names the ports too; it is re-recorded (§6).
+- **The picture mute leaves the hands.** With `output.N.picture` off a
+  window shows its ground with the hands over (`Output.settle`).
+- **Readers of "the run" off the wires.** `graph._through_missing`,
+  `ui_fx`'s run, `graphview._frame_order`, `picture_now` / `set_picture`,
+  `ui.shows_line`, and the scene and cut-out starters each read what feeds
+  `output.all.image` back through its effects.
 
 ## 2. What it becomes
 
@@ -82,8 +89,11 @@ Every fact in §1 was checked against the code at `d3e10a9`.
    ```
 
    `hands.<n>` is the first hands node with no layer, no guide and no wire
-   out, else a new one. With no scene, composite A is plain over and has no
-   depth wire. The nodes land in one folded group, **hands over**.
+   out, else a new one. With no scene behind `src`, composite A is plain
+   over and has no depth wire. The nodes land in one folded group, **hands
+   over**. Composite B takes the cable's place: dropped on a cable that
+   effects follow, those effects bend the hands and the guide alike. The
+   guide is last in what the starter spawns, not last in the frame.
 6. **A folded group's side pane shows its members' controls**: under its
    member chips, each member that has params gets its rows (`_param_rows`),
    a hands node the HANDS page's own block (`hands.panel` on, opacity,
@@ -92,12 +102,23 @@ Every fact in §1 was checked against the code at `d3e10a9`.
    `Composite.mute_hands`, `_Build._mute_hands`, OUTPUT's hands tick and
    DEBT `canvas-shares-hands-mute`. The poi's guide goes on every window it
    is drawn for (its own `poi.guide` switch stays).
-8. **Through goes as a feature.** The OUTPUT tick, `set_through`,
+   **The picture mute mutes the window.** `output.N.picture` off shows the
+   ground and nothing over it: the hands are in the picture now. A window
+   that showed hands alone by that switch is wired for it instead (its own
+   `image` from a hands-over group with nothing under). The tool says so
+   for a screens entry with `picture = false`.
+8. **The picture behind the overlay.** One helper, `graph.picture_behind`,
+   walks a picture back through the composites that lay a hands layer or a
+   guide over it; every reader of §1's last bullet reads All outputs' and
+   a window's picture through it, so the FX page's run, OUTPUT's "shows",
+   a picture pick and the scene starter treat the overlay as part of the
+   output's end, not as the picture.
+9. **Through goes as a feature.** The OUTPUT tick, `set_through`,
    `through_refusal`, `_drop_through`, `is_through`, `THROUGH_*`,
    `through_wires`, `through_of`, `through_layer`, `_through_chain`,
    `hands_words`, `layer_words`. Hands through the effects is the starter
    dropped on a cable before them.
-9. **"The guide is never bent" becomes "the starter puts the guide last".**
+10. **"The guide is never bent" becomes "the starter puts the guide last".**
    DECISIONS row 295 is rewritten; rows 277, 416, 436, 437 and 291 follow.
 
 ## 3. Migration (`tools/migration/outputports.py`)
@@ -129,7 +150,15 @@ depth)` becomes one picture:
   **hands over**; laid out to the left of the node they feed when the file
   has a layout.
 
-**A patch.** Its nodes hold no output; a hands entry's `laid` is dropped.
+- A layer left reaching nothing (the world-check files: the hands in the
+  scene, the layer wired only to carry the guide) loses its `hands` wire.
+- A hands entry laid `depth` whose layer a composite already lays keeps
+  its look by that composite's blend turned to depth where it was over,
+  said in the tool's notes.
+
+**A patch.** Its nodes hold no output; a hands entry's `laid` is dropped,
+and an outlet whose `was` names an output's `hands`, `guide` or `depth`
+(`patches.lift`) is pointed at that output's `image`.
 A patch whose hands entry said a blend other than over says so in the
 tool's notes: the blend is its composite's now.
 
@@ -181,26 +210,32 @@ Each leaves the fast tier green (`uv run pytest -q` from
    `hands` branch, the group, `_group_side`'s controls. *Proves it:* tests
    beside the feedback starter's (one undo step, the wires, the group, the
    refusals, the hands node it picks) and a panel test that the folded
-   group's pane holds `hands.<n>.on`, `.alpha` and `.guide`.
-3. **The migration and the corpus.** `outputports.py`, the three schema
-   bumps, the ladder rungs, `machine` and `bindings`; the committed corpus,
-   the factory frame, `tools/set_hands_look.py`, `tools/drive_world_check.py`
-   and the test helpers (`wiredframe`, `frame_runs`, `built`) move to the
-   overlay wiring. The old ports still build, so nothing else moves yet.
-   *Proves it:* `tests/library/test_output_ports_lifted.py` — each corpus
+   group's pane holds `hands.<n>.on`, `.alpha` and `.guide`, inside the
+   pane at `SIDE_MIN` (`tests/panel/test_pane_fit.py`).
+3. **The migration, the corpus and the ports, together.** The factory
+   frame and the test helpers cannot move while through and the mute still
+   read the old ports, so this is one step: `outputports.py`, the three
+   schema bumps, the ladder rungs, `machine` and `bindings`; the committed
+   corpus, the factory frame, `tools/set_hands_look.py`,
+   `tools/drive_world_check.py`, `tools/outputs_shots.py`,
+   `tools/golden_frames.py`, `tools/param_surface.py` and the test helpers
+   (`wiredframe`, `frame_runs`, `built`); then §2 items 1, 2, 4, 7, 8, 9
+   (`app._slots`, `ui._output_blocks`, `set_seen_through`, the signature,
+   `DEPTH_TAKES`, the guide-port refusal among them). The tests that drove
+   the mute or through are rewritten to the wiring or deleted with what
+   they proved. *Proves it:* `tests/library/test_output_ports_lifted.py` — each corpus
    pattern of §1 as an old document, lifted, loaded end to end, idempotent;
    bus cuts; a window that differed; a `/26` file, a `/16` patch, a `/15`
-   table and a config with the key each refused in words.
-4. **The ports go.** §2 items 1, 2, 4, 7, 8; the tests that drove the mute
-   or through are rewritten to the wiring or deleted with what they proved.
-   *Proves it:* `read_graph` refuses a wire into `output.1.hands` in words;
+   table and a config with the key each refused in words; `read_graph` refuses a wire into `output.1.hands` in words;
    a new patch's view has one bus cable per window; `Handoff` has no hands;
    the fast tier.
-5. **Docs.** ARCHITECTURE (the node list, the frame table, the bus, the
-   mutes, the canvas), DECISIONS (§2 item 9), DEBT (the entry removed),
+4. **Docs.** ARCHITECTURE (the component table, the node list, the frame
+   table, the bus, the mutes, the canvas), DECISIONS (a row for this
+   decision; the rows on the outputs' switches, the hands' `laid`, the
+   presenter's hand-off, the mutes, the bus and the guide rewritten), DEBT (the entry removed),
    `plans/README.md`. In the same commits as the code where the code moves;
    this step is the sweep for what is left.
-6. **Look at it.** `drive-the-app`: a new patch's canvas, hands in the
+5. **Look at it.** `drive-the-app`: a new patch's canvas, hands in the
    scene, the starter unfolded and folded.
 
 ## 6. Hand checks on the Mac
@@ -218,7 +253,14 @@ Each leaves the fast tier green (`uv run pytest -q` from
 - The glass: a window that showed hands alone (its own `image` wire from a
   hands-only overlay) still does.
 
+The branch removes fields from live `Switches`, `Handoff` and `Output`
+objects and adds `HandsGuide.beside`: **restart**, not a hot reload.
+
 ## 7. Open points
+
+- `output.N.picture` off no longer leaves the hands on the glass (§2 item
+  7). It follows from the decision; it is listed because a rig set up that
+  way changes at the next launch.
 
 - A learned desk button on `output.N.hands` is dropped, said by the tool.
   The nearest thing is `hands.<n>.on`, which is the patch's and mutes the

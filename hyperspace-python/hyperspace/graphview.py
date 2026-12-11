@@ -121,6 +121,7 @@ from .framewords import (
     DREAM_KEY,
     DREAM_LEVEL,
     DREAM_SIZE,
+    HANDS_GROUP,
     LB_GROUP,
     merge_entries,
     through_wires,
@@ -869,10 +870,22 @@ STARTERS = (("scene", "scene chain"), ("tracers", "tracers"),
             # a delay loop with a blend on a picture
             # ("feedback", not "echo": `echo.k` is the look-back's frame)
             ("feedback", "feedback"),
+            # the tracked hands laid over a picture, their guide last
+            ("hands", "hands over"),
             # channel a segmented, its foreground over the scene
             ("cut-out", "cut-out"))
 # the starters a picture cable's menu offers, that cable their picture
-CABLE_STARTERS = ("tracers", "tracers+dream", "dream", "feedback")
+CABLE_STARTERS = ("tracers", "tracers+dream", "dream", "feedback", "hands")
+# hands over: on picture cable `src → dst` a hands node's layer laid over
+# the picture by one composite — depth-aware against the scene the picture
+# comes from, where there is one — and its guide by a second, which feeds
+# `dst`: the guide is last, so nothing the starter spawns bends it
+HANDS_SAID = ("hands over: {src} → {a} under, {layer} over{depth}; {a} → {b} under, "
+              "{guide} over; {b} → {dst}")
+HANDS_DEPTH = " (depth-aware against {scene})"
+HANDS_UNWIRED = (" — left unwired: {a}.under (wire a picture into it) and {b}'s picture")
+HANDS_MANY_FEEDS = ("{src} feeds {n} picture ports: say which — starters ▸ hands over on "
+                    "that cable")
 # feedback is a delay loop with a blend — on picture cable `src → dst` a
 # new composite spliced in by the insert table (`_onto`, the cable's
 # picture into its `over`), its picture round through a new delay and a
@@ -6240,6 +6253,14 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
                 return (FEEDBACK_MANY_FEEDS.format(src=src, n=n) if n
                         else FEEDBACK_NO_FEED.format(src=src))
         return _feedback_starter(edit, doc, before, label, src, dst)
+    if which == "hands":
+        if cable is None:
+            src, dst, n = _scene_feed(doc)
+            if src is not None and dst is None and n:
+                return HANDS_MANY_FEEDS.format(src=src, n=n)
+            if dst is None:
+                src = None
+        return _hands_starter(edit, doc, before, label, src, dst)
     if which == "scene":
         was = _was_into(doc, all_in, "scene")
         wires = [x for x in doc.get("wires", []) if x["to"] != all_in]
@@ -6478,6 +6499,89 @@ def _feedback_starter(edit: Edit, doc: dict, before: set[str], label: str,
     if why is None:
         edit.added = comp.name
         _set_after_landing(edit, fx, on=True, level=FEEDBACK_LEVEL)
+    return why
+
+
+def _free_hands(doc: dict) -> int:
+    """The hands node a hands-over starter draws: the first the section
+    holds that has no layer, no guide and no wire out (drawn nowhere yet),
+    else one past the highest."""
+    named = _named(doc)
+    held = sorted({e.get("instance", 1) for e in doc.get("nodes", [])
+                   if e.get("kind") == "hands"}
+                  | {rgraph.split_instance(x)[1] for x in named if kind_of(x) == "hands"})
+    fed = {x["from"] for x in doc.get("wires", [])}
+    for n in held:
+        name = rgraph.wired_hands_name(n)
+        if name not in fed and f"{name}.layer" not in named and f"{name}.guide" not in named:
+            return n
+    return max(held, default=0) + 1
+
+
+def _scene_behind(doc: dict, src: str | None) -> str | None:
+    """The scene picture `src` comes from: `src` itself, else the nearest
+    one back along the wires into what it is made of; None for none."""
+    into: dict[str, list[str]] = {}
+    for x in doc.get("wires", []):
+        into.setdefault(canvas_node(x["to"].rpartition(".")[0]), []).append(x["from"])
+    todo, seen = [src] if src is not None else [], set()
+    while todo:
+        name = todo.pop(0)
+        node = canvas_node(name)
+        if node in seen:
+            continue
+        seen.add(node)
+        if kind_of(node) == "scene" and rgraph.pin_node(name) is None:
+            return node
+        todo += into.get(node, [])
+    return None
+
+
+def _hands_starter(edit: Edit, doc: dict, before: set[str], label: str,
+                   src: str | None, dst: str | None) -> str | None:
+    """The hands-over starter on picture cable `src → dst` (None: from the
+    picker with no picture to lay them on — the two composites are left to
+    wire): a hands node (`_free_hands`), its layer and its guide, the layer
+    laid over `src` by a new composite (blend depth and `<scene>.depth` into
+    its `depth` when `src` comes from a scene, else over), the guide laid
+    over that by a second, which takes the cable's place into `dst`. One
+    landing; the five nodes one folded group (`HANDS_GROUP`)."""
+    spec = _spec(edit)
+    n = _free_hands(doc)
+    hands = rgraph.wired_hands_name(n)
+    layer, guide = f"{hands}.layer", f"{hands}.guide"
+    if _hands_entry(doc, n) is None:
+        doc["nodes"].append({"kind": "hands", **({"instance": n} if n != 1 else {})})
+    scene = _scene_behind(doc, src)
+    k = _next(spec, "composite")
+    a = rgraph.CompositeAt(k, "depth" if scene is not None else "over")
+    b = rgraph.CompositeAt(k + 1, "over")
+    doc["nodes"] += [a.to_json(), b.to_json()]
+    wires = list(doc.get("wires", []))
+    if dst is not None:
+        wires = [x for x in wires if x["to"] != dst]
+    new = [(hands, f"{layer}.hands"), (hands, f"{guide}.hands"),
+           (layer, f"{a.name}.over"), (a.name, f"{b.name}.under"), (guide, f"{b.name}.over")]
+    if scene is not None:
+        new.append((f"{scene}.depth", f"{a.name}.{rgraph.DEPTH_PORT}"))
+    words = {"a": a.name, "b": b.name, "layer": layer, "guide": guide}
+    if src is not None and dst is not None:
+        new += [(src, f"{a.name}.under"), (b.name, dst)]
+        said = HANDS_SAID.format(src=src, dst=dst, **words, depth=(
+            HANDS_DEPTH.format(scene=scene) if scene is not None else ""))
+    else:
+        said = (HANDS_SAID.format(src="a picture", dst="where it went", depth="", **words)
+                + HANDS_UNWIRED.format(**words))
+    doc["wires"] = wires + [{"from": s, "to": d} for s, d in new]
+    order = (hands, layer, a.name, guide, b.name)
+    why = _started(edit, doc, before, *order, label=label, said=said)
+    if why is None:
+        edit.added = b.name
+        if edit._groups() is not None:
+            grouped = {m for g in edit._groups() for m in g.get("nodes", ())}
+            edit.land_group({"name": HANDS_GROUP,
+                             "nodes": [f"render:{m}" for m in order
+                                       if f"render:{m}" not in grouped]})
     return why
 
 

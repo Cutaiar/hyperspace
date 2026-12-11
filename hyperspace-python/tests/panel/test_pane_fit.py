@@ -874,3 +874,26 @@ def test_an_interfaces_pane_stays_inside_the_pane_at_every_layout(tmp_path, monk
         lines = {round(d.rect(f"interface.scarlett-1.ch.{c}")[1]) for c in range(1, 19)}
         if layout == "min":
             assert len(lines) > 1, "the chips wrap at the narrowest"
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_a_folded_hands_over_groups_pane_holds_the_hands_controls_inside_it(tmp_path, monkeypatch,
+                                                                             layout):
+    """The hands-over starter's folded group selected: the hands node's on, opacity and guide
+    are on its pane, none past its right edge."""
+    with build_rig(tmp_path) as r:
+        d = _focus_rig(r, monkeypatch, layout)
+        r.lib.loaded_patch.new((0.0, 0.0))
+        d.run(d.wait(2))
+        assert ui_graph.add_starter(r.panel, "hands", ("scene", "output.all.image"),
+                                    (0.0, 0.0)) is None
+        (group,) = r.lib.loaded_patch.groups
+        assert group["name"] == "hands over" and not group.get("open")
+        r.panel.select_graph_node("render:composite.2")     # a member: its folded group
+        d.run(d.wait(4))
+        st = _st(r)
+        assert ui_pane.showing(r.panel) == "selection"
+        for pid in ("hands.1.on", "hands.1.alpha", "hands.1.guide"):
+            d.rect(pid)                                  # drawn (raises if not)
+        spills = _spills(d, st)
+        assert not spills, sorted(spills)

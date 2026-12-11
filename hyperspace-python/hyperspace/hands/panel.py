@@ -265,10 +265,10 @@ def _ghost(panel) -> None:
     """Each hands node's display (hyperspace/ghost.py) — the host's
     params, shown here because this is where the hands are looked at."""
     for node in hands_nodes(panel.reg):
-        _ghost_node(panel, node)
+        ghost_node(panel, node)
 
 
-def _ghost_node(panel, node: str) -> None:
+def ghost_node(panel, node: str) -> None:
     """Hands node `node`'s display. Two lines while it is on — the page has
     no room for a third (tests/panel/test_pane_fit.py): ``[x] Hands 1 on
     OPACITY [slider]  more ▸`` then ``STYLE [combo]  GUIDE [combo]``.

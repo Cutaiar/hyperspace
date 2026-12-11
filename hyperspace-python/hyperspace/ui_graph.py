@@ -4013,6 +4013,8 @@ def _group_side(panel, st: dict, view: graphview.View, g) -> None:
             if not g.open:
                 set_open(panel, g.id, True)
             st["select_node"] = m.id
+    if not g.open:
+        _group_controls(panel, st, g)
     words = graphview.group_words(view, g)
     if words:
         ui._micro("boundary")
@@ -4021,6 +4023,22 @@ def _group_side(panel, st: dict, view: graphview.View, g) -> None:
     for row in g.kept_by_host:
         imgui.text_disabled(graphview.kept_words(row))
     _group_chips(panel, g)
+
+
+def _group_controls(panel, st: dict, g) -> None:
+    """A folded group's members' controls on its side pane, so what it holds
+    is played without opening it: a hands node's own block (on, opacity,
+    style, material, guide: `ui_hands.ghost_node`), any other member's
+    param rows (`_param_rows`) under its label. A member with no param is
+    left to its chip."""
+    for m in g.members:
+        name = m.id.partition(":")[2] if m.id.startswith("render:") else ""
+        if graphview.kind_of(name) == "hands" and f"{name}.on" in panel.reg:
+            ui._micro(m.label)
+            ui_hands.ghost_node(panel, name)
+        elif side_groups(panel, m):
+            ui._micro(m.label)
+            _param_rows(panel, st, m)
 
 
 def _group_chips(panel, g) -> None:
