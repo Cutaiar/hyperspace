@@ -221,7 +221,7 @@ def test_a_batch_naming_another_client_is_refused_so_no_one_takes_anothers_role(
     was = p.norm
     reply = s.land(Batch("panel", (_set("output.dim", norm=0.0),)), t)
     assert not reply.ok and reply.refusal.code == "no-client"
-    assert reply.refusal.words == "this session is telephone, not panel"
+    assert reply.refusal.words == "this connection said hello as telephone, not panel"
     assert p.norm == was
 
 

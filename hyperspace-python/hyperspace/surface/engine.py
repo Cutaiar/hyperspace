@@ -120,11 +120,11 @@ class Surface:
         """`batch` from session `by`, landed whole, or refused whole with
         nothing written. A batch that names another client, or a session that
         has said bye, is refused."""
-        c = self.clients.get(by.id)
-        if c is not by:
+        if self.clients.get(by.id) is not by:
             return self._refused(Refusal(NO_CLIENT, f"no client {by.id} has said hello"))
+        c = by
         if batch.client != c.id:
-            return self._refused(Refusal(NO_CLIENT, f"this session is {c.id}, not {batch.client}"))
+            return self._refused(Refusal(NO_CLIENT, f"this connection said hello as {c.id}, not {batch.client}"))
         deck = self.deck_of(c)
         if batch.epoch is not None and batch.epoch != self.epoch_of(deck):
             return self._refused(Refusal(STALE_EPOCH, STALE_WORDS), deck)
