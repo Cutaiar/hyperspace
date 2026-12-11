@@ -1,4 +1,4 @@
-# Plan 104 — an output takes one picture
+# Plan 106 — an output takes one picture
 
 **A plan and its build.** The owner's decision, made: an output takes one
 picture and nothing else. Hands are geometry and a mappable input, not
@@ -271,7 +271,7 @@ objects and adds `HandsGuide.beside`: **restart**, not a hot reload.
 
 ## 8. The boards and the built canvas
 
-The owner's seven design boards ([`boards.html`](assets/104-outputs-one-port/boards.html),
+The owner's seven design boards ([`boards.html`](assets/106-outputs-one-port/boards.html),
 rendered below) are **mockups of the target**, drawn before the build. Beside
 boards 2 to 5 is the real canvas, captured from the app by
 `tools/app_driver.py` in a cloud session (software GL, no tracker, one
@@ -279,13 +279,13 @@ window): a screenshot, to compare with its board.
 
 | Board (mockup) | Built (screenshot) |
 |---|---|
-| ![board 1](assets/104-outputs-one-port/board-1.png) | — (what the branch removes) |
-| ![board 2](assets/104-outputs-one-port/board-2.png) | ![a new patch](assets/104-outputs-one-port/built-new-patch.png) |
-| ![board 3](assets/104-outputs-one-port/board-3.png) | ![hands in the scene](assets/104-outputs-one-port/built-hands-in-scene.png) |
-| ![board 4](assets/104-outputs-one-port/board-4.png) | ![the overlay, unfolded](assets/104-outputs-one-port/built-overlay-unfolded.png) |
-| ![board 5](assets/104-outputs-one-port/board-5.png) | ![the overlay, folded](assets/104-outputs-one-port/built-overlay-folded.png) |
-| ![board 6](assets/104-outputs-one-port/board-6.png) | — (a wire from before the group into that window's `image`; not captured: one window here) |
-| ![board 7](assets/104-outputs-one-port/board-7.png) | — |
+| ![board 1](assets/106-outputs-one-port/board-1.png) | — (what the branch removes) |
+| ![board 2](assets/106-outputs-one-port/board-2.png) | ![a new patch](assets/106-outputs-one-port/built-new-patch.png) |
+| ![board 3](assets/106-outputs-one-port/board-3.png) | ![hands in the scene](assets/106-outputs-one-port/built-hands-in-scene.png) |
+| ![board 4](assets/106-outputs-one-port/board-4.png) | ![the overlay, unfolded](assets/106-outputs-one-port/built-overlay-unfolded.png) |
+| ![board 5](assets/106-outputs-one-port/board-5.png) | ![the overlay, folded](assets/106-outputs-one-port/built-overlay-folded.png) |
+| ![board 6](assets/106-outputs-one-port/board-6.png) | — (a wire from before the group into that window's `image`; not captured: one window here) |
+| ![board 7](assets/106-outputs-one-port/board-7.png) | — |
 
 Where the build differs from the boards:
 

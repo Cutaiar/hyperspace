@@ -504,7 +504,7 @@ def register_switches(reg: Registry, slots) -> list[str]:
                        "the config's launch value comes back at a restart.", **settings)
         # this output's mirror, its last step — the scene, the
         # hands and the readout together, to undo a Pepper's Ghost glass
-        mirror = ("Ghost mirror (HANDS section) flips the hands only: with this on, "
+        mirror = ("Hands mirror (HANDS section) flips the hands only: with this on, "
                   "leave it off or the hands flip twice. Launch value: the "
                   "config's flip_x / flip_y.")
         reg.toggle(f"{pre}.flip_x", label("flip X"), *flag("flip_x"), group="output",

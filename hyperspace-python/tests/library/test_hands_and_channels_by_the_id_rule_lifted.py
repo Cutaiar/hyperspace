@@ -61,9 +61,10 @@ def test_a_sixteen_names_every_hands_node_and_its_params_and_a_channels_by_the_r
     # composite's `over` on the picture (`outputports`)
     assert sec["nodes"] == [{"kind": "hands"}, *_sixteen()["graph"]["nodes"], {"kind": "camera"},
                             {"kind": "composite"}]
-    # (hands 2's layer reaches nothing: its hands wire goes)
+    # (hands 2's layer reaches nothing: its hands wire stands)
     assert [(w["from"], w["to"]) for w in sec["wires"]] == [
         ("camera.1", "scene.camera"), ("shape.1", "scene.geometry"), ("hands.1", "scene.geometry"),
+        ("hands.2", "hands.2.layer.hands"),
         ("hands.1", "hands.1.guide.hands"), ("channel.a", "composite.1.under"),
         ("hands.1.layer", "composite.1.over"), ("composite.1", "output.all.image")]
     assert sec["keys"] == ["channel.a"]

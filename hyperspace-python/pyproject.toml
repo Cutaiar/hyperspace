@@ -38,6 +38,10 @@ dependencies = [
     # `[[devices]] kind = "osc"` entry. Pure Python; imported only when such
     # an entry opens, so importing app pulls none of it
     "python-osc>=1.8",
+    # Reverb G2 motion controllers (tools/wmr_bumble.py): macOS's own
+    # Bluetooth cannot pair them, so a USB dongle runs Bumble's Bluetooth host
+    # stack over libusb instead. Imported only when the dongle opens
+    "bumble>=0.0.236",
     # media sources (hyperspace/media): each adapter library is
     # imported only inside the function that opens a source, so importing
     # app pulls none of them. av = video files (PyAV, bundles FFmpeg)
@@ -165,6 +169,10 @@ default-groups = ["dev", "hands", "dream"]
 # >=3.12 (and ruff's target with it) — the package still runs there; this
 # only fixes what a sync builds the venv on.
 python-preference = "managed"
+# bumble pins libusb-package to exactly 1.0.26.4; the 360 pad's reader is
+# locked on 1.0.30. bumble calls only libusb_package.get_library_path and
+# find, the same in both. DEBT: bumble-libusb-pin
+override-dependencies = ["libusb-package>=1.0.30.0"]
 # leapc-cffi's metadata, stated so a lock needs no build of it (the build
 # needs the Ultraleap SDK, which a CI runner lacks): keep it in step with
 # vendor/leapc-cffi/setup.py
