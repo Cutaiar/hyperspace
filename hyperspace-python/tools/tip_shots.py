@@ -30,27 +30,27 @@ def shoot(tips, out):
     ui.load_fonts()
     screen = gl.framebuffer(color_attachments=[gl.texture((W, H), 4)])
     impl = ProgrammablePipelineRenderer()
-    imgui.new_frame()
-    imgui.set_next_window_pos(imgui.ImVec2(0, 0))
-    imgui.set_next_window_size(imgui.ImVec2(W, H))
-    imgui.begin("shot", None, imgui.WindowFlags_.no_decoration)
-    imgui.text_colored(imgui.ImVec4(1, 1, 1, 1), "tooltip shots")
-    imgui.end()
-    x, y = 30.0, 40.0
-    style = imgui.get_style()
-    for i, tip in enumerate(tips):
-        cx = x + (i % 2) * 370
-        cy = y + (i // 2) * 300
-        imgui.set_next_window_pos(imgui.ImVec2(cx, cy))
-        imgui.set_next_window_size(imgui.ImVec2(352, 290))
-        imgui.push_style_color(imgui.Col_.window_bg, imgui.get_style_color_vec4(imgui.Col_.popup_bg))
-        imgui.push_style_var(imgui.StyleVar_.window_rounding, style.popup_rounding)
-        imgui.begin(f"##tip{i}", None, imgui.WindowFlags_.no_decoration)
-        ui.draw_tip(tip)
-        imgui.end()
-        imgui.pop_style_var()
-        imgui.pop_style_color()
-    imgui.render()
+    def frame():
+        imgui.new_frame()
+        x, y = 20.0, 20.0
+        style = imgui.get_style()
+        for i, tip in enumerate(tips):
+            cx = x + (i % 2) * 320
+            cy = y + (i // 2) * 300
+            imgui.set_next_window_pos(imgui.ImVec2(cx, cy))
+            imgui.push_style_color(imgui.Col_.window_bg, imgui.get_style_color_vec4(imgui.Col_.popup_bg))
+            imgui.push_style_var(imgui.StyleVar_.window_rounding, style.popup_rounding)
+            imgui.push_style_var(imgui.StyleVar_.window_border_size, 1.0)
+            imgui.begin(f"##tip{i}", None, imgui.WindowFlags_.no_decoration
+                        | imgui.WindowFlags_.always_auto_resize)
+            ui.draw_tip(tip)
+            imgui.end()
+            imgui.pop_style_var(2)
+            imgui.pop_style_color()
+        imgui.render()
+    frame()          # the measuring pass: auto-resize learns each card's height
+    imgui.end_frame()
+    frame()          # the pass that is shot
     dd = imgui.get_draw_data()
     screen.use()
     screen.clear(0.08, 0.08, 0.09, 1)
@@ -78,7 +78,7 @@ def cable():
     return ui.Tip(
         eyebrow="value · cable",
         route=ui.Route("key", "shape"),
-        lines=("key out → shape form  (shape.1.form)",),
+        lines=("key out → shape form",),
         facts=(ui.Fact("reading", "0.50", "live"),
                ui.Fact("depth", "+0.30")))
 
@@ -87,7 +87,7 @@ def dormant():
     return ui.Tip(
         eyebrow="value · cable",
         route=ui.Route("key", "shape", ui.CAUTION),
-        lines=("key out → shape form  (shape.1.form)",),
+        lines=("key out → shape form",),
         facts=(ui.Fact("reading", "dormant", "warn"),))
 
 

@@ -5368,7 +5368,7 @@ def cable_card(view: graphview.View, c: graphview.VCable) -> ui.Tip:
                              "warn" if dormant or live is None else "live"))
     if depth is not None:
         facts.append(ui.Fact("depth", f"{depth:+.2f}"))
-    lines = [f"{a} → {b}  ({dst_port.partition(':')[0]})"]
+    lines = [f"{a} → {b}"]
     if label:
         lines.append(label)
     return ui.Tip(
