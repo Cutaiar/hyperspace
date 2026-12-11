@@ -1240,8 +1240,9 @@ def _drop_retired_factory_keys(rows: Iterable[Binding]) -> tuple[list[Binding], 
     with a note per row. Returns (rows, the notes)."""
     out, notes = [], []
     for b in rows:
-        key = (b.source, b.target, b.op, b.value)
-        why = RETIRED_FACTORY_KEYS.get(key)
+        why = next((w for (source, target, op, value), w in RETIRED_FACTORY_KEYS.items()
+                    if b.enabled and b.source == source and b.target == target
+                    and b.op == op and b.value == value), None)
         if why is None:
             out.append(b)
         else:

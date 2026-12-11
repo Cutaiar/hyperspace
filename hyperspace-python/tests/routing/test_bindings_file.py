@@ -334,3 +334,20 @@ def test_a_devices_key_that_is_no_list_is_no_map(tmp_path):
     assert not t.refused and t.error == ""
     (tmp_path / routing.MIDI_MAP).write_text("{}")
     assert Bindings.load(path).refused                     # the default name still counts
+
+
+def test_a_binding_with_a_list_value_does_not_crash_the_load(tmp_path):
+    path = bindings_path(tmp_path)
+    rows = [{"source": "key:X", "target": "ui.panel", "op": "toggle", "value": [1, 2]}]
+    path.write_text(json.dumps({"schema": SCHEMA, "profile": "apc40", "bindings": rows}))
+    t = Bindings.load(path)
+    assert any(b.source == "key:X" for b in t.bindings)
+
+
+def test_a_disabled_slash_row_the_owner_touched_is_kept(tmp_path):
+    path = bindings_path(tmp_path)
+    row = {"source": "key:SLASH", "target": "ui.cheatsheet", "op": "toggle",
+           "value": 1.0, "enabled": False}
+    path.write_text(json.dumps({"schema": SCHEMA, "profile": "apc40", "bindings": [row]}))
+    t = Bindings.load(path)
+    assert any(b.source == "key:SLASH" for b in t.bindings)
