@@ -343,22 +343,32 @@ def test_an_edit_that_closes_a_mixed_ramps_deck_step_leaves_its_meta_step_held_t
     assert [s.label for s in rig.meta_undo.stack][-2:] == ["panel: both", "panel: later"]
 
 
-def test_a_ramp_that_takes_over_another_is_an_undo_step_of_its_own(rig):
+@pytest.mark.parametrize("during", ["set", "take-over", "cancel-other"])
+def test_what_comes_during_a_ramp_joins_its_step_so_an_undo_never_rewinds_it_halfway(rig, during):
     undo.install(rig.undo)
     _frame(rig, SETTLE)
     t = rig.api.hello("telephone")
     bright, speed = rig.reg["shape.1.bright"], rig.reg["shape.1.speed"]
     bright.set_norm(0.0)
+    speed.set_norm(0.0)
+    alpha_was = rig.reg["shape.1.lines_alpha"].norm
     _frame(rig, SETTLE)
-    _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=2.0), label="up")
-    _frame(rig, 30)
-    was = (bright.norm, speed.norm)
-    _send(rig, t, _set("shape.1.speed", norm=0.9 if was[1] < 0.5 else 0.1),
-          _ramp("shape.1.bright", norm=0.0, over=1.0), label="down")
-    _frame(rig, 70 + 2 * SETTLE)
-    assert labels(rig)[-2:] == ["telephone: up", "telephone: down"]
+    _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=1.0), _ramp("shape.1.speed", norm=1.0, over=1.0),
+          label="up")
+    _frame(rig, 20)
+    if during == "set":
+        alpha = rig.reg["shape.1.lines_alpha"]
+        _send(rig, t, _set("shape.1.lines_alpha", norm=0.2 if alpha.norm > 0.5 else 0.8))
+    elif during == "take-over":
+        _send(rig, t, _ramp("shape.1.bright", norm=0.5, over=0.5))
+    else:
+        _send(rig, t, Command("cancel", "shape.1.bright"))
+    _frame(rig, 80 + SETTLE)
+    assert rig.api.glides == [] and not rig.undo.keeping
+    assert labels(rig).count("telephone: up") == 1 and labels(rig)[-1] == "telephone: up"
     rig.undo.undo()
-    assert (bright.norm, speed.norm) == pytest.approx(was, abs=1e-6)
+    assert (bright.norm, speed.norm) == pytest.approx((0.0, 0.0), abs=1e-6)
+    assert rig.reg["shape.1.lines_alpha"].norm == pytest.approx(alpha_was)
 
 
 def test_a_ramp_made_first_on_a_latched_stack_is_reached_by_the_undo_key(rig):

@@ -165,22 +165,18 @@ def test_two_batches_landed_before_a_tick_are_two_undo_steps(rig):
     assert a.norm == pytest.approx(0.1) and b.norm == pytest.approx(was_b)
 
 
-def test_a_command_after_a_load_in_its_batch_is_checked_again_against_the_new_graph(rig):
+def test_a_press_is_the_last_command_of_its_batch_so_a_load_strands_nothing(rig):
     s = surface.Surface(deck=rig.deck)
     t = s.hello("panel", role=surface.PANEL)
-    gs = rig.loaded_patch.graph
-
-    def load():
-        gs.land(gs.spec, gs.doc)
-        rig.reg.remove("shape.1.speed")
-
-    rig.reg.trigger("test.load", "load", load)
+    fired = []
+    rig.reg.trigger("test.load", "load", lambda: fired.append(1))
     bright = rig.reg["shape.1.bright"]
-    reply = _one(s, t, _set("shape.1.bright", norm=0.2), Command("press", "test.load"),
-                 _set("shape.1.speed", norm=0.9))
-    assert not reply.ok and reply.refusal.code == "no-param" and reply.refusal.at == 2
-    assert "an earlier command loaded a patch" in reply.refusal.words
-    assert len(reply.results) == 2 and bright.norm == pytest.approx(0.2)
+    was = bright.norm
+    reply = _one(s, t, Command("press", "test.load"), _set("shape.1.bright", norm=0.2))
+    assert not reply.ok and reply.refusal.code == "bad-command" and reply.refusal.at == 0
+    assert fired == [] and bright.norm == pytest.approx(was)
+    assert _one(s, t, _set("shape.1.bright", norm=0.2), Command("press", "test.load")).ok
+    assert fired == [1]
 
 
 def test_an_owned_param_has_its_base_written_and_the_reply_names_its_performer(rig):
