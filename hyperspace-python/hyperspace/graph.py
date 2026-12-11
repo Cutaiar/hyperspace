@@ -5703,17 +5703,25 @@ class HandsLayer(Node):
 
 
 class HandsGuide(Node):
-    """The guide alone: the guide and the tethers' labels
-    of the hands its geometry settled, into `Ghost.guide_tex`, for the
-    outputs that show the hands — when the hands are drawn inside the
-    scene and no hands' layer of that geometry runs to draw it
-    (`Ghost.layer(…, hands=False)`). Its own SYSTEM line. Kept per node
-    (a second hands node's guide is its own Ghost's)."""
+    """The guide alone, as a picture: the guide and the tethers' labels of
+    the hands its geometry settled (`Ghost.guide_tex`), which a composite
+    lays on (`Ghost.composite_guide`). Beside a layer of the same hands
+    (`beside`) it draws nothing: its picture is the guide that layer split
+    out, and None while the layer holds its guide itself (`HandsLayer.
+    split`). Alone — the hands are drawn inside the scene and no layer of
+    them runs — it draws the guide (`Ghost.layer(…, hands=False)`), with
+    its own SYSTEM line. Kept per node (a second hands node's guide is its
+    own Ghost's)."""
 
     KIND = "layer"
     INPUTS: ClassVar[dict[str, str]] = {"hands": GEOMETRY}
     OUTPUT = IMAGE
     MAKES = True
+
+    def __init__(self, name: str, after: tuple[Node, ...] = (),
+                 beside: HandsLayer | None = None, **inputs: Node | None):
+        super().__init__(name, (*after, beside) if beside is not None else after, **inputs)
+        self.beside = beside
 
     def ghost(self, frame: Frame):
         geo = self.inputs["hands"]
@@ -5722,7 +5730,7 @@ class HandsGuide(Node):
     def run(self, frame: Frame) -> None:
         r, geo = frame.r, self.inputs["hands"]
         frame.data[self.name] = None
-        if geo is None:
+        if geo is None or getattr(self, "beside", None) is not None:
             return
         gh = geo.ghost(frame)
         try:
@@ -5738,10 +5746,29 @@ class HandsGuide(Node):
         frame.stats["split_guide"] = bool(frame.stats.get("split_guide")) or got is not None
 
     def image(self, frame: Frame) -> moderngl.Texture | None:
+        beside = getattr(self, "beside", None)
+        if beside is not None:
+            return beside.guide_image(frame)
         return frame.data.get(self.name)
 
     def guide_image(self, frame: Frame) -> moderngl.Texture | None:
-        return frame.data.get(self.name)
+        return self.image(frame)
+
+    def alpha(self, frame: Frame) -> float:
+        gh = self.ghost(frame)
+        return float(gh.state.alpha) if gh is not None else 1.0
+
+    def lay(self, frame: Frame, dst: moderngl.Framebuffer, rect: tuple, blend: str,
+            opaque: bool, flip: tuple[bool, bool] = (False, False),
+            scene_depth: moderngl.Texture | None = None) -> None:
+        """Plain over (and depth-aware: a guide has no depth) is
+        `Ghost.composite_guide`'s blend; add and screen are `Renderer.lay`'s."""
+        if blend in ("over", "depth"):
+            gh = self.ghost(frame)
+            if gh is not None and self.image(frame) is not None:
+                gh.composite_guide(dst, rect, opaque=opaque, flip=flip)
+            return
+        super().lay(frame, dst, rect, blend, opaque, flip, None)
 
 
 def _advance_fx(frame: Frame) -> None:
@@ -7126,6 +7153,22 @@ def _effects_of(node: Node | None) -> list[Effect]:
     return out
 
 
+def _run_of(node: Node | None) -> list[Effect]:
+    """The effects picture `node` runs through, first first, seen through
+    each composite on the way by its `under` (what a composite lays over is
+    not of the run): the effects under a hands overlay are the run's."""
+    out: list[Effect] = []
+    seen: set[int] = set()
+    while isinstance(node, (Effect, Composite)) and id(node) not in seen:
+        seen.add(id(node))
+        if isinstance(node, Composite):
+            node = node.inputs["under"]
+            continue
+        out.insert(0, node)
+        node = node.inputs["image"]
+    return out
+
+
 def _number_order(node: Node) -> int:
     """A node's number (`scene` 1, `scene.2` 2, `shape.3` 3 …): the order
     the cameras of the geometries are chosen in (`set_seen_through`) and
@@ -7400,13 +7443,16 @@ class _Build:
             hands = hands_of(name)
             src = self._one(f"{name}.hands")
             mine = self._one(f"{hands}.layer.hands")
+            beside = None
             if (f"{hands}.layer" in self.reached and src is not None and mine is not None
                     and mine.src == src.src):
-                # its layer's own split-out guide: the layer draws the same
-                # hands, so it draws their guide too (one pass, as ever)
-                return self.node(f"{hands}.layer")
+                # its layer draws the same hands, so it draws their guide
+                # too (one pass): this node shows what the layer split out
+                got = self.node(f"{hands}.layer")
+                beside = got if isinstance(got, HandsLayer) else None
             n = split_instance(hands)[1]
-            return self._keep(HandsGuide(wired_guide_name(n), hands=self._from(f"{name}.hands")))
+            return self._keep(HandsGuide(wired_guide_name(n), beside=beside,
+                                         hands=self._from(f"{name}.hands")))
         pin = scene_pin(name)
         if pin is not None and pin[1] == "cover":
             # a scene's faces' coverage mask, made once (each scene its own)
@@ -7641,11 +7687,7 @@ class _Build:
         self._stacks()
         # the run: All outputs' picture back through its effects (what
         # `frame.fx_on` asks)
-        run: list[Effect] = []
-        n = self._from(f"{ALL_OUTPUTS}.image")
-        while isinstance(n, Effect) and n not in run:
-            run.insert(0, n)
-            n = n.inputs["image"]
+        run = _run_of(self._from(f"{ALL_OUTPUTS}.image"))
         for e in run:
             e.placed = None
         g.run = tuple(e.effect for e in run)
@@ -7670,7 +7712,7 @@ class _Build:
             # (the users an end counts are settled through the layers'
             # pictures, `Output.settle`: the layers run first)
             end.after = layers
-            end.chained = any(e.effect in g.run for e in _effects_of(end.inputs["image"]))
+            end.chained = any(e.effect in g.run for e in _run_of(end.inputs["image"]))
         outputs = []
         # (each delay's write, so a walk back through a delay finds its picture)
         writes_of = {w.delay: w for w in [*self.built, *writes] if isinstance(w, DelayWrite)}
