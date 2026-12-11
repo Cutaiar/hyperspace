@@ -20,7 +20,10 @@ feed, and the fast feeds it subscribed to.
   ended, a client came or went. `Watch.observe` compares a few numbers once
   a frame, in the scene-setter slot: an idle engine costs that and nothing
   more. The feed is a log of the last `EVENTS` events by sequence number; a
-  client that fell behind it is told ``gap`` and reads a snapshot.
+  ``serial`` event takes the place of one at the log's end, so a steady
+  writer (a ramp, a knob turned) holds one entry, not one a frame. A client
+  whose place is not in the log (it fell behind, or its number is from
+  another run) is told ``gap`` and reads a snapshot.
 - **A fast feed** (`Feed`) is a client's subscription to a set of ids. Once
   a frame it holds, for each id that changed since it was last taken, the
   base's norm, the effective norm, whether a performer owns it and whether a
@@ -148,15 +151,19 @@ class Watch:
     serial: int | None = None
     marks: dict[int, tuple] = field(default_factory=dict)       # id(deck) → (epoch, table, landing)
 
+    held: dict[int, tuple] = field(default_factory=dict)        # id(deck) → the objects marked
+
     def say(self, event: dict[str, Any]) -> None:
         self.seq += 1
+        if event.get("kind") == "serial" and self.log and self.log[-1].get("kind") == "serial":
+            self.log.pop()
         self.log.append({"seq": self.seq, **event})
 
-    def since(self, seq: int) -> dict[str, Any]:
+    def since(self, seq: Any) -> dict[str, Any]:
         """The events after `seq`: ``{"seq": now, "events": [...]}``, or a
-        lone ``gap`` when the log no longer holds the first one wanted."""
+        lone ``gap`` when the log does not hold the place `seq` names."""
         first = self.log[0]["seq"] if self.log else self.seq + 1
-        if seq < first - 1:
+        if isinstance(seq, bool) or not isinstance(seq, int) or not first - 1 <= seq <= self.seq:
             return {"seq": self.seq, "events": [{"seq": self.seq, "kind": "gap"}]}
         return {"seq": self.seq, "events": [e for e in self.log if e["seq"] > seq]}
 
@@ -167,9 +174,13 @@ class Watch:
             self.say({"kind": "serial", "serial": s})
         self.serial = s
         for deck in decks_of(surface):
-            now = (surface.epoch_of(deck), table_mark(deck.table), id(landing_of(deck)))
+            landing = landing_of(deck)
+            now = (surface.epoch_of(deck), table_mark(deck.table), id(landing))
             was = self.marks.get(id(deck))
             self.marks[id(deck)] = now
+            # the objects whose ids are marked, kept alive so no other takes their id
+            self.__dict__.setdefault("held", {})[id(deck)] = (
+                getattr(deck.table, "bindings", None), landing)
             if was is None:
                 continue
             words = surface.words(deck)
@@ -178,7 +189,6 @@ class Watch:
             if now[1] != was[1]:
                 self.say({"kind": "table", "deck": words})
             if now[2] != was[2]:
-                landing = landing_of(deck)
                 name = landing[0] if isinstance(landing, tuple) and landing else None
                 self.say({"kind": "patch", "deck": words, "name": name})
 
@@ -207,12 +217,14 @@ class Feed:
                 continue
             try:
                 now = (round(p.norm, 6), round(p.eff_norm, 6), pid in self.owned, pid == learning)
-            except Exception:  # noqa: BLE001, S112 — a getter that will not read now is skipped this frame
+                if self.told.get(pid) == now:
+                    continue
+                said = p.text()
+            except Exception:  # noqa: BLE001, S112 — a param that will not read now is skipped this frame
                 continue
-            if self.told.get(pid) != now:
-                self.told[pid] = now
-                self.waiting[pid] = {"norm": now[0], "eff": now[1], "owned": now[2],
-                                     "learning": now[3], "text": p.text()}
+            self.told[pid] = now
+            self.waiting[pid] = {"norm": now[0], "eff": now[1], "owned": now[2],
+                                 "learning": now[3], "text": said}
 
     def take(self) -> dict[str, dict[str, Any]]:
         out, self.waiting = self.waiting, {}
@@ -220,10 +232,15 @@ class Feed:
 
 
 def subscribe(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, Any]:
-    """`by` watches `ids` from now on (none: it watches nothing); an id its
-    deck lacks is said, not kept. Everything watched is sent once, whole."""
+    """`by` watches `ids` from now on (none: it watches nothing). An id its
+    deck lacks is said ``unknown``, and a trigger or a text param, which has
+    no norm to send, ``unwatched``; neither is kept. Everything watched is
+    sent once, whole."""
     deck = surface.deck_of(by)
     want = list(dict.fromkeys(ids))
-    known = [i for i in want if deck.reg.get(i) is not None]
+    params = {i: deck.reg.get(i) for i in want}
+    known = [i for i, p in params.items()
+             if p is not None and p.kind not in (Kind.TRIGGER, Kind.TEXT)]
     by.feed = Feed(tuple(known)) if known else None
-    return {"ids": known, "unknown": [i for i in want if i not in known]}
+    return {"ids": known, "unknown": [i for i, p in params.items() if p is None],
+            "unwatched": [i for i, p in params.items() if p is not None and i not in known]}

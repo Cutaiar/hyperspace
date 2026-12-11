@@ -8,7 +8,8 @@ node it belongs to, kind, group, part, label, tip, range, taper and detents,
 choices, its value as it stands (``default``, ``default_norm``,
 ``default_text``: the fresh value when the registry is fresh), readouts at the
 ends, and the persist, modulatable and alias flags. `names` is
-`named_tapers()`, built once.
+`named_tapers()`, built once: it reads the effect files for their `amount`
+tapers, so it is never built a param at a time.
 
 Imports `params`, `tapers`, `fx` and `view`."""
 
@@ -42,7 +43,8 @@ def num(x: Any) -> Any:
 
 
 def named_tapers() -> dict[int, str]:
-    """Taper object id → the name it is kept under in `tapers` or `fx`."""
+    """Taper object id → the name it is kept under in `tapers` or `fx`, or
+    `fx.amount_taper(hi)` for an effect's `amount` taper."""
     out: dict[int, str] = {}
     for mod, pre in ((tapers, "tapers"), (fxmod, "fx")):
         for k, v in vars(mod).items():
@@ -50,6 +52,8 @@ def named_tapers() -> dict[int, str]:
                 out.setdefault(id(v), f"{pre}.{k}")
     for knob in tapers.KNOBS:
         out.setdefault(id(knob.t), f"tapers.KNOBS[{knob.key}]")
+    for hi, made in amount_tapers().items():
+        out.setdefault(id(made), f"fx.amount_taper({num(hi)})")
     return out
 
 
@@ -58,10 +62,6 @@ def taper_record(p: Param, names: dict[int, str]) -> dict | None:
     if t is None:
         return None
     name = names.get(id(t))
-    if name is None:
-        for hi, cached in amount_tapers().items():
-            if cached is t:
-                name = f"fx.amount_taper({num(hi)})"
     marks: list[Any] = sorted({0, t.steps // 4, t.steps // 2, 3 * t.steps // 4, t.steps,
                     *([t.unity] if t.unity is not None else [])})
     return {"name": name, "steps": t.steps, "log": t.log, "unity": t.unity,

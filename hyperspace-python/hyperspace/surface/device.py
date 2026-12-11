@@ -12,8 +12,8 @@ The drain is capped per frame (`MAX_BATCHES`, all clients together), as the
 OSC device caps its datagrams, and each client may have at most `QUEUE`
 batches waiting: a client that sends faster than the frame lands them is
 refused (`busy`) at once rather than let its queue grow. A batch's reply goes
-to the `answer` it was sent with, in the frame it lands. A landing, an answer
-or a ramp that raises is this device's error line, never the frame's end:
+to the `answer` it was sent with, in the frame it lands. A landing, an answer,
+a ramp or the events' reading that raises is this device's error line, never the frame's end:
 the batch is answered `failed`, and the rest of the queue and the ramps go on.
 
 Imports the package's `clients`, `commands`, `engine` and `refusal`; names no
@@ -76,7 +76,10 @@ class ClientsDevice:
                 said = said or f"{by.id}'s answer raised {type(e).__name__}: {e}"[:120]
         stepped = self.surface.step(now)          # the ramps step whatever the batches did
         said = said or stepped[:120]
-        self.surface.observe()                    # the events and the fast feeds
+        try:
+            self.surface.observe()                # the events and the fast feeds
+        except Exception as e:  # noqa: BLE001 — the reading never stops the frame
+            said = said or f"the events raised {type(e).__name__}: {e}"[:120]
         self.error = said
         if said:
             raise RuntimeError(said)

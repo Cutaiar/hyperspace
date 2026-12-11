@@ -77,7 +77,7 @@ def test_a_snapshot_says_an_armed_learn_and_a_running_ramp(rig):
 def test_an_idle_engine_builds_no_snapshot_and_says_nothing(rig, monkeypatch):
     t = rig.api.hello("telephone")
     _frame(rig)
-    seq = rig.api.watch.seq
+    seq = rig.api.watched.seq
 
     def no(*a, **k):
         raise AssertionError("a snapshot built unasked")
@@ -85,7 +85,7 @@ def test_an_idle_engine_builds_no_snapshot_and_says_nothing(rig, monkeypatch):
     monkeypatch.setattr(rig.api, "snapshot", no)
     rig.api.subscribe(t, [])
     _frame(rig, 30)
-    assert rig.api.watch.seq == seq
+    assert rig.api.watched.seq == seq
 
 
 # ---- the descriptions
@@ -109,7 +109,7 @@ def test_the_descriptions_are_the_parameter_surfaces_records_less_the_values(rig
 def test_a_batch_says_who_wrote_what_and_the_serial_moves(rig):
     t = rig.api.hello("telephone")
     _frame(rig)
-    seq = rig.api.watch.seq
+    seq = rig.api.watched.seq
     rig.cd.send(t, Batch(t.id, (Command("set", "shape.1.bright", {"norm": 0.3}),)))
     _frame(rig)
     events = rig.api.events(seq)["events"]
@@ -122,17 +122,17 @@ def test_a_batch_says_who_wrote_what_and_the_serial_moves(rig):
 def test_a_graph_landing_a_table_edit_and_a_load_are_each_said(rig):
     rig.api.hello("telephone")
     _frame(rig)
-    seq = rig.api.watch.seq
+    seq = rig.api.watched.seq
     gs = rig.loaded_patch.graph
     gs.land(gs.spec, gs.doc)
     _frame(rig)
     graph = [e for e in rig.api.events(seq)["events"] if e["kind"] == "graph"]
     assert graph and graph[0]["epoch"] == rig.api.epoch_of(rig.deck)
-    seq = rig.api.watch.seq
+    seq = rig.api.watched.seq
     rig.table.add(Binding("hand:0", "shape.1.bright", "push", 0.25))
     _frame(rig)
     assert "table" in _kinds(rig, seq)
-    seq = rig.api.watch.seq
+    seq = rig.api.watched.seq
     rig.loaded_patch.landing = ("kinetic-tunnel", None, None)
     _frame(rig)
     patch = [e for e in rig.api.events(seq)["events"] if e["kind"] == "patch"]
@@ -153,7 +153,7 @@ def test_a_client_coming_and_going_and_a_ramp_ending_are_said(rig):
 
 def test_a_reader_that_fell_off_the_log_is_told_gap(rig):
     for i in range(reading.EVENTS + 10):
-        rig.api.watch.say({"kind": "serial", "serial": i})
+        rig.api.watched.say({"kind": "table", "deck": "the deck"})
     got = rig.api.events(3)
     assert got["events"] == [{"seq": got["seq"], "kind": "gap"}]
     latest = rig.api.events(got["seq"] - 2)["events"]
@@ -165,7 +165,7 @@ def test_a_reader_that_fell_off_the_log_is_told_gap(rig):
 def test_a_fast_feed_sends_what_it_watches_once_then_only_what_changed(rig):
     t = rig.api.hello("telephone")
     said = rig.api.subscribe(t, ["shape.1.bright", "shape.1.speed", "nope.1.x"])
-    assert said == {"ids": ["shape.1.bright", "shape.1.speed"], "unknown": ["nope.1.x"]}
+    assert said == {"ids": ["shape.1.bright", "shape.1.speed"], "unknown": ["nope.1.x"], "unwatched": []}
     _frame(rig)
     first = rig.api.take_feed(t)
     assert set(first) == {"shape.1.bright", "shape.1.speed"}
@@ -208,3 +208,72 @@ def test_a_client_reads_one_snapshot_a_quarter_second_at_most(rig):
     assert isinstance(rig.api.snapshot(other), dict)
     _frame(rig, 16)
     assert isinstance(rig.api.snapshot(t), dict)
+
+
+def test_a_surface_from_before_a_hot_reload_still_reads(rig):
+    t = rig.api.hello("telephone")
+    del rig.api.__dict__["watch"]
+    del t.__dict__["feed"]
+    _frame(rig)
+    assert rig.api.events(0)["seq"] == 0 and rig.api.take_feed(t) == {}
+
+
+def test_the_descriptions_read_the_effect_files_once_and_are_paced(rig, monkeypatch):
+    from hyperspace.surface import schema
+    calls = []
+    real = schema.amount_tapers
+    monkeypatch.setattr(schema, "amount_tapers", lambda: calls.append(1) or real())
+    t = rig.api.hello("telephone")
+    assert isinstance(rig.api.describe(t), dict) and len(calls) == 1
+    again = rig.api.describe(t)
+    assert isinstance(again, surface.Refusal) and again.code == "busy"
+
+
+def test_a_param_that_will_not_read_is_skipped_and_the_other_feeds_go_on(rig):
+    t, other = rig.api.hello("telephone"), rig.api.hello("plugin", role=surface.PLUGIN)
+    rig.api.subscribe(t, ["shape.1.bright"])
+    rig.api.subscribe(other, ["shape.1.speed"])
+    rig.reg["shape.1.bright"].fmt = lambda v: 1 / 0
+    _frame(rig)
+    assert rig.api.take_feed(t) == {} and "shape.1.speed" in rig.api.take_feed(other)
+    assert rig.cd.error == ""
+
+
+def test_a_batch_that_fails_partway_still_says_what_it_wrote(rig):
+    t = rig.api.hello("telephone")
+    rig.reg["shape.1.speed"].put = lambda v: 1 / 0
+    seq = rig.api.watched.seq
+    rig.cd.send(t, Batch(t.id, (Command("set", "shape.1.bright", {"norm": 0.3}),
+                                Command("set", "shape.1.speed", {"norm": 0.3}))))
+    _frame(rig)
+    written = [e for e in rig.api.events(seq)["events"] if e["kind"] == "written"]
+    assert written and written[0]["ids"] == ["shape.1.bright"]
+
+
+def test_a_steady_writer_holds_one_serial_event_not_one_a_frame(rig):
+    rig.api.hello("telephone")
+    _frame(rig)
+    for i in range(200):
+        rig.reg["shape.1.bright"].set_norm((i % 10) / 10)
+        _frame(rig)
+    kinds = [e["kind"] for e in rig.api.watched.log]
+    assert kinds.count("serial") == 1 and kinds[-1] == "serial"
+
+
+@pytest.mark.parametrize("since", [10_000, -5, "3", None, True])
+def test_a_place_the_log_does_not_hold_is_a_gap(rig, since):
+    rig.api.hello("telephone")
+    assert [e["kind"] for e in rig.api.events(since)["events"]] == ["gap"]
+
+
+@pytest.mark.parametrize("ids", ["shape.1.bright", [{"id": "x"}], None, [1]])
+def test_a_subscription_that_is_not_a_list_of_ids_is_refused(rig, ids):
+    t = rig.api.hello("telephone")
+    got = rig.api.subscribe(t, ids)
+    assert isinstance(got, surface.Refusal) and got.code == "bad-command"
+
+
+def test_a_trigger_or_a_text_param_is_said_unwatched(rig):
+    t = rig.api.hello("telephone")
+    got = rig.api.subscribe(t, ["grip.target", "shape.1.reset", "shape.1.bright"])
+    assert got == {"ids": ["shape.1.bright"], "unknown": [], "unwatched": ["grip.target", "shape.1.reset"]}
