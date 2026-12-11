@@ -421,6 +421,7 @@ def draw_tip(tip: Tip, width: float = TIP_W) -> None:
     label-left, value-right across `width`."""
     imgui.push_text_wrap_pos(width)
     imgui.push_style_var(imgui.StyleVar_.item_spacing, imgui.ImVec2(6, 3))
+    imgui.dummy(imgui.ImVec2(width - TIP_PAD, 0))     # the card is this wide even when its words are short
     if tip.eyebrow:
         imgui.push_font(_FONTS["micro"], FONT_MICRO)
         imgui.text_colored(FAINT, tip.eyebrow.upper())
