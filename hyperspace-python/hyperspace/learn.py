@@ -661,7 +661,9 @@ def settle_pair(ask: PairAsk, choice: str, reg: Registry | None = None) -> str:
     meta = is_meta_row(new) or any(is_meta_row(x) for x in gone)
     taken_route = any(not is_meta_row(x) for x in gone)
     label = f"pair {new.target}"
-    if not is_meta_row(new) or taken_route:
+    if (not is_meta_row(new) or taken_route) and reg is not None:
+        undo.push_on(reg, label)            # the stack of the deck the rows are on
+    elif not is_meta_row(new) or taken_route:
         undo.push(label)
     if meta:
         undo.push_meta(label)
@@ -1304,8 +1306,9 @@ class Learn:
         row; the prompt's Replace removes whoever holds it at this moment,
         not whoever did when the question was asked). A route of the
         loaded patch's: no file is written. One undo step
-        (undo.py): the rows it took out come back with a Ctrl+Z."""
-        undo.push(f"learn {b.target}")
+        (undo.py), on this Learn's deck's stack: the rows it took out come back
+        with a Ctrl+Z there."""
+        undo.push_on(self.reg, f"learn {b.target}")
         table = self.table
         gone = [x for x in table.of(b.scheme)
                 if x.op in MOD_OPS and self.same_source(x.source, b.source)]

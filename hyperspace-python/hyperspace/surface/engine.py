@@ -42,8 +42,10 @@ from ..routing import is_macro
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import ALONE, GRAPH_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
 from .glide import Glide, Hold
-from .read import Watch, describe, snapshot, subscribe, values
+from .questions import Asked, standing
+from .read import Watch, decks_of, describe, snapshot, subscribe, values
 from .refusal import (
+    ANSWERED,
     BAD_COMMAND,
     BAD_VALUE,
     BUSY,
@@ -56,6 +58,7 @@ from .refusal import (
     NO_GESTURE,
     NO_NODE,
     NO_PARAM,
+    NO_QUESTION,
     NOT_YOURS,
     NOTHING,
     REFUSED,
@@ -196,6 +199,7 @@ class Surface:
         """Once a frame, in the scene-setter slot: the events, and every fast feed read."""
         seq = self.watched.seq
         self.watched.observe(self)
+        self.asked.observe(self, decks_of(self))
         if any(e.get("kind") in ("graph", "table", "patch") for e in self.watched.log
                if e["seq"] > seq):
             self._let_go()
@@ -360,7 +364,7 @@ class Surface:
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
         select, an undo or a redo writes none of its own: none for those)."""
-        ids = list(dict.fromkeys(x.id for x in commands if x.verb not in NO_ID))
+        ids = list(dict.fromkeys(x.id for x in commands if x.verb not in (*NO_ID, "answer")))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
 
@@ -455,6 +459,8 @@ class Surface:
             return why
         if cmd.verb == "select":
             return self._select(c, deck, cmd)
+        if cmd.verb == "answer":
+            return self._answer(c, cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
@@ -482,6 +488,39 @@ class Surface:
             return lambda: (p.fire(), _result(p, deck))[1]
         return Refusal(BAD_COMMAND, f"no verb {cmd.verb!r}")
 
+
+    # ---- questions ----
+
+    @property
+    def asked(self) -> Asked:
+        """The questions the engine holds (`questions.Asked`), made on first use."""
+        got = self.__dict__.get("questions")
+        if got is None:
+            got = self.__dict__["questions"] = Asked()
+        return got
+
+    def _answer(self, c: Client, cmd: Command) -> Landing | Refusal:
+        q = self.asked.open.get(cmd.id)
+        if q is not None and not standing(q):         # what it asked about went since
+            self.asked.close(self, q, None, None)
+            q = None
+        if q is None:
+            done = self.asked.closed.get(cmd.id)
+            if done is not None and done.answer is not None:
+                return Refusal(ANSWERED, f"already answered: {done.answer}"
+                                         + (f", by {done.by}" if done.by else ""))
+            if done is not None:
+                return Refusal(NO_QUESTION, f"{cmd.id} was withdrawn: what it asked about changed")
+            return Refusal(NO_QUESTION, f"no question {cmd.id} is open")
+        choice = cmd.args["choice"]
+        if choice not in q.choices:
+            return Refusal(BAD_VALUE, f"{cmd.id} is answered with {', '.join(q.choices)}, "
+                                      f"not {choice!r}")
+
+        def land() -> dict[str, Any]:
+            said = self.asked.settle(self, q, choice, c.id, f"{c.id}: {choice}")
+            return {"verb": "answer", "id": q.id, "choice": choice, "said": said}
+        return land
 
     # ---- the selection ----
 
