@@ -1,0 +1,671 @@
+"""List every place the control panel reaches into the engine, and every place
+the engine reaches back into the panel, as one JSON document and a TSV of the
+writes.
+
+    .venv/bin/python tools/panel_reach.py OUT_DIR
+
+The panel is `PANEL`: the `ui*.py` modules, `graphview.py` and
+`hands/panel.py`. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
+`fonts`) are neither side. Every other module of the package is the engine.
+
+A **site** is one maximal expression the panel evaluates against the engine:
+an attribute chain, a subscript or a call whose root is
+
+- a name an import binds to an engine module or to a symbol of one
+  (`routing.TAB_KEYS`, `Owned`);
+- a handle the app hands the panel (`HANDLES`: `panel.router`,
+  `self.reg`), read off a panel (`panel`, `self` inside `ui.Panel`, `p`);
+- a function parameter whose name is an engine object's (`PARAMS`: `router`,
+  `table`, `view`);
+- a local bound from any of the above, in the same function (`p =
+  panel.reg.get(pid)` makes `p.set(v)` a site of `p`'s class).
+
+A site is a **write** when it is assigned, deleted, augmented or passed to
+`setattr`, or when its call ends in a name `WRITE` matches; otherwise a
+**read**. Its **class** comes from what its root stands for (`MODULE_CLASS`,
+`HANDLE_CLASS`), refined by the attribute names on the chain (`REFINE`).
+Both rules are name heuristics: a site's class and kind say what its words
+say, not what it does, and the TSV lets a reader check every write.
+
+Beside the engine sites the tool counts the panel's own flow state, the
+attributes of `ui.Panel` and the module-level state the panel keeps for a
+modal, a sheet, a question or a selection (`FLOW`), and every engine module
+that imports the panel or reads a panel attribute (`back`).
+
+The output is deterministic for a given tree.
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PKG = ROOT / "hyperspace"
+SCHEMA = "hyperspace.panel-reach/1"
+
+LIBS = ("dkit", "imgui_gl", "fonts")
+
+
+def panel_files(pkg: Path = PKG) -> list[Path]:
+    return sorted([*pkg.glob("ui*.py"), pkg / "graphview.py", pkg / "hands" / "panel.py"])
+
+
+def module_name(path: Path, pkg: Path = PKG) -> str:
+    parts = path.relative_to(pkg).with_suffix("").parts
+    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+
+
+def is_panel(mod: str) -> bool:
+    return mod.startswith("ui") and "." not in mod or mod in ("graphview", "hands.panel")
+
+
+def is_lib(mod: str) -> bool:
+    return mod.split(".")[0] in LIBS
+
+
+# What a handle the app sets on the panel holds, by the engine area it stands for.
+HANDLES = {
+    "reg": "params", "registry": "params", "control": "control", "audio": "audio",
+    "view": "view", "renderer": "render", "router": "routing", "learn": "learn",
+    "undo": "undo", "meta_undo": "undo", "lfos": "lfo", "envs": "envelope", "seq": "sequencer",
+    "deck": "deck", "meta": "deck", "pointer": "deck", "playing": "playlist",
+    "library": "library", "bank": "library", "devices": "devices", "midi": "midi",
+    "pad": "gamepad", "hands": "hands", "hand_settings": "hands", "media": "media",
+    "canvas_tap": "outputs", "canvas": "outputs", "preview": "previews", "monitor": "previews",
+    "recorder": "media", "output": "overlay", "outputs": "outputs", "displays": "displays",
+    "clock": "tempo", "fade": "pacing", "watchdog": "watchdog", "render_watch": "watchdog",
+    "reloader": "hotreload",
+}
+PANEL_ROOTS = ("panel", "pn")
+# Handles any panel-side object may carry as its own attribute (`graphview.Edit.reg`).
+SELF_HANDLES = ("reg", "registry", "router", "table", "learn", "undo", "library", "lib",
+                "deck", "meta", "clock", "lfos", "envs", "seq")
+PANEL = "<panel>"   # a local that holds the panel itself
+
+# Function parameters named for an engine object.
+PARAMS = {
+    "router": "routing", "table": "routing", "reg": "params", "registry": "params",
+    "deck": "deck", "meta": "deck", "clock": "tempo", "lfos": "lfo",
+    "envs": "envelope", "seq": "sequencer", "learn": "learn", "undo": "undo",
+    "library": "library", "lib": "library", "renderer": "render",
+    "devices": "devices", "media": "media", "audio": "audio", "control": "control",
+    "param": "params", "prm": "params",
+}
+
+CLASSES = (
+    "param", "table/route", "graph", "library/file", "device", "learn", "modal/question",
+    "selection/ui-state", "picture/texture", "stats/meters/lanes", "clock/tempo",
+    "deck/crossfade", "undo", "static",
+)
+
+# The engine area a module stands for.
+MODULE_CLASS = {
+    "params": "param", "tapers": "param", "control": "param", "interfaces": "param",
+    "interface_map": "param", "writes": "undo", "undo": "undo",
+    "routing": "table/route", "routing_sources": "table/route", "modifiers": "table/route",
+    "modbank": "table/route", "modgraph": "table/route", "lfo": "table/route",
+    "envelope": "table/route", "sequencer": "table/route", "seq_page": "table/route",
+    "patterns": "table/route", "bindings": "table/route", "groupwords": "table/route",
+    "graph": "graph", "fx": "graph", "view": "graph", "render": "graph", "nodemode": "graph",
+    "stack": "graph", "field": "graph", "fractal": "graph", "mandel": "graph", "world": "graph",
+    "geometry": "graph", "surfaces": "graph", "surfacelist": "graph", "masks": "graph",
+    "crops": "graph", "shapeframe": "graph", "placement": "graph", "framewords": "graph",
+    "dream": "graph", "ghost": "graph", "hot_slots": "graph",
+    "library": "library/file", "loadable": "library/file", "patches": "library/file",
+    "playlist": "library/file", "sharedfile": "library/file", "config": "library/file",
+    "schema": "library/file", "offline": "library/file",
+    "devices": "device", "devicelist": "device", "midi": "device", "midiports": "device",
+    "osc": "device", "hands": "device", "gamepad": "device", "kinect": "device",
+    "apc40": "device", "poi": "device", "poi_guide": "device", "totem": "device",
+    "bridge": "device", "pads": "device", "desk_heard": "device", "node_desk": "device",
+    "generic": "device", "multitouch": "device", "displays": "device", "hotplug": "device",
+    "bodytrack": "device", "skeleton": "device", "handmesh": "device", "handmodels": "device",
+    "pinch": "device", "grip": "device", "motion": "device", "segment": "device",
+    "bandrig": "device", "idle_lights": "device",
+    "learn": "learn",
+    "outputs": "picture/texture", "previews": "picture/texture", "media_tex": "picture/texture",
+    "replay": "picture/texture", "media": "picture/texture", "overlay": "picture/texture",
+    "glsl": "picture/texture", "fractal_gl": "picture/texture",
+    "audio": "stats/meters/lanes", "analysis": "stats/meters/lanes",
+    "analyzer": "stats/meters/lanes", "analyzer_pool": "stats/meters/lanes",
+    "bands": "stats/meters/lanes", "watchdog": "stats/meters/lanes",
+    "pacing": "stats/meters/lanes", "hotreload": "stats/meters/lanes",
+    "tempo": "clock/tempo", "linkfollow": "clock/tempo",
+    "deck": "deck/crossfade", "players": "deck/crossfade", "pointer": "deck/crossfade",
+}
+HANDLE_CLASS = {h: MODULE_CLASS.get(m, "param") for h, m in HANDLES.items()}
+HANDLE_CLASS |= {"playing": "deck/crossfade", "output": "deck/crossfade"}
+
+# Words on a chain that move a site to a narrower class, first match wins.
+REFINE = (
+    (re.compile(r"^(texture|tex|tex_id|thumb\w*|preview\w*|image|picture|fbo|inset)$"),
+     "picture/texture"),
+    (re.compile(r"^(gpu\w*|ms|fps|stats?|meter\w*|lanes?|level\w*|peak\w*|spectrum|history"
+                r"|drops?|cost\w*|status|health|load)$"), "stats/meters/lanes"),
+    (re.compile(r"^(bpm|beat\w*|bar\w*|phase|tempo|tap|link\w*|clock)$"), "clock/tempo"),
+    (re.compile(r"^(xfade\w*|crossfade\w*|on_air|air|panel_pointer|take|swap)$"),
+     "deck/crossfade"),
+    (re.compile(r"^(question|ask\w*|answer\w*|modal|sheet|conflict\w*|confirm\w*)$"),
+     "modal/question"),
+    (re.compile(r"^(armed|arm|disarm|catch\w*)$"), "learn"),
+    (re.compile(r"^(selected|selection|select\w*|page|focus)$"), "selection/ui-state"),
+)
+
+_VERBS = (
+    "set", "put", "push", "pop", "add", "remove", "delete", "discard", "insert", "append",
+    "extend", "clear", "update", "setdefault", "load", "save", "write", "land", "wire",
+    "unwire", "arm", "disarm", "apply", "move", "rename", "toggle", "reset", "restore", "undo",
+    "redo", "commit", "bind", "unbind", "spawn", "swap", "replace", "drop", "create", "new",
+    "start", "stop", "play", "pause", "seek", "record", "take", "cut", "nudge", "tap", "mark",
+    "step", "pick", "install", "import", "export", "copy", "paste", "duplicate", "attach",
+    "detach", "enable", "disable", "resync", "rescan", "forget", "splice", "connect",
+    "disconnect", "retake", "retarget", "assign", "claim", "release", "give", "grab", "hold",
+    "let_go", "trigger", "fire", "send", "open", "close", "edit", "make", "declare",
+    "register", "adopt", "accept", "answer", "resolve", "go", "jump", "restart", "reload",
+    "sort", "reorder", "tidy", "fit", "follow", "calibrate", "press", "ride", "group",
+    "ungroup", "show", "hide", "point", "park",
+)
+# A verb, alone or with a suffix after an underscore: `set`, `set_base`, `wire_as_saved`;
+# never a longer word that starts with one (`startswith`, `settle`, `address`).
+WRITE = re.compile(r"^(" + "|".join(_VERBS) + r")(_\w+)?$")
+# A suffix that makes a verb a question: `wire_node_kind`, `wire_error`, `set_of`.
+QUERY = re.compile(r"_(kind|kinds|of|error|errors|refusal|name|names|label|text|ok|able|for"
+                   r"|key|keys|id|ids|words|why|note|notes|says|reason|takes|makes|type)$")
+# Methods that change the container they are called on: a write only when the container
+# is the engine's own (a chain, or a local that names one), not a copy the panel built.
+CONTAINER = {"append", "add", "extend", "insert", "update", "pop", "clear", "setdefault",
+             "remove", "discard", "replace", "split", "copy"}
+
+# Panel-held flow state: a modal, a sheet, a question, a pending choice, a selection.
+FLOW = re.compile(r"(modal|sheet|question|conflict|confirm|pending|picking|armed|selected"
+                  r"|selection|_sel$|^page$|dialog|removal|drag)")
+
+
+def _chain(node: ast.AST) -> tuple[ast.AST, list[str]]:
+    """The root of an attribute/subscript/call chain and its attribute names, outermost
+    last."""
+    names: list[str] = []
+    while True:
+        if isinstance(node, ast.Attribute):
+            names.append(node.attr)
+            node = node.value
+        elif isinstance(node, ast.Subscript):
+            node = node.value
+        elif isinstance(node, ast.Call):
+            node = node.func
+        else:
+            return node, names[::-1]
+
+
+class Scan(ast.NodeVisitor):
+    """One panel module's sites."""
+
+    def __init__(self, path: Path, engine: set[str]):
+        self.path = path
+        self.mod = module_name(path)
+        self.engine = engine
+        self.imports: dict[str, str] = {}      # bound name -> engine module
+        self.sites: list[dict] = []
+        self.flow: Counter = Counter()
+        self.scopes: list[dict[str, str]] = [{}]   # local name -> class
+        self.aliases: list[set[str]] = [set()]     # locals bound to an engine object itself
+        self.func: list[str] = ["<module>"]
+        self.cls: list[str] = []
+        self.parents: dict[ast.AST, ast.AST] = {}
+        self.taken: set[int] = set()
+        self.panel_mods: dict[str, str] = {}   # name an import binds -> the panel module
+        self.calls: list[tuple[tuple[str, str], int, str]] = []   # ((module, name), line, caller)
+
+    # imports ------------------------------------------------------------
+    def _engine_of(self, absolute: str) -> str | None:
+        parts = absolute.split(".")
+        for n in range(len(parts), 0, -1):
+            cand = ".".join(parts[:n])
+            if cand in self.engine:
+                return cand
+        return None
+
+    def _absolute(self, mod: str | None, level: int) -> str:
+        here = self.mod.split(".")[:-1]
+        if level == 0:
+            return (mod or "").removeprefix("hyperspace.").removeprefix("hyperspace")
+        base = here[: len(here) - (level - 1)] if level > 1 else here
+        return ".".join([*base, *(mod.split(".") if mod else [])])
+
+    def visit_Import(self, node: ast.Import) -> None:
+        for a in node.names:
+            if a.name.split(".")[0] == "hyperspace":
+                e = self._engine_of(a.name.removeprefix("hyperspace."))
+                if e:
+                    self.imports[a.asname or a.name.split(".")[0]] = e
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        if node.level == 0 and not (node.module or "").startswith("hyperspace"):
+            return
+        base = self._absolute(node.module, node.level)
+        for a in node.names:
+            full = f"{base}.{a.name}" if base else a.name
+            if is_panel(full):
+                self.panel_mods[a.asname or a.name] = full
+            elif is_panel(a.name) and not base:
+                self.panel_mods[a.asname or a.name] = a.name
+            full = f"{base}.{a.name}" if base else a.name
+            e = self._engine_of(full) or self._engine_of(base)
+            if e:
+                self.imports[a.asname or a.name] = e
+
+    # scopes ---------------------------------------------------------------
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        self.cls.append(node.name)
+        self.generic_visit(node)
+        self.cls.pop()
+
+    def visit_FunctionDef(self, node) -> None:
+        scope: dict[str, str] = {}
+        args = [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs]
+        for a in args:
+            ann = ast.unparse(a.annotation) if a.annotation is not None else ""
+            engine_ann = [w for w in re.findall(r"[A-Za-z_]\w*", ann) if w in self.imports]
+            if "Panel" in ann:
+                scope[a.arg] = PANEL
+            elif engine_ann:
+                m = self.imports[engine_ann[0]]
+                scope[a.arg] = MODULE_CLASS.get(m) or MODULE_CLASS.get(m.split(".")[0], "param")
+            elif a.arg in PARAMS and a.arg not in PANEL_ROOTS:
+                scope[a.arg] = MODULE_CLASS.get(PARAMS[a.arg], "param")
+        self.scopes.append(scope)
+        self.aliases.append(set(scope))
+        self.func.append(".".join([*self.cls, node.name]))
+        for stmt in node.body:
+            self.visit(stmt)
+        self.func.pop()
+        self.aliases.pop()
+        self.scopes.pop()
+
+    visit_AsyncFunctionDef = visit_FunctionDef
+
+    def _local(self, name: str) -> str | None:
+        for s in reversed(self.scopes):
+            if name in s:
+                return s[name]
+        return None
+
+    # roots -----------------------------------------------------------------
+    def _root_class(self, node: ast.AST) -> tuple[str, str, list[str]] | None:
+        """(how, class, names) if `node`'s chain reaches the engine."""
+        root, names = _chain(node)
+        if not isinstance(root, ast.Name):
+            return None
+        rid = root.id
+        panelish = (rid in PANEL_ROOTS and self._local(rid) in (None, PANEL)) \
+            or self._local(rid) == PANEL or (rid == "self" and self.cls[-1:] == ["Panel"])
+        if panelish and names and names[0] in HANDLES:
+            return "handle", HANDLE_CLASS[names[0]], names
+        if rid == "self" and names and names[0] in SELF_HANDLES:
+            return "handle", HANDLE_CLASS.get(names[0]) or MODULE_CLASS.get(
+                PARAMS.get(names[0], ""), "param"), names
+        if rid in ("reg", "registry") and self._local(rid) is None and rid not in self.imports:
+            return "local", "param", names
+        if rid in self.imports and self._local(rid) is None:
+            m = self.imports[rid]
+            top = m.split(".")[0]
+            cls = MODULE_CLASS.get(m) or MODULE_CLASS.get(top) or "param"
+            return "import:" + m, cls, names
+        loc = self._local(rid)
+        if loc is not None and loc != PANEL:
+            return "local", loc, names
+        return None
+
+    def _refine(self, cls: str, names: list[str], call: bool, name_used: str) -> str:
+        for n in names[1:] if names else []:
+            for pat, c in REFINE:
+                if pat.match(n):
+                    return c
+        if not call and names and (names[-1].isupper() or names[-1][:1].isupper()):
+            return "static" if cls != "picture/texture" else cls
+        if not names and (name_used.isupper() or name_used[:1].isupper()) and not call:
+            return "static"
+        return cls
+
+    def _record(self, node: ast.AST, write: bool, how_override: str | None = None) -> None:
+        if id(node) in self.taken:
+            return
+        found = self._root_class(node)
+        if not found:
+            return
+        how, cls, names = found
+        root, _ = _chain(node)
+        call = isinstance(node, ast.Call)
+        last = names[-1] if names else root.id
+        if write and how == "handle" and len(names) == 1 and isinstance(node, ast.Attribute):
+            return   # the app handing the panel a handle: wiring, not a write
+        if call and WRITE.match(last.lstrip("_")) and not QUERY.search(last):
+            write = True
+            if last in CONTAINER and how == "local" and len(names) == 1 \
+                    and root.id not in self.aliases[-1]:
+                write = False
+        if call and not names and how.startswith("import:"):
+            # a function an import binds: classify by its own name
+            write = write or bool(WRITE.match(root.id.lstrip("_"))
+                                  and not QUERY.search(root.id))
+        cls = self._refine(cls, names, call, root.id)
+        if cls == "static" and write:
+            cls = MODULE_CLASS.get(how.removeprefix("import:"), "param")
+        text = ".".join([root.id, *names]) + ("()" if call else "")
+        self.sites.append({
+            "module": self.mod, "line": node.lineno, "function": self.func[-1],
+            "how": how, "kind": "write" if write else "read", "class": cls, "chain": text,
+        })
+        for sub in ast.walk(node):
+            if sub is not node and isinstance(sub, (ast.Attribute, ast.Subscript, ast.Call)):
+                r, _n = _chain(sub)
+                if r is root:
+                    self.taken.add(id(sub))
+        self.taken.add(id(node))
+
+    # expressions -------------------------------------------------------------
+    def _outer(self, node: ast.expr) -> ast.expr:
+        """The maximal chain `node` is part of."""
+        cur = node
+        while True:
+            par = self.parents.get(cur)
+            if isinstance(par, ast.Attribute) and par.value is cur or isinstance(par, ast.Subscript) and par.value is cur or isinstance(par, ast.Call) and par.func is cur:
+                cur = par
+            else:
+                return cur
+
+    def visit_Assign(self, node: ast.Assign) -> None:
+        self.visit(node.value)
+        for t in node.targets:
+            self._target(t, node.value)
+
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+        if node.value is not None:
+            self.visit(node.value)
+            self._target(node.target, node.value)
+
+    def visit_AugAssign(self, node: ast.AugAssign) -> None:
+        self.visit(node.value)
+        self._target(node.target, None, aug=True)
+
+    def visit_Delete(self, node: ast.Delete) -> None:
+        for t in node.targets:
+            self._target(t, None, aug=True)
+
+    def visit_For(self, node: ast.For) -> None:
+        self.visit(node.iter)
+        found = self._root_class(node.iter)
+        if found and isinstance(node.target, ast.Name):
+            self.scopes[-1][node.target.id] = found[1]
+        for s in [*node.body, *node.orelse]:
+            self.visit(s)
+
+    def visit_With(self, node: ast.With) -> None:
+        for item in node.items:
+            self.visit(item.context_expr)
+        for s in node.body:
+            self.visit(s)
+
+    def _target(self, t: ast.expr, value: ast.expr | None, aug: bool = False) -> None:
+        if isinstance(t, (ast.Tuple, ast.List)):
+            for e in t.elts:
+                self._target(e, value if not isinstance(value, ast.Tuple) else None, aug)
+            if isinstance(value, ast.Tuple) and len(value.elts) == len(t.elts):
+                for e, v in zip(t.elts, value.elts):
+                    self._bind(e, v)
+            return
+        if isinstance(t, ast.Name):
+            if value is not None:
+                self._bind(t, value)
+            return
+        if isinstance(t, (ast.Attribute, ast.Subscript)):
+            if self._root_class(t):
+                self._record(t, True)
+            else:
+                root, names = _chain(t)
+                if (isinstance(root, ast.Name) and (root.id in PANEL_ROOTS or root.id == "self")
+                        and names and FLOW.search(names[-1])):
+                    self.flow[names[-1]] += 1
+            for sub in ast.walk(t):
+                if isinstance(sub, ast.Subscript):
+                    self.visit(sub.slice)
+
+    def _bind(self, t: ast.expr, value: ast.expr) -> None:
+        if not isinstance(t, ast.Name):
+            return
+        found = self._root_class(value)
+        if found is None:
+            for sub in ast.walk(value):
+                if isinstance(sub, ast.expr):
+                    found = self._root_class(sub)
+                    if found:
+                        break
+        if found:
+            self.scopes[-1][t.id] = found[1]
+            plain = isinstance(value, (ast.Attribute, ast.Subscript, ast.Name)) or (
+                isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute)
+                and value.func.attr in ("get", "_real", "real", "param", "row", "find"))
+            (self.aliases[-1].add if plain else self.aliases[-1].discard)(t.id)
+        elif t.id in self.scopes[-1]:
+            del self.scopes[-1][t.id]
+            self.aliases[-1].discard(t.id)
+
+    def _callee(self, f: ast.expr) -> tuple[str, str] | None:
+        """The panel function a call names, as (module, name): `panel._slider` is
+        ("ui", "_slider"), `ui_fields.row` ("ui_fields", "row"), a bare `_row` this
+        module's."""
+        if isinstance(f, ast.Name):
+            return (self.mod, f.id)
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name):
+            rid = f.value.id
+            if rid in self.panel_mods:
+                return (self.panel_mods[rid], f.attr)
+            panelish = (rid in PANEL_ROOTS and self._local(rid) in (None, PANEL)) \
+                or self._local(rid) == PANEL or (rid == "self" and self.cls[-1:] == ["Panel"])
+            if panelish and f.attr not in HANDLES:
+                return ("ui", f.attr)
+        return None
+
+    def visit_Call(self, node: ast.Call) -> None:
+        f = node.func
+        callee = self._callee(f)
+        if callee is not None:
+            self.calls.append((callee, node.lineno, self.func[-1]))
+        if isinstance(f, ast.Name) and f.id == "setattr" and node.args:
+            tgt = node.args[0]
+            if self._root_class(tgt):
+                self._record(tgt, True)
+        outer = self._outer(node)
+        if outer is node or not isinstance(outer, ast.Call):
+            self._record(outer if outer is not node else node, False)
+        self.generic_visit(node)
+
+    def visit_Attribute(self, node: ast.Attribute) -> None:
+        self._record(self._outer(node), False)
+        self.generic_visit(node)
+
+    def visit_Name(self, node: ast.Name) -> None:
+        par = self.parents.get(node)
+        if isinstance(par, (ast.Attribute, ast.Subscript, ast.Call)) and \
+                getattr(par, "value", getattr(par, "func", None)) is node:
+            return
+        if isinstance(node.ctx, ast.Load) and node.id in self.imports \
+                and self._local(node.id) is None:
+            self._record(node, False)
+
+    def run(self) -> Scan:
+        tree = ast.parse(self.path.read_text())
+        for parent in ast.walk(tree):
+            for child in ast.iter_child_nodes(parent):
+                self.parents[child] = parent
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                self.visit(node)
+        for stmt in tree.body:
+            if not isinstance(stmt, (ast.Import, ast.ImportFrom)):
+                self.visit(stmt)
+        return self
+
+
+def back_reaches(pkg: Path, engine: set[str]) -> list[dict]:
+    """Engine modules that import the panel or read an attribute off a panel."""
+    out = []
+    for path in sorted(pkg.rglob("*.py")):
+        mod = module_name(path, pkg)
+        if mod not in engine:
+            continue
+        tree = ast.parse(path.read_text())
+        panel_imports: Counter = Counter()
+        attrs: Counter = Counter()
+        for n in ast.walk(tree):
+            if isinstance(n, ast.ImportFrom):
+                names = [n.module or ""] if n.module else [a.name for a in n.names]
+                if n.module and n.level == 0 and not n.module.startswith("hyperspace"):
+                    continue
+                for nm in [*names, *(a.name for a in n.names)]:
+                    leaf = nm.split(".")[-1]
+                    if is_panel(leaf) or leaf == "graphview":
+                        panel_imports[leaf] += 1
+            elif isinstance(n, ast.Import):
+                for a in n.names:
+                    leaf = a.name.split(".")[-1]
+                    if a.name.startswith("hyperspace") and is_panel(leaf):
+                        panel_imports[leaf] += 1
+            elif isinstance(n, ast.Attribute):
+                if isinstance(n.value, ast.Name) and n.value.id == "panel" or isinstance(n.value, ast.Attribute) and n.value.attr == "panel" \
+                        and isinstance(n.value.value, ast.Name) and n.value.value.id in ("h", "app"):
+                    attrs[n.attr] += 1
+        if panel_imports or attrs:
+            out.append({"module": mod, "imports": dict(sorted(panel_imports.items())),
+                        "panel_attrs": dict(sorted(attrs.items()))})
+    return out
+
+
+def widget_sites(scans: list[Scan], sites: list[dict]) -> list[dict]:
+    """Calls into a panel function that writes the engine on the caller's behalf: a
+    widget given a param id (`panel._slider("kaleido.1.zoom")`) is a write at the call,
+    of the class the widget writes. Only a function that writes the engine itself is a
+    writer: a page that calls a writer is not one, so a write counts once at the widget
+    call and once inside the widget, and never again up the page's callers."""
+    writers: dict[tuple[str, str], Counter] = defaultdict(Counter)
+    for s in sites:
+        if s["kind"] == "write" and s["class"] != "static":
+            writers[(s["module"], s["function"].split(".")[-1])][s["class"]] += 1
+    out: list[dict] = []
+    seen: set[tuple] = set()
+    for sc in scans:
+        for callee, line, caller in sc.calls:
+            if callee not in writers or callee == (sc.mod, caller.split(".")[-1]):
+                continue
+            key = (sc.mod, line, callee)
+            if key in seen:
+                continue
+            seen.add(key)
+            cls = writers[callee].most_common(1)[0][0]
+            out.append({"module": sc.mod, "line": line, "function": caller,
+                        "how": "widget", "kind": "write", "class": cls,
+                        "chain": f"{callee[0]}.{callee[1]}()"})
+    return out
+
+
+def scan(pkg: Path = PKG) -> dict:
+    files = panel_files(pkg)
+    allmods = {module_name(p, pkg): p for p in pkg.rglob("*.py")}
+    engine = {m for m in allmods if not is_panel(m) and not is_lib(m) and m != "__init__"}
+    # an engine package counts by its own name too (`media`, `hands`)
+    engine |= {m.split(".")[0] for m in engine}
+    engine -= {"hands.panel"}
+    sites: list[dict] = []
+    flow: dict[str, Counter] = {}
+    imports: dict[str, list[str]] = {}
+    lines: dict[str, int] = {}
+    scans = []
+    for f in files:
+        s = Scan(f, engine).run()
+        scans.append(s)
+        sites += s.sites
+        flow[s.mod] = s.flow
+        imports[s.mod] = sorted(set(s.imports.values()))
+        lines[s.mod] = len(f.read_text().splitlines())
+    sites += widget_sites(scans, sites)
+    sites.sort(key=lambda r: (r["module"], r["line"], r["chain"]))
+    return {"sites": sites, "flow": flow, "imports": imports, "lines": lines,
+            "back": back_reaches(pkg, engine)}
+
+
+def summarise(res: dict) -> dict:
+    sites = res["sites"]
+    by_class: dict[str, Counter] = defaultdict(Counter)
+    by_module: dict[str, Counter] = defaultdict(Counter)
+    by_engine: Counter = Counter()
+    by_how: Counter = Counter()
+    func_classes: dict[str, set] = defaultdict(set)
+    func_writes: Counter = Counter()
+    for s in sites:
+        by_class[s["class"]][s["kind"]] += 1
+        by_module[s["module"]][s["class"]] += 1
+        by_module[s["module"]]["_" + s["kind"]] += 1
+        how = s["how"]
+        by_how[how.split(":")[0]] += 1
+        if how.startswith("import:"):
+            by_engine[how.split(":")[1].split(".")[0]] += 1
+        key = f'{s["module"]}:{s["function"]}'
+        if s["class"] != "static":
+            func_classes[key].add(s["class"])
+        if s["kind"] == "write":
+            func_writes[key] += 1
+    engine_imported = sorted({m.split(".")[0] for ms in res["imports"].values() for m in ms})
+    flow_total: Counter = Counter()
+    for c in res["flow"].values():
+        flow_total.update(c)
+    wide = sorted(((len(v), k, sorted(v)) for k, v in func_classes.items()), reverse=True)[:25]
+    return {
+        "schema": SCHEMA,
+        "panel_modules": len(res["lines"]),
+        "panel_lines": sum(res["lines"].values()),
+        "engine_modules_imported": engine_imported,
+        "sites": len(sites),
+        "reads": sum(1 for s in sites if s["kind"] == "read"),
+        "writes": sum(1 for s in sites if s["kind"] == "write"),
+        "by_class": {c: dict(sorted(by_class[c].items())) for c in CLASSES if c in by_class},
+        "by_how": dict(sorted(by_how.items())),
+        "by_engine_module": dict(sorted(by_engine.items(), key=lambda kv: (-kv[1], kv[0]))),
+        "by_panel_module": {
+            m: {"lines": res["lines"][m], "imports": len(res["imports"][m]),
+                **dict(sorted(by_module[m].items()))}
+            for m in sorted(res["lines"], key=lambda m: -sum(
+                v for k, v in by_module[m].items() if not k.startswith("_")))
+        },
+        "widest_functions": [{"function": k, "classes": cs} for _n, k, cs in wide],
+        "most_writes": [{"function": k, "writes": n}
+                        for k, n in sorted(func_writes.items(), key=lambda kv: (-kv[1], kv[0]))[:25]],
+        "panel_flow_state": dict(sorted(flow_total.items(), key=lambda kv: (-kv[1], kv[0]))),
+        "engine_reaches_back": res["back"],
+    }
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 2:
+        print("usage: panel_reach.py OUT_DIR", file=sys.stderr)
+        return 2
+    out = Path(argv[1])
+    out.mkdir(parents=True, exist_ok=True)
+    res = scan()
+    summary = summarise(res)
+    (out / "summary.json").write_text(json.dumps(summary, indent=1, sort_keys=False) + "\n")
+    rows = ["module\tline\tfunction\tclass\tchain"]
+    rows += [f'{s["module"]}\t{s["line"]}\t{s["function"]}\t{s["class"]}\t{s["chain"]}'
+             for s in res["sites"] if s["kind"] == "write"]
+    (out / "writes.tsv").write_text("\n".join(rows) + "\n")
+    print(f'{summary["sites"]} sites: {summary["reads"]} reads, {summary["writes"]} writes, '
+          f'{len(summary["engine_modules_imported"])} engine modules imported')
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
