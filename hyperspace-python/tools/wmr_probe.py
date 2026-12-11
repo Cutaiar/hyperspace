@@ -6,6 +6,7 @@ over Bluetooth, and answer the questions only the controller can.
     uv run python tools/wmr_probe.py --listen          # watch what it sends with no command sent
     uv run python tools/wmr_probe.py --record reverb.jsonl          # …and keep a tape of every report
     uv run python tools/wmr_probe.py --check --side left --out reverb-left.json --record reverb-left.jsonl
+    uv run --with bumble==0.0.236 python tools/wmr_probe.py --dongle usb:2357:0604 --want 2   # through a USB dongle
 
 **Pairing.** Hold the Windows button until the controller turns on. Take
 off the battery cover and press the small button near the wrist-strap end
@@ -17,8 +18,9 @@ anything else holding it: hidapi opens it exclusively.
 macOS's own Bluetooth stack cannot pair a Reverb G2 controller: it runs
 service discovery before pairing, and the controller stops answering
 discovery on a link that is not yet paired, so the link drops after 5 s and
-the controller never becomes a HID device. This probe reads only a controller
-that is already a HID device on this machine.
+the controller never becomes a HID device. ``--dongle`` reads the controllers
+through a USB Bluetooth dongle instead, paired by this tool's own host stack
+(`wmr_bumble`): put each in pairing mode and leave System Settings alone.
 
 **Connecting** sends the controller the commands a Windows Mixed Reality
 driver sends over Bluetooth, in order: a reset of its internal state, a
@@ -50,6 +52,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import signal
 import statistics
 import struct
 import sys
@@ -266,9 +269,11 @@ def side_of(d: dict) -> str:
 
 def describe(d: dict) -> str:
     bus = {1: "usb", 2: "bluetooth"}.get(d.get("bus_type"), "?")
+    if d.get("vendor_id") is None:
+        return f"{d.get('product_string')!r}  {bus} through the dongle  address {d.get('path')}"
     kind = CONTROLLER_PIDS.get(d.get("product_id"), "not a known controller")
-    return (f"{d.get('product_string')!r}  {d.get('vendor_id', 0):04x}:{d.get('product_id', 0):04x} "
-            f"({kind})  {bus}  usage {d.get('usage_page', 0):#06x}/{d.get('usage', 0):#04x}  "
+    return (f"{d.get('product_string')!r}  {d.get('vendor_id') or 0:04x}:{d.get('product_id') or 0:04x} "
+            f"({kind})  {bus}  usage {d.get('usage_page') or 0:#06x}/{d.get('usage') or 0:#04x}  "
             f"path {d.get('path')!r}")
 
 
@@ -315,7 +320,7 @@ class Controller:
     def read(self, timeout_ms: int = READ_TIMEOUT_MS) -> bytes:
         r = bytes(self.dev.read(256, timeout_ms) or b"")
         if r:
-            t = time.monotonic()
+            t = getattr(self.dev, "arrival", None) or time.monotonic()
             self.tape.report(self.side, t, r)
             x = self.timing.add(t, r)
             if x is not None:
@@ -446,6 +451,8 @@ def ask(prompt: str, tape: Tape) -> str:
 def measure(c: Controller, seconds: float, tape: Tape, label: str) -> dict:
     """Read for `seconds` on this thread; the timing, the sensors' ranges and
     which input bytes moved."""
+    while c.read(1):     # what came in while the prompt waited is not this step's
+        pass
     c.timing = Timing()
     tape.note(f"start {label}")
     first: bytes | None = None
@@ -474,7 +481,7 @@ def measure(c: Controller, seconds: float, tape: Tape, label: str) -> dict:
     return out
 
 
-def check(info: dict, tape: Tape, out: Path) -> None:
+def check(info: dict, tape: Tape, out: Path, dev=None) -> None:
     found: dict = {"device": {k: info.get(k) for k in
                               ("vendor_id", "product_id", "product_string", "manufacturer_string",
                                "serial_number", "bus_type", "usage_page", "usage", "interface_number")}}
@@ -484,7 +491,7 @@ def check(info: dict, tape: Tape, out: Path) -> None:
         out.write_text(json.dumps(found, indent=2, default=str))
 
     print(f"Checking {describe(info)}")
-    c = Controller(info, tape)
+    c = Controller(info, tape, dev)
     try:
         found["led_paired"] = ask("Before anything is sent: is the ring lit to your eye? "
                                   "(steady / flashing / off)", tape)
@@ -532,7 +539,14 @@ def main(argv=None) -> int:
     p.add_argument("--side", choices=("left", "right", "any"), default="any")
     p.add_argument("--record", type=Path, help="keep every report in this JSON-lines tape")
     p.add_argument("--out", type=Path, default=Path("reverb-findings.json"))
+    p.add_argument("--dongle", metavar="TRANSPORT",
+                   help="read through a USB Bluetooth dongle, e.g. usb:2357:0604 (needs bumble)")
+    p.add_argument("--keys", type=Path, help="the dongle's link keys (default ~/Hyperspace/reverb-g2-keys.json)")
+    p.add_argument("--want", type=int, default=1, help="with --dongle: how many controllers to wait for")
+    p.add_argument("--scan-s", type=float, default=120.0, help="with --dongle: how long to wait for them")
     a = p.parse_args(argv)
+    if a.dongle:
+        return main_dongle(a)
 
     try:
         found = controllers()
@@ -570,6 +584,50 @@ def main(argv=None) -> int:
                 c.close()
     finally:
         tape.close()
+    return 0
+
+
+def main_dongle(a) -> int:
+    """`main` with the controllers paired and read through a USB dongle."""
+    try:
+        from tools import wmr_bumble
+    except ImportError:  # run as a script: tools/ is the first path entry
+        import wmr_bumble
+    try:
+        radio = wmr_bumble.Radio(a.dongle, a.keys or wmr_bumble.KEYS)
+    except ImportError:
+        print("bumble is not installed: run with `uv run --with bumble==0.0.236 ...`", file=sys.stderr)
+        return 2
+    tape = Tape(a.record)
+    try:
+        bonded = radio.bonded()
+        print(f"Waiting up to {a.scan_s:.0f} s for {a.want} controller(s): put a new one in pairing "
+              f"mode; switch on one that has paired here before ({len(bonded)} known).")
+        links = radio.find(a.want, a.scan_s)
+        if a.side != "any":
+            links = [k for k in links if side_of(k.info()) == a.side]
+        if not links:
+            print("No controller connected.")
+            return 1
+        for k in links:
+            print(describe(k.info()))
+        if a.list:
+            return 0
+        if a.check:
+            check(links[0].info(), tape, a.out, links[0])
+            return 0
+        cs = [Controller(k.info(), tape, k) for k in links]
+        if not a.listen:
+            for c in cs:
+                print(f"{c.side}: connecting…")
+                print(json.dumps(c.connect(a.out), indent=2, default=str))
+        watch(cs, tape)
+        for c in cs:
+            c.stop()
+    finally:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)  # a second Ctrl-C must not cut the radio's shutdown
+        tape.close()
+        radio.close()
     return 0
 
 
