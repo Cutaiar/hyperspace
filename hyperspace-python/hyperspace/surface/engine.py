@@ -75,6 +75,7 @@ META_KINDS = ("output", rgraph.ALL_OUTPUTS, rgraph.CANVAS)
 # the edit layer's words for a node or a wire the graph lacks (`graphview`)
 NOT_IN_GRAPH = "is not in the patch's graph"
 NO_WIRE = ": no such wire"
+PRESS_LAST = "a press lands last in its batch (it may load a patch); send what follows it in a batch of its own"
 
 NOT_KIND = {
     Kind.CONTINUOUS: "a norm or a value",
@@ -237,6 +238,10 @@ class Surface:
         landings: list[Landing] = []
         stacks: set[str] = set()
         for i, cmd in enumerate(batch.commands):
+            if cmd.verb == "press" and i < len(batch.commands) - 1:
+                # a press may load a patch, and what follows was checked against the old
+                # graph: it would land after the load or not at all, never whole
+                return self._refused(Refusal(BAD_COMMAND, PRESS_LAST, i), deck)
             got = self._check(c, deck, cmd)
             if isinstance(got, Refusal):
                 return refused(got.placed(i))
@@ -252,23 +257,13 @@ class Surface:
         hold = gesture if gesture is not None else Hold()
         hold.landing = True
         if batch.phase in ("", "begin"):
-            self._push(c, deck, batch, label, stacks, hold)
+            hold = self._push(c, deck, batch, label, stacks, hold)
         if batch.phase == "begin" and gesture is not None:
-            self.__dict__.setdefault("gestures", {})[(c.id, batch.gesture)] = gesture
+            self.__dict__.setdefault("gestures", {})[(c.id, batch.gesture)] = hold
         results = []
         self._hold = hold
-        epoch, reg = self.epoch_of(deck), deck.reg
         try:
             for i, landing in enumerate(landings):
-                if self.epoch_of(deck) != epoch or deck.reg is not reg:
-                    # an earlier command loaded a patch: each command after it is checked
-                    # again, against the graph that is there now
-                    got = self._check(c, deck, batch.commands[i])
-                    if isinstance(got, Refusal):
-                        words = f"{got.words}; an earlier command loaded a patch, and what landed before it stays"
-                        return self._reply(deck, ok=False, refusal=Refusal(got.code, words, i),
-                                           results=results)
-                    landing = got
                 try:
                     results.append(landing())
                 except Exception as e:  # noqa: BLE001 — a write that raises is said, never the frame's end
@@ -290,21 +285,26 @@ class Surface:
         return self._reply(deck, results=results)
 
     def _push(self, c: Client, deck: Any, batch: Batch, label: str, stacks: set[str],
-              hold: Hold) -> None:
+              hold: Hold) -> Hold:
         """The batch's undo step, before its first write, on each stack it
         touches: held open (`hold`) when it ramps or begins a gesture, unless
         it lands the graph (a step that carries the section, which nothing
-        holds); a step a held control keeps open left to that control, the
-        batch landing in it."""
+        holds); a step a held control or a client's glides keep open left to
+        them, the batch landing in it. Returns the hold the batch lands under:
+        `hold`, or the glides' hold it joined."""
         held = {"meta" if is_meta_id(x.id) else "deck" for x in batch.commands if x.verb == "ramp"}
         if batch.phase == "begin":
             held = {"meta" if p == "meta" else "deck" for p in stacks}
         graph = "graph" in stacks
+        joined: Hold | None = None
         for part in sorted({"meta" if p == "meta" else "deck" for p in stacks}):
             stack = (getattr(deck, "undo", None) or undo.watching(deck.reg) if part == "deck"
                      else undo.installed_meta())
-            if stack is not None and stack.keeping and not self._ramping(stack):
-                continue        # a held control's step is left to it: the batch lands in it
+            if stack is not None and stack.keeping:
+                # a held control's step, or one a client's glides hold: the batch lands in
+                # it (a glide's later writes never fall into a step of the batch's own)
+                joined = joined or self._holding(stack)
+                continue
             load = graph and part == "deck"         # a step that holds the graph section, never held
             if part in held and stack is not None and not load:
                 hold.stacks.append(stack)
@@ -313,6 +313,13 @@ class Surface:
                 undo.push_on(deck.reg, label, load=load, own=True)
             else:
                 undo.push_meta(label, own=True)
+        if joined is None:
+            return hold
+        # the batch's glides (and a gesture it begins) join the hold already there
+        joined.stacks += hold.stacks
+        joined.live += hold.live
+        joined.landing = True
+        return joined
 
     def _gesture_of(self, c: Client, batch: Batch) -> Hold | Refusal | None:
         """The hold a gesture's batch lands under: a new one for ``begin``,
@@ -397,10 +404,11 @@ class Surface:
             return out
         return start
 
-    def _ramping(self, stack: Any) -> bool:
-        """Is `stack`'s kept step one a client's glides hold (and not a held
-        control's, nor a gesture's, which a batch lands in)?"""
-        return any(stack in g.hold.stacks for g in self.__dict__.get("glides", []) if not g.ended)
+    def _holding(self, stack: Any) -> Hold | None:
+        """The hold of a client's glides that keeps `stack`'s step open, if
+        any (None: a held control's, or nothing kept)."""
+        return next((g.hold for g in self.__dict__.get("glides", [])
+                     if not g.ended and stack in g.hold.stacks), None)
 
     def _cancel(self, p: Param) -> int:
         """End the glides on `p` where they are; how many ended. A param both
