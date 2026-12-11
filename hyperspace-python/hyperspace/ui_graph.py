@@ -257,8 +257,8 @@ from contextlib import contextmanager, suppress
 from imgui_bundle import imgui
 from imgui_bundle import imgui_node_editor as ed
 
-from . import graph as rgraph
 from . import (
+    apc40,
     graphview,
     modifiers,
     multitouch,
@@ -290,6 +290,7 @@ from . import (
     ui_tempo,
     undo,
 )
+from . import graph as rgraph
 from . import ui_effect_picker as fxpick
 from .graph import Effect
 from .groupwords import group_title
@@ -4265,8 +4266,8 @@ def _glyph(panel):
     router = ui_routing.router_of(panel)
     if router is None or getattr(router.table, "profile", None) != "apc40":
         return None
-    return lambda src: ui.apc40.glyph(src) if src.partition(":")[0] in ("cc", "note",
-                                                                         "pitch") else None
+    return lambda src: apc40.glyph(src) if src.partition(":")[0] in ("cc", "note",
+                                                                      "pitch") else None
 
 
 def view_centre(panel) -> tuple[float, float]:
@@ -6694,7 +6695,7 @@ def edit_of(panel, view: graphview.View | None = None) -> graphview.Edit | None:
     if view is None:
         view = view_of(panel)
     table = router.table
-    profile = ui.apc40 if getattr(table, "profile", None) == "apc40" else None
+    profile = apc40 if getattr(table, "profile", None) == "apc40" else None
     # render requests reach the loadable patch's graph too (no undo push
     # of their own here: `_act` pushed one; the canvas's render gestures use
     # `render_edit` instead)

@@ -39,8 +39,9 @@ from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import is_macro
+from . import learns
 from .clients import PANEL, PERFORMER, ROLES, Client
-from .commands import ALONE, GRAPH_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
+from .commands import ALONE, GRAPH_VERBS, LEARN_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
 from .glide import Glide, Hold
 from .questions import Asked, standing
 from .read import (
@@ -285,7 +286,7 @@ class Surface:
             landings.append(got)
             if cmd.verb in GRAPH_VERBS:
                 stacks.add("graph")
-            elif cmd.verb not in NO_ID and _watched(deck, cmd.id):
+            elif cmd.verb not in NO_ID and cmd.verb not in LEARN_VERBS and _watched(deck, cmd.id):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
             return self._reply(deck, dry=True,
@@ -484,6 +485,8 @@ class Surface:
             return self._select(c, deck, cmd)
         if cmd.verb == "answer":
             return self._answer(c, cmd)
+        if cmd.verb in LEARN_VERBS:
+            return learns.check(deck, cmd, self.words(deck))
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
