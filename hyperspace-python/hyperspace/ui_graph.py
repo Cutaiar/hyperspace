@@ -5342,44 +5342,38 @@ def _said(v: float | None) -> str:
 
 
 def cable_tip(view: graphview.View, c: graphview.VCable) -> str:
-    """What hovering a cable says: from and to, the reading, the depth."""
-    src = view.owner(c.src_port)
-    dst = view.owner(c.dst_port)
-    a = f"{src[0].label} {src[1].name}" if src and src[1] else c.src_port
-    b = f"{dst[0].label} {dst[1].name}" if dst and dst[1] else c.dst_port
-    lines = [f"{a}  →  {b}  ({c.dst_port.partition(':')[0]})"]
-    if c.kind != "render":
-        lines.append(f"reading {_said(c.live)}")
-    if c.depth is not None:
-        lines.append(f"depth {c.depth:+.2f}")
-    if c.label:
-        lines.append(c.label)
-    if c.dormant:
-        lines.append("dormant")
+    """The cable's words where a menu or the side pane quotes them, derived
+    from its card: the endpoints line, then each row as the words had them."""
+    card = cable_card(view, c)
+    lines = list(card.lines)
+    lines += [f"{f.label} {f.value}" for f in card.facts]
     return "\n".join(lines)
 
 
 def cable_card(view: graphview.View, c: graphview.VCable) -> ui.Tip:
     """Hovering a cable, as a structured card: the two ends drawn, the exact
     endpoints in words, the reading and depth as rows."""
-    src = view.owner(c.src_port)
-    dst = view.owner(c.dst_port)
-    a = f"{src[0].label} {src[1].name}" if src and src[1] else c.src_port
-    b = f"{dst[0].label} {dst[1].name}" if dst and dst[1] else c.dst_port
+    kind, live, dormant = c.kind, c.live, c.dormant
+    depth, label, type_ = c.depth, c.label, c.type
+    src_port, dst_port = c.src_port, c.dst_port
+    src = view.owner(src_port)
+    dst = view.owner(dst_port)
+    a_node = src[0].label if src else src_port
+    b_node = dst[0].label if dst else dst_port
+    a = f"{a_node} {src[1].name}" if src and src[1] else src_port
+    b = f"{b_node} {dst[1].name}" if dst and dst[1] else dst_port
     facts = []
-    if c.kind != "render":
-        facts.append(ui.Fact("reading", "dormant" if c.dormant else _said(c.live),
-                             "warn" if c.dormant or c.live is None else "live"))
-    if c.depth is not None:
-        facts.append(ui.Fact("depth", f"{c.depth:+.2f}"))
-    lines = [f"{a} → {b}  ({c.dst_port.partition(':')[0]})"]
-    if c.label:
-        lines.append(c.label)
+    if kind != "render":
+        facts.append(ui.Fact("reading", "dormant" if dormant else _said(live),
+                             "warn" if dormant or live is None else "live"))
+    if depth is not None:
+        facts.append(ui.Fact("depth", f"{depth:+.2f}"))
+    lines = [f"{a} → {b}  ({dst_port.partition(':')[0]})"]
+    if label:
+        lines.append(label)
     return ui.Tip(
-        eyebrow=f"{c.type} · cable",
-        route=ui.Route(src[0].label if src else c.src_port,
-                       dst[0].label if dst else c.dst_port,
-                       ui.CAUTION if c.dormant else None),
+        eyebrow=f"{type_} · cable",
+        route=ui.Route(a_node, b_node, ui.CAUTION if dormant else None),
         lines=tuple(lines),
         facts=tuple(facts))
 
@@ -5415,8 +5409,7 @@ def pin_card(st: dict, view: graphview.View, pin: str, hit) -> ui.Tip:
         eyebrow=f"{side} · {port.type}",
         title=f"{port.param or port.addr or port.id}{'  ' + stub if stub else ''}",
         lines=tuple(hidden_rows(st, view, pin)),
-        facts=tuple(facts),
-        actions=(ui.Action("", "drag pin to pin to cable it"),))
+        facts=tuple(facts))
 
 
 def group_card(panel, view: graphview.View, g) -> ui.Tip:

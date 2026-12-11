@@ -377,6 +377,18 @@ def _route(route: Route, width: float) -> None:
                 u32(route.color if route.color is not None else LINE), 2.0)
 
 
+def _rule() -> None:
+    """A divider the tooltip window's whole width — edge to edge, not the
+    content region imgui.separator() stops at."""
+    dl = imgui.get_window_draw_list()
+    pos = imgui.get_cursor_screen_pos()
+    left = imgui.get_window_pos().x
+    w = imgui.get_window_width()
+    y = pos.y + 2.0
+    dl.add_line(imgui.ImVec2(left, y), imgui.ImVec2(left + w, y), u32(LINE), 1.0)
+    imgui.dummy(imgui.ImVec2(0, 4.0))
+
+
 def draw_tip(tip: Tip, width: float = TIP_W) -> None:
     """`tip` inside the open tooltip window, in the panel's own hierarchy:
     the eyebrow and hints in the micro face, the title in the reading
@@ -394,7 +406,7 @@ def draw_tip(tip: Tip, width: float = TIP_W) -> None:
     if tip.route is not None:
         _route(tip.route, width)
     if tip.lines or tip.facts:
-        imgui.separator()
+        _rule()
         for line in tip.lines:
             imgui.text_colored(DIM, line)
         x0 = imgui.get_cursor_pos_x()
@@ -404,9 +416,11 @@ def draw_tip(tip: Tip, width: float = TIP_W) -> None:
             color = STATE_TONES.get(fact.tone or "", TEXT)
             vw = imgui.calc_text_size(fact.value).x
             imgui.set_cursor_pos_x(max(imgui.get_cursor_pos_x(), x0 + width - TIP_PAD - vw))
+            imgui.push_text_wrap_pos(x0 + width)      # a state token never wraps mid-word
             imgui.text_colored(color, fact.value)
+            imgui.pop_text_wrap_pos()
     if tip.actions:
-        imgui.separator()
+        _rule()
         for action in tip.actions:
             if action.keys:
                 _kbd_chip(action.keys)
