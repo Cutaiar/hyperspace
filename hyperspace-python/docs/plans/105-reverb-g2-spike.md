@@ -1,4 +1,4 @@
-# Plan 104 — Reverb G2 controllers: the connect spike
+# Plan 105 — Reverb G2 controllers: the connect spike
 
 **Status:** spike run on hardware, nothing in the app. The tools are
 `tools/wmr_probe.py` and, for the USB dongle, `tools/wmr_bumble.py`. Their
@@ -82,7 +82,7 @@ Hand back each `*.json`, each `*.<side>-config.json` and the tapes.
 ## What the controllers said
 
 Run on the MacBook (macOS 26.6, Broadcom BCM4388), with both controllers and
-no headset. The evidence is in [`assets/104-reverb-g2/`](assets/104-reverb-g2/):
+no headset. The evidence is in [`assets/105-reverb-g2/`](assets/105-reverb-g2/):
 each side's `--check` findings (`reverb-<side>.json`), each calibration
 (`reverb-<side>.<side>-config.json`), the two-controller summary
 (`both-dancing.json`), macOS's attempts (`findings-macos-bluetooth.json`), and a filtered
