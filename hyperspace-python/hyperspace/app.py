@@ -101,6 +101,7 @@ from . import (
     ui_client,
     ui_kit,
     ui_media,
+    ui_nav,
 )
 from . import ghost as ghosts
 from . import graph as rgraph
@@ -1459,6 +1460,31 @@ def _open_awake(cfg: dict):
     return awake
 
 
+def _key_chords(router: Any) -> list[tuple[str, frozenset[str]]]:
+    """The table's key rows as (key name, modifiers): what the panel's own
+    key rows settle a chord with (`ui_nav.keys`)."""
+    of = getattr(getattr(router, "table", None), "of", None)
+    return [(b.key_name.upper(), b.modifiers) for b in of("key")] if of is not None else []
+
+
+class FrameKeys:
+    """One frame's view of `Keys`: each key's edge read once and kept, so
+    the table's key rows and the panel's (`ui_nav.keys`) both see a press;
+    the modifiers and holds as `Keys` reads them."""
+
+    def __init__(self, keys: Any):
+        self.keys, self.edges = keys, {}
+
+    def pressed(self, key: int) -> bool:
+        got = self.edges.get(key)
+        if got is None:
+            got = self.edges[key] = self.keys.pressed(key)
+        return got
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.keys, name)
+
+
 class Keys:
     """Edge detection and hold timing over polled key state, across both windows.
 
@@ -2050,7 +2076,13 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
             for key, by in ((glfw.KEY_LEFT_BRACKET, -1), (glfw.KEY_RIGHT_BRACKET, 1)):
                 if keys.pressed(key) and (view := hist.step(by)) is not None:
                     go_view(h.panel, view)
-    on_keys.router.keys(keys)   # key rows: B / ⇧B, R, F1–F8 / ⇧F1–F8, and the rest
+    # key rows: the table's (B / ⇧B, R, F1–F8 / ⇧F1–F8, and the rest) and the
+    # panel's own (H, the number row, - and =: `ui_nav`), over one frame's edges
+    # so a key both name is pressed for both, settled as one chord
+    edges = FrameKeys(keys)
+    on_keys.router.keys(edges, beside=ui_nav.key_chords(h.panel))
+    if h.panel is not None:
+        ui_nav.keys(h.panel, edges, beside=_key_chords(on_keys.router))
     # ↑/↓ ride depth4 toward its range limit, accelerating with hold
     for key, sgn in ((glfw.KEY_UP, 1.0), (glfw.KEY_DOWN, -1.0)):
         hold = keys.held(key, now)
@@ -2742,6 +2774,10 @@ def main(argv: list[str] | None = None) -> None:
     panel.config_error = cfg.get("error", "")   # a config.toml that would not parse
     if router.table.said:                       # what the launch found in bindings.json
         cfg["notes"].append(router.table.said)
+    # the panel's own rows (navigation.json): its keys, and its desk buttons
+    panel.nav = ui_nav.Table.load(home / ui_nav.FILE, cfg.get("midi", {}).get("profile", "apc40"))
+    if panel.nav.said:
+        cfg["notes"].append(panel.nav.said)
     # …or that wants a section renamed, and what the device list did since
     # (the registry appends to this very list, so the page follows)
     panel.config_notes = cfg["notes"]

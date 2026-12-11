@@ -97,6 +97,27 @@ fix deletes the entry and its pointers.
 - **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the named pure leaves.
 - **Cost while it stays:** the panel cannot run in another process, a second panel cannot be built on the API, and a write the panel makes is not a command: no compare-and-set, no client label on its undo step.
 
+### panel-nav-learn
+
+- **Where:** `hyperspace/ui_nav.py` (`check`, `combo`), `<home>/navigation.json`
+- **What it does now:** the panel's navigation controls (the cheat sheet, desk diagram and pad diagram switches, the pad view's drop-down) have no right-click menu and no Learn, and ROUTING lists none of the panel's own rows: a key, desk or pad row on navigation is added or changed by editing `navigation.json` by hand, read at the next launch.
+- **The proper fix:** a Learn and a listing of the panel's own: Learn on a navigation control waits for a key, a desk note or a pad button (the `pressed` events) and writes the row into the panel's table and file; ROUTING lists the panel's rows beside the engine's and edits them.
+- **Cost while it stays:** the owner cannot put a desk button or a key on a section, the cheat sheet or a diagram from the panel, as they could while these were params.
+
+### panel-nav-claims
+
+- **Where:** `hyperspace/ui_nav.py`, `hyperspace/learn.py` (`blocked`), `hyperspace/midi.py` (the press log)
+- **What it does now:** the engine does not know which desk controls a panel's own rows hold. DEVICE ON/OFF and DETAIL VIEW were invariant rows of the engine's table, so a Learn onto them was refused; now nothing of the engine's is on them, so a Learn lands a patch-layer row there and a press then does both, and the press log says the press did nothing.
+- **The proper fix:** a client claims the controls its own rows are on (a `claim` verb, panel-only, kept per client while it is connected); Learn refuses a claimed control as it refuses an invariant one, the desk diagram's pick says so, and the press log names the client.
+- **Cost while it stays:** a Learn onto the panel's desk buttons is no longer refused; a person learning onto DEVICE ON/OFF gets a row that also hides the panel.
+
+### loadable-nav-rows
+
+- **Where:** a loadable patch's patch-layer desk rows (`loadable.py`, `tools/migration/loadables.py`)
+- **What it does now:** a patch-layer row onto a navigation id (`ui.cheatsheet`, `ui.desk`, … — made only by a Learn onto one of those switches with the patch layer up) is kept in the patch and goes dormant: no param of the engine's has the id, and the tool does not lift a loadable's rows into the panel's table.
+- **The proper fix:** decide whether a patch may move the panel at all; if so, the panel reads a loaded patch's rows on navigation ids as its own while the patch is loaded; if not, the tool drops them with a note and a loadable schema bump.
+- **Cost while it stays:** such a row, if any library holds one, silently does nothing.
+
 ### undo-tag-unused
 
 - **Where:** `hyperspace/undo.py:Undo.__init__` (`tag`, `tagged`; `State.tag`, `_differs`, `_restore`)

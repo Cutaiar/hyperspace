@@ -20,7 +20,8 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   however long it runs.
 
 `frame(panel)` runs once a panel frame, first: what the feed sent goes into
-the mirror, the subscription follows what was asked for, an ended drag ends
+the mirror, the event feed's presses are kept for the panel's own rows
+(`take_presses`, `ui_nav`), the subscription follows what was asked for, an ended drag ends
 its gesture. A panel its host gave no client (a tool's screenshot, a test of
 one page) makes one over its own registry the first time a page asks (`of`).
 
@@ -64,6 +65,9 @@ class PanelClient:
         self.said = ""                          # the latest refusal's words
         self.seconds = seconds                  # the time a drag lingers by
         self._n = 0
+        now = api.events(-1)                    # the feed's place now: a gap, its sequence number
+        self.seq, self.run = now["seq"], now["run"]
+        self.presses: list[tuple[str, str | None]] = []   # heard, until `take_presses`
 
     # ---- the frame ----
 
@@ -73,6 +77,7 @@ class PanelClient:
             self.device.poll(1 / 60, self._ticks)
         for pid, e in self.api.take_feed(self.me).items():
             self.mirror[pid] = e
+        self._read_events()
         self.pending = {}
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching:
@@ -91,6 +96,21 @@ class PanelClient:
             if not down and now - at >= linger:
                 del self.drags[key]
                 self.send_batch(Batch(self.me.id, (), gesture=gid, phase="end"))
+
+    def _read_events(self) -> None:
+        """The feed's events since the last frame: the presses kept for the
+        panel's own rows (`take_presses`). A gap loses only presses."""
+        got = self.api.events(self.__dict__.get("seq", -1), self.__dict__.get("run"))
+        self.seq, self.run = got["seq"], got["run"]
+        presses = self.__dict__.setdefault("presses", [])
+        presses += [(e["source"], e.get("layer")) for e in got["events"]
+                    if e.get("kind") == "pressed"]
+
+    def take_presses(self) -> list[tuple[str, str | None]]:
+        """The desk notes and pad buttons pressed since the last take, as
+        (source, the layer up at the press): the ``pressed`` events (`ui_nav`)."""
+        got, self.presses = self.__dict__.get("presses", []), []
+        return got
 
     # ---- reading ----
 

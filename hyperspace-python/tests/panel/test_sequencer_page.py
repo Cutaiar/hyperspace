@@ -113,7 +113,7 @@ def enter(r):
 
 
 def frame(panel):
-    panel.reg["ui.page"].set(PAGE_KEYS.index("seq"))
+    panel.go_page(PAGE_KEYS.index("seq"))
     imgui.new_frame()
     panel.draw(1 / 60, 60.0)
     imgui.end_frame()

@@ -38,7 +38,7 @@ from .. import graph as rgraph
 from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
-from ..routing import is_macro
+from ..routing import Binding, is_macro
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import ALONE, GRAPH_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
 from .glide import Glide, Hold
@@ -364,7 +364,8 @@ class Surface:
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
         select, an undo or a redo writes none of its own: none for those)."""
-        ids = list(dict.fromkeys(x.id for x in commands if x.verb not in (*NO_ID, "answer")))
+        ids = list(dict.fromkeys(x.id for x in commands
+                                 if x.verb not in (*NO_ID, "answer", "light")))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
 
@@ -465,6 +466,8 @@ class Surface:
             return self._undo(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
             return self._graph(c, deck, cmd)
+        if cmd.verb == "light":
+            return self._light(deck, cmd)
         p = deck.reg.get(cmd.id)
         if p is None:
             return Refusal(NO_PARAM, f"there is no param {cmd.id} on {self.words(deck)}")
@@ -488,6 +491,27 @@ class Surface:
             return lambda: (p.fire(), _result(p, deck))[1]
         return Refusal(BAD_COMMAND, f"no verb {cmd.verb!r}")
 
+
+    def _light(self, deck: Any, cmd: Command) -> Landing | Refusal:
+        """A desk note's LED at a velocity (`MetaTable.lights`), drawn by
+        the desk's adapter where none of its rows draws the control."""
+        v = cmd.args["velocity"]
+        if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 127:
+            return Refusal(BAD_VALUE, f"light {cmd.id} takes a velocity from 0 to 127, not {v!r}")
+        try:
+            kind = Binding(cmd.id, "", "toggle").kind
+        except (ValueError, TypeError):
+            kind = None
+        if kind != "note":
+            return Refusal(BAD_COMMAND, f"{cmd.id} is no desk note: only a note has a light to set")
+        meta = getattr(getattr(deck, "table", None), "meta_table", None)
+        if meta is None:
+            return Refusal(BAD_COMMAND, f"{self.words(deck)} has no desk to light")
+
+        def land() -> dict[str, Any]:
+            meta.lights[cmd.id] = v
+            return {"verb": "light", "id": cmd.id, "velocity": v}
+        return land
 
     # ---- questions ----
 

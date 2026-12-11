@@ -18,8 +18,8 @@ The surface is GRAPH, always drawn, with a side pane that shows one view
 at a time (ui_pane.py): the selection's details, or a section,
 each a page's body, one per registry group or two, and a block in it
 whose group the library knows carries its preset strip (ui_loadable.py)
-under the title. `ui.page` is the view: what the pane's chips, a key row,
-a pad or ⌘[ / ⌘] bring up (`PAGE_KEYS`, `Panel.go_page`). A modulated param
+under the title. `Panel.page` is the view: what the pane's chips, a key row,
+a desk button or ⌘[ / ⌘] bring up (`PAGE_KEYS`, `Panel.go_page`, `ui_nav`). A modulated param
 draws its *base* as the handle and a white ghost bar at the *effective*
 value (params.py: `base` vs `eff_norm`), so the setting stays where the
 user put it while a lane rides on top; its tooltip names the performer
@@ -55,6 +55,7 @@ from . import (
     ui_loadable,
     ui_media,
     ui_menu,
+    ui_nav,
     ui_pad,
     ui_pane,
     ui_players,
@@ -1088,13 +1089,14 @@ CHEATSHEET = [
     ("APC40 MASTER PAN", "overlay · click-through (if config allows)"),
 ]
 
-# ---- `ui.page`'s slots ----
+# ---- `Panel.page`'s slots ----
 # there are no pages to switch. GRAPH is always drawn and
 # every other name is a section of its side pane (`ui_pane.SECTIONS`, which
 # also holds what each one's params are), drawn by the body that was the
-# page: `ui.page` is the pane's one view, and setting it shows the section
+# page: `Panel.page` is the pane's one view, and setting it shows the section
 # of that name (`Panel.go_page`). The list stays, in its order,
-# because the param's value is an index and a binding's `set` stores it:
+# because the view is an index and a binding's `set` on `ui.page` stores it
+# (`ui_nav`):
 # every index a key row, a pad or an old show holds names what it always
 # named. Never reorder it; a new section goes at the end. GRAPH's slot
 # shows the selection (the canvas is always there), as does a retired
@@ -1271,7 +1273,7 @@ class Panel:
         self.pad_view = 0       # ui_pad_views.VIEWS: map, faithful, lanes, cockpit
         self.poi_dials = True   # the Poi window (ui_pad.poi_window): shown each time the poi comes on
         self.knob_lab = False   # the knob lab's window (ui_knob_lab.window): off at every launch
-        # the side pane's view, an index into PAGE_KEYS (`ui.page`, `go_page`),
+        # the side pane's view, an index into PAGE_KEYS (`go_page`, `ui_nav`),
         # its one owner (`ui_pane.showing`); GRAPH's slot is the selection, the launch's view
         self.page = PAGE_KEYS.index("graph")
         self._focus_seen = self.page            # what `go_page` last acted on (`_draw`)
@@ -1330,59 +1332,17 @@ class Panel:
         ui_pad_nvg.close(self)
 
     def _register_panel_params(self) -> None:
-        """The panel's own state as ``ui.*`` params: the window, the sheet,
-        the page. Everything else the factory table names (``audio.mic``,
+        """The panel's own settings that are still params: the knob lab's
+        switch and the palette's views. Its navigation is no param
+        (`ui_nav`). Everything else the factory table names (``audio.mic``,
         ``audio.device``, ``app.restart``) is declared by `build_registry`,
         so a key row resolves with or without a panel."""
         r = self.reg
-        if "ui.panel" in r:
+        if "ui.knob_lab" in r:
             return
-        r.toggle("ui.panel", "Control panel",
-                 lambda: self.open, lambda on: setattr(self, "open", bool(on)), group="ui",
-                 persist=False, modulatable=False)
-        r.toggle("ui.cheatsheet", "Cheat sheet",
-                 lambda: self.cheatsheet,
-                 lambda on: setattr(self, "cheatsheet", bool(on)), group="ui",
-                 persist=False, modulatable=False,
-                 tip="Keys, pad and desk legend, bottom-left of this window.")
-        r.toggle("ui.desk", "Desk diagram",
-                 lambda: self.desk,
-                 lambda on: setattr(self, "desk", bool(on)), group="ui",
-                 persist=False, modulatable=False,
-                 tip="The APC40 drawn left of the panel: the controls the layer that is "
-                     "up maps lit, each with the glyph the routing rows print. Hide the "
-                     "panel (H, or the desk's big chip) and it fills the window, every lit "
-                     "control named.")
-        r.toggle("ui.pad_diagram", "Pad diagram",
-                 lambda: self.pad_diagram,
-                 lambda on: setattr(self, "pad_diagram", bool(on)), group="ui",
-                 persist=False, modulatable=False,
-                 tip="The gamepad drawn over the desk, top-left: every control it sends, "
-                     "lit where a row maps it and named with what it does. A grey label "
-                     "is the app's own hand on a free axis (turn, zoom, the 4D spin).")
-        from . import ui_pad_views
-        r.enum("ui.pad_view", "Pad view", lambda: self.__dict__.get("pad_view", 0),
-               lambda i: setattr(self, "pad_view", int(i)), list(ui_pad_views.VIEW_LABELS),
-               group="ui", persist=False, modulatable=False, tip=ui_pad_views.VIEW_TIP)
         from . import ui_knob_lab, ui_palette
         ui_knob_lab.declare(self, r)
         ui_palette.declare(self, r)
-        r.enum("ui.page", "Side pane view", lambda: self.page, lambda i: Panel.go_page(self, i),
-               list(PAGE_KEYS), group="ui", persist=False, modulatable=False,
-               tip="What the graph's side pane shows, at its full height: a section, or graph "
-                   "for what is selected on the canvas. ⌘[ / ⌘] step back and forward.")
-        from . import ui_switcher
-        from .routing import TAB_KEYS
-        for n in range(TAB_KEYS):
-            r.trigger(f"ui.tab.{n}", f"Side pane section {n + 1}",
-                      lambda n=n: ui_switcher.pick(self, n), group="ui", modulatable=False,
-                      tip=f"Show section {n + 1} of the side pane's tab row "
-                          f"(the {(n + 1) % 10} key).")
-        for word, by, key in (("prev", -1, "-"), ("next", 1, "=")):
-            r.trigger(f"ui.tab.{word}", f"Side pane {word} section",
-                      lambda by=by: ui_switcher.step(self, by), group="ui", modulatable=False,
-                      tip=f"Show the section {'before' if by < 0 else 'after'} this one in "
-                          f"the side pane's tab row, round the end (the {key} key).")
 
     def in_meta_section(self) -> bool | str | None:
         """What ⌘Z goes by, through `undo.where`: its meta stack here, else the
@@ -1410,8 +1370,8 @@ class Panel:
         return section in META_SECTIONS
 
     def go_page(self, i) -> None:
-        """`ui.page`'s setter, and `_draw` for an index set straight (⌘[ /
-        ⌘]): slot `i` of `PAGE_KEYS` is the side pane's view from the next
+        """The side pane's view (`ui_nav.go`), and `_draw` for an index set
+        straight (⌘[ / ⌘]): slot `i` of `PAGE_KEYS` is the side pane's view from the next
         draw (`ui_pane.showing`) — its section, or, for GRAPH's slot, the
         selection. No page changes; the canvas is always
         drawn. Saved indices mean what they meant: the section of the name
@@ -2588,6 +2548,7 @@ class Panel:
 
     def _draw(self, dt: float, fps: float) -> None:
         ui_client.frame(self)   # the control API: what the feed sent, what the frame will read
+        ui_nav.frame(self)      # the desk's and the pads' presses on the panel's own rows
         ui_pane.left(self)
         # Replace / Keep, its own window, before anything can return: a
         # held hand learn is never parked behind a hidden or collapsed panel
@@ -2613,7 +2574,7 @@ class Panel:
             return
         # pinned, never dragged: the whole window, or right of the left column
         # while the desk or the pad diagram is up (`panel_left`). H, the
-        # desk's chip and `ui.panel` show and hide it; there is no title bar,
+        # desk's chip and DEVICE ON/OFF (`ui_nav`) show and hide it; there is no title bar,
         # and flush with the OS window it has no corners or border of its own.
         # It stays behind the windows over it (cheat sheet, poi, players)
         # when clicked. The name stays: `replay` and the tests find the page by it.
@@ -2630,7 +2591,7 @@ class Panel:
         self._panel_x = x
         self.ghosts = 0
         self.page = max(0, min(self.page, len(PAGE_KEYS) - 1))
-        if self.page != getattr(self, "_focus_seen", None):   # set straight, not through ui.page
+        if self.page != getattr(self, "_focus_seen", None):   # set straight, not through go_page
             self.go_page(self.page)
         # the footer's line, which is text alone: any shorter and CONTROLS overflows.
         # The page fills itself and never scrolls (the pane does): its first
@@ -3351,16 +3312,13 @@ class Panel:
 
     def _page_system(self, dt: float) -> None:
         self._section("system")
-        self._check("ui.cheatsheet")
-        if "ui.desk" in self.reg:   # (a registry from before a hot reload lacks it)
-            beside(check_w(self.reg["ui.desk"].label))
-            self._check("ui.desk")
-        if "ui.pad_diagram" in self.reg:
-            beside(check_w(self.reg["ui.pad_diagram"].label))
-            self._check("ui.pad_diagram")
-            if "ui.pad_view" in self.reg:
-                beside(110)
-                self._combo("ui.pad_view", width=110)
+        ui_nav.check(self, "ui.cheatsheet")
+        beside(check_w(ui_nav.TARGETS["ui.desk"].label))
+        ui_nav.check(self, "ui.desk")
+        beside(check_w(ui_nav.TARGETS["ui.pad_diagram"].label))
+        ui_nav.check(self, "ui.pad_diagram")
+        beside(110)
+        ui_nav.combo(self, "ui.pad_view", width=110)
         from . import ui_knob_lab
         ui_knob_lab.switch(self)
         beside(chip_w("Restart process"))

@@ -35,6 +35,10 @@ The verbs and their arguments (`VERBS`):
   ``selected`` read, and what other clients see of it.
 - ``answer``: question `id` (`questions.Question`) answered with ``choice``,
   one of its choices. The first answer wins. A batch of its own.
+- ``light``: the desk LED of the note `id` names (``note:0:59``) at
+  ``velocity`` (0–127), where no row of the engine's draws that control: a
+  panel's own row on a desk button lights it so. It writes no param and is
+  no undo step.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it. The edit layer's verbs
@@ -74,6 +78,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "drop": ((), ()),
     "select": ((), ()),
     "answer": ((), ("choice",)),
+    "light": (("velocity",), ()),
 }
 # the verbs that may name no id, and those that are a batch of their own
 NO_ID = ("undo", "redo", "select")

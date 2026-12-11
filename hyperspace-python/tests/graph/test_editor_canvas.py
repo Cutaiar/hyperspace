@@ -13,7 +13,7 @@ from support.save_live import _graph
 from support.ui_shell import build_rig, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import devices, gamepad, graphview, ui, ui_graph, ui_pad
+from hyperspace import devices, gamepad, graphview, ui, ui_graph, ui_nav, ui_pad
 
 
 @pytest.fixture()
@@ -51,6 +51,9 @@ def test_the_pad_nodes_details_draw_the_pad(rig, monkeypatch):
     picked, combo = [], panel._combo
     monkeypatch.setattr(panel, "_combo",
                         lambda pid, *a, **k: (picked.append(pid), combo(pid, *a, **k))[1])
+    nav_combo = ui_nav.combo
+    monkeypatch.setattr(ui_nav, "combo",
+                        lambda p, nid, *a, **k: (picked.append(nid), nav_combo(p, nid, *a, **k))[1])
     said, disabled = [], imgui.text_disabled
     monkeypatch.setattr(imgui, "text_disabled", lambda s: (said.append(s), disabled(s))[1])
     port = graphview.VPort("pad:S", "A", "out", patched=True)

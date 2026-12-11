@@ -1916,7 +1916,7 @@ its full height (plan 49, then 2026-11-07: `ui_pane.SECTIONS`): the
 selection, or one section. A row of chips over the body brings each up —
 the selection and the five sections no node leads to, then a **sections**
 chip whose menu holds the other nine — and a chip shows a red dirty dot
-where its group has moved off its loaded patch. `ui.page` is the view, by
+where its group has moved off its loaded patch. `Panel.page` is the view, by
 index into `ui.PAGE_KEYS` (GRAPH's slot the selection), so ⌘[ / ⌘] step
 back and forward through every view, the selection's with the node it showed; a section scrolls in its own body
 (2372 × 900 is the control size, `app.CONTROL_SIZE`).

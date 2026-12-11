@@ -74,7 +74,7 @@ def _window(shell, deck_rows, *, away=False, model=None):
     """The real window on a stand-in `NodeDesk` for the panel's table."""
     panel = shell.panel
     panel.desk = False
-    panel.reg["ui.pad_diagram"].set(True)
+    panel.pad_diagram = True
     imgui.get_io().display_size = imgui.ImVec2(1400, 900)
     io = StandIn(model)
     panel.pad = io

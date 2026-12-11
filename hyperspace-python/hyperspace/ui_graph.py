@@ -280,6 +280,7 @@ from . import (
     ui_loadable,
     ui_media,
     ui_menu,
+    ui_nav,
     ui_pad,
     ui_pane,
     ui_pattern,
@@ -5973,8 +5974,8 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     if isinstance(n.ref, rgraph.PointCloud):
         _cloud_device_row(panel, n)
     if is_pad_node(panel, n):                   # the pad, drawn: what each control does
-        if "ui.pad_view" in panel.reg:          # its readout (map, faithful, lanes, cockpit),
-            panel._combo("ui.pad_view", width=-1)   # as on SYSTEM; the header steps them too
+        # its readout (map, faithful, lanes, cockpit), as on SYSTEM; the header steps them too
+        ui_nav.combo(panel, "ui.pad_view", width=-1)
         ui_pad.inline(panel)
         if "pad.dial.left" in panel.reg:        # …and its sticks as dials, this deck's
             imgui.spacing()
