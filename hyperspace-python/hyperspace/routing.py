@@ -235,7 +235,7 @@ are the loadable patch's. A row's `scale` names a shared meta param
 Rows carry only what differs from the defaults. `Bindings.load` reads
 the file, or builds the factory table when there is none, then gives the
 table the factory rows whose controls nothing uses (`seed_factory`), in
-memory: the load never writes the file. A file that is not a ``/5``
+memory: the load never writes the file. A file that is not a ``/15``
 table of the meta controller's rows (`refusal`) — an older schema, a
 loadable patch's part, a file that won't parse — is refused in words and
 left as it is; ``tools/migrate_library.py`` lifts an older one.
@@ -1235,7 +1235,7 @@ def layer_word(layer) -> str:
     return LAYER_WORDS.get(layer, str(layer))
 
 
-def drop_retired_factory_keys(rows: Iterable[Binding]) -> tuple[list[Binding], list[str]]:
+def _drop_retired_factory_keys(rows: Iterable[Binding]) -> tuple[list[Binding], list[str]]:
     """`rows` less the exact retired factory key rows (`RETIRED_FACTORY_KEYS`),
     with a note per row. Returns (rows, the notes)."""
     out, notes = [], []
@@ -2153,7 +2153,7 @@ class Bindings:
                 return t
         else:
             t = cls.factory(profile, path)
-        t.bindings, retired = drop_retired_factory_keys(t.bindings)
+        t.bindings, retired = _drop_retired_factory_keys(t.bindings)
         t.notes += retired
         t.bindings, seeded = seed_factory(t.bindings, t.profile)
         t.notes += seeded
