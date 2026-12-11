@@ -411,6 +411,12 @@ class ParamView:
         return float(self.e["eff"]) if self.e is not None else 0.0
 
     @property
+    def eff_value(self) -> Any:
+        """The effective value in its own units, as `Param.value` reads it:
+        the base, or while a source rides it the effective norm mapped back."""
+        return self._value_of_norm(self.eff_norm) if self.modulated else self.base
+
+    @property
     def modulated(self) -> bool:
         return bool(self.e is not None and self.e.get("modulated"))
 

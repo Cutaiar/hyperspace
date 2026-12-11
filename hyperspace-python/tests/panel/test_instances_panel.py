@@ -6,12 +6,13 @@ from __future__ import annotations
 from contextlib import contextmanager
 
 from imgui_bundle import imgui
-from support.ui_shell import build_rig, instances_frame, with_instances
+from support.ui_shell import INSTANCES_BODY, build_rig, instances_frame, page_frame, with_instances
 from ui_driver import Driver
 
 from hyperspace import ui_fields, ui_graph, ui_instances
+from hyperspace.app import CONTROL_SIZE
 from hyperspace.field import NAMES
-from panel._1 import TALL, WIDE, copies_page
+from panel._1 import TALL, WIDE, copies_page, hold
 
 
 @contextmanager
@@ -135,3 +136,28 @@ def test_the_copies_sit_in_a_group_titled_with_the_node_and_drop_its_name(tmp_pa
         assert {"Amplitude", "Rate", "Spacing", "Phase", "Count", "Layout"} <= set(words)
         assert not any(w.startswith("Instances 1 ") for w in words)
         assert r.reg["instances.1.amplitude"].label.startswith("Instances 1 ")
+
+
+def test_the_rows_follow_the_effective_layout_while_a_source_rides_it(tmp_path, monkeypatch):
+    """A lattice's base ridden down to the grid: the perspective row goes with
+    what the copies are, and the base the select writes stays the lattice."""
+    layout = "instances.1.layout"
+    with build_rig(tmp_path) as r:
+        with_instances(r.loaded_patch)
+        imgui.get_io().display_size = imgui.ImVec2(CONTROL_SIZE[0], TALL)
+        r.reg["instances.1.count"].set(12)
+        r.reg[layout].set(NAMES.index("fcc"))
+        ride = {layout: 0.0}
+
+        def step():
+            hold(r.reg, ride)
+            page_frame(r.panel, INSTANCES_BODY)
+        d = Driver(step=step)
+        d.record(monkeypatch.setattr)
+        d.run(d.wait(3))
+        assert "instances.1.perspective" in d.rects
+        ride[layout] = -1.0
+        d.run(d.wait(3))
+        assert r.reg[layout].value == NAMES.index("grid")
+        assert r.reg[layout].base == NAMES.index("fcc")
+        assert "instances.1.perspective" not in d.rects and "instances.1.spacing" in d.rects
