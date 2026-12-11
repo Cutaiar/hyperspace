@@ -90,6 +90,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** every host gives the panel the engine's client, as `app.main` and `tests/support/ui_shell.build_rig` do; once the panel runs in its own process (plan 104 Phase 3) it always has one, over the transport.
 - **Cost while it stays:** a reach into the engine is counted in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats and cannot use the graph's verbs.
 
+### panel-asks-at-once
+
+- **Where:** `hyperspace/ui_client.py:PanelClient.ask`
+- **What it does now:** a command that asks a question or answers one (a device's ``drop``, ``spawn``, ``answer``) lands at once, in the panel's draw, through `Surface.land`, and its reply comes back to the caller; every other command the panel sends is queued to the scene-setter slot (`send`). So the sheet is up, or gone, on the frame of the click, and what the answer landed is said there.
+- **The proper fix:** queue these too, and let the panel's modal and head follow the reply when it arrives (`ClientsDevice.send`'s answer): the sheet stays drawn until the engine says the question opened or closed. Required once the panel runs in its own process.
+- **Cost while it stays:** what an answer writes (a spawn's graph, rows and values; the device list) lands after the frame's devices rather than in step 2, as the panel's own writes did before; the panel cannot ask or answer over a transport.
+
 ### panel-reach-ratchet
 
 - **Where:** every `ui*.py` module and `hands/panel.py`, counted in `tools/panel_reach_baseline.json`

@@ -151,6 +151,7 @@ class PanelClient:
     def ask(self, *commands: Command, label: str = "") -> Reply:
         """`commands` as one batch landed now, its reply returned: a question
         asked, or answered."""
+        # DEBT: panel-asks-at-once
         reply = self.api.land(Batch(self.me.id, tuple(commands), label), self.me)
         self._heard(reply)
         return reply
