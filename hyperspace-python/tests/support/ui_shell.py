@@ -122,14 +122,8 @@ def build_rig(tmp_path, renderer=None, audio=None):
                                                loaded_patch=loaded_patch, clock=clock,
                                                learn=getattr(panel, "learn", None)))
     clients = surface.ClientsDevice(api)
-    ticks = [0.0]
-
-    def pump() -> None:
-        ticks[0] += 1 / 60
-        clients.poll(1 / 60, ticks[0])
-
     panel.client = ui_client.PanelClient(
-        api, clients, held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)), pump=pump)
+        api, clients, held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)), lands=True)
     r = SimpleNamespace(panel=panel, lib=lib, reg=reg, view=view, chain=chain, router=router,
                         slots=slots, clock=clock, lfos=lfos, loaded_patch=loaded_patch,
                         api=api, clients=clients)

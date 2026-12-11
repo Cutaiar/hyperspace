@@ -2696,6 +2696,7 @@ def main(argv: list[str] | None = None) -> None:
         *[(ch, "media.channels", "Channel") for ch in media.state.channels.values()],
         (media.folder, "media.folder", "MediaFolder"),
         (panel, "ui", "Panel"),
+        *panel.client.targets(),           # the panel's client of the control API
         *([(panel._pad_nvg, "ui_pad_nvg", "Surface")] if "_pad_nvg" in panel.__dict__ else []),
         (control, "control", "Control"),
         (audio, "audio", "AudioEngine"),

@@ -74,7 +74,7 @@ def owners(table: Any) -> dict[str, Any]:
     """Each performed param's performer row, as `Bindings.owner` answers it
     (the first performer row on it), read in one pass over the rows."""
     out: dict[str, Any] = {}
-    for b in table.bindings:
+    for b in getattr(table, "bindings", None) or ():
         if b.is_performer:
             out.setdefault(b.target, b)
     return out

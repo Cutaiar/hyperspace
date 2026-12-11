@@ -89,3 +89,52 @@ def test_a_refusal_is_kept_for_the_panel_to_say(rig):
     rig.pc.send(Command("set", "nope.1.x", {"norm": 0.4}))
     _frame(rig)
     assert rig.pc.said == "there is no param nope.1.x on the deck"
+
+
+def test_what_a_frame_wrote_is_read_back_until_it_lands(rig):
+    rig.pc.drag("knob", Command("set", "shape.1.speed", {"value": 0.5}))
+    assert rig.pc.base("shape.1.speed") == 0.5
+    _frame(rig, read=["shape.1.speed"])
+    got = rig.pc.base("shape.1.speed")
+    assert rig.pc.pending == {} and got == pytest.approx(rig.reg["shape.1.speed"].base)
+
+
+def test_a_drag_that_lingers_rides_over_gaps_shorter_than_its_linger(rig):
+    now = [0.0]
+    rig.pc.seconds = lambda: now[0]
+    for t in (0.0, 0.1, 0.3, 0.45):                 # a swipe: writes with gaps, no button
+        now[0] = t
+        rig.pc.drag("swipe", Command("set", "shape.1.speed", {"value": t + 0.2}), linger=0.25)
+        _frame(rig)
+    assert rig.pc.drags
+    now[0] = 0.8
+    _frame(rig)
+    assert not rig.pc.drags
+
+
+def test_a_panel_setting_takes_no_undo_step(rig):
+    _frame(rig, SETTLE)
+    steps = len(rig.meta_undo.stack) + len(rig.undo.stack)
+    rig.pc.send(Command("set", "ui.cheatsheet", {"on": False}), label="hide it")
+    _frame(rig, SETTLE)
+    assert len(rig.meta_undo.stack) + len(rig.undo.stack) == steps
+
+
+def test_a_panel_its_host_gave_no_client_makes_one_over_its_registry(rig):
+    from types import SimpleNamespace
+    panel = SimpleNamespace(reg=rig.reg)
+    c = ui_client.of(panel)
+    assert c is not None and ui_client.of(panel) is c and c.lands
+    c.send(Command("set", "shape.1.bright", {"norm": 0.35}))
+    ui_client.frame(panel)
+    assert rig.reg["shape.1.bright"].norm == pytest.approx(0.35)
+
+
+def test_a_reply_that_lands_clears_the_last_refusal_and_a_read_is_a_list(rig):
+    rig.pc.send(Command("set", "nope.1.x", {"norm": 0.4}))
+    _frame(rig)
+    assert rig.pc.said
+    rig.pc.send(Command("set", "shape.1.bright", {"norm": 0.4}))
+    _frame(rig)
+    assert rig.pc.said == ""
+    assert rig.api.values(rig.pc.me, "shape.1.bright").code == "bad-command"

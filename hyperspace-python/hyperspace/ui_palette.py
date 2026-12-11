@@ -141,15 +141,21 @@ def _client(panel) -> ui_client.PanelClient:
 
 
 def _write(panel, sel: str, values: dict) -> None:
-    """`values`, each in its param's own units, written to their bases as
-    their sliders would: this frame's write of the view's drag, one undo step
-    however long it is held."""
-    _client(panel).drag(f"palette.{sel}", *(Command("set", _pid(sel, k), {"value": float(v)})
-                                            for k, v in values.items()), label=f"{sel} colours")
+    """`values`, each in its param's own units, written to their bases
+    (`set` by value: clamped or wrapped, snapped to a taper's detent, an
+    integer rounded), those that differ from the base: this frame's write of
+    the view's drag, one undo step however long it is held, a scroll's gaps
+    shorter than `GESTURE_GAP` included."""
+    client = _client(panel)
+    moved = [Command("set", _pid(sel, k), {"value": float(v)}) for k, v in values.items()
+             if client.base(_pid(sel, k)) != float(v)]
+    if moved:
+        client.drag(f"palette.{sel}", *moved, label=f"{sel} colours", linger=GESTURE_GAP)
 
 
 def _base(panel, sel: str, key: str) -> float:
-    return float(_client(panel).base(_pid(sel, key)))
+    got = _client(panel).base(_pid(sel, key))
+    return float(got) if got is not None else 0.0
 
 
 def _col(h: float, s: float, v: float, a: float = 1.0) -> int:
