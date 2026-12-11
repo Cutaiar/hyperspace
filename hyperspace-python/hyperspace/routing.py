@@ -476,6 +476,11 @@ KEY_NEW_ROWS = (
     ("key:SHIFT+B", "lfo.trigger", "fire", 1.0),
     *[(f"key:{k}", pid, op, 1.0) for k, pid, op in (*LOOP_KEY_ROWS, *TAB_KEY_ROWS)],
 )
+# Exact factory key rows current builds no longer honor, (source, target,
+# op, value) → why. A row the owner changed matches no key and stays.
+RETIRED_FACTORY_KEYS = {
+    ("key:SLASH", "ui.cheatsheet", "toggle", 1.0): "the key is unassigned",
+}
 
 # the legacy rate route: a push on a base of 0 lands the reference's
 # drive — a lane at full drive (out = CEIL, gain 8) reaches shape.1.rate's end
@@ -1228,6 +1233,20 @@ LAYER_WORDS = {"preset": "patch"}     # a desk row's `layer`, saved, in a person
 def layer_word(layer) -> str:
     """A desk layer as a person reads it: the patch layer, the global layer."""
     return LAYER_WORDS.get(layer, str(layer))
+
+
+def drop_retired_factory_keys(rows: Iterable[Binding]) -> tuple[list[Binding], list[str]]:
+    """`rows` less the exact retired factory key rows (`RETIRED_FACTORY_KEYS`),
+    with a note per row. Returns (rows, the notes)."""
+    out, notes = [], []
+    for b in rows:
+        key = (b.source, b.target, b.op, b.value)
+        why = RETIRED_FACTORY_KEYS.get(key)
+        if why is None:
+            out.append(b)
+        else:
+            notes.append(f"ignored {b.source} → {b.target} ({why})")
+    return out, notes
 
 
 def seed_factory(rows: Iterable[Binding], profile: str = "apc40"
@@ -2134,6 +2153,8 @@ class Bindings:
                 return t
         else:
             t = cls.factory(profile, path)
+        t.bindings, retired = drop_retired_factory_keys(t.bindings)
+        t.notes += retired
         t.bindings, seeded = seed_factory(t.bindings, t.profile)
         t.notes += seeded
         for missing in (save_missing(t.bindings), seq_missing(t.bindings)):
