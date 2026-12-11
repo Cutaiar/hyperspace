@@ -219,9 +219,10 @@ def lit(table, own: Iterable[Binding] = ()) -> dict[str, Binding]:
 def lit_cached(panel, table) -> dict[str, Binding]:
     st = _state(panel)
     nav = ui_nav.table_of(panel)
-    key = (_key(table), id(nav), len(nav.rows), table.layer)
+    serials = _key(table)                   # (the layer up first)
+    key = (serials, id(nav), len(nav.rows))
     if st.get("key") != key or st.get("table") is not table:
-        st.update(key=key, table=table, lit=lit(table, _own(panel, table.layer)))
+        st.update(key=key, table=table, lit=lit(table, _own(panel, serials[0])))
     return st["lit"]
 
 
@@ -690,8 +691,9 @@ def text(reg, b: Binding) -> str:
     dark control."""
     if getattr(b, "words", ""):             # a surface page's row: "L1·3"
         return b.words
-    if b.target in ui_nav.TARGETS:          # the panel's own (`ui_nav`)
-        return ui_nav.words(b.target, b.op, b.value)
+    said = ui_nav.says(b)                   # the panel's own (`ui_nav`)
+    if said is not None:
+        return said
     p = reg.get(b.target)
     if p is None:
         return b.target
@@ -857,9 +859,9 @@ def _led(panel, b: Binding) -> tuple[float, float, float] | None:
     (off). A row at level 1 (`routing.led_level`: a bank pad whose slot
     holds a loadable patch that is not the loaded one) shows the profile's
     "filled" colour — amber on the clip grid — at `FILLED` strength."""
-    if b.target in ui_nav.TARGETS:          # the panel's own (`ui_nav`): lit while it is up
-        on = b.feedback == "led" and ui_nav.is_lit(panel, b.target, b.op, b.value)
-        return _ON if on else None
+    own = ui_nav.led(panel, b)              # the panel's own (`ui_nav`): lit while it is up
+    if own is not None:
+        return _ON if own else None
     p = panel.reg.get(b.target)
     if p is None or b.feedback != "led":
         return None

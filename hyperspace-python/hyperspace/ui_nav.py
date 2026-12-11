@@ -407,6 +407,22 @@ def words(target: str, op: str, v: float = 1.0) -> str:
     return t.label
 
 
+def says(row: Any) -> str | None:
+    """`words` for a row the desk diagram draws (`ui_desk.text`) when it is
+    on a navigation target, else None."""
+    target = getattr(row, "target", None)
+    return words(target, row.op, row.value) if target in TARGETS else None
+
+
+def led(panel: Any, row: Any) -> bool | None:
+    """Whether a desk diagram's row on a navigation target is lit (an LED
+    row while `is_lit`), else None: not the panel's."""
+    target = getattr(row, "target", None)
+    if target not in TARGETS:
+        return None
+    return row.feedback == "led" and is_lit(panel, target, row.op, row.value)
+
+
 def desk_rows(panel: Any, layer: str | None) -> list[Row]:
     """The panel's enabled rows on the first desk's notes that hear with
     `layer` up: what the desk diagram draws beside the engine's (`ui_desk`)."""
