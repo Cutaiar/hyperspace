@@ -176,14 +176,14 @@ module, line, function, class and chain.
 
 ### 2.2 The numbers [M]
 
-**5,305 sites: 4,537 reads and 768 writes.** The panel imports **62 engine modules**.
-The roots: 1,390 imports, 578 handles, 2,912 locals and 425 widget calls.
+**5,312 sites: 4,544 reads and 768 writes.** The panel imports **62 engine modules**.
+The roots: 1,393 imports, 578 handles, 2,916 locals and 425 widget calls.
 
 | Class | Reads | Writes | What it is |
 |---|---:|---:|---|
 | param | 650 | 256 | `Param` objects read for base, offset, owner, names and readout, and set through widgets |
 | table/route | 788 | 96 | `Bindings` rows, macros, modifiers, LFO/envelope/sequencer voices |
-| graph | 903 | 120 | the graph section, `graphview` model, `view` shapes, projection surfaces (`ui_surface`) |
+| graph | 907 | 120 | the graph section, `graphview` model, `view` shapes, projection surfaces (`ui_surface`) |
 | library/file | 291 | 86 | `Library`, loadable patches, patches, the playlist, GRAPH's saved layout |
 | device | 582 | 83 | `DeviceRegistry`, pad, desks, Kinect, hands, displays and their surfaces |
 | learn | 129 | 52 | `Learn` arm, unbind, pair asks |
@@ -192,7 +192,7 @@ The roots: 1,390 imports, 578 handles, 2,912 locals and 425 widget calls.
 | clock/tempo | 36 | 3 | `tempo.Clock` |
 | deck/crossfade | 110 | 8 | `MetaController`, pointers, players, `overlay.Output` |
 | undo | 19 | 59 | `undo.push` by hand, and the functions that wrap it |
-| static | 804 | 0 | constants, types, pure word functions (`graph` 222, `library` 78, `params` 52, `gamepad` 52) |
+| static | 807 | 0 | constants, types, pure word functions (`graph` 222, `library` 78, `params` 52, `gamepad` 52) |
 | modal/question, selection/ui-state | 8 | 0 | these live on the panel, not the engine (§2.3) |
 
 The undo row deserves a note. The 59 writes are hand-written `undo.push` calls plus
@@ -368,7 +368,7 @@ A **batch** is a list of commands landed whole or refused whole, as one undo ste
   subscribes to nothing.
 - **Descriptions.** 103 D6's export: static, versioned, fetched once per build.
 
-**Static vocabulary.** The 804 static reads (§2.2) are constants, enums and pure word
+**Static vocabulary.** The 807 static reads (§2.2) are constants, enums and pure word
 functions: `params.Kind`, `graph.NODE_KINDS`, `framewords`, `groupwords`, the refusal
 templates. These are not engine *state*. I recommend the wall allow the panel to
 import named pure leaves (modules that import nothing from the package, as
@@ -899,7 +899,7 @@ Two corrections to the expected shape:
   spike picked, on one machine, with the token file) into Phase 1 for Telephone
   alone, while the panel stays in process.
 - **"The panel talks only to the client API, enforced by an import wall" cannot
-  hold on the first day of Phase 1.** There are 5,305 sites (§2.2). Phase 1 ends when
+  hold on the first day of Phase 1.** There are 5,312 sites (§2.2). Phase 1 ends when
   the ratchet reaches zero non-static sites outside the named pure leaves. Only then
   does it become a wall: a test in `tests/panel/test_import_walls.py`, beside
   `test_graphview_imports_no_imgui`, that no panel module imports an engine module

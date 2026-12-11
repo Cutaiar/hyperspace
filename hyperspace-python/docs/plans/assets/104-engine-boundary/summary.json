@@ -1,7 +1,7 @@
 {
  "schema": "hyperspace.panel-reach/1",
  "panel_modules": 42,
- "panel_lines": 42366,
+ "panel_lines": 42380,
  "engine_modules_imported": [
   "analyzer",
   "apc40",
@@ -66,8 +66,8 @@
   "undo",
   "view"
  ],
- "sites": 5305,
- "reads": 4537,
+ "sites": 5312,
+ "reads": 4544,
  "writes": 768,
  "by_class": {
   "param": {
@@ -79,7 +79,7 @@
    "write": 96
   },
   "graph": {
-   "read": 903,
+   "read": 907,
    "write": 120
   },
   "library/file": {
@@ -121,17 +121,17 @@
    "write": 59
   },
   "static": {
-   "read": 804
+   "read": 807
   }
  },
  "by_how": {
   "handle": 578,
-  "import": 1390,
-  "local": 2912,
+  "import": 1393,
+  "local": 2916,
   "widget": 425
  },
  "by_engine_module": {
-  "graph": 418,
+  "graph": 421,
   "routing": 100,
   "library": 83,
   "gamepad": 69,
@@ -194,18 +194,18 @@
  },
  "by_panel_module": {
   "graphview": {
-   "lines": 7602,
+   "lines": 7608,
    "imports": 16,
-   "_read": 1207,
+   "_read": 1214,
    "_write": 81,
    "clock/tempo": 1,
    "device": 41,
-   "graph": 440,
+   "graph": 444,
    "learn": 19,
    "library/file": 42,
    "param": 139,
    "selection/ui-state": 1,
-   "static": 308,
+   "static": 311,
    "stats/meters/lanes": 9,
    "table/route": 288
   },
@@ -252,7 +252,7 @@
    "static": 19
   },
   "ui_graph": {
-   "lines": 8366,
+   "lines": 8373,
    "imports": 15,
    "_read": 317,
    "_write": 131,
@@ -589,7 +589,7 @@
    "imports": 0
   },
   "ui_knobs": {
-   "lines": 546,
+   "lines": 547,
    "imports": 0
   },
   "ui_menu": {
