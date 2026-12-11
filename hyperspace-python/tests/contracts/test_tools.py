@@ -16,7 +16,7 @@ from . import _3 as readme_copy
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ["ci_shard", "wait_green", "type_ratchet", "retaper_routes", "migrate_library",
-         "move_library", "suite_audit"]
+         "move_library", "suite_audit", "tooltip_audit"]
 
 KINETIC = readme_copy.ROOT / "loadable" / "kinetic"
 README = KINETIC / "README.md"
