@@ -404,8 +404,11 @@ class Scan(ast.NodeVisitor):
         if write and how == "handle" and len(names) == 1 and isinstance(node, ast.Attribute):
             return   # the app handing the panel a handle: wiring, not a write
         if _pure(how):
-            # a call into a pure leaf computes; only assigning into the module writes it
-            write = write and not call
+            # a call into a pure leaf computes; assigning into the module, or changing what
+            # it holds in place (`motion.SPRINGS.update`, `cache_clear`), writes it
+            write = (write and not call) or (call and len(names) > 1 and (
+                last in CONTAINER or last == "cache_clear"
+                or bool(WRITE.match(last.lstrip("_")) and not QUERY.search(last))))
             self._site(node, how, "param" if write else "static", write, root, names, call)
             return
         if call and WRITE.match(last.lstrip("_")) and not QUERY.search(last):
@@ -470,7 +473,9 @@ class Scan(ast.NodeVisitor):
     def visit_For(self, node: ast.For) -> None:
         self.visit(node.iter)
         found = self._root_class(node.iter)
-        if found and isinstance(node.target, ast.Name) and not _pure(found[0]):
+        if found and _pure(found[0]):
+            found = self._engine_in(node.iter)
+        if found and isinstance(node.target, ast.Name):
             self.scopes[-1][node.target.id] = found[1]
         for s in [*node.body, *node.orelse]:
             self.visit(s)
@@ -510,18 +515,21 @@ class Scan(ast.NodeVisitor):
                 if isinstance(sub, ast.Subscript):
                     self.visit(sub.slice)
 
+    def _engine_in(self, value: ast.expr) -> tuple[str, str, list[str]] | None:
+        """What a name bound from `value` stands for: `value`'s own root, else the first
+        root inside it. A pure leaf's root stands for nothing (what it returns is the
+        panel's own value), so the search goes on past it."""
+        for sub in ast.walk(value):
+            if isinstance(sub, ast.expr):
+                found = self._root_class(sub)
+                if found and not _pure(found[0]):
+                    return found
+        return None
+
     def _bind(self, t: ast.expr, value: ast.expr) -> None:
         if not isinstance(t, ast.Name):
             return
-        found = self._root_class(value)
-        if found is None:
-            for sub in ast.walk(value):
-                if isinstance(sub, ast.expr):
-                    found = self._root_class(sub)
-                    if found:
-                        break
-        if found and _pure(found[0]):
-            found = None    # what a pure leaf returns is the panel's own value
+        found = self._engine_in(value)
         if found:
             self.scopes[-1][t.id] = found[1]
             plain = isinstance(value, (ast.Attribute, ast.Subscript, ast.Name)) or (

@@ -73,10 +73,24 @@ def test_a_pure_leaf_is_static_to_the_panel_and_what_it_returns_is_the_panels(re
         "    for n in motion.follow([m]):\n"
         "        n.mode\n"
         "    return m.mode, f.mode, params.get(pid)\n"),
-                          "ui_b.py": "from . import motion\ndef draw():\n    motion.X = 1\n"})
+                          "ui_b.py": "from . import motion\ndef draw():\n    motion.X = 1\n",
+                          "ui_c.py": (
+        "from . import motion\n"
+        "def draw():\n"
+        "    motion.SPRINGS.update({})\n"
+        "    motion.follow.cache_clear()\n"),
+                          "ui_d.py": (
+        "from . import motion, params\n"
+        "def draw(pid, c):\n"
+        "    p = motion.OFF if c else params.get(pid)\n"
+        "    p.set(1)\n"
+        "    for q in motion.follow(params.get(pid)):\n"
+        "        q.set(1)\n")})
     counts = reach.ratchet_counts(reach.scan(pkg))
     assert counts["ui_a"] == {"reaches": 1, "undo": 0}
     assert counts["ui_b"] == {"reaches": 1, "undo": 0}
+    assert counts["ui_c"] == {"reaches": 2, "undo": 0}
+    assert counts["ui_d"] == {"reaches": 4, "undo": 0}
 
 
 def test_every_pure_leaf_imports_nothing_from_the_package(reach):
