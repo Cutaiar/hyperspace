@@ -20,6 +20,7 @@ from hyperspace import (
     graphview,
     kinect,
     ui,
+    ui_client,
     ui_graph,
     ui_kinect,
     ui_lfo,
@@ -341,6 +342,7 @@ def test_a_selected_pad_node_sets_its_dial_readings(tmp_path, monkeypatch):
         pad = ScriptedPad()
         r.panel.pad = pad
         _pad_pane(r.panel, pad)
+        ui_client.frame(r.panel)                 # the picks land in the slot after the frame
         assert r.reg.dial_modes == {"L": "blend", "R": "petal"}
 
 

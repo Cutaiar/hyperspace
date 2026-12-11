@@ -440,6 +440,7 @@ def _pick_the_stick_feel_on_system(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         r.panel.pad = ScriptedPad()
         frame(r.panel, "system")
+        frame(r.panel, "system")                 # the choice lands in the slot after the frame
         assert r.reg["desk.pad.feel"].text() == "spring"
 
 

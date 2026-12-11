@@ -13,7 +13,7 @@ from imgui_bundle import imgui, implot
 from support.ui_shell import build_rig
 
 from hyperspace import devices as D
-from hyperspace import ui, ui_analyzers, ui_routing, ui_spectrogram, undo
+from hyperspace import ui, ui_analyzers, ui_client, ui_routing, ui_spectrogram, undo
 from hyperspace.analyzer import F_HI, F_LO, Q_HI, Q_LO, edges
 from hyperspace.audio import AudioEngine, Bus
 
@@ -33,6 +33,7 @@ def rig(tmp_path):
 
 def _draw(r) -> None:
     imgui.new_frame()
+    ui_client.frame(r.panel)
     imgui.set_next_window_size(imgui.ImVec2(320, 800))
     imgui.begin("pane")
     ui_analyzers.body(r.panel, r.dev)

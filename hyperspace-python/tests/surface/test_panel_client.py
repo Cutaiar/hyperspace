@@ -158,3 +158,54 @@ def test_a_drag_on_a_latched_stack_opens_it_so_the_undo_key_takes_the_drag_back(
         assert p.norm == pytest.approx(was)
     finally:
         undo.by_hand(False)
+
+
+# ---- a param as a control reads it
+
+def test_a_view_reads_every_param_as_the_param_itself_does(rig):
+    """Its position, norm, readout, steps and choices, and the maps between
+    norm and value both ways: taper, log, integer, wrap, enum and toggle."""
+    import math
+
+    from hyperspace.params import Kind
+    checked = 0
+    for p in rig.reg:
+        v = rig.pc.view(p.id)
+        if v is None or p.kind in (Kind.TRIGGER, Kind.TEXT) or p.id.startswith("ui."):
+            continue
+        checked += 1
+        assert (v.kind, v.text(), v.steps, v.names) == (p.kind, p.text(), p.steps, p.names), p.id
+        assert v.norm == pytest.approx(p.norm, abs=1e-6), p.id
+        if p.kind is not Kind.CONTINUOUS:
+            continue
+        assert v.position() == p.position(), p.id
+        for u in (0.0, 0.3, 1.0):
+            want, got = p._value_of_norm(u), v._value_of_norm(u)
+            assert got == want or math.isclose(got, want, rel_tol=1e-2, abs_tol=1e-6), (p.id, u)
+        if math.isfinite(p.base):
+            assert v._norm_of(p.base) == pytest.approx(p._norm_of(p.base), abs=1e-3), p.id
+    assert checked > 500
+
+
+def test_a_description_is_kept_until_a_param_comes_or_goes(rig, monkeypatch):
+    asked = []
+    real = rig.api.describe
+    monkeypatch.setattr(rig.api, "describe", lambda by, ids=None: (asked.append(ids), real(by, ids))[1])
+    rig.pc.describe("shape.1.bright")
+    _frame(rig, 2)
+    rig.pc.describe("shape.1.bright")
+    assert asked == [["shape.1.bright"]]
+    rig.reg.remove("shape.1.speed")
+    _frame(rig, 2)
+    rig.pc.describe("shape.1.bright")
+    assert asked == [["shape.1.bright"], ["shape.1.bright"]]
+
+
+def test_a_write_to_an_alias_is_one_undo_step_on_the_param_it_stands_for(rig):
+    _frame(rig, SETTLE)
+    real = rig.reg["band.analyzer.gain"]
+    rig.pc.send(Command("set", "band.ctl.gain", {"norm": 0.9}), label="gain")
+    _frame(rig, SETTLE)
+    assert real.norm == pytest.approx(0.9)
+    steps = [s for u in (rig.undo, rig.meta_undo) for s in u.stack if s.label == "panel: gain"]
+    assert len(steps) == 1

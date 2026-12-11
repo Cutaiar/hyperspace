@@ -60,9 +60,11 @@ from typing import NamedTuple
 
 from imgui_bundle import imgui
 
-from . import fx, ui, ui_dial, ui_kit, undo
+from . import ui, ui_client, ui_dial, ui_kit, undo
 from .params import Kind, Widget
-from .view import effect_owner
+from .surface import Command
+from .surface.schema import UNIPOLAR
+from .ui_client import ParamView
 
 SELECT_SIZE = "sm"       # 28 tall, as `ui.FIELD_ROW_H`
 BUTTON_SIZE = "sm"
@@ -202,8 +204,7 @@ def slider(panel, k, pid: str, rect, label: str | None = None, *,
     range logarithmically, so Ctrl+click types a value. True when written."""
     T = _m("tokens")
     x, y, w, h = rect
-    a = panel.reg[pid]
-    p = panel._real(a)
+    a = p = panel._view(pid)
     if head:
         hh = head_h()
         _head(panel, k, a, p, x, y, w, hh, label)
@@ -253,7 +254,7 @@ def _box_words(k, x, y, w, h, words, font, size, col) -> None:
     text(k.dl, x + (w - tw) / 2, y - 1, h, shown, font, size, col)
 
 
-def _slider(panel, k, a, p, x, y, w, h, box=None) -> bool:
+def _slider(panel, k, a: ParamView, p: ParamView, x, y, w, h, box=None) -> bool:
     """The kit slider for param `a` (reading and writing `p`) in (x, y, w, h);
     `box`: (words, colour) to draw it as a value box (the kit's `slider(box=True)`) rather
     than a track."""
@@ -314,16 +315,13 @@ def _slider(panel, k, a, p, x, y, w, h, box=None) -> bool:
         panel.ghosts += 1
     if not changed:
         return False
-    undo.by_hand(True)                      # (typed into it, or dragged)
     if p.taper is not None:
-        pos = round(nv)
+        pos = min(max(round(nv), 0), steps)
         if pos == p.position():
             return False
-        p.set_position(pos)
-    elif p.integer:
-        p.set_value(round(nv))
+        panel._set(p, {"norm": pos / steps}, drag=a.id)
     else:
-        p.set_value(nv)
+        panel._set(p, {"value": float(round(nv) if p.integer else nv)}, drag=a.id)
     return True
 
 
@@ -451,13 +449,13 @@ def labelled_choice(panel, k, key: str, rect, label: str, names, cur: int,
 # One abstraction draws every continuous fader: what kind of quantity it is
 # says where its fill starts, where its detent is, and whether it has steps.
 
-UNIPOLAR, BIPOLAR, UNITY = "unipolar", "bipolar", "unity"
 TICK_STRIDES = (1, 2, 4, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000)
 
 
 @dataclass(frozen=True)
 class FaderMarks:
-    """How a CONTINUOUS param's fader is drawn.
+    """How a CONTINUOUS param's fader is drawn, as the engine describes it
+    (`surface.schema.fader_marks`).
 
     - `polarity`: UNIPOLAR (0..1-like, rests at 0 or the top: filled from
       the left), BIPOLAR (symmetric, neutral at 0: filled from the centre,
@@ -469,7 +467,10 @@ class FaderMarks:
     - `notches`: throw fractions marked above and below the track: the
       detent, and a taper's unity (an effect's speed at 1×);
     - `lo`, `hi`: a stepped (integer) param's whole range, ticked; 0, 0 for
-      one without steps."""
+      one without steps;
+    - `home`: the throw fraction a double-click returns a knob to (None: none);
+    - `log_range`: a logarithmic throw's (lo, hi) above 0, for a knob's
+      scale ticks; None for any other."""
 
     polarity: str = UNIPOLAR
     origin: float = 0.0
@@ -478,71 +479,22 @@ class FaderMarks:
     notches: tuple[float, ...] = ()
     lo: int = 0
     hi: int = 0
-
-
-def _spec_of(panel, p):
-    """The effect file's `@param` behind `p` (`fx.ParamSpec`), or None for
-    a param that is not an effect's own uniform."""
-    if effect_owner(p.id) is None:
-        return None
-    files = getattr(getattr(panel.reg, "fx_state", None), "files", None)
-    got = fx.param_of(p.id, files) if files else None
-    if got is None:
-        return None
-    spec, key = got
-    return next((q for q in spec.params if q.key == key), None)
-
-
-def polarity(lo: float, hi: float, log: bool, default: float | None, said: str = "") -> str:
-    """A continuous range's class: `said` when the effect file says it
-    (`bipolar` / `unipolar` on its `@param` line); else BIPOLAR for a range
-    across 0 whose default is 0 (or unknown: a param that is no effect's
-    has none to read); UNITY for
-    a multiplier whose default is 1 in the middle of its range — linear
-    about 1 (lo + hi = 2: Hue cycle's saturation) or log about 1 (lo · hi
-    = 1: Kaleidoscope's zoom, Blocks' aspect); else UNIPOLAR."""
-    if said in (BIPOLAR, UNIPOLAR):
-        return said
-    if not log and lo < 0 < hi and (default is None or default == 0):
-        return BIPOLAR
-    if default == 1 and lo < 1 < hi and (math.isclose(lo * hi, 1.0) if log
-                                          else math.isclose(lo + hi, 2.0)):
-        return UNITY
-    return UNIPOLAR
+    home: float | None = None
+    log_range: tuple[float, float] | None = None
 
 
 def marks_of(panel, p) -> FaderMarks:
-    """`p`'s `FaderMarks`, from its range, its taper, and — for an effect's own
-    param — its file's `@param` line (its default and any marker)."""
-    spec = _spec_of(panel, p)
-    log = bool(p.log or (p.taper is not None and p.taper.log and p.lo > 0))
-    pol = polarity(p.lo, p.hi, log, None if spec is None else spec.default,
-                   "" if spec is None else spec.polarity)
-    steps = p.taper.steps if p.taper is not None else 0
-    lo = hi = 0
-    if p.integer and p.taper is None:
-        lo, hi = int(p.lo), int(p.hi)
-    detent = neutral = None
-    if pol != UNIPOLAR:
-        neutral = 0.0 if pol == BIPOLAR else 1.0
-        if not p.lo < neutral < p.hi:        # said bipolar on a range off zero: its middle
-            neutral = (p.lo + p.hi) / 2
-        try:
-            detent = min(max(float(p._norm_of(neutral)), 0.0), 1.0)
-        except Exception:  # noqa: BLE001 — a taper that cannot place it: no detent
-            detent = None
-        if detent is not None and steps:
-            neutral = round(detent * steps)  # a taper snaps to a position
-            detent = neutral / steps
-        if detent is None:
-            neutral = None
-    notches = () if detent is None else (detent,)
-    if p.taper is not None and p.taper.unity is not None and steps:
-        u = p.taper.unity / steps
-        if detent is None or abs(u - detent) > 1e-9:
-            notches += (u,)
-    return FaderMarks(polarity=pol, origin=0.0 if detent is None else detent, detent=detent,
-                 neutral=neutral, notches=notches, lo=lo, hi=hi)
+    """`p`'s `FaderMarks` (a `ParamView`, or the param a page holds), as its
+    description says them: from its range, its taper, and for an effect's
+    own param its file's `@param` line."""
+    v = panel._view_of(p)
+    m = None if v is None else v.marks
+    if not m:
+        return FaderMarks()
+    lr = m.get("log_range")
+    return FaderMarks(polarity=m["polarity"], origin=m["origin"], detent=m["detent"],
+                      neutral=m["neutral"], notches=tuple(m["notches"]), lo=m["lo"], hi=m["hi"],
+                      home=m.get("home"), log_range=None if lr is None else (lr[0], lr[1]))
 
 
 def ticks(lo: int, hi: int, span: float, gap: float | None = None) -> list[float]:
@@ -584,7 +536,7 @@ def marks(dl, fm: FaderMarks, x0: float, span: float, cy: float, half: float) ->
             dl.add_line(imgui.ImVec2(tx, y0), imgui.ImVec2(tx, y0 + ui.TICK_H), tc, 1.0)
 
 
-def _snap(p, fm: FaderMarks, nv: float, span: float) -> float:
+def _snap(p: ParamView, fm: FaderMarks, nv: float, span: float) -> float:
     """A dragged fader's new value `nv` (a taper's position) moved onto
     its marks' detent when it lands within `ui.DETENT_PX` of it."""
     if fm.detent is None or fm.neutral is None or span <= 0:
@@ -608,23 +560,33 @@ def _snap(p, fm: FaderMarks, nv: float, span: float) -> float:
 PAD_LABEL_GAP = 4.0       # px between a knob and its words under it
 
 
-def _write_norm(p, t: float) -> bool:
-    """Write throw fraction `t` (0..1) to `p`'s base as its slider would:
-    a taper's detent, an integer's whole value, else the range's own
-    (log) mapping. True when the base moved."""
+def _norm_write(p: ParamView, t: float) -> Command | None:
+    """The command that writes throw fraction `t` (0..1) to `p`'s base as its
+    slider would: a taper's detent, an integer's whole value, else the
+    range's own (log) mapping. None when the base would not move."""
     t = min(max(float(t), 0.0), 1.0)
     if p.taper is not None:
         pos = round(t * p.taper.steps)
         if pos == p.position():
-            return False
-        p.set_position(pos)
-        return True
+            return None
+        return Command("set", p.id, {"norm": pos / p.taper.steps})
     v = p._value_of_norm(t)
     if p.integer:
         v = round(v)
     if v == p.base:
+        return None
+    return Command("set", p.id, {"value": float(v)})
+
+
+def _drag(panel, key: str, writes, label: str) -> bool:
+    """`writes` (commands, a None among them writing nothing) as this
+    frame's write of the held control `key`: one undo step however long it
+    is held. True when anything was written."""
+    cmds = [c for c in writes if c is not None]
+    c = ui_client.of(panel)
+    if not cmds or c is None:
         return False
-    p.set_value(v)
+    c.drag(key, *cmds, label=label)
     return True
 
 
@@ -677,8 +639,7 @@ def pad(panel, k, pids, label: str, rect, flip: str = "") -> dict:
     again (`ui_fx._relearn_frame`)."""
     T = _m("tokens")
     x, y, w, _h = rect
-    acts = [panel.reg[pid] for pid in pids]
-    ps = [panel._real(a) for a in acts]
+    acts = ps = [panel._view(pid) for pid in pids]
     hh = head_h()
     # the head is the label alone: each knob says its value under it
     text(k.dl, x, y, hh, ui.fit_micro(label, w), "micro", ui.FONT_MICRO, ui.DIM)
@@ -740,10 +701,7 @@ def _square(panel, k, acts, ps, x, y, side, label, flip: str = "") -> None:
             tx, ty = (s.detent if s.detent is not None and abs(t - s.detent) * side <= ui.DETENT_PX
                       else t for s, t in zip(fms, (tx, ty)))
             st["t"] = [view(tx, fx), view(ty, fy)]     # ⇧ joining later starts from the snap
-        moved = _write_norm(px, tx)
-        moved = _write_norm(py, ty) or moved
-        if moved:
-            undo.by_hand(True)
+        _drag(panel, f"pad.{acts[0].id}", (_norm_write(px, tx), _norm_write(py, ty)), label)
     # the ground, a frame, the neutral cross and the quarters
     r0, r1 = imgui.ImVec2(x, y), imgui.ImVec2(x + side, y + side)
     dl.add_rect_filled(r0, r1, ui.u32(ui.PAD_BG), ui.ROUND)
@@ -840,29 +798,7 @@ def arc(dl, cx: float, cy: float, r: float, t0: float, t1: float, col: int, w: f
     dl.path_stroke(col, thickness=w)
 
 
-def _log_range(p) -> tuple[float, float] | None:
-    """`p`'s range when its throw is logarithmic and starts above 0, for
-    its scale ticks; else None."""
-    if p.lo > 0 and (p.log or (p.taper is not None and p.taper.log)):
-        return float(p.lo), float(p.hi)
-    return None
-
-
-def _home(panel, p, fm: FaderMarks) -> float | None:
-    """The throw fraction a double-click returns `p` to: its detent, else
-    an effect's file default, else None."""
-    if fm.detent is not None:
-        return fm.detent
-    spec = _spec_of(panel, p)
-    if spec is None:
-        return None
-    try:
-        return min(max(float(p._norm_of(spec.default)), 0.0), 1.0)
-    except Exception:  # noqa: BLE001 — a default the param cannot place
-        return None
-
-
-def _typed_text(p) -> str:
+def _typed_text(p: ParamView) -> str:
     """The value Ctrl+click puts in the field, in the slider's units."""
     if p.taper is not None:
         return str(p.position())
@@ -871,24 +807,21 @@ def _typed_text(p) -> str:
     return f"{float(p.base):.6g}"
 
 
-def _write_typed(p, v: float) -> bool:
-    """Write a typed value `v` (the slider's units) to `p`'s base, unsnapped.
-    True when written; a non-finite value writes nothing."""
+def _typed(p: ParamView, v: float) -> Command | None:
+    """The command that writes a typed value `v` (the slider's units) to
+    `p`'s base, unsnapped; None for a non-finite value, which writes nothing."""
     if not math.isfinite(v):
-        return False
+        return None
     if p.taper is not None:
-        p.set_position(round(v))
-    elif p.integer:
-        p.set_value(round(v))
-    else:
-        p.set_value(v)
-    return True
+        pos = min(max(round(v), 0), p.taper.steps)
+        return Command("set", p.id, {"norm": pos / p.taper.steps})
+    return Command("set", p.id, {"value": float(round(v) if p.integer else v)})
 
 
-def _turn(p, fm: FaderMarks, st: dict, dy: float) -> bool:
+def _turn(p: ParamView, fm: FaderMarks, st: dict, dy: float) -> Command | None:
     """A held knob moved `dy` px (down positive): its unrounded throw `st`
-    turned, wrapped or clamped, and the base written — onto the detent when
-    a plain drag comes back within `ui.DETENT_PX` of it. True when written."""
+    turned, wrapped or clamped, and the base's write — onto the detent when
+    a plain drag comes back within `ui.DETENT_PX` of it. None: no write."""
     io = imgui.get_io()
     fine = io.key_shift and not p.integer
     t = st["t"][0] - dy / ui.KNOB_THROW * (ui.FINE if fine else 1.0)
@@ -901,10 +834,10 @@ def _turn(p, fm: FaderMarks, st: dict, dy: float) -> bool:
             land = fm.detent
         elif not near:
             st["out"] = True
-    return _write_norm(p, land)
+    return _norm_write(p, land)
 
 
-def _entry(a, p, x0: float, y0: float, side: float, iid: int) -> bool:
+def _entry(panel, a: ParamView, p: ParamView, x0: float, y0: float, side: float, iid: int) -> bool:
     """Ctrl+click's text entry over a knob whose square is at (`x0`, `y0`),
     `side` across: imgui's own (`temp_input_text`) in the readout face, as
     wide as `ui.KNOB_ENTRY_W` and as tall as the square, so the click that
@@ -927,13 +860,15 @@ def _entry(a, p, x0: float, y0: float, side: float, iid: int) -> bool:
         v = float(s)
     except ValueError:
         return False
-    if not _write_typed(p, v):
+    cmd = _typed(p, v)
+    c = ui_client.of(panel)
+    if cmd is None or c is None:
         return False
-    undo.by_hand(True)                      # (typed into it)
+    c.send(cmd, label=a.label)
     return True
 
 
-def dial(panel, k, a, p, cx: float, cy: float, r: float) -> tuple[bool, tuple]:
+def dial(panel, k, a: ParamView, p: ParamView, cx: float, cy: float, r: float) -> tuple[bool, tuple]:
     """The knob for param `a` (reading and writing `p`), radius `r` about
     (`cx`, `cy`): its item, its turn, its marks (the section's rules above).
     Returns (written, its item's (min, max))."""
@@ -959,21 +894,21 @@ def dial(panel, k, a, p, cx: float, cy: float, r: float) -> tuple[bool, tuple]:
     rect = (imgui.get_item_rect_min(), imgui.get_item_rect_max())
     moved = False
     if not dim and not typing:
+        write = None
         st = _held(panel, f"knob.{a.id}", active, lambda: (p.norm,))
         if st is not None:
             if "out" not in st:             # the press frame: motion before it is not a drag
                 st["out"] = fm.detent is None or \
                     abs(p.norm - fm.detent) * ui.KNOB_THROW > ui.DETENT_PX
             elif io.mouse_delta.y:
-                moved = _turn(p, fm, st, io.mouse_delta.y)
+                write = _turn(p, fm, st, io.mouse_delta.y)
         if hovered and imgui.is_mouse_double_clicked(0):
-            home = _home(panel, p, fm)
+            home = fm.home
             if home is not None:
-                moved = _write_norm(p, home) or moved
+                write = _norm_write(p, home) or write
                 if st is not None:          # the second press held on into a drag: from home
                     st["t"][0], st["out"] = home, False
-        if moved:
-            undo.by_hand(True)
+        moved = _drag(panel, f"knob.{a.id}", (write,), a.label)
     if not typing:                          # (no tooltip over the field being typed in)
         panel._fine_tip(a, p)
     if active and not hovered and io.key_shift and not p.integer:
@@ -983,11 +918,11 @@ def dial(panel, k, a, p, cx: float, cy: float, r: float) -> tuple[bool, tuple]:
     _draw_dial(panel, k.dl, p, fm, cx, cy, r, hot=active or hovered,
                fade=imgui.get_style().disabled_alpha if dim else 1.0)
     if typing:                              # over the knob, drawn last
-        moved = _entry(a, p, x0, y0, side, iid) or moved
+        moved = _entry(panel, a, p, x0, y0, side, iid) or moved
     return moved, rect
 
 
-def _draw_dial(panel, dl, p, fm: FaderMarks, cx: float, cy: float, r: float, *,
+def _draw_dial(panel, dl, p: ParamView, fm: FaderMarks, cx: float, cy: float, r: float, *,
                hot: bool, fade: float) -> None:
     """A knob's picture (the section's rules above): its track, fill,
     marks, cap and pointer, and the effective value while a lane rides it."""
@@ -1022,11 +957,11 @@ def _draw_dial(panel, dl, p, fm: FaderMarks, cx: float, cy: float, r: float, *,
         panel.ghosts += 1
 
 
-def _marks(dl, p, fm: FaderMarks, cx: float, cy: float, r: float, fade: float) -> None:
+def _marks(dl, p: ParamView, fm: FaderMarks, cx: float, cy: float, r: float, fade: float) -> None:
     """A stopped knob's marks outside its ring: a log range's 1-2-5 ticks
     (the decades longer), a stepped range's dots, and its notches — the
     detent lit while the base is on it."""
-    logged = _log_range(p)
+    logged = fm.log_range
     if logged is not None:
         lo, hi = logged
         for v, named in ui_dial.ticks(lo, hi):
@@ -1046,7 +981,7 @@ def _marks(dl, p, fm: FaderMarks, cx: float, cy: float, r: float, fade: float) -
                     _ink(ui.RED if lit else ui.FAINT, fade), 3.0 if lit else 1.5)
 
 
-def knob(panel, k, a, p, x, y, words: str, room: float | None = None):
+def knob(panel, k, a: ParamView, p: ParamView, x, y, words: str, room: float | None = None):
     """A pad's knob for param `a` (reading and writing `p`), `ui.KNOB_R`
     about its centre, its square's corner at (x, y) — `dial`'s knob — with
     its words under it: `words`, its value, and where a lane rides it the
@@ -1091,8 +1026,7 @@ def knob_field(panel, k, pid: str, rect, label: str | None = None) -> bool:
     `Widget.KNOB`. True when written."""
     T = _m("tokens")
     x, y, w, h = rect
-    a = panel.reg[pid]
-    p = panel._real(a)
+    a = p = panel._view(pid)
     r, m = ui.KNOB_R, ui.KNOB_MARGIN
     cx, cy = x + m + r, y + h / 2
     tx = x + 2 * (r + m) + T.SPACE[2]
@@ -1147,8 +1081,7 @@ def switch(panel, k, pid: str, rect, label: str | None = None) -> bool:
     Switch at the row's end. A click on either flips it. True when flipped."""
     T = _m("tokens")
     x, y, w, h = rect
-    a = panel.reg[pid]
-    p = panel._real(a)
+    a = p = panel._view(pid)
     sw, sh, _ = T.SWITCH_SIZES["default"]
     words = words_of(a, label)
     imgui.push_font(ui._FONTS["ui"], ui.FONT_BASE)
@@ -1171,7 +1104,7 @@ def switch(panel, k, pid: str, rect, label: str | None = None) -> bool:
     panel._learn_frame(a)
     panel._mod_dot(p)
     if (clicked or word_hit) and not _dim(panel):
-        p.set(not bool(p.base))
+        panel._set(p, {"on": not bool(p.base)})
         return True
     return False
 
@@ -1189,8 +1122,7 @@ def toggles(panel, k, pids, labels, rect, inert=()) -> str | None:
     joins = C.button_group(rects, "horizontal")
     hit = None
     for pid, words, (rx, ry, rw, rh), j in zip(pids, labels, rects, joins):
-        a = panel.reg[pid]
-        p = panel._real(a)
+        a = p = panel._view(pid)
         on = bool(p.base)
         dull = pid in inert
         if dull:
@@ -1204,7 +1136,7 @@ def toggles(panel, k, pids, labels, rect, inert=()) -> str | None:
         panel._learn_frame(a)
         panel._mod_dot(p)
         if st.clicked:
-            p.toggle()
+            panel._press(p)
             hit = pid
     return hit
 
@@ -1216,10 +1148,9 @@ def select(panel, k, pid: str, rect, tip: str | None = None) -> bool:
     checked. True when another is chosen."""
     M = _m("menu")
     x, y, w, h = rect
-    a = panel.reg[pid]
-    p = panel._real(a)
+    a = p = panel._view(pid)
     names = p.names
-    cur = int(p.base)
+    cur = int(p.base or 0)
     items = [M.Item(id=str(i), label=n, checked=i == cur) for i, n in enumerate(names)]
     menu = _m("menu")
     cap = 2 * menu.PAD + SELECT_ROWS_MAX * menu.ITEM_H
@@ -1232,7 +1163,7 @@ def select(panel, k, pid: str, rect, tip: str | None = None) -> bool:
     panel._learn_frame(a)
     panel._mod_dot(p)
     if chosen is not None and int(chosen) != cur:
-        p.set(int(chosen))
+        panel._choose(p, int(chosen))
         return True
     return False
 
@@ -1253,7 +1184,7 @@ def button(panel, k, pid: str, rect, label: str | None = None, *,
     `rect`, as wide as its words unless `rect` is narrower. True when pressed."""
     C = _m("comp_button")
     x, y, w, h = rect
-    a = panel.reg[pid]
+    a = panel._view(pid)
     words = words_of(a, label)
     bw = min(button_w(k, words), w)
     bh = C.BUTTON_SIZES[BUTTON_SIZE]["h"]
@@ -1263,7 +1194,7 @@ def button(panel, k, pid: str, rect, label: str | None = None, *,
     panel._ctx(a)
     panel._learn_frame(a)
     if st.clicked:
-        a.toggle()
+        panel._press(a)
         return True
     return False
 
@@ -1271,14 +1202,14 @@ def button(panel, k, pid: str, rect, label: str | None = None, *,
 def is_knob(panel, pid: str) -> bool:
     """Does `pid` ask to be drawn as a knob (`Param.widget`) where the place
     it is drawn can take one: a CONTINUOUS param whose widget is `Widget.KNOB`."""
-    a = panel.reg[pid]
-    return a.widget is Widget.KNOB and panel._real(a).kind is Kind.CONTINUOUS
+    a = panel._view(pid)
+    return a.widget is Widget.KNOB and a.kind is Kind.CONTINUOUS
 
 
 def any_param(panel, k, pid: str, rect) -> bool:
     """`pid` drawn as its kind asks: a slider field — or, for a param whose
     `widget` is a knob, a knob field — a switch, a select or a button."""
-    kind = panel._real(panel.reg[pid]).kind
+    kind = panel._view(pid).kind
     if kind is Kind.CONTINUOUS:
         if is_knob(panel, pid):
             return knob_field(panel, k, pid, rect)
@@ -1292,7 +1223,7 @@ def any_param(panel, k, pid: str, rect) -> bool:
 
 def height(panel, pid: str) -> float:
     """The row `any_param` wants for `pid`."""
-    if panel._real(panel.reg[pid]).kind is not Kind.CONTINUOUS:
+    if panel._view(pid).kind is not Kind.CONTINUOUS:
         return ui.FIELD_ROW_H
     return knob_field_h() if is_knob(panel, pid) else slider_h()
 
@@ -1300,7 +1231,7 @@ def height(panel, pid: str) -> float:
 def labelled_h(panel, pid: str) -> float:
     """The row `labelled` wants for `pid`: a slider field's, or — an enum
     under its label — a header and the select."""
-    if panel._real(panel.reg[pid]).kind is Kind.ENUM:
+    if panel._view(pid).kind is Kind.ENUM:
         return head_h() + _m("tokens").SPACE[1] + ui.FIELD_ROW_H
     return height(panel, pid)
 
@@ -1309,8 +1240,8 @@ def labelled(panel, k, pid: str, rect) -> bool:
     """`any_param`, with an enum's label over its select as a slider field's
     is over its track (a switch and a button carry theirs): every kind of
     param as a row a pane can stack. True when written."""
-    a = panel.reg[pid]
-    if panel._real(a).kind is not Kind.ENUM:
+    a = panel._view(pid)
+    if a.kind is not Kind.ENUM:
         return any_param(panel, k, pid, rect)
     T = _m("tokens")
     x, y, w, _ = rect
@@ -1387,10 +1318,10 @@ def form(panel, k, spec, draw_cell, **gaps) -> None:
     block's size (`ui_kit.end_block`). A cell for a param drawn as a knob
     (`is_knob`) is grown to a knob field's height, whatever its spec says;
     a `pad_cell` is drawn here, not handed to `draw_cell`."""
-    reg = panel.reg
+    def knobbed(key) -> bool:
+        return isinstance(key, str) and panel._view_of(key) is not None and is_knob(panel, key)
     spec = [row if row == [None] else
-            [(c[0], max(c[1], knob_field_h()), *c[2:])
-             if isinstance(c[0], str) and c[0] in reg and is_knob(panel, c[0]) else c
+            [(c[0], max(c[1], knob_field_h()), *c[2:]) if knobbed(c[0]) else c
              for c in row]
             for row in spec]
     x, y, w, _ = ui_kit.block(0.0)
@@ -1436,8 +1367,7 @@ def inline_check(panel, pid: str, label: str | None = None) -> bool:
     after the hit, so whatever reads a section's text reads them. True
     when flipped."""
     k = ui_kit.begin(panel)
-    a = panel.reg[pid]
-    p = panel._real(a)
+    a = p = panel._view(pid)
     on = bool(p.base)
     fh = imgui.get_frame_height()
     words = _check_words((a.label if label is None else label).split("##")[0], fh)
@@ -1460,7 +1390,7 @@ def inline_check(panel, pid: str, label: str | None = None) -> bool:
             imgui.text_colored(ui.TEXT if on else ui.DIM, words)
     ui_kit.end_block((x, y, w, fh))
     if clicked and not dim:
-        p.set(not on)
+        panel._set(p, {"on": not on})
         return True
     return False
 
@@ -1471,7 +1401,7 @@ def inline_button(panel, pid: str, label: str | None = None, small: bool = False
     padding, so a row laid out with `ui.button_w` / `ui.chip_w` holds — and
     as tall. A press fires a trigger, flips a toggle. True when pressed."""
     k = ui_kit.begin(panel)
-    a = panel.reg[pid]
+    a = panel._view(pid)
     words = (a.label if label is None else label).split("##")[0]
     if small:
         w = ui.chip_w(words)
@@ -1490,7 +1420,7 @@ def inline_button(panel, pid: str, label: str | None = None, small: bool = False
     panel._learn_frame(a)
     ui_kit.end_block((x, y, w, h))
     if st.clicked:
-        a.toggle()
+        panel._press(a)
         return True
     return False
 
@@ -1522,10 +1452,8 @@ def _widest(panel, a, p, now: str) -> float:
     cache = panel.__dict__.setdefault("_kit_widest", {})
     w = cache.get(a.id)
     if w is None:
-        try:
-            ends = [readout(a.label, p.fmt(v)) for v in (p.lo, p.hi)]
-        except Exception:  # noqa: BLE001 — a format that cannot say an end: today's words
-            ends = [now]
+        said = [t for t in p.ends if t is not None]
+        ends = [readout(a.label, t) for t in said] if len(said) == 2 else [now]
         w = cache[a.id] = max(ui._readout_width(t) for t in ends)
     return max(w, ui._readout_width(now)) if p.modulated else w
 
@@ -1548,8 +1476,7 @@ def inline_slider(panel, pid: str, width: float = -1) -> bool:
     it. One frame tall, so a row of them keeps its height — and so a
     slider even for a param whose `widget` is a knob. True when written."""
     k = ui_kit.begin(panel)
-    a = panel.reg[pid]
-    p = panel._real(a)
+    a = p = panel._view(pid)
     avail = imgui.get_content_region_avail().x
     w = avail if width == -1 else (avail + width if width < 0 else width)
     fh = imgui.get_frame_height()

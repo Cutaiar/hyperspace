@@ -328,3 +328,54 @@ def test_a_place_read_from_another_engine_run_is_a_gap_whatever_its_number(rig):
     again.hello("telephone")
     got = again.events(snap["seq"], snap["run"])
     assert got["events"] == [{"seq": got["seq"], "kind": "gap"}] and got["run"] != snap["run"]
+
+
+# ---- what a control drawing a param reads
+
+def test_a_description_by_id_says_what_a_control_needs_and_leaves_out_an_unknown_id(rig):
+    p = rig.api.hello("panel", role=surface.PANEL)
+    got = rig.api.describe(p, ["shape.1.speed", "band.ctl.gain", "nope.1.x"])
+    assert set(got) == {"shape.1.speed", "band.ctl.gain"}
+    speed, real = got["shape.1.speed"], rig.reg["shape.1.speed"]
+    assert speed["detents"] == [pytest.approx(real.taper.map(i)) for i in range(real.taper.steps + 1)]
+    assert speed["marks"]["notches"] == [real.taper.unity / real.taper.steps]
+    assert speed["ends"] == [real.fmt(real.lo), real.fmt(real.hi)]
+    assert got["band.ctl.gain"]["alias"] and got["band.ctl.gain"]["target"] == "band.analyzer.gain"
+    assert json.loads(json.dumps(got)) == got
+
+
+def test_descriptions_by_id_are_not_paced_but_must_be_a_list_of_ids(rig):
+    p = rig.api.hello("panel", role=surface.PANEL)
+    assert rig.api.describe(p, ["shape.1.bright"]) and rig.api.describe(p, ["shape.1.bright"])
+    assert rig.api.describe(p, "shape.1.bright").code == "bad-command"
+
+
+def test_a_bipolar_range_is_marked_with_its_detent_at_zero_and_comes_home_there(rig):
+    p = rig.api.hello("panel", role=surface.PANEL)
+    m = rig.api.describe(p, ["shape.1.rate.XY"])["shape.1.rate.XY"]["marks"]
+    assert m["polarity"] == "bipolar" and m["detent"] == pytest.approx(0.5)
+    assert m["origin"] == m["home"] == m["detent"]
+
+
+def test_a_first_read_says_who_performs_and_a_feed_says_the_effective_readout(rig):
+    t = rig.api.hello("telephone")
+    rig.table.add(Binding("hand:0", "shape.1.bright", "push", 0.25))
+    assert rig.api.values(t, ["shape.1.bright"])["shape.1.bright"]["owner"]
+    assert rig.api.values(t, ["shape.1.speed"])["shape.1.speed"]["owner"] is None
+    rig.api.subscribe(t, ["shape.1.bright"])
+    bright = rig.reg["shape.1.bright"]
+    bright.modulate(0.2)
+    rig.reg.apply()                         # the feed reads the effective value as applied
+    ridden = bright.fmt(bright.value)
+    _frame(rig)
+    got = rig.api.take_feed(t)["shape.1.bright"]
+    assert got["modulated"] is True and got["eff_text"] == ridden != got["text"]
+
+
+def test_an_alias_reads_and_writes_the_base_of_the_param_it_stands_for(rig):
+    p = rig.api.hello("panel", role=surface.PANEL)
+    real = rig.reg["band.analyzer.gain"]
+    real.set_norm(0.3)
+    assert rig.api.values(p, ["band.ctl.gain"])["band.ctl.gain"]["norm"] == pytest.approx(real.norm)
+    reply = rig.api.land(Batch(p.id, (Command("set", "band.ctl.gain", {"norm": 0.7}),), "gain"), p)
+    assert reply.ok and real.norm == pytest.approx(0.7)

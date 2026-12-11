@@ -16,6 +16,8 @@ feed, and the fast feeds it subscribed to.
   parameter surface's schema (`schema.param_record`), less the value it
   stands at, which the snapshot carries. They change only with the build and
   the graph, so a client fetches them once and again on a ``graph`` event.
+  Asked for by id (`described`), they say besides what a control drawing
+  each needs: its fader marks, its readouts at its ends, a taper's detents.
 - **The event feed** (`Watch`) says what changed, never values: a batch's
   writes and who sent them, the write serial moved, a deck's graph landed
   (its new epoch), a deck's table changed, a patch loaded or saved, a ramp
@@ -49,7 +51,7 @@ from .. import writes
 from ..params import Kind
 from ..routing import Binding
 from .schema import SCHEMA as SURFACE_SCHEMA
-from .schema import named_tapers, num, param_record
+from .schema import effect_spec, fader_marks, named_tapers, num, param_record, readout
 
 PROTOCOL_SNAPSHOT = "hyperspace.control/1+snapshot"
 EVENTS = 512          # events kept for a client that reads late
@@ -155,6 +157,37 @@ def describe(surface: Any, by: Any) -> dict[str, Any]:
             "epoch": surface.epoch_of(deck), "params": out}
 
 
+def described(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any]]:
+    """`ids` of client `by`'s deck, each as `describe` says it, with what a
+    control drawing it needs besides: a continuous param's fader marks
+    (``marks``: `schema.fader_marks`), its readouts at the ends it was
+    declared with (``ends``, what a readout's room is measured by), a
+    taper's value at each of its detents (``detents``), and an alias's
+    target as it stands (``target``).
+    An id the deck lacks is left out."""
+    deck = surface.deck_of(by)
+    names = named_tapers()
+    files = getattr(getattr(deck.reg, "fx_state", None), "files", None)
+    out = {}
+    for pid in ids:
+        p = deck.reg.get(pid)
+        if p is None:
+            continue
+        rec = param_record(p, names)
+        for k in ("default", "default_norm", "default_text", "default_error"):
+            rec.pop(k, None)
+        rec["writable"] = by.can_write(p)
+        if p.alias:
+            rec["target"] = real(deck.reg, p).id
+        if p.kind is Kind.CONTINUOUS:
+            rec["marks"] = fader_marks(p, effect_spec(p, files))
+            rec["ends"] = [readout(p, p.lo), readout(p, p.hi)]
+            if p.taper is not None:
+                rec["detents"] = [num(p.taper.map(i)) for i in range(p.taper.steps + 1)]
+        out[pid] = rec
+    return out
+
+
 @dataclass
 class Watch:
     """The event feed: what `observe` saw change, kept by sequence number."""
@@ -220,11 +253,50 @@ class Watch:
 def entry(p: Any, owned: bool, learning: bool) -> tuple[tuple, dict[str, Any]]:
     """What a fast feed says of `p`: (what it compares, what it sends) — the
     base's norm and value in its own units, the effective norm, whether a
-    performer owns it and whether a Learn is armed on it, and its readout."""
-    norm, eff = round(p.norm, 6), round(p.eff_norm, 6)
-    key = (norm, eff, owned, learning)
-    return key, {"norm": norm, "value": _base(p), "eff": eff, "owned": owned,
-                 "learning": learning, "text": p.text()}
+    source rides it, whether a performer owns it, whether a Learn is armed on
+    it, its readout, and while a source rides it the effective value's
+    readout."""
+    norm, eff, ridden = round(p.norm, 6), round(p.eff_norm, 6), bool(p.modulated)
+    key = (norm, eff, ridden, owned, learning)
+    said = {"norm": norm, "value": _base(p), "eff": eff, "modulated": ridden,
+            "owned": owned, "learning": learning, "text": p.text()}
+    if ridden:
+        said["eff_text"] = eff_text(p)
+    return key, said
+
+
+def eff_text(p: Any) -> str:
+    """The effective value's readout, in the param's own format."""
+    v = p.value
+    if p.kind is Kind.CONTINUOUS:
+        return p.fmt(v)
+    if p.kind is Kind.ENUM:
+        names = p.names
+        return names[v] if 0 <= v < len(names) else "—"
+    if p.kind is Kind.TOGGLE:
+        return "on" if v else "off"
+    return ""
+
+
+def real(reg: Any, p: Any) -> Any:
+    """The param an alias stands for (`Registry.real`), where its base and
+    its modulation live; `p` itself when it is none."""
+    if p is None or not getattr(p, "alias", False):
+        return p
+    got = getattr(reg, "real", None)
+    return p if got is None else got(p)
+
+
+def owner_words(deck: Any) -> dict[str, str]:
+    """Each performed param's performer, in `Router.describe`'s words."""
+    router = getattr(deck, "router", None)
+    out = {}
+    for pid, b in owners(getattr(deck, "table", None)).items():
+        try:
+            out[pid] = router.describe(b) if router is not None else str(b.source)
+        except Exception:  # noqa: BLE001 — a row its router cannot name is named by its source
+            out[pid] = str(getattr(b, "source", "a performer"))
+    return out
 
 
 def _base(p: Any) -> Any:
@@ -238,18 +310,22 @@ def _base(p: Any) -> Any:
 
 def values(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any]]:
     """What a fast feed would say of each of `ids` now: a client's first read
-    of an id, before its feed has sent it. An id its deck lacks, or that has
-    no norm (a trigger, a text param), is left out."""
+    of an id, before its feed has sent it, with who performs it besides
+    (``owner``, in `Router.describe`'s words, or None), which a feed does not
+    send. An id its deck lacks, or that has no norm (a trigger, a text
+    param), is left out."""
     deck = surface.deck_of(by)
-    owned = owners(deck.table)
+    owned = owner_words(deck)
     learning = getattr(getattr(deck, "learn", None), "learning", None)
     out = {}
     for pid in ids:
-        p = deck.reg.get(pid)
+        p = real(deck.reg, deck.reg.get(pid))
         if p is None or p.kind in (Kind.TRIGGER, Kind.TEXT):
             continue
         try:
-            out[pid] = entry(p, pid in owned, pid == learning)[1]
+            said = entry(p, p.id in owned, pid == learning)[1]
+            said["owner"] = owned.get(p.id)
+            out[pid] = said
         except Exception:  # noqa: BLE001, S112 — a param that will not read now is left out
             continue
     return out
@@ -274,14 +350,16 @@ class Feed:
             self.owned = frozenset(owners(deck.table))
         learning = getattr(getattr(deck, "learn", None), "learning", None)
         for pid in self.ids:
-            p = deck.reg.get(pid)
+            p = real(deck.reg, deck.reg.get(pid))
             if p is None or p.kind in (Kind.TRIGGER, Kind.TEXT):
                 continue
             try:
-                now = (round(p.norm, 6), round(p.eff_norm, 6), pid in self.owned, pid == learning)
+                owned = p.id in self.owned
+                now = (round(p.norm, 6), round(p.eff_norm, 6), bool(p.modulated), owned,
+                       pid == learning)
                 if self.told.get(pid) == now:
                     continue
-                now, said = entry(p, pid in self.owned, pid == learning)
+                now, said = entry(p, owned, pid == learning)
             except Exception:  # noqa: BLE001, S112 — a param that will not read now is skipped this frame
                 continue
             self.told[pid] = now
