@@ -585,18 +585,25 @@ class Undo:
     _kept: Step | None = None     # the step no quiet closes
     _on_end = None                # what to tell the holder when it closes
 
-    def keep_open(self, label: str, on_end=None) -> None:
+    def keep_open(self, label: str, on_end=None, *, opens: bool = False) -> None:
         """A held control's step, its own: whatever was open closes first,
         and no quiet closes this one, so one hold is one step however still
         the hold goes. `let_close` ends it. Anything else that closes it (an
         undo, an action's push, a band reshape, `clear`) ends the hold too:
         `on_end` is called, so the held control lets go and one hold is
-        never more than one step."""
+        never more than one step. `opens`: the step opens the latch as an
+        action's would (a client's ramp); a held control's opens none."""
         self._flush()
         self.push(label)
-        self._opens = False               # a held control's writes open no latch
+        if not opens:
+            self._opens = False           # a held control's writes open no latch
         self._action_frame = -1           # the next push is an action of its own
         self._kept, self._on_end = self._open, on_end
+
+    @property
+    def keeping(self) -> bool:
+        """Is a held control keeping a step open (`keep_open`) now?"""
+        return self._kept is not None
 
     def let_close(self) -> None:
         """The hold is over: its step closes now (taken off the stack if the
@@ -1310,6 +1317,11 @@ def installed() -> Undo | None:
     return _installed
 
 
+def installed_meta() -> Undo | None:
+    """The meta controller's stack (`install_meta`), or None."""
+    return _meta
+
+
 def _guarded(what: str, fn, on: Undo | None = None) -> None:
     """The safety net must not be what breaks a load or a frame: a raise
     in here is said (stderr, the status line) and the caller goes on. `on`:
@@ -1349,9 +1361,9 @@ def push_meta(label: str, *, load: bool = False, own: bool = False) -> None:
         _guarded("push", lambda u: u.push(label, load=load, own=own), on=_meta)
 
 
-def keep_open(label: str, on: Undo, *, on_end=None) -> None:
+def keep_open(label: str, on: Undo, *, on_end=None, opens: bool = False) -> None:
     """`Undo.keep_open` on a deck's `Undo`, guarded as `push` is."""
-    _guarded("keep open", lambda u: u.keep_open(label, on_end), on)
+    _guarded("keep open", lambda u: u.keep_open(label, on_end, opens=opens), on)
 
 
 def let_close(on: Undo) -> None:

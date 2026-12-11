@@ -5,8 +5,11 @@ control API"). The protocol is `PROTOCOL`, ``hyperspace.control/1``.
 - `commands`: the messages, `Command`, `Batch` and `Reply`, each JSON as it
   stands.
 - `clients`: a client's id and role, and the show-safety allowlist.
-- `engine`: `Surface`, the engine's side: sessions, and a batch landed whole
-  or refused whole.
+- `glide`: a ramp, the engine's glide on a base.
+- `engine`: `Surface`, the engine's side: sessions, a batch landed whole or
+  refused whole, and the glides stepped.
+- `device`: `ClientsDevice`, the device registry's last scene-setter, which
+  lands the batches clients sent, capped per frame.
 
 The package names no transport: in process a client calls `Surface` itself,
 and a transport is an adapter that moves the same messages. Nothing in it
@@ -16,8 +19,9 @@ from __future__ import annotations
 
 from .clients import PANEL, PERFORMER, PLUGIN, ROLES, Client
 from .commands import PROTOCOL, VERBS, Batch, Command, Reply
+from .device import ClientsDevice
 from .engine import Surface
 from .refusal import CODES, Refusal
 
 __all__ = ["CODES", "PANEL", "PERFORMER", "PLUGIN", "PROTOCOL", "ROLES", "VERBS", "Batch", "Client",
-           "Command", "Refusal", "Reply", "Surface"]
+           "ClientsDevice", "Command", "Refusal", "Reply", "Surface"]

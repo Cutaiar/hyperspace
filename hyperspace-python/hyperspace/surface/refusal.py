@@ -28,10 +28,11 @@ ROLE = "role"                  # a verb the client's role may not use
 BAD_COMMAND = "bad-command"    # a command or a batch the protocol cannot read
 NO_CLIENT = "no-client"        # a client id that said no hello, or not the session's own
 FAILED = "failed"              # a write raised after the batch was checked
+BUSY = "busy"                  # a client's queue is full: it sends faster than the frame lands
 REFUSED = "refused"            # an engine refusal with no code of its own (a graph verb's words)
 
 CODES = (NO_PARAM, KIND, BAD_VALUE, NO_CHOICE, MOVED, STALE_EPOCH, META, OUTSIDE, COST, ALIAS, ROLE,
-         BAD_COMMAND, NO_CLIENT, FAILED, REFUSED)
+         BAD_COMMAND, NO_CLIENT, FAILED, BUSY, REFUSED)
 
 STALE_WORDS = "the graph changed since you read it; read again"
 

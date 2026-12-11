@@ -108,6 +108,8 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
             devices.Context(table=SimpleNamespace(
                 sinks=lambda role: log.append("table.sinks") or [])),
             io=Stub("bridge", log, on=True, error=""), audio=audio)])
+    # the control API's clients: the registry's last scene-setter
+    rig.clients = Stub("clients", log, role="clients", kind="clients", error="")
     h = app.Host(
         reg=reg, view=Stub("view", log, nodes={SHAPE: Stub("shape", log, zoom=1.0, pan=[0.0, 0.0])}),
         control=Stub("control", log),
@@ -129,7 +131,8 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
 
 # ARCHITECTURE §2, top to bottom: the scene-setters, the feeds, the pass,
 # the draw. The devices poll in the scene-setter slot (the
-# registry, in list order — the pad's rows, then MIDI's), the sources feed
+# registry, in list order — the pad's rows, then MIDI's — and the control
+# API's clients after every listed device, so their writes land last), the sources feed
 # in the feed slot (the hands feed `hand`, the bridge feeds `ext`), and the
 # sinks run after `reg.apply` (`devices.send`). The sticks' steering job is the pad device's own (`gamepad.steer`, in
 # its `act`), so it runs right after the pad's rows, before MIDI's. The bridge is two halves — its ports looked for again in its `poll`,
@@ -143,6 +146,7 @@ ORDER = [
     "pad.lanes", "router.felt",                      #   …through the pad's feel (motion.py)
     "midi.poll",                                     #   …MIDI — cc and note rows
     "bridge.reconnect",                              #   …the bridge's ports, looked for again
+    "clients.poll",                                  #   …the control API's clients, last
     "media.poll",                                    # the media channels follow their slots
     "router.follow_macros",                          # the macros' base subscribers
     "undo.tick",                                     # the bases, compared

@@ -21,6 +21,12 @@ The verbs and their arguments (`VERBS`):
 - ``nudge``: ``norm`` or ``value``, added to a continuous param's base
   unsnapped, as the mouse's moves are.
 - ``press``: a trigger fired.
+- ``ramp``: what ``set`` takes, reached over ``over`` (a number above 0) in
+  ``unit``: ``s`` (the default), ``beats`` or ``bars`` on the one clock, which
+  follows Link. The engine glides the base once a frame; a choice or a toggle
+  switches at the end. The glide ends early when anyone else writes the
+  param, on ``cancel``, or when the param goes; it holds one undo step open.
+- ``cancel``: the glides on the id end where they are.
 
 A leaf but for `refusal`."""
 
@@ -40,7 +46,12 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "set": (("norm", "value", "choice", "on"), ("if",)),
     "nudge": (("norm", "value"), ()),
     "press": ((), ()),
+    "ramp": (("norm", "value", "choice", "on"), ("if", "over", "unit")),
+    "cancel": ((), ()),
 }
+# verb → the arguments it cannot go without
+NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",)}
+UNITS = ("s", "beats", "bars")
 
 
 def _bad(words: str) -> Refusal:
@@ -76,6 +87,9 @@ class Command:
         given = [k for k in one if k in args]
         if one and len(given) != 1:
             return _bad(f"{verb} {pid} takes exactly one of {', '.join(one)}")
+        missing = [k for k in NEEDS.get(verb, ()) if k not in args]
+        if missing:
+            return _bad(f"{verb} {pid} needs {', '.join(missing)}")
         return cls(verb, pid, args)
 
 
