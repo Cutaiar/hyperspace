@@ -1,0 +1,277 @@
+# Plan 107 — the hands as plain nodes
+
+**A plan, not built.** The owner's decision (2026-12-11): the hand system is
+reworked for cleanliness and consistency. Hands laid over a picture are drawn
+by an ordinary scene; the hands layer goes; depth-aware laying of the hands
+goes with it (hands that pass behind the shape are hands in the scene). The
+compact hands control block stays. The grip stays where it is.
+
+The facts in §1 come from three read-throughs of the code at `ee0f69f`; the
+line numbers are a starting point and each is to be checked against the code
+before it is relied on. Where this plan and the code disagree, the code is
+right and the plan is fixed in the same change.
+
+## 1. What exists today
+
+### 1.1 Already in the pattern (leave alone)
+
+- The tracker is a registered device (`hands/device.py`) that feeds the
+  router; hand Learn and gates go through the routing table.
+- A hands node is an id-rule node, `hands.<n>`, its look in `hands.<n>.*`
+  over a `GhostState` in the node store, saved in the patch.
+- Hands reach a scene only by a wire; a second scene re-projects them
+  (`Settled.through`).
+- Hands over a picture is ordinary composites in a folded group, spawned by
+  the **hands over** starter (`graphview._hands_starter`,
+  `framewords.FACTORY_SECTION`, `HANDS_GROUP`).
+
+### 1.2 Holdovers
+
+**A. The layer and the guide read their neighbours.**
+
+- `HandsLayer.split` and `_Build._split`: whether the layer holds its guide
+  depends on a live effect downstream or the same hands being in a scene.
+- `HandsGuide.beside`, set in `_Build._make` by looking up the sibling
+  `hands.<n>.layer` by name: beside a layer the guide draws nothing and
+  shows that layer's `guide_tex`.
+- `depth_laid` / `layers_behind`: the layer's camera is the reference eye,
+  or the scene's when a depth composite downstream lays it.
+- `set_seen_through`: with no scene drawing the hands, their settle camera
+  is taken from a depth composite's `depth` input.
+- `hands.<n>.alpha` is the hands node's param but is the opacity the layer
+  and the guide are laid at (`Ghost._lay`); at 0 `Ghost.poses` also hides
+  the in-scene hands.
+- "Guide on" is said twice: a guide node wired, and `hands.<n>.guide` not
+  off. `hands.<n>.tethers` likewise decides what the guide node draws.
+- Functions that recognise "a composite whose `over` is a hands layer or
+  guide" by kind: `graph.overlays`, `picture_behind`, `run_back`,
+  `_lays_hands`, `_run_of`, `_through_chain`, `hands_words`,
+  `in_scene_hands`; `graphview.picture_port`, `picture_now`, `set_picture`.
+  They do not agree (`overlays` sees through slots only, `_lays_hands`
+  through a key too; `_through_chain` knows no guide; `hands_words` matches
+  only `scene.geometry`, missing `scene.2`, `geometry.2` and instancing).
+- `read_graph` declares a `hands.<n>` from a layer or guide wire's name and
+  requires the hands node the layer is named after; `param_prefix` and
+  `graphview.param_ids` give a layer and guide their hands node's params;
+  `_RANKS`, `_sig_what` and the root ordering special-case them;
+  `render.thumb_source` searches for the first layer.
+- The composite lay is written twice: `HandsLayer.lay` / `HandsGuide.lay`
+  through `Ghost.composite` (`COMPOSITE_FS`), and `Renderer.lay`
+  (`LAYER_FS`).
+
+**B. The hands node reaches the tracker by a side door.**
+
+- `app.py` sets `renderer.hands_source = device_reg.adapter("hands")` (the
+  first hands adapter); `Ghost` and the world read `HandsIO.skeleton`,
+  `.cfg["mode"]`, `.box`, `.units`, `.outside` off it. A cloud node names
+  its device (`{"kind": "cloud", "device": <role>}`).
+- One tracker is assumed: `devices.make` refuses a second; `placements`
+  gives every `hands.<n>` one pose; `world.PALM_IDS` is a fixed pair.
+- `placements` and `palms_in_world` each rebuild `ghost.calibration` every
+  frame in `app.py`; `room.MODES` duplicates `ghost.MODES`; the room's
+  levelling reaches the room lanes but not `ghost.basis`.
+- `hands.mirror` is declared and held by `ghost.py` (`RoomSetting`) and
+  copied into every `GhostState.mirror`, though it is the tracker's.
+
+**C. The panel.**
+
+- `ui_graph` shows the whole tracker page when `hands.1` is selected
+  (`wired_hands_name(1)`); that page draws every hands node's block.
+  `hands.2` gets generic rows.
+- `hands.mirror` has a row only in `ghost_node`'s "more" popup, which opens
+  only while a hands node is on.
+- Solid or lines is a `draw` field on the hands entry, set from the node
+  menu; it is not a param.
+- Two patterns for a hands node id: `panel._HANDS_ON`,
+  `ui_graph.HANDS_NODE_ID`.
+
+**D. Leftovers.**
+
+- No references: `ghost.CapsuleHands`, `ghost.eye_of`. Tools and tests
+  only: `Ghost.draw`, `Ghost.layer(settled=False)`, `HandsIO.out`'s direct
+  port (`_send`, `_close_port`).
+- Hot-reload `getattr` rebuilds in `hands/core.py` (dance, grab, room
+  lanes, `save_ranges`, `_finish_calibration`) and `hands/device.py`.
+- `cfg["hands"]`, folded from the first hands entry by `config.py`, read
+  once by `app._hand_settings`; `calibration` and `tape` resolved twice.
+- The hands nodes' params group is named `ghost` (`ghost.GROUP`).
+- `frame.stats` keys `layer`, `split_guide`, `in_scene`: written by nodes,
+  read only by tests and `tools/golden_frames.py`.
+- Stale words: `ghost.py`'s tip "over the render, after every effect" and
+  the `Ghost` docstring's "onto each output"; `outputs.py`'s `u_k` comment;
+  `Effect.ghost`'s docstring; `hands/panel.py`'s header (a library strip
+  that `library.NO_PRESETS` never draws; "every control is a registry
+  param"; no Material); `hands/__init__.py` on `out`; `[hands]` wording in
+  `device.py`, `tape.py`, `app.py`, `core.py`; ARCHITECTURE's
+  `ghost.shared_camera`.
+- DECISIONS: the rows "The hands show on the main projection by default"
+  and "`hands.<n>.on` says … each output's hands tick" describe a switch
+  that is gone; the row naming `ghost.2.*` duplicates the one after it; the
+  three-places row still allows "the old `[hands]` table", which another
+  row refuses.
+
+## 2. The target
+
+1. **A hands node is geometry and nothing else.** Its params are `on`,
+   `style`, `material` and `draw` (solid or lines). It names its tracker.
+2. **Hands over a picture is hands in a scene of their own.** The starter
+   spawns `hands.<n> → scene.<k>.geometry`, a camera node into that scene's
+   camera (the reference eye: the hands keep their size and place on screen
+   whatever the patch's camera does), and `scene.<k> → composite.A.over`
+   with the picture into `under`. There is no `hands.<n>.layer` kind and no
+   depth cable in the group; `depth` stays a composite blend for any other
+   picture.
+3. **The guide is a node of its own.** `hands.<n>.guide` takes the hands
+   and always draws itself; it reads no sibling and no wiring. Its params
+   are its own: whether it shows values, the tethers, its opacity.
+4. **Opacity is the composite's.** A composite gains an over opacity
+   (`composite.<n>.over_alpha`, beside `under_alpha`); the hands'
+   opacity is that of the composite that lays them. `hands.<n>.alpha` goes.
+5. **Nothing recognises the overlay by kind.** OUTPUT's picture chooser and
+   `hands_words` find the picture behind the hands by the **hands overlay**
+   group's `under` cable, not by what kind feeds `over`.
+6. **The tracker is a source the hands node names**, as a cloud names its
+   device; with one tracker the default needs no choosing. The calibration
+   has one owner. `hands.mirror` is the tracker's.
+7. **Selecting a hands node shows that node.** The tracker page is the
+   tracker device node's. Mirror has a row on the tracker page.
+
+## 3. Work, in order
+
+Each step is its own commit (or few), green on the fast tier, `ruff`,
+`tools/prose_audit.py check` and `tools/panel_reach.py check` before the
+next. Steps 1 and 5–6 move no saved file. Steps 2–4 share one schema bump.
+
+### Step 1 — tidy up (no behaviour, no saved file)
+
+- Delete what §1.2 D lists as unreferenced, after confirming by search;
+  move tools and tests off `Ghost.draw` / `layer(settled=False)` /
+  `HandsIO.out` if that is small, else leave those and say so.
+- Delete the hot-reload rebuilds (a restart is already required after a
+  hands change; confirm against `hotreload.py` first).
+- Fix the stale words and the four DECISIONS rows; ARCHITECTURE's
+  `ghost.shared_camera`.
+- One pattern for a hands node id.
+- Make the kind-recognisers agree until step 3 removes them, only where a
+  test can show the disagreement; otherwise leave them for step 3.
+
+### Step 2 — the guide draws itself, with its own params
+
+- `HandsGuide` always draws (`Ghost.layer(hands=False)`'s path, through the
+  camera wired to it or the reference eye); `beside`, `guide_tex`,
+  `HandsLayer.split`, `_Build._split`, `split_guide` go.
+- Guide params move to the guide node: `hands.<n>.guide.show` (the old
+  `hands.<n>.guide` enum's choices), `hands.<n>.guide.tethers`. Routes and
+  bindings on the old ids are renamed by the migration.
+- Measure before and after: frame time with the overlay on one and two
+  windows at the rig's sizes (software GL here for a relative number; the
+  Mac number is a hand check).
+
+### Step 3 — the layer becomes a scene
+
+- The starter (`_hands_starter`) and `FACTORY_SECTION` spawn the wiring in
+  §2.2. A scene laid on `over` already clears to see-through; confirm, and
+  confirm a camera-less scene's `DEFAULT_CAMERA` against the layer's
+  reference eye (if equal, the starter spawns no camera node).
+- Composite `over_alpha`; `hands.<n>.alpha` removed; `Ghost.poses` no
+  longer keyed on alpha.
+- Remove `HandsLayer`, `LayerAt`, `depth_laid`, `layers_behind`,
+  `set_seen_through`'s depth fallback, `Ghost.composite` / `_lay` /
+  `COMPOSITE_FS` where only the layer used them, the layer's own MSAA
+  target, and every recogniser in §1.2 A. `picture_port` / `picture_now` /
+  `set_picture` / `hands_words` go by the group.
+- `read_graph` refuses a `hands.<n>.layer` in words naming
+  `tools/migrate_library.py`.
+- Picture parity, measured on fixtures before the old path is deleted:
+  hands alone over black, over a scene, with each style and material, with
+  and without the guide. Expected differences to record, not hide: edge
+  smoothing (the layer's own sample count against the scene's), and
+  overlapping see-through parts of one hand (the layer overwrote; a scene
+  blends). If a style looks wrong for the second reason, say so to the
+  owner with the two frames side by side before going on.
+
+### Step 4 — migration and the corpus
+
+- `tools/migration/`: a new step after `outputports`:
+  `hands.<n>.layer` → a scene (and camera) feeding the same `over`;
+  a composite with blend `depth` whose `over` was a hands layer → `over`,
+  its `depth` wire dropped, with a note saying the hands now sit in front
+  and how to get them behind the shape; `hands.<n>.alpha` → the laying
+  composite's `over_alpha` (several composites: each; none: dropped with a
+  note); guide params and routes/bindings renamed; a split-out guide's
+  wiring unchanged.
+- Schema bumps for loadable, patch and bindings as each is touched; the app
+  refuses the older forms in words.
+- Migrate the committed corpus with writers that keep each file's
+  formatting; `tools/set_hands_look.py`, `tools/golden_frames.py`,
+  `tools/outputs_shots.py` follow.
+
+### Step 5 — the tracker as a named source
+
+- A hands entry may carry `"device": <role>`; absent, the one hands device.
+  The renderer takes the tracker per hands node from the registry by role;
+  `renderer.hands_source` and `hands_router` as renderer-wide fields go.
+- One owner for the calibration (built when the room or the mode changes,
+  not per frame in `app.py`); one `MODES`; decide by reading whether the
+  levelling should reach `ghost.basis` — if it changes where the hands are
+  drawn, stop and ask the owner with the two pictures.
+- `hands.mirror` declared by the hands package's params, read by the ghost.
+- A second tracker stays refused; this step removes what would stop it, it
+  does not add it.
+- `cfg["hands"]`: the device's entry is read where it is used; the folded
+  copy goes.
+
+### Step 6 — the panel
+
+- A selected hands node shows `ghost_node` for that node (the block stays
+  hand-built: it hides controls while off, greys tethers, shows the mode
+  and build error, fits two lines). The tracker page shows on the tracker
+  device node only.
+- `hands.mirror` gets a row on the tracker page.
+- `draw` becomes the param `hands.<n>.draw`, a row in the block; the menu
+  item goes; the entry's `draw` field is migrated in step 4's step.
+- The params group `ghost` is renamed `hands.node` (or what the id rule's
+  groups use; follow the neighbours) if no saved file names the group; if
+  one does, leave it and record it in DEBT.
+
+### Docs, in the same change as each step
+
+ARCHITECTURE (the graph's kinds, the hands section, GRAPH and OUTPUT
+rows), DECISIONS (new rows for §2.1–2.7; the layer, alpha, depth-aware and
+guide rows rewritten), DEBT (`tidy-guide-cable-crosses` re-read against the
+new group; anything left undone gets an entry), `docs/plans/README.md`.
+
+## 4. Checks
+
+- Fast tier, slow tier, `ruff check .`, the type ratchet,
+  `tools/prose_audit.py check` (never raise the baseline),
+  `tools/panel_reach.py check` (never raise it).
+- `drive-the-app`: a new patch; hands in the scene; the starter unfolded
+  and folded; a migrated patch that had a depth-laid layer.
+- An independent review of the full diff against REVIEW.md before the PR.
+
+## 5. Hand checks on the Mac (the owner's)
+
+- Re-record the goldens that move; every moved frame looked at.
+- Frame time with the overlay on two windows against `main`.
+- `tools/migrate_library.py` dry run, then `--apply`, on the real library,
+  including a patch whose hands were laid depth-aware.
+- The hands over a picture at the rig: size and place on screen as before.
+
+## 6. What the owner will notice
+
+- Hands laid over a picture always sit in front; to pass behind the shape
+  they go in the scene.
+- The hands' opacity is on the composite that lays them (the folded
+  group's pane still shows it).
+- The guide has its own controls.
+- Clicking any hands node shows that node; the tracker's page is on the
+  tracker.
+
+## 7. Stop and ask
+
+A choice these points do not settle, that changes what the owner sees or
+what a saved file means, is put to the owner with a concrete recommendation
+before it is built. Known candidates: a style whose see-through parts read
+wrong when blended in a scene (step 3); the levelling reaching the drawn
+hands (step 5).
