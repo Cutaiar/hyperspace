@@ -391,7 +391,7 @@ def test_a_flipped_output_is_its_picture_mirrored_once(ctx, fx, fy):
     plain, other = run(ctx, r0, wviews(ctx, r0, S(), Thru()))
     r = rig(ctx, guide=1)
     flipped, still = run(ctx, r, wviews(ctx, r, S(flip_x=fx, flip_y=fy), Thru()))
-    assert r.ghost_of("hands.1").guide_tex is not None and r.stats["layer"]
+    assert r.ghost_of("hands.1").guide_tex is not None and r.stats["hands"]
     assert np.array_equal(flipped, mirror(plain, fx, fy))
     assert np.array_equal(still, other)                       # output 2 untouched
     assert not np.array_equal(flipped, plain)

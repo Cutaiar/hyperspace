@@ -142,7 +142,7 @@ it lights a cable as a free one does, and let go on it moves there (out
 of its place, its chain closed over it: reordering the run; a source's
 old consumers lose their feed, and the line says so). Without ⌘
 the pointer says to hold it from the drag's start. A node that never
-splices (a geometry, a hands layer, a matte, a window) is refused in
+splices (a geometry, a hands guide, a matte, a window) is refused in
 words over a picture cable, as a modifier is. A free modifier goes
 onto a route or a modifier's input the same way; several nodes dragged
 together only move. A member dropped out of its open group onto a cable
@@ -3308,7 +3308,7 @@ KIND_HUE: dict[str, tuple[float, float, float]] = {
 # a render node's, by its class or a base of it; one no row names is an
 # effect's (it works on a picture)
 RENDER_HUE: dict[str, tuple[float, float, float]] = {
-    "Shape": WORLD_HUE, "Hands": WORLD_HUE, "HandsLayer": WORLD_HUE, "HandsGuide": WORLD_HUE,
+    "Shape": WORLD_HUE, "Hands": WORLD_HUE, "HandsGuide": WORLD_HUE,
     "PointCloud": WORLD_HUE, "Scene": WORLD_HUE, "CameraNode": WORLD_HUE,
     "Instances": WORLD_HUE,
     "MediaNode": MEDIA_HUE, "PatternNode": MEDIA_HUE, "SwitchNode": MEDIA_HUE,
@@ -5704,7 +5704,7 @@ def render_node_menu(panel, n, m: ui_menu.Menu) -> None:
     e = render_edit(panel)
     name, _ = graphview.spec_name(n.id, e.render)
     kind = graphview.kind_of(name) if name else None
-    if kind in ("hands", "layer", "guide"):              # (the new ids)
+    if kind in ("hands", "guide"):              # (the new ids)
         for how in rgraph.DRAWS:
             m.item(f"draw {how}", lambda how=how: _render_said(
                 panel, e, lambda e, how=how: e.set_node(name, draw=how)))
@@ -6403,7 +6403,7 @@ def home_page(n: graphview.VNode):
     if n.kind == "group":
         key = _page_of_group(n.id.partition(":")[2])    # the group's key; the label is words
         return (key, None) if key is not None else None
-    if isinstance(r, (rgraph.Hands, rgraph.HandsLayer, rgraph.HandsGuide)):
+    if isinstance(r, (rgraph.Hands, rgraph.HandsGuide)):
         return ("hands", None)
     return None
 

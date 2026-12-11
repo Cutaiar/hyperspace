@@ -230,7 +230,8 @@ def _shots(args) -> None:
 
 def _styles(args) -> None:
     """A sheet: a column per style, a row per moment, the ghost alone on
-    black at full opacity — what the hands' layer holds, no scene."""
+    black at full opacity — the hands drawn solid with nothing else in the
+    scene (`Ghost.draw_solid`)."""
     import moderngl
     import numpy as np
     from PIL import Image, ImageDraw
@@ -241,7 +242,8 @@ def _styles(args) -> None:
     w, h = (int(v) for v in args.size.split("x"))
     moments = [float(v) for v in args.at.split(",")]
     ctx = moderngl.create_context(standalone=True)
-    fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4)])
+    fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4)],
+                          depth_attachment=ctx.depth_renderbuffer((w, h)))
     pad, head, top = 10, 24, 34
     sheet = Image.new("RGB", (pad + len(G.STYLES) * (w + pad), top + len(moments) * (head + h + pad)),
                       (18, 18, 22))
@@ -254,18 +256,18 @@ def _styles(args) -> None:
         io = HandsIO(HandSettings.from_config({}), {"out": "", "tape": str(args.path)},
                      clock=clock)
         gh = G.Ghost(ctx)
-        gh.state.on, gh.state.alpha, gh.source = True, 1.0, io
+        gh.state.on, gh.source = True, io
         for k in range(int(at * 60) + 1):           # the tape played up to `at`: fades settle
             clock.t = k / 60
             io.poll(1 / 60)
-            gh.layer((w, h), clock.t)
+            now = gh.settle(clock.t, w / h)
         open_ = {p.side: G.openness(p) for p in (gh.poses(clock.t, w / h) or ([],))[0]}
         for col, name in enumerate(G.STYLES):
             gh.state.style = col
             fbo.use()
             ctx.viewport = (0, 0, w, h)
-            ctx.clear(0.0, 0.0, 0.0, 1.0)
-            gh.draw(fbo, (0, 0, w, h), clock.t)
+            ctx.clear(0.0, 0.0, 0.0, 1.0, depth=1.0)
+            gh.draw_solid(now)
             img = np.frombuffer(fbo.read(components=3), np.uint8).reshape(h, w, 3)[::-1]
             x, y = pad + col * (w + pad), top + row * (head + h + pad)
             sides = " · ".join(f"{s} open {o:.2f}" for s, o in sorted(open_.items()))

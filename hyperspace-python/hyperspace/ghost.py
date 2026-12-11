@@ -1,4 +1,4 @@
-"""Ghost hands — both tracked hands drawn as 3D hands over the finished frame.
+"""Ghost hands — both tracked hands drawn as 3D hands.
 
 A display for the performer and for newcomers ("my hands are in there"),
 not a control source: nothing here feeds the routing table, and the hands'
@@ -9,18 +9,15 @@ it raw — no smoothing, none of the per-axis shaping — so the ghost never
 lags or drifts from the real hand.
 
 The hands are a geometry node of the render graph
-(graph.py `Hands`): settled once a frame (`Ghost.settle`) and drawn by
-whatever the wiring says — their own layer (`layer`: opaque, with a
-depth buffer, into their own framebuffer, laid over a picture at
-`hands.<n>.alpha` so a translucent hand shows no overlaps of its own; the
-default, today's frame), and/or inside the scene (`draw_solid`: solid,
-before the see-through shape, so the shape's depth puts a hand in front
-of or behind it). As a layer laid on at the output no effect, echo or
-dream touches them and the default history (captured from the scene)
-never sees them. On an opaque ground the composite leaves the target's
-alpha exactly as it was (the Pepper's Ghost rig); off, the
-hands do not draw at all and the frame is bit-identical to one without
-them.
+(graph.py `Hands`): settled once a frame (`Ghost.settle`) and drawn by each
+scene the wiring puts them in (`draw_solid`: solid, before the see-through
+shape, so the shape's depth puts a hand in front of or behind it). Hands
+over a finished picture are hands in a scene of their own, that scene laid
+over the picture by a composite at its over alpha: no effect, echo or
+dream before that composite touches them, and the default history
+(captured from the main scene) never sees them. Their guide is a picture
+of its own (`draw_guide`, the guide node's). Off, the hands do not draw at
+all and the frame is bit-identical to one without them.
 
 The camera: the scene's camera (`geometry.eye_matrix`) after the
 hands' pose, a calibration from the Leap's mm into the world's units
@@ -58,7 +55,6 @@ import numpy as np
 
 from . import handmesh, writes
 from .geometry import EYE_DISTANCE, EYE_FOV, eye_matrix
-from .glsl import QUAD_VS
 from .world import Pose, quat_of
 
 # the hands nodes' params' group (`hands.<n>.*`, their drawn look: a
@@ -68,7 +64,7 @@ GROUP = "ghost"
 MIRROR = "hands.mirror"
 MIRROR_GROUP = "hands"
 # a hands node's params' keys, `<node id>.<key>`, in order
-KEYS = ("on", "alpha", "style", "material")
+KEYS = ("on", "style", "material")
 # a hands guide node's (`hands.<n>.guide`) params' group and keys, in order
 GUIDE_GROUP = "guide"
 GUIDE_KEYS = ("show", "tethers")
@@ -120,7 +116,6 @@ class GhostState(writes.Observed):
     setting (`hands.mirror`), written here by `RoomSetting`."""
 
     on: bool = False
-    alpha: float = 0.6
     mirror: bool = False
     style: int = 0          # STYLES: what is drawn from the poses (HANDS, the capsules)
     material: int = 0       # MATERIALS: what it is made of (PLAIN, the look it had)
@@ -135,12 +130,11 @@ class GuideState(writes.Observed):
     tethers: bool = False   # with a guide: a labelled line from each routed mark
 
 
-# The show's ghost hands: on, BONES in PLAIN at 50% — what every library preset
+# The show's ghost hands: on, BONES in PLAIN — what every library preset
 # carries (tools/set_hands_look.py). `GhostState()` stays the neutral draw the
 # tests measure; the app starts each hands node's state from this
 # (`show_look`), so a new patch's fresh values are the show's.
-SHOW_LOOK = {"on": True, "alpha": 0.5, "style": STYLES.index("BONES"),
-             "material": MATERIALS.index("PLAIN")}
+SHOW_LOOK = {"on": True, "style": STYLES.index("BONES"), "material": MATERIALS.index("PLAIN")}
 
 
 def show_look(state: GhostState | None = None) -> GhostState:
@@ -217,17 +211,18 @@ def declare_mirror(reg) -> RoomSetting:
 
 
 def register(reg, name: str, state: GhostState) -> None:
-    """Hands node `name`'s look (`hands.1`: `hands.1.on`, `hands.1.alpha`
-    … "Hands 1 opacity"), patch params over `state` (`params.declare_nodes`
+    """Hands node `name`'s look (`hands.1`: `hands.1.on`, `hands.1.style`
+    … "Hands 1 style"), patch params over `state` (`params.declare_nodes`
     makes it, in the node store): a loadable patch is a complete look, so it
     carries how the hands are drawn and a load lands it, as it lands the eye.
     The state follows the room's mirror (`hands.mirror`, the tracker's,
     `declare_mirror`), so a hands node adds nothing to what's shared and none
     is left behind when a deck drops it. They show on the HANDS page and the
     node's side panel and can be learned onto a desk button or knob. Only
-    `on` and `alpha` are modulatable (a hand or an LFO may drive them);
-    `style` and `material` are settings — a style stepping under an LFO
-    would swap the drawn object mid-gesture."""
+    `on` is modulatable (a hand or an LFO may drive it); `style` and
+    `material` are settings — a style stepping under an LFO would swap the
+    drawn object mid-gesture. How opaque the hands are laid over a picture
+    is the composite's that lays them (`composite.<n>.over_alpha`)."""
     pre, lb = name, "Hands " + name.rpartition(".")[2]
     if f"{pre}.on" in reg:
         # (declared already, each deck's landing of a held node: it follows still,
@@ -238,9 +233,6 @@ def register(reg, name: str, state: GhostState) -> None:
                tip="Draw both tracked hands where this node is wired — in a scene, or "
                    "over a picture — so a newcomer sees their hands are in there. "
                    "Needs the tracker on.")
-    reg.continuous(f"{pre}.alpha", f"{lb} opacity", *writes.cell(state, "alpha", float), lo=0.0, hi=1.0,
-                   fmt=lambda v: f"{v * 100:.0f}%", group=GROUP,
-                   tip="How solid the ghost hands are over the picture.")
     declare_mirror(reg).follow(state)
     reg.enum(f"{pre}.style", f"{lb} style", lambda: getattr(state, "style", 0),
              lambda i: setattr(state, "style", int(i)), STYLES, group=GROUP,
@@ -345,10 +337,10 @@ def stage_box(box, m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 # (`EYE_FOV` / `EYE_DISTANCE`, the default camera's) whatever the scene's
 # camera, so the hands sit in the same world as the shape. Hands drawn **in
 # the scene** are seen through its camera like the shape — a zoomed camera
-# scales both alike. Hands drawn as **a layer** are a screen-space picture:
-# drawn through the reference eye (`Settled.layer`), they keep their size
-# and place on screen whatever the scene's camera. At the default camera the
-# two are the same matrix.
+# scales both alike. Hands laid **over a picture** are a scene of their own
+# with no camera wired, so the default camera: the reference eye
+# (`Settled.ref`, the same matrix), they keep their size and place on screen
+# whatever the patch's other cameras do.
 
 def calibration(box, m: np.ndarray, units=None) -> Pose:
     """The hands' pose: stage → world, world = s·R_x(tilt)·(q − c) for a
@@ -429,20 +421,19 @@ def through_eye(place: Pose, aspect: float, camera=None) -> tuple[np.ndarray, np
 
 class Settled(tuple):
     """A frame's settled hands (`Ghost.settle`): ``(poses, view_proj, eye)``
-    through the loadable patch's eye — what the scene draws them with — and
-    `layer`, the same poses' ``(view_proj, eye)`` through the meta controller's
-    reference eye: what a hands layer draws them with, so a layer keeps its
-    size on screen whatever the loadable patch's eye. Unpacks
-    as the three."""
+    through the camera they are settled through — what a scene draws them
+    with — and `ref`, the same poses' ``(view_proj, eye)`` through the meta
+    controller's reference eye: what a guide or a hand mask with no camera
+    wired sees them through. Unpacks as the three."""
 
-    layer: tuple | None = None
+    ref: tuple | None = None
     # the hands' placement (stage → world) and the aspect, so
     # another scene's eye sees the same poses (`through`)
     fit: tuple | None = None
 
-    def __new__(cls, poses, view_proj, eye, layer=None, fit=None):
+    def __new__(cls, poses, view_proj, eye, ref=None, fit=None):
         out = super().__new__(cls, (poses, view_proj, eye))
-        out.layer = layer
+        out.ref = ref
         out.fit = fit
         return out
 
@@ -981,7 +972,7 @@ void main() {
         vec3 hot = mix(vec3(0.35, 0.02, 0.0), vec3(1.0, 0.75, 0.25), heat);
         rgb = hot * (0.55 + 0.75 * diff) + 0.65 * rim * rim * vec3(1.0, 0.45, 0.1);
     }
-    // premultiplied by the hand's fade: the composite lays it over at hands.<n>.alpha
+    // premultiplied by the hand's fade: a composite lays its scene over at its over alpha
     f_color = vec4(min(rgb, vec3(1.0)) * a, a);
 }
 """
@@ -1043,6 +1034,8 @@ void main() {
 }
 """
 
+# a premultiplied picture laid over a target at `u_alpha` (the poi's guide,
+# `poi_guide.PoiGuide`)
 COMPOSITE_FS = """
 #version 330
 in vec2 v_uv;
@@ -1332,28 +1325,6 @@ def style_parts(i) -> object:
     return PARTS[k] if 0 <= k < len(PARTS) else hands_parts
 
 
-def _depth_texture(ctx: moderngl.Context, size: tuple[int, int]) -> moderngl.Texture:
-    """A depth texture a shader can read as a value (no comparison),
-    nearest-sampled: a layer's depth for a depth-aware composite."""
-    t = ctx.depth_texture(size)
-    t.compare_func = ""
-    t.filter = (moderngl.NEAREST, moderngl.NEAREST)
-    t.repeat_x = t.repeat_y = False
-    return t
-
-
-def _clear_depth(ctx: moderngl.Context, fbo: moderngl.Framebuffer) -> None:
-    """Clear `fbo`'s depth and leave its colour: the clear with the colour
-    masked (moderngl applies a framebuffer's mask when it is bound)."""
-    fbo.color_mask = (False, False, False, False)
-    try:
-        fbo.use()
-        ctx.clear(depth=1.0)
-    finally:
-        fbo.color_mask = (True, True, True, True)
-        fbo.use()
-
-
 class Geometry:
     """Draws poses as a style's parts — spheres, tubes and triangles,
     built per frame (a few dozen instances) — into whatever is bound, with
@@ -1504,11 +1475,9 @@ class _Side:
 
 class Ghost:
     """The ghost hands: `settle` steps them once a frame (the graph's
-    `Hands` node); `layer` renders them into their own texture (`tex`, and
-    its depth), `composite` lays it over a target — what the hands
-    layer node does (graph.py `HandsLayer`); `draw_solid`
-    draws them into the scene. `draw` is `layer` and
-    `composite` together, onto one target.
+    `Hands` node); `draw_solid` draws them into a scene; `draw_guide`
+    draws their guide into a picture of its own (`guide_tex`, the guide
+    node's).
 
     `source` is anything with ``.skeleton`` (side → `hands.core.skeleton`
     for the hands present this frame) — the HandsIO, set by the app when
@@ -1523,16 +1492,7 @@ class Ghost:
         self.router = None       # the routing table, for which values the guide lights
         self.sides = {"left": _Side(), "right": _Side()}
         self.geometry: Geometry | None = None          # built on first use
-        self._comp: moderngl.Program | None = None
-        self._comp_vao: moderngl.VertexArray | None = None
         self._t: float | None = None
-        self.size = (0, 0)
-        self._tex: moderngl.Texture | None = None
-        self._fbo: moderngl.Framebuffer | None = None     # on the texture
-        self._msaa: moderngl.Framebuffer | None = None    # multisampled, with depth
-        self._res: list = []
-        self._depth: moderngl.Texture | None = None       # the layer's depth
-        self._shown = False      # `layer` drew this frame: `tex` is the layer
         self.now = None          # this frame's (poses, view_proj, eye), `settle`'s
         # the guide picture (`draw_guide`): the guide and the tethers,
         # made on first use, only while a guide node draws one
@@ -1595,12 +1555,12 @@ class Ghost:
         has none), ∘ `offset` (the world's offset on this hands node's
         object, `world.World.offset`; None none) — the camera the scene
         is drawn in, so the hands can be drawn inside the scene. A
-        `Settled`, whose `layer`
-        is the same poses through the meta controller's reference eye, for a hands
-        layer and a guide with no camera wired (at the default eye the two
-        are one). Steps the fades: call it once a frame (`settle`)."""
+        `Settled`, whose `ref` is the same poses through the meta
+        controller's reference eye, for a guide with no camera wired (at the
+        default eye the two are one). Steps the fades: call it once a frame
+        (`settle`)."""
         st = self.state
-        if not st.on or st.alpha <= 0.0 or self.source is None:
+        if not st.on or self.source is None:
             for sd in self.sides.values():           # off: no stale hand on the way back
                 sd.fade, sd.skel = 0.0, None
             self._t = None
@@ -1620,8 +1580,8 @@ class Ghost:
         cal = self.calibrated(box, m, getattr(self.source, "units", None))
         place = cal if offset is None or offset.is_identity() else cal.compose(offset)
         vp, eye = through_eye(place, aspect, camera)
-        # (the reference eye's, for a layer laid without depth —
-        # one 4×4 product off the cached fit, so no shortcut to keep exact)
+        # (the reference eye's, for a guide with no camera wired — one
+        # 4×4 product off the cached fit, so no shortcut to keep exact)
         ref = through_eye(place, aspect)
         poses = [pose(side, sk, m, fade) for side, sk, fade in seen]
         return Settled(poses, vp, eye, ref, fit=(place, aspect))
@@ -1630,8 +1590,8 @@ class Ghost:
         """The frame's hands, once (the hands geometry node's
         `run`): the fades stepped and the poses and the camera kept in
         `now` — (poses, view_proj, eye), or None when nothing shows — for
-        every draw of this frame: inside the scene (`draw_solid`), into
-        the hands' layer (`layer(…, now=…)`) and the guide (`draw_guide`)."""
+        every draw of this frame: inside each scene (`draw_solid`) and into
+        the guide (`draw_guide`)."""
         self.now = self.poses(t, aspect, camera, offset)
         return self.now
 
@@ -1672,7 +1632,8 @@ class Ghost:
     def draw_solid(self, now, lines: bool = False) -> bool:
         """The hands into whatever is bound — the scene's framebuffer, with
         its depth — as solid geometry (hands inside the scene
-        are drawn first, opaque, `hands.<n>.alpha` not applied; the
+        are drawn first, opaque — the composite that lays a scene of
+        them over a picture says how opaque that is; the
         see-through shape is depth-tested against them after). The style's
         parts only: the guide and the tethers are the guide node's
         (`draw_guide`), never the scene's. Each hand is premultiplied by its fade and laid over
@@ -1701,109 +1662,11 @@ class Ghost:
             ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
         return True
 
-    def draw(self, target: moderngl.Framebuffer, vp: tuple[int, int, int, int], t: float,
-             opaque: bool = True) -> bool:
-        """The hands over `target`'s viewport `vp`, if any show: `layer` at
-        the viewport's size, then `composite`. Leaves `target` bound with
-        that viewport, a raise included; touches no GL state when nothing
-        draws. True when it drew."""
-        vx, vy, vw, vh = vp
-        try:
-            if not self.layer((max(vw, 1), max(vh, 1)), t):
-                return False
-        except BaseException:
-            self.ctx.disable(moderngl.DEPTH_TEST)
-            self.ctx.enable(moderngl.BLEND)
-            self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
-            target.use()
-            self.ctx.viewport = (vx, vy, vw, vh)
-            raise
-        self.composite(target, vp, opaque)
-        return True
-
-    @property
-    def tex(self) -> moderngl.Texture | None:
-        """The hands' layer `layer` drew last (premultiplied by each hand's
-        fade, frame-sized); None when it drew nothing. Valid until the next
-        `layer`."""
-        return self._tex if getattr(self, "_shown", False) else None
-
-    @property
-    def depth(self) -> moderngl.Texture | None:
-        """The hands' layer's depth, resolved beside `tex`:
-        what a depth-aware composite compares with the scene's. None when
-        the layer drew nothing."""
-        return getattr(self, "_depth", None) if getattr(self, "_shown", False) else None
-
     @property
     def guide_tex(self) -> moderngl.Texture | None:
         """The guide picture `draw_guide` drew last: the guide and the
         tethers' labels, frame-sized; None when it drew nothing."""
         return self._ro_tex if getattr(self, "_ro_shown", False) else None
-
-    def layer(self, size: tuple[int, int], t: float, now=None, settled: bool = False,
-              lines: bool = False, world: bool = False) -> bool:
-        """Render the hands' layer at `size` (the frame's) for time `t`:
-        the fades stepped, the hands drawn opaque with depth into their own
-        framebuffer, resolved into `tex`. False — nothing drawn, no GL
-        state touched when nothing shows — when the ghost is off, no hand
-        shows, or the programs or the target would not build (`error` says
-        why). Called once a frame; `composite` lays it over as many targets
-        as want it. Leaves its own framebuffer bound: the caller binds its
-        target next (a raise included — `draw` and `Renderer._draw_frame`
-        do).
-
-        A layer is screen-space — the hands are drawn through the meta
-        controller's reference eye (`Settled.layer`), so they keep their
-        size and place on screen whatever the loadable patch's eye — unless
-        `world` (the layer is laid depth-aware, `HandsLayer.in_world`: its
-        depth is compared with the scene's, so it is drawn through the
-        scene's eye, one projection for both).
-
-        `settled` — the hands geometry node settled the frame once
-        (`settle`) and `now` is what it got (the scene may already have
-        drawn those poses); else the layer settles them itself. `lines` (a
-        hands node drawn as lines): the style's parts as edges."""
-        self._shown = False
-        w, h = max(int(size[0]), 1), max(int(size[1]), 1)
-        got = now if settled else self.settle(t, w / h)
-        if got is None:
-            return False
-        poses, view_proj, eye = got
-        if not world and getattr(got, "layer", None) is not None:
-            view_proj, eye = got.layer           # (the reference eye's)
-        if self.geometry is None and not self._build():
-            return False
-        if not self._ensure((w, h)):
-            return False                 # nothing bound, nothing drawn: no layer
-        parts = style_parts(getattr(self.state, "style", 0))
-        try:
-            self._draw_hands(poses, view_proj, eye, parts, lines=lines)
-        finally:
-            # a raise anywhere above leaves the state the frame's other
-            # passes expect: blending on, as the scene pass sets it
-            ctx = self.ctx
-            ctx.disable(moderngl.DEPTH_TEST)
-            ctx.enable(moderngl.BLEND)
-            ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
-        self._shown = True
-        return True
-
-    def _draw_hands(self, poses, view_proj, eye, parts, lines: bool = False) -> None:
-        """`layer`'s hands: opaque with depth into the layer's own
-        framebuffer, resolved into `tex` (and the depth into `depth`)."""
-        ctx = self.ctx
-        draw_fbo = self._msaa if self._msaa is not None else self._fbo
-        draw_fbo.use()
-        ctx.viewport = (0, 0, *self.size)
-        ctx.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
-        ctx.disable(moderngl.BLEND)
-        ctx.enable(moderngl.DEPTH_TEST)
-        mat = int(getattr(self.state, "material", 0))
-        self.geometry.draw(poses, view_proj, eye, parts, lines=lines, material=mat)
-        ctx.disable(moderngl.DEPTH_TEST)
-        if self._msaa is not None:
-            ctx.copy_framebuffer(self._fbo, self._msaa)      # colour and depth
 
     def draw_guide(self, size: tuple[int, int], now, state: GuideState, camera=None) -> bool:
         """The guide picture at `size` (the frame's): the marks and the
@@ -1811,7 +1674,7 @@ class Ghost:
         (`settle`'s), into their own framebuffer, resolved into
         `guide_tex`. Seen through `camera` (a `view.CameraState`: the
         camera wired into the guide node), else the meta controller's
-        reference eye (`Settled.layer`), so beside the hands laid over a
+        reference eye (`Settled.ref`), so beside the hands laid over a
         picture the marks sit where those hands are. The hands are drawn
         into the depth buffer first, for HANDS only, so an ON HAND gauge is
         hidden behind the palm; any other style's guide is drawn over it.
@@ -1823,8 +1686,8 @@ class Ghost:
         poses, view_proj, eye = now
         if camera is not None and hasattr(now, "through"):
             poses, view_proj, eye = now.through(camera)
-        elif getattr(now, "layer", None) is not None:
-            view_proj, eye = now.layer
+        elif getattr(now, "ref", None) is not None:
+            view_proj, eye = now.ref
         poses = self.guided(poses, state)
         if not any(p.guide[0] or p.guide[1] or p.tethers for p in poses):
             return False
@@ -1868,49 +1731,6 @@ class Ghost:
         self._ro_shown = True
         return True
 
-    def composite(self, target: moderngl.Framebuffer, vp: tuple[int, int, int, int],
-                  opaque: bool = True, flip: tuple[bool, bool] = (False, False)) -> bool:
-        """Lay the layer `layer` drew over `target`'s rect `vp` at
-        `hands.<n>.alpha`, premultiplied, scaled to the rect (1:1 when it is
-        the layer's size). On an opaque ground the target's alpha is left
-        exactly as it is; on overlay's see-through ground the
-        hands add their coverage to it. Leaves `target` bound with `vp`
-        and blending on, a raise included. False when there is no layer.
-        `flip` (x, y) mirrors it inside `vp` — an output's mirror, passed
-        only at the output stage, never into the effects' input (hands-through: the frame is flipped whole when shown)."""
-        return self._lay(self.tex, target, vp, opaque, flip)
-
-    def composite_guide(self, target: moderngl.Framebuffer,
-                          vp: tuple[int, int, int, int], opaque: bool = True,
-                          flip: tuple[bool, bool] = (False, False)) -> bool:
-        """`composite` for the guide layer, when there is one."""
-        return self._lay(self.guide_tex, target, vp, opaque, flip)
-
-    def _lay(self, tex, target, vp, opaque: bool,
-             flip: tuple[bool, bool] = (False, False)) -> bool:
-        if tex is None or self._comp is None:
-            return False
-        ctx = self.ctx
-        try:
-            target.use()
-            ctx.viewport = tuple(vp)
-            ctx.enable(moderngl.BLEND)
-            ctx.blend_func = ((moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ZERO,
-                               moderngl.ONE) if opaque else
-                              (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE,
-                               moderngl.ONE_MINUS_SRC_ALPHA))
-            tex.use(location=0)
-            self._comp["u_hands"].value = 0
-            self._comp["u_alpha"].value = float(self.state.alpha)
-            self._comp["u_flip"].value = (int(bool(flip[0])), int(bool(flip[1])))
-            self._comp_vao.render(moderngl.TRIANGLES, vertices=3)
-        finally:
-            ctx.enable(moderngl.BLEND)
-            ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
-            target.use()
-            ctx.viewport = tuple(vp)
-        return True
-
     def _draw_tethers(self, poses: list[HandPose], view_proj: np.ndarray,
                       size: tuple[int, int] | None = None) -> None:
         """The tethers, flat over the hands, into the bound hands' framebuffer
@@ -1947,34 +1767,28 @@ class Ghost:
     # ---- programs and targets ----
 
     def _build(self) -> bool:
-        """The geometry and the composite, all or nothing: a driver that
-        refuses a shader leaves nothing half-made, says why once on
-        `error`, and the pass stays off rather than retrying every frame.
-        Only a refused build stops it (`_build_failed`): a frame that
-        raised before the first build — a malformed skeleton — does not
-        keep the hands off once the data is good."""
+        """The geometry, all or nothing: a driver that refuses a shader
+        leaves nothing half-made, says why once on `error`, and the pass
+        stays off rather than retrying every frame. Only a refused build
+        stops it (`_build_failed`): a frame that raised before the first
+        build — a malformed skeleton — does not keep the hands off once the
+        data is good."""
         if getattr(self, "_build_failed", False):
             return False
-        made: list = []
         try:
             geo = Geometry(self.ctx)
-            made.append(geo)
-            comp = self.ctx.program(vertex_shader=QUAD_VS, fragment_shader=COMPOSITE_FS)
-            made.append(comp)
-            vao = self.ctx.vertex_array(comp, [])
         except Exception as e:  # noqa: BLE001 — the hands must not take the frame down
-            for res in made:
-                res.release()
             self.error = f"ghost: {type(e).__name__}: {e}"[:160]
             self._build_failed = True
             return False
-        self.geometry, self._comp, self._comp_vao = geo, comp, vao
+        self.geometry = geo
         return True
 
     def _make(self, size: tuple[int, int]):
-        """(texture, its framebuffer, the multisampled one with depth or
-        None, every resource) for one layer at `size`, all or nothing: what
-        was made is released again if a piece raises, and the raise goes on."""
+        """(texture, its framebuffer, the multisampled one or None, every
+        resource) for the guide picture at `size`, each with a depth buffer,
+        all or nothing: what was made is released again if a piece raises,
+        and the raise goes on."""
         ctx = self.ctx
         made: list = []
         try:
@@ -1989,53 +1803,32 @@ class Ghost:
                 made.append(depth)
                 msaa = ctx.framebuffer(color_attachments=[rb], depth_attachment=depth)
                 made.append(msaa)
-                dtex = _depth_texture(ctx, size)
-                made.append(dtex)
-                fbo = ctx.framebuffer(color_attachments=[tex], depth_attachment=dtex)
-                res = [msaa, rb, depth, fbo, dtex]
+                fbo = ctx.framebuffer(color_attachments=[tex])
+                res = [msaa, rb, depth, fbo]
             else:
-                dtex = _depth_texture(ctx, size)
-                made.append(dtex)
+                depth = ctx.depth_renderbuffer(size)
+                made.append(depth)
                 msaa = None
-                fbo = ctx.framebuffer(color_attachments=[tex], depth_attachment=dtex)
-                res = [fbo, dtex]
+                fbo = ctx.framebuffer(color_attachments=[tex], depth_attachment=depth)
+                res = [fbo, depth]
         except Exception:
             for r in reversed(made):
                 r.release()
             raise
-        # the depth beside the colour, resolved with it — a
-        # depth-aware composite reads it (`depth`)
-        return tex, fbo, msaa, res, dtex
-
-    def _ensure(self, size: tuple[int, int]) -> bool:
-        """The hands' layer at `size`, all or nothing: built into locals and
-        kept only when every piece was made. A piece the driver refuses
-        releases the rest, leaves no target (so the next frame tries again
-        from nothing, never on a half-built set), says why once on `error`
-        and returns False: that frame draws no hands."""
-        if size == self.size and self._fbo is not None:
-            return True
-        self.release_targets()
-        try:
-            tex, fbo, msaa, res, dtex = self._make(size)
-        except Exception as e:  # noqa: BLE001 — the hands must not take the frame down
-            if not self.error:
-                self.error = f"ghost layer {size[0]}×{size[1]}: {type(e).__name__}: {e}"[:160]
-            return False
-        self.size, self._tex, self._fbo, self._msaa, self._res = size, tex, fbo, msaa, res
-        self._depth = dtex
-        return True
+        return tex, fbo, msaa, res
 
     def _ensure_guide(self, size: tuple[int, int]) -> bool:
-        """The guide layer at `size`, as `_ensure` builds the hands' one.
-        False (the guide stays in the hands' layer this frame): it would not
-        build, and `error` says why. getattr: a Ghost built without the guide."""
-        if size == getattr(self, "_ro_size", None) and getattr(self, "_ro_fbo", None) is not None:
+        """The guide picture's target at `size`, all or nothing: built into
+        locals and kept only when every piece was made. A piece the driver
+        refuses releases the rest, leaves no target (the next frame tries
+        again from nothing), says why once on `error` and returns False:
+        that frame draws no guide."""
+        if size == self._ro_size and self._ro_fbo is not None:
             return True
         self.release_guide()
         try:
-            tex, fbo, msaa, res, _ = self._make(size)
-        except Exception as e:  # noqa: BLE001 — the guide must not take the hands down
+            tex, fbo, msaa, res = self._make(size)
+        except Exception as e:  # noqa: BLE001 — the guide must not take the frame down
             if not self.error:
                 self.error = f"ghost guide {size[0]}×{size[1]}: {type(e).__name__}: {e}"[:160]
             return False
@@ -2044,40 +1837,27 @@ class Ghost:
         return True
 
     def release_guide(self) -> None:
-        for res in (*(getattr(self, "_ro_res", None) or []), getattr(self, "_ro_tex", None)):
+        for res in (*self._ro_res, self._ro_tex):
             if res is not None:
                 res.release()
         self._ro_res, self._ro_tex, self._ro_fbo, self._ro_msaa = [], None, None, None
         self._ro_size, self._ro_shown = (0, 0), False
 
-    def release_targets(self) -> None:
-        for res in (*self._res, self._tex):
-            if res is not None:
-                res.release()
-        self._res, self._tex, self._fbo, self._msaa = [], None, None, None
-        self._depth = None
-        self.size = (0, 0)
-
     def release(self) -> None:
-        """Everything this ghost made on its GL context: its layers, the
-        tethers' labels, its geometry and composite (a second
-        hands node's Ghost goes when the graph no longer holds it). The
-        ghost can be drawn again after: it builds afresh on next use."""
-        self.release_targets()
+        """Everything this ghost made on its GL context: its guide picture,
+        the tethers' labels and its geometry (a second hands node's Ghost
+        goes when the graph no longer holds it). The ghost can be drawn
+        again after: it builds afresh on next use."""
         self.release_guide()
-        labels = getattr(self, "_labels", None)
-        if labels is not None:
-            labels.release()
-        for res in (self.geometry, self._comp_vao, self._comp):
-            if res is not None:
-                res.release()
-        self._labels = self.geometry = self._comp_vao = self._comp = None
-        self._shown = False
+        if self._labels is not None:
+            self._labels.release()
+        if self.geometry is not None:
+            self.geometry.release()
+        self._labels = self.geometry = None
 
     def on_reload(self) -> None:
-        """Hot-swap hook: rebuild every program (geometry and composite)
-        from this module's current source; a build that fails keeps the
-        old set drawing."""
+        """Hot-swap hook: rebuild the geometry's programs from this module's
+        current source; a build that fails keeps the old set drawing."""
         self._build_failed = self._labels_failed = False
         if self.geometry is None:
             self.error = ""      # an edit may have fixed what would not build
@@ -2085,11 +1865,10 @@ class Ghost:
         if self._labels is not None:        # rebuilt from the new source on next use
             self._labels.release()
             self._labels = None
-        old = (self.geometry, self._comp_vao, self._comp)
-        self.geometry = self._comp = self._comp_vao = None
+        old = self.geometry
+        self.geometry = None
         self.error = ""
         if self._build():
-            for res in old:
-                res.release()
+            old.release()
         else:
-            self.geometry, self._comp_vao, self._comp = old
+            self.geometry = old

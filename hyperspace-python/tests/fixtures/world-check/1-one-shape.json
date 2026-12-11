@@ -128,7 +128,7 @@
   "palette.1.a4_sat": 0.0,
   "palette.1.a4_val": 1.0,
   "hands.1.on": true,
-  "hands.1.alpha": 1.0,
+  "composite.1.over_alpha": 1.0,
   "hands.1.guide.show": 1,
   "hands.1.guide.tethers": false,
   "hands.1.style": 0,

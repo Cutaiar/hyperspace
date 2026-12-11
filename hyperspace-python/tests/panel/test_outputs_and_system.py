@@ -25,13 +25,23 @@ from hyperspace.graph import BUS_PORTS, EMPTY, BusCuts, Wire, Wiring, bus_wire
 from hyperspace.library import HOME_UNSET, Library
 from hyperspace.outputs import Switches as S
 from hyperspace.routing import Binding
-from hyperspace.ui import PAGE_KEYS, Panel, output_shows
+from hyperspace.ui import PAGE_KEYS, Panel
 from hyperspace.watchdog import RenderWatch, Watchdog
+
+
+def output_shows(sw, master, w, **k):
+    """`ui.output_shows`' words and reason, seen through the hands overlay
+    composites the wiring holds."""
+    groups = w.overlays if w is not None else frozenset()
+    return ui.output_shows(sw, master, w, groups=groups, **k)[:2]
 
 
 def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monkeypatch):  # noqa: F811
     # the words and the reason, as a pure function of the picture mute, the dims and the wiring
     T = wiring()
+    words, why, hands = ui.output_shows(S(), 1.0, T, groups=T.overlays)
+    assert why == "" and hands.startswith("hands: ") and hands != "hands: none"
+    assert ui.output_shows(S(picture=False), 1.0, T, groups=T.overlays)[2] == hands
     words, why = output_shows(S(), 1.0, T)
     assert why == "" and "scene" in words and "hands over" in words
     # a window wired the picture alone, and one the hands alone
@@ -79,7 +89,7 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
         """`black_outputs`, which is the fresh answer, asked twice."""
         fresh = [s.n for s in p.outputs
                  if real(s.switches, st.master, st.wiring, n=s.n,
-                         bus_cuts=st.cuts)[1] not in ("", "master")]
+                         bus_cuts=st.cuts, groups=p.overlays_now())[1] not in ("", "master")]
         assert p.black_outputs() == fresh == p.black_outputs()
         return fresh
 
@@ -96,10 +106,12 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     st.cuts, st.wiring = BusCuts(), EMPTY             # another patch
     assert black() == [1, 2]
     # the hands over nothing are a picture; a window wired to its ground shows none
-    alone = (Wire("hands.1.layer", "composite.1.over"), Wire("composite.1", "output.all.image"))
-    st.wiring = Wiring(wires=alone, composites=(G.CompositeAt(1),))
+    alone = (Wire("hands.1", "scene.2.geometry"), Wire("scene.2", "composite.1.over"),
+             Wire("composite.1", "output.all.image"))
+    p._overlays = frozenset({"composite.1"})
+    st.wiring = Wiring(hands=(G.HandsAt(1),), wires=alone, composites=(G.CompositeAt(1),))
     assert black() == []
-    st.wiring = Wiring(wires=(*alone, Wire(G.GROUND, "output.1.image")),
+    st.wiring = Wiring(hands=(G.HandsAt(1),), wires=(*alone, Wire(G.GROUND, "output.1.image")),
                        composites=(G.CompositeAt(1),))
     assert black() == [1]
     monkeypatch.setattr(ui, "output_shows", lambda *a, **k: ("", "reloaded"))   # a hot reload

@@ -156,9 +156,9 @@ def test_a_hand_learn_on_a_setting_is_refused_naming_the_road_that_can(rig):
         label = rig.reg[pid].label
         assert lrn.last == (f"{label} can't follow a hand (not modulatable) — not learned; "
                             "Learn desk puts it on a button"), pid
-    lrn.arm("hands.1.alpha", "hand:right")
+    lrn.arm("hands.1.on", "hand:right")
     lrn.learn_source("hand:right.y")
-    assert not lrn.refused and t.owner("hands.1.alpha").source == "hand:right.y"
+    assert not lrn.refused and t.owner("hands.1.on").source == "hand:right.y"
 
 
 def _setting(reg):

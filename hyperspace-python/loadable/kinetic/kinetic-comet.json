@@ -4,7 +4,8 @@
  "note": "Throw it. Catch the knot in a right fist, swing it and let go: it flies on, tumbling, and paints a tail of colour behind it. The faster it flies the longer the tail, and the faster it spins the brighter it glows. Close the left fist too and pull the hands together to spin it up, apart to slow it. Left hand height turns the colours.",
  "values": {
   "hands.1.on": true,
-  "hands.1.alpha": 0.35,
+  "composite.2.over_alpha": 0.35,
+  "composite.3.over_alpha": 0.35,
   "shape.1.form": 22,
   "shape.1.faces": true,
   "shape.1.points": false,
@@ -159,6 +160,10 @@
    {
     "kind": "composite",
     "instance": 3
+   },
+   {
+    "kind": "scene",
+    "instance": 2
    }
   ],
   "wires": [
@@ -221,14 +226,14 @@
    },
    {
     "from": "hands.1",
-    "to": "hands.1.layer.hands"
+    "to": "scene.2.geometry"
    },
    {
     "from": "composite.1",
     "to": "composite.2.under"
    },
    {
-    "from": "hands.1.layer",
+    "from": "scene.2",
     "to": "composite.2.over"
    },
    {
@@ -255,7 +260,7 @@
    "name": "hands overlay",
    "nodes": [
     "render:hands.1",
-    "render:hands.1.layer",
+    "render:scene.2",
     "render:composite.2",
     "render:hands.1.guide",
     "render:composite.3"

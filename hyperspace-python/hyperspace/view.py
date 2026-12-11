@@ -199,8 +199,8 @@ GRAPH_WORDS = ("frame", "fx", "pattern", "shape", "switch", "delay", "resize", "
                "canvas", "ghost", "history", "media", "lfo", "env", "mod", "macro", "group",
                "seq", "band", "key", "slot", "instances")
 # A hands node is `hands.<n>` by the same rule, its params `<node id>.<key>`
-# (`hands.1.alpha`) over its `ghost.GhostState` in the same store; its layer
-# and its guide are `<node id>.layer`, `<node id>.guide`, the guide's params
+# (`hands.1.style`) over its `ghost.GhostState` in the same store; its guide
+# is `<node id>.guide`, the guide's params
 # `hands.1.guide.<key>` over its `ghost.GuideState`. The tracker's own
 # settings are `hands.<setting>` (`hands.smooth`, `hands.mirror`), never a
 # number after the head, so none is read as a node's
@@ -374,7 +374,7 @@ def node_owner(pid: object) -> str | None:
         return m.group(0)
     head, _, knob = pid.rpartition(".")
     if knob in KEY_KNOBS and head.endswith(".key") and len(head) > 4:
-        return head[:-4]                 # (a hands layer's keyed: `hands.2.layer`)
+        return head[:-4]                 # (a hands guide's keyed: `hands.2.guide`)
     m = _GUIDE_PARAM.match(pid) or _HANDS_PARAM.match(pid) or _CHANNEL_PARAM.match(pid)
     if m is not None:
         return m.group(0)
@@ -383,12 +383,14 @@ def node_owner(pid: object) -> str | None:
 
 @dataclass
 class CompositeState:
-    """A composite node's values (`composite.<n>.under_alpha`:
-    `params.declare_nodes`), read once a frame by the renderer
-    (`ViewState.nodes`, `graph.Frame.nodes`): how opaque its
-    `under` picture lies over the ground. A value, never a rebuild."""
+    """A composite node's values (`composite.<n>.under_alpha`,
+    `.over_alpha`: `params.declare_nodes`), read once a frame by the renderer
+    (`ViewState.nodes`, `graph.Frame.nodes`): how opaque its `under` picture
+    lies over the ground, and how opaque its `over` is laid on. Values,
+    never a rebuild."""
 
     under_alpha: float = 1.0
+    over_alpha: float = 1.0
 
 
 class EffectState(writes.ObservedDict):
@@ -675,8 +677,8 @@ class HandMaskState:
     `graph.Frame.state`): `grow` px the polygon is
     pushed out (negative: pulled in), `feather` the soft edge's width in px
     (0: a one-pixel anti-aliased edge), `invert`. The defaults pass the
-    quadrilateral the thumbs and index fingers make, as the hands layer
-    shows them. The camera it sees them through is a wire into its `camera`
+    quadrilateral the thumbs and index fingers make, as the hands laid over
+    a picture show them. The camera it sees them through is a wire into its `camera`
     (`graph.HandMaskNode`), no value. A value, never a rebuild."""
 
     grow: float = 0.0

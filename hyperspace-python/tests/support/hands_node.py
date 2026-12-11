@@ -22,7 +22,7 @@ IN_SCENE = {"scene_hands": (1,)}
 def _rig(ctx, frame=None, z0=None, *, effects=(), shape=True, **kw):
     """`support.outputs.rig` with its run in `frame_runs.section`'s frame
     for `frame` (its words: `IN_SCENE`, `{"laid": "depth"}`), and
-    `"hands_too"`: a composite laying hands 1's layer on the scene, which
+    `"hands_too"`: a composite laying hands 1's scene on the main one, which
     the echoes keep (`with_echoes`)."""
     r = rig(ctx, effects=effects, **kw)
     if frame is not None:
@@ -34,7 +34,7 @@ def _rig(ctx, frame=None, z0=None, *, effects=(), shape=True, **kw):
         else:
             if hands_too:
                 sec = frame_runs.over(sec, ("scene", "composite.1.under"),
-                                      ("hands.1.layer", "composite.1.over"),
+                                      (frame_runs.HANDS_SCENE, "composite.1.over"),
                                       nodes=[{"kind": "composite"}])
             r.wiring = G.read_graph(sec).wiring()
     if z0 is not None and r.hands_source is not None:

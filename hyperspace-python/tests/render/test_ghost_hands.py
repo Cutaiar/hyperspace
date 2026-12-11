@@ -24,6 +24,7 @@ from support.outputs import rig, run, views, wviews
 from support.params import make
 from wiredframe import Shows, Thru
 
+from hyperspace import framewords
 from hyperspace import geometry as geo
 from hyperspace import ghost
 from hyperspace import ghost as G
@@ -63,15 +64,22 @@ def test_the_params_are_the_looks_but_the_mirror_off_by_default_and_learnable(tm
     declare_nodes(reg, "hands", ["hands.1"])
     declare_nodes(reg, "guide", ["hands.1.guide"])
     reg.node_state["hands.1"].__dict__.update(vars(GhostState()))   # (the neutral draw)
-    for pid in ("hands.1.on", "hands.1.alpha", "hands.mirror", "hands.1.guide.show",
-                "hands.1.guide.tethers", "hands.1.style"):
+    for pid in ("hands.1.on", "hands.mirror", "hands.1.guide.show",
+                "hands.1.guide.tethers", "hands.1.style", "hands.1.material"):
         p = reg[pid]
         want = "shared_meta" if pid == "hands.mirror" else "patch"
         assert p.persist and part_of(p) == want, pid
-        # only the switch and the opacity may follow a
-        # hand or an LFO; the rest are settings (still learnable on the desk)
-        assert p.modulatable is (pid in ("hands.1.on", "hands.1.alpha")), pid
-    assert reg["hands.1.on"].value is False and 0.0 < reg["hands.1.alpha"].value <= 1.0
+        # only the switch may follow a hand or an LFO; the rest are
+        # settings (still learnable on the desk)
+        assert p.modulatable is (pid == "hands.1.on"), pid
+    assert reg["hands.1.on"].value is False
+    # how opaque the hands are laid is the composite's that lays them, a
+    # patch param a hand or an LFO may drive
+    assert not [p.id for p in reg if p.id.startswith("hands.1.") and "alpha" in p.id]
+    declare_nodes(reg, "composite", ["composite.1"])
+    over = reg["composite.1.over_alpha"]
+    assert over.persist and part_of(over) == "patch" and over.modulatable
+    assert 0.0 < over.value <= 1.0
     assert G.GUIDES[reg["hands.1.guide.show"].value] == "OFF"
     assert reg["hands.1.guide.tethers"].value is False
     # the guide's params are its own node's, never its hands node's
@@ -93,9 +101,11 @@ def test_a_node_on_a_bare_registry_declares_the_one_mirror_and_follows_it():
 
 def test_the_show_look_is_bones_in_plain_on_at_50_and_the_bare_state_stays_neutral():
     """The app starts every hands node as the show's
-    ghost hands — on, BONES, PLAIN, 50% — while `GhostState()` stays the neutral draw."""
+    ghost hands — on, BONES, PLAIN, laid at 50% by the hands-over starter's composites —
+    while `GhostState()` stays the neutral draw."""
     st = G.show_look()
-    assert st.on and st.alpha == 0.5
+    assert st.on and framewords.HANDS_ALPHA == 0.5
+    assert set(vars(st)) == {"on", "mirror", "style", "material"}
     assert G.STYLES[st.style] == "BONES" and G.MATERIALS[st.material] == "PLAIN"
     held = G.GhostState(mirror=True, style=2)
     assert G.show_look(held) is held and held.mirror and held.on

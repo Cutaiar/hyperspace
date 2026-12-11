@@ -766,7 +766,7 @@ def test_a_save_of_ghost_py_keeps_each_hands_nodes_state_in_the_store(tmp_path, 
     r = boot(tmp_path / "home")
     deck = r.deck
     paramsmod.declare_nodes(deck.reg, "hands", ["hands.1", "hands.2"])
-    deck.reg["hands.2.alpha"].set(0.25)
+    deck.reg["hands.2.style"].set(2)
     assert ("ghost", "GhostState") in {(m, c) for o, m, c in deck.targets()
                                        if o is deck.view.nodes["hands.2"]}
     mod = sys.modules["hyperspace.ghost"]
@@ -792,10 +792,10 @@ def test_a_save_of_ghost_py_keeps_each_hands_nodes_state_in_the_store(tmp_path, 
         assert hot.poll(now=1.0) and hot.error == "", hot.error
         fresh = sys.modules["hyperspace.ghost"]
         two = deck.view.nodes["hands.2"]
-        assert fresh is not mod and type(two) is fresh.GhostState and two.alpha == 0.25
-        deck.reg["hands.2.alpha"].set(0.5)
+        assert fresh is not mod and type(two) is fresh.GhostState and two.style == 2
+        deck.reg["hands.2.style"].set(5)
         deck.reg["hands.mirror"].set(True)
-        assert two.alpha == 0.5 and two.mirror and deck.view.nodes["hands.1"].mirror
+        assert two.style == 5 and two.mirror and deck.view.nodes["hands.1"].mirror
     finally:
         for o, cls in kept:
             o.__class__ = cls

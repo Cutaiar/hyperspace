@@ -44,7 +44,11 @@
   "resize.1.crop_w": 0.5,
   "resize.1.crop_h": 0.5,
   "acid.2.on": true,
-  "acid.2.mix": 1
+  "acid.2.mix": 1,
+  "composite.1.over_alpha": 0.5,
+  "composite.2.over_alpha": 0.5,
+  "composite.3.over_alpha": 0.5,
+  "composite.4.over_alpha": 0.5
  },
  "routes": [
   {"source": "lane@analyzer:0", "target": "shape.1.rate.ZW", "op": "push", "value": 0.0625, "scale": "band.analyzer.gain"},
@@ -115,7 +119,8 @@
   {"kind": "composite"},
   {"kind": "composite", "instance": 2},
   {"kind": "composite", "instance": 3},
-  {"kind": "composite", "instance": 4}
+  {"kind": "composite", "instance": 4},
+  {"kind": "scene", "instance": 2}
  ],
  "wires": [
   {"from": "channel.a", "to": "resize.1.image"},
@@ -123,14 +128,14 @@
   {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "pattern.1", "to": "shape.1.faces"},
-  {"from": "hands.1", "to": "hands.1.layer.hands"},
+  {"from": "hands.1", "to": "scene.2.geometry"},
   {"from": "scene", "to": "composite.1.under"},
-  {"from": "hands.1.layer", "to": "composite.1.over"},
+  {"from": "scene.2", "to": "composite.1.over"},
   {"from": "hands.1", "to": "hands.1.guide.hands"},
   {"from": "composite.1", "to": "composite.2.under"},
   {"from": "hands.1.guide", "to": "composite.2.over"},
   {"from": "acid.2.slot.1", "to": "composite.3.under"},
-  {"from": "hands.1.layer", "to": "composite.3.over"},
+  {"from": "scene.2", "to": "composite.3.over"},
   {"from": "composite.3", "to": "composite.4.under"},
   {"from": "hands.1.guide", "to": "composite.4.over"},
   {"from": "composite.2", "to": "output.all.image"},

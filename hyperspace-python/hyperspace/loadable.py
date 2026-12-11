@@ -149,6 +149,7 @@ from .graph import (
     ShapeAt,
     Wiring,
     channel_name,
+    overlay_composites,
     read_graph,
     split_instance,
     wired_hands_name,
@@ -476,6 +477,9 @@ class GraphSection:
         # points it at `settle_groups`, so a group's member list loses a
         # deleted node in the same operation, never on the next draw or save
         self.on_land: Callable[[], None] | None = None
+        # the loaded patch whose groups say which composites lay the hands
+        # over a picture (`graph.overlay_composites`); `LoadedPatch` sets it
+        self.groups_of: Any = None
         if renderer is not None:
             self.attach(renderer)
 
@@ -653,6 +657,7 @@ class GraphSection:
         if r is None:
             return
         r.wiring = self.wiring
+        r.overlays_of = lambda: overlay_composites(self.groups_of)
         store = node_store(self.reg)
         r.ghost_states = {sid: st for sid, st in store.items()
                           if store_kind(sid) == HANDS_KIND}
@@ -923,6 +928,7 @@ class LoadedPatch:
         # membership is settled where what the loadable patch holds changes
         # — a landing, the table's modifiers, a bank's voices
         self.graph.on_land = self.settle_groups
+        self.graph.groups_of = self
         router.table.on_modifiers = self.settle_groups
         for bank in self.banks().values():
             bank.on_change = self.settle_groups
@@ -1686,6 +1692,7 @@ class LoadedPatch:
         if gs is None:
             gs = self.graph = GraphSection(self.reg)
             gs.on_land = self.settle_groups
+            gs.groups_of = self
         return gs
 
     def parts(self) -> tuple:

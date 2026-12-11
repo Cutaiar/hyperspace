@@ -71,7 +71,7 @@ not run.
 
 `Renderer.draw_outputs` shows that one frame on several outputs
 (`outputs.OutputDraw`), each through its own mutes — the picture, the hands —
-and its own dim. The scene, the capture and the hands' layer run once a
+and its own dim. The scenes, the capture and the hands' guide run once a
 frame; each distinct picture an output shows once (its end, `Shown`);
 the picture, the hands over it and the dim once per output. `draw` is
 `draw_outputs` with one default view on the bound framebuffer, and is
@@ -148,7 +148,6 @@ from .graph import (
     Frame,
     Graph,
     Hands,
-    HandsLayer,
     Instances,
     Output,
     PatternNode,
@@ -1337,16 +1336,14 @@ def thumb_source(frame: Frame, name: str, how: str,
     """The picture node `name`'s thumbnail is copied from, this frame
     (`how` is `graphview.THUMBS`' word for its kind) — or None:
     it made nothing this frame (no such node built, not pulled behind a
-    switch, reading nothing, a hands layer with no hand drawn).
+    switch, reading nothing, a hands guide with no hand drawn).
 
     - ``picture``: a node whose output is a picture, asked for it
       (`graph.picture`: the texture it made, else painted once into a
       frame texture of its own);
-    - ``scene``: a geometry (the shape, a cloud, an instancing node): the
-      picture of the first scene that draws it, itself or through an
-      instancing node (the page draws it faint);
-    - ``layer``: a hands node: the first hands layer drawing it, else the
-      scene it is drawn in;
+    - ``scene``: a geometry (the shape, a cloud, a hands node, an instancing
+      node): the picture of the first scene that draws it, itself or
+      through an instancing node (the page draws it faint);
     - ``window``: an output after the first: its presenter's picture (the
       `Handoff`'s frame, a texture of this context: no readback), or a
       publish-only output's own target; output 1 is the page's `Preview`,
@@ -1380,12 +1377,7 @@ def thumb_source(frame: Frame, name: str, how: str,
         return mask_made(node, frame)
     if how == "card":
         return card_through(frame, node)
-    if how in ("scene", "layer"):
-        if how == "layer":
-            layer = next((n for n in g.order if isinstance(n, HandsLayer)
-                          and n.inputs.get("hands") is node), None)
-            if layer is not None:
-                return layer.image(frame)
+    if how == "scene":
         scene = next((n for n in g.order if isinstance(n, Scene)
                       and any(x is node or (isinstance(x, Instances)
                                             and x.inputs.get("geometry") is node)
@@ -1616,6 +1608,9 @@ class Renderer:
         self._lay_prog: moderngl.Program | None = None
         self._lay_vao: moderngl.VertexArray | None = None
         self.wiring = EMPTY
+        # the loaded patch's hands overlay composites, asked each frame
+        # (`GraphSection.attach` sets it; None: the wiring's own)
+        self.overlays_of: Callable[[], frozenset[str]] | None = None
         # What the point-cloud nodes read — the device
         # registry (app hands it over; duck-typed: `clouds` and its
         # devices' kinds). None: no cloud is drawn
@@ -2115,8 +2110,8 @@ class Renderer:
         F12) — and every view shows that frame through its own switches.
 
         Once a frame: the face picture, the scene pass, the cover, the
-        look-back's tick and pull, the hands' layer (only while some view
-        shows hands), the look-back's capture (from the scene texture,
+        look-back's tick and pull, the hands' guide (only while some view
+        shows it), the look-back's capture (from the scene texture,
         exactly once, whatever the mutes). Once per distinct picture an
         output shows (its end, `Shown`): the look-back composite and
         the effects wired to it, ending straight on the view when it is the
@@ -2252,10 +2247,9 @@ class Renderer:
         did.
 
         What the nodes run is the frame as it was: the face picture (only
-        while something is wired into `shape.faces`), the scene, the cover, the
-        hands' layer, each pipeline once (the look-back composite, the
-        hands onto it, the effects), the capture, then each view's
-        picture, the ghost hands over it and its dim."""
+        while something is wired into `shape.faces`), each scene, the cover,
+        the hands' guide, each pipeline once (the composites, the effects),
+        the capture, then each view's picture and its dim."""
         ctx = self.ctx
         first = views[0]
         target = first.target
@@ -2276,7 +2270,7 @@ class Renderer:
         fx.tick()
         fx.opaque = getattr(self, "bg_alpha", 1.0) >= 1.0
         stats = {"ends": [], "chain_runs": 0, "direct": True,
-                 "effects": [], "layer": False,
+                 "effects": [], "hands": False,
                  "routes": [None] * len(views)}
         self.stats = stats
         # (the frame's view state, for what a node reads of it while the
@@ -2403,6 +2397,12 @@ class Renderer:
         # (`s`: the view state, unread — what is laid under the scene is
         # the section's wires, never laid on per frame)
         wiring = getattr(self, "wiring", None) or EMPTY
+        # the hands overlay groups are the loaded patch's, not the
+        # section's: read each frame, so a group made, renamed or gone
+        # builds again (`Wiring.overlays`)
+        of = getattr(self, "overlays_of", None)
+        if of is not None and (ov := of()) != wiring.overlays:
+            wiring = self.wiring = replace(wiring, overlays=ov)
         key = graph_key(views)
         bus_cuts = bus_cuts_of(getattr(self, "bus_source", None))
         fx = getattr(self, "fx", None)

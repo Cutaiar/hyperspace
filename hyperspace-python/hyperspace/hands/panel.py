@@ -17,10 +17,10 @@ Top to bottom:
                            tracked but outside it is a hollow, dim ring —
                            it reads absent. Beside it a height gauge: a
                            tick per hand, a bracket for the box's y
-  ghost hands              each hands node's switch; while on, Opacity
-                           and "more ▸" (Mirror, the ghost's notes),
-                           then Style and Material (the guide is its own
-                           node's, `hands.<n>.guide`; see
+  ghost hands              each hands node's switch; while on, "more ▸"
+                           (Mirror, the ghost's notes), then Style and
+                           Material (the opacity is the composite's that
+                           lays them, the guide its own node's; see
                            ghost_node)
   the axes               one row each: the output y as a white bar,
                            where the hand is (the shaped target) as a
@@ -92,7 +92,6 @@ GAUGE_MM = (80.0, 400.0)    # the gauge, bottom to top: the range a dot's size u
 OUTSIDE_ALPHA = 0.4
 FACE_PAD = 12.0     # a box face is never drawn nearer the frame than this
 PLOT_W = 96.0
-GHOST_ALPHA_MIN = 100.0     # the opacity slider never narrower: "100%" and its grab
 GHOST_NOTE_W = 360.0        # the ghost's "more" popup wraps its notes at this width
 CAL_SECONDS = 20.0
 LEFT = imgui.ImVec4(0.92, 0.92, 0.92, 1.0)
@@ -277,7 +276,9 @@ def _ghost(panel) -> None:
 def ghost_node(panel, node: str) -> None:
     """Hands node `node`'s display. Two lines while it is on — the page has
     no room for a third (tests/panel/test_pane_fit.py): ``[x] Hands 1 on
-    OPACITY [slider]  more ▸`` then ``STYLE [combo]  MATERIAL [combo]``.
+    more ▸`` then ``STYLE [combo]  MATERIAL [combo]``. How opaque the hands
+    are laid over a picture is the composite's that lays them
+    (`composite.<n>.over_alpha`), never the node's.
     "more ▸" opens a popup with the room's Mirror (the tracker's
     `hands.mirror`) and the node's notes;
     while there is a note the chip reads "! more ▸" in the warning colour
@@ -288,7 +289,6 @@ def ghost_node(panel, node: str) -> None:
     reg = panel.reg
     on = bool(reg[f"{node}.on"].value)
     notes = ghost_notes(panel, node)
-    sp = imgui.get_style().item_spacing.x
     right = imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x
     panel._check(f"{node}.on")
     if not on:
@@ -297,19 +297,7 @@ def ghost_node(panel, node: str) -> None:
             _note_line(err[0])
         return
     more = GHOST_MORE_WARN if notes else GHOST_MORE
-    more_w = ui.chip_w(more)
-    label_w = ui._micro_width("Opacity") + ui.LABEL_GAP
-    if _beside(right, label_w + GHOST_ALPHA_MIN):
-        imgui.same_line()
-    # the slider takes the line's room the chip leaves, or the whole line
-    # when the chip has to wrap under it
-    x = imgui.get_cursor_screen_pos().x + label_w
-    alpha_w = right - x - sp - more_w
-    if alpha_w < GHOST_ALPHA_MIN:
-        alpha_w = right - x
-    panel._label_cell("Opacity", width=label_w)
-    panel._slider(f"{node}.alpha", alpha_w)
-    if _beside(right, more_w):
+    if _beside(right, ui.chip_w(more)):
         imgui.same_line()
     _more_chip(panel, node, more, notes)
     for k, (pid, label) in enumerate(((f"{node}.style", "Style"),

@@ -1244,9 +1244,20 @@ def wired_wiring(wiring: G.Wiring | O.OldWiring, look: str = "off") -> G.Wiring:
 @functools.lru_cache(maxsize=64)
 def _wired_wiring(wiring: O.OldWiring, look: str = "off") -> G.Wiring:
     # (the old words' frame lays the hands at its outputs: today those are
-    # composites into each output's picture)
-    section = outputports.loadable({"graph": wired_of(wiring, look=look)})["graph"]
-    return O.read(section).wiring().live()
+    # composites into each output's picture, the hands in a scene of their
+    # own, the overlay a group whose composites the run is seen through)
+    doc = outputports.loadable({"graph": wired_of(wiring, look=look)})
+    # (the old words' layer drew the hands node it is named after: its
+    # hidden edge, a cable since, wired before the layer is a scene)
+    wires = doc["graph"].setdefault("wires", [])
+    fed = {w.get("to") for w in wires}
+    for name in dict.fromkeys(w.get("from") for w in list(wires)):
+        if (isinstance(name, str) and name.endswith(".layer")
+                and f"{name}.hands" not in fed):
+            wires.append(wire(name.rpartition(".")[0], f"{name}.hands"))
+    doc = handsnodes.loadable(doc)
+    return replace(O.read(doc["graph"]).wiring().live(),
+                   overlays=G.overlay_composites(doc.get("groups") or []))
 
 
 # ---------------------------------------------------------------- placements as wires

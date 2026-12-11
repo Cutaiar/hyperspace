@@ -33,19 +33,20 @@ from ._3 import list_analyzer
 
 def test_every_wire_of_the_section_is_a_cable_on_the_canvas():
     """Every wire of the wired frame is one `render` cable of its port's type,
-    its `ref` the wire — geometry into the scene, a picture along the chain —
-    and an effect on the hands' layer before a composite lays it on an output's
+    its `ref` the wire — geometry into a scene, a picture along the chain —
+    and an effect on the hands' scene before a composite lays it on an output's
     picture is a node like any other, its cables picture cables. Nothing the
     render graph makes for itself (an end, the cover, the capture) is drawn:
     none is a node of the section."""
     from hyperspace.routing import Bindings
     spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "effect", "file": "acid",
                                                       "instance": 2},
+                                                     {"kind": "scene", "instance": 2},
                                                      {"kind": "composite"}],
                          "wires": [{"from": "shape.1", "to": "scene.geometry"},
-                                   {"from": "hands.1", "to": "scene.geometry"},
+                                   {"from": "hands.1", "to": "scene.2.geometry"},
                                    {"from": "scene", "to": "output.all.image"},
-                                   {"from": "hands.1.layer", "to": "acid.2.slot.1.image"},
+                                   {"from": "scene.2", "to": "acid.2.slot.1.image"},
                                    {"from": "scene", "to": "composite.1.under"},
                                    {"from": "acid.2.slot.1", "to": "composite.1.over"},
                                    {"from": "composite.1", "to": "output.1.image"}]})
@@ -59,8 +60,8 @@ def test_every_wire_of_the_section_is_a_cable_on_the_canvas():
     assert [c.ref for c in view.cables if c.kind == "render" and G.is_bus(c.ref)] == [
         G.bus_wire(2, "image")]
     by = {(c.ref.src, c.ref.node): c for c in wires}
-    assert by[("shape.1", "scene")].type == by[("hands.1", "scene")].type == graphview.GEOMETRY
-    assert by[("hands.1.layer", "acid.2.slot.1")].type == graphview.IMAGE
+    assert by[("shape.1", "scene")].type == by[("hands.1", "scene.2")].type == graphview.GEOMETRY
+    assert by[("scene.2", "acid.2.slot.1")].type == graphview.IMAGE
     assert by[("acid.2.slot.1", "composite.1")].type == graphview.IMAGE
     c = by[("acid.2.slot.1", "composite.1")]
     assert c.src_port == "rout:acid.2.slot.1" and c.dst_port == "rin:composite.1/over"
@@ -204,7 +205,8 @@ def test_every_param_is_a_port_on_exactly_one_node(shell_rig):  # noqa: F811
     assert owner_of(view, "trail.1.fade") == "render:trail.1"
     assert owner_of(view, "dream.mix") is None             # (no dream.* param)
     assert owner_of(view, "shape.1.scale") == "render:shape.1"   # (its world pose: not a camera)
-    assert owner_of(view, "hands.1.alpha") == "render:hands.1"
+    assert owner_of(view, "hands.1.on") == "render:hands.1"
+    assert owner_of(view, f"{frame_runs.HANDS_OVER}.over_alpha") == f"render:{frame_runs.HANDS_OVER}"
     assert owner_of(view, out1) == "render:output.1"
     assert owner_of(view, "lfo.1.depth") == "lfo.1"
     assert owner_of(view, "tempo.bpm") == "group:tempo"

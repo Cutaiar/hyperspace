@@ -22,7 +22,7 @@ from hyperspace.params import Kind, build_registry
 from hyperspace.routing import Bindings as _Bindings
 from hyperspace.routing import Router as _Router
 from hyperspace.view import ViewState
-from tools.migration import cameraids, fragments, outputports, shows, slotids
+from tools.migration import cameraids, fragments, handsnodes, outputports, shows, slotids
 from tools.migration import graphmigrate as M
 
 from ._2 import make
@@ -122,8 +122,8 @@ def test_an_old_patch_with_copies_opens_with_them_as_effect_slots():
         _w("composite.1", "acid.2.slot.2.image"), _w("acid.2.slot.2", "acid.1.slot.3.image"),
         _w("acid.1.slot.3", "output.3.image")]
     assert got["keys"] == ["acid.1.slot.3", "acid.1"]
-    spec = G.read_graph(outputports.loadable(
-        slotids.document({"graph": M.todays_names(got)}))["graph"])
+    spec = G.read_graph(handsnodes.loadable(outputports.loadable(
+        slotids.document({"graph": M.todays_names(got)})))["graph"])
     assert spec.notes == ()
     assert spec.slots == (G.SlotAt("acid.1", 1), G.SlotAt("acid.1", 2), G.SlotAt("acid.1", 3),
                           G.SlotAt("acid.2", 1), G.SlotAt("acid.2", 2))
@@ -158,9 +158,11 @@ def test_an_old_patch_with_copies_opens_with_them_as_effect_slots():
     assert fwd.doc["schema"] == M.TWENTY_EIGHT_SCHEMA == M.SAVE_SCHEMA
     assert fwd.migrated == M.SLOTS_MIGRATED_NOTE.format(old=M.ELEVEN_SCHEMA,
                                                         new=M.TWENTY_EIGHT_SCHEMA)
-    assert fwd.migrate_notes == (M.COPY_DROPPED.format(name="copy.4", of="teapot.1"),)
-    assert fwd.doc["graph"] == outputports.loadable(slotids.document({"graph": cameraids.section(
-        M.todays_names(M.slots_of_copies(OLD)[0]))}))["graph"]
+    assert fwd.migrate_notes == (
+        M.COPY_DROPPED.format(name="copy.4", of="teapot.1"),
+        handsnodes.LAYER.format(layer="hands.1.layer", scene="scene.2"))
+    assert fwd.doc["graph"] == handsnodes.loadable(outputports.loadable(slotids.document(
+        {"graph": cameraids.section(M.todays_names(M.slots_of_copies(OLD)[0]))})))["graph"]
     assert fwd.doc["layout"] == {"render:acid.1": [1, 2]}
     assert fwd.doc["groups"][0]["nodes"] == ["render:acid.1"]
     again = M.forward(copy.deepcopy(fwd.doc), {})
@@ -173,8 +175,10 @@ def test_an_old_patch_with_copies_opens_with_them_as_effect_slots():
              "node_mode": [{"player": 1, "controller": "midi", "node": "render:copy"}]}
     got = M.forward(copy.deepcopy(keyed), {}).doc
     assert got["graph"]["keys"] == ["acid.1.slot.3", "acid.1.slot.1"]
+    # (the composite that lays the hands' scene takes the show's opacity for them)
     assert got["values"] == {"acid.1.slot.2.key.level": 0.7, "acid.2.slot.2.key.soft": 0.3,
-                             "shape.1.bright": 1.0}
+                             "shape.1.bright": 1.0,
+                             "composite.1.over_alpha": handsnodes.SHOW_ALPHA}
     assert got["routes"][0]["target"] == "acid.1.slot.2.key.level"
     assert got["node_mode"][0]["node"] == "render:acid.1"
     frag = {"schema": "hyperspace.patch/2", "name": "f",
@@ -303,7 +307,8 @@ def _second_instance():
             ("hands.1.layer", "hueturn.2.slot.2.image"), ("line.2", "scale.1.image")} <= pairs
     assert {"kind": "effect", "file": "hueturn", "instance": 2, "slots": 2} in got["graph"]["nodes"]
     assert got["values"]["hueturn.2.paint"] == 0.1
-    spec = G.read_graph(slotids.document({"graph": M.todays_names(got["graph"])})["graph"],
+    spec = G.read_graph(handsnodes.loadable(
+        slotids.document({"graph": M.todays_names(got["graph"])}))["graph"],
                         effects=set(FxState().specs))
     assert not spec.notes, spec.notes
 
@@ -331,7 +336,8 @@ def _field_wired():
     assert {"from": "noise.1", "to": "scale.2.mul", "depth": 0.25} in wires       # Rings
     assert {"from": "noise.1", "to": "scale.1.mul", "depth": -0.25} in wires        # 1 - Rings
     assert not any(w["to"].endswith((".spread", ".rings")) for w in wires)
-    spec = G.read_graph(slotids.document({"graph": M.todays_names(got["graph"])})["graph"],
+    spec = G.read_graph(handsnodes.loadable(
+        slotids.document({"graph": M.todays_names(got["graph"])}))["graph"],
                         effects=set(FxState().specs))
     assert not spec.notes, spec.notes
 

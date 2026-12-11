@@ -71,6 +71,7 @@ from .analyzer import N_MAX
 from .audio import AudioEngine
 from .bands import CEIL, KNEE
 from .control import Control
+from .framewords import overlay_composites
 from .geometry import SHAPES, menu
 from .graph import (
     ALL_OUTPUTS,
@@ -657,22 +658,23 @@ OPEN_ON_GRAPH = "open on graph"                 # a window's block: its node sel
 NAME_ROOM = 64.0     # px: an OUTPUT block name needs this beside its ticks, or they go under it
 
 
-def shows_line(spec, n: int | None, slots=(), bus_cuts=None) -> str:
+def shows_line(spec, n: int | None, slots=(), bus_cuts=None,
+               groups: frozenset[str] = frozenset()) -> str:
     """The OUTPUT page's "shows:", read off the wired frame
     (`graphview.page_spec`: None is the factory frame): window `n`'s
     picture port — its own wire's source by its title (`graphview.
     label_of`: "Channel A"), "as All outputs" with no wire of its own, or
     "nothing — its ground" for a `ground` wire or nothing anywhere — the
-    picture behind any hands laid over it (`graphview.picture_now`). `n`
-    None: All outputs' own picture. The mute is not read: it is the
+    picture behind any hands overlay group laid over it (`groups`, its
+    composites: `graphview.picture_now`). `n` None: All outputs' own picture. The mute is not read: it is the
     window's tick beside the words. `bus_cuts`: the loaded patch's
     wires — a window whose bus cable is cut shows nothing by it."""
     spec = graphview.page_spec(spec)
-    alls = graphview.picture_now(spec, f"{graphview.rgraph.ALL_OUTPUTS}.image")
+    alls = graphview.picture_now(spec, f"{graphview.rgraph.ALL_OUTPUTS}.image", None, groups)
     if n is None:
         now = alls
     else:
-        now = graphview.picture_now(spec, f"output.{n}.image", bus_cuts)
+        now = graphview.picture_now(spec, f"output.{n}.image", bus_cuts, groups)
         if now == graphview.AS_ALL and alls == graphview.NOTHING:
             now = graphview.NOTHING
     words = GROUND_WORDS if now == graphview.NOTHING else graphview.picture_label(
@@ -681,9 +683,10 @@ def shows_line(spec, n: int | None, slots=(), bus_cuts=None) -> str:
 
 
 def output_shows(sw, master: float, wiring: Wiring | None = None, n: int | None = None,
-                 bus_cuts=None) -> tuple[str, str]:
-    """What one render output shows, in words, and why it is black ("" when
-    it is not): words, no picture. Used by the picture combo's hover, its
+                 bus_cuts=None, groups: frozenset[str] = frozenset()) -> tuple[str, str, str]:
+    """What one render output shows, in words, why it is black ("" when
+    it is not), and where its hands come from (`graph.hands_words`, said
+    whether or not it is black): words, no picture. Used by the picture combo's hover, its
     black words after `shows_line`'s, and the footer's black outputs: its
     window's picture mute (`sw`), with master × its own dim. The reasons:
     "nothing" (the picture muted, or nothing wired into it), "dim" (its own
@@ -691,7 +694,8 @@ def output_shows(sw, master: float, wiring: Wiring | None = None, n: int | None 
     "dim black").
 
     The words read the wires (None is the empty frame, `graph.EMPTY`): the
-    picture behind any hands laid over it (`graph.overlays`) — "scene", or
+    picture behind any hands overlay group laid over it (`groups`, its
+    composites: `graph.overlays`) — "scene", or
     its source "by a wire" where the output has a wire of its own — then
     where its hands come from (`graph.hands_words`: in the scene, over, a
     node's number when there are two, "as lines", a blend that is not
@@ -701,15 +705,16 @@ def output_shows(sw, master: float, wiring: Wiring | None = None, n: int | None 
     k = n if n is not None else 1
     src = output_ports(w, k, bus_cuts)["image"]
     own = float(sw.dim)
+    said = hands_words(w, k, bus_cuts, groups)
     if not sw.picture:
-        return "black — its picture is muted", "nothing"
+        return "black — its picture is muted", "nothing", said
     if src is None:
-        return "black — nothing is wired into it", "nothing"
+        return "black — nothing is wired into it", "nothing", said
     if own <= 0.0:
-        return "black — dim 0", "dim"
+        return "black — dim 0", "dim", said
     if master <= 0.0:
-        return "black — master dim", "master"
-    behind, passed = overlays(w.wires, src)
+        return "black — master dim", "master", said
+    behind, passed = overlays(w.wires, src, groups)
     wire = next((x for x in w.wires if x.node == f"output.{k}" and x.src != GROUND), None) \
         if n is not None else None
     if behind is None:
@@ -718,13 +723,13 @@ def output_shows(sw, master: float, wiring: Wiring | None = None, n: int | None 
         words = wire_words(type(wire)(behind, wire.dst)).partition(" shows ")[2] + " by a wire"
     else:
         words = "scene" if behind == "scene" else behind.replace(".", " ")
-    hands = hands_words(w, k, bus_cuts).removeprefix("hands: ")
+    hands = said.removeprefix("hands: ")
     if hands != "none" and behind is not None:
         words += f" + hands {hands}"
     factor = min(1.0, master * own)
     if factor < 1.0:
         words += f" · {min(99, max(1, round(factor * 100)))}%"
-    return words, ""
+    return words, "", said
 
 
 def dormant_lines(graph) -> list[str]:
@@ -2812,6 +2817,7 @@ class Panel:
         (`graph.EMPTY`). The wired frame itself, in the new ids,
         on every page."""
         loaded_patch = getattr(getattr(self, "library", None), "loaded_patch", None)
+        self._overlays = overlay_composites(loaded_patch)
         gs = getattr(loaded_patch, "graph", None)
         # (no renderer: the landed loadable patch's own wiring — what it would hand one)
         wiring = (getattr(self.renderer, "wiring", None) or getattr(gs, "wiring", None)
@@ -2839,6 +2845,13 @@ class Panel:
         words and edits read; with no loadable patches, every cable standing."""
         return bus_cuts_of(getattr(getattr(self, "library", None), "loaded_patch", None))
 
+    def overlays_now(self) -> frozenset[str]:
+        """The composites of the loaded patch's hands overlay groups
+        (`graph.overlay_composites`) as `graph_now` last read them:
+        what the OUTPUT page's words and picture combos see through; none
+        with no loadable patches."""
+        return self.__dict__.get("_overlays", frozenset())
+
     def black_outputs(self) -> list[int]:
         """The opened outputs showing nothing for a reason other than the
         master dim (which the footer already says): the footer names them
@@ -2856,12 +2869,13 @@ class Panel:
         of is the same: the wires (immutable, so by the object), the bus cuts (by
         value), the window's mute and dim, and the function (a hot reload's is new)."""
         sw = sl.switches
-        of = (output_shows, sw.picture, sw.dim, master, bus_cuts)
+        groups = self.overlays_now()
+        of = (output_shows, sw.picture, sw.dim, master, bus_cuts, groups)
         kept = self.__dict__.setdefault("_black_kept", {})
         got = kept.get(sl.n)
         if got is None or got[0] is not wiring or got[1] != of:
             got = kept[sl.n] = (wiring, of, output_shows(sw, master, wiring, n=sl.n,
-                                                         bus_cuts=bus_cuts)[1])
+                                                         bus_cuts=bus_cuts, groups=groups)[1])
         return got[2]
 
     @staticmethod
@@ -2905,8 +2919,11 @@ class Panel:
         imgui.align_text_to_frame_padding()
         imgui.text(graphview.label_of(ALL_OUTPUTS))
         imgui.same_line()
-        self._picture_combo(frame, f"{ALL_OUTPUTS}.image", shows_line(frame, None, slots), -1,
-                            False, f"{graphview.hover_of(ALL_OUTPUTS)}\n{said}", slots)
+        groups = self.overlays_now()
+        self._picture_combo(frame, f"{ALL_OUTPUTS}.image",
+                            shows_line(frame, None, slots, None, groups), -1,
+                            False, f"{graphview.hover_of(ALL_OUTPUTS)}\n{said}", slots,
+                            groups=groups)
         # the switches line up after the widest "N  name", which is cut so
         # the ticks always fit the page's width
         ticks = sum(imgui.calc_text_size(s).x for s in ("picture", "cut-through"))
@@ -2974,17 +2991,18 @@ class Panel:
             # in words (`output_shows`), where its hands come from and the
             # whole graph on its hover, and the words after it when it is
             # black or dimmed
-            words, black = output_shows(sw, master, wiring, n=sl.n, bus_cuts=bus_cuts)
-            line = shows_line(frame, sl.n, slots, bus_cuts)
+            words, black, hands_said = output_shows(sw, master, wiring, n=sl.n,
+                                                    bus_cuts=bus_cuts, groups=groups)
+            line = shows_line(frame, sl.n, slots, bus_cuts, groups)
             factor = min(1.0, master * float(sw.dim))
             if black:
                 line += f" · {words}"
             elif 0.0 < factor < 1.0:
                 line += f" · {min(99, max(1, round(factor * 100)))}%"
-            tip = f"{words}\n{hands_words(wiring, sl.n, bus_cuts)}\n{said}"
+            tip = f"{words}\n{hands_said}\n{said}"
             gw = chip_w(OPEN_ON_GRAPH) + st.item_spacing.x
             self._picture_combo(frame, f"{pre}.image", line, -(gw + (fw + 8 if flips else 0)),
-                                bool(black), tip, slots, bus_cuts=bus_cuts)
+                                bool(black), tip, slots, bus_cuts=bus_cuts, groups=groups)
             imgui.same_line()
             if chip(f"{OPEN_ON_GRAPH}##graph.{pre}"):
                 ui_graph.select_node(self, pre)
@@ -3031,13 +3049,15 @@ class Panel:
                 tooltip(line)
 
     def _picture_combo(self, frame, port: str, line: str, width: float, warn: bool,
-                       tip: str, slots=(), key: str = "output_said", bus_cuts=None) -> None:
+                       tip: str, slots=(), key: str = "output_said", bus_cuts=None,
+                       groups: frozenset[str] = frozenset()) -> None:
         """A picture port as a combo: closed, `line` (its
         "shows:" or "records:" words, in the warning colour when `warn`);
         open, `graphview.picture_choices` by their titles, the pick a
         `graphview.set_picture` edit. `tip` on the closed combo's hover;
         `bus_cuts` the bus wires ("as All outputs" is the
-        bus cable while it stands)."""
+        bus cable while it stands); `groups` the hands overlay groups'
+        composites the pick is made under."""
         imgui.set_next_item_width(width)
         if warn:
             imgui.push_style_color(imgui.Col_.text, WARN)
@@ -3050,7 +3070,7 @@ class Panel:
             imgui.pop_style_color()
         pick = None
         if opened:
-            now = graphview.picture_now(frame, port, bus_cuts)
+            now = graphview.picture_now(frame, port, bus_cuts, groups)
             # (R17: an output's combo also offers each channel with a source)
             for item in graphview.picture_choices(frame, port, self.reg):
                 chosen = item == now

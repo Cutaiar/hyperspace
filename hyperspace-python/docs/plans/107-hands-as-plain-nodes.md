@@ -115,9 +115,10 @@ right and the plan is fixed in the same change.
 1. **A hands node is geometry and nothing else.** Its params are `on`,
    `style`, `material` and `draw` (solid or lines). It names its tracker.
 2. **Hands over a picture is hands in a scene of their own.** The starter
-   spawns `hands.<n> → scene.<k>.geometry`, a camera node into that scene's
-   camera (the reference eye: the hands keep their size and place on screen
-   whatever the patch's camera does), and `scene.<k> → composite.A.over`
+   spawns `hands.<n> → scene.<k>.geometry` with no camera wired (a scene
+   with none is seen through `DEFAULT_CAMERA`, which is the reference eye
+   bit for bit: the hands keep their size and place on screen whatever the
+   patch's camera does), and `scene.<k> → composite.A.over`
    with the picture into `under`. There is no `hands.<n>.layer` kind and no
    depth cable in the group; `depth` stays a composite blend for any other
    picture.
@@ -127,9 +128,11 @@ right and the plan is fixed in the same change.
 4. **Opacity is the composite's.** A composite gains an over opacity
    (`composite.<n>.over_alpha`, beside `under_alpha`); the hands'
    opacity is that of the composite that lays them. `hands.<n>.alpha` goes.
-5. **Nothing recognises the overlay by kind.** OUTPUT's picture chooser and
-   `hands_words` find the picture behind the hands by the **hands overlay**
-   group's `under` cable, not by what kind feeds `over`.
+5. **Nothing recognises the overlay by kind.** OUTPUT's picture chooser,
+   `hands_words`, the FX page and the build's run find the picture behind
+   the hands by the **hands overlay** group's `under` cable, not by what
+   kind feeds `over` (the build is handed the group's composites:
+   `Wiring.overlays`).
 6. **The tracker is a source the hands node names**, as a cloud names its
    device; with one tracker the default needs no choosing. The calibration
    has one owner. `hands.mirror` is the tracker's.
@@ -369,3 +372,50 @@ ratchet before the next. Baseline before step 1: fast tier 5845 passed,
   HANDS) and resolved — where before the layer held it whenever no
   effect followed; software GL pays for full-frame passes far more than
   the Mac's GPU, so the rig's number is a hand check (§5).
+
+### Steps 3 and 4 — the layer becomes a scene; migration and the corpus
+
+Built as one commit: the rung, the corpus and the tests that read the
+corpus cannot be green apart from the code that reads `/28`.
+
+- The factory frame and the hands-over starter lay `hands.1 → scene.2`,
+  `scene.2 → composite.1.over` and the guide by `composite.2`, both
+  composites at `over_alpha` 0.5 (`framewords.HANDS_ALPHA`), no camera
+  node (§2.2 as corrected above). `HandsLayer`, `LayerAt`, the `layer`
+  kind, `wired_layer_name`, `depth_laid`, `layers_behind`, `_lays_hands`,
+  `_through_chain`, `Ghost.layer` / `draw` / `tex` / `depth` /
+  `composite` / `composite_guide` / `_lay`, the layer's own MSAA target
+  and `GhostState.alpha` are gone; `read_graph` refuses `hands.<n>.layer`
+  and a `layer` entry in words (`graph.LAYER_GONE`).
+- **Differs from §3 step 3:** `ghost.COMPOSITE_FS` stays: the poi's guide
+  (`poi_guide.py`) lays itself with it.
+- **Differs from §2.5:** the build's run (`Graph.run`, what `frame.fx_on`
+  and the chain count read) is seen through the overlay too, by the group:
+  the renderer reads the loaded patch's hands overlay composites each
+  frame (`Renderer.overlays_of`) into `Wiring.overlays`. Ungrouped, the
+  composites are pictures like any other, on every page and in the run.
+- The render stat `layer` (and `in_scene`) is one stat, `hands`: the
+  hands drew in some scene.
+- `tools/migration/handsnodes.py` (the same `/28` rung as step 2): a
+  layer → `scene.<k>` (k past every scene the section names, never the
+  first: a patch's lands in a graph that has its own) with its entry, its
+  wires, keys, layout ids and group members renamed; a depth composite
+  laying it → over, its depth wire dropped and said; `hands.<n>.alpha` →
+  each laying composite's `over_alpha` (value, a route's or row's id, one
+  per composite in a list of ids; nothing laying the hands: dropped and
+  said; 0: `hands.<n>.on` false, as 0 hid them in the scene too); laid
+  hands with no saved alpha take the show's 0.5. The corpus was lifted
+  again from the base by the same scratch writer.
+- Picture parity, measured before the layer path was deleted: the
+  factory overlay drawn both ways (layer, and hands in `scene.2` laid
+  over), 480×320, over black and over the scene, every style with PLAIN
+  and HANDS / BONES with every material, guide off and beside. With the
+  rig's four frame samples every style and material is byte-identical
+  except **GLASS**, whose inner surfaces now blend over one another
+  where the layer overwrote them (about 4,200 px of 5,700 differ over
+  black, max 128 of 255). With no frame samples the edges differ too (the
+  layer had its own 4× MSAA; max 153). The guide rows differed only by the
+  guide's opacity, which that measurement's guide ignored (2,729 px, the
+  guide's marks); the guide's own draw is step 2's, unchanged. GLASS
+  reads more like glass, not wrong, so it is a hand check (§5), not a
+  stop: [layer against scene, GLASS](assets/107-hands-as-plain-nodes/glass-layer-vs-scene.png).

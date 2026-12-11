@@ -51,7 +51,7 @@ def test_hands_in_the_scene_are_solid_and_depth_tested(ctx):
         assert inner.sum() > 200
         r = _rig(ctx, w, z0, alpha=0.3)
         got = _draw(ctx, r, views(ctx, S()))[0]
-        assert r.stats["in_scene"] and not r.stats["layer"]
+        assert r.stats["hands"]
         same = np.all(got[inner] == alone[inner], axis=1)
         if front:
             assert same.all()

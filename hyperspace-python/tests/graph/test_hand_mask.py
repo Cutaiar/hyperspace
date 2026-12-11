@@ -3,7 +3,7 @@ screen, as a mask (`graph.HandMaskNode`, `graph.hand_polygon`,
 `masks.MaskPasses.polygon`).
 
 Each hand's thumb tip and index tip go through the camera the mask's choice
-names, the hands layer's or a camera node's, to the frame's pixels, and the
+names, the reference eye's or a camera node's, to the frame's pixels, and the
 four are filled as one closed polygon. Synthetic hands; no tracker, window or
 screen outside the GL tests.
 """
@@ -46,9 +46,9 @@ def test_the_polygon_is_the_four_fingertips_round_their_centre_through_the_chose
     """Left thumb, left index, right index, right thumb through the camera to
     the frame's pixels (first row at the bottom), in order round their centre
     whatever order the hands came in, so the polygon never crosses itself.
-    No camera (choice 0, the default) projects through the hands layer's
-    camera, a camera through that camera, and a settle with no layer camera
-    falls back to the camera it was settled through."""
+    No camera (choice 0, the default) projects through the reference eye,
+    a camera through that camera, and a settle with no reference eye falls
+    back to the camera it was settled through."""
     now = ghost.Settled([_pose("right", (0.5, -0.5, 0), (0.5, 0.5, 0)),
                          _pose("left", (-0.5, -0.5, 0), (-0.5, 0.5, 0))], FLAT, None)
     pts, strength, why = G.hand_polygon(now, DEFAULT_CAMERA, (200, 100))
@@ -61,10 +61,10 @@ def test_the_polygon_is_the_four_fingertips_round_their_centre_through_the_chose
 
     half = np.diag([0.5, 0.5, 1.0, 1.0])
     poses = [_pose("left", (-1, -1, 0), (-1, 1, 0)), _pose("right", (1, -1, 0), (1, 1, 0))]
-    now = ghost.Settled(poses, FLAT, None, layer=(half, None))
-    layer = G.hand_polygon(now, None, (100, 100))[0]
+    now = ghost.Settled(poses, FLAT, None, ref=(half, None))
+    ref = G.hand_polygon(now, None, (100, 100))[0]
     scene = G.hand_polygon(now, DEFAULT_CAMERA, (100, 100))[0]
-    assert layer.min() == 25.0 and layer.max() == 75.0
+    assert ref.min() == 25.0 and ref.max() == 75.0
     assert scene.min() == 0.0 and scene.max() == 100.0
     alone = ghost.Settled(poses, FLAT, None)
     assert np.array_equal(G.hand_polygon(alone, None, (100, 100))[0], scene)
@@ -178,7 +178,7 @@ def test_without_two_whole_hands_in_front_there_is_no_polygon_and_a_reason(ctx):
 
 def test_the_mask_passes_inside_the_polygon_and_grow_feather_invert_move_its_edge(ctx):
     """Wired from the hands, the mask passes inside the polygon the four
-    fingertips make through the layer's camera and nowhere else, give or
+    fingertips make through the reference eye and nowhere else, give or
     take the one-pixel anti-aliased edge."""
     r = _renderer(ctx)
     _draw(ctx, r, _s())

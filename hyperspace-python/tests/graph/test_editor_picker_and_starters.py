@@ -11,7 +11,7 @@ from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import devices as D
 from hyperspace import graph as G
-from hyperspace import graphview, learn, loadable, ui_graph, ui_loadable, ui_menu, ui_routing, undo
+from hyperspace import framewords, graphview, learn, loadable, ui_graph, ui_loadable, ui_menu, ui_routing, undo
 from hyperspace.library import Marks
 from hyperspace.outputs import Switches
 from hyperspace.routing import Binding
@@ -294,22 +294,26 @@ def test_an_effects_menu_offers_feedback_after_its_picture_and_it_lands(tmp_path
     assert ("acid.1.slot.1", "composite.1.over") in got and ("composite.1", ALL) in got
 
 
-HANDS_OVER = {("hands.1", "hands.1.layer.hands"), ("hands.1", "hands.1.guide.hands"),
-              ("hands.1.layer", "composite.1.over"), ("composite.1", "composite.2.under"),
+HANDS_OVER = {("hands.1", "scene.2.geometry"), ("hands.1", "hands.1.guide.hands"),
+              ("scene.2", "composite.1.over"), ("composite.1", "composite.2.under"),
               ("hands.1.guide", "composite.2.over")}
 
 
-def test_hands_over_on_a_cable_lays_the_layer_then_the_guide_in_one_folded_group(tmp_path):
+def test_hands_over_on_a_cable_lays_a_scene_of_the_hands_then_the_guide_in_one_folded_group(
+        tmp_path):
     rig, e, pushed = free_rig(tmp_path, ("shape.1", "scene.geometry"), ("scene", ALL))
     e.loaded_patch = rig.loaded_patch
     assert e.starter("hands", ("scene", ALL)) is None
     assert pushed == ["starter: hands over"]
+    # the hands in a scene of their own, no camera (the reference eye), laid plain over
     assert wired_wires(rig) == (CHAIN - {("scene", ALL)} | HANDS_OVER | {
-        ("scene", "composite.1.under"), ("scene.depth", "composite.1.depth"),
-        ("composite.2", ALL)})
+        ("scene", "composite.1.under"), ("composite.2", ALL)})
+    assert not [w for w in wired_wires(rig) if w[1] in ("scene.2.camera", "composite.1.depth")]
     blends = {c.name: c.blend for k, c in rig.loaded_patch.graph.spec.others if k == "composite"}
-    assert blends == {"composite.1": "depth", "composite.2": "over"}
-    order = ("hands.1", "hands.1.layer", "composite.1", "hands.1.guide", "composite.2")
+    assert blends == {"composite.1": "over", "composite.2": "over"}
+    for comp in ("composite.1", "composite.2"):
+        assert rig.reg[f"{comp}.over_alpha"].value == framewords.HANDS_ALPHA
+    order = ("hands.1", "scene.2", "composite.1", "hands.1.guide", "composite.2")
     assert e.placed == tuple(n for n in order if n != "hands.1" or n in e.placed)
     (group,) = rig.loaded_patch.groups
     assert group["name"] == "hands overlay" and not group.get("open")
@@ -330,13 +334,13 @@ def test_hands_over_takes_a_hands_node_drawn_nowhere_else_a_new_one(tmp_path):
     rig, e, _ = free_rig(tmp_path, ("shape.1", "scene.geometry"), ("hands.1", "scene.geometry"),
                          ("scene", ALL), nodes=({"kind": "hands"},))
     assert e.starter("hands", ("scene", ALL)) is None
-    assert ("hands.2.layer", "composite.1.over") in wired_wires(rig)
-    assert ("hands.1", "scene.geometry") in wired_wires(rig)
+    assert {("hands.2", "scene.2.geometry"), ("scene.2", "composite.1.over"),
+            ("hands.1", "scene.geometry")} <= wired_wires(rig)
     # a hands node the section holds with nothing wired from it is the one taken
     rig, e, _ = free_rig(tmp_path / "held", ("shape.1", "scene.geometry"), ("scene", ALL),
                          nodes=({"kind": "hands"},))
     assert e.starter("hands", ("scene", ALL)) is None
-    assert ("hands.1.layer", "composite.1.over") in wired_wires(rig)
+    assert ("hands.1", "scene.2.geometry") in wired_wires(rig)
 
 
 def test_hands_over_from_the_picker_goes_on_the_scenes_one_picture_and_refuses_several(tmp_path):
@@ -354,13 +358,18 @@ def test_hands_over_from_the_picker_goes_on_the_scenes_one_picture_and_refuses_s
 
 def test_a_picture_pick_and_the_scene_starter_land_under_the_hands_laid_over(tmp_path):
     rig, e, _ = free_rig(tmp_path, ("shape.1", "scene.geometry"), ("scene", ALL))
+    e.loaded_patch = rig.loaded_patch
     assert e.starter("hands", ("scene", ALL)) is None
     spec = rig.loaded_patch.graph.spec
-    assert graphview.picture_now(spec, ALL) == "scene"
+    # the picture behind the hands is found by the hands overlay group's under
+    groups = graphview.overlay_groups(e)
+    assert groups == {"composite.1", "composite.2"}
+    assert graphview.picture_now(spec, ALL, None, groups) == "scene"
+    assert graphview.picture_now(spec, ALL) == "composite.2"          # (no group: no overlay)
     assert graphview.set_picture(e, ALL, "channel.a") is None
     got = wired_wires(rig)
     assert ("channel.a", "composite.1.under") in got and ("composite.2", ALL) in got
-    assert graphview.picture_now(rig.loaded_patch.graph.spec, ALL) == "channel.a"
+    assert graphview.picture_now(rig.loaded_patch.graph.spec, ALL, None, groups) == "channel.a"
     # "nothing" takes the picture from under the hands: they are over the ground
     assert graphview.set_picture(e, ALL, graphview.NOTHING) is None
     got = wired_wires(rig)

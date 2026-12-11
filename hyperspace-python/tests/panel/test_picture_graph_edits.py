@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 
 import pytest
+import frame_runs
 from support.graph_edit import free_rig
 from support.graph_wires import _edit_rig
 from support.loadable import put
@@ -151,8 +152,8 @@ def test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing(tmp_p
     """OUTPUT's combo offers every channel whose bin holds a source, though
     nothing wires it yet, and not an empty one nor a filled one on a delay's
     input; its pick wires `channel.<c>` straight into the window's picture (or
-    All outputs', under the hands laid over it), one landing. "Nothing" is `ground` there; "as All outputs"
-    removes the override; undo steps back through each; a pick that is so
+    All outputs', under the hands overlay group laid over it), one landing.
+    "Nothing" is `ground` there; "as All outputs" removes the override; undo steps back through each; a pick that is so
     already lands nothing."""
     from types import SimpleNamespace as NS
 
@@ -161,7 +162,7 @@ def test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing(tmp_p
     spec = G.read_graph(DEFAULT)
     got = graphview.picture_choices(spec, "output.2.image", reg)
     # the faces' pattern is a picture of the graph's: a wire's
-    assert got == ["as All outputs", "nothing", "delay.1", "pattern.1", "scene", "hands.1.layer",
+    assert got == ["as All outputs", "nothing", "delay.1", "pattern.1", "scene.8", "scene",
                    "hands.1.guide", "fade.1.slot.1", "trail.1.slot.1", "composite.8",
                    "composite.9", "composite.1", "resize.1", "channel.b", "channel.c"]
     assert graphview.picture_choices(spec, "output.all.image", reg)[-2:] == [
@@ -170,26 +171,30 @@ def test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing(tmp_p
     # a channel the graph wires already is listed once, where the graph has it
     both = G.read_graph(section_with(DEFAULT, ("channel.c", "shape.1.faces")))
     assert graphview.picture_choices(both, "output.2.image", reg) == [
-        "as All outputs", "nothing", "delay.1", "channel.c", "scene", "hands.1.layer",
+        "as All outputs", "nothing", "delay.1", "channel.c", "scene.8", "scene",
         "hands.1.guide", "fade.1.slot.1", "trail.1.slot.1", "composite.8", "composite.9",
         "composite.1", "resize.1", "channel.b"]
     rig, e, pushed = free_rig(tmp_path / "pick", *pairs_of(DEFAULT), nodes=DEFAULT["nodes"])
+    rig.loaded_patch.groups = frame_runs.groups()
+    e.loaded_patch = rig.loaded_patch
+    held = graphview.overlay_groups(e)
+    assert held == {"composite.8", "composite.9"}
     assert graphview.set_picture(e, "output.2.image", "channel.b") is None
     assert G.Wire("channel.b", "output.2.image") in rig.loaded_patch.graph.spec.wires
     assert len(pushed) == 1
     # All outputs' picture has the hands laid over it: the pick lands under them,
     # the composites and their wire into All outputs as they were
     spec = rig.loaded_patch.graph.spec
-    assert graphview.picture_port(spec, "output.all.image") == "composite.8.under"
-    assert graphview.picture_now(spec, "output.all.image") == "composite.1"
+    assert graphview.picture_port(spec, "output.all.image", held) == "composite.8.under"
+    assert graphview.picture_now(spec, "output.all.image", None, held) == "composite.1"
     assert graphview.set_picture(e, "output.all.image", "channel.c") is None
     spec = rig.loaded_patch.graph.spec
     assert G.Wire("channel.c", "composite.8.under") in spec.wires
-    assert {G.Wire("hands.1.layer", "composite.8.over"), G.Wire("composite.8", "composite.9.under"),
+    assert {G.Wire("scene.8", "composite.8.over"), G.Wire("composite.8", "composite.9.under"),
             G.Wire("hands.1.guide", "composite.9.over"),
             G.Wire("composite.9", "output.all.image")} <= set(spec.wires)
     assert [w.src for w in spec.wires if w.dst == "output.all.image"] == ["composite.9"]
-    assert graphview.picture_now(spec, "output.all.image") == "channel.c"
+    assert graphview.picture_now(spec, "output.all.image", None, held) == "channel.c"
     assert len(pushed) == 2
 
     # (the wires in the order a landing writes them, `_frame_order`)

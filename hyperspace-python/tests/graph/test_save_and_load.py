@@ -22,17 +22,17 @@ FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "presets"
 FULL_NODES = [
     {"kind": "scene"}, {"kind": "shape"}, {"kind": "composite"},
     {"kind": "composite", "instance": 2}, {"kind": "composite", "instance": 3}, {"kind": "pattern"},
-    {"kind": "layer", "instance": 2}, {"kind": "guide"},
+    {"kind": "scene", "instance": 2}, {"kind": "guide"},
     {"kind": "effect", "file": "acid", "slots": 2}, {"kind": "cut"}]
 FULL_WIRES = [
     ("shape.1", "scene.geometry"), ("hands.1", "scene.geometry"), ("scene", "composite.1.over"),
     ("channel.a", "composite.1.under"), ("composite.1", "cut.1.image"),
     ("cut.1", "acid.1.slot.1.image"), ("acid.1.slot.1", "composite.2.under"),
     ("scene", "acid.1.slot.2.image"), ("acid.1.slot.2", "output.2.image"),
-    ("hands.1.layer", "composite.2.over"), ("composite.2", "composite.3.under"),
+    ("scene.2", "composite.2.over"), ("composite.2", "composite.3.under"),
     ("hands.1.guide", "composite.3.over"), ("composite.3", "output.all.image"),
     ("pattern.1", "shape.1.faces"), ("scene.cover", "cut.1.mask"),
-    ("hands.1", "hands.1.layer.hands"), ("hands.1", "hands.1.guide.hands")]
+    ("hands.1", "scene.2.geometry"), ("hands.1", "hands.1.guide.hands")]
 
 RUN = ("frame", "fx.image")
 
@@ -47,15 +47,14 @@ def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
     assert G.read_graph(spec.to_json()) == spec
     assert spec.to_json()["frame"] == "wired" and next(iter(spec.to_json())) == "frame"
     assert spec.frame_nodes == (G.SceneAt(), G.ShapeAt(), G.PatternAt(),
-                                G.LayerAt(2), G.GuideAt())
+                                G.SceneAt(2), G.GuideAt())
     assert spec.composites() == (G.CompositeAt(), G.CompositeAt(2), G.CompositeAt(3))
     assert spec.slots == (G.SlotAt("acid.1", 1), G.SlotAt("acid.1", 2))
     assert [w.to_json() for w in spec.wires] == [{"from": a, "to": b} for a, b in FULL_WIRES]
     for at, name, js in ((G.SceneAt(), "scene", {"kind": "scene"}),
                          (G.ShapeAt(), "shape.1", {"kind": "shape"}),
                          (G.PatternAt(), "pattern.1", {"kind": "pattern"}),
-                         (G.LayerAt(), "hands.1.layer", {"kind": "layer"}),
-                         (G.LayerAt(3), "hands.3.layer", {"kind": "layer", "instance": 3}),
+                         (G.SceneAt(3), "scene.3", {"kind": "scene", "instance": 3}),
                          (G.GuideAt(), "hands.1.guide", {"kind": "guide"}),
                          (G.GuideAt(2), "hands.2.guide", {"kind": "guide", "instance": 2})):
         assert at.name == name and at.to_json() == js
@@ -64,6 +63,9 @@ def test_every_frame_kind_and_its_wires_write_back_as_they_were_read():
     assert G.SlotAt("acid.2", 3).name == "acid.2.slot.3"
     assert G.SceneAt().n == 1
     assert set(G.FRAME_KINDS) <= set(G.DECLARED) and "copy" not in G.DECLARED
+    # a hands layer is no frame kind: its entry is refused
+    with pytest.raises(G.GraphError, match="is a hands layer"):
+        G.read_graph(wired(nodes=[{"kind": "layer", "instance": 2}]))
     assert {"copy", "ground"} <= set(G.RESERVED)
 
 

@@ -591,8 +591,7 @@ def _ghost_controls(tmp_path, monkeypatch, display, panel_w):
         _every_ghost_line(rig)
         rects, right = _ghost_rects(rig, monkeypatch, display, panel_w)
         names = [k.split("##")[-1] for k, _ in rects]
-        for want in ("hands.1.on", "hands.1.alpha", "hands.1.style", "hands.1.material",
-                     "hands.1.more"):
+        for want in ("hands.1.on", "hands.1.style", "hands.1.material", "hands.1.more"):
             assert want in names, (want, names)
         for k, (a, ra) in enumerate(rects):
             assert ra[2] <= right + 0.5, f"{a!r} runs past the page ({ra[2]:.1f} > {right:.1f})"
@@ -878,8 +877,9 @@ def test_an_interfaces_pane_stays_inside_the_pane_at_every_layout(tmp_path, monk
 @pytest.mark.parametrize("layout", LAYOUTS)
 def test_a_folded_hands_over_groups_pane_holds_the_hands_controls_inside_it(tmp_path, monkeypatch,
                                                                              layout):
-    """The hands-over starter's folded group selected: the hands node's on and opacity and
-    its guide's show and tethers are on its pane, none past its right edge."""
+    """The hands-over starter's folded group selected: the hands node's on, the two
+    composites' over alpha (the hands' and the guide's opacity) and the guide's show and
+    tethers are on its pane, none past its right edge."""
     with build_rig(tmp_path) as r:
         d = _focus_rig(r, monkeypatch, layout)
         r.lib.loaded_patch.new((0.0, 0.0))
@@ -892,8 +892,8 @@ def test_a_folded_hands_over_groups_pane_holds_the_hands_controls_inside_it(tmp_
         d.run(d.wait(4))
         st = _st(r)
         assert ui_pane.showing(r.panel) == "selection"
-        for pid in ("hands.1.on", "hands.1.alpha", "hands.1.guide.show",
-                    "hands.1.guide.tethers"):
+        for pid in ("hands.1.on", "composite.1.over_alpha", "composite.2.over_alpha",
+                    "hands.1.guide.show", "hands.1.guide.tethers"):
             d.rect(pid)                                  # drawn (raises if not)
         spills = _spills(d, st)
         assert not spills, sorted(spills)

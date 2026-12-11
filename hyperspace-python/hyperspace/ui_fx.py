@@ -78,10 +78,11 @@ IDLE = {
 }
 
 
-def groups(spec) -> list[tuple[str, list[str]]]:
+def groups(spec, overlays: frozenset[str] = frozenset()) -> list[tuple[str, list[str]]]:
     """The effect instances of graph `spec` (a `graph.GraphSpec`; None for
     none) grouped by where their path ends, in this order: `Run` (the
-    effects wired one after another into All outputs' picture,
+    effects wired one after another into All outputs' picture, seen
+    through the hands overlay groups' composites `overlays`:
     `graph.run_back`), `→ faces`, `→ pattern media`, `→ output <n>` by n,
     `→ <effect> aux` by effect, any other end, `fed by nothing`
     (`graph.hungry`: wired onward with nothing into its input, so never
@@ -117,7 +118,7 @@ def groups(spec) -> list[tuple[str, list[str]]]:
     out_of: dict[str, list] = {}
     for w in wires:
         out_of.setdefault(w.src, []).append(w)
-    run = [effect_of(x) for x in run_back(spec, "output.all.image")]
+    run = [effect_of(x) for x in run_back(spec, "output.all.image", overlays)]
     ends: dict[str, dict[str, int]] = {}      # effect → its ends → its distance from each
 
     def follow(node: str, seen: frozenset[str]) -> dict[str, int]:
@@ -203,7 +204,10 @@ def _spec(panel):
 
 def _where(panel, name: str) -> list[str]:
     """The groups effect `name` is listed in on the loaded graph."""
-    return [title for title, names in groups(_spec(panel)) if name in names]
+    spec = _spec(panel)
+    seen = getattr(panel, "overlays_now", None)
+    return [title for title, names in groups(spec, seen() if seen is not None else frozenset())
+            if name in names]
 
 
 def strip(panel, sel: str) -> None:

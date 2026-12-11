@@ -170,7 +170,7 @@ F_KEYS = 8
 # the loadable patch's, declared while its graph holds the node
 # (`declare_nodes`, `NODE_PARAMS`); `fx`: each effect node's, `<node id>.<key>`
 # (`acid.1.mix`), likewise (`fx.declare`), and `shape.1.face_map`, the shape's;
-# `ghost`: each hands node's look, `<node id>.<key>` (`hands.1.alpha`),
+# `ghost`: each hands node's look, `<node id>.<key>` (`hands.1.style`),
 # likewise (`declare_nodes`); `channel`: each media channel's,
 # `channel.<c>.<key>` (`channel.a.rate`), while the patch has the channel
 # (`declare_channels`)
@@ -2525,14 +2525,21 @@ def _pattern_params(r: Registry, name: str, st: PatternState) -> None:
 
 
 def _composite_param(r: Registry, name: str, st: CompositeState, pid: str, key: str) -> None:
-    """A composite's `under_alpha` 0–1: how opaque its `under` picture lies
-    over the ground."""
+    """A composite's `under_alpha` 0–1, how opaque its `under` picture lies
+    over the ground, and its `over_alpha` 0–1, how opaque its `over` is laid
+    on (the hands' opacity, where it lays hands over a picture)."""
     title = name.replace(".", " ").capitalize()
     word = title.lower()
+    if key == "over_alpha":
+        r.continuous(pid, f"{title} over alpha", *_attr(st, "over_alpha"), lo=0.0, hi=1.0,
+                     fmt=lambda v, t=word: f"{t} over {v:.2f}", group=COMPOSITE_GROUP,
+                     tip=f"How opaque {name}'s over picture is laid on: 0 none, 1 all — "
+                         "the hands' opacity, where it lays hands over a picture.")
+        return
     r.continuous(pid, f"{title} under alpha", *_attr(st, "under_alpha"), lo=0.0, hi=1.0,
                  fmt=lambda v, t=word: f"{t} under {v:.2f}", group=COMPOSITE_GROUP,
                  tip=f"How opaque {name}'s under picture lies over the ground: 0 none, "
-                     "1 all. Its over is laid on at its own opacity.")
+                     "1 all. Its over is laid on at its over alpha.")
 
 
 @dataclass(frozen=True)
@@ -2575,7 +2582,7 @@ NODE_PARAMS: dict[str, NodeParams] = {
     SEGMENT_GROUP: NodeParams(SegmentState, _SEGMENT_KEYS, _segment_param),
     KEY_GROUP: NodeParams(KeyState, _KEY_KEYS, _key_param, sid=key_state_id),
     CLOUD_GROUP: NodeParams(CloudState, _CLOUD_KEYS, params=_cloud_params),
-    COMPOSITE_GROUP: NodeParams(CompositeState, ("under_alpha",), _composite_param),
+    COMPOSITE_GROUP: NodeParams(CompositeState, ("under_alpha", "over_alpha"), _composite_param),
     # DEBT: deck-always-holds-shape-1
     SHAPE_KIND: NodeParams(ShapeState, _SHAPE_KEYS, params=_shape_params, always=(SHAPE,)),
     PATTERN_GROUP: NodeParams(PatternState, PATTERN_KEYS, params=_pattern_params),

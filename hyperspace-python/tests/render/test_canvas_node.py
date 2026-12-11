@@ -134,8 +134,9 @@ def test_the_canvas_shows_the_hands_composite_a_window_shows(ctx):
     canvas as well is one node: the canvas shows the window's end, hands and all."""
     g = G.build_graph(_views(ctx)[:1], _wire(
         ("shape.1", "scene.geometry"), ("scene", "composite.1.under"),
-        ("hands.1.layer", "composite.1.over"), ("composite.1", "output.1.image"),
-        ("composite.1", "canvas.image"), nodes=({"kind": "composite"},)))
+        ("hands.1", "scene.2.geometry"), ("scene.2", "composite.1.over"),
+        ("composite.1", "output.1.image"), ("composite.1", "canvas.image"),
+        nodes=({"kind": "scene", "instance": 2}, {"kind": "composite"})))
     end = g.nodes["output.1"].inputs["image"]
     assert g.canvas_end is end and end.inputs["image"] is g.nodes["composite.1"]
-    assert g.nodes["composite.1"].inputs["over"] is g.nodes["hands.1.layer"]
+    assert g.nodes["composite.1"].inputs["over"] is g.nodes["scene.2"]
