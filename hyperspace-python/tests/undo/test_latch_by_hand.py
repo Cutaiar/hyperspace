@@ -11,7 +11,7 @@ from imgui_bundle import imgui
 from support.undo_stacks import go, here_is_meta, rig  # noqa: F401
 from ui_driver import Driver
 
-from hyperspace import ui_loadable, ui_pane, ui_routing, undo
+from hyperspace import ui_client, ui_loadable, ui_pane, ui_routing, undo
 from hyperspace.library import LOADABLE
 from hyperspace.ui import Panel, apply_style, load_fonts
 
@@ -76,6 +76,7 @@ class Screen:
         for _ in range(n):
             go(self.rig, 1)
             imgui.new_frame()
+            ui_client.frame(self.panel)
             ui_pane.left(self.panel)
             self.panel._fine_frame()
             imgui.set_next_window_pos(imgui.ImVec2(0, 0))
@@ -228,6 +229,7 @@ def test_a_value_typed_into_a_slider_commits_at_enter_or_tab_and_takes_focus(scr
     screen.frame(SETTLE)
     assert p.base == was and undo._focused is before, "nothing written, nothing moved"
     tap(screen.frame, imgui.Key.enter if key == "enter" else imgui.Key.tab)
+    screen.frame()                                      # it lands in the slot after the commit
     assert p.base != was, "the commit wrote it"
     if key == "enter":
         assert not imgui.get_io().want_text_input, "committed: the field has gone"
@@ -315,8 +317,9 @@ def test_a_rename_that_pushes_in_the_draw_takes_focus_and_steps_on_the_deck(scre
 
 def test_a_typed_commit_inside_a_controllers_open_step_still_counts(screen):
     """The APC moves this deck out of focus, and inside its settle time the person types a value
-    into the deck. The step was begun by the controller and opened nothing, but this is the
-    person's: focus comes here, and ⌘Z takes it."""
+    into the deck. The step was begun by the controller and opened nothing, but the typed value
+    is the person's, a step of its own: focus comes here, ⌘Z takes the typed value back, and
+    the next ⌘Z the controller's move."""
     rig = screen.rig
     meta_has_the_focus(rig)
     p = rig.one.reg[BRIGHT]
@@ -325,10 +328,13 @@ def test_a_typed_commit_inside_a_controllers_open_step_still_counts(screen):
     typed(screen.frame, "0.7")
     p.step(1)                                           # the APC, the field still open
     go(rig, 1)
+    apc = p.base
     assert rig.one.undo._open is not None and not rig.one.undo._opens
     tap(screen.frame, imgui.Key.enter)
     screen.frame(SETTLE)
     assert undo._focused is rig.one.undo and not rig.one.undo.latched
+    rig.reg["edit.undo"].fire()
+    assert p.base == pytest.approx(apc), rig.one.undo.status
     rig.reg["edit.undo"].fire()
     assert p.base == pytest.approx(was), rig.one.undo.status
 

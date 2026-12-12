@@ -158,3 +158,91 @@ def test_a_drag_on_a_latched_stack_opens_it_so_the_undo_key_takes_the_drag_back(
         assert p.norm == pytest.approx(was)
     finally:
         undo.by_hand(False)
+
+
+# ---- a param as a control reads it
+
+def test_a_view_reads_every_param_as_the_param_itself_does(rig):
+    """Its position, norm, readout, steps and choices, and the maps between
+    norm and value both ways: taper, log, integer, wrap, enum and toggle."""
+    import math
+
+    from hyperspace.params import Kind
+    checked = 0
+    for p in rig.reg:
+        v = rig.pc.view(p.id)
+        if v is None or p.kind in (Kind.TRIGGER, Kind.TEXT) or p.id.startswith("ui."):
+            continue
+        checked += 1
+        assert (v.kind, v.text(), v.steps, v.names) == (p.kind, p.text(), p.steps, p.names), p.id
+        assert v.norm == pytest.approx(p.norm, abs=1e-6), p.id
+        if p.kind is not Kind.CONTINUOUS:
+            continue
+        assert v.position() == p.position(), p.id
+        for u in (0.0, 0.3, 1.0):
+            want, got = p._value_of_norm(u), v._value_of_norm(u)
+            assert got == want or math.isclose(got, want, rel_tol=1e-2, abs_tol=1e-6), (p.id, u)
+        if math.isfinite(p.base):
+            assert v._norm_of(p.base) == pytest.approx(p._norm_of(p.base), abs=1e-3), p.id
+    assert checked > 500
+
+
+def test_a_description_is_kept_until_a_param_comes_or_goes(rig, monkeypatch):
+    asked = []
+    real = rig.api.describe
+    monkeypatch.setattr(rig.api, "describe", lambda by, ids=None: (asked.append(ids), real(by, ids))[1])
+    rig.pc.describe("shape.1.bright")
+    _frame(rig, 2)
+    rig.pc.describe("shape.1.bright")
+    assert asked == [["shape.1.bright"]]
+    rig.reg.remove("shape.1.speed")
+    _frame(rig, 2)
+    rig.pc.describe("shape.1.bright")
+    assert asked == [["shape.1.bright"], ["shape.1.bright"]]
+
+
+def test_a_write_to_an_alias_lands_on_the_param_it_stands_for_and_undo_keeps_it(rig):
+    from hyperspace.surface import engine
+    real = rig.reg["band.analyzer.gain"]
+    rig.pc.send(Command("set", "band.ctl.gain", {"norm": 0.9}), label="gain")
+    _frame(rig)
+    assert real.norm == pytest.approx(0.9)
+    assert not undo.watched(rig.reg["band.ctl.gain"]) and engine._watched(rig.deck, "band.ctl.gain")
+
+
+def test_a_trigger_reads_an_armed_learn_though_no_feed_watches_it(rig):
+    assert not rig.pc.view("band.add").learning
+    rig.deck.learn.arm("band.add")
+    _frame(rig)
+    assert rig.pc.view("band.add").learning and not rig.pc.view("band.remove").learning
+
+
+def test_an_id_the_deck_lacks_is_asked_once_until_a_param_comes_or_goes(rig, monkeypatch):
+    asked = []
+    real = rig.api.describe
+    monkeypatch.setattr(rig.api, "describe", lambda by, ids=None: (asked.append(ids), real(by, ids))[1])
+    for _ in range(3):
+        assert rig.pc.view("planes.cell") is None
+        _frame(rig)
+    assert asked == [["planes.cell"]]
+    rig.reg.remove("shape.1.speed")
+    _frame(rig)
+    rig.pc.view("planes.cell")
+    assert asked == [["planes.cell"], ["planes.cell"]]
+
+
+def test_a_panel_of_its_own_reads_the_learn_it_holds_and_a_held_drag_is_one_gesture(rig):
+    from types import SimpleNamespace
+    panel = SimpleNamespace(reg=rig.reg, learn=rig.deck.learn)
+    c = ui_client.of(panel)
+    rig.deck.learn.arm("shape.1.bright")
+    assert c.view("shape.1.bright").learning
+    down = [True]
+    c.held = lambda: down[0]
+    for i in range(3):
+        c.drag("knob", Command("set", "shape.1.bright", {"norm": i / 10}))
+        ui_client.frame(panel)
+    assert len(c.drags) == 1
+    down[0] = False
+    ui_client.frame(panel)
+    assert not c.drags

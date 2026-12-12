@@ -8,6 +8,11 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   and watches exactly the ids asked for in the frame before: an id asked for
   the first time is read at once (`Surface.values`), and one nobody asked for
   is let go. So the panel's reads cost only what it shows.
+- **Describing** (`describe`, `view`): what a param is (its kind, label,
+  tip, range, taper, choices, fader marks) as the engine describes it,
+  asked for by id and kept until an event says it may have changed; a
+  `ParamView` is that description and the mirror's entry under the names a
+  `Param` gives them, so a widget's drawing reads either.
 - **Writing** (`send`): commands, landed whole by the engine as one undo step
   labelled ``panel: <label>`` (none for a param undo does not keep, a panel
   setting), in the scene-setter slot after the panel's frame: the write shows
@@ -31,17 +36,24 @@ its gesture. A panel its host gave no client (a tool's screenshot, a test of
 one page) makes one over its own registry the first time a page asks (`of`).
 
 The latest reply's refusal is kept as `said` (a reply that lands clears it),
-the panel's to show. Imports the control API (`surface`) and nothing else of
-the engine."""
+the panel's to show. Imports the control API (`surface`) and, of the rest of
+the engine, only `params`' static words (`Kind`, `Widget`, `RAW_STEPS`)."""
 
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Callable
-from types import SimpleNamespace
 from typing import Any
 
+from imgui_bundle import imgui
+
+from .params import RAW_STEPS, Kind, Widget
 from .surface import PANEL, Batch, ClientsDevice, Command, Reply, Surface
+
+# the events after which a description read before may be out of date
+STALE = ("graph", "params", "patch", "gap")
+KINDS = {k.value: k for k in Kind}          # a description's kind, by its word
 
 
 class PanelClient:
@@ -51,6 +63,13 @@ class PanelClient:
     button is down (a drag goes on). `lands`: no frame polls the device (a
     test of the panel, a tool), so the client's own frame does, first, as
     step 2 would: what it sent lands at the start of its next frame."""
+
+    described: dict[str, dict[str, Any]]
+    _live: set[str]
+    _fresh: set[str]
+    _seen: tuple[Any, int, str | None]
+    _missing: set[str]
+    _armed: tuple[str | None, ...]
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -70,6 +89,17 @@ class PanelClient:
         self.said = ""                          # the latest refusal's words
         self.seconds = seconds                  # the time a drag lingers by
         self._n = 0
+        self._kept()
+
+    def _kept(self) -> None:
+        """The descriptions' state, made where a client from before a hot reload lacks it."""
+        d = self.__dict__
+        d.setdefault("described", {})           # id → its description, kept
+        d.setdefault("_live", set())            # described ids whose choices move
+        d.setdefault("_fresh", set())           # …of those, the ones asked again this frame
+        d.setdefault("_seen", (None, -1, None))  # (deck, event seq, run) the frame last saw
+        d.setdefault("_missing", set())         # ids the deck lacked, until an event says again
+        d.setdefault("_armed", ())              # (the id a Learn is armed on,) once read this frame
 
     # ---- the frame ----
 
@@ -80,6 +110,9 @@ class PanelClient:
         for pid, e in self.api.take_feed(self.me).items():
             self.mirror[pid] = e
         self.pending = {}
+        self._kept()
+        self._armed = ()
+        self._stale()
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching:
             got = self.api.subscribe(self.me, list(asked))
@@ -138,6 +171,70 @@ class PanelClient:
         """These pictures are shown this frame, and `play`'s loop plays (`Surface.ask_pictures`)."""
         self.api.ask_pictures(self.me, kind, ids, play)
 
+    def owner(self, pid: str) -> str | None:
+        """Who performs `pid` now, in `Router.describe`'s words (None: no
+        performer), read at once: what a tooltip says, asked on hover."""
+        read = self.api.values(self.me, [pid])
+        got = read.get(pid) if isinstance(read, dict) else None
+        return None if got is None else got.get("owner")
+
+    def describe(self, pid: str) -> dict[str, Any] | None:
+        """`pid` as the engine describes it (`Surface.describe`): its kind,
+        label, tip, range, taper, choices and fader marks. Kept until the
+        graph lands, a param comes or goes, a patch loads or the panel moves
+        to another deck; an enum whose choices move is asked again each
+        frame. None: the deck has no such param."""
+        got = self.described.get(pid)
+        if got is None and pid in self._missing:
+            return None
+        if got is None or (pid in self._live and pid not in self._fresh):
+            if self._seen[0] is None:       # the first description: the events from here on
+                w = self.api.watched
+                self._seen = (self.api.deck_of(self.me), w.seq, w.run)
+            read = self.api.describe(self.me, [pid])
+            got = read.get(pid) if isinstance(read, dict) else None
+            if got is None:
+                self.described.pop(pid, None)
+                self._missing.add(pid)
+                return None
+            self.described[pid] = got
+            if got.get("choices_live"):
+                self._live.add(pid)
+                self._fresh.add(pid)
+        return got
+
+    def view(self, pid: str) -> ParamView | None:
+        """`pid` as a control reads it (`ParamView`): its description and what
+        the mirror holds of it. None: the deck has no such param."""
+        rec = self.describe(pid)
+        if rec is None:
+            return None
+        if rec["kind"] in ("trigger", "text"):    # nothing the feed watches: its Learn mark alone
+            return ParamView(rec, None, armed=self.armed() == pid)
+        return ParamView(rec, self.entry(pid))
+
+    def armed(self) -> str | None:
+        """The id a Learn is armed on (`Surface.learning`), read once a frame."""
+        if not self._armed:
+            self._armed = (self.api.learning(self.me),)
+        return self._armed[0]
+
+    def _stale(self) -> None:
+        """Forget the descriptions an event since the last frame may have
+        changed, or all of them when the panel is on another deck."""
+        self._fresh = set()
+        deck = self.api.deck_of(self.me)
+        watch = self.api.watched
+        was, seq, run = self._seen
+        if deck is was and seq == watch.seq:
+            return
+        if deck is not was or any(e.get("kind") in STALE
+                                  for e in self.api.events(seq, run)["events"]):
+            self.described.clear()
+            self._live.clear()
+            self._missing.clear()
+        self._seen = (deck, watch.seq, watch.run)
+
     # ---- writing ----
 
     def send(self, *commands: Command, label: str = "",
@@ -165,10 +262,16 @@ class PanelClient:
                                   phase="perform"))
 
     def _wrote(self, commands: tuple[Command, ...]) -> None:
-        """What a `set` by value writes, read back by `base` until it lands."""
+        """What a `set` by value, by norm or on writes, read back by `base`
+        and `entry` until it lands."""
         for c in commands:
-            if c.verb == "set" and "value" in c.args:
-                self.pending[c.id] = {"value": c.args["value"]}
+            if c.verb != "set":
+                continue
+            for k in ("value", "norm"):
+                if k in c.args:
+                    self.pending[c.id] = {**self.pending.get(c.id, {}), k: c.args[k]}
+            if "on" in c.args:
+                self.pending[c.id] = {"value": bool(c.args["on"]), "norm": float(bool(c.args["on"]))}
 
     def ask(self, *commands: Command, label: str = "") -> Reply:
         """`commands` as one batch landed now, its reply returned: a question
@@ -196,6 +299,218 @@ class PanelClient:
         return [(self, "ui_client", "PanelClient")]
 
 
+class Detents:
+    """A taper as a control reads it: its detents' values (`describe`'s
+    ``detents``), the map between a position and a value both ways."""
+
+    __slots__ = ("log", "steps", "unity", "values")
+
+    def __init__(self, rec: dict[str, Any], values: list[Any]):
+        self.steps, self.unity, self.log = int(rec["steps"]), rec.get("unity"), bool(rec["log"])
+        self.values = [float(v) for v in values]    # (JSON says an infinite end in words)
+
+    def map(self, pos: float) -> float:
+        """The value at position `pos`, between detents along the line between them."""
+        n = self.steps
+        pos = min(max(float(pos), 0.0), float(n))
+        i = min(int(pos), n - 1) if n else 0
+        if not n:
+            return float(self.values[0])
+        a, b = self.values[i], self.values[i + 1]
+        f = pos - i
+        return a if f == 0 else b if f == 1 else a + (b - a) * f
+
+    def position(self, v: float) -> float:
+        """The position of value `v` as a float, between the detents it lies
+        between (the values rise or fall with the position, never both)."""
+        vals, n = self.values, self.steps
+        up = vals[-1] >= vals[0]
+        if (v <= vals[0]) if up else (v >= vals[0]):
+            return 0.0
+        if (v >= vals[-1]) if up else (v <= vals[-1]):
+            return float(n)
+        lo, hi = 0, n
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            if (vals[mid] <= v) if up else (vals[mid] >= v):
+                lo = mid
+            else:
+                hi = mid
+        a, b = float(vals[lo]), float(vals[hi])
+        return float(lo) if b == a else lo + (v - a) / (b - a)
+
+
+class ParamView:
+    """One param as a control reads it: its description (`PanelClient.describe`)
+    and what the mirror holds of it (`PanelClient.entry`), under the names a
+    `Param` gives the same things, so a widget's drawing reads either. It is
+    a reading: a control writes through the client's commands, never here."""
+
+    __slots__ = ("armed", "e", "kind", "rec", "taper")
+
+    def __init__(self, rec: dict[str, Any], e: dict[str, Any] | None, *, armed: bool = False):
+        self.rec, self.e, self.armed = rec, e, armed
+        self.kind = KINDS[rec["kind"]]
+        t = rec.get("taper")
+        self.taper = Detents(t, rec["detents"]) if t is not None and rec.get("detents") else None
+
+    # ---- what it is ----
+
+    @property
+    def id(self) -> str:
+        return self.rec["id"]
+
+    @property
+    def label(self) -> str:
+        return self.rec["label"]
+
+    @property
+    def tip(self) -> str:
+        return self.rec["tip"]
+
+    @property
+    def group(self) -> str:
+        return self.rec["group"]
+
+    @property
+    def _part(self) -> str | None:
+        return self.rec["part"]
+
+    @property
+    def persist(self) -> bool:
+        return self.rec["persist"]
+
+    @property
+    def modulatable(self) -> bool:
+        return self.rec["modulatable"]
+
+    @property
+    def alias(self) -> bool:
+        return self.rec["alias"]
+
+    @property
+    def widget(self) -> Widget:
+        return Widget.KNOB if self.rec.get("widget") == "knob" else Widget.SLIDER
+
+    @property
+    def lo(self) -> float:
+        return float(self.rec.get("lo", 0.0))
+
+    @property
+    def hi(self) -> float:
+        return float(self.rec.get("hi", 1.0))
+
+    @property
+    def log(self) -> bool:
+        return self.rec.get("curve") == "log"
+
+    @property
+    def integer(self) -> bool:
+        return bool(self.rec.get("integer", False))
+
+    @property
+    def wrap(self) -> bool:
+        return bool(self.rec.get("wrap", False))
+
+    @property
+    def names(self) -> list[str]:
+        return list(self.rec.get("choices") or ())
+
+    @property
+    def steps(self) -> int:
+        """Detents across the throw, as `Param.steps` counts them."""
+        if self.kind is Kind.CONTINUOUS:
+            if self.taper is not None:
+                return self.taper.steps
+            return round(self.hi - self.lo) if self.integer else RAW_STEPS
+        if self.kind is Kind.ENUM:
+            return max(len(self.names) - 1, 0)
+        return 1
+
+    @property
+    def marks(self) -> dict[str, Any] | None:
+        """A continuous param's fader marks (`surface.schema.fader_marks`)."""
+        return self.rec.get("marks")
+
+    @property
+    def ends(self) -> list[str | None]:
+        """Its readouts at the ends it was declared with."""
+        return self.rec.get("ends") or [None, None]
+
+    # ---- what it holds ----
+
+    @property
+    def norm(self) -> float:
+        return float(self.e["norm"]) if self.e is not None else 0.0
+
+    @property
+    def base(self) -> Any:
+        return None if self.e is None else self.e["value"]
+
+    @property
+    def eff_norm(self) -> float:
+        return float(self.e["eff"]) if self.e is not None else 0.0
+
+    @property
+    def modulated(self) -> bool:
+        return bool(self.e is not None and self.e.get("modulated"))
+
+    @property
+    def learning(self) -> bool:
+        """Is a Learn armed on it: the feed's mark, or for a param the feed
+        does not watch (a trigger) what the client read this frame."""
+        return bool(self.e.get("learning")) if self.e is not None else self.armed
+
+    def text(self) -> str:
+        return "" if self.e is None else self.e["text"]
+
+    def eff_text(self) -> str:
+        """The effective value's readout, while a source rides it; else the base's."""
+        if self.e is None:
+            return ""
+        return self.e.get("eff_text", self.e["text"])
+
+    def position(self) -> int:
+        """The detent the base is on, 0..steps."""
+        return round(self.norm * self.steps)
+
+    # ---- norm and value, both ways, as `Param` maps them ----
+
+    def _norm_of(self, v: float) -> float:
+        if self.kind is Kind.CONTINUOUS:
+            if self.taper is not None:
+                return self.taper.position(float(v)) / self.taper.steps
+            if self.log:
+                lo, hi = math.log2(self.lo), math.log2(self.hi)
+                u = (math.log2(max(float(v), 1e-9)) - lo) / (hi - lo)
+            else:
+                u = (float(v) - self.lo) / ((self.hi - self.lo) or 1.0)
+            return min(max(u, 0.0), 1.0)
+        if self.kind is Kind.ENUM:
+            n = self.steps
+            return 0.0 if n == 0 else min(max(int(v) / n, 0.0), 1.0)
+        if self.kind is Kind.TOGGLE:
+            return 1.0 if v else 0.0
+        return 0.0
+
+    def _value_of_norm(self, u: float) -> Any:
+        if self.kind is Kind.CONTINUOUS:
+            if self.taper is not None:
+                return self.taper.map(u * self.taper.steps)
+            u = min(max(float(u), 0.0), 1.0)
+            if self.log:
+                lo, hi = math.log2(self.lo), math.log2(self.hi)
+                v = 2.0 ** (lo + u * (hi - lo))
+            else:
+                v = self.lo + u * (self.hi - self.lo)
+            return round(v) if self.integer else v
+        if self.kind is Kind.ENUM:
+            return round(u * self.steps)
+        if self.kind is Kind.TOGGLE:
+            return u >= 0.5
+        return None
+
+
 def of(panel: Any) -> PanelClient | None:
     """The panel's client: the one its host gave it (`app.main`, a test rig),
     else one over its own handles (`_local`); None for a panel with no registry."""
@@ -210,9 +525,31 @@ def _local(panel: Any) -> PanelClient | None:
     reg = getattr(panel, "reg", None)
     if reg is None:
         return None
-    api = Surface(deck=SimpleNamespace(reg=reg, table=None, router=None))
-    got = panel.__dict__["client"] = PanelClient(api, ClientsDevice(api), lands=True)
+    api = Surface(deck=_PanelDeck(panel, reg))
+    got = panel.__dict__["client"] = PanelClient(
+        api, ClientsDevice(api), lands=True,
+        held=_buttons_down)
     return got
+
+
+def _buttons_down() -> bool:
+    """Is a mouse button down in the panel's imgui? None is without a context."""
+    return imgui.get_current_context() is not None and any(
+        imgui.is_mouse_down(b) for b in (0, 1, 2))
+
+
+class _PanelDeck:
+    """The deck a panel's own client lands on: its registry and the Learn the
+    panel holds; no table, so no performer."""
+
+    table = router = None
+
+    def __init__(self, panel: Any, reg: Any):
+        self.panel, self.reg = panel, reg
+
+    @property
+    def learn(self) -> Any:
+        return getattr(self.panel, "learn", None)
 
 
 def frame(panel: Any) -> None:

@@ -54,7 +54,17 @@ from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import ALONE, GRAPH_VERBS, LIBRARY_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
 from .glide import Glide, Hold
 from .questions import Asked, read_sides, removal_question, spawn_detail, spawn_question, standing
-from .read import Watch, decks_of, describe, snapshot, subscribe, values
+from .read import (
+    Watch,
+    decks_of,
+    describe,
+    described,
+    learning,
+    real,
+    snapshot,
+    subscribe,
+    values,
+)
 from .refusal import (
     ANSWERED,
     BAD_COMMAND,
@@ -172,10 +182,16 @@ class Surface:
         snapshot is built on the frame thread."""
         return self._paced("snapshot_at", SNAPSHOT_S, by, "a snapshot") or snapshot(self, by)
 
-    def describe(self, by: Client) -> dict[str, Any] | Refusal:
+    def describe(self, by: Client, ids: Any = None) -> dict[str, Any] | Refusal:
         """Every param of `by`'s deck as the parameter surface describes it
         (`read.describe`); at most one a client every `DESCRIBE_S` of frame
-        time, else refused `busy`."""
+        time, else refused `busy`. With `ids`, a list of param ids, only
+        those, with what a control drawing each needs (`read.described`),
+        unpaced: a panel asks for the few it draws."""
+        if ids is not None:
+            if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
+                return Refusal(BAD_COMMAND, "a description is asked for by a list of param ids")
+            return described(self, by, ids)
         return self._paced("describe_at", DESCRIBE_S, by, "the descriptions") or describe(self, by)
 
     def _paced(self, key: str, every: float, by: Client, what: str) -> Refusal | None:
@@ -234,6 +250,11 @@ class Surface:
         """The questions open now, oldest first, as the snapshot lists them
         (`questions.Question.to_json`): what a panel draws each frame."""
         return [q.to_json(self.words(q.deck)) for q in self.asked.open.values()]
+
+    def learning(self, by: Client) -> str | None:
+        """The id a Learn is armed on, on `by`'s deck (`read.learning`); None:
+        none is. What marks a control the feed does not watch (a trigger)."""
+        return learning(self, by)
 
     def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
         """What changed of `by`'s watched ids since it last took them."""
@@ -321,6 +342,8 @@ class Surface:
                  else f"{c.id}: {_summary(batch)}" if batch.commands else f"{c.id}: {batch.gesture}")
         pushed: list[Any] = []
         if batch.phase in ("", "begin"):
+            if c.role == PANEL:     # the person's own change: its step takes the undo focus
+                undo.by_hand(True)
             pushed = self._push(deck, batch, label, stacks, gesture)
         if batch.phase == "begin" and gesture is not None:
             self.__dict__.setdefault("gestures", {})[(c.id, batch.gesture)] = gesture
@@ -520,6 +543,7 @@ class Surface:
             return Refusal(NO_PARAM, f"there is no param {cmd.id} on {self.words(deck)}")
         if (why := c.may_write(p)) is not None:
             return why
+        p = real(deck.reg, p)       # an alias writes the base of the param it stands for
         if cmd.verb in ("set", "nudge"):
             got = (_set if cmd.verb == "set" else _nudge)(p, cmd.args, deck)
             if isinstance(got, Refusal):
@@ -820,9 +844,10 @@ class Surface:
 
 
 def _watched(deck: Any, pid: str) -> bool:
-    """Does undo keep `pid`'s base (`undo.watched`)? A panel setting, a trigger
-    or an alias takes no step: a batch of them pushes none."""
-    p = deck.reg.get(pid)
+    """Does undo keep `pid`'s base (`undo.watched`), or, for an alias, the
+    base of the param it stands for? A panel setting or a trigger takes no
+    step: a batch of them pushes none."""
+    p = real(deck.reg, deck.reg.get(pid))
     return p is not None and undo.watched(p)
 
 

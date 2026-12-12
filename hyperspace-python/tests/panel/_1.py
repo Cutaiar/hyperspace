@@ -20,7 +20,7 @@ from support.ui_shell import (
 )
 from ui_driver import Driver
 
-from hyperspace import fx, ui, ui_fx, ui_graph, ui_pattern, ui_routing
+from hyperspace import fx, ui, ui_client, ui_fx, ui_graph, ui_pattern, ui_routing
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.field import NAMES
 from hyperspace.fx import FxState
@@ -204,6 +204,7 @@ def plain_and_fine(d, pid: str, read, reset) -> tuple[float, float]:
 def rows_frame(r, rows):
     """One frame of a route's rows, as GRAPH's side pane draws them, wide."""
     imgui.new_frame()
+    ui_client.frame(r.panel)
     r.panel._fine_frame()
     imgui.set_next_window_pos(imgui.ImVec2(10, 10))
     imgui.set_next_window_size(imgui.ImVec2(900, 300))

@@ -76,9 +76,9 @@ def _a_mixed_sections_param_says_by_its_own_layer(pane):
     meta, loadable = _drawn_params(r, d, "shared_meta"), _drawn_params(r, d, "patch")
     assert meta and loadable, (meta[:5], loadable[:5])
     d.run(d.reveal(meta[0]), d.move(meta[0]), d.wait(2))
-    assert p._param_under is r.reg[meta[0]] and p.in_meta_section()
+    assert p._param_under.id == meta[0] and p.in_meta_section()
     d.run(d.reveal(loadable[0]), d.move(loadable[0]), d.wait(2))
-    assert p._param_under is r.reg[loadable[0]] and not p.in_meta_section()
+    assert p._param_under.id == loadable[0] and not p.in_meta_section()
 
 
 def _a_meta_param_in_a_decks_section_takes_the_meta_stack(pane):
@@ -100,7 +100,7 @@ def _a_param_undo_does_not_watch_leaves_it_to_the_section(pane):
     p = r.panel
     frame(p, "audio")
     d.run(d.move("audio.mic"), d.wait(2))
-    assert p._param_under is r.reg["audio.mic"] and not undo.watched(p._param_under)
+    assert p._param_under.id == "audio.mic" and not undo.watched(p._param_under)
     assert p.in_meta_section()
     p._param_under = r.reg["band.ctl.0.thr"]
     assert not undo.watched(p._param_under) and p.in_meta_section() is True

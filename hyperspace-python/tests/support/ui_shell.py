@@ -23,6 +23,28 @@ from support.analyzer import engine
 from support.routing import legacy6_routes
 
 
+class PanelDeck:
+    """The deck the rig's control API lands on: its registry, loaded patch and
+    clock, and the router, table and Learn the panel holds now, as the app's
+    panel reads them through its pointer from the deck itself (a test that
+    gives the panel a Learn or another router gives it to the engine too)."""
+
+    def __init__(self, panel, reg, loaded_patch, clock):
+        self.panel, self.reg, self.loaded_patch, self.clock = panel, reg, loaded_patch, clock
+
+    @property
+    def router(self):
+        return self.panel.router
+
+    @property
+    def table(self):
+        return self.panel.router.table
+
+    @property
+    def learn(self):
+        return getattr(self.panel, "learn", None)
+
+
 class FakeLeap:
     """A tracker that sees no hands: enough for the HANDS page to draw every
     part of itself (status, switches, box, axes, editor)."""
@@ -118,9 +140,7 @@ def build_rig(tmp_path, renderer=None, audio=None):
     panel.router = router
     # the panel a client of the control API, as app.main makes it; with no frame
     # here to poll the clients' slot, the panel's next frame lands what it sent
-    api = surface.Surface(deck=SimpleNamespace(reg=reg, table=table, router=router,
-                                               loaded_patch=loaded_patch, clock=clock,
-                                               learn=getattr(panel, "learn", None)))
+    api = surface.Surface(deck=PanelDeck(panel, reg, loaded_patch, clock))
     api.control = control                 # the analyzers' band patches a removal forgets
     clients = surface.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
@@ -312,6 +332,7 @@ def page_frame(panel, page=None):
     size = (io.display_size.x, io.display_size.y)
     ui_client.frame(panel)              # first, as in `Panel._draw`: what the page sent lands
     imgui.new_frame()
+    ui_client.frame(panel)              # first, as `Panel._draw` runs it: what was sent lands
     panel._fine_frame()
     panel.ghosts = 0
     imgui.set_next_window_pos(imgui.ImVec2(0, 0))
