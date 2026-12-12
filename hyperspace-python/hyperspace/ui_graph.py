@@ -4343,7 +4343,8 @@ def save_patch(panel, gid: str, name: str, note: str = "") -> bool:
         st["patch_form"], st["patch_list"] = None, None
         ui_loadable.invalidate(panel, libmod.PATCHES)
     epoch = getattr(view, "epoch", None)
-    label = f"save {gid} as patch {name}"
+    g = next((x for x in getattr(view, "groups", None) or () if x.id == gid), None)
+    label = f"save {g.name if g is not None else gid} as patch {name}"
     return client.send_batch(Batch(client.me.id, (cmd,), label, epoch=epoch), heard)
 
 
