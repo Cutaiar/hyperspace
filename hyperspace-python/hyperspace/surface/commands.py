@@ -102,7 +102,11 @@ The verbs and their arguments (`VERBS`):
   `id` deleted, with every wire on it; ``crop``: cloud node `id`'s crop quads
   are ``quads``, a list of `cropquads` tables (empty: no crop); ``picture``:
   picture port `id` shows ``show``, one of its picks by name
-  (`outputs.choices`, `graphview.set_picture`). The edit
+  (`outputs.choices`, `graphview.set_picture`); ``cloud_device``: point
+  cloud node `id` draws the cloud device ``device`` names (a role; ``""``
+  none, `graphview.set_cloud_device`); ``switch_channels``: a new switch over
+  the patch's channels into picture port `id`, at the channel that fed it
+  (`Edit.switch_channels`), its name the result's ``added``. The edit
   layer's verbs (`graphview.Edit`), each landing the graph section. ``drop`` on a listed
   device's node (``device:<role>``) asks the device removal instead
   (`questions`): the reply names the question, and nothing is removed until
@@ -171,7 +175,9 @@ The verbs and their arguments (`VERBS`):
 - ``route``: a performer row from ``source`` (or ``lane``, a lane of the
   analyzer the desk controls; neither: its open band) into the param `id`,
   ``op`` (``push``, the default) at ``depth``; ``unroute``: the routes from
-  ``source`` into `id` taken out (only those of ``op``, given); ``enable``:
+  ``source`` into `id` taken out (only those of ``op``, given, and of those
+  only the ones ``enabled`` names, given, when more than one is left);
+  ``enable``:
   those routes switched ``on`` or off; ``gate``: those routes gated by the
   switch ``when`` names (absent: ungated), ``enable`` and ``unroute`` also
   switching and taking out a sink row (``source`` out to port `id`); ``tune``: the route's ``depth``,
@@ -277,6 +283,8 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "place": ((), ("near", "far", "centre", "step", "mirror")),
     "crop": ((), ("quads",)),
     "picture": ((), ("show",)),
+    "cloud_device": (("device",), ()),
+    "switch_channels": ((), ()),
     "move_player": (("duty",), ()),
     "register": (("role",), ()),
     "adopt": (("entry",), ()),
@@ -292,7 +300,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "dwell": ((), ("at", "name", "value")),
     "play_at_launch": ((), ("on",)),
     "route": ((), ("source", "lane", "op", "depth")),
-    "unroute": ((), ("source", "op")),
+    "unroute": ((), ("source", "op", "enabled")),
     "enable": ((), ("source", "op", "on")),
     "move": (("to_source", "to_target"), ("source", "op", "enabled")),
     "tune": ((), ("source", "op", "enabled", "depth", "rest", "scale", "feel", "to_op")),
@@ -370,7 +378,8 @@ ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_
 NODE_VERBS = ("add_node", "set_node")
 # the loaded patch's groups (`graphview.group_verb`)
 GROUP_VERBS = ("group", "ungroup", "rename_group", "open_group", "leave", "wire_saved", "take_over")
-GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "save_patch", "crop", "picture", *NODE_VERBS, *GROUP_VERBS)
+GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "save_patch", "crop", "picture", "cloud_device",
+               "switch_channels", *NODE_VERBS, *GROUP_VERBS)
 # a cable on GRAPH, named by its pins or its id (`cables`)
 CABLE_VERBS = ("connect", "disconnect", "insert_modifier", "put_onto", "depth")
 # the files' own verbs, no undo step, and the install's (`library`)
@@ -465,6 +474,8 @@ class Command:
                 return _bad(f"{verb} {pid} takes {k} as a list of pairs of words, not {args[k]!r}")
         if verb == "open_group" and not isinstance(args["on"], bool):
             return _bad(f"open_group {pid} takes on as true or false, not {args['on']!r}")
+        if verb == "cloud_device" and not isinstance(args["device"], str):
+            return _bad(f"cloud_device {pid} takes device as words, not {args['device']!r}")
         if verb == "crop" and not isinstance(args["quads"], list):
             return _bad(f"crop {pid} takes quads as a list of tables, not {args['quads']!r}")
         return cls(verb, pid, args)

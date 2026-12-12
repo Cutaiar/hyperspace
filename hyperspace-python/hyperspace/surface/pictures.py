@@ -23,6 +23,11 @@ renderer draws its last good version: ``pattern``, the patterns' shader
 that does not compile, in its words; "" while it does. ``ghost:<node>``,
 why hands node `node`'s ghost could not build or draw, as the ghost says
 it (`ghost.Ghost.error`); "" while it draws or is not made.
+- ``wire``: shape node `id`'s wireframe, its edges alone, drawn by the
+  client's deck's renderer at the end of each frame while asked for
+  (`Renderer.want_wire`), into a square of ``<node>:<px>``'s framebuffer
+  pixels; once no client has asked for a while its texture is freed. GL's
+  way up, as a swatch is.
 - ``channel``: media channel `id`'s picture as the client's deck's renderer
   read it this frame, with its size; asked for each frame it is shown,
   by the ``panel`` role alone.
@@ -49,8 +54,8 @@ from . import media
 from .clients import PANEL
 from .refusal import BAD_COMMAND, REFUSED, ROLE, Refusal
 
-EFFECT, SWATCH_KIND, CHANNEL, THUMB = "effect", "swatch", "channel", "thumb"
-KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB)
+EFFECT, SWATCH_KIND, CHANNEL, THUMB, WIRE = "effect", "swatch", "channel", "thumb", "wire"
+KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB, WIRE)
 EFFECT_W, EFFECT_H = previews.PREVIEW_W, previews.PREVIEW_H
 SWATCH_W = SWATCH
 PARTS = ("pattern",)      # the renderer's parts `render_error` speaks for
@@ -88,6 +93,8 @@ def picture(surface: Any, by: Any, kind: str, pid: str,
         return why
     if kind == SWATCH_KIND:
         return _swatch(surface, by, pid)
+    if kind == WIRE:
+        return _wire(surface, by, pid)
     if kind == CHANNEL:
         return media.channel_picture(surface, by, pid)
     if kind == THUMB:
@@ -113,6 +120,12 @@ def ask(surface: Any, by: Any, kind: str, ids: Iterable[str], play: str | None =
     if kind == THUMB:
         media.ask_thumbs(surface, by, ids)
         return None
+    if kind == WIRE:
+        want = getattr(_renderer(surface, by), "want_wire", None)
+        for node, px in (_node_mode(pid) for pid in ids):
+            if want is not None and node and px > 0:
+                want(px, node)
+        return None
     if kind == SWATCH_KIND:
         want = getattr(_renderer(surface, by), "want_swatches", None)
         for node in dict.fromkeys(_node_mode(pid)[0] for pid in ids):
@@ -130,7 +143,8 @@ def _renderer(surface: Any, by: Any) -> Any:
 
 
 def _node_mode(pid: str) -> tuple[str, int]:
-    """A swatch's id taken apart: (its node, its mode); mode −1 for none."""
+    """A swatch's or a wire's id taken apart: (its node, its mode or its
+    pixels); −1 for none."""
     node, _, mode = pid.rpartition(":")
     return node, int(mode) if mode.isdecimal() else -1
 
@@ -144,6 +158,19 @@ def _swatch(surface: Any, by: Any, pid: str) -> dict[str, Any] | None:
         return None
     tex = get(mode, node)
     if tex is None:
+        return None
+    return {"glo": int(tex.glo), "uv0": (0.0, 1.0), "uv1": (1.0, 0.0)}
+
+
+def _wire(surface: Any, by: Any, name: str) -> dict[str, Any] | None:
+    """Shape node `name`'s wireframe while it is the one asked for and drawn."""
+    rend = _renderer(surface, by)
+    asked = getattr(rend, "wire_asked", None)
+    get = getattr(rend, "wire_texture", None)
+    if get is None or not asked or asked[2] != name:
+        return None
+    tex = get()
+    if tex is None or not getattr(tex, "glo", 0):
         return None
     return {"glo": int(tex.glo), "uv0": (0.0, 1.0), "uv1": (1.0, 0.0)}
 

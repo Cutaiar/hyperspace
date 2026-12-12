@@ -142,6 +142,31 @@ def test_a_call_into_a_panel_helper_is_counted_once_inside_the_helper(reach, tmp
     assert counts == {"ui_h": {"reaches": 1, "undo": 1}}
 
 
+def test_a_local_from_a_helper_that_returns_plain_values_is_no_engine_object(reach, tmp_path):
+    pkg = _pkg(tmp_path, {"ui_a.py": (
+        "from . import params\n"
+        "def _shown(reg: params.Registry, n) -> list[int]:\n"
+        "    return [n]\n"
+        "def _found(reg: params.Registry, n) -> params.Param:\n"
+        "    return reg\n"
+        "def _held(reg: params.Registry) -> dict:\n"
+        "    return {'p': reg}\n"
+        "def _any(reg: params.Registry) -> 'Any':\n"
+        "    return reg\n"
+        "def _keyed(reg: params.Registry) -> dict[str, list[int] | None]:\n"
+        "    return {}\n"
+        "def draw(reg: params.Registry):\n"
+        "    shown = _shown(reg, 1)\n"
+        "    p = _found(reg, 1)\n"
+        "    h = _held(reg)\n"
+        "    a = _any(reg)\n"
+        "    k = _keyed(reg)\n"
+        "    return 1 in shown, p.value, h['p'].value, a.value, k['x']\n")})
+    sites = [s for s in reach.scan(pkg)["sites"] if s["module"] == "ui_a" and s["class"] != "static"]
+    assert sorted(s["chain"] for s in sites if s["function"] == "draw") == sorted(
+        ["p.value", "h.value", "a.value"])
+
+
 _LEAF = ("TABLE = {}\n"
          "def pick(*x):\n    return x[-1]\n"
          "class Map:\n    gyro = 1\n    def pick(self, v):\n        return v\n")

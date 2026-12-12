@@ -50,8 +50,8 @@ fix deletes the entry and its pointers.
 
 ### graph-writes-take-live-objects
 
-- **Where:** `hyperspace/ui_graph.py:edit_view`, `hyperspace/ui_graph.py:edit_of`, `hyperspace/ui_graph.py:render_edit`, `hyperspace/ui_graph.py:group_edit`, `hyperspace/ui_graph.py:_route_row`
-- **What it does now:** GRAPH draws the client's view of the graph as values (`Surface.graph`), and its group edits are commands (the group verbs), but its other writes are still the edit layer's `Edit`, run in the panel's process on the deck's live objects. `edit_of` builds the edit layer's own view of the deck for the writes alone (a second build, whenever `graphview.key` has moved since the last write). GRAPH's node actions (a node added, inserted or deleted, a render node's settings, ⌘V's slot) are commands (`add_node`, `set_node`, `drop`), and its cables' writes the cable verbs (`surface/cables.py`); `render_edit` remains for the picker and `ui_media`; a route's × in the side pane removes the table's row found by its key. Every `Edit` the page makes drops the client's graph read for the frame (`PanelClient.forget_graph`), so a read later in the same frame sees the write.
+- **Where:** `hyperspace/ui_graph.py:edit_view`, `hyperspace/ui_graph.py:edit_of`, `hyperspace/ui_graph.py:render_edit`, `hyperspace/ui_graph.py:group_edit`
+- **What it does now:** GRAPH draws the client's view of the graph as values (`Surface.graph`), and its group edits are commands (the group verbs), but its other writes are still the edit layer's `Edit`, run in the panel's process on the deck's live objects. `edit_of` builds the edit layer's own view of the deck for the writes alone (a second build, whenever `graphview.key` has moved since the last write). GRAPH's node actions (a node added, inserted or deleted, a render node's settings, ⌘V's slot) are commands (`add_node`, `set_node`, `drop`), and its cables' writes the cable verbs (`surface/cables.py`); `render_edit` remains for the picker and `ui_media`; the side pane's writes are commands (`set`, `unroute`, `cloud_device`, `switch_channels`). Every `Edit` the page makes drops the client's graph read for the frame (`PanelClient.forget_graph`), so a read later in the same frame sees the write.
 - **The proper fix:** GRAPH's remaining writes, those **Where** names, as commands of the control API, each naming its cable or node by id under the read's graph `epoch`; then `edit_view` and `forget_graph` go.
 - **Cost while it stays:** a second view of the deck in memory, built on the first write after the graph moves (about 12 ms on a large rig); a GRAPH write is no command (no compare-and-set, no client label on its undo step); the panel cannot write the graph from another process.
 
@@ -140,10 +140,17 @@ fix deletes the entry and its pointers.
 
 ### routing-page-reads
 
-- **Where:** `hyperspace/ui_routing.py`: the handles GRAPH hands it (`_route_of`, `modifier_block`, `router_of`, and the `Binding` "Route a lane here…" hands GRAPH to reveal, `ctx_item`)
-- **What it does now:** the routes, macros, modifiers and sinks draw from the routing read (`Surface.routing`), the desk and meta controller sections from the desk lines (`Surface.desk_lines`), the head from the library's, the Learn's and the routing read's notes, the combos from the params read (`Surface.params`). GRAPH's side pane still hands a `Binding` and a `Modifier`, read for the keys that name them; `router_of` makes a `Router` over the MIDI adapter's table where the app gave the panel none; "Route a lane here…" hands GRAPH the new route's `Binding` (`table.owner`) to select. `tools/panel_reach.py` also counts one read in `sinks`, a local bound from a call handed `router`, which reads no engine object.
-- **The proper fix:** GRAPH's pane handing route and modifier ids, and GRAPH revealing a route by its id (GRAPH's side-pane and cables steps); then `router_of` and the `router` parameters go.
+- **Where:** `hyperspace/ui_routing.py:router_of` and the `router` parameters of the page's sections
+- **What it does now:** the routes, macros, modifiers and sinks draw from the routing read (`Surface.routing`), the desk and meta controller sections from the desk lines (`Surface.desk_lines`), the head from the library's, the Learn's and the routing read's notes, the combos from the params read (`Surface.params`); GRAPH hands ROUTING a route by its key and a modifier by its id, and "Route a lane here…" hands GRAPH the new route's key to select. `router_of` still makes a `Router` over the MIDI adapter's table where the app gave the panel none, which `page` and GRAPH's own reads ask for (`view_of`, `still_held`, `_node_desk`, `edit_of`, `edit_view`, `route_from_items`, and `_node_side` for `lfo_of`).
+- **The proper fix:** GRAPH's remaining reads of the router onto the graph read (`graph-writes-take-live-objects`); then `router_of` and the `router` parameters go.
 - **Cost while it stays:** the ROUTING page still runs in the engine's process; its reaches stay counted in `tools/panel_reach_baseline.json`.
+
+### panel-reports-its-hand
+
+- **Where:** `hyperspace/ui_pane.py:left`
+- **What it does now:** at the start of each draw the panel tells undo whether the person is working it (`undo.by_hand(_working())`: a button down or just released, or an item live). One panel write still pushes its own undo step and needs that flag for its step to take the undo focus: `ui_graph.render_edit`'s push, which the picker's render items (`ui_graph._add_picked` through `add_render`) and the channel page (`ui_media.set_keyed`, and the channel a drop adds when there is none) still land through. A command needs none of it: the engine reports a panel command's own step (`Surface`'s `undo.by_hand(True)`), and this call is also what sets the flag back at the next draw.
+- **The proper fix:** the picker's render items and the channel page's edits as commands (`add_node`, `set_node`); then no panel write pushes undo itself, the engine sets the flag around a panel command's push alone and clears it after, and `left` stops calling `by_hand`.
+- **Cost while it stays:** one undo reach in `ui_pane`; a controller's change landing while the person holds a button on the panel takes the focus as the person's would.
 
 ### kinect-pane-device-object
 

@@ -132,6 +132,7 @@ from types import SimpleNamespace
 from imgui_bundle import imgui
 
 from . import motion, ui, ui_client, ui_feel, ui_loadable
+from .graphmodel import RowRef
 from .learn import (
     CANCEL,
     KEEP_BOTH,
@@ -141,11 +142,9 @@ from .learn import (
 )
 from .library import LOADABLE
 from .modifiers import KINDS as MOD_KINDS
-from .modifiers import Modifier
 from .motion import Motion
 from .routing import (
     TURN_OP,
-    Binding,
     Router,
 )
 from .surface import Command, picks
@@ -216,10 +215,9 @@ def table_read(panel) -> dict:
     return c.routing() if c is not None else EMPTY
 
 
-def _route_of(panel, b: Binding) -> dict | None:
-    """Row `b` as the routing read has it: the first of the same source,
-    target, op and switch."""
-    key = (b.source, b.target, b.op, bool(b.enabled))
+def _route_of(panel, key: tuple[str, str, str, bool]) -> dict | None:
+    """Route `key` (`graphmodel.row_key`: its source, target, op and switch)
+    as the routing read has it: the first of the same four."""
     return _first(panel, lambda read: next(
         (r for r in read["routes"] if (r["source"], r["target"], r["op"], r["enabled"]) == key),
         None))
@@ -998,7 +996,7 @@ def ctx_item(panel, p) -> None:
     (`p`, a param or its view: the one an alias stands for, as the params
     read has it)."""
     c = ui_client.of(panel)
-    if c is None or router_of(panel) is None:
+    if c is None:
         return
     pid = (c.target(p.id) or p.id) if p.alias else p.id
     got = c.params("any", ids=[pid])
@@ -1016,8 +1014,7 @@ def ctx_item(panel, p) -> None:
     if imgui.menu_item_simple("Route a lane here…"):
         got = add_route(panel, pid)
         if got is not None and not asked(got):     # GRAPH selects it, its row in the pane
-            # DEBT: routing-page-reads
-            _state(panel)["reveal"] = router_of(panel).table.owner(pid)
+            _state(panel)["reveal"] = RowRef(got["source"], pid, got["op"])
 
 
 # ---- the rows ----
@@ -1050,11 +1047,6 @@ def _gate_combo(panel, r: dict, gates: list, width: float) -> None:
     if imgui.is_item_hovered():
         ui.tooltip("A switch (a pinch, a pad button) that must be held for this route to act — "
                           "the same movement can then mean two things")
-
-
-def _live(panel, router: Router | None, b: Binding) -> float | None:
-    """Route `b`'s source's normalized reading this frame, None while it isn't live."""
-    return _reading_of(_route_of(panel, b))
 
 
 def _reading_of(row: dict | None) -> float | None:
@@ -1120,13 +1112,14 @@ def _param_combo(panel, label: str, current: str | None, width: float,
     return picked
 
 
-def _row(panel, router: Router, b: Binding, k: int) -> bool:
-    """One route, two lines; returns True when the row asked to be deleted.
-    `b` names the row (GRAPH's side pane hands its cable's); what it draws
-    is the routing read's (`table_read`). The source combo's list is the
-    one `page` built for this draw (the state's "sources"), else the read's."""
-    r = _route_of(panel, b)
-    return False if r is None else _route_row(panel, r, k)
+def _row(panel, key: tuple[str, str, str, bool], k: int) -> bool | None:
+    """One route, two lines; returns True when the row asked to be deleted,
+    None when the routing read has no such route. `key` names the row
+    (`graphmodel.row_key`: GRAPH's side pane hands its cable's); what it
+    draws is the routing read's (`table_read`). The source combo's list is
+    the one GRAPH built for this draw (the state's "sources"), else the read's."""
+    r = _route_of(panel, key)
+    return None if r is None else _route_row(panel, r, k)
 
 
 def _route_row(panel, r: dict, k: int) -> bool:
@@ -1903,15 +1896,15 @@ def modifiers(panel, router: Router) -> None:
         imgui.text_disabled(NO_MATCH)
 
 
-def modifier_block(panel, router: Router, m: Modifier, stacked: bool = False) -> bool:
+def modifier_block(panel, mid: str, stacked: bool = False) -> bool:
     """One modifier's editor — its kind, its inputs (`_input_combo`), its
     live output, ×, its params as the panel's own widgets — the strip's
     block, and the GRAPH page's side pane for a selected
     modifier node, `stacked`: each input on a line of its own and each
-    param under it, for a narrow column. `m` names it (GRAPH hands its
-    node's); what it draws is the routing read's. True when its × was
-    clicked (the caller removes it)."""
-    got = _modifier(panel, m.id)
+    param under it, for a narrow column. `mid` names it (GRAPH hands its
+    node's id); what it draws is the routing read's. True when its × was
+    clicked (the caller removes it); False for no such modifier."""
+    got = _modifier(panel, mid)
     return False if got is None else _modifier_block(panel, got, stacked)
 
 

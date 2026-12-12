@@ -11,7 +11,8 @@ names of its object's classes, `is_a`, its name, effect, kind, role, said
 words …), `RowRef` (a route or a desk row: its source, target, op, switch
 and whether the meta controller keeps it, `key`), `SubRef` (a macro's
 subscriber), `ModRef` (a modifier an input cable feeds) and `WireRef` (a
-wire of the loadable patch's graph). A value names the same thing its live
+wire of the loadable patch's graph); each node carries what its side pane
+says of it (`NodeWords`), each cable its words. A value names the same thing its live
 object did, by the attribute names the live object gives them, so a word
 function reads either.
 
@@ -221,6 +222,31 @@ class VPort:
             self.pins = (self.id,)
 
 
+@dataclass(frozen=True)
+class NodeWords:
+    """What the side pane says of a node that only the edit layer can work
+    out, as values (`graphview.node_words`): a render node's canvas kind
+    (`canvas`, `graphview.kind_of`) and a frame node's header (`head`,
+    `graphview.side_head`); the pads its pane draws (`pads`: each its param
+    ids, label and flip, `params.NODE_PADS`); a switch's param (`switch`); a
+    channel's letter (`letter`); a switch's input pins, in1 … in8
+    (`inputs`); whether it is the first hands node, whose
+    pane is the hands page (`hands`); and a point cloud's device role
+    (`device`, "" none), the roles its pick offers ("" last, `devices`) and
+    which of them this Mac lists (`listed`)."""
+
+    canvas: str = ""
+    head: str = ""
+    pads: tuple[tuple[tuple[str, ...], str, str], ...] = ()
+    switch: str = ""
+    inputs: tuple[str, ...] = ()
+    letter: str = ""
+    hands: bool = False
+    device: str = ""
+    devices: tuple[str, ...] = ()
+    listed: tuple[str, ...] = ()
+
+
 @dataclass
 class VNode:
     """One node: `id` (its layout key), `kind` (KINDS), `label`, `ports`
@@ -267,6 +293,8 @@ class VNode:
     # an interface's node: how many analyzers listen to it (`attach_clusters`);
     # while it is folded its ports are their lanes' outlets
     children: int = 0
+    # a client's view: what its side pane says of it (`NodeWords`); None in the engine's
+    words: NodeWords | None = None
     # on a client's copy (`graphview.values`): which layout map holds its
     # position (`PATCH_SECTION`, `META_SECTION`: `graphview.home`) and whether
     # it is outside the loadable patch (`graphview.outside`); "" and False
@@ -308,6 +336,12 @@ class VCable:
     # the subgraph node the cable is inside of: the page draws it only while
     # that node is open (ui_graph.is_open); "" for every other cable
     inside: str = ""
+    # a client's view: the cable as a bundle's hover lists it, "<source port> →
+    # <param>" (`graphview.cable_words`); "" in the engine's
+    words: str = ""
+    # a route node mode holds off: what is true of it after a leave
+    # (`graphview.routes_held`); "" for any other cable
+    held: str = ""
 
 
 @dataclass

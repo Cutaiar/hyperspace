@@ -711,6 +711,17 @@ class PanelClient:
             self._groups[key] = None if isinstance(got, Refusal) else got
         return self._groups[key]
 
+    def deck_number(self) -> int:
+        """Which deck the panel is on (`Surface.deck_number`), from 1."""
+        return self.api.deck_number(self.me)
+
+    def dive(self, name: str) -> dict[str, Any] | None:
+        """Where the view of shape node `name` is inside its fractal
+        (`Surface.dive`: its ``path`` and whether it is ``inside``), read at
+        once; None for none, or refused."""
+        got = self.api.dive(self.me, name)
+        return got if isinstance(got, dict) else None
+
     def forget_graph(self) -> None:
         """Read the graph again at the next `graph`: the deck moved by a write
         that did not come through this client (GRAPH's edit layer, in place)."""

@@ -518,6 +518,14 @@ class Surface:
         if not isinstance(gid, str) or not gid:
             return Refusal(BAD_COMMAND, "a take-over read names a group")
         return graphread.take_over(self, by, self.deck_of(by), gid)
+    def dive(self, by: Client, name: Any) -> dict[str, Any] | None | Refusal:
+        """Where the view of shape node `name` on `by`'s deck is inside its
+        fractal (`graphread.dive`); None for none. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read a dive")
+        if not isinstance(name, str) or not name:
+            return Refusal(BAD_COMMAND, "a dive read names a shape node")
+        return graphread.dive(self, by, name)
 
     def wires(self, by: Client, node: Any) -> list[dict[str, str]] | Refusal:
         """Where node `node`'s picture is wired in `by`'s deck's loaded patch (`read.wires`)."""
@@ -909,6 +917,13 @@ class Surface:
 
     def deck_of(self, c: Client) -> Any:
         return c.pointer.deck if c.pointer is not None else self.deck
+
+    def deck_number(self, by: Client) -> int:
+        """Which deck `by` is on: its place among the meta controller's decks
+        from 1, 1 with one deck alone."""
+        deck = self.deck_of(by)
+        decks = list(getattr(self.meta, "decks", None) or ())
+        return next((k for k, d in enumerate(decks, 1) if d is deck), 1)
 
     def words(self, deck: Any) -> str:
         """`deck` as the panel says it ("deck 1 · on air")."""
@@ -1608,6 +1623,10 @@ class Surface:
                 return graphview.set_cloud_crop(e, cmd.id, quads)
             if cmd.verb == "picture":
                 return graphview.set_picture(e, cmd.id, cmd.args["show"])
+            if cmd.verb == "cloud_device":
+                return graphview.set_cloud_device(e, cmd.id, cmd.args["device"])
+            if cmd.verb == "switch_channels":
+                return e.switch_channels(cmd.id)
             if cmd.verb == "wire":
                 return e.wire(str(cmd.args["from"]), cmd.id)
             if cmd.verb == "unwire":
@@ -1625,7 +1644,10 @@ class Surface:
             why = run(e)
             if why:
                 raise RuntimeError(why)
-            return {"verb": cmd.verb, "id": cmd.id, "said": e.said, "epoch": self.epoch_of(deck)}
+            got = {"verb": cmd.verb, "id": cmd.id, "said": e.said, "epoch": self.epoch_of(deck)}
+            if cmd.verb == "switch_channels":
+                got["added"] = e.added
+            return got
         return land
 
 
