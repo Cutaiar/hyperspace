@@ -45,6 +45,15 @@ The verbs and their arguments (`VERBS`):
   is false and its routes unless ``routes`` is; ``sink``: `id` sent out on
   ``port``; ``map``: the picked desk control put on `id`. Learn's verbs
   (`learns`), each a batch of its own, in the ``panel`` role alone.
+- ``light``: the desk LED of the note `id` names (``note:0:59``) at
+  ``velocity`` (0–127), where no row of the engine's draws that control: a
+  panel's own row on a desk button lights it so. It writes no param and is
+  no undo step.
+- ``claim``: the desk or pad control `id` names (``note:0:59``,
+  ``pad:MENU``) is the client's, doing what ``words`` says ("the panel's:
+  shows and hides the panel"); a Learn onto it is refused in those words.
+  Empty words let it go, and a client's claims go when it does. It writes no
+  param and is no undo step.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it. The edit layer's verbs
@@ -110,6 +119,8 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unbind": ((), ("desk", "routes")),
     "sink": (("port",), ()),
     "map": ((), ()),
+    "light": (("velocity",), ()),
+    "claim": (("words",), ()),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")

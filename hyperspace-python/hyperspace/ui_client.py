@@ -31,7 +31,8 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   however long it runs.
 
 `frame(panel)` runs once a panel frame, first: what the feed sent goes into
-the mirror, the subscription follows what was asked for, an ended drag ends
+the mirror, the event feed's presses are kept for the panel's own rows
+(`take_presses`, `ui_nav`), the subscription follows what was asked for, an ended drag ends
 its gesture. A panel its host gave no client (a tool's screenshot, a test of
 one page) makes one over its own registry the first time a page asks (`of`).
 
@@ -170,6 +171,9 @@ class PanelClient:
         self.seconds = seconds                  # the time a drag lingers by
         self._n = 0
         self.layout = Layout()                  # GRAPH's node positions, this panel's own
+        now = api.events(-1)                    # the feed's place now: a gap, its sequence number
+        self.seq, self.run = now["seq"], now["run"]
+        self.presses: list[tuple[str, str | None]] = []   # heard, until `take_presses`
         self._kept()
 
     def _kept(self) -> None:
@@ -190,10 +194,13 @@ class PanelClient:
             self.device.poll(1 / 60, self._ticks)
         for pid, e in self.api.take_feed(self.me).items():
             self.mirror[pid] = e
+        got = self.api.events(self.__dict__.get("seq", -1), self.__dict__.get("run"))
+        self.seq, self.run = got["seq"], got["run"]
+        self._read_events(got["events"])
         self.pending = {}
         self._kept()
         self._armed = ()
-        self._stale()
+        self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching:
             got = self.api.subscribe(self.me, list(asked))
@@ -211,6 +218,19 @@ class PanelClient:
             if not down and now - at >= linger:
                 del self.drags[key]
                 self.send_batch(Batch(self.me.id, (), gesture=gid, phase="end"))
+
+    def _read_events(self, events: list[dict[str, Any]]) -> None:
+        """The frame's events (read once a frame from the panel's one place in
+        the feed, `seq` and `run`): the presses kept for the panel's own rows
+        (`take_presses`). A gap loses only presses."""
+        presses = self.__dict__.setdefault("presses", [])
+        presses += [(e["source"], e.get("layer")) for e in events if e.get("kind") == "pressed"]
+
+    def take_presses(self) -> list[tuple[str, str | None]]:
+        """The desk notes and pad buttons pressed since the last take, as
+        (source, the layer up at the press): the ``pressed`` events (`ui_nav`)."""
+        got, self.presses = self.__dict__.get("presses", []), []
+        return got
 
     # ---- reading ----
 
@@ -300,30 +320,26 @@ class PanelClient:
             self._armed = (self.api.learning(self.me),)
         return self._armed[0]
 
-    def _stale(self) -> None:
-        """Forget the descriptions an event since the last frame may have
-        changed, or all of them when the panel is on another deck."""
+    def _stale(self, events: list[dict[str, Any]]) -> None:
+        """Forget the descriptions this frame's events may have changed, or
+        all of them when the panel is on another deck."""
         self._fresh = set()
         deck = self.api.deck_of(self.me)
-        watch = self.api.watched
-        was, seq, run = self._seen
-        if deck is was and seq == watch.seq:
-            return
-        if deck is not was or any(e.get("kind") in STALE
-                                  for e in self.api.events(seq, run)["events"]):
+        if deck is not self._seen[0] or any(e.get("kind") in STALE for e in events):
             self.described.clear()
             self._live.clear()
             self._missing.clear()
-        self._seen = (deck, watch.seq, watch.run)
+        self._seen = (deck, self.seq, self.run)
 
     # ---- writing ----
 
     def send(self, *commands: Command, label: str = "",
-             heard: Callable[[Reply], object] | None = None) -> None:
+             heard: Callable[[Reply], object] | None = None) -> bool:
         """`commands` as one batch: one undo step, landed in the next scene-setter
-        slot; `heard` is handed its reply then, after the client has read it."""
+        slot; `heard` is handed its reply then, after the client has read it.
+        False when the engine would not queue it (`busy`)."""
         self._wrote(commands)
-        self.send_batch(Batch(self.me.id, tuple(commands), label), heard)
+        return self.send_batch(Batch(self.me.id, tuple(commands), label), heard)
 
     def drag(self, key: str, *commands: Command, label: str = "", linger: float = 0.0) -> None:
         """`commands` as this frame's write of drag `key`: its gesture begun
@@ -366,11 +382,14 @@ class PanelClient:
         """The engine's open questions (`Surface.open_questions`), oldest first."""
         return self.api.open_questions()
 
-    def send_batch(self, batch: Batch, heard: Callable[[Reply], object] | None = None) -> None:
+    def send_batch(self, batch: Batch, heard: Callable[[Reply], object] | None = None) -> bool:
+        """`batch` queued for the next scene-setter slot, `heard` handed its
+        reply after the client has read it; False when refused `busy`."""
         answer = self._heard if heard is None else (lambda r: (self._heard(r), heard(r)))
         busy = self.device.send(self.me, batch, answer)
         if busy is not None:
             self.said = busy.words
+        return busy is None
 
     def _heard(self, reply: Reply) -> None:
         self.said = reply.refusal.words if not reply.ok and reply.refusal is not None else ""

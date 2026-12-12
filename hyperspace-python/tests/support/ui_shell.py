@@ -182,7 +182,7 @@ def frame(panel, page=None):
         instances_frame(panel)
         return
     if page is not None:
-        panel.reg["ui.page"].set(PAGE_KEYS.index(page))
+        panel.go_page(PAGE_KEYS.index(page))
         panel.__dict__.pop("_body_frames", None)    # the real route again (`_mouse`)
     imgui.new_frame()
     panel.draw(1 / 60, 60.0)
@@ -326,7 +326,7 @@ def page_frame(panel, page=None):
         body = lambda dt: ui_instances.draw(panel, INSTANCES, (), "shape.1")
     else:
         if page is not None:
-            panel.reg["ui.page"].set(PAGE_KEYS.index(page))
+            panel.go_page(PAGE_KEYS.index(page))
         body = getattr(panel, f"_page_{PAGE_KEYS[panel.page]}")
     io = imgui.get_io()
     size = (io.display_size.x, io.display_size.y)

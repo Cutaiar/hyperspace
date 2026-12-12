@@ -61,7 +61,7 @@ def rig(tmp_path, monkeypatch):
         d = Driver(step=lambda: frame(r.panel))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
-        r.reg["ui.page"].set(PAGE_KEYS.index("players"))
+        r.panel.go_page(PAGE_KEYS.index("players"))
         d.run(d.wait(3))
         r.d = d
         yield r
@@ -75,7 +75,7 @@ def bare(tmp_path, monkeypatch):
         imgui.get_io().display_size = imgui.ImVec2(*WIDE)
         d = Driver(step=lambda: frame(r.panel))
         d.record(monkeypatch.setattr)
-        r.reg["ui.page"].set(PAGE_KEYS.index("players"))
+        r.panel.go_page(PAGE_KEYS.index("players"))
         r.d = d
         yield r
 
@@ -363,9 +363,9 @@ def _hidden(r):
     d.run(d.move(aim, frames=4), d.wait(1))
     st = ui_players._state(r.panel)
     assert st["drag"] is not None
-    r.reg["ui.page"].set(PAGE_KEYS.index("seq"))
+    r.panel.go_page(PAGE_KEYS.index("seq"))
     d.run(d.press(False), d.wait(3))
-    r.reg["ui.page"].set(PAGE_KEYS.index("players"))
+    r.panel.go_page(PAGE_KEYS.index("players"))
     d.run(d.wait(3))
     assert st["drag"] is None
     return ""
@@ -729,7 +729,7 @@ def _esc_with_no_board_is_graphs(r, monkeypatch):
     st = ui_players._state(r.panel)
     _click(d, _head(d, "players.p2"))
     assert st["sel"] == (ui_players.SEL_PLAYER, 2)
-    r.reg["ui.page"].set(PAGE_KEYS.index("graph"))      # the selection: the board goes
+    r.panel.go_page(PAGE_KEYS.index("graph"))      # the selection: the board goes
     d.run(d.park(), d.wait(3))
     assert "players" not in ui_graph._state(r.panel)["pane_drawn"]
     assert st["sel"] is None, "it went with its board"

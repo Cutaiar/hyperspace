@@ -298,7 +298,7 @@ def test_the_pane_decorations_are_noted_for_the_replay_to_cut_out(tmp_path):
     vtx_t = np.dtype([("x", "f4"), ("y", "f4"), ("u", "f4"), ("v", "f4"), ("col", "u4")])
     with build_rig(tmp_path) as rig:
         panel = rig.panel
-        panel.reg["ui.page"].set(PAGE_KEYS.index("graph"))
+        panel.go_page(PAGE_KEYS.index("graph"))
         for _ in range(3):
             frame(panel)
         view = ui_graph.view_of(panel)

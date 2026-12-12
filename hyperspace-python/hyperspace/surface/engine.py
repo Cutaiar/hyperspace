@@ -47,7 +47,7 @@ from .. import graph as rgraph
 from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
-from ..routing import is_macro
+from ..routing import Binding, is_macro
 from . import learns, pictures
 from . import library as libverbs
 from .clients import PANEL, PERFORMER, ROLES, Client
@@ -173,6 +173,7 @@ class Surface:
         """The client `cid` has gone: its session ends."""
         c = self.clients.pop(cid, None)
         self._end_gestures(cid)
+        self._let_claims_go(cid)
         if c is not None:
             self.watched.say({"kind": "client", "id": cid, "role": c.role, "here": False})
 
@@ -438,13 +439,13 @@ class Surface:
 
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
-        select, an undo, a redo, an answer or a Learn verb writes no base of
-        its own: none for those; a table they change is a `table` event), and
-        a `library` event for each library verb, its verb and group: a load
-        writes the group's values, which a reader reads again."""
+        select, an undo, a redo, an answer, a Learn verb, a `light` or a `claim`
+        writes no base of its own: none for those; a table they change is a
+        `table` event), and a `library` event for each library verb, its verb
+        and group: a load writes the group's values, which a reader reads again."""
         ids = list(dict.fromkeys(x.id for x in commands
-                                 if x.verb not in (*NO_ID, "answer", "spawn", *LIBRARY_VERBS,
-                                                   *LEARN_VERBS)))
+                                 if x.verb not in (*NO_ID, "answer", "spawn", "light", "claim",
+                                                   *LIBRARY_VERBS, *LEARN_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
@@ -554,6 +555,10 @@ class Surface:
             return self._graph(c, deck, cmd)
         if cmd.verb in LIBRARY_VERBS:
             return libverbs.check(self, deck, cmd)
+        if cmd.verb == "light":
+            return self._light(deck, cmd)
+        if cmd.verb == "claim":
+            return self._claim(c, deck, cmd)
         p = deck.reg.get(cmd.id)
         if p is None:
             return Refusal(NO_PARAM, f"there is no param {cmd.id} on {self.words(deck)}")
@@ -579,6 +584,63 @@ class Surface:
             return lambda: (p.fire(), _result(p, deck))[1]
         return Refusal(BAD_COMMAND, f"no verb {cmd.verb!r}")
 
+
+    def _light(self, deck: Any, cmd: Command) -> Landing | Refusal:
+        """A desk note's LED at a velocity (`MetaTable.lights`), drawn by
+        the desk's adapter where none of its rows draws the control."""
+        v = cmd.args["velocity"]
+        if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 127:
+            return Refusal(BAD_VALUE, f"light {cmd.id} takes a velocity from 0 to 127, not {v!r}")
+        try:
+            kind = Binding(cmd.id, "", "toggle").kind
+        except (ValueError, TypeError):
+            kind = None
+        if kind != "note":
+            return Refusal(BAD_COMMAND, f"{cmd.id} is no desk note: only a note has a light to set")
+        meta = getattr(getattr(deck, "table", None), "meta_table", None)
+        if meta is None:
+            return Refusal(BAD_COMMAND, f"{self.words(deck)} has no desk to light")
+
+        def land() -> dict[str, Any]:
+            meta.lights[cmd.id] = v
+            return {"verb": "light", "id": cmd.id, "velocity": v}
+        return land
+
+    def _claim(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
+        """A desk or pad control the client's own rows hold (`MetaTable.claims`),
+        refused to a Learn in the client's words; empty words let it go."""
+        words = cmd.args["words"]
+        if not isinstance(words, str):
+            return Refusal(BAD_VALUE, f"claim {cmd.id} takes its words as text, not {words!r}")
+        try:
+            b = Binding(cmd.id, "", "toggle")
+        except (ValueError, TypeError):
+            b = None
+        if b is None or not (b.is_midi or b.scheme in ("pad", "hat")):
+            return Refusal(BAD_COMMAND, f"{cmd.id} is no desk or pad control: only those are learned")
+        meta = getattr(getattr(deck, "table", None), "meta_table", None)
+        if meta is None:
+            return Refusal(BAD_COMMAND, f"{self.words(deck)} has no desk to claim on")
+        held = meta.claims.get(cmd.id)
+        if held is not None and held[0] != c.id and held[0] in self.clients:
+            return Refusal(BAD_COMMAND, f"{cmd.id} is {held[0]}'s: {held[1]}")
+
+        def land() -> dict[str, Any]:
+            if words:
+                meta.claims[cmd.id] = (c.id, words)
+            else:
+                meta.claims.pop(cmd.id, None)
+            return {"verb": "claim", "id": cmd.id, "words": words}
+        return land
+
+    def _let_claims_go(self, cid: str) -> None:
+        """Client `cid` has gone: what it claimed is free."""
+        tables = {id(t): t for d in decks_of(self)
+                  if (t := getattr(getattr(d, "table", None), "meta_table", None)) is not None}
+        for t in tables.values():
+            claims = t.__dict__.get("client_claims") or {}
+            for source in [s for s, (who, _w) in claims.items() if who == cid]:
+                del claims[source]
 
     # ---- questions ----
 
