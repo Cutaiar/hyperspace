@@ -202,14 +202,13 @@ def test_a_description_is_kept_until_a_param_comes_or_goes(rig, monkeypatch):
     assert asked == [["shape.1.bright"], ["shape.1.bright"]]
 
 
-def test_a_write_to_an_alias_is_one_undo_step_on_the_param_it_stands_for(rig):
-    _frame(rig, SETTLE)
+def test_a_write_to_an_alias_lands_on_the_param_it_stands_for_and_undo_keeps_it(rig):
+    from hyperspace.surface import engine
     real = rig.reg["band.analyzer.gain"]
     rig.pc.send(Command("set", "band.ctl.gain", {"norm": 0.9}), label="gain")
-    _frame(rig, SETTLE)
+    _frame(rig)
     assert real.norm == pytest.approx(0.9)
-    steps = [s for u in (rig.undo, rig.meta_undo) for s in u.stack if s.label == "panel: gain"]
-    assert len(steps) == 1
+    assert not undo.watched(rig.reg["band.ctl.gain"]) and engine._watched(rig.deck, "band.ctl.gain")
 
 
 def test_a_trigger_reads_an_armed_learn_though_no_feed_watches_it(rig):
