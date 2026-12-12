@@ -69,6 +69,10 @@ class PanelDeck:
         return got if got is not None else ui_client.HeldDevices(self.panel)
 
     @property
+    def device_list(self):
+        return getattr(self.panel, "devices", None)
+
+    @property
     def renderer(self):
         return getattr(self.panel, "renderer", None)
 

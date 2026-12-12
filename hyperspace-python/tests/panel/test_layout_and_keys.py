@@ -14,7 +14,7 @@ from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.undo import boot, settle
 from ui_driver import Driver
 
-from hyperspace import graphview, ui_graph, undo
+from hyperspace import graphview, ui_graph, ui_graph_layout, undo
 from hyperspace.library import INSTALL_SCHEMA, LOADABLE, Marks
 from hyperspace.routing import Binding
 
@@ -37,14 +37,14 @@ def test_saved_positions_are_kept_and_the_auto_layout_overlaps_nothing(shell_rig
     n = view.node("render:segment.1")
     # a collapsed picture node is its title block — its title line and the air
     # under its band — and its picture, nothing else
-    assert (graphview.height(n, collapsed=True)
-            == graphview.HEAD_H + graphview.BAND_AIR + graphview.THUMB_H)
-    assert "render:segment.1" not in graphview.layout(view, {"render:segment.1": (123.0, 456.0)}).nodes
+    assert (ui_graph_layout.height(n, collapsed=True)
+            == graphview.HEAD_H + graphview.BAND_AIR + ui_graph_layout.THUMB_H)
+    assert "render:segment.1" not in ui_graph_layout.layout(view, {"render:segment.1": (123.0, 456.0)}).nodes
     # a patch with no saved layout takes the auto layout, which counts the thumbnail's height
-    laid = graphview.layout(view, collapsed=lambda nid: True).nodes
-    boxes = [(nid, *xy, graphview.height(v, collapsed=True))
+    laid = ui_graph_layout.layout(view, collapsed=lambda nid: True).nodes
+    boxes = [(nid, *xy, ui_graph_layout.height(v, collapsed=True))
              for nid, xy in laid.items() if (v := view.node(nid)) is not None and not v.idle]
-    assert any(graphview.height(view.node(b[0]), collapsed=True) >= graphview.THUMB_H
+    assert any(ui_graph_layout.height(view.node(b[0]), collapsed=True) >= ui_graph_layout.THUMB_H
                for b in boxes)
     assert apart(boxes)
 
@@ -55,12 +55,12 @@ def test_saved_positions_are_kept_and_the_auto_layout_overlaps_nothing(shell_rig
                                  graphview.VNode("b", "lfo", "b")])
     a, b = tall.node("a"), tall.node("b")
     opened = frozenset({("a", "a")})
-    folded = graphview.auto_layout(tall)
-    unfolded = graphview.auto_layout(tall, unfolded=opened)
-    assert graphview.height(a, opened) > graphview.height(a)
+    folded = ui_graph_layout.auto_layout(tall)
+    unfolded = ui_graph_layout.auto_layout(tall, unfolded=opened)
+    assert ui_graph_layout.height(a, opened) > ui_graph_layout.height(a)
     for lay, sections in ((folded, frozenset()), (unfolded, opened)):
-        assert apart([("a", *lay["a"], graphview.height(a, sections)),
-                      ("b", *lay["b"], graphview.height(b))])
+        assert apart([("a", *lay["a"], ui_graph_layout.height(a, sections)),
+                      ("b", *lay["b"], ui_graph_layout.height(b))])
     assert unfolded["b"][1] > folded["b"][1]                 # pushed down by the unfolded section
 
 
@@ -188,7 +188,7 @@ def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
     lay = ui_graph.laid_out(st, view)                                 # each node at the size it has
 
     def tall(n):
-        return graphview.height(n, st["unfolded"], collapsed=ui_graph.collapsed(st, n.id))
+        return ui_graph_layout.height(n, st["unfolded"], collapsed=ui_graph.collapsed(st, n.id))
     assert all(st["applied"][nid] == xy for nid, xy in lay.nodes.items() if nid in st["applied"])
     cables = 0
     for c in view.cables:
@@ -205,8 +205,8 @@ def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
         if src.id == "render:hands.1.guide":
             continue                                    # DEBT: tidy-guide-cable-crosses
         (x0, y0), (x1, y1) = lay.nodes[src.id], lay.nodes[dst.id]
-        line = graphview.bezier((x0 + ui_graph.NODE_W, y0 + graphview.PIN_DY),
-                                (x1, y1 + graphview.PIN_DY))
+        line = ui_graph_layout.bezier((x0 + ui_graph.NODE_W, y0 + ui_graph_layout.PIN_DY),
+                                (x1, y1 + ui_graph_layout.PIN_DY))
         for n in view.nodes:
             if n.id in (src.id, dst.id) or n.id not in lay.nodes or n.idle:
                 continue
@@ -406,7 +406,7 @@ def test_a_nodes_column_comes_from_its_cables_alone():
              "idle": "macro"}
     nodes = [graphview.VNode(nid, kind, nid) for nid, kind in kinds.items()]
     links = {("chan", "fx"): 1.0, ("fx", "out"): 1.0, ("lfo", "out"): 1.0, ("dev", "lfo"): 1.0}
-    cols, _tops = graphview.flow(nodes, links, lambda n: graphview.HEAD_H)
+    cols, _tops = ui_graph_layout.flow(nodes, links, lambda n: graphview.HEAD_H)
     assert cols == {"chan": 0, "fx": 1, "out": 2, "lfo": 1, "dev": 0, "idle": 0}
 
 
@@ -424,11 +424,11 @@ def test_a_folded_group_is_laid_out_as_one_node():
     view.pins = {p.id: (n.id, p.id) for n in nodes for p in n.ports}
     by = {n.id: n for n in nodes}
     view.groups = [graphview.VGroup("group.1", "g", members=[by["m1"], by["m2"]])]
-    lay = graphview.layout(view, collapsed=lambda nid: True)
+    lay = ui_graph_layout.layout(view, collapsed=lambda nid: True)
     corner = (min(lay.nodes[m][0] for m in ("m1", "m2")), min(lay.nodes[m][1] for m in ("m1", "m2")))
     assert corner == lay.nodes["m1"] and corner[0] == graphview.COL_W     # one past `src`
     assert lay.cols["out"] == 2                                           # the group is one column
-    box = (*corner, graphview.folded_height(view.groups[0]))
-    others = [(nid, *lay.nodes[nid], graphview.height(by[nid], collapsed=True))
+    box = (*corner, ui_graph_layout.folded_height(view.groups[0]))
+    others = [(nid, *lay.nodes[nid], ui_graph_layout.height(by[nid], collapsed=True))
               for nid in ("src", "low", "out")]
     assert apart([("group.1", *box), *others])

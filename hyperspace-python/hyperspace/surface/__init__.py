@@ -20,6 +20,8 @@ control API"). The protocol is `PROTOCOL`, ``hyperspace.control/1``.
   surface_editor), a step on the meta controller's stack.
 - `rows`: the binding table's routes, read and edited (route, unroute,
   enable) through the table's own doors.
+- `graphread`: GRAPH's read, a client's deck's graph as values, built when
+  what it is made of moves and its readings refreshed in place.
 - `seq`: the step sequencer and its envelopes as a client reads them, and
   the envelope bank's verbs (add_voice, remove_voice) through the bank's own.
 
