@@ -56,22 +56,22 @@ from imgui_bundle import imgui
 
 from . import ui, ui_client, ui_lfo, ui_tempo
 from .adsr import shape
-from .envelope import (
+from .modspec import (
     ATTACK,
     DECAY,
+    ENV_GROUP,
     HOLD,
     IDLE,
     LANE_ENVS,
     ONE_SHOT,
     RELEASE,
+    SEQ_GROUP,
     STAGES,
     SUSTAIN,
     T_LO,
 )
-from .envelope import GROUP as ENV_GROUP
-from .sequencer import GROUP as SEQ_GROUP
+from .nodespec import RED as RED_RGB
 from .surface import Command
-from .view import RED as RED_RGB
 
 CELL = 48.0           # a step cell's height, and its width where the page has room
 GAP = 4.0             # between cells

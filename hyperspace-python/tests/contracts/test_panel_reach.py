@@ -179,3 +179,19 @@ def test_a_baseline_measured_another_way_is_measured_again(reach, tmp_path, monk
     assert reach.check(path) == 1
     assert reach.baseline(path) == 0
     assert reach.check(path) == 0
+
+
+def test_engine_imports_lists_each_engine_module_a_panel_module_imports_but_no_allowed_one(reach, tmp_path):
+    pkg = _pkg(tmp_path, {"motion.py": "OFF = 0\n", "pads/__init__.py": "", "pads/models.py": "X = 1\n",
+                          "media/__init__.py": "", "media/live.py": "HOLD_S = 1.0\n",
+                          "ui_b.py": "", "ui_a.py": (
+        "from . import motion, params, surface, ui_b\n"
+        "from .pads import models\n"
+        "from .params import X, get\n"
+        "from .media.live import HOLD_S\n"
+        "import hyperspace.undo\n"
+        "def later():\n"
+        "    from .undo import push\n")})
+    got = [(r["imports"], r["names"]) for r in reach.engine_imports(pkg)]
+    assert got == [("params", []), ("params", ["X", "get"]), ("media.live", ["HOLD_S"]),
+                   ("undo", []), ("undo", ["push"])]

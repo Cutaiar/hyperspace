@@ -58,7 +58,8 @@ from __future__ import annotations
 from imgui_bundle import imgui
 
 from . import ui, ui_client, ui_kit
-from .library import INSTALLS, LOADABLE, NO_PRESETS, PATCHES, LibraryError, saving
+from .library import saving
+from .libraryspec import INSTALLS, LOADABLE, NO_PRESETS, PATCHES, LibraryError
 from .surface import Command
 from .surface.refusal import FAILED
 

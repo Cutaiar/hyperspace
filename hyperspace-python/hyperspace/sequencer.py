@@ -82,8 +82,8 @@ Callbacks, both 0-based in the lane like the router's addresses
 
 Class-level defaults for the runtime state, so a hot-reloaded instance
 keeps its `k_last` and one from before an attribute existed still steps.
-Nothing here imports from the host: the clock, the registry and the
-router are duck-typed arguments (tests/modulators/test_boundary.py, the boundary
+Nothing here imports from the host but the leaves `writes` and `modspec`: the
+clock, the registry and the router are duck-typed arguments (tests/modulators/test_boundary.py, the boundary
 rule of lfo.py).
 """
 
@@ -93,6 +93,7 @@ import math
 from dataclasses import dataclass, field
 
 from . import writes
+from .modspec import SEQ_GROUP
 
 LANES = 5
 STEPS = 16                   # a lane's cells: twelve hold a bar of 12/8 in eighths
@@ -112,7 +113,7 @@ ENV_HI = 64
 REST = 0.0                   # a trigger lane rests low: a pulse is its rising edge
 STALL = 8                    # more steps than this in one call is a stall, not a slow frame
 REALIGN = STEPS              # a jump back further than this is a re-anchor, not a nudge
-GROUP = "seq"
+GROUP = SEQ_GROUP
 
 
 def _clamp(x, a, b):

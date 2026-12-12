@@ -51,8 +51,9 @@ from functools import partial
 
 from imgui_bundle import imgui
 
-from . import devices, ui, ui_client
+from . import ui, ui_client
 from .duty import Duty
+from .pads.models import PLAYER_LIGHTS
 from .surface import Command
 from .surface import players as players_api
 
@@ -667,9 +668,9 @@ def _draw_held(dl, h: Held, rect: Rect, s: float, lit: bool = False) -> None:
 
 
 def _accent(number: int) -> imgui.ImVec4:
-    """The player's colour: their pads' light (`devices.PLAYER_LIGHTS`), lifted a
+    """The player's colour: their pads' light (`pads.models.PLAYER_LIGHTS`), lifted a
     little so pure blue reads on a dark card."""
-    r, g, b = devices.PLAYER_LIGHTS[(number - 1) % len(devices.PLAYER_LIGHTS)]
+    r, g, b = PLAYER_LIGHTS[(number - 1) % len(PLAYER_LIGHTS)]
     return imgui.ImVec4(*(0.25 + 0.75 * c / 255 for c in (r, g, b)), 1.0)
 
 
