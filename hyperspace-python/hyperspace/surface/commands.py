@@ -36,11 +36,23 @@ The verbs and their arguments (`VERBS`):
   writes nothing and is no undo step: what node mode and a language client's
   ``selected`` read, and what other clients see of it.
 - ``answer``: question `id` (`questions.Question`) answered with ``choice``,
-  one of its choices. The first answer wins. A batch of its own.
+  one of its choices; a spawn's also with ``sides``, its answers per
+  conflict and device (`questions.read_sides`). The first answer wins. A
+  batch of its own.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it. The edit layer's verbs
-  (`graphview.Edit`), each landing the graph section.
+  (`graphview.Edit`), each landing the graph section. ``drop`` on a listed
+  device's node (``device:<role>``) asks the device removal instead
+  (`questions`): the reply names the question, and nothing is removed until
+  it is answered.
+- ``spawn``: the library's patch `id` (its slug) spawned into the loadable
+  patch as a group, its layout at ``at`` (``[x, y]``, layout units; none: at
+  the canvas's origin), its pins open, or spliced into the picture cable ``into`` (``[from,
+  to]``, as the edit layer names its ends). One whose rows collide with the
+  loadable patch's, or whose devices the environment lists set up
+  differently, asks instead (`questions`); the reply names the question.
+  A graph verb.
 - ``load`` (``name``), ``step`` (``by``, 1 or −1), ``reset``, ``new`` (``at``,
   where its nodes are laid out), ``save`` and ``save_as`` (``name``): the
   library's verbs on the group `id` names, each a batch of its own; those
@@ -78,8 +90,9 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "wire": ((), ("from",)),
     "unwire": ((), ("from",)),
     "drop": ((), ()),
+    "spawn": ((), ("at", "into")),
     "select": ((), ()),
-    "answer": ((), ("choice",)),
+    "answer": ((), ("choice", "sides")),
     "load": ((), ("name", "air")),
     "step": ((), ("by", "air")),
     "reset": ((), ("air",)),
@@ -90,7 +103,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 # the verbs that may name no id, and those that are a batch of their own
 NO_ID = ("undo", "redo", "select")
 ALONE = ("undo", "redo", "answer")
-GRAPH_VERBS = ("wire", "unwire", "drop")
+GRAPH_VERBS = ("wire", "unwire", "drop", "spawn")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
