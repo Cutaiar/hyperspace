@@ -186,6 +186,17 @@ def test_the_console_holds_the_keys_from_a_click_until_esc_and_the_node_stays_se
         assert _form(r) == walked
 
 
+def test_the_atlas_picker_gives_the_families_the_palette_clicked(tmp_path, monkeypatch):
+    with shape_pane(tmp_path, monkeypatch) as (r, d):
+        d.run(d.click(f"{FORM}.atlas.open"), d.park(), d.wait(4))
+        m = M.model(r.panel)
+        assert [f.color for f in m.families] == M.palette_colors(m, M.PALETTE)
+        for name in M.PALETTES:
+            d.run(d.click(M.PALETTE_ID.format(name)), d.park(), d.wait(2))
+            assert [f.color for f in m.families] == M.palette_colors(m, name), name
+            assert M.atlas_state(r.panel) is not None
+
+
 def test_the_shape_nodes_chip_switches_its_body_to_the_map(tmp_path, monkeypatch):
     with shape_pane(tmp_path, monkeypatch) as (r, d):
         st = ui_graph._state(r.panel)

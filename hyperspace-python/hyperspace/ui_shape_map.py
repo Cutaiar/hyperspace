@@ -3,7 +3,7 @@
 One picture of the catalog (`Model`, laid out once by `layout`) is shown
 by three views. In each, a node is a shape, drawn as its glyph
 (`glyphs`); a family is a tinted territory round its shapes, in its colour
-of the palette (`PALETTES`); a **descent** link is a branch that tapers
+of the palette picked in the atlas (`PALETTES`, `_palettes`); a **descent** link is a branch that tapers
 from the parent to the child, in the parent's colour; a **kin** link is a
 dashed arc; and a shape's prominence (`catalog.rank`) is its size. A link
 is one opaque stroke (`_ribbon`, `_over`): where links cross or meet
@@ -201,6 +201,8 @@ def _riso(sections: list[dict]) -> list[tuple[float, float, float]]:
 PALETTES: dict[str, Callable[[list[dict]], list[tuple[float, float, float]]]] = {
     "pigment": _picked(PIGMENT), "riso": _riso, "bone": _picked(BONE), "spectrum": _spectrum}
 PALETTE = "pigment"                 # the one a map opens in
+SWATCH = 4                          # colours a palette's button shows
+PALETTE_ID = "shape.map.palette.{}" # a palette's button in the atlas's picker
 
 
 def family_colors(sections: list[dict], palette: str = PALETTE) -> list[tuple[float, float, float]]:
@@ -208,15 +210,27 @@ def family_colors(sections: list[dict], palette: str = PALETTE) -> list[tuple[fl
     return PALETTES[palette](sections)
 
 
-def repaint(m: Model, palette: str) -> None:
-    """Give `m`'s families `palette`'s colours."""
+def palette_colors(m: Model, palette: str) -> list[tuple[float, float, float]]:
+    """`palette`'s colour for each of `m`'s families."""
     sections: list[dict] = []
     for fam in m.families:
         if not sections or sections[-1]["name"] != fam.section:
             sections.append({"name": fam.section, "families": []})
         sections[-1]["families"].append(fam)
-    for fam, color in zip(m.families, family_colors(sections, palette), strict=True):
+    return family_colors(sections, palette)
+
+
+def repaint(m: Model, palette: str) -> None:
+    """Give `m`'s families `palette`'s colours."""
+    for fam, color in zip(m.families, palette_colors(m, palette), strict=True):
         fam.color = color
+
+
+def swatch(m: Model, palette: str) -> list[tuple[float, float, float]]:
+    """`SWATCH` of `palette`'s colours, spread over `m`'s families: what
+    its button in the picker shows."""
+    colors = palette_colors(m, palette)
+    return [colors[round(k * (len(colors) - 1) / (SWATCH - 1))] for k in range(SWATCH)]
 
 
 def build(graph: dict) -> Model:
@@ -805,7 +819,7 @@ def _keys_tip() -> ui.Tip:
              ui.Action("/ or Tab", "search; Tab or Esc comes back to the map"),
              ui.Action("Esc", "back out: the search's words, then the atlas"),
              ui.Action("F", "fit the whole catalog"),
-             ui.Action("P", "the next palette of family colours"),
+             ui.Action("P", "the next palette of family colours (or pick one, top right)"),
              ui.Action("", "click takes a shape, a double click takes it and closes"),
              ui.Action("", "scroll pans; pinch or ⌘-scroll zooms")))
 
@@ -1006,6 +1020,35 @@ def draw_atlas(panel) -> None:
     imgui.pop_style_color(2)
 
 
+def _use(st: dict, m: Model, palette: str) -> None:
+    st["palette"] = palette
+    repaint(m, palette)
+
+
+def _palettes(st: dict, m: Model, w: float, h: float) -> None:
+    """The palette picker: a button a palette, showing `SWATCH` of its
+    colours, the one in use outlined; a click takes it. Ids `PALETTE_ID`."""
+    dl = imgui.get_window_draw_list()
+    now = st.get("palette", PALETTE)
+    for k, name in enumerate(PALETTES):
+        if k:
+            imgui.same_line()
+        at = imgui.get_cursor_screen_pos()
+        if imgui.invisible_button("##" + PALETTE_ID.format(name), imgui.ImVec2(w, h)):
+            _use(st, m, name)
+        over = imgui.is_item_hovered()
+        if over:
+            ui.tooltip(f"{name} palette")
+        lit = name == now
+        dl.add_rect_filled(at, imgui.ImVec2(at.x + w, at.y + h), _col((1.0, 1.0, 1.0), 0.07 if over or lit else 0.03),
+                           h / 2)
+        if lit:
+            dl.add_rect(at, imgui.ImVec2(at.x + w, at.y + h), _col(FOCUS[:3], 0.8), h / 2)
+        for j, rgb in enumerate(swatch(m, name)):
+            dl.add_circle_filled(imgui.ImVec2(at.x + h * 0.5 + j * h * 0.5, at.y + h / 2), h * 0.2,
+                                 _col(rgb, 1.0))
+
+
 def _atlas_body(panel, st: dict, s: dict, m: Model) -> bool:
     """The atlas's head, map and card. True to close it."""
     client = _glyphs(panel)
@@ -1052,7 +1095,12 @@ def _atlas_body(panel, st: dict, s: dict, m: Model) -> bool:
         imgui.same_line()
         imgui.align_text_to_frame_padding()
         imgui.text_colored(ui.FAINT, f"{len(found)} of {m.n}" if found else "no shape answers")
-    imgui.same_line(imgui.get_window_width() - ui.icon_chip_w(KEYS) - imgui.get_style().window_padding.x)
+    fh, gap = imgui.get_frame_height(), imgui.get_style().item_spacing.x
+    sw_w = SWATCH * fh * 0.5 + fh * 0.5
+    imgui.same_line(imgui.get_window_width() - ui.icon_chip_w(KEYS) - imgui.get_style().window_padding.x
+                    - len(PALETTES) * (sw_w + gap))
+    _palettes(st, m, sw_w, fh)
+    imgui.same_line()
     ui.icon_chip(f"{KEYS}##{KEY}.keys", "keyboard")
     if imgui.is_item_hovered():
         ui.tooltip(_keys_tip())
@@ -1101,8 +1149,7 @@ def _atlas_body(panel, st: dict, s: dict, m: Model) -> bool:
             refit = True
         if imgui.is_key_pressed(imgui.Key.p):
             names = list(PALETTES)
-            st["palette"] = names[(names.index(st.get("palette", PALETTE)) + 1) % len(names)]
-            repaint(m, st["palette"])
+            _use(st, m, names[(names.index(st.get("palette", PALETTE)) + 1) % len(names)])
         if esc:                                     # one step back: the search's words, then the atlas
             if s["query"]:
                 s["query"] = ""
