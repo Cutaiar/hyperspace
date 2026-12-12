@@ -78,6 +78,11 @@ The verbs and their arguments (`VERBS`):
 - ``link``, named by no id: the one clock follows Rekordbox's Link (``on``
   true) or runs free from where it is (``on`` false) (`tempo`). A batch of
   its own, no undo step, in the ``panel`` role alone.
+- ``add_band``: a band after analyzer `id`'s last; ``remove_band``: its
+  band ``band`` dropped; ``open_band``: its band ``band`` is the open one;
+  ``save_band_patch``: its bands saved as band patch ``patch``. An
+  analyzer's bands (`analyzers`), each a batch of its own, in the ``panel``
+  role alone.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it; ``crop``: cloud node `id`'s crop quads
@@ -197,6 +202,10 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "find_ndi": (("on",), ()),
     "send_ndi": (("on",), ()),
     "record_as": ((), ("preset", "audio")),
+    "add_band": ((), ()),
+    "remove_band": (("band",), ()),
+    "open_band": (("band",), ()),
+    "save_band_patch": (("patch",), ()),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
@@ -204,8 +213,10 @@ LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
 KINECT_VERBS = ("request", "place")
 # the players' moves and the device list's (`players`)
 PLAYER_VERBS = ("move_player", "register", "adopt", "here")
-# an interface's analyzers on the shared device list (`analyzers`)
-DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch")
+# an analyzer's bands (`analyzers`)
+ANALYZER_VERBS = ("add_band", "remove_band", "open_band", "save_band_patch")
+# an interface's analyzers on the shared device list, and an analyzer's bands (`analyzers`)
+DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch", *ANALYZER_VERBS)
 # the displays' rows (`displays`)
 DISPLAY_VERBS = ("display_target", "display_tick", "display_take")
 # the verbs that may name no id, and those that are a batch of their own

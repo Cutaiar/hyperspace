@@ -113,7 +113,7 @@ fix deletes the entry and its pointers.
 ### panel-local-client
 
 - **Where:** `hyperspace/ui_client.py:_local`
-- **What it does now:** a panel no host gave a client (the tools' screenshots, the tests of one page) makes one the first time a page asks, over its own registry, the Learn it holds and its router's lanes, with no table, meta controller, clock, loaded patch or audio engine; what it sends lands at its next frame.
+- **What it does now:** a panel no host gave a client (the tools' screenshots, the tests of one page) makes one the first time a page asks, over its own registry, the Learn, device list, band patches' control and audio engine it holds and its router's lanes, with no table, meta controller, clock or loaded patch; what it sends lands at its next frame.
 - **The proper fix:** every host gives the panel the engine's client, as `app.main` and `tests/support/ui_shell.build_rig` do; once the panel runs in its own process (plan 104 Phase 3) it always has one, over the transport.
 - **Cost while it stays:** a reach into the engine is counted in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats and cannot use the graph's or the library's verbs: no spawn and no device removed (its engine has no device list), with no library or renderer it draws no patch strip (`ui_strip`) and the effect picker no tiles, with no audio engine no analyzer's spectrogram, and the faces pattern's page names no driver and offers no `+ <source>` (no table, no analyzer the desk controls) and draws no swatch.
 
@@ -130,6 +130,13 @@ fix deletes the entry and its pointers.
 - **What it does now:** a client over the wire that watches an analyzer's spectrum (`spectrum@<id>`, `surface.streams`) is sent the whole 240 × 256 history in dB as JSON lists, and the server republishes a session's whole feed whenever anything in it changed, so at 60 Hz that is about 600 KB encoded on the frame thread a frame. The panel reads it in process, as arrays, and pays nothing of this.
 - **The proper fix:** send a spectrum as the columns written since the client's last (a ring delta) or pooled, in a binary frame, encoded off the frame thread, and publish only the ids that changed.
 - **Cost while it stays:** a remote client watching a spectrum costs the engine's frame several milliseconds, so none should until a remote panel needs one.
+
+### panel-meters-listener
+
+- **Where:** `hyperspace/ui_analyzers.py:listener_of` (`_meters`), `hyperspace/ui.py:Panel.meters`
+- **What it does now:** an analyzer's pane reads everything through the panel's client but its meters: `Panel.meters` draws each band's input and output column, its peak pins and the desk's `band.select` menu from the live `audio.Listener`, so the pane looks the listener up on the panel's audio engine to hand it over. A panel with no `meters` draws each band's lane off the fast feed instead.
+- **The proper fix:** a fast feed of an analyzer's meters (each band's input and output, `stats`-like, latest-wins, beside its lanes in `surface.streams`), and `Panel.meters` drawn from it by analyzer id with the open band through the ``open_band`` verb; then `listener_of` goes.
+- **Cost while it stays:** three reaches in `ui_analyzers` and the ones in `Panel.meters`; the meters cannot be drawn by a panel in another process.
 
 ### panel-reach-ratchet
 

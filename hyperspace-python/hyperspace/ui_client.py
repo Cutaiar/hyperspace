@@ -40,6 +40,9 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   the hardware.
 - **The displays' rows** (`displays`): what each connected display shows
   and the windows open on it, read at once.
+- **The analyzers** (`analyzers`, `analyzer`, `band_patches`): every
+  analyzer the audio engine runs, one as its pane draws it, and the
+  library's band patches, read at once.
 - **Dragging** (`drag`): a gesture. The first write of a drag begins it,
   each later one performs it (latest-wins: at most one lands a frame), and
   it ends once no button is down and `linger` seconds have passed with no
@@ -428,6 +431,24 @@ class PanelClient:
         ``[title, [effect ids]]``, in the order the strip says them."""
         got = self.api.effect_ends(self.me)
         return got if isinstance(got, list) else []
+
+    def analyzers(self) -> list[dict[str, Any]] | None:
+        """Every analyzer the audio engine lists, by id and label
+        (`Surface.analyzers`), read at once; None with no audio engine."""
+        got = self.api.analyzers(self.me)
+        return got if isinstance(got, list) else None
+
+    def analyzer(self, role: str) -> dict[str, Any] | None:
+        """Analyzer `role` as its pane draws it (`Surface.analyzer`), read at
+        once; None while no such analyzer runs."""
+        got = self.api.analyzer(self.me, role)
+        return got if isinstance(got, dict) else None
+
+    def band_patches(self) -> list[str] | None:
+        """The library's band patches by name (`Surface.band_patches`), read
+        at once; None with none to open."""
+        got = self.api.band_patches(self.me)
+        return got if isinstance(got, list) else None
 
     def armed(self) -> str | None:
         """The id a Learn is armed on (`Surface.learning`), read once a frame."""

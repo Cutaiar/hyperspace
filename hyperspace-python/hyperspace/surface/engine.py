@@ -150,6 +150,11 @@ NOT_KIND = {
 }
 
 
+# the verbs that land no undo step on any stack: a panel's batch of these alone
+# leaves the undo focus where it is
+NO_STEP = ("select", "disarm", "rename", "retap", "open_band", "save_band_patch")
+
+
 class Surface:
     """The control API's engine side. `meta`: the meta controller, whose
     decks the clients' pointers move between; `deck`: the one deck, when
@@ -472,6 +477,36 @@ class Surface:
             return Refusal(ROLE, f"a {by.role} client may not read the band patches")
         return analyzers.band_patch(self._listed(self.deck_of(by))[1], role)
 
+    def analyzers(self, by: Client) -> list[dict[str, Any]] | None | Refusal:
+        """Every analyzer the audio engine lists, by id and label
+        (`analyzers.listed`); None with no audio engine. The ``panel`` role's
+        alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the analyzers")
+        return analyzers.listed(self._audio(self.deck_of(by)))
+
+    def analyzer(self, by: Client, role: str) -> dict[str, Any] | None | Refusal:
+        """Analyzer `role` as its pane draws it (`analyzers.analyzer`); None
+        while no such analyzer runs. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the analyzers")
+        deck = self.deck_of(by)
+        return analyzers.analyzer(self._audio(deck), self._listed(deck)[1], role)
+
+    def band_patches(self, by: Client) -> list[str] | None | Refusal:
+        """The library's band patches by name (`analyzers.band_patches`);
+        None with none to open. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the band patches")
+        return analyzers.band_patches(self._listed(self.deck_of(by))[1])
+
+    def _audio(self, deck: Any) -> Any:
+        """The audio engine: the one the app handed over, else, on a surface
+        of one deck and no meta controller, that deck's own."""
+        if self.audio is None and self.meta is None:
+            return getattr(deck, "audio", None)
+        return self.audio
+
     def _listed(self, deck: Any) -> tuple[Any, Any]:
         """The device list and the band patches' control: the ones the app
         handed over, else, on a surface of one deck and no meta controller,
@@ -609,8 +644,8 @@ class Surface:
                  else f"{c.id}: {_summary(batch)}" if batch.commands else f"{c.id}: {batch.gesture}")
         pushed: list[Any] = []
         if batch.phase in ("", "begin"):
-            if c.role == PANEL:     # the person's own change: its step takes the undo focus
-                undo.by_hand(True)
+            if c.role == PANEL and any(x.verb not in NO_STEP for x in batch.commands):
+                undo.by_hand(True)  # the person's own change: its step takes the undo focus
             pushed = self._push(deck, batch, label, stacks, gesture)
         if batch.phase == "begin" and gesture is not None:
             self.__dict__.setdefault("gestures", {})[(c.id, batch.gesture)] = gesture

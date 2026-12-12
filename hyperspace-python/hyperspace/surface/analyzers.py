@@ -1,7 +1,8 @@
-"""An audio interface's analyzers, as a client in the ``panel`` role reads
-and edits them: the entries of the shared device list
-(`devicelist.DeviceList`) that tap the interface's channels, and which band
-patch each analyzer is on (`control.Control`).
+"""The analyzers, as a client in the ``panel`` role reads and edits them:
+the entries of the shared device list (`devicelist.DeviceList`) that tap an
+interface's channels, which band patch each analyzer is on and its bands
+(`control.Control`), and each analyzer's analysis as the audio engine runs
+it (`audio.AudioEngine`, an `audio.Listener` each).
 
 Reads:
 
@@ -13,6 +14,14 @@ Reads:
 - `editable`: whether this Mac has a device list to edit, alone.
 - `band_patch`: the patch analyzer `role` is on and whether its bands moved
   off it (`Control.current`, `Control.moved`).
+- `listed`: every analyzer the audio engine lists, by id and label, in
+  listed order; None with no audio engine.
+- `analyzer`: one of them as its pane draws it: its label, source and taps,
+  whether its source is live, whether it is the one a desk controls
+  (`AudioEngine.controls`), its bands' names and its open band
+  (`Control.selected`).
+- `band_patches`: the library's band patches by name
+  (`Control.preset_names`); None with no control to open one.
 
 Verbs, each a batch of its own, on the analyzer's role (``add_analyzer`` on
 the interface's):
@@ -28,6 +37,26 @@ the interface's):
   Its result names the new role.
 - ``band_patch``: band patch ``patch`` opened on the analyzer
   (`Control.load_preset`).
+
+Verbs on an analyzer's bands (`ANALYZER_VERBS`), each a batch of its own on
+the analyzer's role, landed through the control:
+
+- ``add_band``: a band after the last, in the widest gap, through the
+  layout param (`Control.append_band`), so no band's number moves; it
+  becomes the open band. Its result names the new band (``band``).
+- ``remove_band``: band ``band`` dropped (`Control.remove_band`); the last
+  band stays.
+- ``open_band``: band ``band`` is the analyzer's open band (`Control.sel`),
+  the one its strip shows and a desk's band buttons reach. It writes no
+  param.
+- ``save_band_patch``: the analyzer's bands written as band patch ``patch``
+  (`Control.save_preset`), which becomes its current one. A library that
+  refuses says so in its own words (`Library.say`), and the result says it
+  with ``refused``.
+
+A band added or removed is one step on the analyzer's own stack
+(`undo.push_device`), holding its layout; opening a band, and saving a band
+patch, is none.
 
 A list edit lands through the list's own call (`DeviceList.update`,
 `adopt`) and then `DeviceRegistry.relist`: the device reopens, its
@@ -46,7 +75,9 @@ from collections.abc import Callable
 from typing import Any
 
 from .. import interface_map
-from .commands import Command
+from ..analyzer import N_MAX
+from ..library import LibraryError
+from .commands import ANALYZER_VERBS, Command
 from .refusal import BAD_VALUE, NO_NODE, REFUSED, Refusal
 
 NO_LIST = "no device list on this Mac: analyzers can't be edited here"
@@ -55,6 +86,11 @@ NO_INTERFACE = "{role} is no interface the device list holds"
 CUT = "the name was cut to {n} characters"
 DROPPED = "{name} was not opened on {role}"
 NOT_RUNNING = "{role} is not running: {name} was not opened"
+NO_ANALYZER = "{role} is no analyzer the audio engine runs"
+NO_BANDS = "no band controls on this Mac: {role}'s bands can't be edited here"
+FULL = "{role} has {n} bands already: the most it can"
+LAST = "the last band stays"
+NO_BAND = "{role} has bands 0 to {last}, not {band!r}"
 
 
 def _store(regs: Any) -> Any:
@@ -112,9 +148,57 @@ def band_patch(control: Any, role: str) -> dict[str, Any] | None:
     return {"patch": cur, "moved": bool(cur) and bool(control.moved(role))}
 
 
+def listed(audio: Any) -> list[dict[str, Any]] | None:
+    """Every analyzer `audio` lists, by id and label; None with no audio engine."""
+    find = getattr(audio, "listed", None)
+    if find is None:
+        return None
+    return [{"id": lst.id, "label": lst.label} for lst in find()]
+
+
+def _listener(audio: Any, role: str) -> Any:
+    """The analysis behind analyzer `role` (an `audio.Listener`), or None."""
+    find = getattr(audio, "analyzer", None)
+    return find(role) if find is not None else None
+
+
+def analyzer(audio: Any, control: Any, role: str) -> dict[str, Any] | None:
+    """Analyzer `role` as its pane draws it; None while the audio engine runs
+    no such analyzer."""
+    lst = _listener(audio, role)
+    if lst is None:
+        return None
+    controls = getattr(audio, "controls", None)
+    names = list(lst.chain.band_names)
+    n = len(names)
+    sel = getattr(control, "sel", None)
+    at = sel.get(lst.id, 0) if isinstance(sel, dict) else 0
+    open_band = min(max(int(at), 0), max(n - 1, 0))
+    return {
+        "id": lst.id,
+        "label": lst.label,
+        "source": lst.source,
+        "taps": [[int(ch), float(g)] for ch, g in lst.taps],
+        "live": bool(lst.live),
+        "controls": controls is not None and controls() is lst,
+        "bands": names,
+        "open": open_band,
+    }
+
+
+def band_patches(control: Any) -> list[str] | None:
+    """The library's band patches by name (none without a library); None
+    with no control to open one."""
+    if not _patches(control):
+        return None
+    return list(control.preset_names())
+
+
 def check(regs: Any, control: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Refusal:
     """`cmd`, one of `commands.DEVICE_VERBS`, checked against the device list `regs`
     (`devices.DeviceRegistry`) and `control`: its landing, or why not."""
+    if cmd.verb in ANALYZER_VERBS:
+        return _bands(control, cmd)
     if cmd.verb == "band_patch":
         return _band_patch(control, cmd)
     store = _store(regs)
@@ -223,3 +307,56 @@ def _band_patch(control: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Re
         return {"verb": cmd.verb, "id": cmd.id, "said": DROPPED.format(name=name, role=cmd.id),
                 "refused": True}
     return land
+
+
+def _bands(control: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Refusal:
+    """One of `ANALYZER_VERBS` on analyzer `cmd.id`'s bands, checked: its
+    landing through `control`, or why not."""
+    role = cmd.id
+    if control is None or not hasattr(control, "append_band"):
+        return Refusal(REFUSED, NO_BANDS.format(role=role))
+    lst = _listener(getattr(control, "audio", None), role)
+    if lst is None:
+        return Refusal(NO_NODE, NO_ANALYZER.format(role=role))
+    n = lst.chain.n
+    out: dict[str, Any] = {"verb": cmd.verb, "id": role, "said": ""}
+    if cmd.verb == "add_band":
+        reg = getattr(control, "reg", None)
+        if reg is None or reg.get(f"band.{role}.layout") is None:
+            return Refusal(REFUSED, NO_BANDS.format(role=role))
+        if n >= N_MAX:
+            return Refusal(REFUSED, FULL.format(role=role, n=N_MAX))
+
+        def add() -> dict[str, Any]:
+            got = control.append_band(role)
+            if got is None:
+                return {**out, "said": NO_BANDS.format(role=role), "refused": True}
+            return {**out, "band": got}
+        return add
+    if cmd.verb == "save_band_patch":
+        name = cmd.args["patch"]
+        if not isinstance(name, str) or not name.strip():
+            return Refusal(BAD_VALUE, f"save_band_patch {role} takes patch as words, not {name!r}")
+
+        def save() -> dict[str, Any]:
+            try:
+                control.save_preset(name, role)
+            except LibraryError as e:
+                lib = getattr(control, "library", None)
+                if lib is not None:
+                    lib.say(warning=str(e))
+                return {**out, "said": str(e), "refused": True}
+            return out
+        return save
+    band = cmd.args["band"]
+    if isinstance(band, bool) or not isinstance(band, int) or not 0 <= band < n:
+        return Refusal(BAD_VALUE, NO_BAND.format(role=role, last=n - 1, band=band))
+    if cmd.verb == "remove_band":
+        if n <= 1:
+            return Refusal(REFUSED, LAST)
+        return lambda: (control.remove_band(band, role), out)[1]
+
+    def select() -> dict[str, Any]:
+        control.sel[role] = band
+        return out
+    return select
