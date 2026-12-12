@@ -135,6 +135,7 @@ from .geometry import (
 )
 from .ghost import Ghost, GhostState
 from .glsl import QUAD_VS, common, common_mtime, gl_error
+from .glyphs import ShapeGlyphs
 from .graph import (
     CANVAS,
     EMPTY,
@@ -2500,6 +2501,7 @@ class Renderer:
         self._wire()
         self._thumbnails()
         self._make_previews()
+        self._make_glyphs()
 
     # ---- the GRAPH page's thumbnails ----
 
@@ -2659,6 +2661,23 @@ class Renderer:
         if pv is None:
             pv = self.previews = EffectPreviews(self.fx.state, self.ctx)
         return pv
+
+    def shape_glyphs(self) -> ShapeGlyphs:
+        """The shape map's glyphs (`glyphs.ShapeGlyphs`), made on first use
+        and empty until the map asks: the page `want`s, this renderer
+        `make`s at its frame's end (`_for_the_panel`). Making it makes no
+        GL object, so the page may call this from its context."""
+        gl = getattr(self, "glyphs", None)
+        if gl is None:
+            gl = self.glyphs = ShapeGlyphs(self.ctx)
+        return gl
+
+    def _make_glyphs(self) -> None:
+        """The glyph atlas, once the map has asked and it is drawn
+        (`ShapeGlyphs.make`: it never raises)."""
+        gl = getattr(self, "glyphs", None)
+        if gl is not None and gl.make():
+            _flush()
 
     def _make_previews(self) -> None:
         """The previews the picker asked for since the last frame, inside

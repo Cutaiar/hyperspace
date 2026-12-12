@@ -112,6 +112,7 @@ from .read import (
     movers,
     real,
     shape,
+    shape_graph,
     shape_menu,
     snapshot,
     spectra_watched,
@@ -560,6 +561,11 @@ class Surface:
         """The catalog as a shape node's form menu groups it (`read.shape_menu`):
         the build's, so every role may read it."""
         return shape_menu()
+
+    def shape_graph(self, by: Client) -> dict[str, Any]:
+        """The catalog as one graph (`read.shape_graph`): sections of families
+        of shapes, and the descent and kin links between shapes."""
+        return shape_graph()
 
     def desk(self, by: Client) -> dict[str, Any] | Refusal:
         """`by`'s deck's first desk as the on-screen diagram draws it
