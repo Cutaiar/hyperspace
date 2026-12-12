@@ -1227,8 +1227,6 @@ def slot_names(spec, effect: str) -> list[str]:
             else [rgraph.slot_name(effect, 1)])
 
 
-
-
 def mover_targets(spec, kinds: tuple[str, ...] = POSE_KINDS) -> list[str]:
     """The nodes of section `spec` of `kinds` a mover may target, in section
     order: `POSE_KINDS` (each shape and point cloud) for a mover that writes

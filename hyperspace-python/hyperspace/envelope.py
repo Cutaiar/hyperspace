@@ -374,8 +374,6 @@ def declare(reg, n: int, env: Envelope) -> None:
                    "a performer own it.")
 
 
-
-
 class Envelopes(Bank):
     """The envelope bank (modbank.Bank), published as the ``env`` source:
     the five lane envelopes, always, plus extras up to the cap."""

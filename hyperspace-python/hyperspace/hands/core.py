@@ -868,7 +868,6 @@ def register(reg, settings: HandSettings) -> None:
 
 SHAPE_KEYS = ("invert", "bipolar", "deadzone", "curve", "attack", "decay", "rest",
               "rest_value", "return_s", "bounce")
-# `spec.SHAPE_PARAMS`, the params `register` declares over SHAPE_KEYS, in the same order
 
 
 def twin(settings: HandSettings, name: str) -> AxisSettings | None:
