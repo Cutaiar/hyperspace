@@ -39,9 +39,7 @@ from typing import Any
 from imgui_bundle import imgui
 
 from . import (
-    gamepad,
-    graphview,
-    learn,
+    learnspec,
     ui_browse,
     ui_client,
     ui_desk,
@@ -60,27 +58,25 @@ from . import (
     ui_playlist,
     ui_routing,
     ui_seq,
-    undo,
+    undospec,
 )
-from . import players as players_mod
 
 # the analyzer devices' param group, whose params are on each device's own undo stack
 # (`deck.DeviceStacks`); ui_analyzers.GROUP, restated (that module imports this one)
 DEVICE_GROUP = "analyzer"
-from .analyzer import N_MAX
-from .audio import AudioEngine
-from .bands import CEIL, KNEE
-from .control import Control
+from .bandshape import CEIL, KNEE, N_MAX
+from .duty import NUMBERS as PLAYER_NUMBERS
 from .hands import panel as ui_hands
 from .motion import Motion
-from .params import Kind, Param, Registry
+from .nodespec import POSE_KINDS
+from .nodespec import RED as RED_RGB
+from .pads import lanes as pad_lanes
+from .paramspec import Kind
 from .pointer import Through
 from .surface import Command
 from .surface.streams import METERS
 from .ui_client import ParamView
 from .ui_diagram import EDGE  # the desk and pad column's gutter (panel_w)
-from .view import RED as RED_RGB
-from .view import ViewState
 
 # ---- palette: black ground, three greys of text, one red, an amber for cautions ----
 RED = imgui.ImVec4(*RED_RGB, 1.0)     # the points' colour (view.RED): one red everywhere
@@ -821,14 +817,14 @@ def beside(w: float) -> bool:
 
 
 # the wants the menu offers by their own items (desk, the hands, the pad)
-_OWN_WANTS = frozenset(("desk", "hand:left", "hand:right", "pad", *learn.PAIR_WANTS))
+_OWN_WANTS = frozenset(("desk", "hand:left", "hand:right", "pad", *learnspec.PAIR_WANTS))
 
 
 def learn_wants(wants) -> list[str]:
     """What else the param menu offers to learn, of `wants` (the Learn's
     read: `Learn.wants`): every want beyond the desk, the hands and the pad,
     which have their own items — a new device's role."""
-    return [w for w in wants if w not in _OWN_WANTS and not w.startswith(learn.ONLY)]
+    return [w for w in wants if w not in _OWN_WANTS and not w.startswith(learnspec.ONLY)]
 
 
 def sink_items(ports) -> list[tuple[str, str]]:
@@ -1081,8 +1077,12 @@ class Panel:
     displays: Any = None  # set by app.py (displays.Running): a row per display (SC2)
     canvas: Any = None    # set by app.py (outputs.CanvasState): the picture behind GRAPH's nodes
 
-    def __init__(self, control: Control, audio: AudioEngine, view: ViewState, renderer=None,
-                 bank=None, registry: Registry | None = None, library=None):
+    def __init__(self, control: Any, audio: Any, view: Any, renderer=None,
+                 bank=None, registry: Any = None, library=None):
+        """A panel over the handles its host hands it: the deck's control, audio
+        engine, view, renderer and registry, the bank and the library. It holds
+        them for the host and its client (`ui_client`); what a page still reads
+        through one is counted where it is read (`tools/panel_reach.py`)."""
         self.control = control
         self.audio = audio
         self.view = view
@@ -1183,7 +1183,7 @@ class Panel:
         (`ui_nav`). Everything else the factory table names (``audio.mic``,
         ``audio.device``, ``app.restart``) is declared by `build_registry`,
         so a key row resolves with or without a panel."""
-        r = self.reg
+        r = self.reg  # DEBT: panel-params-in-engine-registry
         if "ui.knob_lab" in r:
             return
         from . import ui_knob_lab, ui_palette
@@ -1202,14 +1202,14 @@ class Panel:
         no stack, since an edit there is on none of them (`undo.here`)."""
         p = getattr(self, "_param_under", None)
         if p is not None and p.group == DEVICE_GROUP:     # an analyzer device's own
-            return undo.DEVICE + p.id.split(".")[1]
+            return undospec.DEVICE + p.id.split(".")[1]
         device = getattr(self, "_device_under", None)
         if device is not None:
-            return undo.DEVICE + device
+            return undospec.DEVICE + device
         if p is not None and p.watched:
             return p._part != "patch"
         if ui_players.over(self):
-            return undo.BOARD
+            return undospec.BOARD
         section = ui_pane.where(self)
         if section == ui_playlist.UNDER:   # a list's edits are files, on no stack
             return None
@@ -1313,7 +1313,7 @@ class Panel:
         imgui.open_popup_on_item_click(self._ctx_id(a), imgui.PopupFlags_.mouse_button_right)
 
     @staticmethod
-    def _desk_target(a: ParamView | Param) -> bool:
+    def _desk_target(a: ParamView) -> bool:
         """Can a desk control be put on this param? The rule "Learn desk"
         is offered by (Learn only where it can act) — the one
         ROUTING's desk rows offer their targets by (`ui_routing.desk_target`)."""
@@ -1447,7 +1447,7 @@ class Panel:
         c = ui_client.of(self)
         if c is not None and c.players() is not None:
             with m.sub("Learn"):
-                for n in players_mod.NUMBERS:
+                for n in PLAYER_NUMBERS:
                     self._learn_player(a, p, n, m)
                 m.sep()
                 if self._desk_target(a):
@@ -1488,10 +1488,10 @@ class Panel:
         said = self._learn_said() or {}
         if said.get("pad") and self._desk_target(a) and p.kind in (
                 Kind.CONTINUOUS, Kind.ENUM):
-            m.item("Learn pair", lambda: self._arm(a.id, learn.PAIR_WANT))
+            m.item("Learn pair", lambda: self._arm(a.id, learnspec.PAIR_WANT))
             if p.modulatable and p.kind is Kind.CONTINUOUS and not p.integer:
                 m.item("Learn pair (spring)",
-                       lambda: self._arm(a.id, learn.PAIR_SPRING_WANT))
+                       lambda: self._arm(a.id, learnspec.PAIR_SPRING_WANT))
 
     def _learn_sinks(self, a: ParamView, p: ParamView, m) -> None:
         """The param *out* to a sink port — the meta controller's ports
@@ -1529,7 +1529,7 @@ class Panel:
                     else ui_routing.route_target(p))
             if fits:
                 out.append((name if on else f"{name}  ·  not connected",
-                            learn.ONLY + h.role if on else None))   # DEBT: panel-copies-of-pure-helpers
+                            learnspec.ONLY + h.role if on else None))   # DEBT: panel-copies-of-pure-helpers
         return out
 
     def _learn_player(self, a: ParamView, p: ParamView, number: int, m) -> None:
@@ -1586,7 +1586,7 @@ class Panel:
             return f"move the {want.partition(':')[2]} hand…"
         if want == "pad":
             return "press a pad button or the D-pad, or push a stick or a trigger…"
-        if want in learn.PAIR_WANTS:
+        if want in learnspec.PAIR_WANTS:
             first = said.get("pair_first")
             return (f"{first} is the + pole: press the − pole…" if first
                     else "press the + pole, then the − pole…")
@@ -1941,12 +1941,6 @@ class Panel:
 
     # ---- widgets: each one reads, draws and writes a Param ----
 
-    def _real(self, p: Param) -> Param:
-        """The param behind a band.sel.* alias — where the base and the
-        modulation state live. An alias reads the object, so through it a
-        fader would show the *effective* value and write the base back."""
-        return self.reg.real(p)
-
     def _fader(self, pid: str) -> bool:
         """Full-width taper fader: label and readout over a filled track, detent notch."""
         if ui_kit.ready():              # on the kit (hyperspace/dkit): a slider field
@@ -2140,7 +2134,7 @@ class Panel:
         return changed
 
     def _target_combo(self, pid: str, label: str | None = None, width: float = -1,
-                      kinds: tuple[str, ...] = graphview.POSE_KINDS) -> bool:
+                      kinds: tuple[str, ...] = POSE_KINDS) -> bool:
         """A mover's target (`pid`, a text param holding a node id: `grip.target`,
         `poi.target`, `totem.target`, `world.mouse_target`,
         `world.sticks_target`) as a drop-down of the deck's geometry nodes
@@ -3287,26 +3281,26 @@ class Panel:
         ids: dict[str, str] = said.get("dial_ids") or {}
         lanes: list[float] = list(dials) if dials is not None else []
         axes = (reading or {}).get("axes") or []
-        n = gamepad.DIAL
-        for j, stick in enumerate(gamepad.DIAL_STICKS):
+        n = pad_lanes.DIAL
+        for j, stick in enumerate(pad_lanes.DIAL_STICKS):
             pid = ids.get(stick, "")
             p = c.view(pid) if c is not None and pid else None
             side, mode = pid.rpartition(".")[2] or stick, p.text() if p is not None else ""
             xy = None
             if dials is not None:
-                ax, ay = gamepad.DIAL_STICKS[stick]
+                ax, ay = pad_lanes.DIAL_STICKS[stick]
                 xy = (axes[ax] if ax < len(axes) else 0.0,
                       axes[ay] if ay < len(axes) else 0.0)
-            names = [routed.get(f"axis:{stick}.{k}") for k in gamepad.COMPASS]
+            names = [routed.get(f"axis:{stick}.{k}") for k in pad_lanes.COMPASS]
             self._dial(lanes[j * n:(j + 1) * n] or [0.0] * n, names, xy, f"{side} stick · {mode}")
-        for stick in gamepad.DIAL_STICKS:
+        for stick in pad_lanes.DIAL_STICKS:
             if stick in ids:
                 self._row(ids[stick])
         self._button("pad.dial.swap", small=True)
         imgui.push_text_wrap_pos(0.0)
         if not here:
             imgui.text_disabled("this pad is on the other deck: it reads that deck's dials")
-        if not any(routed.get(f"axis:{n}") for n in gamepad.DIAL_LANES):
+        if not any(routed.get(f"axis:{n}") for n in pad_lanes.DIAL_LANES):
             imgui.text_disabled("no route reads a dial (axis:L.N … R.NW)")
         imgui.pop_text_wrap_pos()
 
@@ -3314,7 +3308,7 @@ class Panel:
         """One stick: its face on the left and its legend to the right, or, where that
         leaves the names no room (the GRAPH page's side pane, under `DIAL_WIDE`), the
         title, the face, then the legend under it."""
-        n, row = gamepad.DIAL, self.DIAL_ROW
+        n, row = pad_lanes.DIAL, self.DIAL_ROW
         step = math.tau / n
         origin = imgui.get_cursor_screen_pos()
         avail = imgui.get_content_region_avail().x
@@ -3364,7 +3358,7 @@ class Panel:
             name = names[k] if k < len(names) else None
             y = first + k * row
             live = v > 0.002
-            dl.add_text(imgui.ImVec2(lx, y), u32(TEXT if live else FAINT), gamepad.COMPASS[k])
+            dl.add_text(imgui.ImVec2(lx, y), u32(TEXT if live else FAINT), pad_lanes.COMPASS[k])
             dl.add_text(imgui.ImVec2(lx + 36, y),
                         u32(TEXT if live else DIM if name else FAINT),
                         fit_text(name, name_w) if name else "·")

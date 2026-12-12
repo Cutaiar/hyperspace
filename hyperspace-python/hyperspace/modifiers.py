@@ -21,9 +21,9 @@ follower, the threshold's gate and hold, the delay's held value); the
 Router steps each modifier once a frame and feeds the output into its
 ``mod`` lane (`routing.Router._step_modifier`). The registry params
 ``mod.<n>.<p>`` are the router module's to declare — this module is a
-leaf and imports nothing from the package but `motion` and `tapers`: it
-says what each kind's params are (`PARAMS`), the declaration is
-`routing.declare_modifiers`.
+leaf and imports nothing from the package but `motion`, `tapers` and
+`routespec` (the kinds' names): it says what each kind's params are
+(`PARAMS`), the declaration is `routing.declare_modifiers`.
 
 Ids follow the naming rule: ``mod.1``, ``mod.2``… (`next_id`: one past
 the highest, so a route left on a removed modifier's lane is never
@@ -37,12 +37,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from .motion import Follower, Motion
+from .routespec import MODIFIER_KINDS
 from .tapers import clamp
 
 SCHEME = "mod"              # the output lanes' scheme: ``mod:<n>``
 PREFIX = "mod."             # the ids, and the registry group's params: ``mod.<n>.<p>``
 GROUP = "mod"               # the registry group (params.PATCH_GROUPS)
-KINDS = ("curve", "scale", "smooth", "combine", "threshold", "delay")
+KINDS = MODIFIER_KINDS
 HOW = ("add", "mul", "min", "max", "cross")
 # how many inputs each kind reads
 INPUTS = {"curve": 1, "scale": 1, "smooth": 1, "combine": 2, "threshold": 1, "delay": 1}

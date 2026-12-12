@@ -153,6 +153,7 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     OUT_PINS,
     PATCH_SECTION,
     PICTURE,
+    REACHES_NOTHING,
     RENDER_TYPES,
     ROW_H,
     SCALE,
@@ -176,6 +177,9 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     VNode,
     VPort,
     WireRef,
+    _count,
+    _loudest,
+    _short,
     by_section,
     channel_names,
     class_names,
@@ -201,10 +205,15 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     stub_node,
     stub_out,
     stub_pin,
+    summary,
+    switch_pick,
     view_group_of_pin,
     visible,
     voice_of,
     wiring,
+)
+from .graphmodel import (
+    FED_BY_NOTHING_LINE as FED_BY_NOTHING,  # noqa: F401 — read as graphview.FED_BY_NOTHING
 )
 from .graphmodel import scene_links as graphmodel_links
 from .groupwords import group_title
@@ -258,11 +267,6 @@ TRIGGER_OPS = ("fire", "toggle", "step", "set", "momentary", "hold")
 # ---------------------------------------------------------------- the model
 
 
-
-
-
-
-
 def node_mode_cable(player: int, src: str, dst: str, control: str, param: str,
                     *, dormant: bool = False, live: float | None = None,
                     addr: str | None = None, ref: Any = None) -> VCable:
@@ -275,8 +279,6 @@ def node_mode_cable(player: int, src: str, dst: str, control: str, param: str,
     return VCable(f"node:{src}>{dst}", src, dst, VALUE, ref=ref, live=live, kind=NODE_MODE,
                   dormant=dormant, off=dormant, addr=addr,
                   label=f"{said}, on the other Deck" if dormant else said)
-
-
 
 
 # ---------------------------------------------------------------- params → render nodes
@@ -622,11 +624,6 @@ def _port_type(kind: str) -> str:
 # of the old frame's plumbing (`frame`, `fx`, `grounded`, `capture`, the
 # pipelines' composites and ends) is drawn: none of it is a node.
 
-REACHES_NOTHING = "reaches nothing"     # the spec's canvas word for an unreached node
-# a faint node fed by nothing and wired onward (`graph.hungry`) — the
-# words the builder's dormant line and the FX pane say
-FED_BY_NOTHING = f"{rgraph.FED_BY_NOTHING} — {rgraph.WIRE_ITS_INPUT}"
-
 
 def needs_input(n) -> str:
     """What a node fed by nothing takes into its input, for its hover:
@@ -868,8 +865,6 @@ THUMBS: dict[str, str] = {
     "output": WINDOW_PIC,
 }
 THUMB_FAINT = frozenset({SCENE_PIC})     # drawn faint (`ui_graph.FAINT_PIC`)
-
-
 
 
 def thumb_of(name: str, ref=None) -> str | None:
@@ -2020,7 +2015,6 @@ def refresh(view: View, reg: Registry, router: Router | None,
         c.dormant = c.off or grey or (c.kind != "sub" and not knob and c.live is None)
 
 
-
 # ---------------------------------------------------------------- the view as values
 
 def node_ref(r: Any, pad: Any = None) -> NodeRef | None:
@@ -2429,122 +2423,6 @@ EXPAND_TO_EDIT = "expand a node to edit its cables"
 NOTHING_TAKES = "nothing on {label} takes it"
 
 
-
-
-
-
-
-
-
-
-def _short(v: float | None) -> str:
-    return "not live" if v is None else f"{v:.2f}"
-
-
-def _loudest(ports: Iterable[VPort]) -> str:
-    """The line for the loudest live port of `ports` (by |reading|)."""
-    best = max((p for p in ports if p.live is not None), key=lambda p: abs(p.live),
-               default=None)
-    return "nothing live" if best is None else f"> {best.name} {best.live:.2f}"
-
-
-def _count(k: int, noun: str) -> str:
-    return f"{k} {noun}{'' if k == 1 else 's'}"
-
-
-def summary(n: VNode) -> list[str]:
-    """A collapsed node's lines under its title — at most `SUMMARY_LINES`,
-    the same number every frame (only the readings move): what it holds
-    and how much of it is patched, and its live reading (a device's or the
-    analyzer's loudest patched port, a modifier's or an LFO's output, a
-    macro's knob)."""
-    outs = [p for p in n.ports if p.direction == OUT]
-    params = [p for p in n.ports if p.param is not None and p.direction == IN]
-    pics = [p for p in n.ports if p.type in RENDER_TYPES and p.type != rgraph.CAMERA]
-    patched = sum(p.patched for p in n.ports)
-    lines: list[str]
-    if n.kind == "device" and getattr(n.ref, "kind", "") == "audio-in":
-        lines = _interface_lines(n)
-    elif n.kind in ("device", "source"):
-        # "band" here is the plain audio word for one of an analyzer's
-        # parts, not the fixture's name
-        noun = "band" if getattr(n.ref, "kind", "") == "analyzer" else "port"
-        lines = [f"{_count(len(n.ports), noun)} · {patched} patched",
-                 _loudest(p for p in outs if p.patched)]
-        if n.layer:
-            lines.append(f"{n.layer} layer · {'up' if n.up else 'down'}")
-        if n.placeholder:
-            lines.append("not set up on this Mac")
-        elif n.grey:
-            lines.append(n.status.rpartition(" · ")[2] or "not connected")
-    elif n.kind in BANK_SCHEMES:
-        lines = [f"out {_short(outs[0].live if outs else None)}",
-                 f"{_count(len(params), 'knob')} · {sum(p.patched for p in params)} patched"]
-    elif n.kind == SEQ:
-        lines = [f"{_count(len(outs), 'lane')} · {sum(p.patched for p in outs)} patched",
-                 f"{_count(len(params), 'param')} · {sum(p.patched for p in params)} patched"]
-    elif n.kind == "modifier":
-        m = n.ref
-        ins = [a for a in getattr(m, "inputs", ()) if a]
-        out = _short(outs[0].live if outs else None)
-        lines = [f"{getattr(m, 'kind', 'modifier')} · out {out}",
-                 "in " + (", ".join(ins) if ins else "nothing yet"),
-                 f"{_count(len(params), 'param')} · {sum(p.patched for p in params)} patched"]
-    elif n.kind == "macro":
-        knob = next((p for p in n.ports if p.direction == IN), None)
-        subs = len(getattr(n.ref, "subs", ()) or ())
-        lines = [f"knob {_short(knob.live if knob is not None else None)}",
-                 _count(subs, "subscriber")]
-    else:                                   # render, output, group
-        lines = ([f"{_count(len(params), 'param')} · {sum(p.patched for p in params)} patched"]
-                 if params or not pics else [])
-        if pics:
-            lines.append(_count(len(pics), "picture port"))
-        if params:
-            lines.append(_loudest(p for p in params if p.patched))
-        said = getattr(n.ref, "said", "")   # the node's own words
-        if said:
-            lines.insert(0, said)
-        if is_a(n.ref, "SwitchNode"):
-            lines.insert(0, switch_pick(n))
-        if n.faint:                         # unreached, said first
-            lines.insert(0, FED_BY_NOTHING if n.unfed else REACHES_NOTHING)
-    return lines[:SUMMARY_LINES]
-
-
-
-
-def _interface_lines(n: VNode) -> list[str]:
-    """An interface node's lines: how many channels it has, how many
-    analyzers listen, and why it is grey (`channel_names` is its hover's)."""
-    names = channel_names(n)
-    lines = []
-    if names:
-        lines.append(_count(len(names), "channel"))
-    lines.append(_count(n.children, "analyzer"))
-    if n.grey:
-        lines.append(n.status.rpartition(" · ")[2] or "not connected")
-    return lines
-
-
-def switch_pick(n: VNode) -> str:
-    """A switch node's pick in words, from its `select` port's reading
-    (the canvas says which input passes): "picks in3", "off" — "off" too
-    while it reads nothing."""
-    port = next((p for p in n.ports if p.param is not None), None)
-    live = port.live if port is not None else None
-    k = 0 if live is None else round(live * len(rgraph.SWITCH_PORTS))
-    return f"picks in{k}" if 1 <= k <= len(rgraph.SWITCH_PORTS) else "off"
-
-
-
-
-
-
-
-
-
-
 def cable_words(view: View, c: VCable) -> str:
     """One cable as a bundle's hover lists it: "<source port> → <param>"."""
     src, dst = view.owner(c.src_port), view.owner(c.dst_port)
@@ -2567,8 +2445,6 @@ def bundle_tip(view: View, b: VBundle) -> str:
     if b.dormant:
         lines.append("dormant")
     return "\n".join(lines)
-
-
 
 
 def land_choices(view: View, edit, fixed: str, nid: str
@@ -2594,7 +2470,6 @@ def land_choices(view: View, edit, fixed: str, nid: str
             why = edit.refusal(src, dst) if edit is not None else None
             out.append((pin, label, port.group, why))
     return out
-
 
 
 # ---------------------------------------------------------------- groups
@@ -2661,18 +2536,6 @@ FIXTURE_KINDS = patches.FIXTURE_KINDS   # always there: the meta controller's ow
 # …and All outputs, whose kind is its own, so an outlet lands on it with
 # nothing yet wired in: what a patch's wire may name though no section does
 ALWAYS_KINDS = (*FIXTURE_KINDS, rgraph.ALL_OUTPUTS)
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def attach_groups(view: View, entries, table) -> None:
@@ -2790,10 +2653,6 @@ def _boundary(view: View, g: VGroup, mem) -> None:
         src = g.real[pics[-1].id]
         g.thumb = view.pins.get(src, ("",))[0] or None
         g.thumb_pin = pin_picture(view, src)
-
-
-
-
 
 
 def attach_clusters(view: View, devices, open_ids: Iterable[str] = ()) -> None:
@@ -2952,8 +2811,6 @@ def pin_picture(view: View, pin: str) -> str | None:
         and rgraph.WIRED_MAKES.get(kind_of(name)) == IMAGE else None
 
 
-
-
 def group_words(view: View, g: VGroup) -> list[str]:
     """A group's boundary in words (the side pane, the hover): its picture
     pins by type ("in: picture · out: picture"), then each row's cables as
@@ -2970,8 +2827,6 @@ def group_words(view: View, g: VGroup) -> list[str]:
             continue
         lines += [cable_words(view, c) for c in g.rows.get(p.id, ())]
     return lines
-
-
 
 
 def group_params(g: VGroup) -> list[str]:
@@ -3260,10 +3115,6 @@ def patch_words(doc: Mapping, names: Callable[[str], str | None] | None = None) 
     return " · ".join(parts)
 
 
-
-
-
-
 # ---------------------------------------------------------------- editing
 #
 # `Edit` turns a gesture on the canvas — a cable dragged from one pin to
@@ -3355,10 +3206,6 @@ class Ask:
     new: Binding
     commit: Callable[[], Any]
     target: str | None = None       # a row in the table moving onto `target` (`Edit.move`)
-
-
-
-
 
 
 def _scheme(addr: str) -> str:
@@ -7066,8 +6913,6 @@ def set_picture(edit: Edit, port: str, choice: str) -> str | None:
         return _land(edit, doc, f"unwire {port}", f"{port}: {AS_ALL}",
                      bus_cuts=bus_cuts.joining(rgraph.bus_wire(n, "image")))
     return _land(edit, doc, f"unwire {at}", f"unwired {at}")
-
-
 
 
 # ---------------------------------------------------------------- a node the picker adds
