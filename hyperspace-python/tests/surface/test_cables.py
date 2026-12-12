@@ -228,3 +228,20 @@ def test_the_reads_say_where_a_node_may_not_go_and_what_a_stub_offers(rig):
     assert choices["base:shape.1.form"] == "an analyzer sets no base; aim at mod"
     t = rig.api.hello("telephone")
     assert rig.api.onto_refusals(t).code == "role"
+
+
+def test_a_new_voice_into_a_param_no_voice_may_drive_is_refused_and_adds_nothing(rig):
+    bank = rig.deck.router.lfos
+    ids = bank.ids()
+    fixed = next(p.id for p in rig.reg if not p.modulatable and not p.alias)
+    for dry in (True, False):
+        got = _land(rig, Command("connect", f"mod:{fixed}", {"new": "lfo"}), dry=dry)
+        assert not got.ok and got.refusal.code == "refused"
+    assert bank.ids() == ids
+
+
+def test_a_picture_node_onto_a_route_is_refused_in_words(rig):
+    assert _land(rig, _connect(LANE, f"mod:{BRIGHT}")).ok
+    route = next(c for c in rig.api.graph(rig.panel).cables if c.kind == "route")
+    got = _land(rig, Command("put_onto", route.id, {"node": "acid.1"}))
+    assert not got.ok and got.refusal.words == "acid.1 goes onto a picture cable, not a route"

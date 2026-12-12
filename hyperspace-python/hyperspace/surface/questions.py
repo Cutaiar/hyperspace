@@ -318,7 +318,11 @@ class Asked:
                 continue
             for cause, make in ((getattr(lrn, "pending", None), replace_question),
                                 (getattr(lrn, "pair_ask", None), pair_question)):
-                if cause is None or getattr(cause, "stale", False):    # a pair's poles moved
+                if cause is None:
+                    continue
+                if make is pair_question and cause.stale:     # its poles moved, or a load
+                    lrn.pair_ask = None
+                    lrn.said(learning.withdrawn_words(cause))
                     continue
                 q = next((x for x in self.open.values() if x.cause is cause), None)
                 if q is None:

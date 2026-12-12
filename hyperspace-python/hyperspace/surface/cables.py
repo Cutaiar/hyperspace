@@ -44,7 +44,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from .. import graphview, undo
+from .. import graphmodel, graphview, undo
 from ..learn import META_UNDO, PairAsk
 from ..routing import PAIR_SCHEME, Binding, row_words
 from . import graphread
@@ -127,7 +127,8 @@ def check(surface: Any, by: Any, deck: Any, cmd: Command) -> Landing | Refusal:
     elif cmd.verb == "put_onto":
         node, inlet = cmd.args["node"], cmd.args.get("inlet")
         e.dry = True
-        why = e.place_node(c, node, inlet) if picture else graphview.MOD_ONLY_ROUTE
+        why = (e.place_node(c, node, inlet) if picture
+               else graphmodel.PICTURE_ON_VALUE.format(node=node))
         e.dry = False
         run = lambda e: e.place_node(_cable(e, cmd.id), node, inlet)
     else:
@@ -181,8 +182,11 @@ def _voice(surface: Any, by: Any, deck: Any, e: graphview.Edit, cmd: Command) ->
     """``connect`` from a new voice of bank ``new`` into pin `id`."""
     scheme, b = cmd.args["new"], cmd.id
     why = e.voice_refusal(scheme)
+    if why is None:         # the cable as any voice of the bank would make it (none is on it yet)
+        why = e.refusal(f"out:{e.router.address(scheme, 0)}", b)
+        why = None if why == graphview.ALREADY else why
     if why is not None:
-        return Refusal(REFUSED, why)
+        return Refusal(REFUSED, str(why))
     pid = b.partition(":")[2]
     if getattr(by, "refuse_questions", False) and e.table.owner(pid) is not None:
         return Refusal(WOULD_ASK, f"{pid} is performed already: a new voice into it asks a person "
@@ -270,4 +274,6 @@ def land_choices(surface: Any, by: Any, deck: Any, fixed: str,
     e = edit_of(surface, by, deck)
     if e is None:
         return []
-    return graphview.land_choices(e.view, e, fixed, nid)
+    held = _held(surface, deck)
+    return [(pin, label, group, held.words if held is not None and e.is_render(fixed, pin) else why)
+            for pin, label, group, why in graphview.land_choices(e.view, e, fixed, nid)]

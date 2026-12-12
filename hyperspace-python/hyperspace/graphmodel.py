@@ -53,6 +53,7 @@ STUB_IN, STUB_OUT = "nin", "nout"         # a node's single in / out stub
 GROUP_IN, GROUP_OUT = "gin", "gout"      # a group node's boundary pins
 OUT_PINS = ("out", "bus", "rout")
 MASK_PIC = "mask"                         # a mask node's thumbnail (`graphview.THUMBS`)
+PICTURE_ON_VALUE = "{node} goes onto a picture cable, not a route"   # a picture node let go on a route
 
 
 # The canvas's units

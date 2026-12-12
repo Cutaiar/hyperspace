@@ -5474,7 +5474,7 @@ def _delete_render_cable(panel, st: dict, view: graphmodel.View, c) -> None:
             view.pins.get(p, ("",))[0] in gone for p in (c.src_port, c.dst_port)):
         ed.accept_deleted_item()
         return
-    if not isinstance(disconnect(panel, c), Refused):
+    if isinstance(disconnect(panel, c), dict):
         ed.accept_deleted_item()
     else:
         ed.reject_deleted_item()
@@ -6714,8 +6714,9 @@ class Refused(str):
 
 def cable_send(panel, command: Command, label: str = ""):
     """`command`, a cable verb (`connect`, `disconnect`, `insert_modifier`,
-    `put_onto`, `depth`), landed at once under the epoch the page's view was
-    read at: its result (`said`, or the `question` it asked, which ROUTING's
+    `put_onto`, `depth`), landed at once — one naming a cable by id under the
+    epoch the page's view was read at (a ``connect`` names pins, which hold
+    across epochs, and is sent from any page's param menu): its result (`said`, or the `question` it asked, which ROUTING's
     modal draws), or `Refused` with the engine's words, said on the head.
     What a landed picture cable says is the head's line; a pair's step row,
     which is the meta controller's, says where its undo is on the footer.
@@ -6724,7 +6725,8 @@ def cable_send(panel, command: Command, label: str = ""):
     client = ui_client.of(panel)
     if client is None:
         return None
-    reply = client.ask(command, label=label, epoch=getattr(st.get("view"), "epoch", None))
+    epoch = None if command.verb == "connect" else getattr(st.get("view"), "epoch", None)
+    reply = client.ask(command, label=label, epoch=epoch)
     if not reply.ok:
         why = Refused(reply.refusal.words if reply.refusal is not None else "")
         _note(st, why)
@@ -7066,17 +7068,18 @@ def add_voice(panel, scheme: str, at=None):
 # so every page has it. One submenu per kind of source: **LFO ▸** and
 # **envelope ▸** hold the bank's voices then a new one; **macro ▸** holds
 # the meta controller's eight knobs by their labels. A voice pick is
-# exactly the cable a drag on this page makes:
-# the voice's ``out:`` pin into the param's ``mod`` stub through
-# `Edit.connect_value`, its refusal, its Ask (ROUTING's Replace / Keep)
-# and its undo step named as `connect` names it. A macro pick is the
+# exactly the cable a drag on this page makes: the voice's ``out:`` pin
+# into the param's ``mod`` stub, a ``connect`` (`cable_send`), refused in
+# the edit layer's words, asking the engine's Replace / Keep where the param
+# is performed, its undo step named as `connect` names it; "new" is a
+# ``connect`` from a new voice of the bank, one step. A macro pick is the
 # macro's ``bus:`` pin into the param's ``base`` stub — a base subscriber
 # (`Edit.subscribe`, from where the param sits to its fader's end,
 # `routing.base_sub`) — on a param a base subscriber may name
 # (`routing.base_refusal`: a persisted patch param, never a macro),
 # whether or not a lane may drive it; an idle macro picked gets its label
-# first (`Edit.show_macro`, as the canvas's picker gives it), in the same
-# undo step.
+# first (``connect``'s ``named``, as the canvas's picker gives it), in the
+# same undo step.
 
 ROUTE_FROM = "Route from"
 NEW_VOICE = "new {what}"
@@ -7254,7 +7257,7 @@ def drop_plan(panel, view: graphmodel.View, plan: dict) -> graphmodel.VCable | N
 
 
 ONTO_TIE = 1.0          # canvas units: two cables this near each other's distance are a tie
-PICTURE_ON_VALUE = "{node} goes onto a picture cable, not a route"
+PICTURE_ON_VALUE = graphmodel.PICTURE_ON_VALUE
 MOD_ON_PICTURE = "a modifier goes onto a route or a modifier's input, not a picture cable"
 
 

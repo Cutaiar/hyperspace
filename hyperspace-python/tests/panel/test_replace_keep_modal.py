@@ -455,7 +455,26 @@ def _stale_in_the_modal(how, request):
     assert table.owner(TARGET) is None
 
 
+def _stale_learned(how, request):
+    """A learned pair's question, its poles moved: withdrawn off the Learn and the modal, in
+    words, and the Learn no longer held."""
+    shell = request.getfixturevalue("shell")
+    panel, table, learn = shell.panel, shell.table, shell.learn
+    learn.arm(TARGET, PAIR_WANT)
+    learn.learn_pad_button("hat:N")
+    learn.learn_pad_button("hat:S")
+    frame(panel)
+    assert ui_routing._state(panel)["modal"] and ui_routing.asked_question(panel) is not None
+    _make_stale(how, table)
+    frame(panel)
+    frame(panel)
+    assert ui_routing.asked_question(panel) is None and learn.pair_ask is None
+    assert not ui_routing._state(panel)["modal"] and not learn.held
+    assert "nothing landed" in learn.last
+
+
 STALE = {
+    "poles_emptied-learned": ("poles_emptied", _stale_learned),
     "patch_loaded-graph": ("patch_loaded", _stale_on_graph),
     "poles_emptied-graph": ("poles_emptied", _stale_on_graph),
     "patch_loaded-modal": ("patch_loaded", _stale_in_the_modal),
