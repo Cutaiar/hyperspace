@@ -87,11 +87,11 @@ def test_alike_is_exact_but_for_float_round_off():
 
 @pytest.mark.slow
 def test_the_clock_and_integrated_state_are_not_watched(rig):
-    """`rot.phase.*` advancing, a tap burst, the panel's page and the
-    output's fullscreen switch: none is a step."""
+    """`rot.phase.*` advancing, a tap burst and the output's fullscreen
+    switch: none is a step."""
     reg = rig.reg
     rig.deck.lfos.set([1])
-    for pid in ("shape.1.phase.XY", "tempo.bpm", "tempo.nudge", "ui.page", "ui.panel",
+    for pid in ("shape.1.phase.XY", "tempo.bpm", "tempo.nudge",
                 "output.fullscreen", "output.monitor", "band.select", "band.sel.thr",
                 "preset.select", "band.preset", "band.ctl.0.thr", "desk.shift", "audio.mic",
                 "edit.undo"):
@@ -109,7 +109,6 @@ def test_the_clock_and_integrated_state_are_not_watched(rig):
     for _ in range(5):                                 # a burst at 100 BPM
         reg["tempo.tap"].fire()
         frames(rig, 36)
-    reg["ui.page"].set(3)
     reg["output.fullscreen"].set(True)
     reg["band.select"].set(2)
     settle(rig)

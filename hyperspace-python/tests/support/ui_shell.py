@@ -149,6 +149,7 @@ def build_rig(tmp_path, renderer=None, audio=None):
     # the panel a client of the control API, as app.main makes it; with no frame
     # here to poll the clients' slot, the panel's next frame lands what it sent
     api = surface.Surface(deck=PanelDeck(panel, reg, loaded_patch, clock))
+    api.control = control                 # the analyzers' band patches a removal forgets
     clients = surface.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, clients, held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)), lands=True)
@@ -189,7 +190,7 @@ def frame(panel, page=None):
         instances_frame(panel)
         return
     if page is not None:
-        panel.reg["ui.page"].set(PAGE_KEYS.index(page))
+        panel.go_page(PAGE_KEYS.index(page))
         panel.__dict__.pop("_body_frames", None)    # the real route again (`_mouse`)
     imgui.new_frame()
     panel.draw(1 / 60, 60.0)
@@ -316,7 +317,8 @@ def page_frame(panel, page=None):
     shape's panel's sections (`ui_shape.draw`), the real route to which is `shape_frame`;
     `PATTERN_BODY`: the faces pattern's (`ui_pattern.draw`, `pattern_frame`);
     `INSTANCES_BODY`: the instancing node's (`ui_instances.draw`,
-    `instances_frame`)."""
+    `instances_frame`). The panel's client has its frame first, as in the
+    panel's own: what the page sent in the frame before lands."""
     panel._body_frames = True           # `_mouse`'s frames are these from now on
     if page is None and panel.__dict__.get("_node_body"):
         page = panel._node_body         # no page named: the body drawn last
@@ -332,10 +334,11 @@ def page_frame(panel, page=None):
         body = lambda dt: ui_instances.draw(panel, INSTANCES, (), "shape.1")
     else:
         if page is not None:
-            panel.reg["ui.page"].set(PAGE_KEYS.index(page))
+            panel.go_page(PAGE_KEYS.index(page))
         body = getattr(panel, f"_page_{PAGE_KEYS[panel.page]}")
     io = imgui.get_io()
     size = (io.display_size.x, io.display_size.y)
+    ui_client.frame(panel)              # first, as in `Panel._draw`: what the page sent lands
     imgui.new_frame()
     ui_client.frame(panel)              # first, as `Panel._draw` runs it: what was sent lands
     panel._fine_frame()
