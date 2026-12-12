@@ -151,6 +151,7 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     OUT,
     OUT_PINS,
     PATCH_SECTION,
+    PICTURE,
     RENDER_TYPES,
     ROW_H,
     SCALE,
@@ -179,16 +180,19 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     folded,
     folded_clusters,
     group_of,
+    group_picture,
     group_pin,
     is_a,
     is_group_pin,
     is_output,
     is_stub,
+    leaves,
     mask_words,
     node_of,
     pin_kind,
     readings,
     real_pin,
+    region,
     row_key,
     sections,
     stub_in,
@@ -831,7 +835,7 @@ SLOT_DROPPED = "{label} slot {k} removed"
 # node's output is a picture (a kind added later) is a
 # "picture" too (`thumb_of`); the rest (All outputs, the camera, ground,
 # the modulation side) stay text.
-PICTURE, SCENE_PIC, LAYER_PIC, WINDOW_PIC = "picture", "scene", "layer", "window"
+SCENE_PIC, LAYER_PIC, WINDOW_PIC = "scene", "layer", "window"
 # an effect's thumbnail switched to the test card (the node's "card" chip,
 # `ui_graph.card_shown`): not the picture it made but the test card put
 # through it (`render.card_through`). The page asks with this word; no kind
@@ -2629,24 +2633,8 @@ ALWAYS_KINDS = (*FIXTURE_KINDS, rgraph.ALL_OUTPUTS)
 
 
 
-def region(rect: tuple[float, float, float, float] | None, margin: float = GAP
-           ) -> tuple[float, float, float, float] | None:
-    """An open group's region round its members' `rect`: `margin` (`GAP`)
-    on every side."""
-    if rect is None:
-        return None
-    x0, y0, x1, y1 = rect
-    return (x0 - margin, y0 - margin, x1 + margin, y1 + margin)
 
 
-def leaves(area: tuple[float, float, float, float] | None,
-           box: tuple[float, float, float, float]) -> bool:
-    """Does node rect `box` lie wholly outside region `area` (a member
-    dragged so — **ungroup one**)? Touching or overlapping it is
-    still inside: the region grows to hold it."""
-    if area is None:
-        return False
-    return box[2] < area[0] or box[0] > area[2] or box[3] < area[1] or box[1] > area[3]
 
 
 
@@ -2928,14 +2916,6 @@ def pin_picture(view: View, pin: str) -> str | None:
         and rgraph.WIRED_MAKES.get(kind_of(name)) == IMAGE else None
 
 
-def group_picture(view: View, g: VGroup) -> VNode | None:
-    """The node a folded group's thumbnail is of: its last picture outlet's
-    (`thumb`), or for a segment's `fg` or `bg` that pin's own picture, as a
-    node of its own name (`thumb_name` finds it by the id)."""
-    n = view.node(g.thumb) if g.thumb else None
-    if n is None or g.thumb_pin is None:
-        return n
-    return VNode(f"render:{g.thumb_pin}", n.kind, n.label, thumb=PICTURE)
 
 
 def group_words(view: View, g: VGroup) -> list[str]:
@@ -3081,6 +3061,90 @@ class TakeOver:
                           TAKE_OVER_WIRES.format(wires=", ".join(self.wires)),
                           *([TAKE_OVER_REFUSED.format(why="; ".join(self.refused))]
                             if self.refused else [])))
+
+
+# ---- the group verbs, as the control API lands them ----
+
+# verb → the edit it is: the loaded patch's groups (membership, name, open),
+# and a spawn's open pins wired as saved (taking ports over or not)
+GROUP_EDITS = ("group", "ungroup", "rename_group", "open_group", "leave", "wire_saved",
+               "take_over")
+
+
+class _DryGroups:
+    """What the group verbs edit of a loaded patch, copied: a dry run edits
+    this and writes nothing (`dry_groups`)."""
+
+    def __init__(self, lp: Any):
+        self.groups = copy.deepcopy(list(getattr(lp, "groups", None) or ()))
+        self.group_high = getattr(lp, "group_high", 0)
+
+
+def dry_groups(e: Edit) -> Edit:
+    """`e` made to ask, not land: `Edit.dry`, and its loaded patch's groups a
+    copy, so a group verb run on it writes nothing."""
+    e.dry = True
+    if e.loaded_patch is not None:
+        e.loaded_patch = _DryGroups(e.loaded_patch)
+    return e
+
+
+def take_over_values(plan: TakeOver | None) -> dict[str, Any] | None:
+    """The take-over chip's plan as a client reads it: no live object. A
+    press hands back its ``cuts`` and ``wires`` (`group_verb`'s ``take_over``);
+    ``stale`` is what a press the chip no longer offers is refused with."""
+    if plan is None:
+        return None
+    return {"gid": plan.gid, "name": plan.name, "lines": list(plan.lines), "tip": plan.tip,
+            "cuts": [list(c) for c in plan.cuts], "wires": list(plan.wires),
+            "stale": TAKE_OVER_STALE.format(name=plan.name)}
+
+
+def group_verb(e: Edit, verb: str, gid: str, args: Mapping[str, Any]) -> str | dict[str, Any]:
+    """Group verb `verb` (`GROUP_EDITS`) on group `gid` through `e`: a refusal
+    in words, nothing written, or what landed besides `e.said`: ``group`` the
+    new group's id, ``refused`` the words for what was left out or stayed
+    refused while the rest landed. ``take_over`` lands only the plan the chip
+    showed (``cuts``, ``wires``): one that moved since is refused
+    (`TAKE_OVER_STALE`). Pushes the step only through `e.push`."""
+    if verb == "group":
+        entry, said = e.group(args.get("nodes") or (), args.get("name"))
+        if entry is None:
+            return "; ".join(said)
+        return {"group": entry["id"], "refused": "; ".join(said)}
+    if verb == "ungroup":
+        why = e.ungroup(gid)
+    elif verb == "rename_group":
+        why = e.rename_group(gid, args["name"])
+    elif verb == "open_group":
+        why = e.set_open(gid, bool(args["on"]))
+    elif verb == "leave":
+        why = e.leave_groups((str(m[0]), str(m[1])) for m in args["moves"])
+    else:
+        steps: list[str] = []
+        push = e.push
+
+        def step(label: str) -> None:
+            steps.append(label)
+            if push is not None:
+                push(label)
+        e.push = step
+        try:
+            if verb == "wire_saved":
+                why = e.wire_as_saved(gid)
+            else:
+                plan = e.take_over_of(gid)
+                if (plan is None or [list(c) for c in plan.cuts] != list(args["cuts"])
+                        or list(plan.wires) != list(args["wires"])):
+                    g = e._group(gid)
+                    return TAKE_OVER_STALE.format(name=g["name"] if g is not None else gid)
+                why = e.wire_taking_over(plan)
+        finally:
+            e.push = push
+        if not steps or (not e.dry and not e.said):    # nothing to wire, or the landing refused
+            return why or NOTHING_OPEN.format(name=gid)
+        return {"refused": why or ""}
+    return why if why is not None else {}
 
 
 def _open_pins(view: View, g: VGroup, entry: Mapping) -> None:

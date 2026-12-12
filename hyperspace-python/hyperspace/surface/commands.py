@@ -104,6 +104,20 @@ The verbs and their arguments (`VERBS`):
   device's node (``device:<role>``) asks the device removal instead
   (`questions`): the reply names the question, and nothing is removed until
   it is answered.
+- ``group``, named by no id: canvas nodes ``nodes`` made one group of the
+  loaded patch, folded, named ``name`` (absent: "group <n>"); what a group
+  may not hold is left out, said in the result's ``refused``, and the new
+  group's id is its ``group``. ``ungroup``: group `id`'s entry taken out,
+  every node and cable where it was; ``rename_group``: it is named
+  ``name``; ``open_group``: it is open (``on`` true) or folded; ``leave``,
+  named by no id: each of ``moves`` (``[group, node]``) taken out of its
+  group, a group its last member leaves gone with it; ``wire_saved``: each
+  of group `id`'s open pins wired as its patch was saved where the port is
+  free, the rest said in ``refused``; ``take_over``: the same, cutting what
+  feeds a port it needs, refused unless ``cuts`` (``[[from, to], …]``) and
+  ``wires`` are what the take-over read (`Surface.take_over`) still says.
+  The loaded patch's groups (`graphview.group_verb`), graph verbs: a
+  position or a group's area on the canvas is the panel's layout, no verb.
 - ``spawn``: the library's patch `id` (its slug) spawned into the loadable
   patch as a group, its layout at ``at`` (``[x, y]``, layout units; none: at
   the canvas's origin), its pins open, or spliced into the picture cable ``into`` (``[from,
@@ -284,6 +298,13 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "gate": ((), ("source", "op", "when")),
     "hands": ((), ("do", "axis", "seconds")),
     "play_file": (("file",), ()),
+    "group": ((), ("nodes", "name")),
+    "ungroup": ((), ()),
+    "rename_group": (("name",), ()),
+    "open_group": (("on",), ()),
+    "leave": ((), ("moves",)),
+    "wire_saved": ((), ()),
+    "take_over": ((), ("cuts", "wires")),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
@@ -305,11 +326,13 @@ HANDS_VERBS = ("hands",)
 # the audio source's verb (`source`)
 SOURCE_VERBS = ("play_file",)
 NO_ID = ("undo", "redo", "select", "disarm", "display_take", "link", "find_ndi", "record_as",
-         "empty_trash", "pick", "complete", *SOURCE_VERBS)
+         "empty_trash", "pick", "complete", "group", "leave", *SOURCE_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
          "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS, *SOURCE_VERBS)
-GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop", "picture")
+# the loaded patch's groups (`graphview.group_verb`)
+GROUP_VERBS = ("group", "ungroup", "rename_group", "open_group", "leave", "wire_saved", "take_over")
+GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop", "picture", *GROUP_VERBS)
 # the files' own verbs, no undo step, and the install's (`library`)
 FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "save_new")
 INSTALL_VERBS = ("install_open", "install_save", "install_new")
@@ -339,7 +362,8 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "display_tick": ("tick", "on"),
                                      "bin_add": ("at",), "bin_remove": ("at",),
                                      "gate": ("source",), "hands": ("do",),
-                                     "complete": ("source",)}
+                                     "complete": ("source",), "group": ("nodes",),
+                                     "leave": ("moves",), "take_over": ("cuts", "wires")}
 UNITS = ("s", "beats", "bars")
 
 
@@ -386,6 +410,17 @@ class Command:
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         if "text" in args and not isinstance(args["text"], str):
             return _bad(f"{verb} {pid} takes text as words, not {args['text']!r}")
+        for k in ("nodes", "wires"):
+            if k in args and (not isinstance(args[k], list)
+                              or not all(isinstance(x, str) and x for x in args[k])):
+                return _bad(f"{verb} {pid} takes {k} as a list of words, not {args[k]!r}")
+        for k in ("moves", "cuts"):
+            if k in args and (not isinstance(args[k], list) or not all(
+                    isinstance(x, list) and len(x) == 2 and all(isinstance(y, str) and y for y in x)
+                    for x in args[k])):
+                return _bad(f"{verb} {pid} takes {k} as a list of pairs of words, not {args[k]!r}")
+        if verb == "open_group" and not isinstance(args["on"], bool):
+            return _bad(f"open_group {pid} takes on as true or false, not {args['on']!r}")
         if verb == "crop" and not isinstance(args["quads"], list):
             return _bad(f"crop {pid} takes quads as a list of tables, not {args['quads']!r}")
         return cls(verb, pid, args)
