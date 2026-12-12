@@ -18,8 +18,8 @@ feed, and the fast feeds it subscribed to.
   the graph, so a client fetches them once and again on a ``graph`` event.
 - **The event feed** (`Watch`) says what changed, never values: a batch's
   writes and who sent them, the write serial moved, a deck's graph landed
-  (its new epoch), a deck's table changed, a patch loaded or saved, a ramp
-  ended, a client came or went or selected another node, a question opened
+  (its new epoch), a deck's table changed, a patch loaded or saved, a
+  library verb landed (its verb and group), a ramp ended, a client came or went or selected another node, a question opened
   or was answered. `Watch.observe` compares a few numbers once
   a frame, in the scene-setter slot: an idle engine costs that and nothing
   more. The feed is a log of the last `EVENTS` events by sequence number; a
