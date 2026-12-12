@@ -127,6 +127,9 @@ The verbs and their arguments (`VERBS`):
 - ``add_voice``: an extra envelope in the bank `id` names (``env``);
   ``remove_voice``: the extra envelope `id` names (``env.7``). The envelope
   bank's verbs (`seq`), each a batch of its own, in the ``panel`` role alone.
+- ``play_file`` (``file``), named by no id: the audio engine plays that file
+  as its source. A batch of its own and no undo step, in the ``panel`` role
+  alone (`source`).
 - ``hands``: the hands tracker `id` (its device's role) told to ``do`` one
   of `hands.DOES`, ``axis`` the axis a solo sends (absent: every axis) and
   ``seconds`` how long a sweep runs. A batch of its own, in the ``panel``
@@ -219,6 +222,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "remove_voice": ((), ()),
     "gate": ((), ("source", "op", "when")),
     "hands": ((), ("do", "axis", "seconds")),
+    "play_file": (("file",), ()),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
@@ -235,10 +239,13 @@ DISPLAY_VERBS = ("display_target", "display_tick", "display_take")
 # the verbs that may name no id, and those that are a batch of their own
 # the hands tracker's verb (`hands`)
 HANDS_VERBS = ("hands",)
-NO_ID = ("undo", "redo", "select", "disarm", "display_take", "link", "find_ndi", "record_as")
+# the audio source's verb (`source`)
+SOURCE_VERBS = ("play_file",)
+NO_ID = ("undo", "redo", "select", "disarm", "display_take", "link", "find_ndi", "record_as",
+         *SOURCE_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
-         "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS)
+         "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS, *SOURCE_VERBS)
 GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")

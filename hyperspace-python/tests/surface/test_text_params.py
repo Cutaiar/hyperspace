@@ -2,7 +2,8 @@
 undo step, every other role is refused in words, a text param takes no
 other form and no other param takes text, and the fast feed and the panel's
 mirror carry its words; the movers' read names the nodes a mover may target, and the
-shape menu groups the catalog as a form's menu does."""
+shape menu groups the catalog as a form's menu does, and a scheme's feel is read
+as its router runs it."""
 
 from __future__ import annotations
 
@@ -112,3 +113,10 @@ def test_the_shape_menu_groups_the_catalog_as_a_forms_menu_does(rig):
 def test_the_movers_read_puts_a_held_node_the_graph_lacks_first_with_its_label(rig):
     got = rig.api.movers(rig.panel, list(graphview.POSE_KINDS), "shape.44")
     assert got[0] == {"id": "shape.44", "label": graphview.label_of("shape.44")}
+
+
+def test_the_feel_read_is_the_routers_feel_of_a_scheme(rig):
+    m = rig.deck.router.source_feel("axis")
+    got = rig.api.feel(rig.panel, "axis")
+    assert got == {"mode": m.mode, "atk": m.atk, "rel": m.rel, "dur": m.dur, "bounce": m.bounce}
+    assert rig.api.feel(rig.panel, "").code == BAD_COMMAND
