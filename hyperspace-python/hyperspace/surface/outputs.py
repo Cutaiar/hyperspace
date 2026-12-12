@@ -13,7 +13,9 @@ present's ``error``, its own ``dim``, its picture port, and while drawn its
 black (``black``, "" when it is not) and where its hands come from
 (``hands``); then the first output's frame size (``frame``) and the output
 that paces the loop (``pace``), and how many outputs the config lists
-(``listed``), All outputs' block drawn while there is any. Every block reads the wired frame the
+(``listed``), All outputs' block drawn while there is any; and whether this
+Mac has displays' rows (``displays``: which display shows what, a window's
+fullscreen being its display's). Every block reads the wired frame the
 GRAPH page edits (`graphview.page_spec`).
 
 `black(surface, by)` is the outputs the footer names on every page: those
@@ -219,6 +221,7 @@ def read(surface: Any, by: Any) -> dict[str, Any] | Refusal:
         "frame": list(first) if first else None,
         "pace": next((sl.n for sl in slots_all if sl.opened), 1),
         "listed": len(slots_all),
+        "displays": surface._rows(deck) is not None,
     }
 
 

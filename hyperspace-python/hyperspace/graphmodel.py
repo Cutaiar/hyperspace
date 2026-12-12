@@ -11,7 +11,8 @@ names of its object's classes, `is_a`, its name, effect, kind, role, said
 words …), `RowRef` (a route or a desk row: its source, target, op, switch
 and whether the meta controller keeps it, `key`), `SubRef` (a macro's
 subscriber), `ModRef` (a modifier an input cable feeds) and `WireRef` (a
-wire of the loadable patch's graph). A value names the same thing its live
+wire of the loadable patch's graph); each node carries what its side pane
+says of it (`NodeWords`), each cable its words. A value names the same thing its live
 object did, by the attribute names the live object gives them, so a word
 function reads either.
 
@@ -22,6 +23,8 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
+
+from .nodespec import NODE_MODE_RGB  # noqa: F401 — read as graphmodel.NODE_MODE_RGB
 
 # signal kinds a port and a cable carry: values and triggers, then the
 # render graph's (`graph.IMAGE` … `graph.CAMERA`, the same words)
@@ -53,6 +56,8 @@ STUB_IN, STUB_OUT = "nin", "nout"         # a node's single in / out stub
 GROUP_IN, GROUP_OUT = "gin", "gout"      # a group node's boundary pins
 OUT_PINS = ("out", "bus", "rout")
 MASK_PIC = "mask"                         # a mask node's thumbnail (`graphview.THUMBS`)
+PICTURE = "picture"                       # a picture node's thumbnail (`graphview.THUMBS`)
+PICTURE_ON_VALUE = "{node} goes onto a picture cable, not a route"   # a picture node let go on a route
 
 
 # The canvas's units
@@ -217,6 +222,31 @@ class VPort:
             self.pins = (self.id,)
 
 
+@dataclass(frozen=True)
+class NodeWords:
+    """What the side pane says of a node that only the edit layer can work
+    out, as values (`graphview.node_words`): a render node's canvas kind
+    (`canvas`, `graphview.kind_of`) and a frame node's header (`head`,
+    `graphview.side_head`); the pads its pane draws (`pads`: each its param
+    ids, label and flip, `params.NODE_PADS`); a switch's param (`switch`); a
+    channel's letter (`letter`); a switch's input pins, in1 … in8
+    (`inputs`); whether it is the first hands node, whose
+    pane is the hands page (`hands`); and a point cloud's device role
+    (`device`, "" none), the roles its pick offers ("" last, `devices`) and
+    which of them this Mac lists (`listed`)."""
+
+    canvas: str = ""
+    head: str = ""
+    pads: tuple[tuple[tuple[str, ...], str, str], ...] = ()
+    switch: str = ""
+    inputs: tuple[str, ...] = ()
+    letter: str = ""
+    hands: bool = False
+    device: str = ""
+    devices: tuple[str, ...] = ()
+    listed: tuple[str, ...] = ()
+
+
 @dataclass
 class VNode:
     """One node: `id` (its layout key), `kind` (KINDS), `label`, `ports`
@@ -263,6 +293,14 @@ class VNode:
     # an interface's node: how many analyzers listen to it (`attach_clusters`);
     # while it is folded its ports are their lanes' outlets
     children: int = 0
+    # a client's view: what its side pane says of it (`NodeWords`); None in the engine's
+    words: NodeWords | None = None
+    # on a client's copy (`graphview.values`): which layout map holds its
+    # position (`PATCH_SECTION`, `META_SECTION`: `graphview.home`) and whether
+    # it is outside the loadable patch (`graphview.outside`); "" and False
+    # on the engine's own view
+    home: str = ""
+    outside: bool = False
 
     def port(self, pid: str) -> VPort | None:
         return next((p for p in self.ports if p.id == pid), None)
@@ -298,6 +336,12 @@ class VCable:
     # the subgraph node the cable is inside of: the page draws it only while
     # that node is open (ui_graph.is_open); "" for every other cable
     inside: str = ""
+    # a client's view: the cable as a bundle's hover lists it, "<source port> →
+    # <param>" (`graphview.cable_words`); "" in the engine's
+    words: str = ""
+    # a route node mode holds off: what is true of it after a leave
+    # (`graphview.routes_held`); "" for any other cable
+    held: str = ""
 
 
 @dataclass
@@ -610,6 +654,36 @@ class VGroup:
             return None
         return (min(b[0] for b in boxes), min(b[1] for b in boxes),
                 max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
+def region(rect: tuple[float, float, float, float] | None, margin: float = GAP
+           ) -> tuple[float, float, float, float] | None:
+    """An open group's region round its members' `rect`: `margin` (`GAP`)
+    on every side."""
+    if rect is None:
+        return None
+    x0, y0, x1, y1 = rect
+    return (x0 - margin, y0 - margin, x1 + margin, y1 + margin)
+
+
+def leaves(area: tuple[float, float, float, float] | None,
+           box: tuple[float, float, float, float]) -> bool:
+    """Does node rect `box` lie wholly outside region `area` (a member
+    dragged so — **ungroup one**)? Touching or overlapping it is
+    still inside: the region grows to hold it."""
+    if area is None:
+        return False
+    return box[2] < area[0] or box[0] > area[2] or box[3] < area[1] or box[1] > area[3]
+
+
+def group_picture(view: View, g: VGroup) -> VNode | None:
+    """The node a folded group's thumbnail is of: its last picture outlet's
+    (`thumb`), or for a segment's `fg` or `bg` that pin's own picture, as a
+    node of its own name (`thumb_name` finds it by the id)."""
+    n = view.node(g.thumb) if g.thumb else None
+    if n is None or g.thumb_pin is None:
+        return n
+    return VNode(f"render:{g.thumb_pin}", n.kind, n.label, thumb=PICTURE)
 
 
 def folded(view: View) -> dict[str, VGroup]:

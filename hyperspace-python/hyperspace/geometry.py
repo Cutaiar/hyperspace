@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 import numpy as np
 from numpy.random import default_rng
 
+from .paramspec import PLANE_NAMES, PLANES
+
 PHI = (1 + math.sqrt(5)) / 2
 IP1 = 1 / PHI
 IP2 = 1 / (PHI * PHI)
@@ -1940,11 +1942,6 @@ def _compound_style(parts, n: int, m: int, nf: int) -> dict:
 
 # ------------------------------------------------------------- transforms
 
-# the six rotation planes, in the reference's order: the name the panel,
-# the registry (params.PLANES) and the routing table use, and the two
-# axes it turns. One table, so the names can never drift from the maths.
-PLANES = [("XY", 0, 1), ("XZ", 0, 2), ("YZ", 1, 2), ("XW", 0, 3), ("YW", 1, 3), ("ZW", 2, 3)]
-PLANE_NAMES = [name for name, _, _ in PLANES]
 RATE = [0.62, 0.47, 0.31, 1.00, 0.79, 0.55]
 CAM3 = 3.4
 

@@ -72,7 +72,6 @@ import re
 import warnings
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
-from enum import Enum
 from typing import Any, NamedTuple
 
 from . import fractal, groupwords, patterns, tapers, undo, writes
@@ -81,9 +80,11 @@ from .bands import CEIL, NORMS, SHAPERS
 from .bandshape import CURVES, F_HI, F_LO, Q_HI, Q_LO
 from .fx import FACE_MAPS, FxState
 from .fx import declare as declare_fx
-from .geometry import EYE_DISTANCE, EYE_FOV, PLANE_NAMES, SHAPES
+from .geometry import EYE_DISTANCE, EYE_FOV, SHAPES
 from .media import channels as media_channels
 from .media.transport import LOOPS as MEDIA_LOOPS
+from .nodespec import INSTANCES_KEYS
+from .paramspec import PAN_FLIP, PLANE_NAMES, RAW_STEPS, Kind, Widget
 from .tapers import Taper
 from .tapers import clamp as _clamp
 from .view import (
@@ -144,7 +145,6 @@ INST_MOTION = ["still", "circle", "wave", "ripple"]
 MEDIA_PATHS = ["STILL", "CIRCLE", "FIG-8", "SWAY"]   # the faces' media path (pattern.1.media_path)
 PLANES = PLANE_NAMES   # the rotation planes' names, in geometry.PLANES's order
 
-RAW_STEPS = 100  # detents across an untapered continuous range
 N_MACROS = 8     # macro.1–8: knobs that act through their subscribers and may be owned
 # the bank slots a function key reaches (F1–F8): each has a `preset.load.k`
 # and a `preset.save.k` trigger. The bank itself is longer (library.SLOTS);
@@ -261,24 +261,6 @@ CHASE_LABEL = "base chase"     # the undo step's name
 # a macro's base moves its base subscribers (`Router.follow_macros`), which an
 # offset never did: committing one would jump them
 CHASE_REFUSED_GROUPS = ("macro",)
-
-
-class Kind(Enum):
-    CONTINUOUS = "continuous"
-    ENUM = "enum"
-    TOGGLE = "toggle"
-    TRIGGER = "trigger"
-    TEXT = "text"
-
-
-class Widget(Enum):
-    """How the panel draws a CONTINUOUS param where the place it is drawn
-    can take either (`ui_fields.any_param`): a slider field, or a knob.
-    Presentation only — no file stores it, no write reads it."""
-
-    SLIDER = "slider"
-    KNOB = "knob"
-
 
 
 @dataclass(eq=False)
@@ -1506,7 +1488,6 @@ UNITS_KEY = "units"
 DEPTH_UNIT, DEPTH_TAPER = "fx.depth", "taper"
 UNITS = {DEPTH_UNIT: DEPTH_TAPER}
 PAN_IDS = (f"{SHAPE}.position.x", f"{SHAPE}.position.y")
-PAN_FLIP = "y"           # a pan's y runs down the screen: a pad over it shows y reversed (`ui_fields.pad`)
 
 
 _attr = writes.cell
@@ -1815,8 +1796,6 @@ def _turn_put(obj, i: int, v) -> None:
 
 
 INSTANCES_GROUP = INSTANCES_KIND
-INSTANCES_KEYS = ("count", "layout", "fit", "spacing", "perspective", "motion", "amplitude",
-                  "rate", "phase")
 
 
 def _instances_params(r: Registry, name: str, st: InstancesState) -> None:

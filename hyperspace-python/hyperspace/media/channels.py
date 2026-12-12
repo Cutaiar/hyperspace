@@ -49,15 +49,14 @@ from . import adapters, ids, mixer, pool
 from .adapters import MissingSource
 from .frame import MediaFrame
 from .source import FETCHING, MISSING, Source, error
+from .spec import BIN, EMPTY
 from .transport import LOOPS, Transport
 
 # the letters a channel is named by; which of them a deck has is its
 # patch's graph's (`Channels.hold`)
 CHANNELS = "abcdefghijklmnopqrstuvwxyz"
 FIRST = CHANNELS[0]      # the lowest letter: the first channel a patch is given
-BIN = 16
 FITS = ("cover", "contain", "stretch")
-EMPTY = "empty"          # a bin entry with nothing in it: black
 FROZEN = "frozen"        # a live feed held at rate 0
 RECHECK_S = 1.0          # how often a channel asks the resolver about its id again
 

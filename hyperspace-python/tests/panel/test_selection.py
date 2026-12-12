@@ -323,13 +323,12 @@ def _fake_pick(monkeypatch, pick: dict[str, int]) -> None:
 
 def _pad_pane(panel, pad):
     """The pad node's details, as GRAPH draws them in its side pane."""
-    from hyperspace import ui_routing
     frame(panel, "graph")
     st = ui_graph._state(panel)
     n = graphview.VNode("device:pad", "device", "pad", ref=graphview.NodeRef(kind="gamepad", primary=True))
     imgui.new_frame()
     imgui.begin("side", None)
-    ui_graph._node_side(panel, st, st["view"], ui_routing.router_of(panel), n)
+    ui_graph._node_side(panel, st, st["view"], n)
     imgui.end()
     imgui.end_frame()
 
@@ -414,7 +413,7 @@ def _node_side(rig, n) -> None:
     st = ui_graph._state(rig.panel)
     imgui.new_frame()
     imgui.begin(PANE_WINDOW)
-    ui_graph._node_side(rig.panel, st, st["view"], None, n)       # must not raise
+    ui_graph._node_side(rig.panel, st, st["view"], n)       # must not raise
     imgui.end()
     imgui.end_frame()
 

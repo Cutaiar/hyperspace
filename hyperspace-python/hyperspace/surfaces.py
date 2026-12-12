@@ -50,6 +50,9 @@ MAX_CELLS = 16                   # a grid's cols, and its rows
 MAX_OFFSET = REACH[1] - REACH[0]  # how far a control point may sit from where the pin puts it
 CURVES = ("spline", "linear")
 MESH_PER = 8                     # a grid cell is drawn as MESH_PER × MESH_PER quads
+# the editor's handles the projector draws over a surface: (x, y, kind), at most MAX_MARKS
+MARK_CORNER, MARK_POINT, MARK_SELECTED = 0, 1, 2
+MAX_MARKS = 128
 
 Point = tuple[float, float]
 Quad = tuple[Point, Point, Point, Point]

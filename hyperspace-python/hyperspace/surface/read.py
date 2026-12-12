@@ -54,7 +54,7 @@ client's own key stands down for a row the owner learned onto it;
 `key_chords` lists the table's key rows, which a client's own rows settle
 a chord with.
 
-Imports `writes`, `params`' `Kind`, `routing`, `graphview`'s names of nodes,
+Imports `writes`, `undo`'s `watched`, `params`' `Kind`, `routing`, `graphview`'s names of nodes,
 the shape catalog (`geometry`, `fractal`), the package's `tempo`, and of the surface `clients`' roles, `schema` and `streams`; the surface
 is duck-typed."""
 
@@ -68,7 +68,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .. import fractal, geometry, graphview, writes
+from .. import fractal, geometry, graphview, undo, writes
 from ..params import Kind
 from ..routing import Binding, keys_fire
 from . import streams
@@ -187,8 +187,9 @@ def described(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, 
     control drawing it needs besides: a continuous param's fader marks
     (``marks``: `schema.fader_marks`), its readouts at the ends it was
     declared with (``ends``, what a readout's room is measured by), a
-    taper's value at each of its detents (``detents``), and an alias's
-    target as it stands (``target``).
+    taper's value at each of its detents (``detents``), an alias's
+    target as it stands (``target``), and whether the undo history keeps
+    its base (``watched``: `undo.watched`).
     An id the deck lacks is left out."""
     deck = surface.deck_of(by)
     names: dict[int, str] | None = None      # built once, and only for a taper's name
@@ -204,6 +205,7 @@ def described(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, 
         for k in ("default", "default_norm", "default_text", "default_error"):
             rec.pop(k, None)
         rec["writable"] = by.can_write(p)
+        rec["watched"] = undo.watched(p)
         if p.alias:
             rec["target"] = real(deck.reg, p).id
         if p.kind is Kind.CONTINUOUS:

@@ -39,7 +39,7 @@ from typing import Any
 from imgui_bundle import imgui
 
 from . import ui, ui_client, ui_loadable, ui_media
-from .library import LOADABLE, PLAYLISTS
+from .libraryspec import LOADABLE, PLAYLISTS
 from .surface import Command, Reply
 from .surface.playlists import PLAYLIST
 

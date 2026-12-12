@@ -75,6 +75,9 @@ The verbs and their arguments (`VERBS`):
   ``velocity`` (0–127), where no row of the engine's draws that control: a
   panel's own row on a desk button lights it so. It writes no param and is
   no undo step.
+- ``dismiss``, named by no id: the render watch's kept lines on the red
+  banner let go (`status.dismiss`), a live render error or stall staying. No
+  undo step, in the ``panel`` role alone.
 - ``claim``: the desk or pad control `id` names (``note:0:59``,
   ``pad:MENU``) is the client's, doing what ``words`` says ("the panel's:
   shows and hides the panel"); a Learn onto it is refused in those words.
@@ -99,11 +102,48 @@ The verbs and their arguments (`VERBS`):
   `id` deleted, with every wire on it; ``crop``: cloud node `id`'s crop quads
   are ``quads``, a list of `cropquads` tables (empty: no crop); ``picture``:
   picture port `id` shows ``show``, one of its picks by name
-  (`outputs.choices`, `graphview.set_picture`). The edit
+  (`outputs.choices`, `graphview.set_picture`); ``cloud_device``: point
+  cloud node `id` draws the cloud device ``device`` names (a role; ``""``
+  none, `graphview.set_cloud_device`); ``switch_channels``: a new switch over
+  the patch's channels into picture port `id`, at the channel that fed it
+  (`Edit.switch_channels`), its name the result's ``added``. The edit
   layer's verbs (`graphview.Edit`), each landing the graph section. ``drop`` on a listed
   device's node (``device:<role>``) asks the device removal instead
   (`questions`): the reply names the question, and nothing is removed until
   it is answered.
+- ``group``, named by no id: canvas nodes ``nodes`` made one group of the
+  loaded patch, folded, named ``name`` (absent: "group <n>"); what a group
+  may not hold is left out, said in the result's ``refused``, and the new
+  group's id is its ``group``. ``ungroup``: group `id`'s entry taken out,
+  every node and cable where it was; ``rename_group``: it is named
+  ``name``; ``open_group``: it is open (``on`` true) or folded; ``leave``,
+  named by no id: each of ``moves`` (``[group, node]``) taken out of its
+  group, a group its last member leaves gone with it; ``wire_saved``: each
+  of group `id`'s open pins wired as its patch was saved where the port is
+  free, the rest said in ``refused``; ``take_over``: the same, cutting what
+  feeds a port it needs, refused unless ``cuts`` (``[[from, to], …]``) and
+  ``wires`` are what the take-over read (`Surface.take_over`) still says.
+  The loaded patch's groups (`graphview.group_verb`), graph verbs: a
+  position or a group's area on the canvas is the panel's layout, no verb.
+- ``connect``: a cable from pin ``from`` to pin `id` (either order), as a
+  drag on GRAPH makes it (`graphview.Edit.connect`): a route, a setter row,
+  a macro's subscriber, a modifier's input, a lane's envelope, a cable's
+  end moved, or a picture wired; ``named``: an idle macro at ``from`` named
+  first (`Edit.show_macro`). ``new`` in place of ``from``: a new voice of
+  that bank (``lfo``, ``env``: `Edit.add_voice`) is the cable's source, in
+  the same step. Onto a param a performer holds, or from a pair
+  whose poles have rows, it asks as ``route`` does (`questions`), a batch
+  of its own; the reply names the question. ``disconnect``: cable `id`
+  taken out (`Edit.disconnect`); ``insert_modifier``: a modifier of
+  ``kind`` (or modifier ``kind`` by its id) into route or input cable `id`
+  (`Edit.insert_modifier`); ``put_onto``: picture node ``node`` onto picture
+  cable `id`, its picture into ``inlet`` where it has several
+  (`Edit.place_node`); ``depth``: field cable `id` into a knob at ``depth``
+  (`Edit.set_depth`). The cable verbs (`cables`), each a batch of its own,
+  named by the ids of the client's last graph read (`Surface.graph`), in
+  the ``panel`` role alone: a picture cable's step carries the graph
+  section, as a graph verb's does, and waits while a step is held; a value
+  cable's is a step on the deck's stack.
 - ``spawn``: the library's patch `id` (its slug) spawned into the loadable
   patch as a group, its layout at ``at`` (``[x, y]``, layout units; none: at
   the canvas's origin), its pins open, or spliced into the picture cable ``into`` (``[from,
@@ -111,6 +151,11 @@ The verbs and their arguments (`VERBS`):
   loadable patch's, or whose devices the environment lists set up
   differently, asks instead (`questions`); the reply names the question.
   A graph verb.
+- ``save_patch``: group `id` of the loadable patch written as the library's
+  patch ``name`` with ``note``, its layout the client's ``layout`` (``{node
+  id: [x, y]}``, null where it has none): the group then names the patch
+  (`patching`, which says what it does). A graph verb, the ``panel`` role's
+  alone.
 - ``load`` (``name``), ``step`` (``by``, 1 or −1), ``reset``, ``new`` (``at``,
   where its nodes are laid out), ``save`` and ``save_as`` (``name``): the
   library's verbs on the group `id` names, each a batch of its own; those
@@ -130,7 +175,9 @@ The verbs and their arguments (`VERBS`):
 - ``route``: a performer row from ``source`` (or ``lane``, a lane of the
   analyzer the desk controls; neither: its open band) into the param `id`,
   ``op`` (``push``, the default) at ``depth``; ``unroute``: the routes from
-  ``source`` into `id` taken out (only those of ``op``, given); ``enable``:
+  ``source`` into `id` taken out (only those of ``op``, given, and of those
+  only the ones ``enabled`` names, given, when more than one is left);
+  ``enable``:
   those routes switched ``on`` or off; ``gate``: those routes gated by the
   switch ``when`` names (absent: ungated), ``enable`` and ``unroute`` also
   switching and taking out a sink row (``source`` out to port `id`); ``tune``: the route's ``depth``,
@@ -205,6 +252,9 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unwire": ((), ("from",)),
     "drop": ((), ()),
     "spawn": ((), ("at", "into")),
+    "add_node": ((), ("of", "at", "into", "inlet")),
+    "set_node": (("draw", "blend", "device", "key"), ()),
+    "save_patch": ((), ("name", "note", "layout")),
     "select": ((), ()),
     "answer": ((), ("choice", "sides")),
     "load": ((), ("name", "air", "off_air")),
@@ -233,12 +283,15 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "place": ((), ("near", "far", "centre", "step", "mirror")),
     "crop": ((), ("quads",)),
     "picture": ((), ("show",)),
+    "cloud_device": (("device",), ()),
+    "switch_channels": ((), ()),
     "move_player": (("duty",), ()),
     "register": (("role",), ()),
     "adopt": (("entry",), ()),
     "here": (("on",), ()),
     "link": (("on",), ()),
     "light": (("velocity",), ()),
+    "dismiss": ((), ()),
     "claim": (("words",), ()),
     "choose": ((), ("name",)),
     "create": ((), ("name",)),
@@ -247,7 +300,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "dwell": ((), ("at", "name", "value")),
     "play_at_launch": ((), ("on",)),
     "route": ((), ("source", "lane", "op", "depth")),
-    "unroute": ((), ("source", "op")),
+    "unroute": ((), ("source", "op", "enabled")),
     "enable": ((), ("source", "op", "on")),
     "move": (("to_source", "to_target"), ("source", "op", "enabled")),
     "tune": ((), ("source", "op", "enabled", "depth", "rest", "scale", "feel", "to_op")),
@@ -283,7 +336,19 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "remove_voice": ((), ()),
     "gate": ((), ("source", "op", "when")),
     "hands": ((), ("do", "axis", "seconds")),
+    "connect": (("from", "new"), ("named",)),
+    "disconnect": ((), ()),
+    "insert_modifier": ((), ("kind",)),
+    "put_onto": ((), ("node", "inlet")),
+    "depth": ((), ("depth",)),
     "play_file": (("file",), ()),
+    "group": ((), ("nodes", "name")),
+    "ungroup": ((), ()),
+    "rename_group": (("name",), ()),
+    "open_group": (("on",), ()),
+    "leave": ((), ("moves",)),
+    "wire_saved": ((), ()),
+    "take_over": ((), ("cuts", "wires")),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
@@ -304,12 +369,19 @@ SURFACE_VERBS = ("surface", "surface_editor")
 HANDS_VERBS = ("hands",)
 # the audio source's verb (`source`)
 SOURCE_VERBS = ("play_file",)
-NO_ID = ("undo", "redo", "select", "disarm", "display_take", "link", "find_ndi", "record_as",
-         "empty_trash", "pick", "complete", *SOURCE_VERBS)
+NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "display_take", "link", "find_ndi", "record_as",
+         "empty_trash", "pick", "complete", "group", "leave", *SOURCE_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
          "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS, *SOURCE_VERBS)
-GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop", "picture")
+# a node added, a render node's setting (`nodes`)
+NODE_VERBS = ("add_node", "set_node")
+# the loaded patch's groups (`graphview.group_verb`)
+GROUP_VERBS = ("group", "ungroup", "rename_group", "open_group", "leave", "wire_saved", "take_over")
+GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "save_patch", "crop", "picture", "cloud_device",
+               "switch_channels", *NODE_VERBS, *GROUP_VERBS)
+# a cable on GRAPH, named by its pins or its id (`cables`)
+CABLE_VERBS = ("connect", "disconnect", "insert_modifier", "put_onto", "depth")
 # the files' own verbs, no undo step, and the install's (`library`)
 FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "save_new")
 INSTALL_VERBS = ("install_open", "install_save", "install_new")
@@ -324,6 +396,7 @@ BANK_VERBS = ("add_voice", "remove_voice")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
 NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",),
+                                     "save_patch": ("name",),
                                      "load": ("name",), "step": ("by",), "save_as": ("name",),
                                      "rename_patch": ("name", "to"), "trash": ("name",),
                                      "move_patch": ("name", "folder"), "save_new": ("name",),
@@ -339,7 +412,10 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "display_tick": ("tick", "on"),
                                      "bin_add": ("at",), "bin_remove": ("at",),
                                      "gate": ("source",), "hands": ("do",),
-                                     "complete": ("source",)}
+                                     "complete": ("source",), "group": ("nodes",),
+                                     "leave": ("moves",), "take_over": ("cuts", "wires"),
+                                     "insert_modifier": ("kind",),
+                                     "put_onto": ("node",), "depth": ("depth",)}
 UNITS = ("s", "beats", "bars")
 
 
@@ -381,11 +457,25 @@ class Command:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
         words = {"answer": ("choice",), "request": ("kind",)}.get(verb, ())
         for k in ("from", "stack", "unit", "name", "to", "want", "port", "duty", "role", "source", "op",
-                  "tick", "file", "preset", "when", "do", "show", "to_source", "to_target", "to_op", *words):
+                  "tick", "file", "preset", "when", "do", "show", "to_source", "to_target", "to_op",
+                  "kind", "node", "inlet", "new", "of", "draw", "blend", *words):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         if "text" in args and not isinstance(args["text"], str):
             return _bad(f"{verb} {pid} takes text as words, not {args['text']!r}")
+        for k in ("nodes", "wires"):
+            if k in args and (not isinstance(args[k], list)
+                              or not all(isinstance(x, str) and x for x in args[k])):
+                return _bad(f"{verb} {pid} takes {k} as a list of words, not {args[k]!r}")
+        for k in ("moves", "cuts"):
+            if k in args and (not isinstance(args[k], list) or not all(
+                    isinstance(x, list) and len(x) == 2 and all(isinstance(y, str) and y for y in x)
+                    for x in args[k])):
+                return _bad(f"{verb} {pid} takes {k} as a list of pairs of words, not {args[k]!r}")
+        if verb == "open_group" and not isinstance(args["on"], bool):
+            return _bad(f"open_group {pid} takes on as true or false, not {args['on']!r}")
+        if verb == "cloud_device" and not isinstance(args["device"], str):
+            return _bad(f"cloud_device {pid} takes device as words, not {args['device']!r}")
         if verb == "crop" and not isinstance(args["quads"], list):
             return _bad(f"crop {pid} takes quads as a list of tables, not {args['quads']!r}")
         return cls(verb, pid, args)

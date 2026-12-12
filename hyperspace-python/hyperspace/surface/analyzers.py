@@ -22,6 +22,8 @@ Reads:
   (`Control.selected`).
 - `band_patches`: the library's band patches by name
   (`Control.preset_names`); None with no control to open one.
+- `lane_planes`: the rotation planes an analyzer's lane drives, from the
+  deck's routes (a meter's tooltip).
 
 Verbs, each a batch of its own, on the analyzer's role (``add_analyzer`` on
 the interface's):
@@ -360,3 +362,23 @@ def _bands(control: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Refusal
         control.sel[role] = band
         return out
     return select
+
+
+def lane_planes(deck: Any, scheme: str, index: int) -> list[str]:
+    """The rotation planes lane `index` of `scheme` (``lane@<role>``) drives on
+    `deck`, from its router's table: each enabled ``lane`` row on a
+    ``shape.1.rate.*`` target, by the plane's name, a push row with its
+    direction (the sign of its depth: ``xy forward``, ``zw reverse``). Empty
+    with no router."""
+    table = getattr(getattr(deck, "router", None), "table", None)
+    if table is None:
+        return []
+    out = []
+    for b in table.of("lane"):
+        if b.head == scheme and b.index == index and b.enabled \
+                and b.target.startswith("shape.1.rate."):
+            plane = b.target.rsplit(".", 1)[-1]
+            if b.op == "push":
+                plane += " forward" if b.value >= 0 else " reverse"
+            out.append(plane)
+    return out

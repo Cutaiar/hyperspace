@@ -61,7 +61,7 @@ from typing import NamedTuple
 from imgui_bundle import imgui
 
 from . import ui, ui_client, ui_dial, ui_kit
-from .params import Kind, Widget
+from .paramspec import Kind, Widget
 from .surface import Command
 from .surface.schema import UNIPOLAR
 from .ui_client import ParamView
@@ -508,7 +508,7 @@ class FaderMarks:
 
 
 def marks_of(panel, p) -> FaderMarks:
-    """`p`'s `FaderMarks` (a `ParamView`, or the param a page holds), as its
+    """`p`'s `FaderMarks` (a `ParamView`, or an id), as its
     description says them: from its range, its taper, and for an effect's
     own param its file's `@param` line."""
     v = panel._view_of(p)

@@ -25,7 +25,8 @@ from __future__ import annotations
 from imgui_bundle import imgui
 
 from . import ui, ui_client
-from .lfo import REST, SYNCS
+from .modspec import LFO_REST as REST
+from .modspec import LFO_SYNCS as SYNCS
 
 SCOPE_W = 104.0       # the scope's least width, px; it takes the pane's width up to SCOPE_MAX_W
 SCOPE_MAX_W = 260.0
