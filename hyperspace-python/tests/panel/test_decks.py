@@ -24,6 +24,7 @@ from hyperspace import (
     ui_routing,
     undo,
 )
+from hyperspace.pads import layout
 from hyperspace.pads.models import MODELS
 from hyperspace.routing import Binding
 from hyperspace.ui import Panel
@@ -139,9 +140,9 @@ def test_wherever_a_decks_rows_show_the_deck_is_said_and_red_off_air(rig, monkey
     dev._acted_on = elsewhere
     dev.steers = lambda _r: True
     assert gamepad.AX_LX in dev.quiet_stick(MODELS["joycon-l"], panel.reg)      # on deck 2
-    assert not ui_pad._stick_quiet(panel, "axis:LX")                          # as drawn here
-    c = gamepad.control_in(gamepad.layout_for(MODELS["joycon-l"]), "axis:LX")
     frame(panel)
+    assert not ui_pad._stick_quiet(panel, "axis:LX")                          # as drawn here
+    c = layout.control_in(layout.layout_for(MODELS["joycon-l"]), "axis:LX")
     assert ui_pad.says(panel, c, row) == "Filled here"
     table.node_desk = None
 

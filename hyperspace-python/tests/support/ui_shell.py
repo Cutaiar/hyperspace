@@ -25,7 +25,7 @@ from support.routing import legacy6_routes
 
 class PanelDeck:
     """The deck the rig's control API lands on: its registry, loaded patch and
-    clock, and the router, table, Learn, playlist, renderer, view, sequencer and
+    clock, and the router, table, Learn, playlist, pad, renderer, view, sequencer and
     envelopes the panel holds now, as the app's
     panel reads them through its pointer from the deck itself (a test that
     gives the panel a Learn or another router gives it to the engine too); and
@@ -52,6 +52,10 @@ class PanelDeck:
     @property
     def playing(self):
         return getattr(self.panel, "playing", None)
+
+    @property
+    def pad(self):
+        return getattr(self.panel, "pad", None)
 
     @property
     def meta(self):

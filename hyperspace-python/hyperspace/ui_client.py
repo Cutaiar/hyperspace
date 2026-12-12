@@ -40,6 +40,8 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
 - **The players** (`players`, `loose`): who holds what and where each is,
   read at once, and what the Mac sees that no entry reads, which looks at
   the hardware.
+- **The pad window** (`pad`): the pad the panel draws, read now, and what
+  each of its controls does on the deck, read once a frame.
 - **The displays' rows** (`displays`): what each connected display shows
   and the windows open on it, read at once; and one display's surface and
   the editor on it (`projection`), read at once, which keeps the editor open.
@@ -190,6 +192,7 @@ class PanelClient:
     _seq: tuple[dict[str, Any] | None, ...]
     _desk: tuple[dict[str, Any] | None, ...]
     _picked: tuple[dict[str, Any] | None, ...]
+    _pad: tuple[dict[str, Any] | None, ...]
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -231,6 +234,7 @@ class PanelClient:
         d.setdefault("_seq", ())                # (the sequencer's reading,) once read this frame
         d.setdefault("_desk", ())               # (the desk as its diagram draws it,) …
         d.setdefault("_picked", ())             # (the picked desk control,) …
+        d.setdefault("_pad", ())                # (the pad window's read,) once read this frame
 
     # ---- the frame ----
 
@@ -249,6 +253,7 @@ class PanelClient:
         self._clock = ()
         self._seq = ()
         self._desk = self._picked = ()
+        self._pad = ()
         self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching and asked != self.__dict__.get("_subscribed"):
@@ -407,6 +412,14 @@ class PanelClient:
         None with no meta controller."""
         got = self.api.players(self.me)
         return got if isinstance(got, dict) else None
+
+    def pad(self) -> dict[str, Any] | None:
+        """The pad the panel draws and what each of its controls does on the
+        deck (`Surface.pad`), read once a frame; None: refused."""
+        if not self._pad:
+            got = self.api.pad(self.me)
+            self._pad = (got if isinstance(got, dict) else None,)
+        return self._pad[0]
 
     def loose(self) -> dict[str, Any]:
         """What the Mac sees that no entry reads (`Surface.loose`), read at once."""
@@ -947,8 +960,8 @@ class _PanelDeck:
     """The deck a panel's own client lands on: its registry, the Learn, the
     playlist, the clock, the sequencer and the envelopes, the meta controller,
     the device list (`HeldDevices` when it holds none), the band patches'
-    control, the displays' rows, the renderer, view and loaded patch the panel
-    holds and its router's lanes; no table, so no performer. The media verbs
+    control, the displays' rows, the pad, renderer, view and loaded patch the
+    panel holds and its router's lanes; no table, so no performer. The media verbs
     and reads reach the panel's media folder and channels, device list,
     outputs, recorder, audio engine and home."""
 
@@ -968,6 +981,10 @@ class _PanelDeck:
     @property
     def playing(self) -> Any:
         return getattr(self.panel, "playing", None)
+
+    @property
+    def pad(self) -> Any:
+        return getattr(self.panel, "pad", None)
 
     @property
     def meta(self) -> Any:
