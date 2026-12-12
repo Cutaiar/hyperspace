@@ -388,6 +388,7 @@ class Undo:
         self.redos: list[Step] = []       # the redo stack, newest last
         self.status = ""                  # what the last undo / redo did, for the footer
         self.said_at = 0.0                # the frame clock when `status` was set
+        self.said_over = (0, 0)           # the undo and redo stacks' depths when it was set
         self._now = 0.0                   # the last tick's clock
         self._frame = 0                   # ticks so far
         self._open: Step | None = None    # the step still collecting changes
@@ -968,6 +969,7 @@ class Undo:
 
     def _say(self, text: str) -> None:
         self.status, self.said_at = text, self._now
+        self.said_over = (len(self.stack), len(self.redos))
 
     # ---- comparing and restoring ----
 

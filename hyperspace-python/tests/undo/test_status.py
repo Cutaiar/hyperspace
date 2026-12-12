@@ -17,10 +17,10 @@ def test_the_undo_line_is_whichever_stack_spoke_last(rig):
     deck_u._now, meta_u._now = 1.0, 2.0
     deck_u._say("undid a")
     meta_u._say("undid b")
-    assert api.undo_said(me) == {"status": "undid b", "at": 2.0}
+    assert api.undo_said(me) == {"status": "undid b", "at": 2.0, "standing": True}
     deck_u._now = 3.0
     deck_u._say("undid c")
-    assert api.undo_said(me) == {"status": "undid c", "at": 3.0}
+    assert api.undo_said(me) == {"status": "undid c", "at": 3.0, "standing": True}
     performer = api.hello("desk")
     assert not isinstance(api.undo_said(performer), dict)
 
