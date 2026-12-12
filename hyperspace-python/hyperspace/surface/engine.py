@@ -61,6 +61,7 @@ from . import (
     learns,
     media,
     outputs,
+    patching,
     picks,
     pictures,
     players,
@@ -615,6 +616,18 @@ class Surface:
         deck = self.deck_of(by)
         return desks.lines(self, deck, *self._held(deck))
 
+    def picker(self, by: Client) -> list[dict[str, Any]] | Refusal:
+        """The right-click picker's render items on `by`'s deck, each its kind,
+        file, label and group (`patching.picker`). The ``panel`` role's alone."""
+        return patching.picker(self, by)
+
+    def patches(self, by: Client) -> list[dict[str, Any]] | Refusal:
+        """The library's patches as GRAPH's browser lists them, each its name,
+        slug, title, note, boundary in words and open pins
+        (`patching.patches_of`). It reads the patches' folder: asked on a poll.
+        The ``panel`` role's alone."""
+        return patching.patches_of(self, by)
+
     def params(self, by: Client, rule: Any, **args: Any) -> list[dict[str, Any]] | Refusal:
         """`by`'s deck's params that picker rule `rule` keeps, each as a picker
         draws it, narrowed by ``ids`` and less ``but`` (`picks.params`). The
@@ -983,7 +996,7 @@ class Surface:
         reader reads again; a `playlist` event for each playlist verb, its verb;
         and a `media` event for each media verb, its verb and id."""
         ids = list(dict.fromkeys(x.id for x in commands
-                                 if x.verb not in (*NO_ID, "answer", "spawn", "light", "claim",
+                                 if x.verb not in (*NO_ID, "answer", "spawn", "save_patch", "light", "claim",
                                                    *LIBRARY_VERBS, *LEARN_VERBS, *PLAYLIST_VERBS,
                                                    *KINECT_VERBS, *PLAYER_VERBS, *TABLE_VERBS,
                                                    *DEVICE_VERBS, *DISPLAY_VERBS, *SURFACE_VERBS,
@@ -1117,6 +1130,8 @@ class Surface:
             return self._removal(c, deck, cmd)
         if cmd.verb == "spawn":
             return self._spawn(c, deck, cmd)
+        if cmd.verb == "save_patch":
+            return patching.save(self, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
             return self._graph(c, deck, cmd)
         if cmd.verb in LIBRARY_VERBS:

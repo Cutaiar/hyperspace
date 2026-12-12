@@ -2,7 +2,7 @@
 
 import pytest
 
-from hyperspace import patches, ui_graph, undo
+from hyperspace import patches, ui_client, ui_graph, undo
 from hyperspace.library import Marks
 
 
@@ -18,6 +18,14 @@ def watch(rig):
     u.tick(1.0)
     u.tick(2.0)
     return u
+
+
+def save_as_patch(panel, gid: str, name: str, note: str = "") -> str | None:
+    """GRAPH's save as patch on group `gid`, sent and landed in the panel's
+    next frame's slot: the head's refusal, or None once it landed."""
+    assert ui_graph.save_patch(panel, gid, name, note)
+    ui_client.frame(panel)
+    return ui_graph._state(panel)["note"] or None
 
 
 def wires(rig) -> list[tuple[str, str]]:

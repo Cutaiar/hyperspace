@@ -1404,13 +1404,13 @@ class Panel:
             self._learn("unbind", a.id)
         imgui.end_menu()
 
-    def _ctx_learn_block(self, a: ParamView | Param, p: ParamView | Param, m) -> None:
+    def _ctx_learn_block(self, a: ParamView | str, p: ParamView | str, m) -> None:
         """The menu's Learn block, described into `m` (`ui_menu.Menu`): "no
         learn" without one; while `a` is armed (its entry's ``learning``),
         what it waits for and Cancel; else the Learn items (`_ctx_learn`). The
         param menu and the graph's `mod` pin menu both describe it, and each
         draws it with its own renderer; `a` the drawn param, `p` the one it
-        stands for, each a view or the param a page holds."""
+        stands for, each a view or a param's id."""
         said = self._learn_said()
         v, r = self._view_of(a), self._view_of(p)
         if said is None or v is None or r is None:
@@ -2810,11 +2810,6 @@ class Panel:
             imgui.text_disabled(f"overlay {win['gated']}")
         if win["error"]:
             imgui.text_colored(WARN, win["error"])
-
-    def graph_spec(self):
-        """The loaded patch's graph spec, None with no loadable patches."""
-        return getattr(getattr(getattr(getattr(self, "library", None), "loaded_patch", None),
-                               "graph", None), "spec", None)
 
     def select_graph_node(self, nid: str) -> None:
         """Select canvas node `nid` on GRAPH — `graph_selected`'s form:

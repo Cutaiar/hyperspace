@@ -50,6 +50,8 @@ PATCH_SECTION, META_SECTION = "preset", "meta"
 BANK_SCHEMES = ("lfo", "env")
 SEQ = "seq"
 STUB_IN, STUB_OUT = "nin", "nout"         # a node's single in / out stub
+# a node mode cable's colour, read by the canvas and the on-screen desk
+NODE_MODE_RGB = (0.30, 0.90, 0.55)
 GROUP_IN, GROUP_OUT = "gin", "gout"      # a group node's boundary pins
 OUT_PINS = ("out", "bus", "rout")
 MASK_PIC = "mask"                         # a mask node's thumbnail (`graphview.THUMBS`)
@@ -263,6 +265,12 @@ class VNode:
     # an interface's node: how many analyzers listen to it (`attach_clusters`);
     # while it is folded its ports are their lanes' outlets
     children: int = 0
+    # on a client's copy (`graphview.values`): which layout map holds its
+    # position (`PATCH_SECTION`, `META_SECTION`: `graphview.home`) and whether
+    # it is outside the loadable patch (`graphview.outside`); "" and False
+    # on the engine's own view
+    home: str = ""
+    outside: bool = False
 
     def port(self, pid: str) -> VPort | None:
         return next((p for p in self.ports if p.id == pid), None)

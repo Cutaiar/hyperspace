@@ -266,7 +266,6 @@ from . import (
     multitouch,
     nodemode,
     params,
-    patches,
     pinch,
     ui,
     ui_analyzers,
@@ -301,11 +300,10 @@ from .graph import Effect
 from .groupwords import group_title
 from .hands import panel as ui_hands
 from .learn import META_UNDO, PairAsk
-from .library import LibraryError
 from .outputs import CANVAS_FITS, CanvasState
 from .params import KEY_GROUP, NODE_PADS, Kind
 from .routing import PAIR_SCHEME, Binding, base_refusal, is_macro, row_words
-from .surface import Command
+from .surface import Batch, Command
 from .surface.refusal import NO_NODE
 from .view import CAMERA_KIND, INSTANCES_KIND
 from .view import RED as RED_RGB
@@ -321,11 +319,11 @@ COLOURS = {
     # "a map", not a picture
     graphmodel.FIELD: imgui.ImVec4(0.36, 0.86, 0.56, 1.0),
     # a camera cable, amber: what a scene is seen through
-    rgraph.CAMERA: imgui.ImVec4(0.95, 0.80, 0.30, 1.0),
+    graphmodel.CAMERA: imgui.ImVec4(0.95, 0.80, 0.30, 1.0),
 }
 # a cable of a kind with a colour of its own, whatever it carries (not white,
 # as the value cables nearly are)
-KIND_COLOURS = {graphmodel.NODE_MODE: imgui.ImVec4(*graphview.NODE_MODE_RGB, 1.0)}
+KIND_COLOURS = {graphmodel.NODE_MODE: imgui.ImVec4(*graphmodel.NODE_MODE_RGB, 1.0)}
 DORMANT_ALPHA = 0.22
 THIN, THICK = 1.5, 5.5   # a value cable at rest and at full reading
 WIRE = 3.0               # a render cable, a trigger
@@ -1463,9 +1461,10 @@ def still_held(panel, nid: str, spec) -> bool:
 
 def node_params(panel, nid: str) -> list[str]:
     """The registry ids under canvas node `nid` (`Panel.graph_selected_params`):
-    `graphview.param_ids`, as its side-panel header says (an
-    effect's one set, whatever slots it has)."""
-    return graphview.param_ids(panel.reg, nid)
+    the params read's ``node`` rule (`PanelClient.params`), as its side-panel
+    header says (an effect's one set, whatever slots it has)."""
+    client = ui_client.of(panel)
+    return [] if client is None else [r["id"] for r in client.params("node", node=nid)]
 
 
 def escaped() -> bool:
@@ -1495,9 +1494,9 @@ def _row_on_key(panel, name: str) -> bool:
     pressed. The factory table has none on either of the canvas's two, but
     a row the owner learns onto one is the owner's, and so is one of the
     panel's own (`ui_nav`): the canvas stands down for it."""
-    table = getattr(getattr(panel, "router", None), "table", None)
-    rows = table.of("key") if table is not None else ()
-    return (any(b.key_name == name for b in rows)
+    client = ui_client.of(panel)
+    rows = client.key_chords() if client is not None else ()
+    return (any(n == name.upper() for n, _ in rows)
             or any(n == name for n, _ in ui_nav.key_chords(panel)))
 
 
@@ -4202,55 +4201,27 @@ def saved_words(ports) -> str:
 
 
 def patch_list(panel) -> list[dict]:
-    """The browser's lines: each patch of `Library.list(PATCHES)`
-    — factory then the user's shadowing them, hidden ones out, as the
-    PRESETS list is (`ui_loadable.names`, on its poll) — as ``{"name",
-    "slug", "note", "words", "ports"}`` (`graphview.patch_words`: "in:
-    picture · out: picture · wants: K1, right hand y, analyzer 1"). A patch
-    the library refuses is left out (its words on the footer once).
-    Asked every frame the canvas's menu is open or a line is dragged, it
-    looks at the disk only on `ui_loadable`' poll: the
-    same listing as last time is the same list, with no file stat'ed; a new
-    listing re-reads only when the listing or a file moved."""
+    """The browser's lines: the library's patches as the client reads them
+    (`PanelClient.patches`), each ``{"name", "slug", "title", "note",
+    "words", "ports"}`` ("in: picture · out: picture · wants: K1, right hand
+    y, analyzer 1"). A patch the library refuses is left out (its words on
+    the footer once). Asked every frame the canvas's menu is open or a line
+    is dragged, it is read again only when `ui_loadable`'s poll hands over
+    another listing; a read refused keeps the last list."""
     from . import library as libmod
     from . import ui_loadable
-    lib = getattr(panel, "library", None)
-    if lib is None:
+    client = ui_client.of(panel)
+    if client is None:
         return []
     st = _state(panel)
     listed = ui_loadable.names(panel, libmod.PATCHES)
     held = st.get("patch_list")
     if held is not None and held[0] is listed:
-        return held[2]
-    paths = [lib.path_of(libmod.PATCHES, n) for n in listed]
-    key = tuple((n, str(p), p.stat().st_mtime if p is not None and p.exists() else 0.0)
-                for n, p in zip(listed, paths))
-    if held is not None and held[1] == key:
-        st["patch_list"] = (listed, key, held[2])
-        return held[2]
-    out = []
-    for name, path in zip(listed, paths):
-        if path is None:
-            continue
-        try:
-            doc = lib.read_patch(path.name[:-5])
-        except LibraryError as e:
-            lib.say(warning=f"library: {e}")
-            continue
-        out.append({"name": name, "slug": path.name[:-5], "note": str(doc.get("note") or ""),
-                    "words": graphview.patch_words(doc, _glyph(panel)),
-                    "ports": tuple(patches.read(doc).ports)})
-    st["patch_list"] = (listed, key, out)
+        return held[1]
+    got = client.patches()
+    out = got if got is not None else (held[1] if held is not None else [])
+    st["patch_list"] = (listed, out)
     return out
-
-
-def _glyph(panel):
-    """The desk's names for a MIDI row ("K1"), when the table is the APC40's."""
-    router = ui_routing.router_of(panel)
-    if router is None or getattr(router.table, "profile", None) != "apc40":
-        return None
-    return lambda src: apc40.glyph(src) if src.partition(":")[0] in ("cc", "note",
-                                                                      "pitch") else None
 
 
 def view_centre(panel) -> tuple[float, float]:
@@ -4347,33 +4318,55 @@ def take_over(panel, asked: graphview.TakeOver) -> str | None:
     return why
 
 
-def save_patch(panel, gid: str, name: str, note: str = "") -> str | None:
-    """**Save** on the side pane's form (`Edit.save_patch`): the patch's file
-    written and nothing else; a refusal on the head, nothing written."""
+def save_patch(panel, gid: str, name: str, note: str = "") -> bool:
+    """**Save** on the side pane's form: the control API's ``save_patch``,
+    landed in the next frame's slot, carrying this panel's positions of the
+    group's nodes (`_saved_layout`): the patch's file written and nothing else.
+    Once landed, its words on the head's line and the form closed; a refusal
+    on the head, nothing written, the form open. False when it was not sent."""
     from . import library as libmod
     from . import ui_loadable
-    e = group_edit(panel)
-    if e is None:
-        return None
-    with ui_loadable.saved_by(panel):
-        why = _group_said(panel, e, e.save_patch(gid, name, note))
-    if why is None:
-        st = _state(panel)
+    client = ui_client.of(panel)
+    if client is None:
+        return False
+    st = _state(panel)
+    view = view_of(panel)
+    cmd = Command("save_patch", gid, {"name": name, "note": note,
+                                      "layout": _saved_layout(panel, view, gid)})
+
+    def heard(reply) -> None:
+        if not reply.ok:
+            _note(st, reply.refusal.words if reply.refusal is not None else "")
+            return
+        _note(st, None)
+        st["said"] = reply.results[0].get("said", "")
         st["patch_form"], st["patch_list"] = None, None
         ui_loadable.invalidate(panel, libmod.PATCHES)
-    return why
+    epoch = getattr(view, "epoch", None)
+    label = f"save {gid} as patch {name}"
+    return client.send_batch(Batch(client.me.id, (cmd,), label, epoch=epoch), heard)
+
+
+def _saved_layout(panel, view: graphmodel.View | None, gid: str) -> dict:
+    """This panel's positions of group `gid`'s nodes, as a save carries them:
+    each node's [x, y] on this panel, None where it has none (the tidy lays
+    it out); every node of the loaded patch's map where the view has no such
+    group."""
+    placed = _layouts(panel)[0] or {}
+    g = next((x for x in getattr(view, "groups", None) or () if x.id == gid), None)
+    if g is None:
+        return {k: list(v) for k, v in placed.items()}
+    return {nid: (list(placed[nid]) if nid in placed else None) for nid in g.nodes}
 
 
 def open_patch_form(panel, g, update: bool = False) -> None:
     """The side pane's name / note form for group `g`: its name (or, to
     update, the patch's own name and note) filled in."""
     name, note = g.name, ""
-    if update and g.patch:
-        try:
-            doc = panel.library.read_patch(g.patch)
-            name, note = str(doc.get("name") or g.name), str(doc.get("note") or "")
-        except (LibraryError, AttributeError):
-            pass
+    row = next((r for r in patch_list(panel) if r["slug"] == g.patch), None) \
+        if update and g.patch else None
+    if row is not None:
+        name, note = row["title"] or g.name, row["note"]
     _state(panel)["patch_form"] = [g.id, name, note]
 
 
@@ -4396,8 +4389,9 @@ def _patch_form(panel, g, form: list) -> None:
 
 def _patches_chip(panel) -> bool:
     """**patches** on the head: the browser's popup — False
-    with no library (a panel from a test without one)."""
-    if getattr(panel, "library", None) is None:
+    with no library (a panel from a test without one: no library lines)."""
+    client = ui_client.of(panel)
+    if client is None or client.lines(dirty=False) is None:
         return False
     if ui.chip("patches##graph"):
         imgui.open_popup(PATCHES_POPUP)
@@ -5532,24 +5526,23 @@ def pick_effect(panel, view: graphmodel.View, s: dict, file: str) -> str | None:
         if c is None:
             return PICKED_CABLE_GONE
         return insert_effect(panel, c, file, s.get("at"))
-    return add_render(panel, render_edit(panel), "effect", file, s.get("at"))
+    return _add_picked(panel, "effect", file, s.get("at"))
 
 
 def render_picker(panel, at, m: ui_menu.Menu) -> None:
-    """The picker's render items (`graphview.picker`), grouped by primitive
-    (`graphview.PICKER_GROUP`): starters ▸ at the top
+    """The picker's render items as the client reads them
+    (`PanelClient.picker`), grouped by primitive: starters ▸ at the top
     (`graphview.STARTERS`), then scene ▸, pictures ▸ (the dream; R28's
     switch over the channels under the switch), media ▸
     (channel, a new one at the next free letter; the segment), masks ▸, effects ▸ and slot on ▸.
     Each item adds a new node, numbered by the id rule (a second shape is
     `shape.2`). A node lands unwired (faint, "reaches nothing") where the menu opened (`at`,
     canvas units); the starter and the channels' switch land wired."""
-    e = render_edit(panel)
-    items = graphview.picker(e)
-    for group in graphview.PICKER_GROUPS:
-        mine = [it for it in items if graphview.PICKER_GROUP.get(it[0]) == group]
-        if not mine:
-            continue
+    client = ui_client.of(panel)
+    rows = client.picker() if client is not None else []
+    items = [(r["kind"], r["file"], r["label"]) for r in rows]
+    for group in dict.fromkeys(r["group"] for r in rows):
+        mine = [(r["kind"], r["file"], r["label"]) for r in rows if r["group"] == group]
         if group == EFFECTS_GROUP:              # the picker, not a submenu
             m.item(fxpick.MENU_LABEL,
                    lambda: fxpick.open_picker(_state(panel), "add", at),
@@ -5561,19 +5554,25 @@ def render_picker(panel, at, m: ui_menu.Menu) -> None:
                 for kind, f, label in mine:
                     if kind == "effect" and f:
                         m.item(label,
-                               lambda f=f: add_render(panel, e, "effect", f, at),
+                               lambda f=f: _add_picked(panel, "effect", f, at),
                                id=f"graph.find.{group}.{f}", search_only=True)
             continue
         with m.sub(group, id=f"graph.pick.{group}"):
             for kind, f, label in mine:
                 if kind == "channels":               # (their own submenu)
                     continue
-                m.item(label, lambda kind=kind, f=f: add_render(panel, e, kind, f, at))
+                m.item(label, lambda kind=kind, f=f: _add_picked(panel, kind, f, at))
                 if kind == "switch":
-                    _channels_menu(panel, e, items, at, m)
+                    _channels_menu(panel, items, at, m)
 
 
-def _channels_menu(panel, e: graphview.Edit, items, at, m: ui_menu.Menu) -> None:
+def _add_picked(panel, kind: str, file: str | None, at) -> str | None:
+    """A picker's item picked: a render node of `kind` added (`add_render`)
+    where the menu opened. Returns the refusal, or None."""
+    return add_render(panel, render_edit(panel), kind, file, at)
+
+
+def _channels_menu(panel, items, at, m: ui_menu.Menu) -> None:
     """"switch over the channels ▸ faces media", under the
     picker's switch: one undo step (`Edit.switch_channels`), the new switch
     put where the menu opened."""
@@ -5582,7 +5581,7 @@ def _channels_menu(panel, e: graphview.Edit, items, at, m: ui_menu.Menu) -> None
         return
     with m.sub("switch over the channels"):
         for port, label in ports:
-            m.item(label, lambda port=port: switch_channels(panel, e, port, at))
+            m.item(label, lambda port=port: switch_channels(panel, render_edit(panel), port, at))
 
 
 def switch_channels(panel, e: graphview.Edit, port: str, at=None) -> str | None:
@@ -6189,9 +6188,10 @@ def _key_rows(panel, n: graphmodel.VNode) -> None:
     """A keyed effect's black is clear knobs (`key.<name>.*`) under
     its strip, which shows only the effect file's own params; a node of any
     other kind has them among its rows (`graphview.OWNERS`)."""
-    pids = [p.param for p in n.ports if p.param is not None]
+    client = ui_client.of(panel)
+    pids = [p.param for p in n.ports if p.param is not None] if client is not None else []
     pids = [pid for pid in dict.fromkeys(pids)
-            if pid in panel.reg and panel.reg[pid].group == KEY_GROUP]
+            if (rec := client.describe(pid)) is not None and rec["group"] == KEY_GROUP]
     if not pids:
         return
     imgui.separator()
@@ -7540,11 +7540,11 @@ EXTERNAL = "external"
 
 def external(st: dict, view: graphmodel.View) -> list[graphmodel.VNode]:
     """The nodes the picker's **external ▸** offers: every node outside the
-    patch (`graphview.outside`: the ones whose title wears the lock) with
+    patch (`VNode.outside`: the ones whose title wears the lock) with
     nothing in and nothing out that is not on the canvas, but a channel
     (the picker's media ▸ offers those)."""
     return [n for n in view.nodes if n.idle and n.kind != "channel"
-            and graphview.outside(n) and not drawn_node(st, n)]
+            and n.outside and not drawn_node(st, n)]
 
 
 def unused(st: dict, view: graphmodel.View, kind: str) -> list[graphmodel.VNode]:
@@ -7558,9 +7558,9 @@ def bring_on(panel, n: graphmodel.VNode, at=None) -> None:
     """The picker's external ▸ <node>: the node drawn from now on
     (`reveal_node`) and, from the add menu, in hand (`InHand`); else
     selected and centred next frame — one of the loadable patch's put at
-    `at`, the meta controller's laid by the layout (`graphview.home`).
+    `at`, the meta controller's laid by the layout (`VNode.home`).
     Nothing is made and nothing is wired."""
-    if graphview.home(n) == graphmodel.PATCH_SECTION:
+    if n.home == graphmodel.PATCH_SECTION:
         _place_new(panel, n.id, at)
     else:
         reveal_node(_state(panel), n.id)
@@ -7574,10 +7574,8 @@ def macros_free(panel, view: graphmodel.View) -> list[str]:
     """The macros the picker offers: the meta controller's knobs doing nothing yet (no
     label, no subscriber). Every macro is a node (its knob is modulatable),
     so picking one names it and brings it to where the picker opened."""
-    router = ui_routing.router_of(panel)
-    macros = router.table.macros if router is not None else {}
-    return [p.id for p in panel.reg.group("macro")
-            if (macros.get(p.id) is None or macros[p.id].empty)]
+    client = ui_client.of(panel)
+    return [] if client is None else [r["id"] for r in client.params("macro", free=True)]
 
 
 # ---- the canvas's gestures ----
@@ -8230,14 +8228,15 @@ def _pin_menu(panel, view: graphmodel.View, pin: str, m: ui_menu.Menu) -> None:
     so a learn from here lands as a cable next frame (the view is rebuilt
     from the table); any other pin says what it is."""
     pid = port_param(pin)
-    a = panel.reg.get(pid) if pid else None
+    a = panel._view_of(pid) if pid else None
     m.heading(pid or pin)
     if a is None:
         hit = view.owner(pin)
         if hit is not None and hit[1] is not None:
             m.note(f"{hit[0].label} · {hit[1].name}")
         return
-    panel._ctx_learn_block(a, panel._real(a), m)
+    real = panel._real_view(a)
+    panel._ctx_learn_block(a.id, real.id if real is not None else a.id, m)
 
 
 def _cable_menu(panel, view: graphmodel.View, c: graphmodel.VCable, at,

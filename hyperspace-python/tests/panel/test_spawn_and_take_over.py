@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from support.graph_groups import rig, spawned, state, watch, wires  # noqa: F401
+from support.graph_groups import rig, save_as_patch, spawned, state, watch, wires  # noqa: F401
 from support.patches import example
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
@@ -261,7 +261,7 @@ def test_saving_a_group_as_a_patch_never_writes_over_a_name_or_carries_what_it_c
     files = _files(home)
 
     # a new name writes <library>/patches/<slug>.json and nothing else
-    assert ui_graph.save_patch(rig.panel, first["id"], "Fresh Look") is None
+    assert save_as_patch(rig.panel, first["id"], "Fresh Look") is None
     now = _files(home)
     assert set(now) - set(files) == {str(home / "patches" / "fresh-look.json")}
     assert {k: v for k, v in now.items() if k in files} == files
@@ -271,7 +271,7 @@ def test_saving_a_group_as_a_patch_never_writes_over_a_name_or_carries_what_it_c
     # a taken name is never written over, in words
     files = _files(home)
     steps = len(u.stack)
-    why = ui_graph.save_patch(rig.panel, second["id"], "fresh look")
+    why = save_as_patch(rig.panel, second["id"], "fresh look")
     assert why == graphview.PATCH_EXISTS.format(name="fresh look")
     assert _files(home) == files and "patch" not in second and len(u.stack) == steps
 
@@ -279,8 +279,8 @@ def test_saving_a_group_as_a_patch_never_writes_over_a_name_or_carries_what_it_c
     holds = {"id": "group.9", "name": "window", "nodes": ["render:acid.1", "render:output.1"],
              "open": False}
     pre.groups.append(holds)
-    why = ui_graph.save_patch(rig.panel, "group.9", "window look")
+    why = save_as_patch(rig.panel, "group.9", "window look")
     assert why is not None and "output.1" in why and "not saved as a patch" in why
     assert _files(home) == files and "patch" not in holds
-    assert ui_graph.save_patch(rig.panel, second["id"], "  ") == graphview.PATCH_NEEDS_NAME
+    assert save_as_patch(rig.panel, second["id"], "  ") == graphview.PATCH_NEEDS_NAME
     assert _files(home) == files
