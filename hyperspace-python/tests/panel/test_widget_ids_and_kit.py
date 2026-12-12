@@ -233,7 +233,7 @@ def _seq_page(tmp_path, monkeypatch, extras):
             rig.envs.add()
         assert len(rig.envs) == 5 + extras
         for _ in range(2):
-            rig.reg["ui.page"].set(PAGE_KEYS.index("seq"))
+            rig.panel.go_page(PAGE_KEYS.index("seq"))
             imgui.new_frame()
             rig.panel.draw(1 / 60, 60.0)
             imgui.end_frame()
@@ -261,7 +261,7 @@ def _tempo_row(tmp_path, monkeypatch, ids):
 
         def body(panel, dt):
             ui_tempo.view(panel)
-            ui_lfo.view(panel, rig.lfos.voice(ids[-1]), rig.clock)
+            ui_lfo.view(panel, rig.lfos.voice(ids[-1]))
         _draw_page(body, rig.panel)
         assert seen
         no_repeats(seen)
