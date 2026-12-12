@@ -43,7 +43,10 @@ The verbs and their arguments (`VERBS`):
   complete it; ``disarm``, named by no id, lets the armed learn go;
   ``unbind``: what is bound to `id` taken off, its desk rows unless ``desk``
   is false and its routes unless ``routes`` is; ``sink``: `id` sent out on
-  ``port``; ``map``: the picked desk control put on `id`. Learn's verbs
+  ``port``; ``map``: the picked desk control put on `id`; ``pick``, named
+  by no id: desk control ``source`` picked, or with none the picked one let
+  go (``idle``: after that many seconds with no click); ``complete``, named
+  by no id: desk control ``source`` completes the armed learn. Learn's verbs
   (`learns`), each a batch of its own, in the ``panel`` role alone.
 - ``request``: Kinect `id` (a device's role) asked for ``kind`` with
   ``value`` where it takes one; ``place``: its ``near``, ``far``,
@@ -184,6 +187,8 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unbind": ((), ("desk", "routes")),
     "sink": (("port",), ()),
     "map": ((), ()),
+    "pick": ((), ("source", "idle")),
+    "complete": ((), ("source",)),
     "request": ((), ("kind", "value")),
     "place": ((), ("near", "far", "centre", "step", "mirror")),
     "crop": ((), ("quads",)),
@@ -229,7 +234,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "hands": ((), ("do", "axis", "seconds")),
 }
 # Learn's verbs (`learns`)
-LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
+LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
 # a Kinect's verbs (`kinects`)
 KINECT_VERBS = ("request", "place")
 # the players' moves and the device list's (`players`)
@@ -245,7 +250,8 @@ SURFACE_VERBS = ("surface", "surface_editor")
 # the verbs that may name no id, and those that are a batch of their own
 # the hands tracker's verb (`hands`)
 HANDS_VERBS = ("hands",)
-NO_ID = ("undo", "redo", "select", "disarm", "display_take", "link", "find_ndi", "record_as")
+NO_ID = ("undo", "redo", "select", "disarm", "display_take", "link", "find_ndi", "record_as",
+         "pick", "complete")
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
          "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS)
@@ -266,7 +272,8 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "unroute": ("source",), "enable": ("source", "on"),
                                      "display_tick": ("tick", "on"),
                                      "bin_add": ("at",), "bin_remove": ("at",),
-                                     "gate": ("source",), "hands": ("do",)}
+                                     "gate": ("source",), "hands": ("do",),
+                                     "complete": ("source",)}
 UNITS = ("s", "beats", "bars")
 
 

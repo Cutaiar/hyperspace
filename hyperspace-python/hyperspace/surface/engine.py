@@ -51,6 +51,7 @@ from ..pointer import Pointer
 from ..routing import Binding, is_macro
 from . import (
     analyzers,
+    desks,
     displays,
     effects,
     hands,
@@ -158,7 +159,7 @@ NOT_KIND = {
 
 # the verbs that land no undo step on any stack: a panel's batch of these alone
 # leaves the undo focus where it is
-NO_STEP = ("select", "disarm", "rename", "retap", "open_band", "save_band_patch", "surface_editor")
+NO_STEP = ("select", "disarm", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor")
 
 
 class Surface:
@@ -446,6 +447,32 @@ class Surface:
         """The id a Learn is armed on, on `by`'s deck (`read.learning`); None:
         none is. What marks a control the feed does not watch (a trigger)."""
         return learning(self, by)
+
+    def desk(self, by: Client) -> dict[str, Any] | Refusal:
+        """`by`'s deck's first desk as the on-screen diagram draws it
+        (`desks.read`): the layer up, the lit rows and what each shows now;
+        with no table, only the deck's words. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the desk")
+        deck = self.deck_of(by)
+        return desks.read(self, deck, *self._held(deck))
+
+    def desk_control(self, by: Client, source: Any = None) -> dict[str, Any] | None | Refusal:
+        """What a click on desk control `source` would do on `by`'s deck, the
+        picked control's with none (`desks.control`); None: the deck has no
+        Learn. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the desk")
+        if source is not None and not isinstance(source, str):
+            return Refusal(BAD_COMMAND, f"a desk control is named by its source, not {source!r}")
+        return desks.control(self.deck_of(by), source)
+
+    def desk_offer(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """The params a picked desk control is offered on `by`'s deck, ranked
+        (`desks.offer`); None: the deck has no table. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the desk")
+        return desks.offer(self, self.deck_of(by))
 
     def shape(self, by: Client, i: Any) -> dict[str, Any] | Refusal:
         """Shape `i` of the catalog, by the index a shape node's form holds

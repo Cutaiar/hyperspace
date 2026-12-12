@@ -166,7 +166,8 @@ from .routing import (
     meta_refusal,
     whole_circle,
 )
-from .surface import Command
+from .routing import desk_target as routing_desk_target
+from .surface import Command, desks
 from .surface.questions import wire_sides
 
 NAMING = "routing.preset"  # the head's save as name field (ui_loadable._name_field)
@@ -1251,17 +1252,10 @@ def dormant_words(reg, router: Router, b: Binding, p: Param | None) -> str | Non
 def desk_elsewhere(panel, table) -> str | None:
     """While the APC40 is on another `Deck` than the panel: the words that say so.
     What a person sees of the desk is the panel's deck's rows, and those and the hardware
-    then disagree on purpose. None with no meta controller, or no such desk connected: one
-    listed and unplugged plays nothing, though its pointer stands."""
+    then disagree on purpose (`surface.desks.elsewhere`)."""
     meta = getattr(panel, "meta", None)
-    regs = getattr(panel, "devices", None)
-    if meta is None or table is None or regs is None:
-        return None
-    role = table.primary_role()
-    p, desk = meta.pointers.get(role), regs.get(role)
-    if p is None or desk is None or desk.status != "connected" or p.deck is meta.panel:
-        return None
-    return f"the desk plays {meta.deck_name(p.deck)}"
+    return desks.elsewhere(meta, getattr(panel, "devices", None), table,
+                           getattr(meta, "panel", None))
 
 
 def _row(panel, router: Router, b: Binding, k: int) -> bool:
@@ -1733,14 +1727,10 @@ def unmapped(table) -> list[Binding]:
 
 
 def desk_target(p: Param) -> bool:
-    """Can a desk control be put on this param? Not on a file path (a knob
-    cannot set one), not on SHIFT's own param, and not on the desk's SAVE
-    (a learned toggle or key would latch it on, and every bank
-    pad's tap would then make a new loadable patch). One rule for the desk rows'
-    target combo and for the menu's "Learn desk" (`Panel._desk_target`). Not
-    on a meta param either: both of those land a preset-
-    layer row."""
-    return pad_target(p) and meta_refusal(p.id) is None
+    """Can a desk control be put on this param? `routing.desk_target`: the
+    rule for the desk rows' target combo, the menu's "Learn desk"
+    (`Panel._desk_target`) and a picked control's offer."""
+    return routing_desk_target(p)
 
 
 def pad_target(p: Param) -> bool:

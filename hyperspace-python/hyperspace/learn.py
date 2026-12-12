@@ -219,7 +219,7 @@ def blocked(table: Bindings, source: str) -> str | None:
     "the panel's: shows and hides the panel") — ``"global"`` — nothing is
     learned while the global layer is up — or None when it can. The one
     rule `Learn.learn_control` refuses by and the on-screen desk asks before
-    a click (`ui_desk.mappable`)."""
+    a click (`surface.desks.mappable`)."""
     b = Binding(source, "", "abs", layer="preset")
     if table.is_invariant(b):
         return "invariant"
