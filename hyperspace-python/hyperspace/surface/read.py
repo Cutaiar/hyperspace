@@ -54,8 +54,8 @@ client's own key stands down for a row the owner learned onto it;
 `key_chords` lists the table's key rows, which a client's own rows settle
 a chord with.
 
-Imports `writes`, `params`' `Kind`, `routing`, the shape catalog (`geometry`,
-`fractal`), the package's `tempo`, and of the surface `schema` and `streams`; the surface
+Imports `writes`, `params`' `Kind`, `routing`, `graphview`'s names of nodes,
+the shape catalog (`geometry`, `fractal`), the package's `tempo`, and of the surface `clients`' roles, `schema` and `streams`; the surface
 is duck-typed."""
 
 from __future__ import annotations
@@ -68,10 +68,11 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .. import fractal, geometry, writes
+from .. import fractal, geometry, graphview, writes
 from ..params import Kind
 from ..routing import Binding, keys_fire
 from . import streams
+from .clients import PANEL
 from .schema import SCHEMA as SURFACE_SCHEMA
 from .schema import effect_spec, fader_marks, named_tapers, num, param_record, readout
 from .tempo import reading
@@ -290,7 +291,12 @@ def entry(p: Any, owned: bool, learning: bool) -> tuple[tuple, dict[str, Any]]:
     base's norm and value in its own units, the effective norm, whether a
     source rides it, whether a performer owns it, whether a Learn is armed on
     it, its readout, and while a source rides it the effective value's
-    readout."""
+    readout. A text param's value and readout are its words, its norms 0."""
+    if p.kind is Kind.TEXT:
+        words = "" if p.base is None else str(p.base)
+        return (words, owned, learning), {
+            "norm": 0.0, "value": words, "eff": 0.0, "modulated": False, "owned": owned,
+            "learning": learning, "text": words}
     norm, eff, ridden = round(p.norm, 6), round(p.eff_norm, 6), bool(p.modulated)
     key = (norm, eff, ridden, owned, learning)
     said = {"norm": norm, "value": _base(p), "eff": eff, "modulated": ridden,
@@ -356,6 +362,16 @@ def shape(i: Any) -> dict[str, Any] | None:
             "fractal": fractal.spec_of(i) is not None}
 
 
+def shape_menu() -> list[dict[str, Any]]:
+    """The catalog as a form's menu groups it (`geometry.menu`): each family
+    with shapes, in the menu's order, its ``section`` (4D, 3D, Compound),
+    ``family`` and ``shapes``, each its ``index`` and ``name``, in index
+    order."""
+    return [{"section": sec, "family": fam,
+             "shapes": [{"index": i, "name": geometry.SHAPES[i].name} for i in ids]}
+            for sec, fam, ids in geometry.menu()]
+
+
 def matching(surface: Any, by: Any, pattern: str) -> list[str]:
     """The ids of client `by`'s deck's params that `pattern`, a regular
     expression, matches whole, in the registry's order."""
@@ -372,6 +388,18 @@ def wires(surface: Any, by: Any, node: str) -> list[dict[str, str]]:
     if spec is None:
         return []
     return [{"node": w.node, "port": w.port} for w in spec.all_wires() if w.src == node]
+
+
+def movers(surface: Any, by: Any, kinds: Iterable[str], held: str = "") -> list[dict[str, str]]:
+    """The nodes of `kinds` in client `by`'s deck's loaded patch that a mover
+    may target (`graphview.mover_targets`), in section order, `held` (the
+    node a mover holds now) first where the graph has it not: each its
+    ``id`` and ``label`` (`graphview.label_of`); none with no graph."""
+    gs = getattr(getattr(surface.deck_of(by), "loaded_patch", None), "graph", None)
+    names = graphview.mover_targets(getattr(gs, "spec", None), tuple(kinds))
+    if held and held not in names:
+        names = [held, *names]
+    return [{"id": n, "label": graphview.label_of(n)} for n in names]
 
 
 def learning(surface: Any, by: Any) -> str | None:
@@ -404,7 +432,8 @@ def values(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any
     of an id, before its feed has sent it, with who performs it besides
     (``owner``, in `Router.describe`'s words, or None), which a feed does not
     send. A stream's id (`streams`) says what its feed would. An id its deck
-    lacks, or that has no norm (a trigger, a text param), is left out."""
+    lacks, a trigger, and a text param to a role other than the panel's (the
+    one that sets it) are left out."""
     deck = surface.deck_of(by)
     owned = owners(getattr(deck, "table", None))
     learning = getattr(getattr(deck, "learn", None), "learning", None)
@@ -416,7 +445,7 @@ def values(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any
             if got is not None:
                 out[pid] = got[1]
             continue
-        if p is None or p.kind in (Kind.TRIGGER, Kind.TEXT):
+        if p is None or p.kind is Kind.TRIGGER or (p.kind is Kind.TEXT and by.role != PANEL):
             continue
         try:
             said = entry(p, p.id in owned, pid == learning)[1]
@@ -455,12 +484,13 @@ class Feed:
         learning = getattr(getattr(deck, "learn", None), "learning", None)
         for pid in self.ids:
             p = real(deck.reg, deck.reg.get(pid))
-            if p is None or p.kind in (Kind.TRIGGER, Kind.TEXT):
+            if p is None or p.kind is Kind.TRIGGER:
                 continue
             try:
                 owned = p.id in self.owned
-                now = (round(p.norm, 6), round(p.eff_norm, 6), bool(p.modulated), owned,
-                       pid == learning)
+                now = ((str(p.base or ""), owned, pid == learning) if p.kind is Kind.TEXT
+                       else (round(p.norm, 6), round(p.eff_norm, 6), bool(p.modulated), owned,
+                             pid == learning))
                 if self.told.get(pid) == now:
                     continue
                 now, said = entry(p, owned, pid == learning)
@@ -478,13 +508,15 @@ def subscribe(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, Any]:
     """`by` watches `ids` from now on (none: it watches nothing): params, and
     streams (`streams`: a source's lanes, an analyzer's spectrum). An id its
     deck lacks, or a stream naming nothing there now, is said ``unknown``,
-    and a trigger or a text param, which has no norm to send, ``unwatched``;
-    neither is kept. Everything watched is sent once, whole."""
+    and a trigger, which has no base to send, or a text param to a role other
+    than the panel's (the one that sets it), ``unwatched``; neither is kept.
+    A text param is sent to a panel as its words. Everything watched is sent
+    once, whole."""
     deck = surface.deck_of(by)
     want = list(dict.fromkeys(ids))
     params = {i: deck.reg.get(i) for i in want}
-    known = [i for i, p in params.items()
-             if p is not None and p.kind not in (Kind.TRIGGER, Kind.TEXT)]
+    known = [i for i, p in params.items() if p is not None and p.kind is not Kind.TRIGGER
+             and (p.kind is not Kind.TEXT or by.role == PANEL)]
     flows = [i for i, p in params.items()
              if p is None and streams.is_stream(i) and streams.known(surface, deck, i)]
     watched = known + flows

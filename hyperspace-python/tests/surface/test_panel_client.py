@@ -329,3 +329,14 @@ def test_a_panel_of_its_own_reads_the_sequencer_and_the_envelopes_it_holds(rig):
     c.send(Command("add_voice", "env"), label="add envelope")
     ui_client.frame(panel)
     assert c.sequencer()["envs"]["ids"] == [*range(1, 6), 6]
+
+
+def test_a_text_params_view_reads_its_words_and_what_this_frame_set(rig):
+    rig.reg["grip.target"].set("cloud.9")
+    _frame(rig, read=("grip.target",))
+    v = rig.pc.view("grip.target")
+    assert (v.base, v.text()) == ("cloud.9", "cloud.9")
+    rig.pc.send(Command("set", "grip.target", {"text": "shape.1"}), label="target")
+    assert rig.pc.view("grip.target").base == "shape.1"          # what this frame wrote
+    _frame(rig, 2, read=("grip.target",))
+    assert rig.reg["grip.target"].base == "shape.1" and rig.pc.view("grip.target").base == "shape.1"

@@ -173,13 +173,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** the pad diagram on the client, its rows, words and node mode a read of the control API as the desk's are; then the three go.
 - **Cost while it stays:** `ui_desk` keeps an entry that takes engine objects, so the desk module is not yet free of them in its signatures, and the words a pad row prints are worked out in the panel's process.
 
-### grip-clutch-text
-
-- **Where:** `hyperspace/hands/panel.py:_clutch`
-- **What it does now:** the hand rig's two clutch fields (`grip.clutch`, `grip.shape_clutch`, text params holding a lane address) read the param's base and write it with `Param.set` in place: a text param has no command (`Client.can_write`) and no fast-feed entry (`read.values`), so these are the HANDS page's last three reaches, and a typed clutch is no undo step.
-- **The proper fix:** a way for the `panel` role to write a text param by command (a `set` by ``text``, refused to every other role, its undo step the param's stack's) and read its text through the mirror; or the clutch an enum of the gates the deck's sources offer (`Surface.gates`), set by ``choice``.
-- **Cost while it stays:** the HANDS page cannot run in another process while a grip is on; a typed clutch cannot be undone and is no client's labelled step.
-
 ### panel-copies-of-pure-helpers
 
 - **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/ui_pane.py:write_doc` (a whole write through a temporary file, as `library._write_text` and `sharedfile.put` make one), `hyperspace/hands/panel.py:grip` (the clutches' hints, the holding and the other hand's grab, a copy of `grip.GripState.default_clutch` and `default_shape_clutch`)

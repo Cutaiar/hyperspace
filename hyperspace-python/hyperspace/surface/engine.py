@@ -104,8 +104,10 @@ from .read import (
     key_fires,
     learning,
     matching,
+    movers,
     real,
     shape,
+    shape_menu,
     snapshot,
     spectra_watched,
     subscribe,
@@ -395,6 +397,16 @@ class Surface:
         except re.error as e:
             return Refusal(BAD_COMMAND, f"{pattern!r} is no regular expression: {e}")
 
+    def movers(self, by: Client, kinds: Any, held: Any = "") -> list[dict[str, str]] | Refusal:
+        """The nodes of `kinds` (node kinds' words) a mover on `by`'s deck may
+        target, each its id and label, `held` first where the graph has it
+        not (`read.movers`)."""
+        if not isinstance(kinds, (list, tuple)) or not all(isinstance(k, str) for k in kinds):
+            return Refusal(BAD_COMMAND, "a movers read names node kinds, a list of words")
+        if not isinstance(held, str):
+            return Refusal(BAD_COMMAND, "a movers read's held node is its id in words")
+        return movers(self, by, kinds, held)
+
     def wires(self, by: Client, node: Any) -> list[dict[str, str]] | Refusal:
         """Where node `node`'s picture is wired in `by`'s deck's loaded patch (`read.wires`)."""
         if not isinstance(node, str) or not node:
@@ -497,6 +509,10 @@ class Surface:
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the desk")
         return desks.offer(self, self.deck_of(by))
+    def shape_menu(self, by: Client) -> list[dict[str, Any]]:
+        """The catalog as a shape node's form menu groups it (`read.shape_menu`):
+        the build's, so every role may read it."""
+        return shape_menu()
 
     def shape(self, by: Client, i: Any) -> dict[str, Any] | Refusal:
         """Shape `i` of the catalog, by the index a shape node's form holds
@@ -1408,7 +1424,12 @@ def _set(p: Param, args: Any, deck: Any) -> Landing | Refusal:
     if p.kind is Kind.TRIGGER:
         return Refusal(KIND, f"{p.id} is a trigger: press it")
     if p.kind is Kind.TEXT:
-        return Refusal(KIND, f"{p.id} is text, which no command sets")
+        if "text" not in args or "if" in args:
+            return Refusal(KIND, f"{p.id} is text: set it by text alone")
+        words = args["text"]
+        return lambda: (p.set(words), _result(p, deck))[1]
+    if "text" in args:
+        return Refusal(KIND, f"{p.id} is {_kind(p)}: set it by {NOT_KIND[p.kind]}")
     if "if" in args:
         if (why := _norm_arg(p, args["if"], "if")) is not None:
             return why

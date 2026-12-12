@@ -16,8 +16,9 @@ The verbs and their arguments (`VERBS`):
 
 - ``set``: one of ``norm`` (0–1 along the taper), ``value`` (the param's own
   units, clamped or wrapped and snapped), ``choice`` (an enum's choice by
-  name) or ``on`` (a toggle); ``if``, a norm, is compare-and-set: the batch
-  is refused when the base has moved more than a detent from it.
+  name), ``on`` (a toggle) or ``text`` (a text param's words, the ``panel``
+  role's alone); ``if``, a norm, is compare-and-set: the batch is refused
+  when the base has moved more than a detent from it.
 - ``nudge``: ``norm`` or ``value``, added to a continuous param's base
   unsnapped, as the mouse's moves are.
 - ``press``: a trigger fired.
@@ -188,7 +189,7 @@ PROTOCOL = "hyperspace.control/1"
 
 # verb → the arguments it takes, exactly one of the first group when there is one
 VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
-    "set": (("norm", "value", "choice", "on"), ("if",)),
+    "set": (("norm", "value", "choice", "on", "text"), ("if",)),
     "nudge": (("norm", "value"), ()),
     "press": ((), ()),
     "ramp": (("norm", "value", "choice", "on"), ("if", "over", "unit")),
@@ -374,6 +375,8 @@ class Command:
                   "tick", "file", "preset", "when", "do", "to_source", "to_target", "to_op", *words):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
+        if "text" in args and not isinstance(args["text"], str):
+            return _bad(f"{verb} {pid} takes text as words, not {args['text']!r}")
         if verb == "crop" and not isinstance(args["quads"], list):
             return _bad(f"crop {pid} takes quads as a list of tables, not {args['quads']!r}")
         return cls(verb, pid, args)
