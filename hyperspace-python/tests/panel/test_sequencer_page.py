@@ -27,6 +27,7 @@ from hyperspace import (
     sequencer,
     tempo,
     ui,
+    ui_client,
     ui_desk,
     ui_graph,
     ui_seq,
@@ -37,6 +38,7 @@ from hyperspace.control import Control
 from hyperspace.library import Library
 from hyperspace.params import build_registry
 from hyperspace.routing import Bindings
+from hyperspace.surface import desks
 from hyperspace.ui import PAGE_KEYS, Panel, apply_style, load_fonts
 from hyperspace.view import ViewState
 
@@ -113,10 +115,17 @@ def enter(r):
 
 
 def frame(panel):
-    panel.reg["ui.page"].set(PAGE_KEYS.index("seq"))
+    panel.go_page(PAGE_KEYS.index("seq"))
     imgui.new_frame()
     panel.draw(1 / 60, 60.0)
     imgui.end_frame()
+
+
+def _read(ui_rig) -> dict:
+    """The sequencer as the panel's client reads it, a frame on (what it sent landed)."""
+    c = ui_client.of(ui_rig.panel)
+    c.frame()
+    return c.sequencer()
 
 
 def _undo(rig):
@@ -360,22 +369,25 @@ def _the_playhead_column_follows_the_sequencer(ui_rig):
     seq.lanes[1].steps[3] = 1.0
     seq.lanes[1].mute = True
     seq.playhead = None
-    assert all(not ui_seq.cell_state(seq, li, si)[1] for li in range(5) for si in range(8))
-    assert ui_seq.cell_state(seq, 0, 3) == (ui_seq.ON_S, False)
+    s = _read(ui_rig)
+    assert all(not ui_seq.cell_state(s, li, si)[1] for li in range(5) for si in range(8))
+    assert ui_seq.cell_state(s, 0, 3) == (ui_seq.ON_S, False)
     for ph in range(8):
         seq.playhead = ph
-        heads = {si for li in range(5) for si in range(8) if ui_seq.cell_state(seq, li, si)[1]}
+        s = _read(ui_rig)
+        heads = {si for li in range(5) for si in range(8) if ui_seq.cell_state(s, li, si)[1]}
         assert heads == {ph}
         frame(ui_rig.panel)
     seq.playhead = 3
-    assert ui_seq.cell_state(seq, 0, 3) == (ui_seq.PLAY_S, True)      # yellow
-    assert ui_seq.cell_state(seq, 1, 3) == (ui_seq.MUTED_S, True)     # muted stays red
-    assert ui_seq.cell_state(seq, 2, 3) == (ui_seq.OFF_S, True)
+    s = _read(ui_rig)
+    assert ui_seq.cell_state(s, 0, 3) == (ui_seq.PLAY_S, True)      # yellow
+    assert ui_seq.cell_state(s, 1, 3) == (ui_seq.MUTED_S, True)     # muted stays red
+    assert ui_seq.cell_state(s, 2, 3) == (ui_seq.OFF_S, True)
     # and it is the engine's playhead: a running step moves it
     seq.playhead = None
     ui_rig.reg["seq.run"].set(True)
     seq.step(0.0, ui_rig.clock, lambda *a: None)
-    assert seq.playhead == 0 and ui_seq.cell_state(seq, 0, 0)[1]
+    assert seq.playhead == 0 and ui_seq.cell_state(_read(ui_rig), 0, 0)[1]
 
 
 @_named(_an_advancing_playhead_sends_only_the_diff,
@@ -428,12 +440,18 @@ def test_learn_never_takes_a_page_control_and_leaving_restores_all(request, scen
 
 def _a_click_toggles_a_step_and_is_undoable(ui_rig):
     u, settle = _undo(ui_rig)
+    depth = len(u.stack)
     try:
-        assert ui_seq.toggle_step(ui_rig.panel, ui_rig.seq, 2, 4)
+        assert ui_seq.toggle_step(ui_rig.panel, 2, 4)
+        _read(ui_rig)
         settle()
         assert ui_rig.seq.lanes[2].steps[4] == 1.0 and ui_rig.reg["seq.3.5"].value
         assert u.undo() and ui_rig.seq.lanes[2].steps[4] == 0.0
         assert u.redo() and ui_rig.seq.lanes[2].steps[4] == 1.0
+        assert len(u.stack) == depth + 1            # the click is one step
+        ui_rig.reg["seq.length"].set(4)
+        _read(ui_rig)
+        assert not ui_seq.toggle_step(ui_rig.panel, 0, 5)     # past the length: nothing sent
         frame(ui_rig.panel)
     finally:
         undo.install(None)
@@ -485,11 +503,11 @@ def test_the_on_screen_grid_writes_steps_as_ordinary_params(request, scenario):
 
 def test_the_on_screen_desk_shows_the_page(rig, seq):
     table = rig.midi.table
-    assert ui_desk.lit(table)["G1·3"].target == "preset.select"
+    assert desks.lit(table)["G1·3"].target == "preset.select"
     seq.lanes[0].steps[2] = 1.0
     enter(rig)
     tap(rig, STOP, channel=3)                                  # L=4
-    shown = ui_desk.lit(table)
+    shown = desks.lit(table)
     b = shown["G1·3"]
     assert b.target == "seq.1.3" and ui_desk.text(rig.reg, b) == "L1·3"
     assert routing.led_shade(b, rig.reg["seq.1.3"]) == "on"
@@ -497,13 +515,15 @@ def test_the_on_screen_desk_shows_the_page(rig, seq):
     assert shown["G6·8"].target == "seq.length" and shown["G1·9"].target == "seq.1.mute"
     assert shown["G2·9"].target == seq_page.SELECT_PARAM
     c = next(c for c in apc40.LAYOUT if c.glyph == "G1·3")
-    assert ui_desk.PAGE_OWNS in ui_desk.mappable(table, c)
-    assert "sequencer page" in ui_desk.label(table, c, b, rig.reg)
+    assert desks.PAGE_OWNS in desks.mappable(table, c.source)
+    d = {"layer": table.layer, "layer_words": {}}
+    now = {"says": desks.says(rig.reg, b), "empty": False}
+    assert "sequencer page" in ui_desk.label(d, c, ui_desk.row_of(desks.row_table(b)), now)
     assert table.page.header() == "SEQ · lane 1 · L=4"
     tap(rig, SEND_A)
-    assert ui_desk.lit(table)["G1·3"].target == "preset.select"
-    assert ui_desk.mappable(table, c) is not None and ui_desk.PAGE_OWNS not in \
-        ui_desk.mappable(table, c)
+    assert desks.lit(table)["G1·3"].target == "preset.select"
+    assert desks.mappable(table, c.source) is not None and desks.PAGE_OWNS not in \
+        desks.mappable(table, c.source)
 
 
 @pytest.mark.parametrize("avail, lane_w, floor", [

@@ -8,9 +8,10 @@ from types import SimpleNamespace
 from support.device_inputs import APC, entries, frame
 from support.device_inputs import build as inputs_build  # noqa: F401 — the fake-bus host fixture
 
-from hyperspace import devices, modifiers, ui
+from hyperspace import devices, modifiers
 from hyperspace.devices import Want
 from hyperspace.routing import Binding, Bindings
+from hyperspace.surface import status
 
 HAND_ROWS = (Binding("hand:right.y", "shape.1.bright", "position"),
              Binding("hand:right.roll", "view.spin", "push", 0.5),
@@ -256,11 +257,11 @@ def test_the_system_page_has_one_line_per_device_and_a_raising_status_is_a_line(
     b = devices.OffDevice("b", "hands")
     reg = devices.DeviceRegistry(devices=[a, b])
     assert reg.lines() == [("a", "fake", "connected", 0, ""), ("b", "hands", "off", 0, "")]
-    assert ui.device_lines(reg) == ["a  ·  fake  ·  connected  ·  0 sources",
+    assert status.device_lines(reg) == ["a  ·  fake  ·  connected  ·  0 sources",
                                     "b  ·  hands  ·  off  ·  0 sources"]
     pad = devices.PadDevice("pad", io=SimpleNamespace(on=True, source="usb",
                                                        usb_pad=SimpleNamespace(name="AX.1")))
-    assert ui.device_lines(devices.DeviceRegistry(devices=[pad])) == [
+    assert status.device_lines(devices.DeviceRegistry(devices=[pad])) == [
         "pad  ·  gamepad  ·  connected  ·  27 sources  ·  usb: AX.1"]
     # a status that raises is a line, not a page that will not draw
     bad = Fake("c", log)

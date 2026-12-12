@@ -119,7 +119,7 @@ def test_a_bindings_fourteen_gets_only_the_rename():
                         {"source": "key:Z", "target": "shape.1.reset", "op": "fire"}],
            "units": {"depth": "taper"}}
     out, notes = bindings.migrate(copy.deepcopy(doc))
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/18"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("key:Q", "shape.1.orientation.y"), ("param:cloud.2.position.x", "b:0"),
         ("key:Z", "shape.1.reset")]

@@ -156,7 +156,7 @@ def test_a_learned_device_send_follows_the_id_rule_and_sends_the_param():
                          {"source": "param:key.acid.level", "target": "bridge:4", "op": "send"}]}
     assert "tools/migrate_library.py" in routing.refusal(four)
     out, notes = B.migrate(four)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/18"
     assert [r["source"] for r in out["bindings"]] == ["param:delay.1.hz", "param:acid.1.slot.1.key.level"]
     assert any("delay.1.hz" in n for n in notes)
     assert routing.refusal(out) is None

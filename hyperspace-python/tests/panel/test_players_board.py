@@ -11,12 +11,13 @@ from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
 from hyperspace import deck as deck_mod
-from hyperspace import devicelist, devices, ui_graph, ui_players, undo
+from hyperspace import devicelist, devices, ui_client, ui_graph, ui_players, undo
 from hyperspace.deck import MetaController
 from hyperspace.midiports import PortNames
 from hyperspace.pads import models
 from hyperspace.params import Registry
 from hyperspace.players import FILE, Duty, Players
+from hyperspace.surface import players as players_api
 from hyperspace.ui import PAGE_KEYS
 
 WIDE = (1600, 900)
@@ -61,7 +62,7 @@ def rig(tmp_path, monkeypatch):
         d = Driver(step=lambda: frame(r.panel))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
-        r.reg["ui.page"].set(PAGE_KEYS.index("players"))
+        r.panel.go_page(PAGE_KEYS.index("players"))
         d.run(d.wait(3))
         r.d = d
         yield r
@@ -75,7 +76,7 @@ def bare(tmp_path, monkeypatch):
         imgui.get_io().display_size = imgui.ImVec2(*WIDE)
         d = Driver(step=lambda: frame(r.panel))
         d.record(monkeypatch.setattr)
-        r.reg["ui.page"].set(PAGE_KEYS.index("players"))
+        r.panel.go_page(PAGE_KEYS.index("players"))
         r.d = d
         yield r
 
@@ -96,7 +97,7 @@ def tray(rig, tmp_path, monkeypatch):
     r = rig
     monkeypatch.setattr(devices.MidiDevice, "open", lambda self: setattr(self, "io", Opened()))
     monkeypatch.setattr(devices.PadDevice, "open", lambda self: setattr(self, "io", Opened()))
-    monkeypatch.setattr(ui_players, "port_names", lambda: PortNames(r.ports, [], r.why))
+    monkeypatch.setattr(players_api, "port_names", lambda: PortNames(r.ports, [], r.why))
     r.ports, r.why = ["Launch Control XL"], ""
     r.root = tmp_path / "Drive"
     r.root.mkdir()
@@ -250,7 +251,7 @@ def test_a_token_dragged_or_clicked_across_changes_duty_as_one_said_step(rig, tm
     assert (tmp_path / FILE).exists(), "it stays: remembered"
     said = _said(r)
     assert said, "the line says it"
-    assert r.lib.status == said, "on the footer too, the moment it happens"
+    assert ui_client.of(r.panel).noted == said, "on the footer too, the moment it happens"
     if SAID_DUTY[number]:
         assert said == SAID_DUTY[number]
     assert pushed == [f"player {number} to off air"], "one step to undo"
@@ -363,9 +364,9 @@ def _hidden(r):
     d.run(d.move(aim, frames=4), d.wait(1))
     st = ui_players._state(r.panel)
     assert st["drag"] is not None
-    r.reg["ui.page"].set(PAGE_KEYS.index("seq"))
+    r.panel.go_page(PAGE_KEYS.index("seq"))
     d.run(d.press(False), d.wait(3))
-    r.reg["ui.page"].set(PAGE_KEYS.index("players"))
+    r.panel.go_page(PAGE_KEYS.index("players"))
     d.run(d.wait(3))
     assert st["drag"] is None
     return ""
@@ -444,6 +445,7 @@ def _two_pads_of_one_model(r):
     ui_players.adopt(r.panel, one, 2)
     assert st["loose"] == [one]
     ui_players.adopt(r.panel, one, 3)
+    r.d.run(r.d.wait(1))            # each lands in the next frame's slot, in the order sent
     assert [k for k in _on_disk(r) if k.startswith("joycon")] == ["joycon-l", "joycon-l-2"]
 
 
@@ -453,6 +455,7 @@ def _a_desk_like_another(r):
     assert [h.role for h in got] == ["APC40 mkII"], "the entry reads the first; the second is free"
     assert got[0].entry["port"] == "APC40 mkII"
     ui_players.adopt(r.panel, got[0], 2)
+    r.d.run(r.d.wait(1))
     assert _on_disk(r)["apc40-2"]["port"] == "APC40 mkII"
     assert not ui_players.loose(r.panel)
 
@@ -573,7 +576,7 @@ def _midi_look_fails(r, monkeypatch):
 
     def boom():
         raise RuntimeError("no backend")
-    monkeypatch.setattr(ui_players, "port_names", boom)
+    monkeypatch.setattr(players_api, "port_names", boom)
     st = ui_players._state(r.panel)
     assert [h.name for h in ui_players.loose(r.panel, st)] == ["Joy-Con (L)"]
     assert "no backend" in st["midi_why"]
@@ -583,7 +586,7 @@ def _midi_look_fails(r, monkeypatch):
 
 def _midi_off(r, monkeypatch):
     r.store.no_midi_look = True
-    monkeypatch.setattr(ui_players, "port_names", lambda: pytest.fail("looked"))
+    monkeypatch.setattr(players_api, "port_names", lambda: pytest.fail("looked"))
     assert not ui_players.loose(r.panel)
 
 
@@ -629,7 +632,7 @@ def _a_move_the_file_did_not_keep(r, monkeypatch, tmp_path):
     assert meta.players.get(2).duty == Duty.OFF_AIR
     said = _said(r)
     assert "not remembered" in said and "Stays until moved" not in said
-    assert ui_players._state(r.panel)["said_warn"] and r.lib.warning == said
+    assert ui_players._state(r.panel)["said_warn"] and ui_client.of(r.panel).warning == said
 
 
 def _a_file_that_did_not_follow_the_undo(r, monkeypatch, tmp_path):
@@ -729,7 +732,7 @@ def _esc_with_no_board_is_graphs(r, monkeypatch):
     st = ui_players._state(r.panel)
     _click(d, _head(d, "players.p2"))
     assert st["sel"] == (ui_players.SEL_PLAYER, 2)
-    r.reg["ui.page"].set(PAGE_KEYS.index("graph"))      # the selection: the board goes
+    r.panel.go_page(PAGE_KEYS.index("graph"))      # the selection: the board goes
     d.run(d.park(), d.wait(3))
     assert "players" not in ui_graph._state(r.panel)["pane_drawn"]
     assert st["sel"] is None, "it went with its board"

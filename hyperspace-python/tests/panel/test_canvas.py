@@ -20,12 +20,13 @@ from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 from wiredframe import Shows
 
-from hyperspace import devices, graphview, kinect, ui_fx, ui_graph
+from hyperspace import devices, graphview, kinect, ui_graph
 from hyperspace import graph as G
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches
 from hyperspace.params import Registry, declare_nodes
 from hyperspace.routing import Binding
+from hyperspace.surface import effects
 
 from ._2 import build, every_file, node_mode_view, owner_of, pane_words, thru
 from ._3 import list_analyzer
@@ -110,7 +111,7 @@ def test_an_unreached_node_is_drawn_faint_never_hidden(shell_rig):  # noqa: F811
              ("line.1.slot.1", "wave.1.amount"))]},
         effects=set(FxState().specs))
     assert "line.1" not in graphview.unreached(spec)
-    groups = dict(ui_fx.groups(spec))
+    groups = dict(effects.groups(spec))
     assert "line.1" in groups.get("Run", []), groups
     assert "reaches nothing" not in groups
 

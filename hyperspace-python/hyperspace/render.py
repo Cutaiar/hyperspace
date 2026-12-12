@@ -3808,9 +3808,12 @@ class Renderer:
         self._swatch_until = self._swatch_frame + SWATCH_HOLD
         self._swatch_of = name
 
-    def swatch(self, mode: int) -> moderngl.Texture | None:
+    def swatch(self, mode: int, name: str | None = None) -> moderngl.Texture | None:
         """Mode `mode`'s swatch — SWATCH² RGBA, premultiplied, GL's way up —
-        or None until one is drawn."""
+        or None until one is drawn, or, given pattern node `name`, while the
+        swatches drawn are another node's."""
+        if name is not None and getattr(self, "_swatch_of", PATTERN) != name:
+            return None
         got = self._swatches.get(mode)
         return None if got is None else got[0]
 

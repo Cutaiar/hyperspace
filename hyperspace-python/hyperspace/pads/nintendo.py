@@ -50,7 +50,7 @@ import time
 from dataclasses import dataclass
 
 from .gesture import AxisMap
-from .models import CANON, N_CANON
+from .models import CANON, N_CANON, nintendo_kind
 from .sony import BT_IN, BT_SIMPLE, Effects, Frame
 
 IN_LEN = 64                   # a read's room: 0x30 and 0x21 are 49 bytes
@@ -151,15 +151,6 @@ _SIMPLE_L = ((1, 0x01, "W"), (1, 0x02, "S"), (1, 0x04, "N"), (1, 0x08, "E"),
 _SIMPLE_R = ((1, 0x01, "E"), (1, 0x02, "N"), (1, 0x04, "S"), (1, 0x08, "W"),
              (1, 0x10, "LP"), (1, 0x20, "RP"), (2, 0x01, "MENU"), (2, 0x08, "LSTICK"),
              (2, 0x10, "GUIDE"), (2, 0x40, "RB"))
-
-
-def kind_of(model_id: str) -> str:
-    """"l", "r" or "pro" for a Nintendo model id."""
-    if model_id == "joycon-r":
-        return "r"
-    if model_id == "procon":
-        return "pro"
-    return "l"
 
 
 # per kind of pad: its button table, its digital triggers, which raw stick
@@ -362,7 +353,7 @@ def decode(report, kind: str = "l", calibration: Calibration | None = None,
            bluetooth: bool | None = None) -> Frame | None:
     """One input report (as hidapi's `read` returns it, id first) as a
     `Frame` in the pad's vocabulary, or None for anything else — a
-    subcommand's reply, a short read. `kind` is which pad (`kind_of`);
+    subcommand's reply, a short read. `kind` is which pad (`models.nintendo_kind`);
     `calibration` turns the sticks' counts into ±1 (nominal without)."""
     r = bytes(report)
     if not r:
@@ -593,7 +584,7 @@ def setup(dev, reader, clock=time.monotonic) -> None:
     `note` the results; what never acked is said in the note (a pad
     still in the simple report reads buttons only). Runs on the reader's
     thread."""
-    kind = kind_of(reader.model.id)
+    kind = nintendo_kind(reader.model.id)
 
     def send(cmd: int, args: bytes = b"") -> None:
         dev.write(subcommand(reader._next_seq(), cmd, args))

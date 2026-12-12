@@ -8,6 +8,7 @@ import pytest
 from support.undo import DT, SETTLE, boot, labels
 
 from hyperspace import surface, ui_client, undo
+from hyperspace.geometry import shape_index
 from hyperspace.surface import Command
 
 
@@ -115,8 +116,11 @@ def test_a_drag_that_lingers_rides_over_gaps_shorter_than_its_linger(rig):
 def test_a_panel_setting_takes_no_undo_step(rig):
     _frame(rig, SETTLE)
     steps = len(rig.meta_undo.stack) + len(rig.undo.stack)
-    rig.pc.send(Command("set", "ui.cheatsheet", {"on": False}), label="hide it")
+    said = []
+    rig.pc._heard = lambda reply: said.append(reply)
+    rig.pc.send(Command("set", "ui.knob_lab", {"on": True}), label="show it")
     _frame(rig, SETTLE)
+    assert said and said[0].ok
     assert len(rig.meta_undo.stack) + len(rig.undo.stack) == steps
 
 
@@ -158,3 +162,181 @@ def test_a_drag_on_a_latched_stack_opens_it_so_the_undo_key_takes_the_drag_back(
         assert p.norm == pytest.approx(was)
     finally:
         undo.by_hand(False)
+
+
+# ---- a param as a control reads it
+
+def test_a_view_reads_every_param_as_the_param_itself_does(rig):
+    """Its position, norm, readout, steps and choices, and the maps between
+    norm and value both ways: taper, log, integer, wrap, enum and toggle."""
+    import math
+
+    from hyperspace.params import Kind
+    checked = 0
+    for p in rig.reg:
+        v = rig.pc.view(p.id)
+        if v is None or p.kind in (Kind.TRIGGER, Kind.TEXT) or p.id.startswith("ui."):
+            continue
+        checked += 1
+        assert (v.kind, v.text(), v.steps, v.names) == (p.kind, p.text(), p.steps, p.names), p.id
+        assert v.norm == pytest.approx(p.norm, abs=1e-6), p.id
+        if p.kind is not Kind.CONTINUOUS:
+            continue
+        assert v.position() == p.position(), p.id
+        for u in (0.0, 0.3, 1.0):
+            want, got = p._value_of_norm(u), v._value_of_norm(u)
+            assert got == want or math.isclose(got, want, rel_tol=1e-2, abs_tol=1e-6), (p.id, u)
+        if math.isfinite(p.base):
+            assert v._norm_of(p.base) == pytest.approx(p._norm_of(p.base), abs=1e-3), p.id
+    assert checked > 500
+
+
+def test_a_description_is_kept_until_a_param_comes_or_goes(rig, monkeypatch):
+    asked = []
+    real = rig.api.describe
+    monkeypatch.setattr(rig.api, "describe", lambda by, ids=None: (asked.append(ids), real(by, ids))[1])
+    rig.pc.describe("shape.1.bright")
+    _frame(rig, 2)
+    rig.pc.describe("shape.1.bright")
+    assert asked == [["shape.1.bright"]]
+    rig.reg.remove("shape.1.speed")
+    _frame(rig, 2)
+    rig.pc.describe("shape.1.bright")
+    assert asked == [["shape.1.bright"], ["shape.1.bright"]]
+
+
+def test_a_write_to_an_alias_lands_on_the_param_it_stands_for_and_undo_keeps_it(rig):
+    from hyperspace.surface import engine
+    real = rig.reg["band.analyzer.gain"]
+    rig.pc.send(Command("set", "band.ctl.gain", {"norm": 0.9}), label="gain")
+    _frame(rig)
+    assert real.norm == pytest.approx(0.9)
+    assert not undo.watched(rig.reg["band.ctl.gain"]) and engine._watched(rig.deck, "band.ctl.gain")
+
+
+def test_a_trigger_reads_an_armed_learn_though_no_feed_watches_it(rig):
+    assert not rig.pc.view("band.add").learning
+    rig.deck.learn.arm("band.add")
+    _frame(rig)
+    assert rig.pc.view("band.add").learning and not rig.pc.view("band.remove").learning
+
+
+def test_an_id_the_deck_lacks_is_asked_once_until_a_param_comes_or_goes(rig, monkeypatch):
+    asked = []
+    real = rig.api.describe
+    monkeypatch.setattr(rig.api, "describe", lambda by, ids=None: (asked.append(ids), real(by, ids))[1])
+    for _ in range(3):
+        assert rig.pc.view("planes.cell") is None
+        _frame(rig)
+    assert asked == [["planes.cell"]]
+    rig.reg.remove("shape.1.speed")
+    _frame(rig)
+    rig.pc.view("planes.cell")
+    assert asked == [["planes.cell"], ["planes.cell"]]
+
+
+def test_a_panel_of_its_own_reads_the_learn_it_holds_and_a_held_drag_is_one_gesture(rig):
+    from types import SimpleNamespace
+    panel = SimpleNamespace(reg=rig.reg, learn=rig.deck.learn)
+    c = ui_client.of(panel)
+    rig.deck.learn.arm("shape.1.bright")
+    assert c.view("shape.1.bright").learning
+    down = [True]
+    c.held = lambda: down[0]
+    for i in range(3):
+        c.drag("knob", Command("set", "shape.1.bright", {"norm": i / 10}))
+        ui_client.frame(panel)
+    assert len(c.drags) == 1
+    down[0] = False
+    ui_client.frame(panel)
+    assert not c.drags
+
+
+def test_a_view_reads_the_effective_value_a_source_rides_on_top_of_the_base(rig):
+    p = rig.reg["shape.1.scale"]
+    p.set_norm(0.4)
+    _frame(rig, 2, read=["shape.1.scale"])
+    v = rig.pc.view("shape.1.scale")
+    assert v.value == v.base == pytest.approx(p.base)
+    for _ in range(2):                      # a source rides it every frame
+        p.modulate(0.3)
+        _frame(rig, 1, read=["shape.1.scale"])
+    v = rig.pc.view("shape.1.scale")
+    assert v.modulated and v.base == pytest.approx(p.base)
+    assert v.value == pytest.approx(p.value, abs=1e-4) and v.value != pytest.approx(v.base)
+
+
+def test_the_panel_reads_what_the_catalog_says_of_a_shape(rig):
+    i = shape_index("Menger sponge")
+    got = rig.pc.shape(i)
+    assert got["name"] == "Menger sponge" and got["fractal"] is True and got["dims"] == 3
+    assert rig.pc.shape(shape_index("Tesseract"))["fractal"] is False
+    assert rig.pc.shape(-1) is None
+
+
+def test_the_clock_is_read_once_a_frame(rig, monkeypatch):
+    asked: list[object] = []
+    real = rig.api.tempo
+    monkeypatch.setattr(rig.api, "tempo", lambda by: asked.append(by) or real(by))
+    _frame(rig)
+    first = rig.pc.tempo()
+    assert first is not None and rig.pc.tempo() is first and len(asked) == 1
+    rig.clock.tap()
+    _frame(rig)
+    got = rig.pc.tempo()
+    assert got is not None and got["taps"] == 1 and len(asked) == 2
+
+
+def test_a_panel_of_its_own_reads_the_clock_it_holds_and_links_it(rig, monkeypatch):
+    from types import SimpleNamespace
+
+    from hyperspace import idle_lights, linkfollow
+    real = linkfollow.Follower
+    monkeypatch.setattr(linkfollow, "Follower", lambda *_a, **_k: real(sockets=(None, None)))
+    monkeypatch.setattr(idle_lights, "AppWatch", lambda names: None)
+    assert ui_client.of(SimpleNamespace(reg=rig.reg)).tempo() is None
+    clock = rig.clock
+    panel = SimpleNamespace(reg=rig.reg, clock=clock)
+    c = ui_client.of(panel)
+    got = c.tempo()
+    assert got is not None and got["bpm"] == clock.bpm
+    c.send(Command("link", args={"on": True}))
+    ui_client.frame(panel)
+    assert isinstance(clock.link, real)
+    linkfollow.disconnect(clock)
+
+
+def test_the_sequencer_is_read_once_a_frame(rig, monkeypatch):
+    asked: list[object] = []
+    real = rig.api.sequencer
+    monkeypatch.setattr(rig.api, "sequencer", lambda by: asked.append(by) or real(by))
+    _frame(rig)
+    first = rig.pc.sequencer()
+    assert first is not None and rig.pc.sequencer() is first and len(asked) == 1
+    rig.deck.seq.lanes[0].steps[0] = 1.0
+    _frame(rig)
+    got = rig.pc.sequencer()
+    assert got is not None and got["lanes"][0]["steps"][0] == 1.0 and len(asked) == 2
+
+
+def test_a_panel_of_its_own_reads_the_sequencer_and_the_envelopes_it_holds(rig):
+    from types import SimpleNamespace
+
+    assert ui_client.of(SimpleNamespace(reg=rig.reg)).sequencer() is None
+    panel = SimpleNamespace(reg=rig.reg, clock=rig.clock, seq=rig.deck.seq, envs=rig.deck.envs)
+    c = ui_client.of(panel)
+    assert c.sequencer()["envs"]["ids"] == rig.deck.envs.ids()
+    c.send(Command("add_voice", "env"), label="add envelope")
+    ui_client.frame(panel)
+    assert c.sequencer()["envs"]["ids"] == [*range(1, 6), 6]
+
+
+def test_a_text_params_view_reads_its_words_and_what_this_frame_set(rig):
+    rig.reg["grip.target"].set("cloud.9")
+    _frame(rig, read=("grip.target",))
+    v = rig.pc.view("grip.target")
+    assert (v.base, v.text()) == ("cloud.9", "cloud.9")
+    rig.pc.send(Command("set", "grip.target", {"text": "shape.1"}), label="target")
+    assert rig.pc.view("grip.target").base == "shape.1"          # what this frame wrote
+    _frame(rig, 2, read=("grip.target",))
+    assert rig.reg["grip.target"].base == "shape.1" and rig.pc.view("grip.target").base == "shape.1"

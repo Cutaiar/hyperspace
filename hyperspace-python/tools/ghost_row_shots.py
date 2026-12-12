@@ -66,7 +66,7 @@ def main(name: str = "ghost-row") -> None:
     r.hands_io.cfg["mode"] = "screentop"
     for pid, v in (("hands.1.on", True), ("hands.1.style", 4)):
         r.reg[pid].set(v)
-    panel.reg["ui.page"].set(PAGE_KEYS.index("hands"))
+    panel.go_page(PAGE_KEYS.index("hands"))
     rects: dict[str, tuple[float, float, float, float]] = {}
     real = imgui.button
 

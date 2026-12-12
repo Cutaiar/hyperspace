@@ -93,7 +93,7 @@ def test_a_bindings_seven_names_the_shapes_params_and_leaves_cut_through_dormant
                         {"source": "param:view.bright", "target": "b:0", "op": "abs"},
                         {"source": "key:C", "target": "view.cut_through", "op": "toggle"}]}
     out, notes = bindings.migrate(doc)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/18"
     rows = [(r["source"], r["target"]) for r in out["bindings"]]
     assert rows == [("key:Z", "shape.1.reset"), ("param:shape.1.bright", "b:0"),
                     ("key:C", "view.cut_through")]
@@ -124,7 +124,7 @@ def test_the_app_reads_no_seventeen_and_no_old_shape_id():
                                                         where="t")
     with pytest.raises(ValueError, match="run tools/migrate_library.py"):
         patches.forward({"schema": "hyperspace.patch/8", "name": "p"})
-    assert "hyperspace.bindings/17" in routing.refusal({"schema": "hyperspace.bindings/7",
+    assert "hyperspace.bindings/18" in routing.refusal({"schema": "hyperspace.bindings/7",
                                                        "bindings": []})
     spec = G.read_graph({"frame": "wired",
                          "wires": [{"from": "shape", "to": "scene.geometry"}]})

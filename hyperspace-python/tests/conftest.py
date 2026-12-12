@@ -462,7 +462,7 @@ def unmarked_lines(stack, old, new) -> list[str]:
     """What changed between two fingerprints of `stack`, in words."""
     out = [f"{pid}: {a!r} → {b!r}" for pid, a, b in zip(new[0], old[1], new[1], strict=False)
            if a != b]
-    parts = ("routes", "desk", "macros", "tag", "modifiers", "banks", "rows", "players")
+    parts = ("routes", "desk", "macros", "tag", "modifiers", "banks", "rows", "players", "aside")
     return out + [name for name, a, b in zip(parts, old[2:], new[2:], strict=True) if a != b]
 
 

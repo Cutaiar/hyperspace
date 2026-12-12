@@ -13,10 +13,11 @@ from support.totem import DT
 
 import hyperspace.gamepad as gp
 from devices._7 import EDGE, JOYCON, ArmedLearn, layout_rig, press
-from hyperspace import config, devices, totem, ui
+from hyperspace import config, devices, totem
 from hyperspace.devices import Context, PadDevice
 from hyperspace.gamepad import Pad
-from hyperspace.pads import hid, models
+from hyperspace.pads import hid, layout, models
+from hyperspace.surface import status
 
 DUALSENSE_BT = {"path": b"ds-1", "vendor_id": 0x054C, "product_id": 0x0CE6,
                 "usage_page": 1, "usage": 5, "bus_type": 2}
@@ -267,7 +268,7 @@ def test_the_usb_reader_is_lent_to_the_pad_with_no_joystick(monkeypatch):
     reg = devices.DeviceRegistry(config_entries(entries), devices.Context())
     reg.open_all()
     reg.poll(1 / 60, 0.0)
-    assert ui.device_lines(reg) == [
+    assert status.device_lines(reg) == [
         "pad  ·  gamepad  ·  connected  ·  27 sources  ·  glfw 0  ·  usb: lent to p2",
         "p2  ·  gamepad  ·  connected  ·  27 sources  ·  usb: Afterglow"]
     reg.close()
@@ -372,7 +373,7 @@ def test_a_models_layout_rows_stand_in_on_that_pad_alone():
     joy = models.MODELS["joycon-l"]
     assert not models.control_free(joy, "LP") and not models.control_free(joy, "RP")
     assert ("RP", "LP") not in models.natural_pairs(joy)
-    assert gp.paired_with("pad:LP", joy) is None
+    assert layout.paired_with("pad:LP", joy) is None
     assert models.control_free(joy, "N")
 
     # each Joy-Con's reset zeroes the totem and its switch toggles it

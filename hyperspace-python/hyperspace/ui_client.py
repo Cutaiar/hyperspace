@@ -8,11 +8,55 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   and watches exactly the ids asked for in the frame before: an id asked for
   the first time is read at once (`Surface.values`), and one nobody asked for
   is let go. So the panel's reads cost only what it shows.
+- **Describing** (`describe`, `view`): what a param is (its kind, label,
+  tip, range, taper, choices, fader marks) as the engine describes it,
+  asked for by id and kept until an event says it may have changed (and
+  `shape`, what the shape catalog says of a shape node's form); a
+  `ParamView` is that description and the mirror's entry under the names a
+  `Param` gives them, so a widget's drawing reads either. An effect node's
+  file and where the effects end are read the same way (`effect`,
+  `effect_ends`).
+- **The clock** (`tempo`): the one clock as it stands, its tempo, beat, tap
+  burst and Link, read once a frame.
+- **The sequencer** (`sequencer`): the step grid, its playhead and the
+  envelope bank as they stand, read once a frame.
+- **The routing** (`routing`): the deck's routes, macros, modifiers and
+  sinks with their live readings, as ROUTING draws them, read once a frame.
 - **Writing** (`send`): commands, landed whole by the engine as one undo step
   labelled ``panel: <label>`` (none for a param undo does not keep, a panel
   setting), in the scene-setter slot after the panel's frame: the write shows
   in the next frame's picture. Until it lands, what the frame wrote is what
   `base` and `entry` read, so a handle follows the hand.
+- **The library** (`library`, `files`, `listing`, `trash`, `lines`): a
+  group as its strip shows it, its files as a dialog opens on them, its
+  patches by name, the trash, and the library's lines and install.
+- **The device list** (`interface`, `editable`, `band_patch`): an
+  interface's analyzers on the shared device list, whether this Mac may edit
+  it, and the band patch each is on, read at once.
+- **The media** (`media`, `media_sound`, `media_files`, `media_feeds`,
+  `media_outputs`, `recorder`, `take_copy`): the deck's channels and bins,
+  the folder, the live feeds, NDI out and the recorder, read at once.
+- **Asking and answering** (`ask`, `questions`): a command that asks a
+  question (a device's ``drop``) or answers one lands at once, outside the
+  slot, and its reply comes back to the caller: the sheet a person opened
+  or answered is up, or gone, on the frame of the click, and what the
+  answer landed is said there. `questions` are the engine's open questions,
+  which the panel's modal draws.
+- **The players** (`players`, `loose`): who holds what and where each is,
+  read at once, and what the Mac sees that no entry reads, which looks at
+  the hardware.
+- **The pad window** (`pad`): the pad the panel draws, read now, and what
+  each of its controls does on the deck, read once a frame.
+- **The displays' rows** (`displays`): what each connected display shows
+  and the windows open on it, read at once; and one display's surface and
+  the editor on it (`projection`), read at once, which keeps the editor open.
+- **The analyzers** (`analyzers`, `analyzer`, `band_patches`): every
+  analyzer the audio engine runs, one as its pane draws it, and the
+  library's band patches, read at once.
+- **The desk** (`desk`, `desk_control`, `desk_offer`): the first desk as its
+  diagram draws it and the picked control, read once a frame; what a click
+  on another control would do and what a picked control is offered, read
+  at once.
 - **Dragging** (`drag`): a gesture. The first write of a drag begins it,
   each later one performs it (latest-wins: at most one lands a frame), and
   it ends once no button is down and `linger` seconds have passed with no
@@ -20,22 +64,116 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   however long it runs.
 
 `frame(panel)` runs once a panel frame, first: what the feed sent goes into
-the mirror, the subscription follows what was asked for, an ended drag ends
+the mirror, the event feed's presses are kept for the panel's own rows
+(`take_presses`, `ui_nav`), the subscription follows what was asked for, an ended drag ends
 its gesture. A panel its host gave no client (a tool's screenshot, a test of
 one page) makes one over its own registry the first time a page asks (`of`).
 
 The latest reply's refusal is kept as `said` (a reply that lands clears it),
-the panel's to show. Imports the control API (`surface`) and nothing else of
-the engine."""
+the panel's to show.
+
+**The panel's own layout** (`Layout`, `PanelClient.layout`): where this panel
+has put GRAPH's nodes. A drag writes only here: no command, no undo step,
+nothing another panel sees. The engine's maps (a loaded patch's `layout`, the
+show's) are the starting positions, and the place the engine suggests for a
+node any client adds; this panel's own entries sit over them. A load gives
+every panel the file's layout: the engine moves the map's `layout_serial`,
+and the panel's entries over that map are put by; an undo of the load moves
+the serial back, and they are the panel's again.
+
+A page's own warning (a dialog that would not open, a
+refusal it was told of) is `warn`'s: the footer shows it, in the warning
+colour, as it shows the library's; a page's own news (a player moved) is
+`note`'s, which the footer shows as it shows the library's status.
+
+Imports the control API (`surface`) and, of the rest of
+the engine, only `params`' static words (`Kind`, `Widget`, `RAW_STEPS`)."""
 
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 
+from imgui_bundle import imgui
+
+from .params import RAW_STEPS, Kind, Widget
 from .surface import PANEL, Batch, ClientsDevice, Command, Reply, Surface
+
+# the events after which a description read before may be out of date
+STALE = ("graph", "params", "patch", "gap")
+KINDS = {k.value: k for k in Kind}          # a description's kind, by its word
+
+# where a node sits, in GRAPH's layout units: [x, y], whole numbers
+Spot = list[int]
+
+
+# how many of a panel's arrangements it keeps, one per map per load, so an
+# undone load brings back the arrangement it replaced
+KEPT_LAYOUTS = 64
+
+
+class Layout:
+    """One panel's own GRAPH layout, over the engine's maps. A map's owner
+    (a loaded patch, the show) holds `layout` ({node id: [x, y]}) and
+    `layout_serial`, which a load moves and an undo of the load moves back.
+    Per owner and serial this keeps, for each node this panel placed, where
+    it put it ([x, y]) or that it forgot it (None: the tidy, laid out by the
+    flow layout) — with the engine's position it was placed over. When the
+    engine gives that node another position (a spawn making the id again),
+    the engine's is taken."""
+
+    def __init__(self) -> None:
+        self._own: dict[tuple[int, int], tuple[Any, dict[str, tuple[Spot | None, Any]]]] = {}
+
+    def _entries(self, owner: Any) -> dict[str, tuple[Spot | None, Any]]:
+        key = (id(owner), getattr(owner, "layout_serial", 0))
+        got = self._own.get(key)
+        if got is None or got[0] is not owner:
+            got = self._own[key] = (owner, {})
+            while len(self._own) > KEPT_LAYOUTS:
+                del self._own[next(iter(self._own))]
+        return got[1]
+
+    def mine(self, owner: Any) -> dict[str, Spot | None]:
+        """This panel's entries over `owner`'s map as it stands: none from
+        another load, none the engine has placed anew since."""
+        base = getattr(owner, "layout", None) or {}
+        got = self._entries(owner)
+        for k in [k for k, (_xy, over) in got.items() if base.get(k) != over]:
+            del got[k]
+        return {k: xy for k, (xy, _over) in got.items()}
+
+    def placed(self, owner: Any) -> dict[str, Spot]:
+        """`owner`'s map as this panel has it: the engine's positions with
+        this panel's over them, a forgotten node in neither. What a save
+        from this panel writes."""
+        if owner is None:
+            return {}
+        base = getattr(owner, "layout", None) or {}
+        own = self.mine(owner)
+        out = {k: list(v) for k, v in base.items() if k not in own}
+        out.update({k: list(v) for k, v in own.items() if v is not None})
+        return out
+
+    def _set(self, owner: Any, nid: str, xy: Spot | None) -> None:
+        over = (getattr(owner, "layout", None) or {}).get(nid)
+        self._entries(owner)[nid] = (xy, None if over is None else list(over))
+
+    def put(self, owner: Any, nid: str, xy: Any) -> None:
+        """Node `nid` put at `xy` (layout units) on this panel."""
+        self._set(owner, nid, [round(float(xy[0])), round(float(xy[1]))])
+
+    def forget(self, owner: Any, ids: Any) -> bool:
+        """Every position of `ids` forgotten on this panel, the engine's
+        among them; True when one was held."""
+        own, base = self.mine(owner), getattr(owner, "layout", None) or {}
+        held = [k for k in ids if own.get(k) is not None or (k in base and k not in own)]
+        for k in held:
+            self._set(owner, k, None)
+        return bool(held)
 
 
 class PanelClient:
@@ -45,6 +183,24 @@ class PanelClient:
     button is down (a drag goes on). `lands`: no frame polls the device (a
     test of the panel, a tool), so the client's own frame does, first, as
     step 2 would: what it sent lands at the start of its next frame."""
+
+    described: dict[str, dict[str, Any]]
+    _live: set[str]
+    _fresh: set[str]
+    _seen: tuple[Any, int, str | None]
+    _missing: set[str]
+    _armed: tuple[str | None, ...]
+    _playlist: tuple[dict[str, Any] | None, ...]
+    _subscribed: tuple[str, ...] | None
+    _clock: tuple[dict[str, Any] | None, ...]
+    warning: str
+    warned: int
+    _seq: tuple[dict[str, Any] | None, ...]
+    _desk: tuple[dict[str, Any] | None, ...]
+    _picked: tuple[dict[str, Any] | None, ...]
+    _pad: tuple[dict[str, Any] | None, ...]
+    _routing: tuple[dict[str, Any], ...]
+    _status: tuple[dict[str, Any] | None, ...]
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -64,6 +220,32 @@ class PanelClient:
         self.said = ""                          # the latest refusal's words
         self.seconds = seconds                  # the time a drag lingers by
         self._n = 0
+        self.layout = Layout()                  # GRAPH's node positions, this panel's own
+        now = api.events(-1)                    # the feed's place now: a gap, its sequence number
+        self.seq, self.run = now["seq"], now["run"]
+        self.presses: list[tuple[str, str | None]] = []   # heard, until `take_presses`
+        self._kept()
+
+    def _kept(self) -> None:
+        """The descriptions' state, made where a client from before a hot reload lacks it."""
+        d = self.__dict__
+        d.setdefault("described", {})           # id → its description, kept
+        d.setdefault("_live", set())            # described ids whose choices move
+        d.setdefault("_fresh", set())           # …of those, the ones asked again this frame
+        d.setdefault("_seen", (None, -1, None))  # (deck, event seq, run) the frame last saw
+        d.setdefault("_missing", set())         # ids the deck lacked, until an event says again
+        d.setdefault("_armed", ())              # (the id a Learn is armed on,) once read this frame
+        d.setdefault("_playlist", ())           # (the playlist's read,) once read this frame
+        d.setdefault("_clock", ())              # (the clock's reading,) once read this frame
+        d.setdefault("warning", "")             # a page's warning (`warn`), the footer's
+        d.setdefault("warned", 0)               # …counted, so the same words twice show twice
+        d.setdefault("noted", "")               # a page's news (`note`), the footer's
+        d.setdefault("noted_n", 0)              # …counted, as the warnings are
+        d.setdefault("_seq", ())                # (the sequencer's reading,) once read this frame
+        d.setdefault("_desk", ())               # (the desk as its diagram draws it,) …
+        d.setdefault("_picked", ())             # (the picked desk control,) …
+        d.setdefault("_pad", ())                # (the pad window's read,) once read this frame
+        d.setdefault("_status", ())             # (the SYSTEM page's status lines,) once read this frame
 
     # ---- the frame ----
 
@@ -73,9 +255,22 @@ class PanelClient:
             self.device.poll(1 / 60, self._ticks)
         for pid, e in self.api.take_feed(self.me).items():
             self.mirror[pid] = e
+        got = self.api.events(self.__dict__.get("seq", -1), self.__dict__.get("run"))
+        self.seq, self.run = got["seq"], got["run"]
+        self._read_events(got["events"])
         self.pending = {}
+        self._kept()
+        self._armed = self._playlist = ()
+        self._clock = ()
+        self._seq = ()
+        self._desk = self._picked = ()
+        self._pad = ()
+        self._routing = ()
+        self._status = ()
+        self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
-        if asked != self.watching:
+        if asked != self.watching and asked != self.__dict__.get("_subscribed"):
+            self._subscribed = asked            # an id it could not watch is not asked for again
             got = self.api.subscribe(self.me, list(asked))
             fresh = [p for p in (got.get("ids", ()) if isinstance(got, dict) else ())
                      if p not in self.watching]
@@ -92,11 +287,26 @@ class PanelClient:
                 del self.drags[key]
                 self.send_batch(Batch(self.me.id, (), gesture=gid, phase="end"))
 
+    def _read_events(self, events: list[dict[str, Any]]) -> None:
+        """The frame's events (read once a frame from the panel's one place in
+        the feed, `seq` and `run`): the presses kept for the panel's own rows
+        (`take_presses`). A gap loses only presses."""
+        presses = self.__dict__.setdefault("presses", [])
+        presses += [(e["source"], e.get("layer")) for e in events if e.get("kind") == "pressed"]
+
+    def take_presses(self) -> list[tuple[str, str | None]]:
+        """The desk notes and pad buttons pressed since the last take, as
+        (source, the layer up at the press): the ``pressed`` events (`ui_nav`)."""
+        got, self.presses = self.__dict__.get("presses", []), []
+        return got
+
     # ---- reading ----
 
     def entry(self, pid: str) -> dict[str, Any] | None:
         """What the mirror holds of `pid` (its norm, value, effective norm,
-        owner and learn marks, readout), read at once the first time."""
+        owner and learn marks, readout), read at once the first time. A
+        stream's id (`surface.streams`: a lane, an analyzer's spectrum) reads
+        what its feed says of it."""
         self.asked.add(pid)
         got = self.mirror.get(pid)
         if got is None or (pid not in self.watching and pid not in self.pending):
@@ -112,17 +322,456 @@ class PanelClient:
         e = self.entry(pid)
         return None if e is None else e["value"]
 
+    def library(self, group: str, *, dirty: bool = True) -> dict[str, Any] | None:
+        """Library group `group` as a strip shows it (`Surface.library`), whether
+        it has moved off its patch only with `dirty`; None: refused."""
+        got = self.api.library(self.me, group, dirty=dirty)
+        return got if isinstance(got, dict) else None
+
+    def files(self, group: str, *, off_air: bool = False,
+              at: str | None = None) -> dict[str, Any] | None:
+        """Group `group`'s files as a file dialog opens on them (`Surface.files`),
+        the deck off air's with `off_air`; with `at`, the name that file is
+        listed by. It reads the disk: asked when a dialog opens or answers.
+        None: refused."""
+        got = self.api.files(self.me, group, off_air=off_air, at=at)
+        return got if isinstance(got, dict) else None
+
+    def listing(self, group: str) -> list[str] | None:
+        """Group `group`'s patches by name (``installs``: the installs)
+        (`Surface.listing`). It lists a folder: asked on a poll. None: refused."""
+        got = self.api.listing(self.me, group)
+        return got if isinstance(got, list) else None
+
+    def trash(self) -> list[dict[str, str]] | None:
+        """The files the trash holds, newest first (`Surface.trash`). It lists a
+        folder: asked on a poll. None: refused."""
+        got = self.api.trash(self.me)
+        return got if isinstance(got, list) else None
+
+    def lines(self, *, dirty: bool = True) -> dict[str, Any] | None:
+        """The library's warning, error and status lines, how many times each
+        was said, and its install (`Surface.lines`), whether it moved off its
+        file only with `dirty`; None: refused."""
+        got = self.api.lines(self.me, dirty=dirty)
+        return got if isinstance(got, dict) else None
+
+    def key_fires(self, key: str, held: frozenset[str], beside: frozenset[str] = frozenset()) -> bool:
+        """Does the live table fire on `key` pressed with the modifiers `held`,
+        settled with the modifiers `beside` the panel's own rows on the key name
+        (`Surface.key_fires`)? A refused ask fires nothing."""
+        return self.api.key_fires(self.me, key, sorted(held), sorted(beside)) is True
+
+    def key_chords(self) -> list[tuple[str, frozenset[str]]]:
+        """The live table's key rows as (key name, modifiers) (`Surface.key_chords`)."""
+        return self.api.key_chords(self.me)
+
+    def warn(self, words: str) -> None:
+        """A page's warning, for the footer (`ui.Panel._message`)."""
+        self.warning = words
+        self.warned += 1
+
+    def note(self, words: str) -> None:
+        """A page's news, for the footer (`ui.Panel._message`), not in the warning colour."""
+        self.noted = words
+        self.noted_n += 1
+
+    def effects(self, query: str = "") -> dict[str, Any] | None:
+        """The effect files the deck can add, by family (`Surface.effects`); None: refused."""
+        got = self.api.effects(self.me, query)
+        return got if isinstance(got, dict) else None
+
+    def picture(self, kind: str, pid: str, at: float | None = None) -> dict[str, Any] | None:
+        """Picture `pid` of `kind`: its texture handle and cell (`Surface.picture`);
+        None while it is not made, or refused."""
+        got = self.api.picture(self.me, kind, pid, at)
+        return got if isinstance(got, dict) else None
+
+    def ask_pictures(self, kind: str, ids: list[str], play: str | None = None) -> None:
+        """These pictures are shown this frame, and `play`'s loop plays (`Surface.ask_pictures`)."""
+        self.api.ask_pictures(self.me, kind, ids, play)
+
+    def owner(self, pid: str) -> str | None:
+        """Who performs `pid` now, in `Router.describe`'s words (None: no
+        performer), read at once: what a tooltip says, asked on hover."""
+        read = self.api.values(self.me, [pid])
+        got = read.get(pid) if isinstance(read, dict) else None
+        return None if got is None else got.get("owner")
+
+    def describe(self, pid: str) -> dict[str, Any] | None:
+        """`pid` as the engine describes it (`Surface.describe`): its kind,
+        label, tip, range, taper, choices and fader marks. Kept until the
+        graph lands, a param comes or goes, a patch loads or the panel moves
+        to another deck; an enum whose choices move is asked again each
+        frame. None: the deck has no such param."""
+        got = self.described.get(pid)
+        if got is None and pid in self._missing:
+            return None
+        if got is None or (pid in self._live and pid not in self._fresh):
+            if self._seen[0] is None:       # the first description: the events from here on
+                w = self.api.watched
+                self._seen = (self.api.deck_of(self.me), w.seq, w.run)
+            read = self.api.describe(self.me, [pid])
+            got = read.get(pid) if isinstance(read, dict) else None
+            if got is None:
+                self.described.pop(pid, None)
+                self._missing.add(pid)
+                return None
+            self.described[pid] = got
+            if got.get("choices_live"):
+                self._live.add(pid)
+                self._fresh.add(pid)
+        return got
+
+    def target(self, pid: str) -> str | None:
+        """The param alias `pid` currently stands for (`Surface.describe`'s ``target``),
+        read at once: a description is kept, and an alias's target moves with
+        the band selected. `pid` itself for a param that is no alias; None: the
+        deck has no such param."""
+        read = self.api.describe(self.me, [pid])
+        got = read.get(pid) if isinstance(read, dict) else None
+        return None if got is None else got.get("target", pid)
+
+    def view(self, pid: str) -> ParamView | None:
+        """`pid` as a control reads it (`ParamView`): its description and what
+        the mirror holds of it. None: the deck has no such param."""
+        rec = self.describe(pid)
+        if rec is None:
+            return None
+        if rec["kind"] == "trigger":    # nothing the feed watches: its Learn mark alone
+            return ParamView(rec, None, armed=self.armed() == pid)
+        return ParamView(rec, self.entry(pid))
+
+    def shape(self, i: int) -> dict[str, Any] | None:
+        """Shape `i` of the catalog (`Surface.shape`): its names, cells,
+        dimension, family, symmetry, corners and edges, and whether it is a
+        fractal. None: no shape has that index."""
+        got = self.api.shape(self.me, i)
+        return got if isinstance(got, dict) else None
+
+    def shape_menu(self) -> list[dict[str, Any]]:
+        """The shape catalog as a form's menu groups it (`Surface.shape_menu`):
+        each family's section, name and shapes by index and name."""
+        return self.api.shape_menu(self.me)
+
+    def cloud_crop(self, role: str) -> dict[str, Any] | None:
+        """The crop of the patch's first cloud node naming device `role`
+        (`Surface.cloud_crop`), read at once; None: no cloud node names it."""
+        return self.api.cloud_crop(self.me, role)
+
+    def players(self) -> dict[str, Any] | None:
+        """Who holds what and where each is (`Surface.players`), read at once;
+        None with no meta controller."""
+        got = self.api.players(self.me)
+        return got if isinstance(got, dict) else None
+
+    def pad(self) -> dict[str, Any] | None:
+        """The pad the panel draws and what each of its controls does on the
+        deck (`Surface.pad`), read once a frame; None: refused."""
+        if not self._pad:
+            got = self.api.pad(self.me)
+            self._pad = (got if isinstance(got, dict) else None,)
+        return self._pad[0]
+
+    def status(self) -> dict[str, Any] | None:
+        """The SYSTEM page's status lines (`Surface.status`), read once a
+        frame; None: refused."""
+        if not self._status:
+            got = self.api.status(self.me)
+            self._status = (got if isinstance(got, dict) else None,)
+        return self._status[0]
+
+    def pad_feel(self) -> dict[str, Any] | None:
+        """The pad's `axis` lanes as heard and after the feel, and their names
+        (`Surface.pad_feel`); None: refused."""
+        got = self.api.pad_feel(self.me)
+        return got if isinstance(got, dict) else None
+
+    def loose(self) -> dict[str, Any]:
+        """What the Mac sees that no entry reads (`Surface.loose`), read at once."""
+        got = self.api.loose(self.me)
+        return got if isinstance(got, dict) else {"items": [], "midi_why": ""}
+
+    def interface(self, role: str) -> dict[str, Any] | None:
+        """Interface `role` and its analyzers on the shared device list
+        (`Surface.interface`), read at once; None when refused."""
+        got = self.api.interface(self.me, role)
+        return got if isinstance(got, dict) else None
+
+    def editable(self) -> bool:
+        """Has this Mac a device list to edit (`Surface.editable`), read at once."""
+        return self.api.editable(self.me) is True
+
+    def band_patch(self, role: str) -> dict[str, Any] | None:
+        """The band patch analyzer `role` is on (`Surface.band_patch`), read
+        at once; None with no band patches to open."""
+        got = self.api.band_patch(self.me, role)
+        return got if isinstance(got, dict) else None
+
+    def displays(self) -> dict[str, Any] | None:
+        """The displays' rows and the windows open on them (`Surface.displays`),
+        read at once; None with no rows on this Mac."""
+        got = self.api.displays(self.me)
+        return got if isinstance(got, dict) else None
+
+    def projection(self, tag: str) -> dict[str, Any] | None:
+        """Display `tag`'s surface and the editor on it (`Surface.projection`),
+        read at once; None with no surfaces on this Mac."""
+        got = self.api.projection(self.me, tag)
+        return got if isinstance(got, dict) else None
+
+    def effect(self, name: str) -> dict[str, Any] | str:
+        """Effect node `name` as its strip reads it (`Surface.effect`): its
+        file, label, tip, params, pads, its file's error and whether the
+        faces draw; or the refusal's words (no renderer, no such node)."""
+        got = self.api.effect(self.me, name)
+        return got if isinstance(got, dict) else getattr(got, "words", str(got))
+
+    def effect_ends(self) -> list[list[Any]]:
+        """Where the effects of the loaded graph end (`Surface.effect_ends`):
+        ``[title, [effect ids]]``, in the order the strip says them."""
+        got = self.api.effect_ends(self.me)
+        return got if isinstance(got, list) else []
+
+    def analyzers(self) -> list[dict[str, Any]] | None:
+        """Every analyzer the audio engine lists, by id and label
+        (`Surface.analyzers`), read at once; None with no audio engine."""
+        got = self.api.analyzers(self.me)
+        return got if isinstance(got, list) else None
+
+    def analyzer(self, role: str) -> dict[str, Any] | None:
+        """Analyzer `role` as its pane draws it (`Surface.analyzer`), read at
+        once; None while no such analyzer runs."""
+        got = self.api.analyzer(self.me, role)
+        return got if isinstance(got, dict) else None
+
+    def band_patches(self) -> list[str] | None:
+        """The library's band patches by name (`Surface.band_patches`), read
+        at once; None with none to open."""
+        got = self.api.band_patches(self.me)
+        return got if isinstance(got, list) else None
+
+    def armed(self) -> str | None:
+        """The id a Learn is armed on (`Surface.learning`), read once a frame."""
+        if not self._armed:
+            self._armed = (self.api.learning(self.me),)
+        return self._armed[0]
+
+    def learn_state(self) -> dict[str, Any] | None:
+        """The deck's Learn as the panel says it (`Surface.learn_state`: what is
+        armed and for what, what the last verb said, what can complete a learn
+        here), read at once. None: the deck has no Learn."""
+        got = self.api.learn_state(self.me)
+        return got if isinstance(got, dict) else None
+
+    def undo_said(self) -> dict[str, Any]:
+        """What the undo stack that spoke last said (`Surface.undo_said`: its
+        ``status``, ``at`` and ``standing``); nothing said when refused."""
+        got = self.api.undo_said(self.me)
+        return got if isinstance(got, dict) else {"status": "", "at": 0.0, "standing": False}
+
+    def tempo(self) -> dict[str, Any] | None:
+        """The clock as it stands (`Surface.tempo`: its tempo, where the beat
+        is in the bar, the tap burst, the Link), read once a frame. None: the
+        deck has no clock."""
+        if not self._clock:
+            self._clock = (self.api.tempo(self.me),)
+        return self._clock[0]
+
+    def sequencer(self) -> dict[str, Any] | None:
+        """The step sequencer and its envelopes as they stand (`Surface.sequencer`:
+        the grid, the playhead, the bank and each envelope's knobs and level),
+        read once a frame. None: the deck has no sequencer."""
+        if not self._seq:
+            self._seq = (self.api.sequencer(self.me),)
+        return self._seq[0]
+
+    def desk(self) -> dict[str, Any] | None:
+        """The first desk as its diagram draws it (`Surface.desk`: the layer up,
+        the lit rows and what each shows; ``table`` false, the deck's words
+        alone), read once a frame. None: refused."""
+        if not self._desk:
+            got = self.api.desk(self.me)
+            self._desk = (got if isinstance(got, dict) else None,)
+        return self._desk[0]
+
+    def desk_control(self, source: str | None = None) -> dict[str, Any] | None:
+        """What a click on desk control `source` would do (`Surface.desk_control`),
+        read at once; with none, the picked control's, read once a frame. None:
+        no Learn."""
+        if source is not None:
+            got = self.api.desk_control(self.me, source)
+            return got if isinstance(got, dict) else None
+        if not self._picked:
+            got = self.api.desk_control(self.me)
+            self._picked = (got if isinstance(got, dict) else None,)
+        return self._picked[0]
+
+    def desk_offer(self) -> dict[str, Any] | None:
+        """The params a picked desk control is offered, ranked (`Surface.desk_offer`),
+        read at once. None: no table."""
+        got = self.api.desk_offer(self.me)
+        return got if isinstance(got, dict) else None
+    def routing(self, fresh: bool = False) -> dict[str, Any]:
+        """The deck's routes, macros, modifiers and sinks as ROUTING draws
+        them (`Surface.routing`), read once a frame and again after a write
+        this client lands at once (`ask`), or when `fresh`."""
+        if fresh or not self.__dict__.get("_routing"):   # (the read,) once read this frame
+            self._routing = (self.api.routing(self.me),)
+        return self._routing[0]
+
+    def _stale(self, events: list[dict[str, Any]]) -> None:
+        """Forget the descriptions this frame's events may have changed, or
+        all of them when the panel is on another deck."""
+        self._fresh = set()
+        deck = self.api.deck_of(self.me)
+        if deck is not self._seen[0] or any(e.get("kind") in STALE for e in events):
+            self.described.clear()
+            self._live.clear()
+            self._missing.clear()
+            self._subscribed = None             # an id it could not watch may be there now
+        self._seen = (deck, self.seq, self.run)
+
+    def playlist(self) -> dict[str, Any] | None:
+        """The list the meta controller plays, as the panel shows it
+        (`Surface.playlist`), read once a frame; None: there is none here."""
+        if not self._playlist:
+            got = self.api.playlist(self.me)
+            self._playlist = (got if isinstance(got, dict) else None,)
+        return self._playlist[0]
+
+    def render_error(self, part: str) -> str:
+        """Why `part` of the renderer draws its last good version (`Surface.render_error`);
+        "" while nothing is wrong."""
+        got = self.api.render_error(self.me, part)
+        return got if isinstance(got, str) else ""
+
+    def rows(self, pid: str) -> dict[str, Any]:
+        """What drives `pid`: its routes, desk and meta rows, macros and sinks
+        (`Surface.rows`), read at once; each empty when refused."""
+        got = self.api.rows(self.me, [pid])
+        empty: dict[str, Any] = {"routes": [], "desk": [], "meta": [], "macros": [], "sinks": []}
+        return got.get(pid, empty) if isinstance(got, dict) else empty
+
+    def gates(self, scheme: str) -> list[dict[str, str]]:
+        """The switches a row from `scheme` may be gated by, each its address
+        and name (`Surface.gates`); none when refused."""
+        got = self.api.gates(self.me, scheme)
+        return got if isinstance(got, list) else []
+
+    def hands(self, axis: int | None = None) -> dict[str, Any] | None:
+        """The hands setup and what the tracker sees now, with axis `axis`'s
+        transfer (`Surface.hands`); None with no hands setup, or refused."""
+        got = self.api.hands(self.me, axis)
+        return got if isinstance(got, dict) else None
+
+    def source(self, source: str | None = None, lane: int | None = None) -> dict[str, Any] | None:
+        """A source on the deck, its address and name (`Surface.source`); None:
+        the deck has no such lane, or refused."""
+        got = self.api.source(self.me, source, lane)
+        return got if isinstance(got, dict) else None
+
+    def matching(self, pattern: str) -> list[str]:
+        """The deck's param ids `pattern` matches whole (`Surface.matching`); none when refused."""
+        got = self.api.matching(self.me, pattern)
+        return got if isinstance(got, list) else []
+
+    def feel(self, scheme: str) -> dict[str, Any] | None:
+        """Lane scheme `scheme`'s own feel, a `Motion`'s fields (`Surface.feel`);
+        None with no router, or refused."""
+        got = self.api.feel(self.me, scheme)
+        return got if isinstance(got, dict) else None
+
+    def movers(self, kinds: tuple[str, ...], held: str = "") -> list[dict[str, str]]:
+        """The nodes of `kinds` a mover on the deck may target, each its ``id``
+        and ``label``, `held` first where the graph has it not
+        (`Surface.movers`); none when refused."""
+        got = self.api.movers(self.me, list(kinds), held)
+        return got if isinstance(got, list) else []
+
+    def wires(self, node: str) -> list[dict[str, str]]:
+        """Where node `node`'s picture is wired, each its node and port (`Surface.wires`)."""
+        got = self.api.wires(self.me, node)
+        return got if isinstance(got, list) else []
+
+    def media(self) -> dict[str, Any] | None:
+        """The deck's media channels (`Surface.media_channels`): each bin,
+        slot, status, playhead and missing ids; None: refused."""
+        got = self.api.media_channels(self.me)
+        return got if isinstance(got, dict) else None
+
+    def outputs(self) -> dict[str, Any] | None:
+        """The render outputs as the OUTPUT page draws them (`Surface.outputs_page`);
+        None refused."""
+        got = self.api.outputs_page(self.me)
+        return got if isinstance(got, dict) else None
+
+    def black_outputs(self) -> list[int]:
+        """The drawn outputs black for a reason other than the master dim
+        (`Surface.black_outputs`); [] refused."""
+        got = self.api.black_outputs(self.me)
+        return got if isinstance(got, list) else []
+
+    def picture_choices(self, port: str) -> dict[str, Any] | None:
+        """What picture port `port` shows now (``now``) and may show
+        (``choices``, ``[name, words]`` each: `Surface.picture_choices`); None refused."""
+        got = self.api.picture_choices(self.me, port)
+        return got if isinstance(got, dict) else None
+
+    def audio_source(self) -> dict[str, Any] | None:
+        """The audio engine's source as the AUDIO page shows it (`Surface.audio_source`)."""
+        return self.api.audio_source(self.me)
+
+    def media_sound(self) -> dict[str, Any] | None:
+        """The media mixer's line and whether it warns (`Surface.media_sound`)."""
+        got = self.api.media_sound(self.me)
+        return got if isinstance(got, dict) else None
+
+    def media_files(self, since: Any = None) -> dict[str, Any] | None:
+        """The media folder's stills and clips, none while its scan's key is
+        `since` (`Surface.media_files`); None: refused."""
+        got = self.api.media_files(self.me, since)
+        return got if isinstance(got, dict) else None
+
+    def media_feeds(self) -> dict[str, Any] | None:
+        """The live feeds and whether this Mac looks for NDI senders
+        (`Surface.media_feeds`); None: refused."""
+        got = self.api.media_feeds(self.me)
+        return got if isinstance(got, dict) else None
+
+    def media_outputs(self) -> list[dict[str, Any]]:
+        """The outputs this Mac may send over NDI (`Surface.media_outputs`)."""
+        got = self.api.media_outputs(self.me)
+        return got if isinstance(got, list) else []
+
+    def recorder(self) -> dict[str, Any] | None:
+        """The recorder as OUTPUT shows it (`Surface.recorder_read`); None: none."""
+        got = self.api.recorder_read(self.me)
+        return got if isinstance(got, dict) else None
+
+    def take_copy(self) -> dict[str, Any] | None:
+        """The panel's copy to the shared folder (`Surface.take_copy`): running,
+        or once landed or failed."""
+        return self.api.take_copy(self.me)
+
     # ---- writing ----
 
-    def send(self, *commands: Command, label: str = "") -> None:
-        """`commands` as one batch: one undo step, landed in the next scene-setter slot."""
+    def send(self, *commands: Command, label: str = "",
+             heard: Callable[[Reply], object] | None = None) -> bool:
+        """`commands` as one batch: one undo step, landed in the next scene-setter
+        slot; `heard` is handed its reply then, after the client has read it.
+        False when the engine would not queue it (`busy`)."""
         self._wrote(commands)
-        self.send_batch(Batch(self.me.id, tuple(commands), label))
+        self._playlist = ()
+        return self.send_batch(Batch(self.me.id, tuple(commands), label), heard)
 
-    def drag(self, key: str, *commands: Command, label: str = "", linger: float = 0.0) -> None:
+    def drag(self, key: str, *commands: Command, label: str = "", linger: float = 0.0,
+             heard: Callable[[Reply], object] | None = None) -> None:
         """`commands` as this frame's write of drag `key`: its gesture begun
         by the first, performed by each later one, ended once no button is
-        down and `linger` seconds have passed with no write."""
+        down and `linger` seconds have passed with no write. `heard` is handed
+        the write's reply (a newer perform's taking its place says so:
+        ``superseded`` in its results)."""
         self._wrote(commands)
         now = self.seconds()
         got = self.drags.get(key)
@@ -130,22 +779,48 @@ class PanelClient:
             self._n += 1
             gid = f"{key}#{self._n}"
             self.drags[key] = (gid, now, linger)
-            self.send_batch(Batch(self.me.id, tuple(commands), label, gesture=gid, phase="begin"))
+            self.send_batch(Batch(self.me.id, tuple(commands), label, gesture=gid, phase="begin"),
+                            heard)
         else:
             self.drags[key] = (got[0], now, linger)
             self.send_batch(Batch(self.me.id, tuple(commands), label, gesture=got[0],
-                                  phase="perform"))
+                                  phase="perform"), heard)
 
     def _wrote(self, commands: tuple[Command, ...]) -> None:
-        """What a `set` by value writes, read back by `base` until it lands."""
+        """What a `set` by value, by norm, on or by text writes, read back by
+        `base` and `entry` until it lands."""
         for c in commands:
-            if c.verb == "set" and "value" in c.args:
-                self.pending[c.id] = {"value": c.args["value"]}
+            if c.verb != "set":
+                continue
+            for k in ("value", "norm"):
+                if k in c.args:
+                    self.pending[c.id] = {**self.pending.get(c.id, {}), k: c.args[k]}
+            if "on" in c.args:
+                self.pending[c.id] = {"value": bool(c.args["on"]), "norm": float(bool(c.args["on"]))}
+            if "text" in c.args:
+                self.pending[c.id] = {"value": c.args["text"], "text": c.args["text"]}
 
-    def send_batch(self, batch: Batch) -> None:
-        busy = self.device.send(self.me, batch, self._heard)
+    def ask(self, *commands: Command, label: str = "") -> Reply:
+        """`commands` as one batch landed now, its reply returned: a question
+        asked, or answered."""
+        # DEBT: panel-asks-at-once
+        reply = self.api.land(Batch(self.me.id, tuple(commands), label), self.me)
+        self._heard(reply)
+        self._routing = ()
+        return reply
+
+    def questions(self) -> list[dict[str, Any]]:
+        """The engine's open questions (`Surface.open_questions`), oldest first."""
+        return self.api.open_questions()
+
+    def send_batch(self, batch: Batch, heard: Callable[[Reply], object] | None = None) -> bool:
+        """`batch` queued for the next scene-setter slot, `heard` handed its
+        reply after the client has read it; False when refused `busy`."""
+        answer = self._heard if heard is None else (lambda r: (self._heard(r), heard(r)))
+        busy = self.device.send(self.me, batch, answer)
         if busy is not None:
             self.said = busy.words
+        return busy is None
 
     def _heard(self, reply: Reply) -> None:
         self.said = reply.refusal.words if not reply.ok and reply.refusal is not None else ""
@@ -153,6 +828,229 @@ class PanelClient:
     def targets(self) -> list[tuple]:
         """The hot reloader's swap target: this client."""
         return [(self, "ui_client", "PanelClient")]
+
+
+class Detents:
+    """A taper as a control reads it: its detents' values (`describe`'s
+    ``detents``), the map between a position and a value both ways."""
+
+    __slots__ = ("log", "steps", "unity", "values")
+
+    def __init__(self, rec: dict[str, Any], values: list[Any]):
+        self.steps, self.unity, self.log = int(rec["steps"]), rec.get("unity"), bool(rec["log"])
+        self.values = [float(v) for v in values]    # (JSON says an infinite end in words)
+
+    def map(self, pos: float) -> float:
+        """The value at position `pos`, between detents along the line between them."""
+        n = self.steps
+        pos = min(max(float(pos), 0.0), float(n))
+        i = min(int(pos), n - 1) if n else 0
+        if not n:
+            return float(self.values[0])
+        a, b = self.values[i], self.values[i + 1]
+        f = pos - i
+        return a if f == 0 else b if f == 1 else a + (b - a) * f
+
+    def position(self, v: float) -> float:
+        """The position of value `v` as a float, between the detents it lies
+        between (the values rise or fall with the position, never both)."""
+        vals, n = self.values, self.steps
+        up = vals[-1] >= vals[0]
+        if (v <= vals[0]) if up else (v >= vals[0]):
+            return 0.0
+        if (v >= vals[-1]) if up else (v <= vals[-1]):
+            return float(n)
+        lo, hi = 0, n
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            if (vals[mid] <= v) if up else (vals[mid] >= v):
+                lo = mid
+            else:
+                hi = mid
+        a, b = float(vals[lo]), float(vals[hi])
+        return float(lo) if b == a else lo + (v - a) / (b - a)
+
+
+class ParamView:
+    """One param as a control reads it: its description (`PanelClient.describe`)
+    and what the mirror holds of it (`PanelClient.entry`), under the names a
+    `Param` gives the same things, so a widget's drawing reads either. It is
+    a reading: a control writes through the client's commands, never here."""
+
+    __slots__ = ("armed", "e", "kind", "rec", "taper")
+
+    def __init__(self, rec: dict[str, Any], e: dict[str, Any] | None, *, armed: bool = False):
+        self.rec, self.e, self.armed = rec, e, armed
+        self.kind = KINDS[rec["kind"]]
+        t = rec.get("taper")
+        self.taper = Detents(t, rec["detents"]) if t is not None and rec.get("detents") else None
+
+    # ---- what it is ----
+
+    @property
+    def id(self) -> str:
+        return self.rec["id"]
+
+    @property
+    def label(self) -> str:
+        return self.rec["label"]
+
+    @property
+    def tip(self) -> str:
+        return self.rec["tip"]
+
+    @property
+    def group(self) -> str:
+        return self.rec["group"]
+
+    @property
+    def _part(self) -> str | None:
+        return self.rec["part"]
+
+    @property
+    def persist(self) -> bool:
+        return self.rec["persist"]
+
+    @property
+    def modulatable(self) -> bool:
+        return self.rec["modulatable"]
+
+    @property
+    def alias(self) -> bool:
+        return self.rec["alias"]
+
+    @property
+    def widget(self) -> Widget:
+        return Widget.KNOB if self.rec.get("widget") == "knob" else Widget.SLIDER
+
+    @property
+    def lo(self) -> float:
+        return float(self.rec.get("lo", 0.0))
+
+    @property
+    def hi(self) -> float:
+        return float(self.rec.get("hi", 1.0))
+
+    @property
+    def log(self) -> bool:
+        return self.rec.get("curve") == "log"
+
+    @property
+    def integer(self) -> bool:
+        return bool(self.rec.get("integer", False))
+
+    @property
+    def wrap(self) -> bool:
+        return bool(self.rec.get("wrap", False))
+
+    @property
+    def names(self) -> list[str]:
+        return list(self.rec.get("choices") or ())
+
+    @property
+    def steps(self) -> int:
+        """Detents across the throw, as `Param.steps` counts them."""
+        if self.kind is Kind.CONTINUOUS:
+            if self.taper is not None:
+                return self.taper.steps
+            return round(self.hi - self.lo) if self.integer else RAW_STEPS
+        if self.kind is Kind.ENUM:
+            return max(len(self.names) - 1, 0)
+        return 1
+
+    @property
+    def marks(self) -> dict[str, Any] | None:
+        """A continuous param's fader marks (`surface.schema.fader_marks`)."""
+        return self.rec.get("marks")
+
+    @property
+    def ends(self) -> list[str | None]:
+        """Its readouts at the ends it was declared with."""
+        return self.rec.get("ends") or [None, None]
+
+    # ---- what it holds ----
+
+    @property
+    def norm(self) -> float:
+        return float(self.e["norm"]) if self.e is not None else 0.0
+
+    @property
+    def base(self) -> Any:
+        return None if self.e is None else self.e["value"]
+
+    @property
+    def eff_norm(self) -> float:
+        return float(self.e["eff"]) if self.e is not None else 0.0
+
+    @property
+    def value(self) -> Any:
+        """The effective value in its own units, as `Param.value` gives it:
+        the base, or while a source rides it the effective norm mapped back
+        (to the feed's six places of the norm), the effective norm as the feed
+        last said it, so a write this frame shows there once the feed has it.
+        None: no entry."""
+        if self.e is None:
+            return None
+        return self._value_of_norm(self.eff_norm) if self.modulated else self.base
+
+    @property
+    def modulated(self) -> bool:
+        return bool(self.e is not None and self.e.get("modulated"))
+
+    @property
+    def learning(self) -> bool:
+        """Is a Learn armed on it: the feed's mark, or for a param the feed
+        does not watch (a trigger) what the client read this frame."""
+        return bool(self.e.get("learning")) if self.e is not None else self.armed
+
+    def text(self) -> str:
+        return "" if self.e is None else self.e["text"]
+
+    def eff_text(self) -> str:
+        """The effective value's readout, while a source rides it; else the base's."""
+        if self.e is None:
+            return ""
+        return self.e.get("eff_text", self.e["text"])
+
+    def position(self) -> int:
+        """The detent the base is on, 0..steps."""
+        return round(self.norm * self.steps)
+
+    # ---- norm and value, both ways, as `Param` maps them ----
+
+    def _norm_of(self, v: float) -> float:
+        if self.kind is Kind.CONTINUOUS:
+            if self.taper is not None:
+                return self.taper.position(float(v)) / self.taper.steps
+            if self.log:
+                lo, hi = math.log2(self.lo), math.log2(self.hi)
+                u = (math.log2(max(float(v), 1e-9)) - lo) / (hi - lo)
+            else:
+                u = (float(v) - self.lo) / ((self.hi - self.lo) or 1.0)
+            return min(max(u, 0.0), 1.0)
+        if self.kind is Kind.ENUM:
+            n = self.steps
+            return 0.0 if n == 0 else min(max(int(v) / n, 0.0), 1.0)
+        if self.kind is Kind.TOGGLE:
+            return 1.0 if v else 0.0
+        return 0.0
+
+    def _value_of_norm(self, u: float) -> Any:
+        if self.kind is Kind.CONTINUOUS:
+            if self.taper is not None:
+                return self.taper.map(u * self.taper.steps)
+            u = min(max(float(u), 0.0), 1.0)
+            if self.log:
+                lo, hi = math.log2(self.lo), math.log2(self.hi)
+                v = 2.0 ** (lo + u * (hi - lo))
+            else:
+                v = self.lo + u * (self.hi - self.lo)
+            return round(v) if self.integer else v
+        if self.kind is Kind.ENUM:
+            return round(u * self.steps)
+        if self.kind is Kind.TOGGLE:
+            return u >= 0.5
+        return None
 
 
 def of(panel: Any) -> PanelClient | None:
@@ -169,8 +1067,168 @@ def _local(panel: Any) -> PanelClient | None:
     reg = getattr(panel, "reg", None)
     if reg is None:
         return None
-    api = Surface(deck=SimpleNamespace(reg=reg, table=None, router=None))
-    got = panel.__dict__["client"] = PanelClient(api, ClientsDevice(api), lands=True)
+    api = Surface(deck=_PanelDeck(panel, reg))
+    got = panel.__dict__["client"] = PanelClient(
+        api, ClientsDevice(api), lands=True,
+        held=_buttons_down)
+    return got
+
+
+def _buttons_down() -> bool:
+    """Is a mouse button down in the panel's imgui? None is without a context."""
+    return imgui.get_current_context() is not None and any(
+        imgui.is_mouse_down(b) for b in (0, 1, 2))
+
+
+class _PanelDeck:
+    """The deck a panel's own client lands on: its registry, the Learn, the
+    playlist, the clock, the sequencer and the envelopes, the meta controller,
+    the device list (`HeldDevices` when it holds none), the band patches'
+    control, the displays' rows, the pad, renderer, view and loaded patch the
+    panel holds and its router's lanes, and the hot reloader, stall log, fade
+    and desk the SYSTEM page reads; no table, so no performer. The media verbs
+    and reads reach the panel's media folder and channels, device list,
+    outputs, recorder, audio engine and home; the OUTPUT page's read, its
+    render window's overlay."""
+
+    table = None
+
+    def __init__(self, panel: Any, reg: Any):
+        self.panel, self.reg = panel, reg
+
+    @property
+    def router(self) -> Any:
+        return getattr(self.panel, "router", None)
+
+    @property
+    def learn(self) -> Any:
+        return getattr(self.panel, "learn", None)
+
+    @property
+    def playing(self) -> Any:
+        return getattr(self.panel, "playing", None)
+
+    @property
+    def pad(self) -> Any:
+        return getattr(self.panel, "pad", None)
+
+    @property
+    def meta(self) -> Any:
+        return getattr(self.panel, "meta", None)
+
+    @property
+    def devices(self) -> Any:
+        got = getattr(self.panel, "devices", None)
+        return got if got is not None else HeldDevices(self.panel)
+
+    @property
+    def control(self) -> Any:
+        return getattr(self.panel, "control", None)
+
+    @property
+    def displays(self) -> Any:
+        return getattr(self.panel, "displays", None)
+
+    @property
+    def clock(self) -> Any:
+        return getattr(self.panel, "clock", None)
+
+    @property
+    def renderer(self) -> Any:
+        return getattr(self.panel, "renderer", None)
+
+    @property
+    def view(self) -> Any:
+        return getattr(self.panel, "view", None)
+
+    @property
+    def loaded_patch(self) -> Any:
+        return getattr(getattr(self.panel, "library", None), "loaded_patch", None)
+
+    @property
+    def media(self) -> Any:
+        return getattr(getattr(self.panel, "media", None), "state", None)
+
+    @property
+    def folder(self) -> Any:
+        return getattr(getattr(self.panel, "media", None), "folder", None)
+
+    @property
+    def outputs(self) -> Any:
+        return getattr(self.panel, "outputs", None)
+
+    @property
+    def recorder(self) -> Any:
+        return getattr(self.panel, "recorder", None)
+
+    @property
+    def output(self) -> Any:
+        return getattr(self.panel, "output", None)
+
+    @property
+    def audio(self) -> Any:
+        return getattr(self.panel, "audio", None)
+
+    @property
+    def home(self) -> Any:
+        return getattr(self.panel, "publish_home", None)
+
+    @property
+    def seq(self) -> Any:
+        return getattr(self.panel, "seq", None)
+
+    @property
+    def envs(self) -> Any:
+        return getattr(self.panel, "envs", None)
+
+    @property
+    def reloader(self) -> Any:
+        return getattr(self.panel, "reloader", None)
+
+    @property
+    def watchdog(self) -> Any:
+        return getattr(self.panel, "watchdog", None)
+
+    @property
+    def fade(self) -> Any:
+        return getattr(self.panel, "fade", None)
+
+    @property
+    def midi(self) -> Any:
+        return getattr(self.panel, "midi", None)
+
+
+class HeldDevices:
+    """The device list as a deck over a panel reads it when the panel holds
+    none: the hands tracker and setup the panel holds now, the tracker under
+    the role ``hands``, as `app.main` points the panel at the list's."""
+
+    def __init__(self, panel: Any):
+        self.panel = panel
+
+    @property
+    def devices(self) -> list[Any]:
+        io = getattr(self.panel, "hands", None)
+        return [] if io is None else [SimpleNamespace(kind="hands", role="hands", io=io)]
+
+    @property
+    def ctx(self) -> Any:
+        return SimpleNamespace(hand_settings=getattr(self.panel, "hand_settings", None))
+
+    def adapter(self, kind: str) -> Any:
+        """The adapter of `kind` the panel holds now: its MIDI desk, tracker or pad."""
+        return getattr(self.panel, {"midi": "midi", "hands": "hands", "gamepad": "pad"}.get(kind, ""),
+                       None)
+
+
+def layout_of(panel: Any) -> Layout:
+    """The panel's own GRAPH layout: its client's (`PanelClient.layout`), else
+    one of its own for a panel with no client."""
+    c = of(panel)
+    holder = c.__dict__ if c is not None else panel.__dict__
+    got = holder.get("layout" if c is not None else "graph_layout")
+    if got is None:
+        got = holder["layout" if c is not None else "graph_layout"] = Layout()
     return got
 
 

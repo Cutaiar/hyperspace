@@ -8,8 +8,7 @@ from support.graph_edit import free_rig
 from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
-from hyperspace import envelope, graphview, ui_graph, ui_menu, ui_seq, undo
-from hyperspace import ui_effect_picker as fxpick
+from hyperspace import envelope, graphview, ui_client, ui_graph, ui_menu, ui_seq, undo
 from hyperspace.routing import Bindings, Router
 
 from ._2 import bank_rig, bank_undo  # noqa: F401
@@ -66,9 +65,7 @@ def test_a_node_with_several_inlets_asks_which_on_release_and_a_source_takes_ove
     assert "channel.a" in e.said and "nothing now" in e.said
 
 
-def test_the_picker_offers_every_effect_file_and_each_cloud_device():
-    got = fxpick.specs_of(["wave", "mystery"], {"wave": type("S", (), {"name": "wave"})()})
-    assert [s.name for s in got] == ["wave", "mystery"] and got[1].label == "mystery"
+def test_the_picker_offers_each_cloud_device():
     # device ▸ reads the graph section's renderer (`edit.render` is its last graph)
     devs = [NS(kind="cloud", role="scan"), NS(kind="kinect", role="room"), NS(kind="midi", role="x")]
     gs = NS(renderer=NS(cloud_source=devs))
@@ -100,14 +97,20 @@ def test_an_envelope_added_or_removed_is_one_undo_step_through_its_bank(bank_rig
     rig = bank_rig
     try:
         u, settle = bank_undo(rig, env=rig.envs)
-        n = ui_seq.add_env(rig.panel, rig.envs)
+        c = ui_client.of(rig.panel)
+        depth = len(u.stack)
+        n = ui_seq.add_env(rig.panel)
+        c.frame()                                   # what it sent lands
         settle()
         assert n == 6 and rig.envs.ids() == [1, 2, 3, 4, 5, 6] and "env.6.decay" in rig.reg
-        assert ui_seq.open_env(rig.panel, rig.seq, rig.envs) == 6
+        assert len(u.stack) == depth + 1
+        assert ui_seq.open_env(rig.panel, c.sequencer()) == 6
         frame(rig.panel, "seq")
-        assert ui_seq.remove_env(rig.panel, rig.envs, 6)
+        assert ui_seq.remove_env(rig.panel, 6)
+        c.frame()
         settle()
         assert rig.envs.ids() == [1, 2, 3, 4, 5] and "env.6.decay" not in rig.reg
+        assert len(u.stack) == depth + 2
         assert u.undo() and rig.envs.ids() == [1, 2, 3, 4, 5, 6]
         assert u.undo() and rig.envs.ids() == [1, 2, 3, 4, 5]
         assert u.redo() and rig.envs.ids() == [1, 2, 3, 4, 5, 6]
@@ -127,7 +130,8 @@ def test_a_full_bank_refuses_another_lfo_or_envelope(bank_rig):  # noqa: F811
     # each bank's own door beside the canvas's: an envelope has the SEQ page's
     # chip, an LFO the canvas alone
     adds = {"lfo": (rig.lfos, lambda: None, "lfo.5"),
-            "env": (rig.envs, lambda: ui_seq.add_env(panel, rig.envs), "env.6")}
+            "env": (rig.envs, lambda: (ui_client.of(panel).frame(), ui_seq.add_env(panel))[1],
+                    "env.6")}
     for scheme, (bank, add, nid) in adds.items():
         # with room: allowed
         assert bank.can_add() and ui_graph.add_refusal(panel, scheme) is None
@@ -151,8 +155,9 @@ def test_lane_envelopes_are_never_removed(bank_rig):  # noqa: F811
     try:
         depth = len(u.stack)
         for n in envelope.LANE_ENVS:
-            assert not ui_seq.remove_env(rig.panel, rig.envs, n)
-        assert not ui_seq.remove_env(rig.panel, rig.envs, 12)     # no such envelope
+            assert not ui_seq.remove_env(rig.panel, n)
+        assert not ui_seq.remove_env(rig.panel, 12)     # no such envelope
+        ui_client.of(rig.panel).frame()
         settle()
         assert rig.envs.ids() == [1, 2, 3, 4, 5] and len(u.stack) == depth
     finally:

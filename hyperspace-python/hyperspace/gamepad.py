@@ -53,12 +53,25 @@ import sys
 import threading
 import time
 import warnings
-from dataclasses import dataclass, replace
 
 import glfw
 
 from .pads import gesture, models, sony
-from .pads.models import LFN, LP, RFN, RP, TOUCH
+from .pads.lanes import (
+    AXES,
+    AXIS_RESTS,
+    COMPASS,
+    DIAL_LANES,
+    DIAL_SIDES,
+    LANE_LABELS,
+    LANE_RESTS,
+    LANES,
+    MOTION_SCHEME,
+    PAIR_SCHEME,
+    TOUCH_SCHEME,
+    control_name,
+)
+from .pads.models import LFN, LP, RFN, RP, TOUCH, shown_model
 from .world import turn_params
 
 # raw button indices (captured; stick clicks follow the SDL layout). The
@@ -103,21 +116,11 @@ SONY_GLFW_BUTTONS = {0: X, 1: A, 2: B, 3: Y, 4: LB, 5: RB, 8: VIEW, 9: MENU,
 SONY_GLFW_AXES = (0, 1, 2, 5, 3, 4)
 XBOX_RAW_MAX = 32          # an Xbox-mapped pad's raw buttons kept, below the extras
 
-# the touchpad's and the sensors' schemes, fed by the pad device
-TOUCH_SCHEME, MOTION_SCHEME = "touch", "motion"
+# the touchpad's and the sensors' schemes, fed by the pad device; the
+# axes as continuous lanes, each in [0, 1] (`pads.lanes`)
 EXTRA_SCHEMES = (TOUCH_SCHEME, MOTION_SCHEME)
-
-# the axes as continuous lanes (routing's `axis` scheme), each in [0, 1]:
-# a stick rests at 0.5 with up and right high, a trigger rests at 0
-AXES = ("LX", "LY", "RX", "RY", "LT", "RT")
-AXIS_LABELS = ("left stick X", "left stick Y", "right stick X", "right stick Y",
-               "left trigger", "right trigger")
-AXIS_RESTS = (0.5, 0.5, 0.5, 0.5, 0.0, 0.0)
 STICKS = frozenset(AXES[:4])      # centred: a learn on one lands a push
 
-# a pair's lane, its scheme (routing_sources.PAIR_SCHEME, restated:
-# nothing above pads/ is imported here)
-PAIR_SCHEME = "pair"
 
 # how far from rest an axis must travel to complete a learn
 LEARN_TRAVEL = 0.4
@@ -133,210 +136,6 @@ W_PLANES = ("XW", "YW", "ZW")
 W_RATE_PER_S = 2.0    # rate units a second at full throw (a plane's default is 1×)
 DEPTH_OCTAVES_PER_S = 2.4
 
-
-# ---------------------------------------------------------------- the layout
-# The pad drawn on screen (ui_pad.py), the APC40's `LAYOUT` for a gamepad:
-# every control a row can name, where it sits on the device, and a short
-# glyph. Two bands, in a unit grid (x right, y down) that draws like an
-# Xbox pad's face: the buttons, the sticks and the D-pad above, the six
-# axes as lanes under them — a trigger is an axis, so LT and RT are
-# lanes, not a shape of their own.
-#
-#   LB RB            the bumpers, over each stick
-#   LS RS            a stick's click (pad:LSTICK), the well drawn round
-#                    with the live stick in it
-#   A B X Y          the face buttons, in their diamond
-#   BACK START       pad:VIEW and pad:MENU, with the Xbox button (XBOX)
-#   SHR              pad:SHARE, on a pad that has one
-#   ↑ ↓ ← →          the D-pad (hat:N …)
-#   LX LY RX RY      the sticks' axes, and LT RT the triggers' — lanes
-
-
-@dataclass(frozen=True)
-class Control:
-    """One control of the pad: its routing source (``pad:S``, ``hat:N``,
-    ``axis:LX``), its kind (button, stick, axis), its glyph, and where it
-    sits (x, y, w, h in layout units)."""
-
-    source: str
-    kind: str
-    glyph: str
-    x: float
-    y: float
-    w: float
-    h: float
-
-    @property
-    def name(self) -> str:
-        """The control in words ("left bumper")."""
-        return control_name(self.source) or self.source
-
-    @property
-    def address(self) -> str:
-        return self.source.partition(":")[2]
-
-
-# the buttons in words, for the hovers; a face button is "A button"
-FACE_WORDS = models.FACE_WORDS
-_BUTTON_NAMES = {
-    "LB": "left bumper", "RB": "right bumper", "VIEW": "BACK (View)",
-    "MENU": "START (Menu)", "GUIDE": "Xbox button", "SHARE": "Share",
-    "LSTICK": "left stick click", "RSTICK": "right stick click",
-    "TOUCH": "touchpad click", "LP": "left back button", "RP": "right back button",
-    "LFN": "left Fn button", "RFN": "right Fn button",
-}
-
-
-def control_name(source: str) -> str | None:
-    """The control a routing source names, in words ("pad:LB" → "left
-    bumper", "hat:N" → "d-pad up", "axis:LT" → "left trigger"), or None
-    for a source no gamepad sends."""
-    scheme, _, addr = source.partition(":")
-    if scheme == "pad":
-        if addr in FACE_WORDS:
-            return f"{FACE_WORDS[addr]} button"
-        return _BUTTON_NAMES.get(addr) if addr in ALL_BUTTONS else None
-    if scheme == "hat":
-        return f"d-pad {models.HAT_WORDS[addr]}" if addr in HATS else None
-    if scheme == "axis":
-        return LANE_LABELS[LANES.index(addr)] if addr in LANES else None
-    if scheme == TOUCH_SCHEME and addr in gesture.TOUCH_LANES:
-        return gesture.TOUCH_LABELS[gesture.TOUCH_LANES.index(addr)]
-    if scheme == MOTION_SCHEME and addr in gesture.MOTION_LANES:
-        return gesture.MOTION_LABELS[gesture.MOTION_LANES.index(addr)]
-    return None
-
-
-def _layout() -> list[Control]:
-    out: list[Control] = []
-
-    def btn(name: str, glyph: str, x: float, y: float, w: float, h: float) -> None:
-        out.append(Control(f"pad:{name}", "button", glyph, x, y, w, h))
-
-    # the bumpers, and the left stick's well under its own
-    btn("LB", "LB", 0.3, 0.0, 2.4, 0.8)
-    btn("RB", "RB", 9.8, 0.0, 2.4, 0.8)
-    out.append(Control("pad:LSTICK", "stick", "LS", 0.3, 1.0, 2.4, 2.6))
-    # the middle: BACK and START, the Xbox button, Share beside it
-    btn("VIEW", "BACK", 3.6, 0.9, 1.5, 0.8)
-    btn("MENU", "START", 5.3, 0.9, 1.5, 0.8)
-    btn("GUIDE", "XBOX", 4.45, 1.75, 1.5, 0.8)
-    btn("SHARE", "SHR", 6.4, 1.75, 1.3, 0.8)
-    # the D-pad, as a cross between the left stick and the middle
-    for name, glyph, dx, dy in (("N", "↑", 1.15, 0.0), ("W", "←", 0.0, 0.95),
-                                ("E", "→", 2.3, 0.95), ("S", "↓", 1.15, 1.9)):
-        out.append(Control(f"hat:{name}", "button", glyph, 2.75 + dx, 2.6 + dy, 1.15, 0.9))
-    # the face buttons, in their diamond, and the right stick under them
-    # (the Xbox face's own letters: a model with its own says so, `Model.glyphs`)
-    for name, glyph, dx, dy in (("N", "Y", 1.25, 0.0), ("W", "X", 0.0, 1.05),
-                                ("E", "B", 2.5, 1.05), ("S", "A", 1.25, 2.1)):
-        btn(name, glyph, 8.6 + dx, 0.95 + dy, 1.25, 1.0)
-    out.append(Control("pad:RSTICK", "stick", "RS", 9.1, 4.2, 2.4, 2.5))
-    # the axes, as lanes across the foot
-    for k, name in enumerate(AXES):
-        out.append(Control(f"axis:{name}", "axis", name, 0.3 + k * 2.05, 6.85, 1.95, 0.65))
-    return out
-
-
-LAYOUT: list[Control] = _layout()
-LAYOUT_W = max(c.x + c.w for c in LAYOUT)
-LAYOUT_H = max(c.y + c.h for c in LAYOUT)
-_BY_SOURCE = {c.source: c for c in LAYOUT}
-
-
-# ---- a pad's own face ----
-# The layout above is the Xbox's. A pad whose model has more draws more,
-# in the room the Xbox face leaves: the touchpad across the top (its click
-# `pad:TOUCH`, every ``touch:`` row on it), a tilt bubble under the left
-# stick (every ``motion:`` row on it), the Edge's back buttons and Fn
-# buttons between the D-pad and the right stick — and every glyph its own
-# face's (✕ for ``pad:S``). The rows keep the canonical names.
-_EXTRA_CONTROLS = {
-    "touch": Control("pad:TOUCH", "touchpad", "TOUCH", 3.0, 0.0, 6.5, 0.8),
-    "motion": Control("motion:roll", "tilt", "TILT", 0.3, 3.75, 2.3, 2.9),
-    "back": (Control("pad:LP", "button", "L4", 5.3, 4.6, 1.6, 0.8),
-             Control("pad:RP", "button", "R4", 7.2, 4.6, 1.6, 0.8)),
-    "fn": (Control("pad:LFN", "button", "LFn", 5.3, 5.55, 1.6, 0.7),
-           Control("pad:RFN", "button", "RFn", 7.2, 5.55, 1.6, 0.7)),
-}
-_LAYOUTS: dict[str, list[Control]] = {}
-
-
-def layout_for(model) -> list[Control]:
-    """The controls to draw for `model` (pads.models.Model, or None: the
-    Xbox face, `LAYOUT`): the Xbox layout with the model's glyphs, then
-    the extras its caps name (`_EXTRA_CONTROLS`). Kept per model."""
-    if not models.is_model(model) or (not model.glyphs and not model.caps):
-        return LAYOUT
-    got = _LAYOUTS.get(model.id)
-    if got is not None:
-        return got
-    out: list[Control] = []
-    for c in LAYOUT:
-        name = c.address if c.source.startswith(("pad:", "axis:")) else ""
-        have = f"{models.HAT_PREFIX}{c.address}" if c.source.startswith("hat:") else c.address
-        if c.source.startswith(("pad:", "axis:", "hat:")) and not model.has_control(have):
-            continue                   # a single Joy-Con: no right stick, no D-pad
-        out.append(replace(c, glyph=models.glyph(model, name, c.glyph)) if name else c)
-    for cap in ("touch", "motion", "back", "fn"):
-        if model.has(cap):
-            extra = _EXTRA_CONTROLS[cap]
-            for c in (extra if isinstance(extra, tuple) else (extra,)):
-                out.append(replace(c, glyph=models.glyph(model, c.address, c.glyph))
-                           if c.kind == "button" else c)
-    _LAYOUTS[model.id] = out
-    return out
-
-
-def shown_model(pad):
-    """The model the on-screen pad draws: the one read now, else the one
-    the entry's ``controller =`` names, else None (the Xbox face)."""
-    m = getattr(pad, "model", None) if getattr(pad, "on", False) else None
-    if models.is_model(m):
-        return m
-    spec = models.parse_spec(getattr(pad, "controller", "any") or "any")
-    return models.MODELS.get(spec) if spec else None
-
-
-def control_in(layout: list[Control], source: str) -> Control | None:
-    """The control of `layout` a source names: as `control`, and every
-    ``touch:`` row on the touchpad, every ``motion:`` row on the tilt —
-    unqualified sources only, as the layout's own are."""
-    scheme, _, _addr = source.partition(":")
-    if scheme in (TOUCH_SCHEME, MOTION_SCHEME):
-        kind = "touchpad" if scheme == TOUCH_SCHEME else "tilt"
-        return next((c for c in layout if c.kind == kind), None)
-    c = control(source)
-    if c is not None:
-        return next((d for d in layout if d.source == c.source), c)
-    return next((d for d in layout if d.source == source), None)
-
-
-def control(source: str) -> Control | None:
-    """The layout's control a routing source names, or None. An axis row
-    may address its lane by number (``axis:4``, what an older file holds),
-    which names the same control as ``axis:LT``."""
-    c = _BY_SOURCE.get(source)
-    if c is not None:
-        return c
-    scheme, _, addr = source.partition(":")
-    if scheme == "axis" and addr.isdigit() and int(addr) < len(AXES):
-        return _BY_SOURCE.get(f"axis:{AXES[int(addr)]}")
-    return None
-
-
-def glyph(source: str) -> str | None:
-    """The glyph of the control a source names ("pad:LB" → "LB",
-    "hat:N" → "↑"), None for a source no gamepad sends."""
-    c = control(source)
-    return c.glyph if c is not None else None
-
-
-def named(source: str) -> str | None:
-    """A control in the words a message uses: the glyph, then its name
-    ("LB (left bumper)"), or None when the pad has no such control."""
-    c = control(source)
-    return f"{c.glyph} ({c.name})" if c is not None else None
 
 # ---- the dial: each stick also read as a clock face ----
 # A stick's angle picks one of DIAL equal sectors — sector 0 straight up,
@@ -358,19 +157,11 @@ def named(source: str) -> str | None:
 #          so a sweep round the rim crossfades one parameter into the next;
 #          at any angle two neighbours share the radius between them.
 DIAL = 8
-COMPASS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 DIAL_MODES = ("petal", "blend")
 DIAL_STICKY = 0.15
 DIAL_STICKS = {"L": (AX_LX, AX_LY), "R": (AX_RX, AX_RY)}
-DIAL_LANES = tuple(f"{s}.{c}" for s in DIAL_STICKS for c in COMPASS)
-DIAL_LABELS = tuple(f"{'left' if s == 'L' else 'right'} dial {c}"
-                    for s in DIAL_STICKS for c in COMPASS)
+assert tuple(DIAL_STICKS) == DIAL_SIDES       # the dial's lanes in `DIAL_LANES` order
 DIAL_DEFAULT = {"L": "petal", "R": "blend"}
-
-# every axis lane in `Pad.lanes` order: the six, then the dial's
-LANES = AXES + DIAL_LANES
-LANE_LABELS = AXIS_LABELS + DIAL_LABELS
-LANE_RESTS = AXIS_RESTS + (0.0,) * len(DIAL_LANES)
 
 
 def dial(x: float, y: float, mode: str = "petal", held: int | None = None,
@@ -1265,16 +1056,6 @@ def _learn_extra(pad, learn=None) -> tuple[str, str, bool] | None:
         for name, b in (("roll", base[1]), ("pitch", base[2])):
             if abs(m[name] - b) >= GESTURE_LEARN:
                 return MOTION_SCHEME, name, True
-    return None
-
-
-def paired_with(source: str, model=None) -> str | None:
-    """The other pole of the natural pair the discrete control `source` is on
-    (``hat:N`` → ``hat:S``), None when it is on none of `model`'s."""
-    for a, b in models.natural_pairs(model if models.is_model(model) else None):
-        a, b = models.pole_source(a), models.pole_source(b)
-        if source in (a, b):
-            return b if source == a else a
     return None
 
 

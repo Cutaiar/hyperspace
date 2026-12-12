@@ -181,7 +181,7 @@ def test_a_bindings_six_moves_its_hands_and_channel_ids_and_nothing_else():
                         {"source": "key:F10", "target": "ghost.mirror", "op": "toggle"}]}
     assert "tools/migrate_library.py" in routing.refusal(six)
     out, notes = B.migrate(six)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/18"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("key:F9", "hands.1.on"),
         ("cc:0:51", "hands.sel.return"), ("cc:0:52", "channel.c.jog"),

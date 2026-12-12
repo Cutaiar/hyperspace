@@ -146,7 +146,7 @@ def test_a_bindings_five_moves_its_effect_ids_and_nothing_else():
                          {"source": "key:F10", "target": "tempo.tap", "op": "fire"}]}
     assert "tools/migrate_library.py" in routing.refusal(five)
     out, notes = B.migrate(five)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/18"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("key:F9", "acid.1.on"), ("param:acid.2.mix", "bridge:4"), ("key:F10", "tempo.tap")]
     assert out["units"] == {"fx.depth": "taper"}

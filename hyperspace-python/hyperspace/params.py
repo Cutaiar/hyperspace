@@ -77,8 +77,8 @@ from typing import Any, NamedTuple
 
 from . import fractal, groupwords, patterns, tapers, undo, writes
 from . import ghost as ghosts
-from .analyzer import CURVES, F_HI, F_LO, Q_HI, Q_LO
 from .bands import CEIL, NORMS, SHAPERS
+from .bandshape import CURVES, F_HI, F_LO, Q_HI, Q_LO
 from .fx import FACE_MAPS, FxState
 from .fx import declare as declare_fx
 from .geometry import EYE_DISTANCE, EYE_FOV, PLANE_NAMES, SHAPES
@@ -478,17 +478,22 @@ class Param:
 
     def set_value(self, v: float) -> None:
         """Set a real value, clamped (or wrapped) into range."""
+        self.set(self.value_in_range(v))
+
+    def value_in_range(self, v: float):
+        """What `set_value(v)` writes: `v` on a detent of a taper, else
+        clamped (or wrapped) into range and rounded for an integer. Writes
+        nothing."""
         if self.kind is not Kind.CONTINUOUS:
             raise TypeError(f"{self.id} is {self.kind.value}, not continuous")
         if self.taper is not None:
-            self.set(self.taper.map(self.taper.unmap(v)))
-            return
+            return self.taper.map(self.taper.unmap(v))
         if self.wrap:
             span = self.hi - self.lo
             v = self.lo + (v - self.lo) % span
         else:
             v = _clamp(v, self.lo, self.hi)
-        self.set(round(v) if self.integer else v)
+        return round(v) if self.integer else v
 
     def position(self) -> int:
         """Detent index of the current setting, 0..steps."""
@@ -500,11 +505,13 @@ class Param:
         return round(self._raw_norm(v) * self.steps)
 
     def set_position(self, p: int) -> None:
+        self.set(self._value_at_position(p))
+
+    def _value_at_position(self, p: int):
         p = _clamp(int(p), 0, self.steps)
         if self.taper is not None:
-            self.set(self.taper.map(p))
-        else:
-            self.set(self._raw_value(p / self.steps))
+            return self.taper.map(p)
+        return self._raw_value(p / self.steps)
 
     def _raw_norm(self, v: float) -> float:
         if self.log:
@@ -536,16 +543,25 @@ class Param:
 
     def set_norm(self, u: float) -> None:
         """Set from a float in [0, 1] — what a MIDI value or a fader is."""
+        if self.kind is Kind.TRIGGER:
+            if u >= 0.5:
+                self.fire()
+        elif self.kind is not Kind.TEXT:
+            self.set(self.value_at_norm(u))
+
+    def value_at_norm(self, u: float):
+        """What `set_norm(u)` writes on a param that is not a trigger: a
+        continuous one's nearest detent, a choice's index, a toggle's state.
+        Writes nothing."""
         u = _clamp(float(u), 0.0, 1.0)
         k = self.kind
         if k is Kind.CONTINUOUS:
-            self.set_position(round(u * self.steps))
-        elif k is Kind.ENUM:
-            self.set(round(u * self.steps))
-        elif k is Kind.TOGGLE:
-            self.set(u >= 0.5)
-        elif k is Kind.TRIGGER and u >= 0.5:
-            self.fire()
+            return self._value_at_position(round(u * self.steps))
+        if k is Kind.ENUM:
+            return round(u * self.steps)
+        if k is Kind.TOGGLE:
+            return u >= 0.5
+        raise TypeError(f"{self.id} is {k.value}: it has no value to set")
 
     # ---- discrete moves ----
 

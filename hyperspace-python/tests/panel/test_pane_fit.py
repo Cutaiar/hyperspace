@@ -89,7 +89,7 @@ def test_every_section_stays_inside_the_pane_at_every_layout(tmp_path, monkeypat
             r.reg["grip.on"].set(True)
             r.reg["grip.inertia"].set(True)
         d = _focus_rig(r, monkeypatch, layout)
-        r.reg["ui.page"].set(PAGE_KEYS.index(key))
+        r.panel.go_page(PAGE_KEYS.index(key))
         d.run(d.wait(4))
         st = _st(r)
         assert key in st["pane_drawn"]
@@ -556,13 +556,13 @@ def _ghost_rects(rig, monkeypatch, display, panel_w):
         return rec
     real_block = hp.ghost_node
 
-    def block(panel, node):
+    def block(panel, node, **kw):
         if node != "hands.1":
-            return real_block(panel, node)
+            return real_block(panel, node, **kw)
         right.append(imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x)
         live[0] = True
         try:
-            return real_block(panel, node)
+            return real_block(panel, node, **kw)
         finally:
             live[0] = False
     with monkeypatch.context() as m:
@@ -684,7 +684,7 @@ def _players_section(tmp_path, monkeypatch, side):
         d.run(d.wait(2))
         st = ui_graph._state(r.panel)
         st["side_w"] = side
-        r.reg["ui.page"].set(PAGE_KEYS.index("players"))
+        r.panel.go_page(PAGE_KEYS.index("players"))
         d.run(d.wait(4))
         (x, _y), (w, _h) = st["details_rect"]
         ids = [k for k in d.rects if k.startswith("players.") and k != "players.open"]

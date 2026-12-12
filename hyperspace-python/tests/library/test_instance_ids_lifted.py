@@ -305,7 +305,7 @@ def test_a_bindings_ten_gets_only_the_rename():
                         {"source": "param:cloud.3.instances", "target": "b:1", "op": "abs"},
                         {"source": "key:Z", "target": "shape.1.reset", "op": "fire"}]}
     out, notes = bindings.migrate(doc)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/18"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("param:instances.1.rate", "b:0"), ("param:instances.4.count", "b:1"),
         ("key:Z", "shape.1.reset")]
@@ -333,7 +333,7 @@ def test_the_app_reads_no_twenty_and_no_old_copies_id():
                                                         where="t")
     with pytest.raises(ValueError, match="run tools/migrate_library.py"):
         patches.forward({"schema": "hyperspace.patch/11", "name": "p"})
-    assert "hyperspace.bindings/17" in routing.refusal({"schema": "hyperspace.bindings/10",
+    assert "hyperspace.bindings/18" in routing.refusal({"schema": "hyperspace.bindings/10",
                                                        "bindings": []})
     for old in ("view.instances", "view.inst_amp", "view.anything", "cloud.1.instances",
                 "cloud.12.inst_persp"):

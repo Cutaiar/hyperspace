@@ -7,11 +7,11 @@ import json
 import pytest
 from support.fx import PageRig
 from support.routing import legacy6_routes
-from support.ui_shell import frame
+from support.ui_shell import frame, give_client
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.undo import boot, settle
 
-from hyperspace import patterns, routing, ui, ui_pattern, ui_routing, undo
+from hyperspace import patterns, routing, ui, ui_client, ui_pattern, ui_routing, undo
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.routing import Binding, Bindings, Router
 
@@ -49,6 +49,7 @@ class FacesRig(PageRig):
         self.rects.clear()
         self.texts.clear()
         self.wrapped.clear()
+        ui_client.frame(self.panel)     # first, as `Panel._draw` runs it: what was sent lands
         imgui.new_frame()
         imgui.set_next_window_pos(imgui.ImVec2(0, 0))
         imgui.set_next_window_size(imgui.ImVec2(PANEL_W, self.size[1]))
@@ -62,30 +63,47 @@ class FacesRig(PageRig):
 def faces(tmp_path, monkeypatch):
     r = FacesRig(tmp_path, monkeypatch)
     r.panel.router = Router(r.reg, Bindings([]))
+    give_client(r.panel, r.reg, control=r.panel.control)
     r.reg["shape.1.faces"].set(True)
     yield r
     r.close()
 
 
 def _an_undriven_input_offers_the_conventions_source_and_stays_here(faces, monkeypatch):
-    faces.reg["ui.page"].set(ui.PAGE_KEYS.index("graph"))
+    faces.panel.go_page(ui.PAGE_KEYS.index("graph"))
     faces.reg["pattern.1.mode"].set(4)
     names = faces.panel.audio.controls().chain.band_names
     assert ui_pattern.suggest(faces.panel, 0) == ("lane@analyzer:0", names[0])
     assert ui_pattern.suggest(faces.panel, patterns.HUE) == ("lfo:0", "LFO 1")
     assert ui_pattern.suggest(faces.panel, patterns.SPREAD) == ("lfo:1", "LFO 2")
-    asked = []
-    real = ui_routing.add_route
-    monkeypatch.setattr(ui_routing, "add_route",
-                        lambda panel, pid, **kw: (asked.append((pid, kw)), real(panel, pid, **kw))[1])
     faces.frame()
     faces.click("route.pattern.1.mod.0")
-    assert asked == [("pattern.1.mod.0", {"source": "lane@analyzer:0", "depth": ui_pattern.ROUTE_DEPTH})]
     (b,) = faces.panel.router.table.routes_to("pattern.1.mod.0")
     assert (b.source, b.op, b.value) == ("lane@analyzer:0", "push", ui_pattern.ROUTE_DEPTH)
-    assert faces.reg["ui.page"].value == ui.PAGE_KEYS.index("graph")
+    assert b.motion == DEFAULT_ROUTE_FEEL
+    assert faces.panel.page == ui.PAGE_KEYS.index("graph")
     faces.frame()
     assert "drv.pattern.1.mod.0" in faces.rects and "route.pattern.1.mod.0" not in faces.rects
+
+
+def _a_performer_landing_first_makes_the_route_ask_replace_or_keep(faces, monkeypatch):
+    table = faces.panel.router.table
+    faces.reg["pattern.1.mode"].set(4)
+    c = ui_client.of(faces.panel)
+    real = c.send
+
+    def send(*commands, **kw):
+        table.add(Binding("hand:0", "pattern.1.mod.0", "push", 0.25))   # a learn lands first
+        return real(*commands, **kw)
+    monkeypatch.setattr(c, "send", send)
+    faces.click("route.pattern.1.mod.0")
+    assert [b.source for b in table.routes_to("pattern.1.mod.0")] == ["hand:0"]
+    q = ui_routing.route_asked(faces.panel)
+    assert q is not None and (q["type"], q["detail"]["target"]) == ("replace", "pattern.1.mod.0")
+    assert ui_routing.answer_question(faces.panel, q, "replace").ok
+    (b,) = table.routes_to("pattern.1.mod.0")
+    assert (b.source, b.value) == ("lane@analyzer:0", ui_pattern.ROUTE_DEPTH)
+    assert ui_routing.route_asked(faces.panel) is None
 
 
 def _a_routed_input_shows_its_source_and_a_click_opens_routing(faces):
@@ -98,7 +116,7 @@ def _a_routed_input_shows_its_source_and_a_click_opens_routing(faces):
     assert "drv.pattern.1.mod.1" in faces.rects
     assert "drv.pattern.1.mod.0" not in faces.rects                   # nothing on SCALE
     faces.click("drv.pattern.1.mod.1")
-    assert faces.reg["ui.page"].value == ui.PAGE_KEYS.index("routing")
+    assert faces.panel.page == ui.PAGE_KEYS.index("routing")
     assert ui_routing._state(faces.panel)["find"] == "pattern.1.mod.1"
 
 
@@ -113,6 +131,7 @@ def _a_meta_control_on_an_input_is_named_and_nothing_is_offered(faces):
 
 @pytest.mark.parametrize("scenario", [
     _an_undriven_input_offers_the_conventions_source_and_stays_here,
+    _a_performer_landing_first_makes_the_route_ask_replace_or_keep,
     _a_routed_input_shows_its_source_and_a_click_opens_routing,
     _a_meta_control_on_an_input_is_named_and_nothing_is_offered,
 ], ids=lambda f: f.__name__.lstrip("_"))
@@ -131,13 +150,15 @@ def test_routing_add_lands_a_lane_push_and_delete_removes_only_it(rig, tmp_path)
     panel, reg = rig.panel, rig.reg
     router = _with_router(rig, tmp_path)
     frame(panel, "routing")
-    b = ui_routing.add_route(panel, "shape.1.bright", depth=0.5)
-    assert b.source == "lane@analyzer:0" and b.op == "push" and b.value == 0.5
+    assert ui_routing.add_route(panel, "shape.1.bright", depth=0.5)["source"] == "lane@analyzer:0"
+    b = router.table.owner("shape.1.bright")
+    assert b.op == "push" and b.value == 0.5
     assert b.motion == DEFAULT_ROUTE_FEEL        # a new route is the smooth spring
     assert router.table.routes_to("shape.1.bright") == [b]
     frame(panel)
     reg["band.select"].set(3)
-    b2 = ui_routing.add_route(panel, "shape.1.scale", depth=-0.25)
+    ui_routing.add_route(panel, "shape.1.scale", depth=-0.25)
+    b2 = router.table.owner("shape.1.scale")
     assert b2.source == "lane@analyzer:3" and b2.value == -0.25
     frame(panel)
     router.table.remove(b)

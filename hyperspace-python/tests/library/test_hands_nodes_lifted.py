@@ -225,7 +225,7 @@ def test_a_machines_rows_on_a_guide_are_renamed_and_on_the_hands_opacity_dropped
            "units": {"depth": "taper"}}
     assert "run tools/migrate_library.py" in routing.refusal(doc)
     out, notes = bindings.migrate(copy.deepcopy(doc))
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/18"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("note:0:53", "hands.1.guide.show"), ("note:0:55", "hands.2.guide.tethers"),
         ("note:0:54", "output.1.picture")]

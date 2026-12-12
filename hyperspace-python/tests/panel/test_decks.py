@@ -17,12 +17,14 @@ from hyperspace import (
     gamepad,
     node_desk,
     ui,
+    ui_client,
     ui_desk,
     ui_graph,
     ui_pad,
     ui_routing,
     undo,
 )
+from hyperspace.pads import layout
 from hyperspace.pads.models import MODELS
 from hyperspace.routing import Binding
 from hyperspace.ui import Panel
@@ -34,8 +36,12 @@ AT_REST = (0.0, 0.0, 0.0, 0.0, -1.0, -1.0)
 # ---- the on-air inset and the head's clause ----
 
 
-def _header_words(panel, table, monkeypatch) -> tuple[list[str], list[str]]:
-    """`ui_desk._header` drawn, wide: what it says, and what it says in the micro face."""
+def _header_words(panel, monkeypatch) -> tuple[list[str], list[str]]:
+    """`ui_desk._header` drawn, wide, over the desk as the client reads it now: what it says,
+    and what it says in the micro face."""
+    client = ui_client.of(panel)
+    client.frame()
+    desk = client.desk()
     said, micro = [], []
     real, real_micro = imgui.text_colored, ui._micro
     monkeypatch.setattr(imgui, "text_colored", lambda c, s: (said.append(s), real(c, s))[1])
@@ -44,7 +50,7 @@ def _header_words(panel, table, monkeypatch) -> tuple[list[str], list[str]]:
     imgui.set_next_window_size(imgui.ImVec2(1600, 80))
     imgui.begin("probe")
     try:
-        ui_desk._header(panel, table)
+        ui_desk._header(panel, desk)
     finally:
         imgui.end()
         imgui.end_frame()
@@ -74,7 +80,7 @@ def _window(shell, deck_rows, *, away=False, model=None):
     """The real window on a stand-in `NodeDesk` for the panel's table."""
     panel = shell.panel
     panel.desk = False
-    panel.reg["ui.pad_diagram"].set(True)
+    panel.pad_diagram = True
     imgui.get_io().display_size = imgui.ImVec2(1400, 900)
     io = StandIn(model)
     panel.pad = io
@@ -120,8 +126,8 @@ def test_wherever_a_decks_rows_show_the_deck_is_said_and_red_off_air(rig, monkey
             m.setattr(table, "node_rows", lambda role=None, row=row: [row])
             m.setattr(table, "node_row_away", lambda b, _role=None, away=node_away: away)
             m.setattr(ui_desk, "_deck_words",
-                      lambda p, t: ("deck 1 · on air", "the desk plays deck 2", True))
-            said, micro = _header_words(shown, table, m)
+                      lambda d: ("deck 1 · on air", "the desk plays deck 2", True))
+            said, micro = _header_words(shown, m)
         assert "deck 1 · on air · the desk plays deck 2" in said
         assert not any("True" in s or "False" in s for s in said)
         assert ("node · 1 · other deck" if node_away else "node · 1") in micro
@@ -134,9 +140,9 @@ def test_wherever_a_decks_rows_show_the_deck_is_said_and_red_off_air(rig, monkey
     dev._acted_on = elsewhere
     dev.steers = lambda _r: True
     assert gamepad.AX_LX in dev.quiet_stick(MODELS["joycon-l"], panel.reg)      # on deck 2
-    assert not ui_pad._stick_quiet(panel, "axis:LX")                          # as drawn here
-    c = gamepad.control_in(gamepad.layout_for(MODELS["joycon-l"]), "axis:LX")
     frame(panel)
+    assert not ui_pad._stick_quiet(panel, "axis:LX")                          # as drawn here
+    c = layout.control_in(layout.layout_for(MODELS["joycon-l"]), "axis:LX")
     assert ui_pad.says(panel, c, row) == "Filled here"
     table.node_desk = None
 

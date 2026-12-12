@@ -29,7 +29,9 @@ from hyperspace.learn import LANE_DEPTH
 from hyperspace.params import PLANES, Kind
 from hyperspace.players import Players
 from hyperspace.routing import Binding, Bindings, Router
+from hyperspace.surface import ClientsDevice, Surface
 from hyperspace.ui import Panel
+from hyperspace.ui_client import PanelClient
 from panel._1 import TALL, shape_pane
 from panel._3 import ANALYZER_NODE, list_analyzer
 
@@ -313,6 +315,7 @@ def _learn_desk_and_hand(rig, monkeypatch):
     # not modulatable: a knob may still set it, a hand may not
     # (no page draws such a knob, so a drawn knob stands in, made one)
     monkeypatch.setattr(rig.reg["shape.1.bright"], "modulatable", False)
+    panel.client.described.pop("shape.1.bright", None)    # the client describes it again
     _, items = menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
     assert _learn_items(items) == ["Learn desk"]
     # a file path: nothing to learn (a knob cannot set a path)
@@ -361,8 +364,14 @@ PAD = Dev(role="xbox", kind="gamepad", entry={"controller": "xbox"}, status="los
 
 
 def _panel(players):
-    return SimpleNamespace(devices=Regs(APC, FLX, PAD), meta=SimpleNamespace(players=players),
-                           _desk_target=lambda a: True, _hand_sides=list)
+    """A panel whose client reads the players off a stand-in meta controller of one deck."""
+    deck = SimpleNamespace(name="one")
+    meta = SimpleNamespace(players=players, decks=(deck,), pointers={},
+                           deck_for=lambda duty: deck, deck_of_player=lambda n: deck)
+    regs = Regs(APC, FLX, PAD)
+    api = Surface(deck=SimpleNamespace(meta=meta, devices=regs))
+    return SimpleNamespace(devices=regs, meta=meta, _desk_target=lambda a: True, _hand_sides=list,
+                           client=PanelClient(api, ClientsDevice(api), lands=True))
 
 
 def _players_controllers(rig, monkeypatch):
@@ -500,9 +509,9 @@ def _lands_at_lane_depth(rig, monkeypatch, tmp_path):
     router = _with_router(rig, tmp_path)
     frame(panel, "routing")
     reg["band.select"].set(2)
-    b = ui_routing.add_route(panel, "shape.1.bright")
+    assert ui_routing.add_route(panel, "shape.1.bright")["source"] == "lane@analyzer:2"
+    b = router.table.owner("shape.1.bright")
     assert (b.source, b.op, b.value, b.rest) == ("lane@analyzer:2", "push", LANE_DEPTH, None)
-    assert router.table.owner("shape.1.bright") is b
     cable = learn.row_for("lane@analyzer:2", reg["shape.1.bright"])
     assert (cable.op, cable.value) == (b.op, b.value)
 

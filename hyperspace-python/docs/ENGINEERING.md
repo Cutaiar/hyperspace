@@ -1259,7 +1259,9 @@ picture); a new patch places its chain where the canvas is looking, a launch
 is looking nowhere yet. **A patch opened from no file is never saved over
 one**: while `LoadedPatch.unsaved` stands — the blank patch and the launch's
 default — the strip's save acts as the as chip and asks for a name
-(`ui_loadable.unsaved_patch`, read by both strips and by the save hover), so
+(`Library.unsaved`: the kit strip reads it through the control API's
+`Surface.library`, the stock strip and the save hover through
+`ui_loadable.unsaved_patch`), so
 a library that holds a `hypercube` (or an `untitled`) keeps it. The flag is
 the landing's: the undo marks carry it (`library.Marks.take` / `put`), so
 undoing New hands back a patch that has a file and its save writes that file. The ids its landing finds nothing for are every effect file's params,
@@ -1916,7 +1918,7 @@ its full height (plan 49, then 2026-11-07: `ui_pane.SECTIONS`): the
 selection, or one section. A row of chips over the body brings each up —
 the selection and the five sections no node leads to, then a **sections**
 chip whose menu holds the other nine — and a chip shows a red dirty dot
-where its group has moved off its loaded patch. `ui.page` is the view, by
+where its group has moved off its loaded patch. `Panel.page` is the view, by
 index into `ui.PAGE_KEYS` (GRAPH's slot the selection), so ⌘[ / ⌘] step
 back and forward through every view, the selection's with the node it showed; a section scrolls in its own body
 (2372 × 900 is the control size, `app.CONTROL_SIZE`).
@@ -2370,7 +2372,7 @@ another pad's are said and not read.
 **Where they show**: the GRAPH page's pad node. Selected, its details draw the pad's
 picture, then both sticks' faces, each sector filled to how far it reads and named by its
 route's param, and the two readings and the swap: the panel's deck's. A pad on the other
-deck moves no face and the details say so (`Panel.pad_reads_here`). Under `DIAL_WIDE`, the
+deck moves no face and the details say so (the `pad` read's `here`). Under `DIAL_WIDE`, the
 pane's width, a face has its legend under it. On the pad's picture (there and in the
 floating pad window) a stick a route reads as a dial shows its eight sectors in its well,
 and its X and Y read "Left dial · petal" in grey instead of the turn they no longer

@@ -9,7 +9,7 @@ import json
 import pytest
 from support.undo import DT, boot
 
-from hyperspace import surface, undo
+from hyperspace import geometry, surface, undo
 from hyperspace.routing import Binding
 from hyperspace.surface import Batch, ClientsDevice, Command
 from hyperspace.surface import read as reading
@@ -280,7 +280,17 @@ def test_a_trigger_or_a_text_param_is_said_unwatched(rig):
     assert got == {"ids": ["shape.1.bright"], "unknown": [], "unwatched": ["grip.target", "shape.1.reset"]}
 
 
-def test_a_text_param_reads_unwritable_and_a_trigger_writable_only_to_a_role_that_presses(rig):
+def test_a_panel_watches_a_text_param_by_its_words(rig):
+    panel = rig.api.hello("panel", role=surface.PANEL)
+    got = rig.api.subscribe(panel, ["grip.target", "shape.1.reset"])
+    assert got == {"ids": ["grip.target"], "unknown": [], "unwatched": ["shape.1.reset"]}
+    rig.reg["grip.target"].set("cloud.9")
+    _frame(rig)
+    said = rig.api.take_feed(panel)["grip.target"]
+    assert (said["value"], said["text"], said["norm"]) == ("cloud.9", "cloud.9", 0.0)
+
+
+def test_a_text_param_reads_unwritable_but_to_a_panel_and_a_trigger_writable_only_to_a_role_that_presses(rig):
     t = rig.api.hello("telephone")
     plug = rig.api.hello("plugin", role=surface.PLUGIN)
     rig.api.now = 10.0
@@ -292,6 +302,8 @@ def test_a_text_param_reads_unwritable_and_a_trigger_writable_only_to_a_role_tha
     assert plug.can_write(trig) == (plug.may("press") is None)
     rec = next(r for r in rig.api.describe(t)["params"] if r["id"] == "grip.target")
     assert rec["writable"] is False
+    panel = rig.api.hello("panel", role=surface.PANEL)
+    assert panel.can_write(rig.reg["grip.target"])
 
 
 def test_a_route_edited_in_place_is_said_as_a_table_change(rig):
@@ -328,3 +340,81 @@ def test_a_place_read_from_another_engine_run_is_a_gap_whatever_its_number(rig):
     again.hello("telephone")
     got = again.events(snap["seq"], snap["run"])
     assert got["events"] == [{"seq": got["seq"], "kind": "gap"}] and got["run"] != snap["run"]
+
+
+# ---- what a control drawing a param reads
+
+def test_a_description_by_id_says_what_a_control_needs_and_leaves_out_an_unknown_id(rig):
+    p = rig.api.hello("panel", role=surface.PANEL)
+    got = rig.api.describe(p, ["shape.1.speed", "band.ctl.gain", "nope.1.x"])
+    assert set(got) == {"shape.1.speed", "band.ctl.gain"}
+    speed, real = got["shape.1.speed"], rig.reg["shape.1.speed"]
+    assert speed["detents"] == [pytest.approx(real.taper.map(i)) for i in range(real.taper.steps + 1)]
+    assert speed["marks"]["notches"] == [real.taper.unity / real.taper.steps]
+    assert speed["ends"] == [real.fmt(real.lo), real.fmt(real.hi)]
+    assert got["band.ctl.gain"]["alias"] and got["band.ctl.gain"]["target"] == "band.analyzer.gain"
+    assert json.loads(json.dumps(got)) == got
+
+
+def test_descriptions_by_id_are_not_paced_but_must_be_a_list_of_ids(rig):
+    p = rig.api.hello("panel", role=surface.PANEL)
+    assert rig.api.describe(p, ["shape.1.bright"]) and rig.api.describe(p, ["shape.1.bright"])
+    assert rig.api.describe(p, "shape.1.bright").code == "bad-command"
+
+
+def test_a_bipolar_range_is_marked_with_its_detent_at_zero_and_comes_home_there(rig):
+    p = rig.api.hello("panel", role=surface.PANEL)
+    m = rig.api.describe(p, ["shape.1.rate.XY"])["shape.1.rate.XY"]["marks"]
+    assert m["polarity"] == "bipolar" and m["detent"] == pytest.approx(0.5)
+    assert m["origin"] == m["home"] == m["detent"]
+
+
+def test_a_first_read_says_who_performs_and_a_feed_says_the_effective_readout(rig):
+    t = rig.api.hello("telephone")
+    rig.table.add(Binding("hand:0", "shape.1.bright", "push", 0.25))
+    assert rig.api.values(t, ["shape.1.bright"])["shape.1.bright"]["owner"]
+    assert rig.api.values(t, ["shape.1.speed"])["shape.1.speed"]["owner"] is None
+    rig.api.subscribe(t, ["shape.1.bright"])
+    bright = rig.reg["shape.1.bright"]
+    bright.modulate(0.2)
+    rig.reg.apply()                         # the feed reads the effective value as applied
+    ridden = bright.fmt(bright.value)
+    _frame(rig)
+    got = rig.api.take_feed(t)["shape.1.bright"]
+    assert got["modulated"] is True and got["eff_text"] == ridden != got["text"]
+
+
+def test_an_alias_reads_and_writes_the_base_of_the_param_it_stands_for(rig):
+    p = rig.api.hello("panel", role=surface.PANEL)
+    real = rig.reg["band.analyzer.gain"]
+    real.set_norm(0.3)
+    assert rig.api.values(p, ["band.ctl.gain"])["band.ctl.gain"]["norm"] == pytest.approx(real.norm)
+    reply = rig.api.land(Batch(p.id, (Command("set", "band.ctl.gain", {"norm": 0.7}),), "gain"), p)
+    assert reply.ok and real.norm == pytest.approx(0.7)
+
+
+def test_the_effect_files_read_again_are_said_so_descriptions_are_read_again(rig):
+    _frame(rig)
+    seq = rig.api.watched.seq
+    fx = rig.reg.fx_state
+    fx.files = dict(fx.files)                       # what a reload of the folder does
+    _frame(rig)
+    assert "params" in _kinds(rig, seq)
+
+
+def test_a_shape_reads_as_the_catalog_and_its_built_geometry_say(rig):
+    t = rig.api.hello("telephone")
+    i = geometry.shape_index("Tesseract")
+    got = json.loads(json.dumps(rig.api.shape(t, i)))
+    sh, g = geometry.SHAPES[i], geometry.geom(i)
+    assert got == {"index": i, "name": sh.name, "alias": sh.alias, "cells": 8, "dims": 4,
+                   "family": sh.family, "sym": sh.sym, "corners": g["n"], "edges": g["m"],
+                   "fractal": False}
+    assert rig.api.shape(t, geometry.shape_index("Menger sponge"))["fractal"] is True
+
+
+@pytest.mark.parametrize("i", [-1, 10_000, "0", 1.0, True, None])
+def test_an_index_no_shape_has_is_refused(rig, i):
+    t = rig.api.hello("telephone")
+    got = rig.api.shape(t, i)
+    assert isinstance(got, surface.Refusal) and got.code == "bad-value"

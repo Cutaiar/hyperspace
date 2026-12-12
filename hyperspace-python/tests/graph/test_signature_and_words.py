@@ -10,7 +10,7 @@ from support.graph_wired import wired
 
 from hyperspace import graph as G
 from hyperspace.outputs import Switches
-from hyperspace.ui import output_shows
+from hyperspace.surface.outputs import output_shows
 
 S = Switches
 
@@ -77,17 +77,16 @@ def test_a_rename_keeps_the_signature(ctx):
 
 
 def test_the_output_and_graph_words_say_what_the_wires_draw():
-    """`ui.output_shows` over wired sections: the picture behind the hands
+    """`outputs.output_shows` over wired sections: the picture behind the hands
     a hands overlay group's composites lay over it, then where the hands
-    come from — in the scene, or over, with its node and blend; the
-    black outputs say why. With no group nothing is seen through."""
+    come from — in the scene, or over, with its node and blend; the black
+    outputs say why. With no group nothing is seen through."""
     over = frozenset({"composite.8", "composite.9"})       # FACTORY_FRAME's
     in_scene = [("shape.1", "scene.geometry"), ("hands.1", "scene.geometry"),
                 ("scene", "output.all.image")]
     scene_2 = {"kind": "scene", "instance": 2}
     today = _wiring(*FACTORY_FRAME)
-    assert output_shows(S(), 1.0, today, groups=over) == (
-        "scene + hands over", "", "hands: over")
+    assert output_shows(S(), 1.0, today, groups=over) == ("scene + hands over", "")
     assert G.hands_words(today, groups=over) == "hands: over"
     # no group: the composite is the picture, the hands' scene one of its
     assert output_shows(S(), 1.0, today)[:2] == ("composite 9 + hands in the scene", "")

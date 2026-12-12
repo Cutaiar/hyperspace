@@ -1,0 +1,141 @@
+"""The SYSTEM page's status lines: what the engine's own watchers say.
+
+`read(surface, deck)` is one dict, read a frame while the page is drawn:
+
+- ``reload``: the hot reloader's ``status``, ``error`` and ``restart``
+  (`hotreload.HotReloader`), or None with no reloader.
+- ``stall``: the stall log's ``error`` and its ``line`` (`Watchdog.status`),
+  or None with no watchdog.
+- ``gpu``: the GPU blocks' lines (`gpu_lines`), the deck on air's, then the
+  deck off air's while there are two.
+- ``devices``: one line per listed device (`device_lines`), and ``listed``
+  how many there are; None with no device list. ``wanted``: what the
+  loaded patch's rows want that the list lacks (`devices.wanted_lines`).
+- ``publish``: one line per output published out (`publish.lines`).
+- ``desk_log``: the desk's last presses, newest first (`midi.DeskLog.lines`).
+
+The reloader, the watchdog and the fade are the app's, handed to the surface
+(`Surface.reloader` …); a surface of one deck and no meta controller reads
+the deck's own. Imports `devices`, `media.publish`, `pointer` and the
+package's `media` (`handle`); the watchers, renderers and the device list are
+duck-typed."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .. import devices
+from ..media import publish
+from ..pointer import deck_number
+from .media import handle
+
+ANALYZER_INDENT = "    ↳ "     # an analyzer's line under the source it listens to
+
+
+def gpu_block(stats: dict, head: str) -> list[str]:
+    """A GPU block from a renderer's `stats`: a heading and a line per node of
+    its rolling median in ms (`stats["gpu_ms"]`), then the ends that ran
+    (`stats["ends"]`); with no timer queries, the one line saying why
+    (`stats["gpu_note"]`); none before a frame has been timed."""
+    ms = stats.get("gpu_ms") or {}
+    note = stats.get("gpu_note") or ""
+    ends = [f"ends: {' · '.join(stats['ends'])}"] if stats.get("ends") else []
+    if not ms:
+        return [f"{head}: {note}"] if note else []
+    width = max(len(name) for name in ms)
+    return ([f"{head} per node, ms (median of the last frames):"]
+            + [f"  {name:<{width}}  {v:6.2f}" for name, v in ms.items()] + ends)
+
+
+def _stats(renderer: Any) -> dict:
+    return getattr(renderer, "stats", None) or {}
+
+
+def gpu_lines(fade: Any, renderer: Any) -> list[str]:
+    """The GPU timing per node: with one deck, `renderer`'s block; with two
+    (`fade`), the deck on air's by its number, then what the deck off air
+    costs — a block like it while it draws (a fade, or the panel's
+    backdrop), one line otherwise — and what its draw raised, or its last
+    warm draw's. Either deck can be off air, so each is named by its number."""
+    if fade is None:
+        return gpu_block(_stats(renderer), "gpu")
+    on_air = fade.on_air.renderer
+    out = gpu_block(_stats(on_air), f"deck {deck_number(fade.decks, fade.on_air)} (on air) gpu")
+    deck = f"deck {deck_number(fade.decks, fade.off_air)}"
+    said = [f"{deck}: {e}" for e in (fade.error, fade.warm_error, getattr(on_air, "mix_error", ""))
+            if e]
+    if not (fade.drew or fade.previewed):
+        return [*out, f"{deck}: off air, draws nothing", *said]
+    return [*out, *gpu_block(_stats(fade.off_air.renderer), f"{deck} gpu"), *said]
+
+
+def device_lines(registry: Any) -> list[str]:
+    """One line per listed device, in the list's order: ``role  ·  kind  ·
+    status  ·  n sources  ·  last`` (the last part only when the device has
+    one) — but an analyzer's line stands under the device it listens to
+    (`AnalyzerDevice.source`), indented, in list order; one on the engine's
+    own source (mic, file, mix) or on a source not listed stays where it
+    is, indented the same."""
+    sources = {d.role: str(getattr(d, "source", "")) for d in getattr(registry, "devices", ())
+               if getattr(d, "kind", "") == "analyzer"}
+    rows = registry.lines()
+    listed = {r[0] for r in rows}
+    under: dict[str, list] = {}
+    for r in rows:
+        src = sources.get(r[0])
+        if src is not None and src in listed and src not in sources:
+            under.setdefault(src, []).append(r)
+
+    def said(role, kind, status, n, last, indent="") -> str:
+        line = f"{indent}{role}  ·  {kind}  ·  {status}  ·  {n} source{'' if n == 1 else 's'}"
+        return f"{line}  ·  {last}" if last else line
+
+    out = []
+    placed = {r[0] for rs in under.values() for r in rs}
+    for r in rows:
+        if r[0] in placed:
+            continue
+        out.append(said(*r, indent=ANALYZER_INDENT if r[0] in sources else ""))
+        out += [said(*a, indent=ANALYZER_INDENT) for a in under.get(r[0], ())]
+    return out
+
+
+def desk_log_lines(midi: Any) -> list[str]:
+    """The MIDI adapter's last twenty desk events, newest first
+    (`midi.DeskLog.lines`); none with no adapter, or one from before a hot
+    reload that has no log yet."""
+    log = getattr(midi, "desk_log", None) if midi is not None else None
+    return log.lines() if log is not None else []
+
+
+def _midi(deck: Any, registry: Any) -> Any:
+    """The desk whose log the page shows: the deck's own, else the first
+    MIDI adapter the device list has open."""
+    if hasattr(deck, "midi"):
+        return deck.midi
+    find = getattr(registry, "adapter", None)
+    return find("midi") if find is not None else None
+
+
+def read(surface: Any, deck: Any) -> dict[str, Any]:
+    """The SYSTEM page's status lines on `deck` (see the module)."""
+    reloader = handle(surface, deck, "reloader")
+    wd = handle(surface, deck, "watchdog")
+    registry = surface._held(deck)[1]
+    if not hasattr(registry, "lines"):     # a deck over a panel that holds no list
+        registry = None
+    table = getattr(getattr(deck, "router", None), "table", None)
+    return {
+        "reload": None if reloader is None else {
+            "status": str(reloader.status or ""), "error": str(reloader.error or ""),
+            "restart": str(reloader.restart or "")},
+        "stall": None if wd is None else {"error": str(wd.error or ""),
+                                          "line": str(wd.status() or "")},
+        "gpu": gpu_lines(handle(surface, deck, "fade"), getattr(deck, "renderer", None)),
+        "devices": None if registry is None else device_lines(registry),
+        "listed": 0 if registry is None else len(registry),
+        "wanted": ([] if registry is None or table is None
+                   else devices.wanted_lines(devices.wants(table, registry))),
+        "publish": publish.lines(handle(surface, deck, "outputs")),
+        "desk_log": desk_log_lines(_midi(deck, registry)),
+    }

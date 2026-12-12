@@ -1,15 +1,17 @@
-"""A machine's older ``bindings.json`` to ``hyperspace.bindings/17``.
+"""A machine's older ``bindings.json`` to ``hyperspace.bindings/18``, and
+the rows on the panel's navigation into the panel's own ``navigation.json``.
 
-The app reads ``hyperspace.bindings/17`` only (`routing.Bindings.load`) and
+The app reads ``hyperspace.bindings/18`` only (`routing.Bindings.load`) and
 refuses anything else in words naming `tools/migrate_library.py`, leaving the
 file as it is (`routing.refusal`). What lifts an older table lives here:
 
-- `migrate`: a ``/4`` … ``/14`` table the app read as it was with
+- `migrate`: a ``/16`` or ``/17`` table as it is but its rows on a hands
+  guide's param, renamed, and on a hands node's opacity, dropped (`hands_ids`); a ``/4`` … ``/15`` table the app read as it was with
   only its ids moved (`id_rule`, `shape_ids`, `pattern_ids`, `camera_ids`,
   `instance_ids`, `picture_ids`, `analyzer_ids`, `slot_ids`, `pose_ids`), a row on a hand
   mask's old camera choice dropped (`handmask_ids`) and, unmarked, its depths retapered
   (`retaper_rows`); any other table of schema ``/1`` … ``/3`` or none, or a
-  ``/7`` one the app refuses (an earlier build's holds ``pad_layout``), to the ``/17`` document
+  ``/7`` one the app refuses (an earlier build's holds ``pad_layout``), to the ``/18`` document
   the app reads. In order: a ``midi_map.json`` row read as a row
   (`from_midi_v1`); schema 1's performer ops renamed (`migrate_v1`); the
   file's own depths onto retapered effect params measured along their
@@ -31,12 +33,17 @@ file as it is (`routing.refusal`). What lifts an older table lives here:
   its slot 1's id (`slot_ids`); and a loadable patch's part (performer rows,
   patch-layer rows, ``macros``, ``values``) dropped: the file keeps the meta
   controller's rows only.
+- `lift` and `navigation`: every row of an older table on the panel's
+  navigation (``ui.panel`` … ``ui.tab.next``, `ui_nav.TARGETS`) out of it and
+  into the panel's own ``navigation.json``, with the tab row's factory keys
+  each load gave the old table, and the factory key row it dropped at each
+  load (`RETIRED_KEY`) dropped.
 - `from_midi_map`: a machine with no ``bindings.json`` but midi.py's
   ``midi_map.json``: the factory table with the old map's rows in place of
   its MIDI part, then `migrate`.
-- `plan` and `write`: one machine's file, read back through the app's own
-  reader and checked to be a fixed point, then written after a copy of the
-  file as it was (`backup`).
+- `plan` and `write`: one machine's file and its panel's, each read back
+  through the app's own reader and checked to be a fixed point, then
+  written after a copy of the file as it was (`backup`).
 
 `migrate_scales` also settles a loadable patch's routes (`loadables`).
 """
@@ -51,7 +58,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from hyperspace import apc40, routing
+from hyperspace import apc40, routing, ui_nav
 from hyperspace.library import listed, slug
 from hyperspace.params import (
     CHASE_PARAM,
@@ -68,7 +75,6 @@ from hyperspace.routing import (
     Binding,
     Macro,
     Sub,
-    factory_desk,
     is_continuous,
     is_macro,
     is_meta_row,
@@ -111,17 +117,19 @@ SCHEMA_V13 = f"{KIND}/13"
 SCHEMA_V14 = f"{KIND}/14"
 SCHEMA_V15 = f"{KIND}/15"
 SCHEMA_V16 = f"{KIND}/16"
+SCHEMA_V17 = f"{KIND}/17"
 OLD_SCHEMAS = (None, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6,
                SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10, SCHEMA_V11, SCHEMA_V12,
-               SCHEMA_V13, SCHEMA_V14, SCHEMA_V15, SCHEMA_V16)
+               SCHEMA_V13, SCHEMA_V14, SCHEMA_V15, SCHEMA_V16, SCHEMA_V17)
 # a row on a hands node's opacity, which is the laying composite's now
 HANDS_ALPHA_GONE = ("dropped the row {source} → {target}: {pid}, a hands node's opacity, is the "
                     "over alpha of the composite that lays the hands now, a loadable patch's "
                     "param: learn the row again on that composite")
 # the tables the app read as they were: only their ids move
 READ_AS_THEY_WERE = (SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9,
-                     SCHEMA_V10, SCHEMA_V11, SCHEMA_V12, SCHEMA_V13, SCHEMA_V14, SCHEMA_V15,
-                     SCHEMA_V16)
+                     SCHEMA_V10, SCHEMA_V11, SCHEMA_V12, SCHEMA_V13, SCHEMA_V14, SCHEMA_V15)
+# the factory key row up to /16 that the app dropped at each load, and why
+RETIRED_KEY = (("key:SLASH", "ui.cheatsheet", "toggle", 1.0), "the key is unassigned")
 # midi.py's version-1 file: the config's `[midi] map` (or its first MIDI
 # `[[devices]]` entry's), relative to the config's folder, else this name there
 MIDI_MAP = routing.MIDI_MAP
@@ -296,6 +304,15 @@ def migrate_v1(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
         b.op = op
         out.append(b)
     return out, notes
+
+
+def factory_desk(profile: str = "apc40") -> list[Binding]:
+    """The desk's factory rows as an older table knew them: today's
+    (`routing.factory_desk`) and the panel's buttons, DEVICE ON/OFF and
+    DETAIL VIEW, which were the table's then (`ui_nav.factory`)."""
+    panel = [Binding(r.source, r.target, r.op, r.value, feedback=r.feedback)
+             for r in ui_nav.factory(profile) if r.scheme == "note"]
+    return [*routing.factory_desk(profile), *panel]
 
 
 def sort_layers(rows: list[Binding], profile: str = "apc40") -> tuple[list[Binding], list[str]]:
@@ -744,10 +761,92 @@ def owed(data: Any) -> bool:
 
 
 def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]]:
-    """An older ``bindings.json`` document as a ``/17`` one, and a note per
+    """An older ``bindings.json`` document as a ``/18`` one, and a note per
     change; `bands`, the library's band presets in list order
-    (`renamed_params`). Raises ValueError or TypeError for a document that is
-    no binding table this tool knows (a newer schema, another kind)."""
+    (`renamed_params`). Its rows on the panel's navigation leave it
+    (`lift` says where they go). Raises ValueError or TypeError for a
+    document that is no binding table this tool knows (a newer schema,
+    another kind)."""
+    doc, _nav, notes, _seeded = _lift(data, bands)
+    return doc, notes
+
+
+def lift(data: dict, bands: list[str] | None = None, *, fresh: bool = False
+         ) -> tuple[dict, list[ui_nav.Row], list[str]]:
+    """`migrate`, and the panel's own rows the older table held
+    (`navigation`): (the ``/18`` document, the rows for ``navigation.json``,
+    a note per change). `fresh`: the table is the factory's under an old
+    MIDI map's rows, and the panel's factory keys are its keys. A current
+    table holds no navigation row and gives none."""
+    doc, nav, notes, seeded = _lift(data, bands, fresh=fresh)
+    return doc, nav, [*notes, *seeded]
+
+
+def _lift(data: dict, bands: list[str] | None = None, *, fresh: bool = False
+          ) -> tuple[dict, list[ui_nav.Row], list[str], list[str]]:
+    """`lift`, its notes on the table apart from those on keys the panel is given."""
+    old = data.get("schema") if isinstance(data, dict) else None
+    out, notes = _lifted(data, bands)
+    if old in (SCHEMA, SCHEMA_V17):         # (a /17 holds no navigation row)
+        return out, [], notes, []
+    rows = [Binding.from_json(d) for d in out["bindings"]]
+    kept, nav, more, seeded = navigation(rows, fresh=fresh)
+    return {**out, "bindings": [b.to_json() for b in kept]}, nav, [*notes, *more], seeded
+
+
+def navigation(rows: list[Binding], *, fresh: bool = False
+               ) -> tuple[list[Binding], list[ui_nav.Row], list[str], list[str]]:
+    """An older table's rows split: the engine's, and the panel's own — every
+    row on a navigation target (`ui_nav.TARGETS`, by the ids the targets
+    had as params, so a ``set`` on ``ui.page`` keeps its index) with an op
+    the panel acts on (`ui_nav.OPS`; any other is dropped and said). The
+    factory key row the app dropped at each load (`RETIRED_KEY`) is dropped
+    too, and the panel is given the factory's tab-row keys where no row of
+    either table holds their chord, as each load gave the old table
+    (`fresh`: every factory key of the panel's). Returns (the engine's rows,
+    the panel's, a note per row moved or dropped, a note per key given)."""
+    (retired, why) = RETIRED_KEY
+    kept: list[Binding] = []
+    nav: list[ui_nav.Row] = []
+    notes: list[str] = []
+    for b in rows:
+        if b.enabled and (b.source, b.target, b.op, b.value) == retired:
+            notes.append(f"dropped {b.source} → {b.target} ({why})")
+        elif b.target not in ui_nav.TARGETS:
+            kept.append(b)
+        elif b.op not in ui_nav.OPS:
+            notes.append(f"dropped {b.source} → {b.target} ({b.op}): the panel's navigation "
+                         f"takes {', '.join(ui_nav.OPS)}")
+        else:
+            nav.append(ui_nav.Row(b.source, b.target, b.op, b.value,
+                                  "led" if b.feedback == "led" else None, b.layer, b.enabled,
+                                  b.on, b.off))
+            notes.append(f"moved {b.source} → {b.target} to {ui_nav.FILE}")
+    chords = {(b.key_name.upper(), b.modifiers) for b in kept if b.scheme == "key"}
+    chords |= {k for r in nav if (k := r.key) is not None}
+    used = {b.source for b in kept} | {r.source for r in nav}
+    seeded: list[str] = []
+    for r in ui_nav.factory():
+        k = r.key
+        if k is None or not (fresh or r.target.startswith("ui.tab.")):
+            continue
+        if r.source in used or k in chords:
+            continue
+        nav.append(r)
+        chords.add(k)
+        seeded.append(f"added {r.source} → {r.target} to {ui_nav.FILE} (the factory keys)")
+    return kept, nav, notes, seeded
+
+
+def _lifted(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]]:
+    """`migrate`'s lift of the rows, the panel's still among them. A ``/16``
+    or ``/17`` table is today's but for those rows and its rows on the hands
+    ids (`hands_ids`): read as it is, those renamed or dropped."""
+    if isinstance(data, dict) and data.get("schema") == SCHEMA:
+        return data, []                     # (today's: nothing to lift)
+    if isinstance(data, dict) and data.get("schema") in (SCHEMA_V16, SCHEMA_V17):
+        rows, notes = hands_ids([read_row(d) for d in data.get("bindings") or []])
+        return {**data, "schema": SCHEMA, "bindings": [b.to_json() for b in rows]}, notes
     if not isinstance(data, dict):
         raise TypeError("not a bindings table")
     schema = data.get("schema")
@@ -875,11 +974,12 @@ def retaper_rows(data: dict, rows: list[Binding]) -> tuple[list[Binding], list[s
 
 
 def from_midi_map(data: dict, profile: str = "apc40", bands: list[str] | None = None
-                  ) -> tuple[dict, list[str]]:
-    """midi.py's version-1 ``midi_map.json`` as a ``/4`` document: the
-    factory table's keys and pad with the old map's rows in place of its MIDI
-    part, sorted into the desk's layers, then `migrate`d. A knob the old map
-    had off the factory's is a patch-layer row, which the file does not keep."""
+                  ) -> tuple[dict, list[ui_nav.Row], list[str]]:
+    """midi.py's version-1 ``midi_map.json`` as a ``/17`` document and the
+    panel's rows: the factory table's keys and pad with the old map's rows in
+    place of its MIDI part, sorted into the desk's layers, then `lift`ed, the
+    panel given its factory keys. A knob the old map had off the factory's is
+    a patch-layer row, which the file does not keep."""
     profile = str(data.get("profile") or profile)
     rows = [read_row(d) for d in data.get("bindings") or []]
     for b in rows:
@@ -890,19 +990,21 @@ def from_midi_map(data: dict, profile: str = "apc40", bands: list[str] | None = 
            UNITS_KEY: {DEPTH_UNIT: DEPTH_TAPER},
            "bindings": [*(b.to_json() for b in factory.bindings if not b.is_midi),
                         *(b.to_json() for b in rows)]}
-    out, notes = migrate(doc, bands)
-    return out, [f"read {len(rows)} rows from {MIDI_MAP}", *retapered, *notes]
+    out, nav, notes = lift(doc, bands, fresh=True)
+    return out, nav, [f"read {len(rows)} rows from {MIDI_MAP}", *retapered, *notes]
 
 
 @dataclass
 class Move:
-    """One machine's ``bindings.json`` on its way to ``/4``."""
+    """One machine's ``bindings.json`` on its way to ``/17``, and the panel's
+    ``navigation.json`` beside it."""
 
     path: Path                 # the file written
     source: Path               # the file read: `path`, or the old midi_map.json
     old: str                   # the schema read, for the backup's name
     text: str                  # what is written
     notes: list[str]
+    nav_text: str | None = None     # the panel's file, written first; None: left as it is
 
 
 def _version(schema: Any) -> str:
@@ -930,14 +1032,44 @@ def plan(home: Path, library: Path | None = None,
         data = json.loads(path.read_text())
         if not owed(data):
             return None
-        doc, notes = migrate(data, band_presets(library, moves))
-        return Move(path, path, _version(data.get("schema")), _text(doc), notes)
+        doc, nav, notes = lift(data, band_presets(library, moves))
+        nav_text, more = _nav_text(home, nav)
+        return Move(path, path, _version(data.get("schema")), _text(doc), [*notes, *more],
+                    nav_text)
     old, profile = midi_map_of(home)
     if old.is_file():
-        doc, notes = from_midi_map(json.loads(old.read_text()), profile,
-                                   band_presets(library, moves))
-        return Move(path, old, "midi", _text(doc), notes)
+        doc, nav, notes = from_midi_map(json.loads(old.read_text()), profile,
+                                        band_presets(library, moves))
+        nav_text, more = _nav_text(home, nav)
+        return Move(path, old, "midi", _text(doc), [*notes, *more], nav_text)
     return None
+
+
+def _nav_text(home: Path, rows: list[ui_nav.Row]) -> tuple[str, list[str]]:
+    """The panel's ``navigation.json`` holding `rows`, written as the app reads
+    it and checked to be a fixed point of its reader; where the machine has
+    one already, its own rows first and a lifted row only on a source it
+    leaves free. Raises ValueError for a file there the app would not read."""
+    have: list[ui_nav.Row] = []
+    notes: list[str] = []
+    there = home / ui_nav.FILE
+    if there.is_file():
+        data = json.loads(there.read_text())
+        why = ui_nav.refusal(data)
+        if why is not None:
+            raise ValueError(f"{there}: {why}")
+        have = [ui_nav.Row.from_json(d) for d in data["bindings"]]
+        taken = {r.source for r in have}
+        for r in rows:
+            if r.source in taken:
+                notes.append(f"kept {there.name}'s own row on {r.source} over {r.target}")
+        rows = [r for r in rows if r.source not in taken]
+    text = ui_nav.dumps([*have, *rows])
+    data = json.loads(text)
+    if ui_nav.refusal(data) is not None or ui_nav.dumps(
+            ui_nav.Row.from_json(d) for d in data["bindings"]) != text:
+        raise ValueError(f"the panel's {ui_nav.FILE} is not a fixed point of the app's reader")
+    return text, notes
 
 
 def band_presets(library: Path | None, moves: Iterable[tuple[Path, Path, bytes]] = ()
@@ -1011,7 +1143,8 @@ def survey(home: Path, library: Path | None = None,
         return None, [], [f"{home / routing.FILE}: not migrated — {e}"]
     if move is None:
         return None, [], []
-    head = f"{move.path.name}: {move.source.name} ({move.old}) → {SCHEMA}, "
+    head = (f"{move.path.name}: {move.source.name} ({move.old}) → {SCHEMA}"
+            f"{f' and {ui_nav.FILE}' if move.nav_text is not None else ''}, ")
     said = [f"{head}{len(move.notes)} change(s)", *(f"  {note}" for note in move.notes)]
     return move, said, []
 
@@ -1039,16 +1172,32 @@ def backup(path: Path, schema: str) -> Path | None:
 
 
 def write(move: Move) -> list[str]:
-    """Write `move`: the file there kept first (`backup`), and nothing
-    written without that copy. Returns the problems, in words."""
+    """Write `move`: the panel's ``navigation.json`` first, then the table,
+    each file there kept first (`backup`), and nothing written without that
+    copy. A table left old after its panel file was written lifts again to
+    the same (`_nav_text` keeps the panel's rows). Returns the problems, in
+    words."""
+    if move.nav_text is not None:
+        nav = move.path.with_name(ui_nav.FILE)
+        old = ui_nav.SCHEMA.rpartition("/")[2]
+        if nav.exists() and nav.read_text() != move.nav_text and backup(nav, old) is None:
+            return [f"{nav}: not migrated — no backup could be made"]
+        said = _replace(nav, move.nav_text)
+        if said:
+            return said
     if move.path.exists() and backup(move.path, move.old) is None:
         return [f"{move.path}: not migrated — no backup could be made"]
-    tmp = move.path.with_name(f".{move.path.name}.migrate-{time.time_ns()}.tmp")
+    return _replace(move.path, move.text)
+
+
+def _replace(path: Path, text: str) -> list[str]:
+    """`text` over `path` by a temp file renamed: a crash leaves no half file."""
+    tmp = path.with_name(f".{path.name}.migrate-{time.time_ns()}.tmp")
     try:
-        tmp.write_text(move.text)
-        tmp.replace(move.path)
+        tmp.write_text(text)
+        tmp.replace(path)
     except OSError as e:
-        return [f"{move.path}: not migrated — {e}"]
+        return [f"{path}: not migrated — {e}"]
     finally:
         tmp.unlink(missing_ok=True)
     return []

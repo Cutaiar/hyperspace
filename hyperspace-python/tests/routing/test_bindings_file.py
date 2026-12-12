@@ -133,9 +133,9 @@ ROW = {"source": "key:F9", "target": "shape.1.lines", "op": "toggle"}
 
 
 @pytest.mark.parametrize(("doc", "words"), [
-    ({"schema": "hyperspace.bindings/18", "bindings": []}, "unknown schema"),
+    ({"schema": "hyperspace.bindings/19", "bindings": []}, "unknown schema"),
     ({"schema": "hyperspace.bindings/3", "bindings": [ROW]},
-     ("is a hyperspace.bindings/3 file: this build reads hyperspace.bindings/17 only — run "
+     ("is a hyperspace.bindings/3 file: this build reads hyperspace.bindings/18 only — run "
       "tools/migrate_library.py")),
     ({"bindings": [ROW]}, "is a schema-less file"),
     ({"schema": SCHEMA, "pad_layout": "newest", "bindings": [ROW]},
@@ -247,21 +247,9 @@ def test_missing_factory_rows_are_added_only_where_free_and_never_written(tmp_pa
     assert t.for_param("shape.1.plane.ZW").source == over
 
 
-def test_the_retired_slash_cheat_sheet_row_is_not_loaded(tmp_path):
-    path = bindings_path(tmp_path)
-    row = {"source": "key:SLASH", "target": "ui.cheatsheet", "op": "toggle"}
-    text = json.dumps({"schema": SCHEMA, "profile": "apc40", "bindings": [row]})
-    path.write_text(text)
-    t = Bindings.load(path)
-    assert not [b for b in t.bindings if b.source == "key:SLASH"]
-    assert "ignored key:SLASH → ui.cheatsheet (the key is unassigned)" in t.notes
-    assert path.read_text() == text
-
-
 def test_the_app_keeps_a_plane_row_a_current_file_holds_on_a_number_key(tmp_path):
     mine = Binding("key:1", "shape.1.plane.XY", "toggle")
-    tabs = {f"key:{k}": pid for k, pid, _op in routing.TAB_KEY_ROWS}
-    rows = [b for b in meta_rows() if b.source not in tabs]
+    rows = [b for b in meta_rows() if b.source != "key:1"]
     path = bindings_path(tmp_path)
     Bindings([*rows, mine], path=path).write()
     t = Bindings.load(path)
@@ -338,16 +326,7 @@ def test_a_devices_key_that_is_no_list_is_no_map(tmp_path):
 
 def test_a_binding_with_a_list_value_does_not_crash_the_load(tmp_path):
     path = bindings_path(tmp_path)
-    rows = [{"source": "key:X", "target": "ui.panel", "op": "toggle", "value": [1, 2]}]
+    rows = [{"source": "key:X", "target": "shape.1.points", "op": "toggle", "value": [1, 2]}]
     path.write_text(json.dumps({"schema": SCHEMA, "profile": "apc40", "bindings": rows}))
     t = Bindings.load(path)
     assert any(b.source == "key:X" for b in t.bindings)
-
-
-def test_a_disabled_slash_row_the_owner_touched_is_kept(tmp_path):
-    path = bindings_path(tmp_path)
-    row = {"source": "key:SLASH", "target": "ui.cheatsheet", "op": "toggle",
-           "value": 1.0, "enabled": False}
-    path.write_text(json.dumps({"schema": SCHEMA, "profile": "apc40", "bindings": [row]}))
-    t = Bindings.load(path)
-    assert any(b.source == "key:SLASH" for b in t.bindings)

@@ -15,9 +15,10 @@ from support.meta_controller import _pointed
 from support.midi import cc, push, rig, shift  # noqa: F401 — the fixture
 from support.undo import boot
 
-from hyperspace import apc40, devices, gamepad, loadable, nodemode, ui_desk, undo
+from hyperspace import apc40, devices, gamepad, loadable, nodemode, undo
 from hyperspace import graph as G
 from hyperspace.routing import Binding
+from hyperspace.surface import desks
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "desk-faders"
 FADER = apc40.CC_FADER
@@ -246,7 +247,7 @@ def _load_fixture(rig, name="faders.json"):
     return lib
 
 def _faders_lit(t) -> dict[str, str]:
-    lit = ui_desk.lit(t)
+    lit = desks.lit(t)
     return {g: lit[g].target for g in GLYPHS if g in lit}
 
 def _at(rig, pid) -> int:

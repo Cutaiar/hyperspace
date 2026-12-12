@@ -201,6 +201,8 @@ def blocked_words(name: str, why: str, verb: str = "map") -> str:
     """`blocked`'s answer, in the one set of words a person reads for it."""
     if why == "invariant":
         return f"{name} is invariant (the meta controller's)"
+    if why != "global":                        # a client's claim, in its own words
+        return f"{name} is {why}"
     return (f"{name} is on the global layer (the meta controller's) — latch SHIFT off to "
             f"{verb} into the patch")
 
@@ -213,12 +215,18 @@ def _table_name(table: Bindings) -> str:
 def blocked(table: Bindings, source: str) -> str | None:
     """Why no desk row can be learned onto the control `source` names, as
     the table stands: ``"invariant"`` — the meta controller's on both layers
-    — ``"global"`` — nothing is learned while the global layer is up
-    — or None when it can. The one rule `Learn.learn_control` refuses by
-    and the on-screen desk asks before a click (`ui_desk.mappable`)."""
+    — a client's claim on it, in the client's words (`MetaTable.claimed`:
+    "the panel's: shows and hides the panel") — ``"global"`` — nothing is
+    learned while the global layer is up — or None when it can. The one
+    rule `Learn.learn_control` refuses by and the on-screen desk asks before
+    a click (`surface.desks.mappable`)."""
     b = Binding(source, "", "abs", layer="preset")
     if table.is_invariant(b):
         return "invariant"
+    claimed = getattr(getattr(table, "meta_table", None), "claimed", None)
+    said = claimed(source) if claimed is not None else None
+    if said is not None:
+        return said
     # the layer up on the device the control is on (each MIDI role has its
     # own latch; a table from before a hot reload has one)
     layer_of = getattr(table, "layer_of", None)
@@ -630,8 +638,10 @@ def pair_lines(ask: PairAsk, reg: Registry | None = None) -> list[str]:
             f"{row_words(ask.new)} asks to move {_label(ask.new.target, reg)}."]
 
 
-def settle_pair(ask: PairAsk, choice: str, reg: Registry | None = None) -> str:
-    """The answer, in words. **Keep both** lands the row and both act. **Take
+def settle_pair(ask: PairAsk, choice: str, reg: Registry | None = None,
+                label: str | None = None) -> str:
+    """The answer, in words, its undo steps named `label` (``pair <target>``
+    when not given). **Keep both** lands the row and both act. **Take
     over** lands it, then the rows on its poles go, read now; a pair's `step` row
     leaves its other pole moving (`_split_row`). **Cancel** lands nothing.
 
@@ -660,7 +670,7 @@ def settle_pair(ask: PairAsk, choice: str, reg: Registry | None = None) -> str:
     gone = rows if choice == TAKE_OVER else []
     meta = is_meta_row(new) or any(is_meta_row(x) for x in gone)
     taken_route = any(not is_meta_row(x) for x in gone)
-    label = f"pair {new.target}"
+    label = label or f"pair {new.target}"
     if (not is_meta_row(new) or taken_route) and reg is not None:
         undo.push_on(reg, label)            # the stack of the deck the rows are on
     elif not is_meta_row(new) or taken_route:
@@ -914,11 +924,11 @@ class Learn:
             name = getattr(profile, "named", None) or getattr(profile, "control_name", None)
             return (name(x.bare) if name is not None else None) or x.describe()
         why = blocked(table, source)
-        if why == "invariant":
-            self.refuse(f"{blocked_words(named(b), why)} — not learned")
-            return False
         if why == "global":
             self.refuse(blocked_words(named(b), why, verb="learn"))
+            return False
+        if why is not None:              # invariant, or a client's own
+            self.refuse(f"{blocked_words(named(b), why)} — not learned")
             return False
         why = meta_refusal(pid)          # (only now: a row on these two is the meta controller's)
         if why is not None:
@@ -1018,6 +1028,11 @@ class Learn:
             return False
         if pid == SAVE_PARAM:
             self.refuse(SAVE_REFUSAL)
+            return False
+        claimed = getattr(getattr(self.table, "meta_table", None), "claimed", None)
+        said = claimed(source) if claimed is not None else None
+        if said is not None:             # a client's own button
+            self.refuse(f"{blocked_words(source, said)} — not learned")
             return False
         if (why := file_refusal(self.table)) is not None:
             self.take()

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from hyperspace import apc40, routing
+from hyperspace import apc40, routing, ui_nav
 from hyperspace.params import CHASE_PARAM, DEPTH_TAPER, DEPTH_UNIT, UNITS_KEY
 from hyperspace.routing import SCHEMA, Binding, Bindings, bindings_path
 from tools.migration import bindings as M
@@ -90,11 +90,11 @@ def test_the_tool_leaves_a_current_file_and_one_it_cannot_read_alone(tmp_path):
     path = bindings_path(tmp_path)
     Bindings.factory(path=path).write()
     assert M.plan(tmp_path) is None
-    text = json.dumps({"schema": "hyperspace.bindings/18", "bindings": []})
+    text = json.dumps({"schema": "hyperspace.bindings/19", "bindings": []})
     path.write_text(text)
     move, said, problems = M.survey(tmp_path)
     assert move is None and not said
-    assert problems == [f"{path}: not migrated — unknown schema 'hyperspace.bindings/18'"]
+    assert problems == [f"{path}: not migrated — unknown schema 'hyperspace.bindings/19'"]
     assert path.read_text() == text
 
 
@@ -111,7 +111,7 @@ def _prepare_the_last_layout(path):
 
 def _check_owners_file(move, t, path, before):
     doc = json.loads(path.read_text())
-    assert doc["schema"] == SCHEMA == "hyperspace.bindings/17"
+    assert doc["schema"] == SCHEMA == "hyperspace.bindings/18"
     assert "pad_layout" not in doc
     text = path.read_text()
     assert not re.search(r'"(pad|hat)(@\w+)?:(A|B|X|Y|UP|DOWN|LEFT|RIGHT)"', text)
@@ -258,8 +258,9 @@ def test_an_old_crossfader_row_moves_to_the_decks(tmp_path, old):
 
     path, doc = write(tmp_path / "old")
     move = _lift(path.parent)
-    assert move.notes[-1:] == [(f"remapped {xf}: {old.replace('overlay.', 'output.')} → "
-                                "output.xfade (the APC40 map: crossfade)")]
+    assert [n for n in move.notes if n.startswith("remapped")] == [
+        (f"remapped {xf}: {old.replace('overlay.', 'output.')} → "
+         "output.xfade (the APC40 map: crossfade)")]
     t = _app(path)
     row, = [b for b in t.bindings if b.source == xf]
     assert (row.target, row.op, row.layer, row.pickup, row.feedback) == (
@@ -429,12 +430,18 @@ def test_every_old_apc40_row_is_in_the_default_map_by_the_tools_aliases():
     far = [f"note:{ch}:{n}" for n, ch in apc40.BANK_PADS[8:]]
     gone = [(s, "shape.1.form") for s in far]
     assert len(gone) == 16 and set(gone) < set(old) and not set(gone) & set(have)
+    # DEVICE ON/OFF and DETAIL VIEW move the panel: the panel's own factory rows
+    panels = {(r.source, r.target) for r in ui_nav.factory("apc40")}
     for pair in old:                                       # every old row left, sorted
         if pair in gone:
+            continue
+        if pair[1] in ui_nav.TARGETS:
+            assert pair in panels, pair
             continue
         pair = (pair[0], M.OVERLAY_ALIASES.get(pair[1], pair[1]))
         assert pair in have, pair
         assert have[pair] == _layer_by_plan(pair[0]), pair
+    assert {p for p in old if p[1] in ui_nav.TARGETS} == {p for p in panels if p[0][:4] == "note"}
     renamed = {(s, M.OVERLAY_ALIASES.get(t, t)) for s, t in old}
     new = [b for b in rows if (b.source, b.target) not in set(old) | renamed]
     # the new rows: SHIFT, invariant, and the global track knobs — which
@@ -496,11 +503,11 @@ def test_the_tool_drops_the_number_rows_old_plane_rows_and_the_sections_take_the
     old = [Binding(s, t, op) for s, t, op, _v in sorted(M.PLANE_KEY_ROWS)]
     assert [b.source for b in old] == [f"key:{k}" for k in range(1, 7)]
     mine = Binding("key:7", "shape.1.plane.XY", "toggle")     # a plane row on another key
-    tabs = {f"key:{k}": pid for k, pid, _op in routing.TAB_KEY_ROWS}
+    tabs = {r.source: r.target for r in ui_nav.factory() if r.target.startswith("ui.tab.")}
     rows = [b for b in meta_rows() if b.source not in tabs]
     doc = {"schema": "hyperspace.bindings/13", "profile": "apc40",
            "bindings": [b.to_json() for b in (*rows, *old, mine)], "units": {"depth": "taper"}}
-    out, notes = M.migrate(doc)
+    out, nav, notes = M.lift(doc)
     assert [n for n in notes if n.startswith("removed")] == [
         f"removed {b.source} → {b.target} (the number row shows the side pane's sections)"
         for b in old]
@@ -508,5 +515,8 @@ def test_the_tool_drops_the_number_rows_old_plane_rows_and_the_sections_take_the
     path.write_text(json.dumps(out))
     t = Bindings.load(path)
     got = {b.source: b.target for b in t.of("key") if b.source in tabs}
-    assert got == {**tabs, "key:7": "shape.1.plane.XY"}
-    assert "added key:7" not in " ".join(t.notes) and "added key:0 → ui.tab.9" in " ".join(t.notes)
+    assert got == {"key:7": "shape.1.plane.XY"}
+    # the sections take the other keys, in the panel's own table
+    assert {r.source: r.target for r in nav} == {k: v for k, v in tabs.items() if k != "key:7"}
+    said = " ".join(notes)
+    assert "added key:7" not in said and "added key:0 → ui.tab.9 to navigation.json" in said

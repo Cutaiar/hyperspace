@@ -210,14 +210,15 @@ is the driven value, not the idle one.
 The house presets carry the same routes on bases of 1, so a plane
 keeps its un-driven spin and a lane rides on top.
 
-The file (``bindings.json``, schema ``hyperspace.bindings/17``) holds the
+The file (``bindings.json``, schema ``hyperspace.bindings/18``) holds the
 **meta controller's controls**: the keys, the pad, and the
-invariant and global-layer MIDI rows — never a performer row, a
+invariant and global-layer MIDI rows — never a row that moves the panel
+(its page, its windows: the panel's own table, `ui_nav`) — never a performer row, a
 patch-layer row, the macros or any values; those are the loaded
 loadable patch's (loadable.py), and the table holds them in memory only
 (`is_meta_row`, `to_json`):
 
-  {"schema": "hyperspace.bindings/17", "profile": "apc40",
+  {"schema": "hyperspace.bindings/18", "profile": "apc40",
    "bindings": [{"source": "key:RIGHT", "target": "shape.1.form",
                  "op": "step", "value": 1},
                 {"source": "cc:*:16", "target": "band.sel.trim", "op": "abs",
@@ -235,7 +236,7 @@ are the loadable patch's. A row's `scale` names a shared meta param
 Rows carry only what differs from the defaults. `Bindings.load` reads
 the file, or builds the factory table when there is none, then gives the
 table the factory rows whose controls nothing uses (`seed_factory`), in
-memory: the load never writes the file. A file that is not a ``/16``
+memory: the load never writes the file. A file that is not a ``/17``
 table of the meta controller's rows (`refusal`) — an older schema, a
 loadable patch's part, a file that won't parse — is refused in words and
 left as it is; ``tools/migrate_library.py`` lifts an older one.
@@ -248,6 +249,7 @@ The factory meta table is exported to ``hyperspace/bindings.default.json``
 
 from __future__ import annotations
 
+import collections
 import copy
 import json
 import math
@@ -260,7 +262,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field, replace
 from functools import cache, lru_cache
 from pathlib import Path
-from typing import NamedTuple, Protocol
+from typing import Any, NamedTuple, Protocol
 
 import numpy as np
 
@@ -305,6 +307,7 @@ from .routing_sources import (  # noqa: F401
     base_scheme,
     is_continuous,
     nsew,
+    pad_controls,
     pair_address,
     pair_lanes,
     pair_poles,
@@ -313,8 +316,8 @@ from .routing_sources import (  # noqa: F401
 )
 from .view import before_id_rule
 
-SCHEMA = "hyperspace.bindings/17"
-SCHEMA_VERSION = 17
+SCHEMA = "hyperspace.bindings/18"
+SCHEMA_VERSION = 18
 FILE = "bindings.json"
 # the factory meta table as a file (`write_factory`): what a fresh
 # bindings.json holds — outside library/, since it is no group's loadable patch
@@ -459,28 +462,14 @@ LOOP_KEY_ROWS = (
     ("CONTROL+Z", "edit.undo", "fire"), ("CONTROL+SHIFT+Z", "edit.redo", "fire"),
     ("HOME", "preset.home", "fire"),
 )
-# The number row shows the side pane's sections, in the tab row's order
-# (`ui_switcher.order`): 1–9 the first nine, 0 the tenth. - and =, the two
-# keys after 0, step to the section before and the one after, round the end:
-# they are what reaches a section past the tenth.
-TAB_KEYS = 10
-TAB_KEY_ROWS = (
-    *[(str((k + 1) % 10), f"ui.tab.{k}", "fire") for k in range(TAB_KEYS)],
-    ("MINUS", "ui.tab.prev", "fire"), ("EQUAL", "ui.tab.next", "fire"),
-)
 # The factory key rows a table is given where the key is free (`seed_factory`).
 # No pad row is: a row that was never there may be one the owner deleted, and
 # an added row would come back every load.
 KEY_NEW_ROWS = (
     ("key:B", "tempo.tap", "fire", 1.0),
     ("key:SHIFT+B", "lfo.trigger", "fire", 1.0),
-    *[(f"key:{k}", pid, op, 1.0) for k, pid, op in (*LOOP_KEY_ROWS, *TAB_KEY_ROWS)],
+    *[(f"key:{k}", pid, op, 1.0) for k, pid, op in LOOP_KEY_ROWS],
 )
-# Exact factory key rows current builds no longer honor, (source, target,
-# op, value) → why. A row the owner changed matches no key and stays.
-RETIRED_FACTORY_KEYS = {
-    ("key:SLASH", "ui.cheatsheet", "toggle", 1.0): "the key is unassigned",
-}
 
 # the legacy rate route: a push on a base of 0 lands the reference's
 # drive — a lane at full drive (out = CEIL, gain 8) reaches shape.1.rate's end
@@ -897,22 +886,26 @@ def layout_of(model, role: str = "") -> PadLayout:
     return _layout(spec, role) if spec else NO_LAYOUT
 
 
-def chord_rows(rows: Iterable[Binding], held: Iterable[str]) -> list[Binding]:
+def chord_rows(rows: Iterable[Binding], held: Iterable[str],
+               beside: Iterable[str] = ()) -> list[Binding]:
     """Of `rows`, all on one key, those a press with the `held` modifiers
     (`MODIFIERS` names) fires: a row fires when its modifiers **equal** the
     held modifiers that some row on the key names, so ``key:B`` and
     ``key:SHIFT+B`` never hear each other's press and a held modifier no
-    row names changes nothing. `Router.keys` fires these; a panel key asks
-    the same question to stand down for a row (`keys_fire`)."""
+    row names changes nothing. `beside`: the modifiers another table's rows
+    on the key name (the panel's own, `ui_nav`), which count as this
+    table's do. `Router.keys` fires these; a panel key asks the same
+    question to stand down for a row (`keys_fire`)."""
     rows = list(rows)
     if not rows:
         return []
-    used = frozenset().union(*(b.modifiers for b in rows))
+    used = frozenset(beside).union(*(b.modifiers for b in rows))
     chord = frozenset(m.upper() for m in held) & used
     return [b for b in rows if b.modifiers == chord]
 
 
-def keys_fire(table_rows: Iterable[Binding], name: str, held: Iterable[str]) -> bool:
+def keys_fire(table_rows: Iterable[Binding], name: str, held: Iterable[str],
+              beside: Iterable[str] = ()) -> bool:
     """Does the live table fire anything on key `name` (a GLFW name, "O")
     pressed with the `held` modifiers? A panel key of its own — GRAPH's,
     the picker's ⌘O — asks this and stands down where it is True: a row the
@@ -921,9 +914,10 @@ def keys_fire(table_rows: Iterable[Binding], name: str, held: Iterable[str]) -> 
     A disabled row acts on nothing (`act`), so it holds no key: it still
     claims its chord against the other rows on the key, as it does in
     `Router.keys`, but the press it claims fires nothing and the panel
-    keeps it."""
+    keeps it. `beside`: the modifiers the panel's own rows on the key name
+    (`chord_rows`)."""
     on_key = [b for b in table_rows if b.scheme == "key" and b.key_name == name.upper()]
-    return any(b.enabled for b in chord_rows(on_key, held))
+    return any(b.enabled for b in chord_rows(on_key, held, beside))
 
 
 def act(reg: Registry, b: Binding) -> None:
@@ -1094,13 +1088,11 @@ def keymap() -> list[Binding]:
         ("RIGHT", "shape.1.form", "step", 1), ("LEFT", "shape.1.form", "step", -1),
         ("SPACE", "shape.1.rotate", "toggle"), ("P", "shape.1.points", "toggle"),
         ("L", "shape.1.lines", "toggle"), ("F", "shape.1.faces", "toggle"),
-        ("H", "ui.panel", "toggle"),
         ("LEFT_BRACKET", "shape.1.bright", "step", -3), ("RIGHT_BRACKET", "shape.1.bright", "step", 3),
         ("COMMA", "shape.1.speed", "step", -4), ("PERIOD", "shape.1.speed", "step", 4),
         ("M", "audio.mic", "toggle"), ("K", "audio.play", "toggle"),
         ("G", "output.passthrough", "toggle"),
         ("B", "tempo.tap", "fire"), ("SHIFT+B", "lfo.trigger", "fire"),
-        *TAB_KEY_ROWS,
         *LOOP_KEY_ROWS,
     ]
     return [Binding(f"key:{k}", pid, op, *arg) for k, pid, op, *arg in rows]
@@ -1233,21 +1225,6 @@ LAYER_WORDS = {"preset": "patch"}     # a desk row's `layer`, saved, in a person
 def layer_word(layer) -> str:
     """A desk layer as a person reads it: the patch layer, the global layer."""
     return LAYER_WORDS.get(layer, str(layer))
-
-
-def _drop_retired_factory_keys(rows: Iterable[Binding]) -> tuple[list[Binding], list[str]]:
-    """`rows` less the exact retired factory key rows (`RETIRED_FACTORY_KEYS`),
-    with a note per row. Returns (rows, the notes)."""
-    out, notes = [], []
-    for b in rows:
-        why = next((w for (source, target, op, value), w in RETIRED_FACTORY_KEYS.items()
-                    if b.enabled and b.source == source and b.target == target
-                    and b.op == op and b.value == value), None)
-        if why is None:
-            out.append(b)
-        else:
-            notes.append(f"ignored {b.source} → {b.target} ({why})")
-    return out, notes
 
 
 def seed_factory(rows: Iterable[Binding], profile: str = "apc40"
@@ -1391,6 +1368,17 @@ def meta_refusal(pid: str | None) -> str | None:
     return PER_DECK_WORDS.format(pid=pid) if is_per_deck_meta_id(pid) else None
 
 
+def desk_target(p: Param) -> bool:
+    """Can a desk control be put on param `p`? Not on text (a knob cannot set
+    it), not on SHIFT's own param, not on the desk's SAVE (a learned toggle or
+    key would latch it on, and every bank pad's tap would then make a new
+    loadable patch), and not on a meta param (`meta_refusal`): a desk row
+    lands on the patch layer. The one rule the desk rows' target combo, the
+    menu's "Learn desk" and a picked control's offer go by."""
+    return (p.kind is not Kind.TEXT and p.id not in (SHIFT_PARAM, SAVE_PARAM)
+            and meta_refusal(p.id) is None)
+
+
 def meta_row_refusal(b: Binding, target: str | None = None) -> str | None:
     """`meta_refusal` for row `b` (aimed at `target`, when it is moving), but
     only if the row is a loadable patch's. The line is `is_meta_row`, what the
@@ -1518,7 +1506,7 @@ def led_shade(b: Binding, p: Param) -> str:
 def fine_gives_way(rows: Iterable[Binding], number: int, channel: int) -> bool:
     """Does an enabled row name the FINE button (any layer)? That row is the
     owner's, and the button gives way (an off row does not count). The one
-    rule `midi.MidiIO._fine_control` acts on and `ui_desk` draws."""
+    rule `midi.MidiIO._fine_control` acts on and the desk diagram draws by (`surface.desks`)."""
     return any(b.enabled and b.kind == "note" and b.number == number
                and b.channel in (None, channel) for b in rows)
 
@@ -1760,7 +1748,7 @@ BAD_WORDS = ("{file}: {why} — this build reads the meta controller's rows of a
 
 def refusal(data: object, *, where: str = FILE) -> str | None:
     """Why `data`, the document of the file `where`, is not a binding table
-    this build reads, in words — None when it is: a ``hyperspace.bindings/17``
+    this build reads, in words — None when it is: a ``hyperspace.bindings/18``
     table whose rows are all the meta controller's (`is_meta_row`), none
     latching a held-only param (`latch_refusal`) and none scaled by anything
     but a shared meta param (`scale_refusal`), with no ``pad_layout`` (the
@@ -1798,6 +1786,8 @@ def refusal(data: object, *, where: str = FILE) -> str | None:
 # the attributes of a deck's table that are the meta table's:
 # one value for every deck, read and written through the deck's
 # table as before (`Bindings.<name>` is a property onto `meta_table`)
+# the presses a meta table keeps for the control API until its frame takes them
+PRESSES = 64
 META_TABLE_ATTRS = ("path", "profile", "slew", "pad_feel", "said", "midi_roles",
                     "primaries", "row_schemes", "error", "refused", "sinks_seeded", "layer",
                     "layers", "layer_serial", "page", "page_serial")
@@ -1913,6 +1903,55 @@ class MetaTable:
         """The sink rows, the meta controller's: of `role`, enabled ones."""
         return [b for b in self.rows if b.is_sink and (not enabled or b.enabled)
                 and (role is None or b.sink[0] == role)]
+
+    # ---- the controls as a client hears and lights them ----
+
+    def heard(self, source: str, layer: str | None) -> None:
+        """A desk note or a pad button pressed: `source` as a row names it,
+        `layer` the layer up on its device at the press (None for a pad). The
+        control API says it to its clients (`surface.read.Watch`), whatever
+        rows took the press; at most `PRESSES` wait for it."""
+        got = self.__dict__.get("presses")
+        if got is None:
+            got = self.__dict__["presses"] = collections.deque(maxlen=PRESSES)
+        got.append((source, layer))
+
+    def take_presses(self) -> list[tuple[str, str | None]]:
+        """The presses heard since the last take, in order; emptied."""
+        got = self.__dict__.get("presses")
+        if not got:
+            return []
+        out = list(got)
+        got.clear()
+        return out
+
+    @property
+    def claims(self) -> dict[str, tuple[str, str]]:
+        """The controls a client's own rows hold (the control API's ``claim``):
+        source → (the client's id, what the control does there, in words).
+        Learn refuses a claimed control in those words (`learn.blocked`); a
+        client's claims go when it does."""
+        return self.__dict__.setdefault("client_claims", {})
+
+    def claimed(self, source: str) -> str | None:
+        """What a client's claim on the control `source` names says it does,
+        or None: an any-channel claim holds every channel's control."""
+        claims = self.__dict__.get("client_claims")
+        if not claims:
+            return None
+        got = claims.get(source)
+        if got is None:
+            b = Binding(source, "", "toggle")
+            got = next((w for s, w in claims.items()
+                        if b.is_midi and Binding(s, "", "toggle").overlaps(b)), None)
+        return None if got is None else got[1]
+
+    @property
+    def lights(self) -> dict[str, int]:
+        """The desk LEDs a client lit (the control API's ``light``): note
+        source → velocity. A row with feedback on the same control draws it
+        instead (`midi.MidiIO.feedback`)."""
+        return self.__dict__.setdefault("client_lights", {})
 
     # ---- the file ----
 
@@ -2123,7 +2162,7 @@ class Bindings:
         a table is given where their controls are free (`seed_factory`), in
         memory only: the load never writes the file, the next edit does.
 
-        The file must be one `refusal` passes: a ``hyperspace.bindings/17``
+        The file must be one `refusal` passes: a ``hyperspace.bindings/18``
         table of the meta controller's rows. Any other (an older schema, a
         loadable patch's part, a file that won't parse) is refused in words:
         the table is the factory's, `error` and `said` say why, and the file
@@ -2154,8 +2193,6 @@ class Bindings:
                 return t
         else:
             t = cls.factory(profile, path)
-        t.bindings, retired = _drop_retired_factory_keys(t.bindings)
-        t.notes += retired
         t.bindings, seeded = seed_factory(t.bindings, t.profile)
         t.notes += seeded
         for missing in (save_missing(t.bindings), seq_missing(t.bindings)):
@@ -2166,7 +2203,7 @@ class Bindings:
 
     @classmethod
     def from_json(cls, data: dict, path: Path | None = None) -> Bindings:
-        """A ``hyperspace.bindings/17`` document. One `refusal` refuses raises
+        """A ``hyperspace.bindings/18`` document. One `refusal` refuses raises
         ValueError in its words, like a file that won't parse. Two owners on
         a target keep the first, the rest in `dropped` — the referee, not a
         prompt, since nobody is asking."""
@@ -2574,6 +2611,50 @@ class Bindings:
         self.macros_serial += 1
         return notes
 
+    def set_macro_label(self, mid: str, label: str) -> None:
+        """Macro `mid`'s label (the macro made on its first edit)."""
+        self.macros.setdefault(mid, Macro()).label = label
+        self.macros_serial += 1
+
+    def add_sub(self, mid: str, sub: Sub, reg: Registry | None = None) -> None:
+        """A subscriber added to macro `mid` (made on its first edit).
+        Raises `ValueError` before anything moves for a base subscriber
+        `base_refusal` refuses."""
+        if sub.base is not None and (why := base_refusal(sub.base, reg)) is not None:
+            raise ValueError(f"{sub.base}: {why}")
+        self.macros.setdefault(mid, Macro()).subs.append(sub)
+        self.macros_serial += 1
+
+    def set_sub(self, mid: str, k: int, reg: Registry | None = None, **cells: Any) -> None:
+        """Subscriber `k` of macro `mid` given `cells` (``base``, ``depth``,
+        ``lo``, ``hi``); a base subscriber's ``base`` and a depth one's
+        ``depth`` only. Raises `ValueError` before anything moves for no
+        such subscriber, a cell it has not, or a base `base_refusal` refuses."""
+        m = self.macros.get(mid)
+        if m is None or not 0 <= k < len(m.subs):
+            raise ValueError(f"{mid} has no subscriber {k}")
+        s = m.subs[k]
+        allowed = {"lo", "hi", "depth" if s.depth is not None else "base"}
+        bad = sorted(set(cells) - allowed)
+        if bad:
+            raise ValueError(f"subscriber {k} of {mid} takes {', '.join(sorted(allowed))}, "
+                             f"not {', '.join(bad)}")
+        if cells.get("base") is not None and (why := base_refusal(cells["base"], reg)) is not None:
+            raise ValueError(f"{cells['base']}: {why}")
+        for name, v in cells.items():
+            setattr(s, name, v)
+        self.macros_serial += 1
+
+    def remove_sub(self, mid: str, k: int) -> Sub:
+        """Subscriber `k` of macro `mid` taken out; returns it. Raises
+        `ValueError` for no such subscriber."""
+        m = self.macros.get(mid)
+        if m is None or not 0 <= k < len(m.subs):
+            raise ValueError(f"{mid} has no subscriber {k}")
+        gone = m.subs.pop(k)
+        self.macros_serial += 1
+        return gone
+
     def depth_subs(self, b: Binding) -> list[tuple[str, Sub]]:
         """(macro id, subscriber) for every depth subscriber naming `b`'s route."""
         key = (b.source, b.target)
@@ -2596,7 +2677,16 @@ class Bindings:
         if target is not None:
             b.target = target
         self.rows_serial = getattr(self, "rows_serial", 0) + 1
+        if b.is_midi:
+            self.redraw(b)
         self._follow_route(old, (b.source, b.target))
+
+    def redraw(self, b: Binding | None = None) -> None:
+        """A desk row changed: the MIDI adapter redraws the desk, and only
+        redraws (no base moved, so the faders keep their catch)."""
+        if b is not None:
+            b.last_out = None
+        self.redraw_serial = getattr(self, "redraw_serial", 0) + 1
 
     def _follow_route(self, old: tuple[str, str], new: tuple[str, str] | None) -> None:
         """The route `old` moved to `new` (None: it is gone). While another
@@ -2771,17 +2861,46 @@ class Bindings:
                 raise
         b.enabled = on
         self.rows_serial = getattr(self, "rows_serial", 0) + 1
+        if not b.is_sink:                 # a sink is no row of the patch's: its notes stay
+            self.dropped, self.notes = [], []
+
+    def gate(self, b: Binding, when: str | None) -> None:
+        """A row's gate: the switch (a lane address) that has to be held for
+        it to act; None: it acts ungated."""
+        b.when = when
+        self.rows_serial = getattr(self, "rows_serial", 0) + 1
+        self.dropped, self.notes = [], []
+
+    TUNED = ("op", "value", "rest", "scale", "motion", "when")   # the cells `tune` sets
+
+    def tune(self, b: Binding, **cells: Any) -> None:
+        """A row's cells (`TUNED`: its op, depth, rest, scale, feel and gate)
+        set in place. Raises `ValueError` before anything moves for a cell
+        it does not set, or for the row they would make that the referee
+        refuses (`refusal`): an op its source has not."""
+        bad = sorted(set(cells) - set(self.TUNED))
+        if bad:
+            raise ValueError(f"a row's cells are {', '.join(self.TUNED)}, not {', '.join(bad)}")
+        why = self.refusal(replace(b, **cells))
+        if why is not None:
+            raise ValueError(why)
+        for k, v in cells.items():
+            setattr(b, k, v)
+        self.rows_serial = getattr(self, "rows_serial", 0) + 1
         self.dropped, self.notes = [], []
 
     def remove(self, b: Binding) -> None:
         """Take a row out; a route's depth subscribers go with it unless
         another route has the same (source, target)."""
         self.bindings = [x for x in self.bindings if x is not b]
+        if b.is_midi:
+            self.redraw()
         if is_meta_row(b):
             self._share()                 # gone from every deck
         if b.op in MOD_OPS:
             self._follow_route((b.source, b.target), None)
-        self.dropped, self.notes = [], []
+        if not b.is_sink:                 # a sink is no row of the patch's: its notes stay
+            self.dropped, self.notes = [], []
 
     routes_replaced_n = 0     # `set_routes` so far (a load, an undo): a held question
 
@@ -3130,7 +3249,7 @@ class Router:
 
     # ---- discrete adapters ----
 
-    def keys(self, keys) -> None:
+    def keys(self, keys, beside: Iterable[tuple[str, frozenset[str]]] = ()) -> None:
         """One frame of keyboard rows; `keys` is anything with
         pressed(glfw_key) — an edge, asked once per key — and shift() /
         super() / control() for the modifier state (app.Keys; a keys
@@ -3141,7 +3260,14 @@ class Router:
         ``key:SHIFT+B`` triggers, neither hearing the other's press;
         ``key:SUPER+Z`` undoes and ``key:SHIFT+SUPER+Z`` redoes, and ⌘⇧Z
         fires the second alone.
+
+        `beside`: another table's key rows on the same keys, as (key name,
+        modifiers) — the panel's own (`ui_nav.keys`) — whose modifiers take
+        part in the chord rule here as they would in one table.
         """
+        others: dict[str, set[str]] = {}
+        for name, mods in beside:
+            others.setdefault(name, set()).update(mods)
         by_code: dict[int, list[Binding]] = {}
         for b in self.table.of("key"):
             code = self._code(b)
@@ -3154,7 +3280,7 @@ class Router:
             if held is None:
                 held = frozenset(m for m in MODIFIERS
                                  if getattr(keys, m.lower(), bool)())
-            for b in chord_rows(rows, held):
+            for b in chord_rows(rows, held, others.get(rows[0].key_name.upper(), ())):
                 act(self.reg, b)
 
     def pad(self, pad, now: float | None = None, *, buttons: bool = True,
@@ -3270,6 +3396,23 @@ class Router:
                 continue
             if pressed and buttons:
                 act(self.reg, b)
+        if buttons:
+            self._heard_pad(pad, role, skip)
+
+    def _heard_pad(self, pad, role: str, skip) -> None:
+        """Each button and D-pad direction of the pad pressed this frame, but
+        the skipped, said to the meta table (`MetaTable.heard`): what a
+        client's own rows hear, whatever rows here took the press."""
+        heard = getattr(getattr(self.table, "meta_table", None), "heard", None)
+        if heard is None:
+            return
+        buttons, hats = pad_controls()
+        for scheme, names in (("pad", buttons), ("hat", hats)):
+            for name, code in names.items():
+                if skip and f"{scheme}:{name}" in skip:
+                    continue
+                if pad.hat_pressed(code) if scheme == "hat" else pad.pressed(code):
+                    heard(f"{qualified(scheme, role)}:{name}", None)
 
     def _pair_step(self, pad, b: Binding, skip) -> None:
         """A `step` row on a pair: each pole's press moves its way,

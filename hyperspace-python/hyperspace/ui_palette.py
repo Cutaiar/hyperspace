@@ -128,9 +128,13 @@ def _pid(sel: str, key: str) -> str:
     return f"{sel}.{key}"
 
 
-def _param(panel, sel: str, key: str):
-    a = panel.reg[_pid(sel, key)]
-    return a, panel._real(a)
+def _param(panel, sel: str, key: str) -> ui_client.ParamView:
+    """The palette's param `key` as a control reads it: the one drawn, whose
+    modulation its ghost shows (a view reads the param an alias stands for)."""
+    v = _client(panel).view(_pid(sel, key))
+    if v is None:
+        raise KeyError(_pid(sel, key))
+    return v
 
 
 def _client(panel) -> ui_client.PanelClient:
@@ -271,7 +275,7 @@ def _item(panel, item_id: str, x: float, y: float, w: float, h: float,
 
 
 def _dot_item(panel, sel: str, key: str, at: imgui.ImVec2, rects: dict) -> bool:
-    a, _ = _param(panel, sel, key)
+    a = _param(panel, sel, key)
     held, _ = _item(panel, f"##{a.id}", at.x - DOT_HIT / 2, at.y - DOT_HIT / 2,
                     DOT_HIT, DOT_HIT, a, rects)
     return held
@@ -416,8 +420,8 @@ def _wheel(panel, sel: str, rects: dict) -> None:
         if held[k]:
             _write(panel, sel, {k: min(math.hypot(m.x - cx, m.y - cy) / R, 1.0)})
     # anywhere else on the wheel is hue_turn's: drag round to turn the slice
-    t_held, _ = _item(panel, f"##{P['hue_turn'][0].id}", cx - side / 2, o.y, side, side,
-                      P["hue_turn"][0], rects)
+    t_held, _ = _item(panel, f"##{P['hue_turn'].id}", cx - side / 2, o.y, side, side,
+                      P["hue_turn"], rects)
     st_turn = ui_fields._held(panel, f"palette.turn.{sel}", t_held, lambda: (_angle(cx, cy, m),))
     if st_turn is not None:
         now = _angle(cx, cy, m)
@@ -453,8 +457,8 @@ def _wheel(panel, sel: str, rects: dict) -> None:
            "sat_to": (mid, st * R, st), "sat_from": (mid, sf * R, sf)}
     for k, (h, r, s) in now.items():
         _handle(dl, _polar(cx, cy, h, r), _col(h, s, 1.0), held[k])
-    if any(P[k][1].modulated for k in at) or P["hue_turn"][1].modulated:
-        e0, e1, esf, est = ends(lambda k: float(P[k][1].value))
+    if any(P[k].modulated for k in at) or P["hue_turn"].modulated:
+        e0, e1, esf, est = ends(lambda k: float(P[k].value))
         em = (e0 + e1) / 2
         for h, r in ((e0, rim), (e1, rim), (em, est * R), (em, esf * R)):
             _ghost(panel, dl, _polar(cx, cy, h, r))
@@ -534,8 +538,8 @@ def _bright_bar(panel, sel: str, P: dict, rects: dict) -> None:
     dl.add_rect(imgui.ImVec2(bx, by), imgui.ImVec2(bx + bw, by + BAR_H), ui.u32(ui.LINE))
     for k, v in (("val_from", vf), ("val_to", vt)):
         _handle(dl, imgui.ImVec2(bx + bw * v, o.y + h / 2), _col(0, 0, v), held[k])
-        if P[k][1].modulated:
-            _ghost(panel, dl, imgui.ImVec2(bx + bw * float(P[k][1].value), o.y + h / 2))
+        if P[k].modulated:
+            _ghost(panel, dl, imgui.ImVec2(bx + bw * float(P[k].value), o.y + h / 2))
     _end(o.x, o.y, w, h)
 
 
@@ -642,7 +646,7 @@ def _bar(panel, sel: str, n: int, rects: dict) -> None:
         _write(panel, sel, {pre + "sat": min(max((m.x - o.x) / side, 0.0), 1.0),
                             pre + "val": min(max(1.0 - (m.y - o.y) / side, 0.0), 1.0)})
     hx = o.x + side + GAP
-    hue_a, _ = _param(panel, sel, pre + "hue")
+    hue_a = _param(panel, sel, pre + "hue")
     h_held, _ = _item(panel, f"##{hue_a.id}", hx, o.y, STRIP_W, side, hue_a, rects)
     if h_held:
         _write(panel, sel, {pre + "hue": min(max((m.y - o.y) / side, 0.0), 1.0) * 360.0})
@@ -664,7 +668,7 @@ def _bar(panel, sel: str, n: int, rects: dict) -> None:
     dl.add_rect_filled_multi_color(o, far, clear, clear, black, black)
     dl.add_rect(o, imgui.ImVec2(o.x + side, o.y + side), ui.u32(ui.LINE))
     _handle(dl, imgui.ImVec2(o.x + s * side, o.y + (1 - v) * side), _col(h, s, v), sv_held)
-    sat_p, val_p = _param(panel, sel, pre + "sat")[1], _param(panel, sel, pre + "val")[1]
+    sat_p, val_p = _param(panel, sel, pre + "sat"), _param(panel, sel, pre + "val")
     if sat_p.modulated or val_p.modulated:
         _ghost(panel, dl, imgui.ImVec2(o.x + float(sat_p.value) * side,
                                        o.y + (1 - float(val_p.value)) * side))
@@ -673,7 +677,7 @@ def _bar(panel, sel: str, n: int, rects: dict) -> None:
         a, b = _col(60 * k, 1, 1), _col(60 * (k + 1), 1, 1)
         dl.add_rect_filled_multi_color(imgui.ImVec2(hx, y0), imgui.ImVec2(hx + STRIP_W, y1),
                                        a, a, b, b)
-    hue_p = _param(panel, sel, pre + "hue")[1]
+    hue_p = _param(panel, sel, pre + "hue")
     if hue_p.modulated:
         gy = o.y + side * (float(hue_p.value) % 360.0) / 360.0
         dl.add_rect(imgui.ImVec2(hx - 1, gy - 2), imgui.ImVec2(hx + STRIP_W + 1, gy + 2),
@@ -714,7 +718,7 @@ def _grading(panel, sel: str, n: int, rects: dict) -> None:
         R = ws / 2 - RIM_PAD
         ring = R + RIM_GAP
         pre = f"a{i + 1}_"
-        val_a, val_p = _param(panel, sel, pre + "val")
+        val_a = val_p = _param(panel, sel, pre + "val")
         held, hov = _item(panel, f"##{val_a.id}", x, y, ws, ws, val_a, rects)
         st = ui_fields._held(panel, f"palette.grade.{sel}.{i}", held, lambda: (0.0,))
         if hov and imgui.is_mouse_double_clicked(0):

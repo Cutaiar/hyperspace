@@ -10,14 +10,15 @@ height:
   the page's own function (`Panel._page_loadable`, `Panel._page_seq`, …), so a
   section is one row there.
 
-**The view is `ui.page`.** `Panel.page`, an index into `ui.PAGE_KEYS`, is
+**The view is `Panel.page`**, an index into `ui.PAGE_KEYS`, set through
+`ui_nav.go`: it is
 the one owner of what the pane shows (`showing`): a section's own slot
 shows it, and GRAPH's slot shows the selection (the canvas is always
 there, so "graph" means "what is selected on it"). Everything that moves
-the view moves `ui.page`, so ⌘[ / ⌘] (`ui.PageHistory`) step back and
+the view moves `Panel.page`, so ⌘[ / ⌘] (`ui.PageHistory`) step back and
 forward through every view the pane has shown, whatever moved it: a chip,
-the sections menu, a node's **open on …**, the **←** back chip, a key row, a
-pad, a click on a node. The selection's view is kept with the node it
+the sections menu, a node's **open on …**, the **←** back chip, a key or desk
+row of the panel's own (`ui_nav`), a click on a node. The selection's view is kept with the node it
 showed (`ui.view_of`), so the pane is a viewer with a history: back from
 node B to node A selects A again and centres it (`ui.go_view`).
 
@@ -77,6 +78,9 @@ One body draws a frame, so the pane costs one section, never all of them.
 
 from __future__ import annotations
 
+import itertools
+import json
+import os
 import sys
 import time
 from collections.abc import Callable
@@ -84,7 +88,7 @@ from pathlib import Path
 
 from imgui_bundle import imgui
 
-from . import library, ui, ui_kit, ui_loadable, ui_players, undo
+from . import ui, ui_kit, ui_loadable, ui_nav, ui_players, undo
 
 UI_FILE = "ui.json"      # <machine>/ui.json: this Mac's panel settings
 
@@ -135,22 +139,40 @@ BACK_TIP = "Back to what is selected on the canvas"
 
 # ---------------------------------------------------------------- ui.json
 
+# each write's own temporary file; kept across a hot reload, so no name comes round again
+_tmp_ids = globals().get("_tmp_ids") or itertools.count(1)
+
+
 def read_doc(machine) -> dict:
-    """``<machine>/ui.json`` as a dict (`library._read_json`); {} for no
-    file, an unreadable one or one that is not an object. Never raises."""
+    """``<machine>/ui.json`` as a dict; {} for no file, an unreadable one or
+    one that is not an object. Never raises."""
     try:
-        return library._read_json(Path(machine) / UI_FILE)
-    except (library.LibraryError, TypeError):
+        doc = json.loads((Path(machine) / UI_FILE).read_text())
+    except (OSError, ValueError, TypeError):
         return {}
+    return doc if isinstance(doc, dict) else {}
 
 
-def write_doc(machine, doc: dict, who: str = "panel") -> None:
-    """Write `doc` as ``<machine>/ui.json``, atomically
-    (`library._write_text`); a failed write says so on stderr (as `who`)
-    and costs only the memory."""
+def write_doc(machine, doc: dict, who: str = "panel") -> None:  # DEBT: panel-copies-of-pure-helpers
+    """Write `doc` as ``<machine>/ui.json``, whole: the text goes to a
+    dot-named temporary file beside it, which then takes the file's place,
+    so a synced folder never carries half of it. A failed write says so on
+    stderr (as `who`) and costs only the memory."""
+    tmp = None
     try:
-        library._write_text(Path(machine) / UI_FILE, library._json_text(doc))
-    except (library.LibraryError, OSError, TypeError) as e:
+        path = Path(machine) / UI_FILE
+        tmp = path.parent / f".{path.name}.{os.getpid()}-{next(_tmp_ids)}.tmp"
+        text = json.dumps(doc, indent=1) + "\n"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(tmp, "x", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except (OSError, TypeError, ValueError) as e:
+        try:
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
         print(f"{who}: {UI_FILE} not written ({e})", file=sys.stderr)
 
 
@@ -181,25 +203,20 @@ def slot_of(key: str) -> int:
 
 def showing(panel) -> str:
     """The view the pane shows: what `Panel.page`, its one owner, names
-    (`ui.page`, the history and this always agree)."""
+    (`ui_nav.go` sets it; the history and this always agree)."""
     page, keys = getattr(panel, "page", None), ui.PAGE_KEYS
     return section_of(keys[page]) if isinstance(page, int) and 0 <= page < len(keys) else SELECTION
 
 
 def show(panel, key: str) -> None:
-    """Show view `key` in the pane: through ``ui.page`` (so its history, ⌘[
-    / ⌘], has it too), straight on `Panel.page` for a panel without the
-    param. The selection, while a page node is what is selected
+    """Show view `key` in the pane: `Panel.page` set through `ui_nav.go`
+    (so its history, ⌘[ / ⌘], has it too). The selection, while a page node is what is selected
     (`ui_graph.page_node`, as of the latest draw), is that node's section:
     the history never holds a selection view of one."""
     if key == SELECTION:
         from . import ui_graph  # (late: ui_graph imports this module)
         key = (panel.__dict__.get(ui_graph.STATE) or {}).get("sel_page") or key
-    k = slot_of(key)
-    if "ui.page" in getattr(panel, "reg", ()):
-        panel.reg["ui.page"].set(k)
-    else:
-        panel.page = k
+    ui_nav.go(panel, slot_of(key))
 
 
 def where(panel) -> str | None:
@@ -223,11 +240,10 @@ def _working() -> bool:
 def left(panel) -> None:
     """A frame's draw begins: nothing is under the mouse until the draw says so, so
     a panel hidden or collapsed says nothing is (`where`, `Panel.in_meta_section`)."""
-    from . import ui_analyzers, ui_graph  # (late: ui_graph imports this module)
+    from . import ui_graph  # (late: ui_graph imports this module)
     undo.by_hand(_working())
     panel._param_under = None
     panel._device_under = None
-    ui_analyzers.release(panel)
     st = panel.__dict__.get(ui_graph.STATE)
     if st is not None:
         st["pane_under"] = None

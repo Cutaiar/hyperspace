@@ -2,19 +2,21 @@
 targets it, with its fullscreen and flips, and its surface (`ui_surface`). Not a dropdown
 of screens.
 
-What the rows are, and the file they go to, is `displays.py`. A change of target acts at once
-(`hotplug.py`, at the next frame), and so do fullscreen and flips on a window that's open there.
-Nothing here touches the disk or a window system's list but `Running.screens`, drawn only while
-the section is.
+What the rows are, and the file they go to, is `displays.py`. The page reads them through the
+panel's client (`PanelClient.displays`, the engine's `surface.displays`) and changes them with its
+display verbs (``display_target``, ``display_tick``, ``display_take``). A change of target acts at
+once (`hotplug.py`, at the next frame), and so do fullscreen and flips on a window that's open
+there. Nothing here touches the disk or a window system's list; the read asks `Running.screens`,
+only while the section is drawn.
 """
 
 from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import displays, placement, ui, ui_surface
-from .displays import CONTROL, NOTHING, Running
+from . import ui, ui_client, ui_surface
 from .hotplug import OTHER_MAC
+from .surface import Command
 
 TIP_TARGET = ("What this display shows: the control window, an output, or nothing. A display has "
               "one target; an output may go to several displays; the control window goes to one. "
@@ -28,50 +30,9 @@ TIP_TAKE = "What the other Mac chose for a display here. It waits for you, as it
 NO_RENDER = "No display shows an output: the picture is only on graph."
 
 
-def choices(slots: list) -> list[tuple[str, str]]:
-    """(target, words) of what a row may choose: nothing, the control window, every output."""
-    return [(NOTHING, "nothing"), (CONTROL, "control window"),
-            *((f"output.{sl.n}", sl.label) for sl in slots)]
-
-
-def words(target: str, slots: list) -> str:
-    return next((w for t, w in choices(slots) if t == target), target)
-
-
-def _tick(panel, run: Running, tag: str, key: str, on: bool, target: str) -> None:
-    """A tick on the row, and on the window that's open there for this target, at once. The
-    window's first display goes through the params the desk's rows name."""
-    run.store.set(tag, **{key: on})
-    open_on = run.window_on(tag)
-    if open_on is None or run.opened_on(tag) != target:
-        return
-    sl, also = open_on
-    if also is not None:
-        if key == "fullscreen":
-            also.output.fullscreen = on
-        else:
-            setattr(also, key, on)
-    elif key == "fullscreen":
-        if sl.n == 1 and "output.fullscreen" in panel.reg:
-            panel.reg["output.fullscreen"].set(on)
-        elif sl.output is not None:
-            sl.output.fullscreen = on
-    elif f"output.{sl.n}.{key}" in panel.reg:
-        panel.reg[f"output.{sl.n}.{key}"].set(on)
-    else:
-        setattr(sl.switches, key, on)
-
-
-def _shown(run: Running, tag: str, key: str, row: dict, target: str) -> bool:
-    """What a tick says: the open window's, as the desk may have moved it; else the row's."""
-    open_on = run.window_on(tag)
-    if open_on is None or run.opened_on(tag) != target:
-        return row[key]
-    sl, also = open_on
-    if key == "fullscreen":
-        window = also.output if also is not None else sl.output
-        return row[key] if window is None else bool(window.fullscreen)
-    return bool(getattr(also if also is not None else sl.switches, key))
+def words(target: str, picks: list) -> str:
+    """`target` in a row's words, of the (target, words) `picks` a row may choose."""
+    return next((w for t, w in picks if t == target), target)
 
 
 def _warn(line: str) -> None:
@@ -81,11 +42,11 @@ def _warn(line: str) -> None:
     imgui.pop_text_wrap_pos()
 
 
-def _row(panel, run: Running, k: int, tag: str, connected: list[str]) -> None:
-    """One display: its name, what targets it, and for an output its ticks. `k` is its place
-    across the desk: a name may hold anything an id can't."""
-    row = displays.read_row(displays.find(run.store.current, tag))
-    picks = choices(run.slots)
+def _row(panel, k: int, row: dict, picks: list, surfaces: bool) -> None:
+    """One display: its name, what targets it, and for an output its ticks and its surface
+    (`ui_surface`). `k` is its place across the desk: a name may hold anything an id can't."""
+    client = ui_client.of(panel)
+    tag = row["tag"]
     at = next((i for i, (t, _) in enumerate(picks) if t == row["target"]), 0)
     imgui.align_text_to_frame_padding()
     width = imgui.get_content_region_avail().x
@@ -96,59 +57,53 @@ def _row(panel, run: Running, k: int, tag: str, connected: list[str]) -> None:
     changed, chosen = imgui.combo(f"##display.{k}.target", at, [w for _, w in picks])
     if imgui.is_item_hovered():
         ui.tooltip(TIP_TARGET)
-    if changed:
-        run.store.set_target(tag, picks[chosen][0], connected)
-    if displays.output_of(row["target"]) is None:
+    if changed and client is not None:
+        client.send(Command("display_target", tag, {"target": picks[chosen][0]}),
+                    label=f"{tag} shows {picks[chosen][1]}")
+    if not row["output"]:
+        if ui_surface.opened_on(panel, tag):    # its editor closes with its output
+            ui_surface.toggle(panel, tag)
         return
-    open_on = run.window_on(tag)
     for i, (key, text, tip) in enumerate((("fullscreen", "fullscreen", TIP_FULLSCREEN),
                                           ("flip_x", "flip X", TIP_FLIP), ("flip_y", "flip Y", TIP_FLIP))):
         if i:
             ui.beside(ui.check_w(text))
-        hit, on = ui.checkbox(f"{text}##display.{k}.{key}", _shown(run, tag, key, row, row["target"]))
+        hit, on = ui.checkbox(f"{text}##display.{k}.{key}", row[key])
         if imgui.is_item_hovered():
             ui.tooltip(tip)
-        if hit:
-            _tick(panel, run, tag, key, on, row["target"])
-    if run.surfaces is not None:
-        ui_surface.chip(run, tag, k)
-        if ui_surface.opened_on(run, tag):
-            ui_surface.body(panel, run, tag, k)
-    wrong = open_on[1].error if open_on is not None and open_on[1] is not None else ""
-    if wrong:
-        imgui.text_colored(ui.WARN, ui.fit_text(wrong, imgui.get_content_region_avail().x))
+        if hit and client is not None:
+            client.send(Command("display_tick", tag, {"tick": key, "on": on}),
+                        label=f"{tag} {text} {'on' if on else 'off'}")
+    if surfaces:
+        ui_surface.chip(panel, tag, k)
+        if ui_surface.opened_on(panel, tag):
+            ui_surface.body(panel, tag, k)
+    if row["error"]:
+        imgui.text_colored(ui.WARN, ui.fit_text(row["error"], imgui.get_content_region_avail().x))
 
 
-def section(panel, run: Running) -> None:
+def section(panel) -> None:
     """Every connected display, across the desk, and what's going on with them."""
-    scr = run.screens()
-    if not scr:
+    client = ui_client.of(panel)
+    got = client.displays() if client is not None else None
+    if got is None or not got["connected"]:
         imgui.text_disabled("no display says it's connected")
         return
-    tags = run.labels(scr)
-    connected = [tags[i] for i in placement.arranged(scr)]
-    for k, tag in enumerate(connected):
-        _row(panel, run, k, tag, connected)
-    editing = getattr(run.surfaces, "editing", None)
-    if editing is not None and (editing.tag not in connected or displays.output_of(
-            displays.read_row(displays.find(run.store.current, editing.tag))["target"]) is None):
-        run.surfaces.editing = None            # its display went, or shows no output now
-    if run.store.said:
-        _warn(run.store.said)
-    want = displays.wanted(run.store.current, scr, tags)
-    if not want.renders:
+    picks = [tuple(c) for c in got["choices"]]
+    for k, row in enumerate(got["connected"]):
+        _row(panel, k, row, picks, got["surfaces"])
+    if got["said"]:
+        _warn(got["said"])
+    if not got["renders"]:
         _warn(NO_RENDER)
-    for note in want.notes:
+    for note in got["notes"]:
         _warn(note)
-    plug = run.plug
-    if plug is not None:
-        for line in plug.lines():
-            _warn(line)
-        waiting = plug.others_chose()
-        if waiting:
-            _warn(OTHER_MAC + ", ".join(f"{tag} shows {words(t, run.slots)}" for tag, t in waiting))
-            if ui.chip("take it##display.others"):
-                plug.take_others()
-            if imgui.is_item_hovered():
-                ui.tooltip(TIP_TAKE)
+    for line in got["lines"]:
+        _warn(line)
+    if got["others"]:
+        _warn(OTHER_MAC + ", ".join(f"{tag} shows {words(t, picks)}" for tag, t in got["others"]))
+        if ui.chip("take it##display.others") and client is not None:
+            client.send(Command("display_take"), label="take what the other Mac chose")
+        if imgui.is_item_hovered():
+            ui.tooltip(TIP_TAKE)
     imgui.dummy(imgui.ImVec2(0, 2))

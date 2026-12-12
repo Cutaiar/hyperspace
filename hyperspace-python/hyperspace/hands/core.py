@@ -883,18 +883,27 @@ def register(reg, settings: HandSettings) -> None:
 
 SHAPE_KEYS = ("invert", "bipolar", "deadzone", "curve", "attack", "decay", "rest",
               "rest_value", "return_s", "bounce")
+# the params `register` declares over SHAPE_KEYS, in the same order: `hands.<axis>.<key>`
+SHAPE_PARAMS = ("invert", "bipolar", "deadzone", "curve", "attack", "decay", "rest",
+                "rest_value", "return", "bounce")
 
 
-def mirror(settings: HandSettings, name: str) -> AxisSettings | None:
-    """Copy an axis's feel (shape, dynamics, rest — not its MIDI out) to
-    the same axis on the other hand, so both hands answer alike."""
+def twin(settings: HandSettings, name: str) -> AxisSettings | None:
+    """The same axis on the other hand: its side's other, its feature; None for none."""
     src = next((a for a in settings.axes if a.name == name), None)
     if src is None:
         return None
     other = "right" if src.side == "left" else "left"
-    dst = next((a for a in settings.axes if a.side == other and a.feature == src.feature),
-               None)
-    if dst is not None:
+    return next((a for a in settings.axes if a.side == other and a.feature == src.feature),
+                None)
+
+
+def mirror(settings: HandSettings, name: str) -> AxisSettings | None:
+    """Copy an axis's feel (shape, dynamics, rest — not its MIDI out) to
+    the same axis on the other hand (`twin`), so both hands answer alike."""
+    src = next((a for a in settings.axes if a.name == name), None)
+    dst = twin(settings, name)
+    if src is not None and dst is not None:
         for k in SHAPE_KEYS:
             setattr(dst, k, getattr(src, k))
     return dst

@@ -10,7 +10,7 @@ from support.paired_axes import ScriptedPad, clear_pad_rows
 from support.paired_axes import rig as pad_rig  # noqa: F401
 from support.ui_shell import frame, rig  # noqa: F401
 
-from hyperspace import devices, graphview, routing, ui_graph, ui_routing
+from hyperspace import devices, graphview, routing, ui_client, ui_graph, ui_routing
 from hyperspace.learn import TAKE_OVER, Learn
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.routing import Binding, Bindings, Router
@@ -23,7 +23,8 @@ def test_a_route_added_on_routing_is_a_cable_on_graph_next_frame(rig):  # noqa: 
     canvas the next frame, and gone when ROUTING deletes it."""
     frame(rig.panel, "graph")
     n0 = sum(1 for c in ui_graph._state(rig.panel)["view"].cables if c.kind == "route")
-    b = ui_routing.add_route(rig.panel, "shape.1.bright", "lane@analyzer:2", 0.4)
+    ui_routing.add_route(rig.panel, "shape.1.bright", "lane@analyzer:2", 0.4)
+    b = rig.router.table.owner("shape.1.bright")
     frame(rig.panel, "graph")
     view = ui_graph._state(rig.panel)["view"]
     assert sum(1 for c in view.cables if c.kind == "route") == n0 + 1
@@ -125,24 +126,24 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
     first = table.desk()[0]
     click("desk")
     assert len(table.desk()) == len(was[1]) - 1
-    assert [s.label for s in u.stack] == [f"unmap {ui_routing.control_glyph(table, first)}"]
+    assert [s.label for s in u.stack] == [f"panel: unmap {ui_routing.control_glyph(table, first)}"]
     assert u.undo() and state() == was
     quiet()
     click("sub")
     assert len(table.macros["macro.1"].subs) == 1
-    assert [s.label for s in u.stack] == ["delete subscriber of amt"]
+    assert [s.label for s in u.stack] == ["panel: delete subscriber of amt"]
     assert u.undo() and state() == was
     quiet()
     # Replace: one step; the owner comes back with an undo. Keep: none.
     owner = table.routes()[1]
-    assert ui_routing.add_route(panel, owner.target, source="lfo:0", depth=0.5) is None
+    assert ui_routing.asked(ui_routing.add_route(panel, owner.target, source="lfo:0", depth=0.5))
     ui_routing.answer(panel, False)
     quiet()
     assert u.stack == [] and state() == was
-    assert ui_routing.add_route(panel, owner.target, source="lfo:0", depth=0.5) is None
+    assert ui_routing.asked(ui_routing.add_route(panel, owner.target, source="lfo:0", depth=0.5))
     ui_routing.answer(panel, True)
     quiet()
-    assert [s.label for s in u.stack] == [f"replace {owner.target}"]
+    assert [s.label for s in u.stack] == [f"panel: replace {owner.target}"]
     assert table.owner(owner.target).source == "lfo:0"
     assert u.undo() and state() == was
     quiet()
@@ -151,9 +152,10 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
     lrn.arm(owner.target)
     lrn.learn_source("hand:1")
     assert lrn.pending is not None
+    frame(panel)                                    # the engine reads the held learn's question
     ui_routing.answer(panel, True)
     quiet()
-    assert [s.label for s in u.stack] == [f"replace {owner.target}"]
+    assert [s.label for s in u.stack] == [f"panel: replace {owner.target}"]
     assert table.owner(owner.target).source == "hand:1"
     assert u.undo() and state() == was
 
@@ -170,12 +172,13 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     router = Router(reg, Bindings([]))
     panel.router = router
     panel.audio.publish(router.sources)        # the analyzer's lanes and their names
-    before = ui_routing._sources(panel, router)
+    before = ui_routing._sources(panel)
     assert before and all(s.startswith("lane@analyzer:") for s, _ in before)
     lfos.publish(router)
     router.labels["hand"] = ["L x", "R x"]
     router.feed("ext", [0.0] * 3)
-    srcs = ui_routing._sources(panel, router)
+    ui_client.of(panel).frame()                     # the next frame's read
+    srcs = ui_routing._sources(panel)
     order = [s.split(":")[0].partition("@")[0] for s, _ in srcs]
     assert order == sorted(order, key=("lane", "lfo", "hand", "ext").index)
     assert [(s, lb) for s, lb in srcs if s.startswith("lfo:")] == [
@@ -184,7 +187,9 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     # a row naming a scheme nobody feeds still shows it — up to the lane its
     # rows name
     r2 = Router(reg, Bindings([Binding("ext:5", "shape.1.bright", "push", 0.1)]))
-    offered = ui_routing._sources(panel, r2)
+    panel.router = r2
+    ui_client.of(panel).frame()
+    offered = ui_routing._sources(panel)
     assert ("ext:5", "ext 5") in offered and not any(s == "ext:6" for s, _ in offered)
     frame(panel)
 
@@ -214,13 +219,15 @@ def test_a_routes_source_moved_onto_a_pair_asks_only_when_taken(shell, taken):
         for x in table.of("hat"):
             table.remove(x)
     b = table.add(Binding("lfo:0", TARGET, "push", 0.5))
-    ui_routing._move_source(panel, panel.router, b, UP_DOWN)
+    ui_client.of(panel).frame()
+    got = ui_routing._move_source(panel, ui_routing._route_of(panel, b), UP_DOWN)
     if not taken:
-        assert b.source == UP_DOWN and ui_routing.pair_question_up(panel) is None
+        assert b.source == UP_DOWN and not ui_routing.asked(got)
+        assert ui_routing.route_asked(panel) is None
         return
     assert b.source == "lfo:0"
-    asked = ui_routing.pair_question_up(panel)
-    assert asked is not None and asked.new.source == UP_DOWN
-    ui_routing.answer_pair(panel, TAKE_OVER)
+    asked = ui_routing.route_asked(panel)
+    assert asked is not None and asked["id"] == got["question"] and asked["type"] == "pair"
+    assert ui_routing.answer_question(panel, asked, TAKE_OVER).ok
     assert b.source == UP_DOWN and table.owner(TARGET) is b
     assert not any(x.source in ("hat:N", "hat:S") for x in table.bindings)

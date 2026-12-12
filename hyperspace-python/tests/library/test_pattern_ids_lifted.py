@@ -323,7 +323,7 @@ def test_a_bindings_eight_names_the_patterns_params_and_nothing_else():
                         {"source": "param:pattern.mod.0", "target": "b:0", "op": "abs"},
                         {"source": "key:Z", "target": "shape.1.reset", "op": "fire"}]}
     out, notes = bindings.migrate(doc)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/18"
     rows = [(r["source"], r["target"]) for r in out["bindings"]]
     assert rows == [("cc:0:51", "pattern.1.mix"), ("param:pattern.1.mod.0", "b:0"),
                     ("key:Z", "shape.1.reset")]
@@ -353,7 +353,7 @@ def test_the_app_reads_no_eighteen_and_no_old_pattern_id():
                                                         where="t")
     with pytest.raises(ValueError, match="run tools/migrate_library.py"):
         patches.forward({"schema": "hyperspace.patch/9", "name": "p"})
-    assert "hyperspace.bindings/17" in routing.refusal({"schema": "hyperspace.bindings/8",
+    assert "hyperspace.bindings/18" in routing.refusal({"schema": "hyperspace.bindings/8",
                                                        "bindings": []})
     spec = G.read_graph({"frame": "wired",
                          "wires": [{"from": "pattern", "to": "shape.1.faces"}]})

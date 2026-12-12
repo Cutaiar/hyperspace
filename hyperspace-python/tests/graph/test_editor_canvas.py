@@ -13,7 +13,8 @@ from support.save_live import _graph
 from support.ui_shell import build_rig, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import devices, gamepad, graphview, ui, ui_graph, ui_pad
+from hyperspace import devices, graphview, ui, ui_graph, ui_nav, ui_pad
+from hyperspace.pads import layout
 
 
 @pytest.fixture()
@@ -51,6 +52,9 @@ def test_the_pad_nodes_details_draw_the_pad(rig, monkeypatch):
     picked, combo = [], panel._combo
     monkeypatch.setattr(panel, "_combo",
                         lambda pid, *a, **k: (picked.append(pid), combo(pid, *a, **k))[1])
+    nav_combo = ui_nav.combo
+    monkeypatch.setattr(ui_nav, "combo",
+                        lambda p, nid, *a, **k: (picked.append(nid), nav_combo(p, nid, *a, **k))[1])
     said, disabled = [], imgui.text_disabled
     monkeypatch.setattr(imgui, "text_disabled", lambda s: (said.append(s), disabled(s))[1])
     port = graphview.VPort("pad:S", "A", "out", patched=True)
@@ -73,7 +77,7 @@ def test_the_pad_nodes_details_draw_the_pad(rig, monkeypatch):
         # the readout's drop-down, and under the picture the sticks' dials
         assert picked == (["ui.pad_view", "pad.dial.left", "pad.dial.right"] if want else []), role
         assert ("A: not live" in said) is (not want), role         # the port lines: not under it
-    assert ui_pad.rect(panel, gamepad.LAYOUT[0]) is not None    # it really laid the pad out
+    assert ui_pad.rect(panel, layout.LAYOUT[0]) is not None    # it really laid the pad out
 
 
 def test_far_and_near_hold_between_their_thresholds_and_while_a_button_is_down():

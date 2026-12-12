@@ -255,11 +255,12 @@ def test_the_tooltips_and_the_graph_picker_say_the_banks_reason():
     from types import SimpleNamespace
 
     from hyperspace import ui_graph, ui_seq
+    from hyperspace.surface import seq as seq_api
 
     r = rig()
     r.lfos.add(modbank.MAX_ID)
     r.envs.add(modbank.MAX_ID)
-    assert ui_seq.add_tip(r.envs) == r.envs.refusal()
+    assert ui_seq.add_tip(seq_api.bank(r.envs)) == r.envs.refusal()
     panel = SimpleNamespace(router=r.router, reg=r.reg, library=None, midi=None)
     assert ui_graph.add_refusal(panel, "lfo") == r.lfos.refusal()
     assert ui_graph.add_refusal(panel, "env") == r.envs.refusal()
@@ -267,7 +268,7 @@ def test_the_tooltips_and_the_graph_picker_say_the_banks_reason():
     e = graphview.Edit(r.router.table, r.reg, r.router, view)
     assert e.add_voice("env") == r.envs.refusal()
     # with room, the tip offers the next one
-    assert "env 6" in ui_seq.add_tip(rig().envs)
+    assert "env 6" in ui_seq.add_tip(seq_api.bank(rig().envs))
 
 
 def test_removing_the_top_voice_then_adding_does_not_reuse_its_id():

@@ -136,22 +136,37 @@ def test_open_takes_the_library_config_toml_names(macs):
     assert s.path == root / FILE and not s.local_only
 
 
-def test_the_other_macs_row_landing_drops_the_editors_selection(macs):
+def test_the_other_macs_row_landing_drops_the_editors_draft_and_keeps_its_slice_inside(macs):
     root, one, two = macs
-    tri = Mask(((0.1, 0.1), (0.3, 0.1), (0.2, 0.3)))
     a, b = SurfaceList(root, one, wall=Wall(1000.0)), SurfaceList(root, two, wall=Wall(2000.0))
-    a.set("EPSON", Surface(masks=(tri, tri, tri)))
+    a.set("EPSON", Surface(slices=(Slice(), Slice(), Slice())))
     a.sync()
     b.sync()
-    a.editing = Editing("EPSON", mode="masks", picked=("point", 1, 0), adding=((0.5, 0.5),))
-    b.set("EPSON", Surface(masks=(tri, tri)))           # the other Mac removes one
+    a.editing = Editing("EPSON", slice=2, draft=PINNED)
+    b.set("EPSON", Surface(slices=(Slice(), Slice())))      # the other Mac removes one
     b.sync()
     a.sync()
-    assert len(a.get("EPSON").masks) == 2
-    assert a.editing.picked == () and a.editing.adding is None
-    a.editing.picked = ("point", 0, 0)
-    a.sync()                                           # nothing new: the selection stands
-    assert a.editing.picked == ("point", 0, 0)
+    assert len(a.get("EPSON").slices) == 2
+    assert a.editing.draft is None and a.editing.slice == 1
+    a.editing.draft = PINNED
+    a.sync()                                           # nothing new: the draft stands
+    assert a.editing.draft == PINNED
+
+
+def test_the_rows_as_the_meta_stack_holds_them_are_put_back_chosen_later(macs):
+    root, one, _ = macs
+    s = SurfaceList(root, one, wall=Wall(1000.0))
+    s.set("EPSON", PINNED)
+    kept = L.Kept(s)
+    held = kept.doc()
+    assert held == {"EPSON": PINNED}
+    s.set("EPSON", NONE)
+    s.set("TV", PINNED)
+    at = s.row("EPSON")["at"]
+    kept.put(held)
+    assert s.get("EPSON") == PINNED and s.get("TV") == NONE
+    assert s.row("EPSON")["at"] > at, "a restore is a choice of its own, later than the row"
+    assert kept.doc() == {"EPSON": PINNED, "TV": NONE}
 
 
 def _one_row() -> dict:

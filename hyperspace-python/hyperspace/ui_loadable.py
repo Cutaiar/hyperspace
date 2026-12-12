@@ -36,6 +36,15 @@ The library's warning, error and status lines stay under all of it, so a
 note like a rename's is seen. The ROUTING page's head is the loadable patch
 strip's save / as over the same ``presets`` group (ui_routing.head).
 
+Everything here reaches the library through the panel's client
+(`ui_client`): what a strip, a list, the trash and the show line show is
+the engine's library reads (`library`, `listing`, `trash`, `lines`), and
+what they do is the library's verbs (`step`, `save`, `save_as`, `reset`,
+`new`, `load`, `rename_patch`, `trash`, `restore`, `empty_trash`,
+`save_new`, the install's). A verb lands in the next frame; once it has,
+the listings it changed are read again, and what the library refuses as it
+lands shows on its lines.
+
 These are functions over the Panel rather than widget classes: the
 state they need (the name field, the cached listings) lives on the
 panel, and ui.py's imports rebind to fresh code on a hot reload. A
@@ -48,15 +57,10 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import loadable, ui, ui_kit, undo
-from .groupwords import group_word
-from .library import (
-    LOADABLE,
-    NO_PRESETS,
-    PATCHES,
-    LibraryError,
-    harmless,
-)
+from . import ui, ui_client, ui_kit
+from .library import INSTALLS, LOADABLE, NO_PRESETS, PATCHES, LibraryError, saving
+from .surface import Command
+from .surface.refusal import FAILED
 
 LIST_POLL = 1.0      # seconds between re-listings of a group's loadable patches
 NAME_MAX = 14        # chars of a loadable patch name the strip shows before eliding
@@ -75,9 +79,9 @@ SHOW_TIP = ("An install is the room the patches play in: which patch each of the
             "around it. Open another, save this one, or start a new one here.")
 
 
-def trash_tag(item) -> str:
-    """A trash row's dim first column: its group's word."""
-    return group_word(item.group)
+def trash_tag(item: dict) -> str:
+    """A trash row's dim first column: its group's word, as the trash read says it."""
+    return item["tag"]
 
 
 # ---- state on the panel, created on first use ----
@@ -99,19 +103,65 @@ def _rect(panel, key: str) -> None:
     _state(panel)["rects"][key] = (a.x, a.y, b.x, b.y)
 
 
+def _read(panel, group: str, *, dirty: bool = True, fresh: bool = False) -> dict | None:
+    """Group `group` as a strip shows it (`PanelClient.library`), read once a
+    frame (`fresh`: now); whether it has moved off its patch only with `dirty`,
+    which compares every value. None with no client or no library."""
+    client = ui_client.of(panel)
+    if client is None:
+        return None
+    st, now = _state(panel), imgui.get_frame_count()
+    if st.get("reads_at") != now:
+        st["reads_at"], st["reads"] = now, {}
+    key = (group, dirty)
+    if fresh or key not in st["reads"]:
+        st["reads"][key] = client.library(group, dirty=dirty)
+    return st["reads"][key]
+
+
+def _loaded(panel, *, dirty: bool = False, fresh: bool = False) -> dict | None:
+    """The loadable patches' group as a strip shows it (`_read`), by default
+    without whether it has moved off its patch."""
+    return _read(panel, LOADABLE, dirty=dirty, fresh=fresh)
+
+
+def _listing(panel, key: str) -> list[str] | None:
+    """`key`'s patches by name, or the installs for `PROJECT` (`PanelClient.listing`)."""
+    client = ui_client.of(panel)
+    return client.listing(INSTALLS if key == PROJECT else key) if client is not None else None
+
+
+def _send(panel, cmd: Command, label: str, keys: tuple[str, ...] = (), heard=None) -> bool:
+    """A library verb through the panel's client; once it has landed, the
+    listings `keys` are read again and `heard` is handed the reply. A refusal
+    goes on the footer (`PanelClient.warn`); what the library refuses as it
+    lands it says on its own lines. False with no client, or when it was not
+    queued."""
+    client = ui_client.of(panel)
+    if client is None:
+        return False
+
+    def landed(reply) -> None:
+        for key in keys:
+            invalidate(panel, key)
+        why = reply.refusal
+        if not reply.ok and why is not None and why.code != FAILED:
+            client.warn(why.words)
+        if heard is not None:
+            heard(reply)
+    return client.send(cmd, label=label, heard=landed)
+
+
 def names(panel, key: str) -> list[str]:
-    """``library.list(group)`` (or the show list), refreshed on the poll
-    cadence."""
-    st, lib = _state(panel), panel.library
+    """A group's patches by name (or the installs, for `PROJECT`), as the
+    client reads them (`PanelClient.listing`), refreshed on the poll
+    cadence. A listing refused keeps the last one."""
+    st = _state(panel)
     now = imgui.get_time()
     hit = st["lists"].get(key)
     if hit is None or now - hit[0] >= LIST_POLL:
-        try:
-            listing = lib.install.list() if key == PROJECT else lib.list(key)
-        except (LibraryError, OSError) as e:
-            lib.error = f"library: {e}"
-            listing = hit[1] if hit else []
-        st["lists"][key] = hit = (now, listing)
+        got = _listing(panel, key)
+        st["lists"][key] = hit = (now, got if got is not None else (hit[1] if hit else []))
     return hit[1]
 
 
@@ -123,32 +173,33 @@ def invalidate(panel, key: str) -> None:
         lists.pop(slot, None)
 
 
-def trashed(panel) -> list:
-    """``library.trash()``, refreshed on the poll cadence (it lists a folder)."""
-    st, lib = _state(panel), panel.library
+def trashed(panel) -> list[dict]:
+    """The trash as the client reads it (`PanelClient.trash`), refreshed on
+    the poll cadence (it lists a folder)."""
+    st = _state(panel)
     now = imgui.get_time()
     hit = st["lists"].get(TRASH_KEY)
     if hit is None or now - hit[0] >= LIST_POLL:
-        try:
-            listing = lib.trash()
-        except OSError as e:
-            lib.error = f"library: {e}"
-            listing = hit[1] if hit else []
-        st["lists"][TRASH_KEY] = hit = (now, listing)
+        client = ui_client.of(panel)
+        got = client.trash() if client is not None else None
+        st["lists"][TRASH_KEY] = hit = (now, got if got is not None else (hit[1] if hit else []))
     return hit[1]
 
 
+def _dirty(panel, group: str) -> bool:
+    said = _read(panel, group, fresh=True)
+    return bool(said is not None and said["dirty"])
+
+
 def dirty(panel, group: str, *, polled: bool = False) -> bool:
-    """``is_dirty(group)`` — live, or on the poll cadence for the section headers' dots."""
-    lib = panel.library
-    if lib is None or lib.reg is None:
-        return False
+    """Has `group` moved off its patch (the library read's ``dirty``)? Live,
+    or on the poll cadence for the section headers' dots."""
     if not polled:
-        return lib.is_dirty(group)
+        return _dirty(panel, group)
     st, now = _state(panel), imgui.get_time()
     hit = st["dirty"].get(group)
     if hit is None or now - hit[0] >= LIST_POLL:
-        st["dirty"][group] = hit = (now, lib.is_dirty(group))
+        st["dirty"][group] = hit = (now, _dirty(panel, group))
     return hit[1]
 
 
@@ -180,23 +231,22 @@ def _strip_beside(chips: tuple[str, ...], dirty_: bool, extra: float = 0.0) -> f
             + (2 * ui.DOT_R + 2 if dirty_ else 0.0) + extra)
 
 
+def saved_by(panel):
+    """``with saved_by(panel):`` a save made inside writes this panel's GRAPH
+    layout (`library.saving`)."""
+    return saving(ui_client.layout_of(panel))
+
+
 def _guard(panel, fn, *args):
-    """Run a library call; a bad file or a full disk shows, never raises."""
+    """Run `fn`, a library call its caller makes; a bad file or a full disk
+    goes on the footer as the page's warning (`PanelClient.warn`), never
+    raises."""
     try:
         return fn(*args)
     except (LibraryError, OSError) as e:
-        panel.library.error = f"library: {e}"
-        return None
-
-
-def _said(panel, fn, *args):
-    """Run a library call from the list; a refusal goes on the library's
-    warning line, which the footer shows (`Library.say`)."""
-    lib = panel.library
-    try:
-        return fn(*args)
-    except (LibraryError, OSError) as e:
-        lib.say(warning=f"library: {e}")
+        client = ui_client.of(panel)
+        if client is not None:
+            client.warn(f"library: {e}")
         return None
 
 
@@ -225,10 +275,8 @@ def _name_field(panel, key: str, commit, hint: str = "patch name",
         st["naming"] = None
     if ok:
         name = st["buf"].strip()
-        if name:
-            undo.by_hand(True)          # the field's own report
-            if commit(name) is not False:
-                st["naming"] = None
+        if name and commit(name) is not False:
+            st["naming"] = None
     return True
 
 
@@ -246,36 +294,28 @@ def _begin_naming(panel, key: str, seed: str) -> None:
 
 # ---- the strip ----
 
+SAVE_WORD = "save"      # the save chip's words
+
+
 def save_label(lib, group: str) -> str:
     """The save chip's words — "save" (one tier: every save writes the
     loaded patch's own file; kept as a function for ROUTING's head)."""
-    return "save"
+    return SAVE_WORD
 
 
-def save_tip(lib, group: str) -> str:
-    """The save chip's hover, in the label's terms."""
-    cur = lib.current(group)
+def save_tip(said: dict) -> str:
+    """The save chip's hover for a group as the library read says it."""
+    return save_words(said["current"], said["unsaved"])
+
+
+def save_words(cur: str | None, unsaved: bool) -> str:
+    """The save chip's hover for current patch `cur` (None: none loaded),
+    `unsaved` when it was never opened from a file."""
     if cur is None:
         return "No patch loaded: as saves the settings as a new one"
-    if unsaved_patch(lib, group):
+    if unsaved:
         return "Save the settings as a new patch (this one was never opened from a file)"
     return f"Write the settings over {cur} (the old file goes to the trash)"
-
-
-def unsaved_patch(lib, group: str) -> bool:
-    """Was the loaded patch never opened from a file — `new`'s blank one or
-    the launch's default (`LoadedPatch.unsaved`), or a name with no file
-    behind it? Save then acts as the as chip, so a look nobody opened from disk
-    never writes over the file that happens to share its name (a library
-    with a patch called `untitled` or `hypercube` keeps it). The flag is
-    the landing's, carried by the undo marks (`library.Marks`), so undoing
-    New hands back a patch with a file and its save writes that file."""
-    loaded_patch = getattr(lib, "loaded_patch", None) if group == LOADABLE else None
-    if loaded_patch is None:
-        return False
-    cur = lib.current(group)
-    return bool(getattr(loaded_patch, "unsaved", False)) or (
-        cur == loadable.UNTITLED_PATCH and lib.path_of(group, cur) is None)
 
 
 def save_chip(panel, group: str, label: str, lit: bool, *, key: str | None = None) -> bool:
@@ -285,8 +325,8 @@ def save_chip(panel, group: str, label: str, lit: bool, *, key: str | None = Non
     rect (``<key>.save``) and its words and whether it was lit
     (``save[<key>]``) are kept in `_state` for the tests — `key` is
     ``strip.<group>`` for a strip, ``head`` for ROUTING's head."""
-    lib = panel.library
-    cur = lib.current(group)
+    said = _read(panel, group)          # (the strip's own read, this frame)
+    cur = said["current"] if said is not None else None
     key = key or f"strip.{group}"
     imgui.begin_disabled(cur is None)
     hit = ui.lit_chip(f"{label}##save", True) if lit and cur is not None \
@@ -294,18 +334,17 @@ def save_chip(panel, group: str, label: str, lit: bool, *, key: str | None = Non
     imgui.end_disabled()
     _rect(panel, f"{key}.save")
     _state(panel)["save"][key] = (label, bool(lit and cur is not None))
-    if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
-        ui.tooltip(save_tip(lib, group))
+    if said is not None and imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
+        ui.tooltip(save_tip(said))
     return hit
 
 
-def _loaded_patch(panel):
-    """The loadable patch behind the panel's deck, or None (a module group, or a
-    panel from a test without a library)."""
-    lib = getattr(panel, "library", None)
-    if lib is None or lib.reg is None:
-        return None
-    return getattr(lib, "loaded_patch", None)
+def _has_new(panel) -> bool:
+    """Is there a loadable patch behind the panel's deck for **new** to start
+    over (the read's ``new``)? False with no library (a panel from a test
+    without one)."""
+    said = _loaded(panel)
+    return bool(said is not None and said["new"])
 
 
 # ---- duplicate, on GRAPH's deck row: one press, a new patch ----
@@ -349,52 +388,74 @@ def duplicate_label(panel, now: float | None = None) -> str:
     return f"saved {elide(said[0].rsplit('/', 1)[-1])}"
 
 
-def duplicate(panel) -> str | None:
+def _saved(panel, was: str | None):
+    """A save's reply heard: the deck's loaded patch, read again, is kept for
+    the chip when the save made a new one."""
+    def heard(reply) -> None:
+        said = _loaded(panel, fresh=True)
+        now = said["current"] if said is not None else None
+        if reply.ok and now is not None and now != was:
+            _state(panel)["saved"] = (now, imgui.get_time())
+    return heard
+
+
+def duplicate(panel) -> bool:
     """Press `preset.save_new` on the panel's deck (`Install.save_new`: the live state
-    as a new loadable patch beside the loaded one, never over a file) and keep the new
-    name for the chip. Returns that name, or None when nothing was saved (the reason is
-    on the footer and under the bank)."""
-    lib, reg = panel.library, panel.reg
-    if lib is None or SAVE_PARAM not in reg:
-        return None
-    was = lib.current(LOADABLE)
-    reg[SAVE_PARAM].fire()
-    now = lib.current(LOADABLE)
-    if now is None or now == was:
-        return None
-    invalidate(panel, LOADABLE)
-    _state(panel)["saved"] = (now, imgui.get_time())
-    return now
+    as a new loadable patch beside the loaded one, never over a file); once it has
+    landed, the new name is kept for the chip. False with nothing to press (why a
+    save made nothing is on the footer and under the bank)."""
+    client = ui_client.of(panel)
+    said = _loaded(panel)
+    if client is None or said is None or client.describe(SAVE_PARAM) is None:
+        return False
+    return _send(panel, Command("press", SAVE_PARAM), DUPLICATE, (LOADABLE,),
+                 _saved(panel, said["current"]))
 
 
-def save_named(panel, name: str) -> str | None:
-    """Save the panel's deck as a new patch called `name` (folder-qualified:
-    `Install.save_named`, never over a file) and show it on the chip, as `duplicate`
-    does. The name, or None when it was refused (why is on the footer)."""
-    lib = panel.library
-    if lib is None or not _guard(panel, lib.install.save_named, name):
+def save_named(panel, name: str, folder: str | None = None, *,
+               reopen: bool = False) -> str | None:
+    """Save the panel's deck as a new patch called `name` (`save_new`:
+    `Install.save_named`, never over a file); `name` is folder-qualified, or with
+    `folder` one leaf in it. Once it has landed the chip shows it, as `duplicate`
+    does; refused (why is on the footer), the deck row's field opens again on the
+    name with `reopen`, to type another. The name sent, or None with nothing sent."""
+    said = _loaded(panel)
+    if said is None:
         return None
-    now = lib.current(LOADABLE)
-    invalidate(panel, LOADABLE)
-    _state(panel)["saved"] = (now, imgui.get_time())
-    return now
+    args = {"name": name} if folder is None else {"name": name, "folder": folder}
+    saved = _saved(panel, said["current"])
+
+    def heard(reply) -> None:
+        saved(reply)
+        if not reply.ok and reopen:
+            _begin_naming(panel, NAMING, name)
+    if not _send(panel, Command("save_new", LOADABLE, args), f"save as {name}",
+                 (LOADABLE,), heard):
+        return None
+    return name
 
 
 def _name_in_folder(panel, typed: str) -> bool:
-    """The deck row's field committed: `typed` in the loaded patch's folder. A ``/``
-    typed is part of the name, never a folder: made ``" - "`` (`harmless`)."""
-    typed = harmless(typed)
-    folder, _ = panel.library.folder_of(LOADABLE, panel.library.current(LOADABLE))
-    return save_named(panel, f"{folder}/{typed}" if folder else typed) is not None
+    """The deck row's field committed: `typed` in the loaded patch's folder (the
+    read's ``folder``). A ``/`` typed is part of the name, never a folder."""
+    said = _loaded(panel)
+    folder = said["folder"] if said is not None else ""
+    return save_named(panel, typed, folder, reopen=True) is not None
 
 
 def begin_save_as(panel) -> None:
     """**save as**: the deck row's name field opens, holding the name one press
     would give (moo 2), selected, so typing replaces it."""
-    lib = panel.library
-    if lib is None:
+    files = _files(panel)
+    if files is None:
         return
-    _begin_naming(panel, NAMING, lib.install.next_save_name().rsplit("/", 1)[-1])
+    _begin_naming(panel, NAMING, files["save_name"].rsplit("/", 1)[-1])
+
+
+def _files(panel) -> dict | None:
+    """The loadable patches' files as a dialog opens on them (`PanelClient.files`)."""
+    client = ui_client.of(panel)
+    return client.files(LOADABLE) if client is not None else None
 
 
 def duplicate_w(panel) -> float:
@@ -417,7 +478,8 @@ def duplicate_chip(panel) -> bool:
         return False
     words = duplicate_label(panel)
     hit = ui.lit_chip(f"{words}##{DUPLICATE_ID}", words != DUPLICATE)
-    p = panel.reg.get(SAVE_PARAM)
+    client = ui_client.of(panel)
+    p = client.view(SAVE_PARAM) if client is not None else None
     if p is not None:
         saved = _state(panel).get("saved")
         tip = (f"Saved {saved[0]}.\n\n{DUPLICATE_TIP}"
@@ -442,21 +504,26 @@ SAVE_ID = "graph.save"     # the ▾'s save item, for `tests/ui_driver.py`
 
 def new_w(panel) -> float:
     """The room **new** takes on the deck row; 0 where it is not drawn."""
-    return ui.chip_w(NEW) if _loaded_patch(panel) is not None else 0.0
+    return ui.chip_w(NEW) if _has_new(panel) else 0.0
+
+
+def _new(panel) -> None:
+    """A blank patch on the deck the panel shows, on air or off (a person chose
+    it), its chain laid out where the GRAPH page is looking."""
+    from . import ui_graph  # (late: ui_graph imports ui_routing, which imports this)
+
+    _send(panel, Command("new", LOADABLE, {"at": list(ui_graph.in_view(panel)), "air": True}),
+          "new patch", (LOADABLE,))
 
 
 def new_chip(panel) -> None:
     """**new** on GRAPH's deck row: a blank patch on the deck the panel shows, its
     chain laid out where the canvas is looking. One undo step. Nothing with no
     loaded patch (a panel from a test without a library)."""
-    loaded_patch = _loaded_patch(panel)
-    if loaded_patch is None:
+    if not _has_new(panel):
         return
-    from . import ui_graph  # (late: ui_graph imports ui_routing, which imports this)
-
     if ui.chip(f"{NEW}##{NEW_ID}"):
-        _guard(panel, loaded_patch.new, ui_graph.in_view(panel))
-        invalidate(panel, LOADABLE)
+        _new(panel)
     _rect(panel, NEW_ID)
     if imgui.is_item_hovered():
         ui.tooltip(NEW_TIP)
@@ -468,31 +535,30 @@ def _save_item(panel) -> None:
     made and never written has no file to go over, so it opens the row's name field
     instead, as **save as** does. Nothing with no library (a panel from a
     test without one)."""
-    lib = getattr(panel, "library", None)
-    if lib is None or lib.reg is None:
+    said = _loaded(panel)
+    if said is None:
         return
-    cur = lib.current(LOADABLE)
+    cur = said["current"]
     imgui.begin_disabled(cur is None)
-    picked = imgui.selectable(f"{save_label(lib, LOADABLE)}##{SAVE_ID}", False)[0]
+    picked = imgui.selectable(f"{SAVE_WORD}##{SAVE_ID}", False)[0]
     imgui.end_disabled()
     _rect(panel, SAVE_ID)
     if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
-        ui.tooltip(save_tip(lib, LOADABLE))
+        ui.tooltip(save_tip(said))
     if not picked:
         return
-    if unsaved_patch(lib, LOADABLE):
+    if said["unsaved"]:
         _begin_naming(panel, NAMING, "")
     else:
-        _guard(panel, lib.overwrite, LOADABLE)
-        invalidate(panel, LOADABLE)
+        _send(panel, Command("save", LOADABLE), f"save {LOADABLE}", (LOADABLE,))
 
 
 def deck_edited(panel) -> bool:
     """Has the panel's deck moved off the patch it was loaded from? False with
     nothing loaded, or no library (a panel from a test without one). On the list's
     poll cadence, as the deck row is drawn every frame."""
-    lib = getattr(panel, "library", None)
-    if lib is None or lib.reg is None or lib.current(LOADABLE) is None:
+    said = _loaded(panel)
+    if said is None or said["current"] is None:
         return False
     return dirty(panel, LOADABLE, polled=True)
 
@@ -527,9 +593,9 @@ def _more(panel) -> None:
         imgui.end_popup()
 
 
-def _on_deck(meta) -> str:
+def _on_deck(said: dict) -> str:
     """ "· deck 2 · off air", for a hover; "" with no meta controller."""
-    return f"  ·  {meta.words(meta.panel)}" if meta is not None else ""
+    return f"  ·  {said['deck']}" if said["deck"] else ""
 
 
 def strip(panel, group: str) -> None:
@@ -539,28 +605,30 @@ def strip(panel, group: str) -> None:
     starts a blank loadable patch; its name is a readout — the
     PRESETS page's list is under it. A module strip's name opens the
     group's list."""
-    lib = panel.library
-    if lib is None or lib.reg is None or group in NO_PRESETS:
+    if group in NO_PRESETS:
         return                  # (a group with no module presets has no strip)
     if ui_kit.ready():
         from . import ui_strip  # (late: it imports this module) — on the kit (hyperspace/dkit)
         ui_strip.strip(panel, group)
         return
+    said = _read(panel, group)
+    if said is None:
+        return
     # the deck this name is on, for the hover (`page` says it over the strip)
-    meta = getattr(panel, "meta", None) if group == LOADABLE else None
+    on_deck = _on_deck(said) if group == LOADABLE else ""
     imgui.push_id(f"strip.{group}")
     if _name_field(panel, group, lambda n: _save_as(panel, group, n)):
         imgui.pop_id()
         return
     st = _state(panel)
-    cur = lib.current(group)
+    cur = said["current"]
     listing = names(panel, group)
-    is_dirty = dirty(panel, group)
-    kind = group in lib.kinds
-    loaded_patch = getattr(lib, "loaded_patch", None) if group == LOADABLE else None
-    word = "save"
+    is_dirty = said["dirty"]
+    kind = said["kind"]
+    new = said["new"]
+    word = SAVE_WORD
     chips = (word, "as") if kind else (word, "as", "reset")
-    if loaded_patch is not None:
+    if new:
         chips = ("new", *chips)
     wants, avail = 0.0, imgui.get_content_region_avail().x
     if group == LOADABLE:
@@ -584,7 +652,7 @@ def strip(panel, group: str) -> None:
     imgui.begin_disabled(not listing)
     if arrows:
         if imgui.arrow_button("prev", imgui.Dir.left):
-            _guard(panel, lib.prev, group)
+            _send(panel, Command("step", group, {"by": -1}), f"previous {group}", (group,))
         imgui.same_line(0, 2)
     label = elide(cur) if cur else "—"
     if width < name_w():                # a narrow strip: the name cut to its button
@@ -598,9 +666,9 @@ def strip(panel, group: str) -> None:
     _rect(panel, f"strip.{group}.name")
     if imgui.is_item_hovered():
         if cur is None:
-            ui.tooltip(f"no patch loaded{_on_deck(meta)}")
+            ui.tooltip(f"no patch loaded{on_deck}")
         elif group == LOADABLE:
-            ui.tooltip(f"{cur}{_on_deck(meta)}  ·  the loaded patch — open on the graph's "
+            ui.tooltip(f"{cur}{on_deck}  ·  the loaded patch — open on the graph's "
                        "deck row picks another")
         else:
             ui.tooltip(f"{cur}  ·  click for the list")
@@ -611,7 +679,7 @@ def strip(panel, group: str) -> None:
     if arrows:
         imgui.same_line(0, 2)
         if imgui.arrow_button("next", imgui.Dir.right):
-            _guard(panel, lib.next, group)
+            _send(panel, Command("step", group, {"by": 1}), f"next {group}", (group,))
         _rect(panel, f"strip.{group}.next")
     imgui.end_disabled()
     if group == LOADABLE:
@@ -624,24 +692,20 @@ def strip(panel, group: str) -> None:
     # (new ·) save · as (· reset on a module strip), flush right
     if roomy:
         ui.flush_right(ui.chip_w(*chips))
-    if loaded_patch is not None:
+    if new:
         if ui.chip("new##new"):
-            from . import ui_graph  # (late: ui_graph imports ui_routing, which imports this)
-            # its chain laid out where the GRAPH page is looking
-            _guard(panel, loaded_patch.new, ui_graph.in_view(panel))
-            invalidate(panel, group)
+            _new(panel)
         _rect(panel, f"strip.{group}.new")
         if imgui.is_item_hovered():
             ui.tooltip("A new patch: default values, shape → scene → All outputs — "
                        "a shape on every window")
         imgui.same_line()
-    unsaved = unsaved_patch(lib, group)
+    unsaved = said["unsaved"]
     if save_chip(panel, group, word, is_dirty):
         if unsaved:
             _begin_naming(panel, group, "")      # unnamed: save acts as the as chip
         else:
-            _guard(panel, lib.overwrite, group)
-            invalidate(panel, group)
+            _send(panel, Command("save", group), f"save {group}", (group,))
     imgui.same_line()
     if ui.chip("as"):
         _begin_naming(panel, group, "" if unsaved else (cur or ""))
@@ -651,10 +715,10 @@ def strip(panel, group: str) -> None:
     if not kind:
         imgui.same_line()
         if ui.chip("reset"):
-            _guard(panel, lib.reset, group)
+            _send(panel, Command("reset", group), f"reset {group}", (group,))
         _rect(panel, f"strip.{group}.reset")
         if imgui.is_item_hovered():
-            d = lib.default_name(group)
+            d = said["default"]
             ui.tooltip(f"Back to the default patch — {d}" if d
                        else "Back to the values the module started with")
     if not wants_beside:
@@ -664,14 +728,12 @@ def strip(panel, group: str) -> None:
 
 
 def _save_as(panel, group: str, name: str) -> None:
-    _guard(panel, panel.library.save_as, group, name)
-    invalidate(panel, group)
+    _send(panel, Command("save_as", group, {"name": name}), f"save {group} as {name}", (group,))
 
 
 def _rename(panel, old: str, new: str, group: str = LOADABLE) -> None:
-    _said(panel, panel.library.rename, group, old, new)
-    invalidate(panel, group)
-    invalidate(panel, PROJECT)
+    _send(panel, Command("rename_patch", group, {"name": old, "to": new}),
+          f"rename {old} to {new}", (group, PROJECT))
 
 
 def list_row_h() -> float:
@@ -687,7 +749,7 @@ def _list_row(panel, group: str, name: str, cur: str | None, drawn: dict, rect) 
     row has no pick — a patch is spawned on GRAPH, never loaded), × alone
     on a module preset. What was drawn joins `drawn["rows"]` as
     ``(name, chips)``."""
-    lib, st = panel.library, _state(panel)
+    st = _state(panel)
     patch = group == PATCHES
     renamable = group == LOADABLE or patch
     key = f"rename:{group}:{name}" if patch else f"rename:{name}"
@@ -705,7 +767,7 @@ def _list_row(panel, group: str, name: str, cur: str | None, drawn: dict, rect) 
         kit["hot"] = imgui.is_item_hovered()
     imgui.pop_style_color()
     if picked and not patch:
-        _guard(panel, lib.load, group, name)
+        _send(panel, Command("load", group, {"name": name}), f"load {name}", (group,))
     chips = ("rename", "×") if renamable else ("×",)
     drawn["rows"].append((name, chips))
     if kit:     # the row's actions: icons, at its end, shown while the row is hovered
@@ -734,8 +796,7 @@ def _list_row(panel, group: str, name: str, cur: str | None, drawn: dict, rect) 
         if chip == "rename":
             _begin_naming(panel, key, leaf)
         else:
-            _guard(panel, lib.delete, group, name)
-        invalidate(panel, group)
+            _send(panel, Command("trash", group, {"name": name}), f"trash {name}", (group,))
     imgui.pop_style_color()
     if kit:
         _kit_row_end(panel, kit, name, name == cur)
@@ -833,21 +894,23 @@ def page(panel) -> None:
     """The page, top to bottom (the module docstring): the preset strip,
     the list filling the page, the trash foot, the patches fold, the show
     line, the notes."""
-    lib = panel.library
-    if lib is None or lib.reg is None or LOADABLE not in lib.kinds:
+    said = _loaded(panel, dirty=True)   # (the strip's read, this frame)
+    if said is None or not said["kind"]:
         return
+    client = ui_client.of(panel)
+    lines = client.lines() if client is not None else None
     ui._micro("patch")
-    meta = getattr(panel, "meta", None)
-    if meta is not None:    # its own room, so no name is cut for it
+    if said["deck"]:        # its own room, so no name is cut for it
         imgui.same_line()
-        ui._micro(meta.words(meta.panel), ui.RED if meta.panel is not meta.on_air else ui.DIM)
+        ui._micro(said["deck"], ui.DIM if said["on_air"] else ui.RED)
     strip(panel, LOADABLE)
     trash_line(panel)
     imgui.separator()
     patches_fold(panel)
     imgui.separator()
-    show_line(panel)
-    notes(panel)
+    if lines is not None:
+        show_line(panel, lines)
+        notes(lines)
 
 
 def trash_line(panel) -> None:
@@ -858,7 +921,7 @@ def trash_line(panel) -> None:
     kept in `_state`'s ``page`` for the tests: the foot's lines, rects."""
     st = _state(panel)
     bin_ = trashed(panel)
-    drawn: dict = {"group": LOADABLE, "rows": [], "foot": [], "rects": {},
+    drawn: dict = {"rows": [], "foot": [], "rects": {},
                    "right": imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x}
     st["page"] = drawn
     if not bin_:
@@ -886,7 +949,7 @@ def _trash_popup(panel, bin_: list) -> None:
     good? — click again" in the warning ink for EMPTY_S; a second click in
     that time empties, anything else (the time running out, the popup
     closing, any other click) disarms it. No modal: the show runs on."""
-    lib, st = panel.library, _state(panel)
+    st = _state(panel)
     if not imgui.begin_popup("trash"):
         st["empty_armed"] = None                       # closed: disarmed
         return
@@ -901,7 +964,7 @@ def _trash_popup(panel, bin_: list) -> None:
     ui._micro(f"trash  ·  {n} file{'' if n == 1 else 's'}")
     style = imgui.get_style()
     gw = max([imgui.calc_text_size(trash_tag(t)).x for t in bin_] or [0.0])
-    nw = max([imgui.calc_text_size(t.name).x for t in bin_] or [0.0])
+    nw = max([imgui.calc_text_size(t["name"]).x for t in bin_] or [0.0])
     ww = imgui.calc_text_size("Oct 30 00:00").x
     sp = 2 * style.item_spacing.x
     wide = gw + nw + ww + 3 * sp + ui.chip_w("restore") + style.scrollbar_size
@@ -913,22 +976,20 @@ def _trash_popup(panel, bin_: list) -> None:
             imgui.align_text_to_frame_padding()
             imgui.text_disabled(trash_tag(item))       # an old row says so in itself
             imgui.same_line(x + gw + sp)
-            imgui.text(item.name)
+            imgui.text(item["name"])
             imgui.same_line(x + gw + nw + 2 * sp)
-            imgui.text_disabled(item.when)
+            imgui.text_disabled(item["when"])
             imgui.same_line(x + gw + nw + ww + 3 * sp)
             hit = ui.chip(f"restore##restore.{i}")
             rect(f"restore.{i}")
-            drawn["rows"].append((item.group, item.name, item.when))
+            drawn["rows"].append((item["group"], item["name"], item["when"]))
             drawn.setdefault("tags", []).append(trash_tag(item))
             if imgui.is_item_hovered():
-                ui.tooltip(f"{item.path.name} — back into {item.group}/, never over a "
+                ui.tooltip(f"{item['file']} — back into {item['group']}/, never over a "
                            "file: a name that is taken gets the next free one")
             if hit:
-                _said(panel, lib.restore_trash, item)
-                invalidate(panel, item.group)
-                invalidate(panel, PROJECT)
-                invalidate(panel, LOADABLE)
+                _send(panel, Command("restore", item["path"]), f"restore {item['name']}",
+                      (item["group"], PROJECT, LOADABLE))
         imgui.end_child()
         rect("rows")
     imgui.separator()
@@ -960,8 +1021,7 @@ def _trash_popup(panel, bin_: list) -> None:
     if hit:
         if armed is not None:
             st["empty_armed"] = None
-            _said(panel, lib.empty_trash)
-            invalidate(panel, LOADABLE)
+            _send(panel, Command("empty_trash"), "empty the trash", (LOADABLE,))
             imgui.close_current_popup()
         else:
             st["empty_armed"] = now
@@ -978,14 +1038,12 @@ def patches_fold(panel) -> None:
     spawn from here: that is GRAPH's (its head's **patches** chip, the
     canvas's **spawn ▸**). Folded unless opened; what was drawn is kept in
     `_state`'s ``patches``."""
-    lib = panel.library
-    if lib is None:
-        return
     if not imgui.collapsing_header("patches##presets.patches"):
         return
     st = _state(panel)
     rows = names(panel, PATCHES)
-    drawn: dict = {"group": PATCHES, "rows": [], "foot": [], "rects": {}}
+    drawn: dict = {"rows": [], "foot": [], "rects": {}}
+    drawn["group"] = PATCHES
     st["patches"] = drawn
 
     def rect(key: str) -> None:
@@ -1000,14 +1058,12 @@ def patches_fold(panel) -> None:
 
 # ---- the show: one line ----
 
-def show_line(panel) -> None:
+def show_line(panel, lines: dict) -> None:
     """What a show is, in one line (SHOW_LINE, SHOW_TIP on hover); then
-    its name ● · open ▾ · save · as · new. The pads are the desk's to
-    set; the startup loadable patch stays whatever the file says."""
-    lib = panel.library
-    if lib is None or lib.reg is None:
-        return
-    proj = lib.install
+    its name ● · open ▾ · save · as · new, the install as the library's
+    `lines` read says it. The pads are the desk's to set; the startup
+    loadable patch stays whatever the file says."""
+    proj = lines["install"]
     imgui.push_id("show")
     # the line's right edge: a chip that would pass it starts a new row
     # (GRAPH's side pane; every page has the room for one row)
@@ -1019,12 +1075,12 @@ def show_line(panel) -> None:
     if _name_field(panel, PROJECT, lambda n: _project_save_as(panel, n)):
         imgui.pop_id()
         return
-    ui._readout(proj.name)
+    ui._readout(proj["name"])
     _rect(panel, "show.name")
     if imgui.is_item_hovered():
-        ui.tooltip(str(proj.path) if proj.path else
+        ui.tooltip(proj["path"] if proj["path"] else
                    "not saved yet — save writes it into the library")
-    if proj.is_dirty():
+    if proj["dirty"]:
         imgui.same_line(0, 4)
         imgui.text_colored(ui.RED, "●")
         _rect(panel, "show.dot")
@@ -1038,32 +1094,30 @@ def show_line(panel) -> None:
         if not listing:
             imgui.text_disabled("no saved installs")
         for name in listing:
-            picked, _ = imgui.selectable(name, name == proj.stem)
+            picked, _ = imgui.selectable(name, name == proj["stem"])
             if picked:
-                _guard(panel, proj.load, name)
-                invalidate(panel, LOADABLE)
+                _send(panel, Command("install_open", INSTALLS, {"name": name}),
+                      f"open install {name}", (LOADABLE,))
         imgui.end_combo()
     _rect(panel, "show.menu")
     if imgui.is_item_hovered():
         ui.tooltip("Open another install from the library")
     _beside(right, ui.chip_w("save"))
     if ui.chip("save"):
-        _guard(panel, proj.save)
-        invalidate(panel, PROJECT)
+        _send(panel, Command("install_save", INSTALLS), "save the install", (PROJECT,))
     _rect(panel, "show.save")
     if imgui.is_item_hovered():
         ui.tooltip("Save the install — the meta controller (tempo, hands, the analyzer, output) "
                    "and its pads")
     _beside(right, ui.chip_w("as"))
     if ui.chip("as"):
-        _begin_naming(panel, PROJECT, proj.name)
+        _begin_naming(panel, PROJECT, proj["name"])
     _rect(panel, "show.save_as")
     if imgui.is_item_hovered():
         ui.tooltip("Save the install under another name")
     _beside(right, ui.chip_w("new"))
     if ui.chip("new"):
-        _guard(panel, proj.new)
-        invalidate(panel, LOADABLE)
+        _send(panel, Command("install_new", INSTALLS), "new install", (LOADABLE,))
     _rect(panel, "show.new")
     if imgui.is_item_hovered():
         ui.tooltip("A new install: fresh state, every pad empty")
@@ -1078,19 +1132,19 @@ def _beside(right: float, w: float) -> None:
 
 
 def _project_save_as(panel, name: str) -> None:
-    _guard(panel, panel.library.install.save, name)
-    invalidate(panel, PROJECT)
+    _send(panel, Command("install_save", INSTALLS, {"name": name}), f"save the install as {name}",
+          (PROJECT,))
 
 
 # ---- the library's lines ----
 
-def notes(panel) -> None:
-    lib = panel.library
+def notes(lines: dict) -> None:
+    """The library's warning, error and status lines, as its `lines` read says them."""
     imgui.push_style_color(imgui.Col_.text, ui.WARN)
-    if lib.warning:
-        imgui.text_wrapped(lib.warning)
-    if lib.error:
-        imgui.text_wrapped(lib.error)
+    if lines["warning"]:
+        imgui.text_wrapped(lines["warning"])
+    if lines["error"]:
+        imgui.text_wrapped(lines["error"])
     imgui.pop_style_color()
-    if lib.status and not lib.error:
-        imgui.text_disabled(lib.status)
+    if lines["status"] and not lines["error"]:
+        imgui.text_disabled(lines["status"])

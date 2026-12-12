@@ -9,14 +9,22 @@ writes.
 The panel is `PANEL`: the `ui*.py` modules and `hands/panel.py`.
 `graphview.py` is the engine's edit layer, so a call into it is an engine
 site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
-`fonts`) and the control API (`API`: `surface`) are neither side. Every
-other module of the package is the engine.
+`fonts`, and `pinch`, the trackpad's input to the panel's windows) and the
+control API (`API`: `surface`) are neither side. Every
+other module of the package is the engine; of it, a leaf of pure functions
+and constants (`PURE`: `motion`; the faces' patterns, `patterns`; a pad's
+models, lanes, layout and gesture words in `pads`; a player's duty, `duty`; a band's
+edges and curves, `bandshape`; the Kinect's numbers, `kinectspec`; crop quads
+as values, `cropquads`; a fitted body's joints and bounds, `bodyspec`; an
+envelope's curve, `adsr`; the APC40's protocol numbers and layout,
+`apc40spec`; a display's surface as a value and its geometry, `surfaces`) is
+static to the panel, which may import it.
 
 A **site** is one maximal expression the panel evaluates against the engine:
 an attribute chain, a subscript or a call whose root is
 
 - a name an import binds to an engine module or to a symbol of one
-  (`routing.TAB_KEYS`, `Owned`);
+  (`routing.SCHEMA`, `Owned`);
 - a handle the app hands the panel (`HANDLES`: `panel.router`,
   `self.reg`), read off a panel (`panel`, `self` inside `ui.Panel`, `p`);
 - a function parameter whose name is an engine object's (`PARAMS`: `router`,
@@ -66,13 +74,19 @@ ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "hyperspace"
 SCHEMA = "hyperspace.panel-reach/2"
 
-LIBS = ("dkit", "imgui_gl", "fonts")
+LIBS = ("dkit", "imgui_gl", "fonts", "pinch")
 # the control API: what the panel is meant to call, so a call into it is no reach
 API = ("surface",)
 BASELINE = Path(__file__).resolve().parent / "panel_reach_baseline.json"
 RATCHET = ("reaches", "undo")
 # how `ratchet_counts` measures: a change to the scan that moves the counts bumps it
-RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/1"
+RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/3"
+# Engine leaves of pure functions and constants: every site into one is static. Each is
+# held to the standard library, `PURE_LIBS` and the other leaves here
+# (tests/contracts/test_panel_reach.py).
+PURE = ("motion", "patterns", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "duty", "bandshape",
+        "bodyspec", "cropquads", "kinectspec", "adsr", "apc40spec", "surfaces")
+PURE_LIBS = ("numpy",)      # the outside libraries a pure leaf may import: no engine state
 
 
 def panel_files(pkg: Path = PKG) -> list[Path]:
@@ -150,7 +164,7 @@ MODULE_CLASS = {
     "bridge": "device", "pads": "device", "desk_heard": "device", "node_desk": "device",
     "generic": "device", "multitouch": "device", "displays": "device", "hotplug": "device",
     "bodytrack": "device", "skeleton": "device", "handmesh": "device", "handmodels": "device",
-    "pinch": "device", "grip": "device", "motion": "device", "segment": "device",
+    "pinch": "device", "grip": "device", "segment": "device",
     "bandrig": "device", "idle_lights": "device",
     "learn": "learn",
     "outputs": "picture/texture", "previews": "picture/texture", "media_tex": "picture/texture",
@@ -209,6 +223,12 @@ CONTAINER = {"append", "add", "extend", "insert", "update", "pop", "clear", "set
 # Panel-held flow state: a modal, a sheet, a question, a pending choice, a selection.
 FLOW = re.compile(r"(modal|sheet|question|conflict|confirm|pending|picking|armed|selected"
                   r"|selection|_sel$|^page$|dialog|removal|drag|^prompt$|^pair$)")
+
+
+def _pure(how: str) -> bool:
+    """Whether a site's root is an import of a pure leaf (`PURE`)."""
+    m = how.removeprefix("import:")
+    return how.startswith("import:") and (m in PURE or m.split(".")[0] in PURE)
 
 
 def _getattr(node: ast.AST) -> tuple[ast.expr, str] | None:
@@ -311,7 +331,8 @@ class Scan(ast.NodeVisitor):
         args = [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs]
         for a in args:
             ann = ast.unparse(a.annotation) if a.annotation is not None else ""
-            engine_ann = [w for w in re.findall(r"[A-Za-z_]\w*", ann) if w in self.imports]
+            engine_ann = [w for w in re.findall(r"[A-Za-z_]\w*", ann)
+                          if w in self.imports and not _pure("import:" + self.imports[w])]
             if "Panel" in ann:
                 scope[a.arg] = PANEL
             elif engine_ann:
@@ -357,6 +378,8 @@ class Scan(ast.NodeVisitor):
         if rid in self.imports and self._local(rid) is None:
             m = self.imports[rid]
             top = m.split(".")[0]
+            if m in PURE or top in PURE:
+                return "import:" + m, "static", names
             cls = MODULE_CLASS.get(m) or MODULE_CLASS.get(top) or "param"
             return "import:" + m, cls, names
         loc = self._local(rid)
@@ -391,6 +414,14 @@ class Scan(ast.NodeVisitor):
         last = names[-1] if names else root.id
         if write and how == "handle" and len(names) == 1 and isinstance(node, ast.Attribute):
             return   # the app handing the panel a handle: wiring, not a write
+        if _pure(how):
+            # a call into a pure leaf computes; assigning into the module, or changing what
+            # it holds in place (`motion.SPRINGS.update`, `cache_clear`), writes it
+            write = (write and not call) or (call and len(names) > 1 and (
+                last in CONTAINER or last == "cache_clear"
+                or bool(WRITE.match(last.lstrip("_")) and not QUERY.search(last))))
+            self._site(node, how, "param" if write else "static", write, root, names, call)
+            return
         if call and WRITE.match(last.lstrip("_")) and not QUERY.search(last):
             write = True
             if last in CONTAINER and how == "local" and root.id not in self.aliases[-1] \
@@ -403,6 +434,10 @@ class Scan(ast.NodeVisitor):
         cls = self._refine(cls, names, call, root.id, how == "handle")
         if cls == "static" and write:
             cls = MODULE_CLASS.get(how.removeprefix("import:"), "param")
+        self._site(node, how, cls, write, root, names, call)
+
+    def _site(self, node: ast.AST, how: str, cls: str, write: bool, root: ast.Name,
+              names: list[str], call: bool) -> None:
         text = ".".join([root.id, *names]) + ("()" if call else "")
         self.sites.append({
             "module": self.mod, "line": node.lineno, "function": self.func[-1],
@@ -449,6 +484,8 @@ class Scan(ast.NodeVisitor):
     def visit_For(self, node: ast.For) -> None:
         self.visit(node.iter)
         found = self._root_class(node.iter)
+        if found and _pure(found[0]):
+            found = self._engine_in(node.iter)
         if found and isinstance(node.target, ast.Name):
             self.scopes[-1][node.target.id] = found[1]
         for s in [*node.body, *node.orelse]:
@@ -489,16 +526,21 @@ class Scan(ast.NodeVisitor):
                 if isinstance(sub, ast.Subscript):
                     self.visit(sub.slice)
 
+    def _engine_in(self, value: ast.expr) -> tuple[str, str, list[str]] | None:
+        """What a name bound from `value` stands for: `value`'s own root, else the first
+        root inside it. A pure leaf's root stands for nothing (what it returns is the
+        panel's own value), so the search goes on past it."""
+        for sub in ast.walk(value):
+            if isinstance(sub, ast.expr):
+                found = self._root_class(sub)
+                if found and not _pure(found[0]):
+                    return found
+        return None
+
     def _bind(self, t: ast.expr, value: ast.expr) -> None:
         if not isinstance(t, ast.Name):
             return
-        found = self._root_class(value)
-        if found is None:
-            for sub in ast.walk(value):
-                if isinstance(sub, ast.expr):
-                    found = self._root_class(sub)
-                    if found:
-                        break
+        found = self._engine_in(value)
         if found:
             self.scopes[-1][t.id] = found[1]
             plain = isinstance(value, (ast.Attribute, ast.Subscript, ast.Name)) or (
@@ -825,7 +867,7 @@ def main(argv: list[str]) -> int:
         return check()
     if len(argv) == 2 and argv[1] == "baseline":
         return baseline()
-    if len(argv) != 2:
+    if len(argv) != 2 or argv[1].startswith("-"):
         print("usage: panel_reach.py OUT_DIR | check | baseline", file=sys.stderr)
         return 2
     out = Path(argv[1])

@@ -25,23 +25,25 @@ from hyperspace.graph import BUS_PORTS, EMPTY, BusCuts, Wire, Wiring, bus_wire
 from hyperspace.library import HOME_UNSET, Library
 from hyperspace.outputs import Switches as S
 from hyperspace.routing import Binding
+from hyperspace.surface import library as surface_library
+from hyperspace.surface import outputs
 from hyperspace.ui import PAGE_KEYS, Panel
 from hyperspace.watchdog import RenderWatch, Watchdog
 
 
 def output_shows(sw, master, w, **k):
-    """`ui.output_shows`' words and reason, seen through the hands overlay
-    composites the wiring holds."""
+    """`outputs.output_shows`' words and reason, seen through the hands
+    overlay composites the wiring holds."""
     groups = w.overlays if w is not None else frozenset()
-    return ui.output_shows(sw, master, w, groups=groups, **k)[:2]
+    return outputs.output_shows(sw, master, w, groups=groups, **k)
 
 
 def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monkeypatch):  # noqa: F811
     # the words and the reason, as a pure function of the picture mute, the dims and the wiring
     T = wiring()
-    words, why, hands = ui.output_shows(S(), 1.0, T, groups=T.overlays)
-    assert why == "" and hands.startswith("hands: ") and hands != "hands: none"
-    assert ui.output_shows(S(picture=False), 1.0, T, groups=T.overlays)[2] == hands
+    # where the hands come from is said whether or not the output is black
+    hands = G.hands_words(T, 1, None, T.overlays)
+    assert hands.startswith("hands: ") and hands != "hands: none"
     words, why = output_shows(S(), 1.0, T)
     assert why == "" and "scene" in words and "hands over" in words
     # a window wired the picture alone, and one the hands alone
@@ -74,23 +76,25 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     drawn, _ = _output_page(rig, monkeypatch, body=True)
     assert any("projector" in s and "screen 2 is not connected" in s for s in drawn)
     assert len([s for s in drawn if s.startswith("shows: as All")]) == 3
-    # black_outputs answers fresh over everything an output is made of
+    # the black outputs answer fresh over everything an output is made of
     wired = Wiring(wires=(Wire("scene", "output.all.image"),))
     sw, other = (NS(picture=True, dim=1.0) for _ in range(2))
     st = NS(master=1.0, wiring=wired, cuts=BusCuts())
-    p = object.__new__(ui.Panel)
-    p.outputs = [NS(n=1, opened=True, switches=sw), NS(n=2, opened=True, switches=other)]
-    p._outputs_now = lambda: st.master
-    p.graph_now = lambda: (st.wiring, None)
-    p.bus_cuts_now = lambda: st.cuts
-    real = ui.output_shows
+    deck = NS(reg={"output.dim": NS(value=1.0)},
+              renderer=NS(wiring=None), loaded_patch=NS(bus_cuts=st.cuts))
+    api = NS(outputs=[NS(n=1, opened=True, switches=sw), NS(n=2, opened=True, switches=other)],
+             deck_of=lambda by: deck)
+    by = NS(role="panel")
+    real = outputs.output_shows
 
     def black():
-        """`black_outputs`, which is the fresh answer, asked twice."""
-        fresh = [s.n for s in p.outputs
+        """`outputs.black`, which is the fresh answer, asked twice."""
+        deck.reg["output.dim"].value = st.master
+        deck.renderer.wiring, deck.loaded_patch.bus_cuts = st.wiring, st.cuts
+        fresh = [s.n for s in api.outputs
                  if real(s.switches, st.master, st.wiring, n=s.n,
-                         bus_cuts=st.cuts, groups=p.overlays_now())[1] not in ("", "master")]
-        assert p.black_outputs() == fresh == p.black_outputs()
+                         bus_cuts=st.cuts, groups=G.overlay_composites(deck.loaded_patch))[1] not in ("", "master")]
+        assert outputs.black(api, by) == fresh == outputs.black(api, by)
         return fresh
 
     assert black() == []
@@ -108,14 +112,16 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     # the hands over nothing are a picture; a window wired to its ground shows none
     alone = (Wire("hands.1", "scene.2.geometry"), Wire("scene.2", "composite.1.over"),
              Wire("composite.1", "output.all.image"))
-    p._overlays = frozenset({"composite.1"})
+    deck.loaded_patch.groups = [{"id": "group.1", "name": G.HANDS_GROUP,
+                                 "nodes": ["render:composite.1"]}]
     st.wiring = Wiring(hands=(G.HandsAt(1),), wires=alone, composites=(G.CompositeAt(1),))
     assert black() == []
     st.wiring = Wiring(hands=(G.HandsAt(1),), wires=(*alone, Wire(G.GROUND, "output.1.image")),
                        composites=(G.CompositeAt(1),))
     assert black() == [1]
-    monkeypatch.setattr(ui, "output_shows", lambda *a, **k: ("", "reloaded"))   # a hot reload
-    assert p.black_outputs() == [1, 2]
+    monkeypatch.setattr(outputs, "output_shows", lambda *a, **k: ("", "reloaded"))  # a hot reload
+    assert outputs.black(api, by) == [1, 2]
+    assert outputs.black(api, NS(role="performer")).code == "role"
 
 
 def test_the_footer_names_a_black_output_and_a_dim(rig, monkeypatch):  # noqa: F811
@@ -234,7 +240,7 @@ def test_system_lists_one_line_per_device_and_every_alert(rig, monkeypatch, tmp_
 
     # where the library is, or that it is missing
     def lines(lib):
-        return Panel.library_lines(NS(library=lib))
+        return [tuple(line) for line in surface_library.where(lib)]
 
     assert lines(Library(tmp_path / "home", period=0.0)) == [
         (f"library: {tmp_path / 'home'}", False)]

@@ -17,6 +17,7 @@ from support.ui_shell import SHAPE_BODY, _click, _learn_over, frame, rig  # noqa
 from hyperspace import apc40, routing, ui, ui_desk, ui_pane, ui_routing
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.learn import Learn
+from hyperspace.surface import desks
 from hyperspace.ui import PAGE_KEYS, Panel
 
 # the sections `ui.page` focuses with a `_page_<key>` body of their own (GRAPH is always drawn;
@@ -138,11 +139,11 @@ def _a_click_on_a_param(rig, monkeypatch):
     ui_desk.let_go(panel)
     # the big desk: the click that picks brings the panel back under the
     # mouse — that click is the desk's, and maps nothing
-    panel.reg["ui.panel"].set(False)
+    panel.open = False
     for _ in range(3):
         frame(panel, SHAPE_BODY)
     assert ui_desk._state(panel)["unit"][0] >= ui_desk.LABEL_UNIT
-    target = next(c for c in ui_desk.apc40.LAYOUT if c.kind == "knob" and c.glyph.startswith("K")
+    target = next(c for c in apc40.LAYOUT if c.kind == "knob" and c.glyph.startswith("K")
                   and ui_desk.rect(panel, c)[0] > rects["shape.1.speed"][0])
     desk = [b.to_json() for b in table.desk()]
     values = reg.snapshot()
@@ -188,7 +189,8 @@ def _a_click_completes_an_armed_desk_learn(rig, monkeypatch):
     assert lrn.learning is None and lrn.control is None
     assert lrn.last.startswith("learned shape.1.depth4 ← D5 (device knob 5) (into the patch)")
     assert pushes == ["learn shape.1.depth4"]
-    assert ui_desk.lit_cached(panel, table)["D5"] is row      # the desk shows it at once
+    shown = ui_desk.lit_cached(panel)["D5"]                  # the desk shows it on that frame
+    assert (shown.source, shown.target) == (row.source, row.target)
     # a hand learn: the desk's click is not what it waits for
     rows = [b.to_json() for b in table.bindings]
     lrn.arm("shape.1.speed", "hand:left")
@@ -254,28 +256,31 @@ def _a_pick_lets_go_by_itself(rig, monkeypatch):
     assert lrn.control == d3.source
     clock[0] += 0.6                                          # 20 s with no click
     frame(panel)
+    frame(panel)                                             # (the let-go lands a frame later)
     assert lrn.control is None and ui_desk.picking(panel) is None
     assert d3.glyph in lrn.last and not lrn.refused
     assert ui_desk.footer_line(panel) is None
     # the desk hidden: a pick made before still lets go
     lrn.pick(d3.source)
-    panel.reg["ui.desk"].set(False)
+    panel.desk = False
     frame(panel)                                             # the tick meets it: the count starts
     assert ui_desk.picking(panel) is d3
     clock[0] += ui_desk.PICK_S + 0.1
     frame(panel)
+    frame(panel)
     assert lrn.control is None
     # an invariant pick (framed, dimming nothing) lets go the same way
-    panel.reg["ui.desk"].set(True)
+    panel.desk = True
     sm = _control("SM")
     lrn.pick(sm.source)
     frame(panel)
     assert ui_desk.picking(panel) is None and ui_desk.picked(panel) is not None
-    does = ui_desk.text(rig.reg, ui_desk.lit_cached(panel, rig.router.table)["SM"])
+    does = ui_desk.text(rig.reg, ui_desk.lit_cached(panel)["SM"])
     line, can_map = ui_desk.footer_line(panel)
     assert not can_map and sm.glyph in line and does in line
     assert f"({ui_desk.PICK_S:.0f} s)" in line
     clock[0] += ui_desk.PICK_S + 0.1
+    frame(panel)
     frame(panel)
     assert lrn.control is None
 
@@ -355,7 +360,7 @@ def _the_footer_shows_the_pick_on_every_page(rig, monkeypatch):
     (said,) = footer("seq")
     assert sm.glyph in said[0]
     # with the panel hidden the header alone carries it, the whole line
-    panel.reg["ui.panel"].set(False)
+    panel.open = False
     lrn.pick(d3.source)
     frame(panel)
     full = [x[0] for x in lines() if x[0].startswith(f"{d3.glyph} picked")]
@@ -367,7 +372,7 @@ def _the_footer_shows_the_pick_on_every_page(rig, monkeypatch):
     lrn.said("said while the panel was hidden")
     clock[0] += 30.0
     frame(panel)
-    ui_desk.click(panel, rig.router.table, d3, None)
+    ui_desk.click(panel, d3)
     assert panel.open
     (said,) = footer()
     assert d3.glyph in said[0] and f"({ui_desk.PICK_S:.0f} s)" in said[0]
@@ -487,11 +492,13 @@ def _fine_is_no_target(rig, monkeypatch, tmp_path):
     panel.learn = Learn(panel.reg, table)
     c = _fine_control()
     before = len(table.bindings)
-    assert "tenth" in ui_desk.mappable(table, c)
-    ui_desk.click(panel, table, c, ui_desk.lit(table)[c.glyph])
-    assert panel.learn.control is None
+    assert "tenth" in desks.mappable(table, c.source)
+    ui_desk.click(panel, c)
+    frame(panel)
+    assert panel.learn.control is None and desks.FINE_OWNS in panel.learn.last
     panel.learn.arm("shape.1.speed", "desk")
-    ui_desk.click(panel, table, c, ui_desk.lit(table)[c.glyph])
+    ui_desk.click(panel, c)
+    frame(panel)
     assert len(table.bindings) == before and panel.learn.learning == "shape.1.speed"
     panel.learn.arm(None)
 

@@ -52,6 +52,7 @@ def parse(argv=None):
     ap.add_argument("--log", required=True)
     ap.add_argument("--tag", default="ps")
     ap.add_argument("--window", choices=("auto", "on", "off"), default="auto")
+    ap.add_argument("--timing", choices=C.TIMINGS, default="query")
     return ap.parse_args(argv)
 
 
@@ -140,10 +141,9 @@ class Engine:
 
 
 def run(a) -> dict:
-    from hyperspace.render import PassTimer
-
     log: dict = {"option": a.option, "readers": a.readers, "out": a.out, "scene": a.scene,
-                 "frames": a.frames, "warm": a.warm, "machine": C.machine()}
+                 "frames": a.frames, "warm": a.warm, "timing": a.timing,
+                 "machine": C.machine()}
     gl = C.Context(window_of(a.window))
     log["gl"] = gl.renderer
     eng = None
@@ -176,7 +176,7 @@ def run(a) -> dict:
             c.send({"go": True})
         published = {"onair": {}, "thumbs": {}}
         seen: list = []
-        warm = PassTimer(gl.ctx)
+        warm = C.timer(gl.ctx, a.timing)
         period = 1.0 / C.RATE
         nxt = time.perf_counter()
         for _ in range(a.warm):
@@ -184,7 +184,7 @@ def run(a) -> dict:
             gl.poll()
             nxt += period
             time.sleep(max(0.0, nxt - time.perf_counter()))
-        timer = PassTimer(gl.ctx)
+        timer = C.timer(gl.ctx, a.timing)
         timer.WINDOW = a.frames + 10
         cpu, wall, late = [], [], 0
         first = eng.n + 1
