@@ -2715,6 +2715,8 @@ def main(argv: list[str] | None = None) -> None:
     api.recorder, api.home = panel.recorder, panel.publish_home
     api.output = panel.output               # the render window's overlay, which OUTPUT reads
     api.fade = fade                         # the SYSTEM page's GPU blocks (`status`)
+    # GRAPH's canvas pictures (`pictures`): what lies behind the canvas, and the inset
+    api.preview, api.monitor = getattr(panel, "preview", None), getattr(panel, "monitor", None)
     device_reg.clients = control_api.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, device_reg.clients, meta.panel_pointer,
@@ -2864,6 +2866,7 @@ def main(argv: list[str] | None = None) -> None:
         outputs=lambda: [(label, o.backend.window_state(o.win)) for label, o in opened()])
     panel.watchdog, panel.render_watch = watchdog, render_watch
     api.watchdog = watchdog                 # the SYSTEM page's stall line (`status`)
+    api.render_watch = render_watch         # the red banner (`alerts`) and its dismiss
 
     def dream_check(on: Deck, name: str | None) -> None:
         # a loadable patch that asks for the dream — the dream effect in its

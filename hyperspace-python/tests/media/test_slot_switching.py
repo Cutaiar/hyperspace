@@ -48,14 +48,15 @@ def test_moving_the_slot_opens_the_new_entry_and_hands_the_old_to_the_closer():
 
 @pytest.mark.slow
 def test_a_slow_close_never_holds_the_frame_thread():
-    m, op = state("shared:x.mp4", "shared:y.mp4", close_s=1.0)
+    close_s = 1.0
+    m, op = state("shared:x.mp4", "shared:y.mp4", close_s=close_s)
     m.assign("a", 0, "shared:x.mp4")
     m.assign("a", 1, "shared:y.mp4")
     m.poll(1 / 60, 0.0)
     m.channels["a"].slot = 1.0
     t = time.perf_counter()
     m.poll(1 / 60, 0.1)
-    assert time.perf_counter() - t < 0.01
+    assert time.perf_counter() - t < close_s / 4    # a poll that waited would take the whole close
     assert m.channels["a"].source.sid == "shared:y.mp4" and op.closes == 0
     closer = m.closer._thread
     assert closer is not None and closer.name == "media-closer" and closer.is_alive()

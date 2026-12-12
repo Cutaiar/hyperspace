@@ -22,7 +22,7 @@ def _stand_in_meta(r):
     """Enough of a meta controller for GRAPH's deck row: the panel on deck 1, on air."""
     one, two = NS(name="deck 1"), NS(name="deck 2")
     m = NS(decks=(one, two), panel=one, on_air=one, timed=None, moved=[],
-           deck_name=lambda deck: deck.name, playing=None)
+           deck_name=lambda deck: deck.name, playing=None, bars_copy=lambda: None)
     m.words = lambda deck: f"{deck.name} · {'on air' if deck is m.on_air else 'off air'}"
     m.point_panel = m.moved.append
     return m

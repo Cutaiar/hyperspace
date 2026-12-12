@@ -17,7 +17,10 @@ and where every effect's paths end on the loaded graph.
   behind a switch ends where the switch's destination does; one that ends
   in two places is in each group.
 
-Both are reads: every role may ask, in process (the wire's ops do not
+- **The errors** (`errors`): every effect node whose file does not load
+  or compile, by its name, and why.
+
+All are reads: every role may ask, in process (the wire's ops do not
 carry them). Imports `graph`'s word functions and
 `view`'s node kinds; the deck is duck-typed."""
 
@@ -198,3 +201,22 @@ def _error(chain: Any, fx: Any, name: str) -> str:
     the state's own parse error; "" for none."""
     err = getattr(chain, "error", None)
     return err(name) if err is not None else fx.errors.get(name, "")
+
+
+def errors(deck: Any) -> dict[str, str]:
+    """Each effect node of `deck` whose file does not load or compile, by its
+    name (`acid.2`), and why (`_error`); {} with no renderer. A chain that
+    cannot say for one says nothing of it."""
+    chain = getattr(getattr(deck, "renderer", None), "fx", None)
+    fx = getattr(chain, "state", None)
+    if fx is None:
+        return {}
+    out = {}
+    for name in fx.specs:
+        try:
+            err = _error(chain, fx, name)
+        except Exception:  # noqa: BLE001 — a chain that cannot say draws no error
+            err = ""
+        if err:
+            out[name] = err
+    return out

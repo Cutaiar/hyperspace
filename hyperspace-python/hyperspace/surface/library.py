@@ -133,7 +133,9 @@ def on_air(surface: Any, deck: Any) -> bool:
 def read(surface: Any, by: Any, group: str, *, dirty: bool = True) -> dict[str, Any] | Refusal:
     """Group `group` of client `by`'s deck as a strip shows it. Whether its
     values have moved off its patch compares them all (a loadable patch's
-    whole graph): with `dirty` false it is not asked, and ``dirty`` is None."""
+    whole graph): with `dirty` false it is not asked, and ``dirty`` is None.
+    ``desk_notes``: the desk rows the last load of a loadable patch dropped,
+    in words (none for a module's group)."""
     if (why := bad_group(group)) is not None:
         return why
     deck = surface.deck_of(by)
@@ -159,6 +161,7 @@ def read(surface: Any, by: Any, group: str, *, dirty: bool = True) -> dict[str, 
         "dirty": None if moved is None else bool(moved),
         "unsaved": lib.unsaved(group),
         "new": loaded is not None,
+        "desk_notes": [str(n) for n in getattr(loaded, "desk_notes", None) or ()],
     }
 
 
@@ -206,7 +209,8 @@ def lines(surface: Any, by: Any, *, dirty: bool = True) -> dict[str, Any] | Refu
     the panel shows it (``install``: its ``name``, ``path``, ``stem``, and
     ``dirty`` while the live state
     differs from its file; None with `dirty` false, since it compares every
-    meta param) and ``where`` (`where`). Cheap enough to read a frame."""
+    meta param), ``where`` (`where`) and ``machine``, the folder this Mac's
+    own files are kept in (`Library.machine`). Cheap enough to read a frame."""
     if (why := _panel_only(by, "the library's lines")) is not None:
         return why
     deck = surface.deck_of(by)
@@ -219,7 +223,7 @@ def lines(surface: Any, by: Any, *, dirty: bool = True) -> dict[str, Any] | Refu
             "said": {k: int(v) for k, v in (getattr(lib, "said", None) or {}).items()},
             "install": {"name": inst.name, "path": str(path) if path else None,
                         "stem": inst.stem, "dirty": bool(inst.is_dirty()) if dirty else None},
-            "where": where(lib)}
+            "where": where(lib), "machine": str(getattr(lib, "machine", lib.home))}
 
 
 def where(lib: Any) -> list[list[Any]]:

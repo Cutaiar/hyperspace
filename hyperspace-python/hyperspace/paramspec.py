@@ -1,0 +1,40 @@
+"""The words a param's id and description are spelled in: its kind
+(`Kind`), how the panel draws a continuous one (`Widget`), the detents across
+an untapered range (`RAW_STEPS`), the shape's rotation planes
+(`PLANE_NAMES`), and a pan's flipped axis (`PAN_FLIP`).
+
+A leaf of the standard library: what the registry (`params`) declares by and
+what the panel reads a description by."""
+
+from __future__ import annotations
+
+from enum import Enum
+
+
+class Kind(Enum):
+    CONTINUOUS = "continuous"
+    ENUM = "enum"
+    TOGGLE = "toggle"
+    TRIGGER = "trigger"
+    TEXT = "text"
+
+
+class Widget(Enum):
+    """How the panel draws a CONTINUOUS param where the place it is drawn
+    can take either (`ui_fields.any_param`): a slider field, or a knob.
+    Presentation only — no file stores it, no write reads it."""
+
+    SLIDER = "slider"
+    KNOB = "knob"
+
+
+RAW_STEPS = 100  # detents across an untapered continuous range
+
+# the six rotation planes, in the reference's order: the name the panel,
+# the registry (params.PLANES) and the routing table use, and the two
+# axes it turns (`geometry.rotate4`). One table, so the names can never
+# drift from the maths.
+PLANES = (("XY", 0, 1), ("XZ", 0, 2), ("YZ", 1, 2), ("XW", 0, 3), ("YW", 1, 3), ("ZW", 2, 3))
+PLANE_NAMES = tuple(name for name, _, _ in PLANES)
+
+PAN_FLIP = "y"   # a pan's y runs down the screen: a pad over it shows y reversed (`ui_fields.pad`)

@@ -9,7 +9,8 @@ writes.
 The panel is `PANEL`: the `ui*.py` modules and `hands/panel.py`.
 `graphview.py` is the engine's edit layer, so a call into it is an engine
 site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
-`fonts`, and `pinch`, the trackpad's input to the panel's windows) and the
+`fonts`, and `pinch` and `multitouch`, the trackpad's input to the panel's
+windows) and the
 control API (`API`: `surface`) are neither side. Every
 other module of the package is the engine; of it, a leaf of pure functions
 and constants (`PURE`: `motion`; the faces' patterns, `patterns`; a pad's
@@ -17,9 +18,15 @@ models, lanes, layout and gesture words in `pads`; a player's duty, `duty`; a ba
 edges and curves, `bandshape`; the Kinect's numbers, `kinectspec`; crop quads
 as values, `cropquads`; a fitted body's joints and bounds, `bodyspec`; an
 envelope's curve, `adsr`; the APC40's protocol numbers and layout,
-`apc40spec`; a display's surface as a value and its geometry, `surfaces`;
-GRAPH's model as values and the words on its pins, `graphmodel`) is
-static to the panel, which may import it.
+`apc40spec`; a display's surface as a value and its geometry, `surfaces`; a
+control's taper, `tapers`; the instances' layouts, `field`; a group's words,
+`groupwords`; a param's kind, widget and planes, `paramspec`; a node's kinds,
+`nodespec`; the modulators' and the clock's words, `modspec`; the library's
+kinds, `libraryspec`; the hands' words and numbers, `hands.spec`; media's
+words, `media.spec`; GRAPH's model as values and the words on its pins,
+`graphmodel`) is static to the panel, which may import it.
+`engine_imports` lists every import a panel module makes of an engine module
+that is none of these.
 
 A **site** is one maximal expression the panel evaluates against the engine:
 an attribute chain, a subscript or a call whose root is
@@ -31,7 +38,17 @@ an attribute chain, a subscript or a call whose root is
 - a function parameter whose name is an engine object's (`PARAMS`: `router`,
   `table`, `view`);
 - a local bound from any of the above, in the same function (`p =
-  panel.reg.get(pid)` makes `p.set(v)` a site of `p`'s class).
+  panel.reg.get(pid)` makes `p.set(v)` a site of `p`'s class), but not
+  one bound from a call into a function of the same module whose return
+  annotation names plain values alone (`returns_values`: `-> list[int]`,
+  never a bare `-> dict` or `-> Any`), which hands back no engine object
+  whatever it was handed. The annotation is held to its body by the type
+  ratchet's pyright run.
+
+Inside a panel class other than `ui.Panel`, `self.reg` and its like
+(`SELF_HANDLES`) stand for the engine object of that name, unless the class
+binds the attribute itself and never from the engine (`self.seq = got["seq"]`
+is the class's own number): then it is the class's own state and no site.
 
 A site is a **write** when it is assigned, deleted, augmented or passed to
 `setattr`, or when its call ends in a name `WRITE` matches; otherwise a
@@ -68,14 +85,14 @@ import ast
 import json
 import re
 import sys
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "hyperspace"
 SCHEMA = "hyperspace.panel-reach/2"
 
-LIBS = ("dkit", "imgui_gl", "fonts", "pinch")
+LIBS = ("dkit", "imgui_gl", "fonts", "pinch", "multitouch")
 # the control API: what the panel is meant to call, so a call into it is no reach
 API = ("surface",)
 BASELINE = Path(__file__).resolve().parent / "panel_reach_baseline.json"
@@ -86,7 +103,8 @@ RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/3"
 # held to the standard library, `PURE_LIBS` and the other leaves here
 # (tests/contracts/test_panel_reach.py).
 PURE = ("motion", "patterns", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "duty", "bandshape",
-        "bodyspec", "cropquads", "kinectspec", "adsr", "apc40spec", "surfaces", "graphmodel")
+        "bodyspec", "cropquads", "kinectspec", "adsr", "apc40spec", "surfaces", "tapers", "field", "groupwords",
+        "paramspec", "nodespec", "modspec", "libraryspec", "hands.spec", "media.spec", "graphmodel")
 PURE_LIBS = ("numpy",)      # the outside libraries a pure leaf may import: no engine state
 
 
@@ -261,6 +279,36 @@ def _chain(node: ast.AST) -> tuple[ast.AST, list[str]]:
             return node, names[::-1]
 
 
+# the return annotations' words that name plain values: a module's function annotated
+# with these alone returns the panel's own value, whatever it was handed
+SCALARS = frozenset({"int", "float", "str", "bool"})
+CONTAINERS = frozenset({"list", "tuple", "dict", "set", "frozenset"})
+
+
+def plain(node: ast.expr) -> bool:
+    """Does annotation `node` name plain values alone: a scalar (`SCALARS`),
+    None, a union of them, or a container (`CONTAINERS`) whose every element
+    type is named and plain (`list[int]`, `dict[str, tuple[int, ...]]`)? A
+    bare container (`dict`), `Any` or any other name could hold an engine
+    object, so it is not plain."""
+    if isinstance(node, ast.Name):
+        return node.id in SCALARS
+    if isinstance(node, ast.Constant):
+        return node.value is None or node.value is Ellipsis
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        return plain(node.left) and plain(node.right)
+    if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) \
+            and node.value.id in CONTAINERS:
+        args = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
+        return all(plain(a) for a in args)
+    return False
+
+
+def returns_values(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Is `fn` annotated to return plain values alone (`plain`)?"""
+    return fn.returns is not None and plain(fn.returns)
+
+
 class Scan(ast.NodeVisitor):
     """One panel module's sites."""
 
@@ -275,12 +323,17 @@ class Scan(ast.NodeVisitor):
         self.aliases: list[set[str]] = [set()]     # locals bound to an engine object itself
         self.func: list[str] = ["<module>"]
         self.cls: list[str] = []
+        # per open class: a `SELF_HANDLES` name the class binds on `self` → whether any
+        # binding is the engine's; and the sites read through such a name
+        self.own: list[dict[str, bool]] = []
+        self.self_sites: list[list[tuple[str, dict]]] = []
         self.parents: dict[ast.AST, ast.AST] = {}
         self.taken: set[int] = set()
         self.panel_mods: dict[str, str] = {}   # name an import binds -> the panel module
         # ((module, name, lexical), line, caller): `lexical` for a bare name, resolved
         # against the caller's enclosing functions
         self.calls: list[tuple[tuple[str, str, bool], int, str]] = []
+        self.valued: set[str] = set()          # the module's functions that return plain values
 
     # imports ------------------------------------------------------------
     def _engine_of(self, absolute: str) -> str | None:
@@ -324,8 +377,17 @@ class Scan(ast.NodeVisitor):
     # scopes ---------------------------------------------------------------
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
         self.cls.append(node.name)
+        self.own.append({})
+        self.self_sites.append([])
         self.generic_visit(node)
+        own, through = self.own.pop(), self.self_sites.pop()
+        mine = [site for attr, site in through if attr in own and not own[attr]]
+        self.sites = [s for s in self.sites if not any(s is m for m in mine)]
         self.cls.pop()
+
+    def _self_handle(self, names: list[str]) -> bool:
+        """Is `self.<names[0]>` read through `SELF_HANDLES` in a class other than `ui.Panel`?"""
+        return bool(self.cls and self.cls[-1] != "Panel" and names and names[0] in SELF_HANDLES)
 
     def visit_FunctionDef(self, node) -> None:
         scope: dict[str, str] = {}
@@ -440,10 +502,13 @@ class Scan(ast.NodeVisitor):
     def _site(self, node: ast.AST, how: str, cls: str, write: bool, root: ast.Name,
               names: list[str], call: bool) -> None:
         text = ".".join([root.id, *names]) + ("()" if call else "")
-        self.sites.append({
+        site = {
             "module": self.mod, "line": node.lineno, "function": self.func[-1],
             "how": how, "kind": "write" if write else "read", "class": cls, "chain": text,
-        })
+        }
+        self.sites.append(site)
+        if how == "handle" and root.id == "self" and self._self_handle(names):
+            self.self_sites[-1].append((names[0], site))
         for sub in ast.walk(node):
             if sub is not node and isinstance(sub, (ast.Attribute, ast.Subscript, ast.Call)):
                 r, _n = _chain(sub)
@@ -500,8 +565,10 @@ class Scan(ast.NodeVisitor):
 
     def _target(self, t: ast.expr, value: ast.expr | None, aug: bool = False) -> None:
         if isinstance(t, (ast.Tuple, ast.List)):
-            for e in t.elts:
-                self._target(e, value if not isinstance(value, ast.Tuple) else None, aug)
+            paired = isinstance(value, ast.Tuple) and len(value.elts) == len(t.elts)
+            for i, e in enumerate(t.elts):
+                self._target(e, value.elts[i] if paired else
+                             value if not isinstance(value, ast.Tuple) else None, aug)
             if isinstance(value, ast.Tuple) and len(value.elts) == len(t.elts):
                 for e, v in zip(t.elts, value.elts):
                     self._bind(e, v)
@@ -511,6 +578,12 @@ class Scan(ast.NodeVisitor):
                 self._bind(t, value)
             return
         if isinstance(t, (ast.Attribute, ast.Subscript)):
+            root, names = _chain(t)
+            if (isinstance(t, ast.Attribute) and isinstance(root, ast.Name) and root.id == "self"
+                    and len(names) == 1 and self._self_handle(names) and not aug):
+                own = self.own[-1]
+                own[names[0]] = own.get(names[0], False) or value is None \
+                    or self._engine_in(value) is not None
             if self._root_class(t):
                 self._record(t, True)
             else:
@@ -530,12 +603,20 @@ class Scan(ast.NodeVisitor):
     def _engine_in(self, value: ast.expr) -> tuple[str, str, list[str]] | None:
         """What a name bound from `value` stands for: `value`'s own root, else the first
         root inside it. A pure leaf's root stands for nothing (what it returns is the
-        panel's own value), so the search goes on past it."""
-        for sub in ast.walk(value):
+        panel's own value), so the search goes on past it; a call into a function of
+        this module that returns plain values (`returns_values`) stands for nothing either,
+        whatever it is handed, so the search skips it."""
+        todo = deque([value])
+        while todo:
+            sub = todo.popleft()
+            if (isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name)
+                    and sub.func.id in self.valued and self._local(sub.func.id) is None):
+                continue
             if isinstance(sub, ast.expr):
                 found = self._root_class(sub)
                 if found and not _pure(found[0]):
                     return found
+            todo.extend(ast.iter_child_nodes(sub))
         return None
 
     def _bind(self, t: ast.expr, value: ast.expr) -> None:
@@ -614,6 +695,8 @@ class Scan(ast.NodeVisitor):
         for node in ast.walk(tree):
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 self.visit(node)
+        self.valued = {s.name for s in tree.body
+                       if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)) and returns_values(s)}
         for stmt in tree.body:
             if not isinstance(stmt, (ast.Import, ast.ImportFrom)):
                 self.visit(stmt)
@@ -701,6 +784,56 @@ def widget_sites(scans: list[Scan], sites: list[dict]) -> list[dict]:
                         "how": "widget", "kind": "write", "class": cls,
                         "chain": f"{hit[0]}.{hit[1]}()"})
     return out
+
+
+def _imported_module(name: str, mods: set[str]) -> str:
+    """The longest prefix of the dotted `name` that is a module or package of `mods`."""
+    parts = name.split(".")
+    for n in range(len(parts), 0, -1):
+        cand = ".".join(parts[:n])
+        if cand in mods:
+            return cand
+    return name
+
+
+def allowed_import(mod: str) -> bool:
+    """May a panel module import `mod`: another panel module, a panel library, the
+    control API or a pure leaf."""
+    return is_panel(mod) or is_lib(mod) or mod in PURE
+
+
+def engine_imports(pkg: Path = PKG) -> list[dict]:
+    """Every import a panel module makes of an engine module that `allowed_import`
+    refuses, nested imports included: one row per imported module per statement,
+    with the names the statement takes from it."""
+    allmods = {module_name(p, pkg) for p in pkg.rglob("*.py")} - {""}
+    out: list[dict] = []
+    for path in panel_files(pkg):
+        mod = module_name(path, pkg)
+        here = mod.split(".")[:-1]
+        for n in ast.walk(ast.parse(path.read_text())):
+            found: dict[str, list[str]] = defaultdict(list)
+            if isinstance(n, ast.ImportFrom):
+                if n.level:
+                    base = ".".join([*here[: len(here) - (n.level - 1)],
+                                     *(n.module.split(".") if n.module else [])])
+                elif n.module == "hyperspace" or (n.module or "").startswith("hyperspace."):
+                    base = (n.module or "").removeprefix("hyperspace").lstrip(".")
+                else:
+                    continue
+                for a in n.names:
+                    full = f"{base}.{a.name}" if base else a.name
+                    target = _imported_module(full, allmods)
+                    found[target].append("" if target == full else a.name)
+            elif isinstance(n, ast.Import):
+                for a in n.names:
+                    if a.name.startswith("hyperspace."):
+                        found[_imported_module(a.name.removeprefix("hyperspace."), allmods)].append("")
+            for target, names in found.items():
+                if not allowed_import(target):
+                    out.append({"module": mod, "line": n.lineno, "imports": target,
+                                "names": sorted(x for x in names if x)})
+    return sorted(out, key=lambda r: (r["module"], r["line"], r["imports"]))
 
 
 def scan(pkg: Path = PKG) -> dict:

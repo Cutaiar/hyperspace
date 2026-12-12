@@ -20,7 +20,7 @@ import math
 import random
 import time
 
-from . import gamepad
+from .pads import lanes
 
 DESIGN_W, DESIGN_H = 1000.0, 620.0
 FONT_K = 1.3                # the lab's type scale for these two views
@@ -137,7 +137,7 @@ def _pressed(r, name: str) -> bool:
 
 
 def _hat(r, name: str) -> bool:
-    return bool(r.hat & gamepad.HATS[name])
+    return bool(r.hat & lanes.HATS[name])
 
 
 def _trig(t) -> tuple[str, int, int, int]:
@@ -729,7 +729,7 @@ def cockpit(p: Pen, r, st: dict) -> None:
 
 def _ticker(p: Pen, r, st: dict, now: float) -> None:
     """Presses, taps and shakes, newest last, fading over `TICKER_S`."""
-    hats = {f"hat:{n}" for n in gamepad.HATS if r.hat & gamepad.HATS[n]}
+    hats = {f"hat:{n}" for n in lanes.HATS if r.hat & lanes.HATS[n]}
     held = frozenset({f"pad:{n}" for n in r.down} | hats)
     if r.motion is not None and r.motion.get("shake"):
         held |= {"motion:shake"}
@@ -880,7 +880,7 @@ def _faithful_joycon(p: Pen, r, st: dict, now: float, players, r_low, r_high) ->
     p.fill("well")
     p.circle(cx, cy, rad)
     p.stroke("idleLine", 1.5)
-    p.circle(cx, cy, rad * gamepad.DEADZONE)
+    p.circle(cx, cy, rad * lanes.DEADZONE)
     p.stroke("#2a3242", 1)
     for a, b in (((cx - rad, cy), (cx + rad, cy)), ((cx, cy - rad), (cx, cy + rad))):
         p.lines(a, b)
@@ -888,7 +888,7 @@ def _faithful_joycon(p: Pen, r, st: dict, now: float, players, r_low, r_high) ->
     sx, sy = r.axes["LX"], r.axes["LY"]
     x = cx + (sx - 0.5) * 2 * rad
     y = cy - (sy - 0.5) * 2 * rad
-    inside = math.hypot(sx - 0.5, sy - 0.5) * 2 < gamepad.DEADZONE
+    inside = math.hypot(sx - 0.5, sy - 0.5) * 2 < lanes.DEADZONE
     p.circle(x, y, 6)
     p.fill("dim" if inside else ink)
     p.text("stick", cx, cy - rad - 14, size=11, color="dim")

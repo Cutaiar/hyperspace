@@ -98,24 +98,31 @@ def _window(shell, deck_rows, *, away=False, model=None):
 
 @pytest.mark.empty_frame
 def test_wherever_a_decks_rows_show_the_deck_is_said_and_red_off_air(rig, monkeypatch):  # noqa: F811
-    # the on-air inset and red frame draw only off air
+    # the on-air inset and red frame draw only off air, the inset the client's picture
     asked = []
     mon = NS(tex=NS(glo=7, size=(160, 90)), want=lambda: asked.append(True))
-    one, two = object(), object()
-    panel = NS(meta=NS(panel=two, on_air=one, deck_name=lambda deck: "deck 1"), monitor=mon)
-    imgui.new_frame()
-    imgui.begin("probe")
-    try:
-        dl = imgui.get_window_draw_list()
-        before = dl.vtx_buffer.size()
-        ui_graph._monitor(NS(meta=NS(panel=one, on_air=one), monitor=mon), (0.0, 0.0),
-                          (800.0, 600.0))
-        assert not asked and dl.vtx_buffer.size() == before
-        ui_graph._monitor(panel, (0.0, 0.0), (800.0, 600.0))
-        assert asked == [True] and dl.vtx_buffer.size() > before
-    finally:
-        imgui.end()
-        imgui.end_frame()
+    one, two = NS(), NS()
+    meta = NS(decks=(one, two), panel=one, on_air=one, timed=None, bars_copy=lambda: None,
+              deck_name=lambda deck: "deck 1" if deck is one else "deck 2")
+    client = ui_client.of(rig.panel)
+    with monkeypatch.context() as m:
+        m.setattr(rig.panel, "meta", meta, raising=False)
+        m.setattr(rig.panel, "monitor", mon, raising=False)
+        imgui.new_frame()
+        imgui.begin("probe")
+        try:
+            dl = imgui.get_window_draw_list()
+            before = dl.vtx_buffer.size()
+            ui_graph._monitor(rig.panel, (0.0, 0.0), (800.0, 600.0))
+            assert not asked and dl.vtx_buffer.size() == before
+            meta.panel = two
+            client.frame()                  # (the decks are read once a frame)
+            ui_graph._monitor(rig.panel, (0.0, 0.0), (800.0, 600.0))
+            assert asked == [True] and dl.vtx_buffer.size() > before
+            assert client.picture("canvas", "on_air")["size"] == (160, 90)
+        finally:
+            imgui.end()
+            imgui.end_frame()
 
     # the GRAPH head keeps the deck's clause with node rows up, whether the rows are away or not
     for node_away in (False, True):

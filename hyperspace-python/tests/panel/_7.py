@@ -417,14 +417,12 @@ def spy(monkeypatch):
 def pane(panel, pad):
     """The pad node's details, as GRAPH draws them in its side pane."""
     from support.ui_shell import frame
-
-    from hyperspace import ui_routing
     frame(panel, "graph")
     st = ui_graph._state(panel)
     n = graphview.VNode("device:pad", "device", "pad",
                         ref=graphview.node_ref(SimpleNamespace(kind="gamepad", io=pad), panel.pad))
     imgui.new_frame()
     imgui.begin("side", None)
-    ui_graph._node_side(panel, st, st["view"], ui_routing.router_of(panel), n)
+    ui_graph._node_side(panel, st, st["view"], n)
     imgui.end()
     imgui.end_frame()

@@ -36,9 +36,9 @@ import time
 
 from .frame import TEX_2D, MediaFrame
 from .live import SharedSource
+from .spec import OFF_PAGE
 
 GRAPH = "panel:graph"
-OFF_PAGE = "off page"    # the panel is hidden, so no GRAPH canvas: nothing to draw
 
 
 class PanelSource(SharedSource):

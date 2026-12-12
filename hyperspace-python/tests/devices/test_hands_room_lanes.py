@@ -78,6 +78,11 @@ def test_the_same_room_pose_reads_the_same_from_every_mount(tmp_path):
     assert R.MODES == ghost.MODES
 
 
+def test_the_hands_page_names_the_ghost_hands_mirror_by_its_id():
+    from hyperspace.hands import panel
+    assert panel.MIRROR == ghost.MIRROR
+
+
 def test_inside_the_pole_cone_yaw_holds_and_roll_carries_the_twist(tmp_path):
     # fingers straight up, the hand twisting about them
     poses = [pose(yaw=10.0, pitch=2.0 * k) for k in range(45)]        # up to vertical

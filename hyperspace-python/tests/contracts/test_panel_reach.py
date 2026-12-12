@@ -62,6 +62,30 @@ def test_a_call_into_the_control_api_is_no_reach_and_an_engine_call_is(reach, tm
     assert counts == {"ui_a": {"reaches": 2, "undo": 1}}
 
 
+def test_a_panel_class_s_own_attribute_named_like_a_handle_is_no_reach(reach, tmp_path):
+    pkg = _pkg(tmp_path, {"ui_a.py": (
+        "class Client:\n"
+        "    def __init__(self, api):\n"
+        "        got = api.events(-1)\n"
+        "        self.seq, self.run = got['seq'], got['run']\n"
+        "    def frame(self):\n"
+        "        return self.seq + 1\n"),
+                          "ui_b.py": (
+        "class Strip:\n"
+        "    def __init__(self, reg):\n"
+        "        self.reg = reg\n"
+        "    def draw(self, pid):\n"
+        "        return self.reg.get(pid)\n"),
+                          "ui_c.py": (
+        "class Strip:\n"
+        "    def draw(self, pid):\n"
+        "        return self.reg.get(pid)\n")})
+    counts = reach.ratchet_counts(reach.scan(pkg))
+    assert counts.get("ui_a", {"reaches": 0})["reaches"] == 0
+    assert counts["ui_b"] == {"reaches": 1, "undo": 0}
+    assert counts["ui_c"] == {"reaches": 1, "undo": 0}
+
+
 def test_a_pure_leaf_is_static_to_the_panel_and_what_it_returns_is_the_panels(reach, tmp_path):
     pkg = _pkg(tmp_path, {"motion.py": "class Motion:\n    mode = 'off'\n"
                                        "def follow(m):\n    return m\n",
@@ -116,6 +140,31 @@ def test_a_call_into_a_panel_helper_is_counted_once_inside_the_helper(reach, tmp
     calls = "from .ui_h import act\ndef a():\n    act('a')\ndef b():\n    act('b')\n"
     counts = reach.ratchet_counts(reach.scan(_pkg(tmp_path, {"ui_h.py": helper, "ui_c.py": calls})))
     assert counts == {"ui_h": {"reaches": 1, "undo": 1}}
+
+
+def test_a_local_from_a_helper_that_returns_plain_values_is_no_engine_object(reach, tmp_path):
+    pkg = _pkg(tmp_path, {"ui_a.py": (
+        "from . import params\n"
+        "def _shown(reg: params.Registry, n) -> list[int]:\n"
+        "    return [n]\n"
+        "def _found(reg: params.Registry, n) -> params.Param:\n"
+        "    return reg\n"
+        "def _held(reg: params.Registry) -> dict:\n"
+        "    return {'p': reg}\n"
+        "def _any(reg: params.Registry) -> 'Any':\n"
+        "    return reg\n"
+        "def _keyed(reg: params.Registry) -> dict[str, list[int] | None]:\n"
+        "    return {}\n"
+        "def draw(reg: params.Registry):\n"
+        "    shown = _shown(reg, 1)\n"
+        "    p = _found(reg, 1)\n"
+        "    h = _held(reg)\n"
+        "    a = _any(reg)\n"
+        "    k = _keyed(reg)\n"
+        "    return 1 in shown, p.value, h['p'].value, a.value, k['x']\n")})
+    sites = [s for s in reach.scan(pkg)["sites"] if s["module"] == "ui_a" and s["class"] != "static"]
+    assert sorted(s["chain"] for s in sites if s["function"] == "draw") == sorted(
+        ["p.value", "h.value", "a.value"])
 
 
 _LEAF = ("TABLE = {}\n"
@@ -179,3 +228,19 @@ def test_a_baseline_measured_another_way_is_measured_again(reach, tmp_path, monk
     assert reach.check(path) == 1
     assert reach.baseline(path) == 0
     assert reach.check(path) == 0
+
+
+def test_engine_imports_lists_each_engine_module_a_panel_module_imports_but_no_allowed_one(reach, tmp_path):
+    pkg = _pkg(tmp_path, {"motion.py": "OFF = 0\n", "pads/__init__.py": "", "pads/models.py": "X = 1\n",
+                          "media/__init__.py": "", "media/live.py": "HOLD_S = 1.0\n",
+                          "ui_b.py": "", "ui_a.py": (
+        "from . import motion, params, surface, ui_b\n"
+        "from .pads import models\n"
+        "from .params import X, get\n"
+        "from .media.live import HOLD_S\n"
+        "import hyperspace.undo\n"
+        "def later():\n"
+        "    from .undo import push\n")})
+    got = [(r["imports"], r["names"]) for r in reach.engine_imports(pkg)]
+    assert got == [("params", []), ("params", ["X", "get"]), ("media.live", ["HOLD_S"]),
+                   ("undo", []), ("undo", ["push"])]

@@ -6,7 +6,7 @@ from support.ui_pane import _click_view
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import ui_graph, ui_kit, ui_pane, undo
+from hyperspace import ui_client, ui_graph, ui_kit, ui_pane, undo
 from hyperspace.params import part_of
 from hyperspace.ui import META_SECTIONS, PAGE_KEYS
 
@@ -102,9 +102,9 @@ def _a_param_undo_does_not_watch_leaves_it_to_the_section(pane):
     d.run(d.move("audio.mic"), d.wait(2))
     assert p._param_under.id == "audio.mic" and not undo.watched(p._param_under)
     assert p.in_meta_section()
-    p._param_under = r.reg["band.ctl.0.thr"]
+    p._param_under = ui_client.of(p).view("band.ctl.0.thr")
     assert not undo.watched(p._param_under) and p.in_meta_section() is True
-    p._param_under = r.reg["band.analyzer.0.thr"]
+    p._param_under = ui_client.of(p).view("band.analyzer.0.thr")
     assert p.in_meta_section() == undo.DEVICE + "analyzer"
 
 

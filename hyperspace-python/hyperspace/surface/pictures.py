@@ -23,34 +23,68 @@ renderer draws its last good version: ``pattern``, the patterns' shader
 that does not compile, in its words; "" while it does. ``ghost:<node>``,
 why hands node `node`'s ghost could not build or draw, as the ghost says
 it (`ghost.Ghost.error`); "" while it draws or is not made.
+- ``wire``: shape node `id`'s wireframe, its edges alone, drawn by the
+  client's deck's renderer at the end of each frame while asked for
+  (`Renderer.want_wire`), into a square of ``<node>:<px>``'s framebuffer
+  pixels; once no client has asked for a while its texture is freed. GL's
+  way up, as a swatch is.
 - ``channel``: media channel `id`'s picture as the client's deck's renderer
   read it this frame, with its size; asked for each frame it is shown,
   by the ``panel`` role alone.
 - ``thumb``: source `id`'s thumbnail from the media folder, with its size;
   each asked for is made and handed to the renderer, inside a budget
   (`media`); the ``panel`` role's alone, as the folder is.
+- ``node``: GRAPH's thumbnail of render node `id` (a canvas node's picture,
+  `graph.picture_of`) as the client's deck's renderer last copied it
+  (`outputs.PreviewTextures`): its texture's handle (0 while it has none),
+  its ``size``, the size of the picture it was copied from (``made_from``)
+  and its ``shade`` (1 fresh, dimmed while late, 0 black: what the client
+  multiplies it by); None while the renderer knows nothing of it. Asked
+  with a mapping of names to how each picture is found (`graphview.THUMBS`),
+  or names (each ``picture``); one not asked for a second is let go.
+- ``hue``: the dominant ``hue`` of node picture `id` ((hue, strength),
+  `outputs.dominant_hue`) as last read; asked with any names, the renderer
+  reads the hues, one a frame, and asked with none it stops.
+- ``canvas``: the pictures the GRAPH canvas draws behind and over its nodes
+  (`outputs.Preview`, the panel window's): ``backdrop``, what lies behind
+  the canvas (the Canvas node's own picture, output 1's, or off air the
+  client's deck's); ``output``, the client's deck's output 1 as the canvas's
+  output 1 node shows it (None off air while the backdrop is the Canvas
+  node's own); ``on_air``, what the room sees, the inset off air. Each with
+  its ``size``; asked for each frame it is drawn.
+
+``node``, ``hue`` and ``canvas`` are the ``panel`` role's alone: their
+textures are the panel window's. `thumbnails(surface, by)` is what the
+renderer's thumbnails cost the last frame: ``copied``, ``repainted`` (a
+node painted again at the frame's size for its picture) and ``kept``;
+None with no thumbnails.
 
 `effects(surface, by, query)` is what the effect picker lists: every effect
 file the client's deck's graph can add, each with the show's label, tip,
 family and whether it reads an aux picture, grouped by family and answering
 `query` (`previews.families`), and the one Enter takes.
 
-Imports `previews` and the package's `media`; the surface is duck-typed."""
+Imports `previews` and the package's `media` and `onair`; the surface is duck-typed."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from types import SimpleNamespace
 from typing import Any
 
 from .. import previews
 from ..render import SWATCH
-from . import media
+from . import media, onair
 from .clients import PANEL
 from .refusal import BAD_COMMAND, REFUSED, ROLE, Refusal
 
-EFFECT, SWATCH_KIND, CHANNEL, THUMB = "effect", "swatch", "channel", "thumb"
-KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB)
+EFFECT, SWATCH_KIND, CHANNEL, THUMB, WIRE = "effect", "swatch", "channel", "thumb", "wire"
+NODE, HUE, CANVAS = "node", "hue", "canvas"
+KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB, WIRE, NODE, HUE, CANVAS)
+PANEL_KINDS = (CHANNEL, THUMB, NODE, HUE, CANVAS)       # the ``panel`` role's alone
+BACKDROP, OUTPUT, ON_AIR = "backdrop", "output", "on_air"
+CANVAS_IDS = (BACKDROP, OUTPUT, ON_AIR)
+GL_UP = ((0.0, 1.0), (1.0, 0.0))        # a texture's cell, GL's rows bottom first
 EFFECT_W, EFFECT_H = previews.PREVIEW_W, previews.PREVIEW_H
 SWATCH_W = SWATCH
 PARTS = ("pattern",)      # the renderer's parts `render_error` speaks for
@@ -73,7 +107,7 @@ def _kind(kind: Any) -> Refusal | None:
 
 
 def _panel(by: Any, kind: str) -> Refusal | None:
-    """A ``channel`` or ``thumb`` ask, and a thumbnail, are the ``panel`` role's."""
+    """A ``channel``, ``thumb``, ``node``, ``hue`` or ``canvas`` picture is the ``panel`` role's."""
     if by.role != PANEL:
         return Refusal(ROLE, f"a {by.role} client may not ask for {kind} pictures")
     return None
@@ -82,16 +116,29 @@ def _panel(by: Any, kind: str) -> Refusal | None:
 def picture(surface: Any, by: Any, kind: str, pid: str,
             at: float | None = None) -> dict[str, Any] | None | Refusal:
     """Picture `pid` of `kind`: its texture's handle (``glo``) and the corners
-    of its cell (``uv0``, ``uv1``), and for a channel or a thumbnail its
-    ``size``; None while it is not made yet."""
+    of its cell (``uv0``, ``uv1``), and for a channel, a thumbnail, a node
+    or a canvas picture its ``size`` (a node's more, and a hue its hue: see
+    the module); None while it is not made yet."""
     if (why := _kind(kind)) is not None:
         return why
     if kind == SWATCH_KIND:
         return _swatch(surface, by, pid)
+    if kind == WIRE:
+        return _wire(surface, by, pid)
     if kind == CHANNEL:
         return media.channel_picture(surface, by, pid)
     if kind == THUMB:
         return _panel(by, kind) or media.thumb_picture(surface, by, pid)
+    if kind in (NODE, HUE, CANVAS) and (why := _panel(by, kind)) is not None:
+        return why
+    if kind == NODE:
+        return _node(surface, by, pid)
+    if kind == HUE:
+        hue = getattr(_thumbs(surface, by), "hue", None)
+        got = hue(pid) if hue is not None else None
+        return None if got is None else {"hue": tuple(got)}
+    if kind == CANVAS:
+        return _canvas(surface, by, pid)
     cache = _cache(surface)
     got = cache.picture(pid, at) if cache is not None else None
     if got is None:
@@ -100,18 +147,43 @@ def picture(surface: Any, by: Any, kind: str, pid: str,
     return {"glo": int(tex.glo), "uv0": tuple(uv0), "uv1": tuple(uv1)}
 
 
-def ask(surface: Any, by: Any, kind: str, ids: Iterable[str], play: str | None = None) -> Refusal | None:
+def ask(surface: Any, by: Any, kind: str, ids: Iterable[str] | Mapping[str, str],
+        play: str | None = None) -> Refusal | None:
     """The client shows these pictures of `kind` this frame, and plays `play`'s
-    loop: what the renderer makes next, inside its budget."""
+    loop: what the renderer makes next, inside its budget. A ``node`` ask may
+    be a mapping of names to how each is found."""
     if (why := _kind(kind)) is not None:
         return why
-    if kind in (CHANNEL, THUMB) and (why := _panel(by, kind)) is not None:
+    if kind in PANEL_KINDS and (why := _panel(by, kind)) is not None:
         return why
+    if kind in (NODE, HUE):
+        th = _thumbs(surface, by)
+        if th is None:
+            return None
+        if kind == NODE:
+            th.want(dict(ids) if isinstance(ids, Mapping) else list(ids))
+        elif any(True for _ in ids):
+            th.want_hues()
+        else:
+            th.stop_hues()
+        return None
+    if kind == CANVAS:
+        for pid in ids:
+            pv = _preview(surface, by, pid)
+            if pv is not None:
+                pv.want()
+        return None
     if kind == CHANNEL:
         media.ask_channels(surface, by, ids)
         return None
     if kind == THUMB:
         media.ask_thumbs(surface, by, ids)
+        return None
+    if kind == WIRE:
+        want = getattr(_renderer(surface, by), "want_wire", None)
+        for node, px in (_node_mode(pid) for pid in ids):
+            if want is not None and node and px > 0:
+                want(px, node)
         return None
     if kind == SWATCH_KIND:
         want = getattr(_renderer(surface, by), "want_swatches", None)
@@ -129,8 +201,71 @@ def _renderer(surface: Any, by: Any) -> Any:
     return getattr(surface.deck_of(by), "renderer", None)
 
 
+def _thumbs(surface: Any, by: Any) -> Any:
+    """The client's deck's renderer's GRAPH thumbnails (`PreviewTextures`), or None."""
+    return getattr(_renderer(surface, by), "thumbs", None)
+
+
+def _node(surface: Any, by: Any, name: str) -> dict[str, Any] | None:
+    """Node picture `name` as the renderer last copied it (the module's ``node``)."""
+    th = _thumbs(surface, by)
+    if th is None:
+        return None
+    tex, made_from = th.get(name), th.size_of(name)
+    if tex is None and made_from is None:
+        return None
+    glo = int(getattr(tex, "glo", 0) or 0) if tex is not None else 0
+    size = tuple(int(v) for v in tex.size) if tex is not None and glo else None
+    return {"glo": glo, "uv0": GL_UP[0], "uv1": GL_UP[1], "size": size,
+            "made_from": tuple(made_from) if made_from is not None else None,
+            "shade": float(th.shade(name))}
+
+
+def _held(surface: Any, by: Any, name: str) -> Any:
+    """The panel window's `Preview` `name` (``preview``, ``monitor``): the one
+    the app handed over, else the client's deck's own."""
+    return media.handle(surface, surface.deck_of(by), name)
+
+
+def _preview(surface: Any, by: Any, pid: str) -> Any:
+    """The `Preview` canvas picture `pid` is read from (the module's ``canvas``), or None."""
+    if pid == BACKDROP:
+        return _held(surface, by, "preview")
+    if pid == ON_AIR:
+        return _held(surface, by, "monitor")
+    if pid != OUTPUT:
+        return None
+    pv = _held(surface, by, "preview")
+    if getattr(pv, "own", False):
+        # the backdrop is the Canvas node's own picture: output 1's is the
+        # other `Preview`'s on air, and nothing's on the deck off air
+        return None if onair.off_air(surface, by) else _held(surface, by, "monitor")
+    return pv
+
+
+def _canvas(surface: Any, by: Any, pid: str) -> dict[str, Any] | None | Refusal:
+    if pid not in CANVAS_IDS:
+        return Refusal(BAD_COMMAND, f"no canvas picture {pid!r}: they are {', '.join(CANVAS_IDS)}")
+    tex = getattr(_preview(surface, by, pid), "tex", None)
+    glo = int(getattr(tex, "glo", 0) or 0) if tex is not None else 0
+    if tex is None or not glo:
+        return None
+    return {"glo": glo, "uv0": GL_UP[0], "uv1": GL_UP[1], "size": tuple(int(v) for v in tex.size)}
+
+
+def thumbnails(surface: Any, by: Any) -> dict[str, int] | None:
+    """What the client's deck's thumbnails cost the last frame (the module's
+    `thumbnails`); None with none."""
+    th = _thumbs(surface, by)
+    if th is None or not hasattr(th, "count"):
+        return None
+    return {"copied": int(th.count), "repainted": int(getattr(th, "repainted", 0)),
+            "kept": int(th.kept)}
+
+
 def _node_mode(pid: str) -> tuple[str, int]:
-    """A swatch's id taken apart: (its node, its mode); mode −1 for none."""
+    """A swatch's or a wire's id taken apart: (its node, its mode or its
+    pixels); −1 for none."""
     node, _, mode = pid.rpartition(":")
     return node, int(mode) if mode.isdecimal() else -1
 
@@ -144,6 +279,19 @@ def _swatch(surface: Any, by: Any, pid: str) -> dict[str, Any] | None:
         return None
     tex = get(mode, node)
     if tex is None:
+        return None
+    return {"glo": int(tex.glo), "uv0": (0.0, 1.0), "uv1": (1.0, 0.0)}
+
+
+def _wire(surface: Any, by: Any, name: str) -> dict[str, Any] | None:
+    """Shape node `name`'s wireframe while it is the one asked for and drawn."""
+    rend = _renderer(surface, by)
+    asked = getattr(rend, "wire_asked", None)
+    get = getattr(rend, "wire_texture", None)
+    if get is None or not asked or asked[2] != name:
+        return None
+    tex = get()
+    if tex is None or not getattr(tex, "glo", 0):
         return None
     return {"glo": int(tex.glo), "uv0": (0.0, 1.0), "uv1": (1.0, 0.0)}
 
