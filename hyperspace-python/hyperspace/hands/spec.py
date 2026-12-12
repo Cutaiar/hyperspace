@@ -52,7 +52,9 @@ SHAPE_PARAMS = ("invert", "bipolar", "deadzone", "curve", "attack", "decay", "re
 # Ultraleap Unity plugin's default head mount (+y out of the face, +z down).
 # ghost.MODES's table (the instrument imports nothing from the host;
 # tests/devices/test_hands_room_lanes.py pins the two together).
-MODES: dict[str, tuple[tuple[float, float, float], ...]] = {
+Vec = tuple[float, float, float]
+Mat = tuple[Vec, Vec, Vec]          # rows
+MODES: dict[str, Mat] = {
     "desktop": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
     "screentop": ((-1.0, 0.0, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0)),
     "hmd": ((-1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, -1.0, 0.0)),

@@ -19,7 +19,7 @@ from __future__ import annotations
 import math
 
 from .signal import OneEuro, dot
-from .spec import MODES, ROOM
+from .spec import MODES, ROOM, Mat, Vec
 
 ROOM_REST = 0.5                     # a level palm
 # fingers this near vertical: yaw and roll are one turn, so yaw holds. It lets
@@ -41,8 +41,6 @@ POLE_SWING_DEG = 20.0
 _POLE_NEAR = math.sin(math.radians(POLE_NEAR_DEG))
 _EPS = 1e-6
 
-Vec = tuple[float, float, float]
-Mat = tuple[Vec, Vec, Vec]          # rows
 
 
 
