@@ -13,6 +13,8 @@ control API"). The protocol is `PROTOCOL`, ``hyperspace.control/1``.
 - `library`: the library's verbs (load, step, reset, new, save, save_as)
   and the read a strip shows, through `Library`'s own calls.
 - `pictures`: pictures by name, and the effect files a client can add.
+- `playlists`: the playlist's verbs (choose, create, append, remove, dwell,
+  play_at_launch) and the read the panel shows, through `playlist.Playing`.
 
 The modules above name no transport: in process a client calls `Surface`
 itself, and a transport is an adapter that moves the same messages. The one

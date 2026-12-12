@@ -151,6 +151,7 @@ class PanelClient:
     _seen: tuple[Any, int, str | None]
     _missing: set[str]
     _armed: tuple[str | None, ...]
+    _playlist: tuple[dict[str, Any] | None, ...]
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -185,6 +186,7 @@ class PanelClient:
         d.setdefault("_seen", (None, -1, None))  # (deck, event seq, run) the frame last saw
         d.setdefault("_missing", set())         # ids the deck lacked, until an event says again
         d.setdefault("_armed", ())              # (the id a Learn is armed on,) once read this frame
+        d.setdefault("_playlist", ())           # (the playlist's read,) once read this frame
 
     # ---- the frame ----
 
@@ -199,7 +201,7 @@ class PanelClient:
         self._read_events(got["events"])
         self.pending = {}
         self._kept()
-        self._armed = ()
+        self._armed = self._playlist = ()
         self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching:
@@ -331,6 +333,14 @@ class PanelClient:
             self._missing.clear()
         self._seen = (deck, self.seq, self.run)
 
+    def playlist(self) -> dict[str, Any] | None:
+        """The list the meta controller plays, as the panel shows it
+        (`Surface.playlist`), read once a frame; None: there is none here."""
+        if not self._playlist:
+            got = self.api.playlist(self.me)
+            self._playlist = (got if isinstance(got, dict) else None,)
+        return self._playlist[0]
+
     # ---- writing ----
 
     def send(self, *commands: Command, label: str = "",
@@ -339,6 +349,7 @@ class PanelClient:
         slot; `heard` is handed its reply then, after the client has read it.
         False when the engine would not queue it (`busy`)."""
         self._wrote(commands)
+        self._playlist = ()
         return self.send_batch(Batch(self.me.id, tuple(commands), label), heard)
 
     def drag(self, key: str, *commands: Command, label: str = "", linger: float = 0.0) -> None:
@@ -639,8 +650,8 @@ def _buttons_down() -> bool:
 
 
 class _PanelDeck:
-    """The deck a panel's own client lands on: its registry and the Learn the
-    panel holds; no table, so no performer."""
+    """The deck a panel's own client lands on: its registry, and the Learn and the
+    playlist the panel holds; no table, so no performer."""
 
     table = router = None
 
@@ -650,6 +661,10 @@ class _PanelDeck:
     @property
     def learn(self) -> Any:
         return getattr(self.panel, "learn", None)
+
+    @property
+    def playing(self) -> Any:
+        return getattr(self.panel, "playing", None)
 
 
 def layout_of(panel: Any) -> Layout:

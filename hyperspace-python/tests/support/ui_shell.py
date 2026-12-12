@@ -25,7 +25,7 @@ from support.routing import legacy6_routes
 
 class PanelDeck:
     """The deck the rig's control API lands on: its registry, loaded patch and
-    clock, and the router, table and Learn the panel holds now, as the app's
+    clock, and the router, table, Learn and playlist the panel holds now, as the app's
     panel reads them through its pointer from the deck itself (a test that
     gives the panel a Learn or another router gives it to the engine too)."""
 
@@ -43,6 +43,10 @@ class PanelDeck:
     @property
     def learn(self):
         return getattr(self.panel, "learn", None)
+
+    @property
+    def playing(self):
+        return getattr(self.panel, "playing", None)
 
 
 class FakeLeap:
@@ -330,7 +334,6 @@ def page_frame(panel, page=None):
         body = getattr(panel, f"_page_{PAGE_KEYS[panel.page]}")
     io = imgui.get_io()
     size = (io.display_size.x, io.display_size.y)
-    ui_client.frame(panel)              # first, as in `Panel._draw`: what the page sent lands
     imgui.new_frame()
     ui_client.frame(panel)              # first, as `Panel._draw` runs it: what was sent lands
     panel._fine_frame()
