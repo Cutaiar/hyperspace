@@ -716,6 +716,10 @@ class Surface:
                 return refused(got.placed(i))
             landings.append(got)
             if getattr(got, "asks", False):
+                if len(batch.commands) > 1 or batch.gesture is not None:
+                    return refused(Refusal(BAD_COMMAND, f"{cmd.verb} {cmd.id} asks a question "
+                                                        "first: a batch of its own, in no "
+                                                        "gesture", i))
                 continue
             if cmd.verb in GRAPH_VERBS or cmd.verb == "remove_voice":
                 stacks.add("graph")     # (a step that carries the library's marks)
@@ -976,7 +980,7 @@ class Surface:
         if cmd.verb in PLAYLIST_VERBS:
             return playlists.check(self, cmd)
         if cmd.verb in TABLE_VERBS:
-            return rows.check(self, deck, cmd, self.words(deck))
+            return rows.check(self, c, deck, cmd, self.words(deck))
         if cmd.verb in BANK_VERBS:
             stack = self._stack(deck, "deck")
             return bank.check(deck, cmd, self.words(deck), bool(getattr(stack, "keeping", False)))

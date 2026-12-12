@@ -130,7 +130,10 @@ The verbs and their arguments (`VERBS`):
   ``source`` into `id` taken out (only those of ``op``, given); ``enable``:
   those routes switched ``on`` or off; ``gate``: those routes gated by the
   switch ``when`` names (absent: ungated). The table's verbs (`rows`), landed
-  through the binding table's own doors, in the ``panel`` role alone.
+  through the binding table's own doors, in the ``panel`` role alone. A
+  ``route`` onto a param a performer holds, or from a pair of controls whose
+  poles have rows, asks instead (`questions`), a batch of its own; the reply
+  names the question.
 - ``bin_add`` (``at``, and ``source`` or ``file``) and ``bin_remove``
   (``at``): channel `id`'s bin cell filled or emptied, a batch with other bin
   verbs and ``set``s, one undo step; ``file_add``: the file at path `id` on

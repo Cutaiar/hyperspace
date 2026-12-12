@@ -638,8 +638,10 @@ def pair_lines(ask: PairAsk, reg: Registry | None = None) -> list[str]:
             f"{row_words(ask.new)} asks to move {_label(ask.new.target, reg)}."]
 
 
-def settle_pair(ask: PairAsk, choice: str, reg: Registry | None = None) -> str:
-    """The answer, in words. **Keep both** lands the row and both act. **Take
+def settle_pair(ask: PairAsk, choice: str, reg: Registry | None = None,
+                label: str | None = None) -> str:
+    """The answer, in words, its undo steps named `label` (``pair <target>``
+    when not given). **Keep both** lands the row and both act. **Take
     over** lands it, then the rows on its poles go, read now; a pair's `step` row
     leaves its other pole moving (`_split_row`). **Cancel** lands nothing.
 
@@ -668,7 +670,7 @@ def settle_pair(ask: PairAsk, choice: str, reg: Registry | None = None) -> str:
     gone = rows if choice == TAKE_OVER else []
     meta = is_meta_row(new) or any(is_meta_row(x) for x in gone)
     taken_route = any(not is_meta_row(x) for x in gone)
-    label = f"pair {new.target}"
+    label = label or f"pair {new.target}"
     if (not is_meta_row(new) or taken_route) and reg is not None:
         undo.push_on(reg, label)            # the stack of the deck the rows are on
     elif not is_meta_row(new) or taken_route:

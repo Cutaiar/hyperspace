@@ -83,13 +83,9 @@ def test_a_route_with_no_analyzer_to_come_from_is_refused(rig):
     assert reply.refusal.code == "refused" and "analyzer" in reply.refusal.words
 
 
-def test_route_onto_a_performed_param_is_refused_and_a_dry_route_adds_nothing(rig):
+def test_a_dry_route_adds_nothing(rig):
     assert _land(rig, Command("route", BRIGHT, {"source": LANE}), dry=True).ok
     assert _routes(rig) == []
-    rig.table.add(Binding("hand:0", BRIGHT, "push", 0.25))
-    reply = _land(rig, Command("route", BRIGHT, {"source": LANE}))
-    assert reply.refusal.code == "refused" and "one performer" in reply.refusal.words
-    assert [b.source for b in rig.table.routes_to(BRIGHT)] == ["hand:0"]
 
 
 def test_route_refuses_an_op_no_performer_has_a_lane_and_a_param_the_deck_lacks(rig):

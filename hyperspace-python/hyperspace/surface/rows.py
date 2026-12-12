@@ -11,10 +11,12 @@ through `routing.Bindings`' own doors, the ``panel`` role's alone:
   the loaded patch: no file is written. A source is a continuous one (a lane,
   a hand, an LFO), never a desk control. ``lane`` k in place of a source is
   lane k of the analyzer the desk controls; with neither, its open band.
-  Refused in the table's words (`Bindings.refusal`). Refused, too, while the
-  param has a performer, or while the row would stand beside a mapping of a
-  pair of controls: each is a question (Replace / Keep, the pair's sheet)
-  that a command does not ask.
+  Refused in the table's words (`Bindings.refusal`). While the param has a
+  performer, or while the row would stand beside a mapping of a pair of
+  controls, it lands nothing and asks (`questions.route_question`,
+  `route_pair_question`: Replace / Keep, the pair's sheet), the reply naming
+  the question; a client that asked to be refused is refused ``would-ask``.
+  An asking route is a batch of its own.
 - ``unroute`` (`Bindings.remove`): the routes from ``source`` into `id`
   (only those of ``op``, given) taken out, their depth subscribers with them.
 - ``enable`` (`Bindings.enable`): those routes switched ``on`` or off. Waking
@@ -28,13 +30,14 @@ Learn's to take off (`learns`). Each verb is one undo step on the deck's
 stack, which keeps the loaded patch's routes, and its change is the
 ``table`` event the event log says.
 
-`rows(surface, by, ids)` is what drives each param of `ids`, in the words
-the panel shows; `source(surface, by, source, lane)` names a source the
-client's deck has, as a route's would be named; `gates(surface, by, scheme)`
-the switches a row from `scheme` may be gated by.
+`check(surface, by, deck, cmd, words)` checks one verb; `rows(surface, by,
+ids)` is what drives each param of `ids`, in the words the panel shows;
+`source(surface, by, source, lane)` names a source the client's deck has,
+as a route's would be named; `gates(surface, by, scheme)` the switches a
+row from `scheme` may be gated by.
 
-Imports `apc40`, `learn`, `motion` and `routing`; the surface and its deck are
-duck-typed."""
+Imports `apc40`, `learn`, `motion`, `routing` and the questions; the surface,
+its client and its deck are duck-typed."""
 
 from __future__ import annotations
 
@@ -42,18 +45,17 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from .. import apc40
-from ..learn import LANE_DEPTH, bound, pole_rows
+from ..learn import LANE_DEPTH, PairAsk, bound, pole_rows
 from ..motion import DEFAULT_ROUTE_FEEL
 from ..routing import MOD_OPS, Binding, is_continuous
 from .commands import Command, finite
-from .refusal import BAD_COMMAND, BAD_VALUE, NO_PARAM, REFUSED, Refusal
+from .questions import RouteAsk, route_pair_question, route_question
+from .questions import deck_table as table_of
+from .refusal import BAD_COMMAND, BAD_VALUE, NO_PARAM, REFUSED, WOULD_ASK, Refusal
 
 Landing = Callable[[], dict[str, Any]]
 
 
-def table_of(deck: Any) -> Any:
-    """The deck's binding table: its router's, else its own; None for none."""
-    return getattr(getattr(deck, "router", None), "table", None) or getattr(deck, "table", None)
 
 
 def glyph(table: Any, b: Binding) -> str:
@@ -172,9 +174,9 @@ def _routes(table: Any, cmd: Command, op: str | None) -> list[Binding]:
             if not b.is_midi and b.source == src and (op is None or b.op == op)]
 
 
-def check(surface: Any, deck: Any, cmd: Command, words: str) -> Landing | Refusal:
-    """`cmd`, one of the table's verbs, checked on `deck` (`words` the deck
-    as the panel says it): its landing, or why not."""
+def check(surface: Any, by: Any, deck: Any, cmd: Command, words: str) -> Landing | Refusal:
+    """`cmd`, one of the table's verbs from client `by`, checked on `deck`
+    (`words` the deck as the panel says it): its landing, or why not."""
     table = table_of(deck)
     if table is None:
         return Refusal(REFUSED, f"{words} has no binding table")
@@ -185,7 +187,7 @@ def check(surface: Any, deck: Any, cmd: Command, words: str) -> Landing | Refusa
         return Refusal(BAD_VALUE, f"{cmd.verb} {cmd.id} takes op as one of "
                                   f"{', '.join(MOD_OPS)}, not {op!r}")
     if cmd.verb == "route":
-        return _route(surface, table, cmd, op or "push")
+        return _route(surface, by, deck, table, cmd, op or "push")
     hit = _routes(table, cmd, op)
     if not hit:
         return Refusal(REFUSED, f"no route from {cmd.args['source']} goes into {cmd.id}")
@@ -249,7 +251,8 @@ def _taken(pid: str, cur: Binding) -> str:
             "replacing it is a question this command does not ask")
 
 
-def _route(surface: Any, table: Any, cmd: Command, op: str) -> Landing | Refusal:
+def _route(surface: Any, by: Any, deck: Any, table: Any, cmd: Command,
+           op: str) -> Landing | Refusal:
     src = _address(surface, cmd.args.get("source"), cmd.args.get("lane"))
     if isinstance(src, Refusal):
         return src
@@ -266,13 +269,37 @@ def _route(surface: Any, table: Any, cmd: Command, op: str) -> Landing | Refusal
     if why is not None:
         return Refusal(REFUSED, why)
     cur = table.owner(cmd.id)
-    if cur is not None:
-        return Refusal(REFUSED, _taken(cmd.id, cur))
     if pole_rows(table, b):
-        return Refusal(REFUSED, f"{b.describe()} would stand beside a mapping of a pair of "
-                                "controls: which acts is a question this command does not ask")
+        pair = PairAsk(table, b, lambda: table.replace_owner(b), (), table.routes_replaced_n)
+        return _ask(surface, by, deck, cmd, lambda qid: route_pair_question(qid, deck, pair, by.id),
+                    f"{b.describe()} would stand beside a mapping of a pair of controls: "
+                    "which acts")
+    if cur is not None:
+        taking = RouteAsk(table, b, cur)
+        return _ask(surface, by, deck, cmd, lambda qid: route_question(qid, deck, taking, by.id),
+                    _performed(cmd.id, cur))
 
     def route() -> dict[str, Any]:
         table.add(b)
         return {"verb": cmd.verb, "id": cmd.id, "source": src, "op": op, "depth": b.value}
     return route
+
+
+def _performed(pid: str, cur: Binding) -> str:
+    return f"{pid} is performed by {cur.describe()}, and a param has one performer: which acts"
+
+
+def _ask(surface: Any, by: Any, deck: Any, cmd: Command, make: Callable[[str], Any],
+         why: str) -> Landing | Refusal:
+    """The landing that asks `make`'s question and lands nothing, or the
+    refusal of a client that asked to be refused (`why`: what the question
+    asks, "… which acts")."""
+    if getattr(by, "refuse_questions", False):
+        return Refusal(WOULD_ASK, f"{why} asks a person first; this client asked to be "
+                                  "refused instead")
+
+    def ask() -> dict[str, Any]:
+        q = surface.asked.ask(surface, make)
+        return {"verb": cmd.verb, "id": cmd.id, "question": q.id, "said": " ".join(q.words)}
+    ask.asks = True     # type: ignore[attr-defined]
+    return ask

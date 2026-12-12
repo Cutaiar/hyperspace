@@ -676,6 +676,17 @@ def engine_question(panel, kind: str) -> dict | None:
     return next((q for q in client.questions() if q.get("type") == kind), None)
 
 
+def route_asked(panel) -> dict | None:
+    """The engine's open question a ``route`` asked (a Replace / Keep or a
+    pair's, `questions.route_question`), first asked, or None. A Learn's
+    are its own: no client asked them."""
+    client = panel.__dict__.get("client")
+    if client is None:
+        return None
+    return next((q for q in client.questions()
+                 if q.get("type") in ("replace", "pair") and q.get("asker") is not None), None)
+
+
 def on_answer(panel, qid: str, then: Callable[[str, dict], None]) -> None:
     """`then(choice, result)` once this panel answers question `qid`
     (`result`: the reply's, its `said` among it)."""
@@ -888,23 +899,25 @@ def modal(panel) -> None:
     panel hidden or collapsed; a learn can come from anywhere. A question
     withdrawn while the modal was up (a new learn armed) closes it. The
     engine's open questions are drawn here too: a spawn's conflict sheet
-    first, in the same popup, wider (`SHEET_W`), then the device removal;
-    while any is up the shared `Learn` is held (`Learn.hold`: the hands learn
+    first, in the same popup, wider (`SHEET_W`), then the device removal,
+    then a route's Replace / Keep or pair overlap a client's ``route`` asked
+    (`route_asked`); while any is up the shared `Learn` is held (`Learn.hold`: the hands learn
     nothing)."""
     st = _state(panel)
     sq = engine_question(panel, "spawn")
     lrn = getattr(panel, "learn", None)
     pair = pair_question_up(panel)
     rq = engine_question(panel, "removal")
+    aq = route_asked(panel)
     client = panel.__dict__.get("client")
     _forget_answers(panel, {q["id"] for q in client.questions()} if client is not None else ())
     if lrn is not None and hasattr(lrn, "hold"):
-        lrn.hold(sq is not None or pair is not None or rq is not None)
+        lrn.hold(sq is not None or pair is not None or rq is not None or aq is not None)
     q = _question(panel)
     st["modal"] = False                 # did the modal draw this frame (tests read it)
     st["sheet"] = False                 # …and was it the spawn's sheet
     st["removal"] = False               # …or the removal's
-    if q is None and sq is None and pair is None and rq is None:
+    if q is None and sq is None and pair is None and rq is None and aq is None:
         if imgui.is_popup_open(PROMPT):                  # stale: the question went away
             opened, _ = imgui.begin_popup_modal(PROMPT, None, imgui.WindowFlags_.no_title_bar)
             if opened:
@@ -936,6 +949,10 @@ def modal(panel) -> None:
         _removal_body(panel, rq)
         imgui.end_popup()
         return
+    if aq is not None:
+        (_asked_pair_body if aq["type"] == "pair" else _asked_replace_body)(panel, aq)
+        imgui.end_popup()
+        return
     old, new, _ = q
     router = router_of(panel)           # a question exists only over a table: never None
     p = panel.reg.get(new.target)
@@ -957,6 +974,50 @@ def modal(panel) -> None:
     if imgui.is_item_hovered():
         ui.tooltip("Leave the table as it is")
     imgui.end_popup()
+
+
+def _asked_replace_body(panel, q: dict) -> None:
+    """A route's Replace / Keep, as the engine asked it: its words, then
+    **Replace** / **Keep**, answered with ``answer``."""
+    d = q.get("detail") or {}
+    ui._micro("one performer per parameter")
+    imgui.text_wrapped(q["words"][0])
+    imgui.text_disabled(q["words"][1])
+    imgui.spacing()
+    if ui.chip("Replace##asked"):
+        answer_question(panel, q, "replace")
+        imgui.close_current_popup()
+    if imgui.is_item_hovered():
+        ui.tooltip(f"{d.get('performer', '')} lets go; {d.get('asks', '')}")
+    imgui.same_line()
+    if ui.chip("Keep##asked"):
+        answer_question(panel, q, "keep")
+        imgui.close_current_popup()
+    if imgui.is_item_hovered():
+        ui.tooltip("Leave the table as it is")
+
+
+def _asked_pair_body(panel, q: dict) -> None:
+    """A route's pair overlap, as the engine asked it: its words, then
+    **Keep both**, **Let the pair take over**, **Cancel**, answered with ``answer``."""
+    d = q.get("detail") or {}
+    ui._micro("part of this pair is already mapped")
+    for line in q["words"]:
+        imgui.text_wrapped(line)
+    if d.get("lets_go"):
+        imgui.text_disabled(f"{d['lets_go']} lets go of {d.get('target', '')} either way.")
+    imgui.spacing()
+    for choice, chip, tip in (
+            (KEEP_BOTH, "Keep both", "Both act: a press moves what it moved, and the pair too"),
+            (TAKE_OVER, "Let the pair take over", "The rows above go, and the pair lands."
+             + (f" A meta controller's row goes for every patch: {META_UNDO}"
+                if d.get("meta") else "")),
+            (CANCEL, "Cancel", "Land nothing")):
+        if ui.chip(f"{chip}##asked"):
+            answer_question(panel, q, choice)
+            imgui.close_current_popup()
+        if imgui.is_item_hovered():
+            ui.tooltip(tip)
 
 
 def _pair_body(panel, asked: PairAsk) -> None:
