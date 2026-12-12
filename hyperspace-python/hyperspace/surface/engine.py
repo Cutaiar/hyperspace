@@ -48,10 +48,22 @@ from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import is_macro
+from . import learns
 from . import library as libverbs
 from . import pictures
 from .clients import PANEL, PERFORMER, ROLES, Client
-from .commands import ALONE, GRAPH_VERBS, LIBRARY_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
+from .commands import (
+    ALONE,
+    GRAPH_VERBS,
+    LEARN_VERBS,
+    LIBRARY_VERBS,
+    NO_ID,
+    UNITS,
+    Batch,
+    Command,
+    Reply,
+    finite,
+)
 from .glide import Glide, Hold
 from .questions import Asked, read_sides, removal_question, spawn_detail, spawn_question, standing
 from .read import (
@@ -333,7 +345,8 @@ class Surface:
                 continue
             if cmd.verb in GRAPH_VERBS:
                 stacks.add("graph")
-            elif cmd.verb not in NO_ID and cmd.verb not in LIBRARY_VERBS and _watched(deck, cmd.id):
+            elif (cmd.verb not in NO_ID and cmd.verb not in LIBRARY_VERBS
+                  and cmd.verb not in LEARN_VERBS and _watched(deck, cmd.id)):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
             return self._reply(deck, dry=True,
@@ -426,11 +439,13 @@ class Surface:
 
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
-        select, an undo or a redo writes none of its own: none for those), and
+        select, an undo, a redo, an answer or a Learn verb writes no base of
+        its own: none for those; a table they change is a `table` event), and
         a `library` event for each library verb, its verb and group: a load
         writes the group's values, which a reader reads again."""
         ids = list(dict.fromkeys(x.id for x in commands
-                                 if x.verb not in (*NO_ID, "answer", "spawn", *LIBRARY_VERBS)))
+                                 if x.verb not in (*NO_ID, "answer", "spawn", *LIBRARY_VERBS,
+                                                   *LEARN_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
@@ -528,6 +543,8 @@ class Surface:
             return self._select(c, deck, cmd)
         if cmd.verb == "answer":
             return self._answer(c, cmd)
+        if cmd.verb in LEARN_VERBS:
+            return learns.check(deck, cmd, self.words(deck))
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb == "drop" and cmd.id.startswith(DEVICE):

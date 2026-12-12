@@ -39,7 +39,6 @@ from typing import Any, cast
 from imgui_bundle import imgui
 
 from . import (
-    apc40,
     devices,
     gamepad,
     graphview,
@@ -90,7 +89,7 @@ from .library import NO_LIBRARY
 from .media import publish
 from .params import Kind, Param, Registry, build_registry, dial_id, part_of
 from .pointer import Through, deck_number
-from .surface import Command
+from .surface import Command, learns
 from .ui_client import ParamView
 from .ui_diagram import EDGE  # the desk and pad column's gutter (panel_w)
 from .view import RED as RED_RGB
@@ -1485,7 +1484,7 @@ class Panel:
         self._frame_item()
         tooltip(f"click: put {c.glyph} on {a.label or a.id}")
         if imgui.is_mouse_clicked(0):
-            self.learn.map_picked(a.id, apc40)
+            self._learn("map", a.id)
 
     @staticmethod
     def _ctx_id(a: ParamView | Param, key: str = "") -> str:
@@ -1525,12 +1524,7 @@ class Panel:
         """A row in the menu's and the message's words: a desk row by its
         control ("K1 (track knob 1)": the glyph, then Akai's name), a route
         as the router describes it ("R height positions")."""
-        table = self._table()
-        if b.is_midi:
-            named = apc40.named(b.source) if getattr(table, "profile", None) == "apc40" else None
-            return named or b.describe()
-        router = ui_routing.router_of(self)
-        return router.describe(b) if router is not None else b.describe()
+        return learns.row_name(b, self._table(), ui_routing.router_of(self))
 
     def _route_source(self, b) -> str:
         """A route's source alone, in its adapter's words ("R height",
@@ -1575,10 +1569,9 @@ class Panel:
         loaded patch edited, no file written."""
         if not desk and not routes:
             return
-        ids, lrn = (a.id, p.id), self.learn
         if not (desk and routes):
             if imgui.menu_item_simple("Unbind"):
-                lrn.unbind(ids, name=self._row_name)
+                self._learn("unbind", a.id)
             return
         if not imgui.begin_menu("Unbind"):
             return
@@ -1586,11 +1579,11 @@ class Panel:
         glyphs = ", ".join(ui_routing.control_glyph(table, b) for b in desk)
         sources = ", ".join(self._route_source(b) for b in routes)
         if imgui.menu_item_simple(f"desk — {glyphs}"):
-            lrn.unbind(ids, routes=False, name=self._row_name)
+            self._learn("unbind", a.id, routes=False)
         if imgui.menu_item_simple(f"route — {sources}"):
-            lrn.unbind(ids, desk=False, name=self._row_name)
+            self._learn("unbind", a.id, desk=False)
         if imgui.menu_item_simple("both"):
-            lrn.unbind(ids, name=self._row_name)
+            self._learn("unbind", a.id)
         imgui.end_menu()
 
     def _ctx_learn_block(self, a: Param, p: Param, m) -> None:
@@ -1604,7 +1597,7 @@ class Panel:
             m.note("no learn")
         elif lrn.learning == a.id:
             m.note(self._learn_hint())
-            m.item("Cancel learn", lambda: lrn.arm(None))
+            m.item("Cancel learn", lambda: self._learn("disarm"))
         else:
             self._ctx_learn(a, p, m)
 
@@ -1637,13 +1630,14 @@ class Panel:
         desk, or a click on the desk diagram) and the pad's pair learns. A panel
         with no meta controller or devices keeps the flat items below."""
         lrn = cast(learn.Learn, self.learn)
+        arm = self._arm
         if getattr(self, "meta", None) is not None and getattr(self, "devices", None) is not None:
             with m.sub("Learn"):
                 for n in players_mod.NUMBERS:
                     self._learn_player(a, p, n, m)
                 m.sep()
                 if self._desk_target(a):
-                    m.item("Any desk", lambda: lrn.arm(a.id, "desk"))
+                    m.item("Any desk", lambda: arm(a.id, "desk"))
                 self._learn_pairs(a, p, m)
                 # plugged in, held by nobody (the board's tray): said, so it is found
                 for h in ui_players.tray(self):
@@ -1653,22 +1647,22 @@ class Panel:
             self._learn_sinks(a, p, m)
             return
         if self._desk_target(a):
-            m.item("Learn desk", lambda: lrn.arm(a.id, "desk"))
+            m.item("Learn desk", lambda: arm(a.id, "desk"))
         sides = self._hand_sides() if ui_routing.route_target(p) else []
         if sides:
             with m.sub("Learn hand"):
                 for side in sides:
-                    m.item(side, lambda side=side: lrn.arm(a.id, f"hand:{side}"))
+                    m.item(side, lambda side=side: arm(a.id, f"hand:{side}"))
         pad = getattr(self, "pad", None)
         if pad is not None and pad.on and ui_routing.pad_target(a):
-            m.item("Learn pad", lambda: lrn.arm(a.id, "pad"))
+            m.item("Learn pad", lambda: arm(a.id, "pad"))
         self._learn_pairs(a, p, m)
         # any other device the registry lists can be armed for by its role
         # (`Learn.wants`): "Learn <role>", on a param a lane
         # can drive; the device completes it from its own `learn`
         if ui_routing.route_target(p):
             for want in learn_wants(lrn):
-                m.item(f"Learn {want}", lambda want=want: lrn.arm(a.id, want))
+                m.item(f"Learn {want}", lambda want=want: arm(a.id, want))
         # an LFO or an envelope onto the param — no
         # gesture to wait for, so not a Learn; the cable a drag on the graph
         # makes (`ui_graph.route_from_menu`)
@@ -1678,25 +1672,24 @@ class Panel:
     def _learn_pairs(self, a: Param, p: Param, m) -> None:
         """Two presses, one axis. A pair moves along a range, so a
         param with one; "(spring)" a route, on what a route can carry."""
-        lrn, pad = self.learn, getattr(self, "pad", None)
+        pad = getattr(self, "pad", None)
         if pad is not None and pad.on and self._desk_target(a) and p.kind in (
                 Kind.CONTINUOUS, Kind.ENUM):
-            m.item("Learn pair", lambda: lrn.arm(a.id, learn.PAIR_WANT))
+            m.item("Learn pair", lambda: self._arm(a.id, learn.PAIR_WANT))
             if p.modulatable and p.kind is Kind.CONTINUOUS and not p.integer:
                 m.item("Learn pair (spring)",
-                       lambda: lrn.arm(a.id, learn.PAIR_SPRING_WANT))
+                       lambda: self._arm(a.id, learn.PAIR_SPRING_WANT))
 
     def _learn_sinks(self, a: Param, p: Param, m) -> None:
         """The param *out* to a sink port — the meta controller's ports
         (`Learn.sinks`), a pick lands at once as a meta row
         (`Learn.learn_sink`): no prompt, no undo step, no loadable patch dirt."""
-        lrn = self.learn
-        ports = sink_items(lrn) if p.kind is not Kind.TRIGGER else []
+        ports = sink_items(self.learn) if p.kind is not Kind.TRIGGER else []
         if ports:
             with m.sub("Learn sink"):
                 for address, text in ports:
                     m.item(text,
-                           lambda address=address: lrn.learn_sink(a.id, address))
+                           lambda address=address: self._learn("sink", a.id, port=address))
 
     def player_learns(self, a: Param, p: Param, number: int) -> list[tuple[str, str | None]]:
         """Learn ▸ Learn Player `number`'s items: (label, want) for each
@@ -1736,7 +1729,7 @@ class Panel:
         with m.sub(f"Learn Player {number}"):
             for label, want in items:
                 m.item(label,
-                       (lambda want=want: cast(learn.Learn, self.learn).arm(a.id, want))
+                       (lambda want=want: self._arm(a.id, want))
                        if want is not None else None, enabled=want is not None)
 
     def _hand_sides(self) -> list[str]:
@@ -1853,6 +1846,17 @@ class Panel:
         """An enum's choice `i`, as a click: by its place along the choices,
         which two choices of one name do not confuse."""
         self._set(v, {"norm": i / v.steps if v.steps else 0.0})
+
+    def _learn(self, verb: str, pid: str = "", **args) -> None:
+        """One of Learn's verbs (`surface.learns`: ``arm``, ``disarm``,
+        ``unbind``, ``sink``, ``map``) as a batch of its own."""
+        c = ui_client.of(self)
+        if c is not None:
+            c.send(Command(verb, pid, args), label=f"{verb} {pid}".strip())
+
+    def _arm(self, pid: str, want: str | None = None) -> None:
+        """Learn armed on `pid` for `want` (None: anything)."""
+        self._learn("arm", pid, **({} if want is None else {"want": want}))
 
     def _press(self, v: ParamView) -> None:
         """A button's press: a trigger fired, a toggle flipped."""

@@ -508,4 +508,6 @@ def menu(panel, monkeypatch, pid: str, page: str, click: str | None = None
         for name in ("text", "text_disabled", "text_colored"):
             m.setattr(imgui, name, text(name))
         frame(panel, page)
+    if click is not None:
+        ui_client.frame(panel)          # what the click sent lands, as in the next frame's slot
     return lines, items

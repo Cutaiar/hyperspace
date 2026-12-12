@@ -39,6 +39,12 @@ The verbs and their arguments (`VERBS`):
   one of its choices; a spawn's also with ``sides``, its answers per
   conflict and device (`questions.read_sides`). The first answer wins. A
   batch of its own.
+- ``arm``: param `id` waits for the next gesture, ``want`` (words) what may
+  complete it; ``disarm``, named by no id, lets the armed learn go;
+  ``unbind``: what is bound to `id` taken off, its desk rows unless ``desk``
+  is false and its routes unless ``routes`` is; ``sink``: `id` sent out on
+  ``port``; ``map``: the picked desk control put on `id`. Learn's verbs
+  (`learns`), each a batch of its own, in the ``panel`` role alone.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it. The edit layer's verbs
@@ -99,10 +105,17 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "new": ((), ("at", "air")),
     "save": ((), ()),
     "save_as": ((), ("name",)),
+    "arm": ((), ("want",)),
+    "disarm": ((), ()),
+    "unbind": ((), ("desk", "routes")),
+    "sink": (("port",), ()),
+    "map": ((), ()),
 }
+# Learn's verbs (`learns`)
+LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
 # the verbs that may name no id, and those that are a batch of their own
-NO_ID = ("undo", "redo", "select")
-ALONE = ("undo", "redo", "answer")
+NO_ID = ("undo", "redo", "select", "disarm")
+ALONE = ("undo", "redo", "answer", *LEARN_VERBS)
 GRAPH_VERBS = ("wire", "unwire", "drop", "spawn")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
 PHASES = ("begin", "perform", "end")
@@ -148,7 +161,7 @@ class Command:
         missing = [k for k in NEEDS.get(verb, ()) if k not in args]
         if missing:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
-        for k in ("from", "stack", "unit", "name", *(("choice",) if verb == "answer" else ())):
+        for k in ("from", "stack", "unit", "name", "want", "port", *(("choice",) if verb == "answer" else ())):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         return cls(verb, pid, args)
