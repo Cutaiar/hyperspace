@@ -34,6 +34,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a `cost` flag on `Param`, declared beside each such param (`@param … cost` in an effect file, a keyword on the registry's declaration helpers), which the allowlist reads, and which GRAPH's GPU chip can show.
 - **Cost while it stays:** a new frame-cost knob, or a renamed one, is open to a performer until someone adds it to the pattern.
 
+### client-batch-joins-held-step
+
+- **Where:** `hyperspace/surface/engine.py:Surface._push`
+- **What it does now:** a client's batch that lands while a step is held open on its stack (a person's held control such as a `turn` row or the base chase, or another client's gesture) pushes no step of its own and lands in the held one, under that holder's label. So client B's write during client A's gesture is A's to undo, and B's undo is refused `not-yours`.
+- **The proper fix:** let a held step and a client's own step coexist: the batch's step pushed beside the held one without closing it (a stack holding more than one open step), or the batch's writes recorded as a step of their own once the hold lets go.
+- **Cost while it stays:** the per-command rule (DECISIONS, "Interpolation is the engine's alone, and undo is per command") has this exception: a command sent during someone else's held gesture is not its sender's own step.
+
 ### control-token-names-no-role
 
 - **Where:** `hyperspace/surface/wire/server.py:Server._hello`
@@ -101,7 +108,7 @@ fix deletes the entry and its pointers.
 
 - **Where:** every `ui*.py` module and `hands/panel.py`, counted in `tools/panel_reach_baseline.json`
 - **What it does now:** the panel reads and writes the engine's objects in place (live `Param` objects in every widget, the table's rows, the library, devices, pictures) and pushes its own undo steps, rather than going through the control API. `tools/panel_reach.py check` holds each module's count where it is. The scan follows engine handles from imports and attribute chains only: an engine object a panel helper returns (`ui_graph.render_edit`, `group_edit` giving a `graphview.Edit`) is counted where it is made, and the calls made on it are not, so a new call on such an editor leaves the count where it was. An engine object a page is handed as an argument is counted where it is read off the panel, not in the page: `ui_pad_views` counts no reach, yet reads the live `gamepad.Pad` (its lanes, its report, its reader's calibration) that `ui_pad` hands it; a pad's state as a feed of the control API is what would end that.
-- **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the named pure leaves.
+- **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the pure leaves `tools/panel_reach.py` names (`PURE`).
 - **Cost while it stays:** the panel cannot run in another process, a second panel cannot be built on the API, and a write the panel makes is not a command: no compare-and-set, no client label on its undo step.
 
 ### undo-tag-unused

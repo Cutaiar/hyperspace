@@ -28,6 +28,6 @@ gets there from whatever the hardware speaks, one piece per job:
 package and nothing outside the standard library, so the codec and the
 gesture maths are tested without a controller or hidapi. `lanes` is a
 leaf over `models` and `gesture`; these three are the leaves the panel
-calls as it reads a constant (`tools/panel_reach.py` `LEAVES`). `hid` imports
+calls as it reads a constant (`tools/panel_reach.py` `PURE`). `hid` imports
 `hid` (the hidapi wheel) only inside a scan or an open.
 """
