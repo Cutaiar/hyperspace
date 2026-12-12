@@ -13,7 +13,7 @@ prints in its messages — so a row can be found on the device by looking.
 **It takes the room it has** (`room`): the space left of
 the panel, bottom-left, above the cheat sheet when that shows and under
 the pad diagram when that is up (ui_pad.py); with the
-panel hidden (`ui.panel`: H, DEVICE ON/OFF, the header's `big` chip) it is
+panel hidden (`Panel.open`: H, DEVICE ON/OFF, the header's `big` chip) it is
 the whole control window. There is no DESK page and no param for its
 size. Once a layout unit is `LABEL_UNIT` px wide every lit control also
 carries **what it does** (`text`): its param's label, or the value's name
@@ -76,11 +76,12 @@ from __future__ import annotations
 import math
 import re
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
 from imgui_bundle import imgui
 
-from . import apc40, graphview, learn, ui, ui_pane, ui_routing
+from . import apc40, graphview, learn, ui, ui_nav, ui_pane, ui_routing
 from .apc40 import GREEN, GREEN_BLINK, RED, RED_BLINK, YELLOW, YELLOW_BLINK
 from .groupwords import group_part, group_word
 from .params import PATCH_GROUPS, Kind
@@ -196,13 +197,14 @@ def is_fine(table, c: apc40.Control) -> bool:
     return c.source == FINE_ROW.source and fine_row(table) is not None
 
 
-def lit(table) -> dict[str, Binding]:
+def lit(table, own: Iterable[Binding] = ()) -> dict[str, Binding]:
     """{glyph: row} for every control the desk shows now — the invariant
-    rows and the up layer's (`Bindings.active`), enabled; the first row a
-    control has wins, as on the device. An any-channel row lights every
-    control it names. The FINE button is drawn as one (`fine_row`)."""
+    rows and the up layer's (`Bindings.active`), enabled, then the panel's
+    `own` (`ui_nav.desk_rows`); the first row a control has wins, as on the
+    device. An any-channel row lights every control it names. The FINE
+    button is drawn as one (`fine_row`)."""
     out: dict[str, Binding] = {}
-    for b in table.active():
+    for b in (*table.active(), *own):
         if not b.enabled:
             continue
         for c in apc40.controls(b.source):
@@ -216,10 +218,18 @@ def lit(table) -> dict[str, Binding]:
 
 def lit_cached(panel, table) -> dict[str, Binding]:
     st = _state(panel)
-    key = _key(table)
+    nav = ui_nav.table_of(panel)
+    serials = _key(table)                   # (the layer up first)
+    key = (serials, id(nav), len(nav.rows))
     if st.get("key") != key or st.get("table") is not table:
-        st.update(key=key, table=table, lit=lit(table))
+        st.update(key=key, table=table, lit=lit(table, _own(panel, serials[0])))
     return st["lit"]
+
+
+def _own(panel, layer: str | None) -> list[Binding]:
+    """The panel's own rows on the desk (`ui_nav.desk_rows`), as rows the desk draws."""
+    return [Binding(r.source, r.target, r.op, r.value, feedback=r.feedback, layer=r.layer,
+                    on=r.on, off=r.off) for r in ui_nav.desk_rows(panel, layer)]
 
 
 # ---------------------------------------------------------------- the pick
@@ -579,11 +589,7 @@ def rect(panel, c: apc40.Control) -> tuple[float, float, float, float] | None:
 
 
 def _show_panel(panel, on: bool) -> None:
-    p = panel.reg.get("ui.panel")
-    if p is not None:
-        p.set(on)
-    else:                                   # (a registry from before the panel's params)
-        panel.open = on
+    panel.open = on
 
 
 def _hover(panel, table, c: apc40.Control, b: Binding | None) -> str:
@@ -685,6 +691,9 @@ def text(reg, b: Binding) -> str:
     dark control."""
     if getattr(b, "words", ""):             # a surface page's row: "L1·3"
         return b.words
+    said = ui_nav.says(b)                   # the panel's own (`ui_nav`)
+    if said is not None:
+        return said
     p = reg.get(b.target)
     if p is None:
         return b.target
@@ -850,6 +859,9 @@ def _led(panel, b: Binding) -> tuple[float, float, float] | None:
     (off). A row at level 1 (`routing.led_level`: a bank pad whose slot
     holds a loadable patch that is not the loaded one) shows the profile's
     "filled" colour — amber on the clip grid — at `FILLED` strength."""
+    own = ui_nav.led(panel, b)              # the panel's own (`ui_nav`): lit while it is up
+    if own is not None:
+        return _ON if own else None
     p = panel.reg.get(b.target)
     if p is None or b.feedback != "led":
         return None
@@ -1113,7 +1125,7 @@ def diagram(panel) -> None:
 def _chip(panel) -> None:
     """The header's one widget, flush right: `big` hides the panel (the
     desk takes the window), `panel` brings it back. Nothing new behind
-    it: it sets `ui.panel`, as H and DEVICE ON/OFF do."""
+    it: it sets `Panel.open`, as H and DEVICE ON/OFF do (`ui_nav`)."""
     name = BIG if panel.open else PANEL
     if ui.chip(f"{name}##desk"):
         _show_panel(panel, not panel.open)
@@ -1132,11 +1144,7 @@ def _close(panel) -> None:
     """Close the desk (`ui.desk` off); a hidden panel comes back with it,
     so the window is never left empty."""
     _show_panel(panel, True)
-    d = panel.reg.get("ui.desk")
-    if d is not None:
-        d.set(False)
-    else:
-        panel.desk = False
+    panel.desk = False
 
 
 def _header(panel, table) -> None:

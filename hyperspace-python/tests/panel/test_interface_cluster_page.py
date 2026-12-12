@@ -9,9 +9,8 @@ from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import devices as D
-from hyperspace import ui_graph, undo
+from hyperspace import ui_graph
 from hyperspace.audio import AudioEngine, Bus
-from hyperspace.library import Marks
 from hyperspace.routing import Binding
 
 HEAD = "device:scarlett"
@@ -126,30 +125,17 @@ def test_a_position_saved_under_the_interface_id_is_where_it_is_drawn_folded_or_
     assert show.layout["device:scar-1"] == [400, 80]
 
 
-def test_a_tidy_with_a_folded_interface_lays_it_out_and_undo_puts_the_positions_back(rig):
+def test_a_tidy_with_a_folded_interface_lays_it_out_on_this_panel_alone(rig):
     st = _frames(rig)
-    u = undo.Undo(rig.reg, rig.router.table, marks=Marks(rig.lib))
-    undo.install(u)
-    try:
-        u.tick(1.0)
-        u.tick(2.0)
-        rig.lib.install.layout.update({HEAD: [7, 13], "device:room": [50, 60]})
-        for _ in range(3):
-            frame(rig.panel, "graph")
-        said = ui_graph.tidy(rig.panel, st, st["view"])
-        assert said != ui_graph.ALREADY_TIDY
-        shows = rig.lib.install.layout
-        assert HEAD not in shows and "device:room" not in shows
-        for _ in range(3):
-            frame(rig.panel, "graph")
-        assert u.undo()
-        shows = rig.lib.install.layout
-        assert shows[HEAD] == [7, 13] and shows["device:room"] == [50, 60]
-        assert u.redo()
-        assert HEAD not in rig.lib.install.layout
-        assert not st["view"].cluster(HEAD).open, "the fold is not an undo step"
-    finally:
-        undo.install(None)
+    rig.lib.install.layout.update({HEAD: [7, 13], "device:room": [50, 60]})
+    for _ in range(3):
+        frame(rig.panel, "graph")
+    said = ui_graph.tidy(rig.panel, st, st["view"])
+    assert said != ui_graph.ALREADY_TIDY
+    shows = ui_graph.own_layout(rig.panel).placed(rig.lib.install)
+    assert HEAD not in shows and "device:room" not in shows
+    assert rig.lib.install.layout[HEAD] == [7, 13]      # the engine's map: the file's
+    assert not st["view"].cluster(HEAD).open, "a tidy does not unfold"
 
 
 def test_the_interface_node_can_be_selected(rig):
