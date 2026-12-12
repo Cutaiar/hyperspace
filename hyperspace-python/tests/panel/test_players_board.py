@@ -11,7 +11,7 @@ from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
 from hyperspace import deck as deck_mod
-from hyperspace import devicelist, devices, ui_graph, ui_players, undo
+from hyperspace import devicelist, devices, ui_client, ui_graph, ui_players, undo
 from hyperspace.deck import MetaController
 from hyperspace.midiports import PortNames
 from hyperspace.pads import models
@@ -251,7 +251,7 @@ def test_a_token_dragged_or_clicked_across_changes_duty_as_one_said_step(rig, tm
     assert (tmp_path / FILE).exists(), "it stays: remembered"
     said = _said(r)
     assert said, "the line says it"
-    assert r.lib.status == said, "on the footer too, the moment it happens"
+    assert ui_client.of(r.panel).noted == said, "on the footer too, the moment it happens"
     if SAID_DUTY[number]:
         assert said == SAID_DUTY[number]
     assert pushed == [f"player {number} to off air"], "one step to undo"
@@ -632,7 +632,7 @@ def _a_move_the_file_did_not_keep(r, monkeypatch, tmp_path):
     assert meta.players.get(2).duty == Duty.OFF_AIR
     said = _said(r)
     assert "not remembered" in said and "Stays until moved" not in said
-    assert ui_players._state(r.panel)["said_warn"] and r.lib.warning == said
+    assert ui_players._state(r.panel)["said_warn"] and ui_client.of(r.panel).warning == said
 
 
 def _a_file_that_did_not_follow_the_undo(r, monkeypatch, tmp_path):

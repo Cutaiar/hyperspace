@@ -61,7 +61,7 @@ def test_the_pane_draws_meters_a_preset_row_and_says_which_one_the_desk_controls
     panel = rig.panel
     met, said = [], []
     real = panel.meters
-    monkeypatch.setattr(panel, "meters", lambda dt, lst: (met.append(lst.id), real(dt, lst)))
+    monkeypatch.setattr(panel, "meters", lambda dt, role, *a: (met.append(role), real(dt, role, *a))[1])
     text = imgui.text_colored
     monkeypatch.setattr(imgui, "text_colored", lambda c, s: (said.append(s), text(c, s)))
     combos, chips = [], []
@@ -91,6 +91,17 @@ def test_the_pane_draws_meters_a_preset_row_and_says_which_one_the_desk_controls
     met.clear()
     frame(panel)
     assert met == ["room"] and ui_analyzers.CONTROLS not in said and "##preset.room" in combos
+    # a click on a meter of an analyzer no desk reaches opens that band (``open_band``)
+    button, clicked = imgui.invisible_button, []
+
+    def invisible(label, *a, **k):
+        return button(label, *a, **k) or (label == "##meter.room.2" and not clicked
+                                          and not clicked.append(label))
+    monkeypatch.setattr(imgui, "invisible_button", invisible)
+    assert ui_analyzers.selected(panel, "room") != 2
+    frame(panel)
+    frame(panel)                                            # the verb lands in the next frame
+    assert clicked and ui_analyzers.selected(panel, "room") == 2
 
 
 def test_a_bands_f_and_q_write_the_analyzer_through_the_registry_and_clamp(rig):

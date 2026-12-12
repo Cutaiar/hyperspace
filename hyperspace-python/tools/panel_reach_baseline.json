@@ -1,12 +1,9 @@
 {"schema": "hyperspace.panel-reach-ratchet/3", "modules": {
- "ui": {"reaches": 393, "undo": 0},
- "ui_analyzers": {"reaches": 3, "undo": 0},
+ "ui": {"reaches": 384, "undo": 0},
  "ui_client": {"reaches": 2, "undo": 0},
- "ui_fields": {"reaches": 2, "undo": 0},
+ "ui_fields": {"reaches": 1, "undo": 0},
  "ui_graph": {"reaches": 1161, "undo": 4},
  "ui_loadable": {"reaches": 1, "undo": 0},
- "ui_palette": {"reaches": 1, "undo": 0},
  "ui_pane": {"reaches": 1, "undo": 0},
- "ui_players": {"reaches": 2, "undo": 0},
  "ui_routing": {"reaches": 129, "undo": 1}
 }}

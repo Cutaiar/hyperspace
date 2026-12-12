@@ -131,13 +131,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** send a spectrum as the columns written since the client's last (a ring delta) or pooled, in a binary frame, encoded off the frame thread, and publish only the ids that changed.
 - **Cost while it stays:** a remote client watching a spectrum costs the engine's frame several milliseconds, so none should until a remote panel needs one.
 
-### panel-meters-listener
-
-- **Where:** `hyperspace/ui_analyzers.py:listener_of` (`_meters`), `hyperspace/ui.py:Panel.meters`
-- **What it does now:** an analyzer's pane reads everything through the panel's client but its meters: `Panel.meters` draws each band's input and output column, its peak pins and the desk's `band.select` menu from the live `audio.Listener`, so the pane looks the listener up on the panel's audio engine to hand it over. A panel with no `meters` draws each band's lane off the fast feed instead.
-- **The proper fix:** a fast feed of an analyzer's meters (each band's input and output, `stats`-like, latest-wins, beside its lanes in `surface.streams`), and `Panel.meters` drawn from it by analyzer id with the open band through the ``open_band`` verb; then `listener_of` goes.
-- **Cost while it stays:** three reaches in `ui_analyzers` and the ones in `Panel.meters`; the meters cannot be drawn by a panel in another process.
-
 ### panel-reach-ratchet
 
 - **Where:** every `ui*.py` module and `hands/panel.py`, counted in `tools/panel_reach_baseline.json`

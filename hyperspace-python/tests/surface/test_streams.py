@@ -168,3 +168,16 @@ def test_a_panel_asking_for_a_stream_it_cannot_watch_subscribes_once(rig):
         client.entry("shape.1.bright")
         client.frame()
     assert calls == [["shape.1.bright", "spectrum@scar-1"]]
+
+
+def test_an_analyzers_meters_are_watched_by_its_id_with_each_bands_levels_name_and_edges(rig):
+    t = rig.api.hello("telephone")
+    got = rig.api.subscribe(t, ["meters@scar-1", "meters@gone"])
+    assert got["ids"] == ["meters@scar-1"] and got["unknown"] == ["meters@gone"]
+    _frame(rig, 3)
+    said = rig.api.take_feed(t)["meters@scar-1"]
+    chain = rig.eng.analyzer("scar-1").chain
+    assert said["names"] == list(chain.band_names)
+    assert len(said["inp"]) == len(said["out"]) == chain.n
+    assert said["edges"] == [list(chain.edges(i)) for i in range(chain.n)]
+    assert said["out"] == [round(float(v), 4) for v in chain.out[:chain.n]]
