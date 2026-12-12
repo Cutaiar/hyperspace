@@ -55,8 +55,13 @@ The verbs and their arguments (`VERBS`):
   analyzer the desk controls; neither: its open band) into the param `id`,
   ``op`` (``push``, the default) at ``depth``; ``unroute``: the routes from
   ``source`` into `id` taken out (only those of ``op``, given); ``enable``:
-  those routes switched ``on`` or off. The table's verbs (`rows`), landed
+  those routes switched ``on`` or off; ``gate``: those routes gated by the
+  switch ``when`` names (absent: ungated). The table's verbs (`rows`), landed
   through the binding table's own doors, in the ``panel`` role alone.
+- ``hands``: the hands tracker `id` (its device's role) told to ``do`` one
+  of `hands.DOES`, ``axis`` the axis a solo sends (absent: every axis) and
+  ``seconds`` how long a sweep runs. A batch of its own, in the ``panel``
+  role alone (`hands`).
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -106,20 +111,25 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "route": ((), ("source", "lane", "op", "depth")),
     "unroute": ((), ("source", "op")),
     "enable": ((), ("source", "op", "on")),
+    "gate": ((), ("source", "op", "when")),
+    "hands": ((), ("do", "axis", "seconds")),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
 # the verbs that may name no id, and those that are a batch of their own
 NO_ID = ("undo", "redo", "select", "disarm")
-ALONE = ("undo", "redo", "answer", *LEARN_VERBS)
+# the hands tracker's verb (`hands`)
+HANDS_VERBS = ("hands",)
+ALONE = ("undo", "redo", "answer", *LEARN_VERBS, *HANDS_VERBS)
 GRAPH_VERBS = ("wire", "unwire", "drop")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
-TABLE_VERBS = ("route", "unroute", "enable")
+TABLE_VERBS = ("route", "unroute", "enable", "gate")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
 NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",),
                                      "load": ("name",), "step": ("by",), "save_as": ("name",),
-                                     "unroute": ("source",), "enable": ("source", "on")}
+                                     "unroute": ("source",), "enable": ("source", "on"),
+                                     "gate": ("source",), "hands": ("do",)}
 UNITS = ("s", "beats", "bars")
 
 
@@ -159,7 +169,8 @@ class Command:
         missing = [k for k in NEEDS.get(verb, ()) if k not in args]
         if missing:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
-        for k in ("from", "stack", "unit", "want", "port", "name", "source", "op", *(("choice",) if verb == "answer" else ())):
+        for k in ("from", "stack", "unit", "want", "port", "name", "source", "op", "when", "do",
+                  *(("choice",) if verb == "answer" else ())):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         return cls(verb, pid, args)

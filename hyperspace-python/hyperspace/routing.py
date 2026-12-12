@@ -2773,6 +2773,13 @@ class Bindings:
         self.rows_serial = getattr(self, "rows_serial", 0) + 1
         self.dropped, self.notes = [], []
 
+    def gate(self, b: Binding, when: str | None) -> None:
+        """A row's gate: the switch (a lane address) that has to be held for
+        it to act; None: it acts ungated."""
+        b.when = when
+        self.rows_serial = getattr(self, "rows_serial", 0) + 1
+        self.dropped, self.notes = [], []
+
     def remove(self, b: Binding) -> None:
         """Take a row out; a route's depth subscribers go with it unless
         another route has the same (source, target)."""

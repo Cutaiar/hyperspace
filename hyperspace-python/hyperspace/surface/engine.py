@@ -49,12 +49,13 @@ from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import is_macro
-from . import learns, pictures, rows
+from . import hands, learns, pictures, rows
 from . import library as libverbs
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
     ALONE,
     GRAPH_VERBS,
+    HANDS_VERBS,
     LEARN_VERBS,
     LIBRARY_VERBS,
     NO_ID,
@@ -98,6 +99,7 @@ from .refusal import (
     NOT_YOURS,
     NOTHING,
     REFUSED,
+    ROLE,
     STALE_EPOCH,
     STALE_WORDS,
     Refusal,
@@ -132,6 +134,9 @@ class Surface:
     # the frame's time, as the scene-setter slot last stepped it (`step`): when a
     # ramp landed this frame starts
     now: float = 0.0
+    # the device list (`devices.DeviceRegistry`) a Kinect's verbs reach the
+    # device through; the app hands it over, None: the deck's own, if any
+    devices: Any = None
 
     def __init__(self, *, meta: Any = None, deck: Any = None, control: Any = None):
         if meta is None and deck is None:
@@ -248,6 +253,23 @@ class Surface:
         if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
             return Refusal(BAD_COMMAND, "a rows read is a list of param ids")
         return rows.rows(self, by, ids)
+
+    def gates(self, by: Client, scheme: Any) -> list[dict[str, str]] | Refusal:
+        """The switches a row from `scheme` may be gated by on `by`'s deck
+        (`rows.gates`)."""
+        return rows.gates(self, by, scheme)
+
+    def hands(self, by: Client, axis: Any = None) -> dict[str, Any] | None | Refusal:
+        """The hands setup and what the tracker sees, with axis `axis`'s
+        transfer (`hands.read`); None with no hands setup. The ``panel``
+        role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the hands")
+        return hands.read(self._devices(self.deck_of(by)), axis)
+
+    def _devices(self, deck: Any) -> Any:
+        """The device list the app handed over, else `deck`'s own."""
+        return self.devices if self.devices is not None else getattr(deck, "devices", None)
 
     def source(self, by: Client, source: str | None = None,
                lane: int | None = None) -> dict[str, Any] | None | Refusal:
@@ -373,7 +395,8 @@ class Surface:
             elif cmd.verb in TABLE_VERBS:       # the loaded patch's routes: the deck's stack
                 stacks.add("deck")
             elif (cmd.verb not in NO_ID and cmd.verb not in LEARN_VERBS
-                  and cmd.verb not in LIBRARY_VERBS and _watched(deck, cmd.id)):
+                  and cmd.verb not in LIBRARY_VERBS and cmd.verb not in HANDS_VERBS
+                  and _watched(deck, cmd.id)):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
             return self._reply(deck, dry=True,
@@ -466,14 +489,14 @@ class Surface:
 
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
-        select, an undo, a redo, an answer, a Learn verb or a table verb writes
-        no base of its own: none for those; a table they change is a `table`
+        select, an undo, a redo, an answer, a Learn verb, a table verb or the
+        hands' verb writes no base of its own: none for those; a table they change is a `table`
         event), and
         a `library` event for each library verb, its verb and group: a load
         writes the group's values, which a reader reads again."""
         ids = list(dict.fromkeys(x.id for x in commands
                                  if x.verb not in (*NO_ID, "answer", *LEARN_VERBS, *LIBRARY_VERBS,
-                                                    *TABLE_VERBS)))
+                                                    *TABLE_VERBS, *HANDS_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
@@ -573,6 +596,8 @@ class Surface:
             return self._answer(c, cmd)
         if cmd.verb in LEARN_VERBS:
             return learns.check(deck, cmd, self.words(deck))
+        if cmd.verb in HANDS_VERBS:
+            return hands.check_command(self._devices(deck), cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:

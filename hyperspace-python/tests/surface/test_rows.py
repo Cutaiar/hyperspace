@@ -225,3 +225,70 @@ def test_a_swatch_is_its_nodes_while_asked_for_and_the_shaders_error_is_one_line
         api.picture(me, "swatch", "pattern.2") is None
     assert api.render_error(me, "pattern") == "patterns.glsl:3: 'x' undeclared"
     assert api.render_error(me, "faces").code == "bad-command"
+
+
+# ---- a row's gate ----
+
+HAND = "hand:right.y"
+PINCH = "hand:right.pinch.index"
+
+
+def _hand_gates(r):
+    """The hands' lanes published as the tracker publishes them: names, labels, gates."""
+    from hyperspace import hands
+    lay = hands.Layout(hands.HandSettings.from_config({}).axes)
+    ro = r.deck.router
+    ro.names["hand"], ro.labels["hand"], ro.gates["hand"] = lay.index, lay.names, lay.gates
+    return lay
+
+
+def test_gate_puts_a_switch_on_a_route_in_one_undo_step_and_undo_takes_it_off(rig):
+    lay = _hand_gates(rig)
+    rig.table.add(Binding(HAND, BRIGHT, "position", 1.0))
+    _frame(rig, SETTLE)
+    before = len(labels(rig))
+    reply = _land(rig, Command("gate", BRIGHT, {"source": HAND, "when": PINCH}), label="gate")
+    assert reply.ok and reply.results[0]["rows"] == 1
+    assert rig.table.routes_to(BRIGHT)[0].when == PINCH
+    _frame(rig, SETTLE)
+    assert labels(rig)[before:] == ["panel: gate"]
+    assert _land(rig, Command("undo")).ok
+    assert rig.table.routes_to(BRIGHT)[0].when is None
+    rig.table.routes_to(BRIGHT)[0].when = f"hand:{lay.index['right.pinch.index']}"
+    assert _land(rig, Command("gate", BRIGHT, {"source": HAND})).ok      # no switch: ungated
+    assert rig.table.routes_to(BRIGHT)[0].when is None
+
+
+def test_a_gate_no_source_offers_or_on_no_route_is_refused(rig):
+    _hand_gates(rig)
+    rig.table.add(Binding(HAND, BRIGHT, "position", 1.0))
+    for when in ("hand:right.y", "hand:right.pinch.nope", LANE):
+        got = _land(rig, Command("gate", BRIGHT, {"source": HAND, "when": when}))
+        assert got.refusal.code == "bad-value", when
+    assert _land(rig, Command("gate", BRIGHT, {"source": LANE, "when": PINCH})).refusal.code \
+        == "refused"
+    assert _land(rig, Command("gate", BRIGHT, {"source": HAND, "when": PINCH}), dry=True).ok
+    assert rig.table.routes_to(BRIGHT)[0].when is None
+    t = rig.api.hello("telephone")
+    assert _land(rig, Command("gate", BRIGHT, {"source": HAND, "when": PINCH}), by=t).refusal.code \
+        == "role"
+
+
+def test_rows_say_a_routes_gate_by_its_switchs_name_and_gates_list_the_switches(rig):
+    lay = _hand_gates(rig)
+    rig.table.add(Binding(HAND, BRIGHT, "position", 1.0, when=f"hand:{lay.index[PINCH[5:]]}"))
+    (route,) = rig.api.rows(rig.panel, [BRIGHT])[BRIGHT]["routes"]
+    assert route["scheme"] == "hand" and route["when"] == f"hand:{lay.index[PINCH[5:]]}"
+    assert route["gate"] == PINCH
+    gates = rig.api.gates(rig.panel, "hand")
+    assert gates[0] == {"source": "hand:left.pinch.index", "name": "L ind"}
+    assert {"source": "hand:right.grab", "name": "R grab"} in gates
+    assert rig.api.gates(rig.panel, "lfo") == [] and rig.api.gates(rig.panel, 3).code == "bad-command"
+
+
+def test_a_hands_node_ghosts_error_is_its_own_words():
+    rend = NS(made_ghosts=lambda: {"hands.1": NS(error="ghost: RuntimeError: no\nGL")})
+    api = surface.Surface(deck=NS(reg={}, table=None, renderer=rend))
+    me = api.hello("panel", role=surface.PANEL)
+    assert api.render_error(me, "ghost:hands.1") == "ghost: RuntimeError: no\nGL"
+    assert api.render_error(me, "ghost:hands.2") == ""

@@ -242,6 +242,18 @@ class PanelClient:
         empty: dict[str, Any] = {"routes": [], "desk": [], "meta": [], "macros": []}
         return got.get(pid, empty) if isinstance(got, dict) else empty
 
+    def gates(self, scheme: str) -> list[dict[str, str]]:
+        """The switches a row from `scheme` may be gated by, each its address
+        and name (`Surface.gates`); none when refused."""
+        got = self.api.gates(self.me, scheme)
+        return got if isinstance(got, list) else []
+
+    def hands(self, axis: int | None = None) -> dict[str, Any] | None:
+        """The hands setup and what the tracker sees now, with axis `axis`'s
+        transfer (`Surface.hands`); None with no hands setup, or refused."""
+        got = self.api.hands(self.me, axis)
+        return got if isinstance(got, dict) else None
+
     def source(self, source: str | None = None, lane: int | None = None) -> dict[str, Any] | None:
         """A source on the deck, its address and name (`Surface.source`); None:
         the deck has no such lane, or refused."""
@@ -561,8 +573,8 @@ def _buttons_down() -> bool:
 
 
 class _PanelDeck:
-    """The deck a panel's own client lands on: its registry and the Learn the
-    panel holds; no table, so no performer."""
+    """The deck a panel's own client lands on: its registry, and the Learn
+    and the device list the panel holds; no table, so no performer."""
 
     table = router = None
 
@@ -572,6 +584,10 @@ class _PanelDeck:
     @property
     def learn(self) -> Any:
         return getattr(self.panel, "learn", None)
+
+    @property
+    def devices(self) -> Any:
+        return getattr(self.panel, "devices", None)
 
 
 def frame(panel: Any) -> None:

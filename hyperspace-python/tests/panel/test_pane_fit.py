@@ -556,11 +556,11 @@ def _ghost_rects(rig, monkeypatch, display, panel_w):
         return rec
     real_ghost = hp._ghost
 
-    def ghost(panel):
+    def ghost(panel, *read):
         right.append(imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x)
         live[0] = True
         try:
-            real_ghost(panel)
+            real_ghost(panel, *read)
         finally:
             live[0] = False
     with monkeypatch.context() as m:
