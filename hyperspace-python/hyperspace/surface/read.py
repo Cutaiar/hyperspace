@@ -7,8 +7,8 @@ feed, and the fast feeds it subscribed to.
   client may write it and whether a Learn is armed on it; the graph section
   as a save writes it, the routes, the running ramps, the open questions
   (`questions.Question`), the client's selection,
-  the clients (each with its deck and its selection) and the loaded patch's
-  name. It is stamped with the deck's graph epoch, the write
+  the clients (each with its deck and its selection), the loaded patch's
+  name and the clock (`tempo.reading`). It is stamped with the deck's graph epoch, the write
   serial and the event feed's sequence number, so a client knows which
   events it has already folded in. It is built only when asked for, on the
   frame thread.
@@ -37,7 +37,7 @@ feed, and the fast feeds it subscribed to.
   frames, never falls behind. It is read in the scene-setter slot, so the
   effective value is the frame before's, as applied.
 
-Imports `writes` and the package's `schema`; the surface is duck-typed."""
+Imports `writes` and the package's `schema` and `tempo`; the surface is duck-typed."""
 
 from __future__ import annotations
 
@@ -52,6 +52,7 @@ from ..params import Kind
 from ..routing import Binding
 from .schema import SCHEMA as SURFACE_SCHEMA
 from .schema import effect_spec, fader_marks, named_tapers, num, param_record, readout
+from .tempo import reading
 
 PROTOCOL_SNAPSHOT = "hyperspace.control/1+snapshot"
 EVENTS = 512          # events kept for a client that reads late
@@ -132,6 +133,7 @@ def snapshot(surface: Any, by: Any) -> dict[str, Any]:
                    "unit": g.unit, "seen": num(g.seen)}
                   for g in surface.glides if g.deck is deck and not g.ended],
         "selected": getattr(by, "selected", None),
+        "tempo": reading(getattr(deck, "clock", None)),
         "questions": [q.to_json(surface.words(q.deck)) for q in surface.asked.open.values()
                       if q.deck is deck],
         "clients": [{"id": c.id, "role": c.role, "deck": surface.words(surface.deck_of(c)),

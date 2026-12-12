@@ -32,6 +32,5 @@
  "ui_shape": {"reaches": 17, "undo": 0},
  "ui_spectrogram": {"reaches": 12, "undo": 0},
  "ui_strip": {"reaches": 13, "undo": 0},
- "ui_surface": {"reaches": 429, "undo": 0},
- "ui_tempo": {"reaches": 51, "undo": 0}
+ "ui_surface": {"reaches": 429, "undo": 0}
 }}
