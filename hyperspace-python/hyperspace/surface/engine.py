@@ -49,12 +49,13 @@ from .. import graph as rgraph
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import Binding, is_macro
-from . import analyzers, kinects, learns, pictures, players, playlists, rows, streams
+from . import analyzers, displays, kinects, learns, pictures, players, playlists, rows, streams
 from . import library as libverbs
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
     ALONE,
     DEVICE_VERBS,
+    DISPLAY_VERBS,
     GRAPH_VERBS,
     KINECT_VERBS,
     LEARN_VERBS,
@@ -150,6 +151,9 @@ class Surface:
     # app hands both over, None: no device list
     devices: Any = None
     control: Any = None
+    # the displays' rows and the windows open on them (`displays.Running`) the
+    # display verbs read and edit; the app hands them over, None: no rows
+    display_rows: Any = None
 
     def __init__(self, *, meta: Any = None, deck: Any = None, audio: Any = None):
         if meta is None and deck is None:
@@ -395,6 +399,21 @@ class Surface:
                     self.control if self.control is not None else getattr(deck, "control", None))
         return self.devices, self.control
 
+    def displays(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """The displays' rows and the windows open on them (`displays.read`);
+        None with no rows on this Mac. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the displays' rows")
+        run = self._rows(self.deck_of(by))
+        return displays.read(run) if run is not None else None
+
+    def _rows(self, deck: Any) -> Any:
+        """The displays' rows: the ones the app handed over, else, on a
+        surface of one deck and no meta controller, that deck's own."""
+        if self.meta is None and self.display_rows is None:
+            return getattr(deck, "displays", None)
+        return self.display_rows
+
     def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
         """What changed of `by`'s watched ids since it last took them."""
         feed = getattr(by, "feed", None)
@@ -477,7 +496,7 @@ class Surface:
                 stacks.add("deck")
             elif (cmd.verb not in NO_ID and cmd.verb not in LIBRARY_VERBS
                   and cmd.verb not in (*LEARN_VERBS, *PLAYLIST_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
-                                       *DEVICE_VERBS)
+                                       *DEVICE_VERBS, *DISPLAY_VERBS)
                   and _watched(deck, cmd.id)):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
@@ -573,14 +592,16 @@ class Surface:
         """A `written` event for the params and nodes `commands` wrote (a
         select, an undo, a redo, an answer, a Learn verb, a table verb, a `light`,
         a `claim` or a playlist verb writes no base of its own: none for those; a
-        table they change is a `table` event), a `library` event for each library
+        table they change is a `table` event; a display verb names a display, not
+        a param: a tick's window switch, an ``output`` meta setting, is told by
+        the `serial` event and the fast feed), a `library` event for each library
         verb, its verb and group: a load writes the group's values, which a
         reader reads again; and a `playlist` event for each playlist verb, its verb."""
         ids = list(dict.fromkeys(x.id for x in commands
                                  if x.verb not in (*NO_ID, "answer", "spawn", "light", "claim",
                                                    *LIBRARY_VERBS, *LEARN_VERBS, *PLAYLIST_VERBS,
                                                    *KINECT_VERBS, *PLAYER_VERBS, *TABLE_VERBS,
-                                                   *DEVICE_VERBS)))
+                                                   *DEVICE_VERBS, *DISPLAY_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
@@ -689,6 +710,8 @@ class Surface:
             return players.check(*self._held(deck), cmd)
         if cmd.verb in DEVICE_VERBS:
             return analyzers.check(*self._listed(deck), cmd)
+        if cmd.verb in DISPLAY_VERBS:
+            return displays.check(self._rows(deck), deck.reg, cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb == "drop" and cmd.id.startswith(DEVICE):

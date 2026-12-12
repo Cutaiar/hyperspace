@@ -31,6 +31,8 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
 - **The players** (`players`, `loose`): who holds what and where each is,
   read at once, and what the Mac sees that no entry reads, which looks at
   the hardware.
+- **The displays' rows** (`displays`): what each connected display shows
+  and the windows open on it, read at once.
 - **Dragging** (`drag`): a gesture. The first write of a drag begins it,
   each later one performs it (latest-wins: at most one lands a frame), and
   it ends once no button is down and `linger` seconds have passed with no
@@ -364,6 +366,12 @@ class PanelClient:
         """The band patch analyzer `role` is on (`Surface.band_patch`), read
         at once; None with no band patches to open."""
         got = self.api.band_patch(self.me, role)
+        return got if isinstance(got, dict) else None
+
+    def displays(self) -> dict[str, Any] | None:
+        """The displays' rows and the windows open on them (`Surface.displays`),
+        read at once; None with no rows on this Mac."""
+        got = self.api.displays(self.me)
         return got if isinstance(got, dict) else None
 
     def armed(self) -> str | None:
@@ -742,8 +750,9 @@ def _buttons_down() -> bool:
 
 class _PanelDeck:
     """The deck a panel's own client lands on: its registry, the Learn, the
-    playlist, the meta controller, the device list and the band patches'
-    control the panel holds and its router's lanes; no table, so no performer."""
+    playlist, the meta controller, the device list, the band patches' control and
+    the displays' rows the panel holds and its router's lanes; no table, so no
+    performer."""
 
     table = None
 
@@ -773,6 +782,10 @@ class _PanelDeck:
     @property
     def control(self) -> Any:
         return getattr(self.panel, "control", None)
+
+    @property
+    def displays(self) -> Any:
+        return getattr(self.panel, "displays", None)
 
 
 def layout_of(panel: Any) -> Layout:

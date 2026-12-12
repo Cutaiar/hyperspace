@@ -54,6 +54,12 @@ The verbs and their arguments (`VERBS`):
   shared device list and held by it; ``here``: controller `id` (a role)
   ``on`` or off on this Mac alone. The players' verbs (`players`), each a
   batch of its own, in the ``panel`` role alone.
+- ``display_target``: display `id` shows ``target`` (words: ``""`` for
+  nothing, ``control``, ``output.N``); ``display_tick``: its ``tick``
+  (``fullscreen``, ``flip_x``, ``flip_y``) set to ``on``; ``display_take``,
+  named by no id: what the other Mac chose for displays here acted on. The
+  displays' rows' edits (`displays`), each a batch of its own, in the
+  ``panel`` role alone.
 - ``light``: the desk LED of the note `id` names (``note:0:59``) at
   ``velocity`` (0–127), where no row of the engine's draws that control: a
   panel's own row on a desk button lights it so. It writes no param and is
@@ -167,6 +173,9 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "retap": (("channels",), ()),
     "add_analyzer": ((), ("patch",)),
     "band_patch": (("patch",), ()),
+    "display_target": (("target",), ()),
+    "display_tick": ((), ("tick", "on")),
+    "display_take": ((), ()),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
@@ -176,9 +185,12 @@ KINECT_VERBS = ("request", "place")
 PLAYER_VERBS = ("move_player", "register", "adopt", "here")
 # an interface's analyzers on the shared device list (`analyzers`)
 DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch")
+# the displays' rows (`displays`)
+DISPLAY_VERBS = ("display_target", "display_tick", "display_take")
 # the verbs that may name no id, and those that are a batch of their own
-NO_ID = ("undo", "redo", "select", "disarm")
-ALONE = ("undo", "redo", "answer", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS, *DEVICE_VERBS)
+NO_ID = ("undo", "redo", "select", "disarm", "display_take")
+ALONE = ("undo", "redo", "answer", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS, *DEVICE_VERBS,
+         *DISPLAY_VERBS)
 GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
@@ -191,7 +203,8 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "remove": ("at", "name"), "dwell": ("at", "name", "value"),
                                      "play_at_launch": ("on",),
                                      "request": ("kind",), "crop": ("quads",),
-                                     "unroute": ("source",), "enable": ("source", "on")}
+                                     "unroute": ("source",), "enable": ("source", "on"),
+                                     "display_tick": ("tick", "on")}
 UNITS = ("s", "beats", "bars")
 
 
@@ -233,7 +246,7 @@ class Command:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
         words = {"answer": ("choice",), "request": ("kind",)}.get(verb, ())
         for k in ("from", "stack", "unit", "name", "want", "port", "duty", "role", "source", "op",
-                  *words):
+                  "tick", *words):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         if verb == "crop" and not isinstance(args["quads"], list):
