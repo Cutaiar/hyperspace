@@ -25,7 +25,9 @@ The verbs and their arguments (`VERBS`):
   ``unit``: ``s`` (the default), ``beats`` or ``bars`` on the one clock, which
   follows Link. The engine glides the base once a frame; a choice or a toggle
   switches at the end. The glide ends early when anyone else writes the
-  param, on ``cancel``, or when the param goes; it holds one undo step open.
+  param, on ``cancel``, or when the param goes. Its batch is one undo step,
+  complete when it lands, holding the before and the target: an undo while
+  it runs cancels it and puts the before back.
 - ``cancel``: the glides on the id end where they are.
 - ``undo``, ``redo``: one step on ``stack`` (``deck``, the default: the
   client's deck's; ``meta``: the meta controller's), named by no id. A
