@@ -41,7 +41,8 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   read at once, and what the Mac sees that no entry reads, which looks at
   the hardware.
 - **The displays' rows** (`displays`): what each connected display shows
-  and the windows open on it, read at once.
+  and the windows open on it, read at once; and one display's surface and
+  the editor on it (`projection`), read at once, which keeps the editor open.
 - **The analyzers** (`analyzers`, `analyzer`, `band_patches`): every
   analyzer the audio engine runs, one as its pane draws it, and the
   library's band patches, read at once.
@@ -423,6 +424,12 @@ class PanelClient:
         """The displays' rows and the windows open on them (`Surface.displays`),
         read at once; None with no rows on this Mac."""
         got = self.api.displays(self.me)
+        return got if isinstance(got, dict) else None
+
+    def projection(self, tag: str) -> dict[str, Any] | None:
+        """Display `tag`'s surface and the editor on it (`Surface.projection`),
+        read at once; None with no surfaces on this Mac."""
+        got = self.api.projection(self.me, tag)
         return got if isinstance(got, dict) else None
 
     def effect(self, name: str) -> dict[str, Any] | str:

@@ -60,6 +60,7 @@ from . import (
     pictures,
     players,
     playlists,
+    projection,
     rows,
     streams,
 )
@@ -81,6 +82,7 @@ from .commands import (
     NO_ID,
     PLAYER_VERBS,
     PLAYLIST_VERBS,
+    SURFACE_VERBS,
     TABLE_VERBS,
     UNITS,
     Batch,
@@ -156,7 +158,7 @@ NOT_KIND = {
 
 # the verbs that land no undo step on any stack: a panel's batch of these alone
 # leaves the undo focus where it is
-NO_STEP = ("select", "disarm", "rename", "retap", "open_band", "save_band_patch")
+NO_STEP = ("select", "disarm", "rename", "retap", "open_band", "save_band_patch", "surface_editor")
 
 
 class Surface:
@@ -545,6 +547,15 @@ class Surface:
         run = self._rows(self.deck_of(by))
         return displays.read(run) if run is not None else None
 
+    def projection(self, by: Client, tag: Any) -> dict[str, Any] | None | Refusal:
+        """Display `tag`'s surface and the editor on it (`projection.read`); None
+        with no surfaces on this Mac. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read a display's surface")
+        if not isinstance(tag, str):
+            return Refusal(BAD_VALUE, f"a display is named by words, not {tag!r}")
+        return projection.read(self._rows(self.deck_of(by)), tag)
+
     def _rows(self, deck: Any) -> Any:
         """The displays' rows: the ones the app handed over, else, on a
         surface of one deck and no meta controller, that deck's own."""
@@ -659,9 +670,12 @@ class Surface:
                 stacks.add("bins")
             elif cmd.verb in TABLE_VERBS or cmd.verb in BANK_VERBS:   # the deck's stack
                 stacks.add("deck")
+            elif cmd.verb == "surface":     # the surfaces are the meta controller's
+                stacks.add("meta")
             elif (cmd.verb not in NO_ID and cmd.verb not in LIBRARY_VERBS
                   and cmd.verb not in (*LEARN_VERBS, *PLAYLIST_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
-                                       *DEVICE_VERBS, *DISPLAY_VERBS, *MEDIA_VERBS, *HANDS_VERBS)
+                                       *DEVICE_VERBS, *DISPLAY_VERBS, *SURFACE_VERBS, *MEDIA_VERBS,
+                                       *HANDS_VERBS)
                   and _watched(deck, cmd.id)):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
@@ -758,7 +772,8 @@ class Surface:
         """A `written` event for the params and nodes `commands` wrote (a
         select, an undo, a redo, an answer, a Learn verb, a table verb, a bank verb, a `light`,
         a `claim`, a playlist verb, a media verb or the hands' verb writes no base of its own: none for those; a
-        table they change is a `table` event, a voice added or removed a `params` event; a display verb names a display, not
+        table they change is a `table` event, a voice added or removed a `params` event; a display verb, or
+        a surface verb, names a display, not
         a param: a tick's window switch, an ``output`` meta setting, is told by
         the `serial` event and the fast feed), a `library` event for each library
         verb, its verb and group: a load writes the group's values, which a
@@ -768,8 +783,8 @@ class Surface:
                                  if x.verb not in (*NO_ID, "answer", "spawn", "light", "claim",
                                                    *LIBRARY_VERBS, *LEARN_VERBS, *PLAYLIST_VERBS,
                                                    *KINECT_VERBS, *PLAYER_VERBS, *TABLE_VERBS,
-                                                   *DEVICE_VERBS, *DISPLAY_VERBS, *MEDIA_VERBS,
-                                                   *BANK_VERBS, *HANDS_VERBS)))
+                                                   *DEVICE_VERBS, *DISPLAY_VERBS, *SURFACE_VERBS,
+                                                   *MEDIA_VERBS, *BANK_VERBS, *HANDS_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
@@ -883,6 +898,8 @@ class Surface:
             return analyzers.check(*self._listed(deck), cmd)
         if cmd.verb in DISPLAY_VERBS:
             return displays.check(self._rows(deck), deck.reg, cmd)
+        if cmd.verb in SURFACE_VERBS:
+            return projection.check(self._rows(deck), cmd)
         if cmd.verb == "link":
             return clock_api.check(deck, cmd, self.words(deck))
         if cmd.verb in MEDIA_VERBS:

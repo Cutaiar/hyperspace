@@ -106,33 +106,20 @@ def _text(rows: Rows, **more) -> str:
 
 @dataclass
 class Editing:
-    """The display the editor is open on (`tag`, its label), what its window shows for it
-    (the test card in place of the picture, the handles: `outputs.Handoff.marks`), and the
-    editor's own state, `ui_surface`'s."""
+    """The display the editor is open on (`tag`, its label) and what its window shows for it
+    while it is: the test card in place of the picture, the handles (`outputs.Handoff.marks`),
+    the selected slice alone (`solo`), and the edit a drag holds before it is chosen
+    (`draft`). The control API's `surface_editor` and `surface` verbs write it
+    (`surface.projection`); the editor's own selection is the panel's."""
 
     tag: str
     testcard: bool = False
-    handles: bool = True            # the handles on the projector too
     marks: tuple[tuple[float, float, int], ...] = ()
-    mode: str = "slices"            # "slices", "warp" or "masks": what the canvases edit
     slice: int = 0                  # the selected slice
     solo: bool = False              # the projector shows the selected slice alone, the test card
-    split: int = 2                  # how many slices the split helpers make
-    # the selected handle: ("dst", slice, corner) on the wall, ("src", slice, corner) on the
-    # source, ("point", mask, i)
-    picked: tuple = ()
-    welded: tuple[tuple[int, int], ...] = ()   # the (slice, corner)s a `dst` drag moves
-    points: tuple[int, ...] = ()    # the selected slice's selected control points (warp)
-    # the warp canvas's drag under way: ("move" | "spread", the surface as it began, where it
-    # began) or ("box", where it began, the points selected before it)
-    gesture: tuple = ()
-    resizing: Surface | None = None  # the surface a cols or rows slider's drag began from
-    cells: tuple[int, int] = (3, 3)  # the size a new warp gets
-    card: tuple = ()                # the test card's warp grid (`outputs.Handoff.card_grid`)
-    grab: tuple[float, float] = (0.0, 0.0)   # the picked handle less the cursor, as it was taken
-    adding: tuple[tuple[float, float], ...] | None = None   # a new mask's points so far
     draft: Surface | None = None    # what a drag under way shows, chosen when it ends
-    drawn: bool = True              # the editor was drawn since the last `SurfaceList.look`
+    drawn: bool = True              # the editor was read since the last `SurfaceList.look`
+    card_of: tuple = ()             # (the slice, its test card's grid) `SurfaceList.card` last drew
 
 
 @dataclass
@@ -232,7 +219,9 @@ class SurfaceList:
     def get(self, tag: str) -> Surface:
         """The surface of the display labelled `tag`: `surfaces.NONE` with no row. Parsed once
         per row as chosen."""
-        key = placement.memory(tag) if tag else ""
+        return self._surface(placement.memory(tag) if tag else "", tag)
+
+    def _surface(self, key: str, tag: str) -> Surface:
         e = self.rows.get(key)
         if e is None:
             return surfaces.NONE
@@ -261,11 +250,25 @@ class SurfaceList:
 
     def card(self, tag: str) -> tuple:
         """The warp grid the test card draws for the display `tag` (`outputs.Handoff.card_grid`):
-        the editor's, while it is open there; () for the card's own lines."""
+        the selected slice's, as shown, while the editor is open there; () for the card's own
+        lines."""
         e = self.editing
-        if e is not None and tag and placement.memory(tag) == placement.memory(e.tag):
-            return e.card
-        return ()
+        if e is None or not tag or placement.memory(tag) != placement.memory(e.tag):
+            return ()
+        s = e.draft if e.draft is not None else self.get(tag)
+        sl = s.slices[min(max(e.slice, 0), len(s.slices) - 1)]
+        if not e.card_of or e.card_of[0] != sl:
+            e.card_of = (sl, surfaces.card_grid(sl))
+        return e.card_of[1]
+
+    def row(self, tag: str) -> dict | None:
+        """The display `tag`'s row as the file holds it, None with no row. Never changed in
+        place: a choice replaces it."""
+        return self.rows.get(placement.memory(tag) if tag else "")
+
+    def held(self) -> dict[str, Surface]:
+        """Every row's surface, by the display's memory (`placement.memory`)."""
+        return {key: self._surface(key, key) for key in self.rows}
 
     # ---- choosing ----
 
@@ -284,7 +287,19 @@ class SurfaceList:
         if self.refusal():
             self._note(f"surfaces: {self.refusal()}")
             return False
-        key = placement.memory(tag)
+        return self._choose(placement.memory(tag), s)
+
+    def put_held(self, held: dict[str, Surface]) -> None:
+        """Each display's surface as `held` (`held`'s) has it, chosen now where it differs; a
+        display it has no row for gets none. Nothing while `refusal` says why."""
+        if self.refusal():
+            return
+        for key in {*self.rows, *held}:
+            want = held.get(key, surfaces.NONE)
+            if self._surface(key, key) != want:
+                self._choose(key, want)
+
+    def _choose(self, key: str, s: Surface) -> bool:
         old = _at(self.rows.get(key, {}))
         at = round(max(self.wall(), old + 0.001), 3)
         self.rows[key] = surfaces.row_of(s, at)
@@ -347,9 +362,8 @@ class SurfaceList:
         if ed is not None:
             key = placement.memory(ed.tag)
             if self.rows.get(key) is not before.get(key):
-                # the other Mac's row landed: a selection by place in it may name another handle
-                ed.picked, ed.welded, ed.adding, ed.draft = (), (), None, None
-                ed.points, ed.gesture, ed.resizing = (), (), None
+                # the other Mac's row landed: a drag's draft is of the row it replaced
+                ed.draft = None
                 ed.slice = min(ed.slice, len(self.get(ed.tag).slices) - 1)
         self._force = self._force or self.rows != r.rows
         if r.wrote:
@@ -444,3 +458,20 @@ class SurfaceList:
         if words != self.said:
             self.said = words
             self._note(f"surfaces: {words}")
+
+
+class Kept:
+    """The displays' surfaces as the meta controller's undo stack holds them (`undo.Undo.aside`):
+    a step's before and after, and what a restore chooses again through `SurfaceList.set`,
+    which stamps it later than any row it replaces, so the merge keeps it."""
+
+    KEY = "surfaces"
+
+    def __init__(self, store: SurfaceList):
+        self.store = store
+
+    def doc(self) -> dict[str, Surface]:
+        return self.store.held()
+
+    def put(self, doc: dict[str, Surface]) -> None:
+        self.store.put_held(doc)
