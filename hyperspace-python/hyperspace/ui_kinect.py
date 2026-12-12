@@ -670,8 +670,9 @@ def _placement(panel, dev, st: dict) -> None:
 
     def place(name: str, v) -> None:
         if client is not None:
-            client.send(Command("place", role, {name: v}), label=f"kinect {name}",
-                        heard=_heard(st, "place_said"))
+            if not client.send(Command("place", role, {name: v}), label=f"kinect {name}",
+                               heard=_heard(st, "place_said")):
+                st["place_said"] = client.said
 
     for name, v, lo, hi, fmt in settings:
         got = _field(panel, name, name, v, lo, hi, fmt)
@@ -731,9 +732,11 @@ def _crop(panel, dev, t, st: dict, cloud: str, quads: tuple) -> None:
         def heard(r: Reply) -> None:
             st["crop_waiting"] = False          # the quads dragged are shown until it is heard
             said(r)
-        st["crop_waiting"] = True
-        client.send(Command("crop", cloud, {"quads": [cropquads.row_of(q) for q in new]}),
-                    label=f"crop {cloud}", heard=heard)
+        st["crop_waiting"] = client.send(
+            Command("crop", cloud, {"quads": [cropquads.row_of(q) for q in new]}),
+            label=f"crop {cloud}", heard=heard)
+        if not st["crop_waiting"]:              # not queued: no reply comes
+            st["crop_said"] = client.said
 
     if quads:
         st["crop"] = min(max(int(st["crop"]), 0), len(quads) - 1)

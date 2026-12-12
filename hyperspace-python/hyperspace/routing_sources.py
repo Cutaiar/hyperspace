@@ -51,6 +51,7 @@ import numpy as np
 
 from . import pointer
 from .motion import OFF, Motion
+from .pads.models import PAIR_SEP
 
 # the schemes no device feeds — the LFOs, the envelopes and the sequencer's
 # trigger lanes — in offer order; devices.py's BUILTIN_SCHEMES, restated
@@ -99,7 +100,6 @@ QUALIFIER = "@"
 # row that reads it. Continuous: a route reads it as it reads a stick; a `step`
 # row on one is `Router.pad`'s
 PAIR_SCHEME = "pair"
-PAIR_SEP = "/"
 PAIR_REST = 0.5
 
 # the words every pad's cluster and D-pad had until `bindings/4` and `/11`.
@@ -545,6 +545,16 @@ class Sources:
         own smoothing. One feel for every pad: ``axis@p2``
         travels with it too."""
         return pad_feel if base_scheme(scheme) == "axis" else OFF
+
+
+def pad_controls() -> tuple[dict[str, int], dict[str, int]]:
+    """Every pad button's code by name and every D-pad direction's
+    (gamepad.ALL_BUTTONS, gamepad.HATS); none without the module."""
+    try:
+        from . import gamepad
+    except ImportError:
+        return {}, {}
+    return gamepad.ALL_BUTTONS, gamepad.HATS
 
 
 def _resolve(scheme: str, name: str) -> int | None:

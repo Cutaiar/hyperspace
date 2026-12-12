@@ -83,7 +83,7 @@ def split(w: float) -> tuple[list[str], list[str]]:
 
 def pick(panel, n: int) -> None:
     """Show the `n`-th section of `order` (0-based) in the pane: the number
-    row's keys (``ui.tab.<n>``). Past the last section, nothing."""
+    row's keys (`ui_nav`'s ``ui.tab.<n>``). Past the last section, nothing."""
     whole = order()
     if 0 <= n < len(whole):
         ui_pane.show(panel, whole[n])
