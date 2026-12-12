@@ -669,10 +669,10 @@ def _placement(panel, dev, st: dict) -> None:
     role = str(getattr(dev, "role", ""))
 
     def place(name: str, v) -> None:
-        if client is not None:
-            if not client.send(Command("place", role, {name: v}), label=f"kinect {name}",
-                               heard=_heard(st, "place_said")):
-                st["place_said"] = client.said
+        if client is not None and not client.send(Command("place", role, {name: v}),
+                                                  label=f"kinect {name}",
+                                                  heard=_heard(st, "place_said")):
+            st["place_said"] = client.said              # not queued: no reply comes
 
     for name, v, lo, hi, fmt in settings:
         got = _field(panel, name, name, v, lo, hi, fmt)
