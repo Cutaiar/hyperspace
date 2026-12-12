@@ -178,6 +178,21 @@ def test_a_client_that_asked_to_be_refused_is_refused_and_a_performer_may_not_ro
     shy = rig.api.hello("tool", role=surface.PANEL, refuse_questions=True)
     got = _route(rig, by=shy)
     assert not got.ok and got.refusal.code == "would-ask" and "one performer" in got.refusal.words
+    pair = _route(rig, SCALE, PAIR, by=shy)
+    assert pair.refusal.code == "would-ask" and "pair of controls" in pair.refusal.words
+    assert "performer" not in pair.refusal.words
     t = rig.api.hello("phone", role=surface.PERFORMER)
     assert _route(rig, by=t).refusal.code == "role"
     assert not rig.api.asked.open and _sources(rig) == [HAND]
+
+
+def test_a_replace_the_referee_now_refuses_lands_nothing_and_pushes_no_step(rig, monkeypatch):
+    _taken(rig)
+    qid = _route(rig).results[0]["question"]
+    _frame(rig, SETTLE)
+    depth = len(rig.undo.stack)
+    monkeypatch.setattr(rig.table, "refusal", lambda b: "refused meanwhile")
+    got = _answer(rig, qid, "replace")
+    assert got.ok and got.results[0]["said"] == "nothing landed: refused meanwhile"
+    _frame(rig, SETTLE)
+    assert len(rig.undo.stack) == depth and _sources(rig) == [HAND]

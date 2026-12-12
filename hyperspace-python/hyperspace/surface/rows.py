@@ -288,11 +288,12 @@ def _route(surface: Any, by: Any, deck: Any, table: Any, cmd: Command,
     if pole_rows(table, b):
         pair = PairAsk(table, b, lambda: table.replace_owner(b), (), table.routes_replaced_n)
         return _ask(surface, by, deck, cmd, lambda qid: route_pair_question(qid, deck, pair, by.id),
-                    f"{b.describe()} would stand beside a mapping of a pair of controls")
+                    f"{b.describe()} would stand beside a mapping of a pair of controls: "
+                    "which acts")
     if cur is not None:
         taking = RouteAsk(table, b, cur)
         return _ask(surface, by, deck, cmd, lambda qid: route_question(qid, deck, taking, by.id),
-                    f"{cmd.id} is performed by {cur.describe()}")
+                    _performed(cmd.id, cur))
 
     def route() -> dict[str, Any]:
         table.add(b)
@@ -300,13 +301,18 @@ def _route(surface: Any, by: Any, deck: Any, table: Any, cmd: Command,
     return route
 
 
+def _performed(pid: str, cur: Binding) -> str:
+    return f"{pid} is performed by {cur.describe()}, and a param has one performer: which acts"
+
+
 def _ask(surface: Any, by: Any, deck: Any, cmd: Command, make: Callable[[str], Any],
          why: str) -> Landing | Refusal:
     """The landing that asks `make`'s question and lands nothing, or the
-    refusal of a client that asked to be refused (`why` what would ask)."""
+    refusal of a client that asked to be refused (`why`: what the question
+    asks, "… which acts")."""
     if getattr(by, "refuse_questions", False):
-        return Refusal(WOULD_ASK, f"{why}, and a param has one performer: which acts asks a "
-                                  "person first; this client asked to be refused instead")
+        return Refusal(WOULD_ASK, f"{why} asks a person first; this client asked to be "
+                                  "refused instead")
 
     def ask() -> dict[str, Any]:
         q = surface.asked.ask(surface, make)
