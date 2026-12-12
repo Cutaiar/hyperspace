@@ -133,7 +133,15 @@ The verbs and their arguments (`VERBS`):
   ``rest``, ``scale``, ``feel`` or ``to_op``; ``move``: the row from
   ``source`` re-pointed at ``to_target``, or its source moved to
   ``to_source``; ``unmap``: the loaded patch's desk row on control
-  ``source`` taken out. The table's verbs (`rows`), landed
+  ``source`` taken out; ``label_macro``: macro `id`'s ``label``;
+  ``add_sub``: a subscriber of macro `id` on param ``base`` or on route
+  ``route`` (``[source, target]``), from ``lo`` to ``hi``; ``edit_sub``:
+  its subscriber ``at``'s ``base``, ``route``, ``lo`` or ``hi``;
+  ``remove_sub``: its subscriber ``at`` taken out; ``add_modifier``: a
+  modifier of kind `id` reading ``inputs`` with ``params``;
+  ``modifier_input``: modifier `id`'s input ``at`` reading ``source``
+  (absent: none); ``remove_modifier``: modifier `id` taken out, the chain
+  closed over it. The table's verbs (`rows`), landed
   through the binding table's own doors, in the ``panel`` role alone. A
   ``route``, ``enable`` or ``move`` onto a param a performer holds, or from
   a pair of controls whose poles have rows, asks instead (`questions`), a
@@ -234,6 +242,13 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "move": (("to_source", "to_target"), ("source", "op", "enabled")),
     "tune": ((), ("source", "op", "enabled", "depth", "rest", "scale", "feel", "to_op")),
     "unmap": ((), ("source",)),
+    "label_macro": (("label",), ()),
+    "add_sub": (("base", "route"), ("lo", "hi")),
+    "edit_sub": ((), ("at", "base", "route", "lo", "hi")),
+    "remove_sub": ((), ("at",)),
+    "add_modifier": ((), ("inputs", "params")),
+    "modifier_input": ((), ("at", "source")),
+    "remove_modifier": ((), ()),
     "rename": (("name",), ()),
     "retap": (("channels",), ()),
     "add_analyzer": ((), ("patch",)),
@@ -287,7 +302,10 @@ FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "
 INSTALL_VERBS = ("install_open", "install_save", "install_new")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as", *FILE_VERBS, *INSTALL_VERBS)
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
-TABLE_VERBS = ("route", "unroute", "enable", "gate", "move", "tune", "unmap")
+TABLE_VERBS = ("route", "unroute", "enable", "gate", "move", "tune", "unmap", "label_macro",
+               "add_sub", "edit_sub", "remove_sub", "add_modifier", "modifier_input",
+               "remove_modifier")
+MODIFIER_VERBS = ("add_modifier", "modifier_input", "remove_modifier")   # named by no param
 MEDIA_VERBS = ("bin_add", "bin_remove", "file_add", "copy_shared", "find_ndi", "send_ndi", "record_as")
 BANK_VERBS = ("add_voice", "remove_voice")
 PHASES = ("begin", "perform", "end")
@@ -303,7 +321,8 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "request": ("kind",), "crop": ("quads",),
                                      "unroute": ("source",), "enable": ("source", "on"),
                                      "move": ("source",), "tune": ("source",),
-                                     "unmap": ("source",),
+                                     "unmap": ("source",), "edit_sub": ("at",),
+                                     "remove_sub": ("at",), "modifier_input": ("at",),
                                      "display_tick": ("tick", "on"),
                                      "bin_add": ("at",), "bin_remove": ("at",),
                                      "gate": ("source",), "hands": ("do",),

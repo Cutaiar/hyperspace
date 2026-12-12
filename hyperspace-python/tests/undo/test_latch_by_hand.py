@@ -278,11 +278,15 @@ def test_every_typed_writer_reports_the_hand_before_it_writes(screen, writer):
         assert wrote == [(pytest.approx(0.5), True)]
     else:
         meta_has_the_focus(rig)
+        screen.panel.router = rig.one.router        # the page's table is the deck's
         screen.body = lambda: ui_routing.macros(screen.panel, rig.one.router)
         screen.frame(2)
         click_for_text(screen.frame, screen.d.centre("label"))
         assert undo._focused is rig.meta.undo
         typed(screen.frame, "kick")
+        c = ui_client.of(screen.panel)
+        late = c.seconds() + ui_routing.LABEL_LINGER
+        c.seconds = lambda: late                    # the typing lingers past: its step lands
         screen.frame(SETTLE)
         assert undo._focused is rig.one.undo and not rig.one.undo.latched
         assert "kick" in [m.label for m in rig.one.table.macros.values()]

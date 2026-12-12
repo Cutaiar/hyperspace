@@ -65,8 +65,9 @@ macro's base moves — a patch param's only, which is all its picker
 offers (`base_targets`: a loadable patch never moves a meta controller base); a **depth** subscriber runs a route at depth ×
 (from + m · (to − from)), one frame behind whatever moves the macro. A
 param two macros base-subscribe is marked on both lines — the last write
-wins. An edit of a subscriber re-lands the base subscribers
-(`macros_serial`).
+wins. Each edit of a macro is a table verb (``label_macro``, ``add_sub``,
+``edit_sub``, ``remove_sub``), one undo step, through the table's macro
+doors, which re-land the base subscribers.
 
 One performer per target: the table's referee (`routing.Owned`) refuses
 a row on a target another enabled row performs, and the refusal is a
@@ -149,7 +150,6 @@ from .routing import (
     SHIFT_PARAM,
     TURN_OP,
     Binding,
-    Macro,
     Router,
     Sub,
     base_refusal,
@@ -200,6 +200,7 @@ SPRING_W = 96.0          # a spring's loadable patch combo before them, at most
 FEEL_PLOT_H = 44.0       # the feel's live plot, the line under them, the row's width
 SMOOTH_PLOT_H = 56.0     # a smooth modifier's, under its params in GRAPH's side pane
 NO_MATCH = "no row matches"
+LABEL_LINGER = 1.0       # s without a keystroke that ends a macro label's typing, one step
 
 
 # ---- state on the panel ----
@@ -423,12 +424,13 @@ def edit(panel, *commands: Command, label: str = "") -> dict | None:
     return reply.results[0] if reply.results else {}
 
 
-def drag(panel, key: str, command: Command, label: str = "") -> None:
+def drag(panel, key: str, command: Command, label: str = "", linger: float = 0.0) -> None:
     """`command`, a table verb, as this frame's write of drag `key` (a
-    slider held): one undo step however long the drag runs."""
+    slider held, a field typed in): one undo step however long the drag
+    runs, ending `linger` seconds after its last write with no button down."""
     client = ui_client.of(panel)
     if client is not None:
-        client.drag(key, command, label=label)
+        client.drag(key, command, label=label, linger=linger)
 
 
 def _route_args(b: Binding) -> dict:
@@ -1922,15 +1924,6 @@ def desk(panel, router: Router) -> None:
 
 # ---- the macros ----
 
-def _macro(table, mid: str) -> Macro:
-    return table.macros.setdefault(mid, Macro())
-
-
-def _macros_edited(table) -> None:
-    """A subscriber changed: the router re-lands the base subscribers."""
-    table.macros_serial += 1
-
-
 def shared_bases(table) -> dict[str, list[str]]:
     """{param: [macro ids]} for every param more than one macro
     base-subscribes (the last write wins; the page marks it)."""
@@ -1950,8 +1943,9 @@ def base_targets(panel) -> list[Param]:
             and q.group != "macro" and base_refusal(q.id, panel.reg) is None]
 
 
-def _route_combo(router: Router, s: Sub, width: float) -> bool:
-    """The route a depth subscriber scales, over the table's performer rows."""
+def _route_combo(router: Router, s: Sub, width: float) -> tuple[str, str] | None:
+    """The route a depth subscriber scales, over the table's performer rows:
+    the (source, target) picked, or None."""
     routes = router.table.routes()
 
     def name(r: Binding) -> str:
@@ -1959,19 +1953,21 @@ def _route_combo(router: Router, s: Sub, width: float) -> bool:
     cur = next((r for r in routes if (r.source, r.target) == s.depth), None)
     shown = name(cur) if cur is not None else f"{s.depth[0]} → {s.depth[1]} (no route)"
     imgui.set_next_item_width(width)
-    changed = False
+    picked = None
     if imgui.begin_combo("##route", shown):
         for i, r in enumerate(routes):
             sel, _ = imgui.selectable(f"{name(r)}##r{i}", r is cur)
             if sel:
-                s.depth, changed = (r.source, r.target), True
+                picked = (r.source, r.target)
         imgui.end_combo()
-    return changed
+    return picked
 
 
-def _sub(panel, router: Router, mid: str, s: Sub, shared: dict[str, list[str]]) -> bool:
-    """One subscriber line; True when it asked to be removed."""
-    table, sp = router.table, imgui.get_style().item_spacing.x
+def _sub(panel, router: Router, mid: str, s: Sub, shared: dict[str, list[str]], j: int = 0) -> bool:
+    """One subscriber line, subscriber `j` of macro `mid`; True when it
+    asked to be removed. An edit is ``edit_sub``, a from / to drag one
+    undo step."""
+    sp = imgui.get_style().item_spacing.x
     imgui.dummy(imgui.ImVec2(INDENT, 0))
     imgui.same_line()
     others = [m for m in shared.get(s.base, []) if m != mid] if s.base is not None else []
@@ -1981,25 +1977,27 @@ def _sub(panel, router: Router, mid: str, s: Sub, shared: dict[str, list[str]]) 
     kind = "depth" if s.depth is not None else "base"
     imgui.text_disabled(f"{kind:<5}")
     imgui.same_line()
-    edited = False
+    label = f"subscriber of {mid}"
     if s.depth is not None:
-        edited = _route_combo(router, s, -right)
+        route = _route_combo(router, s, -right)
+        if route is not None:
+            edit(panel, Command("edit_sub", mid, {"at": j, "route": list(route)}), label=label)
         lo, hi, fmt = -DEPTH_MOD, DEPTH_MOD, "%+.2f"
         tip = "× the route's depth at the macro's 0 / 1 — a range may cross zero"
     else:
         picked = _param_combo(panel, "##base", s.base, -right, lambda: base_targets(panel))
         if picked:
-            s.base, edited = picked, True
+            edit(panel, Command("edit_sub", mid, {"at": j, "base": picked}), label=label)
         lo, hi, fmt = 0.0, 1.0, "%.2f"
         tip = "the param's fader position at the macro's 0 / 1 — from > to runs the other way"
     imgui.same_line()
-    changed, v = panel._raw_slider("from", s.lo, lo, hi, "from " + fmt, tip, SUB_W, num=False)
-    if changed:
-        s.lo, edited = v, True
-    imgui.same_line()
-    changed, v = panel._raw_slider("to", s.hi, lo, hi, "to " + fmt, tip, SUB_W, num=False)
-    if changed:
-        s.hi, edited = v, True
+    for end, now, cell in (("from", s.lo, "lo"), ("to", s.hi, "hi")):
+        changed, v = panel._raw_slider(end, now, lo, hi, f"{end} " + fmt, tip, SUB_W, num=False)
+        if changed:
+            drag(panel, f"sub.{mid}.{j}.{cell}", Command("edit_sub", mid, {"at": j, cell: v}),
+                 label)
+        if end == "from":
+            imgui.same_line()
     if mark:
         imgui.same_line()
         imgui.text_colored(ui.WARN, mark)
@@ -2012,8 +2010,6 @@ def _sub(panel, router: Router, mid: str, s: Sub, shared: dict[str, list[str]]) 
     imgui.pop_style_color()
     if imgui.is_item_hovered():
         ui.tooltip("Remove this subscriber")
-    if edited:
-        _macros_edited(table)
     return kill
 
 
@@ -2042,9 +2038,9 @@ def macros(panel, router: Router) -> None:
         panel._label_cell(str(k + 1), width=MACRO_LABEL_W)
         imgui.set_next_item_width(MACRO_NAME_W)
         changed, text = ui.input_text_with_hint("##label", "label", m.label if m else "")
-        if changed:
-            undo.by_hand(True)          # the field's own report
-            _macro(table, p.id).label = text
+        if changed:                     # a burst of typing: one step
+            drag(panel, f"label.{p.id}", Command("label_macro", p.id, {"label": text}),
+                 f"label {p.id}", linger=LABEL_LINGER)
         imgui.same_line()
         # in a narrow pane the chips go on a row of their own
         chips = ui.chip_w("+ base", "+ depth") + sp
@@ -2055,16 +2051,18 @@ def macros(panel, router: Router) -> None:
         if ui.chip("+ base"):
             q = panel.reg.get("shape.1.bright") or base_targets(panel)[0]
             # from where the param sits to its fader's end
-            _macro(table, p.id).subs.append(base_sub(q))
-            _macros_edited(table)
+            s = base_sub(q)
+            edit(panel, Command("add_sub", p.id, {"base": s.base, "lo": s.lo, "hi": s.hi}),
+                 label=f"base subscriber of {p.id}")
         if imgui.is_item_hovered():
             ui.tooltip("A param whose base this knob sets")
         imgui.same_line()
         imgui.begin_disabled(not routes)
         if ui.chip("+ depth"):
             r = routes[0]
-            _macro(table, p.id).subs.append(Sub(depth=(r.source, r.target), lo=0.0, hi=1.0))
-            _macros_edited(table)
+            edit(panel, Command("add_sub", p.id, {"route": [r.source, r.target], "lo": 0.0,
+                                                  "hi": 1.0}),
+                 label=f"depth subscriber of {p.id}")
         imgui.end_disabled()
         if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
             ui.tooltip("A route whose depth this knob scales" if routes
@@ -2073,13 +2071,12 @@ def macros(panel, router: Router) -> None:
             dead = None
             for j, s in enumerate(m.subs):
                 imgui.push_id(j)
-                if _sub(panel, router, p.id, s, shared):
+                if _sub(panel, router, p.id, s, shared, j):
                     dead = j
                 imgui.pop_id()
             if dead is not None:
-                undo.push(f"delete subscriber of {m.label or p.id}")   # one undo step
-                m.subs.pop(dead)
-                _macros_edited(table)
+                edit(panel, Command("remove_sub", p.id, {"at": dead}),
+                     label=f"delete subscriber of {m.label or p.id}")
         imgui.pop_id()
     if not drawn:
         imgui.text_disabled(NO_MATCH)
@@ -2121,34 +2118,29 @@ def modifier_sources(panel, router: Router, mid: str | None = None) -> list[tupl
     return out
 
 
-def add_modifier(panel, kind: str, inputs=(), **params: float) -> Modifier:
+def add_modifier(panel, kind: str, inputs=(), **params: float) -> dict | None:
     """"+ modifier": a new `kind` node into the loaded patch, its params
-    declared (`Bindings.add_modifier`); one undo step."""
-    router = router_of(panel)
-    undo.push(f"add modifier {kind}")
-    return router.table.add_modifier(kind, inputs, panel.reg, **params)
+    declared (``add_modifier``); one undo step. The verb's result: the new
+    modifier's ``id``."""
+    return edit(panel, Command("add_modifier", kind, {"inputs": list(inputs),
+                                                      "params": dict(params)}),
+                label=f"add modifier {kind}")
 
 
 def set_modifier_input(panel, mid: str, k: int, source: str) -> None:
     """Input `k` of modifier `mid` reads `source` from now on: the
-    modifier replaced whole (`Bindings.set_modifiers`, its params at their
-    bases), one undo step."""
-    table = router_of(panel).table
-    m = table.modifier(mid)
-    if m is None or not 0 <= k < len(m.inputs) or m.inputs[k] == source:
-        return
-    undo.push(f"modifier input {mid}")
-    table.set_modifier_input(mid, k, source, panel.reg)
+    modifier replaced whole, its params at their bases (``modifier_input``),
+    one undo step."""
+    edit(panel, Command("modifier_input", mid, {"at": k, **({"source": source} if source else {})}),
+         label=f"modifier input {mid}")
 
 
 def remove_modifier(panel, mid: str) -> None:
     """The ×: the modifier and its params go, what fed it wired on to
-    what it fed (`Bindings.remove_modifier`). One undo step, with the
-    library's marks (the modifier may be a GRAPH group's member;
-    the table settles the group, the undo puts the member back)."""
-    router = router_of(panel)
-    undo.push(f"delete modifier {mid}", load=True)
-    router.table.remove_modifier(mid, panel.reg)
+    what it fed (``remove_modifier``). One undo step, with the library's
+    marks (the modifier may be a GRAPH group's member; the table settles
+    the group, the undo puts the member back)."""
+    edit(panel, Command("remove_modifier", mid), label=f"delete modifier {mid}")
 
 
 def modifier_output(router: Router, mid: str) -> float | None:
@@ -2171,7 +2163,7 @@ def _input_combo(panel, router: Router, m: Modifier, k: int,
     if imgui.begin_combo(f"##in{k}", shown):
         for i, lb in enumerate(labels):
             sel, _ = imgui.selectable(f"{lb}##{i}", i == cur)
-            if sel:
+            if sel and i != cur:                # the one it reads: nothing to change
                 set_modifier_input(panel, m.id, k, addrs[i])
         imgui.end_combo()
     if imgui.is_item_hovered():

@@ -131,7 +131,7 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
     quiet()
     click("sub")
     assert len(table.macros["macro.1"].subs) == 1
-    assert [s.label for s in u.stack] == ["delete subscriber of amt"]
+    assert [s.label for s in u.stack] == ["panel: delete subscriber of amt"]
     assert u.undo() and state() == was
     quiet()
     # Replace: one step; the owner comes back with an undo. Keep: none.
