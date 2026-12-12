@@ -58,7 +58,8 @@ class Dev:
 
 
 def node(dev) -> graphview.VNode:
-    return graphview.VNode(f"device:{dev.role}", "device", dev.role, ref=dev)
+    """The device's node as the graph read hands it: its `ref` the device's words."""
+    return graphview.VNode(f"device:{dev.role}", "device", dev.role, ref=graphview.node_ref(dev))
 
 
 class Pane:
@@ -68,6 +69,7 @@ class Pane:
     def __init__(self, r, monkeypatch, dev, width, height=1800, shown=None):
         self.r, self.dev, self.size = r, dev, (width, height)
         r.api.devices = devices.DeviceRegistry(devices=[dev])     # what a request reaches it through
+        r.panel.devices = r.api.devices                            # one list, as the app's
         self.shown = shown if shown is not None else node(dev)
         imgui.get_io().display_size = imgui.ImVec2(width + 40, height + 40)
         self.d = Driver(step=self.frame)

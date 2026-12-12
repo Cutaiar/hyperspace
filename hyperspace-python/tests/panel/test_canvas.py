@@ -343,7 +343,7 @@ def test_a_connected_kinect_is_drawn_with_no_cable(shell_rig, monkeypatch):  # n
         st["patch_only"] = True                     # the app's default (the tests' fixtures turn it off)
         for _ in range(4):
             frame(rig.panel, "graph")
-        assert st["view"].spec is not None, "a loadable patch is open"
+        assert st["view"].loaded, "a loadable patch is open"
         assert "device:room" in graphview.patch_only(st["view"])
         assert "n:device:room" in st["names"].values()                   # on the canvas
     finally:

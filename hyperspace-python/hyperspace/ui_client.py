@@ -100,7 +100,7 @@ from typing import Any
 from imgui_bundle import imgui
 
 from .params import RAW_STEPS, Kind, Widget
-from .surface import PANEL, Batch, ClientsDevice, Command, Reply, Surface
+from .surface import PANEL, Batch, ClientsDevice, Command, Refusal, Reply, Surface
 
 # the events after which a description read before may be out of date
 STALE = ("graph", "params", "patch", "gap")
@@ -246,6 +246,7 @@ class PanelClient:
         d.setdefault("_picked", ())             # (the picked desk control,) …
         d.setdefault("_pad", ())                # (the pad window's read,) once read this frame
         d.setdefault("_status", ())             # (the SYSTEM page's status lines,) once read this frame
+        d.setdefault("_graph", ())              # ((what it was asked with, GRAPH's view),) …
 
     # ---- the frame ----
 
@@ -267,6 +268,7 @@ class PanelClient:
         self._pad = ()
         self._routing = ()
         self._status = ()
+        self._graph = ()
         self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching and asked != self.__dict__.get("_subscribed"):
@@ -620,6 +622,20 @@ class PanelClient:
             self._routing = (self.api.routing(self.me),)
         return self._routing[0]
 
+    def graph(self, opened: frozenset[str] = frozenset()) -> Any:
+        """The deck's graph as GRAPH draws it, as values (`Surface.graph`: a
+        `graphmodel.View`, its `epoch` the graph epoch its ids are good for),
+        its nodes `opened` expanded; read once a frame for the same `opened`,
+        and again after a write this client lands at once (`ask`). None: no
+        router, or refused. The view is the engine's copy: read it, never
+        write into it."""
+        asked = frozenset(opened)
+        held = self.__dict__.get("_graph")
+        if not held or held[0][0] != asked:
+            got = self.api.graph(self.me, sorted(asked))
+            self._graph = ((asked, None if isinstance(got, Refusal) else got),)
+        return self._graph[0][1]
+
     def _stale(self, events: list[dict[str, Any]]) -> None:
         """Forget the descriptions this frame's events may have changed, or
         all of them when the panel is on another deck."""
@@ -807,6 +823,7 @@ class PanelClient:
         reply = self.api.land(Batch(self.me.id, tuple(commands), label), self.me)
         self._heard(reply)
         self._routing = ()
+        self._graph = ()
         return reply
 
     def questions(self) -> list[dict[str, Any]]:
@@ -1120,6 +1137,11 @@ class _PanelDeck:
     def devices(self) -> Any:
         got = getattr(self.panel, "devices", None)
         return got if got is not None else HeldDevices(self.panel)
+
+    @property
+    def device_list(self) -> Any:
+        """The device list the panel holds, None for none: what GRAPH draws a node per device of."""
+        return getattr(self.panel, "devices", None)
 
     @property
     def control(self) -> Any:

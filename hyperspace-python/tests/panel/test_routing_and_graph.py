@@ -10,7 +10,7 @@ from support.paired_axes import ScriptedPad, clear_pad_rows
 from support.paired_axes import rig as pad_rig  # noqa: F401
 from support.ui_shell import frame, rig  # noqa: F401
 
-from hyperspace import devices, graphview, routing, ui_client, ui_graph, ui_routing
+from hyperspace import devices, graphmodel, graphview, routing, ui_client, ui_graph, ui_routing
 from hyperspace.learn import TAKE_OVER, Learn
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.routing import Binding, Bindings, Router
@@ -28,10 +28,11 @@ def test_a_route_added_on_routing_is_a_cable_on_graph_next_frame(rig):  # noqa: 
     frame(rig.panel, "graph")
     view = ui_graph._state(rig.panel)["view"]
     assert sum(1 for c in view.cables if c.kind == "route") == n0 + 1
-    assert any(c.ref is b for c in view.cables)
+    assert any(c.kind == "route" and c.ref.key == graphmodel.row_key(b) for c in view.cables)
     rig.router.table.remove(b)
     frame(rig.panel, "graph")
-    assert not any(c.ref is b for c in ui_graph._state(rig.panel)["view"].cables)
+    assert not any(c.kind == "route" and c.ref.key == graphmodel.row_key(b)
+                   for c in ui_graph._state(rig.panel)["view"].cables)
 
 
 def test_a_cable_from_a_pad_pair_lands_the_row_learn_would(pad_rig):  # noqa: F811

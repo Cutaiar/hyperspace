@@ -21,6 +21,7 @@ from support.ui_shell import (
 from ui_driver import Driver
 
 from hyperspace import (
+    devices,
     graphview,
     kinect,
     playlist,
@@ -353,6 +354,7 @@ class KinectPane:
 
     def __init__(self, r, monkeypatch, dev, width, height=1800):
         self.r, self.dev, self.size = r, dev, (width, height)
+        r.panel.devices = devices.DeviceRegistry(devices=[dev])
         imgui.get_io().display_size = imgui.ImVec2(width + 40, height + 40)
         self.d = Driver(step=self.frame)
         self.d.record(monkeypatch.setattr)
@@ -361,7 +363,8 @@ class KinectPane:
     def frame(self) -> None:
         r = self.r
         st = ui_graph._state(r.panel)
-        node = graphview.VNode(f"device:{self.dev.role}", "device", self.dev.role, ref=self.dev)
+        node = graphview.VNode(f"device:{self.dev.role}", "device", self.dev.role,
+                               ref=graphview.node_ref(self.dev))
         imgui.new_frame()
         imgui.set_next_window_pos(imgui.ImVec2(10, 10))
         imgui.set_next_window_size(imgui.ImVec2(*self.size))
