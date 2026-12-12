@@ -334,6 +334,11 @@ class Surface:
             return Refusal(BAD_COMMAND, "a rows read is a list of param ids")
         return rows.rows(self, by, ids)
 
+    def routing(self, by: Client) -> dict[str, Any]:
+        """`by`'s deck's routes, macros, modifiers and sinks as the ROUTING
+        page draws them, read now (`rows.routing`)."""
+        return rows.routing(self, by)
+
     def gates(self, by: Client, scheme: Any) -> list[dict[str, str]] | Refusal:
         """The switches a row from `scheme` may be gated by on `by`'s deck
         (`rows.gates`)."""
@@ -662,7 +667,7 @@ class Surface:
             elif cmd.verb in media.BIN_VERBS:
                 stacks.add("bins")
             elif cmd.verb in TABLE_VERBS or cmd.verb in BANK_VERBS:   # the deck's stack
-                stacks.add("deck")
+                stacks.add(getattr(got, "stack", "deck"))     # a sink's: the meta controller's
             elif (cmd.verb not in NO_ID and cmd.verb not in LIBRARY_VERBS
                   and cmd.verb not in (*LEARN_VERBS, *PLAYLIST_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
                                        *DEVICE_VERBS, *DISPLAY_VERBS, *MEDIA_VERBS, *HANDS_VERBS)

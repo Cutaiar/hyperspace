@@ -20,6 +20,7 @@ import hyperspace.gamepad as gp
 from hyperspace import apc40, config, devices, osc, routing, ui, ui_routing
 from hyperspace.devicelist import FILE, SCHEMA, DeviceList
 from hyperspace.routing import Binding
+from hyperspace.surface.rows import source_schemes
 
 APC = "Akai APC40"
 REAL_PAD = gp.Pad
@@ -270,7 +271,7 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
     assert r.reg["shape.1.faces"].value != faces            # the primary's A: the file's row
     # ROUTING's combo offers the second pad's axes under its role, after
     # the primary's (no page change: the registry's feeds, the pad's labels)
-    assert ui_routing.source_schemes(r.router) == ["lfo", "env", "seq", "axis", "pair", "touch",
+    assert source_schemes(r.router) == ["lfo", "env", "seq", "axis", "pair", "touch",
                                                    "motion", "axis@p2", "pair@p2", "touch@p2",
                                                    "motion@p2"]
     audio, _ = engine()
@@ -280,7 +281,7 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
     assert offered["axis:LX"] == "axis left stick X"
     # a route on a pad this environment does not list still shows its source
     r.table.add(Binding("axis@p3:RT", "instances.1.amplitude", "position", 1.0))
-    assert "axis@p3" in ui_routing.source_schemes(r.router)
+    assert "axis@p3" in source_schemes(r.router)
     assert r.path.read_text() == text                    # never rewritten
     assert not r.notes
 

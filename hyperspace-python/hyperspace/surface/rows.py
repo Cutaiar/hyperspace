@@ -19,6 +19,9 @@ through `routing.Bindings`' own doors, the ``panel`` role's alone:
   An asking route is a batch of its own.
 - ``unroute`` (`Bindings.remove`): the routes from ``source`` into `id`
   (only those of ``op``, given) taken out, their depth subscribers with them.
+  On a sink row (``source`` out to port `id`), ``unroute`` and ``enable``
+  take it out or switch it, writing `bindings.json`, their step on the
+  meta controller's stack.
 - ``enable`` (`Bindings.enable`): those routes switched ``on`` or off. Waking
   one while another performer holds its param asks Replace / Keep, as
   ``route`` does (*replace* wakes it through `Bindings.replace_owner`), and
@@ -52,7 +55,8 @@ its client and its deck are duck-typed."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+import math
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -61,14 +65,18 @@ from ..learn import LANE_DEPTH, PairAsk, bound, clutch_of, is_auto_clutch, move_
 from ..modifiers import INPUTS as MOD_INPUTS
 from ..modifiers import KINDS as MOD_KINDS
 from ..modifiers import PARAMS as MOD_PARAMS
+from ..modifiers import smooth_motion
 from ..motion import DEFAULT_ROUTE_FEEL, Motion
 from ..params import Kind, part_of
 from ..routing import (
     MOD_OPS,
+    QUALIFIER,
     TURN_OP,
     Binding,
     Sub,
     base_refusal,
+    base_scheme,
+    base_sub,
     is_continuous,
     is_macro,
     meta_row_refusal,
@@ -224,6 +232,11 @@ def check(surface: Any, by: Any, deck: Any, cmd: Command, words: str) -> Landing
     if cmd.verb == "move":
         return _move(surface, by, deck, table, cmd, op)
     hit = _routes(table, cmd, op)
+    if not hit and cmd.verb in ("enable", "unroute"):
+        sinks = [b for b in table.sinks(enabled=False)
+                 if b.source == cmd.args["source"] and b.target == cmd.id]
+        if sinks:
+            return _sinks(table, cmd, sinks)
     if not hit:
         return Refusal(REFUSED, f"no route from {cmd.args['source']} goes into {cmd.id}")
     if cmd.verb == "gate":
@@ -337,6 +350,27 @@ def _ask(surface: Any, by: Any, deck: Any, cmd: Command, make: Callable[[str], A
         return {"verb": cmd.verb, "id": cmd.id, "question": q.id, "said": " ".join(q.words)}
     ask.asks = True     # type: ignore[attr-defined]
     return ask
+
+
+def _sinks(table: Any, cmd: Command, hit: list[Binding]) -> Landing | Refusal:
+    """``enable`` and ``unroute`` on the sink rows from ``source`` out to port
+    `id`: the meta controller's rows, so `bindings.json` is written, and the
+    step is on the meta controller's stack."""
+    if cmd.verb == "enable":
+        on = cmd.args["on"]
+        if not isinstance(on, bool):
+            return Refusal(BAD_VALUE, f"enable {cmd.id} takes on as true or false, not {on!r}")
+
+    def land() -> dict[str, Any]:
+        for b in hit:
+            if cmd.verb == "enable":
+                table.enable(b, on)
+            else:
+                table.remove(b)
+        table.write()
+        return {"verb": cmd.verb, "id": cmd.id, "rows": len(hit)}
+    land.stack = "meta"     # type: ignore[attr-defined]
+    return land
 
 
 def _one(table: Any, cmd: Command, rows: list[Binding]) -> Binding | Refusal:
@@ -553,6 +587,8 @@ def _macro(deck: Any, table: Any, cmd: Command) -> Landing | Refusal:
     if cmd.verb == "add_sub":
         sub = Sub(base=cells.get("base"), depth=cells.get("depth"),
                   lo=cells.get("lo", 0.0), hi=cells.get("hi", 1.0))
+        if sub.base is not None and "lo" not in cells and "hi" not in cells:
+            sub = base_sub(deck.reg.get(sub.base))   # from where it sits to its fader's end
 
         def add() -> dict[str, Any]:
             table.add_sub(cmd.id, sub, deck.reg)
@@ -619,3 +655,201 @@ def _modifier(deck: Any, table: Any, cmd: Command) -> Landing | Refusal:
         notes = table.set_modifier_input(cmd.id, k, src, reg)
         return {"verb": cmd.verb, "id": cmd.id, "at": k, "notes": list(notes or ())}
     return wire
+
+
+# ---- the table as ROUTING reads it ----
+
+DORMANT_OFF_AIR = "dormant off air: lands when this deck is on air"
+DORMANT_AWAY = "dormant: its controller is on the other deck"
+
+
+def dormant_words(reg: Any, router: Any, b: Binding, p: Any) -> str | None:
+    """The line under a row that is dormant because of which deck this is, or
+    None. A deck off air's other rows act: they build the look there, out of
+    the room's sight. Not for a row switched off or with no target, which say
+    so already."""
+    if p is None or not b.enabled:
+        return None
+    if not reg.lands(p):
+        return DORMANT_OFF_AIR
+    if router is None:
+        return None
+    # `lane`: as the pass reads it, a source qualified with the primary's own role is bare
+    return DORMANT_AWAY if router.lane(b.source)[0] in router.sources.away_from(router) else None
+
+
+def _reading(router: Any, source: str | None) -> float | None:
+    """A source address's normalized reading this frame, None while it isn't
+    live (NaN: a hand out of view)."""
+    if not source or router is None:
+        return None
+    scheme, i = router.lane(source)
+    vec = router.feeds.get(scheme)
+    if vec is None or not 0 <= i < len(vec):
+        return None
+    u = float(vec[i])
+    return None if math.isnan(u) else u
+
+
+def _at(router: Any, addrs: Sequence[str | None], addr: str | None) -> int:
+    """Where `addr` is among `addrs`: the same string, else the same lane (a
+    numeric ``hand:7`` is the entry that names its lane ``hand:right.y``);
+    −1 when none."""
+    if addr in addrs:
+        return addrs.index(addr)
+    if addr is None or router is None:
+        return -1
+    lane = router.lane(addr)
+    if lane[1] < 0:
+        return -1
+    return next((k for k, a in enumerate(addrs) if a is not None and router.lane(a) == lane), -1)
+
+
+def source_schemes(router: Any, table: Any = None) -> list[str]:
+    """The continuous schemes a route's source combo offers, in order: the
+    router's (the device registry's continuous schemes, `lfo`, then each
+    listed device's feeds), then any other a performer row names, so a
+    loadable patch's row on a device this environment lacks still shows its
+    source."""
+    out = list(router.schemes())
+    for b in (table if table is not None else router.table).routes():
+        if b.head not in out:                     # its Router key, qualifier and all
+            out.append(b.head)
+    return out
+
+
+def offered_sources(surface: Any, deck: Any, router: Any, table: Any) -> list[list[str]]:
+    """[source, label] a route's source may be: each analyzer's lanes first,
+    by its name and the band's, then each continuous scheme the router lists
+    or a row names that is around (its device published labels, it is fed
+    this frame, or a row names it), one entry per lane, addressed by name
+    where its adapter publishes names. A lane published with an empty label
+    is no lane."""
+    if router is None:
+        return []
+    labels = getattr(router, "labels", {})
+    schemes = source_schemes(router, table)
+    audio = surface._audio(deck) if hasattr(surface, "_audio") else None
+    find = getattr(audio, "analyzer", None)
+
+    def listed(ident: str) -> Any:
+        return find(ident) if find is not None else None
+    analyzers = [sc for sc in schemes if base_scheme(sc) == "lane"]
+    words = {}
+    for sc in analyzers:
+        ident = sc.partition(QUALIFIER)[2]
+        lst = listed(ident)
+        words[sc] = lst.label if lst is not None else ident
+    out: list[list[str]] = []
+    for scheme in analyzers:
+        ident = scheme.partition(QUALIFIER)[2]
+        who = words[scheme]
+        if who != ident and list(words.values()).count(who) > 1:
+            who = f"{who} ({ident})"
+        lst = listed(ident)
+        names = list(labels.get(scheme) or (lst.chain.band_names if lst is not None else []))
+        named = [b.index + 1 for b in table.bindings if b.head == scheme]
+        n = len(names) or max(named, default=0)
+        out += [[f"{scheme}:{i}", f"{who} {names[i] if i < len(names) else i}"] for i in range(n)]
+    for scheme in schemes:
+        if scheme in analyzers:
+            continue
+        names = labels.get(scheme) or []
+        vec = router.feeds.get(scheme)
+        used = any(b.head == scheme for b in table.bindings)
+        if not (names or vec is not None or used):
+            continue
+        named = [b.index + 1 for b in table.bindings if b.head == scheme]
+        n = len(names) or (len(vec) if vec is not None else 0) or max(named, default=0)
+        out += [[router.address(scheme, i), f"{scheme} {names[i] if i < len(names) else i}"]
+                for i in range(n) if not (i < len(names) and names[i] == "")]
+    return out
+
+
+def _route_cells(router: Any, table: Any, reg: Any, b: Binding, srcs: list[str],
+                 gates: list[str | None]) -> dict[str, Any]:
+    p = reg.get(b.target)
+    feel = None if router is None else router.source_feel(b.scheme)
+    on = b.motion is not None and b.motion.on
+    return {"source": b.source, "target": b.target, "op": b.op, "depth": b.value,
+            "rest": b.rest, "rest_auto": router.rest_of(b.source) if router is not None else 0.5,
+            "scale": b.scale, "when": b.when, "enabled": bool(b.enabled), "scheme": b.scheme,
+            "feel": None if b.motion is None else b.motion.to_json(),
+            "feel_auto": feel.describe() if feel is not None and feel.on else None,
+            "words": router.describe(b) if router is not None else b.describe(),
+            "label": None if p is None else (p.label or b.target), "exists": p is not None,
+            "modulatable": bool(p is not None and p.modulatable),
+            "wraps": bool(p is not None and p.wrap), "whole_circle": whole_circle(b.source),
+            "scaled": [mid for mid, _ in table.depth_subs(b)],
+            "dormant": dormant_words(reg, router, b, p),
+            "reading": _reading(router, b.source),
+            "felt": router.felt_now(b) if on and router is not None else None,
+            "at_source": _at(router, srcs, b.source), "at_gate": _at(router, gates, b.when)}
+
+
+def routing(surface: Any, by: Any) -> dict[str, Any]:
+    """`by`'s deck's table as the ROUTING page draws it, read now: ``routes``,
+    each its cells (`_route_cells`: source, target, op, depth, rest and its
+    source's own, scale, gate, feel and its source's own, the router's
+    words, the target's label and whether it exists, is modulatable and
+    wraps, the macros scaling it, why it is dormant, its source's reading and
+    what its feel makes of it this frame, and where its source and gate are
+    among ``sources`` and ``gates``); ``sources``, [address, label] a route
+    may read (`offered_sources`); ``gates``, [address, label] a row may be
+    gated by; ``macros``, each macro param's ``label`` and ``subs`` (a base
+    subscriber's ``base``, a depth one's ``route`` [source, target], ``lo``,
+    ``hi``); ``shared``, each param more than one macro base-subscribes, and
+    the macros; ``modifiers``, each its ``id``, ``n``, ``kind``, ``inputs``
+    and where each is among ``sources`` and the other modifiers' lanes,
+    its output ``address`` and kind of output, its ``params`` the registry
+    has, its ``output`` and first input's reading this frame, and a smooth
+    one's ``feel``; ``sinks``, each its source, target, ``enabled`` and
+    words; and ``dropped``, the rows the last load dropped, in words. All
+    empty with no table."""
+    deck = surface.deck_of(by)
+    table = table_of(deck)
+    out: dict[str, Any] = {"routes": [], "sources": [], "gates": [], "macros": {}, "shared": {},
+                           "modifiers": [], "sinks": [], "dropped": []}
+    if table is None:
+        return out
+    router, reg = getattr(deck, "router", None), deck.reg
+    sources = offered_sources(surface, deck, router, table)
+    gates = [[router.address(scheme, i), lb] for scheme, lanes in
+             getattr(router, "gates", {}).items() for i, lb in lanes] if router is not None else []
+    srcs, gs = [a for a, _ in sources], [None, *(a for a, _ in gates)]
+    out["sources"], out["gates"] = sources, gates
+    out["routes"] = [_route_cells(router, table, reg, b, srcs, gs) for b in table.routes()]
+    macros = getattr(table, "macros", {}) or {}
+    ids = [p.id for p in reg.group("macro")] if hasattr(reg, "group") else []
+    out["macros"] = {mid: {"label": macros[mid].label if mid in macros else "",
+                           "subs": [{"base": s.base, "route": None if s.depth is None else list(s.depth),
+                                     "lo": s.lo, "hi": s.hi} for s in
+                                    (macros[mid].subs if mid in macros else [])]}
+                     for mid in ids}
+    by_base: dict[str, list[str]] = {}
+    for mid, m in macros.items():
+        for s in m.subs:
+            if s.base is not None and mid not in by_base.setdefault(s.base, []):
+                by_base[s.base].append(mid)
+    out["shared"] = {pid: sorted(mids) for pid, mids in by_base.items() if len(mids) > 1}
+    lanes = {x.address: f"mod {x.n} {x.kind}" for x in table.modifiers}
+    for m in table.modifiers:
+        offered = [a for a in srcs if not a.startswith("mod:")] + [
+            a for a in lanes if a != m.address]
+        out["modifiers"].append({
+            "id": m.id, "n": m.n, "kind": m.kind, "inputs": list(m.inputs),
+            "at_inputs": [_at(router, offered, a) if a else -1 for a in m.inputs],
+            "address": m.address, "out": m.out,
+            "params": [{"pid": f"{m.id}.{sp.key}", "label": sp.label, "kind": sp.kind}
+                       for sp in MOD_PARAMS[m.kind] if f"{m.id}.{sp.key}" in reg],
+            "output": _reading(router, m.address),
+            "input": _reading(router, m.inputs[0] if m.inputs else None),
+            "feel": smooth_motion(m.params).to_json() if m.kind == "smooth" else None})
+    out["mod_sources"] = [[a, lb] for a, lb in sources if not a.startswith("mod:")] + [
+        [a, lb] for a, lb in lanes.items()]
+    out["sinks"] = [{"source": b.source, "target": b.target, "enabled": bool(b.enabled),
+                     "scheme": b.scheme,
+                     "words": router.describe(b) if router is not None else b.describe()}
+                    for b in table.sinks(enabled=False)]
+    out["dropped"] = [b.describe() for b, _ in getattr(table, "dropped", ()) or ()]
+    return out

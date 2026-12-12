@@ -16,6 +16,7 @@ from hyperspace import devices as D
 from hyperspace import ui, ui_analyzers, ui_client, ui_routing, ui_spectrogram, undo
 from hyperspace.audio import AudioEngine, Bus
 from hyperspace.bandshape import F_HI, F_LO, Q_HI, Q_LO, edges
+from hyperspace.routing import Binding
 
 
 @pytest.fixture()
@@ -95,7 +96,11 @@ def test_the_route_picker_lists_an_analyzers_lanes_by_its_name(rig):
     mine = [(a, w) for a, w in got if a.startswith("lane@scar-1:")]
     assert mine[0] == ("lane@scar-1:0", "kick sub") and len(mine) == 6
     assert [a for a, _ in got][:6] == [a for a, _ in mine], "an analyzer's lanes lead the list"
-    assert ui_routing.analyzer_words(rig.panel, "lane@gone") == "gone"
+    router.schemes = lambda: ["lfo", "lane@scar-1", "lane@gone"]
+    router.table.add(Binding("lane@gone:0", "shape.1.speed", "push", 0.1))   # a row names it
+    ui_client.of(rig.panel).frame()                 # the next frame's read
+    gone = [w for a, w in ui_routing._sources(rig.panel, router) if a.startswith("lane@gone:")]
+    assert gone == ["gone 0"], "an analyzer the engine does not list is named by its id"
 
 
 def test_system_lists_each_analyzer_under_the_interface_it_hears():
