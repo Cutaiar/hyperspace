@@ -10,16 +10,16 @@ perspective while it is a lattice, and where the motion is in its turn;
 then any other param the node has under a header of its own, so the panel
 shows every one of the node's params.
 
-Every value is read through the registry by its id, never off the deck's
-render state. On the kit (`ui_fields`) where it is there; else the stock
-widgets, one row per param.
+Every value is read through the panel's client (`ui_client`) by its id,
+never off the deck's registry or render state. On the kit (`ui_fields`)
+where it is there; else the stock widgets, one row per param.
 """
 
 from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import field, ui, ui_fields, ui_kit
+from . import field, ui, ui_client, ui_fields, ui_kit
 from .params import INSTANCES_GROUP, INSTANCES_KEYS, Kind
 
 COPIES = "copies"
@@ -34,8 +34,19 @@ def ids(node: str) -> dict[str, tuple[str, ...]]:
 
 
 def value(panel, pid: str) -> float:
-    """`pid`'s effective value: what the copies are now."""
-    return float(panel.reg[pid].value)
+    """`pid`'s effective value: what the copies are now; 0 for an id the deck
+    lacks or the mirror holds nothing of (no copies past one, no motion, a
+    flat layout)."""
+    c = ui_client.of(panel)
+    v = c.view(pid) if c is not None else None
+    got = v.value if v is not None else None
+    return 0.0 if got is None else float(got)
+
+
+def has(panel, pid: str) -> bool:
+    """Does the deck have `pid`, as its description says?"""
+    c = ui_client.of(panel)
+    return c is not None and c.describe(pid) is not None
 
 
 def of_line(into: str | None) -> str:
@@ -54,11 +65,11 @@ def spec(panel, node: str) -> list:
     if value(panel, pid("count")) > 1:
         # a select under its label: as tall as `ui_fields.labelled` draws it
         out.append([(p, ui_fields.labelled_h(panel, p))
-                    for p in (pid("layout"), pid("motion"))])
+                    for p in (pid("layout"), pid("motion")) if has(panel, p)])
         if int(value(panel, pid("motion"))):
             out.append([(pid("amplitude"), fh), (pid("rate"), fh)])
             out.append([(pid("phase"), fh)])
-        if field.is_3d(int(value(panel, pid("layout")))):
+        if int(value(panel, pid("layout"))) in field.LAYOUTS_3D:
             out.append([(pid("spacing"), fh), (pid("perspective"), fh)])
         else:
             out.append([(pid("spacing"), fh)])
@@ -80,17 +91,16 @@ def draw(panel, node: str, pids, into: str | None = None, title: str = "") -> No
 
 
 def _draw(panel, node: str, pids, into: str | None) -> None:
-    reg = panel.reg
     kit = ui_kit.ready()
     for title, group in SECTIONS:
-        if not any(pid in reg for pid in ids(node)[title]):
+        if not any(has(panel, pid) for pid in ids(node)[title]):
             continue
         imgui.spacing()
         panel._section(title, group)
         imgui.push_text_wrap_pos(0.0)          # (the pane's width: long lines wrap)
         imgui.text_disabled(of_line(into))
         imgui.pop_text_wrap_pos()
-        form = [[c for c in row if c[0] in reg] for row in spec(panel, node)]
+        form = [[c for c in row if has(panel, c[0])] for row in spec(panel, node)]
         form = [row for row in form if row]
         if kit:
             k = ui_kit.begin(panel)
@@ -100,7 +110,7 @@ def _draw(panel, node: str, pids, into: str | None) -> None:
             for pid in cells(form):
                 _stock(panel, pid)
     named = {pid for t in ids(node).values() for pid in t}
-    rest = [pid for pid in pids if pid not in named and pid in reg]
+    rest = [pid for pid in pids if pid not in named and has(panel, pid)]
     if rest:
         imgui.spacing()
         panel._section(OTHER)
@@ -121,7 +131,7 @@ def _cell(panel, k, node: str, key: str, rect) -> None:
 
 def _stock(panel, pid: str) -> None:
     """One param as the stock widget for its kind, without the kit."""
-    kind = panel._real(panel.reg[pid]).kind
+    kind = panel._view(pid).kind
     if kind is Kind.CONTINUOUS:
         panel._slider(pid)
     elif kind is Kind.TOGGLE:
