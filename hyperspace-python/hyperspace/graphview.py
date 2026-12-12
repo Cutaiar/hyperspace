@@ -206,6 +206,11 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
 )
 from .graphmodel import scene_links as graphmodel_links
 from .groupwords import group_title
+from .nodespec import (  # noqa: F401 — read as graphview.GRIP_KINDS
+    GRIP_KINDS,
+    NODE_MODE_RGB,
+    POSE_KINDS,
+)
 from .params import PATCH_GROUPS, Kind, Param, Registry, rename_keys
 from .routing import (
     MOD_OPS,
@@ -1078,13 +1083,6 @@ def slot_names(spec, effect: str) -> list[str]:
     at = next((e for e in (getattr(spec, "effects", None) or ()) if e.name == effect), None)
     return ([x.name for x in at.slot_list()] if at is not None
             else [rgraph.slot_name(effect, 1)])
-
-
-# the kinds a mover may hold, never a camera: the grip any geometry node (it
-# moves the world object itself); the movers that write a node's pose params
-# (the poi, the totem, the mouse, the sticks) the nodes that have them
-GRIP_KINDS = (SHAPE_KIND, "cloud", "hands")
-POSE_KINDS = (SHAPE_KIND, "cloud")
 
 
 def mover_targets(spec, kinds: tuple[str, ...] = POSE_KINDS) -> list[str]:
@@ -2275,9 +2273,6 @@ NODE_PIN = "node"          # the pin such a cable lands on when its param's port
 UNDER_NODE_MODE = "  (under node mode)"
 NODE_MODE_HOLDS = "off: node mode holds this param, back on leave"
 LOOP_OFF = "off: a loop needs a delay"
-# its colour, read by the canvas and the on-screen desk (not in `ui`: `ui_graph` is made
-# while `ui` is being imported, and reads this at its top)
-NODE_MODE_RGB = (0.30, 0.90, 0.55)
 LEAVE_WORDS = "a node mode cable is no row: leave the node to end it (right-click, or the side pane)"
 
 

@@ -29,7 +29,7 @@ Top to bottom (`SECTIONS`):
   in its adapter's words with any macro scaling it, a desk or meta controller control, a
   macro that sets its base (`drivers`) — a click opens ROUTING filtered
   to the input. An input nothing drives offers "+ <source>" there: a
-  push route at the factory depth (routing.PATTERN_DEPTH) from the source
+  push route at the factory depth (patterns.PATTERN_DEPTH) from the source
   the convention puts on it
   (`suggest`: lane k for SCALE … SHARP, the factory's layout; LFO 1 and
   LFO 2 for HUE and SPREAD), into the loaded patch, staying on this
@@ -59,12 +59,11 @@ from __future__ import annotations
 from imgui_bundle import imgui
 
 from . import patterns, ui, ui_client, ui_nav, ui_routing
-from .params import Kind
+from .nodespec import SHAPE_KIND
+from .paramspec import Kind
 from .patterns import INPUTS, MODES, N_INPUTS
-from .routing import PATTERN_DEPTH
 from .surface import Command
 from .surface.pictures import SWATCH_KIND
-from .view import SHAPE_KIND
 
 # each section's params by their keys, under the node's id
 MODE, MIX = "mode", "mix"
@@ -96,7 +95,7 @@ FACES_OFF = "Faces is off"
 FLAT_NOTE = "a plain fill: no pattern runs, so the inputs do nothing"
 FLAT_ROW = "flat reads no input"
 HINT = "right-click an input: learn a knob or a hand"
-ROUTE_DEPTH = PATTERN_DEPTH   # a "+ source" route's push depth: the factory's
+ROUTE_DEPTH = patterns.PATTERN_DEPTH   # a "+ source" route's push depth: the factory's
 SUGGEST = {patterns.HUE: "lfo:0", patterns.SPREAD: "lfo:1"}   # the rest: lane k
 ROUTING_TIP = "Open routing on this input."
 LINK_MAX = 0.62        # of the row's width, at most, for what drives it

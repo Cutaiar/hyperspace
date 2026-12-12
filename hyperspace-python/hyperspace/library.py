@@ -118,11 +118,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import libraryspec, undo
 from . import patches as patchdoc
 from . import schema as schemawords
-from . import undo
 from .groupwords import group_word
 from .hot_slots import DeckInstallSlots, DeckLibrarySlots
+from .libraryspec import LibraryError
 from .params import (
     F_KEYS,
     PATCH_GROUPS,
@@ -137,7 +138,7 @@ SLOTS = 24                # the bank: F1–F8, then the desk's clip rows 4 and 5
 # never shorter. It is imported from params, where the F-keys' load / save
 # triggers are declared (params may not import library); `library.F_KEYS`
 # is the name the rest of the app reads.
-LOADABLE = "loadable"       # the loadable patches' group and folder, a document kind (loadable.py)
+LOADABLE = libraryspec.LOADABLE   # the loadable patches' group and folder, a document kind (loadable.py)
 # the new loadable patch's name (`LoadedPatch.new`), until it is saved
 UNTITLED_PATCH = "untitled"
 # <root>/patches/<slug>.json: the patches — a group of nodes
@@ -153,7 +154,7 @@ UNTITLED_PATCH = "untitled"
 # ``<root>/patches/<group>/<slug>.json`` (`group_dir`) — never listed among
 # the spawnable patches (`_files` reads ``patches/`` one level), opened from
 # its group's strip (`load`: a spawn that replaces the group's values)
-PATCHES = "patches"
+PATCHES = libraryspec.PATCHES
 PATCH_SCHEMA = patchdoc.SCHEMA          # "hyperspace.patch/6"
 PATCH_SPAWNED = "a patch is spawned, not loaded"
 # what `read_patch` says of a patch of one group asked for by name
@@ -165,7 +166,7 @@ NOT_GROUP_WORDS = "{file} is {what}, not a patch of the {group} group"
 RENAMABLE = (LOADABLE, PATCHES)
 # a playlist (playlist.py), a kind of its own in ``<root>/playlists/``,
 # read and written here and never landed: it names loadable patches, and holds no look
-PLAYLISTS = "playlists"
+PLAYLISTS = libraryspec.PLAYLISTS
 PLAYLIST_KIND, PLAYLIST_VERSION = "hyperspace.playlist", 1
 PLAYLIST_LANDED = "a playlist is played, not loaded"
 # <home>/trash/<group>/: a loadable patch file as it was, copied there before a
@@ -184,7 +185,7 @@ DEFAULT_HOME = Path("~/Hyperspace")
 INSTALL_KIND = "hyperspace.install"
 INSTALL_VERSION = 2
 INSTALL_SCHEMA = f"{INSTALL_KIND}/{INSTALL_VERSION}"
-INSTALLS = "installs"
+INSTALLS = libraryspec.INSTALLS
 INSTALL_SUFFIX = ".json"
 TUNING = "tuning"                   # an install file's key for the meta controller's values
 PLAYS = "plays"                     # the playlist a launch starts by itself
@@ -239,11 +240,7 @@ DEFAULT_NAME = "default"
 # is the fresh values. Their params are untouched: the effects are the graph's
 # (the FX page stays). `fx`: not a useful representation of shaders. `hands`:
 # the feel keeps its defaults, and a patch that wants other ones says so itself
-NO_PRESETS = ("fx", "hands")
-
-
-class LibraryError(Exception):
-    pass
+NO_PRESETS = libraryspec.NO_PRESETS
 
 
 def _meta_of(reg):

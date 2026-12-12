@@ -39,6 +39,14 @@ LANES = AXES + DIAL_LANES
 LANE_LABELS = AXIS_LABELS + DIAL_LABELS
 LANE_RESTS = AXIS_RESTS + (0.0,) * len(DIAL_LANES)
 
+# the D-pad is the hat, a GLFW bitmask
+HAT_UP, HAT_RIGHT, HAT_DOWN, HAT_LEFT = 1, 2, 4, 8
+HATS = {"N": HAT_UP, "E": HAT_RIGHT, "S": HAT_DOWN, "W": HAT_LEFT}
+# the Xbox pad's buttons, the names a row's source spells (pad:<BUTTON>), by raw index
+BUTTONS = {n: CANON[n] for n in ("S", "E", "W", "N", "LB", "RB", "VIEW", "MENU", "GUIDE",
+                                 "LSTICK", "RSTICK", "SHARE")}
+DEADZONE = 0.18     # a stick's dead radius, as a fraction of its travel
+
 BUTTON_WORDS = {
     "LB": "left bumper", "RB": "right bumper", "VIEW": "BACK (View)",
     "MENU": "START (Menu)", "GUIDE": "Xbox button", "SHARE": "Share",

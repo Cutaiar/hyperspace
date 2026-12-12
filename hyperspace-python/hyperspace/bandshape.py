@@ -20,6 +20,7 @@ import numpy as np
 
 F_LO, F_HI = 20.0, 20000.0     # centre frequency range, Hz
 Q_LO, Q_HI = 0.1, 20.0         # from ten octaves wide to a sliver
+N_MAX = 16                     # an analyzer's bands, at most
 BUTTER_ORDER = 4
 
 _SQRT_2LN2 = math.sqrt(2 * math.log(2))

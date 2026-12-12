@@ -77,7 +77,7 @@ LFO 2's lane reads NaN (dormant). The membership is the loadable patch's
 ``"lfos"`` key and part of undo; `declare` is this kind's half of
 `Bank.bind`.
 
-Nothing here imports from the host but the leaf `modbank`: the clock,
+Nothing here imports from the host but the leaves `modbank` and `modspec`: the clock,
 the registry and the router are duck-typed arguments, the boundary rule
 hands/ has (tests/modulators/test_boundary.py).
 """
@@ -90,10 +90,11 @@ from dataclasses import dataclass, field
 from typing import ClassVar
 
 from .modbank import MAX, Bank  # noqa: F401 — lfo.MAX: the cap, 16
+from .modspec import LFO_GROUP, LFO_REST, LFO_SYNCS
 from .writes import Observed, cell
 
 SHAPES = ["sine", "tri", "saw", "square", "random"]
-SYNCS = ["Hz", "4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/16"]
+SYNCS = LFO_SYNCS
 # a note division's cycles per beat, the tapped beat counted as a quarter
 DIVISIONS = {"1/2": 1 / 2, "1/4": 1.0, "1/8": 2.0, "1/16": 4.0}
 # a bar division's bars per cycle: its cycles per beat are 1 / (bars · the
@@ -102,8 +103,8 @@ BARS = {"4 bars": 4, "2 bars": 2, "1 bar": 1}
 BEATS_PER_BAR = 4     # a clock that names no meter (a test's) is in 4/4
 RATE_LO, RATE_HI = 0.01, 20.0
 N = 4                 # the default bank: LFO 1–4 (a file without "lfos")
-REST = 0.5
-GROUP = "lfo"
+REST = LFO_REST
+GROUP = LFO_GROUP
 RANDOM = SHAPES.index("random")
 # the knobs that feed an LFO's node in the modulation patch, in the order
 # `declare` makes them (modgraph.LFO_KNOBS, which the router reads)

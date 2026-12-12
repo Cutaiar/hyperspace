@@ -9,9 +9,8 @@ from typing import Protocol
 
 from . import ids
 from .source import FETCHING, MISSING, Source, error
-from .still import STILL_EXT, StillSource
-
-VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".gif", ".avi"}   # = video.VIDEO_EXT
+from .spec import STILL_EXT, VIDEO_EXT
+from .still import StillSource
 
 
 class Resolver(Protocol):

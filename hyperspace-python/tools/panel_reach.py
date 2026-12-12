@@ -17,9 +17,15 @@ models, lanes, layout and gesture words in `pads`; a player's duty, `duty`; a ba
 edges and curves, `bandshape`; the Kinect's numbers, `kinectspec`; crop quads
 as values, `cropquads`; a fitted body's joints and bounds, `bodyspec`; an
 envelope's curve, `adsr`; the APC40's protocol numbers and layout,
-`apc40spec`; a display's surface as a value and its geometry, `surfaces`;
-GRAPH's model as values and the words on its pins, `graphmodel`) is
-static to the panel, which may import it.
+`apc40spec`; a display's surface as a value and its geometry, `surfaces`; a
+control's taper, `tapers`; the instances' layouts, `field`; a group's words,
+`groupwords`; a param's kind, widget and planes, `paramspec`; a node's kinds,
+`nodespec`; the modulators' and the clock's words, `modspec`; the library's
+kinds, `libraryspec`; the hands' words and numbers, `hands.spec`; media's
+words, `media.spec`; GRAPH's model as values and the words on its pins,
+`graphmodel`) is static to the panel, which may import it.
+`engine_imports` lists every import a panel module makes of an engine module
+that is none of these.
 
 A **site** is one maximal expression the panel evaluates against the engine:
 an attribute chain, a subscript or a call whose root is
@@ -91,7 +97,8 @@ RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/3"
 # held to the standard library, `PURE_LIBS` and the other leaves here
 # (tests/contracts/test_panel_reach.py).
 PURE = ("motion", "patterns", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "duty", "bandshape",
-        "bodyspec", "cropquads", "kinectspec", "adsr", "apc40spec", "surfaces", "graphmodel")
+        "bodyspec", "cropquads", "kinectspec", "adsr", "apc40spec", "surfaces", "tapers", "field", "groupwords",
+        "paramspec", "nodespec", "modspec", "libraryspec", "hands.spec", "media.spec", "graphmodel")
 PURE_LIBS = ("numpy",)      # the outside libraries a pure leaf may import: no engine state
 
 
@@ -730,6 +737,56 @@ def widget_sites(scans: list[Scan], sites: list[dict]) -> list[dict]:
                         "how": "widget", "kind": "write", "class": cls,
                         "chain": f"{hit[0]}.{hit[1]}()"})
     return out
+
+
+def _imported_module(name: str, mods: set[str]) -> str:
+    """The longest prefix of the dotted `name` that is a module or package of `mods`."""
+    parts = name.split(".")
+    for n in range(len(parts), 0, -1):
+        cand = ".".join(parts[:n])
+        if cand in mods:
+            return cand
+    return name
+
+
+def allowed_import(mod: str) -> bool:
+    """May a panel module import `mod`: another panel module, a panel library, the
+    control API or a pure leaf."""
+    return is_panel(mod) or is_lib(mod) or mod in PURE
+
+
+def engine_imports(pkg: Path = PKG) -> list[dict]:
+    """Every import a panel module makes of an engine module that `allowed_import`
+    refuses, nested imports included: one row per imported module per statement,
+    with the names the statement takes from it."""
+    allmods = {module_name(p, pkg) for p in pkg.rglob("*.py")} - {""}
+    out: list[dict] = []
+    for path in panel_files(pkg):
+        mod = module_name(path, pkg)
+        here = mod.split(".")[:-1]
+        for n in ast.walk(ast.parse(path.read_text())):
+            found: dict[str, list[str]] = defaultdict(list)
+            if isinstance(n, ast.ImportFrom):
+                if n.level:
+                    base = ".".join([*here[: len(here) - (n.level - 1)],
+                                     *(n.module.split(".") if n.module else [])])
+                elif n.module == "hyperspace" or (n.module or "").startswith("hyperspace."):
+                    base = (n.module or "").removeprefix("hyperspace").lstrip(".")
+                else:
+                    continue
+                for a in n.names:
+                    full = f"{base}.{a.name}" if base else a.name
+                    target = _imported_module(full, allmods)
+                    found[target].append("" if target == full else a.name)
+            elif isinstance(n, ast.Import):
+                for a in n.names:
+                    if a.name.startswith("hyperspace."):
+                        found[_imported_module(a.name.removeprefix("hyperspace."), allmods)].append("")
+            for target, names in found.items():
+                if not allowed_import(target):
+                    out.append({"module": mod, "line": n.lineno, "imports": target,
+                                "names": sorted(x for x in names if x)})
+    return sorted(out, key=lambda r: (r["module"], r["line"], r["imports"]))
 
 
 def scan(pkg: Path = PKG) -> dict:
