@@ -12,7 +12,8 @@ site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
 `fonts`, and `pinch`, the trackpad's input to the panel's windows) and the
 control API (`API`: `surface`) are neither side. Every
 other module of the package is the engine; of it, a leaf of pure functions
-and constants (`PURE`: `motion`) is static to the panel, which may import it.
+and constants (`PURE`: `motion`, and a pad's models, lanes and gesture words
+in `pads`) is static to the panel, which may import it.
 
 A **site** is one maximal expression the panel evaluates against the engine:
 an attribute chain, a subscript or a call whose root is
@@ -76,8 +77,8 @@ RATCHET = ("reaches", "undo")
 # how `ratchet_counts` measures: a change to the scan that moves the counts bumps it
 RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/3"
 # Engine leaves of pure functions and constants: every site into one is static. Each is
-# held to importing nothing from the package (tests/contracts/test_panel_reach.py).
-PURE = ("motion",)
+# held to the standard library and the other leaves here (tests/contracts/test_panel_reach.py).
+PURE = ("motion", "pads.models", "pads.gesture", "pads.lanes")
 
 
 def panel_files(pkg: Path = PKG) -> list[Path]:
@@ -218,7 +219,8 @@ FLOW = re.compile(r"(modal|sheet|question|conflict|confirm|pending|picking|armed
 
 def _pure(how: str) -> bool:
     """Whether a site's root is an import of a pure leaf (`PURE`)."""
-    return how.startswith("import:") and how.removeprefix("import:").split(".")[0] in PURE
+    m = how.removeprefix("import:")
+    return how.startswith("import:") and (m in PURE or m.split(".")[0] in PURE)
 
 
 def _getattr(node: ast.AST) -> tuple[ast.expr, str] | None:
@@ -368,7 +370,7 @@ class Scan(ast.NodeVisitor):
         if rid in self.imports and self._local(rid) is None:
             m = self.imports[rid]
             top = m.split(".")[0]
-            if top in PURE:
+            if m in PURE or top in PURE:
                 return "import:" + m, "static", names
             cls = MODULE_CLASS.get(m) or MODULE_CLASS.get(top) or "param"
             return "import:" + m, cls, names
