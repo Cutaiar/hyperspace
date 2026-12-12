@@ -27,7 +27,7 @@ their net, ARCHITECTURE §3.10):
   it) put back (`Library.restore_trash`, never over a file);
 - ``empty_trash``, named by no id: every file the trash lists deleted for
   good (`Library.empty_trash`);
-- ``move``: the loadable patch ``name`` moved into ``folder`` (``""``: the
+- ``move_patch``: the loadable patch ``name`` moved into ``folder`` (``""``: the
   top) (`Library.move`);
 - ``save_new``: the client's deck saved as a new loadable patch ``name``,
   never over a file, taking the next empty pad (`Install.save_named`); with
@@ -396,9 +396,9 @@ def _file_checked(lib: Any, cmd: Any) -> Landing | Refusal:
                                                    {"name": to, "was": name})[1], warn=True)
     folder = args["folder"]
     if group != LOADABLE:
-        return Refusal(REFUSED, f"move moves a loadable patch; {group} has no folders")
+        return Refusal(REFUSED, f"move_patch moves a loadable patch; {group} has no folders")
     if not isinstance(folder, str):
-        return Refusal(BAD_VALUE, f"move takes folder as words, not {folder!r}")
+        return Refusal(BAD_VALUE, f"move_patch takes folder as words, not {folder!r}")
     key = fold_folder(folder.strip().strip("/"))
     if key is None or (key and key not in {fold_folder(f) for f in lib.folders()}):
         return Refusal(NOTHING, f"no folder {folder!r} in {LOADABLE}")

@@ -262,7 +262,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field, replace
 from functools import cache, lru_cache
 from pathlib import Path
-from typing import NamedTuple, Protocol
+from typing import Any, NamedTuple, Protocol
 
 import numpy as np
 
@@ -2633,7 +2633,16 @@ class Bindings:
         if target is not None:
             b.target = target
         self.rows_serial = getattr(self, "rows_serial", 0) + 1
+        if b.is_midi:
+            self.redraw(b)
         self._follow_route(old, (b.source, b.target))
+
+    def redraw(self, b: Binding | None = None) -> None:
+        """A desk row changed: the MIDI adapter redraws the desk, and only
+        redraws (no base moved, so the faders keep their catch)."""
+        if b is not None:
+            b.last_out = None
+        self.redraw_serial = getattr(self, "redraw_serial", 0) + 1
 
     def _follow_route(self, old: tuple[str, str], new: tuple[str, str] | None) -> None:
         """The route `old` moved to `new` (None: it is gone). While another
@@ -2817,10 +2826,30 @@ class Bindings:
         self.rows_serial = getattr(self, "rows_serial", 0) + 1
         self.dropped, self.notes = [], []
 
+    TUNED = ("op", "value", "rest", "scale", "motion", "when")   # the cells `tune` sets
+
+    def tune(self, b: Binding, **cells: Any) -> None:
+        """A row's cells (`TUNED`: its op, depth, rest, scale, feel and gate)
+        set in place. Raises `ValueError` before anything moves for a cell
+        it does not set, or for the row they would make that the referee
+        refuses (`refusal`): an op its source has not."""
+        bad = sorted(set(cells) - set(self.TUNED))
+        if bad:
+            raise ValueError(f"a row's cells are {', '.join(self.TUNED)}, not {', '.join(bad)}")
+        why = self.refusal(replace(b, **cells))
+        if why is not None:
+            raise ValueError(why)
+        for k, v in cells.items():
+            setattr(b, k, v)
+        self.rows_serial = getattr(self, "rows_serial", 0) + 1
+        self.dropped, self.notes = [], []
+
     def remove(self, b: Binding) -> None:
         """Take a row out; a route's depth subscribers go with it unless
         another route has the same (source, target)."""
         self.bindings = [x for x in self.bindings if x is not b]
+        if b.is_midi:
+            self.redraw()
         if is_meta_row(b):
             self._share()                 # gone from every deck
         if b.op in MOD_OPS:

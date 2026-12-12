@@ -7,6 +7,7 @@ pictures by name."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import pytest
@@ -108,15 +109,17 @@ def test_unroute_takes_the_routes_from_a_source_out_in_one_step(rig):
     assert _land(rig, Command("unroute", BRIGHT, {"source": LANE})).refusal.code == "refused"
 
 
-def test_enable_switches_a_route_and_waking_one_on_a_taken_param_is_refused(rig):
+def test_enable_switches_a_route_and_waking_one_on_a_taken_param_asks_replace_or_keep(rig):
     rig.table.add(Binding(LANE, BRIGHT, "push", 0.25))
     assert _land(rig, Command("enable", BRIGHT, {"source": LANE, "on": False})).ok
     assert _routes(rig) == [(LANE, "push", 0.25, False)]
     rig.table.add(Binding("hand:0", BRIGHT, "push", 0.5))
     reply = _land(rig, Command("enable", BRIGHT, {"source": LANE, "on": True}))
-    assert reply.refusal.code == "refused"
+    assert reply.ok and "question" in reply.results[0]
     assert (LANE, "push", 0.25, False) in _routes(rig)
-    assert _land(rig, Command("enable", BRIGHT, {"source": "hand:0", "on": "yes"})).refusal.code \
+    got = _land(rig, Command("answer", reply.results[0]["question"], {"choice": "replace"}))
+    assert got.ok and _routes(rig) == [(LANE, "push", 0.25, True)]
+    assert _land(rig, Command("enable", BRIGHT, {"source": LANE, "on": "yes"})).refusal.code \
         == "bad-value"
 
 
@@ -139,7 +142,10 @@ def test_a_performer_sends_no_table_verb(rig):
     t = rig.api.hello("telephone")
     for cmd in (Command("route", BRIGHT, {"source": LANE}),
                 Command("unroute", BRIGHT, {"source": LANE}),
-                Command("enable", BRIGHT, {"source": LANE, "on": True})):
+                Command("enable", BRIGHT, {"source": LANE, "on": True}),
+                Command("tune", BRIGHT, {"source": LANE, "depth": 0.1}),
+                Command("move", BRIGHT, {"source": LANE, "to_target": "shape.1.speed"}),
+                Command("unmap", BRIGHT, {"source": "cc:0:48"})):
         assert _land(rig, cmd, by=t).refusal.code == "role"
     assert _routes(rig) == []
 
@@ -152,11 +158,127 @@ def test_a_table_verb_writes_no_param_and_its_change_is_a_table_event(rig):
     assert "written" not in kinds and "table" in kinds
 
 
+def test_tune_sets_a_routes_cells_in_one_undo_step_and_undo_puts_them_back(rig):
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.25))
+    _frame(rig, SETTLE)
+    before = len(labels(rig))
+    feel = {"mode": "follow", "atk": 0.1, "rel": 0.5}
+    got = _land(rig, Command("tune", BRIGHT, {"source": LANE, "depth": -0.5, "rest": 0.2,
+                                              "feel": feel}), label="tune")
+    assert got.ok
+    (b,) = rig.table.routes_to(BRIGHT)
+    assert (b.value, b.rest, b.motion.to_json()) == (-0.5, 0.2, feel)
+    _frame(rig, SETTLE)
+    assert labels(rig)[before:] == ["panel: tune"]
+    assert _land(rig, Command("tune", BRIGHT, {"source": LANE, "rest": None, "feel": None})).ok
+    assert (b.rest, b.motion) == (None, None)
+    assert _land(rig, Command("undo")).ok and _land(rig, Command("undo")).ok
+    (b,) = rig.table.routes_to(BRIGHT)
+    assert (b.value, b.rest) == (0.25, None)
+
+
+def test_tune_refuses_a_cell_out_of_range_a_scale_that_is_no_meta_param_and_a_missing_row(rig):
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.25))
+    for args in ({"depth": "deep"}, {"rest": 2.0}, {"scale": BRIGHT}, {"scale": "shape.1.scale"},
+                 {"feel": {"mode": "wobble"}}, {"to_op": "fire"}):
+        got = _land(rig, Command("tune", BRIGHT, {"source": LANE, **args}))
+        assert not got.ok and got.refusal.code == "bad-value", args
+    assert _land(rig, Command("tune", BRIGHT, {"source": LANE})).refusal.code == "bad-command"
+    assert _land(rig, Command("tune", BRIGHT, {"source": "hand:3", "depth": 1})).refusal.code \
+        == "refused"
+    assert _routes(rig) == [(LANE, "push", 0.25, True)]
+
+
+def test_tune_to_turn_drops_the_feel_and_gates_by_the_hands_clutch_and_back_lets_it_go(rig):
+    yaw, spun = "hand:right.room.yaw", "shape.1.orientation.y"
+    assert rig.reg[spun].wrap and not rig.reg[BRIGHT].wrap
+    rig.table.add(Binding(yaw, spun, "position", 0.5, motion=DEFAULT_ROUTE_FEEL))
+    assert _land(rig, Command("tune", spun, {"source": yaw, "to_op": "turn"})).ok
+    (b,) = rig.table.routes_to(spun)
+    assert (b.op, b.motion, b.when) == ("turn", None, "hand:right.grab")
+    assert _land(rig, Command("tune", spun, {"source": yaw, "to_op": "position"})).ok
+    assert (b.op, b.when) == ("position", None)
+    rig.table.add(Binding(yaw, BRIGHT, "position", 0.5))           # no wrap: no turn
+    assert _land(rig, Command("tune", BRIGHT, {"source": yaw, "to_op": "turn"})).refusal.code \
+        == "bad-value"
+    rig.table.add(Binding("lfo:0", "shape.1.orientation.x", "position", 0.5))   # no circle
+    assert _land(rig, Command("tune", "shape.1.orientation.x", {"source": "lfo:0",
+                                                               "to_op": "turn"})).refusal.code \
+        == "bad-value"
+
+
+def test_a_sleeping_row_beside_an_awake_one_is_named_by_whether_it_is_enabled(rig):
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.25))
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.5, enabled=False))
+    got = _land(rig, Command("tune", BRIGHT, {"source": LANE, "op": "push", "depth": 0.1}))
+    assert got.refusal.code == "refused" and "enabled" in got.refusal.words
+    assert _land(rig, Command("tune", BRIGHT, {"source": LANE, "op": "push", "enabled": False,
+                                               "depth": 0.1})).ok
+    assert sorted((b.enabled, b.value) for b in rig.table.routes_to(BRIGHT)) == [
+        (False, 0.1), (True, 0.25)]
+
+
+def test_a_row_whose_param_is_gone_is_still_edited_moved_and_taken_out(rig):
+    rig.table.add(Binding(LANE, "gone.1.x", "push", 0.25))
+    assert _land(rig, Command("route", "gone.1.x", {"source": LANE})).refusal.code == "no-param"
+    assert _land(rig, Command("tune", "gone.1.x", {"source": LANE, "depth": 0.5})).ok
+    assert _land(rig, Command("move", "gone.1.x", {"source": LANE, "to_target": BRIGHT})).ok
+    assert _routes(rig) == [(LANE, "push", 0.5, True)]
+    rig.table.add(Binding("hand:0", "gone.1.y", "push", 0.25))
+    assert _land(rig, Command("unroute", "gone.1.y", {"source": "hand:0"})).ok
+
+
+def test_move_retargets_a_route_and_moves_its_source_and_onto_a_taken_param_asks(rig):
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.25))
+    assert _land(rig, Command("move", BRIGHT, {"source": LANE, "to_target": "shape.1.speed"})).ok
+    assert [b.target for b in rig.table.routes()] == ["shape.1.speed"]
+    assert _land(rig, Command("move", "shape.1.speed", {"source": LANE,
+                                                        "to_source": "lfo:0"})).ok
+    assert [b.source for b in rig.table.routes()] == ["lfo:0"]
+    rig.table.add(Binding("hand:0", BRIGHT, "push", 0.5))
+    got = _land(rig, Command("move", "shape.1.speed", {"source": "lfo:0", "to_target": BRIGHT}))
+    assert got.ok and "question" in got.results[0]
+    assert rig.table.owner(BRIGHT).source == "hand:0"
+    assert _land(rig, Command("answer", got.results[0]["question"], {"choice": "replace"})).ok
+    assert [(b.source, b.target) for b in rig.table.routes()] == [("lfo:0", BRIGHT)]
+    assert _land(rig, Command("move", BRIGHT, {"source": "lfo:0", "to_target": "nope.1"})) \
+        .refusal.code == "no-param"
+    assert _land(rig, Command("move", BRIGHT, {"source": "lfo:0"})).refusal.code == "bad-command"
+
+
+def test_a_desk_row_moved_onto_a_param_the_referee_refuses_it_is_refused(rig):
+    desk = next(b for b in rig.table.desk() if b.scheme == "cc")
+    held_only = next(p.id for p in rig.reg if rig.table.refusal(replace(desk, target=p.id)))
+    was = desk.target
+    got = _land(rig, Command("move", was, {"source": desk.source, "to_target": held_only}))
+    assert got.refusal.code == "refused" and desk.target == was
+
+
+def test_unmap_takes_a_desk_row_of_the_patch_out_in_one_step_and_move_retargets_one(rig):
+    desk = next(b for b in rig.table.desk())
+    was = [x.to_json() for x in rig.table.desk()]
+    _frame(rig, SETTLE)
+    before = len(labels(rig))
+    got = _land(rig, Command("move", desk.target, {"source": desk.source, "to_target": BRIGHT}))
+    assert got.ok and desk.target == BRIGHT
+    assert _land(rig, Command("unmap", BRIGHT, {"source": desk.source}), label="unmap").ok
+    assert desk not in rig.table.bindings
+    _frame(rig, SETTLE)
+    assert labels(rig)[before:][-1] == "panel: unmap"
+    assert _land(rig, Command("unmap", BRIGHT, {"source": desk.source})).refusal.code == "refused"
+    assert _land(rig, Command("undo")).ok and _land(rig, Command("undo")).ok
+    assert [x.to_json() for x in rig.table.desk()] == was
+
+
 def test_the_table_verbs_read_from_json_and_name_what_they_need():
     assert Command.from_json({"verb": "route", "id": BRIGHT}) == Command("route", BRIGHT)
     assert Command.from_json({"verb": "route", "id": BRIGHT, "source": 3}).code == "bad-command"
     assert Command.from_json({"verb": "unroute", "id": BRIGHT}).code == "bad-command"
     assert Command.from_json({"verb": "enable", "id": BRIGHT, "source": LANE}).code == "bad-command"
+    for verb in ("move", "tune", "unmap"):
+        assert Command.from_json({"verb": verb, "id": BRIGHT}).code == "bad-command"
+    assert Command.from_json({"verb": "move", "id": BRIGHT, "source": LANE,
+                              "to_target": 3}).code == "bad-command"
 
 
 # ---- the reads ----

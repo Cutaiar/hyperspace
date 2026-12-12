@@ -96,9 +96,9 @@ def test_emptying_the_trash_deletes_what_it_lists(rig):
 def test_a_move_puts_a_loadable_patch_in_a_folder(rig):
     _saved(rig, "moo")
     folder = rig.lib.make_folder("", "party")
-    got = _send(rig, Command("move", LOADABLE, {"name": "moo", "folder": folder}))
+    got = _send(rig, Command("move_patch", LOADABLE, {"name": "moo", "folder": folder}))
     assert got.ok and f"{folder}/moo" in rig.lib.list(LOADABLE)
-    assert _send(rig, Command("move", LOADABLE, {"name": f"{folder}/moo", "folder": ""})).ok
+    assert _send(rig, Command("move_patch", LOADABLE, {"name": f"{folder}/moo", "folder": ""})).ok
     assert "moo" in rig.lib.list(LOADABLE)
 
 
@@ -143,8 +143,8 @@ def test_the_strip_read_names_the_folder_and_whether_the_deck_is_on_air(rig):
     (Command("rename_patch", GROUP, {"name": "nothing such", "to": "x"}), NOTHING),
     (Command("trash", GROUP, {"name": "nothing such"}), NOTHING),
     (Command("restore", "/no/such/file.json"), NOTHING),
-    (Command("move", GROUP, {"name": "x", "folder": ""}), NOTHING),
-    (Command("move", LOADABLE, {"name": "moo", "folder": "no such"}), NOTHING),
+    (Command("move_patch", GROUP, {"name": "x", "folder": ""}), NOTHING),
+    (Command("move_patch", LOADABLE, {"name": "moo", "folder": "no such"}), NOTHING),
     (Command("save_new", GROUP, {"name": "x"}), REFUSED),
     (Command("save_new", LOADABLE, {"name": "  "}), BAD_VALUE),
     (Command("install_open", INSTALLS, {"name": "nothing such"}), NOTHING),
@@ -196,7 +196,7 @@ def test_the_patches_group_lists_and_renames_like_a_loadable_patch(rig):
 def test_a_move_names_its_folder_as_the_library_does(rig):
     _saved(rig, "moo")
     folder = rig.lib.make_folder("", "party")
-    got = _send(rig, Command("move", LOADABLE, {"name": "moo", "folder": "PARTY/"}))
+    got = _send(rig, Command("move_patch", LOADABLE, {"name": "moo", "folder": "PARTY/"}))
     assert got.ok and f"{folder}/moo" in rig.lib.list(LOADABLE)
 
 

@@ -9,7 +9,7 @@ from support import band_presets
 from support.midi import K_MIX, TICK, cc, note, push, rig, shift, slew_rig  # noqa: F401
 
 from devices._4 import rings, sent_cc, sent_notes
-from hyperspace import apc40, ui_routing
+from hyperspace import apc40
 from hyperspace.midi import PICKUP_TOL
 from hyperspace.routing import Binding
 from hyperspace.view import shape_of
@@ -207,7 +207,6 @@ def test_a_load_relights_the_whole_desk_and_a_control_with_no_row_goes_dark(rig)
     # the page's x on the one row left
     rig.out.sent.clear()
     t.remove(next(b for b in t.desk() if b.number == faces))
-    ui_routing._desk_edited(t)
     rig.midi.poll()
     assert sent_notes(rig, faces) == [0]
     rig.out.sent.clear()

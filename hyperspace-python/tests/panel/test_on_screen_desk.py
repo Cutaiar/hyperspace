@@ -9,7 +9,7 @@ from support.midi import rig as midi_rig  # noqa: F401 — the MIDI adapter's ri
 from support.patches import example
 from support.ui_shell import frame, rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import apc40, routing, ui_client, ui_desk, ui_nav, ui_routing
+from hyperspace import apc40, routing, ui_client, ui_desk, ui_nav
 from hyperspace.midi import PICKUP_TOL
 from hyperspace.routing import Binding
 from hyperspace.surface import desks
@@ -110,8 +110,7 @@ def test_the_desk_lights_the_live_layers_rows_and_follows_an_edit(rig, midi_rig)
     assert fader.caught
     knob = next(b for b in t.desk() if b.number == 0x30)
     midi_rig.out.sent.clear()
-    knob.target = "shape.1.speed"
-    ui_routing._desk_edited(t, knob)
+    t.move_route(knob, target="shape.1.speed")
     midi_rig.midi.poll()
     assert fader.caught
     assert _sent_cc(midi_rig, 0x30) == [round(reg["shape.1.speed"].norm * 127)]

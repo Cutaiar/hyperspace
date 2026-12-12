@@ -20,13 +20,24 @@ through `routing.Bindings`' own doors, the ``panel`` role's alone:
 - ``unroute`` (`Bindings.remove`): the routes from ``source`` into `id`
   (only those of ``op``, given) taken out, their depth subscribers with them.
 - ``enable`` (`Bindings.enable`): those routes switched ``on`` or off. Waking
-  one is refused while another performer holds its param, and waking two at
-  once is refused: a param has one performer.
+  one while another performer holds its param asks Replace / Keep, as
+  ``route`` does (*replace* wakes it through `Bindings.replace_owner`), and
+  waking two at once is refused: a param has one performer.
 - ``gate`` (`Bindings.gate`): those routes gated by the switch ``when``
   names, one the deck's sources offer as a gate (`gates`); absent, ungated.
+- ``tune`` (`Bindings.tune`): the route's cells, ``depth``, ``rest``,
+  ``scale``, ``feel`` and ``to_op`` (`_tune` says what each takes).
+- ``move`` (`learn.move_route`): the row from ``source`` (a route, or the
+  loaded patch's desk row on that control) re-pointed at ``to_target``, or a
+  route's source moved to ``to_source``, its depth subscribers following.
+  Onto a param another performer holds, or from a pair whose poles have
+  rows, it asks as ``route`` does (*replace* through `replace_owner`).
+- ``unmap`` (`Bindings.remove`): the loaded patch's desk row on control
+  ``source`` into `id` taken out; the control goes dark.
 
 A route is a continuous source's row, never a desk control's: a MIDI row is
-Learn's to take off (`learns`). Each verb is one undo step on the deck's
+Learn's to make (`learns`); ``move`` and ``unmap`` re-point and take out the
+loaded patch's own desk rows. Each verb is one undo step on the deck's
 stack, which keeps the loaded patch's routes, and its change is the
 ``table`` event the event log says.
 
@@ -42,12 +53,14 @@ its client and its deck are duck-typed."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from typing import Any
 
 from .. import apc40
-from ..learn import LANE_DEPTH, PairAsk, bound, pole_rows
-from ..motion import DEFAULT_ROUTE_FEEL
-from ..routing import MOD_OPS, Binding, is_continuous
+from ..learn import LANE_DEPTH, PairAsk, bound, clutch_of, is_auto_clutch, move_route, pole_rows
+from ..motion import DEFAULT_ROUTE_FEEL, Motion
+from ..params import Kind, part_of
+from ..routing import MOD_OPS, TURN_OP, Binding, is_continuous, meta_row_refusal, whole_circle
 from .commands import Command, finite
 from .questions import RouteAsk, route_pair_question, route_question
 from .questions import deck_table as table_of
@@ -180,7 +193,7 @@ def check(surface: Any, by: Any, deck: Any, cmd: Command, words: str) -> Landing
     table = table_of(deck)
     if table is None:
         return Refusal(REFUSED, f"{words} has no binding table")
-    if deck.reg.get(cmd.id) is None:
+    if cmd.verb == "route" and deck.reg.get(cmd.id) is None:     # a row may outlive its param
         return Refusal(NO_PARAM, f"there is no param {cmd.id} on {words}")
     op = cmd.args.get("op")
     if op is not None and op not in MOD_OPS:
@@ -188,11 +201,17 @@ def check(surface: Any, by: Any, deck: Any, cmd: Command, words: str) -> Landing
                                   f"{', '.join(MOD_OPS)}, not {op!r}")
     if cmd.verb == "route":
         return _route(surface, by, deck, table, cmd, op or "push")
+    if cmd.verb == "unmap":
+        return _unmap(table, cmd)
+    if cmd.verb == "move":
+        return _move(surface, by, deck, table, cmd, op)
     hit = _routes(table, cmd, op)
     if not hit:
         return Refusal(REFUSED, f"no route from {cmd.args['source']} goes into {cmd.id}")
     if cmd.verb == "gate":
         return _gate_rows(surface, deck, table, cmd, hit)
+    if cmd.verb == "tune":
+        return _tune(deck, table, cmd, hit)
     if cmd.verb == "unroute":
         def unroute() -> dict[str, Any]:
             for b in hit:
@@ -205,14 +224,16 @@ def check(surface: Any, by: Any, deck: Any, cmd: Command, words: str) -> Landing
     if on:
         waking = [b for b in hit if not b.enabled]
         cur = table.owner(cmd.id)
-        if waking and cur is not None:
-            return Refusal(REFUSED, _taken(cmd.id, cur))
         if len(waking) > 1:
             return Refusal(REFUSED, f"{len(waking)} routes from {cmd.args['source']} would perform "
                                     f"{cmd.id}, and a param has one performer: name the op")
         for b in hit:
             if (why := table.refusal(b)) is not None:
                 return Refusal(REFUSED, why)
+        if waking and cur is not None:
+            taking = RouteAsk(table, waking[0], cur)
+            return _ask(surface, by, deck, cmd, lambda qid: route_question(qid, deck, taking, by.id),
+                        _performed(cmd.id, cur))
 
     def enable() -> dict[str, Any]:
         for b in hit:
@@ -244,11 +265,6 @@ def _offered(router: Any, scheme: str) -> list[dict[str, str]]:
         return []
     return [{"source": router.address(scheme, i), "name": str(name)}
             for i, name in (getattr(router, "gates", {}).get(scheme) or [])]
-
-
-def _taken(pid: str, cur: Binding) -> str:
-    return (f"{pid} is performed by {cur.describe()}, and a param has one performer: "
-            "replacing it is a question this command does not ask")
 
 
 def _route(surface: Any, by: Any, deck: Any, table: Any, cmd: Command,
@@ -303,3 +319,158 @@ def _ask(surface: Any, by: Any, deck: Any, cmd: Command, make: Callable[[str], A
         return {"verb": cmd.verb, "id": cmd.id, "question": q.id, "said": " ".join(q.words)}
     ask.asks = True     # type: ignore[attr-defined]
     return ask
+
+
+def _one(table: Any, cmd: Command, rows: list[Binding]) -> Binding | Refusal:
+    """The one row of `rows` a command names, by ``enabled`` too where it
+    gives it (a sleeping row beside an awake one of the same op); refused for
+    none or several."""
+    if len(rows) > 1 and isinstance(cmd.args.get("enabled"), bool):
+        rows = [b for b in rows if bool(b.enabled) == cmd.args["enabled"]]
+    if not rows:
+        return Refusal(REFUSED, f"no row from {cmd.args['source']} goes into {cmd.id}")
+    if len(rows) > 1:
+        return Refusal(REFUSED, f"{len(rows)} rows from {cmd.args['source']} go into {cmd.id}: "
+                                "name the op, and whether it is enabled")
+    return rows[0]
+
+
+def _unmap(table: Any, cmd: Command) -> Landing | Refusal:
+    """``unmap``: the loaded patch's desk row on control ``source`` into `id`
+    taken out (`Bindings.remove`); the control goes dark."""
+    hit = [b for b in table.bindings if b.is_midi and b.layer == "preset"
+           and b.source == cmd.args["source"] and b.target == cmd.id]
+    if not hit:
+        return Refusal(REFUSED, f"no desk row of this patch on {cmd.args['source']} goes into "
+                                f"{cmd.id}")
+
+    def unmap() -> dict[str, Any]:
+        for b in hit:
+            table.remove(b)
+        return {"verb": cmd.verb, "id": cmd.id, "removed": len(hit)}
+    return unmap
+
+
+def _move(surface: Any, by: Any, deck: Any, table: Any, cmd: Command,
+          op: str | None) -> Landing | Refusal:
+    """``move``: the row from ``source`` into `id` (a route, or the loaded
+    patch's desk row) re-pointed at ``to_target``, or a route's source moved
+    to ``to_source``, its depth subscribers with it (`learn.move_route`).
+    Onto a param another performer holds, or from a pair whose poles have
+    rows, it asks as ``route`` does."""
+    src = cmd.args["source"]
+    got = _one(table, cmd, [b for b in table.bindings if b.source == src and b.target == cmd.id
+                            and not b.is_sink and (op is None or b.op == op)
+                            and (not b.is_midi or b.layer == "preset")])
+    if isinstance(got, Refusal):
+        return got
+    b, reg = got, deck.reg
+    to = cmd.args.get("to_target")
+    if to is not None:
+        if reg.get(to) is None:
+            return Refusal(NO_PARAM, f"there is no param {to} on {surface.words(deck)}")
+        if (why := meta_row_refusal(b, to) or table.refusal(replace(b, target=to))) is not None:
+            return Refusal(REFUSED, why)
+        cur = table.owner(to)
+        if b.is_performer and b.enabled and cur is not None and cur is not b:
+            taking = RouteAsk(table, b, cur, to)
+            return _ask(surface, by, deck, cmd, lambda qid: route_question(qid, deck, taking, by.id),
+                        _performed(to, cur))
+
+        def retarget() -> dict[str, Any]:
+            move_route(table, reg, b, target=to)
+            return {"verb": cmd.verb, "id": cmd.id, "to_target": to}
+        return retarget
+    to = cmd.args.get("to_source")
+    if not isinstance(to, str) or not to:
+        return Refusal(BAD_COMMAND, f"move {cmd.id} takes exactly one of to_source, to_target")
+    if b.is_midi:
+        return Refusal(BAD_VALUE, f"{src} is a desk control: its row moves by Learn")
+    new = replace(b, source=to)
+    if not is_continuous(new.scheme):
+        return Refusal(BAD_VALUE, f"{to} is no continuous source")
+    if (why := table.refusal(new)) is not None:
+        return Refusal(REFUSED, why)
+
+    def land() -> dict[str, Any]:
+        move_route(table, reg, b, source=to)
+        return {"verb": cmd.verb, "id": cmd.id, "to_source": to}
+    if to != src and pole_rows(table, new, (b,)):
+        pair = PairAsk(table, new, land, (b,), table.routes_replaced_n)
+        return _ask(surface, by, deck, cmd, lambda qid: route_pair_question(qid, deck, pair, by.id),
+                    f"{new.describe()} would stand beside a mapping of a pair of controls: "
+                    "which acts")
+    return land
+
+
+def _tune(deck: Any, table: Any, cmd: Command, hit: list[Binding]) -> Landing | Refusal:
+    """``tune``: the route from ``source`` into `id`'s cells (`Bindings.tune`):
+    ``depth``; ``rest``, a source reading from 0 to 1 (null: its source's
+    own); ``scale``, a continuous shared meta param other than `id` (null:
+    none); ``feel``, a `motion.Motion` as JSON (null: its source's own);
+    ``to_op``, one of `routing.MOD_OPS`. Landing on ``turn`` drops the feel
+    and gates it by the hand's clutch where it has no gate; leaving it, the
+    clutch it landed with goes and a gate someone picked stays."""
+    got = _one(table, cmd, hit)
+    if isinstance(got, Refusal):
+        return got
+    b, a, cells = got, cmd.args, {}
+    if "depth" in a:
+        if not finite(a["depth"]):
+            return Refusal(BAD_VALUE, f"tune {cmd.id} takes depth as a number, not {a['depth']!r}")
+        cells["value"] = float(a["depth"])
+    if "rest" in a:
+        r = a["rest"]
+        if r is not None and not (finite(r) and 0.0 <= r <= 1.0):
+            return Refusal(BAD_VALUE, f"tune {cmd.id} takes rest from 0 to 1, or null, not {r!r}")
+        cells["rest"] = None if r is None else float(r)
+    if "scale" in a:
+        sc = a["scale"]
+        p = None if sc is None else deck.reg.get(sc) if isinstance(sc, str) else None
+        if sc is not None and (p is None or p.kind is not Kind.CONTINUOUS or p.alias
+                               or part_of(p) != "shared_meta" or sc == cmd.id):
+            return Refusal(BAD_VALUE, f"{sc!r} is no continuous meta controller param that may "
+                                      f"scale a route into {cmd.id}")
+        cells["scale"] = sc
+    if "feel" in a:
+        f = a["feel"]
+        if f is not None and not (isinstance(f, dict) and f.get("mode") in ("follow", "spring", "off")):
+            return Refusal(BAD_VALUE, f"tune {cmd.id} takes feel as a motion with a mode of "
+                                      f"follow, spring or off, or null, not {f!r}")
+        try:
+            cells["motion"] = Motion.from_json(f)
+        except (TypeError, ValueError) as e:
+            return Refusal(BAD_VALUE, f"tune {cmd.id}: the feel {f!r} reads as no motion: {e}")
+    if "to_op" in a:
+        to = a["to_op"]
+        if to not in MOD_OPS:
+            return Refusal(BAD_VALUE, f"tune {cmd.id} takes to_op as one of {', '.join(MOD_OPS)}, "
+                                      f"not {to!r}")
+        p = deck.reg.get(b.target)
+        if to == TURN_OP and not (whole_circle(b.source) and p is not None and p.wrap):
+            return Refusal(BAD_VALUE, f"a turn is a whole circle's row on a param that wraps: "
+                                      f"{b.source} into {b.target} is not")
+        cells.update(op_cells(b, to))
+    if not cells:
+        return Refusal(BAD_COMMAND, f"tune {cmd.id} names no cell to set")
+    if (why := table.refusal(replace(b, **cells))) is not None:
+        return Refusal(REFUSED, why)
+
+    def tune() -> dict[str, Any]:
+        table.tune(b, **cells)
+        return {"verb": cmd.verb, "id": cmd.id, "source": b.source, "op": b.op}
+    return tune
+
+
+def op_cells(b: Binding, op: str) -> dict[str, Any]:
+    """The cells of route `b` switched to `op`: on ``turn``, no feel and the
+    hand's clutch where it has no gate, as a dropped wire lands; leaving it,
+    the clutch it landed with goes and a gate someone picked stays."""
+    cells: dict[str, Any] = {"op": op}
+    if op == TURN_OP:
+        cells["motion"] = None
+        if b.when is None:
+            cells["when"] = clutch_of(b.source)
+    elif b.op == TURN_OP and is_auto_clutch(b.source, b.when):
+        cells["when"] = None
+    return cells

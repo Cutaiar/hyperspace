@@ -9,5 +9,5 @@
  "ui_palette": {"reaches": 1, "undo": 0},
  "ui_pane": {"reaches": 1, "undo": 0},
  "ui_players": {"reaches": 2, "undo": 0},
- "ui_routing": {"reaches": 403, "undo": 6}
+ "ui_routing": {"reaches": 386, "undo": 5}
 }}

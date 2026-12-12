@@ -129,11 +129,15 @@ The verbs and their arguments (`VERBS`):
   ``op`` (``push``, the default) at ``depth``; ``unroute``: the routes from
   ``source`` into `id` taken out (only those of ``op``, given); ``enable``:
   those routes switched ``on`` or off; ``gate``: those routes gated by the
-  switch ``when`` names (absent: ungated). The table's verbs (`rows`), landed
+  switch ``when`` names (absent: ungated); ``tune``: the route's ``depth``,
+  ``rest``, ``scale``, ``feel`` or ``to_op``; ``move``: the row from
+  ``source`` re-pointed at ``to_target``, or its source moved to
+  ``to_source``; ``unmap``: the loaded patch's desk row on control
+  ``source`` taken out. The table's verbs (`rows`), landed
   through the binding table's own doors, in the ``panel`` role alone. A
-  ``route`` onto a param a performer holds, or from a pair of controls whose
-  poles have rows, asks instead (`questions`), a batch of its own; the reply
-  names the question.
+  ``route``, ``enable`` or ``move`` onto a param a performer holds, or from
+  a pair of controls whose poles have rows, asks instead (`questions`), a
+  batch of its own; the reply names the question.
 - ``bin_add`` (``at``, and ``source`` or ``file``) and ``bin_remove``
   (``at``): channel `id`'s bin cell filled or emptied, a batch with other bin
   verbs and ``set``s, one undo step; ``file_add``: the file at path `id` on
@@ -196,7 +200,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "trash": ((), ("name",)),
     "restore": ((), ()),
     "empty_trash": ((), ()),
-    "move": ((), ("name", "folder")),
+    "move_patch": ((), ("name", "folder")),
     "save_new": ((), ("name", "folder")),
     "install_open": ((), ("name",)),
     "install_save": ((), ("name",)),
@@ -227,6 +231,9 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "route": ((), ("source", "lane", "op", "depth")),
     "unroute": ((), ("source", "op")),
     "enable": ((), ("source", "op", "on")),
+    "move": (("to_source", "to_target"), ("source", "op", "enabled")),
+    "tune": ((), ("source", "op", "enabled", "depth", "rest", "scale", "feel", "to_op")),
+    "unmap": ((), ("source",)),
     "rename": (("name",), ()),
     "retap": (("channels",), ()),
     "add_analyzer": ((), ("patch",)),
@@ -276,11 +283,11 @@ ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_
          "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS)
 GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop")
 # the files' own verbs, no undo step, and the install's (`library`)
-FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move", "save_new")
+FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "save_new")
 INSTALL_VERBS = ("install_open", "install_save", "install_new")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as", *FILE_VERBS, *INSTALL_VERBS)
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
-TABLE_VERBS = ("route", "unroute", "enable", "gate")
+TABLE_VERBS = ("route", "unroute", "enable", "gate", "move", "tune", "unmap")
 MEDIA_VERBS = ("bin_add", "bin_remove", "file_add", "copy_shared", "find_ndi", "send_ndi", "record_as")
 BANK_VERBS = ("add_voice", "remove_voice")
 PHASES = ("begin", "perform", "end")
@@ -288,13 +295,15 @@ PHASES = ("begin", "perform", "end")
 NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",),
                                      "load": ("name",), "step": ("by",), "save_as": ("name",),
                                      "rename_patch": ("name", "to"), "trash": ("name",),
-                                     "move": ("name", "folder"), "save_new": ("name",),
+                                     "move_patch": ("name", "folder"), "save_new": ("name",),
                                      "install_open": ("name",),
                                      "choose": ("name",), "create": ("name",), "append": ("name",),
                                      "remove": ("at", "name"), "dwell": ("at", "name", "value"),
                                      "play_at_launch": ("on",),
                                      "request": ("kind",), "crop": ("quads",),
                                      "unroute": ("source",), "enable": ("source", "on"),
+                                     "move": ("source",), "tune": ("source",),
+                                     "unmap": ("source",),
                                      "display_tick": ("tick", "on"),
                                      "bin_add": ("at",), "bin_remove": ("at",),
                                      "gate": ("source",), "hands": ("do",),
@@ -340,7 +349,7 @@ class Command:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
         words = {"answer": ("choice",), "request": ("kind",)}.get(verb, ())
         for k in ("from", "stack", "unit", "name", "to", "want", "port", "duty", "role", "source", "op",
-                  "tick", "file", "preset", "when", "do", *words):
+                  "tick", "file", "preset", "when", "do", "to_source", "to_target", "to_op", *words):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         if verb == "crop" and not isinstance(args["quads"], list):
