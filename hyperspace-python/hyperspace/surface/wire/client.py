@@ -314,22 +314,17 @@ class Engine:
         """The ramps on `pid` end where they are."""
         return self.batch([command("cancel", pid)])
 
-    def undo(self, stack: str = "deck", *, wait: float | None = None) -> Reply:
-        """One step back on `stack`: this client's newest step there. A step
-        still being made (the engine says ``busy``) is waited for, up to
-        `wait` s (default the timeout)."""
-        return self._stepping("undo", stack, wait)
+    def undo(self, stack: str = "deck") -> Reply:
+        """One step back on `stack`: this client's newest step there, taken at
+        once (a ramp still running is cancelled and its before put back).
+        Refused ``not-yours`` when the newest step there is another's, a
+        person's change still being made among them."""
+        return self.batch([command("undo", stack=stack)], epoch=None)
 
-    def redo(self, stack: str = "deck", *, wait: float | None = None) -> Reply:
-        return self._stepping("redo", stack, wait)
-
-    def _stepping(self, verb: str, stack: str, wait: float | None) -> Reply:
-        end = time.monotonic() + (self.timeout if wait is None else wait)
-        while True:
-            r = self.batch([command(verb, stack=stack)], epoch=None)
-            if r.ok or r.refusal is None or r.refusal.code != "busy" or time.monotonic() >= end:
-                return r
-            self._wait(0.05)
+    def redo(self, stack: str = "deck") -> Reply:
+        """The step this client's last undo on `stack` took back, landed again
+        (a ramp's target at once)."""
+        return self.batch([command("redo", stack=stack)], epoch=None)
 
     # ---- the stream ----
 

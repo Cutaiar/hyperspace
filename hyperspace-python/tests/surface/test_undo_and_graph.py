@@ -48,6 +48,10 @@ def _set(pid, **args):
     return Command("set", pid, args)
 
 
+def _ramp(pid, **args):
+    return Command("ramp", pid, args)
+
+
 # ---- undo and redo
 
 def test_a_performer_undoes_and_redoes_its_own_batch(rig):
@@ -276,12 +280,157 @@ def test_a_from_that_is_not_words_is_refused(rig):
     assert isinstance(got, surface.Refusal) and got.words == "unwire a.b takes from as words, not 3"
 
 
-def test_a_performer_waits_to_undo_while_a_step_is_open(rig):
+def test_an_undo_in_the_frame_after_a_batch_takes_it_back(rig):
     t = rig.api.hello("telephone")
-    rig.reg["shape.1.bright"].set_norm(0.1)
-    rig.undo.tick(rig.t)                            # a change seen: a step open, not settled
+    p = rig.reg["shape.1.bright"]
+    was = p.norm
+    assert _send(rig, t, _set("shape.1.bright", norm=0.9 if was < 0.5 else 0.1), label="brighter").ok
+    assert rig.undo._open is None and labels(rig)[-1] == "telephone: brighter"
+    back = _send(rig, t, Command("undo"))
+    assert back.ok and back.results[0]["step"] == "telephone: brighter" and p.norm == pytest.approx(was)
+    again = _send(rig, t, Command("redo"))
+    assert again.ok and p.norm != pytest.approx(was)
+
+
+def test_a_performer_may_not_undo_over_a_persons_change_still_being_made(rig):
+    t = rig.api.hello("telephone")
+    assert _send(rig, t, _set("shape.1.bright", norm=0.2), label="mine").ok
+    rig.reg["shape.1.speed"].set_norm(0.9)          # a knob turned, its tick not yet run
     got = _send(rig, t, Command("undo"))
-    assert not got.ok and got.refusal.code == "busy"
+    assert not got.ok and got.refusal.code == "not-yours"
+    assert got.refusal.words.startswith("the last step on the deck is a change still being made")
+    assert rig.reg["shape.1.speed"].norm == pytest.approx(0.9)
+
+
+def test_a_knob_turned_just_after_a_clients_batch_is_a_step_of_its_own(rig):
+    t = rig.api.hello("telephone")
+    bright, speed = rig.reg["shape.1.bright"], rig.reg["shape.1.speed"]
+    speed_was = speed.norm
+    assert _send(rig, t, _set("shape.1.bright", norm=0.2), label="dim").ok
+    for i in range(5):                              # turned through the frames that follow
+        speed.set_norm(0.6 + i / 20)
+        _frame(rig)
+    _frame(rig, SETTLE)
+    assert labels(rig)[-2] == "telephone: dim" and labels(rig)[-1].startswith(speed.label)
+    rig.undo.undo()
+    assert speed.norm == pytest.approx(speed_was) and bright.norm == pytest.approx(0.2)
+    assert _send(rig, t, Command("undo")).ok
+
+
+def test_an_undo_mid_ramp_cancels_every_ramp_of_its_batch_and_puts_the_before_back(rig):
+    t = rig.api.hello("telephone")
+    bright, speed = rig.reg["shape.1.bright"], rig.reg["shape.1.speed"]
+    bright.set_norm(0.0)
+    speed.set_norm(0.0)
+    _frame(rig, SETTLE)
+    assert _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=8.0),
+                 _ramp("shape.1.speed", norm=1.0, over=8.0), label="up").ok
+    _frame(rig, 60)
+    assert 0.0 < bright.norm < 1.0 and labels(rig)[-1] == "telephone: up"
+    back = _send(rig, t, Command("undo"))
+    assert back.ok and back.results[0]["step"] == "telephone: up"
+    assert rig.api.glides == []
+    assert (bright.norm, speed.norm) == pytest.approx((0.0, 0.0), abs=1e-6)
+    _frame(rig, 60 + SETTLE)
+    assert (bright.norm, speed.norm) == pytest.approx((0.0, 0.0), abs=1e-6)
+    assert labels(rig)[-1] != "telephone: up"
+
+
+def test_a_redo_of_a_ramps_step_lands_its_target_at_once(rig):
+    t = rig.api.hello("telephone")
+    p = rig.reg["shape.1.bright"]
+    p.set_norm(0.0)
+    _frame(rig, SETTLE)
+    assert _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=8.0), label="up").ok
+    _frame(rig, 30)
+    assert _send(rig, t, Command("undo")).ok and p.norm == pytest.approx(0.0, abs=1e-6)
+    again = _send(rig, t, Command("redo"))
+    assert again.ok and again.results[0]["step"] == "telephone: up"
+    assert p.norm == pytest.approx(1.0) and rig.api.glides == []
+    _frame(rig, SETTLE)
+    assert labels(rig)[-1] == "telephone: up"
+
+
+def test_an_undo_after_a_ramp_landed_puts_the_before_back(rig):
+    t = rig.api.hello("telephone")
+    p = rig.reg["shape.1.bright"]
+    p.set_norm(0.0)
+    _frame(rig, SETTLE)
+    assert _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=0.5), label="up").ok
+    _frame(rig, 40)
+    assert p.norm == pytest.approx(1.0) and rig.api.glides == [] and labels(rig)[-1] == "telephone: up"
+    assert _send(rig, t, Command("undo")).ok and p.norm == pytest.approx(0.0, abs=1e-6)
+
+
+def test_a_batch_during_a_ramp_then_undo_takes_back_that_batch_and_the_ramp_runs_on(rig):
+    t = rig.api.hello("telephone")
+    bright, alpha = rig.reg["shape.1.bright"], rig.reg["shape.1.lines_alpha"]
+    bright.set_norm(0.0)
+    alpha_was = alpha.norm
+    _frame(rig, SETTLE)
+    assert _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=2.0), label="up").ok
+    _frame(rig, 20)
+    assert _send(rig, t, _set("shape.1.lines_alpha", norm=0.2 if alpha_was > 0.5 else 0.8),
+                 label="lines").ok
+    back = _send(rig, t, Command("undo"))
+    assert back.ok and back.results[0]["step"] == "telephone: lines"
+    assert alpha.norm == pytest.approx(alpha_was)
+    mid = bright.norm
+    assert 0.0 < mid < 1.0 and len(rig.api.glides) == 1
+    _frame(rig, 10)
+    assert bright.norm > mid
+    _frame(rig, 120)
+    assert bright.norm == pytest.approx(1.0) and labels(rig)[-1] == "telephone: up"
+
+
+def test_a_ramp_that_raises_mid_way_leaves_no_step_of_its_own(rig):
+    t = rig.api.hello("telephone")
+    p = rig.reg["shape.1.bright"]
+    p.set_norm(0.0)
+    _frame(rig, SETTLE)
+    assert _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=2.0), label="up").ok
+    _frame(rig, 20)
+    put = p.put
+    p.put = lambda v: 1 / 0
+    _frame(rig)
+    p.put = put
+    assert rig.api.glides == [] and 0.0 < p.norm < 1.0
+    _frame(rig, SETTLE)
+    assert labels(rig)[-1] == "telephone: up"
+    assert _send(rig, t, Command("undo")).ok and p.norm == pytest.approx(0.0, abs=1e-6)
+
+
+def test_a_dry_undo_leaves_a_restores_follow_up_frames_alone(rig):
+    t = rig.api.hello("telephone")
+    assert _send(rig, t, _set("shape.1.bright", norm=0.2), label="dim").ok
+    assert _send(rig, t, _set("shape.1.speed", norm=0.7), label="faster").ok
+    rig.undo.undo()
+    absorbing = rig.undo._absorb
+    assert absorbing > 0
+    assert rig.api.land(Batch(t.id, (Command("undo"),), dry=True), t).ok
+    assert rig.undo._absorb == absorbing
+
+
+def test_the_panels_undo_key_mid_ramp_cancels_it_too(rig):
+    t = rig.api.hello("telephone")
+    p = rig.reg["shape.1.bright"]
+    p.set_norm(0.0)
+    _frame(rig, SETTLE)
+    assert _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=4.0), label="up").ok
+    _frame(rig, 30)
+    rig.undo.undo()
+    _frame(rig, 30)
+    assert p.norm == pytest.approx(0.0, abs=1e-6) and rig.api.glides == []
+
+
+def test_a_performers_undo_waits_for_nothing_but_its_own_held_gesture(rig):
+    t = rig.api.hello("telephone")
+    _send(rig, t, _set("shape.1.bright", norm=0.2), label="drag", gesture="g", phase="begin")
+    held = _send(rig, t, Command("undo"))
+    assert not held.ok and held.refusal.code == "refused"
+    assert held.refusal.words == "'telephone: drag' is a gesture still held; end it, then undo"
+    _send(rig, t, _set("shape.1.bright", norm=0.3), gesture="g", phase="end")
+    assert _send(rig, t, Command("undo")).ok
 
 
 def test_a_newer_drag_update_lands_after_what_another_client_sent_before_it(rig):
