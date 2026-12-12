@@ -6192,7 +6192,9 @@ def _key_rows(panel, n: graphmodel.VNode) -> None:
     its strip, which shows only the effect file's own params; a node of any
     other kind has them among its rows (`graphview.OWNERS`)."""
     client = ui_client.of(panel)
-    pids = [p.param for p in n.ports if p.param is not None] if client is not None else []
+    if client is None:
+        return
+    pids = [p.param for p in n.ports if p.param is not None]
     pids = [pid for pid in dict.fromkeys(pids)
             if (rec := client.describe(pid)) is not None and rec["group"] == KEY_GROUP]
     if not pids:
