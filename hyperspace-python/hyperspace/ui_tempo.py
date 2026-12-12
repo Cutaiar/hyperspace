@@ -393,7 +393,7 @@ def _step_chip(panel, bpm: ui_client.ParamView | None, sign: int, tag: str, size
     """A + / − chip on ``tempo.bpm`` (`bpm`, its view)."""
     if bpm is None:
         return
-    if ui.chip(f"{tag}##{BPM}.{tag}", size):
+    if ui.chip(f"{tag}##{BPM}.{tag}", size) and bpm.base is not None:
         panel._set(bpm, {"value": step_bpm(float(bpm.base), sign, imgui.get_io().key_shift)})
     panel._tip(bpm, lambda: STEP_TIP.format(dir="+1" if sign > 0 else "−1",
                                             way="faster" if sign > 0 else "slower",
@@ -440,7 +440,7 @@ def _nudge_chips(panel, nudge: ui_client.ParamView | None) -> None:
         ui.beside(ui.chip_w(tag))
         # a step chip on the nudge param: the menu and the learn frame are
         # the param's, as on every control that stands for one
-        if ui.chip(f"{tag}##{NUDGE}.{tag}"):
+        if ui.chip(f"{tag}##{NUDGE}.{tag}") and nudge.steps:
             panel._set(nudge, {"norm": nudge_norm(nudge.position(), nudge.steps, sign)})
         panel._tip(nudge, NUDGE_TIP.format(way=way, tag=tag, now=nudge.text()))
         panel._ctx(nudge, f".{tag}")    # (two chips, one param: each its own popup)
@@ -449,8 +449,8 @@ def _nudge_chips(panel, nudge: ui_client.ParamView | None) -> None:
 
 def nudge_norm(position: int, steps: int, sign: int) -> float:
     """The norm a nudge − / + asks for: one detent from `position` of
-    `steps`, held to the ends."""
-    return min(max((position + sign) / steps, 0.0), 1.0) if steps else 0.0
+    `steps` (above 0), held to the ends."""
+    return min(max((position + sign) / steps, 0.0), 1.0)
 
 
 # ---------------------------------------------------------------- the sequencer's light

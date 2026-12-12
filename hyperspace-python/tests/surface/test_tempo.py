@@ -121,3 +121,15 @@ def test_link_names_no_id_and_is_a_batch_of_its_own(rig):
     assert Command.from_json({"verb": "link"}).code == "bad-command"
     got = _land(rig, Command("link", args={"on": True}), Command("press", "tempo.tap"))
     assert got.refusal.code == "bad-command" and rig.deck.clock.link is None
+
+
+def test_a_followed_clock_with_no_words_of_its_own_reads_by_its_type():
+    c = Clock(bpm=120.0, now=lambda: 0.0)
+
+    class Session:
+        def poll(self, t):
+            return None
+
+    c.link = Session()
+    got = reading(c)
+    assert got is not None and got["link"] == {"words": "Session", "linked": False}

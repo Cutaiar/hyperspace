@@ -175,9 +175,6 @@ def test_linked_the_pad_says_link_where_it_said_tap():
         def poll(self, t):
             return 128.0, t * 128 / 60
 
-        def words(self):
-            return "Linked · 1 Link peer"
-
     c.link = Session()
     assert ui_tempo.linked(reading(c))
     c.tick(1.0)

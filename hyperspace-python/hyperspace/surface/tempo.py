@@ -44,9 +44,16 @@ def reading(clock: Any) -> dict[str, Any] | None:
         "accents": list(clock.accents()),
         "taps": len(taps) if since is not None and since <= GAP else 0,
         "since_tap": since,
-        "link": None if link is None else {"words": link.words(),
-                                           "linked": bool(getattr(link, "linked", False))},
+        "link": None if link is None else _link(link),
     }
+
+
+def _link(link: Any) -> dict[str, Any]:
+    """What the clock follows, in words: a `linkfollow.Follower`'s own, or for
+    another `tempo.Followed` (which promises only `poll`) its type's name."""
+    words = getattr(link, "words", None)
+    return {"words": words() if callable(words) else type(link).__name__,
+            "linked": bool(getattr(link, "linked", False))}
 
 
 def check(deck: Any, cmd: Command, words: str) -> Callable[[], dict[str, Any]] | Refusal:
