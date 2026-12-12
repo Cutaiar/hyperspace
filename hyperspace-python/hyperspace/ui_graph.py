@@ -212,7 +212,7 @@ background's right-click offers, searchable from the first keystroke.
 **The side pane is always on** (`ui_pane.py`), one
 view at a time at its full height: the selection's details
 (`_side`; with nothing selected, an empty view), or the body of one
-of the other pages, which this page's pane is the only home of (no rail; this page is always drawn, and `ui.page` is the view).
+of the other pages, which this page's pane is the only home of (no rail; this page is always drawn, and `Panel.page` is the view).
 A left click on the canvas that leaves something selected brings the
 selection view up (`_note_pick`). It lies under the canvas on the panel's narrow
 page; the **details beside / below** chip moves it (a page 720 px wide
@@ -270,6 +270,7 @@ from . import (
     ui_analyzers,
     ui_browse,
     ui_camera,
+    ui_client,
     ui_fields,
     ui_fx,
     ui_instances,
@@ -280,6 +281,7 @@ from . import (
     ui_loadable,
     ui_media,
     ui_menu,
+    ui_nav,
     ui_pad,
     ui_pane,
     ui_pattern,
@@ -301,6 +303,7 @@ from .outputs import CANVAS_FITS, CanvasState
 from .params import KEY_GROUP, NODE_PADS, Kind
 from .routing import PAIR_SCHEME, Binding, base_refusal, is_macro, row_words
 from .surface import Command
+from .surface.refusal import NO_NODE
 from .view import CAMERA_KIND, INSTANCES_KIND
 from .view import RED as RED_RGB
 
@@ -409,15 +412,14 @@ PAN_PX = 10.0
 MONITOR_W = 0.22
 MONITOR_TIP = "What is on air: output 1, as the room sees it. Behind the nodes is the deck off air."
 # the head's deck row
-def deck_tip(meta, deck) -> ui.Tip:
-    """The deck chip's hover as a structured card: the deck and whether it
-    is on air as the title, what off air means, who the controllers play
-    and where the loads land as separated lines."""
-    on = deck is meta.on_air
-    shown = deck is meta.panel
+def deck_tip(name: str, on: bool, shown: bool) -> ui.Tip:
+    """The deck chip's hover as a structured card: the deck `name` and
+    whether it is `on` air as the title, what off air means, who the
+    controllers play and where the loads land as separated lines. `shown`:
+    the deck is the one this panel shows."""
     return ui.Tip(
         eyebrow="deck",
-        title=f"{meta.deck_name(deck)} is {'on air' if on else 'off air'}",
+        title=f"{name} is {'on air' if on else 'off air'}",
         summary=("This is the deck this panel shows and edits." if shown
                  else "Click: this panel shows and edits it."),
         lines=(
@@ -693,19 +695,34 @@ def _id(st: dict, name: str) -> int:
 
 # ---------------------------------------------------------------- the model, per frame
 
-def _layouts(panel) -> tuple[dict | None, dict | None]:
-    """(the loaded patch's layout map, the open show's), the live dicts —
-    None where the panel has no library."""
+def _owners(panel) -> tuple:
+    """(the loaded patch, the open show): the owners of the engine's two layout
+    maps — None where the panel has no library."""
     lib = getattr(panel, "library", None)
-    loaded_patch = getattr(lib, "loaded_patch", None)
-    project = getattr(lib, "install", None)
-    pre = getattr(loaded_patch, "layout", None) if loaded_patch is not None else None
-    if loaded_patch is not None and pre is None:
-        pre = loaded_patch.layout = {}
-    show = getattr(project, "layout", None) if project is not None else None
-    if project is not None and show is None:
-        show = project.layout = {}
-    return pre, show
+    return getattr(lib, "loaded_patch", None), getattr(lib, "install", None)
+
+
+def own_layout(panel) -> ui_client.Layout:
+    """This panel's own layout (`ui_client.layout_of`)."""
+    return ui_client.layout_of(panel)
+
+
+def _layouts(panel) -> tuple[dict | None, dict | None]:
+    """(the loaded patch's layout map, the open show's) as this panel has
+    them (`ui_client.Layout.placed`), to read — None where the panel has no
+    library. A position is written by `_put`."""
+    own = own_layout(panel)
+    pre, show = _owners(panel)
+    return (None if pre is None else own.placed(pre),
+            None if show is None else own.placed(show))
+
+
+def _put(panel, n: graphview.VNode, xy) -> None:
+    """Node `n` put at `xy` (layout units) on this panel alone: in its own
+    layout over the map the node lives in (`_home_owner`)."""
+    owner = _home_owner(panel, n)
+    if owner is not None:
+        own_layout(panel).put(owner, n.id, xy)
 
 
 def view_of(panel) -> graphview.View | None:
@@ -865,18 +882,14 @@ def shown(st: dict, n: graphview.VNode) -> list[graphview.VPort]:
 
 
 def forget(panel, view: graphview.View) -> None:
-    """The tidy: every position of `view`'s nodes forgotten, in the loadable patch's
-    map and the show's — one undo step (the library's marks carry both
-    maps), so ⌘Z puts them back."""
-    pre, show = _layouts(panel)
-    ids = {n.id for n in view.nodes}
-    if not any(k in ids for m in (pre, show) if m for k in m):
-        return
-    undo.push("tidy the graph", load=True)
-    for m in (pre, show):
-        if m:
-            for nid in [k for k in m if k in ids]:
-                del m[nid]
+    """The tidy: every position of `view`'s nodes forgotten on this panel,
+    over the loadable patch's map and the show's. The panel's own layout: no
+    undo step, and no other panel's positions move."""
+    own = own_layout(panel)
+    ids = [n.id for n in view.nodes]
+    for owner in _owners(panel):
+        if owner is not None:
+            own.forget(owner, ids)
 
 
 TIDIED = "laid out {n} nodes"
@@ -914,12 +927,11 @@ def tidied(view: graphview.View) -> str:
 def tidy(panel, st: dict, view: graphview.View) -> str:
     """The head's **tidy** (it always does something you can
     see, or says why not): every position on the
-    canvas forgotten (`forget`, one undo step), every node laid out again
+    canvas forgotten (`forget`, this panel's alone), every node laid out again
     by its cables at the size it has — and the head says
     what it did (`tidied`: "laid out 36 nodes · 12 idle off the
     canvas"), or "already tidy" when nothing
-    moved. Which nodes are expanded is left as it is, so the undo of the
-    positions is the whole undo. The canvas itself does not move: the zoom and the
+    moved. Which nodes are expanded is left as it is. The canvas itself does not move: the zoom and the
     place you are looking at are yours, and a tidy under them lays the
     nodes out where they were laid out before."""
     before = dict(st["applied"])
@@ -1515,11 +1527,12 @@ def delete_pressed() -> bool:
 def _row_on_key(panel, name: str) -> bool:
     """Does the live table have a row on key `name`? Asked only when it is
     pressed. The factory table has none on either of the canvas's two, but
-    a row the owner learns onto one is the owner's: the canvas stands
-    down for it."""
+    a row the owner learns onto one is the owner's, and so is one of the
+    panel's own (`ui_nav`): the canvas stands down for it."""
     table = getattr(getattr(panel, "router", None), "table", None)
     rows = table.of("key") if table is not None else ()
-    return any(b.key_name == name for b in rows)
+    return (any(b.key_name == name for b in rows)
+            or any(n == name for n, _ in ui_nav.key_chords(panel)))
 
 
 def _bare(key, panel, name: str, shift: bool = False) -> bool:
@@ -1930,8 +1943,13 @@ def _deck_chip_w(meta) -> float:
     beside the fader that changed width there would move the track under the
     pointer, and the track is absolute, so the mix would jump as the words
     changed. One width, and the words change under a fader that does not move."""
-    return max(ui.chip_w(f"{meta.deck_name(d)} · {said}")
-               for d in meta.decks for said in ("on air", "off air"))
+    return max(ui.chip_w(_deck_words(meta.deck_name(d), on))
+               for d in meta.decks for on in (True, False))
+
+
+def _deck_words(name: str, on: bool) -> str:
+    """A deck chip's words: "deck 1 · on air", "deck 2 · off air"."""
+    return f"{name} · {'on air' if on else 'off air'}"
 
 
 def _deck_chip(panel, meta, st: dict, i: int, w: float) -> None:
@@ -1939,11 +1957,12 @@ def _deck_chip(panel, meta, st: dict, i: int, w: float) -> None:
     air, lit while it is the one the panel shows. A click moves the panel to it;
     a click on the one it is on moves nothing."""
     deck = meta.decks[i]
-    if ui.lit_chip(f"{meta.words(deck)}##graph.deck.{i}", deck is meta.panel,
-                   size=imgui.ImVec2(w, 0)) and deck is not meta.panel:
+    name, on, shown = meta.deck_name(deck), deck is meta.on_air, deck is meta.panel
+    if ui.lit_chip(f"{_deck_words(name, on)}##graph.deck.{i}", shown,
+                   size=imgui.ImVec2(w, 0)) and not shown:
         st["panel_to"] = deck
     if imgui.is_item_hovered():
-        ui.tooltip(deck_tip(meta, deck))
+        ui.tooltip(deck_tip(name, on, shown))
 
 
 def _mixer_w(panel, meta, fader_w: float = XFADE_W) -> float:
@@ -2477,8 +2496,10 @@ def _place(panel, st: dict, view: graphview.View) -> None:
         st["tidy"] = False
         tidy(panel, st, view)
     pre, show = _layouts(panel)
-    if st.get("layout_of") != id(pre):        # another preset: its own layout
-        st["layout_of"] = id(pre)
+    owner = _owners(panel)[0]
+    laid_for = (id(owner), getattr(owner, "layout_serial", 0))
+    if st.get("layout_of") != laid_for:       # another preset, or a load: its own layout
+        st["layout_of"] = laid_for
         st["sat"] = {}
     sat = st.setdefault("sat", {})
     px, py = panned(st)                        # the canvas as the fingers moved it (whole units)
@@ -2508,11 +2529,10 @@ def _place(panel, st: dict, view: graphview.View) -> None:
 
 
 def _moved(panel, st: dict, view: graphview.View) -> None:
-    """A node dropped somewhere new is saved where it lives (the loadable patch's
-    map or the show's, `graphview.home`) — once the mouse lets go."""
+    """A node dropped somewhere new is put there on this panel (`_put`, over
+    the map it lives in, `graphview.home`) — once the mouse lets go."""
     if imgui.is_mouse_down(imgui.MouseButton_.left):
         return
-    pre, show = _layouts(panel)
     applied = st["applied"]
     carried = _moved_groups(panel, st, view, applied)    # a group's drop first
     moves = []
@@ -2533,13 +2553,8 @@ def _moved(panel, st: dict, view: graphview.View) -> None:
         leave_groups(panel, list(left.values()))
     for n, now in moves:
         applied[n.id] = now
-        # (a node the loadable patch's map already places — a new
-        # loadable patch's All outputs — moves there, or that entry would hold it;
-        # a leaver was placed by `leave_groups`)
-        m = _home_map(n, pre, show)
-        if m is not None and n.id not in left:
-            px, py = panned(st)                 # saved in layout units, not panned ones
-            m[n.id] = [round(now[0] - px), round(now[1] - py)]
+        px, py = panned(st)                     # saved in layout units, not panned ones
+        _put(panel, n, (now[0] - px, now[1] - py))
         # (an effect or any picture node: the node the mouse went down on, let go
         # alone, as the drag lit it
         # — several selected nodes moved together only move; a member that
@@ -2558,11 +2573,15 @@ def _moved(panel, st: dict, view: graphview.View) -> None:
     st["press_plan"] = None
 
 
-def _home_map(n: graphview.VNode, pre: dict | None, show: dict | None) -> dict | None:
-    """The layout map node `n`'s position is saved in: the loadable patch's
-    for one of its own nodes, or one that map already places; else the
-    show's."""
-    return pre if graphview.home(n) == graphview.PATCH_SECTION or (pre and n.id in pre) else show
+def _home_owner(panel, n: graphview.VNode):
+    """The owner of the layout map node `n`'s position is saved in: the loaded
+    patch for one of its own nodes, or one its map already places (a new
+    loadable patch's All outputs); else the show."""
+    pre, show = _owners(panel)
+    if pre is not None and (graphview.home(n) == graphview.PATCH_SECTION
+                            or n.id in (own_layout(panel).placed(pre))):
+        return pre
+    return show
 
 
 def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
@@ -3712,19 +3731,14 @@ def set_open(panel, gid: str, on: bool) -> str | None:
     return None if e is None else _group_said(panel, e, e.set_open(gid, on))
 
 
-def move_group(panel, gid: str, delta, positions) -> str | None:
+def leave_group(panel, gid: str, nid: str) -> str | None:
     e = group_edit(panel)
-    return None if e is None else _group_said(panel, e, e.move_group(gid, delta, positions))
-
-
-def leave_group(panel, gid: str, nid: str, at=None) -> str | None:
-    e = group_edit(panel)
-    return None if e is None else _group_said(panel, e, e.leave_group(gid, nid, at))
+    return None if e is None else _group_said(panel, e, e.leave_group(gid, nid))
 
 
 def leave_groups(panel, moves) -> str | None:
     """Members dropped out of their regions together — ``(group id, node
-    id, at)`` each — one undo step (`Edit.leave_groups`)."""
+    id)`` each — one undo step (`Edit.leave_groups`)."""
     e = group_edit(panel)
     return None if e is None else _group_said(panel, e, e.leave_groups(moves))
 
@@ -3785,11 +3799,12 @@ def group_tip(panel, view: graphview.View, g) -> str:
     return "\n".join(lines)
 
 
-def _laid(panel, st: dict, nid: str):
+def _laid(panel, st: dict, nid: str, maps: tuple | None = None):
     """Where node `nid` sits in layout units: the loadable patch's or the show's
-    position, else where the canvas put it, else its place in the layout —
-    or, in hand, where the pointer has it (`_carry`)."""
-    pre, show = _layouts(panel)
+    position as this panel has them (`maps`: `_layouts`, read once by a caller
+    asking for many), else where the canvas put it, else its place in the
+    layout — or, in hand, where the pointer has it (`_carry`)."""
+    pre, show = maps if maps is not None else _layouts(panel)
     for m in ((st.get("carry") or {}).get("at"), pre, show, st.get("sat"), st["auto"][1].nodes if st.get("auto") else None):
         if m and m.get(nid) is not None:
             return m[nid]
@@ -3819,8 +3834,9 @@ def _place_groups(panel, st: dict, view: graphview.View, applied: dict,
     open one's title over its members' region — and, while that title is
     dragged, its members follow it on the canvas (written on the drop:
     `_moved_groups`)."""
+    maps = _layouts(panel)
     for g in view.groups:
-        laid = {m.id: _laid(panel, st, m.id) for m in g.members}
+        laid = {m.id: _laid(panel, st, m.id, maps) for m in g.members}
         laid = {k: v for k, v in laid.items() if v is not None}
         if not laid:
             continue
@@ -3850,8 +3866,8 @@ def _place_groups(panel, st: dict, view: graphview.View, applied: dict,
 
 def _moved_groups(panel, st: dict, view: graphview.View, applied: dict) -> set[str]:
     """A group's node (folded) or title (open) dropped somewhere new: every
-    member moved by the same delta, in the loadable patch's layout — one undo step
-    (`Edit.move_group`). Returns the members it moved (their drop is this
+    member moved by the same delta on this panel (`_put`; a group has no
+    position of its own). Returns the members it moved (their drop is this
     one, not theirs)."""
     moved: set[str] = set()
     for g in view.groups:
@@ -3863,8 +3879,11 @@ def _moved_groups(panel, st: dict, view: graphview.View, applied: dict) -> set[s
             continue
         applied[nid] = now
         dx, dy = now[0] - was[0], now[1] - was[1]
-        laid = {m.id: _laid(panel, st, m.id) for m in g.members}
-        move_group(panel, g.id, (dx, dy), {k: v for k, v in laid.items() if v is not None})
+        maps = _layouts(panel)
+        for m in g.members:
+            xy = _laid(panel, st, m.id, maps)
+            if xy is not None:
+                _put(panel, m, (float(xy[0]) + dx, float(xy[1]) + dy))
         for m in g.members:
             a = applied.get(m.id)
             if a is not None:
@@ -3874,14 +3893,12 @@ def _moved_groups(panel, st: dict, view: graphview.View, applied: dict) -> set[s
 
 
 def _left_group(st: dict, view: graphview.View, n: graphview.VNode,
-                now: tuple[float, float], applied: dict
-                ) -> tuple[str, str, tuple[float, float]] | None:
+                now: tuple[float, float], applied: dict) -> tuple[str, str] | None:
     """Node `n`, an open group's member, dropped at `now` (canvas units):
     when its rect lies wholly outside the region its group had before the
     drag (`graphview.leaves`, over `applied`: where each member was), it
-    leaves the group — (the group's id, its id, its new position in layout
-    units) for `Edit.leave_groups`, which `_moved` calls once for every
-    leaver of the drop. None when it stays."""
+    leaves the group — (the group's id, its id) for `Edit.leave_groups`,
+    which `_moved` calls once for every leaver of the drop. None when it stays."""
     g = graphview.group_of(view, n.id)
     if g is None or not g.open:
         return None
@@ -3889,8 +3906,7 @@ def _left_group(st: dict, view: graphview.View, n: graphview.VNode,
     w, h = _size(st, n.id)
     if not graphview.leaves(group_area(st, g, before), (now[0], now[1], now[0] + w, now[1] + h)):
         return None
-    px, py = panned(st)
-    return g.id, n.id, (now[0] - px, now[1] - py)
+    return g.id, n.id
 
 
 def _region(st: dict, g) -> None:
@@ -4174,10 +4190,11 @@ def _settle_take_over(st: dict) -> None:
 #
 # A group becomes a file (save as patch: `patches.lift` over the loaded
 # parts, `Library.save_patch` — that file and nothing else) and a file
-# becomes a group in any loadable patch (spawn: `patches.spawn` over a `Host` of
-# the live parts, then — when its control rows collide with the loadable patch's —
-# the conflict sheet, `ui_routing`'s modal, else straight on — landed by
-# `graphview.Edit.spawn` through today's doors as one undo step). Nothing
+# becomes a group in any loadable patch (spawn: the control API's ``spawn``,
+# `graphview.spawn_plan` over the live parts, then — when its control rows
+# collide with the loadable patch's — the engine's spawn question, drawn by
+# `ui_routing`'s modal, else straight on — landed by `graphview.land_spawn`
+# through today's doors as one undo step). Nothing
 # is attached by itself: every host port is an open pin on the group
 # node, unless the patch was dropped on a cable (splice) or **wire as
 # saved** is pressed. The browser is the head's **patches** chip and the
@@ -4196,12 +4213,6 @@ WIRE_AS_SAVED_TIP = ("Wire each open pin as the patch was saved, where this load
                      "node and the port is free — the rest said, nothing else touched")
 SAVE_PATCH_TIP = ("Save this group as a patch: its nodes, values, wires, rows and the cables "
                   "across its edge — the patch's file, nothing else written")
-SHEET_UP = "{n} control{s} the loadable patch already uses: the sheet asks which keeps each"
-SHEET_DEVICES_UP = ("{n} device{s} set up differently in the environment: the sheet asks "
-                    "which keeps each")
-SPAWN_CANCELLED = "spawn of {name} cancelled: nothing landed"
-NO_LIBRARY = "no library: nothing to spawn"
-WAITS_FOR = "waits for "    # a spawn's rows the meta controller lacks (`devices.want_words`')
 
 
 def group_entry_of(panel, gid: str) -> dict | None:
@@ -4279,125 +4290,60 @@ def view_centre(panel) -> tuple[float, float]:
     return (round((x0 + x1) / 2 - px), round((y0 + y1) / 2 - py))
 
 
-NO_DEVICE_LIST = "no device list on this Mac: {roles} not added"
-
-
 def spawn(panel, slug: str, at=None, splice=None, hand: bool = False) -> str | None:
-    """Spawn patch `slug`: `Library.read_patch`, then
-    `patches.spawn` over a `Host` of the live parts, its layout placed at
-    `at` (layout units; None: the canvas's centre) — and, when its control rows
-    collide with the loadable patch's, the conflict sheet first
-    (`panel.spawn_question`, drawn by `ui_routing.modal`: every row the
-    patch's) — else landed at once (`land_spawn`: one undo step).
-    `splice`: a picture cable it was dropped on. `hand`: once landed, its
-    nodes are in hand (`pick_up`: the add menu's). Returns the refusal (said
-    on the head), or None."""
+    """Spawn patch `slug`: the control API's ``spawn`` (landed at once,
+    `PanelClient.ask`), its layout placed at `at` (layout units; None: the
+    canvas's centre). The engine lands it as one undo step, or, when its
+    control rows collide with the loadable patch's or its devices are set up
+    differently here, asks the spawn's question first (drawn by
+    `ui_routing.modal`, every row the patch's). `splice`: a picture cable it
+    was dropped on. `hand`: once landed, its nodes are in hand (`pick_up`:
+    the add menu's). Returns the refusal (said on the head), or None."""
     st = _state(panel)
-    lib = getattr(panel, "library", None)
-    pre = getattr(lib, "loaded_patch", None)
-    e = group_edit(panel)
-    if lib is None or pre is None or e is None:
-        _note(st, NO_LIBRARY)
-        return NO_LIBRARY
-    try:
-        doc = lib.read_patch(slug)
-    except LibraryError as err:
-        _note(st, str(err))
-        return str(err)
-    from . import library as libmod
-    path = lib.path_of(libmod.PATCHES, slug)
-    stem = path.name[:-5] if path is not None else patches.slug(str(doc.get("name") or slug))
+    client = ui_client.of(panel)
+    if client is None:
+        _note(st, graphview.NO_LIBRARY)
+        return graphview.NO_LIBRARY
     at = view_centre(panel) if at is None else (float(at[0]), float(at[1]))
-    gs = pre.graph
-    host = patches.Host.of(gs.spec, e.table, pre.banks())
-    landing = patches.spawn(doc, host, at, patch=stem)
-    if landing.refusal is not None:      # before any sheet could ask
-        _note(st, landing.refusal)
-        return landing.refusal
+    args: dict = {"at": [at[0], at[1]]}
     if splice is not None:
-        why = graphview.splice_target(e, splice, landing.group.get("name") or stem,
-                                      landing.ports)
-        if why is not None:
-            _note(st, why)
-            return why
-    differ = ui_routing.device_differs(panel, landing)
-    if not landing.conflicts and not differ:
-        return land_spawn(panel, landing, {}, splice, hand)
-    name = landing.group.get("name") or stem
-
-    def cancelled() -> None:
+        args["into"] = list(cable_ends(splice))
+    reply = client.ask(Command("spawn", slug, args))
+    if not reply.ok:
+        why = reply.refusal.words if reply.refusal is not None else graphview.NO_LIBRARY
+        _note(st, why)
+        return why
+    got = reply.results[0]
+    if "question" in got:
+        ui_routing.on_answer(panel, got["question"],
+                             lambda choice, res: _spawned(panel, res, hand))
         _note(st, None)
-        st["said"] = SPAWN_CANCELLED.format(name=name)
-    panel.spawn_question = (landing, {**{k: graphview.PATCH_SIDE
-                                         for k in range(len(landing.conflicts))},
-                                      **dict.fromkeys(differ, graphview.LOADABLE_SIDE)},
-                            lambda choices: land_spawn(panel, landing, choices, splice, hand),
-                            cancelled)
-    lrn = getattr(panel, "learn", None)
-    if lrn is not None and hasattr(lrn, "hold"):
-        lrn.hold(True)                      # the hands learn nothing while it asks
-    k = len(landing.conflicts)
-    _note(st, None)
-    n = len(differ)
-    st["said"] = (SHEET_UP.format(n=k, s="" if k == 1 else "s") if k
-                  else SHEET_DEVICES_UP.format(n=n, s="" if n == 1 else "s"))
+        st["said"] = got.get("said", "")
+        return None
+    _spawned(panel, got, hand)
     return None
 
 
-def land_spawn(panel, landing, choices, splice=None, hand: bool = False) -> str | None:
-    """Land `landing` with the sheet's `choices` (`Edit.spawn` / `Edit.splice`:
-    one undo step through the doors); its words on the head. Returns the
-    refusal, or None. What its rows wait for is said after the landing
-    ("…; waits for leap (not set up on this Mac): right hand y") —
-    with no conflict there was no sheet to say it before the press."""
-    e = group_edit(panel)
-    if e is None:
-        return NO_LIBRARY
-    sides = {k: v for k, v in choices.items() if isinstance(k, str)}
-    devices = land_devices(panel, landing, sides)   # the environment's, before the patch's
-    why = e.splice(landing, splice, choices) if splice is not None else e.spawn(landing, choices)
-    if why is None and devices:
-        e.said = f"{e.said}; {devices}" if e.said else devices
-    if why is None and e.said:
-        waits = ui_routing.sheet_wants(panel, landing, choices)
-        if waits:
-            e.said = f"{e.said}; {WAITS_FOR}" + " · ".join(waits)
-    if why is None and hand:
-        # every member, not only the ones the patch saved a place for
-        pick_up(panel, list(dict.fromkeys([*landing.group.get("nodes", ()), *landing.layout])))
-    return _group_said(panel, e, why)
+def cable_ends(cable) -> tuple[str, str]:
+    """A drawn cable's two ends as the edit layer names them: its wire's,
+    else its pins."""
+    ref = getattr(cable, "ref", None)
+    if isinstance(ref, rgraph.Wire):
+        return ref.src, ref.dst
+    return cable.src_port, cable.dst_port
 
 
-def land_devices(panel, landing, sides=None) -> str:
-    """A landing's device members into the environment's device list
-    (`patches.device_plan` against it): each new role adopted
-    (`DeviceList.adopt`) and the list applied once (`DeviceRegistry.relist`);
-    a role listed already is used, not copied. One set up differently keeps
-    the environment's, unless `sides` (role → ``"patch"`` / ``"preset"``, the
-    sheet's) answers the group's: its own fields then replace the entry's
-    (`DeviceList.update`). What to say ("" for a patch with none). The devices
-    land whatever the patch then does: removing a group leaves its devices
-    too."""
-    if not landing.devices:
-        return ""
-    regs = getattr(panel, "devices", None)
-    store = getattr(regs, "store", None)
-    if regs is None or store is None:
-        return NO_DEVICE_LIST.format(roles=", ".join(e["role"] for e in landing.devices))
-    plan = patches.device_plan(landing.devices, store.raw)
-    for entry in plan.add:
-        store.adopt(entry)
-    taken = []
-    for role in plan.offered:
-        if (sides or {}).get(role) != graphview.PATCH_SIDE:
-            continue
-        before = next(dict(e) for e in store.raw if e.get("role") == role)
-        store.update(role, **plan.fields(role))
-        if next(e for e in store.raw if e.get("role") == role) != before:
-            taken.append(role)
-    if plan.add or taken:
-        regs.relist()
-    return plan.words_for(taken)
+def _spawned(panel, got: dict, hand: bool) -> None:
+    """A spawn landed, cancelled or refused (`got`: the reply's words, its
+    nodes, or the refusal): its words on the head, its nodes in hand."""
+    st = _state(panel)
+    if "refused" in got:
+        _note(st, got["refused"])
+        return
+    _note(st, None)
+    st["said"] = got.get("said", "")
+    if hand and got.get("nodes"):
+        pick_up(panel, list(got["nodes"]))
 
 
 def wire_as_saved(panel, gid: str) -> str | None:
@@ -4437,7 +4383,8 @@ def save_patch(panel, gid: str, name: str, note: str = "") -> str | None:
     e = group_edit(panel)
     if e is None:
         return None
-    why = _group_said(panel, e, e.save_patch(gid, name, note))
+    with ui_loadable.saved_by(panel):
+        why = _group_said(panel, e, e.save_patch(gid, name, note))
     if why is None:
         st = _state(panel)
         st["patch_form"], st["patch_list"] = None, None
@@ -5967,8 +5914,8 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     if isinstance(n.ref, rgraph.PointCloud):
         _cloud_device_row(panel, n)
     if is_pad_node(panel, n):                   # the pad, drawn: what each control does
-        if "ui.pad_view" in panel.reg:          # its readout (map, faithful, lanes, cockpit),
-            panel._combo("ui.pad_view", width=-1)   # as on SYSTEM; the header steps them too
+        # its readout (map, faithful, lanes, cockpit), as on SYSTEM; the header steps them too
+        ui_nav.combo(panel, "ui.pad_view", width=-1)
         ui_pad.inline(panel)
         if "pad.dial.left" in panel.reg:        # …and its sticks as dials, this deck's
             imgui.spacing()
@@ -6413,7 +6360,7 @@ def home_page(n: graphview.VNode):
 
 
 def open_on(panel, home) -> None:
-    """Show `home`'s section in the pane (through ``ui.page``) with its item
+    """Show `home`'s section in the pane (`Panel.page`, `ui_pane.show`) with its item
     selected there."""
     key, sel = home
     if sel is not None:
@@ -6771,16 +6718,26 @@ def insert_modifier(panel, cable: graphview.VCable, kind: str):
 
 def _place_new(panel, nid: str, at) -> None:
     """A node the picker made: revealed (`reveal_node`) and, when
-    the picker opened at a point, put there (the loadable patch's layout:
-    modifiers and macros are the loadable patch's) — and picked up
+    the picker opened at a point, put there: a node new to the loadable
+    patch's map there, the place every panel starts it at (modifiers and
+    macros are the loadable patch's); one already placed on this panel alone
+    (`ui_client.Layout`) — and picked up
     (`pick_up`) when that point is the add menu's (`InHand`)."""
     reveal_node(_state(panel), nid)
+    owner = _owners(panel)[0]
     pre, _ = _layouts(panel)
     placed = pre is not None and pre.get(nid) is not None
     # (in hand, a node that has a place keeps it until it is put down)
-    if at and pre is not None and not (placed and isinstance(at, InHand)):
+    if at and owner is not None and not (placed and isinstance(at, InHand)):
         px, py = panned(_state(panel))          # the menu's point is the panned canvas's
-        pre[nid] = [round(at[0] - px), round(at[1] - py)]
+        xy = [round(at[0] - px), round(at[1] - py)]
+        engine = getattr(owner, "layout", None)
+        if engine is None:
+            engine = owner.layout = {}
+        if nid in engine or nid in own_layout(panel).mine(owner):
+            own_layout(panel).put(owner, nid, xy)    # one already placed: moved on this panel
+        else:
+            engine[nid] = xy                    # a new node: the place every panel starts it at
     if isinstance(at, InHand):
         pick_up(panel, [nid])
 
@@ -6833,28 +6790,27 @@ def _hand_of(panel) -> tuple:
     across both (every deck has channel a), so a hand is only ever carried
     or put down where it was picked up."""
     pointer = getattr(getattr(panel, "meta", None), "panel_pointer", None)
-    return (getattr(pointer, "deck", None), _layouts(panel)[0])
+    owner = _owners(panel)[0]
+    return (getattr(pointer, "deck", None), owner, getattr(owner, "layout_serial", 0))
 
 
 def _same_hand(panel, held: dict) -> bool:
     of, now = held["of"], _hand_of(panel)
-    return of[0] is now[0] and of[1] is now[1]
+    return of[0] is now[0] and of[1] is now[1] and of[2] == now[2]
 
 
 def put_down(panel, st: dict) -> None:
-    """The nodes in hand left where they are: each one's place saved in the
-    map it lives in (`_home_map`), in layout units, and the hand empty. A
-    hand picked up on another deck or patch is emptied and nothing written."""
+    """The nodes in hand left where they are, on this panel (`_put`, in
+    layout units), and the hand empty. A hand picked up on another deck or
+    patch is emptied and nothing written."""
     held, st["carry"] = st.get("carry"), None
     view = st.get("view")
     if held is None or view is None or not _same_hand(panel, held):
         return
-    pre, show = _layouts(panel)
-    for nid, (x, y) in held["at"].items():
+    for nid, xy in held["at"].items():
         n = view.node(nid)
-        m = _home_map(n, pre, show) if n is not None else None
-        if m is not None:
-            m[nid] = [round(x), round(y)]
+        if n is not None:
+            _put(panel, n, xy)
 
 
 def _carry(panel, st: dict, view: graphview.View) -> None:
@@ -6874,13 +6830,14 @@ def _carry(panel, st: dict, view: graphview.View) -> None:
     px, py = panned(st)
     fold = graphview.folded(view)
     at, boxes, groups = {}, [], {}
+    maps = _layouts(panel)
     for nid in held["ids"]:
         n = view.node(nid)
         if n is None or not (nid in fold or drawn_node(st, n)):
             continue
         # (where it was laid when it was made, a place the canvas gave it
         # included: a run's shape)
-        x, y = _laid(panel, st, nid) or (0.0, 0.0)
+        x, y = _laid(panel, st, nid, maps) or (0.0, 0.0)
         at[nid] = (float(x), float(y))
         if nid in fold:
             groups.setdefault(fold[nid].id, []).append(at[nid])
@@ -7890,84 +7847,53 @@ def _fixture_node_cut(panel, st: dict, view: graphview.View, n: graphview.VNode)
     _note(st, graphview.NOT_REMOVABLE.format(label=n.label))
 
 
-REMOVED = "removed from the device list: {roles}"
-REMOVE_CANCELLED = "nothing removed"
-NO_REMOVE = "no device list on this Mac: nothing removed"
-REMOVE_NAMES = {"audio-in": "{role} (interface)", "analyzer": "{role} (analyzer)"}
+NO_REMOVE = graphview.NO_REMOVE
 
 
 def remove_devices(panel, *nids: str) -> str | None:
     """Delete on device nodes of the list: an interface (and the analyzers
-    listening to it) or an analyzer (`graphview.device_removal`), asked first —
-    the removal sheet (`panel.removal_question`, drawn by `ui_routing.modal`) names
-    the devices and how many of the loaded patch's routes will rest. Remove takes them
-    out of the shared device list in one edit (`land_removal`), so out of every
-    patch, and the registry relists; Cancel changes nothing. A sheet already up
-    takes these as well: one sheet, one count. It is not an undo step: the list is
-    not the patch's. None when no node is such a device, "" once asked; with no
-    device list there is no sheet, only a note."""
+    listening to it) or an analyzer (`graphview.device_removal`), asked first:
+    a ``drop`` of each asks the engine's removal question (drawn by
+    `ui_routing.modal`), which names the devices and how many of the loaded
+    patch's routes will rest. Remove takes them out of the shared device list
+    in one edit, so out of every patch; Cancel changes nothing. A question
+    already open takes these as well: one question, one count. It is not an
+    undo step: the list is not the patch's. None when no node is such a
+    device, "" once asked; with no device list there is no question, only a
+    note."""
     st = _state(panel)
-    regs = getattr(panel, "devices", None)
-    store = getattr(regs, "store", None)
-    devs = list(getattr(regs, "devices", ()) or ())
-    if store is None:
-        if graphview.device_removal(devs, nids) is None:
-            return None
-        _note(st, NO_REMOVE)
-        return NO_REMOVE
-    pending = ui_routing.removal_sheet(panel)
-    ids = [*(f"device:{r}" for r in pending[0].roles), *nids] if pending else list(nids)
-    router = ui_routing.router_of(panel)
-    rows = router.table.bindings if router is not None else ()
-    resting = [str(d.role) for d in devs if not store.is_on(str(d.role))]
-    removal = graphview.device_removal(devs, ids, rows, resting)
-    if removal is None:
+    if graphview.device_removal(getattr(getattr(panel, "devices", None), "devices", ()),
+                                nids) is None:
         return None
-    kinds: dict[str, str] = {str(d.role): str(d.kind) for d in devs}
-    names = {r: REMOVE_NAMES[kinds[r]].format(role=r) for r in removal.roles}
-
-    def cancelled() -> None:
-        _note(st, None)
-        st["said"] = REMOVE_CANCELLED
-
-    panel.removal_question = (removal, names, lambda: land_removal(panel, removal), cancelled)
-    lrn = getattr(panel, "learn", None)
-    if lrn is not None and hasattr(lrn, "hold"):
-        lrn.hold(True)                      # the hands learn nothing while it asks
-    _note(st, None)
-    st["said"] = ""
-    return ""
-
-
-def land_removal(panel, removal: graphview.Removal) -> str:
-    """Take `removal.roles` out of the device list in one edit
-    (`DeviceList.remove_many`) and apply it once (`DeviceRegistry.relist`). The
-    roles are worked out again from the list as it is now: an analyzer of a
-    removed interface that arrived since the sheet went up goes with it, and none
-    is left listening to an interface that is gone. The routes that read their
-    lanes stay in the patch, resting. The words said."""
-    st = _state(panel)
-    regs = getattr(panel, "devices", None)
-    store = getattr(regs, "store", None)
-    if regs is None or store is None:
+    client = ui_client.of(panel)
+    if client is None:
         _note(st, NO_REMOVE)
         return NO_REMOVE
-    boards = {r for r in removal.roles
-              if any(e.get("role") == r and e.get("kind") == "audio-in" for e in store.raw)}
-    roles = [*removal.roles, *(str(e["role"]) for e in store.raw
-                               if e.get("kind") == "analyzer" and e.get("source") in boards)]
-    gone = store.remove_many(roles)
-    if gone:
-        regs.relist()
-        control = getattr(panel, "control", None)
-        for r in gone:
-            if control is not None and hasattr(control, "forget"):
-                control.forget(r)
-        st.setdefault("open", set()).difference_update(f"device:{r}" for r in gone)
-        st.setdefault("revealed", set()).difference_update(f"device:{r}" for r in gone)
+    qid, why = None, None
+    for nid in dict.fromkeys(nids):
+        reply = client.ask(Command("drop", nid))
+        if reply.ok:
+            qid = reply.results[0].get("question")
+        elif reply.refusal is not None and reply.refusal.code != NO_NODE:
+            why = reply.refusal.words
+            break
+    if qid is not None:
+        ui_routing.on_answer(panel, qid, lambda choice, got: _removal_said(panel, got.get("said", "")))
+    _note(st, why)
+    st["said"] = ""
+    return "" if why is None else why
+
+
+def _removal_said(panel, said: str) -> None:
+    """The removal question answered: its words on the head, and a removed
+    device's node no longer open or revealed."""
+    st = _state(panel)
+    listed = {f"device:{d.role}" for d in getattr(getattr(panel, "devices", None), "devices", ())}
+    for key in ("open", "revealed"):
+        held = st.setdefault(key, set())
+        held.difference_update({x for x in held if x.startswith("device:") and x not in listed})
     _note(st, None)
-    st["said"] = REMOVED.format(roles=", ".join(gone) or "nothing")
-    return st["said"]
+    st["said"] = said
 
 
 def _device_node_cut(panel, st: dict, view: graphview.View, n: graphview.VNode) -> None:

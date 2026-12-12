@@ -616,7 +616,6 @@ DEFAULT_MAP: list[dict] = [
     _note("shape.1.bright", N_DOWN, op="step", value=-3, layer=P),
     _note("band.select", N_RIGHT, op="step", value=1),
     _note("band.select", N_LEFT, op="step", value=-1),
-    _note("ui.panel", N_DEVICE_ON), _note("ui.cheatsheet", N_DETAIL),
     _note("audio.restart", N_CLIPTRACK),
     # overlay: master-select floats the render over the screen, pan sends
     # clicks through to what is underneath (the panel stops being clickable)
