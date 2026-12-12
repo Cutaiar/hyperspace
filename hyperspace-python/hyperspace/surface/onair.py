@@ -18,9 +18,10 @@
   air (`MetaController.copy_on_air`), one step on the off-air deck's stack
   labelled ``<client>: copy <look> from on air`` (none onto an empty deck).
   Refused in the meta controller's words while the deck off air is in the
-  picture. Its result says what it did (``said``) and the ids the look names
-  that the deck lacks (``missing``); a copy that raises is said there too
-  (``copied`` false), what it landed before staying in its step.
+  picture, at the check and again as it lands. Its result says what it did
+  (``said``) and the ids the look names that the deck lacks (``missing``); a
+  copy barred as it lands, or that raises, is said there too (``copied``
+  false), what a raising one landed before staying in its step.
 - ``point``: the client's own deck pointer to deck `id` (``1`` or ``2``). The
   panel's pointer is the meta controller's (`MetaController.point_panel`:
   the library, Learn and the undo the panel reaches go with it); another
@@ -104,6 +105,9 @@ def check(surface: Any, c: Any, cmd: Command) -> Landing | Refusal:
 
 
 def _copied(meta: Any, cid: str) -> dict[str, Any]:
+    why = meta.bars_copy()        # (asked again: a fade may have reached the middle since the check)
+    if why is not None:
+        return {"copied": False, "said": why, "missing": []}
     src, dst = meta.on_air, meta.off_air
     name = src.loaded_patch.current
     look = name or "the look"

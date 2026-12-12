@@ -103,3 +103,17 @@ def test_copy_on_air_is_refused_in_the_meta_controllers_words_while_both_decks_s
     assert got.refusal.words == rig.meta.bars_copy()
     assert rig.two.undo.stack == before
     assert not _land(api, me, Command("copy_on_air"), dry=True).ok
+
+
+def test_a_copy_checked_before_the_fade_reached_the_middle_lands_nothing(rig):
+    from hyperspace.surface import onair
+
+    api, me = _api(rig)
+    change(rig.two.reg)
+    go(rig)
+    before = list(rig.two.undo.stack)
+    landing = onair.check(api, me, Command("copy_on_air"))
+    assert callable(landing)                    # checked while the fader was at an end
+    rig.meta.mix.xfade = 0.5                    # …and in the picture by the time it lands
+    assert landing() == {"copied": False, "said": rig.meta.bars_copy(), "missing": []}
+    assert rig.two.undo.stack == before

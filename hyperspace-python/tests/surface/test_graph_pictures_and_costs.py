@@ -124,6 +124,10 @@ def test_graphs_pictures_are_the_panels_alone(api):
         assert api.picture(them, kind, "backdrop").code == ROLE
         assert api.ask_pictures(them, kind, ["backdrop"]).code == ROLE
     assert api.thumbnails(them).code == ROLE
+    assert api.costs(them, watch=True).code == ROLE and not api.deck.renderer.gpu_watch
+    assert api.node_lines(them, "render:scene").code == ROLE
+    # only a node ask maps its ids to how each is found
+    assert api.ask_pictures(api.me, pictures.CANVAS, {"backdrop": "x"}).code == BAD_COMMAND
 
 
 def test_the_costs_are_copies_and_a_watch_asks_the_renderer_for_what_each_made(api):
@@ -198,6 +202,13 @@ def test_the_read_says_its_landing_and_each_nodes_picture_and_lines(deck_rig):
     n = next(n for n in view.nodes if n.kind == "env")
     assert r.api.node_lines(r.me, n.id) == graphview.summary(n)
     assert r.api.node_lines(r.me, "no.such.node") is None
+
+
+def test_a_surface_of_one_deck_reads_the_deck_the_panel_is_on(deck_rig):
+    r = deck_rig
+    r.deck.meta = type("Meta", (), {"decks": (object(), object())})()
+    r.deck.meta.panel = r.deck.meta.decks[1]
+    assert r.api.graph(r.me).landing[0] == 2
 
 
 def test_holds_says_what_the_loadable_patch_holds_and_the_epoch_moves_with_a_landing(deck_rig):

@@ -23,7 +23,7 @@ from typing import Any
 
 from .. import graph as rgraph
 from .. import graphview
-from . import gamepads
+from . import gamepads, onair
 
 # the most views kept, one per client and deck: a client that went is let go
 KEPT = 8
@@ -65,8 +65,7 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
         held = (key, view, graphview.values(view, pad=gamepads.drawn(surface, deck)), deck)
         held[2].pin_pictures = {pin: name for pin in view.pins
                                 if (name := graphview.pin_picture(view, pin)) is not None}
-        for n in held[2].nodes:
-            n.picture = rgraph.picture_of(getattr(n.ref, "name", None) or n.id.partition(":")[2])
+        _pictures(held[2])
         kept.pop(at, None)
         kept[at] = held
         while len(kept) > KEPT:
@@ -75,14 +74,24 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
         graphview.refresh(held[1], reg, router, lambda nid: nid not in opened)
         graphview.refresh_values(held[2], held[1])
     held[2].epoch = surface.epoch_of(deck)
-    held[2].landing = (_deck_no(surface, deck), (getattr(lp, "landing", None) or (None,))[0])
+    held[2].landing = (_deck_no(surface, by, deck), (getattr(lp, "landing", None) or (None,))[0])
     return held[2]
 
 
-def _deck_no(surface: Any, deck: Any) -> int:
-    """Which of the meta controller's decks `deck` is (1 or 2); 1 with none."""
-    decks = getattr(surface.meta, "decks", None) or ()
-    return 2 if len(decks) > 1 and deck is decks[1] else 1
+def _pictures(view: graphview.View) -> None:
+    """Each node of a client's `view` (a group's and a cluster's among them)
+    told the render node its picture is kept under (`VNode.picture`)."""
+    for n in (*view.nodes, *(m for g in view.groups for m in g.members),
+              *(m for c in view.clusters for m in (c.head, *c.members))):
+        n.picture = rgraph.picture_of(getattr(n.ref, "name", None) or n.id.partition(":")[2])
+
+
+def _deck_no(surface: Any, by: Any, deck: Any) -> int:
+    """Which of the meta controller's decks `deck` is (1 or 2); 1 with none,
+    or with a surface of one deck whose own deck the client is on."""
+    decks = getattr(onair.meta_of(surface, by), "decks", None) or ()
+    seen = onair.mine(surface, by) if surface.meta is None else deck
+    return 2 if len(decks) > 1 and seen is decks[1] else 1
 
 
 def lines(surface: Any, by: Any, nid: Any) -> list[str] | None:

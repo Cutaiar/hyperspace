@@ -365,6 +365,8 @@ class Surface:
     def ask_pictures(self, by: Client, kind: str, ids: Any, play: str | None = None) -> Refusal | None:
         """`by` shows these pictures this frame, and plays `play`'s loop (`pictures.ask`)."""
         if isinstance(ids, dict):
+            if kind != pictures.NODE:
+                return Refusal(BAD_COMMAND, f"a {kind} picture ask is a list of ids")
             if not all(isinstance(k, str) and isinstance(v, str) for k, v in ids.items()):
                 return Refusal(BAD_COMMAND, "a picture ask's mapping is of ids to words")
         elif not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
@@ -378,11 +380,13 @@ class Surface:
             return Refusal(ROLE, f"a {by.role} client may not read the thumbnails")
         return pictures.thumbnails(self, by)
 
-    def costs(self, by: Client, watch: bool = False) -> dict[str, Any] | None:
+    def costs(self, by: Client, watch: bool = False) -> dict[str, Any] | None | Refusal:
         """What each render node of `by`'s deck cost on the GPU, as its
         renderer's last frame left it (`costs.read`); with `watch`, the client
         draws the costs this frame, so the renderer says what each node made
-        on its next. None with no renderer."""
+        on its next. None with no renderer. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the GPU costs")
         return costs.read(self.deck_of(by), watch)
 
     def effect_errors(self, by: Client) -> dict[str, str]:
@@ -490,9 +494,12 @@ class Surface:
         spec = getattr(getattr(getattr(deck, "loaded_patch", None), "graph", None), "spec", None)
         return graphview.holds(spec, getattr(getattr(deck, "router", None), "table", None), nid)
 
-    def node_lines(self, by: Client, nid: Any) -> list[str] | None:
+    def node_lines(self, by: Client, nid: Any) -> list[str] | None | Refusal:
         """The lines canvas node `nid` shows under its title, collapsed
-        (`graphread.lines`), as `by`'s last graph read holds it; None for none."""
+        (`graphread.lines`), as `by`'s last graph read holds it; None for none.
+        The ``panel`` role's alone, as the graph read is."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the graph")
         return graphread.lines(self, by, nid)
 
     def graph_epoch(self, by: Client) -> int:
