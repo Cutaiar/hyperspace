@@ -3064,7 +3064,9 @@ class Panel:
         or a track, its params' buttons and combos, a track picked in the
         file dialog played by ``play_file``, and the transport."""
         c = ui_client.of(self)
-        a = c.audio_source() if c is not None else None
+        if c is None:
+            return
+        a = c.audio_source()
         if a is None:
             return
         self._section("audio source")
