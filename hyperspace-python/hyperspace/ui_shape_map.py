@@ -94,6 +94,7 @@ PAD = SPACE[4]
 EDGE = SPACE[8]
 ROUND = RADII["lg"]
 ZOOM_MIN, ZOOM_MAX = 0.22, 3.2
+REST_DESCENT, REST_KIN = 0.46, 0.34  # a link's strength with nothing lit, by its kind
 PAN_PX = 10.0                       # px a wheel step pans the atlas (the canvas's own, `ui_graph.PAN_PX`)
 WHEEL_ZOOM = 0.08                   # a ⌘-wheel step's zoom, as a logarithm
 FOCUS = (1.0, 1.0, 1.0, 0.55)       # the outline of the view the keys go to
@@ -577,7 +578,7 @@ def _fade(v: dict, m: Model, lit: tuple[set[int], set[int]] | None, dt: float,
     every link at its kind's rest, one between two families fainter
     (`CROSS`). `kinds`: descent and kin shown at all."""
     k = 1.0 if v.pop("fresh", False) else 1.0 - math.exp(-EASE * dt)
-    rest = np.array([(0.62 if kind == DESCENT else 0.34) * kinds[kind != DESCENT]
+    rest = np.array([(REST_DESCENT if kind == DESCENT else REST_KIN) * kinds[kind != DESCENT]
                      * (1.0 if m.family[a] == m.family[b] else CROSS)
                      for kind, a, b, _ in m.links])
     if lit is None:
