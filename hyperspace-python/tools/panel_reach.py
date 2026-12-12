@@ -11,10 +11,12 @@ The panel is `PANEL`: the `ui*.py` modules and `hands/panel.py`.
 site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
 `fonts`) and the control API (`API`: `surface`) are neither side. Every
 other module of the package is the engine. Of the engine, the pure leaves
-(`LEAVES`: a pad's models, lanes and gesture words, holding no state and
-importing nothing of the package but each other) are rules, not state: a
-site rooted in one, or in a local bound from one, is ``static``, and a call
-on it is a read whatever its name, though an assignment to it still writes.
+(`LEAVES`: a pad's models, lanes and gesture words, importing nothing of the
+package but each other) are rules: a site rooted in one, or in a local bound
+from one with no other engine object in its value, is ``static``. A call of
+a leaf's own function, or of a method on what such a call made, is a read
+whatever its name; a mutating call on a leaf's table (`models.MODELS.clear()`)
+and an assignment through either still write.
 
 A **site** is one maximal expression the panel evaluates against the engine:
 an attribute chain, a subscript or a call whose root is
@@ -258,6 +260,7 @@ class Scan(ast.NodeVisitor):
         self.flow: Counter = Counter()
         self.scopes: list[dict[str, str]] = [{}]   # local name -> class
         self.aliases: list[set[str]] = [set()]     # locals bound to an engine object itself
+        self.made: list[set[str]] = [set()]        # locals bound from a call of a leaf's function
         self.func: list[str] = ["<module>"]
         self.cls: list[str] = []
         self.parents: dict[ast.AST, ast.AST] = {}
@@ -321,19 +324,22 @@ class Scan(ast.NodeVisitor):
             if "Panel" in ann:
                 scope[a.arg] = PANEL
             elif engine_ann:
-                m = self.imports[engine_ann[0]]
-                scope[a.arg] = "static" if m in LEAVES else (
+                mods = [self.imports[w] for w in engine_ann]
+                m = next((x for x in mods if x not in LEAVES), None)
+                scope[a.arg] = "static" if m is None else (
                     MODULE_CLASS.get(m) or MODULE_CLASS.get(m.split(".")[0], "param"))
             elif a.arg in PARAMS and a.arg not in PANEL_ROOTS:
                 scope[a.arg] = MODULE_CLASS.get(PARAMS[a.arg], "param")
         self.scopes.append(scope)
         self.aliases.append(set(scope))
+        self.made.append(set())
         outer = self.func[-1]
         self.func.append(f"{outer}.{node.name}" if outer != "<module>"
                          else ".".join([*self.cls, node.name]))
         for stmt in node.body:
             self.visit(stmt)
         self.func.pop()
+        self.made.pop()
         self.aliases.pop()
         self.scopes.pop()
 
@@ -400,7 +406,10 @@ class Scan(ast.NodeVisitor):
         last = names[-1] if names else root.id
         if write and how == "handle" and len(names) == 1 and isinstance(node, ast.Attribute):
             return   # the app handing the panel a handle: wiring, not a write
-        leaf = cls == "static"      # rooted in a pure leaf: a call on it changes no engine state
+        # a call of a leaf's own function, or on what one made: it changes no engine state
+        leaf = cls == "static" and (
+            (how.startswith("import:") and len(names) <= 1)
+            or (how == "local" and root.id in self.made[-1]))
         if call and not leaf and WRITE.match(last.lstrip("_")) and not QUERY.search(last):
             write = True
             if last in CONTAINER and how == "local" and root.id not in self.aliases[-1] \
@@ -509,6 +518,17 @@ class Scan(ast.NodeVisitor):
                     found = self._root_class(sub)
                     if found:
                         break
+        made = False
+        if found and found[1] == "static":
+            # an engine object passed through a leaf keeps its own class
+            engine = next((f for f in (self._root_class(sub) for sub in ast.walk(value)
+                                       if isinstance(sub, ast.expr))
+                           if f and f[1] != "static"), None)
+            if engine is not None:
+                found = engine
+            else:
+                made = isinstance(value, ast.Call) and bool(self._root_class(value.func))
+        (self.made[-1].add if made else self.made[-1].discard)(t.id)
         if found:
             self.scopes[-1][t.id] = found[1]
             plain = isinstance(value, (ast.Attribute, ast.Subscript, ast.Name)) or (

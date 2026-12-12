@@ -68,21 +68,42 @@ def test_a_call_into_a_panel_helper_is_counted_once_inside_the_helper(reach, tmp
     assert counts == {"ui_h": {"reaches": 1, "undo": 1}}
 
 
+_LEAF = ("TABLE = {}\n"
+         "def pick(*x):\n    return x[-1]\n"
+         "class Map:\n    gyro = 1\n    def pick(self, v):\n        return v\n")
+
+
+def _leaf_scan(reach, tmp_path, body: str) -> dict:
+    pkg = _pkg(tmp_path, {"pads/__init__.py": "", "pads/models.py": _LEAF,
+                          "ui_a.py": "from .pads import models\nfrom . import params\n" + body})
+    return reach.scan(pkg)
+
+
 def test_a_call_into_a_pure_leaf_is_no_reach_but_an_assignment_to_what_it_gave_is(reach, tmp_path):
-    leaf = "def pick(x):\n    return x\nclass Map:\n    gyro = 1\n    def pick(self, v):\n        return v\n"
-    pkg = _pkg(tmp_path, {"pads/__init__.py": "", "pads/models.py": leaf, "ui_a.py": (
-        "from .pads import models\n"
+    counts = reach.ratchet_counts(_leaf_scan(reach, tmp_path, (
         "def draw(v):\n"
         "    models.pick(v)\n"
         "    m = models.Map()\n"
         "    m.pick(m.gyro)\n"
-        "    m.gyro = v\n")})
-    counts = reach.ratchet_counts(reach.scan(pkg))
+        "    m.gyro = v\n")))
     assert counts == {"ui_a": {"reaches": 1, "undo": 0}}
+
+
+@pytest.mark.parametrize("body", [
+    "def b(v):\n    p = models.pick(models.TABLE, params.get('x'))\n    p.set_value(v)\n",
+    "def c(v):\n    models.TABLE.clear()\n",
+    "def d(v, p: 'models.Map | params.Param'):\n    p.set_value(v)\n",
+], ids=["an engine object passed through a leaf", "a leaf's table changed in place",
+        "a parameter annotated with a leaf's type and an engine's"])
+def test_a_leaf_never_hides_a_write(reach, tmp_path, body):
+    last = body.rstrip().rsplit("\n", 1)[-1].strip().split("(")[0] + "()"
+    site = next(x for x in _leaf_scan(reach, tmp_path, body)["sites"] if x["chain"] == last)
+    assert site["kind"] == "write" and site["class"] != "static", site
 
 
 def test_every_leaf_the_panel_may_call_imports_only_the_standard_library_and_other_leaves(reach):
     import ast
+    import sys
     for mod in reach.LEAVES:
         path = reach.PKG / (mod.replace(".", "/") + ".py")
         here = mod.split(".")[:-1]
@@ -94,7 +115,8 @@ def test_every_leaf_the_panel_may_call_imports_only_the_standard_library_and_oth
                 assert all(g in reach.LEAVES for g in got), (mod, got)
             elif isinstance(node, ast.ImportFrom | ast.Import):
                 names = [node.module] if isinstance(node, ast.ImportFrom) else [a.name for a in node.names]
-                assert not any((n or "").startswith("hyperspace") for n in names), (mod, names)
+                assert all((n or "").split(".")[0] in sys.stdlib_module_names
+                           or n == "__future__" for n in names), (mod, names)
 
 
 def _write(reach, path, modules, schema=None):
