@@ -91,6 +91,7 @@ from .media import publish
 from .params import Kind, Param, Registry, build_registry, dial_id, part_of
 from .pointer import Through, deck_number
 from .surface import Command, learns
+from .surface.rows import op_words
 from .ui_client import ParamView
 from .ui_diagram import EDGE  # the desk and pad column's gutter (panel_w)
 from .view import RED as RED_RGB
@@ -1509,7 +1510,7 @@ class Panel:
         # the same question `Learn.unbind` asks, so the lines are what it removes
         desk, routes, meta_rows = learn.bound(table, (a.id, p.id))
         for b in desk:
-            op = "" if b.op in ("abs", "rel") else f" · {ui_routing._op_text(b)}"
+            op = "" if b.op in ("abs", "rel") else f" · {op_words(b)}"
             imgui.text(self._row_name(b) + op)
         ui_hands.ctx_rows(self, p, gate=False)
         for b in routes:                # ctx_rows drew the hand's rows on the real param

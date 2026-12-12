@@ -21,7 +21,7 @@ from support.ui_shell import (
 )
 from ui_driver import Driver
 
-from hyperspace import tapers, ui, ui_kit, ui_pattern, ui_routing
+from hyperspace import tapers, ui, ui_client, ui_kit, ui_pattern, ui_routing
 from hyperspace.bands import CEIL
 from hyperspace.field import NAMES
 from hyperspace.params import Kind
@@ -126,7 +126,9 @@ def _macro(tmp_path, monkeypatch):
         table.set_macros({"macro.2": {"subs": [
             {"depth": {"source": "lane@analyzer:0", "target": "shape.1.bright"}, "from": 0.0, "to": 1.0}]}})
         router = panel.router = Router(reg, table)
-        assert ui_routing._depth_chips(router, table.bindings[0]) == ["× macro.2"]
+        ui_client.of(panel).frame()
+        (row, _) = ui_client.of(panel).routing()["routes"]
+        assert row["scaled"] == ["macro.2"]
         router.feed("hand", [0.6])
         router.labels["hand"] = ["R height"]
         fmts: list[str] = []
@@ -176,8 +178,9 @@ def _live_route_row(tmp_path, monkeypatch):
         rows(panel)                                 # the row, as GRAPH's side pane draws it
         assert panel.ghosts == 1                    # the live bar's red hairline
         feed(router, None)                          # the analyzer's lanes let go
-        assert ui_routing._live(panel, router, router.table.routes()[-1]) is None
         reg.apply()
+        ui_client.of(panel).frame()
+        assert ui_routing._live(panel, router, router.table.routes()[-1]) is None
         rows(panel)
         assert panel.ghosts == 0
 

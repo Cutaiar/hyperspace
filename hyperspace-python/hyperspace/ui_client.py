@@ -20,6 +20,8 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   burst and Link, read once a frame.
 - **The sequencer** (`sequencer`): the step grid, its playhead and the
   envelope bank as they stand, read once a frame.
+- **The routing** (`routing`): the deck's routes, macros, modifiers and
+  sinks with their live readings, as ROUTING draws them, read once a frame.
 - **Writing** (`send`): commands, landed whole by the engine as one undo step
   labelled ``panel: <label>`` (none for a param undo does not keep, a panel
   setting), in the scene-setter slot after the panel's frame: the write shows
@@ -196,6 +198,7 @@ class PanelClient:
     _desk: tuple[dict[str, Any] | None, ...]
     _picked: tuple[dict[str, Any] | None, ...]
     _pad: tuple[dict[str, Any] | None, ...]
+    _routing: tuple[dict[str, Any], ...]
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -257,6 +260,7 @@ class PanelClient:
         self._seq = ()
         self._desk = self._picked = ()
         self._pad = ()
+        self._routing = ()
         self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching and asked != self.__dict__.get("_subscribed"):
@@ -555,6 +559,13 @@ class PanelClient:
         read at once. None: no table."""
         got = self.api.desk_offer(self.me)
         return got if isinstance(got, dict) else None
+    def routing(self, fresh: bool = False) -> dict[str, Any]:
+        """The deck's routes, macros, modifiers and sinks as ROUTING draws
+        them (`Surface.routing`), read once a frame and again after a write
+        this client lands at once (`ask`), or when `fresh`."""
+        if fresh or not self.__dict__.get("_routing"):   # (the read,) once read this frame
+            self._routing = (self.api.routing(self.me),)
+        return self._routing[0]
 
     def _stale(self, events: list[dict[str, Any]]) -> None:
         """Forget the descriptions this frame's events may have changed, or
@@ -705,6 +716,7 @@ class PanelClient:
         # DEBT: panel-asks-at-once
         reply = self.api.land(Batch(self.me.id, tuple(commands), label), self.me)
         self._heard(reply)
+        self._routing = ()
         return reply
 
     def questions(self) -> list[dict[str, Any]]:

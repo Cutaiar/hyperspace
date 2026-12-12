@@ -129,13 +129,16 @@ The verbs and their arguments (`VERBS`):
   ``op`` (``push``, the default) at ``depth``; ``unroute``: the routes from
   ``source`` into `id` taken out (only those of ``op``, given); ``enable``:
   those routes switched ``on`` or off; ``gate``: those routes gated by the
-  switch ``when`` names (absent: ungated); ``tune``: the route's ``depth``,
+  switch ``when`` names (absent: ungated), ``enable`` and ``unroute`` also
+  switching and taking out a sink row (``source`` out to port `id`); ``tune``: the route's ``depth``,
   ``rest``, ``scale``, ``feel`` or ``to_op``; ``move``: the row from
   ``source`` re-pointed at ``to_target``, or its source moved to
   ``to_source``; ``unmap``: the loaded patch's desk row on control
   ``source`` taken out; ``label_macro``: macro `id`'s ``label``;
   ``add_sub``: a subscriber of macro `id` on param ``base`` or on route
-  ``route`` (``[source, target]``), from ``lo`` to ``hi``; ``edit_sub``:
+  ``route`` (``[source, target]``), from ``lo`` to ``hi`` (a base
+  subscriber given neither: from where its param sits to its fader's end;
+  else 0 and 1 where not given); ``edit_sub``:
   its subscriber ``at``'s ``base``, ``route``, ``lo`` or ``hi``;
   ``remove_sub``: its subscriber ``at`` taken out; ``add_modifier``: a
   modifier of kind `id` reading ``inputs`` with ``params``;

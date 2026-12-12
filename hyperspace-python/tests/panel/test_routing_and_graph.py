@@ -10,7 +10,7 @@ from support.paired_axes import ScriptedPad, clear_pad_rows
 from support.paired_axes import rig as pad_rig  # noqa: F401
 from support.ui_shell import frame, rig  # noqa: F401
 
-from hyperspace import devices, graphview, routing, ui_graph, ui_routing
+from hyperspace import devices, graphview, routing, ui_client, ui_graph, ui_routing
 from hyperspace.learn import TAKE_OVER, Learn
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.routing import Binding, Bindings, Router
@@ -172,12 +172,13 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     router = Router(reg, Bindings([]))
     panel.router = router
     panel.audio.publish(router.sources)        # the analyzer's lanes and their names
-    before = ui_routing._sources(panel, router)
+    before = ui_routing._sources(panel)
     assert before and all(s.startswith("lane@analyzer:") for s, _ in before)
     lfos.publish(router)
     router.labels["hand"] = ["L x", "R x"]
     router.feed("ext", [0.0] * 3)
-    srcs = ui_routing._sources(panel, router)
+    ui_client.of(panel).frame()                     # the next frame's read
+    srcs = ui_routing._sources(panel)
     order = [s.split(":")[0].partition("@")[0] for s, _ in srcs]
     assert order == sorted(order, key=("lane", "lfo", "hand", "ext").index)
     assert [(s, lb) for s, lb in srcs if s.startswith("lfo:")] == [
@@ -186,7 +187,9 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     # a row naming a scheme nobody feeds still shows it — up to the lane its
     # rows name
     r2 = Router(reg, Bindings([Binding("ext:5", "shape.1.bright", "push", 0.1)]))
-    offered = ui_routing._sources(panel, r2)
+    panel.router = r2
+    ui_client.of(panel).frame()
+    offered = ui_routing._sources(panel)
     assert ("ext:5", "ext 5") in offered and not any(s == "ext:6" for s, _ in offered)
     frame(panel)
 
@@ -216,7 +219,8 @@ def test_a_routes_source_moved_onto_a_pair_asks_only_when_taken(shell, taken):
         for x in table.of("hat"):
             table.remove(x)
     b = table.add(Binding("lfo:0", TARGET, "push", 0.5))
-    got = ui_routing._move_source(panel, b, UP_DOWN)
+    ui_client.of(panel).frame()
+    got = ui_routing._move_source(panel, ui_routing._route_of(panel, b), UP_DOWN)
     if not taken:
         assert b.source == UP_DOWN and not ui_routing.asked(got)
         assert ui_routing.route_asked(panel) is None

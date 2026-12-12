@@ -154,17 +154,10 @@ fix deletes the entry and its pointers.
 
 ### routing-page-reads
 
-- **Where:** `hyperspace/ui_routing.py`: the rows (`_row`, `_feel_chip`, `_feel_line`, `_live_bar`, `_live`, `dormant_words`, `_next_op`, `_op_text`), the sources and gates (`_sources`, `source_schemes`, `_gates`, `_at`, `reading`), the filter's hay (`route_hay`, `control_hay`, `macro_hay`, `mod_hay`, `sink_hay`, `found`), the desk (`desk`, `patch_controls`, `unmapped`, `is_line_of`, `control_name`, `control_glyph`, `_dark_signature`, `desk_elsewhere`, `meta_rows`), the head (`head`, `_learn_line`, `_loaded_patch`, `_loadable_line`), the targets (`_targets`, `_scales`, `_desk_targets`, `base_targets`, `route_target`, `ctx_item`), the macros (`macros`, `_sub`, `_route_combo`, `_depth_chips`, `shared_bases`), the modifiers (`modifiers`, `modifier_block`, `_input_combo`, `_mod_bar`, `modifier_sources`, `modifier_output`), `router_of`
-- **What it does now:** the page draws from the live table, router, registry, Learn, library and meta controller: a row's cells are read off its `Binding`, a source's reading off `router.feeds`, a param's off its `Param`. Its writes are table verbs (`edit`, `drag`); these are its reads.
-- **The proper fix:** a read of the table's rows with every cell a page draws (`Surface.rows` carries a route's words, op, gate and macros, not its depth, rest, scale or feel), the macros' labels and subscribers and the modifiers' kinds, inputs and output lanes, the sources and gates by scheme as `rows.source` and `gates` give them, the lanes as fast feeds, the desk's rows by glyph with the dark controls, and the head's notes from the snapshot; then each function reads those.
-- **Cost while it stays:** the ROUTING page runs in the engine's process only; its reaches stay counted in `tools/panel_reach_baseline.json`.
-
-### routing-sinks-direct
-
-- **Where:** `hyperspace/ui_routing.py:sinks`
-- **What it does now:** a sink row's checkbox sets `Binding.enabled` and its × calls `Bindings.remove`, each then writing `bindings.json`, with no undo step and no command.
-- **The proper fix:** Learn's sink verbs (`learns`: ``sink``) joined by a switch and a removal of a sink row, landed through the table's doors, and the page sending them.
-- **Cost while it stays:** a sink's switch and removal are not commands another client sees or could send.
+- **Where:** `hyperspace/ui_routing.py`: the desk section (`desk`, `patch_controls`, `unmapped`, `is_line_of`, `control_name`, `control_glyph`, `_control_cell`, `_op_text`, `_dark_signature`, `meta_rows`, `_meta_rows`, `control_hay`, `found`, `desk_elsewhere`, `desk_target`, `pad_target`, `_desk_targets`, `_pick_row`); the head (`head`, `_learn_line`, `_loaded_patch`, `_loadable_line`, `_save_as`); the param pickers (`_targets`, `_scales`, `base_targets`, `route_target`, `undriven_id_words`, `ctx_item`, `_param_combo`); the handles GRAPH hands it (`_route_of`, `modifier_block`, `router_of`); the held questions (`_question`, `_pair_body`, `pair_question_up`, `_clear_pair`, `answer_pair`, `say_pair`, `modal`, `answer_question`)
+- **What it does now:** the routes, macros, modifiers and sinks draw from the routing read (`Surface.routing`); these still read the live table, registry, Learn, library and meta controller. The desk section reads the table's desk rows and the factory desk; the head reads the library and the Learn; the pickers walk the registry; GRAPH's side pane hands a `Binding` and a `Modifier`, read for the keys that name them; the held questions are the Learn's and GRAPH's own objects.
+- **The proper fix:** the desk section onto the desk read (`surface/desks.py`, `Surface.desk`, on the desk page's branch until it merges); the head onto the library's and Learn's reads (the library and Learn pages' steps); the pickers onto a read of the params by rule (modulatable, shared meta, base target), shared with GRAPH's pickers; GRAPH's pane handing route and modifier ids (GRAPH's step); the held questions onto the engine's (`graph-held-replace`).
+- **Cost while it stays:** the ROUTING page still runs in the engine's process; its reaches stay counted in `tools/panel_reach_baseline.json`.
 
 ### kinect-pane-device-object
 

@@ -2861,7 +2861,8 @@ class Bindings:
                 raise
         b.enabled = on
         self.rows_serial = getattr(self, "rows_serial", 0) + 1
-        self.dropped, self.notes = [], []
+        if not b.is_sink:                 # a sink is no row of the patch's: its notes stay
+            self.dropped, self.notes = [], []
 
     def gate(self, b: Binding, when: str | None) -> None:
         """A row's gate: the switch (a lane address) that has to be held for
@@ -2898,7 +2899,8 @@ class Bindings:
             self._share()                 # gone from every deck
         if b.op in MOD_OPS:
             self._follow_route((b.source, b.target), None)
-        self.dropped, self.notes = [], []
+        if not b.is_sink:                 # a sink is no row of the patch's: its notes stay
+            self.dropped, self.notes = [], []
 
     routes_replaced_n = 0     # `set_routes` so far (a load, an undo): a held question
 

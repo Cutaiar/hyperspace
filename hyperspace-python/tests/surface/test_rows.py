@@ -16,7 +16,7 @@ from support.undo import DT, SETTLE, boot, labels
 from hyperspace import surface, undo
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.routing import Binding
-from hyperspace.surface import Batch, ClientsDevice, Command
+from hyperspace.surface import Batch, ClientsDevice, Command, rows
 
 BRIGHT = "shape.1.bright"
 LANE = "lane@analyzer:1"
@@ -480,3 +480,75 @@ def test_a_modifier_of_no_kind_bad_params_or_none_by_that_id_is_refused(rig):
         got = _land(rig, cmd)
         assert not got.ok and got.refusal.code in ("bad-value", "refused"), cmd
     assert rig.table.modifiers == ()
+
+
+# ---- the routing read and the sinks ----
+
+
+def test_the_routing_read_gives_each_route_its_cells_and_where_its_source_is_offered(rig):
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.25, rest=0.3, when=None))
+    rig.table.set_macros({"macro.1": {"label": "heat", "subs": [
+        {"depth": {"source": LANE, "target": BRIGHT}, "from": 0.0, "to": 1.0},
+        {"base": "shape.1.scale", "from": 0.2, "to": 0.8}]}}, rig.reg)
+    got = rig.api.routing(rig.panel)
+    (r,) = got["routes"]
+    assert (r["source"], r["target"], r["op"], r["depth"], r["rest"], r["enabled"]) == (
+        LANE, BRIGHT, "push", 0.25, 0.3, True)
+    assert r["exists"] and r["modulatable"] and r["scaled"] == ["macro.1"]
+    assert r["label"] == rig.reg[BRIGHT].label and r["words"]
+    assert got["sources"][r["at_source"]][0] == LANE
+    assert got["macros"]["macro.1"] == {"label": "heat", "subs": [
+        {"base": None, "route": [LANE, BRIGHT], "lo": 0.0, "hi": 1.0},
+        {"base": "shape.1.scale", "route": None, "lo": 0.2, "hi": 0.8}]}
+    assert set(got["macros"]) >= {f"macro.{k}" for k in range(1, 9)}
+    assert got["modifiers"] == [] and got["shared"] == {}
+
+
+def test_the_routing_read_gives_a_modifier_its_inputs_params_and_lane(rig):
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.25))      # a row names the lane: it is offered
+    mid = _land(rig, Command("add_modifier", "scale", {"inputs": [LANE]})).results[0]["id"]
+    (m,) = rig.api.routing(rig.panel)["modifiers"]
+    assert (m["id"], m["kind"], m["inputs"], m["address"]) == (mid, "scale", [LANE], "mod:1")
+    assert {p["pid"] for p in m["params"]} >= {f"{mid}.mul", f"{mid}.offset"}
+    offered = [a for a, _ in rig.api.routing(rig.panel)["mod_sources"] if a != m["address"]]
+    assert offered[m["at_inputs"][0]] == LANE
+
+
+def test_a_base_subscriber_added_with_no_ends_starts_where_its_param_sits(rig):
+    rig.reg["shape.1.scale"].set_norm(0.4)
+    assert _land(rig, Command("add_sub", "macro.1", {"base": "shape.1.scale"})).ok
+    (s,) = rig.table.macros["macro.1"].subs
+    assert (s.base, s.lo, s.hi) == ("shape.1.scale", pytest.approx(0.4), 1.0)
+
+
+def test_a_sink_row_is_switched_and_taken_out_writing_the_file_one_meta_step_each(rig):
+    row = rig.learn.learn_sink(BRIGHT, "bridge:2")
+    _frame(rig, SETTLE)
+    (s,) = [x for x in rig.api.routing(rig.panel)["sinks"] if x["target"] == "bridge:2"]
+    assert s["enabled"] and s["source"] == row.source
+    assert _land(rig, Command("enable", "bridge:2", {"source": row.source, "on": False})).ok
+    assert not row.enabled
+    assert _land(rig, Command("unroute", "bridge:2", {"source": row.source})).ok
+    assert row not in rig.table.sinks(enabled=False)
+    _frame(rig, SETTLE)
+    steps = [x.label for x in rig.meta_undo.stack]
+    assert [x for x in steps if x.startswith("panel: ")] == ["panel: rows", "panel: rows"]
+    assert steps[-2:] == ["panel: rows", "panel: rows"]
+
+
+def test_two_sink_rows_on_one_port_are_refused_and_a_sink_edit_keeps_the_loads_notes(rig):
+    row = rig.learn.learn_sink(BRIGHT, "bridge:2")
+    twin = Binding(row.source, row.target, row.op, enabled=False)
+    rig.table.bindings.append(twin)
+    got = _land(rig, Command("unroute", "bridge:2", {"source": row.source}))
+    assert got.refusal.code == "refused" and "sink rows" in got.refusal.words
+    rig.table.bindings.remove(twin)
+    rig.table.dropped = [(Binding("hand:9", BRIGHT, "push", 0.1), "dropped at load")]
+    assert _land(rig, Command("enable", "bridge:2", {"source": row.source, "on": False})).ok
+    assert len(rig.api.routing(rig.panel)["dropped"]) == 1        # the load's note stands
+
+
+def test_a_deck_with_no_table_reads_every_part_empty():
+    deck = NS(reg=None, router=None, table=None)
+    got = rows.routing(NS(deck_of=lambda by: deck), None)
+    assert got["mod_sources"] == [] and all(not v for v in got.values())

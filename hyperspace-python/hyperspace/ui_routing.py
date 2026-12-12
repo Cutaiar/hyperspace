@@ -105,6 +105,11 @@ the row it is on. Section titles are always drawn.
 The loadable patch holds the routes, and the ones that shipped are
 loadable patches on the PRESETS strip.
 
+The routes, macros, modifiers and sinks are drawn from the routing read
+(`table_read`: `PanelClient.routing`, `Surface.routing`), once a frame:
+each route's cells, its source's reading and its feel's, the sources and
+gates offered, the macros and modifiers as the table holds them.
+
 The panel reaches the router through `panel.router`, which app.py is
 meant to set; until it does, the table is found through the MIDI
 adapter (it shares it) and a Router is made over it — everything works
@@ -117,7 +122,6 @@ route at `learn.LANE_DEPTH`
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from dataclasses import replace
 from types import SimpleNamespace
@@ -139,35 +143,29 @@ from .learn import (
 )
 from .library import LOADABLE
 from .modifiers import KINDS as MOD_KINDS
-from .modifiers import PARAMS as MOD_PARAMS
-from .modifiers import Modifier, smooth_motion
+from .modifiers import Modifier
 from .motion import Motion
 from .params import Kind, Param, is_shared_meta_id, part_of
 from .routing import (
-    OP_WORDS,
-    QUALIFIER,
     SAVE_PARAM,
     SHIFT_PARAM,
     TURN_OP,
     Binding,
     Router,
-    Sub,
     base_refusal,
-    base_scheme,
-    base_sub,
     factory_desk,
     is_meta_row,
     meta_refusal,
-    whole_circle,
 )
 from .routing import desk_target as routing_desk_target
 from .surface import Command, desks
 from .surface.questions import wire_sides
+from .surface.rows import op_words
 
 NAMING = "routing.preset"  # the head's save as name field (ui_loadable._name_field)
 DEPTH_MOD = 1.0           # ±, the depth slider's throw
 # the op chip cycles push ↔ position, or position ↔ turn from a whole-circle
-# lane (`_next_op`); what each one's depth means
+# lane (`next_op`); what each one's depth means
 OP_CHIP = {"push": "push", "position": "pos", "turn": "turn"}
 NEXT_OP = {"push": "position", "position": "push", "turn": "position"}
 DEPTH_TIP = {"push": " — 1 is the full throw at a lane's asymptote",
@@ -200,10 +198,47 @@ SPRING_W = 96.0          # a spring's loadable patch combo before them, at most
 FEEL_PLOT_H = 44.0       # the feel's live plot, the line under them, the row's width
 SMOOTH_PLOT_H = 56.0     # a smooth modifier's, under its params in GRAPH's side pane
 NO_MATCH = "no row matches"
+BASE_FIRST = "shape.1.bright"  # the param a new base subscriber starts on, where the patch has it
 LABEL_LINGER = 1.0       # s without a keystroke that ends a macro label's typing, one step
 
 
 # ---- state on the panel ----
+
+EMPTY = {"routes": [], "sources": [], "gates": [], "macros": {}, "shared": {}, "modifiers": [],
+         "mod_sources": [], "sinks": [], "dropped": []}
+
+
+def table_read(panel) -> dict:
+    """The deck's routes, macros, modifiers and sinks as this page draws
+    them (`PanelClient.routing`, `Surface.routing`), read once a frame;
+    empty with no client."""
+    c = ui_client.of(panel)
+    return c.routing() if c is not None else EMPTY
+
+
+def _route_of(panel, b: Binding) -> dict | None:
+    """Row `b` as the routing read has it: the first of the same source,
+    target, op and switch."""
+    key = (b.source, b.target, b.op, bool(b.enabled))
+    return _first(panel, lambda read: next(
+        (r for r in read["routes"] if (r["source"], r["target"], r["op"], r["enabled"]) == key),
+        None))
+
+
+def _first(panel, find):
+    """What `find` finds in the routing read; on a miss, in a fresh read (GRAPH
+    writes the table in place, after this frame's read)."""
+    got = find(table_read(panel))
+    if got is None:
+        c = ui_client.of(panel)
+        got = find(c.routing(fresh=True)) if c is not None else None
+    return got
+
+
+def undriven_id_words(pid: str) -> str:
+    """Why a row standing on `pid`, which no lane may drive, does nothing."""
+    return f"{meta_refusal(pid) or f'{pid} is not modulatable'} — the row is dormant"
+
 
 def _state(panel) -> dict:
     st = getattr(panel, "_routing_state", None)
@@ -227,7 +262,7 @@ def matches(panel, router, text: str, *hay: str) -> bool:
     `text` is split on spaces and every word must be a substring of some
     string in `hay`. An empty filter passes everything. Pure: nothing is
     read from `panel` or `router` (what a line says is its caller's —
-    `route_hay`, `control_hay`, `macro_hay`)."""
+    `control_hay`, `macro_hay`, `mod_hay`, `sink_hay`)."""
     words = text.lower().split()
     if not words:
         return True
@@ -349,12 +384,6 @@ def _mark_line(panel, table, b: Binding, section: str, y0: float) -> None:
         st["goto"] = None
 
 
-def route_hay(panel, router: Router, b: Binding) -> tuple[str, ...]:
-    """What a route says: its sentence in its adapter's words, its source,
-    its target and the target's label."""
-    return (router.describe(b), b.source, b.target, _label(panel, b.target))
-
-
 def control_hay(panel, router: Router, b: Binding, mapped: bool = True) -> tuple[str, ...]:
     """What a desk, dark or meta controller line says: the glyph, Akai's name, the
     source, and — a mapped line — the target and its label (a dark line's
@@ -364,18 +393,19 @@ def control_hay(panel, router: Router, b: Binding, mapped: bool = True) -> tuple
     return (*hay, b.target, _label(panel, b.target)) if mapped else hay
 
 
-def macro_hay(panel, router: Router, p: Param) -> tuple[str, ...]:
+def macro_hay(panel, router: Router, mid: str) -> tuple[str, ...]:
     """What a macro says: its id, its label, and each subscriber's param
     (and its label) or route (as the subscriber's combo names it)."""
-    m = router.table.macros.get(p.id)
-    hay = [p.id, m.label if m is not None else ""]
-    routes = router.table.routes() if m is not None and m.subs else []
-    for s in (m.subs if m is not None else []):
-        if s.depth is not None:
-            hay += [s.depth[0], s.depth[1]]
-            hay += [router.describe(r) for r in routes if (r.source, r.target) == s.depth]
+    read = table_read(panel)
+    m = read["macros"].get(mid) or {"label": "", "subs": []}
+    hay = [mid, m["label"]]
+    for s in m["subs"]:
+        if s["route"] is not None:
+            hay += list(s["route"])
+            hay += [r["words"] for r in read["routes"]
+                    if [r["source"], r["target"]] == list(s["route"])]
         else:
-            hay += [s.base, _label(panel, s.base)]
+            hay += [s["base"], _label(panel, s["base"])]
     return tuple(hay)
 
 
@@ -390,12 +420,13 @@ def found(panel, router: Router) -> tuple[int, int]:
     desk's rows and its dark controls, the macros, the meta controller's rows,
     the sinks (the routes and the modifiers are GRAPH's)."""
     text, table = _state(panel)["find"], router.table
+    read = table_read(panel)
     hays = [control_hay(panel, router, b) for b in table.desk()]
     hays += [control_hay(panel, router, f, mapped=False) for f in unmapped(table)]
-    hays += [macro_hay(panel, router, p) for p in panel.reg.group("macro")]
+    hays += [macro_hay(panel, router, mid) for mid in read["macros"]]
     inv, glob = _meta_rows(table)
     hays += [control_hay(panel, router, b) for b in (*inv, *glob)]
-    hays += [sink_hay(panel, router, b) for b in table.sinks(enabled=False)]
+    hays += [sink_hay(panel, router, s) for s in read["sinks"]]
     return sum(matches(panel, router, text, *h) for h in hays), len(hays)
 
 
@@ -433,15 +464,16 @@ def drag(panel, key: str, command: Command, label: str = "", linger: float = 0.0
         client.drag(key, command, label=label, linger=linger)
 
 
-def _route_args(b: Binding) -> dict:
-    """How a verb names route `b`: its source and op (its id is its target)."""
-    return {"source": b.source, "op": b.op}
+def _route_args(r: dict) -> dict:
+    """How a verb names route `r` (a row of `Surface.routing`): its source
+    and op (its id is its target)."""
+    return {"source": r["source"], "op": r["op"]}
 
 
-def _row_args(b: Binding) -> dict:
-    """How ``tune`` and ``move`` name route `b`: its source, op and whether
+def _row_args(r: dict) -> dict:
+    """How ``tune`` and ``move`` name route `r`: its source, op and whether
     it is enabled (a sleeping row may sit beside an awake one of its op)."""
-    return {**_route_args(b), "enabled": bool(b.enabled)}
+    return {**_route_args(r), "enabled": bool(r["enabled"])}
 
 
 def add_route(panel, target: str, source: str | None = None, depth: float = LANE_DEPTH,
@@ -515,21 +547,21 @@ def answer_pair(panel, choice: str) -> None:
         say_pair(panel, settle_pair(asked, choice, panel.reg))
 
 
-def _move_source(panel, b: Binding, source: str) -> dict | None:
+def _move_source(panel, r: dict, source: str) -> dict | None:
     """A row's source combo (``move``): onto a pair whose poles have rows, it asks."""
-    return edit(panel, Command("move", b.target, {**_row_args(b), "to_source": source}),
-                label=f"move {b.target}")
+    return edit(panel, Command("move", r["target"], {**_row_args(r), "to_source": source}),
+                label=f"move {r['target']}")
 
 
-def _retarget(panel, b: Binding, picked: str) -> dict | None:
+def _retarget(panel, r: dict, picked: str) -> dict | None:
     """A row's target combo (``move``): onto a taken target, it asks Replace / Keep."""
-    return edit(panel, Command("move", b.target, {**_row_args(b), "to_target": picked}),
-                label=f"move {b.target}")
+    return edit(panel, Command("move", r["target"], {**_row_args(r), "to_target": picked}),
+                label=f"move {r['target']}")
 
 
-def _tune(panel, b: Binding, label: str, **cells) -> dict | None:
-    """Route `b`'s cells set (``tune``), one undo step."""
-    return edit(panel, Command("tune", b.target, {**_row_args(b), **cells}), label=label)
+def _tune(panel, r: dict, label: str, **cells) -> dict | None:
+    """Route `r`'s cells set (``tune``), one undo step."""
+    return edit(panel, Command("tune", r["target"], {**_row_args(r), **cells}), label=label)
 
 
 def _question(panel) -> tuple[Binding, Binding, Callable[[bool], object]] | None:
@@ -917,16 +949,16 @@ def _short(words: str) -> str:
     return words if len(words) <= DEVICE_WORDS_MAX else words[:DEVICE_WORDS_MAX - 1] + "…"
 
 
-def _device_rows(devices, panel, choices) -> None:
+def _device_rows(setups, panel, choices) -> None:
     """The sheet's device rows: per role the environment lists set up
     differently, **the environment's** / **the group's**, lit as answered
     (the environment's at first: nothing listed is changed unasked)."""
     imgui.spacing()
-    imgui.text_disabled(f"{len(devices)} device{'' if len(devices) == 1 else 's'} the "
+    imgui.text_disabled(f"{len(setups)} device{'' if len(setups) == 1 else 's'} the "
                         "environment lists set up differently: which keeps each?")
     if imgui.is_item_hovered():
         ui.tooltip(DEVICE_SHEET_TIP)
-    for x in devices:
+    for x in setups:
         role, have, mine = x["role"], x["here"], x["group"]
         imgui.text(f"{role}:")
         imgui.indent()
@@ -1006,8 +1038,7 @@ def modal(panel) -> None:
         return
     old, new, _ = q
     router = router_of(panel)           # a question exists only over a table: never None
-    p = panel.reg.get(new.target)
-    label = p.label if p is not None else new.target
+    label = _label(panel, new.target) or new.target
     who, asks = router.describe(old), router.describe(new)
     ui._micro("one performer per parameter")
     imgui.text_wrapped(f"{label} is already performed by {who}.")
@@ -1127,117 +1158,21 @@ def ctx_item(panel, p: Param) -> None:
 
 # ---- the rows ----
 
-def source_schemes(router: Router) -> list[str]:
-    """The continuous schemes the combo offers, in order (no fixed list
-    here): the router's — the device registry's `continuous_schemes`, `lfo`
-    then each listed device's feeds — then any other scheme a performer row
-    names, so a loadable patch's row on a device this environment lacks
-    still shows its source."""
-    out = list(router.schemes())
-    for b in router.table.routes():
-        # its Router key, qualifier and all (``axis@p2``)
-        if b.head not in out:
-            out.append(b.head)
-    return out
+def _sources(panel) -> list[tuple[str, str]]:
+    """(source, label) the combo offers (`surface.rows.offered_sources`):
+    each analyzer's lanes first, by its name and the band's, then each
+    continuous scheme that is around, by its adapter's names."""
+    return [(a, lb) for a, lb in table_read(panel)["sources"]]
 
 
-def _sources(panel, router: Router) -> list[tuple[str, str]]:
-    """(source, label) the combo offers: each analyzer's lanes first, by its
-    name and the band's (the names the audio engine publishes each frame,
-    `AudioEngine.publish`), then each continuous scheme the registry lists
-    (`source_schemes`) that
-    is around — its device has published labels, it is being fed this
-    frame, or a row names it — one
-    entry per lane, labelled as the adapter says ("lfo LFO 1") or by
-    index, and addressed by name where the adapter publishes names
-    (`Router.address`: ``hand:right.roll``).
-    Nothing here knows what a scheme is: the bridge publishes its ext
-    lanes' labels like any device, and a scheme no device
-    publishes offers the lanes its rows name."""
-    labels = getattr(router, "labels", {})
-    out: list[tuple[str, str]] = []
-    schemes = source_schemes(router)
-    # each analyzer device's lanes, by the analyzer's name (`analyzer_words`);
-    # one whose name another shares is told apart by its id, and one this
-    # environment does not list offers the lanes its rows name, by number.
-    # Until the engine has published (a panel with no frame loop behind it)
-    # a listed analyzer's names are its own, so the combo always offers them
-    analyzers = [sc for sc in schemes if base_scheme(sc) == "lane"]
-    words = {sc: analyzer_words(panel, sc) for sc in analyzers}
-    for scheme in analyzers:
-        ident = scheme.partition(QUALIFIER)[2]
-        who = words[scheme]
-        if who != ident and list(words.values()).count(who) > 1:
-            who = f"{who} ({ident})"
-        names = list(labels.get(scheme) or _band_names(panel, ident))
-        named = [b.index + 1 for b in router.table.bindings if b.head == scheme]
-        n = len(names) or max(named, default=0)
-        out += [(f"{scheme}:{i}", f"{who} {names[i] if i < len(names) else i}")
-                for i in range(n)]
-    for scheme in schemes:
-        if scheme in analyzers:
-            continue
-        names = labels.get(scheme) or []
-        vec = router.feeds.get(scheme)
-        used = any(b.head == scheme for b in router.table.bindings)
-        if not (names or vec is not None or used):
-            continue
-        named = [b.index + 1 for b in router.table.bindings if b.head == scheme]
-        n = len(names) or (len(vec) if vec is not None else 0) or max(named, default=0)
-        # a lane published with an empty label is no lane (the `mod`
-        # scheme's index 0 and a removed modifier's place)
-        out += [(router.address(scheme, i), f"{scheme} {names[i] if i < len(names) else i}")
-                for i in range(n) if not (i < len(names) and names[i] == "")]
-    return out
-
-
-def _band_names(panel, ident: str) -> list[str]:
-    """Listed analyzer `ident`'s band names, none for one not listed."""
-    find = getattr(getattr(panel, "audio", None), "analyzer", None)
-    lst = find(ident) if find is not None else None
-    return list(lst.chain.band_names) if lst is not None else []
-
-
-def analyzer_words(panel, scheme: str) -> str:
-    """An analyzer device's lane scheme (``lane@scar-1``) as a person calls it:
-    the analyzer's name (``kick``), else its id; its id while the engine does
-    not list it."""
-    ident = scheme.partition(QUALIFIER)[2]
-    lst = getattr(getattr(panel, "audio", None), "analyzer", lambda _i: None)(ident)
-    return lst.label if lst is not None else ident
-
-
-def _gates(router: Router) -> list[tuple[str, str]]:
-    """(address, label) for every switch an adapter offers as a gate — by
-    name where the adapter publishes names (``hand:right.pinch.index``)."""
-    return [(router.address(scheme, i), lb)
-            for scheme, lanes in getattr(router, "gates", {}).items()
-            for i, lb in lanes]
-
-
-def _at(router: Router, addrs, addr: str | None) -> int:
-    """Where `addr` is among `addrs`: the same string, else the same lane
-    (a numeric ``hand:7`` from an older loadable patch is the entry that names its
-    lane ``hand:right.y``); −1 when none."""
-    if addr in addrs:
-        return addrs.index(addr)
-    if addr is None:
-        return -1
-    lane = router.lane(addr)
-    if lane[1] < 0:
-        return -1
-    return next((k for k, a in enumerate(addrs) if a is not None and router.lane(a) == lane), -1)
-
-
-def _gate_combo(panel, router: Router, b: Binding, gates: list[tuple[str, str]],
-                width: float) -> None:
+def _gate_combo(panel, r: dict, gates: list, width: float) -> None:
     """Which switch has to be held for this row to act, or none; a pick
     writes the switch's address (its name, where it has one)."""
     labels = ["no gate"] + [lb for _, lb in gates]
-    addrs: list[str | None] = [None] + [a for a, _ in gates]
-    cur = _at(router, addrs, b.when)
+    addrs: list[str | None] = [None, *(a for a, _ in gates)]
+    cur = r["at_gate"]
     if cur < 0:                        # a gate no adapter is offering now
-        labels, addrs = labels + [b.when], addrs + [b.when]
+        labels, addrs = labels + [r["when"]], addrs + [r["when"]]
         cur = len(addrs) - 1
     imgui.set_next_item_width(width)
     if imgui.begin_combo("##gate", labels[cur], imgui.ComboFlags_.no_arrow_button):
@@ -1245,30 +1180,21 @@ def _gate_combo(panel, router: Router, b: Binding, gates: list[tuple[str, str]],
             sel, _ = imgui.selectable(lb, i == cur)
             if sel:
                 when = {} if addrs[i] is None else {"when": addrs[i]}
-                edit(panel, Command("gate", b.target, {**_route_args(b), **when}),
-                     label=f"gate {b.target}")
+                edit(panel, Command("gate", r["target"], {**_route_args(r), **when}),
+                     label=f"gate {r['target']}")
         imgui.end_combo()
     if imgui.is_item_hovered():
         ui.tooltip("A switch (a pinch, a pad button) that must be held for this route to act — "
                           "the same movement can then mean two things")
 
 
-def _live(panel, router: Router, b: Binding) -> float | None:
-    """The source's normalized reading this frame, None while it isn't live."""
-    return reading(panel, router, b.source)
+def _live(panel, router: Router | None, b: Binding) -> float | None:
+    """Route `b`'s source's normalized reading this frame, None while it isn't live."""
+    return _reading_of(_route_of(panel, b))
 
 
-def reading(panel, router: Router, source: str) -> float | None:
-    """A source address's normalized reading this frame (a row's source, a
-    modifier's input), None while it isn't live."""
-    if not source:
-        return None
-    scheme, i = router.lane(source)        # a number, or a name (`Router.names`)
-    vec = router.feeds.get(scheme)
-    if vec is None or not 0 <= i < len(vec):
-        return None
-    u = float(vec[i])
-    return None if math.isnan(u) else u     # NaN: a hand out of view
+def _reading_of(row: dict | None) -> float | None:
+    return None if row is None else row["reading"]
 
 
 def route_target(p: Param) -> bool:
@@ -1276,12 +1202,6 @@ def route_target(p: Param) -> bool:
     One rule for the target combo, the menu's Learn
     items and Route from ▸ (`ui_graph.route_from_items`)."""
     return p.modulatable
-
-
-def undriven_words(p: Param) -> str:
-    """Why a row standing on `p`, which no lane may drive, does nothing: the
-    rule's words on a meta param, as `ctx_item` says it."""
-    return f"{meta_refusal(p.id) or f'{p.id} is not modulatable'} — the row is dormant"
 
 
 def _targets(panel) -> list[Param]:
@@ -1299,11 +1219,6 @@ def _scales(panel, target: str | None = None) -> list[Param]:
     reg = panel.reg
     return [q for q in reg if q.kind is Kind.CONTINUOUS and not q.alias
             and part_of(q) == "shared_meta" and q.id != target]
-
-
-def _depth_chips(router: Router, b: Binding) -> list[str]:
-    """"× macro.N" for each macro whose depth subscriber names this route."""
-    return [f"× {mid}" for mid, _ in router.table.depth_subs(b)]
 
 
 def _param_combo(panel, label: str, current: str | None, width: float,
@@ -1346,24 +1261,6 @@ def _param_combo(panel, label: str, current: str | None, width: float,
     return picked
 
 
-# why an enabled row acts on nothing on the deck the panel shows: its param does
-# not land on this deck, or its controller is on the other deck
-DORMANT_OFF_AIR = "dormant off air: lands when this deck is on air"
-DORMANT_AWAY = "dormant: its controller is on the other deck"
-
-
-def dormant_words(reg, router: Router, b: Binding, p: Param | None) -> str | None:
-    """The line under a row that is dormant because of which `Deck` this is, or None. A
-    deck off air's other rows act: they build the look there, out of the room's sight.
-    Not for a row switched off or with no target, which say so already."""
-    if p is None or not b.enabled:
-        return None
-    if not reg.lands(p):
-        return DORMANT_OFF_AIR
-    # `lane`: as the pass reads it, a source qualified with the primary's own role is bare
-    return DORMANT_AWAY if router.lane(b.source)[0] in router.sources.away_from(router) else None
-
-
 def desk_elsewhere(panel, table) -> str | None:
     """While the APC40 is on another `Deck` than the panel: the words that say so.
     What a person sees of the desk is the panel's deck's rows, and those and the hardware
@@ -1375,55 +1272,63 @@ def desk_elsewhere(panel, table) -> str | None:
 
 def _row(panel, router: Router, b: Binding, k: int) -> bool:
     """One route, two lines; returns True when the row asked to be deleted.
-    The source combo's list is the one `page` built for this draw (the
-    state's "sources"), else built here."""
-    reg, st = panel.reg, _state(panel)
+    `b` names the row (GRAPH's side pane hands its cable's); what it draws
+    is the routing read's (`table_read`). The source combo's list is the
+    one `page` built for this draw (the state's "sources"), else the read's."""
+    r = _route_of(panel, b)
+    return False if r is None else _route_row(panel, r, k)
+
+
+def _route_row(panel, r: dict, k: int) -> bool:
+    st = _state(panel)
+    read = table_read(panel)
+    target = r["target"]
     imgui.push_id(k)
-    p = reg.get(b.target)
     # line 1: on · source · target · op · ×
-    changed, on = ui.checkbox("##on", b.enabled)
+    changed, on = ui.checkbox("##on", r["enabled"])
     if changed:                             # waking a row onto a taken target asks
-        edit(panel, Command("enable", b.target, {**_route_args(b), "on": on}),
-             label=f"{'wake' if on else 'sleep'} {b.target}")
+        edit(panel, Command("enable", target, {**_route_args(r), "on": on}),
+             label=f"{'wake' if on else 'sleep'} {target}")
     if imgui.is_item_hovered():
         ui.tooltip("Enabled — a dormant row keeps its settings and owns nothing")
     imgui.same_line()
-    sources = st.get("sources") or _sources(panel, router)
+    sources = st.get("sources") or _sources(panel)
     labels = [lb for _, lb in sources]
-    cur = _at(router, [s for s, _ in sources], b.source)
+    cur = r["at_source"] if st.get("sources") is None else next(
+        (i for i, (a, _) in enumerate(sources) if a == r["source"]), r["at_source"])
     imgui.set_next_item_width(SRC_W)
-    if cur < 0:
-        labels, cur = labels + [b.source], len(labels)
+    if cur < 0 or cur >= len(labels):
+        labels, cur = labels + [r["source"]], len(labels)
     if imgui.begin_combo("##src", labels[cur], imgui.ComboFlags_.no_arrow_button):
         for i, lb in enumerate(labels):
             sel, _ = imgui.selectable(lb, i == cur)
             if sel and i < len(sources):
                 # its subscribers too
-                _move_source(panel, b, sources[i][0])
+                _move_source(panel, r, sources[i][0])
         imgui.end_combo()
     imgui.same_line()
     sp = imgui.get_style().item_spacing.x
     op_w = ui.chip_w("push")
     feel_w = ui.chip_w("spring")
-    picked = _param_combo(panel, "##target", b.target,
+    picked = _param_combo(panel, "##target", target,
                           -(feel_w + op_w + ui.chip_w("×") + 3 * sp),
                           lambda: _targets(panel))
     if picked:                              # onto a taken target: the referee asks
-        _retarget(panel, b, picked)
-    if p is None:
+        _retarget(panel, r, picked)
+    if not r["exists"]:
         if imgui.is_item_hovered():
-            ui.tooltip(f"{b.target}: no such param — the row is dormant")
-    elif not p.modulatable and imgui.is_item_hovered():
-        ui.tooltip(undriven_words(p))
+            ui.tooltip(f"{target}: no such param — the row is dormant")
+    elif not r["modulatable"] and imgui.is_item_hovered():
+        ui.tooltip(undriven_id_words(target))
     imgui.same_line()
-    if b.op == TURN_OP:                     # a turn reads no feel: nothing to pick
+    if r["op"] == TURN_OP:                  # a turn reads no feel: nothing to pick
         imgui.dummy(imgui.ImVec2(feel_w, 0))
     else:
-        _feel_chip(panel, router, b, feel_w)
+        _feel_chip(panel, r, feel_w)
     imgui.same_line()
-    label = OP_CHIP.get(b.op, "push")
-    if ui.lit_chip(f"{label}##op", b.op != "push", ui.DIM, imgui.ImVec2(op_w, 0)):
-        _tune(panel, b, f"op {b.target}", to_op=_next_op(b, p is not None and p.wrap))
+    label = OP_CHIP.get(r["op"], "push")
+    if ui.lit_chip(f"{label}##op", r["op"] != "push", ui.DIM, imgui.ImVec2(op_w, 0)):
+        _tune(panel, r, f"op {target}", to_op=next_op(r["op"], r["wraps"], r["whole_circle"]))
     if imgui.is_item_hovered():
         ui.tooltip("push: depth × (source − rest) added to the base\n"
                           "pos:  depth × source is the position across the whole\n"
@@ -1441,46 +1346,46 @@ def _row(panel, router: Router, b: Binding, k: int) -> bool:
     imgui.dummy(imgui.ImVec2(18, 0))
     imgui.same_line()
     changed, v = panel._raw_slider(
-        "depth", b.value, -DEPTH_MOD, DEPTH_MOD, "%+.2f",
-        "Depth, signed" + DEPTH_TIP.get(b.op, DEPTH_TIP["push"]) + "\nctrl-click to type",
+        "depth", r["depth"], -DEPTH_MOD, DEPTH_MOD, "%+.2f",
+        "Depth, signed" + DEPTH_TIP.get(r["op"], DEPTH_TIP["push"]) + "\nctrl-click to type",
         DEPTH_W)
     if changed:
-        drag(panel, f"depth.{b.source}.{b.target}",
-             Command("tune", b.target, {**_row_args(b), "depth": v}), f"depth {b.target}")
+        drag(panel, f"depth.{r['source']}.{target}",
+             Command("tune", target, {**_row_args(r), "depth": v}), f"depth {target}")
     imgui.same_line()
-    if b.op == "push":
-        auto = b.rest is None
-        rest = router.rest_of(b.source) if auto else float(b.rest)
+    if r["op"] == "push":
+        auto = r["rest"] is None
+        rest = r["rest_auto"] if auto else float(r["rest"])
         changed, v = panel._raw_slider(             # the source's own: shown, dimmed
             "rest", rest, 0.0, 1.0, "%.2f",
             "Rest — the source reading that pushes nothing"
             + (" (the source's own)" if auto else " (this row's own)")
             + "\ndrag to set the row's own; ctrl-click to type", REST_W, dim=auto)
         if changed:                                 # dragged: the row's own number
-            drag(panel, f"rest.{b.source}.{b.target}",
-                 Command("tune", b.target, {**_row_args(b), "rest": v}), f"rest {b.target}")
+            drag(panel, f"rest.{r['source']}.{target}",
+                 Command("tune", target, {**_row_args(r), "rest": v}), f"rest {target}")
         imgui.same_line()
         if not auto:
             imgui.push_style_color(imgui.Col_.text, ui.DIM)
             if ui.chip(AUTO):
-                _tune(panel, b, f"rest {b.target}", rest=None)
+                _tune(panel, r, f"rest {target}", rest=None)
             imgui.pop_style_color()
             if imgui.is_item_hovered():
                 ui.tooltip("Back to the source's own rest")
             imgui.same_line()
-    gates = _gates(router)
+    gates = read["gates"]
     gate_w = GATE_W if gates else 0.0
-    for chip in _depth_chips(router, b):          # read-only: the macro's subscriber
-        imgui.text_colored(ui.DIM, chip)
+    for mid in r["scaled"]:                     # read-only: the macro's subscriber
+        imgui.text_colored(ui.DIM, f"× {mid}")
         if imgui.is_item_hovered():
             ui.tooltip("A macro's depth subscriber scales this route"
                               "; edited with the macro, not here")
         imgui.same_line()
-    scale = _param_combo(panel, "##scale", b.scale,
+    scale = _param_combo(panel, "##scale", r["scale"],
                          -(BAR_W + gate_w + sp * (2 if gate_w else 1)),
-                         lambda: _scales(panel, b.target), none="× 1")
+                         lambda: _scales(panel, target), none="× 1")
     if scale is not False:
-        _tune(panel, b, f"scale {b.target}", scale=scale)
+        _tune(panel, r, f"scale {target}", scale=scale)
     if imgui.is_item_hovered():
         ui.tooltip("A meta controller param whose live value multiplies the depth — "
                           "an analyzer's drive on the rate routes. Never the "
@@ -1488,18 +1393,27 @@ def _row(panel, router: Router, b: Binding, k: int) -> bool:
                           "a route through its depth subscriber.")
     if gates:
         imgui.same_line()
-        _gate_combo(panel, router, b, gates, gate_w)
+        _gate_combo(panel, r, gates, gate_w)
     imgui.same_line()
-    _live_bar(panel, router, b, p)
-    dormant = dormant_words(reg, router, b, p)
-    if dormant is not None:
+    _live_bar(panel, r)
+    if r["dormant"] is not None:
         imgui.dummy(imgui.ImVec2(18, 0))
         imgui.same_line()
-        imgui.text_colored(ui.DIM, dormant)
-    if b.motion is not None and b.motion.on:      # lines 3–4: the row's own feel
-        _feel_line(panel, router, b)
+        imgui.text_colored(ui.DIM, r["dormant"])
+    feel = Motion.from_json(r["feel"])
+    if feel is not None and feel.on:            # lines 3–4: the row's own feel
+        _feel_line(panel, r, feel)
     imgui.pop_id()
     return kill
+
+
+def next_op(op: str, wraps: bool, circle: bool) -> str:
+    """What the op chip's click makes of a row: a whole-circle lane on a
+    wrapping target goes between position and turn, as `row_for` would land
+    it; anything else between push and position, as ever."""
+    if op == "position" and wraps and circle:
+        return TURN_OP
+    return NEXT_OP.get(op, "push")
 
 
 def next_feel(m: Motion | None) -> Motion | None:
@@ -1523,19 +1437,19 @@ def _feel(m: Motion | None) -> dict | None:
     return None if m is None else m.to_json()
 
 
-def _feel_chip(panel, router: Router, b: Binding, width: float) -> None:
+def _feel_chip(panel, r: dict, width: float) -> None:
     """The row's feel, as a chip that cycles FEEL_CYCLE: lit while the row
     has a feel of its own, dim on auto (the source's) and still."""
-    mode = None if b.motion is None else b.motion.mode
+    m = Motion.from_json(r["feel"])
+    mode = None if m is None else m.mode
     if ui.lit_chip(f"{FEEL_CHIP.get(mode, 'auto')}##feel", mode in ("follow", "spring"),
                    ui.DIM, imgui.ImVec2(width, 0)):
-        _tune(panel, b, f"feel {b.target}", feel=_feel(next_feel(b.motion)))
+        _tune(panel, r, f"feel {r['target']}", feel=_feel(next_feel(m)))
     if imgui.is_item_hovered():
-        src = router.source_feel(b.scheme)
-        auto = ("the source's own: " + (src.describe() if src.on else "none")
-                + (" (the pad's own feel)" if b.scheme == "axis" else ""))
-        now = (auto if b.motion is None else
-               "still: the reading as it comes" if not b.motion.on else b.motion.describe())
+        auto = ("the source's own: " + (r["feel_auto"] or "none")
+                + (" (the pad's own feel)" if r["scheme"] == "axis" else ""))
+        now = (auto if m is None else
+               "still: the reading as it comes" if not m.on else m.describe())
         ui.tooltip("Feel: how the reading travels before it acts\n"
                           "follow  the analyzer's envelope: attack away from rest,\n"
                           "        release back toward it, so a stick let go glides home\n"
@@ -1545,11 +1459,11 @@ def _feel_chip(panel, router: Router, b: Binding, width: float) -> None:
                           "click to cycle auto, follow, spring, still")
 
 
-def _feel_line(panel, router: Router, b: Binding) -> None:
-    """The row's own feel: its knobs — attack / release, or a spring's
+def _feel_line(panel, r: dict, m: Motion) -> None:
+    """The row's own feel `m`: its knobs — attack / release, or a spring's
     loadable patch, perceptual duration and bounce — then, a line of its own the
     row's width, its shape and the feel working live beside it (ui_feel)."""
-    m = b.motion
+    target = r["target"]
     sp = imgui.get_style().item_spacing.x
     imgui.dummy(imgui.ImVec2(18, 0))
     imgui.same_line()
@@ -1573,7 +1487,7 @@ def _feel_line(panel, router: Router, b: Binding) -> None:
         if picked is not None:
             dur, bounce = motion.SPRINGS[picked]
             m = replace(m, dur=dur, bounce=bounce)
-            _tune(panel, b, f"feel {b.target}", feel=_feel(m))
+            _tune(panel, r, f"feel {target}", feel=_feel(m))
         if imgui.is_item_hovered():
             ui.tooltip("A named spring, each drawn as its curve — sets the duration and "
                        "bounce beside it; custom once either is moved off one")
@@ -1585,19 +1499,21 @@ def _feel_line(panel, router: Router, b: Binding) -> None:
                                        tip + "\nctrl-click to type", knob_w, log)
         if changed:
             m = replace(m, **{k: min(max(v / unit, lo), hi)})
-            drag(panel, f"feel.{k}.{b.source}.{b.target}",
-                 Command("tune", b.target, {**_row_args(b), "feel": _feel(m)}),
-                 f"feel {b.target}")
+            drag(panel, f"feel.{k}.{r['source']}.{target}",
+                 Command("tune", target, {**_row_args(r), "feel": _feel(m)}),
+                 f"feel {target}")
     imgui.dummy(imgui.ImVec2(18, 0))
     imgui.same_line()
-    trace = ui_feel.sample(panel, ("route", b.source, b.target),
-                           _live(panel, router, b) if b.enabled else None, router.felt_now(b))
+    trace = ui_feel.sample(panel, ("route", r["source"], target),
+                           r["reading"] if r["enabled"] else None, r["felt"])
     ui_feel.draw(m, trace, imgui.get_content_region_avail().x, FEEL_PLOT_H)
 
 
-def _live_bar(panel, router: Router, b: Binding, p: Param | None) -> None:
+def _live_bar(panel, r: dict) -> None:
     """Source reading (white fill) and target effective norm (red hairline)."""
-    u = _live(panel, router, b) if b.enabled else None
+    u = r["reading"] if r["enabled"] else None
+    c = ui_client.of(panel)
+    p = c.view(r["target"]) if c is not None and r["exists"] else None
     h = imgui.get_frame_height()
     pos = imgui.get_cursor_screen_pos()
     dl = imgui.get_window_draw_list()
@@ -1616,7 +1532,7 @@ def _live_bar(panel, router: Router, b: Binding, p: Param | None) -> None:
     imgui.dummy(imgui.ImVec2(bar_w, h))
     if imgui.is_item_hovered():
         src = "not live" if u is None else f"{u:.2f}"
-        tgt = "—" if p is None else (f"{p.text()} → {panel._eff_text(p)}" if p.modulated
+        tgt = "—" if p is None else (f"{p.text()} → {p.eff_text()}" if p.modulated
                                      else p.text())
         ui.tooltip(f"source {src}  ·  target {tgt}")
 
@@ -1763,23 +1679,6 @@ def _control_cell(table, b: Binding, color=None) -> None:
         ui.tooltip(f"{control_name(table, b)}  ·  {b.describe()}")
 
 
-def _next_op(b: Binding, wraps: bool) -> str:
-    """What the op chip's click makes of a row: a whole-circle lane on a
-    wrapping target goes between position and turn, as `row_for`
-    would land it; anything else between push and position, as ever."""
-    if b.op == "position" and wraps and whole_circle(b.source):
-        return TURN_OP
-    return NEXT_OP.get(b.op, "push")
-
-
-def _op_text(b: Binding) -> str:
-    if b.op == "set":
-        return f"set {b.value:g}"
-    if b.op == "step":
-        return f"step {b.value:+g}"
-    return OP_WORDS.get(b.op, b.op)
-
-
 def _column(names: list[str]) -> float:
     """The control column: CONTROL_W, or the widest name and a gap."""
     sp = imgui.get_style().item_spacing.x
@@ -1894,7 +1793,7 @@ def desk(panel, router: Router) -> None:
         if b.target not in panel.reg and imgui.is_item_hovered():
             ui.tooltip(f"{b.target}: no such param — the control does nothing")
         imgui.same_line()
-        imgui.text_disabled(_op_text(b))
+        imgui.text_disabled(op_words(b))
         ui.flush_right(ui.chip_w("×"))
         imgui.push_style_color(imgui.Col_.text, ui.DIM)
         if ui.chip("×"):
@@ -1924,17 +1823,6 @@ def desk(panel, router: Router) -> None:
 
 # ---- the macros ----
 
-def shared_bases(table) -> dict[str, list[str]]:
-    """{param: [macro ids]} for every param more than one macro
-    base-subscribes (the last write wins; the page marks it)."""
-    by: dict[str, list[str]] = {}
-    for mid, m in table.macros.items():
-        for s in m.subs:
-            if s.base is not None and mid not in by.setdefault(s.base, []):
-                by[s.base].append(mid)
-    return {pid: sorted(mids) for pid, mids in by.items() if len(mids) > 1}
-
-
 def base_targets(panel) -> list[Param]:
     """What a base subscriber may set: a persisted, non-alias
     **performance** param — never a meta controller one, which a loadable patch never
@@ -1943,55 +1831,58 @@ def base_targets(panel) -> list[Param]:
             and q.group != "macro" and base_refusal(q.id, panel.reg) is None]
 
 
-def _route_combo(router: Router, s: Sub, width: float) -> tuple[str, str] | None:
+def _route_combo(panel, s: dict, width: float) -> tuple[str, str] | None:
     """The route a depth subscriber scales, over the table's performer rows:
     the (source, target) picked, or None."""
-    routes = router.table.routes()
+    routes = table_read(panel)["routes"]
 
-    def name(r: Binding) -> str:
-        return f"{router.describe(r)} → {r.target}"
-    cur = next((r for r in routes if (r.source, r.target) == s.depth), None)
-    shown = name(cur) if cur is not None else f"{s.depth[0]} → {s.depth[1]} (no route)"
+    def name(r: dict) -> str:
+        return f"{r['words']} → {r['target']}"
+    key = list(s["route"])
+    cur = next((r for r in routes if [r["source"], r["target"]] == key), None)
+    shown = name(cur) if cur is not None else f"{key[0]} → {key[1]} (no route)"
     imgui.set_next_item_width(width)
     picked = None
     if imgui.begin_combo("##route", shown):
         for i, r in enumerate(routes):
             sel, _ = imgui.selectable(f"{name(r)}##r{i}", r is cur)
             if sel:
-                picked = (r.source, r.target)
+                picked = (r["source"], r["target"])
         imgui.end_combo()
     return picked
 
 
-def _sub(panel, router: Router, mid: str, s: Sub, shared: dict[str, list[str]], j: int = 0) -> bool:
-    """One subscriber line, subscriber `j` of macro `mid`; True when it
-    asked to be removed. An edit is ``edit_sub``, a from / to drag one
-    undo step."""
+def _sub(panel, router: Router, mid: str, s: dict, shared: dict[str, list[str]],
+         j: int = 0) -> bool:
+    """One subscriber line, subscriber `j` of macro `mid` as the routing read
+    has it; True when it asked to be removed. An edit is ``edit_sub``, a
+    from / to drag one undo step."""
     sp = imgui.get_style().item_spacing.x
     imgui.dummy(imgui.ImVec2(INDENT, 0))
     imgui.same_line()
-    others = [m for m in shared.get(s.base, []) if m != mid] if s.base is not None else []
+    base = s["base"]
+    others = [m for m in shared.get(base, []) if m != mid] if base is not None else []
     mark = "shared" if others else ""
     right = 2 * SUB_W + ui.chip_w("×") + 3 * sp + (imgui.calc_text_size(mark).x + sp
                                                   if mark else 0.0)
-    kind = "depth" if s.depth is not None else "base"
+    kind = "depth" if s["route"] is not None else "base"
     imgui.text_disabled(f"{kind:<5}")
     imgui.same_line()
     label = f"subscriber of {mid}"
-    if s.depth is not None:
-        route = _route_combo(router, s, -right)
+    if s["route"] is not None:
+        route = _route_combo(panel, s, -right)
         if route is not None:
             edit(panel, Command("edit_sub", mid, {"at": j, "route": list(route)}), label=label)
         lo, hi, fmt = -DEPTH_MOD, DEPTH_MOD, "%+.2f"
         tip = "× the route's depth at the macro's 0 / 1 — a range may cross zero"
     else:
-        picked = _param_combo(panel, "##base", s.base, -right, lambda: base_targets(panel))
+        picked = _param_combo(panel, "##base", base, -right, lambda: base_targets(panel))
         if picked:
             edit(panel, Command("edit_sub", mid, {"at": j, "base": picked}), label=label)
         lo, hi, fmt = 0.0, 1.0, "%.2f"
         tip = "the param's fader position at the macro's 0 / 1 — from > to runs the other way"
     imgui.same_line()
-    for end, now, cell in (("from", s.lo, "lo"), ("to", s.hi, "hi")):
+    for end, now, cell in (("from", s["lo"], "lo"), ("to", s["hi"], "hi")):
         changed, v = panel._raw_slider(end, now, lo, hi, f"{end} " + fmt, tip, SUB_W, num=False)
         if changed:
             drag(panel, f"sub.{mid}.{j}.{cell}", Command("edit_sub", mid, {"at": j, cell: v}),
@@ -2002,7 +1893,7 @@ def _sub(panel, router: Router, mid: str, s: Sub, shared: dict[str, list[str]], 
         imgui.same_line()
         imgui.text_colored(ui.WARN, mark)
         if imgui.is_item_hovered():
-            ui.tooltip(f"{s.base} is set by {', '.join(others)} too — "
+            ui.tooltip(f"{base} is set by {', '.join(others)} too — "
                               "the last write wins")
     ui.flush_right(ui.chip_w("×"))
     imgui.push_style_color(imgui.Col_.text, ui.DIM)
@@ -2017,66 +1908,63 @@ def macros(panel, router: Router) -> None:
     """The eight macro knobs, each the panel's compact slider — so Learn,
     "Route a lane here…" and the `base → effective` readout under a
     performer come for free — with its label and its subscribers."""
-    ms = panel.reg.group("macro")
+    read = table_read(panel)
+    ms = list(read["macros"])
     if not ms:
         return
-    table = router.table
     ui._micro("macros")
     if imgui.is_item_hovered():
         ui.tooltip("Knobs that do nothing on their own: a base subscriber sets a "
                           "param as the knob turns, a depth subscriber scales a route")
-    shared = shared_bases(table)
+    shared = read["shared"]
     sp = imgui.get_style().item_spacing.x
-    routes = table.routes()
+    routes = read["routes"]
     drawn = 0
-    for k, p in enumerate(ms):                   # a macro that matches is drawn whole
-        if not _shown(panel, router, ("macro", p.id), macro_hay, p):
+    for k, mid in enumerate(ms):                 # a macro that matches is drawn whole
+        if not _shown(panel, router, ("macro", mid), macro_hay, mid):
             continue
         drawn += 1
         imgui.push_id(f"macro{k}")
-        m = table.macros.get(p.id)
+        m = read["macros"][mid]
         panel._label_cell(str(k + 1), width=MACRO_LABEL_W)
         imgui.set_next_item_width(MACRO_NAME_W)
-        changed, text = ui.input_text_with_hint("##label", "label", m.label if m else "")
+        changed, text = ui.input_text_with_hint("##label", "label", m["label"])
         if changed:                     # a burst of typing: one step
-            drag(panel, f"label.{p.id}", Command("label_macro", p.id, {"label": text}),
-                 f"label {p.id}", linger=LABEL_LINGER)
+            drag(panel, f"label.{mid}", Command("label_macro", mid, {"label": text}),
+                 f"label {mid}", linger=LABEL_LINGER)
         imgui.same_line()
         # in a narrow pane the chips go on a row of their own
         chips = ui.chip_w("+ base", "+ depth") + sp
         roomy = imgui.get_content_region_avail().x - chips >= MACRO_SLIDER_MIN
-        panel._slider(p.id, -chips if roomy else -1)
+        panel._slider(mid, -chips if roomy else -1)
         if roomy:
             imgui.same_line()
-        if ui.chip("+ base"):
-            q = panel.reg.get("shape.1.bright") or base_targets(panel)[0]
-            # from where the param sits to its fader's end
-            s = base_sub(q)
-            edit(panel, Command("add_sub", p.id, {"base": s.base, "lo": s.lo, "hi": s.hi}),
-                 label=f"base subscriber of {p.id}")
+        if ui.chip("+ base"):           # from where the param sits to its fader's end
+            base = BASE_FIRST if _label(panel, BASE_FIRST) else base_targets(panel)[0].id
+            edit(panel, Command("add_sub", mid, {"base": base}),
+                 label=f"base subscriber of {mid}")
         if imgui.is_item_hovered():
             ui.tooltip("A param whose base this knob sets")
         imgui.same_line()
         imgui.begin_disabled(not routes)
         if ui.chip("+ depth"):
             r = routes[0]
-            edit(panel, Command("add_sub", p.id, {"route": [r.source, r.target], "lo": 0.0,
-                                                  "hi": 1.0}),
-                 label=f"depth subscriber of {p.id}")
+            edit(panel, Command("add_sub", mid, {"route": [r["source"], r["target"]], "lo": 0.0,
+                                                 "hi": 1.0}),
+                 label=f"depth subscriber of {mid}")
         imgui.end_disabled()
         if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
             ui.tooltip("A route whose depth this knob scales" if routes
                               else "no routes to scale")
-        if m is not None:
-            dead = None
-            for j, s in enumerate(m.subs):
-                imgui.push_id(j)
-                if _sub(panel, router, p.id, s, shared, j):
-                    dead = j
-                imgui.pop_id()
-            if dead is not None:
-                edit(panel, Command("remove_sub", p.id, {"at": dead}),
-                     label=f"delete subscriber of {m.label or p.id}")
+        dead = None
+        for j, s in enumerate(m["subs"]):
+            imgui.push_id(j)
+            if _sub(panel, router, mid, s, shared, j):
+                dead = j
+            imgui.pop_id()
+        if dead is not None:
+            edit(panel, Command("remove_sub", mid, {"at": dead}),
+                 label=f"delete subscriber of {m['label'] or mid}")
         imgui.pop_id()
     if not drawn:
         imgui.text_disabled(NO_MATCH)
@@ -2103,19 +1991,18 @@ MOD_ID_W = 52.0          # "mod 2" beside the block
 MOD_STACK_W = 76.0       # a stacked block's label column (GRAPH's side pane)
 
 
-def mod_hay(panel, router: Router, m: Modifier) -> tuple[str, ...]:
+def mod_hay(panel, router: Router, m: dict) -> tuple[str, ...]:
     """What the filter searches on a modifier: its id, kind and inputs."""
-    return (m.id, f"mod {m.n}", m.kind, *m.inputs)
+    return (m["id"], f"mod {m['n']}", m["kind"], *m["inputs"])
 
 
-def modifier_sources(panel, router: Router, mid: str | None = None) -> list[tuple[str, str]]:
-    """(address, label) an input may read: every route source (`_sources`)
-    and every modifier's output lane but `mid`'s own — a modifier reading
-    itself is a loop (refused when no delay is in it)."""
-    out = [(a, lb) for a, lb in _sources(panel, router) if not a.startswith("mod:")]
-    out += [(m.address, f"mod {m.n} {m.kind}") for m in router.table.modifiers
-            if m.id != mid]
-    return out
+def modifier_sources(panel, mid: str | None = None) -> list[tuple[str, str]]:
+    """(address, label) an input may read: every route source and every
+    modifier's output lane but `mid`'s own — a modifier reading itself is a
+    loop (refused when no delay is in it)."""
+    read = table_read(panel)
+    own = next((m["address"] for m in read["modifiers"] if m["id"] == mid), None)
+    return [(a, lb) for a, lb in read["mod_sources"] if a != own]
 
 
 def add_modifier(panel, kind: str, inputs=(), **params: float) -> dict | None:
@@ -2143,38 +2030,32 @@ def remove_modifier(panel, mid: str) -> None:
     edit(panel, Command("remove_modifier", mid), label=f"delete modifier {mid}")
 
 
-def modifier_output(router: Router, mid: str) -> float | None:
-    """The modifier's output lane this frame; None while it is dormant."""
-    m = router.table.modifier(mid)
-    vec = router.feeds.get("mod")
-    if m is None or vec is None or not 0 <= m.n < len(vec):
-        return None
-    u = float(vec[m.n])
-    return None if math.isnan(u) else u
+def _modifier(panel, mid: str) -> dict | None:
+    return _first(panel, lambda read: next((m for m in read["modifiers"] if m["id"] == mid),
+                                           None))
 
 
-def _input_combo(panel, router: Router, m: Modifier, k: int,
-                 srcs: list[tuple[str, str]], width: float) -> None:
+def _input_combo(panel, m: dict, k: int, srcs: list[tuple[str, str]], width: float) -> None:
     addrs = [a for a, _ in srcs]
     labels = [lb for _, lb in srcs]
-    cur = _at(router, addrs, m.inputs[k]) if m.inputs[k] else -1
-    shown = labels[cur] if cur >= 0 else (m.inputs[k] or "pick a source")
+    cur = m["at_inputs"][k]
+    shown = labels[cur] if cur >= 0 else (m["inputs"][k] or "pick a source")
     imgui.set_next_item_width(width)
     if imgui.begin_combo(f"##in{k}", shown):
         for i, lb in enumerate(labels):
             sel, _ = imgui.selectable(f"{lb}##{i}", i == cur)
             if sel and i != cur:                # the one it reads: nothing to change
-                set_modifier_input(panel, m.id, k, addrs[i])
+                set_modifier_input(panel, m["id"], k, addrs[i])
         imgui.end_combo()
     if imgui.is_item_hovered():
         ui.tooltip("What this modifier reads — an analyzer lane, a device's lane, "
                           "an LFO, or another modifier's output")
 
 
-def _mod_bar(router: Router, m: Modifier) -> None:
+def _mod_bar(m: dict) -> None:
     """The live output: a filled bar and its number; "dormant" while an
     input is not live."""
-    u = modifier_output(router, m.id)
+    u = m["output"]
     h = imgui.get_frame_height()
     pos = imgui.get_cursor_screen_pos()
     dl = imgui.get_window_draw_list()
@@ -2188,15 +2069,14 @@ def _mod_bar(router: Router, m: Modifier) -> None:
     imgui.same_line()
     imgui.text_disabled("dormant" if u is None else f"{u:.2f}")
     if imgui.is_item_hovered():
-        ui.tooltip(f"{m.address}: what a route on this modifier reads"
-                          + (" — a trigger, 1 while it fires" if m.out == "trigger" else ""))
+        ui.tooltip(f"{m['address']}: what a route on this modifier reads"
+                          + (" — a trigger, 1 while it fires" if m["out"] == "trigger" else ""))
 
 
 def modifiers(panel, router: Router) -> None:
     """The MODIFIERS strip: "+ modifier" with its kind, then each modifier
     — its inputs, its params, its live output, ×. A route reads one by
     picking ``mod <n>`` in its source combo."""
-    table = router.table
     st = _state(panel)
     st.setdefault("mod_kind", "smooth")
     ui._micro("modifiers")
@@ -2218,18 +2098,18 @@ def modifiers(panel, router: Router) -> None:
     if imgui.is_item_hovered():
         ui.tooltip("A new modifier of this kind; pick its input, then route its "
                           "output (mod <n>) like any source")
-    mods = table.modifiers
+    mods = table_read(panel)["modifiers"]
     if not mods:
         imgui.text_disabled("no modifiers — routes read their sources as they are")
         return
     dead = None
     drawn = 0
     for m in mods:
-        if not _shown(panel, router, ("mod", m.id), mod_hay, m):
+        if not _shown(panel, router, ("mod", m["id"]), mod_hay, m):
             continue
         drawn += 1
-        if modifier_block(panel, router, m):
-            dead = m.id
+        if _modifier_block(panel, m):
+            dead = m["id"]
         imgui.separator()
     if dead is not None:
         remove_modifier(panel, dead)
@@ -2242,45 +2122,46 @@ def modifier_block(panel, router: Router, m: Modifier, stacked: bool = False) ->
     live output, ×, its params as the panel's own widgets — the strip's
     block, and the GRAPH page's side pane for a selected
     modifier node, `stacked`: each input on a line of its own and each
-    param under it, for a narrow column. True when its × was clicked (the
-    caller removes it)."""
-    reg = panel.reg
+    param under it, for a narrow column. `m` names it (GRAPH hands its
+    node's); what it draws is the routing read's. True when its × was
+    clicked (the caller removes it)."""
+    got = _modifier(panel, m.id)
+    return False if got is None else _modifier_block(panel, got, stacked)
+
+
+def _modifier_block(panel, m: dict, stacked: bool = False) -> bool:
     sp = imgui.get_style().item_spacing.x
     dead = False
-    imgui.push_id(f"mod{m.id}")
-    panel._label_cell(f"mod {m.n}", width=MOD_ID_W)
-    imgui.text_colored(ui.DIM, m.kind)
-    srcs = modifier_sources(panel, router, m.id)
+    imgui.push_id(f"mod{m['id']}")
+    panel._label_cell(f"mod {m['n']}", width=MOD_ID_W)
+    imgui.text_colored(ui.DIM, m["kind"])
+    srcs = modifier_sources(panel, m["id"])
+    ins = m["inputs"]
     if stacked:
         imgui.same_line()
-        _mod_bar(router, m)
-    for k in range(len(m.inputs)):
+        _mod_bar(m)
+    for k in range(len(ins)):
         if stacked:
-            imgui.text_disabled(f"in {k + 1}" if len(m.inputs) > 1 else "in")
+            imgui.text_disabled(f"in {k + 1}" if len(ins) > 1 else "in")
             imgui.same_line(MOD_STACK_W)
-            _input_combo(panel, router, m, k, srcs, -1.0)
+            _input_combo(panel, m, k, srcs, -1.0)
             continue
         imgui.same_line()
-        _input_combo(panel, router, m, k, srcs, MOD_IN_W)
+        _input_combo(panel, m, k, srcs, MOD_IN_W)
     if stacked:
-        specs = MOD_PARAMS[m.kind]
-        for s in specs:
-            pid = f"{m.id}.{s.key}"
-            if pid not in reg:
+        for s in m["params"]:
+            if s["kind"] == "toggle":
+                panel._check(s["pid"], s["label"])
                 continue
-            if s.kind == "toggle":
-                panel._check(pid, s.label)
-                continue
-            imgui.text_disabled(s.label)
+            imgui.text_disabled(s["label"])
             imgui.same_line(MOD_STACK_W)
-            if s.kind == "enum":
-                panel._combo(pid, -1.0)
+            if s["kind"] == "enum":
+                panel._combo(s["pid"], -1.0)
             else:
-                panel._slider(pid, -1.0)
-        if m.kind == "smooth":                  # its feel working live (ui_feel)
-            trace = ui_feel.sample(panel, ("mod", m.id), reading(panel, router, m.inputs[0]),
-                                   modifier_output(router, m.id))
-            ui_feel.draw(smooth_motion(m.params), trace, imgui.get_content_region_avail().x,
+                panel._slider(s["pid"], -1.0)
+        if m["feel"] is not None:               # a smooth's feel working live (ui_feel)
+            trace = ui_feel.sample(panel, ("mod", m["id"]), m["input"], m["output"])
+            ui_feel.draw(Motion.from_json(m["feel"]), trace, imgui.get_content_region_avail().x,
                          SMOOTH_PLOT_H)
         imgui.push_style_color(imgui.Col_.text, ui.DIM)
         dead = ui.chip("× remove")
@@ -2290,7 +2171,7 @@ def modifier_block(panel, router: Router, m: Modifier, stacked: bool = False) ->
         imgui.pop_id()
         return dead
     imgui.same_line()
-    _mod_bar(router, m)
+    _mod_bar(m)
     ui.flush_right(ui.chip_w("×"))
     imgui.push_style_color(imgui.Col_.text, ui.DIM)
     if ui.chip("×"):
@@ -2298,21 +2179,18 @@ def modifier_block(panel, router: Router, m: Modifier, stacked: bool = False) ->
     imgui.pop_style_color()
     if imgui.is_item_hovered():
         ui.tooltip("Remove this modifier — what fed it is wired straight on to what it fed")
-    specs = MOD_PARAMS[m.kind]
+    specs = m["params"]
     if specs:
         imgui.dummy(imgui.ImVec2(MOD_ID_W, 0))
         width = (imgui.get_content_region_avail().x - MOD_ID_W) / len(specs) - sp
         for s in specs:
-            pid = f"{m.id}.{s.key}"
-            if pid not in reg:
-                continue
             imgui.same_line()
-            if s.kind == "toggle":
-                panel._check(pid, s.label)
-            elif s.kind == "enum":
-                panel._combo(pid, width)
+            if s["kind"] == "toggle":
+                panel._check(s["pid"], s["label"])
+            elif s["kind"] == "enum":
+                panel._combo(s["pid"], width)
             else:
-                panel._slider(pid, width)
+                panel._slider(s["pid"], width)
     imgui.pop_id()
     return dead
 
@@ -2340,54 +2218,59 @@ def meta_rows(panel, router: Router) -> None:
             y0 = imgui.get_cursor_screen_pos().y
             _control_cell(table, b, ui.FAINT)
             imgui.same_line(col)
-            op = _op_text(b)
+            op = op_words(b)
             imgui.text_colored(ui.FAINT, b.target + ("" if op in ("abs", "toggle") else f"  {op}"))
             _mark_line(panel, table, b, "meta", y0)
 
 
 # ---- the sinks ----
 
-def sink_hay(panel, router: Router, b: Binding) -> tuple[str, ...]:
+def sink_hay(panel, router: Router, s: dict) -> tuple[str, ...]:
     """What the filter searches on a sink row: its source, the param's
     label, its port and the row's words."""
-    pid = b.source.partition(":")[2] if b.scheme == "param" else None
-    return (b.source, b.target, _label(panel, pid) if pid else "", router.describe(b))
+    pid = s["source"].partition(":")[2] if s["scheme"] == "param" else None
+    return (s["source"], s["target"], _label(panel, pid) if pid else "", s["words"])
+
+
+def _sinks_shown(panel, router: Router, rows: list[dict]) -> list[int]:
+    """The places of the sink rows the filter leaves."""
+    return [k for k in range(len(rows))
+            if _shown(panel, router, ("sink", rows[k]["source"], rows[k]["target"]), sink_hay,
+                      rows[k])]
 
 
 def sinks(panel, router: Router) -> None:
     """The sink rows: what goes *out* — a param's effective value or a
     lane to a sink port (``param:shape.1.bright → bridge:3``), the meta controller's
-    (bindings.json; sinks are meta controller). A row's checkbox and its × write the
-    file now; a new one comes from a param's right-click → Learn sink ▸."""
-    table = router.table
-    rows = table.sinks(enabled=False)
+    (bindings.json; sinks are meta controller). A row's checkbox (``enable``)
+    and its × (``unroute``) write the file now, a step on the meta
+    controller's stack; a new one comes from a param's right-click → Learn sink ▸."""
+    rows = table_read(panel)["sinks"]
     _heading("sinks", "the meta controller's — out to a sink · right-click a param: Learn sink")
     if not rows:
         imgui.text_disabled("nothing goes out")
         return
-    shown = [b for b in rows if _shown(panel, router, ("sink", id(b)), sink_hay, b)]
+    shown = _sinks_shown(panel, router, rows)
     if not shown:
         imgui.text_disabled(NO_MATCH)
-    dead = None
-    for k, b in enumerate(rows):
-        if not any(b is x for x in shown):
+    for k in range(len(rows)):
+        if k not in shown:
             continue
+        row = rows[k]
         imgui.push_id(f"sink{k}")
-        changed, on = ui.checkbox("##on", b.enabled)
+        changed, on = ui.checkbox("##on", row["enabled"])
         if changed:
-            b.enabled = on
-            table.write()
+            edit(panel, Command("enable", row["target"], {"source": row["source"], "on": on}),
+                 label=f"{'send' if on else 'hold'} {row['target']}")
         imgui.same_line()
-        (imgui.text if b.enabled else imgui.text_disabled)(router.describe(b))
+        (imgui.text if row["enabled"] else imgui.text_disabled)(row["words"])
         imgui.same_line()
         if ui.chip("×"):
-            dead = b
+            edit(panel, Command("unroute", row["target"], {"source": row["source"]}),
+                 label=f"stop {row['source']} → {row['target']}")
         if imgui.is_item_hovered():
             ui.tooltip("Stop sending this — bindings.json is written now")
         imgui.pop_id()
-    if dead is not None:
-        table.remove(dead)
-        table.write()
 
 
 # ---- the page ----

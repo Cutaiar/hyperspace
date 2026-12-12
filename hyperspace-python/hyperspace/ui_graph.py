@@ -6585,7 +6585,7 @@ def route_rows(panel, rows) -> None:
     if router is None:
         return
     rst = ui_routing._state(panel)
-    rst["sources"] = ui_routing._sources(panel, router) if rows else None
+    rst["sources"] = ui_routing._sources(panel) if rows else None
     view = _state(panel)["view"]
     try:
         for i, b in enumerate(rows):
