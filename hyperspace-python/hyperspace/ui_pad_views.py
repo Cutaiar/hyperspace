@@ -135,6 +135,11 @@ def _effects(sent: dict[str, Any] | None) -> SimpleNamespace | None:
                               "right": SimpleNamespace(**sent["right"])})
 
 
+def _nan(lanes: list | None) -> list | None:
+    """Lanes as the read says them, NaN where one reads nothing (None)."""
+    return [math.nan if v is None else v for v in lanes] if lanes is not None else None
+
+
 def _pairs(v) -> tuple | None:
     return tuple(tuple(x) for x in v) if v is not None else None
 
@@ -144,7 +149,7 @@ def read(pad: dict[str, Any] | None) -> Reading:
     (`gamepads.reading`; None, no pad) — whatever it lacks left empty."""
     if pad is None:
         return Reading(axes=dict(zip(gamepad.LANES, gamepad.LANE_RESTS, strict=True)))
-    touch, motion = pad["touch"], pad["motion"]
+    touch, motion = _nan(pad["touch"]), _nan(pad["motion"])
     return Reading(
         on=pad["on"], model=models.MODELS.get(pad["model"]) if pad["model"] else None,
         down=frozenset(pad["down"]), hat=pad["hat"],

@@ -110,7 +110,7 @@ _BLACK = imgui.ImVec4(0, 0, 0, 1)              # ink on a held control
 # the read with no client to ask: no pad, no table
 _NONE: dict[str, Any] = {
     "pad": None, "model": None, "role": "", "here": True, "table": False, "rows": {},
-    "lanes": {}, "dialed": [], "filled": {"rows": 0, "away": False}, "dials": None,
+    "lanes": {}, "dialed": [], "filled": 0, "away": False, "dials": None,
     "quiet": [], "no_job": [], "empty": [], "dial_ids": {}, "totem": None, "poi": None,
 }
 
@@ -124,11 +124,11 @@ class Row:
     __slots__ = ("bare", "node", "op", "own", "poles", "said", "scheme", "source", "target",
                  "value", "words")
 
-    def __init__(self, rec: dict[str, Any]):
+    def __init__(self, rec: dict[str, Any], away: bool):
         self.source, self.bare, self.scheme = rec["source"], rec["bare"], rec["scheme"]
         self.target, self.op, self.value = rec["target"], rec["op"], rec["value"]
         self.words, self.said, self.own = rec["words"], rec["describe"], rec["own"]
-        self.node = rec["node"]
+        self.node = away if rec["node"] else None
         self.poles = tuple(rec["poles"]) if rec["poles"] else None
 
     def describe(self) -> str:
@@ -163,22 +163,25 @@ def _params(panel) -> _Params:
 
 def _wrapped(panel) -> dict[str, Any]:
     """The read's rows as `Row`s, made again only when the read's rows are
-    other ones: {"rows", "lanes"} by source, and "filled", node mode's rows
-    by `id` with whether each is away (`ui_desk._edge`)."""
+    other ones or the pad moved between decks: {"rows", "lanes"} by source,
+    and "filled", node mode's rows by `id` with whether each is away
+    (`ui_desk._edge`)."""
     got = _read(panel)
     st = _state(panel)
     w = st.get("wrapped")
-    if w is None or w["from"][0] is not got["rows"] or w["from"][1] is not got["lanes"]:
+    if (w is None or w["from"][0] is not got["rows"] or w["from"][1] is not got["lanes"]
+            or w["from"][2] != got["away"]):
         made: dict[int, Row] = {}
 
         def one(rec: dict[str, Any]) -> Row:
             r = made.get(id(rec))
             if r is None:
-                r = made[id(rec)] = Row(rec)
+                r = made[id(rec)] = Row(rec, got["away"])
             return r
         rows_ = {s: one(r) for s, r in got["rows"].items()}
         lanes = {s: one(r) for s, r in got["lanes"].items()}
-        w = st["wrapped"] = {"from": (got["rows"], got["lanes"]), "rows": rows_, "lanes": lanes,
+        w = st["wrapped"] = {"from": (got["rows"], got["lanes"], got["away"]), "rows": rows_,
+                             "lanes": lanes,
                              "filled": {id(r): r.node for r in made.values() if r.node is not None}}
     return w
 
@@ -449,6 +452,7 @@ def _well(dl, pad, c: Control, cx: float, cy: float, r: float,
 def _lanes(pad: dict[str, Any] | None, which: str) -> dict[str, float]:
     """A pad's touch or motion lanes by name ({} with none)."""
     got = pad.get(which) if pad is not None else None
+    got = [math.nan if v is None else v for v in got] if got is not None else None
     names = gesture.TOUCH_LANES if which == "touch" else gesture.MOTION_LANES
     return dict(zip(names, got, strict=True)) if got is not None else {}
 
@@ -724,13 +728,13 @@ def _header(panel, closable: bool = False) -> None:
 
 def _node_word(panel) -> None:
     """After the view's: "node · n", as the desk's head says it, with this pad's map on it
-    (the read's ``filled``)."""
-    filled = _read(panel)["filled"]
-    if not filled["rows"]:
+    (the read's ``filled`` and ``away``)."""
+    got = _read(panel)
+    if not got["filled"]:
         return
-    away = filled["away"]
+    away = got["away"]
     imgui.same_line()
-    ui._micro(f"node · {filled['rows']}" + (" · other deck" if away else ""),
+    ui._micro(f"node · {got['filled']}" + (" · other deck" if away else ""),
               ui_desk._node_ink(away))
     if imgui.is_item_hovered():
         ui.tooltip(f"{NODE_MODE_TIP}.\n{NODE_AWAY_TIP if away else ''}".rstrip())
@@ -763,9 +767,10 @@ def _switch(panel, pid: str, on: bool, label: str) -> None:
 
 
 def _is_on(panel, pid: str) -> bool:
-    """Is switch `pid` on, as the client reads its base?"""
+    """Is switch `pid` on, its effective value as the client reads it?"""
     client = ui_client.of(panel)
-    return client is not None and bool(client.base(pid))
+    view = client.view(pid) if client is not None else None
+    return view is not None and bool(view.value)
 
 
 def _totem(panel) -> None:

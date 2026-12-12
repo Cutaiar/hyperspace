@@ -168,7 +168,7 @@ def script(d, panel):
     panel.pad_diagram = True
     yield from d.wait(3)
     st = ui_pad._state(panel)
-    filled = ui_pad._read(panel)["filled"]["rows"]
+    filled = ui_pad._read(panel)["filled"]
     assert filled == len(rows)
     word = rows[0].words
     said = ui_pad.mapped(panel)["axis:LX"]

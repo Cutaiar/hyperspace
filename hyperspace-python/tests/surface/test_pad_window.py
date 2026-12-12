@@ -85,12 +85,12 @@ def test_the_read_says_each_row_as_data_and_scans_no_row_until_the_table_moves()
     row = got["rows"]["pad:LB"]
     assert row == {"source": "pad:LB", "bare": "pad:LB", "scheme": "pad", "target": "shape.1.form",
                    "op": "step", "value": -1.0, "words": "", "describe": row["describe"],
-                   "own": False, "node": None, "poles": None}
+                   "own": False, "node": False, "poles": None}
     assert row["describe"] == next(b for b in table.bindings if b.source == "pad:LB").describe()
     assert got["rows"]["hat:N"] is got["rows"]["hat:S"]
     assert got["rows"]["hat:N"]["poles"] == ["hat:N", "hat:S"]
     assert got["lanes"]["pair:hat.N/hat.S"] is got["rows"]["hat:N"]
-    assert got["filled"] == {"rows": 0, "away": False}
+    assert got["filled"] == 0 and got["away"] is False
     seen = []
     real_of = table.of
     table.of = lambda *s: (seen.append(s), real_of(*s))[1]
@@ -167,3 +167,30 @@ def test_a_row_on_a_choice_that_holds_nothing_is_said_empty():
             {"source": "pad:N", "target": "preset.select", "op": "step", "value": 1.0},
             {"source": "pad:W", "target": "shape.1.form", "op": "set", "value": 3.0}]
     assert gamepads.empty(slots, rows) == ["pad:E"]
+
+
+def test_a_lane_that_reads_nothing_is_none_and_the_read_is_strict_json():
+    import json
+    import math
+
+    reg, _, _ = totem_rig()
+    pad = ScriptedPad()
+    pad.frame()
+    pad.touch_lanes = lambda: [math.nan] * 9
+    api, me = _api(reg, _table(), pad=pad)
+    got = api.pad(me)
+    assert got["pad"]["touch"] == [None] * 9
+    json.dumps(got, allow_nan=False)
+
+
+def test_panels_on_two_decks_each_keep_their_rows():
+    reg, _, _ = totem_rig()
+    one, two = _table(), _table(Binding("pad:RFN", "shape.1.scale", "push", 0.5))
+    api = Surface(deck=NS(reg=reg, router=routing.Router(reg, one), pad=None, devices=None))
+    me = api.hello("panel", role=PANEL)
+    other = Surface(deck=NS(reg=reg, router=routing.Router(reg, two), pad=None, devices=None))
+    other.__dict__["pad_rows"] = api.__dict__.setdefault("pad_rows", {})   # one cache, two decks
+    them = other.hello("panel", role=PANEL)
+    a, b = api.pad(me)["rows"], other.pad(them)["rows"]
+    assert "pad:RFN" in b and "pad:RFN" not in a
+    assert api.pad(me)["rows"] is a and other.pad(them)["rows"] is b

@@ -6,7 +6,7 @@ does on the client's deck, and the totem and the poi its header names.
 - ``pad``: the pad read now (`reading`), or None with no pad. Its buttons
   held by canonical name, its hat mask and the directions it holds
   (``hats``), every `axis` lane (`LANES` order, each lane's rest where it
-  reads none), its touch and motion lanes, its tilt in degrees, what it is
+  reads none), its touch and motion lanes (None where one reads nothing), its tilt in degrees, what it is
   being sent (``effects``), its battery, link and
   source, its model's name, a wired pad's note, and a Joy-Con's calibration
   at a glance (the sensors in the pad's axes, the stick's raw reading, the
@@ -17,11 +17,10 @@ does on the client's deck, and the totem and the poi its header names.
   ``lanes`` the same by the exact address a row names (`source_rows`). A row
   is its source, bare source, scheme, target, op, value, words and
   `Binding.describe`; ``own`` when it is the model's own layout's, ``node``
-  None when node mode did not fill it, else whether its pad is on the other
-  `Deck`; ``poles`` a pair's two sources, (+, −).
-- ``filled``: how many rows node mode fills on the pad, and whether the pad
-  is on the other `Deck` (`Bindings.node_row_away`); ``table`` false: the
-  deck has no table, so no rows.
+  when node mode fills it; ``poles`` a pair's two sources, (+, −).
+- ``filled``: how many rows node mode fills on the pad, and ``away`` whether
+  the pad is on the other `Deck` now (`Bindings.node_row_away`, asked each
+  read); ``table`` false: the deck has no table, so no rows.
 - ``dialed``: the sticks an enabled route reads as a dial (`dialed`), and
   ``dials`` their sectors now (`Pad.dials`), None while the pad is off or
   reads another deck (``here`` false).
@@ -129,25 +128,26 @@ def _key(table: Any, model: Any, role: str) -> tuple:
             getattr(table, "redraw_serial", 0), getattr(model, "id", ""), node)
 
 
-def _row(b: Binding, own: tuple, node: dict[int, bool]) -> dict[str, Any]:
+def _row(b: Binding, own: tuple, node: set[int]) -> dict[str, Any]:
     poles = pair_poles(":".join(b.parts)) if b.scheme == PAIR_SCHEME else None
     return {"source": b.source, "bare": b.bare, "scheme": b.scheme, "target": b.target,
             "op": b.op, "value": b.value, "words": getattr(b, "words", "") or "",
             "describe": b.describe(), "own": any(b is r for r in own),
-            "node": node.get(id(b)),
+            "node": id(b) in node,
             "poles": [p.source for p in poles] if poles else None}
 
 
+KEPT = 8      # the rows kept, a table and a pad's role each: every deck's, every panel's
+
+
 def _mapped(cache: dict, table: Any, model: Any, role: str) -> dict[str, Any]:
-    """The rows as `read` gives them, kept in `cache` until `_key` moves."""
+    """The rows as `read` gives them, kept in `cache` per table and role
+    until `_key` moves, so panels on two decks each keep their own."""
     key = _key(table, model, role)
-    got = cache.get("rows")
+    got = cache.get((id(table), role))
     if got is not None and got[0] == key and got[1] is table:
         return got[2]
-    filled = _filled(table, role)
-    away = bool(table.node_row_away(filled[0], role)) if filled and hasattr(
-        table, "node_row_away") else False
-    node = {id(b): away for b in filled}
+    node = {id(b) for b in _filled(table, role)}
     own = tuple(layout_of(model).rows)
     made: dict[int, dict[str, Any]] = {}
 
@@ -158,9 +158,20 @@ def _mapped(cache: dict, table: Any, model: Any, role: str) -> dict[str, Any]:
         return r
     out = {"rows": {s: one(b) for s, b in rows(table, model, role).items()},
            "lanes": {s: one(b) for s, b in source_rows(table, model, role).items()},
-           "dialed": sorted(dialed(table)), "filled": {"rows": len(filled), "away": away}}
-    cache["rows"] = (key, table, out)
+           "dialed": sorted(dialed(table)), "filled": len(node)}
+    cache.pop((id(table), role), None)
+    cache[(id(table), role)] = (key, table, out)
+    while len(cache) > KEPT:
+        del cache[next(iter(cache))]
     return out
+
+
+def _away(table: Any, role: str) -> bool:
+    """Is the pad node mode fills on the other `Deck` now (`Bindings.node_row_away`)?
+    Asked each read: a pad's pointer moves with no row changing."""
+    filled = _filled(table, role)
+    return bool(filled) and hasattr(table, "node_row_away") and bool(
+        table.node_row_away(filled[0], role))
 
 
 def empty(reg: Any, rows: Any) -> list[str]:
@@ -236,10 +247,13 @@ def _no_job(model: Any, dev: Any, deck: Any) -> list[str]:
     return [*TRIGGERS, *(LEFT if left else ())]
 
 
-def _lanes_of(pad: Any, attr: str) -> list[float] | None:
+def _lanes_of(pad: Any, attr: str) -> list[float | None] | None:
+    """A pad's touch or motion lanes, None where one reads nothing (NaN)."""
     read = getattr(pad, attr, None)
     got: Any = read() if callable(read) else None
-    return [float(v) for v in got] if got is not None else None
+    if got is None:
+        return None
+    return [v if math.isfinite(v) else None for v in (float(x) for x in got)]
 
 
 def _effects(e: Any) -> dict[str, Any] | None:
@@ -366,7 +380,7 @@ def read(surface: Any, deck: Any) -> dict[str, Any]:
     table = getattr(getattr(deck, "router", None), "table", None)
     cache = surface.__dict__.setdefault("pad_rows", {})
     mapped = (_mapped(cache, table, model, role) if table is not None
-              else {"rows": {}, "lanes": {}, "dialed": [], "filled": {"rows": 0, "away": False}})
+              else {"rows": {}, "lanes": {}, "dialed": [], "filled": 0})
     on = pad is not None and bool(getattr(pad, "on", False))
     dials = None
     read_dials = getattr(pad, "dials", None)
@@ -374,7 +388,8 @@ def read(surface: Any, deck: Any) -> dict[str, Any]:
         dials = [v if math.isfinite(v) else 0.0 for v in (float(v) for v in read_dials())]
     reg = getattr(deck, "reg", None)
     every = {id(r): r for r in (*mapped["rows"].values(), *mapped["lanes"].values())}
-    return {"pad": reading(pad), "empty": empty(reg, every.values()), "model": getattr(model, "id", None), "role": role, "here": here,
+    away = table is not None and bool(mapped["filled"]) and _away(table, role)
+    return {"pad": reading(pad), "empty": empty(reg, every.values()), "away": away, "model": getattr(model, "id", None), "role": role, "here": here,
             "table": table is not None, **mapped, "dials": dials,
             "quiet": _quiet(model, dev, deck), "no_job": _no_job(model, dev, deck),
             "dial_ids": {s: dial_id(s) for s in gamepad.DIAL_SIDES},

@@ -381,3 +381,16 @@ def test_the_totems_word_reads_its_state_and_a_click_switches_it_through_the_cli
     assert reg["totem.on"].value and state.on and ui_pad._is_on(panel, "totem.on")
     word = ui_pad.totem_word(ui_pad._read(panel)["totem"])[0]
     assert word.startswith("totem ") and word.endswith("(no pad)")
+
+
+def test_a_pad_moved_to_the_other_deck_is_said_away_though_no_row_moved(rig):  # noqa: F811
+    row = node_row("axis:LX", "view.alpha", "Filled here")
+    panel, table = node_window(rig, [row])
+    _fresh(panel)
+    assert ui_pad._read(panel)["away"] is False and ui_pad.mapped(panel)["axis:LX"].node is False
+    table.node_desk.away = lambda _b, _role=None: True      # its pointer moved: no serial did
+    _fresh(panel)
+    assert ui_pad._read(panel)["away"] is True and ui_pad.mapped(panel)["axis:LX"].node is True
+    assert ui_pad.NODE_AWAY_TIP in ui_pad.label(panel, layout.control("axis:LX"),
+                                                ui_pad.mapped(panel)["axis:LX"])
+    table.node_desk = None
