@@ -105,10 +105,10 @@ fix deletes the entry and its pointers.
 - **Cost while it stays:** with two panels on one engine the meta stack does not say which panel moved a player; no other role may send these verbs.
 ### layout-saver-by-host
 
-- **Where:** `hyperspace/library.py:install_saver`, `saving`; `hyperspace/ui_loadable.py:saved_by` (`duplicate`, `save_named`, `_project_save_as`, and GRAPH's save as patch, `ui_graph.save_patch`)
-- **What it does now:** a save writes the layout of the panel that wrapped it in `library.saving`; the panel's own save chips and GRAPH's save as patch do (`ui_loadable.saved_by`). Any other save (the desk's two-handed save, ⇧F, the bank's autosave of the show, a `press` of `preset.save_new` landing through the control API) writes the layout of the host's panel, `app.main`'s, set by `install_saver`. The panel's layout is read in process, through the object itself.
+- **Where:** `hyperspace/library.py:install_saver`, `saving`; `hyperspace/ui_loadable.py:saved_by` (GRAPH's save as patch, `ui_graph.save_patch`)
+- **What it does now:** a save writes the layout of the panel that wrapped it in `library.saving`; GRAPH's save as patch does (`ui_loadable.saved_by`). Any other save (the desk's two-handed save, ⇧F, the bank's autosave of the show, and every save landing through the control API: the strips' and the deck row's `save`, `save_as`, `save_new`, a `press` of `preset.save_new`, `install_save`) writes the layout of the host's panel, `app.main`'s, set by `install_saver`. The panel's layout is read in process, through the object itself.
 - **The proper fix:** saving is a verb of the control API, and the saving client's batch carries its layout (or names that the client has none); the engine writes that, so the layout never has to be read out of a panel's process.
-- **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but its own save chips (a desk save, a `press` through the API) writes the first panel's positions; and a panel in another process cannot have its layout saved.
+- **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but GRAPH's save as patch (its own save chips included) writes the first panel's positions; and a panel in another process cannot have its layout saved.
 
 ### panel-local-client
 

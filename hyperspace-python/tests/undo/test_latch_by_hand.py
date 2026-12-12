@@ -13,6 +13,7 @@ from ui_driver import Driver
 
 from hyperspace import ui_client, ui_loadable, ui_pane, ui_routing, undo
 from hyperspace.library import LOADABLE
+from hyperspace.surface import Command
 from hyperspace.ui import Panel, apply_style, load_fonts
 
 # ruff: noqa: F811 — `rig` is the fixture of support.undo_stacks, taken as each test's argument
@@ -296,23 +297,21 @@ def _name_field(screen, commit):
     assert imgui.get_io().want_text_input and not undo._hand
 
 
-def test_a_rename_that_pushes_in_the_draw_takes_focus_and_steps_on_the_deck(screen):
-    """A commit that pushes does it in the draw, so the hand has to be up first."""
+def test_a_name_fields_commit_sent_through_the_client_takes_focus_and_steps_on_the_deck(screen):
+    """A commit sends its write through the panel's client: the landing is the person's own
+    change, so it takes the focus and its step is on the deck."""
     rig = screen.rig
     meta_has_the_focus(rig)
-    seen = []
+    client = ui_client.of(screen.panel)
 
     def commit(name):
-        seen.append(undo._hand)
-        undo.push(f"rename {name}", load=True)
-        rig.one.reg[BRIGHT].step(3)
+        client.send(Command("nudge", BRIGHT, {"norm": 0.1}), label=f"rename {name}")
     _name_field(screen, commit)
     typed(screen.frame, "x")
     tap(screen.frame, imgui.Key.enter)
     screen.frame(SETTLE)
-    assert seen == [True]
     assert undo._focused is rig.one.undo and not rig.one.undo.latched
-    assert rig.one.undo.stack[-1].label == "rename x"
+    assert rig.one.undo.stack[-1].label.endswith("rename x")
 
 
 def test_a_typed_commit_inside_a_controllers_open_step_still_counts(screen):
