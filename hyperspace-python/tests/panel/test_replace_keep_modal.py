@@ -520,3 +520,50 @@ def test_every_road_puts_its_question_in_the_panel_modal_and_learn_holds(case, s
     ROADS_TO_THE_MODAL[case](shell)
 
 
+
+
+# ---- a route a client sent: the engine's question, in the same modal ----
+
+
+def _route(shell, source):
+    from hyperspace import ui_client
+    from hyperspace.surface import Command
+    return ui_client.of(shell.panel).ask(Command("route", TARGET, {"source": source}))
+
+
+def _a_route_onto_a_taken_param(shell):
+    shell.table.add(Binding("hand:0", TARGET, "push", 0.25))
+    reply = _route(shell, "lfo:0")
+    assert reply.ok and "question" in reply.results[0]
+    frame(shell.panel)
+    assert ui_routing._state(shell.panel)["modal"] and shell.learn.held
+    q = ui_routing.route_asked(shell.panel)
+    assert q["type"] == "replace" and q["words"][0].endswith("already performed by "
+                                                             + q["detail"]["performer"] + ".")
+    assert ui_routing.answer_question(shell.panel, q, "replace").ok
+    assert shell.table.owner(TARGET).source == "lfo:0"
+
+
+def _a_route_from_a_pair_whose_pole_is_mapped(shell):
+    reply = _route(shell, UP_DOWN)
+    assert reply.ok and "question" in reply.results[0]
+    assert shell.table.owner(TARGET) is None
+    frame(shell.panel)
+    assert ui_routing._state(shell.panel)["modal"] and shell.learn.held
+    q = ui_routing.route_asked(shell.panel)
+    assert q["type"] == "pair" and q["choices"] == [KEEP_BOTH, TAKE_OVER, CANCEL]
+    assert ui_routing.answer_question(shell.panel, q, KEEP_BOTH).ok
+    assert shell.table.owner(TARGET).source == UP_DOWN
+    assert any(b.source == "hat:N" for b in shell.table.bindings)
+
+
+ROUTES_ASKED = {"taken": _a_route_onto_a_taken_param,
+                "pair": _a_route_from_a_pair_whose_pole_is_mapped}
+
+
+@pytest.mark.parametrize("case", ROUTES_ASKED)
+def test_a_route_the_engine_asked_about_is_drawn_in_the_modal_and_answered_there(case, shell):
+    ROUTES_ASKED[case](shell)
+    frame(shell.panel)
+    assert not ui_routing._state(shell.panel)["modal"] and not shell.learn.held
+    assert ui_routing.route_asked(shell.panel) is None
