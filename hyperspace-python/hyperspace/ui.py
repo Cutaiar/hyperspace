@@ -273,17 +273,59 @@ FINE = 0.1
 FINE_TIP = "fine  ·  ⇧ held: a drag moves a tenth as far"
 
 
+TIP_DWELL = 0.6      # one hover held this long discloses itself fully, seconds
+TIP_TAP = 0.25       # a / press shorter than this is a tap: full-disclosure mode toggles
+
+# the disclosure state: what the hover is on and since when, whether full
+# disclosure is on, and the slash key's press
+_tip = {"id": None, "since": 0.0, "mode": False, "slash_at": None, "off_by_press": False}
+
+
+def tip_frame() -> None:
+    """The disclosure key, once a frame before the pages draw: `/` bare —
+    nothing typed into, no modifier held. A tap toggles full-disclosure
+    mode for every hover; a hold discloses while it is held and lets go
+    with the key."""
+    io = imgui.get_io()
+    down = (imgui.is_key_down(imgui.Key.slash)
+            and not io.want_text_input
+            and not (io.key_ctrl or io.key_super or io.key_alt))
+    t = imgui.get_time()
+    if down and _tip["slash_at"] is None:
+        _tip["slash_at"] = t
+        _tip["off_by_press"] = _tip["mode"]
+        _tip["mode"] = not _tip["mode"]
+    elif not down and _tip["slash_at"] is not None:
+        if t - _tip["slash_at"] >= TIP_TAP and not _tip["off_by_press"]:
+            _tip["mode"] = False     # a hold was momentary: it lets go with the key
+        _tip["slash_at"] = None
+        _tip["off_by_press"] = False
+
+
+def _disclosed(identity) -> bool:
+    """Is this hover fully disclosed this frame: full-disclosure mode is on,
+    or the pointer has been on it for `TIP_DWELL`."""
+    t = imgui.get_time()
+    if identity != _tip["id"]:
+        _tip["id"] = identity
+        _tip["since"] = t
+    return _tip["mode"] or (t - _tip["since"]) >= TIP_DWELL
+
+
 def tooltip(text) -> None:
     """A hover's words as a tooltip, wrapped at `TIP_CH` characters of the
     tooltip's face — where `imgui.set_tooltip` never wraps — and drawn as
     they are (set_tooltip reads its text as a format: a % went wrong).
-    A `Tip` draws as the structured card (`draw_tip`) instead."""
+    A `Tip` draws as the structured card (`draw_tip`) instead. Compact
+    first — a string's first line, a card without its prose — fully
+    disclosed on the dwell or `/` (`tip_frame`)."""
     if imgui.begin_tooltip():
         if isinstance(text, Tip):
-            draw_tip(text)
+            draw_tip(text, full=_disclosed((text.eyebrow, text.title)))
         else:
+            full = _disclosed(text[:80])
             imgui.push_text_wrap_pos(imgui.calc_text_size("0").x * TIP_CH)
-            imgui.text_unformatted(text)
+            imgui.text_unformatted(text if full else text.split("\n", 1)[0])
             imgui.pop_text_wrap_pos()
         imgui.end_tooltip()
 
@@ -414,11 +456,13 @@ def _rule() -> None:
     imgui.dummy(imgui.ImVec2(0, 2.0))
 
 
-def draw_tip(tip: Tip, width: float = TIP_W) -> None:
+def draw_tip(tip: Tip, width: float = TIP_W, full: bool = True) -> None:
     """`tip` inside the open tooltip window, in the panel's own hierarchy:
     the eyebrow and hints in the micro face, the title in the reading
     colour, the summary dim, state values in their tone. Facts read
-    label-left, value-right across `width`."""
+    label-left, value-right across `width`. Compact (`full` False) is the
+    glanceable half: eyebrow, title, route and the readings — the prose,
+    the lines and the hints wait for disclosure (`tip_frame`)."""
     imgui.push_text_wrap_pos(width)
     imgui.push_style_var(imgui.StyleVar_.item_spacing, imgui.ImVec2(6, 3))
     imgui.dummy(imgui.ImVec2(width - TIP_PAD, 0))     # the card is this wide even when its words are short
@@ -428,14 +472,15 @@ def draw_tip(tip: Tip, width: float = TIP_W) -> None:
         imgui.pop_font()
     if tip.title:
         imgui.text_unformatted(tip.title)
-    if tip.summary:
+    if full and tip.summary:
         imgui.text_colored(DIM, tip.summary)
     if tip.route is not None:
         _route(tip.route, width)
-    if tip.lines or tip.facts:
+    if (full and tip.lines) or tip.facts:
         _rule()
-        for line in tip.lines:
-            imgui.text_colored(DIM, line)
+        if full:
+            for line in tip.lines:
+                imgui.text_colored(DIM, line)
         x0 = imgui.get_cursor_pos_x()
         for fact in tip.facts:
             imgui.text_colored(DIM, fact.label)
@@ -446,7 +491,7 @@ def draw_tip(tip: Tip, width: float = TIP_W) -> None:
             imgui.push_text_wrap_pos(x0 + width)      # a state token never wraps mid-word
             imgui.text_colored(color, fact.value)
             imgui.pop_text_wrap_pos()
-    if tip.actions:
+    if full and tip.actions:
         _rule()
         for action in tip.actions:
             if action.keys:
@@ -2654,6 +2699,7 @@ class Panel:
 
     def draw(self, dt: float, fps: float) -> None:
         try:
+            tip_frame()             # the disclosure key, once: a tap toggles, a hold discloses
             self._fine_frame()      # ⇧ and the button, read once; a finished fine drag forgotten
             self._draw(dt, fps)
         finally:
