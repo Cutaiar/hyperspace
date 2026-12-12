@@ -12,7 +12,7 @@ import frame_runs
 import numpy as np
 import pytest
 from support.faces_view import faces_view
-from support.ghost import hand_mask, tracker
+from support.ghost import tracker
 from support.graph_faces import _faces, _fbo, _px
 from support.outputs import (
     ECHOES,
@@ -30,8 +30,10 @@ from wiredframe import Shows, Thru
 from hyperspace import graph as G
 from hyperspace import outputs as O
 from hyperspace.fx import FxState
+from hyperspace.ghost import OneTracker
 from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, ShapeState, shape_of
+from render._17 import hand_mask
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -232,8 +234,8 @@ def _dim_renderer(ctx, *, hands=True):
     r = Renderer(ctx, fx=fx)
     r.wiring = frame_runs.of_fx(fx)
     r.bg_alpha = 1.0
-    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = hands, 1.0
-    r.hands_source = _hands() if hands else None
+    r.ghost_of("hands.1").state.on = hands
+    r.hands_devices = OneTracker(_hands() if hands else None)
     main, faces = frame_runs.on(fx)
     return r, frame_runs.section(*main, faces=faces)
 

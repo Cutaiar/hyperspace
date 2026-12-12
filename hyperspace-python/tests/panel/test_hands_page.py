@@ -42,7 +42,7 @@ def test_mirror_copies_the_feel_onto_the_twin_as_the_setup_would(tmp_path):
 
 def test_a_hand_rows_gate_is_the_tables_gate_and_solo_the_trackers_verb(tmp_path):
     with build_rig(tmp_path) as rig:
-        lay = rig.panel.hands._layout()
+        lay = rig.panel.hands.layout
         ro = rig.router
         ro.names["hand"], ro.labels["hand"], ro.gates["hand"] = lay.index, lay.names, lay.gates
         rig.router.table.set_routes([Binding("hand:right.y", BRIGHT, "position", 1.0)])

@@ -153,6 +153,18 @@ def test_a_local_from_a_helper_that_returns_plain_values_is_no_engine_object(rea
         ["p.value", "h.value", "a.value"])
 
 
+def test_a_parameter_named_like_a_handle_but_annotated_plain_is_no_engine_object(reach, tmp_path):
+    pkg = _pkg(tmp_path, {"ui_a.py": (
+        "def own(table: list[list[int]], seq: dict[str, list[float]]):\n"
+        "    row = table[0]\n"
+        "    return row[0], seq.get('a')\n"
+        "def bare(table: dict, seq):\n"
+        "    return table.get('a'), seq.pages\n")})
+    sites = [s for s in reach.scan(pkg)["sites"] if s["module"] == "ui_a" and s["class"] != "static"]
+    assert {s["function"] for s in sites} == {"bare"}
+    assert {s["chain"] for s in sites} == {"table.get()", "seq.pages"}
+
+
 _LEAF = ("TABLE = {}\n"
          "def pick(*x):\n    return x[-1]\n"
          "class Map:\n    gyro = 1\n    def pick(self, v):\n        return v\n")

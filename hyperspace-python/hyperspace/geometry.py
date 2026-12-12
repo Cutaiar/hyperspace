@@ -1460,7 +1460,7 @@ class Form:
     sym: str
     build: object = field(repr=False)
     dims: int = 4                 # 4: has a w; 3: w = 0, the W planes leave it alone
-    family: str = ""              # the catalog's group: "", or e.g. "Platonic"
+    family: str = ""              # its family in the catalog's tree (`catalog.TREE`)
     layers: tuple = ()            # a compound shape's layers (Layer), empty for one shape
 
     def __post_init__(self) -> None:
@@ -1829,28 +1829,6 @@ SHAPES = [
     Form("Spun trefoil", "4D · a knotted 2-sphere, Artin's spin", 0, "S² ⊂ R⁴",
           _build_spun_trefoil, family="Knots in 4D"),
 ]
-
-# The Shape menu (ui.Panel._shape_combo): sections, each a run of
-# families, every shape in exactly one. The index stays the shape's
-# identity; only the menu orders by kind.
-MENU = (
-    ("4D", ("Regular polytopes", "5-cell family", "Tesseract family", "24-cell family",
-            "600-cell family", "Catalan duals", "Star polychora", "Prisms and pyramids",
-            "Surfaces and fibrations", "Knots in 4D", "4D fractals")),
-    ("3D", ("Surfaces", "Knots and links", "Platonic solids", "Archimedean solids",
-            "Catalan solids", "Star polyhedra", "Compounds", "Mathematical toys", "Fractals",
-            "Vector marks")),
-    ("Compound shapes", ("Compound shapes",)),
-)
-
-
-def menu() -> list[tuple[str, str, list[int]]]:
-    """(section, family, shape indices in index order) for every family of
-    MENU that has shapes, in MENU's order."""
-    return [(sec, fam, [i for i, s in enumerate(SHAPES) if s.family == fam])
-            for sec, fams in MENU for fam in fams
-            if any(s.family == fam for s in SHAPES)]
-
 
 _cache: dict[int, dict] = {}
 

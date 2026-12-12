@@ -37,7 +37,7 @@ def _twenty_five() -> dict:
 def test_a_saved_dive_folds_its_place_into_the_pose_and_keeps_its_turn_apart():
     doc = _twenty_five()
     out = loadables.migrate(copy.deepcopy(doc)).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/28"
     v = out["values"]
     assert v["shape.1.position.z"] == pytest.approx(0.75)
     assert v["shape.1.orientation.y"] == 0.4 and "shape.1.orientation.x" not in v

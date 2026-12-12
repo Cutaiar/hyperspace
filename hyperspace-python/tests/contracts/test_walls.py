@@ -39,9 +39,14 @@ def declared_groups() -> set[str]:
         for k, v in _strings_of(tree).items():
             if k.endswith("GROUP"):
                 named.setdefault(k, v)
+    strings = {_module_name(f): _strings_of(t) for f, t in trees.items()}
     out = set()
-    for tree in trees.values():
-        local = {**named, **_strings_of(tree)}
+    for f, tree in trees.items():
+        local = dict(named)
+        for imported, names in _imports(f, _module_name(f)):
+            got = strings.get(imported, {})
+            local.update({n: got[n] for n in names if n in got})
+        local.update(strings[_module_name(f)])
         for n in ast.walk(tree):
             if not isinstance(n, ast.Call):
                 continue
@@ -66,7 +71,7 @@ def _mods(*names: str) -> set[str]:
 PATCH_MODULES = _mods(
     "patches", "loadable", "nodemode", "graph", "schema", "framewords", "modgraph", "modifiers", "modbank",
     "lfo", "envelope", "adsr", "sequencer", "patterns", "fx", "mandel", "ghost", "handmesh", "masks", "stack", "view",
-    "field", "geometry", "fractal", "fractal_gl", "shapeframe", "glsl", "motion", "tapers", "render", "media_tex",
+    "field", "geometry", "catalog", "glyphs", "fractal", "fractal_gl", "shapeframe", "glsl", "motion", "tapers", "render", "media_tex",
     "segment", "dream", "dreamhook", "media", "previews", "crops", "cropquads", "paramspec", "nodespec",
     "modspec", "routespec")
 # what is set for a performance or an install
@@ -106,6 +111,9 @@ SURFACE = {
     ("graph", "world"): ({"aligned"},
                          "a point cloud is drawn at its world pose: the world's offset on it"),
     ("ghost", "world"): ({"Pose", "quat_of"}, "the hands' calibration is their world pose"),
+    ("ghost", "hands.room"): ({"MODES", "declare_mirror"},
+                              ("the tracker's: its tracking modes' basis and the room's "
+                               "mirror every hands node follows")),
     ("render", "poi"): ({"*"}, "LISTED, should not cross: the guide's state, an experiment's"),
     ("render", "poi_guide"): ({"PoiGuide"}, "LISTED, should not cross: drawn over the outputs"),
 }

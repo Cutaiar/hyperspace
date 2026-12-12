@@ -1,6 +1,6 @@
 """An older ``bindings.json`` whose rows move the panel, end to end: the app
 refuses it untouched, the migration tool backs it up and lifts it, the
-engine's rows to ``hyperspace.bindings/17`` and the navigation rows to the
+engine's rows to ``hyperspace.bindings/18`` and the navigation rows to the
 panel's own ``navigation.json``, and both read back as they were meant."""
 
 from __future__ import annotations

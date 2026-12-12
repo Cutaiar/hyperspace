@@ -36,7 +36,8 @@ an attribute chain, a subscript or a call whose root is
 - a handle the app hands the panel (`HANDLES`: `panel.router`,
   `self.reg`), read off a panel (`panel`, `self` inside `ui.Panel`, `p`);
 - a function parameter whose name is an engine object's (`PARAMS`: `router`,
-  `table`, `view`);
+  `table`, `view`), unless its annotation names plain values alone
+  (`plain`: `table: list[list[int]]` is the function's own data);
 - a local bound from any of the above, in the same function (`p =
   panel.reg.get(pid)` makes `p.set(v)` a site of `p`'s class), but not
   one bound from a call into a function of the same module whose return
@@ -403,7 +404,8 @@ class Scan(ast.NodeVisitor):
             elif engine_ann:
                 m = self.imports[engine_ann[0]]
                 scope[a.arg] = MODULE_CLASS.get(m) or MODULE_CLASS.get(m.split(".")[0], "param")
-            elif a.arg in PARAMS and a.arg not in PANEL_ROOTS:
+            elif a.arg in PARAMS and a.arg not in PANEL_ROOTS \
+                    and not (a.annotation is not None and plain(a.annotation)):
                 scope[a.arg] = MODULE_CLASS.get(PARAMS[a.arg], "param")
         self.scopes.append(scope)
         self.aliases.append(set(scope))

@@ -1108,7 +1108,7 @@ class PreviewTextures:
 
 # a frame texture or a layer into a rect of a presenter's framebuffer:
 # 1:1 by texelFetch (the renderer's SHOW_FS) or scaled by the sampler,
-# times `u_k` (1 for the frame, hands.<n>.alpha for a layer); on an opaque
+# times `u_k` (the fade's level; 1 for the frame as it is); on an opaque
 # ground the frame writes alpha 1
 PRESENT_FS = """
 #version 330

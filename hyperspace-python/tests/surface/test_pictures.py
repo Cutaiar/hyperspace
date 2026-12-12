@@ -91,3 +91,22 @@ def test_the_tile_is_the_previews_size():
     from hyperspace import previews
 
     assert (pictures.EFFECT_W, pictures.EFFECT_H) == (previews.PREVIEW_W, previews.PREVIEW_H)
+
+
+def test_a_shapes_glyph_is_its_cell_of_the_first_decks_atlas():
+    class Glyphs:
+        wanted = 0
+
+        def want(self):
+            self.wanted += 1
+
+        def picture(self, i):
+            return (NS(glo=9), (0.0, 0.0), (0.1, 0.1)) if i == 3 else None
+
+    cache = Glyphs()
+    s = surface.Surface(deck=_deck([], {}, NS(shape_glyphs=lambda: cache)))
+    me = s.hello("panel", role=surface.PANEL)
+    assert s.picture(me, pictures.GLYPH, "3") == {"glo": 9, "uv0": (0.0, 0.0), "uv1": (0.1, 0.1)}
+    assert s.picture(me, pictures.GLYPH, "4") is None
+    assert s.picture(me, pictures.GLYPH, "cube") is None
+    assert s.ask_pictures(me, pictures.GLYPH, []) is None and cache.wanted == 1

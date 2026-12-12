@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/27",
+ "schema": "hyperspace.loadable/28",
  "name": "distort-wave-static",
  "note": "Thin rows each thrown a random distance, re-rolled six times a second: a signal breaking up. The sub band pushes Amount. The right hand's height brings in the colour split; the left hand's height moves how thin the rows are.",
  "graph": {
@@ -16,6 +16,10 @@
    },
    {
     "kind": "composite",
+    "instance": 2
+   },
+   {
+    "kind": "scene",
     "instance": 2
    }
   ],
@@ -38,14 +42,14 @@
    },
    {
     "from": "hands.1",
-    "to": "hands.1.layer.hands"
+    "to": "scene.2.geometry"
    },
    {
     "from": "wave.1.slot.1",
     "to": "composite.1.under"
    },
    {
-    "from": "hands.1.layer",
+    "from": "scene.2",
     "to": "composite.1.over"
    },
    {
@@ -68,7 +72,8 @@
  },
  "values": {
   "hands.1.on": true,
-  "hands.1.alpha": 0.35,
+  "composite.1.over_alpha": 0.35,
+  "composite.2.over_alpha": 0.35,
   "shape.1.form": 55,
   "shape.1.faces": true,
   "pattern.1.mode": 2,
@@ -156,7 +161,7 @@
    "name": "hands overlay",
    "nodes": [
     "render:hands.1",
-    "render:hands.1.layer",
+    "render:scene.2",
     "render:composite.1",
     "render:hands.1.guide",
     "render:composite.2"

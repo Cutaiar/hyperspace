@@ -17,9 +17,11 @@ nothing from the host; it knows no camera, so an orbit cannot reach it.
 from __future__ import annotations
 
 import math
+import weakref
+from typing import Any
 
 from .signal import OneEuro, dot
-from .spec import MODES, ROOM, Mat, Vec
+from .spec import GROUP, MIRROR, MODES, ROOM, Mat, Vec
 
 ROOM_REST = 0.5                     # a level palm
 # fingers this near vertical: yaw and roll are one turn, so yaw holds. It lets
@@ -210,3 +212,69 @@ class Palm:
         """The lane: the whole circle, 0.5 level; NaN while away."""
         d = self.deg.get(k)
         return math.nan if d is None else ROOM_REST + d / 360.0
+
+
+# ---------------------------------------------------------------- the room's mirror
+
+class RoomSetting:
+    """The room's one mirror (one for every hands
+    node): the value is held here, on `hands.mirror`, and written to every
+    hands node's state (`ghost.GhostState`) that follows it, every deck's and every hands node's, each
+    held weakly (a deck rebuilt or dropped lets its old state go, and is never
+    written again)."""
+
+    def __init__(self, value: bool = False):
+        self._ref = weakref.ref
+        self.value = bool(value)
+        self._states: list = []
+
+    def follow(self, state: Any) -> None:
+        """`state` reads this setting from now on, the current value at once."""
+        self._states = [r for r in self._states if r() is not None and r() is not state]
+        self._states.append(self._ref(state))
+        state.mirror = self.value
+
+    @property
+    def states(self) -> list[Any]:
+        """The live states that follow, in the order they came."""
+        return [st for r in self._states if (st := r()) is not None]
+
+    def set(self, v) -> None:
+        self.value = bool(v)
+        for st in self.states:
+            st.mirror = self.value
+
+
+def declare_mirror(reg) -> RoomSetting:
+    """`hands.mirror`'s room setting, the param declared here if it isn't
+    yet: the tracker's (group `hands`, the meta controller's — one for the
+    room, kept by the install), read by every hands node's state."""
+    mirror = reg.get(MIRROR)
+    room = mirror.__dict__.get("room") if mirror is not None else None
+    if isinstance(room, RoomSetting):
+        return room
+    if room is not None:
+        # a room from before a hot reload, which re-classes no room by itself:
+        # the same object, so everything that follows it still does
+        room.__class__ = RoomSetting
+        return room
+    if mirror is not None:
+        # a param from before the room existed: its setting kept, given a room
+        # of its own — never declared twice
+        room = RoomSetting(bool(mirror.get()))
+        mirror.get, mirror.put = (lambda: room.value), room.set
+    else:
+        # the meta controller's: one setting for the room, owned by the
+        # meta controller's param and read from there — written to every live deck's
+        # hands state, held weakly so a deck rebuilt lets its old state go
+        room = RoomSetting()
+        mirror = reg.toggle(
+            MIRROR, "Hands mirror", lambda: room.value, room.set, group=GROUP,
+            modulatable=False,
+            tip="Flip the ghost hands left for right, the hands only and every hands "
+                "node — for a real mirror in front of the performer's hands. For a "
+                "Pepper's Ghost glass use Flip X / Flip Y in the OUTPUT section, which "
+                "mirror the whole picture; with an output flip on, leave this off or "
+                "the hands flip twice. The room's, not the patch's: an install keeps it.")
+    mirror.__dict__["room"] = room
+    return room

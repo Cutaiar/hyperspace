@@ -18,6 +18,12 @@ across processes would answer the same question with a surface or a stream.
   node at a time, the last asked for. GL's way up, so its cell's corners
   are its rows flipped.
 
+- ``glyph`` (`glyphs.CELL` square): shape `id`'s wireframe glyph (its
+  catalog index, in digits), white on clear, for the shape map
+  (`glyphs.ShapeGlyphs`): one atlas for the whole catalog, the same on
+  every deck, drawn off the render thread after the first ask and uploaded
+  by the first deck's renderer at a frame's end.
+
 `render_error(surface, by, part)` is why a part of the client's deck's
 renderer draws its last good version: ``pattern``, the patterns' shader
 that does not compile, in its words; "" while it does. ``ghost:<node>``,
@@ -64,7 +70,8 @@ file the client's deck's graph can add, each with the show's label, tip,
 family and whether it reads an aux picture, grouped by family and answering
 `query` (`previews.families`), and the one Enter takes.
 
-Imports `previews` and the package's `media` and `onair`; the surface is duck-typed."""
+Imports `previews` and the package's `media` and `onair`; the surface is duck-typed
+(the glyph cache too: `glyphs` is the renderer's to import)."""
 
 from __future__ import annotations
 
@@ -78,9 +85,9 @@ from . import media, onair
 from .clients import PANEL
 from .refusal import BAD_COMMAND, REFUSED, ROLE, Refusal
 
-EFFECT, SWATCH_KIND, CHANNEL, THUMB, WIRE = "effect", "swatch", "channel", "thumb", "wire"
+EFFECT, SWATCH_KIND, CHANNEL, THUMB, GLYPH, WIRE = "effect", "swatch", "channel", "thumb", "glyph", "wire"
 NODE, HUE, CANVAS = "node", "hue", "canvas"
-KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB, WIRE, NODE, HUE, CANVAS)
+KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB, GLYPH, WIRE, NODE, HUE, CANVAS)
 PANEL_KINDS = (CHANNEL, THUMB, NODE, HUE, CANVAS)       # the ``panel`` role's alone
 BACKDROP, OUTPUT, ON_AIR = "backdrop", "output", "on_air"
 CANVAS_IDS = (BACKDROP, OUTPUT, ON_AIR)
@@ -91,13 +98,23 @@ PARTS = ("pattern",)      # the renderer's parts `render_error` speaks for
 GHOST = "ghost:"          # …and a hands node's ghost, by its node: ``ghost:hands.1``
 
 
-def _cache(surface: Any) -> Any:
-    """The effect previews (`Renderer.effect_previews`), made on first ask; None headless."""
+def _cache(surface: Any, maker: str = "effect_previews") -> Any:
+    """The first deck's renderer's picture cache `maker` (`Renderer.effect_previews`,
+    `Renderer.shape_glyphs`), made on first ask; None headless."""
     for deck in ([surface.deck] if surface.meta is None else list(surface.meta.decks)):
-        made = getattr(getattr(deck, "renderer", None), "effect_previews", None)
+        made = getattr(getattr(deck, "renderer", None), maker, None)
         if callable(made):
             return made()
     return None
+
+
+def _glyph(surface: Any, pid: str) -> dict[str, Any] | None:
+    cache = _cache(surface, "shape_glyphs")
+    got = cache.picture(int(pid)) if cache is not None and pid.isdecimal() else None
+    if got is None:
+        return None
+    tex, uv0, uv1 = got
+    return {"glo": int(tex.glo), "uv0": tuple(uv0), "uv1": tuple(uv1)}
 
 
 def _kind(kind: Any) -> Refusal | None:
@@ -129,6 +146,8 @@ def picture(surface: Any, by: Any, kind: str, pid: str,
         return media.channel_picture(surface, by, pid)
     if kind == THUMB:
         return _panel(by, kind) or media.thumb_picture(surface, by, pid)
+    if kind == GLYPH:
+        return _glyph(surface, pid)
     if kind in (NODE, HUE, CANVAS) and (why := _panel(by, kind)) is not None:
         return why
     if kind == NODE:
@@ -178,6 +197,11 @@ def ask(surface: Any, by: Any, kind: str, ids: Iterable[str] | Mapping[str, str]
         return None
     if kind == THUMB:
         media.ask_thumbs(surface, by, ids)
+        return None
+    if kind == GLYPH:
+        cache = _cache(surface, "shape_glyphs")
+        if cache is not None:
+            cache.want()
         return None
     if kind == WIRE:
         want = getattr(_renderer(surface, by), "want_wire", None)

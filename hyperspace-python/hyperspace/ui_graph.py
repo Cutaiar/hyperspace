@@ -99,8 +99,7 @@ does not exist, a loop: the cable goes red and the tooltip says the
 words a loadable patch file would get; a geometry cable from a hands node into
 the scene or the layer is where that node is drawn. Right-click the
 canvas for the picker (an effect instance, a hands node, a composite);
-right-click a render node to delete it, draw its hands as lines or set
-a composite's blend;
+right-click a render node to delete it or set a composite's blend;
 Delete — or ⌫, a Mac's delete key — takes a selected render cable or
 node out of the graph, with the canvas focused (`_delete_key`). A box
 dragged on the background selects the nodes in it; with ⌥ (Option) held,
@@ -141,7 +140,7 @@ it lights a cable as a free one does, and let go on it moves there (out
 of its place, its chain closed over it: reordering the run; a source's
 old consumers lose their feed, and the line says so). Without ⌘
 the pointer says to hold it from the drag's start. A node that never
-splices (a geometry, a hands layer, a matte, a window) is refused in
+splices (a geometry, a hands guide, a matte, a window) is refused in
 words over a picture cable, as a modifier is. A free modifier goes
 onto a route or a modifier's input the same way; several nodes dragged
 together only move. A member dropped out of its open group onto a cable
@@ -159,7 +158,7 @@ its registry ids.
 
 **The wired frame**: the canvas is the loadable patch's wired frame,
 in the owner's ids and words — every node of it titled for what it is
-(`graphview.label_of`: "Look-back", "Hands layer", "Channel A", a window
+(`graphview.label_of`: "Look-back", "Hands guide 1", "Channel A", a window
 by its config name), its hover what it does with its id and its params'
 prefix (`graphview.hover_of`), the side panel's header the same
 (`graphview.side_head`). Every node and wire of it deletes; only a type
@@ -248,7 +247,6 @@ import json
 import math
 import os
 import random
-import re
 import tempfile
 import time
 from contextlib import contextmanager, suppress
@@ -285,6 +283,7 @@ from . import (
     ui_playlist,
     ui_routing,
     ui_shape,
+    ui_shape_map,
     ui_tempo,
 )
 from . import ui_effect_picker as fxpick
@@ -1118,7 +1117,7 @@ def page(panel, dt: float) -> None:
     # (the part of the canvas the pane does not lie over, as the inset's)
     shown = _backdrop(panel, st, (origin.x, origin.y),
                       (canvas.x - size[0], canvas.y) if wide else (canvas.x, canvas.y - size[1]))
-    _scroll(st, (origin.x, origin.y), (canvas.x, canvas.y))
+    _scroll(st, (origin.x, origin.y), (canvas.x, canvas.y), panel)
     with _dimmed(panel):
         _canvas(panel, st, view, canvas, canvas_look(panel)[1] if shown else 0.0)
     _note_pick(panel, st, (origin.x, origin.y), (canvas.x, canvas.y))
@@ -1257,10 +1256,11 @@ def _zoom_now(st: dict) -> float:
     return ed.get_current_zoom() or 1.0
 
 
-def _scroll(st: dict, origin, size) -> None:
+def _scroll(st: dict, origin, size, panel=None) -> None:
     """The wheel this frame over the canvas (not its details, no popup
     open) → `scroll_pan`; a panning wheel is taken from imgui before the
-    editor opens, so the editor does not zoom on it too.
+    editor opens, so the editor does not zoom on it too. A pinch made
+    while a popup is open is offered to the shape atlas (`ui_shape_map.offer_pinch`).
 
     With `[trackpad] multitouch` on and fingers down, the contacts themselves
     say instead (`multitouch`), so the canvas pans and zooms in the one frame
@@ -1275,6 +1275,8 @@ def _scroll(st: dict, origin, size) -> None:
     gesture = multitouch.take()                 # drained every frame, so none lands late
     if (not over or st.get("over_details")
             or _menu_up()):
+        if panel is not None:
+            ui_shape_map.offer_pinch(panel, spread)
         return
     cmd = io.key_ctrl or io.key_super
     if multitouch.touching() and not cmd:
@@ -1482,11 +1484,13 @@ def node_params(panel, nid: str) -> list[str]:
 def escaped() -> bool:
     """Esc pressed this frame, and nothing else wants it: no text field
     being typed in, no popup open (imgui closes that on Esc itself), and the
-    player screen, drawn first, did not take it."""
+    player screen, drawn first, did not take it, nor does a shape console
+    hold the keyboard (Esc is its to let go with)."""
     return (imgui.is_key_pressed(imgui.Key.escape, False)
             and not imgui.get_io().want_text_input
             and not _menu_up()
-            and not ui_players.took_escape())
+            and not ui_players.took_escape()
+            and not ui_shape_map.holding())
 
 
 DELETE_KEYS = (imgui.Key.delete, imgui.Key.backspace)     # ⌫ is a Mac's "delete"
@@ -2618,6 +2622,7 @@ def _canvas(panel, st: dict, view: graphmodel.View, size: imgui.ImVec2,
     # (the client the pictures are read through: `picture_sources`)
     st["thumbs"] = picture_sources(panel)
     st["thumb_hover"] = st["chip_hover"] = None
+    st["map_panel"] = panel             # (whose client a shape node's map view reads)
     imgui.push_font(None, ui.FONT_BASE * graphmodel.SCALE)    # the canvas's own text size
     density = imgui.internal.get_font_rasterizer_density()
     imgui.internal.set_font_rasterizer_density(held_density(st, canvas_density(density, st["zoom"])))
@@ -3324,7 +3329,7 @@ KIND_HUE: dict[str, tuple[float, float, float]] = {
 # a render node's, by its class or a base of it; one no row names is an
 # effect's (it works on a picture)
 RENDER_HUE: dict[str, tuple[float, float, float]] = {
-    "Shape": WORLD_HUE, "Hands": WORLD_HUE, "HandsLayer": WORLD_HUE, "HandsGuide": WORLD_HUE,
+    "Shape": WORLD_HUE, "Hands": WORLD_HUE, "HandsGuide": WORLD_HUE,
     "PointCloud": WORLD_HUE, "Scene": WORLD_HUE, "CameraNode": WORLD_HUE,
     "Instances": WORLD_HUE,
     "MediaNode": MEDIA_HUE, "PatternNode": MEDIA_HUE, "SwitchNode": MEDIA_HUE,
@@ -4041,21 +4046,22 @@ def _group_side(panel, st: dict, view: graphmodel.View, g) -> None:
     _group_chips(panel, g)
 
 
-HANDS_NODE_ID = re.compile(r"hands\.[1-9][0-9]*")     # a hands node's id, by the id rule
-
-
 def _group_controls(panel, st: dict, g) -> None:
     """A folded group's members' controls on its side pane, so what it holds
-    is played without opening it: a hands node's own block (on, opacity,
-    style, material, guide: `ui_hands.ghost_node`), any other member's
+    is played without opening it: a hands node's own block (on, style,
+    material, draw: `ui_hands.ghost_node`), a guide's (`ui_hands.guide_node`),
+    any other member's
     param rows (`_param_rows`) under its label. A member with no param is
     left to its chip."""
     for m in g.members:
         name = m.id.partition(":")[2] if m.id.startswith("render:") else ""
         rows = side_groups(panel, m)
-        if rows and HANDS_NODE_ID.fullmatch(name):
+        if rows and ui_hands.HANDS_NODE.fullmatch(name):
             ui._micro(m.label)
             ui_hands.ghost_node(panel, name)
+        elif ui_hands.GUIDE_NODE.fullmatch(name):
+            ui._micro(m.label)
+            ui_hands.guide_node(panel, name)
         elif rows:
             ui._micro(m.label)
             _param_rows(panel, st, m)
@@ -4645,11 +4651,39 @@ def in_rect(pos, rect) -> bool:
     return x0 <= pos[0] < x1 and y0 <= pos[1] < y1
 
 
-def _chip(st: dict, n: graphmodel.VNode, p0, hovered: bool) -> None:
-    """The "card" chip on effect node `n`'s thumbnail: drawn while the
-    thumbnail is hovered or the card is shown (lit then), and a click on it
-    switches what the thumbnail shows (`toggle_card`)."""
-    on = card_shown(st, n)
+def has_map(n: graphmodel.VNode) -> bool:
+    """Can node `n`'s body be switched to the shape map? A shape node's can."""
+    return graphmodel.is_a(n.ref, "Shape")
+
+
+def map_shown(st: dict, n: graphmodel.VNode) -> bool:
+    """Is shape node `n`'s body showing its place in the shape map?"""
+    return has_map(n) and n.id in st.get("shape_map", ())
+
+
+def toggle_map(st: dict, n: graphmodel.VNode) -> bool:
+    """Switch shape node `n`'s body between its picture and the shape map
+    (`ui_shape_map.node_body`); what it shows now (True: the map)."""
+    if not has_map(n):
+        return False
+    st.setdefault("shape_map", set()).symmetric_difference_update({n.id})
+    return n.id in st["shape_map"]
+
+
+MAP_WORD = "map"
+MAP_TIP_ON = ("Showing this shape's place in the catalog: the shapes it descends from, gives "
+              "and is kin to. Click for its picture. The side pane's console walks the graph.")
+MAP_TIP_OFF = ("Showing this shape's picture. Click to show its place in the shape catalog "
+               "instead. A view setting: not saved.")
+
+
+def _chip(st: dict, n: graphmodel.VNode, p0, hovered: bool, word: str = "card") -> None:
+    """The chip on node `n`'s thumbnail — "card" on an effect's, `MAP_WORD`
+    on a shape's — drawn while the thumbnail is hovered or what it names
+    is shown (lit then), and a click on it switches what the thumbnail
+    shows (`toggle_card`, `toggle_map`)."""
+    shown, toggle = (map_shown, toggle_map) if word == MAP_WORD else (card_shown, toggle_card)
+    on = shown(st, n)
     if not (on or hovered):
         return
     a, b = chip_rect((p0.x, p0.y))
@@ -4657,14 +4691,14 @@ def _chip(st: dict, n: graphmodel.VNode, p0, hovered: bool) -> None:
     if over:
         st["chip_hover"] = n.id
         if imgui.is_mouse_clicked(0):
-            on = toggle_card(st, n)
+            on = toggle(st, n)
     dl = imgui.get_window_draw_list()
     ground = (0.9, 0.9, 0.9, 0.95) if on else (0.0, 0.0, 0.0, 0.75 if over else 0.55)
     ink = (0.05, 0.05, 0.05, 1.0) if on else (0.9, 0.9, 0.9, 1.0)
     dl.add_rect_filled(imgui.ImVec2(*a), imgui.ImVec2(*b), ui.u32(imgui.ImVec4(*ground)), 3.0)
-    size = imgui.calc_text_size("card")
+    size = imgui.calc_text_size(word)
     dl.add_text(imgui.ImVec2(a[0] + (CHIP_W - size.x) * 0.5, a[1] + (CHIP_H - size.y) * 0.5),
-                ui.u32(imgui.ImVec4(*ink)), "card")
+                ui.u32(imgui.ImVec4(*ink)), word)
 
 
 def _where(st: dict, nid: str):
@@ -4748,7 +4782,9 @@ def _thumb(st: dict, n: graphmodel.VNode, last: bool = False) -> None:
     dl = imgui.get_window_draw_list()
     dl.add_rect_filled(q0, q1, ui.u32(imgui.ImVec4(*THUMB_GROUND)), round_, bottom)
     pic, k = _body_of(st, n)
-    if pic is not None and k > 0.0 and pic["glo"] != 0:
+    if map_shown(st, n) and st.get("map_panel") is not None:
+        ui_shape_map.node_body(st["map_panel"], dl, (q0.x, q0.y, q1.x, q1.y), f"{n.ref.name}.form")
+    elif pic is not None and k > 0.0 and pic["glo"] != 0:
         a, b = backdrop_rect((q0.x, q0.y), (q1.x - q0.x, q1.y - q0.y), pic["size"])
         # a picture that fills the box to its bottom corners is rounded with them
         fills = last and a[0] <= q0.x + 0.5 and b[0] >= q1.x - 0.5 and b[1] >= q1.y - 0.5
@@ -4758,6 +4794,8 @@ def _thumb(st: dict, n: graphmodel.VNode, last: bool = False) -> None:
             round_ if fills else 0.0, bottom if fills else 0)
     if has_card(n) and not st.get("far"):       # (zoomed out: too small to read or click)
         _chip(st, n, p0, hovered)
+    elif has_map(n) and not st.get("far"):
+        _chip(st, n, p0, hovered, MAP_WORD)
     words = graphmodel.mask_words(n) if k < 1.0 else ""
     if words:                                   # SM3: no mask, and it says why, on the node
         step = imgui.get_text_line_height_with_spacing()
@@ -4814,6 +4852,8 @@ def thumb_tip(st: dict, n: graphmodel.VNode) -> str:
     lines as the client reads them, and its status when it has one."""
     if has_card(n) and st.get("chip_hover") == n.id:    # on the chip: what a click does
         return CHIP_TIP_ON if card_shown(st, n) else CHIP_TIP_OFF
+    if has_map(n) and st.get("chip_hover") == n.id:
+        return MAP_TIP_ON if map_shown(st, n) else MAP_TIP_OFF
     client = st.get("thumbs")
     tip = picture_hover(n, st.get("pictures", {}).get(n.id),
                         st.get("gpu_ms", {}).get(thumb_name(n)),
@@ -5685,9 +5725,8 @@ def insert_effect(panel, cable: graphmodel.VCable, file: str, at=None) -> str | 
 
 def render_node_menu(panel, n, m: ui_menu.Menu, menu: dict | None = None) -> None:
     """A render node's menu items, as the engine says what it offers
-    (`PanelClient.node_menu`, `menu` when read already): a hands node drawn
-    solid or as lines, a composite's blend, a point cloud's **device ▸**, an
-    effect's slots (**add slot**, **remove slot k**), black is clear on any
+    (`PanelClient.node_menu`, `menu` when read already): a composite's
+    blend, a point cloud's **device ▸**, an effect's slots (**add slot**, **remove slot k**), black is clear on any
     picture node, a picture node's "add feedback after"
     (`_feedback_after_menu`, `add_feedback_after`), delete. Each a node verb
     (``set_node``, ``add_node``, ``drop``)."""
@@ -5701,8 +5740,6 @@ def render_node_menu(panel, n, m: ui_menu.Menu, menu: dict | None = None) -> Non
 
         def setting(what: str, value) -> None:
             set_node(panel, n.id, what, value)
-        for how in r["draws"]:
-            m.item(f"draw {how}", lambda how=how: setting("draw", how))
         for how in r["blends"]:
             m.item(f"laid {how}", lambda how=how: setting("blend", how))
         if r["kind"] == "cloud":
@@ -5928,6 +5965,8 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
         return
     if graphmodel.is_a(n.ref, "Shape"):
         _wireframe(panel, n.ref.name)
+        _shape_console(panel, n.ref.name)
+        ui_shape_map.draw_atlas(panel)
     words = side_words(n)
     # a frame node's header says its id and its params' prefix
     _name_line(panel, n, words.head if n.kind in graphmodel.FRAME_VKINDS else n.label)
@@ -5994,8 +6033,11 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
         return
     if n.kind == "lfo":                         # an LFO: its scope above its knobs
         ui_lfo.view(panel, n.id)
-    if words.hands:                             # the hands node IS the hands page: where they are,
-        ui_hands.body(panel, 1 / 60, strip=False)   # the pinches, the axes, calibration, the grip
+    if ui_hands.HANDS_NODE.fullmatch(name):      # a hands node: its own block (the
+        ui_hands.ghost_node(panel, name)          # tracker's page is the tracker's node)
+        return
+    if ui_hands.GUIDE_NODE.fullmatch(name):      # a guide's settings: its own block
+        ui_hands.guide_node(panel, name)
         return
     if _param_rows(panel, st, n):
         return
@@ -6194,6 +6236,21 @@ def wire_px(side: float, fb_scale: float) -> int:
 
 
 WIRE_PICTURE = "wire"     # the shape's wireframe, a picture by name (`surface.pictures`)
+
+
+def _shape_console(panel, name: str) -> None:
+    """The shape map's console for shape node `name` (`ui_shape_map.console`):
+    beside its wireframe and as tall, where the pane has the room; else
+    under it, the pane's width."""
+    side = min(imgui.get_content_region_avail().x, WIRE_MAX)
+    gap = imgui.get_style().item_spacing.x
+    room = imgui.get_content_region_avail().x - side - gap
+    if side >= 16.0 and room >= ui_shape_map.CONSOLE_MIN_W:
+        imgui.same_line()
+        ui_shape_map.console(panel, f"{name}.form", (room, side))
+    else:
+        ui_shape_map.console(panel, f"{name}.form", (imgui.get_content_region_avail().x,
+                                                    ui_shape_map.CONSOLE_H))
 
 
 def _wireframe(panel, name: str) -> None:
@@ -6403,7 +6460,9 @@ def home_page(n: graphmodel.VNode):
     page node (`page_node`: its selection is its page) and for a node with
     no page: a switch (the side panel is its control), a modifier (GRAPH is
     its editor), an LFO, a media channel, the shape and the faces pattern
-    (each one's selection view is its whole editor), a macro, a controller. Pure: no imgui."""
+    (each one's selection view is its whole editor), a hands node and its
+    guide (each one's selection is its own block; the tracker's page is the
+    tracker device node's), a macro, a controller. Pure: no imgui."""
     if page_node(n) is not None:
         return None
     voice = graphmodel.voice_of(n.id)
@@ -6415,8 +6474,6 @@ def home_page(n: graphmodel.VNode):
     if n.kind == "group":
         key = _page_of_group(n.id.partition(":")[2])    # the group's key; the label is words
         return (key, None) if key is not None else None
-    if any(graphmodel.is_a(n.ref, k) for k in ("Hands", "HandsLayer", "HandsGuide")):
-        return ("hands", None)
     return None
 
 

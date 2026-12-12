@@ -46,6 +46,7 @@ from . import (
     analyzerids,
     cameraids,
     handmaskids,
+    handsnodes,
     idrule,
     instanceids,
     outputports,
@@ -289,8 +290,10 @@ def _gone_spans(text: str, item: tuple[int, int], prev_end: int, next_start: int
 
 def _gone(x: object) -> bool:
     """Whether a send names a param that is gone with no successor: a hand
-    mask's camera choice, a window's hands mute."""
-    return handmaskids.old(x) or outputports.old(x)
+    mask's camera choice, a window's hands mute, a hands node's opacity
+    (the laying composite's now, which a machine's file cannot name)."""
+    return (handmaskids.old(x) or outputports.old(x)
+            or (handsnodes.old(x) and handsnodes.rename(x) == x))
 
 
 def _source(x: Any) -> Any:
@@ -302,13 +305,14 @@ def _source(x: Any) -> Any:
     output's picture mute `output.<n>.picture` (`pictureids.rename`), the
     old analyzer's lanes the `analyzer` device's (`analyzerids.rename`), a
     keyed effect's black is clear its slot 1's (`slotids.rename`), a placed
-    node's turn and a cloud's place by its pose params (`poseids.rename`). A
+    node's turn and a cloud's place by its pose params (`poseids.rename`),
+    a hands guide's params the guide's own (`handsnodes.rename`). A
     hand mask's old camera choice is no param today: it is left as it is
     here, and dropped, said, from config.toml's text (`sends_text`) and from
     a shared list (`devices_doc`)."""
-    return poseids.rename(slotids.rename(analyzerids.rename(pictureids.rename(
-        instanceids.rename(cameraids.rename(patternids.rename(shapeids.rename(
-            idrule.source(x)))))))))
+    return handsnodes.rename(poseids.rename(slotids.rename(analyzerids.rename(
+        pictureids.rename(instanceids.rename(cameraids.rename(patternids.rename(
+            shapeids.rename(idrule.source(x))))))))))
 
 
 def _table(header: str) -> str:

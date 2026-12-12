@@ -237,8 +237,7 @@ class NodeWords:
     `graphview.side_head`); the pads its pane draws (`pads`: each its param
     ids, label and flip, `params.NODE_PADS`); a switch's param (`switch`); a
     channel's letter (`letter`); a switch's input pins, in1 … in8
-    (`inputs`); whether it is the first hands node, whose
-    pane is the hands page (`hands`); and a point cloud's device role
+    (`inputs`); and a point cloud's device role
     (`device`, "" none), the roles its pick offers ("" last, `devices`) and
     which of them this Mac lists (`listed`). And a picture node's words
     for a drag: what it takes when nothing feeds it (`needs`: "a field", "a
@@ -254,7 +253,6 @@ class NodeWords:
     switch: str = ""
     inputs: tuple[str, ...] = ()
     letter: str = ""
-    hands: bool = False
     device: str = ""
     devices: tuple[str, ...] = ()
     listed: tuple[str, ...] = ()
@@ -304,7 +302,7 @@ class VNode:
     # an output — said as what it needs, not "reaches nothing"
     unfed: bool = False
     # how this node's thumbnail is found (`THUMBS`' word:
-    # "picture", "scene", "layer", "window", "mask"), None for a node that stays
+    # "picture", "scene", "window", "mask"), None for a node that stays
     # text (the modulation side, a group, the camera)
     thumb: str | None = None
     # an interface's node: how many analyzers listen to it (`attach_clusters`);
@@ -923,8 +921,8 @@ FEEDBACK_FEEDS_NOTHING = "feeds nothing: wire its picture somewhere first"
 
 
 # a node's thumbnail by how it is found (`graphview.THUMBS`): a geometry's
-# is the scene that draws it, a hands node's its layer, an output's its window
-SCENE_PIC, LAYER_PIC, WINDOW_PIC = "scene", "layer", "window"
+# (a hands node's too) is the scene that draws it, an output's its window
+SCENE_PIC, WINDOW_PIC = "scene", "window"
 
 
 # an effect's thumbnail switched to the test card (the node's "card" chip,
