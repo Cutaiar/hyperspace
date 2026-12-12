@@ -268,11 +268,12 @@ class Surface:
         last[by.id] = self.now
         return None
 
-    def library(self, by: Client, group: str) -> dict[str, Any] | Refusal:
+    def library(self, by: Client, group: str, *, dirty: bool = True) -> dict[str, Any] | Refusal:
         """Group `group` of `by`'s deck as a strip shows it (`library.read`):
-        its current patch, whether it has moved off it, whether that patch has
-        a file, its default. Cheap enough to read a frame."""
-        return libverbs.read(self, by, group)
+        its current patch, whether it has moved off it (not asked without
+        `dirty`), whether that patch has a file, its default. Cheap enough to
+        read a frame."""
+        return libverbs.read(self, by, group, dirty=dirty)
 
     def listing(self, by: Client, group: str) -> list[str] | Refusal:
         """Group `group`'s patches by name on `by`'s deck (`library.listing`;

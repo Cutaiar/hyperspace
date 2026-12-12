@@ -54,7 +54,7 @@ def _trash_row(shell_rig, monkeypatch):
     item = Trashed(Path("x.20260101-000000.json"), "band", "x", "")
     lib = NS(trash=lambda: [item])
     api = NS(deck_of=lambda by: NS(loaded_patch=NS(lib=lib)), words=lambda deck: "the deck")
-    read = surface_library.trash(api, None)
+    read = surface_library.trash(api, NS(role="panel"))
     assert ui_loadable.trash_tag(read[0]) == "analyzer"
 
 

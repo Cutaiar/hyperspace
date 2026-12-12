@@ -60,6 +60,7 @@ from imgui_bundle import imgui
 from . import ui, ui_client, ui_kit
 from .library import INSTALLS, LOADABLE, NO_PRESETS, PATCHES, LibraryError, saving
 from .surface import Command
+from .surface.refusal import FAILED
 
 LIST_POLL = 1.0      # seconds between re-listings of a group's loadable patches
 NAME_MAX = 14        # chars of a loadable patch name the strip shows before eliding
@@ -102,16 +103,26 @@ def _rect(panel, key: str) -> None:
     _state(panel)["rects"][key] = (a.x, a.y, b.x, b.y)
 
 
-def _read(panel, group: str) -> dict | None:
-    """Group `group` as a strip shows it (`PanelClient.library`); None with no
-    client or no library."""
+def _read(panel, group: str, *, dirty: bool = True, fresh: bool = False) -> dict | None:
+    """Group `group` as a strip shows it (`PanelClient.library`), read once a
+    frame (`fresh`: now); whether it has moved off its patch only with `dirty`,
+    which compares every value. None with no client or no library."""
     client = ui_client.of(panel)
-    return client.library(group) if client is not None else None
+    if client is None:
+        return None
+    st, now = _state(panel), imgui.get_frame_count()
+    if st.get("reads_at") != now:
+        st["reads_at"], st["reads"] = now, {}
+    key = (group, dirty)
+    if fresh or key not in st["reads"]:
+        st["reads"][key] = client.library(group, dirty=dirty)
+    return st["reads"][key]
 
 
-def _loaded(panel) -> dict | None:
-    """The loadable patches' group as a strip shows it (`_read`)."""
-    return _read(panel, LOADABLE)
+def _loaded(panel, *, dirty: bool = False, fresh: bool = False) -> dict | None:
+    """The loadable patches' group as a strip shows it (`_read`), by default
+    without whether it has moved off its patch."""
+    return _read(panel, LOADABLE, dirty=dirty, fresh=fresh)
 
 
 def _listing(panel, key: str) -> list[str] | None:
@@ -122,8 +133,10 @@ def _listing(panel, key: str) -> list[str] | None:
 
 def _send(panel, cmd: Command, label: str, keys: tuple[str, ...] = (), heard=None) -> bool:
     """A library verb through the panel's client; once it has landed, the
-    listings `keys` are read again and `heard` is handed the reply. False with
-    no client, or when it was not queued."""
+    listings `keys` are read again and `heard` is handed the reply. A refusal
+    goes on the footer (`PanelClient.warn`); what the library refuses as it
+    lands it says on its own lines. False with no client, or when it was not
+    queued."""
     client = ui_client.of(panel)
     if client is None:
         return False
@@ -131,6 +144,9 @@ def _send(panel, cmd: Command, label: str, keys: tuple[str, ...] = (), heard=Non
     def landed(reply) -> None:
         for key in keys:
             invalidate(panel, key)
+        why = reply.refusal
+        if not reply.ok and why is not None and why.code != FAILED:
+            client.warn(why.words)
         if heard is not None:
             heard(reply)
     return client.send(cmd, label=label, heard=landed)
@@ -171,7 +187,7 @@ def trashed(panel) -> list[dict]:
 
 
 def _dirty(panel, group: str) -> bool:
-    said = _read(panel, group)
+    said = _read(panel, group, fresh=True)
     return bool(said is not None and said["dirty"])
 
 
@@ -222,8 +238,9 @@ def saved_by(panel):
 
 
 def _guard(panel, fn, *args):
-    """Run `fn`; a bad file or a full disk goes on the footer as the page's
-    warning (`PanelClient.warn`), never raises."""
+    """Run `fn`, a library call a caller outside this module still makes
+    itself (ROUTING's head); a bad file or a full disk goes on the footer as
+    the page's warning (`PanelClient.warn`), never raises."""
     try:
         return fn(*args)
     except (LibraryError, OSError) as e:
@@ -308,7 +325,7 @@ def save_chip(panel, group: str, label: str, lit: bool, *, key: str | None = Non
     rect (``<key>.save``) and its words and whether it was lit
     (``save[<key>]``) are kept in `_state` for the tests — `key` is
     ``strip.<group>`` for a strip, ``head`` for ROUTING's head."""
-    said = _read(panel, group)
+    said = _read(panel, group)          # (the strip's own read, this frame)
     cur = said["current"] if said is not None else None
     key = key or f"strip.{group}"
     imgui.begin_disabled(cur is None)
@@ -375,7 +392,7 @@ def _saved(panel, was: str | None):
     """A save's reply heard: the deck's loaded patch, read again, is kept for
     the chip when the save made a new one."""
     def heard(reply) -> None:
-        said = _loaded(panel)
+        said = _loaded(panel, fresh=True)
         now = said["current"] if said is not None else None
         if reply.ok and now is not None and now != was:
             _state(panel)["saved"] = (now, imgui.get_time())
@@ -877,7 +894,7 @@ def page(panel) -> None:
     """The page, top to bottom (the module docstring): the preset strip,
     the list filling the page, the trash foot, the patches fold, the show
     line, the notes."""
-    said = _loaded(panel)
+    said = _loaded(panel, dirty=True)   # (the strip's read, this frame)
     if said is None or not said["kind"]:
         return
     client = ui_client.of(panel)
@@ -906,7 +923,6 @@ def trash_line(panel) -> None:
     bin_ = trashed(panel)
     drawn: dict = {"rows": [], "foot": [], "rects": {},
                    "right": imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x}
-    drawn["group"] = LOADABLE
     st["page"] = drawn
     if not bin_:
         return

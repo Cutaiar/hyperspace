@@ -304,3 +304,12 @@ def test_the_patches_fold_lists_trashes_and_renames_and_a_pick_loads_nothing(tmp
         assert lib.list(PATCHES) == ["their wash"]
         assert (lib.home / PATCHES / "their-wash.json").is_file()
 
+
+
+def test_a_library_verb_the_engine_refuses_is_said_on_the_footer(tmp_path):
+    from hyperspace import ui_client
+    from hyperspace.surface import Command
+    with build_rig(tmp_path) as r:
+        ui_loadable._send(r.panel, Command("trash", LOADABLE, {"name": "gone since"}), "trash")
+        ui_client.frame(r.panel)                    # the verb lands in the next frame
+        assert "no patch 'gone since'" in ui_client.of(r.panel).warning

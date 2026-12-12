@@ -297,9 +297,10 @@ class PanelClient:
         e = self.entry(pid)
         return None if e is None else e["value"]
 
-    def library(self, group: str) -> dict[str, Any] | None:
-        """Library group `group` as a strip shows it (`Surface.library`); None: refused."""
-        got = self.api.library(self.me, group)
+    def library(self, group: str, *, dirty: bool = True) -> dict[str, Any] | None:
+        """Library group `group` as a strip shows it (`Surface.library`), whether
+        it has moved off its patch only with `dirty`; None: refused."""
+        got = self.api.library(self.me, group, dirty=dirty)
         return got if isinstance(got, dict) else None
 
     def files(self, group: str, *, off_air: bool = False,

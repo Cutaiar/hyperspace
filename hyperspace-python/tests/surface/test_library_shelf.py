@@ -191,3 +191,25 @@ def test_a_rename_refused_at_landing_is_on_the_warning_line_and_in_the_reply(rig
 def test_the_patches_group_lists_and_renames_like_a_loadable_patch(rig):
     assert isinstance(rig.api.listing(rig.panel, PATCHES), list)
     assert rig.api.listing(rig.panel, "../x").code == BAD_COMMAND
+
+
+def test_a_move_names_its_folder_as_the_library_does(rig):
+    _saved(rig, "moo")
+    folder = rig.lib.make_folder("", "party")
+    got = _send(rig, Command("move", LOADABLE, {"name": "moo", "folder": "PARTY/"}))
+    assert got.ok and f"{folder}/moo" in rig.lib.list(LOADABLE)
+
+
+def test_the_reads_of_the_libraries_files_are_the_panels_alone(rig):
+    t = rig.api.hello("telephone")
+    for got in (rig.api.listing(t, LOADABLE), rig.api.trash(t), rig.api.lines(t)):
+        assert got.code == ROLE
+
+
+def test_a_folder_that_cannot_be_listed_refuses_the_verb_and_says_so(rig, monkeypatch):
+    def gone(*a, **k):
+        raise OSError("the drive is offline")
+    monkeypatch.setattr(type(rig.lib), "list", gone)
+    got = _send(rig, Command("trash", GROUP, {"name": "low"}))
+    assert not got.ok and got.refusal.code == REFUSED and "offline" in got.refusal.words
+    assert rig.lib.error == "library: the drive is offline"

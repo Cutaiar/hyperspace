@@ -75,7 +75,7 @@ patch's file is in, its patches by name, the name a new save would take, and
 the name a file is listed by; it reads the disk, so it is asked when a dialog
 opens or answers, never once a frame.
 
-Imports `library`, `groupwords` and the package's `commands` and `refusal`."""
+Imports `library`, `groupwords` and the package's `clients`, `commands` and `refusal`."""
 
 from __future__ import annotations
 
@@ -85,14 +85,22 @@ from pathlib import Path
 from typing import Any
 
 from ..groupwords import group_word
-from ..library import INSTALLS, LOADABLE, RENAMABLE, LibraryError, harmless
+from ..library import INSTALLS, LOADABLE, RENAMABLE, LibraryError, fold_folder, harmless
+from .clients import PANEL
 from .commands import FILE_VERBS as FILES
 from .commands import INSTALL_VERBS as INSTALL
-from .refusal import BAD_COMMAND, BAD_VALUE, NOTHING, REFUSED, Refusal
+from .refusal import BAD_COMMAND, BAD_VALUE, NOTHING, REFUSED, ROLE, Refusal
 
 LOADS = ("load", "step", "reset", "new")    # the verbs that load: off air unless they say air
 
 Landing = Callable[[], dict[str, Any]]
+
+
+def _panel_only(by: Any, what: str) -> Refusal | None:
+    """A role other than the panel's may not read `what` (a folder's files and paths)."""
+    if by.role != PANEL:
+        return Refusal(ROLE, f"a {by.role} client may not read {what}")
+    return None
 
 
 def library_of(deck: Any) -> Any:
@@ -114,8 +122,10 @@ def on_air(surface: Any, deck: Any) -> bool:
     return meta is None or getattr(meta, "on_air", None) is deck
 
 
-def read(surface: Any, by: Any, group: str) -> dict[str, Any] | Refusal:
-    """Group `group` of client `by`'s deck as a strip shows it."""
+def read(surface: Any, by: Any, group: str, *, dirty: bool = True) -> dict[str, Any] | Refusal:
+    """Group `group` of client `by`'s deck as a strip shows it. Whether its
+    values have moved off its patch compares them all (a loadable patch's
+    whole graph): with `dirty` false it is not asked, and ``dirty`` is None."""
     if (why := bad_group(group)) is not None:
         return why
     deck = surface.deck_of(by)
@@ -123,10 +133,12 @@ def read(surface: Any, by: Any, group: str) -> dict[str, Any] | Refusal:
     if lib is None:
         return Refusal(REFUSED, f"{surface.words(deck)} has no library")
     loaded = getattr(lib, "loaded_patch", None) if group == LOADABLE else None
-    try:
-        dirty = lib.reg is not None and lib.is_dirty(group)
-    except (LibraryError, OSError):
-        dirty = False
+    moved: bool | None = None
+    if dirty:
+        try:
+            moved = lib.reg is not None and lib.is_dirty(group)
+        except (LibraryError, OSError):
+            moved = False
     cur = lib.current(group)
     return {
         "group": group,
@@ -136,7 +148,7 @@ def read(surface: Any, by: Any, group: str) -> dict[str, Any] | Refusal:
         "folder": lib.folder_of(group, cur)[0],
         "kind": group in lib.kinds,
         "default": lib.default_name(group),
-        "dirty": bool(dirty),
+        "dirty": None if moved is None else bool(moved),
         "unsaved": lib.unsaved(group),
         "new": loaded is not None,
     }
@@ -146,7 +158,7 @@ def listing(surface: Any, by: Any, group: str) -> list[str] | Refusal:
     """Group `group`'s patches by name on client `by`'s deck (`Library.list`);
     ``installs``: the installs by stem (`Install.list`). It lists a folder.
     A folder that cannot be listed is said on the library's error line."""
-    if (why := bad_group(group)) is not None:
+    if (why := bad_group(group) or _panel_only(by, "the library's files")) is not None:
         return why
     deck = surface.deck_of(by)
     lib = library_of(deck)
@@ -163,6 +175,8 @@ def trash(surface: Any, by: Any) -> list[dict[str, str]] | Refusal:
     """The files the trash holds, newest first (`Library.trash`), each its
     ``path`` (what ``restore`` names), ``group``, ``tag`` (the group's word),
     ``name``, ``when`` and ``folder``. It lists a folder."""
+    if (why := _panel_only(by, "the trash")) is not None:
+        return why
     deck = surface.deck_of(by)
     lib = library_of(deck)
     if lib is None:
@@ -182,6 +196,8 @@ def lines(surface: Any, by: Any) -> dict[str, Any] | Refusal:
     ``status``) and its install as the panel shows it (``install``: its
     ``name``, ``path``, ``stem``, and ``dirty`` while the live state
     differs from its file). Cheap enough to read a frame."""
+    if (why := _panel_only(by, "the library's lines")) is not None:
+        return why
     deck = surface.deck_of(by)
     lib = library_of(deck)
     if lib is None:
@@ -309,16 +325,23 @@ def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
 
 def _file(lib: Any, cmd: Any) -> Landing | Refusal:
     """A files' or an install's verb `cmd` checked on library `lib`: its
-    landing, or why not. What the library refuses as it lands goes on its
-    warning line, and the reply says it."""
+    landing, or why not. A folder that cannot be listed while it is checked
+    is said on the library's error line and refused; what the library
+    refuses as it lands is said on its warning line (a rename, a restore, an
+    empty, a save anew) or its error line (the rest), and the reply says it."""
+    try:
+        return _file_checked(lib, cmd)
+    except (LibraryError, OSError) as e:
+        lib.error = f"library: {e}"
+        return Refusal(REFUSED, lib.error)
+
+
+def _file_checked(lib: Any, cmd: Any) -> Landing | Refusal:
     verb, group, args = cmd.verb, cmd.id, cmd.args
     if verb == "empty_trash":
         return _landing(lib, verb, "", lambda: {"gone": lib.empty_trash()}, warn=True)
     if verb == "restore":
-        try:
-            item = next((t for t in lib.trash() if str(t.path) == group), None)
-        except OSError as e:
-            return Refusal(REFUSED, f"library: {e}")
+        item = next((t for t in lib.trash() if str(t.path) == group), None)
         if item is None:
             return Refusal(NOTHING, f"no file {group} in the trash")
         return _landing(lib, verb, item.group,
@@ -374,7 +397,10 @@ def _file(lib: Any, cmd: Any) -> Landing | Refusal:
     folder = args["folder"]
     if group != LOADABLE:
         return Refusal(REFUSED, f"move moves a loadable patch; {group} has no folders")
-    if not isinstance(folder, str) or (folder and folder not in lib.folders()):
+    if not isinstance(folder, str):
+        return Refusal(BAD_VALUE, f"move takes folder as words, not {folder!r}")
+    key = fold_folder(folder.strip().strip("/"))
+    if key is None or (key and key not in {fold_folder(f) for f in lib.folders()}):
         return Refusal(NOTHING, f"no folder {folder!r} in {LOADABLE}")
     return _landing(lib, verb, group, lambda: {"name": name, "path": str(lib.move(name, folder))})
 
