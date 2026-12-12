@@ -1549,9 +1549,8 @@ class Surface:
         def land() -> dict[str, Any]:
             e = edit()
             got = graphview.group_verb(e, cmd.verb, cmd.id, cmd.args)
-            why = got if isinstance(got, str) else None
-            if why is not None:
-                raise RuntimeError(why)
+            if isinstance(got, str):
+                raise RuntimeError(got)  # noqa: TRY004 — a refusal in words, as every landing's
             return {"verb": cmd.verb, "id": cmd.id, "said": e.said, **got,
                     "epoch": self.epoch_of(deck)}
         land.label = steps[0] if steps else ""     # type: ignore[attr-defined]

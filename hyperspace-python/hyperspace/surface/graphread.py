@@ -96,7 +96,7 @@ def group(surface: Any, by: Any, deck: Any, gid: str) -> dict[str, Any] | None:
         held = surface.__dict__.get("graph_reads", {}).get((by.id, id(deck)))
         view = held[1] if held is not None else None
     g = view.group(gid) if view is not None else None
-    if g is None:
+    if view is None or g is None:
         return None
     entry = _entry(deck, gid) or {}
     router, devs = getattr(deck, "router", None), device_list(surface, deck)
