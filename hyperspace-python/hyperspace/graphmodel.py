@@ -16,8 +16,8 @@ says of it (`NodeWords`), each cable its words. A value names the same thing its
 object did, by the attribute names the live object gives them, so a word
 function reads either.
 
-A pure leaf: the standard library and the node words of `nodespec`, another
-(`tools/panel_reach.py`'s `PURE`)."""
+A pure leaf: the standard library and `nodespec`'s node words, another pure
+leaf (`tools/panel_reach.py`'s `PURE`)."""
 
 from __future__ import annotations
 
@@ -25,8 +25,8 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from .nodespec import FED_BY_NOTHING as UNFED
 from .nodespec import (
+    FED_BY_NOTHING,
     NODE_MODE_RGB,  # noqa: F401 — read as graphmodel.NODE_MODE_RGB
     SWITCH_PORTS,
     WIRE_ITS_INPUT,
@@ -852,7 +852,7 @@ def scene_links(wires: Iterable[Any], name: str) -> tuple[list[str], list[str], 
 REACHES_NOTHING = "reaches nothing"     # the spec's canvas word for an unreached node
 # a faint node fed by nothing and wired onward (`graph.hungry`) — the
 # words the builder's dormant line and the FX pane say
-FED_BY_NOTHING = f"{UNFED} — {WIRE_ITS_INPUT}"
+FED_BY_NOTHING_LINE = f"{FED_BY_NOTHING} — {WIRE_ITS_INPUT}"
 
 
 def _short(v: float | None) -> str:
@@ -926,10 +926,8 @@ def summary(n: VNode) -> list[str]:
         if is_a(n.ref, "SwitchNode"):
             lines.insert(0, switch_pick(n))
         if n.faint:                         # unreached, said first
-            lines.insert(0, FED_BY_NOTHING if n.unfed else REACHES_NOTHING)
+            lines.insert(0, FED_BY_NOTHING_LINE if n.unfed else REACHES_NOTHING)
     return lines[:SUMMARY_LINES]
-
-
 
 
 def _interface_lines(n: VNode) -> list[str]:

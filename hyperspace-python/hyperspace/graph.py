@@ -1603,8 +1603,6 @@ class SlotAt:
         return slot_name(self.effect, self.k)
 
 
-
-
 def _picture_entry(cls):
     def read(e: dict) -> _FrameAt:
         _entry_keys(e, cls.KIND, ("instance",))
@@ -2355,8 +2353,6 @@ def _through_missing(raw: Any, ctx: _WireCtx, wires: tuple[Wire, ...],
 # picture): what `reaches` follows
 _PICTURE_PORTS = frozenset({"image", "aux", "under", "over", "media", "faces",
                             STACK_PORT, *SWITCH_PORTS})
-
-
 
 
 def runs_unfed(name: str) -> bool:
@@ -4274,7 +4270,6 @@ def _pick(values: tuple, i: Any) -> Any:
 
 # (the values of a resize with none this frame: read, never written)
 _RESIZE_DEFAULT = ResizeState()
-
 
 
 class ResizeNode(Node):
