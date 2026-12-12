@@ -544,14 +544,15 @@ class Surface:
         meta controller's: ``status`` its words ("undid Brightness 1.20× →
         0.85×", "nothing to undo"), ``at`` the frame clock when it said
         them, which tells the same words said twice apart, and ``standing``
-        whether that stack's history is as it was then (no step pushed,
-        undone or redone since). The ``panel`` role's alone."""
+        whether every stack's history is as it was then (no step pushed,
+        undone, redone or cleared on any stack since, `undo.moves`). The
+        ``panel`` role's alone."""
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the undo's line")
         deck = self.deck_of(by)
         stacks = [x for x in (self._stack(deck, "deck"), self._stack(deck, "meta")) if x is not None]
         u = max(stacks, key=lambda x: getattr(x, "said_at", 0.0), default=None)
-        standing = u is not None and (len(u.stack), len(u.redos)) == getattr(u, "said_over", None)
+        standing = u is not None and getattr(u, "said_over", None) == undo.moves()
         return {"status": getattr(u, "status", "") or "", "at": getattr(u, "said_at", 0.0),
                 "standing": standing}
 

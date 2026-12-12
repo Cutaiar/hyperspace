@@ -102,7 +102,7 @@ PIN_HOLD = 0.5
 # the panel: GRAPH and its side pane of sections (ui_pane.py), a footer
 FPS_HOLD_S = 0.5  # the footer's frame rate is read this often: slow enough to be a number
 MESSAGE_S = 4.0  # how long the footer's message slot shows a line after it changes
-UNDO_VERBS = ("undid: ", "redid: ")  # what the footer's undo line starts with (`undo_words`)
+UNDO_VERBS = ("undid", "redid")  # the undo stack's words the footer holds (`undo_words`)
 CANCEL_TIP = "click to cancel"  # the footer's armed-learn line: on it where it fits, and on hover
 PANEL_W = 540   # beside the left column the panel is never narrower (panel_w)
 COLUMN_MAX = 0.5    # the desk and pad column never takes more of the window than this (panel_w)
@@ -191,8 +191,7 @@ def undo_words(status: str) -> str:
     0.85×" is "undid: Brightness 1.20× → 0.85×", what was taken back after
     the colon; any other status ("nothing to undo", a refusal) as it is."""
     verb, _, rest = status.partition(" ")
-    return f"{verb}: {rest}" if verb in ("undid", "redid") and rest else status
-
+    return f"{verb}: {rest}" if verb in UNDO_VERBS and rest else status
 
 
 def _add_font(role: str, size: float, tracking: float = 0.0) -> None:
@@ -2602,7 +2601,7 @@ class Panel:
                                                           and lrn.get("refused", False))
                     st.update(text=text, warn=warn, at=now, key=key)
         held = (st.get("key") == "undo" and u.get("standing", False) and st["text"] == undid
-                and undid.startswith(UNDO_VERBS))
+                and u["status"].partition(" ")[0] in UNDO_VERBS)
         return (st["text"], st["warn"]) if held or now - st["at"] < MESSAGE_S else ("", False)
 
     def _footer_names(self, *, widest: bool = False) -> list[tuple[str, bool, str]]:
