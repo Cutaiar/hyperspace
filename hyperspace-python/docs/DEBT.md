@@ -145,6 +145,27 @@ fix deletes the entry and its pointers.
 - **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the pure leaves `tools/panel_reach.py` names (`PURE`).
 - **Cost while it stays:** the panel cannot run in another process, a second panel cannot be built on the API, and a write the panel makes is not a command: no compare-and-set, no client label on its undo step.
 
+### graph-held-replace
+
+- **Where:** `hyperspace/ui_routing.py:answer`, `ask`, `ask_pair`, `_question`, `pair_question_up`; their callers in `ui_graph.py` (the cable road's `graphview.Ask` and `PairAsk`)
+- **What it does now:** a cable dropped on GRAPH onto a taken param, or from a pair whose poles have rows, holds its question in ROUTING's page state, and `answer` pushes the Replace's undo step itself before running the edit layer's commit. ROUTING's own edits ask through the engine (`surface.questions.route_question`).
+- **The proper fix:** GRAPH's cable verbs on the control API, asking the engine's route questions, as `route` and `move` do; then `ask`, `ask_pair`, the page-held prompt and the push go.
+- **Cost while it stays:** one undo write left in `ui_routing`; a cable's Replace / Keep is labelled without its client and is not seen by another client.
+
+### routing-page-reads
+
+- **Where:** `hyperspace/ui_routing.py`: the rows (`_row`, `_feel_chip`, `_feel_line`, `_live_bar`, `_live`, `dormant_words`, `_next_op`, `_op_text`), the sources and gates (`_sources`, `source_schemes`, `_gates`, `_at`, `reading`), the filter's hay (`route_hay`, `control_hay`, `macro_hay`, `mod_hay`, `sink_hay`, `found`), the desk (`desk`, `patch_controls`, `unmapped`, `is_line_of`, `control_name`, `control_glyph`, `_dark_signature`, `desk_elsewhere`, `meta_rows`), the head (`head`, `_learn_line`, `_loaded_patch`, `_loadable_line`), the targets (`_targets`, `_scales`, `_desk_targets`, `base_targets`, `route_target`, `ctx_item`), `router_of`
+- **What it does now:** the page draws from the live table, router, registry, Learn, library and meta controller: a row's cells are read off its `Binding`, a source's reading off `router.feeds`, a param's off its `Param`. Its writes are table verbs (`edit`, `drag`); these are its reads.
+- **The proper fix:** a read of the table's rows with every cell a page draws (`Surface.rows` carries a route's words, op, gate and macros, not its depth, rest, scale or feel), the sources and gates by scheme as `rows.source` and `gates` give them, the lanes as fast feeds, the desk's rows by glyph with the dark controls, and the head's notes from the snapshot; then each function reads those.
+- **Cost while it stays:** the ROUTING page runs in the engine's process only; its reaches stay counted in `tools/panel_reach_baseline.json`.
+
+### routing-sinks-direct
+
+- **Where:** `hyperspace/ui_routing.py:sinks`
+- **What it does now:** a sink row's checkbox sets `Binding.enabled` and its × calls `Bindings.remove`, each then writing `bindings.json`, with no undo step and no command.
+- **The proper fix:** Learn's sink verbs (`learns`: ``sink``) joined by a switch and a removal of a sink row, landed through the table's doors, and the page sending them.
+- **Cost while it stays:** a sink's switch and removal are not commands another client sees or could send.
+
 ### kinect-pane-device-object
 
 - **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls)

@@ -11,6 +11,6 @@
  "ui_palette": {"reaches": 1, "undo": 0},
  "ui_pane": {"reaches": 1, "undo": 0},
  "ui_players": {"reaches": 2, "undo": 0},
- "ui_routing": {"reaches": 411, "undo": 6},
+ "ui_routing": {"reaches": 395, "undo": 5},
  "ui_surface": {"reaches": 429, "undo": 0}
 }}

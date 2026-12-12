@@ -71,7 +71,7 @@ controls, `apc40` and `library` where a spawn asks)."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from .. import graphview, patches, undo
@@ -205,21 +205,29 @@ def route_mark(deck: Any) -> tuple:
 
 @dataclass
 class RouteAsk:
-    """A route asking for a param a performer holds: `new`, not in `table`
-    yet, and `old`, the performer when it asked (who to name, not who goes)."""
+    """A route asking for a param a performer holds: `new` (not in `table`
+    yet, or a row of it waking or moving onto `target`), and `old`, the
+    performer when it asked (who to name, not who goes)."""
 
     table: Any
     new: Binding
     old: Binding
+    target: str | None = None
+
+    @property
+    def asking(self) -> Binding:
+        """The row as it would stand once it lands."""
+        return self.new if self.target is None else replace(self.new, target=self.target)
 
 
 def route_question(qid: str, deck: Any, ask: RouteAsk, asker: str) -> Question:
-    q = replace_question(qid, deck, (ask.new, ask.old))
+    new = ask.asking
+    q = replace_question(qid, deck, (new, ask.old))
     router = getattr(deck, "router", None)
     words = router.describe if router is not None else (lambda b: b.describe())
     q.cause, q.asker, q.mark, q.marker = ask, asker, route_mark(deck), route_mark
-    q.detail = {"target": ask.new.target, "label": _label(deck.reg, ask.new.target),
-                "performer": words(ask.old), "asks": words(ask.new)}
+    q.detail = {"target": new.target, "label": _label(deck.reg, new.target),
+                "performer": words(ask.old), "asks": words(new)}
     return q
 
 
@@ -382,12 +390,14 @@ def _settle_route(q: Question, cause: Any, choice: str, by: str) -> str:
     reg = q.deck.reg
     if q.kind == "pair":
         return learning.settle_pair(cause, choice, reg, label=f"{by}: pair {cause.new.target}")
-    new = cause.new
+    new = cause.asking
     if choice != REPLACE:
         return f"kept {cause.old.describe()} on {new.target}"
     stack = getattr(q.deck, "undo", None) or undo.watching(reg)
     if not (stack is not None and stack.keeping):
         undo.push_on(reg, f"{by}: replace {new.target}")
-    gone = cause.table.replace_owner(new)
+    gone = cause.table.replace_owner(cause.new, target=cause.target)
+    if cause.target is not None:
+        learning.land_moved(cause.new, cause.new.source, reg.get(cause.target))
     return f"replaced: {new.describe()} → {new.target}" + (
         f"; let go: {gone.describe()}" if gone is not None else "")

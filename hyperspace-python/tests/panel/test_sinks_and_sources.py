@@ -150,13 +150,15 @@ def test_routing_add_lands_a_lane_push_and_delete_removes_only_it(rig, tmp_path)
     panel, reg = rig.panel, rig.reg
     router = _with_router(rig, tmp_path)
     frame(panel, "routing")
-    b = ui_routing.add_route(panel, "shape.1.bright", depth=0.5)
-    assert b.source == "lane@analyzer:0" and b.op == "push" and b.value == 0.5
+    assert ui_routing.add_route(panel, "shape.1.bright", depth=0.5)["source"] == "lane@analyzer:0"
+    b = router.table.owner("shape.1.bright")
+    assert b.op == "push" and b.value == 0.5
     assert b.motion == DEFAULT_ROUTE_FEEL        # a new route is the smooth spring
     assert router.table.routes_to("shape.1.bright") == [b]
     frame(panel)
     reg["band.select"].set(3)
-    b2 = ui_routing.add_route(panel, "shape.1.scale", depth=-0.25)
+    ui_routing.add_route(panel, "shape.1.scale", depth=-0.25)
+    b2 = router.table.owner("shape.1.scale")
     assert b2.source == "lane@analyzer:3" and b2.value == -0.25
     frame(panel)
     router.table.remove(b)
