@@ -131,6 +131,19 @@ def test_a_lane_envelope_is_kept_and_a_performer_deletes_no_value_node(rig):
     assert rig.table.modifier(mid) is not None
 
 
+def test_a_modifier_goes_onto_no_picture_cable_and_needs_a_table(rig, monkeypatch):
+    from hyperspace.surface import nodes
+    wire = next(w for w in _doc(rig)["wires"] if w["to"].startswith("output.all"))
+    got = _send(rig, Command("add_node", "modifier", {"of": "smooth",
+                                                       "into": [wire["from"], wire["to"]]}))
+    assert not got.ok and got.refusal.words == "a modifier goes onto no picture cable"
+    edit = rig.api.spawn_edit
+    monkeypatch.setattr(rig.api, "spawn_edit", lambda deck: setattr(e := edit(deck), "table", None) or e)
+    monkeypatch.setattr(nodes, "table_of", lambda deck: None)
+    none = _send(rig, Command("add_node", "modifier", {"of": "smooth"}))
+    assert not none.ok and none.refusal.words == "no binding table to hold a modifier"
+
+
 def test_a_full_bank_is_refused_in_its_words(rig):
     bank = rig.deck.router.lfos
     while bank.can_add():
@@ -163,6 +176,9 @@ def test_black_is_clear_and_a_composites_blend_are_set_as_one_step_each(rig):
     assert not bad.ok and bad.refusal.code == "bad-value"
     missing = _send(rig, Command("set_node", "render:nope.2", {"blend": "add"}))
     assert not missing.ok
+    before = _doc(rig)
+    wrong = _send(rig, Command("set_node", "render:composite.1", {"draw": "lines"}))
+    assert not wrong.ok and wrong.refusal.words == "composite.1 has no draw" and _doc(rig) == before
 
 
 # ---- the reads

@@ -7960,7 +7960,10 @@ def remove_devices(panel, *nids: str) -> str | None:
     note."""
     st = _state(panel)
     client = ui_client.of(panel)
-    if client is None or not any((client.node_menu(nid) or {}).get("removable") for nid in nids):
+    if client is None:
+        _note(st, NO_REMOVE)
+        return NO_REMOVE
+    if not any((client.node_menu(nid) or {}).get("removable") for nid in nids):
         return None
     qid, why = None, None
     for nid in dict.fromkeys(nids):

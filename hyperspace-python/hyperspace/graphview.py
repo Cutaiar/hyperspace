@@ -6899,6 +6899,11 @@ def set_picture(edit: Edit, port: str, choice: str) -> str | None:
 # a bank's voice, a macro brought on (`of`: its id)
 VALUE_ADDS = ("modifier", *BANK_SCHEMES, "macro")
 NO_SUCH_MACRO = "no macro {mid}"
+NO_TABLE = "no binding table to hold {what}"
+VALUE_NOT_SPLICED = "a {kind} goes onto no picture cable"
+# a render node's setting → the kinds that have it (`set_node_setting`)
+SETTING_KINDS = {"draw": ("hands", "layer", "guide"), "blend": ("composite",), "device": ("cloud",)}
+NO_SUCH_SETTING = "{name} has no {what}"
 
 
 def add_picked(edit: Edit, kind: str, of: str | None = None, into=None,
@@ -6914,6 +6919,8 @@ def add_picked(edit: Edit, kind: str, of: str | None = None, into=None,
     written. Returns the refusal in words, or None."""
     edit.made, edit.placed, edit.added = (), (), ""
     if kind in VALUE_ADDS:
+        if into is not None or inlet is not None:
+            return VALUE_NOT_SPLICED.format(kind=kind)
         return _add_value(edit, kind, of)
     if kind == "starter":
         why = render_starter(edit, of or "scene", into)
@@ -6931,6 +6938,8 @@ def add_picked(edit: Edit, kind: str, of: str | None = None, into=None,
 
 def _add_value(edit: Edit, kind: str, of: str | None) -> str | None:
     """A modifier, a voice or a macro (`add_picked`)."""
+    if kind in ("modifier", "macro") and edit.table is None:
+        return NO_TABLE.format(what=f"a {kind}")
     if kind == "modifier":
         if of not in modmod.KINDS:
             return NO_SUCH_MOD.format(kind=of)
@@ -7034,6 +7043,8 @@ def set_node_setting(edit: Edit, nid: str, what: str, value: Any) -> str | None:
     name, why = spec_name(nid, edit.render)
     if name is None:
         return why
+    if what in SETTING_KINDS and kind_of(name) not in SETTING_KINDS[what]:
+        return NO_SUCH_SETTING.format(name=name, what=what)
     if what == "device":
         return set_cloud_device(edit, name, str(value or ""))
     if what == "key":
