@@ -17,10 +17,10 @@ from support.devicelist import toml
 from support.midi import cc
 
 import hyperspace.gamepad as gp
-from hyperspace import apc40, config, devices, osc, routing, ui, ui_routing
+from hyperspace import apc40, config, devices, osc, routing, ui
 from hyperspace.devicelist import FILE, SCHEMA, DeviceList
 from hyperspace.routing import Binding
-from hyperspace.surface.rows import source_schemes
+from hyperspace.surface.rows import offered_sources, source_schemes
 
 APC = "Akai APC40"
 REAL_PAD = gp.Pad
@@ -275,8 +275,7 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
                                                    "motion", "axis@p2", "pair@p2", "touch@p2",
                                                    "motion@p2"]
     audio, _ = engine()
-    panel = NS(audio=audio)
-    offered = dict(ui_routing._sources(panel))
+    offered = dict(offered_sources(NS(_audio=lambda deck: audio), None, r.router, r.table))
     assert offered["axis@p2:LX"] == "axis@p2 left stick X"
     assert offered["axis:LX"] == "axis left stick X"
     # a route on a pad this environment does not list still shows its source
