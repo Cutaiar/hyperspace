@@ -39,7 +39,7 @@ ROLES = (PANEL, PERFORMER, PLUGIN)
 VERBS_OF: dict[str, frozenset[str] | None] = {
     PANEL: None,
     PERFORMER: frozenset({"set", "nudge", "press", "ramp", "cancel", "undo", "redo",
-                          "wire", "unwire", "drop", "select"}),
+                          "wire", "unwire", "drop", "picture", "select"}),
     PLUGIN: frozenset({"set", "nudge", "press", "ramp", "cancel", "undo", "redo", "select"}),
 }
 

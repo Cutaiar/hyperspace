@@ -25,7 +25,9 @@ from hyperspace.graph import BUS_PORTS, EMPTY, BusCuts, Wire, Wiring, bus_wire
 from hyperspace.library import HOME_UNSET, Library
 from hyperspace.outputs import Switches as S
 from hyperspace.routing import Binding
-from hyperspace.ui import PAGE_KEYS, Panel, output_shows
+from hyperspace.surface import outputs
+from hyperspace.surface.outputs import output_shows
+from hyperspace.ui import PAGE_KEYS, Panel
 from hyperspace.watchdog import RenderWatch, Watchdog
 
 
@@ -64,23 +66,25 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     drawn, _ = _output_page(rig, monkeypatch, body=True)
     assert any("projector" in s and "screen 2 is not connected" in s for s in drawn)
     assert len([s for s in drawn if s.startswith("shows: as All")]) == 3
-    # black_outputs answers fresh over everything an output is made of
+    # the black outputs answer fresh over everything an output is made of
     wired = Wiring(wires=(Wire("scene", "output.all.image"),))
     sw, other = (NS(picture=True, dim=1.0) for _ in range(2))
     st = NS(master=1.0, wiring=wired, cuts=BusCuts())
-    p = object.__new__(ui.Panel)
-    p.outputs = [NS(n=1, opened=True, switches=sw), NS(n=2, opened=True, switches=other)]
-    p._outputs_now = lambda: st.master
-    p.graph_now = lambda: (st.wiring, None)
-    p.bus_cuts_now = lambda: st.cuts
-    real = ui.output_shows
+    deck = NS(reg={"output.dim": NS(value=1.0)},
+              renderer=NS(wiring=None), loaded_patch=NS(bus_cuts=st.cuts))
+    api = NS(outputs=[NS(n=1, opened=True, switches=sw), NS(n=2, opened=True, switches=other)],
+             deck_of=lambda by: deck)
+    by = NS(role="panel")
+    real = outputs.output_shows
 
     def black():
-        """`black_outputs`, which is the fresh answer, asked twice."""
-        fresh = [s.n for s in p.outputs
+        """`outputs.black`, which is the fresh answer, asked twice."""
+        deck.reg["output.dim"].value = st.master
+        deck.renderer.wiring, deck.loaded_patch.bus_cuts = st.wiring, st.cuts
+        fresh = [s.n for s in api.outputs
                  if real(s.switches, st.master, st.wiring, n=s.n,
                          bus_cuts=st.cuts)[1] not in ("", "master")]
-        assert p.black_outputs() == fresh == p.black_outputs()
+        assert outputs.black(api, by) == fresh == outputs.black(api, by)
         return fresh
 
     assert black() == []
@@ -102,8 +106,9 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     st.wiring = Wiring(wires=(*alone, Wire(G.GROUND, "output.1.image")),
                        composites=(G.CompositeAt(1),))
     assert black() == [1]
-    monkeypatch.setattr(ui, "output_shows", lambda *a, **k: ("", "reloaded"))   # a hot reload
-    assert p.black_outputs() == [1, 2]
+    monkeypatch.setattr(outputs, "output_shows", lambda *a, **k: ("", "reloaded"))  # a hot reload
+    assert outputs.black(api, by) == [1, 2]
+    assert outputs.black(api, NS(role="performer")).code == "role"
 
 
 def test_the_footer_names_a_black_output_and_a_dim(rig, monkeypatch):  # noqa: F811

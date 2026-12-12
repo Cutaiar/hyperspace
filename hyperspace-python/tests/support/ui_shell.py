@@ -103,6 +103,10 @@ class PanelDeck:
         return getattr(self.panel, "recorder", None)
 
     @property
+    def output(self):
+        return getattr(self.panel, "output", None)
+
+    @property
     def audio(self):
         return getattr(self.panel, "audio", None)
 
