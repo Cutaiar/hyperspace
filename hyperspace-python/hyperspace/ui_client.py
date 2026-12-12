@@ -636,6 +636,12 @@ class PanelClient:
         got = self.api.matching(self.me, pattern)
         return got if isinstance(got, list) else []
 
+    def feel(self, scheme: str) -> dict[str, Any] | None:
+        """Lane scheme `scheme`'s own feel, a `Motion`'s fields (`Surface.feel`);
+        None with no router, or refused."""
+        got = self.api.feel(self.me, scheme)
+        return got if isinstance(got, dict) else None
+
     def movers(self, kinds: tuple[str, ...], held: str = "") -> list[dict[str, str]]:
         """The nodes of `kinds` a mover on the deck may target, each its ``id``
         and ``label``, `held` first where the graph has it not
@@ -653,6 +659,10 @@ class PanelClient:
         slot, status, playhead and missing ids; None: refused."""
         got = self.api.media_channels(self.me)
         return got if isinstance(got, dict) else None
+
+    def audio_source(self) -> dict[str, Any] | None:
+        """The audio engine's source as the AUDIO page shows it (`Surface.audio_source`)."""
+        return self.api.audio_source(self.me)
 
     def media_sound(self) -> dict[str, Any] | None:
         """The media mixer's line and whether it warns (`Surface.media_sound`)."""

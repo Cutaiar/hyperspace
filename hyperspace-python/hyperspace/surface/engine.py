@@ -68,6 +68,7 @@ from . import (
 )
 from . import library as libverbs
 from . import seq as bank
+from . import source as sound_source
 from . import tempo as clock_api
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
@@ -85,6 +86,7 @@ from .commands import (
     NO_ID,
     PLAYER_VERBS,
     PLAYLIST_VERBS,
+    SOURCE_VERBS,
     SURFACE_VERBS,
     TABLE_VERBS,
     UNITS,
@@ -100,6 +102,7 @@ from .read import (
     decks_of,
     describe,
     described,
+    feel,
     key_chords,
     key_fires,
     learning,
@@ -163,7 +166,8 @@ NOT_KIND = {
 
 # the verbs that land no undo step on any stack: a panel's batch of these alone
 # leaves the undo focus where it is
-NO_STEP = ("select", "disarm", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor", *FILE_VERBS)
+NO_STEP = ("select", "disarm", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor",
+           *FILE_VERBS, *SOURCE_VERBS)
 
 
 class Surface:
@@ -397,6 +401,13 @@ class Surface:
         except re.error as e:
             return Refusal(BAD_COMMAND, f"{pattern!r} is no regular expression: {e}")
 
+    def feel(self, by: Client, scheme: Any) -> dict[str, Any] | None | Refusal:
+        """Lane scheme `scheme`'s own feel on `by`'s deck, a `Motion`'s fields
+        (`read.feel`); None with no router."""
+        if not isinstance(scheme, str) or not scheme:
+            return Refusal(BAD_COMMAND, "a feel is read by its lane scheme's name")
+        return feel(self, by, scheme)
+
     def movers(self, by: Client, kinds: Any, held: Any = "") -> list[dict[str, str]] | Refusal:
         """The nodes of `kinds` (node kinds' words) a mover on `by`'s deck may
         target, each its id and label, `held` first where the graph has it
@@ -417,6 +428,11 @@ class Surface:
         """`by`'s deck's media channels as a channel's editor shows them
         (`media.channels`): each bin, slot, status, playhead and missing ids."""
         return media.channels(self, by)
+
+    def audio_source(self, by: Client) -> dict[str, Any] | None:
+        """The audio engine's source as the AUDIO page shows it (`source.read`);
+        None with no audio engine. Cheap enough to read a frame."""
+        return sound_source.read(self._audio(self.deck_of(by)))
 
     def media_sound(self, by: Client) -> dict[str, Any] | None:
         """The media mixer's line and whether it warns (`media.sound`)."""
@@ -984,6 +1000,8 @@ class Surface:
             return media.check(self, c, deck, cmd)
         if cmd.verb in HANDS_VERBS:
             return hands.check_command(self._devices(deck), cmd)
+        if cmd.verb in SOURCE_VERBS:
+            return sound_source.check(self._audio(deck), cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb == "drop" and cmd.id.startswith(DEVICE):

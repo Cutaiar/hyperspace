@@ -87,6 +87,7 @@ from .graph import (
 from .hands import panel as ui_hands
 from .library import NO_LIBRARY
 from .media import publish
+from .motion import Motion
 from .params import Kind, Param, Registry, build_registry, dial_id, part_of
 from .pointer import Through, deck_number
 from .surface import Command, learns
@@ -3205,12 +3206,20 @@ class Panel:
             return None
 
     def _page_audio(self, dt: float) -> None:
-        a = self.audio
+        """The audio source (`PanelClient.audio_source`): the mic, the videos' sound
+        or a track, its params' buttons and combos, a track picked in the
+        file dialog played by ``play_file``, and the transport."""
+        c = ui_client.of(self)
+        if c is None:
+            return
+        a = c.audio_source()
+        if a is None:
+            return
         self._section("audio source")
-        mic_on = a.on and a.mode == "mic"
+        mic_on = a["on"] and a["mode"] == "mic"
         self._button("audio.mic", "Stop mic" if mic_on else "Listen to mic")
-        if "audio.mix" in self.reg:       # the videos' sound, summed
-            mix_on = a.on and a.mode == "mix"
+        if c.describe("audio.mix") is not None:       # the videos' sound, summed
+            mix_on = a["on"] and a["mode"] == "mix"
             words = "Stop video sound" if mix_on else "Listen to video sound"
             beside(button_w(words))
             self._button("audio.mix", words)
@@ -3224,34 +3233,34 @@ class Panel:
             self._file_dialog = self.open_file_dialog(
                 "Choose a track", ["Audio", "*.wav *.mp3 *.flac *.ogg"])
             if self._file_dialog is None:
-                a.error = self.dialog_error
-        if a.on:
+                c.warn(self.dialog_error)
+        if a["on"]:
             beside(button_w("Stop"))
             self._button("audio.stop", "Stop")
         if self._file_dialog is not None and self._file_dialog.ready():
             picked = self._file_dialog.result()
             self._file_dialog = None
             if picked:
-                a.start_file(picked[0])
-        if "audio.device" in self.reg and (getattr(a, "devices", None) or "audio.rescan" in self.reg):
-            if getattr(a, "devices", None):
+                c.send(Command("play_file", "", {"file": picked[0]}), label="load track")
+        rescan = c.describe("audio.rescan") is not None
+        if c.describe("audio.device") is not None and (a["devices"] or rescan):
+            if a["devices"]:
                 self._combo("audio.device", width=-(button_w("rescan") + 8))
                 imgui.same_line()
-            if "audio.rescan" in self.reg:
+            if rescan:
                 self._button("audio.rescan", "rescan")
-            if getattr(a, "device_channels", 1) > 1:     # (declared with it: params.build_meta)
+            if a["channels"] > 1:     # (declared with it: params.build_meta)
                 self._combo("audio.channel", width=-1)
-        if a.error:
-            imgui.text_colored(WARN, a.error)
-        elif a.on:
+        if a["error"]:
+            imgui.text_colored(WARN, a["error"])
+        elif a["on"]:
             # the analyser's rate — the track's for a file, not the capture rate
-            rate = getattr(a, "rate", getattr(a, "sr", 0.0))
-            imgui.text_disabled(f"{a.label}  ·  {rate / 1000:.1f} kHz")
-            mx = getattr(a, "_mixer", None)
-            if a.mode == "mix" and mx is not None:
-                if getattr(mx, "failed", False):        # the mixer's error is the source's
-                    imgui.text_colored(WARN, f"video sound silent — {mx.state}")
-                elif not getattr(mx, "playing", 0):
+            imgui.text_disabled(f"{a['label']}  ·  {a['rate'] / 1000:.1f} kHz")
+            mx = a["mixer"]
+            if mx is not None:
+                if mx["failed"]:        # the mixer's error is the source's
+                    imgui.text_colored(WARN, f"video sound silent — {mx['state']}")
+                elif not mx["playing"]:
                     imgui.push_text_wrap_pos(0.0)   # (longer than the pane's narrow widths)
                     imgui.text_disabled("silent until an on-air channel's sound is on (media)")
                     imgui.pop_text_wrap_pos()
@@ -3259,18 +3268,17 @@ class Panel:
             imgui.text_disabled("no source — the shape spins on its own")
 
         # transport
-        if a.mode == "file":
-            self._button("audio.play", "Pause" if a.playing else "Play")
+        if a["mode"] == "file":
+            self._button("audio.play", "Pause" if a["playing"] else "Play")
             beside(button_w("Restart"))
             self._button("audio.restart", "Restart")
-            pos, dur = a.position(), a.duration()
+            pos, dur = a["position"], a["duration"]
             clock = (f"{int(pos // 60)}:{int(pos % 60):02d} / "
                      f"{int(dur // 60)}:{int(dur % 60):02d}")
             beside(_readout_width(clock))           # measured as printed (a 100-minute set)
             imgui.align_text_to_frame_padding()
             _readout(clock, DIM)
         imgui.spacing()
-
 
     def _page_graph(self, dt: float) -> None:
         """Both graphs on one canvas, edited through `graphview.Edit` (ui_graph.py)."""
@@ -3425,35 +3433,40 @@ class Panel:
         self._publish_lines()
         imgui.spacing()
         self._section("midi")
-        if "desk.slew" in self.reg:     # knob smoothing (a registry with no table lacks it)
+        c = ui_client.of(self)
+        if c is None:
+            return
+        if c.describe("desk.slew") is not None:   # knob smoothing (a registry with no table lacks it)
             self._row("desk.slew")
         self._desk_log()
         self._learn_status()
-        if "desk.pad.feel" in self.reg:    # the sticks' feel (routing._register_pad_feel)
+        if c.describe("desk.pad.feel") is not None:   # the sticks' feel (routing._register_pad_feel)
             imgui.spacing()
             self._section("gamepad")
             # the feel (a spring's loadable patch beside it) and its two knobs, the
             # feel's shape over the feel working live beside them, as tall as
             # they are (ui_feel) — beside, since the page has no height to spare
-            feel = self.router.source_feel("axis") if self.router is not None else None
+            said = c.feel("axis")
+            feel = Motion(**said) if said is not None else None
             plotted = feel is not None and feel.on
             sp = imgui.get_style().item_spacing.x
             avail = imgui.get_content_region_avail().x
             plot_w = min(self.PAD_FEEL_W, avail * 0.4)
             ctl = (avail - plot_w - sp - LABEL_W
                    if plotted else -1)          # a control's width, after its label
-            mode = self.reg["desk.pad.feel"].text()
+            mode = self._view("desk.pad.feel").text()
+            spring = c.view("desk.pad.spring")
             imgui.begin_group()
-            if mode == "spring" and feel is not None and "desk.pad.spring" in self.reg:
+            if mode == "spring" and feel is not None and spring is not None:
                 feel_w = max(ctl * 0.45, 60.0)
                 self._row("desk.pad.feel", feel_w)
                 imgui.same_line()
-                spring = self.reg["desk.pad.spring"]      # its loadable patches drawn as their curves
+                # its loadable patches drawn as their curves
                 picked = ui_feel.spring_picker("##desk.pad.spring", feel, ctl - feel_w - sp)
                 self._tip(spring)
                 self._ctx(spring)
                 if picked is not None:
-                    spring.set(spring.names.index(picked))
+                    self._choose(spring, spring.names.index(picked))
             else:
                 self._row("desk.pad.feel", ctl)
             for k in {"follow": ("attack", "release"),

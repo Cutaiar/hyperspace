@@ -402,6 +402,19 @@ def movers(surface: Any, by: Any, kinds: Iterable[str], held: str = "") -> list[
     return [{"id": n, "label": graphview.label_of(n)} for n in names]
 
 
+def feel(surface: Any, by: Any, scheme: str) -> dict[str, Any] | None:
+    """Lane scheme `scheme`'s own feel on client `by`'s deck, as its router
+    runs it (`Router.source_feel`: the axis's, the table's pad feel): a
+    `motion.Motion`'s fields, ``mode``, ``atk``, ``rel``, ``dur`` and
+    ``bounce``; None with no router."""
+    router = getattr(surface.deck_of(by), "router", None)
+    if router is None:
+        return None
+    m = router.source_feel(scheme)
+    return {"mode": m.mode, "atk": float(m.atk), "rel": float(m.rel), "dur": float(m.dur),
+            "bounce": float(m.bounce)}
+
+
 def learning(surface: Any, by: Any) -> str | None:
     """The id a Learn is armed on, on client `by`'s deck; None: none is."""
     return getattr(getattr(surface.deck_of(by), "learn", None), "learning", None)
