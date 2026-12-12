@@ -2476,17 +2476,20 @@ class Panel:
 
     # ---- meters ----
 
-    def meters(self, dt: float, role: str) -> bool:
+    def meters(self, dt: float, role: str, said: dict | None = None) -> bool:
         """Analyzer `role`'s meters, off the client's meters feed
         (``meters@<role>``, `surface.streams`): a bar per band, its input and
         its output, a click opening that band's strip (``open_band``). On the
         analyzer the desk controls, a meter has ``band.select``'s menu, so a
-        desk control learns from it, and a click sets it. False, drawing
-        nothing, while the feed has no such analyzer."""
+        desk control learns from it, and a click sets it. `said` is the
+        analyzer as its pane read it this frame (`PanelClient.analyzer`), read
+        here when not given. False, drawing nothing, while the feed has no
+        such analyzer."""
         c = ui_client.of(self)
         m = c.entry(f"{METERS}{role}") if c is not None else None
-        said = c.analyzer(role) if m is not None else None
-        if said is None:
+        if m is not None and said is None:
+            said = c.analyzer(role)
+        if m is None or said is None:
             return False
         sel_v = c.view("band.select") if said["controls"] else None
         # meter geometry per the reference (.meters / .meter .bar CSS):
@@ -2554,7 +2557,8 @@ class Panel:
                 if ctl:
                     self._choose(sel_v, i)
                 else:
-                    c.send(Command("open_band", role, {"band": i}), label=f"open band {name}")
+                    from . import ui_analyzers  # (late: it imports this module)
+                    ui_analyzers.open_band(self, role, i)
             if imgui.is_item_hovered():
                 lo, hi = edges[i]
                 tooltip(f"{name} {lo:.0f}–{hi:.0f} Hz{self._lane_plane(i, f'lane@{role}')}")

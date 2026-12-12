@@ -11,7 +11,7 @@ desk. A move stays until someone moves it back.
 - **A new controller:** drag it from the tray to a token, or click it and then the token.
 
 Each is said as it lands: on the line under the lanes and in the
-footer (`Library.say`). The board reads and moves through the panel's client
+footer (`PanelClient.note`, or `warn` for a move the file did not keep). The board reads and moves through the panel's client
 (`ui_client`) alone: who holds what is its `players` read, the tray its
 `loose`, and the moves are the control API's ``move_player``, ``register``,
 ``adopt`` and ``here`` (`surface.players`), which land through

@@ -88,7 +88,7 @@ def read(surface: Any, deck: Any, sid: str,
         return key, {"db": db, "freqs": freqs.copy(), "seconds": HIST_S}
     if sid.startswith(METERS):
         lst = _analyzer(surface, sid)
-        return None if lst is None else _meters(lst.chain)
+        return None if lst is None else _meters(lst.chain, unless)
     got = _lane(sid)
     if got is None or not known(surface, deck, sid):
         return None
@@ -105,15 +105,19 @@ def read(surface: Any, deck: Any, sid: str,
     return (value, name), {"value": value, "name": name}
 
 
-def _meters(chain: Any) -> tuple[tuple, dict[str, Any]]:
-    """An analysis's meters: (what the feed compares, what it sends)."""
+def _meters(chain: Any, unless: tuple | None = None) -> tuple[tuple, dict[str, Any] | None]:
+    """An analysis's meters: (what the feed compares, what it sends), the
+    second None when the first is `unless`. The names and edges move only
+    with the band set's shape (`layout_version`)."""
     n = chain.n
-    inp = [round(float(v), LEVEL_PLACES) for v in chain.inp[:n]]
-    out = [round(float(v), LEVEL_PLACES) for v in chain.out[:n]]
-    names = list(chain.band_names)
+    inp = tuple(round(float(v), LEVEL_PLACES) for v in chain.inp[:n])
+    out = tuple(round(float(v), LEVEL_PLACES) for v in chain.out[:n])
+    key = (inp, out, id(chain), getattr(chain, "layout_version", None))
+    if key == unless:
+        return key, None
     edges = [[float(lo), float(hi)] for lo, hi in (chain.edges(i) for i in range(n))]
-    return (tuple(inp), tuple(out), tuple(names), tuple(map(tuple, edges))), \
-        {"inp": inp, "out": out, "names": names, "edges": edges}
+    return key, {"inp": list(inp), "out": list(out), "names": list(chain.band_names),
+                 "edges": edges}
 
 
 def keep_spectra(surface: Any, watched: set[str]) -> None:

@@ -297,7 +297,7 @@ def _meters(panel, client, device, a: dict) -> None:
     feed), else one bar per band: its lane as a route reads it, on the fast
     feed (resting while its source is not live)."""
     draw = getattr(panel, "meters", None)
-    if draw is not None and draw(imgui.get_io().delta_time, device.role):
+    if draw is not None and draw(imgui.get_io().delta_time, device.role, a):
         return
     got = client.entry(LANES.format(device.role))
     values = (got or {}).get("values") or []
