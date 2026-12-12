@@ -3,7 +3,6 @@ replaces the patch layer's rows, and a note row's light is one rule."""
 
 # ruff: noqa: F811
 
-from types import SimpleNamespace as NS
 
 import pytest
 from support.midi import FakeIn, FakeOut, rig  # noqa: F401
@@ -13,6 +12,7 @@ from hyperspace.learn import blocked
 from hyperspace.midi import MidiIO
 from hyperspace.params import CHASE_PARAM, Registry
 from hyperspace.routing import Binding, Bindings, latch_refusal
+from hyperspace.surface import desks
 
 SHIFT = apc40.N_SHIFT
 DESK = {"role": "apc40", "kind": "midi", "enabled": True, "port": "APC40", "profile": "apc40"}
@@ -163,6 +163,6 @@ def test_a_note_rows_light_is_one_rule_for_the_device_and_the_screen(target, op,
     assert sent, "the device sent no light"
     device = 2 if sent[-1] == apc40.GREEN else 1 if sent[-1] == apc40.YELLOW else 0
     assert sent[-1] in (apc40.GREEN, apc40.YELLOW, 0)
-    colour = ui_desk._led(NS(reg=reg), b)
+    colour = ui_desk.led(ui_desk.row_of(desks.row_table(b)), desks.shows(reg, b))
     screen = (0 if colour is None else 2 if colour == ui_desk._LED[apc40.GREEN] else 1)
     assert device == screen == level

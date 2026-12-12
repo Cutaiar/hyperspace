@@ -1368,6 +1368,17 @@ def meta_refusal(pid: str | None) -> str | None:
     return PER_DECK_WORDS.format(pid=pid) if is_per_deck_meta_id(pid) else None
 
 
+def desk_target(p: Param) -> bool:
+    """Can a desk control be put on param `p`? Not on text (a knob cannot set
+    it), not on SHIFT's own param, not on the desk's SAVE (a learned toggle or
+    key would latch it on, and every bank pad's tap would then make a new
+    loadable patch), and not on a meta param (`meta_refusal`): a desk row
+    lands on the patch layer. The one rule the desk rows' target combo, the
+    menu's "Learn desk" and a picked control's offer go by."""
+    return (p.kind is not Kind.TEXT and p.id not in (SHIFT_PARAM, SAVE_PARAM)
+            and meta_refusal(p.id) is None)
+
+
 def meta_row_refusal(b: Binding, target: str | None = None) -> str | None:
     """`meta_refusal` for row `b` (aimed at `target`, when it is moving), but
     only if the row is a loadable patch's. The line is `is_meta_row`, what the
@@ -1495,7 +1506,7 @@ def led_shade(b: Binding, p: Param) -> str:
 def fine_gives_way(rows: Iterable[Binding], number: int, channel: int) -> bool:
     """Does an enabled row name the FINE button (any layer)? That row is the
     owner's, and the button gives way (an off row does not count). The one
-    rule `midi.MidiIO._fine_control` acts on and `ui_desk` draws."""
+    rule `midi.MidiIO._fine_control` acts on and the desk diagram draws by (`surface.desks`)."""
     return any(b.enabled and b.kind == "note" and b.number == number
                and b.channel in (None, channel) for b in rows)
 
