@@ -9,7 +9,7 @@ sends them: verbs on the device `id` names by its role (`kinect.KinectDevice`,
   queued (`KinectDevice.request`) for the device's own thread, which serves
   it between two reads; what it did is the telemetry's ``said``.
 - ``place``: one or more of ``near``, ``far``, ``centre``, ``step`` and
-  ``mirror`` for this run, checked as the entry's are (`kinect.placed`),
+  ``mirror`` for this run, checked as the entry's are (`kinectspec.placed`),
   then taken (`KinectDevice.place`). Never saved: the entry is the shared
   device list's, which a role's entry is never rewritten in.
 
@@ -30,8 +30,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from .. import cropquads, kinect
-from ..kinectspec import PLACEMENT, check
+from .. import cropquads
+from ..kinectspec import PLACEMENT, check, placed
 from .commands import Command
 from .refusal import BAD_COMMAND, BAD_VALUE, NO_NODE, REFUSED, Refusal
 
@@ -78,7 +78,7 @@ def check_command(regs: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Ref
     changes = {k: v for k, v in cmd.args.items() if k in PLACEMENT}
     if not changes:
         return Refusal(BAD_COMMAND, NO_PLACE.format(role=cmd.id, names=", ".join(PLACEMENT)))
-    _, why = kinect.placed(dev.options, changes)
+    _, why = placed(dev.options, changes)
     if why:
         return Refusal(BAD_VALUE, why)
 

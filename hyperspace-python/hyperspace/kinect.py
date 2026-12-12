@@ -75,7 +75,7 @@ import queue
 import sys
 import threading
 import time
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -88,12 +88,13 @@ from .kinectspec import (
     IR_MAX,
     IR_MIN,
     LEDS,
-    PLACEMENT,
     RADAR_COLS,
     TILT_MAX,
     H,
+    Options,
     W,
     check,
+    placed,
 )
 from .media.frame import MediaFrame
 from .media.live import SharedSource
@@ -124,68 +125,6 @@ _FAR_GREY, _NEAR_GREY = 40, 255     # the depth picture's shades at `far` and at
 
 class Fault(Exception):
     """Said as it is on the status line."""
-
-
-@dataclass(frozen=True)
-class Options:
-    """An entry's settings, checked."""
-
-    index: int = 0
-    near: float = 0.5
-    far: float = 4.5
-    centre: float = 2.0
-    step: int = 2
-    mirror: bool = True
-    colors: bool = False
-    motor: bool = True
-    infrared: bool = False      # not the entry's: this run's video choice (`colors` and this exclude each other)
-
-    @property
-    def video(self) -> str:
-        """The one video stream that runs: colour and infrared exclude each other."""
-        return "color" if self.colors else "ir" if self.infrared else "off"
-
-    @classmethod
-    def of(cls, entry: dict) -> Options:
-        def number(key: str, default: float) -> float:
-            v = entry.get(key, default)
-            if isinstance(v, bool) or not isinstance(v, int | float) or not math.isfinite(v):
-                raise ValueError(f"{key} = {v!r} is not a number")
-            return float(v)
-
-        def whole(key: str, default: int, lo: int, hi: int) -> int:
-            v = entry.get(key, default)
-            if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
-                raise ValueError(f"{key} = {v!r} is not a whole number from {lo} to {hi}")
-            return v
-
-        def flag(key: str, default: bool) -> bool:
-            v = entry.get(key, default)
-            if not isinstance(v, bool):
-                raise ValueError(f"{key} = {v!r} is not true or false")  # noqa: TRY004
-            return v
-
-        o = cls(whole("index", 0, 0, 15), number("near", 0.5), number("far", 4.5),
-                number("centre", 2.0), whole("step", 2, 1, 16),
-                flag("mirror", True), flag("colors", False), flag("motor", True))
-        if not 0.0 <= o.near < o.far:
-            raise ValueError(f"near = {o.near:g} and far = {o.far:g}: 0 <= near < far")
-        return o
-
-
-def placed(o: Options, changes: dict) -> tuple[Options | None, str]:
-    """`o` with `changes` to its `near`, `far`, `centre`, `step` or `mirror`,
-    checked as an entry's are: ``(options, "")``, or ``(None, why)``."""
-    bad = set(changes) - set(PLACEMENT)
-    if bad:
-        return None, f"{', '.join(sorted(bad))}: not a placement setting"
-    try:
-        now = {k: v for k, v in asdict(o).items() if k in PLACEMENT}
-        got = Options.of({**now, **changes})
-    except ValueError as e:
-        return None, str(e)
-    return replace(o, near=got.near, far=got.far, centre=got.centre, step=got.step,
-                   mirror=got.mirror), ""
 
 
 def deproject(depth: np.ndarray, focal: float, o: Options,

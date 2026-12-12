@@ -9,7 +9,7 @@ from imgui_bundle import imgui
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import crops, devices, graphview, kinect, ui, ui_client, ui_graph, ui_kinect
+from hyperspace import crops, devices, graphview, kinect, ui, ui_client, ui_graph, ui_kinect, undo
 
 # a window of its own: "side" is tests/panel/test_selection.py's, and a layout saved under it (imgui.ini) reaches that test
 PANE_WINDOW = "kinect.pane.test"
@@ -350,6 +350,25 @@ def test_crop_quads_are_edits_of_the_loaded_patch(rig, monkeypatch):
     d.run(d.click("kinect.crop.pick.0"), d.park(), d.click("kinect.crop.remove"), d.park(), d.wait(2))
     assert len(_patch_crop(rig)) == 1 and _patch_crop(rig)[0].on is False
     assert dev.asked == [] and dev.placed == []
+
+
+def test_a_crop_the_engine_refuses_is_said_under_the_crop_and_lands_nothing(rig, monkeypatch):
+    """A crop while a step is held on the deck waits, refused in the engine's words: the
+    pane says them under the crop until the next crop is heard."""
+    e = ui_graph.render_edit(rig.panel)
+    assert graphview.render_add(e, "cloud") is None
+    assert graphview.set_cloud_device(ui_graph.render_edit(rig.panel), e.added, Dev.role) is None
+    said = _said_words(monkeypatch)
+    p = Pane(rig, monkeypatch, Dev(), ui_graph.SIDE_W, height=2600)
+    u = undo.Undo(rig.reg, rig.router.table)
+    undo.install(u)
+    try:
+        undo.keep_open("a dial held", u)
+        p.d.run(p.d.click("kinect.crop.add"), p.d.park(), p.d.wait(2))
+    finally:
+        undo.install(None)
+    assert _patch_crop(rig) == ()
+    assert any("the graph's verbs wait until it is let go" in w for w in said[-5:])
 
 
 def test_the_crop_quads_are_drawn_from_above_and_as_the_sensor_sees_them():

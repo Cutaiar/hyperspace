@@ -48,9 +48,14 @@ rates, the counts, how much of the picture read, the nearest and median
 depth, the tilt, its motor, the accelerometer and libfreenect's last line.
 The pictures themselves stay on the MEDIA page (`kinect:<role>/depth`).
 
-The device itself (its telemetry, options and status, its `watch`, its body
-tracker and the fit's weights) the pane reads and sets on the device object
-GRAPH hands it.
+What a ``place`` or ``crop`` command is refused with, or the device says of
+it, stays under its section until the next one is heard.
+
+The rest the pane reads and drives on the device object GRAPH hands it, not
+through the client: the telemetry, options and status it draws; `watch`,
+called each frame it draws, which has the device's thread measure; and the
+body tracker, asked for the body (`want`), re-seeded (`reset`) and given the
+fit's weights, budget and height in place.
 
 View state only (`_state`): a slider's value while it is being edited. Ids
 are `kinect.*`, after the ``##``."""
@@ -79,7 +84,7 @@ from .kinectspec import (
     H,
     W,
 )
-from .surface import Command
+from .surface import Command, Reply
 
 KEY = "kinect.pane"
 TILT_STEP = 0.5                     # the tilt slider's detent, degrees
@@ -146,6 +151,17 @@ def _state(panel, role: str) -> dict:
     all_ = panel.__dict__.setdefault(KEY, {})
     return all_.setdefault(role, {"tilt": None, "ir": None, "exposure": None, "held": set(),
                                   "body": False, "crop": 0, "crop_drag": None})
+
+
+def _heard(st: dict, key: str):
+    """What a command's reply leaves under the section whose words are `st[key]`:
+    its refusal, else what the device said of it ("" for nothing)."""
+    def heard(r: Reply) -> None:
+        if not r.ok and r.refusal is not None:
+            st[key] = r.refusal.words
+        else:
+            st[key] = str(r.results[0].get("said") or "") if r.results else ""
+    return heard
 
 
 def _gap(n: float = 2) -> None:
@@ -237,7 +253,7 @@ def body(panel, dev) -> None:
     _infrared(panel, dev, t, st, why("ir"))
     _video(panel, dev, t, st, why)
     _streams(panel, dev, why("restart"), why("reconnect"))
-    _placement(panel, dev)
+    _placement(panel, dev, st)
     _crop(panel, dev, t, st, cloud, quads)
     _telemetry(t)
 
@@ -643,7 +659,7 @@ def _streams(panel, dev, why_restart: str, why_reconnect: str) -> None:
     imgui.end_disabled()
 
 
-def _placement(panel, dev) -> None:
+def _placement(panel, dev, st: dict) -> None:
     _head("placement")
     o = dev.options
     settings = (("near", o.near, 0.0, max(o.far - 0.05, 0.0), "%.2f m"),
@@ -654,7 +670,8 @@ def _placement(panel, dev) -> None:
 
     def place(name: str, v) -> None:
         if client is not None:
-            client.send(Command("place", role, {name: v}), label=f"kinect {name}")
+            client.send(Command("place", role, {name: v}), label=f"kinect {name}",
+                        heard=_heard(st, "place_said"))
 
     for name, v, lo, hi, fmt in settings:
         got = _field(panel, name, name, v, lo, hi, fmt)
@@ -666,6 +683,8 @@ def _placement(panel, dev) -> None:
     changed, mirror = ui.checkbox("mirror##kinect.mirror", bool(o.mirror))
     if changed:
         place("mirror", mirror)
+    if st.get("place_said"):
+        _why(st["place_said"])
     _why(NOT_SAVED)
 
 
@@ -705,9 +724,16 @@ def _crop(panel, dev, t, st: dict, cloud: str, quads: tuple) -> None:
     client = ui_client.of(panel)
 
     def land(new) -> None:
-        if client is not None:
-            client.send(Command("crop", cloud, {"quads": [cropquads.row_of(q) for q in new]}),
-                        label=f"crop {cloud}")
+        if client is None:
+            return
+        said = _heard(st, "crop_said")
+
+        def heard(r: Reply) -> None:
+            st["crop_waiting"] = False          # the quads dragged are shown until it is heard
+            said(r)
+        st["crop_waiting"] = True
+        client.send(Command("crop", cloud, {"quads": [cropquads.row_of(q) for q in new]}),
+                    label=f"crop {cloud}", heard=heard)
 
     if quads:
         st["crop"] = min(max(int(st["crop"]), 0), len(quads) - 1)
@@ -746,9 +772,11 @@ def _crop(panel, dev, t, st: dict, cloud: str, quads: tuple) -> None:
                 st["crop_drag"] = (*quads[:i], q, *quads[i + 1:])
             if got.let_go:
                 land((*quads[:i], q, *quads[i + 1:]))
-        if not dragging:
+        if not dragging and not st.get("crop_waiting"):
             st["crop_drag"] = None
         _why(CROP_WHICH.format(cloud=cloud))
+    if st.get("crop_said"):
+        _why(st["crop_said"])
 
 
 def _crop_view(o, t, quads, sel: int) -> None:

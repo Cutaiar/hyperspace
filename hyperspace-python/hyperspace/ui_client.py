@@ -17,7 +17,8 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   labelled ``panel: <label>`` (none for a param undo does not keep, a panel
   setting), in the scene-setter slot after the panel's frame: the write shows
   in the next frame's picture. Until it lands, what the frame wrote is what
-  `base` and `entry` read, so a handle follows the hand.
+  `base` and `entry` read, so a handle follows the hand. A page that shows
+  what its command said passes `heard`, handed the reply in the slot.
 - **Dragging** (`drag`): a gesture. The first write of a drag begins it,
   each later one performs it (latest-wins: at most one lands a frame), and
   it ends once no button is down and `linger` seconds have passed with no
@@ -216,10 +217,12 @@ class PanelClient:
 
     # ---- writing ----
 
-    def send(self, *commands: Command, label: str = "") -> None:
-        """`commands` as one batch: one undo step, landed in the next scene-setter slot."""
+    def send(self, *commands: Command, label: str = "",
+             heard: Callable[[Reply], None] | None = None) -> None:
+        """`commands` as one batch: one undo step, landed in the next
+        scene-setter slot; `heard`, given, is handed its reply there."""
         self._wrote(commands)
-        self.send_batch(Batch(self.me.id, tuple(commands), label))
+        self.send_batch(Batch(self.me.id, tuple(commands), label), heard)
 
     def drag(self, key: str, *commands: Command, label: str = "", linger: float = 0.0) -> None:
         """`commands` as this frame's write of drag `key`: its gesture begun
@@ -250,10 +253,13 @@ class PanelClient:
             if "on" in c.args:
                 self.pending[c.id] = {"value": bool(c.args["on"]), "norm": float(bool(c.args["on"]))}
 
-    def send_batch(self, batch: Batch) -> None:
-        busy = self.device.send(self.me, batch, self._heard)
+    def send_batch(self, batch: Batch, heard: Callable[[Reply], None] | None = None) -> None:
+        told = self._heard if heard is None else lambda r: (self._heard(r), heard(r))
+        busy = self.device.send(self.me, batch, told)
         if busy is not None:
             self.said = busy.words
+            if heard is not None:
+                heard(Reply(False, busy))
 
     def _heard(self, reply: Reply) -> None:
         self.said = reply.refusal.words if not reply.ok and reply.refusal is not None else ""
