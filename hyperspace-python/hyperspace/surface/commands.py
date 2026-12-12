@@ -60,6 +60,9 @@ The verbs and their arguments (`VERBS`):
   ``source`` into `id` taken out (only those of ``op``, given); ``enable``:
   those routes switched ``on`` or off. The table's verbs (`rows`), landed
   through the binding table's own doors, in the ``panel`` role alone.
+- ``add_voice``: an extra envelope in the bank `id` names (``env``);
+  ``remove_voice``: the extra envelope `id` names (``env.7``). The envelope
+  bank's verbs (`seq`), each a batch of its own, in the ``panel`` role alone.
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -110,6 +113,8 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unroute": ((), ("source", "op")),
     "enable": ((), ("source", "op", "on")),
     "link": (("on",), ()),
+    "add_voice": ((), ()),
+    "remove_voice": ((), ()),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
@@ -119,6 +124,7 @@ ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS)
 GRAPH_VERBS = ("wire", "unwire", "drop")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
 TABLE_VERBS = ("route", "unroute", "enable")
+BANK_VERBS = ("add_voice", "remove_voice")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
 NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",),

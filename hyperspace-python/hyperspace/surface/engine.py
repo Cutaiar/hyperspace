@@ -51,10 +51,12 @@ from ..pointer import Pointer
 from ..routing import is_macro
 from . import learns, pictures, rows
 from . import library as libverbs
+from . import seq as bank
 from . import tempo as clock_api
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
     ALONE,
+    BANK_VERBS,
     GRAPH_VERBS,
     LEARN_VERBS,
     LIBRARY_VERBS,
@@ -301,6 +303,11 @@ class Surface:
         (`tempo.reading`); None: the deck has none."""
         return clock_api.reading(getattr(self.deck_of(by), "clock", None))
 
+    def sequencer(self, by: Client) -> dict[str, Any] | None:
+        """`by`'s deck's step sequencer and envelope bank as they stand
+        (`seq.reading`); None: the deck has no sequencer or no envelopes."""
+        return bank.reading(self.deck_of(by))
+
     def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
         """What changed of `by`'s watched ids since it last took them."""
         feed = getattr(by, "feed", None)
@@ -360,7 +367,8 @@ class Surface:
             return self._refused(r, deck)
 
         alone = [x.verb for x in batch.commands
-                 if x.verb in ALONE or x.verb in GRAPH_VERBS or x.verb in LIBRARY_VERBS]
+                 if x.verb in ALONE or x.verb in GRAPH_VERBS or x.verb in LIBRARY_VERBS
+                 or x.verb in BANK_VERBS]
         if alone and (len(batch.commands) > 1 or batch.gesture is not None):
             return refused(Refusal(BAD_COMMAND, f"{alone[0]} is a batch of its own, in no gesture"))
         landings: list[Landing] = []
@@ -374,9 +382,9 @@ class Surface:
             if isinstance(got, Refusal):
                 return refused(got.placed(i))
             landings.append(got)
-            if cmd.verb in GRAPH_VERBS:
-                stacks.add("graph")
-            elif cmd.verb in TABLE_VERBS:       # the loaded patch's routes: the deck's stack
+            if cmd.verb in GRAPH_VERBS or cmd.verb == "remove_voice":
+                stacks.add("graph")     # (a step that carries the library's marks)
+            elif cmd.verb in TABLE_VERBS or cmd.verb in BANK_VERBS:   # the deck's stack
                 stacks.add("deck")
             elif (cmd.verb not in NO_ID and cmd.verb not in LEARN_VERBS
                   and cmd.verb not in LIBRARY_VERBS and _watched(deck, cmd.id)):
@@ -472,14 +480,14 @@ class Surface:
 
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
-        select, an undo, a redo, an answer, a Learn verb or a table verb writes
-        no base of its own: none for those; a table they change is a `table`
-        event), and
+        select, an undo, a redo, an answer, a Learn verb, a table verb or a bank
+        verb writes no base of its own: none for those; a table they change is
+        a `table` event, a voice added or removed a `params` event), and
         a `library` event for each library verb, its verb and group: a load
         writes the group's values, which a reader reads again."""
         ids = list(dict.fromkeys(x.id for x in commands
                                  if x.verb not in (*NO_ID, "answer", *LEARN_VERBS, *LIBRARY_VERBS,
-                                                    *TABLE_VERBS)))
+                                                    *TABLE_VERBS, *BANK_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
@@ -589,6 +597,9 @@ class Surface:
             return libverbs.check(self, deck, cmd)
         if cmd.verb in TABLE_VERBS:
             return rows.check(self, deck, cmd, self.words(deck))
+        if cmd.verb in BANK_VERBS:
+            stack = self._stack(deck, "deck")
+            return bank.check(deck, cmd, self.words(deck), bool(getattr(stack, "keeping", False)))
         p = deck.reg.get(cmd.id)
         if p is None:
             return Refusal(NO_PARAM, f"there is no param {cmd.id} on {self.words(deck)}")

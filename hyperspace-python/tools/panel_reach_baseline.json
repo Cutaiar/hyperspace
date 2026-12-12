@@ -21,7 +21,6 @@
  "ui_players": {"reaches": 66, "undo": 0},
  "ui_playlist": {"reaches": 14, "undo": 0},
  "ui_routing": {"reaches": 428, "undo": 6},
- "ui_seq": {"reaches": 66, "undo": 2},
  "ui_shape": {"reaches": 17, "undo": 0},
  "ui_spectrogram": {"reaches": 12, "undo": 0},
  "ui_surface": {"reaches": 429, "undo": 0}

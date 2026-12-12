@@ -13,7 +13,8 @@ LEAVES = {
     "tempo": set(),
     "linkfollow": set(),
     "lfo": {"modbank", "writes"},
-    "envelope": {"modbank", "writes"},
+    "adsr": set(),
+    "envelope": {"adsr", "modbank", "writes"},
     "sequencer": {"writes"},
 }
 

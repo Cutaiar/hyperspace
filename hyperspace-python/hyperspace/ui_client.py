@@ -15,6 +15,8 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   `Param` gives them, so a widget's drawing reads either.
 - **The clock** (`tempo`): the one clock as it stands, its tempo, beat, tap
   burst and Link, read once a frame.
+- **The sequencer** (`sequencer`): the step grid, its playhead and the
+  envelope bank as they stand, read once a frame.
 - **Writing** (`send`): commands, landed whole by the engine as one undo step
   labelled ``panel: <label>`` (none for a param undo does not keep, a panel
   setting), in the scene-setter slot after the panel's frame: the write shows
@@ -67,6 +69,7 @@ class PanelClient:
     _missing: set[str]
     _armed: tuple[str | None, ...]
     _clock: tuple[dict[str, Any] | None, ...]
+    _seq: tuple[dict[str, Any] | None, ...]
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -98,6 +101,7 @@ class PanelClient:
         d.setdefault("_missing", set())         # ids the deck lacked, until an event says again
         d.setdefault("_armed", ())              # (the id a Learn is armed on,) once read this frame
         d.setdefault("_clock", ())              # (the clock's reading,) once read this frame
+        d.setdefault("_seq", ())                # (the sequencer's reading,) once read this frame
 
     # ---- the frame ----
 
@@ -111,6 +115,7 @@ class PanelClient:
         self._kept()
         self._armed = ()
         self._clock = ()
+        self._seq = ()
         self._stale()
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching:
@@ -205,6 +210,14 @@ class PanelClient:
         if not self._clock:
             self._clock = (self.api.tempo(self.me),)
         return self._clock[0]
+
+    def sequencer(self) -> dict[str, Any] | None:
+        """The step sequencer and its envelopes as they stand (`Surface.sequencer`:
+        the grid, the playhead, the bank and each envelope's knobs and level),
+        read once a frame. None: the deck has no sequencer."""
+        if not self._seq:
+            self._seq = (self.api.sequencer(self.me),)
+        return self._seq[0]
 
     def _stale(self) -> None:
         """Forget the descriptions an event since the last frame may have
@@ -574,8 +587,9 @@ def _buttons_down() -> bool:
 
 
 class _PanelDeck:
-    """The deck a panel's own client lands on: its registry, and the Learn and
-    the clock the panel holds; no table, so no performer."""
+    """The deck a panel's own client lands on: its registry, and the Learn, the
+    clock, the sequencer and the envelopes the panel holds; no table, so no
+    performer."""
 
     table = router = None
 
@@ -589,6 +603,14 @@ class _PanelDeck:
     @property
     def clock(self) -> Any:
         return getattr(self.panel, "clock", None)
+
+    @property
+    def seq(self) -> Any:
+        return getattr(self.panel, "seq", None)
+
+    @property
+    def envs(self) -> Any:
+        return getattr(self.panel, "envs", None)
 
 
 def frame(panel: Any) -> None:
