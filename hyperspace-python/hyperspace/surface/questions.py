@@ -235,7 +235,7 @@ def route_pair_question(qid: str, deck: Any, ask: learning.PairAsk, asker: str) 
     q = pair_question(qid, deck, ask)
     cur = ask.table.owner(ask.new.target)
     q.asker, q.mark, q.marker = asker, route_mark(deck), route_mark
-    q.detail = {"target": ask.new.target,
+    q.detail = {"target": ask.new.target, "asks": learning.row_words(ask.new),
                 "lets_go": None if cur is None else cur.describe(),
                 "meta": any(learning.is_meta_row(x) for x in ask.rows)}
     return q

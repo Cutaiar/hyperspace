@@ -454,6 +454,7 @@ def _stale_in_the_modal(how, request):
     frame(panel)
     assert ui_routing.route_asked(panel) is None
     assert not ui_routing._state(panel)["modal"] and not learn.held
+    assert "nothing landed" in learn.last and UP_DOWN not in learn.last   # said in words, not by id
     for choice in (KEEP_BOTH, TAKE_OVER):
         reply = ui_routing.answer_question(panel, asked, choice)
         assert not reply.ok and "withdrawn" in reply.refusal.words
