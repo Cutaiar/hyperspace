@@ -304,15 +304,18 @@ _NONE = object()           # `saving(None)`: no panel's layout, even the host's
 
 
 class carried:
-    """A layout a client's batch carries, for ``with saving(carried(given)):``:
-    `given` maps node ids to [x, y], or to None for a node the client has no
-    position for; every other node keeps the owner's map's."""
+    """A layout a client's batch carries for `owner`'s map, for ``with
+    saving(carried(owner, given)):``: `given` maps node ids to [x, y], or to
+    None for a node the client has no position for; every other node keeps
+    the map's, and any other owner its own map."""
 
-    def __init__(self, given: dict[str, Any]) -> None:
-        self.given = dict(given)
+    def __init__(self, owner: Any, given: dict[str, Any]) -> None:
+        self.owner, self.given = owner, dict(given)
 
     def placed(self, owner: Any) -> dict[str, list[float]]:
         base = getattr(owner, "layout", None) or {}
+        if owner is not self.owner:
+            return {k: list(v) for k, v in base.items()}
         out = {k: list(v) for k, v in base.items() if k not in self.given}
         out.update({k: list(v) for k, v in self.given.items() if v is not None})
         return out

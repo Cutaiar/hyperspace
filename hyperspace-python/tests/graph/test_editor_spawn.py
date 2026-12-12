@@ -148,7 +148,13 @@ def test_save_as_patch_writes_its_own_file_only(rig):
     after = files(home)
     assert {k for k in after if before.get(k) != after[k]} == {"patches/my-wash.json"}
     assert set(before) <= set(after) and pre.groups[0]["patch"] == "my-wash"
-    # an update writes the same text
+    # an update writes the same text, its form filled from the patch's own name and note
+    assert save_as_patch(panel, gid, "my wash", "soft") is None
+    ui_graph.open_patch_form(panel, SimpleNamespace(id=gid, name="the group", patch="my-wash"),
+                             update=True)
+    assert ui_graph._state(panel)["patch_form"] == [gid, "my wash", "soft"]
+    assert save_as_patch(panel, gid, "my wash") is None
+    after = files(home)
     assert save_as_patch(panel, gid, "my wash") is None
     assert files(home) == after
     # another patch of that name is never replaced

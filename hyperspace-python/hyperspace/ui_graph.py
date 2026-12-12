@@ -4362,10 +4362,12 @@ def _saved_layout(panel, view: graphmodel.View | None, gid: str) -> dict:
 
 def open_patch_form(panel, g, update: bool = False) -> None:
     """The side pane's name / note form for group `g`: its name (or, to
-    update, the patch's own name and note) filled in."""
+    update, the patch's own name and note, the patches read asked at the
+    click) filled in."""
     name, note = g.name, ""
-    row = next((r for r in patch_list(panel) if r["slug"] == g.patch), None) \
-        if update and g.patch else None
+    client = ui_client.of(panel) if update and g.patch else None
+    rows = (client.patches() or []) if client is not None else []
+    row = next((r for r in rows if r["slug"] == g.patch), None)
     if row is not None:
         name, note = row["title"] or g.name, row["note"]
     _state(panel)["patch_form"] = [g.id, name, note]

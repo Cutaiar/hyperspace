@@ -19,7 +19,7 @@ poll, never once a frame.
 ``save_patch`` (`save`): group `id` of the loaded patch cut out and written
 as the library's patch ``name``, with ``note`` (`Edit.save_patch`). Its
 ``layout`` is the client's positions of the group's nodes (``{node id:
-[x, y]}``; null: a node it has no position for), which the file takes
+[x, y]}``, in whole layout units; null: a node it has no position for), which the file takes
 (`library.carried`, `saving`): a save writes the saving client's layout. The
 group then names the patch, the batch's one undo step; an update of the patch
 it already names changes nothing on the canvas and leaves no step. The
@@ -111,15 +111,15 @@ def _layout(given: Any) -> dict[str, list[float] | None] | Refusal:
         return Refusal(BAD_VALUE, f"save_patch takes layout as node ids to [x, y], not {given!r}")
     out: dict[str, list[float] | None] = {}
     for k, v in given.items():
-        if v is None:
-            out[str(k)] = None
+        if isinstance(k, str) and v is None:
+            out[k] = None
             continue
         if (not isinstance(k, str) or not isinstance(v, (list, tuple)) or len(v) != 2
                 or not all(isinstance(x, (int, float)) and not isinstance(x, bool)
                            and math.isfinite(x) for x in v)):
             return Refusal(BAD_VALUE, f"save_patch takes layout as node ids to [x, y], "
                                       f"not {k!r}: {v!r}")
-        out[k] = [v[0], v[1]]
+        out[k] = [round(float(v[0])), round(float(v[1]))]     # whole layout units, as a panel puts
     return out
 
 
@@ -145,7 +145,7 @@ def save(surface: Any, deck: Any, cmd: Any) -> Callable[[], dict[str, Any]] | Re
     def run(dry: bool) -> tuple[Any, str | None]:
         e = surface.spawn_edit(deck)
         e.dry = dry
-        with saving(carried(laid)):
+        with saving(carried(lp, laid)):
             return e, e.save_patch(cmd.id, name, note)
 
     _, why = run(True)
