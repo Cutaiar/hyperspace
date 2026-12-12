@@ -209,12 +209,34 @@ class PanelClient:
             self._missing.clear()
         self._seen = (deck, watch.seq, watch.run)
 
+    def library(self, group: str) -> dict[str, Any] | None:
+        """Library group `group` as a strip shows it (`Surface.library`); None: refused."""
+        got = self.api.library(self.me, group)
+        return got if isinstance(got, dict) else None
+
+    def effects(self, query: str = "") -> dict[str, Any] | None:
+        """The effect files the deck can add, by family (`Surface.effects`); None: refused."""
+        got = self.api.effects(self.me, query)
+        return got if isinstance(got, dict) else None
+
+    def picture(self, kind: str, pid: str, at: float | None = None) -> dict[str, Any] | None:
+        """Picture `pid` of `kind`: its texture handle and cell (`Surface.picture`);
+        None while it is not made, or refused."""
+        got = self.api.picture(self.me, kind, pid, at)
+        return got if isinstance(got, dict) else None
+
+    def ask_pictures(self, kind: str, ids: list[str], play: str | None = None) -> None:
+        """These pictures are shown this frame, and `play`'s loop plays (`Surface.ask_pictures`)."""
+        self.api.ask_pictures(self.me, kind, ids, play)
+
     # ---- writing ----
 
-    def send(self, *commands: Command, label: str = "") -> None:
-        """`commands` as one batch: one undo step, landed in the next scene-setter slot."""
+    def send(self, *commands: Command, label: str = "",
+             heard: Callable[[Reply], object] | None = None) -> None:
+        """`commands` as one batch: one undo step, landed in the next scene-setter
+        slot; `heard` is handed its reply then, after the client has read it."""
         self._wrote(commands)
-        self.send_batch(Batch(self.me.id, tuple(commands), label))
+        self.send_batch(Batch(self.me.id, tuple(commands), label), heard)
 
     def drag(self, key: str, *commands: Command, label: str = "", linger: float = 0.0) -> None:
         """`commands` as this frame's write of drag `key`: its gesture begun
@@ -245,8 +267,9 @@ class PanelClient:
             if "on" in c.args:
                 self.pending[c.id] = {"value": bool(c.args["on"]), "norm": float(bool(c.args["on"]))}
 
-    def send_batch(self, batch: Batch) -> None:
-        busy = self.device.send(self.me, batch, self._heard)
+    def send_batch(self, batch: Batch, heard: Callable[[Reply], object] | None = None) -> None:
+        answer = self._heard if heard is None else (lambda r: (self._heard(r), heard(r)))
+        busy = self.device.send(self.me, batch, answer)
         if busy is not None:
             self.said = busy.words
 

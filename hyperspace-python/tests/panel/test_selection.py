@@ -248,7 +248,7 @@ def test_an_lfo_nodes_view_is_its_whole_editor_its_scope_above_its_knobs(pane, m
     real_scope, real_where = ui_lfo.scope, ui_lfo.where
     monkeypatch.setattr(ui_lfo, "scope", lambda lf, *a, **k: (scoped.append(lf),
                                                               real_scope(lf, *a, **k))[1])
-    monkeypatch.setattr(ui_lfo, "where", lambda lf, clock: said.append(real_where(lf, clock))
+    monkeypatch.setattr(ui_lfo, "where", lambda lf, bpm: said.append(real_where(lf, bpm))
                         or said[-1])
     d.run(d.wait(1))
     node = next(n for n in ui_graph.view_of(r.panel).nodes if n.id == "lfo.2")

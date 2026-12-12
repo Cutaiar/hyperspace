@@ -48,7 +48,7 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import loadable, ui, ui_kit, undo
+from . import ui, ui_kit, undo
 from .groupwords import group_word
 from .library import (
     LOADABLE,
@@ -246,36 +246,34 @@ def _begin_naming(panel, key: str, seed: str) -> None:
 
 # ---- the strip ----
 
+SAVE_WORD = "save"      # the save chip's words
+
+
 def save_label(lib, group: str) -> str:
     """The save chip's words — "save" (one tier: every save writes the
     loaded patch's own file; kept as a function for ROUTING's head)."""
-    return "save"
+    return SAVE_WORD
 
 
 def save_tip(lib, group: str) -> str:
     """The save chip's hover, in the label's terms."""
-    cur = lib.current(group)
+    return save_words(lib.current(group), unsaved_patch(lib, group))
+
+
+def save_words(cur: str | None, unsaved: bool) -> str:
+    """The save chip's hover for current patch `cur` (None: none loaded),
+    `unsaved` when it was never opened from a file."""
     if cur is None:
         return "No patch loaded: as saves the settings as a new one"
-    if unsaved_patch(lib, group):
+    if unsaved:
         return "Save the settings as a new patch (this one was never opened from a file)"
     return f"Write the settings over {cur} (the old file goes to the trash)"
 
 
 def unsaved_patch(lib, group: str) -> bool:
-    """Was the loaded patch never opened from a file — `new`'s blank one or
-    the launch's default (`LoadedPatch.unsaved`), or a name with no file
-    behind it? Save then acts as the as chip, so a look nobody opened from disk
-    never writes over the file that happens to share its name (a library
-    with a patch called `untitled` or `hypercube` keeps it). The flag is
-    the landing's, carried by the undo marks (`library.Marks`), so undoing
-    New hands back a patch with a file and its save writes that file."""
-    loaded_patch = getattr(lib, "loaded_patch", None) if group == LOADABLE else None
-    if loaded_patch is None:
-        return False
-    cur = lib.current(group)
-    return bool(getattr(loaded_patch, "unsaved", False)) or (
-        cur == loadable.UNTITLED_PATCH and lib.path_of(group, cur) is None)
+    """Was the loaded patch never opened from a file (`Library.unsaved`)? Save
+    then acts as the as chip."""
+    return lib.unsaved(group)
 
 
 def save_chip(panel, group: str, label: str, lit: bool, *, key: str | None = None) -> bool:
