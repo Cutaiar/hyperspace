@@ -18,6 +18,9 @@ feed, and the fast feeds it subscribed to.
   the graph, so a client fetches them once and again on a ``graph`` event.
   Asked for by id (`described`), they say besides what a control drawing
   each needs: its fader marks, its readouts at its ends, a taper's detents.
+- **By shape** (`matching`, `wires`): the ids of the params whose id has a
+  form, and what a node's picture is wired into, read at once: what a page
+  asks of the params and the graph before it draws them.
 - **The event feed** (`Watch`) says what changed, never values: a batch's
   writes and who sent them, the write serial moved, a deck's graph landed
   (its new epoch), a deck's table changed, a patch loaded or saved, a
@@ -53,6 +56,7 @@ from __future__ import annotations
 
 import collections
 import itertools
+import re
 import secrets
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -342,6 +346,24 @@ def shape(i: Any) -> dict[str, Any] | None:
             "dims": sh.dims, "family": sh.family, "sym": sh.sym,
             "corners": int(g.get("corners", g["n"])), "edges": int(g["m"]),
             "fractal": fractal.spec_of(i) is not None}
+
+
+def matching(surface: Any, by: Any, pattern: str) -> list[str]:
+    """The ids of client `by`'s deck's params that `pattern`, a regular
+    expression, matches whole, in the registry's order."""
+    form = re.compile(pattern)
+    return [p.id for p in surface.deck_of(by).reg if form.fullmatch(p.id)]
+
+
+def wires(surface: Any, by: Any, node: str) -> list[dict[str, str]]:
+    """What node `node`'s picture goes into in client `by`'s deck's loaded
+    patch: each wire from it straight, its ``node`` and ``port``; none with
+    no graph."""
+    gs = getattr(getattr(surface.deck_of(by), "loaded_patch", None), "graph", None)
+    spec = getattr(gs, "spec", None)
+    if spec is None:
+        return []
+    return [{"node": w.node, "port": w.port} for w in spec.all_wires() if w.src == node]
 
 
 def learning(surface: Any, by: Any) -> str | None:

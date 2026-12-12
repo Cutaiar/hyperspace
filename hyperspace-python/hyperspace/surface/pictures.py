@@ -11,6 +11,16 @@ across processes would answer the same question with a surface or a stream.
   its loop's frame at that time once the loop is whole. The previews are the
   same pictures on every deck, made by the first deck's renderer at its
   frame's end, only those asked for (`ask`) since its last frame.
+- ``swatch`` (`SWATCH_W` square): ``<node>:<mode>``, what face 0 shows of
+  pattern node `node` in mode `mode` on its inputs as they are now, drawn
+  by the client's deck's renderer (`Renderer.want_swatches`), one mode a
+  frame, while asked for in the last `render.SWATCH_HOLD` frames: of one
+  node at a time, the last asked for. GL's way up, so its cell's corners
+  are its rows flipped.
+
+`render_error(surface, by, part)` is why a part of the client's deck's
+renderer draws its last good version: ``pattern``, the patterns' shader
+that does not compile, in its words; "" while it does.
 
 `effects(surface, by, query)` is what the effect picker lists: every effect
 file the client's deck's graph can add, each with the show's label, tip,
@@ -26,11 +36,14 @@ from types import SimpleNamespace
 from typing import Any
 
 from .. import previews
+from ..render import SWATCH
 from .refusal import BAD_COMMAND, REFUSED, Refusal
 
-EFFECT = "effect"
-KINDS = (EFFECT,)
+EFFECT, SWATCH_KIND = "effect", "swatch"
+KINDS = (EFFECT, SWATCH_KIND)
 EFFECT_W, EFFECT_H = previews.PREVIEW_W, previews.PREVIEW_H
+SWATCH_W = SWATCH
+PARTS = ("pattern",)      # the renderer's parts `render_error` speaks for
 
 
 def _cache(surface: Any) -> Any:
@@ -54,6 +67,8 @@ def picture(surface: Any, by: Any, kind: str, pid: str,
     of its cell (``uv0``, ``uv1``); None while it is not made yet."""
     if (why := _kind(kind)) is not None:
         return why
+    if kind == SWATCH_KIND:
+        return _swatch(surface, by, pid)
     cache = _cache(surface)
     got = cache.picture(pid, at) if cache is not None else None
     if got is None:
@@ -67,10 +82,49 @@ def ask(surface: Any, by: Any, kind: str, ids: Iterable[str], play: str | None =
     loop: what the renderer makes next, inside its budget."""
     if (why := _kind(kind)) is not None:
         return why
+    if kind == SWATCH_KIND:
+        want = getattr(_renderer(surface, by), "want_swatches", None)
+        for node in dict.fromkeys(_node_mode(pid)[0] for pid in ids):
+            if want is not None and node:
+                want(node)
+        return None
     cache = _cache(surface)
     if cache is not None:
         cache.want(list(ids), loop=play)
     return None
+
+
+def _renderer(surface: Any, by: Any) -> Any:
+    return getattr(surface.deck_of(by), "renderer", None)
+
+
+def _node_mode(pid: str) -> tuple[str, int]:
+    """A swatch's id taken apart: (its node, its mode); mode −1 for none."""
+    node, _, mode = pid.rpartition(":")
+    return node, int(mode) if mode.isdecimal() else -1
+
+
+def _swatch(surface: Any, by: Any, pid: str) -> dict[str, Any] | None:
+    """Swatch `pid` (``<node>:<mode>``) while its node's swatches are the ones drawn."""
+    node, mode = _node_mode(pid)
+    rend = _renderer(surface, by)
+    get = getattr(rend, "swatch", None)
+    if get is None or mode < 0 or not node:
+        return None
+    tex = get(mode, node)
+    if tex is None:
+        return None
+    return {"glo": int(tex.glo), "uv0": (0.0, 1.0), "uv1": (1.0, 0.0)}
+
+
+def render_error(surface: Any, by: Any, part: str) -> str | Refusal:
+    """Why `part` of client `by`'s deck's renderer draws its last good
+    version, in the renderer's words on one line; "" while nothing is wrong
+    or with no renderer."""
+    if part not in PARTS:
+        return Refusal(BAD_COMMAND, f"no renderer part {part!r}: the parts are {', '.join(PARTS)}")
+    words = getattr(_renderer(surface, by), f"{part}_error", "") or ""
+    return " ".join(str(words).split())
 
 
 def _specs(deck: Any) -> list[Any]:

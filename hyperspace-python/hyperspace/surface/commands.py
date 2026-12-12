@@ -86,6 +86,12 @@ The verbs and their arguments (`VERBS`):
   ``name``), ``dwell`` (``at``, ``name``, ``value``) and ``play_at_launch``
   (``on``): the playlist's verbs on the id ``playlist``, each a batch of its
   own and no undo step (`playlists`, which says what each does).
+- ``route``: a performer row from ``source`` (or ``lane``, a lane of the
+  analyzer the desk controls; neither: its open band) into the param `id`,
+  ``op`` (``push``, the default) at ``depth``; ``unroute``: the routes from
+  ``source`` into `id` taken out (only those of ``op``, given); ``enable``:
+  those routes switched ``on`` or off. The table's verbs (`rows`), landed
+  through the binding table's own doors, in the ``panel`` role alone.
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -148,6 +154,9 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "remove": ((), ("at", "name")),
     "dwell": ((), ("at", "name", "value")),
     "play_at_launch": ((), ("on",)),
+    "route": ((), ("source", "lane", "op", "depth")),
+    "unroute": ((), ("source", "op")),
+    "enable": ((), ("source", "op", "on")),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
@@ -161,6 +170,7 @@ ALONE = ("undo", "redo", "answer", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS)
 GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
+TABLE_VERBS = ("route", "unroute", "enable")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
 NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",),
@@ -168,7 +178,8 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "choose": ("name",), "create": ("name",), "append": ("name",),
                                      "remove": ("at", "name"), "dwell": ("at", "name", "value"),
                                      "play_at_launch": ("on",),
-                                     "request": ("kind",), "crop": ("quads",)}
+                                     "request": ("kind",), "crop": ("quads",),
+                                     "unroute": ("source",), "enable": ("source", "on")}
 UNITS = ("s", "beats", "bars")
 
 
@@ -209,7 +220,8 @@ class Command:
         if missing:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
         words = {"answer": ("choice",), "request": ("kind",)}.get(verb, ())
-        for k in ("from", "stack", "unit", "name", "want", "port", "duty", "role", *words):
+        for k in ("from", "stack", "unit", "name", "want", "port", "duty", "role", "source", "op",
+                  *words):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         if verb == "crop" and not isinstance(args["quads"], list):

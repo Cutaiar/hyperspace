@@ -14,7 +14,14 @@ from support.analyzer import engine
 from support.fx import PageRig
 from support.routing import legacy6_routes
 from support.ui_pane import WIDE, _only
-from support.ui_shell import build_rig, frame, instances_frame, shape_frame, with_instances
+from support.ui_shell import (
+    build_rig,
+    frame,
+    give_client,
+    instances_frame,
+    shape_frame,
+    with_instances,
+)
 from ui_driver import WIDGETS, Driver
 
 from hyperspace import (
@@ -25,6 +32,7 @@ from hyperspace import (
     sequencer,
     tempo,
     ui,
+    ui_client,
     ui_fields,
     ui_graph,
     ui_kit,
@@ -332,6 +340,7 @@ class FacesRig(PageRig):
         self.rects.clear()
         self.texts.clear()
         self.wrapped.clear()
+        ui_client.frame(self.panel)     # first, as `Panel._draw` runs it: what was sent lands
         imgui.new_frame()
         imgui.set_next_window_pos(imgui.ImVec2(0, 0))
         imgui.set_next_window_size(imgui.ImVec2(ui.PANEL_W, self.size[1]))
@@ -345,6 +354,7 @@ class FacesRig(PageRig):
 def faces(tmp_path, monkeypatch):
     rig = FacesRig(tmp_path, monkeypatch)
     rig.panel.router = Router(rig.reg, Bindings([]))
+    give_client(rig.panel, rig.reg, control=rig.panel.control)
     rig.reg["shape.1.faces"].set(True)
     yield rig
     rig.close()

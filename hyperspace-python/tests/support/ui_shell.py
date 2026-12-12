@@ -25,7 +25,7 @@ from support.routing import legacy6_routes
 
 class PanelDeck:
     """The deck the rig's control API lands on: its registry, loaded patch and
-    clock, and the router, table, Learn and playlist the panel holds now, as the app's
+    clock, and the router, table, Learn, playlist and renderer the panel holds now, as the app's
     panel reads them through its pointer from the deck itself (a test that
     gives the panel a Learn or another router gives it to the engine too); and
     the meta controller and device list the panel holds, which the app hands
@@ -57,6 +57,22 @@ class PanelDeck:
     @property
     def devices(self):
         return getattr(self.panel, "devices", None)
+
+    @property
+    def renderer(self):
+        return getattr(self.panel, "renderer", None)
+
+
+def give_client(panel, reg, *, loaded_patch=None, clock=None, control=None, audio=None):
+    """The panel a client of the control API over a `PanelDeck`, as app.main
+    makes it; with no frame here to poll the clients' slot, the panel's next
+    frame lands what it sent. Returns (the surface, its clients' device)."""
+    api = surface.Surface(deck=PanelDeck(panel, reg, loaded_patch, clock), audio=audio)
+    api.control = control       # the analyzer the desk controls, and the band patches a removal forgets
+    clients = surface.ClientsDevice(api)
+    panel.client = ui_client.PanelClient(
+        api, clients, held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)), lands=True)
+    return api, clients
 
 
 class FakeLeap:
@@ -152,13 +168,8 @@ def build_rig(tmp_path, renderer=None, audio=None):
     today = G.with_channels(G.read_graph(frame_runs.section()), "a")
     loaded_patch.graph.land(today, today.to_json())
     panel.router = router
-    # the panel a client of the control API, as app.main makes it; with no frame
-    # here to poll the clients' slot, the panel's next frame lands what it sent
-    api = surface.Surface(deck=PanelDeck(panel, reg, loaded_patch, clock), audio=audio)
-    api.control = control                 # the analyzers' band patches a removal forgets
-    clients = surface.ClientsDevice(api)
-    panel.client = ui_client.PanelClient(
-        api, clients, held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)), lands=True)
+    api, clients = give_client(panel, reg, loaded_patch=loaded_patch, clock=clock, control=control,
+                               audio=audio)
     r = SimpleNamespace(panel=panel, lib=lib, reg=reg, view=view, chain=chain, router=router,
                         slots=slots, clock=clock, lfos=lfos, loaded_patch=loaded_patch,
                         api=api, clients=clients)

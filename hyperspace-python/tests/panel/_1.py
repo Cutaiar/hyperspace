@@ -14,6 +14,7 @@ from support.ui_shell import (
     SHAPE_BODY,
     build_rig,
     frame,
+    give_client,
     page_frame,
     shape_frame,
     with_instances,
@@ -87,6 +88,7 @@ class FacesRig(PageRig):
         self.rects.clear()
         self.texts.clear()
         self.wrapped.clear()
+        ui_client.frame(self.panel)     # first, as `Panel._draw` runs it: what was sent lands
         imgui.new_frame()
         imgui.set_next_window_pos(imgui.ImVec2(0, 0))
         imgui.set_next_window_size(imgui.ImVec2(ui.PANEL_W, self.size[1]))
@@ -100,6 +102,7 @@ class FacesRig(PageRig):
 def faces_page(tmp_path, monkeypatch):
     rig = FacesRig(tmp_path, monkeypatch)
     rig.panel.router = Router(rig.reg, Bindings([]))
+    give_client(rig.panel, rig.reg, control=rig.panel.control)
     rig.reg["shape.1.faces"].set(True)
     try:
         yield rig

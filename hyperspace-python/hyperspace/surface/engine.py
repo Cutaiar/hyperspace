@@ -40,6 +40,7 @@ moves its `Reply` back."""
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -48,7 +49,7 @@ from .. import graph as rgraph
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import Binding, is_macro
-from . import kinects, learns, pictures, players, playlists, streams
+from . import kinects, learns, pictures, players, playlists, rows, streams
 from . import library as libverbs
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
@@ -60,6 +61,7 @@ from .commands import (
     NO_ID,
     PLAYER_VERBS,
     PLAYLIST_VERBS,
+    TABLE_VERBS,
     UNITS,
     Batch,
     Command,
@@ -74,12 +76,14 @@ from .read import (
     describe,
     described,
     learning,
+    matching,
     real,
     shape,
     snapshot,
     spectra_watched,
     subscribe,
     values,
+    wires,
 )
 from .refusal import (
     ANSWERED,
@@ -256,6 +260,41 @@ class Surface:
         (`pictures.effects`)."""
         return pictures.effects(self, by, query)
 
+    def render_error(self, by: Client, part: str) -> str | Refusal:
+        """Why `part` of `by`'s deck's renderer draws its last good version
+        (`pictures.render_error`); "" while nothing is wrong."""
+        return pictures.render_error(self, by, part)
+
+    def rows(self, by: Client, ids: Any) -> dict[str, dict[str, Any]] | Refusal:
+        """What drives each param of `ids`, a list of param ids, on `by`'s deck:
+        its routes, desk and meta rows and macros, in the panel's words (`rows.rows`)."""
+        if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
+            return Refusal(BAD_COMMAND, "a rows read is a list of param ids")
+        return rows.rows(self, by, ids)
+
+    def source(self, by: Client, source: str | None = None,
+               lane: int | None = None) -> dict[str, Any] | None | Refusal:
+        """Source `source`, or `lane` of the analyzer the desk controls, on
+        `by`'s deck: its address and its name; None while the deck has no such
+        lane (`rows.source`)."""
+        return rows.source(self, by, source, lane)
+
+    def matching(self, by: Client, pattern: Any) -> list[str] | Refusal:
+        """The ids of `by`'s deck's params that `pattern`, a regular
+        expression, matches whole (`read.matching`)."""
+        if not isinstance(pattern, str):
+            return Refusal(BAD_COMMAND, "a match is a regular expression in words")
+        try:
+            return matching(self, by, pattern)
+        except re.error as e:
+            return Refusal(BAD_COMMAND, f"{pattern!r} is no regular expression: {e}")
+
+    def wires(self, by: Client, node: Any) -> list[dict[str, str]] | Refusal:
+        """Where node `node`'s picture is wired in `by`'s deck's loaded patch (`read.wires`)."""
+        if not isinstance(node, str) or not node:
+            return Refusal(BAD_COMMAND, "a wires read names a node")
+        return wires(self, by, node)
+
     def events(self, since: int, run: str | None = None) -> dict[str, Any]:
         """The events after sequence number `since` in the log named `run`
         (`read.Watch.since`; the snapshot gives both)."""
@@ -403,6 +442,8 @@ class Surface:
                 continue
             if cmd.verb in GRAPH_VERBS:
                 stacks.add("graph")
+            elif cmd.verb in TABLE_VERBS:       # the loaded patch's routes: the deck's stack
+                stacks.add("deck")
             elif (cmd.verb not in NO_ID and cmd.verb not in LIBRARY_VERBS
                   and cmd.verb not in (*LEARN_VERBS, *PLAYLIST_VERBS, *KINECT_VERBS, *PLAYER_VERBS)
                   and _watched(deck, cmd.id)):
@@ -498,15 +539,15 @@ class Surface:
 
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
-        select, an undo, a redo, an answer, a Learn verb, a `light`, a `claim`
-        or a playlist verb writes no base of its own: none for those; a table
-        they change is a `table` event), a `library` event for each library
+        select, an undo, a redo, an answer, a Learn verb, a table verb, a `light`,
+        a `claim` or a playlist verb writes no base of its own: none for those; a
+        table they change is a `table` event), a `library` event for each library
         verb, its verb and group: a load writes the group's values, which a
         reader reads again; and a `playlist` event for each playlist verb, its verb."""
         ids = list(dict.fromkeys(x.id for x in commands
                                  if x.verb not in (*NO_ID, "answer", "spawn", "light", "claim",
                                                    *LIBRARY_VERBS, *LEARN_VERBS, *PLAYLIST_VERBS,
-                                                   *KINECT_VERBS, *PLAYER_VERBS)))
+                                                   *KINECT_VERBS, *PLAYER_VERBS, *TABLE_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
@@ -629,6 +670,8 @@ class Surface:
             return self._claim(c, deck, cmd)
         if cmd.verb in PLAYLIST_VERBS:
             return playlists.check(self, cmd)
+        if cmd.verb in TABLE_VERBS:
+            return rows.check(self, deck, cmd, self.words(deck))
         p = deck.reg.get(cmd.id)
         if p is None:
             return Refusal(NO_PARAM, f"there is no param {cmd.id} on {self.words(deck)}")
