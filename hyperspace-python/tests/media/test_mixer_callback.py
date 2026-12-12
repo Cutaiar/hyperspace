@@ -166,10 +166,10 @@ def test_a_read_error_is_counted_but_only_a_failed_stream_warns():
     m.channels["a"].play_audio = True
     m.poll(DT, 0.0)
     opened(m, f).pull()
-    text, warn = ui_media.mixer_line(NS(media=NS(state=m)))
+    text, warn = ui_media.mixer_line(NS(reg=NS(media=m)))
     assert "1 read errors" in text and not warn and not m.mixer.failed
     m.mixer.state = "error: OSError: gone"
-    assert ui_media.mixer_line(NS(media=NS(state=m)))[1] is True
+    assert ui_media.mixer_line(NS(reg=NS(media=m)))[1] is True
 
 
 def test_a_wrong_shape_or_a_broken_voice_list_is_a_silent_block():

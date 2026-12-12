@@ -48,7 +48,7 @@ from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import is_macro
-from . import learns, pictures
+from . import learns, media, pictures
 from . import library as libverbs
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
@@ -56,6 +56,7 @@ from .commands import (
     GRAPH_VERBS,
     LEARN_VERBS,
     LIBRARY_VERBS,
+    MEDIA_VERBS,
     NO_ID,
     UNITS,
     Batch,
@@ -128,6 +129,15 @@ class Surface:
     # the frame's time, as the scene-setter slot last stepped it (`step`): when a
     # ramp landed this frame starts
     now: float = 0.0
+    # what the media verbs and reads reach (`media`): the app's media folder,
+    # device list, outputs, recorder, audio engine and home; None: the
+    # one deck's own
+    folder: Any = None
+    devices: Any = None
+    outputs: Any = None
+    recorder: Any = None
+    audio: Any = None
+    home: Any = None
 
     def __init__(self, *, meta: Any = None, deck: Any = None):
         if meta is None and deck is None:
@@ -232,6 +242,40 @@ class Surface:
         (`pictures.effects`)."""
         return pictures.effects(self, by, query)
 
+    def media_channels(self, by: Client) -> dict[str, Any] | Refusal:
+        """`by`'s deck's media channels as a channel's editor shows them
+        (`media.channels`): each bin, slot, status, playhead and missing ids."""
+        return media.channels(self, by)
+
+    def media_sound(self, by: Client) -> dict[str, Any] | None:
+        """The media mixer's line and whether it warns (`media.sound`)."""
+        return media.sound(self, by)
+
+    def media_files(self, by: Client, since: Any = None) -> dict[str, Any] | Refusal:
+        """The media folder's stills and clips, unless its scan's key is
+        `since` (`media.files`); the ``panel`` role's alone."""
+        return media.files(self, by, since)
+
+    def media_feeds(self, by: Client) -> dict[str, Any] | Refusal:
+        """The live feeds and whether this Mac looks for NDI senders
+        (`media.feeds`); the ``panel`` role's alone."""
+        return media.feeds(self, by)
+
+    def media_outputs(self, by: Client) -> list[dict[str, Any]] | Refusal:
+        """The outputs this Mac may send over NDI (`media.outputs`); the
+        ``panel`` role's alone."""
+        return media.outputs(self, by)
+
+    def recorder_read(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """The recorder as OUTPUT shows it (`media.recorder`); the ``panel``
+        role's alone."""
+        return media.recorder(self, by)
+
+    def take_copy(self, by: Client) -> dict[str, Any] | None:
+        """`by`'s copy to the shared folder: running, or once landed or
+        failed (`media.take_copy`)."""
+        return media.take_copy(self, by)
+
     def events(self, since: int, run: str | None = None) -> dict[str, Any]:
         """The events after sequence number `since` in the log named `run`
         (`read.Watch.since`; the snapshot gives both)."""
@@ -315,6 +359,9 @@ class Surface:
 
         alone = [x.verb for x in batch.commands
                  if x.verb in ALONE or x.verb in GRAPH_VERBS or x.verb in LIBRARY_VERBS]
+        media_too = [x.verb for x in batch.commands if x.verb in media.BIN_VERBS]
+        if media_too and batch.gesture is not None:
+            return refused(Refusal(BAD_COMMAND, f"{media_too[0]} lands in no gesture"))
         if alone and (len(batch.commands) > 1 or batch.gesture is not None):
             return refused(Refusal(BAD_COMMAND, f"{alone[0]} is a batch of its own, in no gesture"))
         landings: list[Landing] = []
@@ -330,8 +377,11 @@ class Surface:
             landings.append(got)
             if cmd.verb in GRAPH_VERBS:
                 stacks.add("graph")
+            elif cmd.verb in media.BIN_VERBS:
+                stacks.add("bins")
             elif (cmd.verb not in NO_ID and cmd.verb not in LEARN_VERBS
-                  and cmd.verb not in LIBRARY_VERBS and _watched(deck, cmd.id)):
+                  and cmd.verb not in LIBRARY_VERBS and cmd.verb not in MEDIA_VERBS
+                  and _watched(deck, cmd.id)):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
             return self._reply(deck, dry=True,
@@ -372,9 +422,10 @@ class Surface:
         touches. A gesture's ``begin`` holds its step open (`gesture`) unless
         it lands the graph (a step that carries the section, which nothing
         holds); a step a held control or another gesture keeps open is left
-        to it, the batch landing in it. Returns the stacks whose step closes
-        when the batch has landed."""
-        graph = "graph" in stacks
+        to it, the batch landing in it. A batch that lands the graph or a bin
+        pushes a load, whose marks carry the section and the bins. Returns the
+        stacks whose step closes when the batch has landed."""
+        graph = "graph" in stacks or "bins" in stacks
         pushed = []
         for part in sorted({"meta" if p == "meta" else "deck" for p in stacks}):
             stack = self._stack(deck, part)
@@ -424,18 +475,22 @@ class Surface:
 
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
-        select, an undo, a redo, an answer or a Learn verb writes no base of
-        its own: none for those; a table they change is a `table` event), and
-        a `library` event for each library verb, its verb and group: a load
-        writes the group's values, which a reader reads again."""
-        ids = list(dict.fromkeys(x.id for x in commands
-                                 if x.verb not in (*NO_ID, "answer", *LEARN_VERBS, *LIBRARY_VERBS)))
+        select, an undo, a redo, an answer, a Learn or a media verb writes no
+        base of its own: none for those; a table they change is a `table`
+        event), a `library` event for each library verb, its verb and group: a
+        load writes the group's values, which a reader reads again, and a
+        `media` event for each media verb, its verb and id."""
+        ids = list(dict.fromkeys(x.id for x in commands if x.verb not in
+                                 (*NO_ID, "answer", *LEARN_VERBS, *LIBRARY_VERBS, *MEDIA_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
             if x.verb in LIBRARY_VERBS:
                 self.watched.say({"kind": "library", "by": c.id, "deck": self.words(deck),
                                   "verb": x.verb, "group": x.id})
+            elif x.verb in MEDIA_VERBS:
+                self.watched.say({"kind": "media", "by": c.id, "deck": self.words(deck),
+                                  "verb": x.verb, "id": x.id})
 
     # ---- the glides, once a frame ----
 
@@ -529,6 +584,8 @@ class Surface:
             return self._answer(c, cmd)
         if cmd.verb in LEARN_VERBS:
             return learns.check(deck, cmd, self.words(deck))
+        if cmd.verb in MEDIA_VERBS:
+            return media.check(self, c, deck, cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:

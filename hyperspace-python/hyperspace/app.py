@@ -2664,6 +2664,10 @@ def main(argv: list[str] | None = None) -> None:
     # scene-setter slot, on the deck its pointer is on (a new one: the panel's). The
     # panel is one of its clients, on its own pointer
     api = control_api.Surface(meta=meta)
+    # what the media verbs and reads reach: the folder, the device list, the
+    # outputs, the recorder, the audio engine and where this Mac's NDI out is kept
+    api.folder, api.devices, api.outputs = media.folder, device_reg, panel.outputs
+    api.recorder, api.audio, api.home = panel.recorder, audio, panel.publish_home
     device_reg.clients = control_api.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, device_reg.clients, meta.panel_pointer,

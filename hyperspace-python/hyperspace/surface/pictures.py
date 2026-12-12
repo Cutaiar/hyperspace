@@ -11,13 +11,18 @@ across processes would answer the same question with a surface or a stream.
   its loop's frame at that time once the loop is whole. The previews are the
   same pictures on every deck, made by the first deck's renderer at its
   frame's end, only those asked for (`ask`) since its last frame.
+- ``channel``: media channel `id`'s picture as the client's deck's renderer
+  read it this frame, with its size; asked for each frame it is shown.
+- ``thumb``: source `id`'s thumbnail from the media folder, with its size;
+  each asked for is made and handed to the renderer, inside a budget
+  (`media`).
 
 `effects(surface, by, query)` is what the effect picker lists: every effect
 file the client's deck's graph can add, each with the show's label, tip,
 family and whether it reads an aux picture, grouped by family and answering
 `query` (`previews.families`), and the one Enter takes.
 
-Imports `previews`; the surface is duck-typed."""
+Imports `previews` and the package's `media`; the surface is duck-typed."""
 
 from __future__ import annotations
 
@@ -26,10 +31,11 @@ from types import SimpleNamespace
 from typing import Any
 
 from .. import previews
+from . import media
 from .refusal import BAD_COMMAND, REFUSED, Refusal
 
-EFFECT = "effect"
-KINDS = (EFFECT,)
+EFFECT, CHANNEL, THUMB = "effect", "channel", "thumb"
+KINDS = (EFFECT, CHANNEL, THUMB)
 EFFECT_W, EFFECT_H = previews.PREVIEW_W, previews.PREVIEW_H
 
 
@@ -51,9 +57,14 @@ def _kind(kind: Any) -> Refusal | None:
 def picture(surface: Any, by: Any, kind: str, pid: str,
             at: float | None = None) -> dict[str, Any] | None | Refusal:
     """Picture `pid` of `kind`: its texture's handle (``glo``) and the corners
-    of its cell (``uv0``, ``uv1``); None while it is not made yet."""
+    of its cell (``uv0``, ``uv1``), and for a channel or a thumbnail its
+    ``size``; None while it is not made yet."""
     if (why := _kind(kind)) is not None:
         return why
+    if kind == CHANNEL:
+        return media.channel_picture(surface, by, pid)
+    if kind == THUMB:
+        return media.thumb_picture(surface, by, pid)
     cache = _cache(surface)
     got = cache.picture(pid, at) if cache is not None else None
     if got is None:
@@ -67,6 +78,12 @@ def ask(surface: Any, by: Any, kind: str, ids: Iterable[str], play: str | None =
     loop: what the renderer makes next, inside its budget."""
     if (why := _kind(kind)) is not None:
         return why
+    if kind == CHANNEL:
+        media.ask_channels(surface, by, ids)
+        return None
+    if kind == THUMB:
+        media.ask_thumbs(surface, by, ids)
+        return None
     cache = _cache(surface)
     if cache is not None:
         cache.want(list(ids), loop=play)

@@ -18,6 +18,9 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   setting), in the scene-setter slot after the panel's frame: the write shows
   in the next frame's picture. Until it lands, what the frame wrote is what
   `base` and `entry` read, so a handle follows the hand.
+- **The media** (`media`, `media_sound`, `media_files`, `media_feeds`,
+  `media_outputs`, `recorder`, `take_copy`): the deck's channels and bins,
+  the folder, the live feeds, NDI out and the recorder, read at once.
 - **Dragging** (`drag`): a gesture. The first write of a drag begins it,
   each later one performs it (latest-wins: at most one lands a frame), and
   it ends once no button is down and `linger` seconds have passed with no
@@ -228,6 +231,44 @@ class PanelClient:
     def ask_pictures(self, kind: str, ids: list[str], play: str | None = None) -> None:
         """These pictures are shown this frame, and `play`'s loop plays (`Surface.ask_pictures`)."""
         self.api.ask_pictures(self.me, kind, ids, play)
+
+    def media(self) -> dict[str, Any] | None:
+        """The deck's media channels (`Surface.media_channels`): each bin,
+        slot, status, playhead and missing ids; None: refused."""
+        got = self.api.media_channels(self.me)
+        return got if isinstance(got, dict) else None
+
+    def media_sound(self) -> dict[str, Any] | None:
+        """The media mixer's line and whether it warns (`Surface.media_sound`)."""
+        got = self.api.media_sound(self.me)
+        return got if isinstance(got, dict) else None
+
+    def media_files(self, since: Any = None) -> dict[str, Any] | None:
+        """The media folder's stills and clips, none while its scan's key is
+        `since` (`Surface.media_files`); None: refused."""
+        got = self.api.media_files(self.me, since)
+        return got if isinstance(got, dict) else None
+
+    def media_feeds(self) -> dict[str, Any] | None:
+        """The live feeds and whether this Mac looks for NDI senders
+        (`Surface.media_feeds`); None: refused."""
+        got = self.api.media_feeds(self.me)
+        return got if isinstance(got, dict) else None
+
+    def media_outputs(self) -> list[dict[str, Any]]:
+        """The outputs this Mac may send over NDI (`Surface.media_outputs`)."""
+        got = self.api.media_outputs(self.me)
+        return got if isinstance(got, list) else []
+
+    def recorder(self) -> dict[str, Any] | None:
+        """The recorder as OUTPUT shows it (`Surface.recorder_read`); None: none."""
+        got = self.api.recorder_read(self.me)
+        return got if isinstance(got, dict) else None
+
+    def take_copy(self) -> dict[str, Any] | None:
+        """The panel's copy to the shared folder (`Surface.take_copy`): running,
+        or once landed or failed."""
+        return self.api.take_copy(self.me)
 
     # ---- writing ----
 
@@ -521,8 +562,10 @@ def _buttons_down() -> bool:
 
 
 class _PanelDeck:
-    """The deck a panel's own client lands on: its registry and the Learn the
-    panel holds; no table, so no performer."""
+    """The deck a panel's own client lands on: its registry, and the Learn,
+    renderer, view and loaded patch the panel holds; no table, so no
+    performer. The media verbs and reads reach the panel's media folder and
+    channels, device list, outputs, recorder, audio engine and home."""
 
     table = router = None
 
@@ -532,6 +575,46 @@ class _PanelDeck:
     @property
     def learn(self) -> Any:
         return getattr(self.panel, "learn", None)
+
+    @property
+    def renderer(self) -> Any:
+        return getattr(self.panel, "renderer", None)
+
+    @property
+    def view(self) -> Any:
+        return getattr(self.panel, "view", None)
+
+    @property
+    def loaded_patch(self) -> Any:
+        return getattr(getattr(self.panel, "library", None), "loaded_patch", None)
+
+    @property
+    def media(self) -> Any:
+        return getattr(getattr(self.panel, "media", None), "state", None)
+
+    @property
+    def folder(self) -> Any:
+        return getattr(getattr(self.panel, "media", None), "folder", None)
+
+    @property
+    def devices(self) -> Any:
+        return getattr(self.panel, "devices", None)
+
+    @property
+    def outputs(self) -> Any:
+        return getattr(self.panel, "outputs", None)
+
+    @property
+    def recorder(self) -> Any:
+        return getattr(self.panel, "recorder", None)
+
+    @property
+    def audio(self) -> Any:
+        return getattr(self.panel, "audio", None)
+
+    @property
+    def home(self) -> Any:
+        return getattr(self.panel, "publish_home", None)
 
 
 def frame(panel: Any) -> None:

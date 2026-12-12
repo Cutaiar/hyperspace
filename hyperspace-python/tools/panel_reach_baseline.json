@@ -15,7 +15,6 @@
  "ui_interface": {"reaches": 36, "undo": 0},
  "ui_kinect": {"reaches": 37, "undo": 0},
  "ui_loadable": {"reaches": 101, "undo": 0},
- "ui_media": {"reaches": 85, "undo": 2},
  "ui_pad": {"reaches": 200, "undo": 0},
  "ui_pad_views": {"reaches": 23, "undo": 0},
  "ui_palette": {"reaches": 1, "undo": 0},

@@ -10,16 +10,17 @@ from types import SimpleNamespace as NS
 import pytest
 from imgui_bundle import imgui
 from support.loadable import have_channels
-from support.media_library import FakeFolder, attach, entry, open_picker, select_channel
+from support.media_library import FakeFolder, FakeStore, attach, entry, open_picker, select_channel
 from support.ui_shell import _click, _mouse, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.undo import boot, settle
 from ui_driver import Driver
 
-from hyperspace import ui, ui_graph, ui_media
+from hyperspace import ui, ui_client, ui_graph, ui_media
 from hyperspace.media import publish
 from hyperspace.media.channels import BIN
 from hyperspace.outputs import Slot
+from hyperspace.surface import media as surface_media
 
 
 @pytest.fixture()
@@ -45,6 +46,7 @@ def test_a_pick_lands_in_the_cell_the_picker_is_for_and_each_edit_is_one_undo_st
     panel = rig.panel
     st = open_picker(rig, "b", 5)
     _click(panel, st["rects"][("item", sid)])
+    ui_client.frame(panel)                           # the pick lands in the next slot
     assert state.channels["b"].bin[5] == sid and st["pick"] is None
     assert rig.reg["channel.b.slot"].base == 5
     assert all(c == "b" or ch.bin == [None] * BIN for c, ch in state.channels.items())
@@ -57,6 +59,7 @@ def test_a_pick_lands_in_the_cell_the_picker_is_for_and_each_edit_is_one_undo_st
     (tmp_path / "notes.txt").write_text("x")
     ui_media.DROPPED[:] = [*_pngs(tmp_path, 2), str(tmp_path / "notes.txt")]
     ui_media.poll_intake(panel)
+    ui_client.frame(panel)
     assert [s for s in state.channels["b"].bin[:3]] == [
         "file:/old.png", folder.added[0], folder.added[1]]
     assert len(folder.added) == 2                    # the text file was left out
@@ -73,6 +76,7 @@ def test_a_pick_lands_in_the_cell_the_picker_is_for_and_each_edit_is_one_undo_st
         state.assign("a", i, f"file:/x{i}.png")
     ui_media._state(panel)["sel"] = "a"              # the full channel is the selected one
     ui_media.intake(panel, _pngs(tmp_path, 1))
+    ui_client.frame(panel)
     assert state.channels["b"].bin[0] == folder.added[0]
     assert ui_media._state(panel)["sel"] == "b"
 
@@ -83,21 +87,23 @@ def test_a_pick_lands_in_the_cell_the_picker_is_for_and_each_edit_is_one_undo_st
     r.undo.clear()
     stand_in = NS(reg=r.reg, media=None)
     ui_media.assign(stand_in, "a", 2, "shared:loops/tunnel.mp4")
+    ui_client.frame(stand_in)
     settle(r)
     ui_media.assign(stand_in, "a", 2, None)
+    ui_client.frame(stand_in)
     settle(r)
-    assert [s.label for s in r.undo.stack] == ["loops/tunnel.mp4 → A 3", "A 3 emptied"]
+    assert [s.label for s in r.undo.stack] == ["panel: loops/tunnel.mp4 → A 3",
+                                               "panel: A 3 emptied"]
     assert r.undo.undo() and r.reg.media.channels["a"].bin[2] == "shared:loops/tunnel.mp4"
     settle(r)
     assert r.undo.undo() and r.reg.media.channels["a"].bin[2] is None
 
 
-def test_the_tabs_list_their_own_sources(rig, monkeypatch):
+def test_the_tabs_list_their_own_sources(rig):
     folder = FakeFolder([entry("shared:a.png"), entry("local:b.png"),
                          entry("file:/Users/x/c.mov", kind="video")])
     attach(rig, folder, feeds={"ndi:Resolume": NS(status="connected"),
-                               "camera:FaceTime HD Camera": NS(status="ready")},
-           monkeypatch=monkeypatch)
+                               "camera:FaceTime HD Camera": NS(status="ready")})
     st = ui_media._state(rig.panel)
     assert [i.sid for i in ui_media.items(rig.panel, 0)] == ["shared:a.png"]
     assert [i.sid for i in ui_media.items(rig.panel, 1)] == ["local:b.png",
@@ -126,8 +132,7 @@ def test_the_pane_never_opens_a_source_and_shows_the_renderers_picture(rig, monk
             raise AssertionError(f"the pane read the feed's {k}")
 
     sid = "shared:loops/tunnel.mp4"
-    state = attach(rig, FakeFolder([entry(sid, kind="video")]), feeds={"ndi:X": Feed()},
-                   monkeypatch=monkeypatch)
+    state = attach(rig, FakeFolder([entry(sid, kind="video")]), feeds={"ndi:X": Feed()})
     state.opener = opener
     monkeypatch.setattr(state, "frame", lambda c: (calls.append(("frame", c)), 1 / 0))
     monkeypatch.setattr(state, "poll", lambda *a: (calls.append("poll"), 1 / 0))
@@ -138,6 +143,7 @@ def test_the_pane_never_opens_a_source_and_shows_the_renderers_picture(rig, monk
         frame(panel)
     _click(panel, st["rects"][("item", sid)])
     _mouse(panel, 0, 0)
+    ui_client.frame(panel)
     assert calls == []
     assert state.channels["c"].bin[2] == sid
     assert all(ch.source is None for ch in state.channels.values())
@@ -157,63 +163,49 @@ def test_the_pane_never_opens_a_source_and_shows_the_renderers_picture(rig, monk
 # ---- NDI ----
 
 
-class FakeStore:
-    def __init__(self, raw=()):
-        self.raw, self.here = list(raw), {}
-
-    def adopt(self, entry):
-        self.raw.append(entry)
-        return entry["role"]
-
-    def is_on(self, role):
-        return self.here.get(role, True)
-
-    def set_here(self, role, on):
-        self.here[role] = on
-
-
-def _panel(store):
-    relisted = []
-    regs = NS(store=store, relist=lambda: relisted.append(1))
-    return NS(devices=regs), relisted
+def _listen(panel, on):
+    ui_media.listen_ndi(panel, on)
+    ui_client.frame(panel)                           # lands in the next slot
 
 
 def test_find_ndi_and_send_ask_only_when_clicked(rig, monkeypatch):
     # drawing the picker's Live tab and OUTPUT asks for nothing
-    attach(rig, FakeFolder(), feeds={}, monkeypatch=monkeypatch)
+    store = FakeStore()
+    attach(rig, FakeFolder(), feeds={}, store=store)
     rig.panel.outputs = [Slot(1), Slot(2, window=False, ndi="td")]
     st = open_picker(rig)
     st["tab"] = 2
     frame(rig.panel)
     frame(rig.panel, "output")
     assert all(sl.ndi_asked is None for sl in rig.panel.outputs)
-    assert not ui_media.ndi_listening(rig.panel)
+    assert not ui_media.ndi_listening(rig.panel) and store.raw == []
     # a Send chip on OUTPUT sets that output's ask alone
     real = ui.lit_chip
     monkeypatch.setattr(ui, "lit_chip", lambda label, on, *a, **k: (
         label.startswith("Send output 1##") or real(label, on, *a, **k)))
     frame(rig.panel)
     monkeypatch.setattr(ui, "lit_chip", real)
+    ui_client.frame(rig.panel)
     assert rig.panel.outputs[0].ndi_asked == publish.default_ndi_name(1)
     assert rig.panel.outputs[1].ndi_asked is None
+    assert ui_media._state(rig.panel)["said"] == (
+        f"output 1 sending over NDI as \"{publish.default_ndi_name(1)}\"")
     assert not ui_media.ndi_listening(rig.panel)
 
     # Find NDI adds the entry once and turns it on here
-    store = FakeStore()
-    panel, relisted = _panel(store)
-    assert not ui_media.ndi_listening(panel)
-    ui_media.listen_ndi(panel, True)
-    assert store.raw == [ui_media.NDI_ENTRY] and ui_media.ndi_listening(panel) and relisted
-    ui_media.listen_ndi(panel, False)
+    panel = rig.panel
+    _listen(panel, True)
+    assert store.raw == [surface_media.NDI_ENTRY] and ui_media.ndi_listening(panel) and rig.api.devices.relisted
+    _listen(panel, False)
     assert not ui_media.ndi_listening(panel) and len(store.raw) == 1
-    ui_media.listen_ndi(panel, True)
+    _listen(panel, True)
     assert len(store.raw) == 1 and ui_media.ndi_listening(panel)
 
     # an entry already listed under another role is the one used
     store = FakeStore([{"role": "net-video", "kind": "ndi"}])
     store.here["net-video"] = False
-    panel, _ = _panel(store)
-    ui_media.listen_ndi(panel, True)
+    rig.api.devices.store = store
+    _listen(panel, True)
     assert len(store.raw) == 1 and store.here["net-video"] is True
 
 
@@ -266,8 +258,8 @@ def test_the_library_decodes_and_draws_only_rows_in_view(rig, tmp_path, monkeypa
     folder.thumb = lambda sid: png
     attach(rig, folder)
     decodes: list = []
-    real = ui_media._decode
-    monkeypatch.setattr(ui_media, "_decode", lambda p: (decodes.append(p), real(p))[1])
+    real = surface_media.decode
+    monkeypatch.setattr(surface_media, "decode", lambda p: (decodes.append(p), real(p))[1])
     uploads: dict = {}
     rig.panel.renderer = NS(media_watch=set(), media_shown=lambda c: None,
                             ui_texture=lambda key: uploads.get(key),
@@ -276,7 +268,7 @@ def test_the_library_decodes_and_draws_only_rows_in_view(rig, tmp_path, monkeypa
     open_picker(rig)
     for _ in range(4):
         frame(rig.panel)
-        ui_media.wait_thumbs(rig.panel)
+        surface_media.wait_thumbs(rig.api)
     assert len(decodes) == 1
     (key, tex), = uploads.items()
     assert key[0] == "shared:a.png" and tex.size == (16, 9)
@@ -291,7 +283,7 @@ def test_the_library_decodes_and_draws_only_rows_in_view(rig, tmp_path, monkeypa
     folder.thumb = lambda sid: (asked.append(sid), png)[1]
     attach(rig, folder)
     decodes = []
-    monkeypatch.setattr(ui_media, "_decode",
+    monkeypatch.setattr(surface_media, "decode",
                         lambda p: (decodes.append(p), ((4, 4), bytes(64)))[1])
     made: list[int] = []
 
@@ -308,8 +300,8 @@ def test_the_library_decodes_and_draws_only_rows_in_view(rig, tmp_path, monkeypa
                                 -1, handed[-1] + 1), ut.put(key, size, data)))
     rows: list[list[str]] = []
     row = ui_media._row
-    monkeypatch.setattr(ui_media, "_row",
-                        lambda panel, st, it: (rows[-1].append(it.sid), row(panel, st, it)))
+    monkeypatch.setattr(ui_media, "_row", lambda panel, st, it, wants: (
+        rows[-1].append(it.sid), row(panel, st, it, wants)))
 
     class NoClear(dict):
         def clear(self):
@@ -317,7 +309,8 @@ def test_the_library_decodes_and_draws_only_rows_in_view(rig, tmp_path, monkeypa
 
     rows.append([]), handed.append(0), made.append(0)
     st = open_picker(rig, "b")
-    st["thumbs"] = NoClear()
+    kept = surface_media.thumbs(rig.api)
+    kept["thumbs"] = NoClear()
     panel = rig.panel
     rows.clear(), handed.clear(), made.clear(), decodes.clear()
     rows.append([]), handed.append(0), made.append(0)
@@ -333,10 +326,10 @@ def test_the_library_decodes_and_draws_only_rows_in_view(rig, tmp_path, monkeypa
         io.add_mouse_wheel_event(0.0, -1.0)
         frame(panel)
         ut.upload()                                  # the renderer's end of frame
-        ui_media.wait_thumbs(panel)
+        surface_media.wait_thumbs(rig.api)
         per_frame_asks.append(len(asked) - before)
-        assert len(st["decoding"]) <= ui_media.DECODES
-        assert len(st["thumbs"]) <= ui_media.THUMBS_KEPT
+        assert len(kept["decoding"]) <= surface_media.DECODES
+        assert len(kept["thumbs"]) <= surface_media.THUMBS_KEPT
     visible = ui_media.LIST_ROWS + 2                 # the clipper's partial rows
     assert max(len(d) for d in rows) <= visible
     assert max(per_frame_asks) <= visible
@@ -345,5 +338,5 @@ def test_the_library_decodes_and_draws_only_rows_in_view(rig, tmp_path, monkeypa
     assert seen and max(int(s[11:15]) for s in first) < 600   # scrolled, nowhere near 2000
     assert int(first[-1][11:15]) > visible                     # …but it did scroll
     assert len(decodes) <= len(seen)                 # one per row that was drawn, once
-    assert max(handed) <= ui_media.UPLOADS and max(made) <= UI_UPLOADS
+    assert max(handed) <= surface_media.UPLOADS and max(made) <= UI_UPLOADS
     assert st["listing"][1] is listing               # not rebuilt: the scan stood still

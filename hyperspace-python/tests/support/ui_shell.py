@@ -25,9 +25,11 @@ from support.routing import legacy6_routes
 
 class PanelDeck:
     """The deck the rig's control API lands on: its registry, loaded patch and
-    clock, and the router, table and Learn the panel holds now, as the app's
+    clock, and the router, table, Learn, renderer and view the panel holds now, as the app's
     panel reads them through its pointer from the deck itself (a test that
-    gives the panel a Learn or another router gives it to the engine too)."""
+    gives the panel a Learn or another router gives it to the engine too); and
+    the media folder and channels, device list, outputs, recorder, audio and
+    home the panel holds, which the app hands the engine (`Surface.folder` …)."""
 
     def __init__(self, panel, reg, loaded_patch, clock):
         self.panel, self.reg, self.loaded_patch, self.clock = panel, reg, loaded_patch, clock
@@ -43,6 +45,42 @@ class PanelDeck:
     @property
     def learn(self):
         return getattr(self.panel, "learn", None)
+
+    @property
+    def renderer(self):
+        return getattr(self.panel, "renderer", None)
+
+    @property
+    def view(self):
+        return self.panel.view
+
+    @property
+    def media(self):
+        return getattr(getattr(self.panel, "media", None), "state", None)
+
+    @property
+    def folder(self):
+        return getattr(getattr(self.panel, "media", None), "folder", None)
+
+    @property
+    def devices(self):
+        return getattr(self.panel, "devices", None)
+
+    @property
+    def outputs(self):
+        return getattr(self.panel, "outputs", None)
+
+    @property
+    def recorder(self):
+        return getattr(self.panel, "recorder", None)
+
+    @property
+    def audio(self):
+        return getattr(self.panel, "audio", None)
+
+    @property
+    def home(self):
+        return getattr(self.panel, "publish_home", None)
 
 
 class FakeLeap:

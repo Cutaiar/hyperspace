@@ -51,6 +51,15 @@ The verbs and their arguments (`VERBS`):
   where its nodes are laid out), ``save`` and ``save_as`` (``name``): the
   library's verbs on the group `id` names, each a batch of its own; those
   that load take ``air`` (`library`, which says what each does).
+- ``bin_add`` (``at``, and ``source`` or ``file``) and ``bin_remove``
+  (``at``): channel `id`'s bin cell filled or emptied, a batch with other bin
+  verbs and ``set``s, one undo step; ``file_add``: the file at path `id` on
+  the media folder's books; ``copy_shared``: file `id` copied into the
+  shared folder; ``find_ndi`` (``on``), named by no id: this Mac looks for
+  NDI senders; ``send_ndi`` (``on``): output `id` sends over NDI;
+  ``record_as`` (``preset``, ``audio``), named by no id: the next
+  recording's. The media verbs (`media`, which says what each does), the
+  ``panel`` role's alone.
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -97,18 +106,27 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "new": ((), ("at", "air")),
     "save": ((), ()),
     "save_as": ((), ("name",)),
+    "bin_add": (("source", "file"), ("at",)),
+    "bin_remove": ((), ("at",)),
+    "file_add": ((), ()),
+    "copy_shared": ((), ()),
+    "find_ndi": (("on",), ()),
+    "send_ndi": (("on",), ()),
+    "record_as": ((), ("preset", "audio")),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
 # the verbs that may name no id, and those that are a batch of their own
-NO_ID = ("undo", "redo", "select", "disarm")
-ALONE = ("undo", "redo", "answer", *LEARN_VERBS)
+NO_ID = ("undo", "redo", "select", "disarm", "find_ndi", "record_as")
+ALONE = ("undo", "redo", "answer", *LEARN_VERBS, "copy_shared", "find_ndi", "send_ndi", "record_as")
 GRAPH_VERBS = ("wire", "unwire", "drop")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
+MEDIA_VERBS = ("bin_add", "bin_remove", "file_add", "copy_shared", "find_ndi", "send_ndi", "record_as")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
 NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",),
-                                     "load": ("name",), "step": ("by",), "save_as": ("name",)}
+                                     "load": ("name",), "step": ("by",), "save_as": ("name",),
+                                     "bin_add": ("at",), "bin_remove": ("at",)}
 UNITS = ("s", "beats", "bars")
 
 
@@ -148,7 +166,8 @@ class Command:
         missing = [k for k in NEEDS.get(verb, ()) if k not in args]
         if missing:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
-        for k in ("from", "stack", "unit", "want", "port", "name", *(("choice",) if verb == "answer" else ())):
+        for k in ("from", "stack", "unit", "want", "port", "name", "source", "file", "preset",
+                  *(("choice",) if verb == "answer" else ())):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         return cls(verb, pid, args)
