@@ -23,6 +23,8 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from .nodespec import NODE_MODE_RGB  # noqa: F401 — read as graphmodel.NODE_MODE_RGB
+
 # signal kinds a port and a cable carry: values and triggers, then the
 # render graph's (`graph.IMAGE` … `graph.CAMERA`, the same words)
 VALUE, TRIGGER = "value", "trigger"
@@ -50,8 +52,6 @@ PATCH_SECTION, META_SECTION = "preset", "meta"
 BANK_SCHEMES = ("lfo", "env")
 SEQ = "seq"
 STUB_IN, STUB_OUT = "nin", "nout"         # a node's single in / out stub
-# a node mode cable's colour, read by the canvas and the on-screen desk
-NODE_MODE_RGB = (0.30, 0.90, 0.55)
 GROUP_IN, GROUP_OUT = "gin", "gout"      # a group node's boundary pins
 OUT_PINS = ("out", "bus", "rout")
 MASK_PIC = "mask"                         # a mask node's thumbnail (`graphview.THUMBS`)

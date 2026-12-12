@@ -209,7 +209,6 @@ from .graphmodel import scene_links as graphmodel_links
 from .groupwords import group_title
 from .nodespec import (  # noqa: F401 — read as graphview.GRIP_KINDS
     GRIP_KINDS,
-    NODE_MODE_RGB,
     POSE_KINDS,
 )
 from .params import PATCH_GROUPS, Kind, Param, Registry, rename_keys
