@@ -43,8 +43,9 @@ rows move (`_key`), so a frame that changed nothing scans no row.
 
 The pad drawn is the one a deck over a panel holds (``pad``), else the
 device list's live gamepad (`DeviceRegistry.live_adapter`), as the app
-points the panel at it. Imports `gamepad`, `params`, `poi`, `routing` and
-`totem`; the deck, the device list and the pad are duck-typed."""
+points the panel at it. Imports `gamepad`, `params`, `poi`, `routing`,
+`totem` and the `pads` leaves `gesture`, `layout` and `models`; the deck, the
+device list and the pad are duck-typed."""
 
 from __future__ import annotations
 

@@ -16,8 +16,9 @@
 
 The reloader, the watchdog and the fade are the app's, handed to the surface
 (`Surface.reloader` …); a surface of one deck and no meta controller reads
-the deck's own. Imports `devices`, `media.publish` and `pointer`; the
-watchers, renderers and the device list are duck-typed."""
+the deck's own. Imports `devices`, `media.publish`, `pointer` and the
+package's `media` (`handle`); the watchers, renderers and the device list are
+duck-typed."""
 
 from __future__ import annotations
 
