@@ -40,10 +40,13 @@ WRONG_PROTOCOL = "protocol"    # a hello in a protocol or version this engine do
 BAD_TOKEN = "token"            # a hello whose token is not the engine's
 REFUSED = "refused"            # an engine refusal with no code of its own (a graph verb's words)
 NO_LEARN = "no-learn"          # the deck has no learn, or no desk control is picked to map
+NO_PLAYERS = "no-players"      # a player verb on an engine with no meta controller
+NO_DEVICES = "no-devices"      # no device list, or a controller neither it nor the players name
 
 CODES = (NO_PARAM, KIND, BAD_VALUE, NO_CHOICE, MOVED, STALE_EPOCH, META, OUTSIDE, COST, ALIAS, ROLE,
          BAD_COMMAND, NO_CLIENT, FAILED, BUSY, NOT_YOURS, NOTHING, NO_NODE, NO_GESTURE, NO_LEARN,
-         NO_QUESTION, ANSWERED, WOULD_ASK, WRONG_PROTOCOL, BAD_TOKEN, REFUSED)
+         NO_QUESTION, ANSWERED, WOULD_ASK, WRONG_PROTOCOL, BAD_TOKEN, REFUSED, NO_PLAYERS,
+         NO_DEVICES)
 
 STALE_WORDS = "the graph changed since you read it; read again"
 

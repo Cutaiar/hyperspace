@@ -48,7 +48,7 @@ from .. import graph as rgraph
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import Binding, is_macro
-from . import kinects, learns, pictures, playlists, streams
+from . import kinects, learns, pictures, players, playlists, streams
 from . import library as libverbs
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
@@ -58,6 +58,7 @@ from .commands import (
     LEARN_VERBS,
     LIBRARY_VERBS,
     NO_ID,
+    PLAYER_VERBS,
     PLAYLIST_VERBS,
     UNITS,
     Batch,
@@ -98,6 +99,7 @@ from .refusal import (
     NOT_YOURS,
     NOTHING,
     REFUSED,
+    ROLE,
     STALE_EPOCH,
     STALE_WORDS,
     WOULD_ASK,
@@ -301,6 +303,28 @@ class Surface:
             return Refusal(BAD_VALUE, f"no shape of the catalog has the index {i!r}")
         return got
 
+    def players(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """Who holds what, and where each is (`players.players`); None with no
+        meta controller. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the players")
+        return players.players(*self._held(self.deck_of(by)))
+
+    def loose(self, by: Client) -> dict[str, Any] | Refusal:
+        """What the Mac sees that no entry reads (`players.loose`). It looks at the
+        hardware: asked once a second at most. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the devices")
+        return players.loose(self._held(self.deck_of(by))[1])
+
+    def _held(self, deck: Any) -> tuple[Any, Any]:
+        """The meta controller and the device registry: the ones the app handed
+        over, else, on a surface of one deck and no meta controller, that deck's own."""
+        if self.meta is None:
+            return (getattr(deck, "meta", None),
+                    self.devices if self.devices is not None else getattr(deck, "devices", None))
+        return self.meta, self.devices
+
     def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
         """What changed of `by`'s watched ids since it last took them."""
         feed = getattr(by, "feed", None)
@@ -380,7 +404,7 @@ class Surface:
             if cmd.verb in GRAPH_VERBS:
                 stacks.add("graph")
             elif (cmd.verb not in NO_ID and cmd.verb not in LIBRARY_VERBS
-                  and cmd.verb not in (*LEARN_VERBS, *PLAYLIST_VERBS, *KINECT_VERBS)
+                  and cmd.verb not in (*LEARN_VERBS, *PLAYLIST_VERBS, *KINECT_VERBS, *PLAYER_VERBS)
                   and _watched(deck, cmd.id)):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
@@ -482,7 +506,7 @@ class Surface:
         ids = list(dict.fromkeys(x.id for x in commands
                                  if x.verb not in (*NO_ID, "answer", "spawn", "light", "claim",
                                                    *LIBRARY_VERBS, *LEARN_VERBS, *PLAYLIST_VERBS,
-                                                   *KINECT_VERBS)))
+                                                   *KINECT_VERBS, *PLAYER_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
@@ -587,6 +611,8 @@ class Surface:
         if cmd.verb in KINECT_VERBS:
             regs = self.devices if self.devices is not None else getattr(deck, "devices", None)
             return kinects.check_command(regs, cmd)
+        if cmd.verb in PLAYER_VERBS:
+            return players.check(*self._held(deck), cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb == "drop" and cmd.id.startswith(DEVICE):

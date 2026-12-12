@@ -29,7 +29,9 @@ from hyperspace.learn import LANE_DEPTH
 from hyperspace.params import PLANES, Kind
 from hyperspace.players import Players
 from hyperspace.routing import Binding, Bindings, Router
+from hyperspace.surface import ClientsDevice, Surface
 from hyperspace.ui import Panel
+from hyperspace.ui_client import PanelClient
 from panel._1 import TALL, shape_pane
 from panel._3 import ANALYZER_NODE, list_analyzer
 
@@ -361,8 +363,14 @@ PAD = Dev(role="xbox", kind="gamepad", entry={"controller": "xbox"}, status="los
 
 
 def _panel(players):
-    return SimpleNamespace(devices=Regs(APC, FLX, PAD), meta=SimpleNamespace(players=players),
-                           _desk_target=lambda a: True, _hand_sides=list)
+    """A panel whose client reads the players off a stand-in meta controller of one deck."""
+    deck = SimpleNamespace(name="one")
+    meta = SimpleNamespace(players=players, decks=(deck,), pointers={},
+                           deck_for=lambda duty: deck, deck_of_player=lambda n: deck)
+    regs = Regs(APC, FLX, PAD)
+    api = Surface(deck=SimpleNamespace(meta=meta, devices=regs))
+    return SimpleNamespace(devices=regs, meta=meta, _desk_target=lambda a: True, _hand_sides=list,
+                           client=PanelClient(api, ClientsDevice(api), lands=True))
 
 
 def _players_controllers(rig, monkeypatch):

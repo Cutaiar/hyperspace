@@ -27,7 +27,9 @@ class PanelDeck:
     """The deck the rig's control API lands on: its registry, loaded patch and
     clock, and the router, table, Learn and playlist the panel holds now, as the app's
     panel reads them through its pointer from the deck itself (a test that
-    gives the panel a Learn or another router gives it to the engine too)."""
+    gives the panel a Learn or another router gives it to the engine too); and
+    the meta controller and device list the panel holds, which the app hands
+    the engine (`Surface.meta`, `Surface.devices`)."""
 
     def __init__(self, panel, reg, loaded_patch, clock):
         self.panel, self.reg, self.loaded_patch, self.clock = panel, reg, loaded_patch, clock
@@ -47,6 +49,14 @@ class PanelDeck:
     @property
     def playing(self):
         return getattr(self.panel, "playing", None)
+
+    @property
+    def meta(self):
+        return getattr(self.panel, "meta", None)
+
+    @property
+    def devices(self):
+        return getattr(self.panel, "devices", None)
 
 
 class FakeLeap:

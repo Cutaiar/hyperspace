@@ -19,6 +19,7 @@ from hyperspace import ui_graph, ui_players
 from hyperspace.devicelist import pad_entry
 from hyperspace.midiports import PortNames
 from hyperspace.pads import models
+from hyperspace.surface import players as players_api
 from hyperspace.ui import PAGE_KEYS
 
 
@@ -117,7 +118,7 @@ def script(d, panel):
     regs.get = real                 # the real list from here on
     meta.players.tell = type(meta.players).tell.__get__(meta.players)
     seen = ["Launch Control XL"]
-    ui_players.port_names = lambda: PortNames(list(seen), [], "")
+    players_api.port_names = lambda: PortNames(list(seen), [], "")
     looked = ui_players.loose
     joy = models.MODELS["joycon-l"]
     pads = [ui_players.Held(joy.name, ui_players.glyph_of_model(joy), joy.name, "on", pad_entry(joy))]

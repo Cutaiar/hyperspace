@@ -25,6 +25,9 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   or answered is up, or gone, on the frame of the click, and what the
   answer landed is said there. `questions` are the engine's open questions,
   which the panel's modal draws.
+- **The players** (`players`, `loose`): who holds what and where each is,
+  read at once, and what the Mac sees that no entry reads, which looks at
+  the hardware.
 - **Dragging** (`drag`): a gesture. The first write of a drag begins it,
   each later one performs it (latest-wins: at most one lands a frame), and
   it ends once no button is down and `linger` seconds have passed with no
@@ -332,6 +335,17 @@ class PanelClient:
         """The crop of the patch's first cloud node naming device `role`
         (`Surface.cloud_crop`), read at once; None: no cloud node names it."""
         return self.api.cloud_crop(self.me, role)
+
+    def players(self) -> dict[str, Any] | None:
+        """Who holds what and where each is (`Surface.players`), read at once;
+        None with no meta controller."""
+        got = self.api.players(self.me)
+        return got if isinstance(got, dict) else None
+
+    def loose(self) -> dict[str, Any]:
+        """What the Mac sees that no entry reads (`Surface.loose`), read at once."""
+        got = self.api.loose(self.me)
+        return got if isinstance(got, dict) else {"items": [], "midi_why": ""}
 
     def armed(self) -> str | None:
         """The id a Learn is armed on (`Surface.learning`), read once a frame."""
@@ -680,8 +694,8 @@ def _buttons_down() -> bool:
 
 class _PanelDeck:
     """The deck a panel's own client lands on: its registry, the Learn, the
-    playlist and the device list the panel holds and its router's lanes; no
-    table, so no performer."""
+    playlist, the meta controller and the device list the panel holds and its
+    router's lanes; no table, so no performer."""
 
     table = None
 
@@ -699,6 +713,10 @@ class _PanelDeck:
     @property
     def playing(self) -> Any:
         return getattr(self.panel, "playing", None)
+
+    @property
+    def meta(self) -> Any:
+        return getattr(self.panel, "meta", None)
 
     @property
     def devices(self) -> Any:
