@@ -62,6 +62,7 @@ from . import (
     learns,
     media,
     outputs,
+    picks,
     pictures,
     players,
     playlists,
@@ -623,6 +624,23 @@ class Surface:
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the desk")
         return desks.offer(self, self.deck_of(by))
+
+    def desk_lines(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """`by`'s deck's MIDI rows as ROUTING lists them, a line each, with the
+        picked control's marked (`desks.lines`); None: the deck has no table.
+        The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the desk")
+        deck = self.deck_of(by)
+        return desks.lines(self, deck, *self._held(deck))
+
+    def params(self, by: Client, rule: Any, **args: Any) -> list[dict[str, Any]] | Refusal:
+        """`by`'s deck's params that picker rule `rule` keeps, each as a picker
+        draws it, narrowed by ``ids`` and less ``but`` (`picks.params`). The
+        ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the pickers")
+        return picks.params(self, self.deck_of(by), rule, args)
 
     def shape(self, by: Client, i: Any) -> dict[str, Any] | Refusal:
         """Shape `i` of the catalog, by the index a shape node's form holds

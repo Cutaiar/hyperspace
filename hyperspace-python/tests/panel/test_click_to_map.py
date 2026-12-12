@@ -515,7 +515,7 @@ def _shift_and_save_are_no_desk_target(rig, monkeypatch, tmp_path):
     assert not ui_routing.desk_target(reg[routing.SHIFT_PARAM])
     assert not ui_routing.desk_target(reg[routing.SAVE_PARAM])
     assert ui_routing.desk_target(reg["shape.1.points"])
-    targets = {p.id for p in ui_routing._desk_targets(rig.panel)}
+    targets = {p["id"] for p in ui_routing._desk_targets(rig.panel)}
     assert routing.SAVE_PARAM not in targets and routing.SHIFT_PARAM not in targets
     assert not rig.panel._desk_target(reg[routing.SAVE_PARAM])
 

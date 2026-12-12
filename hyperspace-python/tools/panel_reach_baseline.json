@@ -5,5 +5,5 @@
  "ui_graph_layout": {"reaches": 2, "undo": 0},
  "ui_loadable": {"reaches": 1, "undo": 0},
  "ui_pane": {"reaches": 1, "undo": 0},
- "ui_routing": {"reaches": 99, "undo": 0}
+ "ui_routing": {"reaches": 11, "undo": 0}
 }}

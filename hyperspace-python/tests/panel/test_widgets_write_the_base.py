@@ -113,12 +113,12 @@ def _macro(tmp_path, monkeypatch):
     `base -> effective` readout and a ghost."""
     with build_rig(tmp_path) as r:
         panel, reg = r.panel, r.reg
-        ids = [p.id for p in ui_routing._scales(panel)]
+        ids = [p["id"] for p in ui_routing._scales(panel)]
         assert "band.analyzer.gain" in ids and not any(i.startswith("macro.") for i in ids)
-        assert all(p.kind is Kind.CONTINUOUS and not p.alias for p in ui_routing._scales(panel))
-        assert {p.id for p in ui_routing._targets(panel)} >= {f"macro.{k}" for k in range(1, 9)}
+        assert all(reg[i].kind is Kind.CONTINUOUS and not reg[i].alias for i in ids)
+        assert {p["id"] for p in ui_routing._targets(panel)} >= {f"macro.{k}" for k in range(1, 9)}
         # never the row's own target (a self-scaled push strobes)
-        assert "shape.1.bright" not in {p.id for p in ui_routing._scales(panel, "shape.1.bright")}
+        assert "shape.1.bright" not in {p["id"] for p in ui_routing._scales(panel, "shape.1.bright")}
         table = Bindings([
             Binding("lane@analyzer:0", "shape.1.bright", "push", 0.5),
             Binding("hand:0", "macro.2", "position"),

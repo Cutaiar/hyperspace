@@ -80,8 +80,17 @@ def edit_of(surface: Any, by: Any, deck: Any) -> graphview.Edit | None:
     return e
 
 
+def _edit(surface: Any, by: Any, deck: Any) -> graphview.Edit:
+    """`edit_of` where a landing needs one: its check found one, so none
+    now means the deck lost its router in between, said as a raise."""
+    e = edit_of(surface, by, deck)
+    if e is None or e.view is None:
+        raise RuntimeError(f"{surface.words(deck)} has no binding table")
+    return e
+
+
 def _cable(e: graphview.Edit, cid: str) -> Any:
-    return next((c for c in e.view.cables if c.id == cid), None)
+    return next((c for c in e.view.cables if c.id == cid), None) if e.view is not None else None
 
 
 def _held(surface: Any, deck: Any) -> Refusal | None:
@@ -153,7 +162,7 @@ def _landing(surface: Any, by: Any, deck: Any, cmd: Command,
     where its undo is: `note`), or a question where it asked after all; a
     refusal raised."""
     def land() -> dict[str, Any]:
-        e = edit_of(surface, by, deck)
+        e = _edit(surface, by, deck)
         res = run(e)
         if isinstance(res, (graphview.Ask, PairAsk)):
             return _asked(surface, by, deck, cmd, res)
@@ -183,23 +192,23 @@ def _voice(surface: Any, by: Any, deck: Any, e: graphview.Edit, cmd: Command) ->
     scheme, b = cmd.args["new"], cmd.id
     why = e.voice_refusal(scheme)
     if why is None:         # the cable as any voice of the bank would make it (none is on it yet)
-        why = e.refusal(f"out:{e.router.address(scheme, 0)}", b)
+        why = e.refusal(f"out:{deck.router.address(scheme, 0)}", b)
         why = None if why == graphview.ALREADY else why
     if why is not None:
         return Refusal(REFUSED, str(why))
     pid = b.partition(":")[2]
-    if getattr(by, "refuse_questions", False) and e.table.owner(pid) is not None:
+    if getattr(by, "refuse_questions", False) and deck.router.table.owner(pid) is not None:
         return Refusal(WOULD_ASK, f"{pid} is performed already: a new voice into it asks a person "
                                   "first; this client asked to be refused instead")
 
     def land() -> dict[str, Any]:
-        e = edit_of(surface, by, deck)
+        e = _edit(surface, by, deck)
         nid = e.add_voice(scheme)
         if isinstance(nid, graphview.Refusal):
             raise RuntimeError(nid)  # noqa: TRY004
         k = int(nid.rpartition(".")[2])
-        e = edit_of(surface, by, deck)          # its view has the new voice's pin
-        res = e.connect(f"out:{e.router.address(scheme, k - 1)}", b)
+        e = _edit(surface, by, deck)            # its view has the new voice's pin
+        res = e.connect(f"out:{deck.router.address(scheme, k - 1)}", b)
         if isinstance(res, (graphview.Ask, PairAsk)):
             out = _asked(surface, by, deck, cmd, res)
         elif isinstance(res, str) and res:
@@ -229,7 +238,7 @@ def _connect(surface: Any, by: Any, deck: Any, e: graphview.Edit, cmd: Command) 
     def run(e: graphview.Edit) -> Any:
         if named and graphview.pin_kind(src) == "bus":
             mid = src.partition(":")[2]
-            m = e.table.macros.get(mid)
+            m = deck.router.table.macros.get(mid)
             if m is None or m.empty:
                 e.show_macro(mid)
         return e.connect(a, b)
@@ -241,7 +250,7 @@ def _connect(surface: Any, by: Any, deck: Any, e: graphview.Edit, cmd: Command) 
                                       "instead")
 
         def ask() -> dict[str, Any]:
-            res = edit_of(surface, by, deck).connect(a, b)
+            res = _edit(surface, by, deck).connect(a, b)
             if not isinstance(res, (graphview.Ask, PairAsk)):
                 raise RuntimeError(f"connect {b} landed where it was to ask")  # noqa: TRY004
             return _asked(surface, by, deck, cmd, res)
@@ -255,7 +264,7 @@ def onto_refusals(surface: Any, by: Any, deck: Any) -> dict[str, str]:
     dropped onto, by id, with why (`graphview.onto_refusal`: the meta
     controller's bus, no picture cable)."""
     e = edit_of(surface, by, deck)
-    if e is None:
+    if e is None or e.view is None:
         return {}
     out = {}
     for c in e.view.cables:
@@ -272,7 +281,7 @@ def land_choices(surface: Any, by: Any, deck: Any, fixed: str,
     could land on, as (pin, label, port group, why ``connect`` would refuse
     it: None when it would land or ask) (`graphview.land_choices`)."""
     e = edit_of(surface, by, deck)
-    if e is None:
+    if e is None or e.view is None:
         return []
     held = _held(surface, deck)
     return [(pin, label, group, held.words if held is not None and e.is_render(fixed, pin) else why)
