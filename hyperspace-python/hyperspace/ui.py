@@ -2191,14 +2191,17 @@ class Panel:
 
     def _shape_combo(self, pid: str) -> bool:
         """A shape node's form (`pid`, `shape.2.form`) as a menu grouped by
-        kind (geometry.menu): 4D, 3D and
+        kind (`catalog.menu`): 4D, 3D and
         Compound shapes, each in families — regular polytopes, Platonic solids … —
-        in index order. The index stays the shape's identity — a loadable patch
-        holds it — so only the menu groups them."""
+        in index order, and beside it the chip that opens the same catalog
+        as a graph (`ui_shape_map`'s atlas). The index stays the shape's
+        identity — a loadable patch holds it — so only the menu groups them."""
+        from . import ui_shape_map
         a = p = self._view(pid)
         cur = int(p.base or 0)
         changed = False
-        imgui.set_next_item_width(-1)
+        chip_label = f"{ui_shape_map.ATLAS_CHIP}##{pid}.atlas.open"
+        imgui.set_next_item_width(-(chip_w(chip_label) + imgui.get_style().item_spacing.x))
         # as tall as the window allows: the groups are the point of it
         if imgui.begin_combo(f"##{pid}", p.names[cur], imgui.ComboFlags_.height_largest):
             section = None
@@ -2222,6 +2225,11 @@ class Panel:
         self._ctx(a)
         self._learn_frame(a)
         self._mod_dot(p)
+        imgui.same_line()
+        if chip(chip_label):
+            ui_shape_map.open_atlas(self, pid)
+        if imgui.is_item_hovered():
+            tooltip(ui_shape_map.ATLAS_TIP)
         return changed
 
     def _check(self, pid: str, label: str | None = None) -> bool:

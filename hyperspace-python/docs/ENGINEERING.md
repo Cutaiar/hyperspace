@@ -171,12 +171,12 @@ frame that reaches a shape the warmer is on waits for it, one that wants
 another builds it itself.
 
 **Families and the Shape menu.** Every shape has a `Shape.family`, and
-`geometry.MENU` orders them into the menu's sections: **4D** (regular
+`catalog.TREE` orders them into the menu's sections: **4D** (regular
 polytopes; the 5-cell, tesseract, 24-cell and 600-cell families;
 Catalan duals; star polychora; prisms and pyramids; surfaces and
 fibrations), **3D** (surfaces, Platonic, Archimedean and
 Catalan solids, star polyhedra, compounds, mathematical toys, vector
-marks) and **Scenes**. `geometry.menu()` lists them; within a family, index order.
+marks) and **Scenes**. `catalog.menu()` lists them; within a family, index order.
 The index stays the identity, so the menu's order never reaches a loadable patch
 (`tests/render/test_shapes.py::test_the_menu_holds_every_shape_once_by_kind`).
 

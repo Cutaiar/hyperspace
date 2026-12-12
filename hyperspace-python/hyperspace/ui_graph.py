@@ -289,6 +289,7 @@ from . import (
     ui_playlist,
     ui_routing,
     ui_shape,
+    ui_shape_map,
     ui_tempo,
     undo,
 )
@@ -1154,7 +1155,7 @@ def page(panel, dt: float) -> None:
     # (the part of the canvas the pane does not lie over, as the inset's)
     shown = _backdrop(panel, st, (origin.x, origin.y),
                       (canvas.x - size[0], canvas.y) if wide else (canvas.x, canvas.y - size[1]))
-    _scroll(st, (origin.x, origin.y), (canvas.x, canvas.y))
+    _scroll(st, (origin.x, origin.y), (canvas.x, canvas.y), panel)
     with _dimmed(panel):
         _canvas(panel, st, view, canvas, st["canvas"].alpha if shown else 0.0)
     _note_pick(panel, st, (origin.x, origin.y), (canvas.x, canvas.y))
@@ -1293,10 +1294,11 @@ def _zoom_now(st: dict) -> float:
     return ed.get_current_zoom() or 1.0
 
 
-def _scroll(st: dict, origin, size) -> None:
+def _scroll(st: dict, origin, size, panel=None) -> None:
     """The wheel this frame over the canvas (not its details, no popup
     open) → `scroll_pan`; a panning wheel is taken from imgui before the
-    editor opens, so the editor does not zoom on it too.
+    editor opens, so the editor does not zoom on it too. A pinch made
+    while a popup is open is offered to the shape atlas (`ui_shape_map.offer_pinch`).
 
     With `[trackpad] multitouch` on and fingers down, the contacts themselves
     say instead (`multitouch`), so the canvas pans and zooms in the one frame
@@ -1311,6 +1313,8 @@ def _scroll(st: dict, origin, size) -> None:
     gesture = multitouch.take()                 # drained every frame, so none lands late
     if (not over or st.get("over_details")
             or _menu_up()):
+        if panel is not None:
+            ui_shape_map.offer_pinch(panel, spread)
         return
     cmd = io.key_ctrl or io.key_super
     if multitouch.touching() and not cmd:
@@ -2630,6 +2634,7 @@ def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
     # all three from the renderer the canvas reads: `picture_sources`)
     st["thumbs"], st["preview"], st["gpu_ms"] = picture_sources(panel)
     st["thumb_hover"] = st["chip_hover"] = None
+    st["map_panel"] = panel             # (whose client a shape node's map view reads)
     imgui.push_font(None, ui.FONT_BASE * graphview.SCALE)    # the canvas's own text size
     density = imgui.internal.get_font_rasterizer_density()
     imgui.internal.set_font_rasterizer_density(held_density(st, canvas_density(density, st["zoom"])))
@@ -4693,11 +4698,39 @@ def in_rect(pos, rect) -> bool:
     return x0 <= pos[0] < x1 and y0 <= pos[1] < y1
 
 
-def _chip(st: dict, n: graphview.VNode, p0, hovered: bool) -> None:
-    """The "card" chip on effect node `n`'s thumbnail: drawn while the
-    thumbnail is hovered or the card is shown (lit then), and a click on it
-    switches what the thumbnail shows (`toggle_card`)."""
-    on = card_shown(st, n)
+def has_map(n: graphview.VNode) -> bool:
+    """Can node `n`'s body be switched to the shape map? A shape node's can."""
+    return isinstance(n.ref, rgraph.Shape)
+
+
+def map_shown(st: dict, n: graphview.VNode) -> bool:
+    """Is shape node `n`'s body showing its place in the shape map?"""
+    return has_map(n) and n.id in st.get("shape_map", ())
+
+
+def toggle_map(st: dict, n: graphview.VNode) -> bool:
+    """Switch shape node `n`'s body between its picture and the shape map
+    (`ui_shape_map.node_body`); what it shows now (True: the map)."""
+    if not has_map(n):
+        return False
+    st.setdefault("shape_map", set()).symmetric_difference_update({n.id})
+    return n.id in st["shape_map"]
+
+
+MAP_WORD = "map"
+MAP_TIP_ON = ("Showing this shape's place in the catalog: the shapes it descends from, gives "
+              "and is kin to. Click for its picture. The side pane's console walks the graph.")
+MAP_TIP_OFF = ("Showing this shape's picture. Click to show its place in the shape catalog "
+               "instead. A view setting: not saved.")
+
+
+def _chip(st: dict, n: graphview.VNode, p0, hovered: bool, word: str = "card") -> None:
+    """The chip on node `n`'s thumbnail — "card" on an effect's, `MAP_WORD`
+    on a shape's — drawn while the thumbnail is hovered or what it names
+    is shown (lit then), and a click on it switches what the thumbnail
+    shows (`toggle_card`, `toggle_map`)."""
+    shown, toggle = (map_shown, toggle_map) if word == MAP_WORD else (card_shown, toggle_card)
+    on = shown(st, n)
     if not (on or hovered):
         return
     a, b = chip_rect((p0.x, p0.y))
@@ -4705,14 +4738,14 @@ def _chip(st: dict, n: graphview.VNode, p0, hovered: bool) -> None:
     if over:
         st["chip_hover"] = n.id
         if imgui.is_mouse_clicked(0):
-            on = toggle_card(st, n)
+            on = toggle(st, n)
     dl = imgui.get_window_draw_list()
     ground = (0.9, 0.9, 0.9, 0.95) if on else (0.0, 0.0, 0.0, 0.75 if over else 0.55)
     ink = (0.05, 0.05, 0.05, 1.0) if on else (0.9, 0.9, 0.9, 1.0)
     dl.add_rect_filled(imgui.ImVec2(*a), imgui.ImVec2(*b), ui.u32(imgui.ImVec4(*ground)), 3.0)
-    size = imgui.calc_text_size("card")
+    size = imgui.calc_text_size(word)
     dl.add_text(imgui.ImVec2(a[0] + (CHIP_W - size.x) * 0.5, a[1] + (CHIP_H - size.y) * 0.5),
-                ui.u32(imgui.ImVec4(*ink)), "card")
+                ui.u32(imgui.ImVec4(*ink)), word)
 
 
 def _where(st: dict, nid: str):
@@ -4792,7 +4825,9 @@ def _thumb(st: dict, n: graphview.VNode, last: bool = False) -> None:
     dl = imgui.get_window_draw_list()
     dl.add_rect_filled(q0, q1, ui.u32(imgui.ImVec4(*THUMB_GROUND)), round_, bottom)
     tex, k = _body_of(st, n)
-    if tex is not None and k > 0.0 and getattr(tex, "glo", 0) != 0:
+    if map_shown(st, n) and st.get("map_panel") is not None:
+        ui_shape_map.node_body(st["map_panel"], dl, (q0.x, q0.y, q1.x, q1.y), f"{n.ref.name}.form")
+    elif tex is not None and k > 0.0 and getattr(tex, "glo", 0) != 0:
         a, b = backdrop_rect((q0.x, q0.y), (q1.x - q0.x, q1.y - q0.y), tuple(tex.size))
         # a picture that fills the box to its bottom corners is rounded with them
         fills = last and a[0] <= q0.x + 0.5 and b[0] >= q1.x - 0.5 and b[1] >= q1.y - 0.5
@@ -4802,6 +4837,8 @@ def _thumb(st: dict, n: graphview.VNode, last: bool = False) -> None:
             round_ if fills else 0.0, bottom if fills else 0)
     if has_card(n) and not st.get("far"):       # (zoomed out: too small to read or click)
         _chip(st, n, p0, hovered)
+    elif has_map(n) and not st.get("far"):
+        _chip(st, n, p0, hovered, MAP_WORD)
     words = graphview.mask_words(n) if k < 1.0 else ""
     if words:                                   # SM3: no mask, and it says why, on the node
         step = imgui.get_text_line_height_with_spacing()
@@ -4839,6 +4876,8 @@ def thumb_tip(st: dict, n: graphview.VNode) -> str:
     render node's name), and its status when it has one."""
     if has_card(n) and st.get("chip_hover") == n.id:    # on the chip: what a click does
         return CHIP_TIP_ON if card_shown(st, n) else CHIP_TIP_OFF
+    if has_map(n) and st.get("chip_hover") == n.id:
+        return MAP_TIP_ON if map_shown(st, n) else MAP_TIP_OFF
     tip = graphview.picture_hover(n, st.get("gpu_ms", {}).get(thumb_name(n)))
     if card_shown(st, n):
         tip += "\nshowing the test card through it"
@@ -5878,6 +5917,8 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
         return
     if isinstance(n.ref, rgraph.Shape):
         _wireframe(panel, n.ref.name)
+        _shape_console(panel, n.ref.name)
+        ui_shape_map.draw_atlas(panel)
     # a frame node's header says its id and its params' prefix
     _name_line(panel, n, graphview.side_head(n) if n.kind in graphview.FRAME_VKINDS else n.label)
     if n.status:
@@ -6136,6 +6177,21 @@ def wire_px(side: float, fb_scale: float) -> int:
     × the window's framebuffer scale (2 on a Retina screen), so it is drawn
     1:1 and stays sharp."""
     return max(16, round(side * max(fb_scale, 1.0)))
+
+
+def _shape_console(panel, name: str) -> None:
+    """The shape map's console for shape node `name` (`ui_shape_map.console`):
+    beside its wireframe and as tall, where the pane has the room; else
+    under it, the pane's width."""
+    side = min(imgui.get_content_region_avail().x, WIRE_MAX)
+    gap = imgui.get_style().item_spacing.x
+    room = imgui.get_content_region_avail().x - side - gap
+    if side >= 16.0 and room >= ui_shape_map.CONSOLE_MIN_W:
+        imgui.same_line()
+        ui_shape_map.console(panel, f"{name}.form", (room, side))
+    else:
+        ui_shape_map.console(panel, f"{name}.form", (imgui.get_content_region_avail().x,
+                                                    ui_shape_map.CONSOLE_H))
 
 
 def _wireframe(panel, name: str) -> None:
