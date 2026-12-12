@@ -18,7 +18,6 @@
  "ui_pad": {"reaches": 195, "undo": 0},
  "ui_palette": {"reaches": 1, "undo": 0},
  "ui_pane": {"reaches": 1, "undo": 0},
- "ui_pattern": {"reaches": 50, "undo": 1},
  "ui_players": {"reaches": 66, "undo": 0},
  "ui_playlist": {"reaches": 14, "undo": 0},
  "ui_routing": {"reaches": 411, "undo": 6},
