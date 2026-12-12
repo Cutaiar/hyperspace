@@ -650,6 +650,29 @@ class PanelClient:
             self._graph = ((asked, None if isinstance(got, Refusal) else got),)
         return self._graph[0][1]
 
+    def node_menu(self, nid: str) -> dict[str, Any] | None:
+        """What node `nid`'s menu offers (`Surface.node_menu`), read at once;
+        None when refused."""
+        got = self.api.node_menu(self.me, nid)
+        return got if isinstance(got, dict) else None
+
+    def modulators(self, pid: str | None = None) -> dict[str, Any] | None:
+        """The banks' voices and the macros as a picker lists them, marked
+        where they land on `pid` (`Surface.modulators`), read at once; None
+        when refused."""
+        got = self.api.modulators(self.me, pid)
+        return got if isinstance(got, dict) else None
+
+    def onto_refusals(self) -> dict[str, str]:
+        """Why no node may go onto each picture cable of the graph, by cable
+        id (`Surface.onto_refusals`), read at once; none when refused."""
+        got = self.api.onto_refusals(self.me)
+        return got if isinstance(got, dict) else {}
+
+    def inlets(self, kind: str) -> list[str]:
+        """The inlets a node of `kind` takes a cable's picture into (`Surface.inlets`)."""
+        return list(self.api.inlets(kind))
+
     def forget_graph(self) -> None:
         """Read the graph again at the next `graph`: the deck moved by a write
         that did not come through this client (GRAPH's edit layer, in place)."""
@@ -851,12 +874,6 @@ class PanelClient:
         is written. None when it would land (or ask)."""
         reply = self.api.land(Batch(self.me.id, tuple(commands), epoch=epoch, dry=True), self.me)
         return None if reply.ok else (reply.refusal.words if reply.refusal is not None else "")
-
-    def onto_refusals(self) -> dict[str, str]:
-        """The picture cables of the last graph read no node may be dropped
-        onto, by id, with why (`Surface.onto_refusals`)."""
-        got = self.api.onto_refusals(self.me)
-        return got if isinstance(got, dict) else {}
 
     def land_choices(self, fixed: str, node: str) -> list[tuple[str, str, str, str | None]]:
         """The pins of `node` a drag from pin `fixed` could land on, each

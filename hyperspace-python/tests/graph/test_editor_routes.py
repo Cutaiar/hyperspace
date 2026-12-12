@@ -347,7 +347,7 @@ def test_a_canvas_route_is_a_row_of_the_patch_table_and_not_of_bindings(rig, mon
     assert rig.lib.is_dirty(LOADABLE)
     assert (table.path.read_bytes() if table.path.exists() else None) == bindings_file
     assert any(r["target"] == p.id for r in rig.lib.loaded_patch.document("Base")["routes"])
-    m = ui_graph.add_modifier(panel, "threshold")
+    m = table.modifier(ui_graph.add_modifier(panel, "threshold"))
     drawn, strip = [], []
     real_row, real_mods = ui_routing._row, ui_routing.modifiers
     monkeypatch.setattr(ui_routing, "_row", lambda pn, r, x, k: drawn.append(x)

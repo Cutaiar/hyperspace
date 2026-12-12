@@ -50,9 +50,9 @@ fix deletes the entry and its pointers.
 
 ### graph-writes-take-live-objects
 
-- **Where:** `hyperspace/ui_graph.py:edit_view`, `hyperspace/ui_graph.py:live_cable`, `hyperspace/ui_graph.py:edit_of`, `hyperspace/ui_graph.py:render_edit`, `hyperspace/ui_graph.py:_route_row`
-- **What it does now:** GRAPH draws the client's view of the graph as values (`Surface.graph`), but its writes are still the edit layer's `Edit`, run in the panel's process on the deck's live objects. `edit_of` builds the edit layer's own view of the deck for the writes alone (a second build, whenever `graphview.key` has moved since the last write), and a write that takes a cable (a node inserted, a starter) looks the cable up there by id (`live_cable`); a cable's own writes are cable verbs (`surface/cables.py`); a route's × in the side pane removes the table's row found by its key. Every `Edit` the page makes drops the client's graph read for the frame (`PanelClient.forget_graph`), so a read later in the same frame sees the write.
-- **The proper fix:** GRAPH's remaining writes as commands of the control API (nodes, groups, the picker, the side pane), each naming its cable or node by id under the read's graph `epoch`; then `edit_view`, `live_cable` and `forget_graph` go.
+- **Where:** `hyperspace/ui_graph.py:edit_view`, `hyperspace/ui_graph.py:edit_of`, `hyperspace/ui_graph.py:render_edit`, `hyperspace/ui_graph.py:_route_row`
+- **What it does now:** GRAPH draws the client's view of the graph as values (`Surface.graph`), but its writes are still the edit layer's `Edit`, run in the panel's process on the deck's live objects. `edit_of` builds the edit layer's own view of the deck for the writes alone (a second build, whenever `graphview.key` has moved since the last write). GRAPH's node actions (a node added, inserted or deleted, a render node's settings, ⌘V's slot) are commands (`add_node`, `set_node`, `drop`), and its cables' writes the cable verbs (`surface/cables.py`); `render_edit` remains for the picker and `ui_media`; a route's × in the side pane removes the table's row found by its key. Every `Edit` the page makes drops the client's graph read for the frame (`PanelClient.forget_graph`), so a read later in the same frame sees the write.
+- **The proper fix:** GRAPH's other writes as commands of the control API (groups, the picker, the side pane), each naming its cable or node by id under the read's graph `epoch`; then `edit_view` and `forget_graph` go.
 - **Cost while it stays:** a second view of the deck in memory, built on the first write after the graph moves (about 12 ms on a large rig); a GRAPH write is no command (no compare-and-set, no client label on its undo step); the panel cannot write the graph from another process.
 
 ### device-list-edit-lost-without-library
@@ -119,8 +119,8 @@ fix deletes the entry and its pointers.
 
 ### panel-asks-at-once
 
-- **Where:** `hyperspace/ui_client.py:PanelClient.ask`
-- **What it does now:** a command that asks a question or answers one (a device's ``drop``, ``spawn``, ``answer``) lands at once, in the panel's draw, through `Surface.land`, and its reply comes back to the caller; every other command the panel sends is queued to the scene-setter slot (`send`). So the sheet is up, or gone, on the frame of the click, and what the answer landed is said there.
+- **Where:** `hyperspace/ui_client.py:PanelClient.ask`, `PanelClient.would`; `hyperspace/ui_graph.py:_node_said`
+- **What it does now:** a command that asks a question or answers one (a device's ``drop``, ``spawn``, ``answer``), and GRAPH's node verbs (``add_node``, ``set_node``, ``drop``, a picture cable's ``wire``, and the dry ``wire`` a drag asks each frame), lands at once, in the panel's draw, through `Surface.land`, and its reply comes back to the caller; every other command the panel sends is queued to the scene-setter slot (`send`). So the sheet is up, or gone, on the frame of the click, and what the answer landed is said there.
 - **The proper fix:** queue these too, and let the panel's modal and head follow the reply when it arrives (`ClientsDevice.send`'s answer): the sheet stays drawn until the engine says the question opened or closed. Required once the panel runs in its own process.
 - **Cost while it stays:** what an answer writes (a spawn's graph, rows and values; the device list) lands after the frame's devices rather than in step 2, as the panel's own writes did before; the panel cannot ask or answer over a transport.
 

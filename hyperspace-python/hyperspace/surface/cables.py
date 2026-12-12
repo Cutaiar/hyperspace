@@ -27,9 +27,7 @@ A picture cable's verb lands the graph section as a graph verb does: its
 step carries the section, and it waits while a step is held on the deck. A
 value cable's is a step on the deck's stack, landing in a held one.
 
-The reads: `onto_refusals(surface, by, deck)`, the picture cables no node may be dropped
-onto, with why (`graphview.onto_refusal`); `land_choices(surface, by,
-fixed, nid)`, the pins of node `nid` a drag from pin `fixed` could land on,
+The read: `land_choices(surface, by, fixed, nid)`, the pins of node `nid` a drag from pin `fixed` could land on,
 each with why `connect` would refuse it.
 
 The edit layer works on its own view of the deck (`graphread.live`), the
@@ -257,22 +255,6 @@ def _connect(surface: Any, by: Any, deck: Any, e: graphview.Edit, cmd: Command) 
         ask.asks = True     # type: ignore[attr-defined]
         return ask
     return _landing(surface, by, deck, cmd, run, picture)
-
-
-def onto_refusals(surface: Any, by: Any, deck: Any) -> dict[str, str]:
-    """The picture cables of client `by`'s last graph read no node may be
-    dropped onto, by id, with why (`graphview.onto_refusal`: the meta
-    controller's bus, no picture cable)."""
-    e = edit_of(surface, by, deck)
-    if e is None or e.view is None:
-        return {}
-    out = {}
-    for c in e.view.cables:
-        if c.kind == "render":
-            why = graphview.onto_refusal(e, c)
-            if why is not None:
-                out[c.id] = why
-    return out
 
 
 def land_choices(surface: Any, by: Any, deck: Any, fixed: str,
