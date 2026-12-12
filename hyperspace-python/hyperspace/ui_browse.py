@@ -38,7 +38,7 @@ from pathlib import Path
 
 from imgui_bundle import imgui
 
-from . import routing
+from . import routing, ui_nav
 from .library import LOADABLE, LibraryError
 
 TITLE = "Load a patch off air"
@@ -145,10 +145,15 @@ def _row_on_key(panel) -> bool:
     a row on ⌘O takes ⌘O and leaves Ctrl+O, and a row on bare O takes both
     (`routing.keys_fire`)? Asked only when the chord is pressed: a row the
     owner learns onto the key is the owner's, and the panel stands down for
-    it, as GRAPH's keys do."""
+    it, as GRAPH's keys do — and for a row of the panel's own (`ui_nav.fires`),
+    the chord settled over both."""
     table = getattr(getattr(panel, "router", None), "table", None)
     rows = table.of("key") if table is not None else ()
-    return routing.keys_fire(rows, KEY, held_now())
+    held = held_now()
+    mine = [m for n, m in ui_nav.key_chords(panel) if n == KEY]
+    theirs = [(b.key_name.upper(), b.modifiers) for b in rows]
+    return (routing.keys_fire(rows, KEY, held, frozenset().union(*mine))
+            or ui_nav.fires(panel, KEY, held, theirs))
 
 
 def key_pressed(panel) -> bool:
