@@ -30,7 +30,7 @@ when someone moves or registers a player; no file means everyone on air and
 the rule above. A file that cannot be read is said, set aside as
 ``players.json.bad``, and the defaults stand.
 
-A leaf: it imports nothing of the package.
+A leaf: it imports nothing of the package but the duty's own leaf (`duty`).
 """
 
 from __future__ import annotations
@@ -38,8 +38,9 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from enum import StrEnum
 from pathlib import Path
+
+from .duty import Duty
 
 FILE = "players.json"
 SCHEMA = "players/1"
@@ -48,14 +49,6 @@ _ROLE = re.compile(r"p([1-4])")
 NAMES = frozenset(f"p{n}" for n in NUMBERS[1:])     # what a row calls players 2, 3, 4
 # where a controller is, for an undo of a move (`DeviceRegistry.presence`)
 THERE, UNPLUGGED, UNLISTED = "there", "unplugged", "unlisted"
-
-
-class Duty(StrEnum):
-    """What a player is on. A `StrEnum`, so one from before a hot reload is
-    still equal to the reloaded class's."""
-
-    ON_AIR = "on_air"
-    OFF_AIR = "off_air"
 
 
 def qualifier_of(number: int) -> str:

@@ -8,11 +8,12 @@ import pytest
 from support.devicelist import LISTED, XBOX, on_disk, roles, toml
 
 from devices._13 import LIST, broken, lands, macs, opened  # noqa: F401
-from hyperspace import config, devicelist, devices, ui_players
+from hyperspace import config, devicelist, devices
 from hyperspace.deck import MetaController
 from hyperspace.devicelist import COPY, FILE, HERE, DeviceList
 from hyperspace.pads import models
 from hyperspace.players import Players
+from hyperspace.surface import PANEL, Batch, Command, Surface
 
 
 def _config_toml_is_read_once_and_then_says_nothing(macs):  # noqa: F811
@@ -237,20 +238,21 @@ def test_plugging_a_controller_in_adopts_nothing_until_it_is_dragged_to_a_player
                           Players.load(tmp_path))
     ctx = devices.Context(players=meta.players)
     regs = devices.DeviceRegistry(store.checked()[0], ctx, store=store)
-    panel = SimpleNamespace(meta=meta, devices=regs)
+    api = Surface(deck=SimpleNamespace(meta=meta, devices=regs))
+    me = api.hello("panel", role=PANEL)
     hub = SimpleNamespace(readers={}, held={})
     ctx.pads = SimpleNamespace(taken={}, hub=hub)
-    assert ui_players.loose(panel) == []
+    assert api.loose(me)["items"] == []
     before = (root / FILE).read_text()
     # a controller appears: it waits in the tray, and nothing is listed
     hub.readers["a"] = SimpleNamespace(name="DualSense", model=models.MODELS["dualsense"])
-    tray = ui_players.loose(panel)
-    assert [h.role for h in tray] == ["DualSense"]
+    tray = api.loose(me)["items"]
+    assert [h["name"] for h in tray] == ["DualSense"]
     regs.watch()
     store.sync()
     assert (root / FILE).read_text() == before and on_disk(root) == [] and store.raw == []
     # dragged to a player: it is adopted, with a role, and that player holds it
-    ui_players.adopt(panel, tray[0], 2)
+    assert api.land(Batch(me.id, (Command("adopt", "2", {"entry": tray[0]["entry"]}),)), me).ok
     store.sync()
     role = roles(on_disk(root))[0]
     assert roles(on_disk(root)) == [role] and roles(store.raw) == [role]

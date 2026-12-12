@@ -48,9 +48,20 @@ from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import is_macro
-from . import learns
+from . import learns, players
 from .clients import PANEL, PERFORMER, ROLES, Client
-from .commands import ALONE, GRAPH_VERBS, LEARN_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
+from .commands import (
+    ALONE,
+    GRAPH_VERBS,
+    LEARN_VERBS,
+    NO_ID,
+    PLAYER_VERBS,
+    UNITS,
+    Batch,
+    Command,
+    Reply,
+    finite,
+)
 from .glide import Glide, Hold
 from .questions import Asked, standing
 from .read import (
@@ -82,6 +93,7 @@ from .refusal import (
     NOT_YOURS,
     NOTHING,
     REFUSED,
+    ROLE,
     STALE_EPOCH,
     STALE_WORDS,
     Refusal,
@@ -116,6 +128,9 @@ class Surface:
     # the frame's time, as the scene-setter slot last stepped it (`step`): when a
     # ramp landed this frame starts
     now: float = 0.0
+    # the device registry (`devices.DeviceRegistry`) the players' reads and verbs
+    # read and apply; the app hands it over, None: no device list
+    devices: Any = None
 
     def __init__(self, *, meta: Any = None, deck: Any = None):
         if meta is None and deck is None:
@@ -220,6 +235,28 @@ class Surface:
         none is. What marks a control the feed does not watch (a trigger)."""
         return learning(self, by)
 
+    def players(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """Who holds what, and where each is (`players.players`); None with no
+        meta controller. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the players")
+        return players.players(*self._held(self.deck_of(by)))
+
+    def loose(self, by: Client) -> dict[str, Any] | Refusal:
+        """What the Mac sees that no entry reads (`players.loose`). It looks at the
+        hardware: asked once a second at most. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the devices")
+        return players.loose(self._held(self.deck_of(by))[1])
+
+    def _held(self, deck: Any) -> tuple[Any, Any]:
+        """The meta controller and the device registry: the ones the app handed
+        over, else, on a surface of one deck and no meta controller, that deck's own."""
+        if self.meta is None:
+            return (getattr(deck, "meta", None),
+                    self.devices if self.devices is not None else getattr(deck, "devices", None))
+        return self.meta, self.devices
+
     def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
         """What changed of `by`'s watched ids since it last took them."""
         feed = getattr(by, "feed", None)
@@ -294,7 +331,7 @@ class Surface:
             landings.append(got)
             if cmd.verb in GRAPH_VERBS:
                 stacks.add("graph")
-            elif cmd.verb not in NO_ID and cmd.verb not in LEARN_VERBS and _watched(deck, cmd.id):
+            elif cmd.verb not in (*NO_ID, *LEARN_VERBS, *PLAYER_VERBS) and _watched(deck, cmd.id):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
             return self._reply(deck, dry=True,
@@ -390,7 +427,7 @@ class Surface:
         select, an undo, a redo, an answer or a Learn verb writes no base of
         its own: none for those; a table they change is a `table` event)."""
         ids = list(dict.fromkeys(x.id for x in commands
-                                 if x.verb not in (*NO_ID, "answer", *LEARN_VERBS)))
+                                 if x.verb not in (*NO_ID, "answer", *LEARN_VERBS, *PLAYER_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
 
@@ -486,6 +523,8 @@ class Surface:
             return self._answer(c, cmd)
         if cmd.verb in LEARN_VERBS:
             return learns.check(deck, cmd, self.words(deck))
+        if cmd.verb in PLAYER_VERBS:
+            return players.check(*self._held(deck), cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:

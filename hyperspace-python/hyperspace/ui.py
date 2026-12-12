@@ -1701,8 +1701,8 @@ class Panel:
         own side). A controller not connected has want None: drawn, not
         armable. A plain function of the environment, so a test reads it."""
         out: list[tuple[str, str | None]] = []
-        for h, d in ui_players.learnable(self, number):
-            kind = getattr(d, "kind", "")
+        for h in ui_players.learnable(self, number):
+            kind = h.kind
             on = h.state == "on"
             name = h.name if h.name.lower() == h.role.lower() else f"{h.name}  ·  {h.role}"
             if kind == "hands":

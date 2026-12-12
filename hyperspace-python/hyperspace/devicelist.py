@@ -7,7 +7,7 @@ controller stays on each Mac (`players.json`), and so does whether it is on
 `tools/migrate_library.py` walk folders only, and this is kept out of `library.py`.
 
 **A new controller waits.** Plugging one in adopts nothing: the player board's tray shows
-it (`ui_players.loose`), and dragging it to a player calls `adopt`.
+it (`surface.players.loose`), and dragging it to a player calls `adopt`.
 
 **A role never renumbers.** Roles are row addresses, so:
 
