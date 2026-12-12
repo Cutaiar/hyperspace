@@ -4,6 +4,7 @@ one JSON file and printed as tables.
 
     uv run python -m tools.picture_spike.run                      # the matrix, here
     uv run python -m tools.picture_spike.run --options none,s3 --readers 1 --frames 120
+    uv run python -m tools.picture_spike.run --timing finish --json picture-spike-finish.json
     uv run python -m tools.picture_spike.run --report picture-spike.json   # the tables again
 
 Run from `hyperspace-python/`. Syphon (``s1``) and raw IOSurface (``s2``)
@@ -13,7 +14,10 @@ rasteriser in a cloud container).
 
 What each cell reports (`summarise`):
 
-- **render side**: each pass's GPU ms (`producer`'s list); ``transport``, the
+- **render side**: each pass's GPU ms (`producer`'s list), from time
+  queries, or with ``--timing finish`` the wall ms between GPU finishes
+  around each pass (`common.FinishTimer`: on the Mac a time query sees
+  draws only, so a transport pass's cost needs this run); ``transport``, the
   GPU ms a frame of the three transport passes together, averaged over every
   frame (the thumbnails' every fourth frame spread over four); the frame's
   GPU ms, every pass of the frame together with the renderer's own nodes'
@@ -59,6 +63,8 @@ def parse(argv=None):
     ap.add_argument("--canvas", default="2560x1440", help="the GRAPH canvas's size")
     ap.add_argument("--scene", default="renderer", choices=("renderer", "shader", "none"))
     ap.add_argument("--window", choices=("auto", "on", "off"), default="auto")
+    ap.add_argument("--timing", choices=C.TIMINGS, default="query",
+                    help="query: GPU time queries; finish: wall time between GPU finishes")
     ap.add_argument("--json", type=Path, default=DEFAULT_JSON, help="where the summary goes")
     ap.add_argument("--report", type=Path, help="print the tables of this JSON and stop")
     return ap.parse_args(argv)
@@ -73,7 +79,7 @@ def launch(cell: dict, a, work: Path) -> dict:
     sock, log = work / "s", work / "log.json"
     tag = f"ps{os.getpid() % 10000}-{cell['option']}-{cell['readers']}-{cell['repeat']}"
     common = ["--option", cell["option"], "--sock", str(sock), "--tag", tag,
-              "--window", a.window]
+              "--window", a.window, "--timing", a.timing]
     py = [sys.executable, "-m"]
     eng = subprocess.Popen([*py, "tools.picture_spike.producer", *common,
                             "--readers", str(cell["readers"]), "--frames", str(a.frames),
@@ -253,9 +259,13 @@ def report(doc: dict) -> str:
     rows = collapse(doc["cells"])
     keys = sorted(rows, key=lambda k: (T.OPTIONS.index(k[0]), k[1]))
     a = doc["args"]
+    timing = a.get("timing", "query")
     lines = [(f"GPU: {doc.get('gl', '?')}; output {a['out']}, canvas {a['canvas']}, "
-              f"{a['frames']} frames a cell, {a['repeat']} repeat(s); medians over repeats"), ""]
-    lines += ["Render side, ms (GPU from `render.PassTimer`; thumbs per thumbnail frame):", ""]
+              f"{a['frames']} frames a cell, {a['repeat']} repeat(s); medians over repeats; "
+              f"timing {timing}"), ""]
+    how = ("GPU from `render.PassTimer`" if timing == "query"
+           else "wall time between GPU finishes, `common.FinishTimer`")
+    lines += [f"Render side, ms ({how}; thumbs per thumbnail frame):", ""]
     lines += _head("option", "panels", "transport GPU /frame", "pub.onair", "pub.thumbs",
                    "in.graph", "frame GPU p50", "p99", "frame CPU p50", "p99",
                    "process CPU /frame", "late")
@@ -333,6 +343,7 @@ def run(a, launch=launch) -> dict:
         cells.append(s)
     args = {k: getattr(a, k) for k in ("options", "readers", "repeat", "frames", "warm", "out",
                                        "canvas", "scene")}
+    args["timing"] = a.timing
     return {"tool": "tools/picture_spike", "machine": C.machine(), "gl": gl, "args": args,
             "cells": cells}
 
