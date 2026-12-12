@@ -116,6 +116,9 @@ def check(run: Any, reg: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Re
 
 
 def _take(run: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Refusal:
+    if cmd.id:
+        return Refusal(BAD_VALUE, f"display_take names no display, not {cmd.id!r}: it takes "
+                                  "all the other Mac chose")
     plug = run.plug
     if plug is None or not plug.others_chose():
         return Refusal(REFUSED, NOTHING_WAITS)

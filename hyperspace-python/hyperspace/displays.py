@@ -725,7 +725,8 @@ class Running:
         sl, also = open_on
         if also is not None:
             if key == "fullscreen":
-                also.output.fullscreen = on
+                if also.output is not None:
+                    also.output.fullscreen = on
             else:
                 setattr(also, key, on)
         elif key == "fullscreen":

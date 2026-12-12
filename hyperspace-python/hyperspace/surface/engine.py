@@ -418,7 +418,10 @@ class Surface:
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
         select, an undo, a redo, an answer or a Learn verb writes no base of
-        its own: none for those; a table they change is a `table` event)."""
+        its own: none for those; a table they change is a `table` event. A
+        display verb names a display, not a param: a tick's window switch,
+        an ``output`` meta setting, is told by the `serial` event and the
+        fast feed)."""
         ids = list(dict.fromkeys(x.id for x in commands
                                  if x.verb not in (*NO_ID, "answer", *LEARN_VERBS, *DISPLAY_VERBS)))
         if ids:

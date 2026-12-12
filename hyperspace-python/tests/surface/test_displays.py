@@ -126,6 +126,8 @@ def test_what_the_other_mac_chose_is_taken_by_the_panel(rig):
     got = rig.api.displays(rig.panel)
     assert got["lines"] == ["TV has gone"] and got["others"] == [["TV", "output.2"]]
     assert _land(rig, Command("display_take")).ok and taken == [1]
+    reply = _land(rig, Command("display_take", "TV"))
+    assert reply.refusal.code == "bad-value" and taken == [1], "it takes them all, or none"
 
 
 def test_a_display_verb_is_a_batch_of_its_own(rig):

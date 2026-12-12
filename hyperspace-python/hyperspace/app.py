@@ -2713,6 +2713,7 @@ def main(argv: list[str] | None = None) -> None:
         *[(a.output.backend, "overlay", "GlfwBackend") for sl in slots for a in sl.also],
         *[(a.presenter, "outputs", "Presenter") for sl in slots for a in sl.also],
         *([(display_list, "displays", "DisplayList")] if display_list is not None else []),
+        *([(panel.displays, "displays", "Running")] if panel.displays is not None else []),
         *([(surface_list, "surfacelist", "SurfaceList")] if surface_list is not None else []),
         *([(plug, "hotplug", "Hotplug"), (plug.backend, "overlay", "GlfwBackend"),
            *[(h.output, "overlay", "Output") for h in plug.held],
