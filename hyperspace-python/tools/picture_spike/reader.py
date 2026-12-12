@@ -33,6 +33,7 @@ def parse(argv=None):
     ap.add_argument("--graph", choices=("on", "off"), default="on")
     ap.add_argument("--tag", default="ps")
     ap.add_argument("--window", choices=("auto", "on", "off"), default="auto")
+    ap.add_argument("--timing", choices=C.TIMINGS, default="query")
     return ap.parse_args(argv)
 
 
@@ -48,7 +49,6 @@ def wait(conn, gl, timeout: float):
 
 def run(a) -> dict:
     from hyperspace.media_tex import MediaTextures
-    from hyperspace.render import PassTimer
 
     out: dict = {"index": a.index}
     gl = C.Context(window_of(a.window))
@@ -81,7 +81,7 @@ def run(a) -> dict:
         stamps = {name: C.StampReader(ctx) for name in ins}
         seen: dict[str, dict[int, int]] = {name: {} for name in ins}
         sent: dict[int, int] = {}
-        timer = PassTimer(ctx)
+        timer = C.timer(ctx, a.timing)
         timer.WINDOW = 1 << 20
         cpu: list[float] = []
         period, nxt, n, t = 1.0 / C.RATE, time.perf_counter(), 0, 0.0
