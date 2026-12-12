@@ -851,13 +851,18 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
     one's ``feel``; ``mod_sources``, [address, label] a modifier's input may
     read (the route sources but the modifiers', then each modifier's lane);
     ``sinks``, each its source, target, ``enabled`` and
-    words; and ``dropped``, the rows the last load dropped, in words. All
-    empty with no table."""
+    words; ``dropped``, the rows the last load dropped, in words; and
+    ``notes``, what the head says of the table until the next edit:
+    ``dropped``, each row the referee refused from the last load and why
+    ("source → target: why"), ``table``, what a migration dropped or moved,
+    and ``loops``, each cable the patch keeps off to break a loop no delay
+    breaks. All empty with no table."""
     deck = surface.deck_of(by)
     table = table_of(deck)
     if table is None:
         return {"routes": [], "sources": [], "gates": [], "macros": {}, "shared": {},
-                "modifiers": [], "mod_sources": [], "sinks": [], "dropped": []}
+                "modifiers": [], "mod_sources": [], "sinks": [], "dropped": [],
+                "notes": {"dropped": [], "table": [], "loops": []}}
     router, reg = getattr(deck, "router", None), deck.reg
     key = _structure_key(surface, deck, table, router, reg)
     held = surface.__dict__.setdefault("routing_reads", {}).get(id(deck))
@@ -877,7 +882,11 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
     for got, m in zip(out["modifiers"], mods):
         got["output"] = _reading(router, m.address)
         got["input"] = _reading(router, m.inputs[0] if m.inputs else None)
-    out["dropped"] = [b.describe() for b, _ in getattr(table, "dropped", ()) or ()]
+    dropped = getattr(table, "dropped", ()) or ()
+    out["dropped"] = [b.describe() for b, _ in dropped]
+    out["notes"] = {"dropped": [f"{b.source} → {b.target}: {why}" for b, why in dropped],
+                    "table": [str(n) for n in getattr(table, "notes", ()) or ()],
+                    "loops": [str(n) for n in getattr(router, "modgraph_notes", ()) or ()]}
     return out
 
 

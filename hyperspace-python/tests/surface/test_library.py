@@ -178,3 +178,12 @@ def test_a_group_a_path_could_take_apart_is_refused_by_the_read_and_the_verbs(ri
     if group:
         got = _send(rig, Command("save_as", group, {"name": "x"}))
         assert not got.ok and got.refusal.code == BAD_COMMAND
+
+
+def test_the_loadable_patches_read_says_the_desk_rows_the_last_load_dropped(rig):
+    loaded = rig.deck.loaded_patch
+    assert rig.api.library(rig.panel, LOADABLE, dirty=False)["desk_notes"] == []
+    loaded.desk_notes = ["cc:0:14 → shape.1.bright: an invariant control"]
+    got = rig.api.library(rig.panel, LOADABLE, dirty=False)
+    assert got["desk_notes"] == ["cc:0:14 → shape.1.bright: an invariant control"]
+    assert rig.api.library(rig.panel, GROUP, dirty=False)["desk_notes"] == []

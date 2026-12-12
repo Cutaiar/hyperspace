@@ -133,7 +133,9 @@ def on_air(surface: Any, deck: Any) -> bool:
 def read(surface: Any, by: Any, group: str, *, dirty: bool = True) -> dict[str, Any] | Refusal:
     """Group `group` of client `by`'s deck as a strip shows it. Whether its
     values have moved off its patch compares them all (a loadable patch's
-    whole graph): with `dirty` false it is not asked, and ``dirty`` is None."""
+    whole graph): with `dirty` false it is not asked, and ``dirty`` is None.
+    ``desk_notes``: the desk rows the last load of a loadable patch dropped,
+    in words (none for a module's group)."""
     if (why := bad_group(group)) is not None:
         return why
     deck = surface.deck_of(by)
@@ -159,6 +161,7 @@ def read(surface: Any, by: Any, group: str, *, dirty: bool = True) -> dict[str, 
         "dirty": None if moved is None else bool(moved),
         "unsaved": lib.unsaved(group),
         "new": loaded is not None,
+        "desk_notes": [str(n) for n in getattr(loaded, "desk_notes", None) or ()],
     }
 
 
