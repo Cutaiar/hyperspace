@@ -80,6 +80,14 @@ def test_a_pick_lands_in_the_cell_the_picker_is_for_and_each_edit_is_one_undo_st
     assert state.channels["b"].bin[0] == folder.added[0]
     assert ui_media._state(panel)["sel"] == "b"
 
+    # two intakes before either lands take different cells
+    first, second = _pngs(tmp_path, 2)
+    ui_media.intake(panel, [first])
+    ui_media.intake(panel, [second])
+    ui_client.frame(panel)
+    assert state.channels["b"].bin[1:3] == [f"file:{first}", f"file:{second}"]
+    assert ui_media._state(panel)["pending"] == set()
+
     # each edit is one named undo step; undoing it puts the bin back
     r = boot(tmp_path / "home")
     have_channels(r, "a")
@@ -156,6 +164,7 @@ def test_the_pane_never_opens_a_source_and_shows_the_renderers_picture(rig, monk
                         ui_texture=lambda key: None, ui_upload=lambda *a: None)
     select_channel(rig, "e")
     seen.clear()
+    panel.renderer.media_watch = set()               # the renderer lets it go at its frame's end
     frame(panel)
     assert set(seen) == {"e"} and panel.renderer.media_watch == {"e"}
 

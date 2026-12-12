@@ -12,10 +12,11 @@ across processes would answer the same question with a surface or a stream.
   same pictures on every deck, made by the first deck's renderer at its
   frame's end, only those asked for (`ask`) since its last frame.
 - ``channel``: media channel `id`'s picture as the client's deck's renderer
-  read it this frame, with its size; asked for each frame it is shown.
+  read it this frame, with its size; asked for each frame it is shown,
+  by the ``panel`` role alone.
 - ``thumb``: source `id`'s thumbnail from the media folder, with its size;
   each asked for is made and handed to the renderer, inside a budget
-  (`media`).
+  (`media`); the ``panel`` role's alone, as the folder is.
 
 `effects(surface, by, query)` is what the effect picker lists: every effect
 file the client's deck's graph can add, each with the show's label, tip,
@@ -32,7 +33,8 @@ from typing import Any
 
 from .. import previews
 from . import media
-from .refusal import BAD_COMMAND, REFUSED, Refusal
+from .clients import PANEL
+from .refusal import BAD_COMMAND, REFUSED, ROLE, Refusal
 
 EFFECT, CHANNEL, THUMB = "effect", "channel", "thumb"
 KINDS = (EFFECT, CHANNEL, THUMB)
@@ -54,6 +56,13 @@ def _kind(kind: Any) -> Refusal | None:
     return None
 
 
+def _panel(by: Any, kind: str) -> Refusal | None:
+    """A ``channel`` or ``thumb`` ask, and a thumbnail, are the ``panel`` role's."""
+    if by.role != PANEL:
+        return Refusal(ROLE, f"a {by.role} client may not ask for {kind} pictures")
+    return None
+
+
 def picture(surface: Any, by: Any, kind: str, pid: str,
             at: float | None = None) -> dict[str, Any] | None | Refusal:
     """Picture `pid` of `kind`: its texture's handle (``glo``) and the corners
@@ -64,7 +73,7 @@ def picture(surface: Any, by: Any, kind: str, pid: str,
     if kind == CHANNEL:
         return media.channel_picture(surface, by, pid)
     if kind == THUMB:
-        return media.thumb_picture(surface, by, pid)
+        return _panel(by, kind) or media.thumb_picture(surface, by, pid)
     cache = _cache(surface)
     got = cache.picture(pid, at) if cache is not None else None
     if got is None:
@@ -77,6 +86,8 @@ def ask(surface: Any, by: Any, kind: str, ids: Iterable[str], play: str | None =
     """The client shows these pictures of `kind` this frame, and plays `play`'s
     loop: what the renderer makes next, inside its budget."""
     if (why := _kind(kind)) is not None:
+        return why
+    if kind in (CHANNEL, THUMB) and (why := _panel(by, kind)) is not None:
         return why
     if kind == CHANNEL:
         media.ask_channels(surface, by, ids)

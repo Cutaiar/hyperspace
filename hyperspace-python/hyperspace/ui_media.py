@@ -104,7 +104,8 @@ def _state(panel) -> dict:
     st = getattr(panel, STATE, None)
     if st is None:
         st = {"tab": 0, "search": "", "pick": None, "sel": "a", "rects": {}, "said": "",
-              "dialog": None, "copy": None, "files": (None, []), "listing": (None, [])}
+              "dialog": None, "copy": None, "files": (None, []), "listing": (None, []),
+              "pending": set()}
         setattr(panel, STATE, st)
     return st
 
@@ -589,11 +590,13 @@ def _sel(st: dict, chans: dict) -> str:
     return st["sel"] if st["sel"] in chans else next(iter(chans))
 
 
-def _free_cells(chans: dict, first: str):
-    """Every empty bin cell as (channel, index): the selected channel's
-    first, then the others in order."""
+def _free_cells(chans: dict, first: str, taken=()):
+    """Every empty bin cell as (channel, index), but those `taken` (a drop
+    sent and not yet landed): the selected channel's first, then the others
+    in order."""
     order = [first, *(c for c in chans if c != first)]
-    return [(c, i) for c in order for i, sid in enumerate(chans[c]["bin"]) if sid is None]
+    return [(c, i) for c in order for i, sid in enumerate(chans[c]["bin"])
+            if sid is None and (c, i) not in taken]
 
 
 def _cue(client, c: str, i: int) -> list[Command]:
@@ -625,17 +628,26 @@ def intake(panel, paths) -> str:
         if why is not None or not chans:
             st["said"] = why or "no channel to put it in"
             return st["said"]
-    cells = _free_cells(chans, _sel(st, chans))
+    pending = st.setdefault("pending", set())
+    cells = _free_cells(chans, _sel(st, chans), pending)
     put = list(zip(cells, files))
     if not put:
         st["said"] = "every channel's bin is full: empty a cell first"
         return st["said"]
     first, more = os.path.basename(put[0][1]), len(put) - 1
     (c, i) = put[-1][0]
-    client.send(*(Command("bin_add", cc, {"at": ii, "file": f}) for (cc, ii), f in put),
-                *_cue(client, c, i),
-                label=f"drop {first}" + (f" and {more} more" if more else ""),
-                heard=_said(st))
+    taken = {cell for cell, _f in put}
+
+    def heard(reply) -> None:
+        pending.difference_update(taken)
+        _said(st)(reply)
+    if not client.send(*(Command("bin_add", cc, {"at": ii, "file": f}) for (cc, ii), f in put),
+                       *_cue(client, c, i),
+                       label=f"drop {first}" + (f" and {more} more" if more else ""),
+                       heard=heard):
+        st["said"] = client.said
+        return st["said"]
+    pending.update(taken)
     st["sel"] = c
     st["said"] = (f"{first} → {c.upper()} {put[0][0][1] + 1}"
                   + (f" and {more} more" if more else "")
@@ -712,9 +724,11 @@ def copy_to_shared(panel, sid: str | None = None) -> None:
     def heard(reply) -> None:
         if not reply.ok and reply.refusal is not None:
             st["copy"], st["said"] = None, reply.refusal.words
-    st["copy"] = sid
-    st["said"] = f"copying {_name(sid)} to the shared folder…"
-    client.send(Command("copy_shared", sid), heard=heard)
+    if client.send(Command("copy_shared", sid), heard=heard):
+        st["copy"] = sid
+        st["said"] = f"copying {_name(sid)} to the shared folder…"
+    else:
+        st["said"] = client.said
 
 
 # ---- a channel's status and its bin ----
@@ -747,9 +761,11 @@ def assign(panel, c: str, i: int, sid: str | None, cue: bool = False) -> None:
     said = (f"{_name(sid)} → {c.upper()} {i + 1}" if sid is not None
             else f"{c.upper()} {i + 1} emptied")
     st = _state(panel)
-    client.send(*cmds, label=said, heard=_said(st))
-    if put:
-        st["said"] = said
+    if client.send(*cmds, label=said if put else f"cue {c.upper()} {i + 1}", heard=_said(st)):
+        if put:
+            st["said"] = said
+    else:
+        st["said"] = client.said
 
 
 # ---- a channel's transport ----
@@ -881,8 +897,8 @@ def _cells(panel, st: dict, ch: dict, c: str, w: float) -> None:
                 imgui.open_popup(CELL_MENU.format(c=c))
         elif hit and sid is None:
             _pick_for(st, c, i)
-        elif hit and client is not None:
-            client.send(*_cue(client, c, i), label=f"cue {c.upper()} {i + 1}")
+        elif hit and client is not None and (cue := _cue(client, c, i)):
+            client.send(*cue, label=f"cue {c.upper()} {i + 1}")
         if imgui.is_item_hovered():
             words = [f"{c.upper()} {i + 1}: {sid or 'empty'}"]
             if sid in gone:

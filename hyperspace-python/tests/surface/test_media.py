@@ -24,7 +24,7 @@ from hyperspace.media.channels import BIN
 from hyperspace.outputs import Slot
 from hyperspace.surface import Batch, ClientsDevice, Command
 from hyperspace.surface import media as M
-from hyperspace.surface.refusal import BAD_COMMAND, BAD_VALUE, NOTHING, REFUSED, ROLE
+from hyperspace.surface.refusal import BAD_COMMAND, BAD_VALUE, BUSY, NOTHING, REFUSED, ROLE
 
 CLIP = "shared:loops/tunnel.mp4"
 
@@ -110,6 +110,10 @@ def test_a_bin_verb_is_refused_in_words_and_writes_nothing(rig):
                               "file": "/x"}).code == BAD_COMMAND
     _refused(rig, Command("bin_add", "a", {"at": 0, "source": CLIP}), BAD_COMMAND,
              gesture="g", phase="begin")
+    undo.keep_open("a dial held", rig.undo)          # a held step carries no bins: wait
+    assert "a bin edit waits" in _refused(rig, Command("bin_add", "a", {"at": 0, "source": CLIP}),
+                                          BUSY)
+    rig.undo.let_close()
     got = _send(rig, Command("bin_add", "a", {"at": 0, "source": CLIP}), dry=True)
     assert got.ok and got.dry
     assert all(ch.bin == [None] * BIN for ch in rig.media.channels.values())
@@ -226,6 +230,13 @@ def test_a_copy_to_shared_runs_on_the_pool_and_is_taken_once(rig):
     held.set_result("shared:a.png")
     assert rig.api.take_copy(rig.panel) == {"id": "local:a.png", "to": "shared:a.png"}
     assert rig.api.take_copy(rig.panel) is None and folder.copied == ["local:a.png"]
+    again = Future()
+    again.set_result("shared:c.png")
+    folder.copy_to_shared = lambda sid: again
+    assert _send(rig, Command("copy_shared", "local:c.png")).ok
+    assert _send(rig, Command("copy_shared", "local:d.png")).ok      # the last one ended, untaken
+    folder.path = lambda sid: None
+    assert "not on this Mac" in _refused(rig, Command("copy_shared", "local:e.png"), NOTHING)
 
 
 # ---- pictures by name ----
@@ -235,7 +246,10 @@ def test_a_channels_picture_is_what_its_renderer_read_this_frame(rig):
     rig.deck.renderer = r = NS(media_watch=set(),
                                media_shown=lambda c: (tex, False) if c == "a" else None)
     assert rig.api.ask_pictures(rig.panel, "channel", ["a"]) is None
-    assert r.media_watch == {"a"}
+    assert rig.api.ask_pictures(rig.panel, "channel", ["b"]) is None
+    assert r.media_watch == {"a", "b"}                   # each ask adds to the frame's
+    assert rig.api.ask_pictures(rig.performer, "channel", ["a"]).code == ROLE
+    assert rig.api.ask_pictures(rig.performer, "thumb", ["x"]).code == ROLE
     assert rig.api.picture(rig.panel, "channel", "a") == {
         "glo": 7, "size": [64, 36], "uv0": (0, 1), "uv1": (1, 0)}
     assert rig.api.picture(rig.panel, "channel", "b") is None

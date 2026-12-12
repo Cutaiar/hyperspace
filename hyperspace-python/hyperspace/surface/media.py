@@ -65,11 +65,12 @@ from collections.abc import Callable, Iterable
 from concurrent.futures import Future
 from typing import Any
 
+from .. import undo
 from ..graph import channel_name, key_state_id
 from ..media import ids, pool, publish, record
 from ..media.channels import BIN
 from .clients import PANEL
-from .refusal import BAD_VALUE, NOTHING, REFUSED, ROLE, Refusal
+from .refusal import BAD_VALUE, BUSY, NOTHING, REFUSED, ROLE, Refusal
 
 BIN_VERBS = ("bin_add", "bin_remove")
 NDI_ENTRY = {"role": "ndi", "kind": "ndi", "enabled": True}
@@ -270,8 +271,10 @@ def check(surface: Any, c: Any, deck: Any, cmd: Any) -> Landing | Refusal:
             return Refusal(REFUSED, NO_SHARED)
         if not cmd.id.startswith(("local:", "file:")):
             return Refusal(REFUSED, f"{cmd.id} is not a file only this Mac has")
+        if hasattr(folder, "path") and folder.path(cmd.id) is None:
+            return Refusal(NOTHING, f"{cmd.id} is not on this Mac")
         held = surface.__dict__.setdefault("media_copies", {})
-        if c.id in held:
+        if c.id in held and not held[c.id][1].done():
             return Refusal(REFUSED, f"a copy of {held[c.id][0]} is still running")
         return _copy(folder, held, c.id, cmd.id)
     on = args.get("on")
@@ -300,6 +303,10 @@ def _bin(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
     c, args = cmd.id, cmd.args
     if state is None or c not in state.channels:
         return Refusal(NOTHING, f"{surface.words(deck)} has no channel {c!r}")
+    stack = getattr(deck, "undo", None) or undo.watching(deck.reg)
+    if stack is not None and stack.keeping:
+        return Refusal(BUSY, f"a change is held on {surface.words(deck)} (a drag, a ramp, a "
+                             "chase); a bin edit waits until it is let go")
     at = args["at"]
     if isinstance(at, bool) or not isinstance(at, int) or not 0 <= at < BIN:
         return Refusal(BAD_VALUE, f"a bin's cell is a whole number 0 to {BIN - 1}, not {at!r}")
@@ -333,11 +340,7 @@ def _bin(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
 
 def _copy(folder: Any, held: dict, cid: str, sid: str) -> Landing:
     def land() -> dict[str, Any]:
-        try:
-            fut = folder.copy_to_shared(sid)
-        except FileNotFoundError as e:
-            raise RuntimeError(f"{sid} is not on this Mac") from e
-        held[cid] = (sid, fut)
+        held[cid] = (sid, folder.copy_to_shared(sid))
         return {"verb": "copy_shared", "id": sid, "copying": True}
     return land
 
@@ -408,10 +411,11 @@ def channel_picture(surface: Any, by: Any, c: str) -> dict[str, Any] | None:
 
 
 def ask_channels(surface: Any, by: Any, cs: Iterable[str]) -> None:
-    """The renderer reads these channels for the client this frame."""
+    """The renderer reads these channels this frame, besides those asked
+    for already (it lets them go at its frame's end)."""
     r = getattr(surface.deck_of(by), "renderer", None)
     if r is not None and hasattr(r, "media_watch"):
-        r.media_watch = set(cs)
+        r.media_watch = set(r.media_watch or ()) | set(cs)
 
 
 def thumb_picture(surface: Any, by: Any, sid: str) -> dict[str, Any] | None:
@@ -426,8 +430,9 @@ def thumb_picture(surface: Any, by: Any, sid: str) -> dict[str, Any] | None:
 
 def thumbs(surface: Any) -> dict[str, Any]:
     """The thumbnails' state on the surface: decoded or decoding, least
-    recently asked first, and the keys decoding now."""
-    return surface.__dict__.setdefault("media_thumbs", {"thumbs": {}, "decoding": set()})
+    recently asked first, and the decodes running now by key (one let go
+    from the first is counted here until it ends)."""
+    return surface.__dict__.setdefault("media_thumbs", {"thumbs": {}, "decoding": {}})
 
 
 def ask_thumbs(surface: Any, by: Any, sids: Iterable[str]) -> None:
@@ -456,17 +461,17 @@ def _want(st: dict, folder: Any, r: Any, sid: str, key: Any, may_hand: bool) -> 
         kept[key] = got                       # asked now: the newest
     else:
         busy = st["decoding"]
-        busy -= {k for k in busy if not isinstance(kept.get(k), Future) or kept[k].done()}
+        for k in [k for k, f in busy.items() if f.done()]:
+            del busy[k]
         if len(busy) >= DECODES:
             return 0
         path = folder.thumb(sid)
         if path is None:
             return 0
         try:
-            kept[key] = pool.submit(decode, path)
+            kept[key] = busy[key] = pool.submit(decode, path)
         except RuntimeError:            # the pool is shutting down (app exit)
             return 0
-        busy.add(key)
         while len(kept) > THUMBS_KEPT:
             gone = kept.pop(next(iter(kept)))
             if isinstance(gone, Future):
