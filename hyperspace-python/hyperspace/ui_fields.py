@@ -61,7 +61,7 @@ from typing import NamedTuple
 from imgui_bundle import imgui
 
 from . import ui, ui_client, ui_dial, ui_kit
-from .params import Kind, Widget
+from .paramspec import Kind, Widget
 from .surface import Command
 from .surface.schema import UNIPOLAR
 from .ui_client import ParamView

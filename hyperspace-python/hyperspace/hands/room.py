@@ -19,8 +19,8 @@ from __future__ import annotations
 import math
 
 from .signal import OneEuro, dot
+from .spec import MODES, ROOM
 
-ROOM = ("roll", "pitch", "yaw")     # each hand's lanes, in this order
 ROOM_REST = 0.5                     # a level palm
 # fingers this near vertical: yaw and roll are one turn, so yaw holds. It lets
 # go only past POLE_EXIT_DEG, so a hand hovering on the edge does not flicker
@@ -44,14 +44,6 @@ _EPS = 1e-6
 Vec = tuple[float, float, float]
 Mat = tuple[Vec, Vec, Vec]          # rows
 
-# tracking mode → Leap axes in room axes: room = M · leap. ghost.MODES's table
-# (the instrument imports nothing from the host; tests/devices/test_hands_room_lanes.py pins
-# the two together). Screentop and HMD are as unmeasured here as there
-MODES: dict[str, Mat] = {
-    "desktop": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
-    "screentop": ((-1.0, 0.0, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0)),
-    "hmd": ((-1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, -1.0, 0.0)),
-}
 
 
 def _cross(a, b) -> Vec:

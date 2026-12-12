@@ -80,6 +80,17 @@ N_INPUTS = len(INPUTS)
 INDEX = {i.name: k for k, i in enumerate(INPUTS)}
 SCALE, GLOW, WARP, SPEED, COLOUR, SHARP, HUE, SPREAD = range(N_INPUTS)
 
+# the factory's depth on lane i → pattern.1.mod.i (`routing`). A push moves
+# the input by depth · u of its 0–2.6 range, and u = out / CEIL with CEIL (`bands.CEIL`)
+# also 2.6, so on the input's own scale the offset is depth · out: a band at
+# nominal (out 1) lifts its input by 0.35, a hard transient near the
+# asymptote (out ≈ 2.5) by ≈ 0.87 — to ≈ 1.9 on the base of 1, short of the
+# 2.6 end with room for a macro to double it. At depth 1 (the reference's
+# u_bands = out) a nominal band already put an input at 2.0 and anything
+# loud pinned every input at 2.6 on every pattern. The pattern panel's
+# "+ SUB" offer routes at this depth too (ui_pattern)
+PATTERN_DEPTH = 0.35
+
 # what finish() in patterns.glsl does to every mode alike: GLOW, COLOUR's
 # grey end and HUE read the same on each, and SPEED is the clock
 _GLOW = "the whole pattern's light"

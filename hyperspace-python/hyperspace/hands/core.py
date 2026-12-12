@@ -200,9 +200,17 @@ from .signal import (
     unit,
     valid,
 )
+from .spec import (
+    BOX_MARGIN,
+    DIGITS,
+    FEATURES,
+    GRAB_CLOSE,
+    GRAB_OPEN,
+    GROUP,
+    SIDES,
+)
 from .tape import STALE_S, TapeSource  # STALE_S: no frame for this long, no hands
 
-SIDES = ("left", "right")
 LEARN_MOVE = 0.25        # y an axis must travel to win a learn
 CAL_FILE = "hands.json"
 CAL_SCHEMA = "hyperspace.hands/3"
@@ -215,7 +223,6 @@ UNITS_TILT = 32.0
 CAL_MIN_SAMPLES = 30
 # the interaction box: bounds on the palm, in the Leap's mm
 BOX_AXES = ("x", "y", "z")
-BOX_MARGIN = 40.0     # mm: the sweep's box stands this far outside what the palms covered
 BOX_EDGE = 15.0       # mm: a hand that is in stays in until it is this far past a face
 BOX_MIN_SPAN = 120.0  # mm: a coordinate swept over less than this is left open
 # levelling the room from a flat hand: held at least LEVEL_S, then
@@ -229,26 +236,7 @@ LEVEL_STILL_DEG = 10.0
 LEVEL_TILT_DEG = 60.0
 # "x" / "y" / "z" → (lo, hi) in mm, or None for an open coordinate
 Box = dict[str, tuple[float, float] | None]
-GROUP = "hands"
 
-# feature → (unit, default lo, default hi); x has a per-hand default below
-FEATURES: dict[str, tuple[str, float, float]] = {
-    "x": ("mm", -120.0, 120.0),
-    "y": ("mm", 100.0, 350.0),
-    "z": ("mm", -100.0, 100.0),
-    "roll": ("deg", -90.0, 90.0),
-    "pitch": ("deg", -60.0, 60.0),
-    "yaw": ("deg", -45.0, 45.0),
-    "grab": ("0-1", 0.0, 1.0),
-    "pinch": ("0-1", 0.0, 1.0),
-    "grab_angle": ("deg", 0.0, 180.0),
-    "pinch_mm": ("mm", 15.0, 100.0),
-    # thumb tip to each finger tip, over palm width: hand-size independent
-    "pinch_index": ("×palm", 0.15, 1.00),
-    "pinch_middle": ("×palm", 0.15, 1.05),
-    "pinch_ring": ("×palm", 0.20, 1.10),
-    "pinch_pinky": ("×palm", 0.25, 1.15),
-}
 # the four thumb-to-finger pinches, in the order they are reported
 PINCHES = ("index", "middle", "ring", "pinky")
 PALM_W = 85.0            # mm, the fallback when the SDK reports no palm width
@@ -344,7 +332,6 @@ def features(hand) -> dict[str, float]:
 
 
 # the skeleton's digits and bones, in the bindings' attribute names and order
-DIGITS = ("thumb", "index", "middle", "ring", "pinky")
 BONES = ("metacarpal", "proximal", "intermediate", "distal")
 _NO_ROT = (0.0, 0.0, 0.0, 1.0)
 
@@ -397,8 +384,6 @@ PAIR_S = 0.05                  # s, the pair's smoothing
 # GRAB_HOLD_S before it counts. Low enough that a real fist, which may
 # not bend as far as the curl range's top, still closes it
 GRAB_FINGERS = ("index", "middle", "ring", "pinky")
-GRAB_CLOSE = 0.65
-GRAB_OPEN = 0.45
 GRAB_HOLD_S = 0.05
 
 
@@ -883,9 +868,7 @@ def register(reg, settings: HandSettings) -> None:
 
 SHAPE_KEYS = ("invert", "bipolar", "deadzone", "curve", "attack", "decay", "rest",
               "rest_value", "return_s", "bounce")
-# the params `register` declares over SHAPE_KEYS, in the same order: `hands.<axis>.<key>`
-SHAPE_PARAMS = ("invert", "bipolar", "deadzone", "curve", "attack", "decay", "rest",
-                "rest_value", "return", "bounce")
+# `spec.SHAPE_PARAMS`, the params `register` declares over SHAPE_KEYS, in the same order
 
 
 def twin(settings: HandSettings, name: str) -> AxisSettings | None:

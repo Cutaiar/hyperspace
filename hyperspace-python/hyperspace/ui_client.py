@@ -87,7 +87,7 @@ colour, as it shows the library's; a page's own news (a player moved) is
 `note`'s, which the footer shows as it shows the library's status.
 
 Imports the control API (`surface`) and, of the rest of
-the engine, only `params`' static words (`Kind`, `Widget`, `RAW_STEPS`)."""
+the engine, only the pure leaf `paramspec`'s words (`Kind`, `Widget`, `RAW_STEPS`)."""
 
 from __future__ import annotations
 
@@ -99,7 +99,7 @@ from typing import Any
 
 from imgui_bundle import imgui
 
-from .params import RAW_STEPS, Kind, Widget
+from .paramspec import RAW_STEPS, Kind, Widget
 from .surface import PANEL, Batch, ClientsDevice, Command, Reply, Surface
 
 # the events after which a description read before may be out of date

@@ -30,7 +30,7 @@ from __future__ import annotations
 from imgui_bundle import imgui
 
 from . import tapers, ui, ui_client, ui_fields, ui_fx, ui_spectrogram
-from .analyzer import N_MAX
+from .bandshape import N_MAX
 from .surface import Command
 
 GROUP = "analyzer"      # the analyzer devices' param group (`params.build_meta`)

@@ -59,22 +59,22 @@ from typing import Any
 
 from imgui_bundle import imgui
 
-from .. import graphview, ui, ui_client
-from ..ghost import MIRROR as GHOST_MIRROR
-from ..ghost import MODES as GHOST_MODES
-from ..params import Kind
+from .. import ui, ui_client
+from ..nodespec import GRIP_KINDS
+from ..paramspec import Kind
 from ..surface import Command
-from .core import (
+from .spec import (
     BOX_MARGIN,
     DIGITS,
     FEATURES,
     GRAB_CLOSE,
     GRAB_OPEN,
     GROUP,
+    MODES,
+    ROOM,
     SHAPE_PARAMS,
     SIDES,
 )
-from .room import ROOM
 
 ROW_LABEL_W = 62.0
 OUT_W = 100.0
@@ -94,6 +94,7 @@ CAL_SECONDS = 20.0
 CLUTCH_LINGER = 1.0   # s: typing into a clutch is one undo step until it pauses this long
 LEFT = imgui.ImVec4(0.92, 0.92, 0.92, 1.0)
 SELECT = f"{GROUP}.select"  # the selected axis the page and the desk's `hands.sel.*` knob share
+MIRROR = f"{GROUP}.mirror"  # the ghost hands' mirror, the tracker's room setting (`ghost.MIRROR`)
 
 
 def _sel(panel, client, n: int | None = None) -> int:
@@ -251,7 +252,7 @@ def grip(panel, *, strip: bool = True) -> None:
         return
     panel._row("grip.hand")
     if client.describe("grip.target") is not None:
-        panel._target_combo("grip.target", "holds", kinds=graphview.GRIP_KINDS)
+        panel._target_combo("grip.target", "holds", kinds=GRIP_KINDS)
     for pid in GRIP_ROWS:
         panel._row(pid)
     panel._check("grip.inertia")
@@ -406,7 +407,7 @@ def ghost_notes(panel, node: str, *, mode: str | None = None) -> list[tuple[str,
     if mode is None:
         h = client.hands()
         mode = ghost_mode(h["tracker"] if h is not None else None)
-    if _on(client, f"{node}.on") and mode in GHOST_MODES and mode != "desktop":
+    if _on(client, f"{node}.on") and mode in MODES and mode != "desktop":
         note = (f"ghost axes for {mode} are unmeasured: left/right and up may be wrong"
                 " — Mirror flips left for right")
         out.append((note, False))
@@ -426,8 +427,8 @@ def _more_popup(panel, client, node: str, notes) -> None:
     """The room's mirror, the node's tethers and its notes, off "more ▸"."""
     if not imgui.begin_popup(GHOST_POPUP.format(node=node)):
         return
-    if client.describe(GHOST_MIRROR) is not None:
-        panel._check(GHOST_MIRROR, "Mirror")
+    if client.describe(MIRROR) is not None:
+        panel._check(MIRROR, "Mirror")
     if client.describe(f"{node}.tethers") is not None:
         guide = f"{node}.guide"
         guided = client.describe(guide) is None or _on(client, guide)

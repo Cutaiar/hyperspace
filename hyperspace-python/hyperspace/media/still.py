@@ -11,8 +11,6 @@ from . import pool
 from .frame import CAP_FILE, MediaFrame, fit_within, to_rgba
 from .source import FETCHING, READY, Latest, error
 
-STILL_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".heic", ".heif"}
-
 
 def _load(path: Path, cap: tuple[int, int]) -> np.ndarray:
     """Decode `path` to capped RGBA. Runs on the pool, never the frame thread."""
