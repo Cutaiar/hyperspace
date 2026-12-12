@@ -53,6 +53,7 @@ STUB_IN, STUB_OUT = "nin", "nout"         # a node's single in / out stub
 GROUP_IN, GROUP_OUT = "gin", "gout"      # a group node's boundary pins
 OUT_PINS = ("out", "bus", "rout")
 MASK_PIC = "mask"                         # a mask node's thumbnail (`graphview.THUMBS`)
+PICTURE = "picture"                       # a picture node's thumbnail (`graphview.THUMBS`)
 
 
 # The canvas's units
@@ -610,6 +611,36 @@ class VGroup:
             return None
         return (min(b[0] for b in boxes), min(b[1] for b in boxes),
                 max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
+def region(rect: tuple[float, float, float, float] | None, margin: float = GAP
+           ) -> tuple[float, float, float, float] | None:
+    """An open group's region round its members' `rect`: `margin` (`GAP`)
+    on every side."""
+    if rect is None:
+        return None
+    x0, y0, x1, y1 = rect
+    return (x0 - margin, y0 - margin, x1 + margin, y1 + margin)
+
+
+def leaves(area: tuple[float, float, float, float] | None,
+           box: tuple[float, float, float, float]) -> bool:
+    """Does node rect `box` lie wholly outside region `area` (a member
+    dragged so — **ungroup one**)? Touching or overlapping it is
+    still inside: the region grows to hold it."""
+    if area is None:
+        return False
+    return box[2] < area[0] or box[0] > area[2] or box[3] < area[1] or box[1] > area[3]
+
+
+def group_picture(view: View, g: VGroup) -> VNode | None:
+    """The node a folded group's thumbnail is of: its last picture outlet's
+    (`thumb`), or for a segment's `fg` or `bg` that pin's own picture, as a
+    node of its own name (`thumb_name` finds it by the id)."""
+    n = view.node(g.thumb) if g.thumb else None
+    if n is None or g.thumb_pin is None:
+        return n
+    return VNode(f"render:{g.thumb_pin}", n.kind, n.label, thumb=PICTURE)
 
 
 def folded(view: View) -> dict[str, VGroup]:

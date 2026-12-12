@@ -81,6 +81,7 @@ from .commands import (
     DISPLAY_VERBS,
     FILE_VERBS,
     GRAPH_VERBS,
+    GROUP_VERBS,
     HANDS_VERBS,
     KINECT_VERBS,
     LEARN_VERBS,
@@ -449,6 +450,26 @@ class Surface:
                 isinstance(i, str) for i in opened):
             return Refusal(BAD_COMMAND, "a graph read's opened nodes are a list of node ids")
         return graphread.read(self, by, self.deck_of(by), opened)
+
+    def group(self, by: Client, gid: Any) -> dict[str, Any] | None | Refusal:
+        """Group `gid` of `by`'s deck's graph as values (`graphread.group`:
+        what it waits for, its boundary in words, a spawn's renames and open
+        pins); None: no such group. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the graph")
+        if not isinstance(gid, str) or not gid:
+            return Refusal(BAD_COMMAND, "a group read names a group")
+        return graphread.group(self, by, self.deck_of(by), gid)
+
+    def take_over(self, by: Client, gid: Any) -> dict[str, Any] | None | Refusal:
+        """What group `gid`'s take-over chip would do, as values
+        (`graphread.take_over`: its lines, its tip, the cuts and wires a
+        ``take_over`` hands back); None: no chip. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the graph")
+        if not isinstance(gid, str) or not gid:
+            return Refusal(BAD_COMMAND, "a take-over read names a group")
+        return graphread.take_over(self, by, self.deck_of(by), gid)
 
     def wires(self, by: Client, node: Any) -> list[dict[str, str]] | Refusal:
         """Where node `node`'s picture is wired in `by`'s deck's loaded patch (`read.wires`)."""
@@ -866,7 +887,8 @@ class Surface:
         if batch.dry:
             return self._reply(deck, dry=True,
                                results=[{"id": cmd.id, "verb": cmd.verb} for cmd in batch.commands])
-        label = (f"{c.id}: {batch.label}" if batch.label
+        named = next((x.label for x in landings if getattr(x, "label", "")), "")
+        label = (f"{c.id}: {batch.label or named}" if batch.label or named
                  else f"{c.id}: {_summary(batch)}" if batch.commands else f"{c.id}: {batch.gesture}")
         pushed: list[Any] = []
         if batch.phase in ("", "begin"):
@@ -1099,6 +1121,8 @@ class Surface:
             return self._removal(c, deck, cmd)
         if cmd.verb == "spawn":
             return self._spawn(c, deck, cmd)
+        if cmd.verb in GROUP_VERBS:
+            return self._group(deck, cmd)
         if cmd.verb in GRAPH_VERBS:
             return self._graph(c, deck, cmd)
         if cmd.verb in LIBRARY_VERBS:
@@ -1491,6 +1515,46 @@ class Surface:
             if why:
                 raise RuntimeError(why)
             return {"verb": cmd.verb, "id": cmd.id, "said": e.said, "epoch": self.epoch_of(deck)}
+        return land
+
+
+    def _group(self, deck: Any, cmd: Command) -> Landing | Refusal:
+        """A group verb (`graphview.group_verb`) on the loaded patch's groups,
+        asked dry first on a copy of them: its refusal in the edit layer's
+        words, nothing changed. Its step is named in the edit layer's words
+        ("ungroup pair") unless the batch names it, and waits while a step is
+        held on the deck, as every graph verb's."""
+        lp = getattr(deck, "loaded_patch", None)
+        if getattr(lp, "graph", None) is None:
+            return Refusal(REFUSED, "no patch is loaded")
+        stack = getattr(deck, "undo", None) or undo.watching(deck.reg)
+        if stack is not None and stack.keeping:
+            return Refusal(BUSY, f"a change is held on {self.words(deck)} (a drag, a chase); "
+                                 "the graph's verbs wait until it is let go")
+        slots = media.handle(self, deck, "outputs") or ()
+
+        def edit() -> Any:
+            e = self.spawn_edit(deck)
+            e.slots = slots
+            return e
+
+        steps: list[str] = []
+        e = graphview.dry_groups(edit())
+        e.push = steps.append
+        got = graphview.group_verb(e, cmd.verb, cmd.id, cmd.args)
+        if isinstance(got, str):
+            missing = got.startswith(graphview.NO_GROUP.format(gid=""))
+            return Refusal(NO_NODE if missing else REFUSED, got)
+
+        def land() -> dict[str, Any]:
+            e = edit()
+            got = graphview.group_verb(e, cmd.verb, cmd.id, cmd.args)
+            why = got if isinstance(got, str) else None
+            if why is not None:
+                raise RuntimeError(why)
+            return {"verb": cmd.verb, "id": cmd.id, "said": e.said, **got,
+                    "epoch": self.epoch_of(deck)}
+        land.label = steps[0] if steps else ""     # type: ignore[attr-defined]
         return land
 
 
