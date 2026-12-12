@@ -103,6 +103,24 @@ class Control:
         self._layout_changed()
         return self.sel[lst.id]
 
+    def append_band(self, ident: str | None = None) -> int | None:
+        """A new band after the last, in the widest gap, landed through the
+        analyzer's layout param (``band.<id>.layout``), so no band's number
+        moves; it becomes the open strip. One step on the analyzer's stack
+        that holds the layout. None with no analyzer, no registry or at
+        `N_MAX`."""
+        lst = self._of(ident)
+        from .analyzer import N_MAX
+        p = None if self.reg is None or lst is None else self.reg.get(f"band.{lst.id}.layout")
+        if lst is None or p is None or lst.chain.n >= N_MAX:
+            return None
+        undo.push_device(lst.id, "add a band", load=True)
+        layout = lst.chain.layout()
+        layout["bands"].append({"f": lst.chain._widest_gap(), "q": 1.0, "curve": "rect"})
+        p.set(json.dumps(layout, sort_keys=True))
+        self.sel[lst.id] = lst.chain.n - 1
+        return self.sel[lst.id]
+
     def remove_band(self, i: int | None = None, ident: str | None = None) -> None:
         """Drop band `i` (the open one by default); the last band stays."""
         lst = self._of(ident)

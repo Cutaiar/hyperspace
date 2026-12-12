@@ -1,7 +1,7 @@
 {"schema": "hyperspace.panel-reach-ratchet/2", "modules": {
  "hands.panel": {"reaches": 64, "undo": 0},
  "ui": {"reaches": 419, "undo": 0},
- "ui_analyzers": {"reaches": 26, "undo": 2},
+ "ui_analyzers": {"reaches": 3, "undo": 0},
  "ui_browse": {"reaches": 33, "undo": 0},
  "ui_camera": {"reaches": 11, "undo": 0},
  "ui_client": {"reaches": 1, "undo": 0},

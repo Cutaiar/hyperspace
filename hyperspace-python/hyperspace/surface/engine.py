@@ -265,6 +265,36 @@ class Surface:
             return Refusal(ROLE, f"a {by.role} client may not read the band patches")
         return analyzers.band_patch(self._listed(self.deck_of(by))[1], role)
 
+    def analyzers(self, by: Client) -> list[dict[str, Any]] | None | Refusal:
+        """Every analyzer the audio engine lists, by id and label
+        (`analyzers.listed`); None with no audio engine. The ``panel`` role's
+        alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the analyzers")
+        return analyzers.listed(self._audio(self.deck_of(by)))
+
+    def analyzer(self, by: Client, role: str) -> dict[str, Any] | None | Refusal:
+        """Analyzer `role` as its pane draws it (`analyzers.analyzer`); None
+        while no such analyzer runs. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the analyzers")
+        deck = self.deck_of(by)
+        return analyzers.analyzer(self._audio(deck), self._listed(deck)[1], role)
+
+    def band_patches(self, by: Client) -> list[str] | None | Refusal:
+        """The library's band patches by name (`analyzers.band_patches`);
+        None with none to open. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the band patches")
+        return analyzers.band_patches(self._listed(self.deck_of(by))[1])
+
+    def _audio(self, deck: Any) -> Any:
+        """The audio engine: the one the app handed over, else, on a surface
+        of one deck and no meta controller, that deck's own."""
+        if self.audio is None and self.meta is None:
+            return getattr(deck, "audio", None)
+        return self.audio
+
     def _listed(self, deck: Any) -> tuple[Any, Any]:
         """The device list and the band patches' control: the ones the app
         handed over, else, on a surface of one deck and no meta controller,

@@ -43,29 +43,39 @@ def _draw(r) -> None:
     imgui.end_frame()
 
 
+def _land(r) -> None:
+    """What the panel's client sent, landed, as its next frame does."""
+    ui_client.of(r.panel).frame()
+
+
 def test_the_pane_draws_an_analyzer_device_waiting_and_listening(rig):
     assert "band.scar-1.0.atk" in rig.panel.reg and "band.scar-1.gain" in rig.panel.reg
     _draw(rig)                                    # its source silent this frame: resting
     rig.bus.push(np.ones((800, 4)) * 0.2)
     rig.eng.step(1 / 60)
-    assert ui_analyzers.listener_of(rig.panel, rig.dev).live
+    assert ui_analyzers.read(rig.panel, "scar-1")["live"]
     _draw(rig)
-    assert ui_analyzers.taps_words(rig.dev.io) == "scarlett:1"
+    assert ui_analyzers.taps_words(ui_analyzers.read(rig.panel, "scar-1")) == "scarlett:1"
 
 
 def test_adding_a_band_appends_it_through_the_layout_and_keeps_every_number(rig):
     lst = rig.dev.io
     lst.chain.params[2].atk = 0.37
-    assert ui_analyzers.add_band(rig.panel, lst)
+    ui_analyzers.add_band(rig.panel, "scar-1")
+    _land(rig)
     assert lst.chain.n == 7 and lst.chain.params[2].atk == 0.37
     assert "band.scar-1.6.atk" in rig.panel.reg
-    assert ui_analyzers.selected(rig.panel, "scar-1", lst.chain.n) == 6
+    assert ui_analyzers.selected(rig.panel, "scar-1") == 6
     assert json.loads(rig.panel.reg["band.scar-1.layout"].value)["bands"][-1]["q"] == 1.0
-    assert ui_analyzers.remove_band(rig.panel, lst, 6)
+    ui_analyzers.remove_band(rig.panel, "scar-1", 6)
+    _land(rig)
     assert lst.chain.n == 6 and "band.scar-1.6.atk" not in rig.panel.reg
     while lst.chain.n > 1:
         lst.chain.remove_band(0)
-    assert not ui_analyzers.remove_band(rig.panel, lst, 0), "the last band stays"
+    ui_analyzers.remove_band(rig.panel, "scar-1", 0)
+    _land(rig)
+    assert lst.chain.n == 1, "the last band stays"
+    assert ui_client.of(rig.panel).said == "the last band stays"
 
 
 def test_the_route_picker_lists_an_analyzers_lanes_by_its_name(rig):
@@ -134,7 +144,7 @@ def test_the_pane_picks_among_the_analyzers_and_selects_the_one_chosen(rig, monk
     other = D.make({"role": "scar-2", "kind": "analyzer", "source": "scarlett", "taps": [[2, 1.0]],
                     "name": "snare"}, D.Context(audio=rig.eng))
     other.open()
-    assert [x.id for x in ui_analyzers.listed(rig.panel)] == ["scar-1", "scar-2"]
+    assert [x["id"] for x in ui_analyzers.listed(rig.panel)] == ["scar-1", "scar-2"]
     chosen = []
     monkeypatch.setattr(rig.panel, "select_graph_node", chosen.append)
     monkeypatch.setattr(ui, "button", lambda label, *a, **k: label == "›")
@@ -347,7 +357,7 @@ def test_dragging_a_band_edge_writes_that_bands_f_and_q_and_is_one_undo_step(rig
     try:
         reg = rig.panel.reg
         lst = rig.dev.io
-        sel = ui_analyzers.selected(rig.panel, "scar-1", lst.chain.n)
+        sel = ui_analyzers.selected(rig.panel, "scar-1")
         f, q = reg[f"band.scar-1.{sel}.f"], reg[f"band.scar-1.{sel}.q"]
         was = (f.base, q.base)
         lo, hi = edges(*was)
@@ -371,7 +381,7 @@ def test_dragging_a_band_edge_writes_that_bands_f_and_q_and_is_one_undo_step(rig
 
 def test_dragging_the_centre_line_moves_f_and_keeps_q(rig, monkeypatch):
     reg = rig.panel.reg
-    sel = ui_analyzers.selected(rig.panel, "scar-1", rig.dev.io.chain.n)
+    sel = ui_analyzers.selected(rig.panel, "scar-1")
     f, q = reg[f"band.scar-1.{sel}.f"], reg[f"band.scar-1.{sel}.q"]
     f0, q0 = f.base, q.base
     d, plot = _plotted(rig, monkeypatch)
@@ -383,7 +393,7 @@ def test_dragging_the_centre_line_moves_f_and_keeps_q(rig, monkeypatch):
 def test_clicking_the_map_selects_the_band_under_it_and_a_drag_does_not(rig, monkeypatch):
     lst = rig.dev.io
     reg = rig.panel.reg
-    ui_analyzers._sel(rig.panel)["scar-1"] = 0
+    rig.panel.control.sel["scar-1"] = 0
     specs = [edges(*(reg[f"band.scar-1.{i}.{k}"].base for k in "fq")) for i in range(lst.chain.n)]
     f = 9000.0
     target = ui_spectrogram.band_under(specs, f)
@@ -392,15 +402,14 @@ def test_clicking_the_map_selects_the_band_under_it_and_a_drag_does_not(rig, mon
     before = {k: reg[k].base for k in reg.ids() if k.startswith("band.scar-1.")}
     d.run(d.move((plot.x(0.2), plot.y(f)), frames=2), d.wait(2), d.press(True), d.press(False),
           d.park())
-    assert ui_analyzers.selected(rig.panel, "scar-1", lst.chain.n) == target
+    assert ui_analyzers.selected(rig.panel, "scar-1") == target
     assert {k: reg[k].base for k in reg.ids() if k.startswith("band.scar-1.")} == before, \
         "a click writes no param"
 
 
 def test_a_box_dragged_on_the_map_fits_the_selected_band_to_its_height(rig, monkeypatch):
     reg = rig.panel.reg
-    lst = rig.dev.io
-    sel = ui_analyzers.selected(rig.panel, "scar-1", lst.chain.n)
+    sel = ui_analyzers.selected(rig.panel, "scar-1")
     d, plot = _plotted(rig, monkeypatch)
     d.run(d.move((plot.x(0.3), plot.y(3000.0)), frames=2), d.wait(2), d.press(True),
           d.move((plot.x(0.6), plot.y(6000.0)), frames=6), d.press(False), d.park())
@@ -412,13 +421,13 @@ def test_a_box_dragged_on_the_map_fits_the_selected_band_to_its_height(rig, monk
 def test_a_box_drag_does_not_retune_a_band_the_pane_moved_to_mid_drag(rig, monkeypatch):
     reg = rig.panel.reg
     lst = rig.dev.io
-    sel = ui_analyzers.selected(rig.panel, "scar-1", lst.chain.n)
+    sel = ui_analyzers.selected(rig.panel, "scar-1")
     other = (sel + 1) % lst.chain.n
     d, plot = _plotted(rig, monkeypatch)
     before = {k: reg[k].base for k in reg.ids() if k.startswith("band.scar-1.")}
     d.run(d.move((plot.x(0.3), plot.y(3000.0)), frames=2), d.wait(2), d.press(True),
           d.move((plot.x(0.5), plot.y(5000.0)), frames=3))
-    ui_analyzers._sel(rig.panel)["scar-1"] = other
+    rig.panel.control.sel["scar-1"] = other
     d.run(d.move((plot.x(0.6), plot.y(6000.0)), frames=3), d.press(False), d.park())
     assert {k: reg[k].base for k in reg.ids() if k.startswith("band.scar-1.")} == before
 
@@ -463,7 +472,7 @@ def test_the_widest_and_narrowest_bands_an_edge_drag_allows():
 
 def test_dragging_an_edge_past_the_limit_and_back_restores_the_band(rig, monkeypatch):
     reg = rig.panel.reg
-    sel = ui_analyzers.selected(rig.panel, "scar-1", rig.dev.io.chain.n)
+    sel = ui_analyzers.selected(rig.panel, "scar-1")
     f, q = reg[f"band.scar-1.{sel}.f"], reg[f"band.scar-1.{sel}.q"]
     f0, q0 = ui_spectrogram.centre_q(4000.0, 14000.0)
     f.set_value(f0)

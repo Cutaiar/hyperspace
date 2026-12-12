@@ -22,6 +22,9 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
 - **The device list** (`interface`, `editable`, `band_patch`): an
   interface's analyzers on the shared device list, whether this Mac may edit
   it, and the band patch each is on, read at once.
+- **The analyzers** (`analyzers`, `analyzer`, `band_patches`): every
+  analyzer the audio engine runs, one as its pane draws it, and the
+  library's band patches, read at once.
 - **Dragging** (`drag`): a gesture. The first write of a drag begins it,
   each later one performs it (latest-wins: at most one lands a frame), and
   it ends once no button is down and `linger` seconds have passed with no
@@ -210,6 +213,24 @@ class PanelClient:
         at once; None with no band patches to open."""
         got = self.api.band_patch(self.me, role)
         return got if isinstance(got, dict) else None
+
+    def analyzers(self) -> list[dict[str, Any]] | None:
+        """Every analyzer the audio engine lists, by id and label
+        (`Surface.analyzers`), read at once; None with no audio engine."""
+        got = self.api.analyzers(self.me)
+        return got if isinstance(got, list) else None
+
+    def analyzer(self, role: str) -> dict[str, Any] | None:
+        """Analyzer `role` as its pane draws it (`Surface.analyzer`), read at
+        once; None while no such analyzer runs."""
+        got = self.api.analyzer(self.me, role)
+        return got if isinstance(got, dict) else None
+
+    def band_patches(self) -> list[str] | None:
+        """The library's band patches by name (`Surface.band_patches`), read
+        at once; None with none to open."""
+        got = self.api.band_patches(self.me)
+        return got if isinstance(got, list) else None
 
     def armed(self) -> str | None:
         """The id a Learn is armed on (`Surface.learning`), read once a frame."""
@@ -529,8 +550,8 @@ def _buttons_down() -> bool:
 
 class _PanelDeck:
     """The deck a panel's own client lands on: its registry, the Learn, the
-    device list and the band patches' control the panel holds, and its
-    router's lanes; no table, so no performer."""
+    device list, the band patches' control and the audio engine the panel
+    holds, and its router's lanes; no table, so no performer."""
 
     table = None
 
@@ -552,6 +573,10 @@ class _PanelDeck:
     @property
     def control(self) -> Any:
         return getattr(self.panel, "control", None)
+
+    @property
+    def audio(self) -> Any:
+        return getattr(self.panel, "audio", None)
 
 
 def frame(panel: Any) -> None:

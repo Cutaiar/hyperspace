@@ -49,6 +49,11 @@ The verbs and their arguments (`VERBS`):
   ``band_patch``: band patch ``patch`` opened on analyzer `id`. The shared
   device list's edits (`analyzers`), each a batch of its own, in the
   ``panel`` role alone.
+- ``add_band``: a band after analyzer `id`'s last; ``remove_band``: its
+  band ``band`` dropped; ``open_band``: its band ``band`` is the open one;
+  ``save_band_patch``: its bands saved as band patch ``patch``. An
+  analyzer's bands (`analyzers`), each a batch of its own, in the ``panel``
+  role alone.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it. The edit layer's verbs
@@ -97,11 +102,17 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "retap": (("channels",), ()),
     "add_analyzer": ((), ("patch",)),
     "band_patch": (("patch",), ()),
+    "add_band": ((), ()),
+    "remove_band": (("band",), ()),
+    "open_band": (("band",), ()),
+    "save_band_patch": (("patch",), ()),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
 # an interface's analyzers on the shared device list (`analyzers`)
-DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch")
+# an analyzer's bands (`analyzers`)
+ANALYZER_VERBS = ("add_band", "remove_band", "open_band", "save_band_patch")
+DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch", *ANALYZER_VERBS)
 # the verbs that may name no id, and those that are a batch of their own
 NO_ID = ("undo", "redo", "select", "disarm")
 ALONE = ("undo", "redo", "answer", *LEARN_VERBS, *DEVICE_VERBS)
