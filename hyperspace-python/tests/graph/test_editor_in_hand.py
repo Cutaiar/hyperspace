@@ -181,12 +181,11 @@ def test_a_channel_made_from_the_add_menu_is_in_hand_until_it_is_put_down(rig, m
     _, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
     st = ui_graph._state(rig.panel)
     _point(rig, probe, (400.0, 300.0))
-    e = ui_graph.render_edit(rig.panel)
-    assert ui_graph.add_render(rig.panel, e, "channel", None,
+    assert ui_graph.add_render(rig.panel, None, "channel", None,
                                ui_graph.InHand((400.0, 300.0))) is None
-    nid = f"render:{e.added}"
     _point(rig, probe, (400.0, 300.0))
-    assert st["carry"]["ids"] == [nid]
+    nid = st["carry"]["ids"][0]
+    assert nid.startswith("render:channel.") and st["carry"]["ids"] == [nid]
     assert _centre(rig, nid) == pytest.approx((400.0, 300.0), abs=2.0)
     _click(rig)
     (x, y), _ = node_box(rig, nid)
