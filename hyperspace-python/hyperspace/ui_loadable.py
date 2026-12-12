@@ -238,9 +238,9 @@ def saved_by(panel):
 
 
 def _guard(panel, fn, *args):
-    """Run `fn`, a library call a caller outside this module still makes
-    itself (ROUTING's head); a bad file or a full disk goes on the footer as
-    the page's warning (`PanelClient.warn`), never raises."""
+    """Run `fn`, a library call its caller makes; a bad file or a full disk
+    goes on the footer as the page's warning (`PanelClient.warn`), never
+    raises."""
     try:
         return fn(*args)
     except (LibraryError, OSError) as e:

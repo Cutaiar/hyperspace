@@ -313,3 +313,17 @@ def test_a_library_verb_the_engine_refuses_is_said_on_the_footer(tmp_path):
         ui_loadable._send(r.panel, Command("trash", LOADABLE, {"name": "gone since"}), "trash")
         ui_client.frame(r.panel)                    # the verb lands in the next frame
         assert "no patch 'gone since'" in ui_client.of(r.panel).warning
+
+
+def test_the_presets_page_compares_the_loadable_patch_once_a_frame(tmp_path, monkeypatch):
+    from hyperspace import ui_client
+    with build_rig(tmp_path) as r:
+        client = ui_client.of(r.panel)
+        asked = []
+        real = client.library
+        monkeypatch.setattr(client, "library", lambda group, *, dirty=True: (
+            asked.append((group, dirty)), real(group, dirty=dirty))[1])
+        page_frame(r.panel, "loadable")
+        asked.clear()
+        page_frame(r.panel, "loadable")
+        assert asked.count((LOADABLE, True)) == 1
