@@ -291,7 +291,6 @@ from . import ui_effect_picker as fxpick
 from .groupwords import group_title
 from .hands import panel as ui_hands
 from .libraryspec import PATCHES
-from .modspec import MODIFIER_KINDS
 from .nodespec import (
     CAMERA_KIND,
     CANVAS,
@@ -305,6 +304,7 @@ from .nodespec import (
 )
 from .nodespec import RED as RED_RGB
 from .paramspec import KEY_GROUP, Kind
+from .routespec import MODIFIER_KINDS
 from .surface import Batch, Command
 from .surface.refusal import NO_NODE
 
@@ -378,7 +378,7 @@ BESIDE_TIP = ("Where the selection's details go: beside the canvas or under it �
 FAINT_TIP = (f"{graphmodel.REACHES_NOTHING}: no path from it ends at an output, the faces, "
              "the pattern or the run — it never runs. Wire it in, or drop "
              "it on a picture cable")
-UNFED_TIP = (f"{graphmodel.FED_BY_NOTHING}: nothing is wired into its input, so it is "
+UNFED_TIP = (f"{graphmodel.FED_BY_NOTHING_LINE}: nothing is wired into its input, so it is "
              "never built and draws nothing — wire {need} into it on the canvas")
 # a bundle's thickness follows how many cables it holds, capped
 BUNDLE_STEP = 0.5        # px a cable, past the first

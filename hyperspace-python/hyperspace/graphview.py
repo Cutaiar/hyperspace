@@ -137,7 +137,6 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     COL_W,
     DEPTH,
     EXPAND_TO_EDIT,
-    FED_BY_NOTHING,
     FEEDBACK_FEEDS_NOTHING,
     FIELD,
     FRAME_VKINDS,
@@ -212,6 +211,9 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     VNode,
     VPort,
     WireRef,
+    _count,
+    _loudest,
+    _short,
     bundle_tip,
     by_section,
     channel_names,
@@ -249,6 +251,9 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     visible,
     voice_of,
     wiring,
+)
+from .graphmodel import (
+    FED_BY_NOTHING_LINE as FED_BY_NOTHING,  # noqa: F401 — read as graphview.FED_BY_NOTHING
 )
 from .graphmodel import scene_links as graphmodel_links
 from .groupwords import group_title
@@ -300,11 +305,6 @@ TRIGGER_OPS = ("fire", "toggle", "step", "set", "momentary", "hold")
 # ---------------------------------------------------------------- the model
 
 
-
-
-
-
-
 def node_mode_cable(player: int, src: str, dst: str, control: str, param: str,
                     *, dormant: bool = False, live: float | None = None,
                     addr: str | None = None, ref: Any = None) -> VCable:
@@ -317,8 +317,6 @@ def node_mode_cable(player: int, src: str, dst: str, control: str, param: str,
     return VCable(f"node:{src}>{dst}", src, dst, VALUE, ref=ref, live=live, kind=NODE_MODE,
                   dormant=dormant, off=dormant, addr=addr,
                   label=f"{said}, on the other Deck" if dormant else said)
-
-
 
 
 # ---------------------------------------------------------------- params → render nodes
@@ -665,7 +663,6 @@ def _port_type(kind: str) -> str:
 # pipelines' composites and ends) is drawn: none of it is a node.
 
 
-
 def needs_input(n) -> str:
     """What a node fed by nothing takes into its input, for its hover:
     "a field" (Waveform, Combine …) or "a picture"."""
@@ -878,8 +875,6 @@ THUMBS: dict[str, str] = {
     "shape": SCENE_PIC, "cloud": SCENE_PIC, INSTANCES_KIND: SCENE_PIC, "hands": LAYER_PIC,
     "output": WINDOW_PIC,
 }
-
-
 
 
 def thumb_of(name: str, ref=None) -> str | None:
@@ -2023,7 +2018,6 @@ def refresh(view: View, reg: Registry, router: Router | None,
         c.dormant = c.off or grey or (c.kind != "sub" and not knob and c.live is None)
 
 
-
 # ---------------------------------------------------------------- the view as values
 
 def node_ref(r: Any, pad: Any = None) -> NodeRef | None:
@@ -2431,36 +2425,6 @@ def split(view: View, positions: Mapping[str, Any]) -> tuple[dict, dict]:
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def cable_words(view: View, c: VCable) -> str:
     """One cable as a bundle's hover lists it: "<source port> → <param>"."""
     src, dst = view.owner(c.src_port), view.owner(c.dst_port)
@@ -2468,8 +2432,6 @@ def cable_words(view: View, c: VCable) -> str:
     a = row_words(c.addr or c.src_port, lambda _s: port.name if port is not None else None)
     b = (dst[1].param or dst[1].name) if dst and dst[1] else c.dst_port.partition(":")[2]
     return f"{a} → {b}"
-
-
 
 
 
@@ -2497,7 +2459,6 @@ def land_choices(view: View, edit, fixed: str, nid: str
             why = edit.refusal(src, dst) if edit is not None else None
             out.append((pin, label, port.group, why))
     return out
-
 
 
 # ---------------------------------------------------------------- groups
@@ -2562,18 +2523,6 @@ FIXTURE_KINDS = patches.FIXTURE_KINDS   # always there: the meta controller's ow
 # …and All outputs, whose kind is its own, so an outlet lands on it with
 # nothing yet wired in: what a patch's wire may name though no section does
 ALWAYS_KINDS = (*FIXTURE_KINDS, rgraph.ALL_OUTPUTS)
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def attach_groups(view: View, entries, table) -> None:
@@ -2691,10 +2640,6 @@ def _boundary(view: View, g: VGroup, mem) -> None:
         src = g.real[pics[-1].id]
         g.thumb = view.pins.get(src, ("",))[0] or None
         g.thumb_pin = pin_picture(view, src)
-
-
-
-
 
 
 def attach_clusters(view: View, devices, open_ids: Iterable[str] = ()) -> None:
@@ -2852,8 +2797,6 @@ def pin_picture(view: View, pin: str) -> str | None:
         and rgraph.WIRED_MAKES.get(kind_of(name)) == IMAGE else None
 
 
-
-
 def group_words(view: View, g: VGroup) -> list[str]:
     """A group's boundary in words (the side pane, the hover): its picture
     pins by type ("in: picture · out: picture"), then each row's cables as
@@ -2870,8 +2813,6 @@ def group_words(view: View, g: VGroup) -> list[str]:
             continue
         lines += [cable_words(view, c) for c in g.rows.get(p.id, ())]
     return lines
-
-
 
 
 def group_params(g: VGroup) -> list[str]:
@@ -3135,10 +3076,6 @@ def patch_words(doc: Mapping, names: Callable[[str], str | None] | None = None) 
     return " · ".join(parts)
 
 
-
-
-
-
 # ---------------------------------------------------------------- editing
 #
 # `Edit` turns a gesture on the canvas — a cable dragged from one pin to
@@ -3226,10 +3163,6 @@ class Ask:
     new: Binding
     commit: Callable[[], Any]
     target: str | None = None       # a row in the table moving onto `target` (`Edit.move`)
-
-
-
-
 
 
 def _scheme(addr: str) -> str:
@@ -6907,8 +6840,6 @@ def set_picture(edit: Edit, port: str, choice: str) -> str | None:
         return _land(edit, doc, f"unwire {port}", f"{port}: {AS_ALL}",
                      bus_cuts=bus_cuts.joining(rgraph.bus_wire(n, "image")))
     return _land(edit, doc, f"unwire {at}", f"unwired {at}")
-
-
 
 
 # ---------------------------------------------------------------- a node the picker adds

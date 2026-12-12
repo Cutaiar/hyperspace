@@ -7,9 +7,8 @@ deepest node feeding it, at the height it is drawn (`height`: its title, its
 lines or its ports, its thumbnail `THUMB_H`). **A drop** (`cables_near`,
 `cable_near`, `drop_reach`): the cables under a dragged node, by the curve
 the widget draws between their pins (`bezier`) or the one the page
-stroked. Both read the client's view (`graphmodel.View`, its canvas units),
-a collapsed node's lines among it (`graphmodel.summary`), and nothing of the
-engine."""
+stroked. Both read the client's view (`graphmodel.View`, its canvas units) and
+nothing of the engine: a collapsed node's lines are the model's (`graphmodel.summary`)."""
 
 from __future__ import annotations
 

@@ -24,7 +24,8 @@ control's taper, `tapers`; the instances' layouts, `field`; a group's words,
 `nodespec`; the modulators' and the clock's words, `modspec`; the library's
 kinds, `libraryspec`; the hands' words and numbers, `hands.spec`; media's
 words, `media.spec`; GRAPH's model as values and the words on its pins,
-`graphmodel`) is static to the panel, which may import it.
+`graphmodel`; Learn's wants and answers, `learnspec`; undo's settle time and
+stack names, `undospec`; a route's ops and modifier kinds, `routespec`) is static to the panel, which may import it.
 `engine_imports` lists every import a panel module makes of an engine module
 that is none of these.
 
@@ -104,7 +105,8 @@ RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/3"
 # (tests/contracts/test_panel_reach.py).
 PURE = ("motion", "patterns", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "duty", "bandshape",
         "bodyspec", "cropquads", "kinectspec", "adsr", "apc40spec", "surfaces", "tapers", "field", "groupwords",
-        "paramspec", "nodespec", "modspec", "libraryspec", "hands.spec", "media.spec", "graphmodel")
+        "paramspec", "nodespec", "modspec", "libraryspec", "hands.spec", "media.spec", "graphmodel",
+        "learnspec", "undospec", "routespec")
 PURE_LIBS = ("numpy",)      # the outside libraries a pure leaf may import: no engine state
 
 

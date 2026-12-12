@@ -204,7 +204,7 @@ def test_the_desk_analyzers_aliases_are_knobs_too_and_stay_the_params_they_were(
                         ("band.ctl.0.atk", "band.scar-1.0.atk"),
                         ("band.sel.thr", "band.scar-1.0.thr")):
         assert reg[alias].widget is Widget.KNOB, alias
-        assert rig.panel._real(reg[alias]).id == real
+        assert reg.real(reg[alias]).id == real
 
 
 def test_the_pane_draws_knobs_for_them_and_sliders_for_the_rest_inside_its_width(rig, monkeypatch):

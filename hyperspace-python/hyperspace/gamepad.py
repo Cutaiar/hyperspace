@@ -58,13 +58,21 @@ import glfw
 
 from .pads import gesture, models, sony
 from .pads.lanes import (
+    AX_LT,
+    AX_LX,
+    AX_LY,
+    AX_RT,
+    AX_RX,
+    AX_RY,
     AXES,
     AXIS_RESTS,
     BUTTONS,
     COMPASS,
     DEADZONE,
+    DIAL,
     DIAL_LANES,
-    DIAL_SIDES,
+    DIAL_SIDES,  # noqa: F401 — read as gamepad.DIAL_SIDES
+    DIAL_STICKS,
     HAT_DOWN,
     HAT_LEFT,
     HAT_RIGHT,
@@ -91,10 +99,9 @@ GUIDE = 12
 LSTICK, RSTICK = 13, 14
 SHARE = 15                  # only on a pad that has one; free of a factory row
 
-# axes: sticks in ±1, triggers resting at −1.0. Unrouted, the left stick
-# orbits, the right stick's Y zooms, its X rides the W planes' rates (the
+# axes (`pads.lanes`, `AX_LX` …): sticks in ±1, triggers resting at −1.0. Unrouted, the
+# left stick orbits, the right stick's Y zooms, its X rides the W planes' rates (the
 # 4D spin) and the triggers ride depth4 (app.py)
-AX_LX, AX_LY, AX_RX, AX_RY, AX_LT, AX_RT = 0, 1, 2, 3, 4, 5
 
 # the names a row's source spells: pad:<BUTTON>, hat:<DIR>, axis:<AXIS> (`pads.lanes`)
 assert BUTTONS == {"S": A, "E": B, "W": X, "N": Y, "LB": LB, "RB": RB, "VIEW": VIEW,
@@ -156,11 +163,8 @@ DEPTH_OCTAVES_PER_S = 2.4
 #   blend  soft sectors: each lane is a triangle about its own direction,
 #          so a sweep round the rim crossfades one parameter into the next;
 #          at any angle two neighbours share the radius between them.
-DIAL = 8
 DIAL_MODES = ("petal", "blend")
 DIAL_STICKY = 0.15
-DIAL_STICKS = {"L": (AX_LX, AX_LY), "R": (AX_RX, AX_RY)}
-assert tuple(DIAL_STICKS) == DIAL_SIDES       # the dial's lanes in `DIAL_LANES` order
 DIAL_DEFAULT = {"L": "petal", "R": "blend"}
 
 
