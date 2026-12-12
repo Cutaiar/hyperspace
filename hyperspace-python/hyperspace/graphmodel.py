@@ -1139,7 +1139,7 @@ def splice_refusal(name: str, ports: Iterable[Mapping], typ: str = IMAGE) -> str
         return SPLICE_ONE.format(name=name, i=len(ins), si="" if len(ins) == 1 else "s",
                                  o=len(outs), so="" if len(outs) == 1 else "s")
     if ins[0]["type"] != typ or outs[0]["type"] != typ:
-        have = " and ".join(dict.fromkeys(PICTURE_NOUNS.get(p["type"], p["type"])
+        have = " and ".join(dict.fromkeys(str(PICTURE_NOUNS.get(p["type"], p["type"]))
                                           for p in (ins[0], outs[0])))
         return SPLICE_TYPE.format(name=name, have=have, want=PICTURE_NOUNS.get(typ, typ))
     return None
