@@ -44,6 +44,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from .nodespec import NODE_MODE_NO_PARAMS
 from .params import Kind
 from .players import NUMBERS
 from .routing import meta_refusal
@@ -56,7 +57,7 @@ TWICE = "node mode: player {player}'s {controller} points twice, kept {node}"
 NODE_GONE = "node mode: {node} is not in the patch, left out"
 
 NO_NODE = "select a node first"
-NO_PARAMS = "{node} has no params to point at"
+NO_PARAMS = NODE_MODE_NO_PARAMS
 NO_FILLABLE = "{node} has no param a controller can fill"
 ONLY_META = "{node}'s params are the meta controller's: no row of a patch moves them"
 TOO_MANY = "{node} has too many params for this controller: {params}"

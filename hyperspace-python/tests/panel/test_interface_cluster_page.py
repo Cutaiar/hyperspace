@@ -11,6 +11,7 @@ from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless pan
 from hyperspace import devices as D
 from hyperspace import ui_graph
 from hyperspace.audio import AudioEngine, Bus
+from hyperspace.library import layout_map
 from hyperspace.routing import Binding
 
 HEAD = "device:scarlett"
@@ -132,7 +133,7 @@ def test_a_tidy_with_a_folded_interface_lays_it_out_on_this_panel_alone(rig):
         frame(rig.panel, "graph")
     said = ui_graph.tidy(rig.panel, st, st["view"])
     assert said != ui_graph.ALREADY_TIDY
-    shows = ui_graph.own_layout(rig.panel).placed(rig.lib.install)
+    shows = ui_graph.own_layout(rig.panel).placed(layout_map(rig.lib.install))
     assert HEAD not in shows and "device:room" not in shows
     assert rig.lib.install.layout[HEAD] == [7, 13]      # the engine's map: the file's
     assert not st["view"].cluster(HEAD).open, "a tidy does not unfold"

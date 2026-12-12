@@ -60,8 +60,7 @@ def script(d, panel):
     cable = next(c for c in pics if c.src_port == "rout:scene")
     at = ui_graph.in_view(panel)
     ui_graph.insert_effect(panel, cable, "bloom", (at[0] + 2490.0, at[1] + 545.0))
-    ui_graph.add_render(panel, ui_graph.render_edit(panel), "effect", "kaleido",
-                        (at[0] + 2490.0, at[1] + 885.0))
+    ui_graph.add_render(panel, "effect", "kaleido", (at[0] + 2490.0, at[1] + 885.0))
     yield from _wait(120)
     _mark("effects")
     # Bloom switched off: it made nothing from the next frame

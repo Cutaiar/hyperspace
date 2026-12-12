@@ -129,63 +129,62 @@ KEPT_LAYOUTS = 64
 
 
 class Layout:
-    """One panel's own GRAPH layout, over the engine's maps. A map's owner
-    (a loaded patch, the show) holds `layout` ({node id: [x, y]}) and
-    `layout_serial`, which a load moves and an undo of the load moves back.
-    Per owner and serial this keeps, for each node this panel placed, where
-    it put it ([x, y]) or that it forgot it (None: the tidy, laid out by the
-    flow layout) — with the engine's position it was placed over. When the
-    engine gives that node another position (a spawn making the id again),
-    the engine's is taken."""
+    """One panel's own GRAPH layout, over the engine's maps. A map
+    (`graphmodel.LayoutMap`, as the graph read carries it: `View.layouts`)
+    is named by its owner's `token` and the `serial` of the load that gave
+    it its places; a load moves the serial and an undo of the load moves it
+    back. Per token and serial this keeps, for each node this panel placed,
+    where it put it ([x, y]) or that it forgot it (None: the tidy, laid out
+    by the flow layout) — with the engine's position it was placed over.
+    When the engine gives that node another position (a spawn making the id
+    again), the engine's is taken."""
 
     def __init__(self) -> None:
-        self._own: dict[tuple[int, int], tuple[Any, dict[str, tuple[Spot | None, Any]]]] = {}
+        self._own: dict[tuple[int, int], dict[str, tuple[Spot | None, Any]]] = {}
 
-    def _entries(self, owner: Any) -> dict[str, tuple[Spot | None, Any]]:
-        key = (id(owner), getattr(owner, "layout_serial", 0))
+    def _entries(self, m: Any) -> dict[str, tuple[Spot | None, Any]]:
+        key = (m.token, m.serial)
         got = self._own.get(key)
-        if got is None or got[0] is not owner:
-            got = self._own[key] = (owner, {})
+        if got is None:
+            got = self._own[key] = {}
             while len(self._own) > KEPT_LAYOUTS:
                 del self._own[next(iter(self._own))]
-        return got[1]
+        return got
 
-    def mine(self, owner: Any) -> dict[str, Spot | None]:
-        """This panel's entries over `owner`'s map as it stands: none from
+    def mine(self, m: Any) -> dict[str, Spot | None]:
+        """This panel's entries over map `m` as it stands: none from
         another load, none the engine has placed anew since."""
-        base = getattr(owner, "layout", None) or {}
-        got = self._entries(owner)
-        for k in [k for k, (_xy, over) in got.items() if base.get(k) != over]:
+        got = self._entries(m)
+        for k in [k for k, (_xy, over) in got.items() if m.places.get(k) != over]:
             del got[k]
         return {k: xy for k, (xy, _over) in got.items()}
 
-    def placed(self, owner: Any) -> dict[str, Spot]:
-        """`owner`'s map as this panel has it: the engine's positions with
-        this panel's over them, a forgotten node in neither. What a save
-        from this panel writes."""
-        if owner is None:
+    def placed(self, m: Any) -> dict[str, Spot]:
+        """Map `m` as this panel has it: the engine's positions with this
+        panel's over them, a forgotten node in neither. What a save from
+        this panel writes."""
+        if m is None:
             return {}
-        base = getattr(owner, "layout", None) or {}
-        own = self.mine(owner)
-        out = {k: list(v) for k, v in base.items() if k not in own}
+        own = self.mine(m)
+        out = {k: list(v) for k, v in m.places.items() if k not in own}
         out.update({k: list(v) for k, v in own.items() if v is not None})
         return out
 
-    def _set(self, owner: Any, nid: str, xy: Spot | None) -> None:
-        over = (getattr(owner, "layout", None) or {}).get(nid)
-        self._entries(owner)[nid] = (xy, None if over is None else list(over))
+    def _set(self, m: Any, nid: str, xy: Spot | None) -> None:
+        over = m.places.get(nid)
+        self._entries(m)[nid] = (xy, None if over is None else list(over))
 
-    def put(self, owner: Any, nid: str, xy: Any) -> None:
-        """Node `nid` put at `xy` (layout units) on this panel."""
-        self._set(owner, nid, [round(float(xy[0])), round(float(xy[1]))])
+    def put(self, m: Any, nid: str, xy: Any) -> None:
+        """Node `nid` put at `xy` (layout units) on this panel, over map `m`."""
+        self._set(m, nid, [round(float(xy[0])), round(float(xy[1]))])
 
-    def forget(self, owner: Any, ids: Any) -> bool:
-        """Every position of `ids` forgotten on this panel, the engine's
-        among them; True when one was held."""
-        own, base = self.mine(owner), getattr(owner, "layout", None) or {}
-        held = [k for k in ids if own.get(k) is not None or (k in base and k not in own)]
+    def forget(self, m: Any, ids: Any) -> bool:
+        """Every position of `ids` forgotten on this panel over map `m`, the
+        engine's among them; True when one was held."""
+        own = self.mine(m)
+        held = [k for k in ids if own.get(k) is not None or (k in m.places and k not in own)]
         for k in held:
-            self._set(owner, k, None)
+            self._set(m, k, None)
         return bool(held)
 
 
@@ -744,6 +743,12 @@ class PanelClient:
         got = self.api.modulators(self.me, pid)
         return got if isinstance(got, dict) else None
 
+    def lfo(self, nid: str, samples: int) -> dict[str, Any] | None:
+        """LFO node `nid` as its scope draws it (`Surface.lfo`), its shape at
+        `samples` points of a cycle, read at once; None for no LFO there."""
+        got = self.api.lfo(self.me, nid, samples)
+        return got if isinstance(got, dict) else None
+
     def onto_refusals(self) -> dict[str, str]:
         """Why no node may go onto each picture cable of the graph, by cable
         id (`Surface.onto_refusals`), read at once; none when refused."""
@@ -785,7 +790,7 @@ class PanelClient:
 
     def forget_graph(self) -> None:
         """Read the graph again at the next `graph`: the deck moved by a write
-        that did not come through this client (GRAPH's edit layer, in place)."""
+        that did not come through this client (the edit layer's, in place)."""
         self._graph = ()
         self._groups = {}
 

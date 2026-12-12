@@ -133,6 +133,14 @@ from . import crops as _crops
 from . import fx as _fx
 from .field import SHAPE_EXTENT
 from .geometry import EYE_NEAR, eye_matrix, posed_model, turn_matrix
+from .nodespec import (
+    ALL_OUTPUTS,
+    CANVAS,
+    FED_BY_NOTHING,
+    GROUND,
+    SWITCH_PORTS,
+    WIRE_ITS_INPUT,
+)
 from .outputs import OutputDraw
 from .view import (
     BODYMASK_FEATHER,
@@ -480,7 +488,6 @@ _SCENE_GEOMETRY = re.compile(rf"scene(?:\.{_INSTANCE})?\.geometry")
 # a segment's pins — its foreground, its background, its matte
 # (`segment.<n>.fg`, `segment.2.mask` …)
 _SEGMENT_PIN = re.compile(rf"(segment\.{_NUMBER})\.(fg|bg|mask)")
-SWITCH_PORTS = tuple(f"in{i}" for i in range(1, 9))
 TYPE_WORDS = {IMAGE: "a picture", GEOMETRY: "geometry", MASK: "a mask", FIELD: "a field",
               STACK: "a stack of past frames", CAMERA: "a camera", None: "nothing"}
 
@@ -1116,11 +1123,9 @@ NODE_KINDS[INSTANCES_KIND] = _instances_entry
 
 FRAME_KEY = "frame"           # the section's third key …
 WIRED_FRAME = "wired"         # … and its one value
-ALL_OUTPUTS = "output.all"    # the bus: what a window shows by the meta controller's cable from it
-GROUND = "ground"             # a source with no node: wired into an output's port, nothing
-# the picture behind the GRAPH page's nodes: the meta controller's own sink,
-# one port. Nothing wired in, it is output 1's picture (`outputs.Preview`)
-CANVAS = "canvas"
+# the bus (what a window shows by the meta controller's cable from it), the
+# ground and the canvas (nothing wired in, output 1's picture:
+# `outputs.Preview`) are `nodespec`'s words
 # the frame's entry kinds (`layer` and `guide` take `instance`): a frame
 # node exists when a wire names it or an entry declares it (GRAPH keeps
 # an unwired one so, faint)
@@ -2357,10 +2362,6 @@ _PICTURE_PORTS = frozenset({"image", "aux", "under", "over", "media", "faces",
                             STACK_PORT, *SWITCH_PORTS})
 
 
-# the words for an effect fed by nothing, the one phrase every place says them in: the builder's dormant
-# line, GRAPH's faint node, the FX pane's group and its strip
-FED_BY_NOTHING = "fed by nothing"
-WIRE_ITS_INPUT = "wire its input"
 
 
 def runs_unfed(name: str) -> bool:

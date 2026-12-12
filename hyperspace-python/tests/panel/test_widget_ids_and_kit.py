@@ -269,7 +269,7 @@ def _tempo_row(tmp_path, monkeypatch, ids):
 
         def body(panel, dt):
             ui_tempo.view(panel)
-            ui_lfo.view(panel, rig.lfos.voice(ids[-1]))
+            assert ui_lfo.view(panel, f"lfo.{ids[-1]}")
         _draw_page(body, rig.panel)
         assert seen
         no_repeats(seen)

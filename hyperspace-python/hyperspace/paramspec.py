@@ -1,7 +1,8 @@
 """The words a param's id and description are spelled in: its kind
 (`Kind`), how the panel draws a continuous one (`Widget`), the detents across
 an untapered range (`RAW_STEPS`), the shape's rotation planes
-(`PLANE_NAMES`), and a pan's flipped axis (`PAN_FLIP`).
+(`PLANE_NAMES`), a pan's flipped axis (`PAN_FLIP`), and the group black is
+clear's knobs sit in on any picture node (`KEY_GROUP`).
 
 A leaf of the standard library: what the registry (`params`) declares by and
 what the panel reads a description by."""
@@ -36,5 +37,7 @@ RAW_STEPS = 100  # detents across an untapered continuous range
 # drift from the maths.
 PLANES = (("XY", 0, 1), ("XZ", 0, 2), ("YZ", 1, 2), ("XW", 0, 3), ("YW", 1, 3), ("ZW", 2, 3))
 PLANE_NAMES = tuple(name for name, _, _ in PLANES)
+
+KEY_GROUP = "key"  # black is clear's knobs, `key.<node>.*`
 
 PAN_FLIP = "y"   # a pan's y runs down the screen: a pad over it shows y reversed (`ui_fields.pad`)

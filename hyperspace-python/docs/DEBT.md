@@ -48,13 +48,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a token per role (or per client), issued by the engine, so the token itself names the role (plan 104 §3.3) and a client cannot raise its own role by asking; the discovery file then holds only what its reader may use.
 - **Cost while it stays:** a local process that can read the user's files can claim any admitted role. Harmless while only `performer` and `plugin` are admitted (the same allowlist bar), but an entry that admits `panel` admits it to every reader of the file.
 
-### graph-writes-take-live-objects
-
-- **Where:** `hyperspace/ui_graph.py:edit_view`, `hyperspace/ui_graph.py:edit_of`, `hyperspace/ui_graph.py:render_edit`, `hyperspace/ui_graph.py:group_edit`
-- **What it does now:** GRAPH draws the client's view of the graph as values (`Surface.graph`), and its group edits are commands (the group verbs), but its other writes are still the edit layer's `Edit`, run in the panel's process on the deck's live objects. `edit_of` builds the edit layer's own view of the deck for the writes alone (a second build, whenever `graphview.key` has moved since the last write). GRAPH's node actions (a node added, inserted or deleted, a render node's settings, ⌘V's slot) are commands (`add_node`, `set_node`, `drop`), and its cables' writes the cable verbs (`surface/cables.py`); `render_edit` remains for the picker and `ui_media`; the side pane's writes are commands (`set`, `unroute`, `cloud_device`, `switch_channels`). Every `Edit` the page makes drops the client's graph read for the frame (`PanelClient.forget_graph`), so a read later in the same frame sees the write.
-- **The proper fix:** GRAPH's remaining writes, those **Where** names, as commands of the control API, each naming its cable or node by id under the read's graph `epoch`; then `edit_view` and `forget_graph` go.
-- **Cost while it stays:** a second view of the deck in memory, built on the first write after the graph moves (about 12 ms on a large rig); a GRAPH write is no command (no compare-and-set, no client label on its undo step); the panel cannot write the graph from another process.
-
 ### device-list-edit-lost-without-library
 
 - **Where:** `hyperspace/devicelist.py:DeviceList.update`, `hyperspace/devicelist.py:DeviceList.remove`, `hyperspace/devicelist.py:DeviceList.close`
@@ -110,13 +103,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** every saving verb's batch carries the saving client's layout (or names that the client has none), as ``save_patch`` does; the engine writes that, so the layout never has to be read out of a panel's process, and `install_saver` goes.
 - **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but GRAPH's save as patch (its own save chips included) writes the first panel's positions; and a panel in another process cannot have its layout saved by those roads.
 
-### graph-layout-owners
-
-- **Where:** `hyperspace/ui_graph.py:_owners`, `_home_owner` (and their callers `_layouts`, `_put`, the tidy, `_place`); `hyperspace/ui_client.py:Layout`
-- **What it does now:** GRAPH reads the owners of the engine's two layout maps, the loaded patch and the open show, off `panel.library` as live objects, and `ui_client.Layout` keeps this panel's positions over them keyed by each owner's identity and `layout_serial`; which map holds a node is `graphview.home(n)`, called from the page.
-- **The proper fix:** the graph read carries each map as a value (its positions, its serial and a token the engine gives the owner) and each node's home, `Layout` keys by the token, and `library.written_layout` hands a save the same token, so a save from the panel finds its entries without the panel holding the owner.
-- **Cost while it stays:** three reaches into the library and one into the edit layer stay counted in `ui_graph`, and a panel in another process could not place its nodes over the engine's maps.
-
 ### panel-local-client
 
 - **Where:** `hyperspace/ui_client.py:_local`, its read of `panel.reg`
@@ -141,23 +127,23 @@ fix deletes the entry and its pointers.
 ### panel-reach-ratchet
 
 - **Where:** every `ui*.py` module and `hands/panel.py`, counted in `tools/panel_reach_baseline.json`
-- **What it does now:** the panel reads and writes the engine's objects in place (live `Param` objects in every widget, the table's rows, the library, devices, pictures) and pushes its own undo steps, rather than going through the control API. `tools/panel_reach.py check` holds each module's count where it is. The scan follows engine handles from imports and attribute chains only: an engine object a panel helper returns (`ui_graph.render_edit`, `group_edit` giving a `graphview.Edit`) is counted where it is made, and the calls made on it are not, so a new call on such an editor leaves the count where it was. An engine object a page is handed as an argument is counted where it is read off the panel, not in the page, so a page that takes one from another counts nothing for what it reads of it: the scan follows no argument across a call.
+- **What it does now:** the panel reads and writes the engine's objects in place (live `Param` objects in every widget, the table's rows, the library, devices, pictures) and pushes its own undo steps, rather than going through the control API. `tools/panel_reach.py check` holds each module's count where it is. The scan follows engine handles from imports and attribute chains only: an engine object a panel helper returns (`ui_routing.router_of` giving a `Router`) is counted where it is made, and the calls made on it are not, so a new call on such an editor leaves the count where it was. An engine object a page is handed as an argument is counted where it is read off the panel, not in the page, so a page that takes one from another counts nothing for what it reads of it: the scan follows no argument across a call.
 - **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the pure leaves `tools/panel_reach.py` names (`PURE`).
 - **Cost while it stays:** the panel cannot run in another process, a second panel cannot be built on the API, and a write the panel makes is not a command: no compare-and-set, no client label on its undo step.
 
 ### routing-page-reads
 
 - **Where:** `hyperspace/ui_routing.py:router_of` and the `router` parameters of the page's sections
-- **What it does now:** the routes, macros, modifiers and sinks draw from the routing read (`Surface.routing`), the desk and meta controller sections from the desk lines (`Surface.desk_lines`), the head from the library's, the Learn's and the routing read's notes, the combos from the params read (`Surface.params`); GRAPH hands ROUTING a route by its key and a modifier by its id, and "Route a lane here…" hands GRAPH the new route's key to select. `router_of` still makes a `Router` over the MIDI adapter's table where the app gave the panel none, which `page` and GRAPH's own reads ask for (`view_of`, `still_held`, `_node_desk`, `edit_of`, `edit_view`, `route_from_items`, and `_node_side` for `lfo_of`).
-- **The proper fix:** GRAPH's remaining reads of the router onto the graph read (`graph-writes-take-live-objects`); then `router_of` and the `router` parameters go.
+- **What it does now:** the routes, macros, modifiers and sinks draw from the routing read (`Surface.routing`), the desk and meta controller sections from the desk lines (`Surface.desk_lines`), the head from the library's, the Learn's and the routing read's notes, the combos from the params read (`Surface.params`); GRAPH hands ROUTING a route by its key and a modifier by its id, and "Route a lane here…" hands GRAPH the new route's key to select. `router_of` still makes a `Router` over the MIDI adapter's table where the app gave the panel none, which `page` and GRAPH ask for (`view_of` and `still_held` whether there is one, `_node_desk` its table's node desk: `graph-node-mode-in-place`).
+- **The proper fix:** GRAPH's node mode on the control API (`graph-node-mode-in-place`) and its other asks a client's (`PanelClient.graph` is None with no router); then `router_of` and the `router` parameters go.
 - **Cost while it stays:** the ROUTING page still runs in the engine's process; its reaches stay counted in `tools/panel_reach_baseline.json`.
 
-### panel-reports-its-hand
+### graph-node-mode-in-place
 
-- **Where:** `hyperspace/ui_pane.py:left`
-- **What it does now:** at the start of each draw the panel tells undo whether the person is working it (`undo.by_hand(_working())`: a button down or just released, or an item live). One panel write still pushes its own undo step and needs that flag for its step to take the undo focus: `ui_graph.render_edit`'s push, which the picker's render items (`ui_graph._add_picked` through `add_render`) and the channel page (`ui_media.set_keyed`, and the channel a drop adds when there is none) still land through. A command needs none of it: the engine reports a panel command's own step (`Surface`'s `undo.by_hand(True)`), and this call is also what sets the flag back at the next draw.
-- **The proper fix:** the picker's render items and the channel page's edits as commands (`add_node`, `set_node`); then no panel write pushes undo itself, the engine sets the flag around a panel command's push alone and clears it after, and `left` stops calling `by_hand`.
-- **Cost while it stays:** one undo reach in `ui_pane`; a controller's change landing while the person holds a button on the panel takes the focus as the person's would.
+- **Where:** `hyperspace/ui_graph.py:_node_desk` (and `desk_rows`, `_desk_chip`, `_desk_words`, `_pointing`, `_leave`, which take what it returns)
+- **What it does now:** GRAPH's node mode (the side pane's controllers chip, its "point here" rows, a node mode cable's leave) reads and drives the deck's live `node_desk.NodeDesk`, which `_node_desk` takes off the router `ui_routing.router_of` hands it: `held()`, `refusal`, `control_word`, and `enter` and `leave`, which land on the loaded patch in place and push their own undo step (`LoadedPatch.point_node_mode`, `leave_node_mode`). `tools/panel_reach.py` counts none of it, since the router comes back from a panel function and the scan follows no engine object across a call (`panel-reach-ratchet`). No panel module reports its hand to undo any more, so that step opens the stack in focus as a controller's would and moves no focus.
+- **The proper fix:** a node mode read in `surface` (each controller a patch can point here, its node, its kind, whether its player is on this deck, its map in words, why it may not enter) and verbs to enter and leave, each one undo step the engine labels with the client; GRAPH draws from the read and sends the verbs, and `_node_desk` goes with `router_of`.
+- **Cost while it stays:** node mode cannot be driven from another process; entering or leaving from GRAPH is no command (no compare-and-set, no client label), and with the undo focus on another stack its step does not take the focus a person's change would.
 
 ### kinect-pane-device-object
 

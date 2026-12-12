@@ -36,13 +36,14 @@ import math
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
+from .modspec import MODIFIER_KINDS
 from .motion import Follower, Motion
 from .tapers import clamp
 
 SCHEME = "mod"              # the output lanes' scheme: ``mod:<n>``
 PREFIX = "mod."             # the ids, and the registry group's params: ``mod.<n>.<p>``
 GROUP = "mod"               # the registry group (params.PATCH_GROUPS)
-KINDS = ("curve", "scale", "smooth", "combine", "threshold", "delay")
+KINDS = MODIFIER_KINDS
 HOW = ("add", "mul", "min", "max", "cross")
 # how many inputs each kind reads
 INPUTS = {"curve": 1, "scale": 1, "smooth": 1, "combine": 2, "threshold": 1, "delay": 1}

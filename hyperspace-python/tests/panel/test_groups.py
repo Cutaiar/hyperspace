@@ -4,6 +4,7 @@ layout, one undo step each."""
 from __future__ import annotations
 
 import pytest
+from support.graph_edit import panel_edit
 from support.graph_groups import rig, state, watch  # noqa: F401
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
@@ -14,7 +15,7 @@ MEMBERS = ["render:acid.1", "render:wobble.1"]
 
 def landed(rig):  # noqa: F811
     """The page's edit over a loaded patch holding acid and wobble, undo watching."""
-    e = ui_graph.group_edit(rig.panel)
+    e = panel_edit(rig.panel, step=False)
     for f in ("acid", "wobble"):
         assert e.add_node("effect", f) is None
     rig.lib.loaded_patch.save_as("base")

@@ -75,7 +75,7 @@ def test_a_picture_node_wired_from_a_pin_it_cannot_take_says_so(rig):
     panel = rig.panel
     frame(panel, "graph")
     st = _arm(panel, "rout:hands.1")
-    ui_graph.add_render(panel, ui_graph.render_edit(panel), "resize")
+    ui_graph.add_render(panel, "resize")
     frame(panel, "graph")
     assert st["view"].node("render:resize.1") is not None
     assert st["land"] is None and st["sprout_wire"] is None
@@ -87,7 +87,7 @@ def test_a_node_that_fits_is_wired_from_a_render_pin(rig):
     panel = rig.panel
     frame(panel, "graph")
     st = _arm(panel, "rout:hands.1")
-    ui_graph.add_render(panel, ui_graph.render_edit(panel), "scene")
+    ui_graph.add_render(panel, "scene")
     frame(panel, "graph")       # the settle wires it …
     frame(panel, "graph")       # … and the next view holds the cable
     # (the rig's patch has a scene already, so the new one is scene.2)

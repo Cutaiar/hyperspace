@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import pytest
 from imgui_bundle import imgui
+from support.graph_edit import panel_edit
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
@@ -310,7 +311,7 @@ def test_the_body_section_asks_for_the_body_only_while_on_and_sets_the_fit(rig, 
 
 def _patch_crop(rig) -> tuple:
     """The crop of the panel's loaded patch's cloud node naming the stand-in Kinect."""
-    spec = ui_graph.render_edit(rig.panel).graph.spec
+    spec = panel_edit(rig.panel).graph.spec
     return next(c.crop for c in spec.clouds if c.device == Dev.role)
 
 
@@ -325,9 +326,9 @@ def test_crop_quads_are_edits_of_the_loaded_patch(rig, monkeypatch):
     """Every crop control lands the patch's cloud node's crop with the one change (an
     undoable edit, saved with the patch); a slider lands when let go; nothing is placed
     on or asked of the device."""
-    e = ui_graph.render_edit(rig.panel)
+    e = panel_edit(rig.panel)
     assert graphview.render_add(e, "cloud") is None
-    assert graphview.set_cloud_device(ui_graph.render_edit(rig.panel), e.added, Dev.role) is None
+    assert graphview.set_cloud_device(panel_edit(rig.panel), e.added, Dev.role) is None
     said = _said_words(monkeypatch)
     dev = Dev()
     p = Pane(rig, monkeypatch, dev, ui_graph.SIDE_W, height=2600)
@@ -358,9 +359,9 @@ def test_crop_quads_are_edits_of_the_loaded_patch(rig, monkeypatch):
 def test_a_crop_the_engine_refuses_is_said_under_the_crop_and_lands_nothing(rig, monkeypatch):
     """A crop while a step is held on the deck waits, refused in the engine's words: the
     pane says them under the crop until the next crop is heard."""
-    e = ui_graph.render_edit(rig.panel)
+    e = panel_edit(rig.panel)
     assert graphview.render_add(e, "cloud") is None
-    assert graphview.set_cloud_device(ui_graph.render_edit(rig.panel), e.added, Dev.role) is None
+    assert graphview.set_cloud_device(panel_edit(rig.panel), e.added, Dev.role) is None
     said = _said_words(monkeypatch)
     p = Pane(rig, monkeypatch, Dev(), ui_graph.SIDE_W, height=2600)
     u = undo.Undo(rig.reg, rig.router.table)
@@ -412,11 +413,11 @@ def test_the_radar_colours_each_reading_by_whether_a_crop_hides_it():
 def test_the_radar_draws_the_crop_as_it_draws_near_and_far(rig, monkeypatch):
     """The patch's crop quads are red lines on the radar, as near and far; the hidden
     readings are dots of their own colour."""
-    e = ui_graph.render_edit(rig.panel)
+    e = panel_edit(rig.panel)
     assert graphview.render_add(e, "cloud") is None
-    edit = ui_graph.render_edit(rig.panel)
+    edit = panel_edit(rig.panel)
     assert graphview.set_cloud_device(edit, e.added, Dev.role) is None
-    assert graphview.set_cloud_crop(ui_graph.render_edit(rig.panel), e.added,
+    assert graphview.set_cloud_crop(panel_edit(rig.panel), e.added,
                                     (crops.CropQuad((0.0, 0.0, 2.0), 1.0, 1.0),)) is None
     kept = list(radar_profile())
     for c in range(30, 42):
@@ -436,7 +437,7 @@ def test_the_radar_draws_the_crop_as_it_draws_near_and_far(rig, monkeypatch):
 def test_a_cloud_s_side_pane_picks_its_device(rig, monkeypatch):
     """The point cloud's pane has its device as a select over its params: a pick is the
     node's menu's edit, and none takes the device off again."""
-    e = ui_graph.render_edit(rig.panel)
+    e = panel_edit(rig.panel)
     assert graphview.render_add(e, "cloud") is None
     name = e.added
     monkeypatch.setattr(rgraph, "cloud_roles", lambda source: (Dev.role,))
@@ -445,11 +446,11 @@ def test_a_cloud_s_side_pane_picks_its_device(rig, monkeypatch):
     pane = Pane(rig, monkeypatch, Dev(), ui_graph.SIDE_W, height=2600, shown=cloud)
     d = pane.d
     assert ui_graph.CLOUD_DEVICE_KEY in d.rects
-    assert graphview.cloud_device(ui_graph.render_edit(rig.panel), name) == ""
+    assert graphview.cloud_device(panel_edit(rig.panel), name) == ""
     d.run(d.pick(ui_graph.CLOUD_DEVICE_KEY, 0))
-    assert graphview.cloud_device(ui_graph.render_edit(rig.panel), name) == Dev.role
+    assert graphview.cloud_device(panel_edit(rig.panel), name) == Dev.role
     frame(rig.panel, "graph")                   # the next read names the device it draws
     pane.shown = ui_graph._state(rig.panel)["view"].node(f"render:{name}")
     assert pane.shown.words.device == Dev.role
     d.run(d.pick(ui_graph.CLOUD_DEVICE_KEY, 1))
-    assert graphview.cloud_device(ui_graph.render_edit(rig.panel), name) == ""
+    assert graphview.cloud_device(panel_edit(rig.panel), name) == ""

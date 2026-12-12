@@ -37,6 +37,13 @@ import moderngl
 
 from . import surfaces
 from .glsl import QUAD_VS
+from .nodespec import (
+    CANVAS_ALPHA,
+    CANVAS_ALPHA_ID,
+    CANVAS_FIT_ID,
+    CANVAS_FITS,
+    CANVAS_ON,
+)
 
 MAX_OUTPUTS = 4
 # the scene's MSAA sample count: the multisampling is the renderer's own
@@ -391,14 +398,9 @@ def preview_size(full: tuple[int, int], cap: tuple[int, int] | None = None) -> t
     return max(round(w * k), 1), max(round(h * k), 1)
 
 
-CANVAS_ALPHA = 0.75      # how strongly the canvas's picture shows by default
-CANVAS_ON, CANVAS_ALPHA_ID = "output.canvas.on", "output.canvas.alpha"
 CANVAS_TIP = ("The picture behind the GRAPH page's nodes, fixed to the page: output 1's, "
               "or what is wired into the Canvas node. Never saved.")
 CANVAS_ALPHA_TIP = "How strongly the picture behind the GRAPH page's nodes shows. Never saved."
-CANVAS_FIT_ID = "output.canvas.fit"
-# how the picture meets a canvas of another shape, by index (`CanvasState.fit`)
-CANVAS_FITS = ("fill", "fit", "stretch")
 CANVAS_FIT_TIP = ("How the picture behind the GRAPH page's nodes meets a canvas of another "
                   "shape. fill: it covers the canvas, its overhang cut. fit: the whole "
                   "picture, with bars beside it. stretch: the whole picture, its shape "

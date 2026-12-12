@@ -231,10 +231,12 @@ def test_the_band_verbs_read_from_json_as_any_other():
     assert Command.from_json({"verb": "open_band", "id": "kick"}).code == "bad-command"
 
 
-def test_a_batch_that_lands_no_step_leaves_the_undo_focus_as_it_is(rig):
+def test_a_batch_that_lands_no_step_leaves_the_undo_focus_as_it_is(rig, monkeypatch):
+    hands = []
+    real = rig.api._push
+    monkeypatch.setattr(rig.api, "_push", lambda *a: (hands.append(undo._hand), real(*a))[1])
     undo.by_hand(False)
     assert _land(rig, Command("open_band", "kick", {"band": 1})).ok
-    assert not undo._hand
     assert _land(rig, Command("add_band", "kick")).ok
-    assert undo._hand
-    undo.by_hand(False)
+    assert hands == [False, True], "only the step the panel's change pushes takes the focus"
+    assert not undo._hand, "and the flag is let go once it has landed"

@@ -210,3 +210,30 @@ def test_the_onto_read_names_the_cables_no_node_goes_onto_and_the_inlets(rig):
     render = {c.id for c in view.cables if c.kind == "render"}
     assert set(refused) <= render
     assert rig.api.inlets("composite") == ["under", "over"] and rig.api.inlets("nope") == []
+
+
+def test_the_lfo_read_is_the_voices_settings_phase_and_shape_as_values(rig):
+    vid = _send(rig, Command("add_node", "lfo")).results[0]["nodes"][0]
+    _frame(rig, 3)
+    lf = rig.lfos.voice(int(vid.split(".")[1]))
+    got = rig.api.lfo(rig.panel_client, vid, 8)
+    assert set(got) == {"synced", "sync", "rate", "depth", "x", "out", "wave"}
+    assert got["out"] == lf.out and got["x"] == lf.x and got["depth"] == lf.depth
+    assert got["wave"] == [lf.wave_at(k / 8) for k in range(8)] + [lf.wave_at(1.0 - 1e-9)]
+    assert all(isinstance(v, (bool, int, float, list)) for v in got.values())
+    assert rig.api.lfo(rig.panel_client, "env.1", 8) is None
+    assert rig.api.lfo(rig.panel_client, "lfo.99", 8) is None
+    for bad in ((vid, 0), (vid, True), (vid, 10**6), ("", 8)):
+        assert rig.api.lfo(rig.panel_client, *bad).code == "bad-command"
+
+
+def test_the_graph_read_says_how_a_picture_node_goes_onto_a_cable(rig):
+    _send(rig, Command("add_node", "composite"))
+    view = rig.api.graph(rig.panel_client)
+    comp, scene = view.node("render:composite.1"), view.node("render:scene")
+    assert comp.words.asks == ("under", "over") and not comp.words.source and comp.words.never == ""
+    assert "does not go onto a cable" in scene.words.never
+    assert comp.words.needs in ("a picture", "a field")
+    lp, show = view.layouts
+    assert lp.token != show.token and lp.places == rig.loaded_patch.layout
+    assert lp.serial == getattr(rig.loaded_patch, "layout_serial", 0)

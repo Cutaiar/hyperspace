@@ -19,6 +19,7 @@ from hyperspace.deck import MetaController
 from hyperspace.library import Library
 from hyperspace.params import Registry, build_registry
 from hyperspace.players import Players
+from hyperspace.routing import Bindings, Router
 from hyperspace.ui import PAGE_KEYS, Panel, apply_style, load_fonts
 from hyperspace.view import ViewState
 
@@ -150,6 +151,8 @@ def lfo_rig(tmp_path):
     lib.attach(reg)
     panel = Panel(control, audio, view, bank=lib.install, registry=reg, library=lib)
     panel.clock, panel.lfos = clock, lfos
+    panel.router = Router(reg, Bindings())          # the bank the LFO read finds the voices in
+    panel.router.use_lfos(lfos, clock)
     try:
         yield SimpleNamespace(panel=panel, reg=reg, clock=clock, lfos=lfos)
     finally:

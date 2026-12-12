@@ -7,8 +7,9 @@ deepest node feeding it, at the height it is drawn (`height`: its title, its
 lines or its ports, its thumbnail `THUMB_H`). **A drop** (`cables_near`,
 `cable_near`, `drop_reach`): the cables under a dragged node, by the curve
 the widget draws between their pins (`bezier`) or the one the page
-stroked. Both read the client's view (`graphmodel.View`, its canvas units) and
-nothing of the engine but a collapsed node's lines (`graphview.summary`)."""
+stroked. Both read the client's view (`graphmodel.View`, its canvas units),
+a collapsed node's lines among it (`graphmodel.summary`), and nothing of the
+engine."""
 
 from __future__ import annotations
 
@@ -18,7 +19,6 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import graphview
 from .graphmodel import (
     BAND_AIR,
     COL_W,
@@ -39,6 +39,7 @@ from .graphmodel import (
     sections,
     stub_in,
     stub_out,
+    summary,
     visible,
 )
 
@@ -359,10 +360,10 @@ def height(n: VNode, unfolded=frozenset(), collapsed: bool = False) -> float:
     pic = THUMB_H if n.thumb is not None else 0.0
     head = HEAD_H + BAND_AIR
     if n.children:      # an interface: its lines always, and its folded outlets
-        return head + ROW_H * (len(graphview.summary(n)) + len(n.ports))
+        return head + ROW_H * (len(summary(n)) + len(n.ports))
     if collapsed:
         # (a picture node's lines are its hover's)
-        return head + (pic if n.thumb is not None else ROW_H * len(graphview.summary(n)))
+        return head + (pic if n.thumb is not None else ROW_H * len(summary(n)))
     return head + pic + ROW_H * (len(visible(n, unfolded)) + len(sections(n)))
 
 

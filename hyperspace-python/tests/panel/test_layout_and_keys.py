@@ -7,6 +7,7 @@ import json
 
 import pytest
 from imgui_bundle import imgui
+from support.graph_edit import panel_edit
 from support.graph_segment import FIXTURE  # noqa: F401
 from support.ui_pane import WIDE, _st
 from support.ui_shell import build_rig, frame
@@ -15,7 +16,7 @@ from support.undo import boot, settle
 from ui_driver import Driver
 
 from hyperspace import graphview, ui_graph, ui_graph_layout, undo
-from hyperspace.library import INSTALL_SCHEMA, LOADABLE, Marks
+from hyperspace.library import INSTALL_SCHEMA, LOADABLE, Marks, layout_map
 from hyperspace.routing import Binding
 
 from ._3 import list_analyzer, segment_page
@@ -162,7 +163,7 @@ def canvas(tmp_path, monkeypatch):
 def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
     r, d, seen = canvas
     st, pre = _st(r), r.lib.loaded_patch
-    e = ui_graph.group_edit(r.panel)
+    e = panel_edit(r.panel, step=False)
     for f in ("acid", "wobble"):
         assert e.add_node("effect", f) is None
     assert e.wire("scene", "acid.1.slot.1.image") is None
@@ -178,7 +179,7 @@ def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
 
     d.run(d.key(imgui.Key.t), d.wait(4))
     assert st["open"] == set(ids[:3])                                 # the expanded stay expanded
-    placed = ui_graph.own_layout(r.panel).placed(pre)
+    placed = ui_graph.own_layout(r.panel).placed(layout_map(pre))
     assert not [k for k in placed if k in set(ids)]                   # every position forgotten
     assert st["said"].startswith("laid out") and "collapsed" not in st["said"]
     assert (st["zoom"], st["pan"], st["seen_rect"]) == (zoom, pan, rect)   # zoom and place stay
@@ -250,7 +251,7 @@ def test_a_tidy_is_the_panels_own_and_leaves_no_undo_step(canvas):
         d.run(d.key(imgui.Key.t), d.wait(4))
         u.tick(3.0)
         u.tick(3.0 + undo.SETTLE_S + 0.1)
-        placed = ui_graph.own_layout(r.panel).placed(pre)
+        placed = ui_graph.own_layout(r.panel).placed(layout_map(pre))
         assert not [k for k in placed if k in muddle]
         assert {k: pre.layout[k] for k in muddle} == muddle
         assert st["open"] == set(ids[:3])
@@ -303,7 +304,7 @@ def test_graphs_keys_fire_only_bare_and_stand_down_for_a_table_row(canvas, monke
     assert press() == []
 
     # Delete or Backspace takes the selection only with the canvas focused
-    e = ui_graph.group_edit(r.panel)
+    e = panel_edit(r.panel, step=False)
     assert e.add_node("effect", "acid") is None
     d.run(d.wait(3))
     r.panel.select_graph_node("render:acid.1")

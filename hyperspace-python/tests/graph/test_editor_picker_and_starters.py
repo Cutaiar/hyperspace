@@ -4,7 +4,7 @@ one undo step."""
 from __future__ import annotations
 
 import pytest
-from support.graph_edit import free_rig, wired_wires
+from support.graph_edit import free_rig, panel_edit, wired_wires
 from support.graphview import views
 from support.ui_shell import _click, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
@@ -92,7 +92,7 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     assert table.macros["macro.7"].label == "macro 7"
     assert panel.library.loaded_patch.layout["macro.7"] == [600, 40]
     assert "macro.7" not in ui_graph.macros_free(panel, view)
-    e = ui_graph.edit_of(panel, view)
+    e = panel_edit(panel, step=False)
     e.connect("out:lane@analyzer:0", f"in:{m.id}.0")
     e.connect(f"in:{m.id}.1", "out:lane@analyzer:3")
     assert table.modifier(m.id).inputs == ("lane@analyzer:0", "lane@analyzer:3")
@@ -196,8 +196,7 @@ def test_a_starter_lands_left_to_right_as_one_undo_step(page):
         u.tick(2.0)
         was = (lib.loaded_patch.graph.spec.to_json(), dict(lib.loaded_patch.layout))
         ui_graph._state(page.panel)["pan"] = (100.0, -50.0)
-        e = ui_graph.render_edit(page.panel)
-        assert ui_graph.add_render(page.panel, e, "starter", "tracers", (400.0, 300.0)) is None
+        assert ui_graph.add_render(page.panel, "starter", "tracers", (400.0, 300.0)) is None
         lay = lib.loaded_patch.layout
         assert lay["render:delay.1"] == [300, 350]
         assert lay["render:trail.1"] == [300 + graphview.COL_W, 350]
@@ -233,7 +232,7 @@ def test_add_feedback_after_lays_the_loop_under_the_node_and_the_menus_offer_it(
         u.tick(2.0)
         was = (lib.loaded_patch.graph.spec.to_json(), dict(lib.loaded_patch.layout))
         st["pan"], st["menu_at"] = (0.0, 0.0), (400.0, 300.0)
-        assert ui_graph.add_feedback_after(page.panel, "scene", ALL) is None
+        assert ui_graph.add_feedback_after(page.panel, "render:scene", ("scene", ALL)) is None
         assert wired_wires(lib) == FED_BACK
         lay, (x, y) = lib.loaded_patch.layout, below
         assert lay["render:delay.1"] == [round(x), round(y)]
@@ -253,7 +252,7 @@ def test_add_feedback_after_lays_the_loop_under_the_node_and_the_menus_offer_it(
     # that feeds nothing, absent on a geometry; the cable menu's starters has it
     panel = page.panel
     page.lib.loaded_patch.new((0.0, 0.0))
-    e = ui_graph.render_edit(panel)
+    e = panel_edit(panel)
     assert e.add_node("composite") is None                  # feeds nothing
     assert e.add_node("resize") is None
     assert e.wire("scene", "resize.1.image") is None          # the scene feeds two

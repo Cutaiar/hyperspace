@@ -1,4 +1,4 @@
-"""The modulators' and the clock's words: each one's param group, the LFO's
+"""The modulators' and the clock's words: the modifiers' kinds, each one's param group, the LFO's
 syncs and rest, an envelope's modes, stages and stage-time range, the
 sequencer's lane envelopes, and the clock's meters.
 
@@ -6,6 +6,9 @@ A leaf of the standard library: what the modulators (`lfo`, `envelope`,
 `sequencer`) and the clock (`tempo`) run by and what the panel draws by."""
 
 from __future__ import annotations
+
+# the modifiers' kinds, in the picker's order
+MODIFIER_KINDS = ("curve", "scale", "smooth", "combine", "threshold", "delay")
 
 # the LFOs: `lfo.<n>.*`
 LFO_GROUP = "lfo"

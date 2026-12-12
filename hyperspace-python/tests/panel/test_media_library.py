@@ -9,6 +9,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from imgui_bundle import imgui
+from support.graph_edit import panel_edit
 from support.loadable import have_channels
 from support.media_library import FakeFolder, FakeStore, attach, entry, open_picker, select_channel
 from support.ui_shell import _click, _mouse, frame
@@ -223,7 +224,7 @@ def test_find_ndi_and_send_ask_only_when_clicked(rig, monkeypatch):
 
 def test_a_click_on_missing_media_selects_a_folded_channels_group(rig, monkeypatch):
     state = attach(rig, FakeFolder())
-    e = ui_graph.render_edit(rig.panel)
+    e = panel_edit(rig.panel)
     entry, _ = e.group(["render:channel.c"])
     assert entry is not None
     state.assign("c", 0, "local:gone.mp4")

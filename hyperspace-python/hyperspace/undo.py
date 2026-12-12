@@ -84,8 +84,8 @@ first push after that opens it, and ⌘Z then goes all the way down, older steps
 included. Focus (`_focused`) is not where the mouse is: `here` follows the mouse, and
 one passing over a section is no event. It moves on three acts only: the panel moving
 the stack ⌘Z reaches (`install`), a ⌘Z pressed at a stack, and the person's own change
-in the panel (`by_hand`, read from the panel's input and reported by a text field's own
-writers), whose stack is the edited param's own, so a popup over another
+in the panel (`by_hand`: the engine reports a panel command's own step while it pushes
+it, `Surface.land`), whose stack is the edited param's own, so a popup over another
 section cannot mislead it. A controller's change opens the stack in focus and never
 moves the focus, wherever the mouse is; a held step (`keep_open`) opens nothing. A
 change out of focus opens nothing, and coming back latches it again. Two things shut the
@@ -1406,10 +1406,10 @@ def moves() -> int:
 
 
 def by_hand(on: bool) -> None:
-    """Is the person working the panel, as of its latest draw (`ui_pane.left`), or has a
-    text field just written (its writer)? It holds to the next draw's `left`, so
-    a stack's tick, which comes first in the frame, reads it. No panel: never, and a
-    change opens only the stack in focus."""
+    """Is the step being pushed now the person's own change in the panel? The control
+    API sets it around a panel command's push and clears it after (`Surface.land`), so
+    that step takes the focus and no other does. No panel: never, and a change opens
+    only the stack in focus."""
     global _hand
     _hand = bool(on)
 

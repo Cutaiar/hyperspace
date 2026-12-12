@@ -84,7 +84,7 @@ from .geometry import EYE_DISTANCE, EYE_FOV, SHAPES
 from .media import channels as media_channels
 from .media.transport import LOOPS as MEDIA_LOOPS
 from .nodespec import INSTANCES_KEYS
-from .paramspec import PAN_FLIP, PLANE_NAMES, RAW_STEPS, Kind, Widget
+from .paramspec import KEY_GROUP, PAN_FLIP, PLANE_NAMES, RAW_STEPS, Kind, Widget
 from .tapers import Taper
 from .tapers import clamp as _clamp
 from .view import (
@@ -2365,7 +2365,6 @@ def _bodymask_param(r: Registry, name: str, st: BodyMaskState, pid: str,
 
 
 # ---- black is clear, on any picture node ----
-KEY_GROUP = "key"
 KEY_FEATHER = MATTE_FEATHER         # the most px a key's feather blurs by (masks.MAX_FEATHER)
 # `<node>.key.<k>`: the knobs of a node the loadable patch's graph keys
 # (`"keys"`), in the panel's order
