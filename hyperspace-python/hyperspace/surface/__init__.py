@@ -13,6 +13,8 @@ control API"). The protocol is `PROTOCOL`, ``hyperspace.control/1``.
 - `library`: the library's verbs (load, step, reset, new, save, save_as)
   and the read a strip shows, through `Library`'s own calls.
 - `pictures`: pictures by name, and the effect files a client can add.
+- `rows`: the binding table's routes, read and edited (route, unroute,
+  enable) through the table's own doors.
 
 The modules above name no transport: in process a client calls `Surface`
 itself, and a transport is an adapter that moves the same messages. The one

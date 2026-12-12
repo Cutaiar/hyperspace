@@ -522,20 +522,22 @@ def _faces_off_mend(faces, monkeypatch):
 
 
 def _neutral_and_all_neutral(faces, monkeypatch):
-    from hyperspace import undo
-
     ps = [faces.reg[f"pattern.1.mod.{k}"] for k in range(ui_pattern.N_INPUTS)]
     for k, p in enumerate(ps):
         p.set_value(0.2 + 0.3 * k)
     faces.click("neutral.pattern.1.mod.2")
     assert ps[2].base == 1.0 and ps[0].base == pytest.approx(0.2)
-    pushes = []
-    monkeypatch.setattr(undo, "push", lambda label, **k: pushes.append(label))
+    sent = []
+    client = faces.panel.client
+    real = client.send_batch
+    monkeypatch.setattr(client, "send_batch", lambda b, *a: (sent.append(b), real(b, *a))[1])
     faces.click("neutral.all")
     assert [p.base for p in ps] == [1.0] * ui_pattern.N_INPUTS
-    assert pushes == [ui_pattern.NEUTRAL_STEP]
+    (batch,) = sent                                  # one batch: one undo step, named
+    assert batch.label == ui_pattern.NEUTRAL_STEP
+    assert [c.id for c in batch.commands] == [ps[k].id for k in range(ui_pattern.N_INPUTS) if k != 2]
     faces.click("neutral.all")                       # nothing to move: no step
-    assert pushes == [ui_pattern.NEUTRAL_STEP]
+    assert len(sent) == 1
 
 
 CHIPS = {

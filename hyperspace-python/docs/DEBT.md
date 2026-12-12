@@ -102,7 +102,7 @@ fix deletes the entry and its pointers.
 - **Where:** `hyperspace/ui_client.py:_local`
 - **What it does now:** a panel no host gave a client (the tools' screenshots, the tests of one page) makes one the first time a page asks, over its own registry and the Learn it holds, with no table, meta controller, clock or loaded patch; what it sends lands at its next frame.
 - **The proper fix:** every host gives the panel the engine's client, as `app.main` and `tests/support/ui_shell.build_rig` do; once the panel runs in its own process (plan 104 Phase 3) it always has one, over the transport.
-- **Cost while it stays:** a reach into the engine is counted in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats and cannot use the graph's or the library's verbs: with no library or renderer, it draws no patch strip (`ui_strip`) and the effect picker no tiles.
+- **Cost while it stays:** a reach into the engine is counted in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats and cannot use the graph's or the library's verbs: with no library or renderer, it draws no patch strip (`ui_strip`) and the effect picker no tiles, and the faces pattern's page names no driver and offers no `+ <source>` (no table, no analyzer the desk controls) and draws no swatch.
 
 ### panel-reach-ratchet
 

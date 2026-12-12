@@ -51,6 +51,12 @@ The verbs and their arguments (`VERBS`):
   where its nodes are laid out), ``save`` and ``save_as`` (``name``): the
   library's verbs on the group `id` names, each a batch of its own; those
   that load take ``air`` (`library`, which says what each does).
+- ``route``: a performer row from ``source`` (or ``lane``, a lane of the
+  analyzer the desk controls; neither: its open band) into the param `id`,
+  ``op`` (``push``, the default) at ``depth``; ``unroute``: the routes from
+  ``source`` into `id` taken out (only those of ``op``, given); ``enable``:
+  those routes switched ``on`` or off. The table's verbs (`rows`), landed
+  through the binding table's own doors, in the ``panel`` role alone.
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -97,6 +103,9 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "new": ((), ("at", "air")),
     "save": ((), ()),
     "save_as": ((), ("name",)),
+    "route": ((), ("source", "lane", "op", "depth")),
+    "unroute": ((), ("source", "op")),
+    "enable": ((), ("source", "op", "on")),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
@@ -105,10 +114,12 @@ NO_ID = ("undo", "redo", "select", "disarm")
 ALONE = ("undo", "redo", "answer", *LEARN_VERBS)
 GRAPH_VERBS = ("wire", "unwire", "drop")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
+TABLE_VERBS = ("route", "unroute", "enable")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
 NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",),
-                                     "load": ("name",), "step": ("by",), "save_as": ("name",)}
+                                     "load": ("name",), "step": ("by",), "save_as": ("name",),
+                                     "unroute": ("source",), "enable": ("source", "on")}
 UNITS = ("s", "beats", "bars")
 
 
@@ -148,7 +159,7 @@ class Command:
         missing = [k for k in NEEDS.get(verb, ()) if k not in args]
         if missing:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
-        for k in ("from", "stack", "unit", "want", "port", "name", *(("choice",) if verb == "answer" else ())):
+        for k in ("from", "stack", "unit", "want", "port", "name", "source", "op", *(("choice",) if verb == "answer" else ())):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         return cls(verb, pid, args)

@@ -229,6 +229,35 @@ class PanelClient:
         """These pictures are shown this frame, and `play`'s loop plays (`Surface.ask_pictures`)."""
         self.api.ask_pictures(self.me, kind, ids, play)
 
+    def render_error(self, part: str) -> str:
+        """Why `part` of the renderer draws its last good version (`Surface.render_error`);
+        "" while nothing is wrong."""
+        got = self.api.render_error(self.me, part)
+        return got if isinstance(got, str) else ""
+
+    def rows(self, pid: str) -> dict[str, Any]:
+        """What drives `pid`: its routes, desk and meta rows and macros (`Surface.rows`),
+        read at once; each empty when refused."""
+        got = self.api.rows(self.me, [pid])
+        empty: dict[str, Any] = {"routes": [], "desk": [], "meta": [], "macros": []}
+        return got.get(pid, empty) if isinstance(got, dict) else empty
+
+    def source(self, source: str | None = None, lane: int | None = None) -> dict[str, Any] | None:
+        """A source on the deck, its address and name (`Surface.source`); None:
+        the deck has no such lane, or refused."""
+        got = self.api.source(self.me, source, lane)
+        return got if isinstance(got, dict) else None
+
+    def matching(self, pattern: str) -> list[str]:
+        """The deck's param ids `pattern` matches whole (`Surface.matching`); none when refused."""
+        got = self.api.matching(self.me, pattern)
+        return got if isinstance(got, list) else []
+
+    def wires(self, node: str) -> list[dict[str, str]]:
+        """Where node `node`'s picture is wired, each its node and port (`Surface.wires`)."""
+        got = self.api.wires(self.me, node)
+        return got if isinstance(got, list) else []
+
     # ---- writing ----
 
     def send(self, *commands: Command, label: str = "",
@@ -432,6 +461,17 @@ class ParamView:
     @property
     def eff_norm(self) -> float:
         return float(self.e["eff"]) if self.e is not None else 0.0
+
+    @property
+    def value(self) -> Any:
+        """The effective value in its own units, as `Param.value` gives it:
+        the base, or while a source rides it the effective norm mapped back
+        (to the feed's six places of the norm), the effective norm as the feed
+        last said it, so a write this frame shows there once the feed has it.
+        None: no entry."""
+        if self.e is None:
+            return None
+        return self._value_of_norm(self.eff_norm) if self.modulated else self.base
 
     @property
     def modulated(self) -> bool:

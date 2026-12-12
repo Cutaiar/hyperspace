@@ -7,11 +7,11 @@ import json
 import pytest
 from support.fx import PageRig
 from support.routing import legacy6_routes
-from support.ui_shell import frame
+from support.ui_shell import frame, give_client
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.undo import boot, settle
 
-from hyperspace import patterns, routing, ui, ui_pattern, ui_routing, undo
+from hyperspace import patterns, routing, ui, ui_client, ui_pattern, ui_routing, undo
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.routing import Binding, Bindings, Router
 
@@ -49,6 +49,7 @@ class FacesRig(PageRig):
         self.rects.clear()
         self.texts.clear()
         self.wrapped.clear()
+        ui_client.frame(self.panel)     # first, as `Panel._draw` runs it: what was sent lands
         imgui.new_frame()
         imgui.set_next_window_pos(imgui.ImVec2(0, 0))
         imgui.set_next_window_size(imgui.ImVec2(PANEL_W, self.size[1]))
@@ -62,6 +63,7 @@ class FacesRig(PageRig):
 def faces(tmp_path, monkeypatch):
     r = FacesRig(tmp_path, monkeypatch)
     r.panel.router = Router(r.reg, Bindings([]))
+    give_client(r.panel, r.reg, control=r.panel.control)
     r.reg["shape.1.faces"].set(True)
     yield r
     r.close()
@@ -74,15 +76,11 @@ def _an_undriven_input_offers_the_conventions_source_and_stays_here(faces, monke
     assert ui_pattern.suggest(faces.panel, 0) == ("lane@analyzer:0", names[0])
     assert ui_pattern.suggest(faces.panel, patterns.HUE) == ("lfo:0", "LFO 1")
     assert ui_pattern.suggest(faces.panel, patterns.SPREAD) == ("lfo:1", "LFO 2")
-    asked = []
-    real = ui_routing.add_route
-    monkeypatch.setattr(ui_routing, "add_route",
-                        lambda panel, pid, **kw: (asked.append((pid, kw)), real(panel, pid, **kw))[1])
     faces.frame()
     faces.click("route.pattern.1.mod.0")
-    assert asked == [("pattern.1.mod.0", {"source": "lane@analyzer:0", "depth": ui_pattern.ROUTE_DEPTH})]
     (b,) = faces.panel.router.table.routes_to("pattern.1.mod.0")
     assert (b.source, b.op, b.value) == ("lane@analyzer:0", "push", ui_pattern.ROUTE_DEPTH)
+    assert b.motion == DEFAULT_ROUTE_FEEL
     assert faces.reg["ui.page"].value == ui.PAGE_KEYS.index("graph")
     faces.frame()
     assert "drv.pattern.1.mod.0" in faces.rects and "route.pattern.1.mod.0" not in faces.rects
