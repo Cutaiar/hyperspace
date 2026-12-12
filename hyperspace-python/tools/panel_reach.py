@@ -826,7 +826,7 @@ def main(argv: list[str]) -> int:
         return check()
     if len(argv) == 2 and argv[1] == "baseline":
         return baseline()
-    if len(argv) != 2:
+    if len(argv) != 2 or argv[1].startswith("-"):
         print("usage: panel_reach.py OUT_DIR | check | baseline", file=sys.stderr)
         return 2
     out = Path(argv[1])
