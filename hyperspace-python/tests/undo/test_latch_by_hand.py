@@ -6,6 +6,8 @@ stacks. A text field stays live with nobody at it, so it is no hand; its writers
 own write.
 """
 
+import time
+
 import pytest
 from imgui_bundle import imgui
 from support.undo_stacks import go, here_is_meta, rig  # noqa: F401
@@ -14,7 +16,7 @@ from ui_driver import Driver
 from hyperspace import ui_client, ui_loadable, ui_pane, ui_routing, undo
 from hyperspace.library import LOADABLE
 from hyperspace.surface import Command
-from hyperspace.ui import Panel, apply_style, load_fonts
+from hyperspace.ui import MESSAGE_S, Panel, apply_style, load_fonts
 
 # ruff: noqa: F811 — `rig` is the fixture of support.undo_stacks, taken as each test's argument
 BRIGHT = "shape.1.bright"
@@ -295,6 +297,32 @@ def test_every_typed_writer_reports_the_hand_before_it_writes(screen, writer):
         screen.frame(SETTLE)
         assert undo._focused is rig.one.undo and not rig.one.undo.latched
         assert "kick" in [m.label for m in rig.one.table.macros.values()]
+
+
+def test_the_footer_says_what_an_undo_took_back_until_the_history_moves(screen):
+    """⌘Z on a typed fader: the footer's line names the step, past the message's own
+    time while nothing else has moved; a redo says it too; a new edit ends it."""
+    rig, panel = screen.rig, screen.panel
+    pid = "shape.1.depth4"
+    meta_has_the_focus(rig)
+    screen.body = lambda: panel._fader(pid)
+    screen.frame(2)
+    click_for_text(screen.frame, screen.d.centre(pid), ctrl())
+    typed(screen.frame, "5")
+    tap(screen.frame, imgui.Key.enter)
+    screen.frame(SETTLE)
+    panel._message()
+    rig.reg["edit.undo"].fire()
+    screen.frame(2)
+    text, warn = panel._message()
+    assert text == "undid: panel: 4D depth" and not warn
+    assert panel._message(now=time.monotonic() + 3 * MESSAGE_S)[0] == text
+    rig.reg["edit.redo"].fire()
+    screen.frame(2)
+    assert panel._message()[0] == "redid: panel: 4D depth"
+    deck_has_the_focus(rig)
+    screen.frame(2)
+    assert panel._message(now=time.monotonic() + 3 * MESSAGE_S) == ("", False)
 
 
 def _name_field(screen, commit):

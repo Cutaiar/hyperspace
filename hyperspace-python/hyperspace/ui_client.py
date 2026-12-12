@@ -200,6 +200,7 @@ class PanelClient:
     _picked: tuple[dict[str, Any] | None, ...]
     _pad: tuple[dict[str, Any] | None, ...]
     _routing: tuple[dict[str, Any], ...]
+    _graph: tuple[tuple[frozenset[str], Any], ...]
     _status: tuple[dict[str, Any] | None, ...]
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
@@ -568,9 +569,9 @@ class PanelClient:
 
     def undo_said(self) -> dict[str, Any]:
         """What the undo stack that spoke last said (`Surface.undo_said`: its
-        ``status`` and ``at``); nothing said when refused."""
+        ``status``, ``at`` and ``standing``); nothing said when refused."""
         got = self.api.undo_said(self.me)
-        return got if isinstance(got, dict) else {"status": "", "at": 0.0}
+        return got if isinstance(got, dict) else {"status": "", "at": 0.0, "standing": False}
 
     def tempo(self) -> dict[str, Any] | None:
         """The clock as it stands (`Surface.tempo`: its tempo, where the beat
@@ -658,6 +659,11 @@ class PanelClient:
     def inlets(self, kind: str) -> list[str]:
         """The inlets a node of `kind` takes a cable's picture into (`Surface.inlets`)."""
         return list(self.api.inlets(kind))
+
+    def forget_graph(self) -> None:
+        """Read the graph again at the next `graph`: the deck moved by a write
+        that did not come through this client (GRAPH's edit layer, in place)."""
+        self._graph = ()
 
     def _stale(self, events: list[dict[str, Any]]) -> None:
         """Forget the descriptions this frame's events may have changed, or

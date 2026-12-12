@@ -591,15 +591,19 @@ class Surface:
     def undo_said(self, by: Client) -> dict[str, Any] | Refusal:
         """What the undo stack that spoke last said, of `by`'s deck's and the
         meta controller's: ``status`` its words ("undid Brightness 1.20× →
-        0.85×", "nothing to undo") and ``at`` the frame clock when it said
-        them, which tells the same words said twice apart. The ``panel``
-        role's alone."""
+        0.85×", "nothing to undo"), ``at`` the frame clock when it said
+        them, which tells the same words said twice apart, and ``standing``
+        whether every stack's history is as it was then (no step pushed,
+        undone, redone or cleared on any stack since, `undo.moves`). The
+        ``panel`` role's alone."""
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the undo's line")
         deck = self.deck_of(by)
         stacks = [x for x in (self._stack(deck, "deck"), self._stack(deck, "meta")) if x is not None]
         u = max(stacks, key=lambda x: getattr(x, "said_at", 0.0), default=None)
-        return {"status": getattr(u, "status", "") or "", "at": getattr(u, "said_at", 0.0)}
+        standing = u is not None and getattr(u, "said_over", None) == undo.moves()
+        return {"status": getattr(u, "status", "") or "", "at": getattr(u, "said_at", 0.0),
+                "standing": standing}
 
     def shape_menu(self, by: Client) -> list[dict[str, Any]]:
         """The catalog as a shape node's form menu groups it (`read.shape_menu`):
