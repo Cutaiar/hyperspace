@@ -123,6 +123,21 @@ def test_enable_switches_a_route_and_waking_one_on_a_taken_param_is_refused(rig)
         == "bad-value"
 
 
+def test_waking_two_routes_onto_one_param_at_once_is_refused_and_wakes_neither(rig):
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.25, enabled=False))
+    rig.table.add(Binding(LANE, BRIGHT, "position", 0.5, enabled=False))
+    reply = _land(rig, Command("enable", BRIGHT, {"source": LANE, "on": True}))
+    assert reply.refusal.code == "refused" and "one performer" in reply.refusal.words
+    assert not any(b.enabled for b in rig.table.routes_to(BRIGHT))
+    assert _land(rig, Command("enable", BRIGHT, {"source": LANE, "op": "push", "on": True})).ok
+
+
+def test_a_desk_control_is_no_route(rig):
+    reply = _land(rig, Command("route", BRIGHT, {"source": "cc:0:16"}))
+    assert reply.refusal.code == "bad-value" and "Learn" in reply.refusal.words
+    assert _routes(rig) == []
+
+
 def test_a_performer_sends_no_table_verb(rig):
     t = rig.api.hello("telephone")
     for cmd in (Command("route", BRIGHT, {"source": LANE}),
