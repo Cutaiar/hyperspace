@@ -206,7 +206,8 @@ def lines(surface: Any, by: Any, *, dirty: bool = True) -> dict[str, Any] | Refu
     the panel shows it (``install``: its ``name``, ``path``, ``stem``, and
     ``dirty`` while the live state
     differs from its file; None with `dirty` false, since it compares every
-    meta param) and ``where`` (`where`). Cheap enough to read a frame."""
+    meta param), ``where`` (`where`) and ``machine``, the folder this Mac's
+    own files are kept in (`Library.machine`). Cheap enough to read a frame."""
     if (why := _panel_only(by, "the library's lines")) is not None:
         return why
     deck = surface.deck_of(by)
@@ -219,7 +220,7 @@ def lines(surface: Any, by: Any, *, dirty: bool = True) -> dict[str, Any] | Refu
             "said": {k: int(v) for k, v in (getattr(lib, "said", None) or {}).items()},
             "install": {"name": inst.name, "path": str(path) if path else None,
                         "stem": inst.stem, "dirty": bool(inst.is_dirty()) if dirty else None},
-            "where": where(lib)}
+            "where": where(lib), "machine": str(getattr(lib, "machine", lib.home))}
 
 
 def where(lib: Any) -> list[list[Any]]:

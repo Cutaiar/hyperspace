@@ -53,6 +53,7 @@ STUB_IN, STUB_OUT = "nin", "nout"         # a node's single in / out stub
 GROUP_IN, GROUP_OUT = "gin", "gout"      # a group node's boundary pins
 OUT_PINS = ("out", "bus", "rout")
 MASK_PIC = "mask"                         # a mask node's thumbnail (`graphview.THUMBS`)
+PICTURE = "picture"                       # a picture node's thumbnail, its plain picture
 
 
 # The canvas's units
@@ -263,6 +264,9 @@ class VNode:
     # an interface's node: how many analyzers listen to it (`attach_clusters`);
     # while it is folded its ports are their lanes' outlets
     children: int = 0
+    # the render node its picture and its GPU time are kept under (a client's
+    # read: `graph.picture_of`, an effect's its slot 1's); None: its own name
+    picture: str | None = None
 
     def port(self, pid: str) -> VPort | None:
         return next((p for p in self.ports if p.id == pid), None)
@@ -306,8 +310,12 @@ class View:
     the loadable patch's graph spec (`graph.GraphSpec`) as `spec`; a
     client's (`graphview.values`) has none, and carries instead the spec's
     `wires` (`WireRef`), the nodes the preset-only view draws (`shown`,
-    `graphview.patch_only`), whether a patch is loaded (`loaded`) and the
-    graph `epoch` its ids are good for (`Surface.epoch_of`)."""
+    `graphview.patch_only`), whether a patch is loaded (`loaded`), the
+    graph `epoch` its ids are good for (`Surface.epoch_of`) and `landing`:
+    which deck it is of (1 or 2) and the name its loaded patch landed as
+    (None for none); `pin_pictures`, each output pin whose picture is a render
+    node of its own (`graphview.pin_picture`: a segment's `fg` and `bg`), by
+    the pin, its node's name."""
 
     nodes: list[VNode] = field(default_factory=list)
     cables: list[VCable] = field(default_factory=list)
@@ -321,6 +329,8 @@ class View:
     shown: frozenset[str] | None = None
     loaded: bool = False
     epoch: int = 0
+    landing: tuple[int, str | None] = (0, None)
+    pin_pictures: dict[str, str] = field(default_factory=dict)
 
     def group(self, gid: str):
         """Group `gid` (a `VGroup`), or None."""
@@ -660,6 +670,17 @@ def folded_clusters(view: View) -> dict[str, VCluster]:
     leaves those nodes off the canvas, and `wiring` re-ends their cables at
     the interface's node)."""
     return {n.id: c for c in view.clusters if not c.open for n in c.members}
+
+
+def group_thumb(view: View, g: VGroup) -> VNode | None:
+    """The node a folded group's thumbnail is of: its last picture outlet's
+    (`VGroup.thumb`), or for a segment's `fg` or `bg` that pin's own picture,
+    as a node of its own name (a render node's id: its thumbnail is found by
+    the name after ``render:``)."""
+    n = view.node(g.thumb) if g.thumb else None
+    if n is None or g.thumb_pin is None:
+        return n
+    return VNode(f"render:{g.thumb_pin}", n.kind, n.label, thumb=PICTURE)
 
 
 def group_of(view: View, nid: str) -> VGroup | None:

@@ -9,7 +9,8 @@ writes.
 The panel is `PANEL`: the `ui*.py` modules and `hands/panel.py`.
 `graphview.py` is the engine's edit layer, so a call into it is an engine
 site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
-`fonts`, and `pinch`, the trackpad's input to the panel's windows) and the
+`fonts`, and `pinch` and `multitouch`, the trackpad's input to the panel's
+windows) and the
 control API (`API`: `surface`) are neither side. Every
 other module of the package is the engine; of it, a leaf of pure functions
 and constants (`PURE`: `motion`; the faces' patterns, `patterns`; a pad's
@@ -75,7 +76,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "hyperspace"
 SCHEMA = "hyperspace.panel-reach/2"
 
-LIBS = ("dkit", "imgui_gl", "fonts", "pinch")
+LIBS = ("dkit", "imgui_gl", "fonts", "pinch", "multitouch")
 # the control API: what the panel is meant to call, so a call into it is no reach
 API = ("surface",)
 BASELINE = Path(__file__).resolve().parent / "panel_reach_baseline.json"

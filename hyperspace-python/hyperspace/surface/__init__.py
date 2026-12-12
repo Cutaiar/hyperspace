@@ -14,6 +14,10 @@ control API"). The protocol is `PROTOCOL`, ``hyperspace.control/1``.
 - `library`: the library's verbs (load, step, reset, new, save, save_as)
   and the read a strip shows, through `Library`'s own calls.
 - `pictures`: pictures by name, and the effect files a client can add.
+- `costs`: what each render node costs on the GPU, as copies of the
+  renderer's last frame.
+- `onair`: the two decks as a client sees them, and the crossfader's verbs
+  (crossfade, copy_on_air, point).
 - `playlists`: the playlist's verbs (choose, create, append, remove, dwell,
   play_at_launch) and the read the panel shows, through `playlist.Playing`.
 - `projection`: a display's surface and its editor, read and edited (surface,

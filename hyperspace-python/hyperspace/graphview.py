@@ -151,6 +151,7 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     OUT,
     OUT_PINS,
     PATCH_SECTION,
+    PICTURE,
     RENDER_TYPES,
     ROW_H,
     SCALE,
@@ -180,6 +181,7 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     folded_clusters,
     group_of,
     group_pin,
+    group_thumb,
     is_a,
     is_group_pin,
     is_output,
@@ -831,7 +833,7 @@ SLOT_DROPPED = "{label} slot {k} removed"
 # node's output is a picture (a kind added later) is a
 # "picture" too (`thumb_of`); the rest (All outputs, the camera, ground,
 # the modulation side) stay text.
-PICTURE, SCENE_PIC, LAYER_PIC, WINDOW_PIC = "picture", "scene", "layer", "window"
+SCENE_PIC, LAYER_PIC, WINDOW_PIC = "scene", "layer", "window"
 # an effect's thumbnail switched to the test card (the node's "card" chip,
 # `ui_graph.card_shown`): not the picture it made but the test card put
 # through it (`render.card_through`). The page asks with this word; no kind
@@ -2929,13 +2931,8 @@ def pin_picture(view: View, pin: str) -> str | None:
 
 
 def group_picture(view: View, g: VGroup) -> VNode | None:
-    """The node a folded group's thumbnail is of: its last picture outlet's
-    (`thumb`), or for a segment's `fg` or `bg` that pin's own picture, as a
-    node of its own name (`thumb_name` finds it by the id)."""
-    n = view.node(g.thumb) if g.thumb else None
-    if n is None or g.thumb_pin is None:
-        return n
-    return VNode(f"render:{g.thumb_pin}", n.kind, n.label, thumb=PICTURE)
+    """The node a folded group's thumbnail is of (`graphmodel.group_thumb`)."""
+    return group_thumb(view, g)
 
 
 def group_words(view: View, g: VGroup) -> list[str]:

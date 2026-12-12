@@ -32,9 +32,10 @@ class PanelDeck:
     the meta controller, device list, band patches' control and displays' rows the
     panel holds, which the app hands the engine (`Surface.meta`, `Surface.devices`,
     `Surface.control`, `Surface.display_rows`), the media folder and
-    channels, outputs, recorder, audio and home (`Surface.folder` …), and the
+    channels, outputs, recorder, audio and home (`Surface.folder` …), the
     hot reloader, stall log, fade and desk the SYSTEM page reads
-    (`Surface.reloader` …)."""
+    (`Surface.reloader` …), and GRAPH's canvas pictures (`Surface.preview`,
+    `Surface.monitor`)."""
 
     def __init__(self, panel, reg, loaded_patch, clock):
         self.panel, self.reg, self.loaded_patch, self.clock = panel, reg, loaded_patch, clock
@@ -107,6 +108,14 @@ class PanelDeck:
     @property
     def recorder(self):
         return getattr(self.panel, "recorder", None)
+
+    @property
+    def preview(self):
+        return getattr(self.panel, "preview", None)
+
+    @property
+    def monitor(self):
+        return getattr(self.panel, "monitor", None)
 
     @property
     def output(self):

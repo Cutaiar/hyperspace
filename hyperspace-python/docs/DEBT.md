@@ -110,6 +110,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** saving is a verb of the control API, and the saving client's batch carries its layout (or names that the client has none); the engine writes that, so the layout never has to be read out of a panel's process.
 - **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but GRAPH's save as patch (its own save chips included) writes the first panel's positions; and a panel in another process cannot have its layout saved.
 
+### graph-layout-owners
+
+- **Where:** `hyperspace/ui_graph.py:_owners`, `_home_owner` (and their callers `_layouts`, `_put`, the tidy, `_place`); `hyperspace/ui_client.py:Layout`
+- **What it does now:** GRAPH reads the owners of the engine's two layout maps, the loaded patch and the open show, off `panel.library` as live objects, and `ui_client.Layout` keeps this panel's positions over them keyed by each owner's identity and `layout_serial`; which map holds a node is `graphview.home(n)`, called from the page.
+- **The proper fix:** the graph read carries each map as a value (its positions, its serial and a token the engine gives the owner) and each node's home, `Layout` keys by the token, and `library.written_layout` hands a save the same token, so a save from the panel finds its entries without the panel holding the owner.
+- **Cost while it stays:** three reaches into the library and one into the edit layer stay counted in `ui_graph`, and a panel in another process could not place its nodes over the engine's maps.
+
 ### panel-local-client
 
 - **Where:** `hyperspace/ui_client.py:_local`

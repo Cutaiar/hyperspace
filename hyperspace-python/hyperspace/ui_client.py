@@ -42,6 +42,15 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   or answered is up, or gone, on the frame of the click, and what the
   answer landed is said there. `questions` are the engine's open questions,
   which the panel's modal draws.
+- **GRAPH's pictures and costs** (`picture`, `ask_pictures`, `thumbnails`,
+  `costs`, `effect_errors`, `wants`, `holds`, `graph_epoch`, `node_lines`): a node's
+  thumbnail, the canvas's backdrop and inset by name, what each render node
+  costs on the GPU, the effects that do not compile, what the patch wants
+  that is not here, whether it holds a node and its graph's epoch, read at
+  once (`wants` once a frame).
+- **The decks** (`decks`): which is on air, which is the panel's, whether a
+  fade runs and why a copy may not, read once a frame; the crossfader's verbs
+  are sent as any command (`crossfade`, `copy_on_air`, `point`).
 - **The players** (`players`, `loose`): who holds what and where each is,
   read at once, and what the Mac sees that no entry reads, which looks at
   the hardware.
@@ -202,6 +211,8 @@ class PanelClient:
     _routing: tuple[dict[str, Any], ...]
     _graph: tuple[tuple[frozenset[str], Any], ...]
     _status: tuple[dict[str, Any] | None, ...]
+    _decks: tuple[dict[str, Any] | None, ...]
+    _wants: tuple[dict[str, Any], ...]
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -248,6 +259,8 @@ class PanelClient:
         d.setdefault("_pad", ())                # (the pad window's read,) once read this frame
         d.setdefault("_status", ())             # (the SYSTEM page's status lines,) once read this frame
         d.setdefault("_graph", ())              # ((what it was asked with, GRAPH's view),) …
+        d.setdefault("_decks", ())              # (the decks as this client sees them,) …
+        d.setdefault("_wants", ())              # (what the loaded patch wants and lacks,) …
 
     # ---- the frame ----
 
@@ -270,6 +283,7 @@ class PanelClient:
         self._routing = ()
         self._status = ()
         self._graph = ()
+        self._decks = self._wants = ()
         self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching and asked != self.__dict__.get("_subscribed"):
@@ -390,9 +404,56 @@ class PanelClient:
         got = self.api.picture(self.me, kind, pid, at)
         return got if isinstance(got, dict) else None
 
-    def ask_pictures(self, kind: str, ids: list[str], play: str | None = None) -> None:
-        """These pictures are shown this frame, and `play`'s loop plays (`Surface.ask_pictures`)."""
+    def ask_pictures(self, kind: str, ids: list[str] | dict[str, str], play: str | None = None) -> None:
+        """These pictures are shown this frame, and `play`'s loop plays
+        (`Surface.ask_pictures`); a ``node`` ask may map each to how it is found."""
         self.api.ask_pictures(self.me, kind, ids, play)
+
+    def thumbnails(self) -> dict[str, int] | None:
+        """What GRAPH's thumbnails cost the last frame (`Surface.thumbnails`); None: none."""
+        got = self.api.thumbnails(self.me)
+        return got if isinstance(got, dict) else None
+
+    def costs(self, watch: bool = False) -> dict[str, Any] | None:
+        """Each render node's GPU time as the last frame left it, and with
+        `watch` what each made on the next (`Surface.costs`); None: no renderer."""
+        got = self.api.costs(self.me, watch)
+        return got if isinstance(got, dict) else None
+
+    def effect_errors(self) -> dict[str, str]:
+        """Each effect node whose file does not load or compile, and why (`Surface.effect_errors`)."""
+        got = self.api.effect_errors(self.me)
+        return got if isinstance(got, dict) else {}
+
+    def decks(self) -> dict[str, Any] | None:
+        """The two decks as this panel sees them (`Surface.decks`), read once a
+        frame; None with no meta controller."""
+        if not self._decks:
+            got = self.api.decks(self.me)
+            self._decks = (got if isinstance(got, dict) else None,)
+        return self._decks[0]
+
+    def wants(self, fresh: bool = False) -> dict[str, Any]:
+        """What the loaded patch wants that this environment lacks (`Surface.wants`),
+        read once a frame; `fresh`: read now."""
+        if not self._wants or fresh:
+            got = self.api.wants(self.me)
+            self._wants = (got if isinstance(got, dict) else {"chip": None, "lines": [], "windows": []},)
+        return self._wants[0]
+
+    def holds(self, nid: str) -> bool:
+        """Does the loadable patch hold canvas node `nid` (`Surface.holds`), read at once."""
+        return self.api.holds(self.me, nid) is True
+
+    def node_lines(self, nid: str) -> list[str]:
+        """The lines canvas node `nid` shows under its title, collapsed
+        (`Surface.node_lines`), read at once; [] for none."""
+        got = self.api.node_lines(self.me, nid)
+        return got if isinstance(got, list) else []
+
+    def graph_epoch(self) -> int:
+        """The deck's graph epoch (`Surface.graph_epoch`), read at once: it moves with every landing."""
+        return int(self.api.graph_epoch(self.me))
 
     def owner(self, pid: str) -> str | None:
         """Who performs `pid` now, in `Router.describe`'s words (None: no
@@ -1112,7 +1173,8 @@ class _PanelDeck:
     and desk the SYSTEM page reads; no table, so no performer. The media verbs
     and reads reach the panel's media folder and channels, device list,
     outputs, recorder, audio engine and home; the OUTPUT page's read, its
-    render window's overlay."""
+    render window's overlay; GRAPH's canvas pictures, the panel's two
+    `Preview`s."""
 
     table = None
 
@@ -1188,6 +1250,14 @@ class _PanelDeck:
     @property
     def recorder(self) -> Any:
         return getattr(self.panel, "recorder", None)
+
+    @property
+    def preview(self) -> Any:
+        return getattr(self.panel, "preview", None)
+
+    @property
+    def monitor(self) -> Any:
+        return getattr(self.panel, "monitor", None)
 
     @property
     def output(self) -> Any:

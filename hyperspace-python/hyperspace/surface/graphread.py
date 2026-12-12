@@ -10,13 +10,18 @@ interfaces the client expanded); every other read refreshes the readings
 (`graphview.refresh`, `refresh_values`) on the copy the engine keeps and
 hands out: the client reads it and writes nothing into it. The nodes the
 client has expanded (`opened`) are read whole, a collapsed node only what
-its lines show; an expanded interface has its analyzers drawn."""
+its lines show; an expanded interface has its analyzers drawn. Each read
+says which deck it is of and the name its loaded patch landed as
+(`View.landing`), the output pins whose picture is a node of its own
+(`View.pin_pictures`), and the render node each node's picture is kept
+under (`VNode.picture`). `lines` is what a collapsed node says under its title."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import Any
 
+from .. import graph as rgraph
 from .. import graphview
 from . import gamepads
 
@@ -58,6 +63,10 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
         view = graphview.build(table, reg, router, devices, render, spec, slots=slots or (),
                                groups=groups, open_clusters=open_ids)
         held = (key, view, graphview.values(view, pad=gamepads.drawn(surface, deck)), deck)
+        held[2].pin_pictures = {pin: name for pin in view.pins
+                                if (name := graphview.pin_picture(view, pin)) is not None}
+        for n in held[2].nodes:
+            n.picture = rgraph.picture_of(getattr(n.ref, "name", None) or n.id.partition(":")[2])
         kept.pop(at, None)
         kept[at] = held
         while len(kept) > KEPT:
@@ -66,4 +75,20 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
         graphview.refresh(held[1], reg, router, lambda nid: nid not in opened)
         graphview.refresh_values(held[2], held[1])
     held[2].epoch = surface.epoch_of(deck)
+    held[2].landing = (_deck_no(surface, deck), (getattr(lp, "landing", None) or (None,))[0])
     return held[2]
+
+
+def _deck_no(surface: Any, deck: Any) -> int:
+    """Which of the meta controller's decks `deck` is (1 or 2); 1 with none."""
+    decks = getattr(surface.meta, "decks", None) or ()
+    return 2 if len(decks) > 1 and deck is decks[1] else 1
+
+
+def lines(surface: Any, by: Any, nid: Any) -> list[str] | None:
+    """The lines a collapsed node `nid` shows under its title
+    (`graphview.summary`), as client `by`'s last read of its deck's graph
+    holds it now; None for no node there, or no read yet."""
+    held = surface.__dict__.get("graph_reads", {}).get((by.id, id(surface.deck_of(by))))
+    n = held[1].node(nid) if held is not None and isinstance(nid, str) else None
+    return None if n is None else list(graphview.summary(n))

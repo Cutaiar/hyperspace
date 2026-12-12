@@ -9,7 +9,7 @@ from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import graph as G
-from hyperspace import ui_graph, ui_menu
+from hyperspace import ui_client, ui_graph, ui_menu
 
 from ._5 import PLACES, RUN, cable_mid, drag_rig, node_box, to_screen
 
@@ -204,11 +204,14 @@ def test_a_hand_is_put_down_on_its_own_deck_and_never_on_another_patch(rig, monk
     ui_graph.pick_up(rig.panel, [nid])
     _point(rig, probe, (350.0, 300.0))
     here = rig.lib.loaded_patch
-    st["panel_to"] = "deck b"
+    st["panel_to"] = 2
     with monkeypatch.context() as m:
-        m.setattr(rig.panel, "meta", NS(point_panel=went.append), raising=False)
+        m.setattr(rig.panel, "meta", NS(decks=("deck a", "deck b"), point_panel=went.append),
+                  raising=False)
         ui_graph._arrive(rig.panel, st)
-    assert went == ["deck b"] and st["carry"] is None
+        assert went == [] and st["carry"] is None       # put down now; the move lands next frame
+        ui_client.of(rig.panel).frame()
+    assert went == ["deck b"]
     (x, y), _ = node_box(rig, nid)
     assert ui_graph.own_layout(rig.panel).placed(here)[nid] == [round(x), round(y)] != PLACES[nid]
     # a patch loaded under a hand has a node of that name: it is not carried or written
