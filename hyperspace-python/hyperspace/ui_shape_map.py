@@ -2,22 +2,33 @@
 
 One picture of the catalog (`Model`, laid out once by `layout`) is shown
 by three views. In each, a node is a shape, drawn as its glyph
-(`glyphs`); a family is a tinted territory round its shapes; a **descent**
-link is a branch that tapers from the parent to the child, in the parent's
-colour; a **kin** link is a dashed arc; and a shape's prominence
-(`catalog.rank`) is its size.
+(`glyphs`); a family is a tinted territory round its shapes, in its colour
+of the palette (`PALETTES`); a **descent** link is a branch that tapers
+from the parent to the child, in the parent's colour; a **kin** link is a
+dashed arc; and a shape's prominence (`catalog.rank`) is its size. A link
+is one opaque stroke (`_ribbon`, `_over`): where links cross or meet
+neither shows through the other.
 
 - **The atlas** (`open_atlas`, `draw_atlas`): a dialog over the window
   with the whole map. Scroll pans, a pinch or ⌘-scroll zooms, a drag pans.
   Hovering a shape lights its lineage (every ancestor and descendant by
   descent, and its kin) and says it in the card; a click takes it (the
   dialog stays, so the output can be watched while walking); a double
-  click, Enter or Esc closes. The search lights the shapes that answer it and
-  Enter in it takes the first. Family names fly to their family.
+  click or Enter closes. The keys go to one of two places, the one
+  outlined: the map (arrows walk, `/` or Tab goes to the search) or the
+  search (typing; Enter takes the first answer; Tab, Esc or ↓ goes back to
+  the map with the words kept). Esc is one step back: out of the search,
+  then the search's words, then the atlas. The atlas owns Esc and Tab
+  while it is open (`_own`), so imgui acts on neither. Its keys are said
+  in its keys button's hover, not on the frame. Family names fly to their
+  family.
 - **The console** (`console`): the same map as a strip in the shape's side
   pane, beside its wireframe, its camera following the node's shape.
-  While the pointer is over it the arrow keys walk the graph and take each
-  shape they land on (`step`), so the wireframe and the outputs follow.
+  A click in it gives it the keys (it is outlined): the arrow keys walk
+  the graph and take each shape they land on (`step`), so the wireframe
+  and the outputs follow. Esc, a click elsewhere or a text field takes the
+  keys away; that Esc is the console's alone (`holding`), the node stays
+  selected.
 - **The node view** (`node_body`): the shape and its nearest relations in
   the shape node's own body on the canvas, in place of its picture. It
   reads no pointer.
@@ -41,6 +52,7 @@ import colorsys
 import dataclasses
 import math
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -55,13 +67,14 @@ KEY = "shape.map"                   # the atlas popup's id, and its controls' pr
 SEARCH = f"{KEY}.search"
 NODE = "{}.node.{}"                 # a node's id: its view's prefix, its shape's index
 FAMILY = KEY + ".family.{}"         # a family name's id in the atlas
-ATLAS_CHIP = "atlas"                # the chip that opens the atlas, and its id's tail
+ATLAS_CHIP = "atlas"                # the id's tail of the button that opens the atlas
+ATLAS_ICON = "expand"               # … and its Lucide icon
 SEARCH_HINT = "search shapes"
-ATLAS_TIP = ("Open the shape atlas: the whole catalog as a graph of families, descent and "
-             "kin. Click a shape to take it; Enter or a double click closes.")
-CONSOLE_TIP = "arrow keys walk the graph and take each shape · click a shape to take it"
-FOOT = ("scroll pans · pinch or ⌘-scroll zooms · arrows walk · click takes · "
-        "Enter closes · / searches · F fits")
+ATLAS_TIP = "Atlas"
+KEYS = "keys"                       # the button whose hover says the atlas's keys and gestures
+CONSOLE_TIP = "Click to walk the graph with the arrow keys · Esc lets go"
+KIND_TIPS = {"descent": "The lines of descent: a shape made from another",
+             "kin": "The dashed lines of kinship: shapes related without one making the other"}
 DESCENT, KIN = "descent", "kin"
 
 # ---- the layout, in world units (a landmark's glyph is 2 × RADIUS[3] across)
@@ -75,11 +88,15 @@ SECTION_AT = {"4D": (-520.0, 0.0), "3D": (520.0, 0.0), "Compound shapes": (0.0, 
 
 # ---- the look
 GROUND = rgba("popover", theme=DARK)
+PAPER = (0.025, 0.025, 0.03)         # the ground the map is drawn on
 BORDER = rgba("border", theme=DARK)
 PAD = SPACE[4]
 EDGE = SPACE[8]
 ROUND = RADII["lg"]
 ZOOM_MIN, ZOOM_MAX = 0.22, 3.2
+PAN_PX = 10.0                       # px a wheel step pans the atlas (the canvas's own, `ui_graph.PAN_PX`)
+WHEEL_ZOOM = 0.08                   # a ⌘-wheel step's zoom, as a logarithm
+FOCUS = (1.0, 1.0, 1.0, 0.55)       # the outline of the view the keys go to
 CONSOLE_ZOOM = 1.05
 CONSOLE_H = 220.0                   # the console's height when it lies under the wireframe
 CONSOLE_MIN_W = 220.0               # narrower than this beside the wireframe, it goes under
@@ -128,9 +145,13 @@ class Model:
         return len(self.names)
 
 
-def family_colors(sections: list[dict]) -> list[tuple[float, float, float]]:
-    """A colour per family, in the tree's order: the 4D families from cyan
-    to magenta, the 3D ones from orange to green, any other section's gold."""
+def _hex(*codes: str) -> list[tuple[float, float, float]]:
+    return [(int(c[0:2], 16) / 255, int(c[2:4], 16) / 255, int(c[4:6], 16) / 255) for c in codes]
+
+
+def _spectrum(sections: list[dict]) -> list[tuple[float, float, float]]:
+    """The 4D families from cyan to magenta, the 3D ones from orange to
+    green, any other section's gold."""
     out = []
     for sec in sections:
         count = len(sec["families"])
@@ -139,6 +160,63 @@ def family_colors(sections: list[dict]) -> list[tuple[float, float, float]]:
             hue = lo + (hi - lo) * (k / max(count - 1, 1))
             out.append(colorsys.hsv_to_rgb(hue, 0.52, 1.0))
     return out
+
+
+# painters' pigments, picked by hand: the cool ones the 4D families', the
+# warm ones the 3D families', chalk any other section's
+PIGMENT = {
+    "4D": _hex("4F7BD9", "5FA89A", "BFD9E6", "7A68C8", "6E88A6", "A9C9A4",
+               "C58BC9", "4FA3D1", "B4AEDB", "3FA57C", "9C6FA0"),
+    "3D": _hex("D9A441", "C9643F", "E6DCC3", "F0B429", "D4677A", "9BA348",
+               "F0A58A", "B5793C", "F2D98C", "E8857A"),
+    "": _hex("E9E6DF"),
+}
+# two printer's inks and the paper: a section is an ink, a family a tint of it
+RISO = {"4D": _hex("5D5FEF")[0], "3D": _hex("FF6C2F")[0], "": _hex("F2EDE4")[0]}
+RISO_TINTS = (0.0, 0.42, 0.16, 0.58, 0.28)     # toward the paper, neighbours in the tree apart
+# greys of bone, cool for 4D and warm for 3D, and one acid mark for the rest
+BONE = {"4D": _hex("C4CCD6", "8E9AA8", "E3E8EE", "A7B2BF", "D3DAE2"),
+        "3D": _hex("D9D0C0", "A89C88", "EEE8DC", "C2B6A1", "E4DCCD"),
+        "": _hex("D7FF3A")}
+
+
+def _picked(table: dict) -> Callable[[list[dict]], list[tuple[float, float, float]]]:
+    def colors(sections):
+        out = []
+        for sec in sections:
+            row = table.get(sec["name"], table[""])
+            out += [row[k % len(row)] for k in range(len(sec["families"]))]
+        return out
+    return colors
+
+
+def _riso(sections: list[dict]) -> list[tuple[float, float, float]]:
+    out = []
+    for sec in sections:
+        ink = RISO.get(sec["name"], RISO[""])
+        out += [_mix(ink, RISO_TINTS[k % len(RISO_TINTS)]) for k in range(len(sec["families"]))]
+    return out
+
+
+PALETTES: dict[str, Callable[[list[dict]], list[tuple[float, float, float]]]] = {
+    "pigment": _picked(PIGMENT), "riso": _riso, "bone": _picked(BONE), "spectrum": _spectrum}
+PALETTE = "pigment"                 # the one a map opens in
+
+
+def family_colors(sections: list[dict], palette: str = PALETTE) -> list[tuple[float, float, float]]:
+    """A colour per family, in the tree's order, from `PALETTES[palette]`."""
+    return PALETTES[palette](sections)
+
+
+def repaint(m: Model, palette: str) -> None:
+    """Give `m`'s families `palette`'s colours."""
+    sections: list[dict] = []
+    for fam in m.families:
+        if not sections or sections[-1]["name"] != fam.section:
+            sections.append({"name": fam.section, "families": []})
+        sections[-1]["families"].append(fam)
+    for fam, color in zip(m.families, family_colors(sections, palette), strict=True):
+        fam.color = color
 
 
 def build(graph: dict) -> Model:
@@ -510,6 +588,24 @@ def _mix(rgb, toward: float) -> tuple[float, float, float]:
     return tuple(c + (1.0 - c) * toward for c in rgb)
 
 
+def _over(rgb, a: float) -> int:
+    """`rgb` at strength `a` over the map's ground, as one opaque colour:
+    where two links cross or meet at a glyph neither shows through the
+    other, so the meeting is no brighter than either."""
+    return _col(tuple(g + (c - g) * a for c, g in zip(rgb, PAPER, strict=True)), 1.0)
+
+
+def _ribbon(dl, x, y, w, col: int) -> None:
+    """One stroke along the points `x`, `y` of the widths `w`, filled as a
+    single outline: its edge is smoothed once, around the whole of it."""
+    tx, ty = np.gradient(x), np.gradient(y)
+    tl = np.hypot(tx, ty) + 1e-6
+    nx, ny = -ty / tl * w / 2, tx / tl * w / 2
+    rim = [imgui.ImVec2(float(px), float(py)) for px, py in zip(x + nx, y + ny, strict=True)]
+    rim += [imgui.ImVec2(float(px), float(py)) for px, py in zip((x - nx)[::-1], (y - ny)[::-1], strict=True)]
+    dl.add_concave_poly_filled(rim[::-1], col)
+
+
 def _curve(a, b, ra: float, rb: float, dash: float = 0.0):
     """The points of a link from a glyph of radius `ra` at `a` to one of
     `rb` at `b` (screen px), bowed to one side: `SAMPLES` of them, or one
@@ -552,8 +648,9 @@ def paint(dl, m: Model, rect, cam: Cam, v: dict, client, *, current: int | None 
     if clip:
         dl.push_clip_rect(imgui.ImVec2(x0, y0), imgui.ImVec2(x1, y1), True)
         _territories(dl, m, rect, cam, alpha, labels)
-    # ---- the links, under the glyphs
-    for k, (kind, a, b, how) in enumerate(m.links):
+    # ---- the links, under the glyphs: the faint first, the lit over them
+    for k in (int(k) for k in np.argsort(edge, kind="stable")):
+        kind, a, b, how = m.links[k]
         s = float(edge[k])
         if s < 0.02 or not ((seen[a] and seen[b]) if not clip else (seen[a] or seen[b])):
             continue
@@ -564,18 +661,10 @@ def paint(dl, m: Model, rect, cam: Cam, v: dict, client, *, current: int | None 
         x, y = got
         if kind == DESCENT:
             rgb = _mix(m.families[m.family[a]].color, 0.25 if s > 0.9 else 0.0)
-            w = np.linspace(3.4, 0.7, SAMPLES) * min(max(z, 0.55), 1.5) * (1.25 if s > 0.9 else 1.0)
-            tx, ty = np.gradient(x), np.gradient(y)
-            tl = np.hypot(tx, ty) + 1e-6
-            nx, ny = -ty / tl * w / 2, tx / tl * w / 2
-            col = _col(rgb, min(s, 1.0) * 0.9)
-            for j in range(SAMPLES - 1):
-                dl.add_quad_filled(imgui.ImVec2(x[j] + nx[j], y[j] + ny[j]),
-                                   imgui.ImVec2(x[j + 1] + nx[j + 1], y[j + 1] + ny[j + 1]),
-                                   imgui.ImVec2(x[j + 1] - nx[j + 1], y[j + 1] - ny[j + 1]),
-                                   imgui.ImVec2(x[j] - nx[j], y[j] - ny[j]), col)
+            w = np.linspace(3.4, 0.9, SAMPLES) * min(max(z, 0.55), 1.5) * (1.25 if s > 0.9 else 1.0)
+            _ribbon(dl, x, y, w, _over(rgb, min(s, 1.0) * 0.9))
         else:
-            col = _col((0.86, 0.88, 0.95), min(s, 1.0) * 0.8)
+            col = _over((0.86, 0.88, 0.95), min(s, 1.0) * 0.8)
             for j in range(0, len(x) - 1, 2):
                 dl.add_line(imgui.ImVec2(x[j], y[j]), imgui.ImVec2(x[j + 1], y[j + 1]), col,
                             1.6 if s > 0.9 else 1.1)
@@ -707,6 +796,59 @@ def _take(panel, p, i: int, cur: int) -> None:
         panel._choose(p, i)
 
 
+def _keys_tip() -> ui.Tip:
+    """The atlas's keys and gestures, as its keys button's hover."""
+    return ui.Tip(
+    eyebrow="atlas", title="Keys and gestures",
+    actions=(ui.Action("← ↑ → ↓", "walk the graph"),
+             ui.Action("Enter", "take the shape and close"),
+             ui.Action("/ or Tab", "search; Tab or Esc comes back to the map"),
+             ui.Action("Esc", "back out: the search's words, then the atlas"),
+             ui.Action("F", "fit the whole catalog"),
+             ui.Action("P", "the next palette of family colours"),
+             ui.Action("", "click takes a shape, a double click takes it and closes"),
+             ui.Action("", "scroll pans; pinch or ⌘-scroll zooms")))
+
+
+def atlas_button_w() -> float:
+    """The width `atlas_button` takes."""
+    return imgui.get_frame_height() if ui.ui_kit.ready() else ui.chip_w(ATLAS_TIP)
+
+
+def atlas_button(panel, pid: str, tail: str = ATLAS_CHIP) -> None:
+    """The button that opens the atlas on form `pid`: Lucide's expand icon
+    (its word where no icon can be drawn), its hover "Atlas"; its id
+    ``<pid>.<tail>``."""
+    if ui.icon_chip(f"{ATLAS_TIP}##{pid}.{tail}", ATLAS_ICON):
+        open_atlas(panel, pid)
+    if imgui.is_item_hovered():
+        ui.tooltip(ATLAS_TIP)
+
+
+def _own(*keys) -> int:
+    """Keep `keys` this view's for the next frame, so that neither imgui's
+    own handling (Esc closing a popup or reverting a text field, Tab moving
+    between items) nor another view acts on them; the owner's id, for
+    `_pressed`."""
+    owner = imgui.get_id("##shape.map.keys")
+    for key in keys:
+        imgui.internal.set_key_owner(key, owner)
+    return owner
+
+
+def _pressed(key, owner: int) -> bool:
+    return imgui.internal.is_key_pressed(key, 0, owner)
+
+
+_held_frame = -10       # the last frame a console held the keyboard
+
+
+def holding() -> bool:
+    """Does a console hold the keyboard (as of its last frame)? Esc is its
+    to let go with, not the canvas's to deselect on."""
+    return imgui.get_frame_count() - _held_frame <= 1
+
+
 ARROWS = ((imgui.Key.left_arrow, (-1.0, 0.0)), (imgui.Key.right_arrow, (1.0, 0.0)),
           (imgui.Key.up_arrow, (0.0, -1.0)), (imgui.Key.down_arrow, (0.0, 1.0)))
 
@@ -747,14 +889,28 @@ def console(panel, pid: str, size: tuple[float, float]) -> None:
     zoom = min(max(min(size) / 300.0, 0.6), CONSOLE_ZOOM)
     cam.go(float(m.pos[cur, 0]), float(m.pos[cur, 1]), zoom, now=fresh)
     cam.ease(dt)
+    pressed = imgui.is_item_clicked(0)
     hover, hit, _ = _nodes(m, rect, cam, pid)
     over = over or hover is not None
+    io = imgui.get_io()
+    if hit is not None or pressed:
+        v["focus"] = True
+    elif imgui.is_mouse_clicked(0) and not over:
+        v["focus"] = False                          # a click anywhere else lets go
+    if st["atlas"] is not None or io.want_text_input:
+        v["focus"] = False
     target = cur
     if hit is not None:
         target = hit
-    elif over and not imgui.get_io().want_text_input and not _popup_up():
+    if v.get("focus"):
+        global _held_frame
+        _held_frame = imgui.get_frame_count()
         imgui.set_next_frame_want_capture_keyboard(True)
-        target = _walk(m, cur)
+        owner = _own(imgui.Key.escape)
+        if _pressed(imgui.Key.escape, owner):
+            v["focus"] = False
+        elif hit is None:
+            target = _walk(m, cur)
     _take(panel, p, target, cur)
     lit = trace(m, hover if hover is not None else cur)
     _fade(v, m, lit, dt)
@@ -766,21 +922,17 @@ def console(panel, pid: str, size: tuple[float, float]) -> None:
     if st["atlas"] is None:                         # (under the open atlas it is not seen)
         paint(dl, m, rect, cam, v, client, current=cur, hover=hover, said=linked(m, cur), t=now)
     dl.add_rect(imgui.ImVec2(rect[0], rect[1]), imgui.ImVec2(rect[2], rect[3]),
-                _col((1.0, 1.0, 1.0), 0.30 if over else 0.10), 4.0)
+                _col(*((FOCUS[:3], FOCUS[3]) if v.get("focus")
+                       else ((1.0, 1.0, 1.0), 0.30 if over else 0.10))), 4.0)
     _crumbs(dl, m, cur, rect)
     if hover is not None:
         ui.tooltip(_tip(m, hover))
-    elif over:
-        v["over_at"] = v.get("over_at") or now
-    else:
-        v["over_at"] = None
-    # the atlas chip, in the strip's top right corner
-    label = f"{ATLAS_CHIP}##{pid}.{ATLAS_CHIP}"
-    imgui.set_cursor_screen_pos(imgui.ImVec2(rect[2] - ui.chip_w(label) - 6.0, rect[1] + 6.0))
-    if ui.chip(label):
-        open_atlas(panel, pid)
-    if imgui.is_item_hovered():
-        ui.tooltip(ATLAS_TIP)
+    elif over and not v.get("focus") and imgui.is_item_hovered(imgui.HoveredFlags_.delay_normal
+                                                               | imgui.HoveredFlags_.allow_when_overlapped_by_item):
+        ui.tooltip(CONSOLE_TIP)
+    # the atlas button, in the strip's top right corner
+    imgui.set_cursor_screen_pos(imgui.ImVec2(rect[2] - atlas_button_w() - 6.0, rect[1] + 6.0))
+    atlas_button(panel, pid)
     _rest(rect)
 
 
@@ -812,7 +964,7 @@ def _tip(m: Model, i: int) -> str:
 def open_atlas(panel, pid: str) -> None:
     """Ask for the atlas next frame, on the shape node whose form is `pid`."""
     state(panel)["atlas"] = {"open": True, "pid": pid, "query": "", "focus": False,
-                             "descent": True, "kin": True, "hover": None}
+                             "descent": True, "kin": True, "hover": None, "zone": "map"}
 
 
 def atlas_state(panel) -> dict | None:
@@ -865,27 +1017,45 @@ def _atlas_body(panel, st: dict, s: dict, m: Model) -> bool:
     imgui.push_style_var(imgui.StyleVar_.frame_padding, imgui.ImVec2(SPACE[3], SPACE[2]))
     imgui.push_style_var(imgui.StyleVar_.frame_rounding, RADII["md"])
     imgui.set_next_item_width(min(300.0, imgui.get_content_region_avail().x * 0.4))
+    imgui.set_next_frame_want_capture_keyboard(True)        # (no key row of the app's hears the atlas's keys)
+    owner = _own(imgui.Key.escape, imgui.Key.tab)
+    esc, tab = _pressed(imgui.Key.escape, owner), _pressed(imgui.Key.tab, owner)
     if s.pop("focus", False):
         imgui.set_keyboard_focus_here()
     _, s["query"] = imgui.input_text_with_hint(f"##{SEARCH}", SEARCH_HINT, s["query"])
     typing = imgui.is_item_active()
     entered = imgui.is_item_deactivated() and (imgui.is_key_pressed(imgui.Key.enter)
                                                or imgui.is_key_pressed(imgui.Key.keypad_enter))
+    if typing and (esc or tab or imgui.is_key_pressed(imgui.Key.down_arrow)):
+        imgui.internal.clear_active_id()            # out of the search, to the map: what is typed stays
+        typing, esc, tab, left = False, False, False, True
+    else:
+        left = False
+    if typing:
+        lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        imgui.get_window_draw_list().add_rect(lo, hi, _col(FOCUS[:3], FOCUS[3]), RADII["md"])
     imgui.pop_style_var(2)
     found = matches(m, s["query"])
     for kind in (DESCENT, KIN):
         imgui.same_line()
-        if ui.lit_chip(f"{kind}##{KEY}.{kind}", s[kind]):
+        if ui.ui_kit.ready():
+            flipped = ui.ui_fields.switch_row(panel, f"{KEY}.{kind}", kind, s[kind], KIND_TIPS[kind])
+        else:
+            flipped = ui.lit_chip(f"{kind}##{KEY}.{kind}", s[kind])
+        if flipped:
             s[kind] = not s[kind]
     imgui.same_line()
     refit = ui.chip(f"fit##{KEY}.fit")
-    imgui.same_line()
+    if imgui.is_item_hovered():
+        ui.tooltip("Fit the whole catalog in view (F)")
     if s["query"]:
+        imgui.same_line()
+        imgui.align_text_to_frame_padding()
         imgui.text_colored(ui.FAINT, f"{len(found)} of {m.n}" if found else "no shape answers")
-    else:
-        imgui.push_font(ui._FONTS["micro"], LABEL_PX)
-        imgui.text_colored(ui.FAINT, ui.fit_text(FOOT, imgui.get_content_region_avail().x))
-        imgui.pop_font()
+    imgui.same_line(imgui.get_window_width() - ui.icon_chip_w(KEYS) - imgui.get_style().window_padding.x)
+    ui.icon_chip(f"{KEYS}##{KEY}.keys", "keyboard")
+    if imgui.is_item_hovered():
+        ui.tooltip(_keys_tip())
     # ---- the map
     avail = imgui.get_content_region_avail()
     p0 = imgui.get_cursor_screen_pos()
@@ -912,25 +1082,32 @@ def _atlas_body(panel, st: dict, s: dict, m: Model) -> bool:
     flew = _family_names(m, rect, cam)
     if flew is not None:
         cam.go(*fit(m, size, m.families[flew].members, margin=90.0, top=1.6))
-    # ---- the keys
+    # ---- the keys: the search's while it is typed in, else the map's
     target = cur
     if hit is not None:
         target = hit
         close = twice
     if entered and found:
         target = found[0]
-    elif not typing and not io.want_text_input:
+    elif not typing and not entered and not left and not io.want_text_input:
         walked = _walk(m, cur)
         if walked != cur:
             target = walked
         if imgui.is_key_pressed(imgui.Key.enter) or imgui.is_key_pressed(imgui.Key.keypad_enter):
             close = True
-        if imgui.is_key_pressed(imgui.Key.slash):
+        if imgui.is_key_pressed(imgui.Key.slash) or tab:
             s["focus"] = True
         if imgui.is_key_pressed(imgui.Key.f):
             refit = True
-    if imgui.is_key_pressed(imgui.Key.escape) and not typing:
-        close = True
+        if imgui.is_key_pressed(imgui.Key.p):
+            names = list(PALETTES)
+            st["palette"] = names[(names.index(st.get("palette", PALETTE)) + 1) % len(names)]
+            repaint(m, st["palette"])
+        if esc:                                     # one step back: the search's words, then the atlas
+            if s["query"]:
+                s["query"] = ""
+            else:
+                close = True
     if refit:
         cam.go(*fit(m, size))
     if target != cur:
@@ -950,13 +1127,17 @@ def _atlas_body(panel, st: dict, s: dict, m: Model) -> bool:
     s["hover"] = hover
     dl = imgui.get_window_draw_list()
     dl.add_rect_filled(imgui.ImVec2(rect[0], rect[1]), imgui.ImVec2(rect[2], rect[3]),
-                       _col((0.025, 0.025, 0.03), 1.0), RADII["md"])
+                       _col(PAPER, 1.0), RADII["md"])
+    s["zone"] = "search" if typing else "map"
     if client is not None:
         client.ask_pictures(GLYPH, [])
     paint(dl, m, rect, cam, v, client, current=cur, hover=hover,
           said=set(found[:12]) if found else None, t=now)
     _sections(dl, m, rect, cam)
     _card(dl, m, hover if hover is not None else cur, rect, client, hover is None)
+    if not typing:                                  # the keys go to the map
+        dl.add_rect(imgui.ImVec2(rect[0], rect[1]), imgui.ImVec2(rect[2], rect[3]),
+                    _col(FOCUS[:3], FOCUS[3]), RADII["md"])
     _rest(rect)
     return close
 
@@ -965,11 +1146,12 @@ def _gestures(s: dict, cam: Cam, rect, mouse, io) -> None:
     """The wheel and the pinch over the map: scroll pans, a pinch or a
     ⌘-scroll zooms about the pointer."""
     spread, s["pinch"] = s.get("pinch", 0.0), 0.0
-    zoom = math.exp(spread * 1.6)
+    zoom = math.exp(spread)
     if io.key_ctrl or io.key_super:
-        zoom *= math.exp(io.mouse_wheel * 0.16)
+        zoom *= math.exp(io.mouse_wheel * WHEEL_ZOOM)
     elif io.mouse_wheel or io.mouse_wheel_h:
-        cam.go(cam.gx - io.mouse_wheel_h * 46.0 / cam.z, cam.gy - io.mouse_wheel * 46.0 / cam.z)
+        cam.go(cam.gx - io.mouse_wheel_h * PAN_PX / cam.z, cam.gy - io.mouse_wheel * PAN_PX / cam.z,
+               now=True)
     if zoom != 1.0:
         z = min(max(cam.gz * zoom, ZOOM_MIN), ZOOM_MAX)
         ox, oy = (rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2

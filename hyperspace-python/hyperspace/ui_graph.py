@@ -1509,11 +1509,13 @@ def node_params(panel, nid: str) -> list[str]:
 def escaped() -> bool:
     """Esc pressed this frame, and nothing else wants it: no text field
     being typed in, no popup open (imgui closes that on Esc itself), and the
-    player screen, drawn first, did not take it."""
+    player screen, drawn first, did not take it, nor does a shape console
+    hold the keyboard (Esc is its to let go with)."""
     return (imgui.is_key_pressed(imgui.Key.escape, False)
             and not imgui.get_io().want_text_input
             and not _menu_up()
-            and not ui_players.took_escape())
+            and not ui_players.took_escape()
+            and not ui_shape_map.holding())
 
 
 DELETE_KEYS = (imgui.Key.delete, imgui.Key.backspace)     # ⌫ is a Mac's "delete"

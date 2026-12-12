@@ -31,6 +31,17 @@ def test_the_layout_is_the_same_each_time_and_no_two_glyphs_overlap(m):
     assert (d >= m.radius[:, None] + m.radius[None, :] - 1.0).all()
 
 
+def test_every_palette_gives_each_family_a_colour(m):
+    assert M.PALETTE in M.PALETTES
+    for name in M.PALETTES:
+        colors = M.family_colors(catalog.graph()["sections"], name)
+        assert len(colors) == len(m.families), name
+        assert all(len(c) == 3 and all(0.0 <= x <= 1.0 for x in c) for c in colors), name
+    again = M.build(catalog.graph())
+    M.repaint(again, "riso")
+    assert [f.color for f in again.families] == M.family_colors(catalog.graph()["sections"], "riso")
+
+
 def test_a_familys_territory_holds_its_shapes_and_no_other_familys(m):
     def inside(poly, p):
         a, b = poly, np.roll(poly, -1, axis=0)
@@ -122,6 +133,57 @@ def test_the_atlas_opens_takes_a_click_searches_and_closes_on_enter(tmp_path, mo
         d.run(d.key(imgui.Key.enter), d.wait(3))
         assert M.atlas_state(r.panel) is None
         assert SHAPES[_form(r)].name == "Klein bottle"
+
+
+def test_esc_backs_out_of_the_atlas_a_step_at_a_time(tmp_path, monkeypatch):
+    with shape_pane(tmp_path, monkeypatch) as (r, d):
+        esc = imgui.Key.escape
+        d.run(d.click(f"{FORM}.atlas.open"), d.park(), d.wait(4))
+        s = M.atlas_state(r.panel)
+        assert s["zone"] == "map"
+        d.run(d.key(imgui.Key.slash), d.wait(3))
+        assert s["zone"] == "search"
+        d.run(d.type("klein"), d.wait(2), d.key(esc), d.wait(3))
+        assert s["zone"] == "map" and s["query"] == "klein"                # out of the field, the words kept
+        assert M.atlas_state(r.panel) is not None
+        d.run(d.key(esc), d.wait(3))
+        assert s["query"] == "" and M.atlas_state(r.panel) is not None     # then the words go
+        d.run(d.key(esc), d.wait(3))
+        assert M.atlas_state(r.panel) is None                              # then the atlas
+
+
+def test_tab_moves_the_keys_between_the_atlas_search_and_its_map(tmp_path, monkeypatch):
+    with shape_pane(tmp_path, monkeypatch) as (r, d):
+        d.run(d.click(f"{FORM}.atlas.open"), d.park(), d.wait(4))
+        s, m = M.atlas_state(r.panel), M.model(r.panel)
+        d.run(d.key(imgui.Key.tab), d.wait(3))
+        assert s["zone"] == "search"
+        start = _form(r)
+        d.run(d.type("x"), d.key(imgui.Key.right_arrow), d.wait(3))
+        assert _form(r) == start                                           # typed in: the arrows are the field's
+        d.run(d.key(imgui.Key.tab), d.wait(3))
+        assert s["zone"] == "map" and s["query"] == "x"
+        want = M.step(m, start, (1.0, 0.0))
+        d.run(d.key(imgui.Key.right_arrow), d.wait(3))
+        assert _form(r) == want != start
+
+
+def test_the_console_holds_the_keys_from_a_click_until_esc_and_the_node_stays_selected(tmp_path, monkeypatch):
+    with shape_pane(tmp_path, monkeypatch) as (r, d):
+        m = M.model(r.panel)
+        start, node = _form(r), r.panel.graph_selected
+        assert node is not None
+        way = next(w for _, w in M.ARROWS if M.step(m, start, w) != start)
+        key = next(k for k, w in M.ARROWS if w == way)
+        d.run(d.move(f"{FORM}.map"), d.wait(2), d.key(key), d.wait(3))
+        assert _form(r) == start                                           # hovered only: not its keys
+        d.run(d.click(f"{FORM}.map"), d.wait(2), d.key(key), d.wait(3))
+        walked = _form(r)
+        assert walked == M.step(m, start, way)
+        d.run(d.key(imgui.Key.escape), d.wait(3))
+        assert r.panel.graph_selected == node                              # Esc let go of the console only
+        d.run(d.key(key), d.wait(3))
+        assert _form(r) == walked
 
 
 def test_the_shape_nodes_chip_switches_its_body_to_the_map(tmp_path, monkeypatch):
