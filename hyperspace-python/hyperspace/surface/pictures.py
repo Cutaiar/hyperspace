@@ -130,7 +130,8 @@ def render_error(surface: Any, by: Any, part: str) -> str | Refusal:
         gh = ghosts.get(part[len(GHOST):]) if isinstance(ghosts, dict) else None
         return str(getattr(gh, "error", "") or "")
     if part not in PARTS:
-        return Refusal(BAD_COMMAND, f"no renderer part {part!r}: the parts are {', '.join(PARTS)}")
+        return Refusal(BAD_COMMAND, f"no renderer part {part!r}: the parts are "
+                                    f"{', '.join(PARTS)} and {GHOST}<node>")
     words = getattr(_renderer(surface, by), f"{part}_error", "") or ""
     return " ".join(str(words).split())
 

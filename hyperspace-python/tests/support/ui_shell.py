@@ -51,25 +51,7 @@ class PanelDeck:
     @property
     def devices(self):
         got = getattr(self.panel, "devices", None)
-        return got if got is not None else HandsList(self.panel)
-
-
-class HandsList:
-    """The device list as the rig's deck reads it when the panel holds none:
-    the hands tracker and setup the panel holds now, as app.main points the
-    panel at the list's (a test that swaps `panel.hands` swaps the tracker)."""
-
-    def __init__(self, panel):
-        self.panel = panel
-
-    @property
-    def devices(self):
-        io = getattr(self.panel, "hands", None)
-        return [] if io is None else [SimpleNamespace(kind="hands", role="hands", io=io)]
-
-    @property
-    def ctx(self):
-        return SimpleNamespace(hand_settings=getattr(self.panel, "hand_settings", None))
+        return got if got is not None else ui_client.HeldDevices(self.panel)
 
 
 def give_client(panel, reg, *, loaded_patch=None, clock=None, control=None):

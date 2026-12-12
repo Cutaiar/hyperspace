@@ -112,7 +112,8 @@ def _state(io: Any) -> dict[str, Any]:
         "status": io.status or "", "port": io.out_name or "",
         "error": io.error or getattr(io, "daw_error", "") or "", "last": io.last or "",
         "mode": str((io.cfg or {}).get("mode", "desktop")).lower(),
-        "pinch_gates": bool(io.cfg.get("pinch_gates")), "pinch_close": io.settings.pinch_close,
+        "pinch_gates": bool((io.cfg or {}).get("pinch_gates")),
+        "pinch_close": io.settings.pinch_close,
         "present": {s: bool(io.present[s]) for s in SIDES},
         "frame": {s: dict(io.frame[s]) if io.frame[s] is not None else None for s in SIDES},
         "outside": {s: dict(f) if (f := (getattr(io, "outside", None) or {}).get(s)) else None

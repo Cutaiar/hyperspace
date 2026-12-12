@@ -204,12 +204,14 @@ def _body(panel, client, h, *, strip: bool = True) -> None:
         ui.beside(PINCHES_W)    # (under it in a narrow pane)
         _pinches(t)
     _ghost(panel, client, t)
-    k = _axes(panel, client, h)
-    if "transfer" not in h or k != _sel(panel, client, len(h["axes"])):
-        h = client.hands(k) or h        # a row clicked this frame: its transfer
-    imgui.spacing()
-    _editor(panel, client, h, k)
-    imgui.spacing()
+    k = None
+    if h["axes"]:                       # a setup with no axes has no rows and no editor
+        k = _axes(panel, client, h)
+        if "transfer" not in h or k != _sel(panel, client, len(h["axes"])):
+            h = client.hands(k) or h    # a row clicked this frame: its transfer
+        imgui.spacing()
+        _editor(panel, client, h, k)
+        imgui.spacing()
     if imgui.collapsing_header("feel & calibration"):
         for pid in ("smooth", "response", "catch", "learn_depth", "rate", "steady",
                     "pinch_close", "pinch_open", "pinch_hold"):
@@ -616,12 +618,12 @@ def _box(t) -> None:
 def _feel(client, name: str) -> dict[str, Any]:
     """Axis `name`'s settings a row and the editor show, as the mirror holds
     them: its rest and MIDI out by name, the rest value, channel and CC
-    number, and its centring, dead zone and curve."""
+    number."""
     p = f"{GROUP}.{name}"
     out: dict[str, Any] = {}
     for key in ("rest", "out"):
         out[key] = _choice(client, f"{p}.{key}")
-    for key in ("rest_value", "channel", "number", "bipolar", "deadzone", "curve"):
+    for key in ("rest_value", "channel", "number"):
         out[key] = client.base(f"{p}.{key}")
     return out
 
@@ -935,7 +937,7 @@ def _transfer(points, st) -> None:
                           "shape it; the red dot is the hand now.")
 
 
-def _calibrate(client, h, k: int) -> None:
+def _calibrate(client, h, k: int | None) -> None:
     imgui.separator()
     ui._micro("calibrate")
     t = h["tracker"]
@@ -963,8 +965,10 @@ def _calibrate(client, h, k: int) -> None:
             ui.tooltip("Every axis's range back to its default, and the box "
                               "opened: a hand counts wherever the tracker sees it. "
                               "Another sweep sets both again.")
-    st, a = t["axes"][k], h["axes"][k]
-    imgui.text_disabled(f"{a['name']}: {st['lo']:.1f} … {st['hi']:.1f} {FEATURES[a['feature']][0]}")
+    if k is not None:
+        st, a = t["axes"][k], h["axes"][k]
+        imgui.text_disabled(f"{a['name']}: {st['lo']:.1f} … {st['hi']:.1f} "
+                            f"{FEATURES[a['feature']][0]}")
     said = _box_text(t["box"])
     imgui.text_disabled(f"box {said}" if said else "box open")
     _level(client, h)

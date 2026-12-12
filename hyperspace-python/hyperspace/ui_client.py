@@ -38,6 +38,7 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable
+from types import SimpleNamespace
 from typing import Any
 
 from imgui_bundle import imgui
@@ -573,8 +574,9 @@ def _buttons_down() -> bool:
 
 
 class _PanelDeck:
-    """The deck a panel's own client lands on: its registry, and the Learn
-    and the device list the panel holds; no table, so no performer."""
+    """The deck a panel's own client lands on: its registry, and the Learn,
+    the renderer and the device list the panel holds (`HeldDevices` when it
+    holds none); no table, so no performer."""
 
     table = router = None
 
@@ -587,7 +589,30 @@ class _PanelDeck:
 
     @property
     def devices(self) -> Any:
-        return getattr(self.panel, "devices", None)
+        got = getattr(self.panel, "devices", None)
+        return got if got is not None else HeldDevices(self.panel)
+
+    @property
+    def renderer(self) -> Any:
+        return getattr(self.panel, "renderer", None)
+
+
+class HeldDevices:
+    """The device list as a deck over a panel reads it when the panel holds
+    none: the hands tracker and setup the panel holds now, the tracker under
+    the role ``hands``, as `app.main` points the panel at the list's."""
+
+    def __init__(self, panel: Any):
+        self.panel = panel
+
+    @property
+    def devices(self) -> list[Any]:
+        io = getattr(self.panel, "hands", None)
+        return [] if io is None else [SimpleNamespace(kind="hands", role="hands", io=io)]
+
+    @property
+    def ctx(self) -> Any:
+        return SimpleNamespace(hand_settings=getattr(self.panel, "hand_settings", None))
 
 
 def frame(panel: Any) -> None:

@@ -6,6 +6,7 @@ calibration buttons are the tracker's verb."""
 from __future__ import annotations
 
 import copy
+from types import SimpleNamespace as NS
 
 from support.ui_shell import build_rig, page_frame
 
@@ -54,3 +55,15 @@ def test_a_hand_rows_gate_is_the_tables_gate_and_solo_the_trackers_verb(tmp_path
         hp._tell(client, h, "solo", axis=2)
         _frames(rig)
         assert rig.panel.hands.solo == 2
+
+
+def test_a_panel_with_no_client_of_its_hosts_reads_the_hands_and_a_ghosts_error(tmp_path):
+    with build_rig(tmp_path) as rig:
+        del rig.panel.__dict__["client"]            # a tool's panel: its own client
+        rig.panel.renderer = NS(made_ghosts=lambda: {"hands.1": NS(error="ghost: no GL")})
+        client = ui_client.of(rig.panel)
+        h = client.hands()
+        assert h["role"] == "hands" and h["tracker"]["status"] == "tracking"
+        assert client.render_error("ghost:hands.1") == "ghost: no GL"
+        rig.panel.hands = None
+        assert client.hands()["tracker"] is None and client.hands()["axes"]
