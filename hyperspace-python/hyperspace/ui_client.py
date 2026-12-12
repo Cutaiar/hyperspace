@@ -612,6 +612,19 @@ class PanelClient:
         read at once. None: no table."""
         got = self.api.desk_offer(self.me)
         return got if isinstance(got, dict) else None
+
+    def desk_lines(self) -> dict[str, Any] | None:
+        """The table's MIDI rows as ROUTING lists them, a line each, the picked
+        control's marked (`Surface.desk_lines`), read at once. None: no table."""
+        got = self.api.desk_lines(self.me)
+        return got if isinstance(got, dict) else None
+
+    def params(self, rule: str, **args: Any) -> list[dict[str, Any]]:
+        """The params picker rule `rule` keeps, each as a picker draws it
+        (`Surface.params`: ``ids`` narrows them, ``but`` leaves one out), read
+        at once; none when refused."""
+        got = self.api.params(self.me, rule, **args)
+        return got if isinstance(got, list) else []
     def routing(self, fresh: bool = False) -> dict[str, Any]:
         """The deck's routes, macros, modifiers and sinks as ROUTING draws
         them (`Surface.routing`), read once a frame and again after a write
