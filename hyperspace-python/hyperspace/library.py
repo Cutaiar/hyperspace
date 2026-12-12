@@ -138,6 +138,8 @@ SLOTS = 24                # the bank: F1–F8, then the desk's clip rows 4 and 5
 # triggers are declared (params may not import library); `library.F_KEYS`
 # is the name the rest of the app reads.
 LOADABLE = "loadable"       # the loadable patches' group and folder, a document kind (loadable.py)
+# the new loadable patch's name (`LoadedPatch.new`), until it is saved
+UNTITLED_PATCH = "untitled"
 # <root>/patches/<slug>.json: the patches — a group of nodes
 # and its boundary, saved once, spawned anywhere (patches.py). A document
 # kind of the library's own (`Library.__init__`), so the folder lists,
@@ -3463,6 +3465,22 @@ class Library:
             ref = self.resolved(group, {})
         snap = reg.snapshot(group)
         return any(not undo.alike(snap.get(k), v) for k, v in ref.items())
+
+    def unsaved(self, group: str) -> bool:
+        """Was the group's loaded patch never opened from a file: `new`'s blank
+        one or the launch's default (`LoadedPatch.unsaved`), or a name with no
+        file behind it? Its save is then a save-as, so a look nobody opened
+        from disk never writes over the file that happens to share its name (a
+        library with a patch called `untitled` or `hypercube` keeps it). The
+        flag is the landing's, carried by the undo marks (`Marks`), so undoing
+        New hands back a patch with a file and its save writes that file.
+        Only the loadable patches can be unsaved."""
+        loaded = getattr(self, "loaded_patch", None) if group == LOADABLE else None
+        if loaded is None:
+            return False
+        cur = self.current(group)
+        return bool(getattr(loaded, "unsaved", False)) or (
+            cur == UNTITLED_PATCH and self.path_of(group, cur) is None)
 
     def reset(self, group: str) -> str | None:
         """Back to the group's default loadable patch (or its fresh values)."""
