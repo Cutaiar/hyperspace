@@ -9,7 +9,8 @@ writes.
 The panel is `PANEL`: the `ui*.py` modules and `hands/panel.py`.
 `graphview.py` is the engine's edit layer, so a call into it is an engine
 site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
-`fonts`) and the control API (`API`: `surface`) are neither side. Every
+`fonts`, and `pinch`, the trackpad's input to the panel's windows) and the
+control API (`API`: `surface`) are neither side. Every
 other module of the package is the engine.
 
 A **site** is one maximal expression the panel evaluates against the engine:
@@ -66,13 +67,13 @@ ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "hyperspace"
 SCHEMA = "hyperspace.panel-reach/2"
 
-LIBS = ("dkit", "imgui_gl", "fonts")
+LIBS = ("dkit", "imgui_gl", "fonts", "pinch")
 # the control API: what the panel is meant to call, so a call into it is no reach
 API = ("surface",)
 BASELINE = Path(__file__).resolve().parent / "panel_reach_baseline.json"
 RATCHET = ("reaches", "undo")
 # how `ratchet_counts` measures: a change to the scan that moves the counts bumps it
-RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/1"
+RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/2"
 
 
 def panel_files(pkg: Path = PKG) -> list[Path]:
