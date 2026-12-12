@@ -43,6 +43,12 @@ The verbs and their arguments (`VERBS`):
   is false and its routes unless ``routes`` is; ``sink``: `id` sent out on
   ``port``; ``map``: the picked desk control put on `id`. Learn's verbs
   (`learns`), each a batch of its own, in the ``panel`` role alone.
+- ``rename``: analyzer `id` named ``name``; ``retap``: it listens to
+  ``channels``, a list of its interface's channels; ``add_analyzer``: a new
+  analyzer on interface `id`, on band patch ``patch`` when given;
+  ``band_patch``: band patch ``patch`` opened on analyzer `id`. The shared
+  device list's edits (`analyzers`), each a batch of its own, in the
+  ``panel`` role alone.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it. The edit layer's verbs
@@ -87,12 +93,18 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unbind": ((), ("desk", "routes")),
     "sink": (("port",), ()),
     "map": ((), ()),
+    "rename": (("name",), ()),
+    "retap": (("channels",), ()),
+    "add_analyzer": ((), ("patch",)),
+    "band_patch": (("patch",), ()),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
+# an interface's analyzers on the shared device list (`analyzers`)
+DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch")
 # the verbs that may name no id, and those that are a batch of their own
 NO_ID = ("undo", "redo", "select", "disarm")
-ALONE = ("undo", "redo", "answer", *LEARN_VERBS)
+ALONE = ("undo", "redo", "answer", *LEARN_VERBS, *DEVICE_VERBS)
 GRAPH_VERBS = ("wire", "unwire", "drop")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without

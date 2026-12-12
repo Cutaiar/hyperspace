@@ -48,9 +48,20 @@ from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import is_macro
-from . import learns, streams
+from . import analyzers, learns, streams
 from .clients import PANEL, PERFORMER, ROLES, Client
-from .commands import ALONE, GRAPH_VERBS, LEARN_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
+from .commands import (
+    ALONE,
+    DEVICE_VERBS,
+    GRAPH_VERBS,
+    LEARN_VERBS,
+    NO_ID,
+    UNITS,
+    Batch,
+    Command,
+    Reply,
+    finite,
+)
 from .glide import Glide, Hold
 from .questions import Asked, standing
 from .read import (
@@ -83,6 +94,7 @@ from .refusal import (
     NOT_YOURS,
     NOTHING,
     REFUSED,
+    ROLE,
     STALE_EPOCH,
     STALE_WORDS,
     Refusal,
@@ -120,6 +132,11 @@ class Surface:
     # the frame's time, as the scene-setter slot last stepped it (`step`): when a
     # ramp landed this frame starts
     now: float = 0.0
+    # the shared device list (`devices.DeviceRegistry`) and the analyzers'
+    # band patches (`control.Control`) the device verbs read and edit; the app
+    # hands both over, None: no device list
+    devices: Any = None
+    control: Any = None
 
     def __init__(self, *, meta: Any = None, deck: Any = None, audio: Any = None):
         if meta is None and deck is None:
@@ -227,6 +244,36 @@ class Surface:
         none is. What marks a control the feed does not watch (a trigger)."""
         return learning(self, by)
 
+    def interface(self, by: Client, role: str) -> dict[str, Any] | Refusal:
+        """Interface `role` and its analyzers as the shared device list holds
+        them (`analyzers.interface`); the ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the device list")
+        return analyzers.interface(*self._listed(self.deck_of(by)), role)
+
+    def editable(self, by: Client) -> bool | Refusal:
+        """Has this Mac a device list a client may edit (`analyzers.editable`);
+        the ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the device list")
+        return analyzers.editable(self._listed(self.deck_of(by))[0])
+
+    def band_patch(self, by: Client, role: str) -> dict[str, Any] | None | Refusal:
+        """The band patch analyzer `role` is on (`analyzers.band_patch`); the
+        ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the band patches")
+        return analyzers.band_patch(self._listed(self.deck_of(by))[1], role)
+
+    def _listed(self, deck: Any) -> tuple[Any, Any]:
+        """The device list and the band patches' control: the ones the app
+        handed over, else, on a surface of one deck and no meta controller,
+        that deck's own."""
+        if self.meta is None:
+            return (self.devices if self.devices is not None else getattr(deck, "devices", None),
+                    self.control if self.control is not None else getattr(deck, "control", None))
+        return self.devices, self.control
+
     def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
         """What changed of `by`'s watched ids since it last took them."""
         feed = getattr(by, "feed", None)
@@ -302,7 +349,7 @@ class Surface:
             landings.append(got)
             if cmd.verb in GRAPH_VERBS:
                 stacks.add("graph")
-            elif cmd.verb not in NO_ID and cmd.verb not in LEARN_VERBS and _watched(deck, cmd.id):
+            elif cmd.verb not in (*NO_ID, *LEARN_VERBS, *DEVICE_VERBS) and _watched(deck, cmd.id):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
             return self._reply(deck, dry=True,
@@ -398,7 +445,7 @@ class Surface:
         select, an undo, a redo, an answer or a Learn verb writes no base of
         its own: none for those; a table they change is a `table` event)."""
         ids = list(dict.fromkeys(x.id for x in commands
-                                 if x.verb not in (*NO_ID, "answer", *LEARN_VERBS)))
+                                 if x.verb not in (*NO_ID, "answer", *LEARN_VERBS, *DEVICE_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
 
@@ -494,6 +541,8 @@ class Surface:
             return self._answer(c, cmd)
         if cmd.verb in LEARN_VERBS:
             return learns.check(deck, cmd, self.words(deck))
+        if cmd.verb in DEVICE_VERBS:
+            return analyzers.check(*self._listed(deck), cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
