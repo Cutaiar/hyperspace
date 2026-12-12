@@ -384,6 +384,19 @@ class PanelClient:
         got = self.api.effects(self.me, query)
         return got if isinstance(got, dict) else None
 
+    def picker(self) -> list[dict[str, Any]]:
+        """The right-click picker's render items, in their groups' order
+        (`Surface.picker`), read at once; none when refused."""
+        got = self.api.picker(self.me)
+        return got if isinstance(got, list) else []
+
+    def patches(self) -> list[dict[str, Any]] | None:
+        """The library's patches as GRAPH's browser lists them (`Surface.patches`),
+        read at once: it reads their folder, so a page asks it on a poll. None:
+        refused."""
+        got = self.api.patches(self.me)
+        return got if isinstance(got, list) else None
+
     def picture(self, kind: str, pid: str, at: float | None = None) -> dict[str, Any] | None:
         """Picture `pid` of `kind`: its texture handle and cell (`Surface.picture`);
         None while it is not made, or refused."""
@@ -615,6 +628,19 @@ class PanelClient:
         read at once. None: no table."""
         got = self.api.desk_offer(self.me)
         return got if isinstance(got, dict) else None
+
+    def desk_lines(self) -> dict[str, Any] | None:
+        """The table's MIDI rows as ROUTING lists them, a line each, the picked
+        control's marked (`Surface.desk_lines`), read at once. None: no table."""
+        got = self.api.desk_lines(self.me)
+        return got if isinstance(got, dict) else None
+
+    def params(self, rule: str, **args: Any) -> list[dict[str, Any]]:
+        """The params picker rule `rule` keeps, each as a picker draws it
+        (`Surface.params`: ``ids`` narrows them, ``but`` leaves one out), read
+        at once; none when refused."""
+        got = self.api.params(self.me, rule, **args)
+        return got if isinstance(got, list) else []
     def routing(self, fresh: bool = False) -> dict[str, Any]:
         """The deck's routes, macros, modifiers and sinks as ROUTING draws
         them (`Surface.routing`), read once a frame and again after a write
