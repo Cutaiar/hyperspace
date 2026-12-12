@@ -48,9 +48,21 @@ from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import is_macro
-from . import learns
+from . import learns, pictures
+from . import library as libverbs
 from .clients import PANEL, PERFORMER, ROLES, Client
-from .commands import ALONE, GRAPH_VERBS, LEARN_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
+from .commands import (
+    ALONE,
+    GRAPH_VERBS,
+    LEARN_VERBS,
+    LIBRARY_VERBS,
+    NO_ID,
+    UNITS,
+    Batch,
+    Command,
+    Reply,
+    finite,
+)
 from .glide import Glide, Hold
 from .questions import Asked, standing
 from .read import (
@@ -197,6 +209,29 @@ class Surface:
         last[by.id] = self.now
         return None
 
+    def library(self, by: Client, group: str) -> dict[str, Any] | Refusal:
+        """Group `group` of `by`'s deck as a strip shows it (`library.read`):
+        its current patch, whether it has moved off it, whether that patch has
+        a file, its default. Cheap enough to read a frame."""
+        return libverbs.read(self, by, group)
+
+    def picture(self, by: Client, kind: str, pid: str,
+                at: float | None = None) -> dict[str, Any] | None | Refusal:
+        """Picture `pid` of `kind` by name (`pictures.picture`): its texture's
+        handle on the render context and its cell; None while not made yet."""
+        return pictures.picture(self, by, kind, pid, at)
+
+    def ask_pictures(self, by: Client, kind: str, ids: Any, play: str | None = None) -> Refusal | None:
+        """`by` shows these pictures this frame, and plays `play`'s loop (`pictures.ask`)."""
+        if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
+            return Refusal(BAD_COMMAND, "a picture ask is a list of ids")
+        return pictures.ask(self, by, kind, ids, play)
+
+    def effects(self, by: Client, query: str = "") -> dict[str, Any] | Refusal:
+        """The effect files `by`'s deck can add, by family, answering `query`
+        (`pictures.effects`)."""
+        return pictures.effects(self, by, query)
+
     def events(self, since: int, run: str | None = None) -> dict[str, Any]:
         """The events after sequence number `since` in the log named `run`
         (`read.Watch.since`; the snapshot gives both)."""
@@ -278,7 +313,8 @@ class Surface:
                 gesture.close()
             return self._refused(r, deck)
 
-        alone = [x.verb for x in batch.commands if x.verb in ALONE or x.verb in GRAPH_VERBS]
+        alone = [x.verb for x in batch.commands
+                 if x.verb in ALONE or x.verb in GRAPH_VERBS or x.verb in LIBRARY_VERBS]
         if alone and (len(batch.commands) > 1 or batch.gesture is not None):
             return refused(Refusal(BAD_COMMAND, f"{alone[0]} is a batch of its own, in no gesture"))
         landings: list[Landing] = []
@@ -294,7 +330,8 @@ class Surface:
             landings.append(got)
             if cmd.verb in GRAPH_VERBS:
                 stacks.add("graph")
-            elif cmd.verb not in NO_ID and cmd.verb not in LEARN_VERBS and _watched(deck, cmd.id):
+            elif (cmd.verb not in NO_ID and cmd.verb not in LEARN_VERBS
+                  and cmd.verb not in LIBRARY_VERBS and _watched(deck, cmd.id)):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
             return self._reply(deck, dry=True,
@@ -388,11 +425,17 @@ class Surface:
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
         select, an undo, a redo, an answer or a Learn verb writes no base of
-        its own: none for those; a table they change is a `table` event)."""
+        its own: none for those; a table they change is a `table` event), and
+        a `library` event for each library verb, its verb and group: a load
+        writes the group's values, which a reader reads again."""
         ids = list(dict.fromkeys(x.id for x in commands
-                                 if x.verb not in (*NO_ID, "answer", *LEARN_VERBS)))
+                                 if x.verb not in (*NO_ID, "answer", *LEARN_VERBS, *LIBRARY_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
+        for x in commands:
+            if x.verb in LIBRARY_VERBS:
+                self.watched.say({"kind": "library", "by": c.id, "deck": self.words(deck),
+                                  "verb": x.verb, "group": x.id})
 
     # ---- the glides, once a frame ----
 
@@ -490,6 +533,8 @@ class Surface:
             return self._undo(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
             return self._graph(c, deck, cmd)
+        if cmd.verb in LIBRARY_VERBS:
+            return libverbs.check(self, deck, cmd)
         p = deck.reg.get(cmd.id)
         if p is None:
             return Refusal(NO_PARAM, f"there is no param {cmd.id} on {self.words(deck)}")
