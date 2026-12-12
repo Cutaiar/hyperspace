@@ -2882,9 +2882,9 @@ class Panel:
         open is one disabled line saying why; under the blocks, the last
         edit's words and which output paces the loop and the frame's size.
         `rows`: the displays have rows, where an open window's flips are."""
-        slots = got["outputs"]
-        if not slots:
+        if not got["listed"]:
             return
+        slots = got["outputs"]
         several = len(slots) > 1
         master, said, alls = got["master"], got["said"], got["all"]
         # (the blocks' rows closer together: four windows of four rows each,

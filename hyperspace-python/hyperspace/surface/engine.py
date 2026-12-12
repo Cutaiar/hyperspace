@@ -1305,7 +1305,8 @@ class Surface:
             return e
 
         if cmd.verb == "picture" and (why := outputs.check(
-                gs.spec, deck.reg, cmd.id, cmd.args.get("show"))) is not None:
+                gs.spec, deck.reg, cmd.id, cmd.args.get("show"),
+                rgraph.bus_cuts_of(lp))) is not None:
             return why
         slots = media.handle(self, deck, "outputs") or ()
 

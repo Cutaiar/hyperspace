@@ -12,7 +12,8 @@ present's ``error``, its own ``dim``, its picture port, and while drawn its
 "shows:" line (``shows``), what it shows in words (``words``), why it is
 black (``black``, "" when it is not) and where its hands come from
 (``hands``); then the first output's frame size (``frame``) and the output
-that paces the loop (``pace``). Every block reads the wired frame the
+that paces the loop (``pace``), and how many outputs the config lists
+(``listed``), All outputs' block drawn while there is any. Every block reads the wired frame the
 GRAPH page edits (`graphview.page_spec`).
 
 `black(surface, by)` is the outputs the footer names on every page: those
@@ -26,7 +27,8 @@ item as ``[name, words]``.
 
 ``picture`` (`id`: the port, ``show``: one of its choices by name) is a
 graph verb (`engine.Surface._graph`): `graphview.set_picture` sets what the
-port shows, one undo step on the graph's stack. The ports are a window's
+port shows, one undo step on the graph's stack; a pick the port shows
+already is refused, as it would land nothing. The ports are a window's
 (``output.N.image``), All outputs' and the look-back's capture.
 
 Reads are the ``panel`` role's alone, as the outputs are. Imports
@@ -34,6 +36,7 @@ Reads are the ``panel`` role's alone, as the outputs are. Imports
 
 from __future__ import annotations
 
+import weakref
 from typing import Any
 
 from .. import graphview
@@ -50,7 +53,7 @@ from ..graph import (
 )
 from .clients import PANEL
 from .media import handle
-from .refusal import BAD_VALUE, ROLE, Refusal
+from .refusal import BAD_VALUE, REFUSED, ROLE, Refusal
 
 GROUND_WORDS = "nothing — its ground"
 ALL_PORT = f"{ALL_OUTPUTS}.image"
@@ -58,6 +61,7 @@ CAPTURE_PORT = "lookback.image"
 NO_PORT = ("picture names a picture port: a window's (output.N.image), {all} or {capture}, "
            "not {port!r}")
 NO_CHOICE = "{port} shows none of {show!r}: it may show {choices}"
+ALREADY = "{port} shows {show!r} already"
 
 
 def shows_line(spec, n: int | None, slots=(), bus_cuts=None) -> str:
@@ -214,6 +218,7 @@ def read(surface: Any, by: Any) -> dict[str, Any] | Refusal:
         "outputs": outs,
         "frame": list(first) if first else None,
         "pace": next((sl.n for sl in slots_all if sl.opened), 1),
+        "listed": len(slots_all),
     }
 
 
@@ -228,20 +233,29 @@ def black(surface: Any, by: Any) -> list[int] | Refusal:
     master = _master(deck)
     wiring, _ = wired(deck)
     cuts = bus_cuts_of(getattr(deck, "loaded_patch", None))
-    kept = surface.__dict__.setdefault("_black_kept", {})
+    kept = _kept(surface, deck)
     out = []
     for sl in handle(surface, deck, "outputs") or ():
         if not _drawn(sl):
             continue
         sw = sl.switches
         of = (output_shows, sw.picture, sw.dim, master, cuts)
-        got = kept.get((id(deck), sl.n))
+        got = kept.get(sl.n)
         if got is None or got[0] is not wiring or got[1] != of:
-            got = kept[(id(deck), sl.n)] = (wiring, of, output_shows(
+            got = kept[sl.n] = (wiring, of, output_shows(
                 sw, master, wiring, n=sl.n, bus_cuts=cuts)[1])
         if got[2] not in ("", "master"):
             out.append(sl.n)
     return out
+
+
+def _kept(surface: Any, deck: Any) -> dict:
+    """`black`'s kept reasons for `deck`'s outputs, by number, gone with the deck."""
+    decks = surface.__dict__.setdefault("_black_kept", weakref.WeakKeyDictionary())
+    try:
+        return decks.setdefault(deck, {})
+    except TypeError:               # a deck no weak reference reaches keeps nothing
+        return {}
 
 
 def is_port(port: Any) -> bool:
@@ -268,13 +282,17 @@ def choices(surface: Any, by: Any, port: Any) -> dict[str, Any] | Refusal:
                         for item in graphview.picture_choices(frame, port, deck.reg)]}
 
 
-def check(spec: Any, reg: Any, port: Any, show: Any) -> Refusal | None:
+def check(spec: Any, reg: Any, port: Any, show: Any, bus_cuts: Any = None) -> Refusal | None:
     """``picture`` on `port` showing `show`, checked against the loaded
-    graph `spec` and the registry its channels are on: why not, or None."""
+    graph `spec`, the registry its channels are on and the bus cuts: why
+    not, or None."""
     if not is_port(port):
         return Refusal(BAD_VALUE, NO_PORT.format(all=ALL_PORT, capture=CAPTURE_PORT, port=port))
-    picks = graphview.picture_choices(graphview.page_spec(spec), port, reg)
+    frame = graphview.page_spec(spec)
+    picks = graphview.picture_choices(frame, port, reg)
     if show not in picks:
         return Refusal(BAD_VALUE, NO_CHOICE.format(port=port, show=show,
                                                    choices=", ".join(map(repr, picks))))
+    if graphview.picture_now(frame, port, bus_cuts) == show:
+        return Refusal(REFUSED, ALREADY.format(port=port, show=show))
     return None

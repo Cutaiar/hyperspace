@@ -76,6 +76,11 @@ def test_the_page_reads_each_output_in_words(rig):
     assert not one["drawn"] and one["missing"] == "screen 1 is not connected" and "shows" not in one
     assert two["black"] == "nothing" and two["words"] == "black — its picture is muted"
     assert rig.api.black_outputs(panel) == [2]
+    # with no output drawn or missing the config still lists them, and All outputs' block stays
+    rig.slots[0].missing = ""
+    rig.slots[1].opened = False
+    got = rig.api.outputs_page(panel)
+    assert got["outputs"] == [] and got["listed"] == 2 and got["all"]["shows"]
 
 
 def test_the_reads_are_the_panels_alone(rig):
@@ -121,6 +126,11 @@ def test_a_pick_no_port_offers_or_no_picture_port_is_refused_and_lands_nothing(r
                 _pick("output.1.hands", "scene")):
         got = _send(rig, panel, cmd)
         assert not got.ok and got.refusal.code == "bad-value", cmd
+    assert _doc(rig) == before
+    now = rig.api.picture_choices(panel, "output.1.image")["now"]
+    got = _send(rig, panel, _pick("output.1.image", now))
+    assert not got.ok and got.refusal.code == "refused"
+    assert got.refusal.words == f"output.1.image shows {now!r} already"
     assert _doc(rig) == before
 
 
