@@ -26,7 +26,7 @@ from hyperspace.fx import FxState
 from hyperspace.outputs import Switches
 from hyperspace.params import Registry, declare_nodes
 from hyperspace.routing import Binding
-from hyperspace.surface import effects
+from hyperspace.surface import Command, effects
 
 from ._2 import build, every_file, node_mode_view, owner_of, pane_words, thru
 from ._3 import list_analyzer
@@ -163,7 +163,7 @@ def test_the_canvas_has_one_node_per_channel_the_patch_has(shell_rig, monkeypatc
     assert graphview.spec_name("rout:channel.e", g) == ("channel.e", None)  # not in the graph
 
     # the page draws a channel the picker makes, and every one the patch has
-    assert ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "channel") is None
+    assert ui_graph.add_render(rig.panel, "channel") is None
     frame(rig.panel, "graph")
     frame(rig.panel, "graph")
     drawn = drawn_ids(rig, monkeypatch)
@@ -545,8 +545,8 @@ def test_a_picture_cable_of_the_read_names_its_wire(shell_rig):  # noqa: F811
 
 
 def test_a_drags_refusal_keeps_the_frames_read_and_a_landing_drops_it(shell_rig, monkeypatch):  # noqa: F811
-    """A value drag asks the edit layer its refusal every frame: that reads the graph
-    no second time. A cable landed by the edit layer in place is read again."""
+    """A value drag asks its refusal every frame (a dry ``connect``): that reads the
+    graph no second time. A cable that lands is read again."""
     panel = shell_rig.panel
     frame(panel, "graph")
     client = ui_client.of(panel)
@@ -557,9 +557,7 @@ def test_a_drags_refusal_keeps_the_frames_read_and_a_landing_drops_it(shell_rig,
     p = next(q for q in shell_rig.reg if q.modulatable and not q.alias
              and ui_graph.view_of(panel).pins.get(f"mod:{q.id}"))
     for _ in range(3):                      # the drag's frames
-        e = ui_graph.edit_of(panel)
-        e.refusal("out:lane@analyzer:3", f"mod:{p.id}")
-        ui_graph.render_edit(panel)
+        client.would(Command("connect", f"mod:{p.id}", {"from": "out:lane@analyzer:3"}))
         assert ui_graph.view_of(panel) is view
     assert asks == []
     ui_graph.connect(panel, "out:lane@analyzer:3", f"mod:{p.id}")

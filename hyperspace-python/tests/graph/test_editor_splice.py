@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 
 import frame_runs
 import pytest
-from support.graph_edit import _section, free_rig
+from support.graph_edit import _section, free_rig, panel_edit
 from support.graphview import views
 from support.loadable import put
 from support.ui_shell import frame
@@ -211,7 +211,7 @@ def test_a_source_dropped_on_a_cable_takes_it_over(rig, monkeypatch, tmp_path):
     # the old wire gone, the scene kept, and the line says it feeds nothing now
     gs, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
     st = ui_graph._state(rig.panel)
-    assert ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "channel",
+    assert ui_graph.add_render(rig.panel, "channel",
                                None, (250.0, 400.0)) is None      # media > channel: channel.a
     for _ in range(60):                 # (the editor's glide to the selection, run out)
         frame(rig.panel)
@@ -520,7 +520,7 @@ def test_the_cable_menu_and_place_node_insert_any_kind_by_its_table(rig, tmp_pat
     c = next(c for c in view.cables if c.dst_port == "rin:composite.1/over")
     assert ui_graph.insert_node(rig.panel, c, "delay", at=(1.0, 2.0)) is None
     assert wires_of(rig.lib) >= {("acid.1.slot.1", "delay.1.image"), ("delay.1", "composite.1.over")}
-    e = ui_graph.render_edit(rig.panel)
+    e = panel_edit(rig.panel)
     assert {k: why for k, _, why in graphview.insert_items(e)}["pattern"] is None
     assert e.add_node("pattern") is None
     items = {k: why for k, _, why in graphview.insert_items(e)}

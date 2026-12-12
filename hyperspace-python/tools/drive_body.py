@@ -17,7 +17,7 @@ import math
 import sys
 from pathlib import Path
 
-from hyperspace import ui_graph
+from support.graph_edit import panel_edit
 
 ROLE = "rec"
 
@@ -25,7 +25,7 @@ ROLE = "rec"
 def script(d, panel):
     reg = panel.reg
     yield from d.wait(30)
-    e = ui_graph.render_edit(panel)
+    e = panel_edit(panel)
     for step in (lambda: e.add_node("cloud"), lambda: e.set_cloud_device("cloud", ROLE),
                  lambda: e.wire("rout:cloud", "rin:scene/geometry"),
                  lambda: e.add_node("bodymask"),

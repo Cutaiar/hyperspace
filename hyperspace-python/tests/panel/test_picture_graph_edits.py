@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from support.graph_edit import free_rig
+from support.graph_edit import free_rig, panel_edit
 from support.graph_wires import _edit_rig
 from support.loadable import put
 from support.media_loadable import save_text
@@ -83,7 +83,7 @@ def test_keying_a_node_is_one_undo_step_that_saves_and_reloads(edit_rig, shell_r
     # the selection: a keyed scene's and a keyed effect's knobs are on their
     # own canvas nodes, and no node of their own appears for them
     panel.library.loaded_patch.new((0.0, 0.0))
-    e = ui_graph.render_edit(panel)
+    e = panel_edit(panel)
     assert e.insert_effect(("scene", "output.all.image"), "fade") is None
     assert e.set_key("scene", True) is None and e.set_key("fade.1", True) is None
     for _ in range(2):

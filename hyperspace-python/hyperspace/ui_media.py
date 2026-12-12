@@ -619,7 +619,7 @@ def intake(panel, paths) -> str:
     chans = channels(panel)
     if not chans:
         from . import ui_graph  # (GRAPH's edit; imported late: a cycle)
-        why = ui_graph.add_render(panel, ui_graph.render_edit(panel), "channel")
+        why = ui_graph.add_render(panel, "channel")
         chans = channels(panel)
         if why is not None or not chans:
             st["said"] = why or "no channel to put it in"
@@ -988,14 +988,14 @@ def keyed(panel, c: str) -> bool:
 
 
 def set_keyed(panel, c: str, on: bool) -> str | None:
-    """Black is clear on channel `c`, or off: GRAPH's edit on its node
-    (`graphview.Edit.set_key`), one undo step. The refusal, or None."""
+    """Black is clear on channel `c`, or off: GRAPH's node verb on its node
+    (``set_node`` with ``key``), one undo step, said on GRAPH's head. The
+    refusal, or None."""
     from . import ui_graph  # (the page's edits are GRAPH's; imported late: a cycle)
     ch = channels(panel).get(c)
     if ch is None:
         return f"channel {c.upper()} is not this patch's"
-    return ui_graph._render_said(panel, ui_graph.render_edit(panel),
-                                 lambda e: e.set_key(ch["node"], on))
+    return ui_graph.set_node(panel, ch["node"], "key", on)
 
 
 def _key(panel, c: str, ch: dict) -> None:

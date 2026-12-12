@@ -27,6 +27,7 @@ from typing import Any
 
 from .nodespec import (
     FED_BY_NOTHING,
+    GROUND,
     NODE_MODE_RGB,  # noqa: F401 — read as graphmodel.NODE_MODE_RGB
     SWITCH_PORTS,
     WIRE_ITS_INPUT,
@@ -239,7 +240,13 @@ class NodeWords:
     (`inputs`); whether it is the first hands node, whose
     pane is the hands page (`hands`); and a point cloud's device role
     (`device`, "" none), the roles its pick offers ("" last, `devices`) and
-    which of them this Mac lists (`listed`)."""
+    which of them this Mac lists (`listed`). And a picture node's words
+    for a drag: what it takes when nothing feeds it (`needs`: "a field", "a
+    picture"; `graphview.needs_input`), why it never goes onto a cable
+    (`never`, "" when it may; `graphview.drop_refusal`), the inlets a drop
+    asks between (`asks`, a composite's under and over; `inlet_choices`)
+    and whether it takes a cable over, making a picture from none
+    (`source`, `is_source`)."""
 
     canvas: str = ""
     head: str = ""
@@ -251,6 +258,10 @@ class NodeWords:
     device: str = ""
     devices: tuple[str, ...] = ()
     listed: tuple[str, ...] = ()
+    needs: str = ""
+    never: str = ""
+    asks: tuple[str, ...] = ()
+    source: bool = False
 
 
 @dataclass
@@ -351,6 +362,22 @@ class VCable:
     # a route node mode holds off: what is true of it after a leave
     # (`graphview.routes_held`); "" for any other cable
     held: str = ""
+    # a client's view: the depths its menu offers a field wire into a knob,
+    # each with its words (`graphview.depth_choices`); none for any other
+    depths: tuple[tuple[float, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class LayoutMap:
+    """One of the engine's two layout maps as a client reads it: the loaded
+    patch's or the open show's (`library.layout_map`). `token` names the map's
+    owner for as long as it lives, `serial` the load that gave it its places
+    (a load moves it, an undo of the load puts it back), and `places` its
+    positions, node id → [x, y] in layout units."""
+
+    token: int
+    serial: int
+    places: Mapping[str, Any]
 
 
 @dataclass
@@ -364,7 +391,8 @@ class View:
     which deck it is of (1 or 2) and the name its loaded patch landed as
     (None for none); `pin_pictures`, each output pin whose picture is a render
     node of its own (`graphview.pin_picture`: a segment's `fg` and `bg`), by
-    the pin, its node's name."""
+    the pin, its node's name; `layouts`, the loaded patch's layout map and the
+    open show's (`LayoutMap`, None where there is none)."""
 
     nodes: list[VNode] = field(default_factory=list)
     cables: list[VCable] = field(default_factory=list)
@@ -380,6 +408,7 @@ class View:
     epoch: int = 0
     landing: tuple[int, str | None] = (0, None)
     pin_pictures: dict[str, str] = field(default_factory=dict)
+    layouts: tuple[LayoutMap | None, LayoutMap | None] = (None, None)
 
     def group(self, gid: str):
         """Group `gid` (a `VGroup`), or None."""
@@ -856,12 +885,108 @@ def scene_links(wires: Iterable[Any], name: str) -> tuple[list[str], list[str], 
     return drawn, seen, onward
 
 
-# ---------------------------------------------------------------- a collapsed node's lines
+# ---------------------------------------------------------------- GRAPH's words
+#
+# What the page and the edit layer both say: the words on a node, a cable,
+# a menu and a refusal, and the lines a collapsed node shows (`summary`).
+
+# a bank's voice in words (one, many): the picker's entries, the refusals
+BANK_WORDS = {"lfo": ("LFO", "LFOs"), "env": ("envelope", "envelopes")}
+
 
 REACHES_NOTHING = "reaches nothing"     # the spec's canvas word for an unreached node
+
+
 # a faint node fed by nothing and wired onward (`graph.hungry`) — the
 # words the builder's dormant line and the FX pane say
 FED_BY_NOTHING_LINE = f"{FED_BY_NOTHING} — {WIRE_ITS_INPUT}"
+
+
+# the picker's starters ▸ — each a pre-wired group, one
+# undo step, every node and cable ordinary after it. (key, the item's words)
+STARTERS = (("scene", "scene chain"), ("tracers", "tracers"),
+            ("tracers+dream", "tracers + dream"), ("dream", "dream on a picture"),
+            # a delay loop with a blend on a picture
+            # ("feedback", not "echo": `echo.k` is the look-back's frame)
+            ("feedback", "feedback"),
+            # the tracked hands laid over a picture, their guide last
+            ("hands", "hands over"),
+            # channel a segmented, its foreground over the scene
+            ("cut-out", "cut-out"))
+
+
+# the starters a picture cable's menu offers, that cable their picture
+CABLE_STARTERS = ("tracers", "tracers+dream", "dream", "feedback", "hands")
+
+
+FEEDBACK_FEEDS_NOTHING = "feeds nothing: wire its picture somewhere first"
+
+
+# a node's thumbnail by how it is found (`graphview.THUMBS`): a geometry's
+# is the scene that draws it, a hands node's its layer, an output's its window
+SCENE_PIC, LAYER_PIC, WINDOW_PIC = "scene", "layer", "window"
+
+
+# an effect's thumbnail switched to the test card (the node's "card" chip,
+# `ui_graph.card_shown`): not the picture it made but the test card put
+# through it (`render.card_through`). The page asks with this word; no kind
+# has it in `THUMBS`, and a node's own `thumb` stays "picture"
+CARD_PIC = "card"
+
+
+# an effect that reaches nothing (`unreached`, faint) is
+# never built, so it made no picture: its thumbnail is its input — else the
+# test card — put through it at a thumbnail's size (`render.unwired_through`)
+UNWIRED_PIC = "unwired"
+
+
+UNWIRED_WORDS = "reaches nothing: its input, or the test card, through it here"
+
+
+# one fed by nothing (`VNode.unfed`) has no input — the card it is
+UNFED_WORDS = f"{FED_BY_NOTHING}: the test card through it here"
+
+
+THUMB_FAINT = frozenset({SCENE_PIC})     # drawn faint (`ui_graph.FAINT_PIC`)
+
+
+# a scene's side panel: what it draws, through which camera, and where its picture goes
+SCENE_DRAWS = "draws"
+
+
+SCENE_SEEN_THROUGH = "seen through"
+
+
+SCENE_GOES_TO = "picture goes to"
+
+
+SCENE_DRAWS_NOTHING = "nothing wired into geometry: the scene draws nothing"
+
+
+SCENE_NO_CAMERA = "no camera wired into camera: the default camera"
+
+
+SCENE_GOES_NOWHERE = "nowhere: its picture is not wired on"
+
+
+# the ground's node: a source with no entry in the section, so it sits idle
+# (off the canvas, in the picker) whenever no wire names it
+GROUND_ID = f"render:{GROUND}"
+
+
+NODE_MODE_HOLDS = "off: node mode holds this param, back on leave"
+
+
+LEAVE_WORDS = "a node mode cable is no row: leave the node to end it (right-click, or the side pane)"
+
+
+TIP_ROWS = 10              # a bundle's hover lists this many cables, then "+ k more"
+
+
+EXPAND_TO_EDIT = "expand a node to edit its cables"
+
+
+NOTHING_TAKES = "nothing on {label} takes it"
 
 
 def _short(v: float | None) -> str:
@@ -960,3 +1085,111 @@ def switch_pick(n: VNode) -> str:
     live = port.live if port is not None else None
     k = 0 if live is None else round(live * len(SWITCH_PORTS))
     return f"picks in{k}" if 1 <= k <= len(SWITCH_PORTS) else "off"
+
+
+def bundle_tip(view: View, b: VBundle) -> str:
+    """What hovering a bundle of a client's `view` says: "<n> cables:
+    <source port> → <param>, …" (each cable's `words`) — the first
+    `TIP_ROWS`, then "+ k more" — and its reading."""
+    s, d = view.node(b.src), view.node(b.dst)
+    head = f"{s.label if s else b.src}  →  {d.label if d else b.dst}"
+    noun = "cable" if b.count == 1 else "cables"
+    rows = [c.words for c in b.cables[:TIP_ROWS]]
+    more = b.count - len(rows)
+    body = f"{b.count} {noun}: " + ", ".join(rows) + (f", + {more} more" if more > 0 else "")
+    lines = [head, body, f"reading {_short(b.live)}"]
+    if b.dormant:
+        lines.append("dormant")
+    return "\n".join(lines)
+
+
+GROUP_NO_DELETE = ("{name} is a group: Ungroup it from its menu (its nodes stay), or open it "
+                   "and delete its nodes")
+
+
+NO_REMOVE = "no device list on this Mac: nothing removed"
+
+
+PICTURE_NOUNS = {IMAGE: "picture", GEOMETRY: "geometry", MASK: "mask", FIELD: "field",
+                 STACK: "stack", CAMERA: "camera"}   # a saved stack inlet
+
+
+def patch_pins(ports: Iterable[Mapping]) -> tuple[list[dict], list[dict]]:
+    """A patch's picture / geometry / mask ports: (inlets, outlets)."""
+    ins = [dict(p) for p in ports if isinstance(p, Mapping) and p.get("type") in RENDER_TYPES
+           and isinstance(p.get("to"), str)]
+    outs = [dict(p) for p in ports if isinstance(p, Mapping) and p.get("type") in RENDER_TYPES
+            and isinstance(p.get("from"), str)]
+    return ins, outs
+
+
+SPLICE_ONE = ("{name} has {i} picture inlet{si} and {o} outlet{so}: a splice needs one of "
+              "each")
+
+
+SPLICE_TYPE = "{name}'s pins carry {have}: that cable carries {want}"
+
+
+def splice_refusal(name: str, ports: Iterable[Mapping], typ: str = IMAGE) -> str | None:
+    """Can a patch with `ports` be dropped on a cable of type `typ`
+    (a splice)? Exactly one inlet and one outlet, both `typ`; else
+    the words why not."""
+    ins, outs = patch_pins(ports)
+    if len(ins) != 1 or len(outs) != 1:
+        return SPLICE_ONE.format(name=name, i=len(ins), si="" if len(ins) == 1 else "s",
+                                 o=len(outs), so="" if len(outs) == 1 else "s")
+    if ins[0]["type"] != typ or outs[0]["type"] != typ:
+        have = " and ".join(dict.fromkeys(str(PICTURE_NOUNS.get(p["type"], p["type"]))
+                                          for p in (ins[0], outs[0])))
+        return SPLICE_TYPE.format(name=name, have=have, want=PICTURE_NOUNS.get(typ, typ))
+    return None
+
+
+SAME_SIDE = "join an output to an input"
+
+
+NOT_REMOVABLE = "{label}: the meta controller's, not the patch's (nothing to delete)"
+
+
+LANE_NO_DELETE = ("a lane always fires an envelope: drag its pin onto another "
+                  "envelope's fire to rebind it")
+
+
+def onto_sides(view: View, c: VCable) -> tuple[str, str]:
+    """A cable's two ends as a chooser names them: ("Look-back", "Acid"),
+    the input's port on the end when it is not the picture ("Wobble ·
+    aux") or the cable is a value's."""
+    def side(pin: str) -> tuple[str, str]:
+        hit = view.owner(pin)
+        if hit is not None:
+            return hit[0].label, hit[1].name if hit[1] is not None else ""
+        n = view.node(node_of(view, pin))
+        return (n.label if n is not None else pin), ""
+    src, _ = side(c.src_port)
+    dst, port = side(c.dst_port)
+    return src, dst + (f" · {port}" if port and port != "image" else "")
+
+
+def onto_words(view: View, c: VCable) -> str:
+    """A cable as a chooser names it: "Look-back → Acid" (`onto_sides`)."""
+    src, dst = onto_sides(view, c)
+    return f"{src} → {dst}"
+
+
+# the cable menu's insert ▸ after effects ▸, in this order: (kind, its item)
+INSERT_MENU = (("composite", "composite"), ("switch", "switch"), ("delay", "delay"),
+               ("resize", "resize"),
+               ("cut", "cut"), ("segment", "segment"),
+               ("pattern", "faces pattern"))
+
+
+def choices_words(ports: Iterable[str]) -> str:
+    """The inlets a drop asks between, in the pointer's words: "under or
+    over"; many, "in1 … in8"."""
+    ports = list(ports)
+    if len(ports) > 3:
+        return f"{ports[0]} … {ports[-1]}"
+    return " or ".join(ports)
+
+
+NO_LIBRARY = "no library: nothing to spawn"

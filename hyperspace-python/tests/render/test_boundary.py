@@ -25,7 +25,8 @@ def test_handmesh_is_a_leaf():
 @pytest.mark.slow
 def test_outputs_imports_nothing_from_app_ui_or_params():
     """ARCHITECTURE §3: the render stack only reads. outputs.py imports
-    moderngl, glsl and surfaces (a leaf) at most — no app, ui, params, routing or library."""
+    moderngl, glsl and the leaves surfaces and nodespec at most — no app, ui, params,
+    routing or library."""
     pytest.importorskip("moderngl")
     from hyperspace import outputs as O
 
@@ -40,7 +41,7 @@ def test_outputs_imports_nothing_from_app_ui_or_params():
             names = [a.name.split(".")[-1] for a in node.names]
         assert not banned & set(names), names
         if isinstance(node, ast.ImportFrom) and node.level:
-            assert node.module in (None, "glsl", "surfaces"), node.module
+            assert node.module in (None, "glsl", "surfaces", "nodespec"), node.module
 
 
 @pytest.mark.slow

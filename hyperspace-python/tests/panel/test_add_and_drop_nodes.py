@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace as NS
 
-from support.graph_edit import free_rig
+from support.graph_edit import free_rig, panel_edit
 from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
@@ -227,7 +227,7 @@ def test_the_picker_offers_the_ground_while_no_wire_names_it(shell_rig):  # noqa
     assert ui_graph.drawn_node(st, st["view"].node(graphview.GROUND_ID))
     assert _node_at(st, graphview.GROUND_ID) == (400.0, 300.0) and not offered()
     # wired, it is on the canvas by its wire; deleted, it is the picker's again
-    assert ui_graph.render_edit(panel).wire("ground", "output.all.image") is None
+    assert panel_edit(panel).wire("ground", "output.all.image") is None
     frame(panel, "graph")
     assert not st["view"].node(graphview.GROUND_ID).idle
     _press_delete(st, graphview.GROUND_ID)

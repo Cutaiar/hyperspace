@@ -3,8 +3,9 @@
 ``<kind>.<n>``), an instances node's keys (`INSTANCES_KEYS`), the kinds a
 mover may hold (`GRIP_KINDS`, `POSE_KINDS`, the words a `movers` read
 takes), the colour node mode is drawn in (`NODE_MODE_RGB`) and the shape's
-points' (`RED`), a switch node's inputs (`SWITCH_PORTS`) and the words for an
-effect fed by nothing (`FED_BY_NOTHING`, `WIRE_ITS_INPUT`).
+points' (`RED`); the meta controller's own render nodes (`ALL_OUTPUTS`,
+`GROUND`, `CANVAS`) and the canvas's params, a switch's inlets, the words for
+an effect fed by nothing, and node mode's refusal of a node with no params.
 
 A leaf of the standard library: what the scene (`view`) and the edit layer
 (`graphview`) name nodes by and what the panel draws them by."""
@@ -37,9 +38,25 @@ NODE_MODE_RGB = (0.30, 0.90, 0.55)
 # the shape's points' colour, and the panel's one accent (ui.RED)
 RED = (1.0, 43 / 255, 43 / 255)
 
-# a switch node's picture inputs, `in1` … `in8`
+# the meta controller's own render nodes: the bus every window can show, the
+# ground (a source with no node: wired into an output's port, nothing) and the
+# picture behind the GRAPH page's nodes, its sink of one port
+ALL_OUTPUTS = "output.all"
+GROUND = "ground"
+CANVAS = "canvas"
+# a switch's picture inlets, in1 … in8
 SWITCH_PORTS = tuple(f"in{i}" for i in range(1, 9))
-# the words for an effect fed by nothing, the one phrase every place says them in: the builder's dormant
-# line, GRAPH's faint node, the FX pane's group and its strip
+# an effect fed by nothing, in the one phrase every place says it in: the
+# builder's dormant line, GRAPH's faint node, the FX pane's group and its strip
 FED_BY_NOTHING = "fed by nothing"
 WIRE_ITS_INPUT = "wire its input"
+
+# the canvas node's params, the picture behind the GRAPH page's nodes: whether
+# it shows, how strongly (its default) and how it meets a canvas of another
+# shape (an index into `CANVAS_FITS`)
+CANVAS_ON, CANVAS_ALPHA_ID, CANVAS_FIT_ID = "output.canvas.on", "output.canvas.alpha", "output.canvas.fit"
+CANVAS_ALPHA = 0.75
+CANVAS_FITS = ("fill", "fit", "stretch")
+
+# node mode: a controller pointed at a node with nothing it could drive there
+NODE_MODE_NO_PARAMS = "{node} has no params to point at"

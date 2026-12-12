@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from support.graph_edit import panel_edit
 from support.graph_groups import rig, save_as_patch, spawned, state, watch, wires  # noqa: F401
 from support.patches import example
 from support.ui_shell import frame
@@ -232,7 +233,7 @@ def test_spawning_a_patch_is_one_undo_step_and_writes_no_file(rig):  # noqa: F81
     assert [p["id"] for p in graphview.open_ports(pre.graph.spec, entry)] == ["in", "out", "out.2"]
 
     # wire as saved lands only the free ports; the taken one stays a pin
-    e = ui_graph.group_edit(rig.panel)
+    e = panel_edit(rig.panel, step=False)
     assert e.wire_as_saved(entry["id"]) == "output.all.image is taken"
     assert ("scene", "acid.1.slot.1.image") in wires(rig) and ("delay.1", "output.1.image") in wires(rig)
     # the wire into All outputs is never cut: the hands' composites over the scene
@@ -251,7 +252,7 @@ def test_spawning_a_patch_is_one_undo_step_and_writes_no_file(rig):  # noqa: F81
 def test_saving_a_group_as_a_patch_never_writes_over_a_name_or_carries_what_it_cannot(
         rig):  # noqa: F811
     pre = rig.lib.loaded_patch
-    e = ui_graph.group_edit(rig.panel)
+    e = panel_edit(rig.panel, step=False)
     for f in ("acid", "wobble"):
         assert e.add_node("effect", f) is None
     pre.save_as("base")
@@ -289,7 +290,7 @@ def test_saving_a_group_as_a_patch_never_writes_over_a_name_or_carries_what_it_c
 
 def test_the_take_over_chip_reads_its_plan_by_value_and_a_press_is_one_step(rig):  # noqa: F811
     pre = rig.lib.loaded_patch
-    e = ui_graph.group_edit(rig.panel)
+    e = panel_edit(rig.panel, step=False)
     for f in ("warp", "acid"):
         assert e.add_node("effect", f) is None
     assert e.wire("acid.1.slot.1", "output.1.image") is None

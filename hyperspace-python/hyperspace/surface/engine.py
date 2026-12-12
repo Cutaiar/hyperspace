@@ -161,6 +161,7 @@ Landing = Callable[[], dict[str, Any]]
 MAX_OVER = 3600       # the longest ramp, in its unit: an hour, or that many beats or bars
 SNAPSHOT_S = 0.25     # a client's snapshots are at least this far apart, in frame time
 DESCRIBE_S = 2.0      # …and its descriptions, which are larger and change with the graph
+LFO_SAMPLES = 1024    # the most points an LFO read samples its shape at
 STACKS = ("deck", "meta")
 # the graph's nodes the meta controller owns: only the panel's role wires them
 META_KINDS = ("output", rgraph.ALL_OUTPUTS, rgraph.CANVAS)
@@ -543,6 +544,16 @@ class Surface:
         if pid is not None and not isinstance(pid, str):
             return Refusal(BAD_COMMAND, "a modulators read names a param, or none")
         return nodes.modulators(self.deck_of(by), pid)
+
+    def lfo(self, by: Client, nid: Any, samples: Any = 64) -> dict[str, Any] | None | Refusal:
+        """LFO node `nid` of `by`'s deck as its scope draws it, its shape at
+        `samples` points of a cycle (`nodes.lfo`); None for no LFO there."""
+        if not isinstance(nid, str) or not nid:
+            return Refusal(BAD_COMMAND, "an LFO read names an LFO node")
+        if isinstance(samples, bool) or not isinstance(samples, int) or not 1 <= samples <= LFO_SAMPLES:
+            return Refusal(BAD_COMMAND, f"an LFO read samples 1 to {LFO_SAMPLES} points, "
+                                        f"not {samples!r}")
+        return nodes.lfo(self.deck_of(by), nid, samples)
 
     def onto_refusals(self, by: Client) -> dict[str, str] | Refusal:
         """Why no node may go onto each picture cable of `by`'s graph, by
@@ -1080,10 +1091,19 @@ class Surface:
         label = (f"{c.id}: {batch.label or named}" if batch.label or named
                  else f"{c.id}: {_summary(batch)}" if batch.commands else f"{c.id}: {batch.gesture}")
         pushed: list[Any] = []
+        # a panel's change is the person's: what its batch, its landing and this
+        # frame's ticks push takes the undo focus (`undo.by_hand`); any other
+        # batch lands as no one's, and the panel's hand is put back after it
+        mine = c.role == PANEL and any(x.verb not in NO_STEP for x in batch.commands)
+        hand = undo.hand_kept()
         if batch.phase in ("", "begin"):
-            if c.role == PANEL and any(x.verb not in NO_STEP for x in batch.commands):
-                undo.by_hand(True)  # the person's own change: its step takes the undo focus
-            pushed = self._push(deck, batch, label, stacks, gesture)
+            undo.by_hand(mine)
+            try:
+                pushed = self._push(deck, batch, label, stacks, gesture)
+            except BaseException:
+                if not mine:
+                    undo.keep_hand(hand)
+                raise
         if batch.phase == "begin" and gesture is not None:
             self.__dict__.setdefault("gestures", {})[(c.id, batch.gesture)] = gesture
         results = []
@@ -1099,6 +1119,8 @@ class Surface:
                     return self._reply(deck, ok=False, refusal=Refusal(FAILED, words, i),
                                        results=results)
         finally:
+            if not mine:
+                undo.keep_hand(hand)
             for stack in pushed:                    # landed whole: its step is complete
                 undo.landed(stack)
             if batch.phase == "end" and isinstance(gesture, Hold):

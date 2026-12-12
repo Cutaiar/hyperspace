@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from support.graph_edit import panel_edit
 from support.graph_groups import save_as_patch, spawned, state, watch, wires
 from support.patches import ACID_WASH
 from support.ui_shell import frame
@@ -109,7 +110,7 @@ def test_wire_as_saved_wires_only_free_ports(rig):
     assert ("delay.1", "output.all.image") not in wires(rig)
     assert closed(u, 20.0) == depth + 1
     # the port freed, it wires
-    assert ui_graph.group_edit(panel).unwire("composite.9", "output.all.image") is None
+    assert panel_edit(panel, step=False).unwire("composite.9", "output.all.image") is None
     frame(panel, "graph")
     assert ui_graph.wire_as_saved(panel, gid) is None
     assert ("delay.1", "output.all.image") in wires(rig)

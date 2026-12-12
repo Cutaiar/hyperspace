@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from support.graph_edit import panel_edit
 from support.graph_groups import spawned
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
@@ -171,7 +172,7 @@ def test_updating_a_mixed_groups_patch_keeps_its_devices(rig):
     assert spawned(rig, "kick-wash") is None
     g = _groups(rig)[-1]
     assert g["devices"] == ["scarlett", "scar-1"]
-    e = ui_graph.group_edit(rig.panel)
+    e = panel_edit(rig.panel, step=False)
     store = rig.panel.devices.store
     store.raw = [{**KIT[0], "enabled": True}, {**KIT[1], "taps": [[2, 1.0]], "enabled": False}]
     assert e.save_patch(g["id"], "kick wash") is None

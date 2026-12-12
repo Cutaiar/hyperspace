@@ -84,8 +84,8 @@ first push after that opens it, and ⌘Z then goes all the way down, older steps
 included. Focus (`_focused`) is not where the mouse is: `here` follows the mouse, and
 one passing over a section is no event. It moves on three acts only: the panel moving
 the stack ⌘Z reaches (`install`), a ⌘Z pressed at a stack, and the person's own change
-in the panel (`by_hand`, read from the panel's input and reported by a text field's own
-writers), whose stack is the edited param's own, so a popup over another
+in the panel (`by_hand`: the engine reports a panel command as it lands, `Surface.land`,
+for that frame's pushes and ticks), whose stack is the edited param's own, so a popup over another
 section cannot mislead it. A controller's change opens the stack in focus and never
 moves the focus, wherever the mouse is; a held step (`keep_open`) opens nothing. A
 change out of focus opens nothing, and coming back latches it again. Two things shut the
@@ -728,6 +728,7 @@ class Undo:
         """Once a frame, after the scene-setters have written their bases."""
         self._now = now
         self._frame += 1
+        _ticked(now)
         self._rebase()
         fp = self._fp if self._still() else self._fingerprint()
         if fp is self._fp and oracle is not None:
@@ -1203,6 +1204,7 @@ _meta: Undo | None = globals().get("_meta")
 _where = globals().get("_where")
 _focused: Undo | None = globals().get("_focused", _installed)   # what the latch goes by
 _hand: bool = globals().get("_hand", False)   # the person is working the panel (`by_hand`)
+_hand_at: float | None = globals().get("_hand_at")   # the frame time the stacks first ticked it at
 _moves: int = globals().get("_moves", 0)      # every stack's history moves so far (`moves`)
 _room: Undo | None = globals().get("_room")   # the stack of the deck on air (`on_air`)
 _loading: Undo | None = globals().get("_loading")   # a load's step still open (`_await_load`)
@@ -1406,12 +1408,38 @@ def moves() -> int:
 
 
 def by_hand(on: bool) -> None:
-    """Is the person working the panel, as of its latest draw (`ui_pane.left`), or has a
-    text field just written (its writer)? It holds to the next draw's `left`, so
-    a stack's tick, which comes first in the frame, reads it. No panel: never, and a
-    change opens only the stack in focus."""
-    global _hand
-    _hand = bool(on)
+    """Is the change being made now the person's own in the panel? The control API
+    sets it when a panel command lands (`Surface.land`): the step its batch or its
+    landing pushes takes the focus, and so does a step a stack's tick opens on what
+    it wrote, or a held step it joins, in that frame. It lasts through the ticks of
+    the first frame that sees it and goes at a later frame's (`_ticked`). No panel:
+    never, and a change opens only the stack in focus."""
+    global _hand, _hand_at
+    _hand, _hand_at = bool(on), None
+
+
+def hand_kept() -> tuple[bool, float | None]:
+    """The hand as it stands (`by_hand`), for `keep_hand` to put back."""
+    return _hand, _hand_at
+
+
+def keep_hand(kept: tuple[bool, float | None]) -> None:
+    """Put back the hand `hand_kept` read: a change that is no person's has landed
+    between (another client's), and the panel's still counts at the frame's ticks."""
+    global _hand, _hand_at
+    _hand, _hand_at = kept
+
+
+def _ticked(now: float) -> None:
+    """A stack ticks at frame time `now`: a hand set since the last frame's ticks
+    holds for this frame's, and one already seen at an earlier frame goes."""
+    global _hand, _hand_at
+    if not _hand:
+        return
+    if _hand_at is None:
+        _hand_at = now
+    elif now != _hand_at:
+        _hand, _hand_at = False, None
 
 
 def on_air(u: Undo) -> None:

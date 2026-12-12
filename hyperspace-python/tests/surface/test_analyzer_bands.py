@@ -231,10 +231,26 @@ def test_the_band_verbs_read_from_json_as_any_other():
     assert Command.from_json({"verb": "open_band", "id": "kick"}).code == "bad-command"
 
 
-def test_a_batch_that_lands_no_step_leaves_the_undo_focus_as_it_is(rig):
+def test_a_batch_that_lands_no_step_leaves_the_undo_focus_as_it_is(rig, monkeypatch):
+    hands = []
+    real = rig.api._push
+    monkeypatch.setattr(rig.api, "_push", lambda *a: (hands.append(undo._hand), real(*a))[1])
     undo.by_hand(False)
     assert _land(rig, Command("open_band", "kick", {"band": 1})).ok
-    assert not undo._hand
     assert _land(rig, Command("add_band", "kick")).ok
-    assert undo._hand
+    assert hands == [False, True], "only the step the panel's change pushes takes the focus"
     undo.by_hand(False)
+
+
+def test_a_panels_change_to_a_band_takes_the_focus_to_the_analyzers_stack(rig):
+    mine = rig.devs.stacks["kick"]
+    undo._focus(None)
+    p = rig.reg["band.kick.2.atk"]
+    assert _land(rig, Command("set", p.id, {"value": p.value * 0.5 + 0.01})).ok
+    rig.settle()                    # the analyzer's stack opens its step at its tick
+    assert len(mine.stack) == 1 and undo._focused is mine
+    assert not undo.hand_kept()[0], "a later frame's tick lets the hand go"
+    undo._focus(None)
+    p.set(p.value * 0.5 + 0.02)     # a controller's change: no hand, no focus
+    rig.settle()
+    assert len(mine.stack) == 2 and undo._focused is not mine

@@ -387,3 +387,19 @@ def test_a_save_as_by_enter_moves_nothing(screen):
     screen.frame(SETTLE)
     assert "kept" in rig.lib.list(LOADABLE)
     assert undo._focused is rig.one.undo and len(rig.one.undo.stack) == steps
+
+
+def test_the_hand_lasts_the_ticks_of_the_frame_that_first_sees_it():
+    undo.by_hand(True)
+    try:
+        undo._ticked(5.0)
+        undo._ticked(5.0)                   # every stack ticks at the frame's time
+        assert undo.hand_kept()[0]
+        kept = undo.hand_kept()
+        undo.by_hand(False)                 # another client's batch lands as no one's …
+        undo.keep_hand(kept)                # … and the panel's hand is put back
+        assert undo.hand_kept() == kept
+        undo._ticked(5.1)                   # the next frame's ticks: gone
+        assert not undo.hand_kept()[0]
+    finally:
+        undo.by_hand(False)

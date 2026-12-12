@@ -10,6 +10,7 @@ from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import graph as G
 from hyperspace import ui_client, ui_graph, ui_menu
+from hyperspace.library import layout_map
 
 from ._5 import PLACES, RUN, cable_mid, drag_rig, node_box, to_screen
 
@@ -38,7 +39,7 @@ def _centre(rig, nid):
 
 def _placed(rig) -> dict:
     """The loaded patch's layout as the panel has it."""
-    return ui_graph.own_layout(rig.panel).placed(rig.lib.loaded_patch)
+    return ui_graph.own_layout(rig.panel).placed(layout_map(rig.lib.loaded_patch))
 
 
 def _click(rig) -> None:
@@ -54,7 +55,7 @@ def test_a_node_from_the_add_menu_follows_the_pointer_by_its_centre(rig, monkeyp
     gs, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
     st = ui_graph._state(rig.panel)
     _point(rig, probe, (200.0, 400.0))
-    ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "effect", "wobble",
+    ui_graph.add_render(rig.panel, "effect", "wobble",
                         ui_graph.InHand((-600.0, 700.0)))
     _point(rig, probe, (200.0, 400.0))
     nid = "render:wobble.1"
@@ -81,7 +82,7 @@ def test_a_click_over_a_cable_splices_the_node_in_hand(rig, monkeypatch):
     st = ui_graph._state(rig.panel)
     c, mid = cable_mid(rig, "rin:output.all/image")
     _point(rig, probe, mid)
-    ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "effect", "wobble",
+    ui_graph.add_render(rig.panel, "effect", "wobble",
                         ui_graph.InHand((-600.0, 700.0)))
     _point(rig, probe, mid)
     lit = st["onto_lit"]
@@ -96,7 +97,7 @@ def test_escape_puts_the_node_down_and_splices_nothing(rig, monkeypatch):
     gs, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
     st = ui_graph._state(rig.panel)
     _, mid = cable_mid(rig, "rin:output.all/image")
-    ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "effect", "wobble",
+    ui_graph.add_render(rig.panel, "effect", "wobble",
                         ui_graph.InHand((-600.0, 700.0)))
     _point(rig, probe, mid)
     io = imgui.get_io()
@@ -181,7 +182,7 @@ def test_a_channel_made_from_the_add_menu_is_in_hand_until_it_is_put_down(rig, m
     _, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
     st = ui_graph._state(rig.panel)
     _point(rig, probe, (400.0, 300.0))
-    assert ui_graph.add_render(rig.panel, None, "channel", None,
+    assert ui_graph.add_render(rig.panel, "channel", None,
                                ui_graph.InHand((400.0, 300.0))) is None
     _point(rig, probe, (400.0, 300.0))
     nid = st["carry"]["ids"][0]
@@ -212,7 +213,7 @@ def test_a_hand_is_put_down_on_its_own_deck_and_never_on_another_patch(rig, monk
         ui_client.of(rig.panel).frame()
     assert went == ["deck b"]
     (x, y), _ = node_box(rig, nid)
-    assert ui_graph.own_layout(rig.panel).placed(here)[nid] == [round(x), round(y)] != PLACES[nid]
+    assert ui_graph.own_layout(rig.panel).placed(layout_map(here))[nid] == [round(x), round(y)] != PLACES[nid]
     # a patch loaded under a hand has a node of that name: it is not carried or written
     ui_graph.pick_up(rig.panel, [nid])
     _point(rig, probe, (500.0, 100.0))

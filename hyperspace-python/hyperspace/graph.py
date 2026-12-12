@@ -133,7 +133,14 @@ from . import crops as _crops
 from . import fx as _fx
 from .field import SHAPE_EXTENT
 from .geometry import EYE_NEAR, eye_matrix, posed_model, turn_matrix
-from .nodespec import FED_BY_NOTHING, SWITCH_PORTS, WIRE_ITS_INPUT
+from .nodespec import (
+    ALL_OUTPUTS,
+    CANVAS,
+    FED_BY_NOTHING,
+    GROUND,
+    SWITCH_PORTS,
+    WIRE_ITS_INPUT,
+)
 from .outputs import OutputDraw
 from .view import (
     BODYMASK_FEATHER,
@@ -1116,11 +1123,9 @@ NODE_KINDS[INSTANCES_KIND] = _instances_entry
 
 FRAME_KEY = "frame"           # the section's third key …
 WIRED_FRAME = "wired"         # … and its one value
-ALL_OUTPUTS = "output.all"    # the bus: what a window shows by the meta controller's cable from it
-GROUND = "ground"             # a source with no node: wired into an output's port, nothing
-# the picture behind the GRAPH page's nodes: the meta controller's own sink,
-# one port. Nothing wired in, it is output 1's picture (`outputs.Preview`)
-CANVAS = "canvas"
+# the bus (what a window shows by the meta controller's cable from it), the
+# ground and the canvas (nothing wired in, output 1's picture:
+# `outputs.Preview`) are `nodespec`'s words
 # the frame's entry kinds (`layer` and `guide` take `instance`): a frame
 # node exists when a wire names it or an entry declares it (GRAPH keeps
 # an unwired one so, faint)

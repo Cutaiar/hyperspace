@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import pytest
 from imgui_bundle import imgui
+from support.graph_edit import panel_edit
 from support.ui_shell import build_rig, frame
 
 from hyperspace import graphmodel, ui, ui_client, ui_graph
@@ -20,7 +21,7 @@ def rig(tmp_path):
 
 
 def _switch(rig) -> graphmodel.VNode:
-    e = ui_graph.render_edit(rig.panel)
+    e = panel_edit(rig.panel)
     assert e.add_node("channel") is None
     frame(rig.panel, "graph")                   # the page reads the graph it sends under
     assert ui_graph.switch_channels(rig.panel, "pattern.1.media") is None

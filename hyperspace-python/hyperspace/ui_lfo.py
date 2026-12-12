@@ -12,15 +12,19 @@ those rows `view` draws what the knobs cannot say:
   └────────────┘                depth, a hairline where the wave is now
                                 and a dot at the live output
 
-The scope samples the shape function rather than keeping a history: the
-wave is a closed form in the phase, so two cycles cost nothing and the
-picture is exact. Random draws its held value as a flat line, which is
+The scope draws the shape function sampled over a cycle rather than a
+history: the wave is a closed form in the phase, so two cycles cost nothing
+and the picture is exact at its samples. Random draws its held value as a flat line, which is
 what the output is. The tempo it reads is ``tempo.bpm``, the meta
 controller's one clock (`ui_tempo`, on GRAPH's head), through the panel's
-client (`ui_client`). A function over the Panel, with no state of its own.
+client (`ui_client`), as is the LFO itself (`PanelClient.lfo`: its
+settings, phase, output and its shape sampled over a cycle). A function over
+the Panel, with no state of its own.
 """
 
 from __future__ import annotations
+
+from dataclasses import dataclass
 
 from imgui_bundle import imgui
 
@@ -38,14 +42,48 @@ WAVE = imgui.ImVec4(0.92, 0.92, 0.92, 1.0)
 BPM = "tempo.bpm"     # the tempo a division is locked to
 
 
-def view(panel, lf) -> None:
-    """LFO `lf`'s where line and scope, at the cursor, as wide as the room
-    allows. The tempo a division is locked to is `BPM`'s base, as the
-    panel's client reads it; a panel without the param leaves the bpm out."""
+@dataclass(frozen=True)
+class Reading:
+    """An LFO as the engine reads it (`PanelClient.lfo`), under the names an
+    `lfo.LFO` gives them: `wave` its shape at `SAMPLES` points of a cycle
+    and once more at its end, which `wave_at` reads back."""
+
+    synced: bool
+    sync: int
+    rate: float
+    depth: float
+    x: float
+    out: float
+    wave: tuple[float, ...]
+
+    def wave_at(self, x: float) -> float:
+        last = len(self.wave) - 1
+        return self.wave[min(max(round(x * last), 0), last)] if last >= 0 else 0.0
+
+
+def reading(panel, nid: str) -> Reading | None:
+    """LFO node `nid` as the panel's client reads it, or None: no LFO there."""
+    client = ui_client.of(panel)
+    got = client.lfo(nid, SAMPLES) if client is not None else None
+    if got is None:
+        return None
+    return Reading(got["synced"], got["sync"], got["rate"], got["depth"], got["x"], got["out"],
+                   tuple(got["wave"]))
+
+
+def view(panel, nid: str) -> bool:
+    """LFO node `nid`'s where line and scope, at the cursor, as wide as the
+    room allows; False, drawing nothing, for no LFO there. The tempo a
+    division is locked to is `BPM`'s base, as the panel's client reads it; a
+    panel without the param leaves the bpm out."""
+    lf = reading(panel, nid)
+    if lf is None:
+        return False
     client = ui_client.of(panel)
     bpm = client.base(BPM) if client is not None else None
     ui._micro(ui.fit_micro(where(lf, bpm), imgui.get_content_region_avail().x), ui.FAINT)
     scope(lf, max(SCOPE_W, min(SCOPE_MAX_W, imgui.get_content_region_avail().x)))
+    return True
 
 
 def where(lf, bpm: float | None) -> str:

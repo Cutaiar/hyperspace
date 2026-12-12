@@ -32,6 +32,8 @@ The reads, values all:
 - `modulators`: each bank's voices and why a voice may not be added
   (`graphview.bank_reading`), and the macros (`graphview.macro_reading`),
   each marked where it lands on param ``pid``.
+- `lfo`: an LFO node's settings, phase and output this frame and its
+  shape over one cycle, what its scope draws.
 - `onto_refusals`: why no node may go onto each picture cable of the
   client's graph (`graphview.onto_refusal`), by cable id.
 - `inlets`: the inlets a node of kind ``kind`` takes a cable's picture into.
@@ -240,6 +242,25 @@ def modulators(deck: Any, pid: str | None = None) -> dict[str, Any]:
     table = getattr(router, "table", None) or getattr(deck, "table", None)
     return {**{s: graphview.bank_reading(router, deck.reg, s, pid) for s in graphview.BANK_SCHEMES},
             "macros": graphview.macro_reading(table, deck.reg, pid)}
+
+
+def lfo(deck: Any, nid: str, samples: int) -> dict[str, Any] | None:
+    """LFO node `nid` of `deck`'s bank as its scope draws it, as values (the
+    module): ``synced``, ``sync`` (its division's index), ``rate`` (Hz),
+    ``depth``, the phase ``x`` and the output ``out`` this frame, and
+    ``wave``, its shape at `samples` points of one cycle (``k / samples``)
+    and once more at its end. None for no LFO there."""
+    voice = graphview.voice_of(nid)
+    if voice is None or voice[0] != "lfo":
+        return None
+    bank = graphview.bank_of(getattr(deck, "router", None), "lfo")
+    lf = bank.voice(voice[1]) if bank is not None else None
+    if lf is None:
+        return None
+    wave = [float(lf.wave_at(k / samples)) for k in range(samples)]
+    wave.append(float(lf.wave_at(1.0 - 1e-9)))
+    return {"synced": bool(lf.synced), "sync": int(lf.sync), "rate": float(lf.rate),
+            "depth": float(lf.depth), "x": float(lf.x), "out": float(lf.out), "wave": wave}
 
 
 def onto_refusals(surface: Any, by: Any, deck: Any) -> dict[str, str]:

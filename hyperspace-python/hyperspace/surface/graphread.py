@@ -12,7 +12,9 @@ hands out: the client reads it and writes nothing into it. The nodes the
 client has expanded (`opened`) are read whole, a collapsed node only what
 its lines show; an expanded interface has its analyzers drawn. Each read
 says which deck it is of and the name its loaded patch landed as
-(`View.landing`), the output pins whose picture is a node of its own
+(`View.landing`), its two layout maps as values (`View.layouts`: the loaded
+patch's and the open show's, `library.layout_map`), the output pins whose
+picture is a node of its own
 (`View.pin_pictures`), and the render node each node's picture is kept
 under (`VNode.picture`). `lines` is what a collapsed node says under its title.
 
@@ -31,6 +33,7 @@ from typing import Any
 from .. import devices as devmod
 from .. import graph as rgraph
 from .. import graphview
+from ..library import layout_map
 from . import gamepads, onair
 
 # the most views kept, one per client and deck: a client that went is let go
@@ -86,6 +89,7 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
         graphview.refresh(held[1], reg, router, lambda nid: nid not in opened)
         graphview.refresh_values(held[2], held[1])
     held[2].epoch = surface.epoch_of(deck)
+    held[2].layouts = (layout_map(lp), layout_map(getattr(getattr(lp, "lib", None), "install", None)))
     held[2].landing = (_deck_no(surface, by, deck), (getattr(lp, "landing", None) or (None,))[0])
     return held[2]
 

@@ -121,6 +121,7 @@ from typing import Any
 from . import libraryspec, undo
 from . import patches as patchdoc
 from . import schema as schemawords
+from .graphmodel import LayoutMap
 from .groupwords import group_word
 from .hot_slots import DeckInstallSlots, DeckLibrarySlots
 from .libraryspec import LibraryError
@@ -273,7 +274,7 @@ def installs(root: Path) -> list[Path]:
 # in its batch, `carried`), else the host's panel's
 # (`install_saver`), else the engine's map.
 
-# [the host's panel's layout, the panel saving now]: anything with `placed(owner)`
+# [the host's panel's layout, the panel saving now]: anything with `placed(map)`
 _savers: list[Any] = globals().get("_savers", [None, None])
 
 
@@ -307,23 +308,53 @@ class carried:
     the map's, and any other owner its own map."""
 
     def __init__(self, owner: Any, given: dict[str, Any]) -> None:
-        self.owner, self.given = owner, dict(given)
+        self.token, self.given = layout_token(owner), dict(given)
 
-    def placed(self, owner: Any) -> dict[str, list[float]]:
-        base = getattr(owner, "layout", None) or {}
-        if owner is not self.owner:
-            return {k: list(v) for k, v in base.items()}
-        out = {k: list(v) for k, v in base.items() if k not in self.given}
+    def placed(self, m: LayoutMap) -> dict[str, list[float]]:
+        if m.token != self.token:
+            return {k: list(v) for k, v in m.places.items()}
+        out = {k: list(v) for k, v in m.places.items() if k not in self.given}
         out.update({k: list(v) for k, v in self.given.items() if v is not None})
         return out
 
 
+# the last token handed to a layout map's owner: one owner's for as long as it lives
+_tokens: list[int] = globals().get("_tokens", [0])
+
+
+def layout_token(owner: Any) -> int:
+    """The token that names `owner`'s layout map to a client (`LayoutMap`),
+    given on first asking and kept on the owner."""
+    got = owner.__dict__.get("layout_token")
+    if got is None:
+        _tokens[0] += 1
+        got = owner.__dict__["layout_token"] = _tokens[0]
+    return got
+
+
+def layout_map(owner: Any) -> LayoutMap | None:
+    """`owner`'s layout map as a client reads it (`graphmodel.LayoutMap`: its
+    token, its serial and a copy of its places); None for no owner. The copy
+    is kept on the owner and made again only when its serial or its places
+    move, so a read every frame copies nothing while nothing moves."""
+    if owner is None:
+        return None
+    serial = getattr(owner, "layout_serial", 0)
+    places = getattr(owner, "layout", None) or {}
+    held = owner.__dict__.get("_layout_map")
+    if held is None or held.serial != serial or held.places != places:
+        held = owner.__dict__["_layout_map"] = LayoutMap(
+            layout_token(owner), serial, {k: list(v) for k, v in places.items()})
+    return held
+
+
 def written_layout(owner: Any) -> dict[str, list[float]]:
-    """`owner`'s layout as a save writes it: the saving panel's (`saving`),
-    else the host's panel's, else the engine's map."""
+    """`owner`'s layout as a save writes it: the saving panel's (`saving`,
+    handed the map as a client reads it, `layout_map`), else the host's
+    panel's, else the engine's map."""
     saver = _savers[1] if _savers[1] is not None else _savers[0]
     if saver is not None and saver is not _NONE:
-        return saver.placed(owner)
+        return saver.placed(layout_map(owner))
     return {k: list(v) for k, v in (getattr(owner, "layout", None) or {}).items()}
 
 

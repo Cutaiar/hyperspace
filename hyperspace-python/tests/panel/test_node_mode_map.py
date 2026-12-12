@@ -23,6 +23,7 @@ from hyperspace import (
     node_desk,
     nodemode,
     routing,
+    ui_client,
     ui_graph,
     ui_menu,
     undo,
@@ -696,7 +697,7 @@ def a_node_with_no_params_gets_no_point_row(panel_rig, monkeypatch):
 def a_bring_that_is_refused_says_so_and_a_grey_row_does_nothing(panel_rig, monkeypatch):
     p = panel_rig.panel
     said = []
-    monkeypatch.setattr(p.library, "say", lambda **k: said.append(k["warning"]))
+    monkeypatch.setattr(ui_client.of(p), "warn", said.append)
     nd = fake_nd()
     nd.enter = lambda *_a: "no such node"
     block(p, nd, monkeypatch, [], press="bring")

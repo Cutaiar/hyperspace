@@ -2,8 +2,9 @@
 
 import frame_runs
 
-from hyperspace import graphview, undo
+from hyperspace import graphview, ui_client, undo
 from hyperspace.library import LOADABLE
+from hyperspace.surface import graphread, nodes
 from support.graph_json import Stub
 from support.loadable import boot, put
 
@@ -51,3 +52,21 @@ CAMERA = ("camera.1", "scene.camera")
 def wired_wires(rig) -> set[tuple[str, str]]:
     """The section's wires, less the scene's camera."""
     return {(w.src, w.dst) for w in rig.loaded_patch.graph.spec.wires} - {CAMERA}
+
+
+def panel_edit(panel, *, step=True):
+    """The edit layer's `Edit` over the deck panel `panel`'s client lands on,
+    as a node verb's (`surface.nodes.edit_on`), over the view the client's
+    last graph read was made from (`graphread.live`, its cables' and nodes'
+    ids the read's): what a test sets the graph up with or checks it by, in
+    place. `step`: each landing pushes one undo step carrying the library's
+    marks, as the engine's graph verbs do."""
+    client = ui_client.of(panel)
+    api, by = client.api, client.me
+    deck = api.deck_of(by)
+    e = nodes.edit_on(api, deck, False)
+    e.view = graphread.live(api, by, deck)
+    e.render = getattr(getattr(panel, "renderer", None), "_graph", None)
+    e.push = (lambda label: undo.push(label, load=True)) if step else None
+    client.forget_graph()
+    return e
