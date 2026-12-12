@@ -122,6 +122,9 @@ The verbs and their arguments (`VERBS`):
   ``record_as`` (``preset``, ``audio``), named by no id: the next
   recording's. The media verbs (`media`, which says what each does), the
   ``panel`` role's alone.
+- ``add_voice``: an extra envelope in the bank `id` names (``env``);
+  ``remove_voice``: the extra envelope `id` names (``env.7``). The envelope
+  bank's verbs (`seq`), each a batch of its own, in the ``panel`` role alone.
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -206,6 +209,8 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "remove_band": (("band",), ()),
     "open_band": (("band",), ()),
     "save_band_patch": (("patch",), ()),
+    "add_voice": ((), ()),
+    "remove_voice": ((), ()),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
@@ -229,6 +234,7 @@ LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
 TABLE_VERBS = ("route", "unroute", "enable")
 MEDIA_VERBS = ("bin_add", "bin_remove", "file_add", "copy_shared", "find_ndi", "send_ndi", "record_as")
+BANK_VERBS = ("add_voice", "remove_voice")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
 NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",),

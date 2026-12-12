@@ -18,6 +18,8 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   `effect_ends`).
 - **The clock** (`tempo`): the one clock as it stands, its tempo, beat, tap
   burst and Link, read once a frame.
+- **The sequencer** (`sequencer`): the step grid, its playhead and the
+  envelope bank as they stand, read once a frame.
 - **Writing** (`send`): commands, landed whole by the engine as one undo step
   labelled ``panel: <label>`` (none for a param undo does not keep, a panel
   setting), in the scene-setter slot after the panel's frame: the write shows
@@ -179,6 +181,7 @@ class PanelClient:
     _clock: tuple[dict[str, Any] | None, ...]
     warning: str
     warned: int
+    _seq: tuple[dict[str, Any] | None, ...]
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -217,6 +220,7 @@ class PanelClient:
         d.setdefault("_clock", ())              # (the clock's reading,) once read this frame
         d.setdefault("warning", "")             # a page's warning (`warn`), the footer's
         d.setdefault("warned", 0)               # …counted, so the same words twice show twice
+        d.setdefault("_seq", ())                # (the sequencer's reading,) once read this frame
 
     # ---- the frame ----
 
@@ -233,6 +237,7 @@ class PanelClient:
         self._kept()
         self._armed = self._playlist = ()
         self._clock = ()
+        self._seq = ()
         self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching and asked != self.__dict__.get("_subscribed"):
@@ -463,6 +468,14 @@ class PanelClient:
         if not self._clock:
             self._clock = (self.api.tempo(self.me),)
         return self._clock[0]
+
+    def sequencer(self) -> dict[str, Any] | None:
+        """The step sequencer and its envelopes as they stand (`Surface.sequencer`:
+        the grid, the playhead, the bank and each envelope's knobs and level),
+        read once a frame. None: the deck has no sequencer."""
+        if not self._seq:
+            self._seq = (self.api.sequencer(self.me),)
+        return self._seq[0]
 
     def _stale(self, events: list[dict[str, Any]]) -> None:
         """Forget the descriptions this frame's events may have changed, or
@@ -872,11 +885,11 @@ def _buttons_down() -> bool:
 
 class _PanelDeck:
     """The deck a panel's own client lands on: its registry, the Learn, the
-    playlist, the clock, the meta controller, the device list, the band patches'
-    control, the displays' rows, the renderer, view and loaded patch the panel
-    holds and its router's lanes; no table, so no performer. The media verbs
-    and reads reach the panel's media folder and channels, device list,
-    outputs, recorder, audio engine and home."""
+    playlist, the clock, the sequencer and the envelopes, the meta controller,
+    the device list, the band patches' control, the displays' rows, the
+    renderer, view and loaded patch the panel holds and its router's lanes; no
+    table, so no performer. The media verbs and reads reach the panel's media
+    folder and channels, device list, outputs, recorder, audio engine and home."""
 
     table = None
 
@@ -950,6 +963,14 @@ class _PanelDeck:
     @property
     def home(self) -> Any:
         return getattr(self.panel, "publish_home", None)
+
+    @property
+    def seq(self) -> Any:
+        return getattr(self.panel, "seq", None)
+
+    @property
+    def envs(self) -> Any:
+        return getattr(self.panel, "envs", None)
 
 
 def layout_of(panel: Any) -> Layout:

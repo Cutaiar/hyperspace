@@ -18,6 +18,8 @@ control API"). The protocol is `PROTOCOL`, ``hyperspace.control/1``.
   play_at_launch) and the read the panel shows, through `playlist.Playing`.
 - `rows`: the binding table's routes, read and edited (route, unroute,
   enable) through the table's own doors.
+- `seq`: the step sequencer and its envelopes as a client reads them, and
+  the envelope bank's verbs (add_voice, remove_voice) through the bank's own.
 
 The modules above name no transport: in process a client calls `Surface`
 itself, and a transport is an adapter that moves the same messages. The one

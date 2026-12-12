@@ -304,3 +304,28 @@ def test_a_panel_of_its_own_reads_the_clock_it_holds_and_links_it(rig, monkeypat
     ui_client.frame(panel)
     assert isinstance(clock.link, real)
     linkfollow.disconnect(clock)
+
+
+def test_the_sequencer_is_read_once_a_frame(rig, monkeypatch):
+    asked: list[object] = []
+    real = rig.api.sequencer
+    monkeypatch.setattr(rig.api, "sequencer", lambda by: asked.append(by) or real(by))
+    _frame(rig)
+    first = rig.pc.sequencer()
+    assert first is not None and rig.pc.sequencer() is first and len(asked) == 1
+    rig.deck.seq.lanes[0].steps[0] = 1.0
+    _frame(rig)
+    got = rig.pc.sequencer()
+    assert got is not None and got["lanes"][0]["steps"][0] == 1.0 and len(asked) == 2
+
+
+def test_a_panel_of_its_own_reads_the_sequencer_and_the_envelopes_it_holds(rig):
+    from types import SimpleNamespace
+
+    assert ui_client.of(SimpleNamespace(reg=rig.reg)).sequencer() is None
+    panel = SimpleNamespace(reg=rig.reg, clock=rig.clock, seq=rig.deck.seq, envs=rig.deck.envs)
+    c = ui_client.of(panel)
+    assert c.sequencer()["envs"]["ids"] == rig.deck.envs.ids()
+    c.send(Command("add_voice", "env"), label="add envelope")
+    ui_client.frame(panel)
+    assert c.sequencer()["envs"]["ids"] == [*range(1, 6), 6]

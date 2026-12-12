@@ -15,7 +15,8 @@ other module of the package is the engine; of it, a leaf of pure functions
 and constants (`PURE`: `motion`; the faces' patterns, `patterns`; a pad's
 models, lanes and gesture words in `pads`; a player's duty, `duty`; a band's
 edges and curves, `bandshape`; the Kinect's numbers, `kinectspec`; crop quads
-as values, `cropquads`; a fitted body's joints and bounds, `bodyspec`) is
+as values, `cropquads`; a fitted body's joints and bounds, `bodyspec`; an
+envelope's curve, `adsr`) is
 static to the panel, which may import it.
 
 A **site** is one maximal expression the panel evaluates against the engine:
@@ -83,7 +84,7 @@ RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/3"
 # held to the standard library, `PURE_LIBS` and the other leaves here
 # (tests/contracts/test_panel_reach.py).
 PURE = ("motion", "patterns", "pads.models", "pads.gesture", "pads.lanes", "duty", "bandshape",
-        "bodyspec", "cropquads", "kinectspec")
+        "bodyspec", "cropquads", "kinectspec", "adsr")
 PURE_LIBS = ("numpy",)      # the outside libraries a pure leaf may import: no engine state
 
 

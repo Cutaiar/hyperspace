@@ -63,10 +63,12 @@ from . import (
     streams,
 )
 from . import library as libverbs
+from . import seq as bank
 from . import tempo as clock_api
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
     ALONE,
+    BANK_VERBS,
     DEVICE_VERBS,
     DISPLAY_VERBS,
     GRAPH_VERBS,
@@ -547,6 +549,11 @@ class Surface:
         (`effects.ends`): ``[title, [effect ids]]`` in the strip's order."""
         return effects.ends(self.deck_of(by))
 
+    def sequencer(self, by: Client) -> dict[str, Any] | None:
+        """`by`'s deck's step sequencer and envelope bank as they stand
+        (`seq.reading`); None: the deck has no sequencer or no envelopes."""
+        return bank.reading(self.deck_of(by))
+
     def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
         """What changed of `by`'s watched ids since it last took them."""
         feed = getattr(by, "feed", None)
@@ -607,7 +614,8 @@ class Surface:
             return self._refused(r, deck)
 
         alone = [x.verb for x in batch.commands
-                 if x.verb in (*ALONE, *GRAPH_VERBS, *LIBRARY_VERBS, *PLAYLIST_VERBS)]
+                 if x.verb in (*ALONE, *GRAPH_VERBS, *LIBRARY_VERBS, *PLAYLIST_VERBS,
+                                *BANK_VERBS)]
         media_too = [x.verb for x in batch.commands if x.verb in media.BIN_VERBS]
         if media_too and batch.gesture is not None:
             return refused(Refusal(BAD_COMMAND, f"{media_too[0]} lands in no gesture"))
@@ -626,11 +634,11 @@ class Surface:
             landings.append(got)
             if getattr(got, "asks", False):
                 continue
-            if cmd.verb in GRAPH_VERBS:
-                stacks.add("graph")
+            if cmd.verb in GRAPH_VERBS or cmd.verb == "remove_voice":
+                stacks.add("graph")     # (a step that carries the library's marks)
             elif cmd.verb in media.BIN_VERBS:
                 stacks.add("bins")
-            elif cmd.verb in TABLE_VERBS:       # the loaded patch's routes: the deck's stack
+            elif cmd.verb in TABLE_VERBS or cmd.verb in BANK_VERBS:   # the deck's stack
                 stacks.add("deck")
             elif (cmd.verb not in NO_ID and cmd.verb not in LIBRARY_VERBS
                   and cmd.verb not in (*LEARN_VERBS, *PLAYLIST_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
@@ -729,9 +737,9 @@ class Surface:
 
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
-        select, an undo, a redo, an answer, a Learn verb, a table verb, a `light`,
+        select, an undo, a redo, an answer, a Learn verb, a table verb, a bank verb, a `light`,
         a `claim`, a playlist verb or a media verb writes no base of its own: none for those; a
-        table they change is a `table` event; a display verb names a display, not
+        table they change is a `table` event, a voice added or removed a `params` event; a display verb names a display, not
         a param: a tick's window switch, an ``output`` meta setting, is told by
         the `serial` event and the fast feed), a `library` event for each library
         verb, its verb and group: a load writes the group's values, which a
@@ -741,7 +749,8 @@ class Surface:
                                  if x.verb not in (*NO_ID, "answer", "spawn", "light", "claim",
                                                    *LIBRARY_VERBS, *LEARN_VERBS, *PLAYLIST_VERBS,
                                                    *KINECT_VERBS, *PLAYER_VERBS, *TABLE_VERBS,
-                                                   *DEVICE_VERBS, *DISPLAY_VERBS, *MEDIA_VERBS)))
+                                                   *DEVICE_VERBS, *DISPLAY_VERBS, *MEDIA_VERBS,
+                                                   *BANK_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
@@ -877,6 +886,9 @@ class Surface:
             return playlists.check(self, cmd)
         if cmd.verb in TABLE_VERBS:
             return rows.check(self, deck, cmd, self.words(deck))
+        if cmd.verb in BANK_VERBS:
+            stack = self._stack(deck, "deck")
+            return bank.check(deck, cmd, self.words(deck), bool(getattr(stack, "keeping", False)))
         p = deck.reg.get(cmd.id)
         if p is None:
             return Refusal(NO_PARAM, f"there is no param {cmd.id} on {self.words(deck)}")
