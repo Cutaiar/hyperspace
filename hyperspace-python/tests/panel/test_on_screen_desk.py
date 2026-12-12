@@ -9,9 +9,10 @@ from support.midi import rig as midi_rig  # noqa: F401 — the MIDI adapter's ri
 from support.patches import example
 from support.ui_shell import frame, rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import apc40, routing, ui_desk, ui_nav, ui_routing
+from hyperspace import apc40, routing, ui_client, ui_desk, ui_nav, ui_routing
 from hyperspace.midi import PICKUP_TOL
 from hyperspace.routing import Binding
+from hyperspace.surface import desks
 
 
 def _protocol_sources() -> set[str]:
@@ -39,6 +40,19 @@ def _glyphs(table, layer) -> set[str]:
             for c in apc40.controls(b.source)}
 
 
+def _shown(panel) -> dict:
+    """{glyph: row} the desk draws, read afresh: the client's frame first, as the panel's starts."""
+    ui_client.of(panel).frame()
+    return ui_desk.lit_cached(panel)
+
+
+def _now(panel, glyph: str) -> tuple:
+    """(row, what it shows now) of the control `glyph` (`ui_desk._live`)."""
+    shown = _shown(panel)
+    b = shown[glyph]
+    return b, ui_desk._live(panel, ui_client.of(panel).desk(), {glyph: b})[glyph]
+
+
 def _sent_cc(r, n, channel=0):
     return [m.value for m in r.out.sent
             if m.type == "control_change" and m.control == n and m.channel == channel]
@@ -54,37 +68,38 @@ def test_the_desk_lights_the_live_layers_rows_and_follows_an_edit(rig, midi_rig)
     assert invariant
     for layer in ("preset", "global"):
         table.set_layer(layer)
-        lit = set(ui_desk.lit(table))
+        lit = set(desks.lit(table)) | fine
         assert lit == _glyphs(table, layer) | fine, layer
         assert invariant <= lit, layer
         # …and the panel's own buttons beside them: DEVICE ON/OFF and DETAIL VIEW
         own = {c.glyph for r in ui_nav.desk_rows(panel, layer) for c in apc40.controls(r.source)}
         assert own and not own & lit
-        assert set(ui_desk.lit_cached(panel, table)) == lit | own
-    shown = ui_desk.lit_cached(panel, table)
+        assert set(_shown(panel)) == lit | own
     (device_on,) = apc40.controls(f"note:0:{apc40.N_DEVICE_ON}")
-    assert ui_desk.text(panel.reg, shown[device_on.glyph]) == "Control panel"
+    b, now = _now(panel, device_on.glyph)
+    assert now["says"] == ui_desk.text(panel.reg, b) == "Control panel"
     panel.open = True
-    assert ui_desk._led(panel, shown[device_on.glyph]) is not None
+    assert ui_desk.led(*_now(panel, device_on.glyph)) is not None
     panel.open = False
-    assert ui_desk._led(panel, shown[device_on.glyph]) is None
+    assert ui_desk.led(*_now(panel, device_on.glyph)) is None
     panel.open = True
     table.set_layer("preset")
-    # a removal, a bind and a disable show at once: the cache keys on the table's serials
-    assert "K6" in ui_desk.lit_cached(panel, table)
+    # a removal, a bind and a disable show on the next frame: the read's mark moves with
+    # the table's serials
+    assert "K6" in _shown(panel)
     k6 = next(b for b in table.desk() if b.source == "cc:0:53")
     table.remove(k6)
-    assert "K6" not in ui_desk.lit_cached(panel, table)
+    assert "K6" not in _shown(panel)
     table.bind(Binding("cc:0:53", "shape.1.speed", "abs", feedback="ring", layer="preset"),
                write=False)
-    assert ui_desk.lit_cached(panel, table)["K6"].target == "shape.1.speed"
+    assert _shown(panel)["K6"].target == "shape.1.speed"
     c = _fine_control()
     table.bind(Binding(c.source, "shape.1.points", "toggle", feedback="led", layer="preset"),
                write=False)
     frame(panel)
-    assert ui_desk.lit_cached(panel, table)[c.glyph].target == "shape.1.points"
+    assert _shown(panel)[c.glyph].target == "shape.1.points"
     table.enable(next(x for x in table.bindings if x.source == c.source), False)
-    assert ui_desk.lit_cached(panel, table)[c.glyph].target == routing.FINE_PARAM
+    assert _shown(panel)[c.glyph].target == routing.FINE_PARAM
 
     # a retargeted desk row redraws; it is no load, so every fader keeps its catch
     t, reg = midi_rig.midi.table, midi_rig.reg
@@ -161,21 +176,21 @@ def test_each_desk_control_has_one_unique_glyph_and_one_cell(rig):  # noqa: F811
 def test_send_b_draws_as_fine_unless_a_row_takes_it(rig):  # noqa: F811
     panel, table = rig.panel, rig.router.table
     c = _fine_control()
-    b = ui_desk.lit(table)[c.glyph]
-    assert b.target == routing.FINE_PARAM
-    assert "Fine" in ui_desk.text(panel.reg, b)
-    assert "unmapped" not in ui_desk.label(table, c, b, panel.reg)
+    b, now = _now(panel, c.glyph)
+    assert b.target == routing.FINE_PARAM and c.glyph not in desks.lit(table)
+    assert "Fine" in now["says"]
+    assert "unmapped" not in ui_desk.label(ui_client.of(panel).desk(), c, b, now)
     p = panel.reg[routing.FINE_PARAM]
-    assert ui_desk._led(panel, b) is None
+    assert ui_desk.led(*_now(panel, c.glyph)) is None
     p.set(True)
-    assert ui_desk._led(panel, b) is not None
+    assert ui_desk.led(*_now(panel, c.glyph)) is not None
     p.set(False)
     # a row of the table's on the button is drawn instead, and an off one gives way
-    assert ui_desk.is_fine(table, c)
+    assert desks.is_fine(table, c.source)
     table.bind(Binding(c.source, "shape.1.points", "toggle", feedback="led", layer="preset"),
                write=False)
     row = next(x for x in table.bindings if x.source == c.source)
-    assert not ui_desk.is_fine(table, c) and ui_desk.lit(table)[c.glyph] is row
+    assert not desks.is_fine(table, c.source) and desks.lit(table)[c.glyph] is row
+    assert _shown(panel)[c.glyph].target == "shape.1.points"
     row.enabled = False
-    assert ui_desk.is_fine(table, c)
-    assert ui_desk.lit(table)[c.glyph].target == routing.FINE_PARAM
+    assert desks.is_fine(table, c.source) and c.glyph not in desks.lit(table)

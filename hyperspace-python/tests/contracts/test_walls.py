@@ -71,7 +71,7 @@ PATCH_MODULES = _mods(
 # what is set for a performance or an install
 META_MODULES = _mods(
     "deck", "playlist", "players", "duty", "pointer", "app", "devices", "devicelist", "interface_map", "sharedfile", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement",
-    "hotreload", "watchdog", "midiports", "midi", "apc40", "generic", "desk_heard", "idle_lights", "gamepad", "pads", "hands", "bridge",
+    "hotreload", "watchdog", "midiports", "midi", "apc40spec", "apc40", "generic", "desk_heard", "idle_lights", "gamepad", "pads", "hands", "bridge",
     "osc", "kinect", "kinectspec", "skeleton", "bodyspec", "bodytrack", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "bands", "bandshape",
     "tempo", "linkfollow", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
     "interfaces", "bandrig")

@@ -17,6 +17,7 @@ from hyperspace import (
     gamepad,
     node_desk,
     ui,
+    ui_client,
     ui_desk,
     ui_graph,
     ui_pad,
@@ -34,8 +35,12 @@ AT_REST = (0.0, 0.0, 0.0, 0.0, -1.0, -1.0)
 # ---- the on-air inset and the head's clause ----
 
 
-def _header_words(panel, table, monkeypatch) -> tuple[list[str], list[str]]:
-    """`ui_desk._header` drawn, wide: what it says, and what it says in the micro face."""
+def _header_words(panel, monkeypatch) -> tuple[list[str], list[str]]:
+    """`ui_desk._header` drawn, wide, over the desk as the client reads it now: what it says,
+    and what it says in the micro face."""
+    client = ui_client.of(panel)
+    client.frame()
+    desk = client.desk()
     said, micro = [], []
     real, real_micro = imgui.text_colored, ui._micro
     monkeypatch.setattr(imgui, "text_colored", lambda c, s: (said.append(s), real(c, s))[1])
@@ -44,7 +49,7 @@ def _header_words(panel, table, monkeypatch) -> tuple[list[str], list[str]]:
     imgui.set_next_window_size(imgui.ImVec2(1600, 80))
     imgui.begin("probe")
     try:
-        ui_desk._header(panel, table)
+        ui_desk._header(panel, desk)
     finally:
         imgui.end()
         imgui.end_frame()
@@ -120,8 +125,8 @@ def test_wherever_a_decks_rows_show_the_deck_is_said_and_red_off_air(rig, monkey
             m.setattr(table, "node_rows", lambda role=None, row=row: [row])
             m.setattr(table, "node_row_away", lambda b, _role=None, away=node_away: away)
             m.setattr(ui_desk, "_deck_words",
-                      lambda p, t: ("deck 1 · on air", "the desk plays deck 2", True))
-            said, micro = _header_words(shown, table, m)
+                      lambda d: ("deck 1 · on air", "the desk plays deck 2", True))
+            said, micro = _header_words(shown, m)
         assert "deck 1 · on air · the desk plays deck 2" in said
         assert not any("True" in s or "False" in s for s in said)
         assert ("node · 1 · other deck" if node_away else "node · 1") in micro

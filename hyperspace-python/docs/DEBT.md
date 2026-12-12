@@ -145,6 +145,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed; GRAPH then hands the pane the device's role, not the device.
 - **Cost while it stays:** the pane cannot be drawn in another process, and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
 
+### desk-words-for-the-pad
+
+- **Where:** `hyperspace/ui_desk.py:text`, `filled_rows`, `_edge`, which `hyperspace/ui_pad.py` calls
+- **What it does now:** the desk diagram reads its rows, their words and node mode through the client (`Surface.desk`), but the pad diagram still hands these three its live rows and registry: `text` asks `surface.desks.says` of a `routing.Binding` over the registry, `filled_rows` is `surface.desks.filled_rows` over the live table, and `_edge` keys node mode by the row's `id`. The reaches are counted in `ui_pad`, where the registry and the table are read, not here.
+- **The proper fix:** the pad diagram on the client, its rows, words and node mode a read of the control API as the desk's are; then the three go.
+- **Cost while it stays:** `ui_desk` keeps an entry that takes engine objects, so the desk module is not yet free of them in its signatures, and the words a pad row prints are worked out in the panel's process.
+
 ### panel-copies-of-pure-helpers
 
 - **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/ui_pane.py:write_doc` (a whole write through a temporary file, as `library._write_text` and `sharedfile.put` make one), `hyperspace/hands/panel.py:grip` (the clutches' hints, the holding and the other hand's grab, a copy of `grip.GripState.default_clutch` and `default_shape_clutch`)

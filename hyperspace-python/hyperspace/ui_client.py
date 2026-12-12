@@ -48,6 +48,10 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
 - **The analyzers** (`analyzers`, `analyzer`, `band_patches`): every
   analyzer the audio engine runs, one as its pane draws it, and the
   library's band patches, read at once.
+- **The desk** (`desk`, `desk_control`, `desk_offer`): the first desk as its
+  diagram draws it and the picked control, read once a frame; what a click
+  on another control would do and what a picked control is offered, read
+  at once.
 - **Dragging** (`drag`): a gesture. The first write of a drag begins it,
   each later one performs it (latest-wins: at most one lands a frame), and
   it ends once no button is down and `linger` seconds have passed with no
@@ -187,6 +191,8 @@ class PanelClient:
     warning: str
     warned: int
     _seq: tuple[dict[str, Any] | None, ...]
+    _desk: tuple[dict[str, Any] | None, ...]
+    _picked: tuple[dict[str, Any] | None, ...]
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -228,6 +234,8 @@ class PanelClient:
         d.setdefault("noted", "")               # a page's news (`note`), the footer's
         d.setdefault("noted_n", 0)              # …counted, as the warnings are
         d.setdefault("_seq", ())                # (the sequencer's reading,) once read this frame
+        d.setdefault("_desk", ())               # (the desk as its diagram draws it,) …
+        d.setdefault("_picked", ())             # (the picked desk control,) …
 
     # ---- the frame ----
 
@@ -245,6 +253,7 @@ class PanelClient:
         self._armed = self._playlist = ()
         self._clock = ()
         self._seq = ()
+        self._desk = self._picked = ()
         self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching and asked != self.__dict__.get("_subscribed"):
@@ -512,6 +521,33 @@ class PanelClient:
         if not self._seq:
             self._seq = (self.api.sequencer(self.me),)
         return self._seq[0]
+
+    def desk(self) -> dict[str, Any] | None:
+        """The first desk as its diagram draws it (`Surface.desk`: the layer up,
+        the lit rows and what each shows; ``table`` false, the deck's words
+        alone), read once a frame. None: refused."""
+        if not self._desk:
+            got = self.api.desk(self.me)
+            self._desk = (got if isinstance(got, dict) else None,)
+        return self._desk[0]
+
+    def desk_control(self, source: str | None = None) -> dict[str, Any] | None:
+        """What a click on desk control `source` would do (`Surface.desk_control`),
+        read at once; with none, the picked control's, read once a frame. None:
+        no Learn."""
+        if source is not None:
+            got = self.api.desk_control(self.me, source)
+            return got if isinstance(got, dict) else None
+        if not self._picked:
+            got = self.api.desk_control(self.me)
+            self._picked = (got if isinstance(got, dict) else None,)
+        return self._picked[0]
+
+    def desk_offer(self) -> dict[str, Any] | None:
+        """The params a picked desk control is offered, ranked (`Surface.desk_offer`),
+        read at once. None: no table."""
+        got = self.api.desk_offer(self.me)
+        return got if isinstance(got, dict) else None
 
     def _stale(self, events: list[dict[str, Any]]) -> None:
         """Forget the descriptions this frame's events may have changed, or
