@@ -373,14 +373,15 @@ def _say(panel, st: dict, words: str, error: str = "", *, takes_back: bool = Fal
         lib.say(**({"warning": words} if error else {"status": words}))
 
 
-def _told(panel, say, reply) -> None:
+def _told(panel, say, refused: str, reply) -> None:
     """A move's reply, in the slot it landed in: what it did (`say`, handed the
-    result), or the engine's refusal, in the warning colour."""
+    result), or the engine's refusal after `refused` ("Not moved:"), in the warning
+    colour."""
     st = _state(panel)
     if reply.ok:
         say(st, reply.results[0])
     else:
-        _say(panel, st, "Not moved:", reply.refusal.words if reply.refusal is not None else "refused")
+        _say(panel, st, refused, reply.refusal.words if reply.refusal is not None else "refused")
 
 
 def _heard_undo(view: dict, st: dict) -> None:
@@ -406,7 +407,7 @@ def move(panel, number: int, duty: Duty) -> None:
         _say(panel, st, duty_words(number, duty, got["roles"], got["left"], got["reached"]),
              got["error"], takes_back=got["takes_back"])
     c.send(Command("move_player", str(number), {"duty": duty.value}),
-           label=f"player {number} to {WORDS[duty]}", heard=partial(_told, panel, said))
+           label=f"player {number} to {WORDS[duty]}", heard=partial(_told, panel, said, "Not moved:"))
 
 
 def give(panel, role: str, number: int) -> None:
@@ -420,7 +421,7 @@ def give(panel, role: str, number: int) -> None:
         _say(panel, st, give_words(role, number, got["deck"], got["reopened"], got["address"],
                                    got["no_first_pad"]), got["error"], takes_back=got["takes_back"])
     c.send(Command("register", str(number), {"role": role}),
-           label=f"{role} to player {number}", heard=partial(_told, panel, said))
+           label=f"{role} to player {number}", heard=partial(_told, panel, said, "Not given:"))
 
 
 def adopt(panel, h: Held, number: int) -> None:
@@ -444,7 +445,7 @@ def adopt(panel, h: Held, number: int) -> None:
         _say(panel, st, adopt_words(h.name, got["role"], number, got["deck"]),
              got["error"] or got["said"])
     c.send(Command("adopt", str(number), {"entry": h.entry}),
-           label=f"{h.name} to player {number}", heard=partial(_told, panel, said))
+           label=f"{h.name} to player {number}", heard=partial(_told, panel, said, "Not adopted:"))
 
 
 def _clicked_lane(panel, st: dict, duty: Duty) -> None:
@@ -904,7 +905,7 @@ def _here_chip(panel, st: dict, listed: dict) -> None:
         def said(st: dict, got: dict) -> None:
             _say(panel, st, f"{role} {'off' if on else 'on'}, on this Mac only.", got["error"])
         c.send(Command("here", role, {"on": not on}), label=f"{role} {'off' if on else 'on'} here",
-               heard=partial(_told, panel, said))
+               heard=partial(_told, panel, said, f"Not turned {'off' if on else 'on'}:"))
     if imgui.is_item_hovered():
         ui.tooltip(HERE_TIP)
 

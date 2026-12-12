@@ -245,6 +245,8 @@ def check(meta: Any, regs: Any, cmd: Command) -> Landing | Refusal:
         return lambda: _moved(meta, number, duty)
     if cmd.verb == "register":
         role = cmd.args["role"]
+        if not _known(meta, regs, role):
+            return Refusal(NO_DEVICES, f"register {cmd.id}: no controller {role!r} is listed or held")
         return lambda: _registered(meta, regs, role, number)
     entry = cmd.args["entry"]
     store = getattr(regs, "store", None)
@@ -255,10 +257,22 @@ def check(meta: Any, regs: Any, cmd: Command) -> Landing | Refusal:
     return lambda: _adopted(meta, regs, store, entry, number)
 
 
-def _closed(meta: Any) -> bool:
+def _known(meta: Any, regs: Any, role: str) -> bool:
+    """Is `role` a controller: one the players are told is listed or hold, or one
+    the registry or its shared list names?"""
+    ps, store = meta.players, getattr(regs, "store", None)
+    return (role in getattr(ps, "known", ()) or role in getattr(ps, "held", {})
+            or (regs is not None and regs.get(role) is not None)
+            or (store is not None and any(e.get("role") == role for e in store.raw)))
+
+
+def _closed(meta: Any, moved: bool) -> bool:
     """Would ⌘Z over the board take back the step just begun, which then closes:
-    a move is a step of its own, however many land in a frame."""
+    a move is a step of its own, however many land in a frame. A move that moved
+    nothing began no step: it closes none, and promises nothing."""
     stack = getattr(meta, "undo", None)
+    if not moved:
+        return False
     back = undo.takes_back(stack, here_now=True) if isinstance(stack, undo.Undo) else False
     if isinstance(stack, undo.Undo):
         undo.landed(stack)
@@ -268,17 +282,19 @@ def _closed(meta: Any) -> bool:
 # DEBT: player-steps-unlabelled
 def _moved(meta: Any, number: int, duty: Duty) -> dict[str, Any]:
     left = _deck_no(meta, meta.deck_of_player(number))
+    moved = meta.players.get(number).duty != duty
     meta.move_player(number, duty)
     return {"verb": "move_player", "id": str(number), "duty": duty.value,
             "roles": list(meta.players.controllers_of(number)), "left": left,
             "reached": _deck_no(meta, meta.deck_of_player(number)),
-            "error": meta.players.error or "", "takes_back": _closed(meta)}
+            "error": meta.players.error or "", "takes_back": _closed(meta, moved)}
 
 
 def _registered(meta: Any, regs: Any, role: str, number: int) -> dict[str, Any]:
     was = regs.get(role) if regs is not None else None
+    moved = meta.players.player_of(role).number != number
     meta.register(role, number)
-    back = _closed(meta)
+    back = _closed(meta, moved)
     now = regs.get(role) if regs is not None else None
     pad = isinstance(now, devices.PadDevice)
     pads = [d for d in regs if isinstance(d, devices.PadDevice)] if regs is not None else []
@@ -293,8 +309,9 @@ def _registered(meta: Any, regs: Any, role: str, number: int) -> dict[str, Any]:
 def _adopted(meta: Any, regs: Any, store: Any, entry: dict, number: int) -> dict[str, Any]:
     """Held before it's applied, so it opens under its right name the first time."""
     role = store.adopt(entry)
+    moved = meta.players.player_of(role).number != number
     meta.register(role, number)
-    _closed(meta)
+    _closed(meta, moved)
     regs.relist()
     return {"verb": "adopt", "id": str(number), "role": role,
             "deck": _deck_no(meta, meta.deck_of_player(number)), "said": store.said or "",

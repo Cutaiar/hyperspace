@@ -80,6 +80,7 @@ def test_a_player_verb_is_refused_in_words_and_writes_nothing(rig):
     for cmd, code in ((Command("move_player", "7", {"duty": "off_air"}), "bad-value"),
                       (Command("move_player", "2", {"duty": "sideways"}), "bad-value"),
                       (Command("adopt", "2", {"entry": {"kind": "midi"}}), "no-devices"),
+                      (Command("register", "2", {"role": "apc40-typo"}), "no-devices"),
                       (Command("here", "pad", {"on": False}), "no-devices")):
         got = _land(api, me, cmd)
         assert not got.ok and got.refusal.code == code and got.refusal.words, cmd
@@ -88,6 +89,18 @@ def test_a_player_verb_is_refused_in_words_and_writes_nothing(rig):
     alone = _land(api, me, Command("move_player", "2", {"duty": "off_air"}),
                   Command("move_player", "3", {"duty": "off_air"}))
     assert not alone.ok and alone.refusal.code == "bad-command", "a batch of its own"
+    assert "apc40-typo" not in rig.meta.players.held
+
+
+def test_a_move_that_moves_nobody_closes_no_step_and_promises_nothing(rig):
+    here_meta(rig)
+    api, me = _api(rig)
+    steps = len(rig.meta.undo.stack)
+    got = _land(api, me, Command("move_player", "2", {"duty": "on_air"}))
+    again = _land(api, me, Command("register", "1", {"role": "hands"}))
+    assert got.ok and not got.results[0]["takes_back"] and not again.results[0]["takes_back"]
+    rig.tick()
+    assert len(rig.meta.undo.stack) == steps
 
 
 def test_an_engine_with_no_meta_controller_has_no_players():

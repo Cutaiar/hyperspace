@@ -40,7 +40,7 @@ BAD_TOKEN = "token"            # a hello whose token is not the engine's
 REFUSED = "refused"            # an engine refusal with no code of its own (a graph verb's words)
 NO_LEARN = "no-learn"          # the deck has no learn, or no desk control is picked to map
 NO_PLAYERS = "no-players"      # a player verb on an engine with no meta controller
-NO_DEVICES = "no-devices"      # a device list verb with no list, or a role it does not hold
+NO_DEVICES = "no-devices"      # no device list, or a controller neither it nor the players name
 
 CODES = (NO_PARAM, KIND, BAD_VALUE, NO_CHOICE, MOVED, STALE_EPOCH, META, OUTSIDE, COST, ALIAS, ROLE,
          BAD_COMMAND, NO_CLIENT, FAILED, BUSY, NOT_YOURS, NOTHING, NO_NODE, NO_GESTURE, NO_LEARN,

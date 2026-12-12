@@ -20,7 +20,7 @@ def _driver(r, monkeypatch, size=(1280, 900)) -> Driver:
 
 def _graph(r, monkeypatch, **kw) -> Driver:
     if getattr(r.panel, "meta", None) is not None:      # (the stand-in is the deck row's alone)
-        monkeypatch.setattr(ui_players, "_meta", lambda _panel: None)
+        monkeypatch.setattr(ui_players, "_view", lambda _panel: None)
     r.panel.desk = False
     r.panel.page = PAGE_KEYS.index("graph")
     return _driver(r, monkeypatch, **kw)
