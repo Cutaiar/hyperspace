@@ -253,8 +253,10 @@ def _shown(panel, router, key, hay, *args) -> bool:
 
 
 def _label(panel, pid: str | None) -> str:
-    p = panel.reg.get(pid) if pid else None
-    return p.label if p is not None else ""
+    """`pid`'s label as the engine describes it; "" for none."""
+    client = ui_client.of(panel) if pid else None
+    got = client.describe(pid) if client is not None else None
+    return str(got.get("label") or "") if got else ""
 
 
 # ---- the picked desk control: its line is framed, and scrolled to ----
