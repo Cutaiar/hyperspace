@@ -63,6 +63,12 @@ The verbs and their arguments (`VERBS`):
   shows and hides the panel"); a Learn onto it is refused in those words.
   Empty words let it go, and a client's claims go when it does. It writes no
   param and is no undo step.
+- ``rename``: analyzer `id` named ``name``; ``retap``: it listens to
+  ``channels``, a list of its interface's channels; ``add_analyzer``: a new
+  analyzer on interface `id`, on band patch ``patch`` when given;
+  ``band_patch``: band patch ``patch`` opened on analyzer `id`. The shared
+  device list's edits (`analyzers`), each a batch of its own, in the
+  ``panel`` role alone.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it; ``crop``: cloud node `id`'s crop quads
@@ -157,6 +163,10 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "route": ((), ("source", "lane", "op", "depth")),
     "unroute": ((), ("source", "op")),
     "enable": ((), ("source", "op", "on")),
+    "rename": (("name",), ()),
+    "retap": (("channels",), ()),
+    "add_analyzer": ((), ("patch",)),
+    "band_patch": (("patch",), ()),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
@@ -164,9 +174,11 @@ LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
 KINECT_VERBS = ("request", "place")
 # the players' moves and the device list's (`players`)
 PLAYER_VERBS = ("move_player", "register", "adopt", "here")
+# an interface's analyzers on the shared device list (`analyzers`)
+DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch")
 # the verbs that may name no id, and those that are a batch of their own
 NO_ID = ("undo", "redo", "select", "disarm")
-ALONE = ("undo", "redo", "answer", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS)
+ALONE = ("undo", "redo", "answer", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS, *DEVICE_VERBS)
 GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")

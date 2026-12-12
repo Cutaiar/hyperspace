@@ -19,6 +19,9 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   setting), in the scene-setter slot after the panel's frame: the write shows
   in the next frame's picture. Until it lands, what the frame wrote is what
   `base` and `entry` read, so a handle follows the hand.
+- **The device list** (`interface`, `editable`, `band_patch`): an
+  interface's analyzers on the shared device list, whether this Mac may edit
+  it, and the band patch each is on, read at once.
 - **Asking and answering** (`ask`, `questions`): a command that asks a
   question (a device's ``drop``) or answers one lands at once, outside the
   slot, and its reply comes back to the caller: the sheet a person opened
@@ -346,6 +349,22 @@ class PanelClient:
         """What the Mac sees that no entry reads (`Surface.loose`), read at once."""
         got = self.api.loose(self.me)
         return got if isinstance(got, dict) else {"items": [], "midi_why": ""}
+
+    def interface(self, role: str) -> dict[str, Any] | None:
+        """Interface `role` and its analyzers on the shared device list
+        (`Surface.interface`), read at once; None when refused."""
+        got = self.api.interface(self.me, role)
+        return got if isinstance(got, dict) else None
+
+    def editable(self) -> bool:
+        """Has this Mac a device list to edit (`Surface.editable`), read at once."""
+        return self.api.editable(self.me) is True
+
+    def band_patch(self, role: str) -> dict[str, Any] | None:
+        """The band patch analyzer `role` is on (`Surface.band_patch`), read
+        at once; None with no band patches to open."""
+        got = self.api.band_patch(self.me, role)
+        return got if isinstance(got, dict) else None
 
     def armed(self) -> str | None:
         """The id a Learn is armed on (`Surface.learning`), read once a frame."""
@@ -723,8 +742,8 @@ def _buttons_down() -> bool:
 
 class _PanelDeck:
     """The deck a panel's own client lands on: its registry, the Learn, the
-    playlist, the meta controller and the device list the panel holds and its
-    router's lanes; no table, so no performer."""
+    playlist, the meta controller, the device list and the band patches'
+    control the panel holds and its router's lanes; no table, so no performer."""
 
     table = None
 
@@ -750,6 +769,10 @@ class _PanelDeck:
     @property
     def devices(self) -> Any:
         return getattr(self.panel, "devices", None)
+
+    @property
+    def control(self) -> Any:
+        return getattr(self.panel, "control", None)
 
 
 def layout_of(panel: Any) -> Layout:

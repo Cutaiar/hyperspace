@@ -28,8 +28,8 @@ class PanelDeck:
     clock, and the router, table, Learn, playlist and renderer the panel holds now, as the app's
     panel reads them through its pointer from the deck itself (a test that
     gives the panel a Learn or another router gives it to the engine too); and
-    the meta controller and device list the panel holds, which the app hands
-    the engine (`Surface.meta`, `Surface.devices`)."""
+    the meta controller, device list and band patches' control the panel holds,
+    which the app hands the engine (`Surface.meta`, `Surface.devices`, `Surface.control`)."""
 
     def __init__(self, panel, reg, loaded_patch, clock):
         self.panel, self.reg, self.loaded_patch, self.clock = panel, reg, loaded_patch, clock
@@ -61,6 +61,10 @@ class PanelDeck:
     @property
     def renderer(self):
         return getattr(self.panel, "renderer", None)
+
+    @property
+    def control(self):
+        return getattr(self.panel, "control", None)
 
 
 def give_client(panel, reg, *, loaded_patch=None, clock=None, control=None, audio=None):
