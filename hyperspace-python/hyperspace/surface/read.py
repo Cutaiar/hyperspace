@@ -20,9 +20,12 @@ feed, and the fast feeds it subscribed to.
   each needs: its fader marks, its readouts at its ends, a taper's detents.
 - **The event feed** (`Watch`) says what changed, never values: a batch's
   writes and who sent them, the write serial moved, a deck's graph landed
-  (its new epoch), a deck's table changed, a patch loaded or saved, a ramp
-  ended, a client came or went or selected another node, a question opened
-  or was answered. `Watch.observe` compares a few numbers once
+  (its new epoch), a deck's table changed, a patch loaded or saved, a
+  library verb landed (its verb and group), a ramp ended, a client came or
+  went or selected another node, a question opened or was answered, a desk
+  note or a pad button was pressed (``pressed``: its source as a row names it
+  and the layer up on its desk, whatever rows took it, so a client's own
+  bindings hear it). `Watch.observe` compares a few numbers once
   a frame, in the scene-setter slot: an idle engine costs that and nothing
   more. The feed is a log of the last `EVENTS` events by sequence number; a
   ``serial`` event takes the place of one at the log's end, so a steady
@@ -47,6 +50,7 @@ Imports `writes`, the package's `schema` and the shape catalog (`geometry`,
 from __future__ import annotations
 
 import collections
+import itertools
 import secrets
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -226,7 +230,9 @@ class Watch:
         if (isinstance(seq, bool) or not isinstance(seq, int) or not first - 1 <= seq <= self.seq
                 or (run is not None and run != self.run)):
             return {"seq": self.seq, "run": self.run, "events": [{"seq": self.seq, "kind": "gap"}]}
-        return {"seq": self.seq, "run": self.run, "events": [e for e in self.log if e["seq"] > seq]}
+        # from the log's end back to `seq`: a reader that keeps up reads only what is new
+        new = list(itertools.takewhile(lambda e: e["seq"] > seq, reversed(self.log)))
+        return {"seq": self.seq, "run": self.run, "events": new[::-1]}
 
     def observe(self, surface: Any) -> None:
         """Once a frame: say what moved since the last frame."""
@@ -256,6 +262,12 @@ class Watch:
                 self.say({"kind": "patch", "deck": words, "name": name})
             if len(was) > 3 and now[3] != was[3]:
                 self.say({"kind": "params", "deck": words})
+        tables = {id(t): t for deck in decks_of(surface)
+                  if (t := getattr(getattr(deck, "table", None), "meta_table", None)) is not None}
+        for t in tables.values():
+            take = getattr(t, "take_presses", None)
+            for source, layer in take() if take is not None else ():
+                self.say({"kind": "pressed", "source": source, "layer": layer})
 
 
 def entry(p: Any, owned: bool, learning: bool) -> tuple[tuple, dict[str, Any]]:
