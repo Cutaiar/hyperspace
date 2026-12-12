@@ -72,6 +72,7 @@ from ..routing import (
     is_continuous,
     is_macro,
     meta_row_refusal,
+    whole_circle,
 )
 from .commands import MODIFIER_VERBS, Command, finite
 from .questions import RouteAsk, route_pair_question, route_question
@@ -208,7 +209,7 @@ def check(surface: Any, by: Any, deck: Any, cmd: Command, words: str) -> Landing
         return Refusal(REFUSED, f"{words} has no binding table")
     if cmd.verb in MODIFIER_VERBS:
         return _modifier(deck, table, cmd)
-    if deck.reg.get(cmd.id) is None:
+    if cmd.verb in ("route", *MACRO_VERBS) and deck.reg.get(cmd.id) is None:   # a row may outlive its param
         return Refusal(NO_PARAM, f"there is no param {cmd.id} on {words}")
     op = cmd.args.get("op")
     if op is not None and op not in MOD_OPS:
@@ -250,7 +251,7 @@ def check(surface: Any, by: Any, deck: Any, cmd: Command, words: str) -> Landing
         if waking and cur is not None:
             taking = RouteAsk(table, waking[0], cur)
             return _ask(surface, by, deck, cmd, lambda qid: route_question(qid, deck, taking, by.id),
-                        f"{cmd.id} is performed by {cur.describe()}")
+                        _performed(cmd.id, cur))
 
     def enable() -> dict[str, Any]:
         for b in hit:
@@ -305,11 +306,12 @@ def _route(surface: Any, by: Any, deck: Any, table: Any, cmd: Command,
     if pole_rows(table, b):
         pair = PairAsk(table, b, lambda: table.replace_owner(b), (), table.routes_replaced_n)
         return _ask(surface, by, deck, cmd, lambda qid: route_pair_question(qid, deck, pair, by.id),
-                    f"{b.describe()} would stand beside a mapping of a pair of controls")
+                    f"{b.describe()} would stand beside a mapping of a pair of controls: "
+                    "which acts")
     if cur is not None:
         taking = RouteAsk(table, b, cur)
         return _ask(surface, by, deck, cmd, lambda qid: route_question(qid, deck, taking, by.id),
-                    f"{cmd.id} is performed by {cur.describe()}")
+                    _performed(cmd.id, cur))
 
     def route() -> dict[str, Any]:
         table.add(b)
@@ -317,13 +319,18 @@ def _route(surface: Any, by: Any, deck: Any, table: Any, cmd: Command,
     return route
 
 
+def _performed(pid: str, cur: Binding) -> str:
+    return f"{pid} is performed by {cur.describe()}, and a param has one performer: which acts"
+
+
 def _ask(surface: Any, by: Any, deck: Any, cmd: Command, make: Callable[[str], Any],
          why: str) -> Landing | Refusal:
     """The landing that asks `make`'s question and lands nothing, or the
-    refusal of a client that asked to be refused (`why` what would ask)."""
+    refusal of a client that asked to be refused (`why`: what the question
+    asks, "… which acts")."""
     if getattr(by, "refuse_questions", False):
-        return Refusal(WOULD_ASK, f"{why}, and a param has one performer: which acts asks a "
-                                  "person first; this client asked to be refused instead")
+        return Refusal(WOULD_ASK, f"{why} asks a person first; this client asked to be "
+                                  "refused instead")
 
     def ask() -> dict[str, Any]:
         q = surface.asked.ask(surface, make)
@@ -333,12 +340,16 @@ def _ask(surface: Any, by: Any, deck: Any, cmd: Command, make: Callable[[str], A
 
 
 def _one(table: Any, cmd: Command, rows: list[Binding]) -> Binding | Refusal:
-    """The one row of `rows` a command names; refused for none or several."""
+    """The one row of `rows` a command names, by ``enabled`` too where it
+    gives it (a sleeping row beside an awake one of the same op); refused for
+    none or several."""
+    if len(rows) > 1 and isinstance(cmd.args.get("enabled"), bool):
+        rows = [b for b in rows if bool(b.enabled) == cmd.args["enabled"]]
     if not rows:
         return Refusal(REFUSED, f"no row from {cmd.args['source']} goes into {cmd.id}")
     if len(rows) > 1:
         return Refusal(REFUSED, f"{len(rows)} rows from {cmd.args['source']} go into {cmd.id}: "
-                                "name the op")
+                                "name the op, and whether it is enabled")
     return rows[0]
 
 
@@ -376,13 +387,13 @@ def _move(surface: Any, by: Any, deck: Any, table: Any, cmd: Command,
     if to is not None:
         if reg.get(to) is None:
             return Refusal(NO_PARAM, f"there is no param {to} on {surface.words(deck)}")
-        if (why := meta_row_refusal(b, to)) is not None:
+        if (why := meta_row_refusal(b, to) or table.refusal(replace(b, target=to))) is not None:
             return Refusal(REFUSED, why)
         cur = table.owner(to)
         if b.is_performer and b.enabled and cur is not None and cur is not b:
             taking = RouteAsk(table, b, cur, to)
             return _ask(surface, by, deck, cmd, lambda qid: route_question(qid, deck, taking, by.id),
-                        f"{to} is performed by {cur.describe()}")
+                        _performed(to, cur))
 
         def retarget() -> dict[str, Any]:
             move_route(table, reg, b, target=to)
@@ -405,7 +416,8 @@ def _move(surface: Any, by: Any, deck: Any, table: Any, cmd: Command,
     if to != src and pole_rows(table, new, (b,)):
         pair = PairAsk(table, new, land, (b,), table.routes_replaced_n)
         return _ask(surface, by, deck, cmd, lambda qid: route_pair_question(qid, deck, pair, by.id),
-                    f"{new.describe()} would stand beside a mapping of a pair of controls")
+                    f"{new.describe()} would stand beside a mapping of a pair of controls: "
+                    "which acts")
     return land
 
 
@@ -452,6 +464,10 @@ def _tune(deck: Any, table: Any, cmd: Command, hit: list[Binding]) -> Landing | 
         if to not in MOD_OPS:
             return Refusal(BAD_VALUE, f"tune {cmd.id} takes to_op as one of {', '.join(MOD_OPS)}, "
                                       f"not {to!r}")
+        p = deck.reg.get(b.target)
+        if to == TURN_OP and not (whole_circle(b.source) and p is not None and p.wrap):
+            return Refusal(BAD_VALUE, f"a turn is a whole circle's row on a param that wraps: "
+                                      f"{b.source} into {b.target} is not")
         cells.update(op_cells(b, to))
     if not cells:
         return Refusal(BAD_COMMAND, f"tune {cmd.id} names no cell to set")

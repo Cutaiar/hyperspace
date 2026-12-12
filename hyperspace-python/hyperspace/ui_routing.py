@@ -254,8 +254,10 @@ def _shown(panel, router, key, hay, *args) -> bool:
 
 
 def _label(panel, pid: str | None) -> str:
-    p = panel.reg.get(pid) if pid else None
-    return p.label if p is not None else ""
+    """`pid`'s label as the engine describes it; "" for none."""
+    client = ui_client.of(panel) if pid else None
+    got = client.describe(pid) if client is not None else None
+    return str(got.get("label") or "") if got else ""
 
 
 # ---- the picked desk control: its line is framed, and scrolled to ----
@@ -435,6 +437,12 @@ def _route_args(b: Binding) -> dict:
     return {"source": b.source, "op": b.op}
 
 
+def _row_args(b: Binding) -> dict:
+    """How ``tune`` and ``move`` name route `b`: its source, op and whether
+    it is enabled (a sleeping row may sit beside an awake one of its op)."""
+    return {**_route_args(b), "enabled": bool(b.enabled)}
+
+
 def add_route(panel, target: str, source: str | None = None, depth: float = LANE_DEPTH,
               op: str = "push") -> dict | None:
     """A new `push` row from the selected band's lane of the analyzer the desk
@@ -508,19 +516,19 @@ def answer_pair(panel, choice: str) -> None:
 
 def _move_source(panel, b: Binding, source: str) -> dict | None:
     """A row's source combo (``move``): onto a pair whose poles have rows, it asks."""
-    return edit(panel, Command("move", b.target, {**_route_args(b), "to_source": source}),
+    return edit(panel, Command("move", b.target, {**_row_args(b), "to_source": source}),
                 label=f"move {b.target}")
 
 
 def _retarget(panel, b: Binding, picked: str) -> dict | None:
     """A row's target combo (``move``): onto a taken target, it asks Replace / Keep."""
-    return edit(panel, Command("move", b.target, {**_route_args(b), "to_target": picked}),
+    return edit(panel, Command("move", b.target, {**_row_args(b), "to_target": picked}),
                 label=f"move {b.target}")
 
 
 def _tune(panel, b: Binding, label: str, **cells) -> dict | None:
     """Route `b`'s cells set (``tune``), one undo step."""
-    return edit(panel, Command("tune", b.target, {**_route_args(b), **cells}), label=label)
+    return edit(panel, Command("tune", b.target, {**_row_args(b), **cells}), label=label)
 
 
 def _question(panel) -> tuple[Binding, Binding, Callable[[bool], object]] | None:
@@ -698,6 +706,7 @@ def answer_route(panel, q: dict, choice: str):
     """A route's question answered (`answer_question`), its words said where
     every page shows them (`say_pair`); the reply."""
     reply = answer_question(panel, q, choice)
+    _state(panel).setdefault("answered", set()).add(q["id"])
     if reply is not None and reply.ok and reply.results:
         say_pair(panel, str(reply.results[0].get("said") or ""))
     return reply
@@ -742,9 +751,20 @@ def answer_question(panel, q: dict, choice: str, sides: dict | None = None):
     return reply
 
 
+WITHDRAWN = "nothing landed: the table changed while {asks} asked"
+
+
 def _forget_answers(panel, open_ids) -> None:
     """What to do on an answer this panel will never give, and the answers it
-    was picking: its question closed."""
+    was picking: its question closed. A route's question this panel drew
+    and nobody answered was withdrawn (the table moved under it): said."""
+    st = _state(panel)
+    shown, answered = st.setdefault("shown", {}), st.setdefault("answered", set())
+    for qid in [k for k in shown if k not in open_ids]:
+        words = shown.pop(qid)
+        if qid not in answered:
+            say_pair(panel, WITHDRAWN.format(asks=words))
+    st["answered"] &= set(shown)
     for key in ("on_answer", "sides"):
         held = _state(panel).get(key)
         if held:
@@ -979,6 +999,7 @@ def modal(panel) -> None:
         imgui.end_popup()
         return
     if aq is not None:
+        st.setdefault("shown", {})[aq["id"]] = (aq.get("detail") or {}).get("asks") or aq["words"][-1]
         (_asked_pair_body if aq["type"] == "pair" else _asked_replace_body)(panel, aq)
         imgui.end_popup()
         return
@@ -1431,7 +1452,7 @@ def _row(panel, router: Router, b: Binding, k: int) -> bool:
         DEPTH_W)
     if changed:
         drag(panel, f"depth.{b.source}.{b.target}",
-             Command("tune", b.target, {**_route_args(b), "depth": v}), f"depth {b.target}")
+             Command("tune", b.target, {**_row_args(b), "depth": v}), f"depth {b.target}")
     imgui.same_line()
     if b.op == "push":
         auto = b.rest is None
@@ -1443,7 +1464,7 @@ def _row(panel, router: Router, b: Binding, k: int) -> bool:
             + "\ndrag to set the row's own; ctrl-click to type", REST_W, dim=auto)
         if changed:                                 # dragged: the row's own number
             drag(panel, f"rest.{b.source}.{b.target}",
-                 Command("tune", b.target, {**_route_args(b), "rest": v}), f"rest {b.target}")
+                 Command("tune", b.target, {**_row_args(b), "rest": v}), f"rest {b.target}")
         imgui.same_line()
         if not auto:
             imgui.push_style_color(imgui.Col_.text, ui.DIM)
@@ -1571,7 +1592,7 @@ def _feel_line(panel, router: Router, b: Binding) -> None:
         if changed:
             m = replace(m, **{k: min(max(v / unit, lo), hi)})
             drag(panel, f"feel.{k}.{b.source}.{b.target}",
-                 Command("tune", b.target, {**_route_args(b), "feel": _feel(m)}),
+                 Command("tune", b.target, {**_row_args(b), "feel": _feel(m)}),
                  f"feel {b.target}")
     imgui.dummy(imgui.ImVec2(18, 0))
     imgui.same_line()
@@ -2153,7 +2174,8 @@ def _input_combo(panel, router: Router, m: Modifier, k: int,
         for i, lb in enumerate(labels):
             sel, _ = imgui.selectable(f"{lb}##{i}", i == cur)
             if sel:
-                set_modifier_input(panel, m.id, k, addrs[i])
+                if i != cur:                    # the one it reads: nothing to change
+                    set_modifier_input(panel, m.id, k, addrs[i])
         imgui.end_combo()
     if imgui.is_item_hovered():
         ui.tooltip("What this modifier reads — an analyzer lane, a device's lane, "
