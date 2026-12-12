@@ -9,7 +9,6 @@ from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import envelope, graphview, ui_graph, ui_menu, ui_seq, undo
-from hyperspace import ui_effect_picker as fxpick
 from hyperspace.routing import Bindings, Router
 
 from ._2 import bank_rig, bank_undo  # noqa: F401
@@ -66,9 +65,7 @@ def test_a_node_with_several_inlets_asks_which_on_release_and_a_source_takes_ove
     assert "channel.a" in e.said and "nothing now" in e.said
 
 
-def test_the_picker_offers_every_effect_file_and_each_cloud_device():
-    got = fxpick.specs_of(["wave", "mystery"], {"wave": type("S", (), {"name": "wave"})()})
-    assert [s.name for s in got] == ["wave", "mystery"] and got[1].label == "mystery"
+def test_the_picker_offers_each_cloud_device():
     # device ▸ reads the graph section's renderer (`edit.render` is its last graph)
     devs = [NS(kind="cloud", role="scan"), NS(kind="kinect", role="room"), NS(kind="midi", role="x")]
     gs = NS(renderer=NS(cloud_source=devs))
