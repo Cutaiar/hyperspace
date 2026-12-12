@@ -517,3 +517,11 @@ reproduced before it was fixed, with a test:
 - A hot reload does not carry this change: `Renderer` gains
   `hands_devices` and `overlays_of`, `HandsAt` and `GhostState` change
   shape. Restart the app.
+
+### The levelling, the owner's answer
+
+The owner chose a switch (2026-12-12): **Level drawn hands**
+(`hands.level_drawn`, a tracker setting, off by default) on the tracker's
+page under Mirror. On, the drawn hands are turned by the room's levelling
+after the mode's basis — the room lanes' own frame (`room.frame`) — so a
+flat hand over a tilted sensor is drawn flat; off, as before.

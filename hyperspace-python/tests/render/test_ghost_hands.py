@@ -855,3 +855,33 @@ def test_a_reloaded_fit_is_fitted_again_at_once(monkeypatch):
     monkeypatch.setattr(ghost, "calibration", lambda *x: real(*x))
     _, b = ghost.fitted(src)
     assert b is not a and np.allclose(b.model3(), a.model3())
+
+
+def test_level_drawn_hands_turns_the_drawn_hands_by_the_rooms_levelling_only_while_on():
+    """The tracker's **Level drawn hands**: off, the drawn hands are as the
+    sensor sees them, whatever the room's levelling; on, the fit is that
+    levelling after the mode's basis — the room lanes' own frame — and
+    flipping it back fits again."""
+    src = tracker()
+    c, s = math.cos(math.radians(12.0)), math.sin(math.radians(12.0))
+    src.level = ((c, -s, 0.0), (s, c, 0.0), (0.0, 0.0, 1.0))     # a sensor rolled 12°
+    src.settings = hc.HandSettings()
+    plain_m, plain = ghost.fitted(src)
+    assert np.array_equal(plain_m, ghost.basis("desktop"))
+    src.settings.level_drawn = True
+    m, cal = ghost.fitted(src)
+    assert np.allclose(m, np.asarray(src.level) @ ghost.basis("desktop"))
+    assert np.allclose(m, np.asarray(room.frame("desktop", src.level)))
+    assert cal is not plain
+    src.level = None                                # no levelling: nothing to turn by
+    assert np.array_equal(ghost.fitted(src)[0], ghost.basis("desktop"))
+
+
+def test_level_drawn_hands_is_the_trackers_switch_and_off_by_default():
+    reg = Registry()
+    settings = hc.HandSettings()
+    hc.register(reg, settings)
+    p = reg["hands.level_drawn"]
+    assert p.value is False and not p.modulatable and p.group == hc.GROUP
+    p.set(True)
+    assert settings.level_drawn is True

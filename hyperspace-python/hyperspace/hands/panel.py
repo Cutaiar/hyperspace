@@ -7,7 +7,8 @@ Top to bottom:
   status                   tracker, each hand (● in the box, ◌ tracked
                            but outside it, ○ not seen), DAW port, the
                            last MIDI sent
-  mirror                   the room's `hands.mirror`, every hands node's
+  mirror                   the room's `hands.mirror`, every hands node's;
+                           Level drawn hands (`hands.level_drawn`)
   pinch                    the eight thumb-to-finger switches, each with
                            the live gap that closes it — the number to
                            watch when setting the threshold
@@ -198,6 +199,8 @@ def _body(panel, client, h, *, strip: bool = True) -> None:
     _status(t, getattr(panel, "config_notes", None) or ())
     if client.describe(MIRROR) is not None:    # the room's, the tracker's: every hands node follows it
         panel._check(MIRROR, "Mirror")
+    if client.describe(LEVEL_DRAWN) is not None:   # the levelling on the drawn hands too
+        panel._check(LEVEL_DRAWN, "Level drawn hands")
     _box(t)
     if _has_pinches(t):         # the switches beside the box, where there is room
         ui.beside(PINCHES_W)    # (under it in a narrow pane)
@@ -278,6 +281,7 @@ def _clutch(panel, client, pid: str, label: str, default: str) -> None:
                     linger=CLUTCH_LINGER)
 
 
+LEVEL_DRAWN = f"{GROUP}.level_drawn"     # the tracker's switch: level the drawn hands too
 GHOST_MORE_WARN = "! more ▸"   # the chip that opens a hands node's notes
 GHOST_POPUP = "##{node}.more"
 _HANDS_ON = re.compile(r"(hands\.[1-9][0-9]*)\.on")

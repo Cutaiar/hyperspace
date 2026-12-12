@@ -289,10 +289,23 @@ def stage_box(box, m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 # (`Settled.ref`, the same matrix), they keep their size and place on screen
 # whatever the patch's other cameras do.
 
+def levelled(source):
+    """The room's levelling (stage → room, `hands.room.level_of`) the drawn
+    hands are turned by: the tracker's own, while its **Level drawn hands**
+    (`hands.level_drawn`) is on; None otherwise, or with no levelling."""
+    settings = getattr(source, "settings", None)
+    if not getattr(settings, "level_drawn", False):
+        return None
+    level = getattr(source, "level", None)
+    return tuple(tuple(float(n) for n in row) for row in level) if level is not None else None
+
+
 def fitted(source, mirror: bool = False) -> tuple[np.ndarray, Pose]:
     """(the stage basis, the calibration) of hands tracker `source`: its
-    tracking mode's basis (`basis`, `mirror` the room's `hands.mirror`)
-    and `calibration` of its box and hands.json's units — the one fit every
+    tracking mode's basis (`basis`, `mirror` the room's `hands.mirror`),
+    turned by the room's levelling when the tracker's **Level drawn hands**
+    is on (`levelled`), and `calibration` of its box and hands.json's
+    units — the one fit every
     hands node, the world's palms and the hands' placement read. Kept on the
     tracker and made again only when the mode, the mirror, the box or the
     units change, never a frame — or the module is reloaded (its two
@@ -301,13 +314,17 @@ def fitted(source, mirror: bool = False) -> tuple[np.ndarray, Pose]:
     mode = str(cfg.get("mode", "desktop"))
     box = box_of(source)
     units = getattr(source, "units", None)
-    key = (calibration, basis, mode, bool(mirror), np.asarray(box, dtype=np.float64).tobytes(),
+    level = levelled(source)
+    key = (calibration, basis, mode, bool(mirror), level,
+           np.asarray(box, dtype=np.float64).tobytes(),
            getattr(units, "mm", None),
            None if getattr(units, "origin", None) is None else tuple(units.origin),
            getattr(units, "tilt", None))
     hit = getattr(source, "_hands_fit", None)
     if hit is None or hit[0] != key:
         m = basis(mode, mirror)
+        if level is not None:
+            m = np.asarray(level, dtype=np.float64) @ m
         hit = (key, (m, calibration(box, m, units)))
         try:
             source._hands_fit = hit
@@ -1561,8 +1578,7 @@ class Ghost:
         show = int(getattr(state, "show", 0))
         if not show or self.source is None or not poses:
             return []
-        cfg = getattr(self.source, "cfg", None) or {}
-        m = basis(cfg.get("mode", "desktop"), self.state.mirror)
+        m = fitted(self.source, self.state.mirror)[0]
         lo, hi = stage_box(box_of(self.source), m)
         span = GUIDE_SPAN * float(hi[0] - lo[0])
         mid = (lo + hi) / 2.0

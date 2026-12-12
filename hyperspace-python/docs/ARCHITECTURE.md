@@ -2322,8 +2322,9 @@ source. A second hands device is still refused at the list; nothing past
 it assumes one. **The calibration has one owner**, the tracker:
 `ghost.fitted(tracker, mirror)` fits its tracking mode's basis (the one
 table, `hands.room.MODES`) and `ghost.calibration` once, kept on the
-tracker until the mode, the room's mirror, the box or hands.json's units
-change; every hands node, the world's palms (`app.palms_in_world`) and
+tracker until the mode, the room's mirror, the box, hands.json's units or
+the room's levelling it is turned by (only while **Level drawn hands**,
+`hands.level_drawn`, is on: `ghost.levelled`) change; every hands node, the world's palms (`app.palms_in_world`) and
 the hands' placement (`app.placements`) read it. The room's mirror,
 `hands.mirror`, is declared by the hands package (`hands.room.declare_mirror`,
 `RoomSetting`) and written into every hands node's state. The hands

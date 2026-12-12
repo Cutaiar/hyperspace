@@ -737,6 +737,7 @@ class HandSettings(Observed):
     pinch_close: float = 0.34    # ×palm: tips closer than this close the switch
     pinch_open: float = 0.46     # ×palm: it only lets go past this — the wider gap
     pinch_hold: float = 0.04     # s an edge must hold before it counts
+    level_drawn: bool = False    # the drawn hands turned by the room's levelling too
 
     @classmethod
     def from_config(cls, cfg: dict | None = None) -> HandSettings:
@@ -826,6 +827,11 @@ def register(reg, settings: HandSettings) -> None:
     cont(f"{GROUP}.pinch_hold", "Pinch debounce", g, "pinch_hold", 0.0, 0.5, fmt=secs,
          tip="How long a pinch must hold before it counts, so one noisy frame "
              "can't flip the switch.")
+    flag(f"{GROUP}.level_drawn", "Level drawn hands", g, "level_drawn",
+         tip="Turn the hands drawn on screen by the room's levelling too, so a flat "
+             "hand over a tilted sensor is drawn flat. Off: only the room lanes are "
+             "levelled and the drawn hands are as the sensor sees them. Needs a "
+             "levelling (Level, below).")
     for a in g.axes:
         p = f"{GROUP}.{a.name}"
         flag(f"{p}.invert", "Invert", a, "invert", "Flip the axis end for end.")
