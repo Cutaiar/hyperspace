@@ -402,6 +402,7 @@ def test_a_reset_zeroes_the_pose_and_re_references():
 
 def test_a_pad_gone_quiet_lets_the_totem_go():
     from hyperspace import ui_pad
+    from hyperspace.surface import gamepads
     reg, state, _ = rig()
     reg["totem.on"].set(True)
     a, b = FakePad(), FakePad()
@@ -414,13 +415,13 @@ def test_a_pad_gone_quiet_lets_the_totem_go():
     # "pad"'s device is gone (no `act` steps it any more)
     assert totem.reading(state, now=10.0 + totem.LOST_S + 0.1) is None
     state.seen = time.monotonic() - 1.0        # as the header's clock sees it
-    assert ui_pad.totem_word(reg)[0].endswith("(no pad)")
+    assert ui_pad.totem_word(gamepads.totem_state(reg))[0].endswith("(no pad)")
     state.seen = 10.0
     totem.step(state, b, reg, DT, "p2", now=10.0 + totem.LOST_S + 0.1)
     assert state.driving == "p2" and state.note.startswith("reading p2")
     b.frame()
     totem.step(state, b, reg, DT, "p2")                     # on the clock the header reads
-    assert not ui_pad.totem_word(reg)[0].endswith("(no pad)")
+    assert not ui_pad.totem_word(gamepads.totem_state(reg))[0].endswith("(no pad)")
 
     # with no other pad to take over, the pan is given back
     reg, state, _ = rig()

@@ -53,6 +53,7 @@ from . import (
     analyzers,
     displays,
     effects,
+    gamepads,
     hands,
     kinects,
     learns,
@@ -468,6 +469,13 @@ class Surface:
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the devices")
         return players.loose(self._held(self.deck_of(by))[1])
+
+    def pad(self, by: Client) -> dict[str, Any] | Refusal:
+        """The pad the panel draws and what each of its controls does on
+        `by`'s deck (`gamepads.read`). The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the pad window")
+        return gamepads.read(self, self.deck_of(by))
 
     def _held(self, deck: Any) -> tuple[Any, Any]:
         """The meta controller and the device registry: the ones the app handed

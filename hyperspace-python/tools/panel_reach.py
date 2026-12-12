@@ -13,7 +13,7 @@ site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
 control API (`API`: `surface`) are neither side. Every
 other module of the package is the engine; of it, a leaf of pure functions
 and constants (`PURE`: `motion`; the faces' patterns, `patterns`; a pad's
-models, lanes and gesture words in `pads`; a player's duty, `duty`; a band's
+models, lanes, layout and gesture words in `pads`; a player's duty, `duty`; a band's
 edges and curves, `bandshape`; the Kinect's numbers, `kinectspec`; crop quads
 as values, `cropquads`; a fitted body's joints and bounds, `bodyspec`; an
 envelope's curve, `adsr`) is
@@ -83,8 +83,8 @@ RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/3"
 # Engine leaves of pure functions and constants: every site into one is static. Each is
 # held to the standard library, `PURE_LIBS` and the other leaves here
 # (tests/contracts/test_panel_reach.py).
-PURE = ("motion", "patterns", "pads.models", "pads.gesture", "pads.lanes", "duty", "bandshape",
-        "bodyspec", "cropquads", "kinectspec", "adsr")
+PURE = ("motion", "patterns", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "duty",
+        "bandshape", "bodyspec", "cropquads", "kinectspec", "adsr")
 PURE_LIBS = ("numpy",)      # the outside libraries a pure leaf may import: no engine state
 
 
