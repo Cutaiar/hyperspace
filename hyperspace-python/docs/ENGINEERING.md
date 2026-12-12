@@ -1259,7 +1259,9 @@ picture); a new patch places its chain where the canvas is looking, a launch
 is looking nowhere yet. **A patch opened from no file is never saved over
 one**: while `LoadedPatch.unsaved` stands — the blank patch and the launch's
 default — the strip's save acts as the as chip and asks for a name
-(`ui_loadable.unsaved_patch`, read by both strips and by the save hover), so
+(`Library.unsaved`: the kit strip reads it through the control API's
+`Surface.library`, the stock strip and the save hover through
+`ui_loadable.unsaved_patch`), so
 a library that holds a `hypercube` (or an `untitled`) keeps it. The flag is
 the landing's: the undo marks carry it (`library.Marks.take` / `put`), so
 undoing New hands back a patch that has a file and its save writes that file. The ids its landing finds nothing for are every effect file's params,

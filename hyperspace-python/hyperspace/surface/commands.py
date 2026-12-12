@@ -25,7 +25,9 @@ The verbs and their arguments (`VERBS`):
   ``unit``: ``s`` (the default), ``beats`` or ``bars`` on the one clock, which
   follows Link. The engine glides the base once a frame; a choice or a toggle
   switches at the end. The glide ends early when anyone else writes the
-  param, on ``cancel``, or when the param goes; it holds one undo step open.
+  param, on ``cancel``, or when the param goes. Its batch is one undo step,
+  complete when it lands, holding the before and the target: an undo while
+  it runs cancels it and puts the before back.
 - ``cancel``: the glides on the id end where they are.
 - ``undo``, ``redo``: one step on ``stack`` (``deck``, the default: the
   client's deck's; ``meta``: the meta controller's), named by no id. A
@@ -51,6 +53,10 @@ The verbs and their arguments (`VERBS`):
   loadable patch's, or whose devices the environment lists set up
   differently, asks instead (`questions`); the reply names the question.
   A graph verb.
+- ``load`` (``name``), ``step`` (``by``, 1 or −1), ``reset``, ``new`` (``at``,
+  where its nodes are laid out), ``save`` and ``save_as`` (``name``): the
+  library's verbs on the group `id` names, each a batch of its own; those
+  that load take ``air`` (`library`, which says what each does).
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -87,14 +93,22 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "spawn": ((), ("at", "into")),
     "select": ((), ()),
     "answer": ((), ("choice", "sides")),
+    "load": ((), ("name", "air")),
+    "step": ((), ("by", "air")),
+    "reset": ((), ("air",)),
+    "new": ((), ("at", "air")),
+    "save": ((), ()),
+    "save_as": ((), ("name",)),
 }
 # the verbs that may name no id, and those that are a batch of their own
 NO_ID = ("undo", "redo", "select")
 ALONE = ("undo", "redo", "answer")
 GRAPH_VERBS = ("wire", "unwire", "drop", "spawn")
+LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
-NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",)}
+NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",),
+                                     "load": ("name",), "step": ("by",), "save_as": ("name",)}
 UNITS = ("s", "beats", "bars")
 
 
@@ -134,7 +148,7 @@ class Command:
         missing = [k for k in NEEDS.get(verb, ()) if k not in args]
         if missing:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
-        for k in ("from", "stack", "unit", "choice") if verb == "answer" else ("from", "stack", "unit"):
+        for k in ("from", "stack", "unit", "name", *(("choice",) if verb == "answer" else ())):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         return cls(verb, pid, args)
