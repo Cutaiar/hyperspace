@@ -5,6 +5,8 @@ a click away."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace as NS
+
 import pytest
 from imgui_bundle import imgui
 
