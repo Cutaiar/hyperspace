@@ -38,11 +38,12 @@ ANSWERED = "answered"          # an answer to a question another client answered
 WRONG_PROTOCOL = "protocol"    # a hello in a protocol or version this engine does not speak
 BAD_TOKEN = "token"            # a hello whose token is not the engine's
 REFUSED = "refused"            # an engine refusal with no code of its own (a graph verb's words)
+NO_CLOCK = "no-clock"          # the deck has no clock (a Link asked of a deck without one)
 NO_LEARN = "no-learn"          # the deck has no learn, or no desk control is picked to map
 
 CODES = (NO_PARAM, KIND, BAD_VALUE, NO_CHOICE, MOVED, STALE_EPOCH, META, OUTSIDE, COST, ALIAS, ROLE,
          BAD_COMMAND, NO_CLIENT, FAILED, BUSY, NOT_YOURS, NOTHING, NO_NODE, NO_GESTURE, NO_LEARN,
-         NO_QUESTION, ANSWERED, WRONG_PROTOCOL, BAD_TOKEN, REFUSED)
+         NO_QUESTION, ANSWERED, WRONG_PROTOCOL, BAD_TOKEN, REFUSED, NO_CLOCK)
 
 STALE_WORDS = "the graph changed since you read it; read again"
 

@@ -43,6 +43,9 @@ The verbs and their arguments (`VERBS`):
   is false and its routes unless ``routes`` is; ``sink``: `id` sent out on
   ``port``; ``map``: the picked desk control put on `id`. Learn's verbs
   (`learns`), each a batch of its own, in the ``panel`` role alone.
+- ``link``, named by no id: the one clock follows Rekordbox's Link (``on``
+  true) or runs free from where it is (``on`` false) (`tempo`). A batch of
+  its own, no undo step, in the ``panel`` role alone.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it. The edit layer's verbs
@@ -106,12 +109,13 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "route": ((), ("source", "lane", "op", "depth")),
     "unroute": ((), ("source", "op")),
     "enable": ((), ("source", "op", "on")),
+    "link": (("on",), ()),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
 # the verbs that may name no id, and those that are a batch of their own
-NO_ID = ("undo", "redo", "select", "disarm")
-ALONE = ("undo", "redo", "answer", *LEARN_VERBS)
+NO_ID = ("undo", "redo", "select", "disarm", "link")
+ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS)
 GRAPH_VERBS = ("wire", "unwire", "drop")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
 TABLE_VERBS = ("route", "unroute", "enable")
