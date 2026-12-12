@@ -464,7 +464,7 @@ def lines(surface: Any, deck: Any, meta: Any, regs: Any) -> dict[str, Any] | Non
     for section, rows in built.items():
         up = desk_up if section in ("desk", "dark") else mark is not None
         out[section] = [{**ln, "exists": ln["target"] in reg,
-                         "marked": bool(up and b.overlaps(mark) and (
+                         "marked": bool(up and mark is not None and b.overlaps(mark) and (
                              section in ("desk", "dark") or b.layer is None or b.layer == layer))}
                         for b, ln in rows]
     return out
