@@ -38,7 +38,7 @@ def show_strip(monkeypatch, panel, sel: str) -> str:
     selected effect node's view draws it; that section brought up. Returns its key."""
     monkeypatch.setattr(type(panel), f"_page_{STRIP_PAGE}",
                         lambda self, dt: ui_fx.strip(self, sel))
-    panel.reg["ui.page"].set(PAGE_KEYS.index(STRIP_PAGE))
+    panel.go_page(PAGE_KEYS.index(STRIP_PAGE))
     return STRIP_PAGE
 
 

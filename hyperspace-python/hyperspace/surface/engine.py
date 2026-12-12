@@ -48,7 +48,7 @@ from .. import graph as rgraph
 from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
-from ..routing import is_macro
+from ..routing import Binding, is_macro
 from . import learns, pictures, rows
 from . import library as libverbs
 from . import seq as bank
@@ -69,7 +69,7 @@ from .commands import (
     finite,
 )
 from .glide import Glide, Hold
-from .questions import Asked, standing
+from .questions import Asked, read_sides, removal_question, spawn_detail, spawn_question, standing
 from .read import (
     Watch,
     decks_of,
@@ -103,6 +103,7 @@ from .refusal import (
     REFUSED,
     STALE_EPOCH,
     STALE_WORDS,
+    WOULD_ASK,
     Refusal,
 )
 
@@ -115,6 +116,7 @@ DESCRIBE_S = 2.0      # …and its descriptions, which are larger and change wit
 STACKS = ("deck", "meta")
 # the graph's nodes the meta controller owns: only the panel's role wires them
 META_KINDS = ("output", rgraph.ALL_OUTPUTS, rgraph.CANVAS)
+DEVICE = "device:"    # a listed device's node, as the edit layer names it
 # the edit layer's words for a node or a wire the graph lacks (`graphview`)
 NOT_IN_GRAPH = "is not in the patch's graph"
 NO_WIRE = ": no such wire"
@@ -135,12 +137,16 @@ class Surface:
     # the frame's time, as the scene-setter slot last stepped it (`step`): when a
     # ramp landed this frame starts
     now: float = 0.0
+    # the shared device list a removal question asks over and lands on
+    # (`devices.DeviceRegistry`), and the analyzers' band patches it forgets
+    # (`control.Control`); the app hands both over, None: no device list
+    devices: Any = None
+    control: Any = None
 
-    def __init__(self, *, meta: Any = None, deck: Any = None, control: Any = None):
+    def __init__(self, *, meta: Any = None, deck: Any = None):
         if meta is None and deck is None:
             raise ValueError("a surface needs a meta controller or a deck")
         self.meta, self.deck = meta, deck
-        self.control = control      # the meta controller's `Control`: the analyzer the desk controls
         self.clients: dict[str, Client] = {}
         self.glides: list[Glide] = []
 
@@ -174,6 +180,7 @@ class Surface:
         """The client `cid` has gone: its session ends."""
         c = self.clients.pop(cid, None)
         self._end_gestures(cid)
+        self._let_claims_go(cid)
         if c is not None:
             self.watched.say({"kind": "client", "id": cid, "role": c.role, "here": False})
 
@@ -293,6 +300,11 @@ class Surface:
             return Refusal(BAD_COMMAND, "a read is a list of param ids")
         return values(self, by, ids)
 
+    def open_questions(self) -> list[dict[str, Any]]:
+        """The questions open now, oldest first, as the snapshot lists them
+        (`questions.Question.to_json`): what a panel draws each frame."""
+        return [q.to_json(self.words(q.deck)) for q in self.asked.open.values()]
+
     def learning(self, by: Client) -> str | None:
         """The id a Learn is armed on, on `by`'s deck (`read.learning`); None:
         none is. What marks a control the feed does not watch (a trigger)."""
@@ -382,12 +394,14 @@ class Surface:
             if isinstance(got, Refusal):
                 return refused(got.placed(i))
             landings.append(got)
+            if getattr(got, "asks", False):
+                continue
             if cmd.verb in GRAPH_VERBS or cmd.verb == "remove_voice":
                 stacks.add("graph")     # (a step that carries the library's marks)
             elif cmd.verb in TABLE_VERBS or cmd.verb in BANK_VERBS:   # the deck's stack
                 stacks.add("deck")
-            elif (cmd.verb not in NO_ID and cmd.verb not in LEARN_VERBS
-                  and cmd.verb not in LIBRARY_VERBS and _watched(deck, cmd.id)):
+            elif (cmd.verb not in NO_ID and cmd.verb not in LIBRARY_VERBS
+                  and cmd.verb not in LEARN_VERBS and _watched(deck, cmd.id)):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
             return self._reply(deck, dry=True,
@@ -419,7 +433,7 @@ class Surface:
             if batch.phase == "end" and isinstance(gesture, Hold):
                 self.__dict__.get("gestures", {}).pop((c.id, batch.gesture), None)
                 gesture.close()
-        self._written(c, deck, batch.commands)
+        self._written(c, deck, [x for x, r in zip(batch.commands, results) if "question" not in r])
         return self._reply(deck, results=results)
 
     def _push(self, deck: Any, batch: Batch, label: str, stacks: set[str],
@@ -480,14 +494,15 @@ class Surface:
 
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
-        select, an undo, a redo, an answer, a Learn verb, a table verb or a bank
-        verb writes no base of its own: none for those; a table they change is
-        a `table` event, a voice added or removed a `params` event), and
-        a `library` event for each library verb, its verb and group: a load
-        writes the group's values, which a reader reads again."""
+        select, an undo, a redo, an answer, a Learn verb, a table verb, a bank
+        verb, a `light` or a `claim` writes no base of its own: none for those; a
+        table they change is a `table` event, a voice added or removed a `params`
+        event), and a `library` event for each library verb, its verb and group:
+        a load writes the group's values, which a reader reads again."""
         ids = list(dict.fromkeys(x.id for x in commands
-                                 if x.verb not in (*NO_ID, "answer", *LEARN_VERBS, *LIBRARY_VERBS,
-                                                    *TABLE_VERBS, *BANK_VERBS)))
+                                 if x.verb not in (*NO_ID, "answer", "spawn", "light", "claim",
+                                                   *LIBRARY_VERBS, *LEARN_VERBS,
+                                                   *TABLE_VERBS, *BANK_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
@@ -591,10 +606,18 @@ class Surface:
             return clock_api.check(deck, cmd, self.words(deck))
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
+        if cmd.verb == "drop" and cmd.id.startswith(DEVICE):
+            return self._removal(c, deck, cmd)
+        if cmd.verb == "spawn":
+            return self._spawn(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
             return self._graph(c, deck, cmd)
         if cmd.verb in LIBRARY_VERBS:
             return libverbs.check(self, deck, cmd)
+        if cmd.verb == "light":
+            return self._light(deck, cmd)
+        if cmd.verb == "claim":
+            return self._claim(c, deck, cmd)
         if cmd.verb in TABLE_VERBS:
             return rows.check(self, deck, cmd, self.words(deck))
         if cmd.verb in BANK_VERBS:
@@ -626,6 +649,63 @@ class Surface:
         return Refusal(BAD_COMMAND, f"no verb {cmd.verb!r}")
 
 
+    def _light(self, deck: Any, cmd: Command) -> Landing | Refusal:
+        """A desk note's LED at a velocity (`MetaTable.lights`), drawn by
+        the desk's adapter where none of its rows draws the control."""
+        v = cmd.args["velocity"]
+        if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 127:
+            return Refusal(BAD_VALUE, f"light {cmd.id} takes a velocity from 0 to 127, not {v!r}")
+        try:
+            kind = Binding(cmd.id, "", "toggle").kind
+        except (ValueError, TypeError):
+            kind = None
+        if kind != "note":
+            return Refusal(BAD_COMMAND, f"{cmd.id} is no desk note: only a note has a light to set")
+        meta = getattr(getattr(deck, "table", None), "meta_table", None)
+        if meta is None:
+            return Refusal(BAD_COMMAND, f"{self.words(deck)} has no desk to light")
+
+        def land() -> dict[str, Any]:
+            meta.lights[cmd.id] = v
+            return {"verb": "light", "id": cmd.id, "velocity": v}
+        return land
+
+    def _claim(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
+        """A desk or pad control the client's own rows hold (`MetaTable.claims`),
+        refused to a Learn in the client's words; empty words let it go."""
+        words = cmd.args["words"]
+        if not isinstance(words, str):
+            return Refusal(BAD_VALUE, f"claim {cmd.id} takes its words as text, not {words!r}")
+        try:
+            b = Binding(cmd.id, "", "toggle")
+        except (ValueError, TypeError):
+            b = None
+        if b is None or not (b.is_midi or b.scheme in ("pad", "hat")):
+            return Refusal(BAD_COMMAND, f"{cmd.id} is no desk or pad control: only those are learned")
+        meta = getattr(getattr(deck, "table", None), "meta_table", None)
+        if meta is None:
+            return Refusal(BAD_COMMAND, f"{self.words(deck)} has no desk to claim on")
+        held = meta.claims.get(cmd.id)
+        if held is not None and held[0] != c.id and held[0] in self.clients:
+            return Refusal(BAD_COMMAND, f"{cmd.id} is {held[0]}'s: {held[1]}")
+
+        def land() -> dict[str, Any]:
+            if words:
+                meta.claims[cmd.id] = (c.id, words)
+            else:
+                meta.claims.pop(cmd.id, None)
+            return {"verb": "claim", "id": cmd.id, "words": words}
+        return land
+
+    def _let_claims_go(self, cid: str) -> None:
+        """Client `cid` has gone: what it claimed is free."""
+        tables = {id(t): t for d in decks_of(self)
+                  if (t := getattr(getattr(d, "table", None), "meta_table", None)) is not None}
+        for t in tables.values():
+            claims = t.__dict__.get("client_claims") or {}
+            for source in [s for s, (who, _w) in claims.items() if who == cid]:
+                del claims[source]
+
     # ---- questions ----
 
     @property
@@ -635,6 +715,37 @@ class Surface:
         if got is None:
             got = self.__dict__["questions"] = Asked()
         return got
+
+    def _removal(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
+        """``drop`` on a listed device's node: the removal question asked
+        (`questions.removal_question`), nothing removed until it is answered.
+        One already open asks again for both, and is withdrawn."""
+        if c.role != PANEL:
+            return Refusal(META, f"{cmd.id} is on the shared device list, the meta controller's; "
+                                 f"a {c.role}'s command may not remove it")
+        listed = list(getattr(self.devices, "devices", ()) or ())
+        store = getattr(self.devices, "store", None)
+        was = self.asked.of_kind("removal")
+        ids = [*(f"{DEVICE}{r}" for r in (was.cause.roles if was is not None else ())), cmd.id]
+        rows = getattr(getattr(deck, "table", None), "bindings", ())
+        resting = [str(d.role) for d in listed if store is not None and not store.is_on(str(d.role))]
+        removal = graphview.device_removal(listed, ids, rows, resting)
+        if removal is None or graphview.device_removal(listed, cmd.id) is None:
+            return Refusal(NO_NODE, f"{cmd.id} is no interface or analyzer the device list holds")
+        if store is None:
+            return Refusal(REFUSED, graphview.NO_REMOVE)
+        if c.refuse_questions:
+            return Refusal(WOULD_ASK, f"removing {cmd.id[len(DEVICE):]} from the device list asks "
+                                      "a person first; this client asked to be refused instead")
+
+        def land() -> dict[str, Any]:
+            if was is not None and was.id in self.asked.open:
+                self.asked.close(self, was, None, None)
+            names = graphview.removal_names(listed, removal)
+            q = self.asked.ask(self, lambda qid: removal_question(qid, deck, removal, names, c.id))
+            return {"verb": "drop", "id": cmd.id, "question": q.id, "said": ""}
+        land.asks = True    # type: ignore[attr-defined]
+        return land
 
     def _answer(self, c: Client, cmd: Command) -> Landing | Refusal:
         q = self.asked.open.get(cmd.id)
@@ -653,10 +764,90 @@ class Surface:
         if choice not in q.choices:
             return Refusal(BAD_VALUE, f"{cmd.id} is answered with {', '.join(q.choices)}, "
                                       f"not {choice!r}")
+        sides = read_sides(q, cmd.args.get("sides"))
+        if isinstance(sides, str):
+            return Refusal(BAD_VALUE, sides)
+        if q.kind == "spawn" and choice == q.destructive:
+            stack = getattr(q.deck, "undo", None) or undo.watching(q.deck.reg)
+            if stack is not None and stack.keeping:
+                return Refusal(BUSY, f"a change is held on {self.words(q.deck)} (a drag, a ramp, a "
+                                     "chase); a spawn waits until it is let go")
+            e = self.spawn_edit(q.deck)
+            e.dry = True
+            why = e.spawn(q.cause.landing, {k: v for k, v in sides.items() if isinstance(k, int)},
+                          splice=q.cause.splice)
+            if why:
+                return Refusal(REFUSED, why)
 
         def land() -> dict[str, Any]:
-            said = self.asked.settle(self, q, choice, c.id, f"{c.id}: {choice}")
-            return {"verb": "answer", "id": q.id, "choice": choice, "said": said}
+            got = self.asked.settle(self, q, choice, c.id, f"{c.id}: {choice}", sides)
+            return {"verb": "answer", "id": q.id, "choice": choice, **got}
+        return land
+
+    # ---- the spawn ----
+
+    def spawn_edit(self, deck: Any, push: Callable[[str], None] | None = None) -> Any:
+        """The edit layer's `Edit` a spawn on `deck` lands through: its table,
+        registry, router and loaded patch, the desk's names where its table is
+        the APC40's; `push` the undo step it pushes (None: the batch's)."""
+        lp = getattr(deck, "loaded_patch", None)
+        table = getattr(deck, "table", None)
+        profile = None
+        if getattr(table, "profile", None) == "apc40":
+            from .. import apc40 as profile
+        e = graphview.Edit(table, deck.reg, getattr(deck, "router", None), profile=profile,
+                           graph=getattr(lp, "graph", None), push=push)
+        e.loaded_patch = lp
+        e.show = getattr(getattr(lp, "lib", None), "install", None)
+        store = getattr(self.devices, "store", None)
+        e.device_entries = (lambda: list(store.raw)) if store is not None else (lambda: ())
+        return e
+
+    def _spawn(self, c: Client, deck: Any, cmd: Command) -> Landing | Refusal:
+        """``spawn``: the patch read and laid over the loadable patch
+        (`graphview.spawn_plan`), landed at once (`graphview.land_spawn`, the
+        batch's undo step), or, where it collides, its question asked."""
+        at, into = cmd.args.get("at", (0.0, 0.0)), cmd.args.get("into")
+        if (not isinstance(at, (list, tuple)) or len(at) != 2
+                or not all(finite(x) for x in at)):
+            return Refusal(BAD_VALUE, f"spawn {cmd.id} takes at as [x, y], not {at!r}")
+        if into is not None and (not isinstance(into, (list, tuple)) or len(into) != 2
+                                 or not all(isinstance(x, str) and x for x in into)):
+            return Refusal(BAD_VALUE, f"spawn {cmd.id} takes into as [from, to], not {into!r}")
+        if getattr(getattr(deck, "loaded_patch", None), "graph", None) is None:
+            return Refusal(REFUSED, "no patch is loaded")
+        stack = getattr(deck, "undo", None) or undo.watching(deck.reg)
+        if stack is not None and stack.keeping:
+            return Refusal(BUSY, f"a change is held on {self.words(deck)} (a drag, a ramp, a "
+                                 "chase); the graph's verbs wait until it is let go")
+        e = self.spawn_edit(deck)
+        plan = graphview.spawn_plan(e, cmd.id, (float(at[0]), float(at[1])), into,
+                                    getattr(self.devices, "store", None))
+        if isinstance(plan, str):
+            return Refusal(REFUSED, plan)
+        if plan.asks:
+            if c.refuse_questions:
+                return Refusal(WOULD_ASK, f"spawning {plan.name} asks a person first: "
+                                          f"{plan.up_words()}; this client asked to be refused instead")
+
+            def ask() -> dict[str, Any]:
+                detail = spawn_detail(plan, deck, self.devices)
+                q = self.asked.ask(self, lambda qid: spawn_question(qid, deck, plan, detail, c.id))
+                return {"verb": "spawn", "id": cmd.id, "question": q.id, "said": plan.up_words()}
+            ask.asks = True     # type: ignore[attr-defined]
+            return ask
+        e.dry = True
+        why = e.spawn(plan.landing, {}, splice=plan.splice)
+        if why:
+            return Refusal(REFUSED, why)
+
+        def land() -> dict[str, Any]:
+            e = self.spawn_edit(deck)
+            why = graphview.land_spawn(e, self.devices, plan, {})
+            if why:
+                raise RuntimeError(why)
+            return {"verb": "spawn", "id": cmd.id, "said": e.said,
+                    "nodes": graphview.spawn_nodes(plan), "epoch": self.epoch_of(deck)}
         return land
 
     # ---- the selection ----

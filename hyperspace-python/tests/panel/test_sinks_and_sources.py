@@ -70,7 +70,7 @@ def faces(tmp_path, monkeypatch):
 
 
 def _an_undriven_input_offers_the_conventions_source_and_stays_here(faces, monkeypatch):
-    faces.reg["ui.page"].set(ui.PAGE_KEYS.index("graph"))
+    faces.panel.go_page(ui.PAGE_KEYS.index("graph"))
     faces.reg["pattern.1.mode"].set(4)
     names = faces.panel.audio.controls().chain.band_names
     assert ui_pattern.suggest(faces.panel, 0) == ("lane@analyzer:0", names[0])
@@ -81,7 +81,7 @@ def _an_undriven_input_offers_the_conventions_source_and_stays_here(faces, monke
     (b,) = faces.panel.router.table.routes_to("pattern.1.mod.0")
     assert (b.source, b.op, b.value) == ("lane@analyzer:0", "push", ui_pattern.ROUTE_DEPTH)
     assert b.motion == DEFAULT_ROUTE_FEEL
-    assert faces.reg["ui.page"].value == ui.PAGE_KEYS.index("graph")
+    assert faces.panel.page == ui.PAGE_KEYS.index("graph")
     faces.frame()
     assert "drv.pattern.1.mod.0" in faces.rects and "route.pattern.1.mod.0" not in faces.rects
 
@@ -96,7 +96,7 @@ def _a_routed_input_shows_its_source_and_a_click_opens_routing(faces):
     assert "drv.pattern.1.mod.1" in faces.rects
     assert "drv.pattern.1.mod.0" not in faces.rects                   # nothing on SCALE
     faces.click("drv.pattern.1.mod.1")
-    assert faces.reg["ui.page"].value == ui.PAGE_KEYS.index("routing")
+    assert faces.panel.page == ui.PAGE_KEYS.index("routing")
     assert ui_routing._state(faces.panel)["find"] == "pattern.1.mod.1"
 
 

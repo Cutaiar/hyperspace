@@ -21,7 +21,7 @@ from hyperspace.surface.refusal import BAD_COMMAND, BUSY, NO_NODE, REFUSED, ROLE
 def rig(tmp_path):
     r = boot(tmp_path / "home")
     undo.install(r.undo)
-    r.api = surface.Surface(deck=r.deck, control=r.control)
+    r.api = surface.Surface(deck=r.deck)
     r.cd = ClientsDevice(r.api)
     r.panel = r.api.hello("panel", role=surface.PANEL)
     _frame(r, SETTLE)

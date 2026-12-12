@@ -911,11 +911,15 @@ class MidiIO:
         pressed = kind == "note" and value > 0
         # the layer the press was read on, for the log: "both" when only
         # invariant rows took it
-        layer = ("both" if rows and all(b.layer is None for b in rows)
-                 else t.layer_of(role))
+        up = t.layer_of(role)
+        layer = "both" if rows and all(b.layer is None for b in rows) else up
         source = self._source(kind, ch, number)
         if pressed and self._save_tap(rows, source, layer):
             return                  # SAVE held: the pad saved; it neither loads nor holds
+        if pressed:                 # what a client's own rows hear (`MetaTable.heard`)
+            heard = getattr(getattr(t, "meta_table", None), "heard", None)
+            if heard is not None:
+                heard(source, up)
         timed = []
         did: list[str] = []
         for b in rows:
@@ -1471,9 +1475,11 @@ class MidiIO:
         # an adapter made before `_shown` existed (a hot reload keeps the
         # object and never re-runs __init__) gets it here
         shown = self.__dict__.setdefault("_shown", {})
+        drawn: set = set()
         for b in self._active():        # the up layer's rows and the invariant ones
             if not b.feedback:
                 continue
+            drawn.add(b.control)
             p = self.reg.get(b.target)
             if p is None:
                 continue
@@ -1507,7 +1513,26 @@ class MidiIO:
                     self._send(mido.Message(
                         "note_on", channel=b.channel or 0, note=b.number, velocity=v
                     ))
+        self._client_lights(drawn)
         self._fine_light()
+
+    def _client_lights(self, drawn: set) -> None:
+        """The LEDs a client lit (`MetaTable.lights`) on this device's notes
+        that no active row draws (`drawn`, their controls), each sent when it
+        changes; a redraw sends them all again."""
+        lights = getattr(getattr(self.table, "meta_table", None), "lights", None)
+        if not lights:
+            return
+        out = self.__dict__.setdefault("_lit_out", {})
+        for source, v in lights.items():
+            b = Binding(source, "", "toggle", feedback="led")
+            if (b.kind != "note" or b.control in drawn
+                    or source != self._source("note", b.channel, b.number)):   # another desk's
+                continue
+            if out.get(b.control) != v:
+                out[b.control] = v
+                self._send(mido.Message("note_on", channel=b.channel or 0, note=b.number,
+                                        velocity=v))
 
     def _rebase(self, b: Binding, p: Param, v: int) -> None:
         """A ring that re-bases its knob (`profile.RING_REBASES_KNOB`): the ring
@@ -1607,6 +1632,7 @@ class MidiIO:
             self._dark_desk(drawn, dark)
             if self._fine_control() is not None:
                 self._fine_out = 0          # FINE has no row: `_dark_desk` just sent it dark
+        self.__dict__.setdefault("_lit_out", {}).clear()
         self.feedback()
 
     def _dark_desk(self, drawn: set, dark: set) -> None:

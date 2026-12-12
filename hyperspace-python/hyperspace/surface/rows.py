@@ -8,7 +8,8 @@ through `routing.Bindings`' own doors, the ``panel`` role's alone:
   `id`, of ``op`` (one of `routing.MOD_OPS`; ``push`` when not given) at
   ``depth`` (`learn.LANE_DEPTH` when not given), resting where its source
   does and travelling on the default feel (`motion.DEFAULT_ROUTE_FEEL`), into
-  the loaded patch: no file is written. ``lane`` k in place of a source is
+  the loaded patch: no file is written. A source is a continuous one (a lane,
+  a hand, an LFO), never a desk control. ``lane`` k in place of a source is
   lane k of the analyzer the desk controls; with neither, its open band.
   Refused in the table's words (`Bindings.refusal`). Refused, too, while the
   param has a performer, or while the row would stand beside a mapping of a
@@ -17,7 +18,8 @@ through `routing.Bindings`' own doors, the ``panel`` role's alone:
 - ``unroute`` (`Bindings.remove`): the routes from ``source`` into `id`
   (only those of ``op``, given) taken out, their depth subscribers with them.
 - ``enable`` (`Bindings.enable`): those routes switched ``on`` or off. Waking
-  one is refused while another performer holds its param.
+  one is refused while another performer holds its param, and waking two at
+  once is refused: a param has one performer.
 
 A route is a continuous source's row, never a desk control's: a MIDI row is
 Learn's to take off (`learns`). Each verb is one undo step on the deck's
@@ -28,7 +30,7 @@ stack, which keeps the loaded patch's routes, and its change is the
 the panel shows; `source(surface, by, source, lane)` names a source the
 client's deck has, as a route's would be named.
 
-Imports `learn`, `motion` and `routing`; the surface and its deck are
+Imports `apc40`, `learn`, `motion` and `routing`; the surface and its deck are
 duck-typed."""
 
 from __future__ import annotations
@@ -39,7 +41,7 @@ from typing import Any
 from .. import apc40
 from ..learn import LANE_DEPTH, bound, pole_rows
 from ..motion import DEFAULT_ROUTE_FEEL
-from ..routing import MOD_OPS, Binding
+from ..routing import MOD_OPS, Binding, is_continuous
 from .commands import Command, finite
 from .refusal import BAD_COMMAND, BAD_VALUE, NO_PARAM, REFUSED, Refusal
 
@@ -172,12 +174,15 @@ def check(surface: Any, deck: Any, cmd: Command, words: str) -> Landing | Refusa
     if not isinstance(on, bool):
         return Refusal(BAD_VALUE, f"enable {cmd.id} takes on as true or false, not {on!r}")
     if on:
+        waking = [b for b in hit if not b.enabled]
+        cur = table.owner(cmd.id)
+        if waking and cur is not None:
+            return Refusal(REFUSED, _taken(cmd.id, cur))
+        if len(waking) > 1:
+            return Refusal(REFUSED, f"{len(waking)} routes from {cmd.args['source']} would perform "
+                                    f"{cmd.id}, and a param has one performer: name the op")
         for b in hit:
-            why = table.refusal(b)
-            cur = table.owner(cmd.id)
-            if why is None and cur is not None and not b.enabled:
-                why = _taken(cmd.id, cur)
-            if why is not None:
+            if (why := table.refusal(b)) is not None:
                 return Refusal(REFUSED, why)
 
     def enable() -> dict[str, Any]:
@@ -202,6 +207,9 @@ def _route(surface: Any, table: Any, cmd: Command, op: str) -> Landing | Refusal
     if not finite(depth):
         return Refusal(BAD_VALUE, f"route {cmd.id} takes depth as a number, not {depth!r}")
     b = Binding(src, cmd.id, op, float(depth), motion=DEFAULT_ROUTE_FEEL)
+    if not is_continuous(b.scheme):
+        return Refusal(BAD_VALUE, f"{src} is no continuous source: a desk control goes on "
+                                  f"{cmd.id} by Learn")
     why = table.refusal(b)
     if why is not None:
         return Refusal(REFUSED, why)

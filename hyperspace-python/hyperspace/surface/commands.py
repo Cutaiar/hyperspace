@@ -36,7 +36,9 @@ The verbs and their arguments (`VERBS`):
   writes nothing and is no undo step: what node mode and a language client's
   ``selected`` read, and what other clients see of it.
 - ``answer``: question `id` (`questions.Question`) answered with ``choice``,
-  one of its choices. The first answer wins. A batch of its own.
+  one of its choices; a spawn's also with ``sides``, its answers per
+  conflict and device (`questions.read_sides`). The first answer wins. A
+  batch of its own.
 - ``arm``: param `id` waits for the next gesture, ``want`` (words) what may
   complete it; ``disarm``, named by no id, lets the armed learn go;
   ``unbind``: what is bound to `id` taken off, its desk rows unless ``desk``
@@ -46,10 +48,29 @@ The verbs and their arguments (`VERBS`):
 - ``link``, named by no id: the one clock follows Rekordbox's Link (``on``
   true) or runs free from where it is (``on`` false) (`tempo`). A batch of
   its own, no undo step, in the ``panel`` role alone.
+- ``light``: the desk LED of the note `id` names (``note:0:59``) at
+  ``velocity`` (0–127), where no row of the engine's draws that control: a
+  panel's own row on a desk button lights it so. It writes no param and is
+  no undo step.
+- ``claim``: the desk or pad control `id` names (``note:0:59``,
+  ``pad:MENU``) is the client's, doing what ``words`` says ("the panel's:
+  shows and hides the panel"); a Learn onto it is refused in those words.
+  Empty words let it go, and a client's claims go when it does. It writes no
+  param and is no undo step.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it. The edit layer's verbs
-  (`graphview.Edit`), each landing the graph section.
+  (`graphview.Edit`), each landing the graph section. ``drop`` on a listed
+  device's node (``device:<role>``) asks the device removal instead
+  (`questions`): the reply names the question, and nothing is removed until
+  it is answered.
+- ``spawn``: the library's patch `id` (its slug) spawned into the loadable
+  patch as a group, its layout at ``at`` (``[x, y]``, layout units; none: at
+  the canvas's origin), its pins open, or spliced into the picture cable ``into`` (``[from,
+  to]``, as the edit layer names its ends). One whose rows collide with the
+  loadable patch's, or whose devices the environment lists set up
+  differently, asks instead (`questions`); the reply names the question.
+  A graph verb.
 - ``load`` (``name``), ``step`` (``by``, 1 or −1), ``reset``, ``new`` (``at``,
   where its nodes are laid out), ``save`` and ``save_as`` (``name``): the
   library's verbs on the group `id` names, each a batch of its own; those
@@ -96,19 +117,22 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "wire": ((), ("from",)),
     "unwire": ((), ("from",)),
     "drop": ((), ()),
+    "spawn": ((), ("at", "into")),
     "select": ((), ()),
-    "answer": ((), ("choice",)),
-    "arm": ((), ("want",)),
-    "disarm": ((), ()),
-    "unbind": ((), ("desk", "routes")),
-    "sink": (("port",), ()),
-    "map": ((), ()),
+    "answer": ((), ("choice", "sides")),
     "load": ((), ("name", "air")),
     "step": ((), ("by", "air")),
     "reset": ((), ("air",)),
     "new": ((), ("at", "air")),
     "save": ((), ()),
     "save_as": ((), ("name",)),
+    "arm": ((), ("want",)),
+    "disarm": ((), ()),
+    "unbind": ((), ("desk", "routes")),
+    "sink": (("port",), ()),
+    "map": ((), ()),
+    "light": (("velocity",), ()),
+    "claim": (("words",), ()),
     "route": ((), ("source", "lane", "op", "depth")),
     "unroute": ((), ("source", "op")),
     "enable": ((), ("source", "op", "on")),
@@ -121,7 +145,7 @@ LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
 # the verbs that may name no id, and those that are a batch of their own
 NO_ID = ("undo", "redo", "select", "disarm", "link")
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS)
-GRAPH_VERBS = ("wire", "unwire", "drop")
+GRAPH_VERBS = ("wire", "unwire", "drop", "spawn")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
 TABLE_VERBS = ("route", "unroute", "enable")
 BANK_VERBS = ("add_voice", "remove_voice")
@@ -169,7 +193,7 @@ class Command:
         missing = [k for k in NEEDS.get(verb, ()) if k not in args]
         if missing:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
-        for k in ("from", "stack", "unit", "want", "port", "name", "source", "op", *(("choice",) if verb == "answer" else ())):
+        for k in ("from", "stack", "unit", "name", "want", "port", "source", "op", *(("choice",) if verb == "answer" else ())):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         return cls(verb, pid, args)

@@ -9,7 +9,7 @@ from support.midi import rig as midi_rig  # noqa: F401 — the MIDI adapter's ri
 from support.patches import example
 from support.ui_shell import frame, rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import apc40, routing, ui_desk, ui_routing
+from hyperspace import apc40, routing, ui_desk, ui_nav, ui_routing
 from hyperspace.midi import PICKUP_TOL
 from hyperspace.routing import Binding
 
@@ -57,7 +57,18 @@ def test_the_desk_lights_the_live_layers_rows_and_follows_an_edit(rig, midi_rig)
         lit = set(ui_desk.lit(table))
         assert lit == _glyphs(table, layer) | fine, layer
         assert invariant <= lit, layer
-        assert set(ui_desk.lit_cached(panel, table)) == lit
+        # …and the panel's own buttons beside them: DEVICE ON/OFF and DETAIL VIEW
+        own = {c.glyph for r in ui_nav.desk_rows(panel, layer) for c in apc40.controls(r.source)}
+        assert own and not own & lit
+        assert set(ui_desk.lit_cached(panel, table)) == lit | own
+    shown = ui_desk.lit_cached(panel, table)
+    (device_on,) = apc40.controls(f"note:0:{apc40.N_DEVICE_ON}")
+    assert ui_desk.text(panel.reg, shown[device_on.glyph]) == "Control panel"
+    panel.open = True
+    assert ui_desk._led(panel, shown[device_on.glyph]) is not None
+    panel.open = False
+    assert ui_desk._led(panel, shown[device_on.glyph]) is None
+    panel.open = True
     table.set_layer("preset")
     # a removal, a bind and a disable show at once: the cache keys on the table's serials
     assert "K6" in ui_desk.lit_cached(panel, table)
