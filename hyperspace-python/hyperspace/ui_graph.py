@@ -732,7 +732,7 @@ def view_of(panel) -> graphmodel.View | None:
     and an expanded interface's analyzers drawn. Held as `st["view"]`; None
     with no router."""
     st = _state(panel)
-    client = ui_client.of(panel) if ui_routing.router_of(panel) is not None else None
+    client = ui_client.of(panel)
     # DEBT: interface-fold-session-only
     st["view"] = client.graph(frozenset(st["open"])) if client is not None else None
     return st["view"]
@@ -6006,10 +6006,11 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
             imgui.text_disabled(f"{port.name}: {_said(port.live)}")
 
 
-def _node_desk(panel):
-    """The panel's deck's `node_desk.NodeDesk`; None in a test rig with none."""
-    router = ui_routing.router_of(panel)
-    return getattr(router.table, "node_desk", None) if router is not None else None
+def _node_mode(panel, nid: str) -> dict | None:
+    """Node mode on node `nid`, as the panel's client reads it
+    (`PanelClient.node_mode`); None with no client or no node desk."""
+    client = ui_client.of(panel)
+    return client.node_mode(nid) if client is not None else None
 
 
 NODE_CHIP = "node mode"
@@ -6019,28 +6020,23 @@ FILLS = {"gamepad": "sticks, triggers and free button pairs"}   # what a chip fi
 RESTING = "{n} modulator route{s} at rest on these, back on leave"
 
 
-def node_mode_words(nd, h, nid: str, view: graphmodel.View | None = None) -> list[str]:
-    """What the side pane says of desk `h` on node `nid`: its map, in control order,
-    then what stayed and what did not fit (`Fit.too_many`), and how many of
-    `view`'s routes onto its params node mode holds at rest (`VCable.held`).
-    Nothing is paged."""
-    if h.node != nid:
+def node_mode_words(h: dict, nid: str, view: graphmodel.View | None = None) -> list[str]:
+    """What the side pane says of controller `h` (one of the node mode
+    read's) on node `nid`: its map, in control order, then what stayed and
+    what did not fit (the read's ``map``), and how many of `view`'s routes
+    onto its params node mode holds at rest (`VCable.held`). Nothing is
+    paged."""
+    if h["node"] != nid:
         return []
-    fit = h.fit
-    out = [f"{nd.control_word(h.role, b)} → {b.words}" for b in h.rows]
-    if fit.kept:
-        out.append("mapped already: " + ", ".join(fit.kept))
-    said = fit.too_many(nid)
-    if said:
-        out.append(said)
-    mine = {r.target for r in h.rows}
+    out = list(h["map"])
+    mine = set(h["targets"])
     rest = sum(1 for c in (view.cables if view is not None else ())
                if c.kind == "route" and c.held == graphmodel.NODE_MODE_HOLDS
                and getattr(c.ref, "target", None) in mine)
     if rest:
         out.append(RESTING.format(n=rest, s="" if rest == 1 else "s"))
-    if not h.on_here:
-        out.append(ASLEEP.format(role=h.role))
+    if not h["on_here"]:
+        out.append(ASLEEP.format(role=h["role"]))
     return out
 
 
@@ -6059,62 +6055,83 @@ ON_NODE_TIP = "On this node. Pick to leave it."
 MOVE_TIP = "On {node} now: pick to move it here."
 
 
-def desk_rows(panel, nd, nid: str, m: ui_menu.Menu) -> None:
-    """Entering node mode, as a menu's rows under the heading **point
-    here**: one per controller a patch can point at selected node `nid`,
-    its name and its kind's icon (`DESK_ICONS`). Picking one points it
-    here — moves it, where it is on another node, which its hover says —
-    greyed with the reason when it may not; a controller on this node is
-    checked, and picking it leaves, with **bring <role> here** under it
-    while its player is elsewhere. A controller with nothing to point at
-    here has no row. An edit of the patch on the deck the panel looks at,
-    one undo step; a refusal is said."""
-    def enter(role: str) -> None:
-        said = nd.enter(role, nid)
-        client = ui_client.of(panel)
-        if said and client is not None:
-            client.warn(said)
+def enter_node_mode(panel, role: str, nid: str) -> None:
+    """Controller `role` onto node `nid`: the ``enter_node_mode`` verb, one
+    undo step, landed the next frame; a refusal said on the footer."""
+    _node_mode_send(panel, Command("enter_node_mode", nid, {"role": role}), "node mode")
 
-    def entering(h, label: str, rid: str, tip: str) -> None:
-        why = nd.refusal(h.role, nid)
-        m.item(label, (lambda: enter(h.role)) if why is None else None, id=rid,
-               enabled=why is None, tip=why or tip, icon=DESK_ICONS.get(h.kind, DESK_ICON))
+
+def leave_node_mode(panel, role: str) -> None:
+    """Controller `role` off its node: the ``leave_node_mode`` verb, one undo
+    step, landed the next frame; a refusal said on the footer."""
+    _node_mode_send(panel, Command("leave_node_mode", role), "leave node mode")
+
+
+def _node_mode_send(panel, cmd: Command, label: str) -> None:
+    client = ui_client.of(panel)
+    if client is None:
+        return
+
+    def heard(reply) -> None:
+        if not reply.ok and reply.refusal is not None:
+            client.warn(reply.refusal.words)
+
+    if not client.send(cmd, label=label, heard=heard):
+        client.warn(client.said)
+
+
+def desk_rows(panel, nm: dict, nid: str, m: ui_menu.Menu) -> None:
+    """Entering node mode, as a menu's rows under the heading **point
+    here**: one per controller a patch can point at selected node `nid`
+    (`nm`, the node mode read of it), its name and its kind's icon
+    (`DESK_ICONS`). Picking one points it here — moves it, where it is on
+    another node, which its hover says — greyed with the reason when it may
+    not; a controller on this node is checked, and picking it leaves, with
+    **bring <role> here** under it while its player is elsewhere. A
+    controller with nothing to point at here has no row. An edit of the
+    patch on the deck the panel looks at, one undo step; a refusal is
+    said."""
+    def entering(h: dict, label: str, rid: str, tip: str) -> None:
+        why = h["refusal"]
+        m.item(label, (lambda: enter_node_mode(panel, h["role"], nid)) if why is None else None,
+               id=rid, enabled=why is None, tip=why or tip, icon=DESK_ICONS.get(h["kind"], DESK_ICON))
 
     headed = False
-    for h in nd.held():
-        rid = f"graph.side.node_mode.{h.role}"
-        if h.node != nid and nd.refusal(h.role, nid) == NODE_MODE_NO_PARAMS.format(
+    for h in nm["controllers"]:
+        role = h["role"]
+        rid = f"graph.side.node_mode.{role}"
+        if h["node"] != nid and h["refusal"] == NODE_MODE_NO_PARAMS.format(
                 node=nid.removeprefix("render:")):
             continue                    # nothing to point at: no row, rather than a grey one
         if not headed:
             m.heading(DESKS_HEAD)
             headed = True
-        if h.node != nid:
-            tip = OTHER_DECK_TIP if not h.on_here else (
-                f"Fill {h.role}'s {FILLS.get(h.kind, 'knobs and faders')} with this node's "
+        if h["node"] != nid:
+            tip = OTHER_DECK_TIP if not h["on_here"] else (
+                f"Fill {role}'s {FILLS.get(h['kind'], 'knobs and faders')} with this node's "
                 "params, saved in this patch. One undo step.")
-            if h.node:
-                tip = MOVE_TIP.format(node=h.node.removeprefix("render:")) + "\n" + tip
-            entering(h, h.role, rid, tip)
+            if h["node"]:
+                tip = MOVE_TIP.format(node=h["node"].removeprefix("render:")) + "\n" + tip
+            entering(h, role, rid, tip)
             continue
-        m.item(h.role, lambda h=h: nd.leave(h.role), id=rid, checked=True, tip=ON_NODE_TIP,
-               icon=DESK_ICONS.get(h.kind, DESK_ICON))
+        m.item(role, lambda role=role: leave_node_mode(panel, role), id=rid, checked=True,
+               tip=ON_NODE_TIP, icon=DESK_ICONS.get(h["kind"], DESK_ICON))
         # saved here, its player elsewhere: the operator's "you're on this for a while"
-        if not h.on_here:
-            entering(h, f"bring {h.role} here", f"{rid}.bring", OTHER_DECK_TIP)
+        if not h["on_here"]:
+            entering(h, f"bring {role} here", f"{rid}.bring", OTHER_DECK_TIP)
 
 
-def desks_here(nd, nid: str) -> list:
+def desks_here(nm: dict, nid: str) -> list[dict]:
     """The controllers on node `nid`, in the desk's order."""
-    return [h for h in nd.held() if h.node == nid]
+    return [h for h in nm["controllers"] if h["node"] == nid]
 
 
-def _desk_chip(panel, nd, n: graphmodel.VNode) -> None:
+def _desk_chip(panel, nm: dict, n: graphmodel.VNode) -> None:
     """The one chip a selected node's controllers sit behind, a text line
     tall: lit and named for the controller on this node (the first, "+N"
     for more), else its icon alone. A click opens their menu (`desk_rows`)
     under it."""
-    here = desks_here(nd, n.id)
+    here = desks_here(nm, n.id)
     st = _state(panel)
     hit = ui.word_chip(DESKS_LABEL, *_desk_face(here), lit=bool(here), slim=True)
     if imgui.is_item_hovered():
@@ -6123,41 +6140,41 @@ def _desk_chip(panel, nd, n: graphmodel.VNode) -> None:
         lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
         st["desks_at"] = (lo.x, lo.y, hi.x - lo.x, hi.y - lo.y)
         imgui.open_popup(DESKS)
-    _popup(panel, DESKS, lambda m: desk_rows(panel, nd, n.id, m), anchor=st.get("desks_at"))
+    _popup(panel, DESKS, lambda m: desk_rows(panel, nm, n.id, m), anchor=st.get("desks_at"))
 
 
-def _desk_face(here: list) -> tuple[str, str]:
+def _desk_face(here: list[dict]) -> tuple[str, str]:
     """(icon, words) of the controllers' chip: the first controller on the
     node and how many more, or the plain desk icon and no word."""
     if not here:
         return DESK_ICON, ""
     more = f" +{len(here) - 1}" if len(here) > 1 else ""
-    return DESK_ICONS.get(here[0].kind, DESK_ICON), here[0].role + more
+    return DESK_ICONS.get(here[0]["kind"], DESK_ICON), here[0]["role"] + more
 
 
-def _desk_words(panel, nd, n: graphmodel.VNode) -> None:
+def _desk_words(panel, nm: dict, n: graphmodel.VNode) -> None:
     """Under a selected node's name: the map of each controller on it, in
     the cable's colour, wrapped — what did not fit is listed whole, however
     narrow the pane."""
-    here = desks_here(nd, n.id)
+    here = desks_here(nm, n.id)
     if not here:
         return
     imgui.push_style_color(imgui.Col_.text, KIND_COLOURS[graphmodel.NODE_MODE])
     for h in here:
-        for line in node_mode_words(nd, h, n.id, _state(panel).get("view")):
+        for line in node_mode_words(h, n.id, _state(panel).get("view")):
             imgui.text_wrapped(line)
     imgui.pop_style_color()
 
 
-def _pointing(panel, n: graphmodel.VNode):
-    """The panel's desk when a controller can be pointed at node `n` and
-    there is a row to offer (`desk_rows`); else None."""
-    nd = _node_desk(panel)
-    if nd is None or not nd.pointable(n.id):
+def _pointing(panel, n: graphmodel.VNode) -> dict | None:
+    """Node mode's read of node `n` when a controller can be pointed at it
+    and there is a row to offer (`desk_rows`); else None."""
+    nm = _node_mode(panel, n.id)
+    if nm is None or not nm["pointable"]:
         return None
     m = ui_menu.Menu(DESKS)
-    desk_rows(panel, nd, n.id, m)
-    return None if m.empty() else nd
+    desk_rows(panel, nm, n.id, m)
+    return None if m.empty() else nm
 
 
 def is_pad_node(panel, n: graphmodel.VNode) -> bool:
@@ -7990,18 +8007,12 @@ DELETE_NODE = {"modifier": _value_node_cut, "macro": _value_node_cut,
                "channel": _delete_render_node, "device": _device_node_cut}
 
 
-def _leave(panel, role: str) -> None:
-    nd = _node_desk(panel)
-    if nd is not None:
-        nd.leave(role)
-
-
 def _leave_chip(panel, role: str) -> None:
     """The side pane's leave, for a selected node mode cable or bundle."""
-    nd = _node_desk(panel)
-    if nd is not None and ui.lit_chip(f"{role}: leave node mode##graph.side.leave.{role}", False,
-                                      KIND_COLOURS[graphmodel.NODE_MODE]):
-        nd.leave(role)
+    if ui_client.of(panel) is not None and ui.lit_chip(
+            f"{role}: leave node mode##graph.side.leave.{role}", False,
+            KIND_COLOURS[graphmodel.NODE_MODE]):
+        leave_node_mode(panel, role)
 
 
 def _node_mode_roles(b: graphmodel.VBundle) -> list[str]:
@@ -8250,7 +8261,7 @@ def _cable_menu(panel, view: graphmodel.View, c: graphmodel.VCable, at,
     if c.kind == graphmodel.NODE_MODE:           # not a row: leaving the node is what ends it
         role = c.ref[0] if c.ref is not None else None
         if role is not None:
-            m.item(f"{role}: leave node mode", lambda: _leave(panel, role))
+            m.item(f"{role}: leave node mode", lambda: leave_node_mode(panel, role))
         return
     if c.kind in ("route", "input"):
         with m.sub("insert"):
@@ -8291,7 +8302,7 @@ def _bundle_menu(panel, st: dict, view: graphmodel.View, b: graphmodel.VBundle,
     m.item("expand both ends", lambda: st["open"].update({b.src, b.dst}))
     roles = _node_mode_roles(b)
     for role in roles:
-        m.item(f"{role}: leave node mode", lambda role=role: _leave(panel, role))
+        m.item(f"{role}: leave node mode", lambda role=role: leave_node_mode(panel, role))
     if not roles:
         m.item(f"delete: {graphmodel.EXPAND_TO_EDIT}", enabled=False)
 

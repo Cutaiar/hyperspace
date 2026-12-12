@@ -26,6 +26,7 @@ from hyperspace import (
     graphview,
     node_desk,
     nodemode,
+    ui_client,
     ui_graph,
     ui_menu,
     undo,
@@ -33,6 +34,8 @@ from hyperspace import (
 from hyperspace.bands import CEIL
 from hyperspace.midi import MidiIO
 from hyperspace.routing import Binding
+from hyperspace.surface import Reply
+from hyperspace.surface.refusal import REFUSED, Refusal
 
 DT = 1 / 60
 AT_REST = (0.0, 0.0, 0.0, 0.0, -1.0, -1.0)
@@ -360,31 +363,48 @@ def cables(view):
 
 
 def block(panel, nd, monkeypatch, chips, press=None):
-    """A selected node's controllers on a stand-in desk: the menu's rows
-    (`desk_rows`) into `chips`, `press` the start of the row to pick; and the
-    words under the name drawn."""
-    monkeypatch.setattr(ui_graph, "_node_desk", lambda _p: nd)
+    """A selected node's controllers on a stand-in node mode read: the menu's
+    rows (`desk_rows`) into `chips`, `press` the start of the row to pick, its
+    verb answered as `nd` says; and the words under the name drawn."""
+    serve(panel, nd, monkeypatch)
     m = ui_menu.Menu("t")
-    ui_graph.desk_rows(panel, nd, "render:acid.1", m)
+    ui_graph.desk_rows(panel, nd.read, "render:acid.1", m)
     chips.extend(m.labels())
     row = m.starting(press) if press is not None else None
     if row is not None:
         m.pick(row.id)
     imgui.new_frame()
     imgui.begin("t")
-    ui_graph._desk_words(panel, nd, SimpleNamespace(id="render:acid.1"))
+    ui_graph._desk_words(panel, nd.read, SimpleNamespace(id="render:acid.1"))
     imgui.end()
     imgui.end_frame()
 
 
+def serve(panel, nd, monkeypatch) -> None:
+    """The panel's node mode read is `nd.read`, and a node mode verb it sends
+    is kept in `nd.entered` and refused in `nd.said`'s words, when it has
+    words; with `nd.busy`'s words the engine will not queue it."""
+    monkeypatch.setattr(ui_graph, "_node_mode", lambda _p, _nid: nd.read)
+    client = ui_client.of(panel)
+
+    def send(*commands, label="", heard=None):
+        if nd.busy is not None:
+            client.said = nd.busy
+            return False
+        nd.entered.extend(commands)
+        if heard is not None:
+            heard(Reply(nd.said is None, None if nd.said is None else Refusal(REFUSED, nd.said)))
+        return True
+    monkeypatch.setattr(client, "send", send)
+
+
 def fake_nd(**kw) -> Any:
-    h = SimpleNamespace(role="apc40", player=1, node="render:acid.1", on_here=False,
-                        fit=nodemode.Fit(), rows=(), kind="midi")
-    h.__dict__.update(kw)
-    entered = []
-    return SimpleNamespace(pointable=lambda _n: True, held=lambda: [h], refusal=lambda *_a: None,
-                           enter=lambda *a: entered.append(a), leave=lambda _r: None,
-                           control_word=lambda *_a: "K1", entered=entered)
+    """A node mode read of render:acid.1 holding one controller, `kw` over its fields."""
+    h = {"role": "apc40", "player": 1, "node": "render:acid.1", "on_here": False,
+         "refusal": None, "map": [], "targets": [], "kind": "midi"}
+    h.update(kw)
+    return SimpleNamespace(read={"node": "render:acid.1", "pointable": True, "controllers": [h]},
+                           h=h, entered=[], said=None, busy=None)
 
 
 def effect_with_slot(rig) -> tuple[str, object]:

@@ -1,12 +1,11 @@
-"""The panel moves behind the control API by a count that may only fall: no
-panel module reaches further into the engine, or pushes undo by hand more
-often, than `tools/panel_reach_baseline.json` says."""
+"""How `tools/panel_reach.py` finds the panel's reaches into the engine, which
+the import wall (`tests/panel/test_import_walls.py`) holds to its named
+exceptions: what is a site, what is static, and what breaks the wall."""
 
 from __future__ import annotations
 
 import ast
 import importlib.util
-import json
 from pathlib import Path
 
 import pytest
@@ -21,23 +20,6 @@ def reach():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
-
-
-@pytest.mark.slow
-def test_no_panel_module_reaches_further_into_the_engine_than_the_baseline(reach):
-    base = json.loads(reach.BASELINE.read_text())
-    assert base["schema"] == reach.RATCHET_SCHEMA
-    now = reach.ratchet_counts(reach.scan())
-    up = reach.risen(base["modules"], now)
-    assert not up, ("these panel modules reach further into the engine than the baseline; reach "
-                    "it through the control API (`surface`) instead:\n  " + "\n  ".join(up))
-
-
-def test_a_new_module_counts_from_zero_and_a_lower_count_is_no_failure(reach):
-    base = {"ui": {"reaches": 10, "undo": 2}}
-    assert reach.risen(base, {"ui": {"reaches": 9, "undo": 2}}) == []
-    assert reach.risen(base, {"ui": {"reaches": 11, "undo": 1}}) == ["ui: reaches 10 → 11"]
-    assert reach.risen(base, {"ui_new": {"reaches": 1, "undo": 0}}) == ["ui_new: reaches 0 → 1"]
 
 
 def _pkg(tmp_path, files: dict[str, str]) -> Path:
@@ -58,7 +40,7 @@ def test_a_call_into_the_control_api_is_no_reach_and_an_engine_call_is(reach, tm
         "    params.get(pid)\n"
         "    undo.push('x')\n"
         "    return params.X\n")})
-    counts = reach.ratchet_counts(reach.scan(pkg))
+    counts = reach.counts(reach.scan(pkg))
     assert counts == {"ui_a": {"reaches": 2, "undo": 1}}
 
 
@@ -80,7 +62,7 @@ def test_a_panel_class_s_own_attribute_named_like_a_handle_is_no_reach(reach, tm
         "class Strip:\n"
         "    def draw(self, pid):\n"
         "        return self.reg.get(pid)\n")})
-    counts = reach.ratchet_counts(reach.scan(pkg))
+    counts = reach.counts(reach.scan(pkg))
     assert counts.get("ui_a", {"reaches": 0})["reaches"] == 0
     assert counts["ui_b"] == {"reaches": 1, "undo": 0}
     assert counts["ui_c"] == {"reaches": 1, "undo": 0}
@@ -110,7 +92,7 @@ def test_a_pure_leaf_is_static_to_the_panel_and_what_it_returns_is_the_panels(re
         "    p.set(1)\n"
         "    for q in motion.follow(params.get(pid)):\n"
         "        q.set(1)\n")})
-    counts = reach.ratchet_counts(reach.scan(pkg))
+    counts = reach.counts(reach.scan(pkg))
     assert counts["ui_a"] == {"reaches": 1, "undo": 0}
     assert counts["ui_b"] == {"reaches": 1, "undo": 0}
     assert counts["ui_c"] == {"reaches": 2, "undo": 0}
@@ -135,11 +117,15 @@ def test_every_pure_leaf_imports_only_the_standard_library_numpy_and_other_pure_
                            for x in names), f"{mod} is classed pure but imports {names}"
 
 
-def test_a_call_into_a_panel_helper_is_counted_once_inside_the_helper(reach, tmp_path):
+@pytest.mark.parametrize("calls", [
+    "from .ui_h import act\ndef a():\n    act('a')\ndef b():\n    act('b')\n",
+    "from . import ui_h\ndef a():\n    ui_h.act('a')\ndef b():\n    ui_h.act('b')\n",
+])
+def test_a_call_into_a_panel_helper_is_counted_once_inside_the_helper(reach, tmp_path, calls):
     helper = "from . import undo\ndef act(label):\n    undo.push(label)\n"
-    calls = "from .ui_h import act\ndef a():\n    act('a')\ndef b():\n    act('b')\n"
-    counts = reach.ratchet_counts(reach.scan(_pkg(tmp_path, {"ui_h.py": helper, "ui_c.py": calls})))
-    assert counts == {"ui_h": {"reaches": 1, "undo": 1}}
+    res = reach.scan(_pkg(tmp_path, {"ui_h.py": helper, "ui_c.py": calls}))
+    assert reach.counts(res) == {"ui_h": {"reaches": 1, "undo": 1}}
+    assert [s["module"] for s in reach.undo_writes(res)] == ["ui_h"]
 
 
 def test_a_local_from_a_helper_that_returns_plain_values_is_no_engine_object(reach, tmp_path):
@@ -190,44 +176,27 @@ def test_a_pure_leaf_in_a_subpackage_never_hides_a_write(reach, tmp_path, body):
     assert site["kind"] == "write" and site["class"] != "static", site
 
 
-def _write(reach, path, modules, schema=None):
-    path.write_text(json.dumps({"schema": schema or reach.RATCHET_SCHEMA, "modules": modules}))
-
-
-def _scanning(monkeypatch, reach, sites):
-    monkeypatch.setattr(reach, "scan", lambda: {"sites": [
-        {"module": m, "class": c, "kind": k, "how": "import:x"} for m, c, k in sites]})
-
-
-def test_the_baseline_is_never_raised(reach, tmp_path, monkeypatch):
-    path = tmp_path / "base.json"
-    _scanning(monkeypatch, reach, [("ui", "param", "read"), ("ui", "undo", "write"),
-                                   ("ui", "static", "read")])
-    assert reach.baseline(path) == 0
-    assert json.loads(path.read_text())["modules"] == {"ui": {"reaches": 2, "undo": 1}}
-    _write(reach, path, {"ui": {"reaches": 1, "undo": 1}})
-    assert reach.baseline(path) == 1
-    assert reach.check(path) == 1
-
-
-def test_a_count_that_only_changed_modules_is_recorded_by_baseline(reach, tmp_path, monkeypatch):
-    path = tmp_path / "base.json"
-    _write(reach, path, {"ui": {"reaches": 2, "undo": 0}})
-    _scanning(monkeypatch, reach, [("ui", "param", "read"), ("ui_split", "param", "read")])
-    assert reach.check(path) == 1
-    assert reach.baseline(path) == 0
-    assert json.loads(path.read_text())["modules"] == {"ui": {"reaches": 1, "undo": 0},
-                                                      "ui_split": {"reaches": 1, "undo": 0}}
-    assert reach.check(path) == 0
-
-
-def test_a_baseline_measured_another_way_is_measured_again(reach, tmp_path, monkeypatch):
-    path = tmp_path / "base.json"
-    _write(reach, path, {"ui": {"reaches": 1}}, schema="hyperspace.panel-reach-ratchet/0")
-    _scanning(monkeypatch, reach, [("ui", "param", "read"), ("ui", "param", "read")])
-    assert reach.check(path) == 1
-    assert reach.baseline(path) == 0
-    assert reach.check(path) == 0
+def test_the_wall_holds_a_reach_to_its_named_exception_and_says_every_other(reach, tmp_path, monkeypatch):
+    allowed = ("from . import params\n"
+               "def _named(pid):\n    return params.get(pid)\n")
+    monkeypatch.setattr(reach, "EXCEPTIONS", {("ui_a", "_named"): ("a-slug", 1)})
+    assert reach.wall(pkg=_pkg(tmp_path / "held", {"ui_a.py": allowed})) == [
+        "ui_a:1 imports params"]
+    monkeypatch.setattr(reach, "engine_imports", lambda pkg: [])
+    assert reach.wall(pkg=_pkg(tmp_path / "held2", {"ui_a.py": allowed})) == []
+    # a second site in the named function, a site anywhere else, an undo write
+    more = ("from . import params\n"
+            "def _named(pid):\n    return params.get(params.get(pid))\n"
+            "def other(pid):\n    return params.get(pid)\n"
+            "def by_hand():\n    from . import undo\n    undo.push('x')\n")
+    said = reach.wall(pkg=_pkg(tmp_path / "more", {"ui_a.py": more}))
+    assert any("writes undo" in w for w in said)
+    assert any(w.startswith("ui_a._named reaches the engine at 2 sites, 1 allowed (DEBT a-slug)") for w in said)
+    assert any(w.startswith("ui_a.other reaches the engine at 1 site, none allowed") for w in said)
+    # an exception resolved is deleted from the list
+    gone = reach.wall(pkg=_pkg(tmp_path / "gone", {"ui_a.py": "def _named(pid):\n    return pid\n"}))
+    assert gone == [("ui_a._named reaches the engine at 0 of the 1 sites EXCEPTIONS allows (DEBT a-slug): "
+                     "lower it, or delete it once none is left")]
 
 
 def test_engine_imports_lists_each_engine_module_a_panel_module_imports_but_no_allowed_one(reach, tmp_path):

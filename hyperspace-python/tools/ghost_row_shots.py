@@ -57,11 +57,11 @@ def main(name: str = "ghost-row") -> None:
     impl = GlfwRenderer(win)
 
     r = demo.boot()
-    panel = Panel(r.control, r.audio, r.view, bank=r.lib.install, registry=r.reg,
+    panel = Panel(r.control, r.audio, bank=r.lib.install, registry=r.reg,
                   library=r.lib)
-    panel.clock, panel.lfos, panel.router, panel.learn = r.clock, r.lfos, r.router, r.learn
+    panel.clock, panel.router, panel.learn, panel.view = r.clock, r.router, r.learn, r.view
     panel.hands, panel.hand_settings, panel.output = r.hands_io, r.settings, r.output
-    panel.midi, panel.undo = r.midi, r.undo
+    panel.midi = r.midi
     panel.renderer = SimpleNamespace(made_ghosts=lambda: {"hands.1": SimpleNamespace(error=ERROR)})
     r.hands_io.cfg["mode"] = "screentop"
     for pid, v in (("hands.1.on", True), ("hands.1.guide", 1), ("hands.1.tethers", True),

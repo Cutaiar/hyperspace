@@ -39,13 +39,13 @@ class PageRig:
             view = ViewState()
             self.reg = build_registry(view, control, audio, lib.install, fx=self.st)
             lib.attach(self.reg)
-            self.panel = Panel(control, audio, view, bank=lib.install, registry=self.reg,
-                               library=lib)
+            self.panel = Panel(control, audio, bank=lib.install, registry=self.reg, library=lib)
+            self.panel.view = view
         else:
             self.st, self.reg = r.fx, r.reg
             r.audio.__dict__.update(mode="", error="", label="", sr=48000.0)
-            self.panel = Panel(r.control, r.audio, r.view, bank=r.lib.install, registry=r.reg,
-                               library=r.lib)
+            self.panel = Panel(r.control, r.audio, bank=r.lib.install, registry=r.reg, library=r.lib)
+            self.panel.view = r.view
         self.panel.renderer = SimpleNamespace(fx=SimpleNamespace(state=self.st,
                                                                  error=lambda n: ""))
         self.rects: dict[str, tuple[float, float, float, float]] = {}

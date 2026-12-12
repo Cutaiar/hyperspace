@@ -8,7 +8,7 @@ import pytest
 from imgui_bundle import imgui
 from support.analyzer import engine
 from support.ui_pane import _click_view, _only, _spills, _st, _tall_driver
-from support.ui_shell import build_rig, frame
+from support.ui_shell import build_rig, deck_of, frame
 
 from hyperspace import routing, ui, ui_analyzers, ui_graph, ui_nav, ui_pane, ui_switcher
 from hyperspace.ui import PAGE_KEYS
@@ -33,8 +33,9 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_the_panels_page(tmp_path, mo
         load_fonts()
         audio, lst = engine()
         control, view = Control(audio), ViewState()
-        panel = Panel(control, audio, view,                 # no library: no strips
+        panel = Panel(control, audio,                       # no library: no strips
                       registry=build_registry(view, control, audio, None))
+        panel.view = view
         dev = list_analyzer(panel)
 
         def draw(pane=False):
@@ -51,8 +52,8 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_the_panels_page(tmp_path, mo
             draw()
             draw()
         panel.go_page(PAGE_KEYS.index("graph"))
-        for change in (panel.reg["band.remove"].fire, panel.reg["band.add"].fire,
-                       panel.reg["band.add"].fire):
+        for change in (deck_of(panel).reg["band.remove"].fire, deck_of(panel).reg["band.add"].fire,
+                       deck_of(panel).reg["band.add"].fire):
             change()
             draw(pane=True)
         assert lst.chain.n == 7
@@ -312,7 +313,7 @@ def _with_seq(r):
     envs, seq = envelope.Envelopes(), sequencer.Sequencer()
     envelope.register(r.reg, envs, r.panel.clock)
     sequencer.register(r.reg, seq, r.panel.clock)
-    r.panel.envs, r.panel.seq = envs, seq
+    r.deck.envs, r.deck.seq = envs, seq
 
 
 @pytest.mark.parametrize("key", sorted(STAGE2_IDS))

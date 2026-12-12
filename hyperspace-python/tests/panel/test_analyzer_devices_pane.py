@@ -35,7 +35,7 @@ def rig(tmp_path):
 
 def _draw(r) -> None:
     """One frame of the pane, its lanes' names published first, as the app's frame does."""
-    r.eng.publish(r.panel.router.sources)
+    r.eng.publish(r.router.sources)
     imgui.new_frame()
     ui_client.frame(r.panel)
     imgui.set_next_window_size(imgui.ImVec2(320, 800))
@@ -51,7 +51,7 @@ def _land(r) -> None:
 
 
 def test_the_pane_draws_an_analyzer_device_waiting_and_listening(rig):
-    assert "band.scar-1.0.atk" in rig.panel.reg and "band.scar-1.gain" in rig.panel.reg
+    assert "band.scar-1.0.atk" in rig.reg and "band.scar-1.gain" in rig.reg
     _draw(rig)                                    # its source silent this frame: resting
     rig.bus.push(np.ones((800, 4)) * 0.2)
     rig.eng.step(1 / 60)
@@ -66,12 +66,12 @@ def test_adding_a_band_appends_it_through_the_layout_and_keeps_every_number(rig)
     ui_analyzers.add_band(rig.panel, "scar-1")
     _land(rig)
     assert lst.chain.n == 7 and lst.chain.params[2].atk == 0.37
-    assert "band.scar-1.6.atk" in rig.panel.reg
+    assert "band.scar-1.6.atk" in rig.reg
     assert ui_analyzers.selected(rig.panel, "scar-1") == 6
-    assert json.loads(rig.panel.reg["band.scar-1.layout"].value)["bands"][-1]["q"] == 1.0
+    assert json.loads(rig.reg["band.scar-1.layout"].value)["bands"][-1]["q"] == 1.0
     ui_analyzers.remove_band(rig.panel, "scar-1", 6)
     _land(rig)
-    assert lst.chain.n == 6 and "band.scar-1.6.atk" not in rig.panel.reg
+    assert lst.chain.n == 6 and "band.scar-1.6.atk" not in rig.reg
     while lst.chain.n > 1:
         lst.chain.remove_band(0)
     ui_analyzers.remove_band(rig.panel, "scar-1", 0)
@@ -88,7 +88,7 @@ def test_a_band_patch_the_library_refuses_is_kept_as_the_clients_words(rig):
 
 
 def test_the_route_picker_lists_an_analyzers_lanes_by_its_name(rig):
-    router = rig.panel.router
+    router = rig.router
     rig.eng.step(1 / 60)
     rig.eng.publish(router.sources)
     router.sources.schemes = lambda: ["lfo", "lane@scar-1"]
@@ -121,7 +121,7 @@ def test_two_analyzers_of_one_name_are_told_apart_and_an_unlisted_one_keeps_its_
     other = D.make({"role": "scar-2", "kind": "analyzer", "source": "scarlett", "taps": [[2, 1.0]],
                     "name": "kick"}, D.Context(audio=rig.eng))
     other.open()
-    router = rig.panel.router
+    router = rig.router
     rig.eng.step(1 / 60)
     rig.eng.publish(router.sources)
     router.schemes = lambda: ["lane", "lane@scar-1", "lane@scar-2", "lane@gone", "lfo"]
@@ -141,11 +141,11 @@ def test_a_route_from_an_analyzer_device_leaves_that_devices_own_node(rig):
     other = D.make({"role": "scar-2", "kind": "analyzer", "source": "scarlett", "taps": [[2, 1.0]]},
                    D.Context(audio=rig.eng))
     other.open()
-    router = rig.panel.router
+    router = rig.router
     router.table.add(Binding("lane@scar-1:2", "shape.1.speed", "push", 0.2))
     router.table.add(Binding("lane@scar-2:2", "shape.1.scale", "push", 0.2))
     rig.dev.close()                               # a device that publishes no ports: its rows still
-    view = graphview.build(router.table, rig.panel.reg, router,       # leave its own node
+    view = graphview.build(router.table, rig.reg, router,       # leave its own node
                            D.DeviceRegistry([], devices=[rig.dev, other]))
     node_of = {p.id: n.id for n in view.nodes for p in n.ports}
     cables = {c.id: node_of[c.src_port] for c in view.cables}
@@ -188,7 +188,7 @@ def _driver(r, monkeypatch):
 
 def test_the_drive_dynamics_trim_and_the_strips_gains_and_times_are_knobs(rig):
     from hyperspace.params import Widget
-    reg = rig.panel.reg
+    reg = rig.reg
     for key in MASTER_KNOBS:
         assert reg[f"band.scar-1.{key}"].widget is Widget.KNOB, key
     for key in STRIP_KNOBS:
@@ -199,7 +199,7 @@ def test_the_drive_dynamics_trim_and_the_strips_gains_and_times_are_knobs(rig):
 
 def test_the_desk_analyzers_aliases_are_knobs_too_and_stay_the_params_they_were(rig):
     from hyperspace.params import Widget
-    reg = rig.panel.reg
+    reg = rig.reg
     for alias, real in (("band.ctl.gain", "band.scar-1.gain"),
                         ("band.ctl.0.atk", "band.scar-1.0.atk"),
                         ("band.sel.thr", "band.scar-1.0.thr")):
@@ -225,7 +225,7 @@ def test_the_pane_draws_knobs_for_them_and_sliders_for_the_rest_inside_its_width
 
 def test_a_knob_drag_on_the_pane_writes_the_analyzers_own_value(rig, monkeypatch):
     pid = "band.scar-1.0.atk"
-    p = rig.panel.reg[pid]
+    p = rig.reg[pid]
     before = p.base
     d = _driver(rig, monkeypatch)
     d.run(d.turn(pid, 40, frames=8), d.park())
@@ -235,7 +235,7 @@ def test_a_knob_drag_on_the_pane_writes_the_analyzers_own_value(rig, monkeypatch
 
 def test_a_click_on_a_pane_knob_leaves_its_value(rig, monkeypatch):
     pid = "band.scar-1.0.atk"
-    p = rig.panel.reg[pid]
+    p = rig.reg[pid]
     before = p.base
     d = _driver(rig, monkeypatch)
     d.run(d.reveal(pid), d.wait(2))
@@ -316,7 +316,7 @@ def test_the_pane_draws_the_spectrogram_of_every_analyzer_in_turn(rig):
     other.open()
     for dev in (rig.dev, other, rig.dev, rig.dev, rig.dev):
         rig.eng.step(1 / 60)
-        rig.eng.publish(rig.panel.router.sources)
+        rig.eng.publish(rig.router.sources)
         imgui.new_frame()
         ui_client.frame(rig.panel)
         imgui.begin("pane")
@@ -359,7 +359,7 @@ def _plotted(r, monkeypatch):
 
 def test_dragging_a_band_edge_writes_that_bands_f_and_q_and_is_one_undo_step(rig, monkeypatch):
     from hyperspace.deck import DeviceStacks
-    stacks = DeviceStacks(rig.panel.reg, rig.eng, rig.panel.control)
+    stacks = DeviceStacks(rig.reg, rig.eng, rig.panel.control)
     clock = [100.0]
 
     def settle():
@@ -368,7 +368,7 @@ def test_dragging_a_band_edge_writes_that_bands_f_and_q_and_is_one_undo_step(rig
             stacks.tick(clock[0])
     stacks.tick(clock[0])
     try:
-        reg = rig.panel.reg
+        reg = rig.reg
         lst = rig.dev.io
         sel = ui_analyzers.selected(rig.panel, "scar-1")
         f, q = reg[f"band.scar-1.{sel}.f"], reg[f"band.scar-1.{sel}.q"]
@@ -393,7 +393,7 @@ def test_dragging_a_band_edge_writes_that_bands_f_and_q_and_is_one_undo_step(rig
 
 
 def test_dragging_the_centre_line_moves_f_and_keeps_q(rig, monkeypatch):
-    reg = rig.panel.reg
+    reg = rig.reg
     sel = ui_analyzers.selected(rig.panel, "scar-1")
     f, q = reg[f"band.scar-1.{sel}.f"], reg[f"band.scar-1.{sel}.q"]
     f0, q0 = f.base, q.base
@@ -405,7 +405,7 @@ def test_dragging_the_centre_line_moves_f_and_keeps_q(rig, monkeypatch):
 
 def test_clicking_the_map_selects_the_band_under_it_and_a_drag_does_not(rig, monkeypatch):
     lst = rig.dev.io
-    reg = rig.panel.reg
+    reg = rig.reg
     rig.panel.control.sel["scar-1"] = 0
     specs = [edges(*(reg[f"band.scar-1.{i}.{k}"].base for k in "fq")) for i in range(lst.chain.n)]
     f = 9000.0
@@ -421,7 +421,7 @@ def test_clicking_the_map_selects_the_band_under_it_and_a_drag_does_not(rig, mon
 
 
 def test_a_box_dragged_on_the_map_fits_the_selected_band_to_its_height(rig, monkeypatch):
-    reg = rig.panel.reg
+    reg = rig.reg
     sel = ui_analyzers.selected(rig.panel, "scar-1")
     d, plot = _plotted(rig, monkeypatch)
     d.run(d.move((plot.x(0.3), plot.y(3000.0)), frames=2), d.wait(2), d.press(True),
@@ -432,7 +432,7 @@ def test_a_box_dragged_on_the_map_fits_the_selected_band_to_its_height(rig, monk
 
 
 def test_a_box_drag_does_not_retune_a_band_the_pane_moved_to_mid_drag(rig, monkeypatch):
-    reg = rig.panel.reg
+    reg = rig.reg
     lst = rig.dev.io
     sel = ui_analyzers.selected(rig.panel, "scar-1")
     other = (sel + 1) % lst.chain.n
@@ -484,7 +484,7 @@ def test_the_widest_and_narrowest_bands_an_edge_drag_allows():
 
 
 def test_dragging_an_edge_past_the_limit_and_back_restores_the_band(rig, monkeypatch):
-    reg = rig.panel.reg
+    reg = rig.reg
     sel = ui_analyzers.selected(rig.panel, "scar-1")
     f, q = reg[f"band.scar-1.{sel}.f"], reg[f"band.scar-1.{sel}.q"]
     f0, q0 = ui_spectrogram.centre_q(4000.0, 14000.0)

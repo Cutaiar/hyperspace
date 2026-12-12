@@ -8,7 +8,7 @@ from types import SimpleNamespace as NS
 import pytest
 from support.paired_axes import ScriptedPad, clear_pad_rows
 from support.paired_axes import rig as pad_rig  # noqa: F401
-from support.ui_shell import frame, rig  # noqa: F401
+from support.ui_shell import deck_of, frame, rig  # noqa: F401
 
 from hyperspace import devices, graphmodel, graphview, routing, ui_client, ui_graph, ui_routing
 from hyperspace.learn import TAKE_OVER, Learn
@@ -151,7 +151,7 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
     assert u.undo() and state() == was
     quiet()
     # a held hand learn answered by the prompt: Replace's step, not two
-    lrn = panel.learn = Learn(reg, table)
+    lrn = deck_of(panel).learn = Learn(reg, table)
     lrn.arm(owner.target)
     lrn.learn_source("hand:1")
     assert lrn.pending is not None
@@ -171,9 +171,9 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     from hyperspace.params import part_of
 
     panel, reg = rig.panel, rig.reg
-    lfos = panel.lfos
+    lfos = rig.lfos
     router = Router(reg, Bindings([]))
-    panel.router = router
+    deck_of(panel).router = router
     panel.audio.publish(router.sources)        # the analyzer's lanes and their names
     before = ui_routing._sources(panel)
     assert before and all(s.startswith("lane@analyzer:") for s, _ in before)
@@ -190,7 +190,7 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     # a row naming a scheme nobody feeds still shows it — up to the lane its
     # rows name
     r2 = Router(reg, Bindings([Binding("ext:5", "shape.1.bright", "push", 0.1)]))
-    panel.router = r2
+    deck_of(panel).router = r2
     ui_client.of(panel).frame()
     offered = ui_routing._sources(panel)
     assert ("ext:5", "ext 5") in offered and not any(s == "ext:6" for s, _ in offered)
@@ -210,9 +210,9 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
 def shell(rig, tmp_path):  # noqa: F811
     """The headless panel over a fresh table, with a Learn on it."""
     table = Bindings.factory(path=routing.bindings_path(tmp_path))
-    rig.panel.router = Router(rig.reg, table)
-    rig.panel.learn = Learn(rig.reg, table)
-    return NS(panel=rig.panel, reg=rig.reg, table=table, learn=rig.panel.learn)
+    rig.router = rig.deck.router = Router(rig.reg, table)
+    rig.deck.learn = Learn(rig.reg, table)
+    return NS(panel=rig.panel, reg=rig.reg, table=table, learn=rig.deck.learn)
 
 
 @pytest.mark.parametrize("taken", [True, False])
@@ -243,8 +243,8 @@ def test_routings_head_says_the_learn_the_loads_notes_and_saves_by_the_librarys_
     what the referee refused and the table's notes, the layer up; its save
     chip saves by the library's ``save``."""
     panel, table = rig.panel, rig.router.table
-    panel.learn = Learn(rig.reg, table)
-    panel.learn.last, panel.learn.refused = "that control is invariant", True
+    deck_of(panel).learn = Learn(rig.reg, table)
+    deck_of(panel).learn.last, deck_of(panel).learn.refused = "that control is invariant", True
     rig.loaded_patch.desk_notes = ["cc:0:14 → shape.1.bright: invariant", "cc:0:15 → x: invariant"]
     table.dropped = [(Binding("hand:9", "shape.1.bright", "push", 0.1), "taken")]
     table.notes = ["moved a row"]

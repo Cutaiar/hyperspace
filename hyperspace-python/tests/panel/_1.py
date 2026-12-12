@@ -13,6 +13,7 @@ from support.ui_shell import (
     INSTANCES_BODY,
     SHAPE_BODY,
     build_rig,
+    deck_of,
     frame,
     give_client,
     page_frame,
@@ -21,7 +22,7 @@ from support.ui_shell import (
 )
 from ui_driver import Driver
 
-from hyperspace import fx, ui, ui_client, ui_fx, ui_graph, ui_pattern, ui_routing
+from hyperspace import fx, ui, ui_client, ui_fx, ui_graph, ui_pattern
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.field import NAMES
 from hyperspace.fx import FxState
@@ -101,8 +102,9 @@ class FacesRig(PageRig):
 @contextmanager
 def faces_page(tmp_path, monkeypatch):
     rig = FacesRig(tmp_path, monkeypatch)
-    rig.panel.router = Router(rig.reg, Bindings([]))
-    give_client(rig.panel, rig.reg, control=rig.panel.control)
+    rig.router = Router(rig.reg, Bindings([]))
+    rig.deck = give_client(rig.panel, rig.reg, control=rig.panel.control, router=rig.router,
+                           view=rig.panel.view, renderer=rig.panel.renderer)[0].deck
     rig.reg["shape.1.faces"].set(True)
     try:
         yield rig
@@ -262,7 +264,7 @@ def rows(panel) -> None:
     panel.ghosts = 0
     imgui.new_frame()
     imgui.begin("rows")
-    ui_graph.route_rows(panel, ui_routing.router_of(panel).table.routes())
+    ui_graph.route_rows(panel, deck_of(panel).router.table.routes())
     imgui.end()
     imgui.end_frame()
 

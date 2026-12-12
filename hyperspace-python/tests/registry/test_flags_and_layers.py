@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from support.analyzer import engine
 from support.params import make
-from support.ui_shell import build_rig
+from support.ui_shell import build_rig, deck_of
 
 from hyperspace import headless, params, routing, view
 from hyperspace.control import Control
@@ -104,7 +104,7 @@ def test_the_flags_say_what_a_param_is_for(rig):
 
 def test_no_meta_param_is_modulatable_whatever_its_declaration_says(panel):
     """Over the whole panel's registry, by the one rule and no list of ids."""
-    reg = panel.reg
+    reg = deck_of(panel).reg
     meta = [p for p in reg if part_of(p) in META_PARTS]
     assert len(meta) > 102 and not [p.id for p in meta if p.modulatable]
     for pid in ("band.analyzer.gain", "band.analyzer.dyn", "band.analyzer.trim",

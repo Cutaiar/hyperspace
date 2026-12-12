@@ -68,8 +68,9 @@ class Screen:
 
     def __init__(self, rig, monkeypatch):
         self.rig = rig
-        self.panel = Panel(rig.r.control, rig.r.audio, rig.r.view, bank=rig.lib.install,
+        self.panel = Panel(rig.r.control, rig.r.audio, bank=rig.lib.install,
                            registry=rig.one.reg, library=rig.lib)
+        self.panel.view = rig.r.view
         self.d = Driver()
         self.d.record(monkeypatch.setattr)
         self.body = lambda: None
@@ -286,7 +287,7 @@ def test_every_typed_writer_reports_the_hand_before_it_writes(screen, writer):
     else:
         meta_has_the_focus(rig)
         screen.panel.router = rig.one.router        # the page's table is the deck's
-        screen.body = lambda: ui_routing.macros(screen.panel, rig.one.router)
+        screen.body = lambda: ui_routing.macros(screen.panel)
         screen.frame(2)
         click_for_text(screen.frame, screen.d.centre("label"))
         assert undo._focused is rig.meta.undo

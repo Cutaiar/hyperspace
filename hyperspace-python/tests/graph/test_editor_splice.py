@@ -118,7 +118,7 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
         nodes=[{"kind": "effect", "file": "wobble", "instance": 2}])))
     rig.lib.load("loadable", "Free")
     gs = rig.lib.loaded_patch.graph
-    rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
+    rig.deck.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
                                                    effects=("wobble", "wobble.2")))
     frame(rig.panel, "graph")
     st = ui_graph._state(rig.panel)
@@ -152,12 +152,12 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
         ("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "wobble.1.slot.1.image"), ("wobble.1.slot.1", "output.all.image"))))
     rig.lib.load("loadable", "Run")
     gs = rig.lib.loaded_patch.graph
-    rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
+    rig.deck.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
                                                    effects=("acid.1", "wobble.1")))
     frame(rig.panel, "graph")
     st = ui_graph._state(rig.panel)
     view = st["view"]
-    u = undo_mod.Undo(rig.reg, rig.panel.router.table, marks=Marks(rig.lib))
+    u = undo_mod.Undo(rig.reg, rig.router.table, marks=Marks(rig.lib))
     undo_mod.install(u)
     try:
         xy = {"render:scene": 0.0, "render:acid.1": 300.0, "render:wobble.1": 600.0,

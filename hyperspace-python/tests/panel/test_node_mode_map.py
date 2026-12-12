@@ -11,7 +11,7 @@ from imgui_bundle import imgui
 from support.loadable import have_channels
 from support.meta_controller import DESK
 from support.midi import FakeIn, FakeOut
-from support.node_desk import K1, K2, K3, pick_node, rig  # noqa: F401
+from support.node_desk import K1, K2, K3, controller, pick_node, rig  # noqa: F401
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import (
@@ -614,22 +614,22 @@ def the_words_are_the_map_then_the_kept_then_the_over(rig, monkeypatch):
     monkeypatch.setattr(apc40, "degrees_of_freedom",
                         lambda: [(f"cc:0:{K1}",), ("cc:*:20",), (f"cc:0:{K2}",)])
     rig.nd1.enter(rig.desk.role, node)
-    h = next(x for x in rig.nd1.held() if x.role == rig.desk.role)
-    words = ui_graph.node_mode_words(rig.nd1, h, node)
+    h = controller(rig, node, rig.desk.role)
+    words = ui_graph.node_mode_words(h, node)
     assert words[0].startswith("K1 → ") and words[1].startswith("K2 → ")
     assert words[2] == f"mapped already: {params[0]}"
     assert words[3].startswith(f"{node.removeprefix('render:')} has too many params")
-    assert ui_graph.node_mode_words(rig.nd1, h, "render:other") == []
+    assert ui_graph.node_mode_words(h, "render:other") == []
     rig.meta.point(rig.desk.role, rig.two)
-    h = next(x for x in rig.nd1.held() if x.role == rig.desk.role)
-    assert ui_graph.node_mode_words(rig.nd1, h, node)[-1] == ui_graph.ASLEEP.format(
+    h = controller(rig, node, rig.desk.role)
+    assert ui_graph.node_mode_words(h, node)[-1] == ui_graph.ASLEEP.format(
         role=rig.desk.role)
 
 
 def what_did_not_fit_is_listed_whole_at_any_width(panel_rig, monkeypatch):
     p = panel_rig.panel
     over = tuple(f"fx.long.param.number.{k}" for k in range(12))
-    nd = fake_nd(fit=nodemode.Fit(over=over), on_here=True)
+    nd = fake_nd(map=[nodemode.Fit(over=over).too_many("render:acid.1")], on_here=True)
     lines = []
     monkeypatch.setattr(imgui, "text_wrapped", lambda s: lines.append(s))
     block(p, nd, monkeypatch, [])
@@ -687,8 +687,7 @@ def a_node_with_no_params_gets_no_point_row(panel_rig, monkeypatch):
     """A grey "apc40" row on a node the controller cannot enter is noise:
     the refusal "has no params to point at" hides the row."""
     from hyperspace import nodemode
-    nd = fake_nd(node="render:other")
-    nd.refusal = lambda *_a: nodemode.NO_PARAMS.format(node="acid.1")
+    nd = fake_nd(node="render:other", refusal=nodemode.NO_PARAMS.format(node="acid.1"))
     chips: list[str] = []
     block(panel_rig.panel, nd, monkeypatch, chips)
     assert chips == []
@@ -699,13 +698,17 @@ def a_bring_that_is_refused_says_so_and_a_grey_row_does_nothing(panel_rig, monke
     said = []
     monkeypatch.setattr(ui_client.of(p), "warn", said.append)
     nd = fake_nd()
-    nd.enter = lambda *_a: "no such node"
+    nd.said = "no such node"
     block(p, nd, monkeypatch, [], press="bring")
     assert said == ["no such node"]
     nd = fake_nd()
-    nd.refusal = lambda *_a: "because"
+    nd.h["refusal"] = "because"
     block(p, nd, monkeypatch, [], press="bring")
     assert nd.entered == []
+    nd = fake_nd()
+    nd.busy = "the engine is busy"
+    block(p, nd, monkeypatch, [], press="bring")
+    assert said[-1] == "the engine is busy" and nd.entered == []
 
 
 @pytest.mark.parametrize("case", [
@@ -889,9 +892,8 @@ def test_the_menu_names_each_controller_under_point_here(panel_rig, monkeypatch)
                              ({"on_here": True}, ["apc40"], True),
                              ({"on_here": False}, ["apc40", "bring apc40 here"], True)):
         nd = fake_nd(**h)
-        monkeypatch.setattr(ui_graph, "_node_desk", lambda _p, nd=nd: nd)
         m = ui_menu.Menu("t")
-        ui_graph.desk_rows(p, nd, "render:acid.1", m)
+        ui_graph.desk_rows(p, nd.read, "render:acid.1", m)
         assert m.rows[0].label == ui_graph.DESKS_HEAD
         assert m.labels() == want and m.row("apc40").checked is checked
     moved = m_tip(p, fake_nd(node="render:b", on_here=True))
@@ -900,7 +902,7 @@ def test_the_menu_names_each_controller_under_point_here(panel_rig, monkeypatch)
 
 def m_tip(panel, nd) -> str:
     m = ui_menu.Menu("t")
-    ui_graph.desk_rows(panel, nd, "render:acid.1", m)
+    ui_graph.desk_rows(panel, nd.read, "render:acid.1", m)
     return m.row("apc40").tip
 
 

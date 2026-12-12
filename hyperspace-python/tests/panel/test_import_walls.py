@@ -1,11 +1,17 @@
 """What the panel and the edit layer may import and call: neither modulates, only the ui modules import
-ui, the leaf modules import nothing of the package, and the kit's workbench is the app's
-to never import."""
+ui, the leaf modules import nothing of the package, the kit's workbench is the app's
+to never import, and the panel reaches the engine only through the control API, but for the
+named exceptions."""
 
 import ast
+import importlib.util
+import re
 from pathlib import Path
 
-PKG = Path(__file__).resolve().parents[2] / "hyperspace"
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+PKG = ROOT / "hyperspace"
 
 
 def _modules() -> dict[str, Path]:
@@ -88,3 +94,50 @@ def test_the_panel_never_modulates_and_only_ui_modules_import_ui():
             continue
         bad = {m for m in _imports(name, path) if m == "dkit.dev" or m.startswith("dkit.dev.")}
         assert not bad, f"{name} imports {sorted(bad)}"
+
+
+def _reach():
+    spec = importlib.util.spec_from_file_location("panel_reach", ROOT / "tools" / "panel_reach.py")
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_no_panel_module_imports_an_engine_module_but_surface_its_libraries_and_the_pure_leaves():
+    """The panel imports `surface`, its own libraries (`LIBS`) and the pure
+    leaves (`PURE`) of the engine, nothing else, nested imports included."""
+    reach = _reach()
+    assert len(reach.panel_files()) > 20
+    got = [f"{r['module']}:{r['line']} imports {r['imports']}" for r in reach.engine_imports()]
+    assert got == [], "\n".join(got)
+
+
+@pytest.mark.slow
+def test_the_panels_reaches_into_the_engine_are_exactly_the_named_exceptions():
+    """Every site where a panel module reaches into the engine is one
+    `EXCEPTIONS` names, as many as it names; no panel module writes undo."""
+    reach = _reach()
+    breaches = reach.wall()
+    assert breaches == [], "\n".join(breaches)
+
+
+def test_each_named_exception_is_a_debt_entry_marked_at_its_site():
+    """An exception is a shortcut: `docs/DEBT.md` has its entry, and the
+    function it names carries the entry's `DEBT: <slug>` marker."""
+    reach = _reach()
+    debt = (ROOT / "docs" / "DEBT.md").read_text()
+    assert reach.EXCEPTIONS
+    for (mod, fn), (slug, n) in reach.EXCEPTIONS.items():
+        assert n > 0, (mod, fn)
+        assert f"### {slug}\n" in debt, slug
+        tree = ast.parse((PKG / (mod.replace(".", "/") + ".py")).read_text())
+        src = (PKG / (mod.replace(".", "/") + ".py")).read_text().splitlines()
+        path = fn.split(".")
+        body = tree.body
+        node = None
+        for part in path:
+            node = next(x for x in body if isinstance(x, (ast.FunctionDef, ast.ClassDef)) and x.name == part)
+            body = node.body
+        text = "\n".join(src[node.lineno - 1:node.end_lineno])
+        assert re.search(rf"DEBT: {re.escape(slug)}\b", text), f"{mod}.{fn} lacks DEBT: {slug}"

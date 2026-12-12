@@ -10,7 +10,7 @@ from imgui_bundle import imgui
 from support.analyzer import feed
 from support.meta_controller import _pointed
 from support.midi import FakeIn, FakeOut
-from support.node_desk import K1, K2, pick_node
+from support.node_desk import K1, K2, client_on, controller, pick_node
 from support.node_desk import rig as desk_rig  # noqa: F401 — the fixture, under its name
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.undo import boot
@@ -332,9 +332,9 @@ def _a_route_at_rest_says_so_and_comes_back(rig):
     assert graphview.key(rig.one.table, rig.one.reg, rig.one.router, rig.devs, None, None) != was
     c = _route_cable(rig, route)
     assert c.off and graphview.NODE_MODE_HOLDS in c.label
-    h = next(x for x in rig.nd1.held() if x.role == rig.desk.role)
+    h = controller(rig, node, rig.desk.role)
     assert ui_graph.RESTING.format(n=1, s="") in ui_graph.node_mode_words(
-        rig.nd1, h, node, view_of(rig.one, rig.devs))
+        h, node, view_of(rig.one, rig.devs))
     rig.nd1.leave(rig.desk.role)
     c = _route_cable(rig, route)
     assert not c.off and graphview.NODE_MODE_HOLDS not in c.label
@@ -356,8 +356,8 @@ def _a_route_a_loop_will_cut_is_promised_nothing(rig):
         assert c.off and graphview.NODE_MODE_HOLDS not in c.label
         assert "a loop needs a delay" in c.label
         graphview.refresh(view, rig.one.reg, router, None)
-    h = next(x for x in rig.nd1.held() if x.role == rig.desk.role)
-    assert not any("at rest" in w for w in ui_graph.node_mode_words(rig.nd1, h, "lfo.1", view))
+    h = controller(rig, "lfo.1", rig.desk.role)
+    assert not any("at rest" in w for w in ui_graph.node_mode_words(h, "lfo.1", view))
     rig.nd1.leave(rig.desk.role)
     assert key in router.modgraph_cut                       # …as it said
     assert key in router.modgraph_stays_cut
@@ -417,11 +417,12 @@ def test_a_folded_group_gives_node_mode_cables_boundary_pins(rig):
 # ---------------------------------------------------------------- the side pane
 
 
-def _pane(panel, view, sel, monkeypatch, nd, press=None) -> list[str]:
-    """`ui_graph._side` drawn in a real frame: everything it says, as it is shown."""
+def _pane(panel, view, sel, monkeypatch, client, press=None) -> list[str]:
+    """`ui_graph._side` drawn in a real frame on `client`: everything it says,
+    as it is shown."""
     said = []
     with monkeypatch.context() as m:
-        m.setattr(ui_graph, "_node_desk", lambda _p: nd)
+        m.setattr(panel, "client", client)
         real_micro, real_wrapped, real_dis = ui._micro, imgui.text_wrapped, imgui.text_disabled
         m.setattr(ui, "_micro", lambda s, *a: (said.append(s.upper()), real_micro(s, *a))[1])
         m.setattr(imgui, "text_wrapped", lambda s: (said.append(s), real_wrapped(s))[1])
@@ -452,7 +453,8 @@ def test_a_selected_node_mode_cable_or_bundle_offers_leave(rig, panel_rig, monke
         sel = ("bundle", next(b for b in bundles if b.id.endswith("|node")))
     else:
         sel = ("cable", cables(view)[0])
-    said = _pane(panel_rig.panel, view, sel, monkeypatch, rig.nd1)
+    client = client_on(rig)
+    said = _pane(panel_rig.panel, view, sel, monkeypatch, client)
     assert graphview.LEAVE_WORDS in said
     if what == "bundle":
         assert not any(graphview.EXPAND_TO_EDIT in s for s in said)
@@ -461,7 +463,8 @@ def test_a_selected_node_mode_cable_or_bundle_offers_leave(rig, panel_rig, monke
     assert f"{rig.desk.role}: leave node mode" in said
     if what == "bundle":
         assert rig.nd1.rows()
-    _pane(panel_rig.panel, view, sel, monkeypatch, rig.nd1, press=f"{rig.desk.role}: leave")
+    _pane(panel_rig.panel, view, sel, monkeypatch, client, press=f"{rig.desk.role}: leave")
+    client.frame()
     assert not rig.nd1.rows()
 
 
@@ -493,9 +496,9 @@ def test_the_pane_counts_this_desks_resting_routes(rig):
     _second_desk(rig, other)
     rig.nd1.enter(rig.desk.role, node)
     assert theirs in rig.one.table.node_held()      # held, by the other desk, on the other node
-    h = next(x for x in rig.nd1.held() if x.role == rig.desk.role)
+    h = controller(rig, node, rig.desk.role)
     assert ui_graph.RESTING.format(n=1, s="") in ui_graph.node_mode_words(
-        rig.nd1, h, node, view_of(rig.one, rig.devs))
+        h, node, view_of(rig.one, rig.devs))
 
 
 def test_the_on_screen_desk_shows_the_node_row(rig):

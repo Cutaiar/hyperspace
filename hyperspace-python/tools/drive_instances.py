@@ -7,12 +7,13 @@ dragged, then 4096 copies of cubic.
 """
 
 from support.graph_edit import panel_edit
+from support.ui_shell import deck_of
 
 from hyperspace.field import NAMES
 
 
 def script(d, panel):
-    reg = panel.reg
+    reg = deck_of(panel).reg
     reg["shape.1.scale"].set_value(1.0)          # a known placement, whatever the home opened on
     reg["shape.1.orientation.y"].set_value(0.45)
     reg["shape.1.orientation.x"].set_value(0.3)

@@ -12,6 +12,7 @@ set (a patch's name, or a .json file), with the faces on.
 import json
 import os
 
+from hyperspace import ui_client
 from hyperspace.geometry import shape_index
 from hyperspace.view import shape_of
 
@@ -19,7 +20,9 @@ IN = 2.0 ** (1 / 22)        # a level every 22 frames
 
 
 def script(d, panel):
-    reg, view = panel.reg, panel.view
+    client = ui_client.of(panel)
+    deck = client.api.deck_of(client.me)
+    reg, view = deck.reg, deck.view
     log = []
 
     def frames(n, zoom=1.0, pan=(0.0, 0.0), say=""):

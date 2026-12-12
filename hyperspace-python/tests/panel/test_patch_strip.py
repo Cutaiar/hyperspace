@@ -76,7 +76,7 @@ def test_the_dirty_dot_follows_edits_undo_save_and_load(tmp_path):
         assert not lib.is_dirty(LOADABLE) and reg["shape.1.bright"].value == pytest.approx(0.37)
 
     with build_rig(tmp_path / "install") as r:             # the footer's dot, over the bank
-        lib, p = r.panel.library, r.panel.reg["output.alpha"]
+        lib, p = r.panel.library, r.reg["output.alpha"]
         lib.install.save("a")
         assert not lib.install.is_dirty()
         was = p.base

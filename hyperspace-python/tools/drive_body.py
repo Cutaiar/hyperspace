@@ -19,11 +19,15 @@ from pathlib import Path
 
 from support.graph_edit import panel_edit
 
+from hyperspace import ui_client
+
 ROLE = "rec"
 
 
 def script(d, panel):
-    reg = panel.reg
+    client = ui_client.of(panel)
+    deck = client.api.deck_of(client.me)
+    reg = deck.reg
     yield from d.wait(30)
     e = panel_edit(panel)
     for step in (lambda: e.add_node("cloud"), lambda: e.set_cloud_device("cloud", ROLE),
@@ -40,10 +44,10 @@ def script(d, panel):
     reg["cloud.scale"].set_value(0.35)
     reg["cloud.size"].set_value(1.5)
     yield from d.wait(150)
-    g = getattr(panel.renderer, "_graph", None)
+    g = getattr(deck.renderer, "_graph", None)
     node = next((n for n in getattr(g, "order", ()) if n.KIND == "bodymask"), None)
     print("bodymask says:", getattr(node, "said", None))
-    rig = getattr(panel, "devices", None) or getattr(panel.renderer, "cloud_source", None)
+    rig = getattr(panel, "devices", None) or getattr(deck.renderer, "cloud_source", None)
     b = rig.body(ROLE) if rig is not None else None
     print("body:", None if b is None else (b.state, round(b.confidence, 2), b.frame))
     if b is not None:

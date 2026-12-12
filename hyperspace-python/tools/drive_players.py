@@ -15,6 +15,8 @@ The players' file is cut off first; the device list is written, in that scratch 
 import sys
 from types import SimpleNamespace as NS
 
+from support.ui_shell import deck_of
+
 from hyperspace import ui_graph, ui_players
 from hyperspace.devicelist import pad_entry
 from hyperspace.midiports import PortNames
@@ -45,7 +47,7 @@ def lane(d, key):
 
 def press(d, panel, trigger, check, wants):
     """⌘Z through its trigger, over the board; two frames for the meta controller's tick."""
-    panel.reg[trigger].fire()
+    deck_of(panel).reg[trigger].fire()
     yield from d.wait(2)
     print(f"{trigger}: {panel.meta.undo.status}", file=sys.stderr)
     assert check(), f"{trigger}: {panel.meta.undo.status}"
@@ -104,7 +106,7 @@ def script(d, panel):
     yield from press(d, panel, "edit.undo", lambda: meta.players.player_of("osc").number != 4,
                      "undid osc to player 4")
     yield from d.wait(60)
-    tuned = panel.reg["hands.smooth"]    # a setting of another section: not the board's to take
+    tuned = deck_of(panel).reg["hands.smooth"]    # a setting of another section: not the board's to take
     tuned.step(3)
     yield from d.wait(40)
     was = tuned.base

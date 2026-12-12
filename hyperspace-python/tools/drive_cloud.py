@@ -9,10 +9,11 @@ Needs a home whose config.toml lists the fixture as a cloud device, role ``scan`
 The pictures in ``docs/plans/assets/93-point-cloud-node/`` are its last frames."""
 
 from support.graph_edit import panel_edit
+from support.ui_shell import deck_of
 
 
 def script(d, panel):
-    reg = panel.reg
+    reg = deck_of(panel).reg
     yield from d.wait(30)
     e = panel_edit(panel)
     print("add:", e.add_node("cloud"), e.added)

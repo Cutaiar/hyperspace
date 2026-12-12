@@ -16,6 +16,7 @@ from support.routing import legacy6_routes
 from support.ui_pane import WIDE, _only
 from support.ui_shell import (
     build_rig,
+    deck_of,
     frame,
     give_client,
     instances_frame,
@@ -40,7 +41,6 @@ from hyperspace import (
     ui_menu,
     ui_pane,
     ui_pattern,
-    ui_routing,
     ui_seq,
     ui_tempo,
 )
@@ -155,7 +155,7 @@ def _rows(panel) -> None:
     panel.ghosts = 0
     imgui.new_frame()
     imgui.begin("rows")
-    ui_graph.route_rows(panel, ui_routing.router_of(panel).table.routes())
+    ui_graph.route_rows(panel, deck_of(panel).router.table.routes())
     imgui.end()
     imgui.end_frame()
 
@@ -166,7 +166,7 @@ def _routing_page(tmp_path, monkeypatch):
         panel = rig.panel
         table = Bindings.factory(path=routing.bindings_path(tmp_path))
         table.set_routes(legacy6_routes())
-        panel.router = router = Router(rig.reg, table)
+        rig.router = rig.deck.router = router = Router(rig.reg, table)
         router.table.add(Binding("hand:0", "macro.2", "position"))
         router.table.set_macros({
             "macro.1": {"subs": [{"base": "shape.1.depth4"}, {"base": "shape.1.speed"},
@@ -217,8 +217,8 @@ def _seq_rig(tmp_path):
     envelope.register(reg, envs, clock)
     sequencer.register(reg, seq, clock)
     lib.attach(reg)
-    panel = Panel(control, audio, view, bank=lib.install, registry=reg, library=lib)
-    panel.clock, panel.lfos, panel.envs, panel.seq = clock, lfos, envs, seq
+    panel = Panel(control, audio, bank=lib.install, registry=reg, library=lib)
+    panel.clock, panel.view, panel.envs, panel.seq = clock, view, envs, seq
     try:
         yield SimpleNamespace(panel=panel, reg=reg, envs=envs)
     finally:
@@ -353,8 +353,9 @@ class FacesRig(PageRig):
 @pytest.fixture()
 def faces(tmp_path, monkeypatch):
     rig = FacesRig(tmp_path, monkeypatch)
-    rig.panel.router = Router(rig.reg, Bindings([]))
-    give_client(rig.panel, rig.reg, control=rig.panel.control)
+    rig.router = Router(rig.reg, Bindings([]))
+    rig.deck = give_client(rig.panel, rig.reg, control=rig.panel.control, router=rig.router,
+                           view=rig.panel.view, renderer=rig.panel.renderer)[0].deck
     rig.reg["shape.1.faces"].set(True)
     yield rig
     rig.close()

@@ -62,8 +62,9 @@ class FacesRig(PageRig):
 @pytest.fixture()
 def faces(tmp_path, monkeypatch):
     r = FacesRig(tmp_path, monkeypatch)
-    r.panel.router = Router(r.reg, Bindings([]))
-    give_client(r.panel, r.reg, control=r.panel.control)
+    r.router = Router(r.reg, Bindings([]))
+    r.deck = give_client(r.panel, r.reg, control=r.panel.control, router=r.router,
+                           view=r.panel.view, renderer=r.panel.renderer)[0].deck
     r.reg["shape.1.faces"].set(True)
     yield r
     r.close()
@@ -78,7 +79,7 @@ def _an_undriven_input_offers_the_conventions_source_and_stays_here(faces, monke
     assert ui_pattern.suggest(faces.panel, patterns.SPREAD) == ("lfo:1", "LFO 2")
     faces.frame()
     faces.click("route.pattern.1.mod.0")
-    (b,) = faces.panel.router.table.routes_to("pattern.1.mod.0")
+    (b,) = faces.router.table.routes_to("pattern.1.mod.0")
     assert (b.source, b.op, b.value) == ("lane@analyzer:0", "push", ui_pattern.ROUTE_DEPTH)
     assert b.motion == DEFAULT_ROUTE_FEEL
     assert faces.panel.page == ui.PAGE_KEYS.index("graph")
@@ -87,7 +88,7 @@ def _an_undriven_input_offers_the_conventions_source_and_stays_here(faces, monke
 
 
 def _a_performer_landing_first_makes_the_route_ask_replace_or_keep(faces, monkeypatch):
-    table = faces.panel.router.table
+    table = faces.router.table
     faces.reg["pattern.1.mode"].set(4)
     c = ui_client.of(faces.panel)
     real = c.send
@@ -107,7 +108,7 @@ def _a_performer_landing_first_makes_the_route_ask_replace_or_keep(faces, monkey
 
 
 def _a_routed_input_shows_its_source_and_a_click_opens_routing(faces):
-    table = faces.panel.router.table
+    table = faces.router.table
     table.add(Binding("lane@analyzer:1", "pattern.1.mod.1", "push", 0.5))
     faces.reg["pattern.1.mode"].set(1)
     said = ui_pattern.drivers(faces.panel, "pattern.1.mod.1")
@@ -121,7 +122,7 @@ def _a_routed_input_shows_its_source_and_a_click_opens_routing(faces):
 
 
 def _a_meta_control_on_an_input_is_named_and_nothing_is_offered(faces):
-    table = faces.panel.router.table
+    table = faces.router.table
     table.bindings.append(Binding("cc:0:48", "pattern.1.mod.3", "abs", layer="global"))
     faces.reg["pattern.1.mode"].set(4)
     assert ui_pattern.drivers(faces.panel, "pattern.1.mod.3").endswith("sets it")
@@ -142,8 +143,8 @@ def test_the_faces_source_chip_adds_a_push_through_the_table(request, scenario):
 def _with_router(rig, tmp_path):
     table = Bindings.factory(path=routing.bindings_path(tmp_path))
     table.set_routes(legacy6_routes())     # a house preset's performer rows
-    rig.panel.router = Router(rig.reg, table)
-    return rig.panel.router
+    rig.router = rig.deck.router = Router(rig.reg, table)
+    return rig.router
 
 
 def test_routing_add_lands_a_lane_push_and_delete_removes_only_it(rig, tmp_path):

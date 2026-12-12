@@ -24,11 +24,10 @@ from support.routing import legacy6_routes
 
 
 class PanelDeck:
-    """The deck the rig's control API lands on: its registry, loaded patch and
-    clock, and the router, table, Learn, playlist, pad, renderer, view, sequencer and
-    envelopes the panel holds now, as the app's
-    panel reads them through its pointer from the deck itself (a test that
-    gives the panel a Learn or another router gives it to the engine too); and
+    """The deck the rig's control API lands on: its registry, loaded patch,
+    clock, router (and its table), Learn, view, renderer, sequencer and
+    envelopes, its own (a test gives the engine a Learn or another router by
+    setting it here); the playlist and pad the panel holds now; and
     the meta controller, device list, band patches' control and displays' rows the
     panel holds, which the app hands the engine (`Surface.meta`, `Surface.devices`,
     `Surface.control`, `Surface.display_rows`), the media folder and
@@ -37,20 +36,14 @@ class PanelDeck:
     (`Surface.reloader` …), the render watch the banner reads, and GRAPH's
     canvas pictures (`Surface.preview`, `Surface.monitor`)."""
 
-    def __init__(self, panel, reg, loaded_patch, clock):
+    def __init__(self, panel, reg, loaded_patch, clock, *, router=None, view=None, renderer=None):
         self.panel, self.reg, self.loaded_patch, self.clock = panel, reg, loaded_patch, clock
-
-    @property
-    def router(self):
-        return self.panel.router
+        self.router, self.view, self.renderer = router, view, renderer
+        self.learn = self.seq = self.envs = None
 
     @property
     def table(self):
-        return self.panel.router.table
-
-    @property
-    def learn(self):
-        return getattr(self.panel, "learn", None)
+        return getattr(self.router, "table", None)
 
     @property
     def playing(self):
@@ -74,20 +67,8 @@ class PanelDeck:
         return getattr(self.panel, "devices", None)
 
     @property
-    def renderer(self):
-        return getattr(self.panel, "renderer", None)
-
-    @property
     def control(self):
         return getattr(self.panel, "control", None)
-
-    @property
-    def seq(self):
-        return getattr(self.panel, "seq", None)
-
-    @property
-    def envs(self):
-        return getattr(self.panel, "envs", None)
 
     @property
     def displays(self):
@@ -130,10 +111,6 @@ class PanelDeck:
         return getattr(self.panel, "publish_home", None)
 
     @property
-    def view(self):
-        return self.panel.view
-
-    @property
     def reloader(self):
         return getattr(self.panel, "reloader", None)
 
@@ -154,16 +131,34 @@ class PanelDeck:
         return getattr(self.panel, "midi", None)
 
 
-def give_client(panel, reg, *, loaded_patch=None, clock=None, control=None, audio=None):
+def give_client(panel, reg, *, loaded_patch=None, clock=None, control=None, audio=None,
+                router=None, view=None, renderer=None):
     """The panel a client of the control API over a `PanelDeck`, as app.main
     makes it; with no frame here to poll the clients' slot, the panel's next
     frame lands what it sent. Returns (the surface, its clients' device)."""
-    api = surface.Surface(deck=PanelDeck(panel, reg, loaded_patch, clock), audio=audio)
+    api = surface.Surface(deck=PanelDeck(panel, reg, loaded_patch, clock, router=router, view=view,
+                                         renderer=renderer), audio=audio)
     api.control = control       # the analyzer the desk controls, and the band patches a removal forgets
     clients = surface.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, clients, held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)), lands=True)
     return api, clients
+
+
+def panel_on(meta):
+    """A `Panel` with no imgui, its client of a `Surface` over `meta` on the
+    meta controller's panel pointer, as `app.main` makes it."""
+    panel = Panel.__new__(Panel)
+    api = surface.Surface(meta=meta)
+    panel.client = ui_client.PanelClient(api, surface.ClientsDevice(api), meta.panel_pointer)
+    return panel
+
+
+def deck_of(panel):
+    """The deck `panel`'s client lands on: the rig's `PanelDeck`, or the deck
+    a host handed the engine."""
+    client = ui_client.of(panel)
+    return client.api.deck_of(client.me)
 
 
 class FakeLeap:
@@ -232,8 +227,7 @@ def build_rig(tmp_path, renderer=None, audio=None):
     table = Bindings.factory(path=tmp_path / "bindings.json")
     routing.register_desk(reg, table)
     lib.attach(reg)
-    panel = Panel(control, audio, view, renderer=renderer, bank=lib.install, registry=reg,
-                  library=lib)
+    panel = Panel(control, audio, bank=lib.install, registry=reg, library=lib)
     # the launch defaults (GRAPH, no desk) asserted once, by
     # test_controls_fills_the_window_or_sits_right_of_the_column; the rig keeps the
     # desk up
@@ -242,7 +236,7 @@ def build_rig(tmp_path, renderer=None, audio=None):
     # the fit on open and on a load has its own (tests/graph/test_editor_canvas.py)
     panel.graph_fit = False
     panel.history = PageHistory(panel.page)
-    panel.clock, panel.lfos = clock, lfos
+    panel.clock = clock
     panel.hands, panel.hand_settings = hands_io, settings
     panel.output = output
     panel.outputs = slots
@@ -258,12 +252,11 @@ def build_rig(tmp_path, renderer=None, audio=None):
 
     today = G.with_channels(G.read_graph(frame_runs.section()), "a")
     loaded_patch.graph.land(today, today.to_json())
-    panel.router = router
     api, clients = give_client(panel, reg, loaded_patch=loaded_patch, clock=clock, control=control,
-                               audio=audio)
+                               audio=audio, router=router, view=view, renderer=renderer)
     r = SimpleNamespace(panel=panel, lib=lib, reg=reg, view=view, chain=chain, router=router,
                         slots=slots, clock=clock, lfos=lfos, loaded_patch=loaded_patch,
-                        api=api, clients=clients)
+                        api=api, clients=clients, deck=api.deck, renderer=renderer)
     try:
         yield r
     finally:
@@ -433,7 +426,7 @@ def page_frame(panel, page=None):
     panel._node_body = page if page in (SHAPE_BODY, PATTERN_BODY, INSTANCES_BODY) else None
     if page == SHAPE_BODY:
         from hyperspace import ui_shape
-        body = lambda dt: ui_shape.draw(panel, "shape.1", (), getattr(panel.view, "dive", None))
+        body = lambda dt: ui_shape.draw(panel, "shape.1", (), getattr(deck_of(panel).view, "dive", None))
     elif page == PATTERN_BODY:
         from hyperspace import ui_pattern
         body = lambda dt: ui_pattern.draw(panel, "pattern.1", ())
@@ -474,8 +467,8 @@ def _drawn(monkeypatch) -> list[str]:
 def _learn_over(rig):
     from hyperspace.learn import Learn
 
-    rig.panel.learn = Learn(rig.reg, rig.router.table, lane=rig.router.lane)
-    return rig.panel.learn
+    rig.deck.learn = Learn(rig.reg, rig.router.table, lane=rig.router.lane)
+    return rig.deck.learn
 
 
 def _mouse(panel, x, y, button=None, down=False):

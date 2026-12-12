@@ -72,7 +72,6 @@ from .nodespec import POSE_KINDS
 from .nodespec import RED as RED_RGB
 from .pads import lanes as pad_lanes
 from .paramspec import Kind
-from .pointer import Through
 from .surface import Command
 from .surface.streams import METERS
 from .ui_client import ParamView
@@ -1060,33 +1059,19 @@ class PageHistory:
 
 
 class Panel:
-    # what the panel shows is the deck its own pointer is on
-    # (`deck.MetaController.panel_pointer`, set by app.py), read each time; with
-    # no pointer (a panel from a test) these are plain attributes
-    reg = Through("reg")
-    view = Through("view")
-    renderer = Through("renderer")
-    router = Through("router")
-    learn = Through("learn")
-    undo = Through("undo")
-    lfos = Through("lfos")
-    envs = Through("envs")
-    seq = Through("seq")
-    deck = Through(None)
-
     displays: Any = None  # set by app.py (displays.Running): a row per display (SC2)
     canvas: Any = None    # set by app.py (outputs.CanvasState): the picture behind GRAPH's nodes
 
-    def __init__(self, control: Any, audio: Any, view: Any, renderer=None,
-                 bank=None, registry: Any = None, library=None):
-        """A panel over the handles its host hands it: the deck's control, audio
-        engine, view, renderer and registry, the bank and the library. It holds
-        them for the host and its client (`ui_client`); what a page still reads
-        through one is counted where it is read (`tools/panel_reach.py`)."""
+    def __init__(self, control: Any, audio: Any, bank=None, registry: Any = None, library=None):
+        """A panel over the handles its host hands it: the deck's control and
+        audio engine, the registry it is built with, the bank and the library.
+        It holds them for the host and its client (`ui_client`); everything of
+        the deck's it draws it reads through its client. `reg` is the registry
+        it was built with, never another deck's: its own params are declared
+        there (`_register_panel_params`), and a panel no host gave a client
+        makes one over it (`ui_client._local`)."""
         self.control = control
         self.audio = audio
-        self.view = view
-        self.renderer = renderer
         # app.restart (the SYSTEM page's button, Cmd+R's param) sets it; app.frame
         # polls it after the panel draws and restarts the process
         self.restart_requested = False
@@ -1140,9 +1125,6 @@ class Panel:
         self.render_watch = None   # set by app.py (watchdog.RenderWatch): the red banner
         self.midi = None      # set by app.py when an adapter is up (midi.MidiIO)
         self.pad = None       # set by app.py unless [gamepad] enabled = false (gamepad.Pad)
-        self.learn = None     # set by app.py: the armed param and the held question (learn.Learn)
-        self.undo = None      # set by app.py (undo.Undo): its status shows in the footer
-        self.meta_undo = None  # the meta controller's stack: so does its
         self.meta = None       # set by app.py (deck.MetaController): GRAPH's head, the player screen
         self.playing = None    # set by app.py (playlist.Playing): the playlist section
         self._fine_drag = None   # the slider a Shift drag holds (`_fine`): its id, mouse x, throw
@@ -1154,15 +1136,10 @@ class Panel:
         self.recorder: Any = None       # set by app.py: OUTPUT's Record (media/record.py)
         self.canvas_px = None    # GRAPH's canvas this frame (ui_graph.page), else None
         self.dialog_error = ""   # why the file dialog would not open (`open_file_dialog`)
-        self.router = None    # set by app.py (routing.Router); else found via midi's table
         self.output = None    # set by app.py (overlay.Output); its params draw below
         self.hands = None          # set by app.py when the tracker is on (hands.HandsIO)
         self.hand_settings = None  # set by app.py (hands.HandSettings): the HANDS page
         self.clock = None          # set by app.py (tempo.Clock): the head's tempo controls
-        self.lfos = None           # set by app.py (lfo.LFOs): the deck's LFO bank
-        # set by app.py (deck.Deck); `pointer`'s once it has one
-        self.deck = None
-        self.pointer = None
         self._register_panel_params()
 
     def close(self) -> None:
