@@ -200,6 +200,7 @@ class PanelClient:
     _picked: tuple[dict[str, Any] | None, ...]
     _pad: tuple[dict[str, Any] | None, ...]
     _routing: tuple[dict[str, Any], ...]
+    _graph: tuple[tuple[frozenset[str], Any], ...]
     _status: tuple[dict[str, Any] | None, ...]
     _groups: dict[tuple[str, str], dict[str, Any] | None]
 
