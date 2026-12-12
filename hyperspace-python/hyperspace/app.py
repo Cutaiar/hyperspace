@@ -2711,6 +2711,7 @@ def main(argv: list[str] | None = None) -> None:
     # recorder and where this Mac's NDI out is kept (the audio engine is the surface's own)
     api.folder, api.outputs = media.folder, panel.outputs
     api.recorder, api.home = panel.recorder, panel.publish_home
+    api.fade = fade                         # the SYSTEM page's GPU blocks (`status`)
     device_reg.clients = control_api.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, device_reg.clients, meta.panel_pointer,
@@ -2788,7 +2789,7 @@ def main(argv: list[str] | None = None) -> None:
                        say=library.say, warn=lambda text: library.say(warning=text))
         panel.displays.plug = plug
         panel.displays.screens = lambda: plug.screens
-    panel.reloader = reloader
+    panel.reloader = api.reloader = reloader
     panel.config_error = cfg.get("error", "")   # a config.toml that would not parse
     if router.table.said:                       # what the launch found in bindings.json
         cfg["notes"].append(router.table.said)
@@ -2859,6 +2860,7 @@ def main(argv: list[str] | None = None) -> None:
         info=first_state,
         outputs=lambda: [(label, o.backend.window_state(o.win)) for label, o in opened()])
     panel.watchdog, panel.render_watch = watchdog, render_watch
+    api.watchdog = watchdog                 # the SYSTEM page's stall line (`status`)
 
     def dream_check(on: Deck, name: str | None) -> None:
         # a loadable patch that asks for the dream — the dream effect in its

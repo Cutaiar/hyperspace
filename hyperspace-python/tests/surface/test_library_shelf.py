@@ -130,6 +130,7 @@ def test_the_lines_read_says_the_librarys_warning_error_and_status(rig):
     rig.lib.error = "library: broken"
     got = rig.api.lines(rig.panel)
     assert (got["status"], got["warning"], got["error"]) == ("loaded", "careful", "library: broken")
+    assert got["where"] == [[f"library: {rig.lib.home}", False]]
     rig.lib.say("loaded")
     again = rig.api.lines(rig.panel)["said"]
     assert again["status"] == got["said"]["status"] + 1 and again["warning"] == got["said"]["warning"]

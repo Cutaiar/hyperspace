@@ -1,7 +1,7 @@
 """The gamepad drawn on screen — the desk's picture (ui_desk.py) for the pad.
 
 A picture of the pad in the control window, top-left: every control of
-`gamepad.LAYOUT` at its place on the device, with its glyph, so what the
+`pads.layout.LAYOUT` at its place on the device, with its glyph, so what the
 pad does can be read at a glance instead of pieced together from the
 ROUTING rows.
 
@@ -13,7 +13,7 @@ tall, so the desk always has the greater half.
 
 What is lit is what a control **does**:
 
-* a control with an enabled row in the table (`rows`) is lit and, once a
+* a control with an enabled row in the table (`mapped`) is lit and, once a
   layout unit is `LABEL_UNIT` wide, carries its param's label in
   the bright ink — the same words the desk prints (`ui_desk.text`);
 * the six axes have a **built-in** meaning when no route claims them
@@ -34,13 +34,13 @@ there is nothing here like the desk's two layers, and no picture of a
 
 **The live pad shows through it**: a held button fills red, a stick well
 carries the stick where it is now, and each axis lane fills from its rest
-(`gamepad.AXIS_RESTS`) to where the axis sits — the pad's own feel is not
+(`pads.lanes.AXIS_RESTS`) to where the axis sits — the pad's own feel is not
 applied, this is the hardware. With no pad (none connected, or
 ``[gamepad] enabled = false``) the picture is the same, drawn from the
 table alone, and the header says so.
 
 **The pad in hand**: the picture is the model read
-(`gamepad.layout_for`, `gamepad.shown_model` — while lost, the one the
+(`pads.layout.layout_for`, `models.shown_model` — while lost, the one the
 entry's ``controller =`` names): a DualSense or an Edge draws its own
 glyphs (✕ where an Xbox pad's A is), its touchpad with each finger on it
 (every ``touch:`` row lights it), a tilt bubble that rings red on a shake
@@ -56,7 +56,13 @@ click does nothing. Learn pad is still the way onto a control — the
 binding menu on any param (right-click → Learn pad), which the hover
 points at.
 
-A function over the Panel, like ui_desk: the cache lives on the panel, a
+Everything it shows comes through the panel's client (`ui_client.pad`,
+`Surface.pad`): the pad read now, its rows on the deck, node mode's fill,
+the dials and the totem's and the poi's state; the controls' places and
+glyphs are the pure leaf's (`pads.layout`). A click on the totem's or the
+poi's word sends a ``set``.
+
+A function over the Panel, like ui_desk: its state lives on the panel, a
 save of this file lands live (hotreload.MODULES). `ui.pad_diagram` (the
 SYSTEM page, beside the desk's switch) hides it.
 """
@@ -64,15 +70,19 @@ SYSTEM page, beside the desk's switch) hides it.
 from __future__ import annotations
 
 import math
+from types import SimpleNamespace
+from typing import Any
 
 from imgui_bundle import imgui
 
-from . import gamepad, totem, ui, ui_desk, ui_pad_nvg, ui_pad_views, ui_routing
-from .params import dial_id
-from .routing import PAIR_SCHEME, Binding, layout_of, pair_poles
+from . import ui, ui_client, ui_desk, ui_pad_nvg, ui_pad_views
+from .pads import gesture, models
+from .pads.lanes import AXES, AXIS_RESTS, COMPASS, DIAL_SIDES, LANES, PAIR_SCHEME
+from .pads.layout import LAYOUT_H, LAYOUT_W, Control, layout_for, paired_with
+from .pads.layout import glyph as control_glyph
+from .surface import Command
 from .ui_diagram import EDGE, GLYPH_PX, HEAD_H, PAD  # as the desk sits (ui_diagram.py)
 
-SCHEMES = ("pad", "hat", "axis", "pair", "touch", "motion")   # the schemes a pad control's row can have
 MIN_W = 240.0                       # the window is never narrower…
 MAX_UNIT = 58.0                     # …and a layout unit never wider than this
 MAX_H = 0.42                        # …nor the window taller than this much of the display
@@ -81,6 +91,7 @@ MAX_H = 0.42                        # …nor the window taller than this much of
 # more where a desk pad is one small cell of a grid, and its words are short
 LABEL_UNIT = 40.0
 LABEL_UNIT_H = 28.0
+DIAL = len(COMPASS)                 # a stick's dial sectors
 
 # What an axis does with no route on it (app.frame, the free axes): the
 # left stick orbits, the right stick's Y zooms about centre and its X
@@ -96,128 +107,112 @@ _OFF = imgui.ImVec4(0.34, 0.34, 0.37, 1.0)     # a mapped control's face, not he
 _WELL = imgui.ImVec4(0.14, 0.14, 0.15, 1.0)    # a stick well's ground
 _BLACK = imgui.ImVec4(0, 0, 0, 1)              # ink on a held control
 
+# the read with no client to ask: no pad, no table
+_NONE: dict[str, Any] = {
+    "pad": None, "model": None, "role": "", "here": True, "table": False, "rows": {},
+    "lanes": {}, "dialed": [], "filled": 0, "away": False, "dials": None,
+    "quiet": [], "no_job": [], "empty": [], "dial_ids": {}, "totem": None, "poi": None,
+}
 
-def _table(panel):
-    router = ui_routing.router_of(panel)
-    return router.table if router is not None else None
+
+class Row:
+    """A row as the pad window reads it (`Surface.pad`): the names a
+    `Binding` gives the same things, so `ui_desk.text` and the views read
+    either. ``node`` is None when node mode did not fill it, else whether
+    its pad is on the other `Deck`; ``own``, the model's own layout's."""
+
+    __slots__ = ("bare", "node", "op", "own", "poles", "said", "scheme", "source", "target",
+                 "value", "words")
+
+    def __init__(self, rec: dict[str, Any], away: bool):
+        self.source, self.bare, self.scheme = rec["source"], rec["bare"], rec["scheme"]
+        self.target, self.op, self.value = rec["target"], rec["op"], rec["value"]
+        self.words, self.said, self.own = rec["words"], rec["describe"], rec["own"]
+        self.node = away if rec["node"] else None
+        self.poles = tuple(rec["poles"]) if rec["poles"] else None
+
+    def describe(self) -> str:
+        return self.said
+
+
+class _Params:
+    """The deck's params by id as the client describes them (`ParamView`),
+    asked as `ui_desk.text` asks a registry for one."""
+
+    def __init__(self, client: Any):
+        self.client = client
+
+    def get(self, pid: str | None) -> Any:
+        return self.client.view(pid) if self.client is not None and pid else None
 
 
 def _state(panel) -> dict:
     return panel.__dict__.setdefault("_pad_state", {})
 
 
-def _filled(table, role: str) -> list[Binding]:
-    """The rows node mode fills on the pad of `role` ("": no device, so none)."""
-    return table.node_rows(role) if role and hasattr(table, "node_rows") else []
+def _read(panel) -> dict[str, Any]:
+    """The pad window's read this frame (`ui_client.PanelClient.pad`)."""
+    c = ui_client.of(panel)
+    got = c.pad() if c is not None else None
+    return got if got is not None else _NONE
 
 
-def rows(table, model=None, role: str = "") -> dict[str, Binding]:
-    """{source: the row that acts} for every enabled pad, D-pad or axis
-    row of the table — the first row a control has wins, as the adapters
-    read them. Keyed by the layout's source, so a lane addressed by
-    number (``axis:4``) lands on the control it names. `model`, the pad
-    read: its own layout's rows stand in for the table's (`layout_of`).
-    `role`, the pad drawn: what node mode fills on it (only what nothing
-    else holds, `NodeDesk._pad_free`)."""
-    out: dict[str, Binding] = {}
-    every = gamepad.layout_for(gamepad.models.MODELS["edge"])   # every control a pad can have
-    layout = layout_of(model)
-    for b in layout.rows:
-        out[b.source] = b
-    for b in _filled(table, role):
-        poles = pair_poles(":".join(b.parts)) if b.scheme == PAIR_SCHEME else None
-        for source in [p.source for p in poles] if poles else [b.bare]:
-            out.setdefault(source, b)
-    for b in table.of(*SCHEMES):
-        if not b.enabled or layout.hides(b):
-            continue
-        # (the window's controls are the primary's: a second pad's row is not on them)
-        poles = pair_poles(":".join(b.parts)) if b.scheme == PAIR_SCHEME and not b.device else None
-        for pole in poles or ():         # a pair's row is on both its poles
-            out.setdefault(pole.source, b)
-        c = gamepad.control_in(every, b.source)
-        if c is not None:
-            out.setdefault(c.source, b)
-    return out
+def _params(panel) -> _Params:
+    return _Params(ui_client.of(panel))
 
 
-def source_rows(table, model=None, role: str = "") -> dict[str, Binding]:
-    """{source: the row that acts} by the exact address a row names — the
-    lanes view's (``touch:pinch`` apart from ``touch:x``), where `rows`
-    folds every touch row onto the touchpad. `model` and `role` as `rows`."""
-    layout = layout_of(model)
-    out: dict[str, Binding] = {b.source: b for b in layout.rows}
-    out.update({b.bare: b for b in _filled(table, role)})
-    for b in table.of(*SCHEMES):
-        if b.enabled and not layout.hides(b):
-            out.setdefault(b.source, b)
-    return out
+def _wrapped(panel) -> dict[str, Any]:
+    """The read's rows as `Row`s, made again only when the read's rows are
+    other ones or the pad moved between decks: {"rows", "lanes"} by source,
+    and "filled", node mode's rows by `id` with whether each is away
+    (`ui_desk._edge`)."""
+    got = _read(panel)
+    st = _state(panel)
+    w = st.get("wrapped")
+    if (w is None or w["from"][0] is not got["rows"] or w["from"][1] is not got["lanes"]
+            or w["from"][2] != got["away"]):
+        made: dict[int, Row] = {}
+
+        def one(rec: dict[str, Any]) -> Row:
+            r = made.get(id(rec))
+            if r is None:
+                r = made[id(rec)] = Row(rec, got["away"])
+            return r
+        rows_ = {s: one(r) for s, r in got["rows"].items()}
+        lanes = {s: one(r) for s, r in got["lanes"].items()}
+        w = st["wrapped"] = {"from": (got["rows"], got["lanes"], got["away"]), "rows": rows_,
+                             "lanes": lanes,
+                             "filled": {id(r): r.node for r in made.values() if r.node is not None}}
+    return w
+
+
+def mapped(panel) -> dict[str, Row]:
+    """{source: the row that acts} for every control of the pad drawn
+    (`gamepads.rows`): the first row a control has wins, as the adapters
+    read them; its model's own layout's rows, and node mode's fill."""
+    return _wrapped(panel)["rows"]
 
 
 def _model(panel):
-    """The model the window draws, for its own layout (`gamepad.shown_model`): a pad
-    asleep is still labelled with what it will do when it wakes."""
-    return gamepad.shown_model(getattr(panel, "pad", None))
-
-
-def _device(panel):
-    """The device that reads the pad the panel draws, or None."""
-    pad = getattr(panel, "pad", None)
-    listed = getattr(panel, "devices", None)
-    return next((d for d in (listed if listed is not None else ())
-                 if pad is not None and getattr(d, "io", None) is pad), None)
-
-
-def _role(panel) -> str:
-    """The role of the pad the panel draws, "" with no device."""
-    d = _device(panel)
-    return d.role if d is not None else ""
-
-
-def _node_key(table, role: str) -> tuple:
-    """What the cached rows read of node mode, once a frame."""
-    return (role, table.node_rows_serial(role)) if role and hasattr(table, "node_rows_serial") else ()
-
-
-def _quiet_lanes(panel) -> frozenset[int]:
-    """The `axis` lanes a route on the drawn pad isn't heard on (`PadDevice.quiet_stick`, the
-    device's own answer, for the rows of the deck this window draws, which may not be the one
-    the pad acts on). Once a draw: `_body` keeps it in `_state` while it draws."""
-    model = _model(panel)
-    if not totem.own_layout(model):
-        return frozenset()
-    d = _device(panel)
-    if d is None:
-        quiet = totem.quiet_stick(model, getattr(panel, "reg", None), "")
-        return gamepad.left_stick_lanes() if quiet else frozenset()
-    reg = d.reg if d.reg is not None else getattr(panel, "reg", None)
-    router = getattr(panel, "router", None)        # the panel's deck: what this window draws
-    return d.quiet_stick(model, reg, drawn=router)
+    """The model the window draws (`models.shown_model`): a pad asleep is
+    still labelled with what it will do when it wakes."""
+    mid = _read(panel)["model"]
+    return models.MODELS.get(mid) if mid else None
 
 
 def _stick_quiet(panel, source: str) -> bool:
     """Is a route on this stick address not heard now? Lane by lane: node mode may hold one
-    axis of the stick (`_quiet_lanes`)."""
+    axis of the stick (`PadDevice.quiet_stick`)."""
     lane = source.removeprefix("axis:")
-    if lane == source or lane not in gamepad.LANES:
+    if lane == source or lane not in LANES:
         return False
-    quiet = _state(panel).get("quiet")
-    return gamepad.LANES.index(lane) in (_quiet_lanes(panel) if quiet is None else quiet)
+    return LANES.index(lane) in _read(panel)["quiet"]
 
 
 def built_in(panel, source: str) -> str:
     """What an axis does with no route on it, for the pad read now: `BUILT_IN`,
     less what a pad with a layout of its own keeps free (`PadDevice._no_steering_job`)."""
-    model = _model(panel)
-    if totem.own_layout(model):
-        if source in ("axis:LT", "axis:RT"):
-            return ""
-        if source in ("axis:LX", "axis:LY"):
-            d = _device(panel)
-            reg = d.reg if d is not None and d.reg is not None else getattr(panel, "reg", None)
-            if totem.reads_stick(model, reg, d.role if d is not None else ""):
-                return ""
-    return BUILT_IN.get(source, "")
+    return "" if source in _read(panel)["no_job"] else BUILT_IN.get(source, "")
 
 
 def view_of(panel) -> str:
@@ -231,38 +226,6 @@ def step_view(panel) -> None:
     panel.pad_view = (ui_pad_views.VIEWS.index(view_of(panel)) + 1) % len(ui_pad_views.VIEWS)
 
 
-def _key(table) -> tuple:
-    """What the pad's cached rows depend on, without a scan of the rows
-    (the pad window reads it every frame): the list (its identity and
-    length: a row added, removed, put in another's stead) and the table's
-    serials for a row edited in place (`rows_serial`: enabled, re-pointed,
-    retargeted; `redraw_serial`: a desk or GRAPH edit)."""
-    return (id(table.bindings), len(table.bindings), getattr(table, "rows_serial", 0),
-            getattr(table, "redraw_serial", 0))
-
-
-def dialed(table) -> set[str]:
-    """The sticks ("L", "R") an enabled route reads as a dial (``axis:L.NE`` …,
-    gamepad.DIAL_LANES): their X and Y are off the steering job, as `gamepad.claims` has it."""
-    out = set()
-    for b in table.of("axis"):
-        stick, dot, sector = b.source.partition(":")[2].partition(".")
-        if (b.enabled and not b.device and dot and stick in gamepad.DIAL_STICKS
-                and sector in gamepad.COMPASS):      # (a second pad's row is not this picture's)
-            out.add(stick)
-    return out
-
-
-def rows_cached(panel, table) -> dict[str, Binding]:
-    st = _state(panel)
-    model = _model(panel)
-    role = _role(panel)
-    key = (*_key(table), getattr(model, "id", ""), _node_key(table, role))
-    if st.get("key") != key or st.get("table") is not table:
-        st.update(key=key, table=table, rows=rows(table, model, role), dialed=dialed(table))
-    return st["rows"]
-
-
 def _stick_of(source: str) -> str | None:
     """The dial stick ("L", "R") a source belongs to: its well, or its X / Y lane."""
     if source in ("pad:LSTICK", "pad:RSTICK"):
@@ -273,29 +236,41 @@ def _stick_of(source: str) -> str | None:
 def _dial_of(panel, source: str) -> str | None:
     """The stick `source` is part of, when a route on the panel's deck reads it as a dial."""
     stick = _stick_of(source)
-    return stick if stick is not None and stick in _state(panel).get("dialed", ()) else None
+    return stick if stick is not None and stick in _read(panel)["dialed"] else None
+
+
+def _dial_reading(panel, stick: str) -> Any:
+    """Stick `stick`'s dial reading, as the client describes it; None for none."""
+    return _params(panel).get(_read(panel)["dial_ids"].get(stick))
+
+
+def _empty(panel, b) -> bool:
+    """Does row `b` set an enum on a choice that holds nothing (the read's
+    ``empty``: a bank pad whose slot is empty), so its control is dark?"""
+    return getattr(b, "source", None) in _read(panel)["empty"]
 
 
 def _free_words(panel, source: str) -> str:
     """What a control with no row says, in every view: an X or Y of a stick a route reads
     as a dial and this pad hears, "Left dial · petal"; else its built-in meaning, if any."""
     stick = _dial_of(panel, source)
-    p = panel.reg.get(dial_id(stick)) if stick is not None and source.startswith("axis:") else None
+    p = _dial_reading(panel, stick) if stick is not None and source.startswith("axis:") else None
     if p is not None and not _stick_quiet(panel, source):
         return f"{p.label} · {p.text()}"
     return built_in(panel, source)
 
 
-def _sectors(panel, pad, c: gamepad.Control) -> list[float] | None:
+def _sectors(panel, c: Control) -> list[float] | None:
     """The eight sectors to draw in stick `c`'s well, how far each reads; None: this
-    stick is no dial. At rest while the pad is on the other deck: it reads that deck's."""
+    stick is no dial. At rest while the pad is off or on the other deck: it reads that deck's."""
     stick = _dial_of(panel, c.source)
     if stick is None or _stick_quiet(panel, c.source):
         return None
-    if pad is None or not panel.pad_reads_here():
-        return [0.0] * gamepad.DIAL
-    n, j = gamepad.DIAL, list(gamepad.DIAL_STICKS).index(stick)
-    return pad.dials()[j * n:(j + 1) * n]
+    dials = _read(panel)["dials"]
+    if dials is None:
+        return [0.0] * DIAL
+    j = DIAL_SIDES.index(stick)
+    return list(dials[j * DIAL:(j + 1) * DIAL])
 
 
 # ---------------------------------------------------------------- the room
@@ -310,13 +285,13 @@ def room(display: tuple[float, float], panel_x: float | None
     rest)."""
     dw, dh = display
     right = (dw if panel_x is None else panel_x) - EDGE
-    w = max(MIN_W, min(right - EDGE, MAX_UNIT * gamepad.LAYOUT_W + 2 * PAD))
-    unit = (w - 2 * PAD) / gamepad.LAYOUT_W
-    tall = unit * gamepad.LAYOUT_H + 2 * PAD + HEAD_H
+    w = max(MIN_W, min(right - EDGE, MAX_UNIT * LAYOUT_W + 2 * PAD))
+    unit = (w - 2 * PAD) / LAYOUT_W
+    tall = unit * LAYOUT_H + 2 * PAD + HEAD_H
     if tall > MAX_H * dh:       # too tall for its half: the picture shrinks, both ways
-        unit = max(1.0, (MAX_H * dh - 2 * PAD - HEAD_H) / gamepad.LAYOUT_H)
-        w = max(MIN_W, unit * gamepad.LAYOUT_W + 2 * PAD)
-        tall = unit * gamepad.LAYOUT_H + 2 * PAD + HEAD_H
+        unit = max(1.0, (MAX_H * dh - 2 * PAD - HEAD_H) / LAYOUT_H)
+        w = max(MIN_W, unit * LAYOUT_W + 2 * PAD)
+        tall = unit * LAYOUT_H + 2 * PAD + HEAD_H
     return EDGE, EDGE, float(int(w)), float(int(tall))
 
 
@@ -331,30 +306,31 @@ def _room(panel) -> tuple[float, float, float, float]:
 
 # ---------------------------------------------------------------- the live pad
 
-def _pad(panel):
-    pad = getattr(panel, "pad", None)
-    return pad if pad is not None and getattr(pad, "on", False) else None
+def _live(panel) -> dict[str, Any] | None:
+    """The pad as it reads now (`gamepads.reading`), while it is on; None else."""
+    pad = _read(panel)["pad"]
+    return pad if pad is not None and pad["on"] else None
 
 
-def held(pad, c: gamepad.Control) -> bool:
+def held(pad: dict[str, Any] | None, c: Control) -> bool:
     """Is this control pressed right now? False for an axis, and with no pad."""
     if pad is None:
         return False
     scheme, _, addr = c.source.partition(":")
     if scheme == "pad":
-        return pad.down(gamepad.ALL_BUTTONS[addr])
+        return addr in pad["down"]
     if scheme == "hat":
-        return bool(pad.hat & gamepad.HATS[addr])
+        return addr in pad["hats"]
     return False
 
 
-def lane(pad, name: str) -> float:
+def lane(pad: dict[str, Any] | None, name: str) -> float:
     """Where an axis sits, in [0, 1] (`Pad.lanes`), or its rest with no pad."""
-    i = gamepad.AXES.index(name)
-    return pad.lanes()[i] if pad is not None else gamepad.AXIS_RESTS[i]
+    i = AXES.index(name)
+    return pad["lanes"][i] if pad is not None else AXIS_RESTS[i]
 
 
-def _stick(pad, c: gamepad.Control) -> tuple[float, float]:
+def _stick(pad: dict[str, Any] | None, c: Control) -> tuple[float, float]:
     """Where a stick is, each in [-1, 1], x right and y **down** (what a
     draw list wants); (0, 0) with no pad."""
     # by the control, not its glyph: a Sony face calls the left stick L3
@@ -368,39 +344,42 @@ NODE_MODE_TIP = ("node mode: a push about the base, saved in this patch. Leave f
                  "chip in GRAPH's side pane")
 NODE_AWAY_TIP = "this pad is on the other Deck: it moves that Deck's rows, not these"
 
-def says(panel, c: gamepad.Control, b: Binding | None) -> str:
+
+def says(panel, c: Control, b) -> str:
     """What a lit control does: its row's param in the panel's words
     (`ui_desk.text`), else, an X or Y of a stick a route reads as a dial,
     "Left dial · petal", else the built-in meaning of a free axis
     (`BUILT_IN`), else "" — a dark control."""
     if b is not None and not _stick_quiet(panel, c.source):
+        params = _params(panel)
         if b.scheme != PAIR_SCHEME:
-            return ui_desk.text(panel.reg, b)
-        poles = pair_poles(":".join(b.parts))
-        up = bool(poles) and poles[0].source == c.source
+            return "" if _empty(panel, b) else ui_desk.text(params, b)
+        poles = getattr(b, "poles", None) or ()
+        up = bool(poles) and poles[0] == c.source
         if b.op == "step":             # this pole's own amount, as a row on it alone reads
-            return ui_desk.text(panel.reg, Binding(c.source, b.target, "step",
-                                                   b.value if up else -b.value))
-        return f"{ui_desk.text(panel.reg, b)} {'+' if up else '−'}"
+            pole: Any = SimpleNamespace(source=c.source, target=b.target, op="step",
+                                        value=b.value if up else -b.value, words="")
+            return ui_desk.text(params, pole)
+        return f"{ui_desk.text(params, b)} {'+' if up else '−'}"
     return _free_words(panel, c.source)
 
 
-def label(panel, c: gamepad.Control, b: Binding | None) -> str:
+def label(panel, c: Control, b) -> str:
     """The hover: "LB · shape.1.form · Shape · pad LB", then how to change
     it; a free axis names the app's own hand on it, a dark control says
     it is free."""
     said = says(panel, c, b)
-    if b is not None and id(b) in _state(panel).get("filled", ()):
+    away = getattr(b, "node", None)
+    if b is not None and away is not None:
         return (f"{c.glyph} · {b.target} · {said}\n{c.name}\n{NODE_MODE_TIP}"
-                + (f"\n{NODE_AWAY_TIP}" if _state(panel)["filled"][id(b)] else ""))
-    if b is not None and b in layout_of(_model(panel)).rows:
+                + (f"\n{NODE_AWAY_TIP}" if away else ""))
+    if b is not None and getattr(b, "own", False):
         return f"{c.glyph} · {b.target} · {said}\n{c.name}\nthis pad's own control: Learn leaves it alone"
     learn = "right-click a param → Learn → Learn Player n → this pad, then press it here"
-    model = gamepad.shown_model(getattr(panel, "pad", None))
-    other = gamepad.paired_with(c.source, model)
+    model = _model(panel)
+    other = paired_with(c.source, model)
     if other is not None:             # one degree of freedom with its partner
-        word = gamepad.models.glyph(model, gamepad.models.glyph_name(other),
-                                     gamepad.glyph(other) or other)
+        word = models.glyph(model, models.glyph_name(other), control_glyph(other) or other)
         learn += f"\none axis with {word}: right-click a param → Learn → Learn pair"
     if b is not None and _stick_quiet(panel, c.source):
         return (f"{c.glyph} · {said}\n{c.name}\nits row on {b.target} is heard only while "
@@ -411,7 +390,7 @@ def label(panel, c: gamepad.Control, b: Binding | None) -> str:
     stick = None if _stick_quiet(panel, c.source) else _dial_of(panel, c.source)
     dial = ""
     if stick is not None:
-        reading = panel.reg.get(dial_id(stick))
+        reading = _dial_reading(panel, stick)
         dial = (f"\nread as a dial ({reading.text() if reading is not None else ''}): its "
                 f"routes are axis:{stick}.N … axis:{stick}.NW, off the steering job; GRAPH's "
                 "pad node has each sector's param, and the reading")
@@ -427,14 +406,14 @@ def _v(x: float, y: float) -> imgui.ImVec2:
     return imgui.ImVec2(x, y)
 
 
-def _lane_bar(dl, c: gamepad.Control, pad, x0: float, y0: float, x1: float, y1: float,
+def _lane_bar(dl, c: Control, pad, x0: float, y0: float, x1: float, y1: float,
               edge: int, on: bool) -> None:
     """An axis lane: its track, the rest marked, and the fill from rest to
     where the axis sits — red under a live pad, grey when the picture is
     the table's alone (nothing is moving)."""
     cy = (y0 + y1) / 2
     dl.add_line(_v(x0, cy), _v(x1, cy), edge, 2.0)
-    rest = gamepad.AXIS_RESTS[gamepad.AXES.index(c.address)]
+    rest = AXIS_RESTS[AXES.index(c.address)]
     rx = x0 + rest * (x1 - x0)
     dl.add_line(_v(rx, y0), _v(rx, y1), edge, 1.0)
     if not on:
@@ -446,13 +425,13 @@ def _lane_bar(dl, c: gamepad.Control, pad, x0: float, y0: float, x1: float, y1: 
     dl.add_rect_filled(_v(vx - 2, y0), _v(vx + 2, y1), col, 1.0)
 
 
-def _well(dl, pad, c: gamepad.Control, cx: float, cy: float, r: float,
+def _well(dl, pad, c: Control, cx: float, cy: float, r: float,
           edge: int, on: bool, sectors: list[float] | None = None) -> None:
     """A stick well: the ring, its centre, and the stick in it. A stick read as a
     dial shows its eight `sectors`, each filled out to how far it reads."""
     dl.add_circle_filled(_v(cx, cy), r, ui.u32(_WELL))
     if sectors is not None:
-        step = 2 * math.pi / gamepad.DIAL
+        step = 2 * math.pi / DIAL
         for k, v in enumerate(sectors):
             a0, a1 = (k - 0.5) * step - math.pi / 2, (k + 0.5) * step - math.pi / 2
             if v > 0.002:
@@ -470,15 +449,15 @@ def _well(dl, pad, c: gamepad.Control, cx: float, cy: float, r: float,
     dl.add_circle_filled(_v(cx + dx * (r - knob), cy + dy * (r - knob)), knob, col)
 
 
-def _lanes(pad, which: str) -> dict[str, float]:
+def _lanes(pad: dict[str, Any] | None, which: str) -> dict[str, float]:
     """A pad's touch or motion lanes by name ({} with none)."""
-    read = getattr(pad, f"{which}_lanes", None) if pad is not None else None
-    got = read() if read is not None else None
-    names = gamepad.gesture.TOUCH_LANES if which == "touch" else gamepad.gesture.MOTION_LANES
+    got = pad.get(which) if pad is not None else None
+    got = [math.nan if v is None else v for v in got] if got is not None else None
+    names = gesture.TOUCH_LANES if which == "touch" else gesture.MOTION_LANES
     return dict(zip(names, got, strict=True)) if got is not None else {}
 
 
-def _touchpad(dl, pad, c: gamepad.Control, x0: float, y0: float, x1: float, y1: float,
+def _touchpad(dl, pad, c: Control, x0: float, y0: float, x1: float, y1: float,
               edge: int, on: bool) -> None:
     """The touchpad: its face (red while clicked) and each finger on it,
     where it is."""
@@ -515,12 +494,12 @@ def _tilt(dl, pad, cx: float, cy: float, r: float, edge: int, on: bool) -> None:
     dl.add_circle_filled(_v(cx + dx * (r - knob), cy + dy * (r - knob)), knob, col)
 
 
-def _draw(panel, dl, pad, c: gamepad.Control, b: Binding | None, said: str,
+def _draw(panel, dl, pad, c: Control, b, said: str,
           x0: float, y0: float, x1: float, y1: float) -> None:
     """One control at the small size: its glyph on its face."""
     on = bool(said)
     down = held(pad, c)
-    edge = ui_desk._edge(_state(panel).get("filled", {}), b, on)
+    edge = ui_desk._edge(_wrapped(panel)["filled"], b, on)
     ink = ui.u32(ui.TEXT if on else ui.FAINT)
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     if c.kind == "touchpad":
@@ -540,7 +519,7 @@ def _draw(panel, dl, pad, c: gamepad.Control, b: Binding | None, said: str,
     elif c.kind == "stick":
         r = min((x1 - x0) / 2, (y1 - y0) / 2) - 1
         _well(dl, pad, c, cx, y0 + r + 1, r, ui.u32(ui.RED) if down else edge, on,
-              _sectors(panel, pad, c))
+              _sectors(panel, c))
         ui_desk._text(dl, c.glyph, cx, y1 - 5, ink, x1 - x0)
     else:
         gw = imgui.calc_text_size(f"{c.glyph} ").x
@@ -548,7 +527,7 @@ def _draw(panel, dl, pad, c: gamepad.Control, b: Binding | None, said: str,
         ui_desk._text(dl, c.glyph, x0 + gw / 2, cy, ink, gw)
 
 
-def _draw_big(panel, dl, pad, c: gamepad.Control, b: Binding | None, said: str,
+def _draw_big(panel, dl, pad, c: Control, b, said: str,
               x0: float, y0: float, x1: float, y1: float, lh: float) -> ui_desk._Job | None:
     """One control at the labelled size: its face, its glyph small in the
     corner, and — returned, for ui_desk's label pass — the room its label
@@ -556,7 +535,7 @@ def _draw_big(panel, dl, pad, c: gamepad.Control, b: Binding | None, said: str,
     control gets none."""
     on = bool(said)
     down = held(pad, c)
-    edge = ui_desk._edge(_state(panel).get("filled", {}), b, on)
+    edge = ui_desk._edge(_wrapped(panel)["filled"], b, on)
     small = ui.u32(ui.DIM if on else ui.FAINT)         # the glyph: small and dim
     # whose words they are: a row's in the bright ink, a built-in grey
     ink = ui.u32(ui.TEXT if b is not None else ui.DIM)
@@ -594,7 +573,7 @@ def _draw_big(panel, dl, pad, c: gamepad.Control, b: Binding | None, said: str,
         r = max(4.0, min((y1 - y0 - lines * lh - 4) / 2, 0.42 * (x1 - x0)))
         dl.add_text(_v(x0 + 1, y0), small, c.glyph)
         _well(dl, pad, c, cx, y0 + r + 1, r, ui.u32(ui.RED) if down else edge, on,
-              _sectors(panel, pad, c))
+              _sectors(panel, c))
         return ui_desk._Job(said, x0 + 1, y0 + 2 * r + 4, x1 - 1, y1, lines, ink,
                             "top") if on else None
     # an axis lane: the glyph, the bar on its line, the label under both
@@ -627,7 +606,7 @@ def diagram(panel) -> None:
     imgui.push_style_var(imgui.StyleVar_.window_padding, _v(PAD, PAD))
     imgui.begin("##pad", None, flags)
     try:
-        _body(panel, _table(panel))
+        _body(panel)
     finally:
         imgui.end()
         imgui.pop_style_var()
@@ -638,16 +617,16 @@ def inline(panel) -> None:
     for and as tall as the pad's shape needs: the GRAPH page's details for
     the pad node (ui_graph._node_side), whether or not the floating one is up."""
     w = imgui.get_content_region_avail().x
-    h = (w - 2 * PAD) / gamepad.LAYOUT_W * gamepad.LAYOUT_H + 2 * PAD + HEAD_H
-    table = _table(panel)
-    if view_of(panel) == "lanes" and table is not None:   # every lane, readable: as tall as that takes
-        h = max(h, ui_pad_views.lanes_height(w - 2 * PAD, _pad(panel) or getattr(panel, "pad", None),
-                                             _says_of(panel, table)) + 2 * PAD + HEAD_H)
+    h = (w - 2 * PAD) / LAYOUT_W * LAYOUT_H + 2 * PAD + HEAD_H
+    got = _read(panel)
+    if view_of(panel) == "lanes" and got["table"]:   # every lane, readable: as tall as that takes
+        h = max(h, ui_pad_views.lanes_height(w - 2 * PAD, got["pad"], _says_of(panel))
+                + 2 * PAD + HEAD_H)
     imgui.push_style_var(imgui.StyleVar_.window_padding, _v(PAD, PAD))
     if imgui.begin_child("##pad.inline", _v(w, h), imgui.ChildFlags_.borders
                          | imgui.ChildFlags_.always_use_window_padding,
                          imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse):
-        _body(panel, table)
+        _body(panel)
     imgui.end_child()
     imgui.pop_style_var()
 
@@ -655,25 +634,25 @@ def inline(panel) -> None:
 def state(panel) -> tuple[str, str]:
     """The header's state (the word, the whole of it for the hover): how
     the pad is read, or why there is none."""
-    pad = getattr(panel, "pad", None)
+    pad = _read(panel)["pad"]
     if pad is None:
         return "off", "No pad is on: click one in the PLAYERS section to turn it on on this Mac."
-    source = getattr(pad, "source", None)
+    source = pad["source"]
     read = "The pad is read raw, over Bluetooth or USB (gamepad.py)."
     if source == "usb":
         return "over USB", f"{read} This one is a wired 360-protocol pad, over libusb."
     if source == "glfw":
         return "on", read
     if source in ("hid", "tape"):
-        model = getattr(getattr(pad, "model", None), "name", "") or "pad"
-        link = getattr(pad, "link", "") or source
-        bat = getattr(getattr(pad, "report", None), "battery", -1)
-        battery = f", battery {min(100, bat * 10)} %" if isinstance(bat, int) and bat >= 0 else ""
+        model = pad["name"] or "pad"
+        link = pad["link"] or source
+        bat = pad["battery"]
+        battery = f", battery {min(100, bat * 10)} %" if bat >= 0 else ""
         word = "tape" if source == "tape" else link
         return word, (f"{model} over {link}{battery} — read over hidapi (pads/hid.py): the "
                       "touchpad, the motion sensors and, on an Edge, the back and Fn buttons"
                       + (", played from a recording" if source == "tape" else "") + ".")
-    note = getattr(getattr(pad, "usb_pad", None), "note", "")
+    note = pad["usb_note"]
     return "no pad", f"{read} None is connected" + (f" — {note}." if note else ".")
 
 
@@ -689,7 +668,7 @@ def close(panel) -> None:
     panel.pad_diagram = False
 
 
-def _header(panel, table, closable: bool = False) -> None:
+def _header(panel, closable: bool = False) -> None:
     """One line `HEAD_H` tall: gamepad · how it is read · what is mapped;
     with `closable` (the floating window, not GRAPH's inline picture) the ×
     flush right that turns `ui.pad_diagram` off, as the desk has its own."""
@@ -699,11 +678,14 @@ def _header(panel, table, closable: bool = False) -> None:
     ui._micro("gamepad")
     imgui.same_line()
     word, why = state(panel)
-    ui._micro(word, ui.RED if _pad(panel) is not None else ui.DIM)
+    live = _live(panel)
+    ui._micro(word, ui.RED if live is not None else ui.DIM)
     if imgui.is_item_hovered():
         ui.tooltip(f"{why} The picture is the table's, with or without a pad.")
-    light = getattr(getattr(_pad(panel), "effects", None), "light", None)
-    if light is not None and _pad(panel).has("light"):
+    sent = live["effects"] if live is not None else None
+    light = sent["light"] if sent is not None else None
+    model = models.MODELS.get(live["model"]) if live is not None and live["model"] else None
+    if light is not None and model is not None and model.has("light"):
         imgui.same_line()
         p = imgui.get_cursor_screen_pos()
         side = HEAD_H * 0.55
@@ -723,10 +705,10 @@ def _header(panel, table, closable: bool = False) -> None:
             step_view(panel)
     _totem(panel)
     _poi(panel)
-    if table is not None:
-        _node_word(panel, table)
+    if _read(panel)["table"]:
+        _node_word(panel)
         imgui.same_line()
-        n = len(rows_cached(panel, table))
+        n = len(mapped(panel))
         room = imgui.get_content_region_avail().x - x_w   # narrow in GRAPH's side panel
         said = next((w for w in (f"{n} mapped", str(n)) if imgui.calc_text_size(w).x <= room), "")
         if said:
@@ -744,109 +726,114 @@ def _header(panel, table, closable: bool = False) -> None:
     imgui.dummy(_v(1, HEAD_H - imgui.get_style().item_spacing.y))
 
 
-def _node_word(panel, table) -> None:
+def _node_word(panel) -> None:
     """After the view's: "node · n", as the desk's head says it, with this pad's map on it
-    (`ui_desk.filled_rows`, kept for the controls' outlines this draw)."""
-    role = _role(panel)
-    st = _state(panel)
-    filled = st["filled"] = ui_desk.filled_rows(table, role) if role and hasattr(
-        table, "node_row_away") else {}
-    if not filled:
+    (the read's ``filled`` and ``away``)."""
+    got = _read(panel)
+    if not got["filled"]:
         return
-    away = next(iter(filled.values()))
+    away = got["away"]
     imgui.same_line()
-    ui._micro(f"node · {len(filled)}" + (" · other deck" if away else ""), ui_desk._node_ink(away))
+    ui._micro(f"node · {got['filled']}" + (" · other deck" if away else ""),
+              ui_desk._node_ink(away))
     if imgui.is_item_hovered():
         ui.tooltip(f"{NODE_MODE_TIP}.\n{NODE_AWAY_TIP if away else ''}".rstrip())
 
 
-def totem_word(reg) -> tuple[str, str] | None:
-    """The totem's word for the header: "totem
-    off", or the three live planes (``totem YZ · XZ · ZW``); None with no
-    totem in the registry. The hover is the button map."""
-    state = getattr(reg, "totem", None)
-    if state is None or "totem.on" not in reg:
+def totem_word(state: dict[str, Any] | None) -> tuple[str, str] | None:
+    """The totem's word for the header, from its state (`gamepads.totem_state`):
+    "totem off", or the three live planes (``totem YZ · XZ · ZW``); None with
+    no totem. The hover is the button map."""
+    if state is None:
         return None
-    from . import totem
     tip = ("The Joy-Con as a 4D totem (an experiment) — click to switch it "
-           f"{'off' if state.on else 'on'}. Its gyro turns three planes, one per axis "
+           f"{'off' if state['on'] else 'on'}. Its gyro turns three planes, one per axis "
            "(x → YZ, y → XZ, z → XY); the west / north / east buttons throw x / y / z into W (XW, YW, ZW); "
            "the south button (or ↓; a Joy-Con's − or +) resets the shape to the world's axes from where the pad is; a "
            "DualSense's tilt moves the shape, a Joy-Con's moves nothing.")
-    if not state.on:
+    if not state["on"]:
         return "totem off", tip
-    word = f"totem {totem.readout(state)}"
-    if totem.reading(state) is None:       # none taken, or its device gone (LOST_S)
+    word = f"totem {state['readout']}"
+    if not state["reading"]:               # none taken, or its device gone (LOST_S)
         word += " (no pad)"
-    return word, tip + (f" Last: {state.note}." if state.note else "")
+    return word, tip + (f" Last: {state['note']}." if state["note"] else "")
+
+
+def _switch(panel, pid: str, on: bool, label: str) -> None:
+    """`pid` switched to `on`, a click's step."""
+    client = ui_client.of(panel)
+    if client is not None:
+        client.send(Command("set", pid, {"on": on}), label=label)
+
+
+def _is_on(panel, pid: str) -> bool:
+    """Is switch `pid` on, its effective value as the client reads it?"""
+    client = ui_client.of(panel)
+    view = client.view(pid) if client is not None else None
+    return view is not None and bool(view.value)
 
 
 def _totem(panel) -> None:
     """The totem's word in the header, after the view's; a click switches it."""
-    reg = getattr(panel, "reg", None)
-    said = totem_word(reg) if reg is not None else None
+    state = _read(panel)["totem"]
+    said = totem_word(state)
     if said is None:
         return
     word, tip = said
     imgui.same_line()
-    on = bool(reg["totem.on"].value)
+    on = _is_on(panel, "totem.on")
     ui._micro(word, ui.RED if on else ui.DIM)
     if imgui.is_item_hovered():
         ui.tooltip(tip)
         if imgui.is_mouse_clicked(imgui.MouseButton_.left):
-            reg["totem.on"].set(not on)
-    if on and reg is not None and reg.get("totem.target") is not None \
-            and hasattr(panel, "_target_combo"):
+            _switch(panel, "totem.on", not on, "totem on" if not on else "totem off")
+    if on and state["target"] and hasattr(panel, "_target_combo"):
         # what it turns: the deck's geometry nodes
         imgui.same_line()
         panel._target_combo("totem.target", width=ui.chip_w("shape.1") + 40)
 
 
-def poi_word(reg, pad=None) -> tuple[str, str] | None:
-    """The poi's word for the header: "poi off", or its
-    dials (``poi 1.00 · 0.30 · 0.20``: length, weight, springiness); None
-    with no poi in the registry. `pad`, the one drawn: a Joy-Con is told it can't drive it."""
-    state = getattr(reg, "poi", None)
-    if state is None or "poi.on" not in reg:
+def poi_word(state: dict[str, Any] | None) -> tuple[str, str] | None:
+    """The poi's word for the header, from its state (`gamepads.poi_state`):
+    "poi off", or its dials (``poi 1.00 · 0.30 · 0.20``: length, weight,
+    springiness); None with no poi. A Joy-Con is told it can't drive it."""
+    if state is None:
         return None
-    from . import poi
     tip = ("A DualSense as the handle of a poi (an experiment; a Joy-Con's sensors "
            "move no position) — click to "
-           f"switch it {'off' if state.on else 'on'}. The shape is the weight on the "
+           f"switch it {'off' if state['on'] else 'on'}. The shape is the weight on the "
            "string: swing the pad and it flies round. Length · weight · springiness; "
            "its dials are in the Poi window (\"dials\" beside this) while it is on. "
            "✕ (or ↓) resets.")
-    if not state.on:
+    if not state["on"]:
         return "poi off", tip
-    word = f"poi {poi.readout(state)}"
-    if state.driving is None:
-        word += " (not on a Joy-Con)" if poi.no_position(pad) else " (no pad)"
-    return word, tip + (f" Last: {state.note}." if state.note else "")
+    word = f"poi {state['readout']}"
+    if not state["driving"]:
+        word += " (not on a Joy-Con)" if state["no_position"] else " (no pad)"
+    return word, tip + (f" Last: {state['note']}." if state["note"] else "")
 
 
 def _poi(panel) -> None:
     """The poi's word in the header, after the totem's; a click switches it."""
-    reg = getattr(panel, "reg", None)
-    said = poi_word(reg, getattr(panel, "pad", None)) if reg is not None else None
+    said = poi_word(_read(panel)["poi"])
     if said is None:
         return
     word, tip = said
     imgui.same_line()
-    on = bool(reg["poi.on"].value)
+    on = _is_on(panel, "poi.on")
     ui._micro(word, ui.RED if on else ui.DIM)
     if imgui.is_item_hovered():
         ui.tooltip(tip)
         if imgui.is_mouse_clicked(imgui.MouseButton_.left):
-            reg["poi.on"].set(not on)
+            _switch(panel, "poi.on", not on, "poi on" if not on else "poi off")
     if on:
-        _poi_dials_word(panel, reg)
-
+        _poi_dials_word(panel)
 
 POI_DIALS = ("length", "weight", "spring", "gravity", "drag", "hand")
 POI_W = 300.0                       # the Poi window's width on first use
 
 
-def _poi_dials_word(panel, reg) -> None:
+def _poi_dials_word(panel) -> None:
     """After the poi's word while it is on: "dials", a click shows or hides
     the Poi window (`poi_window`)."""
     imgui.same_line()
@@ -869,13 +856,13 @@ def poi_window(panel) -> None:
     keeps in front of the panel, as the alert banner does, but never of an
     open popup (a slider's Learn menu). Shown again each time the poi comes
     on (`panel._poi_was_on`)."""
-    reg = getattr(panel, "reg", None)
-    state = getattr(reg, "poi", None) if reg is not None else None
-    on = state is not None and "poi.on" in reg and bool(reg["poi.on"].value)
+    client = ui_client.of(panel)
+    on = client is not None and client.describe("poi.on") is not None and _is_on(panel, "poi.on")
     if on and not getattr(panel, "_poi_was_on", False):
         panel.poi_dials = True
     panel._poi_was_on = on
-    if not on or not getattr(panel, "poi_dials", True) or "poi.length" not in reg:
+    if (client is None or not on or not getattr(panel, "poi_dials", True)
+            or client.describe("poi.length") is None):
         return
     io = imgui.get_io()
     imgui.set_next_window_pos(_v(io.display_size.x / 2, EDGE), imgui.Cond_.first_use_ever,
@@ -890,38 +877,31 @@ def poi_window(panel) -> None:
             except Exception:  # noqa: BLE001, S110 — an imgui without the internal call
                 pass
         if opened:
-            if reg is not None and reg.get("poi.target") is not None:
+            if client.describe("poi.target") is not None:
                 panel._target_combo("poi.target", "weight")
             for key in POI_DIALS:
                 panel.half(f"poi.{key}", label=key)
             panel._check("poi.depth", "depth zooms")
-            if "poi.guide" in reg:
+            if client.describe("poi.guide") is not None:
                 imgui.same_line()
                 panel._check("poi.guide", "show string")
-            if "poi.reset" in reg:
+            if client.describe("poi.reset") is not None:
                 panel._button("poi.reset", "reset")
     finally:
         imgui.end()
     if not shown:
         panel.poi_dials = False
 
-
-def _says_of(panel, table):
+def _says_of(panel):
     """`says(source)` for a view: (the words, the row) — a row's param in
     the panel's words, else an axis's built-in meaning, else nothing."""
-    st = _state(panel)
-    model = _model(panel)
-    role = _role(panel)
-    key = (*_key(table), getattr(model, "id", ""), _node_key(table, role))
-    if st.get("src_key") != key or st.get("src_table") is not table:
-        st.update(src_key=key, src_table=table, src_rows=source_rows(table, model, role))
-    rows_ = st["src_rows"]
-    rows_cached(panel, table)            # (what `_free_words` asks: the sticks read as dials)
+    rows_ = _wrapped(panel)["lanes"]
+    params = _params(panel)
 
-    def says_(source: str) -> tuple[str, Binding | None]:
+    def says_(source: str) -> tuple[str, Row | None]:
         b = rows_.get(source)
         if b is not None and not _stick_quiet(panel, source):
-            words = ui_desk.text(panel.reg, b)
+            words = "" if _empty(panel, b) else ui_desk.text(params, b)
             if b.scheme == PAIR_SCHEME and b.op == "step":      # the lane: both ways
                 words = f"{words.rpartition(' ')[0]} ±{abs(b.value):g}"
             return words, b
@@ -930,19 +910,10 @@ def _says_of(panel, table):
     return says_
 
 
-def _body(panel, table) -> None:
-    st = _state(panel)
-    st["quiet"] = _quiet_lanes(panel)
-    try:
-        _drawn(panel, table)
-    finally:
-        del st["quiet"]         # (outside a draw, asked afresh: nothing to go stale)
-
-
-def _drawn(panel, table) -> None:
+def _body(panel) -> None:
     # the × only on the floating window, not GRAPH's inline picture (`inline`)
-    _header(panel, table, imgui.internal.get_current_window().name == "##pad")
-    if table is None:
+    _header(panel, imgui.internal.get_current_window().name == "##pad")
+    if not _read(panel)["table"]:
         imgui.text_disabled("no table")
         return
     view = view_of(panel)
@@ -951,15 +922,15 @@ def _drawn(panel, table) -> None:
         avail = imgui.get_content_region_avail()
         ui_pad_views.draw(
             view, panel, imgui.get_window_draw_list(), origin.x, origin.y, avail.x, avail.y,
-            _pad(panel) or getattr(panel, "pad", None), _says_of(panel, table))
+            _read(panel)["pad"], _says_of(panel))
         imgui.dummy(avail)
         return
-    mapped = rows_cached(panel, table)
-    pad = _pad(panel)
+    rows_ = mapped(panel)
+    pad = _live(panel)
     origin = imgui.get_cursor_screen_pos()
     avail = imgui.get_content_region_avail()
-    sx = avail.x / gamepad.LAYOUT_W
-    sy = avail.y / gamepad.LAYOUT_H
+    sx = avail.x / LAYOUT_W
+    sy = avail.y / LAYOUT_H
     big = sx >= LABEL_UNIT and sy >= LABEL_UNIT_H
     px = ui_desk.label_px(sx)
     lh = round(px * 1.12)
@@ -972,11 +943,11 @@ def _drawn(panel, table) -> None:
     try:
         st = _state(panel)
         st["origin"], st["unit"] = (origin.x, origin.y), (sx, sy)
-        layout = gamepad.layout_for(gamepad.shown_model(getattr(panel, "pad", None)))
-        st["layout"] = layout
-        for c in layout:
+        controls = layout_for(_model(panel))
+        st["layout"] = controls
+        for c in controls:
             x0, y0, x1, y1 = rect(panel, c)
-            b = mapped.get(c.source)
+            b = rows_.get(c.source)
             said = says(panel, c, b)
             if big:
                 job = _draw_big(panel, dl, pad, c, b, said, x0, y0, x1, y1, lh)
@@ -1002,8 +973,7 @@ def _drawn(panel, table) -> None:
     if tip is not None:
         ui.tooltip(tip)
 
-
-def rect(panel, c: gamepad.Control) -> tuple[float, float, float, float] | None:
+def rect(panel, c: Control) -> tuple[float, float, float, float] | None:
     """Where the pad last drew a control, in screen px (x0, y0, x1, y1);
     None before it has drawn."""
     st = _state(panel)

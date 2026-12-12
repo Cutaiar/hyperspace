@@ -22,9 +22,10 @@ cannot run the room says why; Lanes is drawn here. Read-only, like the map: a ho
 names a control, its mapping and its source; Learn pad is still the way
 onto one.
 
-Everything a view reads comes through `read` (a `Reading`), so a pad that
-has no touchpad, no sensors or no outputs — an Xbox pad, a test's fake —
-draws the parts it has. A function over the Panel, like ui_pad: its
+Everything a view reads comes through `read` (a `Reading`), made from the
+pad as the panel's client reads it (`Surface.pad`, `gamepads.reading`), so a
+pad that has no touchpad, no sensors or no outputs — an Xbox pad, a test's
+fake — draws the parts it has. A function over the Panel, like ui_pad: its
 memory (the stick trails, the ticker) lives on the panel, and a save of
 this file lands live (hotreload.MODULES).
 """
@@ -33,6 +34,8 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from types import SimpleNamespace
+from typing import Any
 
 from imgui_bundle import imgui
 
@@ -93,7 +96,7 @@ class Reading:
     raw_sensors: tuple | None = None       # the chip's own counts, ((gx, gy, gz), (ax, ay, az))
     stick_raw: tuple | None = None         # (x, y) raw
     stick_centre: tuple | None = None      # (cx, cy) raw
-    stick_cal: object | None = None        # the nintendo.StickCal in use (its reach each way)
+    stick_norm: tuple | None = None        # (x, y) in ±1 through the centre and reach in use
     centre_from: str = ""                  # "rest", "user", "flash", "nominal"
 
     @property
@@ -123,74 +126,44 @@ class Reading:
         return models.glyph(self.model if models.is_model(self.model) else None, name, default)
 
 
-def _lanes_of(pad, attr: str, names) -> dict | None:
-    read = getattr(pad, attr, None)
-    got = read() if callable(read) else None
-    return dict(zip(names, got, strict=True)) if got is not None else None
+def _effects(sent: dict[str, Any] | None) -> SimpleNamespace | None:
+    """What the pad is being sent, under the names `pads.sony.Effects` gives them."""
+    if sent is None:
+        return None
+    return SimpleNamespace(**{**sent, "light": tuple(sent["light"]),
+                              "left": SimpleNamespace(**sent["left"]),
+                              "right": SimpleNamespace(**sent["right"])})
 
 
-def read(pad) -> Reading:  # DEBT: panel-reach-ratchet
-    """The pad as the views read it — whatever it lacks left empty."""
+def _nan(lanes: list | None) -> list | None:
+    """Lanes as the read says them, NaN where one reads nothing (None)."""
+    return [math.nan if v is None else v for v in lanes] if lanes is not None else None
+
+
+def _pairs(v) -> tuple | None:
+    return tuple(tuple(x) for x in v) if v is not None else None
+
+
+def read(pad: dict[str, Any] | None) -> Reading:
+    """The pad as the views read it, from the pad window's read of it
+    (`gamepads.reading`; None, no pad) — whatever it lacks left empty."""
     if pad is None:
         return Reading(axes=dict(zip(gamepad.LANES, gamepad.LANE_RESTS, strict=True)))
-    on = bool(getattr(pad, "on", False))
-    model = models.shown_model(pad)
-    named = getattr(pad, "buttons_named", None)
-    down = frozenset(n for n, i in (named if isinstance(named, dict) else gamepad.BUTTONS).items()
-                     if on and pad.down(i))
-    got = list(pad.lanes())[:len(gamepad.LANES)] if on else []
-    lanes = got + list(gamepad.LANE_RESTS[len(got):])      # every lane, its rest where unread
-    touch = _lanes_of(pad, "touch_lanes", gesture.TOUCH_LANES) if on else None
-    motion = _lanes_of(pad, "motion_lanes", gesture.MOTION_LANES) if on else None
-    m = getattr(pad, "motion", None)
-    degrees = None
-    if motion is not None and isinstance(getattr(m, "roll", None), float):
-        degrees = (m.roll, m.pitch, m.yaw)
-    report = getattr(pad, "report", None)
-    bat = getattr(report, "battery", -1)
-    sensors, raw, centre, stick_cal, centre_from = _calibration_of(pad, report, model) if on else (
-        None, None, None, None, "")
-    return Reading(on=on, model=model, down=down,
-                   hat=int(getattr(pad, "hat", 0) or 0) if on else 0,
-                   axes=dict(zip(gamepad.LANES, lanes, strict=True)), touch=touch,
-                   motion=motion, degrees=degrees, effects=getattr(pad, "effects", None),
-                   battery=bat if isinstance(bat, int) else -1,
-                   link=str(getattr(pad, "link", "") or ""),
-                   sensors=sensors, stick_raw=raw, stick_centre=centre, stick_cal=stick_cal,
-                   centre_from=centre_from,
-                   raw_sensors=((tuple(report.gyro), tuple(report.accel))
-                                if on and getattr(report, "full", False) else None))
-
-
-def _calibration_of(pad, report, model):
-    """What the pad's reader knows past the lanes: the sensors in
-    the pad's axes through its calibration and axis map, and a Joy-Con's
-    raw stick with the centre in use — (sensors, raw, centre, from)."""
-    reader = getattr(pad, "hid_pad", None)
-    cal = getattr(reader, "calibration", None)
-    if report is None or cal is None or not hasattr(cal, "gyro_dps"):
-        return None, None, None, None, ""
-    sensors = None
-    if getattr(report, "full", False):
-        amap = gesture.axis_map_of(getattr(pad, "axis_map", None), reader)   # the one rule
-        try:
-            sensors = (tuple(amap.pick(cal.gyro_dps(report.gyro), amap.gyro)),
-                       tuple(amap.pick(cal.accel_g(report.accel), amap.accel)))
-        except (TypeError, ValueError, AttributeError):
-            sensors = None
-    raw = centre = stick = None
-    where = ""
-    sticks = getattr(report, "raw_sticks", ())
-    if sticks and getattr(model, "family", "") == "nintendo":
-        kind = models.nintendo_kind(getattr(model, "id", ""))
-        raw = tuple(sticks[1] if kind == "r" else sticks[0])
-        stick = getattr(cal, "right" if kind == "r" else "left", None)
-        if stick is not None:
-            centre = (stick.cx, stick.cy)
-            where = ("rest" if getattr(reader, "recentred", False)
-                     else "nominal" if getattr(cal, "nominal", True)
-                     else "user" if getattr(cal, "user_stick", False) else "flash")
-    return sensors, raw, centre, stick, where
+    touch, motion = _nan(pad["touch"]), _nan(pad["motion"])
+    return Reading(
+        on=pad["on"], model=models.MODELS.get(pad["model"]) if pad["model"] else None,
+        down=frozenset(pad["down"]), hat=pad["hat"],
+        axes=dict(zip(gamepad.LANES, pad["lanes"], strict=True)),
+        touch=dict(zip(gesture.TOUCH_LANES, touch, strict=True)) if touch is not None else None,
+        motion=(dict(zip(gesture.MOTION_LANES, motion, strict=True))
+                if motion is not None else None),
+        degrees=tuple(pad["degrees"]) if pad["degrees"] is not None else None,
+        effects=_effects(pad["effects"]), battery=pad["battery"], link=pad["link"],
+        sensors=_pairs(pad["sensors"]), raw_sensors=_pairs(pad["raw_sensors"]),
+        stick_raw=tuple(pad["stick_raw"]) if pad["stick_raw"] is not None else None,
+        stick_centre=tuple(pad["stick_centre"]) if pad["stick_centre"] is not None else None,
+        stick_norm=tuple(pad["stick_norm"]) if pad["stick_norm"] is not None else None,
+        centre_from=pad["centre_from"])
 
 
 @dataclass
@@ -312,11 +285,11 @@ def _lane_rows(r: Reading, routed=frozenset()) -> list[tuple]:
             names += list(extra)
     out.append(("buttons", [(f"pad:{n}", r.glyph(n, n), 1.0 if n in r.down else 0.0, 0.0, False)
                             for n in names if has(n)]))
-    if r.stick_raw is not None and r.stick_centre is not None and r.stick_cal is not None:
+    if r.stick_raw is not None and r.stick_centre is not None and r.stick_norm is not None:
         # a Joy-Con's stick as the chip counts it, over the reach the
         # calibration in use gives it (so the bar agrees with the LX row)
         (x, y), (cx, cy) = r.stick_raw, r.stick_centre
-        nx, ny = r.stick_cal.norm(x, y)
+        nx, ny = r.stick_norm
         out.append(("stick calibration", [
             ("raw x", str(x), nx / 2 + 0.5, 0.5, True),
             ("raw y", str(y), ny / 2 + 0.5, 0.5, True),
@@ -385,7 +358,7 @@ def _line_h(px: float) -> float:
     return lh
 
 
-def lanes_height(w: float, pad, says) -> float:
+def lanes_height(w: float, pad: dict[str, Any] | None, says) -> float:
     """How tall Lanes must be, `w` wide, for every line at the largest type
     in columns no narrower than `LANE_COL_MIN` — GRAPH's side panel gives
     it that (it scrolls), where the pad window's room is fixed."""
@@ -524,9 +497,11 @@ DRAW = {"faithful": lambda c: _lab(c, "faithful"), "lanes": lanes,
         "cockpit": lambda c: _lab(c, "cockpit")}
 
 
-def draw(view: str, panel, dl, x: float, y: float, w: float, h: float, pad, says) -> Ctx:
-    """Draw `view` in the room (x, y, w, h) on `dl`; the hover after. The
-    `Ctx` back, for the tests and the tools (its hits)."""
+def draw(view: str, panel, dl, x: float, y: float, w: float, h: float,
+         pad: dict[str, Any] | None, says) -> Ctx:
+    """Draw `view` in the room (x, y, w, h) on `dl`, `pad` the pad as the
+    panel's client reads it (`read`); the hover after. The `Ctx` back, for
+    the tests and the tools (its hits)."""
     c = Ctx(panel, dl, x, y, w, h, read(pad), says)
     imgui.push_font(ui._FONTS["ui"], 12.0)
     try:

@@ -68,8 +68,8 @@ it and whether it is on air. `listing(surface, by, group)` is the
 group's patches by name (``installs``: the installs), and `trash(surface,
 by)` the files the trash holds, each with its group's word; both list a
 folder, so they are asked on a poll, never once a frame. `lines(surface,
-by)` is the library's warning, error and status lines and the install as
-the panel shows it. `files(surface, by, group)`
+by)` is the library's warning, error and status lines, the install as
+the panel shows it and where the library is (`where`). `files(surface, by, group)`
 is what a file dialog opens on: the group's folder, the folder its current
 patch's file is in, its patches by name, the name a new save would take, and
 the name a file is listed by; it reads the disk, so it is asked when a dialog
@@ -85,7 +85,15 @@ from pathlib import Path
 from typing import Any
 
 from ..groupwords import group_word
-from ..library import INSTALLS, LOADABLE, RENAMABLE, LibraryError, fold_folder, harmless
+from ..library import (
+    INSTALLS,
+    LOADABLE,
+    NO_LIBRARY,
+    RENAMABLE,
+    LibraryError,
+    fold_folder,
+    harmless,
+)
 from .clients import PANEL
 from .commands import FILE_VERBS as FILES
 from .commands import INSTALL_VERBS as INSTALL
@@ -194,10 +202,11 @@ def trash(surface: Any, by: Any) -> list[dict[str, str]] | Refusal:
 def lines(surface: Any, by: Any, *, dirty: bool = True) -> dict[str, Any] | Refusal:
     """The library's lines on client `by`'s deck (``warning``, ``error``,
     ``status``), how many times each of ``status`` and ``warning`` was said
-    (``said``: the same words said again are news again), and its install as the panel shows it (``install``: its
-    ``name``, ``path``, ``stem``, and ``dirty`` while the live state
+    (``said``: the same words said again are news again), and its install as
+    the panel shows it (``install``: its ``name``, ``path``, ``stem``, and
+    ``dirty`` while the live state
     differs from its file; None with `dirty` false, since it compares every
-    meta param). Cheap enough to read a frame."""
+    meta param) and ``where`` (`where`). Cheap enough to read a frame."""
     if (why := _panel_only(by, "the library's lines")) is not None:
         return why
     deck = surface.deck_of(by)
@@ -209,7 +218,28 @@ def lines(surface: Any, by: Any, *, dirty: bool = True) -> dict[str, Any] | Refu
     return {"warning": lib.warning, "error": lib.error, "status": lib.status,
             "said": {k: int(v) for k, v in (getattr(lib, "said", None) or {}).items()},
             "install": {"name": inst.name, "path": str(path) if path else None,
-                        "stem": inst.stem, "dirty": bool(inst.is_dirty()) if dirty else None}}
+                        "stem": inst.stem, "dirty": bool(inst.is_dirty()) if dirty else None},
+            "where": where(lib)}
+
+
+def where(lib: Any) -> list[list[Any]]:
+    """Where the library is, as the SYSTEM page says it: each line its words
+    and whether it is an error. The library's root and, when it is elsewhere,
+    the machine home; a shared library that was not there at launch says so,
+    an error, for as long as the app runs."""
+    root = lib.home
+    machine = getattr(lib, "machine", root)
+    missing = getattr(lib, "missing", None)
+    if missing is not None and missing.name == NO_LIBRARY:
+        out = [[("library: none set — saves are off (put [library] path in "
+                 "config.toml, then restart)"), True]]
+    elif missing is not None:
+        out = [[f"library: {missing} — not found, saves are off (restart once it is there)", True]]
+    else:
+        out = [[f"library: {root}", False]]
+    if machine != root:
+        out.append([f"machine: {machine}", False])
+    return out
 
 
 def files(surface: Any, by: Any, group: str, *, off_air: bool = False,

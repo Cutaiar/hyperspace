@@ -201,8 +201,8 @@ def reading(deck: Any, devices: Any) -> dict[str, Any] | None:
     want = getattr(lrn, "want", None)
     only_of = getattr(lrn, "_only_device", None)
     only = only_of(want) if callable(only_of) else None
-    wants: Any = getattr(lrn, "wants", None)
-    sinks: Any = getattr(lrn, "sinks", None)
+    wants: Callable[[], Any] | None = getattr(lrn, "wants", None)
+    sinks: Callable[[], Any] | None = getattr(lrn, "sinks", None)
     hands = _adapter(devices, "hands")
     axes = getattr(hands, "axes", None) or []
     return {
@@ -211,8 +211,8 @@ def reading(deck: Any, devices: Any) -> dict[str, Any] | None:
         "pair_first": lrn.__dict__.get("pair_first"),
         "last": getattr(lrn, "last", "") or "", "said": getattr(lrn, "said_n", 0),
         "refused": bool(getattr(lrn, "refused", False)),
-        "wants": list(wants() if callable(wants) else ()),
-        "sinks": [[pt.address, pt.label or ""] for pt in (sinks() if callable(sinks) else ())],
+        "wants": list(wants()) if wants is not None else [],
+        "sinks": [[pt.address, pt.label or ""] for pt in sinks()] if sinks is not None else [],
         "desk": _adapter(devices, "midi") is not None,
         "hands": None if hands is None else [
             s for s in ("left", "right") if any(getattr(x, "side", None) == s for x in axes)],

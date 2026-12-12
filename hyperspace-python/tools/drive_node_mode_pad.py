@@ -168,12 +168,13 @@ def script(d, panel):
     panel.pad_diagram = True
     yield from d.wait(3)
     st = ui_pad._state(panel)
-    assert len(st.get("filled", ())) == len(rows)
+    filled = ui_pad._read(panel)["filled"]
+    assert filled == len(rows)
     word = rows[0].words
-    said = ui_pad.rows(table, MODEL, ROLE)["axis:LX"]
-    say(f"the window: {len(st['filled'])} filled, LX says {word!r}; words on its map: "
+    said = ui_pad.mapped(panel)["axis:LX"]
+    say(f"the window: {filled} filled, LX says {word!r}; words on its map: "
         f"{any(word in w for w in st.get('labels', ()))}")
-    assert said is rows[0]
+    assert said.target == rows[0].target and said.words == word and said.node is not None
     assert not ui_pad._stick_quiet(panel, "axis:LX")
     panel.pad_diagram = False
     yield from d.wait(2)
