@@ -290,7 +290,7 @@ def tooltip(text) -> None:
 
 # ---- the structured tooltip: one typed card behind the same hover ----
 
-TIP_W = 320.0        # a structured tooltip measures this wide, px — well under TIP_CH's prose
+TIP_W = 264.0        # a structured tooltip measures this wide, px — glanceable, never prose-fat
 TIP_PAD = 6.0        # inset the card's measure leaves inside the tooltip window's own padding
 
 LIVE = imgui.ImVec4(0.50, 0.85, 0.55, 1.0)   # a reading that is on, flowing, as it should be
@@ -317,6 +317,15 @@ class Action:
 
 
 @dataclass
+class Route:
+    """A relationship drawn rather than written: the two ends as bordered
+    chips, the line between them in `color` (the cable's own, or LINE)."""
+    src: str
+    dst: str
+    color: imgui.ImVec4 | None = None
+
+
+@dataclass
 class Tip:
     """A tooltip as typed blocks rather than one paragraph: `eyebrow` the
     kind of thing this is, `title` what it is or the state it is in,
@@ -327,13 +336,14 @@ class Tip:
     eyebrow: str = ""
     title: str = ""
     summary: str = ""
+    route: Route | None = None
     lines: tuple[str, ...] = ()
     facts: tuple[Fact, ...] = ()
     actions: tuple[Action, ...] = ()
 
 
-def _kbd_chip(text: str) -> None:
-    """A key or gesture as a small bordered chip, in the micro face."""
+def _chip(text: str) -> None:
+    """A small bordered chip, in the micro face (a key, a node at a cable's end)."""
     imgui.push_font(_FONTS["micro"], FONT_MICRO)
     imgui.text_colored(DIM, text)
     imgui.pop_font()
@@ -342,7 +352,66 @@ def _kbd_chip(text: str) -> None:
     dl = imgui.get_window_draw_list()
     dl.add_rect(imgui.ImVec2(r0.x - pad.x, r0.y - pad.y),
                 imgui.ImVec2(r1.x + pad.x, r1.y + pad.y), u32(LINE), 3.0, 1.0)
+
+
+def _chip_filled(text: str) -> None:
+    """A chip filled with the tooltip's ground, so it occludes the line it
+    sits on (`_route`)."""
+    imgui.push_font(_FONTS["micro"], FONT_MICRO)
+    imgui.text_colored(DIM, text)
+    imgui.pop_font()
+    r0, r1 = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+    pad = imgui.ImVec2(4, 1)
+    dl = imgui.get_window_draw_list()
+    bg = imgui.get_style_color_vec4(imgui.Col_.popup_bg)
+    dl.add_rect_filled(imgui.ImVec2(r0.x - pad.x, r0.y - pad.y),
+                       imgui.ImVec2(r1.x + pad.x, r1.y + pad.y), u32(bg), 3.0)
+    dl.add_rect(imgui.ImVec2(r0.x - pad.x, r0.y - pad.y),
+                imgui.ImVec2(r1.x + pad.x, r1.y + pad.y), u32(LINE), 3.0, 1.0)
+    # the text again over the fill
+    imgui.set_cursor_screen_pos(imgui.ImVec2(r0.x, r0.y))
+    imgui.push_font(_FONTS["micro"], FONT_MICRO)
+    imgui.text_colored(DIM, text)
+    imgui.pop_font()
+
+
+def _kbd_chip(text: str) -> None:
+    """A key or gesture as a small bordered chip, in the micro face."""
+    _chip(text)
     imgui.same_line()
+
+
+def _route(route: Route, width: float) -> None:
+    """`route` as a diagram: a line in the cable's colour spanning the card,
+    the end nodes as filled chips sitting on it — source at the left,
+    destination at the right."""
+    x0 = imgui.get_cursor_pos_x()
+    pos = imgui.get_cursor_screen_pos()
+    dl = imgui.get_window_draw_list()
+    imgui.push_font(_FONTS["micro"], FONT_MICRO)
+    ymid = pos.y + imgui.get_text_line_height() / 2 + 1.0
+    imgui.pop_font()
+    dl.add_line(imgui.ImVec2(pos.x, ymid), imgui.ImVec2(pos.x + width - TIP_PAD, ymid),
+                u32(route.color if route.color is not None else LINE), 2.0)
+    _chip_filled(route.src)
+    imgui.same_line()
+    imgui.push_font(_FONTS["micro"], FONT_MICRO)
+    dw = imgui.calc_text_size(route.dst).x
+    imgui.pop_font()
+    imgui.set_cursor_pos_x(max(imgui.get_cursor_pos_x(), x0 + width - TIP_PAD - dw - 9))
+    _chip_filled(route.dst)
+
+
+def _rule() -> None:
+    """A divider the tooltip window's whole width — edge to edge, not the
+    content region imgui.separator() stops at."""
+    dl = imgui.get_window_draw_list()
+    pos = imgui.get_cursor_screen_pos()
+    left = imgui.get_window_pos().x
+    w = imgui.get_window_width()
+    y = pos.y + 2.0
+    dl.add_line(imgui.ImVec2(left, y), imgui.ImVec2(left + w, y), u32(LINE), 1.0)
+    imgui.dummy(imgui.ImVec2(0, 2.0))
 
 
 def draw_tip(tip: Tip, width: float = TIP_W) -> None:
@@ -351,6 +420,8 @@ def draw_tip(tip: Tip, width: float = TIP_W) -> None:
     colour, the summary dim, state values in their tone. Facts read
     label-left, value-right across `width`."""
     imgui.push_text_wrap_pos(width)
+    imgui.push_style_var(imgui.StyleVar_.item_spacing, imgui.ImVec2(6, 3))
+    imgui.dummy(imgui.ImVec2(width - TIP_PAD, 0))     # the card is this wide even when its words are short
     if tip.eyebrow:
         imgui.push_font(_FONTS["micro"], FONT_MICRO)
         imgui.text_colored(FAINT, tip.eyebrow.upper())
@@ -359,8 +430,10 @@ def draw_tip(tip: Tip, width: float = TIP_W) -> None:
         imgui.text_unformatted(tip.title)
     if tip.summary:
         imgui.text_colored(DIM, tip.summary)
+    if tip.route is not None:
+        _route(tip.route, width)
     if tip.lines or tip.facts:
-        imgui.separator()
+        _rule()
         for line in tip.lines:
             imgui.text_colored(DIM, line)
         x0 = imgui.get_cursor_pos_x()
@@ -370,15 +443,18 @@ def draw_tip(tip: Tip, width: float = TIP_W) -> None:
             color = STATE_TONES.get(fact.tone or "", TEXT)
             vw = imgui.calc_text_size(fact.value).x
             imgui.set_cursor_pos_x(max(imgui.get_cursor_pos_x(), x0 + width - TIP_PAD - vw))
+            imgui.push_text_wrap_pos(x0 + width)      # a state token never wraps mid-word
             imgui.text_colored(color, fact.value)
+            imgui.pop_text_wrap_pos()
     if tip.actions:
-        imgui.separator()
+        _rule()
         for action in tip.actions:
             if action.keys:
                 _kbd_chip(action.keys)
             imgui.push_font(_FONTS["micro"], FONT_MICRO)
             imgui.text_colored(FAINT, action.text)
             imgui.pop_font()
+    imgui.pop_style_var()
     imgui.pop_text_wrap_pos()
 
 

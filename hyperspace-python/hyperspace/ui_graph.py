@@ -844,14 +844,14 @@ def drawn_cable(st: dict, c: graphview.VCable) -> bool:
     return not c.inside or is_open(st, c.inside)
 
 
-def hidden_by(st: dict, view: graphview.View, pin: str) -> str:
-    """The hover's extra line for a pin whose cables are inside a collapsed
+def hidden_rows(st: dict, view: graphview.View, pin: str) -> list[str]:
+    """The hover's rows for a pin whose cables are inside a collapsed
     subgraph (a param's `base` stub a desk template sets): which node holds
-    them; "" when none is hidden."""
+    them; empty when none is hidden."""
     held = sorted({c.inside for c in view.cables
                    if c.dst_port == pin and c.inside and not is_open(st, c.inside)})
     names = [view.node(nid).label if view.node(nid) is not None else nid for nid in held]
-    return "".join(f"\nset by desk {n} (collapsed: + shows it)" for n in names)
+    return [f"set by desk {n} (collapsed: + shows it)" for n in names]
 
 
 def shown(st: dict, n: graphview.VNode) -> list[graphview.VPort]:
@@ -3769,26 +3769,6 @@ def group_status(panel, view: graphview.View, g) -> str:
     return got
 
 
-def group_tip(panel, view: graphview.View, g) -> str:
-    """Hovering a group's node: its name, its nodes, its provenance, its
-    boundary in words, what it waits for, and how to open it."""
-    names = [m.label for m in g.members]
-    more = len(names) - 6
-    lines = [g.name, f"{len(names)} node{'s' if len(names) != 1 else ''}: "
-             + ", ".join(names[:6]) + (f", + {more} more" if more > 0 else "")]
-    if g.patch:
-        lines.append(f"from patch {g.patch}")
-    renames = (group_entry_of(panel, g.id) or {}).get("renames") or {}
-    if renames:                             # fresh ids are said (this session)
-        lines.append("spawned as " + ", ".join(f"{a} → {b}" for a, b in renames.items()))
-    lines += graphview.group_words(view, g)[:graphview.TIP_ROWS]
-    status = group_status(panel, view, g)
-    if status:
-        lines.append(status)
-    lines.append("- folds it" if g.open else "+ opens it in place")
-    return "\n".join(lines)
-
-
 def _laid(panel, st: dict, nid: str):
     """Where node `nid` sits in layout units: the loadable patch's or the show's
     position, else where the canvas put it, else its place in the layout —
@@ -5367,21 +5347,98 @@ def _said(v: float | None) -> str:
 
 
 def cable_tip(view: graphview.View, c: graphview.VCable) -> str:
-    """What hovering a cable says: from and to, the reading, the depth."""
-    src = view.owner(c.src_port)
-    dst = view.owner(c.dst_port)
-    a = f"{src[0].label} {src[1].name}" if src and src[1] else c.src_port
-    b = f"{dst[0].label} {dst[1].name}" if dst and dst[1] else c.dst_port
-    lines = [f"{a}  →  {b}  ({c.dst_port.partition(':')[0]})"]
-    if c.kind != "render":
-        lines.append(f"reading {_said(c.live)}")
-    if c.depth is not None:
-        lines.append(f"depth {c.depth:+.2f}")
-    if c.label:
-        lines.append(c.label)
-    if c.dormant:
-        lines.append("dormant")
+    """The cable's words where a menu or the side pane quotes them, derived
+    from its card: the endpoints line, then each row as the words had them."""
+    card = cable_card(view, c)
+    lines = list(card.lines)
+    lines += [f"{f.label} {f.value}" for f in card.facts]
     return "\n".join(lines)
+
+
+def cable_card(view: graphview.View, c: graphview.VCable) -> ui.Tip:
+    """Hovering a cable, as a structured card: the two ends drawn, the exact
+    endpoints in words, the reading and depth as rows."""
+    kind, live, dormant = c.kind, c.live, c.dormant
+    depth, label, type_ = c.depth, c.label, c.type
+    src_port, dst_port = c.src_port, c.dst_port
+    src = view.owner(src_port)
+    dst = view.owner(dst_port)
+    a_node = src[0].label if src else src_port
+    b_node = dst[0].label if dst else dst_port
+    a = f"{a_node} {src[1].name}" if src and src[1] else src_port
+    b = f"{b_node} {dst[1].name}" if dst and dst[1] else dst_port
+    facts = []
+    if kind != "render":
+        facts.append(ui.Fact("reading", "dormant" if dormant else _said(live),
+                             "warn" if dormant or live is None else "live"))
+    if depth is not None:
+        facts.append(ui.Fact("depth", f"{depth:+.2f}"))
+    lines = [f"{a} → {b}"]
+    if label:
+        lines.append(label)
+    return ui.Tip(
+        eyebrow=f"{type_} · cable",
+        route=ui.Route(a_node, b_node, ui.CAUTION if dormant else None),
+        lines=tuple(lines),
+        facts=tuple(facts))
+
+
+def bundle_card(view: graphview.View, b) -> ui.Tip:
+    """Hovering a bundle, as a structured card: the ends drawn, the member
+    cables in words, the loudest reading as a row."""
+    s, d = view.node(b.src), view.node(b.dst)
+    rows = [graphview.cable_words(view, c) for c in b.cables[:graphview.TIP_ROWS]]
+    more = b.count - len(rows)
+    lines = list(rows) + ([f"+ {more} more"] if more > 0 else [])
+    noun = "cable" if b.count == 1 else "cables"
+    return ui.Tip(
+        eyebrow=f"bundle · {b.count} {noun}",
+        route=ui.Route(s.label if s else b.src, d.label if d else b.dst,
+                       ui.CAUTION if b.dormant else None),
+        lines=tuple(lines),
+        facts=(ui.Fact("reading", "dormant" if b.dormant else _said(b.live),
+                       "warn" if b.dormant or b.live is None else "live"),))
+
+
+def pin_card(st: dict, view: graphview.View, pin: str, hit) -> ui.Tip:
+    """Hovering a pin, as a structured card: direction and type in the
+    eyebrow, the port's id the title, the reading and the cables on it as
+    rows, what a collapsed node hides in words."""
+    port = hit[1]
+    side = "input" if port.direction == graphview.IN else "output"
+    stub = pin.partition(":")[0] if port.param else ""
+    on = sum(1 for c in view.cables if pin in (c.src_port, c.dst_port))
+    facts = [ui.Fact("reading", _said(port.live), "live" if port.live is not None else "warn"),
+             ui.Fact("connected", f"{on} cable{'s' if on != 1 else ''}")]
+    return ui.Tip(
+        eyebrow=f"{side} · {port.type}",
+        title=f"{port.param or port.addr or port.id}{'  ' + stub if stub else ''}",
+        lines=tuple(hidden_rows(st, view, pin)),
+        facts=tuple(facts))
+
+
+def group_card(panel, view: graphview.View, g) -> ui.Tip:
+    """Hovering a group's node, as a structured card: its name the title,
+    its members, provenance and boundary in words, the open key the action."""
+    names = [m.label for m in g.members]
+    more = len(names) - 6
+    lines = [f"{len(names)} node{'s' if len(names) != 1 else ''}: "
+             + ", ".join(names[:6]) + (f", + {more} more" if more > 0 else "")]
+    if g.patch:
+        lines.append(f"from patch {g.patch}")
+    renames = (group_entry_of(panel, g.id) or {}).get("renames") or {}
+    if renames:                             # fresh ids are said (this session)
+        lines.append("spawned as " + ", ".join(f"{a} → {b}" for a, b in renames.items()))
+    lines += graphview.group_words(view, g)[:graphview.TIP_ROWS]
+    status = group_status(panel, view, g)
+    if status:
+        lines.append(status)
+    return ui.Tip(
+        eyebrow="group",
+        title=g.name,
+        lines=tuple(lines),
+        actions=(ui.Action("-" if g.open else "+",
+                           "folds it" if g.open else "opens it in place"),))
 
 
 def _hover(st: dict, view: graphview.View, panel=None) -> None:
@@ -5398,46 +5455,50 @@ def _hover(st: dict, view: graphview.View, panel=None) -> None:
         cid = names.get(link, "")[2:]
         bundle = st["bundles"].get(cid)
         c = next((x for x in view.cables if x.id == cid), None) if bundle is None else None
-        tip = (graphview.bundle_tip(view, bundle) if bundle is not None
-               else cable_tip(view, c) if c is not None else None)
+        tip = (bundle_card(view, bundle) if bundle is not None
+               else cable_card(view, c) if c is not None else None)
     elif pin and graphview.is_group_pin(names.get(pin, "")):
         g = graphview.view_group_of_pin(view, names[pin])
         port = g.port(names[pin]) if g is not None else None
         if port is not None:
             rows = [graphview.cable_words(view, c) for c in g.rows.get(port.id, ())]
-            tip = "\n".join([f"{g.name} · {port.name}", *rows[:graphview.TIP_ROWS]])
+            side = "input" if graphview.pin_kind(names[pin]) == graphview.GROUP_IN else "output"
+            tip = ui.Tip(eyebrow=f"group boundary · {side}",
+                         title=f"{g.name} · {port.name}",
+                         lines=tuple(rows[:graphview.TIP_ROWS]))
     elif pin and graphview.is_stub(names.get(pin, "")):
         n = view.node(graphview.stub_node(names[pin]))
         if n is not None:
-            side = "in" if graphview.pin_kind(names[pin]) == graphview.STUB_IN else "out"
-            tip = (f"{n.label} {side}: {n.wires} cable{'s' if n.wires != 1 else ''}\n"
-                   f"drag a cable here to pick one of its ports")
+            side = "input" if graphview.pin_kind(names[pin]) == graphview.STUB_IN else "output"
+            tip = ui.Tip(eyebrow=f"collapsed · {side}",
+                         title=n.label,
+                         lines=(f"{n.wires} cable{'s' if n.wires != 1 else ''} inside",),
+                         actions=(ui.Action("", "drag a cable here to pick one of its ports"),))
     elif pin:
         hit = view.owner(names.get(pin, ""))
         if hit is not None and hit[1] is not None:
-            port = hit[1]
-            stub = names.get(pin, "").partition(":")[0] if port.param else ""
-            tip = (f"{port.param or port.addr or port.id}{'  ' + stub if stub else ''}\n"
-                   f"{port.name}: {_said(port.live)}")
-            tip += hidden_by(st, view, names.get(pin, ""))
+            tip = pin_card(st, view, names.get(pin, ""), hit)
     elif node:
         n = view.node(names.get(node, "")[2:])
         err = st.get("errors", {}).get(n.id) if n is not None else None
         g = group_at(view, names.get(node, "")[2:]) if n is None else None
         if g is not None:
-            tip = group_tip(panel, view, g) if panel is not None else g.name
+            tip = group_card(panel, view, g) if panel is not None else g.name
         elif err:                             # a compile error is its hover
-            tip = f"{n.label}\n{err}"
+            tip = ui.Tip(eyebrow="compile error", title=n.label, lines=(err,))
         elif n is not None and n.thumb is not None and st.get("thumb_hover") == n.id:
             tip = thumb_tip(st, n)          # on its picture
         elif n is not None and n.faint:
-            tip = (f"{n.label}\n{UNFED_TIP.format(need=graphview.needs_input(n)) if n.unfed else FAINT_TIP}"
-                   + (f"\n{n.status}" if n.status else ""))
+            rows = [UNFED_TIP.format(need=graphview.needs_input(n)) if n.unfed else FAINT_TIP]
+            if n.status:
+                rows.append(n.status)
+            tip = ui.Tip(eyebrow="node · " + ("unfed" if n.unfed else "reaches nothing"),
+                         title=n.label, lines=tuple(rows))
         elif n is not None and n.children:
-            names = graphview.channel_names(n)
-            tip = "\n".join([n.label, n.status, *([", ".join(names)] if names else [])])
+            rows = [x for x in [n.status, ", ".join(graphview.channel_names(n))] if x]
+            tip = ui.Tip(eyebrow="node", title=n.label, lines=tuple(rows))
         elif n is not None and n.status:
-            tip = f"{n.label}\n{n.status}"
+            tip = ui.Tip(eyebrow="node", title=n.label, lines=(n.status,))
     if tip:
         ed.suspend()
         ui.tooltip(tip)
