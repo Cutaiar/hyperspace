@@ -388,6 +388,7 @@ class Undo:
         self.redos: list[Step] = []       # the redo stack, newest last
         self.status = ""                  # what the last undo / redo did, for the footer
         self.said_at = 0.0                # the frame clock when `status` was set
+        self.said_over = -1               # `moves()` when it was set
         self._now = 0.0                   # the last tick's clock
         self._frame = 0                   # ticks so far
         self._open: Step | None = None    # the step still collecting changes
@@ -798,6 +799,7 @@ class Undo:
         self._opens = _begun_on(self)
         self.stack.append(step)
         del self.stack[:-LIMIT]
+        _moved()
 
     def _close(self) -> None:
         """End the open step, if any: `settled` becomes the state now, a
@@ -939,6 +941,7 @@ class Undo:
             dst.append(Step(step.label, now, load=step.load, action=step.action,
                             lands=self._read_lands(), then=self._then()))
             del dst[:-LIMIT]
+            _moved()
             left = self._restore(step.before, load=step.load, lands=step.lands, then=then)
             trouble = self.moves.trouble() if "players" in parts else ""
             self._say(f"{verb} {step.label}" + (f" ({LEFT})" if left else "")
@@ -958,6 +961,7 @@ class Undo:
         _load_closed(self, landed=self._will_land())
         self.stack.clear()
         self.redos.clear()
+        _moved()
         self._open, self._absorb, self._action_frame = None, 0, -1
         self._opens = False               # (the latch stays as it was: a clear is no push)
         if self._kept is not None:
@@ -968,6 +972,7 @@ class Undo:
 
     def _say(self, text: str) -> None:
         self.status, self.said_at = text, self._now
+        self.said_over = moves()
 
     # ---- comparing and restoring ----
 
@@ -1196,6 +1201,7 @@ _meta: Undo | None = globals().get("_meta")
 _where = globals().get("_where")
 _focused: Undo | None = globals().get("_focused", _installed)   # what the latch goes by
 _hand: bool = globals().get("_hand", False)   # the person is working the panel (`by_hand`)
+_moves: int = globals().get("_moves", 0)      # every stack's history moves so far (`moves`)
 _room: Undo | None = globals().get("_room")   # the stack of the deck on air (`on_air`)
 _loading: Undo | None = globals().get("_loading")   # a load's step still open (`_await_load`)
 # each environment device's own stack, by its role (`install_device`)
@@ -1385,6 +1391,18 @@ def _begun_on(u: Undo) -> bool:
     if _hand and (u is _installed or u is _meta or any(u is d for d in _devices.values())):
         _focus(u)
     return u is _focused
+
+
+def _moved() -> None:
+    global _moves
+    _moves += 1
+
+
+def moves() -> int:
+    """How many times any stack's history has moved: a step pushed, undone,
+    redone, or the stack cleared. A stack's status stands while this is what
+    it was when the status was set (`Undo.said_over`)."""
+    return _moves
 
 
 def by_hand(on: bool) -> None:

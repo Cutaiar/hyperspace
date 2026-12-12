@@ -20,7 +20,7 @@ from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 from wiredframe import Shows
 
-from hyperspace import devices, graphview, kinect, ui_graph
+from hyperspace import devices, graphview, kinect, ui_graph, ui_graph_layout
 from hyperspace import graph as G
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches
@@ -136,7 +136,7 @@ def test_the_canvas_has_one_node_per_channel_the_patch_has(shell_rig, monkeypatc
     # a channel is the patch's own (no lock on its title), as a modifier or an LFO is
     assert not any(graphview.outside(n) for n in chans)
     assert not [n.id for n in view.nodes if n.kind in ("lfo", "modifier") and graphview.outside(n)]
-    lay = graphview.layout(view, collapsed=lambda nid: True)
+    lay = ui_graph_layout.layout(view, collapsed=lambda nid: True)
     assert [n.id for n in chans if n.id in lay.nodes] == [n.id for n in chans]
     assert not hasattr(lay, "lines")
 
@@ -427,7 +427,7 @@ def test_an_expanded_node_folds_its_unpatched_ports_into_sections():
     assert graphview.sections(n) == ["a", "b"]
     assert [p.id for p in graphview.visible(n)] == ["out", "a1"]
     assert [p.id for p in graphview.visible(n, {("n", "a")})] == ["out", "a1", "a2"]
-    assert graphview.height(n) == (graphview.HEAD_H + graphview.BAND_AIR
+    assert ui_graph_layout.height(n) == (graphview.HEAD_H + graphview.BAND_AIR
                                    + graphview.ROW_H * (2 + 2))
     # a section's ports scattered among the others are drawn together, under one header
     n.ports.append(P("a3", "a3", "in", param="a3", group="a", patched=True))
@@ -448,8 +448,8 @@ def test_a_drop_onto_a_wire_the_page_strokes_is_measured_along_its_points():
                                [(0.0, 0.0, 200.0, 100.0), (-500.0, 0.0, -300.0, 100.0)])
     over = min(track, key=lambda at: at[1])
     assert over[1] < 0.0                                        # it passes over both nodes
-    assert graphview.cable_near(view, pins, over, curves={"c": track}) is view.cables[0]
-    assert graphview.cable_near(view, pins, over) is None
+    assert ui_graph_layout.cable_near(view, pins, over, curves={"c": track}) is view.cables[0]
+    assert ui_graph_layout.cable_near(view, pins, over) is None
 
 
 def test_a_drop_where_two_wires_share_a_line_chooses_neither():

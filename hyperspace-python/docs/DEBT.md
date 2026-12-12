@@ -48,12 +48,12 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a token per role (or per client), issued by the engine, so the token itself names the role (plan 104 §3.3) and a client cannot raise its own role by asking; the discovery file then holds only what its reader may use.
 - **Cost while it stays:** a local process that can read the user's files can claim any admitted role. Harmless while only `performer` and `plugin` are admitted (the same allowlist bar), but an entry that admits `panel` admits it to every reader of the file.
 
-### edit-layer-holds-drawing-aids
+### graph-writes-take-live-objects
 
-- **Where:** `hyperspace/graphview.py`: `cable_near`, `cables_near`, `drop_reach`, `THUMB_H`, `picture_hover`, `auto_layout`, `flow`
-- **What it does now:** the engine's edit layer still holds the GRAPH page's drawing aids: hit tests near a cable, the thumbnail's height, the picture's hover and the canvas's automatic layout. Only the panel calls them (`auto_layout` calls `flow`). `THUMBS` and `thumb_of` are not among them: `graphview.build` sets each node's `thumb` from them, so they are the model's.
-- **The proper fix:** move them beside the page (`ui_graph`, or a panel module of their own) as GRAPH migrates onto the control API and its layout becomes each panel's own.
-- **Cost while it stays:** the edit layer is larger than its verbs, and `tools/panel_reach.py` counts the panel's calls of these aids as reaches into the engine.
+- **Where:** `hyperspace/ui_graph.py:edit_view`, `hyperspace/ui_graph.py:live_cable`, `hyperspace/ui_graph.py:edit_of`, `hyperspace/ui_graph.py:render_edit`, `hyperspace/ui_graph.py:_route_row`
+- **What it does now:** GRAPH draws the client's view of the graph as values (`Surface.graph`), but its writes are still the edit layer's `Edit`, run in the panel's process on the deck's live objects. `edit_of` builds the edit layer's own view of the deck for the writes alone (a second build, whenever `graphview.key` has moved since the last write), and a write that takes a cable (a node inserted, a starter) looks the cable up there by id (`live_cable`); a cable's own writes are cable verbs (`surface/cables.py`); a route's × in the side pane removes the table's row found by its key. Every `Edit` the page makes drops the client's graph read for the frame (`PanelClient.forget_graph`), so a read later in the same frame sees the write.
+- **The proper fix:** GRAPH's remaining writes as commands of the control API (nodes, groups, the picker, the side pane), each naming its cable or node by id under the read's graph `epoch`; then `edit_view`, `live_cable` and `forget_graph` go.
+- **Cost while it stays:** a second view of the deck in memory, built on the first write after the graph moves (about 12 ms on a large rig); a GRAPH write is no command (no compare-and-set, no client label on its undo step); the panel cannot write the graph from another process.
 
 ### device-list-edit-lost-without-library
 
@@ -64,8 +64,8 @@ fix deletes the entry and its pointers.
 
 ### interface-fold-session-only
 
-- **Where:** `hyperspace/ui_graph.py:unfolded_clusters`
-- **What it does now:** whether an interface's analyzers are drawn is the interface node's expanded state, which is page state like every node's: every launch and every reload of the page starts folded.
+- **Where:** `hyperspace/ui_graph.py:view_of`, `hyperspace/graphview.py:interfaces`
+- **What it does now:** whether an interface's analyzers are drawn is the interface node's expanded state, which is page state like every node's (the page's expanded nodes, handed to `Surface.graph`): every launch and every reload of the page starts folded.
 - **The proper fix:** a saved key for it in the show's GRAPH layout, which is a file-format change: a backup before the first rewrite, a mapping that reads an old file, and a test that opens an old file end to end.
 - **Cost while it stays:** a rig worked on with its analyzers drawn unfolds them again each launch.
 
@@ -148,7 +148,7 @@ fix deletes the entry and its pointers.
 ### kinect-pane-device-object
 
 - **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls)
-- **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`) and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`. `tools/panel_reach.py` counts none of it, since a parameter named `dev` is no engine handle, so the module counts no reach.
+- **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`), which GRAPH finds by its node's role in the panel's device list (`ui_graph._kinect_of`: the graph read names a device by its words alone), and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`. `tools/panel_reach.py` counts none of it, since a parameter named `dev` is no engine handle, so the module counts no reach.
 - **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed; GRAPH then hands the pane the device's role, not the device.
 - **Cost while it stays:** the pane cannot be drawn in another process, and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
 

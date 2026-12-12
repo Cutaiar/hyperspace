@@ -360,17 +360,17 @@ def test_a_canvas_route_is_a_row_of_the_patch_table_and_not_of_bindings(rig, mon
     # the cable selected on GRAPH: its ROUTING row in the side pane
     frame(panel, "graph")
     st = ui_graph._state(panel)
-    cable = next(c for c in st["view"].cables if c.ref is b)
+    cable = next(c for c in st["view"].cables if c.kind == "route" and c.ref.key == row_key(b))
     imgui.new_frame()
     imgui.begin("side")
     ui_graph._side(panel, st, st["view"], ("cable", cable))
     imgui.end()
     imgui.end_frame()
-    assert any(x is b for x in drawn)
+    assert any(row_key(x) == row_key(b) for x in drawn)
     table.remove(b)                                   # ROUTING's ×
     frame(panel, "graph")
     view = ui_graph._state(panel)["view"]
-    assert not any(c.ref is b for c in view.cables)
+    assert not any(c.kind == "route" and c.ref.key == row_key(b) for c in view.cables)
     assert view.node(m.id) is not None
 
 
@@ -397,7 +397,7 @@ def test_learn_from_a_port_lands_as_a_cable(rig, monkeypatch):
     frame(panel, "graph")
     view = ui_graph._state(panel)["view"]
     c = next(c for c in cables(view) if c.dst_port == f"mod:{p.id}")
-    assert c.ref is table.owner(p.id) and c.ref.source == "hand:right.y"
+    assert c.ref.key == row_key(table.owner(p.id)) and c.ref.source == "hand:right.y"
     # the pin's menu with the learn armed draws Cancel; another pin just says what it is
     panel.learn.arm(p.id, "hand:right")
     armed = ui_menu.Menu("t.armed")

@@ -16,7 +16,7 @@ from support.undo import boot as undo_boot
 from support.undo import settle
 
 from hyperspace import graph as G
-from hyperspace import graphview, learn, ui_client, ui_graph, ui_routing
+from hyperspace import graphview, learn, ui_client, ui_graph, ui_graph_layout, ui_routing
 from hyperspace.graphmodel import row_key
 from hyperspace.library import Marks
 from hyperspace.outputs import Switches
@@ -75,17 +75,17 @@ def test_cable_nearness_follows_the_drawn_curve_nearest_first():
     view = graphview.View(cables=[graphview.VCable("c", "out:a", "mod:x", kind="route")],
                           pins={"out:a": ("n1", "a"), "mod:x": ("n2", "x")})
     pins = {"out:a": (0.0, 0.0), "mod:x": (300.0, 200.0)}
-    mid = graphview.bezier(pins["out:a"], pins["mod:x"])[8]
-    assert graphview.cable_near(view, pins, mid) is view.cables[0]
-    assert graphview.cable_near(view, pins, (40.0, 80.0)) is None
-    assert graphview.cable_near(view, pins, mid, skip=("n2",)) is None
+    mid = ui_graph_layout.bezier(pins["out:a"], pins["mod:x"])[8]
+    assert ui_graph_layout.cable_near(view, pins, mid) is view.cables[0]
+    assert ui_graph_layout.cable_near(view, pins, (40.0, 80.0)) is None
+    assert ui_graph_layout.cable_near(view, pins, mid, skip=("n2",)) is None
 
     # a wire drawn to a collapsed node's stub is found where it is drawn: by
     # the ends the page drew it between, its own pin not being on the canvas
     stubbed = {"out:a": pins["out:a"], graphview.stub_in("n2"): pins["mod:x"]}
-    assert graphview.cable_near(view, stubbed, mid) is None
+    assert ui_graph_layout.cable_near(view, stubbed, mid) is None
     drawn = {"c": ("out:a", graphview.stub_in("n2"))}
-    assert [c.id for _, c in graphview.cables_near(view, stubbed, mid, ends=drawn)] == ["c"]
+    assert [c.id for _, c in ui_graph_layout.cables_near(view, stubbed, mid, ends=drawn)] == ["c"]
 
     # a dragged node over cables: each within `NEAR` of its centre - or, given
     # its size, through its box - with its distance from the centre, nearest
@@ -99,12 +99,12 @@ def test_cable_nearness_follows_the_drawn_curve_nearest_first():
     pins = {"out:a": (0.0, 8.0), "mod:x": (400.0, 8.0),
             "out:b": (0.0, -3.0), "mod:y": (400.0, -3.0),
             "out:c": (0.0, 300.0), "mod:z": (400.0, 300.0)}
-    under = graphview.cables_near(view, pins, (200.0, 0.0))
+    under = ui_graph_layout.cables_near(view, pins, (200.0, 0.0))
     assert [c.id for _, c in under] == ["high", "low"]
     assert [round(d) for d, _ in under] == [3, 8]
     pins["out:a"], pins["mod:x"] = (0.0, 40.0), (400.0, 40.0)    # out of reach of the centre
-    assert [c.id for _, c in graphview.cables_near(view, pins, (200.0, 0.0))] == ["high"]
-    boxed = graphview.cables_near(view, pins, (200.0, 0.0), size=(100.0, 60.0))
+    assert [c.id for _, c in ui_graph_layout.cables_near(view, pins, (200.0, 0.0))] == ["high"]
+    boxed = ui_graph_layout.cables_near(view, pins, (200.0, 0.0), size=(100.0, 60.0))
     assert [c.id for _, c in boxed] == ["high", "low"]          # the box reaches it
 
 
@@ -492,7 +492,7 @@ def test_the_drag_lights_the_cable_the_drop_will_land_on_at_any_zoom(rig, monkey
     assert (probe["zoom"] > 2.5) == bool(notches)
     _, (_, sy) = node_box(rig, "render:wobble.2")
     # the box's top edge a hair under the wire: a drop by its box, not its centre
-    reach = graphview.drop_reach(probe["zoom"])
+    reach = ui_graph_layout.drop_reach(probe["zoom"])
     pressed, lit = drag_to(rig, probe, "render:wobble.2", (mid[0], mid[1] + sy / 2 + reach * 0.5))
     assert pressed[0] == "render:wobble.2"
     assert lit["best"] == c.id, (lit, probe["zoom"])
@@ -606,7 +606,7 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     frame(panel, "graph")
     st = ui_graph._state(panel)
     view = st["view"]
-    cab = next(x for x in _cables(view) if x.ref.key == row_key(push))
+    cab = next(x for x in _cables(view) if x.kind == "route" and x.ref.key == row_key(push))
     st["pin_xy"] = {cab.src_port: (0.0, 0.0), cab.dst_port: (400.0, 0.0)}
     assert ui_graph.dropped(panel, view, free.id, (500.0, 300.0)) is None    # off the curve
     assert push.source == "lane@analyzer:4"

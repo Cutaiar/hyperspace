@@ -1,7 +1,7 @@
 """The GRAPH page: both graphs on one canvas; the
 modulation edited on it.
 
-`page(panel, dt)` draws `graphview`'s model on one `imgui_node_editor`
+`page(panel, dt)` draws the deck's graph, read as values through the panel's client (`view_of`, `Surface.graph`; the model is `graphmodel`'s), on one `imgui_node_editor`
 canvas: the controllers, the analyzer, the LFOs, the modifiers and the
 macros on the left, the params grouped under the render node that owns
 them, the render graph's own image / geometry / mask cables, the
@@ -182,7 +182,7 @@ a frame node the section has drawn disabled
 A node can be moved: where it is dropped is saved, in the
 loadable patch's ``layout`` for the look's nodes and the show's for the meta controller's
 (`graphview.home`), and the loadable patch (or the show) is dirty. An unplaced
-node takes its place by its cables (`graphview.layout`), left to
+node takes its place by its cables (`ui_graph_layout.layout`), left to
 right, over a ground of dots — one at each crossing of the
 editor's grid, its ruled lines pushed transparent, each grid below the one
 in view fading in as the canvas is zoomed towards it (`_dots`). A node with
@@ -194,7 +194,7 @@ sequencer, the ground, and **external ▸** for what is outside the patch);
 Delete on one brought on that way takes it off again (`take_off`).
 **Tidy** (`tidy`) forgets every position on the
 canvas and lays the nodes all
-out again, each at the size it has (an expanded node stays expanded), left to right by the flow layout (`graphview.flow`:
+out again, each at the size it has (an expanded node stays expanded), left to right by the flow layout (`ui_graph_layout.flow`:
 each node one column past what feeds it, a passing
 cable given a lane in each column it crosses, the order down a column
 picked for the fewest crossings) — one undo step for the positions (`forget`) —
@@ -235,7 +235,7 @@ has no zoom setter, and only the editor's first load reads a zoom. `_canvas`
 makes a temporary file holding just a view (`start_view`) for the editor it
 creates, and `_start_view_read` turns the file off again right after the first
 `ed.begin`, before that frame can save anything. So a zoom is set once per
-editor, and `graphview.SCALE` and every saved position stay as they were.
+editor, and `graphmodel.SCALE` and every saved position stay as they were.
 Nothing else sets one, and a canvas's change of size keeps both the zoom
 (`CanvasSizeMode.center_only`) and the corner (`keep_corner`).
 """
@@ -276,6 +276,7 @@ from . import (
     ui_client,
     ui_fields,
     ui_fx,
+    ui_graph_layout,
     ui_instances,
     ui_interface,
     ui_kinect,
@@ -328,7 +329,7 @@ KIND_COLOURS = {graphmodel.NODE_MODE: imgui.ImVec4(*graphview.NODE_MODE_RGB, 1.0
 DORMANT_ALPHA = 0.22
 THIN, THICK = 1.5, 5.5   # a value cable at rest and at full reading
 WIRE = 3.0               # a render cable, a trigger
-NODE_W = 190.0 * graphview.SCALE    # a node's inner width
+NODE_W = 190.0 * graphmodel.SCALE    # a node's inner width
 DENSITY_STEP = 0.1                  # `canvas_density`: 1.3 lands exactly
 DENSITY_MAX = 4.0
 DENSITY_SETTLE_S = 0.3              # `held_density`
@@ -337,7 +338,7 @@ PIN = 12.0               # a pin's square: a bigger target for a trackpad
 # the canvas is zoomed — the drawn pin stays PIN; the hit rect grows
 # (`pin_hit_size`), held to its row and to the pins beside it
 MIN_PX = 22.0            # a pin's hit target, at least, in screen px at any zoom
-STUB_REACH = (graphview.COL_W - NODE_W) / 2 + PIN   # a stub's hit, outward past the node's edge:
+STUB_REACH = (graphmodel.COL_W - NODE_W) / 2 + PIN   # a stub's hit, outward past the node's edge:
 #                          at most half the gap between two columns, so two columns' stubs never meet
 GROW_LEFT, CENTRED, GROW_RIGHT = -1, 0, 1   # where a pin's hit rect grows from its drawn square
 SIDE_W = 320.0           # the side column's width at first, when the page is wide enough for it
@@ -444,7 +445,7 @@ XFADE_W, SECONDS_W = 200.0, 56.0     # the head's crossfade slider and its secon
 XFADE_MIN_W = 120.0                  # …the narrowest it is squeezed to, on a narrow panel
 # a picture node's body is the picture it makes — its
 # thumbnail (`outputs.PreviewTextures`) in a box at the node's width
-# (`graphview.THUMB_H` tall), fitted whole; a geometry's scene picture is
+# (`ui_graph_layout.THUMB_H` tall), fitted whole; a geometry's scene picture is
 # drawn at `FAINT_PIC` of its brightness (`graphview.THUMB_FAINT`)
 FAINT_PIC = 0.4
 THUMB_GROUND = (0.0, 0.0, 0.0, 1.0)    # the box before (or without) a picture
@@ -862,14 +863,14 @@ TIDIED_IDLE = " · {i} idle off the canvas"
 ALREADY_TIDY = "already tidy"
 
 
-def laid_out(st: dict, view: graphmodel.View, stored=None) -> graphview.Layout:
-    """`graphview.layout` with this page's state: a collapsed node its
+def laid_out(st: dict, view: graphmodel.View, stored=None) -> ui_graph_layout.Layout:
+    """`ui_graph_layout.layout` with this page's state: a collapsed node its
     title and lines, an expanded one its ports, the idle nodes brought
     on (`reveal_node`) under the rest; a node the preset only view hides takes no room (a
     folded group's member still does: its group's node sits where it is)."""
     hidden = (frozenset(st.get("hide", ())) - frozenset(graphmodel.folded(view))
               - frozenset(graphmodel.folded_clusters(view)))
-    return graphview.layout(
+    return ui_graph_layout.layout(
         view, stored, st["unfolded"], collapsed=lambda nid: collapsed(st, nid),
         revealed=st.get("revealed", ()),
         shown=lambda nid: nid not in hidden)
@@ -2595,7 +2596,7 @@ def _canvas(panel, st: dict, view: graphmodel.View, size: imgui.ImVec2,
     # all three from the renderer the canvas reads: `picture_sources`)
     st["thumbs"], st["preview"], st["gpu_ms"] = picture_sources(panel)
     st["thumb_hover"] = st["chip_hover"] = None
-    imgui.push_font(None, ui.FONT_BASE * graphview.SCALE)    # the canvas's own text size
+    imgui.push_font(None, ui.FONT_BASE * graphmodel.SCALE)    # the canvas's own text size
     density = imgui.internal.get_font_rasterizer_density()
     imgui.internal.set_font_rasterizer_density(held_density(st, canvas_density(density, st["zoom"])))
     _dots(st)                           # the ground, behind everything
@@ -2954,7 +2955,7 @@ def _ring(st: dict, pin: str) -> float:
 
 
 def _pin(st: dict, pin: str, kind, port: graphmodel.VPort, stub: str, drawn: set[str],
-         room: tuple[float, float] = (PIN, graphview.ROW_H), grow: int = CENTRED) -> None:
+         room: tuple[float, float] = (PIN, graphmodel.ROW_H), grow: int = CENTRED) -> None:
     """One pin: a `PIN` square drawn, its hit rect `pin_hit_size` within
     `room` (across, down) — centred on the square, or (`grow`) out from
     its left or right edge, a stub's way past the node's edge where
@@ -3085,11 +3086,11 @@ def _stub(st: dict, pin: str, kind, drawn: set[str]) -> None:
     stub right: the chevron and the label keep their room), and down to
     the title line."""
     _pin(st, pin, kind, graphmodel.VPort(pin, "", ""), "", drawn,
-         room=(STUB_REACH, graphview.HEAD_H),
+         room=(STUB_REACH, graphmodel.HEAD_H),
          grow=GROW_LEFT if kind == ed.PinKind.input else GROW_RIGHT)
 
 
-def _node_boxes(st: dict, view: graphmodel.View) -> list[graphview.Box]:
+def _node_boxes(st: dict, view: graphmodel.View) -> list[ui_graph_layout.Box]:
     """Every drawn node's box this frame, in canvas units."""
     out = []
     for n in view.nodes:
@@ -3628,7 +3629,7 @@ def _node(st: dict, n: graphmodel.VNode, drawn: set[str]) -> None:
 GROUP_TINT = imgui.ImVec4(0.38, 0.72, 1.0, 0.07)     # an open group's region, under its nodes
 GROUP_EDGE = imgui.ImVec4(0.38, 0.72, 1.0, 0.40)
 GROUP_TITLE = imgui.ImVec4(0.38, 0.72, 1.0, 0.22)    # its title bar
-GROUP_BAR = graphview.ROW_H                          # the title bar's height, canvas units
+GROUP_BAR = graphmodel.ROW_H                          # the title bar's height, canvas units
 REGION = "region:"                                   # an open group's title node: region:group.1
 OPEN_GROUP_TIP = "Open this group in place: its nodes where they sit, every cable drawn"
 FOLD_GROUP_TIP = ("Fold this group: one node, its inside cables folded away until it is "
@@ -3785,12 +3786,12 @@ def _laid(panel, st: dict, nid: str, maps: tuple | None = None):
 def _size(st: dict, nid: str) -> tuple[float, float]:
     sz = ed.get_node_size(ed.NodeId(_id(st, "n:" + nid)))
     return ((float(sz.x) if sz.x > 0 else NODE_W),
-            (float(sz.y) if sz.y > 0 else graphview.HEAD_H))
+            (float(sz.y) if sz.y > 0 else graphmodel.HEAD_H))
 
 
 def group_area(st: dict, g, positions) -> tuple[float, float, float, float] | None:
     """An open group's region on the canvas from its members' `positions`
-    (canvas units): their rect, `graphview.GAP` round it and the title bar
+    (canvas units): their rect, `graphmodel.GAP` round it and the title bar
     above."""
     area = graphview.region(g.rect(positions, lambda nid: _size(st, nid)))
     if area is None:
@@ -4464,7 +4465,7 @@ def _drop_target(panel, st: dict, view: graphmodel.View) -> None:
     if not slug:
         return
     m = imgui.get_mouse_pos()                  # canvas units, inside the editor
-    near = graphview.cables_near(view, st["pin_xy"], (m.x, m.y), kinds=("render",),
+    near = ui_graph_layout.cables_near(view, st["pin_xy"], (m.x, m.y), kinds=("render",),
                                  curves=st.get("curves"))     # (the page's own stroke where it is drawn)
     if not near:
         return
@@ -4494,7 +4495,7 @@ DROP_SHARED = "two cables run together here: drop where the one you mean runs al
 
 def shared_drop(near: list[tuple[float, graphmodel.VCable]]) -> graphmodel.VCable | None:
     """The cable a drop under the pointer is for, of `near`
-    (`graphview.cables_near`'s answer, nearest first): the nearest — or
+    (`ui_graph_layout.cables_near`'s answer, nearest first): the nearest — or
     None where the next is as near (`ONTO_TIE`), as two wires are along
     a run they share, since the pointer cannot say
     which of them is meant."""
@@ -4689,7 +4690,7 @@ def _chip(st: dict, n: graphmodel.VNode, p0, hovered: bool) -> None:
 def _where(st: dict, nid: str):
     k = ed.NodeId(_id(st, "n:" + nid))
     p, sz = ed.get_node_position(k), ed.get_node_size(k)
-    h = sz.y if sz.y > 0 else graphview.HEAD_H + graphview.THUMB_H
+    h = sz.y if sz.y > 0 else graphmodel.HEAD_H + ui_graph_layout.THUMB_H
     return (float(p.x), float(p.y)), (float(sz.x) if sz.x > 0 else NODE_W, float(h))
 
 
@@ -4740,7 +4741,7 @@ def _body_of(st: dict, n: graphmodel.VNode):
 
 def _thumb(st: dict, n: graphmodel.VNode, last: bool = False) -> None:
     """Node `n`'s picture as its body: a black box from the title band's
-    foot down `graphview.THUMB_H` of the node's content, and from one side
+    foot down `ui_graph_layout.THUMB_H` of the node's content, and from one side
     of the node to the other inside its border — no padding over it or
     beside it — the thumbnail fitted whole in it (`backdrop_rect`) at its
     shade. Where the picture is the `last` thing in its node (a collapsed
@@ -4748,7 +4749,7 @@ def _thumb(st: dict, n: graphmodel.VNode, last: bool = False) -> None:
     p0 = imgui.get_cursor_screen_pos()
     if st.get("rec") is not None:               # `_node_shown`
         st["rec"].thumb = (p0.x, p0.y)
-    imgui.dummy(imgui.ImVec2(NODE_W, graphview.THUMB_H))
+    imgui.dummy(imgui.ImVec2(NODE_W, ui_graph_layout.THUMB_H))
     hovered = imgui.is_item_hovered()
     if hovered:                                 # the hover gives details
         st["thumb_hover"] = n.id
@@ -4758,7 +4759,7 @@ def _thumb(st: dict, n: graphmodel.VNode, last: bool = False) -> None:
     q0 = imgui.ImVec2(p0.x - pad.x + edge, p0.y - imgui.get_style().item_spacing.y)
     # the node closes one item gap and its bottom padding under its last row
     foot = imgui.get_style().item_spacing.y + pad.w - edge if last else 0.0
-    q1 = imgui.ImVec2(p0.x + NODE_W + pad.z - edge, p0.y + graphview.THUMB_H + foot)
+    q1 = imgui.ImVec2(p0.x + NODE_W + pad.z - edge, p0.y + ui_graph_layout.THUMB_H + foot)
     round_ = max(style.node_rounding - edge, 0.0) if last else 0.0
     bottom = int(imgui.ImDrawFlags_.round_corners_bottom) if last else 0
     dl = imgui.get_window_draw_list()
@@ -4882,7 +4883,7 @@ def _port(st: dict, port: graphmodel.VPort, drawn: set[str]) -> None:
         imgui.same_line(NODE_W - PIN)
         _mid(y0, row, PIN)
         _pin(st, port.pins[0], ed.PinKind.output, port, "", drawn,   # out past the node's edge
-             room=(STUB_REACH, graphview.ROW_H), grow=GROW_RIGHT)
+             room=(STUB_REACH, graphmodel.ROW_H), grow=GROW_RIGHT)
         return
     pitch = PIN + imgui.get_style().item_spacing.x    # base / mod / depth, side by side
     for i, pin in enumerate(port.pins):
@@ -4890,7 +4891,7 @@ def _port(st: dict, port: graphmodel.VPort, drawn: set[str]) -> None:
         if i:
             imgui.same_line(i * pitch)
         _mid(y0, row, PIN)
-        _pin(st, pin, ed.PinKind.input, port, stub, drawn, room=(pitch, graphview.ROW_H))
+        _pin(st, pin, ed.PinKind.input, port, stub, drawn, room=(pitch, graphmodel.ROW_H))
     imgui.same_line(len(port.pins) * pitch)
     _mid(y0, row, words)
     imgui.text_colored(ui.TEXT if port.patched else ui.DIM, text)
@@ -4957,10 +4958,10 @@ def soft_curve(a: tuple, b: tuple, steps: int = 28) -> list[tuple]:
         h = max(SOFT_MIN, min(SOFT_MAX, dx / 2))
     else:
         h = max(SOFT_BACK, min(SOFT_BACK_MAX, SOFT_BACK + (-dx) / 4 + abs(by - ay) / 4))
-    return graphview.cubic(a, (ax + h, ay), (bx - h, by), b, steps)
+    return ui_graph_layout.cubic(a, (ax + h, ay), (bx - h, by), b, steps)
 
 
-def back_way(a: tuple, b: tuple, boxes: list[graphview.Box]) -> tuple[float, int]:
+def back_way(a: tuple, b: tuple, boxes: list[ui_graph_layout.Box]) -> tuple[float, int]:
     """Where a wire from out pin `a` back to in pin `b` passes the nodes
     between them (`boxes`, canvas units): the height it runs at,
     `BACK_CLEAR` under the lowest or over the highest of those its run
@@ -4970,13 +4971,13 @@ def back_way(a: tuple, b: tuple, boxes: list[graphview.Box]) -> tuple[float, int
     span = [bx_ for bx_ in boxes if bx_[0] < hi and bx_[2] > lo]
     if not span:
         return (ay + by) / 2, 1
-    floor = max(q[3] for q in span) + graphview.BACK_CLEAR
-    roof = min(q[1] for q in span) - graphview.BACK_CLEAR
+    floor = max(q[3] for q in span) + ui_graph_layout.BACK_CLEAR
+    roof = min(q[1] for q in span) - ui_graph_layout.BACK_CLEAR
     down, up = (floor - ay) + (floor - by), (ay - roof) + (by - roof)
     return (floor, 1) if down <= up else (roof, -1)
 
 
-def wire_path(style: str, a: tuple, b: tuple, boxes: list[graphview.Box],
+def wire_path(style: str, a: tuple, b: tuple, boxes: list[ui_graph_layout.Box],
               lane: int = 0) -> list[tuple]:
     """An `OWN_STYLES` wire's points from out pin `a` to in pin `b` (canvas
     positions), `boxes` the drawn nodes'. SOFT is `soft_curve`. STRAIGHT
@@ -5060,7 +5061,7 @@ def wire_under(curves: dict[str, list], thick: dict[str, float], at: tuple,
     within `reach` of its edge (`thick`: id → its width); None."""
     best, best_d = None, None
     for wid, points in curves.items():
-        d = min((graphview._seg_dist(at, p, q) for p, q in itertools.pairwise(points)),
+        d = min((ui_graph_layout._seg_dist(at, p, q) for p, q in itertools.pairwise(points)),
                 default=None)
         if d is None:
             continue
@@ -5209,7 +5210,7 @@ def stripes(curve: list[tuple], wide: float,
 def _stripe(st: dict, b: graphmodel.VBundle, a: str, z: str) -> None:
     """What tells a bundle from a cable at a glance: dark stripes on its
     wire (`stripes`), along the curve the widget draws between pins `a`
-    and `z` (`graphview.bezier`) or the page's own (`st["curves"]`); fainter
+    and `z` (`ui_graph_layout.bezier`) or the page's own (`st["curves"]`); fainter
     with a dormant bundle. The stripes are kept while the wire's ends and
     width hold, and not drawn zoomed out (`st["far"]`), where they are too
     small to see."""
@@ -5222,7 +5223,7 @@ def _stripe(st: dict, b: graphmodel.VBundle, a: str, z: str) -> None:
     held = st.setdefault("stripe_quads", {}).get(b.id)
     if held is None or held[0] != key:
         # (many short pieces: a stripe keeps to the curve where it bends)
-        curve = own or graphview.bezier(xy[a], xy[z], steps=48)
+        curve = own or ui_graph_layout.bezier(xy[a], xy[z], steps=48)
         held = st["stripe_quads"][b.id] = (key, [
             (imgui.ImVec2(*p0), imgui.ImVec2(*p1), imgui.ImVec2(*p2), imgui.ImVec2(*p3))
             for p0, p1, p2, p3 in stripes(curve, wide, clear=2 * PIN)])
@@ -5398,6 +5399,7 @@ def render_edit(panel) -> graphview.Edit:
     gs = getattr(getattr(lib, "loaded_patch", None), "graph", None)
     rg = getattr(getattr(panel, "renderer", None), "_graph", None)
     e = graphview.Edit(graph=gs, render=rg, push=lambda label: undo.push(label, load=True))
+    _writes(panel)
     e.slots = getattr(panel, "outputs", None) or ()     # (a window's name)
     e.show = getattr(lib, "install", None)
     e.loaded_patch = getattr(lib, "loaded_patch", None)           # (the bus cuts are the loadable patch's)
@@ -5730,7 +5732,7 @@ def node_below(st: dict, nid: str) -> tuple[float, float] | None:
     if size.y <= 0:
         return None
     p = ed.get_node_position(k)
-    return (p.x, p.y + size.y + graphview.GAP)
+    return (p.x, p.y + size.y + graphmodel.GAP)
 
 
 def add_feedback_after(panel, name: str, port: str, at=None) -> str | None:
@@ -6561,6 +6563,7 @@ def _route_row(panel, router, view: graphmodel.View, c: graphmodel.VCable) -> No
             if ui_routing._row(panel, router, c.ref, k):
                 undo.push(f"delete route {c.ref.source} → {c.ref.target}")
                 router.table.remove(rows[k])
+                _writes(panel)
             return
     imgui.text_wrapped(cable_tip(view, c))
 
@@ -6635,7 +6638,16 @@ def edit_of(panel, view: graphmodel.View | None = None) -> graphview.Edit | None
     e.show = getattr(lib, "install", None)              # (the meta controller's wires)
     # a modifier or a voice deleted leaves its group at once
     e.loaded_patch = getattr(lib, "loaded_patch", None)
+    _writes(panel)
     return e
+
+
+def _writes(panel) -> None:
+    """An edit made here writes the deck in place, not through the client:
+    the client's graph is read again at its next ask (`PanelClient.forget_graph`)."""
+    client = ui_client.of(panel)
+    if client is not None:
+        client.forget_graph()
 
 
 def edit_view(panel) -> graphview.View | None:
@@ -6958,7 +6970,7 @@ def _carry_drop(panel, st: dict, view: graphmodel.View) -> None:
 
 
 # a new loadable patch's chain sits this far in from the view's top-left corner
-IN_VIEW_MARGIN = (graphview.GAP, graphview.HEAD_H * 2)
+IN_VIEW_MARGIN = (graphmodel.GAP, graphmodel.HEAD_H * 2)
 
 
 def in_view(panel) -> tuple[float, float]:
@@ -7222,7 +7234,7 @@ def dropped(panel, view: graphmodel.View, nid: str, centre, size=None,
     near as each other: a chooser opens (`st["onto"]`, `put_onto`) and
     nothing changes until one is picked. Returns the cable it went into,
     or None. `zoom` (canvas units a screen px) grows how near is near:
-    `graphview.drop_reach`."""
+    `ui_graph_layout.drop_reach`."""
     plan = onto_plan(panel, view, nid, centre, size, lift, zoom)
     return None if plan is None else drop_plan(panel, view, plan)
 
@@ -7314,7 +7326,7 @@ def onto_plan(panel, view: graphmodel.View, nid: str, centre, size=None,
     st = _state(panel)
     pins = st["pin_xy"]
     mine = view.cables_of(nid)
-    near = graphview.drop_reach(zoom)           # never under NEAR screen px zoomed out
+    near = ui_graph_layout.drop_reach(zoom)           # never under NEAR screen px zoomed out
     plan = {"node": nid, "hot": not mine or lift, "lift": False, "lit": [], "best": None,
             "tie": [], "refused": {}, "hint": "", "cold": set(), "ask": (), "source": False}
     kinds = graphmodel.CABLE_KINDS               # every cable: the wrong ones refused in words
@@ -7326,7 +7338,7 @@ def onto_plan(panel, view: graphmodel.View, nid: str, centre, size=None,
         cold = _cold(panel, st, view, n, never)
         whys = onto_refusals(panel) if never is None and cold else {}
         ok, refused = [], {}
-        for d, c in graphview.cables_near(view, pins, centre, near, kinds=kinds,
+        for d, c in ui_graph_layout.cables_near(view, pins, centre, near, kinds=kinds,
                                           skip={nid}, size=size, curves=st.get("curves"), ends=ends):
             if c.kind != "render":
                 refused[c.id] = never or PICTURE_ON_VALUE.format(node=n.label)
@@ -7341,7 +7353,7 @@ def onto_plan(panel, view: graphmodel.View, nid: str, centre, size=None,
         cold = _cold(panel, st, view, n, None)
         ok, refused = [], {}
         # (only a cable with a source to take: `insert_modifier`'s rule)
-        for d, c in graphview.cables_near(view, pins, centre, near, kinds=kinds,
+        for d, c in ui_graph_layout.cables_near(view, pins, centre, near, kinds=kinds,
                                           skip=(nid,), size=size, curves=st.get("curves"), ends=ends):
             if c.kind == "render":
                 refused[c.id] = MOD_ON_PICTURE
