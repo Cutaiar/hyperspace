@@ -2174,7 +2174,7 @@ a picture is drawn as that picture, collapsed or expanded: a thumbnail in a
   `thumbnails · N copied · K repainted · M kept`. A node that painted
   straight into its consumer is repainted at full size for its thumbnail,
   which costs more.
-- **The hover.** On the picture, the hover is `graphview.picture_hover`:
+- **The hover.** On the picture, the hover is `ui_graph.picture_hover`:
   the title, `summary`'s lines, `W×H picture`, and `gpu N.NN ms` from
   `Renderer.stats["gpu_ms"]`.
 - **The tint switch.** In the head's canvas menu, **pictures · tint cables**
@@ -2183,7 +2183,7 @@ a picture is drawn as that picture, collapsed or expanded: a thumbnail in a
   asynchronously (a 16×16 pass into a pixel buffer, collected next frame,
   each node once a second). `ui_graph.tint` then leans each picture
   cable's red by at most 20° toward that hue, and `COLOURS` is unchanged.
-- **The flow layout** (2026-11-19). `graphview.flow` lays the canvas out
+- **The flow layout** (2026-11-19). `ui_graph_layout.flow` lays the canvas out
   for `layout`, and so for a tidy, in four steps: columns (`_ranks`: by the
   cables alone, whatever a node's kind — a node one past the deepest node
   feeding it, one fed by nothing just left of the nearest node it feeds,

@@ -3666,8 +3666,10 @@ def group_edit(panel) -> graphview.Edit | None:
 def _group_said(panel, e: graphview.Edit, why: str | None) -> str | None:
     st = _state(panel)
     _note(st, why)
-    if why is None and e.said:
-        st["said"] = e.said
+    if why is None:
+        _writes(panel)
+        if e.said:
+            st["said"] = e.said
     return why
 
 
@@ -4324,6 +4326,7 @@ def wire_as_saved(panel, gid: str) -> str | None:
     if e is None:
         return None
     why = e.wire_as_saved(gid)
+    _writes(panel)
     st = _state(panel)
     st["note"] = why or ""
     st["said"] = e.said if e.said else ""
@@ -4339,6 +4342,7 @@ def take_over(panel, asked: graphview.TakeOver) -> str | None:
         return None
     e.said = ""
     why = e.wire_taking_over(asked)
+    _writes(panel)
     st = _state(panel)
     st["take_over_plan"] = None     # (a refused plan is read again, not drawn again)
     st["note"] = why or ""
@@ -5398,7 +5402,6 @@ def render_edit(panel) -> graphview.Edit:
     gs = getattr(getattr(lib, "loaded_patch", None), "graph", None)
     rg = getattr(getattr(panel, "renderer", None), "_graph", None)
     e = graphview.Edit(graph=gs, render=rg, push=lambda label: undo.push(label, load=True))
-    _writes(panel)
     e.slots = getattr(panel, "outputs", None) or ()     # (a window's name)
     e.show = getattr(lib, "install", None)
     e.loaded_patch = getattr(lib, "loaded_patch", None)           # (the bus cuts are the loadable patch's)
@@ -5414,6 +5417,7 @@ def _render_said(panel, e: graphview.Edit, fn, st: dict | None = None) -> str | 
     _note(st, why)
     if why is None:
         st["said"] = e.said
+        _writes(panel)
     return why
 
 
@@ -6638,13 +6642,14 @@ def edit_of(panel, view: graphmodel.View | None = None) -> graphview.Edit | None
     e.show = getattr(lib, "install", None)              # (the meta controller's wires)
     # a modifier or a voice deleted leaves its group at once
     e.loaded_patch = getattr(lib, "loaded_patch", None)
-    _writes(panel)
     return e
 
 
 def _writes(panel) -> None:
-    """An edit made here writes the deck in place, not through the client:
-    the client's graph is read again at its next ask (`PanelClient.forget_graph`)."""
+    """An edit landed here wrote the deck in place, not through the client:
+    the client's graph is read again at its next ask (`PanelClient.forget_graph`).
+    Only a landing drops the read: an `Edit` made to ask a refusal (a drag's,
+    each frame) leaves it."""
     client = ui_client.of(panel)
     if client is not None:
         client.forget_graph()
@@ -6729,7 +6734,9 @@ def _act(panel, label: str, why: str | None, fn, *, load: bool = False):
     if why is not None:
         return _settle(panel, graphview.Refusal(why))
     undo.push(label, load=load)
-    return _settle(panel, fn())
+    res = fn()
+    _writes(panel)
+    return _settle(panel, res)
 
 
 def _name(view: graphmodel.View | None, pin: str) -> str:
