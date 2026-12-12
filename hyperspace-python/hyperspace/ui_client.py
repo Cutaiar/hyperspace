@@ -595,10 +595,13 @@ class PanelClient:
         self._playlist = ()
         return self.send_batch(Batch(self.me.id, tuple(commands), label), heard)
 
-    def drag(self, key: str, *commands: Command, label: str = "", linger: float = 0.0) -> None:
+    def drag(self, key: str, *commands: Command, label: str = "", linger: float = 0.0,
+             heard: Callable[[Reply], object] | None = None) -> None:
         """`commands` as this frame's write of drag `key`: its gesture begun
         by the first, performed by each later one, ended once no button is
-        down and `linger` seconds have passed with no write."""
+        down and `linger` seconds have passed with no write. `heard` is handed
+        the write's reply (a newer perform's taking its place says so:
+        ``superseded`` in its results)."""
         self._wrote(commands)
         now = self.seconds()
         got = self.drags.get(key)
@@ -606,11 +609,12 @@ class PanelClient:
             self._n += 1
             gid = f"{key}#{self._n}"
             self.drags[key] = (gid, now, linger)
-            self.send_batch(Batch(self.me.id, tuple(commands), label, gesture=gid, phase="begin"))
+            self.send_batch(Batch(self.me.id, tuple(commands), label, gesture=gid, phase="begin"),
+                            heard)
         else:
             self.drags[key] = (got[0], now, linger)
             self.send_batch(Batch(self.me.id, tuple(commands), label, gesture=got[0],
-                                  phase="perform"))
+                                  phase="perform"), heard)
 
     def _wrote(self, commands: tuple[Command, ...]) -> None:
         """What a `set` by value, by norm or on writes, read back by `base`

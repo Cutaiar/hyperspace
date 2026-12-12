@@ -147,8 +147,8 @@ class Editor:
     size: tuple[int, int] = DEFAULT_SIZE      # the window's, in px
     flips: tuple[bool, bool] = (False, False)
     stored: Surface = surfaces.NONE  # the display's surface as last read
-    seen: Surface | None = None      # …the object it was, to tell a new row
-    chosen: tuple = ()               # (a surface sent to be chosen, the frame it was sent)
+    seen: Surface | None = None      # …as the frame before read it, to tell a new row
+    chosen: list = field(default_factory=list)  # surfaces sent to be chosen, not yet read back
     sends: list = field(default_factory=list)   # (surface, label) to choose, this frame
     drag: tuple = ()                 # (gesture key, its draft, label), this frame
     shown: dict = field(default_factory=dict)   # what the projector was last told
@@ -255,17 +255,17 @@ def marks(s: Surface, e: Editor) -> tuple[tuple[float, float, int], ...]:
 # ---------------------------------------------------------------- choosing
 
 def _now(e: Editor) -> Surface:
-    """The surface as the editor draws it: a drag's draft, else what it chose this frame,
-    else the display's as read."""
+    """The surface as the editor draws it: a drag's draft, else the last it chose that has
+    not landed yet, else the display's as read."""
     if e.draft is not None:
         return e.draft
-    return e.chosen[0] if e.chosen else e.stored
+    return e.chosen[-1] if e.chosen else e.stored
 
 
 def _choose(e: Editor, s: Surface, label: str) -> None:
     """`s` chosen: one step, sent when the frame's editor is drawn (`_send`)."""
     e.sends.append((s, label))
-    e.chosen = (s, imgui.get_frame_count())
+    e.chosen.append(s)
     e.draft = None
 
 
@@ -282,18 +282,30 @@ def _let_go(e: Editor, label: str) -> None:
 
 
 def _follow(e: Editor, stored: Surface) -> None:
-    """The display's surface as read this frame. A row the editor did not choose drops the
-    selection, which names handles by place; a choice is the editor's for the frame it was
-    sent in alone (it has landed, or been refused, by the next)."""
-    if stored is not e.seen:
-        mine = bool(e.chosen) and e.chosen[0] == stored
-        if e.seen is not None and not mine:
+    """The display's surface as read this frame. A row the editor chose is read back, and
+    what it chose before it has landed or been refused; any other new row (an undo, the
+    other Mac's) drops the selection, which names handles by place."""
+    if stored is not e.seen and stored != e.seen:
+        mine = next((i for i, s in enumerate(e.chosen) if s == stored), None)
+        if mine is not None:
+            del e.chosen[:mine + 1]
+        elif e.seen is not None:
             e.picked, e.welded, e.adding, e.draft = (), (), None, None
             e.points, e.gesture, e.resizing = (), (), None
-        e.seen = stored
-    e.stored = stored
-    if e.chosen and e.chosen[1] != imgui.get_frame_count():
-        e.chosen = ()
+            e.chosen.clear()
+    e.seen = e.stored = stored
+
+
+def _refused(e: Editor, chosen: Surface | None = None):
+    """What a reply to the editor's write does: a choice refused is no longer awaited, and
+    what the projector shows is sent again whole, since that write may have carried it."""
+    def heard(reply) -> None:
+        if reply.ok and not any(r.get("superseded") for r in reply.results):
+            return
+        e.shown.clear()
+        if chosen is not None and not reply.ok:
+            e.chosen[:] = [s for s in e.chosen if s is not chosen]
+    return heard
 
 
 def _send(panel, e: Editor, *, handles: bool = True) -> None:
@@ -309,19 +321,21 @@ def _send(panel, e: Editor, *, handles: bool = True) -> None:
     e.sends, e.drag = [], ()
     if client is None:
         return
-    view = [Command("surface_editor", e.tag, show)] if show else []
     e.shown.update(show)
+    view = [Command("surface_editor", e.tag, show)] if show else []
     if drag:
+        # whole, as a newer frame of the drag takes the place of this one while it waits
         key, draft, label = drag
         client.drag(key, Command("surface", e.tag, {"surface": surfaces.row_of(draft, 0.0),
-                                                     "held": True}), *view, label=label)
+                                                     "held": True}),
+                    Command("surface_editor", e.tag, want), label=label, heard=_refused(e))
         view = []
     for chosen, label in sends:
         client.send(Command("surface", e.tag, {"surface": surfaces.row_of(chosen, 0.0)}), *view,
-                    label=label)
+                    label=label, heard=_refused(e, chosen))
         view = []
     if view:
-        client.send(*view, label="surface editor")
+        client.send(*view, label="surface editor", heard=_refused(e))
 
 
 def _handles(s: Surface, e: Editor, which: str) -> list[tuple[tuple, surfaces.Point]]:

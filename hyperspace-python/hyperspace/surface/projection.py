@@ -28,8 +28,10 @@ Verbs:
   handles, ``marks`` (``[x, y, kind]``, `outputs.MARK_*`). No undo step; it
   may join a ``surface`` drag's batch, so a frame of a drag is one batch.
 
-Each is refused in the rows' words while nothing could keep an edit, and
-neither names a param. `Running` is duck-typed."""
+A ``surface`` is refused in the rows' words while nothing could keep an edit
+(`SurfaceList.refusal`); ``surface_editor`` is not, so the editor still shows
+those words and takes its handles off the projector. Neither names a param.
+`Running` is duck-typed."""
 
 from __future__ import annotations
 

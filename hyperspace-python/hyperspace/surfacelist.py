@@ -193,6 +193,7 @@ class SurfaceList:
         self._local = Worker("surfaces: this Mac")
         self._local_lock = threading.Lock()
         self._closing = False
+        self._moved: set[str] = set()     # rows the other Mac changed, until `landed`
         self._done: deque[_Seen] = deque()
         self._asked = False
         self._asked_at = 0.0
@@ -257,9 +258,10 @@ class SurfaceList:
             return ()
         s = e.draft if e.draft is not None else self.get(tag)
         sl = s.slices[min(max(e.slice, 0), len(s.slices) - 1)]
-        if not e.card_of or e.card_of[0] != sl:
-            e.card_of = (sl, surfaces.card_grid(sl))
-        return e.card_of[1]
+        have = getattr(e, "card_of", ())
+        if not have or have[0] != sl:
+            have = e.card_of = (sl, surfaces.card_grid(sl))
+        return have[1]
 
     def row(self, tag: str) -> dict | None:
         """The display `tag`'s row as the file holds it, None with no row. Never changed in
@@ -288,6 +290,12 @@ class SurfaceList:
             self._note(f"surfaces: {self.refusal()}")
             return False
         return self._choose(placement.memory(tag), s)
+
+    def landed(self) -> dict[str, Surface]:
+        """The rows the other Mac changed since this was last asked, by the display's memory,
+        as `held` has them."""
+        moved, self._moved = getattr(self, "_moved", set()), set()
+        return {key: self._surface(key, key) for key in moved if key in self.rows}
 
     def put_held(self, held: dict[str, Surface]) -> None:
         """Each display's surface as `held` (`held`'s) has it, chosen now where it differs; a
@@ -358,6 +366,8 @@ class SurfaceList:
         landed = merged(r.rows, self.rows)
         before = self.rows
         self.rows = {t: (self.rows[t] if self.rows.get(t) == e else e) for t, e in landed.items()}
+        self._moved = {*getattr(self, "_moved", ()), *(t for t, e in self.rows.items()
+                                                     if before.get(t) is not e)}
         ed = self.editing
         if ed is not None:
             key = placement.memory(ed.tag)
@@ -462,8 +472,11 @@ class SurfaceList:
 
 class Kept:
     """The displays' surfaces as the meta controller's undo stack holds them (`undo.Undo.aside`):
-    a step's before and after, and what a restore chooses again through `SurfaceList.set`,
-    which stamps it later than any row it replaces, so the merge keeps it."""
+    every row's surface, by the display's memory. A restore chooses each surface that differs
+    again (`SurfaceList.put_held`), stamped later than the row it replaces so the merge keeps
+    it; a display with no row then gets `surfaces.NONE`. While the rows can keep no edit
+    (`SurfaceList.refusal`) a restore is refused in those words. What the other Mac chose
+    (`SurfaceList.landed`) is no step of this Mac's."""
 
     KEY = "surfaces"
 
@@ -475,3 +488,9 @@ class Kept:
 
     def put(self, doc: dict[str, Surface]) -> None:
         self.store.put_held(doc)
+
+    def refuses(self) -> str | None:
+        return self.store.refusal() or None
+
+    def landed(self) -> dict[str, Surface]:
+        return self.store.landed()

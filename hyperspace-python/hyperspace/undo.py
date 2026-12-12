@@ -343,8 +343,11 @@ class Undo:
     `put(doc, kept)`, called when a restore writes any of `ids`.
     `aside` (optional: `surfacelist.Kept`, held with `holds`) is one more part a step holds
     and puts back, kept in a file no row or param is in: `KEY`, its name in a label;
-    `doc()`, a value to compare and hold, read every frame, so cheap; `put(doc)` to
-    restore it.
+    `doc()`, a dict to compare and hold, read every frame, so cheap; `put(doc)` to
+    restore it; `refuses()`, the words why it may not be put back now (else None, and the
+    step stays where it is); `landed()`, the entries the other Mac changed since it was
+    last asked. Those are no step: every state held is moved onto them (`_rebase`), so an
+    undo puts back only what this Mac changed.
     """
 
     only = None      # on the class: a live `Undo` from before a hot reload has it
@@ -594,6 +597,22 @@ class Undo:
     def _aside_doc(self):
         return self.aside.doc() if self.aside is not None else None
 
+    def _rebase(self) -> None:
+        """What the other Mac changed in `aside`, written into every state held, as if it
+        had always been so: it opens no step, and no restore takes it back."""
+        landed = getattr(self.aside, "landed", None)
+        moved = landed() if landed is not None else None
+        if not moved:
+            return
+        for step in [*self.stack, *self.redos]:
+            if isinstance(getattr(step.before, "aside", None), dict):
+                step.before = replace(step.before, aside={**step.before.aside, **moved})
+        settled = self._settled
+        if isinstance(getattr(settled, "aside", None), dict):
+            self._settled = replace(settled, aside={**settled.aside, **moved})
+        if len(self._fp) > 10 and isinstance(self._fp[10], dict):
+            self._fp = (*self._fp[:10], {**self._fp[10], **moved})
+
     def holds(self, aside) -> None:
         """`aside` is a part of what each step from now holds (see the class): the state as
         it is now is the settled one, so taking it on is no step."""
@@ -706,6 +725,7 @@ class Undo:
         """Once a frame, after the scene-setters have written their bases."""
         self._now = now
         self._frame += 1
+        self._rebase()
         fp = self._fp if self._still() else self._fingerprint()
         if fp is self._fp and oracle is not None:
             fp = self._fingerprint()
@@ -909,6 +929,9 @@ class Undo:
                 continue                      # nothing to put back: dropped
             then = getattr(step, "then", None)
             why = self.moves.refuses(step.before.moves, then) if "players" in parts else None
+            if not why and self.aside is not None and getattr(self.aside, "KEY", "aside") in parts:
+                refuses = getattr(self.aside, "refuses", None)
+                why = refuses() if refuses is not None else None
             if why:                           # as the latch's refusal: no history moves
                 src.append(step)
                 self._say(f"not {'undone' if verb == 'undid' else 'redone'}: {why}")
@@ -982,7 +1005,7 @@ class Undo:
         if getattr(then, "moves", None) is not None and then.moves != now.moves:
             parts.append("players")
         if getattr(then, "aside", None) is not None and then.aside != now.aside:
-            parts.append(getattr(self.aside, "KEY", "") or "aside")
+            parts.append(getattr(self.aside, "KEY", "aside"))
         if then.banks is not None and now.banks is not None:
             banks = self._banks()
             parts += [getattr(banks.get(scheme), "KEY", "") or scheme

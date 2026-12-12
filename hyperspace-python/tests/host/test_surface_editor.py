@@ -23,6 +23,8 @@ from hyperspace.displays import CONTROL, DisplayList, Running, row
 from hyperspace.outputs import MARK_SELECTED, Handoff
 from hyperspace.params import Registry
 from hyperspace.placement import Screen
+from hyperspace.surface import Reply
+from hyperspace.surface.refusal import BUSY, Refusal
 from hyperspace.surfacelist import Kept, SurfaceList
 from hyperspace.surfaces import Mask, Slice, Surface
 from hyperspace.ui import PAGE_KEYS
@@ -106,6 +108,36 @@ def test_a_dragged_corner_is_one_step_on_the_meta_stack_and_its_undo_drops_the_s
     finally:
         undo.install_meta(None)
         undo.by_hand(False)
+
+
+def test_a_choice_that_lands_frames_later_keeps_the_selection_and_another_row_drops_it():
+    e = ui_surface.Editor("TV")
+    a, b, c, other = (Surface(slices=(Slice(name=n),)) for n in "abcd")
+    ui_surface._follow(e, a)
+    e.picked = ("dst", 0, 0)
+    ui_surface._choose(e, b, "one")
+    ui_surface._choose(e, c, "two")
+    ui_surface._follow(e, a)                         # neither has landed yet
+    assert ui_surface._now(e) == c and e.picked == ("dst", 0, 0)
+    ui_surface._follow(e, b)
+    assert e.chosen == [c] and e.picked == ("dst", 0, 0)
+    ui_surface._follow(e, c)
+    assert e.chosen == [] and e.picked == ("dst", 0, 0)
+    ui_surface._follow(e, other)
+    assert e.picked == ()
+
+
+def test_a_refused_write_is_no_longer_awaited_and_the_projectors_view_goes_again():
+    e = ui_surface.Editor("TV")
+    ui_surface._follow(e, Surface())
+    b = Surface(on=False)
+    ui_surface._choose(e, b, "off")
+    e.shown = {"testcard": True}
+    ui_surface._refused(e, b)(Reply(False, Refusal(BUSY, "busy")))
+    assert e.chosen == [] and e.shown == {} and ui_surface._now(e) == Surface()
+    e.shown = {"testcard": True}
+    ui_surface._refused(e)(Reply(True, results=[{"superseded": True}]))
+    assert e.shown == {}
 
 
 def test_an_arrow_moves_the_selected_corner_one_projector_pixel_and_shift_ten(ed):

@@ -280,6 +280,42 @@ def test_the_displays_surfaces_are_a_step_on_the_meta_stack_and_their_undo_write
     rows.close()
 
 
+def test_the_other_macs_surface_is_no_step_and_no_undo_takes_it_back(stacks, tmp_path):
+    rig = stacks
+    root = tmp_path / "Drive"
+    root.mkdir()
+    here, there = SurfaceList(root, tmp_path / "a"), SurfaceList(root, tmp_path / "b")
+    pin = Surface(slices=(Slice(dst=((0.1, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))),))
+    m = rig.meta.undo
+    m.holds(Kept(here))
+    here.set("TV", pin)                    # this Mac's edit, a step
+    go(rig)
+    assert [s.label for s in m.stack] == ["surfaces"]
+    there.set("EPSON", pin)                # the other Mac's
+    there.sync()
+    here.sync()
+    go(rig)
+    assert here.get("EPSON") == pin and [s.label for s in m.stack] == ["surfaces"]
+    assert m.undo()
+    assert here.get("TV") == NONE and here.get("EPSON") == pin, "only this Mac's edit goes back"
+    here.close()
+    there.close()
+
+
+def test_a_surfaces_step_is_refused_in_words_while_no_file_could_keep_it(stacks, tmp_path):
+    rig = stacks
+    rows = SurfaceList(tmp_path / "Drive", tmp_path / "mac")
+    m = rig.meta.undo
+    m.holds(Kept(rows))
+    rows.set("TV", Surface(on=False))
+    go(rig)
+    rows._copy_refused, rows._shared_ok = "surfaces.last.json: an older schema", False
+    assert not m.undo()
+    assert m.status.startswith("not undone: Surfaces can't be edited")
+    assert len(m.stack) == 1 and rows.get("TV") == Surface(on=False)
+    rows.close()
+
+
 def test_a_players_step_the_controller_refuses_is_said_and_stays(stacks):
     """Who holds what is a step on the meta stack, restored through `put_players`. A step
     whose controller has been unplugged since is refused in words and stays; over the
