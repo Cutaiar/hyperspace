@@ -1567,7 +1567,7 @@ def _copy_paste(panel, st: dict, view: graphmodel.View) -> None:
         sel = _selection(st, view)
         n = sel[1] if sel is not None and sel[0] == "node" else None
         ref = getattr(n, "ref", None)
-        if n is None or not graphmodel.is_a(ref, "Effect"):
+        if n is None or ref is None or not graphmodel.is_a(ref, "Effect"):
             _note(st, COPY_NOTHING)
             return
         st["clip"] = {"of": ref.effect, "nid": n.id}
