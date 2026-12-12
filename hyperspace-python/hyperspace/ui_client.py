@@ -387,6 +387,11 @@ class PanelClient:
         got = self.api.shape(self.me, i)
         return got if isinstance(got, dict) else None
 
+    def shape_menu(self) -> list[dict[str, Any]]:
+        """The shape catalog as a form's menu groups it (`Surface.shape_menu`):
+        each family's section, name and shapes by index and name."""
+        return self.api.shape_menu(self.me)
+
     def cloud_crop(self, role: str) -> dict[str, Any] | None:
         """The crop of the patch's first cloud node naming device `role`
         (`Surface.cloud_crop`), read at once; None: no cloud node names it."""
@@ -534,6 +539,12 @@ class PanelClient:
         got = self.api.matching(self.me, pattern)
         return got if isinstance(got, list) else []
 
+    def movers(self, kinds: tuple[str, ...]) -> list[dict[str, str]]:
+        """The nodes of `kinds` a mover on the deck may target, each its ``id``
+        and ``label`` (`Surface.movers`); none when refused."""
+        got = self.api.movers(self.me, list(kinds))
+        return got if isinstance(got, list) else []
+
     def wires(self, node: str) -> list[dict[str, str]]:
         """Where node `node`'s picture is wired, each its node and port (`Surface.wires`)."""
         got = self.api.wires(self.me, node)
@@ -606,8 +617,8 @@ class PanelClient:
                                   phase="perform"))
 
     def _wrote(self, commands: tuple[Command, ...]) -> None:
-        """What a `set` by value, by norm or on writes, read back by `base`
-        and `entry` until it lands."""
+        """What a `set` by value, by norm, on or by text writes, read back by
+        `base` and `entry` until it lands."""
         for c in commands:
             if c.verb != "set":
                 continue
@@ -616,6 +627,8 @@ class PanelClient:
                     self.pending[c.id] = {**self.pending.get(c.id, {}), k: c.args[k]}
             if "on" in c.args:
                 self.pending[c.id] = {"value": bool(c.args["on"]), "norm": float(bool(c.args["on"]))}
+            if "text" in c.args:
+                self.pending[c.id] = {"value": c.args["text"], "text": c.args["text"]}
 
     def ask(self, *commands: Command, label: str = "") -> Reply:
         """`commands` as one batch landed now, its reply returned: a question

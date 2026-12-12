@@ -64,7 +64,7 @@ def test_one_refused_command_refuses_the_whole_batch_and_writes_nothing(rig):
     (Command("set", "shape.1.form", {"value": 3}), "kind", "set it by a norm or a choice"),
     (Command("set", "shape.1.bright", {"on": True}), "kind", "set it by a norm or a value"),
     (Command("set", "shape.1.reset", {"norm": 1.0}), "kind", "is a trigger: press it"),
-    (Command("set", "grip.target", {"norm": 1.0}), "kind", "is text"),
+    (Command("set", "grip.target", {"norm": 1.0}), "outside", "is text, which only a panel sets"),
     (Command("press", "shape.1.bright", {}), "kind", "not a trigger"),
     (Command("nudge", "shape.1.form", {"norm": 0.1}), "kind", "a nudge moves only a continuous param"),
 ])

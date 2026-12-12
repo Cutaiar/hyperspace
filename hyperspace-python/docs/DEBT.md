@@ -152,13 +152,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed; GRAPH then hands the pane the device's role, not the device.
 - **Cost while it stays:** the pane cannot be drawn in another process, and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
 
-### grip-clutch-text
-
-- **Where:** `hyperspace/hands/panel.py:_clutch`
-- **What it does now:** the hand rig's two clutch fields (`grip.clutch`, `grip.shape_clutch`, text params holding a lane address) read the param's base and write it with `Param.set` in place: a text param has no command (`Client.can_write`) and no fast-feed entry (`read.values`), so these are the HANDS page's last three reaches, and a typed clutch is no undo step.
-- **The proper fix:** a way for the `panel` role to write a text param by command (a `set` by ``text``, refused to every other role, its undo step the param's stack's) and read its text through the mirror; or the clutch an enum of the gates the deck's sources offer (`Surface.gates`), set by ``choice``.
-- **Cost while it stays:** the HANDS page cannot run in another process while a grip is on; a typed clutch cannot be undone and is no client's labelled step.
-
 ### panel-copies-of-pure-helpers
 
 - **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/ui_pane.py:write_doc` (a whole write through a temporary file, as `library._write_text` and `sharedfile.put` make one), `hyperspace/hands/panel.py:grip` (the clutches' hints, the holding and the other hand's grab, a copy of `grip.GripState.default_clutch` and `default_shape_clutch`)

@@ -91,6 +91,7 @@ PLOT_W = 96.0
 GHOST_ALPHA_MIN = 100.0     # the opacity slider never narrower: "100%" and its grab
 GHOST_NOTE_W = 360.0        # the ghost's "more" popup wraps its notes at this width
 CAL_SECONDS = 20.0
+CLUTCH_LINGER = 1.0   # s: typing into a clutch is one undo step until it pauses this long
 LEFT = imgui.ImVec4(0.92, 0.92, 0.92, 1.0)
 SELECT = f"{GROUP}.select"  # the selected axis the page and the desk's `hands.sel.*` knob share
 
@@ -266,14 +267,18 @@ def grip(panel, *, strip: bool = True) -> None:
 
 
 def _clutch(panel, client, pid: str, label: str, default: str) -> None:
-    """A clutch's lane address as text, its hint the grab it stands for when empty."""
-    p = panel.reg[pid]          # DEBT: grip-clutch-text
+    """A clutch's lane address as text, its hint the grab it stands for when
+    empty; typed, a ``set`` by ``text`` held as one drag while the field is live."""
+    p = client.view(pid)
+    if p is None:
+        return
     panel._label_cell(label)
     imgui.set_next_item_width(-1)
     changed, text = imgui.input_text_with_hint(f"##{pid}", default, str(p.base or ""))
-    panel._tip(client.view(pid) or p)
+    panel._tip(p)
     if changed:
-        p.set(text)
+        client.drag(f"clutch.{pid}", Command("set", pid, {"text": text}), label=p.label,
+                    linger=CLUTCH_LINGER)
 
 
 GHOST_MORE = "more ▸"          # the chip that opens the ghost's popup

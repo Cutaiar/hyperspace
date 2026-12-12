@@ -72,7 +72,6 @@ from .analyzer import N_MAX
 from .audio import AudioEngine
 from .bands import CEIL, KNEE
 from .control import Control
-from .geometry import SHAPES, menu
 from .graph import (
     ALL_OUTPUTS,
     EMPTY,
@@ -1791,7 +1790,7 @@ class Panel:
 
     def _set(self, v: ParamView, args: dict, *, drag: str = "", label: str = "") -> None:
         """Write `v`'s base: `args` as a `set` command (`norm`, `value`,
-        `choice` or `on`). `drag`: this frame's write of that held control,
+        `choice`, `on` or `text`). `drag`: this frame's write of that held control,
         one undo step however long it is held; else a click, a step of its own."""
         c = ui_client.of(self)
         if c is None:
@@ -2301,24 +2300,27 @@ class Panel:
         `world.sticks_target`) as a drop-down of the deck's geometry nodes
         of `kinds` (`graphview.mover_targets`: the shapes and point clouds a
         pose mover writes; the grip's the hands too; never a camera), the one
-        it holds first if the graph has it not."""
-        p = self.reg.get(pid)
+        it holds first if the graph has it not. The nodes are the client's
+        read (`PanelClient.movers`), asked while the list is open; a pick is a
+        ``set`` by ``text``."""
+        c = ui_client.of(self)
+        p = c.view(pid) if c is not None else None
         if p is None:
             return False
-        cur = str(p.value or "")
-        names = graphview.mover_targets(self.graph_now()[1], kinds)
-        if cur and cur not in names:
-            names = [cur, *names]
+        cur = str(p.base or "")
         if label is not None:
             self._label_cell(label)
         imgui.set_next_item_width(width)
         changed = False
         if imgui.begin_combo(f"##{pid}", cur or "—"):
-            for name in names:
-                hit, _ = imgui.selectable(f"{graphview.label_of(name)}  ({name})##{pid}{name}",
-                                          name == cur)
+            nodes = c.movers(kinds)
+            if cur and cur not in [n["id"] for n in nodes]:
+                nodes = [{"id": cur, "label": cur}, *nodes]
+            for node in nodes:
+                name = node["id"]
+                hit, _ = imgui.selectable(f"{node['label']}  ({name})##{pid}{name}", name == cur)
                 if hit and name != cur:
-                    p.set(name)
+                    self._set(p, {"text": name})
                     changed = True
             imgui.end_combo()
         self._tip(p)
@@ -2337,14 +2339,16 @@ class Panel:
         # as tall as the window allows: the groups are the point of it
         if imgui.begin_combo(f"##{pid}", p.names[cur], imgui.ComboFlags_.height_largest):
             section = None
-            for sec, fam, ids in menu():
+            for fam in ui_client.of(self).shape_menu():
+                sec = fam["section"]
                 if sec != section:
                     imgui.separator_text(sec)
                     section = sec
-                if fam != sec:
-                    imgui.text_colored(FAINT, f"  {fam}")
-                for i in ids:
-                    hit, _ = imgui.selectable(f"    {SHAPES[i].name}##shape{i}", i == cur)
+                if fam["family"] != sec:
+                    imgui.text_colored(FAINT, f"  {fam['family']}")
+                for shape in fam["shapes"]:
+                    i = shape["index"]
+                    hit, _ = imgui.selectable(f"    {shape['name']}##shape{i}", i == cur)
                     if i == cur:
                         imgui.set_item_default_focus()
                     if hit and i != cur:
@@ -2401,8 +2405,9 @@ class Panel:
         return hit
 
     def _path(self, pid: str, clear: bool = True) -> None:
-        """A Kind.TEXT param (a file path): read-only name, full path on hover."""
-        p = self.reg[pid]
+        """A Kind.TEXT param (a file path): read-only name, full path on hover;
+        **clear** sets it empty by ``text``."""
+        p = self._view(pid)
         v = p.base or ""
         imgui.align_text_to_frame_padding()
         imgui.text_colored(TEXT if v else FAINT, v.rsplit("/", 1)[-1][:28] if v else "none")
@@ -2412,7 +2417,7 @@ class Panel:
         if v and clear:
             imgui.same_line()
             if chip(f"clear##{pid}"):
-                p.set("")
+                self._set(p, {"text": ""})
 
     # ---- sections: a title, the group's preset strip, a rule ----
 

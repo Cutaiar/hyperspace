@@ -274,13 +274,18 @@ def test_a_subscription_that_is_not_a_list_of_ids_is_refused(rig, ids):
     assert isinstance(got, surface.Refusal) and got.code == "bad-command"
 
 
-def test_a_trigger_or_a_text_param_is_said_unwatched(rig):
+def test_a_trigger_is_said_unwatched_and_a_text_param_is_watched_by_its_words(rig):
     t = rig.api.hello("telephone")
     got = rig.api.subscribe(t, ["grip.target", "shape.1.reset", "shape.1.bright"])
-    assert got == {"ids": ["shape.1.bright"], "unknown": [], "unwatched": ["grip.target", "shape.1.reset"]}
+    assert got == {"ids": ["grip.target", "shape.1.bright"], "unknown": [],
+                   "unwatched": ["shape.1.reset"]}
+    rig.reg["grip.target"].set("shape.1")
+    _frame(rig)
+    said = rig.api.take_feed(t)["grip.target"]
+    assert (said["value"], said["text"], said["norm"]) == ("shape.1", "shape.1", 0.0)
 
 
-def test_a_text_param_reads_unwritable_and_a_trigger_writable_only_to_a_role_that_presses(rig):
+def test_a_text_param_reads_unwritable_but_to_a_panel_and_a_trigger_writable_only_to_a_role_that_presses(rig):
     t = rig.api.hello("telephone")
     plug = rig.api.hello("plugin", role=surface.PLUGIN)
     rig.api.now = 10.0
@@ -292,6 +297,8 @@ def test_a_text_param_reads_unwritable_and_a_trigger_writable_only_to_a_role_tha
     assert plug.can_write(trig) == (plug.may("press") is None)
     rec = next(r for r in rig.api.describe(t)["params"] if r["id"] == "grip.target")
     assert rec["writable"] is False
+    panel = rig.api.hello("panel", role=surface.PANEL)
+    assert panel.can_write(rig.reg["grip.target"])
 
 
 def test_a_route_edited_in_place_is_said_as_a_table_change(rig):
