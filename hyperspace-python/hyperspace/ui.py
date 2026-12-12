@@ -3431,6 +3431,8 @@ class Panel:
         imgui.spacing()
         self._section("midi")
         c = ui_client.of(self)
+        if c is None:
+            return
         if c.describe("desk.slew") is not None:   # knob smoothing (a registry with no table lacks it)
             self._row("desk.slew")
         self._desk_log()

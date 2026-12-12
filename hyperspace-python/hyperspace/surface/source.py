@@ -55,8 +55,8 @@ def check(audio: Any, cmd: Any) -> Callable[[], dict[str, Any]] | Refusal:
     if audio is None or not hasattr(audio, "start_file"):
         return Refusal(REFUSED, "there is no audio engine to play a file")
     path = cmd.args["file"]
-    if not path.strip():
-        return Refusal(BAD_VALUE, "play_file names a file")
+    if not isinstance(path, str) or not path.strip():
+        return Refusal(BAD_VALUE, f"play_file names a file by its path, not {path!r}")
 
     def land() -> dict[str, Any]:
         if not audio.start_file(path):
