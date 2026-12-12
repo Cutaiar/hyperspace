@@ -109,9 +109,9 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
-# an interface's analyzers on the shared device list (`analyzers`)
 # an analyzer's bands (`analyzers`)
 ANALYZER_VERBS = ("add_band", "remove_band", "open_band", "save_band_patch")
+# an interface's analyzers on the shared device list, and an analyzer's bands (`analyzers`)
 DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch", *ANALYZER_VERBS)
 # the verbs that may name no id, and those that are a batch of their own
 NO_ID = ("undo", "redo", "select", "disarm")

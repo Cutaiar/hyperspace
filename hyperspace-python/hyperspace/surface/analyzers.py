@@ -171,10 +171,9 @@ def analyzer(audio: Any, control: Any, role: str) -> dict[str, Any] | None:
     controls = getattr(audio, "controls", None)
     names = list(lst.chain.band_names)
     n = len(names)
-    if control is not None and hasattr(control, "selected"):
-        open_band = control.selected(lst.id, n)
-    else:
-        open_band = 0
+    sel = getattr(control, "sel", None)
+    at = sel.get(lst.id, 0) if isinstance(sel, dict) else 0
+    open_band = min(max(int(at), 0), max(n - 1, 0))
     return {
         "id": lst.id,
         "label": lst.label,
@@ -322,13 +321,16 @@ def _bands(control: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Refusal
     n = lst.chain.n
     out: dict[str, Any] = {"verb": cmd.verb, "id": role, "said": ""}
     if cmd.verb == "add_band":
+        reg = getattr(control, "reg", None)
+        if reg is None or reg.get(f"band.{role}.layout") is None:
+            return Refusal(REFUSED, NO_BANDS.format(role=role))
         if n >= N_MAX:
             return Refusal(REFUSED, FULL.format(role=role, n=N_MAX))
 
         def add() -> dict[str, Any]:
             got = control.append_band(role)
             if got is None:
-                return {**out, "said": FULL.format(role=role, n=N_MAX), "refused": True}
+                return {**out, "said": NO_BANDS.format(role=role), "refused": True}
             return {**out, "band": got}
         return add
     if cmd.verb == "save_band_patch":

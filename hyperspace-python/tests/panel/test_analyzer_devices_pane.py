@@ -78,6 +78,13 @@ def test_adding_a_band_appends_it_through_the_layout_and_keeps_every_number(rig)
     assert ui_client.of(rig.panel).said == "the last band stays"
 
 
+def test_a_band_patch_the_library_refuses_is_kept_as_the_clients_words(rig):
+    rig.panel.control.library = None
+    ui_analyzers._open(ui_client.of(rig.panel), "scar-1", "Nowhere")
+    _land(rig)
+    assert ui_client.of(rig.panel).said == "Nowhere was not opened on scar-1"
+
+
 def test_the_route_picker_lists_an_analyzers_lanes_by_its_name(rig):
     router = rig.panel.router
     rig.eng.step(1 / 60)

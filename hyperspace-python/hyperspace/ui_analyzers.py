@@ -71,6 +71,18 @@ def _client(panel):
     return ui_client.of(panel)
 
 
+def _send(client, cmd: Command, label: str, heard=None) -> None:
+    """`cmd` sent as one batch; a result it refused is kept as the client's
+    `said`, as a refusal is."""
+    def told(reply) -> None:
+        why = next((r.get("said", "") for r in reply.results if r.get("refused")), "")
+        if reply.ok and why:
+            client.said = why
+        if heard is not None:
+            heard(reply)
+    client.send(cmd, label=label, heard=told)
+
+
 def read(panel, ident: str) -> dict | None:
     """Analyzer `ident` as its pane draws it (`PanelClient.analyzer`), or None."""
     client = _client(panel)
@@ -88,7 +100,7 @@ def open_band(panel, ident: str, i: int) -> None:
     """Band `i`'s strip opened on analyzer `ident` (the ``open_band`` verb)."""
     client = _client(panel)
     if client is not None:
-        client.send(Command("open_band", ident, {"band": int(i)}), label=f"open band {i + 1}")
+        _send(client, Command("open_band", ident, {"band": int(i)}), f"open band {i + 1}")
 
 
 def controls_this(panel, ident: str) -> bool:
@@ -109,7 +121,7 @@ def add_band(panel, ident: str) -> None:
     analyzer's stack."""
     client = _client(panel)
     if client is not None:
-        client.send(Command("add_band", ident), label="add a band")
+        _send(client, Command("add_band", ident), "add a band")
 
 
 def remove_band(panel, ident: str, i: int, name: str = "") -> None:
@@ -117,8 +129,8 @@ def remove_band(panel, ident: str, i: int, name: str = "") -> None:
     stack; the last band stays. Its params are rebuilt."""
     client = _client(panel)
     if client is not None:
-        client.send(Command("remove_band", ident, {"band": int(i)}),
-                    label=f"remove {name or f'band {i + 1}'}")
+        _send(client, Command("remove_band", ident, {"band": int(i)}),
+              f"remove {name or f'band {i + 1}'}")
 
 
 def listed(panel) -> list[dict]:
@@ -252,7 +264,7 @@ def _presets(panel, client, ident: str) -> None:
 
 def _open(client, ident: str, name: str) -> None:
     """Band patch `name` opened on analyzer `ident` (the ``band_patch`` verb)."""
-    client.send(Command("band_patch", ident, {"patch": name}), label=f"load {name}")
+    _send(client, Command("band_patch", ident, {"patch": name}), f"load {name}")
 
 
 def preset_picker(panel, key: str, width: float, shown: str, chosen: str | None = None) -> str | None:
@@ -284,8 +296,7 @@ def _save(panel, client, ident: str, name: str, naming: str | None = None) -> bo
         refused = not reply.ok or any(r.get("refused") for r in reply.results)
         if naming is not None and not refused and ui_loadable._state(panel)["naming"] == naming:
             ui_loadable.cancel_naming(panel)
-    client.send(Command("save_band_patch", ident, {"patch": name}), label=f"save {name}",
-                heard=heard)
+    _send(client, Command("save_band_patch", ident, {"patch": name}), f"save {name}", heard)
     return False
 
 

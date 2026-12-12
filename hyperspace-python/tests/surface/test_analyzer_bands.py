@@ -185,6 +185,18 @@ def test_a_band_patch_needs_a_name(rig):
     assert reply.refusal.code == "bad-value" and rig.control.library.saved == []
 
 
+def test_an_analyzer_with_no_layout_param_takes_no_band(rig):
+    rig.control.reg = None
+    reply = _land(rig, Command("add_band", "kick"))
+    assert reply.refusal.words == A.NO_BANDS.format(role="kick") and rig.kick.chain.n == 6
+
+
+def test_the_analyzer_read_leaves_the_open_band_as_it_is(rig):
+    rig.control.sel["kick"] = 99
+    rig.api.analyzer(rig.panel, "kick")
+    assert rig.control.sel["kick"] == 99
+
+
 def test_an_analyzer_that_does_not_run_or_no_control_is_refused(rig):
     reply = _land(rig, Command("add_band", "gone"))
     assert reply.refusal.words == A.NO_ANALYZER.format(role="gone")
