@@ -9,6 +9,9 @@ and what the HANDS page (`panel`) draws by."""
 from __future__ import annotations
 
 GROUP = "hands"     # the tracker's params' group, `hands.<axis>.<key>`, the meta controller's
+# the room's mirror every hands node's drawn hands follow (`room.declare_mirror`)
+MIRROR = f"{GROUP}.mirror"
+LEVEL_DRAWN = f"{GROUP}.level_drawn"     # the drawn hands turned by the room's levelling too
 SIDES = ("left", "right")
 
 # feature → (unit, default lo, default hi); x has a per-hand default (`core.X_RANGE`)
@@ -45,13 +48,12 @@ BOX_MARGIN = 40.0     # mm: the sweep's box stands this far outside what the pal
 SHAPE_PARAMS = ("invert", "bipolar", "deadzone", "curve", "attack", "decay", "rest",
                 "rest_value", "return", "bounce")
 
-# tracking mode → Leap axes in room axes: room = M · leap, rows are the
-# room's x (right), y (up), z (toward the performer). Desktop is measured.
-# Screentop and HMD are not: screentop is the desktop camera turned over
-# about its z axis (it hangs above the hands, looking down); HMD follows the
-# Ultraleap Unity plugin's default head mount (+y out of the face, +z down).
-# ghost.MODES's table (the instrument imports nothing from the host;
-# tests/devices/test_hands_room_lanes.py pins the two together).
+# tracking mode → Leap axes in stage axes: stage = M · leap, rows are the
+# stage's x (right), y (up), z (toward the performer) — the one table, the
+# ghost's too (`ghost.basis`). Desktop is measured. Screentop and HMD are
+# not: screentop is the desktop camera turned over about its z axis (it
+# hangs above the hands, looking down); HMD follows the Ultraleap Unity
+# plugin's default head mount (+y out of the face, +z down)
 Vec = tuple[float, float, float]
 Mat = tuple[Vec, Vec, Vec]          # rows
 MODES: dict[str, Mat] = {

@@ -75,7 +75,7 @@ def _twenty_four() -> dict:
 def test_a_loadable_twenty_four_names_the_pose_by_its_params_and_saves_the_spin():
     doc = _twenty_four()
     out = loadables.migrate(copy.deepcopy(doc)).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/28"
     v = out["values"]
     assert [k for k in v if k.startswith("shape.1.")] == [
         "shape.1.scale", "shape.1.orientation.x", "shape.1.orientation.y",
@@ -103,7 +103,7 @@ def test_a_patch_fifteen_names_its_values_and_rows_by_the_pose_params():
            "routes": [{"source": "lfo.1", "target": "cloud.1.yaw", "op": "add", "depth": 0.1}],
            "desk": [], "macros": {}, "lfos": [], "envs": [], "ports": [], "layout": {}}
     out = fragments.forward(copy.deepcopy(doc))
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/18"
     assert out["values"] == {"cloud.1.orientation.x": -0.3, "cloud.1.orientation.y": 0.0,
                              "cloud.1.orientation.z": 0.0, "cloud.1.position.x": 0.1}
     assert out["routes"][0]["target"] == "cloud.1.orientation.y"
@@ -119,7 +119,7 @@ def test_a_bindings_fourteen_gets_only_the_rename():
                         {"source": "key:Z", "target": "shape.1.reset", "op": "fire"}],
            "units": {"depth": "taper"}}
     out, notes = bindings.migrate(copy.deepcopy(doc))
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/18"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("key:Q", "shape.1.orientation.y"), ("param:cloud.2.position.x", "b:0"),
         ("key:Z", "shape.1.reset")]

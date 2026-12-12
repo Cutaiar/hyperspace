@@ -160,7 +160,7 @@ def test_only_a_node_id_is_placed_never_a_setting_stored_beneath_one():
 
     keyed = NS(pose=W.Pose())                     # a keyed setting's state, whatever it holds
     view = ViewState(nodes={"shape.1": ShapeState(), "hands.1": GhostState(),
-                            "hands.1.layer.key": keyed, "hands.1.guide": keyed,
+                            "scene.2.key": keyed, "hands.1.guide": keyed,
                             "cloud.2.key": keyed, "shape.1.key": keyed})
     assert set(app.placements(view)) == {"shape.1", "hands.1"}
     w = W.World.default()

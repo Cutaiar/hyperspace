@@ -16,7 +16,7 @@ from hyperspace import config, framewords, graphview, headless, patches, routing
 from hyperspace import graph as G
 from hyperspace import outputs as O
 from hyperspace.library import LOADABLE, LibraryError
-from tools.migration import bindings, fragments, loadables, machine, outputports
+from tools.migration import bindings, fragments, handsnodes, loadables, machine, outputports
 
 OLD = "hyperspace.loadable/26"
 SCENE = [("camera.1", "scene.camera"), ("shape.1", "scene.geometry")]
@@ -33,7 +33,7 @@ def old(*pairs, nodes=(), **more) -> dict:
 
 def lifted(doc: dict) -> tuple[dict, list[str]]:
     got = loadables.migrate(copy.deepcopy(doc))
-    assert got.doc["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
+    assert got.doc["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/28"
     assert loadables.migrate(copy.deepcopy(got.doc)).doc == got.doc        # a second run: nothing
     spec = G.read_graph(got.doc["graph"])
     assert spec.notes == ()
@@ -53,30 +53,43 @@ def test_a_layer_on_all_outputs_hands_and_guide_is_two_composites_in_one_folded_
                             ("hands.1.layer", "output.all.hands"),
                             ("hands.1.layer", "output.all.guide"),
                             nodes=[{"kind": "hands", "laid": "over"}]))
+    # (the layer is a scene of its own, `scene.2`, laid at the show's opacity)
     assert wires(doc) == {
-        LAYER, ("hands.1", "hands.1.guide.hands"),
-        ("scene", "composite.1.under"), ("hands.1.layer", "composite.1.over"),
+        ("hands.1", "scene.2.geometry"), ("hands.1", "hands.1.guide.hands"),
+        ("scene", "composite.1.under"), ("scene.2", "composite.1.over"),
         ("composite.1", "composite.2.under"), ("hands.1.guide", "composite.2.over"),
         ("composite.2", "output.all.image")}
     assert blends(doc) == {"composite.1": "over", "composite.2": "over"}
     assert {"kind": "hands"} in doc["graph"]["nodes"]          # (no `laid`)
     assert doc["groups"] == [{"id": "group.1", "name": framewords.HANDS_GROUP, "open": False,
-                              "nodes": ["render:hands.1", "render:hands.1.layer",
+                              "nodes": ["render:hands.1", "render:scene.2",
                                         "render:composite.1", "render:hands.1.guide",
                                         "render:composite.2"]}]
-    assert len(notes) == 2 and "output.all" in notes[0]
+    assert doc["values"] == {"composite.1.over_alpha": handsnodes.SHOW_ALPHA,
+                             "composite.2.over_alpha": handsnodes.SHOW_ALPHA}
+    assert len(notes) == 3 and "output.all" in notes[0] and "output.all" in notes[1]
+    assert notes[2] == handsnodes.LAYER.format(layer="hands.1.layer", scene="scene.2")
 
 
 def test_a_layer_laid_depth_keeps_its_blend_and_its_depth_on_its_composite():
-    doc, _ = lifted(old(("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "output.all.image"),
-                        LAYER, ("hands.1.layer", "output.all.hands"),
-                        ("scene.depth", "output.all.depth"),
-                        nodes=[{"kind": "hands", "laid": "depth"},
-                               {"kind": "effect", "file": "acid"}]))
-    assert blends(doc) == {"composite.1": "depth"}
+    src = old(("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "output.all.image"),
+              LAYER, ("hands.1.layer", "output.all.hands"),
+              ("scene.depth", "output.all.depth"),
+              nodes=[{"kind": "hands", "laid": "depth"}, {"kind": "effect", "file": "acid"}])
+    step = outputports.loadable(copy.deepcopy(src))
+    assert blends(step) == {"composite.1": "depth"}
     assert {("acid.1.slot.1", "composite.1.under"), ("hands.1.layer", "composite.1.over"),
             ("scene.depth", "composite.1.depth"),
-            ("composite.1", "output.all.image")} <= wires(doc)
+            ("composite.1", "output.all.image")} <= wires(step)
+    # the layer as a scene of its own is laid over, its depth wire dropped and said
+    doc, notes = lifted(src)
+    assert blends(doc) == {"composite.1": "over"}
+    got = wires(doc)
+    assert {("acid.1.slot.1", "composite.1.under"), ("hands.1", "scene.2.geometry"),
+            ("scene.2", "composite.1.over"), ("composite.1", "output.all.image")} <= got
+    assert not any(dst == "composite.1.depth" for _, dst in got)
+    assert any(n.startswith("composite.1 laid hands.1.layer depth-aware against scene.depth")
+               for n in notes)
 
 
 def test_hands_in_the_scene_keep_their_guide_and_an_unread_layer_is_let_go():
@@ -85,7 +98,8 @@ def test_hands_in_the_scene_keep_their_guide_and_an_unread_layer_is_let_go():
                             nodes=[{"kind": "hands", "laid": "over"}]))
     assert wires(doc) == {("hands.1", "scene.geometry"), ("hands.1", "hands.1.guide.hands"),
                           ("scene", "composite.1.under"), ("hands.1.guide", "composite.1.over"),
-                          ("composite.1", "output.all.image")}
+                          ("composite.1", "output.all.image"),
+                          ("camera.1", "hands.1.guide.camera")}
     assert any("hands.1.layer carried the guide alone" in n for n in notes)
 
 
@@ -99,7 +113,8 @@ def test_a_window_that_showed_something_else_gets_its_own_picture():
     got = wires(doc)
     assert {("scene", "composite.1.under"), ("hands.1.guide", "composite.1.over"),
             ("composite.1", "output.all.image")} <= got
-    assert {("scene", "composite.2.under"), ("hands.2.layer", "composite.2.over"),
+    assert {("hands.2", "scene.2.geometry"),
+            ("scene", "composite.2.under"), ("scene.2", "composite.2.over"),
             ("composite.2", "composite.3.under"), ("hands.1.guide", "composite.3.over"),
             ("composite.3", "output.2.image")} <= got
     assert any(n.startswith("output.2 showed something else") for n in notes)
@@ -124,18 +139,24 @@ def test_a_bus_cut_on_a_gone_port_is_resolved_into_the_windows_picture_and_dropp
     assert ("scene", "output.2.image") in got                    # the picture, no hands
     # window 3 showed the hands over its ground: one overlay over nothing, its own
     assert ("composite.2", "output.3.image") in got
-    assert ("hands.1.layer", "composite.2.over") in got
+    assert ("scene.2", "composite.2.over") in got
     assert not any(dst == "composite.2.under" for _, dst in got)
     assert doc["bus"] == {"cut": [{"from": "output.all.image", "to": "output.3.image"}]}
 
 
 def test_a_composite_that_lays_a_depth_laid_layer_takes_the_blend():
-    doc, notes = lifted(old(("scene", "composite.1.under"), LAYER,
-                            ("hands.1.layer", "composite.1.over"),
-                            ("composite.1", "output.all.image"),
-                            nodes=[{"kind": "hands", "laid": "depth"}, {"kind": "composite"}]))
-    assert blends(doc) == {"composite.1": "depth"}
+    src = old(("scene", "composite.1.under"), LAYER,
+              ("hands.1.layer", "composite.1.over"),
+              ("composite.1", "output.all.image"),
+              nodes=[{"kind": "hands", "laid": "depth"}, {"kind": "composite"}])
+    notes: list[str] = []
+    assert blends(outputports.loadable(copy.deepcopy(src), notes)) == {"composite.1": "depth"}
     assert any("its blend is depth now" in n for n in notes)
+    # the layer as a scene of its own: the composite lays it over, said
+    doc, notes = lifted(src)
+    assert blends(doc) == {"composite.1": "over"}
+    assert ("scene.2", "composite.1.over") in wires(doc)
+    assert any(n.startswith("composite.1 laid hands.1.layer depth-aware") for n in notes)
 
 
 def test_a_lifted_file_loads_and_the_old_one_is_refused_in_words(tmp_path):
@@ -157,12 +178,17 @@ def test_a_lifted_file_loads_and_the_old_one_is_refused_in_words(tmp_path):
 
 
 def test_the_app_reads_no_wire_into_a_gone_port_and_no_laid():
-    sec = {"frame": "wired", "wires": [{"from": "shape.1", "to": "scene.geometry"},
-                                       {"from": "scene", "to": "output.all.image"},
-                                       {"from": "hands.1", "to": "hands.1.layer.hands"},
-                                       {"from": "hands.1.layer", "to": "output.1.hands"}]}
+    sec = {"frame": "wired", "nodes": [{"kind": "scene", "instance": 2}],
+           "wires": [{"from": "shape.1", "to": "scene.geometry"},
+                     {"from": "scene", "to": "output.all.image"},
+                     {"from": "hands.1", "to": "scene.2.geometry"},
+                     {"from": "scene.2", "to": "output.1.hands"}]}
     assert G.read_graph(sec).notes == (
-        "wire hands.1.layer → output.1.hands — output.1 has no port 'hands' (it takes image)",)
+        "wire scene.2 → output.1.hands — output.1 has no port 'hands' (it takes image)",)
+    # nor a hands layer
+    sec["wires"][-1] = {"from": "hands.1.layer", "to": "output.1.image"}
+    assert G.read_graph(sec).notes == (
+        "wire hands.1.layer → output.1.image — " + G.LAYER_GONE.format(name="hands.1.layer"),)
     with pytest.raises(G.GraphError, match="hands node: no key 'laid'"):
         G.read_graph({"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}]})
     assert G.BUS_PORTS == ("image",) and G.Output.INPUTS == {"image": G.IMAGE}
@@ -195,9 +221,10 @@ def test_a_patch_loses_laid_and_an_outlet_that_fed_a_gone_port_feeds_the_picture
         patches.forward(doc)
     notes: list[str] = []
     out = fragments.forward(copy.deepcopy(doc), notes=notes)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/18"
     assert out["nodes"][0] == {"kind": "hands"}
-    assert out["ports"] == [{"id": "out", "from": "hands.1.layer", "was": "output.all.image"}]
+    # (the layer the outlet left is a scene of its own)
+    assert out["ports"] == [{"id": "out", "from": "scene.2", "was": "output.all.image"}]
     assert any("laid add" in n for n in notes) and any("output.all.image" in n for n in notes)
     assert fragments.forward(out) == out
 
@@ -210,7 +237,7 @@ def test_a_row_on_a_windows_hands_mute_is_dropped_and_said():
            "units": {"depth": "taper"}}
     assert "run tools/migrate_library.py" in routing.refusal(doc)
     out, notes = bindings.migrate(copy.deepcopy(doc))
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/18"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("note:0:54", "output.1.picture")]
     assert len(notes) == 2 and all("hands mute" in n for n in notes)
@@ -254,13 +281,20 @@ def test_a_devices_send_of_the_hands_mute_is_dropped():
 
 
 def test_a_layer_no_port_named_keeps_its_wire_and_a_switch_is_seen_through_for_the_blend():
-    doc, notes = lifted(old(
+    src = old(
         ("scene", "output.all.image"), LAYER, ("hands.1.layer", "switch.1.in1"),
         ("switch.1", "output.all.hands"), ("hands.2", "hands.2.layer.hands"),
         nodes=[{"kind": "hands", "laid": "add"}, {"kind": "hands", "instance": 2},
-               {"kind": "switch"}]))
-    assert ("hands.2", "hands.2.layer.hands") in wires(doc)
+               {"kind": "switch"}])
+    notes: list[str] = []
+    step = outputports.loadable(copy.deepcopy(src), notes)
+    assert ("hands.2", "hands.2.layer.hands") in wires(step)
     assert not any("hands.2" in n for n in notes)
+    assert blends(step) == {"composite.1": "add"}
+    # each layer a scene of its own: hands 2's keeps its hands, the switch its scene
+    doc, _ = lifted(src)
+    assert {("hands.2", "scene.3.geometry"), ("scene.2", "switch.1.in1"),
+            ("switch.1", "composite.1.over")} <= wires(doc)
     assert blends(doc) == {"composite.1": "add"}
 
 

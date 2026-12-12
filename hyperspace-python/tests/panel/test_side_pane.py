@@ -10,7 +10,7 @@ from support.analyzer import engine
 from support.ui_pane import _click_view, _only, _spills, _st, _tall_driver
 from support.ui_shell import build_rig, deck_of, frame
 
-from hyperspace import routing, ui, ui_analyzers, ui_graph, ui_nav, ui_pane, ui_switcher
+from hyperspace import envelope, routing, ui, ui_analyzers, ui_graph, ui_nav, ui_pane, ui_switcher
 from hyperspace.ui import PAGE_KEYS
 
 from ._3 import SECTION_IDS, inside, list_analyzer, pane, pane_rig  # noqa: F401
@@ -256,10 +256,14 @@ def test_cmd_brackets_walk_back_and_forth_through_every_view_shown(pane):  # noq
         assert ui.view_of(p) == view
         return ui_pane.showing(p), p.graph_selected
 
+    envs = envelope.Envelopes()                        # an envelope's node opens on SEQ
+    envelope.register(p.reg, envs, r.clock)
+    r.router.use_bank(envs, r.clock)
+    ui_graph.reveal_node(_st(r), "env.2")
+    d.run(d.wait(1))
     view = ui_graph.view_of(p)
-    picked = [n for n in view.nodes if n.kind != "modifier" and ui_graph.home_page(n) is not None
-              and ui_graph.drawn_node(_st(r), n)]       # (one the canvas can select)
-    a, b = picked[0], next(n for n in picked[1:] if n.id != picked[0].id)
+    a, b = view.node("render:hands.1"), view.node("env.2")
+    assert ui_graph.drawn_node(_st(r), a) and ui_graph.drawn_node(_st(r), b)
     home = ui_graph.home_page(b)[0]
     d.run(_click_view(d, "loadable"), note())
     d.run(_click_view(d, "seq"), note())
@@ -343,10 +347,28 @@ def test_each_later_section_draws_in_the_pane_and_nothing_passes_its_edge(
 
 STAGE3_IDS = {
     "routing": "macro.1",
-    "hands": "hands.1.on",
+    "hands": "hands.mirror",
     "system": "ui.cheatsheet",
 }
 
+
+
+def test_the_hands_page_holds_the_rooms_mirror_under_the_status_and_no_hands_nodes_block(
+        pane):  # noqa: F811
+    """The HANDS page is the tracker's: the room's Mirror (`hands.mirror`) on the row
+    after the status, above every other control of the page, a click on it flipping it;
+    no hands node's switch or look, which are each node's own block on its selection."""
+    r, d = pane
+    _only(r, "hands")
+    d.run(d.wait(3))
+    rects = {k.split("##")[-1]: v for k, v in d.rects.items()}
+    mirror = rects["hands.mirror"]
+    below = [k for k in rects if k.startswith("hands.") and k != "hands.mirror"]
+    assert below and all(rects[k][1] >= mirror[3] for k in below), below
+    assert not [k for k in rects if k.startswith("hands.1.")]
+    was = bool(r.reg["hands.mirror"].value)
+    d.run(d.click("hands.mirror"), d.park(), d.wait(1))
+    assert bool(r.reg["hands.mirror"].value) is not was
 
 
 @pytest.mark.parametrize("key", sorted(STAGE3_IDS))

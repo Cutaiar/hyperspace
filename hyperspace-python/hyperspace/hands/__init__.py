@@ -10,9 +10,11 @@ argument, duck-typed, never imported:
   register(reg, settings)     `reg` is anything with .continuous / .enum
                               / .toggle — the parameter registry. Drop it
                               and the setup is still plain dataclasses.
-  HandsIO(settings, cfg,      `source` is anything with .latest(); `out`
-          source=…, out=…)    anything with .send(). Both default to the
-                              real ones, so tests and a host substitute.
+  HandsIO(settings, cfg,      `source` is anything with .latest() (the
+          source=…, out=…)    tracker by default; tests substitute one).
+                              `out` is anything with .send(): with none,
+                              the DAW MIDI waits in `outbox` for the host
+                              to carry (`carry`).
   HandsIO.poll(dt, learn,     `learn` needs .learning / .learn_source(src,
                 router)       when=, centred=, depth=) (learn.Learn); `router` needs
                               .feed and defines the .labels / .gates / .rests

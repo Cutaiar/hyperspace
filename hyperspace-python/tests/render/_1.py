@@ -10,6 +10,7 @@ from support.faces_view import faces_view
 from support.ghost import tracker
 from support.outputs import ECHOES, wire_view
 
+from hyperspace.ghost import OneTracker
 from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
 
 moderngl = pytest.importorskip("moderngl")
@@ -97,8 +98,8 @@ def dim_renderer(ctx, *, effect=True, with_hands=True, bg_alpha=1.0):
     r = Renderer(ctx, fx=fx)
     r.wiring = frame_runs.of_fx(fx)  # its run, as a load lands it
     r.bg_alpha = bg_alpha
-    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = with_hands, 1.0
-    r.hands_source = hands() if with_hands else None
+    r.ghost_of("hands.1").state.on = with_hands
+    r.hands_devices = OneTracker(hands() if with_hands else None)
     return r
 
 

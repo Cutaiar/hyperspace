@@ -131,7 +131,7 @@ def _state(io: Any) -> dict[str, Any]:
 
 
 def _dance(io: Any) -> dict[str, Any]:
-    lay, lanes, pair = io._layout(), io.lanes(), io.pair_lanes()
+    lay, lanes, pair = io.layout, io.lanes(), io.pair_lanes()
     at = [*(lay.dance[(s, k)] for s in SIDES for k in DANCE), *(lay.grab[s] for s in SIDES),
           *(lay.room[(s, k)] for s in SIDES for k in ROOM)]
     return {

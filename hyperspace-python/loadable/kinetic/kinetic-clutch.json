@@ -1,10 +1,11 @@
 {
- "schema": "hyperspace.loadable/27",
+ "schema": "hyperspace.loadable/28",
  "name": "kinetic-clutch",
  "note": "A DualSense Edge with its back buttons as clutches. Hold the right back button and turn the pad: the shape turns with it, one to one, and stays where you leave it when you let go. Hold the left back button and tilt the pad: the tilt is how fast the shape turns through 4D, and it stops when you let go. With neither held the pad moves freely and the shape is still.",
  "values": {
   "hands.1.on": true,
-  "hands.1.alpha": 0.35,
+  "composite.1.over_alpha": 0.35,
+  "composite.2.over_alpha": 0.35,
   "shape.1.form": 10,
   "shape.1.faces": true,
   "pattern.1.mode": 5,
@@ -82,6 +83,10 @@
    {
     "kind": "composite",
     "instance": 2
+   },
+   {
+    "kind": "scene",
+    "instance": 2
    }
   ],
   "wires": [
@@ -99,14 +104,14 @@
    },
    {
     "from": "hands.1",
-    "to": "hands.1.layer.hands"
+    "to": "scene.2.geometry"
    },
    {
     "from": "scene",
     "to": "composite.1.under"
    },
    {
-    "from": "hands.1.layer",
+    "from": "scene.2",
     "to": "composite.1.over"
    },
    {
@@ -133,7 +138,7 @@
    "name": "hands overlay",
    "nodes": [
     "render:hands.1",
-    "render:hands.1.layer",
+    "render:scene.2",
     "render:composite.1",
     "render:hands.1.guide",
     "render:composite.2"

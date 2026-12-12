@@ -35,6 +35,7 @@ from ..graph import (
     effect_of,
     hungry,
     is_knob_port,
+    overlay_composites,
     run_back,
     slot_name,
     wire_node_kind,
@@ -54,10 +55,11 @@ _ENDS = {"fx.image": RUN, "output.all.image": RUN}     # (a wired frame's run's 
 _PORT_ENDS = {(SHAPE_KIND, "faces"): FACES, (PATTERN_KIND, "media"): PATTERN}
 
 
-def groups(spec) -> list[tuple[str, list[str]]]:
+def groups(spec, overlays: frozenset[str] = frozenset()) -> list[tuple[str, list[str]]]:
     """The effect instances of graph `spec` (a `graph.GraphSpec`; None for
     none) grouped by where their path ends, in this order: `Run` (the
-    effects wired one after another into All outputs' picture,
+    effects wired one after another into All outputs' picture, seen
+    through the hands overlay groups' composites `overlays`:
     `graph.run_back`), `→ faces`, `→ pattern media`, `→ output <n>` by n,
     `→ <effect> aux` by effect, any other end, `fed by nothing`
     (`graph.hungry`: wired onward with nothing into its input, so never
@@ -93,7 +95,7 @@ def groups(spec) -> list[tuple[str, list[str]]]:
     out_of: dict[str, list] = {}
     for w in wires:
         out_of.setdefault(w.src, []).append(w)
-    run = [effect_of(x) for x in run_back(spec, "output.all.image")]
+    run = [effect_of(x) for x in run_back(spec, "output.all.image", overlays)]
     ends: dict[str, dict[str, int]] = {}      # effect → its ends → its distance from each
 
     def follow(node: str, seen: frozenset[str]) -> dict[str, int]:
@@ -168,10 +170,13 @@ def _group_key(end: str) -> tuple:
 
 
 def ends(deck: Any) -> list[list[Any]]:
-    """`groups` of `deck`'s loaded graph, each a ``[title, [effect ids]]``;
+    """`groups` of `deck`'s loaded graph, seen through its hands overlay
+    groups (`graph.overlay_composites`), each a ``[title, [effect ids]]``;
     [] with no graph landed."""
-    gs = getattr(getattr(deck, "loaded_patch", None), "graph", None)
-    return [[title, list(names)] for title, names in groups(getattr(gs, "spec", None))]
+    lp = getattr(deck, "loaded_patch", None)
+    gs = getattr(lp, "graph", None)
+    return [[title, list(names)] for title, names in
+            groups(getattr(gs, "spec", None), overlay_composites(lp))]
 
 
 def effect(deck: Any, name: Any) -> dict[str, Any] | Refusal:

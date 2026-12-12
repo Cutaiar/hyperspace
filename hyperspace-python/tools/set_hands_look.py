@@ -9,7 +9,7 @@ FOLDER is the library (the folder holding ``loadable/``), or its ``loadable/``
 neither, the library is config.toml's ``[library] path``, else the home.
 
 Run it on the library with Hyperspace closed: a dry run first, then
-``--apply``. The look is `ghost.SHOW_LOOK` (on, BONES, PLAIN, 50%), the one the
+``--apply``. The look is `ghost.SHOW_LOOK` (on, BONES, PLAIN), the one the
 app starts a new patch's hands from; this puts it into the patches already saved.
 
 The patches visited are the library's loadable patches, ``loadable/`` and
@@ -17,10 +17,10 @@ The patches visited are the library's loadable patches, ``loadable/`` and
 lists them (`migrate_library.loadable_files`: hidden folders, dot-files,
 ``.bak-`` copies and ``trash/`` left out). In each that loads:
 
-- every hands node's ``hands.<n>.on``, ``.alpha``, ``.style`` and
+- every hands node's ``hands.<n>.on``, ``.style`` and
   ``.material`` the graph holds (an entry or a wire naming it) are set to the
-  show look. ``guide``, ``tethers`` and the room's ``hands.mirror`` are not
-  touched, nor any route or desk row onto them.
+  show look. The guide's own params (``hands.<n>.guide.*``) and the room's
+  ``hands.mirror`` are not touched, nor any route or desk row onto them.
 
 No wire is added or moved: where the hands are drawn is the patch's own
 wiring (in the scene, or laid over a picture by GRAPH's starters ▸ hands

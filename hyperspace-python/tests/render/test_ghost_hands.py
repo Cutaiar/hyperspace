@@ -1,8 +1,8 @@
 """The ghost hands: drawn in the shape's camera, in every style, with the
-guide in a layer of its own.
+guide a picture of its own.
 
 The hands' calibration is fitted to the environment's reference eye, so hands drawn in
-the scene scale with the shape and a hands layer keeps its size; every style
+the scene scale with the shape and hands in a scene of their own keep their size; every style
 draws from the same tracked poses under any material; the guide and tethers
 stay plain and unbent; with ghost off or no hand visible nothing is drawn.
 Offscreen renders from synthetic hands; no window, screen or tracker.
@@ -18,20 +18,20 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 from fake_hands import hand
-from support.ghost import H, W, both, hand_mask, tracker
-from support.hands_node import BEHIND, IN_SCENE, _rig
+from support.ghost import H, W, both, tracker
+from support.hands_node import IN_SCENE, _rig
 from support.outputs import rig, run, views, wviews
 from support.params import make
 from wiredframe import Shows, Thru
 
+from hyperspace import framewords, ghost
 from hyperspace import geometry as geo
-from hyperspace import ghost
 from hyperspace import ghost as G
 from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.ghost import GhostState
 from hyperspace.ghost import register as declare_ghost
-from hyperspace.hands import HandSettings, HandsIO, skeleton
+from hyperspace.hands import HandSettings, HandsIO, room, skeleton
 from hyperspace.hands import core as hc
 from hyperspace.params import SHARED_META_GROUPS, Registry, declare_nodes, part_of
 from hyperspace.render import Renderer
@@ -40,17 +40,18 @@ from render._17 import (
     BOX,
     EIGHT,
     boxed_io,
+    drawn_solid,
     frame,
     guide_alpha,
     guided_poses,
     guided_src,
+    hand_mask,
     io_index,
     ndc,
     palm_only,
     routed_rig,
     shot,
     span,
-    today,
     values,
 )
 
@@ -60,19 +61,31 @@ from render._17 import (
 def test_the_params_are_the_looks_but_the_mirror_off_by_default_and_learnable(tmp_path):
     reg = make(tmp_path)[0]
     # a hands node's look is the loadable patch's; the mirror the tracker's, the room's
-    assert "ghost" not in SHARED_META_GROUPS
+    assert "hands.node" not in SHARED_META_GROUPS
     declare_nodes(reg, "hands", ["hands.1"])
+    declare_nodes(reg, "guide", ["hands.1.guide"])
     reg.node_state["hands.1"].__dict__.update(vars(GhostState()))   # (the neutral draw)
-    for pid in ("hands.1.on", "hands.1.alpha", "hands.mirror", "hands.1.guide", "hands.1.tethers",
-                "hands.1.style"):
+    for pid in ("hands.1.on", "hands.mirror", "hands.1.guide.show",
+                "hands.1.guide.tethers", "hands.1.style", "hands.1.material"):
         p = reg[pid]
         want = "shared_meta" if pid == "hands.mirror" else "patch"
         assert p.persist and part_of(p) == want, pid
-        # only the switch and the opacity may follow a
-        # hand or an LFO; the rest are settings (still learnable on the desk)
-        assert p.modulatable is (pid in ("hands.1.on", "hands.1.alpha")), pid
-    assert reg["hands.1.on"].value is False and 0.0 < reg["hands.1.alpha"].value <= 1.0
-    assert G.GUIDES[reg["hands.1.guide"].value] == "OFF" and reg["hands.1.tethers"].value is False
+        # only the switch may follow a hand or an LFO; the rest are
+        # settings (still learnable on the desk)
+        assert p.modulatable is (pid == "hands.1.on"), pid
+    assert reg["hands.1.on"].value is False
+    # how opaque the hands are laid is the composite's that lays them, a
+    # patch param a hand or an LFO may drive
+    assert not [p.id for p in reg if p.id.startswith("hands.1.") and "alpha" in p.id]
+    declare_nodes(reg, "composite", ["composite.1"])
+    over = reg["composite.1.over_alpha"]
+    assert over.persist and part_of(over) == "patch" and over.modulatable
+    assert 0.0 < over.value <= 1.0
+    assert G.GUIDES[reg["hands.1.guide.show"].value] == "OFF"
+    assert reg["hands.1.guide.tethers"].value is False
+    # the guide's params are its own node's, never its hands node's
+    assert "hands.1.guide" not in reg and "hands.1.tethers" not in reg
+    assert reg["hands.1.guide.show"].group == G.GUIDE_GROUP != reg["hands.1.on"].group
     assert reg["hands.1.style"].names == G.STYLES and G.STYLES[reg["hands.1.style"].value] == "HANDS"
 
 
@@ -89,14 +102,18 @@ def test_a_node_on_a_bare_registry_declares_the_one_mirror_and_follows_it():
 
 def test_the_show_look_is_bones_in_plain_on_at_50_and_the_bare_state_stays_neutral():
     """The app starts every hands node as the show's
-    ghost hands — on, BONES, PLAIN, 50% — while `GhostState()` stays the neutral draw."""
+    ghost hands — on, BONES, PLAIN, laid at 50% by the hands-over starter's composites —
+    while `GhostState()` stays the neutral draw."""
     st = G.show_look()
-    assert st.on and st.alpha == 0.5
+    assert st.on and framewords.HANDS_ALPHA == 0.5
+    assert set(vars(st)) == {"on", "mirror", "style", "material", "draw"}
+    assert st.draw == 0                                  # solid
     assert G.STYLES[st.style] == "BONES" and G.MATERIALS[st.material] == "PLAIN"
-    held = G.GhostState(mirror=True, guide=1)
-    assert G.show_look(held) is held and held.mirror and held.guide == 1 and held.on
+    held = G.GhostState(mirror=True, style=2)
+    assert G.show_look(held) is held and held.mirror and held.on
+    assert G.STYLES[held.style] == "BONES"
     bare = G.GhostState()
-    assert not bare.on and bare.style == 0 and bare.material == 0
+    assert not bare.on and bare.style == 0 and bare.material == 0 and bare.draw == 0
 
 
 def test_the_box_is_the_calibrated_ranges_else_the_defaults():
@@ -122,7 +139,7 @@ def test_the_box_is_the_calibrated_ranges_else_the_defaults():
     assert x[0] <= -200.0 and x[1] == 150.0
 
 
-@pytest.mark.parametrize("mode", sorted(G.MODES))
+@pytest.mark.parametrize("mode", sorted(room.MODES))
 @pytest.mark.parametrize("boxed", [False, True], ids=["explicit", "set on the tracker"])
 def test_the_calibration_frames_the_padded_box_on_the_reference_picture(mode, boxed):
     m = G.basis(mode)
@@ -181,7 +198,8 @@ def test_the_hands_calibration_is_the_meta_reference_eye():
     """No GL: the box is fitted into the world against the environment's
     reference eye whatever the loadable patch's; through a zoomed eye the hands'
     picture scales about the centre as the shape's does (the scene's
-    camera), and the reference eye's picture — a layer's — does not move."""
+    camera), and the reference eye's picture — a scene's with no camera wired —
+    does not move."""
     m, box = ghost.basis("desktop"), ghost.box_of(None)
     # no argument takes an eye: nobody can pass the loadable patch's back in
     assert list(inspect.signature(ghost.calibration).parameters) == ["box", "m", "units"]
@@ -220,25 +238,30 @@ def test_a_calibration_in_mm_puts_the_hands_at_that_scale():
     assert a == pytest.approx(b)
 
 
-def test_the_ghost_fits_its_calibration_once_until_the_meta_changes(monkeypatch):
-    """`Ghost.calibrated` fits once and keeps it while the box,
-    the basis and the units stand — whatever the eye or the output's shape
-    — and fits again when one of them moves."""
+def test_the_tracker_is_fitted_once_until_the_room_changes(monkeypatch):
+    """`ghost.fitted` fits a tracker once and keeps the fit on it while
+    its mode, the mirror, its box and its units stand — however many hands
+    nodes, frames, eyes or outputs ask — and fits again when one moves."""
     fits = []
     real = ghost.calibration
     monkeypatch.setattr(ghost, "calibration", lambda *a: fits.append(a) or real(*a))
-    gh = ghost.Ghost.__new__(ghost.Ghost)            # no GL: the cache alone
-    m, box = ghost.basis("desktop"), ghost.box_of(None)
-    a = gh.calibrated(box, m)
+    src = tracker()
+    m, a = ghost.fitted(src)
     for _ in range(3):
-        assert gh.calibrated(box, m) is a
-    assert len(fits) == 1
-    gh.calibrated(box, ghost.basis("desktop", True))        # the mirror
-    u = hc.Units(mm=150.0, origin=(0.0, 200.0, 0.0), tilt=10.0)
-    gh.calibrated(box, m, u)
-    gh.calibrated(box, m, u)
-    gh.calibrated(((-1.0, 1.0), (0.0, 2.0), (-1.0, 1.0)), m, u)  # another box
+        assert ghost.fitted(src)[1] is a
+    assert len(fits) == 1 and np.array_equal(m, ghost.basis("desktop"))
+    ghost.fitted(src, True)                                     # the mirror
+    src.units = hc.Units(mm=150.0, origin=(0.0, 200.0, 0.0), tilt=10.0)
+    ghost.fitted(src, True)
+    ghost.fitted(src, True)
+    src.cfg = {**src.cfg, "mode": "screentop"}                  # another mode
+    ghost.fitted(src, True)
     assert len(fits) == 4
+    # the world's palms and the hands' placement read the same fit
+    from hyperspace import app
+
+    placed = app.placements(NS(nodes={"hands.1": ghost.GhostState()}), src, True)
+    assert placed["hands.1"] is ghost.fitted(src, True)[1] and len(fits) == 4
 
 
 def test_the_reference_eye_frames_the_padded_box_on_a_sixteen_by_nine_picture():
@@ -446,33 +469,12 @@ def test_off_or_no_tracker_shows_nothing_and_forgets():
 
 
 @pytest.mark.slow
-def test_a_depth_laid_hands_layer_is_in_the_world_through_the_eye(ctx):
-    """A hands layer laid depth-aware compares its
-    depth with the scene's, so it is drawn through the scene's eye — it
-    scales with the shape as the eye widens, and behind the shape at a
-    non-default eye the texels it hides show the picture under them
-    exactly (one projection for both depths). Laid plain over it keeps the
-    reference eye."""
-    wide = 60.0
-    ratio = math.tan(math.radians(geo.EYE_FOV) / 2) / math.tan(math.radians(wide) / 2)
-    alone = [span(shot(ctx, _rig(ctx, {"laid": "depth"}, shape=False), f))
-             for f in (geo.EYE_FOV, wide)]
-    (w0, h0), (w1, h1) = alone
-    assert w1 / w0 == pytest.approx(ratio, rel=0.06) and h1 / h0 == pytest.approx(ratio, rel=0.06)
-    depth = shot(ctx, _rig(ctx, {"laid": "depth"}, BEHIND), wide)
-    over = shot(ctx, _rig(ctx, IN_SCENE, BEHIND), wide)   # (in the scene)
-    bare = shot(ctx, _rig(ctx, None, BEHIND, hands=False), wide)
-    hidden = np.abs(depth - bare).sum(axis=2) == 0
-    drawn = np.abs(over - bare).sum(axis=2) > 0                          # where hands fall
-    assert (hidden & drawn).sum() > 50   # behind the shape, hidden where the shape is nearer
-
-
-@pytest.mark.slow
-def test_hands_in_the_scene_scale_with_the_shape_and_a_layer_keeps_its_size(ctx):
+def test_hands_in_the_scene_scale_with_the_shape_and_their_own_scene_keeps_its_size(ctx):
     """Drawn: widening the loadable patch's eye (47.6° →
     60°, out, so nothing leaves the frame) shrinks the shape, and the hands
-    drawn in the scene shrink with it by the same ratio; the hands drawn
-    as a layer are the same picture, pixel for pixel, whatever the eye."""
+    drawn in the scene shrink with it by the same ratio; the hands in a
+    scene of their own with no camera wired (the reference eye) are the
+    same picture, pixel for pixel, whatever the eye."""
     wide = 60.0
     ratio = math.tan(math.radians(geo.EYE_FOV) / 2) / math.tan(math.radians(wide) / 2)
     shape = [span(shot(ctx, _rig(ctx, None, hands=False), f)) for f in (geo.EYE_FOV, wide)]
@@ -481,8 +483,8 @@ def test_hands_in_the_scene_scale_with_the_shape_and_a_layer_keeps_its_size(ctx)
     for (w0, h0), (w1, h1) in (shape, scene):
         assert w1 / w0 == pytest.approx(ratio, rel=0.06)
         assert h1 / h0 == pytest.approx(ratio, rel=0.06)
-    layer = [shot(ctx, _rig(ctx, None, shape=False), f) for f in (geo.EYE_FOV, wide)]
-    assert np.array_equal(layer[0], layer[1]) and span(layer[0])[0] > 20
+    own = [shot(ctx, _rig(ctx, None, shape=False), f) for f in (geo.EYE_FOV, wide)]
+    assert np.array_equal(own[0], own[1]) and span(own[0])[0] > 20
 
 
 @pytest.mark.slow
@@ -528,12 +530,10 @@ def test_every_material_draws_the_same_bones_differently(ctx):
     seen = []
     for mat in range(len(G.MATERIALS)):
         gh = Renderer(ctx).ghost_of("hands.1")
-        gh.state.on, gh.state.alpha = True, 1.0
+        gh.state.on = True
         gh.state.style, gh.state.material = G.STYLES.index("BONES"), mat
         gh.source = NS(skeleton=skel, cfg={"mode": "desktop"})
-        for k in range(3):
-            assert gh.layer((320, 200), 1.0 + k / 30)
-        px = np.frombuffer(gh.tex.read(), dtype=np.uint8).reshape(200, 320, 4)
+        px, _ = drawn_solid(ctx, gh, (320, 200), frames=3)
         assert (px[..., 3] > 0).sum() > 300, G.MATERIALS[mat]
         seen.append(px.tobytes())
     assert len(set(seen)) == len(G.MATERIALS)
@@ -542,11 +542,11 @@ def test_every_material_draws_the_same_bones_differently(ctx):
 @pytest.mark.slow
 @pytest.mark.parametrize("style", range(1, 9))
 def test_every_style_behaves_as_the_hands_in_every_state(ctx, style):
-    """A style is drawn into the same hands' layer, so the
+    """A style is drawn into the same hands' scene, so the
     eight states hold for it as for HANDS — 3 = 4 and 7 = 8, six pictures,
     the style alone on the ground in 5, bent by the effects in 2 and 6 —
-    and with the guide on and a through pipeline the guide is its own layer
-    layer, unbent: the same pixels over and through."""
+    and with the guide on and a through pipeline the guide is its own
+    picture, unbent: the same pixels over and through."""
     fx = ("warp.1", "kaleido.1")
     r = rig(ctx, effects=fx, guide=1)
     r.ghost_of("hands.1").state.style = style
@@ -578,13 +578,11 @@ def test_glass_leaves_the_scene_visible_through_the_hand(ctx):
     written = {}
     for name in ("PLAIN", "GLASS"):
         gh = Renderer(ctx).ghost_of("hands.1")
-        gh.state.on, gh.state.alpha = True, 1.0
+        gh.state.on = True
         gh.state.style = G.STYLES.index("MESH")
         gh.state.material = G.MATERIALS.index(name)
         gh.source = src
-        for k in range(4):
-            assert gh.layer((320, 200), 1.0 + k / 30)
-        d = np.frombuffer(gh.depth.read(), dtype="f4").reshape(200, 320)
+        _, d = drawn_solid(ctx, gh, (320, 200))
         written[name] = d < 1.0                      # nearer than the far plane
     assert written["PLAIN"].sum() > 0, "the hand never drew"
     # every pixel GLASS writes is one PLAIN writes: it opens holes, never spreads
@@ -613,40 +611,44 @@ def test_on_draws_both_hands_and_off_is_the_old_frame_exactly(ctx):
 
 
 @pytest.mark.slow
-def test_one_layer_composites_onto_many_targets_as_draw_does(ctx):
-    """`layer` renders the hands once, `composite` lays them
-    over any number of targets — each the same bytes `draw` leaves — and
-    `tex` is the layer only while one was drawn. With nothing to show,
-    `layer` says so and `composite` touches nothing."""
+def test_one_settled_frame_draws_the_same_hands_into_every_scene_that_binds_it(ctx):
+    """`settle` steps the hands once a frame and `draw_solid` draws what it
+    settled into whatever framebuffer is bound — every scene that draws the
+    hands gets the same bytes, the fades not stepped again — and draws no
+    guide. With nothing settled (no hand), `draw_solid` says so and
+    touches nothing."""
     def ground():
-        fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
+        fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)],
+                              depth_attachment=ctx.depth_renderbuffer((W, H)))
         fbo.use()
         ctx.viewport = (0, 0, W, H)
-        ctx.clear(0.1, 0.2, 0.3, 1.0)
+        ctx.clear(0.1, 0.2, 0.3, 1.0, depth=1.0)
         return fbo
 
     def px(fbo):
         return np.frombuffer(fbo.read(components=4), dtype=np.uint8).copy()
 
-    a = Renderer(ctx).ghost_of("hands.1")
-    a.state.on, a.state.alpha, a.source = True, 0.7, tracker()
-    want = ground()
-    assert a.draw(want, (0, 0, W, H), 1.0)
-    b = Renderer(ctx).ghost_of("hands.1")
-    b.state.on, b.state.alpha, b.source = True, 0.7, tracker()
-    assert b.tex is None
-    assert b.layer((W, H), 1.0) and b.tex is not None and b.tex.size == (W, H)
+    gh = Renderer(ctx).ghost_of("hands.1")
+    gh.state.on, gh.source = True, tracker()
+    for k in range(4):
+        now = gh.settle(1.0 + k / 30, W / H)
+    assert now is not None and gh.now is now
+    first = ground()
+    assert gh.draw_solid(now)
+    want = px(first)
+    assert not np.array_equal(want, px(ground()))                 # the hands drew
     for _ in range(2):
         got = ground()
-        assert b.composite(got, (0, 0, W, H), opaque=True)
+        assert gh.draw_solid(gh.now)
         assert ctx.fbo is got and ctx.viewport == (0, 0, W, H)
-        assert np.array_equal(px(got), px(want))
-        got.release()
-    assert b.guide_tex is None                           # no guide layer asked for: one layer
-    b.source = tracker({})                             # no hand: no layer, nothing composited
-    assert not b.layer((W, H), 2.0) and b.tex is None
+        assert np.array_equal(px(got), want)
+    assert gh.guide_tex is None                                  # the hands draw no guide
+    gh.source = tracker({})                                      # no hand: nothing settled
+    for k in range(20):
+        gh.settle(2.0 + k / 30, W / H)
+    assert gh.now is None
     empty = ground()
-    assert not b.composite(empty, (0, 0, W, H))
+    assert not gh.draw_solid(gh.now)
     assert np.array_equal(px(empty), px(ground()))
     assert ctx.error == "GL_NO_ERROR"
 
@@ -662,8 +664,7 @@ def test_tethers_draw_only_when_toggled_and_keep_the_alpha(ctx, tmp_path):
     def shot_(tethers):
         r = Renderer(ctx)
         r.hands_router = router
-        r.ghost_of("hands.1").state.guide, r.ghost_of("hands.1").state.tethers = 1, tethers
-        return frame(ctx, src=src, renderer=r)
+        return frame(ctx, src=src, renderer=r, guide=1, tethers=tethers)
 
     gimbals, _ = shot_(False)
     tethered, r = shot_(True)
@@ -672,9 +673,8 @@ def test_tethers_draw_only_when_toggled_and_keep_the_alpha(ctx, tmp_path):
     assert tethered[..., 3].min() == 255 and r.ghost_of("hands.1").error == ""
     r2 = Renderer(ctx)
     r2.hands_router = router
-    r2.ghost_of("hands.1").state.guide, r2.ghost_of("hands.1").state.tethers = 0, True     # no guide: no tethers
     plain, _ = frame(ctx, src=src)
-    no_guide, _ = frame(ctx, src=src, renderer=r2)
+    no_guide, _ = frame(ctx, src=src, renderer=r2, tethers=True)     # no guide: no tethers
     assert np.array_equal(no_guide, plain)
 
 
@@ -726,23 +726,20 @@ def test_the_guide_draws_beside_and_on_the_hand_and_keeps_the_alpha(ctx):
     src = guided_src()
     plain, _ = frame(ctx, src=src)
     for g in (1, 2):
-        r = Renderer(ctx)
-        r.ghost_of("hands.1").state.guide = g
-        out, _ = frame(ctx, src=src, renderer=r)
+        out, _ = frame(ctx, src=src, guide=g)
         diff = np.abs(out[..., :3].astype(int) - plain[..., :3]).sum(axis=2) > 30
         assert diff.sum() > 300, G.GUIDES[g]
         assert out[..., 3].min() == 255
 
 
 @pytest.mark.slow
-def test_the_guide_is_its_own_layer_apart_from_the_hands(ctx):
-    """In every style the hands' layer with the guide split off is the
-    same bytes as a ghost with no guide, and the guide is in `guide_tex`,
-    drawn behind the hands' depth: where the one-layer picture shows the
-    guide, the guide layer shows the same colour; where a palm hides an ON HAND
-    gauge, the guide layer is empty. With the guide off there is no guide layer, and
-    no style reads the guide: a pose's parts are the same with its guide
-    rows or without."""
+def test_the_guide_is_a_picture_of_its_own_apart_from_the_hands(ctx):
+    """In every style the hands drawn solid are the same bytes whatever the guide
+    says, and the guide is its own picture (`draw_guide` into `guide_tex`),
+    drawn behind the hands' depth for HANDS: where a palm hides an ON HAND
+    gauge, the guide picture is empty. With the guide off there is no guide
+    picture, and no style reads the guide: a pose's parts are the same with
+    its guide rows or without."""
     poses, _, _ = guided_poses()
     for p in poses:
         assert p.guide[0] and p.guide[1]
@@ -752,41 +749,33 @@ def test_the_guide_is_its_own_layer_apart_from_the_hands(ctx):
             assert repr(fn(p)) == repr(fn(bare))
     src = guided_src()
 
-    def layers(guide, split, style=0):
+    def drawn(guide, style=0):
         gh = Renderer(ctx).ghost_of("hands.1")
-        gh.state.on, gh.state.alpha, gh.state.guide, gh.state.style = True, 1.0, guide, style
+        gh.state.on, gh.state.style = True, style
         gh.source = src
-        for k in range(4):                                # faded fully in
-            assert gh.layer((W, H), 1.0 + k / 30, split_guide=split)
+        hands, _ = drawn_solid(ctx, gh)                         # faded fully in
+        drew = gh.draw_guide((W, H), gh.now, G.GuideState(show=guide))
         rd = lambda t: np.frombuffer(t.read(), dtype=np.uint8).reshape(H, W, 4).astype(int)
-        return gh, rd(gh.tex), (rd(gh.guide_tex) if gh.guide_tex is not None else None)
+        return gh, hands, (rd(gh.guide_tex) if drew else None)
 
     seen = set()
     for style in range(len(G.STYLES)):
-        _, hands, none = layers(0, True, style)
+        _, hands, none = drawn(0, style)
         assert none is None
-        _, split, ro = layers(2, True, style)
-        assert np.array_equal(split, hands), G.STYLES[style]
+        _, same, ro = drawn(2, style)
+        assert np.array_equal(same, hands), G.STYLES[style]
         assert ro is not None and ro[..., 3].max() == 255
         seen.add(hands.tobytes())
-    assert len(seen) == len(G.STYLES)                             # a different layer each
+    assert len(seen) == len(G.STYLES)                             # a different picture each
 
-    _, hands_only, none = layers(0, True)
-    assert none is None                                   # no guide: no guide layer
-    for guide in (1, 2):
-        _, single, none = layers(guide, False)
-        assert none is None
-        gh, hands, ro = layers(guide, True)
-        assert np.array_equal(hands, hands_only), G.GUIDES[guide]
-        solid = ro[..., 3] == 255
-        assert solid.sum() > 150
-        assert np.abs(ro[solid] - single[solid]).max() <= 1
-        if guide == 2:                                    # on the palm: partly hidden by it
-            hidden = (single[..., 3] == 255) & (np.abs(single - hands_only).sum(axis=2) == 0) \
-                & (hands_only[..., 3] == 255)
-            assert hidden.sum() > 500 and ro[hidden][..., 3].max() == 0
-        gh.layer((W, H), 1.2, split_guide=False)              # asked for nothing: back to one layer
-        assert gh.guide_tex is None
+    _, hands_only, _ = drawn(0)
+    gh, _, ro = drawn(2)
+    # on the palm: partly hidden by it — where the hands are solid, little of the gauge shows
+    solid_hands = hands_only[..., 3] == 255
+    assert (ro[..., 3] == 255).sum() > 150
+    assert ((ro[..., 3] > 0) & solid_hands).sum() < (ro[..., 3] > 0).sum()
+    assert not gh.draw_guide((W, H), gh.now, G.GuideState(show=0))   # asked for nothing
+    assert gh.guide_tex is None
 
 
 @pytest.mark.slow
@@ -795,29 +784,29 @@ def test_the_guide_is_its_own_layer_apart_from_the_hands(ctx):
 def test_the_guide_is_drawn_plain_and_unbent_under_every_material_and_effect(
         ctx, style, guide):
     """The guide shows what the hands are sending, not part of the
-    look: the hands take the material and the effects, the guide's own
-    layer does not. Under every material its pixels are the PLAIN ones
-    while the hands change; with the hands through the effects the guide
-    is the same pixels as over them and as the single-layer frame; not
-    needed (no through, no guide, no effect on) no guide layer is drawn."""
+    look: the hands take the material, the guide's own picture does not —
+    under every material its pixels are the PLAIN ones while the hands
+    change. Laid over the picture after the effects (the factory frame),
+    the effects never bend it: its pixels are the same with the effects on
+    as with none."""
     src = guided_src({"right": both(right="open")["right"]})
     seen = {}
     for mat in range(len(G.MATERIALS)):
         gh = Renderer(ctx).ghost_of("hands.1")
-        gh.state.on, gh.state.alpha, gh.state.guide = True, 1.0, guide
+        gh.state.on = True
         gh.state.style, gh.state.material = G.STYLES.index(style), mat
         gh.source = src
-        for k in range(4):
-            assert gh.layer((W, H), 1.0 + k / 30, split_guide=True)
+        hands, _ = drawn_solid(ctx, gh)
+        assert gh.draw_guide((W, H), gh.now, G.GuideState(show=guide))
         rd = lambda t: np.frombuffer(t.read(), dtype=np.uint8).reshape(H, W, 4).astype(int)
-        seen[mat] = rd(gh.tex), rd(gh.guide_tex)
+        seen[mat] = hands, rd(gh.guide_tex)
     plain_hands, plain_guide = seen[0]
     assert (plain_guide[..., 3] == 255).sum() > 150
     for mat in range(1, len(G.MATERIALS)):
         hands, guide_px = seen[mat]
         assert not np.array_equal(hands, plain_hands), G.MATERIALS[mat]   # the hands changed
-        # where a glass palm hides an ON HAND gauge the guide layer is empty, so only the
-        # pixels both layers draw are compared; a gauge beside the hand is never hidden
+        # where a glass palm hides an ON HAND gauge the guide picture is empty, so only the
+        # pixels both draw are compared; a gauge beside the hand is never hidden
         both_solid = (guide_px[..., 3] == 255) & (plain_guide[..., 3] == 255)
         assert both_solid.sum() > 150, (style, G.MATERIALS[mat])
         assert np.array_equal(guide_px[both_solid], plain_guide[both_solid]), (
@@ -830,29 +819,14 @@ def test_the_guide_is_drawn_plain_and_unbent_under_every_material_and_effect(
         r.ghost_of("hands.1").state.style = G.STYLES.index(style)
         return r
 
-    fx = ("warp.1", "kaleido.1")
-    r = make_rig(effects=fx, guide=guide)
-    over, through, alone = run(ctx, r, wviews(ctx, r, O.Switches(), Thru(), Thru(picture=False)))
-    assert r.stats["split_guide"] is True and r.ghost_of("hands.1").guide_tex is not None
+    r = make_rig(effects=("warp.1", "kaleido.1"), guide=guide)
+    bent, = run(ctx, r, views(ctx, O.Switches()))
     solid = guide_alpha(r) == 255
     assert solid.sum() > 150
-    for img in (through, alone):
-        assert np.array_equal(img[solid], over[solid])
-    single = today(ctx, make_rig(effects=fx, guide=guide))         # the guide in the hands' layer
-    assert np.array_equal(over[solid], single[solid])
-    # not needed: no through pipeline — today's frame, no guide layer drawn
-    r2 = make_rig(effects=fx, guide=guide)
-    a, b = run(ctx, r2, views(ctx, O.Switches(), O.Switches(picture=False)))
-    assert r2.ghost_of("hands.1").guide_tex is None and r2.stats["split_guide"] is False
-    assert np.array_equal(a, single)
-    # …or no guide
-    r3 = make_rig(effects=fx)
-    run(ctx, r3, wviews(ctx, r3, O.Switches(), Thru()))
-    assert r3.ghost_of("hands.1").guide_tex is None and r3.stats["split_guide"] is False
-    # …or no effect on: through is over, and the guide layer is not split
-    r4 = make_rig(effects=(), guide=guide)
-    a, b = run(ctx, r4, wviews(ctx, r4, O.Switches(), Thru()))
-    assert r4.ghost_of("hands.1").guide_tex is None and np.array_equal(a, b)
+    r0 = make_rig(effects=(), guide=guide)
+    plain, = run(ctx, r0, views(ctx, O.Switches()))
+    assert np.array_equal(bent[solid], plain[solid])
+    assert not np.array_equal(bent, plain)                    # the effects ran
 
 
 @pytest.mark.slow
@@ -864,9 +838,50 @@ def test_through_with_no_hand_showing_draws_the_same(ctx, src):
     if src == "off":
         r.ghost_of("hands.1").state.on = False
     elif src == "no hand":
-        r.hands_source.skeleton = {}
+        r.hands_tracker().skeleton = {}
     else:
         sw = [Shows(hands=False), Thru(hands=False)]
     a, b = run(ctx, r, wviews(ctx, r, *sw))
     assert np.array_equal(a, b), src
     assert r.ghost_of("hands.1").guide_tex is None, src
+
+
+def test_a_reloaded_fit_is_fitted_again_at_once(monkeypatch):
+    """The tracker's kept fit names the functions that made it: a reload of
+    the ghost's module (a new `calibration`) fits again, nothing else moved."""
+    src = tracker()
+    _, a = ghost.fitted(src)
+    real = ghost.calibration
+    monkeypatch.setattr(ghost, "calibration", lambda *x: real(*x))
+    _, b = ghost.fitted(src)
+    assert b is not a and np.allclose(b.model3(), a.model3())
+
+
+def test_level_drawn_hands_turns_the_drawn_hands_by_the_rooms_levelling_only_while_on():
+    """The tracker's **Level drawn hands**: off, the drawn hands are as the
+    sensor sees them, whatever the room's levelling; on, the fit is that
+    levelling after the mode's basis — the room lanes' own frame — and
+    flipping it back fits again."""
+    src = tracker()
+    c, s = math.cos(math.radians(12.0)), math.sin(math.radians(12.0))
+    src.level = ((c, -s, 0.0), (s, c, 0.0), (0.0, 0.0, 1.0))     # a sensor rolled 12°
+    src.settings = hc.HandSettings()
+    plain_m, plain = ghost.fitted(src)
+    assert np.array_equal(plain_m, ghost.basis("desktop"))
+    src.settings.level_drawn = True
+    m, cal = ghost.fitted(src)
+    assert np.allclose(m, np.asarray(src.level) @ ghost.basis("desktop"))
+    assert np.allclose(m, np.asarray(room.frame("desktop", src.level)))
+    assert cal is not plain
+    src.level = None                                # no levelling: nothing to turn by
+    assert np.array_equal(ghost.fitted(src)[0], ghost.basis("desktop"))
+
+
+def test_level_drawn_hands_is_the_trackers_switch_and_off_by_default():
+    reg = Registry()
+    settings = hc.HandSettings()
+    hc.register(reg, settings)
+    p = reg["hands.level_drawn"]
+    assert p.value is False and not p.modulatable and p.group == hc.GROUP
+    p.set(True)
+    assert settings.level_drawn is True

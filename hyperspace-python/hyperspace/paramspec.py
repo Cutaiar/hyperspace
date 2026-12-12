@@ -39,5 +39,7 @@ PLANES = (("XY", 0, 1), ("XZ", 0, 2), ("YZ", 1, 2), ("XW", 0, 3), ("YW", 1, 3), 
 PLANE_NAMES = tuple(name for name, _, _ in PLANES)
 
 KEY_GROUP = "key"  # black is clear's knobs, `key.<node>.*`
+# a hands guide node's kind (`hands.<n>.guide`, its params `hands.<n>.guide.*`)
+GUIDE_KIND = "guide"
 
 PAN_FLIP = "y"   # a pan's y runs down the screen: a pad over it shows y reversed (`ui_fields.pad`)

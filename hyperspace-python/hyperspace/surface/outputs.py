@@ -11,7 +11,8 @@ number, name, title, whether it is drawn and why not (``missing``), its
 present's ``error``, its own ``dim``, its picture port, and while drawn its
 "shows:" line (``shows``), what it shows in words (``words``), why it is
 black (``black``, "" when it is not) and where its hands come from
-(``hands``); then the first output's frame size (``frame``) and the output
+(``hands``), each seeing through the loaded patch's hands overlay groups
+(`graph.overlay_composites`); then the first output's frame size (``frame``) and the output
 that paces the loop (``pace``), and how many outputs the config lists
 (``listed``), All outputs' block drawn while there is any; and whether this
 Mac has displays' rows (``displays``: which display shows what, a window's
@@ -50,6 +51,7 @@ from ..graph import (
     graph_words,
     hands_words,
     output_ports,
+    overlay_composites,
     overlays,
     wire_words,
 )
@@ -66,22 +68,23 @@ NO_CHOICE = "{port} shows none of {show!r}: it may show {choices}"
 ALREADY = "{port} shows {show!r} already"
 
 
-def shows_line(spec, n: int | None, slots=(), bus_cuts=None) -> str:
+def shows_line(spec, n: int | None, slots=(), bus_cuts=None,
+               groups: frozenset[str] = frozenset()) -> str:
     """The OUTPUT page's "shows:", read off the wired frame
     (`graphview.page_spec`: None is the factory frame): window `n`'s
     picture port — its own wire's source by its title (`graphview.
     label_of`: "Channel A"), "as All outputs" with no wire of its own, or
     "nothing — its ground" for a `ground` wire or nothing anywhere — the
-    picture behind any hands laid over it (`graphview.picture_now`). `n`
-    None: All outputs' own picture. The mute is not read: it is the
+    picture behind any hands overlay group laid over it (`groups`, its
+    composites: `graphview.picture_now`). `n` None: All outputs' own picture. The mute is not read: it is the
     window's tick beside the words. `bus_cuts`: the loaded patch's
     wires — a window whose bus cable is cut shows nothing by it."""
     spec = graphview.page_spec(spec)
-    alls = graphview.picture_now(spec, ALL_PORT)
+    alls = graphview.picture_now(spec, ALL_PORT, None, groups)
     if n is None:
         now = alls
     else:
-        now = graphview.picture_now(spec, f"output.{n}.image", bus_cuts)
+        now = graphview.picture_now(spec, f"output.{n}.image", bus_cuts, groups)
         if now == graphview.AS_ALL and alls == graphview.NOTHING:
             now = graphview.NOTHING
     words = GROUND_WORDS if now == graphview.NOTHING else graphview.picture_label(
@@ -90,7 +93,7 @@ def shows_line(spec, n: int | None, slots=(), bus_cuts=None) -> str:
 
 
 def output_shows(sw, master: float, wiring=None, n: int | None = None,
-                 bus_cuts=None) -> tuple[str, str]:
+                 bus_cuts=None, groups: frozenset[str] = frozenset()) -> tuple[str, str]:
     """What one render output shows, in words, and why it is black ("" when
     it is not): words, no picture. Its window's picture mute (`sw`), with
     master × its own dim. The reasons: "nothing" (the picture muted, or
@@ -98,11 +101,11 @@ def output_shows(sw, master: float, wiring=None, n: int | None = None,
     fader at black — the footer already says "dim black").
 
     The words read the wires (None is the empty frame, `graph.EMPTY`): the
-    picture behind any hands laid over it (`graph.overlays`) — "scene", or
-    its source "by a wire" where the output has a wire of its own — then
-    where its hands come from (`graph.hands_words`: in the scene, over, a
-    node's number when there are two, "as lines", a blend that is not
-    plainly over). `bus_cuts`, the bus wires: a window whose bus cable is
+    picture behind any hands overlay group laid over it (`groups`, its
+    composites: `graph.overlays`) — "scene", or its source "by a wire"
+    where the output has a wire of its own — then where its hands come from
+    (`graph.hands_words`: in the scene, over, a node's number when there
+    are two, a blend that is not plainly over). `bus_cuts`, the bus wires: a window whose bus cable is
     cut is empty."""
     w = wiring if wiring is not None else EMPTY
     k = n if n is not None else 1
@@ -116,7 +119,7 @@ def output_shows(sw, master: float, wiring=None, n: int | None = None,
         return "black — dim 0", "dim"
     if master <= 0.0:
         return "black — master dim", "master"
-    behind, passed = overlays(w.wires, src)
+    behind, passed = overlays(w.wires, src, groups)
     wire = next((x for x in w.wires if x.node == f"output.{k}" and x.src != GROUND), None) \
         if n is not None else None
     if behind is None:
@@ -125,7 +128,7 @@ def output_shows(sw, master: float, wiring=None, n: int | None = None,
         words = wire_words(type(wire)(behind, wire.dst)).partition(" shows ")[2] + " by a wire"
     else:
         words = "scene" if behind == "scene" else behind.replace(".", " ")
-    hands = hands_words(w, k, bus_cuts).removeprefix("hands: ")
+    hands = hands_words(w, k, bus_cuts, groups).removeprefix("hands: ")
     if hands != "none" and behind is not None:
         words += f" + hands {hands}"
     factor = min(1.0, master * own)
@@ -189,6 +192,7 @@ def read(surface: Any, by: Any) -> dict[str, Any] | Refusal:
     master = _master(deck)
     wiring, spec = wired(deck)
     cuts = bus_cuts_of(getattr(deck, "loaded_patch", None))
+    groups = overlay_composites(getattr(deck, "loaded_patch", None))
     frame = graphview.page_spec(spec)
     outs = []
     for sl in slots:
@@ -198,9 +202,10 @@ def read(surface: Any, by: Any) -> dict[str, Any] | Refusal:
                  "error": getattr(sl, "error", "") or "", "dim": float(sl.switches.dim),
                  "port": f"{pre}.image"}
         if block["drawn"]:
-            words, black = output_shows(sl.switches, master, wiring, n=sl.n, bus_cuts=cuts)
-            block.update(shows=shows_line(frame, sl.n, slots, cuts), words=words, black=black,
-                         hands=hands_words(wiring, sl.n, cuts))
+            words, black = output_shows(sl.switches, master, wiring, n=sl.n, bus_cuts=cuts,
+                                        groups=groups)
+            block.update(shows=shows_line(frame, sl.n, slots, cuts, groups), words=words,
+                         black=black, hands=hands_words(wiring, sl.n, cuts, groups))
         outs.append(block)
     size = getattr(getattr(rend, "scene", None), "size", None)
     first = getattr(slots_all[0], "size", None) if slots_all else None
@@ -216,7 +221,7 @@ def read(surface: Any, by: Any) -> dict[str, Any] | Refusal:
         "dormant": dormant_lines(graph),
         "all": {"port": ALL_PORT, "title": graphview.label_of(ALL_OUTPUTS),
                 "hover": graphview.hover_of(ALL_OUTPUTS),
-                "shows": shows_line(frame, None, slots)},
+                "shows": shows_line(frame, None, slots, None, groups)},
         "outputs": outs,
         "frame": list(first) if first else None,
         "pace": next((sl.n for sl in slots_all if sl.opened), 1),
@@ -236,17 +241,18 @@ def black(surface: Any, by: Any) -> list[int] | Refusal:
     master = _master(deck)
     wiring, _ = wired(deck)
     cuts = bus_cuts_of(getattr(deck, "loaded_patch", None))
+    groups = overlay_composites(getattr(deck, "loaded_patch", None))
     kept = _kept(surface, deck)
     out = []
     for sl in handle(surface, deck, "outputs") or ():
         if not _drawn(sl):
             continue
         sw = sl.switches
-        of = (output_shows, sw.picture, sw.dim, master, cuts)
+        of = (output_shows, sw.picture, sw.dim, master, cuts, groups)
         got = kept.get(sl.n)
         if got is None or got[0] is not wiring or got[1] != of:
             got = kept[sl.n] = (wiring, of, output_shows(
-                sw, master, wiring, n=sl.n, bus_cuts=cuts)[1])
+                sw, master, wiring, n=sl.n, bus_cuts=cuts, groups=groups)[1])
         if got[2] not in ("", "master"):
             out.append(sl.n)
     return out
@@ -280,15 +286,17 @@ def choices(surface: Any, by: Any, port: Any) -> dict[str, Any] | Refusal:
     _, slots = _shown(surface, deck)
     frame = graphview.page_spec(wired(deck)[1])
     cuts = bus_cuts_of(getattr(deck, "loaded_patch", None))
-    return {"now": graphview.picture_now(frame, port, cuts),
+    groups = overlay_composites(getattr(deck, "loaded_patch", None))
+    return {"now": graphview.picture_now(frame, port, cuts, groups),
             "choices": [[item, graphview.picture_label(frame, item, slots)]
                         for item in graphview.picture_choices(frame, port, deck.reg)]}
 
 
-def check(spec: Any, reg: Any, port: Any, show: Any, bus_cuts: Any = None) -> Refusal | None:
+def check(spec: Any, reg: Any, port: Any, show: Any, bus_cuts: Any = None,
+          groups: frozenset[str] = frozenset()) -> Refusal | None:
     """``picture`` on `port` showing `show`, checked against the loaded
-    graph `spec`, the registry its channels are on and the bus cuts: why
-    not, or None."""
+    graph `spec`, the registry its channels are on, the bus cuts and the
+    hands overlay groups' composites `groups`: why not, or None."""
     if not is_port(port):
         return Refusal(BAD_VALUE, NO_PORT.format(all=ALL_PORT, capture=CAPTURE_PORT, port=port))
     frame = graphview.page_spec(spec)
@@ -296,6 +304,6 @@ def check(spec: Any, reg: Any, port: Any, show: Any, bus_cuts: Any = None) -> Re
     if show not in picks:
         return Refusal(BAD_VALUE, NO_CHOICE.format(port=port, show=show,
                                                    choices=", ".join(map(repr, picks))))
-    if graphview.picture_now(frame, port, bus_cuts) == show:
+    if graphview.picture_now(frame, port, bus_cuts, groups) == show:
         return Refusal(REFUSED, ALREADY.format(port=port, show=show))
     return None

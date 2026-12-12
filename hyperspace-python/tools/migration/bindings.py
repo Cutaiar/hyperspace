@@ -1,16 +1,17 @@
-"""A machine's older ``bindings.json`` to ``hyperspace.bindings/17``, and
+"""A machine's older ``bindings.json`` to ``hyperspace.bindings/18``, and
 the rows on the panel's navigation into the panel's own ``navigation.json``.
 
-The app reads ``hyperspace.bindings/17`` only (`routing.Bindings.load`) and
+The app reads ``hyperspace.bindings/18`` only (`routing.Bindings.load`) and
 refuses anything else in words naming `tools/migrate_library.py`, leaving the
 file as it is (`routing.refusal`). What lifts an older table lives here:
 
-- `migrate`: a ``/16`` table as it is; a ``/4`` … ``/15`` table the app read as it was with
+- `migrate`: a ``/16`` or ``/17`` table as it is but its rows on a hands
+  guide's param, renamed, and on a hands node's opacity, dropped (`hands_ids`); a ``/4`` … ``/15`` table the app read as it was with
   only its ids moved (`id_rule`, `shape_ids`, `pattern_ids`, `camera_ids`,
   `instance_ids`, `picture_ids`, `analyzer_ids`, `slot_ids`, `pose_ids`), a row on a hand
   mask's old camera choice dropped (`handmask_ids`) and, unmarked, its depths retapered
   (`retaper_rows`); any other table of schema ``/1`` … ``/3`` or none, or a
-  ``/7`` one the app refuses (an earlier build's holds ``pad_layout``), to the ``/17`` document
+  ``/7`` one the app refuses (an earlier build's holds ``pad_layout``), to the ``/18`` document
   the app reads. In order: a ``midi_map.json`` row read as a row
   (`from_midi_v1`); schema 1's performer ops renamed (`migrate_v1`); the
   file's own depths onto retapered effect params measured along their
@@ -87,6 +88,7 @@ from . import (
     analyzerids,
     cameraids,
     handmaskids,
+    handsnodes,
     idrule,
     instanceids,
     outputports,
@@ -115,9 +117,14 @@ SCHEMA_V13 = f"{KIND}/13"
 SCHEMA_V14 = f"{KIND}/14"
 SCHEMA_V15 = f"{KIND}/15"
 SCHEMA_V16 = f"{KIND}/16"
+SCHEMA_V17 = f"{KIND}/17"
 OLD_SCHEMAS = (None, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6,
                SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10, SCHEMA_V11, SCHEMA_V12,
-               SCHEMA_V13, SCHEMA_V14, SCHEMA_V15, SCHEMA_V16)
+               SCHEMA_V13, SCHEMA_V14, SCHEMA_V15, SCHEMA_V16, SCHEMA_V17)
+# a row on a hands node's opacity, which is the laying composite's now
+HANDS_ALPHA_GONE = ("dropped the row {source} → {target}: {pid}, a hands node's opacity, is the "
+                    "over alpha of the composite that lays the hands now, a loadable patch's "
+                    "param: learn the row again on that composite")
 # the tables the app read as they were: only their ids move
 READ_AS_THEY_WERE = (SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9,
                      SCHEMA_V10, SCHEMA_V11, SCHEMA_V12, SCHEMA_V13, SCHEMA_V14, SCHEMA_V15)
@@ -505,6 +512,32 @@ def output_ports(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
     return out, notes
 
 
+def hands_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """Each row's ends (a sink row's ``param:<id>`` source) and its `scale`
+    on a hands guide's param by the guide's own id today (`handsnodes.rename`:
+    ``hands.1.guide`` → ``hands.1.guide.show``, ``hands.1.tethers`` →
+    ``hands.1.guide.tethers``); a row on a hands node's opacity
+    (``hands.1.alpha``) dropped, said: the opacity is the composite's that
+    lays the hands, which a machine's file cannot name. Returns (rows, a
+    note per row that moved or went)."""
+    out, notes = [], []
+    for b in rows:
+        alpha = next((x for x in (b.target, b.source, b.scale)
+                      if handsnodes.old(x) and x == handsnodes.rename(x)), None)
+        if alpha is not None:
+            notes.append(HANDS_ALPHA_GONE.format(source=b.source, target=b.target,
+                                                 pid=alpha.removeprefix("param:")))
+            continue
+        target, source = handsnodes.rename(b.target), handsnodes.rename(b.source)
+        scale = handsnodes.rename(b.scale)
+        if (source, target, scale) != (b.source, b.target, b.scale):
+            notes.append(f"renamed {b.source} → {b.target} to {source} → {target} "
+                         "(the hands guide's own param)")
+            b = replace(b, source=source, target=target, scale=scale)
+        out.append(b)
+    return out, notes
+
+
 def picture_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
     """Each row's ends (a sink row's ``param:<id>`` source) and its `scale`
     on an output's picture mute by its id today (`pictureids.rename`:
@@ -728,7 +761,7 @@ def owed(data: Any) -> bool:
 
 
 def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]]:
-    """An older ``bindings.json`` document as a ``/17`` one, and a note per
+    """An older ``bindings.json`` document as a ``/18`` one, and a note per
     change; `bands`, the library's band presets in list order
     (`renamed_params`). Its rows on the panel's navigation leave it
     (`lift` says where they go). Raises ValueError or TypeError for a
@@ -741,7 +774,7 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
 def lift(data: dict, bands: list[str] | None = None, *, fresh: bool = False
          ) -> tuple[dict, list[ui_nav.Row], list[str]]:
     """`migrate`, and the panel's own rows the older table held
-    (`navigation`): (the ``/17`` document, the rows for ``navigation.json``,
+    (`navigation`): (the ``/18`` document, the rows for ``navigation.json``,
     a note per change). `fresh`: the table is the factory's under an old
     MIDI map's rows, and the panel's factory keys are its keys. A current
     table holds no navigation row and gives none."""
@@ -754,7 +787,7 @@ def _lift(data: dict, bands: list[str] | None = None, *, fresh: bool = False
     """`lift`, its notes on the table apart from those on keys the panel is given."""
     old = data.get("schema") if isinstance(data, dict) else None
     out, notes = _lifted(data, bands)
-    if old == SCHEMA:
+    if old in (SCHEMA, SCHEMA_V17):         # (a /17 holds no navigation row)
         return out, [], notes, []
     rows = [Binding.from_json(d) for d in out["bindings"]]
     kept, nav, more, seeded = navigation(rows, fresh=fresh)
@@ -807,9 +840,13 @@ def navigation(rows: list[Binding], *, fresh: bool = False
 
 def _lifted(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]]:
     """`migrate`'s lift of the rows, the panel's still among them. A ``/16``
-    table is today's but for those rows: read as it is."""
-    if isinstance(data, dict) and data.get("schema") == SCHEMA_V16:
-        return {**data, "schema": SCHEMA}, []
+    or ``/17`` table is today's but for those rows and its rows on the hands
+    ids (`hands_ids`): read as it is, those renamed or dropped."""
+    if isinstance(data, dict) and data.get("schema") == SCHEMA:
+        return data, []                     # (today's: nothing to lift)
+    if isinstance(data, dict) and data.get("schema") in (SCHEMA_V16, SCHEMA_V17):
+        rows, notes = hands_ids([read_row(d) for d in data.get("bindings") or []])
+        return {**data, "schema": SCHEMA, "bindings": [b.to_json() for b in rows]}, notes
     if not isinstance(data, dict):
         raise TypeError("not a bindings table")
     schema = data.get("schema")
@@ -840,6 +877,8 @@ def _lifted(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
         rows, more = pose_ids(rows)
         notes += more
         rows, more = output_ports(rows)
+        notes += more
+        rows, more = hands_ids(rows)
         notes += more
         rows, retapered = retaper_rows(data, rows)
         units = data.get(UNITS_KEY)
@@ -893,6 +932,8 @@ def _lifted(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
     rows, more = pose_ids(rows)
     notes += more
     rows, more = output_ports(rows)
+    notes += more
+    rows, more = hands_ids(rows)
     notes += more
     kept = []
     for b in rows:

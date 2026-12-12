@@ -54,31 +54,39 @@ def _sixteen():
 
 def test_a_sixteen_names_every_hands_node_and_its_params_and_a_channels_by_the_rule():
     out = M.forward(_sixteen(), {}).doc
-    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/27"
+    assert out["schema"] == schema.SAVE_SCHEMA == "hyperspace.loadable/28"
     sec = out["graph"]
     # hands 1 was there with no entry: its entry declares it now, first of the hands
     # and the scene its camera (`cameraids`); the layer on All outputs' hands is a
-    # composite's `over` on the picture (`outputports`)
-    assert sec["nodes"] == [{"kind": "hands"}, *_sixteen()["graph"]["nodes"], {"kind": "camera"},
-                            {"kind": "composite"}]
-    # (hands 2's layer reaches nothing: its hands wire stands)
+    # composite's `over` on the picture (`outputports`); each hands layer is a scene of
+    # its own, numbered after the scenes the section holds (`handsnodes`)
+    # (hands 2's entry `draw` is its param `hands.2.draw` now)
+    assert sec["nodes"] == [{"kind": "hands"}, {"kind": "hands", "instance": 2},
+                            {"kind": "channel", "channel": "a"}, {"kind": "camera"},
+                            {"kind": "composite"}, {"kind": "scene", "instance": 2},
+                            {"kind": "scene", "instance": 3}]
+    # (hands 2's layer reaches nothing: its hands wire stands, into its scene; hands 1's
+    # layer had no hands wire, so its scene draws nothing; a guide of hands that had a
+    # layer stays on the reference eye)
     assert [(w["from"], w["to"]) for w in sec["wires"]] == [
         ("camera.1", "scene.camera"), ("shape.1", "scene.geometry"), ("hands.1", "scene.geometry"),
-        ("hands.2", "hands.2.layer.hands"),
+        ("hands.2", "scene.3.geometry"),
         ("hands.1", "hands.1.guide.hands"), ("channel.a", "composite.1.under"),
-        ("hands.1.layer", "composite.1.over"), ("composite.1", "output.all.image")]
+        ("scene.2", "composite.1.over"), ("composite.1", "output.all.image")]
     assert sec["keys"] == ["channel.a"]
-    assert out["values"] == {"hands.1.on": True, "hands.1.alpha": 0.4, "hands.2.style": 3,
-                             "channel.a.rate": 0.5, "shape.1.speed": 0.4}
-    assert out["routes"][0]["target"] == "hands.1.alpha"
+    # hands 1's opacity is the opacity of the composite that lays their scene
+    assert out["values"] == {"hands.1.on": True, "composite.1.over_alpha": 0.4,
+                             "hands.2.style": 3, "channel.a.rate": 0.5, "shape.1.speed": 0.4,
+                             "hands.2.draw": 1}
+    assert out["routes"][0]["target"] == "composite.1.over_alpha"
     # the tracker's own settings keep their ids
     assert [r["target"] for r in out["desk"]] == ["channel.a.gain", "hands.smooth"]
-    assert out["macros"]["macro.1"]["subs"][0]["base"] == "hands.2.alpha"
-    assert out["layout"] == {"render:hands.1": [1, 2], "render:hands.1.layer": [3, 4],
+    # (nothing lays hands 2 over a picture: the macro's row on their opacity goes)
+    assert out["macros"]["macro.1"]["subs"] == []
+    assert out["layout"] == {"render:hands.1": [1, 2], "render:scene.2": [3, 4],
                              "rin:hands.1.guide/hands": [0, 0], "render:hands.2": [5, 6]}
-    assert out["groups"][0]["nodes"] == ["render:hands.1", "render:hands.2.layer"]
-    assert [g["nodes"] for g in out["groups"][1:]] == [
-        ["render:hands.1.layer", "render:composite.1"]]
+    assert out["groups"][0]["nodes"] == ["render:hands.1", "render:scene.3"]
+    assert [g["nodes"] for g in out["groups"][1:]] == [["render:scene.2", "render:composite.1"]]
     spec = G.read_graph(sec)
     assert spec.notes == ()
     assert [h.n for h in spec.hands] == [1, 2]
@@ -107,18 +115,25 @@ def test_the_app_reads_no_sixteen_and_no_old_hands_or_channel_id():
     assert any("no node 'hands'" in n for n in spec.notes), spec.notes
     # no hands node is there that no entry or wire declares, the first neither
     assert G.read_graph({"frame": "wired"}).hands == ()
+    spec = G.read_graph({"frame": "wired", "nodes": [{"kind": "scene", "instance": 2}],
+                         "wires": [{"from": "hands.2", "to": "scene.2.geometry"}]})
+    assert [h.n for h in spec.hands] == [2] and spec.notes == ()
+    # a hands layer is no node: a wire from one is refused in words, an entry for one too
     spec = G.read_graph({"frame": "wired",
                          "wires": [{"from": "hands.2.layer", "to": "output.all.image"}]})
-    assert [h.n for h in spec.hands] == [2] and spec.notes == ()
+    assert spec.notes == ("wire hands.2.layer → output.all.image — "
+                          + G.LAYER_GONE.format(name="hands.2.layer"),)
+    with pytest.raises(G.GraphError, match="run tools/migrate_library.py"):
+        G.read_graph({"frame": "wired", "nodes": [{"kind": "layer", "instance": 2}]})
     for old in ("ghost.on", "ghost.2.alpha", "ghost.mirror", "media.a.rate", "media.b.gain"):
         assert view.before_id_rule(old), old
-    for new in ("hands.1.on", "hands.2.alpha", "hands.mirror", "hands.smooth",
+    for new in ("hands.1.on", "hands.2.style", "hands.mirror", "hands.smooth",
                 "hands.sel.return", "channel.a.rate", "pattern.1.media_alpha"):
         assert not view.before_id_rule(new), new
 
 
 def test_whose_param_a_hands_nodes_or_a_channels_is_is_read_off_its_id():
-    assert view.node_owner("hands.1.alpha") == "hands.1" and is_node_param("hands.1.alpha")
+    assert view.node_owner("hands.1.style") == "hands.1" and is_node_param("hands.1.style")
     assert view.node_owner("hands.12.style") == "hands.12"
     assert view.node_owner("channel.b.rate") == "channel.b"
     for other in ("hands.smooth", "hands.mirror", "hands.L.x.curve", "hands.sel.return",
@@ -138,17 +153,23 @@ def test_a_patch_seven_lifts_its_hands_and_spawns_beside_a_hosts_hands_1():
            "ports": [{"id": "out", "type": "image", "from": "hands.2.layer",
                       "was": "output.all.hands"}],
            "layout": {"render:hands.2": [0, 0]}}
-    out = fragments.forward(doc)
-    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/17"
-    assert out["values"] == {"hands.2.alpha": 0.5, "channel.a.rate": 2.0}
-    assert out["routes"][0]["target"] == "hands.2.alpha"
+    notes: list[str] = []
+    out = fragments.forward(doc, notes=notes)
+    assert out["schema"] == patches.SCHEMA == "hyperspace.patch/18"
+    # the layer is a scene of its own, and the port leaves it; no composite of the patch
+    # lays hands 2, so their opacity (value and route) goes, said
+    assert {"kind": "scene", "instance": 2} in out["nodes"]
+    assert out["ports"][0]["from"] == "scene.2"
+    assert out["values"] == {"channel.a.rate": 2.0}
+    assert out["routes"] == []
+    assert sum("hands.2.alpha" in n for n in notes) == 2
     assert patches.check(out) == []
     assert fragments.forward(out) == out
     landing = patches.spawn(out, patches.Host(names=frozenset({"hands.1"})))
     assert landing.refusal is None
     # the patch's hands node is numbered from 1 and lands as the host's next
-    assert landing.values["hands.2.alpha"] == 0.5
-    assert {(w["from"], w["to"]) for w in landing.wires} == {("hands.2", "hands.2.layer.hands")}
+    assert landing.values["channel.a.rate"] == 2.0
+    assert {(w["from"], w["to"]) for w in landing.wires} == {("hands.2", "scene.2.geometry")}
 
 
 def test_a_bindings_six_moves_its_hands_and_channel_ids_and_nothing_else():
@@ -160,12 +181,15 @@ def test_a_bindings_six_moves_its_hands_and_channel_ids_and_nothing_else():
                         {"source": "key:F10", "target": "ghost.mirror", "op": "toggle"}]}
     assert "tools/migrate_library.py" in routing.refusal(six)
     out, notes = B.migrate(six)
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/18"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
-        ("key:F9", "hands.1.on"), ("param:hands.2.alpha", "bridge:4"),
+        ("key:F9", "hands.1.on"),
         ("cc:0:51", "hands.sel.return"), ("cc:0:52", "channel.c.jog"),
         ("key:F10", "hands.mirror")]
-    assert len(notes) == 4 and routing.refusal(out) is None and not B.owed(out)
+    # (a send of hands 2's opacity: the opacity is the laying composite's, a
+    # patch's param the machine's file cannot name — dropped, said)
+    assert any(n.startswith("dropped the row param:hands.2.alpha") for n in notes)
+    assert len(notes) == 5 and routing.refusal(out) is None and not B.owed(out)
     old = Binding("param:ghost.alpha", "bridge:3", routing.SINK_OP)
     assert "tools/migrate_library.py" in routing.sink_refusal(old)
     assert routing.sink_refusal(Binding("param:hands.1.alpha", "bridge:3",
@@ -181,15 +205,15 @@ def test_the_factory_bindings_are_current():
 
 def test_a_devices_send_names_a_hands_nodes_and_a_channels_param_by_the_rule():
     text = ('[[devices]]\nkind = "bridge"\nrole = "bridge"\n'
-            'send = ["param:ghost.alpha", "param:media.b.pos", "param:view.bright"]\n')
+            'send = ["param:ghost.style", "param:media.b.pos", "param:view.bright"]\n')
     new, notes = machine.config_text(text)
     assert tomllib.loads(new)["devices"][0]["send"] == [
-        "param:hands.1.alpha", "param:channel.b.pos", "param:shape.1.bright"]
+        "param:hands.1.style", "param:channel.b.pos", "param:shape.1.bright"]
     assert len(notes) == 3 and machine.config_text(new) == (new, [])
     doc = {"schema": "devices/1",
-           "devices": [{"kind": "bridge", "role": "b", "send": ["param:ghost.3.alpha"]}]}
+           "devices": [{"kind": "bridge", "role": "b", "send": ["param:ghost.3.style"]}]}
     got = machine.devices_doc(doc)
-    assert got is not None and got["devices"][0]["send"] == ["param:hands.3.alpha"]
+    assert got is not None and got["devices"][0]["send"] == ["param:hands.3.style"]
     assert machine.devices_doc(got) is None
 
 
@@ -220,9 +244,9 @@ def test_every_hands_nodes_state_lives_in_the_view_store_and_follows_the_rooms_m
     declare_nodes(reg, "hands", ["hands.1", "hands.2"])
     one, two = v.nodes["hands.1"], v.nodes["hands.2"]
     assert isinstance(one, GhostState) and isinstance(two, GhostState)
-    assert reg["hands.2.alpha"].label == "Hands 2 opacity"
-    reg["hands.2.alpha"].set(0.25)
-    assert two.alpha == 0.25 and one.alpha != 0.25
+    assert reg["hands.2.style"].label == "Hands 2 style"
+    reg["hands.2.style"].set(3)
+    assert two.style == 3 and one.style != 3
     reg["hands.mirror"].set(True)
     assert one.mirror and two.mirror
     # a node the graph lets go leaves the store with its params; none is "the first"
@@ -230,14 +254,18 @@ def test_every_hands_nodes_state_lives_in_the_view_store_and_follows_the_rooms_m
     assert "hands.1" not in v.nodes and "hands.1.on" not in reg and "hands.2.on" in reg
 
 
-def test_the_renderer_draws_each_hands_node_from_its_own_state():
+def test_the_renderer_draws_each_hands_node_from_its_own_state_and_tracker():
     from hyperspace.render import Renderer
 
-    r = NS(ghost_states={}, hands_source="tracker", hands_router=None, ctx=None)
+    trackers = NS(hands_tracker=lambda role=None: {None: "tracker", "leap 2": "second"}[role])
+    r = NS(ghost_states={}, hands_devices=trackers, hands_router=None, ctx=None,
+           wiring=G.Wiring(hands=(G.HandsAt(1), G.HandsAt(2), G.HandsAt(3, device="leap 2"))))
+    r.hands_tracker = Renderer.hands_tracker.__get__(r)
     got = Renderer.ghost_of.__get__(r)       # (no GL: a Ghost holds its context only)
-    a, b = got("hands.1"), got("hands.2")
+    a, b, c = got("hands.1"), got("hands.2"), got("hands.3")
     assert a is not b and a.state is r.ghost_states["hands.1"]
-    assert a.source == b.source == "tracker"
+    # a node naming no device follows the one listed; one naming a role, that device
+    assert a.source == b.source == "tracker" and c.source == "second"
 
 
 def _keyed_sixteen():
@@ -258,10 +286,14 @@ def _keyed_sixteen():
 def test_a_keyed_first_hands_layers_and_guides_knobs_and_rows_follow_it(tmp_path):
     from hyperspace import headless, library
 
+    # (the layer is a scene of its own, `scene.2`: its key and knobs are the scene's;
+    # the composites laying it and the guide take the show's opacity)
     out = M.forward(_keyed_sixteen(), {}).doc
-    assert out["graph"]["keys"] == ["hands.1.layer", "hands.1.guide"]
-    assert out["values"] == {"hands.1.layer.key.level": 0.9, "hands.1.guide.key.soft": 0.4}
-    assert out["routes"][0]["target"] == "hands.1.layer.key.soft"
+    assert out["graph"]["keys"] == ["scene.2", "hands.1.guide"]
+    assert ("hands.1", "scene.2.geometry") in {(w["from"], w["to"]) for w in out["graph"]["wires"]}
+    assert out["values"] == {"scene.2.key.level": 0.9, "hands.1.guide.key.soft": 0.4,
+                             "composite.1.over_alpha": 0.5, "composite.2.over_alpha": 0.5}
+    assert out["routes"][0]["target"] == "scene.2.key.soft"
     assert M.forward(out, {}).doc == out
     # and the app lands them on the keyed layer's knobs
     folder = tmp_path / library.LOADABLE
@@ -269,17 +301,17 @@ def test_a_keyed_first_hands_layers_and_guides_knobs_and_rows_follow_it(tmp_path
     (folder / "keyed.json").write_text(json.dumps(out))
     app = headless.make_app(tmp_path)
     assert app.loaded_patch.load("keyed") == []
-    assert app.reg["hands.1.layer.key.level"].base == pytest.approx(0.9)
+    assert app.reg["scene.2.key.level"].base == pytest.approx(0.9)
     assert app.reg["hands.1.guide.key.soft"].base == pytest.approx(0.4)
     assert [(b.source, b.target) for b in app.router.table.routes()
-            if ".key." in b.target] == [("lfo:1", "hands.1.layer.key.soft")]
+            if ".key." in b.target] == [("lfo:1", "scene.2.key.soft")]
 
 
 def test_a_value_an_older_file_holds_wins_over_its_shows_look():
     nine = {"schema": "hyperspace.loadable/9", "name": "t",
-            "values": {"ghost.alpha": 0.2}, "graph": {"frame": "wired"}}
-    got = M.forward(nine, {}, look={"ghost.alpha": 0.8, "ghost.style": 2})
-    assert got.doc["values"]["hands.1.alpha"] == 0.2
-    assert got.doc["values"]["hands.1.style"] == 2
-    assert "ghost.alpha" not in got.doc["values"]
-    assert got.from_show == frozenset({"hands.1.style"})
+            "values": {"ghost.style": 1}, "graph": {"frame": "wired"}}
+    got = M.forward(nine, {}, look={"ghost.style": 2, "ghost.on": False})
+    assert got.doc["values"]["hands.1.style"] == 1
+    assert got.doc["values"]["hands.1.on"] is False
+    assert "ghost.style" not in got.doc["values"]
+    assert got.from_show == frozenset({"hands.1.on"})

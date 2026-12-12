@@ -117,7 +117,7 @@ def test_handsio_plays_a_tape_instead_of_the_camera(leap, tmp_path):
     gh.source = io
     poses, _, _ = gh.poses(0.0, 1.6)
     assert [p.side for p in poses] == ["left", "right"]
-    # screentop: the stage is the camera turned over (ghost.MODES)
+    # screentop: the stage is the camera turned over (hands.room.MODES)
     assert np.allclose(poses[1].palm, (-80.0, -200.0, 0.0))
 
     # every fixture tape replays through HandsIO and the ghost

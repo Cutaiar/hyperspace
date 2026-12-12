@@ -71,14 +71,15 @@ def test_a_second_instance_carries_its_own_values_through_load_and_save(tmp_path
     rig = boot(tmp_path)
     graph = frame_runs.as_saved(frame_runs.section("acid.1", "acid.2"))
     graph["nodes"].append(ACID_2)
-    put(rig.home, "Twice", graph=graph, values={
+    put(rig.home, "Twice", graph=graph, groups=frame_runs.groups(), values={
         "fx.on": True, "acid.1.on": True, "acid.1.twist": 0.3,
         "acid.2.on": True, "acid.2.twist": 1.9})
     missing = rig.lib.load(LOADABLE, "Twice")
     reg = rig.reg
     assert missing == [] and rig.loaded_patch.notes == []
     assert reg["acid.1.twist"].value == 0.3 and reg["acid.2.twist"].value == 1.9
-    assert G.run_back(rig.loaded_patch.graph.spec, "output.all.image") == ("acid.1.slot.1", "acid.2.slot.1")
+    assert G.run_back(rig.loaded_patch.graph.spec, "output.all.image",
+                      G.overlay_composites(rig.loaded_patch)) == ("acid.1.slot.1", "acid.2.slot.1")
     assert not rig.lib.is_dirty(LOADABLE)
     doc = rig.loaded_patch.document("Twice")
     assert doc["graph"] == rig.loaded_patch.graph.free_doc()          # the frame
@@ -88,7 +89,8 @@ def test_a_second_instance_carries_its_own_values_through_load_and_save(tmp_path
     put(rig.home, "Stray", graph=None, values={"acid.3.twist": 1.0})
     assert rig.lib.load(LOADABLE, "Stray") == ["acid.3.twist"]
     assert "acid.2.twist" not in reg and G.run_back(
-        rig.loaded_patch.graph.spec, "output.all.image") == ()
+        rig.loaded_patch.graph.spec, "output.all.image",
+        G.overlay_composites(rig.loaded_patch)) == ()
     rig.lib.load(LOADABLE, "Twice")
     assert reg["acid.2.twist"].value == 1.9
 

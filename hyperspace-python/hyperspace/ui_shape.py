@@ -7,7 +7,8 @@ function takes the node's id (`shape.2`) and reads its params, `<id>.<key>`
 Its sections, top to bottom (`SECTIONS`):
 
 - **shape**: the big cell count and the shape's names (`hero`), then the
-  shape menu (`Panel._shape_combo`, grouped 4D / 3D / Compound shapes by family),
+  shape menu (`Panel._shape_combo`, grouped 4D / 3D / Compound shapes by family, with
+  the chip that opens the shape atlas, `ui_shape_map`),
   the view group's preset strip in the header;
 - **transform**: where the shape is and how it is turned in the world:
   position x and y, scale, yaw and pitch, and its reset;

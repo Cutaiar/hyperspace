@@ -103,11 +103,12 @@ def test_the_movers_read_names_the_nodes_a_mover_may_target(rig):
 
 
 def test_the_shape_menu_groups_the_catalog_as_a_forms_menu_does(rig):
-    from hyperspace import geometry
+    from hyperspace import catalog, geometry
     got = rig.api.shape_menu(rig.panel)
     assert [(f["section"], f["family"], [s["index"] for s in f["shapes"]]) for f in got] \
-        == geometry.menu()
+        == catalog.menu()
     assert all(s["name"] == geometry.SHAPES[s["index"]].name for f in got for s in f["shapes"])
+    assert rig.api.shape_graph(rig.panel) == catalog.graph()
 
 
 def test_the_movers_read_puts_a_held_node_the_graph_lacks_first_with_its_label(rig):
