@@ -163,6 +163,7 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     VALUE,
     ModRef,
     NodeRef,
+    NodeWords,
     RowRef,
     SubRef,
     VBundle,
@@ -202,7 +203,7 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
 )
 from .graphmodel import scene_links as graphmodel_links
 from .groupwords import group_title
-from .params import PATCH_GROUPS, Kind, Param, Registry, rename_keys
+from .params import NODE_PADS, PATCH_GROUPS, Kind, Param, Registry, rename_keys, switch_id
 from .routing import (
     MOD_OPS,
     PAIR_SCHEME,
@@ -1694,7 +1695,8 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                                  route_rest.get(id(b), ""))
         view.cables.append(VCable(cable_id(f"route:{b.source}>{b.target}"), src, dst,
                                   pin_type.get(src, VALUE), ref=b, kind="route", off=off,
-                                  depth=depth, label=said, addr=b.source))
+                                  depth=depth, label=said, addr=b.source,
+                                  held=route_rest.get(id(b), "")))
     inv_rows = table.invariant_rows() if hasattr(table, "invariant_rows") else []
     for b in setters:
         # a layered row on an invariant control never acts
@@ -2008,8 +2010,8 @@ def refresh(view: View, reg: Registry, router: Router | None,
             c.label = sub_said(c.ref[1])
         if c.kind == "route" and table is not None:
             b = c.ref
-            c.depth, c.label = route_said(b, table, reg, (b.source, b.target) in cut,
-                                          route_rest.get(id(b), ""))
+            c.held = route_rest.get(id(b), "")
+            c.depth, c.label = route_said(b, table, reg, (b.source, b.target) in cut, c.held)
         grey = False
         if hit is not None and (hit[0].grey or (hit[1] is not None and not hit[1].up)):
             grey = True                  # a lost device, or a desk layer that is down
@@ -2077,21 +2079,55 @@ def cable_ref(r: Any) -> Any:
     return None
 
 
-def values(view: View, *, epoch: int = 0, pad: Any = None) -> View:
+def node_words(n: VNode, spec: Any = None, clouds: Iterable[str] = ()) -> NodeWords:
+    """What the side pane says of node `n` (`NodeWords`), worked out here
+    from its id, its object and `spec` (the loaded patch's graph spec) and
+    `clouds` (this Mac's cloud devices' roles)."""
+    name = n.id.partition(":")[2] if n.id.startswith("render:") else ""
+    canvas = (kind_of(name) or "") if name else ""
+    pin_name = spec_name(n.id)[0]
+    pad_kind = (kind_of(pin_name) or "") if pin_name else ""
+    pads = tuple((tuple(f"{pin_name}.{key}" for key in pad.keys), pad.label, pad.flip)
+                 for pad in NODE_PADS.get(pad_kind, ()))
+    device, devices, listed = "", (), ()
+    if is_a(n.ref, "PointCloud") and pin_name:
+        listed = tuple(clouds)
+        device = next((str(c.device or "") for c in (getattr(spec, "clouds", None) or ())
+                       if c.name == pin_name), "")
+        devices = (*listed, *((device,) if device and device not in listed else ()), "")
+    ref_name = getattr(n.ref, "name", "")
+    return NodeWords(
+        canvas=canvas, head=side_head(n) if n.kind in FRAME_VKINDS else "", pads=pads,
+        switch=switch_id(ref_name) if is_a(n.ref, "SwitchNode") and ref_name else "",
+        inputs=tuple(f"rin:{ref_name}/{p}" for p in rgraph.SWITCH_PORTS)
+        if is_a(n.ref, "SwitchNode") and ref_name else (),
+        letter=(rgraph.channel_letter(n.id.partition(":")[2]) or "") if n.kind == "channel" else "",
+        hands=n.id == f"render:{rgraph.wired_hands_name(1)}",
+        device=device, devices=devices, listed=listed)
+
+
+def values(view: View, *, epoch: int = 0, pad: Any = None, clouds: Iterable[str] = ()) -> View:
     """`view` as a client may hold it: the same nodes, cables, groups and
-    clusters, each `ref` a value (`node_ref`, `cable_ref`), no graph spec
+    clusters, each `ref` a value (`node_ref`, `cable_ref`), each node with
+    what its side pane says of it (`node_words`, `clouds` this Mac's cloud
+    devices) and each cable with its words (`cable_words`), no graph spec
     (its wires as `WireRef`, the preset-only nodes `shown`). The ports are
     `view`'s own: `refresh` moves their readings, and `refresh_values` the
     nodes' and cables' onto this copy."""
-    nodes = {id(n): replace(n, ref=node_ref(n.ref, pad)) for n in view.nodes}
-    cables = {id(c): replace(c, ref=cable_ref(c.ref)) for c in view.cables}
+    clouds = tuple(clouds)
+    nodes = {id(n): replace(n, ref=node_ref(n.ref, pad), words=node_words(n, view.spec, clouds))
+             for n in view.nodes}
+    cables = {id(c): replace(c, ref=cable_ref(c.ref), words=cable_words(view, c))
+              for c in view.cables}
 
     def node(n: VNode) -> VNode:
         got = nodes.get(id(n))
-        return got if got is not None else replace(n, ref=node_ref(n.ref, pad))
+        return got if got is not None else replace(n, ref=node_ref(n.ref, pad),
+                                                   words=node_words(n, view.spec, clouds))
 
     def rows(held: Mapping[str, list[VCable]]) -> dict[str, list[VCable]]:
-        return {pin: [cables.get(id(c)) or replace(c, ref=cable_ref(c.ref)) for c in cs]
+        return {pin: [cables.get(id(c)) or replace(c, ref=cable_ref(c.ref),
+                                                   words=cable_words(view, c)) for c in cs]
                 for pin, cs in held.items()}
     groups = [replace(g, members=[node(m) for m in g.members], rows=rows(g.rows),
                       nodes=list(g.nodes), kept_by_host=copy.deepcopy(list(g.kept_by_host)))
@@ -2109,11 +2145,12 @@ def values(view: View, *, epoch: int = 0, pad: Any = None) -> View:
 def refresh_values(held: View, view: View) -> None:
     """This frame's readings of `view` (`refresh`) onto `held`, the copy
     `values` made of it: each node's layer being up, each cable's reading,
-    depth, words and whether it is dormant. The ports are shared."""
+    depth, words, whether it is dormant and what node mode holds of it. The
+    ports are shared."""
     for a, b in zip(view.nodes, held.nodes, strict=True):
         b.up = a.up
     for c, d in zip(view.cables, held.cables, strict=True):
-        d.live, d.depth, d.label, d.dormant = c.live, c.depth, c.label, c.dormant
+        d.live, d.depth, d.label, d.dormant, d.held = c.live, c.depth, c.label, c.dormant, c.held
 
 
 def groups_key(groups: Any) -> tuple:
@@ -5756,7 +5793,7 @@ def render_channel_switch(edit: Edit, port: str) -> str | None:
     if why is None:
         edit.added = sw.name
         pid = f"{sw.name}.select"
-        if reg is not None and pid in reg:
+        if reg is not None and pid in reg and not getattr(edit, "dry", False):
             reg[pid].set(k)
     return why
 

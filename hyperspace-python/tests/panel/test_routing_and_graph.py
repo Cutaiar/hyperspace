@@ -103,7 +103,8 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
         in_desk = []
         with monkeypatch.context() as m:
             m.setattr(ui_routing, "_row", lambda *a: bool(
-                row(*a) or (go == ["route"] and a[2] is victim and not go.clear())))
+                row(*a) or (go == ["route"] and a[1] == graphmodel.row_key(victim)
+                                     and not go.clear())))
             m.setattr(ui_routing, "_sub", lambda *a: bool(
                 sub(*a) or (go == ["sub"] and not go.clear())))
             m.setattr(ui_routing, "_control_cell",
@@ -122,7 +123,7 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
     was = state()
     click("route")
     assert victim not in table.routes() and state()[2] != was[2]    # its subscriber went too
-    assert [s.label for s in u.stack] == [f"delete route {victim.source} → {victim.target}"]
+    assert [s.label for s in u.stack] == [f"panel: delete route {victim.source} → {victim.target}"]
     assert u.undo() and state() == was
     quiet()
     first = table.desk()[0]
@@ -222,7 +223,7 @@ def test_a_routes_source_moved_onto_a_pair_asks_only_when_taken(shell, taken):
             table.remove(x)
     b = table.add(Binding("lfo:0", TARGET, "push", 0.5))
     ui_client.of(panel).frame()
-    got = ui_routing._move_source(panel, ui_routing._route_of(panel, b), UP_DOWN)
+    got = ui_routing._move_source(panel, ui_routing._route_of(panel, graphmodel.row_key(b)), UP_DOWN)
     if not taken:
         assert b.source == UP_DOWN and not ui_routing.asked(got)
         assert ui_routing.route_asked(panel) is None

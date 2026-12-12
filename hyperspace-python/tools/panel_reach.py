@@ -9,7 +9,8 @@ writes.
 The panel is `PANEL`: the `ui*.py` modules and `hands/panel.py`.
 `graphview.py` is the engine's edit layer, so a call into it is an engine
 site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
-`fonts`, and `pinch`, the trackpad's input to the panel's windows) and the
+`fonts`, and `pinch` and `multitouch`, the trackpad's input to the panel's
+windows) and the
 control API (`API`: `surface`) are neither side. Every
 other module of the package is the engine; of it, a leaf of pure functions
 and constants (`PURE`: `motion`; the faces' patterns, `patterns`; a pad's
@@ -18,8 +19,9 @@ edges and curves, `bandshape`; the Kinect's numbers, `kinectspec`; crop quads
 as values, `cropquads`; a fitted body's joints and bounds, `bodyspec`; an
 envelope's curve, `adsr`; the APC40's protocol numbers and layout,
 `apc40spec`; a display's surface as a value and its geometry, `surfaces`;
-GRAPH's model as values and the words on its pins, `graphmodel`) is
-static to the panel, which may import it.
+GRAPH's model as values and the words on its pins, `graphmodel`; what the
+panel calls a param group, `groupwords`) is static to the panel, which may
+import it.
 
 A **site** is one maximal expression the panel evaluates against the engine:
 an attribute chain, a subscript or a call whose root is
@@ -31,7 +33,10 @@ an attribute chain, a subscript or a call whose root is
 - a function parameter whose name is an engine object's (`PARAMS`: `router`,
   `table`, `view`);
 - a local bound from any of the above, in the same function (`p =
-  panel.reg.get(pid)` makes `p.set(v)` a site of `p`'s class).
+  panel.reg.get(pid)` makes `p.set(v)` a site of `p`'s class), but not
+  one bound from a call into a function of the same module whose return
+  annotation names plain values alone (`VALUES`: `-> list[int]`), which
+  hands back no engine object whatever it was handed.
 
 A site is a **write** when it is assigned, deleted, augmented or passed to
 `setattr`, or when its call ends in a name `WRITE` matches; otherwise a
@@ -68,14 +73,14 @@ import ast
 import json
 import re
 import sys
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "hyperspace"
 SCHEMA = "hyperspace.panel-reach/2"
 
-LIBS = ("dkit", "imgui_gl", "fonts", "pinch")
+LIBS = ("dkit", "imgui_gl", "fonts", "pinch", "multitouch")
 # the control API: what the panel is meant to call, so a call into it is no reach
 API = ("surface",)
 BASELINE = Path(__file__).resolve().parent / "panel_reach_baseline.json"
@@ -86,7 +91,8 @@ RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/3"
 # held to the standard library, `PURE_LIBS` and the other leaves here
 # (tests/contracts/test_panel_reach.py).
 PURE = ("motion", "patterns", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "duty", "bandshape",
-        "bodyspec", "cropquads", "kinectspec", "adsr", "apc40spec", "surfaces", "graphmodel")
+        "bodyspec", "cropquads", "kinectspec", "adsr", "apc40spec", "surfaces", "graphmodel",
+        "groupwords")
 PURE_LIBS = ("numpy",)      # the outside libraries a pure leaf may import: no engine state
 
 
@@ -261,6 +267,20 @@ def _chain(node: ast.AST) -> tuple[ast.AST, list[str]]:
             return node, names[::-1]
 
 
+# the return annotations' words that name plain values: a module's function annotated
+# with these alone returns the panel's own value, whatever it was handed
+VALUES = frozenset({"int", "float", "str", "bool", "None", "list", "tuple", "dict", "set",
+                    "frozenset"})
+
+
+def returns_values(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Is `fn` annotated to return plain values alone (`VALUES`)?"""
+    if fn.returns is None:
+        return False
+    words = re.findall(r"[A-Za-z_]\w*", ast.unparse(fn.returns))
+    return bool(words) and all(w in VALUES for w in words)
+
+
 class Scan(ast.NodeVisitor):
     """One panel module's sites."""
 
@@ -281,6 +301,7 @@ class Scan(ast.NodeVisitor):
         # ((module, name, lexical), line, caller): `lexical` for a bare name, resolved
         # against the caller's enclosing functions
         self.calls: list[tuple[tuple[str, str, bool], int, str]] = []
+        self.valued: set[str] = set()          # the module's functions that return plain values
 
     # imports ------------------------------------------------------------
     def _engine_of(self, absolute: str) -> str | None:
@@ -530,12 +551,20 @@ class Scan(ast.NodeVisitor):
     def _engine_in(self, value: ast.expr) -> tuple[str, str, list[str]] | None:
         """What a name bound from `value` stands for: `value`'s own root, else the first
         root inside it. A pure leaf's root stands for nothing (what it returns is the
-        panel's own value), so the search goes on past it."""
-        for sub in ast.walk(value):
+        panel's own value), so the search goes on past it; a call into a function of
+        this module that returns plain values (`VALUES`) stands for nothing either,
+        whatever it is handed, so the search skips it."""
+        todo = deque([value])
+        while todo:
+            sub = todo.popleft()
+            if (isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name)
+                    and sub.func.id in self.valued and self._local(sub.func.id) is None):
+                continue
             if isinstance(sub, ast.expr):
                 found = self._root_class(sub)
                 if found and not _pure(found[0]):
                     return found
+            todo.extend(ast.iter_child_nodes(sub))
         return None
 
     def _bind(self, t: ast.expr, value: ast.expr) -> None:
@@ -614,6 +643,8 @@ class Scan(ast.NodeVisitor):
         for node in ast.walk(tree):
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 self.visit(node)
+        self.valued = {s.name for s in tree.body
+                       if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)) and returns_values(s)}
         for stmt in tree.body:
             if not isinstance(stmt, (ast.Import, ast.ImportFrom)):
                 self.visit(stmt)

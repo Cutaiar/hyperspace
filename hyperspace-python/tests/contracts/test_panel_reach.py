@@ -118,6 +118,21 @@ def test_a_call_into_a_panel_helper_is_counted_once_inside_the_helper(reach, tmp
     assert counts == {"ui_h": {"reaches": 1, "undo": 1}}
 
 
+def test_a_local_from_a_helper_that_returns_plain_values_is_no_engine_object(reach, tmp_path):
+    pkg = _pkg(tmp_path, {"ui_a.py": (
+        "from . import params\n"
+        "def _shown(reg: params.Registry, n) -> list[int]:\n"
+        "    return [n]\n"
+        "def _found(reg: params.Registry, n) -> params.Param:\n"
+        "    return reg\n"
+        "def draw(reg: params.Registry):\n"
+        "    shown = _shown(reg, 1)\n"
+        "    p = _found(reg, 1)\n"
+        "    return 1 in shown, p.value\n")})
+    sites = [s for s in reach.scan(pkg)["sites"] if s["module"] == "ui_a" and s["class"] != "static"]
+    assert [s["chain"] for s in sites if s["function"] == "draw"] == ["p.value"]
+
+
 _LEAF = ("TABLE = {}\n"
          "def pick(*x):\n    return x[-1]\n"
          "class Map:\n    gyro = 1\n    def pick(self, v):\n        return v\n")

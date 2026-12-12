@@ -650,6 +650,17 @@ class PanelClient:
             self._graph = ((asked, None if isinstance(got, Refusal) else got),)
         return self._graph[0][1]
 
+    def deck_number(self) -> int:
+        """Which deck the panel is on (`Surface.deck_number`), from 1."""
+        return self.api.deck_number(self.me)
+
+    def dive(self, name: str) -> dict[str, Any] | None:
+        """Where the view of shape node `name` is inside its fractal
+        (`Surface.dive`: its ``path`` and whether it is ``inside``), read at
+        once; None for none, or refused."""
+        got = self.api.dive(self.me, name)
+        return got if isinstance(got, dict) else None
+
     def forget_graph(self) -> None:
         """Read the graph again at the next `graph`: the deck moved by a write
         that did not come through this client (GRAPH's edit layer, in place)."""
@@ -835,11 +846,12 @@ class PanelClient:
             if "text" in c.args:
                 self.pending[c.id] = {"value": c.args["text"], "text": c.args["text"]}
 
-    def ask(self, *commands: Command, label: str = "") -> Reply:
+    def ask(self, *commands: Command, label: str = "", epoch: int | None = None) -> Reply:
         """`commands` as one batch landed now, its reply returned: a question
-        asked, or answered."""
+        asked, or answered. `epoch`: the graph epoch the commands' ids were
+        read under (`graph`'s), refused whole once the graph has moved."""
         # DEBT: panel-asks-at-once
-        reply = self.api.land(Batch(self.me.id, tuple(commands), label), self.me)
+        reply = self.api.land(Batch(self.me.id, tuple(commands), label, epoch=epoch), self.me)
         self._heard(reply)
         self._routing = ()
         self._graph = ()

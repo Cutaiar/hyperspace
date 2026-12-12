@@ -346,8 +346,8 @@ def test_a_canvas_route_is_a_row_of_the_patch_table_and_not_of_bindings(rig, mon
     m = ui_graph.add_modifier(panel, "threshold")
     drawn, strip = [], []
     real_row, real_mods = ui_routing._row, ui_routing.modifiers
-    monkeypatch.setattr(ui_routing, "_row", lambda pn, r, x, k: drawn.append(x)
-                        or real_row(pn, r, x, k))
+    monkeypatch.setattr(ui_routing, "_row", lambda pn, key, k: drawn.append(key)
+                        or real_row(pn, key, k))
     monkeypatch.setattr(ui_routing, "modifiers", lambda pn, r: strip.extend(
         r.table.modifiers) or real_mods(pn, r))
     frame(panel, "routing")
@@ -362,7 +362,7 @@ def test_a_canvas_route_is_a_row_of_the_patch_table_and_not_of_bindings(rig, mon
     ui_graph._side(panel, st, st["view"], ("cable", cable))
     imgui.end()
     imgui.end_frame()
-    assert any(row_key(x) == row_key(b) for x in drawn)
+    assert row_key(b) in drawn
     table.remove(b)                                   # ROUTING's ×
     frame(panel, "graph")
     view = ui_graph._state(panel)["view"]

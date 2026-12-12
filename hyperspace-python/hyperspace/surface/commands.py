@@ -99,7 +99,11 @@ The verbs and their arguments (`VERBS`):
   `id` deleted, with every wire on it; ``crop``: cloud node `id`'s crop quads
   are ``quads``, a list of `cropquads` tables (empty: no crop); ``picture``:
   picture port `id` shows ``show``, one of its picks by name
-  (`outputs.choices`, `graphview.set_picture`). The edit
+  (`outputs.choices`, `graphview.set_picture`); ``cloud_device``: point
+  cloud node `id` draws the cloud device ``device`` names (a role; ``""``
+  none, `graphview.set_cloud_device`); ``switch_channels``: a new switch over
+  the patch's channels into picture port `id`, at the channel that fed it
+  (`Edit.switch_channels`), its name the result's ``added``. The edit
   layer's verbs (`graphview.Edit`), each landing the graph section. ``drop`` on a listed
   device's node (``device:<role>``) asks the device removal instead
   (`questions`): the reply names the question, and nothing is removed until
@@ -233,6 +237,8 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "place": ((), ("near", "far", "centre", "step", "mirror")),
     "crop": ((), ("quads",)),
     "picture": ((), ("show",)),
+    "cloud_device": (("device",), ()),
+    "switch_channels": ((), ()),
     "move_player": (("duty",), ()),
     "register": (("role",), ()),
     "adopt": (("entry",), ()),
@@ -309,7 +315,7 @@ NO_ID = ("undo", "redo", "select", "disarm", "display_take", "link", "find_ndi",
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
          "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS, *SOURCE_VERBS)
-GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop", "picture")
+GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop", "picture", "cloud_device", "switch_channels")
 # the files' own verbs, no undo step, and the install's (`library`)
 FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "save_new")
 INSTALL_VERBS = ("install_open", "install_save", "install_new")
@@ -386,6 +392,8 @@ class Command:
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         if "text" in args and not isinstance(args["text"], str):
             return _bad(f"{verb} {pid} takes text as words, not {args['text']!r}")
+        if verb == "cloud_device" and not isinstance(args["device"], str):
+            return _bad(f"cloud_device {pid} takes device as words, not {args['device']!r}")
         if verb == "crop" and not isinstance(args["quads"], list):
             return _bad(f"crop {pid} takes quads as a list of tables, not {args['quads']!r}")
         return cls(verb, pid, args)
