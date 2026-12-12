@@ -2696,8 +2696,13 @@ def main(argv: list[str] | None = None) -> None:
     # the control API: a client's batches land after every listed device, in the
     # scene-setter slot, on the deck its pointer is on (a new one: the panel's). The
     # panel is one of its clients, on its own pointer
-    api = control_api.Surface(meta=meta)
+    api = control_api.Surface(meta=meta, audio=audio)
     api.devices, api.control = device_reg, control      # what a removal question asks over
+    api.display_rows = panel.displays       # which display shows what, None with --laptop
+    # what the media verbs and reads reach besides: the folder, the outputs, the
+    # recorder and where this Mac's NDI out is kept (the audio engine is the surface's own)
+    api.folder, api.outputs = media.folder, panel.outputs
+    api.recorder, api.home = panel.recorder, panel.publish_home
     device_reg.clients = control_api.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, device_reg.clients, meta.panel_pointer,
@@ -2748,6 +2753,7 @@ def main(argv: list[str] | None = None) -> None:
         *[(a.output.backend, "overlay", "GlfwBackend") for sl in slots for a in sl.also],
         *[(a.presenter, "outputs", "Presenter") for sl in slots for a in sl.also],
         *([(display_list, "displays", "DisplayList")] if display_list is not None else []),
+        *([(panel.displays, "displays", "Running")] if panel.displays is not None else []),
         *([(surface_list, "surfacelist", "SurfaceList")] if surface_list is not None else []),
         *([(plug, "hotplug", "Hotplug"), (plug.backend, "overlay", "GlfwBackend"),
            *[(h.output, "overlay", "Output") for h in plug.held],

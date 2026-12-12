@@ -38,7 +38,7 @@ from imgui_bundle import imgui
 
 from . import gamepad, ui, ui_pad_lab, ui_pad_nvg
 from .pads import gesture, models
-from .routing_sources import pair_poles
+from .pads.lanes import control_name
 
 VIEWS = ("map", "faithful", "lanes", "cockpit")
 VIEW_LABELS = ("Map", "Faithful", "Lanes", "Cockpit")
@@ -109,8 +109,7 @@ class Reading:
         """A Joy-Con's side: "l", "r", or "pro" (anything else "")."""
         if not self.nintendo:
             return ""
-        from .pads import nintendo
-        return nintendo.kind_of(getattr(self.model, "id", ""))
+        return models.nintendo_kind(getattr(self.model, "id", ""))
 
     def has(self, cap: str) -> bool:
         return models.is_model(self.model) and self.model.has(cap)
@@ -130,15 +129,15 @@ def _lanes_of(pad, attr: str, names) -> dict | None:
     return dict(zip(names, got, strict=True)) if got is not None else None
 
 
-def read(pad) -> Reading:
+def read(pad) -> Reading:  # DEBT: panel-reach-ratchet
     """The pad as the views read it — whatever it lacks left empty."""
     if pad is None:
         return Reading(axes=dict(zip(gamepad.LANES, gamepad.LANE_RESTS, strict=True)))
     on = bool(getattr(pad, "on", False))
-    model = gamepad.shown_model(pad)
+    model = models.shown_model(pad)
     named = getattr(pad, "buttons_named", None)
-    named = named if isinstance(named, dict) else gamepad.BUTTONS
-    down = frozenset(n for n, i in named.items() if on and pad.down(i))
+    down = frozenset(n for n, i in (named if isinstance(named, dict) else gamepad.BUTTONS).items()
+                     if on and pad.down(i))
     got = list(pad.lanes())[:len(gamepad.LANES)] if on else []
     lanes = got + list(gamepad.LANE_RESTS[len(got):])      # every lane, its rest where unread
     touch = _lanes_of(pad, "touch_lanes", gesture.TOUCH_LANES) if on else None
@@ -183,8 +182,7 @@ def _calibration_of(pad, report, model):
     where = ""
     sticks = getattr(report, "raw_sticks", ())
     if sticks and getattr(model, "family", "") == "nintendo":
-        from .pads import nintendo
-        kind = nintendo.kind_of(getattr(model, "id", ""))
+        kind = models.nintendo_kind(getattr(model, "id", ""))
         raw = tuple(sticks[1] if kind == "r" else sticks[0])
         stick = getattr(cal, "right" if kind == "r" else "left", None)
         if stick is not None:
@@ -240,7 +238,7 @@ def _light(r: Reading):
 
 def _tip(c: Ctx, source: str) -> str:
     words, row = c.says(source)
-    name = gamepad.control_name(source) or source
+    name = control_name(source) or source
     if row is not None:
         return f"{name} · {words} · {row.describe()}"
     if words:
@@ -301,9 +299,9 @@ def _lane_rows(r: Reading, routed=frozenset()) -> list[tuple]:
     shown = list(models.natural_pairs(model))
     for s in sorted(routed):
         scheme, _, addr = s.partition(":")
-        a, _, b = addr.partition("/")
-        if scheme == gamepad.PAIR_SCHEME and pair_poles(addr) is not None and (a, b) not in shown:
-            shown.append((a, b))
+        pair = models.pair_of(addr) if scheme == gamepad.PAIR_SCHEME else None
+        if pair is not None and pair not in shown:
+            shown.append(pair)
     pairs = [(f"{gamepad.PAIR_SCHEME}:{a}/{b}", models.pair_label(model, a, b),
               0.5 + 0.5 * (pole(a) - pole(b)), 0.5, True) for a, b in shown]
     if pairs:

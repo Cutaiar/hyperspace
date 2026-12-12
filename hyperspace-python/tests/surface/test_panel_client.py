@@ -8,6 +8,7 @@ import pytest
 from support.undo import DT, SETTLE, boot, labels
 
 from hyperspace import surface, ui_client, undo
+from hyperspace.geometry import shape_index
 from hyperspace.surface import Command
 
 
@@ -249,3 +250,82 @@ def test_a_panel_of_its_own_reads_the_learn_it_holds_and_a_held_drag_is_one_gest
     down[0] = False
     ui_client.frame(panel)
     assert not c.drags
+
+
+def test_a_view_reads_the_effective_value_a_source_rides_on_top_of_the_base(rig):
+    p = rig.reg["shape.1.scale"]
+    p.set_norm(0.4)
+    _frame(rig, 2, read=["shape.1.scale"])
+    v = rig.pc.view("shape.1.scale")
+    assert v.value == v.base == pytest.approx(p.base)
+    for _ in range(2):                      # a source rides it every frame
+        p.modulate(0.3)
+        _frame(rig, 1, read=["shape.1.scale"])
+    v = rig.pc.view("shape.1.scale")
+    assert v.modulated and v.base == pytest.approx(p.base)
+    assert v.value == pytest.approx(p.value, abs=1e-4) and v.value != pytest.approx(v.base)
+
+
+def test_the_panel_reads_what_the_catalog_says_of_a_shape(rig):
+    i = shape_index("Menger sponge")
+    got = rig.pc.shape(i)
+    assert got["name"] == "Menger sponge" and got["fractal"] is True and got["dims"] == 3
+    assert rig.pc.shape(shape_index("Tesseract"))["fractal"] is False
+    assert rig.pc.shape(-1) is None
+
+
+def test_the_clock_is_read_once_a_frame(rig, monkeypatch):
+    asked: list[object] = []
+    real = rig.api.tempo
+    monkeypatch.setattr(rig.api, "tempo", lambda by: asked.append(by) or real(by))
+    _frame(rig)
+    first = rig.pc.tempo()
+    assert first is not None and rig.pc.tempo() is first and len(asked) == 1
+    rig.clock.tap()
+    _frame(rig)
+    got = rig.pc.tempo()
+    assert got is not None and got["taps"] == 1 and len(asked) == 2
+
+
+def test_a_panel_of_its_own_reads_the_clock_it_holds_and_links_it(rig, monkeypatch):
+    from types import SimpleNamespace
+
+    from hyperspace import idle_lights, linkfollow
+    real = linkfollow.Follower
+    monkeypatch.setattr(linkfollow, "Follower", lambda *_a, **_k: real(sockets=(None, None)))
+    monkeypatch.setattr(idle_lights, "AppWatch", lambda names: None)
+    assert ui_client.of(SimpleNamespace(reg=rig.reg)).tempo() is None
+    clock = rig.clock
+    panel = SimpleNamespace(reg=rig.reg, clock=clock)
+    c = ui_client.of(panel)
+    got = c.tempo()
+    assert got is not None and got["bpm"] == clock.bpm
+    c.send(Command("link", args={"on": True}))
+    ui_client.frame(panel)
+    assert isinstance(clock.link, real)
+    linkfollow.disconnect(clock)
+
+
+def test_the_sequencer_is_read_once_a_frame(rig, monkeypatch):
+    asked: list[object] = []
+    real = rig.api.sequencer
+    monkeypatch.setattr(rig.api, "sequencer", lambda by: asked.append(by) or real(by))
+    _frame(rig)
+    first = rig.pc.sequencer()
+    assert first is not None and rig.pc.sequencer() is first and len(asked) == 1
+    rig.deck.seq.lanes[0].steps[0] = 1.0
+    _frame(rig)
+    got = rig.pc.sequencer()
+    assert got is not None and got["lanes"][0]["steps"][0] == 1.0 and len(asked) == 2
+
+
+def test_a_panel_of_its_own_reads_the_sequencer_and_the_envelopes_it_holds(rig):
+    from types import SimpleNamespace
+
+    assert ui_client.of(SimpleNamespace(reg=rig.reg)).sequencer() is None
+    panel = SimpleNamespace(reg=rig.reg, clock=rig.clock, seq=rig.deck.seq, envs=rig.deck.envs)
+    c = ui_client.of(panel)
+    assert c.sequencer()["envs"]["ids"] == rig.deck.envs.ids()
+    c.send(Command("add_voice", "env"), label="add envelope")
+    ui_client.frame(panel)
+    assert c.sequencer()["envs"]["ids"] == [*range(1, 6), 6]

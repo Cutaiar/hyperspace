@@ -33,7 +33,7 @@ import numpy as np
 from OpenGL import GL
 from PIL import Image
 
-from hyperspace import app, hands, ui
+from hyperspace import app, hands, ui, ui_client
 from hyperspace.routing import Binding
 from hyperspace.ui import PAGE_KEYS
 
@@ -140,6 +140,8 @@ def draw(self, dt, fps):
             if self.hands is not None:      # [hands] enabled: drop the real tracker,
                 self.hands.close()          # the shots must not depend on a camera
             self.hands = hands.HandsIO(self.hand_settings, source=SynthHands(), out=NullOut())
+            # the HANDS page reads the tracker through the control API's device list
+            self.client.api.devices = ui_client.HeldDevices(self)
             self._hands_sel = self.hands.axis("right.pitch")
             a = self.hand_settings.axes[self._hands_sel]
             a.curve, a.deadzone, a.attack, a.decay = 0.5, 0.08, 0.05, 0.3

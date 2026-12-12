@@ -97,6 +97,12 @@ fix deletes the entry and its pointers.
 - **The proper fix:** Learn's pushes take a label from their caller, and the control API passes `<client>: <label>`, as `questions.Asked.settle` does for a Replace.
 - **Cost while it stays:** with two panels on one deck the undo list does not say which panel unbound or mapped; a non-panel role could not undo such a step as its own, but none may send these verbs.
 
+### player-steps-unlabelled
+
+- **Where:** `hyperspace/surface/players.py` (`move_player`, `register`, `adopt`)
+- **What it does now:** the undo step a player verb lands in is the one `MetaController.move_player` or `register` pushes, labelled as the meta controller labels it ("player 2 to off air"), not with the client that sent it; the surface closes it when the verb lands.
+- **The proper fix:** the meta controller's pushes take a label from their caller, and the control API passes `<client>: <label>`, keeping the words the board's ⌘Z line says.
+- **Cost while it stays:** with two panels on one engine the meta stack does not say which panel moved a player; no other role may send these verbs.
 ### layout-saver-by-host
 
 - **Where:** `hyperspace/library.py:install_saver`, `saving`; `hyperspace/ui_loadable.py:saved_by` (`duplicate`, `save_named`, `_project_save_as`, and GRAPH's save as patch, `ui_graph.save_patch`)
@@ -107,9 +113,9 @@ fix deletes the entry and its pointers.
 ### panel-local-client
 
 - **Where:** `hyperspace/ui_client.py:_local`
-- **What it does now:** a panel no host gave a client (the tools' screenshots, the tests of one page) makes one the first time a page asks, over its own registry and the Learn it holds, with no table, meta controller, clock or loaded patch; what it sends lands at its next frame.
+- **What it does now:** a panel no host gave a client (the tools' screenshots, the tests of one page) makes one the first time a page asks, over its own registry, the Learn, renderer, device list (with no list, the hands tracker and setup it holds, `ui_client.HeldDevices`), band patches' control and audio engine it holds and its router's lanes, with no table, meta controller, clock or loaded patch; what it sends lands at its next frame.
 - **The proper fix:** every host gives the panel the engine's client, as `app.main` and `tests/support/ui_shell.build_rig` do; once the panel runs in its own process (plan 104 Phase 3) it always has one, over the transport.
-- **Cost while it stays:** a reach into the engine is counted in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats and cannot use the graph's or the library's verbs: no spawn and no device removed (its engine has no device list), and with no library or renderer it draws no patch strip (`ui_strip`) and the effect picker no tiles.
+- **Cost while it stays:** a reach into the engine is counted in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats and cannot use the graph's or the library's verbs: no spawn and no device removed (its engine has no device list), with no library or renderer it draws no patch strip (`ui_strip`) and the effect picker no tiles, with no audio engine no analyzer's spectrogram, and the faces pattern's page names no driver and offers no `+ <source>` (no table, no analyzer the desk controls) and draws no swatch, nor does the HANDS page's context menu show a hand row or its gate.
 
 ### panel-asks-at-once
 
@@ -118,19 +124,47 @@ fix deletes the entry and its pointers.
 - **The proper fix:** queue these too, and let the panel's modal and head follow the reply when it arrives (`ClientsDevice.send`'s answer): the sheet stays drawn until the engine says the question opened or closed. Required once the panel runs in its own process.
 - **Cost while it stays:** what an answer writes (a spawn's graph, rows and values; the device list) lands after the frame's devices rather than in step 2, as the panel's own writes did before; the panel cannot ask or answer over a transport.
 
+### wire-spectrum-whole
+
+- **Where:** `hyperspace/surface/wire/server.py:_encode` (`_listed`)
+- **What it does now:** a client over the wire that watches an analyzer's spectrum (`spectrum@<id>`, `surface.streams`) is sent the whole 240 × 256 history in dB as JSON lists, and the server republishes a session's whole feed whenever anything in it changed, so at 60 Hz that is about 600 KB encoded on the frame thread a frame. The panel reads it in process, as arrays, and pays nothing of this.
+- **The proper fix:** send a spectrum as the columns written since the client's last (a ring delta) or pooled, in a binary frame, encoded off the frame thread, and publish only the ids that changed.
+- **Cost while it stays:** a remote client watching a spectrum costs the engine's frame several milliseconds, so none should until a remote panel needs one.
+
+### panel-meters-listener
+
+- **Where:** `hyperspace/ui_analyzers.py:listener_of` (`_meters`), `hyperspace/ui.py:Panel.meters`
+- **What it does now:** an analyzer's pane reads everything through the panel's client but its meters: `Panel.meters` draws each band's input and output column, its peak pins and the desk's `band.select` menu from the live `audio.Listener`, so the pane looks the listener up on the panel's audio engine to hand it over. A panel with no `meters` draws each band's lane off the fast feed instead.
+- **The proper fix:** a fast feed of an analyzer's meters (each band's input and output, `stats`-like, latest-wins, beside its lanes in `surface.streams`), and `Panel.meters` drawn from it by analyzer id with the open band through the ``open_band`` verb; then `listener_of` goes.
+- **Cost while it stays:** three reaches in `ui_analyzers` and the ones in `Panel.meters`; the meters cannot be drawn by a panel in another process.
+
 ### panel-reach-ratchet
 
 - **Where:** every `ui*.py` module and `hands/panel.py`, counted in `tools/panel_reach_baseline.json`
-- **What it does now:** the panel reads and writes the engine's objects in place (live `Param` objects in every widget, the table's rows, the library, devices, pictures) and pushes its own undo steps, rather than going through the control API. `tools/panel_reach.py check` holds each module's count where it is. The scan follows engine handles from imports and attribute chains only: an engine object a panel helper returns (`ui_graph.render_edit`, `group_edit` giving a `graphview.Edit`) is counted where it is made, and the calls made on it are not, so a new call on such an editor leaves the count where it was.
-- **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the named pure leaves.
+- **What it does now:** the panel reads and writes the engine's objects in place (live `Param` objects in every widget, the table's rows, the library, devices, pictures) and pushes its own undo steps, rather than going through the control API. `tools/panel_reach.py check` holds each module's count where it is. The scan follows engine handles from imports and attribute chains only: an engine object a panel helper returns (`ui_graph.render_edit`, `group_edit` giving a `graphview.Edit`) is counted where it is made, and the calls made on it are not, so a new call on such an editor leaves the count where it was. An engine object a page is handed as an argument is counted where it is read off the panel, not in the page: `ui_pad_views` counts no reach, yet reads the live `gamepad.Pad` (its lanes, its report, its reader's calibration) that `ui_pad` hands it; a pad's state as a feed of the control API is what would end that.
+- **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the pure leaves `tools/panel_reach.py` names (`PURE`).
 - **Cost while it stays:** the panel cannot run in another process, a second panel cannot be built on the API, and a write the panel makes is not a command: no compare-and-set, no client label on its undo step.
+
+### kinect-pane-device-object
+
+- **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls)
+- **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`) and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`. `tools/panel_reach.py` counts none of it, since a parameter named `dev` is no engine handle, so the module counts no reach.
+- **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed; GRAPH then hands the pane the device's role, not the device.
+- **Cost while it stays:** the pane cannot be drawn in another process, and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
+
+### grip-clutch-text
+
+- **Where:** `hyperspace/hands/panel.py:_clutch`
+- **What it does now:** the hand rig's two clutch fields (`grip.clutch`, `grip.shape_clutch`, text params holding a lane address) read the param's base and write it with `Param.set` in place: a text param has no command (`Client.can_write`) and no fast-feed entry (`read.values`), so these are the HANDS page's last three reaches, and a typed clutch is no undo step.
+- **The proper fix:** a way for the `panel` role to write a text param by command (a `set` by ``text``, refused to every other role, its undo step the param's stack's) and read its text through the mirror; or the clutch an enum of the gates the deck's sources offer (`Surface.gates`), set by ``choice``.
+- **Cost while it stays:** the HANDS page cannot run in another process while a grip is on; a typed clutch cannot be undone and is no client's labelled step.
 
 ### panel-copies-of-pure-helpers
 
-- **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/ui_pane.py:write_doc` (a whole write through a temporary file, as `library._write_text` and `sharedfile.put` make one)
+- **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/ui_pane.py:write_doc` (a whole write through a temporary file, as `library._write_text` and `sharedfile.put` make one), `hyperspace/hands/panel.py:grip` (the clutches' hints, the holding and the other hand's grab, a copy of `grip.GripState.default_clutch` and `default_shape_clutch`)
 - **What it does now:** the panel computes these itself rather than import an engine module, so that its reach into the engine falls. `tests/panel/test_on_screen_pad.py::test_the_lab_lights_a_joycon_as_its_driver_does_for_every_mask` holds the lights to the driver's; nothing holds the write to the library's.
 - **The proper fix:** name the pure leaves the panel may import (no state, no import from the package) in `tools/panel_reach.py` and in the import wall that replaces the ratchet, move `player_leds` and a whole-file write into such leaves, and have both sides call them.
-- **Cost while it stays:** two spellings of one rule each: a change to the Joy-Con's lights or to how a file is written whole has to be made twice.
+- **Cost while it stays:** two spellings of one rule each: a change to the Joy-Con's lights, to how a file is written whole or to which grab a clutch defaults to has to be made twice.
 
 ### panel-nav-learn
 

@@ -25,9 +25,14 @@ from support.routing import legacy6_routes
 
 class PanelDeck:
     """The deck the rig's control API lands on: its registry, loaded patch and
-    clock, and the router, table and Learn the panel holds now, as the app's
+    clock, and the router, table, Learn, playlist, renderer, view, sequencer and
+    envelopes the panel holds now, as the app's
     panel reads them through its pointer from the deck itself (a test that
-    gives the panel a Learn or another router gives it to the engine too)."""
+    gives the panel a Learn or another router gives it to the engine too); and
+    the meta controller, device list, band patches' control and displays' rows the
+    panel holds, which the app hands the engine (`Surface.meta`, `Surface.devices`,
+    `Surface.control`, `Surface.display_rows`), and the media folder and
+    channels, outputs, recorder, audio and home (`Surface.folder` …)."""
 
     def __init__(self, panel, reg, loaded_patch, clock):
         self.panel, self.reg, self.loaded_patch, self.clock = panel, reg, loaded_patch, clock
@@ -43,6 +48,79 @@ class PanelDeck:
     @property
     def learn(self):
         return getattr(self.panel, "learn", None)
+
+    @property
+    def playing(self):
+        return getattr(self.panel, "playing", None)
+
+    @property
+    def meta(self):
+        return getattr(self.panel, "meta", None)
+
+    @property
+    def devices(self):
+        got = getattr(self.panel, "devices", None)
+        return got if got is not None else ui_client.HeldDevices(self.panel)
+
+    @property
+    def renderer(self):
+        return getattr(self.panel, "renderer", None)
+
+    @property
+    def control(self):
+        return getattr(self.panel, "control", None)
+
+    @property
+    def seq(self):
+        return getattr(self.panel, "seq", None)
+
+    @property
+    def envs(self):
+        return getattr(self.panel, "envs", None)
+
+    @property
+    def displays(self):
+        return getattr(self.panel, "displays", None)
+
+    @property
+    def media(self):
+        return getattr(getattr(self.panel, "media", None), "state", None)
+
+    @property
+    def folder(self):
+        return getattr(getattr(self.panel, "media", None), "folder", None)
+
+    @property
+    def outputs(self):
+        return getattr(self.panel, "outputs", None)
+
+    @property
+    def recorder(self):
+        return getattr(self.panel, "recorder", None)
+
+    @property
+    def audio(self):
+        return getattr(self.panel, "audio", None)
+
+    @property
+    def home(self):
+        return getattr(self.panel, "publish_home", None)
+
+    @property
+    def view(self):
+        return self.panel.view
+
+
+def give_client(panel, reg, *, loaded_patch=None, clock=None, control=None, audio=None):
+    """The panel a client of the control API over a `PanelDeck`, as app.main
+    makes it; with no frame here to poll the clients' slot, the panel's next
+    frame lands what it sent. Returns (the surface, its clients' device)."""
+    api = surface.Surface(deck=PanelDeck(panel, reg, loaded_patch, clock), audio=audio)
+    api.control = control       # the analyzer the desk controls, and the band patches a removal forgets
+    clients = surface.ClientsDevice(api)
+    panel.client = ui_client.PanelClient(
+        api, clients, held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)), lands=True)
+    return api, clients
 
 
 class FakeLeap:
@@ -138,13 +216,8 @@ def build_rig(tmp_path, renderer=None, audio=None):
     today = G.with_channels(G.read_graph(frame_runs.section()), "a")
     loaded_patch.graph.land(today, today.to_json())
     panel.router = router
-    # the panel a client of the control API, as app.main makes it; with no frame
-    # here to poll the clients' slot, the panel's next frame lands what it sent
-    api = surface.Surface(deck=PanelDeck(panel, reg, loaded_patch, clock))
-    api.control = control                 # the analyzers' band patches a removal forgets
-    clients = surface.ClientsDevice(api)
-    panel.client = ui_client.PanelClient(
-        api, clients, held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)), lands=True)
+    api, clients = give_client(panel, reg, loaded_patch=loaded_patch, clock=clock, control=control,
+                               audio=audio)
     r = SimpleNamespace(panel=panel, lib=lib, reg=reg, view=view, chain=chain, router=router,
                         slots=slots, clock=clock, lfos=lfos, loaded_patch=loaded_patch,
                         api=api, clients=clients)
@@ -330,7 +403,6 @@ def page_frame(panel, page=None):
         body = getattr(panel, f"_page_{PAGE_KEYS[panel.page]}")
     io = imgui.get_io()
     size = (io.display_size.x, io.display_size.y)
-    ui_client.frame(panel)              # first, as in `Panel._draw`: what the page sent lands
     imgui.new_frame()
     ui_client.frame(panel)              # first, as `Panel._draw` runs it: what was sent lands
     panel._fine_frame()

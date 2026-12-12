@@ -60,18 +60,25 @@ def test_an_analyzer_devices_knob_is_a_step_on_its_own_stack_not_the_meta_one(ri
 def test_a_band_added_or_removed_is_a_step_that_puts_the_layout_back(rig):
     from types import SimpleNamespace
 
-    from hyperspace import ui_analyzers
+    from hyperspace import surface
+    from hyperspace.surface import Batch, Command
     eng, reg, meta, devs, kick, clock = rig
-    panel = SimpleNamespace(reg=reg, audio=eng)
+    control = Control(eng)
+    control.reg = reg
+    api = surface.Surface(deck=SimpleNamespace(reg=reg, control=control, audio=eng))
+    panel = api.hello("panel", role=surface.PANEL)
+
+    def land(cmd):
+        return api.land(Batch(panel.id, (cmd,), cmd.verb), panel)
     reg["band.kick.4.atk"].set(0.41)
     clock.settle(meta, devs)
-    assert ui_analyzers.add_band(panel, kick)
+    assert land(Command("add_band", "kick")).ok
     clock.settle(meta, devs)
     assert kick.chain.n == 7
     mine = devs.stacks["kick"]
     assert mine.undo() and kick.chain.n == 6 and "band.kick.6.atk" not in reg
     assert mine.redo() and kick.chain.n == 7
-    assert ui_analyzers.remove_band(panel, kick, 4)        # a middle band, tuned
+    assert land(Command("remove_band", "kick", {"band": 4})).ok     # a middle band, tuned
     clock.settle(meta, devs)
     assert kick.chain.n == 6 and kick.chain.params[4].atk != pytest.approx(0.41)
     assert mine.undo() and kick.chain.n == 7

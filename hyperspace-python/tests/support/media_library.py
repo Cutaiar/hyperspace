@@ -29,6 +29,9 @@ class FakeFolder:
     def thumb(self, sid):
         self.thumbs_asked.append(sid)
 
+    def entry(self, sid):
+        return next((e for e in self.entries if e.sid == sid), None)
+
     def add_file(self, path):
         sid = f"file:{path}"
         self.added.append(sid)
@@ -44,19 +47,54 @@ class FakeFolder:
         return f
 
 
+class FakeStore:
+    """The shared device list's face NDI's Find reads and writes: its entries, who is on
+    here, adopt."""
+
+    def __init__(self, raw=()):
+        self.raw, self.here = list(raw), {}
+
+    def adopt(self, entry):
+        self.raw.append(entry)
+        return entry["role"]
+
+    def is_on(self, role):
+        return self.here.get(role, True)
+
+    def set_here(self, role, on):
+        self.here[role] = on
+
+
+class FakeDevices:
+    """The device list's face the library reads: the live feeds it found, its shared list
+    (`store`) and its relist; no devices of its own."""
+
+    def __init__(self, feeds=None, store=None):
+        self.feeds, self.store = dict(feeds or {}), store
+        self.relisted: list[int] = []
+
+    def __iter__(self):
+        return iter(())
+
+    def media_feeds(self):
+        return dict(self.feeds)
+
+    def relist(self):
+        self.relisted.append(1)
+
+
 def entry(sid, status="ready", kind="still"):
     return Entry(sid, None, kind, 1, 1.0, "", status)
 
 
-def attach(rig, folder=None, feeds=None, monkeypatch=None):
+def attach(rig, folder=None, feeds=None, store=None):
     """The library's inputs as app.py gives them: the folder and the channels (`panel.media`),
-    and (`feeds`, through `monkeypatch`) the live feeds the devices found; the patch holding
-    channels a–h."""
+    and the device list the engine reaches (`Surface.devices`): the live feeds it found
+    (`feeds`) and its shared list (`store`); the patch holding channels a–h."""
     state = rig.reg.media
     have_channels(rig, EIGHT)
     rig.panel.media = NS(folder=folder, state=state)
-    if feeds is not None:
-        monkeypatch.setattr(ui_media, "_feeds", lambda panel: dict(feeds))
+    rig.api.devices = FakeDevices(feeds, store)
     return state
 
 

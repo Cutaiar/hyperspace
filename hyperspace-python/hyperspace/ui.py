@@ -1661,8 +1661,8 @@ class Panel:
         own side). A controller not connected has want None: drawn, not
         armable. A plain function of the environment, so a test reads it."""
         out: list[tuple[str, str | None]] = []
-        for h, d in ui_players.learnable(self, number):
-            kind = getattr(d, "kind", "")
+        for h in ui_players.learnable(self, number):
+            kind = h.kind
             on = h.state == "on"
             name = h.name if h.name.lower() == h.role.lower() else f"{h.name}  ·  {h.role}"
             if kind == "hands":
@@ -2685,7 +2685,9 @@ class Panel:
         or unbind did (`Learn.last`), in the warning colour when it was a
         refusal — so a refusal is seen on every page — keyed by the
         learn's count of things said, so the same refusal twice shows
-        twice. `_msg["key"]` names whose line is up."""
+        twice. The fifth is a page's own warning, said through the panel's
+        client (`PanelClient.warn`), in the warning colour, keyed by its
+        count. `_msg["key"]` names whose line is up."""
         now = time.monotonic() if now is None else now
         st = self.__dict__.setdefault(     # (a Panel from before a hot reload has none)
             "_msg", {"seen": None, "text": "", "warn": False, "at": -MESSAGE_S})
@@ -2694,20 +2696,23 @@ class Panel:
         u = max((x for x in (getattr(self, "undo", None), getattr(self, "meta_undo", None))
                  if x is not None), key=lambda x: getattr(x, "said_at", 0.0), default=None)
         said = getattr(lib, "said", None) or {}
+        client = self.__dict__.get("client")
         cur = {"status": (getattr(lib, "status", "") or "", said.get("status", 0)),
                "warning": (getattr(lib, "warning", "") or "", said.get("warning", 0)),
                "undo": (getattr(u, "status", "") or "", getattr(u, "said_at", 0.0)),
-               "learn": (getattr(lrn, "last", "") or "", getattr(lrn, "said_n", 0))}
+               "learn": (getattr(lrn, "last", "") or "", getattr(lrn, "said_n", 0)),
+               "page": (getattr(client, "warning", "") or "", getattr(client, "warned", 0))}
         seen, st["seen"] = st["seen"], cur
         if seen is not None:
-            for key in ("status", "warning", "undo", "learn"):   # the later wins a tie
+            for key in ("status", "warning", "undo", "learn", "page"):   # the later wins a tie
                 text, was = cur[key][0], seen.get(key, cur[key])  # (no such key before a reload)
                 if not isinstance(was, tuple):             # remembered before a hot reload
                     was = (was, cur[key][1])
                 if key == "undo" and cur[key][1] < was[1]:
                     continue                               # a stack that spoke earlier: old news
                 if cur[key] != was and text:
-                    warn = key == "warning" or (key == "learn" and getattr(lrn, "refused", False))
+                    warn = key in ("warning", "page") or (key == "learn"
+                                                          and getattr(lrn, "refused", False))
                     st.update(text=text, warn=warn, at=now, key=key)
         return (st["text"], st["warn"]) if now - st["at"] < MESSAGE_S else ("", False)
 

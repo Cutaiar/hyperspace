@@ -4,11 +4,10 @@ the strip."""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 import pytest
 
 from hyperspace import ui_fx
+from hyperspace.surface import effects
 from panel._1 import strip
 
 
@@ -38,26 +37,26 @@ def _veils(tmp_path, monkeypatch, where: str, on: bool = True, mix: dict | None 
     return bool(veils), set(said)
 
 
-@pytest.mark.parametrize("where", [ui_fx.UNREACHED, ui_fx.UNFED])
+@pytest.mark.parametrize("where", [effects.UNREACHED, effects.UNFED])
 def test_an_unwired_effect_has_no_notice_and_no_veil(tmp_path, monkeypatch, where):
     assert _veils(tmp_path, monkeypatch, where) == (False, set())
 
 
 def test_an_effect_that_is_off_is_dimmed_with_no_notice(tmp_path, monkeypatch):
-    assert _veils(tmp_path, monkeypatch, ui_fx.UNREACHED, on=False) == (True, set())
+    assert _veils(tmp_path, monkeypatch, effects.UNREACHED, on=False) == (True, set())
 
 
 def test_a_running_effect_has_no_line_and_no_veil(tmp_path, monkeypatch):
-    assert _veils(tmp_path, monkeypatch, ui_fx.RUN) == (False, set())
+    assert _veils(tmp_path, monkeypatch, effects.RUN) == (False, set())
 
 
 def test_an_effect_at_its_own_mix_0_has_no_notice_and_no_veil(tmp_path, monkeypatch):
-    assert _veils(tmp_path, monkeypatch, ui_fx.RUN, mix={"palette.1.mix": 0.0}) == (False, set())
+    assert _veils(tmp_path, monkeypatch, effects.RUN, mix={"palette.1.mix": 0.0}) == (False, set())
 
 
 def test_faces_off_holds_an_effect_on_the_faces_dark_with_a_notice_and_a_veil(
         tmp_path, monkeypatch):
-    assert _veils(tmp_path, monkeypatch, ui_fx.FACES, switch_off="shape.1.faces") == (
+    assert _veils(tmp_path, monkeypatch, effects.FACES, switch_off="shape.1.faces") == (
         True, {"faces off"})
 
 
@@ -65,4 +64,15 @@ def test_no_switch_over_every_effect_holds_one_dark(tmp_path, monkeypatch):
     """Every effect runs at its own settings: nothing but its own switch, its wires and Faces can
     idle it."""
     assert set(ui_fx.IDLE) == {"faces off"}
-    assert ui_fx.why_idle(SimpleNamespace(values={"acid": {"on": True, "mix": 1.0}}), "acid") is None
+    assert ui_fx.why_idle({"on": True, "mix": 1.0}) is None
+
+
+def test_the_faces_on_chip_switches_the_faces_on(tmp_path, monkeypatch):
+    monkeypatch.setattr(ui_fx, "_where", lambda panel, name: [effects.FACES])
+    with strip(tmp_path, monkeypatch, "palette.1") as (r, d, _st):
+        r.reg["palette.1.on"].set(True)
+        r.reg["palette.1.mix"].set_value(1.0)
+        r.reg["shape.1.faces"].set(False)
+        d.run(d.wait(2))
+        d.run(d.click("idle.shape.1.faces"), d.wait(2))
+        assert r.reg["shape.1.faces"].base is True

@@ -11,13 +11,31 @@ across processes would answer the same question with a surface or a stream.
   its loop's frame at that time once the loop is whole. The previews are the
   same pictures on every deck, made by the first deck's renderer at its
   frame's end, only those asked for (`ask`) since its last frame.
+- ``swatch`` (`SWATCH_W` square): ``<node>:<mode>``, what face 0 shows of
+  pattern node `node` in mode `mode` on its inputs as they are now, drawn
+  by the client's deck's renderer (`Renderer.want_swatches`), one mode a
+  frame, while asked for in the last `render.SWATCH_HOLD` frames: of one
+  node at a time, the last asked for. GL's way up, so its cell's corners
+  are its rows flipped.
+
+`render_error(surface, by, part)` is why a part of the client's deck's
+renderer draws its last good version: ``pattern``, the patterns' shader
+that does not compile, in its words; "" while it does. ``ghost:<node>``,
+why hands node `node`'s ghost could not build or draw, as the ghost says
+it (`ghost.Ghost.error`); "" while it draws or is not made.
+- ``channel``: media channel `id`'s picture as the client's deck's renderer
+  read it this frame, with its size; asked for each frame it is shown,
+  by the ``panel`` role alone.
+- ``thumb``: source `id`'s thumbnail from the media folder, with its size;
+  each asked for is made and handed to the renderer, inside a budget
+  (`media`); the ``panel`` role's alone, as the folder is.
 
 `effects(surface, by, query)` is what the effect picker lists: every effect
 file the client's deck's graph can add, each with the show's label, tip,
 family and whether it reads an aux picture, grouped by family and answering
 `query` (`previews.families`), and the one Enter takes.
 
-Imports `previews`; the surface is duck-typed."""
+Imports `previews` and the package's `media`; the surface is duck-typed."""
 
 from __future__ import annotations
 
@@ -26,11 +44,17 @@ from types import SimpleNamespace
 from typing import Any
 
 from .. import previews
-from .refusal import BAD_COMMAND, REFUSED, Refusal
+from ..render import SWATCH
+from . import media
+from .clients import PANEL
+from .refusal import BAD_COMMAND, REFUSED, ROLE, Refusal
 
-EFFECT = "effect"
-KINDS = (EFFECT,)
+EFFECT, SWATCH_KIND, CHANNEL, THUMB = "effect", "swatch", "channel", "thumb"
+KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB)
 EFFECT_W, EFFECT_H = previews.PREVIEW_W, previews.PREVIEW_H
+SWATCH_W = SWATCH
+PARTS = ("pattern",)      # the renderer's parts `render_error` speaks for
+GHOST = "ghost:"          # …and a hands node's ghost, by its node: ``ghost:hands.1``
 
 
 def _cache(surface: Any) -> Any:
@@ -48,12 +72,26 @@ def _kind(kind: Any) -> Refusal | None:
     return None
 
 
+def _panel(by: Any, kind: str) -> Refusal | None:
+    """A ``channel`` or ``thumb`` ask, and a thumbnail, are the ``panel`` role's."""
+    if by.role != PANEL:
+        return Refusal(ROLE, f"a {by.role} client may not ask for {kind} pictures")
+    return None
+
+
 def picture(surface: Any, by: Any, kind: str, pid: str,
             at: float | None = None) -> dict[str, Any] | None | Refusal:
     """Picture `pid` of `kind`: its texture's handle (``glo``) and the corners
-    of its cell (``uv0``, ``uv1``); None while it is not made yet."""
+    of its cell (``uv0``, ``uv1``), and for a channel or a thumbnail its
+    ``size``; None while it is not made yet."""
     if (why := _kind(kind)) is not None:
         return why
+    if kind == SWATCH_KIND:
+        return _swatch(surface, by, pid)
+    if kind == CHANNEL:
+        return media.channel_picture(surface, by, pid)
+    if kind == THUMB:
+        return _panel(by, kind) or media.thumb_picture(surface, by, pid)
     cache = _cache(surface)
     got = cache.picture(pid, at) if cache is not None else None
     if got is None:
@@ -67,10 +105,63 @@ def ask(surface: Any, by: Any, kind: str, ids: Iterable[str], play: str | None =
     loop: what the renderer makes next, inside its budget."""
     if (why := _kind(kind)) is not None:
         return why
+    if kind in (CHANNEL, THUMB) and (why := _panel(by, kind)) is not None:
+        return why
+    if kind == CHANNEL:
+        media.ask_channels(surface, by, ids)
+        return None
+    if kind == THUMB:
+        media.ask_thumbs(surface, by, ids)
+        return None
+    if kind == SWATCH_KIND:
+        want = getattr(_renderer(surface, by), "want_swatches", None)
+        for node in dict.fromkeys(_node_mode(pid)[0] for pid in ids):
+            if want is not None and node:
+                want(node)
+        return None
     cache = _cache(surface)
     if cache is not None:
         cache.want(list(ids), loop=play)
     return None
+
+
+def _renderer(surface: Any, by: Any) -> Any:
+    return getattr(surface.deck_of(by), "renderer", None)
+
+
+def _node_mode(pid: str) -> tuple[str, int]:
+    """A swatch's id taken apart: (its node, its mode); mode −1 for none."""
+    node, _, mode = pid.rpartition(":")
+    return node, int(mode) if mode.isdecimal() else -1
+
+
+def _swatch(surface: Any, by: Any, pid: str) -> dict[str, Any] | None:
+    """Swatch `pid` (``<node>:<mode>``) while its node's swatches are the ones drawn."""
+    node, mode = _node_mode(pid)
+    rend = _renderer(surface, by)
+    get = getattr(rend, "swatch", None)
+    if get is None or mode < 0 or not node:
+        return None
+    tex = get(mode, node)
+    if tex is None:
+        return None
+    return {"glo": int(tex.glo), "uv0": (0.0, 1.0), "uv1": (1.0, 0.0)}
+
+
+def render_error(surface: Any, by: Any, part: str) -> str | Refusal:
+    """Why `part` of client `by`'s deck's renderer draws its last good
+    version, in the renderer's words on one line; "" while nothing is wrong
+    or with no renderer. A ghost's (`GHOST`) is its own words, whole."""
+    if isinstance(part, str) and part.startswith(GHOST):
+        made = getattr(_renderer(surface, by), "made_ghosts", None)
+        ghosts = made() if callable(made) else None
+        gh = ghosts.get(part[len(GHOST):]) if isinstance(ghosts, dict) else None
+        return str(getattr(gh, "error", "") or "")
+    if part not in PARTS:
+        return Refusal(BAD_COMMAND, f"no renderer part {part!r}: the parts are "
+                                    f"{', '.join(PARTS)} and {GHOST}<node>")
+    words = getattr(_renderer(surface, by), f"{part}_error", "") or ""
+    return " ".join(str(words).split())
 
 
 def _specs(deck: Any) -> list[Any]:

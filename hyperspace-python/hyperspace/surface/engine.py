@@ -40,23 +40,48 @@ moves its `Reply` back."""
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Callable
 from typing import Any
 
+from .. import cropquads, graphview, undo, writes
 from .. import graph as rgraph
-from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import Binding, is_macro
-from . import learns, pictures
+from . import (
+    analyzers,
+    displays,
+    effects,
+    hands,
+    kinects,
+    learns,
+    media,
+    pictures,
+    players,
+    playlists,
+    rows,
+    streams,
+)
 from . import library as libverbs
+from . import seq as bank
+from . import tempo as clock_api
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
     ALONE,
+    BANK_VERBS,
+    DEVICE_VERBS,
+    DISPLAY_VERBS,
     GRAPH_VERBS,
+    HANDS_VERBS,
+    KINECT_VERBS,
     LEARN_VERBS,
     LIBRARY_VERBS,
+    MEDIA_VERBS,
     NO_ID,
+    PLAYER_VERBS,
+    PLAYLIST_VERBS,
+    TABLE_VERBS,
     UNITS,
     Batch,
     Command,
@@ -70,11 +95,17 @@ from .read import (
     decks_of,
     describe,
     described,
+    key_chords,
+    key_fires,
     learning,
+    matching,
     real,
+    shape,
     snapshot,
+    spectra_watched,
     subscribe,
     values,
+    wires,
 )
 from .refusal import (
     ANSWERED,
@@ -94,6 +125,7 @@ from .refusal import (
     NOT_YOURS,
     NOTHING,
     REFUSED,
+    ROLE,
     STALE_EPOCH,
     STALE_WORDS,
     WOULD_ASK,
@@ -122,24 +154,42 @@ NOT_KIND = {
 }
 
 
+# the verbs that land no undo step on any stack: a panel's batch of these alone
+# leaves the undo focus where it is
+NO_STEP = ("select", "disarm", "rename", "retap", "open_band", "save_band_patch")
+
+
 class Surface:
     """The control API's engine side. `meta`: the meta controller, whose
     decks the clients' pointers move between; `deck`: the one deck, when
-    there is no meta controller."""
+    there is no meta controller; `audio`: the audio engine, whose analyzers'
+    spectra a feed carries (`streams`), or None."""
+
+    audio: Any = None
 
     # the frame's time, as the scene-setter slot last stepped it (`step`): when a
     # ramp landed this frame starts
     now: float = 0.0
     # the shared device list a removal question asks over and lands on
     # (`devices.DeviceRegistry`), and the analyzers' band patches it forgets
-    # (`control.Control`); the app hands both over, None: no device list
+    # (`control.Control`); a Kinect's verbs reach the device through it too; the
+    # app hands both over, None: no device list
     devices: Any = None
     control: Any = None
+    # the displays' rows and the windows open on them (`displays.Running`) the
+    # display verbs read and edit; the app hands them over, None: no rows
+    display_rows: Any = None
+    # what the media verbs and reads reach besides (`media`): the app's media
+    # folder, outputs, recorder and home; None: the one deck's own
+    folder: Any = None
+    outputs: Any = None
+    recorder: Any = None
+    home: Any = None
 
-    def __init__(self, *, meta: Any = None, deck: Any = None):
+    def __init__(self, *, meta: Any = None, deck: Any = None, audio: Any = None):
         if meta is None and deck is None:
             raise ValueError("a surface needs a meta controller or a deck")
-        self.meta, self.deck = meta, deck
+        self.meta, self.deck, self.audio = meta, deck, audio
         self.clients: dict[str, Client] = {}
         self.glides: list[Glide] = []
 
@@ -223,6 +273,38 @@ class Surface:
         a file, its default. Cheap enough to read a frame."""
         return libverbs.read(self, by, group)
 
+    def playlist(self, by: Client) -> dict[str, Any] | Refusal:
+        """The list the meta controller plays, as the panel shows it
+        (`playlists.read`): its name, whether it plays, where it has got to,
+        its entries. Cheap enough to read a frame."""
+        return playlists.read(self)
+
+    def files(self, by: Client, group: str, *, off_air: bool = False,
+              at: str | None = None) -> dict[str, Any] | Refusal:
+        """Group `group`'s files as a file dialog opens on them (`library.files`):
+        its folder, the folder of its current patch's file, its patches, the
+        name a new save would take, and with `at` the name a file is listed by.
+        It reads the disk: asked when a dialog opens or answers."""
+        return libverbs.files(self, by, group, off_air=off_air, at=at)
+
+    def key_fires(self, by: Client, key: Any, held: Any, beside: Any = ()) -> bool | Refusal:
+        """Does `by`'s deck's live table fire on key `key` (a GLFW name, "O")
+        pressed with the modifiers `held`, the chord settled with the modifiers
+        `beside` the client's own rows on the key name (`routing.keys_fire`)?
+        A client's own key asks it, and stands down where a row takes the press."""
+        if not isinstance(key, str) or not key:
+            return Refusal(BAD_COMMAND, f"a key is a key's name, not {key!r}")
+        for what, names in (("held", held), ("beside", beside)):
+            if not isinstance(names, (list, tuple, set, frozenset)) or \
+                    not all(isinstance(m, str) for m in names):
+                return Refusal(BAD_COMMAND, f"the modifiers {what} are a list of names")
+        return key_fires(self, by, key, held, beside)
+
+    def key_chords(self, by: Client) -> list[tuple[str, frozenset[str]]]:
+        """`by`'s deck's key rows as (key name, modifiers) (`read.key_chords`):
+        what a client's own key rows settle a chord with."""
+        return key_chords(self, by)
+
     def picture(self, by: Client, kind: str, pid: str,
                 at: float | None = None) -> dict[str, Any] | None | Refusal:
         """Picture `pid` of `kind` by name (`pictures.picture`): its texture's
@@ -240,16 +322,111 @@ class Surface:
         (`pictures.effects`)."""
         return pictures.effects(self, by, query)
 
+    def render_error(self, by: Client, part: str) -> str | Refusal:
+        """Why `part` of `by`'s deck's renderer draws its last good version
+        (`pictures.render_error`); "" while nothing is wrong."""
+        return pictures.render_error(self, by, part)
+
+    def rows(self, by: Client, ids: Any) -> dict[str, dict[str, Any]] | Refusal:
+        """What drives each param of `ids`, a list of param ids, on `by`'s deck:
+        its routes, desk and meta rows and macros, in the panel's words (`rows.rows`)."""
+        if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
+            return Refusal(BAD_COMMAND, "a rows read is a list of param ids")
+        return rows.rows(self, by, ids)
+
+    def gates(self, by: Client, scheme: Any) -> list[dict[str, str]] | Refusal:
+        """The switches a row from `scheme` may be gated by on `by`'s deck
+        (`rows.gates`)."""
+        return rows.gates(self, by, scheme)
+
+    def hands(self, by: Client, axis: Any = None) -> dict[str, Any] | None | Refusal:
+        """The hands setup and what the tracker sees, with axis `axis`'s
+        transfer (`hands.read`); None with no hands setup. The ``panel``
+        role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the hands")
+        return hands.read(self._devices(self.deck_of(by)), axis)
+
+    def _devices(self, deck: Any) -> Any:
+        """The device list the app handed over, else `deck`'s own."""
+        return self.devices if self.devices is not None else getattr(deck, "devices", None)
+
+    def source(self, by: Client, source: str | None = None,
+               lane: int | None = None) -> dict[str, Any] | None | Refusal:
+        """Source `source`, or `lane` of the analyzer the desk controls, on
+        `by`'s deck: its address and its name; None while the deck has no such
+        lane (`rows.source`)."""
+        return rows.source(self, by, source, lane)
+
+    def matching(self, by: Client, pattern: Any) -> list[str] | Refusal:
+        """The ids of `by`'s deck's params that `pattern`, a regular
+        expression, matches whole (`read.matching`)."""
+        if not isinstance(pattern, str):
+            return Refusal(BAD_COMMAND, "a match is a regular expression in words")
+        try:
+            return matching(self, by, pattern)
+        except re.error as e:
+            return Refusal(BAD_COMMAND, f"{pattern!r} is no regular expression: {e}")
+
+    def wires(self, by: Client, node: Any) -> list[dict[str, str]] | Refusal:
+        """Where node `node`'s picture is wired in `by`'s deck's loaded patch (`read.wires`)."""
+        if not isinstance(node, str) or not node:
+            return Refusal(BAD_COMMAND, "a wires read names a node")
+        return wires(self, by, node)
+
+    def media_channels(self, by: Client) -> dict[str, Any] | Refusal:
+        """`by`'s deck's media channels as a channel's editor shows them
+        (`media.channels`): each bin, slot, status, playhead and missing ids."""
+        return media.channels(self, by)
+
+    def media_sound(self, by: Client) -> dict[str, Any] | None:
+        """The media mixer's line and whether it warns (`media.sound`)."""
+        return media.sound(self, by)
+
+    def media_files(self, by: Client, since: Any = None) -> dict[str, Any] | Refusal:
+        """The media folder's stills and clips, unless its scan's key is
+        `since` (`media.files`); the ``panel`` role's alone."""
+        return media.files(self, by, since)
+
+    def media_feeds(self, by: Client) -> dict[str, Any] | Refusal:
+        """The live feeds and whether this Mac looks for NDI senders
+        (`media.feeds`); the ``panel`` role's alone."""
+        return media.feeds(self, by)
+
+    def media_outputs(self, by: Client) -> list[dict[str, Any]] | Refusal:
+        """The outputs this Mac may send over NDI (`media.outputs`); the
+        ``panel`` role's alone."""
+        return media.outputs(self, by)
+
+    def recorder_read(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """The recorder as OUTPUT shows it (`media.recorder`); the ``panel``
+        role's alone."""
+        return media.recorder(self, by)
+
+    def take_copy(self, by: Client) -> dict[str, Any] | None:
+        """`by`'s copy to the shared folder: running, or once landed or
+        failed (`media.take_copy`)."""
+        return media.take_copy(self, by)
+
     def events(self, since: int, run: str | None = None) -> dict[str, Any]:
         """The events after sequence number `since` in the log named `run`
         (`read.Watch.since`; the snapshot gives both)."""
         return self.watched.since(since, run)
 
+    def cloud_crop(self, by: Client, role: str) -> dict[str, Any] | None:
+        """The crop of the first cloud node naming device `role` in `by`'s
+        deck's patch (`kinects.cloud_crop`): its ``cloud`` and its ``quads``
+        as tables; None: no cloud node names it."""
+        return kinects.cloud_crop(self.deck_of(by), role)
+
     def subscribe(self, by: Client, ids: Any) -> dict[str, Any] | Refusal:
-        """`by`'s fast feed watches `ids`, a list of param ids (`read.subscribe`)."""
+        """`by`'s fast feed watches `ids`, a list of param and stream ids
+        (`read.subscribe`, `streams`)."""
         if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
-            return Refusal(BAD_COMMAND, "a subscription is a list of param ids")
-        return subscribe(self, by, ids)
+            return Refusal(BAD_COMMAND, "a subscription is a list of param and stream ids")
+        got = subscribe(self, by, ids)
+        streams.keep_spectra(self, spectra_watched(self))
+        return got
 
     def values(self, by: Client, ids: Any) -> dict[str, dict[str, Any]] | Refusal:
         """What `by`'s fast feed would say of `ids`, a list of param ids, now
@@ -268,6 +445,134 @@ class Surface:
         none is. What marks a control the feed does not watch (a trigger)."""
         return learning(self, by)
 
+    def shape(self, by: Client, i: Any) -> dict[str, Any] | Refusal:
+        """Shape `i` of the catalog, by the index a shape node's form holds
+        (`read.shape`): its names, cells, dimension, family, symmetry,
+        corners and edges, and whether it is a fractal. The catalog is the
+        build's, so every role may read it. An index no shape has is refused."""
+        got = shape(i)
+        if got is None:
+            return Refusal(BAD_VALUE, f"no shape of the catalog has the index {i!r}")
+        return got
+
+    def players(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """Who holds what, and where each is (`players.players`); None with no
+        meta controller. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the players")
+        return players.players(*self._held(self.deck_of(by)))
+
+    def loose(self, by: Client) -> dict[str, Any] | Refusal:
+        """What the Mac sees that no entry reads (`players.loose`). It looks at the
+        hardware: asked once a second at most. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the devices")
+        return players.loose(self._held(self.deck_of(by))[1])
+
+    def _held(self, deck: Any) -> tuple[Any, Any]:
+        """The meta controller and the device registry: the ones the app handed
+        over, else, on a surface of one deck and no meta controller, that deck's own."""
+        if self.meta is None:
+            return (getattr(deck, "meta", None),
+                    self.devices if self.devices is not None else getattr(deck, "devices", None))
+        return self.meta, self.devices
+
+    def interface(self, by: Client, role: str) -> dict[str, Any] | Refusal:
+        """Interface `role` and its analyzers as the shared device list holds
+        them (`analyzers.interface`); the ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the device list")
+        return analyzers.interface(*self._listed(self.deck_of(by)), role)
+
+    def editable(self, by: Client) -> bool | Refusal:
+        """Has this Mac a device list a client may edit (`analyzers.editable`);
+        the ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the device list")
+        return analyzers.editable(self._listed(self.deck_of(by))[0])
+
+    def band_patch(self, by: Client, role: str) -> dict[str, Any] | None | Refusal:
+        """The band patch analyzer `role` is on (`analyzers.band_patch`); the
+        ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the band patches")
+        return analyzers.band_patch(self._listed(self.deck_of(by))[1], role)
+
+    def analyzers(self, by: Client) -> list[dict[str, Any]] | None | Refusal:
+        """Every analyzer the audio engine lists, by id and label
+        (`analyzers.listed`); None with no audio engine. The ``panel`` role's
+        alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the analyzers")
+        return analyzers.listed(self._audio(self.deck_of(by)))
+
+    def analyzer(self, by: Client, role: str) -> dict[str, Any] | None | Refusal:
+        """Analyzer `role` as its pane draws it (`analyzers.analyzer`); None
+        while no such analyzer runs. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the analyzers")
+        deck = self.deck_of(by)
+        return analyzers.analyzer(self._audio(deck), self._listed(deck)[1], role)
+
+    def band_patches(self, by: Client) -> list[str] | None | Refusal:
+        """The library's band patches by name (`analyzers.band_patches`);
+        None with none to open. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the band patches")
+        return analyzers.band_patches(self._listed(self.deck_of(by))[1])
+
+    def _audio(self, deck: Any) -> Any:
+        """The audio engine: the one the app handed over, else, on a surface
+        of one deck and no meta controller, that deck's own."""
+        if self.audio is None and self.meta is None:
+            return getattr(deck, "audio", None)
+        return self.audio
+
+    def _listed(self, deck: Any) -> tuple[Any, Any]:
+        """The device list and the band patches' control: the ones the app
+        handed over, else, on a surface of one deck and no meta controller,
+        that deck's own."""
+        if self.meta is None:
+            return (self.devices if self.devices is not None else getattr(deck, "devices", None),
+                    self.control if self.control is not None else getattr(deck, "control", None))
+        return self.devices, self.control
+
+    def displays(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """The displays' rows and the windows open on them (`displays.read`);
+        None with no rows on this Mac. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the displays' rows")
+        run = self._rows(self.deck_of(by))
+        return displays.read(run) if run is not None else None
+
+    def _rows(self, deck: Any) -> Any:
+        """The displays' rows: the ones the app handed over, else, on a
+        surface of one deck and no meta controller, that deck's own."""
+        if self.meta is None and self.display_rows is None:
+            return getattr(deck, "displays", None)
+        return self.display_rows
+
+    def tempo(self, by: Client) -> dict[str, Any] | None:
+        """The clock `by`'s deck runs on, as it stands at the frame's time
+        (`tempo.reading`); None: the deck has none."""
+        return clock_api.reading(getattr(self.deck_of(by), "clock", None))
+
+    def effect(self, by: Client, name: Any) -> dict[str, Any] | Refusal:
+        """Effect node `name` of `by`'s deck (`effects.effect`): its file,
+        label, tip, params, pads, its file's error, and whether the faces
+        draw. Refused with no renderer, or no such node."""
+        return effects.effect(self.deck_of(by), name)
+
+    def effect_ends(self, by: Client) -> list[list[Any]]:
+        """Where the effects of `by`'s deck's loaded graph end
+        (`effects.ends`): ``[title, [effect ids]]`` in the strip's order."""
+        return effects.ends(self.deck_of(by))
+
+    def sequencer(self, by: Client) -> dict[str, Any] | None:
+        """`by`'s deck's step sequencer and envelope bank as they stand
+        (`seq.reading`); None: the deck has no sequencer or no envelopes."""
+        return bank.reading(self.deck_of(by))
+
     def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
         """What changed of `by`'s watched ids since it last took them."""
         feed = getattr(by, "feed", None)
@@ -284,7 +589,8 @@ class Surface:
         for c in list(self.clients.values()):
             feed = getattr(c, "feed", None)
             if feed is not None:
-                feed.read(self.deck_of(c))
+                feed.read(self.deck_of(c), self)
+        streams.keep_spectra(self, spectra_watched(self))
 
     # ---- where a client lands ----
 
@@ -327,7 +633,11 @@ class Surface:
             return self._refused(r, deck)
 
         alone = [x.verb for x in batch.commands
-                 if x.verb in ALONE or x.verb in GRAPH_VERBS or x.verb in LIBRARY_VERBS]
+                 if x.verb in (*ALONE, *GRAPH_VERBS, *LIBRARY_VERBS, *PLAYLIST_VERBS,
+                                *BANK_VERBS)]
+        media_too = [x.verb for x in batch.commands if x.verb in media.BIN_VERBS]
+        if media_too and batch.gesture is not None:
+            return refused(Refusal(BAD_COMMAND, f"{media_too[0]} lands in no gesture"))
         if alone and (len(batch.commands) > 1 or batch.gesture is not None):
             return refused(Refusal(BAD_COMMAND, f"{alone[0]} is a batch of its own, in no gesture"))
         landings: list[Landing] = []
@@ -343,10 +653,16 @@ class Surface:
             landings.append(got)
             if getattr(got, "asks", False):
                 continue
-            if cmd.verb in GRAPH_VERBS:
-                stacks.add("graph")
+            if cmd.verb in GRAPH_VERBS or cmd.verb == "remove_voice":
+                stacks.add("graph")     # (a step that carries the library's marks)
+            elif cmd.verb in media.BIN_VERBS:
+                stacks.add("bins")
+            elif cmd.verb in TABLE_VERBS or cmd.verb in BANK_VERBS:   # the deck's stack
+                stacks.add("deck")
             elif (cmd.verb not in NO_ID and cmd.verb not in LIBRARY_VERBS
-                  and cmd.verb not in LEARN_VERBS and _watched(deck, cmd.id)):
+                  and cmd.verb not in (*LEARN_VERBS, *PLAYLIST_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
+                                       *DEVICE_VERBS, *DISPLAY_VERBS, *MEDIA_VERBS, *HANDS_VERBS)
+                  and _watched(deck, cmd.id)):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
             return self._reply(deck, dry=True,
@@ -355,8 +671,8 @@ class Surface:
                  else f"{c.id}: {_summary(batch)}" if batch.commands else f"{c.id}: {batch.gesture}")
         pushed: list[Any] = []
         if batch.phase in ("", "begin"):
-            if c.role == PANEL:     # the person's own change: its step takes the undo focus
-                undo.by_hand(True)
+            if c.role == PANEL and any(x.verb not in NO_STEP for x in batch.commands):
+                undo.by_hand(True)  # the person's own change: its step takes the undo focus
             pushed = self._push(deck, batch, label, stacks, gesture)
         if batch.phase == "begin" and gesture is not None:
             self.__dict__.setdefault("gestures", {})[(c.id, batch.gesture)] = gesture
@@ -387,9 +703,10 @@ class Surface:
         touches. A gesture's ``begin`` holds its step open (`gesture`) unless
         it lands the graph (a step that carries the section, which nothing
         holds); a step a held control or another gesture keeps open is left
-        to it, the batch landing in it. Returns the stacks whose step closes
-        when the batch has landed."""
-        graph = "graph" in stacks
+        to it, the batch landing in it. A batch that lands the graph or a bin
+        pushes a load, whose marks carry the section and the bins. Returns the
+        stacks whose step closes when the batch has landed."""
+        graph = "graph" in stacks or "bins" in stacks
         pushed = []
         for part in sorted({"meta" if p == "meta" else "deck" for p in stacks}):
             stack = self._stack(deck, part)
@@ -439,19 +756,31 @@ class Surface:
 
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
-        select, an undo, a redo, an answer, a Learn verb, a `light` or a `claim`
-        writes no base of its own: none for those; a table they change is a
-        `table` event), and a `library` event for each library verb, its verb
-        and group: a load writes the group's values, which a reader reads again."""
+        select, an undo, a redo, an answer, a Learn verb, a table verb, a bank verb, a `light`,
+        a `claim`, a playlist verb, a media verb or the hands' verb writes no base of its own: none for those; a
+        table they change is a `table` event, a voice added or removed a `params` event; a display verb names a display, not
+        a param: a tick's window switch, an ``output`` meta setting, is told by
+        the `serial` event and the fast feed), a `library` event for each library
+        verb, its verb and group: a load writes the group's values, which a
+        reader reads again; a `playlist` event for each playlist verb, its verb;
+        and a `media` event for each media verb, its verb and id."""
         ids = list(dict.fromkeys(x.id for x in commands
                                  if x.verb not in (*NO_ID, "answer", "spawn", "light", "claim",
-                                                   *LIBRARY_VERBS, *LEARN_VERBS)))
+                                                   *LIBRARY_VERBS, *LEARN_VERBS, *PLAYLIST_VERBS,
+                                                   *KINECT_VERBS, *PLAYER_VERBS, *TABLE_VERBS,
+                                                   *DEVICE_VERBS, *DISPLAY_VERBS, *MEDIA_VERBS,
+                                                   *BANK_VERBS, *HANDS_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
             if x.verb in LIBRARY_VERBS:
                 self.watched.say({"kind": "library", "by": c.id, "deck": self.words(deck),
                                   "verb": x.verb, "group": x.id})
+            elif x.verb in PLAYLIST_VERBS:
+                self.watched.say({"kind": "playlist", "by": c.id, "verb": x.verb})
+            elif x.verb in MEDIA_VERBS:
+                self.watched.say({"kind": "media", "by": c.id, "deck": self.words(deck),
+                                  "verb": x.verb, "id": x.id})
 
     # ---- the glides, once a frame ----
 
@@ -545,6 +874,21 @@ class Surface:
             return self._answer(c, cmd)
         if cmd.verb in LEARN_VERBS:
             return learns.check(deck, cmd, self.words(deck))
+        if cmd.verb in KINECT_VERBS:
+            regs = self.devices if self.devices is not None else getattr(deck, "devices", None)
+            return kinects.check_command(regs, cmd)
+        if cmd.verb in PLAYER_VERBS:
+            return players.check(*self._held(deck), cmd)
+        if cmd.verb in DEVICE_VERBS:
+            return analyzers.check(*self._listed(deck), cmd)
+        if cmd.verb in DISPLAY_VERBS:
+            return displays.check(self._rows(deck), deck.reg, cmd)
+        if cmd.verb == "link":
+            return clock_api.check(deck, cmd, self.words(deck))
+        if cmd.verb in MEDIA_VERBS:
+            return media.check(self, c, deck, cmd)
+        if cmd.verb in HANDS_VERBS:
+            return hands.check_command(self._devices(deck), cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb == "drop" and cmd.id.startswith(DEVICE):
@@ -559,6 +903,13 @@ class Surface:
             return self._light(deck, cmd)
         if cmd.verb == "claim":
             return self._claim(c, deck, cmd)
+        if cmd.verb in PLAYLIST_VERBS:
+            return playlists.check(self, cmd)
+        if cmd.verb in TABLE_VERBS:
+            return rows.check(self, deck, cmd, self.words(deck))
+        if cmd.verb in BANK_VERBS:
+            stack = self._stack(deck, "deck")
+            return bank.check(deck, cmd, self.words(deck), bool(getattr(stack, "keeping", False)))
         p = deck.reg.get(cmd.id)
         if p is None:
             return Refusal(NO_PARAM, f"there is no param {cmd.id} on {self.words(deck)}")
@@ -900,7 +1251,16 @@ class Surface:
             e.loaded_patch, e.dry = lp, dry
             return e
 
+        quads: tuple[Any, ...] = ()
+        if cmd.verb == "crop":
+            try:
+                quads = cropquads.read(cmd.args["quads"])
+            except ValueError as e:
+                return Refusal(BAD_VALUE, str(e))
+
         def run(e: Any) -> str | None:
+            if cmd.verb == "crop":
+                return graphview.set_cloud_crop(e, cmd.id, quads)
             if cmd.verb == "wire":
                 return e.wire(str(cmd.args["from"]), cmd.id)
             if cmd.verb == "unwire":
@@ -909,7 +1269,8 @@ class Surface:
 
         why = run(edit(True))
         if why:
-            missing = why.startswith("no node") or why.endswith((NOT_IN_GRAPH, NO_WIRE))
+            missing = (why.startswith("no node") or why.endswith((NOT_IN_GRAPH, NO_WIRE))
+                       or why == graphview.CLOUD_NO_SUCH.format(cloud=cmd.id))
             return Refusal(NO_NODE if missing else REFUSED, why)
 
         def land() -> dict[str, Any]:
