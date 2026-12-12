@@ -66,7 +66,7 @@ def _mods(*names: str) -> set[str]:
 PATCH_MODULES = _mods(
     "patches", "loadable", "nodemode", "graph", "schema", "framewords", "modgraph", "modifiers", "modbank",
     "lfo", "envelope", "adsr", "sequencer", "patterns", "fx", "mandel", "ghost", "handmesh", "masks", "stack", "view",
-    "field", "geometry", "fractal", "fractal_gl", "shapeframe", "glsl", "motion", "tapers", "render", "media_tex",
+    "field", "geometry", "catalog", "glyphs", "fractal", "fractal_gl", "shapeframe", "glsl", "motion", "tapers", "render", "media_tex",
     "segment", "dream", "dreamhook", "media", "previews", "crops", "cropquads")
 # what is set for a performance or an install
 META_MODULES = _mods(

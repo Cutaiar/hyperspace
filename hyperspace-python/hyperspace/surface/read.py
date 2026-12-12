@@ -55,7 +55,7 @@ client's own key stands down for a row the owner learned onto it;
 a chord with.
 
 Imports `writes`, `params`' `Kind`, `routing`, `graphview`'s names of nodes,
-the shape catalog (`geometry`, `fractal`), the package's `tempo`, and of the surface `clients`' roles, `schema` and `streams`; the surface
+the shape catalog (`geometry`, `catalog`, `fractal`), the package's `tempo`, and of the surface `clients`' roles, `schema` and `streams`; the surface
 is duck-typed."""
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .. import fractal, geometry, graphview, writes
+from .. import catalog, fractal, geometry, graphview, writes
 from ..params import Kind
 from ..routing import Binding, keys_fire
 from . import streams
@@ -363,13 +363,21 @@ def shape(i: Any) -> dict[str, Any] | None:
 
 
 def shape_menu() -> list[dict[str, Any]]:
-    """The catalog as a form's menu groups it (`geometry.menu`): each family
+    """The catalog as a form's menu groups it (`catalog.menu`): each family
     with shapes, in the menu's order, its ``section`` (4D, 3D, Compound),
     ``family`` and ``shapes``, each its ``index`` and ``name``, in index
     order."""
     return [{"section": sec, "family": fam,
              "shapes": [{"index": i, "name": geometry.SHAPES[i].name} for i in ids]}
-            for sec, fam, ids in geometry.menu()]
+            for sec, fam, ids in catalog.menu()]
+
+
+def shape_graph() -> dict[str, Any]:
+    """The catalog as one graph (`catalog.graph`): its ``sections`` of
+    families of shapes, each shape its ``index``, ``name``, ``alias``,
+    ``sym``, ``dims`` and ``rank``, and the ``links`` between shapes:
+    descent (``a`` the parent) and kin, each with ``how`` in words."""
+    return catalog.graph()
 
 
 def matching(surface: Any, by: Any, pattern: str) -> list[str]:

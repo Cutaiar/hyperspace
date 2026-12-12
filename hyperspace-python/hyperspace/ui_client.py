@@ -454,6 +454,11 @@ class PanelClient:
         each family's section, name and shapes by index and name."""
         return self.api.shape_menu(self.me)
 
+    def shape_graph(self) -> dict[str, Any]:
+        """The shape catalog as one graph (`Surface.shape_graph`): sections of
+        families of shapes, and the descent and kin links between shapes."""
+        return self.api.shape_graph(self.me)
+
     def cloud_crop(self, role: str) -> dict[str, Any] | None:
         """The crop of the patch's first cloud node naming device `role`
         (`Surface.cloud_crop`), read at once; None: no cloud node names it."""
