@@ -50,7 +50,7 @@ OLD_FILE = (
 def cal_path() -> Path:
     """Where the app keeps hands.json: `[hands] calibration`, resolved by
     config.load — and, here, checked to be inside this script's temp home."""
-    path = Path(config.load()["hands"]["calibration"])
+    path = Path((config.hands_entry(config.load()) or {}).get("calibration") or "")
     if demo.HOME.resolve() not in path.resolve().parents:
         raise SystemExit(f"refusing to run: {path} is not under the temp home {demo.HOME}")
     return path

@@ -98,8 +98,7 @@ does not exist, a loop: the cable goes red and the tooltip says the
 words a loadable patch file would get; a geometry cable from a hands node into
 the scene or the layer is where that node is drawn. Right-click the
 canvas for the picker (an effect instance, a hands node, a composite);
-right-click a render node to delete it, draw its hands as lines or set
-a composite's blend;
+right-click a render node to delete it or set a composite's blend;
 Delete — or ⌫, a Mac's delete key — takes a selected render cable or
 node out of the graph, with the canvas focused (`_delete_key`). A box
 dragged on the background selects the nodes in it; with ⌥ (Option) held,
@@ -142,7 +141,7 @@ it lights a cable as a free one does, and let go on it moves there (out
 of its place, its chain closed over it: reordering the run; a source's
 old consumers lose their feed, and the line says so). Without ⌘
 the pointer says to hold it from the drag's start. A node that never
-splices (a geometry, a hands layer, a matte, a window) is refused in
+splices (a geometry, a hands guide, a matte, a window) is refused in
 words over a picture cable, as a modifier is. A free modifier goes
 onto a route or a modifier's input the same way; several nodes dragged
 together only move. A member dropped out of its open group onto a cable
@@ -160,7 +159,7 @@ its registry ids.
 
 **The wired frame**: the canvas is the loadable patch's wired frame,
 in the owner's ids and words — every node of it titled for what it is
-(`graphview.label_of`: "Look-back", "Hands layer", "Channel A", a window
+(`graphview.label_of`: "Look-back", "Hands guide 1", "Channel A", a window
 by its config name), its hover what it does with its id and its params'
 prefix (`graphview.hover_of`), the side panel's header the same
 (`graphview.side_head`). Every node and wire of it deletes; only a type
@@ -249,7 +248,6 @@ import json
 import math
 import os
 import random
-import re
 import tempfile
 import time
 from contextlib import contextmanager, suppress
@@ -3349,7 +3347,7 @@ KIND_HUE: dict[str, tuple[float, float, float]] = {
 # a render node's, by its class or a base of it; one no row names is an
 # effect's (it works on a picture)
 RENDER_HUE: dict[str, tuple[float, float, float]] = {
-    "Shape": WORLD_HUE, "Hands": WORLD_HUE, "HandsLayer": WORLD_HUE, "HandsGuide": WORLD_HUE,
+    "Shape": WORLD_HUE, "Hands": WORLD_HUE, "HandsGuide": WORLD_HUE,
     "PointCloud": WORLD_HUE, "Scene": WORLD_HUE, "CameraNode": WORLD_HUE,
     "Instances": WORLD_HUE,
     "MediaNode": MEDIA_HUE, "PatternNode": MEDIA_HUE, "SwitchNode": MEDIA_HUE,
@@ -4072,21 +4070,22 @@ def _group_side(panel, st: dict, view: graphview.View, g) -> None:
     _group_chips(panel, g)
 
 
-HANDS_NODE_ID = re.compile(r"hands\.[1-9][0-9]*")     # a hands node's id, by the id rule
-
-
 def _group_controls(panel, st: dict, g) -> None:
     """A folded group's members' controls on its side pane, so what it holds
     is played without opening it: a hands node's own block (on, opacity,
-    style, material, guide: `ui_hands.ghost_node`), any other member's
+    style, material: `ui_hands.ghost_node`), a guide's (`ui_hands.guide_node`),
+    any other member's
     param rows (`_param_rows`) under its label. A member with no param is
     left to its chip."""
     for m in g.members:
         name = m.id.partition(":")[2] if m.id.startswith("render:") else ""
         rows = side_groups(panel, m)
-        if rows and HANDS_NODE_ID.fullmatch(name):
+        if rows and ui_hands.HANDS_NODE.fullmatch(name):
             ui._micro(m.label)
             ui_hands.ghost_node(panel, name)
+        elif ui_hands.GUIDE_NODE.fullmatch(name):
+            ui._micro(m.label)
+            ui_hands.guide_node(panel, name)
         elif rows:
             ui._micro(m.label)
             _param_rows(panel, st, m)
@@ -5691,18 +5690,13 @@ def insert_effect(panel, cable: graphview.VCable, file: str, at=None) -> str | N
 
 
 def render_node_menu(panel, n, m: ui_menu.Menu) -> None:
-    """A render node's menu items: a hands node drawn solid or as lines, a
-    composite's blend, a point cloud's **device ▸**, an effect's slots
+    """A render node's menu items: a composite's blend, a point cloud's **device ▸**, an effect's slots
     (**add slot**, **remove slot k**), black is clear on any picture node, a
     picture node's "add feedback after"
     (`_feedback_after_menu`, `add_feedback_after`), delete."""
     e = render_edit(panel)
     name, _ = graphview.spec_name(n.id, e.render)
     kind = graphview.kind_of(name) if name else None
-    if kind in ("hands", "layer", "guide"):              # (the new ids)
-        for how in rgraph.DRAWS:
-            m.item(f"draw {how}", lambda how=how: _render_said(
-                panel, e, lambda e, how=how: e.set_node(name, draw=how)))
     if kind == "composite":
         for how in rgraph.BLENDS:
             m.item(f"laid {how}", lambda how=how: _render_said(
@@ -5986,8 +5980,11 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
     lf = lfo_of(router, n)
     if lf is not None:                          # an LFO: its scope above its knobs
         ui_lfo.view(panel, lf)
-    if n.id == f"render:{rgraph.wired_hands_name(1)}":     # the hands node IS the hands page: where they are,
-        ui_hands.body(panel, 1 / 60, strip=False)   # the pinches, the axes, calibration, the grip
+    if ui_hands.HANDS_NODE.fullmatch(name):      # a hands node: its own block (the
+        ui_hands.ghost_node(panel, name)          # tracker's page is the tracker's node)
+        return
+    if ui_hands.GUIDE_NODE.fullmatch(name):      # a guide's settings: its own block
+        ui_hands.guide_node(panel, name)
         return
     if _param_rows(panel, st, n):
         return
@@ -6399,10 +6396,11 @@ def home_page(n: graphview.VNode):
     page node (`page_node`: its selection is its page) and for a node with
     no page: a switch (the side panel is its control), a modifier (GRAPH is
     its editor), an LFO, a media channel, the shape and the faces pattern
-    (each one's selection view is its whole editor), a macro, a controller. Pure: no imgui."""
+    (each one's selection view is its whole editor), a hands node and its
+    guide (each one's selection is its own block; the tracker's page is the
+    tracker device node's), a macro, a controller. Pure: no imgui."""
     if page_node(n) is not None:
         return None
-    r = n.ref
     voice = graphview.voice_of(n.id)
     if voice is not None:
         scheme, k = voice
@@ -6412,8 +6410,6 @@ def home_page(n: graphview.VNode):
     if n.kind == "group":
         key = _page_of_group(n.id.partition(":")[2])    # the group's key; the label is words
         return (key, None) if key is not None else None
-    if isinstance(r, (rgraph.Hands, rgraph.HandsLayer, rgraph.HandsGuide)):
-        return ("hands", None)
     return None
 
 

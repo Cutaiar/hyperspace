@@ -170,7 +170,7 @@ F_KEYS = 8
 # the loadable patch's, declared while its graph holds the node
 # (`declare_nodes`, `NODE_PARAMS`); `fx`: each effect node's, `<node id>.<key>`
 # (`acid.1.mix`), likewise (`fx.declare`), and `shape.1.face_map`, the shape's;
-# `ghost`: each hands node's look, `<node id>.<key>` (`hands.1.alpha`),
+# `hands.node`: each hands node's look, `<node id>.<key>` (`hands.1.style`),
 # likewise (`declare_nodes`); `channel`: each media channel's,
 # `channel.<c>.<key>` (`channel.a.rate`), while the patch has the channel
 # (`declare_channels`)
@@ -190,7 +190,7 @@ F_KEYS = 8
 # is about the hardware, and stays the meta controller's
 PATCH_GROUPS = ("view", "rot", "transform", "camera", "instances", "pattern", "fx", "channel",
                       "composite", "switch", "resize", "matte", "cut", "segment", "key", "delay",
-                      "ghost",
+                      "hands.node", "guide",
                       "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod")
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
@@ -1524,6 +1524,8 @@ def _item(get_list, i):
 # its knobs `<node id>.key.<knob>` (`declare_keys`). Whose a param is, is read
 # off its id (`node_of_param`).
 _NUMBERED_SID = re.compile(r"([a-z]+)\.([1-9][0-9]*)")
+# a hands guide node's store id (`hands.1.guide`)
+_GUIDE_SID = re.compile(r"hands\.[1-9][0-9]*\.guide")
 _KEY_SID = ".key"
 
 
@@ -1540,9 +1542,12 @@ def node_store(r: Registry) -> dict[str, Any]:
 
 def store_kind(sid: str) -> str | None:
     """The kind of the state stored under `sid`: `delay` for `delay.1`,
-    `key` for a keyed node's `<node>.key`; None for any other id."""
+    `key` for a keyed node's `<node>.key`, `guide` for a hands guide's
+    `hands.1.guide`; None for any other id."""
     if sid.endswith(_KEY_SID):
         return KEY_GROUP
+    if _GUIDE_SID.fullmatch(sid):
+        return GUIDE_KIND
     m = _NUMBERED_SID.fullmatch(sid)
     return m.group(1) if m is not None and m.group(1) in NODE_PARAMS else None
 
@@ -2387,6 +2392,8 @@ def _bodymask_param(r: Registry, name: str, st: BodyMaskState, pid: str,
 
 # ---- black is clear, on any picture node ----
 KEY_GROUP = "key"
+# a hands guide node's kind (`hands.<n>.guide`, its params `hands.<n>.guide.*`)
+GUIDE_KIND = "guide"
 KEY_FEATHER = MATTE_FEATHER         # the most px a key's feather blurs by (masks.MAX_FEATHER)
 # `<node>.key.<k>`: the knobs of a node the loadable patch's graph keys
 # (`"keys"`), in the panel's order
@@ -2534,14 +2541,21 @@ def _pattern_params(r: Registry, name: str, st: PatternState) -> None:
 
 
 def _composite_param(r: Registry, name: str, st: CompositeState, pid: str, key: str) -> None:
-    """A composite's `under_alpha` 0–1: how opaque its `under` picture lies
-    over the ground."""
+    """A composite's `under_alpha` 0–1, how opaque its `under` picture lies
+    over the ground, and its `over_alpha` 0–1, how opaque its `over` is laid
+    on (the hands' opacity, where it lays hands over a picture)."""
     title = name.replace(".", " ").capitalize()
     word = title.lower()
+    if key == "over_alpha":
+        r.continuous(pid, f"{title} over alpha", *_attr(st, "over_alpha"), lo=0.0, hi=1.0,
+                     fmt=lambda v, t=word: f"{t} over {v:.2f}", group=COMPOSITE_GROUP,
+                     tip=f"How opaque {name}'s over picture is laid on: 0 none, 1 all — "
+                         "the hands' opacity, where it lays hands over a picture.")
+        return
     r.continuous(pid, f"{title} under alpha", *_attr(st, "under_alpha"), lo=0.0, hi=1.0,
                  fmt=lambda v, t=word: f"{t} under {v:.2f}", group=COMPOSITE_GROUP,
                  tip=f"How opaque {name}'s under picture lies over the ground: 0 none, "
-                     "1 all. Its over is laid on at its own opacity.")
+                     "1 all. Its over is laid on at its over alpha.")
 
 
 @dataclass(frozen=True)
@@ -2572,6 +2586,8 @@ class NodeParams:
 NODE_PARAMS: dict[str, NodeParams] = {
     HANDS_KIND: NodeParams(ghosts.show_look, ghosts.KEYS, params=ghosts.register,
                            group=ghosts.GROUP),
+    GUIDE_KIND: NodeParams(ghosts.GuideState, ghosts.GUIDE_KEYS, params=ghosts.register_guide,
+                           group=ghosts.GUIDE_GROUP),
     SWITCH_GROUP: NodeParams(SwitchState, ("select",), _switch_param),
     RESIZE_GROUP: NodeParams(ResizeState, _RESIZE_KEYS, _resize_param),
     DELAY_GROUP: NodeParams(DelayState, _DELAY_KEYS, _delay_param),
@@ -2582,7 +2598,7 @@ NODE_PARAMS: dict[str, NodeParams] = {
     SEGMENT_GROUP: NodeParams(SegmentState, _SEGMENT_KEYS, _segment_param),
     KEY_GROUP: NodeParams(KeyState, _KEY_KEYS, _key_param, sid=key_state_id),
     CLOUD_GROUP: NodeParams(CloudState, _CLOUD_KEYS, params=_cloud_params),
-    COMPOSITE_GROUP: NodeParams(CompositeState, ("under_alpha",), _composite_param),
+    COMPOSITE_GROUP: NodeParams(CompositeState, ("under_alpha", "over_alpha"), _composite_param),
     # DEBT: deck-always-holds-shape-1
     SHAPE_KIND: NodeParams(ShapeState, _SHAPE_KEYS, params=_shape_params, always=(SHAPE,)),
     PATTERN_GROUP: NodeParams(PatternState, PATTERN_KEYS, params=_pattern_params),
@@ -2973,7 +2989,8 @@ def build_patch(view, bank=None, fx=None, media=None, *,
     # the room's mirror every hands node's state follows, the tracker's
     # (`hands.mirror`: the meta controller's); the nodes' own params come
     # with the loadable patch's graph (`declare_nodes`)
-    ghosts.declare_mirror(r)
+    from .hands.room import declare_mirror  # (here: the registry pulls in no part
+    declare_mirror(r)                         # of the instrument)
     declare_dial(r)                     # the sticks' dial readings, this deck's
 
     # ---- macros: the chaining knobs ----

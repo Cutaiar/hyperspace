@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import frame_runs
@@ -27,16 +28,30 @@ def _wires(*pairs) -> list[dict]:
     return [{"from": a, "to": b} for a, b in pairs]
 
 
+def _hands_picture(node: G.Node | None) -> bool:
+    """Whether `node` is a guide or a scene drawing hands nodes alone."""
+    if isinstance(node, G.HandsGuide):
+        return True
+    return isinstance(node, G.Scene) and bool(node.geometries()) and all(
+        isinstance(x, G.Hands) for x in node.geometries())
+
+
 def _laid(g: G.Graph, n: int) -> tuple[list[str], str | None]:
-    """(the hands layers and guides composites lay over output `n`'s
+    """(the hands' own scenes and guides composites lay over output `n`'s
     picture, the last laid first; the picture under them, by name)."""
     node = g.nodes[f"output.{n}"].inputs["image"].inputs["image"]
     over: list[str] = []
-    while isinstance(node, G.Composite) and isinstance(
-            node.inputs["over"], (G.HandsLayer, G.HandsGuide)):
+    while isinstance(node, G.Composite) and _hands_picture(node.inputs["over"]):
         over.append(node.inputs["over"].name)
         node = node.inputs["under"]
     return over, node.name if node is not None else None
+
+
+def _glass() -> G.Wiring:
+    """`hands-glass-only`'s wiring, seen through its hands overlay groups."""
+    doc = _fixture("hands-glass-only")
+    return replace(G.read_graph(doc["graph"]).wiring(),
+                   overlays=G.overlay_composites(doc["groups"]))
 
 
 def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypatch):
@@ -70,7 +85,7 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     assert g.nodes["acid.2.slot.1"].placed == "wire" and "acid.2" in g.placed_names
     assert o2.inputs == {"image": end}
     # output 4 shows All outputs' picture, the hands laid over it
-    assert _laid(plain, 4) == (["hands.1.guide", "hands.1.layer"], "scene")
+    assert _laid(plain, 4) == (["hands.1.guide", frame_runs.HANDS_SCENE], "scene")
     for name in ("output.1", "output.3", "output.4"):        # no picture wire names them
         assert repr(g.nodes[name]) == repr(plain.nodes[name])
     assert g.nodes["output.3"].inputs == {"image": None}
@@ -79,15 +94,18 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing(monkeypat
     # the hands of hands 2 over output 2 alone, hands 1 in the scene
     spec = G.read_graph(_fixture("hands-glass-only")["graph"])
     g = graph([Shows(), Shows(), Shows(picture=False)], spec, effects=("acid.1",))
-    assert _laid(g, 2) == (["hands.1.guide", "hands.2.layer"], "acid.1.slot.1")
+    assert _laid(g, 2) == (["hands.1.guide", "scene.2"], "acid.1.slot.1")
     assert _laid(g, 1) == (["hands.1.guide"], "acid.1.slot.1")   # the scene holds hands 1
-    assert _laid(g, 3) == (["hands.1.guide", "hands.2.layer"], None)   # the hands over nothing
+    # the hands over nothing: hands 2 in a scene of the window's own
+    assert _laid(g, 3) == (["hands.1.guide", "scene.3"], None)
+    assert g.nodes["scene.3"].geometries() == [g.nodes["hands.2"]]
     # a wire on a node the built graph lacks is dormant, in words (an output
     # this Mac has not open, in the wired frame's names)
-    g = G.build_graph(_views(S()), G.read_graph(frame_runs.over(
-        frame_runs.section(), ("hands.1.layer", "output.3.image"))).wiring())
-    assert g.dormant == {"hands.1.layer → output.3.image":
-                         "wire hands.1.layer → output.3.image — no output 3 this frame"}
+    hands = frame_runs.HANDS_SCENE
+    g = G.build_graph(_views(S()), frame_runs.wiring_of(G.read_graph(frame_runs.over(
+        frame_runs.section(), (hands, "output.3.image")))))
+    assert g.dormant == {f"{hands} → output.3.image":
+                         f"wire {hands} → output.3.image — no output 3 this frame"}
     # a loadable patch load never writes a mute: the windows' switches are as they were
     vs = _views(S(), S(picture=False))
     G.build_graph(vs, G.read_graph(section, effects=FILES).wiring(), effects=RUN)
@@ -107,8 +125,8 @@ def test_a_wired_window_shows_its_picture_and_no_other_window_moves(ctx):
     """With warp on: the scene wired into output 2's picture shows the
     frame with no effect (byte for byte the chain-less rig's), output 1 is
     byte for byte the default graph's; the chain ran once (for output 1),
-    and output 2's route is its own end. Hands 2's layer laid over output
-    2's own picture alone shows on output 2 only, output 1 showing no layer."""
+    and output 2's route is its own end. Hands 2 in a scene of their own laid
+    over output 2's own picture alone show on output 2 only."""
     import numpy as np
 
     from hyperspace.ghost import GhostState
@@ -116,7 +134,7 @@ def test_a_wired_window_shows_its_picture_and_no_other_window_moves(ctx):
     def frame(effects, section):
         r = gl_rig(ctx, effects=effects, hands=False)
         if section is not None:          # (the rig's run kept)
-            r.wiring = G.read_graph(frame_runs.over(frame_of(r), *section)).wiring()
+            r.wiring = frame_runs.wiring_of(G.read_graph(frame_runs.over(frame_of(r), *section)))
         return r, run(ctx, r, views(ctx, S(), S()), frames=2)
 
     r, (a1, a2) = frame(("warp.1",), [("scene", "output.2.image")])
@@ -126,22 +144,23 @@ def test_a_wired_window_shows_its_picture_and_no_other_window_moves(ctx):
     assert r.stats["chain_runs"] == 1 and r.stats["routes"][1] == "shown(scene)"
     assert r.stats["routes"][0] == f"shown({frame_runs.GUIDE_OVER})"
     end = r._graph.nodes["output.1"].inputs["image"]
-    assert [e.name for e in G._run_of(end.inputs["image"])] == ["warp.1.slot.1"]
+    assert [e.name for e in G._run_of(end.inputs["image"], r._graph.wiring.overlays)
+            ] == ["warp.1.slot.1"]
 
-    # `hands-glass-only`: hands 1 in the scene, hands 2 the layer, laid over
-    # output 2's own picture only — output 2 is output 1 plus hands 2 laid
-    # over where its layer covers; output 1 shows no layer.
+    # `hands-glass-only`: hands 1 in the scene, hands 2 in a scene of its
+    # own, laid over output 2's own picture only — output 2 is output 1 plus
+    # hands 2 laid over where they draw; output 1 shows no hands 2.
     r = gl_rig(ctx, effects=())
     r.ghost_states["hands.2"] = GhostState(on=True)
-    r.wiring = G.read_graph(_fixture("hands-glass-only")["graph"]).wiring()
+    r.wiring = _glass()
     a, b = run(ctx, r, views(ctx, S(), S()), frames=2)
     g2 = r.ghost_of("hands.2")
-    assert _laid(r._graph, 2) == (["hands.1.guide", "hands.2.layer"], "acid.1.slot.1")
+    assert _laid(r._graph, 2) == (["hands.1.guide", "scene.2"], "acid.1.slot.1")
     assert _laid(r._graph, 1) == (["hands.1.guide"], "acid.1.slot.1")
     differ = (a != b).any(axis=2)
     assert differ.any()
     assert r.stats["routes"] == ["shown(composite.2)", "shown(composite.4)"]
-    assert g2.tex is not None
+    assert g2.now is not None and r.stats["hands"]
 
 
 def test_the_windows_a_section_wires_are_asked_for():

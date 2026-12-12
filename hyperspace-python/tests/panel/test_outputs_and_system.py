@@ -27,14 +27,23 @@ from hyperspace.outputs import Switches as S
 from hyperspace.routing import Binding
 from hyperspace.surface import library as surface_library
 from hyperspace.surface import outputs
-from hyperspace.surface.outputs import output_shows
 from hyperspace.ui import PAGE_KEYS, Panel
 from hyperspace.watchdog import RenderWatch, Watchdog
+
+
+def output_shows(sw, master, w, **k):
+    """`outputs.output_shows`' words and reason, seen through the hands
+    overlay composites the wiring holds."""
+    groups = w.overlays if w is not None else frozenset()
+    return outputs.output_shows(sw, master, w, groups=groups, **k)
 
 
 def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monkeypatch):  # noqa: F811
     # the words and the reason, as a pure function of the picture mute, the dims and the wiring
     T = wiring()
+    # where the hands come from is said whether or not the output is black
+    hands = G.hands_words(T, 1, None, T.overlays)
+    assert hands.startswith("hands: ") and hands != "hands: none"
     words, why = output_shows(S(), 1.0, T)
     assert why == "" and "scene" in words and "hands over" in words
     # a window wired the picture alone, and one the hands alone
@@ -84,7 +93,7 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
         deck.renderer.wiring, deck.loaded_patch.bus_cuts = st.wiring, st.cuts
         fresh = [s.n for s in api.outputs
                  if real(s.switches, st.master, st.wiring, n=s.n,
-                         bus_cuts=st.cuts)[1] not in ("", "master")]
+                         bus_cuts=st.cuts, groups=G.overlay_composites(deck.loaded_patch))[1] not in ("", "master")]
         assert outputs.black(api, by) == fresh == outputs.black(api, by)
         return fresh
 
@@ -101,10 +110,13 @@ def test_the_output_section_says_what_each_output_shows_and_why_black(rig, monke
     st.cuts, st.wiring = BusCuts(), EMPTY             # another patch
     assert black() == [1, 2]
     # the hands over nothing are a picture; a window wired to its ground shows none
-    alone = (Wire("hands.1.layer", "composite.1.over"), Wire("composite.1", "output.all.image"))
-    st.wiring = Wiring(wires=alone, composites=(G.CompositeAt(1),))
+    alone = (Wire("hands.1", "scene.2.geometry"), Wire("scene.2", "composite.1.over"),
+             Wire("composite.1", "output.all.image"))
+    deck.loaded_patch.groups = [{"id": "group.1", "name": G.HANDS_GROUP,
+                                 "nodes": ["render:composite.1"]}]
+    st.wiring = Wiring(hands=(G.HandsAt(1),), wires=alone, composites=(G.CompositeAt(1),))
     assert black() == []
-    st.wiring = Wiring(wires=(*alone, Wire(G.GROUND, "output.1.image")),
+    st.wiring = Wiring(hands=(G.HandsAt(1),), wires=(*alone, Wire(G.GROUND, "output.1.image")),
                        composites=(G.CompositeAt(1),))
     assert black() == [1]
     monkeypatch.setattr(outputs, "output_shows", lambda *a, **k: ("", "reloaded"))  # a hot reload

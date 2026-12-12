@@ -32,7 +32,7 @@ this one read the same rows, so an edit on either is on both next frame.
   bus: its knob in, one output, its subscribers as cables;
 - ``render`` / ``output`` — the wired frame's nodes: one per
   name the loadable patch's section says, by an entry or a wire's end, in the
-  owner's ids (``render:<id>``: ``render:scene``, ``render:hands.1.layer``,
+  owner's ids (``render:<id>``: ``render:scene``, ``render:hands.1.guide``,
   ``render:lookback``, ``render:acid.2`` …; an effect's slots
   are its own node's ports), titled in the
   owner's words (`label_of`, `LABELS`) and hovered by what each is
@@ -121,8 +121,10 @@ from .framewords import (
     DREAM_KEY,
     DREAM_LEVEL,
     DREAM_SIZE,
+    HANDS_ALPHA,
     HANDS_GROUP,
     LB_GROUP,
+    overlay_composites,
 )
 from .groupwords import group_title
 from .params import PATCH_GROUPS, Kind, Param, Registry, rename_keys
@@ -271,7 +273,7 @@ class VNode:
     # an output — said as what it needs, not "reaches nothing"
     unfed: bool = False
     # how this node's thumbnail is found (`THUMBS`' word:
-    # "picture", "scene", "layer", "window", "mask"), None for a node that stays
+    # "picture", "scene", "window", "mask"), None for a node that stays
     # text (the modulation side, a group, the camera); and the size of the
     # picture its thumbnail was last copied from (the page sets it each
     # frame from `outputs.PreviewTextures.size_of`: the hover says it),
@@ -755,7 +757,7 @@ def needs_input(n) -> str:
 
 # a node's title by its kind …
 LABELS: dict[str, str] = {
-    "scene": "Scene", "shape": "Shape", "hands": "Hands", "layer": "Hands layer",
+    "scene": "Scene", "shape": "Shape", "hands": "Hands",
     "guide": "Hands guide", "cloud": "Point cloud",
     "pattern": "Faces pattern",
     "channel": "Channel", "composite": "Composite", "switch": "Switch", "delay": "Delay",
@@ -773,10 +775,10 @@ HOVERS: dict[str, str] = {
               "camera wired into its camera (none: the default camera)."),
     "camera": ("A camera in the world: where it stands and how it looks, and how wide it "
                "sees. Its orbit places it about a target. Wire it into a scene's camera."),
-    "hands": ("The tracked hands as geometry: wire them into a scene, or draw them alone as "
-              "a hands layer."),
-    "layer": "The hands drawn alone, to lay over a picture or put through effects.",
-    "guide": "The hands' labels and tethers, to lay over a picture last.",
+    "hands": ("The tracked hands as geometry: wire them into a scene — the main scene, or a "
+              "scene of their own laid over a picture (starters ▸ hands over)."),
+    "guide": ("The hands' labels and tethers, drawn by its own controls, to lay over a "
+              "picture last."),
     "cloud": ("Points from the cloud device you pick for it — a shape with only "
               "vertices: wire it into a scene to see it."),
     INSTANCES_KIND: ("Copies of the shape or point cloud wired into it, laid out in a grid, "
@@ -874,13 +876,13 @@ STARTERS = (("scene", "scene chain"), ("tracers", "tracers"),
             ("cut-out", "cut-out"))
 # the starters a picture cable's menu offers, that cable their picture
 CABLE_STARTERS = ("tracers", "tracers+dream", "dream", "feedback", "hands")
-# hands over: on picture cable `src → dst` a hands node's layer laid over
-# the picture by one composite — depth-aware against the scene the picture
-# comes from, where there is one — and its guide by a second, which feeds
-# `dst`: the guide is last, so nothing the starter spawns bends it
-HANDS_SAID = ("hands over: {src} → {a} under, {layer} over{depth}; {a} → {b} under, "
-              "{guide} over; {b} → {dst}")
-HANDS_DEPTH = " (depth-aware against {scene})"
+# hands over: on picture cable `src → dst` a hands node in a scene of its
+# own (no camera: the reference eye, so the hands keep their size and place
+# on screen) laid over the picture by one composite, and its guide by a
+# second, which feeds `dst`: the guide is last, so nothing the starter
+# spawns bends it; both laid at `framewords.HANDS_ALPHA`
+HANDS_SAID = ("hands over: {hands} in {scene}; {src} → {a} under, {scene} over; "
+              "{a} → {b} under, {guide} over; {b} → {dst}")
 HANDS_UNWIRED = (" — left unwired: {a}.under (wire a picture into it) and {b}'s picture")
 HANDS_MANY_FEEDS = ("{src} feeds {n} picture ports: say which — starters ▸ hands over on "
                     "that cable")
@@ -951,15 +953,14 @@ SLOT_DROPPED = "{label} slot {k} removed"
 # how each canvas kind's thumbnail is
 # found — "picture": the picture the node makes (`graph.picture`);
 # "scene": a geometry, which makes draw calls, not a picture — the scene
-# that draws it, faint (`THUMB_FAINT`); "layer": a hands node — its hands
-# layer, else the scene it is drawn in; "window": an output — what the
+# that draws it, faint (`THUMB_FAINT`); "window": an output — what the
 # window shows (output 1 the page's `outputs.Preview`, any other its
 # presenter's picture: `render.thumb_source`); "mask": a matte's or a
 # segment's mask, in grey, white where it passes. A kind missing here whose
 # node's output is a picture (a kind added later) is a
 # "picture" too (`thumb_of`); the rest (All outputs, the camera, ground,
 # the modulation side) stay text.
-PICTURE, SCENE_PIC, LAYER_PIC, WINDOW_PIC = "picture", "scene", "layer", "window"
+PICTURE, SCENE_PIC, WINDOW_PIC = "picture", "scene", "window"
 MASK_PIC = "mask"
 # an effect's thumbnail switched to the test card (the node's "card" chip,
 # `ui_graph.card_shown`): not the picture it made but the test card put
@@ -978,12 +979,12 @@ THUMBS: dict[str, str] = {
     "channel": PICTURE, "pattern": PICTURE, "scene": PICTURE,
     "composite": PICTURE, "switch": PICTURE, "delay": PICTURE, "resize": PICTURE,
     "effect": PICTURE,
-    "layer": PICTURE, "guide": PICTURE,
+    "guide": PICTURE,
     # a cut is its picture; a
     # matte's is its mask, and a segment's its matte (fg, bg are its pins)
     "cut": PICTURE, "matte": MASK_PIC, "segment": MASK_PIC, "handmask": MASK_PIC,
     "bodymask": MASK_PIC,
-    "shape": SCENE_PIC, "cloud": SCENE_PIC, INSTANCES_KIND: SCENE_PIC, "hands": LAYER_PIC,
+    "shape": SCENE_PIC, "cloud": SCENE_PIC, INSTANCES_KIND: SCENE_PIC, "hands": SCENE_PIC,
     "output": WINDOW_PIC,
 }
 THUMB_FAINT = frozenset({SCENE_PIC})     # drawn faint (`ui_graph.FAINT_PIC`)
@@ -1056,7 +1057,7 @@ def _slot_name(slots, n: int) -> str:
 
 def label_of(name: str, slots=()) -> str:
     """Node `name`'s title on the canvas (`LABELS`): `hands.2` "Hands 2",
-    `channel.a` "Channel A", `hands.2.layer` "Hands layer 2", `echo.3` "Echo
+    `channel.a` "Channel A", `hands.2.guide` "Hands guide 2", `echo.3` "Echo
     3", an effect's slot `acid.1.slot.2` "acid 1 slot 2" (slot 1 "acid 1"), an effect its id
     with the dot a space ("acid 2"), a window its config name (`slots`: the
     outputs, each with `n` and `name`, or {n: name}), else "Output N"."""
@@ -1075,7 +1076,7 @@ def label_of(name: str, slots=()) -> str:
         return words if k == 1 else f"{words} {LABELS['slot']} {k}"
     if kind == "channel":
         return f"{LABELS['channel']} {name.partition('.')[2].upper()}"
-    if kind in ("layer", "guide"):
+    if kind == "guide":
         n = rgraph.split_instance(rgraph.hands_of(name))[1]
         return f"{LABELS[kind]} {n}"
     if kind in LABELS:
@@ -1116,10 +1117,9 @@ def param_ids(reg, nid: str) -> list[str]:
     # a node's own params, read off their ids (`view.node_owner`: an
     # id-rule node's, an effect's, a hands node's or a channel's
     # `<id>.<key>`, a keyed node's `<id>.key.<knob>`; an effect's slot shows
-    # its effect's knobs, a hands layer and guide their hands node's)
+    # its effect's knobs)
     kind = kind_of(name)
-    mine = (rgraph.effect_of(name) if kind == "slot"
-            else rgraph.hands_of(name) if kind in ("layer", "guide") else name)
+    mine = rgraph.effect_of(name) if kind == "slot" else name
     own = [p.id for p in reg if not p.alias
            and (node_owner(p.id) in (name, mine) or canvas_node(node_owner(p.id)) == name)]
     ids = []
@@ -1262,8 +1262,7 @@ def frame_names(spec) -> list[str]:
     """Every node wired frame `spec` names, once, in section order: its
     entries' (the hands, the effects, then the rest as read), then each
     wire's ends (`ground` too: drawn so its wires are seen) — with the hands node each
-    layer or guide is of just before it (the hands' params are on that
-    node). A pin (`scene.cover`) is its node's; an
+    guide is of just before it. A pin (`scene.cover`) is its node's; an
     effect's slot its effect's."""
     if spec is None:
         return []
@@ -1280,7 +1279,7 @@ def frame_names(spec) -> list[str]:
         kind = kind_of(name)
         if kind is None:
             continue
-        if kind in ("layer", "guide") and rgraph.hands_of(name) not in out:
+        if kind == "guide" and rgraph.hands_of(name) not in out:
             out.append(rgraph.hands_of(name))
         if name not in out:
             out.append(name)
@@ -1291,7 +1290,7 @@ def unreached(spec) -> frozenset[str]:
     """The nodes of section `spec` that reach no sink (`graph.reaches`):
     drawn faint, never run — every kind of node declared or wired with no
     path to an output's port or All outputs' (a hands node by its wire
-    into a layer's or a guide's `hands`, not by name; the windows and All
+    into a scene's `geometry` or a guide's `hands`, not by name; the windows and All
     outputs are the sinks, never faint)."""
     if spec is None:
         return frozenset()
@@ -1329,11 +1328,10 @@ class CameraNode(rgraph.Node):
 
 
 # a frame kind → the render class its node is (a built one is taken only
-# when it is of this class: a guide split out of its layer is the layer's
-# node; each such stands in)
+# when it is of this class; each such stands in)
 FRAME_CLASS: dict[str, type] = {
     "scene": rgraph.Scene, "shape": rgraph.Shape, "hands": rgraph.Hands,
-    "layer": rgraph.HandsLayer, "guide": rgraph.HandsGuide, "cloud": rgraph.PointCloud,
+    "guide": rgraph.HandsGuide, "cloud": rgraph.PointCloud,
     "pattern": rgraph.PatternNode, "channel": rgraph.MediaNode, "effect": rgraph.Effect,
     "composite": rgraph.Composite, "switch": rgraph.SwitchNode,
     "delay": rgraph.Delay, "resize": rgraph.ResizeNode,
@@ -2077,7 +2075,7 @@ def _sub_group(pid: str, p: Param | None) -> str:
     node = rgraph.effect_owner(pid)
     if node is not None:
         return node
-    if p.group == "ghost":
+    if p.group in ("hands.node", "guide"):
         return node_owner(pid) or p.group
     if p.group in ("fx", "output"):
         seg = pid.split(".")
@@ -4218,7 +4216,7 @@ class Edit:
         return slot_names(_spec(self), effect)[1:]
 
     def set_node(self, node: str, **settings) -> str | None:
-        """A node's setting: a hands node's `draw`, a composite's `blend`."""
+        """A node's setting kept on its entry: a composite's `blend`."""
         return render_set(self, node, **settings)
 
     def set_key(self, node: str, on: bool) -> str | None:
@@ -5618,7 +5616,7 @@ def spec_name(pin: str, render_graph=None) -> tuple[str | None, str | None]:
 # (ui_graph.render_picker; the starters first, in their own ▸)
 PICKER_GROUP: dict[str, str] = {
     "starter": "starters",
-    "scene": "scene", "shape": "scene", "hands": "scene", "layer": "scene", "guide": "scene",
+    "scene": "scene", "shape": "scene", "hands": "scene", "guide": "scene",
     "cloud": "scene", "camera": "scene", INSTANCES_KIND: "scene",
     "pattern": "pictures", "composite": "pictures", "switch": "pictures",
     "channels": "pictures", "resize": "pictures", "delay": "pictures",
@@ -5640,7 +5638,7 @@ def picker(edit: Edit) -> list[tuple[str, str | None, str]]:
     """The right-click picker's list: (kind, file, label), in
     the owner's groups (`PICKER_GROUP`) — starters ▸ (`STARTERS`: each
     item's file its key); scene ▸ (the
-    scene, the shape, hands, a hands layer, a hands guide, a point cloud, a
+    scene, the shape, hands, a hands guide, a point cloud, a
     camera, an instancing node);
     pictures ▸ (the faces pattern, a composite, a switch,
     a switch over the channels, resize and delay); media ▸
@@ -5654,7 +5652,7 @@ def picker(edit: Edit) -> list[tuple[str, str | None, str]]:
     spec = _spec(edit)
     out: list[tuple[str, str | None, str]] = [("starter", k, w) for k, w in STARTERS]
     out += [("scene", None, "scene"), ("shape", None, "shape"), ("hands", None, "hands"),
-            ("layer", None, "hands layer"), ("guide", None, "hands guide"),
+            ("guide", None, "hands guide"),
             ("cloud", None, "point cloud"), ("camera", None, "camera"),
             (INSTANCES_KIND, None, "instances")]
     out += [("pattern", None, "faces pattern"), ("composite", None, "composite"),
@@ -5792,14 +5790,13 @@ def _frame_order(wires: list[dict]) -> list[dict]:
 def _drawn_edge(x: dict) -> bool:
     """Whether wire `x` is one of the hidden edges' wires
     (`graphmigrate.drawn_edges`, written last in that order): the faces'
-    pattern, the look-back's cover, a layer's or a guide's hands, a depth."""
+    pattern, the look-back's cover, a guide's hands, a depth."""
     src, dst = x["from"], x["to"]
     node, _, port = dst.rpartition(".")
     return ((kind_of(src) == PATTERN_KIND and port == "faces" and kind_of(node) == SHAPE_KIND)
             or (src, dst) == (COVER_PIN, "lookback.cover")
             or (src == DEPTH_PIN and port == rgraph.DEPTH_PORT)
-            or (port == "hands" and kind_of(node) in ("layer", "guide")
-                and kind_of(src) == "hands"))
+            or (port == "hands" and kind_of(node) == "guide" and kind_of(src) == "hands"))
 
 
 def _bus_cuts(edit: Edit) -> rgraph.BusCuts:
@@ -5876,7 +5873,7 @@ def _node_name(e: dict) -> str | None:
         return _entry_name(e)
     if kind == "hands":
         return rgraph.wired_hands_name(n)
-    if kind in ("layer", "guide"):
+    if kind == "guide":
         return f"{rgraph.wired_hands_name(n)}.{kind}"
     if kind == "echo":
         return f"echo.{e.get('index')}"
@@ -5914,7 +5911,7 @@ def _keep_declared(doc: dict, names: Iterable[str]) -> None:
         if name in named:
             continue
         kind = kind_of(name)
-        if kind in ("layer", "guide"):
+        if kind == "guide":
             n = rgraph.split_instance(rgraph.hands_of(name))[1]
             doc["nodes"].append({"kind": kind, **({"instance": n} if n != 1 else {})})
         elif kind in NUMBERED_ADDS:
@@ -6098,8 +6095,7 @@ ADDED = {
     "shape": "wire it into scene.geometry",
     "pattern": ("wire it into a shape's faces (shape.1.faces …; unwired, the faces are "
                 "plain) and a channel into {name}.media"),
-    "layer": "wire it into a composite's over (starters ▸ hands over does it on a cable)",
-    "guide": "wire it into a composite's over, after the layer's",
+    "guide": "wire it into a composite's over, last (starters ▸ hands over does it on a cable)",
 }
 
 
@@ -6185,7 +6181,7 @@ def render_add(edit: Edit, kind: str, file: str | None = None, **settings) -> st
             return got
         edit.added = got[0]
         return _land(edit, doc, f"add {got[0]}", got[1])
-    if kind in ("layer", "guide"):
+    if kind == "guide":
         held = sorted(h.n for h in (spec.hands if spec is not None else ()))
         n = settings.get("instance") or next(
             (k for k in held if f"{rgraph.wired_hands_name(k)}.{kind}" not in named),
@@ -6193,32 +6189,30 @@ def render_add(edit: Edit, kind: str, file: str | None = None, **settings) -> st
         if n is None or f"{rgraph.wired_hands_name(n)}.{kind}" in named:
             return IN_ALREADY.format(label=label_of(f"{rgraph.wired_hands_name(n or 1)}.{kind}"))
         if _hands_entry(doc, n) is None:
-            # (a layer or a guide draws a hands node: the first is added with it)
+            # (a guide draws a hands node: the first is added with it)
             doc["nodes"].append({"kind": "hands", **({"instance": n} if n != 1 else {})})
         name = edit.added = f"{rgraph.wired_hands_name(n)}.{kind}"
         doc["nodes"].append({"kind": kind, **({"instance": n} if n != 1 else {})})
         return _land(edit, doc, f"add {name}", f"{label_of(name)} added: {ADDED[kind]}")
     if kind == "hands":
-        draw = ({"draw": settings["draw"]} if settings.get("draw", "solid") != "solid" else {})
         held = {h.n for h in (spec.hands if spec is not None else ())}
         held |= {e.get("instance", 1) for e in doc.get("nodes", []) if e.get("kind") == "hands"}
         if not held:
             # the first hands node: drawn in the scene where there is one,
-            # else as its layer — a hands node with neither is drawn nowhere
+            # else drawn nowhere until a wire puts it into a scene
             first = edit.added = rgraph.wired_hands_name(1)
-            doc["nodes"].insert(0, {"kind": "hands", **draw})
+            doc["nodes"].insert(0, {"kind": "hands"})
             if "scene" in named:
                 doc["wires"] = [*doc.get("wires", []), {"from": first, "to": "scene.geometry"}]
                 said = "Hands added, drawn in the scene"
             else:
-                doc["nodes"].append({"kind": "layer"})
-                said = "Hands added, drawn alone as its layer: wire Hands layer into a picture port"
+                said = "Hands added: wire them into a scene's geometry"
             return _land(edit, doc, f"add {first}", said)
         n = max(held) + 1
-        doc["nodes"].append({"kind": "hands", "instance": n, **draw})
+        doc["nodes"].append({"kind": "hands", "instance": n})
         name = edit.added = rgraph.wired_hands_name(n)
         return _land(edit, doc, f"add {name}", f"{label_of(name)} added: wire it into "
-                                               "scene.geometry, or add its layer")
+                                               "a scene's geometry")
     if kind == "slot":
         return add_slot(edit, file or "")
     if kind in ("effect", "switch", "composite", "delay", "resize", "scene",
@@ -6289,7 +6283,7 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
     before = _named(doc)
     # (All outputs' picture, under the hands laid over it: a starter that
     # takes it leaves them on)
-    all_in = picture_port(_spec(edit), f"{rgraph.ALL_OUTPUTS}.image")
+    all_in = picture_port(_spec(edit), f"{rgraph.ALL_OUTPUTS}.image", overlay_groups(edit))
     if which == "feedback":
         if cable is None:                   # the picker: the scene's one picture, as tracers
             src, dst, n = _scene_feed(doc)
@@ -6550,8 +6544,8 @@ def _feedback_starter(edit: Edit, doc: dict, before: set[str], label: str,
 
 def _free_hands(doc: dict) -> int:
     """The hands node a hands-over starter draws: the first the section
-    holds that has no layer, no guide and no wire out (drawn nowhere yet),
-    else one past the highest."""
+    holds that has no guide and no wire out (drawn nowhere yet), else one
+    past the highest."""
     named = _named(doc)
     held = sorted({e.get("instance", 1) for e in doc.get("nodes", [])
                    if e.get("kind") == "hands"}
@@ -6559,70 +6553,55 @@ def _free_hands(doc: dict) -> int:
     fed = {x["from"] for x in doc.get("wires", [])}
     for n in held:
         name = rgraph.wired_hands_name(n)
-        if name not in fed and f"{name}.layer" not in named and f"{name}.guide" not in named:
+        if name not in fed and f"{name}.guide" not in named:
             return n
     return max(held, default=0) + 1
-
-
-def _scene_behind(doc: dict, src: str | None) -> str | None:
-    """The scene picture `src` comes from: `src` itself, else the nearest
-    one back along the wires into what it is made of; None for none."""
-    into: dict[str, list[str]] = {}
-    for x in doc.get("wires", []):
-        into.setdefault(canvas_node(x["to"].rpartition(".")[0]), []).append(x["from"])
-    todo, seen = [src] if src is not None else [], set()
-    while todo:
-        name = todo.pop(0)
-        node = canvas_node(name)
-        if node in seen:
-            continue
-        seen.add(node)
-        if kind_of(node) == "scene" and rgraph.pin_node(name) is None:
-            return node
-        todo += into.get(node, [])
-    return None
 
 
 def _hands_starter(edit: Edit, doc: dict, before: set[str], label: str,
                    src: str | None, dst: str | None) -> str | None:
     """The hands-over starter on picture cable `src → dst` (None: from the
     picker with no picture to lay them on — the two composites are left to
-    wire): a hands node (`_free_hands`), its layer and its guide, the layer
-    laid over `src` by a new composite (blend depth and `<scene>.depth` into
-    its `depth` when `src` comes from a scene, else over), the guide laid
-    over that by a second, which takes the cable's place into `dst`. One
-    landing; the five nodes one folded group (`HANDS_GROUP`)."""
+    wire): a hands node (`_free_hands`) in a new scene of its own (no
+    camera wired: the default camera, the reference eye the hands are
+    calibrated to), that scene laid over `src` by a new composite, and the
+    hands' guide laid over that by a second, which takes the cable's place
+    into `dst`; both composites' over alpha `framewords.HANDS_ALPHA`. One
+    landing, one undo step; the five nodes one folded group
+    (`HANDS_GROUP`)."""
     spec = _spec(edit)
     n = _free_hands(doc)
     hands = rgraph.wired_hands_name(n)
-    layer, guide = f"{hands}.layer", f"{hands}.guide"
+    guide = f"{hands}.guide"
     if _hands_entry(doc, n) is None:
         doc["nodes"].append({"kind": "hands", **({"instance": n} if n != 1 else {})})
-    scene = _scene_behind(doc, src)
-    k = _next(spec, "composite")
-    a = rgraph.CompositeAt(k, "depth" if scene is not None else "over")
-    b = rgraph.CompositeAt(k + 1, "over")
+    k = next_scene(doc)
+    scene = "scene" if k == 1 else f"scene.{k}"
+    if k != 1:
+        doc["nodes"].append({"kind": "scene", "instance": k})
+    c = _next(spec, "composite")
+    a = rgraph.CompositeAt(c, "over")
+    b = rgraph.CompositeAt(c + 1, "over")
     doc["nodes"] += [a.to_json(), b.to_json()]
     wires = list(doc.get("wires", []))
     if dst is not None:
         wires = [x for x in wires if x["to"] != dst]
-    new = [(hands, f"{layer}.hands"), (hands, f"{guide}.hands"),
-           (layer, f"{a.name}.over"), (a.name, f"{b.name}.under"), (guide, f"{b.name}.over")]
-    if scene is not None:
-        new.append((f"{scene}.depth", f"{a.name}.{rgraph.DEPTH_PORT}"))
-    words = {"a": a.name, "b": b.name, "layer": layer, "guide": guide}
+    new = [(hands, f"{scene}.geometry"), (hands, f"{guide}.hands"),
+           (scene, f"{a.name}.over"), (a.name, f"{b.name}.under"), (guide, f"{b.name}.over")]
+    words = {"a": a.name, "b": b.name, "hands": hands, "scene": scene, "guide": guide}
     if src is not None and dst is not None:
         new += [(src, f"{a.name}.under"), (b.name, dst)]
-        said = HANDS_SAID.format(src=src, dst=dst, **words, depth=(
-            HANDS_DEPTH.format(scene=scene) if scene is not None else ""))
+        said = HANDS_SAID.format(src=src, dst=dst, **words)
     else:
-        said = (HANDS_SAID.format(src="a picture", dst="where it went", depth="", **words)
+        said = (HANDS_SAID.format(src="a picture", dst="where it went", **words)
                 + HANDS_UNWIRED.format(**words))
     doc["wires"] = wires + [{"from": s, "to": d} for s, d in new]
-    order = (hands, layer, a.name, guide, b.name)
+    order = (hands, scene, a.name, guide, b.name)
     why = _started(edit, doc, before, *order, label=label, said=said)
     if why is None:
         edit.added = b.name
+        for comp in (a.name, b.name):
+            _set_after_landing(edit, comp, over_alpha=HANDS_ALPHA)
         if edit._groups() is not None:
             grouped = {m for g in edit._groups() for m in g.get("nodes", ())}
             edit.land_group({"name": HANDS_GROUP,
@@ -6788,7 +6767,7 @@ def is_source(name: str) -> bool:
 
 def drop_refusal(name: str, label: str | None = None) -> str | None:
     """Why node `name` never goes onto a cable (no kind of `INSERT_PORTS`:
-    a geometry, the hands' layer or guide, a matte, a window), in words;
+    a geometry, the hands' guide, a matte, a window), in words;
     None for a picture node."""
     kind = kind_of(name)
     if kind in INSERT_PORTS:
@@ -6798,7 +6777,7 @@ def drop_refusal(name: str, label: str | None = None) -> str | None:
         return GEOMETRY_NODE.format(label=label)
     if kind == "scene":
         return SCENE_NODE.format(label=label)
-    if kind in ("layer", "guide"):
+    if kind == "guide":
         return HANDS_NODE.format(label=label)
     if kind in ("matte", "handmask", "bodymask"):
         return MASK_NODE.format(label=label)
@@ -7520,7 +7499,7 @@ def drop_slot(edit: Edit, slot: str) -> str | None:
 def render_drop(edit: Edit, node: str) -> str | None:
     """Any node of the section goes — its entry and every wire
     touching it, one undo step (an effect and its slots lifted first, so the
-    chain closes over it; a hands node with its layer and its guide, its
+    chain closes over it; a hands node with its guide, its
     params kept in the registry; an effect with its slots). A window
     is the meta controller's: its wires go, and it shows its ground (`OUTPUT_UNWIRED`,
     said, no refusal; with none, `NOTHING_TO_DELETE`); All outputs the
@@ -7570,7 +7549,7 @@ def render_drop(edit: Edit, node: str) -> str | None:
     before = copy.deepcopy(doc)
     names = {name}
     if kind == "hands":
-        names |= {f"{name}.layer", f"{name}.guide"}
+        names |= {f"{name}.guide"}
     # an effect's slots go with it (they are its node), in the
     # same landing — each lifted, so its chain closes over it too
     mine = ([rgraph.slot_name(name, k) for k in range(2, _slots_in(doc, name) + 1)]
@@ -7604,6 +7583,7 @@ def render_drop(edit: Edit, node: str) -> str | None:
 # where the hands are drawn is a wire, never a setting of the hands node
 HANDS_INTO_IS_A_WIRE = ("{hands} into: the hands go into the scene by a wire — "
                         "wire {hands} into scene.geometry")
+HANDS_DRAW_IS_A_PARAM = "{hands}: solid or lines is its own control, {hands}.draw"
 
 
 def render_set(edit: Edit, node: str, **settings) -> str | None:
@@ -7612,20 +7592,12 @@ def render_set(edit: Edit, node: str, **settings) -> str | None:
         return why
     kind = kind_of(name)
     doc = _doc(edit)
-    if kind in ("hands", "layer", "guide"):
+    if kind in ("hands", "guide"):
         hands = name if kind == "hands" else rgraph.hands_of(name)
-        _, n = rgraph.split_instance(hands)
         if "into" in settings:
             return HANDS_INTO_IS_A_WIRE.format(hands=hands)
-        e = _hands_entry(doc, n)
-        if e is None:
-            return f"no {hands} hands node in this graph"
-        how = settings.get("draw", "solid")
-        if how == "solid":
-            e.pop("draw", None)
-        else:
-            e["draw"] = how
-        return _land(edit, doc, f"{hands} {how}", f"{label_of(hands)} drawn {how}")
+        # (solid or lines is the node's param, `hands.<n>.draw`)
+        return HANDS_DRAW_IS_A_PARAM.format(hands=hands)
     if kind == "composite":
         _, n = rgraph.split_instance(name)
         blend = settings.get("blend", "over")
@@ -7698,7 +7670,7 @@ NOTHING = "nothing"            # a window's: `ground` wired; All outputs', the c
 # picture in, then what draws one, then what works on one
 PICTURE_ORDER: dict[str, int] = {
     "channel": 0, "pattern": 0, "switch": 0, "delay": 0,
-    "scene": 1, "layer": 1, "guide": 1,
+    "scene": 1, "guide": 1,
     "effect": 2, "slot": 2, "composite": 2, "resize": 2,
 }
 def page_spec(spec):
@@ -7754,19 +7726,28 @@ def _into(spec, dst: str) -> str | None:
     return next((w.src for w in (spec.wires if spec is not None else ()) if w.dst == dst), None)
 
 
-def picture_port(spec, port: str) -> str:
-    """The port a pick for `port` lands in: `port` itself, or, where hands
-    are laid over its picture (`graph.overlays`), the `under` of the
-    composite nearest the picture — a pick changes what the hands are over.
-    A window fed by its bus cable has no picture of its own to pick under:
-    a pick for it is its own wire, without All outputs' hands."""
-    passed = rgraph.overlays(spec.all_wires(), _into(spec, port))[1] if spec is not None else ()
+def overlay_groups(edit: Edit) -> frozenset[str]:
+    """The composites of the loaded patch's hands overlay groups
+    (`graph.overlay_composites`); none with no loadable patch."""
+    return overlay_composites(edit._groups())
+
+
+def picture_port(spec, port: str, groups: frozenset[str] = frozenset()) -> str:
+    """The port a pick for `port` lands in: `port` itself, or, where a hands
+    overlay group lays hands over its picture (`groups`, its composites:
+    `graph.overlays`), the `under` of the group's composite nearest the
+    picture — the group's `under` cable: a pick changes what the hands are
+    over. A window fed by its bus cable has no picture of its own to pick
+    under: a pick for it is its own wire, without All outputs' hands."""
+    passed = (rgraph.overlays(spec.all_wires(), _into(spec, port), groups)[1]
+              if spec is not None else ())
     return f"{passed[-1]}.under" if passed else port
 
 
-def picture_now(spec, port: str, bus_cuts=None) -> str:
+def picture_now(spec, port: str, bus_cuts=None, groups: frozenset[str] = frozenset()) -> str:
     """The combo's pick for `port` as section `spec` wires it: the source's
-    name, read behind the hands laid over it (`picture_port`); `ground`, or
+    name, read behind the hands overlay groups laid over it (`groups`:
+    `picture_port`); `ground`, or
     no wire (All outputs', the capture), "nothing"; a window with no wire of
     its own, "as All outputs" while the meta controller's bus cable into its
     picture stands (`bus_cuts`; None: every one), else "nothing"."""
@@ -7774,7 +7755,7 @@ def picture_now(spec, port: str, bus_cuts=None) -> str:
     if _into(spec, port) is None:
         standing = n is not None and (bus_cuts is None or bus_cuts.has(rgraph.bus_wire(n, "image")))
         return AS_ALL if standing else NOTHING
-    src = _into(spec, picture_port(spec, port))
+    src = _into(spec, picture_port(spec, port, groups))
     return NOTHING if src in (None, rgraph.GROUND) else src
 
 
@@ -7798,12 +7779,13 @@ def set_picture(edit: Edit, port: str, choice: str) -> str | None:
     lands nothing ("already so")."""
     spec = _spec(edit)
     bus_cuts = _bus_cuts(edit)
-    if picture_now(spec, port, bus_cuts) == choice:
+    groups = overlay_groups(edit)
+    if picture_now(spec, port, bus_cuts, groups) == choice:
         edit.said = "already so"
         return None
     n = _window(port)
     doc = _doc(edit)
-    at = port if choice == AS_ALL else picture_port(spec, port)
+    at = port if choice == AS_ALL else picture_port(spec, port, groups)
     if choice == NOTHING and n is not None and at == port:
         choice = rgraph.GROUND
     if choice not in (AS_ALL, NOTHING):

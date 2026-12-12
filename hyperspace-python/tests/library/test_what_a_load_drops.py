@@ -70,23 +70,25 @@ def test_ids_a_patch_may_not_carry_are_dropped_with_a_note_and_the_rest_lands(tm
 
 def test_routes_onto_settings_or_meta_params_drop_with_a_note_and_the_file_is_untouched(tmp_path):
     rig = boot(tmp_path)
-    path = put(rig.home, "MIRRORED", graph={"frame": "wired", "nodes": [{"kind": "hands"}]},
+    path = put(rig.home, "MIRRORED", graph={"frame": "wired", "nodes": [{"kind": "hands"}],
+                                            "wires": [{"from": "hands.1",
+                                                       "to": "hands.1.guide.hands"}]},
                routes=[
         {"source": "hand:right.x", "target": "hands.mirror", "op": "position"},
-        {"source": "hand:left.roll", "target": "hands.1.guide", "op": "position"},
-        {"source": "lfo:0", "target": "hands.1.tethers", "op": "push", "value": 0.5},
+        {"source": "hand:left.roll", "target": "hands.1.guide.show", "op": "position"},
+        {"source": "lfo:0", "target": "hands.1.guide.tethers", "op": "push", "value": 0.5},
         {"source": "hand:right.y", "target": "instances.1.amplitude", "op": "position"}])
     before = (path.read_bytes(), path.stat().st_mtime_ns)
     rig.loaded_patch.load("MIRRORED")
     table = rig.router.table
-    for pid in ("hands.mirror", "hands.1.guide", "hands.1.tethers"):
+    for pid in ("hands.mirror", "hands.1.guide.show", "hands.1.guide.tethers"):
         assert not table.routes_to(pid), pid
     assert table.owner("instances.1.amplitude").source == "hand:right.y"
     notes = rig.loaded_patch.notes
     assert ("dropped hand:right.x → hands.mirror: hands.mirror is the meta controller's, "
             "tuned before the show; no patch row may drive it") in notes
-    assert "dropped hand:left.roll → hands.1.guide: not modulatable" in notes
-    assert "dropped lfo:0 → hands.1.tethers: not modulatable" in notes
+    assert "dropped hand:left.roll → hands.1.guide.show: not modulatable" in notes
+    assert "dropped lfo:0 → hands.1.guide.tethers: not modulatable" in notes
     assert (path.read_bytes(), path.stat().st_mtime_ns) == before
     assert rig.reg["hands.mirror"].value is False
 

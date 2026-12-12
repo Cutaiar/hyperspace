@@ -92,7 +92,7 @@ def test_a_load_sets_every_patch_param_to_the_file_or_its_build_value(rig):
     assert reg[left].base == fresh[left]
     assert reg[left].base != other[left]                  # no default.json
     doc = rig.loaded_patch.document("LABELS")
-    assert "modules" not in doc and doc["schema"] == "hyperspace.loadable/27"
+    assert "modules" not in doc and doc["schema"] == "hyperspace.loadable/28"
     reg["shape.1.scale"].set(1.5)
     assert lib.is_dirty("transform")                           # the dot is live against the load
 
@@ -293,11 +293,11 @@ def test_a_deck_load_never_reaches_the_shared_table_or_the_other_deck(tmp_path, 
     drops, holds = two.decks[dropper], two.decks[holder]
     held, shared, serial = _ids(holds.reg), _ids(two.meta), holds.reg.serial
     state = holds.reg.node_state["hands.2"]
-    assert "hands.2.alpha" in holds.reg
+    assert "hands.2.style" in holds.reg
 
     two.land(drops, "Plain", ONE_HAND)
 
-    assert "hands.2.alpha" not in drops.reg           # (it did drop it)
+    assert "hands.2.style" not in drops.reg           # (it did drop it)
     assert _ids(holds.reg) == held and holds.reg.serial == serial
     assert _ids(two.meta) == shared
     # the one mirror still reaches the node the other deck holds

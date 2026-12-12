@@ -2,11 +2,13 @@
 
 Top to bottom:
 
-  hands  ◀ setup ▶ …       the library strip for the `hands` group: a
-                           setup is every per-axis and global setting
+  hands                    the section's header; no library strip (the
+                           group is in `library.NO_PRESETS`)
   status                   tracker, each hand (● in the box, ◌ tracked
                            but outside it, ○ not seen), DAW port, the
                            last MIDI sent
+  mirror                   the room's `hands.mirror`, every hands node's;
+                           Level drawn hands (`hands.level_drawn`)
   pinch                    the eight thumb-to-finger switches, each with
                            the live gap that closes it — the number to
                            watch when setting the threshold
@@ -17,9 +19,6 @@ Top to bottom:
                            tracked but outside it is a hollow, dim ring —
                            it reads absent. Beside it a height gauge: a
                            tick per hand, a bracket for the box's y
-  ghost hands              the switch; while on, Opacity and "more ▸"
-                           (Mirror, Tethers, the ghost's notes), then
-                           Style and Guide (see _ghost)
   the axes               one row each: the output y as a white bar,
                            where the hand is (the shaped target) as a
                            hairline, the rest value as a dim tick, the
@@ -43,8 +42,8 @@ Top to bottom:
                            and the interaction box; "reset ranges" puts
                            the ranges back and opens the box
 
-Every control is a registry param (hands.register), so the widgets are
-the panel's own and right-click → Learn works on them too. The page reaches
+The settings are registry params (hands.register) drawn with the panel's
+own widgets, so right-click → Learn works on them too. The page reaches
 the engine through the panel's client: the setup and the tracker through
 its hands read (`surface.hands`), the params through the mirror and
 commands, a row's gate through the table's verbs.
@@ -60,8 +59,6 @@ from typing import Any
 from imgui_bundle import imgui
 
 from .. import graphview, ui, ui_client
-from ..ghost import MIRROR as GHOST_MIRROR
-from ..ghost import MODES as GHOST_MODES
 from ..params import Kind
 from ..surface import Command
 from .core import (
@@ -74,7 +71,7 @@ from .core import (
     SHAPE_PARAMS,
     SIDES,
 )
-from .room import ROOM
+from .room import MIRROR, MODES, ROOM
 
 ROW_LABEL_W = 62.0
 OUT_W = 100.0
@@ -88,7 +85,6 @@ GAUGE_MM = (80.0, 400.0)    # the gauge, bottom to top: the range a dot's size u
 OUTSIDE_ALPHA = 0.4
 FACE_PAD = 12.0     # a box face is never drawn nearer the frame than this
 PLOT_W = 96.0
-GHOST_ALPHA_MIN = 100.0     # the opacity slider never narrower: "100%" and its grab
 GHOST_NOTE_W = 360.0        # the ghost's "more" popup wraps its notes at this width
 CAL_SECONDS = 20.0
 CLUTCH_LINGER = 1.0   # s: typing into a clutch is one undo step until it pauses this long
@@ -185,11 +181,12 @@ def page(panel, dt: float) -> None:
 
 
 def body(panel, dt: float, *, strip: bool = True) -> None:
-    """Everything the HANDS page draws under its header: status, the box from
-    above, the pinches, the ghost, the axes and their editor, feel &
-    calibration, and the grip. The GRAPH page's hands node draws it as its
-    selection (`strip=False`: no library strip on the grip — the hands'
-    settings are the node's own, not a preset's to compose)."""
+    """Everything the HANDS page — the tracker's, which its device node on
+    GRAPH shows — draws under its header: status, the room's mirror
+    (`hands.mirror`), the box from above, the pinches, the axes and their
+    editor, feel & calibration, and the grip (`strip=False`: no library
+    strip on it). A hands node's own controls are its block
+    (`ghost_node`), on its selection."""
     client = ui_client.of(panel)
     _body(panel, client, _read(panel, client), strip=strip)
 
@@ -200,11 +197,14 @@ def _body(panel, client, h, *, strip: bool = True) -> None:
         return
     t = h["tracker"]
     _status(t, getattr(panel, "config_notes", None) or ())
+    if client.describe(MIRROR) is not None:    # the room's, the tracker's: every hands node follows it
+        panel._check(MIRROR, "Mirror")
+    if client.describe(LEVEL_DRAWN) is not None:   # the levelling on the drawn hands too
+        panel._check(LEVEL_DRAWN, "Level drawn hands")
     _box(t)
     if _has_pinches(t):         # the switches beside the box, where there is room
         ui.beside(PINCHES_W)    # (under it in a narrow pane)
         _pinches(t)
-    _ghost(panel, client, t)
     k = None
     if h["axes"]:                       # a setup with no axes has no rows and no editor
         k = _axes(panel, client, h)
@@ -281,10 +281,12 @@ def _clutch(panel, client, pid: str, label: str, default: str) -> None:
                     linger=CLUTCH_LINGER)
 
 
-GHOST_MORE = "more ▸"          # the chip that opens the ghost's popup
-GHOST_MORE_WARN = "! more ▸"   # …while the popup holds a note to read
+LEVEL_DRAWN = f"{GROUP}.level_drawn"     # the tracker's switch: level the drawn hands too
+GHOST_MORE_WARN = "! more ▸"   # the chip that opens a hands node's notes
 GHOST_POPUP = "##{node}.more"
 _HANDS_ON = re.compile(r"(hands\.[1-9][0-9]*)\.on")
+HANDS_NODE = re.compile(r"hands\.[1-9][0-9]*")     # a hands node's id, by the id rule
+GUIDE_NODE = re.compile(r"hands\.[1-9][0-9]*\.guide")     # a hands guide node's id
 
 
 def hands_nodes(client) -> list[str]:
@@ -295,22 +297,15 @@ def hands_nodes(client) -> list[str]:
     return sorted(got, key=lambda n: int(n.rpartition(".")[2]))
 
 
-def _ghost(panel, client, t) -> None:
-    """Each hands node's display (hyperspace/ghost.py) — the host's
-    params, shown here because this is where the hands are looked at."""
-    mode = ghost_mode(t)
-    for node in hands_nodes(client):
-        ghost_node(panel, node, mode=mode)
-
-
 def ghost_node(panel, node: str, *, mode: str | None = None) -> None:
-    """Hands node `node`'s display. Two lines while it is on — the page has
-    no room for a third (tests/panel/test_pane_fit.py): ``[x] Hands 1 on
-    OPACITY [slider]  more ▸`` then ``STYLE [combo]  GUIDE [combo]``.
-    "more ▸" opens a popup with the room's Mirror (the tracker's
-    `hands.mirror`), Tethers once a guide is on, and the node's notes;
-    while there is a note the chip reads "! more ▸" in the warning colour
-    and its hover says it. Each group goes on the line only when it fits
+    """Hands node `node`'s block, its selection and a folded group's pane:
+    while it is on, ``[x] Hands 1 on  ! more ▸`` then ``STYLE [combo]
+    MATERIAL [combo]  DRAW [combo]``, each beside the last where it fits
+    (tests/panel/test_pane_fit.py). How opaque the hands are laid over a
+    picture is the composite's that lays them (`composite.<n>.over_alpha`),
+    never the node's; the room's mirror is the tracker's page's. "! more ▸",
+    in the warning colour and only while the node has a note, opens a popup
+    with its notes; its hover says them. Each group goes on the line only when it fits
     beside what is there, so a narrower panel wraps it rather than drawing
     it over its neighbour. With the node off: the switch, and its error
     under it if it has one. `mode`: the tracking mode, when the caller has
@@ -320,7 +315,6 @@ def ghost_node(panel, node: str, *, mode: str | None = None) -> None:
         return
     on = _on(client, f"{node}.on")
     notes = ghost_notes(panel, node, mode=mode)
-    sp = imgui.get_style().item_spacing.x
     right = imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x
     panel._check(f"{node}.on")
     if not on:
@@ -328,25 +322,13 @@ def ghost_node(panel, node: str, *, mode: str | None = None) -> None:
         if err:             # a refused build says so with the ghost off too
             _note_line(err[0])
         return
-    more = GHOST_MORE_WARN if notes else GHOST_MORE
-    more_w = ui.chip_w(more)
-    label_w = ui._micro_width("Opacity") + ui.LABEL_GAP
-    if _beside(right, label_w + GHOST_ALPHA_MIN):
-        imgui.same_line()
-    # the slider takes the line's room the chip leaves, or the whole line
-    # when the chip has to wrap under it
-    x = imgui.get_cursor_screen_pos().x + label_w
-    alpha_w = right - x - sp - more_w
-    if alpha_w < GHOST_ALPHA_MIN:
-        alpha_w = right - x
-    panel._label_cell("Opacity", width=label_w)
-    panel._slider(f"{node}.alpha", alpha_w)
-    if _beside(right, more_w):
-        imgui.same_line()
-    _more_chip(panel, client, node, more, notes)
+    if notes:
+        if _beside(right, ui.chip_w(GHOST_MORE_WARN)):
+            imgui.same_line()
+        _more_chip(panel, node, GHOST_MORE_WARN, notes)
     for k, (pid, label) in enumerate(((f"{node}.style", "Style"),
                                      (f"{node}.material", "Material"),
-                                     (f"{node}.guide", "Guide"))):
+                                     (f"{node}.draw", "Draw"))):
         v = client.view(pid)
         if v is None:
             continue
@@ -356,7 +338,27 @@ def ghost_node(panel, node: str, *, mode: str | None = None) -> None:
             imgui.same_line()
         panel._label_cell(label, width=lw)
         panel._combo(pid, cw)
-    _more_popup(panel, client, node, notes)
+    _more_popup(panel, node, notes)
+
+
+def guide_node(panel, node: str) -> None:
+    """Hands guide node `node`'s controls (`hands.1.guide`): ``GUIDE [combo]
+    [x] Tethers`` on one line, Tethers on the next where the line has no
+    room, greyed while the guide is off. Its params are settings (never
+    modulated), so they have no port on the canvas: this block is their
+    row on the node's side pane and on a folded group's."""
+    client = ui_client.of(panel)
+    show = client.view(f"{node}.show") if client is not None else None
+    if show is None:                 # (declared with its tethers, or neither)
+        return
+    right = imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x
+    panel._label_cell("Guide", width=ui._micro_width("Guide") + ui.LABEL_GAP)
+    panel._combo(f"{node}.show", _combo_w(show.names))
+    if _beside(right, ui.check_w("Tethers")):
+        imgui.same_line()
+    imgui.begin_disabled(not show.value)
+    panel._check(f"{node}.tethers", "Tethers")
+    imgui.end_disabled()
 
 
 def _on(client, pid: str) -> bool:
@@ -393,8 +395,8 @@ def ghost_notes(panel, node: str, *, mode: str | None = None) -> list[tuple[str,
     why it could not build or draw (its `ghost.Ghost.error` — a refused
     build stays until a reload, anything else until the node goes off),
     then, with it on in screentop or HMD, that those modes' axes are
-    reasoned, not seen (ghost.MODES: only desktop's are the hands/core.py
-    table). An unknown mode draws as desktop. `mode`: the tracking mode,
+    reasoned, not seen (`room.MODES`: only desktop's is measured). An
+    unknown mode draws as desktop. `mode`: the tracking mode,
     when the caller has read it."""
     client = ui_client.of(panel)
     if client is None:
@@ -406,39 +408,26 @@ def ghost_notes(panel, node: str, *, mode: str | None = None) -> list[tuple[str,
     if mode is None:
         h = client.hands()
         mode = ghost_mode(h["tracker"] if h is not None else None)
-    if _on(client, f"{node}.on") and mode in GHOST_MODES and mode != "desktop":
+    if _on(client, f"{node}.on") and mode in MODES and mode != "desktop":
         note = (f"ghost axes for {mode} are unmeasured: left/right and up may be wrong"
                 " — Mirror flips left for right")
         out.append((note, False))
     return out
 
 
-def _more_chip(panel, client, node: str, label: str, notes) -> None:
+def _more_chip(panel, node: str, label: str, notes) -> None:
     if ui.lit_chip(f"{label}{GHOST_POPUP.format(node=node)}", False,
                    ui.WARN if notes else None):
         imgui.open_popup(GHOST_POPUP.format(node=node))
     if imgui.is_item_hovered():
-        tip = "Mirror" + (" and Tethers" if client.describe(f"{node}.tethers") is not None else "")
-        ui.tooltip("\n".join([f"{tip}, and the hands' notes.", *(t for t, _ in notes)]))
+        ui.tooltip("\n".join(t for t, _ in notes))
 
 
-def _more_popup(panel, client, node: str, notes) -> None:
-    """The room's mirror, the node's tethers and its notes, off "more ▸"."""
+def _more_popup(panel, node: str, notes) -> None:
+    """The node's notes, off "! more ▸"."""
     if not imgui.begin_popup(GHOST_POPUP.format(node=node)):
         return
-    if client.describe(GHOST_MIRROR) is not None:
-        panel._check(GHOST_MIRROR, "Mirror")
-    if client.describe(f"{node}.tethers") is not None:
-        guide = f"{node}.guide"
-        guided = client.describe(guide) is None or _on(client, guide)
-        imgui.begin_disabled(not guided)
-        panel._check(f"{node}.tethers", "Tethers")
-        imgui.end_disabled()
-        if not guided:
-            imgui.same_line()
-            imgui.text_disabled("with a guide on")
     if notes:
-        imgui.separator()
         imgui.push_text_wrap_pos(imgui.get_cursor_pos_x() + GHOST_NOTE_W)
         for text, warn in notes:
             if warn:

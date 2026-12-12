@@ -104,6 +104,9 @@ SURFACE = {
     ("graph", "world"): ({"aligned"},
                          "a point cloud is drawn at its world pose: the world's offset on it"),
     ("ghost", "world"): ({"Pose", "quat_of"}, "the hands' calibration is their world pose"),
+    ("ghost", "hands.room"): ({"MODES", "declare_mirror"},
+                              ("the tracker's: its tracking modes' basis and the room's "
+                               "mirror every hands node follows")),
     ("render", "poi"): ({"*"}, "LISTED, should not cross: the guide's state, an experiment's"),
     ("render", "poi_guide"): ({"PoiGuide"}, "LISTED, should not cross: drawn over the outputs"),
 }

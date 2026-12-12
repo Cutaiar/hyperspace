@@ -2225,6 +2225,15 @@ class DeviceRegistry:
         return next((d.io for d in self.devices
                      if d.kind == kind and getattr(d, "io", None) is not None), None)
 
+    def hands_tracker(self, role: str | None = None):
+        """The open hands tracker (`HandsIO`) a hands node follows: the
+        device listed under `role`, if it is a hands device, else none;
+        `role` None, the first hands device (one is all the room lists)."""
+        if role is None:
+            return self.adapter("hands")
+        d = next((d for d in self.devices if d.role == role), None)
+        return getattr(d, "io", None) if d is not None and d.kind == "hands" else None
+
     def live_adapter(self, kind: str):
         """The first open adapter of `kind` that has its hardware now (its
         `on`: a pad with a controller behind it), else `adapter(kind)`.

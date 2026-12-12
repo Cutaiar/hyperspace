@@ -4,6 +4,7 @@ several asked (the stub's own port picker)."""
 
 from __future__ import annotations
 
+import frame_runs
 import pytest
 from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
@@ -90,8 +91,10 @@ def test_a_node_that_fits_is_wired_from_a_render_pin(rig):
     ui_graph.add_render(panel, ui_graph.render_edit(panel), "scene")
     frame(panel, "graph")       # the settle wires it …
     frame(panel, "graph")       # … and the next view holds the cable
-    # (the rig's patch has a scene already, so the new one is scene.2)
-    assert any(c.id == "wire:hands.1>scene.2/geometry" for c in st["view"].cables)
+    # (the rig's patch has the scene and the hands' own scene, so the new
+    # one is numbered after the hands' own)
+    new = f"scene.{frame_runs.HANDS + 1}"
+    assert any(c.id == f"wire:hands.1>{new}/geometry" for c in st["view"].cables)
 
 
 def test_a_pick_that_adds_nothing_drops_the_wait(rig):

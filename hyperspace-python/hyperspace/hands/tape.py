@@ -7,8 +7,8 @@ few seconds and keeps every new frame — each hand's features, confidence
 and skeleton, all plain floats — as JSON. `TapeSource` plays a tape back
 as a source: the same ``latest()`` / ``skeletons()`` / ``status`` /
 ``on`` surface, on a loop, so `HandsIO` (and through it the ghost hands)
-cannot tell it from the camera. `[hands] tape` in config.toml names one
-for the app; tools/hands_tape.py records and inspects them.
+cannot tell it from the camera. A hands device's `tape` (its `[[devices]]`
+entry in config.toml) names one for the app; tools/hands_tape.py records and inspects them.
 
 Like core.py and signal.py, this imports nothing from the host.
 """

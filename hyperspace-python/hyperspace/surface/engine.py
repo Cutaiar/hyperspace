@@ -1445,7 +1445,7 @@ class Surface:
 
         if cmd.verb == "picture" and (why := outputs.check(
                 gs.spec, deck.reg, cmd.id, cmd.args.get("show"),
-                rgraph.bus_cuts_of(lp))) is not None:
+                rgraph.bus_cuts_of(lp), rgraph.overlay_composites(lp))) is not None:
             return why
         slots = media.handle(self, deck, "outputs") or ()
 
