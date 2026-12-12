@@ -118,7 +118,8 @@ def _bad(rule: Any, args: dict[str, Any]) -> Refusal | None:
         return Refusal(BAD_COMMAND, f"a picker leaves out a param by its id, not {but!r}")
     if not isinstance(args.get("free", False), bool):
         return Refusal(BAD_COMMAND, f"free is true or false, not {args['free']!r}")
-    if rule == "node" and not isinstance(args.get("node"), str):
+    node = args.get("node")
+    if (rule == "node" or node is not None) and not isinstance(node, str):
         return Refusal(BAD_COMMAND, "the node rule names a canvas node by its id")
     extra = set(args) - {"ids", "but", "free", "node"}
     if extra:
@@ -137,7 +138,7 @@ def params(surface: Any, deck: Any, rule: Any, args: dict[str, Any]) -> list[dic
     table = table_of(deck)
     ids = args.get("ids")
     key = (id(reg), getattr(reg, "serial", 0), rule, args.get("but"), bool(args.get("free")),
-           args.get("node"), None if ids is None else tuple(ids),
+           args.get("node") if rule == "node" else None, None if ids is None else tuple(ids),
            (id(table), getattr(table, "macros_serial", 0)) if rule == "macro" else None)
     kept = surface.__dict__.setdefault("picks", {})
     hit = kept.get(key)

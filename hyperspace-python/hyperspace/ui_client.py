@@ -566,9 +566,9 @@ class PanelClient:
 
     def undo_said(self) -> dict[str, Any]:
         """What the undo stack that spoke last said (`Surface.undo_said`: its
-        ``status`` and ``at``); nothing said when refused."""
+        ``status``, ``at`` and ``standing``); nothing said when refused."""
         got = self.api.undo_said(self.me)
-        return got if isinstance(got, dict) else {"status": "", "at": 0.0}
+        return got if isinstance(got, dict) else {"status": "", "at": 0.0, "standing": False}
 
     def tempo(self) -> dict[str, Any] | None:
         """The clock as it stands (`Surface.tempo`: its tempo, where the beat

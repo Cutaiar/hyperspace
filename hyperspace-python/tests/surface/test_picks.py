@@ -117,7 +117,8 @@ def test_the_list_is_kept_while_the_registry_stands(rig):
 
 @pytest.mark.parametrize("rule, args", [
     ("every", {}), ("route", {"ids": "shape.1.bright"}), ("route", {"ids": [3]}),
-    ("route", {"but": 3}), ("macro", {"free": "yes"}), ("node", {}), ("route", {"where": 1}),
+    ("route", {"but": 3}), ("macro", {"free": "yes"}), ("node", {}), ("any", {"node": ["x"]}),
+    ("route", {"where": 1}),
 ])
 def test_a_rule_or_an_argument_it_does_not_know_is_refused(rig, rule, args):
     assert rig.api.params(rig.panel, rule, **args).code == BAD_COMMAND

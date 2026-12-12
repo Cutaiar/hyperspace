@@ -79,6 +79,30 @@ def test_a_performer_may_not_undo_anothers_step_and_the_panel_may(rig):
     assert _send(rig, panel, Command("undo")).ok and p.norm == pytest.approx(was)
 
 
+def test_the_undos_line_names_the_step_and_stands_until_the_history_moves(rig):
+    panel = rig.api.hello("panel", role=surface.PANEL)
+    p = rig.reg["shape.1.bright"]
+    was = p.norm
+    assert _send(rig, panel, _set("shape.1.bright", norm=0.9 if was < 0.5 else 0.1), label="mine").ok
+    _frame(rig, SETTLE)
+    assert _send(rig, panel, Command("undo")).ok
+    said = rig.api.undo_said(panel)
+    assert said["status"] == "undid panel: mine" and said["standing"]
+    _frame(rig, SETTLE)
+    assert rig.api.undo_said(panel)["standing"]
+    assert _send(rig, panel, Command("redo")).ok
+    said = rig.api.undo_said(panel)
+    assert said["status"] == "redid panel: mine" and said["standing"]
+    assert _send(rig, panel, _set("shape.1.bright", norm=0.5), label="next").ok
+    _frame(rig, SETTLE)
+    assert not rig.api.undo_said(panel)["standing"]
+
+
+def test_a_performer_may_not_read_the_undos_line(rig):
+    got = rig.api.undo_said(rig.api.hello("telephone"))
+    assert got.code == "role"
+
+
 def test_a_client_that_comes_back_under_the_same_name_may_not_undo_the_gone_sessions_step(rig):
     t = rig.api.hello("telephone")
     p = rig.reg["shape.1.bright"]

@@ -261,7 +261,10 @@ def test_routings_head_says_the_learn_the_loads_notes_and_saves_by_the_librarys_
     monkeypatch.setattr(ui_routing.ui_loadable, "_send",
                         lambda panel, cmd, label, keys=(), heard=None: sent.append(cmd) or True)
     frame(panel, "routing")
-    if rig.lib.unsaved("loadable"):                 # never opened from a file: save names it
-        assert sent == [] and ui_routing.ui_loadable._state(panel)["naming"] == ui_routing.NAMING
-    else:
-        assert [(c.verb, c.id) for c in sent] == [("save", "loadable")]
+    assert not rig.lib.unsaved("loadable")          # opened from a file: save writes over it
+    assert [(c.verb, c.id) for c in sent] == [("save", "loadable")]
+    sent.clear()
+    rig.loaded_patch.new((0.0, 0.0))                # never opened from a file: save names it
+    assert rig.lib.unsaved("loadable")
+    frame(panel, "routing")
+    assert sent == [] and ui_routing.ui_loadable._state(panel)["naming"] == ui_routing.NAMING
