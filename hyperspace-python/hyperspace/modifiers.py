@@ -21,7 +21,8 @@ follower, the threshold's gate and hold, the delay's held value); the
 Router steps each modifier once a frame and feeds the output into its
 ``mod`` lane (`routing.Router._step_modifier`). The registry params
 ``mod.<n>.<p>`` are the router module's to declare — this module is a
-leaf and imports nothing from the package but `motion` and `tapers`: it
+leaf and imports nothing from the package but `motion`, `tapers` and
+`routespec` (the kinds' names): it
 says what each kind's params are (`PARAMS`), the declaration is
 `routing.declare_modifiers`.
 

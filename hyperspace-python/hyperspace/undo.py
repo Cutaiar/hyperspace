@@ -115,8 +115,8 @@ Each state holds every bank's ids beside the modifiers, and a restore
 puts the membership back before the bases — a voice that returns is
 declared afresh, then its knobs land.
 
-Imports nothing from the package: the registry and the table arrive as
-arguments and are used duck-typed (the rule lfo.py and tempo.py keep), so
+Imports nothing from the package but its words (`undospec`, a leaf of the
+standard library): the registry and the table arrive as arguments and are used duck-typed (the rule lfo.py and tempo.py keep), so
 any module may import this one. `install` holds the panel's `Deck`'s `Undo`,
 `install_meta` the meta controller's; `push` and `push_meta` at module level
 act on one each, `undo` / `redo` on the one `here` names, and all do nothing

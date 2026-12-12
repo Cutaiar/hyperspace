@@ -2587,8 +2587,7 @@ def build_registry(view, control, audio, bank=None, fx=None,
     (library.Install), whose loadable patch slots the ``preset.*`` params
     load, save and cycle. `restart` is the host's request to
     restart the process (``app.restart``; app.py polls a flag) — a no-op
-    without a host. Only the panel's own state (``ui.*``) is added by the
-    panel once it exists.
+    without a host. The panel adds nothing: its own state is no param.
     """
     if meta_reg is None:
         meta_reg = build_meta(control, audio, restart, media=media)

@@ -15,7 +15,8 @@ wire of the loadable patch's graph). A value names the same thing its live
 object did, by the attribute names the live object gives them, so a word
 function reads either.
 
-A pure leaf: the standard library only (`tools/panel_reach.py`'s `PURE`)."""
+A pure leaf: the standard library and the node words of `nodespec`, another
+(`tools/panel_reach.py`'s `PURE`)."""
 
 from __future__ import annotations
 

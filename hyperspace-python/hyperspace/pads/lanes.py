@@ -35,7 +35,7 @@ DIAL_SIDES = ("L", "R")
 DIAL = len(COMPASS)         # a dial's sectors
 DIAL_LANES = tuple(f"{s}.{c}" for s in DIAL_SIDES for c in COMPASS)
 # the raw (x, y) axes each stick's dial reads, in `DIAL_SIDES` order
-DIAL_STICKS = {"L": (AX_LX, AX_LY), "R": (AX_RX, AX_RY)}
+DIAL_STICKS = dict(zip(DIAL_SIDES, ((AX_LX, AX_LY), (AX_RX, AX_RY)), strict=True))
 DIAL_LABELS = tuple(f"{'left' if s == 'L' else 'right'} dial {c}"
                     for s in DIAL_SIDES for c in COMPASS)
 

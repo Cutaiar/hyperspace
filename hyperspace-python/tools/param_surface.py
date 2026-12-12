@@ -61,17 +61,16 @@ from hyperspace.surface.schema import num as _num
 USAGE = "usage: param_surface.py [--scope all|patch] OUT.json | --scene PATCH.json OUT.json"
 
 
-def _meta(reg) -> list[str]:
+def _meta(reg) -> None:
     """The meta controller's declarations `Deck.build`'s hooks make, as the
     headless rig makes them: the tracker's settings, the outputs' switches,
-    the crossfader. Returns what could not be declared, in words."""
+    the crossfader."""
     from hyperspace import hands
     from hyperspace.deck import Mix, register_xfade
     from hyperspace.overlay import Output
     hands.register(reg, hands.HandSettings.from_config({}))
     Output(None, None).register(reg)
     register_xfade(reg, Mix())
-    return []
 
 
 def _nodes(reg) -> dict[str, list[str]]:
@@ -154,7 +153,7 @@ def build(scope: str = "all") -> dict:
         try:
             app = headless.make_app(home)
             reg = app.reg
-            missing = _meta(reg)
+            _meta(reg)
             nodes = _nodes(reg)
             names = named_tapers()
             recs = [param_record(p, names) for p in reg]
@@ -173,7 +172,7 @@ def build(scope: str = "all") -> dict:
         "schema": SCHEMA,
         "scope": scope,
         "made_by": "tools/param_surface.py",
-        "not_declared": missing,
+        "not_declared": [],
         "counts": counts | {"by_kind": _count(recs, "kind"), "by_part": _count(recs, "part"),
                             **({} if meta is None else {"meta": len(meta)})},
         "node_params": {k: len(v) for k, v in sorted(nodes.items())},
