@@ -117,11 +117,15 @@ def test_every_pure_leaf_imports_only_the_standard_library_numpy_and_other_pure_
                            for x in names), f"{mod} is classed pure but imports {names}"
 
 
-def test_a_call_into_a_panel_helper_is_counted_once_inside_the_helper(reach, tmp_path):
+@pytest.mark.parametrize("calls", [
+    "from .ui_h import act\ndef a():\n    act('a')\ndef b():\n    act('b')\n",
+    "from . import ui_h\ndef a():\n    ui_h.act('a')\ndef b():\n    ui_h.act('b')\n",
+])
+def test_a_call_into_a_panel_helper_is_counted_once_inside_the_helper(reach, tmp_path, calls):
     helper = "from . import undo\ndef act(label):\n    undo.push(label)\n"
-    calls = "from .ui_h import act\ndef a():\n    act('a')\ndef b():\n    act('b')\n"
-    counts = reach.counts(reach.scan(_pkg(tmp_path, {"ui_h.py": helper, "ui_c.py": calls})))
-    assert counts == {"ui_h": {"reaches": 1, "undo": 1}}
+    res = reach.scan(_pkg(tmp_path, {"ui_h.py": helper, "ui_c.py": calls}))
+    assert reach.counts(res) == {"ui_h": {"reaches": 1, "undo": 1}}
+    assert [s["module"] for s in reach.undo_writes(res)] == ["ui_h"]
 
 
 def test_a_local_from_a_helper_that_returns_plain_values_is_no_engine_object(reach, tmp_path):

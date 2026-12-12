@@ -104,7 +104,7 @@ def check(deck: Any, cmd: Command, words: str) -> Landing | Refusal:
             return Refusal(REFUSED, ON_NONE.format(role=role))
         return lambda: (nd.leave(role), {"verb": cmd.verb, "id": role})[1]
     node = cmd.id
-    if not nd.pointable(node):
+    if not deck.loaded_patch.pointable(node):     # (asked afresh: the node desk's answer is kept)
         return Refusal(NO_NODE, NODE_GONE.format(node=node.removeprefix("render:")))
     why = nd.refusal(role, node)
     if why is not None:

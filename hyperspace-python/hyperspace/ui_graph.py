@@ -6076,7 +6076,8 @@ def _node_mode_send(panel, cmd: Command, label: str) -> None:
         if not reply.ok and reply.refusal is not None:
             client.warn(reply.refusal.words)
 
-    client.send(cmd, label=label, heard=heard)
+    if not client.send(cmd, label=label, heard=heard):
+        client.warn(client.said)
 
 
 def desk_rows(panel, nm: dict, nid: str, m: ui_menu.Menu) -> None:

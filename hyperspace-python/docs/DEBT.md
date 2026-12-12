@@ -140,11 +140,10 @@ fix deletes the entry and its pointers.
 
 ### desk-words-for-the-pad
 
-- **Where:** `hyperspace/ui_desk.py:text`, `filled_rows`, `_edge`, which `hyperspace/ui_pad.py` calls
-- **What it does now:** the desk diagram reads its rows, their words and node mode through the client (`Surface.desk`), but the pad diagram still hands these three its live rows and registry: `text` asks `surface.desks.says` of a `routing.Binding` over the registry, `filled_rows` is `surface.desks.filled_rows` over the live table, and `_edge` keys node mode by the row's `id`. The registry and the table are read in `ui_pad`, not here.
-- **The proper fix:** the pad diagram on the client, its rows, words and node mode a read of the control API as the desk's are; then the three go.
-- **Cost while it stays:** `ui_desk` keeps an entry that takes engine objects, so the desk module is not yet free of them in its signatures, and the words a pad row prints are worked out in the panel's process.
-
+- **Where:** `hyperspace/ui_desk.py:text`, `_edge`, which `hyperspace/ui_pad.py` calls
+- **What it does now:** the pad diagram reads its rows through the client (`Surface.pad`, `ui_pad.Row`), but works a row's words out itself: it hands `ui_desk.text` a stand-in over the client's params (`ui_pad._Params`), and `text` asks `surface.desks.says` of the row over it, in the panel's process; `_edge` keys a row's node mode by the row object's `id`. The desk diagram reads its rows' words and node mode in the engine's read (`Surface.desk`).
+- **The proper fix:** the pad read carries each row's words and node mode, as the desk read does; then `text`'s registry argument and `_edge` go.
+- **Cost while it stays:** the words a pad row prints are worked out in the panel's process, over a stand-in registry, so a change to how `surface.desks.says` reads a param has two callers to keep right.
 ### panel-copies-of-pure-helpers
 
 - **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/ui_pane.py:write_doc` (a whole write through a temporary file, as `library._write_text` and `sharedfile.put` make one), `hyperspace/hands/panel.py:grip` (the clutches' hints, the holding and the other hand's grab, a copy of `grip.GripState.default_clutch` and `default_shape_clutch`), `hyperspace/ui.py:Panel.player_learns` (a player's controller's want, `learn.ONLY` and its role, a copy of `learn.only_want`)

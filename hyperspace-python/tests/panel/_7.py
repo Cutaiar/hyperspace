@@ -383,11 +383,14 @@ def block(panel, nd, monkeypatch, chips, press=None):
 def serve(panel, nd, monkeypatch) -> None:
     """The panel's node mode read is `nd.read`, and a node mode verb it sends
     is kept in `nd.entered` and refused in `nd.said`'s words, when it has
-    words."""
+    words; with `nd.busy`'s words the engine will not queue it."""
     monkeypatch.setattr(ui_graph, "_node_mode", lambda _p, _nid: nd.read)
     client = ui_client.of(panel)
 
     def send(*commands, label="", heard=None):
+        if nd.busy is not None:
+            client.said = nd.busy
+            return False
         nd.entered.extend(commands)
         if heard is not None:
             heard(Reply(nd.said is None, None if nd.said is None else Refusal(REFUSED, nd.said)))
@@ -401,7 +404,7 @@ def fake_nd(**kw) -> Any:
          "refusal": None, "map": [], "targets": [], "kind": "midi"}
     h.update(kw)
     return SimpleNamespace(read={"node": "render:acid.1", "pointable": True, "controllers": [h]},
-                           h=h, entered=[], said=None)
+                           h=h, entered=[], said=None, busy=None)
 
 
 def effect_with_slot(rig) -> tuple[str, object]:

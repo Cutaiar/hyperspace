@@ -935,8 +935,11 @@ def counts(res: dict) -> dict[str, dict[str, int]]:
 
 
 def undo_writes(res: dict) -> list[dict]:
-    """Every site where a panel module writes to undo itself."""
-    return [s for s in res["sites"] if s["class"] == "undo" and s["kind"] == "write"]
+    """Every site where a panel module writes to undo itself. A call into a
+    panel function that writes undo (a ``widget`` site) is left out: the
+    write is counted inside that function."""
+    return [s for s in res["sites"] if s["class"] == "undo" and s["kind"] == "write"
+            and not s.get("how", "").startswith("widget")]
 
 
 def wall(res: dict | None = None, pkg: Path = PKG) -> list[str]:
@@ -978,6 +981,9 @@ def check() -> int:
 def main(argv: list[str]) -> int:
     if len(argv) == 2 and argv[1] == "check":
         return check()
+    if len(argv) == 2 and argv[1] == "baseline":
+        print("panel_reach.py has no baseline: the wall is `EXCEPTIONS`, exactly", file=sys.stderr)
+        return 2
     if len(argv) != 2 or argv[1].startswith("-"):
         print("usage: panel_reach.py OUT_DIR | check", file=sys.stderr)
         return 2

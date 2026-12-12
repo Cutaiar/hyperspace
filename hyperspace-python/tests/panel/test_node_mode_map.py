@@ -705,6 +705,10 @@ def a_bring_that_is_refused_says_so_and_a_grey_row_does_nothing(panel_rig, monke
     nd.h["refusal"] = "because"
     block(p, nd, monkeypatch, [], press="bring")
     assert nd.entered == []
+    nd = fake_nd()
+    nd.busy = "the engine is busy"
+    block(p, nd, monkeypatch, [], press="bring")
+    assert said[-1] == "the engine is busy" and nd.entered == []
 
 
 @pytest.mark.parametrize("case", [
