@@ -49,7 +49,7 @@ from pathlib import Path
 
 from imgui_bundle import imgui
 
-from . import ui_client
+from . import ui_client, ui_nav
 from .library import LOADABLE
 from .surface import Command
 from .surface.refusal import FAILED
@@ -178,9 +178,15 @@ def _row_on_key(panel) -> bool:
     a row on ⌘O takes ⌘O and leaves Ctrl+O, and a row on bare O takes both
     (`PanelClient.key_fires`)? Asked only when the chord is pressed: a row the
     owner learns onto the key is the owner's, and the panel stands down for
-    it, as GRAPH's keys do."""
+    it, as GRAPH's keys do — and for a row of the panel's own (`ui_nav.fires`),
+    the chord settled over both."""
     client = ui_client.of(panel)
-    return client is not None and client.key_fires(KEY, held_now())
+    if client is None:
+        return False
+    held = held_now()
+    mine = [m for n, m in ui_nav.key_chords(panel) if n == KEY]
+    return (client.key_fires(KEY, held, frozenset().union(*mine))
+            or ui_nav.fires(panel, KEY, held, client.key_chords()))
 
 
 def key_pressed(panel) -> bool:

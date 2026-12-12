@@ -427,6 +427,31 @@ def choice(panel, k, key: str, rect, names, cur: int, tip: str = "", *,
     return None
 
 
+def switch_row(panel, key: str, label: str, on: bool, tip: str = "") -> bool:
+    """A switch with no `Param` behind it, at the cursor: the kit's small
+    Switch and its words in the room `inline_check` takes, one hit over the
+    whole row, its imgui id ``key``. True when clicked."""
+    k = ui_kit.begin(panel)
+    fh = imgui.get_frame_height()
+    words = _check_words(label, fh)
+    w = ui.check_w(words)
+    x, y, _, _ = ui_kit.block(fh)
+    sw, sh, _ = _m("tokens").SWITCH_SIZES["sm"]
+    dim = _dim(panel)
+    with _m("uictx").chrome(k):
+        clicked, _out = _m("interact").switch(k, key, x + (fh - sw) / 2, y + (fh - sh) / 2, on,
+                                               size="sm", disabled=dim, row=(x, y, w, fh))
+        if tip and imgui.is_item_hovered():
+            ui.tooltip(tip)
+        if words:
+            gap = imgui.get_style().item_inner_spacing.x
+            imgui.set_cursor_screen_pos(imgui.ImVec2(x + fh + gap, y))
+            imgui.align_text_to_frame_padding()
+            imgui.text_colored(ui.TEXT if on else ui.DIM, words)
+    ui_kit.end_block((x, y, w, fh))
+    return bool(clicked) and not dim
+
+
 def labelled_choice_h() -> float:
     """The row `labelled_choice` wants: a header and the select, as an enum's
     in `labelled_h`."""

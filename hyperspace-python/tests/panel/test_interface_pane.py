@@ -189,7 +189,7 @@ def rig(tmp_path, monkeypatch):
         reg.open_all()
         face = next(d for d in reg.devices if d.role == "scarlett")
         face.bus, face.io = bus, SimpleNamespace(active=True)
-        r.panel.devices = reg
+        r.panel.devices = r.api.devices = reg
         r.eng, r.bus, r.store, r.reg_devices = eng, bus, store, reg
         r.panel.desk = False
         d = Driver(step=lambda: frame(r.panel, "graph"))

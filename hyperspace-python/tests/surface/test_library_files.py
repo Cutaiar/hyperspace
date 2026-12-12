@@ -140,10 +140,16 @@ def test_with_no_meta_controller_a_load_off_air_lands_on_the_one_deck(tmp_path):
         undo.install(None)
 
 
-def test_the_key_read_says_whether_a_learned_row_takes_the_press(rig):
+def test_the_key_reads_say_whether_a_learned_row_takes_the_press_and_list_the_key_rows(rig):
     assert rig.api.key_fires(rig.panel, "O", ["SUPER"]) is False
     rig.table.add(routing.Binding("key:SUPER+O", "shape.1.points", "toggle"))
     assert rig.api.key_fires(rig.panel, "O", ["SUPER"]) is True
     assert rig.api.key_fires(rig.panel, "O", ["CONTROL"]) is False
+    assert ("O", frozenset({"SUPER"})) in rig.api.key_chords(rig.panel)
+    # a row of the client's own on ⌘⇧O settles the chord: ⌘ alone with ⇧ held is no row's
+    rig.table.add(routing.Binding("key:O", "shape.1.points", "toggle"))
+    assert rig.api.key_fires(rig.panel, "O", ["SUPER", "SHIFT"]) is True
+    assert rig.api.key_fires(rig.panel, "O", ["SUPER", "SHIFT"], ["SUPER", "SHIFT"]) is False
     assert rig.api.key_fires(rig.panel, "", []).code == BAD_COMMAND
     assert rig.api.key_fires(rig.panel, "O", "SUPER").code == BAD_COMMAND
+    assert rig.api.key_fires(rig.panel, "O", [], "SHIFT").code == BAD_COMMAND

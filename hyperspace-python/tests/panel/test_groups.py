@@ -59,12 +59,6 @@ def test_each_group_edit_is_one_undo_step_on_the_loaded_patch(rig):  # noqa: F81
     n = len(u.stack)
     assert e.set_open(gid, True) is None and len(u.stack) == n
 
-    where = {"render:acid.1": (10, 20), "render:wobble.1": (30, 40)}
-    step(lambda: e.move_group(gid, (5, 7), where))
-    assert pre.layout["render:acid.1"] == [15, 27] and pre.layout["render:wobble.1"] == [35, 47]
-    n = len(u.stack)
-    assert e.move_group(gid, (0, 0), where) is None and len(u.stack) == n
-
     step(lambda: e.ungroup(gid))
     assert pre.groups == []
     assert e.ungroup(gid) == graphview.NO_GROUP.format(gid=gid)

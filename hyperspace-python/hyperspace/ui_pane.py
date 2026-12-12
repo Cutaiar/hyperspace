@@ -10,14 +10,15 @@ height:
   the page's own function (`Panel._page_loadable`, `Panel._page_seq`, …), so a
   section is one row there.
 
-**The view is `ui.page`.** `Panel.page`, an index into `ui.PAGE_KEYS`, is
+**The view is `Panel.page`**, an index into `ui.PAGE_KEYS`, set through
+`ui_nav.go`: it is
 the one owner of what the pane shows (`showing`): a section's own slot
 shows it, and GRAPH's slot shows the selection (the canvas is always
 there, so "graph" means "what is selected on it"). Everything that moves
-the view moves `ui.page`, so ⌘[ / ⌘] (`ui.PageHistory`) step back and
+the view moves `Panel.page`, so ⌘[ / ⌘] (`ui.PageHistory`) step back and
 forward through every view the pane has shown, whatever moved it: a chip,
-the sections menu, a node's **open on …**, the **←** back chip, a key row, a
-pad, a click on a node. The selection's view is kept with the node it
+the sections menu, a node's **open on …**, the **←** back chip, a key or desk
+row of the panel's own (`ui_nav`), a click on a node. The selection's view is kept with the node it
 showed (`ui.view_of`), so the pane is a viewer with a history: back from
 node B to node A selects A again and centres it (`ui.go_view`).
 
@@ -87,7 +88,7 @@ from pathlib import Path
 
 from imgui_bundle import imgui
 
-from . import ui, ui_kit, ui_loadable, ui_players, undo
+from . import ui, ui_kit, ui_loadable, ui_nav, ui_players, undo
 
 UI_FILE = "ui.json"      # <machine>/ui.json: this Mac's panel settings
 
@@ -202,25 +203,20 @@ def slot_of(key: str) -> int:
 
 def showing(panel) -> str:
     """The view the pane shows: what `Panel.page`, its one owner, names
-    (`ui.page`, the history and this always agree)."""
+    (`ui_nav.go` sets it; the history and this always agree)."""
     page, keys = getattr(panel, "page", None), ui.PAGE_KEYS
     return section_of(keys[page]) if isinstance(page, int) and 0 <= page < len(keys) else SELECTION
 
 
 def show(panel, key: str) -> None:
-    """Show view `key` in the pane: through ``ui.page`` (so its history, ⌘[
-    / ⌘], has it too), straight on `Panel.page` for a panel without the
-    param. The selection, while a page node is what is selected
+    """Show view `key` in the pane: `Panel.page` set through `ui_nav.go`
+    (so its history, ⌘[ / ⌘], has it too). The selection, while a page node is what is selected
     (`ui_graph.page_node`, as of the latest draw), is that node's section:
     the history never holds a selection view of one."""
     if key == SELECTION:
         from . import ui_graph  # (late: ui_graph imports this module)
         key = (panel.__dict__.get(ui_graph.STATE) or {}).get("sel_page") or key
-    k = slot_of(key)
-    if "ui.page" in getattr(panel, "reg", ()):
-        panel.reg["ui.page"].set(k)
-    else:
-        panel.page = k
+    ui_nav.go(panel, slot_of(key))
 
 
 def where(panel) -> str | None:
