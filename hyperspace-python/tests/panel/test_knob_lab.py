@@ -94,8 +94,8 @@ def test_the_lab_draws_every_knob_and_a_drag_turns_one_without_writing_a_param(r
 
     panel = rig.panel
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-    panel.knob_lab = True
-    bases = {p.id: p.value for p in panel.reg}
+    panel.reg["ui.knob_lab"].set(True)
+    bases = {p.id: p.value for p in panel.reg if p.id != "ui.knob_lab"}
     d = Driver(step=lambda: frame(panel))
     d.record(monkeypatch.setattr)
     d.run(d.wait(3))
@@ -109,13 +109,13 @@ def test_the_lab_draws_every_knob_and_a_drag_turns_one_without_writing_a_param(r
     x, y = d.centre("knoblab.bipolar")
     d.run(d.move((x, y)), d.press(True), d.move((x, y - 4), frames=2), d.press(False), d.park())
     assert lab.pan.raw > 0 and lab.pan.value == 0.0           # inside the dead zone: still centre
-    assert {p.id: p.value for p in panel.reg} == bases
-    panel.knob_lab = False
+    assert {p.id: p.value for p in panel.reg if p.id != "ui.knob_lab"} == bases
+    panel.reg["ui.knob_lab"].set(False)
     d.run(d.wait(1))
     assert "knoblab.taper" not in d.rects
 
 
-def test_the_windows_close_turns_the_panels_own_switch_off_and_sends_nothing(rig, monkeypatch):  # noqa: F811
+def test_the_windows_close_turns_the_switch_off_through_the_panels_client(rig, monkeypatch):  # noqa: F811
     d, _lab = _lab_driver(rig, monkeypatch)
     panel, sent = rig.panel, []
     real_begin, real_send = imgui.begin, panel.client.send
@@ -125,14 +125,10 @@ def test_the_windows_close_turns_the_panels_own_switch_off_and_sends_nothing(rig
     d.run(d.wait(1))
     monkeypatch.setattr(imgui, "begin", real_begin)
     d.run(d.wait(2))
-    assert not sent and not panel.knob_lab
+    assert [(c.verb, c.id, dict(c.args)) for cs in sent for c in cs] == [
+        ("set", ui_knob_lab.SWITCH, {"on": False})]
+    assert panel.reg[ui_knob_lab.SWITCH].value is False and not panel.knob_lab
     assert "knoblab.taper" not in d.rects
-
-
-def test_the_panel_declares_no_param_of_its_own_in_the_engines_registry(rig):  # noqa: F811
-    host = ("app.restart", "edit.undo", "edit.redo")     # `build_registry`'s, with or without a panel
-    assert not [p.id for p in rig.panel.reg
-                if p.id.startswith("ui.") or (p.group == "ui" and p.id not in host)]
 
 
 def _lab_driver(rig, monkeypatch):  # noqa: F811
@@ -140,7 +136,7 @@ def _lab_driver(rig, monkeypatch):  # noqa: F811
 
     panel = rig.panel
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-    panel.knob_lab = True
+    panel.reg["ui.knob_lab"].set(True)
     d = Driver(step=lambda: frame(panel))
     d.record(monkeypatch.setattr)
     d.run(d.wait(3))

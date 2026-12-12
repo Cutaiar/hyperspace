@@ -279,8 +279,8 @@ class Deck:
         where `main` builds that meta controller object, each returning what it made:
         `hands(reg)` the hands' setup, `outputs(reg)` the outputs' params
         and switches, `panel(reg, view, clock=, lfos=, envs=, seq=,
-        output=)` the panel (its handles on what exists by then; it declares
-        no param; `output` is what `outputs` returned), and
+        output=)` the panel (its `ui.*` params, and its handles on what
+        exists by then; `output` is what `outputs` returned), and
         `devices(reg, router, learn, panel=, hand_settings=)` the devices —
         before the startup loadable patch lands (`panel` and `hand_settings` are
         what those hooks returned). A hook left out passes None on; `made`
@@ -362,7 +362,7 @@ class Deck:
             # …and a media channel at a new channel's
             library.fresh_from("channel", media_channels.fresh_values)
         if panel is not None:
-            # the panel, and its handles on what exists now
+            # the panel's own ui.* params, and its handles on what exists now
             made.panel = panel(reg, s, clock=clock, lfos=lfos, envs=envs, seq=seq,
                                output=made.outputs)
         # the router: this deck's evaluator over the sources every source

@@ -113,6 +113,17 @@ def test_a_drag_that_lingers_rides_over_gaps_shorter_than_its_linger(rig):
     assert not rig.pc.drags
 
 
+def test_a_panel_setting_takes_no_undo_step(rig):
+    _frame(rig, SETTLE)
+    steps = len(rig.meta_undo.stack) + len(rig.undo.stack)
+    said = []
+    rig.pc._heard = lambda reply: said.append(reply)
+    rig.pc.send(Command("set", "ui.knob_lab", {"on": True}), label="show it")
+    _frame(rig, SETTLE)
+    assert said and said[0].ok
+    assert len(rig.meta_undo.stack) + len(rig.undo.stack) == steps
+
+
 def test_a_panel_its_host_gave_no_client_makes_one_over_its_registry(rig):
     from types import SimpleNamespace
     panel = SimpleNamespace(reg=rig.reg)

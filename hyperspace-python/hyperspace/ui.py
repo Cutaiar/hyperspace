@@ -1163,6 +1163,7 @@ class Panel:
         # set by app.py (deck.Deck); `pointer`'s once it has one
         self.deck = None
         self.pointer = None
+        self._register_panel_params()
 
     def close(self) -> None:
         """Let go of what the panel holds outside Python: the GRAPH page's
@@ -1175,6 +1176,19 @@ class Panel:
         ui_graph.close(self)
         from . import ui_pad_nvg
         ui_pad_nvg.close(self)
+
+    def _register_panel_params(self) -> None:
+        """The panel's own settings that are still params: the knob lab's
+        switch and the palette's views. Its navigation is no param
+        (`ui_nav`). Everything else the factory table names (``audio.mic``,
+        ``audio.device``, ``app.restart``) is declared by `build_registry`,
+        so a key row resolves with or without a panel."""
+        r = self.reg  # DEBT: panel-params-in-engine-registry
+        if "ui.knob_lab" in r:
+            return
+        from . import ui_knob_lab, ui_palette
+        ui_knob_lab.declare(self, r)
+        ui_palette.declare(self, r)
 
     def in_meta_section(self) -> bool | str | None:
         """What ⌘Z goes by, through `undo.where`: its meta stack here, else the
@@ -2448,7 +2462,7 @@ class Panel:
         # of the pad window, whose room stays the pad's; GRAPH's side pane too
         ui_pad.poi_window(self)
         from . import ui_knob_lab
-        ui_knob_lab.window(self)    # the knob prototypes, their own window while `knob_lab` is on
+        ui_knob_lab.window(self)    # the knob prototypes, their own window while `ui.knob_lab` is on
         # the players' per-frame bookkeeping (ui_players.py): first, so Esc is theirs before GRAPH's
         ui_players.tick(self)
         if getattr(self, "desk", True):     # (a Panel from before a hot reload)
