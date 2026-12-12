@@ -35,6 +35,7 @@ NO_NODE = "no-node"            # a graph verb's node or port is not in the graph
 NO_GESTURE = "no-gesture"      # a perform or an end of a gesture that was not begun
 NO_QUESTION = "no-question"    # an answer to a question that is not open
 ANSWERED = "answered"          # an answer to a question another client answered first
+WOULD_ASK = "would-ask"        # a command that would ask a question, from a client refused rather than asked
 WRONG_PROTOCOL = "protocol"    # a hello in a protocol or version this engine does not speak
 BAD_TOKEN = "token"            # a hello whose token is not the engine's
 REFUSED = "refused"            # an engine refusal with no code of its own (a graph verb's words)
@@ -43,7 +44,7 @@ NO_LEARN = "no-learn"          # the deck has no learn, or no desk control is pi
 
 CODES = (NO_PARAM, KIND, BAD_VALUE, NO_CHOICE, MOVED, STALE_EPOCH, META, OUTSIDE, COST, ALIAS, ROLE,
          BAD_COMMAND, NO_CLIENT, FAILED, BUSY, NOT_YOURS, NOTHING, NO_NODE, NO_GESTURE, NO_LEARN,
-         NO_QUESTION, ANSWERED, WRONG_PROTOCOL, BAD_TOKEN, REFUSED, NO_CLOCK)
+         NO_QUESTION, ANSWERED, WOULD_ASK, WRONG_PROTOCOL, BAD_TOKEN, REFUSED, NO_CLOCK)
 
 STALE_WORDS = "the graph changed since you read it; read again"
 

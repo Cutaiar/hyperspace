@@ -228,12 +228,7 @@ def view_of(panel) -> str:
 
 def step_view(panel) -> None:
     """The next readout, round: what a click on the header's name does."""
-    k = (ui_pad_views.VIEWS.index(view_of(panel)) + 1) % len(ui_pad_views.VIEWS)
-    reg = getattr(panel, "reg", None)
-    if reg is not None and "ui.pad_view" in reg:
-        reg["ui.pad_view"].set(k)
-    else:
-        panel.pad_view = k
+    panel.pad_view = (ui_pad_views.VIEWS.index(view_of(panel)) + 1) % len(ui_pad_views.VIEWS)
 
 
 def _key(table) -> tuple:
@@ -691,11 +686,7 @@ def close(panel) -> None:
     is never left empty (as the desk's `_close`)."""
     if not panel.open and not getattr(panel, "desk", False):
         ui_desk._show_panel(panel, True)
-    p = panel.reg.get("ui.pad_diagram")
-    if p is not None:
-        p.set(False)
-    else:                                   # (a registry from before the panel's params)
-        panel.pad_diagram = False
+    panel.pad_diagram = False
 
 
 def _header(panel, table, closable: bool = False) -> None:

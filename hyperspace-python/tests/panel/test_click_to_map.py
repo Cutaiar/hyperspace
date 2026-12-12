@@ -138,7 +138,7 @@ def _a_click_on_a_param(rig, monkeypatch):
     ui_desk.let_go(panel)
     # the big desk: the click that picks brings the panel back under the
     # mouse — that click is the desk's, and maps nothing
-    panel.reg["ui.panel"].set(False)
+    panel.open = False
     for _ in range(3):
         frame(panel, SHAPE_BODY)
     assert ui_desk._state(panel)["unit"][0] >= ui_desk.LABEL_UNIT
@@ -259,14 +259,14 @@ def _a_pick_lets_go_by_itself(rig, monkeypatch):
     assert ui_desk.footer_line(panel) is None
     # the desk hidden: a pick made before still lets go
     lrn.pick(d3.source)
-    panel.reg["ui.desk"].set(False)
+    panel.desk = False
     frame(panel)                                             # the tick meets it: the count starts
     assert ui_desk.picking(panel) is d3
     clock[0] += ui_desk.PICK_S + 0.1
     frame(panel)
     assert lrn.control is None
     # an invariant pick (framed, dimming nothing) lets go the same way
-    panel.reg["ui.desk"].set(True)
+    panel.desk = True
     sm = _control("SM")
     lrn.pick(sm.source)
     frame(panel)
@@ -355,7 +355,7 @@ def _the_footer_shows_the_pick_on_every_page(rig, monkeypatch):
     (said,) = footer("seq")
     assert sm.glyph in said[0]
     # with the panel hidden the header alone carries it, the whole line
-    panel.reg["ui.panel"].set(False)
+    panel.open = False
     lrn.pick(d3.source)
     frame(panel)
     full = [x[0] for x in lines() if x[0].startswith(f"{d3.glyph} picked")]

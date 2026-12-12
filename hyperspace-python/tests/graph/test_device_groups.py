@@ -125,7 +125,7 @@ def rig(shell_rig):  # noqa: F811
     doc = interfaces.group_doc(SCARLETT)
     (shell_rig.lib.home / PATCHES / f"{SCARLETT.slug}.json").write_text(json.dumps(doc))
     relists = []
-    shell_rig.panel.devices = _registry(_Store(), lambda: relists.append(1))
+    shell_rig.panel.devices = shell_rig.api.devices = _registry(_Store(), lambda: relists.append(1))
     shell_rig.relists = relists
     return shell_rig
 
@@ -149,7 +149,7 @@ def test_spawning_an_interface_group_lands_its_devices_once_and_the_group_on_the
 
 
 def test_without_a_device_list_the_devices_are_said_not_added(rig):
-    rig.panel.devices = None
+    rig.panel.devices = rig.api.devices = None
     assert spawned(rig, SCARLETT.slug) is None
     assert "not added" in ui_graph._state(rig.panel)["said"]
 

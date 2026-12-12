@@ -11,6 +11,9 @@ control API"). The protocol is `PROTOCOL`, ``hyperspace.control/1``.
   refused whole, and the glides stepped.
 - `device`: `ClientsDevice`, the device registry's last scene-setter, which
   lands the batches clients sent, capped per frame.
+- `library`: the library's verbs (load, step, reset, new, save, save_as)
+  and the read a strip shows, through `Library`'s own calls.
+- `pictures`: pictures by name, and the effect files a client can add.
 
 The modules above name no transport: in process a client calls `Surface`
 itself, and a transport is an adapter that moves the same messages. The one
