@@ -2564,9 +2564,7 @@ def main(argv: list[str] | None = None) -> None:
         renderer.poi_source = swing          # its guide over the outputs (poi_guide.py)
         if poi_cfg.get("on") is True:
             reg["poi.on"].set(True)
-        # after attach, before the router: its ui.* params are the last a
-        # launch declares before the table's rows resolve; `output` is what
-        # the outputs hook returned
+        # after attach, before the router; `output` is what the outputs hook returned
         if output is None:
             raise RuntimeError("Deck.build: the panel hook needs the outputs hook's Output")
         panel = Panel(control, audio, s, renderer, library.install, registry=reg, library=library)

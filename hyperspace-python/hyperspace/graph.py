@@ -133,6 +133,7 @@ from . import crops as _crops
 from . import fx as _fx
 from .field import SHAPE_EXTENT
 from .geometry import EYE_NEAR, eye_matrix, posed_model, turn_matrix
+from .nodespec import FED_BY_NOTHING, SWITCH_PORTS, WIRE_ITS_INPUT
 from .outputs import OutputDraw
 from .view import (
     BODYMASK_FEATHER,
@@ -480,7 +481,6 @@ _SCENE_GEOMETRY = re.compile(rf"scene(?:\.{_INSTANCE})?\.geometry")
 # a segment's pins — its foreground, its background, its matte
 # (`segment.<n>.fg`, `segment.2.mask` …)
 _SEGMENT_PIN = re.compile(rf"(segment\.{_NUMBER})\.(fg|bg|mask)")
-SWITCH_PORTS = tuple(f"in{i}" for i in range(1, 9))
 TYPE_WORDS = {IMAGE: "a picture", GEOMETRY: "geometry", MASK: "a mask", FIELD: "a field",
               STACK: "a stack of past frames", CAMERA: "a camera", None: "nothing"}
 
@@ -2357,10 +2357,6 @@ _PICTURE_PORTS = frozenset({"image", "aux", "under", "over", "media", "faces",
                             STACK_PORT, *SWITCH_PORTS})
 
 
-# the words for an effect fed by nothing, the one phrase every place says them in: the builder's dormant
-# line, GRAPH's faint node, the FX pane's group and its strip
-FED_BY_NOTHING = "fed by nothing"
-WIRE_ITS_INPUT = "wire its input"
 
 
 def runs_unfed(name: str) -> bool:

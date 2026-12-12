@@ -94,6 +94,17 @@ from dataclasses import dataclass, replace
 from . import lfo, modifiers, undo
 from .envelope import GROUP as ENV_SCHEME
 from .graph import effect_owner, pin_node, source_into
+from .learnspec import (  # noqa: F401 — Learn's words, read as learn.PAIR_WANT
+    CANCEL,
+    KEEP_BOTH,
+    LANE_DEPTH,
+    META_UNDO,
+    ONLY,
+    PAIR_SPRING_WANT,
+    PAIR_WANT,
+    PAIR_WANTS,
+    TAKE_OVER,
+)
 from .motion import DEFAULT_ROUTE_FEEL
 from .params import (
     PATCH_GROUPS,
@@ -141,16 +152,7 @@ SAVE_REFUSAL = ("Save is the desk's SAVE (track 8's clip stop, held) — it take
 # registry has not been handed (a bare test rig, the probe) offers what
 # the meta controller offers
 DESK = "desk"
-# a pair's two wants, its model — "pair" a step row (`Learn.learn_pair`),
-# the neutral default; "pair (spring)" a route, as a stick's. Devices restate them
-PAIR_WANT, PAIR_SPRING_WANT = "pair", "pair (spring)"
-PAIR_WANTS = (PAIR_WANT, PAIR_SPRING_WANT)
 BARE_WANTS = (DESK, "hand:left", "hand:right", "pad", *PAIR_WANTS)
-# one controller, by its role (the menu's Learn ▸ Player n ▸ <controller>): ``@<role>``
-# is completed only by a source that controller publishes — its own schemes as
-# the registry has them, bare for its kind's primary, ``cc@<role>`` for a second
-# desk — so the APC40 cannot complete a learn armed for the FLX4, nor the reverse
-ONLY = "@"
 
 
 def only_want(role: str) -> str:
@@ -178,13 +180,6 @@ PAD_SCHEMES = ("pad", "hat", "axis", "pair", "touch", "motion")  # what can comp
 # written a second time: hands/core.py imports nothing from the package
 # (tests/learn/test_route_table.py::test_the_default_push_depth_agrees_with_the_hands_adapter holds them equal)
 PUSH_DEPTH = 0.25
-# a band lane's push depth. A lane reads u = band / bands.CEIL, ≈ 0.385 for
-# a nominal band, so a `position` row would park the param at ~38 % of its
-# throw and throw the base away, and a push at 0.5 would add 0.19 of the
-# throw per band. A push of 0.12 about the base adds ≈ 0.05 of the throw per
-# nominal band: a shimmer the base shows through, and the depth knob
-# takes it up from there
-LANE_DEPTH = 0.12
 LANE_SCHEME = "lane"        # an analyzer's bands, ``lane@<id>`` (routing_sources.LANE_SCHEME)
 
 
@@ -537,10 +532,6 @@ def _split_pairs(table: Bindings, b: Binding, bare: tuple[str, ...]) -> tuple[li
 
 # ---- a pair that overlaps a mapping asks first ----
 
-KEEP_BOTH, TAKE_OVER, CANCEL = "keep both", "take over", "cancel"
-# where a meta row's step is: the stack, not a promise of the next ⌘Z (a stack just
-# come to may refuse until a change is made on it). `ui.META_SECTIONS`
-META_UNDO = "undo it on the meta controller's stack: mouse over OUTPUT, AUDIO or HANDS"
 
 
 def file_refusal(table) -> str | None:

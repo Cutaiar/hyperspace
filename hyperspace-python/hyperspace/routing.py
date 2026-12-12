@@ -292,6 +292,7 @@ from .params import (
     part_of_id,
 )
 from .patterns import PATTERN_DEPTH  # noqa: F401 — read as routing.PATTERN_DEPTH
+from .routespec import MOD_OPS, TURN_OP
 from .routing_sources import (  # noqa: F401
     _NO_LANES,
     BUILTIN_LANES,
@@ -338,8 +339,6 @@ BANKS: dict[str, type] = {lfo.LFOs.SCHEME: lfo.LFOs,
 # `QUALIFIER`, `base_scheme`, `qualified`, `is_continuous` — is the shared
 # sources' (routing_sources.py), imported above and re-exported
 # from here so no importer changes
-TURN_OP = "turn"                               # writes the base, not an offset
-MOD_OPS = ("push", "position", TURN_OP)        # the performer ops: the Router's rows
 # a closure's undo step outlives its rows by this long: a tracker dropout and the
 # grab's debounce coming back (GRAB_HOLD_S) are the same closure, and a person
 # opening and closing a fist takes longer than this

@@ -132,7 +132,8 @@ from operator import attrgetter
 from typing import Any
 from weakref import WeakKeyDictionary, ref
 
-SETTLE_S = 0.4        # quiet time that ends a step. The knob slew must stay under it.
+from .undospec import BOARD, DEVICE, SETTLE_S
+
 LIMIT = 100           # steps kept; the oldest goes first
 ABSORB_FRAMES = 2     # frames after a restore whose changes are the restore's own
 REL_TOL, ABS_TOL = 1e-9, 1e-12
@@ -1285,8 +1286,6 @@ def push_device(role: str, label: str, *, load: bool = False) -> None:
 
 
 NOTHING_HERE = "nothing to undo here: a playlist's edit is on no stack"
-BOARD = "board"       # what `where` says over the player screen: the meta stack, for moves alone
-DEVICE = "device:"    # …and over an environment device's own controls, `DEVICE` + its role
 
 
 def here() -> Undo | None:

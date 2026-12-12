@@ -68,7 +68,7 @@ PATCH_MODULES = _mods(
     "lfo", "envelope", "adsr", "sequencer", "patterns", "fx", "mandel", "ghost", "handmesh", "masks", "stack", "view",
     "field", "geometry", "fractal", "fractal_gl", "shapeframe", "glsl", "motion", "tapers", "render", "media_tex",
     "segment", "dream", "dreamhook", "media", "previews", "crops", "cropquads", "paramspec", "nodespec",
-    "modspec")
+    "modspec", "routespec")
 # what is set for a performance or an install
 META_MODULES = _mods(
     "deck", "playlist", "players", "duty", "pointer", "app", "devices", "devicelist", "interface_map", "sharedfile", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement",
@@ -79,7 +79,8 @@ META_MODULES = _mods(
 # one module holding both layers' classes, which an import cannot tell apart. `META_NAMES`
 # below stands guard over what a patch module takes from them. DEBT: both-layers-modules
 BOTH_LAYERS = _mods("params", "routing", "routing_sources", "library", "undo", "learn",
-                    "outputs", "groupwords", "hot_slots", "writes", "libraryspec")
+                    "outputs", "groupwords", "hot_slots", "writes", "libraryspec",
+                    "learnspec", "undospec")
 # above both: the panel, the edit layer, the control API and the headless tools, which may
 # read either (`dkit`: the panel's component kit, imported by the panel alone, importing nothing of
 # the package's)

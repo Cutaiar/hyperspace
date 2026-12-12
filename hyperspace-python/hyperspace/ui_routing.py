@@ -132,22 +132,19 @@ from types import SimpleNamespace
 from imgui_bundle import imgui
 
 from . import motion, ui, ui_client, ui_feel, ui_loadable
-from .learn import (
+from .learnspec import (
     CANCEL,
     KEEP_BOTH,
     LANE_DEPTH,
     META_UNDO,
     TAKE_OVER,
 )
-from .library import LOADABLE
-from .modifiers import KINDS as MOD_KINDS
+from .libraryspec import LOADABLE
 from .modifiers import Modifier
 from .motion import Motion
-from .routing import (
-    TURN_OP,
-    Binding,
-    Router,
-)
+from .routespec import MODIFIER_KINDS as MOD_KINDS
+from .routespec import TURN_OP
+from .routing import Binding, Router
 from .surface import Command, picks
 from .surface.picks import undriven
 from .surface.questions import wire_sides

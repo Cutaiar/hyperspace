@@ -1,11 +1,11 @@
 """The knob lab: a window of rotary knob prototypes (`ui_knobs`), to try
 them in the app beside the faders they could stand in for.
 
-Shown while `ui.knob_lab` is on (the SYSTEM section's switch). Its
-values are its own: no param, no route, nothing saved; they start over
-each launch and when the lab's state is reset. Nothing here draws or
-changes a param's control. The switch is turned off through the panel's
-client (`ui_client`), as a command.
+Shown while the panel's `knob_lab` is on (the SYSTEM section's switch, the
+panel's own state as its navigation is: no param, never saved, off at each
+launch). Its values are its own: no param, no route, nothing saved; they
+start over each launch and when the lab's state is reset. Nothing here draws
+or changes a param's control.
 
   `window`   the lab, its own movable window, drawn each frame (Panel._draw)
   `Lab`      what the knobs are set to, kept on the panel as ``_knob_lab``
@@ -18,8 +18,7 @@ from dataclasses import dataclass, field
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client, ui_knobs
-from .surface import Command
+from . import ui, ui_knobs
 from .ui_knobs import Detent, Pickup
 
 MODES = ["off", "sine", "tri", "saw", "square", "noise"]
@@ -30,8 +29,9 @@ ROWS = ("Low", "Mid", "High")
 COLS = ("Gain", "Attack", "Release")
 BANDS = 6
 BAND_KNOBS = ("f", "q", "trim", "exp", "trn", "pre", "post", "atk", "dec", "thr")
-SWITCH = "ui.knob_lab"          # the switch that shows the lab
-LABEL = "Knob lab"              # …and its label
+LABEL = "Knob lab"              # the switch that shows the lab
+SWITCH_TIP = ("Rotary knob prototypes in a window of their own, to try against the "
+       "faders. The lab's knobs are its own: they change no param.")
 
 
 @dataclass
@@ -61,26 +61,19 @@ def lab_of(panel) -> Lab:
     return lab
 
 
-def declare(panel, r) -> None:
-    """`ui.knob_lab`, the switch that shows the lab."""
-    r.toggle(SWITCH, LABEL,
-             lambda: bool(getattr(panel, "knob_lab", False)),
-             lambda on: setattr(panel, "knob_lab", bool(on)), group="ui",
-             persist=False, modulatable=False,
-             tip="Rotary knob prototypes in a window of their own, to try against the "
-                 "faders. The lab's knobs are its own: they change no param.")
-
-
 def switch(panel) -> None:
-    """The lab's switch on the SYSTEM section's row of switches."""
-    client = ui_client.of(panel)
-    if client is not None and client.entry(SWITCH) is not None:
-        ui.beside(ui.check_w(LABEL))
-        panel._check(SWITCH)
+    """The lab's switch on the SYSTEM section's row of switches: the panel's
+    `knob_lab`, set at once."""
+    ui.beside(ui.check_w(LABEL))
+    clicked, on = ui.checkbox(f"{LABEL}##knoblab.switch", bool(getattr(panel, "knob_lab", False)))
+    if clicked:
+        panel.knob_lab = bool(on)
+    if imgui.is_item_hovered():
+        ui.tooltip(SWITCH_TIP)
 
 
 def window(panel) -> None:
-    """The lab, while `ui.knob_lab` is on: a movable window, kept in front
+    """The lab, while the panel's `knob_lab` is on: a movable window, kept in front
     of the panel as the Poi window is; its × turns the switch off."""
     if not getattr(panel, "knob_lab", False):
         return
@@ -105,9 +98,6 @@ def window(panel) -> None:
     finally:
         imgui.end()
     if not shown:
-        client = ui_client.of(panel)
-        if client is not None and client.entry(SWITCH) is not None:
-            client.send(Command("set", SWITCH, {"on": False}), label="knob lab closed")
         panel.knob_lab = False
 
 

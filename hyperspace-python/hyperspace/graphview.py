@@ -133,6 +133,7 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     CABLE_KINDS,
     COL_W,
     DEPTH,
+    FED_BY_NOTHING,
     FIELD,
     FRAME_VKINDS,
     GAP,
@@ -152,6 +153,7 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     OUT_PINS,
     PATCH_SECTION,
     PICTURE,
+    REACHES_NOTHING,
     RENDER_TYPES,
     ROW_H,
     SCALE,
@@ -174,6 +176,9 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     VNode,
     VPort,
     WireRef,
+    _count,
+    _loudest,
+    _short,
     by_section,
     channel_names,
     class_names,
@@ -199,6 +204,8 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     stub_node,
     stub_out,
     stub_pin,
+    summary,
+    switch_pick,
     view_group_of_pin,
     visible,
     voice_of,
@@ -621,10 +628,6 @@ def _port_type(kind: str) -> str:
 # of the old frame's plumbing (`frame`, `fx`, `grounded`, `capture`, the
 # pipelines' composites and ends) is drawn: none of it is a node.
 
-REACHES_NOTHING = "reaches nothing"     # the spec's canvas word for an unreached node
-# a faint node fed by nothing and wired onward (`graph.hungry`) — the
-# words the builder's dormant line and the FX pane say
-FED_BY_NOTHING = f"{rgraph.FED_BY_NOTHING} — {rgraph.WIRE_ITS_INPUT}"
 
 
 def needs_input(n) -> str:
@@ -2388,113 +2391,6 @@ TIP_ROWS = 10              # a bundle's hover lists this many cables, then "+ k 
 EXPAND_TO_EDIT = "expand a node to edit its cables"
 NOTHING_TAKES = "nothing on {label} takes it"
 
-
-
-
-
-
-
-
-
-
-def _short(v: float | None) -> str:
-    return "not live" if v is None else f"{v:.2f}"
-
-
-def _loudest(ports: Iterable[VPort]) -> str:
-    """The line for the loudest live port of `ports` (by |reading|)."""
-    best = max((p for p in ports if p.live is not None), key=lambda p: abs(p.live),
-               default=None)
-    return "nothing live" if best is None else f"> {best.name} {best.live:.2f}"
-
-
-def _count(k: int, noun: str) -> str:
-    return f"{k} {noun}{'' if k == 1 else 's'}"
-
-
-def summary(n: VNode) -> list[str]:
-    """A collapsed node's lines under its title — at most `SUMMARY_LINES`,
-    the same number every frame (only the readings move): what it holds
-    and how much of it is patched, and its live reading (a device's or the
-    analyzer's loudest patched port, a modifier's or an LFO's output, a
-    macro's knob)."""
-    outs = [p for p in n.ports if p.direction == OUT]
-    params = [p for p in n.ports if p.param is not None and p.direction == IN]
-    pics = [p for p in n.ports if p.type in RENDER_TYPES and p.type != rgraph.CAMERA]
-    patched = sum(p.patched for p in n.ports)
-    lines: list[str]
-    if n.kind == "device" and getattr(n.ref, "kind", "") == "audio-in":
-        lines = _interface_lines(n)
-    elif n.kind in ("device", "source"):
-        # "band" here is the plain audio word for one of an analyzer's
-        # parts, not the fixture's name
-        noun = "band" if getattr(n.ref, "kind", "") == "analyzer" else "port"
-        lines = [f"{_count(len(n.ports), noun)} · {patched} patched",
-                 _loudest(p for p in outs if p.patched)]
-        if n.layer:
-            lines.append(f"{n.layer} layer · {'up' if n.up else 'down'}")
-        if n.placeholder:
-            lines.append("not set up on this Mac")
-        elif n.grey:
-            lines.append(n.status.rpartition(" · ")[2] or "not connected")
-    elif n.kind in BANK_SCHEMES:
-        lines = [f"out {_short(outs[0].live if outs else None)}",
-                 f"{_count(len(params), 'knob')} · {sum(p.patched for p in params)} patched"]
-    elif n.kind == SEQ:
-        lines = [f"{_count(len(outs), 'lane')} · {sum(p.patched for p in outs)} patched",
-                 f"{_count(len(params), 'param')} · {sum(p.patched for p in params)} patched"]
-    elif n.kind == "modifier":
-        m = n.ref
-        ins = [a for a in getattr(m, "inputs", ()) if a]
-        out = _short(outs[0].live if outs else None)
-        lines = [f"{getattr(m, 'kind', 'modifier')} · out {out}",
-                 "in " + (", ".join(ins) if ins else "nothing yet"),
-                 f"{_count(len(params), 'param')} · {sum(p.patched for p in params)} patched"]
-    elif n.kind == "macro":
-        knob = next((p for p in n.ports if p.direction == IN), None)
-        subs = len(getattr(n.ref, "subs", ()) or ())
-        lines = [f"knob {_short(knob.live if knob is not None else None)}",
-                 _count(subs, "subscriber")]
-    else:                                   # render, output, group
-        lines = ([f"{_count(len(params), 'param')} · {sum(p.patched for p in params)} patched"]
-                 if params or not pics else [])
-        if pics:
-            lines.append(_count(len(pics), "picture port"))
-        if params:
-            lines.append(_loudest(p for p in params if p.patched))
-        said = getattr(n.ref, "said", "")   # the node's own words
-        if said:
-            lines.insert(0, said)
-        if is_a(n.ref, "SwitchNode"):
-            lines.insert(0, switch_pick(n))
-        if n.faint:                         # unreached, said first
-            lines.insert(0, FED_BY_NOTHING if n.unfed else REACHES_NOTHING)
-    return lines[:SUMMARY_LINES]
-
-
-
-
-def _interface_lines(n: VNode) -> list[str]:
-    """An interface node's lines: how many channels it has, how many
-    analyzers listen, and why it is grey (`channel_names` is its hover's)."""
-    names = channel_names(n)
-    lines = []
-    if names:
-        lines.append(_count(len(names), "channel"))
-    lines.append(_count(n.children, "analyzer"))
-    if n.grey:
-        lines.append(n.status.rpartition(" · ")[2] or "not connected")
-    return lines
-
-
-def switch_pick(n: VNode) -> str:
-    """A switch node's pick in words, from its `select` port's reading
-    (the canvas says which input passes): "picks in3", "off" — "off" too
-    while it reads nothing."""
-    port = next((p for p in n.ports if p.param is not None), None)
-    live = port.live if port is not None else None
-    k = 0 if live is None else round(live * len(rgraph.SWITCH_PORTS))
-    return f"picks in{k}" if 1 <= k <= len(rgraph.SWITCH_PORTS) else "off"
 
 
 

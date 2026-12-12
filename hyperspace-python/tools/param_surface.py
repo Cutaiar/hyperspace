@@ -64,24 +64,14 @@ USAGE = "usage: param_surface.py [--scope all|patch] OUT.json | --scene PATCH.js
 def _meta(reg) -> list[str]:
     """The meta controller's declarations `Deck.build`'s hooks make, as the
     headless rig makes them: the tracker's settings, the outputs' switches,
-    the crossfader, and the panel's `ui.*` when imgui imports. Returns what
-    could not be declared, in words."""
-    missing = []
-    from types import SimpleNamespace
-
+    the crossfader. Returns what could not be declared, in words."""
     from hyperspace import hands
     from hyperspace.deck import Mix, register_xfade
     from hyperspace.overlay import Output
     hands.register(reg, hands.HandSettings.from_config({}))
     Output(None, None).register(reg)
     register_xfade(reg, Mix())
-    try:
-        from hyperspace.ui import Panel
-        Panel._register_panel_params(SimpleNamespace(reg=reg, open=True, cheatsheet=True,
-                                                     desk=True, page=1))
-    except Exception as e:  # noqa: BLE001 — imgui or a font missing here
-        missing.append(f"ui.* (the panel's own params): {type(e).__name__}")
-    return missing
+    return []
 
 
 def _nodes(reg) -> dict[str, list[str]]:

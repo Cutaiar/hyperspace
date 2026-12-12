@@ -61,12 +61,6 @@ def boot(home, show: str | None = None, *, fx=None, sources=None, lfos=None):
         routing.register_desk(reg, table)
         return table
 
-    def panel_setup(reg, view, **handles):
-        # the panel's own params, declared as ui.Panel declares them (no imgui)
-        from hyperspace.ui import Panel
-        Panel._register_panel_params(SimpleNamespace(reg=reg, open=True, cheatsheet=True,
-                                                     desk=True, page=1))
-
     def devices_setup(reg, router, learn, **made):
         r.midi = MidiIO(reg, router.table, inp=inp, out=out, learner=learn)
         return r.midi
@@ -77,7 +71,7 @@ def boot(home, show: str | None = None, *, fx=None, sources=None, lfos=None):
                       clock=(sources.clock if sources is not None and sources.clock
                              is not None else tempo.Clock(now=lambda: r.t)),
                       lfos=lfos if lfos is not None else lfo.LFOs(seed=1),
-                      hands=hands_setup, outputs=outputs_setup, panel=panel_setup,
+                      hands=hands_setup, outputs=outputs_setup,
                       devices=devices_setup, sources=sources)
     # the meta controller's stack, as `MetaController` builds it
     meta_undo = meta_stack(deck)
