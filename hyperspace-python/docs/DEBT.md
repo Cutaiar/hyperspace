@@ -132,6 +132,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the pure leaves `tools/panel_reach.py` names (`PURE`).
 - **Cost while it stays:** the panel cannot run in another process, a second panel cannot be built on the API, and a write the panel makes is not a command: no compare-and-set, no client label on its undo step.
 
+### kinect-pane-device-object
+
+- **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls)
+- **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`) and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`. `tools/panel_reach.py` counts none of it, since a parameter named `dev` is no engine handle, so the module counts no reach.
+- **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed; GRAPH then hands the pane the device's role, not the device.
+- **Cost while it stays:** the pane cannot be drawn in another process, and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
+
 ### panel-copies-of-pure-helpers
 
 - **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/ui_pane.py:write_doc` (a whole write through a temporary file, as `library._write_text` and `sharedfile.put` make one)

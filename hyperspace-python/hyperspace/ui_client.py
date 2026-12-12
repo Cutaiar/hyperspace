@@ -328,6 +328,11 @@ class PanelClient:
         got = self.api.shape(self.me, i)
         return got if isinstance(got, dict) else None
 
+    def cloud_crop(self, role: str) -> dict[str, Any] | None:
+        """The crop of the patch's first cloud node naming device `role`
+        (`Surface.cloud_crop`), read at once; None: no cloud node names it."""
+        return self.api.cloud_crop(self.me, role)
+
     def armed(self) -> str | None:
         """The id a Learn is armed on (`Surface.learning`), read once a frame."""
         if not self._armed:
@@ -674,8 +679,9 @@ def _buttons_down() -> bool:
 
 
 class _PanelDeck:
-    """The deck a panel's own client lands on: its registry, the Learn and the
-    playlist the panel holds and its router's lanes; no table, so no performer."""
+    """The deck a panel's own client lands on: its registry, the Learn, the
+    playlist and the device list the panel holds and its router's lanes; no
+    table, so no performer."""
 
     table = None
 
@@ -693,6 +699,10 @@ class _PanelDeck:
     @property
     def playing(self) -> Any:
         return getattr(self.panel, "playing", None)
+
+    @property
+    def devices(self) -> Any:
+        return getattr(self.panel, "devices", None)
 
 
 def layout_of(panel: Any) -> Layout:

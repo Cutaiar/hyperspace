@@ -12,7 +12,6 @@
  "ui_graph": {"reaches": 1161, "undo": 4},
  "ui_instances": {"reaches": 7, "undo": 0},
  "ui_interface": {"reaches": 36, "undo": 0},
- "ui_kinect": {"reaches": 37, "undo": 0},
  "ui_loadable": {"reaches": 102, "undo": 0},
  "ui_media": {"reaches": 85, "undo": 2},
  "ui_pad": {"reaches": 195, "undo": 0},

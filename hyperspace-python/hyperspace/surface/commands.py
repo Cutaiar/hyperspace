@@ -45,6 +45,10 @@ The verbs and their arguments (`VERBS`):
   is false and its routes unless ``routes`` is; ``sink``: `id` sent out on
   ``port``; ``map``: the picked desk control put on `id`. Learn's verbs
   (`learns`), each a batch of its own, in the ``panel`` role alone.
+- ``request``: Kinect `id` (a device's role) asked for ``kind`` with
+  ``value`` where it takes one; ``place``: its ``near``, ``far``,
+  ``centre``, ``step`` or ``mirror`` for this run. A Kinect's verbs
+  (`kinects`), each a batch of its own, in the ``panel`` role alone.
 - ``light``: the desk LED of the note `id` names (``note:0:59``) at
   ``velocity`` (0–127), where no row of the engine's draws that control: a
   panel's own row on a desk button lights it so. It writes no param and is
@@ -56,8 +60,9 @@ The verbs and their arguments (`VERBS`):
   param and is no undo step.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
-  `id` deleted, with every wire on it. The edit layer's verbs
-  (`graphview.Edit`), each landing the graph section. ``drop`` on a listed
+  `id` deleted, with every wire on it; ``crop``: cloud node `id`'s crop quads
+  are ``quads``, a list of `cropquads` tables (empty: no crop). The edit
+  layer's verbs (`graphview.Edit`), each landing the graph section. ``drop`` on a listed
   device's node (``device:<role>``) asks the device removal instead
   (`questions`): the reply names the question, and nothing is removed until
   it is answered.
@@ -123,6 +128,9 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unbind": ((), ("desk", "routes")),
     "sink": (("port",), ()),
     "map": ((), ()),
+    "request": ((), ("kind", "value")),
+    "place": ((), ("near", "far", "centre", "step", "mirror")),
+    "crop": ((), ("quads",)),
     "light": (("velocity",), ()),
     "claim": (("words",), ()),
     "choose": ((), ("name",)),
@@ -134,10 +142,12 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
+# a Kinect's verbs (`kinects`)
+KINECT_VERBS = ("request", "place")
 # the verbs that may name no id, and those that are a batch of their own
 NO_ID = ("undo", "redo", "select", "disarm")
-ALONE = ("undo", "redo", "answer", *LEARN_VERBS)
-GRAPH_VERBS = ("wire", "unwire", "drop", "spawn")
+ALONE = ("undo", "redo", "answer", *LEARN_VERBS, *KINECT_VERBS)
+GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
 PHASES = ("begin", "perform", "end")
@@ -146,7 +156,8 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "load": ("name",), "step": ("by",), "save_as": ("name",),
                                      "choose": ("name",), "create": ("name",), "append": ("name",),
                                      "remove": ("at", "name"), "dwell": ("at", "name", "value"),
-                                     "play_at_launch": ("on",)}
+                                     "play_at_launch": ("on",),
+                                     "request": ("kind",), "crop": ("quads",)}
 UNITS = ("s", "beats", "bars")
 
 
@@ -186,9 +197,12 @@ class Command:
         missing = [k for k in NEEDS.get(verb, ()) if k not in args]
         if missing:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
-        for k in ("from", "stack", "unit", "name", "want", "port", *(("choice",) if verb == "answer" else ())):
+        words = {"answer": ("choice",), "request": ("kind",)}.get(verb, ())
+        for k in ("from", "stack", "unit", "name", "want", "port", *words):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
+        if verb == "crop" and not isinstance(args["quads"], list):
+            return _bad(f"crop {pid} takes quads as a list of tables, not {args['quads']!r}")
         return cls(verb, pid, args)
 
 
