@@ -234,14 +234,16 @@ def test_route_from_makes_the_row_a_cable_makes_in_one_undo_step(banks, rig):  #
     banks.settle()
     assert banks.u.undo() and list(table.bindings) == before     # one step takes it back
     assert banks.u.status.endswith(f"connect {src.partition(':')[2]} → t.x")   # GRAPH's label
-    # "new LFO": the bank grows by one and the new LFO drives the param, one undo step
+    # "new LFO": the bank grows by one and the new LFO drives the param, an
+    # undo step each: the route goes first, then the LFO
     ids = r.lfos.ids()
     drawn_route_from(panel, r.reg["t.x"], pick="new LFO")
     assert r.lfos.ids() == ids + [5]
     owner = table.owner("t.x")
     assert owner is not None and r.router.lane(owner.source) == ("lfo", 4)
     banks.settle()
-    assert banks.u.undo() and banks.u.status.endswith("add LFO")
+    assert banks.u.undo() and list(table.bindings) == before and r.lfos.ids() == ids + [5]
+    assert banks.u.undo() and banks.u.status.endswith("add lfo")
     assert r.lfos.ids() == ids and list(table.bindings) == before
     # full: greyed, in the bank's words, and a click does nothing
     while r.lfos.can_add():
@@ -342,7 +344,7 @@ def test_a_canvas_route_is_a_row_of_the_patch_table_and_not_of_bindings(rig, mon
     assert rig.lib.is_dirty(LOADABLE)
     assert (table.path.read_bytes() if table.path.exists() else None) == bindings_file
     assert any(r["target"] == p.id for r in rig.lib.loaded_patch.document("Base")["routes"])
-    m = ui_graph.add_modifier(panel, "threshold")
+    m = table.modifier(ui_graph.add_modifier(panel, "threshold"))
     drawn, strip = [], []
     real_row, real_mods = ui_routing._row, ui_routing.modifiers
     monkeypatch.setattr(ui_routing, "_row", lambda pn, r, x, k: drawn.append(x)

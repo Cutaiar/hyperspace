@@ -119,8 +119,8 @@ fix deletes the entry and its pointers.
 
 ### panel-asks-at-once
 
-- **Where:** `hyperspace/ui_client.py:PanelClient.ask`
-- **What it does now:** a command that asks a question or answers one (a device's ``drop``, ``spawn``, ``answer``) lands at once, in the panel's draw, through `Surface.land`, and its reply comes back to the caller; every other command the panel sends is queued to the scene-setter slot (`send`). So the sheet is up, or gone, on the frame of the click, and what the answer landed is said there.
+- **Where:** `hyperspace/ui_client.py:PanelClient.ask`, `PanelClient.would`; `hyperspace/ui_graph.py:_node_said`
+- **What it does now:** a command that asks a question or answers one (a device's ``drop``, ``spawn``, ``answer``), and GRAPH's node verbs (``add_node``, ``set_node``, ``drop``, a picture cable's ``wire``, and the dry ``wire`` a drag asks each frame), lands at once, in the panel's draw, through `Surface.land`, and its reply comes back to the caller; every other command the panel sends is queued to the scene-setter slot (`send`). So the sheet is up, or gone, on the frame of the click, and what the answer landed is said there.
 - **The proper fix:** queue these too, and let the panel's modal and head follow the reply when it arrives (`ClientsDevice.send`'s answer): the sheet stays drawn until the engine says the question opened or closed. Required once the panel runs in its own process.
 - **Cost while it stays:** what an answer writes (a spawn's graph, rows and values; the device list) lands after the frame's devices rather than in step 2, as the panel's own writes did before; the panel cannot ask or answer over a transport.
 
@@ -130,6 +130,13 @@ fix deletes the entry and its pointers.
 - **What it does now:** a client over the wire that watches an analyzer's spectrum (`spectrum@<id>`, `surface.streams`) is sent the whole 240 × 256 history in dB as JSON lists, and the server republishes a session's whole feed whenever anything in it changed, so at 60 Hz that is about 600 KB encoded on the frame thread a frame. The panel reads it in process, as arrays, and pays nothing of this.
 - **The proper fix:** send a spectrum as the columns written since the client's last (a ring delta) or pooled, in a binary frame, encoded off the frame thread, and publish only the ids that changed.
 - **Cost while it stays:** a remote client watching a spectrum costs the engine's frame several milliseconds, so none should until a remote panel needs one.
+
+### route-from-new-two-steps
+
+- **Where:** `hyperspace/ui_graph.py:route_from_new`
+- **What it does now:** the param menu's "Route from ▸ new LFO" (or envelope) adds the voice through the control API's ``add_node``, one undo step of its own, and then routes it through the edit layer's `_act`, a second step: an undo takes the route back first and the new voice with the next.
+- **The proper fix:** one command for both, or a batch that holds a voice's add with the ``route`` verb, once the route lands through the control API too.
+- **Cost while it stays:** one click is two undo steps.
 
 ### panel-reach-ratchet
 

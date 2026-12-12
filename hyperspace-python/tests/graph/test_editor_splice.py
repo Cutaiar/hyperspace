@@ -596,7 +596,7 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     q = _free_param(rig, centred=False)
     push = table.add(Binding("lane@analyzer:4", q.id, "push", 0.3))
     frame(panel, "graph")
-    free = ui_graph.add_modifier(panel, "curve", at=(10, 10))
+    free = rig.router.table.modifier(ui_graph.add_modifier(panel, "curve", at=(10, 10)))
     assert panel.library.loaded_patch.layout[free.id] == [10, 10]
     frame(panel, "graph")
     st = ui_graph._state(panel)
