@@ -8,7 +8,7 @@ offered.
   is built once a `mark`, a number that moves whenever the table's layer,
   serials or rows do; its live part (each lit control's words, light, value
   and node mode, the sequencer page's header, node mode's count) is read at
-  every call. None with no table.
+  every call. With no table, only the deck's words (``table`` false).
 - `control`: what a click on control `source` would do now (the picked
   control's when `source` is None): whether the armed learn takes it, and
   why a click on a param could not put it there (`mappable`). None with no
@@ -254,24 +254,29 @@ def shows(reg: Any, b: Binding, filled: dict[int, bool] | None = None) -> dict[s
             "node": (filled or {}).get(id(b))}
 
 
-def read(surface: Any, deck: Any, meta: Any, regs: Any) -> dict[str, Any] | None:
+def read(surface: Any, deck: Any, meta: Any, regs: Any) -> dict[str, Any]:
     """`deck`'s first desk as the diagram draws it (see the module); `meta`
     the meta controller and `regs` the device list, which say which deck
-    the desk plays."""
+    the desk plays. With no table, only the deck's words (``table`` false)."""
     table = getattr(deck, "table", None)
+    on = getattr(meta, "panel", None)
+    words = {"deck": meta.words(on) if meta is not None else "",
+             "on_air": meta is None or on is meta.on_air,
+             "away": elsewhere(meta, regs, table, on) or ""}
     if table is None:
-        return None
+        return {"table": False, **words}
     mark, rows, fine, tables = _lit(surface, table)
     reg = deck.reg
-    filled = filled_rows(table)
+    nodes = table.node_rows()
+    away = bool(table.node_row_away(nodes[0])) if nodes else False
+    filled = {id(b): away for b in nodes}       # `filled_rows`, of the first desk
     live: dict[str, dict[str, Any]] = {}
     seen: dict[int, dict[str, Any]] = {}
     for g, b in rows.items():
         live[g] = seen.get(id(b)) or seen.setdefault(id(b), shows(reg, b, filled))
-    nodes = table.node_rows()
     page = getattr(table, "page", None)
-    on = getattr(meta, "panel", None)
     return {
+        "table": True,
         "mark": mark,
         "layer": table.layer,
         "layer_words": {lay: layer_word(lay) for lay in (*LAYER_WORDS, "global")},
@@ -281,11 +286,8 @@ def read(surface: Any, deck: Any, meta: Any, regs: Any) -> dict[str, Any] | None
             "row": row_table(fine), "glyphs": [c.glyph for c in apc40.controls(fine.source)],
             "live": shows(reg, fine, filled)},
         "page": page.header() if page is not None and hasattr(page, "header") else None,
-        "node": None if not nodes else {"rows": len(nodes),
-                                        "away": bool(table.node_row_away(nodes[0]))},
-        "deck": meta.words(on) if meta is not None else "",
-        "on_air": meta is None or on is meta.on_air,
-        "away": elsewhere(meta, regs, table, on) or "",
+        "node": None if not nodes else {"rows": len(nodes), "away": away},
+        **words,
         "patch": getattr(getattr(deck, "loaded_patch", None), "current", None),
     }
 

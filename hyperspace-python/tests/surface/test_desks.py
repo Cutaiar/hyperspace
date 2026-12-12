@@ -146,6 +146,29 @@ def test_pick_on_the_fine_button_picks_nothing_and_says_whose_it_is(rig):
     assert _land(rig, Command("pick", args={"idle": 0})).refusal.code == "bad-value"
 
 
+def test_a_pick_or_complete_names_its_control_in_words_and_complete_refuses_fine(rig):
+    lrn = rig.deck.learn
+    for verb in ("pick", "complete"):
+        for source in (5, None, "", ["cc:0:48"]):
+            if verb == "pick" and source is None:
+                continue
+            got = _land(rig, Command(verb, args={"source": source}))
+            assert got.refusal.code == "bad-command", (verb, source)
+    assert lrn.control is None
+    lrn.arm(BRIGHT, "desk")
+    before = len(rig.table.bindings)
+    got = _land(rig, Command("complete", args={"source": FINE}))
+    assert got.refusal.code == "refused" and desks.FINE_OWNS in got.refusal.words
+    assert len(rig.table.bindings) == before and lrn.learning == BRIGHT
+
+
+def test_a_deck_with_no_table_reads_its_words_alone(rig):
+    rig.deck.table = None
+    got = rig.api.desk(rig.panel)
+    assert got == {"table": False, "deck": "", "on_air": True, "away": ""}
+    assert rig.api.desk_offer(rig.panel) is None
+
+
 def test_complete_learns_the_control_in_the_learns_own_step_and_its_words(rig):
     lrn = rig.deck.learn
     d5 = _source("D5")

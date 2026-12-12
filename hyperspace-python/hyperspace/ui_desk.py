@@ -99,7 +99,6 @@ BIG, PANEL = "big", "panel"    # the header's chip: hide the panel / bring it ba
 CLOSE = "×"                # the header's last chip: close the desk (`ui.desk`)
 PICK_S = 20.0              # a picked control lets go by itself after this long with no click
 PICK_MOVE = 12.0           # px the mouse must leave a pick's click by before a click can map
-SAYS_S = 0.5               # how long the labels' texts are kept (a renamed loadable patch shows by then)
 LET_GO_TIP = "click to let go"     # the footer's picked line: on it where it fits, and on hover
 # The offer: where the picked control's list of this loadable patch's
 # params is drawn, in layout units (x, y, w, h) — the right-hand section's
@@ -128,10 +127,16 @@ def _state(panel) -> dict:
     return panel.__dict__.setdefault("_desk_state", {})
 
 
-def _desk(panel) -> dict | None:
-    """The desk as the diagram draws it (`PanelClient.desk`), None with no table."""
+def _read(panel) -> dict | None:
+    """The desk read as it stands (`PanelClient.desk`): with no table, the deck's words alone."""
     c = ui_client.of(panel)
     return c.desk() if c is not None else None
+
+
+def _desk(panel) -> dict | None:
+    """The desk as the diagram draws it (`_read`), None with no table."""
+    d = _read(panel)
+    return d if d is not None and d.get("table") else None
 
 
 def _control(panel, source: str | None = None) -> dict | None:
@@ -1002,7 +1007,7 @@ def diagram(panel) -> None:
     """The desk window: a header (the layer up, the loaded patch, the
     `big` / `panel` chip), then every control at its place — in the room
     `room` gives it."""
-    d = _desk(panel)
+    d = _read(panel)
     x, y, w, h = _room(panel)
     imgui.set_next_window_pos(_v(x, y), imgui.Cond_.always)
     imgui.set_next_window_size(_v(w, h), imgui.Cond_.always)
@@ -1045,7 +1050,7 @@ def _close(panel) -> None:
     panel.desk = False
 
 
-def _header(panel, d: dict | None) -> None:
+def _header(panel, read: dict | None) -> None:
     """One line `HEAD_H` tall: apc40 · the layer up · the loaded patch,
     and the chip at the right. While a control is picked the line says so
     — what is picked, what the next click does, how to let go, the
@@ -1054,7 +1059,8 @@ def _header(panel, d: dict | None) -> None:
     start = imgui.get_cursor_pos()
     full = imgui.get_content_region_avail().x
     end = start.x + full - ui.chip_w(BIG, CLOSE) - 8     # where the words stop: the chips
-    deck, away, deck_red = _deck_words(d)
+    d = read if read is not None and read.get("table") else None
+    deck, away, deck_red = _deck_words(read)
     imgui.set_cursor_pos(_v(start.x, start.y + 3))
     c = picked(panel) if d is not None else None
     line = can = None
@@ -1082,6 +1088,10 @@ def _header(panel, d: dict | None) -> None:
     elif d is None:
         imgui.same_line()
         imgui.text_disabled("no desk table")
+        if deck:
+            imgui.same_line()
+            imgui.text_colored(ui.RED if deck_red else ui.DIM,
+                               ui.fit_text(deck, max(0.0, end - imgui.get_cursor_pos_x())))
     else:
         glob = d["layer"] == "global"
         imgui.same_line()
@@ -1128,10 +1138,11 @@ def _header(panel, d: dict | None) -> None:
     imgui.dummy(_v(1, HEAD_H - imgui.get_style().item_spacing.y))
 
 
-def _body(panel, d: dict | None) -> None:
-    _header(panel, d)
-    if d is None:
+def _body(panel, read: dict | None) -> None:
+    _header(panel, read)
+    if read is None or not read.get("table"):
         return
+    d = read
     shown = lit_cached(panel)
     live = _live(panel, d, shown)
     origin = imgui.get_cursor_screen_pos()

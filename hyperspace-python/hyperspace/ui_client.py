@@ -489,7 +489,8 @@ class PanelClient:
 
     def desk(self) -> dict[str, Any] | None:
         """The first desk as its diagram draws it (`Surface.desk`: the layer up,
-        the lit rows and what each shows), read once a frame. None: no table."""
+        the lit rows and what each shows; ``table`` false, the deck's words
+        alone), read once a frame. None: refused."""
         if not self._desk:
             got = self.api.desk(self.me)
             self._desk = (got if isinstance(got, dict) else None,)

@@ -29,7 +29,8 @@ its own call, so each keeps the Learn's rules and words:
 - ``complete`` (`Learn.learn_control`), named by no id: desk control
   ``source`` completes the armed learn, as a bump of it would; one undo step,
   the Learn's own. Refused while no learn is armed, or one the control
-  cannot complete is.
+  cannot complete is, and on a control the sequencer page holds or the FINE
+  button, in the words ``pick`` says.
 
 A deck with no Learn refuses them all. What a verb said (`Learn.last`) is
 its result's ``said``, and a Learn that refused it once it landed
@@ -47,7 +48,7 @@ from .. import apc40
 from .commands import Command, finite
 from .desks import FINE_OWNS, PAGE_OWNS, is_fine, on_page
 from .read import real
-from .refusal import BAD_VALUE, NO_LEARN, NO_PARAM, Refusal
+from .refusal import BAD_COMMAND, BAD_VALUE, NO_LEARN, NO_PARAM, REFUSED, Refusal
 
 VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
 
@@ -78,12 +79,21 @@ def check(deck: Any, cmd: Command, words: str) -> Callable[[], dict[str, Any]] |
         return Refusal(NO_LEARN, f"{words} has no learn")
     if cmd.verb == "disarm":
         return lambda: (lrn.arm(None), _said(lrn, cmd))[1]
+    if cmd.verb in ("pick", "complete"):
+        source = cmd.args.get("source")
+        if (source is not None or cmd.verb == "complete") and (
+                not isinstance(source, str) or not source):
+            return Refusal(BAD_COMMAND, f"{cmd.verb} names a desk control by its source, "
+                                        f"not {source!r}")
     if cmd.verb == "pick":
         return _pick(deck, lrn, cmd)
     if cmd.verb == "complete":
         source = cmd.args["source"]
         if getattr(lrn, "learning", None) is None:
             return Refusal(NO_LEARN, "no learn is armed: arm one first")
+        owns = _owns(deck, source)
+        if owns is not None:
+            return Refusal(REFUSED, owns)
         if not lrn.accepts(source):
             return Refusal(BAD_VALUE, f"the learn armed on {lrn.learning} takes no {source}")
         return lambda: (lrn.learn_control(source, apc40), _said(lrn, cmd, source=source))[1]
@@ -134,13 +144,20 @@ def _pick(deck: Any, lrn: Any, cmd: Command) -> Callable[[], dict[str, Any]] | R
                 lrn.said(f"{apc40.glyph(was) or was} let go — no click for {idle:.0f} s")
             return _said(lrn, cmd)
         return let_go
+    owns = _owns(deck, source)
+    if owns is not None:          # neither learned nor picked: the Learn says whose it is
+        return lambda: (lrn.said(owns), _said(lrn, cmd, picked=False))[1]
+    return lambda: (lrn.pick(source), _said(lrn, cmd, picked=True))[1]
+
+
+def _owns(deck: Any, source: str) -> str | None:
+    """Whose control `source` is when it is neither picked nor learned (the
+    sequencer page's, the FINE button), in the words the Learn says it; None
+    for any other."""
     table = getattr(deck, "table", None)
     owns = None if table is None else (
         PAGE_OWNS if on_page(table, source) else FINE_OWNS if is_fine(table, source) else None)
-    if owns is not None:          # neither learned nor picked: the Learn says whose it is
-        return lambda: (lrn.said(f"{apc40.glyph(source) or source}: {owns}"),
-                        _said(lrn, cmd, picked=False))[1]
-    return lambda: (lrn.pick(source), _said(lrn, cmd, picked=True))[1]
+    return None if owns is None else f"{apc40.glyph(source) or source}: {owns}"
 
 
 def _said(lrn: Any, cmd: Command, **more: Any) -> dict[str, Any]:

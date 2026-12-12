@@ -446,10 +446,10 @@ class Surface:
         none is. What marks a control the feed does not watch (a trigger)."""
         return learning(self, by)
 
-    def desk(self, by: Client) -> dict[str, Any] | None | Refusal:
+    def desk(self, by: Client) -> dict[str, Any] | Refusal:
         """`by`'s deck's first desk as the on-screen diagram draws it
         (`desks.read`): the layer up, the lit rows and what each shows now;
-        None: the deck has no table. The ``panel`` role's alone."""
+        with no table, only the deck's words. The ``panel`` role's alone."""
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the desk")
         deck = self.deck_of(by)
