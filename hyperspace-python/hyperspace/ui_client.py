@@ -66,6 +66,10 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   diagram draws it and the picked control, read once a frame; what a click
   on another control would do and what a picked control is offered, read
   at once.
+- **The render watch and the meters** (`alerts`, `dream_rate`,
+  `lane_planes`): the red banner's lines and whether a ``dismiss`` lets any
+  go, the dream worker's rate, and the planes an analyzer's lane drives,
+  read at once.
 - **Dragging** (`drag`): a gesture. The first write of a drag begins it,
   each later one performs it (latest-wins: at most one lands a frame), and
   it ends once no button is down and `linger` seconds have passed with no
@@ -96,7 +100,7 @@ colour, as it shows the library's; a page's own news (a player moved) is
 `note`'s, which the footer shows as it shows the library's status.
 
 Imports the control API (`surface`) and, of the rest of
-the engine, only `params`' static words (`Kind`, `Widget`, `RAW_STEPS`)."""
+the engine, only the pure leaf `paramspec`'s words (`Kind`, `Widget`, `RAW_STEPS`)."""
 
 from __future__ import annotations
 
@@ -108,7 +112,7 @@ from typing import Any
 
 from imgui_bundle import imgui
 
-from .params import RAW_STEPS, Kind, Widget
+from .paramspec import RAW_STEPS, Kind, Widget
 from .surface import PANEL, Batch, ClientsDevice, Command, Refusal, Reply, Surface
 
 # the events after which a description read before may be out of date
@@ -213,6 +217,7 @@ class PanelClient:
     _status: tuple[dict[str, Any] | None, ...]
     _decks: tuple[dict[str, Any] | None, ...]
     _wants: tuple[dict[str, Any], ...]
+    _groups: dict[tuple[str, str], dict[str, Any] | None]
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -261,6 +266,7 @@ class PanelClient:
         d.setdefault("_graph", ())              # ((what it was asked with, GRAPH's view),) …
         d.setdefault("_decks", ())              # (the decks as this client sees them,) …
         d.setdefault("_wants", ())              # (what the loaded patch wants and lacks,) …
+        d.setdefault("_groups", {})             # (read, group id) → a group read, this frame
 
     # ---- the frame ----
 
@@ -284,6 +290,7 @@ class PanelClient:
         self._status = ()
         self._graph = ()
         self._decks = self._wants = ()
+        self._groups = {}
         self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching and asked != self.__dict__.get("_subscribed"):
@@ -397,6 +404,19 @@ class PanelClient:
         """The effect files the deck can add, by family (`Surface.effects`); None: refused."""
         got = self.api.effects(self.me, query)
         return got if isinstance(got, dict) else None
+
+    def picker(self) -> list[dict[str, Any]]:
+        """The right-click picker's render items, in their groups' order
+        (`Surface.picker`), read at once; none when refused."""
+        got = self.api.picker(self.me)
+        return got if isinstance(got, list) else []
+
+    def patches(self) -> list[dict[str, Any]] | None:
+        """The library's patches as GRAPH's browser lists them (`Surface.patches`),
+        read at once: it reads their folder, so a page asks it on a poll. None:
+        refused."""
+        got = self.api.patches(self.me)
+        return got if isinstance(got, list) else None
 
     def picture(self, kind: str, pid: str, at: float | None = None) -> dict[str, Any] | None:
         """Picture `pid` of `kind`: its texture handle and cell (`Surface.picture`);
@@ -676,6 +696,19 @@ class PanelClient:
         read at once. None: no table."""
         got = self.api.desk_offer(self.me)
         return got if isinstance(got, dict) else None
+
+    def desk_lines(self) -> dict[str, Any] | None:
+        """The table's MIDI rows as ROUTING lists them, a line each, the picked
+        control's marked (`Surface.desk_lines`), read at once. None: no table."""
+        got = self.api.desk_lines(self.me)
+        return got if isinstance(got, dict) else None
+
+    def params(self, rule: str, **args: Any) -> list[dict[str, Any]]:
+        """The params picker rule `rule` keeps, each as a picker draws it
+        (`Surface.params`: ``ids`` narrows them, ``but`` leaves one out), read
+        at once; none when refused."""
+        got = self.api.params(self.me, rule, **args)
+        return got if isinstance(got, list) else []
     def routing(self, fresh: bool = False) -> dict[str, Any]:
         """The deck's routes, macros, modifiers and sinks as ROUTING draws
         them (`Surface.routing`), read once a frame and again after a write
@@ -698,10 +731,63 @@ class PanelClient:
             self._graph = ((asked, None if isinstance(got, Refusal) else got),)
         return self._graph[0][1]
 
+    def node_menu(self, nid: str) -> dict[str, Any] | None:
+        """What node `nid`'s menu offers (`Surface.node_menu`), read at once;
+        None when refused."""
+        got = self.api.node_menu(self.me, nid)
+        return got if isinstance(got, dict) else None
+
+    def modulators(self, pid: str | None = None) -> dict[str, Any] | None:
+        """The banks' voices and the macros as a picker lists them, marked
+        where they land on `pid` (`Surface.modulators`), read at once; None
+        when refused."""
+        got = self.api.modulators(self.me, pid)
+        return got if isinstance(got, dict) else None
+
+    def onto_refusals(self) -> dict[str, str]:
+        """Why no node may go onto each picture cable of the graph, by cable
+        id (`Surface.onto_refusals`), read at once; none when refused."""
+        got = self.api.onto_refusals(self.me)
+        return got if isinstance(got, dict) else {}
+
+    def inlets(self, kind: str) -> list[str]:
+        """The inlets a node of `kind` takes a cable's picture into (`Surface.inlets`)."""
+        return list(self.api.inlets(kind))
+
+    def group(self, gid: str) -> dict[str, Any] | None:
+        """Group `gid` of the deck's graph as values (`Surface.group`: what it
+        waits for, its boundary in words, a spawn's renames and open pins),
+        read once a frame; None: no such group, or refused."""
+        return self._group_read("group", gid)
+
+    def take_over(self, gid: str) -> dict[str, Any] | None:
+        """What group `gid`'s take-over chip would do (`Surface.take_over`),
+        read once a frame; None: no chip."""
+        return self._group_read("take_over", gid)
+
+    def _group_read(self, read: str, gid: str) -> dict[str, Any] | None:
+        key = (read, gid)
+        if key not in self._groups:
+            got = getattr(self.api, read)(self.me, gid)
+            self._groups[key] = None if isinstance(got, Refusal) else got
+        return self._groups[key]
+
+    def deck_number(self) -> int:
+        """Which deck the panel is on (`Surface.deck_number`), from 1."""
+        return self.api.deck_number(self.me)
+
+    def dive(self, name: str) -> dict[str, Any] | None:
+        """Where the view of shape node `name` is inside its fractal
+        (`Surface.dive`: its ``path`` and whether it is ``inside``), read at
+        once; None for none, or refused."""
+        got = self.api.dive(self.me, name)
+        return got if isinstance(got, dict) else None
+
     def forget_graph(self) -> None:
         """Read the graph again at the next `graph`: the deck moved by a write
         that did not come through this client (GRAPH's edit layer, in place)."""
         self._graph = ()
+        self._groups = {}
 
     def _stale(self, events: list[dict[str, Any]]) -> None:
         """Forget the descriptions this frame's events may have changed, or
@@ -741,6 +827,24 @@ class PanelClient:
         and name (`Surface.gates`); none when refused."""
         got = self.api.gates(self.me, scheme)
         return got if isinstance(got, list) else []
+
+    def lane_planes(self, scheme: str, index: int) -> list[str]:
+        """The rotation planes lane `index` of `scheme` drives (`Surface.lane_planes`),
+        read at once: a meter's tooltip, asked on hover. Empty when refused."""
+        got = self.api.lane_planes(self.me, scheme, index)
+        return got if isinstance(got, list) else []
+
+    def alerts(self) -> dict[str, Any]:
+        """The red banner's lines and whether a ``dismiss`` lets any go
+        (`Surface.alerts`), read at once; nothing when refused."""
+        got = self.api.alerts(self.me)
+        return got if isinstance(got, dict) else {"lines": [], "dismissible": False}
+
+    def dream_rate(self) -> float:
+        """The dream worker's steps a second (`Surface.dream_rate`), read at
+        once; 0.0 with none, or refused."""
+        got = self.api.dream_rate(self.me)
+        return float(got) if isinstance(got, (int, float)) else 0.0
 
     def hands(self, axis: int | None = None) -> dict[str, Any] | None:
         """The hands setup and what the tracker sees now, with axis `axis`'s
@@ -883,15 +987,30 @@ class PanelClient:
             if "text" in c.args:
                 self.pending[c.id] = {"value": c.args["text"], "text": c.args["text"]}
 
-    def ask(self, *commands: Command, label: str = "") -> Reply:
+    def ask(self, *commands: Command, label: str = "", epoch: int | None = None) -> Reply:
         """`commands` as one batch landed now, its reply returned: a question
-        asked, or answered."""
+        asked, or answered, or a graph verb whose nodes the page places.
+        `epoch`: the graph epoch its ids were read under (refused when the
+        graph has moved since)."""
         # DEBT: panel-asks-at-once
-        reply = self.api.land(Batch(self.me.id, tuple(commands), label), self.me)
+        reply = self.api.land(Batch(self.me.id, tuple(commands), label, epoch), self.me)
         self._heard(reply)
         self._routing = ()
         self._graph = ()
+        self._groups = {}
         return reply
+
+    def would(self, *commands: Command, epoch: int | None = None) -> str | None:
+        """Why `commands` as one batch would be refused, asked ``dry``: nothing
+        is written. None when it would land (or ask)."""
+        reply = self.api.land(Batch(self.me.id, tuple(commands), epoch=epoch, dry=True), self.me)
+        return None if reply.ok else (reply.refusal.words if reply.refusal is not None else "")
+
+    def land_choices(self, fixed: str, node: str) -> list[tuple[str, str, str, str | None]]:
+        """The pins of `node` a drag from pin `fixed` could land on, each
+        with why it would be refused (`Surface.land_choices`)."""
+        got = self.api.land_choices(self.me, fixed, node)
+        return [tuple(x) for x in got] if isinstance(got, list) else []
 
     def questions(self) -> list[dict[str, Any]]:
         """The engine's open questions (`Surface.open_questions`), oldest first."""
@@ -994,6 +1113,11 @@ class ParamView:
     @property
     def persist(self) -> bool:
         return self.rec["persist"]
+
+    @property
+    def watched(self) -> bool:
+        """Does the undo history keep this param's base (`undo.watched`)?"""
+        return bool(self.rec.get("watched", False))
 
     @property
     def modulatable(self) -> bool:
@@ -1169,8 +1293,8 @@ class _PanelDeck:
     playlist, the clock, the sequencer and the envelopes, the meta controller,
     the device list (`HeldDevices` when it holds none), the band patches'
     control, the displays' rows, the pad, renderer, view and loaded patch the
-    panel holds and its router's lanes, and the hot reloader, stall log, fade
-    and desk the SYSTEM page reads; no table, so no performer. The media verbs
+    panel holds and its router's lanes, the hot reloader, stall log, fade
+    and desk the SYSTEM page reads, and the render watch the banner reads; no table, so no performer. The media verbs
     and reads reach the panel's media folder and channels, device list,
     outputs, recorder, audio engine and home; the OUTPUT page's read, its
     render window's overlay; GRAPH's canvas pictures, the panel's two
@@ -1286,6 +1410,10 @@ class _PanelDeck:
     @property
     def watchdog(self) -> Any:
         return getattr(self.panel, "watchdog", None)
+
+    @property
+    def render_watch(self) -> Any:
+        return getattr(self.panel, "render_watch", None)
 
     @property
     def fade(self) -> Any:

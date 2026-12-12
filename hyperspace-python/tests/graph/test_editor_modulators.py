@@ -168,12 +168,12 @@ def test_banks_add_and_remove_voices_in_one_undo_step_and_keep_their_gaps(page):
     depth = len(page.u.stack)
     assert ui_graph.remove_node(panel, "env.1") == graphview.LANE_ENV_KEPT.format(label="env 1")
     assert r.envs.ids() == [1, 2, 3, 4, 5] and len(page.u.stack) == depth   # no step
-    assert ui_graph.voice_refusal(ui_graph.view_of(panel).node("env.5")) is not None
+    assert ui_graph.voice_refusal(panel, ui_graph.view_of(panel).node("env.5")) is not None
     nid = ui_graph.add_voice(panel, "env", at=(10, 20))
     assert nid == "env.6" and r.envs.ids() == [1, 2, 3, 4, 5, 6]
     page.settle()
     assert ui_graph.view_of(panel).node("env.6").kind == "env"
-    assert ui_graph.voice_refusal(ui_graph.view_of(panel).node("env.6")) is None
+    assert ui_graph.voice_refusal(panel, ui_graph.view_of(panel).node("env.6")) is None
     assert ui_graph.remove_node(panel, "env.6") is None and 6 not in r.envs
     page.settle()
     assert page.u.undo() and r.envs.ids() == [1, 2, 3, 4, 5, 6]

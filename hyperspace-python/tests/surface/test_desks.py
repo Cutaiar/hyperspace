@@ -1,9 +1,9 @@
 """The desk through the control API: a panel reads the first desk as its
 diagram draws it (the layer up, the lit rows, what each shows now, a mark
 that moves with the table), what a click on a control would do and what a
-picked control is offered; and picks a control, lets it go and completes an
-armed learn with Learn's verbs, in the Learn's words. A performer may do
-none of it."""
+picked control is offered, and the table's MIDI rows as ROUTING lists them;
+and picks a control, lets it go and completes an armed learn with Learn's
+verbs, in the Learn's words. A performer may do none of it."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from support.undo import DT, SETTLE, boot, labels
 
 from hyperspace import apc40spec, surface, undo
 from hyperspace.routing import Binding, desk_target
-from hyperspace.surface import Batch, ClientsDevice, Command, desks
+from hyperspace.surface import Batch, ClientsDevice, Command, desks, rows
 
 BRIGHT = "shape.1.bright"
 
@@ -201,3 +201,67 @@ def test_the_verbs_read_from_json():
         "pick", args={"source": "cc:0:48"})
     assert Command.from_json({"verb": "complete"}).code == "bad-command"
     assert Command.from_json({"verb": "pick", "source": 3}).code == "bad-command"
+
+
+SECTIONS = ("desk", "dark", "invariant", "global")
+
+
+def test_routings_lines_are_the_patch_rows_the_dark_controls_and_the_meta_controllers(rig):
+    table = rig.table
+    got = rig.api.desk_lines(rig.panel)
+    assert got["layer"] == "preset" and got["picked"] is None and got["away"] == ""
+    desk, midi = table.desk(), table.midi()
+    assert [(ln["source"], ln["target"], ln["op"]) for ln in got["desk"]] == [
+        (b.source, b.target, rows.op_words(b)) for b in desk] and desk
+    first = desk[0]
+    ln = got["desk"][0]
+    assert ln["glyph"] == rows.glyph(table, first) and ln["says"] == first.describe()
+    assert ln["name"] == desks.control_name(table, first) != first.describe()     # Akai's words
+    assert ln["exists"] and ln["layer"] == "preset"
+    assert [x["source"] for x in got["invariant"]] == [b.source for b in midi if b.layer is None]
+    assert [x["source"] for x in got["global"]] == [b.source for b in midi if b.layer == "global"]
+    assert [x["source"] for x in got["dark"]] == [f.source for f in desks.unmapped(table)]
+    assert not any(x["marked"] for s in SECTIONS for x in got[s])
+    assert rig.api.desk_lines(rig.panel)["desk"] == got["desk"]           # the same, read again
+    assert _land(rig, Command("unmap", first.target, {"source": first.source})).ok
+    again = rig.api.desk_lines(rig.panel)
+    assert len(again["desk"]) == len(desk) - 1 and len(again["dark"]) == len(got["dark"]) + 1
+    assert any(Binding(x["source"], "").overlaps(first) for x in again["dark"])
+
+
+def test_the_picked_controls_line_is_marked_on_the_layer_that_is_up(rig):
+    table, lrn = rig.table, rig.deck.learn
+    first = table.desk()[0]
+    lrn.pick(first.source)
+    got = rig.api.desk_lines(rig.panel)
+    assert got["picked"] == first.source
+    assert [x["source"] for x in got["desk"] if x["marked"]] == [first.source]
+    assert not any(x["marked"] for s in ("invariant", "global") for x in got[s])
+    table.set_layer("global")                       # SHIFT on: the patch layer's lines are not up
+    assert not any(x["marked"] for x in rig.api.desk_lines(rig.panel)["desk"])
+    table.set_layer("preset")
+    inv = next(b for b in table.midi() if b.layer is None)
+    lrn.pick(inv.source)                            # an invariant row: marked on either layer
+    for layer in ("preset", "global"):
+        table.set_layer(layer)
+        got = rig.api.desk_lines(rig.panel)
+        assert inv.source in {x["source"] for x in got["invariant"] if x["marked"]}
+        assert not any(x["marked"] for x in got["desk"])
+    table.set_layer("preset")
+    lrn.pick(None)
+    assert not any(x["marked"] for s in SECTIONS for x in rig.api.desk_lines(rig.panel)[s])
+
+
+def test_a_desk_line_on_a_param_the_registry_lacks_says_so(rig):
+    table = rig.table
+    first = table.desk()[0]
+    first.target = "shape.9.gone"
+    got = rig.api.desk_lines(rig.panel)
+    assert [x["exists"] for x in got["desk"] if x["target"] == "shape.9.gone"] == [False]
+
+
+def test_a_performer_reads_no_lines_and_a_deck_with_no_table_has_none(rig):
+    t = rig.api.hello("telephone")
+    assert rig.api.desk_lines(t).code == "role"
+    bare = surface.Surface(deck=type("D", (), {"reg": rig.reg})())
+    assert bare.desk_lines(bare.hello("panel", role=surface.PANEL)) is None

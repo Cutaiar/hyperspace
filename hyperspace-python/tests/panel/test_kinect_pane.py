@@ -10,6 +10,7 @@ from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
 from hyperspace import crops, devices, graphview, kinect, ui, ui_client, ui_graph, ui_kinect, undo
+from hyperspace import graph as rgraph
 
 # a window of its own: "side" is tests/panel/test_selection.py's, and a layout saved under it (imgui.ini) reaches that test
 PANE_WINDOW = "kinect.pane.test"
@@ -438,13 +439,17 @@ def test_a_cloud_s_side_pane_picks_its_device(rig, monkeypatch):
     e = ui_graph.render_edit(rig.panel)
     assert graphview.render_add(e, "cloud") is None
     name = e.added
-    monkeypatch.setattr(graphview, "cloud_devices", lambda edit: [Dev.role])
+    monkeypatch.setattr(rgraph, "cloud_roles", lambda source: (Dev.role,))
     frame(rig.panel, "graph")
     cloud = ui_graph._state(rig.panel)["view"].node(f"render:{name}")
-    d = Pane(rig, monkeypatch, Dev(), ui_graph.SIDE_W, height=2600, shown=cloud).d
+    pane = Pane(rig, monkeypatch, Dev(), ui_graph.SIDE_W, height=2600, shown=cloud)
+    d = pane.d
     assert ui_graph.CLOUD_DEVICE_KEY in d.rects
     assert graphview.cloud_device(ui_graph.render_edit(rig.panel), name) == ""
     d.run(d.pick(ui_graph.CLOUD_DEVICE_KEY, 0))
     assert graphview.cloud_device(ui_graph.render_edit(rig.panel), name) == Dev.role
+    frame(rig.panel, "graph")                   # the next read names the device it draws
+    pane.shown = ui_graph._state(rig.panel)["view"].node(f"render:{name}")
+    assert pane.shown.words.device == Dev.role
     d.run(d.pick(ui_graph.CLOUD_DEVICE_KEY, 1))
     assert graphview.cloud_device(ui_graph.render_edit(rig.panel), name) == ""

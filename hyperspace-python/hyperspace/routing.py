@@ -291,6 +291,7 @@ from .params import (
     part_of,
     part_of_id,
 )
+from .patterns import PATTERN_DEPTH  # noqa: F401 — read as routing.PATTERN_DEPTH
 from .routing_sources import (  # noqa: F401
     _NO_LANES,
     BUILTIN_LANES,
@@ -476,16 +477,6 @@ KEY_NEW_ROWS = (
 # stop when depth · (CEIL · 8 / CEIL) · 2 · ROT_RATE_MAX = CEIL · DRIVE · 8
 # →  depth = DRIVE · CEIL / (2 · ROT_RATE_MAX) = 1/16
 ROT_DEPTH = DRIVE * CEIL / (2 * ROT_RATE_MAX)
-# the factory's depth on lane i → pattern.1.mod.i. A push moves
-# the input by depth · u of its 0–2.6 range, and u = out / CEIL with CEIL
-# also 2.6, so on the input's own scale the offset is depth · out: a band at
-# nominal (out 1) lifts its input by 0.35, a hard transient near the
-# asymptote (out ≈ 2.5) by ≈ 0.87 — to ≈ 1.9 on the base of 1, short of the
-# 2.6 end with room for a macro to double it. At depth 1 (the reference's
-# u_bands = out) a nominal band already put an input at 2.0 and anything
-# loud pinned every input at 2.6 on every pattern. The pattern panel's
-# "+ SUB" offer routes at this depth too (ui_pattern)
-PATTERN_DEPTH = 0.35
 
 
 class Owned(Exception):

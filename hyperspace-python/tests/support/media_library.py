@@ -76,6 +76,12 @@ class FakeDevices:
     def __iter__(self):
         return iter(())
 
+    def midi_roles(self):
+        return []
+
+    def primaries(self):
+        return {}
+
     def media_feeds(self):
         return dict(self.feeds)
 

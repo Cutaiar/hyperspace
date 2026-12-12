@@ -192,3 +192,27 @@ def test_the_footer_rates_are_whole_and_read_twice_a_second(rig):  # noqa: F811
     assert panel._rates(60.0, now=20.0) == ("60 FPS", "dream 7 FPS")
     worker.stats = lambda: {"hz": 0.0}
     assert panel._rates(60.0, now=30.0) == ("60 FPS", "")
+
+
+def test_the_banner_says_the_render_watch_and_its_dismiss_lands_the_next_frame(rig):  # noqa: F811
+    class Watch:
+        def __init__(self):
+            self.kept = ["output 2 is covered"]
+
+        def alerts(self):
+            return ["render stalled", *self.kept]
+
+        @property
+        def dismissible(self):
+            return bool(self.kept)
+
+        def dismiss(self):
+            self.kept = []
+
+    panel = rig.panel
+    panel.render_watch, panel.dream_error = Watch(), "no dream worker"
+    assert panel.alerts() == ["render stalled", "output 2 is covered", "no dream worker"]
+    panel.dismiss_alerts()
+    assert panel.alerts() == ["render stalled", "output 2 is covered"]   # the verb lands next frame
+    frame(panel)
+    assert panel.alerts() == ["render stalled"]                          # a live stall stays

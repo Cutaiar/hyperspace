@@ -333,7 +333,8 @@ def _a_route_at_rest_says_so_and_comes_back(rig):
     c = _route_cable(rig, route)
     assert c.off and graphview.NODE_MODE_HOLDS in c.label
     h = next(x for x in rig.nd1.held() if x.role == rig.desk.role)
-    assert ui_graph.RESTING.format(n=1, s="") in ui_graph.node_mode_words(rig.nd1, h, node)
+    assert ui_graph.RESTING.format(n=1, s="") in ui_graph.node_mode_words(
+        rig.nd1, h, node, view_of(rig.one, rig.devs))
     rig.nd1.leave(rig.desk.role)
     c = _route_cable(rig, route)
     assert not c.off and graphview.NODE_MODE_HOLDS not in c.label
@@ -356,7 +357,7 @@ def _a_route_a_loop_will_cut_is_promised_nothing(rig):
         assert "a loop needs a delay" in c.label
         graphview.refresh(view, rig.one.reg, router, None)
     h = next(x for x in rig.nd1.held() if x.role == rig.desk.role)
-    assert not any("at rest" in w for w in ui_graph.node_mode_words(rig.nd1, h, "lfo.1"))
+    assert not any("at rest" in w for w in ui_graph.node_mode_words(rig.nd1, h, "lfo.1", view))
     rig.nd1.leave(rig.desk.role)
     assert key in router.modgraph_cut                       # …as it said
     assert key in router.modgraph_stays_cut
@@ -493,7 +494,8 @@ def test_the_pane_counts_this_desks_resting_routes(rig):
     rig.nd1.enter(rig.desk.role, node)
     assert theirs in rig.one.table.node_held()      # held, by the other desk, on the other node
     h = next(x for x in rig.nd1.held() if x.role == rig.desk.role)
-    assert ui_graph.RESTING.format(n=1, s="") in ui_graph.node_mode_words(rig.nd1, h, node)
+    assert ui_graph.RESTING.format(n=1, s="") in ui_graph.node_mode_words(
+        rig.nd1, h, node, view_of(rig.one, rig.devs))
 
 
 def test_the_on_screen_desk_shows_the_node_row(rig):

@@ -353,6 +353,9 @@ def test_a_description_by_id_says_what_a_control_needs_and_leaves_out_an_unknown
     assert speed["marks"]["notches"] == [real.taper.unity / real.taper.steps]
     assert speed["ends"] == [real.fmt(real.lo), real.fmt(real.hi)]
     assert got["band.ctl.gain"]["alias"] and got["band.ctl.gain"]["target"] == "band.analyzer.gain"
+    # whether the undo history keeps the base: an alias's never, a saved param's
+    assert speed["watched"] == undo.watched(real) and speed["watched"]
+    assert got["band.ctl.gain"]["watched"] is False
     assert json.loads(json.dumps(got)) == got
 
 

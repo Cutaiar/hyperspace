@@ -50,7 +50,7 @@ from pathlib import Path
 from imgui_bundle import imgui
 
 from . import ui_client, ui_nav
-from .library import LOADABLE
+from .libraryspec import LOADABLE
 from .surface import Command
 from .surface.refusal import FAILED
 

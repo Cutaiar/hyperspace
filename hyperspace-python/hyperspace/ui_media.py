@@ -60,12 +60,8 @@ from dataclasses import dataclass
 from imgui_bundle import imgui
 
 from . import ui, ui_client
-from .media.adapters import VIDEO_EXT
-from .media.channels import BIN, EMPTY
-from .media.live import HOLD_S
-from .media.panel import OFF_PAGE
-from .media.source import FETCHING, MISSING, READY
-from .media.still import STILL_EXT
+from .media.spec import BIN, EMPTY, FETCHING, MISSING, OFF_PAGE, READY, STILL_EXT, VIDEO_EXT
+from .media.spec import LIVE_HOLD_S as HOLD_S
 from .surface import Command
 
 STATE = "_media_page"      # the panel's attribute: survives a reload of this module

@@ -23,46 +23,52 @@ def landed(rig):  # noqa: F811
 
 def test_each_group_edit_is_one_undo_step_on_the_loaded_patch(rig):  # noqa: F811
     pre = rig.lib.loaded_patch
-    e, u = landed(rig)
+    _, u = landed(rig)
     clock = [10.0]
 
-    def step(do):
-        """`do` is one undo step that dirties the patch, undoes to the state before it and
-        redoes to the state after."""
+    def step(do, label):
+        """`do` is one undo step named `label` that dirties the patch, undoes to the state
+        before it and redoes to the state after."""
         clock[0] += 2
         u.tick(clock[0])
         was, n = state(rig), len(u.stack)
-        assert do() is None
+        got = do()
         clock[0] += 2
         u.tick(clock[0])
-        assert len(u.stack) == n + 1 and pre.is_dirty()
+        assert len(u.stack) == n + 1 and pre.is_dirty() and u.stack[-1].label == f"panel: {label}"
         now = state(rig)
         assert u.undo() and state(rig)[1:4] == was[1:4]     # layout, groups, section
         assert u.redo() and state(rig)[1:4] == now[1:4]
+        return got
 
     pre.layout.update({"render:acid.1": [10, 20], "render:wobble.1": [30, 40]})
-    made = []
-    step(lambda: made.append(e.group(MEMBERS, "pair")))
-    (entry, said), = made
-    assert said == [] and entry["nodes"] == MEMBERS and entry["open"] is False
-    assert pre.groups == [entry] and e.said == graphview.GROUPED.format(n=2, s="s", name="pair")
-    gid = entry["id"]
+    gid = step(lambda: ui_graph.group_nodes(rig.panel, MEMBERS), "group 2 nodes")
+    (entry,) = pre.groups
+    assert entry["id"] == gid and entry["nodes"] == MEMBERS and entry["open"] is False
+    assert ui_graph._state(rig.panel)["said"] == graphview.GROUPED.format(
+        n=2, s="s", name=entry["name"])
 
-    step(lambda: e.rename_group(gid, "duo"))
+    assert step(lambda: ui_graph.rename_group(rig.panel, gid, "duo"),
+                f"rename {entry['name']} to duo") is None
     assert pre.groups[0]["name"] == "duo"
-    assert e.rename_group(gid, "  ") == graphview.GROUP_NEEDS_NAME
+    assert ui_graph.rename_group(rig.panel, gid, "  ") == graphview.GROUP_NEEDS_NAME
     n = len(u.stack)
-    assert e.rename_group(gid, "duo") is None and len(u.stack) == n     # the same name: no step
+    assert ui_graph.rename_group(rig.panel, gid, "duo") is None
+    u.tick(clock[0] + 2)
+    assert len(u.stack) == n                                # the same name: no step
 
-    step(lambda: e.set_open(gid, True))
+    assert step(lambda: ui_graph.set_open(rig.panel, gid, True), "open duo") is None
     assert pre.groups[0]["open"] is True
     n = len(u.stack)
-    assert e.set_open(gid, True) is None and len(u.stack) == n
+    assert ui_graph.set_open(rig.panel, gid, True) is None
+    u.tick(clock[0] + 2)
+    assert len(u.stack) == n
 
-    step(lambda: e.ungroup(gid))
+    assert step(lambda: ui_graph.ungroup(rig.panel, gid), "ungroup duo") is None
     assert pre.groups == []
-    assert e.ungroup(gid) == graphview.NO_GROUP.format(gid=gid)
-    assert e.rename_group("group.9", "x") == graphview.NO_GROUP.format(gid="group.9")
+    assert ui_graph.ungroup(rig.panel, gid) == graphview.NO_GROUP.format(gid=gid)
+    assert ui_graph.rename_group(rig.panel, "group.9", "x") == graphview.NO_GROUP.format(
+        gid="group.9")
 
 
 @pytest.mark.parametrize("node", [
