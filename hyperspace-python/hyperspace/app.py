@@ -101,6 +101,7 @@ from . import (
     ui_client,
     ui_kit,
     ui_media,
+    ui_nav,
 )
 from . import ghost as ghosts
 from . import graph as rgraph
@@ -123,6 +124,7 @@ from .imgui_gl import ControlRenderer
 from .learn import Learn
 from .library import NO_LIBRARY, Library
 from .library import home as library_home
+from .library import install_saver as library_saver
 from .media import pool as media_pool
 from .media import proxy as media_proxy
 from .media import publish, record
@@ -1459,6 +1461,31 @@ def _open_awake(cfg: dict):
     return awake
 
 
+def _key_chords(router: Any) -> list[tuple[str, frozenset[str]]]:
+    """The table's key rows as (key name, modifiers): what the panel's own
+    key rows settle a chord with (`ui_nav.keys`)."""
+    of = getattr(getattr(router, "table", None), "of", None)
+    return [(b.key_name.upper(), b.modifiers) for b in of("key")] if of is not None else []
+
+
+class FrameKeys:
+    """One frame's view of `Keys`: each key's edge read once and kept, so
+    the table's key rows and the panel's (`ui_nav.keys`) both see a press;
+    the modifiers and holds as `Keys` reads them."""
+
+    def __init__(self, keys: Any):
+        self.keys, self.edges = keys, {}
+
+    def pressed(self, key: int) -> bool:
+        got = self.edges.get(key)
+        if got is None:
+            got = self.edges[key] = self.keys.pressed(key)
+        return got
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.keys, name)
+
+
 class Keys:
     """Edge detection and hold timing over polled key state, across both windows.
 
@@ -2050,7 +2077,13 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
             for key, by in ((glfw.KEY_LEFT_BRACKET, -1), (glfw.KEY_RIGHT_BRACKET, 1)):
                 if keys.pressed(key) and (view := hist.step(by)) is not None:
                     go_view(h.panel, view)
-    on_keys.router.keys(keys)   # key rows: B / ⇧B, R, F1–F8 / ⇧F1–F8, and the rest
+    # key rows: the table's (B / ⇧B, R, F1–F8 / ⇧F1–F8, and the rest) and the
+    # panel's own (H, the number row, - and =: `ui_nav`), over one frame's edges
+    # so a key both name is pressed for both, settled as one chord
+    edges = FrameKeys(keys)
+    on_keys.router.keys(edges, beside=ui_nav.key_chords(h.panel))
+    if h.panel is not None:
+        ui_nav.keys(h.panel, edges, beside=_key_chords(on_keys.router))
     # ↑/↓ ride depth4 toward its range limit, accelerating with hold
     for key, sgn in ((glfw.KEY_UP, 1.0), (glfw.KEY_DOWN, -1.0)):
         hold = keys.held(key, now)
@@ -2664,14 +2697,17 @@ def main(argv: list[str] | None = None) -> None:
     # scene-setter slot, on the deck its pointer is on (a new one: the panel's). The
     # panel is one of its clients, on its own pointer
     api = control_api.Surface(meta=meta)
-    # what the media verbs and reads reach: the folder, the device list, the
-    # outputs, the recorder, the audio engine and where this Mac's NDI out is kept
-    api.folder, api.devices, api.outputs = media.folder, device_reg, panel.outputs
+    api.devices, api.control = device_reg, control      # what a removal question asks over
+    # what the media verbs and reads reach besides: the folder, the outputs, the
+    # recorder, the audio engine and where this Mac's NDI out is kept
+    api.folder, api.outputs = media.folder, panel.outputs
     api.recorder, api.audio, api.home = panel.recorder, audio, panel.publish_home
     device_reg.clients = control_api.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, device_reg.clients, meta.panel_pointer,
         held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)))
+    # a save no panel asked for (the desk's, a key's, the bank's) writes this panel's layout
+    library_saver(panel.client.layout)
     node_desk.install(meta, device_reg)     # what each deck's patch points its desks at
     # who holds what names a pad's rows, so the list is read again when it
     # changes; a mapping on either deck moves the controller mapped
@@ -2746,6 +2782,10 @@ def main(argv: list[str] | None = None) -> None:
     panel.config_error = cfg.get("error", "")   # a config.toml that would not parse
     if router.table.said:                       # what the launch found in bindings.json
         cfg["notes"].append(router.table.said)
+    # the panel's own rows (navigation.json): its keys, and its desk buttons
+    panel.nav = ui_nav.Table.load(home / ui_nav.FILE, cfg.get("midi", {}).get("profile", "apc40"))
+    if panel.nav.said:
+        cfg["notes"].append(panel.nav.said)
     # …or that wants a section renamed, and what the device list did since
     # (the registry appends to this very list, so the page follows)
     panel.config_notes = cfg["notes"]
