@@ -306,11 +306,14 @@ class Surface:
         (`library.trash`). It lists a folder: asked on a poll."""
         return libverbs.trash(self, by)
 
-    def lines(self, by: Client) -> dict[str, Any] | Refusal:
+    def lines(self, by: Client, *, dirty: bool = True) -> dict[str, Any] | Refusal:
         """The library's warning, error and status lines on `by`'s deck, and
-        its install as the panel shows it (`library.lines`). Cheap enough to
-        read a frame."""
-        return libverbs.lines(self, by)
+        its install as the panel shows it (`library.lines`), whether the
+        install moved off its file only with `dirty`. Cheap enough to read a
+        frame."""
+        if not isinstance(dirty, bool):
+            return Refusal(BAD_VALUE, f"lines takes dirty as true or false, not {dirty!r}")
+        return libverbs.lines(self, by, dirty=dirty)
 
     def playlist(self, by: Client) -> dict[str, Any] | Refusal:
         """The list the meta controller plays, as the panel shows it
@@ -526,6 +529,34 @@ class Surface:
         none is. What marks a control the feed does not watch (a trigger)."""
         return learning(self, by)
 
+    def learn_state(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """`by`'s deck's Learn as the panel's lines and menu say it
+        (`learns.reading`): what is armed, what the last verb said, what can
+        complete a learn here; None: the deck has no Learn. The ``panel``
+        role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the learn")
+        deck = self.deck_of(by)
+        return learns.reading(deck, self._devices(deck))
+
+    def undo_said(self, by: Client) -> dict[str, Any] | Refusal:
+        """What the undo stack that spoke last said, of `by`'s deck's and the
+        meta controller's: ``status`` its words ("undid Brightness 1.20× →
+        0.85×", "nothing to undo") and ``at`` the frame clock when it said
+        them, which tells the same words said twice apart. The ``panel``
+        role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the undo's line")
+        deck = self.deck_of(by)
+        stacks = [x for x in (self._stack(deck, "deck"), self._stack(deck, "meta")) if x is not None]
+        u = max(stacks, key=lambda x: getattr(x, "said_at", 0.0), default=None)
+        return {"status": getattr(u, "status", "") or "", "at": getattr(u, "said_at", 0.0)}
+
+    def shape_menu(self, by: Client) -> list[dict[str, Any]]:
+        """The catalog as a shape node's form menu groups it (`read.shape_menu`):
+        the build's, so every role may read it."""
+        return shape_menu()
+
     def desk(self, by: Client) -> dict[str, Any] | Refusal:
         """`by`'s deck's first desk as the on-screen diagram draws it
         (`desks.read`): the layer up, the lit rows and what each shows now;
@@ -551,10 +582,6 @@ class Surface:
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the desk")
         return desks.offer(self, self.deck_of(by))
-    def shape_menu(self, by: Client) -> list[dict[str, Any]]:
-        """The catalog as a shape node's form menu groups it (`read.shape_menu`):
-        the build's, so every role may read it."""
-        return shape_menu()
 
     def shape(self, by: Client, i: Any) -> dict[str, Any] | Refusal:
         """Shape `i` of the catalog, by the index a shape node's form holds

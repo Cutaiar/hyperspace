@@ -297,6 +297,28 @@ def test_rows_say_a_route_a_desk_control_and_a_switched_off_route_in_the_panels_
     assert rig.api.rows(rig.panel, "nope").code == "bad-command"
 
 
+def test_rows_name_a_desk_rows_control_and_op_a_meta_rows_layer_and_the_sinks(rig):
+    rig.table.add(Binding("cc:5:77", BRIGHT, "set", 0.5))
+    rig.table.bindings.append(Binding("cc:5:78", BRIGHT, "abs", layer="global"))
+    rig.table.bindings.append(Binding(f"param:{BRIGHT}", "bridge:3", "send", enabled=False))
+    got = rig.api.rows(rig.panel, [BRIGHT])[BRIGHT]
+    (desk,) = [r for r in got["desk"] if r["source"] == "note:0:94"]
+    assert (desk["words"], desk["name"], desk["op_words"]) == ("B16", "B16 (▲)", "step +3")
+    meta = {r["source"]: r for r in got["meta"]}
+    assert (meta["cc:5:77"]["layer"], meta["cc:5:77"]["op_words"]) == (None, "set 0.5")
+    assert meta["cc:5:78"]["layer"] == "global"
+    assert got["sinks"] == [{"target": "bridge:3", "enabled": False}]
+
+
+def test_rows_on_a_deck_with_a_learn_and_no_router_read_the_learns_table(rig):
+    rig.table.add(Binding("cc:5:77", BRIGHT, "set", 0.5))
+    deck = NS(reg=rig.reg, learn=NS(table=rig.table), router=None, table=None)
+    api = surface.Surface(deck=deck)
+    panel = api.hello("panel", role=surface.PANEL)
+    got = api.rows(panel, [BRIGHT])[BRIGHT]
+    assert "cc:5:77" in [r["source"] for r in got["desk"] + got["meta"]]
+
+
 def test_a_source_is_named_as_its_adapter_names_it_and_one_the_deck_lacks_is_none(rig):
     names = rig.control.lst.chain.band_names
     assert rig.api.source(rig.panel, lane=0) == {"source": "lane@analyzer:0", "name": names[0]}

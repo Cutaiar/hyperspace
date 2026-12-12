@@ -349,10 +349,11 @@ class PanelClient:
         got = self.api.trash(self.me)
         return got if isinstance(got, list) else None
 
-    def lines(self) -> dict[str, Any] | None:
-        """The library's warning, error and status lines and its install
-        (`Surface.lines`); None: refused."""
-        got = self.api.lines(self.me)
+    def lines(self, *, dirty: bool = True) -> dict[str, Any] | None:
+        """The library's warning, error and status lines, how many times each
+        was said, and its install (`Surface.lines`), whether it moved off its
+        file only with `dirty`; None: refused."""
+        got = self.api.lines(self.me, dirty=dirty)
         return got if isinstance(got, dict) else None
 
     def key_fires(self, key: str, held: frozenset[str], beside: frozenset[str] = frozenset()) -> bool:
@@ -421,6 +422,15 @@ class PanelClient:
                 self._live.add(pid)
                 self._fresh.add(pid)
         return got
+
+    def target(self, pid: str) -> str | None:
+        """The param alias `pid` currently stands for (`Surface.describe`'s ``target``),
+        read at once: a description is kept, and an alias's target moves with
+        the band selected. `pid` itself for a param that is no alias; None: the
+        deck has no such param."""
+        read = self.api.describe(self.me, [pid])
+        got = read.get(pid) if isinstance(read, dict) else None
+        return None if got is None else got.get("target", pid)
 
     def view(self, pid: str) -> ParamView | None:
         """`pid` as a control reads it (`ParamView`): its description and what
@@ -547,6 +557,19 @@ class PanelClient:
             self._armed = (self.api.learning(self.me),)
         return self._armed[0]
 
+    def learn_state(self) -> dict[str, Any] | None:
+        """The deck's Learn as the panel says it (`Surface.learn_state`: what is
+        armed and for what, what the last verb said, what can complete a learn
+        here), read at once. None: the deck has no Learn."""
+        got = self.api.learn_state(self.me)
+        return got if isinstance(got, dict) else None
+
+    def undo_said(self) -> dict[str, Any]:
+        """What the undo stack that spoke last said (`Surface.undo_said`: its
+        ``status`` and ``at``); nothing said when refused."""
+        got = self.api.undo_said(self.me)
+        return got if isinstance(got, dict) else {"status": "", "at": 0.0}
+
     def tempo(self) -> dict[str, Any] | None:
         """The clock as it stands (`Surface.tempo`: its tempo, where the beat
         is in the bar, the tap burst, the Link), read once a frame. None: the
@@ -624,10 +647,10 @@ class PanelClient:
         return got if isinstance(got, str) else ""
 
     def rows(self, pid: str) -> dict[str, Any]:
-        """What drives `pid`: its routes, desk and meta rows and macros (`Surface.rows`),
-        read at once; each empty when refused."""
+        """What drives `pid`: its routes, desk and meta rows, macros and sinks
+        (`Surface.rows`), read at once; each empty when refused."""
         got = self.api.rows(self.me, [pid])
-        empty: dict[str, Any] = {"routes": [], "desk": [], "meta": [], "macros": []}
+        empty: dict[str, Any] = {"routes": [], "desk": [], "meta": [], "macros": [], "sinks": []}
         return got.get(pid, empty) if isinstance(got, dict) else empty
 
     def gates(self, scheme: str) -> list[dict[str, str]]:
@@ -1191,6 +1214,11 @@ class HeldDevices:
     @property
     def ctx(self) -> Any:
         return SimpleNamespace(hand_settings=getattr(self.panel, "hand_settings", None))
+
+    def adapter(self, kind: str) -> Any:
+        """The adapter of `kind` the panel holds now: its MIDI desk, tracker or pad."""
+        return getattr(self.panel, {"midi": "midi", "hands": "hands", "gamepad": "pad"}.get(kind, ""),
+                       None)
 
 
 def layout_of(panel: Any) -> Layout:

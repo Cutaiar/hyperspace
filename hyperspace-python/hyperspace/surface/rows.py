@@ -62,7 +62,16 @@ from dataclasses import replace
 from typing import Any
 
 from .. import apc40
-from ..learn import LANE_DEPTH, PairAsk, bound, clutch_of, is_auto_clutch, move_route, pole_rows
+from ..learn import (
+    LANE_DEPTH,
+    PairAsk,
+    bound,
+    clutch_of,
+    is_auto_clutch,
+    move_route,
+    pole_rows,
+    sinks_of,
+)
 from ..modifiers import INPUTS as MOD_INPUTS
 from ..modifiers import KINDS as MOD_KINDS
 from ..modifiers import PARAMS as MOD_PARAMS
@@ -85,8 +94,8 @@ from ..routing import (
     whole_circle,
 )
 from .commands import MODIFIER_VERBS, Command, finite
-from .questions import RouteAsk, route_pair_question, route_question
-from .questions import deck_table as table_of
+from .learns import row_name
+from .questions import RouteAsk, deck_table, route_pair_question, route_question
 from .read import table_mark
 from .refusal import BAD_COMMAND, BAD_VALUE, NO_PARAM, REFUSED, WOULD_ASK, Refusal
 
@@ -94,6 +103,10 @@ Landing = Callable[[], dict[str, Any]]
 MACRO_VERBS = ("label_macro", "add_sub", "edit_sub", "remove_sub")
 
 
+def table_of(deck: Any) -> Any:
+    """The deck's binding table: its router's, else its own (`deck_table`),
+    else its Learn's (the table `learns` unbinds from); None for none."""
+    return deck_table(deck) or getattr(getattr(deck, "learn", None), "table", None)
 
 
 def glyph(table: Any, b: Binding) -> str:
@@ -160,15 +173,19 @@ def rows(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any]]
     the macros scaling its depth, ``when``, its gate as the row names it, and
     ``gate``, that switch's address as `gates` gives it (None: ungated);
     ``desk``, the loaded patch's desk rows, and ``meta``, the meta
-    controller's, each its ``source`` and ``words`` (`glyph`); and
-    ``macros``, the macros that set its base. All empty with no table."""
+    controller's, each its ``source``, ``words`` (`glyph`), ``name`` (the
+    control by its glyph and its maker's name, `learns.row_name`), ``op`` and
+    ``op_words`` (`op_words`), a meta row with its ``layer`` (None: invariant);
+    ``macros``, the macros that set its base; and ``sinks``, the meta
+    controller's rows sending it out, each its port ``target`` and
+    ``enabled``. All empty with no table."""
     deck = surface.deck_of(by)
     table = table_of(deck)
     router = getattr(deck, "router", None)
     out: dict[str, dict[str, Any]] = {}
     for pid in ids:
         if table is None:
-            out[pid] = {"routes": [], "desk": [], "meta": [], "macros": []}
+            out[pid] = {"routes": [], "desk": [], "meta": [], "macros": [], "sinks": []}
             continue
         desk, routes, meta = bound(table, (pid,))
         macros = getattr(table, "macros", {}) or {}
@@ -179,10 +196,12 @@ def rows(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any]]
                         "scaled": [macros[mid].label or mid for mid, _ in table.depth_subs(b)],
                         "when": b.when, "gate": _gate(router, b.when)}
                        for b in routes],
-            "desk": [{"source": b.source, "words": glyph(table, b)} for b in desk],
-            "meta": [{"source": b.source, "words": glyph(table, b)} for b in meta],
+            "desk": [_control(table, router, b) for b in desk],
+            "meta": [{**_control(table, router, b), "layer": b.layer} for b in meta],
             "macros": [m.label or mid for mid, m in macros.items()
                        if any(s.base == pid for s in m.subs)],
+            "sinks": [{"target": b.target, "enabled": bool(b.enabled)}
+                      for b in sinks_of(table, (pid,))],
         }
     return out
 
@@ -195,6 +214,12 @@ def op_words(b: Binding) -> str:
     if b.op == "step":
         return f"step {b.value:+g}"
     return OP_WORDS.get(b.op, b.op)
+
+
+def _control(table: Any, router: Any, b: Binding) -> dict[str, Any]:
+    """A desk or meta row as `rows` says it."""
+    return {"source": b.source, "words": glyph(table, b), "name": row_name(b, table, router),
+            "op": b.op, "op_words": op_words(b)}
 
 
 def _gate(router: Any, when: str | None) -> str | None:

@@ -31,13 +31,13 @@ def test_schemes_wants_and_row_schemes_follow_the_listed_devices_in_order(build)
         r.learn.arm("shape.1.bright", "wand1")
     assert r.devices.row_schemes() == ("cc", "note", "pitch", "pad", "hat")
     assert set(r.table.row_schemes) >= {"key", "pad", "hat", "cc", "note", "pitch"}
-    assert ui.learn_wants(r.learn) == []
+    assert ui.learn_wants(r.learn.wants()) == []
     # a new device that feeds (here a stand-in) is armed by its role
     class Wand(devices.Base):
         kind, schemes, feeds = "wand", ("wand1",), ("wand1",)
 
     r.devices.devices.append(Wand("wand1"))
-    assert r.learn.wants()[-1] == "wand1" and ui.learn_wants(r.learn) == ["wand1"]
+    assert r.learn.wants()[-1] == "wand1" and ui.learn_wants(r.learn.wants()) == ["wand1"]
     assert r.router.schemes()[-1] == "wand1"
     r.learn.arm("shape.1.bright", "wand1")
     assert r.learn.accepts("wand1:tilt") and not r.learn.accepts("hand:left.x")
