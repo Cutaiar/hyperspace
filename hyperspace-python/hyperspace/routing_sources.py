@@ -154,17 +154,16 @@ def pair_poles(addr: str) -> tuple[Pole, Pole] | None:
     except ImportError:          # no window system: dormant, asked again later
         return None
     got = None
-    pos, sep, neg = addr.partition(PAIR_SEP)
-    if sep and pos != neg:
+    names = gamepad.models.pair_of(addr)
+    if names is not None:
         poles = []
-        for name in (pos, neg):
+        for name in names:
             hat = name.removeprefix(gamepad.models.HAT_PREFIX)
-            if hat != name and hat in gamepad.HATS:
+            if hat != name:
                 poles.append(Pole(f"hat:{hat}", gamepad.HATS[hat], True))
-            elif name in gamepad.ALL_BUTTONS:
+            else:
                 poles.append(Pole(f"pad:{name}", gamepad.ALL_BUTTONS[name], False))
-        if len(poles) == 2:
-            got = (poles[0], poles[1])
+        got = (poles[0], poles[1])
     _POLES[addr] = got
     return got
 

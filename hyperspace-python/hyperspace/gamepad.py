@@ -58,7 +58,20 @@ from dataclasses import dataclass, replace
 import glfw
 
 from .pads import gesture, models, sony
-from .pads.models import LFN, LP, RFN, RP, TOUCH
+from .pads.lanes import (
+    AXES,
+    AXIS_RESTS,
+    COMPASS,
+    DIAL_LANES,
+    DIAL_SIDES,
+    LANE_LABELS,
+    LANE_RESTS,
+    LANES,
+    MOTION_SCHEME,
+    TOUCH_SCHEME,
+    control_name,
+)
+from .pads.models import LFN, LP, RFN, RP, TOUCH, shown_model
 from .world import turn_params
 
 # raw button indices (captured; stick clicks follow the SDL layout). The
@@ -103,16 +116,9 @@ SONY_GLFW_BUTTONS = {0: X, 1: A, 2: B, 3: Y, 4: LB, 5: RB, 8: VIEW, 9: MENU,
 SONY_GLFW_AXES = (0, 1, 2, 5, 3, 4)
 XBOX_RAW_MAX = 32          # an Xbox-mapped pad's raw buttons kept, below the extras
 
-# the touchpad's and the sensors' schemes, fed by the pad device
-TOUCH_SCHEME, MOTION_SCHEME = "touch", "motion"
+# the touchpad's and the sensors' schemes, fed by the pad device; the
+# axes as continuous lanes, each in [0, 1] (`pads.lanes`)
 EXTRA_SCHEMES = (TOUCH_SCHEME, MOTION_SCHEME)
-
-# the axes as continuous lanes (routing's `axis` scheme), each in [0, 1]:
-# a stick rests at 0.5 with up and right high, a trigger rests at 0
-AXES = ("LX", "LY", "RX", "RY", "LT", "RT")
-AXIS_LABELS = ("left stick X", "left stick Y", "right stick X", "right stick Y",
-               "left trigger", "right trigger")
-AXIS_RESTS = (0.5, 0.5, 0.5, 0.5, 0.0, 0.0)
 STICKS = frozenset(AXES[:4])      # centred: a learn on one lands a push
 
 # a pair's lane, its scheme (routing_sources.PAIR_SCHEME, restated:
@@ -174,37 +180,6 @@ class Control:
     @property
     def address(self) -> str:
         return self.source.partition(":")[2]
-
-
-# the buttons in words, for the hovers; a face button is "A button"
-FACE_WORDS = models.FACE_WORDS
-_BUTTON_NAMES = {
-    "LB": "left bumper", "RB": "right bumper", "VIEW": "BACK (View)",
-    "MENU": "START (Menu)", "GUIDE": "Xbox button", "SHARE": "Share",
-    "LSTICK": "left stick click", "RSTICK": "right stick click",
-    "TOUCH": "touchpad click", "LP": "left back button", "RP": "right back button",
-    "LFN": "left Fn button", "RFN": "right Fn button",
-}
-
-
-def control_name(source: str) -> str | None:
-    """The control a routing source names, in words ("pad:LB" → "left
-    bumper", "hat:N" → "d-pad up", "axis:LT" → "left trigger"), or None
-    for a source no gamepad sends."""
-    scheme, _, addr = source.partition(":")
-    if scheme == "pad":
-        if addr in FACE_WORDS:
-            return f"{FACE_WORDS[addr]} button"
-        return _BUTTON_NAMES.get(addr) if addr in ALL_BUTTONS else None
-    if scheme == "hat":
-        return f"d-pad {models.HAT_WORDS[addr]}" if addr in HATS else None
-    if scheme == "axis":
-        return LANE_LABELS[LANES.index(addr)] if addr in LANES else None
-    if scheme == TOUCH_SCHEME and addr in gesture.TOUCH_LANES:
-        return gesture.TOUCH_LABELS[gesture.TOUCH_LANES.index(addr)]
-    if scheme == MOTION_SCHEME and addr in gesture.MOTION_LANES:
-        return gesture.MOTION_LABELS[gesture.MOTION_LANES.index(addr)]
-    return None
 
 
 def _layout() -> list[Control]:
@@ -288,16 +263,6 @@ def layout_for(model) -> list[Control]:
     return out
 
 
-def shown_model(pad):
-    """The model the on-screen pad draws: the one read now, else the one
-    the entry's ``controller =`` names, else None (the Xbox face)."""
-    m = getattr(pad, "model", None) if getattr(pad, "on", False) else None
-    if models.is_model(m):
-        return m
-    spec = models.parse_spec(getattr(pad, "controller", "any") or "any")
-    return models.MODELS.get(spec) if spec else None
-
-
 def control_in(layout: list[Control], source: str) -> Control | None:
     """The control of `layout` a source names: as `control`, and every
     ``touch:`` row on the touchpad, every ``motion:`` row on the tilt —
@@ -358,19 +323,11 @@ def named(source: str) -> str | None:
 #          so a sweep round the rim crossfades one parameter into the next;
 #          at any angle two neighbours share the radius between them.
 DIAL = 8
-COMPASS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 DIAL_MODES = ("petal", "blend")
 DIAL_STICKY = 0.15
 DIAL_STICKS = {"L": (AX_LX, AX_LY), "R": (AX_RX, AX_RY)}
-DIAL_LANES = tuple(f"{s}.{c}" for s in DIAL_STICKS for c in COMPASS)
-DIAL_LABELS = tuple(f"{'left' if s == 'L' else 'right'} dial {c}"
-                    for s in DIAL_STICKS for c in COMPASS)
+assert tuple(DIAL_STICKS) == DIAL_SIDES       # the dial's lanes in `DIAL_LANES` order
 DIAL_DEFAULT = {"L": "petal", "R": "blend"}
-
-# every axis lane in `Pad.lanes` order: the six, then the dial's
-LANES = AXES + DIAL_LANES
-LANE_LABELS = AXIS_LABELS + DIAL_LABELS
-LANE_RESTS = AXIS_RESTS + (0.0,) * len(DIAL_LANES)
 
 
 def dial(x: float, y: float, mode: str = "petal", held: int | None = None,
