@@ -201,8 +201,8 @@ def reading(deck: Any, devices: Any) -> dict[str, Any] | None:
     want = getattr(lrn, "want", None)
     only_of = getattr(lrn, "_only_device", None)
     only = only_of(want) if callable(only_of) else None
-    wants = getattr(lrn, "wants", None)
-    sinks = getattr(lrn, "sinks", None)
+    wants: Any = getattr(lrn, "wants", None)
+    sinks: Any = getattr(lrn, "sinks", None)
     hands = _adapter(devices, "hands")
     axes = getattr(hands, "axes", None) or []
     return {
