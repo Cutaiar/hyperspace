@@ -1,5 +1,0 @@
-{"schema": "hyperspace.panel-reach-ratchet/3", "modules": {
- "ui": {"reaches": 12, "undo": 0},
- "ui_client": {"reaches": 1, "undo": 0},
- "ui_graph": {"reaches": 1, "undo": 0}
-}}
