@@ -100,8 +100,9 @@ def device(d: Any, role: str) -> dict[str, Any]:
     model = None
     if kind == "gamepad":
         model = getattr(d, "model", None)
-        if model is None:
-            model = models.MODELS.get(models.parse_spec(entry.get("controller", "any")))
+        spec = models.parse_spec(entry.get("controller", "any"))
+        if model is None and spec is not None:
+            model = models.MODELS.get(spec)
     try:
         status = str(d.status)
     except Exception:  # noqa: BLE001 — a status line never takes the read down
