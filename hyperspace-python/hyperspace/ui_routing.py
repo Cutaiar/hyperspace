@@ -2173,9 +2173,8 @@ def _input_combo(panel, router: Router, m: Modifier, k: int,
     if imgui.begin_combo(f"##in{k}", shown):
         for i, lb in enumerate(labels):
             sel, _ = imgui.selectable(f"{lb}##{i}", i == cur)
-            if sel:
-                if i != cur:                    # the one it reads: nothing to change
-                    set_modifier_input(panel, m.id, k, addrs[i])
+            if sel and i != cur:                # the one it reads: nothing to change
+                set_modifier_input(panel, m.id, k, addrs[i])
         imgui.end_combo()
     if imgui.is_item_hovered():
         ui.tooltip("What this modifier reads — an analyzer lane, a device's lane, "
