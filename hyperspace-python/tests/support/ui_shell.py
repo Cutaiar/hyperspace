@@ -166,6 +166,13 @@ def give_client(panel, reg, *, loaded_patch=None, clock=None, control=None, audi
     return api, clients
 
 
+def deck_of(panel):
+    """The deck `panel`'s client lands on: the rig's `PanelDeck`, or the deck
+    a host handed the engine."""
+    client = ui_client.of(panel)
+    return client.api.deck_of(client.me)
+
+
 class FakeLeap:
     """A tracker that sees no hands: enough for the HANDS page to draw every
     part of itself (status, switches, box, axes, editor)."""

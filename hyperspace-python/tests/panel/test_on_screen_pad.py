@@ -12,7 +12,7 @@ from support.paired_axes import ScriptedPad
 from support.totem import DT
 from support.totem import FakePad as MotionPad
 from support.totem import rig as totem_rig
-from support.ui_shell import NARROW_CONTROL, frame, rig  # noqa: F401 — the panel fixture
+from support.ui_shell import NARROW_CONTROL, deck_of, frame, rig  # noqa: F401 — the panel fixture
 
 from hyperspace import gamepad, params, routing, ui_client, ui_pad, ui_pad_lab, ui_pad_views
 from hyperspace.app import CONTROL_SIZE
@@ -159,12 +159,11 @@ def test_a_free_control_shows_the_apps_built_in_job_in_grey(rig):  # noqa: F811
         assert ui_pad.mapped(sleeping)[source].target == target
 
     # in node mode the window and the device agree
-    from hyperspace import ui_routing
 
     row = node_row("axis:LX", "view.alpha", "Filled here")
     panel, table = node_window(rig, [row], model=models.MODELS["joycon-l"])
     dev = panel.devices.get(ROLE)
-    dev._acted_on = ui_routing.router_of(panel)
+    dev._acted_on = deck_of(panel).router
     dev.steers = lambda _r: True
     _fresh(panel)
     assert not ui_pad._stick_quiet(panel, "axis:LX")     # the mode holds it

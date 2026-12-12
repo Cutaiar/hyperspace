@@ -9,7 +9,7 @@ import pytest
 from imgui_bundle import imgui
 from support.meta_controller import _pointed
 from support.node_desk import K1
-from support.ui_shell import frame, rig  # noqa: F401 — the headless panel fixture
+from support.ui_shell import deck_of, frame, rig  # noqa: F401 — the headless panel fixture
 from support.undo import boot
 
 from hyperspace import (
@@ -21,7 +21,6 @@ from hyperspace import (
     ui_desk,
     ui_graph,
     ui_pad,
-    ui_routing,
     undo,
 )
 from hyperspace.pads import layout
@@ -87,7 +86,7 @@ def _window(shell, deck_rows, *, away=False, model=None):
     panel.devices = devices.DeviceRegistry(
         devices=[devices.PadDevice(ROLE, {}, devices.Context(reg=panel.reg), io=io)],
         ctx=devices.Context(reg=panel.reg))
-    table = ui_routing.router_of(panel).table
+    table = deck_of(panel).router.table
     table.node_desk = NS(
         rows=lambda role=None: deck_rows if role == ROLE else [],
         serial=lambda role=None: len(deck_rows), under=lambda _b: False,
@@ -127,7 +126,7 @@ def test_wherever_a_decks_rows_show_the_deck_is_said_and_red_off_air(rig, monkey
     # the GRAPH head keeps the deck's clause with node rows up, whether the rows are away or not
     for node_away in (False, True):
         shown = rig.panel
-        table = ui_routing.router_of(shown).table
+        table = deck_of(shown).router.table
         row = Binding(f"cc:0:{K1}", "shape.1.bright", "abs", layer="preset")
         with monkeypatch.context() as m:
             m.setattr(table, "node_rows", lambda role=None, row=row: [row])

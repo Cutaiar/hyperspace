@@ -859,14 +859,16 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
     ``dropped``, each row the referee refused from the last load and why
     ("source → target: why"), ``table``, what a migration dropped or moved,
     and ``loops``, each cable the patch keeps off to break a loop no delay
-    breaks. All empty with no table."""
+    breaks; and ``router``, whether the deck has a router to route through.
+    All empty with no table."""
     deck = surface.deck_of(by)
     table = table_of(deck)
+    router = getattr(deck, "router", None)
     if table is None:
         return {"routes": [], "sources": [], "gates": [], "macros": {}, "shared": {},
                 "modifiers": [], "mod_sources": [], "sinks": [], "dropped": [],
-                "notes": {"dropped": [], "table": [], "loops": []}}
-    router, reg = getattr(deck, "router", None), deck.reg
+                "notes": {"dropped": [], "table": [], "loops": []}, "router": router is not None}
+    reg = deck.reg
     key = _structure_key(surface, deck, table, router, reg)
     held = surface.__dict__.setdefault("routing_reads", {}).get(id(deck))
     if held is None or held[0] != key:
@@ -890,6 +892,7 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
     out["notes"] = {"dropped": [f"{b.source} → {b.target}: {why}" for b, why in dropped],
                     "table": [str(n) for n in getattr(table, "notes", ()) or ()],
                     "loops": [str(n) for n in getattr(router, "modgraph_notes", ()) or ()]}
+    out["router"] = router is not None
     return out
 
 

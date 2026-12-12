@@ -138,20 +138,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the pure leaves `tools/panel_reach.py` names (`PURE`).
 - **Cost while it stays:** the panel cannot run in another process, a second panel cannot be built on the API, and a write the panel makes is not a command: no compare-and-set, no client label on its undo step.
 
-### routing-page-reads
-
-- **Where:** `hyperspace/ui_routing.py:router_of` and the `router` parameters of the page's sections
-- **What it does now:** the routes, macros, modifiers and sinks draw from the routing read (`Surface.routing`), the desk and meta controller sections from the desk lines (`Surface.desk_lines`), the head from the library's, the Learn's and the routing read's notes, the combos from the params read (`Surface.params`); GRAPH hands ROUTING a route by its key and a modifier by its id, and "Route a lane here…" hands GRAPH the new route's key to select. `router_of` still makes a `Router` over the MIDI adapter's table where the app gave the panel none, which `page` and GRAPH ask for (`view_of` and `still_held` whether there is one, `_node_desk` its table's node desk: `graph-node-mode-in-place`).
-- **The proper fix:** GRAPH's node mode on the control API (`graph-node-mode-in-place`) and its other asks a client's (`PanelClient.graph` is None with no router); then `router_of` and the `router` parameters go.
-- **Cost while it stays:** the ROUTING page still runs in the engine's process; its reaches stay counted in `tools/panel_reach_baseline.json`.
-
-### graph-node-mode-in-place
-
-- **Where:** `hyperspace/ui_graph.py:_node_desk` (and `desk_rows`, `_desk_chip`, `_desk_words`, `_pointing`, `_leave`, which take what it returns)
-- **What it does now:** GRAPH's node mode (the side pane's controllers chip, its "point here" rows, a node mode cable's leave) reads and drives the deck's live `node_desk.NodeDesk`, which `_node_desk` takes off the router `ui_routing.router_of` hands it: `held()`, `refusal`, `control_word`, and `enter` and `leave`, which land on the loaded patch in place and push their own undo step (`LoadedPatch.point_node_mode`, `leave_node_mode`). `tools/panel_reach.py` counts none of it, since the router comes back from a panel function and the scan follows no engine object across a call (`panel-reach-ratchet`). No panel module reports its hand to undo any more, so that step opens the stack in focus as a controller's would and moves no focus.
-- **The proper fix:** a node mode read in `surface` (each controller a patch can point here, its node, its kind, whether its player is on this deck, its map in words, why it may not enter) and verbs to enter and leave, each one undo step the engine labels with the client; GRAPH draws from the read and sends the verbs, and `_node_desk` goes with `router_of`.
-- **Cost while it stays:** node mode cannot be driven from another process; entering or leaving from GRAPH is no command (no compare-and-set, no client label), and with the undo focus on another stack its step does not take the focus a person's change would.
-
 ### kinect-pane-device-object
 
 - **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls)

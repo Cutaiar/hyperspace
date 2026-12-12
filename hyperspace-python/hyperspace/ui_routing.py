@@ -113,10 +113,8 @@ lines (`desk_lines`: `PanelClient.desk_lines`, `Surface.desk_lines`), the
 head from the library's reads and the Learn's, and every param combo from
 the params read by rule (`offered`: `PanelClient.params`, `Surface.params`).
 
-The panel reaches the router through `panel.router`, which app.py is
-meant to set; until it does, the table is found through the MIDI
-adapter (it shares it) and a Router is made over it — everything works
-but the bridge's `ext` feeds, which that router never sees. Right-click
+A deck with no router (the routing read's ``router``) draws "no router
+attached" and nothing else. Right-click
 on any widget elsewhere offers "Route a lane here…" (`ctx_item`): a
 `lane@<id>:<selected band>` of the analyzer the desk controls → that param `push`
 route at `learn.LANE_DEPTH`
@@ -144,7 +142,6 @@ from .libraryspec import LOADABLE
 from .motion import Motion
 from .routespec import MODIFIER_KINDS as MOD_KINDS
 from .routespec import TURN_OP
-from .routing import Router
 from .surface import Command, picks
 from .surface.picks import undriven
 from .surface.questions import wire_sides
@@ -200,7 +197,7 @@ pad_target = picks.pad_target
 
 EMPTY = {"routes": [], "sources": [], "gates": [], "macros": {}, "shared": {}, "modifiers": [],
          "mod_sources": [], "sinks": [], "dropped": [],
-         "notes": {"dropped": [], "table": [], "loops": []}}
+         "notes": {"dropped": [], "table": [], "loops": []}, "router": False}
 NO_LINES = {"layer": "preset", "picked": None, "away": "", "desk": [], "dark": [],
             "invariant": [], "global": []}
 
@@ -268,11 +265,11 @@ def _state(panel) -> dict:
 
 # ---- the filter: which lines the page draws ----
 
-def matches(panel, router, text: str, *hay: str) -> bool:
+def matches(panel, text: str, *hay: str) -> bool:
     """Does a line that says `hay` pass the filter `text`? Lower-case;
     `text` is split on spaces and every word must be a substring of some
     string in `hay`. An empty filter passes everything. Pure: nothing is
-    read from `panel` or `router` (what a line says is its caller's —
+    read from `panel` (what a line says is its caller's —
     `control_hay`, `macro_hay`, `mod_hay`, `sink_hay`)."""
     words = text.lower().split()
     if not words:
@@ -281,9 +278,9 @@ def matches(panel, router, text: str, *hay: str) -> bool:
     return all(w in said for w in words)
 
 
-def _shown(panel, router, key, hay, *args) -> bool:
+def _shown(panel, key, hay, *args) -> bool:
     """Is this line drawn? Every line while the filter is empty (nothing is
-    asked of the line then: `hay(panel, router, *args)` is not called);
+    asked of the line then: `hay(panel, *args)` is not called);
     else a line that `matches` — and a line that was drawn last frame, for
     as long as a widget is in use or a popup is open (`st["hold"]`, set
     where the field is drawn), so a row being edited does not vanish under
@@ -293,7 +290,7 @@ def _shown(panel, router, key, hay, *args) -> bool:
     st = _state(panel)
     if not st["find"].strip():
         return True
-    hit = (matches(panel, router, st["find"], *hay(panel, router, *args))
+    hit = (matches(panel, st["find"], *hay(panel, *args))
            or (st["hold"] and key in st["kept"]))
     if hit:
         st["drawn"].add(key)
@@ -378,7 +375,7 @@ def _mark_line(panel, line: dict, y0: float) -> None:
         st["goto"] = None
 
 
-def control_hay(panel, router, line: dict, mapped: bool = True) -> tuple[str, ...]:
+def control_hay(panel, line: dict, mapped: bool = True) -> tuple[str, ...]:
     """What a desk, dark or meta controller line says: the glyph, Akai's name, the
     source, and — a mapped line — the target and its label (a dark line's
     target is the factory's: not this loadable patch's)."""
@@ -386,7 +383,7 @@ def control_hay(panel, router, line: dict, mapped: bool = True) -> tuple[str, ..
     return (*hay, line["target"], _label(panel, line["target"])) if mapped else hay
 
 
-def macro_hay(panel, router: Router, mid: str) -> tuple[str, ...]:
+def macro_hay(panel, mid: str) -> tuple[str, ...]:
     """What a macro says: its id, its label, and each subscriber's param
     (and its label) or route (as the subscriber's combo names it)."""
     read = table_read(panel)
@@ -402,26 +399,18 @@ def macro_hay(panel, router: Router, mid: str) -> tuple[str, ...]:
     return tuple(hay)
 
 
-def found(panel, router) -> tuple[int, int]:
+def found(panel) -> tuple[int, int]:
     """(lines the filter leaves, lines there are) over the whole page: the
     desk's rows and its dark controls, the macros, the meta controller's rows,
     the sinks (the routes and the modifiers are GRAPH's)."""
     text, lines = _state(panel)["find"], desk_lines(panel)
     read = table_read(panel)
-    hays = [control_hay(panel, router, ln) for ln in lines["desk"]]
-    hays += [control_hay(panel, router, ln, mapped=False) for ln in lines["dark"]]
-    hays += [macro_hay(panel, router, mid) for mid in read["macros"]]
-    hays += [control_hay(panel, router, ln) for ln in (*lines["invariant"], *lines["global"])]
-    hays += [sink_hay(panel, router, s) for s in read["sinks"]]
-    return sum(matches(panel, router, text, *h) for h in hays), len(hays)
-
-
-def router_of(panel) -> Router | None:
-    """The app's router, or one over the MIDI adapter's (shared) table."""
-    r = getattr(panel, "router", None)
-    if r is None and panel.midi is not None:
-        r = panel.router = Router(panel.reg, panel.midi.table)
-    return r
+    hays = [control_hay(panel, ln) for ln in lines["desk"]]
+    hays += [control_hay(panel, ln, mapped=False) for ln in lines["dark"]]
+    hays += [macro_hay(panel, mid) for mid in read["macros"]]
+    hays += [control_hay(panel, ln) for ln in (*lines["invariant"], *lines["global"])]
+    hays += [sink_hay(panel, s) for s in read["sinks"]]
+    return sum(matches(panel, text, *h) for h in hays), len(hays)
 
 
 def edit(panel, *commands: Command, label: str = "") -> dict | None:
@@ -1392,7 +1381,7 @@ def _save_as(panel, name: str) -> None:
     ui_loadable._save_as(panel, LOADABLE, name)
 
 
-def head(panel, router) -> None:
+def head(panel) -> None:
     """The loaded patch · its dirty dot · the layer up · save · as; then
     the last learn and the last load's notes. The preset strip's own
     save / as (ui_loadable), over the same loadable patch, by the library's
@@ -1524,7 +1513,7 @@ def _desk_targets(panel) -> list[dict]:
     return offered(panel, "desk")
 
 
-def desk(panel, router) -> None:
+def desk(panel) -> None:
     """The patch layer: control · target ▾ · op · ×, a line a row, then a
     dimmed line per loadable patch control this loadable patch leaves dark
     (the desk lines, `surface.desks.lines`)."""
@@ -1556,7 +1545,7 @@ def desk(panel, router) -> None:
     dead = None
     drawn = 0
     for k, ln in enumerate(rows):                # k: its place unfiltered — the imgui id
-        if not _shown(panel, router, ("desk", k, ln["source"]), control_hay, ln):
+        if not _shown(panel, ("desk", k, ln["source"]), control_hay, ln):
             continue
         drawn += 1
         y0 = imgui.get_cursor_screen_pos().y
@@ -1585,7 +1574,7 @@ def desk(panel, router) -> None:
         edit(panel, Command("unmap", dead["target"], {"source": dead["source"]}),
              label=f"unmap {dead['glyph']}")
     for ln in dark:
-        if not _shown(panel, router, ("dark", ln["source"]), control_hay, ln, False):
+        if not _shown(panel, ("dark", ln["source"]), control_hay, ln, False):
             continue
         drawn += 1
         y0 = imgui.get_cursor_screen_pos().y
@@ -1629,7 +1618,7 @@ def _route_combo(panel, s: dict, width: float) -> tuple[str, str] | None:
     return picked
 
 
-def _sub(panel, router: Router, mid: str, s: dict, shared: dict[str, list[str]],
+def _sub(panel, mid: str, s: dict, shared: dict[str, list[str]],
          j: int = 0) -> bool:
     """One subscriber line, subscriber `j` of macro `mid` as the routing read
     has it; True when it asked to be removed. An edit is ``edit_sub``, a
@@ -1681,7 +1670,7 @@ def _sub(panel, router: Router, mid: str, s: dict, shared: dict[str, list[str]],
     return kill
 
 
-def macros(panel, router: Router) -> None:
+def macros(panel) -> None:
     """The eight macro knobs, each the panel's compact slider — so Learn,
     "Route a lane here…" and the `base → effective` readout under a
     performer come for free — with its label and its subscribers."""
@@ -1698,7 +1687,7 @@ def macros(panel, router: Router) -> None:
     routes = read["routes"]
     drawn = 0
     for k, mid in enumerate(ms):                 # a macro that matches is drawn whole
-        if not _shown(panel, router, ("macro", mid), macro_hay, mid):
+        if not _shown(panel, ("macro", mid), macro_hay, mid):
             continue
         drawn += 1
         imgui.push_id(f"macro{k}")
@@ -1736,7 +1725,7 @@ def macros(panel, router: Router) -> None:
         dead = None
         for j, s in enumerate(m["subs"]):
             imgui.push_id(j)
-            if _sub(panel, router, mid, s, shared, j):
+            if _sub(panel, mid, s, shared, j):
                 dead = j
             imgui.pop_id()
         if dead is not None:
@@ -1768,7 +1757,7 @@ MOD_ID_W = 52.0          # "mod 2" beside the block
 MOD_STACK_W = 76.0       # a stacked block's label column (GRAPH's side pane)
 
 
-def mod_hay(panel, router: Router, m: dict) -> tuple[str, ...]:
+def mod_hay(panel, m: dict) -> tuple[str, ...]:
     """What the filter searches on a modifier: its id, kind and inputs."""
     return (m["id"], f"mod {m['n']}", m["kind"], *m["inputs"])
 
@@ -1850,7 +1839,7 @@ def _mod_bar(m: dict) -> None:
                           + (" — a trigger, 1 while it fires" if m["out"] == "trigger" else ""))
 
 
-def modifiers(panel, router: Router) -> None:
+def modifiers(panel) -> None:
     """The MODIFIERS strip: "+ modifier" with its kind, then each modifier
     — its inputs, its params, its live output, ×. A route reads one by
     picking ``mod <n>`` in its source combo."""
@@ -1882,7 +1871,7 @@ def modifiers(panel, router: Router) -> None:
     dead = None
     drawn = 0
     for m in mods:
-        if not _shown(panel, router, ("mod", m["id"]), mod_hay, m):
+        if not _shown(panel, ("mod", m["id"]), mod_hay, m):
             continue
         drawn += 1
         if _modifier_block(panel, m):
@@ -1974,7 +1963,7 @@ def _modifier_block(panel, m: dict, stacked: bool = False) -> bool:
 
 # ---- the meta controller's rows, read-only ----
 
-def meta_rows(panel, router) -> None:
+def meta_rows(panel) -> None:
     """The invariant and global-layer MIDI rows: bindings.json's, shown so a
     loadable patch mapping one of them (dropped at load, in the head's notes) can
     be seen; never learned or edited here."""
@@ -1984,7 +1973,7 @@ def meta_rows(panel, router) -> None:
     col = _column([ln["glyph"] for ln in (*inv, *glob)])
     had = bool(inv or glob)
     inv, glob = ([ln for ln in rows
-                  if _shown(panel, router, ("meta", ln["layer"], ln["source"], ln["target"]),
+                  if _shown(panel, ("meta", ln["layer"], ln["source"], ln["target"]),
                             control_hay, ln)]
                  for rows in (inv, glob))
     if had and not (inv or glob):
@@ -2004,21 +1993,21 @@ def meta_rows(panel, router) -> None:
 
 # ---- the sinks ----
 
-def sink_hay(panel, router: Router, s: dict) -> tuple[str, ...]:
+def sink_hay(panel, s: dict) -> tuple[str, ...]:
     """What the filter searches on a sink row: its source, the param's
     label, its port and the row's words."""
     pid = s["source"].partition(":")[2] if s["scheme"] == "param" else None
     return (s["source"], s["target"], _label(panel, pid) if pid else "", s["words"])
 
 
-def _sinks_shown(panel, router: Router, rows: list[dict]) -> list[int]:
+def _sinks_shown(panel, rows: list[dict]) -> list[int]:
     """The places of the sink rows the filter leaves."""
     return [k for k in range(len(rows))
-            if _shown(panel, router, ("sink", rows[k]["source"], rows[k]["target"]), sink_hay,
+            if _shown(panel, ("sink", rows[k]["source"], rows[k]["target"]), sink_hay,
                       rows[k])]
 
 
-def sinks(panel, router: Router) -> None:
+def sinks(panel) -> None:
     """The sink rows: what goes *out* — a param's effective value or a
     lane to a sink port (``param:shape.1.bright → bridge:3``), the meta controller's
     (bindings.json; sinks are meta controller). A row's checkbox (``enable``)
@@ -2029,7 +2018,7 @@ def sinks(panel, router: Router) -> None:
     if not rows:
         imgui.text_disabled("nothing goes out")
         return
-    shown = _sinks_shown(panel, router, rows)
+    shown = _sinks_shown(panel, rows)
     if not shown:
         imgui.text_disabled(NO_MATCH)
     for k in range(len(rows)):
@@ -2095,18 +2084,17 @@ def _find_field(panel) -> None:
 
 
 def page(panel, dt: float) -> None:
-    router = router_of(panel)
     ui._micro("routing")
-    if router is None:
+    if not table_read(panel)["router"]:
         imgui.separator()
         imgui.text_disabled("no router attached")
         return
-    head(panel, router)
+    head(panel)
     imgui.separator()
     _pick_row(panel)            # the picked desk control: `_mark_line` frames and scrolls to it
     st = _state(panel)
     if st["find"].strip():                      # filtered: say so, in red
-        n, m = found(panel, router)
+        n, m = found(panel)
         imgui.text_colored(ui.RED, f"{n} of {m} rows")
         if imgui.is_item_hovered():
             ui.tooltip("The filter hides the rest — × beside it shows every row")
@@ -2125,13 +2113,13 @@ def page(panel, dt: float) -> None:
     if imgui.begin_child("##routes", imgui.ImVec2(0, 0)):
         # a child does not inherit its parent's wrap: a long target wraps at this one's edge
         imgui.push_text_wrap_pos(0.0)
-        desk(panel, router)
+        desk(panel)
         imgui.separator()
-        macros(panel, router)
+        macros(panel)
         imgui.separator()
-        meta_rows(panel, router)
+        meta_rows(panel)
         imgui.separator()
-        sinks(panel, router)
+        sinks(panel)
         imgui.pop_text_wrap_pos()
         # every line is drawn: a control with no line (dark on the global
         # layer) has nothing to scroll to

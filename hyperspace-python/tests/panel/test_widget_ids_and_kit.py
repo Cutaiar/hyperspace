@@ -16,6 +16,7 @@ from support.routing import legacy6_routes
 from support.ui_pane import WIDE, _only
 from support.ui_shell import (
     build_rig,
+    deck_of,
     frame,
     give_client,
     instances_frame,
@@ -40,7 +41,6 @@ from hyperspace import (
     ui_menu,
     ui_pane,
     ui_pattern,
-    ui_routing,
     ui_seq,
     ui_tempo,
 )
@@ -155,7 +155,7 @@ def _rows(panel) -> None:
     panel.ghosts = 0
     imgui.new_frame()
     imgui.begin("rows")
-    ui_graph.route_rows(panel, ui_routing.router_of(panel).table.routes())
+    ui_graph.route_rows(panel, deck_of(panel).router.table.routes())
     imgui.end()
     imgui.end_frame()
 

@@ -62,6 +62,7 @@ from . import (
     kinects,
     learns,
     media,
+    nodemodes,
     nodes,
     onair,
     outputs,
@@ -96,6 +97,7 @@ from .commands import (
     LIBRARY_VERBS,
     MEDIA_VERBS,
     NO_ID,
+    NODE_MODE_VERBS,
     NODE_VERBS,
     PLAYER_VERBS,
     PLAYLIST_VERBS,
@@ -864,6 +866,17 @@ class Surface:
             return Refusal(ROLE, f"a {by.role} client may not read the decks")
         return onair.decks(self, by)
 
+    def node_mode(self, by: Client, node: Any) -> dict[str, Any] | None | Refusal:
+        """Node mode on `node` of `by`'s deck's patch: the controllers that can
+        point at it, each where it is, why it may not enter and its map there
+        (`nodemodes.read`); None on a deck with no node desk. The ``panel``
+        role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read node mode")
+        if not isinstance(node, str) or not node:
+            return Refusal(BAD_VALUE, f"node mode is read of a node, named by words, not {node!r}")
+        return nodemodes.read(self.deck_of(by), node)
+
     def _held(self, deck: Any) -> tuple[Any, Any]:
         """The meta controller and the device registry: the ones the app handed
         over, else, on a surface of one deck and no meta controller, that deck's own."""
@@ -1074,6 +1087,8 @@ class Surface:
                 stacks.add(getattr(got, "stack", "graph"))
             elif cmd.verb in media.BIN_VERBS:
                 stacks.add("bins")
+            elif cmd.verb in NODE_MODE_VERBS:   # an edit of the loaded patch: a load step
+                stacks.add("graph")
             elif cmd.verb in TABLE_VERBS or cmd.verb in BANK_VERBS:   # the deck's stack
                 stacks.add(getattr(got, "stack", "deck"))     # a sink's: the meta controller's
             elif cmd.verb == "surface":     # the surfaces are the meta controller's
@@ -1081,7 +1096,7 @@ class Surface:
             elif (cmd.verb not in NO_ID and cmd.verb not in LIBRARY_VERBS
                   and cmd.verb not in (*LEARN_VERBS, *PLAYLIST_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
                                        *DEVICE_VERBS, *DISPLAY_VERBS, *SURFACE_VERBS, *MEDIA_VERBS,
-                                       *HANDS_VERBS, *DECK_VERBS)
+                                       *HANDS_VERBS, *DECK_VERBS, *NODE_MODE_VERBS)
                   and _watched(deck, cmd.id)):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
@@ -1203,7 +1218,7 @@ class Surface:
                                                    *KINECT_VERBS, *PLAYER_VERBS, *TABLE_VERBS,
                                                    *DEVICE_VERBS, *DISPLAY_VERBS, *SURFACE_VERBS,
                                                    *MEDIA_VERBS, *BANK_VERBS, *HANDS_VERBS,
-                                                   *CABLE_VERBS, *DECK_VERBS)))
+                                                   *CABLE_VERBS, *DECK_VERBS, *NODE_MODE_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
@@ -1329,6 +1344,8 @@ class Surface:
             return sound_source.check(self._audio(deck), cmd)
         if cmd.verb in DECK_VERBS:
             return onair.check(self, c, cmd)
+        if cmd.verb in NODE_MODE_VERBS:
+            return nodemodes.check(deck, cmd, self.words(deck))
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb in NODE_VERBS or nodes.is_value_drop(cmd):

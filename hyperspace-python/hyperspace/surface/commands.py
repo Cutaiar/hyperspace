@@ -223,6 +223,10 @@ The verbs and their arguments (`VERBS`):
   off air, one step on that deck's stack; ``point``: the client's own deck
   pointer to deck `id` (``1`` or ``2``). The decks' verbs (`onair`), each a
   batch of its own, in the ``panel`` role alone.
+- ``enter_node_mode`` (``role``): that controller onto node `id` of the
+  deck's patch; ``leave_node_mode``: controller `id` off its node. Node
+  mode's verbs (`nodemodes`), each a batch of its own and one step on the
+  deck's stack, in the ``panel`` role alone.
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -357,6 +361,8 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "crossfade": ((), ()),
     "copy_on_air": ((), ()),
     "point": ((), ()),
+    "enter_node_mode": ((), ("role",)),
+    "leave_node_mode": ((), ()),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
@@ -379,13 +385,15 @@ HANDS_VERBS = ("hands",)
 SOURCE_VERBS = ("play_file",)
 # the decks' verbs (`onair`)
 DECK_VERBS = ("crossfade", "copy_on_air", "point")
+# node mode's verbs (`nodemodes`)
+NODE_MODE_VERBS = ("enter_node_mode", "leave_node_mode")
 NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "display_take", "link", "find_ndi", "record_as",
          "empty_trash", "pick", "complete", "group", "leave", "crossfade", "copy_on_air",
          *SOURCE_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
          "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS, *SOURCE_VERBS,
-         *DECK_VERBS)
+         *DECK_VERBS, *NODE_MODE_VERBS)
 # a node added, a render node's setting (`nodes`)
 NODE_VERBS = ("add_node", "set_node")
 # the loaded patch's groups (`graphview.group_verb`)
@@ -427,7 +435,8 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "complete": ("source",), "group": ("nodes",),
                                      "leave": ("moves",), "take_over": ("cuts", "wires"),
                                      "insert_modifier": ("kind",),
-                                     "put_onto": ("node",), "depth": ("depth",)}
+                                     "put_onto": ("node",), "depth": ("depth",),
+                                     "enter_node_mode": ("role",)}
 UNITS = ("s", "beats", "bars")
 
 

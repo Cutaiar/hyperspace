@@ -7,7 +7,10 @@ from support.node_desk import pick_node
 from support.node_desk import rig as desk_rig  # noqa: F401
 from support.paired_axes import clear_pad_rows
 from support.paired_axes import rig as pad_rig  # noqa: F401
-from support.ui_shell import rig  # noqa: F401
+from support.ui_shell import (
+    deck_of,
+    rig,  # noqa: F401
+)
 
 from hyperspace import graphview, ui_graph, ui_routing
 from hyperspace.learn import Learn
@@ -41,7 +44,7 @@ def _route_end_moved(rig):  # noqa: F811
 
 def _add_route(rig):  # noqa: F811
     panel = rig.panel
-    table = ui_routing.router_of(panel).table
+    table = deck_of(panel).router.table
     assert ui_routing.add_route(panel, "band.analyzer.gain") is None
     assert not table.routes_to("band.analyzer.gain")
     assert ui_routing._state(panel)["error"]

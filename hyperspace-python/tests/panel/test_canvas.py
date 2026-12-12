@@ -14,7 +14,7 @@ from support.graphview import views
 from support.loadable import have_channels
 from support.media_channels import EIGHT
 from support.modulator_wiring import rig as wiring_rig
-from support.node_desk import pick_node
+from support.node_desk import client_on, pick_node
 from support.node_desk import rig as desk_rig  # noqa: F401
 from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
@@ -382,7 +382,7 @@ def test_collapsed_ends_bundle_their_cables_and_expanding_shows_each(
     assert ui_graph._bundle_colour(saved[0]) is not ui_graph.KIND_COLOURS[NM]
     # a saved bundle in the pane still says expand
     other = next(b for b in bundles if not ui_graph._node_mode_roles(b))
-    said = pane_words(shell_rig.panel, view, ("bundle", other), monkeypatch, rig.nd1)
+    said = pane_words(shell_rig.panel, view, ("bundle", other), monkeypatch, client_on(rig))
     assert any(graphview.EXPAND_TO_EDIT in s for s in said)
     assert graphview.LEAVE_WORDS not in said
 

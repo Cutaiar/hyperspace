@@ -12,6 +12,7 @@ from imgui_bundle import imgui, implot
 from support.analyzer import engine
 from support.graphview import views
 from support.routing import legacy6_routes
+from support.ui_shell import deck_of
 from wiredframe import wiring as wired_for
 
 from hyperspace import (
@@ -24,7 +25,6 @@ from hyperspace import (
     tempo,
     ui,
     ui_graph,
-    ui_routing,
     undo,
 )
 from hyperspace import graph as G
@@ -48,7 +48,7 @@ def rows(panel) -> None:
     panel.ghosts = 0
     imgui.new_frame()
     imgui.begin("rows")
-    ui_graph.route_rows(panel, ui_routing.router_of(panel).table.routes())
+    ui_graph.route_rows(panel, deck_of(panel).router.table.routes())
     imgui.end()
     imgui.end_frame()
 
@@ -73,11 +73,12 @@ def by_cable(rig):
     return pad_edit(rig).connect(f"out:{UP_DOWN}", f"mod:{TARGET}")
 
 
-def pane_words(panel, view, sel, monkeypatch, nd, press=None) -> list[str]:
-    """`ui_graph._side` drawn in a real frame: everything it says, as it is shown."""
+def pane_words(panel, view, sel, monkeypatch, client, press=None) -> list[str]:
+    """`ui_graph._side` drawn in a real frame on `client`: everything it says,
+    as it is shown."""
     said = []
     with monkeypatch.context() as m:
-        m.setattr(ui_graph, "_node_desk", lambda _p: nd)
+        m.setattr(panel, "client", client)
         real_micro, real_wrapped, real_dis = ui._micro, imgui.text_wrapped, imgui.text_disabled
         m.setattr(ui, "_micro", lambda s, *a: (said.append(s.upper()), real_micro(s, *a))[1])
         m.setattr(imgui, "text_wrapped", lambda s: (said.append(s), real_wrapped(s))[1])

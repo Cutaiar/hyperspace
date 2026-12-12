@@ -542,6 +542,14 @@ class PanelClient:
         (`Surface.cloud_crop`), read at once; None: no cloud node names it."""
         return self.api.cloud_crop(self.me, role)
 
+    def node_mode(self, node: str) -> dict[str, Any] | None:
+        """Node mode on `node` of the deck's patch (`Surface.node_mode`): the
+        controllers that can point at it, where each is, why it may not
+        enter and its map there; read at once. None on a deck with no node
+        desk."""
+        got = self.api.node_mode(self.me, node)
+        return got if isinstance(got, dict) else None
+
     def players(self) -> dict[str, Any] | None:
         """Who holds what and where each is (`Surface.players`), read at once;
         None with no meta controller."""
