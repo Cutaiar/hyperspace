@@ -376,7 +376,7 @@ class PanelClient:
         rec = self.describe(pid)
         if rec is None:
             return None
-        if rec["kind"] in ("trigger", "text"):    # nothing the feed watches: its Learn mark alone
+        if rec["kind"] == "trigger":    # nothing the feed watches: its Learn mark alone
             return ParamView(rec, None, armed=self.armed() == pid)
         return ParamView(rec, self.entry(pid))
 
@@ -539,10 +539,11 @@ class PanelClient:
         got = self.api.matching(self.me, pattern)
         return got if isinstance(got, list) else []
 
-    def movers(self, kinds: tuple[str, ...]) -> list[dict[str, str]]:
+    def movers(self, kinds: tuple[str, ...], held: str = "") -> list[dict[str, str]]:
         """The nodes of `kinds` a mover on the deck may target, each its ``id``
-        and ``label`` (`Surface.movers`); none when refused."""
-        got = self.api.movers(self.me, list(kinds))
+        and ``label``, `held` first where the graph has it not
+        (`Surface.movers`); none when refused."""
+        got = self.api.movers(self.me, list(kinds), held)
         return got if isinstance(got, list) else []
 
     def wires(self, node: str) -> list[dict[str, str]]:

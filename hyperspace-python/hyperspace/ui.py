@@ -2313,10 +2313,7 @@ class Panel:
         imgui.set_next_item_width(width)
         changed = False
         if imgui.begin_combo(f"##{pid}", cur or "—"):
-            nodes = c.movers(kinds)
-            if cur and cur not in [n["id"] for n in nodes]:
-                nodes = [{"id": cur, "label": cur}, *nodes]
-            for node in nodes:
+            for node in c.movers(kinds, cur):
                 name = node["id"]
                 hit, _ = imgui.selectable(f"{node['label']}  ({name})##{pid}{name}", name == cur)
                 if hit and name != cur:

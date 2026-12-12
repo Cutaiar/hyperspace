@@ -370,12 +370,15 @@ class Surface:
         except re.error as e:
             return Refusal(BAD_COMMAND, f"{pattern!r} is no regular expression: {e}")
 
-    def movers(self, by: Client, kinds: Any) -> list[dict[str, str]] | Refusal:
+    def movers(self, by: Client, kinds: Any, held: Any = "") -> list[dict[str, str]] | Refusal:
         """The nodes of `kinds` (node kinds' words) a mover on `by`'s deck may
-        target, each its id and label (`read.movers`)."""
+        target, each its id and label, `held` first where the graph has it
+        not (`read.movers`)."""
         if not isinstance(kinds, (list, tuple)) or not all(isinstance(k, str) for k in kinds):
             return Refusal(BAD_COMMAND, "a movers read names node kinds, a list of words")
-        return movers(self, by, kinds)
+        if not isinstance(held, str):
+            return Refusal(BAD_COMMAND, "a movers read's held node is its id in words")
+        return movers(self, by, kinds, held)
 
     def wires(self, by: Client, node: Any) -> list[dict[str, str]] | Refusal:
         """Where node `node`'s picture is wired in `by`'s deck's loaded patch (`read.wires`)."""

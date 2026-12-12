@@ -107,3 +107,8 @@ def test_the_shape_menu_groups_the_catalog_as_a_forms_menu_does(rig):
     assert [(f["section"], f["family"], [s["index"] for s in f["shapes"]]) for f in got] \
         == geometry.menu()
     assert all(s["name"] == geometry.SHAPES[s["index"]].name for f in got for s in f["shapes"])
+
+
+def test_the_movers_read_puts_a_held_node_the_graph_lacks_first_with_its_label(rig):
+    got = rig.api.movers(rig.panel, list(graphview.POSE_KINDS), "shape.44")
+    assert got[0] == {"id": "shape.44", "label": graphview.label_of("shape.44")}

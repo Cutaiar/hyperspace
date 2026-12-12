@@ -269,10 +269,10 @@ def grip(panel, *, strip: bool = True) -> None:
 def _clutch(panel, client, pid: str, label: str, default: str) -> None:
     """A clutch's lane address as text, its hint the grab it stands for when
     empty; typed, a ``set`` by ``text`` held as one drag while the field is live."""
+    panel._label_cell(label)
     p = client.view(pid)
     if p is None:
         return
-    panel._label_cell(label)
     imgui.set_next_item_width(-1)
     changed, text = imgui.input_text_with_hint(f"##{pid}", default, str(p.base or ""))
     panel._tip(p)

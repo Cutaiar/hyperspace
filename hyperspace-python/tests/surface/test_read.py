@@ -274,15 +274,20 @@ def test_a_subscription_that_is_not_a_list_of_ids_is_refused(rig, ids):
     assert isinstance(got, surface.Refusal) and got.code == "bad-command"
 
 
-def test_a_trigger_is_said_unwatched_and_a_text_param_is_watched_by_its_words(rig):
+def test_a_trigger_or_a_text_param_is_said_unwatched(rig):
     t = rig.api.hello("telephone")
     got = rig.api.subscribe(t, ["grip.target", "shape.1.reset", "shape.1.bright"])
-    assert got == {"ids": ["grip.target", "shape.1.bright"], "unknown": [],
-                   "unwatched": ["shape.1.reset"]}
-    rig.reg["grip.target"].set("shape.1")
+    assert got == {"ids": ["shape.1.bright"], "unknown": [], "unwatched": ["grip.target", "shape.1.reset"]}
+
+
+def test_a_panel_watches_a_text_param_by_its_words(rig):
+    panel = rig.api.hello("panel", role=surface.PANEL)
+    got = rig.api.subscribe(panel, ["grip.target", "shape.1.reset"])
+    assert got == {"ids": ["grip.target"], "unknown": [], "unwatched": ["shape.1.reset"]}
+    rig.reg["grip.target"].set("cloud.9")
     _frame(rig)
-    said = rig.api.take_feed(t)["grip.target"]
-    assert (said["value"], said["text"], said["norm"]) == ("shape.1", "shape.1", 0.0)
+    said = rig.api.take_feed(panel)["grip.target"]
+    assert (said["value"], said["text"], said["norm"]) == ("cloud.9", "cloud.9", 0.0)
 
 
 def test_a_text_param_reads_unwritable_but_to_a_panel_and_a_trigger_writable_only_to_a_role_that_presses(rig):
