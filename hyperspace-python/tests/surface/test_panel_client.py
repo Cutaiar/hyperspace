@@ -272,3 +272,35 @@ def test_the_panel_reads_what_the_catalog_says_of_a_shape(rig):
     assert got["name"] == "Menger sponge" and got["fractal"] is True and got["dims"] == 3
     assert rig.pc.shape(shape_index("Tesseract"))["fractal"] is False
     assert rig.pc.shape(-1) is None
+
+
+def test_the_clock_is_read_once_a_frame(rig, monkeypatch):
+    asked: list[object] = []
+    real = rig.api.tempo
+    monkeypatch.setattr(rig.api, "tempo", lambda by: asked.append(by) or real(by))
+    _frame(rig)
+    first = rig.pc.tempo()
+    assert first is not None and rig.pc.tempo() is first and len(asked) == 1
+    rig.clock.tap()
+    _frame(rig)
+    got = rig.pc.tempo()
+    assert got is not None and got["taps"] == 1 and len(asked) == 2
+
+
+def test_a_panel_of_its_own_reads_the_clock_it_holds_and_links_it(rig, monkeypatch):
+    from types import SimpleNamespace
+
+    from hyperspace import idle_lights, linkfollow
+    real = linkfollow.Follower
+    monkeypatch.setattr(linkfollow, "Follower", lambda *_a, **_k: real(sockets=(None, None)))
+    monkeypatch.setattr(idle_lights, "AppWatch", lambda names: None)
+    assert ui_client.of(SimpleNamespace(reg=rig.reg)).tempo() is None
+    clock = rig.clock
+    panel = SimpleNamespace(reg=rig.reg, clock=clock)
+    c = ui_client.of(panel)
+    got = c.tempo()
+    assert got is not None and got["bpm"] == clock.bpm
+    c.send(Command("link", args={"on": True}))
+    ui_client.frame(panel)
+    assert isinstance(clock.link, real)
+    linkfollow.disconnect(clock)

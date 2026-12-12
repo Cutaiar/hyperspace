@@ -14,6 +14,8 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   `shape`, what the shape catalog says of a shape node's form); a
   `ParamView` is that description and the mirror's entry under the names a
   `Param` gives them, so a widget's drawing reads either.
+- **The clock** (`tempo`): the one clock as it stands, its tempo, beat, tap
+  burst and Link, read once a frame.
 - **Writing** (`send`): commands, landed whole by the engine as one undo step
   labelled ``panel: <label>`` (none for a param undo does not keep, a panel
   setting), in the scene-setter slot after the panel's frame: the write shows
@@ -162,6 +164,7 @@ class PanelClient:
     _armed: tuple[str | None, ...]
     _playlist: tuple[dict[str, Any] | None, ...]
     _subscribed: tuple[str, ...] | None
+    _clock: tuple[dict[str, Any] | None, ...]
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -197,6 +200,7 @@ class PanelClient:
         d.setdefault("_missing", set())         # ids the deck lacked, until an event says again
         d.setdefault("_armed", ())              # (the id a Learn is armed on,) once read this frame
         d.setdefault("_playlist", ())           # (the playlist's read,) once read this frame
+        d.setdefault("_clock", ())              # (the clock's reading,) once read this frame
 
     # ---- the frame ----
 
@@ -212,6 +216,7 @@ class PanelClient:
         self.pending = {}
         self._kept()
         self._armed = self._playlist = ()
+        self._clock = ()
         self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching and asked != self.__dict__.get("_subscribed"):
@@ -379,6 +384,14 @@ class PanelClient:
         if not self._armed:
             self._armed = (self.api.learning(self.me),)
         return self._armed[0]
+
+    def tempo(self) -> dict[str, Any] | None:
+        """The clock as it stands (`Surface.tempo`: its tempo, where the beat
+        is in the bar, the tap burst, the Link), read once a frame. None: the
+        deck has no clock."""
+        if not self._clock:
+            self._clock = (self.api.tempo(self.me),)
+        return self._clock[0]
 
     def _stale(self, events: list[dict[str, Any]]) -> None:
         """Forget the descriptions this frame's events may have changed, or
@@ -750,9 +763,9 @@ def _buttons_down() -> bool:
 
 class _PanelDeck:
     """The deck a panel's own client lands on: its registry, the Learn, the
-    playlist, the meta controller, the device list, the band patches' control and
-    the displays' rows the panel holds and its router's lanes; no table, so no
-    performer."""
+    playlist, the clock, the meta controller, the device list, the band patches'
+    control and the displays' rows the panel holds and its router's lanes; no
+    table, so no performer."""
 
     table = None
 
@@ -786,6 +799,10 @@ class _PanelDeck:
     @property
     def displays(self) -> Any:
         return getattr(self.panel, "displays", None)
+
+    @property
+    def clock(self) -> Any:
+        return getattr(self.panel, "clock", None)
 
 
 def layout_of(panel: Any) -> Layout:

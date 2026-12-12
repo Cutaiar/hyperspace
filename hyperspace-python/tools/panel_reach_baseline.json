@@ -22,6 +22,5 @@
  "ui_routing": {"reaches": 415, "undo": 6},
  "ui_seq": {"reaches": 66, "undo": 2},
  "ui_spectrogram": {"reaches": 12, "undo": 0},
- "ui_surface": {"reaches": 429, "undo": 0},
- "ui_tempo": {"reaches": 51, "undo": 0}
+ "ui_surface": {"reaches": 429, "undo": 0}
 }}

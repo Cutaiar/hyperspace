@@ -6,6 +6,7 @@ control API"). The protocol is `PROTOCOL`, ``hyperspace.control/1``.
   stands.
 - `clients`: a client's id and role, and the show-safety allowlist.
 - `glide`: a ramp, the engine's glide on a base.
+- `tempo`: the one clock as a client reads it, and the ``link`` verb.
 - `engine`: `Surface`, the engine's side: sessions, a batch landed whole or
   refused whole, and the glides stepped.
 - `device`: `ClientsDevice`, the device registry's last scene-setter, which

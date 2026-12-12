@@ -51,6 +51,7 @@ from ..pointer import Pointer
 from ..routing import Binding, is_macro
 from . import analyzers, displays, kinects, learns, pictures, players, playlists, rows, streams
 from . import library as libverbs
+from . import tempo as clock_api
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
     ALONE,
@@ -414,6 +415,11 @@ class Surface:
             return getattr(deck, "displays", None)
         return self.display_rows
 
+    def tempo(self, by: Client) -> dict[str, Any] | None:
+        """The clock `by`'s deck runs on, as it stands at the frame's time
+        (`tempo.reading`); None: the deck has none."""
+        return clock_api.reading(getattr(self.deck_of(by), "clock", None))
+
     def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
         """What changed of `by`'s watched ids since it last took them."""
         feed = getattr(by, "feed", None)
@@ -712,6 +718,8 @@ class Surface:
             return analyzers.check(*self._listed(deck), cmd)
         if cmd.verb in DISPLAY_VERBS:
             return displays.check(self._rows(deck), deck.reg, cmd)
+        if cmd.verb == "link":
+            return clock_api.check(deck, cmd, self.words(deck))
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb == "drop" and cmd.id.startswith(DEVICE):

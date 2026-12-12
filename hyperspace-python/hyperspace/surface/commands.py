@@ -75,6 +75,9 @@ The verbs and their arguments (`VERBS`):
   ``band_patch``: band patch ``patch`` opened on analyzer `id`. The shared
   device list's edits (`analyzers`), each a batch of its own, in the
   ``panel`` role alone.
+- ``link``, named by no id: the one clock follows Rekordbox's Link (``on``
+  true) or runs free from where it is (``on`` false) (`tempo`). A batch of
+  its own, no undo step, in the ``panel`` role alone.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it; ``crop``: cloud node `id`'s crop quads
@@ -158,6 +161,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "register": (("role",), ()),
     "adopt": (("entry",), ()),
     "here": (("on",), ()),
+    "link": (("on",), ()),
     "light": (("velocity",), ()),
     "claim": (("words",), ()),
     "choose": ((), ("name",)),
@@ -188,9 +192,9 @@ DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch")
 # the displays' rows (`displays`)
 DISPLAY_VERBS = ("display_target", "display_tick", "display_take")
 # the verbs that may name no id, and those that are a batch of their own
-NO_ID = ("undo", "redo", "select", "disarm", "display_take")
-ALONE = ("undo", "redo", "answer", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS, *DEVICE_VERBS,
-         *DISPLAY_VERBS)
+NO_ID = ("undo", "redo", "select", "disarm", "display_take", "link")
+ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
+         *DEVICE_VERBS, *DISPLAY_VERBS)
 GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
