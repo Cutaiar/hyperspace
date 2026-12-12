@@ -13,7 +13,9 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   asked for by id and kept until an event says it may have changed (and
   `shape`, what the shape catalog says of a shape node's form); a
   `ParamView` is that description and the mirror's entry under the names a
-  `Param` gives them, so a widget's drawing reads either.
+  `Param` gives them, so a widget's drawing reads either. An effect node's
+  file and where the effects end are read the same way (`effect`,
+  `effect_ends`).
 - **The clock** (`tempo`): the one clock as it stands, its tempo, beat, tap
   burst and Link, read once a frame.
 - **Writing** (`send`): commands, landed whole by the engine as one undo step
@@ -411,6 +413,19 @@ class PanelClient:
         got = self.api.displays(self.me)
         return got if isinstance(got, dict) else None
 
+    def effect(self, name: str) -> dict[str, Any] | str:
+        """Effect node `name` as its strip reads it (`Surface.effect`): its
+        file, label, tip, params, pads, its file's error and whether the
+        faces draw; or the refusal's words (no renderer, no such node)."""
+        got = self.api.effect(self.me, name)
+        return got if isinstance(got, dict) else getattr(got, "words", str(got))
+
+    def effect_ends(self) -> list[list[Any]]:
+        """Where the effects of the loaded graph end (`Surface.effect_ends`):
+        ``[title, [effect ids]]``, in the order the strip says them."""
+        got = self.api.effect_ends(self.me)
+        return got if isinstance(got, list) else []
+
     def armed(self) -> str | None:
         """The id a Learn is armed on (`Surface.learning`), read once a frame."""
         if not self._armed:
@@ -796,8 +811,8 @@ def _buttons_down() -> bool:
 class _PanelDeck:
     """The deck a panel's own client lands on: its registry, the Learn, the
     playlist, the clock, the meta controller, the device list, the band patches'
-    control and the displays' rows the panel holds and its router's lanes; no
-    table, so no performer."""
+    control, the displays' rows, the renderer, view and loaded patch the panel
+    holds and its router's lanes; no table, so no performer."""
 
     table = None
 
@@ -835,6 +850,18 @@ class _PanelDeck:
     @property
     def clock(self) -> Any:
         return getattr(self.panel, "clock", None)
+
+    @property
+    def renderer(self) -> Any:
+        return getattr(self.panel, "renderer", None)
+
+    @property
+    def view(self) -> Any:
+        return getattr(self.panel, "view", None)
+
+    @property
+    def loaded_patch(self) -> Any:
+        return getattr(getattr(self.panel, "library", None), "loaded_patch", None)
 
 
 def layout_of(panel: Any) -> Layout:
