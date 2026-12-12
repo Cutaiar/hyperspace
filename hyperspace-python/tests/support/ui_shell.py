@@ -329,7 +329,6 @@ def page_frame(panel, page=None):
         body = getattr(panel, f"_page_{PAGE_KEYS[panel.page]}")
     io = imgui.get_io()
     size = (io.display_size.x, io.display_size.y)
-    ui_client.frame(panel)              # first, as in `Panel._draw`: what the page sent lands
     imgui.new_frame()
     ui_client.frame(panel)              # first, as `Panel._draw` runs it: what was sent lands
     panel._fine_frame()

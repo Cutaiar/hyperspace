@@ -221,9 +221,10 @@ def _answer(panel, path: Path) -> None:
 
 
 def take(panel, path: Path) -> str | None:
-    """Load the patch whose file is `path` onto the deck off air (``load``
-    with ``off_air``), landed in the next frame, and return its name; a file
-    that is no patch of this library is refused on the footer."""
+    """Send the load of the patch whose file is `path` onto the deck off air
+    (``load`` with ``off_air``, landed or refused in the next frame, a refusal
+    said on the footer) and return the name sent; None for a file that is no
+    patch of this library, refused on the footer."""
     said = _files(panel, off_air=True, at=path)
     if said is None:
         return None

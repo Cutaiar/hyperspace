@@ -233,8 +233,11 @@ def _off_air(surface: Any, name: str) -> Landing | Refusal:
     deck = meta.off_air
 
     def land() -> dict[str, Any]:
+        error, warned = lib.error, (getattr(lib, "said", None) or {}).get("warning")
         if where.load_named(name) is None:      # said on the library's own lines
-            raise RuntimeError(lib.error or lib.warning or f"{name}: not loaded")
+            now = (getattr(lib, "said", None) or {}).get("warning")
+            why = (lib.error if lib.error != error else "") or (lib.warning if now != warned else "")
+            raise RuntimeError(why or f"{name}: not loaded")
         return {"verb": "load", "id": LOADABLE, "current": lib.current(LOADABLE),
                 "name": name, "deck": surface.words(deck)}
     return land
