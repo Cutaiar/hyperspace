@@ -672,8 +672,14 @@ def test_a_slider_let_go_chooses_the_surface_and_reaches_the_file(case, either):
     assert fresh == either.surfaces.get("TV")
 
 
+# the sliders that set the editor's own count, which reaches a surface only by a chip
+EDITOR_COUNTS = ("split", "cols")
+
+
 @pytest.mark.parametrize("case", SLIDERS)
 def test_a_slider_drag_reports_the_hand_to_undo(case, either, monkeypatch):
+    """The frame's start reports the held mouse (`ui_pane.left`); a slider that writes the
+    surface is reported again where the engine lands its write (`Surface.land`)."""
     key, setup, dx = SLIDERS[case]
     _open(either)
     read, reset = setup(either)
@@ -692,4 +698,5 @@ def test_a_slider_drag_reports_the_hand_to_undo(case, either, monkeypatch):
     before = read()
     d.run(drag(d, key, 3 * dx))
     assert read() != before
-    assert {"inline_raw", "_raw_slider"} & set(said)
+    assert "left" in said
+    assert ("land" in said) == (case not in EDITOR_COUNTS)
