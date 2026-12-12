@@ -1148,8 +1148,8 @@ void main() { f_color = vec4(0.0, 0.0, 0.0, u_factor); }
 
 # ---------------------------------------------------------------- step 5, the surface
 
-MARK_CORNER, MARK_POINT, MARK_SELECTED = 0, 1, 2
-MAX_MARKS = 128
+MARK_CORNER, MARK_POINT, MARK_SELECTED = surfaces.MARK_CORNER, surfaces.MARK_POINT, surfaces.MARK_SELECTED
+MAX_MARKS = surfaces.MAX_MARKS
 MARK_R = 9.0                    # a handle's ring, px of the window
 MARK_W = 2.0                    # its line
 

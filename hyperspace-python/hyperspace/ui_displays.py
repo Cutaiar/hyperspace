@@ -15,7 +15,6 @@ from __future__ import annotations
 from imgui_bundle import imgui
 
 from . import ui, ui_client, ui_surface
-from .hotplug import OTHER_MAC
 from .surface import Command
 
 TIP_TARGET = ("What this display shows: the control window, an output, or nothing. A display has "
@@ -28,6 +27,7 @@ TIP_FLIP = ("Mirrors the whole picture on this display, for a glass that reflect
             "of an output has its own.")
 TIP_TAKE = "What the other Mac chose for a display here. It waits for you, as it would move a window."
 NO_RENDER = "No display shows an output: the picture is only on graph."
+OTHER_MAC = "The other Mac chose: "
 
 
 def words(target: str, picks: list) -> str:

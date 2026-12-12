@@ -166,7 +166,7 @@ def test_a_plain_drag_near_the_centre_cross_lands_each_axis_exactly_on_its_deten
         d = tall_rig(r, monkeypatch, "default")
         select(r, d, node)
         ps = [r.reg[pid] for pid in pids[:2]]
-        shapes = [ui_fields.marks_of(r.panel, p) for p in ps]
+        shapes = [ui_fields.marks_of(r.panel, pid) for pid in pids[:2]]
         if any(s.detent is None for s in shapes):
             pytest.skip("an axis without a detent")
         drag(d, pids, 0.8, 0.2)

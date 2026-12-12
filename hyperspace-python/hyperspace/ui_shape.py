@@ -40,13 +40,13 @@ from typing import Any
 from imgui_bundle import imgui
 
 from . import ui, ui_client, ui_fields, ui_kit
-from .params import PAN_FLIP, PLANES, Kind
+from .paramspec import PAN_FLIP, PLANE_NAMES, Kind
 
 # each section's params by their keys, under the node's id
 FORM = "form"
-PLANE_KEYS = tuple(f"plane.{name}" for name in PLANES)
-RATE_KEYS = tuple(f"rate.{name}" for name in PLANES)
-PHASE_KEYS = tuple(f"phase.{name}" for name in PLANES)
+PLANE_KEYS = tuple(f"plane.{name}" for name in PLANE_NAMES)
+RATE_KEYS = tuple(f"rate.{name}" for name in PLANE_NAMES)
+PHASE_KEYS = tuple(f"phase.{name}" for name in PLANE_NAMES)
 TRANSFORM = ("position.x", "position.y", "position.z", "scale", "orientation.x",
              "orientation.y", "orientation.z", "reset")
 SPIN = (*PLANE_KEYS, "rotate", "reset_w", "speed", *RATE_KEYS, *PHASE_KEYS)
@@ -266,8 +266,8 @@ def _cell(panel, name: str, k, key: str, rect, sh: Any = _ASK) -> None:
     if key == PLANES_CELL:
         held = held_w(panel, name, sh)
         planes = ids(name, PLANE_KEYS)
-        inert = {pid for pid, plane in zip(planes, PLANES) if held and plane.endswith("W")}
-        ui_fields.toggles(panel, k, list(planes), list(PLANES), rect, inert=inert)
+        inert = {pid for pid, plane in zip(planes, PLANE_NAMES) if held and plane.endswith("W")}
+        ui_fields.toggles(panel, k, list(planes), list(PLANE_NAMES), rect, inert=inert)
     elif key in ids(name, RATE_KEYS) or key in ids(name, PHASE_KEYS):
         label = f"{key[-2:]} {'rate' if key in ids(name, RATE_KEYS) else 'phase'}"
         draw = ui_fields.knob_field if ui_fields.is_knob(panel, key) else ui_fields.slider

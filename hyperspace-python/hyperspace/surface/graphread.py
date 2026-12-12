@@ -12,6 +12,10 @@ hands out: the client reads it and writes nothing into it. The nodes the
 client has expanded (`opened`) are read whole, a collapsed node only what
 its lines show; an expanded interface has its analyzers drawn.
 
+A group of it is read beside it by value (`group`: what it waits for, its
+boundary in words, a spawn's renames and open pins), and what its take-over
+chip would do (`take_over`).
+
 `dive(surface, by, name)` is where the view of shape node `name` is
 inside its fractal, as values: what the shape's side pane says of it."""
 
@@ -20,6 +24,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
+from .. import devices as devmod
 from .. import graph as rgraph
 from .. import graphview
 from . import gamepads
@@ -58,6 +63,7 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
     kept = surface.__dict__.setdefault("graph_reads", {})
     at = (by.id, id(deck))
     held = kept.get(at)
+    surface.__dict__.setdefault("graph_opened", {})[at] = opened
     if held is None or held[0] != key or held[3] is not deck:
         slots = surface.outputs if surface.outputs is not None else getattr(deck, "outputs", None)
         view = graphview.build(table, reg, router, devices, render, spec, slots=slots or (),
@@ -76,6 +82,80 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
     return held[2]
 
 
+def _entry(deck: Any, gid: str) -> dict | None:
+    """The loaded patch's entry of group `gid` (a spawn's ``ports`` and
+    ``renames`` too), or None."""
+    lp = getattr(deck, "loaded_patch", None)
+    return next((g for g in getattr(lp, "groups", None) or () if g.get("id") == gid), None)
+
+
+def group(surface: Any, by: Any, deck: Any, gid: str) -> dict[str, Any] | None:
+    """Group `gid` of `deck`'s graph as values: ``waits`` (what its members'
+    rows wait for, "waits for apc40 (lost): K1"; "" with every device there
+    or no device list), ``words`` (its boundary, `graphview.group_words`),
+    ``kept`` (the rows a spawn's sheet kept for the loaded patch, in words),
+    ``renames`` (a spawn's fresh ids) and ``open`` (a spawn's pins still open,
+    `graphview.open_ports`). Over the view the client last read (else one
+    read with nothing expanded); None: no such group drawn."""
+    held = surface.__dict__.get("graph_reads", {}).get((by.id, id(deck)))
+    view = held[1] if held is not None and held[3] is deck else None
+    if view is None:
+        read(surface, by, deck, ())
+        held = surface.__dict__.get("graph_reads", {}).get((by.id, id(deck)))
+        view = held[1] if held is not None else None
+    g = view.group(gid) if view is not None else None
+    if view is None or g is None:
+        return None
+    entry = _entry(deck, gid) or {}
+    router, devs = getattr(deck, "router", None), device_list(surface, deck)
+    waits = "" if router is None or devs is None else devmod.want_words(
+        devmod.wants_for(router.table, devs, graphview.group_params(g)))
+    spec = getattr(getattr(getattr(deck, "loaded_patch", None), "graph", None), "spec", None)
+    return {"waits": waits, "words": graphview.group_words(view, g),
+            "kept": [graphview.kept_words(r) for r in g.kept_by_host],
+            "renames": dict(entry.get("renames") or {}),
+            "open": graphview.open_ports(spec, entry)}
+
+
+def take_over(surface: Any, by: Any, deck: Any, gid: str) -> dict[str, Any] | None:
+    """What group `gid`'s take-over chip would do (`graphview.take_over_values`,
+    a window by its name), or None: no chip. Read afresh only when the
+    section, the groups or the windows' names moved
+    (a trial read is not paid every frame); a press is checked again as it
+    lands."""
+    lp = getattr(deck, "loaded_patch", None)
+    spec = getattr(getattr(lp, "graph", None), "spec", None)
+    if spec is None:
+        return None
+    slots = surface.outputs if surface.outputs is not None else getattr(deck, "outputs", None)
+    slots = slots or ()
+    kept = surface.__dict__.setdefault("take_over_reads", {})
+    at = (by.id, id(deck))
+    key = (gid, graphview.groups_key(getattr(lp, "groups", None)),
+           tuple(str(getattr(s, "name", s)) for s in slots))
+    held = kept.get(at)
+    if held is not None and held[0] is spec and held[1] == key:
+        return held[2]
+    e = surface.spawn_edit(deck)
+    e.slots = slots                     # (a window's name, in the chip's words)
+    got = graphview.take_over_values(e.take_over_of(gid))
+    kept.pop(at, None)
+    kept[at] = (spec, key, got)
+    while len(kept) > KEPT:
+        del kept[next(iter(kept))]
+    return got
+
+
+def live(surface: Any, by: Any, deck: Any) -> graphview.View | None:
+    """The edit layer's own view of `deck` that client `by`'s last read was
+    made from (its nodes expanded as that read asked), brought up to date:
+    its cables and nodes have the ids the client's copy names, and their
+    `ref`s are the live objects the edit layer's writes take. None while
+    the deck has no router. Never handed to a client."""
+    opened = surface.__dict__.get("graph_opened", {}).get((by.id, id(deck)), frozenset())
+    if read(surface, by, deck, opened) is None:
+        return None
+    return surface.__dict__["graph_reads"][(by.id, id(deck))][1]
 def dive(surface: Any, by: Any, name: str) -> dict[str, Any] | None:
     """Where the view of shape node `name` on `by`'s deck is inside its
     fractal (`fractal.Dive`): ``path``, the cell of each level taken on the

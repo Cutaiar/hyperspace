@@ -60,9 +60,16 @@ from .pads import gesture, models, sony
 from .pads.lanes import (
     AXES,
     AXIS_RESTS,
+    BUTTONS,
     COMPASS,
+    DEADZONE,
     DIAL_LANES,
     DIAL_SIDES,
+    HAT_DOWN,
+    HAT_LEFT,
+    HAT_RIGHT,
+    HAT_UP,
+    HATS,
     LANE_LABELS,
     LANE_RESTS,
     LANES,
@@ -89,23 +96,16 @@ SHARE = 15                  # only on a pad that has one; free of a factory row
 # 4D spin) and the triggers ride depth4 (app.py)
 AX_LX, AX_LY, AX_RX, AX_RY, AX_LT, AX_RT = 0, 1, 2, 3, 4, 5
 
-# the D-pad is the hat, a GLFW bitmask
-HAT_UP, HAT_RIGHT, HAT_DOWN, HAT_LEFT = 1, 2, 4, 8
-
-DEADZONE = 0.18
-
-# the names a row's source spells: pad:<BUTTON>, hat:<DIR>, axis:<AXIS>
-BUTTONS = {"S": A, "E": B, "W": X, "N": Y, "LB": LB, "RB": RB, "VIEW": VIEW,
-           "MENU": MENU, "GUIDE": GUIDE, "LSTICK": LSTICK, "RSTICK": RSTICK,
-           "SHARE": SHARE}
-HATS = {"N": HAT_UP, "E": HAT_RIGHT, "S": HAT_DOWN, "W": HAT_LEFT}
+# the names a row's source spells: pad:<BUTTON>, hat:<DIR>, axis:<AXIS> (`pads.lanes`)
+assert BUTTONS == {"S": A, "E": B, "W": X, "N": Y, "LB": LB, "RB": RB, "VIEW": VIEW,
+                   "MENU": MENU, "GUIDE": GUIDE, "LSTICK": LSTICK, "RSTICK": RSTICK,
+                   "SHARE": SHARE}   # one vocabulary
 # what an Xbox pad lacks, at indices no GLFW pad reaches: the
 # touchpad's click, the Edge's back buttons and its Fn buttons. A pad
 # lists them only when its model has them (`Pad.buttons_named`)
 EXTRA_BUTTONS = dict(models.EXTRAS)
 ALL_BUTTONS = {**BUTTONS, **EXTRA_BUTTONS}
 HELD = tuple(ALL_BUTTONS)       # the buttons as gate lanes, ``pad:<name>`` (`held_lanes`)
-assert all(models.CANON[n] == i for n, i in BUTTONS.items())   # one vocabulary
 
 # a Sony pad over USB through GLFW's raw arrays (no hidapi): raw index →
 # canonical (the Edge's descriptor: square, cross, circle, triangle, L1,
