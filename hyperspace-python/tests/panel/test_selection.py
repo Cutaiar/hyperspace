@@ -20,6 +20,7 @@ from hyperspace import (
     graphview,
     kinect,
     ui,
+    ui_client,
     ui_graph,
     ui_kinect,
     ui_lfo,
@@ -61,8 +62,8 @@ def node_point(monkeypatch, st) -> dict:
 def in_view(r, nid: str = "source:key", at=(650, 80)) -> None:
     """Node `nid` at a saved position the open canvas shows, clear of the laid-out nodes:
     a node with no page of its own for `node_point` to find."""
-    pre, show = ui_graph._layouts(r.panel)
-    (show if show is not None else pre)[nid] = list(at)
+    pre, show = ui_graph._owners(r.panel)
+    (show if show is not None else pre).layout[nid] = list(at)
 
 
 def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, monkeypatch):  # noqa: F811
@@ -106,7 +107,7 @@ def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, m
     # graph_selected follows the canvas with any section focused
     other = next(n.id for n in view.nodes if n.id not in (nid, node.id)
                  and n.kind != "modifier" and ui_graph.drawn_node(st, n))
-    r.reg["ui.page"].set(PAGE_KEYS.index("system"))
+    r.panel.go_page(PAGE_KEYS.index("system"))
     d.run(d.wait(2))
     st["select_node"] = other                          # the canvas's selection, no page moved
     d.run(d.wait(3))
@@ -114,7 +115,7 @@ def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, m
     assert PAGE_KEYS[r.panel.page] == "system"
 
     # selecting by code does not move the view: the section being worked in stays
-    r.reg["ui.page"].set(PAGE_KEYS.index("output"))
+    r.panel.go_page(PAGE_KEYS.index("output"))
     d.run(d.wait(2))
     ui_graph.select_node(r.panel, "output.all")
     d.run(d.wait(2))
@@ -267,7 +268,7 @@ def test_the_clock_is_on_the_head_whatever_the_pane_shows(pane):  # noqa: F811
     press on the pad reaches the one clock."""
     r, d = pane
     for key in ("selection", "seq", "routing"):
-        r.reg["ui.page"].set(PAGE_KEYS.index("graph" if key == "selection" else key))
+        r.panel.go_page(PAGE_KEYS.index("graph" if key == "selection" else key))
         d.run(d.wait(2))
         assert ui_pane.showing(r.panel) == key
         for pid in (ui_tempo.TAP, ui_tempo.TRIGGER, ui_tempo.METER, f"{ui_tempo.BPM}.+",
@@ -341,6 +342,7 @@ def test_a_selected_pad_node_sets_its_dial_readings(tmp_path, monkeypatch):
         pad = ScriptedPad()
         r.panel.pad = pad
         _pad_pane(r.panel, pad)
+        ui_client.frame(r.panel)                 # the picks land in the slot after the frame
         assert r.reg.dial_modes == {"L": "blend", "R": "petal"}
 
 

@@ -1,21 +1,22 @@
-"""The side pane: one view at a time, owned by ui.page; PAGE_KEYS; walking the views; every view
+"""The side pane: one view at a time, owned by `Panel.page`; PAGE_KEYS; walking the views; every view
 reachable by the mouse."""
 
 from __future__ import annotations
 
+import glfw
 import pytest
 from imgui_bundle import imgui
 from support.analyzer import engine
 from support.ui_pane import _click_view, _only, _spills, _st, _tall_driver
 from support.ui_shell import build_rig, frame
 
-from hyperspace import routing, ui, ui_analyzers, ui_graph, ui_pane, ui_switcher
+from hyperspace import routing, ui, ui_analyzers, ui_graph, ui_nav, ui_pane, ui_switcher
 from hyperspace.ui import PAGE_KEYS
 
 from ._3 import SECTION_IDS, inside, list_analyzer, pane, pane_rig  # noqa: F401
 
 
-def test_the_pane_shows_one_view_at_a_time_owned_by_ui_page(tmp_path, monkeypatch):
+def test_the_pane_shows_one_view_at_a_time_owned_by_the_panels_page(tmp_path, monkeypatch):
     # every page draws headless, twice (the second frame has layout state); the analyzer
     # device's pane (GRAPH's side pane on its node) follows its band count
     from hyperspace.control import Control
@@ -43,10 +44,10 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_ui_page(tmp_path, monkeypatc
             imgui.end_frame()
 
         for k in range(len(PAGE_KEYS)):
-            panel.reg["ui.page"].set(k)
+            panel.go_page(k)
             draw()
             draw()
-        panel.reg["ui.page"].set(PAGE_KEYS.index("graph"))
+        panel.go_page(PAGE_KEYS.index("graph"))
         for change in (panel.reg["band.remove"].fire, panel.reg["band.add"].fire,
                        panel.reg["band.add"].fire):
             change()
@@ -60,38 +61,41 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_ui_page(tmp_path, monkeypatc
         # a walk through the views: each shown alone, the one before gone; GRAPH's slot is the
         # selection again
         for key in ("loadable", "seq", "audio"):
-            r.reg["ui.page"].set(PAGE_KEYS.index(key))
+            r.panel.go_page(PAGE_KEYS.index(key))
             d.run(d.wait(2))
             assert st["pane_drawn"] == [key], key
-        r.reg["ui.page"].set(PAGE_KEYS.index("graph"))
+        r.panel.go_page(PAGE_KEYS.index("graph"))
         d.run(d.wait(2))
         assert ui_pane.showing(r.panel) == "selection" and st["pane_drawn"] == ["selection"]
 
         # a key row pressed twice, the selection's chip clicked between: the second press shows
         # the section again
         k = PAGE_KEYS.index("seq")
-        r.reg["ui.page"].set(k)
+        r.panel.go_page(k)
         d.run(d.wait(3))
         d.run(d.click("pane.selection"), d.park())
         assert ui_pane.showing(r.panel) == "selection"
-        r.reg["ui.page"].set(k)
+        r.panel.go_page(k)
         d.run(d.wait(3))
         assert ui_pane.showing(r.panel) == "seq" and st["pane_drawn"] == ["seq"]
 
-        # a click on the selection's chip with a section up: `ui.page` and `Panel.page` say so
+        # a click on the selection's chip with a section up: `Panel.page` says so
         # too, so the history has it
-        r.reg["ui.page"].set(PAGE_KEYS.index("hands"))
+        r.panel.go_page(PAGE_KEYS.index("hands"))
         d.run(d.wait(3))
-        assert r.reg["ui.page"].value == PAGE_KEYS.index("hands")
+        assert r.panel.page == PAGE_KEYS.index("hands")
         d.run(d.click("pane.selection"), d.park())
         assert ui_pane.showing(r.panel) == "selection" and PAGE_KEYS[r.panel.page] == "graph"
-        assert r.reg["ui.page"].value == PAGE_KEYS.index("graph")
+        assert r.panel.page == PAGE_KEYS.index("graph")
 
-        # the view is UI state: not saved, not modulatable, out of range lands on the last page
-        p = r.reg["ui.page"]
-        assert p.group == "ui" and not p.persist and not p.modulatable
-        assert p.names == PAGE_KEYS
-        p.set(99)
+        # the view is the panel's own state, no param of the engine's: a row's `set`
+        # names a slot of PAGE_KEYS; one out of range moves nothing, and a page set
+        # straight out of range lands on the last
+        assert "ui.page" not in r.reg
+        assert ui_nav.names("ui.page") == tuple(PAGE_KEYS)
+        ui_nav.act(r.panel, ui_nav.Row("note:0:1", "ui.page", "set", 99))
+        assert r.panel.page == PAGE_KEYS.index("graph")
+        r.panel.page = 99
         frame(r.panel)
         assert r.panel.page == len(PAGE_KEYS) - 1
 
@@ -106,7 +110,7 @@ def test_page_keys_are_append_only_so_saved_indices_keep_their_slot(pane):  # no
         "routing", "graph", "lfo", "seq", "hands", "loadable", "system", "players", "playlist",
         "fractal"]                                       # (appended, every slot kept)
     for retired in ("view", "fx", "camera", "analyzer", "fractal"):
-        r.reg["ui.page"].set(PAGE_KEYS.index(retired))
+        r.panel.go_page(PAGE_KEYS.index(retired))
         assert PAGE_KEYS[r.panel.page] == retired
         d.run(d.wait(3))
         assert ui_pane.showing(r.panel) == "selection" and st["pane_drawn"] == ["selection"]
@@ -119,7 +123,7 @@ def test_page_keys_are_append_only_so_saved_indices_keep_their_slot(pane):  # no
     d.run(d.wait(3))
     assert ui_pane.showing(r.panel) == "selection" and "lfo" not in st["pane_drawn"]
 
-    # the table `ui.page` indexes names a section in every slot, GRAPH's being the selection;
+    # the table `Panel.page` indexes names a section in every slot, GRAPH's being the selection;
     # the retired slots are kept for saved bindings and show the selection
     assert ui_pane.section_of("graph") == "selection"
     retired = {"view", "faces", "playlist", "lookback", "fx", "camera", "lfo", "media",
@@ -132,7 +136,7 @@ def test_page_keys_are_append_only_so_saved_indices_keep_their_slot(pane):  # no
     assert "players" in ui_pane.KEYS
 
     # nothing stranded: the selection and every section reachable by the mouse — its own chip,
-    # or a row of the sections menu — and by `ui.page`
+    # or a row of the sections menu — and by a row's `set` on `ui.page`
     assert set(ui_pane.TABS) | set(ui_pane.MENU) == set(ui_pane.KEYS)
     assert not set(ui_pane.TABS) & set(ui_pane.MENU)
     assert ui_pane.MENU == tuple(k for k in ui_pane.KEYS if k in ui_pane.MENU)   # in order
@@ -170,38 +174,56 @@ def test_the_row_holds_what_its_width_allows_and_the_ellipsis_the_rest(w, kept):
 def test_the_number_row_picks_a_section_and_minus_and_equal_step_round_them(pane):  # noqa: F811
     r, d = pane
     whole = ui_switcher.order()
-    rows = {b.source: b.target for b in routing.keymap() if b.target.startswith("ui.tab.")}
-    assert rows == {**{f"key:{(n + 1) % 10}": f"ui.tab.{n}" for n in range(routing.TAB_KEYS)},
+    rows = {b.source: b.target for b in ui_nav.factory() if b.target.startswith("ui.tab.")}
+    assert rows == {**{f"key:{(n + 1) % 10}": f"ui.tab.{n}" for n in range(ui_nav.TAB_KEYS)},
                     "key:MINUS": "ui.tab.prev", "key:EQUAL": "ui.tab.next"}
-    # 1 is the first tab, 0 the tenth: the row's own order, the menu's sections after
-    for n in (3, 0, min(routing.TAB_KEYS, len(whole)) - 1):
-        r.reg[f"ui.tab.{n}"].fire()
+    assert not any(b.target.startswith("ui.") for b in routing.keymap())
+
+    def press(name):
+        ui_nav.keys(r.panel, Pressed(name))
         d.run(d.wait(2))
+
+    # 1 is the first tab, 0 the tenth: the row's own order, the menu's sections after
+    for n in (3, 0, min(ui_nav.TAB_KEYS, len(whole)) - 1):
+        press(str((n + 1) % 10))
         assert ui_pane.showing(r.panel) == whole[n], n
     # = and - walk every section, round the end, back to where they began
-    r.reg["ui.tab.0"].fire()
+    press("1")
     seen = []
     for _ in whole:
-        r.reg["ui.tab.next"].fire()
-        d.run(d.wait(2))
+        press("EQUAL")
         seen.append(ui_pane.showing(r.panel))
     assert seen == [*whole[1:], whole[0]]
-    r.reg["ui.tab.prev"].fire()
-    d.run(d.wait(2))
+    press("MINUS")
     assert ui_pane.showing(r.panel) == whole[-1]
+
+
+class Pressed:
+    """One frame's keys with `name` alone pressed, no modifier held."""
+
+    def __init__(self, name):
+        self.code = getattr(glfw, f"KEY_{name}")
+
+    def pressed(self, code):
+        return code == self.code
+
+    def shift(self):
+        return False
+
+    super = control = shift
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize("key", [k for k in ui_pane.KEYS if k != "selection"])
 def test_every_view_is_reachable_by_the_mouse(pane, key):  # noqa: F811
     """Each section, from the selection, by its chip or by the sections
-    chip and its row: shown alone, its chip lit, `ui.page` saying so — and
+    chip and its row: shown alone, its chip lit, `Panel.page` saying so — and
     the selection's chip brings the selection back."""
     r, d = pane
     st = _st(r)
     d.run(_click_view(d, key), d.wait(2))
     assert ui_pane.showing(r.panel) == key and st["pane_drawn"] == [key]
-    assert r.reg["ui.page"].value == PAGE_KEYS.index(key)
+    assert r.panel.page == PAGE_KEYS.index(key)
     d.run(d.click("pane.selection"), d.park(), d.wait(1))
     assert ui_pane.showing(r.panel) == "selection" and st["pane_drawn"] == ["selection"]
     if key == "players":

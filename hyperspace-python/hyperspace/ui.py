@@ -18,8 +18,8 @@ The surface is GRAPH, always drawn, with a side pane that shows one view
 at a time (ui_pane.py): the selection's details, or a section,
 each a page's body, one per registry group or two, and a block in it
 whose group the library knows carries its preset strip (ui_loadable.py)
-under the title. `ui.page` is the view: what the pane's chips, a key row,
-a pad or ⌘[ / ⌘] bring up (`PAGE_KEYS`, `Panel.go_page`). A modulated param
+under the title. `Panel.page` is the view: what the pane's chips, a key row,
+a desk button or ⌘[ / ⌘] bring up (`PAGE_KEYS`, `Panel.go_page`, `ui_nav`). A modulated param
 draws its *base* as the handle and a white ghost bar at the *effective*
 value (params.py: `base` vs `eff_norm`), so the setting stays where the
 user put it while a lane rides on top; its tooltip names the performer
@@ -39,7 +39,6 @@ from typing import Any, cast
 from imgui_bundle import imgui
 
 from . import (
-    apc40,
     devices,
     gamepad,
     graphview,
@@ -55,6 +54,7 @@ from . import (
     ui_loadable,
     ui_media,
     ui_menu,
+    ui_nav,
     ui_pad,
     ui_pane,
     ui_players,
@@ -90,6 +90,8 @@ from .library import NO_LIBRARY
 from .media import publish
 from .params import Kind, Param, Registry, build_registry, dial_id, part_of
 from .pointer import Through, deck_number
+from .surface import Command, learns
+from .ui_client import ParamView
 from .ui_diagram import EDGE  # the desk and pad column's gutter (panel_w)
 from .view import RED as RED_RGB
 from .view import ViewState
@@ -1088,13 +1090,14 @@ CHEATSHEET = [
     ("APC40 MASTER PAN", "overlay · click-through (if config allows)"),
 ]
 
-# ---- `ui.page`'s slots ----
+# ---- `Panel.page`'s slots ----
 # there are no pages to switch. GRAPH is always drawn and
 # every other name is a section of its side pane (`ui_pane.SECTIONS`, which
 # also holds what each one's params are), drawn by the body that was the
-# page: `ui.page` is the pane's one view, and setting it shows the section
+# page: `Panel.page` is the pane's one view, and setting it shows the section
 # of that name (`Panel.go_page`). The list stays, in its order,
-# because the param's value is an index and a binding's `set` stores it:
+# because the view is an index and a binding's `set` on `ui.page` stores it
+# (`ui_nav`):
 # every index a key row, a pad or an old show holds names what it always
 # named. Never reorder it; a new section goes at the end. GRAPH's slot
 # shows the selection (the canvas is always there), as does a retired
@@ -1271,7 +1274,7 @@ class Panel:
         self.pad_view = 0       # ui_pad_views.VIEWS: map, faithful, lanes, cockpit
         self.poi_dials = True   # the Poi window (ui_pad.poi_window): shown each time the poi comes on
         self.knob_lab = False   # the knob lab's window (ui_knob_lab.window): off at every launch
-        # the side pane's view, an index into PAGE_KEYS (`ui.page`, `go_page`),
+        # the side pane's view, an index into PAGE_KEYS (`go_page`, `ui_nav`),
         # its one owner (`ui_pane.showing`); GRAPH's slot is the selection, the launch's view
         self.page = PAGE_KEYS.index("graph")
         self._focus_seen = self.page            # what `go_page` last acted on (`_draw`)
@@ -1330,59 +1333,17 @@ class Panel:
         ui_pad_nvg.close(self)
 
     def _register_panel_params(self) -> None:
-        """The panel's own state as ``ui.*`` params: the window, the sheet,
-        the page. Everything else the factory table names (``audio.mic``,
+        """The panel's own settings that are still params: the knob lab's
+        switch and the palette's views. Its navigation is no param
+        (`ui_nav`). Everything else the factory table names (``audio.mic``,
         ``audio.device``, ``app.restart``) is declared by `build_registry`,
         so a key row resolves with or without a panel."""
         r = self.reg
-        if "ui.panel" in r:
+        if "ui.knob_lab" in r:
             return
-        r.toggle("ui.panel", "Control panel",
-                 lambda: self.open, lambda on: setattr(self, "open", bool(on)), group="ui",
-                 persist=False, modulatable=False)
-        r.toggle("ui.cheatsheet", "Cheat sheet",
-                 lambda: self.cheatsheet,
-                 lambda on: setattr(self, "cheatsheet", bool(on)), group="ui",
-                 persist=False, modulatable=False,
-                 tip="Keys, pad and desk legend, bottom-left of this window.")
-        r.toggle("ui.desk", "Desk diagram",
-                 lambda: self.desk,
-                 lambda on: setattr(self, "desk", bool(on)), group="ui",
-                 persist=False, modulatable=False,
-                 tip="The APC40 drawn left of the panel: the controls the layer that is "
-                     "up maps lit, each with the glyph the routing rows print. Hide the "
-                     "panel (H, or the desk's big chip) and it fills the window, every lit "
-                     "control named.")
-        r.toggle("ui.pad_diagram", "Pad diagram",
-                 lambda: self.pad_diagram,
-                 lambda on: setattr(self, "pad_diagram", bool(on)), group="ui",
-                 persist=False, modulatable=False,
-                 tip="The gamepad drawn over the desk, top-left: every control it sends, "
-                     "lit where a row maps it and named with what it does. A grey label "
-                     "is the app's own hand on a free axis (turn, zoom, the 4D spin).")
-        from . import ui_pad_views
-        r.enum("ui.pad_view", "Pad view", lambda: self.__dict__.get("pad_view", 0),
-               lambda i: setattr(self, "pad_view", int(i)), list(ui_pad_views.VIEW_LABELS),
-               group="ui", persist=False, modulatable=False, tip=ui_pad_views.VIEW_TIP)
         from . import ui_knob_lab, ui_palette
         ui_knob_lab.declare(self, r)
         ui_palette.declare(self, r)
-        r.enum("ui.page", "Side pane view", lambda: self.page, lambda i: Panel.go_page(self, i),
-               list(PAGE_KEYS), group="ui", persist=False, modulatable=False,
-               tip="What the graph's side pane shows, at its full height: a section, or graph "
-                   "for what is selected on the canvas. ⌘[ / ⌘] step back and forward.")
-        from . import ui_switcher
-        from .routing import TAB_KEYS
-        for n in range(TAB_KEYS):
-            r.trigger(f"ui.tab.{n}", f"Side pane section {n + 1}",
-                      lambda n=n: ui_switcher.pick(self, n), group="ui", modulatable=False,
-                      tip=f"Show section {n + 1} of the side pane's tab row "
-                          f"(the {(n + 1) % 10} key).")
-        for word, by, key in (("prev", -1, "-"), ("next", 1, "=")):
-            r.trigger(f"ui.tab.{word}", f"Side pane {word} section",
-                      lambda by=by: ui_switcher.step(self, by), group="ui", modulatable=False,
-                      tip=f"Show the section {'before' if by < 0 else 'after'} this one in "
-                          f"the side pane's tab row, round the end (the {key} key).")
 
     def in_meta_section(self) -> bool | str | None:
         """What ⌘Z goes by, through `undo.where`: its meta stack here, else the
@@ -1401,7 +1362,7 @@ class Panel:
         if device is not None:
             return undo.DEVICE + device
         if p is not None and undo.watched(p):
-            return part_of(p) != "patch"
+            return (p._part if isinstance(p, ParamView) else part_of(p)) != "patch"
         if ui_players.over(self):
             return undo.BOARD
         section = ui_pane.where(self)
@@ -1410,8 +1371,8 @@ class Panel:
         return section in META_SECTIONS
 
     def go_page(self, i) -> None:
-        """`ui.page`'s setter, and `_draw` for an index set straight (⌘[ /
-        ⌘]): slot `i` of `PAGE_KEYS` is the side pane's view from the next
+        """The side pane's view (`ui_nav.go`), and `_draw` for an index set
+        straight (⌘[ / ⌘]): slot `i` of `PAGE_KEYS` is the side pane's view from the next
         draw (`ui_pane.showing`) — its section, or, for GRAPH's slot, the
         selection. No page changes; the canvas is always
         drawn. Saved indices mean what they meant: the section of the name
@@ -1420,7 +1381,7 @@ class Panel:
 
     # ---- binding menu: every widget gets one on right-click ----
 
-    def _ctx(self, a: Param, key: str = "", extra=None) -> None:
+    def _ctx(self, a: ParamView | Param, key: str = "", extra=None) -> None:
         """The param's context menu, attached to the last drawn item.
 
         `a` is the drawn param — the bindings hang off it; the modulation
@@ -1437,6 +1398,7 @@ class Panel:
         if not imgui.begin_popup_context_item(self._ctx_id(a, key)):
             return
         _micro(a.id, DIM)
+        a = self.reg[a.id]
         p = self._real(a)
         if p.modulated:
             imgui.text_disabled(f"modulated: {self._mod_text(p)}")
@@ -1462,7 +1424,7 @@ class Panel:
             extra()
         imgui.end_popup()
 
-    def _ctx_pick(self, a: Param) -> None:
+    def _ctx_pick(self, a: ParamView | Param) -> None:
         """"Click a control, then a param": while a
         desk control is picked the page is drawn disabled (`_draw`) and
         this stands in for the menu on every param widget, and on a
@@ -1482,14 +1444,14 @@ class Panel:
         self._frame_item()
         tooltip(f"click: put {c.glyph} on {a.label or a.id}")
         if imgui.is_mouse_clicked(0):
-            self.learn.map_picked(a.id, apc40)
+            self._learn("map", a.id)
 
     @staticmethod
-    def _ctx_id(a: Param, key: str = "") -> str:
+    def _ctx_id(a: ParamView | Param, key: str = "") -> str:
         """The menu's popup id: one per drawn param (and `key`)."""
         return f"##ctx.{a.id}{key}"
 
-    def _ctx_label(self, a: Param) -> None:
+    def _ctx_label(self, a: ParamView | Param) -> None:
         """The last item — a row's label — opens the param's menu too
         the label is where the name is, and where a hand
         lands when it means "this control". Only the opening: the popup
@@ -1503,7 +1465,7 @@ class Panel:
         imgui.open_popup_on_item_click(self._ctx_id(a), imgui.PopupFlags_.mouse_button_right)
 
     @staticmethod
-    def _desk_target(a: Param) -> bool:
+    def _desk_target(a: ParamView | Param) -> bool:
         """Can a desk control be put on this param? The rule "Learn desk"
         is offered by (Learn only where it can act) — the one
         ROUTING's desk rows offer their targets by (`ui_routing.desk_target`)."""
@@ -1522,12 +1484,7 @@ class Panel:
         """A row in the menu's and the message's words: a desk row by its
         control ("K1 (track knob 1)": the glyph, then Akai's name), a route
         as the router describes it ("R height positions")."""
-        table = self._table()
-        if b.is_midi:
-            named = apc40.named(b.source) if getattr(table, "profile", None) == "apc40" else None
-            return named or b.describe()
-        router = ui_routing.router_of(self)
-        return router.describe(b) if router is not None else b.describe()
+        return learns.row_name(b, self._table(), ui_routing.router_of(self))
 
     def _route_source(self, b) -> str:
         """A route's source alone, in its adapter's words ("R height",
@@ -1572,10 +1529,9 @@ class Panel:
         loaded patch edited, no file written."""
         if not desk and not routes:
             return
-        ids, lrn = (a.id, p.id), self.learn
         if not (desk and routes):
             if imgui.menu_item_simple("Unbind"):
-                lrn.unbind(ids, name=self._row_name)
+                self._learn("unbind", a.id)
             return
         if not imgui.begin_menu("Unbind"):
             return
@@ -1583,11 +1539,11 @@ class Panel:
         glyphs = ", ".join(ui_routing.control_glyph(table, b) for b in desk)
         sources = ", ".join(self._route_source(b) for b in routes)
         if imgui.menu_item_simple(f"desk — {glyphs}"):
-            lrn.unbind(ids, routes=False, name=self._row_name)
+            self._learn("unbind", a.id, routes=False)
         if imgui.menu_item_simple(f"route — {sources}"):
-            lrn.unbind(ids, desk=False, name=self._row_name)
+            self._learn("unbind", a.id, desk=False)
         if imgui.menu_item_simple("both"):
-            lrn.unbind(ids, name=self._row_name)
+            self._learn("unbind", a.id)
         imgui.end_menu()
 
     def _ctx_learn_block(self, a: Param, p: Param, m) -> None:
@@ -1601,7 +1557,7 @@ class Panel:
             m.note("no learn")
         elif lrn.learning == a.id:
             m.note(self._learn_hint())
-            m.item("Cancel learn", lambda: lrn.arm(None))
+            m.item("Cancel learn", lambda: self._learn("disarm"))
         else:
             self._ctx_learn(a, p, m)
 
@@ -1634,13 +1590,14 @@ class Panel:
         desk, or a click on the desk diagram) and the pad's pair learns. A panel
         with no meta controller or devices keeps the flat items below."""
         lrn = cast(learn.Learn, self.learn)
+        arm = self._arm
         if getattr(self, "meta", None) is not None and getattr(self, "devices", None) is not None:
             with m.sub("Learn"):
                 for n in players_mod.NUMBERS:
                     self._learn_player(a, p, n, m)
                 m.sep()
                 if self._desk_target(a):
-                    m.item("Any desk", lambda: lrn.arm(a.id, "desk"))
+                    m.item("Any desk", lambda: arm(a.id, "desk"))
                 self._learn_pairs(a, p, m)
                 # plugged in, held by nobody (the board's tray): said, so it is found
                 for h in ui_players.tray(self):
@@ -1650,22 +1607,22 @@ class Panel:
             self._learn_sinks(a, p, m)
             return
         if self._desk_target(a):
-            m.item("Learn desk", lambda: lrn.arm(a.id, "desk"))
+            m.item("Learn desk", lambda: arm(a.id, "desk"))
         sides = self._hand_sides() if ui_routing.route_target(p) else []
         if sides:
             with m.sub("Learn hand"):
                 for side in sides:
-                    m.item(side, lambda side=side: lrn.arm(a.id, f"hand:{side}"))
+                    m.item(side, lambda side=side: arm(a.id, f"hand:{side}"))
         pad = getattr(self, "pad", None)
         if pad is not None and pad.on and ui_routing.pad_target(a):
-            m.item("Learn pad", lambda: lrn.arm(a.id, "pad"))
+            m.item("Learn pad", lambda: arm(a.id, "pad"))
         self._learn_pairs(a, p, m)
         # any other device the registry lists can be armed for by its role
         # (`Learn.wants`): "Learn <role>", on a param a lane
         # can drive; the device completes it from its own `learn`
         if ui_routing.route_target(p):
             for want in learn_wants(lrn):
-                m.item(f"Learn {want}", lambda want=want: lrn.arm(a.id, want))
+                m.item(f"Learn {want}", lambda want=want: arm(a.id, want))
         # an LFO or an envelope onto the param — no
         # gesture to wait for, so not a Learn; the cable a drag on the graph
         # makes (`ui_graph.route_from_menu`)
@@ -1675,25 +1632,24 @@ class Panel:
     def _learn_pairs(self, a: Param, p: Param, m) -> None:
         """Two presses, one axis. A pair moves along a range, so a
         param with one; "(spring)" a route, on what a route can carry."""
-        lrn, pad = self.learn, getattr(self, "pad", None)
+        pad = getattr(self, "pad", None)
         if pad is not None and pad.on and self._desk_target(a) and p.kind in (
                 Kind.CONTINUOUS, Kind.ENUM):
-            m.item("Learn pair", lambda: lrn.arm(a.id, learn.PAIR_WANT))
+            m.item("Learn pair", lambda: self._arm(a.id, learn.PAIR_WANT))
             if p.modulatable and p.kind is Kind.CONTINUOUS and not p.integer:
                 m.item("Learn pair (spring)",
-                       lambda: lrn.arm(a.id, learn.PAIR_SPRING_WANT))
+                       lambda: self._arm(a.id, learn.PAIR_SPRING_WANT))
 
     def _learn_sinks(self, a: Param, p: Param, m) -> None:
         """The param *out* to a sink port — the meta controller's ports
         (`Learn.sinks`), a pick lands at once as a meta row
         (`Learn.learn_sink`): no prompt, no undo step, no loadable patch dirt."""
-        lrn = self.learn
-        ports = sink_items(lrn) if p.kind is not Kind.TRIGGER else []
+        ports = sink_items(self.learn) if p.kind is not Kind.TRIGGER else []
         if ports:
             with m.sub("Learn sink"):
                 for address, text in ports:
                     m.item(text,
-                           lambda address=address: lrn.learn_sink(a.id, address))
+                           lambda address=address: self._learn("sink", a.id, port=address))
 
     def player_learns(self, a: Param, p: Param, number: int) -> list[tuple[str, str | None]]:
         """Learn ▸ Learn Player `number`'s items: (label, want) for each
@@ -1733,7 +1689,7 @@ class Panel:
         with m.sub(f"Learn Player {number}"):
             for label, want in items:
                 m.item(label,
-                       (lambda want=want: cast(learn.Learn, self.learn).arm(a.id, want))
+                       (lambda want=want: self._arm(a.id, want))
                        if want is not None else None, enabled=want is not None)
 
     def _hand_sides(self) -> list[str]:
@@ -1787,11 +1743,11 @@ class Panel:
             return "move a control…"
         return "nothing to learn from (no MIDI, no hands)"
 
-    def _learn_frame(self, p: Param) -> None:
+    def _learn_frame(self, p: ParamView | Param) -> None:
         """Red outline around the last item while it is armed to learn."""
-        if self.learn is None or self.learn.learning != p.id:
-            return
-        self._frame_item()
+        v = self._view_of(p)
+        if v is not None and v.learning:
+            self._frame_item()
 
     @staticmethod
     def _frame_item() -> None:
@@ -1804,7 +1760,7 @@ class Panel:
             u32(RED), ROUND + 2, 2.0,
         )
 
-    def _tip(self, p: Param, text: str | Callable[[], str] | None = None) -> None:
+    def _tip(self, p: ParamView | Param, text: str | Callable[[], str] | None = None) -> None:
         """Tooltip on the last item: the param's tip, a string, or a
         callable built only on hover (a table lookup for every widget
         every frame is not worth it)."""
@@ -1814,41 +1770,91 @@ class Panel:
         if t:
             tooltip(t)
 
+    # ---- reading a param through the control API ----
+
+    def _view(self, pid: str) -> ParamView:
+        """`pid` as a control reads it (`ui_client.ParamView`): its description
+        and the mirror's values. KeyError for an id the deck lacks."""
+        c = ui_client.of(self)
+        v = c.view(pid) if c is not None else None
+        if v is None:
+            raise KeyError(pid)
+        return v
+
+    def _view_of(self, p: ParamView | Param | str) -> ParamView | None:
+        """`p` as a `ParamView`: itself, or the view of the param a page holds
+        (or of an id); None where the deck has no such param."""
+        if isinstance(p, ParamView):
+            return p
+        c = ui_client.of(self)
+        return None if c is None else c.view(p if isinstance(p, str) else p.id)
+
+    def _set(self, v: ParamView, args: dict, *, drag: str = "", label: str = "") -> None:
+        """Write `v`'s base: `args` as a `set` command (`norm`, `value`,
+        `choice` or `on`). `drag`: this frame's write of that held control,
+        one undo step however long it is held; else a click, a step of its own."""
+        c = ui_client.of(self)
+        if c is None:
+            return
+        cmd = Command("set", v.id, args)
+        if drag:
+            c.drag(drag, cmd, label=label or v.label)
+        else:
+            c.send(cmd, label=label or v.label)
+
+    def _choose(self, v: ParamView, i: int) -> None:
+        """An enum's choice `i`, as a click: by its place along the choices,
+        which two choices of one name do not confuse."""
+        self._set(v, {"norm": i / v.steps if v.steps else 0.0})
+
+    def _learn(self, verb: str, pid: str = "", **args) -> None:
+        """One of Learn's verbs (`surface.learns`: ``arm``, ``disarm``,
+        ``unbind``, ``sink``, ``map``) as a batch of its own."""
+        c = ui_client.of(self)
+        if c is not None:
+            c.send(Command(verb, pid, args), label=f"{verb} {pid}".strip())
+
+    def _arm(self, pid: str, want: str | None = None) -> None:
+        """Learn armed on `pid` for `want` (None: anything)."""
+        self._learn("arm", pid, **({} if want is None else {"want": want}))
+
+    def _press(self, v: ParamView) -> None:
+        """A button's press: a trigger fired, a toggle flipped."""
+        c = ui_client.of(self)
+        if c is None:
+            return
+        if v.kind is Kind.TRIGGER:
+            c.send(Command("press", v.id), label=v.label)
+        elif v.kind is Kind.TOGGLE:
+            c.send(Command("set", v.id, {"on": not bool(v.base)}), label=v.label)
+
     # ---- modulation ghosts: the base is the handle, the effective a white bar ----
 
-    @staticmethod
-    def _eff_text(p: Param) -> str:
+    def _eff_text(self, p: ParamView | Param) -> str:
         """The effective value's readout, in the param's own format."""
-        v = p.value
-        if p.kind is Kind.CONTINUOUS:
-            return p.fmt(v)
-        if p.kind is Kind.ENUM:
-            names = p.names
-            return names[v] if 0 <= v < len(names) else "—"
-        if p.kind is Kind.TOGGLE:
-            return "on" if v else "off"
-        return ""
+        v = self._view_of(p)
+        return "" if v is None else v.eff_text()
 
-    def _performer(self, p: Param) -> str:
+    def _performer(self, p: ParamView | Param) -> str:
         """Who performs `p` — "performed by <row>" from the table's owner,
         named as its adapter names it ("R height positions",
-        `Router.describe`), or "" with no router attached or no owner (a
-        source the table doesn't name, a test holding the param by hand)."""
-        r = self.router
-        b = r.performer_of(p.id) if r is not None else None
-        return "" if b is None else f"performed by {r.describe(b)}"
+        `Router.describe`), or "" with no owner (a source the table doesn't
+        name, a test holding the param by hand)."""
+        c = ui_client.of(self)
+        who = None if c is None else c.owner(p.id)
+        return "" if who is None else f"performed by {who}"
 
-    def _mod_text(self, p: Param) -> str:
+    def _mod_text(self, p: ParamView | Param) -> str:
         """`base → effective` — a modulated param's readout."""
         return f"{p.text()} → {self._eff_text(p)}"
 
-    def _mod_line(self, p: Param) -> str:
+    def _mod_line(self, p: ParamView | Param) -> str:
         """The tooltip's line: the readout with its label and who is doing it."""
         who = self._performer(p)
         text = f"{p.label}: {self._mod_text(p)}"
         return f"{text}, {who}" if who else f"{text} (modulated)"
 
-    def _hint(self, a: Param, p: Param) -> str:
+    def _hint(self, a: ParamView | Param, p: ParamView | Param) -> str:
         """A widget's tooltip: its tip, plus the modulation line while a
         source rides it (`a` is the drawn param, `p` the one it reads).
         Built on hover only — pass it to _tip as a callable."""
@@ -1857,7 +1863,7 @@ class Panel:
         line = self._mod_line(p)
         return f"{a.tip}\n{line}" if a.tip else line
 
-    def _ghost(self, p: Param, inset: float = 0.0) -> None:
+    def _ghost(self, p: ParamView, inset: float = 0.0) -> None:
         """A white bar over the last slider at the effective position."""
         if not p.modulated:
             return
@@ -1869,10 +1875,12 @@ class Panel:
                            u32(GHOST), 1.5)
         self.ghosts += 1
 
-    def _mod_dot(self, p: Param) -> None:
+    def _mod_dot(self, p: ParamView | Param) -> None:
         """A red dot in the corner of the last item: a discrete param is being driven."""
-        if not p.modulated:
+        v = self._view_of(p)
+        if v is None or not v.modulated:
             return
+        p = v
         r0, r1 = imgui.get_item_rect_min(), imgui.get_item_rect_max()
         dl = imgui.get_window_draw_list()
         dl.add_circle_filled(imgui.ImVec2(r1.x - 5, r0.y + 5), 3.5, u32(RED))
@@ -1894,7 +1902,7 @@ class Panel:
             g = max(usable / (steps + 1), g)
         return min(g, usable) / 2 + 2.0
 
-    def _origin(self, p: Param) -> float:
+    def _origin(self, p: ParamView) -> float:
         """Where the fill starts (the param's `ui_fields.FaderMarks`) —
         a bipolar param's zero, a unity param's 1, else the left end."""
         if p.kind is not Kind.CONTINUOUS:
@@ -1961,7 +1969,7 @@ class Panel:
         if not self._mouse_down:
             self._fine_drag = None
 
-    def _fine(self, p: Param, t0: float, x0: float, span: float) -> tuple[bool, float | None]:
+    def _fine(self, p: ParamView, t0: float, x0: float, span: float) -> tuple[bool, float | None]:
         """After a continuous slider's draw: `(own, t)` — `own` when a
         Shift drag holds this slider (imgui's write this frame is to be
         dropped), `t` the throw fraction (0..1) to write, or None to write
@@ -2064,7 +2072,7 @@ class Panel:
             undo.by_hand(True)          # (typed into it)
         return changed, v
 
-    def _fine_tip(self, a: Param, p: Param) -> None:
+    def _fine_tip(self, a: ParamView, p: ParamView) -> None:
         """The slider's tooltip, led by "FINE" while ⇧ is held over a
         control that has a fine mode (continuous, not an integer), and
         shown alone while a fine drag goes on off the track, where no
@@ -2090,8 +2098,7 @@ class Panel:
         """Full-width taper fader: label and readout over a filled track, detent notch."""
         if ui_kit.ready():              # on the kit (hyperspace/dkit): a slider field
             return ui_fields.inline_fader(self, pid)
-        a = self.reg[pid]           # what the widget is: id, label, tip, binding
-        p = self._real(a)           # what it reads and writes
+        a = p = self._view(pid)     # an alias reads and writes the param it stands for
         pos = p.position()
         imgui.push_id(pid)
         tag = ("log" if p.taper.log else "lin") if p.taper is not None else "lin"
@@ -2151,8 +2158,7 @@ class Panel:
         self._ghost(p, half)
         imgui.pop_id()
         if changed and pos2 != pos:
-            undo.by_hand(True)          # (typed into it)
-            p.set_position(pos2)
+            self._set(p, {"norm": min(max(pos2, 0), p.steps) / p.steps}, drag=pid)
             return True
         return False
 
@@ -2161,8 +2167,7 @@ class Panel:
         over its detents (the instance count's), as a fader does."""
         if ui_kit.ready():              # on the kit (hyperspace/dkit): a track, its readout beside
             return ui_fields.inline_slider(self, pid, width)
-        a = self.reg[pid]
-        p = self._real(a)
+        a = p = self._view(pid)
         imgui.set_next_item_width(width)
         v = p.base
         # the readout is imgui's printf format: a "%" in it ("60%") is doubled
@@ -2174,7 +2179,7 @@ class Panel:
             changed, pos = self._track(lambda: imgui.slider_int(
                 f"##{pid}", p.position(), 0, steps, text),
                 p.norm, self._origin(p), steps, knob=False)
-            nv = p.taper.map(pos)
+            nv = pos
         elif p.integer:
             steps = int(p.hi) - int(p.lo)
             changed, nv = self._track(lambda: imgui.slider_int(
@@ -2195,15 +2200,16 @@ class Panel:
             if changed:
                 # the throw fraction back to a value: a taper's detent, or
                 # the untapered range's own (log) mapping, as the param reads it
-                nv = (p.taper.map(round(t * steps)) if p.taper is not None
-                      else p._value_of_norm(t))
+                nv = round(t * steps) if p.taper is not None else p._value_of_norm(t)
         self._fine_tip(a, p)
         self._ctx(a)
         self._learn_frame(a)
         self._ghost(p, half)
         if changed:
-            undo.by_hand(True)          # (typed into it)
-            p.set_value(nv)
+            if p.taper is not None:     # a taper's detent, as a norm along its positions
+                self._set(p, {"norm": min(max(round(nv), 0), steps) / steps}, drag=pid)
+            else:
+                self._set(p, {"value": float(nv)}, drag=pid)
         return changed
 
     @staticmethod
@@ -2241,10 +2247,10 @@ class Panel:
         """A labelled compact slider: label in a column, slider beside it —
         or, for an enum (whose write a slider's `set_value` refuses), its
         choices in a combo."""
-        p = self.reg[pid]
+        p = self._view(pid)
         self._label_cell(p.label if label is None else label, width=label_w)
         self._ctx_label(p)      # the label opens the menu the slider's `_ctx` draws
-        if self._real(p).kind is Kind.ENUM:
+        if p.kind is Kind.ENUM:
             return self._combo(pid, width)
         return self._slider(pid, width)
 
@@ -2277,16 +2283,15 @@ class Panel:
             got = ui_fields.inline_select(self, pid, width, tip)
             if got is not None:
                 return got
-        a = self.reg[pid]
-        p = self._real(a)
+        a = p = self._view(pid)
         imgui.set_next_item_width(width)
-        changed, i = imgui.combo(f"##{pid}", p.base, p.names, rows)
+        changed, i = imgui.combo(f"##{pid}", int(p.base or 0), p.names, rows)
         self._tip(a, tip)
         self._ctx(a)
         self._learn_frame(a)
         self._mod_dot(p)
         if changed:
-            p.set(i)
+            self._choose(p, i)
         return changed
 
     def _target_combo(self, pid: str, label: str | None = None, width: float = -1,
@@ -2325,9 +2330,8 @@ class Panel:
         Compound shapes, each in families — regular polytopes, Platonic solids … —
         in index order. The index stays the shape's identity — a loadable patch
         holds it — so only the menu groups them."""
-        a = self.reg[pid]
-        p = self._real(a)
-        cur = int(p.base)
+        a = p = self._view(pid)
+        cur = int(p.base or 0)
         changed = False
         imgui.set_next_item_width(-1)
         # as tall as the window allows: the groups are the point of it
@@ -2344,7 +2348,7 @@ class Panel:
                     if i == cur:
                         imgui.set_item_default_focus()
                     if hit and i != cur:
-                        p.set(i)
+                        self._choose(p, i)
                         changed = True
             imgui.end_combo()
         self._tip(a)
@@ -2356,8 +2360,7 @@ class Panel:
     def _check(self, pid: str, label: str | None = None) -> bool:
         if ui_kit.ready():              # on the kit (hyperspace/dkit): a Switch, the same room
             return ui_fields.inline_check(self, pid, label)
-        a = self.reg[pid]
-        p = self._real(a)
+        a = p = self._view(pid)
         text = a.label if label is None else label
         changed, on = imgui.checkbox(f"{text}##{pid}", bool(p.base))
         self._tip(a)
@@ -2365,26 +2368,26 @@ class Panel:
         self._learn_frame(a)
         self._mod_dot(p)
         if changed:
-            p.set(on)
+            self._set(p, {"on": bool(on)})
         return changed
 
     def _button(self, pid: str, label: str | None = None, small: bool = False) -> bool:
         if ui_kit.ready():              # on the kit (hyperspace/dkit): a Button, the same room
             return ui_fields.inline_button(self, pid, label, small)
-        p = self.reg[pid]
+        p = self._view(pid)
         text = f"{p.label if label is None else label}##{pid}"
         hit = chip(text) if small else imgui.button(text)
         self._tip(p)
         self._ctx(p)
         self._learn_frame(p)
         if hit:
-            p.toggle()  # fires a trigger, flips a toggle
+            self._press(p)  # fires a trigger, flips a toggle
         return hit
 
     def _lit_button(self, pid: str, label: str, lit: bool, color: imgui.ImVec4 | None = None,
                     width: float = 0.0) -> bool:
         """A toggle drawn as a chip that goes solid red while on (plane keys, the loadable patch bank)."""
-        p = self.reg[pid]
+        p = self._view(pid)
         # its own id space: the same param often has a check or slider on the
         # same page (the FX strip under its chip), and two visible items with
         # one id is an imgui conflict
@@ -2394,7 +2397,7 @@ class Panel:
         self._learn_frame(p)
         self._mod_dot(p)
         if hit:
-            p.toggle()
+            self._press(p)
         return hit
 
     def _path(self, pid: str, clear: bool = True) -> None:
@@ -2588,6 +2591,7 @@ class Panel:
 
     def _draw(self, dt: float, fps: float) -> None:
         ui_client.frame(self)   # the control API: what the feed sent, what the frame will read
+        ui_nav.frame(self)      # the desk's and the pads' presses on the panel's own rows
         ui_pane.left(self)
         # Replace / Keep, its own window, before anything can return: a
         # held hand learn is never parked behind a hidden or collapsed panel
@@ -2613,7 +2617,7 @@ class Panel:
             return
         # pinned, never dragged: the whole window, or right of the left column
         # while the desk or the pad diagram is up (`panel_left`). H, the
-        # desk's chip and `ui.panel` show and hide it; there is no title bar,
+        # desk's chip and DEVICE ON/OFF (`ui_nav`) show and hide it; there is no title bar,
         # and flush with the OS window it has no corners or border of its own.
         # It stays behind the windows over it (cheat sheet, poi, players)
         # when clicked. The name stays: `replay` and the tests find the page by it.
@@ -2630,7 +2634,7 @@ class Panel:
         self._panel_x = x
         self.ghosts = 0
         self.page = max(0, min(self.page, len(PAGE_KEYS) - 1))
-        if self.page != getattr(self, "_focus_seen", None):   # set straight, not through ui.page
+        if self.page != getattr(self, "_focus_seen", None):   # set straight, not through go_page
             self.go_page(self.page)
         # the footer's line, which is text alone: any shorter and CONTROLS overflows.
         # The page fills itself and never scrolls (the pane does): its first
@@ -3351,16 +3355,13 @@ class Panel:
 
     def _page_system(self, dt: float) -> None:
         self._section("system")
-        self._check("ui.cheatsheet")
-        if "ui.desk" in self.reg:   # (a registry from before a hot reload lacks it)
-            beside(check_w(self.reg["ui.desk"].label))
-            self._check("ui.desk")
-        if "ui.pad_diagram" in self.reg:
-            beside(check_w(self.reg["ui.pad_diagram"].label))
-            self._check("ui.pad_diagram")
-            if "ui.pad_view" in self.reg:
-                beside(110)
-                self._combo("ui.pad_view", width=110)
+        ui_nav.check(self, "ui.cheatsheet")
+        beside(check_w(ui_nav.TARGETS["ui.desk"].label))
+        ui_nav.check(self, "ui.desk")
+        beside(check_w(ui_nav.TARGETS["ui.pad_diagram"].label))
+        ui_nav.check(self, "ui.pad_diagram")
+        beside(110)
+        ui_nav.combo(self, "ui.pad_view", width=110)
         from . import ui_knob_lab
         ui_knob_lab.switch(self)
         beside(chip_w("Restart process"))
