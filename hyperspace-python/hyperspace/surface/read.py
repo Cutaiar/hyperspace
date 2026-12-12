@@ -361,9 +361,10 @@ class Feed:
         """Once a frame: each watched id that changed, kept for `take`."""
         for sid in self.__dict__.get("streams", ()):
             got = _stream(surface, deck, sid, self.told.get(sid))
-            if got is None or got[1] is None or self.told.get(sid) == got[0]:
+            said = None if got is None else got[1]
+            if got is None or said is None or self.told.get(sid) == got[0]:
                 continue
-            self.told[sid], self.waiting[sid] = got
+            self.told[sid], self.waiting[sid] = got[0], said
         mark = (id(deck), *table_mark(deck.table))
         if mark != self.owners_at:
             self.owners_at = mark
