@@ -214,7 +214,6 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     _count,
     _loudest,
     _short,
-    bundle_tip,
     by_section,
     channel_names,
     choices_words,

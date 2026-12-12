@@ -17,25 +17,15 @@ import math
 import sys
 from pathlib import Path
 
-from hyperspace import graphview, undo
+from support.graph_edit import panel_edit
 
 ROLE = "rec"
 
 
-
-def graph_edit(panel):
-    """The edit layer's `Edit` on the panel's loaded patch, each landing one
-    undo step: the demo sets its graph up in place."""
-    lib = panel.library
-    e = graphview.Edit(graph=lib.loaded_patch.graph, render=getattr(panel.renderer, "_graph", None),
-                       push=lambda label: undo.push(label, load=True))
-    e.slots, e.show, e.loaded_patch = panel.outputs or (), lib.install, lib.loaded_patch
-    return e
-
 def script(d, panel):
     reg = panel.reg
     yield from d.wait(30)
-    e = graph_edit(panel)
+    e = panel_edit(panel)
     for step in (lambda: e.add_node("cloud"), lambda: e.set_cloud_device("cloud", ROLE),
                  lambda: e.wire("rout:cloud", "rin:scene/geometry"),
                  lambda: e.add_node("bodymask"),

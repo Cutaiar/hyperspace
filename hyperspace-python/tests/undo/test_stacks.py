@@ -148,6 +148,7 @@ def test_undo_in_a_meta_section_never_moves_a_deck(stacks, which):
     p.step(3)
     go(rig)
     here_is_meta(rig, False)                           # (and past: a pass of the mouse)
+    undo.by_hand(True)                                 # each change the person's own
     deck.reg["shape.1.bright"].step(3)                    # newer, and not what is meant
     go(rig)
     looks = (bases(rig.one), bases(rig.two))
@@ -155,6 +156,7 @@ def test_undo_in_a_meta_section_never_moves_a_deck(stacks, which):
     here_is_meta(rig)
     rig.reg["edit.undo"].fire()                        # the deck had the focus: latched
     assert p.base != was
+    undo.by_hand(True)
     rig.reg["desk.slew"].step(1)                       # one change here opens it
     go(rig)
     rig.reg["edit.undo"].fire()

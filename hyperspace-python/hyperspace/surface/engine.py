@@ -1091,14 +1091,18 @@ class Surface:
         label = (f"{c.id}: {batch.label or named}" if batch.label or named
                  else f"{c.id}: {_summary(batch)}" if batch.commands else f"{c.id}: {batch.gesture}")
         pushed: list[Any] = []
+        # a panel's change is the person's: what its batch, its landing and this
+        # frame's ticks push takes the undo focus (`undo.by_hand`); any other
+        # batch lands as no one's, and the panel's hand is put back after it
+        mine = c.role == PANEL and any(x.verb not in NO_STEP for x in batch.commands)
+        hand = undo.hand_kept()
         if batch.phase in ("", "begin"):
-            # a panel's change is the person's: the step it pushes, or its
-            # landing pushes, takes the undo focus; no other step does
-            undo.by_hand(c.role == PANEL and any(x.verb not in NO_STEP for x in batch.commands))
+            undo.by_hand(mine)
             try:
                 pushed = self._push(deck, batch, label, stacks, gesture)
             except BaseException:
-                undo.by_hand(False)
+                if not mine:
+                    undo.keep_hand(hand)
                 raise
         if batch.phase == "begin" and gesture is not None:
             self.__dict__.setdefault("gestures", {})[(c.id, batch.gesture)] = gesture
@@ -1115,7 +1119,8 @@ class Surface:
                     return self._reply(deck, ok=False, refusal=Refusal(FAILED, words, i),
                                        results=results)
         finally:
-            undo.by_hand(False)
+            if not mine:
+                undo.keep_hand(hand)
             for stack in pushed:                    # landed whole: its step is complete
                 undo.landed(stack)
             if batch.phase == "end" and isinstance(gesture, Hold):

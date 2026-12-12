@@ -334,11 +334,18 @@ def layout_token(owner: Any) -> int:
 
 def layout_map(owner: Any) -> LayoutMap | None:
     """`owner`'s layout map as a client reads it (`graphmodel.LayoutMap`: its
-    token, its serial and a copy of its places); None for no owner."""
+    token, its serial and a copy of its places); None for no owner. The copy
+    is kept on the owner and made again only when its serial or its places
+    move, so a read every frame copies nothing while nothing moves."""
     if owner is None:
         return None
-    return LayoutMap(layout_token(owner), getattr(owner, "layout_serial", 0),
-                     {k: list(v) for k, v in (getattr(owner, "layout", None) or {}).items()})
+    serial = getattr(owner, "layout_serial", 0)
+    places = getattr(owner, "layout", None) or {}
+    held = owner.__dict__.get("_layout_map")
+    if held is None or held.serial != serial or held.places != places:
+        held = owner.__dict__["_layout_map"] = LayoutMap(
+            layout_token(owner), serial, {k: list(v) for k, v in places.items()})
+    return held
 
 
 def written_layout(owner: Any) -> dict[str, list[float]]:

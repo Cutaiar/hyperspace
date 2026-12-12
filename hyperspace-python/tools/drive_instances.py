@@ -6,25 +6,17 @@ dragged, then 4096 copies of cubic.
     uv run python tools/app_driver.py tools/drive_instances.py --out /tmp/instances
 """
 
-from hyperspace import graphview, undo
+from support.graph_edit import panel_edit
+
 from hyperspace.field import NAMES
 
-
-def graph_edit(panel):
-    """The edit layer's `Edit` on the panel's loaded patch, each landing one
-    undo step: the demo sets its graph up in place."""
-    lib = panel.library
-    e = graphview.Edit(graph=lib.loaded_patch.graph, render=getattr(panel.renderer, "_graph", None),
-                       push=lambda label: undo.push(label, load=True))
-    e.slots, e.show, e.loaded_patch = panel.outputs or (), lib.install, lib.loaded_patch
-    return e
 
 def script(d, panel):
     reg = panel.reg
     reg["shape.1.scale"].set_value(1.0)          # a known placement, whatever the home opened on
     reg["shape.1.orientation.y"].set_value(0.45)
     reg["shape.1.orientation.x"].set_value(0.3)
-    e = graph_edit(panel)                 # the node between the shape and its scene
+    e = panel_edit(panel)                 # the node between the shape and its scene
     print("add:", e.add_node("instances"), e.added)
     print("unwire:", e.unwire("rout:shape.1", "rin:scene/geometry"))
     print("wire:", e.wire("rout:shape.1", f"rin:{e.added}/geometry"))

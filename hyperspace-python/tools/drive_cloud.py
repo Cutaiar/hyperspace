@@ -8,22 +8,13 @@ Needs a home whose config.toml lists the fixture as a cloud device, role ``scan`
 
 The pictures in ``docs/plans/assets/93-point-cloud-node/`` are its last frames."""
 
-from hyperspace import graphview, undo
+from support.graph_edit import panel_edit
 
-
-def graph_edit(panel):
-    """The edit layer's `Edit` on the panel's loaded patch, each landing one
-    undo step: the demo sets its graph up in place."""
-    lib = panel.library
-    e = graphview.Edit(graph=lib.loaded_patch.graph, render=getattr(panel.renderer, "_graph", None),
-                       push=lambda label: undo.push(label, load=True))
-    e.slots, e.show, e.loaded_patch = panel.outputs or (), lib.install, lib.loaded_patch
-    return e
 
 def script(d, panel):
     reg = panel.reg
     yield from d.wait(30)
-    e = graph_edit(panel)
+    e = panel_edit(panel)
     print("add:", e.add_node("cloud"), e.added)
     print("device:", e.set_cloud_device("cloud", "scan"))
     print("wire:", e.wire("rout:cloud", "rin:scene/geometry"))

@@ -790,7 +790,7 @@ class PanelClient:
 
     def forget_graph(self) -> None:
         """Read the graph again at the next `graph`: the deck moved by a write
-        that did not come through this client (the edit layer's, in place)."""
+        that did not come through this client, in place."""
         self._graph = ()
         self._groups = {}
 
