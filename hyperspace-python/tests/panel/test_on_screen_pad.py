@@ -182,14 +182,13 @@ def test_a_pair_lights_both_its_poles(rig, node):  # noqa: F811
 
 def test_the_lanes_view_shows_routed_lanes_and_pairs(rig, monkeypatch):  # noqa: F811
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-    reg = rig.reg
-    reg["ui.pad_diagram"].set(True)
-    reg["ui.panel"].set(False)
+    rig.panel.pad_diagram = True
+    rig.panel.open = False
     rig.router.table.add(Binding("axis:L.N", "shape.1.scale", "position"))
     lanes = list(gamepad.LANE_RESTS)
     lanes[gamepad.LANES.index("L.N")] = 0.8
     rig.panel.pad = LivePad(lanes=lanes)
-    reg["ui.pad_view"].set(ui_pad_views.VIEWS.index("lanes"))
+    rig.panel.pad_view = ui_pad_views.VIEWS.index("lanes")
     texts = pad_frames(rig, monkeypatch)["texts"]
     assert "axis:L.N" in texts and "0.80" in texts
     assert "axis:R.S" not in texts
@@ -278,18 +277,18 @@ def test_the_lab_lights_a_joycon_as_its_driver_does_for_every_mask():
 
 
 def test_every_view_draws_every_pad_in_the_same_room_and_never_scrolls(rig, monkeypatch):  # noqa: F811
-    reg, panel = rig.reg, rig.panel
+    panel = rig.panel
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-    reg["ui.pad_diagram"].set(True)
+    rig.panel.pad_diagram = True
     pads = {"none": None, "xbox": LivePad(down=("S",), lanes=[0.9, 0.1, 0.5, 0.5, 1.0, 0.0]),
             "edge": edge_pad()}
     for panel_on in (False, True):
-        reg["ui.panel"].set(panel_on)
+        rig.panel.open = panel_on
         panel.pad = None
-        reg["ui.pad_view"].set(0)
+        rig.panel.pad_view = 0
         room = pad_frames(rig, monkeypatch)["rect"]
         for k, view in enumerate(ui_pad_views.VIEWS):
-            reg["ui.pad_view"].set(k)
+            rig.panel.pad_view = k
             for name, pad in pads.items():
                 panel.pad = pad
                 got = pad_frames(rig, monkeypatch)
@@ -298,8 +297,8 @@ def test_every_view_draws_every_pad_in_the_same_room_and_never_scrolls(rig, monk
                 assert ui_pad.view_of(panel) == view
     # the big pad names every lit control; the small one draws glyphs only
     panel.pad = None
-    reg["ui.pad_view"].set(0)
-    reg["ui.panel"].set(False)
+    rig.panel.pad_view = 0
+    rig.panel.open = False
     got = pad_frames(rig, monkeypatch)
     mapped = ui_pad.rows(rig.router.table)
     lit = set(mapped) | set(ui_pad.BUILT_IN)
@@ -309,7 +308,7 @@ def test_every_view_draws_every_pad_in_the_same_room_and_never_scrolls(rig, monk
     assert {c.glyph for c in gamepad.LAYOUT} <= set(got["texts"])
     assert panel.reg["shape.1.form"].label in " ".join(labels)
     imgui.get_io().display_size = imgui.ImVec2(*NARROW_CONTROL)
-    reg["ui.panel"].set(True)
+    rig.panel.open = True
     got = pad_frames(rig, monkeypatch)
     assert ui_pad._state(panel)["unit"][0] < ui_pad.LABEL_UNIT
     assert ui_pad._state(panel)["labels"] == []
@@ -326,12 +325,12 @@ def test_every_view_draws_every_pad_in_the_same_room_and_never_scrolls(rig, monk
 
 
 def test_the_switch_draws_or_hides_the_pad(rig, monkeypatch):  # noqa: F811
-    panel, reg = rig.panel, rig.reg
+    panel = rig.panel
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-    assert reg["ui.pad_diagram"].value is False
+    assert rig.panel.pad_diagram is False
     assert pad_frames(rig, monkeypatch)["rect"] is None
     assert panel._pad_h == 0.0
-    reg["ui.pad_diagram"].set(True)
+    rig.panel.pad_diagram = True
     got = pad_frames(rig, monkeypatch)
     assert got["rect"] is not None and got["rect"][:2] == (ui_pad.EDGE, ui_pad.EDGE)
     assert panel._pad_h == got["rect"][3]
@@ -339,13 +338,12 @@ def test_the_switch_draws_or_hides_the_pad(rig, monkeypatch):  # noqa: F811
 
 def test_where_nanovg_cannot_draw_the_room_says_why(rig, monkeypatch):  # noqa: F811
     from hyperspace import ui_pad_nvg
-    reg = rig.reg
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-    reg["ui.pad_diagram"].set(True)
-    reg["ui.panel"].set(False)
+    rig.panel.pad_diagram = True
+    rig.panel.open = False
     rig.panel.pad = edge_pad()
     for view in ("faithful", "cockpit"):
-        reg["ui.pad_view"].set(ui_pad_views.VIEWS.index(view))
+        rig.panel.pad_view = ui_pad_views.VIEWS.index(view)
         got = pad_frames(rig, monkeypatch)
         texts = got["texts"]
         name = ui_pad_views.VIEW_LABELS[ui_pad_views.VIEWS.index(view)]

@@ -189,7 +189,7 @@ HAT_PREFIX = "hat."
 HAT_NAMES = frozenset(f"{HAT_PREFIX}{d}" for d in "NESW")
 HAT_WORDS = {"N": "up", "E": "right", "S": "down", "W": "left"}     # what a person reads
 FACE_WORDS = {"N": "north", "E": "east", "S": "south", "W": "west"}  # what a person reads
-# between a pair's two controls in its address (routing_sources.PAIR_SEP, restated)
+# between a pair's two controls in its address, ``pair:hat.N/hat.S``
 PAIR_SEP = "/"
 # a face button's letter where the model prints none of its own: the Xbox pad's
 XBOX_FACE = {"S": "A", "E": "B", "W": "X", "N": "Y"}

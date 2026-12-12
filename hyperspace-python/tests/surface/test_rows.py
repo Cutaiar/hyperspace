@@ -26,7 +26,8 @@ def rig(tmp_path):
     r = boot(tmp_path / "home")
     r.table.set_routes([])
     undo.install(r.undo)
-    r.api = surface.Surface(deck=r.deck, control=r.control)
+    r.api = surface.Surface(deck=r.deck)
+    r.api.control = r.control
     r.cd = ClientsDevice(r.api)
     r.panel = r.api.hello("panel", role=surface.PANEL)
     _frame(r, SETTLE)

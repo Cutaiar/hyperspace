@@ -89,7 +89,7 @@ def test_every_section_stays_inside_the_pane_at_every_layout(tmp_path, monkeypat
             r.reg["grip.on"].set(True)
             r.reg["grip.inertia"].set(True)
         d = _focus_rig(r, monkeypatch, layout)
-        r.reg["ui.page"].set(PAGE_KEYS.index(key))
+        r.panel.go_page(PAGE_KEYS.index(key))
         d.run(d.wait(4))
         st = _st(r)
         assert key in st["pane_drawn"]
@@ -578,7 +578,7 @@ def _ghost_rects(rig, monkeypatch, display, panel_w):
                 page_frame(rig.panel, "hands")
                 continue
             imgui.new_frame()
-            rig.panel.reg["ui.page"].set(PAGE_KEYS.index("hands"))
+            rig.panel.go_page(PAGE_KEYS.index("hands"))
             rig.panel.draw(1 / 60, 60.0)
             imgui.end_frame()
     return rects, right[-1]
@@ -686,7 +686,7 @@ def _players_section(tmp_path, monkeypatch, side):
         d.run(d.wait(2))
         st = ui_graph._state(r.panel)
         st["side_w"] = side
-        r.reg["ui.page"].set(PAGE_KEYS.index("players"))
+        r.panel.go_page(PAGE_KEYS.index("players"))
         d.run(d.wait(4))
         (x, _y), (w, _h) = st["details_rect"]
         ids = [k for k in d.rects if k.startswith("players.") and k != "players.open"]

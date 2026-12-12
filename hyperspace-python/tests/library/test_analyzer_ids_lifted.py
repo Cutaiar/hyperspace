@@ -99,7 +99,7 @@ def test_a_bindings_table_points_its_desk_at_the_analyzer_it_controls():
                         {"source": "lane:*", "target": "bridge:0", "op": "sink"}],
            "units": {"depth": "taper"}}
     out, notes = bindings.migrate(copy.deepcopy(doc))
-    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/16"
+    assert out["schema"] == routing.SCHEMA == "hyperspace.bindings/17"
     assert [(r["source"], r["target"]) for r in out["bindings"]] == [
         ("cc:0:7", "band.ctl.0.post"), ("cc:6:7", "band.ctl.dyn"),
         ("note:0:48", "band.ctl.0.reset"), ("note:0:51", "band.select"),

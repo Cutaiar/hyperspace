@@ -130,7 +130,7 @@ def draw(self, dt, fps):
     state["panel"] = self
     n = state["frame"]
     k = min(n // SETTLE, len(schedule) - 1)
-    self.reg["ui.page"].set(schedule[k][0])
+    self.go_page(schedule[k][0])
     if BANDS and schedule[k][1] == "analyzer-editor" and n % SETTLE == 0:
         lst = self.audio.controls()
         if lst is not None:

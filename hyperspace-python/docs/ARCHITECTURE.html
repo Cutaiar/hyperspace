@@ -743,7 +743,7 @@
       </div>
       <div class="rrow">
         <div><div class="name">Panel</div><div class="mods">ui · ui_* · ui_graph · hands/panel · control</div></div>
-        <div class="what">The imgui control window — pages, the routing editor, the band and FX editors, the Replace-or-Keep modal, the GRAPH page: both graphs on one node-editor canvas, edited by dragging cables through the edit layer's verbs, every picture node drawn as its live picture (plan 37: a thumbnail made at the frame's end only for nodes on screen; while the projector is held, by the preview's renderer), and the SEQ page's step grid in the APC40's LED colours.</div>
+        <div class="what">The imgui control window — pages, the routing editor, the band and FX editors, the modal that draws the engine's open questions and answers them, the GRAPH page: both graphs on one node-editor canvas, edited by dragging cables through the edit layer's verbs, every picture node drawn as its live picture (plan 37: a thumbnail made at the frame's end only for nodes on screen; while the projector is held, by the preview's renderer), and the SEQ page's step grid in the APC40's LED colours. Its navigation — the side pane's view and history, which windows are up — is its own state, moved by its own key, desk and pad rows (<code>ui_nav</code>, <code>navigation.json</code>), never a param of the engine's.</div>
         <div class="chip c-base">Base</div>
       </div>
       <div class="rrow">
@@ -752,8 +752,8 @@
         <div class="chip c-base">Base</div>
       </div>
       <div class="rrow">
-        <div><div class="name">Control API</div><div class="mods">surface/ · refusal · commands · clients · engine · device · read · library · pictures · rows · wire/</div></div>
-        <div class="what">The one way a client reaches the engine (<code>hyperspace.control/1</code>): a batch of commands, landed whole as one undo step labelled with its client, or refused whole in the engine's words with a short code. Each client has a role and a deck pointer; a performer reaches the performance part less the frame-cost knobs, never the meta controller's params. Compare-and-set and the graph epoch guard what a client read. A client reads a snapshot on request, the descriptions once, an event feed of what changed (never values), and a fast feed of the ids it watches, latest-wins. The library's verbs (load, step, reset, new, save, save as) are the panel's, through the library's own calls, a loadable patch loading off air unless the command says air; pictures are asked for by name, a texture handle on the shared context. Its one transport, <code>surface/wire</code>, serves it over ZeroMQ on one machine to a client holding the token file, when a <code>control</code> entry is listed. <span>The core names no transport; never modulates.</span></div>
+        <div><div class="name">Control API</div><div class="mods">surface/ · refusal · commands · clients · engine · device · read · questions · library · pictures · rows · wire/</div></div>
+        <div class="what">The one way a client reaches the engine (<code>hyperspace.control/1</code>): a batch of commands, landed whole as one undo step labelled with its client, or refused whole in the engine's words with a short code. Each client has a role and a deck pointer; a performer reaches the performance part less the frame-cost knobs, never the meta controller's params. Compare-and-set and the graph epoch guard what a client read. A client reads a snapshot on request, the descriptions once, an event feed of what changed (never values; a desk note or pad button pressed, for a client's own bindings), and a fast feed of the ids it watches, latest-wins; a panel may light a desk LED no row draws, and claim the controls its own bindings are on, which a Learn then refuses. What waits on a person's answer (Replace or Keep, a pair's overlap, a spawn's conflicts, a device's removal) is a question the engine holds: any panel answers, the first answer wins, and a client may ask to be refused rather than asked. The library's verbs (load, step, reset, new, save, save as) are the panel's, through the library's own calls, a loadable patch loading off air unless the command says air; pictures are asked for by name, a texture handle on the shared context. Its one transport, <code>surface/wire</code>, serves it over ZeroMQ on one machine to a client holding the token file, when a <code>control</code> entry is listed. <span>The core names no transport; never modulates.</span></div>
         <div class="chip c-base">Base</div>
       </div>
       <div class="rrow">
@@ -794,7 +794,7 @@
 
     <div class="frame">
       <div class="step"><div class="n">0</div><div class="d">Clock tick, hot-reload poll, quit and restart keys</div><div class="chip c-read">—</div></div>
-      <div class="step"><div class="n">1</div><div class="d">Key rows — <b>router.keys()</b>; the arrow keys ride the 4D depth</div><div class="chip c-base">base</div></div>
+      <div class="step"><div class="n">1</div><div class="d">Key rows — <b>router.keys()</b>, then the panel's own (<b>ui_nav.keys()</b>), over one frame's key edges; the arrow keys ride the 4D depth</div><div class="chip c-base">base</div></div>
       <div class="step"><div class="n">2</div><div class="d">Devices poll — <b>devices.poll()</b>, in list order: the pad's rows and its sticks' camera job, each MIDI desk's active layer plus invariant rows and knob glides, OSC hits; a <code>control</code> entry's sockets read, capped per frame; then, last, the control API's clients — their batches in arrival order, capped per frame, and their ramps</div><div class="chip c-base">base</div></div>
       <div class="step"><div class="n">3</div><div class="d">Macros — <b>follow_macros()</b> lands the base subscribers</div><div class="chip c-base">base</div></div>
       <div class="step mark"><div class="n">4</div><div class="d">Undo tick — compares watched bases against last frame</div><div class="chip c-read">watch</div></div>
@@ -966,8 +966,9 @@
         modifiers, the macros, the parameters under the render node that
         owns them, the render graph's image cables and the outputs. A cable
         dragged is the row a Learn would make, or a wire in the preset's
-        graph; Learn starts from a port. Positions live in the preset and
-        the show.</p>
+        graph; Learn starts from a port. Positions are each panel's own: the
+        preset's and the show's are where every panel starts after a load,
+        and a save writes the saving panel's.</p>
         <span class="path">graphview (the edit layer) · ui_graph · imgui_node_editor</span>
       </div>
       <div class="sub">

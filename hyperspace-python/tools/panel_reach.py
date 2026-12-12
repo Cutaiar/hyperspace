@@ -19,7 +19,7 @@ A **site** is one maximal expression the panel evaluates against the engine:
 an attribute chain, a subscript or a call whose root is
 
 - a name an import binds to an engine module or to a symbol of one
-  (`routing.TAB_KEYS`, `Owned`);
+  (`routing.SCHEMA`, `Owned`);
 - a handle the app hands the panel (`HANDLES`: `panel.router`,
   `self.reg`), read off a panel (`panel`, `self` inside `ui.Panel`, `p`);
 - a function parameter whose name is an engine object's (`PARAMS`: `router`,

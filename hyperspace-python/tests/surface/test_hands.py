@@ -26,7 +26,8 @@ def rig(tmp_path):
     r.now = 0.0
     r.settings = hands.HandSettings.from_config({})
     r.io = hands.HandsIO(r.settings, {"out": ""}, source=FakeLeap(), clock=lambda: r.now)
-    r.api = surface.Surface(deck=r.deck, control=r.control)
+    r.api = surface.Surface(deck=r.deck)
+    r.api.control = r.control
     r.api.devices = NS(devices=[NS(kind="hands", role="leap", io=r.io)],
                        ctx=NS(hand_settings=r.settings))
     r.panel = r.api.hello("panel", role=surface.PANEL)
