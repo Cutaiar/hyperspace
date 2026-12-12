@@ -43,10 +43,15 @@ The verbs and their arguments (`VERBS`):
   is false and its routes unless ``routes`` is; ``sink``: `id` sent out on
   ``port``; ``map``: the picked desk control put on `id`. Learn's verbs
   (`learns`), each a batch of its own, in the ``panel`` role alone.
+- ``request``: Kinect `id` (a device's role) asked for ``kind`` with
+  ``value`` where it takes one; ``place``: its ``near``, ``far``,
+  ``centre``, ``step`` or ``mirror`` for this run. A Kinect's verbs
+  (`kinects`), each a batch of its own, in the ``panel`` role alone.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
-  `id` deleted, with every wire on it. The edit layer's verbs
-  (`graphview.Edit`), each landing the graph section.
+  `id` deleted, with every wire on it; ``crop``: cloud node `id`'s crop quads
+  are ``quads``, a list of `cropquads` tables (empty: no crop). The edit
+  layer's verbs (`graphview.Edit`), each landing the graph section.
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -87,16 +92,22 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unbind": ((), ("desk", "routes")),
     "sink": (("port",), ()),
     "map": ((), ()),
+    "request": ((), ("kind", "value")),
+    "place": ((), ("near", "far", "centre", "step", "mirror")),
+    "crop": ((), ("quads",)),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
+# a Kinect's verbs (`kinects`)
+KINECT_VERBS = ("request", "place")
 # the verbs that may name no id, and those that are a batch of their own
 NO_ID = ("undo", "redo", "select", "disarm")
-ALONE = ("undo", "redo", "answer", *LEARN_VERBS)
-GRAPH_VERBS = ("wire", "unwire", "drop")
+ALONE = ("undo", "redo", "answer", *LEARN_VERBS, *KINECT_VERBS)
+GRAPH_VERBS = ("wire", "unwire", "drop", "crop")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
-NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",)}
+NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",),
+                                     "request": ("kind",), "crop": ("quads",)}
 UNITS = ("s", "beats", "bars")
 
 
@@ -136,9 +147,12 @@ class Command:
         missing = [k for k in NEEDS.get(verb, ()) if k not in args]
         if missing:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
-        for k in ("from", "stack", "unit", "want", "port", *(("choice",) if verb == "answer" else ())):
+        words = {"answer": ("choice",), "request": ("kind",)}.get(verb, ())
+        for k in ("from", "stack", "unit", "want", "port", *words):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
+        if verb == "crop" and not isinstance(args["quads"], list):
+            return _bad(f"crop {pid} takes quads as a list of tables, not {args['quads']!r}")
         return cls(verb, pid, args)
 
 

@@ -11,8 +11,10 @@ The panel is `PANEL`: the `ui*.py` modules and `hands/panel.py`.
 site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
 `fonts`) and the control API (`API`: `surface`) are neither side. Every
 other module of the package is the engine; of it, a leaf of pure functions
-and constants (`PURE`: `motion`, and a pad's models, lanes and gesture words
-in `pads`) is static to the panel, which may import it.
+and constants (`PURE`: `motion`; a pad's models, lanes and gesture words in
+`pads`; the Kinect's numbers, `kinectspec`; crop quads as values, `cropquads`;
+a fitted body's joints and bounds, `bodyspec`) is static to the panel, which
+may import it.
 
 A **site** is one maximal expression the panel evaluates against the engine:
 an attribute chain, a subscript or a call whose root is
@@ -77,7 +79,7 @@ RATCHET = ("reaches", "undo")
 RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/2"
 # Engine leaves of pure functions and constants: every site into one is static. Each is
 # held to the standard library and the other leaves here (tests/contracts/test_panel_reach.py).
-PURE = ("motion", "pads.models", "pads.gesture", "pads.lanes")
+PURE = ("motion", "pads.models", "pads.gesture", "pads.lanes", "bodyspec", "cropquads", "kinectspec")
 
 
 def panel_files(pkg: Path = PKG) -> list[Path]:

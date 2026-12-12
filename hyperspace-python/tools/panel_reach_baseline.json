@@ -13,7 +13,6 @@
  "ui_graph": {"reaches": 1237, "undo": 5},
  "ui_instances": {"reaches": 7, "undo": 0},
  "ui_interface": {"reaches": 36, "undo": 0},
- "ui_kinect": {"reaches": 37, "undo": 0},
  "ui_knob_lab": {"reaches": 4, "undo": 0},
  "ui_lfo": {"reaches": 1, "undo": 0},
  "ui_loadable": {"reaches": 104, "undo": 0},

@@ -187,6 +187,11 @@ class PanelClient:
             return ParamView(rec, None, armed=self.armed() == pid)
         return ParamView(rec, self.entry(pid))
 
+    def cloud_crop(self, role: str) -> dict[str, Any] | None:
+        """The crop of the patch's first cloud node naming device `role`
+        (`Surface.cloud_crop`), read at once; None: no cloud node names it."""
+        return self.api.cloud_crop(self.me, role)
+
     def armed(self) -> str | None:
         """The id a Learn is armed on (`Surface.learning`), read once a frame."""
         if not self._armed:
@@ -498,8 +503,8 @@ def _buttons_down() -> bool:
 
 
 class _PanelDeck:
-    """The deck a panel's own client lands on: its registry and the Learn the
-    panel holds; no table, so no performer."""
+    """The deck a panel's own client lands on: its registry, and the Learn
+    and the device list the panel holds; no table, so no performer."""
 
     table = router = None
 
@@ -509,6 +514,10 @@ class _PanelDeck:
     @property
     def learn(self) -> Any:
         return getattr(self.panel, "learn", None)
+
+    @property
+    def devices(self) -> Any:
+        return getattr(self.panel, "devices", None)
 
 
 def frame(panel: Any) -> None:

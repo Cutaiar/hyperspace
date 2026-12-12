@@ -9,7 +9,7 @@ from imgui_bundle import imgui
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import crops, graphview, kinect, ui, ui_graph, ui_kinect
+from hyperspace import crops, devices, graphview, kinect, ui, ui_client, ui_graph, ui_kinect
 
 # a window of its own: "side" is tests/panel/test_selection.py's, and a layout saved under it (imgui.ini) reaches that test
 PANE_WINDOW = "kinect.pane.test"
@@ -67,6 +67,7 @@ class Pane:
 
     def __init__(self, r, monkeypatch, dev, width, height=1800, shown=None):
         self.r, self.dev, self.size = r, dev, (width, height)
+        r.api.devices = devices.DeviceRegistry(devices=[dev])     # what a request reaches it through
         self.shown = shown if shown is not None else node(dev)
         imgui.get_io().display_size = imgui.ImVec2(width + 40, height + 40)
         self.d = Driver(step=self.frame)
@@ -76,6 +77,7 @@ class Pane:
     def frame(self) -> None:
         r = self.r
         st = ui_graph._state(r.panel)
+        ui_client.frame(r.panel)            # first, as `Panel._draw` runs it: what was sent lands
         imgui.new_frame()
         imgui.set_next_window_pos(imgui.ImVec2(10, 10))
         imgui.set_next_window_size(imgui.ImVec2(*self.size))

@@ -2664,6 +2664,7 @@ def main(argv: list[str] | None = None) -> None:
     # scene-setter slot, on the deck its pointer is on (a new one: the panel's). The
     # panel is one of its clients, on its own pointer
     api = control_api.Surface(meta=meta)
+    api.devices = device_reg            # what a Kinect's verbs reach the device through
     device_reg.clients = control_api.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, device_reg.clients, meta.panel_pointer,

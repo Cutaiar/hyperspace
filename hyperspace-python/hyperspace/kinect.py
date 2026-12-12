@@ -80,10 +80,24 @@ from dataclasses import asdict, dataclass, field, replace
 import numpy as np
 
 from . import bodytrack, crops, devices, skeleton
+from .kinectspec import (
+    EXPOSURE_MAX,
+    EXPOSURE_MIN,
+    FLAGS,
+    FOCAL,
+    IR_MAX,
+    IR_MIN,
+    LEDS,
+    PLACEMENT,
+    RADAR_COLS,
+    TILT_MAX,
+    H,
+    W,
+    check,
+)
 from .media.frame import MediaFrame
 from .media.live import SharedSource
 
-W, H = 640, 480
 RETRY_S = 2.0        # a sensor that would not open, or stopped, is tried again after this long
 STALL_S = 5.0        # no depth frame for this long: closed and opened again
 QUIET_S = 1.0        # no frame of a stream for this long: that stream is started again
@@ -95,29 +109,16 @@ _RES_MEDIUM, _VIDEO_RGB, _VIDEO_IR_8BIT, _DEPTH_REGISTERED, _DEPTH_MM = 1, 0, 2,
 _MOTOR, _CAMERA, _LOG_ERROR = 0x01, 0x02, 1
 IR_H = 488           # libfreenect's 8-bit infrared picture is 640 × 488
 STATS_S = 0.25       # the telemetry is made this often at most
-FOCAL = 575.0        # the depth camera's focal length, pixels, until the sensor says (Telemetry.focal)
-RADAR_RANGE = 5.0        # metres, the radar's far edge
-RADAR_COLS = 80          # columns the radar reads: every 8th of the picture's 640
 RADAR_ROWS = (180, 300)  # …in this band of rows round the optical axis: a slice, not the floor or the ceiling
 WATCH_S = 2.0            # the pane's measures are made only while it has looked this lately
 TILT_POLL_S = 0.3    # the motor's state is read this often at most (a blocking control transfer)
 REQUESTS_PER_READ = 8    # requests served between two reads: the events keep being pumped
-TILT_MAX = 31.0      # libfreenect clamps the target to ±31°
-IR_MIN, IR_MAX = 1, 50
-EXPOSURE_MIN, EXPOSURE_MAX = 100, 33_333     # µs: this panel's bounds (libfreenect's own sample is 33 333)
 USB_VENDOR, USB_CAMERA = 0x045E, 0x02AE      # the Xbox NUI Camera
 BCD_1414 = 267                               # its bcdDevice on a model 1414
-# freenect_led_options: 5 is not one
-LEDS = (("off", 0), ("green", 1), ("red", 2), ("yellow", 3), ("blink green", 4),
-        ("blink red / yellow", 6))
-# freenect_flag
-FLAGS = {"auto_exposure": 1 << 14, "flicker": 1 << 7, "white_balance": 1 << 1}
-VIDEO = ("off", "color", "ir")
 # the sink channels, `<role>:<k>`: a saved row names the number, so this list is append-only
 SINK_CHANNELS = (("ir", "infrared brightness"), ("exposure", "exposure time"))
 SINK_S = 0.2         # a sink's value is sent at most this often, and only when it changed
 TILT_STATUS = {0: "stopped", 1: "limit", 4: "moving"}
-PLACEMENT = ("near", "far", "centre", "step", "mirror")     # what `place` changes
 _FAR_GREY, _NEAR_GREY = 40, 255     # the depth picture's shades at `far` and at `near`
 
 
@@ -170,6 +171,21 @@ class Options:
         if not 0.0 <= o.near < o.far:
             raise ValueError(f"near = {o.near:g} and far = {o.far:g}: 0 <= near < far")
         return o
+
+
+def placed(o: Options, changes: dict) -> tuple[Options | None, str]:
+    """`o` with `changes` to its `near`, `far`, `centre`, `step` or `mirror`,
+    checked as an entry's are: ``(options, "")``, or ``(None, why)``."""
+    bad = set(changes) - set(PLACEMENT)
+    if bad:
+        return None, f"{', '.join(sorted(bad))}: not a placement setting"
+    try:
+        now = {k: v for k, v in asdict(o).items() if k in PLACEMENT}
+        got = Options.of({**now, **changes})
+    except ValueError as e:
+        return None, str(e)
+    return replace(o, near=got.near, far=got.far, centre=got.centre, step=got.step,
+                   mirror=got.mirror), ""
 
 
 def deproject(depth: np.ndarray, focal: float, o: Options,
@@ -228,37 +244,6 @@ def _rgba(rgb: np.ndarray, o: Options) -> np.ndarray:
     out = np.full((*rgb.shape[:2], 4), 255, np.uint8)
     out[..., :3] = rgb[:, ::-1] if o.mirror else rgb
     return out
-
-
-def check(kind: str, value) -> tuple[object, str]:
-    """A request's value made right, or why it is refused: ``(value, "")`` or
-    ``(None, why)``. A tilt, an infrared brightness and an exposure are
-    clamped (a drag lands on the edge); anything else not understood is
-    refused by name."""
-    def num(v) -> float | None:
-        ok = isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v)
-        return float(v) if ok else None
-
-    if kind == "tilt":
-        v = num(value)
-        return (None, f"tilt {value!r} is not a number") if v is None else (
-            max(-TILT_MAX, min(TILT_MAX, v)), "")
-    if kind == "led":
-        if value in dict(LEDS).values():
-            return value, ""
-        return None, f"led {value!r} is not one of {', '.join(f'{n} = {c}' for n, c in LEDS)}"
-    if kind in ("ir", "exposure"):
-        v = num(value)
-        lo, hi = (IR_MIN, IR_MAX) if kind == "ir" else (EXPOSURE_MIN, EXPOSURE_MAX)
-        return (None, f"{kind} {value!r} is not a number") if v is None else (
-            int(max(lo, min(hi, round(v)))), "")
-    if kind == "video":
-        return (value, "") if value in VIDEO else (None, f"video {value!r} is not {', '.join(VIDEO)}")
-    if kind in FLAGS:
-        return (value, "") if isinstance(value, bool) else (None, f"{kind} {value!r} is not on or off")
-    if kind in ("restart", "reconnect"):
-        return None, ""
-    return None, f"{kind!r} is not a Kinect request"
 
 
 def sink_value(kind: str, u: float) -> int:
@@ -928,20 +913,13 @@ class KinectDevice(devices.Base):
 
     def place(self, **changes) -> str:
         """Change the entry's `near`, `far`, `centre`, `step` or `mirror` for
-        this run: "" when it took, else why not. The entry is not written —
-        it is the device list's, which a role's is never rewritten in — so
-        opening the device again starts from the entry."""
-        bad = set(changes) - set(PLACEMENT)
-        if bad:
-            return f"{', '.join(sorted(bad))}: not a placement setting"
-        try:
-            now = {k: v for k, v in asdict(self._o).items() if k in PLACEMENT}
-            o = Options.of({**now, **changes})
-        except ValueError as e:
-            return str(e)
-        self._o = replace(self._o, near=o.near, far=o.far, centre=o.centre, step=o.step,
-                          mirror=o.mirror)
-        return ""
+        this run (`placed`): "" when it took, else why not. The entry is not
+        written — it is the device list's, which a role's is never rewritten
+        in — so opening the device again starts from the entry."""
+        o, why = placed(self._o, changes)
+        if o is not None:
+            self._o = o
+        return why
 
     @property
     def crop(self) -> tuple[crops.CropQuad, ...]:

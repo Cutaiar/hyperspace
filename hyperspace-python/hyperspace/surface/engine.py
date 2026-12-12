@@ -43,14 +43,25 @@ import math
 from collections.abc import Callable
 from typing import Any
 
+from .. import cropquads, graphview, undo, writes
 from .. import graph as rgraph
-from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import is_macro
-from . import learns
+from . import kinects, learns
 from .clients import PANEL, PERFORMER, ROLES, Client
-from .commands import ALONE, GRAPH_VERBS, LEARN_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
+from .commands import (
+    ALONE,
+    GRAPH_VERBS,
+    KINECT_VERBS,
+    LEARN_VERBS,
+    NO_ID,
+    UNITS,
+    Batch,
+    Command,
+    Reply,
+    finite,
+)
 from .glide import Glide, Hold
 from .questions import Asked, standing
 from .read import (
@@ -116,6 +127,9 @@ class Surface:
     # the frame's time, as the scene-setter slot last stepped it (`step`): when a
     # ramp landed this frame starts
     now: float = 0.0
+    # the device list (`devices.DeviceRegistry`) a Kinect's verbs reach the
+    # device through; the app hands it over, None: the deck's own, if any
+    devices: Any = None
 
     def __init__(self, *, meta: Any = None, deck: Any = None):
         if meta is None and deck is None:
@@ -201,6 +215,12 @@ class Surface:
         """The events after sequence number `since` in the log named `run`
         (`read.Watch.since`; the snapshot gives both)."""
         return self.watched.since(since, run)
+
+    def cloud_crop(self, by: Client, role: str) -> dict[str, Any] | None:
+        """The crop of the first cloud node naming device `role` in `by`'s
+        deck's patch (`kinects.cloud_crop`): its ``cloud`` and its ``quads``
+        as tables; None: no cloud node names it."""
+        return kinects.cloud_crop(self.deck_of(by), role)
 
     def subscribe(self, by: Client, ids: Any) -> dict[str, Any] | Refusal:
         """`by`'s fast feed watches `ids`, a list of param ids (`read.subscribe`)."""
@@ -294,7 +314,7 @@ class Surface:
             landings.append(got)
             if cmd.verb in GRAPH_VERBS:
                 stacks.add("graph")
-            elif cmd.verb not in NO_ID and cmd.verb not in LEARN_VERBS and _watched(deck, cmd.id):
+            elif cmd.verb not in (*NO_ID, *LEARN_VERBS, *KINECT_VERBS) and _watched(deck, cmd.id):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
             return self._reply(deck, dry=True,
@@ -390,7 +410,7 @@ class Surface:
         select, an undo, a redo, an answer or a Learn verb writes no base of
         its own: none for those; a table they change is a `table` event)."""
         ids = list(dict.fromkeys(x.id for x in commands
-                                 if x.verb not in (*NO_ID, "answer", *LEARN_VERBS)))
+                                 if x.verb not in (*NO_ID, "answer", *LEARN_VERBS, *KINECT_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
 
@@ -486,6 +506,9 @@ class Surface:
             return self._answer(c, cmd)
         if cmd.verb in LEARN_VERBS:
             return learns.check(deck, cmd, self.words(deck))
+        if cmd.verb in KINECT_VERBS:
+            regs = self.devices if self.devices is not None else getattr(deck, "devices", None)
+            return kinects.check_command(regs, cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
@@ -663,7 +686,16 @@ class Surface:
             e.loaded_patch, e.dry = lp, dry
             return e
 
+        quads: tuple[Any, ...] = ()
+        if cmd.verb == "crop":
+            try:
+                quads = cropquads.read(cmd.args["quads"])
+            except ValueError as e:
+                return Refusal(BAD_VALUE, str(e))
+
         def run(e: Any) -> str | None:
+            if cmd.verb == "crop":
+                return graphview.set_cloud_crop(e, cmd.id, quads)
             if cmd.verb == "wire":
                 return e.wire(str(cmd.args["from"]), cmd.id)
             if cmd.verb == "unwire":
@@ -672,7 +704,8 @@ class Surface:
 
         why = run(edit(True))
         if why:
-            missing = why.startswith("no node") or why.endswith((NOT_IN_GRAPH, NO_WIRE))
+            missing = (why.startswith("no node") or why.endswith((NOT_IN_GRAPH, NO_WIRE))
+                       or why == graphview.CLOUD_NO_SUCH.format(cloud=cmd.id))
             return Refusal(NO_NODE if missing else REFUSED, why)
 
         def land() -> dict[str, Any]:

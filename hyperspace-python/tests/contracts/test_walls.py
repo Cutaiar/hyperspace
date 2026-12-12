@@ -67,12 +67,12 @@ PATCH_MODULES = _mods(
     "patches", "loadable", "nodemode", "graph", "schema", "framewords", "modgraph", "modifiers", "modbank",
     "lfo", "envelope", "sequencer", "patterns", "fx", "mandel", "ghost", "handmesh", "masks", "stack", "view",
     "field", "geometry", "fractal", "fractal_gl", "shapeframe", "glsl", "motion", "tapers", "render", "media_tex",
-    "segment", "dream", "dreamhook", "media", "previews", "crops")
+    "segment", "dream", "dreamhook", "media", "previews", "crops", "cropquads")
 # what is set for a performance or an install
 META_MODULES = _mods(
     "deck", "playlist", "players", "pointer", "app", "devices", "devicelist", "interface_map", "sharedfile", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement",
     "hotreload", "watchdog", "midiports", "midi", "apc40", "generic", "desk_heard", "idle_lights", "gamepad", "pads", "hands", "bridge",
-    "osc", "kinect", "skeleton", "bodytrack", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "bands",
+    "osc", "kinect", "kinectspec", "skeleton", "bodyspec", "bodytrack", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "bands",
     "tempo", "linkfollow", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
     "interfaces", "bandrig")
 # one module holding both layers' classes, which an import cannot tell apart. `META_NAMES`
