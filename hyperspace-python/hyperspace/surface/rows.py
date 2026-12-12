@@ -71,6 +71,7 @@ from ..motion import DEFAULT_ROUTE_FEEL, Motion
 from ..params import Kind, part_of
 from ..routing import (
     MOD_OPS,
+    OP_WORDS,
     QUALIFIER,
     TURN_OP,
     Binding,
@@ -184,6 +185,16 @@ def rows(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any]]
                        if any(s.base == pid for s in m.subs)],
         }
     return out
+
+
+def op_words(b: Binding) -> str:
+    """A desk row's op as its line says it: ``set 0.5``, ``step +1``, else
+    its name (`routing.OP_WORDS` where that is no word)."""
+    if b.op == "set":
+        return f"set {b.value:g}"
+    if b.op == "step":
+        return f"step {b.value:+g}"
+    return OP_WORDS.get(b.op, b.op)
 
 
 def _gate(router: Any, when: str | None) -> str | None:

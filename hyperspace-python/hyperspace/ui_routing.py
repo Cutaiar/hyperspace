@@ -147,7 +147,6 @@ from .modifiers import Modifier
 from .motion import Motion
 from .params import Kind, Param, is_shared_meta_id, part_of
 from .routing import (
-    OP_WORDS,
     SAVE_PARAM,
     SHIFT_PARAM,
     TURN_OP,
@@ -160,6 +159,7 @@ from .routing import (
 )
 from .surface import Command
 from .surface.questions import wire_sides
+from .surface.rows import op_words
 
 NAMING = "routing.preset"  # the head's save as name field (ui_loadable._name_field)
 DEPTH_MOD = 1.0           # ±, the depth slider's throw
@@ -1685,14 +1685,6 @@ def _control_cell(table, b: Binding, color=None) -> None:
         ui.tooltip(f"{control_name(table, b)}  ·  {b.describe()}")
 
 
-def _op_text(b: Binding) -> str:
-    if b.op == "set":
-        return f"set {b.value:g}"
-    if b.op == "step":
-        return f"step {b.value:+g}"
-    return OP_WORDS.get(b.op, b.op)
-
-
 def _column(names: list[str]) -> float:
     """The control column: CONTROL_W, or the widest name and a gap."""
     sp = imgui.get_style().item_spacing.x
@@ -1811,7 +1803,7 @@ def desk(panel, router: Router) -> None:
         if b.target not in panel.reg and imgui.is_item_hovered():
             ui.tooltip(f"{b.target}: no such param — the control does nothing")
         imgui.same_line()
-        imgui.text_disabled(_op_text(b))
+        imgui.text_disabled(op_words(b))
         ui.flush_right(ui.chip_w("×"))
         imgui.push_style_color(imgui.Col_.text, ui.DIM)
         if ui.chip("×"):
@@ -2236,7 +2228,7 @@ def meta_rows(panel, router: Router) -> None:
             y0 = imgui.get_cursor_screen_pos().y
             _control_cell(table, b, ui.FAINT)
             imgui.same_line(col)
-            op = _op_text(b)
+            op = op_words(b)
             imgui.text_colored(ui.FAINT, b.target + ("" if op in ("abs", "toggle") else f"  {op}"))
             _mark_line(panel, table, b, "meta", y0)
 
