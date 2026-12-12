@@ -51,6 +51,7 @@ import numpy as np
 
 from . import pointer
 from .motion import OFF, Motion
+from .pads.models import PAIR_SEP
 
 # the schemes no device feeds — the LFOs, the envelopes and the sequencer's
 # trigger lanes — in offer order; devices.py's BUILTIN_SCHEMES, restated
@@ -99,7 +100,6 @@ QUALIFIER = "@"
 # row that reads it. Continuous: a route reads it as it reads a stick; a `step`
 # row on one is `Router.pad`'s
 PAIR_SCHEME = "pair"
-PAIR_SEP = "/"
 PAIR_REST = 0.5
 
 # the words every pad's cluster and D-pad had until `bindings/4` and `/11`.
