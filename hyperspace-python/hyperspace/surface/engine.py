@@ -78,6 +78,8 @@ from .read import (
     decks_of,
     describe,
     described,
+    key_chords,
+    key_fires,
     learning,
     matching,
     real,
@@ -248,6 +250,32 @@ class Surface:
         (`playlists.read`): its name, whether it plays, where it has got to,
         its entries. Cheap enough to read a frame."""
         return playlists.read(self)
+
+    def files(self, by: Client, group: str, *, off_air: bool = False,
+              at: str | None = None) -> dict[str, Any] | Refusal:
+        """Group `group`'s files as a file dialog opens on them (`library.files`):
+        its folder, the folder of its current patch's file, its patches, the
+        name a new save would take, and with `at` the name a file is listed by.
+        It reads the disk: asked when a dialog opens or answers."""
+        return libverbs.files(self, by, group, off_air=off_air, at=at)
+
+    def key_fires(self, by: Client, key: Any, held: Any, beside: Any = ()) -> bool | Refusal:
+        """Does `by`'s deck's live table fire on key `key` (a GLFW name, "O")
+        pressed with the modifiers `held`, the chord settled with the modifiers
+        `beside` the client's own rows on the key name (`routing.keys_fire`)?
+        A client's own key asks it, and stands down where a row takes the press."""
+        if not isinstance(key, str) or not key:
+            return Refusal(BAD_COMMAND, f"a key is a key's name, not {key!r}")
+        for what, names in (("held", held), ("beside", beside)):
+            if not isinstance(names, (list, tuple, set, frozenset)) or \
+                    not all(isinstance(m, str) for m in names):
+                return Refusal(BAD_COMMAND, f"the modifiers {what} are a list of names")
+        return key_fires(self, by, key, held, beside)
+
+    def key_chords(self, by: Client) -> list[tuple[str, frozenset[str]]]:
+        """`by`'s deck's key rows as (key name, modifiers) (`read.key_chords`):
+        what a client's own key rows settle a chord with."""
+        return key_chords(self, by)
 
     def picture(self, by: Client, kind: str, pid: str,
                 at: float | None = None) -> dict[str, Any] | None | Refusal:

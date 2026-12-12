@@ -59,6 +59,10 @@ every panel the file's layout: the engine moves the map's `layout_serial`,
 and the panel's entries over that map are put by; an undo of the load moves
 the serial back, and they are the panel's again.
 
+A page's own warning (a dialog that would not open, a
+refusal it was told of) is `warn`'s: the footer shows it, in the warning
+colour, as it shows the library's.
+
 Imports the control API (`surface`) and, of the rest of
 the engine, only `params`' static words (`Kind`, `Widget`, `RAW_STEPS`)."""
 
@@ -165,6 +169,8 @@ class PanelClient:
     _playlist: tuple[dict[str, Any] | None, ...]
     _subscribed: tuple[str, ...] | None
     _clock: tuple[dict[str, Any] | None, ...]
+    warning: str
+    warned: int
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -201,6 +207,8 @@ class PanelClient:
         d.setdefault("_armed", ())              # (the id a Learn is armed on,) once read this frame
         d.setdefault("_playlist", ())           # (the playlist's read,) once read this frame
         d.setdefault("_clock", ())              # (the clock's reading,) once read this frame
+        d.setdefault("warning", "")             # a page's warning (`warn`), the footer's
+        d.setdefault("warned", 0)               # …counted, so the same words twice show twice
 
     # ---- the frame ----
 
@@ -276,6 +284,30 @@ class PanelClient:
         """Library group `group` as a strip shows it (`Surface.library`); None: refused."""
         got = self.api.library(self.me, group)
         return got if isinstance(got, dict) else None
+
+    def files(self, group: str, *, off_air: bool = False,
+              at: str | None = None) -> dict[str, Any] | None:
+        """Group `group`'s files as a file dialog opens on them (`Surface.files`),
+        the deck off air's with `off_air`; with `at`, the name that file is
+        listed by. It reads the disk: asked when a dialog opens or answers.
+        None: refused."""
+        got = self.api.files(self.me, group, off_air=off_air, at=at)
+        return got if isinstance(got, dict) else None
+
+    def key_fires(self, key: str, held: frozenset[str], beside: frozenset[str] = frozenset()) -> bool:
+        """Does the live table fire on `key` pressed with the modifiers `held`,
+        settled with the modifiers `beside` the panel's own rows on the key name
+        (`Surface.key_fires`)? A refused ask fires nothing."""
+        return self.api.key_fires(self.me, key, sorted(held), sorted(beside)) is True
+
+    def key_chords(self) -> list[tuple[str, frozenset[str]]]:
+        """The live table's key rows as (key name, modifiers) (`Surface.key_chords`)."""
+        return self.api.key_chords(self.me)
+
+    def warn(self, words: str) -> None:
+        """A page's warning, for the footer (`ui.Panel._message`)."""
+        self.warning = words
+        self.warned += 1
 
     def effects(self, query: str = "") -> dict[str, Any] | None:
         """The effect files the deck can add, by family (`Surface.effects`); None: refused."""

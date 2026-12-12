@@ -49,7 +49,12 @@ feed, and the fast feeds it subscribed to.
   lanes and an analyzer's spectrum the same way, by ids that name no param
   (`streams`).
 
-Imports `writes`, `params`' `Kind`, `routing`'s `Binding`, the shape catalog (`geometry`,
+`key_fires` asks whether the deck's live table takes a key press, so a
+client's own key stands down for a row the owner learned onto it;
+`key_chords` lists the table's key rows, which a client's own rows settle
+a chord with.
+
+Imports `writes`, `params`' `Kind`, `routing`, the shape catalog (`geometry`,
 `fractal`), the package's `tempo`, and of the surface `schema` and `streams`; the surface
 is duck-typed."""
 
@@ -65,7 +70,7 @@ from typing import Any
 
 from .. import fractal, geometry, writes
 from ..params import Kind
-from ..routing import Binding
+from ..routing import Binding, keys_fire
 from . import streams
 from .schema import SCHEMA as SURFACE_SCHEMA
 from .schema import effect_spec, fader_marks, named_tapers, num, param_record, readout
@@ -372,6 +377,26 @@ def wires(surface: Any, by: Any, node: str) -> list[dict[str, str]]:
 def learning(surface: Any, by: Any) -> str | None:
     """The id a Learn is armed on, on client `by`'s deck; None: none is."""
     return getattr(getattr(surface.deck_of(by), "learn", None), "learning", None)
+
+
+def _key_rows(surface: Any, by: Any) -> list[Any]:
+    table = getattr(surface.deck_of(by), "table", None)
+    return list(table.of("key")) if table is not None else []
+
+
+def key_fires(surface: Any, by: Any, key: str, held: Iterable[str],
+              beside: Iterable[str] = ()) -> bool:
+    """Does client `by`'s deck's live table fire on key `key` pressed with the
+    modifiers `held`, its chord settled with the modifiers `beside` the
+    client's own rows on the key name (`routing.keys_fire`)? False for a deck
+    with no table."""
+    return keys_fire(_key_rows(surface, by), key, held, beside)
+
+
+def key_chords(surface: Any, by: Any) -> list[tuple[str, frozenset[str]]]:
+    """Client `by`'s deck's key rows as (key name, modifiers): what a client's
+    own key rows settle a chord with."""
+    return [(b.key_name.upper(), b.modifiers) for b in _key_rows(surface, by)]
 
 
 def values(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any]]:

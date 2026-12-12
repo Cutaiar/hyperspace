@@ -96,7 +96,8 @@ The verbs and their arguments (`VERBS`):
 - ``load`` (``name``), ``step`` (``by``, 1 or −1), ``reset``, ``new`` (``at``,
   where its nodes are laid out), ``save`` and ``save_as`` (``name``): the
   library's verbs on the group `id` names, each a batch of its own; those
-  that load take ``air`` (`library`, which says what each does).
+  that load take ``air``, and ``load`` takes ``off_air``, the deck off air by
+  the meta controller's road (`library`, which says what each does).
 - ``choose``, ``create`` and ``append`` (``name``), ``remove`` (``at``,
   ``name``), ``dwell`` (``at``, ``name``, ``value``) and ``play_at_launch``
   (``on``): the playlist's verbs on the id ``playlist``, each a batch of its
@@ -143,7 +144,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "spawn": ((), ("at", "into")),
     "select": ((), ()),
     "answer": ((), ("choice", "sides")),
-    "load": ((), ("name", "air")),
+    "load": ((), ("name", "air", "off_air")),
     "step": ((), ("by", "air")),
     "reset": ((), ("air",)),
     "new": ((), ("at", "air")),
