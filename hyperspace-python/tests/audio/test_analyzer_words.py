@@ -2,14 +2,17 @@
 """What the panel calls the analyzer, and the saved band ids that stay."""
 
 import json
+from pathlib import Path
+from types import SimpleNamespace as NS
 
 import pytest
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import graphview, patches, routing, ui, ui_desk, ui_loadable, ui_pane
 from hyperspace.groupwords import group_part, group_title, group_word
-from hyperspace.library import PATCHES, Library, LibraryError
+from hyperspace.library import PATCHES, Library, LibraryError, Trashed
 from hyperspace.routing import Binding
+from hyperspace.surface import library as surface_library
 
 
 def _word_record(shell_rig, monkeypatch):
@@ -48,9 +51,11 @@ def _desk(shell_rig, monkeypatch):
 
 
 def _trash_row(shell_rig, monkeypatch):
-    class Item:
-        group = "band"
-    assert ui_loadable.trash_tag(Item) == "analyzer"
+    item = Trashed(Path("x.20260101-000000.json"), "band", "x", "")
+    lib = NS(trash=lambda: [item])
+    api = NS(deck_of=lambda by: NS(loaded_patch=NS(lib=lib)), words=lambda deck: "the deck")
+    read = surface_library.trash(api, None)
+    assert ui_loadable.trash_tag(read[0]) == "analyzer"
 
 
 @pytest.mark.parametrize("surface", [_word_record, _refusal, _graph_node,

@@ -282,6 +282,8 @@ def test_the_patches_fold_lists_trashes_and_renames_and_a_pick_loads_nothing(tmp
         monkeypatch.setattr(ui, "chip", lambda label, *a, **k: (
             label == "×##×.acid wash" or real_chip(label, *a, **k)))
         page_frame(panel)
+        monkeypatch.setattr(ui, "chip", real_chip)
+        page_frame(panel)                                      # the trash lands
         assert lib.list(PATCHES) == ["my wash"]
         assert not (lib.home / PATCHES / "acid-wash.json").exists()
         assert len(lib.trash()) == trashed + 1 and lib.trash()[0].group == PATCHES
@@ -296,6 +298,7 @@ def test_the_patches_fold_lists_trashes_and_renames_and_a_pick_loads_nothing(tmp
         assert st["patches"]["rows"] == [("my wash", ("field",))]
         ui_loadable._rename(panel, "my wash", "their wash", PATCHES)
         st["naming"] = None
+        page_frame(panel)                                      # the rename lands
         page_frame(panel)
         assert st["patches"]["rows"] == [("their wash", ("rename", "×"))]
         assert lib.list(PATCHES) == ["their wash"]
