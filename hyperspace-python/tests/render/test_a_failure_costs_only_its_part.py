@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 from types import SimpleNamespace as NS
 
 import frame_runs
@@ -522,7 +521,7 @@ def test_the_gpu_timer_failing_or_asked_never_changes_the_frame(ctx, how):
     chip asking (`gpu_watch`): timing is off with a note where it must be,
     and the frames are byte for byte the untimed ones."""
     if how == "no_queries":
-        from hyperspace.ui import Panel
+        from hyperspace.surface import status
 
         class NoTimers:
             def query(self, **kw):
@@ -535,7 +534,7 @@ def test_the_gpu_timer_failing_or_asked_never_changes_the_frame(ctx, how):
         b = _frames(ctx, plain, f2, 8)
         assert (a == b).all()
         assert plain.stats["gpu_ms"] == {} and plain.stats["gpu_note"] == plain.timer.note
-        assert Panel.gpu_lines(SimpleNamespace(renderer=plain)) == [f"gpu: {plain.timer.note}"]
+        assert status.gpu_lines(None, plain) == [f"gpu: {plain.timer.note}"]
     elif how == "fails_mid_run":
         r, f = _timed_rig(ctx)
         if not r.timer.on:

@@ -4,7 +4,7 @@ does on the client's deck, and the totem and the poi its header names.
 `read(surface, deck)` is one dict, JSON as it stands, read once a frame:
 
 - ``pad``: the pad read now (`reading`), or None with no pad. Its buttons
-  held by canonical name, its hat mask and the directions it holds
+  held by canonical name, its raw ``axes``, its hat mask and the directions it holds
   (``hats``), every `axis` lane (`LANES` order, each lane's rest where it
   reads none), its touch and motion lanes (None where one reads nothing), its tilt in degrees, what it is
   being sent (``effects``), its battery, link and
@@ -23,7 +23,9 @@ does on the client's deck, and the totem and the poi its header names.
   read); ``table`` false: the deck has no table, so no rows.
 - ``dialed``: the sticks an enabled route reads as a dial (`dialed`), and
   ``dials`` their sectors now (`Pad.dials`), None while the pad is off or
-  reads another deck (``here`` false).
+  reads another deck (``here`` false). ``dial_names``: {lane: the param's
+  label} for the first enabled `axis` route on each lane (`dial_rows`), what
+  a dial's sector drives.
 - ``quiet``: the `axis` lanes a route on this pad is not heard on
   (`PadDevice.quiet_stick`, for this deck's rows); ``no_job``: the free
   axes the app's own hand leaves on this model (`totem.reads_stick`).
@@ -33,13 +35,17 @@ does on the client's deck, and the totem and the poi its header names.
 - ``totem`` and ``poi`` (`totem`, `poi`): each one's state, or None with
   none in the deck's registry.
 
+`pad_feel(surface, deck)` is the feel plot's: the `axis` lanes as the pad
+reads them and after the feel, and their names.
+
 The rows are kept until the table, the model, the pad's role or node mode's
 rows move (`_key`), so a frame that changed nothing scans no row.
 
 The pad drawn is the one a deck over a panel holds (``pad``), else the
 device list's live gamepad (`DeviceRegistry.live_adapter`), as the app
-points the panel at it. Imports `gamepad`, `params`, `poi`, `routing` and
-`totem`; the deck, the device list and the pad are duck-typed."""
+points the panel at it. Imports `gamepad`, `params`, `poi`, `routing`,
+`totem` and the `pads` leaves `gesture`, `layout` and `models`; the deck, the
+device list and the pad are duck-typed."""
 
 from __future__ import annotations
 
@@ -117,6 +123,16 @@ def dialed(table: Any) -> set[str]:
     return out
 
 
+def dial_rows(table: Any) -> dict[str, str]:
+    """{source: target} of the first enabled performer row of the `axis`
+    scheme on each lane, as the sticks' dials name a sector's param."""
+    out: dict[str, str] = {}
+    for b in table.mods():
+        if b.enabled and b.scheme == "axis":
+            out.setdefault(b.source, b.target)
+    return out
+
+
 def _key(table: Any, model: Any, role: str) -> tuple:
     """What the rows depend on, without a scan of them: the list (its
     identity and length: a row added, removed, put in another's stead), the
@@ -158,7 +174,7 @@ def _mapped(cache: dict, table: Any, model: Any, role: str) -> dict[str, Any]:
         return r
     out = {"rows": {s: one(b) for s, b in rows(table, model, role).items()},
            "lanes": {s: one(b) for s, b in source_rows(table, model, role).items()},
-           "dialed": sorted(dialed(table)), "filled": len(node)}
+           "dialed": sorted(dialed(table)), "filled": len(node), "dial_rows": dial_rows(table)}
     cache.pop((id(table), role), None)
     cache[(id(table), role)] = (key, table, out)
     while len(cache) > KEPT:
@@ -324,6 +340,7 @@ def reading(pad: Any) -> dict[str, Any] | None:
     full = report is not None and on and bool(getattr(report, "full", False))
     return {
         "on": on, "model": getattr(model, "id", None), "down": down,
+        "axes": [float(v) for v in getattr(pad, "axes", ())] if on else [],
         "hat": int(getattr(pad, "hat", 0) or 0) if on else 0,
         "hats": sorted(n for n, bit in gamepad.HATS.items()
                        if on and int(getattr(pad, "hat", 0) or 0) & bit),
@@ -380,17 +397,38 @@ def read(surface: Any, deck: Any) -> dict[str, Any]:
     table = getattr(getattr(deck, "router", None), "table", None)
     cache = surface.__dict__.setdefault("pad_rows", {})
     mapped = (_mapped(cache, table, model, role) if table is not None
-              else {"rows": {}, "lanes": {}, "dialed": [], "filled": 0})
+              else {"rows": {}, "lanes": {}, "dialed": [], "filled": 0, "dial_rows": {}})
     on = pad is not None and bool(getattr(pad, "on", False))
     dials = None
     read_dials = getattr(pad, "dials", None)
-    if on and here and mapped["dialed"] and read_dials is not None:
+    if on and here and read_dials is not None:
         dials = [v if math.isfinite(v) else 0.0 for v in (float(v) for v in read_dials())]
     reg = getattr(deck, "reg", None)
+    named = {}
+    for source, target in mapped.get("dial_rows", {}).items():
+        p = reg.get(target) if reg is not None else None
+        named[source] = p.label if p is not None else target
     every = {id(r): r for r in (*mapped["rows"].values(), *mapped["lanes"].values())}
     away = table is not None and bool(mapped["filled"]) and _away(table, role)
     return {"pad": reading(pad), "empty": empty(reg, every.values()), "away": away, "model": getattr(model, "id", None), "role": role, "here": here,
             "table": table is not None, **mapped, "dials": dials,
-            "quiet": _quiet(model, dev, deck), "no_job": _no_job(model, dev, deck),
+            "dial_names": named, "quiet": _quiet(model, dev, deck), "no_job": _no_job(model, dev, deck),
             "dial_ids": {s: dial_id(s) for s in gamepad.DIAL_SIDES},
             "totem": totem_state(reg), "poi": poi_state(reg, pad)}
+
+
+def pad_feel(surface: Any, deck: Any) -> dict[str, Any] | None:
+    """The `axis` lanes as the feel plot samples them: ``raw`` as the pad
+    reads them (the pad's own while it is on, since the shared feed is what
+    routes hear and a quiet stick reads NaN there while it orbits), ``felt``
+    after the feel (`Router.felt_lanes`), each None with none, and ``names``
+    the lanes' names; None with no router."""
+    router = getattr(deck, "router", None)
+    if router is None:
+        return None
+    pad = drawn(surface, deck)
+    raw = pad.lanes() if pad is not None and getattr(pad, "on", False) else router.feeds.get("axis")
+    felt = router.felt_lanes("axis")
+    return {"raw": None if raw is None else [float(v) for v in raw],
+            "felt": None if felt is None else [float(v) for v in felt],
+            "names": list(router.labels.get("axis") or [])}

@@ -194,3 +194,38 @@ def test_panels_on_two_decks_each_keep_their_rows():
     a, b = api.pad(me)["rows"], other.pad(them)["rows"]
     assert "pad:RFN" in b and "pad:RFN" not in a
     assert api.pad(me)["rows"] is a and other.pad(them)["rows"] is b
+
+
+def test_the_dials_read_while_the_pad_is_on_here_and_name_each_sectors_param():
+    reg, _, _ = totem_rig()
+    pad = ScriptedPad()
+    pad.frame()
+    pad.axes = [0.6, -0.6, 0.0, 0.0, -1.0, -1.0]
+    api, me = _api(reg, _table(), pad=pad)
+    got = api.pad(me)
+    assert got["dials"] == [float(v) for v in pad.dials()] and got["dial_names"] == {}
+    assert got["pad"]["axes"] == pad.axes
+    table = _table(Binding("axis:L.NE", "shape.1.bright", "push", 1.0),
+                   Binding("axis:L.NE", "shape.1.scale", "push", 1.0))
+    api, me = _api(reg, table, pad=pad)
+    assert api.pad(me)["dial_names"] == {"axis:L.NE": reg["shape.1.bright"].label}
+    pad.lose()
+    got = api.pad(me)
+    assert got["dials"] is None and got["pad"]["axes"] == []
+
+
+def test_the_feel_plot_reads_the_pads_own_lanes_and_the_routers_after_the_feel():
+    reg, _, _ = totem_rig()
+    pad = ScriptedPad()
+    pad.frame()
+    api, me = _api(reg, _table(), pad=pad)
+    router = api.deck.router
+    got = api.pad_feel(me)
+    assert got["raw"] == [float(v) for v in pad.lanes()]
+    assert got["felt"] == router.felt_lanes("axis")
+    assert got["names"] == list(router.labels.get("axis") or [])
+    pad.lose()
+    assert not pad.on and api.pad_feel(me)["raw"] == router.feeds.get("axis")
+    api, me = _api(reg, None, pad=pad)
+    assert api.pad_feel(me) is None
+    assert isinstance(api.pad_feel(api.hello("desk")), Refusal)

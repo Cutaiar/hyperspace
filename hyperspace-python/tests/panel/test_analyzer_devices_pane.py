@@ -17,6 +17,7 @@ from hyperspace import ui, ui_analyzers, ui_client, ui_routing, ui_spectrogram, 
 from hyperspace.audio import AudioEngine, Bus
 from hyperspace.bandshape import F_HI, F_LO, Q_HI, Q_LO, edges
 from hyperspace.routing import Binding
+from hyperspace.surface import status
 
 
 @pytest.fixture()
@@ -110,9 +111,9 @@ def test_system_lists_each_analyzer_under_the_interface_it_hears():
             D.make({"role": "scarlett", "kind": "audio-in", "device": "x"}, D.Context(audio=eng)),
             D.make({"role": "room", "kind": "analyzer", "source": "mic"}, D.Context(audio=eng))]
     reg = D.DeviceRegistry([], devices=devs)
-    lines = ui.device_lines(reg)
+    lines = status.device_lines(reg)
     roles = [ln.split("  ·  ")[0] for ln in lines]
-    assert roles == ["pad", "scarlett", f"{ui.ANALYZER_INDENT}scar-2", f"{ui.ANALYZER_INDENT}room"]
+    assert roles == ["pad", "scarlett", f"{status.ANALYZER_INDENT}scar-2", f"{status.ANALYZER_INDENT}room"]
 
 
 def test_two_analyzers_of_one_name_are_told_apart_and_an_unlisted_one_keeps_its_named_lanes(rig):

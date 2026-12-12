@@ -2372,7 +2372,7 @@ another pad's are said and not read.
 **Where they show**: the GRAPH page's pad node. Selected, its details draw the pad's
 picture, then both sticks' faces, each sector filled to how far it reads and named by its
 route's param, and the two readings and the swap: the panel's deck's. A pad on the other
-deck moves no face and the details say so (`Panel.pad_reads_here`). Under `DIAL_WIDE`, the
+deck moves no face and the details say so (the `pad` read's `here`). Under `DIAL_WIDE`, the
 pane's width, a face has its legend under it. On the pad's picture (there and in the
 floating pad window) a stick a route reads as a dial shows its eight sectors in its well,
 and its X and Y read "Left dial · petal" in grey instead of the turn they no longer

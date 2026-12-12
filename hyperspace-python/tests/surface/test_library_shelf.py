@@ -130,6 +130,7 @@ def test_the_lines_read_says_the_librarys_warning_error_and_status(rig):
     rig.lib.error = "library: broken"
     got = rig.api.lines(rig.panel)
     assert (got["status"], got["warning"], got["error"]) == ("loaded", "careful", "library: broken")
+    assert got["where"] == [[f"library: {rig.lib.home}", False]]
 
 
 def test_the_strip_read_names_the_folder_and_whether_the_deck_is_on_air(rig):
