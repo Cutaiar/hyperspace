@@ -196,6 +196,17 @@ def test_a_ramp_in_bars_and_cancel_ends_it_where_it_is(rig, eng):
     assert _value(rig, "shape.1.speed") == there
 
 
+def test_undo_mid_ramp_cancels_it_at_once_and_redo_lands_its_target(rig, eng):
+    was = _value(rig, "shape.1.bright")
+    assert eng.ramp("shape.1.bright", value=2.0, over=30, label="slowly").ok
+    rig.frames(10)
+    r = eng.undo()
+    assert r.ok and r.results[0]["step"] == "telephone: slowly"
+    assert _value(rig, "shape.1.bright") == pytest.approx(was)
+    r = eng.redo()
+    assert r.ok and _value(rig, "shape.1.bright") == pytest.approx(2.0)
+
+
 def test_a_dry_batch_says_it_would_land_and_writes_nothing(rig, eng):
     r = eng.set("hueturn.1.speed", norm=0.55, dry=True)
     assert r.ok and r.dry and r.results == [{"id": "hueturn.1.speed", "verb": "set"}]
@@ -328,9 +339,11 @@ def test_a_flood_is_read_at_most_max_messages_a_frame_and_refused_busy(rig, eng)
     ctx, sock = _raw(rig, "flood", rcvhwm=1)
     try:
         cmd = {"client": "flood", "commands": [{"verb": "set", "id": "shape.1.speed", "norm": 0.5}]}
-        for i in range(1000):
+        # five times the answers the ROUTER's queue to one peer holds (ZeroMQ's
+        # SNDHWM, 1000) on top of what the socket buffers take: some are dropped
+        for i in range(5000):
             sock.send(json.dumps({"op": "batch", "ask": i + 1, "batch": cmd}).encode())
-        rig.frames(60)
+        rig.frames(200)
         assert eng.set("shape.1.bright", value=2.0).ok
         with rig.held():
             assert max(rig.reads) == wire_server.MAX_MESSAGES
