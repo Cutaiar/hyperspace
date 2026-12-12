@@ -615,6 +615,19 @@ class PanelClient:
         read at once. None: no table."""
         got = self.api.desk_offer(self.me)
         return got if isinstance(got, dict) else None
+
+    def desk_lines(self) -> dict[str, Any] | None:
+        """The table's MIDI rows as ROUTING lists them, a line each, the picked
+        control's marked (`Surface.desk_lines`), read at once. None: no table."""
+        got = self.api.desk_lines(self.me)
+        return got if isinstance(got, dict) else None
+
+    def params(self, rule: str, **args: Any) -> list[dict[str, Any]]:
+        """The params picker rule `rule` keeps, each as a picker draws it
+        (`Surface.params`: ``ids`` narrows them, ``but`` leaves one out), read
+        at once; none when refused."""
+        got = self.api.params(self.me, rule, **args)
+        return got if isinstance(got, list) else []
     def routing(self, fresh: bool = False) -> dict[str, Any]:
         """The deck's routes, macros, modifiers and sinks as ROUTING draws
         them (`Surface.routing`), read once a frame and again after a write
@@ -636,6 +649,29 @@ class PanelClient:
             got = self.api.graph(self.me, sorted(asked))
             self._graph = ((asked, None if isinstance(got, Refusal) else got),)
         return self._graph[0][1]
+
+    def node_menu(self, nid: str) -> dict[str, Any] | None:
+        """What node `nid`'s menu offers (`Surface.node_menu`), read at once;
+        None when refused."""
+        got = self.api.node_menu(self.me, nid)
+        return got if isinstance(got, dict) else None
+
+    def modulators(self, pid: str | None = None) -> dict[str, Any] | None:
+        """The banks' voices and the macros as a picker lists them, marked
+        where they land on `pid` (`Surface.modulators`), read at once; None
+        when refused."""
+        got = self.api.modulators(self.me, pid)
+        return got if isinstance(got, dict) else None
+
+    def onto_refusals(self) -> dict[str, str]:
+        """Why no node may go onto each picture cable of the graph, by cable
+        id (`Surface.onto_refusals`), read at once; none when refused."""
+        got = self.api.onto_refusals(self.me)
+        return got if isinstance(got, dict) else {}
+
+    def inlets(self, kind: str) -> list[str]:
+        """The inlets a node of `kind` takes a cable's picture into (`Surface.inlets`)."""
+        return list(self.api.inlets(kind))
 
     def forget_graph(self) -> None:
         """Read the graph again at the next `graph`: the deck moved by a write
@@ -822,15 +858,28 @@ class PanelClient:
             if "text" in c.args:
                 self.pending[c.id] = {"value": c.args["text"], "text": c.args["text"]}
 
-    def ask(self, *commands: Command, label: str = "") -> Reply:
+    def ask(self, *commands: Command, label: str = "", epoch: int | None = None) -> Reply:
         """`commands` as one batch landed now, its reply returned: a question
-        asked, or answered."""
+        asked, or answered. `epoch`: the graph epoch its ids were read under
+        (a graph read's `epoch`); a batch under another is refused."""
         # DEBT: panel-asks-at-once
-        reply = self.api.land(Batch(self.me.id, tuple(commands), label), self.me)
+        reply = self.api.land(Batch(self.me.id, tuple(commands), label, epoch), self.me)
         self._heard(reply)
         self._routing = ()
         self._graph = ()
         return reply
+
+    def would(self, *commands: Command, epoch: int | None = None) -> str | None:
+        """Why `commands` as one batch would be refused, asked ``dry``: nothing
+        is written. None when it would land (or ask)."""
+        reply = self.api.land(Batch(self.me.id, tuple(commands), epoch=epoch, dry=True), self.me)
+        return None if reply.ok else (reply.refusal.words if reply.refusal is not None else "")
+
+    def land_choices(self, fixed: str, node: str) -> list[tuple[str, str, str, str | None]]:
+        """The pins of `node` a drag from pin `fixed` could land on, each
+        with why it would be refused (`Surface.land_choices`)."""
+        got = self.api.land_choices(self.me, fixed, node)
+        return [tuple(x) for x in got] if isinstance(got, list) else []
 
     def questions(self) -> list[dict[str, Any]]:
         """The engine's open questions (`Surface.open_questions`), oldest first."""

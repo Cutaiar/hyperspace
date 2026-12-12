@@ -16,8 +16,9 @@ from support.undo import boot as undo_boot
 from support.undo import settle
 
 from hyperspace import graph as G
-from hyperspace import graphview, learn, ui_graph, ui_graph_layout, ui_routing
+from hyperspace import graphview, learn, ui_client, ui_graph, ui_graph_layout, ui_routing
 from hyperspace.graphmodel import row_key
+from hyperspace.library import Marks
 from hyperspace.outputs import Switches
 from hyperspace.routing import Binding
 
@@ -156,9 +157,9 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
     frame(rig.panel, "graph")
     st = ui_graph._state(rig.panel)
     view = st["view"]
-    pushed = []
-    with monkeypatch.context() as m:
-        m.setattr(undo_mod, "push", lambda label, load=False: pushed.append(label))
+    u = undo_mod.Undo(rig.reg, rig.panel.router.table, marks=Marks(rig.lib))
+    undo_mod.install(u)
+    try:
         xy = {"render:scene": 0.0, "render:acid.1": 300.0, "render:wobble.1": 600.0,
               "render:output.all": 900.0}
         st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
@@ -171,11 +172,14 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
         # on another cable without the lift key: only moved on the canvas
         assert ui_graph.dropped(rig.panel, view, "render:acid.1", (800.0, 0.0)) is None
         assert G.run_back(gs.spec, "output.all.image") == ("acid.1.slot.1", "wobble.1.slot.1")
-        assert pushed == []
+        assert u.stack == []
         cable = next(c for c in view.cables if c.dst_port == "rin:output.all/image")
         assert ui_graph.dropped(rig.panel, view, "render:acid.1", (800.0, 0.0), lift=True) is cable
         assert G.run_back(gs.spec, "output.all.image") == ("wobble.1.slot.1", "acid.1.slot.1")
-        assert pushed == ["move acid.1 onto wobble.1.slot.1 → output.all.image"]
+        me = ui_client.of(rig.panel).me.id         # the command's own step, named by its client
+        assert [x.label for x in u.stack] == [f"{me}: move acid.1 onto wobble.1.slot.1 → output.all.image"]
+    finally:
+        undo_mod.install(None)
 
     # the lift key on a wired pattern (wired `channel.b -> pattern.1.media`,
     # `pattern.1 -> shape.1.faces`) dragged onto `scene -> output.all.image`: out
@@ -597,7 +601,7 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     q = _free_param(rig, centred=False)
     push = table.add(Binding("lane@analyzer:4", q.id, "push", 0.3))
     frame(panel, "graph")
-    free = ui_graph.add_modifier(panel, "curve", at=(10, 10))
+    free = rig.router.table.modifier(ui_graph.add_modifier(panel, "curve", at=(10, 10)))
     assert panel.library.loaded_patch.layout[free.id] == [10, 10]
     frame(panel, "graph")
     st = ui_graph._state(panel)
@@ -631,9 +635,10 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     panel = NS(router=r.router, reg=r.reg, library=r.lib, midi=None)
     view = ui_graph.view_of(panel)
     c = next(c for c in _cables(view) if c.ref.target == pid)
-    m = ui_graph.insert_modifier(panel, c, "smooth")
+    assert "said" in ui_graph.insert_modifier(panel, c, "smooth")
     row = table.owner(pid)
-    assert row.source == m.address and row.rest == r.router.rest_of("lane@analyzer:4")
+    m = next(x for x in table.modifiers if x.address == row.source)
+    assert row.rest == r.router.rest_of("lane@analyzer:4")
     settle(r)
     assert len(r.undo.stack) == 1 and r.undo.undo()
     assert table.modifier(m.id) is None and not table.modifiers

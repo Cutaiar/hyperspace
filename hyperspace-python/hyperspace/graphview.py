@@ -3254,6 +3254,7 @@ class Ask:
     old: Binding
     new: Binding
     commit: Callable[[], Any]
+    target: str | None = None       # a row in the table moving onto `target` (`Edit.move`)
 
 
 
@@ -3295,6 +3296,7 @@ class Edit:
         # the nodes the last starter added, left to right (each
         # placed by the page from where the menu opened)
         self.placed: tuple[str, ...] = ()
+        self.made: tuple[str, ...] = ()     # the canvas ids the last `add_picked` made
         self.slots = ()         # the meta controller's outputs (a window's name in the words)
         # the open show (`library.Install`); the bus cables cut are the loaded
         # patch's (`loadable.LoadedPatch.bus`, a `graph.BusCuts`)
@@ -3825,7 +3827,7 @@ class Edit:
                 learnmod.land_moved(row, row.source, self.reg.get(pid))
                 return gone
 
-            return Ask(cur, row, replaced)
+            return Ask(cur, row, replaced, pid)
         return learnmod.move_route(self.table, self.reg, row, target=pid)
 
     # ---- a cable deleted ----
@@ -3867,6 +3869,68 @@ class Edit:
             m, k = cable.ref
             return self.set_input(m.id, k, "")
         return Refusal(NOT_A_PORT)
+
+    # ---- what an edit would do, nothing changed ----
+
+    def connect_asks(self, src_port: str, dst_port: str) -> bool:
+        """Would `connect` ask (a taken param's Replace / Keep, a pair's
+        overlap) rather than land? Asked once `refusal` is None; when it is
+        True, `connect` changes nothing and returns the question (an `Ask`
+        or a `PairAsk`)."""
+        if self.is_render(src_port, dst_port) or self.table is None:
+            return False
+        if self._binding(*self.ordered(src_port, dst_port)) is not None:
+            return False
+        if is_output(src_port) == is_output(dst_port):
+            picked, to = self._picked(src_port, dst_port)
+            if picked is None or picked.kind != "route":
+                return False
+            cur = self.table.owner(to.partition(":")[2])
+            return cur is not None and cur is not picked.ref
+        src, dst = self.ordered(src_port, dst_port)
+        if pin_kind(dst) != MOD or pin_kind(src) == "bus":
+            return False
+        p = self._param(dst.partition(":")[2])
+        addr = self.address(src)
+        if p is None or addr is None:
+            return False
+        if _scheme(addr) == PAIR_SCHEME and (p.kind is not Kind.CONTINUOUS or p.integer):
+            if p.kind in (Kind.TOGGLE, Kind.TRIGGER) or learnmod.file_refusal(self.table):
+                return False
+            return bool(learnmod.pole_rows(self.table, Binding(addr, p.id, "step", 1.0)))
+        b = self.route_for(src, p)
+        if self.table.refusal(b) is not None:
+            return False
+        if learnmod.pole_rows(self.table, b):
+            return True
+        cur = self.table.owner(p.id)
+        return b.is_performer and cur is not None
+
+    def disconnect_refusal(self, cable: VCable) -> str | None:
+        """Why `disconnect` would refuse value cable `cable`, changing
+        nothing; None when it would take it out. A render cable's is the
+        render edit's own (`unwire`, asked with `dry`)."""
+        if cable.kind == "lane":
+            return LANE_NO_DELETE
+        if cable.kind == "setter":
+            return META_ROW.format(what=cable.ref.source) if is_meta_row(cable.ref) else None
+        if cable.kind == "sub":
+            return None if self.table.macros.get(cable.ref[0]) is not None else NOT_A_PORT
+        return None if cable.kind in ("route", "input") else NOT_A_PORT
+
+    def insert_refusal(self, cable: VCable, kind: str) -> str | None:
+        """Why `insert_modifier` would refuse `kind` (a new modifier's kind,
+        or a modifier's id) into `cable`, changing nothing; else None."""
+        if cable.kind not in ("route", "input") or not cable.addr:
+            return MOD_ONLY_ROUTE
+        if kind in modmod.KINDS:
+            return None
+        m = self.table.modifier(kind)
+        if m is None:
+            return NO_SUCH_MOD.format(kind=kind)
+        if m.address == cable.addr or (cable.kind == "input" and cable.ref[0].id == m.id):
+            return SELF_LOOP
+        return None
 
     # ---- nodes ----
 
@@ -3958,18 +4022,23 @@ class Edit:
             return Refusal(NOT_REMOVABLE.format(label=label))
         return None
 
+    def voice_refusal(self, scheme: str) -> str | None:
+        """Why `add_voice` would refuse a voice of `scheme` (no such bank,
+        the bank at its cap), changing nothing; else None."""
+        if scheme not in BANK_SCHEMES:
+            return NOT_A_PORT
+        bank = bank_of(self.router, scheme)
+        if bank is None:
+            return NO_BANK.format(what=BANK_WORDS[scheme][0])
+        return bank_refusal(bank, scheme)
+
     def add_voice(self, scheme: str):
         """A new LFO or envelope (`Bank.add`, one past the highest id, its
         params declared): its node id (``lfo.5``), or a Refusal at the cap."""
-        if scheme not in BANK_SCHEMES:
-            return Refusal(NOT_A_PORT)
-        bank = bank_of(self.router, scheme)
-        if bank is None:
-            return Refusal(NO_BANK.format(what=BANK_WORDS[scheme][0]))
-        why = bank_refusal(bank, scheme)
+        why = self.voice_refusal(scheme)
         if why is not None:
             return Refusal(why)
-        return f"{scheme}.{bank.add()}"
+        return f"{scheme}.{bank_of(self.router, scheme).add()}"
 
     def remove_value_node(self, nid: str, kind: str, node: VNode | None = None):
         if kind == "modifier" and self.table.modifier(nid) is not None:
@@ -5143,7 +5212,7 @@ def _set_after_landing(edit: Edit, name: str, **values) -> None:
     level. Nothing to do with no registry to hand (a stand-in section); a
     key the registry has no param for is skipped."""
     reg = getattr(edit.graph, "reg", None) or edit.reg
-    if reg is None:
+    if reg is None or edit.dry:
         return
     for key, value in values.items():
         pid = f"{name}.{key}"
@@ -5508,7 +5577,7 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
                                              for k, x in DREAM_KEY.items()})
     # (one primitive, picture in and picture out, folded
     # as a migrated look-back or dream is — "trail", or "dream" with a dream)
-    if edit._groups() is not None:
+    if edit._groups() is not None and not edit.dry:
         edit.land_group({"name": DREAM_GROUP if dreams else LB_GROUP,
                          "nodes": [f"render:{m}" for m in order]})
     return None
@@ -5519,7 +5588,7 @@ def _set_params_after_landing(edit: Edit, values: dict) -> None:
     in the same undo step — as `_set_after_landing` does an effect's (a
     dream starter's key on its Resize)."""
     reg = getattr(edit.graph, "reg", None) or edit.reg
-    if reg is None:
+    if reg is None or edit.dry:
         return
     for pid, value in values.items():
         if pid in reg:
@@ -5531,7 +5600,7 @@ def _set_delay_after_landing(edit: Edit, name: str, **values) -> None:
     that declared them, in the same undo step — as `_set_after_landing` does
     an effect's (the tracers' delay, 8 pictures at 30 Hz)."""
     reg = getattr(edit.graph, "reg", None) or edit.reg
-    if reg is None:
+    if reg is None or edit.dry:
         return
     for key, value in values.items():
         pid = f"{name}.{key}"
@@ -5694,7 +5763,7 @@ def _hands_starter(edit: Edit, doc: dict, before: set[str], label: str,
     why = _started(edit, doc, before, *order, label=label, said=said)
     if why is None:
         edit.added = b.name
-        if edit._groups() is not None:
+        if edit._groups() is not None and not edit.dry:
             grouped = {m for g in edit._groups() for m in g.get("nodes", ())}
             edit.land_group({"name": HANDS_GROUP,
                              "nodes": [f"render:{m}" for m in order
@@ -6890,3 +6959,203 @@ def set_picture(edit: Edit, port: str, choice: str) -> str | None:
     return _land(edit, doc, f"unwire {at}", f"unwired {at}")
 
 
+
+
+# ---------------------------------------------------------------- a node the picker adds
+
+# the picker's kinds that make no render node: a modifier (`of`: its kind),
+# a bank's voice, a macro brought on (`of`: its id)
+VALUE_ADDS = ("modifier", *BANK_SCHEMES, "macro")
+NO_SUCH_MACRO = "no macro {mid}"
+NO_TABLE = "no binding table to hold {what}"
+VALUE_NOT_SPLICED = "a {kind} goes onto no picture cable"
+# a render node's setting → the kinds that have it (`set_node_setting`)
+SETTING_KINDS = {"draw": ("hands", "layer", "guide"), "blend": ("composite",), "device": ("cloud",)}
+NO_SUCH_SETTING = "{name} has no {what}"
+
+
+def add_picked(edit: Edit, kind: str, of: str | None = None, into=None,
+               inlet: str | None = None) -> str | None:
+    """What the picker or a cable's insert ▸ adds, one landing: a render node
+    of `kind` (`render_add`: an effect `of` its file, a slot `of` its
+    effect, a starter `of` its key, ``channels`` a switch over the channels
+    into port `of`), spliced into picture cable `into` (its two ends) when
+    given (`render_insert`, `inlet` the one of several; a starter laid on
+    it, `render_starter`); a modifier of kind `of`; an LFO or an envelope;
+    or macro `of` brought on (`Edit.show_macro`). The canvas ids it made are
+    `edit.made`, a starter's left to right. Under `edit.dry` nothing is
+    written. Returns the refusal in words, or None."""
+    edit.made, edit.placed, edit.added = (), (), ""
+    if kind in VALUE_ADDS:
+        if into is not None or inlet is not None:
+            return VALUE_NOT_SPLICED.format(kind=kind)
+        return _add_value(edit, kind, of)
+    if kind == "starter":
+        why = render_starter(edit, of or "scene", into)
+    elif into is not None:
+        why = render_insert(edit, into, kind, of, inlet)
+    elif kind == "channels":
+        why = render_channel_switch(edit, of or "")
+    else:
+        why = render_add(edit, kind, of)
+    if why is None:
+        made = edit.placed or ((edit.added,) if edit.added else ())
+        edit.made = tuple(f"render:{n}" for n in made)
+    return why
+
+
+def _add_value(edit: Edit, kind: str, of: str | None) -> str | None:
+    """A modifier, a voice or a macro (`add_picked`)."""
+    if kind in ("modifier", "macro") and edit.table is None:
+        return NO_TABLE.format(what=f"a {kind}")
+    if kind == "modifier":
+        if of not in modmod.KINDS:
+            return NO_SUCH_MOD.format(kind=of)
+        if edit.dry:
+            return None
+        m = edit.add_modifier(of)
+        if isinstance(m, Refusal):
+            return str(m)
+        edit.made, edit.said = (m.id,), f"{m.id} added"
+        return None
+    if kind == "macro":
+        mid = of or ""
+        if not is_macro(mid) or edit.reg is None or mid not in edit.reg:
+            return NO_SUCH_MACRO.format(mid=mid)
+        if not edit.dry:
+            edit.show_macro(mid)
+        edit.made, edit.said = (mid,), f"{mid} on the canvas"
+        return None
+    bank = bank_of(edit.router, kind)
+    if bank is None:
+        return NO_BANK.format(what=BANK_WORDS[kind][0])
+    why = bank_refusal(bank, kind)
+    if why is not None:
+        return why
+    if edit.dry:
+        return None
+    nid = edit.add_voice(kind)
+    if isinstance(nid, Refusal):
+        return str(nid)
+    edit.made, edit.said = (nid,), f"{BANK_WORDS[kind][0]} {nid} added"
+    return None
+
+
+def laid_out(made: tuple[str, ...], starter: bool, at: tuple[float, float]) -> dict[str, list[int]]:
+    """Where the nodes `add_picked` made start (layout units): a starter's
+    run left to right from `at` (`chain_layout`), any other node at `at`."""
+    if starter:
+        return chain_layout([m.partition(":")[2] for m in made], at)
+    return {nid: [round(at[0]), round(at[1])] for nid in made}
+
+
+def value_node(nid: str) -> bool:
+    """Is `nid` a node of the binding table or a bank (a modifier, a macro,
+    an LFO, an envelope), which `remove_node` deletes, not the render graph?"""
+    return bool(modmod.number(nid)) or is_macro(nid) or voice_of(nid) is not None
+
+
+def removal_refusal(edit: Edit, nid: str, label: str = "") -> str | None:
+    """Why value node `nid` may not be deleted (`Edit.remove_node`), changing
+    nothing: no such modifier or macro, a lane envelope, no bank, no such
+    voice. `label` names it in the words (its id when empty)."""
+    label = label or nid
+    if modmod.number(nid):
+        return None if edit.table.modifier(nid) is not None else NOT_REMOVABLE.format(label=label)
+    if is_macro(nid):
+        return None if nid in edit.table.macros else NOT_REMOVABLE.format(label=label)
+    hit = voice_of(nid)
+    if hit is None:
+        return NOT_REMOVABLE.format(label=label)
+    scheme, n = hit
+    if scheme == envmod.GROUP and n in LANE_ENVS:
+        return LANE_ENV_KEPT.format(label=label)
+    bank = bank_of(edit.router, scheme)
+    if bank is None:
+        return NO_BANK.format(what=BANK_WORDS[scheme][0])
+    return None if n in bank.ids() else NOT_REMOVABLE.format(label=label)
+
+
+def node_settings(edit: Edit, nid: str) -> dict[str, Any] | None:
+    """What a render node's menu offers, as values: its section `name` and
+    `kind`; the ways a hands node is drawn (`draws`) and a composite laid
+    (`blends`); a point cloud's `devices` and the `device` it names; an
+    effect's `slots` past the first (``[slot, k]``); whether black may be
+    `keyable` and is `keyed`; the picture cables out of it (`feeds`,
+    `picture_feeds`; None for a node that makes no picture) and the picture
+    it leaves by (`picture`). None for no render node."""
+    name, _ = spec_name(nid, edit.render)
+    kind = kind_of(name) if name else None
+    if kind is None:
+        return None
+    feeds = picture_feeds(edit, name)
+    return {
+        "name": name, "kind": kind,
+        "draws": list(rgraph.DRAWS) if kind in ("hands", "layer", "guide") else [],
+        "blends": list(rgraph.BLENDS) if kind == "composite" else [],
+        "devices": [*cloud_devices(edit), ""] if kind == "cloud" else [],
+        "device": cloud_device(edit, name) if kind == "cloud" else "",
+        "slots": ([[s, rgraph.slot_parts(s)[1]] for s in edit.slots_on(name)]
+                  if kind == "effect" else []),
+        "keyable": keyable(name), "keyed": keyed(edit, name) if keyable(name) else False,
+        "feeds": None if feeds is None else [list(f) for f in feeds],
+        "picture": rgraph.picture_of(name),
+    }
+
+
+def set_node_setting(edit: Edit, nid: str, what: str, value: Any) -> str | None:
+    """A render node's setting from its menu: a hands node's ``draw``, a
+    composite's ``blend`` (`render_set`), a point cloud's ``device``
+    (`set_cloud_device`), black is clear ``key`` (`render_key`). One
+    landing; the refusal in words, or None."""
+    name, why = spec_name(nid, edit.render)
+    if name is None:
+        return why
+    if what in SETTING_KINDS and kind_of(name) not in SETTING_KINDS[what]:
+        return NO_SUCH_SETTING.format(name=name, what=what)
+    if what == "device":
+        return set_cloud_device(edit, name, str(value or ""))
+    if what == "key":
+        return render_key(edit, name, bool(value))
+    return render_set(edit, name, **{what: value})
+
+
+def bank_reading(router: Router | None, reg: Registry, scheme: str,
+                 pid: str | None = None) -> dict[str, Any]:
+    """Bank `scheme`'s voices as a picker lists them: each its node ``id``,
+    its ``label`` as its node is titled (the router's published label, else
+    "LFO 3" / "env 3"), the ``pin`` it leaves from (`Router.address`) and
+    whether a route from it lands on param `pid` (``on``); and ``refusal``,
+    why a voice may not be added (no bank, the bank full), else None."""
+    bank = bank_of(router, scheme)
+    names = list((getattr(router, "labels", {}) or {}).get(scheme) or [])
+    on: set = set()
+    lane, address = getattr(router, "lane", None), getattr(router, "address", None)
+    if lane is not None and pid is not None:
+        on = {lane(b.source) for b in router.table.routes_to(pid)}
+    voices = []
+    for k in bank_ids(router, reg, scheme):
+        label = names[k - 1] if k - 1 < len(names) and names[k - 1] else (
+            f"{'LFO' if scheme == 'lfo' else scheme} {k}")
+        addr = address(scheme, k - 1) if address is not None else f"{scheme}:{k - 1}"
+        voices.append({"id": f"{scheme}.{k}", "label": label, "pin": f"out:{addr}",
+                       "on": (scheme, k - 1) in on})
+    why = (NO_BANK.format(what=BANK_WORDS[scheme][0]) if bank is None
+           else bank_refusal(bank, scheme))
+    return {"voices": voices, "refusal": why}
+
+
+def macro_reading(table: Bindings | None, reg: Registry, pid: str | None = None) -> list[dict[str, Any]]:
+    """The meta controller's macros: each its ``id``, its ``label`` (ROUTING's
+    and the canvas's: its own, else "macro 3"), whether it does nothing yet
+    (``empty``: no label, no subscriber) and whether it base-subscribes
+    param `pid` (``on``)."""
+    macros = getattr(table, "macros", None) or {}
+    out = []
+    for p in reg.group("macro"):
+        m = macros.get(p.id)
+        out.append({"id": p.id,
+                    "label": m.label if m is not None and m.label else f"macro {p.id.rpartition('.')[2]}",
+                    "empty": m is None or m.empty,
+                    "on": m is not None and pid is not None and any(s.base == pid for s in m.subs)})
+    return out

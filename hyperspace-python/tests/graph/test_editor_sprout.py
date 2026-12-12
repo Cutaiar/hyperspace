@@ -45,7 +45,7 @@ def test_a_node_the_sprout_menu_added_takes_the_one_port_that_fits(rig):
     frame(panel, "graph")
     p = _free_param(rig)
     st = _arm(panel, f"{graphview.MOD}:{p.id}")
-    m = ui_graph.add_modifier(panel, "smooth", at=(300.0, 40.0))
+    m = table.modifier(ui_graph.add_modifier(panel, "smooth", at=(300.0, 40.0)))
     frame(panel, "graph")                       # `_sprout_settle` runs here
     assert [b.source for b in table.routes_to(p.id)] == [m.address]
     assert st["sprout_wire"] is None and st["land"] is None
@@ -55,7 +55,7 @@ def test_a_node_with_several_ports_asks_which_one(rig):
     panel, table = rig.panel, rig.router.table
     frame(panel, "graph")
     st = _arm(panel, "out:lane@analyzer:0")
-    m = ui_graph.add_modifier(panel, "combine", at=(300.0, 40.0))     # two inputs
+    m = table.modifier(ui_graph.add_modifier(panel, "combine", at=(300.0, 40.0)))     # two inputs
     frame(panel, "graph")
     assert table.modifier(m.id).inputs == ("", "")      # nothing taken yet
     held = st["land"]
@@ -108,7 +108,7 @@ def test_the_pin_a_drag_comes_from_reads_through_a_one_output_stub(rig):
     panel = rig.panel
     frame(panel, "graph")
     st = ui_graph._state(panel)
-    m = ui_graph.add_modifier(panel, "smooth", at=(300.0, 40.0))
+    m = rig.router.table.modifier(ui_graph.add_modifier(panel, "smooth", at=(300.0, 40.0)))
     frame(panel, "graph")
     view = st["view"]
     # a collapsed modifier's out stub stands for its one lane, so the drag
