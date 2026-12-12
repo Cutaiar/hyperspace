@@ -37,6 +37,15 @@ def _naming(r):
     return ui_loadable._state(r.panel).get("naming")
 
 
+def _duplicated(r) -> str | None:
+    """One press of duplicate, landed: the name the chip shows, or None."""
+    ui_loadable._state(r.panel).pop("saved", None)
+    assert ui_loadable.duplicate(r.panel)
+    ui_client.frame(r.panel)                        # the press lands in the next frame
+    said = ui_loadable._state(r.panel).get("saved")
+    return said[0] if said else None
+
+
 def test_a_picked_patch_loads_off_air_by_the_pads_road(rig):  # noqa: F811
     """`DeckInstall.load_named`: the deck `row_load` names, refused (said) while the fader is
     between its ends."""
@@ -104,9 +113,9 @@ def _second_click(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        first = ui_loadable.duplicate(r.panel)
+        first = _duplicated(r)
         moo = (lib.home / "loadable" / FOLDER / "moo.json").read_text()
-        second = ui_loadable.duplicate(r.panel)
+        second = _duplicated(r)
         assert (first, second) == (f"{FOLDER}/moo 2", f"{FOLDER}/moo 3")
         assert (lib.home / "loadable" / FOLDER / "moo.json").read_text() == moo
         assert len(list((lib.home / "loadable" / FOLDER).glob("*.json"))) == 3
@@ -117,7 +126,7 @@ def _nothing_loaded(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         lib = r.panel.library
         assert lib.current(LOADABLE) is None
-        name = ui_loadable.duplicate(r.panel)
+        name = _duplicated(r)
         assert name is not None and "/" not in name and name.startswith("PATCH ")
         assert lib.path_of(LOADABLE, name).parent == lib.home / "loadable"
 
@@ -149,6 +158,7 @@ def _dialog(tmp_path, monkeypatch):
         assert ui_browse.is_saving(r.panel) and not ui_browse.is_loading(r.panel)
         ui_browse.draw(r.panel)
         assert not ui_browse.is_open(r.panel)
+        ui_client.frame(r.panel)                    # the save lands in the next frame
         assert lib.current(LOADABLE) == f"{FOLDER}/picked"
 
 
@@ -238,6 +248,7 @@ def _location_names(tmp_path, monkeypatch):
         # a new folder made in the dialog: saved there, loaded, on a pad
         (base / "new era").mkdir(parents=True)
         assert ui_browse.save_at(r.panel, base / "new era" / "opener.json") == "new era/opener"
+        ui_client.frame(r.panel)                    # the save lands in the next frame
         assert lib.current(LOADABLE) == "new era/opener"
         assert lib.path_of(LOADABLE, "new era/opener").parent == base / "new era"
         assert "new era/opener" in lib.install.bank

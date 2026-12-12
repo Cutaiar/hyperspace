@@ -75,6 +75,7 @@ from .commands import (
     BANK_VERBS,
     DEVICE_VERBS,
     DISPLAY_VERBS,
+    FILE_VERBS,
     GRAPH_VERBS,
     HANDS_VERBS,
     KINECT_VERBS,
@@ -160,7 +161,7 @@ NOT_KIND = {
 
 # the verbs that land no undo step on any stack: a panel's batch of these alone
 # leaves the undo focus where it is
-NO_STEP = ("select", "disarm", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor")
+NO_STEP = ("select", "disarm", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor", *FILE_VERBS)
 
 
 class Surface:
@@ -271,11 +272,28 @@ class Surface:
         last[by.id] = self.now
         return None
 
-    def library(self, by: Client, group: str) -> dict[str, Any] | Refusal:
+    def library(self, by: Client, group: str, *, dirty: bool = True) -> dict[str, Any] | Refusal:
         """Group `group` of `by`'s deck as a strip shows it (`library.read`):
-        its current patch, whether it has moved off it, whether that patch has
-        a file, its default. Cheap enough to read a frame."""
-        return libverbs.read(self, by, group)
+        its current patch, whether it has moved off it (not asked without
+        `dirty`), whether that patch has a file, its default. Cheap enough to
+        read a frame."""
+        return libverbs.read(self, by, group, dirty=dirty)
+
+    def listing(self, by: Client, group: str) -> list[str] | Refusal:
+        """Group `group`'s patches by name on `by`'s deck (`library.listing`;
+        ``installs``: the installs). It lists a folder: asked on a poll."""
+        return libverbs.listing(self, by, group)
+
+    def trash(self, by: Client) -> list[dict[str, str]] | Refusal:
+        """The files the trash holds, newest first, each with its group's word
+        (`library.trash`). It lists a folder: asked on a poll."""
+        return libverbs.trash(self, by)
+
+    def lines(self, by: Client) -> dict[str, Any] | Refusal:
+        """The library's warning, error and status lines on `by`'s deck, and
+        its install as the panel shows it (`library.lines`). Cheap enough to
+        read a frame."""
+        return libverbs.lines(self, by)
 
     def playlist(self, by: Client) -> dict[str, Any] | Refusal:
         """The list the meta controller plays, as the panel shows it

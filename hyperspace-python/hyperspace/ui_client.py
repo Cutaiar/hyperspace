@@ -25,6 +25,9 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   setting), in the scene-setter slot after the panel's frame: the write shows
   in the next frame's picture. Until it lands, what the frame wrote is what
   `base` and `entry` read, so a handle follows the hand.
+- **The library** (`library`, `files`, `listing`, `trash`, `lines`): a
+  group as its strip shows it, its files as a dialog opens on them, its
+  patches by name, the trash, and the library's lines and install.
 - **The device list** (`interface`, `editable`, `band_patch`): an
   interface's analyzers on the shared device list, whether this Mac may edit
   it, and the band patch each is on, read at once.
@@ -309,9 +312,10 @@ class PanelClient:
         e = self.entry(pid)
         return None if e is None else e["value"]
 
-    def library(self, group: str) -> dict[str, Any] | None:
-        """Library group `group` as a strip shows it (`Surface.library`); None: refused."""
-        got = self.api.library(self.me, group)
+    def library(self, group: str, *, dirty: bool = True) -> dict[str, Any] | None:
+        """Library group `group` as a strip shows it (`Surface.library`), whether
+        it has moved off its patch only with `dirty`; None: refused."""
+        got = self.api.library(self.me, group, dirty=dirty)
         return got if isinstance(got, dict) else None
 
     def files(self, group: str, *, off_air: bool = False,
@@ -321,6 +325,24 @@ class PanelClient:
         listed by. It reads the disk: asked when a dialog opens or answers.
         None: refused."""
         got = self.api.files(self.me, group, off_air=off_air, at=at)
+        return got if isinstance(got, dict) else None
+
+    def listing(self, group: str) -> list[str] | None:
+        """Group `group`'s patches by name (``installs``: the installs)
+        (`Surface.listing`). It lists a folder: asked on a poll. None: refused."""
+        got = self.api.listing(self.me, group)
+        return got if isinstance(got, list) else None
+
+    def trash(self) -> list[dict[str, str]] | None:
+        """The files the trash holds, newest first (`Surface.trash`). It lists a
+        folder: asked on a poll. None: refused."""
+        got = self.api.trash(self.me)
+        return got if isinstance(got, list) else None
+
+    def lines(self) -> dict[str, Any] | None:
+        """The library's warning, error and status lines and its install
+        (`Surface.lines`); None: refused."""
+        got = self.api.lines(self.me)
         return got if isinstance(got, dict) else None
 
     def key_fires(self, key: str, held: frozenset[str], beside: frozenset[str] = frozenset()) -> bool:

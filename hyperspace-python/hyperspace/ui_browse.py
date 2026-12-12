@@ -263,8 +263,9 @@ def save_at(panel, path: Path) -> str | None:
     """Save the panel's deck at `path`, picked in the save dialog: a new patch
     where the name is free (`Install.save_named`), and over that patch where a
     file is already there — the dialog asked to replace it, and its old text
-    goes to the trash (``save_as``, landed in the next frame). The name, or
-    None with why on the footer.
+    goes to the trash (``save_as``, landed in the next frame). The name sent,
+    or None with why on the footer; what the library refuses as the save
+    lands (a name taken since) it says on its warning line.
 
     A file already there is mapped back to the name it is **listed** by
     (`Library.name_at`), as a pick to load is, never to its file stem: a stem
