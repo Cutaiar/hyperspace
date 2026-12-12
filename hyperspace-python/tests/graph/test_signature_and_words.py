@@ -10,7 +10,7 @@ from support.graph_wired import wired
 
 from hyperspace import graph as G
 from hyperspace.outputs import Switches
-from hyperspace.ui import output_shows
+from hyperspace.surface.outputs import output_shows
 
 S = Switches
 
@@ -77,7 +77,7 @@ def test_a_rename_keeps_the_signature(ctx):
 
 
 def test_the_output_and_graph_words_say_what_the_wires_draw():
-    """`ui.output_shows` over wired sections: the picture behind the hands
+    """`outputs.output_shows` over wired sections: the picture behind the hands
     laid over it, then where the hands come from — in the scene (no layer
     over it), or over, with its node, lines and blend; the black outputs
     say why."""

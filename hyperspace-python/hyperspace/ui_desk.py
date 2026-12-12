@@ -416,7 +416,7 @@ def offer(panel, table) -> tuple[list[tuple[str, str]], list[tuple[str, list[str
     routed |= {s.base for m in table.macros.values() for s in m.subs if s.base}
     on_desk = {b.target for b in table.desk() if b.enabled}
     # (whether the faces show a picture is the graph's wire)
-    spec = panel.graph_now()[1] if hasattr(panel, "graph_now") else None
+    spec = panel.graph_spec() if hasattr(panel, "graph_spec") else None
     media = learn.faces_media(spec, _selects(getattr(panel, "view", None)))
     # (a look-back's and the dream's knobs show while drawn)
     out = learn.ranked(params, values, defaults, routed, on_desk, media=media,

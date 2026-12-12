@@ -2711,6 +2711,7 @@ def main(argv: list[str] | None = None) -> None:
     # recorder and where this Mac's NDI out is kept (the audio engine is the surface's own)
     api.folder, api.outputs = media.folder, panel.outputs
     api.recorder, api.home = panel.recorder, panel.publish_home
+    api.output = panel.output               # the render window's overlay, which OUTPUT reads
     device_reg.clients = control_api.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, device_reg.clients, meta.panel_pointer,

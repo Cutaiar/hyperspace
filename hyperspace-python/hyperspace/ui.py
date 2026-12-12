@@ -72,18 +72,6 @@ from .analyzer import N_MAX
 from .audio import AudioEngine
 from .bands import CEIL, KNEE
 from .control import Control
-from .graph import (
-    ALL_OUTPUTS,
-    EMPTY,
-    GROUND,
-    Wiring,
-    bus_cuts_of,
-    graph_words,
-    hands_words,
-    output_ports,
-    overlays,
-    wire_words,
-)
 from .hands import panel as ui_hands
 from .library import NO_LIBRARY
 from .media import publish
@@ -754,89 +742,8 @@ def fit_text(text: str, width: float) -> str:
     return text[:lo].rstrip() + "…"
 
 
-GROUND_WORDS = "nothing — its ground"
 OPEN_ON_GRAPH = "open on graph"                 # a window's block: its node selected there
 NAME_ROOM = 64.0     # px: an OUTPUT block name needs this beside its ticks, or they go under it
-
-
-def shows_line(spec, n: int | None, slots=(), bus_cuts=None) -> str:
-    """The OUTPUT page's "shows:", read off the wired frame
-    (`graphview.page_spec`: None is the factory frame): window `n`'s
-    picture port — its own wire's source by its title (`graphview.
-    label_of`: "Channel A"), "as All outputs" with no wire of its own, or
-    "nothing — its ground" for a `ground` wire or nothing anywhere — the
-    picture behind any hands laid over it (`graphview.picture_now`). `n`
-    None: All outputs' own picture. The mute is not read: it is the
-    window's tick beside the words. `bus_cuts`: the loaded patch's
-    wires — a window whose bus cable is cut shows nothing by it."""
-    spec = graphview.page_spec(spec)
-    alls = graphview.picture_now(spec, f"{graphview.rgraph.ALL_OUTPUTS}.image")
-    if n is None:
-        now = alls
-    else:
-        now = graphview.picture_now(spec, f"output.{n}.image", bus_cuts)
-        if now == graphview.AS_ALL and alls == graphview.NOTHING:
-            now = graphview.NOTHING
-    words = GROUND_WORDS if now == graphview.NOTHING else graphview.picture_label(
-        spec, now, slots)
-    return f"shows: {words}"
-
-
-def output_shows(sw, master: float, wiring: Wiring | None = None, n: int | None = None,
-                 bus_cuts=None) -> tuple[str, str]:
-    """What one render output shows, in words, and why it is black ("" when
-    it is not): words, no picture. Used by the picture combo's hover, its
-    black words after `shows_line`'s, and the footer's black outputs: its
-    window's picture mute (`sw`), with master × its own dim. The reasons:
-    "nothing" (the picture muted, or nothing wired into it), "dim" (its own
-    dim at 0), "master" (the MASTER fader at black — the footer already says
-    "dim black").
-
-    The words read the wires (None is the empty frame, `graph.EMPTY`): the
-    picture behind any hands laid over it (`graph.overlays`) — "scene", or
-    its source "by a wire" where the output has a wire of its own — then
-    where its hands come from (`graph.hands_words`: in the scene, over, a
-    node's number when there are two, "as lines", a blend that is not
-    plainly over). `bus_cuts`, the bus wires: a window whose bus cable is
-    cut is empty."""
-    w = wiring if wiring is not None else EMPTY
-    k = n if n is not None else 1
-    src = output_ports(w, k, bus_cuts)["image"]
-    own = float(sw.dim)
-    if not sw.picture:
-        return "black — its picture is muted", "nothing"
-    if src is None:
-        return "black — nothing is wired into it", "nothing"
-    if own <= 0.0:
-        return "black — dim 0", "dim"
-    if master <= 0.0:
-        return "black — master dim", "master"
-    behind, passed = overlays(w.wires, src)
-    wire = next((x for x in w.wires if x.node == f"output.{k}" and x.src != GROUND), None) \
-        if n is not None else None
-    if behind is None:
-        words = "hands" if passed else "ground"
-    elif wire is not None:
-        words = wire_words(type(wire)(behind, wire.dst)).partition(" shows ")[2] + " by a wire"
-    else:
-        words = "scene" if behind == "scene" else behind.replace(".", " ")
-    hands = hands_words(w, k, bus_cuts).removeprefix("hands: ")
-    if hands != "none" and behind is not None:
-        words += f" + hands {hands}"
-    factor = min(1.0, master * own)
-    if factor < 1.0:
-        words += f" · {min(99, max(1, round(factor * 100)))}%"
-    return words, ""
-
-
-def dormant_lines(graph) -> list[str]:
-    """The OUTPUT page's lines for what the built graph builds nowhere this
-    frame (`Graph.dormant` — `dormant: wire acid.1 → output.3.image — no
-    output 3 this frame`) and what it refused at build (`Graph.notes`);
-    none with no graph."""
-    dormant = getattr(graph, "dormant", None) or {}
-    return ([f"dormant: {w}" for _, w in sorted(dormant.items())]
-            + list(getattr(graph, "notes", None) or []))
 
 
 def desk_log_lines(midi) -> list[str]:
@@ -2880,39 +2787,42 @@ class Panel:
     def _page_output(self, dt: float) -> None:
         """Where the render window shows: screen, fullscreen, overlay (overlay.py)."""
         self._section("output", "output", note="G click-through")
-        if self.output is None or "output.overlay" not in self.reg:
+        client = ui_client.of(self)
+        got = client.outputs() if client is not None else None
+        win = got["window"] if got is not None else None
+        if got is None or win is None or self._view_of("output.overlay") is None:
             imgui.text_disabled("no render window attached")
             return
-        if "output.dim" in self.reg:        # the master dim: the desk's MASTER fader
+        if self._view_of("output.dim") is not None:   # the master dim: the desk's MASTER fader
             self._row("output.dim")
             # a driver that refused the dim's program: the fader moves and
-            # the picture does not — say so here (Renderer.dim_error)
-            err = getattr(self.renderer, "dim_error", "")
-            if err:
-                imgui.text_colored(WARN, f"{err} — the picture is not dimmed")
+            # the picture does not — say so here
+            if got["dim_error"]:
+                imgui.text_colored(WARN, f"{got['dim_error']} — the picture is not dimmed")
         rows = self.displays
         if rows is not None:                # which display shows what (SC2)
             ui_displays.section(self, rows)
-        self._output_blocks()
+        self._output_blocks(got, rows is not None)
         ui_media.ndi_send_row(self)         # each output this Mac can send over NDI
         ui_media.record_row(self)           # output 1 to a video file
         for want in ui_graph.window_wants(self):   # a window the meta controller lacks
             imgui.text_colored(WARN, want)
-        if rows is None and len(self.reg["output.monitor"].names) > 1:
+        if rows is None and len(self._view("output.monitor").names) > 1:
             self._combo("output.monitor")
-        if "output.render" in self.reg:     # the render cap, on the toggles' row
-            size = getattr(getattr(self.renderer, "scene", None), "size", None)
-            tip = self.reg["output.render"].tip
+        if self._view_of("output.render") is not None:   # the render cap, on the toggles' row
+            size = got["size"]
+            tip = self._view("output.render").tip
             self._combo("output.render", width=96,
                         tip=f"{tip}\nDrawing {size[0]}×{size[1]} now." if size else None)
-            beside(check_w(self.reg["output.fullscreen" if rows is None else "output.overlay"].label))
+            beside(check_w(self._view("output.fullscreen" if rows is None
+                                      else "output.overlay").label))
         if rows is None:                    # (with rows, fullscreen is a display's)
             self._check("output.fullscreen")
-            beside(check_w(self.reg["output.overlay"].label))
-        # decision 21 (a): overlay only when the config asks — shut, the
-        # toggle is drawn disabled with the reason, and its three overlay-only
-        # settings (click-through, ground, opacity) would do nothing
-        allowed = getattr(self.output, "allowed", True)
+            beside(check_w(self._view("output.overlay").label))
+        # overlay only when the config asks — shut, the toggle is drawn
+        # disabled with the reason, and its three overlay-only settings
+        # (click-through, ground, opacity) would do nothing
+        allowed = win["allowed"]
         imgui.begin_disabled(not allowed)
         self._check("output.overlay")
         if allowed:
@@ -2921,27 +2831,14 @@ class Panel:
             self._row("output.alpha")
         imgui.end_disabled()
         if not allowed:
-            imgui.text_disabled(f"overlay {self.output.GATED}")
-        if self.output.error:
-            imgui.text_colored(WARN, self.output.error)
+            imgui.text_disabled(f"overlay {win['gated']}")
+        if win["error"]:
+            imgui.text_colored(WARN, win["error"])
 
-    def _outputs_now(self) -> float:
-        """The master dim, which `output_shows` reads; full with no such param."""
-        dim = self.reg.get("output.dim")
-        return dim.value if dim is not None else 1.0
-
-    def graph_now(self):
-        """(the renderer's wiring, the loaded patch's graph spec or None):
-        what the OUTPUT page says in words. Any piece missing
-        (no renderer, no loadable patches) reads as the empty frame
-        (`graph.EMPTY`). The wired frame itself, in the new ids,
-        on every page."""
-        loaded_patch = getattr(getattr(self, "library", None), "loaded_patch", None)
-        gs = getattr(loaded_patch, "graph", None)
-        # (no renderer: the landed loadable patch's own wiring — what it would hand one)
-        wiring = (getattr(self.renderer, "wiring", None) or getattr(gs, "wiring", None)
-                  or EMPTY)
-        return wiring, getattr(gs, "spec", None)
+    def graph_spec(self):
+        """The loaded patch's graph spec, None with no loadable patches."""
+        return getattr(getattr(getattr(getattr(self, "library", None), "loaded_patch", None),
+                               "graph", None), "spec", None)
 
     def select_graph_node(self, nid: str) -> None:
         """Select canvas node `nid` on GRAPH — `graph_selected`'s form:
@@ -2959,35 +2856,12 @@ class Panel:
         nid = getattr(self, "graph_selected", None)
         return [] if nid is None else ui_graph.node_params(self, nid)
 
-    def bus_cuts_now(self):
-        """The loaded patch's bus cuts (`graph.BusCuts`), what the OUTPUT page's
-        words and edits read; with no loadable patches, every cable standing."""
-        return bus_cuts_of(getattr(getattr(self, "library", None), "loaded_patch", None))
-
     def black_outputs(self) -> list[int]:
         """The opened outputs showing nothing for a reason other than the
         master dim (which the footer already says): the footer names them
-        on every page."""
-        master = self._outputs_now()
-        wiring, _ = self.graph_now()
-        bus_cuts = self.bus_cuts_now()
-        return [sl.n for sl in (getattr(self, "outputs", None) or [])
-                if getattr(sl, "drawn", sl.opened)
-                and self._black_why(sl, master, wiring, bus_cuts)
-                not in ("", "master")]
-
-    def _black_why(self, sl, master: float, wiring, bus_cuts) -> str:
-        """`output_shows`' reason for one output, kept while everything it is made
-        of is the same: the wires (immutable, so by the object), the bus cuts (by
-        value), the window's mute and dim, and the function (a hot reload's is new)."""
-        sw = sl.switches
-        of = (output_shows, sw.picture, sw.dim, master, bus_cuts)
-        kept = self.__dict__.setdefault("_black_kept", {})
-        got = kept.get(sl.n)
-        if got is None or got[0] is not wiring or got[1] != of:
-            got = kept[sl.n] = (wiring, of, output_shows(sw, master, wiring, n=sl.n,
-                                                         bus_cuts=bus_cuts)[1])
-        return got[2]
+        on every page (`Surface.black_outputs`)."""
+        client = ui_client.of(self)
+        return client.black_outputs() if client is not None else []
 
     @staticmethod
     def _black_text(ns: list[int]) -> str:
@@ -2996,42 +2870,31 @@ class Panel:
         which = f"output {ns[0]}" if len(ns) == 1 else f"outputs {', '.join(map(str, ns))}"
         return f"·  {which} black"
 
-    def _output_blocks(self) -> None:
+    def _output_blocks(self, got: dict, rows: bool = False) -> None:
         """One block per render output the config lists, a
-        view of the wires: its number and name, its mute ("picture": the
-        window's, never the loadable patch), its own dim and flips (with two or
-        more outputs), its present's error, and "shows:" — its picture port's source in words
-        (`shows_line`) as a combo of the graph's pictures that sets it
-        (`graphview.set_picture`), in the warning colour when it is black —
-        with "open on GRAPH" beside it. Above them, All outputs' block: the
-        same combo, nothing else. An output that did not open is one
-        disabled line saying why; under the blocks, the last edit's words
-        and which output paces the loop and the frame's size."""
-        slots = getattr(self, "outputs", None) or []
+        view of the wires (`Surface.outputs_page`): its number and name, its
+        mute ("picture": the window's, never the loadable patch), its own dim
+        and flips (with two or more outputs), its present's error, and
+        "shows:" — its picture port's source in words as a combo of the
+        graph's pictures that sets it (`picture`), in the warning colour when
+        it is black — with "open on GRAPH" beside it. Above them, All
+        outputs' block: the same combo, nothing else. An output that did not
+        open is one disabled line saying why; under the blocks, the last
+        edit's words and which output paces the loop and the frame's size.
+        `rows`: the displays have rows, where an open window's flips are."""
+        slots = got["outputs"]
         if not slots:
             return
-        # (a slot nothing shows and nothing's missing from says nothing: SC2 keeps all of
-        # them for the run, and the rows say which display shows what)
-        slots_all, slots = slots, [sl for sl in slots if getattr(sl, "drawn", sl.opened) or sl.missing]
         several = len(slots) > 1
-        master = self._outputs_now()
-        # the render graph the outputs are wired by — the
-        # loaded patch's `graph` section, or the default; the
-        # wired frame the pages read and edit (`graphview.page_spec`)
-        wiring, spec = self.graph_now()
-        bus_cuts = self.bus_cuts_now()
-        frame = graphview.page_spec(spec)
-        said = graph_words(spec, getattr(getattr(self.renderer, "_graph", None),
-                                         "dormant", None))
+        master, said, alls = got["master"], got["said"], got["all"]
         # (the blocks' rows closer together: four windows of four rows each,
         # and All outputs', fit the page unscrolled — popped after the loop)
         imgui.push_style_var(imgui.StyleVar_.item_spacing,
                              imgui.ImVec2(imgui.get_style().item_spacing.x, 4))
         imgui.align_text_to_frame_padding()
-        imgui.text(graphview.label_of(ALL_OUTPUTS))
+        imgui.text(alls["title"])
         imgui.same_line()
-        self._picture_combo(frame, f"{ALL_OUTPUTS}.image", shows_line(frame, None, slots), -1,
-                            False, f"{graphview.hover_of(ALL_OUTPUTS)}\n{said}", slots)
+        self._picture_combo(alls["port"], alls["shows"], -1, False, f"{alls['hover']}\n{said}")
         # the switches line up after the widest "N  name", which is cut so
         # the ticks always fit the page's width
         ticks = sum(imgui.calc_text_size(s).x for s in ("picture", "cut-through"))
@@ -3042,24 +2905,26 @@ class Panel:
         narrow = imgui.get_content_region_avail().x - ticks - 8 < NAME_ROOM
         room = (imgui.get_content_region_avail().x if narrow
                 else max(imgui.get_content_region_avail().x - ticks - 8, 40))
-        labels = {sl.n: fit_text(f"{sl.n}  {sl.name}" if sl.name else f"{sl.n}", room)
+        labels = {sl["n"]: fit_text(f"{sl['n']}  {sl['name']}" if sl["name"] else f"{sl['n']}",
+                                    room)
                   for sl in slots}
         col = imgui.get_cursor_pos_x() + 8 + max((imgui.calc_text_size(t).x
                                                   for t in labels.values()), default=0.0)
         for sl in slots:
-            pre = f"output.{sl.n}"
-            name = sl.name or ("output" if several else "")
-            if not getattr(sl, "drawn", sl.opened) or f"{pre}.picture" not in self.reg:
-                imgui.text_disabled(fit_text(f"{sl.n}  {name} — {sl.missing or 'not opened'}",
+            n = sl["n"]
+            pre = f"output.{n}"
+            name = sl["name"] or ("output" if several else "")
+            if not sl["drawn"] or self._view_of(f"{pre}.picture") is None:
+                imgui.text_disabled(fit_text(f"{n}  {name} — {sl['missing'] or 'not opened'}",
                                              imgui.get_content_region_avail().x))
                 continue
             imgui.align_text_to_frame_padding()
-            imgui.text(labels[sl.n])
+            imgui.text(labels[n])
             if not narrow:
                 imgui.same_line(col)
             # the window's mute (the meta controller's, never the loadable patch)
             self._check(f"{pre}.picture", "picture")
-            if sl.n == 1:
+            if n == 1:
                 # overlay mode's: the window it floats is output 1's
                 beside(check_w("cut-through"))
                 self._check(f"{pre}.cut_through", "cut-through")
@@ -3067,102 +2932,84 @@ class Panel:
             # or of the "shows:" line when the output has no dim of its own
             # (with rows, a window's flips are on its display's row)
             flips = [(pid, t) for pid, t in ((f"{pre}.flip_x", "flip X"),
-                                             (f"{pre}.flip_y", "flip Y")) if pid in self.reg
-                     and (self.displays is None or not sl.opened)]
+                                             (f"{pre}.flip_y", "flip Y"))
+                     if self._view_of(pid) is not None
+                     and (not rows or not sl["opened"])]
             st = imgui.get_style()
             fw = sum(imgui.calc_text_size(t).x + imgui.get_frame_height()
                      + st.item_inner_spacing.x + st.item_spacing.x for _, t in flips)
             if narrow and flips:            # the pane: the flips on a row of their own
                 fw = 0.0
             # (one shown, the master dim is its dim, unless it has a launch dim of its own)
-            if f"{pre}.dim" in self.reg and (several or float(sl.switches.dim) < 1.0):
+            if self._view_of(f"{pre}.dim") is not None and (several or sl["dim"] < 1.0):
                 self._row(f"{pre}.dim", width=-(fw + 8) if fw else -1, label="dim")
                 for i, (pid, t) in enumerate(flips):
                     if not narrow or i:
                         beside(check_w(t))
                     self._check(pid, t)
                 flips = []
-            sw = sl.switches
-            why = []
             # one line for what is wrong: its present's error (warning
             # colour, the whole on hover)
-            if sl.error:
-                why.insert(0, sl.error)
-            if why:
-                line = " · ".join(why)
-                imgui.text_colored(WARN if sl.error else FAINT,
-                                   fit_text(line, imgui.get_content_region_avail().x))
+            if sl["error"]:
+                imgui.text_colored(WARN, fit_text(sl["error"], imgui.get_content_region_avail().x))
                 if imgui.is_item_hovered():
-                    tooltip(line)
+                    tooltip(sl["error"])
             # "shows:" is the window's picture port as the wires say it, and
-            # the combo that sets it (`graphview.set_picture`); what it shows
-            # in words (`output_shows`), where its hands come from and the
-            # whole graph on its hover, and the words after it when it is
-            # black or dimmed
-            words, black = output_shows(sw, master, wiring, n=sl.n, bus_cuts=bus_cuts)
-            line = shows_line(frame, sl.n, slots, bus_cuts)
-            factor = min(1.0, master * float(sw.dim))
+            # the combo that sets it; what it shows in words, where its hands
+            # come from and the whole graph on its hover, and the words after
+            # it when it is black or dimmed
+            words, black = sl["words"], sl["black"]
+            line = sl["shows"]
+            factor = min(1.0, master * sl["dim"])
             if black:
                 line += f" · {words}"
             elif 0.0 < factor < 1.0:
                 line += f" · {min(99, max(1, round(factor * 100)))}%"
-            tip = f"{words}\n{hands_words(wiring, sl.n, bus_cuts)}\n{said}"
+            tip = f"{words}\n{sl['hands']}\n{said}"
             gw = chip_w(OPEN_ON_GRAPH) + st.item_spacing.x
-            self._picture_combo(frame, f"{pre}.image", line, -(gw + (fw + 8 if flips else 0)),
-                                bool(black), tip, slots, bus_cuts=bus_cuts)
+            self._picture_combo(sl["port"], line, -(gw + (fw + 8 if flips else 0)),
+                                bool(black), tip)
             imgui.same_line()
             if chip(f"{OPEN_ON_GRAPH}##graph.{pre}"):
                 ui_graph.select_node(self, pre)
             if imgui.is_item_hovered():
-                tooltip(f"select {graphview.label_of(pre, slots)} on the canvas "
-                                  "and bring it on screen")
+                tooltip(f"select {sl['title']} on the canvas and bring it on screen")
             for pid, t in flips:            # no dim row: the ticks at the right of this one
                 beside(check_w(t))
                 self._check(pid, t)
         imgui.pop_style_var()
         # a placed effect that runs nowhere this frame, and why
-        for line in dormant_lines(getattr(self.renderer, "_graph", None)):
+        for line in got["dormant"]:
             imgui.text_colored(FAINT, fit_text(line, imgui.get_content_region_avail().x))
             if imgui.is_item_hovered():
                 tooltip(line)
         self._edit_said("output_said")
         if several:
-            w, h = slots_all[0].size
-            size = f" · frame {w}×{h}" if w and h else ""
-            pace = next((sl.n for sl in slots_all if sl.opened), 1)
-            imgui.text_colored(FAINT, fit_text(f"paced by output {pace}{size} · below: output 1's "
-                                               "window", imgui.get_content_region_avail().x))
+            size = got["frame"]
+            size = f" · frame {size[0]}×{size[1]}" if size and size[0] and size[1] else ""
+            imgui.text_colored(FAINT, fit_text(f"paced by output {got['pace']}{size} · below: "
+                                               "output 1's window",
+                                               imgui.get_content_region_avail().x))
         imgui.dummy(imgui.ImVec2(0, 2))
 
-    # ---- the pages' graph edits (OUTPUT) ----
-
-    def _graph_edit(self, fn, key: str) -> None:
-        """Page edit `fn(edit)` on the loaded patch's graph — GRAPH's own
-        `render_edit`: one undo step, its refusals — its words (a refusal,
-        or what it did) kept under `key` for the page's line."""
-        e = ui_graph.render_edit(self)
-        try:
-            why = fn(e)
-        except Exception as err:  # noqa: BLE001 — a page's edit must not kill the app
-            why = f"edit failed: {err}"
-        setattr(self, key, why or e.said)
+    # ---- the pages' picture picks (OUTPUT) ----
 
     def _edit_said(self, key: str) -> None:
-        """The page's last graph edit's words, faint, one line (the whole on hover)."""
+        """The page's last pick's words, faint, one line (the whole on hover)."""
         line = getattr(self, key, "")
         if line:
             imgui.text_colored(FAINT, fit_text(line, imgui.get_content_region_avail().x))
             if imgui.is_item_hovered():
                 tooltip(line)
 
-    def _picture_combo(self, frame, port: str, line: str, width: float, warn: bool,
-                       tip: str, slots=(), key: str = "output_said", bus_cuts=None) -> None:
+    def _picture_combo(self, port: str, line: str, width: float, warn: bool,
+                       tip: str, key: str = "output_said") -> None:
         """A picture port as a combo: closed, `line` (its
         "shows:" or "records:" words, in the warning colour when `warn`);
-        open, `graphview.picture_choices` by their titles, the pick a
-        `graphview.set_picture` edit. `tip` on the closed combo's hover;
-        `bus_cuts` the bus wires ("as All outputs" is the
-        bus cable while it stands)."""
+        open, the port's picks by their titles (`Surface.picture_choices`),
+        a pick sent as ``picture`` by its name: one undo step, its words (a
+        refusal, or what it did) kept under `key` for the page's line. `tip`
+        on the closed combo's hover."""
         imgui.set_next_item_width(width)
         if warn:
             imgui.push_style_color(imgui.Col_.text, WARN)
@@ -3173,13 +3020,14 @@ class Panel:
         imgui.pop_style_var()
         if warn:
             imgui.pop_style_color()
+        client = ui_client.of(self)
         pick = None
         if opened:
-            now = graphview.picture_now(frame, port, bus_cuts)
-            # (R17: an output's combo also offers each channel with a source)
-            for item in graphview.picture_choices(frame, port, self.reg):
+            got = client.picture_choices(port) if client is not None else None
+            now = got["now"] if got is not None else None
+            # (an output's combo also offers each channel with a source)
+            for item, text in (got["choices"] if got is not None else ()):
                 chosen = item == now
-                text = graphview.picture_label(frame, item, slots)
                 if imgui.selectable(f"{text}##{port}.{item}", chosen)[0] and not chosen:
                     pick = item
                 if chosen:
@@ -3187,8 +3035,15 @@ class Panel:
             imgui.end_combo()
         elif tip and imgui.is_item_hovered():
             tooltip(tip)
-        if pick is not None:
-            self._graph_edit(lambda e: graphview.set_picture(e, port, pick), key)
+        if pick is not None and client is not None:
+            def heard(reply) -> None:
+                if not reply.ok:
+                    setattr(self, key, reply.refusal.words if reply.refusal is not None else "")
+                else:
+                    setattr(self, key, next((r.get("said", "") for r in reply.results
+                                             if isinstance(r, dict)), ""))
+            client.send(Command("picture", port, {"show": pick}), label=f"{port}: {pick}",
+                        heard=heard)
 
     def open_file_dialog(self, title: str, filters: list[str]):
         """The native file dialog (portable_file_dialogs), or None with the

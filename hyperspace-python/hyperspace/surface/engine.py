@@ -57,6 +57,7 @@ from . import (
     kinects,
     learns,
     media,
+    outputs,
     pictures,
     players,
     playlists,
@@ -190,6 +191,9 @@ class Surface:
     outputs: Any = None
     recorder: Any = None
     home: Any = None
+    # the render window's overlay (`overlay.Overlay`) the OUTPUT page reads
+    # (`outputs`); the app hands it over, None: the one deck's own
+    output: Any = None
 
     def __init__(self, *, meta: Any = None, deck: Any = None, audio: Any = None):
         if meta is None and deck is None:
@@ -400,6 +404,21 @@ class Surface:
         """`by`'s deck's media channels as a channel's editor shows them
         (`media.channels`): each bin, slot, status, playhead and missing ids."""
         return media.channels(self, by)
+
+    def outputs_page(self, by: Client) -> dict[str, Any] | Refusal:
+        """The render outputs as the OUTPUT page draws them (`outputs.read`).
+        The ``panel`` role's alone."""
+        return outputs.read(self, by)
+
+    def black_outputs(self, by: Client) -> list[int] | Refusal:
+        """The drawn outputs black for a reason other than the master dim
+        (`outputs.black`), cheap enough to read a frame. The ``panel`` role's alone."""
+        return outputs.black(self, by)
+
+    def picture_choices(self, by: Client, port: Any) -> dict[str, Any] | Refusal:
+        """What picture port `port` shows now and may show, each pick by name
+        and in words (`outputs.choices`). The ``panel`` role's alone."""
+        return outputs.choices(self, by, port)
 
     def audio_source(self, by: Client) -> dict[str, Any] | None:
         """The audio engine's source as the AUDIO page shows it (`source.read`);
@@ -1282,8 +1301,13 @@ class Surface:
 
         def edit(dry: bool) -> Any:
             e = graphview.Edit(graph=gs)
-            e.loaded_patch, e.dry = lp, dry
+            e.loaded_patch, e.dry, e.slots = lp, dry, slots
             return e
+
+        if cmd.verb == "picture" and (why := outputs.check(
+                gs.spec, deck.reg, cmd.id, cmd.args.get("show"))) is not None:
+            return why
+        slots = media.handle(self, deck, "outputs") or ()
 
         quads: tuple[Any, ...] = ()
         if cmd.verb == "crop":
@@ -1295,6 +1319,8 @@ class Surface:
         def run(e: Any) -> str | None:
             if cmd.verb == "crop":
                 return graphview.set_cloud_crop(e, cmd.id, quads)
+            if cmd.verb == "picture":
+                return graphview.set_picture(e, cmd.id, cmd.args["show"])
             if cmd.verb == "wire":
                 return e.wire(str(cmd.args["from"]), cmd.id)
             if cmd.verb == "unwire":

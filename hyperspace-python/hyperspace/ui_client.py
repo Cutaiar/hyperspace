@@ -571,6 +571,24 @@ class PanelClient:
         got = self.api.media_channels(self.me)
         return got if isinstance(got, dict) else None
 
+    def outputs(self) -> dict[str, Any] | None:
+        """The render outputs as the OUTPUT page draws them (`Surface.outputs_page`);
+        None refused."""
+        got = self.api.outputs_page(self.me)
+        return got if isinstance(got, dict) else None
+
+    def black_outputs(self) -> list[int]:
+        """The drawn outputs black for a reason other than the master dim
+        (`Surface.black_outputs`); [] refused."""
+        got = self.api.black_outputs(self.me)
+        return got if isinstance(got, list) else []
+
+    def picture_choices(self, port: str) -> dict[str, Any] | None:
+        """What picture port `port` shows now (``now``) and may show
+        (``choices``, ``[name, words]`` each: `Surface.picture_choices`); None refused."""
+        got = self.api.picture_choices(self.me, port)
+        return got if isinstance(got, dict) else None
+
     def audio_source(self) -> dict[str, Any] | None:
         """The audio engine's source as the AUDIO page shows it (`Surface.audio_source`)."""
         return self.api.audio_source(self.me)
@@ -935,7 +953,8 @@ class _PanelDeck:
     control, the displays' rows, the renderer, view and loaded patch the panel
     holds and its router's lanes; no table, so no performer. The media verbs
     and reads reach the panel's media folder and channels, device list,
-    outputs, recorder, audio engine and home."""
+    outputs, recorder, audio engine and home; the OUTPUT page's read, its
+    render window's overlay."""
 
     table = None
 
@@ -1002,6 +1021,10 @@ class _PanelDeck:
     @property
     def recorder(self) -> Any:
         return getattr(self.panel, "recorder", None)
+
+    @property
+    def output(self) -> Any:
+        return getattr(self.panel, "output", None)
 
     @property
     def audio(self) -> Any:
