@@ -861,9 +861,9 @@ def _short(v: float | None) -> str:
 
 def _loudest(ports: Iterable[VPort]) -> str:
     """The line for the loudest live port of `ports` (by |reading|)."""
-    best = max((p for p in ports if p.live is not None), key=lambda p: abs(p.live),
-               default=None)
-    return "nothing live" if best is None else f"> {best.name} {best.live:.2f}"
+    best = max(((p.name, p.live) for p in ports if p.live is not None),
+               key=lambda nv: abs(nv[1]), default=None)
+    return "nothing live" if best is None else f"> {best[0]} {best[1]:.2f}"
 
 
 def _count(k: int, noun: str) -> str:
