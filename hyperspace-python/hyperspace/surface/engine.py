@@ -657,7 +657,7 @@ class Surface:
                                                         "first: a batch of its own, in no "
                                                         "gesture", i))
                 continue
-            if cmd.verb in GRAPH_VERBS or cmd.verb == "remove_voice":
+            if cmd.verb in GRAPH_VERBS or cmd.verb in ("remove_voice", "remove_modifier"):
                 stacks.add("graph")     # (a step that carries the library's marks)
             elif cmd.verb in media.BIN_VERBS:
                 stacks.add("bins")

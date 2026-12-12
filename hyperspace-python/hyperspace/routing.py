@@ -2600,6 +2600,50 @@ class Bindings:
         self.macros_serial += 1
         return notes
 
+    def set_macro_label(self, mid: str, label: str) -> None:
+        """Macro `mid`'s label (the macro made on its first edit)."""
+        self.macros.setdefault(mid, Macro()).label = label
+        self.macros_serial += 1
+
+    def add_sub(self, mid: str, sub: Sub, reg: Registry | None = None) -> None:
+        """A subscriber added to macro `mid` (made on its first edit).
+        Raises `ValueError` before anything moves for a base subscriber
+        `base_refusal` refuses."""
+        if sub.base is not None and (why := base_refusal(sub.base, reg)) is not None:
+            raise ValueError(f"{sub.base}: {why}")
+        self.macros.setdefault(mid, Macro()).subs.append(sub)
+        self.macros_serial += 1
+
+    def set_sub(self, mid: str, k: int, reg: Registry | None = None, **cells: Any) -> None:
+        """Subscriber `k` of macro `mid` given `cells` (``base``, ``depth``,
+        ``lo``, ``hi``); a base subscriber's ``base`` and a depth one's
+        ``depth`` only. Raises `ValueError` before anything moves for no
+        such subscriber, a cell it has not, or a base `base_refusal` refuses."""
+        m = self.macros.get(mid)
+        if m is None or not 0 <= k < len(m.subs):
+            raise ValueError(f"{mid} has no subscriber {k}")
+        s = m.subs[k]
+        allowed = {"lo", "hi", "depth" if s.depth is not None else "base"}
+        bad = sorted(set(cells) - allowed)
+        if bad:
+            raise ValueError(f"subscriber {k} of {mid} takes {', '.join(sorted(allowed))}, "
+                             f"not {', '.join(bad)}")
+        if cells.get("base") is not None and (why := base_refusal(cells["base"], reg)) is not None:
+            raise ValueError(f"{cells['base']}: {why}")
+        for name, v in cells.items():
+            setattr(s, name, v)
+        self.macros_serial += 1
+
+    def remove_sub(self, mid: str, k: int) -> Sub:
+        """Subscriber `k` of macro `mid` taken out; returns it. Raises
+        `ValueError` for no such subscriber."""
+        m = self.macros.get(mid)
+        if m is None or not 0 <= k < len(m.subs):
+            raise ValueError(f"{mid} has no subscriber {k}")
+        gone = m.subs.pop(k)
+        self.macros_serial += 1
+        return gone
+
     def depth_subs(self, b: Binding) -> list[tuple[str, Sub]]:
         """(macro id, subscriber) for every depth subscriber naming `b`'s route."""
         key = (b.source, b.target)

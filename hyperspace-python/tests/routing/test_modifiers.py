@@ -365,7 +365,8 @@ def test_adding_editing_or_repicking_a_modifier_is_one_undo_step(rig):
     u = undo.Undo(reg, table)
     undo.install(u)
     try:
-        m = ui_routing.add_modifier(panel, "scale", ["lane@analyzer:0"], mul=2.0)
+        m = table.modifier(ui_routing.add_modifier(panel, "scale", ["lane@analyzer:0"],
+                                                   mul=2.0)["id"])
         u.tick(1.0)
         u.tick(2.0)
         ui_routing.set_modifier_input(panel, m.id, 0, "lane@analyzer:1")
@@ -374,7 +375,7 @@ def test_adding_editing_or_repicking_a_modifier_is_one_undo_step(rig):
         new = table.modifier(m.id)
         assert new is not m and new.inputs == ("lane@analyzer:1",) and m.inputs == ("lane@analyzer:0",)
         assert reg[f"{m.id}.mul"].value == 2.0                    # its params kept
-        assert len(u.stack) == 2 and u.stack[-1].label.startswith("modifier input")
+        assert len(u.stack) == 2 and u.stack[-1].label.startswith("panel: modifier input")
         assert u.undo() and table.modifier(m.id).inputs == ("lane@analyzer:0",)
     finally:
         undo.install(None)

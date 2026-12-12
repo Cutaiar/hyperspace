@@ -58,15 +58,28 @@ from typing import Any
 
 from .. import apc40
 from ..learn import LANE_DEPTH, PairAsk, bound, clutch_of, is_auto_clutch, move_route, pole_rows
+from ..modifiers import INPUTS as MOD_INPUTS
+from ..modifiers import KINDS as MOD_KINDS
+from ..modifiers import PARAMS as MOD_PARAMS
 from ..motion import DEFAULT_ROUTE_FEEL, Motion
 from ..params import Kind, part_of
-from ..routing import MOD_OPS, TURN_OP, Binding, is_continuous, meta_row_refusal
-from .commands import Command, finite
+from ..routing import (
+    MOD_OPS,
+    TURN_OP,
+    Binding,
+    Sub,
+    base_refusal,
+    is_continuous,
+    is_macro,
+    meta_row_refusal,
+)
+from .commands import MODIFIER_VERBS, Command, finite
 from .questions import RouteAsk, route_pair_question, route_question
 from .questions import deck_table as table_of
 from .refusal import BAD_COMMAND, BAD_VALUE, NO_PARAM, REFUSED, WOULD_ASK, Refusal
 
 Landing = Callable[[], dict[str, Any]]
+MACRO_VERBS = ("label_macro", "add_sub", "edit_sub", "remove_sub")
 
 
 
@@ -193,6 +206,8 @@ def check(surface: Any, by: Any, deck: Any, cmd: Command, words: str) -> Landing
     table = table_of(deck)
     if table is None:
         return Refusal(REFUSED, f"{words} has no binding table")
+    if cmd.verb in MODIFIER_VERBS:
+        return _modifier(deck, table, cmd)
     if deck.reg.get(cmd.id) is None:
         return Refusal(NO_PARAM, f"there is no param {cmd.id} on {words}")
     op = cmd.args.get("op")
@@ -203,6 +218,8 @@ def check(surface: Any, by: Any, deck: Any, cmd: Command, words: str) -> Landing
         return _route(surface, by, deck, table, cmd, op or "push")
     if cmd.verb == "unmap":
         return _unmap(table, cmd)
+    if cmd.verb in MACRO_VERBS:
+        return _macro(deck, table, cmd)
     if cmd.verb == "move":
         return _move(surface, by, deck, table, cmd, op)
     hit = _routes(table, cmd, op)
@@ -459,3 +476,130 @@ def op_cells(b: Binding, op: str) -> dict[str, Any]:
     elif b.op == TURN_OP and is_auto_clutch(b.source, b.when):
         cells["when"] = None
     return cells
+
+
+def _sub_cells(deck: Any, table: Any, cmd: Command) -> dict[str, Any] | Refusal:
+    """A subscriber's cells as ``add_sub`` and ``edit_sub`` name them:
+    ``base``, a param a base subscriber may set (`routing.base_refusal`);
+    ``route``, a route's ``[source, target]``; ``lo`` and ``hi``, numbers."""
+    a, cells = cmd.args, {}
+    if "base" in a:
+        if not isinstance(a["base"], str) or deck.reg.get(a["base"]) is None:
+            return Refusal(NO_PARAM, f"there is no param {a['base']!r} for a base subscriber")
+        if (why := base_refusal(a["base"], deck.reg)) is not None:
+            return Refusal(REFUSED, f"{a['base']}: {why}")
+        cells["base"] = a["base"]
+    if "route" in a:
+        r = a["route"]
+        if (not isinstance(r, (list, tuple)) or len(r) != 2
+                or not all(isinstance(x, str) and x for x in r)):
+            return Refusal(BAD_VALUE, f"a depth subscriber's route is [source, target], not {r!r}")
+        if not any(b.op in MOD_OPS and (b.source, b.target) == tuple(r) for b in table.bindings):
+            return Refusal(REFUSED, f"no route from {r[0]} goes into {r[1]}")
+        cells["depth"] = (r[0], r[1])
+    for k in ("lo", "hi"):
+        if k in a:
+            if not finite(a[k]):
+                return Refusal(BAD_VALUE, f"{cmd.verb} {cmd.id} takes {k} as a number, not {a[k]!r}")
+            cells[k] = float(a[k])
+    return cells
+
+
+def _macro(deck: Any, table: Any, cmd: Command) -> Landing | Refusal:
+    """The macros' verbs on macro `id` (`Bindings.set_macro_label`,
+    `add_sub`, `set_sub`, `remove_sub`): its label, and a subscriber added,
+    edited or taken out. A subscriber is ``at`` its place in the macro's
+    list."""
+    if not is_macro(cmd.id):
+        return Refusal(BAD_COMMAND, f"{cmd.id} is no macro")
+    if cmd.verb == "label_macro":
+        label = cmd.args["label"]
+        if not isinstance(label, str):
+            return Refusal(BAD_VALUE, f"label_macro {cmd.id} takes its label as words, not {label!r}")
+
+        def name() -> dict[str, Any]:
+            table.set_macro_label(cmd.id, label)
+            return {"verb": cmd.verb, "id": cmd.id, "label": label}
+        return name
+    m = table.macros.get(cmd.id)
+    if cmd.verb != "add_sub":
+        k = cmd.args.get("at")
+        if isinstance(k, bool) or not isinstance(k, int) or m is None or not 0 <= k < len(m.subs):
+            return Refusal(BAD_VALUE, f"{cmd.id} has no subscriber {k!r}")
+    cells = _sub_cells(deck, table, cmd)
+    if isinstance(cells, Refusal):
+        return cells
+    if cmd.verb == "remove_sub":
+        def remove() -> dict[str, Any]:
+            table.remove_sub(cmd.id, k)
+            return {"verb": cmd.verb, "id": cmd.id, "at": k}
+        return remove
+    if cmd.verb == "add_sub":
+        sub = Sub(base=cells.get("base"), depth=cells.get("depth"),
+                  lo=cells.get("lo", 0.0), hi=cells.get("hi", 1.0))
+
+        def add() -> dict[str, Any]:
+            table.add_sub(cmd.id, sub, deck.reg)
+            return {"verb": cmd.verb, "id": cmd.id, "at": len(table.macros[cmd.id].subs) - 1}
+        return add
+    s = m.subs[k]
+    if ("base" in cells and s.depth is not None) or ("depth" in cells and s.depth is None):
+        return Refusal(BAD_VALUE, f"subscriber {k} of {cmd.id} is a "
+                                  f"{'depth' if s.depth is not None else 'base'} subscriber")
+    if not cells:
+        return Refusal(BAD_COMMAND, f"edit_sub {cmd.id} names no cell to set")
+
+    def edit() -> dict[str, Any]:
+        table.set_sub(cmd.id, k, deck.reg, **cells)
+        return {"verb": cmd.verb, "id": cmd.id, "at": k}
+    return edit
+
+
+def _modifier(deck: Any, table: Any, cmd: Command) -> Landing | Refusal:
+    """The modifiers' verbs (`Bindings.add_modifier`, `set_modifier_input`,
+    `remove_modifier`): a modifier of kind `id` added reading ``inputs``
+    (source addresses, "" for none) with ``params`` (its kind's, by key);
+    modifier `id`'s input ``at`` reading ``source`` (absent: none); modifier
+    `id` taken out, what fed it wired on to what it fed. Its params are
+    declared and dropped in the deck's registry."""
+    reg = deck.reg
+    if cmd.verb == "add_modifier":
+        if cmd.id not in MOD_KINDS:
+            return Refusal(BAD_VALUE, f"a modifier's kind is one of {', '.join(MOD_KINDS)}, "
+                                      f"not {cmd.id!r}")
+        ins = cmd.args.get("inputs", [])
+        if (not isinstance(ins, list) or len(ins) > MOD_INPUTS[cmd.id]
+                or not all(isinstance(x, str) for x in ins)):
+            return Refusal(BAD_VALUE, f"a {cmd.id} reads at most {MOD_INPUTS[cmd.id]} sources, "
+                                      f"each an address, not {ins!r}")
+        params = cmd.args.get("params", {})
+        keys = {sp.key for sp in MOD_PARAMS[cmd.id]}
+        if (not isinstance(params, dict) or set(params) - keys
+                or not all(finite(v) for v in params.values())):
+            return Refusal(BAD_VALUE, f"a {cmd.id}'s params are numbers by "
+                                      f"{', '.join(sorted(keys))}, not {params!r}")
+
+        def add() -> dict[str, Any]:
+            m = table.add_modifier(cmd.id, ins, reg, **{k: float(v) for k, v in params.items()})
+            return {"verb": cmd.verb, "id": m.id, "kind": m.kind}
+        return add
+    m = table.modifier(cmd.id)
+    if m is None:
+        return Refusal(REFUSED, f"there is no modifier {cmd.id}")
+    if cmd.verb == "remove_modifier":
+        def remove() -> dict[str, Any]:
+            table.remove_modifier(cmd.id, reg)
+            return {"verb": cmd.verb, "id": cmd.id}
+        return remove
+    k, src = cmd.args.get("at"), cmd.args.get("source")
+    if isinstance(k, bool) or not isinstance(k, int) or not 0 <= k < len(m.inputs):
+        return Refusal(BAD_VALUE, f"{cmd.id} has no input {k!r}")
+    if src == m.address:
+        return Refusal(REFUSED, f"{cmd.id} may not read itself")
+    if (src or "") == m.inputs[k]:
+        return Refusal(REFUSED, f"{cmd.id}'s input {k} reads {src or 'nothing'} already")
+
+    def wire() -> dict[str, Any]:
+        notes = table.set_modifier_input(cmd.id, k, src, reg)
+        return {"verb": cmd.verb, "id": cmd.id, "at": k, "notes": list(notes or ())}
+    return wire

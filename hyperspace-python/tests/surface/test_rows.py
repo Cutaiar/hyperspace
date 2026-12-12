@@ -373,3 +373,72 @@ def test_a_hands_node_ghosts_error_is_its_own_words():
     me = api.hello("panel", role=surface.PANEL)
     assert api.render_error(me, "ghost:hands.1") == "ghost: RuntimeError: no\nGL"
     assert api.render_error(me, "ghost:hands.2") == ""
+
+
+# ---- the macros and the modifiers ----
+
+
+def test_a_macros_label_and_subscribers_are_edited_one_undo_step_each(rig):
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.25))
+    _frame(rig, SETTLE)
+    before, serial = len(labels(rig)), rig.table.macros_serial
+    assert _land(rig, Command("label_macro", "macro.1", {"label": "heat"}), label="name").ok
+    got = _land(rig, Command("add_sub", "macro.1", {"base": "shape.1.scale", "lo": 0.2, "hi": 0.8}),
+                label="base")
+    assert got.ok and got.results[0]["at"] == 0
+    assert _land(rig, Command("add_sub", "macro.1", {"route": [LANE, BRIGHT]}), label="depth").ok
+    assert _land(rig, Command("edit_sub", "macro.1", {"at": 0, "hi": 0.9}), label="edit").ok
+    m = rig.table.macros["macro.1"]
+    assert m.label == "heat" and [(s.base, s.depth, s.lo, s.hi) for s in m.subs] == [
+        ("shape.1.scale", None, 0.2, 0.9), (None, (LANE, BRIGHT), 0.0, 1.0)]
+    assert _land(rig, Command("remove_sub", "macro.1", {"at": 1}), label="drop").ok
+    assert len(m.subs) == 1 and rig.table.macros_serial > serial
+    _frame(rig, SETTLE)
+    assert labels(rig)[before:] == [f"panel: {x}" for x in ("name", "base", "depth", "edit", "drop")]
+    for _ in range(5):
+        assert _land(rig, Command("undo")).ok
+    assert rig.table.macros.get("macro.1") is None or not rig.table.macros["macro.1"].subs
+
+
+def test_a_subscriber_on_a_meta_param_a_missing_route_or_place_is_refused(rig):
+    assert _land(rig, Command("add_sub", "macro.1", {"base": "output.dim"})).refusal.code \
+        == "refused"
+    assert _land(rig, Command("add_sub", "macro.1", {"route": [LANE, BRIGHT]})).refusal.code \
+        == "refused"
+    assert _land(rig, Command("add_sub", "macro.1", {"base": "nope.1"})).refusal.code == "no-param"
+    assert _land(rig, Command("edit_sub", "macro.1", {"at": 0, "lo": 0.1})).refusal.code \
+        == "bad-value"
+    assert _land(rig, Command("label_macro", BRIGHT, {"label": "x"})).refusal.code == "bad-command"
+    assert not rig.table.macros.get("macro.1")
+
+
+def test_a_modifier_is_added_rewired_and_removed_one_undo_step_each(rig):
+    _frame(rig, SETTLE)
+    before = len(labels(rig))
+    got = _land(rig, Command("add_modifier", "scale", {"inputs": [LANE], "params": {"mul": 2.0}}),
+                label="add")
+    assert got.ok
+    mid = got.results[0]["id"]
+    assert rig.table.modifier(mid).inputs == (LANE,) and rig.reg[f"{mid}.mul"].value == 2.0
+    assert _land(rig, Command("modifier_input", mid, {"at": 0, "source": "lfo:0"}),
+                 label="input").ok
+    assert rig.table.modifier(mid).inputs == ("lfo:0",)
+    assert _land(rig, Command("modifier_input", mid, {"at": 0, "source": "lfo:0"})).refusal.code \
+        == "refused"
+    assert _land(rig, Command("remove_modifier", mid), label="drop").ok
+    assert rig.table.modifier(mid) is None and not rig.reg.group("mod")
+    _frame(rig, SETTLE)
+    assert labels(rig)[before:] == ["panel: add", "panel: input", "panel: drop"]
+    assert _land(rig, Command("undo")).ok
+    assert rig.table.modifier(mid).inputs == ("lfo:0",)
+
+
+def test_a_modifier_of_no_kind_bad_params_or_none_by_that_id_is_refused(rig):
+    for cmd in (Command("add_modifier", "wobble"),
+                Command("add_modifier", "scale", {"params": {"bend": 1.0}}),
+                Command("add_modifier", "scale", {"inputs": [LANE, LANE]}),
+                Command("modifier_input", "mod.9", {"at": 0}),
+                Command("remove_modifier", "mod.9")):
+        got = _land(rig, cmd)
+        assert not got.ok and got.refusal.code in ("bad-value", "refused"), cmd
+    assert rig.table.modifiers == ()

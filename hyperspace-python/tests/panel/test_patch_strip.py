@@ -153,6 +153,7 @@ def test_edits_change_the_live_table_and_write_no_patch_file(tmp_path, monkeypat
             return real(label, v, lo, hi, fmt, *a)
         monkeypatch.setattr(imgui, "slider_float", drag)
         frame(panel)
+        frame(panel)                                              # the drag's write lands
         assert table.macros["macro.1"].subs[0].hi == pytest.approx(0.9)
         assert lib.is_dirty(LOADABLE)
         frame(panel)
