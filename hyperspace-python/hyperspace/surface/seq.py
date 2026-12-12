@@ -26,9 +26,10 @@ The bank's verbs, the ``panel`` role's alone, each a batch of its own:
   (`Envelopes.remove`); a lane pointed at it fires nothing. A lane
   envelope, 1–5, is refused in the edit layer's words, as the canvas
   refuses it. Its undo step carries the library's marks (the envelope may
-  be a group's member), so it waits while a step is held on the deck.
+  be a group's member).
 
-Each is one undo step on the deck's stack, which keeps the bank's ids.
+Each is one undo step of its own on the deck's stack, which keeps the bank's
+ids, so each waits while a step is held there.
 Imports `envelope`'s `LANE_ENVS`, `STAGES` and `GROUP`, and `graphview`'s
 words for a lane envelope; the deck is duck-typed."""
 
@@ -88,7 +89,8 @@ def _voice(n: int, env: Any) -> dict[str, Any]:
 def voice_of(pid: str) -> int | None:
     """``env.7`` → 7; None for any other id."""
     head, dot, n = pid.partition(".")
-    return int(n) if head == ENV and dot and n.isdecimal() and int(n) >= 1 else None
+    canonical = n.isascii() and n.isdigit() and str(int(n)) == n
+    return int(n) if head == ENV and dot and canonical and int(n) >= 1 else None
 
 
 def check(deck: Any, cmd: Command, words: str, held: bool) -> Landing | Refusal:
@@ -97,6 +99,9 @@ def check(deck: Any, cmd: Command, words: str, held: bool) -> Landing | Refusal:
     envs = getattr(deck, "envs", None)
     if envs is None:
         return Refusal(REFUSED, f"{words} has no envelope bank")
+    if held:
+        return Refusal(BUSY, f"a change is held on {words} (a drag, a chase); the envelope "
+                             "bank's verbs wait until it is let go")
     if cmd.verb == "add_voice":
         if cmd.id != ENV:
             return Refusal(NO_NODE, f"add_voice adds to the envelope bank, {ENV}, not {cmd.id!r}")
@@ -112,9 +117,6 @@ def check(deck: Any, cmd: Command, words: str, held: bool) -> Landing | Refusal:
         return Refusal(NO_NODE, f"there is no envelope {cmd.id} on {words}")
     if n in LANE_ENVS:
         return Refusal(REFUSED, LANE_ENV_KEPT.format(label=f"env {n}"))
-    if held:
-        return Refusal(BUSY, f"a change is held on {words} (a drag, a chase); removing "
-                             "an envelope waits until it is let go")
 
     def remove() -> dict[str, Any]:
         if not envs.remove(n):

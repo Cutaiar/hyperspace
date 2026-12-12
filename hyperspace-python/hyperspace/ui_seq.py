@@ -421,7 +421,7 @@ def _cell(panel, s: dict, li: int, si: int, x: float, y: float, w: float, h: flo
     panel._learn_frame(a)
     panel._mod_dot(a)
     if hit and not past:
-        panel._press(a)
+        toggle_step(panel, li, si)
 
 
 # ---- one envelope ----

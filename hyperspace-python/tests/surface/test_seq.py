@@ -110,7 +110,7 @@ def test_a_lane_envelope_and_one_the_bank_lacks_are_refused_and_nothing_changes(
         reply = _land(rig, Command("remove_voice", f"env.{n}"))
         assert not reply.ok and reply.refusal.code == REFUSED
         assert reply.refusal.words == f"env {n} is a sequencer lane's envelope: it stays (an extra one can go)"
-    for pid in ("env.12", "lfo.1", "env.x"):
+    for pid in ("env.12", "lfo.1", "env.x", "env.05", "env.٦"):
         reply = _land(rig, Command("remove_voice", pid))
         assert not reply.ok and reply.refusal.code == NO_NODE, pid
     reply = _land(rig, Command("add_voice", "lfo"))
@@ -142,13 +142,15 @@ def test_dry_lands_nothing_and_each_verb_is_a_batch_of_its_own(rig):
     assert not reply.ok and reply.refusal.code == BAD_COMMAND and envs.ids() == [1, 2, 3, 4, 5]
 
 
-def test_a_removal_waits_while_a_step_is_held_on_the_deck(rig):
+def test_both_verbs_wait_while_a_step_is_held_on_the_deck(rig):
     rig.deck.envs.add()
     _frame(rig, SETTLE)
     undo.keep_open("held", rig.undo)
     try:
-        reply = _land(rig, Command("remove_voice", "env.6"))
-        assert not reply.ok and reply.refusal.code == BUSY and 6 in rig.deck.envs
+        for cmd in (Command("remove_voice", "env.6"), Command("add_voice", "env")):
+            reply = _land(rig, cmd)
+            assert not reply.ok and reply.refusal.code == BUSY, cmd.verb
+        assert rig.deck.envs.ids() == [1, 2, 3, 4, 5, 6]
     finally:
         undo.let_close(rig.undo)
 
