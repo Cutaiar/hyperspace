@@ -194,13 +194,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** there may not be one. No public API reports simultaneous contacts on a trackpad; `NSEvent`'s touches are only on gesture events, and magnify events carry none. The fix would be Apple shipping a trackpad API that does not arbitrate, or the canvas going without simultaneous pan and zoom. Until then the only honest improvement is narrowing what is believed: the module already reads four fields of the record and ignores the rest. The pad's own dimensions come from `MTDeviceGetSensorSurfaceDimensions`, which is the same private framework but a documented-shaped call, and a device that will not answer it leaves distances unscaled rather than guessed.
 - **Cost while it stays:** a macOS update that moves a field in the record is a silent change in a private struct. What it looks like here is one line on stderr (`multitouch: a contact frame is not the layout this build knows`) and the trackpad behaving exactly as it does with the flag off — the two-finger scroll pans and the pinch zooms, one at a time — so a show does not stop, but the feature is gone until the offsets are measured again against a real trackpad. The flag is off by default, so nothing ships depending on it, and a machine that never sets it runs no private code at all. The canvas also ignores the turn the module reports, since `imgui_node_editor` has no canvas rotation to give it.
 
-### surface-undo
-
-- **Where:** `hyperspace/ui_surface.py` (every `_choose`)
-- **What it does now:** an edit to a display's surface is chosen at once and is no undo step: ⌘Z does not take back a dragged corner or a removed mask. **reset pin** and dragging back are the only ways back.
-- **The proper fix:** each chosen edit a step on the meta controller's undo stack (`deck.MetaController`'s, which watches the meta params and rows), holding the display's row before and after; a drag one step, as a knob's is.
-- **Cost while it stays:** a slip while calibrating (a mask removed, a corner dragged far) has to be redone by hand.
-
 ### surface-canvas-geometry-only
 
 - **Where:** `hyperspace/ui_surface.py:_canvas` (the wall and the source), `_warp_canvas`

@@ -42,10 +42,9 @@ def _warn(line: str) -> None:
     imgui.pop_text_wrap_pos()
 
 
-def _row(panel, run, k: int, row: dict, picks: list, surfaces: bool) -> None:
-    """One display: its name, what targets it, and for an output its ticks. `k` is its place
-    across the desk: a name may hold anything an id can't. `run` is handed to the surface
-    editor (`ui_surface`), which keeps its own."""
+def _row(panel, k: int, row: dict, picks: list, surfaces: bool) -> None:
+    """One display: its name, what targets it, and for an output its ticks and its surface
+    (`ui_surface`). `k` is its place across the desk: a name may hold anything an id can't."""
     client = ui_client.of(panel)
     tag = row["tag"]
     at = next((i for i, (t, _) in enumerate(picks) if t == row["target"]), 0)
@@ -62,8 +61,8 @@ def _row(panel, run, k: int, row: dict, picks: list, surfaces: bool) -> None:
         client.send(Command("display_target", tag, {"target": picks[chosen][0]}),
                     label=f"{tag} shows {picks[chosen][1]}")
     if not row["output"]:
-        if ui_surface.opened_on(run, tag):      # its editor closes with its output
-            ui_surface.toggle(run, tag)
+        if ui_surface.opened_on(panel, tag):    # its editor closes with its output
+            ui_surface.toggle(panel, tag)
         return
     for i, (key, text, tip) in enumerate((("fullscreen", "fullscreen", TIP_FULLSCREEN),
                                           ("flip_x", "flip X", TIP_FLIP), ("flip_y", "flip Y", TIP_FLIP))):
@@ -76,16 +75,15 @@ def _row(panel, run, k: int, row: dict, picks: list, surfaces: bool) -> None:
             client.send(Command("display_tick", tag, {"tick": key, "on": on}),
                         label=f"{tag} {text} {'on' if on else 'off'}")
     if surfaces:
-        ui_surface.chip(run, tag, k)
-        if ui_surface.opened_on(run, tag):
-            ui_surface.body(panel, run, tag, k)
+        ui_surface.chip(panel, tag, k)
+        if ui_surface.opened_on(panel, tag):
+            ui_surface.body(panel, tag, k)
     if row["error"]:
         imgui.text_colored(ui.WARN, ui.fit_text(row["error"], imgui.get_content_region_avail().x))
 
 
-def section(panel, run) -> None:
-    """Every connected display, across the desk, and what's going on with them. `run` is the
-    panel's `displays.Running`, handed on to the surface editor alone."""
+def section(panel) -> None:
+    """Every connected display, across the desk, and what's going on with them."""
     client = ui_client.of(panel)
     got = client.displays() if client is not None else None
     if got is None or not got["connected"]:
@@ -93,7 +91,7 @@ def section(panel, run) -> None:
         return
     picks = [tuple(c) for c in got["choices"]]
     for k, row in enumerate(got["connected"]):
-        _row(panel, run, k, row, picks, got["surfaces"])
+        _row(panel, k, row, picks, got["surfaces"])
     if got["said"]:
         _warn(got["said"])
     if not got["renders"]:

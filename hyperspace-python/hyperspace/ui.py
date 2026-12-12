@@ -2874,8 +2874,8 @@ class Panel:
             if err:
                 imgui.text_colored(WARN, f"{err} — the picture is not dimmed")
         rows = self.displays
-        if rows is not None:                # which display shows what (SC2)
-            ui_displays.section(self, rows)
+        if rows is not None:                # which display shows what
+            ui_displays.section(self)
         self._output_blocks()
         ui_media.ndi_send_row(self)         # each output this Mac can send over NDI
         ui_media.record_row(self)           # output 1 to a video file

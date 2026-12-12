@@ -60,6 +60,13 @@ The verbs and their arguments (`VERBS`):
   named by no id: what the other Mac chose for displays here acted on. The
   displays' rows' edits (`displays`), each a batch of its own, in the
   ``panel`` role alone.
+- ``surface``: display `id`'s surface is ``surface`` (a row as
+  `surfaces.row_of` writes it), chosen, or with ``held`` shown while a drag
+  holds it; ``surface_editor``: the surface editor ``open`` on display `id`
+  or closed, and what its window shows (``testcard``, ``solo``, ``slice``,
+  ``marks``). A display's surface (`projection`, which says what each
+  does), in the ``panel`` role alone: a ``surface`` is a step on the meta
+  controller's stack, a drag of them one step; ``surface_editor`` is none.
 - ``light``: the desk LED of the note `id` names (``note:0:59``) at
   ``velocity`` (0–127), where no row of the engine's draws that control: a
   panel's own row on a desk button lights it so. It writes no param and is
@@ -203,6 +210,8 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "display_target": (("target",), ()),
     "display_tick": ((), ("tick", "on")),
     "display_take": ((), ()),
+    "surface": (("surface",), ("held",)),
+    "surface_editor": ((), ("open", "testcard", "solo", "slice", "marks")),
     "bin_add": (("source", "file"), ("at",)),
     "bin_remove": ((), ("at",)),
     "file_add": ((), ()),
@@ -231,6 +240,8 @@ ANALYZER_VERBS = ("add_band", "remove_band", "open_band", "save_band_patch")
 DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch", *ANALYZER_VERBS)
 # the displays' rows (`displays`)
 DISPLAY_VERBS = ("display_target", "display_tick", "display_take")
+# a display's surface and its editor (`projection`)
+SURFACE_VERBS = ("surface", "surface_editor")
 # the verbs that may name no id, and those that are a batch of their own
 # the hands tracker's verb (`hands`)
 HANDS_VERBS = ("hands",)

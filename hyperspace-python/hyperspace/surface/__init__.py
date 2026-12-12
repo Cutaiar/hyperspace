@@ -16,6 +16,8 @@ control API"). The protocol is `PROTOCOL`, ``hyperspace.control/1``.
 - `pictures`: pictures by name, and the effect files a client can add.
 - `playlists`: the playlist's verbs (choose, create, append, remove, dwell,
   play_at_launch) and the read the panel shows, through `playlist.Playing`.
+- `projection`: a display's surface and its editor, read and edited (surface,
+  surface_editor), a step on the meta controller's stack.
 - `rows`: the binding table's routes, read and edited (route, unroute,
   enable) through the table's own doors.
 - `seq`: the step sequencer and its envelopes as a client reads them, and
