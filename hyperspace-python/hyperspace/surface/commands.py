@@ -108,6 +108,15 @@ The verbs and their arguments (`VERBS`):
   ``source`` into `id` taken out (only those of ``op``, given); ``enable``:
   those routes switched ``on`` or off. The table's verbs (`rows`), landed
   through the binding table's own doors, in the ``panel`` role alone.
+- ``bin_add`` (``at``, and ``source`` or ``file``) and ``bin_remove``
+  (``at``): channel `id`'s bin cell filled or emptied, a batch with other bin
+  verbs and ``set``s, one undo step; ``file_add``: the file at path `id` on
+  the media folder's books; ``copy_shared``: file `id` copied into the
+  shared folder; ``find_ndi`` (``on``), named by no id: this Mac looks for
+  NDI senders; ``send_ndi`` (``on``): output `id` sends over NDI;
+  ``record_as`` (``preset``, ``audio``), named by no id: the next
+  recording's. The media verbs (`media`, which says what each does), the
+  ``panel`` role's alone.
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -181,6 +190,13 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "display_target": (("target",), ()),
     "display_tick": ((), ("tick", "on")),
     "display_take": ((), ()),
+    "bin_add": (("source", "file"), ("at",)),
+    "bin_remove": ((), ("at",)),
+    "file_add": ((), ()),
+    "copy_shared": ((), ()),
+    "find_ndi": (("on",), ()),
+    "send_ndi": (("on",), ()),
+    "record_as": ((), ("preset", "audio")),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
@@ -193,13 +209,15 @@ DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch")
 # the displays' rows (`displays`)
 DISPLAY_VERBS = ("display_target", "display_tick", "display_take")
 # the verbs that may name no id, and those that are a batch of their own
-NO_ID = ("undo", "redo", "select", "disarm", "display_take", "link")
+NO_ID = ("undo", "redo", "select", "disarm", "display_take", "link", "find_ndi", "record_as")
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
-         *DEVICE_VERBS, *DISPLAY_VERBS)
+         *DEVICE_VERBS, *DISPLAY_VERBS,
+         "copy_shared", "find_ndi", "send_ndi", "record_as")
 GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
 TABLE_VERBS = ("route", "unroute", "enable")
+MEDIA_VERBS = ("bin_add", "bin_remove", "file_add", "copy_shared", "find_ndi", "send_ndi", "record_as")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
 NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",),
@@ -209,7 +227,8 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "play_at_launch": ("on",),
                                      "request": ("kind",), "crop": ("quads",),
                                      "unroute": ("source",), "enable": ("source", "on"),
-                                     "display_tick": ("tick", "on")}
+                                     "display_tick": ("tick", "on"),
+                                     "bin_add": ("at",), "bin_remove": ("at",)}
 UNITS = ("s", "beats", "bars")
 
 
@@ -251,7 +270,7 @@ class Command:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
         words = {"answer": ("choice",), "request": ("kind",)}.get(verb, ())
         for k in ("from", "stack", "unit", "name", "want", "port", "duty", "role", "source", "op",
-                  "tick", *words):
+                  "tick", "file", "preset", *words):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         if verb == "crop" and not isinstance(args["quads"], list):

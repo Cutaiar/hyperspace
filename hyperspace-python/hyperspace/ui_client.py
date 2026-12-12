@@ -26,6 +26,9 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
 - **The device list** (`interface`, `editable`, `band_patch`): an
   interface's analyzers on the shared device list, whether this Mac may edit
   it, and the band patch each is on, read at once.
+- **The media** (`media`, `media_sound`, `media_files`, `media_feeds`,
+  `media_outputs`, `recorder`, `take_copy`): the deck's channels and bins,
+  the folder, the live feeds, NDI out and the recorder, read at once.
 - **Asking and answering** (`ask`, `questions`): a command that asks a
   question (a device's ``drop``) or answers one lands at once, outside the
   slot, and its reply comes back to the caller: the sheet a person opened
@@ -489,6 +492,44 @@ class PanelClient:
         got = self.api.wires(self.me, node)
         return got if isinstance(got, list) else []
 
+    def media(self) -> dict[str, Any] | None:
+        """The deck's media channels (`Surface.media_channels`): each bin,
+        slot, status, playhead and missing ids; None: refused."""
+        got = self.api.media_channels(self.me)
+        return got if isinstance(got, dict) else None
+
+    def media_sound(self) -> dict[str, Any] | None:
+        """The media mixer's line and whether it warns (`Surface.media_sound`)."""
+        got = self.api.media_sound(self.me)
+        return got if isinstance(got, dict) else None
+
+    def media_files(self, since: Any = None) -> dict[str, Any] | None:
+        """The media folder's stills and clips, none while its scan's key is
+        `since` (`Surface.media_files`); None: refused."""
+        got = self.api.media_files(self.me, since)
+        return got if isinstance(got, dict) else None
+
+    def media_feeds(self) -> dict[str, Any] | None:
+        """The live feeds and whether this Mac looks for NDI senders
+        (`Surface.media_feeds`); None: refused."""
+        got = self.api.media_feeds(self.me)
+        return got if isinstance(got, dict) else None
+
+    def media_outputs(self) -> list[dict[str, Any]]:
+        """The outputs this Mac may send over NDI (`Surface.media_outputs`)."""
+        got = self.api.media_outputs(self.me)
+        return got if isinstance(got, list) else []
+
+    def recorder(self) -> dict[str, Any] | None:
+        """The recorder as OUTPUT shows it (`Surface.recorder_read`); None: none."""
+        got = self.api.recorder_read(self.me)
+        return got if isinstance(got, dict) else None
+
+    def take_copy(self) -> dict[str, Any] | None:
+        """The panel's copy to the shared folder (`Surface.take_copy`): running,
+        or once landed or failed."""
+        return self.api.take_copy(self.me)
+
     # ---- writing ----
 
     def send(self, *commands: Command, label: str = "",
@@ -812,7 +853,9 @@ class _PanelDeck:
     """The deck a panel's own client lands on: its registry, the Learn, the
     playlist, the clock, the meta controller, the device list, the band patches'
     control, the displays' rows, the renderer, view and loaded patch the panel
-    holds and its router's lanes; no table, so no performer."""
+    holds and its router's lanes; no table, so no performer. The media verbs
+    and reads reach the panel's media folder and channels, device list,
+    outputs, recorder, audio engine and home."""
 
     table = None
 
@@ -862,6 +905,30 @@ class _PanelDeck:
     @property
     def loaded_patch(self) -> Any:
         return getattr(getattr(self.panel, "library", None), "loaded_patch", None)
+
+    @property
+    def media(self) -> Any:
+        return getattr(getattr(self.panel, "media", None), "state", None)
+
+    @property
+    def folder(self) -> Any:
+        return getattr(getattr(self.panel, "media", None), "folder", None)
+
+    @property
+    def outputs(self) -> Any:
+        return getattr(self.panel, "outputs", None)
+
+    @property
+    def recorder(self) -> Any:
+        return getattr(self.panel, "recorder", None)
+
+    @property
+    def audio(self) -> Any:
+        return getattr(self.panel, "audio", None)
+
+    @property
+    def home(self) -> Any:
+        return getattr(self.panel, "publish_home", None)
 
 
 def layout_of(panel: Any) -> Layout:

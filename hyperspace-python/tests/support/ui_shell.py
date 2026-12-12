@@ -30,7 +30,8 @@ class PanelDeck:
     gives the panel a Learn or another router gives it to the engine too); and
     the meta controller, device list, band patches' control and displays' rows the
     panel holds, which the app hands the engine (`Surface.meta`, `Surface.devices`,
-    `Surface.control`, `Surface.display_rows`)."""
+    `Surface.control`, `Surface.display_rows`), and the media folder and
+    channels, outputs, recorder, audio and home (`Surface.folder` …)."""
 
     def __init__(self, panel, reg, loaded_patch, clock):
         self.panel, self.reg, self.loaded_patch, self.clock = panel, reg, loaded_patch, clock
@@ -70,6 +71,30 @@ class PanelDeck:
     @property
     def displays(self):
         return getattr(self.panel, "displays", None)
+
+    @property
+    def media(self):
+        return getattr(getattr(self.panel, "media", None), "state", None)
+
+    @property
+    def folder(self):
+        return getattr(getattr(self.panel, "media", None), "folder", None)
+
+    @property
+    def outputs(self):
+        return getattr(self.panel, "outputs", None)
+
+    @property
+    def recorder(self):
+        return getattr(self.panel, "recorder", None)
+
+    @property
+    def audio(self):
+        return getattr(self.panel, "audio", None)
+
+    @property
+    def home(self):
+        return getattr(self.panel, "publish_home", None)
 
     @property
     def view(self):

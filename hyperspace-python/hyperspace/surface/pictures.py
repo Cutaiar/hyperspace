@@ -21,13 +21,19 @@ across processes would answer the same question with a surface or a stream.
 `render_error(surface, by, part)` is why a part of the client's deck's
 renderer draws its last good version: ``pattern``, the patterns' shader
 that does not compile, in its words; "" while it does.
+- ``channel``: media channel `id`'s picture as the client's deck's renderer
+  read it this frame, with its size; asked for each frame it is shown,
+  by the ``panel`` role alone.
+- ``thumb``: source `id`'s thumbnail from the media folder, with its size;
+  each asked for is made and handed to the renderer, inside a budget
+  (`media`); the ``panel`` role's alone, as the folder is.
 
 `effects(surface, by, query)` is what the effect picker lists: every effect
 file the client's deck's graph can add, each with the show's label, tip,
 family and whether it reads an aux picture, grouped by family and answering
 `query` (`previews.families`), and the one Enter takes.
 
-Imports `previews`; the surface is duck-typed."""
+Imports `previews` and the package's `media`; the surface is duck-typed."""
 
 from __future__ import annotations
 
@@ -37,10 +43,12 @@ from typing import Any
 
 from .. import previews
 from ..render import SWATCH
-from .refusal import BAD_COMMAND, REFUSED, Refusal
+from . import media
+from .clients import PANEL
+from .refusal import BAD_COMMAND, REFUSED, ROLE, Refusal
 
-EFFECT, SWATCH_KIND = "effect", "swatch"
-KINDS = (EFFECT, SWATCH_KIND)
+EFFECT, SWATCH_KIND, CHANNEL, THUMB = "effect", "swatch", "channel", "thumb"
+KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB)
 EFFECT_W, EFFECT_H = previews.PREVIEW_W, previews.PREVIEW_H
 SWATCH_W = SWATCH
 PARTS = ("pattern",)      # the renderer's parts `render_error` speaks for
@@ -61,14 +69,26 @@ def _kind(kind: Any) -> Refusal | None:
     return None
 
 
+def _panel(by: Any, kind: str) -> Refusal | None:
+    """A ``channel`` or ``thumb`` ask, and a thumbnail, are the ``panel`` role's."""
+    if by.role != PANEL:
+        return Refusal(ROLE, f"a {by.role} client may not ask for {kind} pictures")
+    return None
+
+
 def picture(surface: Any, by: Any, kind: str, pid: str,
             at: float | None = None) -> dict[str, Any] | None | Refusal:
     """Picture `pid` of `kind`: its texture's handle (``glo``) and the corners
-    of its cell (``uv0``, ``uv1``); None while it is not made yet."""
+    of its cell (``uv0``, ``uv1``), and for a channel or a thumbnail its
+    ``size``; None while it is not made yet."""
     if (why := _kind(kind)) is not None:
         return why
     if kind == SWATCH_KIND:
         return _swatch(surface, by, pid)
+    if kind == CHANNEL:
+        return media.channel_picture(surface, by, pid)
+    if kind == THUMB:
+        return _panel(by, kind) or media.thumb_picture(surface, by, pid)
     cache = _cache(surface)
     got = cache.picture(pid, at) if cache is not None else None
     if got is None:
@@ -82,6 +102,14 @@ def ask(surface: Any, by: Any, kind: str, ids: Iterable[str], play: str | None =
     loop: what the renderer makes next, inside its budget."""
     if (why := _kind(kind)) is not None:
         return why
+    if kind in (CHANNEL, THUMB) and (why := _panel(by, kind)) is not None:
+        return why
+    if kind == CHANNEL:
+        media.ask_channels(surface, by, ids)
+        return None
+    if kind == THUMB:
+        media.ask_thumbs(surface, by, ids)
+        return None
     if kind == SWATCH_KIND:
         want = getattr(_renderer(surface, by), "want_swatches", None)
         for node in dict.fromkeys(_node_mode(pid)[0] for pid in ids):

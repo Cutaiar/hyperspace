@@ -2699,6 +2699,10 @@ def main(argv: list[str] | None = None) -> None:
     api = control_api.Surface(meta=meta, audio=audio)
     api.devices, api.control = device_reg, control      # what a removal question asks over
     api.display_rows = panel.displays       # which display shows what, None with --laptop
+    # what the media verbs and reads reach besides: the folder, the outputs, the
+    # recorder and where this Mac's NDI out is kept (the audio engine is the surface's own)
+    api.folder, api.outputs = media.folder, panel.outputs
+    api.recorder, api.home = panel.recorder, panel.publish_home
     device_reg.clients = control_api.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, device_reg.clients, meta.panel_pointer,
