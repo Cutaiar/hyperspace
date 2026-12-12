@@ -170,3 +170,28 @@ def test_a_port_search_does_not_carry_over_to_the_next_drop(rig, monkeypatch):
     M.set_query(kit, ui_graph.LAND, "in 2")
     frame(panel, "graph")
     assert M.query(kit, ui_graph.LAND) == ""
+
+
+def test_the_effect_picker_tiles_the_engines_list_and_a_click_adds_the_effect(rig, monkeypatch):
+    # the tiles are the files the engine lists for the panel's deck, by family,
+    # and a click on one adds that effect as the menu's row did
+    from ui_driver import Driver
+
+    panel = rig.panel
+    frame(panel, "graph")
+    listed = panel.client.effects()
+    names = [t["name"] for _, group in listed["families"] for t in group]
+    assert names
+    st = ui_graph._state(panel)
+    fxpick.open_picker(st, "add", (400.0, 300.0))
+    d = Driver(step=lambda: frame(panel, "graph"))
+    d.record(monkeypatch.setattr)
+    d.run(d.wait(2))
+    assert st[fxpick.KEY]["up"]
+    drawn = [k.removeprefix("effects.pick.") for k in d.rects if k.startswith("effects.pick.")]
+    assert drawn == names
+    before = {n["file"] for n in rig.loaded_patch.graph.doc["nodes"] if n["kind"] == "effect"}
+    pick = next(n for n in names if n not in before)
+    d.run(d.click(f"effects.pick.{pick}"), d.wait(2))
+    after = [n["file"] for n in rig.loaded_patch.graph.doc["nodes"] if n["kind"] == "effect"]
+    assert pick in after and fxpick.KEY not in st

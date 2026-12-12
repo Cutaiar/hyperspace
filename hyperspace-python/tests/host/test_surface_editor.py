@@ -52,7 +52,7 @@ def ed(tmp_path, monkeypatch):
         d = Driver(step=lambda: frame(r.panel))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
-        r.reg["ui.page"].set(PAGE_KEYS.index("output"))
+        r.panel.go_page(PAGE_KEYS.index("output"))
         d.run(d.wait(3))
         r.d = d
         yield r
@@ -168,7 +168,7 @@ def test_leaving_the_section_closes_the_editor_and_its_test_card(ed):
     ed.surfaces.look()                                   # the loop's, each frame
     d.run(d.wait(1))
     assert ed.surfaces.shown("TV")[1] is True
-    ed.reg["ui.page"].set(PAGE_KEYS.index("seq"))
+    ed.panel.go_page(PAGE_KEYS.index("seq"))
     d.run(d.wait(2))
     ed.surfaces.look()
     ed.surfaces.look()

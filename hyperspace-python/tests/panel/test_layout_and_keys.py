@@ -178,7 +178,8 @@ def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
 
     d.run(d.key(imgui.Key.t), d.wait(4))
     assert st["open"] == set(ids[:3])                                 # the expanded stay expanded
-    assert not [k for k in pre.layout if k in set(ids)]               # every position forgotten
+    placed = ui_graph.own_layout(r.panel).placed(pre)
+    assert not [k for k in placed if k in set(ids)]                   # every position forgotten
     assert st["said"].startswith("laid out") and "collapsed" not in st["said"]
     assert (st["zoom"], st["pan"], st["seen_rect"]) == (zoom, pan, rect)   # zoom and place stay
 
@@ -230,7 +231,9 @@ def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
 
 
 
-def test_undoing_a_tidy_puts_the_positions_back_and_leaves_the_expanded_nodes_expanded(canvas):
+def test_a_tidy_is_the_panels_own_and_leaves_no_undo_step(canvas):
+    """A tidy forgets the positions on this panel alone: the engine's map keeps
+    the file's, no undo step is pushed, and the expanded nodes stay expanded."""
     r, d, _seen = canvas
     st, pre = _st(r), r.lib.loaded_patch
     u = undo.Undo(r.reg, r.router.table, marks=Marks(r.lib))
@@ -245,14 +248,13 @@ def test_undoing_a_tidy_puts_the_positions_back_and_leaves_the_expanded_nodes_ex
         d.run(d.wait(3))
 
         d.run(d.key(imgui.Key.t), d.wait(4))
-        assert not [k for k in pre.layout if k in muddle]
-        assert st["open"] == set(ids[:3])
-
-        assert u.undo()
-        d.run(d.wait(3))
+        u.tick(3.0)
+        u.tick(3.0 + undo.SETTLE_S + 0.1)
+        placed = ui_graph.own_layout(r.panel).placed(pre)
+        assert not [k for k in placed if k in muddle]
         assert {k: pre.layout[k] for k in muddle} == muddle
         assert st["open"] == set(ids[:3])
-        assert all(tuple(st["applied"][nid]) == tuple(xy) for nid, xy in muddle.items())
+        assert u.stack == []
     finally:
         undo.install(None)
 

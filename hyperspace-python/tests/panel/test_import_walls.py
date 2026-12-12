@@ -39,7 +39,7 @@ def _is_ui(module: str) -> bool:
     return module == "ui" or module.startswith("ui_")
 
 
-PANEL_LIBRARIES = ("dkit", "imgui_gl", "fonts")
+PANEL_LIBRARIES = ("dkit", "imgui_gl", "fonts", "pinch")
 
 
 def test_the_edit_layer_imports_no_imgui_and_no_panel_library():

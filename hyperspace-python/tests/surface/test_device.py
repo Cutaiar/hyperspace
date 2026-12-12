@@ -325,50 +325,57 @@ def test_a_batch_whose_landing_raises_is_answered_failed_and_the_queue_goes_on(r
     assert rig.reg["shape.1.bright"].norm == pytest.approx(0.6)
 
 
-def test_an_edit_that_closes_a_mixed_ramps_deck_step_leaves_its_meta_step_held_to_the_end(rig):
+def test_a_ramp_on_a_deck_and_a_meta_param_is_one_step_on_each_stack_closed_when_it_lands(rig):
     undo.install(rig.undo)
     _frame(rig, SETTLE)
     panel = rig.api.hello("panel", role=surface.PANEL)
     smooth = rig.reg["hands.smooth"]
     _send(rig, panel, _ramp("shape.1.bright", norm=1.0, over=0.5),
           _ramp("hands.smooth", norm=0.0 if smooth.norm > 0.5 else 1.0, over=0.5), label="both")
-    _frame(rig, 5)
-    assert rig.undo.keeping and rig.meta_undo.keeping
-    undo.push_on(rig.reg, "an edit")
-    assert not rig.undo.keeping and rig.meta_undo.keeping
-    _frame(rig, 40)
-    assert rig.api.glides == [] and not rig.meta_undo.keeping
+    _frame(rig)
+    assert not rig.undo.keeping and not rig.meta_undo.keeping
+    assert rig.undo._open is None and rig.meta_undo._open is None
+    assert labels(rig)[-1] == "panel: both" and rig.meta_undo.stack[-1].label == "panel: both"
+    _frame(rig, 40 + SETTLE)
+    assert rig.api.glides == []
+    assert labels(rig).count("panel: both") == 1 and labels(rig)[-1] == "panel: both"
     _send(rig, panel, _set("hands.smooth", norm=0.5), label="later")
-    _frame(rig, SETTLE)
+    _frame(rig)
     assert [s.label for s in rig.meta_undo.stack][-2:] == ["panel: both", "panel: later"]
 
 
-@pytest.mark.parametrize("during", ["set", "take-over", "cancel-other"])
-def test_what_comes_during_a_ramp_joins_its_step_so_an_undo_never_rewinds_it_halfway(rig, during):
+@pytest.mark.parametrize("during", ["set", "take-over", "cancel"])
+def test_what_comes_during_a_ramp_is_a_step_of_its_own_and_undoes_alone(rig, during):
     undo.install(rig.undo)
     _frame(rig, SETTLE)
     t = rig.api.hello("telephone")
     bright, speed = rig.reg["shape.1.bright"], rig.reg["shape.1.speed"]
+    alpha = rig.reg["shape.1.lines_alpha"]
     bright.set_norm(0.0)
     speed.set_norm(0.0)
-    alpha_was = rig.reg["shape.1.lines_alpha"].norm
+    alpha_was = alpha.norm
     _frame(rig, SETTLE)
     _send(rig, t, _ramp("shape.1.bright", norm=1.0, over=1.0), _ramp("shape.1.speed", norm=1.0, over=1.0),
           label="up")
     _frame(rig, 20)
     if during == "set":
-        alpha = rig.reg["shape.1.lines_alpha"]
-        _send(rig, t, _set("shape.1.lines_alpha", norm=0.2 if alpha.norm > 0.5 else 0.8))
+        _send(rig, t, _set("shape.1.lines_alpha", norm=0.2 if alpha_was > 0.5 else 0.8), label="during")
     elif during == "take-over":
-        _send(rig, t, _ramp("shape.1.bright", norm=0.5, over=0.5))
+        _send(rig, t, _ramp("shape.1.bright", norm=0.5, over=0.5), label="during")
     else:
-        _send(rig, t, Command("cancel", "shape.1.bright"))
+        _send(rig, t, Command("cancel", "shape.1.bright"), label="during")
+    _frame(rig)
+    held = bright.norm
     _frame(rig, 80 + SETTLE)
     assert rig.api.glides == [] and not rig.undo.keeping
-    assert labels(rig).count("telephone: up") == 1 and labels(rig)[-1] == "telephone: up"
+    assert labels(rig)[-2:] == ["telephone: up", "telephone: during"]
+    assert speed.norm == pytest.approx(1.0)
+    assert bright.norm == pytest.approx({"set": 1.0, "take-over": 0.5, "cancel": held}[during])
+    rig.undo.undo()                                 # the step sent during the ramp, alone
+    assert alpha.norm == pytest.approx(alpha_was)
+    assert (bright.norm, speed.norm) == pytest.approx((1.0, 1.0))
     rig.undo.undo()
     assert (bright.norm, speed.norm) == pytest.approx((0.0, 0.0), abs=1e-6)
-    assert rig.reg["shape.1.lines_alpha"].norm == pytest.approx(alpha_was)
 
 
 def test_a_ramp_made_first_on_a_latched_stack_is_reached_by_the_undo_key(rig):
