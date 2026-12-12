@@ -6,7 +6,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from imgui_bundle import imgui
-from support.ui_shell import NARROW_CONTROL, build_rig, frame, rig  # noqa: F401
+from support.ui_shell import NARROW_CONTROL, build_rig, deck_of, frame, rig  # noqa: F401
 
 from hyperspace import apc40, placement, ui, ui_desk, ui_pad
 from hyperspace.app import CONTROL_SIZE
@@ -31,7 +31,8 @@ COLUMNS = [(True, False), (False, True), (True, True)]
 
 def test_controls_fills_the_window_or_sits_right_of_the_column(tmp_path):
     with build_rig(tmp_path) as r:
-        fresh = Panel(r.panel.control, r.panel.audio, r.view, registry=r.reg)
+        fresh = Panel(r.panel.control, r.panel.audio, registry=r.reg)
+        fresh.view = r.view
         assert ui.PAGE_KEYS[fresh.page] == "graph" and not fresh.desk
         fresh.router = r.router
         imgui.new_frame()
@@ -188,7 +189,7 @@ def test_the_footer_rates_are_whole_and_read_twice_a_second(rig):  # noqa: F811
     assert panel._rates(120.4, now=3.0) == ("120 FPS", "")      # a clock that went back reads again
     # the dream worker's own rate beside it, only while it is finishing steps
     worker = NS(stats=lambda: {"hz": 6.6})
-    panel.renderer = NS(fx=NS(dream_source=worker))
+    deck_of(panel).renderer = NS(fx=NS(dream_source=worker))
     assert panel._rates(60.0, now=20.0) == ("60 FPS", "dream 7 FPS")
     worker.stats = lambda: {"hz": 0.0}
     assert panel._rates(60.0, now=30.0) == ("60 FPS", "")

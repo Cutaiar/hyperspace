@@ -102,8 +102,9 @@ class FacesRig(PageRig):
 @contextmanager
 def faces_page(tmp_path, monkeypatch):
     rig = FacesRig(tmp_path, monkeypatch)
-    rig.panel.router = Router(rig.reg, Bindings([]))
-    give_client(rig.panel, rig.reg, control=rig.panel.control)
+    rig.router = Router(rig.reg, Bindings([]))
+    rig.deck = give_client(rig.panel, rig.reg, control=rig.panel.control, router=rig.router,
+                           view=rig.panel.view, renderer=rig.panel.renderer)[0].deck
     rig.reg["shape.1.faces"].set(True)
     try:
         yield rig

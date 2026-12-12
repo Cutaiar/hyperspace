@@ -56,8 +56,8 @@ def rows(panel) -> None:
 def with_router(rig, tmp_path):
     table = Bindings.factory(path=routing.bindings_path(tmp_path))
     table.set_routes(legacy6_routes())     # a house preset's performer rows
-    rig.panel.router = Router(rig.reg, table)
-    return rig.panel.router
+    rig.router = rig.deck.router = Router(rig.reg, table)
+    return rig.router
 
 
 def pad_edit(rig) -> graphview.Edit:
@@ -172,8 +172,8 @@ def bank_rig(tmp_path):
     envelope.register(reg, envs, clock)
     sequencer.register(reg, seq, clock)
     lib.attach(reg)
-    panel = Panel(control, audio, view, bank=lib.install, registry=reg, library=lib)
-    panel.clock, panel.lfos, panel.envs, panel.seq = clock, lfos, envs, seq
+    panel = Panel(control, audio, bank=lib.install, registry=reg, library=lib)
+    panel.clock, panel.view, panel.envs, panel.seq = clock, view, envs, seq
     try:
         yield NS(panel=panel, reg=reg, clock=clock, lfos=lfos, envs=envs, seq=seq)
     finally:

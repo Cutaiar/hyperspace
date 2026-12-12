@@ -16,6 +16,7 @@ import json
 import os
 
 from imgui_bundle import imgui
+from support.ui_shell import deck_of
 
 from hyperspace import graphview, ui_graph
 
@@ -64,6 +65,6 @@ def script(d, panel):
     yield from _wait(120)
     _mark("effects")
     # Bloom switched off: it made nothing from the next frame
-    panel.reg["bloom.1.on"].set(False)
+    deck_of(panel).reg["bloom.1.on"].set(False)
     yield from _wait(40)
     _mark("bloom-off")

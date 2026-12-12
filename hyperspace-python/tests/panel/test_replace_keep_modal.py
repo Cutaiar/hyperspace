@@ -11,7 +11,7 @@ from imgui_bundle import imgui
 from support.paired_axes import ScriptedPad, clear_pad_rows
 from support.paired_axes import rig as axes_rig  # noqa: F401
 from support.routing import legacy6_routes
-from support.ui_shell import SHAPE_BODY, frame
+from support.ui_shell import SHAPE_BODY, deck_of, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import devices, graphmodel, graphview, routing, ui_client, ui_graph, ui_routing
@@ -40,17 +40,17 @@ def rig(axes_rig):  # noqa: F811
 @pytest.fixture()
 def shell(shell_rig, tmp_path):  # noqa: F811
     table = Bindings.factory(path=routing.bindings_path(tmp_path))
-    shell_rig.panel.router = Router(shell_rig.reg, table)
-    shell_rig.panel.learn = Learn(shell_rig.reg, table)
+    shell_rig.router = shell_rig.deck.router = Router(shell_rig.reg, table)
+    shell_rig.deck.learn = Learn(shell_rig.reg, table)
     return NS(panel=shell_rig.panel, reg=shell_rig.reg, table=table,
-              learn=shell_rig.panel.learn)
+              learn=shell_rig.deck.learn)
 
 
 def _with_router(rig, tmp_path):
     table = Bindings.factory(path=routing.bindings_path(tmp_path))
     table.set_routes(legacy6_routes())     # a house preset's performer rows
-    rig.panel.router = Router(rig.reg, table)
-    return rig.panel.router
+    rig.router = rig.deck.router = Router(rig.reg, table)
+    return rig.router
 
 
 # ---- the roads to a pair ----
@@ -188,7 +188,7 @@ def _the_replace_prompt(rig, tmp_path, monkeypatch):
     ui_routing.answer(panel, False)
     assert speed.target == "shape.1.speed" and table.owner("shape.1.bright") is cur
     # a hand learn the Learn object holds is the same question, answered through it
-    lrn = panel.learn = Learn(reg, table)
+    lrn = deck_of(panel).learn = Learn(reg, table)
     lrn.arm("shape.1.bright")
     lrn.learn_source("hand:1", when="hand:18")
     assert lrn.pending is not None

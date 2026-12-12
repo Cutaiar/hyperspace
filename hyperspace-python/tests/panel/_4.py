@@ -149,8 +149,8 @@ def lfo_rig(tmp_path):
     tempo.register(reg, clock)
     lfo.register(reg, lfos, clock)
     lib.attach(reg)
-    panel = Panel(control, audio, view, bank=lib.install, registry=reg, library=lib)
-    panel.clock, panel.lfos = clock, lfos
+    panel = Panel(control, audio, bank=lib.install, registry=reg, library=lib)
+    panel.clock, panel.view = clock, view
     panel.router = Router(reg, Bindings())          # the bank the LFO read finds the voices in
     panel.router.use_lfos(lfos, clock)
     try:

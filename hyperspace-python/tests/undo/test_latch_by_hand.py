@@ -68,8 +68,9 @@ class Screen:
 
     def __init__(self, rig, monkeypatch):
         self.rig = rig
-        self.panel = Panel(rig.r.control, rig.r.audio, rig.r.view, bank=rig.lib.install,
+        self.panel = Panel(rig.r.control, rig.r.audio, bank=rig.lib.install,
                            registry=rig.one.reg, library=rig.lib)
+        self.panel.view = rig.r.view
         self.d = Driver()
         self.d.record(monkeypatch.setattr)
         self.body = lambda: None

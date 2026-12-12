@@ -5,6 +5,7 @@ deck, loads on the other deck, the meta controller's rows and players."""
 import json
 
 import pytest
+from support.ui_shell import deck_of, panel_on
 from support.undo_stacks import bases, go, here_is_meta
 
 from hyperspace import routing, undo
@@ -13,7 +14,6 @@ from hyperspace.players import UNPLUGGED
 from hyperspace.routing import Binding
 from hyperspace.surfacelist import Kept, SurfaceList
 from hyperspace.surfaces import NONE, Slice, Surface
-from hyperspace.ui import Panel
 from undo._2 import pointed, stacks  # noqa: F401
 
 PANEL_HANDLES = ("reg", "view", "renderer", "router", "learn", "undo", "lfos", "envs", "seq")
@@ -172,31 +172,19 @@ def test_undo_in_a_meta_section_never_moves_a_deck(stacks, which):
 def test_pointing_the_panel_at_deck_2_installs_deck_2s_stack(pointed):
     rig = pointed
     meta, one, two = rig.meta, rig.one, rig.two
-    panel, lib = _panel(rig), rig.r.lib
+    panel, lib = panel_on(meta), rig.r.lib
     for h in PANEL_HANDLES:
-        assert getattr(panel, h) is getattr(one, h), h
-    assert panel.deck is one and lib.loaded_patch is one.loaded_patch and lib.reg is one.reg
+        assert getattr(deck_of(panel), h) is getattr(one, h), h
+    assert deck_of(panel) is one and lib.loaded_patch is one.loaded_patch and lib.reg is one.reg
     meta.point_panel(two)
     for h in PANEL_HANDLES:
-        assert getattr(panel, h) is getattr(two, h), h
-    assert panel.deck is two and lib.loaded_patch is two.loaded_patch and lib.reg is two.reg
+        assert getattr(deck_of(panel), h) is getattr(two, h), h
+    assert deck_of(panel) is two and lib.loaded_patch is two.loaded_patch and lib.reg is two.reg
     assert undo.installed() is two.undo
     # the controllers and the outputs stayed: the desk's rows; only its learn follows
     assert rig.r.midi.reg is one.reg and rig.r.midi.table is one.table
     assert rig.r.midi.learner is two.learn
     assert meta.on_air is one
-
-
-def _panel(rig) -> Panel:
-    """A `Panel` with no imgui: its handles as `main` assigns them, then its pointer."""
-    one = rig.one
-    panel = Panel.__new__(Panel)
-    panel.reg, panel.view, panel.renderer = one.reg, one.view, one.renderer
-    panel.router, panel.learn, panel.undo = one.router, one.learn, one.undo
-    panel.lfos, panel.envs, panel.seq = one.lfos, one.envs, one.seq
-    panel.deck, panel.library = one, rig.r.lib
-    panel.pointer = rig.meta.panel_pointer
-    return panel
 
 
 def test_in_a_playlist_section_cmd_z_says_nothing_is_on_a_stack(stacks):

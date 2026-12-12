@@ -1302,11 +1302,13 @@ def _buttons_down() -> bool:
 
 
 class _PanelDeck:
-    """The deck a panel's own client lands on: its registry, the Learn, the
-    playlist, the clock, the sequencer and the envelopes, the meta controller,
-    the device list (`HeldDevices` when it holds none), the band patches'
-    control, the displays' rows, the pad, renderer, view and loaded patch the
-    panel holds and its router's lanes, the hot reloader, stall log, fade
+    """The deck a panel's own client lands on: the registry the panel was
+    built with (`Panel.reg`); the router (its lanes), Learn, renderer, view,
+    sequencer and envelopes its host set on the panel as plain attributes,
+    which `ui.Panel` declares none of; and the playlist, the clock, the meta
+    controller, the device list (`HeldDevices` when it holds none), the band
+    patches' control, the displays' rows, the pad and the loaded patch the
+    panel holds, the hot reloader, stall log, fade
     and desk the SYSTEM page reads, and the render watch the banner reads; no table, so no performer. The media verbs
     and reads reach the panel's media folder and channels, device list,
     outputs, recorder, audio engine and home; the OUTPUT page's read, its

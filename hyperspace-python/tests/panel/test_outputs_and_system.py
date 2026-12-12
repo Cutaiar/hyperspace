@@ -150,7 +150,7 @@ def test_the_footer_names_a_black_output_and_a_dim(rig, monkeypatch):  # noqa: F
     said.clear()
     frame(rig.panel, SHAPE_BODY)
     assert "·  dim black" in said
-    rig.panel.renderer = NS(dim_error="dim: Error: refused", pattern_error="")
+    rig.deck.renderer = NS(dim_error="dim: Error: refused", pattern_error="")
     said.clear()
     frame(rig.panel, "output")
     assert "dim: Error: refused — the picture is not dimmed" in said

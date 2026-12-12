@@ -129,7 +129,7 @@ def test_a_free_control_shows_the_apps_built_in_job_in_grey(rig):  # noqa: F811
     row = table.add(Binding("axis:LX", "shape.1.bright", "push", 0.5))
     _fresh(panel)
     b = ui_pad.mapped(panel)["axis:LX"]
-    assert ui_pad.says(panel, lx, b) == panel.reg["shape.1.bright"].label
+    assert ui_pad.says(panel, lx, b) == deck_of(panel).reg["shape.1.bright"].label
     table.remove(row)
 
     # a Joy-Con's stick with the totem off says what it does, and shows no dial
@@ -319,7 +319,7 @@ def test_every_view_draws_every_pad_in_the_same_room_and_never_scrolls(rig, monk
     assert len(labels) == len(lit)
     assert set(ui_pad.BUILT_IN.values()) <= set(labels)
     assert {c.glyph for c in layout.LAYOUT} <= set(got["texts"])
-    assert panel.reg["shape.1.form"].label in " ".join(labels)
+    assert deck_of(panel).reg["shape.1.form"].label in " ".join(labels)
     imgui.get_io().display_size = imgui.ImVec2(*NARROW_CONTROL)
     rig.panel.open = True
     got = pad_frames(rig, monkeypatch)

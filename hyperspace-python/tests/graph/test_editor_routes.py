@@ -170,8 +170,8 @@ def test_route_from_lists_what_may_drive_the_param(banks, rig, monkeypatch):  # 
     assert drawn_route_from(panel, reg["t.fixed"]) == ([], [])
     # the shared menu: the panel's own Learn items draw it, on the FX page's glimmer
     p = rig.panel
-    p.learn = Learn(rig.reg, rig.router.table, lane=rig.router.lane)
-    rig.router.use_lfos(p.lfos, p.clock)
+    rig.deck.learn = Learn(rig.reg, rig.router.table, lane=rig.router.lane)
+    rig.router.use_lfos(rig.lfos, p.clock)
     seen = []
     real = ui_graph.route_from_menu
     monkeypatch.setattr(ui_graph, "route_from_menu",
@@ -376,7 +376,7 @@ def test_a_canvas_route_is_a_row_of_the_patch_table_and_not_of_bindings(rig, mon
 
 def test_learn_from_a_port_lands_as_a_cable(rig, monkeypatch):
     panel, table = rig.panel, rig.router.table
-    panel.learn = Learn(rig.reg, table, lane=rig.router.lane)
+    rig.deck.learn = Learn(rig.reg, table, lane=rig.router.lane)
     p = free_param(rig, centred=False)
     frame(panel, "graph")
     st = ui_graph._state(panel)
@@ -392,14 +392,14 @@ def test_learn_from_a_port_lands_as_a_cable(rig, monkeypatch):
     ui_client.frame(panel)                                # the arm lands in the next frame's slot
     monkeypatch.undo()
     assert seen == [(p.id, p.id)]
-    assert (panel.learn.learning, panel.learn.want) == (p.id, "hand:right")
-    panel.learn.learn_source("hand:right.y")              # the hand moves
+    assert (rig.deck.learn.learning, rig.deck.learn.want) == (p.id, "hand:right")
+    rig.deck.learn.learn_source("hand:right.y")              # the hand moves
     frame(panel, "graph")
     view = ui_graph._state(panel)["view"]
     c = next(c for c in cables(view) if c.dst_port == f"mod:{p.id}")
     assert c.ref.key == row_key(table.owner(p.id)) and c.ref.source == "hand:right.y"
     # the pin's menu with the learn armed draws Cancel; another pin just says what it is
-    panel.learn.arm(p.id, "hand:right")
+    rig.deck.learn.arm(p.id, "hand:right")
     armed = ui_menu.Menu("t.armed")
     ui_graph._pin_menu(panel, view, f"mod:{p.id}", armed)
     assert armed.labels() == ["Cancel learn"], armed.labels()

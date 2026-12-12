@@ -102,7 +102,7 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     route = e.connect(f"out:{m.address}", f"mod:{p.id}")
     assert route.source == m.address
     # a second modifier reading the first, to see it bridged too
-    m2 = table.add_modifier("smooth", (m.address,), rig.panel.reg)
+    m2 = table.add_modifier("smooth", (m.address,), rig.reg)
     ui_graph.remove_node(panel, m.id)
     # deleting it closes the chain over it: what fed its first input feeds
     # what read it - the route and the other modifier's input
@@ -110,20 +110,20 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     assert route.source == "lane@analyzer:0" and route.target == p.id
     assert table.modifier(m2.id).inputs[0] == "lane@analyzer:0"
     # with nothing in its first input, a route on its lane is left dormant
-    m3 = table.add_modifier("smooth", (), rig.panel.reg)
+    m3 = table.add_modifier("smooth", (), rig.reg)
     q = _free_param(rig, centred=False)
     dormant = table.add(Binding(m3.address, q.id, "position", 0.5))
     ui_graph.remove_node(panel, m3.id)
     assert table.modifier(m3.id) is None and dormant.source == m3.address
     # a loop through it (a -> b -> a): b is never left reading its own lane
-    a = table.add_modifier("smooth", (), rig.panel.reg)
-    b = table.add_modifier("smooth", (a.address,), rig.panel.reg)
-    table.set_modifier_input(a.id, 0, b.address, rig.panel.reg)
+    a = table.add_modifier("smooth", (), rig.reg)
+    b = table.add_modifier("smooth", (a.address,), rig.reg)
+    table.set_modifier_input(a.id, 0, b.address, rig.reg)
     ui_graph.remove_node(panel, a.id)
     assert table.modifier(b.id).inputs[0] == ""
     # a threshold makes a trigger of a value: what read its trigger is not
     # handed the value - its route is left dormant
-    t = table.add_modifier("threshold", ("lane@analyzer:0",), rig.panel.reg)
+    t = table.add_modifier("threshold", ("lane@analyzer:0",), rig.reg)
     r = _free_param(rig, centred=False)
     fires = table.add(Binding(t.address, r.id, "position", 0.5))
     ui_graph.remove_node(panel, t.id)

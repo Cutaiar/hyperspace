@@ -17,6 +17,7 @@ from support.ui_shell import (
     _learn_over,
     _selected_frame,
     build_rig,
+    deck_of,
     frame,
     menu,
     page_frame,
@@ -458,7 +459,7 @@ def _lists_and_unbinds_with_no_midi_adapter(rig, monkeypatch):
     assert "shape.1.bright" in lrn.last
     # a panel with no learn object: the lines, and no Unbind
     table.bindings.append(Binding("cc:0:48", "shape.1.bright", "abs", layer="preset"))
-    panel.learn = None
+    deck_of(panel).learn = None
     lines, items = menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
     assert lines[0] == "shape.1.bright" and len(lines[1:]) >= len(desk("shape.1.bright"))
     assert not any(i.startswith("Unbind") for i in items)
@@ -498,8 +499,8 @@ def test_unbind_removes_exactly_what_is_bound(case, tmp_path, monkeypatch):
 def _with_router(rig, tmp_path):
     table = Bindings.factory(path=routing.bindings_path(tmp_path))
     table.set_routes(legacy6_routes())     # a house preset's performer rows
-    rig.panel.router = Router(rig.reg, table)
-    return rig.panel.router
+    rig.router = rig.deck.router = Router(rig.reg, table)
+    return rig.router
 
 
 def _lands_at_lane_depth(rig, monkeypatch, tmp_path):

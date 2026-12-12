@@ -16,6 +16,7 @@ from support.ui_shell import (
     SHAPE_BODY,
     _selected_frame,
     build_rig,
+    deck_of,
     frame,
     with_instances,
 )
@@ -125,7 +126,7 @@ def _macro(tmp_path, monkeypatch):
         ])
         table.set_macros({"macro.2": {"subs": [
             {"depth": {"source": "lane@analyzer:0", "target": "shape.1.bright"}, "from": 0.0, "to": 1.0}]}})
-        router = panel.router = Router(reg, table)
+        router = deck_of(panel).router = Router(reg, table)
         ui_client.of(panel).frame()
         (row, _) = ui_client.of(panel).routing()["routes"]
         assert row["scaled"] == ["macro.2"]
@@ -163,7 +164,7 @@ def _live_route_row(tmp_path, monkeypatch):
         panel, reg, chain = r.panel, r.reg, r.chain
         # one route only: the factory table's push rows on the rotation rates would each draw
         # a ghost bar under a live lane; one row keeps the count about this row
-        router = panel.router = Router(reg, Bindings([Binding("lane@analyzer:1", "shape.1.bright",
+        router = deck_of(panel).router = Router(reg, Bindings([Binding("lane@analyzer:1", "shape.1.bright",
                                                               "push", 0.5)]))
         chain.out[:] = 0.0
         chain.out[1] = CEIL * 0.5
@@ -225,9 +226,9 @@ def _readout_of_a_fader(tmp_path, monkeypatch):
         tipped = ui_client.ParamView({**v.rec, "tip": "How bright."}, v.e)   # a tip goes first
         hint = panel._hint(tipped, v)
         assert hint.startswith(tipped.tip) and hint.endswith(line)
-        panel.router = Router(reg, Bindings([Binding("hand:0", "shape.1.bright", "push", 0.3)]))
-        panel.router.feed("hand", [1.0])
-        panel.router.modulate()
+        deck_of(panel).router = Router(reg, Bindings([Binding("hand:0", "shape.1.bright", "push", 0.3)]))
+        deck_of(panel).router.feed("hand", [1.0])
+        deck_of(panel).router.modulate()
         reg.apply()
         v = panel._view(bright.id)
         performer = panel._performer(v)
@@ -235,7 +236,7 @@ def _readout_of_a_fader(tmp_path, monkeypatch):
         base_text, effective_text = bright.fmt(bright.base), bright.fmt(bright.value)
         line = panel._mod_line(v)                              # the push moved the effective
         assert performer in line and base_text in line and effective_text in line
-        panel.router.labels["hand"] = ["L height"]             # the adapter's name for it
+        deck_of(panel).router.labels["hand"] = ["L height"]             # the adapter's name for it
         assert "L height" in panel._performer(v) and "hand 0" not in panel._performer(v)
         speed = panel._view("shape.1.speed")
         assert panel._performer(speed) == ""                   # owned by nothing

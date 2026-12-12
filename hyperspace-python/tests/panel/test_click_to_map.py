@@ -12,7 +12,7 @@ import pytest
 from imgui_bundle import imgui
 from support.routing import legacy6_routes
 from support.ui_desk import _control
-from support.ui_shell import SHAPE_BODY, _click, _learn_over, frame, rig  # noqa: F401
+from support.ui_shell import SHAPE_BODY, _click, _learn_over, deck_of, frame, rig  # noqa: F401
 
 from hyperspace import apc40, routing, ui, ui_desk, ui_pane, ui_routing
 from hyperspace.app import CONTROL_SIZE
@@ -489,18 +489,18 @@ def _fine_control() -> apc40.Control:
 
 def _fine_is_no_target(rig, monkeypatch, tmp_path):
     panel, table = rig.panel, rig.router.table
-    panel.learn = Learn(panel.reg, table)
+    deck_of(panel).learn = Learn(deck_of(panel).reg, table)
     c = _fine_control()
     before = len(table.bindings)
     assert "tenth" in desks.mappable(table, c.source)
     ui_desk.click(panel, c)
     frame(panel)
-    assert panel.learn.control is None and desks.FINE_OWNS in panel.learn.last
-    panel.learn.arm("shape.1.speed", "desk")
+    assert deck_of(panel).learn.control is None and desks.FINE_OWNS in deck_of(panel).learn.last
+    deck_of(panel).learn.arm("shape.1.speed", "desk")
     ui_desk.click(panel, c)
     frame(panel)
-    assert len(table.bindings) == before and panel.learn.learning == "shape.1.speed"
-    panel.learn.arm(None)
+    assert len(table.bindings) == before and deck_of(panel).learn.learning == "shape.1.speed"
+    deck_of(panel).learn.arm(None)
 
 
 def _shift_and_save_are_no_desk_target(rig, monkeypatch, tmp_path):
@@ -509,7 +509,7 @@ def _shift_and_save_are_no_desk_target(rig, monkeypatch, tmp_path):
     `desk.save` would latch it, and every bank pad's tap would then make a new loadable patch."""
     table = routing.Bindings.factory(path=routing.bindings_path(tmp_path))
     table.set_routes(legacy6_routes())
-    rig.panel.router = routing.Router(rig.reg, table)
+    rig.router = rig.deck.router = routing.Router(rig.reg, table)
     routing.register_desk(rig.reg, table)
     reg = rig.reg
     assert not ui_routing.desk_target(reg[routing.SHIFT_PARAM])

@@ -66,7 +66,7 @@ def panel_edit(panel, *, step=True):
     deck = api.deck_of(by)
     e = nodes.edit_on(api, deck, False)
     e.view = graphread.live(api, by, deck)
-    e.render = getattr(getattr(panel, "renderer", None), "_graph", None)
+    e.render = getattr(getattr(deck, "renderer", None), "_graph", None)
     e.push = (lambda label: undo.push(label, load=True)) if step else None
     client.forget_graph()
     return e

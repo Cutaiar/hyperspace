@@ -46,7 +46,7 @@ def two_cable_rig(rig):
         nodes=[{"kind": "effect", "file": "wobble", "instance": 2}])))
     rig.lib.load("loadable", "Two")
     gs = rig.lib.loaded_patch.graph
-    rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
+    rig.deck.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
                                                    effects=("acid", "wobble.2")))
     frame(rig.panel, "graph")
     st = ui_graph._state(rig.panel)
@@ -71,7 +71,7 @@ def drag_rig(rig, monkeypatch, *pairs, nodes=(), effects=("acid", "wobble.2"), o
         **({"layout": layout} if layout else {}))
     rig.lib.load("loadable", "Drag")
     gs = rig.lib.loaded_patch.graph
-    rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
+    rig.deck.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
                                                    effects=effects))
     imgui.get_io().display_size = imgui.ImVec2(1600, 1000)
     rig.panel.desk = False

@@ -62,7 +62,7 @@ def _with_seq(r):
     envs, seq = envelope.Envelopes(), sequencer.Sequencer()
     envelope.register(r.reg, envs, r.panel.clock)
     sequencer.register(r.reg, seq, r.panel.clock)
-    r.panel.envs, r.panel.seq = envs, seq
+    r.deck.envs, r.deck.seq = envs, seq
 
 
 def _tabs() -> tuple[str, ...]:
@@ -536,7 +536,7 @@ def _every_ghost_line(rig) -> None:
                    ("hands.1.style", 4)):
         rig.reg[pid].set(v)
     rig.panel.hands.cfg["mode"] = "screentop"
-    rig.panel.renderer = NS(made_ghosts=lambda: {"hands.1": NS(error=LONG_GHOST_ERROR)})
+    rig.deck.renderer = NS(made_ghosts=lambda: {"hands.1": NS(error=LONG_GHOST_ERROR)})
 
 
 def _ghost_rects(rig, monkeypatch, display, panel_w):

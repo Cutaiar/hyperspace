@@ -52,5 +52,5 @@ def test_a_chip_sets_the_switchs_select_by_choice(rig, monkeypatch):
     assert lit[1] and not lit[2]
     client.frame()
     frame(rig.panel, "graph")
-    assert rig.panel.reg[pid].value == 2
+    assert rig.reg[pid].value == 2
     assert client.said == ""

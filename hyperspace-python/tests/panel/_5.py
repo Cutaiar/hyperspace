@@ -114,8 +114,8 @@ def node_window(shell, deck_rows, *, away=False, model=None):
     io = StandIn(model)
     panel.pad = io
     panel.devices = devices.DeviceRegistry(
-        devices=[devices.PadDevice(ROLE, {}, devices.Context(reg=panel.reg), io=io)],
-        ctx=devices.Context(reg=panel.reg))
+        devices=[devices.PadDevice(ROLE, {}, devices.Context(reg=deck_of(panel).reg), io=io)],
+        ctx=devices.Context(reg=deck_of(panel).reg))
     table = deck_of(panel).router.table
     table.node_desk = SimpleNamespace(
         rows=lambda role=None: deck_rows if role == ROLE else [],

@@ -9,7 +9,12 @@ import pytest
 from imgui_bundle import imgui
 from support.meta_controller import _pointed
 from support.node_desk import K1
-from support.ui_shell import deck_of, frame, rig  # noqa: F401 — the headless panel fixture
+from support.ui_shell import (  # noqa: F401 — the headless panel fixture
+    deck_of,
+    frame,
+    panel_on,
+    rig,
+)
 from support.undo import boot
 
 from hyperspace import (
@@ -26,7 +31,6 @@ from hyperspace import (
 from hyperspace.pads import layout
 from hyperspace.pads.models import MODELS
 from hyperspace.routing import Binding
-from hyperspace.ui import Panel
 
 ROLE = "pad"
 AT_REST = (0.0, 0.0, 0.0, 0.0, -1.0, -1.0)
@@ -84,8 +88,8 @@ def _window(shell, deck_rows, *, away=False, model=None):
     io = StandIn(model)
     panel.pad = io
     panel.devices = devices.DeviceRegistry(
-        devices=[devices.PadDevice(ROLE, {}, devices.Context(reg=panel.reg), io=io)],
-        ctx=devices.Context(reg=panel.reg))
+        devices=[devices.PadDevice(ROLE, {}, devices.Context(reg=deck_of(panel).reg), io=io)],
+        ctx=devices.Context(reg=deck_of(panel).reg))
     table = deck_of(panel).router.table
     table.node_desk = NS(
         rows=lambda role=None: deck_rows if role == ROLE else [],
@@ -145,7 +149,7 @@ def test_wherever_a_decks_rows_show_the_deck_is_said_and_red_off_air(rig, monkey
     elsewhere = NS(table=NS(node_rows=lambda _r: []))
     dev._acted_on = elsewhere
     dev.steers = lambda _r: True
-    assert gamepad.AX_LX in dev.quiet_stick(MODELS["joycon-l"], panel.reg)      # on deck 2
+    assert gamepad.AX_LX in dev.quiet_stick(MODELS["joycon-l"], deck_of(panel).reg)      # on deck 2
     frame(panel)
     assert not ui_pad._stick_quiet(panel, "axis:LX")                          # as drawn here
     c = layout.control_in(layout.layout_for(MODELS["joycon-l"]), "axis:LX")
@@ -161,28 +165,23 @@ HANDLES = ("reg", "view", "renderer", "router", "learn", "undo", "lfos", "envs",
 def test_moving_the_panels_deck_pointer_moves_everything_it_reads(tmp_path):
     p = _pointed(boot(tmp_path / "home"))
     meta, one, two, lib = p.meta, p.one, p.two, p.r.lib
-    panel = Panel.__new__(Panel)               # no imgui: the handles a frame reads, as `main` gives them
-    panel.reg, panel.view, panel.renderer = one.reg, one.view, one.renderer
-    panel.router, panel.learn, panel.undo = one.router, one.learn, one.undo
-    panel.lfos, panel.envs, panel.seq = one.lfos, one.envs, one.seq
-    panel.deck, panel.library = one, lib
-    panel.pointer = meta.panel_pointer
+    panel = panel_on(meta)                     # no imgui: its client on the pointer, as `main` makes it
     try:
         assert all(getattr(one, h) is not getattr(two, h) for h in ("reg", "view", "router",
                                                                     "learn", "undo"))
         for h in HANDLES:
-            assert getattr(panel, h) is getattr(one, h), h
+            assert getattr(deck_of(panel), h) is getattr(one, h), h
         assert lib.loaded_patch is one.loaded_patch and lib.reg is one.reg
         meta.point_panel(two)
         for h in HANDLES:
-            assert getattr(panel, h) is getattr(two, h), h
-        assert panel.deck is two
+            assert getattr(deck_of(panel), h) is getattr(two, h), h
+        assert deck_of(panel) is two
         assert lib.loaded_patch is two.loaded_patch and lib.reg is two.reg
         assert undo.installed() is two.undo
         assert meta.on_air is one                                 # nothing else moved
         meta.point_panel(one)
         for h in HANDLES:
-            assert getattr(panel, h) is getattr(one, h), h
+            assert getattr(deck_of(panel), h) is getattr(one, h), h
         assert lib.loaded_patch is one.loaded_patch and lib.reg is one.reg
     finally:
         undo.install(None)
