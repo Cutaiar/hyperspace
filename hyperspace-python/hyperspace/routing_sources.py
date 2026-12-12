@@ -548,6 +548,16 @@ class Sources:
         return pad_feel if base_scheme(scheme) == "axis" else OFF
 
 
+def pad_controls() -> tuple[dict[str, int], dict[str, int]]:
+    """Every pad button's code by name and every D-pad direction's
+    (gamepad.ALL_BUTTONS, gamepad.HATS); none without the module."""
+    try:
+        from . import gamepad
+    except ImportError:
+        return {}, {}
+    return gamepad.ALL_BUTTONS, gamepad.HATS
+
+
 def _resolve(scheme: str, name: str) -> int | None:
     """key:NAME → glfw.KEY_NAME; pad:NAME → gamepad.ALL_BUTTONS; hat:DIR → gamepad.HATS.
     Imported here so the table itself never needs a window system."""
