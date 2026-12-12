@@ -392,7 +392,7 @@ replaces a row, rewrite that row instead of adding a new one.
 | **An unreached node is kept in the preset, drawn faint, never built.** | `graph.reaches`, `graphview.unreached` | row 349 |
 | **A switch node**: eight picture inputs, a modulatable `switch.<n>.select` (off, 1–8), a cut, only the picked input made. A route on the old channel choices migrates to one. | `graph.SwitchNode`, `params.declare_switches`, `Graph.pulled` | rows 350 (owner), 352 |
 | **Old presets load as the graph they drew**: only the effects that are on (and those something drives) join the run; none of the 661 goldens before the plan moved. A preset `/4` can still say saves as it was, byte for byte; `hyperspace.preset/5` only for a graph it cannot. Both Macs must run this build before a `/5` save. | `graphmigrate.py`, `preset.schema_of` | rows 346 (owner), 347 |
-| *Superseded (owner, 2026-12-04): there is no FX page.* **The FX page is a browser of the graph's effect nodes**, grouped by where each ends; it edits no structure. GRAPH adds, inserts and reorders. | `ui_fx.groups`, `graphview.Edit` | row 348 (owner) |
+| *Superseded (owner, 2026-12-04): there is no FX page.* **The FX page is a browser of the graph's effect nodes**, grouped by where each ends; it edits no structure. GRAPH adds, inserts and reorders. | `surface.effects.groups`, `graphview.Edit` | row 348 (owner) |
 | **The default graph keeps plan 32's compositing order**; reconciling it is its own session. | `graph.default_graph` | row 351 |
 
 ## Feedback (plan 34)

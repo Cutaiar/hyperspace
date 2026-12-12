@@ -17,7 +17,8 @@ and where every effect's paths end on the loaded graph.
   behind a switch ends where the switch's destination does; one that ends
   in two places is in each group.
 
-Both are reads: every role may ask. Imports `graph`'s word functions and
+Both are reads: every role may ask, in process (the wire's ops do not
+carry them). Imports `graph`'s word functions and
 `view`'s node kinds; the deck is duck-typed."""
 
 from __future__ import annotations

@@ -67,9 +67,9 @@ def strip(panel, sel: str) -> None:
     the hover), its tip, why it is idle, on and mix, speed and blend, then
     its own params: GRAPH's side pane for a selected effect node."""
     c = ui_client.of(panel)
-    spec = c.effect(sel) if c is not None else "no renderer"
+    spec = c.effect(sel) if c is not None else "no client"
     if c is None or isinstance(spec, str):
-        imgui.text_disabled(spec if isinstance(spec, str) else "no renderer")
+        imgui.text_disabled(spec if isinstance(spec, str) else "no client")
         return
     pre = sel
     where = _where(panel, sel)
@@ -87,7 +87,7 @@ def strip(panel, sel: str) -> None:
     # to 0 (`UNVEILED`).
     # "faces off" and "reaches nothing" read its paths
     faces_on = spec["faces"] or not where or where != [FACES]
-    idle = why_idle(_values(c, sel, ("on", "mix")), faces_on,
+    idle = why_idle({"on": True, "mix": 1.0, **_values(c, sel, ("on", "mix"))}, faces_on,
                     reached=where != [UNREACHED] if where else True,
                     fed=where != [UNFED] if where else True)
     if idle in IDLE:
@@ -409,6 +409,9 @@ def _idle_line(panel, name: str, reason: str) -> None:
     click mends, the chip that mends it at the right end. The chip writes a base, a
     click's `set` as the checks send it."""
     text, chip, pid, tip = IDLE[reason]
+    # (no chip on a deck without the param it sets)
+    p = panel._view_of(pid.format(name=name)) if chip else None
+    chip = chip if p is not None else None
     start = imgui.get_cursor_screen_pos()
     width = imgui.get_content_region_avail().x
     line = imgui.get_text_line_height()
@@ -428,8 +431,7 @@ def _idle_line(panel, name: str, reason: str) -> None:
     imgui.push_text_wrap_pos(imgui.get_cursor_pos_x() + room - imgui.get_cursor_screen_pos().x)
     imgui.text_colored(ui.CAUTION, text)
     imgui.pop_text_wrap_pos()
-    if chip:
-        p = panel._view(pid.format(name=name))
+    if p is not None:
         imgui.same_line()
         imgui.set_cursor_screen_pos(imgui.ImVec2(start.x + width - NOTICE_PAD.x - chip_w,
                                                  start.y + NOTICE_PAD.y))
