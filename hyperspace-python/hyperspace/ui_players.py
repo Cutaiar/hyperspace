@@ -11,7 +11,7 @@ desk. A move stays until someone moves it back.
 - **A new controller:** drag it from the tray to a token, or click it and then the token.
 
 Each is said as it lands: on the line under the lanes and in the
-footer (`Library.say`). The board reads and moves through the panel's client
+footer (`PanelClient.note`, or `warn` for a move the file did not keep). The board reads and moves through the panel's client
 (`ui_client`) alone: who holds what is its `players` read, the tray its
 `loose`, and the moves are the control API's ``move_player``, ``register``,
 ``adopt`` and ``here`` (`surface.players`), which land through
@@ -277,7 +277,12 @@ def learnable(panel, number: int) -> list[Held]:
 
 def device_words(d) -> str:
     """A listed device in words ("APC40", "DDJ-FLX4", "DualSense Edge")."""
-    return _glyph_key(players_api.device(d, ""))[1]
+    return words_of(players_api.device(d, ""))
+
+
+def words_of(item: dict) -> str:
+    """A listed device in words, from the read of it (`surface.players.device`)."""
+    return _glyph_key(item)[1]
 
 
 def _loose_held(item: dict) -> Held:
@@ -368,9 +373,9 @@ def _say(panel, st: dict, words: str, error: str = "", *, takes_back: bool = Fal
     elif takes_back:
         words = f"{words} ⌘Z takes it back."
     st["said"], st["said_warn"] = words, bool(error)
-    lib = getattr(panel, "library", None)
-    if lib is not None and hasattr(lib, "say"):
-        lib.say(**({"warning": words} if error else {"status": words}))
+    client = ui_client.of(panel)
+    if client is not None:
+        (client.warn if error else client.note)(words)
 
 
 def _told(panel, say, refused: str, reply) -> None:

@@ -105,10 +105,10 @@ fix deletes the entry and its pointers.
 - **Cost while it stays:** with two panels on one engine the meta stack does not say which panel moved a player; no other role may send these verbs.
 ### layout-saver-by-host
 
-- **Where:** `hyperspace/library.py:install_saver`, `saving`; `hyperspace/ui_loadable.py:saved_by` (`duplicate`, `save_named`, `_project_save_as`, and GRAPH's save as patch, `ui_graph.save_patch`)
-- **What it does now:** a save writes the layout of the panel that wrapped it in `library.saving`; the panel's own save chips and GRAPH's save as patch do (`ui_loadable.saved_by`). Any other save (the desk's two-handed save, ⇧F, the bank's autosave of the show, a `press` of `preset.save_new` landing through the control API) writes the layout of the host's panel, `app.main`'s, set by `install_saver`. The panel's layout is read in process, through the object itself.
+- **Where:** `hyperspace/library.py:install_saver`, `saving`; `hyperspace/ui_loadable.py:saved_by` (GRAPH's save as patch, `ui_graph.save_patch`)
+- **What it does now:** a save writes the layout of the panel that wrapped it in `library.saving`; GRAPH's save as patch does (`ui_loadable.saved_by`). Any other save (the desk's two-handed save, ⇧F, the bank's autosave of the show, and every save landing through the control API: the strips' and the deck row's `save`, `save_as`, `save_new`, a `press` of `preset.save_new`, `install_save`) writes the layout of the host's panel, `app.main`'s, set by `install_saver`. The panel's layout is read in process, through the object itself.
 - **The proper fix:** saving is a verb of the control API, and the saving client's batch carries its layout (or names that the client has none); the engine writes that, so the layout never has to be read out of a panel's process.
-- **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but its own save chips (a desk save, a `press` through the API) writes the first panel's positions; and a panel in another process cannot have its layout saved.
+- **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but GRAPH's save as patch (its own save chips included) writes the first panel's positions; and a panel in another process cannot have its layout saved.
 
 ### panel-local-client
 
@@ -131,19 +131,26 @@ fix deletes the entry and its pointers.
 - **The proper fix:** send a spectrum as the columns written since the client's last (a ring delta) or pooled, in a binary frame, encoded off the frame thread, and publish only the ids that changed.
 - **Cost while it stays:** a remote client watching a spectrum costs the engine's frame several milliseconds, so none should until a remote panel needs one.
 
-### panel-meters-listener
-
-- **Where:** `hyperspace/ui_analyzers.py:listener_of` (`_meters`), `hyperspace/ui.py:Panel.meters`
-- **What it does now:** an analyzer's pane reads everything through the panel's client but its meters: `Panel.meters` draws each band's input and output column, its peak pins and the desk's `band.select` menu from the live `audio.Listener`, so the pane looks the listener up on the panel's audio engine to hand it over. A panel with no `meters` draws each band's lane off the fast feed instead.
-- **The proper fix:** a fast feed of an analyzer's meters (each band's input and output, `stats`-like, latest-wins, beside its lanes in `surface.streams`), and `Panel.meters` drawn from it by analyzer id with the open band through the ``open_band`` verb; then `listener_of` goes.
-- **Cost while it stays:** three reaches in `ui_analyzers` and the ones in `Panel.meters`; the meters cannot be drawn by a panel in another process.
-
 ### panel-reach-ratchet
 
 - **Where:** every `ui*.py` module and `hands/panel.py`, counted in `tools/panel_reach_baseline.json`
-- **What it does now:** the panel reads and writes the engine's objects in place (live `Param` objects in every widget, the table's rows, the library, devices, pictures) and pushes its own undo steps, rather than going through the control API. `tools/panel_reach.py check` holds each module's count where it is. The scan follows engine handles from imports and attribute chains only: an engine object a panel helper returns (`ui_graph.render_edit`, `group_edit` giving a `graphview.Edit`) is counted where it is made, and the calls made on it are not, so a new call on such an editor leaves the count where it was. An engine object a page is handed as an argument is counted where it is read off the panel, not in the page: `ui_pad_views` counts no reach, yet reads the live `gamepad.Pad` (its lanes, its report, its reader's calibration) that `ui_pad` hands it; a pad's state as a feed of the control API is what would end that.
+- **What it does now:** the panel reads and writes the engine's objects in place (live `Param` objects in every widget, the table's rows, the library, devices, pictures) and pushes its own undo steps, rather than going through the control API. `tools/panel_reach.py check` holds each module's count where it is. The scan follows engine handles from imports and attribute chains only: an engine object a panel helper returns (`ui_graph.render_edit`, `group_edit` giving a `graphview.Edit`) is counted where it is made, and the calls made on it are not, so a new call on such an editor leaves the count where it was. An engine object a page is handed as an argument is counted where it is read off the panel, not in the page, so a page that takes one from another counts nothing for what it reads of it: the scan follows no argument across a call.
 - **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the pure leaves `tools/panel_reach.py` names (`PURE`).
 - **Cost while it stays:** the panel cannot run in another process, a second panel cannot be built on the API, and a write the panel makes is not a command: no compare-and-set, no client label on its undo step.
+
+### graph-held-replace
+
+- **Where:** `hyperspace/ui_routing.py:answer`, `ask`, `ask_pair`, `_question`, `pair_question_up`; their callers in `ui_graph.py` (the cable road's `graphview.Ask` and `PairAsk`)
+- **What it does now:** a cable dropped on GRAPH onto a taken param, or from a pair whose poles have rows, holds its question in ROUTING's page state, and `answer` pushes the Replace's undo step itself before running the edit layer's commit. ROUTING's own edits ask through the engine (`surface.questions.route_question`).
+- **The proper fix:** GRAPH's cable verbs on the control API, asking the engine's route questions, as `route` and `move` do; then `ask`, `ask_pair`, the page-held prompt and the push go.
+- **Cost while it stays:** one undo write left in `ui_routing`; a cable's Replace / Keep is labelled without its client and is not seen by another client.
+
+### routing-page-reads
+
+- **Where:** `hyperspace/ui_routing.py`: the desk section (`desk`, `patch_controls`, `unmapped`, `is_line_of`, `control_name`, `control_glyph`, `_control_cell`, `_op_text`, `_dark_signature`, `meta_rows`, `_meta_rows`, `control_hay`, `found`, `desk_elsewhere`, `desk_target`, `pad_target`, `_desk_targets`, `_pick_row`); the head (`head`, `_learn_line`, `_loaded_patch`, `_loadable_line`, `_save_as`); the param pickers (`_targets`, `_scales`, `base_targets`, `route_target`, `undriven_id_words`, `ctx_item`, `_param_combo`); the handles GRAPH hands it (`_route_of`, `modifier_block`, `router_of`); the held questions (`_question`, `_pair_body`, `pair_question_up`, `_clear_pair`, `answer_pair`, `say_pair`, `modal`, `answer_question`)
+- **What it does now:** the routes, macros, modifiers and sinks draw from the routing read (`Surface.routing`); these still read the live table, registry, Learn, library and meta controller. The desk section reads the table's desk rows and the factory desk; the head reads the library and the Learn; the pickers walk the registry; GRAPH's side pane hands a `Binding` and a `Modifier`, read for the keys that name them; the held questions are the Learn's and GRAPH's own objects.
+- **The proper fix:** the desk section onto the desk read (`surface/desks.py`, `Surface.desk`, on the desk page's branch until it merges); the head onto the library's and Learn's reads (the library and Learn pages' steps); the pickers onto a read of the params by rule (modulatable, shared meta, base target), shared with GRAPH's pickers; GRAPH's pane handing route and modifier ids (GRAPH's step); the held questions onto the engine's (`graph-held-replace`).
+- **Cost while it stays:** the ROUTING page still runs in the engine's process; its reaches stay counted in `tools/panel_reach_baseline.json`.
 
 ### kinect-pane-device-object
 
@@ -152,12 +159,12 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed; GRAPH then hands the pane the device's role, not the device.
 - **Cost while it stays:** the pane cannot be drawn in another process, and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
 
-### grip-clutch-text
+### desk-words-for-the-pad
 
-- **Where:** `hyperspace/hands/panel.py:_clutch`
-- **What it does now:** the hand rig's two clutch fields (`grip.clutch`, `grip.shape_clutch`, text params holding a lane address) read the param's base and write it with `Param.set` in place: a text param has no command (`Client.can_write`) and no fast-feed entry (`read.values`), so these are the HANDS page's last three reaches, and a typed clutch is no undo step.
-- **The proper fix:** a way for the `panel` role to write a text param by command (a `set` by ``text``, refused to every other role, its undo step the param's stack's) and read its text through the mirror; or the clutch an enum of the gates the deck's sources offer (`Surface.gates`), set by ``choice``.
-- **Cost while it stays:** the HANDS page cannot run in another process while a grip is on; a typed clutch cannot be undone and is no client's labelled step.
+- **Where:** `hyperspace/ui_desk.py:text`, `filled_rows`, `_edge`, which `hyperspace/ui_pad.py` calls
+- **What it does now:** the desk diagram reads its rows, their words and node mode through the client (`Surface.desk`), but the pad diagram still hands these three its live rows and registry: `text` asks `surface.desks.says` of a `routing.Binding` over the registry, `filled_rows` is `surface.desks.filled_rows` over the live table, and `_edge` keys node mode by the row's `id`. The reaches are counted in `ui_pad`, where the registry and the table are read, not here.
+- **The proper fix:** the pad diagram on the client, its rows, words and node mode a read of the control API as the desk's are; then the three go.
+- **Cost while it stays:** `ui_desk` keeps an entry that takes engine objects, so the desk module is not yet free of them in its signatures, and the words a pad row prints are worked out in the panel's process.
 
 ### panel-copies-of-pure-helpers
 
@@ -193,13 +200,6 @@ fix deletes the entry and its pointers.
 - **What it does now:** the GRAPH canvas can pan and zoom from one trackpad gesture, which it does by binding the private `MultitouchSupport.framework` through `ctypes` and reading every contact's position out of an undocumented per-contact record, 96 bytes on this Mac, at about 125 Hz. The public API cannot do it: macOS arbitrates a touch into a scroll or a magnify and never both, holds that lane until the fingers lift, and sends magnify events with no touches on them, so there is no centroid to pan by. Because the record is undocumented, every frame is checked before it is read — the frame number and timestamp the callback is handed must also be in the record's bytes and a position must be in [0, 1] — and the first frame that fails is the last one read for the rest of the run.
 - **The proper fix:** there may not be one. No public API reports simultaneous contacts on a trackpad; `NSEvent`'s touches are only on gesture events, and magnify events carry none. The fix would be Apple shipping a trackpad API that does not arbitrate, or the canvas going without simultaneous pan and zoom. Until then the only honest improvement is narrowing what is believed: the module already reads four fields of the record and ignores the rest. The pad's own dimensions come from `MTDeviceGetSensorSurfaceDimensions`, which is the same private framework but a documented-shaped call, and a device that will not answer it leaves distances unscaled rather than guessed.
 - **Cost while it stays:** a macOS update that moves a field in the record is a silent change in a private struct. What it looks like here is one line on stderr (`multitouch: a contact frame is not the layout this build knows`) and the trackpad behaving exactly as it does with the flag off — the two-finger scroll pans and the pinch zooms, one at a time — so a show does not stop, but the feature is gone until the offsets are measured again against a real trackpad. The flag is off by default, so nothing ships depending on it, and a machine that never sets it runs no private code at all. The canvas also ignores the turn the module reports, since `imgui_node_editor` has no canvas rotation to give it.
-
-### surface-undo
-
-- **Where:** `hyperspace/ui_surface.py` (every `_choose`)
-- **What it does now:** an edit to a display's surface is chosen at once and is no undo step: ⌘Z does not take back a dragged corner or a removed mask. **reset pin** and dragging back are the only ways back.
-- **The proper fix:** each chosen edit a step on the meta controller's undo stack (`deck.MetaController`'s, which watches the meta params and rows), holding the display's row before and after; a drag one step, as a knob's is.
-- **Cost while it stays:** a slip while calibrating (a mask removed, a corner dragged far) has to be redone by hand.
 
 ### surface-canvas-geometry-only
 

@@ -51,20 +51,26 @@ from ..pointer import Pointer
 from ..routing import Binding, is_macro
 from . import (
     analyzers,
+    desks,
     displays,
     effects,
+    gamepads,
     hands,
     kinects,
     learns,
     media,
+    outputs,
     pictures,
     players,
     playlists,
+    projection,
     rows,
+    status,
     streams,
 )
 from . import library as libverbs
 from . import seq as bank
+from . import source as sound_source
 from . import tempo as clock_api
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
@@ -72,6 +78,7 @@ from .commands import (
     BANK_VERBS,
     DEVICE_VERBS,
     DISPLAY_VERBS,
+    FILE_VERBS,
     GRAPH_VERBS,
     HANDS_VERBS,
     KINECT_VERBS,
@@ -81,6 +88,8 @@ from .commands import (
     NO_ID,
     PLAYER_VERBS,
     PLAYLIST_VERBS,
+    SOURCE_VERBS,
+    SURFACE_VERBS,
     TABLE_VERBS,
     UNITS,
     Batch,
@@ -95,12 +104,15 @@ from .read import (
     decks_of,
     describe,
     described,
+    feel,
     key_chords,
     key_fires,
     learning,
     matching,
+    movers,
     real,
     shape,
+    shape_menu,
     snapshot,
     spectra_watched,
     subscribe,
@@ -156,7 +168,8 @@ NOT_KIND = {
 
 # the verbs that land no undo step on any stack: a panel's batch of these alone
 # leaves the undo focus where it is
-NO_STEP = ("select", "disarm", "rename", "retap", "open_band", "save_band_patch")
+NO_STEP = ("select", "disarm", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor",
+           *FILE_VERBS, *SOURCE_VERBS)
 
 
 class Surface:
@@ -185,6 +198,15 @@ class Surface:
     outputs: Any = None
     recorder: Any = None
     home: Any = None
+    # the render window's overlay (`overlay.Overlay`) the OUTPUT page reads
+    # (`outputs`); the app hands it over, None: the one deck's own
+    output: Any = None
+    # the SYSTEM page's watchers (`status`): the hot reloader, the stall log
+    # (`watchdog.Watchdog`) and the two decks' fade; the app hands them over, None:
+    # the one deck's own
+    reloader: Any = None
+    watchdog: Any = None
+    fade: Any = None
 
     def __init__(self, *, meta: Any = None, deck: Any = None, audio: Any = None):
         if meta is None and deck is None:
@@ -267,11 +289,31 @@ class Surface:
         last[by.id] = self.now
         return None
 
-    def library(self, by: Client, group: str) -> dict[str, Any] | Refusal:
+    def library(self, by: Client, group: str, *, dirty: bool = True) -> dict[str, Any] | Refusal:
         """Group `group` of `by`'s deck as a strip shows it (`library.read`):
-        its current patch, whether it has moved off it, whether that patch has
-        a file, its default. Cheap enough to read a frame."""
-        return libverbs.read(self, by, group)
+        its current patch, whether it has moved off it (not asked without
+        `dirty`), whether that patch has a file, its default. Cheap enough to
+        read a frame."""
+        return libverbs.read(self, by, group, dirty=dirty)
+
+    def listing(self, by: Client, group: str) -> list[str] | Refusal:
+        """Group `group`'s patches by name on `by`'s deck (`library.listing`;
+        ``installs``: the installs). It lists a folder: asked on a poll."""
+        return libverbs.listing(self, by, group)
+
+    def trash(self, by: Client) -> list[dict[str, str]] | Refusal:
+        """The files the trash holds, newest first, each with its group's word
+        (`library.trash`). It lists a folder: asked on a poll."""
+        return libverbs.trash(self, by)
+
+    def lines(self, by: Client, *, dirty: bool = True) -> dict[str, Any] | Refusal:
+        """The library's warning, error and status lines on `by`'s deck, and
+        its install as the panel shows it (`library.lines`), whether the
+        install moved off its file only with `dirty`. Cheap enough to read a
+        frame."""
+        if not isinstance(dirty, bool):
+            return Refusal(BAD_VALUE, f"lines takes dirty as true or false, not {dirty!r}")
+        return libverbs.lines(self, by, dirty=dirty)
 
     def playlist(self, by: Client) -> dict[str, Any] | Refusal:
         """The list the meta controller plays, as the panel shows it
@@ -334,6 +376,11 @@ class Surface:
             return Refusal(BAD_COMMAND, "a rows read is a list of param ids")
         return rows.rows(self, by, ids)
 
+    def routing(self, by: Client) -> dict[str, Any]:
+        """`by`'s deck's routes, macros, modifiers and sinks as the ROUTING
+        page draws them, read now (`rows.routing`)."""
+        return rows.routing(self, by)
+
     def gates(self, by: Client, scheme: Any) -> list[dict[str, str]] | Refusal:
         """The switches a row from `scheme` may be gated by on `by`'s deck
         (`rows.gates`)."""
@@ -368,6 +415,23 @@ class Surface:
         except re.error as e:
             return Refusal(BAD_COMMAND, f"{pattern!r} is no regular expression: {e}")
 
+    def feel(self, by: Client, scheme: Any) -> dict[str, Any] | None | Refusal:
+        """Lane scheme `scheme`'s own feel on `by`'s deck, a `Motion`'s fields
+        (`read.feel`); None with no router."""
+        if not isinstance(scheme, str) or not scheme:
+            return Refusal(BAD_COMMAND, "a feel is read by its lane scheme's name")
+        return feel(self, by, scheme)
+
+    def movers(self, by: Client, kinds: Any, held: Any = "") -> list[dict[str, str]] | Refusal:
+        """The nodes of `kinds` (node kinds' words) a mover on `by`'s deck may
+        target, each its id and label, `held` first where the graph has it
+        not (`read.movers`)."""
+        if not isinstance(kinds, (list, tuple)) or not all(isinstance(k, str) for k in kinds):
+            return Refusal(BAD_COMMAND, "a movers read names node kinds, a list of words")
+        if not isinstance(held, str):
+            return Refusal(BAD_COMMAND, "a movers read's held node is its id in words")
+        return movers(self, by, kinds, held)
+
     def wires(self, by: Client, node: Any) -> list[dict[str, str]] | Refusal:
         """Where node `node`'s picture is wired in `by`'s deck's loaded patch (`read.wires`)."""
         if not isinstance(node, str) or not node:
@@ -378,6 +442,26 @@ class Surface:
         """`by`'s deck's media channels as a channel's editor shows them
         (`media.channels`): each bin, slot, status, playhead and missing ids."""
         return media.channels(self, by)
+
+    def outputs_page(self, by: Client) -> dict[str, Any] | Refusal:
+        """The render outputs as the OUTPUT page draws them (`outputs.read`).
+        The ``panel`` role's alone."""
+        return outputs.read(self, by)
+
+    def black_outputs(self, by: Client) -> list[int] | Refusal:
+        """The drawn outputs black for a reason other than the master dim
+        (`outputs.black`), cheap enough to read a frame. The ``panel`` role's alone."""
+        return outputs.black(self, by)
+
+    def picture_choices(self, by: Client, port: Any) -> dict[str, Any] | Refusal:
+        """What picture port `port` shows now and may show, each pick by name
+        and in words (`outputs.choices`). The ``panel`` role's alone."""
+        return outputs.choices(self, by, port)
+
+    def audio_source(self, by: Client) -> dict[str, Any] | None:
+        """The audio engine's source as the AUDIO page shows it (`source.read`);
+        None with no audio engine. Cheap enough to read a frame."""
+        return sound_source.read(self._audio(self.deck_of(by)))
 
     def media_sound(self, by: Client) -> dict[str, Any] | None:
         """The media mixer's line and whether it warns (`media.sound`)."""
@@ -445,6 +529,60 @@ class Surface:
         none is. What marks a control the feed does not watch (a trigger)."""
         return learning(self, by)
 
+    def learn_state(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """`by`'s deck's Learn as the panel's lines and menu say it
+        (`learns.reading`): what is armed, what the last verb said, what can
+        complete a learn here; None: the deck has no Learn. The ``panel``
+        role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the learn")
+        deck = self.deck_of(by)
+        return learns.reading(deck, self._devices(deck))
+
+    def undo_said(self, by: Client) -> dict[str, Any] | Refusal:
+        """What the undo stack that spoke last said, of `by`'s deck's and the
+        meta controller's: ``status`` its words ("undid Brightness 1.20× →
+        0.85×", "nothing to undo") and ``at`` the frame clock when it said
+        them, which tells the same words said twice apart. The ``panel``
+        role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the undo's line")
+        deck = self.deck_of(by)
+        stacks = [x for x in (self._stack(deck, "deck"), self._stack(deck, "meta")) if x is not None]
+        u = max(stacks, key=lambda x: getattr(x, "said_at", 0.0), default=None)
+        return {"status": getattr(u, "status", "") or "", "at": getattr(u, "said_at", 0.0)}
+
+    def shape_menu(self, by: Client) -> list[dict[str, Any]]:
+        """The catalog as a shape node's form menu groups it (`read.shape_menu`):
+        the build's, so every role may read it."""
+        return shape_menu()
+
+    def desk(self, by: Client) -> dict[str, Any] | Refusal:
+        """`by`'s deck's first desk as the on-screen diagram draws it
+        (`desks.read`): the layer up, the lit rows and what each shows now;
+        with no table, only the deck's words. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the desk")
+        deck = self.deck_of(by)
+        return desks.read(self, deck, *self._held(deck))
+
+    def desk_control(self, by: Client, source: Any = None) -> dict[str, Any] | None | Refusal:
+        """What a click on desk control `source` would do on `by`'s deck, the
+        picked control's with none (`desks.control`); None: the deck has no
+        Learn. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the desk")
+        if source is not None and not isinstance(source, str):
+            return Refusal(BAD_COMMAND, f"a desk control is named by its source, not {source!r}")
+        return desks.control(self.deck_of(by), source)
+
+    def desk_offer(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """The params a picked desk control is offered on `by`'s deck, ranked
+        (`desks.offer`); None: the deck has no table. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the desk")
+        return desks.offer(self, self.deck_of(by))
+
     def shape(self, by: Client, i: Any) -> dict[str, Any] | Refusal:
         """Shape `i` of the catalog, by the index a shape node's form holds
         (`read.shape`): its names, cells, dimension, family, symmetry,
@@ -468,6 +606,29 @@ class Surface:
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the devices")
         return players.loose(self._held(self.deck_of(by))[1])
+
+    def status(self, by: Client) -> dict[str, Any] | Refusal:
+        """The SYSTEM page's status lines on `by`'s deck: the hot reloader's,
+        the stall log's, the GPU blocks, the devices, the outputs published
+        out and the desk log (`status.read`). The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the status lines")
+        return status.read(self, self.deck_of(by))
+
+    def pad(self, by: Client) -> dict[str, Any] | Refusal:
+        """The pad the panel draws and what each of its controls does on
+        `by`'s deck (`gamepads.read`). The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the pad window")
+        return gamepads.read(self, self.deck_of(by))
+
+    def pad_feel(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """The `axis` lanes as the pad reads them and after the feel, and
+        their names, on `by`'s deck (`gamepads.pad_feel`); None with no
+        router. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the pad window")
+        return gamepads.pad_feel(self, self.deck_of(by))
 
     def _held(self, deck: Any) -> tuple[Any, Any]:
         """The meta controller and the device registry: the ones the app handed
@@ -544,6 +705,15 @@ class Surface:
             return Refusal(ROLE, f"a {by.role} client may not read the displays' rows")
         run = self._rows(self.deck_of(by))
         return displays.read(run) if run is not None else None
+
+    def projection(self, by: Client, tag: Any) -> dict[str, Any] | None | Refusal:
+        """Display `tag`'s surface and the editor on it (`projection.read`); None
+        with no surfaces on this Mac. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read a display's surface")
+        if not isinstance(tag, str):
+            return Refusal(BAD_VALUE, f"a display is named by words, not {tag!r}")
+        return projection.read(self._rows(self.deck_of(by)), tag)
 
     def _rows(self, deck: Any) -> Any:
         """The displays' rows: the ones the app handed over, else, on a
@@ -652,16 +822,23 @@ class Surface:
                 return refused(got.placed(i))
             landings.append(got)
             if getattr(got, "asks", False):
+                if len(batch.commands) > 1 or batch.gesture is not None:
+                    return refused(Refusal(BAD_COMMAND, f"{cmd.verb} {cmd.id} asks a question "
+                                                        "first: a batch of its own, in no "
+                                                        "gesture", i))
                 continue
-            if cmd.verb in GRAPH_VERBS or cmd.verb == "remove_voice":
+            if cmd.verb in GRAPH_VERBS or cmd.verb in ("remove_voice", "remove_modifier"):
                 stacks.add("graph")     # (a step that carries the library's marks)
             elif cmd.verb in media.BIN_VERBS:
                 stacks.add("bins")
             elif cmd.verb in TABLE_VERBS or cmd.verb in BANK_VERBS:   # the deck's stack
-                stacks.add("deck")
+                stacks.add(getattr(got, "stack", "deck"))     # a sink's: the meta controller's
+            elif cmd.verb == "surface":     # the surfaces are the meta controller's
+                stacks.add("meta")
             elif (cmd.verb not in NO_ID and cmd.verb not in LIBRARY_VERBS
                   and cmd.verb not in (*LEARN_VERBS, *PLAYLIST_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
-                                       *DEVICE_VERBS, *DISPLAY_VERBS, *MEDIA_VERBS, *HANDS_VERBS)
+                                       *DEVICE_VERBS, *DISPLAY_VERBS, *SURFACE_VERBS, *MEDIA_VERBS,
+                                       *HANDS_VERBS)
                   and _watched(deck, cmd.id)):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
@@ -758,7 +935,8 @@ class Surface:
         """A `written` event for the params and nodes `commands` wrote (a
         select, an undo, a redo, an answer, a Learn verb, a table verb, a bank verb, a `light`,
         a `claim`, a playlist verb, a media verb or the hands' verb writes no base of its own: none for those; a
-        table they change is a `table` event, a voice added or removed a `params` event; a display verb names a display, not
+        table they change is a `table` event, a voice added or removed a `params` event; a display verb, or
+        a surface verb, names a display, not
         a param: a tick's window switch, an ``output`` meta setting, is told by
         the `serial` event and the fast feed), a `library` event for each library
         verb, its verb and group: a load writes the group's values, which a
@@ -768,8 +946,8 @@ class Surface:
                                  if x.verb not in (*NO_ID, "answer", "spawn", "light", "claim",
                                                    *LIBRARY_VERBS, *LEARN_VERBS, *PLAYLIST_VERBS,
                                                    *KINECT_VERBS, *PLAYER_VERBS, *TABLE_VERBS,
-                                                   *DEVICE_VERBS, *DISPLAY_VERBS, *MEDIA_VERBS,
-                                                   *BANK_VERBS, *HANDS_VERBS)))
+                                                   *DEVICE_VERBS, *DISPLAY_VERBS, *SURFACE_VERBS,
+                                                   *MEDIA_VERBS, *BANK_VERBS, *HANDS_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
@@ -883,12 +1061,16 @@ class Surface:
             return analyzers.check(*self._listed(deck), cmd)
         if cmd.verb in DISPLAY_VERBS:
             return displays.check(self._rows(deck), deck.reg, cmd)
+        if cmd.verb in SURFACE_VERBS:
+            return projection.check(self._rows(deck), cmd)
         if cmd.verb == "link":
             return clock_api.check(deck, cmd, self.words(deck))
         if cmd.verb in MEDIA_VERBS:
             return media.check(self, c, deck, cmd)
         if cmd.verb in HANDS_VERBS:
             return hands.check_command(self._devices(deck), cmd)
+        if cmd.verb in SOURCE_VERBS:
+            return sound_source.check(self._audio(deck), cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb == "drop" and cmd.id.startswith(DEVICE):
@@ -906,7 +1088,7 @@ class Surface:
         if cmd.verb in PLAYLIST_VERBS:
             return playlists.check(self, cmd)
         if cmd.verb in TABLE_VERBS:
-            return rows.check(self, deck, cmd, self.words(deck))
+            return rows.check(self, c, deck, cmd, self.words(deck))
         if cmd.verb in BANK_VERBS:
             stack = self._stack(deck, "deck")
             return bank.check(deck, cmd, self.words(deck), bool(getattr(stack, "keeping", False)))
@@ -1248,8 +1430,14 @@ class Surface:
 
         def edit(dry: bool) -> Any:
             e = graphview.Edit(graph=gs)
-            e.loaded_patch, e.dry = lp, dry
+            e.loaded_patch, e.dry, e.slots = lp, dry, slots
             return e
+
+        if cmd.verb == "picture" and (why := outputs.check(
+                gs.spec, deck.reg, cmd.id, cmd.args.get("show"),
+                rgraph.bus_cuts_of(lp))) is not None:
+            return why
+        slots = media.handle(self, deck, "outputs") or ()
 
         quads: tuple[Any, ...] = ()
         if cmd.verb == "crop":
@@ -1261,6 +1449,8 @@ class Surface:
         def run(e: Any) -> str | None:
             if cmd.verb == "crop":
                 return graphview.set_cloud_crop(e, cmd.id, quads)
+            if cmd.verb == "picture":
+                return graphview.set_picture(e, cmd.id, cmd.args["show"])
             if cmd.verb == "wire":
                 return e.wire(str(cmd.args["from"]), cmd.id)
             if cmd.verb == "unwire":
@@ -1329,7 +1519,12 @@ def _set(p: Param, args: Any, deck: Any) -> Landing | Refusal:
     if p.kind is Kind.TRIGGER:
         return Refusal(KIND, f"{p.id} is a trigger: press it")
     if p.kind is Kind.TEXT:
-        return Refusal(KIND, f"{p.id} is text, which no command sets")
+        if "text" not in args or "if" in args:
+            return Refusal(KIND, f"{p.id} is text: set it by text alone")
+        words = args["text"]
+        return lambda: (p.set(words), _result(p, deck))[1]
+    if "text" in args:
+        return Refusal(KIND, f"{p.id} is {_kind(p)}: set it by {NOT_KIND[p.kind]}")
     if "if" in args:
         if (why := _norm_arg(p, args["if"], "if")) is not None:
             return why

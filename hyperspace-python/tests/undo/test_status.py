@@ -1,45 +1,43 @@
-"""What the footer shows after an undo or redo."""
-
-from types import SimpleNamespace
+"""What the footer shows after an undo or redo: the undo line the control API reads."""
 
 from support.undo_stacks import go, rig  # noqa: F401
+
+from hyperspace.surface import PANEL, ClientsDevice, Surface
+from hyperspace.ui import Panel
+from hyperspace.ui_client import PanelClient
 
 # ruff: noqa: F811 — `rig` is the fixture of support.undo_stacks, taken as each test's argument
 
 
-def test_the_footer_shows_whichever_stack_spoke_last(tmp_path):
-    """The message slot reads both stacks: an undo in a meta section is said, as a
-    deck's is."""
-    from hyperspace.ui import Panel
-
-    deck_u = SimpleNamespace(status="undid a", said_at=1.0)
-    meta_u = SimpleNamespace(status="", said_at=0.0)
-    p = SimpleNamespace(undo=deck_u, meta_undo=meta_u, learn=None,
-                        library=SimpleNamespace(status="", warning="", said={}))
-    assert Panel._message(p, now=0.0) == ("", False)   # its first look only remembers
-    meta_u.status, meta_u.said_at = "undid b", 2.0
-    assert Panel._message(p, now=0.5)[0] == "undid b"
-    deck_u.status, deck_u.said_at = "undid c", 3.0
-    assert Panel._message(p, now=0.6)[0] == "undid c"
+def test_the_undo_line_is_whichever_stack_spoke_last(rig):
+    """The line reads both stacks: an undo in a meta section is said, as a deck's is."""
+    api = Surface(meta=rig.meta)
+    me = api.hello("panel", role=PANEL, pointer=rig.meta.panel_pointer)
+    deck_u, meta_u = rig.one.undo, rig.meta.undo
+    deck_u._now, meta_u._now = 1.0, 2.0
+    deck_u._say("undid a")
+    meta_u._say("undid b")
+    assert api.undo_said(me) == {"status": "undid b", "at": 2.0}
+    deck_u._now = 3.0
+    deck_u._say("undid c")
+    assert api.undo_said(me) == {"status": "undid c", "at": 3.0}
+    performer = api.hello("desk")
+    assert not isinstance(api.undo_said(performer), dict)
 
 
 def test_the_footer_follows_the_panels_deck(rig):
-    """`Panel.undo` reads through the panel's pointer: moved to deck 2, its stack's
+    """The panel's client reads through its pointer: moved to deck 2, its stack's
     words reach the footer; what deck 2 said before the move does not."""
-    from hyperspace.ui import Panel
-
     two = rig.two
     two.undo._say("old words")
+    api = Surface(meta=rig.meta)
     p = Panel.__new__(Panel)
-    p.library = SimpleNamespace(status="", warning="", said={})
-    p.meta_undo = rig.meta.undo
-    p.pointer = rig.meta.panel_pointer
+    p.client = PanelClient(api, ClientsDevice(api), rig.meta.panel_pointer, lands=True)
     rig.r.t += 10.0
     go(rig, 1)
     rig.one.undo._say("deck 1 said")
     Panel._message(p, now=100.0)
     rig.meta.point_panel(two)
-    assert p.undo is two.undo
     assert Panel._message(p, now=100.1)[0] != "old words"
     two.undo._now = rig.r.t + 5.0
     two.undo.undo()

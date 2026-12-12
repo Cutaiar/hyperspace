@@ -1,5 +1,5 @@
-"""What a fast feed says of an id that names no param: a source's lanes and
-an analyzer's spectrum. A client subscribes to these ids as it does to a
+"""What a fast feed says of an id that names no param: a source's lanes, an
+analyzer's spectrum and its meters. A client subscribes to these ids as it does to a
 param's, and is sent each one only when it changed, latest-wins.
 
 - ``<scheme>:<i>``, lane `i` of a lane scheme the client's deck's router
@@ -15,6 +15,9 @@ param's, and is sent each one only when it changed, latest-wins.
   only while some client's feed watches it (`keep_spectra`), so a spectrum
   nobody shows costs nothing. The arrays are the engine's copies, made once
   per change; over a transport they are sent as lists.
+- ``meters@<id>``, analyzer device `id`'s meters: ``{"inp", "out", "names",
+  "edges"}``, each band's input and output level as its analysis left them
+  (0 up to `bands.CEIL`), its name, and its (lo, hi) edges in Hz.
 
 An id is known (`known`) while what it names is there: a lane scheme its
 router has a feed or names for, an analyzer the audio engine lists. A lane
@@ -30,12 +33,14 @@ from typing import Any
 from ..analyzer import HIST_S
 
 SPECTRUM = "spectrum@"
+METERS = "meters@"
 EVERY = "*"
+LEVEL_PLACES = 4        # a meter's level, rounded: what the feed compares and sends
 
 
 def is_stream(sid: str) -> bool:
     """Does `sid` have a stream's form (it may still name nothing)?"""
-    return sid.startswith(SPECTRUM) or ":" in sid
+    return sid.startswith((SPECTRUM, METERS)) or ":" in sid
 
 
 def _lane(sid: str) -> tuple[str, int | None] | None:
@@ -49,13 +54,14 @@ def _lane(sid: str) -> tuple[str, int | None] | None:
 
 
 def _analyzer(surface: Any, sid: str) -> Any:
-    """The analyzer device a spectrum id names (an `audio.Listener`), or None."""
+    """The analyzer device a spectrum or meters id names (an `audio.Listener`), or None."""
     find = getattr(getattr(surface, "audio", None), "analyzer", None)
-    return find(sid[len(SPECTRUM):]) if find is not None else None
+    head = SPECTRUM if sid.startswith(SPECTRUM) else METERS
+    return find(sid[len(head):]) if find is not None else None
 
 
 def known(surface: Any, deck: Any, sid: str) -> bool:
-    if sid.startswith(SPECTRUM):
+    if sid.startswith((SPECTRUM, METERS)):
         return _analyzer(surface, sid) is not None
     got = _lane(sid)
     router = getattr(deck, "router", None)
@@ -80,6 +86,9 @@ def read(surface: Any, deck: Any, sid: str,
             return key, None
         db, freqs = chain.history()
         return key, {"db": db, "freqs": freqs.copy(), "seconds": HIST_S}
+    if sid.startswith(METERS):
+        lst = _analyzer(surface, sid)
+        return None if lst is None else _meters(lst.chain, unless)
     got = _lane(sid)
     if got is None or not known(surface, deck, sid):
         return None
@@ -94,6 +103,21 @@ def read(surface: Any, deck: Any, sid: str,
     value = None if vec is None or i >= len(vec) else round(float(vec[i]), 6)
     name = names[i] if i < len(names) else None
     return (value, name), {"value": value, "name": name}
+
+
+def _meters(chain: Any, unless: tuple | None = None) -> tuple[tuple, dict[str, Any] | None]:
+    """An analysis's meters: (what the feed compares, what it sends), the
+    second None when the first is `unless`. The names and edges move only
+    with the band set's shape (`layout_version`)."""
+    n = chain.n
+    inp = tuple(round(float(v), LEVEL_PLACES) for v in chain.inp[:n])
+    out = tuple(round(float(v), LEVEL_PLACES) for v in chain.out[:n])
+    key = (inp, out, id(chain), getattr(chain, "layout_version", None))
+    if key == unless:
+        return key, None
+    edges = [[float(lo), float(hi)] for lo, hi in (chain.edges(i) for i in range(n))]
+    return key, {"inp": list(inp), "out": list(out), "names": list(chain.band_names),
+                 "edges": edges}
 
 
 def keep_spectra(surface: Any, watched: set[str]) -> None:

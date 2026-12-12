@@ -7,6 +7,7 @@ pictures by name."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import pytest
@@ -15,7 +16,7 @@ from support.undo import DT, SETTLE, boot, labels
 from hyperspace import surface, undo
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.routing import Binding
-from hyperspace.surface import Batch, ClientsDevice, Command
+from hyperspace.surface import Batch, ClientsDevice, Command, rows
 
 BRIGHT = "shape.1.bright"
 LANE = "lane@analyzer:1"
@@ -83,13 +84,9 @@ def test_a_route_with_no_analyzer_to_come_from_is_refused(rig):
     assert reply.refusal.code == "refused" and "analyzer" in reply.refusal.words
 
 
-def test_route_onto_a_performed_param_is_refused_and_a_dry_route_adds_nothing(rig):
+def test_a_dry_route_adds_nothing(rig):
     assert _land(rig, Command("route", BRIGHT, {"source": LANE}), dry=True).ok
     assert _routes(rig) == []
-    rig.table.add(Binding("hand:0", BRIGHT, "push", 0.25))
-    reply = _land(rig, Command("route", BRIGHT, {"source": LANE}))
-    assert reply.refusal.code == "refused" and "one performer" in reply.refusal.words
-    assert [b.source for b in rig.table.routes_to(BRIGHT)] == ["hand:0"]
 
 
 def test_route_refuses_an_op_no_performer_has_a_lane_and_a_param_the_deck_lacks(rig):
@@ -112,15 +109,17 @@ def test_unroute_takes_the_routes_from_a_source_out_in_one_step(rig):
     assert _land(rig, Command("unroute", BRIGHT, {"source": LANE})).refusal.code == "refused"
 
 
-def test_enable_switches_a_route_and_waking_one_on_a_taken_param_is_refused(rig):
+def test_enable_switches_a_route_and_waking_one_on_a_taken_param_asks_replace_or_keep(rig):
     rig.table.add(Binding(LANE, BRIGHT, "push", 0.25))
     assert _land(rig, Command("enable", BRIGHT, {"source": LANE, "on": False})).ok
     assert _routes(rig) == [(LANE, "push", 0.25, False)]
     rig.table.add(Binding("hand:0", BRIGHT, "push", 0.5))
     reply = _land(rig, Command("enable", BRIGHT, {"source": LANE, "on": True}))
-    assert reply.refusal.code == "refused"
+    assert reply.ok and "question" in reply.results[0]
     assert (LANE, "push", 0.25, False) in _routes(rig)
-    assert _land(rig, Command("enable", BRIGHT, {"source": "hand:0", "on": "yes"})).refusal.code \
+    got = _land(rig, Command("answer", reply.results[0]["question"], {"choice": "replace"}))
+    assert got.ok and _routes(rig) == [(LANE, "push", 0.25, True)]
+    assert _land(rig, Command("enable", BRIGHT, {"source": LANE, "on": "yes"})).refusal.code \
         == "bad-value"
 
 
@@ -143,7 +142,10 @@ def test_a_performer_sends_no_table_verb(rig):
     t = rig.api.hello("telephone")
     for cmd in (Command("route", BRIGHT, {"source": LANE}),
                 Command("unroute", BRIGHT, {"source": LANE}),
-                Command("enable", BRIGHT, {"source": LANE, "on": True})):
+                Command("enable", BRIGHT, {"source": LANE, "on": True}),
+                Command("tune", BRIGHT, {"source": LANE, "depth": 0.1}),
+                Command("move", BRIGHT, {"source": LANE, "to_target": "shape.1.speed"}),
+                Command("unmap", BRIGHT, {"source": "cc:0:48"})):
         assert _land(rig, cmd, by=t).refusal.code == "role"
     assert _routes(rig) == []
 
@@ -156,11 +158,127 @@ def test_a_table_verb_writes_no_param_and_its_change_is_a_table_event(rig):
     assert "written" not in kinds and "table" in kinds
 
 
+def test_tune_sets_a_routes_cells_in_one_undo_step_and_undo_puts_them_back(rig):
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.25))
+    _frame(rig, SETTLE)
+    before = len(labels(rig))
+    feel = {"mode": "follow", "atk": 0.1, "rel": 0.5}
+    got = _land(rig, Command("tune", BRIGHT, {"source": LANE, "depth": -0.5, "rest": 0.2,
+                                              "feel": feel}), label="tune")
+    assert got.ok
+    (b,) = rig.table.routes_to(BRIGHT)
+    assert (b.value, b.rest, b.motion.to_json()) == (-0.5, 0.2, feel)
+    _frame(rig, SETTLE)
+    assert labels(rig)[before:] == ["panel: tune"]
+    assert _land(rig, Command("tune", BRIGHT, {"source": LANE, "rest": None, "feel": None})).ok
+    assert (b.rest, b.motion) == (None, None)
+    assert _land(rig, Command("undo")).ok and _land(rig, Command("undo")).ok
+    (b,) = rig.table.routes_to(BRIGHT)
+    assert (b.value, b.rest) == (0.25, None)
+
+
+def test_tune_refuses_a_cell_out_of_range_a_scale_that_is_no_meta_param_and_a_missing_row(rig):
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.25))
+    for args in ({"depth": "deep"}, {"rest": 2.0}, {"scale": BRIGHT}, {"scale": "shape.1.scale"},
+                 {"feel": {"mode": "wobble"}}, {"to_op": "fire"}):
+        got = _land(rig, Command("tune", BRIGHT, {"source": LANE, **args}))
+        assert not got.ok and got.refusal.code == "bad-value", args
+    assert _land(rig, Command("tune", BRIGHT, {"source": LANE})).refusal.code == "bad-command"
+    assert _land(rig, Command("tune", BRIGHT, {"source": "hand:3", "depth": 1})).refusal.code \
+        == "refused"
+    assert _routes(rig) == [(LANE, "push", 0.25, True)]
+
+
+def test_tune_to_turn_drops_the_feel_and_gates_by_the_hands_clutch_and_back_lets_it_go(rig):
+    yaw, spun = "hand:right.room.yaw", "shape.1.orientation.y"
+    assert rig.reg[spun].wrap and not rig.reg[BRIGHT].wrap
+    rig.table.add(Binding(yaw, spun, "position", 0.5, motion=DEFAULT_ROUTE_FEEL))
+    assert _land(rig, Command("tune", spun, {"source": yaw, "to_op": "turn"})).ok
+    (b,) = rig.table.routes_to(spun)
+    assert (b.op, b.motion, b.when) == ("turn", None, "hand:right.grab")
+    assert _land(rig, Command("tune", spun, {"source": yaw, "to_op": "position"})).ok
+    assert (b.op, b.when) == ("position", None)
+    rig.table.add(Binding(yaw, BRIGHT, "position", 0.5))           # no wrap: no turn
+    assert _land(rig, Command("tune", BRIGHT, {"source": yaw, "to_op": "turn"})).refusal.code \
+        == "bad-value"
+    rig.table.add(Binding("lfo:0", "shape.1.orientation.x", "position", 0.5))   # no circle
+    assert _land(rig, Command("tune", "shape.1.orientation.x", {"source": "lfo:0",
+                                                               "to_op": "turn"})).refusal.code \
+        == "bad-value"
+
+
+def test_a_sleeping_row_beside_an_awake_one_is_named_by_whether_it_is_enabled(rig):
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.25))
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.5, enabled=False))
+    got = _land(rig, Command("tune", BRIGHT, {"source": LANE, "op": "push", "depth": 0.1}))
+    assert got.refusal.code == "refused" and "enabled" in got.refusal.words
+    assert _land(rig, Command("tune", BRIGHT, {"source": LANE, "op": "push", "enabled": False,
+                                               "depth": 0.1})).ok
+    assert sorted((b.enabled, b.value) for b in rig.table.routes_to(BRIGHT)) == [
+        (False, 0.1), (True, 0.25)]
+
+
+def test_a_row_whose_param_is_gone_is_still_edited_moved_and_taken_out(rig):
+    rig.table.add(Binding(LANE, "gone.1.x", "push", 0.25))
+    assert _land(rig, Command("route", "gone.1.x", {"source": LANE})).refusal.code == "no-param"
+    assert _land(rig, Command("tune", "gone.1.x", {"source": LANE, "depth": 0.5})).ok
+    assert _land(rig, Command("move", "gone.1.x", {"source": LANE, "to_target": BRIGHT})).ok
+    assert _routes(rig) == [(LANE, "push", 0.5, True)]
+    rig.table.add(Binding("hand:0", "gone.1.y", "push", 0.25))
+    assert _land(rig, Command("unroute", "gone.1.y", {"source": "hand:0"})).ok
+
+
+def test_move_retargets_a_route_and_moves_its_source_and_onto_a_taken_param_asks(rig):
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.25))
+    assert _land(rig, Command("move", BRIGHT, {"source": LANE, "to_target": "shape.1.speed"})).ok
+    assert [b.target for b in rig.table.routes()] == ["shape.1.speed"]
+    assert _land(rig, Command("move", "shape.1.speed", {"source": LANE,
+                                                        "to_source": "lfo:0"})).ok
+    assert [b.source for b in rig.table.routes()] == ["lfo:0"]
+    rig.table.add(Binding("hand:0", BRIGHT, "push", 0.5))
+    got = _land(rig, Command("move", "shape.1.speed", {"source": "lfo:0", "to_target": BRIGHT}))
+    assert got.ok and "question" in got.results[0]
+    assert rig.table.owner(BRIGHT).source == "hand:0"
+    assert _land(rig, Command("answer", got.results[0]["question"], {"choice": "replace"})).ok
+    assert [(b.source, b.target) for b in rig.table.routes()] == [("lfo:0", BRIGHT)]
+    assert _land(rig, Command("move", BRIGHT, {"source": "lfo:0", "to_target": "nope.1"})) \
+        .refusal.code == "no-param"
+    assert _land(rig, Command("move", BRIGHT, {"source": "lfo:0"})).refusal.code == "bad-command"
+
+
+def test_a_desk_row_moved_onto_a_param_the_referee_refuses_it_is_refused(rig):
+    desk = next(b for b in rig.table.desk() if b.scheme == "cc")
+    held_only = next(p.id for p in rig.reg if rig.table.refusal(replace(desk, target=p.id)))
+    was = desk.target
+    got = _land(rig, Command("move", was, {"source": desk.source, "to_target": held_only}))
+    assert got.refusal.code == "refused" and desk.target == was
+
+
+def test_unmap_takes_a_desk_row_of_the_patch_out_in_one_step_and_move_retargets_one(rig):
+    desk = next(b for b in rig.table.desk())
+    was = [x.to_json() for x in rig.table.desk()]
+    _frame(rig, SETTLE)
+    before = len(labels(rig))
+    got = _land(rig, Command("move", desk.target, {"source": desk.source, "to_target": BRIGHT}))
+    assert got.ok and desk.target == BRIGHT
+    assert _land(rig, Command("unmap", BRIGHT, {"source": desk.source}), label="unmap").ok
+    assert desk not in rig.table.bindings
+    _frame(rig, SETTLE)
+    assert labels(rig)[before:][-1] == "panel: unmap"
+    assert _land(rig, Command("unmap", BRIGHT, {"source": desk.source})).refusal.code == "refused"
+    assert _land(rig, Command("undo")).ok and _land(rig, Command("undo")).ok
+    assert [x.to_json() for x in rig.table.desk()] == was
+
+
 def test_the_table_verbs_read_from_json_and_name_what_they_need():
     assert Command.from_json({"verb": "route", "id": BRIGHT}) == Command("route", BRIGHT)
     assert Command.from_json({"verb": "route", "id": BRIGHT, "source": 3}).code == "bad-command"
     assert Command.from_json({"verb": "unroute", "id": BRIGHT}).code == "bad-command"
     assert Command.from_json({"verb": "enable", "id": BRIGHT, "source": LANE}).code == "bad-command"
+    for verb in ("move", "tune", "unmap"):
+        assert Command.from_json({"verb": verb, "id": BRIGHT}).code == "bad-command"
+    assert Command.from_json({"verb": "move", "id": BRIGHT, "source": LANE,
+                              "to_target": 3}).code == "bad-command"
 
 
 # ---- the reads ----
@@ -177,6 +295,28 @@ def test_rows_say_a_route_a_desk_control_and_a_switched_off_route_in_the_panels_
     rig.table.enable(rig.table.routes_to(BRIGHT)[0], False)
     assert not rig.api.rows(rig.panel, [BRIGHT])[BRIGHT]["routes"][0]["enabled"]
     assert rig.api.rows(rig.panel, "nope").code == "bad-command"
+
+
+def test_rows_name_a_desk_rows_control_and_op_a_meta_rows_layer_and_the_sinks(rig):
+    rig.table.add(Binding("cc:5:77", BRIGHT, "set", 0.5))
+    rig.table.bindings.append(Binding("cc:5:78", BRIGHT, "abs", layer="global"))
+    rig.table.bindings.append(Binding(f"param:{BRIGHT}", "bridge:3", "send", enabled=False))
+    got = rig.api.rows(rig.panel, [BRIGHT])[BRIGHT]
+    (desk,) = [r for r in got["desk"] if r["source"] == "note:0:94"]
+    assert (desk["words"], desk["name"], desk["op_words"]) == ("B16", "B16 (▲)", "step +3")
+    meta = {r["source"]: r for r in got["meta"]}
+    assert (meta["cc:5:77"]["layer"], meta["cc:5:77"]["op_words"]) == (None, "set 0.5")
+    assert meta["cc:5:78"]["layer"] == "global"
+    assert got["sinks"] == [{"target": "bridge:3", "enabled": False}]
+
+
+def test_rows_on_a_deck_with_a_learn_and_no_router_read_the_learns_table(rig):
+    rig.table.add(Binding("cc:5:77", BRIGHT, "set", 0.5))
+    deck = NS(reg=rig.reg, learn=NS(table=rig.table), router=None, table=None)
+    api = surface.Surface(deck=deck)
+    panel = api.hello("panel", role=surface.PANEL)
+    got = api.rows(panel, [BRIGHT])[BRIGHT]
+    assert "cc:5:77" in [r["source"] for r in got["desk"] + got["meta"]]
 
 
 def test_a_source_is_named_as_its_adapter_names_it_and_one_the_deck_lacks_is_none(rig):
@@ -293,3 +433,144 @@ def test_a_hands_node_ghosts_error_is_its_own_words():
     me = api.hello("panel", role=surface.PANEL)
     assert api.render_error(me, "ghost:hands.1") == "ghost: RuntimeError: no\nGL"
     assert api.render_error(me, "ghost:hands.2") == ""
+
+
+# ---- the macros and the modifiers ----
+
+
+def test_a_macros_label_and_subscribers_are_edited_one_undo_step_each(rig):
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.25))
+    _frame(rig, SETTLE)
+    before, serial = len(labels(rig)), rig.table.macros_serial
+    assert _land(rig, Command("label_macro", "macro.1", {"label": "heat"}), label="name").ok
+    got = _land(rig, Command("add_sub", "macro.1", {"base": "shape.1.scale", "lo": 0.2, "hi": 0.8}),
+                label="base")
+    assert got.ok and got.results[0]["at"] == 0
+    assert _land(rig, Command("add_sub", "macro.1", {"route": [LANE, BRIGHT]}), label="depth").ok
+    assert _land(rig, Command("edit_sub", "macro.1", {"at": 0, "hi": 0.9}), label="edit").ok
+    m = rig.table.macros["macro.1"]
+    assert m.label == "heat" and [(s.base, s.depth, s.lo, s.hi) for s in m.subs] == [
+        ("shape.1.scale", None, 0.2, 0.9), (None, (LANE, BRIGHT), 0.0, 1.0)]
+    assert _land(rig, Command("remove_sub", "macro.1", {"at": 1}), label="drop").ok
+    assert len(m.subs) == 1 and rig.table.macros_serial > serial
+    _frame(rig, SETTLE)
+    assert labels(rig)[before:] == [f"panel: {x}" for x in ("name", "base", "depth", "edit", "drop")]
+    for _ in range(5):
+        assert _land(rig, Command("undo")).ok
+    assert rig.table.macros.get("macro.1") is None or not rig.table.macros["macro.1"].subs
+
+
+def test_a_subscriber_on_a_meta_param_a_missing_route_or_place_is_refused(rig):
+    assert _land(rig, Command("add_sub", "macro.1", {"base": "output.dim"})).refusal.code \
+        == "refused"
+    assert _land(rig, Command("add_sub", "macro.1", {"route": [LANE, BRIGHT]})).refusal.code \
+        == "refused"
+    assert _land(rig, Command("add_sub", "macro.1", {"base": "nope.1"})).refusal.code == "no-param"
+    assert _land(rig, Command("edit_sub", "macro.1", {"at": 0, "lo": 0.1})).refusal.code \
+        == "bad-value"
+    assert _land(rig, Command("label_macro", BRIGHT, {"label": "x"})).refusal.code == "bad-command"
+    assert not rig.table.macros.get("macro.1")
+
+
+def test_a_modifier_is_added_rewired_and_removed_one_undo_step_each(rig):
+    _frame(rig, SETTLE)
+    before = len(labels(rig))
+    got = _land(rig, Command("add_modifier", "scale", {"inputs": [LANE], "params": {"mul": 2.0}}),
+                label="add")
+    assert got.ok
+    mid = got.results[0]["id"]
+    assert rig.table.modifier(mid).inputs == (LANE,) and rig.reg[f"{mid}.mul"].value == 2.0
+    assert _land(rig, Command("modifier_input", mid, {"at": 0, "source": "lfo:0"}),
+                 label="input").ok
+    assert rig.table.modifier(mid).inputs == ("lfo:0",)
+    assert _land(rig, Command("modifier_input", mid, {"at": 0, "source": "lfo:0"})).refusal.code \
+        == "refused"
+    assert _land(rig, Command("remove_modifier", mid), label="drop").ok
+    assert rig.table.modifier(mid) is None and not rig.reg.group("mod")
+    _frame(rig, SETTLE)
+    assert labels(rig)[before:] == ["panel: add", "panel: input", "panel: drop"]
+    assert _land(rig, Command("undo")).ok
+    assert rig.table.modifier(mid).inputs == ("lfo:0",)
+
+
+def test_a_modifier_of_no_kind_bad_params_or_none_by_that_id_is_refused(rig):
+    for cmd in (Command("add_modifier", "wobble"),
+                Command("add_modifier", "scale", {"params": {"bend": 1.0}}),
+                Command("add_modifier", "scale", {"inputs": [LANE, LANE]}),
+                Command("modifier_input", "mod.9", {"at": 0}),
+                Command("remove_modifier", "mod.9")):
+        got = _land(rig, cmd)
+        assert not got.ok and got.refusal.code in ("bad-value", "refused"), cmd
+    assert rig.table.modifiers == ()
+
+
+# ---- the routing read and the sinks ----
+
+
+def test_the_routing_read_gives_each_route_its_cells_and_where_its_source_is_offered(rig):
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.25, rest=0.3, when=None))
+    rig.table.set_macros({"macro.1": {"label": "heat", "subs": [
+        {"depth": {"source": LANE, "target": BRIGHT}, "from": 0.0, "to": 1.0},
+        {"base": "shape.1.scale", "from": 0.2, "to": 0.8}]}}, rig.reg)
+    got = rig.api.routing(rig.panel)
+    (r,) = got["routes"]
+    assert (r["source"], r["target"], r["op"], r["depth"], r["rest"], r["enabled"]) == (
+        LANE, BRIGHT, "push", 0.25, 0.3, True)
+    assert r["exists"] and r["modulatable"] and r["scaled"] == ["macro.1"]
+    assert r["label"] == rig.reg[BRIGHT].label and r["words"]
+    assert got["sources"][r["at_source"]][0] == LANE
+    assert got["macros"]["macro.1"] == {"label": "heat", "subs": [
+        {"base": None, "route": [LANE, BRIGHT], "lo": 0.0, "hi": 1.0},
+        {"base": "shape.1.scale", "route": None, "lo": 0.2, "hi": 0.8}]}
+    assert set(got["macros"]) >= {f"macro.{k}" for k in range(1, 9)}
+    assert got["modifiers"] == [] and got["shared"] == {}
+
+
+def test_the_routing_read_gives_a_modifier_its_inputs_params_and_lane(rig):
+    rig.table.add(Binding(LANE, BRIGHT, "push", 0.25))      # a row names the lane: it is offered
+    mid = _land(rig, Command("add_modifier", "scale", {"inputs": [LANE]})).results[0]["id"]
+    (m,) = rig.api.routing(rig.panel)["modifiers"]
+    assert (m["id"], m["kind"], m["inputs"], m["address"]) == (mid, "scale", [LANE], "mod:1")
+    assert {p["pid"] for p in m["params"]} >= {f"{mid}.mul", f"{mid}.offset"}
+    offered = [a for a, _ in rig.api.routing(rig.panel)["mod_sources"] if a != m["address"]]
+    assert offered[m["at_inputs"][0]] == LANE
+
+
+def test_a_base_subscriber_added_with_no_ends_starts_where_its_param_sits(rig):
+    rig.reg["shape.1.scale"].set_norm(0.4)
+    assert _land(rig, Command("add_sub", "macro.1", {"base": "shape.1.scale"})).ok
+    (s,) = rig.table.macros["macro.1"].subs
+    assert (s.base, s.lo, s.hi) == ("shape.1.scale", pytest.approx(0.4), 1.0)
+
+
+def test_a_sink_row_is_switched_and_taken_out_writing_the_file_one_meta_step_each(rig):
+    row = rig.learn.learn_sink(BRIGHT, "bridge:2")
+    _frame(rig, SETTLE)
+    (s,) = [x for x in rig.api.routing(rig.panel)["sinks"] if x["target"] == "bridge:2"]
+    assert s["enabled"] and s["source"] == row.source
+    assert _land(rig, Command("enable", "bridge:2", {"source": row.source, "on": False})).ok
+    assert not row.enabled
+    assert _land(rig, Command("unroute", "bridge:2", {"source": row.source})).ok
+    assert row not in rig.table.sinks(enabled=False)
+    _frame(rig, SETTLE)
+    steps = [x.label for x in rig.meta_undo.stack]
+    assert [x for x in steps if x.startswith("panel: ")] == ["panel: rows", "panel: rows"]
+    assert steps[-2:] == ["panel: rows", "panel: rows"]
+
+
+def test_two_sink_rows_on_one_port_are_refused_and_a_sink_edit_keeps_the_loads_notes(rig):
+    row = rig.learn.learn_sink(BRIGHT, "bridge:2")
+    twin = Binding(row.source, row.target, row.op, enabled=False)
+    rig.table.bindings.append(twin)
+    got = _land(rig, Command("unroute", "bridge:2", {"source": row.source}))
+    assert got.refusal.code == "refused" and "sink rows" in got.refusal.words
+    rig.table.bindings.remove(twin)
+    rig.table.dropped = [(Binding("hand:9", BRIGHT, "push", 0.1), "dropped at load")]
+    assert _land(rig, Command("enable", "bridge:2", {"source": row.source, "on": False})).ok
+    assert len(rig.api.routing(rig.panel)["dropped"]) == 1        # the load's note stands
+
+
+def test_a_deck_with_no_table_reads_every_part_empty():
+    deck = NS(reg=None, router=None, table=None)
+    got = rows.routing(NS(deck_of=lambda by: deck), None)
+    assert got["mod_sources"] == [] and all(not v for v in got.values())

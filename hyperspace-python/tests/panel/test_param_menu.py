@@ -315,6 +315,7 @@ def _learn_desk_and_hand(rig, monkeypatch):
     # not modulatable: a knob may still set it, a hand may not
     # (no page draws such a knob, so a drawn knob stands in, made one)
     monkeypatch.setattr(rig.reg["shape.1.bright"], "modulatable", False)
+    panel.client.described.pop("shape.1.bright", None)    # the client describes it again
     _, items = menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
     assert _learn_items(items) == ["Learn desk"]
     # a file path: nothing to learn (a knob cannot set a path)
@@ -508,9 +509,9 @@ def _lands_at_lane_depth(rig, monkeypatch, tmp_path):
     router = _with_router(rig, tmp_path)
     frame(panel, "routing")
     reg["band.select"].set(2)
-    b = ui_routing.add_route(panel, "shape.1.bright")
+    assert ui_routing.add_route(panel, "shape.1.bright")["source"] == "lane@analyzer:2"
+    b = router.table.owner("shape.1.bright")
     assert (b.source, b.op, b.value, b.rest) == ("lane@analyzer:2", "push", LANE_DEPTH, None)
-    assert router.table.owner("shape.1.bright") is b
     cable = learn.row_for("lane@analyzer:2", reg["shape.1.bright"])
     assert (cable.op, cable.value) == (b.op, b.value)
 

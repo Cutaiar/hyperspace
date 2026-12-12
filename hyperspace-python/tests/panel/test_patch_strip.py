@@ -153,6 +153,7 @@ def test_edits_change_the_live_table_and_write_no_patch_file(tmp_path, monkeypat
             return real(label, v, lo, hi, fmt, *a)
         monkeypatch.setattr(imgui, "slider_float", drag)
         frame(panel)
+        frame(panel)                                              # the drag's write lands
         assert table.macros["macro.1"].subs[0].hi == pytest.approx(0.9)
         assert lib.is_dirty(LOADABLE)
         frame(panel)
@@ -282,6 +283,8 @@ def test_the_patches_fold_lists_trashes_and_renames_and_a_pick_loads_nothing(tmp
         monkeypatch.setattr(ui, "chip", lambda label, *a, **k: (
             label == "×##×.acid wash" or real_chip(label, *a, **k)))
         page_frame(panel)
+        monkeypatch.setattr(ui, "chip", real_chip)
+        page_frame(panel)                                      # the trash lands
         assert lib.list(PATCHES) == ["my wash"]
         assert not (lib.home / PATCHES / "acid-wash.json").exists()
         assert len(lib.trash()) == trashed + 1 and lib.trash()[0].group == PATCHES
@@ -296,8 +299,32 @@ def test_the_patches_fold_lists_trashes_and_renames_and_a_pick_loads_nothing(tmp
         assert st["patches"]["rows"] == [("my wash", ("field",))]
         ui_loadable._rename(panel, "my wash", "their wash", PATCHES)
         st["naming"] = None
+        page_frame(panel)                                      # the rename lands
         page_frame(panel)
         assert st["patches"]["rows"] == [("their wash", ("rename", "×"))]
         assert lib.list(PATCHES) == ["their wash"]
         assert (lib.home / PATCHES / "their-wash.json").is_file()
 
+
+
+def test_a_library_verb_the_engine_refuses_is_said_on_the_footer(tmp_path):
+    from hyperspace import ui_client
+    from hyperspace.surface import Command
+    with build_rig(tmp_path) as r:
+        ui_loadable._send(r.panel, Command("trash", LOADABLE, {"name": "gone since"}), "trash")
+        ui_client.frame(r.panel)                    # the verb lands in the next frame
+        assert "no patch 'gone since'" in ui_client.of(r.panel).warning
+
+
+def test_the_presets_page_compares_the_loadable_patch_once_a_frame(tmp_path, monkeypatch):
+    from hyperspace import ui_client
+    with build_rig(tmp_path) as r:
+        client = ui_client.of(r.panel)
+        asked = []
+        real = client.library
+        monkeypatch.setattr(client, "library", lambda group, *, dirty=True: (
+            asked.append((group, dirty)), real(group, dirty=dirty))[1])
+        page_frame(r.panel, "loadable")
+        asked.clear()
+        page_frame(r.panel, "loadable")
+        assert asked.count((LOADABLE, True)) == 1

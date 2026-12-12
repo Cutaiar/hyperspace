@@ -592,13 +592,13 @@ class NodeDesk:
         """What a person calls row `b`'s control: "K3", "L2", "↑/↓"."""
         dev = self.devices.get(role)
         if dev is not None and is_pad(dev):
-            from . import gamepad
+            from .pads import layout, models
             scheme, _, rest = b.bare.partition(":")
             poles = pair_poles(rest) if scheme == PAIR_SCHEME else None
             sources = [p.source for p in poles] if poles else [b.bare]
             model = self.devices.pad_model(dev)
-            return "/".join(gamepad.models.glyph(model, gamepad.models.glyph_name(s),
-                                                 gamepad.glyph(s) or s) for s in sources)
+            return "/".join(models.glyph(model, models.glyph_name(s), layout.glyph(s) or s)
+                            for s in sources)
         glyph = getattr(self._profile(role), "glyph", None)
         return (glyph(b.bare) if glyph is not None else None) or b.describe()
 

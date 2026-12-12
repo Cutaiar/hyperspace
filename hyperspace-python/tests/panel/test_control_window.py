@@ -8,8 +8,9 @@ import pytest
 from imgui_bundle import imgui
 from support.ui_shell import NARROW_CONTROL, build_rig, frame, rig  # noqa: F401
 
-from hyperspace import apc40, gamepad, placement, ui, ui_desk, ui_pad
+from hyperspace import apc40, placement, ui, ui_desk, ui_pad
 from hyperspace.app import CONTROL_SIZE
+from hyperspace.pads import layout
 from hyperspace.ui import Panel
 
 from ._5 import pad_frames
@@ -105,7 +106,7 @@ def test_controls_fills_the_window_or_sits_right_of_the_column(tmp_path):
     assert (x, y) == (P, P) and x + w <= panel_x - P
     assert h <= ui_pad.MAX_H * display[1]
     _, _, w2, h2 = ui_pad.room(display, None)
-    assert w2 > w and (w2 - 2 * ui_pad.PAD) / gamepad.LAYOUT_W >= ui_pad.LABEL_UNIT
+    assert w2 > w and (w2 - 2 * ui_pad.PAD) / layout.LAYOUT_W >= ui_pad.LABEL_UNIT
     assert ui_pad.room(display, 100.0)[2] == ui_pad.MIN_W
     dy = ui_desk.room(display, None, None, h2)[1]
     assert dy >= P + h2 + ui_desk.GAP

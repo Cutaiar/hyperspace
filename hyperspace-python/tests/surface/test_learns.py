@@ -6,6 +6,8 @@ and each is a batch of its own."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace as NS
+
 import pytest
 from support.undo import DT, SETTLE, boot, labels
 
@@ -115,3 +117,32 @@ def test_a_learn_verb_says_no_param_was_written(rig):
     seq = rig.api.watched.seq
     _land(rig, Command("arm", BRIGHT))
     assert not [e for e in rig.api.events(seq)["events"] if e["kind"] == "written"]
+
+
+def test_the_learn_read_says_what_is_armed_what_was_said_and_what_can_complete_it(rig):
+    got = rig.api.learn_state(rig.panel)
+    assert (got["learning"], got["want"], got["only"], got["refused"]) == (None, None, None, False)
+    assert "desk" in got["wants"] and not got["desk"] and got["hands"] is None and not got["pad"]
+    _land(rig, Command("arm", BRIGHT, {"want": "desk"}))
+    got = rig.api.learn_state(rig.panel)
+    assert (got["learning"], got["want"]) == (BRIGHT, "desk")
+    said = got["said"]
+    _land(rig, Command("sink", BRIGHT, {"port": "nowhere"}))
+    got = rig.api.learn_state(rig.panel)
+    assert got["refused"] and got["last"] and got["said"] == said + 1
+
+
+def test_the_learn_read_says_the_adapters_open_and_the_sides_the_tracker_has(rig):
+    hands = NS(axes=[NS(side="right"), NS(side="right")])
+    adapters = {"midi": NS(), "hands": hands, "gamepad": NS(on=True)}
+    rig.api.devices = NS(adapter=adapters.get, live_adapter=adapters.get)
+    got = rig.api.learn_state(rig.panel)
+    assert got["desk"] and got["hands"] == ["right"] and got["pad"]
+    rig.deck.learn.pair_first = "pad:A"
+    assert rig.api.learn_state(rig.panel)["pair_first"] == "pad:A"
+
+
+def test_the_learn_read_is_the_panels_alone_and_none_with_no_learn(rig):
+    assert rig.api.learn_state(rig.api.hello("telephone")).code == "role"
+    rig.deck.learn = None
+    assert rig.api.learn_state(rig.panel) is None

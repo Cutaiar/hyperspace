@@ -18,7 +18,25 @@ Two questions are read off each deck's Learn (`learn.Learn`):
   already have rows (`Learn.pair_ask`); *keep both*, *take over* or *cancel*
   (`learn.settle_pair`).
 
-Two are asked by a command, and held here until they are answered:
+The same two are asked by a command, and held here until they are answered:
+
+- **A route's Replace / Keep** (``replace``): ``route`` onto a param a
+  performer holds (`route_question`) lands nothing and asks; *replace*
+  lands the route through `routing.Bindings.replace_owner` (whoever
+  performs the param when the answer comes goes), one undo step labelled
+  with the client that answered; *keep* lands nothing. Its `detail`: the
+  param, its performer and the route asking, in their router's words.
+- **A route's pair overlap** (``pair``): ``route`` from a pair of controls
+  whose poles already have rows (`route_pair_question`); *keep both* or
+  *take over* land it through `replace_owner` by `learn.settle_pair`, one
+  undo step labelled with the client that answered; *cancel* lands
+  nothing. Its `detail`: the performer that lets go either way, and
+  whether a meta controller's row is among the poles'.
+
+  Either is withdrawn when the deck's table moves under it (`route_mark`):
+  what it asked was read off the rows.
+
+Two more are asked by a command:
 
 - **The spawn's conflicts** (``spawn``): ``spawn`` of a patch whose control
   rows collide with the loadable patch's, or whose device members the
@@ -42,7 +60,7 @@ Two are asked by a command, and held here until they are answered:
 A question's `detail` is what a client needs to draw it besides its words:
 the removal's roles, each role's name and the resting routes' words; the
 spawn's title, each conflict in words, each device's two setups, the wants
-and the answers it starts from (`spawn_detail`).
+and the answers it starts from (`spawn_detail`); a route's, above.
 
 `Asked.observe` reads each deck's Learn once a frame, in the scene-setter
 slot: two attribute reads a deck while nothing asks. Opening and answering
@@ -53,12 +71,15 @@ controls, `apc40` and `library` where a spawn asks)."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any
 
 from .. import graphview, patches, undo
 from .. import learn as learning
 from .read import table_mark
+
+if TYPE_CHECKING:
+    from ..routing import Binding
 
 REPLACE, KEEP = "replace", "keep"
 REPLACE_CHOICES = (REPLACE, KEEP)
@@ -89,6 +110,7 @@ class Question:
     by: str | None = None
     detail: dict[str, Any] = field(default_factory=dict)
     mark: Any = field(repr=False, default=None)
+    marker: Any = field(repr=False, default=None)   # reads `mark` again off the deck; None: no mark
 
     def to_json(self, deck_words: str) -> dict[str, Any]:
         return {"id": self.id, "type": self.kind, "deck": deck_words, "words": self.words,
@@ -166,7 +188,57 @@ def spawn_mark(deck: Any) -> tuple:
 def spawn_question(qid: str, deck: Any, plan: graphview.SpawnPlan, detail: dict[str, Any],
                    asker: str) -> Question:
     return Question(qid, "spawn", deck, [detail["title"], plan.up_words()], SPAWN_CHOICES,
-                    CANCEL, SPAWN, plan, asker, detail=detail, mark=spawn_mark(deck))
+                    CANCEL, SPAWN, plan, asker, detail=detail, mark=spawn_mark(deck),
+                    marker=spawn_mark)
+
+
+def deck_table(deck: Any) -> Any:
+    """The deck's binding table: its router's, else its own; None for none."""
+    return getattr(getattr(deck, "router", None), "table", None) or getattr(deck, "table", None)
+
+
+def route_mark(deck: Any) -> tuple:
+    """What a route's question was read off: the deck's table's rows
+    (`read.table_mark`, less the edits of every table's rows)."""
+    return table_mark(deck_table(deck))[:-1]
+
+
+@dataclass
+class RouteAsk:
+    """A route asking for a param a performer holds: `new` (not in `table`
+    yet, or a row of it waking or moving onto `target`), and `old`, the
+    performer when it asked (who to name, not who goes)."""
+
+    table: Any
+    new: Binding
+    old: Binding
+    target: str | None = None
+
+    @property
+    def asking(self) -> Binding:
+        """The row as it would stand once it lands."""
+        return self.new if self.target is None else replace(self.new, target=self.target)
+
+
+def route_question(qid: str, deck: Any, ask: RouteAsk, asker: str) -> Question:
+    new = ask.asking
+    q = replace_question(qid, deck, (new, ask.old))
+    router = getattr(deck, "router", None)
+    words = router.describe if router is not None else (lambda b: b.describe())
+    q.cause, q.asker, q.mark, q.marker = ask, asker, route_mark(deck), route_mark
+    q.detail = {"target": new.target, "label": _label(deck.reg, new.target),
+                "performer": words(ask.old), "asks": words(new)}
+    return q
+
+
+def route_pair_question(qid: str, deck: Any, ask: learning.PairAsk, asker: str) -> Question:
+    q = pair_question(qid, deck, ask)
+    cur = ask.table.owner(ask.new.target)
+    q.asker, q.mark, q.marker = asker, route_mark(deck), route_mark
+    q.detail = {"target": ask.new.target, "asks": learning.row_words(ask.new),
+                "lets_go": None if cur is None else cur.describe(),
+                "meta": any(learning.is_meta_row(x) for x in ask.rows)}
+    return q
 
 
 def read_sides(q: Question, sides: Any) -> dict | str:
@@ -196,11 +268,18 @@ def read_sides(q: Question, sides: Any) -> dict | str:
     return got
 
 
+def of_learn(q: Question) -> bool:
+    """Is `q` read off its deck's Learn each frame (else held here)?"""
+    return q.kind in LEARN_KINDS and getattr(q, "marker", None) is None
+
+
 def standing(q: Question) -> bool:
-    """Does what `q` asked about still wait: on its deck's Learn, or here?"""
-    if q.kind == "spawn":
-        return q.cause is not None and getattr(q, "mark", None) == spawn_mark(q.deck)
-    if q.kind not in LEARN_KINDS:
+    """Does what `q` asked about still wait: on its deck's Learn, or here,
+    on what it was read off?"""
+    marker = getattr(q, "marker", None)
+    if marker is not None:
+        return q.cause is not None and getattr(q, "mark", None) == marker(q.deck)
+    if not of_learn(q):
         return q.cause is not None
     lrn = getattr(q.deck, "learn", None)
     if lrn is None or q.cause is None:
@@ -240,7 +319,7 @@ class Asked:
                     surface.watched.say({"kind": "question", **q.to_json(surface.words(deck))})
                 held.add(q.id)
         for qid in [k for k, q in self.open.items()
-                    if (k not in held if q.kind in LEARN_KINDS else not standing(q))]:
+                    if (k not in held if of_learn(q) else not standing(q))]:
             self.close(surface, self.open[qid], None, None)
 
     def ask(self, surface: Any, make: Any) -> Question:
@@ -269,8 +348,9 @@ class Asked:
         deck where the table changes (none pushed while a held control keeps a
         step open there: the change lands in it); a removal by one edit of the
         device list; a spawn landed with `sides` (`read_sides`), one undo step
-        on its deck labelled with client `by`. Returns what to reply: the
-        words said, and a landed spawn's nodes."""
+        on its deck labelled with client `by`; a route's through the table's
+        doors, one undo step labelled with client `by`. Returns what to
+        reply: the words said, and a landed spawn's nodes."""
         cause = q.cause
         self.close(surface, q, choice, by)
         if q.kind == "removal":
@@ -288,6 +368,8 @@ class Asked:
             if why is not None:
                 raise RuntimeError(why)
             return {"said": e.said, "nodes": graphview.spawn_nodes(cause)}
+        if not of_learn(q):
+            return {"said": _settle_route(q, cause, choice, by)}
         lrn = q.deck.learn
         if q.kind == "replace":
             new = cause[0]
@@ -298,3 +380,28 @@ class Asked:
             return {"said": f"{choice}: {new.target}"}
         lrn.pair_ask = None
         return {"said": learning.settle_pair(cause, choice, q.deck.reg)}
+
+
+def _settle_route(q: Question, cause: Any, choice: str, by: str) -> str:
+    """A route's question answered: *replace* through `replace_owner`, a
+    pair's through `learn.settle_pair`; each one undo step on the question's
+    deck labelled with client `by` (none pushed while a held control keeps
+    a step open there: the change lands in it). A Replace the referee now
+    refuses lands nothing and pushes no step."""
+    reg = q.deck.reg
+    if q.kind == "pair":
+        return learning.settle_pair(cause, choice, reg, label=f"{by}: pair {cause.new.target}")
+    new = cause.asking
+    if choice != REPLACE:
+        return f"kept {cause.old.describe()} on {new.target}"
+    why = cause.table.refusal(new)          # before the push: a step that lands nothing is none
+    if why is not None:
+        return f"nothing landed: {why}"
+    stack = getattr(q.deck, "undo", None) or undo.watching(reg)
+    if not (stack is not None and stack.keeping):
+        undo.push_on(reg, f"{by}: replace {new.target}")
+    gone = cause.table.replace_owner(cause.new, target=cause.target)
+    if cause.target is not None:
+        learning.land_moved(cause.new, cause.new.source, reg.get(cause.target))
+    return f"replaced: {new.describe()} → {new.target}" + (
+        f"; let go: {gone.describe()}" if gone is not None else "")

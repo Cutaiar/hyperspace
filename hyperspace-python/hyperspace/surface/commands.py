@@ -16,8 +16,9 @@ The verbs and their arguments (`VERBS`):
 
 - ``set``: one of ``norm`` (0–1 along the taper), ``value`` (the param's own
   units, clamped or wrapped and snapped), ``choice`` (an enum's choice by
-  name) or ``on`` (a toggle); ``if``, a norm, is compare-and-set: the batch
-  is refused when the base has moved more than a detent from it.
+  name), ``on`` (a toggle) or ``text`` (a text param's words, the ``panel``
+  role's alone); ``if``, a norm, is compare-and-set: the batch is refused
+  when the base has moved more than a detent from it.
 - ``nudge``: ``norm`` or ``value``, added to a continuous param's base
   unsnapped, as the mouse's moves are.
 - ``press``: a trigger fired.
@@ -43,7 +44,10 @@ The verbs and their arguments (`VERBS`):
   complete it; ``disarm``, named by no id, lets the armed learn go;
   ``unbind``: what is bound to `id` taken off, its desk rows unless ``desk``
   is false and its routes unless ``routes`` is; ``sink``: `id` sent out on
-  ``port``; ``map``: the picked desk control put on `id`. Learn's verbs
+  ``port``; ``map``: the picked desk control put on `id`; ``pick``, named
+  by no id: desk control ``source`` picked, or with none the picked one let
+  go (``idle``: after that many seconds with no click); ``complete``, named
+  by no id: desk control ``source`` completes the armed learn. Learn's verbs
   (`learns`), each a batch of its own, in the ``panel`` role alone.
 - ``request``: Kinect `id` (a device's role) asked for ``kind`` with
   ``value`` where it takes one; ``place``: its ``near``, ``far``,
@@ -60,6 +64,13 @@ The verbs and their arguments (`VERBS`):
   named by no id: what the other Mac chose for displays here acted on. The
   displays' rows' edits (`displays`), each a batch of its own, in the
   ``panel`` role alone.
+- ``surface``: display `id`'s surface is ``surface`` (a row as
+  `surfaces.row_of` writes it), chosen, or with ``held`` shown while a drag
+  holds it; ``surface_editor``: the surface editor ``open`` on display `id`
+  or closed, and what its window shows (``testcard``, ``solo``, ``slice``,
+  ``marks``). A display's surface (`projection`, which says what each
+  does), in the ``panel`` role alone: a ``surface`` is a step on the meta
+  controller's stack, a drag of them one step; ``surface_editor`` is none.
 - ``light``: the desk LED of the note `id` names (``note:0:59``) at
   ``velocity`` (0–127), where no row of the engine's draws that control: a
   panel's own row on a desk button lights it so. It writes no param and is
@@ -86,7 +97,9 @@ The verbs and their arguments (`VERBS`):
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it; ``crop``: cloud node `id`'s crop quads
-  are ``quads``, a list of `cropquads` tables (empty: no crop). The edit
+  are ``quads``, a list of `cropquads` tables (empty: no crop); ``picture``:
+  picture port `id` shows ``show``, one of its picks by name
+  (`outputs.choices`, `graphview.set_picture`). The edit
   layer's verbs (`graphview.Edit`), each landing the graph section. ``drop`` on a listed
   device's node (``device:<role>``) asks the device removal instead
   (`questions`): the reply names the question, and nothing is removed until
@@ -103,6 +116,13 @@ The verbs and their arguments (`VERBS`):
   library's verbs on the group `id` names, each a batch of its own; those
   that load take ``air``, and ``load`` takes ``off_air``, the deck off air by
   the meta controller's road (`library`, which says what each does).
+- ``rename_patch`` (``name``, ``to``), ``trash`` (``name``), ``move``
+  (``name``, ``folder``) and ``save_new`` (``name``, ``folder``) on the group
+  `id` names; ``restore``, the trashed file `id` names; ``empty_trash``,
+  named by no id: the files' own verbs, each a batch of its own and no undo
+  step. ``install_open`` (``name``), ``install_save`` (``name``) and
+  ``install_new`` on the id ``installs``: the install's, each its own step.
+  Library verbs, the ``panel`` role's alone (`library`).
 - ``choose``, ``create`` and ``append`` (``name``), ``remove`` (``at``,
   ``name``), ``dwell`` (``at``, ``name``, ``value``) and ``play_at_launch``
   (``on``): the playlist's verbs on the id ``playlist``, each a batch of its
@@ -112,8 +132,26 @@ The verbs and their arguments (`VERBS`):
   ``op`` (``push``, the default) at ``depth``; ``unroute``: the routes from
   ``source`` into `id` taken out (only those of ``op``, given); ``enable``:
   those routes switched ``on`` or off; ``gate``: those routes gated by the
-  switch ``when`` names (absent: ungated). The table's verbs (`rows`), landed
-  through the binding table's own doors, in the ``panel`` role alone.
+  switch ``when`` names (absent: ungated), ``enable`` and ``unroute`` also
+  switching and taking out a sink row (``source`` out to port `id`); ``tune``: the route's ``depth``,
+  ``rest``, ``scale``, ``feel`` or ``to_op``; ``move``: the row from
+  ``source`` re-pointed at ``to_target``, or its source moved to
+  ``to_source``; ``unmap``: the loaded patch's desk row on control
+  ``source`` taken out; ``label_macro``: macro `id`'s ``label``;
+  ``add_sub``: a subscriber of macro `id` on param ``base`` or on route
+  ``route`` (``[source, target]``), from ``lo`` to ``hi`` (a base
+  subscriber given neither: from where its param sits to its fader's end;
+  else 0 and 1 where not given); ``edit_sub``:
+  its subscriber ``at``'s ``base``, ``route``, ``lo`` or ``hi``;
+  ``remove_sub``: its subscriber ``at`` taken out; ``add_modifier``: a
+  modifier of kind `id` reading ``inputs`` with ``params``;
+  ``modifier_input``: modifier `id`'s input ``at`` reading ``source``
+  (absent: none); ``remove_modifier``: modifier `id` taken out, the chain
+  closed over it. The table's verbs (`rows`), landed
+  through the binding table's own doors, in the ``panel`` role alone. A
+  ``route``, ``enable`` or ``move`` onto a param a performer holds, or from
+  a pair of controls whose poles have rows, asks instead (`questions`), a
+  batch of its own; the reply names the question.
 - ``bin_add`` (``at``, and ``source`` or ``file``) and ``bin_remove``
   (``at``): channel `id`'s bin cell filled or emptied, a batch with other bin
   verbs and ``set``s, one undo step; ``file_add``: the file at path `id` on
@@ -126,6 +164,9 @@ The verbs and their arguments (`VERBS`):
 - ``add_voice``: an extra envelope in the bank `id` names (``env``);
   ``remove_voice``: the extra envelope `id` names (``env.7``). The envelope
   bank's verbs (`seq`), each a batch of its own, in the ``panel`` role alone.
+- ``play_file`` (``file``), named by no id: the audio engine plays that file
+  as its source. A batch of its own and no undo step, in the ``panel`` role
+  alone (`source`).
 - ``hands``: the hands tracker `id` (its device's role) told to ``do`` one
   of `hands.DOES`, ``axis`` the axis a solo sends (absent: every axis) and
   ``seconds`` how long a sweep runs. A batch of its own, in the ``panel``
@@ -153,7 +194,7 @@ PROTOCOL = "hyperspace.control/1"
 
 # verb → the arguments it takes, exactly one of the first group when there is one
 VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
-    "set": (("norm", "value", "choice", "on"), ("if",)),
+    "set": (("norm", "value", "choice", "on", "text"), ("if",)),
     "nudge": (("norm", "value"), ()),
     "press": ((), ()),
     "ramp": (("norm", "value", "choice", "on"), ("if", "over", "unit")),
@@ -172,14 +213,26 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "new": ((), ("at", "air")),
     "save": ((), ()),
     "save_as": ((), ("name",)),
+    "rename_patch": ((), ("name", "to")),
+    "trash": ((), ("name",)),
+    "restore": ((), ()),
+    "empty_trash": ((), ()),
+    "move_patch": ((), ("name", "folder")),
+    "save_new": ((), ("name", "folder")),
+    "install_open": ((), ("name",)),
+    "install_save": ((), ("name",)),
+    "install_new": ((), ()),
     "arm": ((), ("want",)),
     "disarm": ((), ()),
     "unbind": ((), ("desk", "routes")),
     "sink": (("port",), ()),
     "map": ((), ()),
+    "pick": ((), ("source", "idle")),
+    "complete": ((), ("source",)),
     "request": ((), ("kind", "value")),
     "place": ((), ("near", "far", "centre", "step", "mirror")),
     "crop": ((), ("quads",)),
+    "picture": ((), ("show",)),
     "move_player": (("duty",), ()),
     "register": (("role",), ()),
     "adopt": (("entry",), ()),
@@ -196,6 +249,16 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "route": ((), ("source", "lane", "op", "depth")),
     "unroute": ((), ("source", "op")),
     "enable": ((), ("source", "op", "on")),
+    "move": (("to_source", "to_target"), ("source", "op", "enabled")),
+    "tune": ((), ("source", "op", "enabled", "depth", "rest", "scale", "feel", "to_op")),
+    "unmap": ((), ("source",)),
+    "label_macro": (("label",), ()),
+    "add_sub": (("base", "route"), ("lo", "hi")),
+    "edit_sub": ((), ("at", "base", "route", "lo", "hi")),
+    "remove_sub": ((), ("at",)),
+    "add_modifier": ((), ("inputs", "params")),
+    "modifier_input": ((), ("at", "source")),
+    "remove_modifier": ((), ()),
     "rename": (("name",), ()),
     "retap": (("channels",), ()),
     "add_analyzer": ((), ("patch",)),
@@ -203,6 +266,8 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "display_target": (("target",), ()),
     "display_tick": ((), ("tick", "on")),
     "display_take": ((), ()),
+    "surface": (("surface",), ("held",)),
+    "surface_editor": ((), ("open", "testcard", "solo", "slice", "marks")),
     "bin_add": (("source", "file"), ("at",)),
     "bin_remove": ((), ("at",)),
     "file_add": ((), ()),
@@ -218,9 +283,10 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "remove_voice": ((), ()),
     "gate": ((), ("source", "op", "when")),
     "hands": ((), ("do", "axis", "seconds")),
+    "play_file": (("file",), ()),
 }
 # Learn's verbs (`learns`)
-LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
+LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
 # a Kinect's verbs (`kinects`)
 KINECT_VERBS = ("request", "place")
 # the players' moves and the device list's (`players`)
@@ -231,31 +297,49 @@ ANALYZER_VERBS = ("add_band", "remove_band", "open_band", "save_band_patch")
 DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch", *ANALYZER_VERBS)
 # the displays' rows (`displays`)
 DISPLAY_VERBS = ("display_target", "display_tick", "display_take")
+# a display's surface and its editor (`projection`)
+SURFACE_VERBS = ("surface", "surface_editor")
 # the verbs that may name no id, and those that are a batch of their own
 # the hands tracker's verb (`hands`)
 HANDS_VERBS = ("hands",)
-NO_ID = ("undo", "redo", "select", "disarm", "display_take", "link", "find_ndi", "record_as")
+# the audio source's verb (`source`)
+SOURCE_VERBS = ("play_file",)
+NO_ID = ("undo", "redo", "select", "disarm", "display_take", "link", "find_ndi", "record_as",
+         "empty_trash", "pick", "complete", *SOURCE_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
-         "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS)
-GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop")
-LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
+         "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS, *SOURCE_VERBS)
+GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop", "picture")
+# the files' own verbs, no undo step, and the install's (`library`)
+FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "save_new")
+INSTALL_VERBS = ("install_open", "install_save", "install_new")
+LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as", *FILE_VERBS, *INSTALL_VERBS)
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
-TABLE_VERBS = ("route", "unroute", "enable", "gate")
+TABLE_VERBS = ("route", "unroute", "enable", "gate", "move", "tune", "unmap", "label_macro",
+               "add_sub", "edit_sub", "remove_sub", "add_modifier", "modifier_input",
+               "remove_modifier")
+MODIFIER_VERBS = ("add_modifier", "modifier_input", "remove_modifier")   # named by no param
 MEDIA_VERBS = ("bin_add", "bin_remove", "file_add", "copy_shared", "find_ndi", "send_ndi", "record_as")
 BANK_VERBS = ("add_voice", "remove_voice")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
 NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",),
                                      "load": ("name",), "step": ("by",), "save_as": ("name",),
+                                     "rename_patch": ("name", "to"), "trash": ("name",),
+                                     "move_patch": ("name", "folder"), "save_new": ("name",),
+                                     "install_open": ("name",),
                                      "choose": ("name",), "create": ("name",), "append": ("name",),
                                      "remove": ("at", "name"), "dwell": ("at", "name", "value"),
                                      "play_at_launch": ("on",),
-                                     "request": ("kind",), "crop": ("quads",),
+                                     "request": ("kind",), "crop": ("quads",), "picture": ("show",),
                                      "unroute": ("source",), "enable": ("source", "on"),
+                                     "move": ("source",), "tune": ("source",),
+                                     "unmap": ("source",), "edit_sub": ("at",),
+                                     "remove_sub": ("at",), "modifier_input": ("at",),
                                      "display_tick": ("tick", "on"),
                                      "bin_add": ("at",), "bin_remove": ("at",),
-                                     "gate": ("source",), "hands": ("do",)}
+                                     "gate": ("source",), "hands": ("do",),
+                                     "complete": ("source",)}
 UNITS = ("s", "beats", "bars")
 
 
@@ -296,10 +380,12 @@ class Command:
         if missing:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
         words = {"answer": ("choice",), "request": ("kind",)}.get(verb, ())
-        for k in ("from", "stack", "unit", "name", "want", "port", "duty", "role", "source", "op",
-                  "tick", "file", "preset", "when", "do", *words):
+        for k in ("from", "stack", "unit", "name", "to", "want", "port", "duty", "role", "source", "op",
+                  "tick", "file", "preset", "when", "do", "show", "to_source", "to_target", "to_op", *words):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
+        if "text" in args and not isinstance(args["text"], str):
+            return _bad(f"{verb} {pid} takes text as words, not {args['text']!r}")
         if verb == "crop" and not isinstance(args["quads"], list):
             return _bad(f"crop {pid} takes quads as a list of tables, not {args['quads']!r}")
         return cls(verb, pid, args)

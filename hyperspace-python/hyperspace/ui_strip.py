@@ -36,8 +36,7 @@ NAME_MIN = 32.0          # px: the narrowest the name button is squeezed to besi
 
 def strip(panel, group: str) -> None:
     L = ui_loadable
-    client = ui_client.of(panel)
-    said = client.library(group) if client is not None else None
+    said = L._read(panel, group)            # once a frame, shared with the page
     if said is None:
         return
     imgui.push_id(f"strip.{group}")

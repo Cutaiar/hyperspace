@@ -36,7 +36,8 @@ from hyperspace.deck import Deck
 from hyperspace.hands import core as hc
 from hyperspace.hands import room as R
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
-from hyperspace.routing import TURN_GRACE_S, TURN_OP, Binding, is_meta_row
+from hyperspace.routing import TURN_GRACE_S, TURN_OP, Binding, Bindings, is_meta_row, whole_circle
+from hyperspace.surface.rows import op_cells
 
 LONG_OPEN = round((TURN_GRACE_S + 0.1) * FPS)        # long enough to be another closure
 
@@ -587,17 +588,23 @@ def _a_picked_gate_stays(app, tmp_path):
     assert row.when == "hand:right.pinch.index"
 
 
+def _flip(row: Binding) -> None:
+    """The op chip's click on a wrapping target: the op it offers, tuned in."""
+    Bindings([row]).tune(row, **op_cells(row, ui_routing.next_op(row.op, True,
+                                                                 whole_circle(row.source))))
+
+
 def _flipping_to_turn_and_back(app, tmp_path):
     row = Binding(YAW, "shape.1.orientation.y", "position", motion=DEFAULT_ROUTE_FEEL)
-    ui_routing._flip_op(row, True)
+    _flip(row)
     assert (row.op, row.when, row.motion) == (TURN_OP, GRAB, None)
-    ui_routing._flip_op(row, True)
+    _flip(row)
     assert row.op == "position" and row.motion is None          # no stale spring back
     assert row.when is None                                     # the clutch it landed with
     chosen = Binding(YAW, "shape.1.orientation.y", "position", when="hand:right.pinch.index")
-    ui_routing._flip_op(chosen, True)
+    _flip(chosen)
     assert chosen.when == "hand:right.pinch.index"
-    ui_routing._flip_op(chosen, True)
+    _flip(chosen)
     assert (chosen.op, chosen.when) == ("position", "hand:right.pinch.index")
 
 

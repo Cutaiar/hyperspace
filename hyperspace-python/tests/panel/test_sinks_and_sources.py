@@ -86,6 +86,26 @@ def _an_undriven_input_offers_the_conventions_source_and_stays_here(faces, monke
     assert "drv.pattern.1.mod.0" in faces.rects and "route.pattern.1.mod.0" not in faces.rects
 
 
+def _a_performer_landing_first_makes_the_route_ask_replace_or_keep(faces, monkeypatch):
+    table = faces.panel.router.table
+    faces.reg["pattern.1.mode"].set(4)
+    c = ui_client.of(faces.panel)
+    real = c.send
+
+    def send(*commands, **kw):
+        table.add(Binding("hand:0", "pattern.1.mod.0", "push", 0.25))   # a learn lands first
+        return real(*commands, **kw)
+    monkeypatch.setattr(c, "send", send)
+    faces.click("route.pattern.1.mod.0")
+    assert [b.source for b in table.routes_to("pattern.1.mod.0")] == ["hand:0"]
+    q = ui_routing.route_asked(faces.panel)
+    assert q is not None and (q["type"], q["detail"]["target"]) == ("replace", "pattern.1.mod.0")
+    assert ui_routing.answer_question(faces.panel, q, "replace").ok
+    (b,) = table.routes_to("pattern.1.mod.0")
+    assert (b.source, b.value) == ("lane@analyzer:0", ui_pattern.ROUTE_DEPTH)
+    assert ui_routing.route_asked(faces.panel) is None
+
+
 def _a_routed_input_shows_its_source_and_a_click_opens_routing(faces):
     table = faces.panel.router.table
     table.add(Binding("lane@analyzer:1", "pattern.1.mod.1", "push", 0.5))
@@ -111,6 +131,7 @@ def _a_meta_control_on_an_input_is_named_and_nothing_is_offered(faces):
 
 @pytest.mark.parametrize("scenario", [
     _an_undriven_input_offers_the_conventions_source_and_stays_here,
+    _a_performer_landing_first_makes_the_route_ask_replace_or_keep,
     _a_routed_input_shows_its_source_and_a_click_opens_routing,
     _a_meta_control_on_an_input_is_named_and_nothing_is_offered,
 ], ids=lambda f: f.__name__.lstrip("_"))
@@ -129,13 +150,15 @@ def test_routing_add_lands_a_lane_push_and_delete_removes_only_it(rig, tmp_path)
     panel, reg = rig.panel, rig.reg
     router = _with_router(rig, tmp_path)
     frame(panel, "routing")
-    b = ui_routing.add_route(panel, "shape.1.bright", depth=0.5)
-    assert b.source == "lane@analyzer:0" and b.op == "push" and b.value == 0.5
+    assert ui_routing.add_route(panel, "shape.1.bright", depth=0.5)["source"] == "lane@analyzer:0"
+    b = router.table.owner("shape.1.bright")
+    assert b.op == "push" and b.value == 0.5
     assert b.motion == DEFAULT_ROUTE_FEEL        # a new route is the smooth spring
     assert router.table.routes_to("shape.1.bright") == [b]
     frame(panel)
     reg["band.select"].set(3)
-    b2 = ui_routing.add_route(panel, "shape.1.scale", depth=-0.25)
+    ui_routing.add_route(panel, "shape.1.scale", depth=-0.25)
+    b2 = router.table.owner("shape.1.scale")
     assert b2.source == "lane@analyzer:3" and b2.value == -0.25
     frame(panel)
     router.table.remove(b)

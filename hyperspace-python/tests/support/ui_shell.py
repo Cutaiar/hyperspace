@@ -25,14 +25,16 @@ from support.routing import legacy6_routes
 
 class PanelDeck:
     """The deck the rig's control API lands on: its registry, loaded patch and
-    clock, and the router, table, Learn, playlist, renderer, view, sequencer and
+    clock, and the router, table, Learn, playlist, pad, renderer, view, sequencer and
     envelopes the panel holds now, as the app's
     panel reads them through its pointer from the deck itself (a test that
     gives the panel a Learn or another router gives it to the engine too); and
     the meta controller, device list, band patches' control and displays' rows the
     panel holds, which the app hands the engine (`Surface.meta`, `Surface.devices`,
-    `Surface.control`, `Surface.display_rows`), and the media folder and
-    channels, outputs, recorder, audio and home (`Surface.folder` …)."""
+    `Surface.control`, `Surface.display_rows`), the media folder and
+    channels, outputs, recorder, audio and home (`Surface.folder` …), and the
+    hot reloader, stall log, fade and desk the SYSTEM page reads
+    (`Surface.reloader` …)."""
 
     def __init__(self, panel, reg, loaded_patch, clock):
         self.panel, self.reg, self.loaded_patch, self.clock = panel, reg, loaded_patch, clock
@@ -52,6 +54,10 @@ class PanelDeck:
     @property
     def playing(self):
         return getattr(self.panel, "playing", None)
+
+    @property
+    def pad(self):
+        return getattr(self.panel, "pad", None)
 
     @property
     def meta(self):
@@ -99,6 +105,10 @@ class PanelDeck:
         return getattr(self.panel, "recorder", None)
 
     @property
+    def output(self):
+        return getattr(self.panel, "output", None)
+
+    @property
     def audio(self):
         return getattr(self.panel, "audio", None)
 
@@ -109,6 +119,22 @@ class PanelDeck:
     @property
     def view(self):
         return self.panel.view
+
+    @property
+    def reloader(self):
+        return getattr(self.panel, "reloader", None)
+
+    @property
+    def watchdog(self):
+        return getattr(self.panel, "watchdog", None)
+
+    @property
+    def fade(self):
+        return getattr(self.panel, "fade", None)
+
+    @property
+    def midi(self):
+        return getattr(self.panel, "midi", None)
 
 
 def give_client(panel, reg, *, loaded_patch=None, clock=None, control=None, audio=None):

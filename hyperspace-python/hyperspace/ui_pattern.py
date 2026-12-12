@@ -33,7 +33,8 @@ Top to bottom (`SECTIONS`):
   the convention puts on it
   (`suggest`: lane k for SCALE … SHARP, the factory's layout; LFO 1 and
   LFO 2 for HUE and SPREAD), into the loaded patch, staying on this
-  panel. "all neutral" puts every base back at 1.0 as one undo step. On
+  panel. Should a performer take the input before it lands, the engine
+  asks Replace / Keep, and the panel's modal draws it (`ui_routing.modal`). "all neutral" puts every base back at 1.0 as one undo step. On
   FLAT, which runs no pattern, the rows are dimmed but live.
 - **media**: the layer over the pattern — the picture wired into
   its `media` — its alpha, size and path, and the path's depth and

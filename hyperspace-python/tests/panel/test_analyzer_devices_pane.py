@@ -16,6 +16,8 @@ from hyperspace import devices as D
 from hyperspace import ui, ui_analyzers, ui_client, ui_routing, ui_spectrogram, undo
 from hyperspace.audio import AudioEngine, Bus
 from hyperspace.bandshape import F_HI, F_LO, Q_HI, Q_LO, edges
+from hyperspace.routing import Binding
+from hyperspace.surface import status
 
 
 @pytest.fixture()
@@ -91,11 +93,15 @@ def test_the_route_picker_lists_an_analyzers_lanes_by_its_name(rig):
     rig.eng.publish(router.sources)
     router.sources.schemes = lambda: ["lfo", "lane@scar-1"]
     router.schemes = lambda: ["lfo", "lane@scar-1"]
-    got = ui_routing._sources(rig.panel, router)
+    got = ui_routing._sources(rig.panel)
     mine = [(a, w) for a, w in got if a.startswith("lane@scar-1:")]
     assert mine[0] == ("lane@scar-1:0", "kick sub") and len(mine) == 6
     assert [a for a, _ in got][:6] == [a for a, _ in mine], "an analyzer's lanes lead the list"
-    assert ui_routing.analyzer_words(rig.panel, "lane@gone") == "gone"
+    router.schemes = lambda: ["lfo", "lane@scar-1", "lane@gone"]
+    router.table.add(Binding("lane@gone:0", "shape.1.speed", "push", 0.1))   # a row names it
+    ui_client.of(rig.panel).frame()                 # the next frame's read
+    gone = [w for a, w in ui_routing._sources(rig.panel) if a.startswith("lane@gone:")]
+    assert gone == ["gone 0"], "an analyzer the engine does not list is named by its id"
 
 
 def test_system_lists_each_analyzer_under_the_interface_it_hears():
@@ -105,9 +111,9 @@ def test_system_lists_each_analyzer_under_the_interface_it_hears():
             D.make({"role": "scarlett", "kind": "audio-in", "device": "x"}, D.Context(audio=eng)),
             D.make({"role": "room", "kind": "analyzer", "source": "mic"}, D.Context(audio=eng))]
     reg = D.DeviceRegistry([], devices=devs)
-    lines = ui.device_lines(reg)
+    lines = status.device_lines(reg)
     roles = [ln.split("  ·  ")[0] for ln in lines]
-    assert roles == ["pad", "scarlett", f"{ui.ANALYZER_INDENT}scar-2", f"{ui.ANALYZER_INDENT}room"]
+    assert roles == ["pad", "scarlett", f"{status.ANALYZER_INDENT}scar-2", f"{status.ANALYZER_INDENT}room"]
 
 
 def test_two_analyzers_of_one_name_are_told_apart_and_an_unlisted_one_keeps_its_named_lanes(rig):
@@ -120,9 +126,9 @@ def test_two_analyzers_of_one_name_are_told_apart_and_an_unlisted_one_keeps_its_
     rig.eng.publish(router.sources)
     router.schemes = lambda: ["lane", "lane@scar-1", "lane@scar-2", "lane@gone", "lfo"]
     router.table.add(Binding("lane@gone:2", "shape.1.bright", "push", 0.2))
-    got = dict(ui_routing._sources(rig.panel, router))
+    got = dict(ui_routing._sources(rig.panel))
     assert got["lane@scar-1:0"] == "kick (scar-1) sub" and got["lane@scar-2:0"] == "kick (scar-2) sub"
-    labels = [w for a, w in ui_routing._sources(rig.panel, router) if a.startswith("lane@")]
+    labels = [w for a, w in ui_routing._sources(rig.panel) if a.startswith("lane@")]
     assert len(labels) == len(set(labels)), "every lane its own words (and widget id)"
     assert [a for a in got if a.startswith("lane@gone:")] == ["lane@gone:0", "lane@gone:1",
                                                               "lane@gone:2"]

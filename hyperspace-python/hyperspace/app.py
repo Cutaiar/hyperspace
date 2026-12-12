@@ -160,7 +160,7 @@ from .players import Players
 from .pointer import Pointer, Through
 from .render import Renderer
 from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_desk
-from .surfacelist import SurfaceList
+from .surfacelist import Kept, SurfaceList
 from .surfaces import Surface
 from .ui import Panel, apply_style, go_view, load_fonts, view_of
 from .view import DEFAULT_CAMERA, SHAPE, SHAPE_KIND, CameraState, ViewState, shape_of
@@ -393,6 +393,14 @@ class _Closer:
 
     def close(self) -> None:
         self.fn()
+
+
+def _close_tap(panel) -> None:
+    """The GRAPH canvas's tap (`outputs.CanvasTap`, `panel.canvas_tap`) let go,
+    once: a second call finds none."""
+    tap, panel.canvas_tap = getattr(panel, "canvas_tap", None), None
+    if tap is not None:
+        tap.close()
 
 
 def close_all(audio, *adapters) -> None:
@@ -2676,6 +2684,8 @@ def main(argv: list[str] | None = None) -> None:
     # the owner of the two decks: every holder's pointer, each on
     # deck 1 and moved by nothing yet. Each handle reads through its own from here
     meta = MetaController(deck, deck2, players, mix=mix)
+    if surface_list is not None:        # each display's surface: a step on the meta stack
+        meta.undo.holds(Kept(surface_list))
     meta.device_undo.audio = audio            # each analyzer device's own undo stack
     meta.device_undo.control = control        # …which puts back the band patch it was on
     fade = Fade(deck, deck2, mix, ctx, dream=dream_io, pointer=meta.on_air_pointer)
@@ -2703,6 +2713,8 @@ def main(argv: list[str] | None = None) -> None:
     # recorder and where this Mac's NDI out is kept (the audio engine is the surface's own)
     api.folder, api.outputs = media.folder, panel.outputs
     api.recorder, api.home = panel.recorder, panel.publish_home
+    api.output = panel.output               # the render window's overlay, which OUTPUT reads
+    api.fade = fade                         # the SYSTEM page's GPU blocks (`status`)
     device_reg.clients = control_api.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, device_reg.clients, meta.panel_pointer,
@@ -2780,7 +2792,7 @@ def main(argv: list[str] | None = None) -> None:
                        say=library.say, warn=lambda text: library.say(warning=text))
         panel.displays.plug = plug
         panel.displays.screens = lambda: plug.screens
-    panel.reloader = reloader
+    panel.reloader = api.reloader = reloader
     panel.config_error = cfg.get("error", "")   # a config.toml that would not parse
     if router.table.said:                       # what the launch found in bindings.json
         cfg["notes"].append(router.table.said)
@@ -2851,6 +2863,7 @@ def main(argv: list[str] | None = None) -> None:
         info=first_state,
         outputs=lambda: [(label, o.backend.window_state(o.win)) for label, o in opened()])
     panel.watchdog, panel.render_watch = watchdog, render_watch
+    api.watchdog = watchdog                 # the SYSTEM page's stall line (`status`)
 
     def dream_check(on: Deck, name: str | None) -> None:
         # a loadable patch that asks for the dream — the dream effect in its
@@ -2865,6 +2878,10 @@ def main(argv: list[str] | None = None) -> None:
         on.loaded_patch.listeners.append(lambda name, on=on: dream_check(on, name))
         on.loaded_patch.listeners.append(lambda name, on=on: fade.ask_warm(on))
     dream_check(deck, loaded_patch.current)          # the startup loadable patch has already landed
+
+    # both exits let go of the GRAPH canvas's tap after the panel, while the control
+    # window's GL is up
+    canvas_tap = _Closer(lambda: _close_tap(panel))
 
     # both exits close the publishers, in the root's context
     publishers = _Closer(lambda: _close_each((lambda: _close_publishers(root_win, slots),
@@ -2889,7 +2906,8 @@ def main(argv: list[str] | None = None) -> None:
                 renderer=deck.renderer, panel=panel, reloader=reloader,
                 render_current=lambda: glfw.make_context_current(root_win),
                 draw_render=draw_render, draw_panel=draw_panel,
-                restart=lambda: _restart(audio, (watchdog, awake, panel, *host.adapters,
+                restart=lambda: _restart(audio, (watchdog, awake, panel, canvas_tap,
+                                                 *host.adapters,
                                                  publishers, segmenters,
                                                  *([display_list] if display_list else []),
                                                  *([surface_list] if surface_list else [])), impl,
@@ -2996,7 +3014,7 @@ def main(argv: list[str] | None = None) -> None:
         _quiet(display_list.close)
     if surface_list is not None:
         _quiet(surface_list.close)
-    close_all(audio, watchdog, awake, panel, *host.adapters, publishers, segmenters)
+    close_all(audio, watchdog, awake, panel, canvas_tap, *host.adapters, publishers, segmenters)
     impl.shutdown()
     _destroy_windows(all_windows())   # every window before terminate: the exit crash
     glfw.terminate()

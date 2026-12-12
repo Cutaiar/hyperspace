@@ -13,6 +13,7 @@ from ui_driver import Driver
 
 from hyperspace import ui_client, ui_loadable, ui_pane, ui_routing, undo
 from hyperspace.library import LOADABLE
+from hyperspace.surface import Command
 from hyperspace.ui import Panel, apply_style, load_fonts
 
 # ruff: noqa: F811 — `rig` is the fixture of support.undo_stacks, taken as each test's argument
@@ -244,8 +245,9 @@ def test_a_value_typed_into_a_slider_commits_at_enter_or_tab_and_takes_focus(scr
 
 @pytest.mark.parametrize("writer", ["fader", "raw_slider", "macro_label"])
 def test_every_typed_writer_reports_the_hand_before_it_writes(screen, writer):
-    """The strip fader, a raw slider with no `Param` (the caller writes, after) and a macro
-    label on the real macros panel: the typed commit takes focus to the deck and opens it."""
+    """The strip fader, a raw slider with no `Param` whose caller writes through the
+    client, and a macro label on the real macros panel: the typed commit takes focus to
+    the deck and opens it."""
     rig = screen.rig
     if writer == "fader":
         pid = "shape.1.depth4"
@@ -261,27 +263,35 @@ def test_every_typed_writer_reports_the_hand_before_it_writes(screen, writer):
         screen.frame(SETTLE)
         assert undo._focused is rig.one.undo and not rig.one.undo.latched
     elif writer == "raw_slider":
+        pid = "shape.1.depth4"
         panel = screen.panel
-        deck_has_the_focus(rig)
-        wrote = []
+        meta_has_the_focus(rig)
+        p = rig.one.reg[pid]
+        was = p.base
 
         def body():
             changed, v = panel._raw_slider("depth", 0.25, 0.0, 1.0, "%.2f", "a tip", -1)
             if changed:
-                wrote.append((v, undo._hand))
+                ui_client.of(panel).drag("depth", Command("set", pid, {"norm": v}), label="depth")
         screen.body = body
         screen.frame(2)
         click_for_text(screen.frame, screen.d.centre("depth"), ctrl())
         typed(screen.frame, "0.5")
         tap(screen.frame, imgui.Key.enter)
-        assert wrote == [(pytest.approx(0.5), True)]
+        screen.frame(SETTLE)
+        assert p.base != was
+        assert undo._focused is rig.one.undo and not rig.one.undo.latched
     else:
         meta_has_the_focus(rig)
+        screen.panel.router = rig.one.router        # the page's table is the deck's
         screen.body = lambda: ui_routing.macros(screen.panel, rig.one.router)
         screen.frame(2)
         click_for_text(screen.frame, screen.d.centre("label"))
         assert undo._focused is rig.meta.undo
         typed(screen.frame, "kick")
+        c = ui_client.of(screen.panel)
+        late = c.seconds() + ui_routing.LABEL_LINGER
+        c.seconds = lambda: late                    # the typing lingers past: its step lands
         screen.frame(SETTLE)
         assert undo._focused is rig.one.undo and not rig.one.undo.latched
         assert "kick" in [m.label for m in rig.one.table.macros.values()]
@@ -296,23 +306,21 @@ def _name_field(screen, commit):
     assert imgui.get_io().want_text_input and not undo._hand
 
 
-def test_a_rename_that_pushes_in_the_draw_takes_focus_and_steps_on_the_deck(screen):
-    """A commit that pushes does it in the draw, so the hand has to be up first."""
+def test_a_name_fields_commit_sent_through_the_client_takes_focus_and_steps_on_the_deck(screen):
+    """A commit sends its write through the panel's client: the landing is the person's own
+    change, so it takes the focus and its step is on the deck."""
     rig = screen.rig
     meta_has_the_focus(rig)
-    seen = []
+    client = ui_client.of(screen.panel)
 
     def commit(name):
-        seen.append(undo._hand)
-        undo.push(f"rename {name}", load=True)
-        rig.one.reg[BRIGHT].step(3)
+        client.send(Command("nudge", BRIGHT, {"norm": 0.1}), label=f"rename {name}")
     _name_field(screen, commit)
     typed(screen.frame, "x")
     tap(screen.frame, imgui.Key.enter)
     screen.frame(SETTLE)
-    assert seen == [True]
     assert undo._focused is rig.one.undo and not rig.one.undo.latched
-    assert rig.one.undo.stack[-1].label == "rename x"
+    assert rig.one.undo.stack[-1].label.endswith("rename x")
 
 
 def test_a_typed_commit_inside_a_controllers_open_step_still_counts(screen):

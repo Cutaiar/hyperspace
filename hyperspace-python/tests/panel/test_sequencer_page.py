@@ -38,6 +38,7 @@ from hyperspace.control import Control
 from hyperspace.library import Library
 from hyperspace.params import build_registry
 from hyperspace.routing import Bindings
+from hyperspace.surface import desks
 from hyperspace.ui import PAGE_KEYS, Panel, apply_style, load_fonts
 from hyperspace.view import ViewState
 
@@ -502,11 +503,11 @@ def test_the_on_screen_grid_writes_steps_as_ordinary_params(request, scenario):
 
 def test_the_on_screen_desk_shows_the_page(rig, seq):
     table = rig.midi.table
-    assert ui_desk.lit(table)["G1·3"].target == "preset.select"
+    assert desks.lit(table)["G1·3"].target == "preset.select"
     seq.lanes[0].steps[2] = 1.0
     enter(rig)
     tap(rig, STOP, channel=3)                                  # L=4
-    shown = ui_desk.lit(table)
+    shown = desks.lit(table)
     b = shown["G1·3"]
     assert b.target == "seq.1.3" and ui_desk.text(rig.reg, b) == "L1·3"
     assert routing.led_shade(b, rig.reg["seq.1.3"]) == "on"
@@ -514,13 +515,15 @@ def test_the_on_screen_desk_shows_the_page(rig, seq):
     assert shown["G6·8"].target == "seq.length" and shown["G1·9"].target == "seq.1.mute"
     assert shown["G2·9"].target == seq_page.SELECT_PARAM
     c = next(c for c in apc40.LAYOUT if c.glyph == "G1·3")
-    assert ui_desk.PAGE_OWNS in ui_desk.mappable(table, c)
-    assert "sequencer page" in ui_desk.label(table, c, b, rig.reg)
+    assert desks.PAGE_OWNS in desks.mappable(table, c.source)
+    d = {"layer": table.layer, "layer_words": {}}
+    now = {"says": desks.says(rig.reg, b), "empty": False}
+    assert "sequencer page" in ui_desk.label(d, c, ui_desk.row_of(desks.row_table(b)), now)
     assert table.page.header() == "SEQ · lane 1 · L=4"
     tap(rig, SEND_A)
-    assert ui_desk.lit(table)["G1·3"].target == "preset.select"
-    assert ui_desk.mappable(table, c) is not None and ui_desk.PAGE_OWNS not in \
-        ui_desk.mappable(table, c)
+    assert desks.lit(table)["G1·3"].target == "preset.select"
+    assert desks.mappable(table, c.source) is not None and desks.PAGE_OWNS not in \
+        desks.mappable(table, c.source)
 
 
 @pytest.mark.parametrize("avail, lane_w, floor", [
