@@ -517,3 +517,28 @@ def test_every_node_starts_collapsed_and_the_state_is_saved_nowhere(shell_rig): 
                       default=str) == saved
     ui_graph.expand_all(st, view, False)
     assert all(ui_graph.collapsed(st, n.id) for n in view.nodes)
+
+
+def test_copy_on_an_effect_node_of_the_read_holds_its_instance(shell_rig, monkeypatch):  # noqa: F811
+    """⌘C with an effect's node selected holds the effect instance, its node as the graph
+    read hands it (its `ref` the effect's words, not the render node)."""
+    from imgui_bundle import imgui
+    panel = shell_rig.panel
+    frame(panel, "graph")
+    st = ui_graph._state(panel)
+    view = graphview.values(graphview.View(nodes=[
+        graphview.VNode("render:acid.1", "render", "acid 1", ref=G.Effect("acid.1"))]))
+    monkeypatch.setattr(ui_graph, "_chord", lambda key: key == imgui.Key.c)
+    monkeypatch.setattr(ui_graph, "_selection", lambda _st, v: ("node", v.node("render:acid.1")))
+    ui_graph._copy_paste(panel, st, view)
+    assert st["clip"] == {"of": "acid.1", "nid": "render:acid.1"}
+    assert st["said"] == ui_graph.COPIED.format(of="acid.1")
+
+
+def test_a_picture_cable_of_the_read_names_its_wire(shell_rig):  # noqa: F811
+    """A spawn dropped on a picture cable names the cable as the section does, by its
+    wire's ends, not the canvas's pins."""
+    frame(shell_rig.panel, "graph")
+    c = next(c for c in ui_graph._state(shell_rig.panel)["view"].cables
+             if c.kind == "render" and c.ref is not None)
+    assert ui_graph.cable_ends(c) == (c.ref.src, c.ref.dst) != (c.src_port, c.dst_port)

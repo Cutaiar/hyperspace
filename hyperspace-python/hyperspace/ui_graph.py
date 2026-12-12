@@ -4297,7 +4297,7 @@ def cable_ends(cable) -> tuple[str, str]:
     """A drawn cable's two ends as the edit layer names them: its wire's,
     else its pins."""
     ref = getattr(cable, "ref", None)
-    if isinstance(ref, rgraph.Wire):
+    if isinstance(ref, (graphmodel.WireRef, rgraph.Wire)):
         return ref.src, ref.dst
     return cable.src_port, cable.dst_port
 
