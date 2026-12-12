@@ -48,7 +48,7 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import ui, ui_kit, undo
+from . import ui, ui_client, ui_kit, undo
 from .groupwords import group_word
 from .library import (
     LOADABLE,
@@ -56,6 +56,7 @@ from .library import (
     PATCHES,
     LibraryError,
     harmless,
+    saving,
 )
 
 LIST_POLL = 1.0      # seconds between re-listings of a group's loadable patches
@@ -178,6 +179,12 @@ def _strip_beside(chips: tuple[str, ...], dirty_: bool, extra: float = 0.0) -> f
     """What a strip's row holds besides its name button."""
     return (2 * imgui.get_frame_height() + 4 + ui.chip_w(*chips) + imgui.get_style().item_spacing.x
             + (2 * ui.DOT_R + 2 if dirty_ else 0.0) + extra)
+
+
+def saved_by(panel):
+    """``with saved_by(panel):`` a save made inside writes this panel's GRAPH
+    layout (`library.saving`)."""
+    return saving(ui_client.layout_of(panel))
 
 
 def _guard(panel, fn, *args):
@@ -356,7 +363,8 @@ def duplicate(panel) -> str | None:
     if lib is None or SAVE_PARAM not in reg:
         return None
     was = lib.current(LOADABLE)
-    reg[SAVE_PARAM].fire()
+    with saved_by(panel):
+        reg[SAVE_PARAM].fire()
     now = lib.current(LOADABLE)
     if now is None or now == was:
         return None
@@ -370,8 +378,11 @@ def save_named(panel, name: str) -> str | None:
     `Install.save_named`, never over a file) and show it on the chip, as `duplicate`
     does. The name, or None when it was refused (why is on the footer)."""
     lib = panel.library
-    if lib is None or not _guard(panel, lib.install.save_named, name):
+    if lib is None:
         return None
+    with saved_by(panel):
+        if not _guard(panel, lib.install.save_named, name):
+            return None
     now = lib.current(LOADABLE)
     invalidate(panel, LOADABLE)
     _state(panel)["saved"] = (now, imgui.get_time())
@@ -1076,7 +1087,8 @@ def _beside(right: float, w: float) -> None:
 
 
 def _project_save_as(panel, name: str) -> None:
-    _guard(panel, panel.library.install.save, name)
+    with saved_by(panel):
+        _guard(panel, panel.library.install.save, name)
     invalidate(panel, PROJECT)
 
 

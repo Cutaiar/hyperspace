@@ -53,7 +53,8 @@ def give_client(panel, reg, *, loaded_patch=None, clock=None, control=None):
     """The panel a client of the control API over a `PanelDeck`, as app.main
     makes it; with no frame here to poll the clients' slot, the panel's next
     frame lands what it sent. Returns (the surface, its clients' device)."""
-    api = surface.Surface(deck=PanelDeck(panel, reg, loaded_patch, clock), control=control)
+    api = surface.Surface(deck=PanelDeck(panel, reg, loaded_patch, clock))
+    api.control = control       # the analyzer the desk controls, and the band patches a removal forgets
     clients = surface.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, clients, held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)), lands=True)
@@ -191,7 +192,7 @@ def frame(panel, page=None):
         instances_frame(panel)
         return
     if page is not None:
-        panel.reg["ui.page"].set(PAGE_KEYS.index(page))
+        panel.go_page(PAGE_KEYS.index(page))
         panel.__dict__.pop("_body_frames", None)    # the real route again (`_mouse`)
     imgui.new_frame()
     panel.draw(1 / 60, 60.0)
@@ -335,7 +336,7 @@ def page_frame(panel, page=None):
         body = lambda dt: ui_instances.draw(panel, INSTANCES, (), "shape.1")
     else:
         if page is not None:
-            panel.reg["ui.page"].set(PAGE_KEYS.index(page))
+            panel.go_page(PAGE_KEYS.index(page))
         body = getattr(panel, f"_page_{PAGE_KEYS[panel.page]}")
     io = imgui.get_io()
     size = (io.display_size.x, io.display_size.y)
