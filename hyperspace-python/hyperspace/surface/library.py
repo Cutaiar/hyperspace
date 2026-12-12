@@ -193,7 +193,8 @@ def trash(surface: Any, by: Any) -> list[dict[str, str]] | Refusal:
 
 def lines(surface: Any, by: Any) -> dict[str, Any] | Refusal:
     """The library's lines on client `by`'s deck (``warning``, ``error``,
-    ``status``) and its install as the panel shows it (``install``: its
+    ``status``), how many times each of ``status`` and ``warning`` was said
+    (``said``: the same words said again are news again), and its install as the panel shows it (``install``: its
     ``name``, ``path``, ``stem``, and ``dirty`` while the live state
     differs from its file). Cheap enough to read a frame."""
     if (why := _panel_only(by, "the library's lines")) is not None:
@@ -205,6 +206,7 @@ def lines(surface: Any, by: Any) -> dict[str, Any] | Refusal:
     inst = lib.install
     path = getattr(inst, "path", None)
     return {"warning": lib.warning, "error": lib.error, "status": lib.status,
+            "said": {k: int(v) for k, v in (getattr(lib, "said", None) or {}).items()},
             "install": {"name": inst.name, "path": str(path) if path else None,
                         "stem": inst.stem, "dirty": bool(inst.is_dirty())}}
 

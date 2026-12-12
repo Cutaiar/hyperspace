@@ -34,7 +34,7 @@ import os
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 
 from imgui_bundle import imgui
 
@@ -90,7 +90,7 @@ from .media import publish
 from .motion import Motion
 from .params import Kind, Param, Registry, build_registry, dial_id, part_of
 from .pointer import Through, deck_number
-from .surface import Command, learns
+from .surface import Command
 from .surface.streams import METERS
 from .ui_client import ParamView
 from .ui_diagram import EDGE  # the desk and pad column's gutter (panel_w)
@@ -961,23 +961,19 @@ def wanted_lines(registry, table) -> list[str]:
 _OWN_WANTS = frozenset(("desk", "hand:left", "hand:right", "pad", *learn.PAIR_WANTS))
 
 
-def learn_wants(lrn) -> list[str]:
-    """What else the param menu offers to learn: every want
-    the registry lists (`Learn.wants`) beyond the desk, the hands and the
-    pad, which have their own items — a new device's role."""
-    wants = getattr(lrn, "wants", None)
-    return [w for w in (wants() if callable(wants) else ())
-            if w not in _OWN_WANTS and not w.startswith(learn.ONLY)]
+def learn_wants(wants) -> list[str]:
+    """What else the param menu offers to learn, of `wants` (the Learn's
+    read: `Learn.wants`): every want beyond the desk, the hands and the pad,
+    which have their own items — a new device's role."""
+    return [w for w in wants if w not in _OWN_WANTS and not w.startswith(learn.ONLY)]
 
 
-def sink_items(lrn) -> list[tuple[str, str]]:
-    """The param menu's "Learn sink ▸" items: (port address,
-    item text) for every sink port the meta controller lists (`Learn.sinks`) —
-    ``bridge:3  ·  pitch ch4``; none without a registry or a sink."""
-    sinks = getattr(lrn, "sinks", None)
-    ports = sinks() if callable(sinks) else ()
-    return [(pt.address, f"{pt.address}  ·  {pt.label}" if pt.label else pt.address)
-            for pt in ports]
+def sink_items(ports) -> list[tuple[str, str]]:
+    """The param menu's "Learn sink ▸" items: (port address, item text) for
+    each of `ports`, the sink ports as the Learn's read lists them
+    (``[address, label]``) — ``bridge:3  ·  pitch ch4``."""
+    return [(address, f"{address}  ·  {label}" if label else address)
+            for address, label in ports]
 
 
 def apply_style() -> None:
@@ -1396,13 +1392,15 @@ class Panel:
             return
         if not imgui.begin_popup_context_item(self._ctx_id(a, key)):
             return
-        _micro(a.id, DIM)
-        a = self.reg[a.id]
-        p = self._real(a)
+        v = self._view_of(a)
+        p = self._real_view(v) if v is not None else None
+        if v is None or p is None:
+            imgui.end_popup()
+            return
+        _micro(v.id, DIM)
         if p.modulated:
             imgui.text_disabled(f"modulated: {self._mod_text(p)}")
-        lrn = self.learn
-        desk, routes = self._ctx_lines(a, p)    # what is bound here, a line each
+        desk, routes = self._ctx_lines(v, p)    # what is bound here, a line each
         # Learn is the host's, not the MIDI adapter's, and it says what it
         # waits for: the desk, or one hand — nothing else can
         # complete it.
@@ -1412,13 +1410,13 @@ class Panel:
         # one description is what keeps the two saying the same thing. The
         # imgui renderer submits the same menu items this called directly,
         # so the rows after it still land in the same popup.
-        block = ui_menu.Menu(self._ctx_id(a, key))
-        self._ctx_learn_block(a, p, block)
+        block = ui_menu.Menu(self._ctx_id(v, key))
+        self._ctx_learn_block(v, p, block)
         ui_menu.draw_imgui(block)
-        if lrn is not None:
-            self._ctx_unbind(a, p, desk, routes)
+        if self._learn_said() is not None:
+            self._ctx_unbind(v, desk, routes)
         ui_hands.ctx_rows(self, p, lines=False)     # the hand rows' "Gate: … ▸"
-        ui_routing.ctx_item(self, a)    # "Route a lane here…" — the routing matrix
+        ui_routing.ctx_item(self, v)    # "Route a lane here…" — the routing matrix
         if extra is not None:
             extra()
         imgui.end_popup()
@@ -1434,16 +1432,17 @@ class Panel:
         no click: it is disabled. A param no desk control can go on
         (`_desk_target`) is not a target; and no click maps until the
         mouse has left the spot of the click that picked (`ui_desk.armed`)."""
-        if not self._desk_target(a) \
+        v = self._view_of(a)
+        if v is None or not self._desk_target(v) \
                 or not imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
             return
         c = ui_desk.picked(self)
-        if c is None or self.learn is None or not ui_desk.armed(self):
+        if c is None or self._learn_said() is None or not ui_desk.armed(self):
             return
         self._frame_item()
-        tooltip(f"click: put {c.glyph} on {a.label or a.id}")
+        tooltip(f"click: put {c.glyph} on {v.label or v.id}")
         if imgui.is_mouse_clicked(0):
-            self._learn("map", a.id)
+            self._learn("map", v.id)
 
     @staticmethod
     def _ctx_id(a: ParamView | Param, key: str = "") -> str:
@@ -1470,62 +1469,61 @@ class Panel:
         ROUTING's desk rows offer their targets by (`ui_routing.desk_target`)."""
         return ui_routing.desk_target(a)
 
-    def _table(self):
-        """The live binding table — the router's, else the learn object's —
-        never the MIDI adapter's: the menu reads and edits the table with
-        or without one. None on a panel with neither."""
-        router = ui_routing.router_of(self)
-        if router is not None:
-            return router.table
-        return getattr(self.learn, "table", None)
+    def _real_view(self, v: ParamView) -> ParamView | None:
+        """The view of the param `v` currently stands for (an alias's target,
+        `PanelClient.target`), where its base and modulation live; `v` itself
+        when it is no alias."""
+        if not v.alias:
+            return v
+        c = ui_client.of(self)
+        target = c.target(v.id) if c is not None else None
+        return self._view_of(target) if target is not None and target != v.id else v
 
-    def _row_name(self, b) -> str:
-        """A row in the menu's and the message's words: a desk row by its
-        control ("K1 (track knob 1)": the glyph, then Akai's name), a route
-        as the router describes it ("R height positions")."""
-        return learns.row_name(b, self._table(), ui_routing.router_of(self))
-
-    def _route_source(self, b) -> str:
+    def _route_source(self, source: str) -> str:
         """A route's source alone, in its adapter's words ("R height",
-        "LFO 1"), for the Unbind submenu."""
-        router = ui_routing.router_of(self)
-        if router is not None:
-            scheme, i = router.lane(b.source)
-            names = router.labels.get(scheme) or []
-            if 0 <= i < len(names):
-                return names[i]
-        return b.source
+        "LFO 1"; `PanelClient.source`), for the Unbind submenu; its address
+        where the deck names it nothing."""
+        c = ui_client.of(self)
+        got = c.source(source) if c is not None else None
+        return got["name"] if got is not None else source
 
-    def _ctx_lines(self, a: Param, p: Param) -> tuple[list, list]:
-        """The menu's lines, one per thing bound to the param, read from
-        the table: the loaded patch's desk rows, the routes ("(off)" when
-        disabled; the hand rows through hands/panel.py), then the meta controller's
-        rows, dim — those are never an item (D5, D6). Returns (the desk
-        rows, the routes) an Unbind would remove."""
-        table = self._table()
-        if table is None:
+    def _ctx_lines(self, a: ParamView, p: ParamView) -> tuple[list, list]:
+        """The menu's lines, one per thing bound to the param, as the client
+        reads what drives it (`PanelClient.rows`, of the drawn param and the
+        one it stands for): the loaded patch's desk rows, the routes ("(off)"
+        when disabled; the hand rows of the real param through
+        hands/panel.py), then the meta controller's rows and its sinks, dim —
+        those are never an item (D5, D6). Returns (the desk rows, the routes)
+        an Unbind would remove."""
+        c = ui_client.of(self)
+        if c is None:
             return [], []
-        # the same question `Learn.unbind` asks, so the lines are what it removes
-        desk, routes, meta_rows = learn.bound(table, (a.id, p.id))
-        for b in desk:
-            op = "" if b.op in ("abs", "rel") else f" · {ui_routing._op_text(b)}"
-            imgui.text(self._row_name(b) + op)
+        ids = list(dict.fromkeys((a.id, p.id)))
+        got = {pid: c.rows(pid) for pid in ids}
+        desk = [d for pid in ids for d in got[pid]["desk"]]
+        routes = [r for pid in ids for r in got[pid]["routes"]]
+        for d in desk:
+            op = "" if d["op"] in ("abs", "rel") else f" · {d['op_words']}"
+            imgui.text(d["name"] + op)
         ui_hands.ctx_rows(self, p, gate=False)
-        for b in routes:                # ctx_rows drew the hand's rows on the real param
-            if b.scheme != "hand" or b.target != p.id or self.router is None:
-                imgui.text(self._row_name(b) + ("" if b.enabled else " (off)"))
-        for b in meta_rows:
-            where = "global layer" if b.layer == "global" else "invariant"
-            imgui.text_disabled(f"{self._row_name(b)} · {where}")
-        for b in learn.sinks_of(table, (a.id, p.id)):     # the meta controller's, out
-            imgui.text_disabled(f"→ {b.target} · sink" + ("" if b.enabled else " (off)"))
+        for pid in ids:                 # ctx_rows drew the hand's rows on the real param
+            for r in got[pid]["routes"]:
+                if r["scheme"] != "hand" or pid != p.id:
+                    imgui.text(r["words"] + ("" if r["enabled"] else " (off)"))
+        for pid in ids:
+            for m in got[pid]["meta"]:
+                where = "global layer" if m["layer"] == "global" else "invariant"
+                imgui.text_disabled(f"{m['name']} · {where}")
+        for pid in ids:                 # the meta controller's, out
+            for k in got[pid]["sinks"]:
+                imgui.text_disabled(f"→ {k['target']} · sink" + ("" if k["enabled"] else " (off)"))
         return desk, routes
 
-    def _ctx_unbind(self, a: Param, p: Param, desk: list, routes: list) -> None:
+    def _ctx_unbind(self, a: ParamView, desk: list, routes: list) -> None:
         """The one Unbind: drawn only when it would remove
         something — a plain item with one kind bound, a submenu (desk /
-        route / both) with both. `Learn.unbind` does it: one undo step, the
-        loaded patch edited, no file written."""
+        route / both) with both. Learn's ``unbind`` verb does it: one undo
+        step, the loaded patch edited, no file written."""
         if not desk and not routes:
             return
         if not (desk and routes):
@@ -1534,9 +1532,8 @@ class Panel:
             return
         if not imgui.begin_menu("Unbind"):
             return
-        table = self._table()
-        glyphs = ", ".join(ui_routing.control_glyph(table, b) for b in desk)
-        sources = ", ".join(self._route_source(b) for b in routes)
+        glyphs = ", ".join(d["words"] for d in desk)
+        sources = ", ".join(self._route_source(r["source"]) for r in routes)
         if imgui.menu_item_simple(f"desk — {glyphs}"):
             self._learn("unbind", a.id, routes=False)
         if imgui.menu_item_simple(f"route — {sources}"):
@@ -1545,22 +1542,30 @@ class Panel:
             self._learn("unbind", a.id)
         imgui.end_menu()
 
-    def _ctx_learn_block(self, a: Param, p: Param, m) -> None:
+    def _ctx_learn_block(self, a: ParamView | Param, p: ParamView | Param, m) -> None:
         """The menu's Learn block, described into `m` (`ui_menu.Menu`): "no
-        learn" without one; while `a` is armed, what it waits for and
-        Cancel; else the Learn items (`_ctx_learn`). The param menu and the
-        graph's `mod` pin menu both describe it, and each
-        draws it with its own renderer."""
-        lrn = self.learn
-        if lrn is None:
+        learn" without one; while `a` is armed (its entry's ``learning``),
+        what it waits for and Cancel; else the Learn items (`_ctx_learn`). The
+        param menu and the graph's `mod` pin menu both describe it, and each
+        draws it with its own renderer; `a` the drawn param, `p` the one it
+        stands for, each a view or the param a page holds."""
+        said = self._learn_said()
+        v, r = self._view_of(a), self._view_of(p)
+        if said is None or v is None or r is None:
             m.note("no learn")
-        elif lrn.learning == a.id:
+        elif v.learning:
             m.note(self._learn_hint())
             m.item("Cancel learn", lambda: self._learn("disarm"))
         else:
-            self._ctx_learn(a, p, m)
+            self._ctx_learn(v, r, m)
 
-    def _ctx_learn(self, a: Param, p: Param, m) -> None:
+    def _learn_said(self) -> dict | None:
+        """The deck's Learn as the client reads it (`PanelClient.learn_state`);
+        None with no client or no Learn."""
+        c = ui_client.of(self)
+        return c.learn_state() if c is not None else None
+
+    def _ctx_learn(self, a: ParamView, p: ParamView, m) -> None:
         """The Learn items of a param not armed.
         **Learn desk**: wherever a desk row can go — not a file path, not
         SHIFT's own param, not a meta param (what `ui_routing._desk_targets`
@@ -1580,17 +1585,17 @@ class Panel:
         (`ui_graph.route_from_menu`). It sits after the Learn items, before
         Learn sink, and is no Learn: an LFO has no gesture to wait for.
 
-        **With players** (the meta controller and a device registry: the
-        app), the Learn items are one submenu, nested by player and
+        **With players** (the meta controller: the app), the Learn items are one submenu, nested by player and
         dynamically by which controller is routed to which
         player: **Learn ▸ Learn Player 1–4 ▸** each controller that player
         holds, by name (`_learn_player`), which only that controller completes
         (`learn.only_want`); then **Any desk** (the old Learn desk: any MIDI
         desk, or a click on the desk diagram) and the pad's pair learns. A panel
         with no meta controller or devices keeps the flat items below."""
-        lrn = cast(learn.Learn, self.learn)
+        said = self._learn_said() or {}
         arm = self._arm
-        if getattr(self, "meta", None) is not None and getattr(self, "devices", None) is not None:
+        c = ui_client.of(self)
+        if c is not None and c.players() is not None:
             with m.sub("Learn"):
                 for n in players_mod.NUMBERS:
                     self._learn_player(a, p, n, m)
@@ -1612,15 +1617,14 @@ class Panel:
             with m.sub("Learn hand"):
                 for side in sides:
                     m.item(side, lambda side=side: arm(a.id, f"hand:{side}"))
-        pad = getattr(self, "pad", None)
-        if pad is not None and pad.on and ui_routing.pad_target(a):
+        if said.get("pad") and ui_routing.pad_target(a):
             m.item("Learn pad", lambda: arm(a.id, "pad"))
         self._learn_pairs(a, p, m)
         # any other device the registry lists can be armed for by its role
         # (`Learn.wants`): "Learn <role>", on a param a lane
         # can drive; the device completes it from its own `learn`
         if ui_routing.route_target(p):
-            for want in learn_wants(lrn):
+            for want in learn_wants(said.get("wants", ())):
                 m.item(f"Learn {want}", lambda want=want: arm(a.id, want))
         # an LFO or an envelope onto the param — no
         # gesture to wait for, so not a Learn; the cable a drag on the graph
@@ -1628,29 +1632,31 @@ class Panel:
         ui_graph.route_from_menu(self, p, m)
         self._learn_sinks(a, p, m)
 
-    def _learn_pairs(self, a: Param, p: Param, m) -> None:
+    def _learn_pairs(self, a: ParamView, p: ParamView, m) -> None:
         """Two presses, one axis. A pair moves along a range, so a
         param with one; "(spring)" a route, on what a route can carry."""
-        pad = getattr(self, "pad", None)
-        if pad is not None and pad.on and self._desk_target(a) and p.kind in (
+        said = self._learn_said() or {}
+        if said.get("pad") and self._desk_target(a) and p.kind in (
                 Kind.CONTINUOUS, Kind.ENUM):
             m.item("Learn pair", lambda: self._arm(a.id, learn.PAIR_WANT))
             if p.modulatable and p.kind is Kind.CONTINUOUS and not p.integer:
                 m.item("Learn pair (spring)",
                        lambda: self._arm(a.id, learn.PAIR_SPRING_WANT))
 
-    def _learn_sinks(self, a: Param, p: Param, m) -> None:
+    def _learn_sinks(self, a: ParamView, p: ParamView, m) -> None:
         """The param *out* to a sink port — the meta controller's ports
         (`Learn.sinks`), a pick lands at once as a meta row
         (`Learn.learn_sink`): no prompt, no undo step, no loadable patch dirt."""
-        ports = sink_items(self.learn) if p.kind is not Kind.TRIGGER else []
+        said = self._learn_said() or {}
+        ports = sink_items(said.get("sinks", ())) if p.kind is not Kind.TRIGGER else []
         if ports:
             with m.sub("Learn sink"):
                 for address, text in ports:
                     m.item(text,
                            lambda address=address: self._learn("sink", a.id, port=address))
 
-    def player_learns(self, a: Param, p: Param, number: int) -> list[tuple[str, str | None]]:
+    def player_learns(self, a: ParamView | Param, p: ParamView | Param,
+                      number: int) -> list[tuple[str, str | None]]:
         """Learn ▸ Learn Player `number`'s items: (label, want) for each
         controller the player holds that can drive this param — a MIDI desk
         wherever a desk row can go, a pad wherever a pad row can, the hands
@@ -1676,7 +1682,7 @@ class Panel:
                             learn.only_want(h.role) if on else None))
         return out
 
-    def _learn_player(self, a: Param, p: Param, number: int, m) -> None:
+    def _learn_player(self, a: ParamView, p: ParamView, number: int, m) -> None:
         """One player's submenu (`player_learns`), greyed when it holds nothing
         that can drive this param."""
         items = self.player_learns(a, p, number)
@@ -1693,31 +1699,32 @@ class Panel:
 
     def _hand_sides(self) -> list[str]:
         """The hands this meta controller's axes belong to, left first; none without a
-        tracker."""
-        axes = getattr(self.hands, "axes", None) or []
-        return [s for s in ("left", "right") if any(getattr(x, "side", None) == s for x in axes)]
+        tracker (the Learn's read, `PanelClient.learn_state`)."""
+        return list((self._learn_said() or {}).get("hands") or [])
 
     def _learn_hint(self) -> str:
         """What the armed learn waits for (its `want`), in the
-        words the menu, the footer, ROUTING and SYSTEM all print. A bare
-        learn (`want` None) waits for whatever this environment has."""
-        want = getattr(self.learn, "want", None)
-        only = getattr(self.learn, "_only_device", lambda w: None)(want)
+        words the menu, the footer, ROUTING and SYSTEM all print, from the
+        Learn's read (`PanelClient.learn_state`). A bare learn (`want` None)
+        waits for whatever this environment has."""
+        said = self._learn_said() or {}
+        want, only = said.get("want"), said.get("only")
         if only is not None:            # Learn ▸ Learn Player n ▸ <controller>
-            name = ui_players.device_words(only)
-            kind = getattr(only, "kind", "")
+            name = ui_players.words_of(only)
+            kind = only["kind"]
             if kind == "midi":
-                diagram = (str((getattr(only, "entry", None) or {}).get("profile") or "apc40")
-                           == "apc40" and hasattr(ui_desk, "click"))
+                diagram = (str(only["entry"].get("profile") or "apc40") == "apc40"
+                           and hasattr(ui_desk, "click"))
                 return (f"turn a knob, move a fader or press a button on {name}"
                         + (", or click one on the diagram…" if diagram else "…"))
             if kind == "gamepad":
                 return f"press a button or push a stick or a trigger on {name}…"
             return f"move a control on {name}…"
+        knob, hand = bool(said.get("desk")), said.get("hands") is not None
         if want == "desk":
             # a click on the on-screen desk completes it once the desk is
             # clickable (`ui_desk.click`)
-            knob, click = self.midi is not None, hasattr(ui_desk, "click")
+            click = hasattr(ui_desk, "click")
             if knob and click:
                 return "turn a knob or press a button on the desk, or click one on the diagram…"
             if knob:
@@ -1730,10 +1737,9 @@ class Panel:
         if want == "pad":
             return "press a pad button or the D-pad, or push a stick or a trigger…"
         if want in learn.PAIR_WANTS:
-            first = self.learn.__dict__.get("pair_first")
+            first = said.get("pair_first")
             return (f"{first} is the + pole: press the − pole…" if first
                     else "press the + pole, then the − pole…")
-        knob, hand = self.midi is not None, self.hands is not None
         if knob and hand:
             return "move a control or a hand…"
         if hand:
@@ -2707,16 +2713,15 @@ class Panel:
         now = time.monotonic() if now is None else now
         st = self.__dict__.setdefault(     # (a Panel from before a hot reload has none)
             "_msg", {"seen": None, "text": "", "warn": False, "at": -MESSAGE_S})
-        lib, lrn = self.library, getattr(self, "learn", None)
-        # whichever of the two stacks spoke last
-        u = max((x for x in (getattr(self, "undo", None), getattr(self, "meta_undo", None))
-                 if x is not None), key=lambda x: getattr(x, "said_at", 0.0), default=None)
-        said = getattr(lib, "said", None) or {}
-        client = self.__dict__.get("client")
-        cur = {"status": (getattr(lib, "status", "") or "", said.get("status", 0)),
-               "warning": (getattr(lib, "warning", "") or "", said.get("warning", 0)),
-               "undo": (getattr(u, "status", "") or "", getattr(u, "said_at", 0.0)),
-               "learn": (getattr(lrn, "last", "") or "", getattr(lrn, "said_n", 0)),
+        client = ui_client.of(self)
+        lines = (client.lines() if client is not None else None) or {}
+        u = client.undo_said() if client is not None else {"status": "", "at": 0.0}
+        lrn = self._learn_said() or {}
+        said = lines.get("said") or {}
+        cur = {"status": (lines.get("status") or "", said.get("status", 0)),
+               "warning": (lines.get("warning") or "", said.get("warning", 0)),
+               "undo": (u["status"], u["at"]),
+               "learn": (lrn.get("last", ""), lrn.get("said", 0)),
                "page": (getattr(client, "warning", "") or "", getattr(client, "warned", 0)),
                "note": (getattr(client, "noted", "") or "", getattr(client, "noted_n", 0))}
         seen, st["seen"] = st["seen"], cur
@@ -2729,7 +2734,7 @@ class Panel:
                     continue                               # a stack that spoke earlier: old news
                 if cur[key] != was and text:
                     warn = key in ("warning", "page") or (key == "learn"
-                                                          and getattr(lrn, "refused", False))
+                                                          and lrn.get("refused", False))
                     st.update(text=text, warn=warn, at=now, key=key)
         return (st["text"], st["warn"]) if now - st["at"] < MESSAGE_S else ("", False)
 
@@ -2739,18 +2744,21 @@ class Panel:
         hover), a dirty name carrying its dot. No loaded patch leaves the install alone; no
         library leaves nothing. `widest` gives every name its dot, for
         measuring the room they can take."""
-        lib = self.library
-        if lib is None or lib.reg is None:
+        c = ui_client.of(self)
+        lines = c.lines() if c is not None else None
+        if lines is None:
             return []
         out = []
-        patch = lib.current(ui_loadable.LOADABLE)
+        loaded = ui_loadable._loaded(self)
+        patch = loaded["current"] if loaded is not None else None
         if patch:
             dirty = ui_loadable.dirty(self, ui_loadable.LOADABLE, polled=True)
             out.append((f"{ui_loadable.elide(patch)}{' ●' if dirty or widest else ''}",
                         dirty, f"the loaded patch — {patch}"))
             out.append(("·", False, ""))
-        dirty = lib.install.is_dirty()          # (it compares every meta param: once a frame)
-        out.append((f"{lib.install.name}{' ●' if dirty or widest else ''}", dirty,
+        install = lines["install"]
+        dirty = install["dirty"]
+        out.append((f"{install['name']}{' ●' if dirty or widest else ''}", dirty,
                     "the open install — the patches section"))
         return out
 
@@ -2764,9 +2772,9 @@ class Panel:
         names = self._footer_names(widest=True)
         if names:
             room -= sum(imgui.calc_text_size(text).x + gap for text, _, _ in names) + gap
-        dim = self.reg.get("output.dim")
-        if dim is not None and dim.value < 1.0:
-            room -= imgui.calc_text_size(f"·  dim {dim.text()}").x + gap
+        dim = self._dim()
+        if dim:
+            room -= imgui.calc_text_size(f"·  {dim}").x + gap
         black = self._black_text(self.black_outputs())
         if black:
             room -= imgui.calc_text_size(black).x + gap
@@ -2788,6 +2796,13 @@ class Panel:
             held = self._fps_held = (now, f"{round(fps)} FPS",
                                      f"dream {round(hz)} FPS" if hz > 0.0 else "")
         return held[1], held[2]
+
+    def _dim(self) -> str:
+        """The master dim on the footer while it is under full ("dim 40%",
+        "dim black"), through the client's view of ``output.dim``; "" at full."""
+        c = ui_client.of(self)
+        v = c.view("output.dim") if c is not None else None
+        return f"dim {v.text()}" if v is not None and v.value is not None and v.value < 1.0 else ""
 
     def _footer(self, fps: float) -> None:
         # flush left, in a slot as wide as three digits: what follows on
@@ -2811,8 +2826,9 @@ class Panel:
         # waits for, in red, and a click on it cancels. Any line just said —
         # a refusal that left it armed, a library warning, an undo — shows
         # first, for its MESSAGE_S
-        lrn = self.learn
-        armed = lrn is not None and bool(getattr(lrn, "learning", None))
+        c = ui_client.of(self)
+        learning = (self._learn_said() or {}).get("learning")
+        armed = bool(learning)
         tip = ""
         # a picked desk control has it the same way: what is
         # picked, the seconds until it lets go by itself, and a click on the
@@ -2824,7 +2840,7 @@ class Panel:
             note, self._msg["at"] = "", -MESSAGE_S
         picked_line = False         # is the slot's line the pick's own?
         if armed and not note:      # a fresh line (a refusal, a warning, an undo) shows first
-            note, color, tip = f"learning {lrn.learning} — {self._learn_hint()}", RED, CANCEL_TIP
+            note, color, tip = f"learning {learning} — {self._learn_hint()}", RED, CANCEL_TIP
         elif pick is not None and not note:
             note, color, tip = pick[0], RED if pick[1] else DIM, ui_desk.LET_GO_TIP
             picked_line = True
@@ -2840,18 +2856,18 @@ class Panel:
             if imgui.is_item_hovered():
                 tooltip(f"{note} ({tip})" if tip else note)
             if armed and imgui.is_item_clicked():
-                lrn.arm(None)
+                self._learn("disarm")
             elif picked_line and imgui.is_item_clicked():
-                ui_desk.let_go(self)
+                ui_desk.let_go(self, c)
         elif self.reloader is not None and self.reloader.status:
             imgui.same_line()
             imgui.text_disabled(f"·  {self.reloader.status}")
         # the master dim, on every page while it is under
         # full ("dim 40%", "dim black"): a dark picture is never a mystery
-        dim = self.reg.get("output.dim")
-        if dim is not None and dim.value < 1.0:
+        dim = self._dim()
+        if dim:
             imgui.same_line()
-            imgui.text_colored(WARN, f"·  dim {dim.text()}")
+            imgui.text_colored(WARN, f"·  {dim}")
         # …and an output black for another reason — its switches, its own
         # dim — named on every page too
         black = self._black_text(self.black_outputs())
@@ -3745,18 +3761,18 @@ class Panel:
         hand's, so the line is there with no MIDI adapter at all; a refusal
         (the global layer, an invariant control) in the
         warning colour. The ROUTING page's head shows the same line."""
-        lrn = self.learn
-        if lrn is None:
+        said = self._learn_said()
+        if said is None:
             return
-        refused = getattr(lrn, "refused", False)
-        if lrn.learning and not (refused and lrn.last):
-            imgui.text_colored(RED, f"learning {lrn.learning} — {self._learn_hint()}")
-        elif lrn.last:
+        refused, learning, last = said["refused"], said["learning"], said["last"]
+        if learning and not (refused and last):
+            imgui.text_colored(RED, f"learning {learning} — {self._learn_hint()}")
+        elif last:
             if refused:         # (a refusal leaves the learn armed: say both)
-                still = f" — still learning {lrn.learning}" if lrn.learning else ""
+                still = f" — still learning {learning}" if learning else ""
                 imgui.push_style_color(imgui.Col_.text, WARN)
-                imgui.text_wrapped(f"learn: {lrn.last}{still}")
+                imgui.text_wrapped(f"learn: {last}{still}")
                 imgui.pop_style_color()
             else:
-                imgui.text_disabled(f"learn: {lrn.last}")
+                imgui.text_disabled(f"learn: {last}")
         imgui.text_disabled("right-click any control to learn or unbind")

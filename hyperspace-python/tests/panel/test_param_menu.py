@@ -315,6 +315,7 @@ def _learn_desk_and_hand(rig, monkeypatch):
     # not modulatable: a knob may still set it, a hand may not
     # (no page draws such a knob, so a drawn knob stands in, made one)
     monkeypatch.setattr(rig.reg["shape.1.bright"], "modulatable", False)
+    panel.client.described.pop("shape.1.bright", None)    # the client describes it again
     _, items = menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
     assert _learn_items(items) == ["Learn desk"]
     # a file path: nothing to learn (a knob cannot set a path)

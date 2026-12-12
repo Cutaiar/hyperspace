@@ -277,7 +277,12 @@ def learnable(panel, number: int) -> list[Held]:
 
 def device_words(d) -> str:
     """A listed device in words ("APC40", "DDJ-FLX4", "DualSense Edge")."""
-    return _glyph_key(players_api.device(d, ""))[1]
+    return words_of(players_api.device(d, ""))
+
+
+def words_of(item: dict) -> str:
+    """A listed device in words, from the read of it (`surface.players.device`)."""
+    return _glyph_key(item)[1]
 
 
 def _loose_held(item: dict) -> Held:

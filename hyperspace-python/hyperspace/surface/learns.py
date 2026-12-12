@@ -32,12 +32,17 @@ its own call, so each keeps the Learn's rules and words:
   cannot complete is, and on a control the sequencer page holds or the FINE
   button, in the words ``pick`` says.
 
-A deck with no Learn refuses them all. What a verb said (`Learn.last`) is
+A deck with no Learn refuses them all.
+
+`reading(deck, devices)` is the Learn as the panel's lines and menu say it:
+what is armed and for what, what the last verb said, and what this
+environment can complete a learn from. What a verb said (`Learn.last`) is
 its result's ``said``, and a Learn that refused it once it landed
 (`Learn.refused`: a meta row, a port that is no sink's) says ``refused``
 there, nothing having changed.
 
-Imports `apc40` and the desk's rules (`desks`); the Learn is duck-typed."""
+Imports `apc40`, the desk's rules (`desks`) and the board's words for a
+controller (`players.device`); the Learn and the device list are duck-typed."""
 
 from __future__ import annotations
 
@@ -47,6 +52,7 @@ from typing import Any
 from .. import apc40
 from .commands import Command, finite
 from .desks import FINE_OWNS, PAGE_OWNS, is_fine, on_page
+from .players import device
 from .read import real
 from .refusal import BAD_COMMAND, BAD_VALUE, NO_LEARN, NO_PARAM, REFUSED, Refusal
 
@@ -166,3 +172,49 @@ def _said(lrn: Any, cmd: Command, **more: Any) -> dict[str, Any]:
         out["refused"] = True
     return out
 
+
+
+def _adapter(devices: Any, kind: str) -> Any:
+    """The open adapter of `kind` on the device list (`DeviceRegistry.adapter`;
+    a gamepad's, the one with its hardware now, `live_adapter`); None for none."""
+    get = getattr(devices, "live_adapter" if kind == "gamepad" else "adapter", None)
+    if get is None:
+        get = getattr(devices, "adapter", None)
+    return get(kind) if callable(get) else None
+
+
+def reading(deck: Any, devices: Any) -> dict[str, Any] | None:
+    """The deck's Learn as the panel says it, with `devices` the device list:
+    ``learning``, the id armed (None: none); ``want``, what may complete it
+    (None: anything); ``only``, the controller an ``@<role>`` want names, as
+    the board reads it (`players.device`), else None; ``pair_first``, the +
+    pole a pair learn has heard; ``last``, what the last verb said, ``said``,
+    how many times anything was said, and ``refused``, whether the last was a
+    refusal; ``wants``, what a learn may wait for here (`Learn.wants`);
+    ``sinks``, the sink ports as ``[address, label]``; and what is open to
+    learn from: ``desk``, a MIDI adapter, ``hands``, the sides the tracker's
+    axes belong to (None: no tracker), ``pad``, a gamepad with its hardware
+    now. None: the deck has no Learn."""
+    lrn = getattr(deck, "learn", None)
+    if lrn is None:
+        return None
+    want = getattr(lrn, "want", None)
+    only_of = getattr(lrn, "_only_device", None)
+    only = only_of(want) if callable(only_of) else None
+    wants = getattr(lrn, "wants", None)
+    sinks = getattr(lrn, "sinks", None)
+    hands = _adapter(devices, "hands")
+    axes = getattr(hands, "axes", None) or []
+    return {
+        "learning": getattr(lrn, "learning", None), "want": want,
+        "only": None if only is None else device(only, getattr(only, "role", "")),
+        "pair_first": lrn.__dict__.get("pair_first"),
+        "last": getattr(lrn, "last", "") or "", "said": getattr(lrn, "said_n", 0),
+        "refused": bool(getattr(lrn, "refused", False)),
+        "wants": list(wants() if callable(wants) else ()),
+        "sinks": [[pt.address, pt.label or ""] for pt in (sinks() if callable(sinks) else ())],
+        "desk": _adapter(devices, "midi") is not None,
+        "hands": None if hands is None else [
+            s for s in ("left", "right") if any(getattr(x, "side", None) == s for x in axes)],
+        "pad": bool(getattr(_adapter(devices, "gamepad"), "on", False)),
+    }

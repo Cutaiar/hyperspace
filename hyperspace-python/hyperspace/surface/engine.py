@@ -492,6 +492,29 @@ class Surface:
         none is. What marks a control the feed does not watch (a trigger)."""
         return learning(self, by)
 
+    def learn_state(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """`by`'s deck's Learn as the panel's lines and menu say it
+        (`learns.reading`): what is armed, what the last verb said, what can
+        complete a learn here; None: the deck has no Learn. The ``panel``
+        role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the learn")
+        deck = self.deck_of(by)
+        return learns.reading(deck, self._devices(deck))
+
+    def undo_said(self, by: Client) -> dict[str, Any] | Refusal:
+        """What the undo stack that spoke last said, of `by`'s deck's and the
+        meta controller's: ``status`` its words ("undid Brightness 1.20× →
+        0.85×", "nothing to undo") and ``at`` the frame clock when it said
+        them, which tells the same words said twice apart. The ``panel``
+        role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the undo's line")
+        deck = self.deck_of(by)
+        stacks = [x for x in (self._stack(deck, "deck"), self._stack(deck, "meta")) if x is not None]
+        u = max(stacks, key=lambda x: getattr(x, "said_at", 0.0), default=None)
+        return {"status": getattr(u, "status", "") or "", "at": getattr(u, "said_at", 0.0)}
+
     def shape_menu(self, by: Client) -> list[dict[str, Any]]:
         """The catalog as a shape node's form menu groups it (`read.shape_menu`):
         the build's, so every role may read it."""
