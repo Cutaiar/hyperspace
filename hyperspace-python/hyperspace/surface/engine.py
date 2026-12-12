@@ -11,9 +11,18 @@ engine's words, and nothing is written. Otherwise one undo step is pushed,
 named by the batch's label and its client, before the first write, on each
 stack the batch touches (the client's deck's, the meta controller's); then
 every command lands, in order, through `Param.set*`, the one path a base is
-written by. `dry` stops after the checks. A batch that ramps holds its deck's
-step open while its glides run (`glide.Hold`); `step` moves the glides once a
-frame, in the scene-setter slot (`device.ClientsDevice`).
+written by, and the step closes (`undo.landed`): undo is per command, and a
+person's change after it is a step of its own. `dry` stops after the checks.
+
+A command is an instant change or a ramp, a change interpolated towards over
+many frames. A ramp's step holds the before and the target and closes when
+its batch lands like any other; its glide (`glide.Glide`) registers on the
+stack that watches its param, which reads the param at the target while the
+glide runs (`undo.Undo.glide`). `step` moves the glides once a frame, in the
+scene-setter slot (`device.ClientsDevice`). An undo of the ramp's step, run
+or running, puts the before back and ends the glide; a redo lands the target
+at once; a batch sent while it runs is a step of its own. Only a gesture
+(``begin`` to ``end``) holds a step open (`glide.Hold`).
 
 A client writes **bases** only. A param a performer owns has its base
 written, and the reply says who owns it in `Router.describe`'s words: the
@@ -110,7 +119,6 @@ class Surface:
         self.meta, self.deck = meta, deck
         self.clients: dict[str, Client] = {}
         self.glides: list[Glide] = []
-        self._hold: Hold | None = None       # the hold of the batch landing now
 
     # ---- sessions ----
 
@@ -257,7 +265,7 @@ class Surface:
         def refused(r: Refusal) -> Reply:
             if batch.phase == "end" and isinstance(gesture, Hold):   # an end refused still ends it
                 self.__dict__.get("gestures", {}).pop((c.id, batch.gesture), None)
-                gesture.done()
+                gesture.close()
             return self._refused(r, deck)
 
         alone = [x.verb for x in batch.commands if x.verb in ALONE or x.verb in GRAPH_VERBS]
@@ -285,14 +293,12 @@ class Surface:
                                results=[{"id": cmd.id, "verb": cmd.verb} for cmd in batch.commands])
         label = (f"{c.id}: {batch.label}" if batch.label
                  else f"{c.id}: {_summary(batch)}" if batch.commands else f"{c.id}: {batch.gesture}")
-        hold = gesture if gesture is not None else Hold()
-        hold.landing = True
+        pushed: list[Any] = []
         if batch.phase in ("", "begin"):
-            hold = self._push(c, deck, batch, label, stacks, hold)
+            pushed = self._push(deck, batch, label, stacks, gesture)
         if batch.phase == "begin" and gesture is not None:
-            self.__dict__.setdefault("gestures", {})[(c.id, batch.gesture)] = hold
+            self.__dict__.setdefault("gestures", {})[(c.id, batch.gesture)] = gesture
         results = []
-        self._hold = hold
         try:
             for i, landing in enumerate(landings):
                 try:
@@ -305,52 +311,46 @@ class Surface:
                     return self._reply(deck, ok=False, refusal=Refusal(FAILED, words, i),
                                        results=results)
         finally:
-            self._hold = None
-            hold.landing = False
-            if batch.phase == "end":
+            for stack in pushed:                    # landed whole: its step is complete
+                undo.landed(stack)
+            if batch.phase == "end" and isinstance(gesture, Hold):
                 self.__dict__.get("gestures", {}).pop((c.id, batch.gesture), None)
-                hold.done()
-            elif batch.phase != "perform":
-                hold.close()
+                gesture.close()
         self._written(c, deck, [x for x, r in zip(batch.commands, results) if "question" not in r])
         return self._reply(deck, results=results)
 
-    def _push(self, c: Client, deck: Any, batch: Batch, label: str, stacks: set[str],
-              hold: Hold) -> Hold:
+    def _push(self, deck: Any, batch: Batch, label: str, stacks: set[str],
+              gesture: Hold | None) -> list[Any]:
         """The batch's undo step, before its first write, on each stack it
-        touches: held open (`hold`) when it ramps or begins a gesture, unless
+        touches. A gesture's ``begin`` holds its step open (`gesture`) unless
         it lands the graph (a step that carries the section, which nothing
-        holds); a step a held control or a client's glides keep open left to
-        them, the batch landing in it. Returns the hold the batch lands under:
-        `hold`, or the glides' hold it joined."""
-        held = {"meta" if is_meta_id(x.id) else "deck" for x in batch.commands if x.verb == "ramp"}
-        if batch.phase == "begin":
-            held = {"meta" if p == "meta" else "deck" for p in stacks}
+        holds); a step a held control or another gesture keeps open is left
+        to it, the batch landing in it. Returns the stacks whose step closes
+        when the batch has landed."""
         graph = "graph" in stacks
-        joined: Hold | None = None
+        pushed = []
         for part in sorted({"meta" if p == "meta" else "deck" for p in stacks}):
-            stack = (getattr(deck, "undo", None) or undo.watching(deck.reg) if part == "deck"
-                     else undo.installed_meta())
-            if stack is not None and stack.keeping:
-                # a held control's step, or one a client's glides hold: the batch lands in
-                # it (a glide's later writes never fall into a step of the batch's own)
-                joined = joined or self._holding(stack)
+            stack = self._stack(deck, part)
+            if stack is None or stack.keeping:      # DEBT: client-batch-joins-held-step
                 continue
-            load = graph and part == "deck"         # a step that holds the graph section, never held
-            if part in held and stack is not None and not load:
-                hold.stacks.append(stack)
-                undo.keep_open(label, stack, on_end=lambda u=stack: hold.ended(u), opens=True)
-            elif part == "deck":
+            load = graph and part == "deck"
+            if batch.phase == "begin" and gesture is not None and not load:
+                gesture.stacks.append(stack)
+                undo.keep_open(label, stack, on_end=lambda u=stack: gesture.ended(u), opens=True)
+                continue
+            if part == "deck":
                 undo.push_on(deck.reg, label, load=load, own=True)
             else:
                 undo.push_meta(label, own=True)
-        if joined is None:
-            return hold
-        # the batch's glides (and a gesture it begins) join the hold already there
-        joined.stacks += hold.stacks
-        joined.live += hold.live
-        joined.landing = True
-        return joined
+            pushed.append(stack)
+        return pushed
+
+    @staticmethod
+    def _stack(deck: Any, part: str) -> Any:
+        """The undo stack of `part` ("deck" or "meta") for a client on `deck`."""
+        if part == "deck":
+            return getattr(deck, "undo", None) or undo.watching(deck.reg)
+        return undo.installed_meta()
 
     def _gesture_of(self, c: Client, batch: Batch) -> Hold | Refusal | None:
         """The hold a gesture's batch lands under: a new one for ``begin``,
@@ -363,7 +363,7 @@ class Surface:
             if key in held:
                 return Refusal(BAD_COMMAND, f"{c.id} has a gesture {batch.gesture} begun already; "
                                             "end it first")
-            return Hold(live=1)
+            return Hold()
         got = held.get(key)
         if got is None:
             return Refusal(NO_GESTURE, f"{c.id} began no gesture {batch.gesture}")
@@ -373,7 +373,7 @@ class Surface:
         """A client gone: the steps its gestures held close."""
         held = self.__dict__.get("gestures", {})
         for key in [k for k in held if k[0] == cid]:
-            held.pop(key).done()
+            held.pop(key).close()
 
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
@@ -395,7 +395,7 @@ class Surface:
             try:
                 over = g.step(now)
             except Exception as e:  # noqa: BLE001 — one glide never stops the others
-                g.end()
+                g.end(settle=True)
                 over = True
                 said = said or f"{g.client}'s ramp on {g.param.id} raised {type(e).__name__}: {e}"
             if not over:
@@ -421,28 +421,25 @@ class Surface:
         final = _set(p, target, deck)
         if isinstance(final, Refusal):
             return final
-        goal = _goal(p, target)
+        value = _target(p, target)
+        goal = p._norm_of(value)
 
         def start() -> dict[str, Any]:
             self._cancel(p)
-            hold = self._hold if self._hold is not None else Hold()
             beats = unit != "s"
             length = float(over) * (clock.beats_per_bar if unit == "bars" and clock is not None else 1)
             g = Glide(p, deck, c.id, p.norm, goal, length, "beats" if beats else "s",
-                      lambda: final(), hold)
+                      lambda: final(), value)
             g.begin(self.now)
-            hold.live += 1
+            stack = self._stack(deck, "meta" if is_meta_id(p.id) else "deck") if undo.watched(p) else None
+            if stack is not None:
+                g.stacks.append(stack)
+                stack.glide(g)
             self.__dict__.setdefault("glides", []).append(g)
             out = _result(p, deck)
             out["ramp"] = {"over": float(over), "unit": unit}
             return out
         return start
-
-    def _holding(self, stack: Any) -> Hold | None:
-        """The hold of a client's glides that keeps `stack`'s step open, if
-        any (None: a held control's, or nothing kept)."""
-        return next((g.hold for g in self.__dict__.get("glides", [])
-                     if not g.ended and stack in g.hold.stacks), None)
 
     def _cancel(self, p: Param) -> int:
         """End the glides on `p` where they are; how many ended. A param both
@@ -486,10 +483,11 @@ class Surface:
             return Refusal(NO_PARAM, f"there is no param {cmd.id} on {self.words(deck)}")
         if (why := c.may_write(p)) is not None:
             return why
-        if cmd.verb == "set":
-            return _set(p, cmd.args, deck)
-        if cmd.verb == "nudge":
-            return _nudge(p, cmd.args, deck)
+        if cmd.verb in ("set", "nudge"):
+            got = (_set if cmd.verb == "set" else _nudge)(p, cmd.args, deck)
+            if isinstance(got, Refusal):
+                return got
+            return lambda: (self._cancel(p), got())[1]    # a write ends a ramp on the param
         if cmd.verb == "ramp":
             return self._glide(c, deck, p, cmd.args)
         if cmd.verb == "cancel":
@@ -629,15 +627,20 @@ class Surface:
             return Refusal(NOTHING, f"{where} keeps no undo stack")
         back = cmd.verb == "undo"
         mine = c.role == PANEL
-        if not mine and (getattr(stack, "_open", None) is not None or stack.keeping):
-            return Refusal(BUSY, f"a change on {where} is still being made; {cmd.verb} once it settles")
+        if not mine:
+            undo.look(stack)                        # a change the tick has not seen is on top
         steps, other = (stack.stack, stack.redos) if back else (stack.redos, stack.stack)
         top = steps[-1] if steps else None
         if top is None and not mine:
             return Refusal(NOTHING, f"nothing to {cmd.verb} on {where}")
         if top is not None and not mine and not str(top.label).startswith(f"{c.id}: "):
-            return Refusal(NOT_YOURS, f"the last step on {where} is {top.label or 'a change'!r}, "
+            what = (f"a change still being made ({top.label})" if top.label else
+                    "a change still being made") if top is getattr(stack, "_open", None) else (
+                    repr(top.label or "a change"))
+            return Refusal(NOT_YOURS, f"the last step on {where} is {what}, "
                                       f"not one of {c.id}'s; a {c.role} {cmd.verb}s only its own")
+        if top is not None and not mine and top is getattr(stack, "_kept", None):
+            return Refusal(REFUSED, f"{top.label!r} is a gesture still held; end it, then {cmd.verb}")
 
         def land() -> dict[str, Any]:
             had = len(steps)
@@ -670,8 +673,8 @@ class Surface:
                                          "may not wire, unwire or delete it")
         stack = getattr(deck, "undo", None) or undo.watching(deck.reg)
         if stack is not None and stack.keeping:
-            return Refusal(BUSY, f"a change is held on {self.words(deck)} (a drag, a ramp, a "
-                                 "chase); the graph's verbs wait until it is let go")
+            return Refusal(BUSY, f"a change is held on {self.words(deck)} (a drag, a chase); "
+                                 "the graph's verbs wait until it is let go")
 
         def edit(dry: bool) -> Any:
             e = graphview.Edit(graph=gs)
@@ -802,18 +805,16 @@ def _nudge(p: Param, args: Any, deck: Any) -> Landing | Refusal:
     return lambda: (p.nudge(float(d)), _result(p, deck))[1]
 
 
-def _goal(p: Param, target: Any) -> float:
-    """The norm a glide heads for: a ramp's target in `set`'s forms."""
+def _target(p: Param, target: Any) -> Any:
+    """What a ramp's target in `set`'s forms lands: the value `Param.set` is
+    handed, as `set` would write it."""
     if "norm" in target:
-        return float(target["norm"])
-    if "value" in target and p.kind is Kind.CONTINUOUS:
-        v = float(target["value"])
-        lo, hi = p._bounds()
-        v = lo + (v - lo) % (hi - lo) if p.wrap else min(max(v, lo), hi)
-        return float(p._norm_of(v))
+        return p.value_at_norm(float(target["norm"]))
+    if "value" in target:
+        return p.value_in_range(float(target["value"]))
     if "choice" in target:
-        return float(p._norm_of(list(p.names).index(target["choice"])))
-    return 1.0 if target.get("on") else 0.0
+        return list(p.names).index(target["choice"])
+    return bool(target.get("on"))
 
 
 def _json_value(p: Param) -> Any:

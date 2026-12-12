@@ -18,8 +18,16 @@ It ends early, writing nothing more, when:
 - it is cancelled (`cancel`), or a new ramp starts on the param;
 - the param goes (a load, a node deleted): the registry no longer holds it.
 
-The glides a batch starts share the undo steps it holds open (`Hold`,
-`undo.keep_open`), closed when the last of them ends.
+A ramp is a command with a target. Its batch's undo step closes when the
+batch lands, holding the base before and the target (`value`): the glide
+registers on the undo stack that watches its param (`undo.Undo.glide`), which
+reads the param at its target while the glide runs and nobody else has
+written it, so the frames between are the command's own and open no step. A
+restore that writes the param ends the glide, so an undo mid-ramp cancels it
+and puts the before back.
+
+`Hold` is the undo steps a client's gesture holds open (`undo.keep_open`),
+from its ``begin`` to its ``end``.
 
 Imports `params` and `undo`."""
 
@@ -35,37 +43,30 @@ from ..params import Kind, Param
 
 @dataclass
 class Hold:
-    """The undo steps a batch's glides keep open: `stacks` the `Undo`s held
-    (none: no step held), `live` how many of its glides still run. While its
-    batch is landing (`landing`) nothing closes, so a batch that ramps and
-    cancels one param stays one step."""
+    """The undo steps a client's gesture keeps open: `stacks`, the `Undo`s
+    held (none: no step held)."""
 
     stacks: list[Any] = field(default_factory=list)
-    live: int = 0
-    landing: bool = False
 
     def ended(self, stack: Any) -> None:
         """Something else closed the step held on `stack` (an undo, another
-        hold, an action's push): the glides run on, under no step there; a
+        hold, an action's push): the gesture goes on under no step there; a
         step held on another stack stays held."""
         self.stacks = [u for u in self.stacks if u is not stack]
 
-    def done(self) -> None:
-        """One of its glides ended; the last closes the steps."""
-        self.live -= 1
-        self.close()
-
     def close(self) -> None:
-        if self.live <= 0 and not self.landing:
-            stacks, self.stacks = self.stacks, []
-            for u in stacks:
-                undo.let_close(u)
+        """The gesture is over: every step it holds closes."""
+        stacks, self.stacks = self.stacks, []
+        for u in stacks:
+            undo.let_close(u)
 
 
 @dataclass
 class Glide:
     """`param` on `deck` from norm `start` to norm `goal`, over `length` in
-    `unit` (``s`` or ``beats``); `final` lands the goal exactly."""
+    `unit` (``s`` or ``beats``); `final` lands the goal exactly, writing
+    `value` (what `Param.set` is handed, the target as the undo stacks read
+    it). `stacks`: the undo stacks it is registered on (`Undo.glide`)."""
 
     param: Param
     deck: Any
@@ -75,7 +76,8 @@ class Glide:
     length: float
     unit: str
     final: Callable[[], Any]
-    hold: Hold
+    value: Any = None
+    stacks: list[Any] = field(default_factory=list)
     seen: float = 0.0                  # the time it has seen pass, in `unit`
     last: float = field(init=False)    # the norm it last wrote
     ended: bool = field(default=False, init=False)
@@ -137,8 +139,13 @@ class Glide:
             self.last = p.norm
         return False
 
-    def end(self) -> bool:
+    def end(self, *, settle: bool = False) -> bool:
+        """It writes nothing more, and the stacks read its param as it is.
+        `settle`: it ended by no one's write or command (it raised), so the
+        stacks settle where it stopped (`Undo.unglide`)."""
         if not self.ended:
             self.ended = True
-            self.hold.done()
+            stacks, self.stacks = self.stacks, []
+            for u in stacks:
+                u.unglide(self, settle=settle)
         return True
