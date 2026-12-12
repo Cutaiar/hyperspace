@@ -101,6 +101,7 @@ PIN_HOLD = 0.5
 # the panel: GRAPH and its side pane of sections (ui_pane.py), a footer
 FPS_HOLD_S = 0.5  # the footer's frame rate is read this often: slow enough to be a number
 MESSAGE_S = 4.0  # how long the footer's message slot shows a line after it changes
+UNDO_VERBS = ("undid", "redid")  # the undo stack's words the footer holds (`undo_words`)
 CANCEL_TIP = "click to cancel"  # the footer's armed-learn line: on it where it fits, and on hover
 PANEL_W = 540   # beside the left column the panel is never narrower (panel_w)
 COLUMN_MAX = 0.5    # the desk and pad column never takes more of the window than this (panel_w)
@@ -182,6 +183,14 @@ _FONT_CANDIDATES = {
 _FALLBACKS = [(os.path.join(_FONT_DIR, "DejaVuSans.ttf"), 0)]
 
 _FONTS: dict[str, imgui.ImFont | None] = {"ui": None, "micro": None, "num": None}
+
+
+def undo_words(status: str) -> str:
+    """An undo stack's status as the footer says it: "undid Brightness 1.20× →
+    0.85×" is "undid: Brightness 1.20× → 0.85×", what was taken back after
+    the colon; any other status ("nothing to undo", a refusal) as it is."""
+    verb, _, rest = status.partition(" ")
+    return f"{verb}: {rest}" if verb in UNDO_VERBS and rest else status
 
 
 def _add_font(role: str, size: float, tracking: float = 0.0) -> None:
@@ -2523,10 +2532,13 @@ class Panel:
 
     def _message(self, now: float | None = None) -> tuple[str, bool]:
         """The footer's one message slot: the newest of the
-        undo's status ("undid Brightness 1.20× → 0.85×"), the library's
+        undo's status ("undid: Brightness 1.20× → 0.85×", `undo_words`), the library's
         status and the library's warning, for `MESSAGE_S` after it
         changed — so it shows on every page — then ("", False). The second
-        item is whether it is a warning. The panel remembers the strings
+        item is whether it is a warning. An undo's or a redo's line stays
+        past `MESSAGE_S` while its stack's history stands as it left it
+        (`Surface.undo_said`'s ``standing``): what was just taken back is
+        on the footer until the next edit, undo or redo, or a newer line. The panel remembers the strings
         it last saw; its first look only remembers them, so a launch says
         nothing. The undo's line is keyed by `said_at` too: the same
         words said again ("nothing to undo") show again; so is a library
@@ -2546,11 +2558,12 @@ class Panel:
         client = ui_client.of(self)
         lines = (client.lines(dirty=False) if client is not None else None) or {}
         u = client.undo_said() if client is not None else {"status": "", "at": 0.0}
+        undid = undo_words(u["status"])
         lrn = self._learn_said() or {}
         said = lines.get("said") or {}
         cur = {"status": (lines.get("status") or "", said.get("status", 0)),
                "warning": (lines.get("warning") or "", said.get("warning", 0)),
-               "undo": (u["status"], u["at"]),
+               "undo": (undid, u["at"]),
                "learn": (lrn.get("last", ""), lrn.get("said", 0)),
                "page": (getattr(client, "warning", "") or "", getattr(client, "warned", 0)),
                "note": (getattr(client, "noted", "") or "", getattr(client, "noted_n", 0))}
@@ -2566,7 +2579,9 @@ class Panel:
                     warn = key in ("warning", "page") or (key == "learn"
                                                           and lrn.get("refused", False))
                     st.update(text=text, warn=warn, at=now, key=key)
-        return (st["text"], st["warn"]) if now - st["at"] < MESSAGE_S else ("", False)
+        held = (st.get("key") == "undo" and u.get("standing", False) and st["text"] == undid
+                and u["status"].partition(" ")[0] in UNDO_VERBS)
+        return (st["text"], st["warn"]) if held or now - st["at"] < MESSAGE_S else ("", False)
 
     def _footer_names(self, *, widest: bool = False) -> list[tuple[str, bool, str]]:
         """The names at the footer's right end, left to right: the loaded
@@ -2650,7 +2665,7 @@ class Panel:
                 imgui.dummy(imgui.ImVec2(slot - w, 0.0))
         imgui.pop_font()
         note, warn = self._message()
-        color = WARN if warn else FAINT
+        color = WARN if warn else DIM if self._msg.get("key") == "undo" else FAINT
         # an armed learn has the slot, on every page: what it
         # waits for, in red, and a click on it cancels. Any line just said —
         # a refusal that left it armed, a library warning, an undo — shows
