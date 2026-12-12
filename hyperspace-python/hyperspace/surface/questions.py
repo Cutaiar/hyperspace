@@ -378,13 +378,17 @@ def _settle_route(q: Question, cause: Any, choice: str, by: str) -> str:
     """A route's question answered: *replace* through `replace_owner`, a
     pair's through `learn.settle_pair`; each one undo step on the question's
     deck labelled with client `by` (none pushed while a held control keeps
-    a step open there: the change lands in it)."""
+    a step open there: the change lands in it). A Replace the referee now
+    refuses lands nothing and pushes no step."""
     reg = q.deck.reg
     if q.kind == "pair":
         return learning.settle_pair(cause, choice, reg, label=f"{by}: pair {cause.new.target}")
     new = cause.new
     if choice != REPLACE:
         return f"kept {cause.old.describe()} on {new.target}"
+    why = cause.table.refusal(new)          # before the push: a step that lands nothing is none
+    if why is not None:
+        return f"nothing landed: {why}"
     stack = getattr(q.deck, "undo", None) or undo.watching(reg)
     if not (stack is not None and stack.keeping):
         undo.push_on(reg, f"{by}: replace {new.target}")
