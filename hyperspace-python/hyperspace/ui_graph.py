@@ -298,7 +298,7 @@ from . import graph as rgraph
 from . import ui_effect_picker as fxpick
 from .groupwords import group_title
 from .hands import panel as ui_hands
-from .outputs import CANVAS_FITS, CanvasState
+from .outputs import CANVAS_ALPHA, CANVAS_ALPHA_ID, CANVAS_FIT_ID, CANVAS_FITS, CANVAS_ON
 from .params import KEY_GROUP, Kind
 from .routing import base_refusal, is_macro
 from .surface import Batch, Command
@@ -526,9 +526,6 @@ def _state(panel) -> dict:
                     ("onto", lambda: None), ("sprout", lambda: None),
                     ("sprout_wire", lambda: None)):
         st.setdefault(k, make())
-    # the picture behind the canvas: the app's one `CanvasState` (the
-    # `output.canvas.*` params'), the page's own where the panel has none
-    st["canvas"] = getattr(panel, "canvas", None) or st.get("canvas") or CanvasState()
     st.setdefault("pan", (0.0, 0.0))        # canvas units every position is moved by
     st.setdefault("patch_only", PATCH_ONLY)     # on for every loadable patch, kept across loads
     st.setdefault("hide", frozenset())      # the node ids that view leaves off this frame
@@ -697,6 +694,7 @@ def _id(st: dict, name: str) -> int:
 def _owners(panel) -> tuple:
     """(the loaded patch, the open show): the owners of the engine's two layout
     maps — None where the panel has no library."""
+    # DEBT: graph-layout-owners
     lib = getattr(panel, "library", None)
     return getattr(lib, "loaded_patch", None), getattr(lib, "install", None)
 
@@ -1056,13 +1054,13 @@ def page(panel, dt: float) -> None:
         imgui.text_disabled("no router attached")
         st["sel_page"] = None
         if st["machine"] is None:
-            st["machine"] = getattr(getattr(panel, "library", None), "machine", None)
+            st["machine"] = machine_of(panel)
         if imgui.begin_child("##graph.side", imgui.ImVec2(0, 0)):
             ui_pane.draw(panel, st, dt, None)
         imgui.end_child()
         return
     st["hide"] = hidden_ids(st, view)       # before anything asks `drawn_node`
-    _fit_on_a_load(panel, st)
+    _fit_on_a_load(panel, st, view)
     sel = _selection(st, view)
     if sel is not None and escaped():           # Esc closes the details: nothing selected
         st["deselect"], sel = True, None
@@ -1088,7 +1086,7 @@ def page(panel, dt: float) -> None:
     # else changes the size (a window, a head's line) is `keep_corner`'s.
     origin = imgui.get_cursor_screen_pos()
     if st["machine"] is None:                   # asked until a library is attached
-        st["machine"] = getattr(getattr(panel, "library", None), "machine", None)
+        st["machine"] = machine_of(panel)
     if st["side_w"] is None or (st["machine"] is not None and not st.get("side_read")
                                 and not st.get("side_drag")):
         # this Mac's width, asked once the machine is known (the default until then)
@@ -1119,7 +1117,7 @@ def page(panel, dt: float) -> None:
                       (canvas.x - size[0], canvas.y) if wide else (canvas.x, canvas.y - size[1]))
     _scroll(st, (origin.x, origin.y), (canvas.x, canvas.y))
     with _dimmed(panel):
-        _canvas(panel, st, view, canvas, st["canvas"].alpha if shown else 0.0)
+        _canvas(panel, st, view, canvas, canvas_look(panel)[1] if shown else 0.0)
     _note_pick(panel, st, (origin.x, origin.y), (canvas.x, canvas.y))
     # off air: the red frame and what is on air's inset, in the canvas's corner, left
     # of the pane beside it, above the band under it (a narrow page)
@@ -1317,6 +1315,15 @@ def side_width(wanted: float, avail_w: float) -> float:
     return max(SIDE_MIN, min(float(wanted), avail_w - CANVAS_MIN))
 
 
+def machine_of(panel) -> str | None:
+    """The folder this Mac's own files are kept in (the library's lines,
+    ``machine``), where the side column's width is remembered; None with no
+    library."""
+    client = ui_client.of(panel)
+    got = client.lines(dirty=False) if client is not None else None
+    return got.get("machine") if got else None
+
+
 def read_side(machine) -> float | None:
     """This Mac's remembered side width (``<machine>/ui.json``, key
     ``graph.side_w``), or None: no file, an unreadable one, or a value that
@@ -1377,8 +1384,7 @@ def _grip(st: dict, pos: tuple[float, float], size: tuple[float, float], avail_w
 def wants_chip_w(panel) -> float:
     """The width `_wants_chip` takes on its line, the spacing before it
     included; 0 when it draws nothing (the PRESET strip budgets it)."""
-    from . import devices  # (late, as `_wants_chip`)
-    text = devices.missing_chip(panel_wants(panel))
+    text = panel_wants(panel)["chip"]
     return 0.0 if text is None else ui.chip_w(text) + imgui.get_style().item_spacing.x
 
 
@@ -1431,31 +1437,35 @@ def _published(panel, nid: str | None) -> None:
 
 
 def settle(panel) -> None:
-    """Every frame, panel hidden or not (`Panel._draw`): the loaded patch's graph
-    spec is a new object after a load or a new (and after a graph edit) —
-    seen to have changed, a published node the loadable patch no longer holds
+    """Every frame, panel hidden or not (`Panel._draw`): the deck's graph epoch
+    moves with a load or a new (and a graph edit) —
+    seen to have moved, a published node the loadable patch no longer holds
     (`still_held`) is let go of, so a load on the PRESETS page does not
-    leave a controller on a node that is gone. One identity test a frame;
-    the names are read only when the spec moved."""
+    leave a controller on a node that is gone. One epoch read a frame
+    (`ui_client.PanelClient.graph_epoch`); the node is asked of only when it moved."""
     st = panel.__dict__.get(STATE)
     nid = getattr(panel, "graph_selected", None)
-    loaded_patch = getattr(getattr(panel, "library", None), "loaded_patch", None)
-    spec = getattr(getattr(loaded_patch, "graph", None), "spec", None)
-    if st is None or spec is st.get("spec_seen"):
+    client = ui_client.of(panel)
+    if st is None or client is None:
         return
-    st["spec_seen"] = spec
-    if nid is not None and not still_held(panel, nid, spec):
+    epoch = client.graph_epoch()
+    if epoch == st.get("spec_seen"):
+        return
+    st["spec_seen"] = epoch
+    if nid is not None and not still_held(panel, nid):
         panel.graph_selected = None
         panel.graph_selected_at = imgui.get_frame_count()
         _published(panel, None)
 
 
-def still_held(panel, nid: str, spec) -> bool:
-    """Does the loadable patch as it now stands hold canvas node `nid`: a frame
-    node (`render:…`) the spec names, a modifier (`mod.N`, `modifiers.
-    next_id`) the table holds; any other node — a device's, a lane's, a
-    group's — is not the loadable patch's and stays."""
-    return graphview.holds(spec, getattr(ui_routing.router_of(panel), "table", None), nid)
+def still_held(panel, nid: str) -> bool:
+    """Does the loadable patch as it now stands hold canvas node `nid`
+    (`ui_client.PanelClient.holds`): a frame node (`render:…`) its graph
+    names, a modifier (`mod.N`, `modifiers.next_id`) the table holds; any
+    other node — a device's, a lane's, a group's — is not the loadable
+    patch's and stays. True with no client."""
+    client = ui_client.of(panel)
+    return client is None or client.holds(nid)
 
 
 def node_params(panel, nid: str) -> list[str]:
@@ -1832,63 +1842,49 @@ def _canvas_menu(panel, st: dict, view: graphmodel.View, words: str) -> None:
     imgui.end_popup()
 
 
-def panel_wants(panel) -> list:
-    """`devices.wants` of the panel's table and registry, once a
-    frame — the GRAPH head, the PRESET strip and the SYSTEM lines share it
-    (cached on the panel by imgui's frame count); [] with no registry or
-    no router (a panel from a test)."""
-    from . import devices  # (late: the GRAPH page's imports stay as they are)
-    device_reg, router = getattr(panel, "devices", None), getattr(panel, "router", None)
-    if device_reg is None or router is None:
-        return []
-    key = (imgui.get_frame_count(), id(device_reg), id(router.table))
-    got = panel.__dict__.get("_wants_cache")
-    if got is None or got[0] != key:
-        got = panel.__dict__["_wants_cache"] = (key, devices.wants(router.table, device_reg))
-    return got[1]
+NOTHING_WANTED = {"chip": None, "lines": [], "windows": []}
+
+
+def panel_wants(panel, fresh: bool = False) -> dict:
+    """What the loaded patch wants that this environment lacks, as the panel's
+    client reads it once a frame (`ui_client.PanelClient.wants`; `fresh`: now):
+    the devices missing (``chip``, ``lines``) and the output windows nothing
+    shows (``windows``). The GRAPH head, the PRESET strip and OUTPUT share it;
+    nothing wanted with no client (a panel from a test)."""
+    client = ui_client.of(panel)
+    return client.wants(fresh) if client is not None else NOTHING_WANTED
 
 
 def window_wants(panel) -> list[str]:
-    """The windows the loaded patch wires or cuts
-    that this environment has not open (`graphview.wanted_windows` over the
-    loadable patches' graph and bus cuts, less the panel's outputs), one line each —
-    what OUTPUT and the GRAPH head say; [] with no loadable patches (a test's panel)."""
-    loaded_patch = getattr(getattr(panel, "library", None), "loaded_patch", None)
-    if loaded_patch is None:
-        return []
-    spec = getattr(getattr(loaded_patch, "graph", None), "spec", None)
-    # (one that has a slot and nothing to show it, as an empty slot has no `missing`, wants one)
-    slots = getattr(panel, "outputs", None) or ()
-    have = {sl.n for sl in slots if getattr(sl, "drawn", sl.opened) or sl.missing}
-    bus = getattr(loaded_patch, "bus", None)
-    return [graphview.WINDOW_WANTED.format(n=n) for n in graphview.wanted_windows(spec, bus)
-            if n not in have]
+    """The windows the loaded patch wires or cuts that this environment has
+    not open, one line each (`panel_wants`, read now) — what OUTPUT and the
+    GRAPH head say; [] with no loadable patches (a test's panel)."""
+    return list(panel_wants(panel, fresh=True)["windows"])
 
 
 def _wants_chip(panel, beside: bool = True) -> None:
     """**N devices missing** on the line after the chips before
     it, its hover one line per device the loaded patch wants and the meta controller
-    lacks ("apc40 (lost): K1, K2", `devices.want_lines`); nothing when
+    lacks ("apc40 (lost): K1, K2", `panel_wants`); nothing when
     every wanted device is there, or with no registry (a panel from a
     test). The PRESET strip draws the same chip (ui_loadable.strip)."""
-    from . import devices  # (late: the GRAPH page's imports stay as they are)
     ws = panel_wants(panel)
-    text = devices.missing_chip(ws)
+    text = ws["chip"]
     if text is None:
         return
     if beside:                              # (else on a row of its own: a narrow strip)
         imgui.same_line()
     ui.chip(f"{text}##wants")
     if imgui.is_item_hovered():
-        ui.tooltip("\n".join(["the patch's rows that wait for a device:",
-                              *devices.want_lines(ws)]))
+        ui.tooltip("\n".join(["the patch's rows that wait for a device:", *ws["lines"]]))
 
 
 def panel_off_air(panel) -> bool:
-    """Is the panel on the deck off air? False with no meta controller
-    (a panel from a test)."""
-    meta = getattr(panel, "meta", None)
-    return meta is not None and meta.panel is not meta.on_air
+    """Is the panel on the deck off air (`ui_client.PanelClient.decks`)? False
+    with no meta controller (a panel from a test)."""
+    client = ui_client.of(panel)
+    decks = client.decks() if client is not None else None
+    return decks is not None and any(d["yours"] and not d["on_air"] for d in decks["decks"])
 
 
 def _wrap_for(width: float) -> None:
@@ -1898,15 +1894,16 @@ def _wrap_for(width: float) -> None:
         imgui.new_line()
 
 
-def _deck_chip_w(meta) -> float:
+def _deck_chip_w(decks: dict) -> float:
     """What a deck chip is drawn at: the widest either deck's words get, over both
     things they can say. "off air" is wider than "on air", and a drag that takes
     the fader past the middle swaps which each deck says (`follow_fader`) — a chip
     beside the fader that changed width there would move the track under the
     pointer, and the track is absolute, so the mix would jump as the words
-    changed. One width, and the words change under a fader that does not move."""
-    return max(ui.chip_w(_deck_words(meta.deck_name(d), on))
-               for d in meta.decks for on in (True, False))
+    changed. One width, and the words change under a fader that does not move.
+    `decks` is the client's read (`ui_client.PanelClient.decks`)."""
+    return max(ui.chip_w(_deck_words(d["name"], on))
+               for d in decks["decks"] for on in (True, False))
 
 
 def _deck_words(name: str, on: bool) -> str:
@@ -1914,15 +1911,16 @@ def _deck_words(name: str, on: bool) -> str:
     return f"{name} · {'on air' if on else 'off air'}"
 
 
-def _deck_chip(panel, meta, st: dict, i: int, w: float) -> None:
+def _deck_chip(panel, decks: dict, st: dict, i: int, w: float) -> None:
     """One end of the crossfader, said in words: the deck `i`, whether it is on
-    air, lit while it is the one the panel shows. A click moves the panel to it;
-    a click on the one it is on moves nothing."""
-    deck = meta.decks[i]
-    name, on, shown = meta.deck_name(deck), deck is meta.on_air, deck is meta.panel
+    air, lit while it is the one the panel shows (`decks`, the client's read). A
+    click moves the panel to it (`_arrive`); a click on the one it is on moves
+    nothing."""
+    d = decks["decks"][i]
+    name, on, shown = d["name"], d["on_air"], d["yours"]
     if ui.lit_chip(f"{_deck_words(name, on)}##graph.deck.{i}", shown,
                    size=imgui.ImVec2(w, 0)) and not shown:
-        st["panel_to"] = deck
+        st["panel_to"] = i + 1
     if imgui.is_item_hovered():
         ui.tooltip(deck_tip(name, on, shown))
 
@@ -1963,8 +1961,10 @@ def _decks(panel, st: dict, width: float) -> None:
     moves the panel there (`_deck_chip`); both verbs are icons (`ui.icon_chip`),
     their words in their hovers. Nothing with
     no meta controller (a panel from a test). A click moves the panel at the page's end
-    (`_arrive`): this frame's view and selection are of the deck it is on."""
-    meta = getattr(panel, "meta", None)
+    (`_arrive`): this frame's view and selection are of the deck it is on. The decks
+    are the client's read (`ui_client.PanelClient.decks`), the fade its ``crossfade``."""
+    client = ui_client.of(panel)
+    meta = client.decks() if client is not None else None
     if meta is None:                    # (a test's panel: the playlist's chip alone)
         ui_playlist.chip(panel, st)
         return
@@ -1982,7 +1982,7 @@ def _decks(panel, st: dict, width: float) -> None:
         _wrap_for(ui.chip_w(words))
         ui_playlist.chip(panel, st)
     chip_w = _deck_chip_w(meta)
-    if "output.xfade" not in panel.reg:  # (a test rig with no outputs hook: no fader)
+    if client.describe("output.xfade") is None:  # (a test rig with no outputs hook: no fader)
         _wrap_for(2 * chip_w + imgui.get_style().item_spacing.x)
         _deck_chip(panel, meta, st, 0, chip_w)
         imgui.same_line()
@@ -1997,8 +1997,8 @@ def _decks(panel, st: dict, width: float) -> None:
     # row's width on
     fader_w = _fader_w(panel, meta, width)
     _wrap_for(_mixer_w(panel, meta, fader_w))
-    if ui.icon_chip(f"{FADE_LABEL}##graph.fade", "arrow_left_right", meta.timed is not None):
-        meta.crossfade()
+    if ui.icon_chip(f"{FADE_LABEL}##graph.fade", "arrow_left_right", meta["fading"]):
+        client.send(Command("crossfade"), label="crossfade")
     if imgui.is_item_hovered():
         ui.tooltip(FADE_TIP)
     imgui.same_line()
@@ -2017,39 +2017,43 @@ def _decks(panel, st: dict, width: float) -> None:
 
 
 def _arrive(panel, st: dict) -> None:
-    """The page is drawn: the panel goes to the deck its chip was clicked for. A
-    name being typed is dropped on the way — the field commits to whatever deck
+    """The page is drawn: the panel goes to the deck its chip was clicked for
+    (`st["panel_to"]`, its number), by the client's ``point``, landing for the
+    next frame. A name being typed is dropped on the way — the field commits to whatever deck
     the panel is on when it is answered, and the name was begun for the one being
     left (`ui_loadable.cancel_naming`)."""
     to = st.pop("panel_to", None)
-    if to is not None:
+    client = ui_client.of(panel)
+    if to is not None and client is not None:
         ui_loadable.cancel_naming(panel)
         put_down(panel, st)                 # a node in hand stays on the deck it was made on
-        panel.meta.point_panel(to)
+        client.send(Command("point", str(to)), label=f"to deck {to}")
 
 
 def copy_on_air(panel) -> None:
-    """The head's second verb: said in the footer, with what the deck lacked. Refused
-    while the deck off air is in the picture (`bars_copy`). A look that will not land
-    is said, and the panel goes on: a refused load leaves that deck as it was, and its
-    step, with nothing to put back, closes empty."""
-    meta, say = panel.meta, panel.library.say
-    why = meta.bars_copy()
-    if why is not None:
-        say(warning=why)
+    """The head's second verb, the client's ``copy_on_air``: said in the footer when
+    it lands, with what the deck lacked (`ui_client.PanelClient.note`, `warn`).
+    Refused while the deck off air is in the picture, in the engine's words. A look
+    that will not land is said, and the panel goes on: a refused load leaves that
+    deck as it was, and its step, with nothing to put back, closes empty."""
+    client = ui_client.of(panel)
+    if client is None:
         return
-    src, dst = meta.on_air, meta.off_air
-    try:
-        missing = meta.copy_on_air()
-    except Exception as e:  # noqa: BLE001 — a panel click must not take the frame down
-        say(warning=f"not copied: {type(e).__name__}: {e}"[:160])
-        return
-    words = (f"copied {src.loaded_patch.current or 'the look'} from {meta.words(src)} "
-             f"to {meta.words(dst)}")
-    if missing:
-        say(warning=f"{words}; {len(missing)} id(s) it lacks: " + ", ".join(missing[:4]))
-    else:
-        say(status=words)
+
+    def heard(reply) -> None:
+        if not reply.ok:
+            client.warn(reply.refusal.words if reply.refusal is not None else "not copied")
+            return
+        got = reply.results[0] if reply.results else {}
+        said, missing = got.get("said", ""), got.get("missing") or []
+        if not got.get("copied", True):
+            client.warn(said)
+        elif missing:
+            client.warn(f"{said}; {len(missing)} id(s) it lacks: " + ", ".join(missing[:4]))
+        else:
+            client.note(said)
+
+    client.send(Command("copy_on_air"), label="copy on air", heard=heard)
 
 
 def _tint_chip(st: dict) -> None:
@@ -2181,31 +2185,32 @@ def node_cost(st: dict, n: graphmodel.VNode) -> Cost | None:
 
 
 def _costs(panel, st: dict, view: graphmodel.View, dt: float) -> None:
-    """Once a frame: while the chip is lit, ask the renderer to say
-    what each node made (`Renderer.gpu_watch`, `render.gpu_made`) and ease
-    and rank the timer's medians (`ease_costs`, `rank_costs`), and the head's
-    line; off, forget them — no renderer flag, nothing eased, nothing drawn."""
+    """Once a frame: the renderer's GPU medians as the client reads them
+    (`ui_client.PanelClient.costs`), for a thumbnail's hover (`st["gpu_ms"]`);
+    while the chip is lit, the client asks the renderer to say what each node
+    made (``watch``) and the medians are eased and ranked (`ease_costs`,
+    `rank_costs`), with the head's line; off, forgotten — nothing asked,
+    nothing eased, nothing drawn."""
+    client = ui_client.of(panel)
+    got = client.costs(watch=bool(st["cost"])) if client is not None else None
+    st["gpu_ms"] = got["ms"] if got is not None else {}
     if not st["cost"]:
         if st["cost_ms"] or "cost_made" in st:
             st["cost_ms"] = {}
             for k in ("cost_rank", "cost_made", "cost_line", "cost_of"):
                 st.pop(k, None)
         return
-    r = getattr(panel, "renderer", None)
-    stats = getattr(r, "stats", None) or {}
-    if r is not None:
-        r.gpu_watch = True
-    if st.get("cost_of") != id(r):          # another deck's renderer: its own history
-        st["cost_of"], st["cost_ms"] = id(r), {}
-    made = ({k: stats[k] for k in ("gpu_ran", "gpu_free", "gpu_built")}
-            if "gpu_ran" in stats else None)
+    deck = view.landing[0]
+    if st.get("cost_of") != deck:           # another deck's renderer: its own history
+        st["cost_of"], st["cost_ms"] = deck, {}
+    made = got["made"] if got is not None else None
     st["cost_made"] = made
-    ms = fold_owners(stats.get("gpu_ms") or {}, stats.get("gpu_owner") or {})
+    ms = fold_owners(got["ms"], got["owner"]) if got is not None else {}
     st["cost_ms"] = ease_costs(st["cost_ms"], ms,
                                made["gpu_ran"] if made is not None else None, dt)
     st["cost_rank"] = rank_costs(st["cost_ms"])
     labels = {thumb_name(n): n.label for n in view.nodes if n.kind in graphmodel.FRAME_VKINDS}
-    st["cost_line"] = cost_line(st["cost_ms"], labels, stats.get("gpu_note", ""))
+    st["cost_line"] = cost_line(st["cost_ms"], labels, got["note"] if got is not None else "")
 
 
 @contextmanager
@@ -2308,20 +2313,21 @@ def tint(hue: float, strength: float) -> tuple[float, float, float]:
 def cable_tints(st: dict, view: graphmodel.View) -> dict[str, imgui.ImVec4]:
     """This frame's tinted picture cables (cable id → colour) while the
     switch is lit: each picture cable whose maker has a hue read
-    (`PreviewTextures.hue` of its source node's thumbnail). Empty while it
-    is off, or with no thumbnails: every cable plain red."""
-    th = st.get("thumbs")
-    if not st.get("tint") or th is None or not hasattr(th, "hue"):
+    (of its source node's thumbnail). Empty while it
+    is off, or with no thumbnails: every cable plain red. The hues are the
+    client's ``hue`` pictures, a pin's own picture its read's (`View.pin_pictures`)."""
+    client = st.get("thumbs")
+    if not st.get("tint") or client is None:
         return {}
     out: dict[str, imgui.ImVec4] = {}
     for c in view.cables:
         if c.type != graphmodel.IMAGE:
             continue
         hit = view.owner(c.src_port)
-        pin = graphview.pin_picture(view, c.src_port)
-        got = th.hue(pin or thumb_name(hit[0])) if hit is not None else None
+        pin = view.pin_pictures.get(c.src_port)
+        got = client.picture("hue", pin or thumb_name(hit[0])) if hit is not None else None
         if got is not None:
-            out[c.id] = imgui.ImVec4(*tint(*got), 1.0)
+            out[c.id] = imgui.ImVec4(*tint(*got["hue"]), 1.0)
     return out
 
 
@@ -2366,25 +2372,40 @@ def backdrop_placed(how: str, origin: tuple[float, float], avail: tuple[float, f
     return (origin, full, *backdrop_cover(pic, avail))
 
 
+def canvas_look(panel) -> tuple[bool, float, int]:
+    """The Canvas node's values as the panel's client reads them
+    (`output.canvas.on`, `.alpha`, `.fit`): whether its picture lies behind the
+    canvas, how strongly, and how it meets the canvas (an index into
+    `CANVAS_FITS`); the defaults on a deck that has none."""
+    client = ui_client.of(panel)
+    if client is None or client.describe(CANVAS_ON) is None:     # (described once: kept)
+        return True, CANVAS_ALPHA, 0
+    on, alpha, fit = (client.base(pid) for pid in (CANVAS_ON, CANVAS_ALPHA_ID, CANVAS_FIT_ID))
+    return (True if on is None else bool(on), CANVAS_ALPHA if alpha is None else float(alpha),
+            0 if fit is None else int(fit))
+
+
 def _backdrop(panel, st: dict, origin, avail) -> bool:
     """The Canvas node's picture behind the canvas this frame (and asked
     for again next frame): drawn on the page's own draw list before the editor opens, so
     the editor's ground — faded by `_canvas` — and every node lie over it.
     It lies in `avail`, the canvas left of (or above) the side pane, as the
-    Canvas node's fit says (`backdrop_placed`). True when it was drawn."""
-    pv = getattr(panel, "preview", None)
+    Canvas node's fit says (`backdrop_placed`). The picture is the client's
+    ``canvas`` picture ``backdrop``. True when it was drawn."""
+    client = ui_client.of(panel)
+    on, _alpha, fit = canvas_look(panel)
     # off air it is always behind the canvas: nothing else draws that deck
-    if not (st["canvas"].on or panel_off_air(panel)) or pv is None:
+    if client is None or not (on or panel_off_air(panel)):
         return False
-    pv.want()
-    tex = pv.tex
-    if tex is None or getattr(tex, "glo", 0) == 0:
+    client.ask_pictures("canvas", ["backdrop"])
+    pic = client.picture("canvas", "backdrop")
+    if pic is None:
         return False
     a, b, (u0, v0), (u1, v1) = backdrop_placed(
-        CANVAS_FITS[st["canvas"].fit], origin, avail, tuple(tex.size))
+        CANVAS_FITS[min(max(fit, 0), len(CANVAS_FITS) - 1)], origin, avail, pic["size"])
     # GL's rows: bottom first, so the picture is drawn upside down in v
     imgui.get_window_draw_list().add_image(
-        imgui.ImTextureRef(tex.glo), imgui.ImVec2(*a), imgui.ImVec2(*b),
+        imgui.ImTextureRef(pic["glo"]), imgui.ImVec2(*a), imgui.ImVec2(*b),
         imgui.ImVec2(u0, 1 - v0), imgui.ImVec2(u1, 1 - v1))
     return True
 
@@ -2411,8 +2432,8 @@ def _monitor(panel, origin, avail) -> None:
     asked for again next frame. On the page's list, clipped to the canvas, so a popup
     or a tooltip lies over them; `replay` cuts them out (`panel:graph` is no place
     for either)."""
-    mon = getattr(panel, "monitor", None)
-    if not panel_off_air(panel):
+    client = ui_client.of(panel)
+    if client is None or not panel_off_air(panel):
         return
     dl = imgui.get_window_draw_list()
     edge = OFF_AIR_FRAME / 2
@@ -2422,21 +2443,23 @@ def _monitor(panel, origin, avail) -> None:
         dl.add_rect(imgui.ImVec2(origin[0] + edge, origin[1] + edge),
                     imgui.ImVec2(origin[0] + avail[0] - edge, origin[1] + avail[1] - edge),
                     imgui.get_color_u32(ui.RED), 0.0, OFF_AIR_FRAME)
-        if mon is not None:
-            _inset(mon, dl, origin, avail, panel.meta.deck_name(panel.meta.on_air))
+        on = next((d["name"] for d in (client.decks() or {"decks": ()})["decks"]
+                   if d["on_air"]), "")
+        _inset(client, dl, origin, avail, on)
     finally:
         dl.pop_clip_rect()
 
 
-def _inset(mon, dl, origin, avail, deck: str) -> None:
-    """What is on air, in the canvas's corner, and which `Deck` that is."""
-    mon.want()
-    tex = mon.tex
-    if tex is None or getattr(tex, "glo", 0) == 0:
+def _inset(client, dl, origin, avail, deck: str) -> None:
+    """What is on air (the client's ``canvas`` picture ``on_air``), in the
+    canvas's corner, and which deck that is."""
+    client.ask_pictures("canvas", ["on_air"])
+    pic = client.picture("canvas", "on_air")
+    if pic is None:
         return
-    a, b = monitor_rect(origin, avail, tuple(tex.size))
-    dl.add_image(imgui.ImTextureRef(tex.glo), imgui.ImVec2(*a), imgui.ImVec2(*b),
-                 imgui.ImVec2(0, 1), imgui.ImVec2(1, 0))
+    a, b = monitor_rect(origin, avail, pic["size"])
+    dl.add_image(imgui.ImTextureRef(pic["glo"]), imgui.ImVec2(*a), imgui.ImVec2(*b),
+                 imgui.ImVec2(*pic["uv0"]), imgui.ImVec2(*pic["uv1"]))
     dl.add_rect(imgui.ImVec2(*a), imgui.ImVec2(*b), imgui.get_color_u32(ui.RED), 0.0, 2.0)
     dl.add_text(imgui.ImVec2(a[0] + 4, a[1] + 2), imgui.get_color_u32(ui.RED), f"on air · {deck}")
     m = imgui.get_mouse_pos()
@@ -2538,9 +2561,10 @@ def _moved(panel, st: dict, view: graphmodel.View) -> None:
 def _home_owner(panel, n: graphmodel.VNode):
     """The owner of the layout map node `n`'s position is saved in: the loaded
     patch for one of its own nodes, or one its map already places (a new
-    loadable patch's All outputs); else the show."""
+    loadable patch's All outputs); else the show. Which map holds it is the
+    read's (`VNode.home`)."""
     pre, show = _owners(panel)
-    if pre is not None and (graphview.home(n) == graphmodel.PATCH_SECTION
+    if pre is not None and (n.home == graphmodel.PATCH_SECTION
                             or n.id in (own_layout(panel).placed(pre))):
         return pre
     return show
@@ -2588,9 +2612,8 @@ def _canvas(panel, st: dict, view: graphmodel.View, size: imgui.ImVec2,
     # is wanted for), and where the thumbnails come from
     far = ed.screen_to_canvas(imgui.ImVec2(corner.x + size.x, corner.y + size.y))
     st["seen_rect"] = (st["seen"], (float(far.x), float(far.y)))
-    # (the SYSTEM page's GPU medians, for a thumbnail's hover;
-    # all three from the renderer the canvas reads: `picture_sources`)
-    st["thumbs"], st["preview"], st["gpu_ms"] = picture_sources(panel)
+    # (the client the pictures are read through: `picture_sources`)
+    st["thumbs"] = picture_sources(panel)
     st["thumb_hover"] = st["chip_hover"] = None
     imgui.push_font(None, ui.FONT_BASE * graphmodel.SCALE)    # the canvas's own text size
     density = imgui.internal.get_font_rasterizer_density()
@@ -2627,12 +2650,9 @@ def _canvas(panel, st: dict, view: graphmodel.View, size: imgui.ImVec2,
             if n.id in st["cost_drawn"]:
                 _cost_badge(st, n)
     _want_thumbs(st, view)              # after the nodes, their sizes known
-    if st["thumbs"] is not None and hasattr(st["thumbs"], "want_hues"):
+    if st["thumbs"] is not None:
         # the hues while the switch is lit, none from the frame it goes off
-        if st["tint"]:
-            st["thumbs"].want_hues()
-        else:
-            st["thumbs"].stop_hues()
+        st["thumbs"].ask_pictures("hue", ["on"] if st["tint"] else [])
     _select(st, view)                   # the FX page's selection, here too
     _drop_target(panel, st, view)       # a dragged patch's cable, lit below
     _drag_preview(panel, st, view)      # a dragged node's cable, lit below
@@ -2701,22 +2721,14 @@ def _canvas(panel, st: dict, view: graphmodel.View, size: imgui.ImVec2,
 
 def effect_errors(panel, view: graphmodel.View) -> dict[str, str]:
     """Each effect node whose file did not compile, by node id →
-    the error (`ui_fx`'s words): its title is drawn in the error colour and
-    its hover says it."""
-    chain = getattr(getattr(panel, "renderer", None), "fx", None)
-    fx = getattr(chain, "state", None)
-    if fx is None:
+    the error (`ui_client.PanelClient.effect_errors`): its title is drawn in
+    the error colour and its hover says it."""
+    client = ui_client.of(panel)
+    errors = client.effect_errors() if client is not None else {}
+    if not errors:
         return {}
-    out = {}
-    for n in view.nodes:
-        if graphmodel.is_a(n.ref, "Effect") and n.ref.effect in fx.specs:
-            try:
-                err = ui_fx._error(chain, fx, n.ref.effect)
-            except Exception:  # noqa: BLE001 — a chain that cannot say draws no error
-                err = ""
-            if err:
-                out[n.id] = err
-    return out
+    return {n.id: errors[n.ref.effect] for n in view.nodes
+            if graphmodel.is_a(n.ref, "Effect") and n.ref.effect in errors}
 
 
 def _dot_walk(wide: float, high: float, dx: float, dy: float) -> tuple[int, int]:
@@ -2789,14 +2801,13 @@ def _dots(st: dict) -> None:
             dl.add_rect_filled(imgui.ImVec2(x - r, y - r), imgui.ImVec2(x + r, y + r), row[j & 1])
 
 
-def _fit_on_a_load(panel, st: dict) -> None:
+def _fit_on_a_load(panel, st: dict, view: graphmodel.View) -> None:
     """Another loadable patch on the canvas — its name and its graph both
     new within `FIT_TOGETHER` frames (a load, a new, the other deck's), not
     a save as (the name alone) nor an edit (the graph alone) — asks for
-    every node in view."""
-    lp = getattr(getattr(panel, "library", None), "loaded_patch", None)
-    name = (id(lp), (getattr(lp, "landing", None) or (None,))[0])
-    spec = getattr(getattr(lp, "graph", None), "spec", None)
+    every node in view. The name and the deck are the read's (`View.landing`),
+    the graph its epoch."""
+    name, spec = view.landing, view.epoch
     now = imgui.get_frame_count()
     seen = st.get("fit_seen")
     st["fit_seen"] = (name, spec)
@@ -2805,7 +2816,7 @@ def _fit_on_a_load(panel, st: dict) -> None:
     moved = st.setdefault("fit_moved", {})
     if seen[0] != name:
         moved["name"] = now
-    if seen[1] is not spec:
+    if seen[1] != spec:
         moved["spec"] = now
     if len(moved) == 2:
         if abs(moved["name"] - moved["spec"]) <= FIT_TOGETHER and getattr(panel, "graph_fit", True):
@@ -4537,10 +4548,10 @@ def _group_item(panel, st: dict, m: ui_menu.Menu) -> None:
 # ---------------------------------------------------------------- the thumbnails
 
 def thumb_name(n: graphmodel.VNode) -> str:
-    """The render node a canvas node's thumbnail is kept under: its render
-    node's name (a channel's own), else the canvas id's — an effect node's
-    picture its slot 1's (`graph.picture_of`)."""
-    return rgraph.picture_of(getattr(n.ref, "name", None) or n.id.partition(":")[2])
+    """The render node a canvas node's thumbnail is kept under, as the read
+    says it (`VNode.picture`: an effect node's picture its slot 1's), else its
+    render node's name (a channel's own), else the canvas id's."""
+    return n.picture or getattr(n.ref, "name", None) or n.id.partition(":")[2]
 
 
 def by_preview(n: graphmodel.VNode) -> bool:
@@ -4573,7 +4584,7 @@ def thumb_wants(st: dict, view: graphmodel.View, where) -> dict[str, str]:
             continue
         out[thumb_name(n)] = thumb_how(st, n)
     for g in view.groups:               # a folded group's last picture outlet
-        n = graphview.group_picture(view, g) if not g.open else None
+        n = graphmodel.group_picture(view, g) if not g.open else None
         if n is None or n.thumb is None or by_preview(n):
             continue
         if rect is None or on_screen(rect, *where(g.id)):
@@ -4589,7 +4600,7 @@ def tint_wants(st: dict, view: graphmodel.View, want: dict[str, str]) -> dict[st
         return {}
     out: dict[str, str] = {}
     for c in view.cables:
-        pin = graphview.pin_picture(view, c.src_port)
+        pin = view.pin_pictures.get(c.src_port)
         hit = view.owner(c.src_port) if pin else None
         if hit is not None and thumb_name(hit[0]) in want:
             out[pin] = graphview.PICTURE
@@ -4611,8 +4622,7 @@ def thumb_how(st: dict, n: graphmodel.VNode) -> str:
 def has_card(n: graphmodel.VNode) -> bool:
     """Can node `n`'s thumbnail be switched to the test card? An effect's
     can: the card is put through that one effect."""
-    return n.thumb == graphview.PICTURE and graphview.kind_of(n.id.partition(":")[2]) \
-        in graphview.CARD_KINDS
+    return n.thumb == graphview.PICTURE and graphmodel.is_a(n.ref, "Effect")
 
 
 def card_shown(st: dict, n: graphmodel.VNode) -> bool:
@@ -4684,48 +4694,51 @@ def _where(st: dict, nid: str):
 
 
 def _want_thumbs(st: dict, view: graphmodel.View) -> None:
-    """Ask the renderer for this frame's thumbnails (`thumb_wants`), and
-    output 1's picture when its node is on screen; the size each picture
-    node's thumbnail was copied from, by node id, in `st["pictures"]`."""
-    th = st.get("thumbs")
-    if th is None:
+    """Ask the client for this frame's thumbnails (``node`` pictures,
+    `thumb_wants`), and output 1's picture (``canvas`` ``output``) when its node
+    is on screen; the size each picture node's thumbnail was copied from, by
+    node id, in `st["pictures"]`."""
+    client = st.get("thumbs")
+    if client is None:
         return
     want = thumb_wants(st, view, lambda nid: _where(st, nid))
     want.update(tint_wants(st, view, want))
     if want:
-        th.want(want)
-    pv = st.get("preview")
+        client.ask_pictures("node", want)
     sizes = st["pictures"] = {}
     for n in view.nodes:
         if n.thumb is not None:
-            sizes[n.id] = th.size_of(thumb_name(n))
-            if by_preview(n) and getattr(pv, "tex", None) is not None:
-                sizes[n.id] = tuple(int(v) for v in pv.tex.size)    # its size
+            got = (client.picture("canvas", "output") if by_preview(n)
+                   else client.picture("node", thumb_name(n)))
+            sizes[n.id] = (None if got is None else got["size"] if by_preview(n)
+                           else got["made_from"])
     rect = st.get("seen_rect")
-    if pv is not None and any(by_preview(n) and drawn_node(st, n)
-                              and (rect is None or on_screen(rect, *_where(st, n.id)))
-                              for n in view.nodes):
-        pv.want()
+    if any(by_preview(n) and drawn_node(st, n)
+           and (rect is None or on_screen(rect, *_where(st, n.id)))
+           for n in view.nodes):
+        client.ask_pictures("canvas", ["output"])
 
 
 def _body_of(st: dict, n: graphmodel.VNode):
-    """(the texture, the shade it is drawn at) for node `n`'s body this
-    frame: its thumbnail and `PreviewTextures.shade` (1 fresh, dimmed,
-    0 black) — a geometry's at `FAINT_PIC` of that; output 1's the
-    `Preview`'s picture, always at 1 (it has no age: a frame that fails
-    leaves its last picture lit). (None, 0) with none yet: a black box."""
-    if by_preview(n):
-        pv = st.get("preview")
-        tex = getattr(pv, "tex", None)
-        return (tex, 1.0) if tex is not None else (None, 0.0)
-    th = st.get("thumbs")
-    if th is None:
+    """(the picture, the shade it is drawn at) for node `n`'s body this
+    frame: its thumbnail (the client's ``node`` picture) and its shade (1
+    fresh, dimmed, 0 black) — a geometry's at `FAINT_PIC` of that; output 1's
+    the client's ``canvas`` picture ``output``, always at 1 (it has no age: a
+    frame that fails leaves its last picture lit). (None, 0) with none yet: a
+    black box."""
+    client = st.get("thumbs")
+    if client is None:
         return None, 0.0
-    name = thumb_name(n)
-    k = th.shade(name)
+    if by_preview(n):
+        pic = client.picture("canvas", "output")
+        return (pic, 1.0) if pic is not None else (None, 0.0)
+    pic = client.picture("node", thumb_name(n))
+    if pic is None:
+        return None, 0.0
+    k = pic["shade"]
     if n.thumb in graphview.THUMB_FAINT:
         k *= FAINT_PIC
-    return th.get(name), k
+    return (pic if pic["glo"] else None), k
 
 
 def _thumb(st: dict, n: graphmodel.VNode, last: bool = False) -> None:
@@ -4753,14 +4766,14 @@ def _thumb(st: dict, n: graphmodel.VNode, last: bool = False) -> None:
     bottom = int(imgui.ImDrawFlags_.round_corners_bottom) if last else 0
     dl = imgui.get_window_draw_list()
     dl.add_rect_filled(q0, q1, ui.u32(imgui.ImVec4(*THUMB_GROUND)), round_, bottom)
-    tex, k = _body_of(st, n)
-    if tex is not None and k > 0.0 and getattr(tex, "glo", 0) != 0:
-        a, b = backdrop_rect((q0.x, q0.y), (q1.x - q0.x, q1.y - q0.y), tuple(tex.size))
+    pic, k = _body_of(st, n)
+    if pic is not None and k > 0.0 and pic["glo"] != 0:
+        a, b = backdrop_rect((q0.x, q0.y), (q1.x - q0.x, q1.y - q0.y), pic["size"])
         # a picture that fills the box to its bottom corners is rounded with them
         fills = last and a[0] <= q0.x + 0.5 and b[0] >= q1.x - 0.5 and b[1] >= q1.y - 0.5
         dl.add_image_rounded(
-            imgui.ImTextureRef(tex.glo), imgui.ImVec2(*a), imgui.ImVec2(*b),
-            imgui.ImVec2(0, 1), imgui.ImVec2(1, 0), ui.u32(imgui.ImVec4(k, k, k, 1.0)),
+            imgui.ImTextureRef(pic["glo"]), imgui.ImVec2(*a), imgui.ImVec2(*b),
+            imgui.ImVec2(*pic["uv0"]), imgui.ImVec2(*pic["uv1"]), ui.u32(imgui.ImVec4(k, k, k, 1.0)),
             round_ if fills else 0.0, bottom if fills else 0)
     if has_card(n) and not st.get("far"):       # (zoomed out: too small to read or click)
         _chip(st, n, p0, hovered)
@@ -4796,15 +4809,15 @@ def box_lines(words: str, measure, width: float) -> list[str]:
 
 
 def picture_hover(n: graphmodel.VNode, picture: tuple[int, int] | None = None,
-                  gpu_ms: float | None = None) -> str:
+                  gpu_ms: float | None = None, said: list[str] | tuple[str, ...] = ()) -> str:
     """What hovering a picture node's thumbnail says: its
-    title, then the lines a collapsed text node shows under its title
-    (`graphview.summary`: param counts, picture ports, the node's own words,
-    a switch's pick, "reaches nothing"), then the size of the `picture` its
-    thumbnail was copied from ("1920×1080 picture"), then, for a node the
-    GPU timer times, its time (the SYSTEM page's rolling median, "gpu 0.42
-    ms"). A line it has nothing for is left out."""
-    lines = [n.label, *graphview.summary(n)]
+    title, then `said`, the lines a collapsed text node shows under its title
+    (`ui_client.PanelClient.node_lines`: param counts, picture ports, the
+    node's own words, a switch's pick, "reaches nothing"), then the size of
+    the `picture` its thumbnail was copied from ("1920×1080 picture"), then,
+    for a node the GPU timer times, its time (the SYSTEM page's rolling
+    median, "gpu 0.42 ms"). A line it has nothing for is left out."""
+    lines = [n.label, *said]
     if picture is not None:
         noun = "mask" if n.thumb == graphmodel.MASK_PIC else "picture"
         lines.append(f"{picture[0]}×{picture[1]} {noun}")
@@ -4816,12 +4829,14 @@ def picture_hover(n: graphmodel.VNode, picture: tuple[int, int] | None = None,
 def thumb_tip(st: dict, n: graphmodel.VNode) -> str:
     """Hovering node `n`'s thumbnail: `picture_hover` with the size its
     thumbnail was copied from (`st["pictures"]`), its GPU time from the
-    SYSTEM page's medians (`st["gpu_ms"]`, by its render node's name), and
-    its status when it has one."""
+    SYSTEM page's medians (`st["gpu_ms"]`, by its render node's name), its
+    lines as the client reads them, and its status when it has one."""
     if has_card(n) and st.get("chip_hover") == n.id:    # on the chip: what a click does
         return CHIP_TIP_ON if card_shown(st, n) else CHIP_TIP_OFF
+    client = st.get("thumbs")
     tip = picture_hover(n, st.get("pictures", {}).get(n.id),
-                        st.get("gpu_ms", {}).get(thumb_name(n)))
+                        st.get("gpu_ms", {}).get(thumb_name(n)),
+                        client.node_lines(n.id) if client is not None else ())
     if card_shown(st, n):
         tip += "\nshowing the test card through it"
     elif getattr(n, "faint", False) and has_card(n):
@@ -4830,32 +4845,28 @@ def thumb_tip(st: dict, n: graphmodel.VNode) -> str:
 
 
 def picture_sources(panel):
-    """(the thumbnails, the picture of this deck's output 1, the GPU medians) the
-    canvas reads this frame: all of the renderer of the deck the panel is on, whose
-    graph the canvas draws. Each deck's `PreviewTextures` are its own; on the deck
-    off air its output's thumbnail is what that deck would put on the output, the
-    backdrop's picture, and what is on air is the inset's (`panel.monitor`)."""
-    r = getattr(panel, "renderer", None)
-    stats = getattr(r, "stats", None) or {}
-    pv = getattr(panel, "preview", None)
-    if getattr(pv, "own", False):
-        # the backdrop is the Canvas node's own picture: output 1's is the
-        # other `Preview`'s on air, and nothing's on the deck off air
-        pv = None if panel_off_air(panel) else getattr(panel, "monitor", None)
-    return getattr(r, "thumbs", None), pv, stats.get("gpu_ms") or {}
+    """The client the canvas reads its pictures through this frame
+    (`ui_client.of`), None for none: the thumbnails (``node``), output 1's
+    picture (``canvas`` ``output``) and their hues (``hue``), all of the
+    renderer of the deck the panel is on, whose graph the canvas draws. Each
+    deck's thumbnails are its own; on the deck off air its output's thumbnail
+    is what that deck would put on the output, the backdrop's picture, and
+    what is on air is the inset's (``on_air``)."""
+    return ui_client.of(panel)
 
 
 def thumbnail_line(panel) -> str:
     """The SYSTEM page's line for the thumbnails: "thumbnails ·
     N copied · K repainted · M kept" — the copies the last frame made, how
     many of those painted a node again at the frame's size (one that paints
-    into its consumer: the cost AH.2 reads), and the thumbnails held; ""
-    with no renderer that keeps any. The panel's deck's (`picture_sources`)."""
-    th = getattr(getattr(panel, "renderer", None), "thumbs", None)
-    if th is None or not hasattr(th, "count"):
+    into its consumer), and the thumbnails held; "" with no renderer that
+    keeps any. The panel's deck's (`ui_client.PanelClient.thumbnails`)."""
+    client = ui_client.of(panel)
+    got = client.thumbnails() if client is not None else None
+    if got is None:
         return ""
-    return (f"thumbnails · {th.count} copied · {getattr(th, 'repainted', 0)} repainted · "
-            f"{th.kept} kept")
+    return (f"thumbnails · {got['copied']} copied · {got['repainted']} repainted · "
+            f"{got['kept']} kept")
 
 
 def _port(st: dict, port: graphmodel.VPort, drawn: set[str]) -> None:

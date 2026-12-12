@@ -14,6 +14,13 @@
 - ``publish``: one line per output published out (`publish.lines`).
 - ``desk_log``: the desk's last presses, newest first (`midi.DeskLog.lines`).
 
+`wants(surface, deck)` is what the loaded patch wants that this environment
+lacks, as GRAPH's head, the PRESET strip and OUTPUT say it: ``chip``, "2
+devices missing" (`devices.missing_chip`; None while every wanted device is
+there), ``lines``, one per device lacking (`devices.want_lines`), and
+``windows``, one per output window the patch wires or cuts that nothing
+shows here (`graphview.wanted_windows`, `graphview.WINDOW_WANTED`).
+
 `alerts(surface, deck)` is what the control window's red banner says: the
 render watch's lines (`watchdog.RenderWatch.alerts`: a live render error or
 stall, and the warnings it keeps until dismissed) and whether it keeps any
@@ -23,7 +30,7 @@ render watch lets its kept lines go, a live error or stall staying.
 
 The reloader, the watchdog, the render watch and the fade are the app's, handed to the surface
 (`Surface.reloader` …); a surface of one deck and no meta controller reads
-the deck's own. Imports `devices`, `media.publish`, `pointer`, the
+the deck's own. Imports `devices`, `graphview`, `media.publish`, `pointer`, the
 package's `media` (`handle`) and `refusal`; the watchers, renderers and the device list are
 duck-typed."""
 
@@ -32,7 +39,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from .. import devices
+from .. import devices, graphview
 from ..media import publish
 from ..pointer import deck_number
 from .media import handle
@@ -148,6 +155,25 @@ def read(surface: Any, deck: Any) -> dict[str, Any]:
         "publish": publish.lines(handle(surface, deck, "outputs")),
         "desk_log": desk_log_lines(_midi(deck, registry)),
     }
+
+
+def wants(surface: Any, deck: Any) -> dict[str, Any]:
+    """What `deck`'s loaded patch wants that this environment lacks (see the module)."""
+    registry = surface._held(deck)[1]
+    table = getattr(getattr(deck, "router", None), "table", None)
+    ws = (devices.wants(table, registry) if hasattr(registry, "lines") and table is not None
+          else [])
+    lp = getattr(deck, "loaded_patch", None)
+    windows: list[str] = []
+    if lp is not None:
+        spec = getattr(getattr(lp, "graph", None), "spec", None)
+        # (one that has a slot and nothing to show it, as an empty slot has no `missing`, wants one)
+        slots = handle(surface, deck, "outputs") or ()
+        have = {sl.n for sl in slots if getattr(sl, "drawn", sl.opened) or sl.missing}
+        windows = [graphview.WINDOW_WANTED.format(n=n)
+                   for n in graphview.wanted_windows(spec, getattr(lp, "bus", None))
+                   if n not in have]
+    return {"chip": devices.missing_chip(ws), "lines": devices.want_lines(ws), "windows": windows}
 
 
 def alerts(surface: Any, deck: Any) -> dict[str, Any]:

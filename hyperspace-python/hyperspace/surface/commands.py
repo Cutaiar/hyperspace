@@ -218,6 +218,11 @@ The verbs and their arguments (`VERBS`):
   of `hands.DOES`, ``axis`` the axis a solo sends (absent: every axis) and
   ``seconds`` how long a sweep runs. A batch of its own, in the ``panel``
   role alone (`hands`).
+- ``crossfade``, named by no id: the fader runs to the deck off air;
+  ``copy_on_air``, named by no id: the deck on air's look onto the deck
+  off air, one step on that deck's stack; ``point``: the client's own deck
+  pointer to deck `id` (``1`` or ``2``). The decks' verbs (`onair`), each a
+  batch of its own, in the ``panel`` role alone.
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -349,6 +354,9 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "leave": ((), ("moves",)),
     "wire_saved": ((), ()),
     "take_over": ((), ("cuts", "wires")),
+    "crossfade": ((), ()),
+    "copy_on_air": ((), ()),
+    "point": ((), ()),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
@@ -369,11 +377,15 @@ SURFACE_VERBS = ("surface", "surface_editor")
 HANDS_VERBS = ("hands",)
 # the audio source's verb (`source`)
 SOURCE_VERBS = ("play_file",)
+# the decks' verbs (`onair`)
+DECK_VERBS = ("crossfade", "copy_on_air", "point")
 NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "display_take", "link", "find_ndi", "record_as",
-         "empty_trash", "pick", "complete", "group", "leave", *SOURCE_VERBS)
+         "empty_trash", "pick", "complete", "group", "leave", "crossfade", "copy_on_air",
+         *SOURCE_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
-         "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS, *SOURCE_VERBS)
+         "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS, *SOURCE_VERBS,
+         *DECK_VERBS)
 # a node added, a render node's setting (`nodes`)
 NODE_VERBS = ("add_node", "set_node")
 # the loaded patch's groups (`graphview.group_verb`)
