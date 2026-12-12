@@ -206,6 +206,7 @@ class PanelClient:
     _routing: tuple[dict[str, Any], ...]
     _graph: tuple[tuple[frozenset[str], Any], ...]
     _status: tuple[dict[str, Any] | None, ...]
+    _groups: dict[tuple[str, str], dict[str, Any] | None]
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -252,6 +253,7 @@ class PanelClient:
         d.setdefault("_pad", ())                # (the pad window's read,) once read this frame
         d.setdefault("_status", ())             # (the SYSTEM page's status lines,) once read this frame
         d.setdefault("_graph", ())              # ((what it was asked with, GRAPH's view),) …
+        d.setdefault("_groups", {})             # (read, group id) → a group read, this frame
 
     # ---- the frame ----
 
@@ -274,6 +276,7 @@ class PanelClient:
         self._routing = ()
         self._status = ()
         self._graph = ()
+        self._groups = {}
         self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching and asked != self.__dict__.get("_subscribed"):
@@ -677,10 +680,29 @@ class PanelClient:
         """The inlets a node of `kind` takes a cable's picture into (`Surface.inlets`)."""
         return list(self.api.inlets(kind))
 
+    def group(self, gid: str) -> dict[str, Any] | None:
+        """Group `gid` of the deck's graph as values (`Surface.group`: what it
+        waits for, its boundary in words, a spawn's renames and open pins),
+        read once a frame; None: no such group, or refused."""
+        return self._group_read("group", gid)
+
+    def take_over(self, gid: str) -> dict[str, Any] | None:
+        """What group `gid`'s take-over chip would do (`Surface.take_over`),
+        read once a frame; None: no chip."""
+        return self._group_read("take_over", gid)
+
+    def _group_read(self, read: str, gid: str) -> dict[str, Any] | None:
+        key = (read, gid)
+        if key not in self._groups:
+            got = getattr(self.api, read)(self.me, gid)
+            self._groups[key] = None if isinstance(got, Refusal) else got
+        return self._groups[key]
+
     def forget_graph(self) -> None:
         """Read the graph again at the next `graph`: the deck moved by a write
         that did not come through this client (GRAPH's edit layer, in place)."""
         self._graph = ()
+        self._groups = {}
 
     def _stale(self, events: list[dict[str, Any]]) -> None:
         """Forget the descriptions this frame's events may have changed, or
@@ -883,12 +905,14 @@ class PanelClient:
     def ask(self, *commands: Command, label: str = "", epoch: int | None = None) -> Reply:
         """`commands` as one batch landed now, its reply returned: a question
         asked, or answered, or a graph verb whose nodes the page places.
-        `epoch`: the graph epoch the ids were read under."""
+        `epoch`: the graph epoch its ids were read under (refused when the
+        graph has moved since)."""
         # DEBT: panel-asks-at-once
         reply = self.api.land(Batch(self.me.id, tuple(commands), label, epoch), self.me)
         self._heard(reply)
         self._routing = ()
         self._graph = ()
+        self._groups = {}
         return reply
 
     def would(self, *commands: Command, epoch: int | None = None) -> str | None:

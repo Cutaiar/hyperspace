@@ -3620,8 +3620,10 @@ def _node(st: dict, n: graphmodel.VNode, drawn: set[str]) -> None:
 # (`_region`) whose title (`_region_title`: its chevron and name) drags every
 # member by the same delta (one undo step); a member dragged out of the
 # region leaves the group. Right-click with nodes selected → Group; a
-# group's menu → Open / Fold, Rename…, Ungroup; each one undo step
-# (`group_edit`: the page's `Edit` with `undo.push(label, load=True)`).
+# group's menu → Open / Fold, Rename…, Ungroup; each a group verb of the
+# control API, one undo step (`_group_ask`). A group's place and its region
+# are this panel's layout, no verb. What it waits for, its boundary in
+# words and a spawn's open pins are read by value (`PanelClient.group`).
 
 GROUP_TINT = imgui.ImVec4(0.38, 0.72, 1.0, 0.07)     # an open group's region, under its nodes
 GROUP_EDGE = imgui.ImVec4(0.38, 0.72, 1.0, 0.40)
@@ -3646,19 +3648,32 @@ def group_at(view: graphmodel.View, name: str):
 
 
 def group_edit(panel) -> graphview.Edit | None:
-    """The page's `Edit` for the group verbs: the router's table and the
-    loadable patch's graph section (`patches.select` reads both), the loaded
-    `LoadedPatch` (its `groups` and `layout`), one undo step per verb pushed
-    with the library's marks (`load=True`: they carry both)."""
+    """The page's `Edit` over the loaded patch for save as patch
+    (`save_patch`): the router's table and the loadable patch's graph
+    section, the loaded `LoadedPatch`, the windows' names and the device
+    list's entries. It pushes no undo step."""
     e = edit_of(panel)
     if e is None:
         return None
-    e.push = lambda label: undo.push(label, load=True)
     e.loaded_patch = getattr(getattr(panel, "library", None), "loaded_patch", None)
     e.slots = getattr(panel, "outputs", None) or ()     # (a window's name, in the chip's words)
     store = getattr(getattr(panel, "devices", None), "store", None)
     e.device_entries = (lambda: list(store.raw)) if store is not None else (lambda: ())
     return e
+
+
+def _group_ask(panel, cmd: Command) -> tuple[str | None, dict]:
+    """Group verb `cmd` landed now (`PanelClient.ask`) under the graph epoch
+    the page drew: (its refusal in the engine's words, or None; what it
+    landed: the reply's result)."""
+    client = ui_client.of(panel)
+    if client is None:
+        return None, {}
+    view = _state(panel).get("view")
+    reply = client.ask(cmd, epoch=getattr(view, "epoch", None))
+    if not reply.ok:
+        return (reply.refusal.words if reply.refusal is not None else ""), {}
+    return None, reply.results[0]
 
 
 def _group_said(panel, e: graphview.Edit, why: str | None) -> str | None:
@@ -3669,47 +3684,51 @@ def _group_said(panel, e: graphview.Edit, why: str | None) -> str | None:
     return why
 
 
-def group_nodes(panel, ids) -> dict | None:
+def _group_landed(panel, cmd: Command) -> str | None:
+    """`cmd` landed (`_group_ask`): a refusal, or what it left out, on the
+    head's note; what landed on its line. Returns the refusal."""
+    why, got = _group_ask(panel, cmd)
+    st = _state(panel)
+    _note(st, why or got.get("refused") or None)
+    if why is None and got.get("said"):
+        st["said"] = got["said"]
+    return why
+
+
+def group_nodes(panel, ids) -> str | None:
     """Group: canvas ids `ids` made one group, folded — what
     group's rule leaves out said on the head ("output.all is the meta controller's
-    window; left out"). Returns the entry, or None."""
-    e = group_edit(panel)
-    if e is None:
-        return None
-    entry, said = e.group(ids)
-    _group_said(panel, e, "; ".join(said) if said else None)
-    if entry is not None:
-        _state(panel)["said"] = e.said
-    return entry
+    window; left out"). Returns the new group's id, or None."""
+    why, got = _group_ask(panel, Command("group", "", {"nodes": list(ids)}))
+    st = _state(panel)
+    _note(st, why or got.get("refused") or None)
+    if why is None:
+        st["said"] = got.get("said", "")
+    return got.get("group")
 
 
 def ungroup(panel, gid: str) -> str | None:
     """Ungroup: the group's entry gone, every node and cable where it was."""
-    e = group_edit(panel)
-    return None if e is None else _group_said(panel, e, e.ungroup(gid))
+    return _group_landed(panel, Command("ungroup", gid))
 
 
 def rename_group(panel, gid: str, name: str) -> str | None:
-    e = group_edit(panel)
-    return None if e is None else _group_said(panel, e, e.rename_group(gid, name))
+    return _group_landed(panel, Command("rename_group", gid, {"name": name}))
 
 
 def set_open(panel, gid: str, on: bool) -> str | None:
     """Open (`+`) or Fold (`-`) a group: the loadable patch's, one undo step."""
-    e = group_edit(panel)
-    return None if e is None else _group_said(panel, e, e.set_open(gid, on))
+    return _group_landed(panel, Command("open_group", gid, {"on": bool(on)}))
 
 
 def leave_group(panel, gid: str, nid: str) -> str | None:
-    e = group_edit(panel)
-    return None if e is None else _group_said(panel, e, e.leave_group(gid, nid))
+    return leave_groups(panel, [(gid, nid)])
 
 
 def leave_groups(panel, moves) -> str | None:
     """Members dropped out of their regions together — ``(group id, node
-    id)`` each — one undo step (`Edit.leave_groups`)."""
-    e = group_edit(panel)
-    return None if e is None else _group_said(panel, e, e.leave_groups(moves))
+    id)`` each — one undo step (the ``leave`` verb)."""
+    return _group_landed(panel, Command("leave", "", {"moves": [[g, n] for g, n in moves]}))
 
 
 def selected_ids(st: dict) -> list[str]:
@@ -3728,42 +3747,37 @@ def selected_ids(st: dict) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def group_status(panel, view: graphmodel.View, g) -> str:
-    """A group node's status line: what its
-    members' rows wait for — "waits for apc40 (lost): K1" — "" when every
-    device is there, or with no device registry (a panel from a test).
-    Once a frame per group."""
-    from . import devices  # (late, as `panel_wants`)
-    device_reg, router = getattr(panel, "devices", None), getattr(panel, "router", None)
-    if device_reg is None or router is None:
-        return ""
-    key = (imgui.get_frame_count(), id(device_reg), id(router.table), id(view))
-    cache = panel.__dict__.get("_group_wants")
-    if cache is None or cache[0] != key:
-        cache = panel.__dict__["_group_wants"] = (key, {})
-    got = cache[1].get(g.id)
-    if got is None:
-        got = cache[1][g.id] = devices.want_words(
-            devices.wants_for(router.table, device_reg, graphview.group_params(g)))
-    return got
+def group_info(panel, gid: str) -> dict:
+    """Group `gid` read by value (`PanelClient.group`, once a frame): what it
+    waits for, its boundary in words, the rows a spawn kept, a spawn's renames
+    and open pins; empty for no such group."""
+    client = ui_client.of(panel)
+    return (client.group(gid) if client is not None else None) or {}
+
+
+def group_status(panel, g) -> str:
+    """A group node's status line: what its members' rows wait for —
+    "waits for apc40 (lost): K1" — "" when every device is there, or with
+    no device list."""
+    return group_info(panel, g.id).get("waits", "")
 
 
 def group_tip(panel, view: graphmodel.View, g) -> str:
     """Hovering a group's node: its name, its nodes, its provenance, its
     boundary in words, what it waits for, and how to open it."""
+    info = group_info(panel, g.id)
     names = [m.label for m in g.members]
     more = len(names) - 6
     lines = [g.name, f"{len(names)} node{'s' if len(names) != 1 else ''}: "
              + ", ".join(names[:6]) + (f", + {more} more" if more > 0 else "")]
     if g.patch:
         lines.append(f"from patch {g.patch}")
-    renames = (group_entry_of(panel, g.id) or {}).get("renames") or {}
+    renames = info.get("renames") or {}
     if renames:                             # fresh ids are said (this session)
         lines.append("spawned as " + ", ".join(f"{a} → {b}" for a, b in renames.items()))
-    lines += graphview.group_words(view, g)[:graphview.TIP_ROWS]
-    status = group_status(panel, view, g)
-    if status:
-        lines.append(status)
+    lines += (info.get("words") or [])[:graphview.TIP_ROWS]
+    if info.get("waits"):
+        lines.append(info["waits"])
     lines.append("- folds it" if g.open else "+ opens it in place")
     return "\n".join(lines)
 
@@ -3790,7 +3804,7 @@ def group_area(st: dict, g, positions) -> tuple[float, float, float, float] | No
     """An open group's region on the canvas from its members' `positions`
     (canvas units): their rect, `graphmodel.GAP` round it and the title bar
     above."""
-    area = graphview.region(g.rect(positions, lambda nid: _size(st, nid)))
+    area = graphmodel.region(g.rect(positions, lambda nid: _size(st, nid)))
     if area is None:
         return None
     return (area[0], area[1] - GROUP_BAR, area[2], area[3])
@@ -3865,7 +3879,7 @@ def _left_group(st: dict, view: graphmodel.View, n: graphmodel.VNode,
                 now: tuple[float, float], applied: dict) -> tuple[str, str] | None:
     """Node `n`, an open group's member, dropped at `now` (canvas units):
     when its rect lies wholly outside the region its group had before the
-    drag (`graphview.leaves`, over `applied`: where each member was), it
+    drag (`graphmodel.leaves`, over `applied`: where each member was), it
     leaves the group — (the group's id, its id) for `Edit.leave_groups`,
     which `_moved` calls once for every leaver of the drop. None when it stays."""
     g = graphmodel.group_of(view, n.id)
@@ -3873,7 +3887,7 @@ def _left_group(st: dict, view: graphmodel.View, n: graphmodel.VNode,
         return None
     before = {m.id: applied[m.id] for m in g.members if m.id in applied}
     w, h = _size(st, n.id)
-    if not graphview.leaves(group_area(st, g, before), (now[0], now[1], now[0] + w, now[1] + h)):
+    if not graphmodel.leaves(group_area(st, g, before), (now[0], now[1], now[0] + w, now[1] + h)):
         return None
     return g.id, n.id
 
@@ -3970,19 +3984,19 @@ def _group_node(panel, st: dict, view: graphmodel.View, g, drawn: set[str]) -> N
     _stub(st, graphmodel.stub_out(g.id), ed.PinKind.output, drawn)
     deep = imgui.get_cursor_screen_pos().y - gap + pad - top
     imgui.dummy(imgui.ImVec2(1.0, max(pad - gap, 0.0)))
-    n = graphview.group_picture(view, g)
+    n = graphmodel.group_picture(view, g)
     if n is not None and n.thumb is not None:   # its last picture outlet's
         _thumb(st, n)
     k = len(g.members)
     imgui.text_disabled(ui.fit_text(f"group · {k} node{'s' if k != 1 else ''}"
                                     + (f" · from {g.patch}" if g.patch else ""), NODE_W))
-    status = group_status(panel, view, g)
-    if status:
-        imgui.text_colored(ui.WARN, ui.fit_text(status, NODE_W))
+    info = group_info(panel, g.id)
+    if info.get("waits"):
+        imgui.text_colored(ui.WARN, ui.fit_text(info["waits"], NODE_W))
     for port in g.ports:
         _port(st, port, drawn)
-    for row in g.kept_by_host:
-        imgui.text_disabled(ui.fit_text(graphview.kept_words(row), NODE_W))
+    for line in info.get("kept") or ():
+        imgui.text_disabled(ui.fit_text(line, NODE_W))
     imgui.dummy(imgui.ImVec2(NODE_W, 0))
     imgui.pop_id()
     ed.end_node()
@@ -4003,13 +4017,12 @@ def _group_side(panel, st: dict, view: graphmodel.View, g) -> None:
                                      imgui.InputTextFlags_.enter_returns_true)
     names[g.id] = (g.name, text)
     if entered:
-        undo.by_hand(True)              # the field's own report
         rename_group(panel, g.id, text)
     if g.patch:
         imgui.text_disabled(f"from patch {g.patch}")
-    status = group_status(panel, view, g)
-    if status:
-        imgui.text_colored(ui.WARN, status)
+    info = group_info(panel, g.id)
+    if info.get("waits"):
+        imgui.text_colored(ui.WARN, info["waits"])
     imgui.text_disabled(("open" if g.open else "folded") + " · right-click it: "
                         + ("Fold" if g.open else "Open") + ", Rename…, Ungroup")
     ui._micro("nodes")
@@ -4024,13 +4037,13 @@ def _group_side(panel, st: dict, view: graphmodel.View, g) -> None:
             st["select_node"] = m.id
     if not g.open:
         _group_controls(panel, st, g)
-    words = graphview.group_words(view, g)
+    words = info.get("words") or []
     if words:
         ui._micro("boundary")
         for line in words:
             imgui.text_wrapped(line)
-    for row in g.kept_by_host:
-        imgui.text_disabled(graphview.kept_words(row))
+    for line in info.get("kept") or ():
+        imgui.text_disabled(line)
     _group_chips(panel, g)
 
 
@@ -4061,9 +4074,7 @@ def _group_chips(panel, g) -> None:
     from or saved as one, **update patch** — each opening the name / note
     form (`_patch_form`)."""
     st = _state(panel)
-    view = st.get("view")
-    entry = group_entry_of(panel, g.id) or {}
-    ports = graphview.open_ports(getattr(view, "spec", None), entry)
+    ports = group_info(panel, g.id).get("open") or []
     if ports:
         ui._micro("open pins")
         if ui.chip("wire as saved##graph.group"):
@@ -4088,29 +4099,21 @@ def _group_chips(panel, g) -> None:
             ui.tooltip(f"Write this group over patch {g.patch} (its old text to the trash)")
 
 
-def take_over_plan(panel, gid: str) -> graphview.TakeOver | None:
-    """The take-over chip's plan for group `gid`, or None for no chip. Read
-    afresh only when the section moved: a press re-reads it and refuses a plan
-    that no longer holds, so a frame need not pay for a trial read."""
-    st = _state(panel)
-    e = group_edit(panel)
-    if e is None:
-        return None
-    spec = getattr(e.graph, "spec", None)
-    held = st.get("take_over_plan")
-    if held is not None and held[0] is spec and held[1] == gid:
-        return held[2]
-    plan = e.take_over_of(gid)
-    st["take_over_plan"] = (spec, gid, plan)
-    return plan
+def take_over_plan(panel, gid: str) -> dict | None:
+    """The take-over chip's plan for group `gid` (`PanelClient.take_over`:
+    its lines, its tip, the cuts and wires a press hands back), or None for
+    no chip. The engine reads it afresh only when the section or the groups
+    moved, and checks a press again as it lands."""
+    client = ui_client.of(panel)
+    return client.take_over(gid) if client is not None else None
 
 
-def take_over_lines(plan: graphview.TakeOver, width: float) -> list[str]:
+def take_over_lines(plan: dict, width: float) -> list[str]:
     """The chip's lines at `width` pixels of text: a cut too wide breaks after
     its arrow, and what is still too wide ends in an ellipsis (the hover has
     all of it)."""
     out: list[str] = []
-    for line in plan.lines:
+    for line in plan["lines"]:
         src, arrow, dst = line.partition(" → ")
         parts = ([f"{src} →", dst]
                  if arrow and imgui.calc_text_size(line).x > width else [line])
@@ -4133,7 +4136,7 @@ def _take_over_chip(panel, st: dict, gid: str) -> None:
         lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
         st["take_over_asked"] = (plan, (lo.x, lo.y, hi.x, hi.y))
     if imgui.is_item_hovered():
-        ui.tooltip(plan.tip)
+        ui.tooltip(plan["tip"])
     if hit:
         asked = st.pop("take_over_asked", None)
         take_over(panel, asked[0] if asked is not None else plan)
@@ -4151,7 +4154,7 @@ def _settle_take_over(st: dict) -> None:
     plan, (x0, y0, x1, y1) = held
     m = imgui.get_mouse_pos()
     if x0 <= m.x <= x1 and y0 <= m.y <= y1:
-        st["note"] = graphview.TAKE_OVER_STALE.format(name=plan.name)
+        st["note"] = plan["stale"]
         st["said"] = ""
 
 
@@ -4182,13 +4185,6 @@ WIRE_AS_SAVED_TIP = ("Wire each open pin as the patch was saved, where this load
                      "node and the port is free — the rest said, nothing else touched")
 SAVE_PATCH_TIP = ("Save this group as a patch: its nodes, values, wires, rows and the cables "
                   "across its edge — the patch's file, nothing else written")
-
-
-def group_entry_of(panel, gid: str) -> dict | None:
-    """The loaded patch's entry of group `gid` (its shared meta keys too: a
-    spawn's open `ports` and its `renames`), or None."""
-    pre = getattr(getattr(panel, "library", None), "loaded_patch", None)
-    return next((g for g in getattr(pre, "groups", None) or () if g.get("id") == gid), None)
 
 
 def saved_words(ports) -> str:
@@ -4316,31 +4312,28 @@ def _spawned(panel, got: dict, hand: bool) -> None:
 
 
 def wire_as_saved(panel, gid: str) -> str | None:
-    """**wire as saved** on group `gid` (`Edit.wire_as_saved`): what landed on
-    the head's line, what was refused as its note."""
-    e = group_edit(panel)
-    if e is None:
-        return None
-    why = e.wire_as_saved(gid)
+    """**wire as saved** on group `gid` (the ``wire_saved`` verb): what landed
+    on the head's line, what was refused as its note. Returns the refusal,
+    or the pins refused while the rest landed."""
+    why, got = _group_ask(panel, Command("wire_saved", gid))
+    why = why or got.get("refused") or None
     st = _state(panel)
     st["note"] = why or ""
-    st["said"] = e.said if e.said else ""
+    st["said"] = got.get("said") or ""
     return why
 
 
-def take_over(panel, asked: graphview.TakeOver) -> str | None:
-    """The take-over chip pressed (`Edit.wire_taking_over`): what landed and what
-    was cut on the head's line, what stays refused as its note. `asked` is the
-    plan the chip showed."""
-    e = group_edit(panel)
-    if e is None:
-        return None
-    e.said = ""
-    why = e.wire_taking_over(asked)
+def take_over(panel, asked: dict) -> str | None:
+    """The take-over chip pressed (the ``take_over`` verb): what landed and
+    what was cut on the head's line, what stays refused as its note. `asked`
+    is the plan the chip showed; one that moved since is refused in the
+    engine's words, nothing cut."""
+    why, got = _group_ask(panel, Command("take_over", asked["gid"],
+                                         {"cuts": asked["cuts"], "wires": asked["wires"]}))
+    why = why or got.get("refused") or None
     st = _state(panel)
-    st["take_over_plan"] = None     # (a refused plan is read again, not drawn again)
     st["note"] = why or ""
-    st["said"] = e.said if e.said else ""
+    st["said"] = got.get("said") or ""
     return why
 
 
@@ -6235,13 +6228,16 @@ def side_groups(panel, n: graphmodel.VNode) -> list[tuple[str, list[str]]]:
     the order its ports are drawn: within a group the patched ports first,
     then the rest in port order. A param is drawn once (a macro's knob is
     two ports); an alias is left out (the param behind it is the row), and
-    so is one the registry does not hold."""
-    reg = panel.reg
+    so is one the deck does not hold (`PanelClient.describe`)."""
+    client = ui_client.of(panel)
     groups: dict[str, list[graphmodel.VPort]] = {}
     seen: set[str] = set()
     for port in n.ports:
         pid = port.param
-        if pid is None or pid in seen or pid not in reg or reg[pid].alias:
+        if pid is None or pid in seen:
+            continue
+        rec = client.describe(pid) if client is not None else None
+        if rec is None or rec.get("alias"):
             continue
         seen.add(pid)
         groups.setdefault(port.group, []).append(port)

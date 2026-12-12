@@ -100,6 +100,7 @@ def test_wire_as_saved_wires_only_free_ports(rig):
     u = watch(rig)
     frame(panel, "graph")
     assert spawned(rig, keep=True) is None
+    frame(panel, "graph")                       # the chip as the page drew it
     gid = rig.lib.loaded_patch.groups[0]["id"]
     depth = closed(u)
     # the free inlet is wired, the taken outlet refused, in one undo step
@@ -109,6 +110,7 @@ def test_wire_as_saved_wires_only_free_ports(rig):
     assert closed(u, 20.0) == depth + 1
     # the port freed, it wires
     assert ui_graph.group_edit(panel).unwire("composite.9", "output.all.image") is None
+    frame(panel, "graph")
     assert ui_graph.wire_as_saved(panel, gid) is None
     assert ("delay.1", "output.all.image") in wires(rig)
     # a port naming a node the loadable patch lacks is refused, and nothing lands
@@ -140,6 +142,7 @@ def test_save_as_patch_writes_its_own_file_only(rig):
     panel, home = rig.panel, rig.lib.home
     frame(panel, "graph")
     assert spawned(rig, keep=True) is None
+    frame(panel, "graph")
     pre = rig.lib.loaded_patch
     gid = pre.groups[0]["id"]
     # one new file, and nothing else changed
