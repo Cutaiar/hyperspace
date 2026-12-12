@@ -908,6 +908,7 @@ phase lands, the code is as ARCHITECTURE describes it.
 | **A value typed into the panel is a step of its own**, as every command is: typed while a controller's step is still settling, it no longer joins that step, so ⌘Z takes back the typed value and the next ⌘Z the controller's move. A `panel` client's batch is the person's own change, so its step takes the undo focus. | owner |
 | **A client loads a loadable patch off air**: the control API's `load`, `step`, `reset` and `new` on the loadable patches are refused on a deck that is on air unless the command says `air`, so no client replaces the look the room sees by default. A module's patches load on the client's deck, on air or off. The panel's own strip says `air`: a person at it chose the deck. | plan 103 D1 |
 | **The panel moves behind a ratchet first**: a count of its reaches into the engine (`tools/panel_reach.py`) may only fall, and becomes an import wall when it reaches zero. | owner |
+| **A pure leaf is the panel's to import**: an engine module of pure functions and constants that imports nothing from the package (`tools/panel_reach.py`'s `PURE`: `motion`, its curves and settle times) is no reach and stays importable past the import wall; what it returns is the panel's own value, and only changing what it holds in place counts. | plan 104's page briefs; owner to confirm |
 
 ## Decided not to build
 
