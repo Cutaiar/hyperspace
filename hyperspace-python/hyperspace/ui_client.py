@@ -636,6 +636,11 @@ class PanelClient:
             self._graph = ((asked, None if isinstance(got, Refusal) else got),)
         return self._graph[0][1]
 
+    def forget_graph(self) -> None:
+        """Read the graph again at the next `graph`: the deck moved by a write
+        that did not come through this client (GRAPH's edit layer, in place)."""
+        self._graph = ()
+
     def _stale(self, events: list[dict[str, Any]]) -> None:
         """Forget the descriptions this frame's events may have changed, or
         all of them when the panel is on another deck."""

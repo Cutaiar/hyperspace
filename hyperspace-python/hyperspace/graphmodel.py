@@ -55,6 +55,24 @@ OUT_PINS = ("out", "bus", "rout")
 MASK_PIC = "mask"                         # a mask node's thumbnail (`graphview.THUMBS`)
 
 
+# The canvas's units
+# The canvas's text, boxes, pins and spacing are all a quarter bigger than
+# the panel's — one factor, so the
+# layout's units still hold what the page draws in them; each unit whole
+# (the editor puts a node on a whole pixel: a half one reads as a drag)
+SCALE = 1.25
+COL_W = float(round(260 * SCALE))  # canvas units between two columns
+ROW_H = float(round(22 * SCALE))   # one port line
+HEAD_H = float(round(34 * SCALE))  # a node's title and padding
+# the air under a node's title band, between it and the first row it
+# carries. Its own term, not part of HEAD_H: the title line itself has not
+# moved, and HEAD_H is where a collapsed node's stubs sit (`PIN_DY`) and
+# how much room a steep cable is given (`LANE_MAX`)
+BAND_AIR = float(round(7 * SCALE))
+GAP = float(round(28 * SCALE))     # between two nodes of a column
+SUMMARY_LINES = 5          # at most, under a collapsed node's title
+
+
 # ---------------------------------------------------------------- what a node or cable stands for
 
 def class_names(ref: Any) -> tuple[str, ...]:
