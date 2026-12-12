@@ -368,7 +368,7 @@ def lane_planes(deck: Any, scheme: str, index: int) -> list[str]:
     """The rotation planes lane `index` of `scheme` (``lane@<role>``) drives on
     `deck`, from its router's table: each enabled ``lane`` row on a
     ``shape.1.rate.*`` target, by the plane's name, a push row with its
-    direction (the sign of its depth: ``xy forward``, ``zw reverse``). None
+    direction (the sign of its depth: ``xy forward``, ``zw reverse``). Empty
     with no router."""
     table = getattr(getattr(deck, "router", None), "table", None)
     if table is None:

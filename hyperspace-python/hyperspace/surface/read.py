@@ -54,7 +54,7 @@ client's own key stands down for a row the owner learned onto it;
 `key_chords` lists the table's key rows, which a client's own rows settle
 a chord with.
 
-Imports `writes`, `params`' `Kind`, `routing`, `graphview`'s names of nodes,
+Imports `writes`, `undo`'s `watched`, `params`' `Kind`, `routing`, `graphview`'s names of nodes,
 the shape catalog (`geometry`, `fractal`), the package's `tempo`, and of the surface `clients`' roles, `schema` and `streams`; the surface
 is duck-typed."""
 

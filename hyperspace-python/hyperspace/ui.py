@@ -3112,8 +3112,7 @@ class Panel:
         trash at the foot, the patches fold, one line for the show, and the
         library's notes. GRAPH's side pane draws it as its loadable patches section
         (ui_pane.py)."""
-        c = ui_client.of(self)
-        if c is None or c.library(ui_loadable.LOADABLE, dirty=False) is None:
+        if ui_loadable._loaded(self, dirty=True) is None:    # the page's own read, this frame
             self._section("loadable")
             imgui.text_disabled("no library attached")
             return
@@ -3297,7 +3296,7 @@ class Panel:
         for j, stick in enumerate(gamepad.DIAL_STICKS):
             pid = ids.get(stick, "")
             p = c.view(pid) if c is not None and pid else None
-            side, mode = pid.rpartition(".")[2], p.text() if p is not None else ""
+            side, mode = pid.rpartition(".")[2] or stick, p.text() if p is not None else ""
             xy = None
             if dials is not None:
                 ax, ay = gamepad.DIAL_STICKS[stick]
@@ -3388,11 +3387,11 @@ class Panel:
         c = ui_client.of(self)
         return c.alerts() if c is not None else {"lines": [], "dismissible": False}
 
-    def alerts(self) -> list[str]:
+    def alerts(self, watch: dict | None = None) -> list[str]:
         """What the red banner says: a live render error or render stall
-        (the render watch's lines, `PanelClient.alerts`), and why the dream
-        worker is off."""
-        out = list(self._watch()["lines"])
+        (the render watch's lines, `PanelClient.alerts`; `watch`, that read
+        when the caller has it), and why the dream worker is off."""
+        out = list((self._watch() if watch is None else watch)["lines"])
         if self.dream_error and not getattr(self, "_dream_waved", False):
             out.append(self.dream_error)        # dismissible: SYSTEM and the dream's node keep it
         return out
@@ -3412,9 +3411,7 @@ class Panel:
         other window without taking focus. A render error that recovered
         and the warnings stay until "dismiss"."""
         watch = self._watch()
-        lines = list(watch["lines"])
-        if self.dream_error and not getattr(self, "_dream_waved", False):
-            lines.append(self.dream_error)
+        lines = self.alerts(watch)
         if not lines:
             return
         io = imgui.get_io()

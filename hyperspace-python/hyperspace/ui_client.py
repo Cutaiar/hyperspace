@@ -665,7 +665,7 @@ class PanelClient:
 
     def lane_planes(self, scheme: str, index: int) -> list[str]:
         """The rotation planes lane `index` of `scheme` drives (`Surface.lane_planes`),
-        read at once: a meter's tooltip, asked on hover. None when refused."""
+        read at once: a meter's tooltip, asked on hover. Empty when refused."""
         got = self.api.lane_planes(self.me, scheme, index)
         return got if isinstance(got, list) else []
 
