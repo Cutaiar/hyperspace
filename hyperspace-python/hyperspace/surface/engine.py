@@ -292,11 +292,14 @@ class Surface:
         (`library.trash`). It lists a folder: asked on a poll."""
         return libverbs.trash(self, by)
 
-    def lines(self, by: Client) -> dict[str, Any] | Refusal:
+    def lines(self, by: Client, *, dirty: bool = True) -> dict[str, Any] | Refusal:
         """The library's warning, error and status lines on `by`'s deck, and
-        its install as the panel shows it (`library.lines`). Cheap enough to
-        read a frame."""
-        return libverbs.lines(self, by)
+        its install as the panel shows it (`library.lines`), whether the
+        install moved off its file only with `dirty`. Cheap enough to read a
+        frame."""
+        if not isinstance(dirty, bool):
+            return Refusal(BAD_VALUE, f"lines takes dirty as true or false, not {dirty!r}")
+        return libverbs.lines(self, by, dirty=dirty)
 
     def playlist(self, by: Client) -> dict[str, Any] | Refusal:
         """The list the meta controller plays, as the panel shows it

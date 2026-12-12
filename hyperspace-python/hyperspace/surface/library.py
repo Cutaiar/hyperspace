@@ -191,12 +191,13 @@ def trash(surface: Any, by: Any) -> list[dict[str, str]] | Refusal:
             for t in items]
 
 
-def lines(surface: Any, by: Any) -> dict[str, Any] | Refusal:
+def lines(surface: Any, by: Any, *, dirty: bool = True) -> dict[str, Any] | Refusal:
     """The library's lines on client `by`'s deck (``warning``, ``error``,
     ``status``), how many times each of ``status`` and ``warning`` was said
     (``said``: the same words said again are news again), and its install as the panel shows it (``install``: its
     ``name``, ``path``, ``stem``, and ``dirty`` while the live state
-    differs from its file). Cheap enough to read a frame."""
+    differs from its file; None with `dirty` false, since it compares every
+    meta param). Cheap enough to read a frame."""
     if (why := _panel_only(by, "the library's lines")) is not None:
         return why
     deck = surface.deck_of(by)
@@ -208,7 +209,7 @@ def lines(surface: Any, by: Any) -> dict[str, Any] | Refusal:
     return {"warning": lib.warning, "error": lib.error, "status": lib.status,
             "said": {k: int(v) for k, v in (getattr(lib, "said", None) or {}).items()},
             "install": {"name": inst.name, "path": str(path) if path else None,
-                        "stem": inst.stem, "dirty": bool(inst.is_dirty())}}
+                        "stem": inst.stem, "dirty": bool(inst.is_dirty()) if dirty else None}}
 
 
 def files(surface: Any, by: Any, group: str, *, off_air: bool = False,

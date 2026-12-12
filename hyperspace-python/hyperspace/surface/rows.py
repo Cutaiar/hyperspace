@@ -53,8 +53,10 @@ Landing = Callable[[], dict[str, Any]]
 
 
 def table_of(deck: Any) -> Any:
-    """The deck's binding table: its router's, else its own; None for none."""
-    return getattr(getattr(deck, "router", None), "table", None) or getattr(deck, "table", None)
+    """The deck's binding table: its router's, else its own, else its Learn's
+    (the table `learns` unbinds from); None for none."""
+    return (getattr(getattr(deck, "router", None), "table", None) or getattr(deck, "table", None)
+            or getattr(getattr(deck, "learn", None), "table", None))
 
 
 def glyph(table: Any, b: Binding) -> str:

@@ -336,10 +336,11 @@ class PanelClient:
         got = self.api.trash(self.me)
         return got if isinstance(got, list) else None
 
-    def lines(self) -> dict[str, Any] | None:
+    def lines(self, *, dirty: bool = True) -> dict[str, Any] | None:
         """The library's warning, error and status lines, how many times each
-        was said, and its install (`Surface.lines`); None: refused."""
-        got = self.api.lines(self.me)
+        was said, and its install (`Surface.lines`), whether it moved off its
+        file only with `dirty`; None: refused."""
+        got = self.api.lines(self.me, dirty=dirty)
         return got if isinstance(got, dict) else None
 
     def key_fires(self, key: str, held: frozenset[str], beside: frozenset[str] = frozenset()) -> bool:

@@ -1493,7 +1493,7 @@ class Panel:
         one it stands for): the loaded patch's desk rows, the routes ("(off)"
         when disabled; the hand rows of the real param through
         hands/panel.py), then the meta controller's rows and its sinks, dim —
-        those are never an item (D5, D6). Returns (the desk rows, the routes)
+        those are never an item. Returns (the desk rows, the routes)
         an Unbind would remove."""
         c = ui_client.of(self)
         if c is None:
@@ -1589,8 +1589,8 @@ class Panel:
         dynamically by which controller is routed to which
         player: **Learn ▸ Learn Player 1–4 ▸** each controller that player
         holds, by name (`_learn_player`), which only that controller completes
-        (`learn.only_want`); then **Any desk** (the old Learn desk: any MIDI
-        desk, or a click on the desk diagram) and the pad's pair learns. A panel
+        (`learn.only_want`); then **Any desk** (any MIDI desk, or a click
+        on the desk diagram) and the pad's pair learns. A panel
         with no meta controller or devices keeps the flat items below."""
         said = self._learn_said() or {}
         arm = self._arm
@@ -2714,7 +2714,7 @@ class Panel:
         st = self.__dict__.setdefault(     # (a Panel from before a hot reload has none)
             "_msg", {"seen": None, "text": "", "warn": False, "at": -MESSAGE_S})
         client = ui_client.of(self)
-        lines = (client.lines() if client is not None else None) or {}
+        lines = (client.lines(dirty=False) if client is not None else None) or {}
         u = client.undo_said() if client is not None else {"status": "", "at": 0.0}
         lrn = self._learn_said() or {}
         said = lines.get("said") or {}
@@ -2802,7 +2802,7 @@ class Panel:
         "dim black"), through the client's view of ``output.dim``; "" at full."""
         c = ui_client.of(self)
         v = c.view("output.dim") if c is not None else None
-        return f"dim {v.text()}" if v is not None and v.value is not None and v.value < 1.0 else ""
+        return f"dim {v.eff_text()}" if v is not None and v.value is not None and v.value < 1.0 else ""
 
     def _footer(self, fps: float) -> None:
         # flush left, in a slot as wide as three digits: what follows on
