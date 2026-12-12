@@ -300,3 +300,4 @@ def test_the_patches_fold_lists_trashes_and_renames_and_a_pick_loads_nothing(tmp
         assert st["patches"]["rows"] == [("their wash", ("rename", "×"))]
         assert lib.list(PATCHES) == ["their wash"]
         assert (lib.home / PATCHES / "their-wash.json").is_file()
+

@@ -64,7 +64,7 @@ def script(d, panel):
         meta.players.held[role] = n
     meta.move_player(3, "off_air")
     st = ui_graph._state(panel)
-    panel.reg["ui.page"].set(PAGE_KEYS.index("players"))
+    panel.go_page(PAGE_KEYS.index("players"))
     st["side_w"] = 320.0
     yield from d.park()
     yield from d.wait(60)         # 320 px

@@ -9,7 +9,7 @@ second is refused, saying the answer given. A question whose cause went (it
 was answered on the panel's own modal, or a load replaced what it asked about)
 closes with no choice.
 
-The questions held are the Learn's (`learn.Learn`):
+Two questions are read off each deck's Learn (`learn.Learn`):
 
 - **Replace / Keep** (``replace``): a learned row asks for a param a
   performer holds (`Learn.pending`); *replace* swaps the performer for it,
@@ -18,23 +18,58 @@ The questions held are the Learn's (`learn.Learn`):
   already have rows (`Learn.pair_ask`); *keep both*, *take over* or *cancel*
   (`learn.settle_pair`).
 
+Two are asked by a command, and held here until they are answered:
+
+- **The spawn's conflicts** (``spawn``): ``spawn`` of a patch whose control
+  rows collide with the loadable patch's, or whose device members the
+  environment lists set up differently (`graphview.SpawnPlan.asks`), lands
+  nothing and asks; *spawn* lands it with the answers per row and per device
+  (``sides``: ``{"rows": {index: side}, "devices": {role: side}}``, a side
+  ``patch`` or ``preset``, each unanswered one as `SpawnPlan.sides` has it),
+  one undo step labelled with the client that answered
+  (`graphview.land_spawn`); *cancel* lands nothing. The loadable patch's
+  graph or rows moving under it withdraws it (`spawn_mark`): what it asked
+  was read off them.
+
+- **The device removal** (``removal``): ``drop`` on an interface or an
+  analyzer the shared device list holds (`graphview.device_removal`) names
+  the roles that leave the list for every patch and the routes that will
+  rest; *remove* takes them out in one edit of the list
+  (`graphview.unlist_devices`), no undo step, *cancel* changes nothing. A
+  second such ``drop`` while one is open asks again, for both: the open one
+  is withdrawn.
+
+A question's `detail` is what a client needs to draw it besides its words:
+the removal's roles, each role's name and the resting routes' words; the
+spawn's title, each conflict in words, each device's two setups, the wants
+and the answers it starts from (`spawn_detail`).
+
 `Asked.observe` reads each deck's Learn once a frame, in the scene-setter
 slot: two attribute reads a deck while nothing asks. Opening and answering
 are events (``question``, ``answered``).
 
-Imports `learn` and `undo`."""
+Imports `learn`, `undo`, `patches` and `graphview` (and, to name a desk's
+controls, `apc40` and `library` where a spawn asks)."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any
 
+from .. import graphview, patches, undo
 from .. import learn as learning
-from .. import undo
+from .read import table_mark
 
 REPLACE, KEEP = "replace", "keep"
 REPLACE_CHOICES = (REPLACE, KEEP)
 PAIR_CHOICES = (learning.KEEP_BOTH, learning.TAKE_OVER, learning.CANCEL)
+REMOVE, CANCEL = "remove", "cancel"
+REMOVAL_CHOICES = (REMOVE, CANCEL)
+SPAWN = "spawn"
+SPAWN_CHOICES = (SPAWN, CANCEL)
+SIDES = (graphview.PATCH_SIDE, graphview.LOADABLE_SIDE)
+# the kinds read off a deck's Learn each frame; any other is held here until answered
+LEARN_KINDS = ("replace", "pair")
 
 
 @dataclass
@@ -52,11 +87,14 @@ class Question:
     asker: str | None = None
     answer: str | None = None
     by: str | None = None
+    detail: dict[str, Any] = field(default_factory=dict)
+    mark: Any = field(repr=False, default=None)
 
     def to_json(self, deck_words: str) -> dict[str, Any]:
         return {"id": self.id, "type": self.kind, "deck": deck_words, "words": self.words,
                 "choices": list(self.choices), "default": self.default,
-                "destructive": self.destructive, "asker": self.asker}
+                "destructive": self.destructive, "asker": self.asker,
+                "detail": getattr(self, "detail", {})}
 
 
 def _label(reg: Any, pid: str) -> str:
@@ -78,8 +116,92 @@ def pair_question(qid: str, deck: Any, ask: Any) -> Question:
                     learning.CANCEL, learning.TAKE_OVER, ask)
 
 
+def removal_question(qid: str, deck: Any, removal: graphview.Removal, names: dict[str, str],
+                     asker: str) -> Question:
+    resting = graphview.resting_words(removal.dormant)
+    words = [graphview.REMOVE_LOSES, *(names.get(r, r) for r in removal.roles),
+             *([resting] if resting else [])]
+    return Question(qid, "removal", deck, words, REMOVAL_CHOICES, CANCEL, REMOVE, removal,
+                    asker, detail={"roles": list(removal.roles), "names": dict(names),
+                                   "dormant": removal.dormant, "resting": resting})
+
+
+def spawn_detail(plan: graphview.SpawnPlan, deck: Any, registry: Any) -> dict[str, Any]:
+    """What a client draws the spawn's question by: its title ("spawn acid
+    wash into party-trip"), each conflict (`graphview.conflict_words`), each
+    device's setup here and the group's, the wants its rows have that the meta
+    controller lacks, and the answers it starts from."""
+    from .. import apc40
+    from ..library import LOADABLE
+    lib = getattr(getattr(deck, "loaded_patch", None), "lib", None)
+    into = (lib.current(LOADABLE) if lib is not None else None) or "this patch"
+    diff = patches.DevicePlan((), (), plan.differ)
+    conflicts = []
+    for c in plan.landing.conflicts:
+        what, mine, theirs = graphview.conflict_words(c, apc40.glyph)
+        conflicts.append({"kind": c.kind, "control": c.control_or_source, "what": what,
+                          "patch": mine, "loadable": theirs})
+    return {"title": f"spawn {plan.name} into {into}", "conflicts": conflicts,
+            "devices": [{"role": r, "here": diff.differing(r)[0], "group": diff.differing(r)[1]}
+                        for r in plan.differ],
+            "wants": graphview.spawn_wants(getattr(deck, "table", None), registry, plan.landing),
+            "sides": wire_sides(plan.sides())}
+
+
+def wire_sides(sides: dict) -> dict[str, dict[str, str]]:
+    """Answers by conflict index (an int) and device role (words) as JSON
+    holds them: ``{"rows": {"0": "patch"}, "devices": {"scar-1": "preset"}}``."""
+    return {"rows": {str(k): v for k, v in sides.items() if isinstance(k, int)},
+            "devices": {k: v for k, v in sides.items() if isinstance(k, str)}}
+
+
+def spawn_mark(deck: Any) -> tuple:
+    """What a spawn's question was read off: the deck's graph epoch and its
+    rows (`read.table_mark`, less the edits of every table's rows)."""
+    lp = getattr(deck, "loaded_patch", None)
+    return (getattr(getattr(lp, "graph", None), "epoch", 0),
+            table_mark(getattr(deck, "table", None))[:-1])
+
+
+def spawn_question(qid: str, deck: Any, plan: graphview.SpawnPlan, detail: dict[str, Any],
+                   asker: str) -> Question:
+    return Question(qid, "spawn", deck, [detail["title"], plan.up_words()], SPAWN_CHOICES,
+                    CANCEL, SPAWN, plan, asker, detail=detail, mark=spawn_mark(deck))
+
+
+def read_sides(q: Question, sides: Any) -> dict | str:
+    """A question's answers per part as `answer` sends them: a spawn's
+    (``{"rows": {"0": "preset"}, "devices": {"scar-1": "patch"}}``, either part
+    left out at will) over the ones it starts from, by conflict index and
+    device role; {} for any other question, which takes none. Else the words
+    why not."""
+    if q.kind != "spawn":
+        return {} if sides is None else f"{q.id} is answered with a choice alone, not sides"
+    got = dict(q.cause.sides())
+    if sides is None:
+        return got
+    if not isinstance(sides, dict) or set(sides) - {"rows", "devices"}:
+        return f"a spawn's sides are {{\"rows\": …, \"devices\": …}}, not {sides!r}"
+    for part, keyed in (("rows", lambda k: int(k) if k.isdigit() else None), ("devices", str)):
+        given = sides.get(part, {})
+        if not isinstance(given, dict):
+            return f"a spawn's {part} are an object, not {type(given).__name__}"
+        for k, v in given.items():
+            key = keyed(k) if isinstance(k, str) else None
+            if key is None or key not in got or isinstance(key, int) != (part == "rows"):
+                return f"{q.id} has no {'conflict' if part == 'rows' else 'device'} {k!r}"
+            if v not in SIDES:
+                return f"a side is {' or '.join(SIDES)}, not {v!r}"
+            got[key] = v
+    return got
+
+
 def standing(q: Question) -> bool:
-    """Does what `q` asked about still wait on its deck's Learn?"""
+    """Does what `q` asked about still wait: on its deck's Learn, or here?"""
+    if q.kind == "spawn":
+        return q.cause is not None and getattr(q, "mark", None) == spawn_mark(q.deck)
+    if q.kind not in LEARN_KINDS:
+        return q.cause is not None
     lrn = getattr(q.deck, "learn", None)
     if lrn is None or q.cause is None:
         return False
@@ -117,8 +239,20 @@ class Asked:
                     self.open[q.id] = q
                     surface.watched.say({"kind": "question", **q.to_json(surface.words(deck))})
                 held.add(q.id)
-        for qid in [k for k in self.open if k not in held]:
+        for qid in [k for k, q in self.open.items()
+                    if (k not in held if q.kind in LEARN_KINDS else not standing(q))]:
             self.close(surface, self.open[qid], None, None)
+
+    def ask(self, surface: Any, make: Any) -> Question:
+        """A question a command asks: `make(id)` opened and announced."""
+        q = make(self._id())
+        self.open[q.id] = q
+        surface.watched.say({"kind": "question", **q.to_json(surface.words(q.deck))})
+        return q
+
+    def of_kind(self, kind: str) -> Question | None:
+        """The open question of `kind` first asked, or None."""
+        return next((q for q in self.open.values() if q.kind == kind), None)
 
     def close(self, surface: Any, q: Question, choice: str | None, by: str | None) -> None:
         self.open.pop(q.id, None)
@@ -128,20 +262,39 @@ class Asked:
             self.closed.pop(next(iter(self.closed)))
         surface.watched.say({"kind": "answered", "id": q.id, "choice": choice, "by": by})
 
-    def settle(self, surface: Any, q: Question, choice: str, by: str, label: str) -> str:
-        """Answer `q`, still standing, with `choice` as client `by`: the
-        Learn's own settling, one undo step on the question's deck where the
-        table changes (none pushed while a held control keeps a step open
-        there: the change lands in it). Returns the words said."""
-        lrn = q.deck.learn
+    def settle(self, surface: Any, q: Question, choice: str, by: str, label: str,
+               sides: dict | None = None) -> dict[str, Any]:
+        """Answer `q`, still standing, with `choice` as client `by`: a Learn's
+        question by the Learn's own settling, one undo step on the question's
+        deck where the table changes (none pushed while a held control keeps a
+        step open there: the change lands in it); a removal by one edit of the
+        device list; a spawn landed with `sides` (`read_sides`), one undo step
+        on its deck labelled with client `by`. Returns what to reply: the
+        words said, and a landed spawn's nodes."""
         cause = q.cause
         self.close(surface, q, choice, by)
+        if q.kind == "removal":
+            if choice != REMOVE:
+                return {"said": graphview.REMOVE_CANCELLED}
+            gone = graphview.unlist_devices(surface.devices, cause.roles, surface.control)
+            return {"said": graphview.REMOVED.format(roles=", ".join(gone) or "nothing")}
+        if q.kind == "spawn":
+            if choice != SPAWN:
+                return {"said": graphview.SPAWN_CANCELLED.format(name=cause.name)}
+            reg = q.deck.reg
+            e = surface.spawn_edit(q.deck, lambda words: undo.push_on(reg, f"{by}: {words}",
+                                                                       load=True, own=True))
+            why = graphview.land_spawn(e, surface.devices, cause, sides or cause.sides())
+            if why is not None:
+                raise RuntimeError(why)
+            return {"said": e.said, "nodes": graphview.spawn_nodes(cause)}
+        lrn = q.deck.learn
         if q.kind == "replace":
             new = cause[0]
             stack = getattr(q.deck, "undo", None) or undo.watching(q.deck.reg)
             if choice == REPLACE and not (stack is not None and stack.keeping):
                 undo.push_on(q.deck.reg, f"{label} {new.target}")
             lrn.resolve_pending(choice == REPLACE)
-            return f"{choice}: {new.target}"
+            return {"said": f"{choice}: {new.target}"}
         lrn.pair_ask = None
-        return learning.settle_pair(cause, choice, q.deck.reg)
+        return {"said": learning.settle_pair(cause, choice, q.deck.reg)}

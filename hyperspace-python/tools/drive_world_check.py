@@ -77,7 +77,7 @@ def script(d, panel):
         report[name] = {"missing": missing, "path": str(path)}
         yield from d.wait(150)                  # screenshots of this one
     lp.load(f"{FOLDER}/1 one shape")
-    panel.reg["ui.page"].set(PAGE_KEYS.index("hands"))     # Reset world: the grip's
+    panel.go_page(PAGE_KEYS.index("hands"))     # Reset world: the grip's
     yield from d.wait(20)
     yield from d.click("world.reset", frames=10)
     yield from d.park()
