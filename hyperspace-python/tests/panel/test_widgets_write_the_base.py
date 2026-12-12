@@ -21,7 +21,7 @@ from support.ui_shell import (
 )
 from ui_driver import Driver
 
-from hyperspace import tapers, ui, ui_client, ui_kit, ui_pattern, ui_routing
+from hyperspace import graphmodel, tapers, ui, ui_client, ui_kit, ui_pattern, ui_routing
 from hyperspace.bands import CEIL
 from hyperspace.field import NAMES
 from hyperspace.params import Kind
@@ -172,7 +172,7 @@ def _live_route_row(tmp_path, monkeypatch):
         reg.apply()
         bright = reg["shape.1.bright"]
         assert bright.modulated
-        assert ui_routing._live(panel, router, router.table.routes()[-1]) == pytest.approx(0.5)
+        assert ui_routing._reading_of(ui_routing._route_of(panel, graphmodel.row_key(router.table.routes()[-1]))) == pytest.approx(0.5)
         frame(panel, "routing")
         assert panel.ghosts == 0                    # ROUTING draws no route row
         rows(panel)                                 # the row, as GRAPH's side pane draws it
@@ -180,7 +180,7 @@ def _live_route_row(tmp_path, monkeypatch):
         feed(router, None)                          # the analyzer's lanes let go
         reg.apply()
         ui_client.of(panel).frame()
-        assert ui_routing._live(panel, router, router.table.routes()[-1]) is None
+        assert ui_routing._reading_of(ui_routing._route_of(panel, graphmodel.row_key(router.table.routes()[-1]))) is None
         rows(panel)
         assert panel.ghosts == 0
 
