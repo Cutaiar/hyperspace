@@ -42,7 +42,8 @@ feed, and the fast feeds it subscribed to.
   lanes and an analyzer's spectrum the same way, by ids that name no param
   (`streams`).
 
-Imports `writes` and the package's `schema`; the surface is duck-typed."""
+Imports `writes`, `params`' `Kind`, `routing`'s `Binding`, and of the surface `schema` and
+`streams`; the surface is duck-typed."""
 
 from __future__ import annotations
 
