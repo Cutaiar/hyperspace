@@ -2664,6 +2664,7 @@ def main(argv: list[str] | None = None) -> None:
     # scene-setter slot, on the deck its pointer is on (a new one: the panel's). The
     # panel is one of its clients, on its own pointer
     api = control_api.Surface(meta=meta)
+    api.display_rows = panel.displays       # which display shows what, None with --laptop
     device_reg.clients = control_api.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, device_reg.clients, meta.panel_pointer,

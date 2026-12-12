@@ -688,6 +688,61 @@ class Running:
         """What this run opened on the display labelled `tag`."""
         return self.opened.get(placement.memory(tag), NOTHING)
 
+    def connected(self) -> list[str]:
+        """Each connected display's label, across the desk (`placement.arranged`)."""
+        scr = self.screens()
+        tags = self.labels(scr)
+        return [tags[i] for i in placement.arranged(scr)]
+
+    def _open_for(self, tag: str) -> tuple[Any, Any] | None:
+        """`window_on(tag)` while what's open there is the row's target, else None."""
+        open_on = self.window_on(tag)
+        target = read_row(find(self.store.current, tag))["target"]
+        if open_on is None or self.opened_on(tag) != target:
+            return None
+        return open_on
+
+    def shown(self, tag: str, key: str) -> bool:
+        """What tick `key` (one of `TICKS`) says on `tag`'s row: the open window's, as the
+        desk may have moved it; else the row's."""
+        kept = read_row(find(self.store.current, tag))[key]
+        open_on = self._open_for(tag)
+        if open_on is None:
+            return kept
+        sl, also = open_on
+        if key == "fullscreen":
+            window = also.output if also is not None else sl.output
+            return kept if window is None else bool(window.fullscreen)
+        return bool(getattr(also if also is not None else sl.switches, key))
+
+    def tick(self, tag: str, key: str, on: bool, reg: Any) -> None:
+        """Tick `key` on `tag`'s row, and on the window open there for its target, at once.
+        The window's first display goes through the params of `reg` the desk's rows name."""
+        open_on = self._open_for(tag)
+        self.store.set(tag, **{key: on})
+        if open_on is None:
+            return
+        sl, also = open_on
+        if also is not None:
+            if key == "fullscreen":
+                also.output.fullscreen = on
+            else:
+                setattr(also, key, on)
+        elif key == "fullscreen":
+            if sl.n == 1 and "output.fullscreen" in reg:
+                reg["output.fullscreen"].set(on)
+            elif sl.output is not None:
+                sl.output.fullscreen = on
+        elif f"output.{sl.n}.{key}" in reg:
+            reg[f"output.{sl.n}.{key}"].set(on)
+        else:
+            setattr(sl.switches, key, on)
+
+    def error(self, tag: str) -> str:
+        """What a further display's window open on `tag` said went wrong, "" for none."""
+        open_on = self.window_on(tag)
+        return open_on[1].error if open_on is not None and open_on[1] is not None else ""
+
 
 def opened_of(slots: list, control: Opening | None) -> dict[str, str]:
     """Each display's target, as these slots have them, by its memory."""

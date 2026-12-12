@@ -48,9 +48,20 @@ from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import is_macro
-from . import learns
+from . import displays, learns
 from .clients import PANEL, PERFORMER, ROLES, Client
-from .commands import ALONE, GRAPH_VERBS, LEARN_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
+from .commands import (
+    ALONE,
+    DISPLAY_VERBS,
+    GRAPH_VERBS,
+    LEARN_VERBS,
+    NO_ID,
+    UNITS,
+    Batch,
+    Command,
+    Reply,
+    finite,
+)
 from .glide import Glide, Hold
 from .questions import Asked, standing
 from .read import (
@@ -82,6 +93,7 @@ from .refusal import (
     NOT_YOURS,
     NOTHING,
     REFUSED,
+    ROLE,
     STALE_EPOCH,
     STALE_WORDS,
     Refusal,
@@ -116,6 +128,9 @@ class Surface:
     # the frame's time, as the scene-setter slot last stepped it (`step`): when a
     # ramp landed this frame starts
     now: float = 0.0
+    # the displays' rows and the windows open on them (`displays.Running`) the
+    # display verbs read and edit; the app hands them over, None: no rows
+    display_rows: Any = None
 
     def __init__(self, *, meta: Any = None, deck: Any = None):
         if meta is None and deck is None:
@@ -220,6 +235,21 @@ class Surface:
         none is. What marks a control the feed does not watch (a trigger)."""
         return learning(self, by)
 
+    def displays(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """The displays' rows and the windows open on them (`displays.read`);
+        None with no rows on this Mac. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the displays' rows")
+        run = self._rows(self.deck_of(by))
+        return displays.read(run) if run is not None else None
+
+    def _rows(self, deck: Any) -> Any:
+        """The displays' rows: the ones the app handed over, else, on a
+        surface of one deck and no meta controller, that deck's own."""
+        if self.meta is None and self.display_rows is None:
+            return getattr(deck, "displays", None)
+        return self.display_rows
+
     def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
         """What changed of `by`'s watched ids since it last took them."""
         feed = getattr(by, "feed", None)
@@ -294,7 +324,7 @@ class Surface:
             landings.append(got)
             if cmd.verb in GRAPH_VERBS:
                 stacks.add("graph")
-            elif cmd.verb not in NO_ID and cmd.verb not in LEARN_VERBS and _watched(deck, cmd.id):
+            elif cmd.verb not in (*NO_ID, *LEARN_VERBS, *DISPLAY_VERBS) and _watched(deck, cmd.id):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
             return self._reply(deck, dry=True,
@@ -390,7 +420,7 @@ class Surface:
         select, an undo, a redo, an answer or a Learn verb writes no base of
         its own: none for those; a table they change is a `table` event)."""
         ids = list(dict.fromkeys(x.id for x in commands
-                                 if x.verb not in (*NO_ID, "answer", *LEARN_VERBS)))
+                                 if x.verb not in (*NO_ID, "answer", *LEARN_VERBS, *DISPLAY_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
 
@@ -486,6 +516,8 @@ class Surface:
             return self._answer(c, cmd)
         if cmd.verb in LEARN_VERBS:
             return learns.check(deck, cmd, self.words(deck))
+        if cmd.verb in DISPLAY_VERBS:
+            return displays.check(self._rows(deck), deck.reg, cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:

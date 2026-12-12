@@ -18,6 +18,8 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   setting), in the scene-setter slot after the panel's frame: the write shows
   in the next frame's picture. Until it lands, what the frame wrote is what
   `base` and `entry` read, so a handle follows the hand.
+- **The displays' rows** (`displays`): what each connected display shows
+  and the windows open on it, read at once.
 - **Dragging** (`drag`): a gesture. The first write of a drag begins it,
   each later one performs it (latest-wins: at most one lands a frame), and
   it ends once no button is down and `linger` seconds have passed with no
@@ -186,6 +188,12 @@ class PanelClient:
         if rec["kind"] in ("trigger", "text"):    # nothing the feed watches: its Learn mark alone
             return ParamView(rec, None, armed=self.armed() == pid)
         return ParamView(rec, self.entry(pid))
+
+    def displays(self) -> dict[str, Any] | None:
+        """The displays' rows and the windows open on them (`Surface.displays`),
+        read at once; None with no rows on this Mac."""
+        got = self.api.displays(self.me)
+        return got if isinstance(got, dict) else None
 
     def armed(self) -> str | None:
         """The id a Learn is armed on (`Surface.learning`), read once a frame."""
@@ -498,8 +506,8 @@ def _buttons_down() -> bool:
 
 
 class _PanelDeck:
-    """The deck a panel's own client lands on: its registry and the Learn the
-    panel holds; no table, so no performer."""
+    """The deck a panel's own client lands on: its registry, and the Learn and
+    the displays' rows the panel holds; no table, so no performer."""
 
     table = router = None
 
@@ -509,6 +517,10 @@ class _PanelDeck:
     @property
     def learn(self) -> Any:
         return getattr(self.panel, "learn", None)
+
+    @property
+    def displays(self) -> Any:
+        return getattr(self.panel, "displays", None)
 
 
 def frame(panel: Any) -> None:

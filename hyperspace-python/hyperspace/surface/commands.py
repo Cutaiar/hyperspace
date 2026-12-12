@@ -43,6 +43,12 @@ The verbs and their arguments (`VERBS`):
   is false and its routes unless ``routes`` is; ``sink``: `id` sent out on
   ``port``; ``map``: the picked desk control put on `id`. Learn's verbs
   (`learns`), each a batch of its own, in the ``panel`` role alone.
+- ``display_target``: display `id` shows ``target`` (words: ``""`` for
+  nothing, ``control``, ``output.N``); ``display_tick``: its ``tick``
+  (``fullscreen``, ``flip_x``, ``flip_y``) set to ``on``; ``display_take``,
+  named by no id: what the other Mac chose for displays here acted on. The
+  displays' rows' edits (`displays`), each a batch of its own, in the
+  ``panel`` role alone.
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it. The edit layer's verbs
@@ -87,16 +93,22 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unbind": ((), ("desk", "routes")),
     "sink": (("port",), ()),
     "map": ((), ()),
+    "display_target": (("target",), ()),
+    "display_tick": ((), ("tick", "on")),
+    "display_take": ((), ()),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
+# the displays' rows (`displays`)
+DISPLAY_VERBS = ("display_target", "display_tick", "display_take")
 # the verbs that may name no id, and those that are a batch of their own
-NO_ID = ("undo", "redo", "select", "disarm")
-ALONE = ("undo", "redo", "answer", *LEARN_VERBS)
+NO_ID = ("undo", "redo", "select", "disarm", "display_take")
+ALONE = ("undo", "redo", "answer", *LEARN_VERBS, *DISPLAY_VERBS)
 GRAPH_VERBS = ("wire", "unwire", "drop")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
-NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",)}
+NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",),
+                                     "display_tick": ("tick", "on")}
 UNITS = ("s", "beats", "bars")
 
 
@@ -136,7 +148,7 @@ class Command:
         missing = [k for k in NEEDS.get(verb, ()) if k not in args]
         if missing:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
-        for k in ("from", "stack", "unit", "want", "port", *(("choice",) if verb == "answer" else ())):
+        for k in ("from", "stack", "unit", "want", "port", "tick", *(("choice",) if verb == "answer" else ())):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         return cls(verb, pid, args)
