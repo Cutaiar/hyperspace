@@ -22,6 +22,8 @@ control API"). The protocol is `PROTOCOL`, ``hyperspace.control/1``.
   enable) through the table's own doors.
 - `graphread`: GRAPH's read, a client's deck's graph as values, built when
   what it is made of moves and its readings refreshed in place.
+- `patching`: GRAPH's picker items and the library's patches as values, and
+  a group saved as a patch (save_patch) with the client's layout.
 - `seq`: the step sequencer and its envelopes as a client reads them, and
   the envelope bank's verbs (add_voice, remove_voice) through the bank's own.
 

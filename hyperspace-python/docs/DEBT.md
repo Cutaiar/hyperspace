@@ -52,7 +52,7 @@ fix deletes the entry and its pointers.
 
 - **Where:** `hyperspace/ui_graph.py:edit_view`, `hyperspace/ui_graph.py:edit_of`, `hyperspace/ui_graph.py:render_edit`, `hyperspace/ui_graph.py:group_edit`, `hyperspace/ui_graph.py:_route_row`
 - **What it does now:** GRAPH draws the client's view of the graph as values (`Surface.graph`), and its group edits are commands (the group verbs), but its other writes are still the edit layer's `Edit`, run in the panel's process on the deck's live objects. `edit_of` builds the edit layer's own view of the deck for the writes alone (a second build, whenever `graphview.key` has moved since the last write). GRAPH's node actions (a node added, inserted or deleted, a render node's settings, ⌘V's slot) are commands (`add_node`, `set_node`, `drop`), and its cables' writes the cable verbs (`surface/cables.py`); `render_edit` remains for the picker and `ui_media`; a route's × in the side pane removes the table's row found by its key. Every `Edit` the page makes drops the client's graph read for the frame (`PanelClient.forget_graph`), so a read later in the same frame sees the write.
-- **The proper fix:** GRAPH's other writes as commands of the control API (the picker with save as patch — `group_edit` goes with it — and the side pane), each naming its cable or node by id under the read's graph `epoch`; then `edit_view` and `forget_graph` go.
+- **The proper fix:** GRAPH's remaining writes, those **Where** names, as commands of the control API, each naming its cable or node by id under the read's graph `epoch`; then `edit_view` and `forget_graph` go.
 - **Cost while it stays:** a second view of the deck in memory, built on the first write after the graph moves (about 12 ms on a large rig); a GRAPH write is no command (no compare-and-set, no client label on its undo step); the panel cannot write the graph from another process.
 
 ### device-list-edit-lost-without-library
@@ -105,10 +105,10 @@ fix deletes the entry and its pointers.
 - **Cost while it stays:** with two panels on one engine the meta stack does not say which panel moved a player; no other role may send these verbs.
 ### layout-saver-by-host
 
-- **Where:** `hyperspace/library.py:install_saver`, `saving`; `hyperspace/ui_loadable.py:saved_by` (GRAPH's save as patch, `ui_graph.save_patch`)
-- **What it does now:** a save writes the layout of the panel that wrapped it in `library.saving`; GRAPH's save as patch does (`ui_loadable.saved_by`). Any other save (the desk's two-handed save, ⇧F, the bank's autosave of the show, and every save landing through the control API: the strips' and the deck row's `save`, `save_as`, `save_new`, a `press` of `preset.save_new`, `install_save`) writes the layout of the host's panel, `app.main`'s, set by `install_saver`. The panel's layout is read in process, through the object itself.
-- **The proper fix:** saving is a verb of the control API, and the saving client's batch carries its layout (or names that the client has none); the engine writes that, so the layout never has to be read out of a panel's process.
-- **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but GRAPH's save as patch (its own save chips included) writes the first panel's positions; and a panel in another process cannot have its layout saved.
+- **Where:** `hyperspace/library.py:install_saver`, `saving`
+- **What it does now:** a save writes the layout of the client that saved it only where its batch carries one: GRAPH's save as patch (``save_patch``) sends the panel's positions of the group's nodes, and the engine writes them (`library.carried` under `saving`). Every other save (the desk's two-handed save, ⇧F, the bank's autosave of the show, and the other saves landing through the control API: the strips' and the deck row's `save`, `save_as`, `save_new`, a `press` of `preset.save_new`, `install_save`) writes the layout of the host's panel, `app.main`'s, set by `install_saver`, read in process through the object itself.
+- **The proper fix:** every saving verb's batch carries the saving client's layout (or names that the client has none), as ``save_patch`` does; the engine writes that, so the layout never has to be read out of a panel's process, and `install_saver` goes.
+- **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but GRAPH's save as patch (its own save chips included) writes the first panel's positions; and a panel in another process cannot have its layout saved by those roads.
 
 ### panel-local-client
 

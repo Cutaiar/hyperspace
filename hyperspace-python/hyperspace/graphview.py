@@ -148,6 +148,7 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     META_SECTION,
     MOD,
     NODE_MODE,
+    NODE_MODE_RGB,
     OUT,
     OUT_PINS,
     PATCH_SECTION,
@@ -2081,16 +2082,19 @@ def cable_ref(r: Any) -> Any:
 
 def values(view: View, *, epoch: int = 0, pad: Any = None) -> View:
     """`view` as a client may hold it: the same nodes, cables, groups and
-    clusters, each `ref` a value (`node_ref`, `cable_ref`), no graph spec
+    clusters, each `ref` a value (`node_ref`, `cable_ref`) and each node's
+    `home` and whether it is `outside` the loadable patch said, no graph spec
     (its wires as `WireRef`, the preset-only nodes `shown`). The ports are
     `view`'s own: `refresh` moves their readings, and `refresh_values` the
     nodes' and cables' onto this copy."""
-    nodes = {id(n): replace(n, ref=node_ref(n.ref, pad)) for n in view.nodes}
+    def valued(n: VNode) -> VNode:
+        return replace(n, ref=node_ref(n.ref, pad), home=home(n), outside=outside(n))
+    nodes = {id(n): valued(n) for n in view.nodes}
     cables = {id(c): replace(c, ref=cable_ref(c.ref)) for c in view.cables}
 
     def node(n: VNode) -> VNode:
         got = nodes.get(id(n))
-        return got if got is not None else replace(n, ref=node_ref(n.ref, pad))
+        return got if got is not None else valued(n)
 
     def rows(held: Mapping[str, list[VCable]]) -> dict[str, list[VCable]]:
         return {pin: [cables.get(id(c)) or replace(c, ref=cable_ref(c.ref)) for c in cs]
@@ -2612,6 +2616,7 @@ SAVED_PATCH = "saved {name} as a patch"
 UPDATED_PATCH = "updated patch {name}"
 PATCH_NEEDS_NAME = "a patch needs a name"
 PATCH_EXISTS = "a patch named {name} exists — Update patch, or another name"
+PATCH_NO_LIBRARY = "no library: the patch has nowhere to be saved"
 # a group holds any node the loadable patch saves; the save is where what a
 # patch cannot carry (a lane envelope) is refused
 SAVE_REFUSED = "{name} not saved as a patch: {why}"
@@ -4639,7 +4644,8 @@ class Edit:
         hand-edited file can hold one) refuses the save, in its words,
         nothing written; a host macro's subscriber left behind is said.
         The group's `patch` then names the slug: a loadable patch edit, one undo
-        step, the dirty dot lit."""
+        step, the dirty dot lit. With `dry`, asked whether it would land:
+        nothing written."""
         g = self._group(gid)
         if g is None:
             return NO_GROUP.format(gid=gid)
@@ -4668,6 +4674,14 @@ class Edit:
         doc["name"], doc["note"] = name, str(note or "").strip()
         if devices:
             doc[patches.DEVICES] = devices
+        if self.dry:            # asked whether it would land: nothing written
+            if lib is None:
+                return PATCH_NO_LIBRARY
+            try:
+                lib.writable()
+            except Exception as e:  # noqa: BLE001 — LibraryError: said, nothing landed
+                return str(e)
+            return None
         try:
             path = self.loaded_patch.lib.save_patch(doc)
         except Exception as e:  # noqa: BLE001 — LibraryError, OSError: said, nothing landed

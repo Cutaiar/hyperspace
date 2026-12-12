@@ -269,7 +269,8 @@ def installs(root: Path) -> list[Path]:
 # and the ones the engine suggests for a node a client adds, and
 # `layout_serial`, which a load moves: every panel then takes the map as it is.
 # A panel's own positions are the panel's (`ui_client.Layout`); a save writes
-# the layout of the panel saving (`saving`), else the host's panel's
+# the layout of the client saving (`saving`: GRAPH's save as patch carries it
+# in its batch, `carried`), else the host's panel's
 # (`install_saver`), else the engine's map.
 
 # [the host's panel's layout, the panel saving now]: anything with `placed(owner)`
@@ -297,6 +298,24 @@ class saving:
 
 
 _NONE = object()           # `saving(None)`: no panel's layout, even the host's
+
+
+class carried:
+    """A layout a client's batch carries for `owner`'s map, for ``with
+    saving(carried(owner, given)):``: `given` maps node ids to [x, y], or to
+    None for a node the client has no position for; every other node keeps
+    the map's, and any other owner its own map."""
+
+    def __init__(self, owner: Any, given: dict[str, Any]) -> None:
+        self.owner, self.given = owner, dict(given)
+
+    def placed(self, owner: Any) -> dict[str, list[float]]:
+        base = getattr(owner, "layout", None) or {}
+        if owner is not self.owner:
+            return {k: list(v) for k, v in base.items()}
+        out = {k: list(v) for k, v in base.items() if k not in self.given}
+        out.update({k: list(v) for k, v in self.given.items() if v is not None})
+        return out
 
 
 def written_layout(owner: Any) -> dict[str, list[float]]:

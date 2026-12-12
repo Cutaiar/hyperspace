@@ -147,6 +147,11 @@ The verbs and their arguments (`VERBS`):
   loadable patch's, or whose devices the environment lists set up
   differently, asks instead (`questions`); the reply names the question.
   A graph verb.
+- ``save_patch``: group `id` of the loadable patch written as the library's
+  patch ``name`` with ``note``, its layout the client's ``layout`` (``{node
+  id: [x, y]}``, null where it has none): the group then names the patch
+  (`patching`, which says what it does). A graph verb, the ``panel`` role's
+  alone.
 - ``load`` (``name``), ``step`` (``by``, 1 or −1), ``reset``, ``new`` (``at``,
   where its nodes are laid out), ``save`` and ``save_as`` (``name``): the
   library's verbs on the group `id` names, each a batch of its own; those
@@ -243,6 +248,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "spawn": ((), ("at", "into")),
     "add_node": ((), ("of", "at", "into", "inlet")),
     "set_node": (("draw", "blend", "device", "key"), ()),
+    "save_patch": ((), ("name", "note", "layout")),
     "select": ((), ()),
     "answer": ((), ("choice", "sides")),
     "load": ((), ("name", "air", "off_air")),
@@ -364,7 +370,7 @@ ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_
 NODE_VERBS = ("add_node", "set_node")
 # the loaded patch's groups (`graphview.group_verb`)
 GROUP_VERBS = ("group", "ungroup", "rename_group", "open_group", "leave", "wire_saved", "take_over")
-GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop", "picture", *NODE_VERBS, *GROUP_VERBS)
+GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "save_patch", "crop", "picture", *NODE_VERBS, *GROUP_VERBS)
 # a cable on GRAPH, named by its pins or its id (`cables`)
 CABLE_VERBS = ("connect", "disconnect", "insert_modifier", "put_onto", "depth")
 # the files' own verbs, no undo step, and the install's (`library`)
@@ -381,6 +387,7 @@ BANK_VERBS = ("add_voice", "remove_voice")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
 NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answer": ("choice",),
+                                     "save_patch": ("name",),
                                      "load": ("name",), "step": ("by",), "save_as": ("name",),
                                      "rename_patch": ("name", "to"), "trash": ("name",),
                                      "move_patch": ("name", "folder"), "save_new": ("name",),

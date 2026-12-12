@@ -58,7 +58,6 @@ from __future__ import annotations
 from imgui_bundle import imgui
 
 from . import ui, ui_client, ui_kit
-from .library import saving
 from .libraryspec import INSTALLS, LOADABLE, NO_PRESETS, PATCHES, LibraryError
 from .surface import Command
 from .surface.refusal import FAILED
@@ -230,12 +229,6 @@ def _strip_beside(chips: tuple[str, ...], dirty_: bool, extra: float = 0.0) -> f
     """What a strip's row holds besides its name button."""
     return (2 * imgui.get_frame_height() + 4 + ui.chip_w(*chips) + imgui.get_style().item_spacing.x
             + (2 * ui.DOT_R + 2 if dirty_ else 0.0) + extra)
-
-
-def saved_by(panel):
-    """``with saved_by(panel):`` a save made inside writes this panel's GRAPH
-    layout (`library.saving`)."""
-    return saving(ui_client.layout_of(panel))
 
 
 def _guard(panel, fn, *args):
