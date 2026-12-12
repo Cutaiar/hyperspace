@@ -508,7 +508,7 @@ class FaderMarks:
 
 
 def marks_of(panel, p) -> FaderMarks:
-    """`p`'s `FaderMarks` (a `ParamView`, or the param a page holds), as its
+    """`p`'s `FaderMarks` (a `ParamView`, or an id), as its
     description says them: from its range, its taper, and for an effect's
     own param its file's `@param` line."""
     v = panel._view_of(p)

@@ -213,7 +213,7 @@ def _the_replace_prompt(rig, tmp_path, monkeypatch):
     # the tooltip names the performer the same way
     reg["shape.1.bright"].modulate(0.1)
     reg.apply()
-    assert panel._performer(reg["shape.1.bright"]) == "performed by L height positions"
+    assert panel._performer(panel._view("shape.1.bright")) == "performed by L height positions"
     # nothing pending: answering is a no-op
     ui_routing.answer(panel, True)
     assert table.owner("shape.1.bright") is got

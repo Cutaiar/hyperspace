@@ -75,6 +75,9 @@ The verbs and their arguments (`VERBS`):
   ``velocity`` (0–127), where no row of the engine's draws that control: a
   panel's own row on a desk button lights it so. It writes no param and is
   no undo step.
+- ``dismiss``, named by no id: the render watch's kept lines on the red
+  banner let go (`status.dismiss`), a live render error or stall staying. No
+  undo step, in the ``panel`` role alone.
 - ``claim``: the desk or pad control `id` names (``note:0:59``,
   ``pad:MENU``) is the client's, doing what ``words`` says ("the panel's:
   shows and hides the panel"); a Learn onto it is refused in those words.
@@ -239,6 +242,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "here": (("on",), ()),
     "link": (("on",), ()),
     "light": (("velocity",), ()),
+    "dismiss": ((), ()),
     "claim": (("words",), ()),
     "choose": ((), ("name",)),
     "create": ((), ("name",)),
@@ -304,7 +308,7 @@ SURFACE_VERBS = ("surface", "surface_editor")
 HANDS_VERBS = ("hands",)
 # the audio source's verb (`source`)
 SOURCE_VERBS = ("play_file",)
-NO_ID = ("undo", "redo", "select", "disarm", "display_take", "link", "find_ndi", "record_as",
+NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "display_take", "link", "find_ndi", "record_as",
          "empty_trash", "pick", "complete", *SOURCE_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,

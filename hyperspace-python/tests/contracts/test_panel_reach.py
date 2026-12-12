@@ -62,6 +62,30 @@ def test_a_call_into_the_control_api_is_no_reach_and_an_engine_call_is(reach, tm
     assert counts == {"ui_a": {"reaches": 2, "undo": 1}}
 
 
+def test_a_panel_class_s_own_attribute_named_like_a_handle_is_no_reach(reach, tmp_path):
+    pkg = _pkg(tmp_path, {"ui_a.py": (
+        "class Client:\n"
+        "    def __init__(self, api):\n"
+        "        got = api.events(-1)\n"
+        "        self.seq, self.run = got['seq'], got['run']\n"
+        "    def frame(self):\n"
+        "        return self.seq + 1\n"),
+                          "ui_b.py": (
+        "class Strip:\n"
+        "    def __init__(self, reg):\n"
+        "        self.reg = reg\n"
+        "    def draw(self, pid):\n"
+        "        return self.reg.get(pid)\n"),
+                          "ui_c.py": (
+        "class Strip:\n"
+        "    def draw(self, pid):\n"
+        "        return self.reg.get(pid)\n")})
+    counts = reach.ratchet_counts(reach.scan(pkg))
+    assert counts.get("ui_a", {"reaches": 0})["reaches"] == 0
+    assert counts["ui_b"] == {"reaches": 1, "undo": 0}
+    assert counts["ui_c"] == {"reaches": 1, "undo": 0}
+
+
 def test_a_pure_leaf_is_static_to_the_panel_and_what_it_returns_is_the_panels(reach, tmp_path):
     pkg = _pkg(tmp_path, {"motion.py": "class Motion:\n    mode = 'off'\n"
                                        "def follow(m):\n    return m\n",
