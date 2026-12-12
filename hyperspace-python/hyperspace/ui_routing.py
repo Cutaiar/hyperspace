@@ -119,10 +119,11 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import replace
+from types import SimpleNamespace
 
 from imgui_bundle import imgui
 
-from . import apc40, motion, patches, ui, ui_feel, ui_loadable, undo
+from . import apc40, motion, ui, ui_client, ui_feel, ui_loadable, undo
 from .groupwords import group_word
 from .learn import (
     CANCEL,
@@ -165,6 +166,8 @@ from .routing import (
     meta_refusal,
     whole_circle,
 )
+from .surface import Command
+from .surface.questions import wire_sides
 
 NAMING = "routing.preset"  # the head's save as name field (ui_loadable._name_field)
 DEPTH_MOD = 1.0           # ±, the depth slider's throw
@@ -553,14 +556,16 @@ def answer(panel, replace_it: bool) -> None:
     q[2](replace_it)
 
 
-# ---- the conflict sheet — a spawn's second question ----
+# ---- the conflict sheet — a spawn's question ----
 #
-# `panel.spawn_question = (landing, choices, on_spawn, on_cancel)`: a
-# `patches.Landing` whose control rows collide with the loadable patch, the answer per
-# conflict (index → "patch" / "preset", every row the patch's at first),
-# and what Spawn (`on_spawn(choices)`) and Cancel (`on_cancel()`) do. The
-# same modal draws it, ahead of the Replace / Keep question, wider. While it
-# is up the hands learn nothing (`Learn.hold`, kept in step every frame).
+# The engine's ``spawn`` question: a patch whose control rows collide with the
+# loadable patch's, or whose devices the environment lists set up differently.
+# Its `detail` says each conflict and device in words; the answers a person
+# picks before pressing Spawn (index → "patch" / "preset", every row the
+# patch's at first; a device by role, the environment's at first) are this
+# panel's until it answers (`sides`). The same modal draws it, ahead of the
+# Replace / Keep question, wider. While it is up the hands learn nothing
+# (`Learn.hold`, kept in step every frame).
 
 SHEET_W = 560.0
 DEVICE_SHEET_TIP = ("Each device: which setup it has, the environment's or the group's. The "
@@ -569,36 +574,53 @@ SHEET_TIP = ("Each row: which keeps this control — the patch's row, or the one
              "patch has. A row the loadable patch keeps is not added; the group says so")
 
 
+def _sides(panel, q: dict) -> dict:
+    """This panel's answers to spawn question `q` so far, by conflict index
+    and device role: the ones the engine starts from until a row is picked."""
+    held = _state(panel).setdefault("sides", {})
+    got = held.get(q["id"])
+    if got is None:
+        start = (q.get("detail") or {}).get("sides", {})
+        got = held[q["id"]] = {**{int(k): v for k, v in start.get("rows", {}).items()},
+                               **start.get("devices", {})}
+    return got
+
+
 def device_differs(panel, landing) -> dict[str, tuple[dict, dict]]:
-    """The landing's device members the environment lists set up differently
-    in a field the group's setup can be taken for (`patches.DevicePlan.offered`),
-    the sheet's device rows; {} with no device list on this Mac."""
-    store = getattr(getattr(panel, "devices", None), "store", None)
-    if store is None or not landing.devices:
-        return {}
-    return patches.device_plan(landing.devices, store.raw).offered
+    """The sheet's device rows (`sheet`'s landing): each role the environment
+    lists set up differently, (its setup here, the group's)."""
+    return landing.differ
 
 
 def sheet(panel):
-    """(landing, choices) of the conflict sheet up now, or None."""
-    q = getattr(panel, "spawn_question", None)
-    return None if q is None else (q[0], q[1])
+    """(landing, choices) of the spawn's question open now, or None: the
+    conflicts (`kind`, `control_or_source`) and the differing devices
+    (`differ`) as the engine said them, and this panel's answers so far."""
+    q = engine_question(panel, "spawn")
+    if q is None:
+        return None
+    d = q.get("detail") or {}
+    landing = SimpleNamespace(
+        conflicts=[SimpleNamespace(kind=c["kind"], control_or_source=c["control"])
+                   for c in d.get("conflicts", ())],
+        differ={x["role"]: (x["here"], x["group"]) for x in d.get("devices", ())})
+    return landing, _sides(panel, q)
 
 
 def choose(panel, k: int, which: str) -> None:
     """Row `k` of the sheet answered: ``"patch"`` or ``"preset"``."""
-    q = getattr(panel, "spawn_question", None)
-    if q is not None and 0 <= k < len(q[0].conflicts):
-        q[1][k] = which
+    q = engine_question(panel, "spawn")
+    if q is not None and 0 <= k < len((q.get("detail") or {}).get("conflicts", ())):
+        _sides(panel, q)[k] = which
 
 
 def choose_device(panel, role: str, which: str) -> None:
     """Device `role`'s row answered: ``"patch"`` (the group's setup) or
     ``"preset"`` (the environment's). The answers are keyed by role beside
     the conflicts' indexes."""
-    q = getattr(panel, "spawn_question", None)
-    if q is not None and role in device_differs(panel, q[0]):
-        q[1][role] = which
+    q = engine_question(panel, "spawn")
+    if q is not None and any(x["role"] == role for x in (q.get("detail") or {}).get("devices", ())):
+        _sides(panel, q)[role] = which
 
 
 def keep_all(panel, which: str = "preset") -> None:
@@ -606,33 +628,94 @@ def keep_all(panel, which: str = "preset") -> None:
     ``"patch"``, **take all** (every control row back to the patch). The device
     rows are not touched: each is answered on its own, since the group's
     setup changes the shared device list."""
-    q = getattr(panel, "spawn_question", None)
+    q = engine_question(panel, "spawn")
     if q is not None:
-        for k in range(len(q[0].conflicts)):
-            q[1][k] = which
+        sides = _sides(panel, q)
+        for k in range(len((q.get("detail") or {}).get("conflicts", ()))):
+            sides[k] = which
 
 
 def settle_sheet(panel, go: bool):
-    """**Spawn** (`go`: the whole landing with the answers, one undo step)
-    or **Cancel** (nothing lands, no undo step). The sheet goes first, so
-    the hands may learn again; returns what the answer returned."""
-    q = getattr(panel, "spawn_question", None)
+    """**Spawn** (`go`: the whole landing with this panel's answers, one undo
+    step) or **Cancel** (nothing lands, no undo step): the spawn's question
+    answered. Returns the refusal of a spawn the engine would not land (said
+    on the head; the question is then cancelled), else None."""
+    q = engine_question(panel, "spawn")
     if q is None:
         return None
-    panel.spawn_question = None
+    if not go:
+        answer_question(panel, q, "cancel")
+        return None
+    reply = answer_question(panel, q, "spawn", wire_sides(_sides(panel, q)))
+    if reply is None or reply.ok:
+        return None
+    why = reply.refusal.words if reply.refusal is not None else ""
+    then = _state(panel).setdefault("on_answer", {}).pop(q["id"], None)
+    if then is not None:
+        then("spawn", {"refused": why})
+    answer_question(panel, q, "cancel")
+    return why
+
+
+# ---- the engine's questions, as the modal draws and answers them ----
+#
+# A question the engine holds (`surface.questions`) is read off the panel's
+# client each frame (`PanelClient.questions`) and answered with ``answer``
+# (`PanelClient.ask`: at once). What the panel does once its own question is
+# answered (its words on the head) is kept by the question's id
+# (`on_answer`) and run when it answers.
+
+
+def engine_question(panel, kind: str) -> dict | None:
+    """The engine's open question of `kind` first asked (`Question.to_json`), or
+    None. A panel with no client yet has none open: reading makes it none."""
+    client = panel.__dict__.get("client")
+    if client is None:
+        return None
+    return next((q for q in client.questions() if q.get("type") == kind), None)
+
+
+def on_answer(panel, qid: str, then: Callable[[str, dict], None]) -> None:
+    """`then(choice, result)` once this panel answers question `qid`
+    (`result`: the reply's, its `said` among it)."""
+    _state(panel).setdefault("on_answer", {})[qid] = then
+
+
+def answer_question(panel, q: dict, choice: str, sides: dict | None = None):
+    """Answer engine question `q` with `choice` (and a spawn's `sides`), landed
+    at once (``answer``); the reply, or None with no client. Answered, what
+    this panel asked to do then (`on_answer`) runs with the reply's result.
+    The hands may learn again."""
     lrn = getattr(panel, "learn", None)
     if lrn is not None and hasattr(lrn, "hold"):
         lrn.hold(False)
-    _landing, choices, on_spawn, on_cancel = q
-    return on_spawn(dict(choices)) if go else on_cancel()
+    client = ui_client.of(panel)
+    if client is None:
+        return None
+    args = {"choice": choice, **({"sides": sides} if sides is not None else {})}
+    reply = client.ask(Command("answer", q["id"], args))
+    if reply.ok:
+        then = _state(panel).setdefault("on_answer", {}).pop(q["id"], None)
+        if then is not None:
+            then(choice, reply.results[0] if reply.results else {})
+    return reply
+
+
+def _forget_answers(panel, open_ids) -> None:
+    """What to do on an answer this panel will never give, and the answers it
+    was picking: its question closed."""
+    for key in ("on_answer", "sides"):
+        held = _state(panel).get(key)
+        if held:
+            for qid in [k for k in held if k not in open_ids]:
+                del held[qid]
 
 
 # ---- the removal sheet — deleting devices from the shared list ----
 #
-# `panel.removal_question = (removal, names, on_remove, on_cancel)`: a
-# `graphview.Removal` (the roles to take out of the device list and the rows that
-# go dormant), each role's words, and what Remove and Cancel do. The same modal
-# draws it, at the Replace / Keep prompt's width, and holds the hands' learn.
+# The engine's ``removal`` question: the roles to take out of the device list,
+# each role's words and the routes that go dormant (its `detail`). The same
+# modal draws it, at the Replace / Keep prompt's width, and holds the hands' learn.
 
 REMOVAL_TIP = ("The device list is the rig's, shared by every patch and both Macs: the "
                "devices leave it for all of them, and no patch file is touched")
@@ -641,46 +724,44 @@ DORMANT_TIP = ("A row whose source is gone rests, and stays in the patch; it wak
 
 
 def removal_sheet(panel):
-    """(removal, names) of the removal sheet up now, or None."""
-    q = getattr(panel, "removal_question", None)
-    return None if q is None else (q[0], q[1])
+    """(removal, names) of the removal question open now, or None: `removal`'s
+    `roles` and `dormant` as the engine counted them, `names` each role's words."""
+    q = engine_question(panel, "removal")
+    if q is None:
+        return None
+    d = q.get("detail") or {}
+    return (SimpleNamespace(roles=tuple(d.get("roles", ())), dormant=int(d.get("dormant", 0))),
+            dict(d.get("names", {})))
 
 
 def settle_removal(panel, go: bool):
-    """**Remove** (`go`) or **Cancel** (nothing changes). The sheet goes first,
-    so the hands may learn again; returns what the answer returned."""
-    q = getattr(panel, "removal_question", None)
+    """**Remove** (`go`) or **Cancel** (nothing changes): the removal question
+    answered; the words said, or None with no question open."""
+    q = engine_question(panel, "removal")
     if q is None:
         return None
-    panel.removal_question = None
-    lrn = getattr(panel, "learn", None)
-    if lrn is not None and hasattr(lrn, "hold"):
-        lrn.hold(False)
-    return q[2]() if go else q[3]()
+    reply = answer_question(panel, q, "remove" if go else "cancel")
+    if reply is None:
+        return None
+    if not reply.ok:
+        return reply.refusal.words if reply.refusal is not None else ""
+    return str(reply.results[0].get("said") or "") if reply.results else ""
 
 
-def resting_words(n: int) -> str:
-    """"3 routes in this patch will rest until a device of those roles is listed
-    again"; "" for none."""
-    if n <= 0:
-        return ""
-    return (f"{n} route{'' if n == 1 else 's'} in this patch will rest until a device of "
-            f"{'that role is' if n == 1 else 'those roles is'} listed again; "
-            "other patches' rows rest too")
-
-
-def _removal_body(panel, removal, names) -> None:
+def _removal_body(panel, q: dict) -> None:
     """The sheet's body: what leaves the list, the routes that rest, **Remove** /
     **Cancel**."""
+    d = q.get("detail") or {}
+    names = d.get("names", {})
     ui._micro("remove from the device list")
-    imgui.text_wrapped("Every patch loses:")
+    imgui.text_wrapped(q["words"][0])
     if imgui.is_item_hovered():
         ui.tooltip(REMOVAL_TIP)
     imgui.indent()
-    for role in removal.roles:
+    for role in d.get("roles", ()):
         imgui.text_wrapped(names.get(role, role))
     imgui.unindent()
-    words = resting_words(removal.dormant)
+    words = d.get("resting", "")
     if words:
         imgui.spacing()
         imgui.text_colored(ui.WARN, words)
@@ -688,81 +769,31 @@ def _removal_body(panel, removal, names) -> None:
             ui.tooltip(DORMANT_TIP)
     imgui.spacing()
     if ui.chip("Remove##removal"):
-        settle_removal(panel, True)
+        answer_question(panel, q, "remove")
         imgui.close_current_popup()
     if imgui.is_item_hovered():
         ui.tooltip(REMOVAL_TIP)
     imgui.same_line()
     if ui.chip("Cancel##removal"):
-        settle_removal(panel, False)
+        answer_question(panel, q, "cancel")
         imgui.close_current_popup()
     if imgui.is_item_hovered():
         ui.tooltip("Remove nothing")
 
 
-def conflict_words(c) -> tuple[str, str, str]:
-    """A conflict as the sheet says it (`patches.Conflict`): (what is
-    contested, the patch's side, the loadable patch's side) — "K1", then
-    ``acid.2.speed`` and ``shape.1.bright``; a param a performer owns, then
-    each side's source in words."""
-    from .routing import row_words
-
-    def glyph(src: str) -> str | None:          # the desk's names, as the wants say them
-        return apc40.glyph(src) if Binding(src, "").is_midi else None
-    if c.kind == "target":
-        return (c.control_or_source, row_words(c.patch_target, glyph),
-                row_words(c.host_target, glyph))
-    return row_words(c.control_or_source, glyph), c.patch_target, c.host_target
-
-
-def sheet_wants(panel, landing, choices=None) -> list[str]:
-    """The patch's wants the meta controller lacks, one line per device role
-    (the words over the landing's rows): "apc40 (lost): K1", "leap (not set up
-    on this Mac): right hand y". With the sheet's `choices` (conflict index
-    → ``"patch"`` / ``"preset"``), a row the loadable patch kept is not the patch's
-    and waits for nothing (what `land_spawn` says after the landing)."""
-    from types import SimpleNamespace
-
-    from . import devices
-    router = router_of(panel)
-    host = router.table if router is not None else None
-    kept = [(c.kind == "desk", dict(c.row)) for k, c in enumerate(landing.conflicts)
-            if (choices or {}).get(k) == "preset"]
-    rows = [Binding.from_json(dict(r)) for r in landing.routes
-            if (False, dict(r)) not in kept]
-    rows += [Binding.from_json({**dict(r), "layer": "preset"}) for r in landing.desk
-             if (True, dict(r)) not in kept]
-    mods = []
-    for d in landing.modifiers:
-        try:
-            mods.append(Modifier.from_json(dict(d)))
-        except (ValueError, TypeError):
-            continue
-    rows_only = SimpleNamespace(bindings=rows, modifiers=tuple(mods),
-                                profile=getattr(host, "profile", "apc40"),
-                                primary_role=getattr(host, "primary_role", lambda: ""))
-    return devices.want_lines(devices.wants(rows_only, getattr(panel, "devices", None)))
-
-
-def sheet_title(panel, landing) -> str:
-    """"spawn acid wash into party-trip"."""
-    lib = getattr(panel, "library", None)
-    into = (lib.current(LOADABLE) if lib is not None else None) or "this patch"
-    return f"spawn {landing.group.get('name') or 'patch'} into {into}"
-
-
-def _sheet(panel, landing, choices) -> None:
+def _sheet(panel, q: dict) -> None:
     """The sheet's body (inside the modal): the title, a row per conflict —
     its words, then **the patch** / **the loadable patch**, lit as answered — then
     **keep all existing** and **take all**, the wants, **Spawn** / **Cancel**."""
+    d = q.get("detail") or {}
+    choices = _sides(panel, q)
     ui._micro("conflicts")
-    imgui.text_wrapped(sheet_title(panel, landing))
-    if landing.conflicts:
-        _control_rows(panel, landing, choices)
-    differ = device_differs(panel, landing)
-    if differ:
-        _device_rows(differ, panel, choices)
-    wants = sheet_wants(panel, landing)
+    imgui.text_wrapped(d.get("title", ""))
+    if d.get("conflicts"):
+        _control_rows(panel, d["conflicts"], choices)
+    if d.get("devices"):
+        _device_rows(d["devices"], panel, choices)
+    wants = d.get("wants") or ()
     if wants:
         imgui.spacing()
         ui._micro("waits for")
@@ -782,23 +813,23 @@ def _sheet(panel, landing, choices) -> None:
         ui.tooltip("Land nothing")
 
 
-def _control_rows(panel, landing, choices) -> None:
+def _control_rows(panel, conflicts, choices) -> None:
     """The sheet's two-way rows: a row per conflict, **keep all existing**
     and **take all**."""
-    imgui.text_disabled(f"{len(landing.conflicts)} control"
-                        f"{'' if len(landing.conflicts) == 1 else 's'} the loadable patch already "
+    imgui.text_disabled(f"{len(conflicts)} control"
+                        f"{'' if len(conflicts) == 1 else 's'} the loadable patch already "
                         "uses: which keeps each?")
     if imgui.is_item_hovered():
         ui.tooltip(SHEET_TIP)
     imgui.spacing()
-    for k, c in enumerate(landing.conflicts):
-        what, mine, theirs = conflict_words(c)
-        imgui.text(f"{what}:")
+    for k, c in enumerate(conflicts):
+        imgui.text(f"{c['what']}:")
         imgui.same_line()
-        if ui.lit_chip(f"the patch: {mine}##sheet.{k}.patch", choices.get(k) != "preset"):
+        if ui.lit_chip(f"the patch: {c['patch']}##sheet.{k}.patch", choices.get(k) != "preset"):
             choose(panel, k, "patch")
         imgui.same_line()
-        if ui.lit_chip(f"the loadable patch: {theirs}##sheet.{k}.preset", choices.get(k) == "preset"):
+        if ui.lit_chip(f"the loadable patch: {c['loadable']}##sheet.{k}.preset",
+                       choices.get(k) == "preset"):
             choose(panel, k, "preset")
     imgui.spacing()
     if ui.chip("keep all existing##sheet"):
@@ -824,18 +855,17 @@ def _short(words: str) -> str:
     return words if len(words) <= DEVICE_WORDS_MAX else words[:DEVICE_WORDS_MAX - 1] + "…"
 
 
-def _device_rows(differ, panel, choices) -> None:
+def _device_rows(devices, panel, choices) -> None:
     """The sheet's device rows: per role the environment lists set up
     differently, **the environment's** / **the group's**, lit as answered
     (the environment's at first: nothing listed is changed unasked)."""
-    plan = patches.DevicePlan((), (), differ)
     imgui.spacing()
-    imgui.text_disabled(f"{len(differ)} device{'' if len(differ) == 1 else 's'} the "
+    imgui.text_disabled(f"{len(devices)} device{'' if len(devices) == 1 else 's'} the "
                         "environment lists set up differently: which keeps each?")
     if imgui.is_item_hovered():
         ui.tooltip(DEVICE_SHEET_TIP)
-    for role in differ:
-        have, mine = plan.differing(role)
+    for x in devices:
+        role, have, mine = x["role"], x["here"], x["group"]
         imgui.text(f"{role}:")
         imgui.indent()
         if ui.lit_chip(f"the environment's: {_short(device_words(have))}##sheet.{role}.env",
@@ -855,15 +885,18 @@ def modal(panel) -> None:
     """The Replace / Keep modal, drawn by the panel every frame — before
     anything else it draws, so a question shows on any page, with the
     panel hidden or collapsed; a learn can come from anywhere. A question
-    withdrawn while the modal was up (a new learn armed) closes it. A spawn's
-    conflict sheet (`panel.spawn_question`) is drawn first,
-    in the same popup, wider (`SHEET_W`); while it is up the shared
-    `Learn` is held (`Learn.hold`: the hands learn nothing)."""
+    withdrawn while the modal was up (a new learn armed) closes it. The
+    engine's open questions are drawn here too: a spawn's conflict sheet
+    first, in the same popup, wider (`SHEET_W`), then the device removal;
+    while any is up the shared `Learn` is held (`Learn.hold`: the hands learn
+    nothing)."""
     st = _state(panel)
-    sq = getattr(panel, "spawn_question", None)
+    sq = engine_question(panel, "spawn")
     lrn = getattr(panel, "learn", None)
     pair = pair_question_up(panel)
-    rq = getattr(panel, "removal_question", None)
+    rq = engine_question(panel, "removal")
+    client = panel.__dict__.get("client")
+    _forget_answers(panel, {q["id"] for q in client.questions()} if client is not None else ())
     if lrn is not None and hasattr(lrn, "hold"):
         lrn.hold(sq is not None or pair is not None or rq is not None)
     q = _question(panel)
@@ -890,7 +923,7 @@ def modal(panel) -> None:
         return
     if sq is not None:
         st["sheet"] = True
-        _sheet(panel, sq[0], sq[1])
+        _sheet(panel, sq)
         imgui.end_popup()
         return
     if pair is not None:
@@ -899,7 +932,7 @@ def modal(panel) -> None:
         return
     if rq is not None:
         st["removal"] = True
-        _removal_body(panel, rq[0], rq[1])
+        _removal_body(panel, rq)
         imgui.end_popup()
         return
     old, new, _ = q

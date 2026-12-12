@@ -58,7 +58,7 @@ def measure(frames: int, warm: int) -> dict:
         frame()
         ui_graph._state(r.panel)["side_w"] = ui_graph.SIDE_W
         for key, *_ in ui_pane.SECTIONS:
-            r.reg["ui.page"].set(PAGE_KEYS.index("graph" if key == ui_pane.SELECTION else key))
+            r.panel.go_page(PAGE_KEYS.index("graph" if key == ui_pane.SELECTION else key))
             for _ in range(warm):
                 frame()
             ms, vtx = [], []

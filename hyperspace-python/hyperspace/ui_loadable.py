@@ -48,7 +48,7 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import loadable, ui, ui_kit, undo
+from . import ui, ui_client, ui_kit, undo
 from .groupwords import group_word
 from .library import (
     LOADABLE,
@@ -56,6 +56,7 @@ from .library import (
     PATCHES,
     LibraryError,
     harmless,
+    saving,
 )
 
 LIST_POLL = 1.0      # seconds between re-listings of a group's loadable patches
@@ -180,6 +181,12 @@ def _strip_beside(chips: tuple[str, ...], dirty_: bool, extra: float = 0.0) -> f
             + (2 * ui.DOT_R + 2 if dirty_ else 0.0) + extra)
 
 
+def saved_by(panel):
+    """``with saved_by(panel):`` a save made inside writes this panel's GRAPH
+    layout (`library.saving`)."""
+    return saving(ui_client.layout_of(panel))
+
+
 def _guard(panel, fn, *args):
     """Run a library call; a bad file or a full disk shows, never raises."""
     try:
@@ -246,36 +253,34 @@ def _begin_naming(panel, key: str, seed: str) -> None:
 
 # ---- the strip ----
 
+SAVE_WORD = "save"      # the save chip's words
+
+
 def save_label(lib, group: str) -> str:
     """The save chip's words — "save" (one tier: every save writes the
     loaded patch's own file; kept as a function for ROUTING's head)."""
-    return "save"
+    return SAVE_WORD
 
 
 def save_tip(lib, group: str) -> str:
     """The save chip's hover, in the label's terms."""
-    cur = lib.current(group)
+    return save_words(lib.current(group), unsaved_patch(lib, group))
+
+
+def save_words(cur: str | None, unsaved: bool) -> str:
+    """The save chip's hover for current patch `cur` (None: none loaded),
+    `unsaved` when it was never opened from a file."""
     if cur is None:
         return "No patch loaded: as saves the settings as a new one"
-    if unsaved_patch(lib, group):
+    if unsaved:
         return "Save the settings as a new patch (this one was never opened from a file)"
     return f"Write the settings over {cur} (the old file goes to the trash)"
 
 
 def unsaved_patch(lib, group: str) -> bool:
-    """Was the loaded patch never opened from a file — `new`'s blank one or
-    the launch's default (`LoadedPatch.unsaved`), or a name with no file
-    behind it? Save then acts as the as chip, so a look nobody opened from disk
-    never writes over the file that happens to share its name (a library
-    with a patch called `untitled` or `hypercube` keeps it). The flag is
-    the landing's, carried by the undo marks (`library.Marks`), so undoing
-    New hands back a patch with a file and its save writes that file."""
-    loaded_patch = getattr(lib, "loaded_patch", None) if group == LOADABLE else None
-    if loaded_patch is None:
-        return False
-    cur = lib.current(group)
-    return bool(getattr(loaded_patch, "unsaved", False)) or (
-        cur == loadable.UNTITLED_PATCH and lib.path_of(group, cur) is None)
+    """Was the loaded patch never opened from a file (`Library.unsaved`)? Save
+    then acts as the as chip."""
+    return lib.unsaved(group)
 
 
 def save_chip(panel, group: str, label: str, lit: bool, *, key: str | None = None) -> bool:
@@ -358,7 +363,8 @@ def duplicate(panel) -> str | None:
     if lib is None or SAVE_PARAM not in reg:
         return None
     was = lib.current(LOADABLE)
-    reg[SAVE_PARAM].fire()
+    with saved_by(panel):
+        reg[SAVE_PARAM].fire()
     now = lib.current(LOADABLE)
     if now is None or now == was:
         return None
@@ -372,8 +378,11 @@ def save_named(panel, name: str) -> str | None:
     `Install.save_named`, never over a file) and show it on the chip, as `duplicate`
     does. The name, or None when it was refused (why is on the footer)."""
     lib = panel.library
-    if lib is None or not _guard(panel, lib.install.save_named, name):
+    if lib is None:
         return None
+    with saved_by(panel):
+        if not _guard(panel, lib.install.save_named, name):
+            return None
     now = lib.current(LOADABLE)
     invalidate(panel, LOADABLE)
     _state(panel)["saved"] = (now, imgui.get_time())
@@ -1078,7 +1087,8 @@ def _beside(right: float, w: float) -> None:
 
 
 def _project_save_as(panel, name: str) -> None:
-    _guard(panel, panel.library.install.save, name)
+    with saved_by(panel):
+        _guard(panel, panel.library.install.save, name)
     invalidate(panel, PROJECT)
 
 
