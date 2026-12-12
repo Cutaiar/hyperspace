@@ -129,8 +129,13 @@ def _pid(sel: str, key: str) -> str:
 
 
 def _param(panel, sel: str, key: str):
-    a = panel.reg[_pid(sel, key)]
-    return a, panel._real(a)
+    """The palette's param `key` as a control reads it, twice: the one drawn and
+    the one whose modulation a ghost shows (a view reads the param an alias
+    stands for)."""
+    v = _client(panel).view(_pid(sel, key))
+    if v is None:
+        raise KeyError(_pid(sel, key))
+    return v, v
 
 
 def _client(panel) -> ui_client.PanelClient:

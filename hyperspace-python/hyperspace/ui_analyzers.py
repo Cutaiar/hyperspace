@@ -54,14 +54,6 @@ NO_PRESET = "no patch"
 LANES = "lane@{}:*"          # the feed's id of an analyzer's lanes, a band each
 
 
-def listener_of(panel, device):
-    """The engine's analysis behind analyzer device `device`, or None: what
-    `Panel.meters` draws. DEBT: panel-meters-listener"""
-    audio = getattr(panel, "audio", None)
-    find = getattr(audio, "analyzer", None)
-    return find(device.role) if find is not None else None
-
-
 def is_analyzer_node(n) -> bool:
     """Is GRAPH node `n` an analyzer device's?"""
     return n.kind == "device" and getattr(n.ref, "kind", "") == "analyzer"
@@ -301,13 +293,11 @@ def _save(panel, client, ident: str, name: str, naming: str | None = None) -> bo
 
 
 def _meters(panel, client, device, a: dict) -> None:
-    """The panel's meters for the analyzer (`Panel.meters`), else one bar per
-    band: its lane as a route reads it, on the fast feed (resting while its
-    source is not live)."""
+    """The panel's meters for the analyzer (`Panel.meters`, off the meters
+    feed), else one bar per band: its lane as a route reads it, on the fast
+    feed (resting while its source is not live)."""
     draw = getattr(panel, "meters", None)
-    lst = listener_of(panel, device) if draw is not None else None
-    if draw is not None and lst is not None:
-        draw(imgui.get_io().delta_time, lst)
+    if draw is not None and draw(imgui.get_io().delta_time, device.role):
         return
     got = client.entry(LANES.format(device.role))
     values = (got or {}).get("values") or []

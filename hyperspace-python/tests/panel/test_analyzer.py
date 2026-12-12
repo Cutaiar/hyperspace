@@ -61,7 +61,7 @@ def test_the_pane_draws_meters_a_preset_row_and_says_which_one_the_desk_controls
     panel = rig.panel
     met, said = [], []
     real = panel.meters
-    monkeypatch.setattr(panel, "meters", lambda dt, lst: (met.append(lst.id), real(dt, lst)))
+    monkeypatch.setattr(panel, "meters", lambda dt, role: (met.append(role), real(dt, role))[1])
     text = imgui.text_colored
     monkeypatch.setattr(imgui, "text_colored", lambda c, s: (said.append(s), text(c, s)))
     combos, chips = [], []

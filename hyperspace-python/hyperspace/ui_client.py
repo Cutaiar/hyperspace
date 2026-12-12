@@ -71,7 +71,8 @@ the serial back, and they are the panel's again.
 
 A page's own warning (a dialog that would not open, a
 refusal it was told of) is `warn`'s: the footer shows it, in the warning
-colour, as it shows the library's.
+colour, as it shows the library's; a page's own news (a player moved) is
+`note`'s, which the footer shows as it shows the library's status.
 
 Imports the control API (`surface`) and, of the rest of
 the engine, only `params`' static words (`Kind`, `Widget`, `RAW_STEPS`)."""
@@ -221,6 +222,8 @@ class PanelClient:
         d.setdefault("_clock", ())              # (the clock's reading,) once read this frame
         d.setdefault("warning", "")             # a page's warning (`warn`), the footer's
         d.setdefault("warned", 0)               # …counted, so the same words twice show twice
+        d.setdefault("noted", "")               # a page's news (`note`), the footer's
+        d.setdefault("noted_n", 0)              # …counted, as the warnings are
         d.setdefault("_seq", ())                # (the sequencer's reading,) once read this frame
 
     # ---- the frame ----
@@ -322,6 +325,11 @@ class PanelClient:
         """A page's warning, for the footer (`ui.Panel._message`)."""
         self.warning = words
         self.warned += 1
+
+    def note(self, words: str) -> None:
+        """A page's news, for the footer (`ui.Panel._message`), not in the warning colour."""
+        self.noted = words
+        self.noted_n += 1
 
     def effects(self, query: str = "") -> dict[str, Any] | None:
         """The effect files the deck can add, by family (`Surface.effects`); None: refused."""

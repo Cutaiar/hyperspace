@@ -90,6 +90,7 @@ from .media import publish
 from .params import Kind, Param, Registry, build_registry, dial_id, part_of
 from .pointer import Through, deck_number
 from .surface import Command, learns
+from .surface.streams import METERS
 from .ui_client import ParamView
 from .ui_diagram import EDGE  # the desk and pad column's gutter (panel_w)
 from .view import RED as RED_RGB
@@ -1321,13 +1322,11 @@ class Panel:
         """Let go of what the panel holds outside Python: the GRAPH page's
         node editor context (ui_graph.py). app.py calls it on
         quit and on ⌘R, before imgui shuts down; a panel that never drew
-        the page holds none — the GRAPH canvas's tap (`canvas_tap`)
-        and the pad drawings' NanoVG (ui_pad_nvg) go with it,
-        while the control window's GL is up. Safe to call twice."""
+        the page holds none — the pad drawings' NanoVG (ui_pad_nvg) goes
+        with it, while the control window's GL is up (the GRAPH canvas's
+        tap, `canvas_tap`, is app.py's to close after it). Safe to call
+        twice."""
         ui_graph.close(self)
-        tap, self.canvas_tap = getattr(self, "canvas_tap", None), None
-        if tap is not None:
-            tap.close()
         from . import ui_pad_nvg
         ui_pad_nvg.close(self)
 
@@ -2477,28 +2476,36 @@ class Panel:
 
     # ---- meters ----
 
-    def meters(self, dt: float, lst) -> None:
-        """Analyzer `lst`'s meters (`audio.Listener`): a bar per band, its
-        input and its output, a click opening that band's strip. On the
-        analyzer the desk controls (`Control.lst`), a meter has
-        ``band.select``'s menu, so a desk control learns from it."""
+    def meters(self, dt: float, role: str) -> bool:
+        """Analyzer `role`'s meters, off the client's meters feed
+        (``meters@<role>``, `surface.streams`): a bar per band, its input and
+        its output, a click opening that band's strip (``open_band``). On the
+        analyzer the desk controls, a meter has ``band.select``'s menu, so a
+        desk control learns from it, and a click sets it. False, drawing
+        nothing, while the feed has no such analyzer."""
+        c = ui_client.of(self)
+        m = c.entry(f"{METERS}{role}") if c is not None else None
+        said = c.analyzer(role) if m is not None else None
+        if said is None:
+            return False
+        sel_v = c.view("band.select") if said["controls"] else None
         # meter geometry per the reference (.meters / .meter .bar CSS):
         # six full-width bars, 4 px apart, 78 px tall, two columns inside
         # with a 1 px gap; red zone panes stack above the knee and nominal
         # lines so the bar reads as working range / headroom / peak zone.
-        a = lst.chain
-        ctl = self.control.lst is lst and self.reg.get("band.select") is not None
-        selb = self.control.selected(lst.id, a.n)
-        pin_in = self.__dict__.setdefault("_pins", {}).setdefault((lst.id, 0), [0.0] * N_MAX)
-        pin_out = self._pins.setdefault((lst.id, 1), [0.0] * N_MAX)
+        names, inp, out, edges = m["names"], m["inp"], m["out"], m["edges"]
+        ctl = sel_v is not None
+        selb = said["open"]
+        pin_in = self.__dict__.setdefault("_pins", {}).setdefault((role, 0), [0.0] * N_MAX)
+        pin_out = self._pins.setdefault((role, 1), [0.0] * N_MAX)
         dl = imgui.get_window_draw_list()
         origin = imgui.get_cursor_screen_pos()
         gap, mh = 4.0, 78.0
-        n = a.n   # the analyzer's N bands; the strip draws whatever it has
+        n = len(names)   # the analyzer's N bands; the strip draws whatever it has
         bw = (imgui.get_content_region_avail().x - (n - 1) * gap) / n
         zone = u32(imgui.ImVec4(1.0, 43 / 255, 43 / 255, 0.07))
         blink = (imgui.get_time() % 0.62) < 0.31  # the 620 ms annunciator
-        for i, name in enumerate(a.band_names):
+        for i, name in enumerate(names):
             x0 = origin.x + i * (bw + gap)
             y1 = origin.y + mh
             sel = i == selb
@@ -2510,7 +2517,7 @@ class Panel:
                     zone,
                 )
             for col, (val, pin) in enumerate(
-                ((a.inp[i], pin_in), (a.out[i], pin_out))
+                ((inp[i], pin_in), (out[i], pin_out))
             ):
                 colw = (bw - 2 - 1) / 2  # 1 px frame each side, 1 px between
                 cx0 = x0 + 1 + col * (colw + 1)
@@ -2543,41 +2550,42 @@ class Panel:
             )
             # click to select
             imgui.set_cursor_screen_pos(imgui.ImVec2(x0, origin.y))
-            if imgui.invisible_button(f"##meter.{lst.id}.{i}", imgui.ImVec2(bw, mh)):
+            if imgui.invisible_button(f"##meter.{role}.{i}", imgui.ImVec2(bw, mh)):
                 if ctl:
-                    self.reg["band.select"].set(i)
+                    self._choose(sel_v, i)
                 else:
-                    self.control.sel[lst.id] = i
+                    c.send(Command("open_band", role, {"band": i}), label=f"open band {name}")
             if imgui.is_item_hovered():
-                lo, hi = a.edges(i)
-                tooltip(f"{name} {lo:.0f}–{hi:.0f} Hz{self._lane_plane(i, f'lane@{lst.id}')}")
+                lo, hi = edges[i]
+                tooltip(f"{name} {lo:.0f}–{hi:.0f} Hz{self._lane_plane(i, f'lane@{role}')}")
             if ctl:
                 # every meter has the menu, each under its own
                 # key, so no two popups share an id with each other or with the
                 # band combo's
-                self._ctx(self.reg["band.select"], f".{i}")
-                self._learn_frame(self.reg["band.select"])   # armed from a meter: framed on it
+                self._ctx(sel_v, f".{i}")
+                self._learn_frame(sel_v)   # armed from a meter: framed on it
         # band tags, centred under their bars, in the micro face — smaller
         # where the widest would touch its neighbour (a narrow pane), and
         # the ones that still would left out: a meter's hover names its band
         def widest(px: float) -> float:
             imgui.push_font(_FONTS["micro"], px)
-            w = max((imgui.calc_text_size(name).x for name in a.band_names), default=0.0)
+            w = max((imgui.calc_text_size(name).x for name in names), default=0.0)
             imgui.pop_font()
             return w
         imgui.push_font(_FONTS["micro"], tag_px(widest, bw + gap - TAG_GAP))
         right = origin.x + n * bw + (n - 1) * gap
         spans = []
-        for i, name in enumerate(a.band_names):
+        for i, name in enumerate(names):
             tw = imgui.calc_text_size(name).x
             x = origin.x + i * (bw + gap) + (bw - tw) / 2
             x = max(min(x, right - tw), origin.x)
             spans.append((x, x + tw))
         for i in tags_shown(spans, selb):
             imgui.set_cursor_screen_pos(imgui.ImVec2(spans[i][0], origin.y + mh + 4))
-            imgui.text_colored(RED if i == selb else DIM, a.band_names[i])
+            imgui.text_colored(RED if i == selb else DIM, names[i])
         imgui.pop_font()
         imgui.set_cursor_screen_pos(imgui.ImVec2(origin.x, origin.y + mh + 4 + FONT_MICRO + 4))
+        return True
 
     # ---- main draw: GRAPH and its side pane · footer ----
 
@@ -2689,7 +2697,8 @@ class Panel:
         learn's count of things said, so the same refusal twice shows
         twice. The fifth is a page's own warning, said through the panel's
         client (`PanelClient.warn`), in the warning colour, keyed by its
-        count. `_msg["key"]` names whose line is up."""
+        count; the sixth a page's own news (`PanelClient.note`), keyed the
+        same way. `_msg["key"]` names whose line is up."""
         now = time.monotonic() if now is None else now
         st = self.__dict__.setdefault(     # (a Panel from before a hot reload has none)
             "_msg", {"seen": None, "text": "", "warn": False, "at": -MESSAGE_S})
@@ -2703,10 +2712,11 @@ class Panel:
                "warning": (getattr(lib, "warning", "") or "", said.get("warning", 0)),
                "undo": (getattr(u, "status", "") or "", getattr(u, "said_at", 0.0)),
                "learn": (getattr(lrn, "last", "") or "", getattr(lrn, "said_n", 0)),
-               "page": (getattr(client, "warning", "") or "", getattr(client, "warned", 0))}
+               "page": (getattr(client, "warning", "") or "", getattr(client, "warned", 0)),
+               "note": (getattr(client, "noted", "") or "", getattr(client, "noted_n", 0))}
         seen, st["seen"] = st["seen"], cur
         if seen is not None:
-            for key in ("status", "warning", "undo", "learn", "page"):   # the later wins a tie
+            for key in ("status", "warning", "undo", "learn", "page", "note"):  # the later wins a tie
                 text, was = cur[key][0], seen.get(key, cur[key])  # (no such key before a reload)
                 if not isinstance(was, tuple):             # remembered before a hot reload
                     was = (was, cur[key][1])

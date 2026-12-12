@@ -395,6 +395,14 @@ class _Closer:
         self.fn()
 
 
+def _close_tap(panel) -> None:
+    """The GRAPH canvas's tap (`outputs.CanvasTap`, `panel.canvas_tap`) let go,
+    once: a second call finds none."""
+    tap, panel.canvas_tap = getattr(panel, "canvas_tap", None), None
+    if tap is not None:
+        tap.close()
+
+
 def close_all(audio, *adapters) -> None:
     """Every optional adapter's `close()` — the device registry (every
     device, the pad included), the dream worker — then the
@@ -2866,6 +2874,10 @@ def main(argv: list[str] | None = None) -> None:
         on.loaded_patch.listeners.append(lambda name, on=on: fade.ask_warm(on))
     dream_check(deck, loaded_patch.current)          # the startup loadable patch has already landed
 
+    # both exits let go of the GRAPH canvas's tap after the panel, while the control
+    # window's GL is up
+    canvas_tap = _Closer(lambda: _close_tap(panel))
+
     # both exits close the publishers, in the root's context
     publishers = _Closer(lambda: _close_each((lambda: _close_publishers(root_win, slots),
                                               recorder.close,
@@ -2889,7 +2901,8 @@ def main(argv: list[str] | None = None) -> None:
                 renderer=deck.renderer, panel=panel, reloader=reloader,
                 render_current=lambda: glfw.make_context_current(root_win),
                 draw_render=draw_render, draw_panel=draw_panel,
-                restart=lambda: _restart(audio, (watchdog, awake, panel, *host.adapters,
+                restart=lambda: _restart(audio, (watchdog, awake, panel, canvas_tap,
+                                                 *host.adapters,
                                                  publishers, segmenters,
                                                  *([display_list] if display_list else []),
                                                  *([surface_list] if surface_list else [])), impl,
@@ -2996,7 +3009,7 @@ def main(argv: list[str] | None = None) -> None:
         _quiet(display_list.close)
     if surface_list is not None:
         _quiet(surface_list.close)
-    close_all(audio, watchdog, awake, panel, *host.adapters, publishers, segmenters)
+    close_all(audio, watchdog, awake, panel, canvas_tap, *host.adapters, publishers, segmenters)
     impl.shutdown()
     _destroy_windows(all_windows())   # every window before terminate: the exit crash
     glfw.terminate()

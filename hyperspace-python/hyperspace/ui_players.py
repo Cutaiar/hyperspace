@@ -368,9 +368,9 @@ def _say(panel, st: dict, words: str, error: str = "", *, takes_back: bool = Fal
     elif takes_back:
         words = f"{words} ⌘Z takes it back."
     st["said"], st["said_warn"] = words, bool(error)
-    lib = getattr(panel, "library", None)
-    if lib is not None and hasattr(lib, "say"):
-        lib.say(**({"warning": words} if error else {"status": words}))
+    client = ui_client.of(panel)
+    if client is not None:
+        (client.warn if error else client.note)(words)
 
 
 def _told(panel, say, refused: str, reply) -> None:

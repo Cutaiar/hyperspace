@@ -402,7 +402,6 @@ def field(panel, k, key: str, rect, label: str, value: float, lo: float, hi: flo
     if changed:
         if not math.isfinite(v):            # a typed "nan" or "inf" writes nothing
             return Reading(False, value, bool(active), False)
-        undo.by_hand(True)
         v = min(max(round(v) if whole else v, lo), hi)
     return Reading(bool(changed), float(v), bool(active), bool(let_go))
 
