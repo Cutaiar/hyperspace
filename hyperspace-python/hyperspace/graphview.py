@@ -3141,7 +3141,7 @@ def group_verb(e: Edit, verb: str, gid: str, args: Mapping[str, Any]) -> str | d
                 why = e.wire_taking_over(plan)
         finally:
             e.push = push
-        if not steps:
+        if not steps or (not e.dry and not e.said):    # nothing to wire, or the landing refused
             return why or NOTHING_OPEN.format(name=gid)
         return {"refused": why or ""}
     return why if why is not None else {}

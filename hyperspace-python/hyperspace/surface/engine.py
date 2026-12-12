@@ -887,7 +887,7 @@ class Surface:
         if batch.dry:
             return self._reply(deck, dry=True,
                                results=[{"id": cmd.id, "verb": cmd.verb} for cmd in batch.commands])
-        named = next((x.label for x in landings if getattr(x, "label", "")), "")
+        named = getattr(landings[0], "label", "") if len(landings) == 1 else ""
         label = (f"{c.id}: {batch.label or named}" if batch.label or named
                  else f"{c.id}: {_summary(batch)}" if batch.commands else f"{c.id}: {batch.gesture}")
         pushed: list[Any] = []

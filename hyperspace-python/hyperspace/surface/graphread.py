@@ -110,20 +110,27 @@ def group(surface: Any, by: Any, deck: Any, gid: str) -> dict[str, Any] | None:
 
 
 def take_over(surface: Any, by: Any, deck: Any, gid: str) -> dict[str, Any] | None:
-    """What group `gid`'s take-over chip would do (`graphview.take_over_values`),
-    or None: no chip. Read afresh only when the section or the groups moved
+    """What group `gid`'s take-over chip would do (`graphview.take_over_values`,
+    a window by its name), or None: no chip. Read afresh only when the
+    section, the groups or the windows' names moved
     (a trial read is not paid every frame); a press is checked again as it
     lands."""
     lp = getattr(deck, "loaded_patch", None)
     spec = getattr(getattr(lp, "graph", None), "spec", None)
     if spec is None:
         return None
+    slots = surface.outputs if surface.outputs is not None else getattr(deck, "outputs", None)
+    slots = slots or ()
     kept = surface.__dict__.setdefault("take_over_reads", {})
-    at, key = (by.id, id(deck)), (gid, graphview.groups_key(getattr(lp, "groups", None)))
+    at = (by.id, id(deck))
+    key = (gid, graphview.groups_key(getattr(lp, "groups", None)),
+           tuple(str(getattr(s, "name", s)) for s in slots))
     held = kept.get(at)
     if held is not None and held[0] is spec and held[1] == key:
         return held[2]
-    got = graphview.take_over_values(surface.spawn_edit(deck).take_over_of(gid))
+    e = surface.spawn_edit(deck)
+    e.slots = slots                     # (a window's name, in the chip's words)
+    got = graphview.take_over_values(e.take_over_of(gid))
     kept.pop(at, None)
     kept[at] = (spec, key, got)
     while len(kept) > KEPT:
