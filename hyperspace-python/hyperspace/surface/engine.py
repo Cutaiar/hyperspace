@@ -48,9 +48,8 @@ from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import is_macro
-from . import learns
+from . import learns, pictures
 from . import library as libverbs
-from . import pictures
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
     ALONE,

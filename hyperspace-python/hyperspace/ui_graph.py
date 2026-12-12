@@ -694,19 +694,34 @@ def _id(st: dict, name: str) -> int:
 
 # ---------------------------------------------------------------- the model, per frame
 
-def _layouts(panel) -> tuple[dict | None, dict | None]:
-    """(the loaded patch's layout map, the open show's), the live dicts —
-    None where the panel has no library."""
+def _owners(panel) -> tuple:
+    """(the loaded patch, the open show): the owners of the engine's two layout
+    maps — None where the panel has no library."""
     lib = getattr(panel, "library", None)
-    loaded_patch = getattr(lib, "loaded_patch", None)
-    project = getattr(lib, "install", None)
-    pre = getattr(loaded_patch, "layout", None) if loaded_patch is not None else None
-    if loaded_patch is not None and pre is None:
-        pre = loaded_patch.layout = {}
-    show = getattr(project, "layout", None) if project is not None else None
-    if project is not None and show is None:
-        show = project.layout = {}
-    return pre, show
+    return getattr(lib, "loaded_patch", None), getattr(lib, "install", None)
+
+
+def own_layout(panel) -> ui_client.Layout:
+    """This panel's own layout (`ui_client.layout_of`)."""
+    return ui_client.layout_of(panel)
+
+
+def _layouts(panel) -> tuple[dict | None, dict | None]:
+    """(the loaded patch's layout map, the open show's) as this panel has
+    them (`ui_client.Layout.placed`), to read — None where the panel has no
+    library. A position is written by `_put`."""
+    own = own_layout(panel)
+    pre, show = _owners(panel)
+    return (None if pre is None else own.placed(pre),
+            None if show is None else own.placed(show))
+
+
+def _put(panel, n: graphview.VNode, xy) -> None:
+    """Node `n` put at `xy` (layout units) on this panel alone: in its own
+    layout over the map the node lives in (`_home_owner`)."""
+    owner = _home_owner(panel, n)
+    if owner is not None:
+        own_layout(panel).put(owner, n.id, xy)
 
 
 def view_of(panel) -> graphview.View | None:
@@ -866,18 +881,14 @@ def shown(st: dict, n: graphview.VNode) -> list[graphview.VPort]:
 
 
 def forget(panel, view: graphview.View) -> None:
-    """The tidy: every position of `view`'s nodes forgotten, in the loadable patch's
-    map and the show's — one undo step (the library's marks carry both
-    maps), so ⌘Z puts them back."""
-    pre, show = _layouts(panel)
-    ids = {n.id for n in view.nodes}
-    if not any(k in ids for m in (pre, show) if m for k in m):
-        return
-    undo.push("tidy the graph", load=True)
-    for m in (pre, show):
-        if m:
-            for nid in [k for k in m if k in ids]:
-                del m[nid]
+    """The tidy: every position of `view`'s nodes forgotten on this panel,
+    over the loadable patch's map and the show's. The panel's own layout: no
+    undo step, and no other panel's positions move."""
+    own = own_layout(panel)
+    ids = [n.id for n in view.nodes]
+    for owner in _owners(panel):
+        if owner is not None:
+            own.forget(owner, ids)
 
 
 TIDIED = "laid out {n} nodes"
@@ -915,12 +926,11 @@ def tidied(view: graphview.View) -> str:
 def tidy(panel, st: dict, view: graphview.View) -> str:
     """The head's **tidy** (it always does something you can
     see, or says why not): every position on the
-    canvas forgotten (`forget`, one undo step), every node laid out again
+    canvas forgotten (`forget`, this panel's alone), every node laid out again
     by its cables at the size it has — and the head says
     what it did (`tidied`: "laid out 36 nodes · 12 idle off the
     canvas"), or "already tidy" when nothing
-    moved. Which nodes are expanded is left as it is, so the undo of the
-    positions is the whole undo. The canvas itself does not move: the zoom and the
+    moved. Which nodes are expanded is left as it is. The canvas itself does not move: the zoom and the
     place you are looking at are yours, and a tidy under them lays the
     nodes out where they were laid out before."""
     before = dict(st["applied"])
@@ -2484,8 +2494,10 @@ def _place(panel, st: dict, view: graphview.View) -> None:
         st["tidy"] = False
         tidy(panel, st, view)
     pre, show = _layouts(panel)
-    if st.get("layout_of") != id(pre):        # another preset: its own layout
-        st["layout_of"] = id(pre)
+    owner = _owners(panel)[0]
+    laid_for = (id(owner), getattr(owner, "layout_serial", 0))
+    if st.get("layout_of") != laid_for:       # another preset, or a load: its own layout
+        st["layout_of"] = laid_for
         st["sat"] = {}
     sat = st.setdefault("sat", {})
     px, py = panned(st)                        # the canvas as the fingers moved it (whole units)
@@ -2515,11 +2527,10 @@ def _place(panel, st: dict, view: graphview.View) -> None:
 
 
 def _moved(panel, st: dict, view: graphview.View) -> None:
-    """A node dropped somewhere new is saved where it lives (the loadable patch's
-    map or the show's, `graphview.home`) — once the mouse lets go."""
+    """A node dropped somewhere new is put there on this panel (`_put`, over
+    the map it lives in, `graphview.home`) — once the mouse lets go."""
     if imgui.is_mouse_down(imgui.MouseButton_.left):
         return
-    pre, show = _layouts(panel)
     applied = st["applied"]
     carried = _moved_groups(panel, st, view, applied)    # a group's drop first
     moves = []
@@ -2540,13 +2551,8 @@ def _moved(panel, st: dict, view: graphview.View) -> None:
         leave_groups(panel, list(left.values()))
     for n, now in moves:
         applied[n.id] = now
-        # (a node the loadable patch's map already places — a new
-        # loadable patch's All outputs — moves there, or that entry would hold it;
-        # a leaver was placed by `leave_groups`)
-        m = _home_map(n, pre, show)
-        if m is not None and n.id not in left:
-            px, py = panned(st)                 # saved in layout units, not panned ones
-            m[n.id] = [round(now[0] - px), round(now[1] - py)]
+        px, py = panned(st)                     # saved in layout units, not panned ones
+        _put(panel, n, (now[0] - px, now[1] - py))
         # (an effect or any picture node: the node the mouse went down on, let go
         # alone, as the drag lit it
         # — several selected nodes moved together only move; a member that
@@ -2565,11 +2571,15 @@ def _moved(panel, st: dict, view: graphview.View) -> None:
     st["press_plan"] = None
 
 
-def _home_map(n: graphview.VNode, pre: dict | None, show: dict | None) -> dict | None:
-    """The layout map node `n`'s position is saved in: the loadable patch's
-    for one of its own nodes, or one that map already places; else the
-    show's."""
-    return pre if graphview.home(n) == graphview.PATCH_SECTION or (pre and n.id in pre) else show
+def _home_owner(panel, n: graphview.VNode):
+    """The owner of the layout map node `n`'s position is saved in: the loaded
+    patch for one of its own nodes, or one its map already places (a new
+    loadable patch's All outputs); else the show."""
+    pre, show = _owners(panel)
+    if pre is not None and (graphview.home(n) == graphview.PATCH_SECTION
+                            or n.id in (own_layout(panel).placed(pre))):
+        return pre
+    return show
 
 
 def _canvas(panel, st: dict, view: graphview.View, size: imgui.ImVec2,
@@ -3719,19 +3729,14 @@ def set_open(panel, gid: str, on: bool) -> str | None:
     return None if e is None else _group_said(panel, e, e.set_open(gid, on))
 
 
-def move_group(panel, gid: str, delta, positions) -> str | None:
+def leave_group(panel, gid: str, nid: str) -> str | None:
     e = group_edit(panel)
-    return None if e is None else _group_said(panel, e, e.move_group(gid, delta, positions))
-
-
-def leave_group(panel, gid: str, nid: str, at=None) -> str | None:
-    e = group_edit(panel)
-    return None if e is None else _group_said(panel, e, e.leave_group(gid, nid, at))
+    return None if e is None else _group_said(panel, e, e.leave_group(gid, nid))
 
 
 def leave_groups(panel, moves) -> str | None:
     """Members dropped out of their regions together — ``(group id, node
-    id, at)`` each — one undo step (`Edit.leave_groups`)."""
+    id)`` each — one undo step (`Edit.leave_groups`)."""
     e = group_edit(panel)
     return None if e is None else _group_said(panel, e, e.leave_groups(moves))
 
@@ -3792,11 +3797,12 @@ def group_tip(panel, view: graphview.View, g) -> str:
     return "\n".join(lines)
 
 
-def _laid(panel, st: dict, nid: str):
+def _laid(panel, st: dict, nid: str, maps: tuple | None = None):
     """Where node `nid` sits in layout units: the loadable patch's or the show's
-    position, else where the canvas put it, else its place in the layout —
-    or, in hand, where the pointer has it (`_carry`)."""
-    pre, show = _layouts(panel)
+    position as this panel has them (`maps`: `_layouts`, read once by a caller
+    asking for many), else where the canvas put it, else its place in the
+    layout — or, in hand, where the pointer has it (`_carry`)."""
+    pre, show = maps if maps is not None else _layouts(panel)
     for m in ((st.get("carry") or {}).get("at"), pre, show, st.get("sat"), st["auto"][1].nodes if st.get("auto") else None):
         if m and m.get(nid) is not None:
             return m[nid]
@@ -3826,8 +3832,9 @@ def _place_groups(panel, st: dict, view: graphview.View, applied: dict,
     open one's title over its members' region — and, while that title is
     dragged, its members follow it on the canvas (written on the drop:
     `_moved_groups`)."""
+    maps = _layouts(panel)
     for g in view.groups:
-        laid = {m.id: _laid(panel, st, m.id) for m in g.members}
+        laid = {m.id: _laid(panel, st, m.id, maps) for m in g.members}
         laid = {k: v for k, v in laid.items() if v is not None}
         if not laid:
             continue
@@ -3857,8 +3864,8 @@ def _place_groups(panel, st: dict, view: graphview.View, applied: dict,
 
 def _moved_groups(panel, st: dict, view: graphview.View, applied: dict) -> set[str]:
     """A group's node (folded) or title (open) dropped somewhere new: every
-    member moved by the same delta, in the loadable patch's layout — one undo step
-    (`Edit.move_group`). Returns the members it moved (their drop is this
+    member moved by the same delta on this panel (`_put`; a group has no
+    position of its own). Returns the members it moved (their drop is this
     one, not theirs)."""
     moved: set[str] = set()
     for g in view.groups:
@@ -3870,8 +3877,11 @@ def _moved_groups(panel, st: dict, view: graphview.View, applied: dict) -> set[s
             continue
         applied[nid] = now
         dx, dy = now[0] - was[0], now[1] - was[1]
-        laid = {m.id: _laid(panel, st, m.id) for m in g.members}
-        move_group(panel, g.id, (dx, dy), {k: v for k, v in laid.items() if v is not None})
+        maps = _layouts(panel)
+        for m in g.members:
+            xy = _laid(panel, st, m.id, maps)
+            if xy is not None:
+                _put(panel, m, (float(xy[0]) + dx, float(xy[1]) + dy))
         for m in g.members:
             a = applied.get(m.id)
             if a is not None:
@@ -3881,14 +3891,12 @@ def _moved_groups(panel, st: dict, view: graphview.View, applied: dict) -> set[s
 
 
 def _left_group(st: dict, view: graphview.View, n: graphview.VNode,
-                now: tuple[float, float], applied: dict
-                ) -> tuple[str, str, tuple[float, float]] | None:
+                now: tuple[float, float], applied: dict) -> tuple[str, str] | None:
     """Node `n`, an open group's member, dropped at `now` (canvas units):
     when its rect lies wholly outside the region its group had before the
     drag (`graphview.leaves`, over `applied`: where each member was), it
-    leaves the group — (the group's id, its id, its new position in layout
-    units) for `Edit.leave_groups`, which `_moved` calls once for every
-    leaver of the drop. None when it stays."""
+    leaves the group — (the group's id, its id) for `Edit.leave_groups`,
+    which `_moved` calls once for every leaver of the drop. None when it stays."""
     g = graphview.group_of(view, n.id)
     if g is None or not g.open:
         return None
@@ -3896,8 +3904,7 @@ def _left_group(st: dict, view: graphview.View, n: graphview.VNode,
     w, h = _size(st, n.id)
     if not graphview.leaves(group_area(st, g, before), (now[0], now[1], now[0] + w, now[1] + h)):
         return None
-    px, py = panned(st)
-    return g.id, n.id, (now[0] - px, now[1] - py)
+    return g.id, n.id
 
 
 def _region(st: dict, g) -> None:
@@ -4374,7 +4381,8 @@ def save_patch(panel, gid: str, name: str, note: str = "") -> str | None:
     e = group_edit(panel)
     if e is None:
         return None
-    why = _group_said(panel, e, e.save_patch(gid, name, note))
+    with ui_loadable.saved_by(panel):
+        why = _group_said(panel, e, e.save_patch(gid, name, note))
     if why is None:
         st = _state(panel)
         st["patch_form"], st["patch_list"] = None, None
@@ -6708,16 +6716,26 @@ def insert_modifier(panel, cable: graphview.VCable, kind: str):
 
 def _place_new(panel, nid: str, at) -> None:
     """A node the picker made: revealed (`reveal_node`) and, when
-    the picker opened at a point, put there (the loadable patch's layout:
-    modifiers and macros are the loadable patch's) — and picked up
+    the picker opened at a point, put there: a node new to the loadable
+    patch's map there, the place every panel starts it at (modifiers and
+    macros are the loadable patch's); one already placed on this panel alone
+    (`ui_client.Layout`) — and picked up
     (`pick_up`) when that point is the add menu's (`InHand`)."""
     reveal_node(_state(panel), nid)
+    owner = _owners(panel)[0]
     pre, _ = _layouts(panel)
     placed = pre is not None and pre.get(nid) is not None
     # (in hand, a node that has a place keeps it until it is put down)
-    if at and pre is not None and not (placed and isinstance(at, InHand)):
+    if at and owner is not None and not (placed and isinstance(at, InHand)):
         px, py = panned(_state(panel))          # the menu's point is the panned canvas's
-        pre[nid] = [round(at[0] - px), round(at[1] - py)]
+        xy = [round(at[0] - px), round(at[1] - py)]
+        engine = getattr(owner, "layout", None)
+        if engine is None:
+            engine = owner.layout = {}
+        if nid in engine or nid in own_layout(panel).mine(owner):
+            own_layout(panel).put(owner, nid, xy)    # one already placed: moved on this panel
+        else:
+            engine[nid] = xy                    # a new node: the place every panel starts it at
     if isinstance(at, InHand):
         pick_up(panel, [nid])
 
@@ -6770,28 +6788,27 @@ def _hand_of(panel) -> tuple:
     across both (every deck has channel a), so a hand is only ever carried
     or put down where it was picked up."""
     pointer = getattr(getattr(panel, "meta", None), "panel_pointer", None)
-    return (getattr(pointer, "deck", None), _layouts(panel)[0])
+    owner = _owners(panel)[0]
+    return (getattr(pointer, "deck", None), owner, getattr(owner, "layout_serial", 0))
 
 
 def _same_hand(panel, held: dict) -> bool:
     of, now = held["of"], _hand_of(panel)
-    return of[0] is now[0] and of[1] is now[1]
+    return of[0] is now[0] and of[1] is now[1] and of[2] == now[2]
 
 
 def put_down(panel, st: dict) -> None:
-    """The nodes in hand left where they are: each one's place saved in the
-    map it lives in (`_home_map`), in layout units, and the hand empty. A
-    hand picked up on another deck or patch is emptied and nothing written."""
+    """The nodes in hand left where they are, on this panel (`_put`, in
+    layout units), and the hand empty. A hand picked up on another deck or
+    patch is emptied and nothing written."""
     held, st["carry"] = st.get("carry"), None
     view = st.get("view")
     if held is None or view is None or not _same_hand(panel, held):
         return
-    pre, show = _layouts(panel)
-    for nid, (x, y) in held["at"].items():
+    for nid, xy in held["at"].items():
         n = view.node(nid)
-        m = _home_map(n, pre, show) if n is not None else None
-        if m is not None:
-            m[nid] = [round(x), round(y)]
+        if n is not None:
+            _put(panel, n, xy)
 
 
 def _carry(panel, st: dict, view: graphview.View) -> None:
@@ -6811,13 +6828,14 @@ def _carry(panel, st: dict, view: graphview.View) -> None:
     px, py = panned(st)
     fold = graphview.folded(view)
     at, boxes, groups = {}, [], {}
+    maps = _layouts(panel)
     for nid in held["ids"]:
         n = view.node(nid)
         if n is None or not (nid in fold or drawn_node(st, n)):
             continue
         # (where it was laid when it was made, a place the canvas gave it
         # included: a run's shape)
-        x, y = _laid(panel, st, nid) or (0.0, 0.0)
+        x, y = _laid(panel, st, nid, maps) or (0.0, 0.0)
         at[nid] = (float(x), float(y))
         if nid in fold:
             groups.setdefault(fold[nid].id, []).append(at[nid])
