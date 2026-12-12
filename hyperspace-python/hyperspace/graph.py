@@ -4476,7 +4476,7 @@ class MatteNode(Node):
     OUTPUT = MASK
     TIMED = True
     MADE = "#mask"            # where this frame's mask is kept (`mask_made`)
-    refused = ""              # why it makes no mask, in words (`graphview.mask_words`)
+    refused = ""              # why it makes no mask, in words (`graphmodel.mask_words`)
 
     def __init__(self, name: str, image: Node | None = None, after: tuple[Node, ...] = ()):
         super().__init__(name, after, image=image)
@@ -4908,7 +4908,7 @@ class HandMaskNode(Node):
     OUTPUT = MASK
     TIMED = True
     MADE = "#mask"            # where this frame's mask is kept (`mask_made`)
-    refused = ""              # why it passes nothing, in words (`graphview.mask_words`)
+    refused = ""              # why it passes nothing, in words (`graphmodel.mask_words`)
 
     def __init__(self, name: str, hands: Node | None = None, after: tuple[Node, ...] = (),
                  camera: str | None = None):
@@ -5196,7 +5196,7 @@ class SegmentNode(Node):
     OUTPUT = MASK
     TIMED = True
     MADE = "#matte"           # where this frame's matte is kept (`mask_made`)
-    refused = ""              # why it makes no matte, in words (`graphview.mask_words`)
+    refused = ""              # why it makes no matte, in words (`graphmodel.mask_words`)
 
     def __init__(self, name: str, image: Node | None = None, after: tuple[Node, ...] = ()):
         super().__init__(name, after, image=image)

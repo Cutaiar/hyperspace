@@ -5095,11 +5095,12 @@ def _new_instance(spec, file: str) -> int:
 
 
 def _set_after_landing(edit: Edit, name: str, **values) -> None:
-    """Effect `name`'s params `values` (`<name>.<key>`) set after the
+    """Node `name`'s params `values` (`<name>.<key>`) set after the
     landing that declared them, in the same undo step (the step `_land`
     pushed is still open this frame, so an undo puts each value back with
-    the graph): the switch-on (`_switch_on`), the feedback starter's fade
-    level. Nothing to do with no registry to hand (a stand-in section); a
+    the graph): an effect's switch-on (`_switch_on`), the feedback
+    starter's fade level, the hands-over starter's composites' over alpha.
+    Nothing to do with no registry to hand (a stand-in section); a
     key the registry has no param for is skipped."""
     reg = getattr(edit.graph, "reg", None) or edit.reg
     if reg is None or edit.dry:
