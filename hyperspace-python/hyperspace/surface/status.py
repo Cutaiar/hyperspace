@@ -183,4 +183,5 @@ def dream_rate(deck: Any) -> float:
     second (its ``stats()["hz"]``); 0.0 with no worker."""
     worker = getattr(getattr(getattr(deck, "renderer", None), "fx", None), "dream_source", None)
     stats = getattr(worker, "stats", None)
-    return float(stats().get("hz", 0.0)) if callable(stats) else 0.0
+    said = stats() if callable(stats) else None
+    return float(said.get("hz", 0.0)) if isinstance(said, dict) else 0.0
