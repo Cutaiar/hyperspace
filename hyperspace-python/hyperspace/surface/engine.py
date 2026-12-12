@@ -48,7 +48,7 @@ from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import is_macro
-from . import learns
+from . import effects, learns
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import ALONE, GRAPH_VERBS, LEARN_VERBS, NO_ID, UNITS, Batch, Command, Reply, finite
 from .glide import Glide, Hold
@@ -219,6 +219,17 @@ class Surface:
         """The id a Learn is armed on, on `by`'s deck (`read.learning`); None:
         none is. What marks a control the feed does not watch (a trigger)."""
         return learning(self, by)
+
+    def effect(self, by: Client, name: Any) -> dict[str, Any] | Refusal:
+        """Effect node `name` of `by`'s deck (`effects.effect`): its file,
+        label, tip, params, pads, its file's error, and whether the faces
+        draw. Refused with no renderer, or no such node."""
+        return effects.effect(self.deck_of(by), name)
+
+    def effect_ends(self, by: Client) -> list[list[Any]]:
+        """Where the effects of `by`'s deck's loaded graph end
+        (`effects.ends`): ``[title, [effect ids]]`` in the strip's order."""
+        return effects.ends(self.deck_of(by))
 
     def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
         """What changed of `by`'s watched ids since it last took them."""

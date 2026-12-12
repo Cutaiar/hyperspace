@@ -240,7 +240,8 @@ def test_one_rule_for_running_with_no_input():
     it says (`_Build._effect`), `unfed` leaves exactly those out, so GRAPH and
     the FX pane say "fed by nothing" of exactly what the builder leaves
     dormant — a picture effect as a field op."""
-    from hyperspace import graphview, ui_fx
+    from hyperspace import graphview
+    from hyperspace.surface import effects
 
     assert G.runs_unfed("rings") and G.runs_unfed("point.2") and G.runs_unfed("mandel")
     assert G.runs_unfed("mandel.1.slot.2")             # (a generator's slot)
@@ -259,15 +260,15 @@ def test_one_rule_for_running_with_no_input():
         assert (pic in g.dormant) is not runs, (pic, g.dormant)
         assert (pic in G.unfed(spec)) is not runs and (pic in G.hungry(spec)) is not runs
         assert (name in graphview.unreached(spec)) is not runs
-        grouped = dict(ui_fx.groups(spec))
-        assert (name in grouped.get(ui_fx.UNFED, ())) is not runs, grouped
+        grouped = dict(effects.groups(spec))
+        assert (name in grouped.get(effects.UNFED, ())) is not runs, grouped
         if not runs:
             assert g.dormant[pic] == f"{pic} is fed by nothing here: wire its input"
-            assert not [t for t, ns in grouped.items() if name in ns and t != ui_fx.UNFED]
+            assert not [t for t, ns in grouped.items() if name in ns and t != effects.UNFED]
     # wired to nothing at all, it reaches nothing, fed or not
     alone = _spec(wired(nodes=("wave",)))
     assert "wave.1.slot.1" in G.unfed(alone) and not G.hungry(alone)
-    assert dict(ui_fx.groups(alone)) == {ui_fx.UNREACHED: ["wave.1"]}
+    assert dict(effects.groups(alone)) == {effects.UNREACHED: ["wave.1"]}
 
 
 def test_a_generators_every_slot_runs_fed_by_nothing():

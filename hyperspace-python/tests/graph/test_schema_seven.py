@@ -19,10 +19,11 @@ import json
 
 import pytest
 
-from hyperspace import framewords, graphview, loadable, ui_fx
+from hyperspace import framewords, graphview, loadable
 from hyperspace import graph as G
 from hyperspace.headless import make_app
 from hyperspace.outputs import OutputDraw, Switches
+from hyperspace.surface import effects as fx_ends
 from tools.migration import graphmigrate as M
 from tools.migration import loadables
 from tools.migration import oldsection as O
@@ -173,7 +174,7 @@ def test_an_effect_not_in_a_seven_section_is_absent_everywhere(tmp_path):
     assert any("unknown id" in n and "palette.1" in n for n in app.loaded_patch.notes)
     effects = {n.effect for n in _build(app).nodes.values() if isinstance(n, G.Effect)}
     assert effects == {"acid.1"}
-    listed = {name for _, names in ui_fx.groups(gs.spec) for name in names}
+    listed = {name for _, names in fx_ends.groups(gs.spec) for name in names}
     assert listed == {"acid.1"}
     assert not any(k.startswith("palette.1.") for k in app.loaded_patch.document("one-fx")["values"])
 

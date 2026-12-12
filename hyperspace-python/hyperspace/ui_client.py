@@ -12,7 +12,9 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   tip, range, taper, choices, fader marks) as the engine describes it,
   asked for by id and kept until an event says it may have changed; a
   `ParamView` is that description and the mirror's entry under the names a
-  `Param` gives them, so a widget's drawing reads either.
+  `Param` gives them, so a widget's drawing reads either. An effect node's
+  file and where the effects end are read the same way (`effect`,
+  `effect_ends`).
 - **Writing** (`send`): commands, landed whole by the engine as one undo step
   labelled ``panel: <label>`` (none for a param undo does not keep, a panel
   setting), in the scene-setter slot after the panel's frame: the write shows
@@ -186,6 +188,19 @@ class PanelClient:
         if rec["kind"] in ("trigger", "text"):    # nothing the feed watches: its Learn mark alone
             return ParamView(rec, None, armed=self.armed() == pid)
         return ParamView(rec, self.entry(pid))
+
+    def effect(self, name: str) -> dict[str, Any] | str:
+        """Effect node `name` as its strip reads it (`Surface.effect`): its
+        file, label, tip, params, pads, its file's error and whether the
+        faces draw; or the refusal's words (no renderer, no such node)."""
+        got = self.api.effect(self.me, name)
+        return got if isinstance(got, dict) else getattr(got, "words", str(got))
+
+    def effect_ends(self) -> list[list[Any]]:
+        """Where the effects of the loaded graph end (`Surface.effect_ends`):
+        ``[title, [effect ids]]``, in the order the strip says them."""
+        got = self.api.effect_ends(self.me)
+        return got if isinstance(got, list) else []
 
     def armed(self) -> str | None:
         """The id a Learn is armed on (`Surface.learning`), read once a frame."""
@@ -411,6 +426,17 @@ class ParamView:
         return float(self.e["eff"]) if self.e is not None else 0.0
 
     @property
+    def value(self) -> Any:
+        """The effective value in its own units, as `Param.value` gives it:
+        the base, or while a source rides it the effective norm mapped back
+        (to the feed's six places of the norm), the effective norm as the feed
+        last said it, so a write this frame shows there once the feed has it.
+        None: no entry."""
+        if self.e is None:
+            return None
+        return self._value_of_norm(self.eff_norm) if self.modulated else self.base
+
+    @property
     def modulated(self) -> bool:
         return bool(self.e is not None and self.e.get("modulated"))
 
@@ -498,8 +524,9 @@ def _buttons_down() -> bool:
 
 
 class _PanelDeck:
-    """The deck a panel's own client lands on: its registry and the Learn the
-    panel holds; no table, so no performer."""
+    """The deck a panel's own client lands on: its registry, and the Learn,
+    renderer, view and loaded patch the panel holds; no table, so no
+    performer."""
 
     table = router = None
 
@@ -509,6 +536,18 @@ class _PanelDeck:
     @property
     def learn(self) -> Any:
         return getattr(self.panel, "learn", None)
+
+    @property
+    def renderer(self) -> Any:
+        return getattr(self.panel, "renderer", None)
+
+    @property
+    def view(self) -> Any:
+        return getattr(self.panel, "view", None)
+
+    @property
+    def loaded_patch(self) -> Any:
+        return getattr(getattr(self.panel, "library", None), "loaded_patch", None)
 
 
 def frame(panel: Any) -> None:
