@@ -14,7 +14,10 @@ its lines show; an expanded interface has its analyzers drawn.
 
 A group of it is read beside it by value (`group`: what it waits for, its
 boundary in words, a spawn's renames and open pins), and what its take-over
-chip would do (`take_over`)."""
+chip would do (`take_over`).
+
+`dive(surface, by, name)` is where the view of shape node `name` is
+inside its fractal, as values: what the shape's side pane says of it."""
 
 from __future__ import annotations
 
@@ -22,6 +25,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from .. import devices as devmod
+from .. import graph as rgraph
 from .. import graphview
 from . import gamepads
 
@@ -50,7 +54,8 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
     devices = device_list(surface, deck)
     render = getattr(getattr(deck, "renderer", None), "_graph", None)
     lp = getattr(deck, "loaded_patch", None)
-    spec = getattr(getattr(lp, "graph", None), "spec", None)
+    gs = getattr(lp, "graph", None)
+    spec = getattr(gs, "spec", None)
     groups = getattr(lp, "groups", None)
     opened = frozenset(opened)
     open_ids = graphview.interfaces(devices, opened)
@@ -63,7 +68,9 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
         slots = surface.outputs if surface.outputs is not None else getattr(deck, "outputs", None)
         view = graphview.build(table, reg, router, devices, render, spec, slots=slots or (),
                                groups=groups, open_clusters=open_ids)
-        held = (key, view, graphview.values(view, pad=gamepads.drawn(surface, deck)), deck)
+        clouds = rgraph.cloud_roles(getattr(getattr(gs, "renderer", None), "cloud_source", None))
+        held = (key, view, graphview.values(view, pad=gamepads.drawn(surface, deck), clouds=clouds),
+                deck)
         kept.pop(at, None)
         kept[at] = held
         while len(kept) > KEPT:
@@ -149,3 +156,13 @@ def live(surface: Any, by: Any, deck: Any) -> graphview.View | None:
     if read(surface, by, deck, opened) is None:
         return None
     return surface.__dict__["graph_reads"][(by.id, id(deck))][1]
+def dive(surface: Any, by: Any, name: str) -> dict[str, Any] | None:
+    """Where the view of shape node `name` on `by`'s deck is inside its
+    fractal (`fractal.Dive`): ``path``, the cell of each level taken on the
+    way in, outermost first, and whether a grab holds the space (``inside``);
+    None for no such node or no dive."""
+    nodes = getattr(getattr(surface.deck_of(by), "view", None), "nodes", None)
+    got = getattr(nodes.get(name), "dive", None) if isinstance(nodes, dict) else None
+    if got is None:
+        return None
+    return {"path": [int(k) for k in got.path], "inside": bool(got.inside)}

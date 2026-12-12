@@ -18,7 +18,7 @@ from hyperspace.surface.refusal import BAD_COMMAND, ROLE
 PLAIN = (str, int, float, bool, type(None))
 MODEL = (graphmodel.VPort, graphmodel.VNode, graphmodel.VCable, graphmodel.VGroup,
          graphmodel.VCluster, graphmodel.NodeRef, graphmodel.RowRef, graphmodel.SubRef,
-         graphmodel.ModRef, graphmodel.WireRef)
+         graphmodel.ModRef, graphmodel.WireRef, graphmodel.NodeWords)
 
 
 @pytest.fixture()

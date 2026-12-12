@@ -9,7 +9,8 @@ writes.
 The panel is `PANEL`: the `ui*.py` modules and `hands/panel.py`.
 `graphview.py` is the engine's edit layer, so a call into it is an engine
 site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
-`fonts`, and `pinch`, the trackpad's input to the panel's windows) and the
+`fonts`, and `pinch` and `multitouch`, the trackpad's input to the panel's
+windows) and the
 control API (`API`: `surface`) are neither side. Every
 other module of the package is the engine; of it, a leaf of pure functions
 and constants (`PURE`: `motion`; the faces' patterns, `patterns`; a pad's
@@ -38,7 +39,12 @@ an attribute chain, a subscript or a call whose root is
 - a function parameter whose name is an engine object's (`PARAMS`: `router`,
   `table`, `view`);
 - a local bound from any of the above, in the same function (`p =
-  panel.reg.get(pid)` makes `p.set(v)` a site of `p`'s class).
+  panel.reg.get(pid)` makes `p.set(v)` a site of `p`'s class), but not
+  one bound from a call into a function of the same module whose return
+  annotation names plain values alone (`returns_values`: `-> list[int]`,
+  never a bare `-> dict` or `-> Any`), which hands back no engine object
+  whatever it was handed. The annotation is held to its body by the type
+  ratchet's pyright run.
 
 Inside a panel class other than `ui.Panel`, `self.reg` and its like
 (`SELF_HANDLES`) stand for the engine object of that name, unless the class
@@ -80,14 +86,14 @@ import ast
 import json
 import re
 import sys
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "hyperspace"
 SCHEMA = "hyperspace.panel-reach/2"
 
-LIBS = ("dkit", "imgui_gl", "fonts", "pinch")
+LIBS = ("dkit", "imgui_gl", "fonts", "pinch", "multitouch")
 # the control API: what the panel is meant to call, so a call into it is no reach
 API = ("surface",)
 BASELINE = Path(__file__).resolve().parent / "panel_reach_baseline.json"
@@ -275,6 +281,36 @@ def _chain(node: ast.AST) -> tuple[ast.AST, list[str]]:
             return node, names[::-1]
 
 
+# the return annotations' words that name plain values: a module's function annotated
+# with these alone returns the panel's own value, whatever it was handed
+SCALARS = frozenset({"int", "float", "str", "bool"})
+CONTAINERS = frozenset({"list", "tuple", "dict", "set", "frozenset"})
+
+
+def plain(node: ast.expr) -> bool:
+    """Does annotation `node` name plain values alone: a scalar (`SCALARS`),
+    None, a union of them, or a container (`CONTAINERS`) whose every element
+    type is named and plain (`list[int]`, `dict[str, tuple[int, ...]]`)? A
+    bare container (`dict`), `Any` or any other name could hold an engine
+    object, so it is not plain."""
+    if isinstance(node, ast.Name):
+        return node.id in SCALARS
+    if isinstance(node, ast.Constant):
+        return node.value is None or node.value is Ellipsis
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        return plain(node.left) and plain(node.right)
+    if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) \
+            and node.value.id in CONTAINERS:
+        args = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
+        return all(plain(a) for a in args)
+    return False
+
+
+def returns_values(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Is `fn` annotated to return plain values alone (`plain`)?"""
+    return fn.returns is not None and plain(fn.returns)
+
+
 class Scan(ast.NodeVisitor):
     """One panel module's sites."""
 
@@ -299,6 +335,7 @@ class Scan(ast.NodeVisitor):
         # ((module, name, lexical), line, caller): `lexical` for a bare name, resolved
         # against the caller's enclosing functions
         self.calls: list[tuple[tuple[str, str, bool], int, str]] = []
+        self.valued: set[str] = set()          # the module's functions that return plain values
 
     # imports ------------------------------------------------------------
     def _engine_of(self, absolute: str) -> str | None:
@@ -568,12 +605,20 @@ class Scan(ast.NodeVisitor):
     def _engine_in(self, value: ast.expr) -> tuple[str, str, list[str]] | None:
         """What a name bound from `value` stands for: `value`'s own root, else the first
         root inside it. A pure leaf's root stands for nothing (what it returns is the
-        panel's own value), so the search goes on past it."""
-        for sub in ast.walk(value):
+        panel's own value), so the search goes on past it; a call into a function of
+        this module that returns plain values (`returns_values`) stands for nothing either,
+        whatever it is handed, so the search skips it."""
+        todo = deque([value])
+        while todo:
+            sub = todo.popleft()
+            if (isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name)
+                    and sub.func.id in self.valued and self._local(sub.func.id) is None):
+                continue
             if isinstance(sub, ast.expr):
                 found = self._root_class(sub)
                 if found and not _pure(found[0]):
                     return found
+            todo.extend(ast.iter_child_nodes(sub))
         return None
 
     def _bind(self, t: ast.expr, value: ast.expr) -> None:
@@ -652,6 +697,8 @@ class Scan(ast.NodeVisitor):
         for node in ast.walk(tree):
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 self.visit(node)
+        self.valued = {s.name for s in tree.body
+                       if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)) and returns_values(s)}
         for stmt in tree.body:
             if not isinstance(stmt, (ast.Import, ast.ImportFrom)):
                 self.visit(stmt)

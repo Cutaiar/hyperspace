@@ -14,7 +14,7 @@ from support.routing import legacy6_routes
 from support.ui_shell import SHAPE_BODY, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
-from hyperspace import devices, graphview, routing, ui_client, ui_graph, ui_routing
+from hyperspace import devices, graphmodel, graphview, routing, ui_client, ui_graph, ui_routing
 from hyperspace.learn import (
     CANCEL,
     KEEP_BOTH,
@@ -375,7 +375,7 @@ def test_each_answer_to_the_pair_question_does_what_it_says(case, request):
 def _a_switched_off_route(rig, shell):
     panel, table = shell.panel, shell.table
     b = table.add(Binding("lfo:0", TARGET, "push", 0.5, enabled=False))
-    assert not ui_routing.asked(ui_routing._move_source(panel, ui_routing._route_of(panel, b),
+    assert not ui_routing.asked(ui_routing._move_source(panel, ui_routing._route_of(panel, graphmodel.row_key(b)),
                                                         UP_DOWN))
     assert ui_routing.route_asked(panel) is None
     assert b.source == UP_DOWN and not b.enabled

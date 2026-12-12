@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from support.graph_groups import spawned, state, watch, wires
+from support.graph_groups import save_as_patch, spawned, state, watch, wires
 from support.patches import ACID_WASH
 from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
@@ -147,23 +147,29 @@ def test_save_as_patch_writes_its_own_file_only(rig):
     gid = pre.groups[0]["id"]
     # one new file, and nothing else changed
     before = files(home)
-    assert ui_graph.save_patch(panel, gid, "my wash") is None
+    assert save_as_patch(panel, gid, "my wash") is None
     after = files(home)
     assert {k for k in after if before.get(k) != after[k]} == {"patches/my-wash.json"}
     assert set(before) <= set(after) and pre.groups[0]["patch"] == "my-wash"
-    # an update writes the same text
-    assert ui_graph.save_patch(panel, gid, "my wash") is None
+    # an update writes the same text, its form filled from the patch's own name and note
+    assert save_as_patch(panel, gid, "my wash", "soft") is None
+    ui_graph.open_patch_form(panel, SimpleNamespace(id=gid, name="the group", patch="my-wash"),
+                             update=True)
+    assert ui_graph._state(panel)["patch_form"] == [gid, "my wash", "soft"]
+    assert save_as_patch(panel, gid, "my wash") is None
+    after = files(home)
+    assert save_as_patch(panel, gid, "my wash") is None
     assert files(home) == after
     # another patch of that name is never replaced
     shutil.copy(ACID_WASH, home / PATCHES / "other.json")
     held = files(home)
-    assert ui_graph.save_patch(panel, gid, "other") == graphview.PATCH_EXISTS.format(
+    assert save_as_patch(panel, gid, "other") == graphview.PATCH_EXISTS.format(
         name="other")
     assert files(home) == held
     # a group the canvas may hold but a patch cannot (a hands layer) is refused, no file written
     assert ui_graph.group_nodes(panel, ["render:hands.1.layer"]) is not None
     hands = pre.groups[-1]["id"]
-    why = ui_graph.save_patch(panel, hands, "hands thing")
+    why = save_as_patch(panel, hands, "hands thing")
     assert why is not None and why.startswith(f"{pre.groups[-1]['name']} not saved as a patch")
     assert files(home) == held
     # one classifier, two rules: the save reads `patches.select`, the canvas `patches.groupable`

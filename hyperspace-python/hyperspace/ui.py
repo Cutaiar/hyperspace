@@ -71,7 +71,6 @@ from .motion import Motion
 from .nodespec import POSE_KINDS
 from .nodespec import RED as RED_RGB
 from .pads import lanes as pad_lanes
-from .params import Param
 from .paramspec import Kind
 from .pointer import Through
 from .surface import Command
@@ -1300,7 +1299,7 @@ class Panel:
         imgui.open_popup_on_item_click(self._ctx_id(a), imgui.PopupFlags_.mouse_button_right)
 
     @staticmethod
-    def _desk_target(a: ParamView | Param) -> bool:
+    def _desk_target(a: ParamView) -> bool:
         """Can a desk control be put on this param? The rule "Learn desk"
         is offered by (Learn only where it can act) — the one
         ROUTING's desk rows offer their targets by (`ui_routing.desk_target`)."""
@@ -1379,15 +1378,15 @@ class Panel:
             self._learn("unbind", a.id)
         imgui.end_menu()
 
-    def _ctx_learn_block(self, a: ParamView | Param, p: ParamView | Param, m) -> None:
+    def _ctx_learn_block(self, a: ParamView | str, p: ParamView | str, m) -> None:
         """The menu's Learn block, described into `m` (`ui_menu.Menu`): "no
         learn" without one; while `a` is armed (its entry's ``learning``),
         what it waits for and Cancel; else the Learn items (`_ctx_learn`). The
         param menu and the graph's `mod` pin menu both describe it, and each
         draws it with its own renderer; `a` the drawn param, `p` the one it
-        stands for, each a view or the param a page holds."""
+        stands for, each a view or a param's id."""
         said = self._learn_said()
-        v, r = (self._view_of(x if isinstance(x, ParamView) else x.id) for x in (a, p))
+        v, r = self._view_of(a), self._view_of(p)
         if said is None or v is None or r is None:
             m.note("no learn")
         elif v.learning:
@@ -1927,12 +1926,6 @@ class Panel:
         self._tip(a, lambda: "\n".join(t for t in (FINE_TIP, self._hint(a, p)) if t))
 
     # ---- widgets: each one reads, draws and writes a Param ----
-
-    def _real(self, p: Param) -> Param:
-        """The param behind a band.sel.* alias — where the base and the
-        modulation state live. An alias reads the object, so through it a
-        fader would show the *effective* value and write the base back."""
-        return self.reg.real(p)
 
     def _fader(self, pid: str) -> bool:
         """Full-width taper fader: label and readout over a filled track, detent notch."""
@@ -2775,11 +2768,6 @@ class Panel:
             imgui.text_disabled(f"overlay {win['gated']}")
         if win["error"]:
             imgui.text_colored(WARN, win["error"])
-
-    def graph_spec(self):
-        """The loaded patch's graph spec, None with no loadable patches."""
-        return getattr(getattr(getattr(getattr(self, "library", None), "loaded_patch", None),
-                               "graph", None), "spec", None)
 
     def select_graph_node(self, nid: str) -> None:
         """Select canvas node `nid` on GRAPH — `graph_selected`'s form:

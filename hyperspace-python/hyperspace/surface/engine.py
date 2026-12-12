@@ -63,6 +63,7 @@ from . import (
     media,
     nodes,
     outputs,
+    patching,
     picks,
     pictures,
     players,
@@ -517,6 +518,14 @@ class Surface:
         if not isinstance(gid, str) or not gid:
             return Refusal(BAD_COMMAND, "a take-over read names a group")
         return graphread.take_over(self, by, self.deck_of(by), gid)
+    def dive(self, by: Client, name: Any) -> dict[str, Any] | None | Refusal:
+        """Where the view of shape node `name` on `by`'s deck is inside its
+        fractal (`graphread.dive`); None for none. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read a dive")
+        if not isinstance(name, str) or not name:
+            return Refusal(BAD_COMMAND, "a dive read names a shape node")
+        return graphread.dive(self, by, name)
 
     def wires(self, by: Client, node: Any) -> list[dict[str, str]] | Refusal:
         """Where node `node`'s picture is wired in `by`'s deck's loaded patch (`read.wires`)."""
@@ -681,6 +690,18 @@ class Surface:
             return Refusal(ROLE, f"a {by.role} client may not read the desk")
         deck = self.deck_of(by)
         return desks.lines(self, deck, *self._held(deck))
+
+    def picker(self, by: Client) -> list[dict[str, Any]] | Refusal:
+        """The right-click picker's render items on `by`'s deck, each its kind,
+        file, label and group (`patching.picker`). The ``panel`` role's alone."""
+        return patching.picker(self, by)
+
+    def patches(self, by: Client) -> list[dict[str, Any]] | Refusal:
+        """The library's patches as GRAPH's browser lists them, each its name,
+        slug, title, note, boundary in words and open pins
+        (`patching.patches_of`). It reads the patches' folder: asked on a poll.
+        The ``panel`` role's alone."""
+        return patching.patches_of(self, by)
 
     def params(self, by: Client, rule: Any, **args: Any) -> list[dict[str, Any]] | Refusal:
         """`by`'s deck's params that picker rule `rule` keeps, each as a picker
@@ -897,6 +918,13 @@ class Surface:
     def deck_of(self, c: Client) -> Any:
         return c.pointer.deck if c.pointer is not None else self.deck
 
+    def deck_number(self, by: Client) -> int:
+        """Which deck `by` is on: its place among the meta controller's decks
+        from 1, 1 with one deck alone."""
+        deck = self.deck_of(by)
+        decks = list(getattr(self.meta, "decks", None) or ())
+        return next((k for k, d in enumerate(decks, 1) if d is deck), 1)
+
     def words(self, deck: Any) -> str:
         """`deck` as the panel says it ("deck 1 · on air")."""
         return self.meta.words(deck) if self.meta is not None else "the deck"
@@ -1076,7 +1104,7 @@ class Surface:
         reader reads again; a `playlist` event for each playlist verb, its verb;
         and a `media` event for each media verb, its verb and id."""
         ids = list(dict.fromkeys(x.id for x in commands
-                                 if x.verb not in (*NO_ID, "answer", "spawn", "add_node", "light", "claim",
+                                 if x.verb not in (*NO_ID, "answer", "spawn", "add_node", "save_patch", "light", "claim",
                                                    *LIBRARY_VERBS, *LEARN_VERBS, *PLAYLIST_VERBS,
                                                    *KINECT_VERBS, *PLAYER_VERBS, *TABLE_VERBS,
                                                    *DEVICE_VERBS, *DISPLAY_VERBS, *SURFACE_VERBS,
@@ -1215,6 +1243,8 @@ class Surface:
             return self._spawn(c, deck, cmd)
         if cmd.verb in GROUP_VERBS:
             return self._group(deck, cmd)
+        if cmd.verb == "save_patch":
+            return patching.save(self, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
             return self._graph(c, deck, cmd)
         if cmd.verb in CABLE_VERBS:
@@ -1593,6 +1623,10 @@ class Surface:
                 return graphview.set_cloud_crop(e, cmd.id, quads)
             if cmd.verb == "picture":
                 return graphview.set_picture(e, cmd.id, cmd.args["show"])
+            if cmd.verb == "cloud_device":
+                return graphview.set_cloud_device(e, cmd.id, cmd.args["device"])
+            if cmd.verb == "switch_channels":
+                return e.switch_channels(cmd.id)
             if cmd.verb == "wire":
                 return e.wire(str(cmd.args["from"]), cmd.id)
             if cmd.verb == "unwire":
@@ -1610,7 +1644,10 @@ class Surface:
             why = run(e)
             if why:
                 raise RuntimeError(why)
-            return {"verb": cmd.verb, "id": cmd.id, "said": e.said, "epoch": self.epoch_of(deck)}
+            got = {"verb": cmd.verb, "id": cmd.id, "said": e.said, "epoch": self.epoch_of(deck)}
+            if cmd.verb == "switch_channels":
+                got["added"] = e.added
+            return got
         return land
 
 

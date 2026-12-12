@@ -391,6 +391,19 @@ class PanelClient:
         got = self.api.effects(self.me, query)
         return got if isinstance(got, dict) else None
 
+    def picker(self) -> list[dict[str, Any]]:
+        """The right-click picker's render items, in their groups' order
+        (`Surface.picker`), read at once; none when refused."""
+        got = self.api.picker(self.me)
+        return got if isinstance(got, list) else []
+
+    def patches(self) -> list[dict[str, Any]] | None:
+        """The library's patches as GRAPH's browser lists them (`Surface.patches`),
+        read at once: it reads their folder, so a page asks it on a poll. None:
+        refused."""
+        got = self.api.patches(self.me)
+        return got if isinstance(got, list) else None
+
     def picture(self, kind: str, pid: str, at: float | None = None) -> dict[str, Any] | None:
         """Picture `pid` of `kind`: its texture handle and cell (`Surface.picture`);
         None while it is not made, or refused."""
@@ -697,6 +710,17 @@ class PanelClient:
             got = getattr(self.api, read)(self.me, gid)
             self._groups[key] = None if isinstance(got, Refusal) else got
         return self._groups[key]
+
+    def deck_number(self) -> int:
+        """Which deck the panel is on (`Surface.deck_number`), from 1."""
+        return self.api.deck_number(self.me)
+
+    def dive(self, name: str) -> dict[str, Any] | None:
+        """Where the view of shape node `name` is inside its fractal
+        (`Surface.dive`: its ``path`` and whether it is ``inside``), read at
+        once; None for none, or refused."""
+        got = self.api.dive(self.me, name)
+        return got if isinstance(got, dict) else None
 
     def forget_graph(self) -> None:
         """Read the graph again at the next `graph`: the deck moved by a write
