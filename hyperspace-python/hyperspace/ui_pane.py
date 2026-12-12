@@ -240,11 +240,10 @@ def _working() -> bool:
 def left(panel) -> None:
     """A frame's draw begins: nothing is under the mouse until the draw says so, so
     a panel hidden or collapsed says nothing is (`where`, `Panel.in_meta_section`)."""
-    from . import ui_analyzers, ui_graph  # (late: ui_graph imports this module)
+    from . import ui_graph  # (late: ui_graph imports this module)
     undo.by_hand(_working())
     panel._param_under = None
     panel._device_under = None
-    ui_analyzers.release(panel)
     st = panel.__dict__.get(ui_graph.STATE)
     if st is not None:
         st["pane_under"] = None

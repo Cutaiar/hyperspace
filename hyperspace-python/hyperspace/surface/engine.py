@@ -48,7 +48,7 @@ from .. import graphview, undo, writes
 from ..params import Kind, Param, is_meta_id
 from ..pointer import Pointer
 from ..routing import Binding, is_macro
-from . import learns, pictures, playlists
+from . import learns, pictures, playlists, streams
 from . import library as libverbs
 from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
@@ -75,6 +75,7 @@ from .read import (
     real,
     shape,
     snapshot,
+    spectra_watched,
     subscribe,
     values,
 )
@@ -127,7 +128,10 @@ NOT_KIND = {
 class Surface:
     """The control API's engine side. `meta`: the meta controller, whose
     decks the clients' pointers move between; `deck`: the one deck, when
-    there is no meta controller."""
+    there is no meta controller; `audio`: the audio engine, whose analyzers'
+    spectra a feed carries (`streams`), or None."""
+
+    audio: Any = None
 
     # the frame's time, as the scene-setter slot last stepped it (`step`): when a
     # ramp landed this frame starts
@@ -138,10 +142,10 @@ class Surface:
     devices: Any = None
     control: Any = None
 
-    def __init__(self, *, meta: Any = None, deck: Any = None):
+    def __init__(self, *, meta: Any = None, deck: Any = None, audio: Any = None):
         if meta is None and deck is None:
             raise ValueError("a surface needs a meta controller or a deck")
-        self.meta, self.deck = meta, deck
+        self.meta, self.deck, self.audio = meta, deck, audio
         self.clients: dict[str, Client] = {}
         self.glides: list[Glide] = []
 
@@ -254,10 +258,13 @@ class Surface:
         return self.watched.since(since, run)
 
     def subscribe(self, by: Client, ids: Any) -> dict[str, Any] | Refusal:
-        """`by`'s fast feed watches `ids`, a list of param ids (`read.subscribe`)."""
+        """`by`'s fast feed watches `ids`, a list of param and stream ids
+        (`read.subscribe`, `streams`)."""
         if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
-            return Refusal(BAD_COMMAND, "a subscription is a list of param ids")
-        return subscribe(self, by, ids)
+            return Refusal(BAD_COMMAND, "a subscription is a list of param and stream ids")
+        got = subscribe(self, by, ids)
+        streams.keep_spectra(self, spectra_watched(self))
+        return got
 
     def values(self, by: Client, ids: Any) -> dict[str, dict[str, Any]] | Refusal:
         """What `by`'s fast feed would say of `ids`, a list of param ids, now
@@ -302,7 +309,8 @@ class Surface:
         for c in list(self.clients.values()):
             feed = getattr(c, "feed", None)
             if feed is not None:
-                feed.read(self.deck_of(c))
+                feed.read(self.deck_of(c), self)
+        streams.keep_spectra(self, spectra_watched(self))
 
     # ---- where a client lands ----
 

@@ -93,7 +93,7 @@ def test_a_pure_leaf_is_static_to_the_panel_and_what_it_returns_is_the_panels(re
     assert counts["ui_d"] == {"reaches": 4, "undo": 0}
 
 
-def test_every_pure_leaf_imports_only_the_standard_library_and_other_pure_leaves(reach):
+def test_every_pure_leaf_imports_only_the_standard_library_numpy_and_other_pure_leaves(reach):
     import sys
     for mod in reach.PURE:
         here = mod.split(".")[:-1]
@@ -107,6 +107,7 @@ def test_every_pure_leaf_imports_only_the_standard_library_and_other_pure_leaves
             elif isinstance(n, ast.ImportFrom | ast.Import):
                 names = [n.module or ""] if isinstance(n, ast.ImportFrom) else [a.name for a in n.names]
                 assert all(x == "__future__" or x.split(".")[0] in sys.stdlib_module_names
+                           or x.split(".")[0] in reach.PURE_LIBS
                            for x in names), f"{mod} is classed pure but imports {names}"
 
 

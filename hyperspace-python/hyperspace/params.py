@@ -77,8 +77,8 @@ from typing import Any, NamedTuple
 
 from . import fractal, groupwords, patterns, tapers, undo, writes
 from . import ghost as ghosts
-from .analyzer import CURVES, F_HI, F_LO, Q_HI, Q_LO
 from .bands import CEIL, NORMS, SHAPERS
+from .bandshape import CURVES, F_HI, F_LO, Q_HI, Q_LO
 from .fx import FACE_MAPS, FxState
 from .fx import declare as declare_fx
 from .geometry import EYE_DISTANCE, EYE_FOV, PLANE_NAMES, SHAPES

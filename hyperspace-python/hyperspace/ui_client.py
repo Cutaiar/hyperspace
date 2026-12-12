@@ -153,6 +153,7 @@ class PanelClient:
     _missing: set[str]
     _armed: tuple[str | None, ...]
     _playlist: tuple[dict[str, Any] | None, ...]
+    _subscribed: tuple[str, ...] | None
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -205,7 +206,8 @@ class PanelClient:
         self._armed = self._playlist = ()
         self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
-        if asked != self.watching:
+        if asked != self.watching and asked != self.__dict__.get("_subscribed"):
+            self._subscribed = asked            # an id it could not watch is not asked for again
             got = self.api.subscribe(self.me, list(asked))
             fresh = [p for p in (got.get("ids", ()) if isinstance(got, dict) else ())
                      if p not in self.watching]
@@ -239,7 +241,9 @@ class PanelClient:
 
     def entry(self, pid: str) -> dict[str, Any] | None:
         """What the mirror holds of `pid` (its norm, value, effective norm,
-        owner and learn marks, readout), read at once the first time."""
+        owner and learn marks, readout), read at once the first time. A
+        stream's id (`surface.streams`: a lane, an analyzer's spectrum) reads
+        what its feed says of it."""
         self.asked.add(pid)
         got = self.mirror.get(pid)
         if got is None or (pid not in self.watching and pid not in self.pending):
@@ -339,6 +343,7 @@ class PanelClient:
             self.described.clear()
             self._live.clear()
             self._missing.clear()
+            self._subscribed = None             # an id it could not watch may be there now
         self._seen = (deck, self.seq, self.run)
 
     def playlist(self) -> dict[str, Any] | None:
@@ -669,13 +674,17 @@ def _buttons_down() -> bool:
 
 
 class _PanelDeck:
-    """The deck a panel's own client lands on: its registry, and the Learn and the
-    playlist the panel holds; no table, so no performer."""
+    """The deck a panel's own client lands on: its registry, the Learn and the
+    playlist the panel holds and its router's lanes; no table, so no performer."""
 
-    table = router = None
+    table = None
 
     def __init__(self, panel: Any, reg: Any):
         self.panel, self.reg = panel, reg
+
+    @property
+    def router(self) -> Any:
+        return getattr(self.panel, "router", None)
 
     @property
     def learn(self) -> Any:

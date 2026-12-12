@@ -10,7 +10,8 @@ from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless pan
 
 from hyperspace import devices as D
 from hyperspace import groupwords, ui, ui_analyzers
-from hyperspace.analyzer import F_LO, N_MAX, Q_HI, centre_q
+from hyperspace.analyzer import N_MAX
+from hyperspace.bandshape import F_LO, Q_HI, centre_q
 from hyperspace.routing import Binding
 
 from ._3 import ANALYZER_NODE, list_analyzer

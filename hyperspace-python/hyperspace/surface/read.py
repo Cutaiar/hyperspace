@@ -42,10 +42,12 @@ feed, and the fast feeds it subscribed to.
   whether a Learn is armed on it and its readout (`entry`); `values` says the
   same of ids now, a client's first read: latest-wins, so a client that reads slowly drops
   frames, never falls behind. It is read in the scene-setter slot, so the
-  effective value is the frame before's, as applied.
+  effective value is the frame before's, as applied. It carries a source's
+  lanes and an analyzer's spectrum the same way, by ids that name no param
+  (`streams`).
 
-Imports `writes`, the package's `schema` and the shape catalog (`geometry`,
-`fractal`); the surface is duck-typed."""
+Imports `writes`, `params`' `Kind`, `routing`'s `Binding`, the shape catalog (`geometry`,
+`fractal`), and of the surface `schema` and `streams`; the surface is duck-typed."""
 
 from __future__ import annotations
 
@@ -59,6 +61,7 @@ from typing import Any
 from .. import fractal, geometry, writes
 from ..params import Kind
 from ..routing import Binding
+from . import streams
 from .schema import SCHEMA as SURFACE_SCHEMA
 from .schema import effect_spec, fader_marks, named_tapers, num, param_record, readout
 
@@ -350,14 +353,19 @@ def values(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any
     """What a fast feed would say of each of `ids` now: a client's first read
     of an id, before its feed has sent it, with who performs it besides
     (``owner``, in `Router.describe`'s words, or None), which a feed does not
-    send. An id its deck lacks, or that has no norm (a trigger, a text
-    param), is left out."""
+    send. A stream's id (`streams`) says what its feed would. An id its deck
+    lacks, or that has no norm (a trigger, a text param), is left out."""
     deck = surface.deck_of(by)
     owned = owners(getattr(deck, "table", None))
     learning = getattr(getattr(deck, "learn", None), "learning", None)
     out = {}
     for pid in ids:
         p = real(deck.reg, deck.reg.get(pid))
+        if p is None and streams.is_stream(pid):
+            got = _stream(surface, deck, pid)
+            if got is not None:
+                out[pid] = got[1]
+            continue
         if p is None or p.kind in (Kind.TRIGGER, Kind.TEXT):
             continue
         try:
@@ -380,9 +388,16 @@ class Feed:
     waiting: dict[str, dict[str, Any]] = field(default_factory=dict)
     owners_at: tuple = ()
     owned: frozenset[str] = frozenset()
+    streams: tuple[str, ...] = ()       # the watched ids that name a stream, not a param
 
-    def read(self, deck: Any) -> None:
+    def read(self, deck: Any, surface: Any = None) -> None:
         """Once a frame: each watched id that changed, kept for `take`."""
+        for sid in self.__dict__.get("streams", ()):
+            got = _stream(surface, deck, sid, self.told.get(sid))
+            said = None if got is None else got[1]
+            if got is None or said is None or self.told.get(sid) == got[0]:
+                continue
+            self.told[sid], self.waiting[sid] = got[0], said
         mark = (id(deck), *table_mark(deck.table))
         if mark != self.owners_at:
             self.owners_at = mark
@@ -410,15 +425,36 @@ class Feed:
 
 
 def subscribe(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, Any]:
-    """`by` watches `ids` from now on (none: it watches nothing). An id its
-    deck lacks is said ``unknown``, and a trigger or a text param, which has
-    no norm to send, ``unwatched``; neither is kept. Everything watched is
-    sent once, whole."""
+    """`by` watches `ids` from now on (none: it watches nothing): params, and
+    streams (`streams`: a source's lanes, an analyzer's spectrum). An id its
+    deck lacks, or a stream naming nothing there now, is said ``unknown``,
+    and a trigger or a text param, which has no norm to send, ``unwatched``;
+    neither is kept. Everything watched is sent once, whole."""
     deck = surface.deck_of(by)
     want = list(dict.fromkeys(ids))
     params = {i: deck.reg.get(i) for i in want}
     known = [i for i, p in params.items()
              if p is not None and p.kind not in (Kind.TRIGGER, Kind.TEXT)]
-    by.feed = Feed(tuple(known)) if known else None
-    return {"ids": known, "unknown": [i for i, p in params.items() if p is None],
+    flows = [i for i, p in params.items()
+             if p is None and streams.is_stream(i) and streams.known(surface, deck, i)]
+    watched = known + flows
+    by.feed = Feed(tuple(known), streams=tuple(flows)) if watched else None
+    return {"ids": watched,
+            "unknown": [i for i, p in params.items() if p is None and i not in flows],
             "unwatched": [i for i, p in params.items() if p is not None and i not in known]}
+
+
+def _stream(surface: Any, deck: Any, sid: str,
+            unless: tuple | None = None) -> tuple[tuple, dict[str, Any] | None] | None:
+    """`streams.read`, a stream that will not read now taken as not there."""
+    try:
+        return streams.read(surface, deck, sid, unless)
+    except Exception:  # noqa: BLE001 — a stream that will not read now is skipped this frame
+        return None
+
+
+def spectra_watched(surface: Any) -> set[str]:
+    """Every spectrum id some client's feed watches."""
+    return {sid for c in surface.clients.values()
+            for sid in getattr(getattr(c, "feed", None), "streams", ())
+            if sid.startswith(streams.SPECTRUM)}

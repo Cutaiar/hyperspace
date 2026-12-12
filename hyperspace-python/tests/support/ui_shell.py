@@ -144,7 +144,7 @@ def build_rig(tmp_path, renderer=None, audio=None):
     panel.router = router
     # the panel a client of the control API, as app.main makes it; with no frame
     # here to poll the clients' slot, the panel's next frame lands what it sent
-    api = surface.Surface(deck=PanelDeck(panel, reg, loaded_patch, clock))
+    api = surface.Surface(deck=PanelDeck(panel, reg, loaded_patch, clock), audio=audio)
     api.control = control                 # the analyzers' band patches a removal forgets
     clients = surface.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
