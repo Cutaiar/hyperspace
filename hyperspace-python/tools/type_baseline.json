@@ -313,10 +313,7 @@
     },
     "hyperspace/ui_pad.py": {
       "reportCallIssue": 1,
-      "reportGeneralTypeIssues": 1,
-      "reportOperatorIssue": 4,
-      "reportOptionalMemberAccess": 1,
-      "reportOptionalSubscript": 5
+      "reportGeneralTypeIssues": 1
     },
     "hyperspace/ui_pad_lab.py": {
       "reportArgumentType": 5,
@@ -329,11 +326,11 @@
       "reportOptionalMemberAccess": 7
     },
     "hyperspace/ui_pad_views.py": {
-      "reportArgumentType": 6,
-      "reportAttributeAccessIssue": 8,
+      "reportArgumentType": 5,
+      "reportAttributeAccessIssue": 7,
       "reportCallIssue": 4,
       "reportGeneralTypeIssues": 1,
-      "reportOptionalMemberAccess": 7
+      "reportOptionalMemberAccess": 2
     },
     "hyperspace/ui_pattern.py": {
       "reportOptionalSubscript": 3

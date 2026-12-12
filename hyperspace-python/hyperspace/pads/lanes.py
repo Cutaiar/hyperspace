@@ -16,6 +16,8 @@ from .models import CANON, FACE_WORDS, HAT_WORDS
 
 # the touchpad's and the sensors' schemes, fed by the pad device
 TOUCH_SCHEME, MOTION_SCHEME = "touch", "motion"
+# a pair's lane, its scheme (routing_sources.PAIR_SCHEME, restated: a leaf imports nothing above it)
+PAIR_SCHEME = "pair"
 
 # the axes as continuous lanes (routing's `axis` scheme), each in [0, 1]:
 # a stick rests at 0.5 with up and right high, a trigger rests at 0
