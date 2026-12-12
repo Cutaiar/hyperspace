@@ -1400,7 +1400,7 @@ class Panel:
         draws it with its own renderer; `a` the drawn param, `p` the one it
         stands for, each a view or a param's id."""
         said = self._learn_said()
-        v, r = (self._view_of(x if isinstance(x, ParamView) else x.id) for x in (a, p))
+        v, r = self._view_of(a), self._view_of(p)
         if said is None or v is None or r is None:
             m.note("no learn")
         elif v.learning:
