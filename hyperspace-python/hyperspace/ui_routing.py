@@ -79,13 +79,12 @@ panel's client lands at once (`edit`, `drag`: ``route``, ``enable``,
 ``move``, ``tune``, ``gate``, ``unmap``), one undo step each, and one that
 lands on a taken target, or beside a pair's mapping, is a question the
 engine asks (`surface.questions`), drawn and answered here
-(`route_asked`, `answer_route`); *Replace* lands through
+(`asked_question`, `answer_route`); *Replace* lands through
 `Bindings.replace_owner`, which removes whoever owns the target *when the
-answer comes*. A hand learn the MIDI (`learn.Learn`) had to hold
-(`panel.learn.pending`) is the same question, read off the Learn
-(`_question`, `prompt`); GRAPH's cable road holds its own (`ask`,
-`ask_pair`). `answer` settles whichever is up; *Replace* changes the
-loaded patch's routes and writes no file. The owner is named the way its
+answer comes*. A cable on GRAPH asks the same way (its cable verbs), and a
+hand learn the MIDI (`learn.Learn`) had to hold is the same question, read
+off the Learn by the engine. `answer` settles the Replace / Keep up
+(`prompt`); *Replace* changes the loaded patch's routes and writes no file. The owner is named the way its
 adapter names it (`Router.describe`). Rows a loadable patch had to drop for the same
 reason (`table.dropped`) are listed under the header until the next edit.
 
@@ -132,17 +131,13 @@ from types import SimpleNamespace
 
 from imgui_bundle import imgui
 
-from . import motion, ui, ui_client, ui_feel, ui_loadable, undo
+from . import motion, ui, ui_client, ui_feel, ui_loadable
 from .learn import (
     CANCEL,
     KEEP_BOTH,
     LANE_DEPTH,
     META_UNDO,
     TAKE_OVER,
-    PairAsk,
-    pair_lines,
-    settle_pair,
-    withdrawn_words,
 )
 from .library import LOADABLE
 from .modifiers import KINDS as MOD_KINDS
@@ -152,7 +147,6 @@ from .routing import (
     TURN_OP,
     Binding,
     Router,
-    is_meta_row,
 )
 from .surface import Command, picks
 from .surface.picks import undriven
@@ -494,54 +488,11 @@ def asked(result: dict | None) -> bool:
 
 # ---- the prompt: one performer per target, so a second one asks ----
 
-def ask(panel, old: Binding, new: Binding, commit: Callable[[], object]) -> None:
-    """Hold the question: `old` performs the target now, `new` asks for it,
-    `commit` is what *Replace* does to the table (the loaded patch's
-    routes; no file). Until it is answered the table is untouched. Every commit goes
-    through `Bindings.replace_owner`, which reads the target's owner at
-    that moment — `old` is who to name, not who to remove."""
-    _state(panel)["prompt"] = (old, new, commit)
-
-
-def ask_pair(panel, asked: PairAsk) -> None:
-    """Hold the question a pair's overlap asks: nothing lands until
-    `answer_pair`. A learn's is on the shared `Learn`, as `pending` is."""
-    _state(panel)["pair"] = asked
-
-
-def _clear_pair(panel) -> None:
-    _state(panel)["pair"] = None
-    lrn = getattr(panel, "learn", None)
-    if lrn is not None:
-        lrn.pair_ask = None
-
-
 def say_pair(panel, words: str) -> None:
-    """Where every page shows it, as a refusal from any page is."""
-    lib, lrn = getattr(panel, "library", None), getattr(panel, "learn", None)
-    if lib is not None and hasattr(lib, "say"):
-        lib.say(words)
-    if lrn is not None:
-        lrn.said(words)
-
-
-def pair_question_up(panel) -> PairAsk | None:
-    """The overlap question up now, or None. One gone stale (`PairAsk.stale`) is
-    withdrawn, and says so."""
-    asked = _state(panel).get("pair") or getattr(getattr(panel, "learn", None), "pair_ask", None)
-    if asked is None or not asked.stale:
-        return asked
-    _clear_pair(panel)
-    say_pair(panel, withdrawn_words(asked))
-    return None
-
-
-def answer_pair(panel, choice: str) -> None:
-    """`KEEP_BOTH`, `TAKE_OVER` or `CANCEL`, for the question up."""
-    asked = pair_question_up(panel)
-    if asked is not None:
-        _clear_pair(panel)
-        say_pair(panel, settle_pair(asked, choice, panel.reg))
+    """Where every page shows it: the footer's news (`PanelClient.note`)."""
+    client = ui_client.of(panel)
+    if client is not None and words:
+        client.note(words)
 
 
 def _move_source(panel, r: dict, source: str) -> dict | None:
@@ -561,56 +512,19 @@ def _tune(panel, r: dict, label: str, **cells) -> dict | None:
     return edit(panel, Command("tune", r["target"], {**_row_args(r), **cells}), label=label)
 
 
-def _question(panel) -> tuple[Binding, Binding, Callable[[bool], object]] | None:
-    """(old, new, settle) — the question up now and how to settle it:
-    the page's own first (settle(True) commits), else a learn the referee
-    refused (`panel.learn.pending`; settle is its `resolve_pending`).
-    None when nothing asks."""
-    st = _state(panel)
-    held = st["prompt"]
-    if held is not None:
-        old, new, commit = held
-
-        def settle(replace_it: bool) -> None:
-            st["prompt"] = None
-            if replace_it:
-                commit()
-        return old, new, settle
-    lrn = panel.learn
-    if lrn is not None and lrn.pending is not None:
-        new, old = lrn.pending
-        return old, new, lrn.resolve_pending
-    return None
-
-
-def prompt(panel) -> tuple[Binding, Binding] | None:
-    """(old, new) of the question up now, or None."""
-    q = _question(panel)
-    return None if q is None else (q[0], q[1])
+def prompt(panel) -> dict | None:
+    """The Replace / Keep question up now (`Question.to_json`), or None."""
+    return next((q for q in _client_questions(panel) if q.get("type") == "replace"), None)
 
 
 def answer(panel, replace_it: bool) -> None:
-    """*Replace* (True) or *Keep* (False) for the question up: GRAPH's
-    held one (`ask`), else a route's the engine asked (`route_asked`),
-    else a held learn's (the engine's question once it has read it, else
-    the Learn's own `resolve_pending`, whose step is its own). Replace
-    changes the loaded patch's routes — no file is written."""
-    choice = "replace" if replace_it else "keep"
-    eq = route_asked(panel)
-    if _state(panel)["prompt"] is None and eq is not None and eq["type"] == "replace":
-        answer_route(panel, eq, choice)
-        return
-    q = _question(panel)
-    if q is None:
-        return
-    lq = next((x for x in _client_questions(panel)
-               if x.get("type") == "replace" and x.get("asker") is None), None)
-    if _state(panel)["prompt"] is None and lq is not None:
-        answer_question(panel, lq, choice)
-        return
-    if replace_it and _state(panel)["prompt"] is not None:
-        undo.push(f"replace {q[0].target}")    # DEBT: graph-held-replace
-    q[2](replace_it)
+    """*Replace* (True) or *Keep* (False) for the Replace / Keep question
+    up: the engine's (``answer``), whoever asked it — a client's route, a
+    cable on GRAPH, or a learn — its undo step the answer's. Replace changes
+    the loaded patch's routes — no file is written."""
+    q = prompt(panel)
+    if q is not None:
+        answer_route(panel, q, "replace" if replace_it else "keep")
 
 
 # ---- the conflict sheet — a spawn's question ----
@@ -621,8 +535,8 @@ def answer(panel, replace_it: bool) -> None:
 # picks before pressing Spawn (index → "patch" / "preset", every row the
 # patch's at first; a device by role, the environment's at first) are this
 # panel's until it answers (`sides`). The same modal draws it, ahead of the
-# Replace / Keep question, wider. While it is up the hands learn nothing
-# (`Learn.hold`, kept in step every frame).
+# Replace / Keep question, wider. While it is open the hands learn nothing
+# (the engine holds the `Learn`).
 
 SHEET_W = 560.0
 DEVICE_SHEET_TIP = ("Each device: which setup it has, the environment's or the group's. The "
@@ -747,6 +661,13 @@ def _client_questions(panel) -> list[dict]:
     return [] if client is None else client.questions()
 
 
+def asked_question(panel) -> dict | None:
+    """The engine's open Replace / Keep or pair question first asked: a
+    route's or a cable's a client asked, or a Learn's (no client asked it)."""
+    return next((q for q in _client_questions(panel) if q.get("type") in ("replace", "pair")),
+                None)
+
+
 def route_asked(panel) -> dict | None:
     """The engine's open question a table verb asked (a Replace / Keep or a
     pair's, `questions.route_question`), first asked, or None. A Learn's
@@ -764,11 +685,7 @@ def on_answer(panel, qid: str, then: Callable[[str, dict], None]) -> None:
 def answer_question(panel, q: dict, choice: str, sides: dict | None = None):
     """Answer engine question `q` with `choice` (and a spawn's `sides`), landed
     at once (``answer``); the reply, or None with no client. Answered, what
-    this panel asked to do then (`on_answer`) runs with the reply's result.
-    The hands may learn again."""
-    lrn = getattr(panel, "learn", None)
-    if lrn is not None and hasattr(lrn, "hold"):
-        lrn.hold(False)
+    this panel asked to do then (`on_answer`) runs with the reply's result."""
     client = ui_client.of(panel)
     if client is None:
         return None
@@ -973,30 +890,25 @@ def _device_rows(setups, panel, choices) -> None:
 
 
 def modal(panel) -> None:
-    """The Replace / Keep modal, drawn by the panel every frame — before
+    """The engine's open questions, drawn by the panel every frame — before
     anything else it draws, so a question shows on any page, with the
     panel hidden or collapsed; a learn can come from anywhere. A question
-    withdrawn while the modal was up (a new learn armed) closes it. The
-    engine's open questions are drawn here too: a spawn's conflict sheet
-    first, in the same popup, wider (`SHEET_W`), then the device removal,
-    then a route's Replace / Keep or pair overlap a client's ``route`` asked
-    (`route_asked`); while any is up the shared `Learn` is held (`Learn.hold`: the hands learn
-    nothing)."""
+    withdrawn while the modal was up (a new learn armed, the table moved)
+    closes it. A spawn's conflict sheet first, in the same popup, wider
+    (`SHEET_W`), then the device removal, then a Replace / Keep or a pair's
+    overlap (`asked_question`: a client's ``route`` or ``connect``, or a
+    learn). While any is open the engine holds the shared `Learn`
+    (`questions.Asked.observe`: the hands learn nothing)."""
     st = _state(panel)
     sq = engine_question(panel, "spawn")
-    lrn = getattr(panel, "learn", None)
-    pair = pair_question_up(panel)
     rq = engine_question(panel, "removal")
-    aq = route_asked(panel)
+    aq = asked_question(panel)
     client = panel.__dict__.get("client")
     _forget_answers(panel, {q["id"] for q in client.questions()} if client is not None else ())
-    if lrn is not None and hasattr(lrn, "hold"):
-        lrn.hold(sq is not None or pair is not None or rq is not None or aq is not None)
-    q = _question(panel)
     st["modal"] = False                 # did the modal draw this frame (tests read it)
     st["sheet"] = False                 # …and was it the spawn's sheet
     st["removal"] = False               # …or the removal's
-    if q is None and sq is None and pair is None and rq is None and aq is None:
+    if sq is None and rq is None and aq is None:
         if imgui.is_popup_open(PROMPT):                  # stale: the question went away
             opened, _ = imgui.begin_popup_modal(PROMPT, None, imgui.WindowFlags_.no_title_bar)
             if opened:
@@ -1019,39 +931,17 @@ def modal(panel) -> None:
         _sheet(panel, sq)
         imgui.end_popup()
         return
-    if pair is not None:
-        _pair_body(panel, pair)
-        imgui.end_popup()
-        return
     if rq is not None:
         st["removal"] = True
         _removal_body(panel, rq)
         imgui.end_popup()
         return
-    if aq is not None:
-        st.setdefault("shown", {})[aq["id"]] = (aq.get("detail") or {}).get("asks") or aq["words"][-1]
-        (_asked_pair_body if aq["type"] == "pair" else _asked_replace_body)(panel, aq)
+    if aq is None:                      # (the early return above: one of the three is up)
         imgui.end_popup()
         return
-    old, new, _ = q
-    router = router_of(panel)           # a question exists only over a table: never None
-    label = _label(panel, new.target) or new.target
-    who, asks = router.describe(old), router.describe(new)
-    ui._micro("one performer per parameter")
-    imgui.text_wrapped(f"{label} is already performed by {who}.")
-    imgui.text_disabled(f"{asks} asks for it.")
-    imgui.spacing()
-    if ui.chip("Replace"):
-        answer(panel, True)
-        imgui.close_current_popup()
-    if imgui.is_item_hovered():
-        ui.tooltip(f"{who} lets go; {asks}")
-    imgui.same_line()
-    if ui.chip("Keep"):
-        answer(panel, False)
-        imgui.close_current_popup()
-    if imgui.is_item_hovered():
-        ui.tooltip("Leave the table as it is")
+    if aq.get("asker") is not None:     # a Learn's says its own words when it goes
+        st.setdefault("shown", {})[aq["id"]] = (aq.get("detail") or {}).get("asks") or aq["words"][-1]
+    (_asked_pair_body if aq["type"] == "pair" else _asked_replace_body)(panel, aq)
     imgui.end_popup()
 
 
@@ -1097,36 +987,6 @@ def _asked_pair_body(panel, q: dict) -> None:
             imgui.close_current_popup()
         if imgui.is_item_hovered():
             ui.tooltip(tip)
-
-
-def _pair_body(panel, asked: PairAsk) -> None:
-    """The overlap question: which control is mapped and to what, then
-    **Keep both**, **Let the pair take over**, **Cancel**. No default: the chips
-    take the mouse, and the panel has no keyboard navigation."""
-    ui._micro("part of this pair is already mapped")
-    for line in pair_lines(asked, panel.reg):
-        imgui.text_wrapped(line)
-    cur = asked.table.owner(asked.new.target)
-    if asked.new.is_performer and cur is not None and not any(cur is x for x in asked.skip):
-        imgui.text_disabled(f"{cur.describe()} lets go of {asked.new.target} either way.")
-    imgui.spacing()
-    if ui.chip("Keep both##pair"):
-        answer_pair(panel, KEEP_BOTH)
-        imgui.close_current_popup()
-    if imgui.is_item_hovered():
-        ui.tooltip("Both act: a press moves what it moved, and the pair too")
-    if ui.chip("Let the pair take over##pair"):
-        answer_pair(panel, TAKE_OVER)
-        imgui.close_current_popup()
-    if imgui.is_item_hovered():
-        meta = any(is_meta_row(x) for x in asked.rows)
-        ui.tooltip("The rows above go, and the pair lands."
-                   + (f" A meta controller's row goes for every patch: {META_UNDO}" if meta else ""))
-    if ui.chip("Cancel##pair"):
-        answer_pair(panel, CANCEL)
-        imgui.close_current_popup()
-    if imgui.is_item_hovered():
-        ui.tooltip("Land nothing")
 
 
 META_LINE = "the meta controller's: tuned before the show"

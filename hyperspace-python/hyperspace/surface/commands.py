@@ -121,6 +121,25 @@ The verbs and their arguments (`VERBS`):
   ``wires`` are what the take-over read (`Surface.take_over`) still says.
   The loaded patch's groups (`graphview.group_verb`), graph verbs: a
   position or a group's area on the canvas is the panel's layout, no verb.
+- ``connect``: a cable from pin ``from`` to pin `id` (either order), as a
+  drag on GRAPH makes it (`graphview.Edit.connect`): a route, a setter row,
+  a macro's subscriber, a modifier's input, a lane's envelope, a cable's
+  end moved, or a picture wired; ``named``: an idle macro at ``from`` named
+  first (`Edit.show_macro`). ``new`` in place of ``from``: a new voice of
+  that bank (``lfo``, ``env``: `Edit.add_voice`) is the cable's source, in
+  the same step. Onto a param a performer holds, or from a pair
+  whose poles have rows, it asks as ``route`` does (`questions`), a batch
+  of its own; the reply names the question. ``disconnect``: cable `id`
+  taken out (`Edit.disconnect`); ``insert_modifier``: a modifier of
+  ``kind`` (or modifier ``kind`` by its id) into route or input cable `id`
+  (`Edit.insert_modifier`); ``put_onto``: picture node ``node`` onto picture
+  cable `id`, its picture into ``inlet`` where it has several
+  (`Edit.place_node`); ``depth``: field cable `id` into a knob at ``depth``
+  (`Edit.set_depth`). The cable verbs (`cables`), each a batch of its own,
+  named by the ids of the client's last graph read (`Surface.graph`), in
+  the ``panel`` role alone: a picture cable's step carries the graph
+  section, as a graph verb's does, and waits while a step is held; a value
+  cable's is a step on the deck's stack.
 - ``spawn``: the library's patch `id` (its slug) spawned into the loadable
   patch as a group, its layout at ``at`` (``[x, y]``, layout units; none: at
   the canvas's origin), its pins open, or spliced into the picture cable ``into`` (``[from,
@@ -303,6 +322,11 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "remove_voice": ((), ()),
     "gate": ((), ("source", "op", "when")),
     "hands": ((), ("do", "axis", "seconds")),
+    "connect": (("from", "new"), ("named",)),
+    "disconnect": ((), ()),
+    "insert_modifier": ((), ("kind",)),
+    "put_onto": ((), ("node", "inlet")),
+    "depth": ((), ("depth",)),
     "play_file": (("file",), ()),
     "group": ((), ("nodes", "name")),
     "ungroup": ((), ()),
@@ -341,6 +365,8 @@ NODE_VERBS = ("add_node", "set_node")
 # the loaded patch's groups (`graphview.group_verb`)
 GROUP_VERBS = ("group", "ungroup", "rename_group", "open_group", "leave", "wire_saved", "take_over")
 GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop", "picture", *NODE_VERBS, *GROUP_VERBS)
+# a cable on GRAPH, named by its pins or its id (`cables`)
+CABLE_VERBS = ("connect", "disconnect", "insert_modifier", "put_onto", "depth")
 # the files' own verbs, no undo step, and the install's (`library`)
 FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "save_new")
 INSTALL_VERBS = ("install_open", "install_save", "install_new")
@@ -371,7 +397,9 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "bin_add": ("at",), "bin_remove": ("at",),
                                      "gate": ("source",), "hands": ("do",),
                                      "complete": ("source",), "group": ("nodes",),
-                                     "leave": ("moves",), "take_over": ("cuts", "wires")}
+                                     "leave": ("moves",), "take_over": ("cuts", "wires"),
+                                     "insert_modifier": ("kind",),
+                                     "put_onto": ("node",), "depth": ("depth",)}
 UNITS = ("s", "beats", "bars")
 
 
@@ -414,7 +442,7 @@ class Command:
         words = {"answer": ("choice",), "request": ("kind",)}.get(verb, ())
         for k in ("from", "stack", "unit", "name", "to", "want", "port", "duty", "role", "source", "op",
                   "tick", "file", "preset", "when", "do", "show", "to_source", "to_target", "to_op",
-                  "of", "inlet", "draw", "blend", *words):
+                  "kind", "node", "inlet", "new", "of", "draw", "blend", *words):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         if "text" in args and not isinstance(args["text"], str):

@@ -235,16 +235,14 @@ def test_route_from_makes_the_row_a_cable_makes_in_one_undo_step(banks, rig):  #
     banks.settle()
     assert banks.u.undo() and list(table.bindings) == before     # one step takes it back
     assert banks.u.status.endswith(f"connect {src.partition(':')[2]} → t.x")   # GRAPH's label
-    # "new LFO": the bank grows by one and the new LFO drives the param, an
-    # undo step each: the route goes first, then the LFO
+    # "new LFO": the bank grows by one and the new LFO drives the param, one undo step
     ids = r.lfos.ids()
     drawn_route_from(panel, r.reg["t.x"], pick="new LFO")
     assert r.lfos.ids() == ids + [5]
     owner = table.owner("t.x")
     assert owner is not None and r.router.lane(owner.source) == ("lfo", 4)
     banks.settle()
-    assert banks.u.undo() and list(table.bindings) == before and r.lfos.ids() == ids + [5]
-    assert banks.u.undo() and banks.u.status.endswith("add lfo")
+    assert banks.u.undo() and banks.u.status.endswith("add LFO")
     assert r.lfos.ids() == ids and list(table.bindings) == before
     # full: greyed, in the bank's words, and a click does nothing
     while r.lfos.can_add():
@@ -266,6 +264,14 @@ def test_route_from_makes_the_row_a_cable_makes_in_one_undo_step(banks, rig):  #
         assert m.label == "macro 2" and len(m.subs) == 1
         s = m.subs[0]
         assert (s.base, s.lo, s.hi) == ("shape.1.bright", pytest.approx(0.4), 1.0)
+        # one step takes the label and the subscriber back
+        t = 1.0
+        for _ in range(3):
+            u.tick(t)
+            t += 1.0
+        assert u.undo() and u.status.endswith("connect macro.2 → shape.1.bright")
+        assert table.macros.get("macro.2") is None or table.macros["macro.2"].empty
+        assert u.redo() and table.macros["macro.2"].label == "macro 2"
         # the knob has a throw from the day it lands
         knob = reg["macro.2"]
         for v, at in ((0.0, 0.4), (0.5, 0.7), (1.0, 1.0)):
@@ -276,13 +282,6 @@ def test_route_from_makes_the_row_a_cable_makes_in_one_undo_step(banks, rig):  #
         # checked now: a click does nothing
         _, items = drawn_route_from(panel, p, pick="macro 2")
         assert ("macro 2", True, True) in items and len(table.macros["macro.2"].subs) == 1
-        # one step takes the label and the subscriber back
-        t = 1.0
-        for _ in range(3):
-            u.tick(t)
-            t += 1.0
-        assert u.undo() and u.status.endswith("connect macro.2 → shape.1.bright")
-        assert table.macros.get("macro.2") is None or table.macros["macro.2"].empty
     finally:
         undo.install(None)
 
@@ -317,18 +316,20 @@ def test_a_cable_onto_a_taken_param_asks_replace_or_keep(rig):
     old = next(b for b in table.routes() if b.enabled and b.target in rig.reg)
     frame(panel, "graph")
     res = ui_graph.connect(panel, "out:lane@analyzer:5", f"mod:{old.target}")
-    assert isinstance(res, graphview.Ask) and res.old is old
-    assert ui_routing.prompt(panel) == (old, res.new)
+    q = ui_routing.prompt(panel)                           # the engine's question
+    assert q is not None and q["id"] == res["question"] and q["detail"]["target"] == old.target
+    assert q["detail"]["asks"].startswith("lane 5 ")
     assert table.owner(old.target) is old                  # nothing moved yet
     ui_routing.answer(panel, False)                        # Keep
     assert ui_routing.prompt(panel) is None and table.owner(old.target) is old
-    res = ui_graph.connect(panel, "out:lane@analyzer:5", f"mod:{old.target}")
+    ui_graph.connect(panel, "out:lane@analyzer:5", f"mod:{old.target}")
     ui_routing.answer(panel, True)                         # Replace
-    assert table.owner(old.target) is res.new and old not in table.bindings
+    new = table.owner(old.target)
+    assert new.source == "lane@analyzer:5" and old not in table.bindings
     frame(panel, "graph")
     view = ui_graph._state(panel)["view"]
     into = [c for c in cables(view) if c.dst_port == f"mod:{old.target}"]
-    assert [c.ref.key for c in into] == [row_key(res.new)] and into[0].src_port == "out:lane@analyzer:5"
+    assert [c.ref.key for c in into] == [row_key(new)] and into[0].src_port == "out:lane@analyzer:5"
 
 
 def test_a_canvas_route_is_a_row_of_the_patch_table_and_not_of_bindings(rig, monkeypatch):
@@ -339,7 +340,8 @@ def test_a_canvas_route_is_a_row_of_the_patch_table_and_not_of_bindings(rig, mon
     bindings_file = table.path.read_bytes() if table.path.exists() else None
     p = free_param(rig, centred=False)
     frame(panel, "graph")
-    b = ui_graph.connect(panel, "out:lane@analyzer:6", f"mod:{p.id}")
+    assert "said" in ui_graph.connect(panel, "out:lane@analyzer:6", f"mod:{p.id}")
+    b = table.owner(p.id)
     # a performer row of the loaded patch: the patch is dirty, bindings.json as it was
     assert not is_meta_row(b) and table.owner(p.id) is b and any(x is b for x in table.routes())
     assert rig.lib.is_dirty(LOADABLE)

@@ -50,9 +50,9 @@ fix deletes the entry and its pointers.
 
 ### graph-writes-take-live-objects
 
-- **Where:** `hyperspace/ui_graph.py:edit_view`, `hyperspace/ui_graph.py:live_cable`, `hyperspace/ui_graph.py:edit_of`, `hyperspace/ui_graph.py:render_edit`, `hyperspace/ui_graph.py:group_edit`, `hyperspace/ui_graph.py:_route_row`
-- **What it does now:** GRAPH draws the client's view of the graph as values (`Surface.graph`), and its group edits are commands (the group verbs), but its other writes are still the edit layer's `Edit`, run in the panel's process on the deck's live objects. `edit_of` builds the edit layer's own view of the deck for the writes alone (a second build, whenever `graphview.key` has moved since the last write), and a write that takes a cable (a delete, a modifier inserted, a splice, a field wire's depth, a drop's refusal) looks the cable up there by id (`live_cable`). GRAPH's node actions (a node added, inserted or deleted, a render node's settings, ⌘V's slot, a picture cable dragged) are commands already (`add_node`, `set_node`, `drop`, `wire`); `render_edit` remains for the cables, the picker and `ui_media`; a route's × in the side pane removes the table's row found by its key. Every `Edit` the page makes drops the client's graph read for the frame (`PanelClient.forget_graph`), so a read later in the same frame sees the write.
-- **The proper fix:** GRAPH's other writes as commands of the control API (cables, the picker with save as patch — `group_edit` goes with it — and the side pane), each naming its cable or node by id under the read's graph `epoch`; then `edit_view`, `live_cable` and `forget_graph` go.
+- **Where:** `hyperspace/ui_graph.py:edit_view`, `hyperspace/ui_graph.py:edit_of`, `hyperspace/ui_graph.py:render_edit`, `hyperspace/ui_graph.py:group_edit`, `hyperspace/ui_graph.py:_route_row`
+- **What it does now:** GRAPH draws the client's view of the graph as values (`Surface.graph`), and its group edits are commands (the group verbs), but its other writes are still the edit layer's `Edit`, run in the panel's process on the deck's live objects. `edit_of` builds the edit layer's own view of the deck for the writes alone (a second build, whenever `graphview.key` has moved since the last write). GRAPH's node actions (a node added, inserted or deleted, a render node's settings, ⌘V's slot) are commands (`add_node`, `set_node`, `drop`), and its cables' writes the cable verbs (`surface/cables.py`); `render_edit` remains for the picker and `ui_media`; a route's × in the side pane removes the table's row found by its key. Every `Edit` the page makes drops the client's graph read for the frame (`PanelClient.forget_graph`), so a read later in the same frame sees the write.
+- **The proper fix:** GRAPH's other writes as commands of the control API (the picker with save as patch — `group_edit` goes with it — and the side pane), each naming its cable or node by id under the read's graph `epoch`; then `edit_view` and `forget_graph` go.
 - **Cost while it stays:** a second view of the deck in memory, built on the first write after the graph moves (about 12 ms on a large rig); a GRAPH write is no command (no compare-and-set, no client label on its undo step); the panel cannot write the graph from another process.
 
 ### device-list-edit-lost-without-library
@@ -131,13 +131,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** send a spectrum as the columns written since the client's last (a ring delta) or pooled, in a binary frame, encoded off the frame thread, and publish only the ids that changed.
 - **Cost while it stays:** a remote client watching a spectrum costs the engine's frame several milliseconds, so none should until a remote panel needs one.
 
-### route-from-new-two-steps
-
-- **Where:** `hyperspace/ui_graph.py:route_from_new`
-- **What it does now:** the param menu's "Route from ▸ new LFO" (or envelope) adds the voice through the control API's ``add_node``, one undo step of its own, and then routes it through the edit layer's `_act`, a second step: an undo takes the route back first and the new voice with the next.
-- **The proper fix:** one command for both, or a batch that holds a voice's add with the ``route`` verb, once the route lands through the control API too.
-- **Cost while it stays:** one click is two undo steps.
-
 ### panel-reach-ratchet
 
 - **Where:** every `ui*.py` module and `hands/panel.py`, counted in `tools/panel_reach_baseline.json`
@@ -145,18 +138,11 @@ fix deletes the entry and its pointers.
 - **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the pure leaves `tools/panel_reach.py` names (`PURE`).
 - **Cost while it stays:** the panel cannot run in another process, a second panel cannot be built on the API, and a write the panel makes is not a command: no compare-and-set, no client label on its undo step.
 
-### graph-held-replace
-
-- **Where:** `hyperspace/ui_routing.py:answer`, `ask`, `ask_pair`, `_question`, `pair_question_up`; their callers in `ui_graph.py` (the cable road's `graphview.Ask` and `PairAsk`)
-- **What it does now:** a cable dropped on GRAPH onto a taken param, or from a pair whose poles have rows, holds its question in ROUTING's page state, and `answer` pushes the Replace's undo step itself before running the edit layer's commit. ROUTING's own edits ask through the engine (`surface.questions.route_question`).
-- **The proper fix:** GRAPH's cable verbs on the control API, asking the engine's route questions, as `route` and `move` do; then `ask`, `ask_pair`, the page-held prompt and the push go.
-- **Cost while it stays:** one undo write left in `ui_routing`; a cable's Replace / Keep is labelled without its client and is not seen by another client.
-
 ### routing-page-reads
 
-- **Where:** `hyperspace/ui_routing.py`: the handles GRAPH hands it (`_route_of`, `modifier_block`, `router_of`, and the `Binding` "Route a lane here…" hands GRAPH to reveal, `ctx_item`); the held questions (`_question`, `_pair_body`, `pair_question_up`, `_clear_pair`, `answer_pair`, `say_pair`, `modal`, `answer_question`)
-- **What it does now:** the routes, macros, modifiers and sinks draw from the routing read (`Surface.routing`), the desk and meta controller sections from the desk lines (`Surface.desk_lines`), the head from the library's, the Learn's and the routing read's notes, the combos from the params read (`Surface.params`). GRAPH's side pane still hands a `Binding` and a `Modifier`, read for the keys that name them; `router_of` makes a `Router` over the MIDI adapter's table where the app gave the panel none; "Route a lane here…" hands GRAPH the new route's `Binding` (`table.owner`) to select; the held questions are the Learn's and GRAPH's own objects. `tools/panel_reach.py` also counts one read in `sinks`, a local bound from a call handed `router`, which reads no engine object.
-- **The proper fix:** GRAPH's pane handing route and modifier ids, and GRAPH revealing a route by its id (GRAPH's side-pane and cables steps); the held questions onto the engine's (`graph-held-replace`); then `router_of` and the `router` parameters go.
+- **Where:** `hyperspace/ui_routing.py`: the handles GRAPH hands it (`_route_of`, `modifier_block`, `router_of`, and the `Binding` "Route a lane here…" hands GRAPH to reveal, `ctx_item`)
+- **What it does now:** the routes, macros, modifiers and sinks draw from the routing read (`Surface.routing`), the desk and meta controller sections from the desk lines (`Surface.desk_lines`), the head from the library's, the Learn's and the routing read's notes, the combos from the params read (`Surface.params`). GRAPH's side pane still hands a `Binding` and a `Modifier`, read for the keys that name them; `router_of` makes a `Router` over the MIDI adapter's table where the app gave the panel none; "Route a lane here…" hands GRAPH the new route's `Binding` (`table.owner`) to select. `tools/panel_reach.py` also counts one read in `sinks`, a local bound from a call handed `router`, which reads no engine object.
+- **The proper fix:** GRAPH's pane handing route and modifier ids, and GRAPH revealing a route by its id (GRAPH's side-pane and cables steps); then `router_of` and the `router` parameters go.
 - **Cost while it stays:** the ROUTING page still runs in the engine's process; its reaches stay counted in `tools/panel_reach_baseline.json`.
 
 ### kinect-pane-device-object

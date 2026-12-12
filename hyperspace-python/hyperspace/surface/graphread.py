@@ -58,6 +58,7 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
     kept = surface.__dict__.setdefault("graph_reads", {})
     at = (by.id, id(deck))
     held = kept.get(at)
+    surface.__dict__.setdefault("graph_opened", {})[at] = opened
     if held is None or held[0] != key or held[3] is not deck:
         slots = surface.outputs if surface.outputs is not None else getattr(deck, "outputs", None)
         view = graphview.build(table, reg, router, devices, render, spec, slots=slots or (),
@@ -136,3 +137,15 @@ def take_over(surface: Any, by: Any, deck: Any, gid: str) -> dict[str, Any] | No
     while len(kept) > KEPT:
         del kept[next(iter(kept))]
     return got
+
+
+def live(surface: Any, by: Any, deck: Any) -> graphview.View | None:
+    """The edit layer's own view of `deck` that client `by`'s last read was
+    made from (its nodes expanded as that read asked), brought up to date:
+    its cables and nodes have the ids the client's copy names, and their
+    `ref`s are the live objects the edit layer's writes take. None while
+    the deck has no router. Never handed to a client."""
+    opened = surface.__dict__.get("graph_opened", {}).get((by.id, id(deck)), frozenset())
+    if read(surface, by, deck, opened) is None:
+        return None
+    return surface.__dict__["graph_reads"][(by.id, id(deck))][1]

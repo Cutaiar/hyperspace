@@ -916,12 +916,16 @@ class PanelClient:
         return reply
 
     def would(self, *commands: Command, epoch: int | None = None) -> str | None:
-        """Why `commands` as one batch would be refused, in the engine's
-        words, or None: asked dry at once, nothing written."""
+        """Why `commands` as one batch would be refused, asked ``dry``: nothing
+        is written. None when it would land (or ask)."""
         reply = self.api.land(Batch(self.me.id, tuple(commands), epoch=epoch, dry=True), self.me)
-        if reply.ok:
-            return None
-        return reply.refusal.words if reply.refusal is not None else ""
+        return None if reply.ok else (reply.refusal.words if reply.refusal is not None else "")
+
+    def land_choices(self, fixed: str, node: str) -> list[tuple[str, str, str, str | None]]:
+        """The pins of `node` a drag from pin `fixed` could land on, each
+        with why it would be refused (`Surface.land_choices`)."""
+        got = self.api.land_choices(self.me, fixed, node)
+        return [tuple(x) for x in got] if isinstance(got, list) else []
 
     def questions(self) -> list[dict[str, Any]]:
         """The engine's open questions (`Surface.open_questions`), oldest first."""
