@@ -342,7 +342,7 @@ class View:
             return n
         return next((n for n in self.nodes if n.id == nid), None)
 
-    def owner(self, pin: str) -> tuple[VNode, VPort] | None:
+    def owner(self, pin: str) -> tuple[VNode, VPort | None] | None:
         """The node and port a pin belongs to."""
         hit = self.pins.get(pin)
         if hit is None:
