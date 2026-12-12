@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 from support.modulator_wiring import frame, rig
 
-from hyperspace import graphview, ui_graph
+from hyperspace import graphview, ui_graph, ui_graph_layout
 from hyperspace.routing import Binding
 
 from ._6 import page  # noqa: F401
@@ -49,9 +49,9 @@ def test_envelopes_and_the_sequencer_are_drawn_idle_until_routed(page, monkeypat
     assert not [n for n in view.nodes if n.placeholder or n.kind == "source"]
     assert not [c for c in view.cables if c.kind == "lane"]
     # an idle node has no place on the canvas until it is brought on
-    lay = graphview.layout(view)
+    lay = ui_graph_layout.layout(view)
     assert not {"env.1", graphview.SEQ} & lay.nodes.keys()
-    assert {"env.1", graphview.SEQ} <= graphview.layout(
+    assert {"env.1", graphview.SEQ} <= ui_graph_layout.layout(
         view, revealed={"env.1", graphview.SEQ}).nodes.keys()
     # a routed envelope is drawn with one bundle to its target
     r = rig([Binding("env:1", "t.x", "position", 1.0),
@@ -161,6 +161,7 @@ def test_banks_add_and_remove_voices_in_one_undo_step_and_keep_their_gaps(page):
     assert c.dormant                                  # the route stays, dormant
     page.settle()
     assert page.u.undo() and r.lfos.ids() == [1, 2, 3, 4] and "lfo.2.depth" in r.reg
+    page.settle()                                     # the page reads the undo a frame later
     assert ui_graph.view_of(panel).node("lfo.2") is not None
     # a lane's envelope is refused, an extra one goes
     ui_graph.view_of(panel)

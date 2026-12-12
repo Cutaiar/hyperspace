@@ -421,7 +421,8 @@ def pane(panel, pad):
     from hyperspace import ui_routing
     frame(panel, "graph")
     st = ui_graph._state(panel)
-    n = graphview.VNode("device:pad", "device", "pad", ref=SimpleNamespace(kind="gamepad", io=pad))
+    n = graphview.VNode("device:pad", "device", "pad",
+                        ref=graphview.node_ref(SimpleNamespace(kind="gamepad", io=pad), panel.pad))
     imgui.new_frame()
     imgui.begin("side", None)
     ui_graph._node_side(panel, st, st["view"], ui_routing.router_of(panel), n)

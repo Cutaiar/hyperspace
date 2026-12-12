@@ -1,7 +1,8 @@
 {"schema": "hyperspace.panel-reach-ratchet/3", "modules": {
  "ui": {"reaches": 15, "undo": 0},
  "ui_client": {"reaches": 1, "undo": 0},
- "ui_graph": {"reaches": 1161, "undo": 4},
+ "ui_graph": {"reaches": 377, "undo": 4},
+ "ui_graph_layout": {"reaches": 2, "undo": 0},
  "ui_loadable": {"reaches": 1, "undo": 0},
  "ui_pane": {"reaches": 1, "undo": 0},
  "ui_routing": {"reaches": 41, "undo": 1}

@@ -326,7 +326,7 @@ def _pad_pane(panel, pad):
     from hyperspace import ui_routing
     frame(panel, "graph")
     st = ui_graph._state(panel)
-    n = graphview.VNode("device:pad", "device", "pad", ref=NS(kind="gamepad", io=pad))
+    n = graphview.VNode("device:pad", "device", "pad", ref=graphview.NodeRef(kind="gamepad", primary=True))
     imgui.new_frame()
     imgui.begin("side", None)
     ui_graph._node_side(panel, st, st["view"], ui_routing.router_of(panel), n)
@@ -395,6 +395,11 @@ def _kinect_node(dev) -> graphview.VNode:
     return graphview.VNode(f"device:{dev.role}", "device", dev.role, ref=dev)
 
 
+def _drawn(n: graphview.VNode) -> graphview.VNode:
+    """Node `n` as the graph read hands the page: its `ref` the object's words."""
+    return graphview.values(graphview.View(nodes=[n])).nodes[0]
+
+
 @pytest.fixture()
 def kinect_rig(tmp_path):
     with build_rig(tmp_path) as r:
@@ -423,12 +428,14 @@ def test_only_an_enabled_kinect_node_reaches_the_kinect_pane(kinect_rig, monkeyp
     for kind in ("gamepad", "midi", "hands", "osc", "cloud", ""):
         n = graphview.VNode(f"device:{kind or 'x'}", "device", kind or "x",
                             ref=NS(kind=kind, io=None))
-        _node_side(rig, n)
+        _node_side(rig, _drawn(n))
     assert calls == []
     assert ui_kinect.is_kinect_node(_kinect_node(Dev()))
     assert not ui_kinect.is_kinect_node(graphview.VNode("render:acid.1", "render", "acid", ref=Dev()))
-    _node_side(rig, _kinect_node(Dev()))
-    assert len(calls) == 1
+    dev = Dev()
+    rig.panel.devices = devices.DeviceRegistry(devices=[dev])
+    _node_side(rig, _drawn(_kinect_node(dev)))
+    assert calls == [dev]
 
     calls.clear()
     reg = devices.DeviceRegistry([{"role": "room", "kind": "kinect", "enabled": False}],
@@ -437,7 +444,8 @@ def test_only_an_enabled_kinect_node_reaches_the_kinect_pane(kinect_rig, monkeyp
     assert off.kind == "kinect" and not hasattr(off, "telemetry")
     n = graphview.device_node(off)[0]
     assert not ui_kinect.is_kinect_node(n)
-    _node_side(rig, n)
+    rig.panel.devices = reg
+    _node_side(rig, _drawn(n))
     assert calls == []
 
 

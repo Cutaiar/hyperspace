@@ -55,6 +55,7 @@ from . import (
     displays,
     effects,
     gamepads,
+    graphread,
     hands,
     kinects,
     learns,
@@ -435,6 +436,23 @@ class Surface:
         if not isinstance(held, str):
             return Refusal(BAD_COMMAND, "a movers read's held node is its id in words")
         return movers(self, by, kinds, held)
+
+    def graph(self, by: Client, opened: Any = ()) -> graphview.View | None | Refusal:
+        """`by`'s deck's graph as GRAPH draws it, as values (`graphread.read`:
+        a `graphmodel.View` whose nodes and cables name what they stand for
+        by `graphmodel` values, its `epoch` the graph epoch its ids are good
+        for), built again only when what it is made of moves, its readings
+        this frame's. `opened`: the node ids the client has expanded, read
+        whole (a collapsed node only what its lines show), an interface's
+        with its analyzers drawn. None while the deck has no router. The
+        ``panel`` role's alone; the copy is the engine's, read and never
+        written."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the graph")
+        if not isinstance(opened, (list, tuple, set, frozenset)) or not all(
+                isinstance(i, str) for i in opened):
+            return Refusal(BAD_COMMAND, "a graph read's opened nodes are a list of node ids")
+        return graphread.read(self, by, self.deck_of(by), opened)
 
     def wires(self, by: Client, node: Any) -> list[dict[str, str]] | Refusal:
         """Where node `node`'s picture is wired in `by`'s deck's loaded patch (`read.wires`)."""

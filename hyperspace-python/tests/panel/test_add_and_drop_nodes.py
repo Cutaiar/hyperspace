@@ -8,7 +8,16 @@ from support.graph_edit import free_rig
 from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
-from hyperspace import envelope, graphview, ui_client, ui_graph, ui_menu, ui_seq, undo
+from hyperspace import (
+    envelope,
+    graphview,
+    ui_client,
+    ui_graph,
+    ui_graph_layout,
+    ui_menu,
+    ui_seq,
+    undo,
+)
 from hyperspace.routing import Bindings, Router
 
 from ._2 import bank_rig, bank_undo  # noqa: F401
@@ -32,9 +41,9 @@ def test_a_node_dropped_on_a_cable_is_spliced_into_it(tmp_path):
             ("acid.1.slot.2", "output.2.image")} <= wires
     assert len(pushed) == 1
 
-    assert graphview.drop_reach() == graphview.NEAR
-    assert graphview.drop_reach(0.5) == graphview.NEAR
-    assert graphview.drop_reach(4.0) == 4 * graphview.NEAR
+    assert ui_graph_layout.drop_reach() == ui_graph_layout.NEAR
+    assert ui_graph_layout.drop_reach(0.5) == ui_graph_layout.NEAR
+    assert ui_graph_layout.drop_reach(4.0) == 4 * ui_graph_layout.NEAR
 
 
 def test_a_node_with_several_inlets_asks_which_on_release_and_a_source_takes_over(tmp_path):
