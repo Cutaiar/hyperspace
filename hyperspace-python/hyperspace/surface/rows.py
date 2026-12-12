@@ -282,6 +282,9 @@ def check(surface: Any, by: Any, deck: Any, cmd: Command, words: str) -> Landing
     if cmd.verb == "tune":
         return _tune(deck, table, cmd, hit)
     if cmd.verb == "unroute":
+        if len(hit) > 1 and isinstance(cmd.args.get("enabled"), bool):
+            hit = [b for b in hit if bool(b.enabled) == cmd.args["enabled"]]
+
         def unroute() -> dict[str, Any]:
             for b in hit:
                 table.remove(b)

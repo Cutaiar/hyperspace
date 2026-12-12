@@ -130,6 +130,21 @@ def test_a_switch_over_the_channels_is_refused_in_the_edit_layers_words(rig):
     assert rig.loaded_patch.graph.doc == before
 
 
+# ---- a route's × names its row
+
+def test_unroute_takes_out_only_the_row_its_switch_names(rig):
+    rig.table.set_routes([])
+    awake = Binding("lfo:1", "shape.1.bright", "push", 0.5)
+    asleep = Binding("lfo:1", "shape.1.bright", "push", 0.2, enabled=False)
+    rig.table.add(awake)
+    rig.table.add(asleep)
+    got = _send(rig, rig.panel, Command("unroute", "shape.1.bright",
+                                        {"source": "lfo:1", "op": "push", "enabled": False}))
+    assert got.ok, got.refusal
+    assert got.results[0]["removed"] == 1
+    assert [b for b in rig.table.routes() if b.target == "shape.1.bright"] == [awake]
+
+
 # ---- the read's words
 
 def test_the_read_says_what_the_side_pane_says_of_a_node_and_a_cable(rig, monkeypatch):

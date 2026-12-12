@@ -6542,7 +6542,7 @@ def _switch_block(panel, view: graphmodel.View, n: graphmodel.VNode) -> None:
         text = ui.fit_text(label, size.x - pad)
         if ui.lit_chip(f"{text}##graph.side.{n.ref.name}.{k}", cur == k,
                        UNWIRED if unwired else None, size):
-            panel._set(v, {"value": k}, label=f"{pid} {k}")
+            panel._set(v, {"choice": v.names[k]}, label=f"{pid} {k}")
         if imgui.is_item_hovered():
             ui.tooltip(tip)
 
@@ -6617,7 +6617,8 @@ def _route_row(panel, view: graphmodel.View, c: graphmodel.VCable) -> None:
         kill = ui_routing._row(panel, graphmodel.row_key(r), 0)
         if kill is not None:
             if kill:
-                ui_routing.edit(panel, Command("unroute", r.target, {"source": r.source, "op": r.op}),
+                args = {"source": r.source, "op": r.op, "enabled": bool(r.enabled)}
+                ui_routing.edit(panel, Command("unroute", r.target, args),
                                 label=f"delete route {r.source} → {r.target}")
             return
     imgui.text_wrapped(cable_tip(view, c))

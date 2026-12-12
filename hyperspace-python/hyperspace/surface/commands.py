@@ -134,7 +134,9 @@ The verbs and their arguments (`VERBS`):
 - ``route``: a performer row from ``source`` (or ``lane``, a lane of the
   analyzer the desk controls; neither: its open band) into the param `id`,
   ``op`` (``push``, the default) at ``depth``; ``unroute``: the routes from
-  ``source`` into `id` taken out (only those of ``op``, given); ``enable``:
+  ``source`` into `id` taken out (only those of ``op``, given, and of those
+  only the ones ``enabled`` names, given, when more than one is left);
+  ``enable``:
   those routes switched ``on`` or off; ``gate``: those routes gated by the
   switch ``when`` names (absent: ungated), ``enable`` and ``unroute`` also
   switching and taking out a sink row (``source`` out to port `id`); ``tune``: the route's ``depth``,
@@ -253,7 +255,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "dwell": ((), ("at", "name", "value")),
     "play_at_launch": ((), ("on",)),
     "route": ((), ("source", "lane", "op", "depth")),
-    "unroute": ((), ("source", "op")),
+    "unroute": ((), ("source", "op", "enabled")),
     "enable": ((), ("source", "op", "on")),
     "move": (("to_source", "to_target"), ("source", "op", "enabled")),
     "tune": ((), ("source", "op", "enabled", "depth", "rest", "scale", "feel", "to_op")),
