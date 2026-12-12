@@ -56,7 +56,7 @@ import re
 
 from imgui_bundle import imgui
 
-from . import learn, patterns, ui, ui_routing, undo
+from . import learn, patterns, ui, ui_nav, ui_routing, undo
 from .params import Kind
 from .patterns import INPUTS, MODES, N_INPUTS
 from .routing import PATTERN_DEPTH
@@ -433,7 +433,7 @@ def neutral_all(panel, name: str) -> None:
 def open_routing(panel, pid: str) -> None:
     """ROUTING, its rows filtered to `pid`'s."""
     ui_routing._state(panel)["find"] = pid
-    panel.reg["ui.page"].set(ui.PAGE_KEYS.index("routing"))
+    ui_nav.go(panel, ui.PAGE_KEYS.index("routing"))
 
 
 # ---- small drawing helpers ----

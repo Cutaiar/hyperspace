@@ -97,12 +97,26 @@ fix deletes the entry and its pointers.
 - **The proper fix:** Learn's pushes take a label from their caller, and the control API passes `<client>: <label>`, as `questions.Asked.settle` does for a Replace.
 - **Cost while it stays:** with two panels on one deck the undo list does not say which panel unbound or mapped; a non-panel role could not undo such a step as its own, but none may send these verbs.
 
+### layout-saver-by-host
+
+- **Where:** `hyperspace/library.py:install_saver`, `saving`; `hyperspace/ui_loadable.py:saved_by` (`duplicate`, `save_named`, `_project_save_as`, and GRAPH's save as patch, `ui_graph.save_patch`)
+- **What it does now:** a save writes the layout of the panel that wrapped it in `library.saving`; the panel's own save chips and GRAPH's save as patch do (`ui_loadable.saved_by`). Any other save (the desk's two-handed save, ⇧F, the bank's autosave of the show, a `press` of `preset.save_new` landing through the control API) writes the layout of the host's panel, `app.main`'s, set by `install_saver`. The panel's layout is read in process, through the object itself.
+- **The proper fix:** saving is a verb of the control API, and the saving client's batch carries its layout (or names that the client has none); the engine writes that, so the layout never has to be read out of a panel's process.
+- **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but its own save chips (a desk save, a `press` through the API) writes the first panel's positions; and a panel in another process cannot have its layout saved.
+
 ### panel-local-client
 
 - **Where:** `hyperspace/ui_client.py:_local`
 - **What it does now:** a panel no host gave a client (the tools' screenshots, the tests of one page) makes one the first time a page asks, over its own registry, the Learn, device list, band patches' control and audio engine it holds and its router's lanes, with no table, meta controller, clock or loaded patch; what it sends lands at its next frame.
 - **The proper fix:** every host gives the panel the engine's client, as `app.main` and `tests/support/ui_shell.build_rig` do; once the panel runs in its own process (plan 104 Phase 3) it always has one, over the transport.
-- **Cost while it stays:** a reach into the engine is counted in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats, cannot use the graph's verbs and draws no analyzer's spectrogram.
+- **Cost while it stays:** a reach into the engine is counted in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats and cannot use the graph's or the library's verbs: no spawn and no device removed (its engine has no device list), with no library or renderer it draws no patch strip (`ui_strip`) and the effect picker no tiles, and with no audio engine no analyzer's spectrogram.
+
+### panel-asks-at-once
+
+- **Where:** `hyperspace/ui_client.py:PanelClient.ask`
+- **What it does now:** a command that asks a question or answers one (a device's ``drop``, ``spawn``, ``answer``) lands at once, in the panel's draw, through `Surface.land`, and its reply comes back to the caller; every other command the panel sends is queued to the scene-setter slot (`send`). So the sheet is up, or gone, on the frame of the click, and what the answer landed is said there.
+- **The proper fix:** queue these too, and let the panel's modal and head follow the reply when it arrives (`ClientsDevice.send`'s answer): the sheet stays drawn until the engine says the question opened or closed. Required once the panel runs in its own process.
+- **Cost while it stays:** what an answer writes (a spawn's graph, rows and values; the device list) lands after the frame's devices rather than in step 2, as the panel's own writes did before; the panel cannot ask or answer over a transport.
 
 ### wire-spectrum-whole
 
@@ -124,6 +138,27 @@ fix deletes the entry and its pointers.
 - **What it does now:** the panel reads and writes the engine's objects in place (live `Param` objects in every widget, the table's rows, the library, devices, pictures) and pushes its own undo steps, rather than going through the control API. `tools/panel_reach.py check` holds each module's count where it is. The scan follows engine handles from imports and attribute chains only: an engine object a panel helper returns (`ui_graph.render_edit`, `group_edit` giving a `graphview.Edit`) is counted where it is made, and the calls made on it are not, so a new call on such an editor leaves the count where it was. An engine object a page is handed as an argument is counted where it is read off the panel, not in the page: `ui_pad_views` counts no reach, yet reads the live `gamepad.Pad` (its lanes, its report, its reader's calibration) that `ui_pad` hands it; a pad's state as a feed of the control API is what would end that.
 - **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the pure leaves `tools/panel_reach.py` names (`PURE`).
 - **Cost while it stays:** the panel cannot run in another process, a second panel cannot be built on the API, and a write the panel makes is not a command: no compare-and-set, no client label on its undo step.
+
+### panel-copies-of-pure-helpers
+
+- **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/ui_pane.py:write_doc` (a whole write through a temporary file, as `library._write_text` and `sharedfile.put` make one)
+- **What it does now:** the panel computes these itself rather than import an engine module, so that its reach into the engine falls. `tests/panel/test_on_screen_pad.py::test_the_lab_lights_a_joycon_as_its_driver_does_for_every_mask` holds the lights to the driver's; nothing holds the write to the library's.
+- **The proper fix:** name the pure leaves the panel may import (no state, no import from the package) in `tools/panel_reach.py` and in the import wall that replaces the ratchet, move `player_leds` and a whole-file write into such leaves, and have both sides call them.
+- **Cost while it stays:** two spellings of one rule each: a change to the Joy-Con's lights or to how a file is written whole has to be made twice.
+
+### panel-nav-learn
+
+- **Where:** `hyperspace/ui_nav.py` (`check`, `combo`), `<home>/navigation.json`
+- **What it does now:** the panel's navigation controls (the cheat sheet, desk diagram and pad diagram switches, the pad view's drop-down) have no right-click menu and no Learn, and ROUTING lists none of the panel's own rows: a key, desk or pad row on navigation is added or changed by editing `navigation.json` by hand, read at the next launch.
+- **The proper fix:** a Learn and a listing of the panel's own: Learn on a navigation control waits for a key, a desk note or a pad button (the `pressed` events) and writes the row into the panel's table and file; ROUTING lists the panel's rows beside the engine's and edits them.
+- **Cost while it stays:** the owner cannot put a desk button or a key on a section, the cheat sheet or a diagram from the panel, as they could while these were params.
+
+### loadable-nav-rows
+
+- **Where:** a loadable patch's patch-layer desk rows (`loadable.py`, `tools/migration/loadables.py`)
+- **What it does now:** a patch-layer row onto a navigation id (`ui.cheatsheet`, `ui.desk`, … — made only by a Learn onto one of those switches with the patch layer up) is kept in the patch and goes dormant: no param of the engine's has the id, and the tool does not lift a loadable's rows into the panel's table.
+- **The proper fix:** decide whether a patch may move the panel at all; if so, the panel reads a loaded patch's rows on navigation ids as its own while the patch is loaded; if not, the tool drops them with a note and a loadable schema bump.
+- **Cost while it stays:** such a row, if any library holds one, silently does nothing.
 
 ### undo-tag-unused
 

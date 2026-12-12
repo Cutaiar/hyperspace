@@ -107,7 +107,7 @@ def test_keying_a_channel_in_its_side_pane_by_the_mouse_fits_at_three_widths(
     knobs = [i for i in key_ids("channel.a") if not i.endswith((".keep", ".invert"))]
     r = shell_rig
     d = _focus_rig(r, monkeypatch, layout)
-    r.reg["ui.page"].set(PAGE_KEYS.index("graph"))
+    r.panel.go_page(PAGE_KEYS.index("graph"))
     ui_graph.select_node(r.panel, "channel.a")
     d.run(d.wait(4))
     assert "media.a.key" in d.rects and not any(k in d.rects for k in knobs)

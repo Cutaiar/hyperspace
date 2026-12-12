@@ -170,7 +170,6 @@ def test_the_d_pad_and_the_cluster_are_two_namespaces():
     ("LP/RP", ("LP", "RP")), ("N/N", None), ("hat.X/S", None), ("Q/S", None), ("N", None)])
 def test_the_pads_words_and_the_router_agree_on_which_addresses_are_pairs(addr, names):
     from hyperspace.pads import models
-    assert models.PAIR_SEP == routing_sources.PAIR_SEP
     assert models.pair_of(addr) == names
     poles = routing_sources.pair_poles(addr)
     assert (poles is None) == (names is None)

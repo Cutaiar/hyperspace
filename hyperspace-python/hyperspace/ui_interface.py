@@ -9,8 +9,8 @@ it through the panel's client alone (`ui_client.PanelClient`): the rows are
 every edit is a device verb sent as a command (`surface.analyzers`: ``rename``,
 ``retap``, ``add_analyzer``, ``band_patch``), which lands through the list's own
 calls in the next scene-setter slot: the device reopens, the engine's `Listener`
-keeps its layout and knobs, and the other Mac follows. A delete is GRAPH's own
-removal question (`ui_graph.remove_devices`). The name, the taps and the source are
+keeps its layout and knobs, and the other Mac follows. A delete asks the engine's
+removal question (a ``drop`` of the analyzer's node, `PanelClient.ask`). The name, the taps and the source are
 the entry's and outlast a relaunch; which band preset an analyzer is on is the
 engine's `Control`'s, for the run only.
 
@@ -101,7 +101,8 @@ def _send(panel, cmd: Command, label: str) -> None:
     if client is None:
         _said(panel, NO_LIST)
         return
-    client.send(cmd, label=label, heard=_heard(panel))
+    if not client.send(cmd, label=label, heard=_heard(panel)):
+        _said(panel, client.said)
 
 
 def rename(panel, role: str, name: str) -> None:
@@ -141,9 +142,14 @@ def add_analyzer(panel, device, preset: str | None = None) -> None:
 
 
 def remove_analyzer(panel, role: str) -> None:
-    """Ask GRAPH's removal question for analyzer `role`."""
-    from . import ui_graph
-    ui_graph.remove_devices(panel, f"device:{role}")
+    """Ask the engine's removal question for analyzer `role` (a ``drop`` of its node,
+    which the panel's modal draws). What it was refused in is said."""
+    client = ui_client.of(panel)
+    if client is None:
+        _said(panel, NO_LIST)
+        return
+    reply = client.ask(Command("drop", f"device:{role}"), label=f"remove {role}")
+    _said(panel, "" if reply.ok or reply.refusal is None else reply.refusal.words)
 
 
 # ---- drawing ----
