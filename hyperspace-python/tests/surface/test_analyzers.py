@@ -121,6 +121,7 @@ def test_an_interface_with_no_channels_has_no_labels_and_no_list_is_not_editable
     rig.api.devices = Registry(None, channels=0)
     got = rig.api.interface(rig.panel, "scarlett")
     assert got["labels"] == [] and not got["editable"] and len(got["rows"]) == 2
+    assert rig.api.editable(rig.panel) is False
 
 
 def test_a_band_patch_read_asks_whether_it_moved_only_of_one_on_a_patch(rig):
@@ -135,6 +136,7 @@ def test_a_band_patch_read_asks_whether_it_moved_only_of_one_on_a_patch(rig):
 def test_a_performer_reads_neither(rig):
     perf = rig.api.hello("t", role=surface.PERFORMER)
     assert rig.api.interface(perf, "scarlett").code == "role"
+    assert rig.api.editable(perf).code == "role"
     assert rig.api.band_patch(perf, "scarlett-1").code == "role"
 
 
@@ -214,6 +216,7 @@ def test_a_patch_that_does_not_open_on_a_new_analyzer_is_said_and_the_add_stands
     rig.api.control.ok = False
     reply = _land(rig, Command("add_analyzer", "scarlett", {"patch": "Balanced"}))
     assert reply.ok and _said(reply) == "Balanced was not opened on scarlett-3"
+    assert reply.results[0]["refused"]
     assert rig.store.raw[-1]["role"] == "scarlett-3"
 
 

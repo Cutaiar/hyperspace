@@ -19,8 +19,9 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   in the next frame's picture. Until it lands, what the frame wrote is what
   `base` and `entry` read, so a handle follows the hand. A page that shows
   what its command said passes `heard`, handed the reply in the slot.
-- **The device list** (`interface`, `band_patch`): an interface's analyzers
-  on the shared device list and the band patch each is on, read at once.
+- **The device list** (`interface`, `editable`, `band_patch`): an
+  interface's analyzers on the shared device list, whether this Mac may edit
+  it, and the band patch each is on, read at once.
 - **Dragging** (`drag`): a gesture. The first write of a drag begins it,
   each later one performs it (latest-wins: at most one lands a frame), and
   it ends once no button is down and `linger` seconds have passed with no
@@ -195,6 +196,10 @@ class PanelClient:
         (`Surface.interface`), read at once; None when refused."""
         got = self.api.interface(self.me, role)
         return got if isinstance(got, dict) else None
+
+    def editable(self) -> bool:
+        """Has this Mac a device list to edit (`Surface.editable`), read at once."""
+        return self.api.editable(self.me) is True
 
     def band_patch(self, role: str) -> dict[str, Any] | None:
         """The band patch analyzer `role` is on (`Surface.band_patch`), read

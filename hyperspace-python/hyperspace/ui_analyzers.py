@@ -150,7 +150,7 @@ def _name(panel, device) -> None:
     with no device list on this Mac."""
     from . import ui_interface
     ui_interface.prune_drafts(panel, {device.role})
-    imgui.begin_disabled(not ui_interface.editable(panel, device.role))
+    imgui.begin_disabled(not ui_interface.editable(panel))
     ui_interface.name_field(panel, device.role, str(getattr(device, "entry", {}).get("name") or ""))
     imgui.end_disabled()
 

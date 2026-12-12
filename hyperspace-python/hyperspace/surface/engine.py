@@ -244,6 +244,13 @@ class Surface:
             return Refusal(ROLE, f"a {by.role} client may not read the device list")
         return analyzers.interface(*self._listed(self.deck_of(by)), role)
 
+    def editable(self, by: Client) -> bool | Refusal:
+        """Has this Mac a device list a client may edit (`analyzers.editable`);
+        the ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the device list")
+        return analyzers.editable(self._listed(self.deck_of(by))[0])
+
     def band_patch(self, by: Client, role: str) -> dict[str, Any] | None | Refusal:
         """The band patch analyzer `role` is on (`analyzers.band_patch`); the
         ``panel`` role's alone."""

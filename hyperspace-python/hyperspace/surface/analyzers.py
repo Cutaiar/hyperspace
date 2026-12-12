@@ -10,6 +10,7 @@ Reads:
   interface has now and what it last said (``channels``, ``last``), its
   channel labels (`interface_map.channel_labels`) and its analyzers as rows
   (`interface_map.rows`: role, name, channels, the others that share one).
+- `editable`: whether this Mac has a device list to edit, alone.
 - `band_patch`: the patch analyzer `role` is on and whether its bands moved
   off it (`Control.current`, `Control.moved`).
 
@@ -87,7 +88,7 @@ def interface(regs: Any, control: Any, role: str) -> dict[str, Any]:
     names = dev.channel_names() if n >= 1 and hasattr(dev, "channel_names") else None
     rows = interface_map.rows(_entries(regs), role)
     return {
-        "editable": _store(regs) is not None,
+        "editable": editable(regs),
         "patches": _patches(control),
         "channels": n,
         "last": str(getattr(dev, "last", "") or ""),
@@ -95,6 +96,11 @@ def interface(regs: Any, control: Any, role: str) -> dict[str, Any]:
         "rows": [{"role": r.role, "name": r.name, "channels": list(r.channels),
                   "overlap": list(r.overlap)} for r in rows],
     }
+
+
+def editable(regs: Any) -> bool:
+    """Has this Mac a device list to edit?"""
+    return _store(regs) is not None
 
 
 def band_patch(control: Any, role: str) -> dict[str, Any] | None:
@@ -177,7 +183,7 @@ def _add(regs: Any, store: Any, control: Any, cmd: Command) -> Callable[[], dict
             if why is None and not _open(control, patch, role):
                 why = DROPPED.format(name=patch, role=role)
             if why is not None:
-                out["said"] = why
+                out["said"], out["refused"] = why, True
         return out
     return land
 

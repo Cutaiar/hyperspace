@@ -75,9 +75,10 @@ def read(panel, role: str) -> dict:
     return got if got is not None else EMPTY
 
 
-def editable(panel, role: str) -> bool:
-    """Has this Mac a device list to edit `role`'s entry in?"""
-    return bool(read(panel, role)["editable"])
+def editable(panel) -> bool:
+    """Has this Mac a device list to edit (`PanelClient.editable`)?"""
+    client = ui_client.of(panel)
+    return client is not None and client.editable()
 
 
 def _said(panel, words: str) -> str:
