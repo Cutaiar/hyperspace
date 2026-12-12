@@ -1,0 +1,203 @@
+"""The picture spike's harness: the stamp a picture carries, shared memory
+through the app's NDI readback, the driver's matrix and its numbers, and one
+shared-memory cell end to end in real processes. Syphon and raw IOSurface
+need macOS and are not run here."""
+
+from __future__ import annotations
+
+import time
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from tools.picture_spike import common as C
+from tools.picture_spike import run as R
+from tools.picture_spike import transports as T
+
+
+def test_a_stamp_reads_back_from_every_corner_a_few_frames_late(ctx):
+    tex = ctx.texture((64, 32), 4)
+    fbo = ctx.framebuffer(color_attachments=[tex])
+    fbo.clear(0.2, 0.3, 0.4, 1.0)
+    C.stamp(fbo, (64, 32), 0x12A3F5)
+    raw = np.frombuffer(fbo.read(components=4), np.uint8).reshape(32, 64, 4)
+    for y, x in ((1, 1), (1, 62), (30, 1), (30, 62)):
+        assert C.unstamp(bytes(raw[y, x])) == 0x12A3F5
+    reader = C.StampReader(ctx)
+    got = []
+    for k in range(C.LAG + 2):
+        C.stamp(fbo, (64, 32), 100 + k)
+        got += reader.issue(tex, 1000 + k)
+    assert got == [(100, 1000), (101, 1001)]
+
+
+def test_an_unstamped_picture_reads_as_no_frame(ctx):
+    tex = ctx.texture((16, 16), 4)
+    ctx.framebuffer(color_attachments=[tex]).clear(0, 0, 0, 1)
+    reader = C.StampReader(ctx)
+    assert not any(reader.issue(tex, k) for k in range(C.LAG + 3))
+
+
+def test_the_render_sides_scene_is_the_real_renderer_drawing_a_picture(ctx):
+    scene = C.Scene(ctx, (160, 90))
+    for _ in range(3):
+        scene.step(1 / 60)
+    raw = np.frombuffer(scene.fbo.read(components=4), np.uint8).reshape(90, 160, 4)
+    assert (raw[..., :3].max(-1) > 20).mean() > 0.02, "the scene drew an empty frame"
+    assert not scene.timed
+
+
+def test_shared_memory_hands_the_newest_picture_top_row_first():
+    name = f"ps-test-{time.monotonic_ns() % 10**9}"
+    ring = C.ShmRing(name, (4, 2), create=True)
+    try:
+        other = C.ShmRing(name)
+        assert other.size == (4, 2)
+        assert other.read(0) == (0, None)
+        ring.write(np.arange(32, dtype=np.uint8))
+        ring.write(np.arange(32, dtype=np.uint8) + 1)
+        seq, px = other.read(0)
+        assert seq == 2 and px.shape == (2, 4, 4) and px[0, 0, 0] == 1
+        assert other.read(seq) == (2, None)
+        other.close()
+    finally:
+        ring.close()
+
+
+def test_s3_sends_through_the_apps_readback_and_arrives_with_its_stamp(ctx):
+    out = T.out("s3", f"ps-test-{time.monotonic_ns() % 10**9}", ctx, (64, 32))
+    inp = None
+    try:
+        tex = ctx.texture((64, 32), 4)
+        fbo = ctx.framebuffer(color_attachments=[tex])
+        inp = T.inp("s3", out.desc, ctx)
+        f = None
+        for seq in range(1, 40):
+            fbo.clear(0.1, 0.1, 0.1, 1.0)
+            C.stamp(fbo, (64, 32), seq)
+            out.publish(tex, fbo)
+            time.sleep(0.01)
+            f = inp.frame() or f
+            if f is not None and C.unstamp(bytes(f.pixels[1, 1])) >= 2:
+                break
+        assert f is not None, "nothing arrived through shared memory"
+        assert f.pixels.shape == (32, 64, 4)
+        # the readback lands a publish late: the newest frame is an older stamp
+        assert 1 <= C.unstamp(bytes(f.pixels[1, 1])) < seq
+        assert out.readback_ms > 0
+    finally:
+        if inp is not None:
+            inp.close()
+        out.close()
+
+
+# ---------------------------------------------------------------- the driver
+
+
+def _log(option="s3", readers=1, first=8, frames=8):
+    """An engine log as `producer` writes one: frames `first`… measured, a
+    thumbnail every fourth, each picture seen 5 ms after it was sent."""
+    span = range(first, first + frames)
+    passes = {"scene": [0.1] * frames, "thumbs.draw": [0.0] * frames,
+              "pub.onair": [0.5] * frames, "pub.thumbs": [0.0] * frames,
+              "in.graph": [0.25] * frames}
+    for i, n in enumerate(span):
+        if n % C.THUMB_EVERY == 0:
+            passes["pub.thumbs"][i] = 2.0
+            passes["thumbs.draw"][i] = 1.0
+    sent = {s: {str(n): n * 10**7 for n in span if s == "onair" or n % C.THUMB_EVERY == 0}
+            for s in ("onair", "thumbs")}
+    sent["onair"]["3"] = 3 * 10**7           # a warm-up frame: outside the measured ones
+    reader = {"index": 0, "frames": 20, "cpu_ms": [1.0, 2.0],
+              "passes": {"read.onair": [0.3, 0.3]},
+              "seen": {s: {k: v + 5 * 10**6 for k, v in d.items()} for s, d in sent.items()},
+              "graph_sent": {str(k): k * 10**7 for k in range(1, 10)}}
+    reader["seen"]["onair"]["3"] = 0         # seen long before it was sent: never counted
+    return {"option": option, "readers": readers, "first": first, "last": first + frames - 1,
+            "passes": passes, "cpu_ms": [1.0] * frames, "wall_ms": [2.0] * frames, "late": 0,
+            "process_cpu_ms_per_frame": 3.0, "renderer_gpu_ms": 4.0,
+            "published": sent, "graph_seen": [[k, k * 10**7 + 8 * 10**6] for k in range(4, 10)],
+            "readers_log": [reader] * readers, "gl": "test GPU"}
+
+
+def test_a_cells_summary_spreads_the_thumbnails_and_joins_sent_to_seen():
+    s = R.summarise(_log())
+    r = s["render"]
+    assert r["passes"]["pub.thumbs"]["per_thumb_frame"]["p50"] == 2.0
+    assert r["passes"]["pub.thumbs"]["per_thumb_frame"]["n"] == 2
+    # 0.5 + 0.25 a frame, and 2 ms every fourth frame spread over four
+    assert r["transport_gpu_ms"]["mean"] == pytest.approx(0.75 + 0.5)
+    assert r["frame_gpu_ms"]["p50"] == pytest.approx(4.0 + 0.1 + 0.75)
+    lat = s["latency"]
+    assert lat["onair@0"]["ms"]["p50"] == pytest.approx(5.0)
+    assert lat["onair@0"]["seen"] == 1.0 and lat["onair@0"]["ms"]["n"] == 8
+    assert lat["thumbs@0"]["ms"]["n"] == 2
+    # the canvas counted from the first frame the engine saw: 8 ms each
+    assert lat["graph"]["ms"]["p50"] == pytest.approx(8.0) and lat["graph"]["seen"] == 1.0
+
+
+def test_a_cell_that_failed_is_said_and_left_out_of_the_tables():
+    s = R.summarise({"option": "s1", "readers": 1, "error": "no Syphon server"})
+    assert s["error"] == "no Syphon server" and "render" not in s
+
+
+def _args(**kw):
+    a = {"options": "none,s1,s2,s3", "readers": "1,2", "repeat": 2, "frames": 8, "warm": 2,
+         "out": "64x36", "canvas": "64x36", "scene": "none", "window": "off", "json": None,
+         "report": None}
+    a.update(kw)
+    return SimpleNamespace(**a)
+
+
+def test_the_matrix_runs_every_cell_and_skips_what_needs_macos_elsewhere(monkeypatch):
+    monkeypatch.setattr(C, "MACOS", False)
+    ran = []
+
+    def fake(cell, a, work):
+        ran.append((cell["option"], cell["readers"], cell["repeat"]))
+        if cell["option"] == "s3" and cell["readers"] == 2 and cell["repeat"] == 1:
+            return {"error": "the engine wrote no log"}
+        log = _log(cell["option"], cell["readers"])
+        if cell["option"] == "s3":
+            log["passes"]["pub.onair"] = [1.5] * 8
+        if cell["readers"] == 2:
+            log["cpu_ms"] = [1.25] * 8
+        return log
+
+    doc = R.run(_args(), launch=fake)
+    assert ran == [(o, r, k) for k in (0, 1) for o in ("none", "s3") for r in (1, 2)]
+    skipped = [c for c in doc["cells"] if c.get("skipped")]
+    assert {(c["option"], c["readers"]) for c in skipped} == {("s1", 1), ("s1", 2),
+                                                              ("s2", 1), ("s2", 2)}
+    rows = R.collapse(doc["cells"])
+    assert rows[("s3", 2)]["repeats"] == 1 and rows[("s3", 1)]["repeats"] == 2
+    assert rows[("s3", 1)]["onair"] == 1.5
+    text = R.report(doc)
+    assert "| s3 | 1 |" in text and "needs macOS" in text and "the engine wrote no log" in text
+    # s3 against none: +1 ms of GPU a frame; the second panel: +0.25 ms of frame CPU
+    assert "| s3 | 1 | +1.00 |" in text
+    assert "| none | 2 | +0.00 | +0.00 | +0.00 | +0.00 | +0.00 | +0.25 |" in text
+
+
+def test_an_unknown_option_is_refused():
+    with pytest.raises(SystemExit):
+        R.matrix(_args(options="none,s9"))
+
+
+@pytest.mark.slow
+def test_a_shared_memory_cell_runs_end_to_end_with_two_panels(tmp_path):
+    doc = R.run(_args(options="none,s3", repeat=1, frames=20, warm=5,
+                      out="160x90", canvas="160x90"))
+    cells = {(c["option"], c["readers"]): c for c in doc["cells"]}
+    for key, c in cells.items():
+        assert not c.get("error"), (key, c.get("error"))
+        assert [p["index"] for p in c["panels"]] == list(range(key[1]))
+        assert all(not p.get("error") for p in c["panels"])
+    s3 = cells[("s3", 2)]
+    assert s3["render"]["passes"]["pub.onair"]["per_frame"]["n"] >= 20
+    for s in ("onair@0", "onair@1", "graph"):
+        assert s3["latency"][s]["seen"] > 0.3, (s, s3["latency"][s])
+    assert s3["panels"][0]["uploads"] > 0
+    # nothing crosses with none: nothing is ever seen
+    assert all(v["seen"] == 0.0 for v in cells[("none", 1)]["latency"].values())

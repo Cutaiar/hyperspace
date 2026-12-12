@@ -34,6 +34,20 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a `cost` flag on `Param`, declared beside each such param (`@param … cost` in an effect file, a keyword on the registry's declaration helpers), which the allowlist reads, and which GRAPH's GPU chip can show.
 - **Cost while it stays:** a new frame-cost knob, or a renamed one, is open to a performer until someone adds it to the pattern.
 
+### client-batch-joins-held-step
+
+- **Where:** `hyperspace/surface/engine.py:Surface._push`
+- **What it does now:** a client's batch that lands while a step is held open on its stack (a person's held control such as a `turn` row or the base chase, or another client's gesture) pushes no step of its own and lands in the held one, under that holder's label. So client B's write during client A's gesture is A's to undo, and B's undo is refused `not-yours`.
+- **The proper fix:** let a held step and a client's own step coexist: the batch's step pushed beside the held one without closing it (a stack holding more than one open step), or the batch's writes recorded as a step of their own once the hold lets go.
+- **Cost while it stays:** the per-command rule (DECISIONS, "Interpolation is the engine's alone, and undo is per command") has this exception: a command sent during someone else's held gesture is not its sender's own step.
+
+### control-token-names-no-role
+
+- **Where:** `hyperspace/surface/wire/server.py:Server._hello`
+- **What it does now:** the control server makes one token at each open and writes it to `control.json`; any client holding it may say hello in any role the `control` entry's `roles` admit (`performer` and `plugin` by default; `panel` only when listed). The token proves the client is this user's, not which role it was granted.
+- **The proper fix:** a token per role (or per client), issued by the engine, so the token itself names the role (plan 104 §3.3) and a client cannot raise its own role by asking; the discovery file then holds only what its reader may use.
+- **Cost while it stays:** a local process that can read the user's files can claim any admitted role. Harmless while only `performer` and `plugin` are admitted (the same allowlist bar), but an entry that admits `panel` admits it to every reader of the file.
+
 ### edit-layer-holds-drawing-aids
 
 - **Where:** `hyperspace/graphview.py`: `cable_near`, `cables_near`, `drop_reach`, `THUMB_H`, `picture_hover`, `auto_layout`, `flow`
@@ -89,6 +103,13 @@ fix deletes the entry and its pointers.
 - **What it does now:** the panel reads and writes the engine's objects in place (live `Param` objects in every widget, the table's rows, the library, devices, pictures) and pushes its own undo steps, rather than going through the control API. `tools/panel_reach.py check` holds each module's count where it is. The scan follows engine handles from imports and attribute chains only: an engine object a panel helper returns (`ui_graph.render_edit`, `group_edit` giving a `graphview.Edit`) is counted where it is made, and the calls made on it are not, so a new call on such an editor leaves the count where it was.
 - **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the named pure leaves.
 - **Cost while it stays:** the panel cannot run in another process, a second panel cannot be built on the API, and a write the panel makes is not a command: no compare-and-set, no client label on its undo step.
+
+### panel-copies-of-pure-helpers
+
+- **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/ui_pane.py:write_doc` (a whole write through a temporary file, as `library._write_text` and `sharedfile.put` make one)
+- **What it does now:** the panel computes these itself rather than import an engine module, so that its reach into the engine falls. `tests/panel/test_on_screen_pad.py::test_the_lab_lights_a_joycon_as_its_driver_does_for_every_mask` holds the lights to the driver's; nothing holds the write to the library's.
+- **The proper fix:** name the pure leaves the panel may import (no state, no import from the package) in `tools/panel_reach.py` and in the import wall that replaces the ratchet, move `player_leds` and a whole-file write into such leaves, and have both sides call them.
+- **Cost while it stays:** two spellings of one rule each: a change to the Joy-Con's lights or to how a file is written whole has to be made twice.
 
 ### undo-tag-unused
 

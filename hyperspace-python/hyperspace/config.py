@@ -127,7 +127,7 @@ and the file is left as it is (`older_form`).
     role = "apc40"          # the name rows and the SYSTEM page use; unique; no ":"
     kind = "midi"           # "midi", "gamepad", "hands", "bridge", "midi-out",
                             # "osc", "cloud", "kinect", "ndi", "syphon",
-                            # "camera", "audio-in", "analyzer";
+                            # "camera", "audio-in", "analyzer", "control";
                             # an unknown kind is an
                             # error line on the SYSTEM page, never a dead launch
     enabled = true          # false lists it as `off`: nothing opened, nothing imported

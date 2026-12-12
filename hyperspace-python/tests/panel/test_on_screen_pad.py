@@ -14,10 +14,10 @@ from support.totem import FakePad as MotionPad
 from support.totem import rig as totem_rig
 from support.ui_shell import NARROW_CONTROL, frame, rig  # noqa: F401 — the panel fixture
 
-from hyperspace import gamepad, params, routing, ui_pad, ui_pad_views
+from hyperspace import gamepad, params, routing, ui_pad, ui_pad_lab, ui_pad_views
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.devices import Context, PadDevice
-from hyperspace.pads import models
+from hyperspace.pads import models, nintendo
 from hyperspace.params import Registry
 from hyperspace.routing import Binding, Bindings, padmap
 
@@ -271,6 +271,10 @@ def test_each_pad_model_has_its_own_layout_one_entry_per_control():
     _no_overlap(edge)
     ds = {c.source for c in gamepad.layout_for(models.MODELS["dualsense"])}
     assert "pad:TOUCH" in ds and "pad:LP" not in ds          # no back buttons on a DualSense
+
+
+def test_the_lab_lights_a_joycon_as_its_driver_does_for_every_mask():
+    assert all(ui_pad_lab.joycon_lights(m) == nintendo.player_leds(m) for m in range(64))
 
 
 def test_every_view_draws_every_pad_in_the_same_room_and_never_scrolls(rig, monkeypatch):  # noqa: F811

@@ -5,8 +5,6 @@ a click away."""
 
 from __future__ import annotations
 
-from types import SimpleNamespace as NS
-
 import pytest
 from imgui_bundle import imgui
 
@@ -65,33 +63,22 @@ def test_only_the_blocks_a_tip_carries_draw(tip_context):
     _frame(body)
 
 
-def _meta(**kw):
-    one, two = object(), object()
-    base = {"panel": one, "on_air": one, "off_air": two,
-            "deck_name": lambda deck: "deck 1" if deck is one else "deck 2"}
-    base.update(kw)
-    return NS(**base), one, two
-
-
 def test_the_deck_tip_says_the_decks_own_air_state():
-    meta, one, two = _meta()
-    on = deck_tip(meta, one)
+    on = deck_tip("deck 1", True, True)
     assert on.title == "deck 1 is on air"
     assert on.facts[0].value == "on air" and on.facts[0].tone == "live"
-    off = deck_tip(meta, two)
+    off = deck_tip("deck 2", False, False)
     assert off.title == "deck 2 is off air"
     assert off.facts[0].tone == "warn"
 
 
 def test_the_deck_tip_invites_the_click_only_on_the_other_deck():
-    meta, one, two = _meta()
-    assert deck_tip(meta, one).summary.startswith("This is the deck")
-    assert deck_tip(meta, two).summary.startswith("Click")
+    assert deck_tip("deck 1", True, True).summary.startswith("This is the deck")
+    assert deck_tip("deck 2", False, False).summary.startswith("Click")
 
 
 def test_the_deck_tip_keeps_the_paragraphs_facts_as_separate_lines():
-    meta, one, _ = _meta()
-    lines = deck_tip(meta, one).lines
+    lines = deck_tip("deck 1", True, True).lines
     assert len(lines) == 3
     assert any("crossfader" in line for line in lines)
     assert any("players' duties" in line for line in lines)
