@@ -169,7 +169,7 @@ NOT_KIND = {
 
 # the verbs that land no undo step on any stack: a panel's batch of these alone
 # leaves the undo focus where it is
-NO_STEP = ("select", "disarm", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor",
+NO_STEP = ("select", "disarm", "dismiss", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor",
            *FILE_VERBS, *SOURCE_VERBS)
 
 
@@ -208,6 +208,9 @@ class Surface:
     reloader: Any = None
     watchdog: Any = None
     fade: Any = None
+    # the render window's health (`watchdog.RenderWatch`): the red banner's lines
+    # (`alerts`) and their ``dismiss``; the app hands it over, None: the one deck's own
+    render_watch: Any = None
 
     def __init__(self, *, meta: Any = None, deck: Any = None, audio: Any = None):
         if meta is None and deck is None:
@@ -636,6 +639,29 @@ class Surface:
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the status lines")
         return status.read(self, self.deck_of(by))
+
+    def alerts(self, by: Client) -> dict[str, Any] | Refusal:
+        """The red banner's lines on `by`'s deck and whether a dismiss lets
+        any go (`status.alerts`). The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the render watch")
+        return status.alerts(self, self.deck_of(by))
+
+    def dream_rate(self, by: Client) -> float | Refusal:
+        """The steps a second the dream worker on `by`'s deck finishes
+        (`status.dream_rate`). The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the dream worker")
+        return status.dream_rate(self.deck_of(by))
+
+    def lane_planes(self, by: Client, scheme: Any, index: Any) -> list[str] | Refusal:
+        """The rotation planes lane `index` of `scheme` drives on `by`'s deck
+        (`analyzers.lane_planes`). The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the routes")
+        if not isinstance(scheme, str) or isinstance(index, bool) or not isinstance(index, int):
+            return Refusal(BAD_VALUE, f"a lane is a scheme and an index, not {scheme!r} {index!r}")
+        return analyzers.lane_planes(self.deck_of(by), scheme, index)
 
     def pad(self, by: Client) -> dict[str, Any] | Refusal:
         """The pad the panel draws and what each of its controls does on
@@ -1105,6 +1131,8 @@ class Surface:
             return libverbs.check(self, deck, cmd)
         if cmd.verb == "light":
             return self._light(deck, cmd)
+        if cmd.verb == "dismiss":
+            return status.dismiss(self, deck)
         if cmd.verb == "claim":
             return self._claim(c, deck, cmd)
         if cmd.verb in PLAYLIST_VERBS:

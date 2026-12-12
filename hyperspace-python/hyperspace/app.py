@@ -2864,6 +2864,7 @@ def main(argv: list[str] | None = None) -> None:
         outputs=lambda: [(label, o.backend.window_state(o.win)) for label, o in opened()])
     panel.watchdog, panel.render_watch = watchdog, render_watch
     api.watchdog = watchdog                 # the SYSTEM page's stall line (`status`)
+    api.render_watch = render_watch         # the red banner (`alerts`) and its dismiss
 
     def dream_check(on: Deck, name: str | None) -> None:
         # a loadable patch that asks for the dream — the dream effect in its

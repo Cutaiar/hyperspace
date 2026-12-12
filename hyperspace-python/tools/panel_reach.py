@@ -32,6 +32,11 @@ an attribute chain, a subscript or a call whose root is
 - a local bound from any of the above, in the same function (`p =
   panel.reg.get(pid)` makes `p.set(v)` a site of `p`'s class).
 
+Inside a panel class other than `ui.Panel`, `self.reg` and its like
+(`SELF_HANDLES`) stand for the engine object of that name, unless the class
+binds the attribute itself and never from the engine (`self.seq = got["seq"]`
+is the class's own number): then it is the class's own state and no site.
+
 A site is a **write** when it is assigned, deleted, augmented or passed to
 `setattr`, or when its call ends in a name `WRITE` matches; otherwise a
 **read**. Its **class** comes from what its root stands for (`MODULE_CLASS`,
@@ -274,6 +279,10 @@ class Scan(ast.NodeVisitor):
         self.aliases: list[set[str]] = [set()]     # locals bound to an engine object itself
         self.func: list[str] = ["<module>"]
         self.cls: list[str] = []
+        # per open class: a `SELF_HANDLES` name the class binds on `self` → whether any
+        # binding is the engine's; and the sites read through such a name
+        self.own: list[dict[str, bool]] = []
+        self.self_sites: list[list[tuple[str, dict]]] = []
         self.parents: dict[ast.AST, ast.AST] = {}
         self.taken: set[int] = set()
         self.panel_mods: dict[str, str] = {}   # name an import binds -> the panel module
@@ -323,8 +332,17 @@ class Scan(ast.NodeVisitor):
     # scopes ---------------------------------------------------------------
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
         self.cls.append(node.name)
+        self.own.append({})
+        self.self_sites.append([])
         self.generic_visit(node)
+        own, through = self.own.pop(), self.self_sites.pop()
+        mine = [site for attr, site in through if attr in own and not own[attr]]
+        self.sites = [s for s in self.sites if not any(s is m for m in mine)]
         self.cls.pop()
+
+    def _self_handle(self, names: list[str]) -> bool:
+        """Is `self.<names[0]>` read through `SELF_HANDLES` in a class other than `ui.Panel`?"""
+        return bool(self.cls and self.cls[-1] != "Panel" and names and names[0] in SELF_HANDLES)
 
     def visit_FunctionDef(self, node) -> None:
         scope: dict[str, str] = {}
@@ -439,10 +457,13 @@ class Scan(ast.NodeVisitor):
     def _site(self, node: ast.AST, how: str, cls: str, write: bool, root: ast.Name,
               names: list[str], call: bool) -> None:
         text = ".".join([root.id, *names]) + ("()" if call else "")
-        self.sites.append({
+        site = {
             "module": self.mod, "line": node.lineno, "function": self.func[-1],
             "how": how, "kind": "write" if write else "read", "class": cls, "chain": text,
-        })
+        }
+        self.sites.append(site)
+        if how == "handle" and root.id == "self" and self._self_handle(names):
+            self.self_sites[-1].append((names[0], site))
         for sub in ast.walk(node):
             if sub is not node and isinstance(sub, (ast.Attribute, ast.Subscript, ast.Call)):
                 r, _n = _chain(sub)
@@ -499,8 +520,10 @@ class Scan(ast.NodeVisitor):
 
     def _target(self, t: ast.expr, value: ast.expr | None, aug: bool = False) -> None:
         if isinstance(t, (ast.Tuple, ast.List)):
-            for e in t.elts:
-                self._target(e, value if not isinstance(value, ast.Tuple) else None, aug)
+            paired = isinstance(value, ast.Tuple) and len(value.elts) == len(t.elts)
+            for i, e in enumerate(t.elts):
+                self._target(e, value.elts[i] if paired else
+                             value if not isinstance(value, ast.Tuple) else None, aug)
             if isinstance(value, ast.Tuple) and len(value.elts) == len(t.elts):
                 for e, v in zip(t.elts, value.elts):
                     self._bind(e, v)
@@ -510,6 +533,12 @@ class Scan(ast.NodeVisitor):
                 self._bind(t, value)
             return
         if isinstance(t, (ast.Attribute, ast.Subscript)):
+            root, names = _chain(t)
+            if (isinstance(t, ast.Attribute) and isinstance(root, ast.Name) and root.id == "self"
+                    and len(names) == 1 and self._self_handle(names) and not aug):
+                own = self.own[-1]
+                own[names[0]] = own.get(names[0], False) or value is None \
+                    or self._engine_in(value) is not None
             if self._root_class(t):
                 self._record(t, True)
             else:

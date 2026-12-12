@@ -53,8 +53,8 @@ def _fader_toggle_and_enum(tmp_path, monkeypatch):
         frame(panel)
         assert panel.ghosts == 3
         # the readout shows base -> effective
-        assert panel._eff_text(bright) == bright.fmt(bright.value)
-        assert panel._eff_text(reg["shape.1.faces"]) == "on"
+        assert panel._eff_text(panel._view(bright.id)) == bright.fmt(bright.value)
+        assert panel._eff_text(panel._view("shape.1.faces")) == "on"
         # the frame nothing holds, the base comes back and the ghosts go
         reg.apply()
         frame(panel)
@@ -144,7 +144,7 @@ def _macro(tmp_path, monkeypatch):
         router.modulate()
         reg.apply()
         macro = reg["macro.2"]
-        assert macro.modulated and macro.text() == "100 %" and panel._eff_text(macro) == "60 %"
+        assert macro.modulated and macro.text() == "100 %" and panel._eff_text(panel._view(macro.id)) == "60 %"
         fmts.clear()
         frame(panel)
         assert "100 % → 60 %" in fmts                  # the strip's slider, under a performer
@@ -215,28 +215,31 @@ def _readout_of_a_fader(tmp_path, monkeypatch):
         hold(reg, {"shape.1.bright": 0.2})
         base_text, effective_text = bright.fmt(bright.base), bright.fmt(bright.value)
         assert base_text != effective_text
-        assert panel._performer(bright) == ""                  # nothing owns it yet
-        shown_base, shown_effective = (s.strip() for s in panel._mod_text(bright).split("→"))
+        v = panel._view(bright.id)
+        assert panel._performer(v) == ""                       # nothing owns it yet
+        shown_base, shown_effective = (s.strip() for s in panel._mod_text(v).split("→"))
         assert (shown_base, shown_effective) == (base_text, effective_text)
-        line = panel._mod_line(bright)
+        line = panel._mod_line(v)
         assert base_text in line and effective_text in line
-        assert panel._hint(bright, bright) == line
-        bright.tip = "How bright."                             # a tip goes first
-        hint = panel._hint(bright, bright)
-        assert hint.startswith(bright.tip) and hint.endswith(line)
+        assert panel._hint(v, v) == line
+        tipped = ui_client.ParamView({**v.rec, "tip": "How bright."}, v.e)   # a tip goes first
+        hint = panel._hint(tipped, v)
+        assert hint.startswith(tipped.tip) and hint.endswith(line)
         panel.router = Router(reg, Bindings([Binding("hand:0", "shape.1.bright", "push", 0.3)]))
         panel.router.feed("hand", [1.0])
         panel.router.modulate()
         reg.apply()
-        performer = panel._performer(bright)
+        v = panel._view(bright.id)
+        performer = panel._performer(v)
         assert "hand 0" in performer and "+0.3" in performer
         base_text, effective_text = bright.fmt(bright.base), bright.fmt(bright.value)
-        line = panel._mod_line(bright)                         # the push moved the effective
+        line = panel._mod_line(v)                              # the push moved the effective
         assert performer in line and base_text in line and effective_text in line
         panel.router.labels["hand"] = ["L height"]             # the adapter's name for it
-        assert "L height" in panel._performer(bright) and "hand 0" not in panel._performer(bright)
-        assert panel._performer(reg["shape.1.speed"]) == ""       # owned by nothing
-        assert panel._hint(bright, reg["shape.1.speed"]) == bright.tip   # not modulated: the tip
+        assert "L height" in panel._performer(v) and "hand 0" not in panel._performer(v)
+        speed = panel._view("shape.1.speed")
+        assert panel._performer(speed) == ""                   # owned by nothing
+        assert panel._hint(tipped, speed) == tipped.tip         # not modulated: the tip
         frame(panel, SHAPE_BODY)                                   # draws with a router attached
         assert panel.ghosts == 1
 
