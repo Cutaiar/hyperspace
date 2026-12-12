@@ -16,7 +16,7 @@ from support.undo import DT, SETTLE, boot, labels
 from hyperspace import surface, undo
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.routing import Binding
-from hyperspace.surface import Batch, ClientsDevice, Command
+from hyperspace.surface import Batch, ClientsDevice, Command, rows
 
 BRIGHT = "shape.1.bright"
 LANE = "lane@analyzer:1"
@@ -534,3 +534,21 @@ def test_a_sink_row_is_switched_and_taken_out_writing_the_file_one_meta_step_eac
     steps = [x.label for x in rig.meta_undo.stack]
     assert [x for x in steps if x.startswith("panel: ")] == ["panel: rows", "panel: rows"]
     assert steps[-2:] == ["panel: rows", "panel: rows"]
+
+
+def test_two_sink_rows_on_one_port_are_refused_and_a_sink_edit_keeps_the_loads_notes(rig):
+    row = rig.learn.learn_sink(BRIGHT, "bridge:2")
+    twin = Binding(row.source, row.target, row.op, enabled=False)
+    rig.table.bindings.append(twin)
+    got = _land(rig, Command("unroute", "bridge:2", {"source": row.source}))
+    assert got.refusal.code == "refused" and "sink rows" in got.refusal.words
+    rig.table.bindings.remove(twin)
+    rig.table.dropped = [(Binding("hand:9", BRIGHT, "push", 0.1), "dropped at load")]
+    assert _land(rig, Command("enable", "bridge:2", {"source": row.source, "on": False})).ok
+    assert len(rig.api.routing(rig.panel)["dropped"]) == 1        # the load's note stands
+
+
+def test_a_deck_with_no_table_reads_every_part_empty():
+    deck = NS(reg=None, router=None, table=None)
+    got = rows.routing(NS(deck_of=lambda by: deck), None)
+    assert got["mod_sources"] == [] and all(not v for v in got.values())

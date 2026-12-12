@@ -276,7 +276,7 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
                                                    "motion@p2"]
     audio, _ = engine()
     panel = NS(audio=audio)
-    offered = dict(ui_routing._sources(panel, r.router))
+    offered = dict(ui_routing._sources(panel))
     assert offered["axis@p2:LX"] == "axis@p2 left stick X"
     assert offered["axis:LX"] == "axis left stick X"
     # a route on a pad this environment does not list still shows its source

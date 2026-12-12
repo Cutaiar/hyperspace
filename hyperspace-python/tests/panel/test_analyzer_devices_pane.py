@@ -92,14 +92,14 @@ def test_the_route_picker_lists_an_analyzers_lanes_by_its_name(rig):
     rig.eng.publish(router.sources)
     router.sources.schemes = lambda: ["lfo", "lane@scar-1"]
     router.schemes = lambda: ["lfo", "lane@scar-1"]
-    got = ui_routing._sources(rig.panel, router)
+    got = ui_routing._sources(rig.panel)
     mine = [(a, w) for a, w in got if a.startswith("lane@scar-1:")]
     assert mine[0] == ("lane@scar-1:0", "kick sub") and len(mine) == 6
     assert [a for a, _ in got][:6] == [a for a, _ in mine], "an analyzer's lanes lead the list"
     router.schemes = lambda: ["lfo", "lane@scar-1", "lane@gone"]
     router.table.add(Binding("lane@gone:0", "shape.1.speed", "push", 0.1))   # a row names it
     ui_client.of(rig.panel).frame()                 # the next frame's read
-    gone = [w for a, w in ui_routing._sources(rig.panel, router) if a.startswith("lane@gone:")]
+    gone = [w for a, w in ui_routing._sources(rig.panel) if a.startswith("lane@gone:")]
     assert gone == ["gone 0"], "an analyzer the engine does not list is named by its id"
 
 
@@ -125,9 +125,9 @@ def test_two_analyzers_of_one_name_are_told_apart_and_an_unlisted_one_keeps_its_
     rig.eng.publish(router.sources)
     router.schemes = lambda: ["lane", "lane@scar-1", "lane@scar-2", "lane@gone", "lfo"]
     router.table.add(Binding("lane@gone:2", "shape.1.bright", "push", 0.2))
-    got = dict(ui_routing._sources(rig.panel, router))
+    got = dict(ui_routing._sources(rig.panel))
     assert got["lane@scar-1:0"] == "kick (scar-1) sub" and got["lane@scar-2:0"] == "kick (scar-2) sub"
-    labels = [w for a, w in ui_routing._sources(rig.panel, router) if a.startswith("lane@")]
+    labels = [w for a, w in ui_routing._sources(rig.panel) if a.startswith("lane@")]
     assert len(labels) == len(set(labels)), "every lane its own words (and widget id)"
     assert [a for a in got if a.startswith("lane@gone:")] == ["lane@gone:0", "lane@gone:1",
                                                               "lane@gone:2"]

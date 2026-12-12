@@ -172,13 +172,13 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     router = Router(reg, Bindings([]))
     panel.router = router
     panel.audio.publish(router.sources)        # the analyzer's lanes and their names
-    before = ui_routing._sources(panel, router)
+    before = ui_routing._sources(panel)
     assert before and all(s.startswith("lane@analyzer:") for s, _ in before)
     lfos.publish(router)
     router.labels["hand"] = ["L x", "R x"]
     router.feed("ext", [0.0] * 3)
     ui_client.of(panel).frame()                     # the next frame's read
-    srcs = ui_routing._sources(panel, router)
+    srcs = ui_routing._sources(panel)
     order = [s.split(":")[0].partition("@")[0] for s, _ in srcs]
     assert order == sorted(order, key=("lane", "lfo", "hand", "ext").index)
     assert [(s, lb) for s, lb in srcs if s.startswith("lfo:")] == [
@@ -189,7 +189,7 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     r2 = Router(reg, Bindings([Binding("ext:5", "shape.1.bright", "push", 0.1)]))
     panel.router = r2
     ui_client.of(panel).frame()
-    offered = ui_routing._sources(panel, r2)
+    offered = ui_routing._sources(panel)
     assert ("ext:5", "ext 5") in offered and not any(s == "ext:6" for s, _ in offered)
     frame(panel)
 

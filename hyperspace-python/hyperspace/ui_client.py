@@ -482,11 +482,11 @@ class PanelClient:
             self._seq = (self.api.sequencer(self.me),)
         return self._seq[0]
 
-    def routing(self) -> dict[str, Any]:
+    def routing(self, fresh: bool = False) -> dict[str, Any]:
         """The deck's routes, macros, modifiers and sinks as ROUTING draws
         them (`Surface.routing`), read once a frame and again after a write
-        this client lands at once (`ask`)."""
-        if not self.__dict__.get("_routing"):   # (the read,) once read this frame
+        this client lands at once (`ask`), or when `fresh`."""
+        if fresh or not self.__dict__.get("_routing"):   # (the read,) once read this frame
             self._routing = (self.api.routing(self.me),)
         return self._routing[0]
 

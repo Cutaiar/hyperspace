@@ -164,7 +164,7 @@ from .surface.questions import wire_sides
 NAMING = "routing.preset"  # the head's save as name field (ui_loadable._name_field)
 DEPTH_MOD = 1.0           # ±, the depth slider's throw
 # the op chip cycles push ↔ position, or position ↔ turn from a whole-circle
-# lane (`_next_op`); what each one's depth means
+# lane (`next_op`); what each one's depth means
 OP_CHIP = {"push": "push", "position": "pos", "turn": "turn"}
 NEXT_OP = {"push": "position", "position": "push", "turn": "position"}
 DEPTH_TIP = {"push": " — 1 is the full throw at a lane's asymptote",
@@ -219,8 +219,19 @@ def _route_of(panel, b: Binding) -> dict | None:
     """Row `b` as the routing read has it: the first of the same source,
     target, op and switch."""
     key = (b.source, b.target, b.op, bool(b.enabled))
-    return next((r for r in table_read(panel)["routes"]
-                 if (r["source"], r["target"], r["op"], r["enabled"]) == key), None)
+    return _first(panel, lambda read: next(
+        (r for r in read["routes"] if (r["source"], r["target"], r["op"], r["enabled"]) == key),
+        None))
+
+
+def _first(panel, find):
+    """What `find` finds in the routing read; on a miss, in a fresh read (GRAPH
+    writes the table in place, after this frame's read)."""
+    got = find(table_read(panel))
+    if got is None:
+        c = ui_client.of(panel)
+        got = find(c.routing(fresh=True)) if c is not None else None
+    return got
 
 
 def undriven_id_words(pid: str) -> str:
@@ -1146,7 +1157,7 @@ def ctx_item(panel, p: Param) -> None:
 
 # ---- the rows ----
 
-def _sources(panel, router: Router | None = None) -> list[tuple[str, str]]:
+def _sources(panel) -> list[tuple[str, str]]:
     """(source, label) the combo offers (`surface.rows.offered_sources`):
     each analyzer's lanes first, by its name and the band's, then each
     continuous scheme that is around, by its adapter's names."""
@@ -1249,8 +1260,6 @@ def _param_combo(panel, label: str, current: str | None, width: float,
     return picked
 
 
-# why an enabled row acts on nothing on the deck the panel shows: its param does
-# not land on this deck, or its controller is on the other deck
 def desk_elsewhere(panel, table) -> str | None:
     """While the APC40 is on another `Deck` than the panel: the words that say so.
     What a person sees of the desk is the panel's deck's rows, and those and the hardware
@@ -1291,7 +1300,7 @@ def _route_row(panel, r: dict, k: int) -> bool:
     imgui.same_line()
     sources = st.get("sources") or _sources(panel)
     labels = [lb for _, lb in sources]
-    cur = r["at_source"] if st.get("sources") is None or sources is read["sources"] else next(
+    cur = r["at_source"] if st.get("sources") is None else next(
         (i for i, (a, _) in enumerate(sources) if a == r["source"]), r["at_source"])
     imgui.set_next_item_width(SRC_W)
     if cur < 0 or cur >= len(labels):
@@ -2005,8 +2014,7 @@ def mod_hay(panel, router: Router, m: dict) -> tuple[str, ...]:
     return (m["id"], f"mod {m['n']}", m["kind"], *m["inputs"])
 
 
-def modifier_sources(panel, router: Router | None = None,
-                     mid: str | None = None) -> list[tuple[str, str]]:
+def modifier_sources(panel, mid: str | None = None) -> list[tuple[str, str]]:
     """(address, label) an input may read: every route source and every
     modifier's output lane but `mid`'s own — a modifier reading itself is a
     loop (refused when no delay is in it)."""
@@ -2041,7 +2049,8 @@ def remove_modifier(panel, mid: str) -> None:
 
 
 def _modifier(panel, mid: str) -> dict | None:
-    return next((m for m in table_read(panel)["modifiers"] if m["id"] == mid), None)
+    return _first(panel, lambda read: next((m for m in read["modifiers"] if m["id"] == mid),
+                                           None))
 
 
 def _input_combo(panel, m: dict, k: int, srcs: list[tuple[str, str]], width: float) -> None:
@@ -2144,7 +2153,7 @@ def _modifier_block(panel, m: dict, stacked: bool = False) -> bool:
     imgui.push_id(f"mod{m['id']}")
     panel._label_cell(f"mod {m['n']}", width=MOD_ID_W)
     imgui.text_colored(ui.DIM, m["kind"])
-    srcs = modifier_sources(panel, None, m["id"])
+    srcs = modifier_sources(panel, m["id"])
     ins = m["inputs"]
     if stacked:
         imgui.same_line()

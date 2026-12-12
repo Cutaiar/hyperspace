@@ -21,7 +21,8 @@ through `routing.Bindings`' own doors, the ``panel`` role's alone:
   (only those of ``op``, given) taken out, their depth subscribers with them.
   On a sink row (``source`` out to port `id`), ``unroute`` and ``enable``
   take it out or switch it, writing `bindings.json`, their step on the
-  meta controller's stack.
+  meta controller's stack; refused while two sink rows send that source to
+  that port, and waking one the table refuses.
 - ``enable`` (`Bindings.enable`): those routes switched ``on`` or off. Waking
   one while another performer holds its param asks Replace / Keep, as
   ``route`` does (*replace* wakes it through `Bindings.replace_owner`), and
@@ -85,6 +86,7 @@ from ..routing import (
 from .commands import MODIFIER_VERBS, Command, finite
 from .questions import RouteAsk, route_pair_question, route_question
 from .questions import deck_table as table_of
+from .read import table_mark
 from .refusal import BAD_COMMAND, BAD_VALUE, NO_PARAM, REFUSED, WOULD_ASK, Refusal
 
 Landing = Callable[[], dict[str, Any]]
@@ -356,19 +358,26 @@ def _sinks(table: Any, cmd: Command, hit: list[Binding]) -> Landing | Refusal:
     """``enable`` and ``unroute`` on the sink rows from ``source`` out to port
     `id`: the meta controller's rows, so `bindings.json` is written, and the
     step is on the meta controller's stack."""
+    if len(hit) > 1:
+        return Refusal(REFUSED, f"{len(hit)} sink rows send {cmd.args['source']} out to "
+                                f"{cmd.id}: it names none of them alone")
+    b = hit[0]
+    on = cmd.args.get("on")
     if cmd.verb == "enable":
-        on = cmd.args["on"]
         if not isinstance(on, bool):
             return Refusal(BAD_VALUE, f"enable {cmd.id} takes on as true or false, not {on!r}")
+        if on and (why := table.refusal(b)) is not None:
+            return Refusal(REFUSED, why)
 
     def land() -> dict[str, Any]:
-        for b in hit:
+        try:
             if cmd.verb == "enable":
                 table.enable(b, on)
             else:
                 table.remove(b)
-        table.write()
-        return {"verb": cmd.verb, "id": cmd.id, "rows": len(hit)}
+        finally:
+            table.write()
+        return {"verb": cmd.verb, "id": cmd.id, "rows": 1}
     land.stack = "meta"     # type: ignore[attr-defined]
     return land
 
@@ -803,16 +812,65 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
     and where each is among ``sources`` and the other modifiers' lanes,
     its output ``address`` and kind of output, its ``params`` the registry
     has, its ``output`` and first input's reading this frame, and a smooth
-    one's ``feel``; ``sinks``, each its source, target, ``enabled`` and
+    one's ``feel``; ``mod_sources``, [address, label] a modifier's input may
+    read (the route sources but the modifiers', then each modifier's lane);
+    ``sinks``, each its source, target, ``enabled`` and
     words; and ``dropped``, the rows the last load dropped, in words. All
     empty with no table."""
     deck = surface.deck_of(by)
     table = table_of(deck)
-    out: dict[str, Any] = {"routes": [], "sources": [], "gates": [], "macros": {}, "shared": {},
-                           "modifiers": [], "sinks": [], "dropped": []}
     if table is None:
-        return out
+        return {"routes": [], "sources": [], "gates": [], "macros": {}, "shared": {},
+                "modifiers": [], "mod_sources": [], "sinks": [], "dropped": []}
     router, reg = getattr(deck, "router", None), deck.reg
+    key = _structure_key(surface, deck, table, router, reg)
+    held = surface.__dict__.setdefault("routing_reads", {}).get(id(deck))
+    if held is None or held[0] != key:
+        held = surface.__dict__["routing_reads"][id(deck)] = (
+            key, _structure(surface, deck, table, router, reg), list(table.routes()),
+            list(table.modifiers))
+    _, out, routes, mods = held
+    for r, b in zip(out["routes"], routes):                 # what moves every frame
+        feel = None if router is None else router.source_feel(b.scheme)
+        on = b.motion is not None and b.motion.on
+        r["reading"] = _reading(router, b.source)
+        r["felt"] = router.felt_now(b) if on and router is not None else None
+        r["dormant"] = dormant_words(reg, router, b, reg.get(b.target))
+        r["rest_auto"] = router.rest_of(b.source) if router is not None else 0.5
+        r["feel_auto"] = feel.describe() if feel is not None and feel.on else None
+    for got, m in zip(out["modifiers"], mods):
+        got["output"] = _reading(router, m.address)
+        got["input"] = _reading(router, m.inputs[0] if m.inputs else None)
+    out["dropped"] = [b.describe() for b, _ in getattr(table, "dropped", ()) or ()]
+    return out
+
+
+def _structure_key(surface: Any, deck: Any, table: Any, router: Any, reg: Any) -> tuple:
+    """What the routing read's structure is read off: the table's rows, macros
+    and modifiers and every route's, sink's and subscriber's cells (a cell
+    written in place moves no serial), the registry's params, the router's lanes, names, feeds
+    and gates, and the analyzers' names and bands."""
+    cells = (tuple((b.source, b.target, b.op, b.value, b.rest, b.scale, b.when, b.enabled,
+                    id(b.motion)) for b in table.bindings if b.op in MOD_OPS or b.is_sink),
+             tuple((mid, m.label, tuple((x.base, x.depth, x.lo, x.hi) for x in m.subs))
+                   for mid, m in (getattr(table, "macros", {}) or {}).items()))
+    if router is None:
+        return (table_mark(table), getattr(reg, "serial", 0), cells)
+    audio: Any = surface._audio(deck) if hasattr(surface, "_audio") else None
+    lists: list[Any] = list(audio.listed()) if hasattr(audio, "listed") else []
+    return (table_mark(table), getattr(reg, "serial", 0), cells, id(router),
+            tuple(router.schemes()),
+            tuple((k, tuple(v)) for k, v in getattr(router, "labels", {}).items()),
+            tuple(sorted(getattr(router, "feeds", {}) or {})),
+            tuple((k, tuple(v)) for k, v in getattr(router, "gates", {}).items()),
+            tuple((getattr(x, "id", None), getattr(x, "label", None),
+                   tuple(getattr(getattr(x, "chain", None), "band_names", ()) or ()))
+                  for x in lists))
+
+
+def _structure(surface: Any, deck: Any, table: Any, router: Any, reg: Any) -> dict[str, Any]:
+    """The routing read but what moves every frame (`routing`)."""
+    out: dict[str, Any] = {"modifiers": [], "dropped": []}
     sources = offered_sources(surface, deck, router, table)
     gates = [[router.address(scheme, i), lb] for scheme, lanes in
              getattr(router, "gates", {}).items() for i, lb in lanes] if router is not None else []
@@ -851,5 +909,4 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
                      "scheme": b.scheme,
                      "words": router.describe(b) if router is not None else b.describe()}
                     for b in table.sinks(enabled=False)]
-    out["dropped"] = [b.describe() for b, _ in getattr(table, "dropped", ()) or ()]
     return out
