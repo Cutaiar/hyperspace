@@ -20,7 +20,7 @@ from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 from wiredframe import Shows
 
-from hyperspace import devices, graphview, kinect, ui_graph, ui_graph_layout
+from hyperspace import devices, graphview, kinect, ui_client, ui_graph, ui_graph_layout
 from hyperspace import graph as G
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches
@@ -542,3 +542,26 @@ def test_a_picture_cable_of_the_read_names_its_wire(shell_rig):  # noqa: F811
     c = next(c for c in ui_graph._state(shell_rig.panel)["view"].cables
              if c.kind == "render" and c.ref is not None)
     assert ui_graph.cable_ends(c) == (c.ref.src, c.ref.dst) != (c.src_port, c.dst_port)
+
+
+def test_a_drags_refusal_keeps_the_frames_read_and_a_landing_drops_it(shell_rig, monkeypatch):  # noqa: F811
+    """A value drag asks the edit layer its refusal every frame: that reads the graph
+    no second time. A cable landed by the edit layer in place is read again."""
+    panel = shell_rig.panel
+    frame(panel, "graph")
+    client = ui_client.of(panel)
+    asks = []
+    real = client.api.graph
+    monkeypatch.setattr(client.api, "graph", lambda by, opened=(): (asks.append(1), real(by, opened))[1])
+    view = ui_graph.view_of(panel)
+    p = next(q for q in shell_rig.reg if q.modulatable and not q.alias
+             and ui_graph.view_of(panel).pins.get(f"mod:{q.id}"))
+    for _ in range(3):                      # the drag's frames
+        e = ui_graph.edit_of(panel)
+        e.refusal("out:lane@analyzer:3", f"mod:{p.id}")
+        ui_graph.render_edit(panel)
+        assert ui_graph.view_of(panel) is view
+    assert asks == []
+    ui_graph.connect(panel, "out:lane@analyzer:3", f"mod:{p.id}")
+    assert any(c.dst_port == f"mod:{p.id}" for c in ui_graph.view_of(panel).cables)
+    assert len(asks) == 1

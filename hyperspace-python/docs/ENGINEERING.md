@@ -2028,7 +2028,7 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   a node: expand / collapse and **learn ▸** its params, by group.
 
 - **The layout.** The auto layout lays the canvas out by its cables
-  alone (`graphview.flow`): a node one column past the deepest node
+  alone (`ui_graph_layout.flow`): a node one column past the deepest node
   feeding it, so every wire runs left to right but a loop's closing one.
   The canvas has no areas and draws no titles; a node's title band is
   coloured by what kind of node it is (`ui_graph.node_hue`). A node with nothing in
