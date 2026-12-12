@@ -17,9 +17,10 @@ from support.devicelist import toml
 from support.midi import cc
 
 import hyperspace.gamepad as gp
-from hyperspace import apc40, config, devices, osc, routing, ui, ui_routing
+from hyperspace import apc40, config, devices, osc, routing, ui_routing
 from hyperspace.devicelist import FILE, SCHEMA, DeviceList
 from hyperspace.routing import Binding
+from hyperspace.surface import status
 
 APC = "Akai APC40"
 REAL_PAD = gp.Pad
@@ -169,7 +170,7 @@ def test_two_desks_open_each_with_its_profile_and_its_own_rows(build):
     assert out_launch == []                                        # a generic desk: nothing
     assert len(launch.io.bindings) == 0 < len(apc.io.bindings)     # no factory rows of its own
     assert len(apc.sources) == len(apc40.LAYOUT) and launch.sources == ()
-    lines = ui.device_lines(r.devices)
+    lines = status.device_lines(r.devices)
     assert lines[0].startswith("apc40  ·  midi  ·  connected  ·  ")
     assert lines[1].startswith("launch  ·  midi  ·  connected  ·  0 sources  ·  Launch Control XL")
     # the APC40's MASTER still dims through its invariant row, the
@@ -222,7 +223,7 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
                         lambda j: ([0.0, 0.0, 0.0, 0.0, -1.0, -1.0], 6))
     reg.open_all()
     reg.poll(1 / 60, 0.0)
-    assert ui.device_lines(reg) == [
+    assert status.device_lines(reg) == [
         "pad  ·  gamepad  ·  connected  ·  27 sources  ·  glfw 0",
         "p2  ·  gamepad  ·  connected  ·  27 sources  ·  glfw 1"]
     assert one.io.claims is two.io.claims                   # one shared set of taken joysticks

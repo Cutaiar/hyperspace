@@ -85,11 +85,9 @@ from .graph import (
     wire_words,
 )
 from .hands import panel as ui_hands
-from .library import NO_LIBRARY
-from .media import publish
 from .motion import Motion
 from .params import Kind, Param, Registry, build_registry, dial_id, part_of
-from .pointer import Through, deck_number
+from .pointer import Through
 from .surface import Command, learns
 from .surface.streams import METERS
 from .ui_client import ParamView
@@ -839,14 +837,6 @@ def dormant_lines(graph) -> list[str]:
             + list(getattr(graph, "notes", None) or []))
 
 
-def desk_log_lines(midi) -> list[str]:
-    """The SYSTEM page's desk log: the MIDI adapter's last
-    twenty desk events, newest first (`midi.DeskLog.lines`); none with no
-    adapter, or one from before a hot reload that has no log yet."""
-    log = getattr(midi, "desk_log", None) if midi is not None else None
-    return log.lines() if log is not None else []
-
-
 def chip_w(*labels: str) -> float:
     """Width of chips in a row at the default spacing — flush a group of
     them right with same_line(avail - chip_w(...))."""
@@ -911,40 +901,6 @@ def beside(w: float) -> bool:
         imgui.same_line()
         return True
     return False
-
-
-ANALYZER_INDENT = "    ↳ "     # an analyzer's line under the source it listens to
-
-
-def device_lines(registry) -> list[str]:
-    """The SYSTEM page's device lines, one per listed device, in the
-    list's order: ``role  ·  kind  ·  status  ·  n sources  ·  last``
-    (the last part only when the device has one) — but an analyzer's line
-    stands under the device it listens to (`AnalyzerDevice.source`),
-    indented, in list order; one on the engine's own source (mic, file,
-    mix) or on a source not listed stays where it is, indented the same."""
-    sources = {d.role: str(getattr(d, "source", "")) for d in getattr(registry, "devices", ())
-               if getattr(d, "kind", "") == "analyzer"}
-    rows = registry.lines()
-    listed = {r[0] for r in rows}
-    under: dict[str, list] = {}
-    for r in rows:
-        src = sources.get(r[0])
-        if src is not None and src in listed and src not in sources:
-            under.setdefault(src, []).append(r)
-
-    def said(role, kind, status, n, last, indent="") -> str:
-        line = f"{indent}{role}  ·  {kind}  ·  {status}  ·  {n} source{'' if n == 1 else 's'}"
-        return f"{line}  ·  {last}" if last else line
-
-    out = []
-    placed = {r[0] for rs in under.values() for r in rs}
-    for r in rows:
-        if r[0] in placed:
-            continue
-        out.append(said(*r, indent=ANALYZER_INDENT if r[0] in sources else ""))
-        out += [said(*a, indent=ANALYZER_INDENT) for a in under.get(r[0], ())]
-    return out
 
 
 def wanted_lines(registry, table) -> list[str]:
@@ -1202,18 +1158,6 @@ class PageHistory:
         self.at = i
         self.landing, self.wait = self.visited[i], SETTLE_NOTES
         return self.visited[i]
-
-
-def _gpu_block(stats: dict, head: str) -> list[str]:
-    """A GPU block of the SYSTEM page, from a renderer's `stats`."""
-    ms = stats.get("gpu_ms") or {}
-    note = stats.get("gpu_note") or ""
-    ends = [f"ends: {' · '.join(stats['ends'])}"] if stats.get("ends") else []
-    if not ms:
-        return [f"{head}: {note}"] if note else []
-    width = max(len(name) for name in ms)
-    return ([f"{head} per node, ms (median of the last frames):"]
-            + [f"  {name:<{width}}  {v:6.2f}" for name, v in ms.items()] + ends)
 
 
 class Panel:
@@ -3308,25 +3252,13 @@ class Panel:
         ui_loadable.page(self)
 
     def library_lines(self) -> list[tuple[str, bool]]:
-        """The SYSTEM page's library lines, each with whether it
-        is an error: the library root and, when it is elsewhere, the
-        machine home; a shared library that was not there at launch says
-        so, red, for as long as the app runs."""
-        lib = self.library
-        root = lib.home
-        machine = getattr(lib, "machine", root)
-        missing = getattr(lib, "missing", None)
-        if missing is not None and missing.name == NO_LIBRARY:
-            lines = [(("library: none set — saves are off (put [library] path in "
-                       "config.toml, then restart)"), True)]
-        elif missing is not None:
-            lines = [((f"library: {missing} — not found, saves are off "
-                      "(restart once it is there)"), True)]
-        else:
-            lines = [(f"library: {root}", False)]
-        if machine != root:
-            lines.append((f"machine: {machine}", False))
-        return lines
+        """The SYSTEM page's library lines, each with whether it is an error
+        (the `lines` read's ``where``): the library root and, when it is
+        elsewhere, the machine home; a shared library that was not there at
+        launch says so, red, for as long as the app runs."""
+        c = ui_client.of(self)
+        said = c.lines() if c is not None else None
+        return [(text, bool(bad)) for text, bad in (said or {}).get("where", ())]
 
     def _library_lines(self) -> None:
         for text, bad in self.library_lines():
@@ -3341,43 +3273,16 @@ class Panel:
                     "patches and installs as JSON, in the [library] path folder alone; "
                     "edit a file and the app follows")
 
-    def gpu_lines(self) -> list[str]:
-        """The SYSTEM page's GPU timing (per node): a
-        heading, then one line per node of the render graph (graph.py) of
-        the last frames, its rolling median in ms
-        (`Renderer.stats["gpu_ms"]`, render.PassTimer) — a line
-        per effect that ran a pass (`acid`, a copy, the graph's `Effect`
-        nodes, `Graph.timed_in`) before its end's own (`shown(acid)`, the
-        work beyond its effects); with no timer queries on the context, the
-        one line saying so. Then the ends that ran the last
-        frame (`stats["ends"]`, where the pipelines were). Nothing before a
-        frame has been timed, or with no renderer. With two decks: the deck on
-        air's, by its number, whichever the panel is on, as `deck2_gpu_lines` is the
-        deck off air's; the panel's own would read the deck off air twice."""
-        fade = getattr(self, "fade", None)
-        if fade is None:
-            return _gpu_block(getattr(self.renderer, "stats", None) or {}, "gpu")
-        stats = getattr(fade.on_air.renderer, "stats", None) or {}
-        return _gpu_block(stats, f"deck {deck_number(fade.decks, fade.on_air)} (on air) gpu")
-
-    def deck2_gpu_lines(self) -> list[str]:
-        """The second GPU block, what the deck off air costs —
-        a block like the first while it draws (a fade, or the panel's backdrop),
-        one line otherwise, and what its draw raised, or its last warm draw's.
-        Named by its number: either deck can be off air."""
-        fade = getattr(self, "fade", None)
-        if fade is None:
-            return []
-        mixed = getattr(fade.on_air.renderer, "mix_error", "")
-        deck = f"deck {deck_number(fade.decks, fade.off_air)}"
-        said = [f"{deck}: {e}" for e in (fade.error, fade.warm_error, mixed) if e]
-        if not (fade.drew or fade.previewed):
-            return [f"{deck}: off air, draws nothing", *said]
-        stats = getattr(fade.off_air.renderer, "stats", None) or {}
-        return [*_gpu_block(stats, f"{deck} gpu"), *said]
+    def _status(self) -> dict:
+        """The SYSTEM page's status lines this frame (`PanelClient.status`);
+        empty with no client, or refused."""
+        c = ui_client.of(self)
+        return (c.status() if c is not None else None) or {}
 
     def _gpu_timing(self) -> None:
-        for text in (*self.gpu_lines(), *self.deck2_gpu_lines()):
+        """The GPU timing per node (`surface.status.gpu_lines`): the deck on
+        air's block, then, with two decks, what the deck off air costs."""
+        for text in self._status().get("gpu", ()):
             imgui.text_disabled(text)
 
     def _page_system(self, dt: float) -> None:
@@ -3393,14 +3298,14 @@ class Panel:
         ui_knob_lab.switch(self)
         beside(chip_w("Restart process"))
         self._button("app.restart", "Restart process", small=True)
-        if self.reloader is not None:
-            imgui.text_disabled(f"hot reload: {self.reloader.status or 'watching'}")
-            if self.reloader.error:
-                imgui.text_colored(WARN, self.reloader.error)
-            if self.reloader.restart:
-                imgui.text_colored(WARN, self.reloader.restart)
-        if self.library is not None:
-            self._library_lines()
+        said = self._status().get("reload")
+        if said is not None:
+            imgui.text_disabled(f"hot reload: {said['status'] or 'watching'}")
+            if said["error"]:
+                imgui.text_colored(WARN, said["error"])
+            if said["restart"]:
+                imgui.text_colored(WARN, said["restart"])
+        self._library_lines()
         if self.config_error:
             imgui.text_colored(WARN, self.config_error)
         for note in self.config_notes:
@@ -3477,31 +3382,24 @@ class Panel:
 
     PAD_FEEL_W = 220.0   # the sticks' feel plots (ui_feel), px at most, beside its knobs
 
-    def _pad_raw_lanes(self):
-        """The lanes as the pad reads them: its own, since the shared feed is what routes
-        hear, and a quiet stick reads NaN there while it orbits (`Router.pad`)."""
-        pad = self.pad
-        return pad.lanes() if pad is not None and pad.on else self.router.feeds.get("axis")
-
     def _pad_feel_plot(self, feel, width: float, height: float) -> None:
         """The sticks' feel, its shape over the feel working live: every
-        axis lane sampled each frame — as the pad reads it (`_pad_raw_lanes`)
-        and after the feel (`Router.felt_lanes`, the steering job's
-        followers) — and the one that moved most lately drawn, named in its
-        corner."""
-        router = self.router
-        raws = self._pad_raw_lanes()
-        felts = router.felt_lanes("axis")
+        axis lane sampled each frame — as the pad reads it and after the feel
+        (`PanelClient.pad_feel`, the steering job's followers) — and the one
+        that moved most lately drawn, named in its corner."""
+        c = ui_client.of(self)
+        said = (c.pad_feel() if c is not None else None) or {}
+        raws, felts = said.get("raw"), said.get("felt")
         n = max(len(raws) if raws is not None else 0, len(felts or ()))
         traces = [ui_feel.sample(self, ("pad", i),
-                                 float(raws[i]) if raws is not None and i < len(raws) else None,
+                                 raws[i] if raws is not None and i < len(raws) else None,
                                  felts[i] if felts is not None and i < len(felts) else None)
                   for i in range(n)]
         if not traces:
             ui_feel.draw(feel, None, width, height, stacked=True)
             return
         i = ui_feel.busiest(traces, imgui.get_time(), ui_feel.span(feel))
-        names = router.labels.get("axis") or []
+        names = said.get("names") or []
         ui_feel.draw(feel, traces[i], width, height,
                      title=names[i] if i < len(names) else f"axis {i}", stacked=True)
 
@@ -3511,15 +3409,6 @@ class Panel:
     DIAL_ROW = 16.0      # a legend line's height, px
     DIAL_WIDE = 380.0    # under this the legend goes under the face, not beside it
 
-    def pad_reads_here(self) -> bool:
-        """Does the pad the panel draws read the `Deck` the panel shows? A pad reads the
-        deck it drives, so on the other deck its sticks say nothing about this one's dials."""
-        pad = self.pad
-        listed = self.devices if self.devices is not None else ()
-        d = next((d for d in listed if pad is not None and getattr(d, "io", None) is pad), None)
-        pointer = getattr(d, "pointer", None)
-        return pointer is None or pointer.deck.reg is self.reg
-
     def _dials(self) -> None:
         """Both sticks as clock faces, one above the other, with their legends: the
         eight sectors clockwise from N, the param each one's route drives (FAINT "·"
@@ -3527,26 +3416,24 @@ class Panel:
         the stick is a white dot. Under them each stick's reading and the swap: this
         deck's loadable patch's (`pad.dial.*`). A pad on the other deck moves nothing
         here, and the faces say so. The GRAPH page's pad node draws it (ui_graph)."""
-        pad = self.pad
-        routed: dict[str, str] = {}
-        router = self.router
-        if router is not None:
-            for b in router.table.mods():
-                if b.enabled and b.scheme == "axis" and b.source not in routed:
-                    p = self.reg.get(b.target)
-                    routed[b.source] = p.label if p is not None else b.target
-        here = self.pad_reads_here()
-        on = pad is not None and pad.on and here
-        lanes = pad.dials() if on else [0.0] * len(gamepad.DIAL_LANES)
+        c = ui_client.of(self)
+        said = (c.pad() if c is not None else None) or {}
+        routed: dict[str, str] = said.get("dial_names") or {}
+        here = said.get("here", True)
+        reading = said.get("pad")
+        dials = said.get("dials")
+        lanes = dials if dials is not None else [0.0] * len(gamepad.DIAL_LANES)
+        axes = (reading or {}).get("axes") or []
         n = gamepad.DIAL
         for j, stick in enumerate(gamepad.DIAL_STICKS):
             pid = dial_id(stick)
-            side, mode = pid.rpartition(".")[2], self.reg[pid].text()
+            p = c.view(pid) if c is not None else None
+            side, mode = pid.rpartition(".")[2], p.text() if p is not None else ""
             xy = None
-            if on:
+            if dials is not None:
                 ax, ay = gamepad.DIAL_STICKS[stick]
-                xy = (pad.axes[ax] if ax < len(pad.axes) else 0.0,
-                      pad.axes[ay] if ay < len(pad.axes) else 0.0)
+                xy = (axes[ax] if ax < len(axes) else 0.0,
+                      axes[ay] if ay < len(axes) else 0.0)
             names = [routed.get(f"axis:{stick}.{k}") for k in gamepad.COMPASS]
             self._dial(lanes[j * n:(j + 1) * n], names, xy, f"{side} stick · {mode}")
         for stick in gamepad.DIAL_STICKS:
@@ -3681,12 +3568,12 @@ class Panel:
 
     def _stall_status(self) -> None:
         """The stall log's line (watchdog.py), once it has entries."""
-        wd = self.watchdog
+        wd = self._status().get("stall")
         if wd is None:
             return
-        if wd.error:
-            imgui.text_colored(WARN, wd.error)
-        line = wd.status()
+        if wd["error"]:
+            imgui.text_colored(WARN, wd["error"])
+        line = wd["line"]
         if line:
             imgui.text_colored(WARN, line)
             if imgui.is_item_hovered():
@@ -3699,26 +3586,27 @@ class Panel:
         it reconnects itself), `off` (its entry says so) or `error: …`
         (in the warning colour; the registry tries again). Replaces the
         MIDI and bridge lines; the HANDS page keeps its own status."""
-        regs = self.devices
-        if regs is None:
+        said = self._status()
+        lines = said.get("devices")
+        if lines is None:
             imgui.text_disabled("no device registry")
             return
-        for line in device_lines(regs):
+        for line in lines:
             parts = line.split("  ·  ")
             if len(parts) > 2 and parts[2].startswith("error"):
                 imgui.text_colored(WARN, line)
             else:
                 imgui.text_disabled(line)
-        if not len(regs):
+        if not said.get("listed"):
             imgui.text_disabled("no devices — drag one from the player board's tray")
-        for line in devices.wanted_lines(ui_graph.panel_wants(self)):
+        for line in said.get("wanted", ()):
             imgui.text_colored(WARN, line)          # what the loadable patch waits for
 
     def _publish_lines(self) -> None:
         """One line per output published out (a sink of the
         meta controller's): `<kind> out <name> — <fps> fps, readback <ms> ms`, or its
         error in the warning colour (media/publish.py)."""
-        for line in publish.lines(getattr(self, "outputs", None)):
+        for line in self._status().get("publish", ()):
             if " — error" in line:
                 imgui.text_colored(WARN, line)
             else:
@@ -3728,7 +3616,7 @@ class Panel:
         """The desk event log: the last twenty presses on the
         APC40 — the control, what it did, the layer it was read on —
         newest first, under a fold so the page stays short."""
-        lines = desk_log_lines(self.midi)
+        lines = self._status().get("desk_log", ())
         if not lines:
             return
         opened = imgui.tree_node(f"desk log — the last {len(lines)} presses##desklog")

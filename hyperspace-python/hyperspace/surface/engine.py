@@ -62,6 +62,7 @@ from . import (
     players,
     playlists,
     rows,
+    status,
     streams,
 )
 from . import library as libverbs
@@ -193,6 +194,12 @@ class Surface:
     outputs: Any = None
     recorder: Any = None
     home: Any = None
+    # the SYSTEM page's watchers (`status`): the hot reloader, the stall log
+    # (`watchdog.Watchdog`) and the two decks' fade; the app hands them over, None:
+    # the one deck's own
+    reloader: Any = None
+    watchdog: Any = None
+    fade: Any = None
 
     def __init__(self, *, meta: Any = None, deck: Any = None, audio: Any = None):
         if meta is None and deck is None:
@@ -521,12 +528,28 @@ class Surface:
             return Refusal(ROLE, f"a {by.role} client may not read the devices")
         return players.loose(self._held(self.deck_of(by))[1])
 
+    def status(self, by: Client) -> dict[str, Any] | Refusal:
+        """The SYSTEM page's status lines on `by`'s deck: the hot reloader's,
+        the stall log's, the GPU blocks, the devices, the outputs published
+        out and the desk log (`status.read`). The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the status lines")
+        return status.read(self, self.deck_of(by))
+
     def pad(self, by: Client) -> dict[str, Any] | Refusal:
         """The pad the panel draws and what each of its controls does on
         `by`'s deck (`gamepads.read`). The ``panel`` role's alone."""
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the pad window")
         return gamepads.read(self, self.deck_of(by))
+
+    def pad_feel(self, by: Client) -> dict[str, Any] | None | Refusal:
+        """The `axis` lanes as the pad reads them and after the feel, and
+        their names, on `by`'s deck (`gamepads.pad_feel`); None with no
+        router. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the pad window")
+        return gamepads.pad_feel(self, self.deck_of(by))
 
     def _held(self, deck: Any) -> tuple[Any, Any]:
         """The meta controller and the device registry: the ones the app handed

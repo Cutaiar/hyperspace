@@ -25,6 +25,7 @@ from hyperspace.graph import BUS_PORTS, EMPTY, BusCuts, Wire, Wiring, bus_wire
 from hyperspace.library import HOME_UNSET, Library
 from hyperspace.outputs import Switches as S
 from hyperspace.routing import Binding
+from hyperspace.surface import library as surface_library
 from hyperspace.ui import PAGE_KEYS, Panel, output_shows
 from hyperspace.watchdog import RenderWatch, Watchdog
 
@@ -222,7 +223,7 @@ def test_system_lists_one_line_per_device_and_every_alert(rig, monkeypatch, tmp_
 
     # where the library is, or that it is missing
     def lines(lib):
-        return Panel.library_lines(NS(library=lib))
+        return [tuple(line) for line in surface_library.where(lib)]
 
     assert lines(Library(tmp_path / "home", period=0.0)) == [
         (f"library: {tmp_path / 'home'}", False)]

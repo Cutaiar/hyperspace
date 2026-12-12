@@ -23,8 +23,9 @@ import pytest
 from conftest import boot_home
 from pythonosc.udp_client import SimpleUDPClient
 
-from hyperspace import config, devices, learn, osc, ui
+from hyperspace import config, devices, learn, osc
 from hyperspace.routing import Binding, press_momentary
+from hyperspace.surface import status
 
 FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "osc" / "phone-routes.json"
 
@@ -126,7 +127,7 @@ def test_an_osc_entry_alone_adds_the_device_and_a_fader_moves_a_routed_param(tmp
     c.send_message("/y", 1.0)
     _until(s, lambda: reg["shape.1.orientation.x"].modulated, "phone:y on shape.1.orientation.x")
     assert reg["shape.1.orientation.x"].eff_norm == pytest.approx(min(1.0, pitch0 + 0.25), abs=1e-6)
-    assert ui.device_lines(s.rig) == [
+    assert status.device_lines(s.rig) == [
         f"phone  ·  osc  ·  connected  ·  4 sources  ·  UDP 127.0.0.1:{d.io.port}  ·  /y 1"]
     s.rig.apply([])                                   # the entry removed from config.toml
     assert d.io is None and d.status == "lost"

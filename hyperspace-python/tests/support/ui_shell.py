@@ -31,8 +31,10 @@ class PanelDeck:
     gives the panel a Learn or another router gives it to the engine too); and
     the meta controller, device list, band patches' control and displays' rows the
     panel holds, which the app hands the engine (`Surface.meta`, `Surface.devices`,
-    `Surface.control`, `Surface.display_rows`), and the media folder and
-    channels, outputs, recorder, audio and home (`Surface.folder` …)."""
+    `Surface.control`, `Surface.display_rows`), the media folder and
+    channels, outputs, recorder, audio and home (`Surface.folder` …), and the
+    hot reloader, stall log, fade and desk the SYSTEM page reads
+    (`Surface.reloader` …)."""
 
     def __init__(self, panel, reg, loaded_patch, clock):
         self.panel, self.reg, self.loaded_patch, self.clock = panel, reg, loaded_patch, clock
@@ -113,6 +115,22 @@ class PanelDeck:
     @property
     def view(self):
         return self.panel.view
+
+    @property
+    def reloader(self):
+        return getattr(self.panel, "reloader", None)
+
+    @property
+    def watchdog(self):
+        return getattr(self.panel, "watchdog", None)
+
+    @property
+    def fade(self):
+        return getattr(self.panel, "fade", None)
+
+    @property
+    def midi(self):
+        return getattr(self.panel, "midi", None)
 
 
 def give_client(panel, reg, *, loaded_patch=None, clock=None, control=None, audio=None):
