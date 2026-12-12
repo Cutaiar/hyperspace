@@ -113,9 +113,9 @@ fix deletes the entry and its pointers.
 ### panel-local-client
 
 - **Where:** `hyperspace/ui_client.py:_local`
-- **What it does now:** a panel no host gave a client (the tools' screenshots, the tests of one page) makes one the first time a page asks, over its own registry, the Learn, device list, band patches' control and audio engine it holds and its router's lanes, with no table, meta controller, clock or loaded patch; what it sends lands at its next frame.
+- **What it does now:** a panel no host gave a client (the tools' screenshots, the tests of one page) makes one the first time a page asks, over its own registry, the Learn, renderer, device list (with no list, the hands tracker and setup it holds, `ui_client.HeldDevices`), band patches' control and audio engine it holds and its router's lanes, with no table, meta controller, clock or loaded patch; what it sends lands at its next frame.
 - **The proper fix:** every host gives the panel the engine's client, as `app.main` and `tests/support/ui_shell.build_rig` do; once the panel runs in its own process (plan 104 Phase 3) it always has one, over the transport.
-- **Cost while it stays:** a reach into the engine is counted in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats and cannot use the graph's or the library's verbs: no spawn and no device removed (its engine has no device list), with no library or renderer it draws no patch strip (`ui_strip`) and the effect picker no tiles, with no audio engine no analyzer's spectrogram, and the faces pattern's page names no driver and offers no `+ <source>` (no table, no analyzer the desk controls) and draws no swatch.
+- **Cost while it stays:** a reach into the engine is counted in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats and cannot use the graph's or the library's verbs: no spawn and no device removed (its engine has no device list), with no library or renderer it draws no patch strip (`ui_strip`) and the effect picker no tiles, with no audio engine no analyzer's spectrogram, and the faces pattern's page names no driver and offers no `+ <source>` (no table, no analyzer the desk controls) and draws no swatch, nor does the HANDS page's context menu show a hand row or its gate.
 
 ### panel-asks-at-once
 
@@ -152,12 +152,19 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed; GRAPH then hands the pane the device's role, not the device.
 - **Cost while it stays:** the pane cannot be drawn in another process, and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
 
+### grip-clutch-text
+
+- **Where:** `hyperspace/hands/panel.py:_clutch`
+- **What it does now:** the hand rig's two clutch fields (`grip.clutch`, `grip.shape_clutch`, text params holding a lane address) read the param's base and write it with `Param.set` in place: a text param has no command (`Client.can_write`) and no fast-feed entry (`read.values`), so these are the HANDS page's last three reaches, and a typed clutch is no undo step.
+- **The proper fix:** a way for the `panel` role to write a text param by command (a `set` by ``text``, refused to every other role, its undo step the param's stack's) and read its text through the mirror; or the clutch an enum of the gates the deck's sources offer (`Surface.gates`), set by ``choice``.
+- **Cost while it stays:** the HANDS page cannot run in another process while a grip is on; a typed clutch cannot be undone and is no client's labelled step.
+
 ### panel-copies-of-pure-helpers
 
-- **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/ui_pane.py:write_doc` (a whole write through a temporary file, as `library._write_text` and `sharedfile.put` make one)
+- **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/ui_pane.py:write_doc` (a whole write through a temporary file, as `library._write_text` and `sharedfile.put` make one), `hyperspace/hands/panel.py:grip` (the clutches' hints, the holding and the other hand's grab, a copy of `grip.GripState.default_clutch` and `default_shape_clutch`)
 - **What it does now:** the panel computes these itself rather than import an engine module, so that its reach into the engine falls. `tests/panel/test_on_screen_pad.py::test_the_lab_lights_a_joycon_as_its_driver_does_for_every_mask` holds the lights to the driver's; nothing holds the write to the library's.
 - **The proper fix:** name the pure leaves the panel may import (no state, no import from the package) in `tools/panel_reach.py` and in the import wall that replaces the ratchet, move `player_leds` and a whole-file write into such leaves, and have both sides call them.
-- **Cost while it stays:** two spellings of one rule each: a change to the Joy-Con's lights or to how a file is written whole has to be made twice.
+- **Cost while it stays:** two spellings of one rule each: a change to the Joy-Con's lights, to how a file is written whole or to which grab a clutch defaults to has to be made twice.
 
 ### panel-nav-learn
 

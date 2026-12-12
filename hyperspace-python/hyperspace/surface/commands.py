@@ -111,7 +111,8 @@ The verbs and their arguments (`VERBS`):
   analyzer the desk controls; neither: its open band) into the param `id`,
   ``op`` (``push``, the default) at ``depth``; ``unroute``: the routes from
   ``source`` into `id` taken out (only those of ``op``, given); ``enable``:
-  those routes switched ``on`` or off. The table's verbs (`rows`), landed
+  those routes switched ``on`` or off; ``gate``: those routes gated by the
+  switch ``when`` names (absent: ungated). The table's verbs (`rows`), landed
   through the binding table's own doors, in the ``panel`` role alone.
 - ``bin_add`` (``at``, and ``source`` or ``file``) and ``bin_remove``
   (``at``): channel `id`'s bin cell filled or emptied, a batch with other bin
@@ -125,6 +126,10 @@ The verbs and their arguments (`VERBS`):
 - ``add_voice``: an extra envelope in the bank `id` names (``env``);
   ``remove_voice``: the extra envelope `id` names (``env.7``). The envelope
   bank's verbs (`seq`), each a batch of its own, in the ``panel`` role alone.
+- ``hands``: the hands tracker `id` (its device's role) told to ``do`` one
+  of `hands.DOES`, ``axis`` the axis a solo sends (absent: every axis) and
+  ``seconds`` how long a sweep runs. A batch of its own, in the ``panel``
+  role alone (`hands`).
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -211,6 +216,8 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "save_band_patch": (("patch",), ()),
     "add_voice": ((), ()),
     "remove_voice": ((), ()),
+    "gate": ((), ("source", "op", "when")),
+    "hands": ((), ("do", "axis", "seconds")),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map")
@@ -225,14 +232,16 @@ DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch", *ANALYZER_VERBS
 # the displays' rows (`displays`)
 DISPLAY_VERBS = ("display_target", "display_tick", "display_take")
 # the verbs that may name no id, and those that are a batch of their own
+# the hands tracker's verb (`hands`)
+HANDS_VERBS = ("hands",)
 NO_ID = ("undo", "redo", "select", "disarm", "display_take", "link", "find_ndi", "record_as")
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
-         "copy_shared", "find_ndi", "send_ndi", "record_as")
+         "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS)
 GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as")
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
-TABLE_VERBS = ("route", "unroute", "enable")
+TABLE_VERBS = ("route", "unroute", "enable", "gate")
 MEDIA_VERBS = ("bin_add", "bin_remove", "file_add", "copy_shared", "find_ndi", "send_ndi", "record_as")
 BANK_VERBS = ("add_voice", "remove_voice")
 PHASES = ("begin", "perform", "end")
@@ -245,7 +254,8 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "request": ("kind",), "crop": ("quads",),
                                      "unroute": ("source",), "enable": ("source", "on"),
                                      "display_tick": ("tick", "on"),
-                                     "bin_add": ("at",), "bin_remove": ("at",)}
+                                     "bin_add": ("at",), "bin_remove": ("at",),
+                                     "gate": ("source",), "hands": ("do",)}
 UNITS = ("s", "beats", "bars")
 
 
@@ -287,7 +297,7 @@ class Command:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
         words = {"answer": ("choice",), "request": ("kind",)}.get(verb, ())
         for k in ("from", "stack", "unit", "name", "want", "port", "duty", "role", "source", "op",
-                  "tick", "file", "preset", *words):
+                  "tick", "file", "preset", "when", "do", *words):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         if verb == "crop" and not isinstance(args["quads"], list):

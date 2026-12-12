@@ -20,6 +20,8 @@ through `routing.Bindings`' own doors, the ``panel`` role's alone:
 - ``enable`` (`Bindings.enable`): those routes switched ``on`` or off. Waking
   one is refused while another performer holds its param, and waking two at
   once is refused: a param has one performer.
+- ``gate`` (`Bindings.gate`): those routes gated by the switch ``when``
+  names, one the deck's sources offer as a gate (`gates`); absent, ungated.
 
 A route is a continuous source's row, never a desk control's: a MIDI row is
 Learn's to take off (`learns`). Each verb is one undo step on the deck's
@@ -28,7 +30,8 @@ stack, which keeps the loaded patch's routes, and its change is the
 
 `rows(surface, by, ids)` is what drives each param of `ids`, in the words
 the panel shows; `source(surface, by, source, lane)` names a source the
-client's deck has, as a route's would be named.
+client's deck has, as a route's would be named; `gates(surface, by, scheme)`
+the switches a row from `scheme` may be gated by.
 
 Imports `apc40`, `learn`, `motion` and `routing`; the surface and its deck are
 duck-typed."""
@@ -112,8 +115,10 @@ def source(surface: Any, by: Any, src: Any = None, lane: Any = None) -> dict[str
 
 def rows(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any]]:
     """What drives each param of `ids` on `by`'s deck (`learn.bound`):
-    ``routes``, each its ``source``, ``op``, ``enabled``, ``words`` (as its
-    router describes it) and ``scaled``, the macros scaling its depth;
+    ``routes``, each its ``source``, its ``scheme`` (`Binding.scheme`),
+    ``op``, ``enabled``, ``words`` (as its router describes it), ``scaled``,
+    the macros scaling its depth, ``when``, its gate as the row names it, and
+    ``gate``, that switch's address as `gates` gives it (None: ungated);
     ``desk``, the loaded patch's desk rows, and ``meta``, the meta
     controller's, each its ``source`` and ``words`` (`glyph`); and
     ``macros``, the macros that set its base. All empty with no table."""
@@ -128,9 +133,11 @@ def rows(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any]]
         desk, routes, meta = bound(table, (pid,))
         macros = getattr(table, "macros", {}) or {}
         out[pid] = {
-            "routes": [{"source": b.source, "op": b.op, "enabled": bool(b.enabled),
+            "routes": [{"source": b.source, "scheme": b.scheme, "op": b.op,
+                        "enabled": bool(b.enabled),
                         "words": router.describe(b) if router is not None else b.describe(),
-                        "scaled": [macros[mid].label or mid for mid, _ in table.depth_subs(b)]}
+                        "scaled": [macros[mid].label or mid for mid, _ in table.depth_subs(b)],
+                        "when": b.when, "gate": _gate(router, b.when)}
                        for b in routes],
             "desk": [{"source": b.source, "words": glyph(table, b)} for b in desk],
             "meta": [{"source": b.source, "words": glyph(table, b)} for b in meta],
@@ -138,6 +145,24 @@ def rows(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any]]
                        if any(s.base == pid for s in m.subs)],
         }
     return out
+
+
+def _gate(router: Any, when: str | None) -> str | None:
+    """The address `when` names, in the words `gates` gives it: a gate named
+    by its lane's number reads as its switch's name."""
+    if when is None or router is None:
+        return when
+    scheme, i = router.lane(when)
+    return router.address(scheme, i) if i >= 0 else when
+
+
+def gates(surface: Any, by: Any, scheme: Any) -> list[dict[str, str]] | Refusal:
+    """The switches a row from `scheme` may be gated by on `by`'s deck, as
+    its sources publish them: each its ``source``, its address, and ``name``.
+    None offered with no router."""
+    if not isinstance(scheme, str) or not scheme:
+        return Refusal(BAD_COMMAND, f"a scheme is words, not {scheme!r}")
+    return _offered(getattr(surface.deck_of(by), "router", None), scheme)
 
 
 def _routes(table: Any, cmd: Command, op: str | None) -> list[Binding]:
@@ -164,6 +189,8 @@ def check(surface: Any, deck: Any, cmd: Command, words: str) -> Landing | Refusa
     hit = _routes(table, cmd, op)
     if not hit:
         return Refusal(REFUSED, f"no route from {cmd.args['source']} goes into {cmd.id}")
+    if cmd.verb == "gate":
+        return _gate_rows(surface, deck, table, cmd, hit)
     if cmd.verb == "unroute":
         def unroute() -> dict[str, Any]:
             for b in hit:
@@ -190,6 +217,31 @@ def check(surface: Any, deck: Any, cmd: Command, words: str) -> Landing | Refusa
             table.enable(b, on)
         return {"verb": cmd.verb, "id": cmd.id, "on": on, "rows": len(hit)}
     return enable
+
+
+def _gate_rows(surface: Any, deck: Any, table: Any, cmd: Command,
+               hit: list[Binding]) -> Landing | Refusal:
+    """``gate``: the routes `hit` gated by ``when``, a switch their scheme
+    offers (`gates`), or ungated with none."""
+    when = cmd.args.get("when")
+    if when is not None:
+        router = getattr(deck, "router", None)
+        offered = {g["source"] for b in hit for g in _offered(router, b.scheme)}
+        if _gate(router, when) not in offered:
+            return Refusal(BAD_VALUE, f"{when} is no switch a row into {cmd.id} may be gated by")
+
+    def gate() -> dict[str, Any]:
+        for b in hit:
+            table.gate(b, when)
+        return {"verb": cmd.verb, "id": cmd.id, "when": when, "rows": len(hit)}
+    return gate
+
+
+def _offered(router: Any, scheme: str) -> list[dict[str, str]]:
+    if router is None:
+        return []
+    return [{"source": router.address(scheme, i), "name": str(name)}
+            for i, name in (getattr(router, "gates", {}).get(scheme) or [])]
 
 
 def _taken(pid: str, cur: Binding) -> str:

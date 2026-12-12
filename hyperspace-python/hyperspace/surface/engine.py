@@ -53,6 +53,7 @@ from . import (
     analyzers,
     displays,
     effects,
+    hands,
     kinects,
     learns,
     media,
@@ -72,6 +73,7 @@ from .commands import (
     DEVICE_VERBS,
     DISPLAY_VERBS,
     GRAPH_VERBS,
+    HANDS_VERBS,
     KINECT_VERBS,
     LEARN_VERBS,
     LIBRARY_VERBS,
@@ -331,6 +333,23 @@ class Surface:
         if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
             return Refusal(BAD_COMMAND, "a rows read is a list of param ids")
         return rows.rows(self, by, ids)
+
+    def gates(self, by: Client, scheme: Any) -> list[dict[str, str]] | Refusal:
+        """The switches a row from `scheme` may be gated by on `by`'s deck
+        (`rows.gates`)."""
+        return rows.gates(self, by, scheme)
+
+    def hands(self, by: Client, axis: Any = None) -> dict[str, Any] | None | Refusal:
+        """The hands setup and what the tracker sees, with axis `axis`'s
+        transfer (`hands.read`); None with no hands setup. The ``panel``
+        role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the hands")
+        return hands.read(self._devices(self.deck_of(by)), axis)
+
+    def _devices(self, deck: Any) -> Any:
+        """The device list the app handed over, else `deck`'s own."""
+        return self.devices if self.devices is not None else getattr(deck, "devices", None)
 
     def source(self, by: Client, source: str | None = None,
                lane: int | None = None) -> dict[str, Any] | None | Refusal:
@@ -642,7 +661,7 @@ class Surface:
                 stacks.add("deck")
             elif (cmd.verb not in NO_ID and cmd.verb not in LIBRARY_VERBS
                   and cmd.verb not in (*LEARN_VERBS, *PLAYLIST_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
-                                       *DEVICE_VERBS, *DISPLAY_VERBS, *MEDIA_VERBS)
+                                       *DEVICE_VERBS, *DISPLAY_VERBS, *MEDIA_VERBS, *HANDS_VERBS)
                   and _watched(deck, cmd.id)):
                 stacks.add("meta" if is_meta_id(cmd.id) else "deck")
         if batch.dry:
@@ -738,7 +757,7 @@ class Surface:
     def _written(self, c: Client, deck: Any, commands: Any) -> None:
         """A `written` event for the params and nodes `commands` wrote (a
         select, an undo, a redo, an answer, a Learn verb, a table verb, a bank verb, a `light`,
-        a `claim`, a playlist verb or a media verb writes no base of its own: none for those; a
+        a `claim`, a playlist verb, a media verb or the hands' verb writes no base of its own: none for those; a
         table they change is a `table` event, a voice added or removed a `params` event; a display verb names a display, not
         a param: a tick's window switch, an ``output`` meta setting, is told by
         the `serial` event and the fast feed), a `library` event for each library
@@ -750,7 +769,7 @@ class Surface:
                                                    *LIBRARY_VERBS, *LEARN_VERBS, *PLAYLIST_VERBS,
                                                    *KINECT_VERBS, *PLAYER_VERBS, *TABLE_VERBS,
                                                    *DEVICE_VERBS, *DISPLAY_VERBS, *MEDIA_VERBS,
-                                                   *BANK_VERBS)))
+                                                   *BANK_VERBS, *HANDS_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
@@ -868,6 +887,8 @@ class Surface:
             return clock_api.check(deck, cmd, self.words(deck))
         if cmd.verb in MEDIA_VERBS:
             return media.check(self, c, deck, cmd)
+        if cmd.verb in HANDS_VERBS:
+            return hands.check_command(self._devices(deck), cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb == "drop" and cmd.id.startswith(DEVICE):

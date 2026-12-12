@@ -20,7 +20,9 @@ across processes would answer the same question with a surface or a stream.
 
 `render_error(surface, by, part)` is why a part of the client's deck's
 renderer draws its last good version: ``pattern``, the patterns' shader
-that does not compile, in its words; "" while it does.
+that does not compile, in its words; "" while it does. ``ghost:<node>``,
+why hands node `node`'s ghost could not build or draw, as the ghost says
+it (`ghost.Ghost.error`); "" while it draws or is not made.
 - ``channel``: media channel `id`'s picture as the client's deck's renderer
   read it this frame, with its size; asked for each frame it is shown,
   by the ``panel`` role alone.
@@ -52,6 +54,7 @@ KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB)
 EFFECT_W, EFFECT_H = previews.PREVIEW_W, previews.PREVIEW_H
 SWATCH_W = SWATCH
 PARTS = ("pattern",)      # the renderer's parts `render_error` speaks for
+GHOST = "ghost:"          # …and a hands node's ghost, by its node: ``ghost:hands.1``
 
 
 def _cache(surface: Any) -> Any:
@@ -148,9 +151,15 @@ def _swatch(surface: Any, by: Any, pid: str) -> dict[str, Any] | None:
 def render_error(surface: Any, by: Any, part: str) -> str | Refusal:
     """Why `part` of client `by`'s deck's renderer draws its last good
     version, in the renderer's words on one line; "" while nothing is wrong
-    or with no renderer."""
+    or with no renderer. A ghost's (`GHOST`) is its own words, whole."""
+    if isinstance(part, str) and part.startswith(GHOST):
+        made = getattr(_renderer(surface, by), "made_ghosts", None)
+        ghosts = made() if callable(made) else None
+        gh = ghosts.get(part[len(GHOST):]) if isinstance(ghosts, dict) else None
+        return str(getattr(gh, "error", "") or "")
     if part not in PARTS:
-        return Refusal(BAD_COMMAND, f"no renderer part {part!r}: the parts are {', '.join(PARTS)}")
+        return Refusal(BAD_COMMAND, f"no renderer part {part!r}: the parts are "
+                                    f"{', '.join(PARTS)} and {GHOST}<node>")
     words = getattr(_renderer(surface, by), f"{part}_error", "") or ""
     return " ".join(str(words).split())
 
