@@ -297,7 +297,6 @@ from . import (
 )
 from . import graph as rgraph
 from . import ui_effect_picker as fxpick
-from .graph import Effect
 from .groupwords import group_title
 from .hands import panel as ui_hands
 from .learn import META_UNDO, PairAsk
@@ -1569,7 +1568,7 @@ def _copy_paste(panel, st: dict, view: graphmodel.View) -> None:
         sel = _selection(st, view)
         n = sel[1] if sel is not None and sel[0] == "node" else None
         ref = getattr(n, "ref", None)
-        if n is None or not isinstance(ref, Effect):
+        if n is None or not graphmodel.is_a(ref, "Effect"):
             _note(st, COPY_NOTHING)
             return
         st["clip"] = {"of": ref.effect, "nid": n.id}
@@ -4300,7 +4299,7 @@ def cable_ends(cable) -> tuple[str, str]:
     """A drawn cable's two ends as the edit layer names them: its wire's,
     else its pins."""
     ref = getattr(cable, "ref", None)
-    if isinstance(ref, rgraph.Wire):
+    if isinstance(ref, (graphmodel.WireRef, rgraph.Wire)):
         return ref.src, ref.dst
     return cable.src_port, cable.dst_port
 
@@ -7485,7 +7484,7 @@ def put_onto(panel, view: graphmodel.View, nid: str, c: graphmodel.VCable,
         if ask and inlet is None:
             st["onto"] = {"node": nid, "cables": [c.id], "inlets": ask, "open": True}
             return None
-        why = _render_said(panel, render_edit(panel), lambda e: e.place_node(c, name, inlet))
+        why = _render_said(panel, render_edit(panel), lambda e: e.place_node(live_cable(panel, c), name, inlet))
         return None if why is not None else c
     res = insert_modifier(panel, c, nid)
     return None if isinstance(res, graphview.Refusal) else c
