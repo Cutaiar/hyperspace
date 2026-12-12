@@ -8,6 +8,7 @@ import pytest
 from support.undo import DT, SETTLE, boot, labels
 
 from hyperspace import surface, ui_client, undo
+from hyperspace.geometry import shape_index
 from hyperspace.surface import Command
 
 
@@ -249,3 +250,25 @@ def test_a_panel_of_its_own_reads_the_learn_it_holds_and_a_held_drag_is_one_gest
     down[0] = False
     ui_client.frame(panel)
     assert not c.drags
+
+
+def test_a_view_reads_the_effective_value_a_source_rides_on_top_of_the_base(rig):
+    p = rig.reg["shape.1.scale"]
+    p.set_norm(0.4)
+    _frame(rig, 2, read=["shape.1.scale"])
+    v = rig.pc.view("shape.1.scale")
+    assert v.value == v.base == pytest.approx(p.base)
+    for _ in range(2):                      # a source rides it every frame
+        p.modulate(0.3)
+        _frame(rig, 1, read=["shape.1.scale"])
+    v = rig.pc.view("shape.1.scale")
+    assert v.modulated and v.base == pytest.approx(p.base)
+    assert v.value == pytest.approx(p.value, abs=1e-4) and v.value != pytest.approx(v.base)
+
+
+def test_the_panel_reads_what_the_catalog_says_of_a_shape(rig):
+    i = shape_index("Menger sponge")
+    got = rig.pc.shape(i)
+    assert got["name"] == "Menger sponge" and got["fractal"] is True and got["dims"] == 3
+    assert rig.pc.shape(shape_index("Tesseract"))["fractal"] is False
+    assert rig.pc.shape(-1) is None

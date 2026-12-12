@@ -73,6 +73,7 @@ from .read import (
     described,
     learning,
     real,
+    shape,
     snapshot,
     subscribe,
     values,
@@ -274,6 +275,16 @@ class Surface:
         """The id a Learn is armed on, on `by`'s deck (`read.learning`); None:
         none is. What marks a control the feed does not watch (a trigger)."""
         return learning(self, by)
+
+    def shape(self, by: Client, i: Any) -> dict[str, Any] | Refusal:
+        """Shape `i` of the catalog, by the index a shape node's form holds
+        (`read.shape`): its names, cells, dimension, family, symmetry,
+        corners and edges, and whether it is a fractal. The catalog is the
+        build's, so every role may read it. An index no shape has is refused."""
+        got = shape(i)
+        if got is None:
+            return Refusal(BAD_VALUE, f"no shape of the catalog has the index {i!r}")
+        return got
 
     def take_feed(self, by: Client) -> dict[str, dict[str, Any]]:
         """What changed of `by`'s watched ids since it last took them."""
