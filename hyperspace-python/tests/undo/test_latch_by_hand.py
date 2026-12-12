@@ -245,8 +245,9 @@ def test_a_value_typed_into_a_slider_commits_at_enter_or_tab_and_takes_focus(scr
 
 @pytest.mark.parametrize("writer", ["fader", "raw_slider", "macro_label"])
 def test_every_typed_writer_reports_the_hand_before_it_writes(screen, writer):
-    """The strip fader, a raw slider with no `Param` (the caller writes, after) and a macro
-    label on the real macros panel: the typed commit takes focus to the deck and opens it."""
+    """The strip fader, a raw slider with no `Param` whose caller writes through the
+    client, and a macro label on the real macros panel: the typed commit takes focus to
+    the deck and opens it."""
     rig = screen.rig
     if writer == "fader":
         pid = "shape.1.depth4"
@@ -262,20 +263,24 @@ def test_every_typed_writer_reports_the_hand_before_it_writes(screen, writer):
         screen.frame(SETTLE)
         assert undo._focused is rig.one.undo and not rig.one.undo.latched
     elif writer == "raw_slider":
+        pid = "shape.1.depth4"
         panel = screen.panel
-        deck_has_the_focus(rig)
-        wrote = []
+        meta_has_the_focus(rig)
+        p = rig.one.reg[pid]
+        was = p.base
 
         def body():
             changed, v = panel._raw_slider("depth", 0.25, 0.0, 1.0, "%.2f", "a tip", -1)
             if changed:
-                wrote.append((v, undo._hand))
+                ui_client.of(panel).drag("depth", Command("set", pid, {"norm": v}), label="depth")
         screen.body = body
         screen.frame(2)
         click_for_text(screen.frame, screen.d.centre("depth"), ctrl())
         typed(screen.frame, "0.5")
         tap(screen.frame, imgui.Key.enter)
-        assert wrote == [(pytest.approx(0.5), True)]
+        screen.frame(SETTLE)
+        assert p.base != was
+        assert undo._focused is rig.one.undo and not rig.one.undo.latched
     else:
         meta_has_the_focus(rig)
         screen.panel.router = rig.one.router        # the page's table is the deck's

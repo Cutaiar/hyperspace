@@ -60,7 +60,7 @@ from typing import NamedTuple
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client, ui_dial, ui_kit, undo
+from . import ui, ui_client, ui_dial, ui_kit
 from .params import Kind, Widget
 from .surface import Command
 from .surface.schema import UNIPOLAR
@@ -1746,6 +1746,4 @@ def inline_raw(panel, key: str, value: float, lo: float, hi: float, fmt: str, ti
     if beside:
         text(k.dl, x + track + gap, y, fh, shown, font, size, col)
     ui_kit.end_block((x, y, w, fh))
-    if changed:
-        undo.by_hand(True)                  # (typed into it)
     return changed, v

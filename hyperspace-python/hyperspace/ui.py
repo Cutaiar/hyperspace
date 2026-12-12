@@ -1926,8 +1926,6 @@ class Panel:
             tooltip(FINE_TIP)
         elif hovered:
             tooltip(f"{FINE_TIP}\n{tip}" if shift else tip)
-        if changed:
-            undo.by_hand(True)          # (typed into it)
         return changed, v
 
     def _fine_tip(self, a: ParamView, p: ParamView) -> None:
