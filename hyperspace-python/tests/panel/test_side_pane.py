@@ -20,6 +20,7 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_the_panels_page(tmp_path, mo
     # every page draws headless, twice (the second frame has layout state); the analyzer
     # device's pane (GRAPH's side pane on its node) follows its band count
     from hyperspace.control import Control
+    from hyperspace.params import build_registry
     from hyperspace.ui import Panel, apply_style, load_fonts
     from hyperspace.view import ViewState
 
@@ -31,7 +32,9 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_the_panels_page(tmp_path, mo
         apply_style()
         load_fonts()
         audio, lst = engine()
-        panel = Panel(Control(audio), audio, ViewState())  # no library: no strips
+        control, view = Control(audio), ViewState()
+        panel = Panel(control, audio, view,                 # no library: no strips
+                      registry=build_registry(view, control, audio, None))
         dev = list_analyzer(panel)
 
         def draw(pane=False):

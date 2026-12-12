@@ -34,7 +34,7 @@ class PanelDeck:
     `Surface.control`, `Surface.display_rows`), the media folder and
     channels, outputs, recorder, audio and home (`Surface.folder` …), and the
     hot reloader, stall log, fade and desk the SYSTEM page reads
-    (`Surface.reloader` …)."""
+    (`Surface.reloader` …), and the render watch the banner reads."""
 
     def __init__(self, panel, reg, loaded_patch, clock):
         self.panel, self.reg, self.loaded_patch, self.clock = panel, reg, loaded_patch, clock
@@ -127,6 +127,10 @@ class PanelDeck:
     @property
     def watchdog(self):
         return getattr(self.panel, "watchdog", None)
+
+    @property
+    def render_watch(self):
+        return getattr(self.panel, "render_watch", None)
 
     @property
     def fade(self):

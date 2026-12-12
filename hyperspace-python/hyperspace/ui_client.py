@@ -57,6 +57,10 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   diagram draws it and the picked control, read once a frame; what a click
   on another control would do and what a picked control is offered, read
   at once.
+- **The render watch and the meters** (`alerts`, `dream_rate`,
+  `lane_planes`): the red banner's lines and whether a ``dismiss`` lets any
+  go, the dream worker's rate, and the planes an analyzer's lane drives,
+  read at once.
 - **Dragging** (`drag`): a gesture. The first write of a drag begins it,
   each later one performs it (latest-wins: at most one lands a frame), and
   it ends once no button is down and `linger` seconds have passed with no
@@ -659,6 +663,24 @@ class PanelClient:
         got = self.api.gates(self.me, scheme)
         return got if isinstance(got, list) else []
 
+    def lane_planes(self, scheme: str, index: int) -> list[str]:
+        """The rotation planes lane `index` of `scheme` drives (`Surface.lane_planes`),
+        read at once: a meter's tooltip, asked on hover. Empty when refused."""
+        got = self.api.lane_planes(self.me, scheme, index)
+        return got if isinstance(got, list) else []
+
+    def alerts(self) -> dict[str, Any]:
+        """The red banner's lines and whether a ``dismiss`` lets any go
+        (`Surface.alerts`), read at once; nothing when refused."""
+        got = self.api.alerts(self.me)
+        return got if isinstance(got, dict) else {"lines": [], "dismissible": False}
+
+    def dream_rate(self) -> float:
+        """The dream worker's steps a second (`Surface.dream_rate`), read at
+        once; 0.0 with none, or refused."""
+        got = self.api.dream_rate(self.me)
+        return float(got) if isinstance(got, (int, float)) else 0.0
+
     def hands(self, axis: int | None = None) -> dict[str, Any] | None:
         """The hands setup and what the tracker sees now, with axis `axis`'s
         transfer (`Surface.hands`); None with no hands setup, or refused."""
@@ -912,6 +934,11 @@ class ParamView:
         return self.rec["persist"]
 
     @property
+    def watched(self) -> bool:
+        """Does the undo history keep this param's base (`undo.watched`)?"""
+        return bool(self.rec.get("watched", False))
+
+    @property
     def modulatable(self) -> bool:
         return self.rec["modulatable"]
 
@@ -1085,8 +1112,8 @@ class _PanelDeck:
     playlist, the clock, the sequencer and the envelopes, the meta controller,
     the device list (`HeldDevices` when it holds none), the band patches'
     control, the displays' rows, the pad, renderer, view and loaded patch the
-    panel holds and its router's lanes, and the hot reloader, stall log, fade
-    and desk the SYSTEM page reads; no table, so no performer. The media verbs
+    panel holds and its router's lanes, the hot reloader, stall log, fade
+    and desk the SYSTEM page reads, and the render watch the banner reads; no table, so no performer. The media verbs
     and reads reach the panel's media folder and channels, device list,
     outputs, recorder, audio engine and home; the OUTPUT page's read, its
     render window's overlay."""
@@ -1188,6 +1215,10 @@ class _PanelDeck:
     @property
     def watchdog(self) -> Any:
         return getattr(self.panel, "watchdog", None)
+
+    @property
+    def render_watch(self) -> Any:
+        return getattr(self.panel, "render_watch", None)
 
     @property
     def fade(self) -> Any:
