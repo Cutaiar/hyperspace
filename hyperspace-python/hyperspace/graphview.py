@@ -3707,6 +3707,7 @@ class Ask:
     old: Binding
     new: Binding
     commit: Callable[[], Any]
+    target: str | None = None       # a row in the table moving onto `target` (`Edit.move`)
 
 
 
@@ -4278,7 +4279,7 @@ class Edit:
                 learnmod.land_moved(row, row.source, self.reg.get(pid))
                 return gone
 
-            return Ask(cur, row, replaced)
+            return Ask(cur, row, replaced, pid)
         return learnmod.move_route(self.table, self.reg, row, target=pid)
 
     # ---- a cable deleted ----
@@ -4320,6 +4321,68 @@ class Edit:
             m, k = cable.ref
             return self.set_input(m.id, k, "")
         return Refusal(NOT_A_PORT)
+
+    # ---- what an edit would do, nothing changed ----
+
+    def connect_asks(self, src_port: str, dst_port: str) -> bool:
+        """Would `connect` ask (a taken param's Replace / Keep, a pair's
+        overlap) rather than land? Asked once `refusal` is None; when it is
+        True, `connect` changes nothing and returns the question (an `Ask`
+        or a `PairAsk`)."""
+        if self.is_render(src_port, dst_port) or self.table is None:
+            return False
+        if self._binding(*self.ordered(src_port, dst_port)) is not None:
+            return False
+        if is_output(src_port) == is_output(dst_port):
+            picked, to = self._picked(src_port, dst_port)
+            if picked is None or picked.kind != "route":
+                return False
+            cur = self.table.owner(to.partition(":")[2])
+            return cur is not None and cur is not picked.ref
+        src, dst = self.ordered(src_port, dst_port)
+        if pin_kind(dst) != MOD or pin_kind(src) == "bus":
+            return False
+        p = self._param(dst.partition(":")[2])
+        addr = self.address(src)
+        if p is None or addr is None:
+            return False
+        if _scheme(addr) == PAIR_SCHEME and (p.kind is not Kind.CONTINUOUS or p.integer):
+            if p.kind in (Kind.TOGGLE, Kind.TRIGGER) or learnmod.file_refusal(self.table):
+                return False
+            return bool(learnmod.pole_rows(self.table, Binding(addr, p.id, "step", 1.0)))
+        b = self.route_for(src, p)
+        if self.table.refusal(b) is not None:
+            return False
+        if learnmod.pole_rows(self.table, b):
+            return True
+        cur = self.table.owner(p.id)
+        return b.is_performer and cur is not None
+
+    def disconnect_refusal(self, cable: VCable) -> str | None:
+        """Why `disconnect` would refuse value cable `cable`, changing
+        nothing; None when it would take it out. A render cable's is the
+        render edit's own (`unwire`, asked with `dry`)."""
+        if cable.kind == "lane":
+            return LANE_NO_DELETE
+        if cable.kind == "setter":
+            return META_ROW.format(what=cable.ref.source) if is_meta_row(cable.ref) else None
+        if cable.kind == "sub":
+            return None if self.table.macros.get(cable.ref[0]) is not None else NOT_A_PORT
+        return None if cable.kind in ("route", "input") else NOT_A_PORT
+
+    def insert_refusal(self, cable: VCable, kind: str) -> str | None:
+        """Why `insert_modifier` would refuse `kind` (a new modifier's kind,
+        or a modifier's id) into `cable`, changing nothing; else None."""
+        if cable.kind not in ("route", "input") or not cable.addr:
+            return MOD_ONLY_ROUTE
+        if kind in modmod.KINDS:
+            return None
+        m = self.table.modifier(kind)
+        if m is None:
+            return NO_SUCH_MOD.format(kind=kind)
+        if m.address == cable.addr or (cable.kind == "input" and cable.ref[0].id == m.id):
+            return SELF_LOOP
+        return None
 
     # ---- nodes ----
 
@@ -4411,18 +4474,23 @@ class Edit:
             return Refusal(NOT_REMOVABLE.format(label=label))
         return None
 
+    def voice_refusal(self, scheme: str) -> str | None:
+        """Why `add_voice` would refuse a voice of `scheme` (no such bank,
+        the bank at its cap), changing nothing; else None."""
+        if scheme not in BANK_SCHEMES:
+            return NOT_A_PORT
+        bank = bank_of(self.router, scheme)
+        if bank is None:
+            return NO_BANK.format(what=BANK_WORDS[scheme][0])
+        return bank_refusal(bank, scheme)
+
     def add_voice(self, scheme: str):
         """A new LFO or envelope (`Bank.add`, one past the highest id, its
         params declared): its node id (``lfo.5``), or a Refusal at the cap."""
-        if scheme not in BANK_SCHEMES:
-            return Refusal(NOT_A_PORT)
-        bank = bank_of(self.router, scheme)
-        if bank is None:
-            return Refusal(NO_BANK.format(what=BANK_WORDS[scheme][0]))
-        why = bank_refusal(bank, scheme)
+        why = self.voice_refusal(scheme)
         if why is not None:
             return Refusal(why)
-        return f"{scheme}.{bank.add()}"
+        return f"{scheme}.{bank_of(self.router, scheme).add()}"
 
     def remove_value_node(self, nid: str, kind: str, node: VNode | None = None):
         if kind == "modifier" and self.table.modifier(nid) is not None:

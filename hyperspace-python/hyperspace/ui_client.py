@@ -816,15 +816,34 @@ class PanelClient:
             if "text" in c.args:
                 self.pending[c.id] = {"value": c.args["text"], "text": c.args["text"]}
 
-    def ask(self, *commands: Command, label: str = "") -> Reply:
+    def ask(self, *commands: Command, label: str = "", epoch: int | None = None) -> Reply:
         """`commands` as one batch landed now, its reply returned: a question
-        asked, or answered."""
+        asked, or answered. `epoch`: the graph epoch its ids were read under
+        (a graph read's `epoch`); a batch under another is refused."""
         # DEBT: panel-asks-at-once
-        reply = self.api.land(Batch(self.me.id, tuple(commands), label), self.me)
+        reply = self.api.land(Batch(self.me.id, tuple(commands), label, epoch), self.me)
         self._heard(reply)
         self._routing = ()
         self._graph = ()
         return reply
+
+    def would(self, *commands: Command, epoch: int | None = None) -> str | None:
+        """Why `commands` as one batch would be refused, asked ``dry``: nothing
+        is written. None when it would land (or ask)."""
+        reply = self.api.land(Batch(self.me.id, tuple(commands), epoch=epoch, dry=True), self.me)
+        return None if reply.ok else (reply.refusal.words if reply.refusal is not None else "")
+
+    def onto_refusals(self) -> dict[str, str]:
+        """The picture cables of the last graph read no node may be dropped
+        onto, by id, with why (`Surface.onto_refusals`)."""
+        got = self.api.onto_refusals(self.me)
+        return got if isinstance(got, dict) else {}
+
+    def land_choices(self, fixed: str, node: str) -> list[tuple[str, str, str, str | None]]:
+        """The pins of `node` a drag from pin `fixed` could land on, each
+        with why it would be refused (`Surface.land_choices`)."""
+        got = self.api.land_choices(self.me, fixed, node)
+        return [tuple(x) for x in got] if isinstance(got, list) else []
 
     def questions(self) -> list[dict[str, Any]]:
         """The engine's open questions (`Surface.open_questions`), oldest first."""

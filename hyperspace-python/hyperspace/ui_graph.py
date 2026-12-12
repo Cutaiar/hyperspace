@@ -63,13 +63,14 @@ output window and All outputs, the master, band, output and hands
 groups) show that section when clicked, and the selection's view, while
 one is selected, is that section (`ui_pane.show`).
 
-**Editing the modulation**: a cable dragged between two
-pins (`_create`) and a cable or node deleted (`_delete`) go through
-`graphview.Edit` and the table's own calls — the same table ROUTING
-edits, so either page shows the other's change next frame, and undo, the
-loadable patch's dirt and the referee are theirs. A taken param asks Replace /
-Keep (ROUTING's prompt, `ui_routing.ask`); a refusal says why on the
-page's head (`st["note"]`) and on the drag.
+**Editing the modulation**: a cable dragged between two pins
+(`_create`) or deleted (`_delete`) is a cable verb sent to the engine
+(`cable_send`: ``connect``, ``disconnect``), landed through the edit layer
+and the table's own calls — the same table ROUTING edits, so either page
+shows the other's change next frame — as one undo step of its own. A taken
+param asks Replace / Keep, the engine's question drawn by ROUTING's modal;
+a refusal says why on the page's head (`st["note"]`) and on the drag, asked
+``dry`` while it is held.
 
 **Every right-click menu on the canvas is described, not drawn**
 (`ui_menu.Menu`, built in `_popup`): the rows and the action behind each
@@ -299,11 +300,10 @@ from . import ui_effect_picker as fxpick
 from .graph import Effect
 from .groupwords import group_title
 from .hands import panel as ui_hands
-from .learn import META_UNDO, PairAsk
 from .library import LibraryError
 from .outputs import CANVAS_FITS, CanvasState
 from .params import KEY_GROUP, NODE_PADS, Kind
-from .routing import PAIR_SCHEME, Binding, base_refusal, is_macro, row_words
+from .routing import base_refusal, is_macro
 from .surface import Command
 from .surface.refusal import NO_NODE
 from .view import CAMERA_KIND, INSTANCES_KIND
@@ -4478,8 +4478,8 @@ def _drop_target(panel, st: dict, view: graphmodel.View) -> None:
     row = next((r for r in patch_list(panel) if r["slug"] == slug), None)
     if row is None:
         return
-    e = render_edit(panel)
-    why = graphview.splice_target(e, live_cable(panel, c), row["name"], row["ports"])
+    why = onto_refusals(panel).get(c.id) or graphview.splice_refusal(
+        row["name"], row["ports"], c.type or graphmodel.IMAGE)
     if why is None:
         st["drop_cable"] = c.id
     else:
@@ -5451,16 +5451,14 @@ def new_node() -> int | None:
 
 def _create_render(panel, st: dict, view: graphmodel.View, a: str, b: str) -> None:
     """An image / geometry / mask cable dragged (either end first): checked
-    while it is held — red, and the words a loadable patch file would get — and a
-    wire when it is let go."""
-    src, dst = graphview.Edit.ordered(a, b)
-    e = render_edit(panel)
-    why = e.wire(src, dst, dry=True)
+    while it is held — red, and the words a loadable patch file would get
+    (``connect`` asked dry) — and a wire when it is let go (`connect`)."""
+    why = connect_refusal(panel, view, a, b)
     if why:
         _drag_tip(why)
         ed.reject_new_item(imgui.ImVec4(*REFUSED_RGB), WIRE)
     elif ed.accept_new_item(COLOURS[graphmodel.IMAGE], WIRE):
-        _render_said(panel, e, lambda e: e.wire(src, dst), st)
+        connect(panel, a, b)
 
 
 def _delete_render_cable(panel, st: dict, view: graphmodel.View, c) -> None:
@@ -5474,7 +5472,7 @@ def _delete_render_cable(panel, st: dict, view: graphmodel.View, c) -> None:
             view.pins.get(p, ("",))[0] in gone for p in (c.src_port, c.dst_port)):
         ed.accept_deleted_item()
         return
-    if _render_said(panel, render_edit(panel), lambda e: e.unwire(live_cable(panel, c)), st) is None:
+    if not isinstance(disconnect(panel, c), Refused):
         ed.accept_deleted_item()
     else:
         ed.reject_deleted_item()
@@ -6603,12 +6601,13 @@ def timing_line(panel) -> str:
 # ---------------------------------------------------------------- editing
 #
 # The page's edits, as plain functions over the panel (the tests drive
-# these, as tests/panel/test_replace_keep_modal.py drives ROUTING's): each builds a
-# `graphview.Edit` on the page's view and the router's table, names one
-# undo step before it changes anything, and settles what came back — a
-# `graphview.Ask` becomes ROUTING's Replace / Keep prompt (`ui_routing.ask`),
-# a `graphview.Refusal` the head's note. The canvas's gestures below call
-# them; `CREATE` / `DELETE` are the dispatch by type.
+# these, as tests/panel/test_replace_keep_modal.py drives ROUTING's). A
+# cable's is a cable verb sent to the engine (`cable_send`: one command, its
+# own undo step, refused in the edit layer's words on the head); a question
+# it asks (Replace / Keep, a pair's overlap) is the engine's, drawn by
+# ROUTING's modal (`ui_routing.modal`). The node edits still build a
+# `graphview.Edit` and push their step (`_act`). The canvas's gestures below
+# call them; `CREATE` / `DELETE` are the dispatch by type.
 
 EDIT_HINT = ("drag pin to pin: a cable  ·  drop a node on a lit cable: into it "
              "(⌘-drag one already wired)  ·  Option-drag: select cables  ·  "
@@ -6691,23 +6690,40 @@ def _kinect_of(panel, n: graphmodel.VNode):
 
 
 def _settle(panel, res):
-    """Settle what an edit returned: an Ask puts up the prompt, a Refusal
-    is the head's note; anything else clears the note. Returns `res`."""
-    st = _state(panel)
-    if isinstance(res, graphview.Ask):
-        ui_routing.ask(panel, res.old, res.new, res.commit)
-        _note(st, None)
-    elif isinstance(res, PairAsk):
-        ui_routing.ask_pair(panel, res)
-        _note(st, None)
-    elif isinstance(res, Binding) and res.scheme == PAIR_SCHEME and res.op == "step":
-        _note(st, None)                      # a stepped param's row: not this deck's stack
-        ui_routing.say_pair(panel, f"{row_words(res)} → {res.target}; {META_UNDO}")
-    elif isinstance(res, graphview.Refusal):
-        _note(st, str(res))
-    else:
-        _note(st, None)
+    """Settle what a node edit returned: a Refusal is the head's note;
+    anything else clears the note. Returns `res`."""
+    _note(_state(panel), str(res) if isinstance(res, graphview.Refusal) else None)
     return res
+
+
+class Refused(str):
+    """A cable verb the engine refused, in its words."""
+
+
+def cable_send(panel, command: Command, label: str = ""):
+    """`command`, a cable verb (`connect`, `disconnect`, `insert_modifier`,
+    `put_onto`, `depth`), landed at once under the epoch the page's view was
+    read at: its result (`said`, or the `question` it asked, which ROUTING's
+    modal draws), or `Refused` with the engine's words, said on the head.
+    What a landed picture cable says is the head's line; a pair's step row,
+    which is the meta controller's, says where its undo is on the footer.
+    None with no client."""
+    st = _state(panel)
+    client = ui_client.of(panel)
+    if client is None:
+        return None
+    reply = client.ask(command, label=label, epoch=getattr(st.get("view"), "epoch", None))
+    if not reply.ok:
+        why = Refused(reply.refusal.words if reply.refusal is not None else "")
+        _note(st, why)
+        return why
+    got = reply.results[0] if reply.results else {}
+    _note(st, None)
+    if "question" not in got:
+        st["said"] = got.get("said", "")
+    if got.get("note"):
+        ui_routing.say_pair(panel, got["note"])
+    return got
 
 
 def _act(panel, label: str, why: str | None, fn, *, load: bool = False):
@@ -6728,33 +6744,28 @@ def _name(view: graphmodel.View | None, pin: str) -> str:
     return hit[1].param or hit[1].addr or f"{hit[0].label} {hit[1].name}"
 
 
-def connect(panel, a: str, b: str):
+def connect(panel, a: str, b: str, *, named: bool = False):
     """A cable dragged from pin `a` to pin `b` (either order): a route, a
-    setter row, a macro's subscriber, a modifier's input, or a cable's end
-    moved (`graphview.Edit.connect`)."""
-    e = edit_of(panel)
-    if e is None:
-        return None
-    return _act(panel, f"connect {_name(e.view, a)} → {_name(e.view, b)}",
-                e.refusal(a, b), lambda: e.connect(a, b))
+    setter row, a macro's subscriber, a modifier's input, a cable's end
+    moved, or a picture wired (``connect``, `cable_send`). `named`: an
+    idle macro at `a` is named first, in the same step."""
+    view = _state(panel).get("view")
+    src, dst = (b, a) if graphmodel.is_output(b) and not graphmodel.is_output(a) else (a, b)
+    args = {"from": a, **({"named": True} if named else {})}
+    return cable_send(panel, Command("connect", b, args),
+                      f"connect {_name(view, src)} → {_name(view, dst)}")
 
 
 def disconnect(panel, cable: graphmodel.VCable):
-    """Delete a cable (`graphview.Edit.disconnect`): a route and its depth
-    subscribers, a loadable patch desk row, a subscriber, a modifier's input."""
-    e = edit_of(panel)
-    if e is None:
-        return None
-    return _act(panel, f"delete cable {cable.id}", None, lambda: e.disconnect(live_cable(panel, cable)))
+    """Delete a cable (``disconnect``): a route and its depth subscribers, a
+    loadable patch desk row, a subscriber, a modifier's input, a picture's wire."""
+    return cable_send(panel, Command("disconnect", cable.id), f"delete cable {cable.id}")
 
 
 def insert_modifier(panel, cable: graphmodel.VCable, kind: str):
-    """A modifier (`kind`, or an existing one's id) into `cable`."""
-    e = edit_of(panel)
-    if e is None:
-        return None
-    return _act(panel, f"insert {kind} into {cable.id}", None,
-                lambda: e.insert_modifier(live_cable(panel, cable), kind))
+    """A modifier (`kind`, or an existing one's id) into `cable` (``insert_modifier``)."""
+    return cable_send(panel, Command("insert_modifier", cable.id, {"kind": kind}),
+                      f"insert {kind} into {cable.id}")
 
 
 def _place_new(panel, nid: str, at) -> None:
@@ -7133,51 +7144,39 @@ def route_from_items(panel, p) -> dict[str, list[tuple]] | None:
 
 def _footer_refusal(panel, res):
     """A refusal said where any page shows it: GRAPH's head (`_settle`
-    put it there) and the footer's slot (`Library.say`) — the menu is
-    open on every page, and only GRAPH draws its head."""
-    if isinstance(res, graphview.Refusal):
-        lib = getattr(panel, "library", None)
-        if lib is not None and hasattr(lib, "say"):
-            lib.say(warning=str(res))
+    put it there) and the footer's warning (`PanelClient.warn`) — the menu
+    is open on every page, and only GRAPH draws its head."""
+    if isinstance(res, (graphview.Refusal, Refused)):
+        client = ui_client.of(panel)
+        if client is not None:
+            client.warn(str(res))
     return res
 
 
 def route_from(panel, src: str, pid: str):
-    """The cable `src` → `pid`, as a drag on the page makes it (`connect`'s
-    label, refusal and settling) through `Edit.connect_value`: a voice's
-    ``out:`` pin into the ``mod`` stub (a route), a macro's ``bus:`` pin
-    into the ``base`` stub (a base subscriber; an idle macro labelled
-    first, `Edit.show_macro`, in the one step) — the route, an Ask (the
-    prompt held), or a Refusal said (`_footer_refusal`)."""
-    e = edit_of(panel)
-    if e is None:
-        return None
+    """The cable `src` → `pid`, as a drag on the page makes it (`connect`):
+    a voice's ``out:`` pin into the ``mod`` stub (a route), a macro's
+    ``bus:`` pin into the ``base`` stub (a base subscriber; an idle macro
+    named first, in the one step) — the result (naming the question where
+    it asks), or the refusal said (`_footer_refusal`)."""
     is_bus = graphmodel.pin_kind(src) == "bus"
     dst = f"{graphmodel.BASE if is_bus else graphmodel.MOD}:{pid}"
+    return _footer_refusal(panel, connect(panel, src, dst, named=is_bus))
 
-    def make():
-        if is_bus:
-            mid = src.partition(":")[2]
-            m = e.table.macros.get(mid)
-            if m is None or m.empty:
-                e.show_macro(mid)
-        return e.connect_value(src, dst)
 
-    res = _act(panel, f"connect {_name(e.view, src)} → {_name(e.view, dst)}",
-               e.refusal(src, dst), make)
-    return _footer_refusal(panel, res)
+VOICE_WORDS = {"lfo": "LFO", "env": "envelope"}     # a bank's voice, as the picker names it
 
 
 def route_from_new(panel, scheme: str, pid: str):
-    """"new LFO" / "new envelope": GRAPH's picker (`add_voice`), then the
-    new voice's cable into `pid` (`route_from`). In one frame, so the two
-    are one undo step (`undo.Undo.push`: a second push before a tick is
-    the same action) under the picker's label, "add LFO"."""
-    nid = add_voice(panel, scheme)
-    if not isinstance(nid, str) or isinstance(nid, graphview.Refusal):
-        return _footer_refusal(panel, nid)
-    hit = graphmodel.voice_of(nid)
-    return route_from(panel, voice_pin(ui_routing.router_of(panel), *hit), pid)
+    """"new LFO" / "new envelope": a new voice of the bank and its cable
+    into `pid`'s ``mod`` stub (``connect`` with ``new``), one undo step
+    under the picker's label, "add LFO"; the new node is revealed. The
+    result, or the refusal said (`_footer_refusal`)."""
+    got = cable_send(panel, Command("connect", f"{graphmodel.MOD}:{pid}", {"new": scheme}),
+                     f"add {VOICE_WORDS.get(scheme, scheme)}")
+    if isinstance(got, dict) and got.get("node"):
+        _place_new(panel, got["node"], None)
+    return _footer_refusal(panel, got)
 
 
 def route_from_menu(panel, p, m: ui_menu.Menu) -> None:
@@ -7262,16 +7261,30 @@ def _cold(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode,
     if held is not None and held[0] == key:
         return held[1]
     cold: set[str] = set()
-    e = render_edit(panel) if n.kind in graphmodel.FRAME_VKINDS and never is None else None
+    refused = onto_refusals(panel) if n.kind in graphmodel.FRAME_VKINDS and never is None else {}
     for c in view.cables:
         if n.kind == "modifier":
             if c.kind in ("render", graphmodel.NODE_MODE) or not c.addr:
                 cold.add(c.id)
-        elif (c.kind != "render" or never is not None
-              or graphview.onto_refusal(e, live_cable(panel, c)) is not None):
+        elif c.kind != "render" or never is not None or c.id in refused:
             cold.add(c.id)
     st["onto_cold"] = (key, cold)
     return cold
+
+
+def onto_refusals(panel) -> dict[str, str]:
+    """The picture cables of the page's view no node may be dropped onto,
+    by id, with why (`PanelClient.onto_refusals`), read once while the view holds."""
+    st = _state(panel)
+    view = st.get("view")
+    key = (id(view), getattr(view, "epoch", None))
+    held = st.get("onto_why")
+    if held is not None and held[0] == key:
+        return held[1]
+    client = ui_client.of(panel)
+    got = client.onto_refusals() if client is not None else {}
+    st["onto_why"] = (key, got)
+    return got
 
 
 def onto_plan(panel, view: graphmodel.View, nid: str, centre, size=None,
@@ -7311,14 +7324,14 @@ def onto_plan(panel, view: graphmodel.View, nid: str, centre, size=None,
         name = n.id.partition(":")[2]
         never = graphview.drop_refusal(name, n.label)
         cold = _cold(panel, st, view, n, never)
-        e = render_edit(panel) if never is None else None
+        whys = onto_refusals(panel) if never is None and cold else {}
         ok, refused = [], {}
         for d, c in graphview.cables_near(view, pins, centre, near, kinds=kinds,
                                           skip={nid}, size=size, curves=st.get("curves"), ends=ends):
             if c.kind != "render":
                 refused[c.id] = never or PICTURE_ON_VALUE.format(node=n.label)
             elif c.id in cold:
-                refused[c.id] = never or graphview.onto_refusal(e, live_cable(panel, c)) or ""
+                refused[c.id] = never or whys.get(c.id, "")
             else:
                 ok.append((d, c))
         plan["ask"] = graphview.inlet_choices(name)
@@ -7473,10 +7486,12 @@ def put_onto(panel, view: graphmodel.View, nid: str, c: graphmodel.VCable,
         if ask and inlet is None:
             st["onto"] = {"node": nid, "cables": [c.id], "inlets": ask, "open": True}
             return None
-        why = _render_said(panel, render_edit(panel), lambda e: e.place_node(c, name, inlet))
-        return None if why is not None else c
+        args = {"node": name, **({"inlet": inlet} if inlet is not None else {})}
+        src, dst = (getattr(c.ref, "src", c.src_port), getattr(c.ref, "dst", c.dst_port))
+        res = cable_send(panel, Command("put_onto", c.id, args), f"move {name} onto {src} → {dst}")
+        return None if res is None or isinstance(res, Refused) else c
     res = insert_modifier(panel, c, nid)
-    return None if isinstance(res, graphview.Refusal) else c
+    return None if res is None or isinstance(res, Refused) else c
 
 
 def _onto_menu(panel, st: dict, view: graphmodel.View, m: ui_menu.Menu) -> None:
@@ -7570,11 +7585,26 @@ def macros_free(panel, view: graphmodel.View) -> list[str]:
 
 # ---- the canvas's gestures ----
 
+def connect_refusal(panel, view: graphmodel.View, a: str, b: str) -> str | None:
+    """Why a cable from pin `a` to pin `b` would be refused, asked of the
+    engine ``dry`` (`PanelClient.would`) once while the drag holds the two
+    pins over this view; None when it would land or ask."""
+    st = _state(panel)
+    key = (id(view), getattr(view, "epoch", None), a, b)
+    held = st.get("drag_why")
+    if held is not None and held[0] == key:
+        return held[1]
+    client = ui_client.of(panel)
+    why = (client.would(Command("connect", b, {"from": a}), epoch=getattr(view, "epoch", None))
+           if client is not None else "no router")
+    st["drag_why"] = (key, why or None)
+    return why or None
+
+
 def _value_drag(panel, st: dict, view: graphmodel.View, a: str, b: str) -> None:
     """A drag between two value / trigger pins, held: the refusal's words
     in red while it would be refused; let go, `connect`."""
-    e = edit_of(panel, view)
-    why = e.refusal(a, b) if e is not None else "no router"
+    why = connect_refusal(panel, view, a, b)
     if why is not None:
         _drag_tip(why)
         ed.reject_new_item(imgui.ImVec4(*REFUSED_RGB), 2.0)
@@ -7597,10 +7627,18 @@ CREATE = {graphmodel.VALUE: _value_drag, graphmodel.TRIGGER: _value_drag,
           rgraph.STACK: _create_render, rgraph.CAMERA: _create_render}
 
 
+def pin_type(view: graphmodel.View, pin: str) -> str:
+    """A pin's signal type: its port's in `view`, else by its prefix (a
+    render pin carries a picture)."""
+    hit = view.owner(pin) if view is not None else None
+    if hit is not None and hit[1] is not None:
+        return hit[1].type
+    return graphmodel.IMAGE if graphmodel.pin_kind(pin) in ("rout", "rin") else graphmodel.VALUE
+
+
 def _drag_type(view: graphmodel.View, a: str, b: str) -> str:
     """The type a drag is dispatched by: a render type if either end has one."""
-    e = graphview.Edit(None, None, None, view)
-    types = [e.type_of(a), e.type_of(b)]
+    types = [pin_type(view, a), pin_type(view, b)]
     return next((t for t in types if t in graphmodel.RENDER_TYPES), types[0])
 
 
@@ -7686,27 +7724,24 @@ def open_land(panel, st: dict, view: graphmodel.View, fixed: str, nid: str) -> l
     stub: its choices (`graphview.land_choices`, each with the refusal
     `Edit.connect` would give) held in `st["land"]` until one is picked or
     the menu closes; the next `_menus` opens it. Returns the choices."""
-    e = edit_of(panel, view) if not _is_render_pin(view, fixed) else render_edit(panel)
-    choices = graphview.land_choices(view, e, fixed, nid)
+    choices = land_choices(panel, fixed, nid)
     st["land"] = {"fixed": fixed, "node": nid, "choices": choices, "open": True}
     return choices
 
 
-def _is_render_pin(view: graphmodel.View, pin: str) -> bool:
-    return graphview.Edit(None, None, None, view).is_render(pin)
+def land_choices(panel, fixed: str, nid: str) -> list:
+    """The pins of node `nid` a drag from pin `fixed` could land on, each
+    with why it would be refused (`PanelClient.land_choices`)."""
+    client = ui_client.of(panel)
+    return client.land_choices(fixed, nid) if client is not None else []
 
 
 def land(panel, fixed: str, pin: str):
     """A port picked from a stub's picker: the cable from `fixed` to `pin`
-    (either order) as if it had been dragged there — a value cable through
-    `connect` (`Edit.connect`, one undo step), a render cable through the
-    render edits (`Edit.wire`). The picker closes."""
+    (either order) as if it had been dragged there (`connect`: a value
+    cable or a picture's wire, one undo step). The picker closes."""
     st = _state(panel)
     st["land"] = None
-    view = st["view"]
-    if view is not None and _is_render_pin(view, fixed):
-        src, dst = graphview.Edit.ordered(fixed, pin)
-        return _render_said(panel, render_edit(panel), lambda e: e.wire(src, dst), st)
     return connect(panel, fixed, pin)
 
 
@@ -7793,8 +7828,7 @@ def _still_picking(panel, st: dict) -> bool:
     takes — so the wait for it does not run down while one is up."""
     if fxpick.state(st) is not None:
         return True
-    asked = ui_routing._state(panel)
-    return asked.get("prompt") is not None or asked.get("pair") is not None
+    return ui_routing.route_asked(panel) is not None
 
 
 def _sprout_settle(panel, st: dict, view: graphmodel.View) -> None:
@@ -7826,10 +7860,9 @@ def _sprout_settle(panel, st: dict, view: graphmodel.View) -> None:
         return
     st["sprout_wire"] = None
     fixed = held["pin"]
-    e = render_edit(panel) if _is_render_pin(view, fixed) else edit_of(panel, view)
     why = None
     for nid in fresh:
-        choices = graphview.land_choices(view, e, fixed, nid)
+        choices = land_choices(panel, fixed, nid)
         ok = [c for c in choices if c[3] is None]
         if len(ok) == 1:
             land(panel, fixed, ok[0][0])
@@ -7846,12 +7879,20 @@ def _sprout_settle(panel, st: dict, view: graphmodel.View) -> None:
 def _value_cut(panel, st: dict, view: graphmodel.View, c: graphmodel.VCable) -> None:
     """Delete pressed on a value / trigger cable: the meta controller's rows are
     kept (and say so); anything else goes (`disconnect`)."""
-    b = c.ref if c.kind == "setter" else None
-    if b is not None and b.meta:
+    if c.kind == "setter" and c.ref is not None and c.ref.meta:
         ed.reject_deleted_item()
-        _note(st, graphview.META_ROW.format(what=b.source))
+        _note(st, _cut_refusal(panel, c))
     elif ed.accept_deleted_item():
         disconnect(panel, c)
+
+
+def _cut_refusal(panel, c: graphmodel.VCable) -> str:
+    """Why cable `c` may not be deleted, asked of the engine ``dry``."""
+    client = ui_client.of(panel)
+    view = _state(panel).get("view")
+    why = (client.would(Command("disconnect", c.id), epoch=getattr(view, "epoch", None))
+           if client is not None else None)
+    return why or ""
 
 
 def _unknown_cut(panel, st: dict, view: graphmodel.View, c: graphmodel.VCable) -> None:
@@ -8248,16 +8289,15 @@ def _cable_menu(panel, view: graphmodel.View, c: graphmodel.VCable, at,
     if c.kind == "render" and c.depth is not None:   # a field into a knob
         with m.sub("depth"):
             for d, words in graphview.depth_choices(c.ref):
-                m.item(words, (lambda d=d: _render_said(
-                    panel, render_edit(panel), lambda e, d=d: e.set_depth(live_cable(panel, c).ref, d))),
+                m.item(words, (lambda d=d: cable_send(panel, Command("depth", c.id, {"depth": d}),
+                                                      f"depth {c.id}")),
                        enabled=d != c.depth)
     if c.kind == "render" and c.type == graphmodel.IMAGE:
-        e = render_edit(panel)
         with m.sub("insert"):                   # every picture node
             # the effect picker, spliced into this cable
             m.item(fxpick.MENU_LABEL,
                    lambda: fxpick.open_picker(_state(panel), "insert", at, c.id))
-            for kind, label, why in graphview.insert_items(e):
+            for kind, label, why in graphview.insert_items(None):
                 m.item(label if why is None else f"{label}: {why}",
                        (lambda kind=kind: insert_node(panel, c, kind, None, None, at))
                        if why is None else None, enabled=why is None)
@@ -8271,10 +8311,7 @@ def _cable_menu(panel, view: graphmodel.View, c: graphmodel.VCable, at,
 def _cable_delete(panel, c: graphmodel.VCable) -> None:
     """A cable's menu's **delete**: a render cable is unwired as its own
     undo step (as its own render edit), anything else is disconnected."""
-    if c.kind == "render":
-        _render_said(panel, render_edit(panel), lambda e: e.unwire(live_cable(panel, c)))
-    else:
-        disconnect(panel, c)
+    disconnect(panel, c)
 
 
 def _bundle_menu(panel, st: dict, view: graphmodel.View, b: graphmodel.VBundle,

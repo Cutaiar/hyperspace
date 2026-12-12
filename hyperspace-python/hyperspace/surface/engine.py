@@ -51,6 +51,7 @@ from ..pointer import Pointer
 from ..routing import Binding, is_macro
 from . import (
     analyzers,
+    cables,
     desks,
     displays,
     effects,
@@ -77,6 +78,7 @@ from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
     ALONE,
     BANK_VERBS,
+    CABLE_VERBS,
     DEVICE_VERBS,
     DISPLAY_VERBS,
     FILE_VERBS,
@@ -450,6 +452,23 @@ class Surface:
             return Refusal(BAD_COMMAND, "a graph read's opened nodes are a list of node ids")
         return graphread.read(self, by, self.deck_of(by), opened)
 
+    def onto_refusals(self, by: Client) -> dict[str, str] | Refusal:
+        """The picture cables of `by`'s last graph read that no node may be
+        dropped onto, by id, with why (`cables.onto_refusals`). The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the graph")
+        return cables.onto_refusals(self, by, self.deck_of(by))
+
+    def land_choices(self, by: Client, fixed: Any, node: Any) -> list[list[Any]] | Refusal:
+        """The pins of node `node` a drag from pin `fixed` could land on, each
+        with why ``connect`` would refuse it (`cables.land_choices`). The
+        ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the graph")
+        if not isinstance(fixed, str) or not isinstance(node, str):
+            return Refusal(BAD_COMMAND, "a land read names a pin and a node, in words")
+        return [list(x) for x in cables.land_choices(self, by, self.deck_of(by), fixed, node)]
+
     def wires(self, by: Client, node: Any) -> list[dict[str, str]] | Refusal:
         """Where node `node`'s picture is wired in `by`'s deck's loaded patch (`read.wires`)."""
         if not isinstance(node, str) or not node:
@@ -821,8 +840,8 @@ class Surface:
             return self._refused(r, deck)
 
         alone = [x.verb for x in batch.commands
-                 if x.verb in (*ALONE, *GRAPH_VERBS, *LIBRARY_VERBS, *PLAYLIST_VERBS,
-                                *BANK_VERBS)]
+                 if x.verb in (*ALONE, *GRAPH_VERBS, *CABLE_VERBS, *LIBRARY_VERBS,
+                                *PLAYLIST_VERBS, *BANK_VERBS)]
         media_too = [x.verb for x in batch.commands if x.verb in media.BIN_VERBS]
         if media_too and batch.gesture is not None:
             return refused(Refusal(BAD_COMMAND, f"{media_too[0]} lands in no gesture"))
@@ -847,6 +866,8 @@ class Surface:
                 continue
             if cmd.verb in GRAPH_VERBS or cmd.verb in ("remove_voice", "remove_modifier"):
                 stacks.add("graph")     # (a step that carries the library's marks)
+            elif cmd.verb in CABLE_VERBS:   # a picture cable's carries them; a value cable's not
+                stacks.add(getattr(got, "stack", "graph"))
             elif cmd.verb in media.BIN_VERBS:
                 stacks.add("bins")
             elif cmd.verb in TABLE_VERBS or cmd.verb in BANK_VERBS:   # the deck's stack
@@ -965,7 +986,8 @@ class Surface:
                                                    *LIBRARY_VERBS, *LEARN_VERBS, *PLAYLIST_VERBS,
                                                    *KINECT_VERBS, *PLAYER_VERBS, *TABLE_VERBS,
                                                    *DEVICE_VERBS, *DISPLAY_VERBS, *SURFACE_VERBS,
-                                                   *MEDIA_VERBS, *BANK_VERBS, *HANDS_VERBS)))
+                                                   *MEDIA_VERBS, *BANK_VERBS, *HANDS_VERBS,
+                                                   *CABLE_VERBS)))
         if ids:
             self.watched.say({"kind": "written", "by": c.id, "deck": self.words(deck), "ids": ids})
         for x in commands:
@@ -1097,6 +1119,8 @@ class Surface:
             return self._spawn(c, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
             return self._graph(c, deck, cmd)
+        if cmd.verb in CABLE_VERBS:
+            return cables.check(self, c, deck, cmd)
         if cmd.verb in LIBRARY_VERBS:
             return libverbs.check(self, deck, cmd)
         if cmd.verb == "light":
