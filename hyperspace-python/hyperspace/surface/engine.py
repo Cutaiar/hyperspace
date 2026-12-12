@@ -60,6 +60,7 @@ from . import (
     kinects,
     learns,
     media,
+    nodes,
     outputs,
     pictures,
     players,
@@ -87,6 +88,7 @@ from .commands import (
     LIBRARY_VERBS,
     MEDIA_VERBS,
     NO_ID,
+    NODE_VERBS,
     PLAYER_VERBS,
     PLAYLIST_VERBS,
     SOURCE_VERBS,
@@ -449,6 +451,35 @@ class Surface:
                 isinstance(i, str) for i in opened):
             return Refusal(BAD_COMMAND, "a graph read's opened nodes are a list of node ids")
         return graphread.read(self, by, self.deck_of(by), opened)
+
+    def node_menu(self, by: Client, nid: Any) -> dict[str, Any] | Refusal:
+        """What node `nid`'s menu offers on `by`'s deck (`nodes.node_menu`):
+        a render node's settings, whether the removal sheet takes it, why its
+        delete would be refused. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read a node's menu")
+        if not isinstance(nid, str) or not nid:
+            return Refusal(BAD_COMMAND, "a node menu read names a node")
+        return nodes.node_menu(self, by, self.deck_of(by), nid)
+
+    def modulators(self, by: Client, pid: Any = None) -> dict[str, Any] | Refusal:
+        """`by`'s deck's banks' voices and the macros, as a picker lists
+        them, each marked where it lands on param `pid` (`nodes.modulators`)."""
+        if pid is not None and not isinstance(pid, str):
+            return Refusal(BAD_COMMAND, "a modulators read names a param, or none")
+        return nodes.modulators(self.deck_of(by), pid)
+
+    def onto_refusals(self, by: Client) -> dict[str, str] | Refusal:
+        """Why no node may go onto each picture cable of `by`'s graph, by
+        cable id (`nodes.onto_refusals`). The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the graph")
+        return nodes.onto_refusals(self, by, self.deck_of(by))
+
+    @staticmethod
+    def inlets(kind: Any) -> list[str]:
+        """The inlets a node of `kind` takes a cable's picture into (`nodes.inlets`)."""
+        return nodes.inlets(kind) if isinstance(kind, str) else []
 
     def wires(self, by: Client, node: Any) -> list[dict[str, str]] | Refusal:
         """Where node `node`'s picture is wired in `by`'s deck's loaded patch (`read.wires`)."""
@@ -965,7 +996,7 @@ class Surface:
         reader reads again; a `playlist` event for each playlist verb, its verb;
         and a `media` event for each media verb, its verb and id."""
         ids = list(dict.fromkeys(x.id for x in commands
-                                 if x.verb not in (*NO_ID, "answer", "spawn", "light", "claim",
+                                 if x.verb not in (*NO_ID, "answer", "spawn", "add_node", "light", "claim",
                                                    *LIBRARY_VERBS, *LEARN_VERBS, *PLAYLIST_VERBS,
                                                    *KINECT_VERBS, *PLAYER_VERBS, *TABLE_VERBS,
                                                    *DEVICE_VERBS, *DISPLAY_VERBS, *SURFACE_VERBS,
@@ -1095,6 +1126,8 @@ class Surface:
             return sound_source.check(self._audio(deck), cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
+        if cmd.verb in NODE_VERBS or nodes.is_value_drop(cmd):
+            return nodes.check(self, c, deck, cmd)
         if cmd.verb == "drop" and cmd.id.startswith(DEVICE):
             return self._removal(c, deck, cmd)
         if cmd.verb == "spawn":

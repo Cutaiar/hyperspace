@@ -205,6 +205,8 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unwire": ((), ("from",)),
     "drop": ((), ()),
     "spawn": ((), ("at", "into")),
+    "add_node": ((), ("of", "at", "into", "inlet")),
+    "set_node": (("draw", "blend", "device", "key"), ()),
     "select": ((), ()),
     "answer": ((), ("choice", "sides")),
     "load": ((), ("name", "air", "off_air")),
@@ -309,7 +311,9 @@ NO_ID = ("undo", "redo", "select", "disarm", "display_take", "link", "find_ndi",
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
          "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS, *SOURCE_VERBS)
-GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop", "picture")
+# a node added, a render node's setting (`nodes`)
+NODE_VERBS = ("add_node", "set_node")
+GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "crop", "picture", *NODE_VERBS)
 # the files' own verbs, no undo step, and the install's (`library`)
 FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "save_new")
 INSTALL_VERBS = ("install_open", "install_save", "install_new")
@@ -381,7 +385,8 @@ class Command:
             return _bad(f"{verb} {pid} needs {', '.join(missing)}")
         words = {"answer": ("choice",), "request": ("kind",)}.get(verb, ())
         for k in ("from", "stack", "unit", "name", "to", "want", "port", "duty", "role", "source", "op",
-                  "tick", "file", "preset", "when", "do", "show", "to_source", "to_target", "to_op", *words):
+                  "tick", "file", "preset", "when", "do", "show", "to_source", "to_target", "to_op",
+                  "of", "inlet", "draw", "blend", *words):
             if k in args and (not isinstance(args[k], str) or not args[k]):
                 return _bad(f"{verb} {pid} takes {k} as words, not {args[k]!r}")
         if "text" in args and not isinstance(args["text"], str):
