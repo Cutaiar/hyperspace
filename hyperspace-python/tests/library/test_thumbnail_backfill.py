@@ -24,7 +24,7 @@ def _run(rig, *, blind=(), **kw):
     patches loaded, in order."""
     lib, loads = rig.lib, []
     rig.loaded_patch.listeners.append(lambda *_: loads.append(lib.current(LOADABLE)))
-    report = {"library": "", "todo": 0, "made": [], "failed": [], "changed": []}
+    report = {"library": "", "pending": 0, "made": [], "failed": [], "changed": []}
     kw = {"folder": None, "redo": False, "warm": 2, **kw}
     for _ in tool.script(SimpleNamespace(library=lib), report, **kw):
         for path, owner in lib.take_thumb_wants():
@@ -44,7 +44,7 @@ def test_each_patch_without_a_picture_gets_one_and_no_patch_file_is_written(rig,
     before = tool.digests(tmp_path / "loadable")
     assert sorted(before) == ["a.json", "party/b.json", "party/c.json"]
     report, loads = _run(rig)
-    assert report["made"] == ["A", "party/C"] and report["todo"] == 2 and report["failed"] == []
+    assert report["made"] == ["A", "party/C"] and report["pending"] == 2 and report["failed"] == []
     assert loads == ["A", "party/C"]
     assert report["changed"] == [] and tool.digests(tmp_path / "loadable") == before
     assert thumb_path(has).read_bytes() == PNG                       # the one there is left
@@ -52,7 +52,7 @@ def test_each_patch_without_a_picture_gets_one_and_no_patch_file_is_written(rig,
     assert not (tmp_path / "trash").exists()
     # a second run finds nothing to do
     report, loads = _run(rig)
-    assert report["todo"] == 0 and loads == []
+    assert report["pending"] == 0 and loads == []
 
 
 def test_redo_retakes_the_ones_there_and_a_folder_keeps_to_its_own(rig):
@@ -85,7 +85,7 @@ def test_a_patch_file_that_differs_afterwards_is_reported(rig):
     lib = rig.lib
     path = rig.loaded_patch.save_as("A")
     lib.take_thumb_wants()
-    report = {"library": "", "todo": 0, "made": [], "failed": [], "changed": []}
+    report = {"library": "", "pending": 0, "made": [], "failed": [], "changed": []}
     for _ in tool.script(SimpleNamespace(library=lib), report, None, False, 1):
         lib.take_thumb_wants()
         path.write_text(path.read_text() + "\n")

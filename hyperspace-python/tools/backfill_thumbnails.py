@@ -84,9 +84,9 @@ def script(panel, report: dict, folder: str | None, redo: bool, warm: int):
     base = Path(lib.home) / LOADABLE
     report["library"] = str(lib.home)
     before = digests(base)
-    todo = wanted(lib, lib.list(LOADABLE), folder, redo)
-    report["todo"] = len(todo)
-    for k, (name, path) in enumerate(todo, 1):
+    pending = wanted(lib, lib.list(LOADABLE), folder, redo)
+    report["pending"] = len(pending)
+    for k, (name, path) in enumerate(pending, 1):
         try:
             lib.load(LOADABLE, name)
         except (LibraryError, OSError, ValueError) as e:
@@ -103,7 +103,7 @@ def script(panel, report: dict, folder: str | None, redo: bool, warm: int):
                 break
         if _stamp(png) != was:
             report["made"].append(name)
-            print(f"[{k}/{len(todo)}] {name}", flush=True)
+            print(f"[{k}/{len(pending)}] {name}", flush=True)
         else:
             report["failed"].append((name, "no picture: nothing reaches output 1, or it did not draw"))
     after = digests(base)
@@ -114,7 +114,7 @@ def script(panel, report: dict, folder: str | None, redo: bool, warm: int):
 def run(home: Path | None = None, folder: str | None = None, redo: bool = False,
         warm: int = WARM) -> dict:
     """Run the app (on `home` when one is named) and take the thumbnails.
-    Returns the report: ``library``, ``todo``, ``made``, ``failed`` (name and
+    Returns the report: ``library``, ``pending``, ``made``, ``failed`` (name and
     why) and ``changed`` (the patch files that differ afterwards: none, or
     the run failed)."""
     if home is not None:
@@ -125,7 +125,7 @@ def run(home: Path | None = None, folder: str | None = None, redo: bool = False,
 
     from hyperspace import app, ui
 
-    report: dict = {"library": "", "todo": 0, "made": [], "failed": [], "changed": []}
+    report: dict = {"library": "", "pending": 0, "made": [], "failed": [], "changed": []}
     st = {"n": 0, "action": None, "done": False}
     draw = ui.Panel.draw
 
@@ -167,7 +167,7 @@ def main() -> int:
                     help=f"frames a patch is drawn before its picture is taken (default {WARM})")
     a = ap.parse_args()
     report = run(a.home, folder=a.folder, redo=a.redo, warm=max(1, a.frames))
-    print(f"{len(report['made'])} of {report['todo']} thumbnails made in {report['library']}")
+    print(f"{len(report['made'])} of {report['pending']} thumbnails made in {report['library']}")
     for name, why in report["failed"]:
         print(f"  {name}: {why}")
     if report["changed"]:
