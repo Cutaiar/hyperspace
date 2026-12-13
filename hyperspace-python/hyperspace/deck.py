@@ -1301,6 +1301,7 @@ class Fade:
         self.resting = REST_FRAMES         # frames at 0 since it last did
         self.warm_deck: Deck | None = None   # the deck to draw once (`ask_warm`)
         self.warm_error = ""               # what its last warm draw said, until the next
+        self.shot_target = None            # what `snapshot` draws the deck off air into
         self.said: Callable[[str], Any] | None = None   # told when a warm draw fails
         # each deck's graph as last told (`ask_warm`): a save lands no new one
         self.specs = {id(d): _spec_of(d) for d in self.decks}
@@ -1451,6 +1452,35 @@ class Fade:
         panel_view.publish(r.canvas_tex if own else tap.tex, 0.0)
         return True
 
+    # DEBT: thumbnail-off-air-cold-frame
+    def snapshot(self, w: int, h: int, dpr: float, full: tuple[int, int], switches) -> bool:
+        """The deck off air drawn once for a snapshot its renderer was asked
+        for (`Renderer.want_shot`: a patch's thumbnail), on a frame neither a
+        fade nor the panel's backdrop draws it: one draw at
+        `draw_size(full, cap, False)`, as `preview`'s, into a target of its
+        own, so its renderer reaches its frame's end and begins the snapshot
+        there. On a frame that did draw it, nothing: that frame's end began
+        it. A raise is said on `error`. True when it drew."""
+        if self.drew or self.previewed:
+            return False
+        r = self.off_air.renderer
+        self.resting = 0                   # its frame-sized targets rest as a fade's do
+        try:
+            if self.shot_target is None:
+                self.shot_target = self.make_target(self.ctx)
+            hand_over(self.on_air.renderer, r)
+            size = draw_size(full, r.max_frame, False)
+            view = OutputDraw(replace(switches, dim=1.0), size,
+                              target=self.shot_target.fit(size), viewport=(0, 0, *size))
+            r.draw_outputs(self.off_air.view, w, h, dpr, [view])
+        except Exception as e:  # noqa: BLE001 — the deck off air must not cost the on-air deck
+            self.error = f"{type(e).__name__}: {e}"[:160]
+            return False
+        if view.error:
+            self.error = view.error
+            return False
+        return True
+
     def draw(self, views: list[OutputDraw], w: int, h: int, dpr: float,
              samples: int | None = None) -> bool:
         """Deck 2 onto a frame texture per view, at that view's size and
@@ -1491,6 +1521,9 @@ class Fade:
         for tgt in self.targets:
             tgt.release()
         self.targets = []
+        tgt, self.shot_target = getattr(self, "shot_target", None), None
+        if tgt is not None:
+            tgt.release()
         self._forget_shown()
 
     def _forget_shown(self) -> None:

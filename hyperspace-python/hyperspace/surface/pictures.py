@@ -36,12 +36,17 @@ it (`ghost.Ghost.error`); "" while it draws or is not made.
   each asked for is made and handed to the renderer, inside a budget
   (`media`); the ``panel`` role's alone, as the folder is.
 
+- ``patch`` (`outputs.SHOT_PX` on its long side): loadable patch `id`'s
+  thumbnail, the picture beside its file, by the name the library lists it
+  by (`patchpics`); None for a patch with none, or one that will not
+  decode. The ``panel`` role's alone, as the library's files are.
+
 `effects(surface, by, query)` is what the effect picker lists: every effect
 file the client's deck's graph can add, each with the show's label, tip,
 family and whether it reads an aux picture, grouped by family and answering
 `query` (`previews.families`), and the one Enter takes.
 
-Imports `previews` and the package's `media`; the surface is duck-typed
+Imports `previews` and the package's `media` and `patchpics`; the surface is duck-typed
 (the glyph cache too: `glyphs` is the renderer's to import)."""
 
 from __future__ import annotations
@@ -52,12 +57,13 @@ from typing import Any
 
 from .. import previews
 from ..render import SWATCH
-from . import media
+from . import media, patchpics
 from .clients import PANEL
 from .refusal import BAD_COMMAND, REFUSED, ROLE, Refusal
 
 EFFECT, SWATCH_KIND, CHANNEL, THUMB, GLYPH = "effect", "swatch", "channel", "thumb", "glyph"
-KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB, GLYPH)
+PATCH = "patch"
+KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB, GLYPH, PATCH)
 EFFECT_W, EFFECT_H = previews.PREVIEW_W, previews.PREVIEW_H
 SWATCH_W = SWATCH
 PARTS = ("pattern",)      # the renderer's parts `render_error` speaks for
@@ -90,7 +96,7 @@ def _kind(kind: Any) -> Refusal | None:
 
 
 def _panel(by: Any, kind: str) -> Refusal | None:
-    """A ``channel`` or ``thumb`` ask, and a thumbnail, are the ``panel`` role's."""
+    """A ``channel``, ``thumb`` or ``patch`` ask, and its picture, are the ``panel`` role's."""
     if by.role != PANEL:
         return Refusal(ROLE, f"a {by.role} client may not ask for {kind} pictures")
     return None
@@ -111,6 +117,8 @@ def picture(surface: Any, by: Any, kind: str, pid: str,
         return _panel(by, kind) or media.thumb_picture(surface, by, pid)
     if kind == GLYPH:
         return _glyph(surface, pid)
+    if kind == PATCH:
+        return _panel(by, kind) or patchpics.picture(surface, by, pid)
     cache = _cache(surface)
     got = cache.picture(pid, at) if cache is not None else None
     if got is None:
@@ -124,8 +132,11 @@ def ask(surface: Any, by: Any, kind: str, ids: Iterable[str], play: str | None =
     loop: what the renderer makes next, inside its budget."""
     if (why := _kind(kind)) is not None:
         return why
-    if kind in (CHANNEL, THUMB) and (why := _panel(by, kind)) is not None:
+    if kind in (CHANNEL, THUMB, PATCH) and (why := _panel(by, kind)) is not None:
         return why
+    if kind == PATCH:
+        patchpics.ask(surface, by, ids)
+        return None
     if kind == CHANNEL:
         media.ask_channels(surface, by, ids)
         return None

@@ -460,3 +460,17 @@ fix deletes the entry and its pointers.
 - **What it does now:** the file is a plain MP4, whose index is written when the recording stops. A recording cut short by a crash, a force-quit or a power cut leaves a `.mp4.part` no player opens.
 - **The proper fix:** a fragmented MP4 (`movflags=frag_keyframe+empty_moov`), playable up to its last fragment, checked against Instagram's upload and the editors the owner uses; or a periodic `.mov` with a recovery remux at the next launch.
 - **Cost while it stays:** a crash loses the whole take, not its last second.
+
+### thumbnail-off-air-cold-frame
+
+- **Where:** `hyperspace/deck.py:Fade.snapshot`, `hyperspace/app.py:_draw_render`
+- **What it does now:** a deck off air that is saved while nothing draws it is drawn once for its thumbnail. A look that builds over frames (feedback, a look-back, a video still opening) is caught on its first frame.
+- **The proper fix:** draw the waiting deck for a short run of frames at the snapshot's size before the picture is taken, within a frame budget the deck on air is never charged for.
+- **Cost while it stays:** the thumbnail of such a patch saved off air is dark or bare until it is saved or retaken on air; `tools/backfill_thumbnails.py --redo` retakes them warm.
+
+### thumbnail-not-trashed-on-overwrite
+
+- **Where:** `hyperspace/library.py:Library.write_thumb`, `hyperspace/library.py:Library._move_thumb`
+- **What it does now:** a new thumbnail replaces the old one with no copy kept, and a thumbnail carried by a rename or a move is left behind when a PNG already sits at the place it would go.
+- **The proper fix:** trash the replaced picture beside the patch copy a save trashes, and on a carry trash the picture in the way.
+- **Cost while it stays:** restoring an overwritten patch from the trash brings back its file with the newer save's picture until it is retaken; a rename onto a slug that has a stray PNG shows that stray as the patch's picture.

@@ -22,9 +22,11 @@ bottom (``page``):
               (loadable.py): loaded patch ● · new · save · as — the
               name is a readout. No list and no arrows: which patch a deck
               holds is the meta controller's to choose — open on GRAPH's
-              deck row (ui_browse.py), a pad, the walk
+              deck row (ui_browse.py), a pad, the walk, the browser below
   trash (n) ▸ only while the trash holds something: its own popup —
               restore per file, "empty trash…" asked twice in place
+  browse      the loadable patches as a grid of thumbnails, by folder; a
+              click loads one on the deck off air (ui_patch_browser.py)
   patches ▸   folded: every patch, rename and × — a patch is
               spawned on GRAPH, never loaded here
   SHOW        one line that says what a show is — the desk's pads, the
@@ -892,8 +894,9 @@ def _list_popup(panel, group: str, listing: list[str], cur: str | None) -> None:
 
 def page(panel) -> None:
     """The page, top to bottom (the module docstring): the preset strip,
-    the list filling the page, the trash foot, the patches fold, the show
-    line, the notes."""
+    the trash foot, the browser, the patches fold, the show line, the notes."""
+    from . import ui_patch_browser
+
     said = _loaded(panel, dirty=True)   # (the strip's read, this frame)
     if said is None or not said["kind"]:
         return
@@ -906,6 +909,8 @@ def page(panel) -> None:
     strip(panel, LOADABLE)
     trash_line(panel)
     imgui.separator()
+    ui_patch_browser.draw(panel)
+    imgui.separator()
     patches_fold(panel)
     imgui.separator()
     if lines is not None:
@@ -915,9 +920,7 @@ def page(panel) -> None:
 
 def trash_line(panel) -> None:
     """Under the strip, only while the trash holds something: "trash (n) ▸",
-    its popup (`_trash_popup`) restoring a file. The patches themselves are
-    not listed in the pane: choosing one to load is the meta controller's,
-    the **open** chip on GRAPH's deck row (ui_browse). What was drawn is
+    its popup (`_trash_popup`) restoring a file. What was drawn is
     kept in `_state`'s ``page`` for the tests: the foot's lines, rects."""
     st = _state(panel)
     bin_ = trashed(panel)
