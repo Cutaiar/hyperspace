@@ -34,6 +34,20 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a `cost` flag on `Param`, declared beside each such param (`@param … cost` in an effect file, a keyword on the registry's declaration helpers), which the allowlist reads, and which GRAPH's GPU chip can show.
 - **Cost while it stays:** a new frame-cost knob, or a renamed one, is open to a performer until someone adds it to the pattern.
 
+### chase-detent-trim
+
+- **Where:** `hyperspace/params.py:Param._commit`, `params._came_home`
+- **What it does now:** a whole-number param's base is a detent, so a commit of the base chase leaves the part of the played offset between that detent and where the push stood in the trim. The trim can then be larger than the played offset, or of the other sign, and `_came_home` takes that part off at the first landing after the release: the look's target moves by less than one step with the played source held still. Alone the detent's hysteresis hides it; beside a modulator the swing can cross a step one frame early or late.
+- **The proper fix:** keep the remainder apart from the trim (its own number on the param, emptied wherever the base is replaced, carried by `Registry.take_running` and an undo's state as the trim is), so the trim is always between zero and the played offset.
+- **Cost while it stays:** `tests/registry/test_base_chase.py::test_letting_go_beside_a_modulator_jumps_nothing` leaves whole-number params out; a freeze on a stepped continuous param with an LFO on it can show a one-step difference for a frame after the release.
+
+### pad-press-between-polls
+
+- **Where:** `hyperspace/gamepad.py:Pad.poll`, `Pad.pressed` (`hyperspace/pads/hid.py:HidPad.latest`)
+- **What it does now:** a pad's buttons are read once a frame as the newest report's state, and a press is this frame's state against the last frame's. A button that goes down and up between two polls is in no report the frame loop sees, so no row hears it: a tap on the base chase shorter than a frame commits nothing.
+- **The proper fix:** the hid reader notes each button's presses per report on its own thread, as it sums the gyro (`hid.Turn`), and `Pad.poll` takes them, so a press seen by any report is a press for one frame.
+- **Cost while it stays:** at 60 frames a second a tap under about 17 ms is lost, and one under a slow frame's length when the app stutters; the performer taps again. GLFW pads have the same limit and no reader thread to fix it on.
+
 ### client-batch-joins-held-step
 
 - **Where:** `hyperspace/surface/engine.py:Surface._push`
@@ -446,3 +460,17 @@ fix deletes the entry and its pointers.
 - **What it does now:** the file is a plain MP4, whose index is written when the recording stops. A recording cut short by a crash, a force-quit or a power cut leaves a `.mp4.part` no player opens.
 - **The proper fix:** a fragmented MP4 (`movflags=frag_keyframe+empty_moov`), playable up to its last fragment, checked against Instagram's upload and the editors the owner uses; or a periodic `.mov` with a recovery remux at the next launch.
 - **Cost while it stays:** a crash loses the whole take, not its last second.
+
+### thumbnail-off-air-cold-frame
+
+- **Where:** `hyperspace/deck.py:Fade.snapshot`, `hyperspace/app.py:_draw_render`
+- **What it does now:** a deck off air that is saved while nothing draws it is drawn once for its thumbnail. A look that builds over frames (feedback, a look-back, a video still opening) is caught on its first frame.
+- **The proper fix:** draw the waiting deck for a short run of frames at the snapshot's size before the picture is taken, within a frame budget the deck on air is never charged for.
+- **Cost while it stays:** the thumbnail of such a patch saved off air is dark or bare until it is saved or retaken on air; `tools/backfill_thumbnails.py --redo` retakes them warm.
+
+### thumbnail-not-trashed-on-overwrite
+
+- **Where:** `hyperspace/library.py:Library.write_thumb`, `hyperspace/library.py:Library._move_thumb`
+- **What it does now:** a new thumbnail replaces the old one with no copy kept, and a thumbnail carried by a rename or a move is left behind when a PNG already sits at the place it would go.
+- **The proper fix:** trash the replaced picture beside the patch copy a save trashes, and on a carry trash the picture in the way.
+- **Cost while it stays:** restoring an overwritten patch from the trash brings back its file with the newer save's picture until it is retaken; a rename onto a slug that has a stray PNG shows that stray as the patch's picture.

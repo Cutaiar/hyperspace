@@ -198,8 +198,13 @@ def test_the_pad_device_offers_only_its_models_sources_and_ports(monkeypatch):
 def test_a_pad_publishes_its_models_natural_pairs():
     assert ("hat.N", "hat.S") in models.natural_pairs(None)
     assert ("RP", "LP") not in models.natural_pairs(MODELS["xbox"])
-    assert ("RP", "LP") in models.natural_pairs(MODELS["edge"])
-    assert ("RFN", "LFN") in models.natural_pairs(MODELS["edge"])
+    # the Edge's back and Fn buttons are its layout's (the base chase), so no pair of its
+    assert ("RP", "LP") not in models.natural_pairs(MODELS["edge"])
+    assert ("RFN", "LFN") not in models.natural_pairs(MODELS["edge"])
+    assert ("RB", "LB") in models.natural_pairs(MODELS["edge"])
+    backed = models.Model("backed", "a pad with free back and Fn buttons", "generic", "glfw",
+                          caps=frozenset({"back", "fn"}))
+    assert {("RP", "LP"), ("RFN", "LFN")} <= set(models.natural_pairs(backed))
     joy = models.natural_pairs(MODELS["joycon-l"])
     assert ("N", "S") in joy and ("hat.N", "hat.S") not in joy and ("RB", "LB") not in joy
 

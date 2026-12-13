@@ -8,7 +8,7 @@ from support.paired_axes import ScriptedPad, clear_pad_rows, rig  # noqa: F401
 
 import hyperspace.gamepad as gp
 from hyperspace import routing_sources
-from hyperspace.pads.models import MODELS
+from hyperspace.pads.models import MODELS, Model
 from hyperspace.routing import Binding, Sources
 
 from ._4 import players_rig, swapped  # noqa: F401
@@ -209,8 +209,13 @@ def test_a_pad_publishes_only_the_pairs_it_has():
     gp.publish(src, "axis", MODELS["x360"])
     assert "RP/LP" not in src.names["pair"] and "RFN/LFN" not in src.names["pair"]
     gp.publish(src, "axis", MODELS["edge"])     # another pad comes: its lanes, its words
-    assert "RP/LP" in src.names["pair"]
     assert src.labels["pair"][src.names["pair"]["RB/LB"]] == "R1 / L1"
+    # the Edge's back and Fn buttons hold the base chase, so they are no pair of its
+    assert "RP/LP" not in src.names["pair"] and "RFN/LFN" not in src.names["pair"]
+    backed = Model("backed", "a pad with free back and Fn buttons", "generic", "glfw",
+                   caps=frozenset({"back", "fn"}))
+    gp.publish(src, "axis", backed)
+    assert "RP/LP" in src.names["pair"] and "RFN/LFN" in src.names["pair"]
 
 
 def test_with_no_window_system_a_pair_is_dormant_and_retried(monkeypatch, rig):

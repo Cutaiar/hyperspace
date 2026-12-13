@@ -635,6 +635,20 @@ class Binding(writes.Observed):
         return self.op in MOD_OPS and self.scheme in MODULATOR_SCHEMES
 
     @property
+    def is_played(self) -> bool:
+        """Is this performer row one a person plays: its source a controller's
+        (a pad's sticks, triggers, dial lanes, pairs, touchpad and sensors, a
+        hand, any device's lanes: every scheme but `MODULATOR_SCHEMES`), or a
+        modulator's let through by a controller's switch (its `when` a pad
+        button or a pinch). The base chase commits these rows' offsets and
+        no other."""
+        if self.scheme not in MODULATOR_SCHEMES:
+            return True
+        if self.when is None:
+            return False
+        return base_scheme(self.when.partition(":")[0]) not in MODULATOR_SCHEMES
+
+    @property
     def is_sink(self) -> bool:
         """A sink row: a param or a lane sent out to a sink
         port — `target` is ``<role>:<channel>``, not a param id."""
@@ -1102,7 +1116,7 @@ def padmap() -> list[Binding]:
     """Xbox-layout gamepad buttons and the d-pad. A / Y the faces and lines,
     B / X the points and screen strokes, ↑ / ↓ the brightness; the
     left-stick click resets the camera, the right-stick click the 4D spin;
-    BACK (``pad:VIEW``), while held, chases the base (`deck.chase`).
+    BACK (``pad:VIEW``), tapped or held, chases the base (`deck.chase`).
     The rows every controller shares: no row swaps a loadable patch, taps the tempo
     or saves, and ← / → and START are free."""
     rows = [
@@ -4133,8 +4147,9 @@ class Router:
                     if p.kind is Kind.TEXT:
                         continue
                     x = min(1.0, max(0.0, depth * u)) - p.norm
-                # (a position row's share: the base chase's ledger leaves it out)
-                p.modulate(x, position=b.op != "push")
+                # (a position row's share: the base chase's ledger leaves it out;
+                # a played row's: the only share the chase commits)
+                p.modulate(x, position=b.op != "push", played=b.is_played)
             if step[3]:              # something later in the pass reads it: land it now
                 q = reg.get(step[1])
                 if q is not None and q._base is not None:
