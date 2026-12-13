@@ -34,6 +34,20 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a `cost` flag on `Param`, declared beside each such param (`@param … cost` in an effect file, a keyword on the registry's declaration helpers), which the allowlist reads, and which GRAPH's GPU chip can show.
 - **Cost while it stays:** a new frame-cost knob, or a renamed one, is open to a performer until someone adds it to the pattern.
 
+### chase-detent-trim
+
+- **Where:** `hyperspace/params.py:Param._commit`, `params._came_home`
+- **What it does now:** a whole-number param's base is a detent, so a commit of the base chase leaves the part of the played offset between that detent and where the push stood in the trim. The trim can then be larger than the played offset, or of the other sign, and `_came_home` takes that part off at the first landing after the release: the look's target moves by less than one step with the played source held still. Alone the detent's hysteresis hides it; beside a modulator the swing can cross a step one frame early or late.
+- **The proper fix:** keep the remainder apart from the trim (its own number on the param, emptied wherever the base is replaced, carried by `Registry.take_running` and an undo's state as the trim is), so the trim is always between zero and the played offset.
+- **Cost while it stays:** `tests/registry/test_base_chase.py::test_letting_go_beside_a_modulator_jumps_nothing` leaves whole-number params out; a freeze on a stepped continuous param with an LFO on it can show a one-step difference for a frame after the release.
+
+### pad-press-between-polls
+
+- **Where:** `hyperspace/gamepad.py:Pad.poll`, `Pad.pressed` (`hyperspace/pads/hid.py:HidPad.latest`)
+- **What it does now:** a pad's buttons are read once a frame as the newest report's state, and a press is this frame's state against the last frame's. A button that goes down and up between two polls is in no report the frame loop sees, so no row hears it: a tap on the base chase shorter than a frame commits nothing.
+- **The proper fix:** the hid reader notes each button's presses per report on its own thread, as it sums the gyro (`hid.Turn`), and `Pad.poll` takes them, so a press seen by any report is a press for one frame.
+- **Cost while it stays:** at 60 frames a second a tap under about 17 ms is lost, and one under a slow frame's length when the app stutters; the performer taps again. GLFW pads have the same limit and no reader thread to fix it on.
+
 ### client-batch-joins-held-step
 
 - **Where:** `hyperspace/surface/engine.py:Surface._push`

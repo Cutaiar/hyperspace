@@ -2280,7 +2280,7 @@ the key names is ignored.
 **Gamepad** (Xbox layout, Bluetooth or USB; `gamepad.py` keeps its own
 button map; the factory rows in `bindings.default.json`): A faces · Y
 lines · B points · X screen strokes · d-pad ↑↓ brightness, ← / → free ·
-BACK, held, the base chase (`deck.chase`, plan 52) · LB / RB previous / next shape · left stick turn, its click
+BACK, tapped or held, the base chase (`deck.chase`, plan 52: a freeze of what the pad is pushing; an Edge's back and Fn buttons too) · LB / RB previous / next shape · left stick turn, its click
 resets the camera · right stick ↕ zoom, ↔ the spin of the W planes, its
 click resets the 4D spin · LT / RT 4D depth out / in. START and Share, on a
 pad that has one, are free; Learn pad puts anything on them. Hold-to-save
