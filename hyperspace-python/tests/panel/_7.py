@@ -198,9 +198,20 @@ def settle(deck, level: float = 1.0, frames: int = 8) -> None:
         _at(deck, level)
 
 
+def let_through(rig, deck=None):
+    """`modulated`, its analyzer route behind a pinch that is held throughout: a
+    modulator's row a person lets through, which the base chase commits."""
+    deck = deck or rig.one
+    node, pid, route = modulated(rig, deck)
+    row = next(b for b in deck.table.routes() if b == route)
+    row.when = "hand:0"
+    deck.router.feed("hand", [1.0] * 16)
+    return node, pid, row
+
+
 def committed(rig):
     """A route on a param with its offset chased into the base, the verb let go."""
-    node, pid, route = modulated(rig)
+    node, pid, route = let_through(rig)
     deck = rig.one
     settle(deck)
     assert deck.reg.base_chase(True)

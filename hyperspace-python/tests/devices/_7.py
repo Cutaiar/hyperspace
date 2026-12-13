@@ -57,7 +57,7 @@ def layout_rig(model=JOYCON, table_rows=()):
     router = routing.Router(reg, table)
     pad = FakePad()
     pad.model = model
-    pad.buttons_named = {**gamepad.BUTTONS, "LP": models.LP, "RP": models.RP}
+    pad.buttons_named = {**gamepad.BUTTONS, **models.EXTRAS}
     return reg, state, router, pad
 
 

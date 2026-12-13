@@ -41,6 +41,7 @@ from ._7 import (
     cc,
     committed,
     dispatch_agrees,
+    let_through,
     make_pad_rig,
     make_small,
     modulated,
@@ -419,7 +420,7 @@ def a_chase_commit_comes_through_a_visit_with_nothing_turned(rig):
 
 
 def a_chase_held_into_a_visit_keeps_its_ledger_too(rig):
-    node, pid, _route = modulated(rig)
+    node, pid, _route = let_through(rig)
     deck, p = rig.one, rig.one.reg[pid]
     settle(deck)
     deck.reg.base_chase(True)

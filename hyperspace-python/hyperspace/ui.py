@@ -944,7 +944,8 @@ CHEATSHEET = [
     ("G", "overlay: clicks through / back"),
     # Xbox-layout gamepad, Bluetooth or USB (gamepad.py holds the map)
     ("pad S N · E W", "faces · lines · points · screen strokes"),
-    ("pad BACK", "held: the base chase keeps what the sources moved"),
+    ("pad BACK", "freeze what the pad is pushing · tap, or hold"),
+    ("Edge back / Fn", "freeze, as BACK"),
     ("LB / RB", "previous / next shape"),
     ("d-pad ↑ / ↓", "brightness"),
     ("sticks", "turn · zoom ↕ 4D spin ↔ — click resets each"),

@@ -2,15 +2,21 @@
 """Held controls (the base chase, a turn row's clutch): one step per hold, the ledger undone with
 its base, what ends a hold, the chase on its own deck."""
 
+import math
+
 import pytest
-from support.undo import labels
+from support.pad_learn import ScriptedPad
+from support.undo import frames, labels
 from support.undo_stacks import go as go_stacks
 
+import hyperspace.gamepad as gp
 from hyperspace import undo
+from hyperspace.bands import CEIL
 from hyperspace.params import CHASE_LABEL, CHASE_PARAM
 from hyperspace.routing import Binding
 from hyperspace.undo import SETTLE_S
 from undo._2 import beside, go, go_both, rig, routed, settle_with, stacks  # noqa: F401
+from undo._2 import feed as feed_hand
 
 BRIGHT = "shape.1.bright"
 
@@ -45,6 +51,78 @@ def test_one_hold_is_one_step_however_still_it_goes(rig):
     assert p.value == pytest.approx(start)
     assert rig.undo.redo()
     assert p.base == pytest.approx(moved)
+
+
+def test_a_tap_seen_by_one_frame_commits_once_and_is_one_step(rig):
+    """BACK down for a single poll of the pad: the press holds the chase through
+    that frame's landing and the next poll lets it go."""
+    p = routed(rig)
+    start = p.base
+    pad = ScriptedPad()
+    pad.frame()
+    rig.router.pad(pad)
+    rig.out_value[0] = 0.7
+    go(rig, 3)
+    shown = p.value
+    assert shown != pytest.approx(start) and p.base == pytest.approx(start)
+
+    def tap():
+        pad.frame(held={gp.VIEW})
+        rig.router.pad(pad)
+        assert rig.reg.chasing
+        go(rig)
+        pad.frame()
+        rig.router.pad(pad)
+        assert not rig.reg.chasing
+        go(rig)
+
+    tap()
+    assert p.base == pytest.approx(shown) and p.value == pytest.approx(shown)
+    assert labels(rig) == [CHASE_LABEL]
+    rig.out_value[0] = 0.5                     # the hand goes home: the look stays
+    go(rig, 3)
+    assert p.value == pytest.approx(shown) and p.base == pytest.approx(shown)
+    settle_with(rig)
+    assert labels(rig) == [CHASE_LABEL]
+    kept = p.norm
+    rig.out_value[0] = 0.6
+    go(rig, 3)
+    tap()                                      # a second tap is a second step
+    assert labels(rig) == [CHASE_LABEL, CHASE_LABEL]
+    assert p.norm == pytest.approx(kept + 0.1), "the push past where the first tap left it"
+    assert rig.undo.undo() and p.base == pytest.approx(shown)
+    assert rig.undo.undo() and p.base == pytest.approx(start)
+
+
+def test_a_hold_keeps_what_the_hand_pushes_and_leaves_a_band_lanes_param_alone(rig):
+    p = routed(rig)
+    for row in rig.table.routes_to("shape.1.lines_alpha"):
+        rig.table.remove(row)
+    rig.table.add(Binding("lane@analyzer:0", "shape.1.lines_alpha", "push", 0.3))
+    alpha = rig.reg["shape.1.lines_alpha"]
+    alpha.set_norm(0.5)
+
+    def swing(n):
+        """`n` frames, the band rising and falling, the hand where `out_value` says."""
+        seen = set()
+        for k in range(n):
+            rig.chain.out[:] = CEIL * (0.5 + 0.5 * math.sin(k * 0.7))
+            frames(rig, 1, hand=feed_hand(rig), lanes=True)
+            seen.add(round(alpha.eff_norm, 4))
+        return seen
+
+    swing(int(SETTLE_S * 60) + 5)
+    rig.undo.clear()
+    base = alpha.base
+    rig.out_value[0] = 0.7
+    rig.reg[CHASE_PARAM].set(True)
+    assert len(swing(40)) > 5, "the band moved its param throughout the hold"
+    assert alpha.base == pytest.approx(base), "and the param keeps its base"
+    rig.reg[CHASE_PARAM].set(False)
+    assert p.base == pytest.approx(p.value), "the hand's push is kept"
+    assert labels(rig) == [CHASE_LABEL]
+    swing(40)
+    assert alpha.base == pytest.approx(base) and labels(rig) == [CHASE_LABEL]
 
 
 def test_a_hold_that_moved_nothing_costs_no_step_and_no_dirty_dot(rig):
