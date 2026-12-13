@@ -1104,6 +1104,129 @@ class PreviewTextures:
             ctx.enable(blend)
 
 
+# the long side of a snapshot (`Snapshot`), in texels: a patch's thumbnail,
+# 320 × 180 of a 16:9 picture. A browser tile is at most 160 points wide,
+# so this is its picture texel for texel on a 2× display; the file is tens
+# of kilobytes, small beside the patch it sits by in a synced folder
+SHOT_PX = 320
+SHOTS = 2                  # snapshots in flight at once, at most
+
+
+class Snapshot:
+    """A small copy of a picture read back to the CPU without waiting on
+    the GPU: `PreviewTextures`' hue readback, at a thumbnail's size. `start`
+    downsamples a texture of the render context to `SHOT_PX` on its long
+    side (one `THUMB_FS` pass, opaque: the picture over black) and copies
+    that into a pixel buffer (`read_into`, asynchronous) at a frame's end;
+    `collect`, at the start of a later frame, reads the buffer, long since
+    filled. Never a texture's or a framebuffer's `read()`, which would
+    stall the frame on the GPU's work. At most `SHOTS` are in flight;
+    `start` says False when it took none. The bytes are RGBA8, GL's rows
+    (bottom first)."""
+
+    def __init__(self, ctx: moderngl.Context, px: int = SHOT_PX):
+        self.ctx = ctx
+        self.px = px
+        self.error = ""
+        self._prog = self._vao = self._sampler = None
+        self._free: list[tuple] = []        # (size, texture, framebuffer, pixel buffer)
+        self._flying: list[tuple] = []      # (key, a `_free` entry)
+
+    @property
+    def flying(self) -> int:
+        return len(self._flying)
+
+    def start(self, key: Any, src) -> bool:
+        """`src` downsampled and its copy into a pixel buffer begun, under
+        `key`; False, nothing begun, when `SHOTS` are in flight or the pass
+        raised (`error` says why)."""
+        if len(self._flying) >= SHOTS:
+            return False
+        try:
+            size = thumb_size(tuple(int(v) for v in src.size), self.px)
+            slot = self._slot(size)
+            _size, tex, fbo, buf = slot
+            self._pass(src, tex, fbo)
+            fbo.read_into(buf, components=4)
+        except Exception as e:  # noqa: BLE001 — a snapshot must not take the frame down
+            self.error = f"{type(e).__name__}: {e}"[:120]
+            return False
+        self._flying.append((key, slot))
+        return True
+
+    def collect(self) -> list[tuple[Any, tuple[int, int], bytes]]:
+        """Every snapshot started so far: (its key, its size, its pixels).
+        Called at a frame's start, so each was started a frame ago at least."""
+        flying, self._flying = self._flying, []
+        out = []
+        for key, slot in flying:
+            try:
+                out.append((key, slot[0], slot[3].read()))
+            except Exception as e:  # noqa: BLE001 — as `start`
+                self.error = f"{type(e).__name__}: {e}"[:120]
+            self._free.append(slot)
+        return out
+
+    def _slot(self, size: tuple[int, int]) -> tuple:
+        for k, slot in enumerate(self._free):
+            if slot[0] == size:
+                return self._free.pop(k)
+        for slot in self._free:             # another size: its objects go
+            self._drop(slot)
+        self._free = []
+        tex = self.ctx.texture(size, 4)
+        tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
+        tex.repeat_x = tex.repeat_y = False
+        fbo = self.ctx.framebuffer(color_attachments=[tex])
+        return (size, tex, fbo, self.ctx.buffer(reserve=size[0] * size[1] * 4))
+
+    def _pass(self, src, tex, fbo) -> None:
+        ctx = self.ctx
+        if self._prog is None:
+            self._prog = ctx.program(vertex_shader=QUAD_VS, fragment_shader=THUMB_FS)
+            self._vao = ctx.vertex_array(self._prog, [])
+            self._sampler = ctx.sampler(filter=(moderngl.LINEAR, moderngl.LINEAR),
+                                        repeat_x=False, repeat_y=False)
+        was, vp = ctx.fbo, ctx.viewport
+        fbo.use()
+        ctx.viewport = (0, 0, *tex.size)
+        ctx.disable(moderngl.BLEND)
+        try:
+            src.use(location=0)
+            self._sampler.use(location=0)
+            self._prog["u_src"].value = 0
+            self._prog["u_step"].value = (1.0 / tex.size[0], 1.0 / tex.size[1])
+            self._prog["u_mask"].value = 0
+            self._prog["u_flip"].value = 0
+            self._vao.render(moderngl.TRIANGLES, vertices=3)
+        finally:
+            self._sampler.clear(location=0)
+            ctx.enable(moderngl.BLEND)
+            if was is not None:
+                was.use()
+                ctx.viewport = vp
+
+    @staticmethod
+    def _drop(slot: tuple) -> None:
+        for res in (slot[3], slot[2], slot[1]):
+            try:
+                res.release()
+            except Exception:  # noqa: BLE001, S110 — teardown is best-effort
+                pass
+
+    def close(self) -> None:
+        for slot in [*self._free, *(s for _k, s in self._flying)]:
+            self._drop(slot)
+        self._free, self._flying = [], []
+        for res in (self._vao, self._prog, self._sampler):
+            if res is not None:
+                try:
+                    res.release()
+                except Exception:  # noqa: BLE001, S110 — teardown is best-effort
+                    pass
+        self._prog = self._vao = self._sampler = None
+
+
 # a frame texture or a layer into a rect of a presenter's framebuffer:
 # 1:1 by texelFetch (the renderer's SHOW_FS) or scaled by the sampler,
 # times `u_k` (the fade's level; 1 for the frame as it is); on an opaque

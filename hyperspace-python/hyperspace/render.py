@@ -217,6 +217,8 @@ from .view import (  # re-exported for callers that had them from here
 # in the frame reads — each at most this often, at most this many a frame
 PREVIEW_HZ = 10.0
 PREVIEWS_PER_FRAME = 2
+# frames a snapshot asked for waits for a frame that made the deck's picture
+SHOT_TRIES = 30
 
 # the GRAPH page's shape wireframe (`Renderer.want_wire`): the shape's edges
 # alone, white on black, in a square at most this many px a side, dropped
@@ -1673,6 +1675,12 @@ class Renderer:
         # frame, `_for_the_panel`) and its thumbnails (`ui_upload`)
         self.media_watch: set[str] = set()
         self.ui_tex: UiTextures | None = None
+        # A snapshot of this deck's picture, for a patch's thumbnail: the
+        # readback its host shares between the decks (`shot`), and the keys
+        # asked for and not yet started (`want_shot`, `_snapshot`)
+        self.shot: Any = None
+        self.shot_wants: list = []
+        self.shot_error = ""
         # The GRAPH page's thumbnails — the nodes it has on
         # screen (`PreviewTextures.want`), copied at the end of the next
         # frame (`_thumbnails`) from that frame (`_thumb_frame`, held only
@@ -2499,9 +2507,85 @@ class Renderer:
             except Exception:  # noqa: BLE001, S110 — a thumbnail not made stays a dark box
                 pass
         self._wire()
+        self._snapshot()
         self._thumbnails()
         self._make_previews()
         self._make_glyphs()
+
+    # ---- a snapshot of the deck's picture, for a patch's thumbnail ----
+
+    def want_shot(self, key: Any) -> None:
+        """Ask for a snapshot of this deck's picture under `key`: started at
+        the end of the next frame this renderer draws (`_snapshot`) into the
+        `outputs.Snapshot` its host gave it (`shot`), which its host collects."""
+        wants = self.__dict__.setdefault("shot_wants", [])
+        if key not in wants:
+            wants.append(key)
+        self._shot_tries = 0
+
+    def _snapshot(self) -> None:
+        """The end of a frame (`_for_the_panel`), when a snapshot was asked
+        for (`want_shot`): the picture this deck wires into output 1, before
+        the window's mute, mirror and dim and before a fade's mix, so it is
+        the same picture on air and off (`_shot_source`), handed to the
+        `Snapshot` for each key asked. A frame that made no such picture (a
+        failed frame, nothing wired into the output) leaves the asks for the
+        next, `SHOT_TRIES` frames at most. Never raises, and reads nothing
+        back: the copy to the CPU is the `Snapshot`'s, begun here and
+        collected by the host a frame later."""
+        wants = self.__dict__.get("shot_wants")
+        if not wants:
+            return
+        shot = getattr(self, "shot", None)
+        frame = getattr(self, "_thumb_frame", None)
+        src = None
+        try:
+            if shot is not None and frame is not None:
+                src = self._shot_source(frame)
+            while src is not None and wants and shot.start(wants[0], src):
+                wants.pop(0)
+        except Exception as e:  # noqa: BLE001 — a thumbnail must not take the frame down
+            self.shot_error = f"{type(e).__name__}: {e}"[:120]
+        if wants:
+            self._shot_tries = self.__dict__.get("_shot_tries", 0) + 1
+            if shot is None or self._shot_tries >= SHOT_TRIES:
+                wants.clear()
+
+    def _shot_source(self, frame: Frame) -> moderngl.Texture | None:
+        """The picture on output 1's `image` port this frame, as a texture:
+        the one its node made, else painted once more into a frame texture
+        of its own (`thumb_source`, as a GRAPH thumbnail is, off the
+        frame's books: `_aside`). None with nothing wired there, or a node
+        that made nothing this frame."""
+        g = frame.graph
+        if g is None:
+            return None
+        out = next((n for n in g.order if isinstance(n, Output) and n.index == 0), None)
+        node = out.inputs.get("image") if out is not None else None
+        if node is None:
+            return None
+        with self._aside(frame):
+            return thumb_source(frame, node.name, "picture", g.pulled(frame))
+
+    @contextlib.contextmanager
+    def _aside(self, frame: Frame):
+        """A picture made after the frame, for the panel: while it is made
+        the GPU timer is muted (`PassTimer.time` is then a no-op), so the
+        SYSTEM page's per-node times stay the frame's, and the frame's
+        counts are put back in place after, so `self.stats` — the same
+        dict — says what the frame ran."""
+        timer = getattr(self, "timer", None)
+        was = getattr(timer, "_active", False) if timer is not None else False
+        if timer is not None:
+            timer._active = True
+        saved = {k: list(v) if isinstance(v, list) else v for k, v in frame.stats.items()}
+        try:
+            yield
+        finally:
+            frame.stats.clear()
+            frame.stats.update(saved)
+            if timer is not None:
+                timer._active = was
 
     # ---- the GRAPH page's thumbnails ----
 
@@ -2599,14 +2683,7 @@ class Renderer:
         # the frames `_thumb_gain` counts between its measures: one a frame
         self._thumb_frames = self.__dict__.get("_thumb_frames", 0) + 1
         if wanted and frame is not None:
-            timer = getattr(self, "timer", None)
-            was = getattr(timer, "_active", False) if timer is not None else False
-            if timer is not None:
-                timer._active = True        # (`PassTimer.time` is then a no-op)
-            # (the frame's counts as the frame left them: restored in place
-            # after, so `self.stats` — the same dict — says what the frame ran)
-            saved = {k: list(v) if isinstance(v, list) else v for k, v in frame.stats.items()}
-            try:
+            with self._aside(frame):
                 pulled = frame.graph.pulled(frame) if frame.graph is not None else None
                 within = self._unwired_budget(wanted)
                 for name in wanted.keys() - within.keys():
@@ -2628,11 +2705,6 @@ class Renderer:
                     if src is not None:
                         th.put(name, src, repainted=len(frame.data) > held,
                                mask=how == "mask", flip=flip)
-            finally:
-                frame.stats.clear()
-                frame.stats.update(saved)
-                if timer is not None:
-                    timer._active = was
             if th.count:
                 _flush()
         th.end_frame()
