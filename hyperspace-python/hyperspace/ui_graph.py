@@ -274,6 +274,7 @@ from . import (
     ui_instances,
     ui_interface,
     ui_kinect,
+    ui_kinect2,
     ui_kit,
     ui_lfo,
     ui_loadable,
@@ -5959,8 +5960,10 @@ def _node_side(panel, st: dict, view: graphview.View, router, n: graphview.VNode
             ui._micro("dials")
             panel._dials()
         return                                  # — the picture says what the port lines would
-    if ui_kinect.is_kinect_node(n):             # the Kinect's controls and telemetry
-        ui_kinect.body(panel, n.ref)
+    sensor = (ui_kinect if ui_kinect.is_kinect_node(n)
+              else ui_kinect2 if ui_kinect2.is_kinect2_node(n) else None)
+    if sensor is not None:                      # a Kinect's controls and telemetry
+        sensor.body(panel, n.ref)
         return
     if ui_analyzers.is_analyzer_node(n):        # an analyzer device: meters, knobs, its strip
         ui_analyzers.body(panel, n.ref)

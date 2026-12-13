@@ -831,7 +831,7 @@ NODE_KINDS["cut"] = _cut_entry
 
 
 # a point cloud's device word on its entry — a role this Mac's device
-# list may hold (`[[devices]]`, a `cloud` or `kinect` kind), or "" for none
+# list may hold (`[[devices]]`, a `cloud`, `kinect` or `kinect2` kind), or "" for none
 CLOUD_DEVICE_KEY = "device"
 CLOUD_CROP_KEY = "crop"         # its crop quads (`crops.py`), the patch's
 
@@ -3265,8 +3265,8 @@ class Hands(Node):
 
 # the node kind (a declared kind, `CloudAt`)
 CLOUD_KIND = "cloud"
-# the device kinds that publish a cloud: a recording, a Kinect
-CLOUD_DEVICES = ("cloud", "kinect")
+# the device kinds that publish a cloud: a recording, a Kinect, a Kinect v2
+CLOUD_DEVICES = ("cloud", "kinect", "kinect2")
 
 CLOUD_EYE_W = f"{EYE_NEAR * 1.2:.6f}"    # render.EYE_W: a point behind the eye is dropped
 

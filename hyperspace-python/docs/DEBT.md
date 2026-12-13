@@ -154,7 +154,7 @@ fix deletes the entry and its pointers.
 
 ### kinect-pane-device-object
 
-- **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls)
+- **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls), `hyperspace/ui_kinect2.py:body`
 - **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`) and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`. `tools/panel_reach.py` counts none of it, since a parameter named `dev` is no engine handle, so the module counts no reach.
 - **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed; GRAPH then hands the pane the device's role, not the device.
 - **Cost while it stays:** the pane cannot be drawn in another process, and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
@@ -321,6 +321,20 @@ fix deletes the entry and its pointers.
 - **What a crop does about it:** crop quads (`crops.py`, on the patch's cloud node) placed by hand in front of the furniture take it out of the picture before the fit reads it, and the person is found: on the owner's recording `b` with two quads round the couch, sitting on it went from 13 of 110 frames tracked to 109. Without quads, or in a room nobody has cropped, the person touching furniture is still lost.
 - **The proper fix:** a background learned per pixel (the farthest depth seen while the person moves) beside the parts, so nothing has to be placed by hand.
 - **Cost while it stays:** each room's furniture has to be cropped in the Kinect pane, in each patch that fits a body there; uncropped, about a second of no body each time the person brushes a couch's arm, and none while they sit on it.
+
+### kinect2-body-fit-tuned-on-the-360
+
+- **Where:** `hyperspace/skeleton.py` (`JUMP`, `JUMP_Z2`, the flying-pixel ramp, `FLOOR_*`), reached from `hyperspace/kinect2.py` through `KinectDevice._made`
+- **What it does now:** the Kinect v2's cloud is fitted with the thresholds measured on the 360's structured-light depth: its depth step grows with distance squared (`JUMP_Z2`), and its flying pixels are ramps. A time-of-flight sensor's noise is another shape (flying pixels along every edge, multipath on shiny surfaces, a near limit of 0.5 m), and it has no accelerometer, so up comes from the floor alone.
+- **The proper fix:** fit the v2's recordings (`tools/kinect2_probe.py record`, then `tools/body_replay.py`) and give the fit's thresholds per sensor, carried on the cloud's view, as the focal length already is.
+- **Cost while it stays:** unmeasured. The fit may split a person at a flying-pixel edge, lose them near a mirror or a window, or take a few frames longer to find the floor.
+
+### kinect2-colour-opens-the-sensor-again
+
+- **Where:** `hyperspace/kinect2.py:Sensor._do_video`, `Sensor._do_restart`
+- **What it does now:** a change into or out of colour, and **restart**, close the sensor and open it again, because the shim starts the colour stream only on an open.
+- **The proper fix:** stop the streams and start them again on the open sensor (libfreenect2's `stop` and `startStreams(rgb, depth)`), if the spike shows libfreenect2 does that cleanly.
+- **Cost while it stays:** each such change leaves the cloud empty for as long as an open takes (measured by the spike's `reopen` step), and depends on libfreenect2 opening twice in one process.
 
 ### kinect-crop-on-the-cloud
 

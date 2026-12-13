@@ -681,12 +681,16 @@ def _desk_order(rows: list) -> list:
 
 
 KINECT_CLOUD = "Kinect point cloud"
+# the depth sensors' device kinds, and each one's node title
+SENSOR_TITLES = {"kinect": "Kinect", "kinect2": "Kinect v2"}
 
 
 def kinect_label(d, how_many: int = 1) -> str:
-    """A Kinect device's node title: "Kinect", and with more than one, "Kinect <role>"
-    (its role is the entry's, `room` in the demo patch: it is not what the sensor is)."""
-    return "Kinect" if how_many < 2 else f"Kinect {getattr(d, 'role', '')}".rstrip()
+    """A depth sensor's node title: "Kinect" (or "Kinect v2"), and with more than one
+    of its kind, "Kinect <role>" (its role is the entry's, `room` in the demo patch: it
+    is not what the sensor is)."""
+    title = SENSOR_TITLES.get(getattr(d, "kind", ""), "Kinect")
+    return title if how_many < 2 else f"{title} {getattr(d, 'role', '')}".rstrip()
 
 
 def device_nodes(d, table=None) -> list[tuple[VNode, list]]:
@@ -1531,11 +1535,12 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         return pin
 
     listed = list(devices or ())
-    kinects = [d for d in listed if getattr(d, "kind", "") == "kinect"]
+    kinects = [d for d in listed if getattr(d, "kind", "") in SENSOR_TITLES]
     for d in listed:
         for node, ports in device_nodes(d, table):
-            if getattr(d, "kind", "") == "kinect":      # the sensor, not the role it is listed under
-                node.label = kinect_label(d, len(kinects))
+            kind = getattr(d, "kind", "")
+            if kind in SENSOR_TITLES:                   # the sensor, not the role it is listed under
+                node.label = kinect_label(d, sum(getattr(k, "kind", "") == kind for k in kinects))
             n = add_node(node)
             if node.layer:
                 layered.setdefault(node.role, {})[node.layer] = n
@@ -2828,7 +2833,7 @@ def _patch_only(view: View) -> frozenset[str]:
     # analyzer's, whose node is the one way to open it, wired or not, and an interface's
     shown |= {nid for nid, n in have.items()
               if n.kind == "device"
-              and getattr(n.ref, "kind", "") in ("kinect", "analyzer", "audio-in")}
+              and getattr(n.ref, "kind", "") in ("kinect", "kinect2", "analyzer", "audio-in")}
     # a group's members are the loadable patch's (a group holds nothing
     # of the meta controller's: `patches.groupable`), so a group is drawn, open or folded
     shown |= {n.id for g in view.groups for n in g.members}

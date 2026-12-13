@@ -335,6 +335,33 @@ own Bluetooth cannot pair them: do not pair them in System Settings.
    and prints the timing). `--check --side left` walks one through every
    control.
 
+## The Kinect v2
+
+An Xbox One Kinect needs the **Kinect Adapter for Windows** (its power and a
+USB 3 plug) on a USB 3 port on the Mac itself, and a driver built once per
+Mac:
+
+```bash
+tools/build_freenect2.sh      # libfreenect2 and hs_freenect2, into vendor/freenect2-shim/out/
+vendor/freenect2-shim/out/bin/Protonect     # libfreenect2's own viewer: four moving pictures
+```
+
+The script installs what it needs with Homebrew. Then add an entry to the
+device list:
+
+```toml
+[[devices]]
+role = "room2"
+kind = "kinect2"
+# serial = "…"        the sensor's, when two are plugged in
+# pipeline = "auto"   or "opencl", "opengl", "cpu": who decodes its depth
+```
+
+Select its node on GRAPH for its pane; a cloud node set to `room2` draws it.
+`tools/kinect2_probe.py` says what the sensor does on this Mac (its steps
+are in its `--help`). It is a kind of its own: the 360's entries and pane
+are unchanged.
+
 ## FL Studio (or another DAW) over the IAC bus
 
 1. Audio MIDI Setup → MIDI Studio → **IAC Driver** → tick "Device is
