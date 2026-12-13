@@ -1128,7 +1128,9 @@ class Snapshot:
         self.ctx = ctx
         self.px = px
         self.error = ""
-        self._prog = self._vao = self._sampler = None
+        self._prog: Any = None
+        self._vao: Any = None
+        self._sampler: Any = None
         self._free: list[tuple] = []        # (size, texture, framebuffer, pixel buffer)
         self._flying: list[tuple] = []      # (key, a `_free` entry)
 
@@ -1143,7 +1145,7 @@ class Snapshot:
         if len(self._flying) >= SHOTS:
             return False
         try:
-            size = thumb_size(tuple(int(v) for v in src.size), self.px)
+            size = thumb_size((int(src.size[0]), int(src.size[1])), self.px)
             slot = self._slot(size)
             _size, tex, fbo, buf = slot
             self._pass(src, tex, fbo)

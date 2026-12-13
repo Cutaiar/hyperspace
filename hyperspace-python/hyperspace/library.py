@@ -3359,6 +3359,7 @@ class Library:
         self.say(f"{cur}: thumbnail retaken")
         return path
 
+    # DEBT: thumbnail-not-trashed-on-overwrite
     def write_thumb(self, path: Path, png: bytes) -> bool:
         """Write `png` as the thumbnail of the loadable patch file `path`,
         atomically (a dot-named temp file beside it, then `os.replace`). Called

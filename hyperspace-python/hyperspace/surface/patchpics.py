@@ -26,7 +26,7 @@ from collections.abc import Iterable
 from concurrent.futures import Future
 from typing import Any
 
-from ..library import LOADABLE, LibraryError
+from ..library import LibraryError
 from ..media import pool
 from . import media
 from .library import library_of
@@ -84,7 +84,9 @@ def picture(surface: Any, by: Any, name: str) -> dict[str, Any] | None:
     """Loadable patch `name`'s thumbnail once the renderer has it: its
     texture's handle, its size and its corners."""
     r = _renderer(surface, by)
-    key = _key(surface, by, name) if r is not None else None
+    if r is None:
+        return None
+    key = _key(surface, by, name)
     tex = r.ui_texture(key) if key is not None else None
     return None if tex is None else media._texture(tex, True)
 

@@ -1452,6 +1452,7 @@ class Fade:
         panel_view.publish(r.canvas_tex if own else tap.tex, 0.0)
         return True
 
+    # DEBT: thumbnail-off-air-cold-frame
     def snapshot(self, w: int, h: int, dpr: float, full: tuple[int, int], switches) -> bool:
         """The deck off air drawn once for a snapshot its renderer was asked
         for (`Renderer.want_shot`: a patch's thumbnail), on a frame neither a
