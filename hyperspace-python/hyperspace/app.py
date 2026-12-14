@@ -1512,7 +1512,10 @@ class Keys:
 
     A key counts as down when it is down in the render window, or in the
     control window while imgui is not typing (`typing` is io.want_capture_
-    keyboard, set each frame after new_frame()). This is the `keys` the
+    keyboard, set each frame after new_frame()). A key of `THROUGH` (Tab:
+    no field takes it) is read while a text field is typed into too, though
+    not while a menu's search has the keyboard (`menu`), whose Tab is its
+    own. This is the `keys` the
     router's key rows read: pressed() is an edge, shift() / super() /
     control() the modifier state a "key:SHIFT+B" or "key:CONTROL+Z" row
     needs (routing.MODIFIERS). R and F1–F8 / ⇧F1–F8 are
@@ -1520,10 +1523,13 @@ class Keys:
     loop (`frame`), Cmd+R claiming R's edge before the table reads it.
     """
 
+    THROUGH = frozenset((glfw.KEY_TAB,))
+
     def __init__(self, render_win, ctrl_win, more=()):
         self.render_win, self.ctrl_win = render_win, ctrl_win
         self.more = tuple(more)     # every other render window
         self.typing = False
+        self.menu = False           # a menu's search field has the keyboard
         self.prev: dict[int, bool] = {}
         self.down_since: dict[int, float] = {}
 
@@ -1533,7 +1539,8 @@ class Keys:
         for win in getattr(self, "more", ()):
             if glfw.get_key(win, key) == glfw.PRESS:
                 return True
-        return not self.typing and glfw.get_key(self.ctrl_win, key) == glfw.PRESS
+        free = not self.typing or (key in self.THROUGH and not getattr(self, "menu", False))
+        return free and glfw.get_key(self.ctrl_win, key) == glfw.PRESS
 
     def pressed(self, key: int) -> bool:
         down = self._down(key)
@@ -2983,7 +2990,8 @@ def main(argv: list[str] | None = None) -> None:
             # active, so `want_capture_keyboard` does not cover it and a
             # letter typed into the field would fire the key row learned
             # onto that letter as well (`ui_kit.typing_in_menu`)
-            keys.typing = io.want_capture_keyboard or ui_kit.typing_in_menu(panel)
+            keys.menu = ui_kit.typing_in_menu(panel)
+            keys.typing = io.want_capture_keyboard or keys.menu
             # the one frame clock: keys' hold timing, the tempo clock and the
             # LFOs all read this `now` (the file watchers keep their own)
             now = time.perf_counter()

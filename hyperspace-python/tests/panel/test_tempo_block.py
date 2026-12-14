@@ -187,3 +187,18 @@ def test_linked_the_pad_says_link_where_it_said_tap():
                                                   (0, -1, 0.0)])
 def test_a_nudge_step_asks_for_one_detent_held_to_the_ends(position, sign, norm):
     assert ui_tempo.nudge_norm(position, 100, sign) == pytest.approx(norm)
+
+
+def test_beside_the_cards_the_heads_words_are_on_a_row_under_the_chips(pane, monkeypatch):  # noqa: F811
+    _r, d = pane
+    seen: list[float] = []
+    real = imgui.text_disabled
+
+    def spy(s):
+        if " nodes" in s and " wires" in s:
+            seen.append(imgui.get_cursor_screen_pos().y)
+        return real(s)
+
+    monkeypatch.setattr(imgui, "text_disabled", spy)
+    d.run(d.wait(1))
+    assert seen and seen[-1] >= d.rects["graph.canvas"][3]

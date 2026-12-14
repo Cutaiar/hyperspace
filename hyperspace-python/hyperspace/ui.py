@@ -2409,10 +2409,15 @@ class Panel:
     # ---- main draw: GRAPH and its side pane · footer ----
 
     def draw(self, dt: float, fps: float) -> None:
+        # Tab is a key of the panel's own (`ui_nav`: the other deck), so no
+        # item is a stop on imgui's Tab walk, which would put the keyboard
+        # in the next slider's or field's text
+        imgui.push_item_flag(imgui.ItemFlags_.no_tab_stop, True)
         try:
             self._fine_frame()      # ⇧ and the button, read once; a finished fine drag forgotten
             self._draw(dt, fps)
         finally:
+            imgui.pop_item_flag()
             # the red banner, its own window, last and in front: a render
             # window that stopped or a dream worker that is off shows even
             # with the panel hidden or a page that raised

@@ -365,7 +365,7 @@ TOGGLE_TIP = ("Shut the side pane: the canvas has the whole page (⌘B)",
               "Open the side pane (⌘B)")            # while open, while shut
 WIDE = 720.0             # …which is this wide; narrower, the selection goes below
 TEMPO_GAP = 12.0         # px between the head's rows and its blocks, and between two blocks (`_head`)
-HEAD_ROWS_MIN = 2 * (ui_tempo.BLOCK_W + TEMPO_GAP)   # px the head's rows keep beside its blocks
+HEAD_ROWS_MIN = 460.0    # px the head's rows keep beside its blocks
 CARD_PAD = 8.0           # px between a head block's card and the block on it
 CARD_ROUND = 10.0        # a card's corners: squarer than the pads on it
 CARD_FILL = imgui.ImVec4(0.058, 0.058, 0.066, 1.0)   # a card's ground: between the page's and a pad's
@@ -1795,9 +1795,11 @@ def blocks_w(widths) -> float:
     return sum(widths) + TEMPO_GAP * max(len(widths) - 1, 0)
 
 
-def blocks_beside(width: float, blocks: float = ui_tempo.BLOCK_W) -> bool:
-    """Do the head's blocks, `blocks` px of them, sit beside the head's rows:
-    where they and their gap leave the rows `HEAD_ROWS_MIN`."""
+def blocks_beside(width: float, blocks: float | None = None) -> bool:
+    """Do the head's blocks, `blocks` px of them (None: the clock's alone),
+    sit beside the head's rows: where they and their gap leave the rows
+    `HEAD_ROWS_MIN`."""
+    blocks = ui_tempo.BLOCK_W if blocks is None else blocks
     return width - blocks - TEMPO_GAP >= HEAD_ROWS_MIN
 
 
@@ -1840,7 +1842,7 @@ def _head(panel, st: dict, view: graphmodel.View, selected: bool = False) -> Non
         # a child, so the rows wrap at their own width: every chip asks the room left
         if imgui.begin_child("##graph.head", imgui.ImVec2(width - across - TEMPO_GAP, 0),
                              imgui.ChildFlags_.auto_resize_y, flags):
-            _head_rows(panel, st, view, selected, width)
+            _head_rows(panel, st, view, selected, width, under=True)
         imgui.end_child()
         imgui.same_line(0.0, TEMPO_GAP)
     else:
@@ -1857,12 +1859,14 @@ def _head(panel, st: dict, view: graphmodel.View, selected: bool = False) -> Non
 
 
 def _head_rows(panel, st: dict, view: graphmodel.View, selected: bool = False,
-               page: float | None = None) -> None:
+               page: float | None = None, under: bool = False) -> None:
     """Two rows: the patch's chips (`_deck_row`), then the canvas's own
     — patches, Turbo Tidy, the **canvas** menu, the warnings, and
     what the page says in what is left. A page too narrow for a chip wraps it.
     `page` is the whole page's width, which places the details (`beside_chip`);
-    the rows wrap at their own."""
+    the rows wrap at their own. `under`: the words go on a row of their own
+    under the chips (`_head_words`), where the head's cards beside the rows
+    leave one free."""
     width = imgui.get_content_region_avail().x
     _deck_row(panel, st, width)
     if _patches_chip(panel):                # the browser
@@ -1887,22 +1891,24 @@ def _head_rows(panel, st: dict, view: graphmodel.View, selected: bool = False,
     # N channels missing media: their bins name sources this Mac lacks
     ui_media.missing_chip(panel, time.monotonic(),
                           ui.fits_beside(ui.chip_w(ui_media.MISSING_CHIP.format(n=26, s="s"))))
-    _head_words(st, view)
+    _head_words(st, view, under)
     if st["cost"]:                          # the frame's total and its costliest
         imgui.text(ui.fit_text(st.get("cost_line", ""), imgui.get_content_region_avail().x))
     for want in window_wants(panel):       # a window the meta controller lacks
         imgui.text_colored(ui.WARN, want)
 
 
-def _head_words(st: dict, view: graphmodel.View) -> None:
+def _head_words(st: dict, view: graphmodel.View, under: bool = False) -> None:
     """What the page says: a warning (`st["note"]`), else the last render edit's
     words and the counts (`head_line`), cut to fit, whole on the hover with
     `EDIT_HINT`. In what is left of the chips' row where that is `SAID_MIN_W`,
     else always on a row of its own — by the width, not by what is said, so a
-    message moves no node under the hand. A warning is never cut: too long
-    for what is left, it takes rows of its own, wrapped."""
+    message moves no node under the hand. `under`: on a row of its own
+    whatever is left (the head's cards are taller than the chips' rows, so
+    the row is free). A warning is never cut: too long for what is left, it
+    takes rows of its own, wrapped."""
     note = st["note"]
-    beside = ui.fits_beside(SAID_MIN_W)
+    beside = not under and ui.fits_beside(SAID_MIN_W)
     if note:
         if beside and ui.fits_beside(imgui.calc_text_size(note).x):
             imgui.same_line()
