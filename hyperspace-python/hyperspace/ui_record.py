@@ -85,6 +85,13 @@ def now(panel) -> dict[str, Any] | None:
     return None if c is None else c.recorder()
 
 
+def _client(panel) -> ui_client.PanelClient:
+    got = ui_client.of(panel)
+    if got is None:
+        raise RuntimeError("the record block reads and writes through the panel's client")
+    return got
+
+
 def shown(panel) -> bool:
     """Is there a recorder to draw."""
     return now(panel) is not None
@@ -145,7 +152,7 @@ def _mix(a: imgui.ImVec4, b: imgui.ImVec4, t: float) -> imgui.ImVec4:
 
 def pad(panel, rec: dict[str, Any]) -> None:
     """``record.on`` as the pad (see the module docstring)."""
-    client = ui_client.of(panel)
+    client = _client(panel)
     p = client.view(ON)
     pos = imgui.get_cursor_screen_pos()
     lit = rec["recording"]
@@ -221,7 +228,7 @@ def rail(panel, rec: dict[str, Any]) -> None:
 
 def _preset_chip(panel, rec: dict[str, Any], size) -> None:
     """The preset's shape; a click opens every preset to pick from."""
-    client, p = ui_client.of(panel), rec["preset"]
+    client, p = _client(panel), rec["preset"]
     imgui.push_font(_face("micro"), ui.FONT_MICRO)
     if ui.chip(f"{ratio(p['size'])}##{PRESET}", size):
         imgui.open_popup(PRESET_POPUP)
@@ -241,7 +248,7 @@ def _preset_chip(panel, rec: dict[str, Any], size) -> None:
 def _audio_chip(panel, rec: dict[str, Any], size) -> None:
     """The sound: lit words (an icon on the kit) when the recording takes
     one; a click opens every sound to pick from."""
-    client, sound = ui_client.of(panel), bool(rec["audio"])
+    client, sound = _client(panel), bool(rec["audio"])
     color = ui.TEXT if sound else ui_tempo.ACCENT
     if ui_kit.ready():
         hit = ui.chip(f"sound##{AUDIO}", size, icon="audio_lines", color=color)

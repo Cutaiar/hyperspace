@@ -77,6 +77,13 @@ def now(panel) -> dict[str, Any] | None:
     return None if c is None else c.decks()
 
 
+def _client(panel) -> ui_client.PanelClient:
+    got = ui_client.of(panel)
+    if got is None:
+        raise RuntimeError("the decks block reads and writes through the panel's client")
+    return got
+
+
 def shown(panel) -> bool:
     """Are there decks to draw."""
     return now(panel) is not None
@@ -153,7 +160,8 @@ def block(panel, to: Callable[[int], None]) -> None:
     if decks is None:
         return
     fader = has_fader(panel)
-    x = ui_client.of(panel).view(XFADE).norm if fader else None
+    xfade = _client(panel).view(XFADE) if fader else None
+    x = xfade.norm if xfade is not None else None
     imgui.begin_group()
     for i in (0, 1):
         if i:
@@ -222,7 +230,7 @@ def tile(decks: dict[str, Any], i: int, x: float | None) -> bool:
 def rail(panel, decks: dict[str, Any]) -> None:
     """Fade, the seconds it runs over, copy: stacked down the tiles' right,
     each a third of their height."""
-    client = ui_client.of(panel)
+    client = _client(panel)
     pos = imgui.get_cursor_screen_pos()
     h = (BLOCK_H - 2 * RAIL_STEP_GAP) / 3
     size = imgui.ImVec2(RAIL_W, h)
