@@ -445,3 +445,10 @@ fix deletes the entry and its pointers.
 - **What it does now:** a new thumbnail replaces the old one with no copy kept, and a thumbnail carried by a rename or a move is left behind when a PNG already sits at the place it would go.
 - **The proper fix:** trash the replaced picture beside the patch copy a save trashes, and on a carry trash the picture in the way.
 - **Cost while it stays:** restoring an overwritten patch from the trash brings back its file with the newer save's picture until it is retaken; a rename onto a slug that has a stray PNG shows that stray as the patch's picture.
+
+### bindings-factory-by-hand-lists
+
+- **Where:** `hyperspace/routing.py:seed_factory` (`APC_NEW_ROWS`, `META_CONTROLS`, `KEY_NEW_ROWS`), `Bindings`' load and save
+- **What it does now:** `bindings.json` is the whole table. A factory row reaches a machine that already has the file only if it is in one of three hand-kept lists, added in memory where its control or chord is free; a factory pad row, any other factory desk row and a changed default on a control in use never arrive, and a seeded row the owner deletes is added again at the next load.
+- **The proper fix:** the file as an overlay on the factory table, as `navigation.json` is (`ui_nav.merged`): the factory rows always load, the file holds differences. The app writes the table on every edit, so this takes differences-only saving, a deleted factory row recorded as one switched off, and a schema bump with a migration of the files in use.
+- **Cost while it stays:** every new factory row needs an entry in one of the lists or it reaches no machine that has a file; a default cannot be changed for such a machine; a deleted factory key or desk row of those lists cannot stay deleted.
