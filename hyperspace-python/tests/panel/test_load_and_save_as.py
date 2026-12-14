@@ -636,6 +636,21 @@ def _the_deck_keys_move_the_panel(tmp_path, monkeypatch):
         assert meta.moved == [meta.decks[1]] * 2
 
 
+def _tab_puts_the_keyboard_in_no_slider(tmp_path, monkeypatch):
+    """Tab is the panel's key (the other deck), never imgui's walk to the next field: it
+    leaves the crossfade's seconds, and every other slider, as they were."""
+    from hyperspace.deck import Mix, register_xfade
+
+    with build_rig(tmp_path) as r:
+        register_xfade(r.reg, Mix())
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2), d.click("graph.deck.0"), d.park(), d.wait(2))   # the head has the focus
+        for _ in range(6):
+            d.run(d.key(imgui.Key.tab), d.wait(2))
+            assert not imgui.get_io().want_text_input and not imgui.is_any_item_active()
+
+
 def _moving_deck_drops_a_name_being_typed(tmp_path, monkeypatch):
     """The field commits to whatever deck the panel is on when it is answered, so a
     name begun for one deck must not be left standing over another."""
@@ -663,6 +678,7 @@ ROW_CASES = {
     "the arrow carries the edited dot": _edited_dot_on_the_arrow,
     "the deck toggle shows both and moves the panel": _deck_toggle,
     "the deck keys move the panel": _the_deck_keys_move_the_panel,
+    "tab puts the keyboard in no slider": _tab_puts_the_keyboard_in_no_slider,
     "an on-air swap does not move the fader": _on_air_swap_does_not_move_the_fader,
     "moving deck drops a name being typed": _moving_deck_drops_a_name_being_typed,
 }
