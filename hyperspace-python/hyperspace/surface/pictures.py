@@ -65,12 +65,17 @@ renderer's thumbnails cost the last frame: ``copied``, ``repainted`` (a
 node painted again at the frame's size for its picture) and ``kept``;
 None with no thumbnails.
 
+- ``patch`` (`outputs.SHOT_PX` on its long side): loadable patch `id`'s
+  thumbnail, the picture beside its file, by the name the library lists it
+  by (`patchpics`); None for a patch with none, or one that will not
+  decode. The ``panel`` role's alone, as the library's files are.
+
 `effects(surface, by, query)` is what the effect picker lists: every effect
 file the client's deck's graph can add, each with the show's label, tip,
 family and whether it reads an aux picture, grouped by family and answering
 `query` (`previews.families`), and the one Enter takes.
 
-Imports `previews` and the package's `media` and `onair`; the surface is duck-typed
+Imports `previews` and the package's `media`, `onair` and `patchpics`; the surface is duck-typed
 (the glyph cache too: `glyphs` is the renderer's to import)."""
 
 from __future__ import annotations
@@ -81,14 +86,15 @@ from typing import Any
 
 from .. import previews
 from ..render import SWATCH
-from . import media, onair
+from . import media, onair, patchpics
 from .clients import PANEL
 from .refusal import BAD_COMMAND, REFUSED, ROLE, Refusal
 
 EFFECT, SWATCH_KIND, CHANNEL, THUMB, GLYPH, WIRE = "effect", "swatch", "channel", "thumb", "glyph", "wire"
 NODE, HUE, CANVAS = "node", "hue", "canvas"
-KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB, GLYPH, WIRE, NODE, HUE, CANVAS)
-PANEL_KINDS = (CHANNEL, THUMB, NODE, HUE, CANVAS)       # the ``panel`` role's alone
+PATCH = "patch"
+KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB, GLYPH, WIRE, NODE, HUE, CANVAS, PATCH)
+PANEL_KINDS = (CHANNEL, THUMB, NODE, HUE, CANVAS, PATCH)       # the ``panel`` role's alone
 BACKDROP, OUTPUT, ON_AIR = "backdrop", "output", "on_air"
 CANVAS_IDS = (BACKDROP, OUTPUT, ON_AIR)
 GL_UP = ((0.0, 1.0), (1.0, 0.0))        # a texture's cell, GL's rows bottom first
@@ -124,7 +130,7 @@ def _kind(kind: Any) -> Refusal | None:
 
 
 def _panel(by: Any, kind: str) -> Refusal | None:
-    """A ``channel``, ``thumb``, ``node``, ``hue`` or ``canvas`` picture is the ``panel`` role's."""
+    """A ``channel``, ``thumb``, ``patch``, ``node``, ``hue`` or ``canvas`` picture is the ``panel`` role's."""
     if by.role != PANEL:
         return Refusal(ROLE, f"a {by.role} client may not ask for {kind} pictures")
     return None
@@ -158,6 +164,8 @@ def picture(surface: Any, by: Any, kind: str, pid: str,
         return None if got is None else {"hue": tuple(got)}
     if kind == CANVAS:
         return _canvas(surface, by, pid)
+    if kind == PATCH:
+        return _panel(by, kind) or patchpics.picture(surface, by, pid)
     cache = _cache(surface)
     got = cache.picture(pid, at) if cache is not None else None
     if got is None:
@@ -191,6 +199,9 @@ def ask(surface: Any, by: Any, kind: str, ids: Iterable[str] | Mapping[str, str]
             pv = _preview(surface, by, pid)
             if pv is not None:
                 pv.want()
+        return None
+    if kind == PATCH:
+        patchpics.ask(surface, by, ids)
         return None
     if kind == CHANNEL:
         media.ask_channels(surface, by, ids)

@@ -39,6 +39,10 @@ written over that patch and its old text goes to the trash (``save_as``,
 ⌘O (or Ctrl+O, as undo is on both) opens the load dialog from anywhere in
 the panel — the same ask as the chip, which stays the verb you can see.
 
+The pane's **patches** section holds a browser of the same patches as
+pictures (`ui_patch_browser`): a click on a tile sends the load a pick here
+sends (`load_named`).
+
 `draw` runs every frame from `Panel._draw`: the dialog answers on a later
 frame, and its answer must be taken whatever GRAPH shows.
 """
@@ -239,8 +243,16 @@ def take(panel, path: Path) -> str | None:
         _warn(panel, f"{path.name}: not a patch in this library — "
                      f"its patches are under {said['home']}")
         return None
-    _send(panel, Command("load", LOADABLE, {"name": name, "off_air": True}), f"load {name}")
+    load_named(panel, name)
     return name
+
+
+def load_named(panel, name: str) -> None:
+    """Send the load of the patch listed as `name` onto the deck off air
+    (``load`` with ``off_air``, landed or refused in the next frame, a refusal
+    said on the footer): what a pick in the dialog sends, and a click on a
+    tile of the pane's browser (`ui_patch_browser`)."""
+    _send(panel, Command("load", LOADABLE, {"name": name, "off_air": True}), f"load {name}")
 
 
 def save_name(home: Path, path: Path) -> str | None:

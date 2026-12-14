@@ -149,6 +149,7 @@ from .outputs import (
     Preview,
     Root,
     Slot,
+    Snapshot,
     Switches,
     fit,
     register_canvas,
@@ -156,6 +157,7 @@ from .outputs import (
 from .overlay import RENDER_DEFAULT, GlfwBackend, Output, register_switches, render_index
 from .pacing import Pacer
 from .params import Registry, build_meta
+from .patchthumb import PatchThumbs
 from .pinch import install as install_pinch
 from .players import Players
 from .pointer import Pointer, Through
@@ -1115,7 +1117,7 @@ def _surfaced(ho: Handoff | None, display: str, surfaces) -> Handoff | None:
 
 def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, flush=None,
                  preview=None, monitor=None, fade=None, panel_deck=None, surfaces=None,
-                 recorder=None) -> None:
+                 recorder=None, thumbs=None) -> None:
     """One render frame onto every output; the picture depends on no display:
 
     1. the root's context current; the stranded-target check; the handover,
@@ -1170,7 +1172,13 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
 
     `recorder` (a `media.record.Recorder`): its start or stop asked since the last frame
     is carried out at step 1; while it records it rides on output 1's view as one more
-    publisher, through output 1's tap, else its own, so the file is what output 1 shows."""
+    publisher, through output 1's tap, else its own, so the file is what output 1 shows.
+
+    `thumbs` (a `patchthumb.PatchThumbs`): the patches' thumbnails, taken at the frame's
+    start (`begin_frame`: last frame's snapshots collected, the library's asks handed to
+    their decks' renderers). A deck drawn this frame begins its snapshot at its frame's
+    end; the deck off air, when it waits for one and neither a fade nor the panel's
+    backdrop draws it, is drawn once for it (`Fade.snapshot`)."""
     first = slots[0]
     # overlay mode's cut-through is the floating window's, output 1's
     renderer.cut_through = bool(getattr(first.switches, "cut_through", True))
@@ -1202,6 +1210,8 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     fbw, fbh = root.size
     first.size = (fbw, fbh)
     offscreen = [sl for sl in slots[1:] if sl.publish_only and sl.offscreen is not None]
+    shot_off = (thumbs is not None
+                and thumbs.begin_frame(fade.off_air if fade is not None else None))
     wanted = preview is not None and preview.take()
     panel_off = fade is not None and panel_deck is not None and panel_deck is fade.off_air
     off_preview = wanted and panel_off
@@ -1243,13 +1253,15 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
                                   publish=sl.publishers))
         if fade is not None:
             fade.begin_frame()
-            if fade.k > 0.0 or fade.warm_deck is not None or off_preview:
+            if fade.k > 0.0 or fade.warm_deck is not None or off_preview or shot_off:
                 lw, lh, dpr = max(w, 1), max(h, 1), fbw / max(w, 1)
                 fade.warm(lw, lh, dpr, first.switches, FRAME_SAMPLES)
                 if fade.k > 0.0:
                     fade.draw(views, lw, lh, dpr, FRAME_SAMPLES)
                 if off_preview:
                     off_preview = fade.preview(preview, lw, lh, dpr, (fbw, fbh), first.switches)
+                if shot_off:
+                    fade.snapshot(lw, lh, dpr, (fbw, fbh), first.switches)
                 target.use()                      # the frame target again, with its viewport
                 ctx.viewport = (0, 0, fbw, fbh)
         renderer.draw_outputs(s, max(w, 1), max(h, 1), fbw / max(w, 1), views)
@@ -2684,6 +2696,8 @@ def main(argv: list[str] | None = None) -> None:
     fade = Fade(deck, deck2, mix, ctx, dream=dream_io, pointer=meta.on_air_pointer)
     media.seat(meta)
     fade.said = lambda text: library.say(warning=text)    # a warm draw's failure, at once
+    # the patches' thumbnails: a save's picture of its deck, to the file beside the patch
+    patch_thumbs = PatchThumbs(library, lambda: meta.decks, Snapshot(ctx))
     panel.fade = fade                  # the SYSTEM page's second GPU block
     library.pointer = meta.panel_pointer
     panel.meta = meta                  # GRAPH's head: the deck it shows, the two verbs
@@ -2818,7 +2832,8 @@ def main(argv: list[str] | None = None) -> None:
         on_air = meta.on_air
         _draw_render(on_air.renderer, ctx, on_air.view, slots, root, render_watch,
                      preview=panel.preview, monitor=panel.monitor, fade=fade,
-                     panel_deck=meta.panel, surfaces=surface_list, recorder=recorder)
+                     panel_deck=meta.panel, surfaces=surface_list, recorder=recorder,
+                     thumbs=patch_thumbs)
 
     titled = [None]                     # what the control window's title last said
 

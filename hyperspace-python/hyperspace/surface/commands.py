@@ -164,8 +164,9 @@ The verbs and their arguments (`VERBS`):
 - ``rename_patch`` (``name``, ``to``), ``trash`` (``name``), ``move``
   (``name``, ``folder``) and ``save_new`` (``name``, ``folder``) on the group
   `id` names; ``restore``, the trashed file `id` names; ``empty_trash``,
-  named by no id: the files' own verbs, each a batch of its own and no undo
-  step. ``install_open`` (``name``), ``install_save`` (``name``) and
+  named by no id; ``retake`` on the loadable patches, a new thumbnail of the
+  client's deck's patch: the files' own verbs, each a batch of its own and no
+  undo step. ``install_open`` (``name``), ``install_save`` (``name``) and
   ``install_new`` on the id ``installs``: the install's, each its own step.
   Library verbs, the ``panel`` role's alone (`library`).
 - ``choose``, ``create`` and ``append`` (``name``), ``remove`` (``at``,
@@ -278,6 +279,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "empty_trash": ((), ()),
     "move_patch": ((), ("name", "folder")),
     "save_new": ((), ("name", "folder")),
+    "retake": ((), ()),
     "install_open": ((), ("name",)),
     "install_save": ((), ("name",)),
     "install_new": ((), ()),
@@ -403,7 +405,8 @@ GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "save_patch", "crop", "picture
 # a cable on GRAPH, named by its pins or its id (`cables`)
 CABLE_VERBS = ("connect", "disconnect", "insert_modifier", "put_onto", "depth")
 # the files' own verbs, no undo step, and the install's (`library`)
-FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "save_new")
+FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "save_new",
+              "retake")
 INSTALL_VERBS = ("install_open", "install_save", "install_new")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as", *FILE_VERBS, *INSTALL_VERBS)
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")

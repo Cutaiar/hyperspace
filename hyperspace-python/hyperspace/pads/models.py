@@ -129,8 +129,11 @@ _JOYCON_L_LAYOUT = (*_JOYCON_ROWS, ("VIEW", "totem.reset", "fire", 1.0),
 _JOYCON_R_LAYOUT = (*_JOYCON_ROWS, ("MENU", "totem.reset", "fire", 1.0),
                     ("GUIDE", "totem.on", "toggle", 1.0),
                     ("RB", "deck.chase", "momentary", 1.0))
-# hold-to-save is the Edge's alone
-_EDGE_LAYOUT = (("MENU", "preset.save_new", "hold", 1.0),)
+# hold-to-save is the Edge's alone; its two back buttons and its two Fn
+# buttons each hold the base chase, as BACK does on every pad: a tap keeps
+# what the pad is pushing, a hold goes on keeping it
+_EDGE_LAYOUT = (("MENU", "preset.save_new", "hold", 1.0),
+                *((c, "deck.chase", "momentary", 1.0) for c in ("LP", "RP", "LFN", "RFN")))
 _JOYCON_L_GLYPHS = {
     "S": "↓", "E": "→", "W": "←", "N": "↑", "LB": "L", "LT": "ZL", "LP": "SL", "RP": "SR",
     "VIEW": "−", "SHARE": "◉", "LSTICK": "L3",

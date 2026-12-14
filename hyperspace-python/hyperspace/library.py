@@ -64,6 +64,11 @@ the app starts on a blank loadable patch in an unsaved show.
                                  any: listed every folder down,
                                  less hidden ones, by folder-qualified name
                                  (``party/TRIP``; ``_index``, `path_slug`)
+  $HYPERSPACE_HOME/loadable/[<folder>/…/]<slug>.png
+                                 that patch's thumbnail (`thumb_path`): a
+                                 picture beside it, never listed, watched or
+                                 loaded; it follows its patch through a
+                                 rename, a move, a delete and a restore
   $HYPERSPACE_HOME/patches/<slug>.json       patches
   $HYPERSPACE_HOME/installs/<slug>.json      install files
   $HYPERSPACE_HOME/config.toml, bindings.json
@@ -178,6 +183,11 @@ PLAYLIST_LANDED = "a playlist is played, not loaded"
 TRASH = "trash"
 # the trash's file names: <stem>.<YYYYMMDD-HHMMSS>[-n]<suffix> (`to_trash`)
 _TRASHED = re.compile(r"(?P<stem>.+)\.(?P<stamp>\d{8}-\d{6})(?:-(?P<n>\d+))?(?P<suffix>\.[^.]+)")
+# a loadable patch's thumbnail: a PNG beside its file, same folder and stem
+# (`thumb_path`). The library lists, watches and loads ``*.json`` alone, so
+# the picture is never a patch, never a reload and never a trash row
+THUMB_SUFFIX = ".png"
+THUMB_WANTS = 8             # thumbnails asked for and not yet taken, at most
 HOME_ENV = "HYPERSPACE_HOME"
 DEFAULT_HOME = Path("~/Hyperspace")
 
@@ -648,6 +658,12 @@ def to_trash(path: Path, root: Path, origin: str | None = None) -> Path | None:
     except OSError as e:
         print(f"library: {path.name} not copied to the trash ({e})", file=sys.stderr)
         return None
+
+
+def thumb_path(path: Path) -> Path:
+    """Where the thumbnail of the loadable patch file `path` sits: beside it,
+    its stem with ``.png`` (``party/trip.json`` → ``party/trip.png``)."""
+    return path.with_name(path.name.removesuffix(".json") + THUMB_SUFFIX)
 
 
 def _move_file(src: Path, dst: Path) -> None:
@@ -2825,6 +2841,8 @@ class Library:
         hook = self._load_hooks.get(group)
         if kind is not None and hook is not None:   # a kind's current moved: say so
             hook(name)                               # (the bank's light, loadable.py)
+        if group == LOADABLE:
+            self.want_thumb(path)
         return path
 
     def save_band(self, name: str, values: dict[str, Any], layout: dict) -> Path:
@@ -2879,7 +2897,8 @@ class Library:
         """Remove a loadable patch. The file is copied to the trash first
         (`to_trash`), and a copy that fails **refuses the delete**
         (`LibraryError`): a full disk cannot make a delete unrecoverable.
-        False when there is no such loadable patch."""
+        A loadable patch's thumbnail goes to the trash beside the copy
+        (`_move_thumb`). False when there is no such loadable patch."""
         self.writable()
         path = self.path_of(group, name)
         if path is None:
@@ -2891,13 +2910,16 @@ class Library:
         shown = (name if self._index(group).get(name) == path
                  else self._prefix(group, path) + self._leaf(group, path))
         still = self.still_named(shown, path) if group == LOADABLE else []
-        if self._to_trash(path) is None:
+        kept = self._to_trash(path)
+        if kept is None:
             raise LibraryError(f"{path.name}: not deleted — it could not be kept in the "
                                f"trash ({self._trash_dir()})")
         try:
             path.unlink()
         except OSError as e:
             raise LibraryError(f"{path.name}: {e}") from e
+        if group == LOADABLE:
+            self._move_thumb(thumb_path(path), thumb_path(kept))
         self._sync(path)
         if self.current(group) in (name, shown) and self.path_of(group, shown) is None:
             self._landed(group, None, None)
@@ -2945,7 +2967,10 @@ class Library:
            alone; both are named in the warning. *Stopped mid-way: the
            shows done name the new name and their old files are in the
            trash; the rest name the old one*;
-        6. `Install.follow()`; the status says how many shows changed."""
+        6. `Install.follow()`; the status says how many shows changed.
+
+        A loadable patch's thumbnail takes the new stem with it, after step 3
+        (`_move_thumb`)."""
         self.writable()
         # a patch renames the same way, less step 5 (no show
         # names a patch; a group's provenance slug is the loadable patch's to keep)
@@ -3009,6 +3034,8 @@ class Library:
             except OSError as e:
                 dst.unlink(missing_ok=True)
                 raise LibraryError(f"{path.name}: not renamed ({e})") from e
+            if group == LOADABLE:
+                self._move_thumb(thumb_path(path), thumb_path(dst))
         self._sync(path, dst)                              # 4.
         self._follow_many({path: new}, snap, "renamed", f"{old} → {new}",  # 4–6.
                           group=group)
@@ -3189,7 +3216,8 @@ class Library:
         """Move the loadable patch `name` into `folder` (``""``: the top; else a
         folder on disk). The file moves whole, its bytes
         as they were (`_move_file`), its stem and inner ``name`` kept, so it
-        is listed as ``<folder>/<leaf>``. Then, as a rename does
+        is listed as ``<folder>/<leaf>``, and its thumbnail with it
+        (`_move_thumb`). Then, as a rename does
         (`_follow_many`): the loaded patch's name follows if it is the one
         moved, and every show in the home that names it — the open show's
         bank and startup too, written as a rename writes it — names it by
@@ -3216,6 +3244,7 @@ class Library:
             raise LibraryError(f"{leaf}: {folder or 'the top level'} already has a patch "
                                "by that name — rename one first")
         _move_file(path, dst)
+        self._move_thumb(thumb_path(path), thumb_path(dst))
         self._sync(path, dst)
         self._follow_many({path: new}, snap, "moved",
                           f"{self._shown_name(path, snap)} → {new}")
@@ -3333,6 +3362,89 @@ class Library:
         self._sync()
         self.say(f"removed the folder {folder}")
 
+    # ---- thumbnails: the picture beside a loadable patch ----
+
+    def thumb_of(self, name: str) -> Path | None:
+        """Where loadable patch `name`'s thumbnail sits (`thumb_path`), whether
+        or not one is there; None for no such patch."""
+        path = self.path_of(LOADABLE, name)
+        return None if path is None else thumb_path(path)
+
+    def want_thumb(self, path: Path) -> None:
+        """Ask for a thumbnail of this view's deck's picture, for the loadable
+        patch file `path`: every save of a loadable patch asks (`save_as`), and
+        `retake`. The library makes no picture: the asks wait here, the newest
+        `THUMB_WANTS` of them, for whoever draws the decks
+        (`take_thumb_wants`). Never raises."""
+        wants = self.__dict__.setdefault("_thumb_wants", {})
+        wants.pop(path, None)
+        wants[path] = getattr(self, "loaded_patch", None)
+        while len(wants) > THUMB_WANTS:
+            wants.pop(next(iter(wants)))
+
+    def take_thumb_wants(self) -> list[tuple[Path, Any]]:
+        """The thumbnails asked for since the last take, oldest first: each the
+        patch's file and the `LoadedPatch` of the deck whose picture it is."""
+        wants = self.__dict__.get("_thumb_wants")
+        if not wants:
+            return []
+        out = list(wants.items())
+        wants.clear()
+        return out
+
+    def retake(self) -> Path:
+        """Ask for a new thumbnail of this view's deck's loaded patch, the file
+        as it is: nothing is saved. Refused when the patch has no file. Returns
+        the patch's file."""
+        self.writable()
+        cur = self.current(LOADABLE)
+        path = (None if cur is None or self.unsaved(LOADABLE)
+                else self.path_of(LOADABLE, cur))
+        if path is None:
+            raise LibraryError("no thumbnail taken: this patch has no file yet — save it first")
+        self.want_thumb(path)
+        self.say(f"{cur}: thumbnail retaken")
+        return path
+
+    # DEBT: thumbnail-not-trashed-on-overwrite
+    def write_thumb(self, path: Path, png: bytes) -> bool:
+        """Write `png` as the thumbnail of the loadable patch file `path`,
+        atomically (a dot-named temp file beside it, then `os.replace`). Called
+        off the frame thread and touches nothing of the library's state. False,
+        nothing written, when the patch's file is no longer there (deleted,
+        renamed or moved since the picture was taken), the library is missing,
+        or the disk refuses; never raises."""
+        dst = thumb_path(path)
+        tmp = dst.parent / f".{dst.name}.{os.getpid()}-{next(_tmp_ids)}.tmp"
+        try:
+            self.writable()
+            if not path.is_file():
+                return False
+            with open(tmp, "xb") as f:
+                f.write(png)
+            os.replace(tmp, dst)
+        except (LibraryError, OSError) as e:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+            print(f"library: {dst.name} not written ({e})", file=sys.stderr)
+            return False
+        return True
+
+    @staticmethod
+    def _move_thumb(src: Path, dst: Path) -> None:
+        """A patch's thumbnail goes where its patch went: `src` moved to `dst`,
+        never over a file. A thumbnail that is not there, a place already
+        taken or a disk that refuses changes nothing and is not said: the
+        patch's own move has been made, and a thumbnail left behind is a
+        picture nothing lists."""
+        try:
+            if src != dst and src.is_file() and not os.path.lexists(dst):
+                _move_file(src, dst)
+        except (LibraryError, OSError):
+            pass
+
     # ---- the trash: a view of it, restore, empty ----
 
     def _trash_dir(self) -> Path:
@@ -3388,7 +3500,8 @@ class Library:
         """Every file under this Mac's ``<machine>/trash/<group>/…`` (a
         loadable patch from a folder one folder down per folder), newest
         first — what "empty" removes, and nothing else: what you see is
-        what goes."""
+        what goes. A loadable patch's thumbnail lies beside its copy and is
+        no row: it is restored and emptied with it."""
         out = []
         roots = self._trash_roots()
         for root, _resolved in roots:
@@ -3404,6 +3517,8 @@ class Library:
                     m = _TRASHED.fullmatch(path.name)
                     if (m is None or path.name.startswith(".")
                             or not (path.is_file() or path.is_symlink())):
+                        continue
+                    if m["suffix"] == THUMB_SUFFIX:     # a patch's thumbnail: no row of its own
                         continue
                     stem = m["stem"]
                     shown_group = group.name
@@ -3430,7 +3545,8 @@ class Library:
         restored under the next free name (`next_name`) with that name
         written inside, and the status says so. Only after the write
         succeeds is the trash copy removed. A restored show is listed, not
-        opened; a restore loads nothing. Returns the name it now has."""
+        opened; a restore loads nothing. A loadable patch's thumbnail comes
+        back beside it, under the stem it now has. Returns the name it now has."""
         self.writable()
         path = item.path
         where = self._trash_of(path) if path.is_file() else None
@@ -3502,6 +3618,8 @@ class Library:
             dst.unlink(missing_ok=True)
             raise LibraryError(f"{dst.name}: not restored ({e})") from e
         self._sync(dst)
+        if group == LOADABLE:
+            self._move_thumb(thumb_path(path), thumb_path(dst))
         if group == LOADABLE and self.warning.startswith(f"{pre}{self._shown(group, name)} is in the trash"):
             self.warning = ""                              # what × said is no longer so
         now = pre + self._shown(group, str(doc["name"]) if renamed else name)
@@ -3521,7 +3639,7 @@ class Library:
         left empty — the one delete in the app that keeps no copy (the
         panel asks twice). A path that does not resolve under ``<machine>/trash/`` (a
         symlink out, a ``..``) is refused and left, and said. Returns how
-        many files went."""
+        many files went, less the thumbnails that went with their patches."""
         self.writable()
         gone, refused, roots = 0, [], self._trash_roots()
         for item in self.trash():
@@ -3537,6 +3655,15 @@ class Library:
                 refused.append(f"{path.name} ({e})")
         root = self._trash_dir()
         if root.is_dir():
+            # a thumbnail whose patch has gone from the trash goes too
+            for png in _walk(root, f"*{THUMB_SUFFIX}"):
+                if (_TRASHED.fullmatch(png.name) and not png.is_symlink()
+                        and self._under(png, roots) is not None
+                        and not png.with_suffix(".json").exists()):
+                    try:
+                        png.unlink()
+                    except OSError:
+                        pass
             # the folders left empty, deepest first (`os.walk` bottom-up
             # never goes through a link)
             for here, dirs, _files in os.walk(root, topdown=False, followlinks=False):
@@ -3655,7 +3782,8 @@ class Library:
         Finder move leaves it; else none — the loose read still finds a
         patch with a name of its own, `_resolve`). Returns where the moved
         files are now whose mtime did not move: `poll` re-applies none of
-        those, and does re-apply one edited as well as moved."""
+        those, and does re-apply one edited as well as moved. A thumbnail the
+        hand left in the old folder goes after its patch (`_move_thumb`)."""
         base = self.home / LOADABLE
         gone = [p for p in was if p not in seen and p.is_relative_to(base)]
         if not gone:
@@ -3677,6 +3805,8 @@ class Library:
                 pairs[old] = cands[0]
         if not pairs:
             return set()
+        for old, dst in pairs.items():      # a thumbnail left behind goes after its patch
+            self._move_thumb(thumb_path(old), thumb_path(dst))
         # the library as it was before: what is listed now, each moved file
         # back at its old path under its old folder
         idx, files, _byfold, folders = self._lookup(LOADABLE)

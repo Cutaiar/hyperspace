@@ -181,6 +181,14 @@ PAD_SCHEMES = ("pad", "hat", "axis", "pair", "touch", "motion")  # what can comp
 # (tests/learn/test_route_table.py::test_the_default_push_depth_agrees_with_the_hands_adapter holds them equal)
 PUSH_DEPTH = 0.25
 LANE_SCHEME = "lane"        # an analyzer's bands, ``lane@<id>`` (routing_sources.LANE_SCHEME)
+# a pad's two triggers among its ``axis`` lanes (`pads.lanes.AXES`)
+PAD_TRIGGERS = ("LT", "RT")
+
+
+def pad_trigger(source: str) -> bool:
+    """Is `source` a pad's trigger (``axis:LT``, a second pad's ``axis@p2:RT``)?"""
+    head, _, name = source.partition(":")
+    return base_scheme(head) == "axis" and name in PAD_TRIGGERS
 
 
 def centred_target(p: Param) -> bool:
@@ -432,14 +440,20 @@ def row_for(source: str, p: Param, when: str | None = None, *,
             centred: bool = False, depth: float | None = None) -> Binding:
     """The row a hand learn makes: its op and depth.
 
-        the target                     a centred axis  a one-sided axis  a band lane  an LFO       an envelope
-        continuous, centred on zero    push, depth D   push, depth D     push, L      push, D      push, depth H
-        any other continuous param     push, depth D   position, depth 1 push, L      push, D      push, depth H
-        an enum, a toggle, a trigger,
-        a whole-number param           position, 1     position, 1       position, 1  position, 1  position, 1
+        the target                     a centred axis  a one-sided axis  a band lane  an LFO       an envelope    a pad trigger
+        continuous, centred on zero    push, depth D   push, depth D     push, L      push, D      push, depth H  push, depth H
+        any other continuous param     push, depth D   position, depth 1 push, L      push, D      push, depth H  push, depth H
+        a whole-number param           position, 1     position, 1       position, 1  position, 1  position, 1    push, depth H
+        an enum, a toggle, a trigger   position, 1     position, 1       position, 1  position, 1  position, 1    position, 1
 
     D is `depth`, or `PUSH_DEPTH` when the caller named none; L is
-    `depth`, or `LANE_DEPTH`. A band lane (the ``lane`` scheme) and an LFO
+    `depth`, or `LANE_DEPTH`. A pad's trigger (`pad_trigger`: ``axis:LT``,
+    ``axis:RT``) is a push about the base on every continuous target,
+    whole-number ones too, whatever `depth` the caller names: let go it
+    adds nothing and the base shows, so the base chase can keep what a
+    squeeze added, which a fader that follows the trigger home never lets
+    it. H, the headroom, takes a full squeeze to the top of the range, so on
+    a whole-number param it reaches the last step. A band lane (the ``lane`` scheme) and an LFO
     (``lfo``, `lfo.GROUP`) are pushes about the base on any continuous
     target: a lane reads `band / bands.CEIL`, ≈ 0.385 nominal, so as the
     fader it would park the param at ~38 % of its throw and throw the base
@@ -484,6 +498,9 @@ def row_for(source: str, p: Param, when: str | None = None, *,
         return Binding(source, p.id, "position", 1.0, when=when)
     env = base_scheme(source.partition(":")[0]) == ENV_SCHEME
     feel = None if env else DEFAULT_ROUTE_FEEL
+    if p.kind is Kind.CONTINUOUS and pad_trigger(source):
+        return Binding(source, p.id, "push", max(1.0 - p.norm, PUSH_DEPTH), when=when,
+                       motion=feel)
     if not stepped and env:
         return Binding(source, p.id, "push", max(1.0 - p.norm, PUSH_DEPTH), when=when)
     scheme = base_scheme(source.partition(":")[0])
@@ -1264,6 +1281,8 @@ class Learn:
         if cur is not None and self.same_source(cur.source, source):
             undo.push(f"learn {p.id}")               # one undo step (undo.py)
             cur.when = when                          # the same axis again: no move
+            if pad_trigger(source) and cur.op == "position" and b.op == "push":
+                cur.op, cur.value = b.op, b.value    # a trigger's fader row: the push
             self._mapped(cur)
             self.said(f"learned {p.id} ← {cur.describe()} (into the patch)")
             return

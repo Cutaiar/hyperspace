@@ -32,7 +32,10 @@ their net, ARCHITECTURE §3.10):
 - ``save_new``: the client's deck saved as a new loadable patch ``name``,
   never over a file, taking the next empty pad (`Install.save_named`); with
   ``folder`` the name is one leaf, a ``/`` in it part of the name
-  (`harmless`), saved in that folder.
+  (`harmless`), saved in that folder;
+- ``retake``, on the loadable patches: a new thumbnail of the client's deck's
+  picture for the patch that deck holds (`Library.retake`); the patch's file
+  is not written. Refused while that patch has no file.
 
 The install's verbs, on the id ``installs``, are the install's own steps
 (`Install.load` and `new` push theirs): ``install_open`` (``name``),
@@ -73,7 +76,9 @@ the panel shows it and where the library is (`where`). `files(surface, by, group
 is what a file dialog opens on: the group's folder, the folder its current
 patch's file is in, its patches by name, the name a new save would take, and
 the name a file is listed by; it reads the disk, so it is asked when a dialog
-opens or answers, never once a frame.
+opens or answers, never once a frame. `folders(surface, by)` is every folder
+under the loadable patches', empty ones too (`Library.folders`); it walks
+them, so it is asked on a poll.
 
 Imports `library`, `groupwords` and the package's `clients`, `commands` and `refusal`."""
 
@@ -244,6 +249,22 @@ def where(lib: Any) -> list[list[Any]]:
     if machine != root:
         out.append([f"machine: {machine}", False])
     return out
+
+
+def folders(surface: Any, by: Any) -> list[str] | Refusal:
+    """Every folder under the loadable patches' on client `by`'s deck, every
+    folder down, spelled as on disk, empty ones too (`Library.folders`)."""
+    if (why := _panel_only(by, "the library's folders")) is not None:
+        return why
+    deck = surface.deck_of(by)
+    lib = library_of(deck)
+    if lib is None:
+        return Refusal(REFUSED, f"{surface.words(deck)} has no library")
+    try:
+        return lib.folders()
+    except (LibraryError, OSError) as e:
+        lib.error = f"library: {e}"
+        return Refusal(REFUSED, lib.error)
 
 
 def files(surface: Any, by: Any, group: str, *, off_air: bool = False,
@@ -417,6 +438,16 @@ def _file_checked(lib: Any, cmd: Any) -> Landing | Refusal:
                 raise RuntimeError(lib.install.bank_error or f"{name}: not saved")
             return {"name": lib.current(LOADABLE)}
         return _landing(lib, verb, group, save, warn=True)
+    if verb == "retake":
+        if group != LOADABLE:
+            return Refusal(REFUSED, f"retake takes a loadable patch's thumbnail; {group} "
+                                    "is a module's")
+        cur = lib.current(group)
+        if cur is None or lib.unsaved(group) or lib.path_of(group, cur) is None:
+            return Refusal(NOTHING, "no thumbnail to retake: this patch has no file yet — "
+                                    "save it first")
+        return _landing(lib, verb, group, lambda: {"name": cur, "path": str(lib.retake())},
+                        warn=True)
     name = args["name"]
     if name not in lib.list(group):
         return Refusal(NOTHING, f"no patch {name!r} in {group}")

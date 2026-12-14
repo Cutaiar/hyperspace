@@ -27,7 +27,7 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   setting), in the scene-setter slot after the panel's frame: the write shows
   in the next frame's picture. Until it lands, what the frame wrote is what
   `base` and `entry` read, so a handle follows the hand.
-- **The library** (`library`, `files`, `listing`, `trash`, `lines`): a
+- **The library** (`library`, `files`, `listing`, `folders`, `trash`, `lines`): a
   group as its strip shows it, its files as a dialog opens on them, its
   patches by name, the trash, and the library's lines and install.
 - **The device list** (`interface`, `editable`, `band_patch`): an
@@ -364,6 +364,12 @@ class PanelClient:
         """Group `group`'s patches by name (``installs``: the installs)
         (`Surface.listing`). It lists a folder: asked on a poll. None: refused."""
         got = self.api.listing(self.me, group)
+        return got if isinstance(got, list) else None
+
+    def folders(self) -> list[str] | None:
+        """Every folder under the loadable patches', empty ones too
+        (`Surface.folders`). It walks the folders: asked on a poll. None: refused."""
+        got = self.api.folders(self.me)
         return got if isinstance(got, list) else None
 
     def trash(self) -> list[dict[str, str]] | None:

@@ -3573,8 +3573,8 @@ class Edit:
         (`hands.learn_depth`) where the source or the param is centred,
         else the `position` fader at 1; from a band lane a push at
         `learn.LANE_DEPTH` and from an LFO a push at `learn.PUSH_DEPTH`
-        on any continuous param; from an envelope into a continuous param,
-        a push about the base at its headroom. Route from ▸
+        on any continuous param; from an envelope or a pad's trigger into a
+        continuous param, a push about the base at its headroom. Route from ▸
         (`ui_graph.route_from`) lands the same."""
         addr = self.address(src)
         depth = None

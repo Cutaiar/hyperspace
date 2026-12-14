@@ -8,6 +8,7 @@ import math
 import struct
 from types import SimpleNamespace as NS
 
+import pytest
 from support.pad_learn import ScriptedPad, rig  # noqa: F401
 from support.pads_sony import usb_report
 from support.paired_axes import ScriptedPad as PairPad
@@ -60,13 +61,15 @@ def test_a_stick_learns_a_centred_push_route_past_learn_travel(rig):
     assert not any(d.get("source") == "axis:LX" for d in on_file(rig.path)) \
         if rig.path.exists() else True             # a route is the loadable patch's, not the environment's
 
-    # a trigger on a one-sided fader is its position
+    # a trigger is a push about the base, as deep as the headroom above it
     t.set_routes([])
+    amp = rig.reg["instances.1.amplitude"]
     lrn.arm("instances.1.amplitude", "pad")
     pad.frame(axes=[0, 0, 0, 0, -1, 1.0])
     gp.learn_from(pad, lrn)
     b = t.owner("instances.1.amplitude")
-    assert (b.source, b.op, b.value) == ("axis:RT", "position", 1.0)
+    assert (b.source, b.op, b.rest) == ("axis:RT", "push", None)
+    assert b.value == pytest.approx(max(1.0 - amp.norm, PUSH_DEPTH))
 
     # a stick that is no dial still learns its axis
     t.set_routes([])

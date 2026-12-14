@@ -352,6 +352,11 @@ class Surface:
         It reads the disk: asked when a dialog opens or answers."""
         return libverbs.files(self, by, group, off_air=off_air, at=at)
 
+    def folders(self, by: Client) -> list[str] | Refusal:
+        """Every folder under the loadable patches', empty ones too
+        (`library.folders`). It walks the folders: asked on a poll."""
+        return libverbs.folders(self, by)
+
     def key_fires(self, by: Client, key: Any, held: Any, beside: Any = ()) -> bool | Refusal:
         """Does `by`'s deck's live table fire on key `key` (a GLFW name, "O")
         pressed with the modifiers `held`, the chord settled with the modifiers
