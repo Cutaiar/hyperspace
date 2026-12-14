@@ -18,7 +18,7 @@ head beside theirs (`ui_graph._head`), as tall as they are, `BLOCK_W` ×
   at its right: its name, whether it is on air (a dot in its corner beside
   the words), and along its foot how much of the mix it is. It is lit solid
   red while it is the one the panel shows, and a click on the other moves
-  the panel there. Both tiles are one width whatever they say, so the fader
+  the panel there, as Tab does (`ui_nav`'s ``ui.deck.other``; `deck_for`). Both tiles are one width whatever they say, so the fader
   under them never moves as the words change;
 - the **rail** (`rail`): **fade** runs the crossfader to the far end (lit
   while it runs) over the **seconds** under it (``output.xfade_s``), and
@@ -107,6 +107,22 @@ def share(i: int, x: float) -> float:
     alone, 1 deck 2 alone)."""
     x = min(max(float(x), 0.0), 1.0)
     return x if i else 1.0 - x
+
+
+WHICH = ("other", "on_air", "off_air")    # what `deck_for` can be asked for
+
+
+def deck_for(decks: dict[str, Any], which: str) -> int | None:
+    """The number (1 or 2) of the deck `which` names among `decks` (the
+    client's read) — the ``other`` one than the panel shows, the one
+    ``on_air`` or the one ``off_air`` — or None when the panel is on it
+    already."""
+    for i, d in enumerate(decks["decks"]):
+        want = {"other": not d["yours"], "on_air": d["on_air"],
+                "off_air": not d["on_air"]}[which]
+        if want:
+            return None if d["yours"] else i + 1
+    return None
 
 
 def deck_tip(name: str, on: bool, shown: bool) -> ui.Tip:

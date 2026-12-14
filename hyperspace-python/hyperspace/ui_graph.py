@@ -1980,17 +1980,26 @@ def _decks_block(panel, st: dict) -> None:
 
 
 def _arrive(panel, st: dict) -> None:
-    """The page is drawn: the panel goes to the deck its chip was clicked for
-    (`st["panel_to"]`, its number), by the client's ``point``, landing for the
-    next frame. A name being typed is dropped on the way — the field commits to whatever deck
-    the panel is on when it is answered, and the name was begun for the one being
-    left (`ui_loadable.cancel_naming`)."""
+    """The page is drawn: the panel goes to the deck its tile was clicked for
+    (`st["panel_to"]`, its number; `go_deck`)."""
     to = st.pop("panel_to", None)
+    if to is not None:
+        go_deck(panel, to)
+
+
+def go_deck(panel, to: int) -> None:
+    """The panel to deck `to` (1 or 2), by the client's ``point``, landing for
+    the next frame: a tile's click at the page's end (`_arrive`) and the
+    panel's deck keys (`ui_nav`). A name being typed is dropped on the way —
+    the field commits to whatever deck the panel is on when it is answered,
+    and the name was begun for the one being left
+    (`ui_loadable.cancel_naming`)."""
     client = ui_client.of(panel)
-    if to is not None and client is not None:
-        ui_loadable.cancel_naming(panel)
-        put_down(panel, st)                 # a node in hand stays on the deck it was made on
-        client.send(Command("point", str(to)), label=f"to deck {to}")
+    if client is None:
+        return
+    ui_loadable.cancel_naming(panel)
+    put_down(panel, _state(panel))          # a node in hand stays on the deck it was made on
+    client.send(Command("point", str(to)), label=f"to deck {to}")
 
 
 def _tint_chip(st: dict) -> None:

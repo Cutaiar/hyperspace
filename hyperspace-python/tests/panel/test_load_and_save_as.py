@@ -616,6 +616,26 @@ def _on_air_swap_does_not_move_the_fader(tmp_path, monkeypatch):
         assert d.rect("graph.deck.0") == before[1]
 
 
+def _the_deck_keys_move_the_panel(tmp_path, monkeypatch):
+    """The panel's deck targets go where a tile's click goes; one naming the deck the
+    panel is on already moves nothing."""
+    from hyperspace import ui_nav
+
+    with build_rig(tmp_path) as r:
+        meta = r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        ui_nav.fire(r.panel, "ui.deck.on_air")
+        d.run(d.wait(2))
+        assert meta.moved == []
+        ui_nav.fire(r.panel, "ui.deck.other")
+        d.run(d.wait(2))
+        assert meta.moved == [meta.decks[1]]
+        ui_nav.fire(r.panel, "ui.deck.off_air")
+        d.run(d.wait(2))
+        assert meta.moved == [meta.decks[1]] * 2
+
+
 def _moving_deck_drops_a_name_being_typed(tmp_path, monkeypatch):
     """The field commits to whatever deck the panel is on when it is answered, so a
     name begun for one deck must not be left standing over another."""
@@ -642,6 +662,7 @@ ROW_CASES = {
     "save of an unwritten patch asks for a name": _save_of_an_unwritten_patch_asks_for_a_name,
     "the arrow carries the edited dot": _edited_dot_on_the_arrow,
     "the deck toggle shows both and moves the panel": _deck_toggle,
+    "the deck keys move the panel": _the_deck_keys_move_the_panel,
     "an on-air swap does not move the fader": _on_air_swap_does_not_move_the_fader,
     "moving deck drops a name being typed": _moving_deck_drops_a_name_being_typed,
 }

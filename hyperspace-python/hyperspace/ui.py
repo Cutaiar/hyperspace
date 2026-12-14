@@ -908,6 +908,7 @@ CHEATSHEET = [
     ("P / L / F", "points / lines / faces"),
     ("1–9  0", "panel sections 1–10, in the tab row's order"),
     ("-  =", "previous / next panel section"),
+    ("Tab", "this panel to the other deck: on air ↔ off air"),
     ("↑ ↓", "4D depth · hold accelerates"),
     ("[ ]  , .", "brightness · speed"),
     ("M", "mic on/off"),

@@ -50,6 +50,7 @@ class Keys:
 def test_the_factory_rows_are_the_panels_and_the_engine_holds_none():
     rows = {(r.source, r.target, r.op, r.feedback) for r in ui_nav.factory()}
     assert ("key:H", "ui.panel", "toggle", None) in rows
+    assert ("key:TAB", "ui.deck.other", "fire", None) in rows
     assert (DEVICE_ON, "ui.panel", "toggle", "led") in rows
     assert (f"note:0:{apc40.N_DETAIL}", "ui.cheatsheet", "toggle", "led") in rows
     assert not [r for r in ui_nav.factory("launchpad") if r.scheme == "note"]
