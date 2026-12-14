@@ -519,4 +519,4 @@ def test_the_tool_drops_the_number_rows_old_plane_rows_and_the_sections_take_the
     # the sections take the other keys, in the panel's own table
     assert {r.source: r.target for r in nav} == {k: v for k, v in tabs.items() if k != "key:7"}
     said = " ".join(notes)
-    assert "added key:7" not in said and "added key:0 → ui.tab.9 to navigation.json" in said
+    assert "the panel has key:7" not in said and "the panel has key:0 → ui.tab.9" in said

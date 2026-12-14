@@ -1,7 +1,8 @@
 """An older ``bindings.json`` whose rows move the panel, end to end: the app
 refuses it untouched, the migration tool backs it up and lifts it, the
 engine's rows to ``hyperspace.bindings/18`` and the navigation rows to the
-panel's own ``navigation.json``, and both read back as they were meant."""
+panel's table, whose differences from the factory's are its own
+``navigation.json``, and both read back as they were meant."""
 
 from __future__ import annotations
 
@@ -51,11 +52,18 @@ def test_an_old_tables_navigation_rows_move_to_the_panels_file(tmp_path):
     move, said, problems = M.survey(tmp_path)
     assert move is not None and not problems
     assert said[0].startswith(f"bindings.json: bindings.json (16) → {M.SCHEMA} and {ui_nav.FILE}")
-    assert f"moved key:H → ui.panel to {ui_nav.FILE}" in move.notes
+    assert "moved key:H → ui.panel to the panel's table" in move.notes
     assert any(n.startswith("dropped pad:MENU → ui.cheatsheet (momentary)") for n in move.notes)
     assert "dropped key:SLASH → ui.cheatsheet (the key is unassigned)" in move.notes
     assert not M.write(move)
     assert (tmp_path / "bindings.json.bak-v16").read_bytes() == before
+    # the panel's file holds the differences alone: the owner's button, and the factory
+    # rows the old table was without or holds the key of, switched off
+    wrote = json.loads((tmp_path / ui_nav.FILE).read_text())["bindings"]
+    assert [(d["source"], d["target"], d.get("enabled", True)) for d in wrote] == [
+        ("note:0:52", "ui.page", True), ("key:1", "ui.tab.0", False),
+        (f"note:0:{apc40.N_DETAIL}", "ui.cheatsheet", False)]
+    assert sum("switched off the panel's factory" in n for n in move.notes) == 2
 
     # the engine reads its rows, and none of the panel's
     t = Bindings.load(path)
@@ -65,7 +73,7 @@ def test_an_old_tables_navigation_rows_move_to_the_panels_file(tmp_path):
     # the panel reads its own, as the old table had them
     nav = ui_nav.Table.load(tmp_path / ui_nav.FILE)
     assert nav.said == ""
-    got = {r.source: (r.target, r.op, r.layer, r.feedback) for r in nav.rows}
+    got = {r.source: (r.target, r.op, r.layer, r.feedback) for r in nav.rows if r.enabled}
     assert got["key:H"] == ("ui.panel", "toggle", None, None)
     assert got[DEVICE_ON] == ("ui.panel", "toggle", None, "led")
     assert got["note:0:52"] == ("ui.page", "set", "global", "led")
@@ -101,6 +109,21 @@ def test_a_panel_file_already_there_keeps_its_rows_and_is_backed_up(tmp_path):
     rows = ui_nav.Table.load(there).rows
     assert rows[0] == ui_nav.Row("key:H", "ui.cheatsheet", "toggle")
     assert [r for r in rows if r.source == DEVICE_ON]
+    assert DEVICE_ON not in there.read_text()          # the factory's own: not written
+
+
+def test_a_table_whose_navigation_rows_are_the_factorys_makes_no_panel_file(tmp_path):
+    path = _old_home(tmp_path)
+    doc = json.loads(path.read_text())
+    doc["bindings"] = [d for d in doc["bindings"] if d["source"] not in ("note:0:52", "key:1")]
+    doc["bindings"].append({"source": f"note:0:{apc40.N_DETAIL}", "target": "ui.cheatsheet",
+                            "op": "toggle", "feedback": "led"})
+    path.write_text(json.dumps(doc))
+    move, said, problems = M.survey(tmp_path)
+    assert move is not None and not problems and move.nav_text is None
+    assert ui_nav.FILE not in said[0]
+    assert not M.write(move) and not (tmp_path / ui_nav.FILE).exists()
+    assert ui_nav.Table.load(tmp_path / ui_nav.FILE).rows == ui_nav.factory()
 
 
 def test_an_old_midi_map_machine_gets_the_panels_factory_keys(tmp_path):
@@ -109,7 +132,8 @@ def test_an_old_midi_map_machine_gets_the_panels_factory_keys(tmp_path):
          "mode": "trigger"}]}))
     move = M.plan(tmp_path)
     assert move is not None and not M.write(move)
-    rows = {r.source: r.target for r in ui_nav.Table.load(tmp_path / ui_nav.FILE).rows}
+    rows = {r.source: r.target for r in ui_nav.Table.load(tmp_path / ui_nav.FILE).rows
+            if r.enabled}
     assert rows["key:H"] == "ui.panel" and rows[DEVICE_ON] == "ui.panel"
     assert rows["key:0"] == "ui.tab.9"
     assert not Bindings.load(bindings_path(tmp_path)).refused
