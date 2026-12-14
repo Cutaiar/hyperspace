@@ -15,6 +15,10 @@ offered.
   Learn.
 - `offer`: the params a picked control is offered (`learn.ranked`), kept
   while the pick, the table, the macros and the loaded patch stand.
+- `lines`: the table's MIDI rows as ROUTING lists them, a line each: the
+  patch layer's rows, the patch-layer controls the loaded patch leaves dark
+  (`unmapped`), and the meta controller's invariant and global rows; each
+  with whether it is the picked control's line on the layer up.
 
 The rules are the ones the MIDI adapter acts on: the layer up and the
 invariant rows (`Bindings.active`), the FINE button giving way to a row on
@@ -23,7 +27,9 @@ refusal Learn makes (`learn.blocked`). `says` is a row in the panel's words,
 which the pad diagram prints too.
 
 Imports `apc40` (the profile Learn names controls by), `learn`, `params`'
-groups and `routing`; the deck is duck-typed."""
+groups and `routing`, and `rows` for a line's words and the deck's table
+(inside the functions that use it: `rows` imports `learns`, which imports
+this module); the deck is duck-typed."""
 
 from __future__ import annotations
 
@@ -37,6 +43,7 @@ from ..routing import (
     LAYER_WORDS,
     Binding,
     desk_target,
+    factory_desk,
     fine_gives_way,
     layer_word,
     led_shade,
@@ -359,4 +366,105 @@ def offer(surface: Any, deck: Any) -> dict[str, Any] | None:
     if len(kept) > 8:
         kept.clear()
     kept[id(deck)] = (k, deck, out)
+    return out
+
+
+# ---------------------------------------------------------------- ROUTING's lines
+
+def patch_controls(table: Any) -> list[Binding]:
+    """One factory row per control the profile's map puts on a layer: the
+    controls a loadable patch may map (the invariant ones are the meta
+    controller's)."""
+    seen: set[str] = set()
+    out = []
+    inv = table.invariant_rows()
+    for f in factory_desk(table.profile):
+        if f.layer is None or f.source in seen or table.is_invariant(f, inv):
+            continue
+        seen.add(f.source)
+        out.append(f)
+    return out
+
+
+def unmapped(table: Any) -> list[Binding]:
+    """The patch-layer controls the loaded patch leaves dark: a factory row
+    (`patch_controls`) no desk row overlaps."""
+    rows = table.desk()
+    return [f for f in patch_controls(table) if not any(b.overlaps(f) for b in rows)]
+
+
+def control_name(table: Any, b: Binding) -> str:
+    """The control a MIDI row names, in Akai's words where the table's profile
+    has them ("track knob 3"), else the row's own ("MIDI CC 48 ch1")."""
+    name = apc40.control_name(b.source) if getattr(table, "profile", None) == "apc40" else None
+    return name or b.describe()
+
+
+def line(table: Any, b: Binding) -> dict[str, Any]:
+    """Row `b` as a line of ROUTING's: its ``source``, ``target``, ``op``
+    (`rows.op_words`), ``glyph`` (`rows.glyph`), ``name`` (`control_name`),
+    ``says`` (the row's own name) and ``layer`` (None: invariant)."""
+    from .rows import glyph, op_words
+    return {"source": b.source, "target": b.target, "op": op_words(b), "glyph": glyph(table, b),
+            "name": control_name(table, b), "says": b.describe(), "layer": b.layer}
+
+
+def _signature(table: Any) -> tuple:
+    """Everything the lines' structure reads: the profile (its factory map),
+    the MIDI roles, and each row's fields: field values, never row identity,
+    since a row may be edited in place."""
+    return (table.profile, tuple(getattr(table, "midi_roles", ())),
+            tuple((b.source, b.layer, b.enabled, b.target, b.op, b.value) for b in table.bindings))
+
+
+def _structure(surface: Any, table: Any) -> dict[str, list[tuple[Binding, dict[str, Any]]]]:
+    """The lines by section, each with its row, built once a `_signature`
+    (finding the dark controls is a pairwise scan of the table), per table, on
+    the surface."""
+    kept = surface.__dict__.setdefault("routing_lines", {})
+    sig = _signature(table)
+    hit = kept.get(id(table))
+    if hit is not None and hit[0] == sig and hit[1] is table:
+        return hit[2]
+    midi = table.midi()
+    out = {"desk": table.desk(), "dark": unmapped(table),
+           "invariant": [b for b in midi if b.layer is None],
+           "global": [b for b in midi if b.layer == "global"]}
+    built = {k: [(b, line(table, b)) for b in rows] for k, rows in out.items()}
+    if len(kept) > 8:
+        kept.clear()
+    kept[id(table)] = (sig, table, built)
+    return built
+
+
+def lines(surface: Any, deck: Any, meta: Any, regs: Any) -> dict[str, Any] | None:
+    """`deck`'s MIDI rows as ROUTING lists them: ``desk`` (the patch layer's
+    rows), ``dark`` (the controls the loaded patch leaves dark: a factory row,
+    its target not this patch's), ``invariant`` and ``global`` (the meta
+    controller's), each a list of `line`, with ``exists`` (the registry has
+    its target) and ``marked`` (it is the picked control's line on the layer
+    up: a desk or dark line while the patch layer is up and the control is not
+    invariant; an invariant row always; a global row while SHIFT is on);
+    ``layer``, the layer up; ``picked``, the control a Learn has picked (None:
+    none); and ``away``, the words that say the desk plays another deck
+    (`elsewhere`), else "". None with no table."""
+    from .rows import table_of
+    table = table_of(deck)
+    if table is None:
+        return None
+    built = _structure(surface, table)
+    lrn = getattr(deck, "learn", None)
+    picked = getattr(lrn, "control", None)
+    mark = Binding(picked, "", "abs") if picked is not None else None
+    layer = table.layer
+    desk_up = mark is not None and layer == "preset" and not table.is_invariant(mark)
+    reg = deck.reg
+    out: dict[str, Any] = {"layer": layer, "picked": picked,
+                           "away": elsewhere(meta, regs, table, getattr(meta, "panel", None)) or ""}
+    for section, rows in built.items():
+        up = desk_up if section in ("desk", "dark") else mark is not None
+        out[section] = [{**ln, "exists": ln["target"] in reg,
+                         "marked": bool(up and mark is not None and b.overlaps(mark) and (
+                             section in ("desk", "dark") or b.layer is None or b.layer == layer))}
+                        for b, ln in rows]
     return out

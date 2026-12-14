@@ -83,6 +83,15 @@ def test_the_page_reads_each_output_in_words(rig):
     assert got["outputs"] == [] and got["listed"] == 2 and got["all"]["shows"]
 
 
+def test_the_page_reads_whether_this_mac_has_displays_rows(rig):
+    panel = rig.api.hello("panel", role=surface.PANEL)
+    rig.api.display_rows = None
+    rig.deck.__dict__["displays"] = None
+    assert rig.api.outputs_page(panel)["displays"] is False
+    rig.api.display_rows = object()            # the app's rows: fullscreen is a display's
+    assert rig.api.outputs_page(panel)["displays"] is True
+
+
 def test_the_reads_are_the_panels_alone(rig):
     t = rig.api.hello("telephone")
     for got in (rig.api.outputs_page(t), rig.api.black_outputs(t),

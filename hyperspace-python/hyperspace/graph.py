@@ -134,6 +134,14 @@ from . import crops as _crops
 from . import fx as _fx
 from .field import SHAPE_EXTENT
 from .geometry import EYE_NEAR, eye_matrix, posed_model, turn_matrix
+from .nodespec import (
+    ALL_OUTPUTS,
+    CANVAS,
+    FED_BY_NOTHING,
+    GROUND,
+    SWITCH_PORTS,
+    WIRE_ITS_INPUT,
+)
 from .outputs import OutputDraw
 from .view import (
     BODYMASK_FEATHER,
@@ -494,7 +502,6 @@ _SCENE_GEOMETRY = re.compile(rf"scene(?:\.{_INSTANCE})?\.geometry")
 # a segment's pins — its foreground, its background, its matte
 # (`segment.<n>.fg`, `segment.2.mask` …)
 _SEGMENT_PIN = re.compile(rf"(segment\.{_NUMBER})\.(fg|bg|mask)")
-SWITCH_PORTS = tuple(f"in{i}" for i in range(1, 9))
 TYPE_WORDS = {IMAGE: "a picture", GEOMETRY: "geometry", MASK: "a mask", FIELD: "a field",
               STACK: "a stack of past frames", CAMERA: "a camera", None: "nothing"}
 
@@ -1130,11 +1137,9 @@ NODE_KINDS[INSTANCES_KIND] = _instances_entry
 
 FRAME_KEY = "frame"           # the section's third key …
 WIRED_FRAME = "wired"         # … and its one value
-ALL_OUTPUTS = "output.all"    # the bus: what a window shows by the meta controller's cable from it
-GROUND = "ground"             # a source with no node: wired into an output's port, nothing
-# the picture behind the GRAPH page's nodes: the meta controller's own sink,
-# one port. Nothing wired in, it is output 1's picture (`outputs.Preview`)
-CANVAS = "canvas"
+# the bus (what a window shows by the meta controller's cable from it), the
+# ground and the canvas (nothing wired in, output 1's picture:
+# `outputs.Preview`) are `nodespec`'s words
 # the frame's entry kinds (`guide` takes `instance`): a frame
 # node exists when a wire names it or an entry declares it (GRAPH keeps
 # an unwired one so, faint)
@@ -1609,8 +1614,6 @@ class SlotAt:
     @property
     def name(self) -> str:
         return slot_name(self.effect, self.k)
-
-
 
 
 def _picture_entry(cls):
@@ -2369,12 +2372,6 @@ def _through_missing(raw: Any, ctx: _WireCtx, wires: tuple[Wire, ...],
 # picture): what `reaches` follows
 _PICTURE_PORTS = frozenset({"image", "aux", "under", "over", "media", "faces",
                             STACK_PORT, *SWITCH_PORTS})
-
-
-# the words for an effect fed by nothing, the one phrase every place says them in: the builder's dormant
-# line, GRAPH's faint node, the FX pane's group and its strip
-FED_BY_NOTHING = "fed by nothing"
-WIRE_ITS_INPUT = "wire its input"
 
 
 def runs_unfed(name: str) -> bool:
@@ -4319,7 +4316,6 @@ def _pick(values: tuple, i: Any) -> Any:
 _RESIZE_DEFAULT = ResizeState()
 
 
-
 class ResizeNode(Node):
     """A resize: `resize.1`, `resize.2` …, its `image`
     input's crop (`crop_*`, a normalised rect from the top left) made at a
@@ -4480,7 +4476,7 @@ class MatteNode(Node):
     OUTPUT = MASK
     TIMED = True
     MADE = "#mask"            # where this frame's mask is kept (`mask_made`)
-    refused = ""              # why it makes no mask, in words (`graphview.mask_words`)
+    refused = ""              # why it makes no mask, in words (`graphmodel.mask_words`)
 
     def __init__(self, name: str, image: Node | None = None, after: tuple[Node, ...] = ()):
         super().__init__(name, after, image=image)
@@ -4912,7 +4908,7 @@ class HandMaskNode(Node):
     OUTPUT = MASK
     TIMED = True
     MADE = "#mask"            # where this frame's mask is kept (`mask_made`)
-    refused = ""              # why it passes nothing, in words (`graphview.mask_words`)
+    refused = ""              # why it passes nothing, in words (`graphmodel.mask_words`)
 
     def __init__(self, name: str, hands: Node | None = None, after: tuple[Node, ...] = (),
                  camera: str | None = None):
@@ -5200,7 +5196,7 @@ class SegmentNode(Node):
     OUTPUT = MASK
     TIMED = True
     MADE = "#matte"           # where this frame's matte is kept (`mask_made`)
-    refused = ""              # why it makes no matte, in words (`graphview.mask_words`)
+    refused = ""              # why it makes no matte, in words (`graphmodel.mask_words`)
 
     def __init__(self, name: str, image: Node | None = None, after: tuple[Node, ...] = ()):
         super().__init__(name, after, image=image)

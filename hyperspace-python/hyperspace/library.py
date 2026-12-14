@@ -123,11 +123,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import libraryspec, undo
 from . import patches as patchdoc
 from . import schema as schemawords
-from . import undo
+from .graphmodel import LayoutMap
 from .groupwords import group_word
 from .hot_slots import DeckInstallSlots, DeckLibrarySlots
+from .libraryspec import LibraryError
 from .params import (
     F_KEYS,
     PATCH_GROUPS,
@@ -142,7 +144,7 @@ SLOTS = 24                # the bank: F1–F8, then the desk's clip rows 4 and 5
 # never shorter. It is imported from params, where the F-keys' load / save
 # triggers are declared (params may not import library); `library.F_KEYS`
 # is the name the rest of the app reads.
-LOADABLE = "loadable"       # the loadable patches' group and folder, a document kind (loadable.py)
+LOADABLE = libraryspec.LOADABLE   # the loadable patches' group and folder, a document kind (loadable.py)
 # the new loadable patch's name (`LoadedPatch.new`), until it is saved
 UNTITLED_PATCH = "untitled"
 # <root>/patches/<slug>.json: the patches — a group of nodes
@@ -158,7 +160,7 @@ UNTITLED_PATCH = "untitled"
 # ``<root>/patches/<group>/<slug>.json`` (`group_dir`) — never listed among
 # the spawnable patches (`_files` reads ``patches/`` one level), opened from
 # its group's strip (`load`: a spawn that replaces the group's values)
-PATCHES = "patches"
+PATCHES = libraryspec.PATCHES
 PATCH_SCHEMA = patchdoc.SCHEMA          # "hyperspace.patch/6"
 PATCH_SPAWNED = "a patch is spawned, not loaded"
 # what `read_patch` says of a patch of one group asked for by name
@@ -170,7 +172,7 @@ NOT_GROUP_WORDS = "{file} is {what}, not a patch of the {group} group"
 RENAMABLE = (LOADABLE, PATCHES)
 # a playlist (playlist.py), a kind of its own in ``<root>/playlists/``,
 # read and written here and never landed: it names loadable patches, and holds no look
-PLAYLISTS = "playlists"
+PLAYLISTS = libraryspec.PLAYLISTS
 PLAYLIST_KIND, PLAYLIST_VERSION = "hyperspace.playlist", 1
 PLAYLIST_LANDED = "a playlist is played, not loaded"
 # <home>/trash/<group>/: a loadable patch file as it was, copied there before a
@@ -194,7 +196,7 @@ DEFAULT_HOME = Path("~/Hyperspace")
 INSTALL_KIND = "hyperspace.install"
 INSTALL_VERSION = 2
 INSTALL_SCHEMA = f"{INSTALL_KIND}/{INSTALL_VERSION}"
-INSTALLS = "installs"
+INSTALLS = libraryspec.INSTALLS
 INSTALL_SUFFIX = ".json"
 TUNING = "tuning"                   # an install file's key for the meta controller's values
 PLAYS = "plays"                     # the playlist a launch starts by itself
@@ -249,11 +251,7 @@ DEFAULT_NAME = "default"
 # is the fresh values. Their params are untouched: the effects are the graph's
 # (the FX page stays). `fx`: not a useful representation of shaders. `hands`:
 # the feel keeps its defaults, and a patch that wants other ones says so itself
-NO_PRESETS = ("fx", "hands")
-
-
-class LibraryError(Exception):
-    pass
+NO_PRESETS = libraryspec.NO_PRESETS
 
 
 def _meta_of(reg):
@@ -282,10 +280,11 @@ def installs(root: Path) -> list[Path]:
 # and the ones the engine suggests for a node a client adds, and
 # `layout_serial`, which a load moves: every panel then takes the map as it is.
 # A panel's own positions are the panel's (`ui_client.Layout`); a save writes
-# the layout of the panel saving (`saving`), else the host's panel's
+# the layout of the client saving (`saving`: GRAPH's save as patch carries it
+# in its batch, `carried`), else the host's panel's
 # (`install_saver`), else the engine's map.
 
-# [the host's panel's layout, the panel saving now]: anything with `placed(owner)`
+# [the host's panel's layout, the panel saving now]: anything with `placed(map)`
 _savers: list[Any] = globals().get("_savers", [None, None])
 
 
@@ -312,12 +311,60 @@ class saving:
 _NONE = object()           # `saving(None)`: no panel's layout, even the host's
 
 
+class carried:
+    """A layout a client's batch carries for `owner`'s map, for ``with
+    saving(carried(owner, given)):``: `given` maps node ids to [x, y], or to
+    None for a node the client has no position for; every other node keeps
+    the map's, and any other owner its own map."""
+
+    def __init__(self, owner: Any, given: dict[str, Any]) -> None:
+        self.token, self.given = layout_token(owner), dict(given)
+
+    def placed(self, m: LayoutMap) -> dict[str, list[float]]:
+        if m.token != self.token:
+            return {k: list(v) for k, v in m.places.items()}
+        out = {k: list(v) for k, v in m.places.items() if k not in self.given}
+        out.update({k: list(v) for k, v in self.given.items() if v is not None})
+        return out
+
+
+# the last token handed to a layout map's owner: one owner's for as long as it lives
+_tokens: list[int] = globals().get("_tokens", [0])
+
+
+def layout_token(owner: Any) -> int:
+    """The token that names `owner`'s layout map to a client (`LayoutMap`),
+    given on first asking and kept on the owner."""
+    got = owner.__dict__.get("layout_token")
+    if got is None:
+        _tokens[0] += 1
+        got = owner.__dict__["layout_token"] = _tokens[0]
+    return got
+
+
+def layout_map(owner: Any) -> LayoutMap | None:
+    """`owner`'s layout map as a client reads it (`graphmodel.LayoutMap`: its
+    token, its serial and a copy of its places); None for no owner. The copy
+    is kept on the owner and made again only when its serial or its places
+    move, so a read every frame copies nothing while nothing moves."""
+    if owner is None:
+        return None
+    serial = getattr(owner, "layout_serial", 0)
+    places = getattr(owner, "layout", None) or {}
+    held = owner.__dict__.get("_layout_map")
+    if held is None or held.serial != serial or held.places != places:
+        held = owner.__dict__["_layout_map"] = LayoutMap(
+            layout_token(owner), serial, {k: list(v) for k, v in places.items()})
+    return held
+
+
 def written_layout(owner: Any) -> dict[str, list[float]]:
-    """`owner`'s layout as a save writes it: the saving panel's (`saving`),
-    else the host's panel's, else the engine's map."""
+    """`owner`'s layout as a save writes it: the saving panel's (`saving`,
+    handed the map as a client reads it, `layout_map`), else the host's
+    panel's, else the engine's map."""
     saver = _savers[1] if _savers[1] is not None else _savers[0]
     if saver is not None and saver is not _NONE:
-        return saver.placed(owner)
+        return saver.placed(layout_map(owner))
     return {k: list(v) for k, v in (getattr(owner, "layout", None) or {}).items()}
 
 

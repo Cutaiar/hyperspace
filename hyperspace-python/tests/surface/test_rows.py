@@ -573,4 +573,17 @@ def test_two_sink_rows_on_one_port_are_refused_and_a_sink_edit_keeps_the_loads_n
 def test_a_deck_with_no_table_reads_every_part_empty():
     deck = NS(reg=None, router=None, table=None)
     got = rows.routing(NS(deck_of=lambda by: deck), None)
-    assert got["mod_sources"] == [] and all(not v for v in got.values())
+    assert got["mod_sources"] == [] and all(not v for k, v in got.items() if k != "notes")
+    assert got["notes"] == {"dropped": [], "table": [], "loops": []}
+
+
+def test_the_routing_read_says_the_loads_refusals_the_tables_notes_and_the_loops_kept_off(rig):
+    rig.table.set_routes([Binding("lfo:0", "lfo.2.rate", "push", 0.5),
+                          Binding("lfo:1", "lfo.1.depth", "push", 0.5)])
+    rig.table.dropped = [(Binding("hand:9", BRIGHT, "push", 0.1), "taken by R height")]
+    rig.table.notes = ["moved a row onto shape.1.bright"]
+    got = rig.api.routing(rig.panel)["notes"]
+    assert got["dropped"] == [f"hand:9 → {BRIGHT}: taken by R height"]
+    assert got["table"] == ["moved a row onto shape.1.bright"]
+    assert got["loops"] == list(rig.deck.router.modgraph_notes) and len(got["loops"]) == 1
+    assert "lfo:1 → lfo.1.depth is off" in got["loops"][0]

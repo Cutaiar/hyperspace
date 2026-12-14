@@ -678,8 +678,8 @@ EDITOR_COUNTS = ("split", "cols")
 
 @pytest.mark.parametrize("case", SLIDERS)
 def test_a_slider_drag_reports_the_hand_to_undo(case, either, monkeypatch):
-    """The frame's start reports the held mouse (`ui_pane.left`); a slider that writes the
-    surface is reported again where the engine lands its write (`Surface.land`)."""
+    """A slider that writes the surface is reported where the engine lands its write
+    (`Surface.land`), and nowhere else: a held mouse alone is no hand."""
     key, setup, dx = SLIDERS[case]
     _open(either)
     read, reset = setup(either)
@@ -698,5 +698,5 @@ def test_a_slider_drag_reports_the_hand_to_undo(case, either, monkeypatch):
     before = read()
     d.run(drag(d, key, 3 * dx))
     assert read() != before
-    assert "left" in said
+    assert set(said) <= {"land"}
     assert ("land" in said) == (case not in EDITOR_COUNTS)

@@ -60,10 +60,8 @@ from typing import Any
 from imgui_bundle import imgui
 
 from . import ui, ui_client
-from .lfo import GROUP as LFO_GROUP
+from .modspec import LFO_GROUP, METERS, TEMPO_GROUP
 from .surface import Command
-from .tempo import GROUP as TEMPO_GROUP
-from .tempo import METERS
 
 PAD_W = 176.0         # the pad, px
 BLOCK_H = 88.0        # the pad's height, and the rail's

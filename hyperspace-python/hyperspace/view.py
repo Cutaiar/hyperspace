@@ -34,6 +34,13 @@ from .geometry import (
     pose_angles,
     spin_keys,
 )
+from .nodespec import (  # noqa: F401 — the node kinds' words, read as view.SHAPE_KIND
+    CAMERA_KIND,
+    INSTANCES_KIND,
+    PATTERN_KIND,
+    RED,
+    SHAPE_KIND,
+)
 from .world import (
     W_PLANES,
     Pose,
@@ -49,7 +56,6 @@ from .world import (
 )
 
 N_MOD = 8   # pattern.1.mod.* inputs the face shader reads as u_mod[N_MOD]
-RED = (1.0, 43 / 255, 43 / 255)   # the points' colour, and the panel's one accent (ui.RED)
 
 # The periods the integrated phases wrap at — a whole period
 # of every use. The media path reads sin/cos of ph and 2·ph (2π); the
@@ -165,18 +171,10 @@ ID_RULE_KINDS = ("composite", "switch", "delay", "resize", "matte", "cut", "segm
                  "handmask", "bodymask", "cloud", "shape", "pattern", "camera", "instances")
 # the shape node, `shape.1`: a frame holds one (`patches.ONE_PER_FRAME`), and its
 # params are `shape.1.<key>` (its form, look, spin, pose, fractal controls)
-SHAPE_KIND = "shape"
 SHAPE = "shape.1"
 # the faces pattern node, `pattern.1`: a frame holds one (`patches.ONE_PER_FRAME`),
 # its params `pattern.1.<key>` over its `PatternState` in `ViewState.nodes`
-PATTERN_KIND = "pattern"
 PATTERN = "pattern.1"
-# a camera node, `camera.<n>`: a world object (its `CameraState`), seen
-# through by the scene it is wired into (`camera.<n>` → `<scene>.camera`)
-CAMERA_KIND = "camera"
-# an instancing node, `instances.<n>`: geometry in, its copies out (its
-# `InstancesState`: how many, laid out how, moving how)
-INSTANCES_KIND = "instances"
 # a keyed node's black is clear knobs, in the panel's order
 KEY_KNOBS = ("level", "soft", "measure", "feather", "keep", "invert", "ramp")
 _ID_RULE_PARAM = re.compile(rf"(?:{'|'.join(ID_RULE_KINDS)})\.[1-9][0-9]*(?=\.)")

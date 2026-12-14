@@ -45,8 +45,9 @@ from .. import devices
 from . import pool
 from .frame import CAP_LIVE, MediaFrame, fit_within, to_rgba
 from .source import FETCHING, LOST, READY, Latest, error
+from .spec import LIVE_HOLD_S
 
-HOLD_S = 1.0       # a feed that stops shows its last frame this long, then black
+HOLD_S = LIVE_HOLD_S   # a feed that stops shows its last frame this long, then black
 SCAN_S = 2.0       # how often a kind looks for feeds again
 RELEASE_S = 5.0    # a source nobody holds lets its connection go after this long
 RETRY_S = 2.0      # a reader that failed is opened again after this long

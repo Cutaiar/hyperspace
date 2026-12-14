@@ -61,9 +61,8 @@ import numpy as np
 from imgui_bundle import imgui
 
 from . import surfaces, ui, ui_client
-from .outputs import MARK_CORNER, MARK_POINT, MARK_SELECTED, MAX_MARKS
 from .surface import Command
-from .surfaces import Mask, Slice, Surface
+from .surfaces import MARK_CORNER, MARK_POINT, MARK_SELECTED, MAX_MARKS, Mask, Slice, Surface
 
 DEFAULT_SIZE = (1920, 1080)          # a display with no window open here
 CANVAS_MAX_H = 360.0                 # px of the panel, the wall

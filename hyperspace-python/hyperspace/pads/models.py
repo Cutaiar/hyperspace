@@ -46,6 +46,8 @@ N_CANON = max(CANON.values()) + 1                # a decoded pad's button list l
 
 # what a pad may have beyond the Xbox's face
 CAPS = ("touch", "motion", "back", "fn", "light", "rumble", "triggers", "players", "mic")
+# the light bar by the pad's place, as a PlayStation colours its pads
+PLAYER_LIGHTS = ((0, 0, 255), (255, 0, 0), (0, 255, 0), (255, 0, 255), (0, 255, 255))
 OUTPUT_CAPS = frozenset({"light", "rumble", "triggers", "players", "mic"})
 
 SONY_VID = 0x054C

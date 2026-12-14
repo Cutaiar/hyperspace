@@ -58,20 +58,24 @@ from typing import Any
 
 from imgui_bundle import imgui
 
-from .. import graphview, ui, ui_client
-from ..params import Kind
+from .. import ui, ui_client
+from ..nodespec import GRIP_KINDS
+from ..paramspec import Kind
 from ..surface import Command
-from .core import (
+from .spec import (
     BOX_MARGIN,
     DIGITS,
     FEATURES,
     GRAB_CLOSE,
     GRAB_OPEN,
     GROUP,
+    LEVEL_DRAWN,
+    MIRROR,
+    MODES,
+    ROOM,
     SHAPE_PARAMS,
     SIDES,
 )
-from .room import MIRROR, MODES, ROOM
 
 ROW_LABEL_W = 62.0
 OUT_W = 100.0
@@ -251,7 +255,7 @@ def grip(panel, *, strip: bool = True) -> None:
         return
     panel._row("grip.hand")
     if client.describe("grip.target") is not None:
-        panel._target_combo("grip.target", "holds", kinds=graphview.GRIP_KINDS)
+        panel._target_combo("grip.target", "holds", kinds=GRIP_KINDS)
     for pid in GRIP_ROWS:
         panel._row(pid)
     panel._check("grip.inertia")
@@ -281,7 +285,6 @@ def _clutch(panel, client, pid: str, label: str, default: str) -> None:
                     linger=CLUTCH_LINGER)
 
 
-LEVEL_DRAWN = f"{GROUP}.level_drawn"     # the tracker's switch: level the drawn hands too
 GHOST_MORE_WARN = "! more ▸"   # the chip that opens a hands node's notes
 GHOST_POPUP = "##{node}.more"
 _HANDS_ON = re.compile(r"(hands\.[1-9][0-9]*)\.on")

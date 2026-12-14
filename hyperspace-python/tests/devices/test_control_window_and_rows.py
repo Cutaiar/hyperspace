@@ -11,7 +11,7 @@ from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
 from devices._14 import Mon, _laptop, _projector, _tv, rig  # noqa: F401
-from hyperspace import hotplug, placement, ui, ui_displays
+from hyperspace import placement, ui, ui_displays
 from hyperspace.displays import CONTROL, DisplayList, Running, row, wanted
 from hyperspace.hotplug import HOLD_S, SETTLE_S
 from hyperspace.overlay import GlfwBackend
@@ -238,7 +238,7 @@ def test_what_the_other_mac_chose_waits_behind_a_line_and_a_button(rig, tmp_path
         finally:
             imgui.text_colored = real
         assert any("TV has gone" in t for t in said)
-        assert any(t.startswith(hotplug.OTHER_MAC) and "Built-in" in t for t in said)
+        assert any(t.startswith(ui_displays.OTHER_MAC) and "Built-in" in t for t in said)
         d.run(d.click("display.others"), d.park(), d.wait(2))
         assert taken == [1]
         assert ui_displays.TIP_TAKE

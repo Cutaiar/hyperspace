@@ -20,12 +20,13 @@ from __future__ import annotations
 from imgui_bundle import imgui
 
 from . import field, ui, ui_client, ui_fields, ui_kit
-from .params import INSTANCES_GROUP, INSTANCES_KEYS, Kind
+from .nodespec import INSTANCES_KEYS, INSTANCES_KIND
+from .paramspec import Kind
 
 COPIES = "copies"
 OTHER = "other"          # the header over a param of the node no section names
 # (title, the registry group whose preset strip heads it)
-SECTIONS: tuple[tuple[str, str | None], ...] = ((COPIES, INSTANCES_GROUP),)
+SECTIONS: tuple[tuple[str, str | None], ...] = ((COPIES, INSTANCES_KIND),)
 
 
 def ids(node: str) -> dict[str, tuple[str, ...]]:

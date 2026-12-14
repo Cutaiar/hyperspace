@@ -1126,9 +1126,10 @@ class MetaController:
 
     # ---- copy on air to off air: the second verb ----
 
-    def copy_on_air(self) -> list[str]:
+    def copy_on_air(self, label: str | None = None) -> list[str]:
         """The deck on air's look onto the deck off air, so the two run as one
-        until someone touches either. One step on the off-air deck's stack; onto an
+        until someone touches either. One step on the off-air deck's stack, named
+        `label` (by default "copy <look> from on air"); onto an
         empty deck, none, since there is nothing to go back to. What it does to the
         deck on air: nothing. Returns the ids the document names that the deck
         lacks. See `_carry` for what a document does not hold."""
@@ -1136,7 +1137,7 @@ class MetaController:
         name, loaded_patch = src.loaded_patch.current, dst.loaded_patch
         empty = loaded_patch.current is None and dst.graph.spec is None and not dst.undo.stack
         doc = src.loaded_patch.document(name or "untitled")
-        undos.push_on(dst.reg, f"copy {name or 'untitled'} from on air", load=True)
+        undos.push_on(dst.reg, label or f"copy {name or 'untitled'} from on air", load=True)
         missing = loaded_patch.load_doc(doc)
         _carry(src, dst)
         loaded_patch.landing = (*copy.deepcopy(src.loaded_patch.landing[:2]), None)

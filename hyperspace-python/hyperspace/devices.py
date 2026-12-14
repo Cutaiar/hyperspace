@@ -103,6 +103,7 @@ from typing import Any, Protocol, runtime_checkable
 import numpy as np
 
 from . import bodytrack, crops, skeleton
+from .pads.models import PLAYER_LIGHTS
 from .players import THERE, UNLISTED, UNPLUGGED
 
 # the open-retry schedule — midi.Ports' (RECONNECT_S, RECONNECT_FAST,
@@ -1091,8 +1092,6 @@ SINK_CAP = {"light.hue": "light", "light.level": "light", "light.white": "light"
             "rumble.low": "rumble", "rumble.high": "rumble",
             "trigger.left": "triggers", "trigger.right": "triggers",
             "players": "players", "mic": "mic"}
-# the light bar by the pad's place, as a PlayStation colours its pads
-PLAYER_LIGHTS = ((0, 0, 255), (255, 0, 0), (0, 255, 0), (255, 0, 255), (0, 255, 255))
 TRIGGER_START = 0.15     # where a sink's resistance starts in the trigger's travel
 
 

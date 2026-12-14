@@ -83,7 +83,6 @@ REOPEN_S = 5.0      # a window that wouldn't open is tried again after this: eac
 
 TWINS = ("{} numbered by what each showed this run, not by where it sits. A restart numbers them "
          "left to right, and their jobs can swap.")
-OTHER_MAC = "The other Mac chose: "
 
 
 @dataclass

@@ -87,8 +87,8 @@ def ui_rig(tmp_path):
     envelope.register(reg, envs, clock)
     sequencer.register(reg, seq, clock)
     lib.attach(reg)
-    panel = Panel(control, audio, view, bank=lib.install, registry=reg, library=lib)
-    panel.clock, panel.lfos, panel.envs, panel.seq = clock, lfos, envs, seq
+    panel = Panel(control, audio, bank=lib.install, registry=reg, library=lib)
+    panel.clock, panel.view, panel.envs, panel.seq = clock, view, envs, seq
     try:
         yield SimpleNamespace(panel=panel, reg=reg, clock=clock, envs=envs, seq=seq)
     finally:

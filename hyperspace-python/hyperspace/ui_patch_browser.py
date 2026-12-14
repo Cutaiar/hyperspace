@@ -45,7 +45,7 @@ import math
 from imgui_bundle import imgui
 
 from . import ui, ui_browse, ui_client, ui_loadable, ui_media
-from .library import LOADABLE
+from .libraryspec import LOADABLE
 from .surface import Command
 
 TILE_MIN = 104.0        # px: a tile's least width; the pane's narrowest fits two

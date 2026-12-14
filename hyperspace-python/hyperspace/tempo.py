@@ -50,8 +50,8 @@ fires, every synced LFO reads exactly phase 0. A trigger that arrives
 *after* the frame's step (the panel's chip, a performer's rising edge)
 is held by `LFOs` and lands at the start of the next step, at that
 step's time, so it too reads exactly phase 0 (lfo.py). Nothing here
-imports from the host: `register` takes the registry as a duck-typed argument, the
-way hands/core.py does.
+imports from the host but the leaf `modspec`: `register` takes the registry as a
+duck-typed argument, the way hands/core.py does.
 
 **Linked** (`link`, a `linkfollow.Follower` or anything with its `poll`),
 each `tick` takes the session's BPM and the phase of its beat: the BPM
@@ -69,18 +69,18 @@ from __future__ import annotations
 import time
 from typing import Protocol
 
+from .modspec import METERS, TEMPO_GROUP
+
 GAP = 2.0                # s between taps that starts a new burst
 TAPS = 8                 # the BPM is the mean of the burst's last this many
 BPM_LO, BPM_HI = 20.0, 300.0
-# append-only: a saved meter is its index here
-METERS = ("2/4", "3/4", "4/4", "5/4", "6/8", "7/8", "9/8", "12/8")
 METER = METERS.index("4/4")
 # how a meter is felt, where it is not one group of all its beats: the
 # beats each group spans, in order
 GROUPS = {"5/4": (3, 2), "6/8": (3, 3), "7/8": (2, 2, 3), "9/8": (3, 3, 3),
           "12/8": (3, 3, 3, 3)}
 LIT = 0.15               # the fraction of a beat the beat light stays on
-GROUP = "tempo"
+GROUP = TEMPO_GROUP
 
 
 class Followed(Protocol):

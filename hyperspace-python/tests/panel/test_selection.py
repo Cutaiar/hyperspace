@@ -9,6 +9,7 @@ from types import SimpleNamespace as NS
 import pytest
 from imgui_bundle import imgui
 from imgui_bundle import imgui_node_editor as ed
+from support.graph_edit import panel_edit
 from support.pad_learn import ScriptedPad
 from support.ui_pane import _st
 from support.ui_shell import build_rig, frame
@@ -64,8 +65,8 @@ def node_point(monkeypatch, st) -> dict:
 def in_view(r, nid: str = "source:key", at=(650, 80)) -> None:
     """Node `nid` at a saved position the open canvas shows, clear of the laid-out nodes:
     a node with no page of its own for `node_point` to find."""
-    pre, show = ui_graph._owners(r.panel)
-    (show if show is not None else pre).layout[nid] = list(at)
+    lib = r.panel.library
+    (lib.install if lib.install is not None else lib.loaded_patch).layout[nid] = list(at)
 
 
 def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, monkeypatch):  # noqa: F811
@@ -251,8 +252,7 @@ def test_a_hands_nodes_selection_is_its_own_block(pane, monkeypatch):  # noqa: F
     no other hands node's, none of the tracker's page (the room's Mirror), and
     no "open on" chip. With no note to read there is no "! more ▸" chip."""
     r, d = pane
-    assert ui_graph.add_render(r.panel, ui_graph.render_edit(r.panel), "hands", None,
-                               (650.0, 80.0)) is None
+    assert ui_graph.add_render(r.panel, "hands", None, (650.0, 80.0)) is None
     d.run(d.wait(2))
     r.reg["hands.2.on"].set(True)
     blocks = []
@@ -287,7 +287,7 @@ def test_an_lfo_nodes_view_is_its_whole_editor_its_scope_above_its_knobs(pane, m
     ui_graph.bring_on(r.panel, node)                  # the picker's LFO ▸ LFO 2
     d.run(d.wait(3))
     assert ui_pane.showing(r.panel) == "selection" and r.panel.graph_selected == "lfo.2"
-    assert scoped and all(lf is r.lfos.voice(2) for lf in scoped)
+    assert scoped and all(lf.sync == 4 and lf.depth == r.lfos.voice(2).depth for lf in scoped)
     assert said[-1].startswith("1/2 · 120 bpm · out ")
     assert "graph.side.open" not in d.rects and "lfo.2.depth" in d.rects
     assert ui_graph.home_page(next(n for n in ui_graph.view_of(r.panel).nodes
@@ -315,7 +315,7 @@ def test_a_selected_effects_key_toggles_are_switches(pane, monkeypatch):  # noqa
     from hyperspace import ui_fields
     r, d = pane
     st = _st(r)
-    e = ui_graph.group_edit(r.panel)
+    e = panel_edit(r.panel, step=False)
     assert e.add_node("effect", "acid") is None
     assert e.set_key("acid.1", True) is None
     d.run(d.wait(3))
@@ -355,13 +355,12 @@ def _fake_pick(monkeypatch, pick: dict[str, int]) -> None:
 
 def _pad_pane(panel, pad):
     """The pad node's details, as GRAPH draws them in its side pane."""
-    from hyperspace import ui_routing
     frame(panel, "graph")
     st = ui_graph._state(panel)
-    n = graphview.VNode("device:pad", "device", "pad", ref=NS(kind="gamepad", io=pad))
+    n = graphview.VNode("device:pad", "device", "pad", ref=graphview.NodeRef(kind="gamepad", primary=True))
     imgui.new_frame()
     imgui.begin("side", None)
-    ui_graph._node_side(panel, st, st["view"], ui_routing.router_of(panel), n)
+    ui_graph._node_side(panel, st, st["view"], n)
     imgui.end()
     imgui.end_frame()
 
@@ -427,6 +426,11 @@ def _kinect_node(dev) -> graphview.VNode:
     return graphview.VNode(f"device:{dev.role}", "device", dev.role, ref=dev)
 
 
+def _drawn(n: graphview.VNode) -> graphview.VNode:
+    """Node `n` as the graph read hands the page: its `ref` the object's words."""
+    return graphview.values(graphview.View(nodes=[n])).nodes[0]
+
+
 @pytest.fixture()
 def kinect_rig(tmp_path):
     with build_rig(tmp_path) as r:
@@ -441,7 +445,7 @@ def _node_side(rig, n) -> None:
     st = ui_graph._state(rig.panel)
     imgui.new_frame()
     imgui.begin(PANE_WINDOW)
-    ui_graph._node_side(rig.panel, st, st["view"], None, n)       # must not raise
+    ui_graph._node_side(rig.panel, st, st["view"], n)       # must not raise
     imgui.end()
     imgui.end_frame()
 
@@ -455,12 +459,14 @@ def test_only_an_enabled_kinect_node_reaches_the_kinect_pane(kinect_rig, monkeyp
     for kind in ("gamepad", "midi", "hands", "osc", "cloud", ""):
         n = graphview.VNode(f"device:{kind or 'x'}", "device", kind or "x",
                             ref=NS(kind=kind, io=None))
-        _node_side(rig, n)
+        _node_side(rig, _drawn(n))
     assert calls == []
     assert ui_kinect.is_kinect_node(_kinect_node(Dev()))
     assert not ui_kinect.is_kinect_node(graphview.VNode("render:acid.1", "render", "acid", ref=Dev()))
-    _node_side(rig, _kinect_node(Dev()))
-    assert len(calls) == 1
+    dev = Dev()
+    rig.panel.devices = devices.DeviceRegistry(devices=[dev])
+    _node_side(rig, _drawn(_kinect_node(dev)))
+    assert calls == [dev]
 
     calls.clear()
     reg = devices.DeviceRegistry([{"role": "room", "kind": "kinect", "enabled": False}],
@@ -469,7 +475,8 @@ def test_only_an_enabled_kinect_node_reaches_the_kinect_pane(kinect_rig, monkeyp
     assert off.kind == "kinect" and not hasattr(off, "telemetry")
     n = graphview.device_node(off)[0]
     assert not ui_kinect.is_kinect_node(n)
-    _node_side(rig, n)
+    rig.panel.devices = reg
+    _node_side(rig, _drawn(n))
     assert calls == []
 
 

@@ -14,19 +14,19 @@ from support.graphview import views
 from support.loadable import have_channels
 from support.media_channels import EIGHT
 from support.modulator_wiring import rig as wiring_rig
-from support.node_desk import pick_node
+from support.node_desk import client_on, pick_node
 from support.node_desk import rig as desk_rig  # noqa: F401
 from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 from wiredframe import Shows
 
-from hyperspace import devices, graphview, kinect, ui_graph
+from hyperspace import devices, graphview, kinect, ui_client, ui_graph, ui_graph_layout
 from hyperspace import graph as G
 from hyperspace.fx import FxState
 from hyperspace.outputs import Switches
 from hyperspace.params import Registry, declare_nodes
 from hyperspace.routing import Binding
-from hyperspace.surface import effects
+from hyperspace.surface import Command, effects
 
 from ._2 import build, every_file, node_mode_view, owner_of, pane_words, thru
 from ._3 import list_analyzer
@@ -137,7 +137,7 @@ def test_the_canvas_has_one_node_per_channel_the_patch_has(shell_rig, monkeypatc
     # a channel is the patch's own (no lock on its title), as a modifier or an LFO is
     assert not any(graphview.outside(n) for n in chans)
     assert not [n.id for n in view.nodes if n.kind in ("lfo", "modifier") and graphview.outside(n)]
-    lay = graphview.layout(view, collapsed=lambda nid: True)
+    lay = ui_graph_layout.layout(view, collapsed=lambda nid: True)
     assert [n.id for n in chans if n.id in lay.nodes] == [n.id for n in chans]
     assert not hasattr(lay, "lines")
 
@@ -164,7 +164,7 @@ def test_the_canvas_has_one_node_per_channel_the_patch_has(shell_rig, monkeypatc
     assert graphview.spec_name("rout:channel.e", g) == ("channel.e", None)  # not in the graph
 
     # the page draws a channel the picker makes, and every one the patch has
-    assert ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "channel") is None
+    assert ui_graph.add_render(rig.panel, "channel") is None
     frame(rig.panel, "graph")
     frame(rig.panel, "graph")
     drawn = drawn_ids(rig, monkeypatch)
@@ -345,7 +345,7 @@ def test_a_connected_kinect_is_drawn_with_no_cable(shell_rig, monkeypatch):  # n
         st["patch_only"] = True                     # the app's default (the tests' fixtures turn it off)
         for _ in range(4):
             frame(rig.panel, "graph")
-        assert st["view"].spec is not None, "a loadable patch is open"
+        assert st["view"].loaded, "a loadable patch is open"
         assert "device:room" in graphview.patch_only(st["view"])
         assert "n:device:room" in st["names"].values()                   # on the canvas
     finally:
@@ -384,7 +384,7 @@ def test_collapsed_ends_bundle_their_cables_and_expanding_shows_each(
     assert ui_graph._bundle_colour(saved[0]) is not ui_graph.KIND_COLOURS[NM]
     # a saved bundle in the pane still says expand
     other = next(b for b in bundles if not ui_graph._node_mode_roles(b))
-    said = pane_words(shell_rig.panel, view, ("bundle", other), monkeypatch, rig.nd1)
+    said = pane_words(shell_rig.panel, view, ("bundle", other), monkeypatch, client_on(rig))
     assert any(graphview.EXPAND_TO_EDIT in s for s in said)
     assert graphview.LEAVE_WORDS not in said
 
@@ -429,7 +429,7 @@ def test_an_expanded_node_folds_its_unpatched_ports_into_sections():
     assert graphview.sections(n) == ["a", "b"]
     assert [p.id for p in graphview.visible(n)] == ["out", "a1"]
     assert [p.id for p in graphview.visible(n, {("n", "a")})] == ["out", "a1", "a2"]
-    assert graphview.height(n) == (graphview.HEAD_H + graphview.BAND_AIR
+    assert ui_graph_layout.height(n) == (graphview.HEAD_H + graphview.BAND_AIR
                                    + graphview.ROW_H * (2 + 2))
     # a section's ports scattered among the others are drawn together, under one header
     n.ports.append(P("a3", "a3", "in", param="a3", group="a", patched=True))
@@ -450,8 +450,8 @@ def test_a_drop_onto_a_wire_the_page_strokes_is_measured_along_its_points():
                                [(0.0, 0.0, 200.0, 100.0), (-500.0, 0.0, -300.0, 100.0)])
     over = min(track, key=lambda at: at[1])
     assert over[1] < 0.0                                        # it passes over both nodes
-    assert graphview.cable_near(view, pins, over, curves={"c": track}) is view.cables[0]
-    assert graphview.cable_near(view, pins, over) is None
+    assert ui_graph_layout.cable_near(view, pins, over, curves={"c": track}) is view.cables[0]
+    assert ui_graph_layout.cable_near(view, pins, over) is None
 
 
 def test_a_drop_where_two_wires_share_a_line_chooses_neither():
@@ -519,3 +519,49 @@ def test_every_node_starts_collapsed_and_the_state_is_saved_nowhere(shell_rig): 
                       default=str) == saved
     ui_graph.expand_all(st, view, False)
     assert all(ui_graph.collapsed(st, n.id) for n in view.nodes)
+
+
+def test_copy_on_an_effect_node_of_the_read_holds_its_instance(shell_rig, monkeypatch):  # noqa: F811
+    """⌘C with an effect's node selected holds the effect instance, its node as the graph
+    read hands it (its `ref` the effect's words, not the render node)."""
+    from imgui_bundle import imgui
+    panel = shell_rig.panel
+    frame(panel, "graph")
+    st = ui_graph._state(panel)
+    view = graphview.values(graphview.View(nodes=[
+        graphview.VNode("render:acid.1", "render", "acid 1", ref=G.Effect("acid.1"))]))
+    monkeypatch.setattr(ui_graph, "_chord", lambda key: key == imgui.Key.c)
+    monkeypatch.setattr(ui_graph, "_selection", lambda _st, v: ("node", v.node("render:acid.1")))
+    ui_graph._copy_paste(panel, st, view)
+    assert st["clip"] == {"of": "acid.1", "nid": "render:acid.1"}
+    assert st["said"] == ui_graph.COPIED.format(of="acid.1")
+
+
+def test_a_picture_cable_of_the_read_names_its_wire(shell_rig):  # noqa: F811
+    """A spawn dropped on a picture cable names the cable as the section does, by its
+    wire's ends, not the canvas's pins."""
+    frame(shell_rig.panel, "graph")
+    c = next(c for c in ui_graph._state(shell_rig.panel)["view"].cables
+             if c.kind == "render" and c.ref is not None)
+    assert ui_graph.cable_ends(c) == (c.ref.src, c.ref.dst) != (c.src_port, c.dst_port)
+
+
+def test_a_drags_refusal_keeps_the_frames_read_and_a_landing_drops_it(shell_rig, monkeypatch):  # noqa: F811
+    """A value drag asks its refusal every frame (a dry ``connect``): that reads the
+    graph no second time. A cable that lands is read again."""
+    panel = shell_rig.panel
+    frame(panel, "graph")
+    client = ui_client.of(panel)
+    asks = []
+    real = client.api.graph
+    monkeypatch.setattr(client.api, "graph", lambda by, opened=(): (asks.append(1), real(by, opened))[1])
+    view = ui_graph.view_of(panel)
+    p = next(q for q in shell_rig.reg if q.modulatable and not q.alias
+             and ui_graph.view_of(panel).pins.get(f"mod:{q.id}"))
+    for _ in range(3):                      # the drag's frames
+        client.would(Command("connect", f"mod:{p.id}", {"from": "out:lane@analyzer:3"}))
+        assert ui_graph.view_of(panel) is view
+    assert asks == []
+    ui_graph.connect(panel, "out:lane@analyzer:3", f"mod:{p.id}")
+    assert any(c.dst_port == f"mod:{p.id}" for c in ui_graph.view_of(panel).cables)
+    assert len(asks) == 1

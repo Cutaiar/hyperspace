@@ -39,8 +39,9 @@ from typing import Any
 
 from imgui_bundle import imgui
 
-from . import gamepad, ui, ui_pad_lab, ui_pad_nvg
+from . import ui, ui_pad_lab, ui_pad_nvg
 from .pads import gesture, models
+from .pads import lanes as padlanes
 from .pads.lanes import control_name
 
 VIEWS = ("map", "faithful", "lanes", "cockpit")
@@ -148,12 +149,12 @@ def read(pad: dict[str, Any] | None) -> Reading:
     """The pad as the views read it, from the pad window's read of it
     (`gamepads.reading`; None, no pad) — whatever it lacks left empty."""
     if pad is None:
-        return Reading(axes=dict(zip(gamepad.LANES, gamepad.LANE_RESTS, strict=True)))
+        return Reading(axes=dict(zip(padlanes.LANES, padlanes.LANE_RESTS, strict=True)))
     touch, motion = _nan(pad["touch"]), _nan(pad["motion"])
     return Reading(
         on=pad["on"], model=models.MODELS.get(pad["model"]) if pad["model"] else None,
         down=frozenset(pad["down"]), hat=pad["hat"],
-        axes=dict(zip(gamepad.LANES, pad["lanes"], strict=True)),
+        axes=dict(zip(padlanes.LANES, pad["lanes"], strict=True)),
         touch=dict(zip(gesture.TOUCH_LANES, touch, strict=True)) if touch is not None else None,
         motion=(dict(zip(gesture.MOTION_LANES, motion, strict=True))
                 if motion is not None else None),
@@ -252,10 +253,10 @@ def _lane_rows(r: Reading, routed=frozenset()) -> list[tuple]:
     out.append(("triggers", [(f"axis:{n}", r.glyph(n, n), r.axes[n], 0.0, False)
                              for n in ("LT", "RT") if has(n)]))
     dials = [(f"axis:{n}", "", r.axes.get(n, 0.0), 0.0, False)
-             for n in gamepad.DIAL_LANES if f"axis:{n}" in routed]
+             for n in padlanes.DIAL_LANES if f"axis:{n}" in routed]
     if dials:
         out.append(("stick directions", dials))
-    hats = [(f"hat:{n}", g, 1.0 if r.hat & gamepad.HATS[n] else 0.0, 0.0, False)
+    hats = [(f"hat:{n}", g, 1.0 if r.hat & padlanes.HATS[n] else 0.0, 0.0, False)
             for n, g in (("N", "↑"), ("E", "→"), ("S", "↓"), ("W", "←"))
             if has(f"{models.HAT_PREFIX}{n}")]
     if hats:
@@ -266,20 +267,20 @@ def _lane_rows(r: Reading, routed=frozenset()) -> list[tuple]:
         if not models.control_free(model, name):
             return 0
         hat = name.removeprefix(models.HAT_PREFIX)
-        return (int(bool(r.hat & gamepad.HATS[hat])) if hat != name and hat in gamepad.HATS
+        return (int(bool(r.hat & padlanes.HATS[hat])) if hat != name and hat in padlanes.HATS
                 else int(name in r.down))
     # each one lane, one degree of freedom: the model's, and any a row names
     shown = list(models.natural_pairs(model))
     for s in sorted(routed):
         scheme, _, addr = s.partition(":")
-        pair = models.pair_of(addr) if scheme == gamepad.PAIR_SCHEME else None
+        pair = models.pair_of(addr) if scheme == padlanes.PAIR_SCHEME else None
         if pair is not None and pair not in shown:
             shown.append(pair)
-    pairs = [(f"{gamepad.PAIR_SCHEME}:{a}/{b}", models.pair_label(model, a, b),
+    pairs = [(f"{padlanes.PAIR_SCHEME}:{a}/{b}", models.pair_label(model, a, b),
               0.5 + 0.5 * (pole(a) - pole(b)), 0.5, True) for a, b in shown]
     if pairs:
         out.append(("pairs", pairs))
-    names = list(gamepad.BUTTONS)
+    names = list(padlanes.BUTTONS)
     for cap, extra in (("touch", ("TOUCH",)), ("back", ("LP", "RP")), ("fn", ("LFN", "RFN"))):
         if r.has(cap):
             names += list(extra)
@@ -308,9 +309,9 @@ def _lane_rows(r: Reading, routed=frozenset()) -> list[tuple]:
             ("gyro y", f"{gy:+.0f}°/s", u(gy, g_fs), 0.5, True),
             ("gyro z", f"{gz:+.0f}°/s", u(gz, g_fs), 0.5, True)]))
     for scheme, names_, rests, bip, have in (
-            (gamepad.TOUCH_SCHEME, gesture.TOUCH_LANES, gesture.TOUCH_RESTS,
+            (padlanes.TOUCH_SCHEME, gesture.TOUCH_LANES, gesture.TOUCH_RESTS,
              gesture.TOUCH_BIPOLAR, r.touch),
-            (gamepad.MOTION_SCHEME, gesture.MOTION_LANES, gesture.MOTION_RESTS,
+            (padlanes.MOTION_SCHEME, gesture.MOTION_LANES, gesture.MOTION_RESTS,
              gesture.MOTION_BIPOLAR, r.motion)):
         if not r.has(scheme):
             continue
@@ -347,7 +348,7 @@ def _lane_rows(r: Reading, routed=frozenset()) -> list[tuple]:
 
 def _routed(says) -> frozenset:
     """The stick-direction lanes a row maps, and the pairs a row names."""
-    return frozenset(s for s in (f"axis:{n}" for n in gamepad.DIAL_LANES)
+    return frozenset(s for s in (f"axis:{n}" for n in padlanes.DIAL_LANES)
                      if says(s)[1] is not None) | frozenset(getattr(says, "pairs", ()))
 
 

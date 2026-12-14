@@ -151,6 +151,7 @@ def test_the_meta_stack_latches_by_the_same_rule(rig):
     change(rig.reg, META)
     go(rig)
     here_is_meta(rig, False)
+    undo.by_hand(True)   # each change the person's own
     change(rig.one.reg)  # the deck takes the focus
     go(rig)
     moved, steps = q.base, len(m.stack)
@@ -160,6 +161,7 @@ def test_the_meta_stack_latches_by_the_same_rule(rig):
     refused_on(m, "undo", "on the meta controller")
     assert q.base == moved and len(m.stack) == steps
 
+    undo.by_hand(True)
     rig.reg["desk.slew"].step(1)
     go(rig)
     press(rig)

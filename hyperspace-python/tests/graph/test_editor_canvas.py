@@ -70,7 +70,8 @@ def test_the_pad_nodes_details_draw_the_pad(rig, monkeypatch):
         imgui.new_frame()
         imgui.begin("side")
         ui_graph._side(panel, st, st["view"],
-                       ("node", graphview.VNode(f"device:{role}", "device", role, [port], ref=dev)))
+                       ("node", graphview.VNode(f"device:{role}", "device", role, [port],
+                                                ref=graphview.node_ref(dev, panel.pad))))
         imgui.end()
         imgui.end_frame()
         assert drew == want, role

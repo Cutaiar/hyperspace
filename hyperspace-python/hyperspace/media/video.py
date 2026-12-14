@@ -44,8 +44,6 @@ from . import pool, proxy
 from .frame import CAP_FILE, MediaFrame, to_rgba
 from .source import FETCHING, READY, Latest, error
 
-VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".gif", ".avi"}
-
 PROXY_MAX_S = 600.0     # longer clips get no proxy
 SEQUENTIAL_S = 1.0      # moving forward this far or less: decode on, no seek
 _IDLE_S = 0.05

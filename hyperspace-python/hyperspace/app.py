@@ -2579,11 +2579,10 @@ def main(argv: list[str] | None = None) -> None:
         # the outputs hook returned
         if output is None:
             raise RuntimeError("Deck.build: the panel hook needs the outputs hook's Output")
-        panel = Panel(control, audio, s, renderer, library.install, registry=reg, library=library)
+        panel = Panel(control, audio, library.install, registry=reg, library=library)
         panels.append(panel)
         panel.graph_start_zoom = placement.window_zoom(glfw, ctrl_win)
-        panel.clock, panel.lfos = clock, lfos     # the head's tempo controls, the deck's LFOs
-        panel.envs, panel.seq = envs, seq         # what a SEQ page draws
+        panel.clock = clock                    # the head's tempo controls
         panel.output = output
         panel.outputs = slots                  # the OUTPUT page: a block per output
         panel.publish_home = None if args.laptop else home   # MEDIA ▸ Live's NDI out, this Mac's
@@ -2603,8 +2602,6 @@ def main(argv: list[str] | None = None) -> None:
         # `panel` and `hand_settings` are what those hooks returned
         if panel is None:
             raise RuntimeError("Deck.build: the devices hook needs the panel hook's Panel")
-        panel.learn = learn
-        panel.router = router                  # the ROUTING page edits the live table
         # the devices (devices.py): the pad, MIDI, the hands and
         # the bridge, each opened behind its `[[devices]]` entry (the default
         # list when there is none), polled by `frame` through the registry. What
@@ -2667,9 +2664,7 @@ def main(argv: list[str] | None = None) -> None:
     hand_settings, output, panel = made.hands, made.outputs, made.panel
     device_reg, dream_io, awake, segmenters = made.devices
     s, reg, router = deck.view, deck.reg, deck.router
-    clock, loaded_patch, undo_obj = deck.clock, deck.loaded_patch, deck.undo
-    panel.undo = undo_obj              # the footer's message slot
-    panel.deck = deck                  # beside its handles; they read through it
+    clock, loaded_patch = deck.clock, deck.loaded_patch
     # deck 2: its own look over the same meta controller, sources and
     # clock, and a renderer of its own states on the render context (which is
     # not current here: the control window's is). Nothing points at it: no
@@ -2704,8 +2699,7 @@ def main(argv: list[str] | None = None) -> None:
     # the patches' thumbnails: a save's picture of its deck, to the file beside the patch
     patch_thumbs = PatchThumbs(library, lambda: meta.decks, Snapshot(ctx))
     panel.fade = fade                  # the SYSTEM page's second GPU block
-    panel.pointer = library.pointer = meta.panel_pointer
-    panel.meta_undo = meta.undo        # the footer's message slot, beside the deck's
+    library.pointer = meta.panel_pointer
     panel.meta = meta                  # GRAPH's head: the deck it shows, the two verbs
     # the playlist: ticked by the meta controller, said in its pane section
     meta.playing = panel.playing = playlist.Playing(meta, library, fade)
@@ -2727,6 +2721,8 @@ def main(argv: list[str] | None = None) -> None:
     api.recorder, api.home = panel.recorder, panel.publish_home
     api.output = panel.output               # the render window's overlay, which OUTPUT reads
     api.fade = fade                         # the SYSTEM page's GPU blocks (`status`)
+    # GRAPH's canvas pictures (`pictures`): what lies behind the canvas, and the inset
+    api.preview, api.monitor = getattr(panel, "preview", None), getattr(panel, "monitor", None)
     device_reg.clients = control_api.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, device_reg.clients, meta.panel_pointer,
@@ -2877,6 +2873,7 @@ def main(argv: list[str] | None = None) -> None:
         outputs=lambda: [(label, o.backend.window_state(o.win)) for label, o in opened()])
     panel.watchdog, panel.render_watch = watchdog, render_watch
     api.watchdog = watchdog                 # the SYSTEM page's stall line (`status`)
+    api.render_watch = render_watch         # the red banner (`alerts`) and its dismiss
 
     def dream_check(on: Deck, name: str | None) -> None:
         # a loadable patch that asks for the dream — the dream effect in its

@@ -9,11 +9,12 @@ import json
 from types import SimpleNamespace as NS
 
 import pytest
+from support.graph_edit import panel_edit
 from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import patches, ui_client, ui_graph, undo
-from hyperspace.library import Marks
+from hyperspace.library import Marks, layout_map
 
 from ._5 import PLACES, RUN, drag_rig, drag_to, node_box
 
@@ -31,7 +32,7 @@ def _other(rig):
 
 
 def _placed(panel, owner) -> dict:
-    return ui_client.layout_of(panel).placed(owner)
+    return ui_client.layout_of(panel).placed(layout_map(owner))
 
 
 def _undo(rig) -> undo.Undo:
@@ -98,7 +99,7 @@ def test_a_node_another_client_spawns_lands_where_the_engine_suggests_on_both_pa
     (rig.lib.home / PATCHES).mkdir(exist_ok=True)
     (rig.lib.home / PATCHES / "wash.json").write_text(ACID_WASH.read_text())
     # the edit layer as a client with no layout uses it: no panel's hand in it
-    e = ui_graph.group_edit(rig.panel)
+    e = panel_edit(rig.panel, step=False)
     landing = patches.spawn(rig.lib.read_patch("wash"),
                             patches.Host.of(pre.graph.spec, e.table, pre.banks()),
                             (1200.0, 40.0), patch="wash")
@@ -168,9 +169,9 @@ def test_undoing_a_load_brings_back_each_panels_arrangement(rig, monkeypatch):
 def test_a_place_the_engine_gives_a_node_again_is_taken_over_the_panels_old_one():
     owner = NS(layout={"render:acid.2": [0, 0]}, layout_serial=1)
     mine = ui_client.Layout()
-    mine.put(owner, "render:acid.2", (40, 50))
-    mine.forget(owner, ["render:wobble.1"])
-    assert mine.placed(owner) == {"render:acid.2": [40, 50]}
+    mine.put(layout_map(owner), "render:acid.2", (40, 50))
+    mine.forget(layout_map(owner), ["render:wobble.1"])
+    assert mine.placed(layout_map(owner)) == {"render:acid.2": [40, 50]}
     # the node deleted, the id made again by a spawn, which places it
     owner.layout = {"render:acid.2": [700, 80], "render:wobble.1": [900, 80]}
-    assert mine.placed(owner) == owner.layout
+    assert mine.placed(layout_map(owner)) == owner.layout

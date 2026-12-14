@@ -7,7 +7,10 @@ from support.node_desk import pick_node
 from support.node_desk import rig as desk_rig  # noqa: F401
 from support.paired_axes import clear_pad_rows
 from support.paired_axes import rig as pad_rig  # noqa: F401
-from support.ui_shell import rig  # noqa: F401
+from support.ui_shell import (
+    deck_of,
+    rig,  # noqa: F401
+)
 
 from hyperspace import graphview, ui_graph, ui_routing
 from hyperspace.learn import Learn
@@ -41,7 +44,7 @@ def _route_end_moved(rig):  # noqa: F811
 
 def _add_route(rig):  # noqa: F811
     panel = rig.panel
-    table = ui_routing.router_of(panel).table
+    table = deck_of(panel).router.table
     assert ui_routing.add_route(panel, "band.analyzer.gain") is None
     assert not table.routes_to("band.analyzer.gain")
     assert ui_routing._state(panel)["error"]
@@ -56,7 +59,7 @@ def _route_from_items(rig):  # noqa: F811
 def _pickers(rig):  # noqa: F811
     panel, reg = rig.panel, rig.reg
     for offered in (ui_routing._targets(panel), ui_routing._desk_targets(panel)):
-        assert offered and not [p for p in offered if part_of(p) == "shared_meta"]
+        assert offered and not [p for p in offered if part_of(reg[p["id"]]) == "shared_meta"]
     gain = reg["band.analyzer.gain"]
     assert not ui_routing.route_target(gain) and not ui_routing.desk_target(gain)
     assert ui_routing.pad_target(gain)

@@ -14,20 +14,36 @@
 - ``publish``: one line per output published out (`publish.lines`).
 - ``desk_log``: the desk's last presses, newest first (`midi.DeskLog.lines`).
 
-The reloader, the watchdog and the fade are the app's, handed to the surface
+`wants(surface, deck)` is what the loaded patch wants that this environment
+lacks, as GRAPH's head, the PRESET strip and OUTPUT say it: ``chip``, "2
+devices missing" (`devices.missing_chip`; None while every wanted device is
+there), ``lines``, one per device lacking (`devices.want_lines`), and
+``windows``, one per output window the patch wires or cuts that nothing
+shows here (`graphview.wanted_windows`, `graphview.WINDOW_WANTED`).
+
+`alerts(surface, deck)` is what the control window's red banner says: the
+render watch's lines (`watchdog.RenderWatch.alerts`: a live render error or
+stall, and the warnings it keeps until dismissed) and whether it keeps any
+to dismiss. `dismiss(surface, deck)` is the ``dismiss`` verb's landing: the
+render watch lets its kept lines go, a live error or stall staying.
+`dream_rate(deck)` is the dream worker's steps a second, 0.0 with none.
+
+The reloader, the watchdog, the render watch and the fade are the app's, handed to the surface
 (`Surface.reloader` …); a surface of one deck and no meta controller reads
-the deck's own. Imports `devices`, `media.publish`, `pointer` and the
-package's `media` (`handle`); the watchers, renderers and the device list are
+the deck's own. Imports `devices`, `graphview`, `media.publish`, `pointer`, the
+package's `media` (`handle`) and `refusal`; the watchers, renderers and the device list are
 duck-typed."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
-from .. import devices
+from .. import devices, graphview
 from ..media import publish
 from ..pointer import deck_number
 from .media import handle
+from .refusal import REFUSED, Refusal
 
 ANALYZER_INDENT = "    ↳ "     # an analyzer's line under the source it listens to
 
@@ -139,3 +155,59 @@ def read(surface: Any, deck: Any) -> dict[str, Any]:
         "publish": publish.lines(handle(surface, deck, "outputs")),
         "desk_log": desk_log_lines(_midi(deck, registry)),
     }
+
+
+def wants(surface: Any, deck: Any) -> dict[str, Any]:
+    """What `deck`'s loaded patch wants that this environment lacks (see the module)."""
+    registry = surface._held(deck)[1]
+    table = getattr(getattr(deck, "router", None), "table", None)
+    ws = (devices.wants(table, registry) if hasattr(registry, "lines") and table is not None
+          else [])
+    lp = getattr(deck, "loaded_patch", None)
+    windows: list[str] = []
+    if lp is not None:
+        spec = getattr(getattr(lp, "graph", None), "spec", None)
+        # (one that has a slot and nothing to show it, as an empty slot has no `missing`, wants one)
+        slots = handle(surface, deck, "outputs") or ()
+        have = {sl.n for sl in slots if getattr(sl, "drawn", sl.opened) or sl.missing}
+        windows = [graphview.WINDOW_WANTED.format(n=n)
+                   for n in graphview.wanted_windows(spec, getattr(lp, "bus", None))
+                   if n not in have]
+    return {"chip": devices.missing_chip(ws), "lines": devices.want_lines(ws), "windows": windows}
+
+
+def alerts(surface: Any, deck: Any) -> dict[str, Any]:
+    """The red banner's ``lines`` from the render watch, and whether it keeps
+    any a dismiss lets go (``dismissible``); none with no render watch. A
+    render watch that raises is said as a line: the banner never takes the
+    panel down."""
+    rw = handle(surface, deck, "render_watch")
+    if rw is None:
+        return {"lines": [], "dismissible": False}
+    try:
+        lines = [str(x) for x in rw.alerts()]
+    except Exception as e:  # noqa: BLE001 — said on the banner, never raised into the panel
+        lines = [f"render watch: {type(e).__name__}: {e}"[:160]]
+    return {"lines": lines, "dismissible": bool(getattr(rw, "dismissible", False))}
+
+
+def dismiss(surface: Any, deck: Any) -> Callable[[], dict[str, Any]] | Refusal:
+    """The ``dismiss`` verb on `deck`: the render watch's kept lines let go
+    (`RenderWatch.dismiss`); refused with no render watch."""
+    rw = handle(surface, deck, "render_watch")
+    if rw is None or not callable(getattr(rw, "dismiss", None)):
+        return Refusal(REFUSED, f"{surface.words(deck)} has no render watch to dismiss")
+
+    def land() -> dict[str, Any]:
+        rw.dismiss()
+        return {"verb": "dismiss"}
+    return land
+
+
+def dream_rate(deck: Any) -> float:
+    """The steps the dream worker on `deck`'s renderer finished in the last
+    second (its ``stats()["hz"]``); 0.0 with no worker."""
+    worker = getattr(getattr(getattr(deck, "renderer", None), "fx", None), "dream_source", None)
+    stats = getattr(worker, "stats", None)
+    said = stats() if callable(stats) else None
+    return float(said.get("hz", 0.0)) if isinstance(said, dict) else 0.0
