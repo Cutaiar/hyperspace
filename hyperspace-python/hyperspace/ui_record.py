@@ -44,19 +44,19 @@ from typing import Any
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client, ui_kit, ui_tempo
+from . import ui, ui_block, ui_client, ui_kit
 from .surface import Command
 
 PAD_W = 116.0         # the pad, px
-BLOCK_H = ui_tempo.BLOCK_H
-RAIL_W = ui_tempo.RAIL_W
-RAIL_GAP = ui_tempo.RAIL_GAP
-RAIL_STEP_GAP = ui_tempo.RAIL_STEP_GAP
+BLOCK_H = ui_block.BLOCK_H
+RAIL_W = ui_block.RAIL_W
+RAIL_GAP = ui_block.RAIL_GAP
+RAIL_STEP_GAP = ui_block.RAIL_STEP_GAP
 BLOCK_W = PAD_W + RAIL_GAP + RAIL_W
-LINE_H = ui_tempo.LINK_H      # the line's row under the pad and the rail
-LINE_GAP = ui_tempo.LINK_GAP
-PAD_ROUND = ui_tempo.PAD_ROUND
-PAD_INSET = ui_tempo.PAD_INSET
+LINE_H = ui_block.FOOT_H      # the line's row under the pad and the rail
+LINE_GAP = ui_block.FOOT_GAP
+PAD_ROUND = ui_block.PAD_ROUND
+PAD_INSET = ui_block.PAD_INSET
 TIME_PX = 28.0        # the running time on the pad
 DISC_R = 11.0         # the record disc, idle
 RING_R = 17.0         # …and the ring around it
@@ -136,7 +136,7 @@ def block(panel) -> None:
 
 
 def _face(role: str):
-    return ui_tempo._face(role)
+    return ui._FONTS.get(role) or imgui.get_font()
 
 
 def _fade(c: imgui.ImVec4, a: float) -> imgui.ImVec4:
@@ -162,12 +162,12 @@ def pad(panel, rec: dict[str, Any]) -> None:
     glow = pulse(rec["elapsed"]) if rec["on"] else 1.0
     dl = imgui.get_window_draw_list()
     lo, hi = pos, imgui.ImVec2(pos.x + PAD_W, pos.y + BLOCK_H)
-    ground = _mix(ui_tempo.SURFACE, ui.RED, TINT if lit else 0.0)
+    ground = _mix(ui_block.SURFACE, ui.RED, TINT if lit else 0.0)
     dl.add_rect_filled(lo, hi, ui.u32(ground), PAD_ROUND)
     if lit:
         edge = _mix(ui.LINE, ui.RED, glow)
     else:
-        edge = ui_tempo.BEAT_EDGE if hot else ui.LINE
+        edge = ui_block.HOT_EDGE if hot else ui.LINE
     dl.add_rect(lo, hi, ui.u32(edge), PAD_ROUND, 1.5)
     micro = _face("micro")
     x0, y0 = pos.x + PAD_INSET.x, pos.y + PAD_INSET.y
@@ -249,7 +249,7 @@ def _audio_chip(panel, rec: dict[str, Any], size) -> None:
     """The sound: lit words (an icon on the kit) when the recording takes
     one; a click opens every sound to pick from."""
     client, sound = _client(panel), bool(rec["audio"])
-    color = ui.TEXT if sound else ui_tempo.ACCENT
+    color = ui.TEXT if sound else ui_block.ACCENT
     if ui_kit.ready():
         hit = ui.chip(f"sound##{AUDIO}", size, icon="audio_lines", color=color)
     else:

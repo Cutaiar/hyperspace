@@ -41,23 +41,23 @@ from typing import Any
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client, ui_kit, ui_tempo
+from . import ui, ui_block, ui_client, ui_kit
 from .surface import Command
 
 TILE_W = 78.0         # a deck's tile, px
 TILE_GAP = 6.0        # px between the two tiles
-BLOCK_H = ui_tempo.BLOCK_H
+BLOCK_H = ui_block.BLOCK_H
 RAIL_W = 56.0         # the rail: what the seconds' value box needs
-RAIL_GAP = ui_tempo.RAIL_GAP
-RAIL_STEP_GAP = ui_tempo.RAIL_STEP_GAP
+RAIL_GAP = ui_block.RAIL_GAP
+RAIL_STEP_GAP = ui_block.RAIL_STEP_GAP
 TILES_W = 2 * TILE_W + TILE_GAP
 BLOCK_W = TILES_W + RAIL_GAP + RAIL_W
-FADER_GAP = ui_tempo.LINK_GAP     # px between the tiles and the fader's row
-PAD_ROUND = ui_tempo.PAD_ROUND
-PAD_INSET = ui_tempo.PAD_INSET
+FADER_GAP = ui_block.FOOT_GAP     # px between the tiles and the fader's row
+PAD_ROUND = ui_block.PAD_ROUND
+PAD_INSET = ui_block.PAD_INSET
 AIR_PX = 16.0         # "on air" / "off air" on a tile
 DOT_R = 3.5           # the on-air dot in a tile's corner
-SEG_H = ui_tempo.SEG_H            # the mix bar along a tile's foot
+SEG_H = ui_block.SEG_H            # the mix bar along a tile's foot
 
 XFADE = "output.xfade"
 XFADE_S = "output.xfade_s"
@@ -177,7 +177,7 @@ def block(panel, to: Callable[[int], None]) -> None:
 
 
 def _face(role: str):
-    return ui_tempo._face(role)
+    return ui._FONTS.get(role) or imgui.get_font()
 
 
 # ---------------------------------------------------------------- a deck's tile
@@ -194,8 +194,8 @@ def tile(decks: dict[str, Any], i: int, x: float | None) -> bool:
     hot = imgui.is_item_hovered()
     dl = imgui.get_window_draw_list()
     lo, hi = pos, imgui.ImVec2(pos.x + TILE_W, pos.y + BLOCK_H)
-    dl.add_rect_filled(lo, hi, ui.u32(ui.RED if lit else ui_tempo.SURFACE), PAD_ROUND)
-    edge = ui.RED if lit else (ui_tempo.BEAT_EDGE if hot else ui.LINE)
+    dl.add_rect_filled(lo, hi, ui.u32(ui.RED if lit else ui_block.SURFACE), PAD_ROUND)
+    edge = ui.RED if lit else (ui_block.HOT_EDGE if hot else ui.LINE)
     dl.add_rect(lo, hi, ui.u32(edge), PAD_ROUND, 1.5)
     sub = ui.TEXT if lit else ui.DIM
     micro = _face("micro")
@@ -215,7 +215,7 @@ def tile(decks: dict[str, Any], i: int, x: float | None) -> bool:
     if x is not None:                       # how much of the mix this deck is
         sy = pos.y + BLOCK_H - PAD_INSET.y - SEG_H
         dl.add_rect_filled(imgui.ImVec2(x0, sy), imgui.ImVec2(x0 + inner, sy + SEG_H),
-                           ui.u32(ui_tempo.PRESSED_SEG if lit else ui.LINE), SEG_H / 2)
+                           ui.u32(ui_block.PRESSED_SEG if lit else ui.LINE), SEG_H / 2)
         w = inner * share(i, x)
         if w >= SEG_H:
             dl.add_rect_filled(imgui.ImVec2(x0, sy), imgui.ImVec2(x0 + w, sy + SEG_H),

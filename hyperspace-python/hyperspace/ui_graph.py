@@ -365,7 +365,7 @@ TOGGLE_TIP = ("Shut the side pane: the canvas has the whole page (⌘B)",
               "Open the side pane (⌘B)")            # while open, while shut
 WIDE = 720.0             # …which is this wide; narrower, the selection goes below
 TEMPO_GAP = 12.0         # px between the head's rows and its blocks, and between two blocks (`_head`)
-HEAD_ROWS_MIN = 2 * (ui_tempo.BLOCK_W + TEMPO_GAP)   # px the head's rows keep beside its blocks
+HEAD_ROWS_MIN = 460.0    # px the head's rows keep beside its blocks
 CARD_PAD = 8.0           # px between a head block's card and the block on it
 CARD_ROUND = 10.0        # a card's corners: squarer than the pads on it
 CARD_FILL = imgui.ImVec4(0.058, 0.058, 0.066, 1.0)   # a card's ground: between the page's and a pad's
@@ -1795,9 +1795,11 @@ def blocks_w(widths) -> float:
     return sum(widths) + TEMPO_GAP * max(len(widths) - 1, 0)
 
 
-def blocks_beside(width: float, blocks: float = ui_tempo.BLOCK_W) -> bool:
-    """Do the head's blocks, `blocks` px of them, sit beside the head's rows:
-    where they and their gap leave the rows `HEAD_ROWS_MIN`."""
+def blocks_beside(width: float, blocks: float | None = None) -> bool:
+    """Do the head's blocks, `blocks` px of them (None: the clock's alone),
+    sit beside the head's rows: where they and their gap leave the rows
+    `HEAD_ROWS_MIN`."""
+    blocks = ui_tempo.BLOCK_W if blocks is None else blocks
     return width - blocks - TEMPO_GAP >= HEAD_ROWS_MIN
 
 
