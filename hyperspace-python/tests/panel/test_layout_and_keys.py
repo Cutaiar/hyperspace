@@ -15,7 +15,7 @@ from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.undo import boot, settle
 from ui_driver import Driver
 
-from hyperspace import graphview, ui_graph, ui_graph_layout, undo
+from hyperspace import graphmodel, graphview, ui_graph, ui_graph_layout, undo
 from hyperspace.library import INSTALL_SCHEMA, LOADABLE, Marks, layout_map
 from hyperspace.routing import Binding
 
@@ -433,3 +433,96 @@ def test_a_folded_group_is_laid_out_as_one_node():
     others = [(nid, *lay.nodes[nid], ui_graph_layout.height(by[nid], collapsed=True))
               for nid in ("src", "low", "out")]
     assert apart([("group.1", *box), *others])
+
+
+def grouped_view(open_: bool = False):
+    """src → m1 → m2 → out, low → out, with m1 and m2 one group."""
+    nodes = [graphview.VNode(nid, "render", nid) for nid in ("src", "low", "m1", "m2", "out")]
+    cables = [graphview.VCable(f"c{i}", f"rout:{a}", f"rin:{b}/image", kind="render")
+              for i, (a, b) in enumerate((("src", "m1"), ("m1", "m2"), ("m2", "out"),
+                                          ("low", "out")))]
+    for n in nodes:
+        n.ports = [graphview.VPort(f"rin:{n.id}/image", "image", "in"),
+                   graphview.VPort(f"rout:{n.id}", "out", "out")]
+    view = graphview.View(nodes=nodes, cables=cables)
+    view.pins = {p.id: (n.id, p.id) for n in nodes for p in n.ports}
+    by = {n.id: n for n in nodes}
+    view.groups = [graphview.VGroup("group.1", "g", members=[by["m1"], by["m2"]], open=open_)]
+    return view
+
+
+def tall(view):
+    return lambda nid: ui_graph_layout.height(view.node(nid), collapsed=True)
+
+
+def lay_of(view):
+    return lambda on: ui_graph_layout.layout(view, collapsed=lambda nid: True,
+                                             open_groups=on).nodes
+
+
+def region_of(view, at):
+    """An open group's region over its members at `at`, title bar and all."""
+    x0, y0, x1, y1 = graphview.region(view.groups[0].rect(
+        at, lambda nid: (ui_graph_layout.FLOW_NODE_W, tall(view)(nid))))
+    return (x0, y0 - graphmodel.GROUP_BAR, x1, y1)
+
+
+def test_an_open_group_is_laid_out_as_one_block():
+    """An open group's region holds its members and nothing else, and the column after it
+    starts past its right edge."""
+    view = grouped_view(open_=True)
+    at = ui_graph_layout.layout(view, collapsed=lambda nid: True).nodes
+    x0, y0, x1, y1 = region_of(view, at)
+    assert at["m2"][0] == at["m1"][0] + graphview.COL_W          # its members by their own flow
+    assert x0 == graphview.COL_W                                 # the region, one past `src`
+    for nid in ("src", "low", "out"):
+        ax, ay = at[nid]
+        outside = (ax + ui_graph_layout.FLOW_NODE_W <= x0 or ax >= x1
+                   or ay + tall(view)(nid) <= y0 or ay >= y1)
+        assert outside, (nid, at[nid], (x0, y0, x1, y1))
+    assert at["out"][0] > x1
+
+
+def test_opening_a_group_makes_room_and_folding_gives_it_back():
+    """A group that opens moves every node by what the layout moves it, its region's corner
+    where its folded node was; folding it puts everything back. A node placed by hand keeps
+    its offset."""
+    view = grouped_view()
+    folded = dict(ui_graph_layout.layout(view, collapsed=lambda nid: True).nodes)
+    folded["low"] = (folded["low"][0] + 40.0, folded["low"][1] + 300.0)      # placed by hand
+    corner = folded["m1"]
+    view.groups[0].open = True
+    moved = ui_graph_layout.regrouped(view, "group.1", folded, lay_of(view), tall(view))
+    opened = {**folded, **moved}
+    assert region_of(view, opened)[:2] == corner
+    assert opened["m1"] == (corner[0] + graphview.GAP,
+                            corner[1] + graphmodel.GROUP_BAR + graphview.GAP)
+    assert opened["out"][0] > region_of(view, opened)[2]
+    assert opened["src"] == folded["src"]
+    flow = lay_of(view)
+    was, now = flow(frozenset()), flow(frozenset({"group.1"}))
+    assert opened["low"] == (folded["low"][0] + now["low"][0] - was["low"][0],
+                             folded["low"][1] + now["low"][1] - was["low"][1])
+    view.groups[0].open = False
+    back = {**opened, **ui_graph_layout.regrouped(view, "group.1", opened, lay_of(view),
+                                                  tall(view))}
+    assert back == folded
+
+
+def test_a_group_whose_members_sit_loose_opens_laid_by_its_flow():
+    """Members strewn over the canvas are laid by their own flow, from the folded node's
+    corner, as the group opens; members a hand placed close keep their places."""
+    view = grouped_view()
+    folded = dict(ui_graph_layout.layout(view, collapsed=lambda nid: True).nodes)
+    strewn = {**folded, "m2": (folded["m2"][0] + 4 * graphview.COL_W, folded["m2"][1] + 900.0)}
+    view.groups[0].open = True
+    opened = {**strewn, **ui_graph_layout.regrouped(view, "group.1", strewn, lay_of(view),
+                                                    tall(view))}
+    inset = (graphview.GAP, graphmodel.GROUP_BAR + graphview.GAP)
+    assert opened["m1"] == (strewn["m1"][0] + inset[0], strewn["m1"][1] + inset[1])
+    assert opened["m2"][0] == opened["m1"][0] + graphview.COL_W
+    assert abs(opened["m2"][1] - opened["m1"][1]) < graphview.COL_W
+    near = {**folded, "m2": (folded["m2"][0] + 20.0, folded["m2"][1] + 120.0)}
+    kept = {**near, **ui_graph_layout.regrouped(view, "group.1", near, lay_of(view), tall(view))}
+    assert (kept["m2"][0] - kept["m1"][0], kept["m2"][1] - kept["m1"][1]) == (
+        near["m2"][0] - near["m1"][0], near["m2"][1] - near["m1"][1])

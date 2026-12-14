@@ -166,3 +166,35 @@ def test_a_member_leaves_its_group_by_a_drag_out_and_the_last_takes_the_group(ri
     assert G.run_back(gs.spec, "output.all.image") == ("wobble.2.slot.1",)
     assert not st["view"].groups or all(
         "render:wobble.2" not in [m.id for m in x.members] for x in st["view"].groups)
+
+
+def test_a_group_opens_where_its_node_was_and_the_canvas_makes_room(rig, monkeypatch):
+    pairs = (*FRAME0, ("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "wobble.1.slot.1.image"),
+             ("wobble.1.slot.1", "output.all.image"))
+    places = {"render:shape.1": [-800, 0], "render:scene": [0, 0],
+              "render:acid.1": [320, 0], "render:wobble.1": [1600, 700],
+              "render:output.all": [640, 0],
+              "render:hands.1": [-800, 900], "render:camera.1": [-800, -900]}
+    drag_rig(rig, monkeypatch, *pairs, layout=places, effects=("acid.1", "wobble.1"),
+             on=("acid.1", "wobble.1"))
+    st = ui_graph._state(rig.panel)
+    gid = ui_graph.group_nodes(rig.panel, ["render:acid.1", "render:wobble.1"])
+    for _ in range(3):
+        frame(rig.panel)
+    (gx, gy), _size = node_box(rig, gid)
+    (ox, oy), _size = node_box(rig, "render:output.all")
+    assert ui_graph.set_open(rig.panel, gid, True) is None
+    for _ in range(4):
+        frame(rig.panel)
+    x0, y0, x1, _y1 = st["regions"][gid]
+    assert (x0, y0) == (gx, gy)                       # its region's corner: its node's
+    (ax, _ay), _size = node_box(rig, "render:acid.1")
+    (wx, _wy), (ww, _wh) = node_box(rig, "render:wobble.1")
+    assert wx == ax + graphview.COL_W and x1 == wx + ww + graphview.GAP    # strewn: laid again
+    (nx, ny), _size = node_box(rig, "render:output.all")
+    assert nx > x1 and ny == oy                       # what came after it: past its edge
+    assert ui_graph.set_open(rig.panel, gid, False) is None
+    for _ in range(4):
+        frame(rig.panel)
+    assert node_box(rig, gid)[0] == (gx, gy)
+    assert node_box(rig, "render:output.all")[0] == (ox, oy)

@@ -82,6 +82,7 @@ HEAD_H = float(round(34 * SCALE))  # a node's title and padding
 # how much room a steep cable is given (`LANE_MAX`)
 BAND_AIR = float(round(7 * SCALE))
 GAP = float(round(28 * SCALE))     # between two nodes of a column
+GROUP_BAR = HEAD_H                 # an open group's title bar, over its region
 SUMMARY_LINES = 5          # at most, under a collapsed node's title
 
 
