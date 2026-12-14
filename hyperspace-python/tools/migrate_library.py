@@ -3,7 +3,8 @@
 loadable patch to ``hyperspace.loadable/28``, every patch to the current
 ``hyperspace.patch``, its shows and older install files to ``hyperspace.install/2``,
 and this Mac's ``bindings.json`` to ``hyperspace.bindings/18``, its rows on the
-panel's navigation into the panel's own ``navigation.json``.
+panel's navigation into the panel's own ``navigation.json`` where they differ
+from the panel's factory rows.
 
 The app opens only those schemas and refuses an older file in words naming
 this tool; every step that lifts an old file lives in `tools/migration/`,
@@ -22,7 +23,8 @@ never see the other Mac: quit there first), then, in this order, because of what
    ``presets-backup-*``.
 3. **The retaper,** a no-op after the first (`retaper_plan`); then this Mac's
    ``<home>/bindings.json`` to ``hyperspace.bindings/18`` and its navigation rows to
-   ``<home>/navigation.json`` (`migration.bindings`: each kept beside itself as
+   the panel's table, whose differences from the panel's factory rows, where there are
+   any, are ``<home>/navigation.json`` (`migration.bindings`: each kept beside itself as
    ``<file>.bak-v<schema>`` first; with no ``bindings.json``, an old
    ``<home>/midi_map.json`` is read into one, and left as it is); then module presets and
    older patches into the current one (`group_plan`, `migration.fragments`).
