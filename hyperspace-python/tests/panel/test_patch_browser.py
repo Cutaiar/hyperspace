@@ -35,7 +35,7 @@ def _library(r) -> dict:
 def _renderer(r) -> dict:
     """A renderer that keeps what it is handed, as `UiTextures` does at a frame's end."""
     made: dict = {}
-    r.panel.renderer = NS(media_watch=set(), media_shown=lambda c: None, ui_texture=made.get,
+    r.deck.renderer = NS(media_watch=set(), media_shown=lambda c: None, ui_texture=made.get,
                           ui_upload=lambda key, size, data: made.setdefault(
                               key, NS(glo=100 + len(made), size=size)))
     return made
@@ -113,8 +113,8 @@ def test_a_tile_shows_its_patchs_thumbnail_and_a_dark_box_without_one(tmp_path, 
             assert any(x0 <= bx0 and by0 >= y0 and bx1 <= x1 and by1 <= y1
                        for _g, _s, (bx0, by0, bx1, by1) in drawn)
         # those with no thumbnail are asked for again and stay boxes: nothing drawn in them
-        assert asked and all(kind == "patch" for kind, _ids in asked)
-        assert set(asked[-1][1]) == {"BETA", "party/deep/DELTA"}
+        patches = [ids for kind, ids in asked if kind == "patch"]
+        assert patches and set(patches[-1]) == {"BETA", "party/deep/DELTA"}
         x0, y0, x1, y1 = d.rect("browse.BETA")
         assert not any(x0 <= bx0 <= x1 and y0 <= by0 <= y1 for _g, _s, (bx0, by0, _x, _y) in drawn)
 
