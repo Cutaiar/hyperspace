@@ -22,6 +22,7 @@ from .graphmodel import (
     BAND_AIR,
     COL_W,
     GAP,
+    GROUP_BAR,
     HEAD_H,
     RENDER_TYPES,
     ROW_H,
@@ -31,7 +32,6 @@ from .graphmodel import (
     VGroup,
     View,
     VNode,
-    folded,
     folded_clusters,
     kept,
     node_of,
@@ -378,14 +378,22 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
            unfolded=frozenset(),
            collapsed: Callable[[str], bool] | None = None,
            revealed: Iterable[str] = (),
-           shown: Callable[[str], bool] | None = None) -> Layout:
+           shown: Callable[[str], bool] | None = None,
+           open_groups: Iterable[str] | None = None) -> Layout:
     """The canvas laid out left to right by the flow layout (`flow`):
     every node `placed` does not hold at its column
     and height. An idle node (`VNode.idle`) has no place
     unless its id is in `revealed`: then a channel is laid with the rest,
-    any other under the canvas in the first column. A folded group is laid
-    as one node, and its members from its corner, so the group's node (drawn
-    at their top-left) sits where the layout made room for it. The nodes already placed keep their positions (a tidy passes
+    any other under the canvas in the first column. **A group is laid as
+    one block, open or folded**, and its members from the block's corner by
+    a flow of their own: a folded group's block is its node (drawn at its
+    members' top-left), an open one's its region (`block`) — its title bar,
+    `GAP` round its members, as many columns wide as they take — so nothing
+    but its members is laid inside it, and the columns after it start past
+    its right edge. `open_groups` (group ids) says which groups are open in
+    place of each group's own `open`: the layout as it would be with a
+    group opened or folded (`regrouped`). The nodes already placed keep
+    their positions (a tidy passes
     none). `shown(node id)` False leaves a node out altogether (the preset
     only view's hidden nodes: no room for what is not drawn). `collapsed(node
     id)` (the page's default, every node) says which nodes draw only their
@@ -421,41 +429,63 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
         shut = bool(collapsed(n.id)) if collapsed is not None else False
         return height(n, unfolded, shut)
 
-    # a folded group is one node on the canvas, so it is one item here: its
-    # members stand aside for it, and take their places from where it lands
-    fold = {nid: g for nid, g in folded(view).items() if nid in ids}
+    # a group is one item here, open or folded: its members stand aside for
+    # it, and take their places from where it lands
+    is_open = ((lambda g: g.open) if open_groups is None
+               else (lambda g, on=frozenset(open_groups): g.id in on))
+    pack = {m.id: g for g in view.groups for m in g.members if m.id in ids}
     packs: dict[str, list[VNode]] = {}
     items: list[VNode] = []
     for n in nodes:
-        g = fold.get(n.id)
+        g = pack.get(n.id)
         if g is None:
             items.append(n)
             continue
         if g.id not in packs:
             items.append(VNode(g.id, "group", g.name))
         packs.setdefault(g.id, []).append(n)
-    heights = {g.id: folded_height(g) for g in fold.values()}
+    inner: dict[str, tuple[dict[str, int], dict[str, float]]] = {}
+    heights: dict[str, float] = {}
+    wide: dict[str, int] = {}               # an open group's columns
+    opened = {g.id: g for g in pack.values() if is_open(g)}
+    for g in {g.id: g for g in pack.values()}.values():
+        members = packs[g.id]
+        mine = {m.id for m in members}
+        mcols, mtops = flow(members, {ab: w for ab, w in links.items()
+                                      if ab[0] in mine and ab[1] in mine}, size)
+        top = min(mtops.values())
+        mtops = {k: v - top for k, v in mtops.items()}
+        inner[g.id] = (mcols, mtops)
+        if g.id in opened:
+            wide[g.id] = 1 + max(mcols.values())
+            heights[g.id] = (GROUP_BAR + 2 * GAP
+                             + max(mtops[m.id] + size(m) for m in members))
+        else:
+            heights[g.id] = folded_height(g)
 
     def room(n: VNode) -> float:
         return heights[n.id] if n.id in packs else size(n)
 
     outer: dict[tuple[str, str], float] = {}
     for (a, b), w in links.items():
-        ab = (fold[a].id if a in fold else a, fold[b].id if b in fold else b)
+        ab = (pack[a].id if a in pack else a, pack[b].id if b in pack else b)
         if ab[0] != ab[1]:
             outer[ab] = min(PICTURE_PULL, outer.get(ab, 0.0) + w)
     cols, tops = flow(items, outer, room)
     lift = -min(tops.values(), default=0.0)
-    at = {k: (cols[k] * COL_W, float(round(tops[k] + lift))) for k in cols}
+    # a column is as wide as its widest item: `COL_W`, or an open group's region
+    width = [COL_W] * (1 + max(cols.values(), default=-1))
+    for gid, k in wide.items():
+        width[cols[gid]] = max(width[cols[gid]], k * COL_W + 2 * GAP)
+    left = [0.0, *itertools.accumulate(width)]
+    at = {k: (left[cols[k]], float(round(tops[k] + lift))) for k in cols}
     for gid, members in packs.items():       # the members, from the group's corner
-        mine = {m.id for m in members}
-        inner = {ab: w for ab, w in links.items() if ab[0] in mine and ab[1] in mine}
-        mcols, mtops = flow(members, inner, size)
-        top = min(mtops.values())
+        mcols, mtops = inner[gid]
+        dx, dy = (GAP, GROUP_BAR + GAP) if gid in opened else (0.0, 0.0)
         for m in members:
             cols[m.id] = cols[gid] + mcols[m.id]
-            at[m.id] = (at[gid][0] + mcols[m.id] * COL_W,
-                        float(round(at[gid][1] + mtops[m.id] - top)))
+            at[m.id] = (at[gid][0] + dx + mcols[m.id] * COL_W,
+                        float(round(at[gid][1] + dy + mtops[m.id])))
             tops[m.id] = tops[gid]
         del cols[gid], at[gid]
     out = Layout(cols=cols)
@@ -478,6 +508,79 @@ def layout(view: View, placed: Mapping[str, Any] | None = None,
         if n.id not in placed:
             out.nodes[n.id] = (0.0, float(round(y)))
         y += size(n) + GAP
+    return out
+
+
+def _corner(at: Mapping[str, Any], ids: Iterable[str]) -> tuple[float, float] | None:
+    """The top-left of the nodes `ids` that `at` places, or None for none."""
+    xy = [at[k] for k in ids if at.get(k) is not None]
+    if not xy:
+        return None
+    return (min(float(p[0]) for p in xy), min(float(p[1]) for p in xy))
+
+
+def loose(at: Mapping[str, Any], tight: Mapping[str, Any],
+          size: Callable[[str], float]) -> bool:
+    """Do the nodes `tight` places sit loose in `at` — over a rect more than
+    a column (`COL_W`) wider or taller than the one `tight`, their own flow,
+    gives them (`size(node id)`: a node's height)? A group that loose is
+    laid by its flow as it opens (`regrouped`); a tighter one keeps the
+    places its nodes were given by hand."""
+    def extent(m: Mapping[str, Any]) -> tuple[float, float]:
+        ids = [k for k in tight if m.get(k) is not None]
+        corner = _corner(m, ids)
+        if corner is None:
+            return (0.0, 0.0)
+        x0, y0 = corner
+        return (max(float(m[k][0]) for k in ids) + FLOW_NODE_W - x0,
+                max(float(m[k][1]) + size(k) for k in ids) - y0)
+
+    (w, h), (tw, th) = extent(at), extent(tight)
+    return w > tw + COL_W or h > th + COL_W
+
+
+def regrouped(view: View, gid: str, at: Mapping[str, Any],
+              lay: Callable[[frozenset[str]], Mapping[str, Any]],
+              size: Callable[[str], float]) -> dict[str, tuple[float, float]]:
+    """The canvas after group `gid` was opened or folded (`view` holds it as
+    it is now): a place for every node of `at` (node id → where it sits)
+    that moves. `lay(open group ids)` is the flow layout of everything with
+    those groups open (`layout(..., open_groups=)`'s nodes).
+
+    Every node moves by what the flow layout moves it between the two
+    states, so the canvas makes room for a group that opens and closes up
+    behind one that folds, and a node placed by hand keeps its offset from
+    where the flow had it. The group's members move as one, so the opened
+    region's corner is the folded node's and the other way round — but a
+    group that opens `loose` is laid by its own flow from that corner."""
+    g = view.group(gid)
+    if g is None:
+        return {}
+    now = frozenset(x.id for x in view.groups if x.open)
+    before, after = lay(now ^ {gid}), lay(now)
+    mine = [m.id for m in g.members]
+    out: dict[str, tuple[float, float]] = {}
+    for nid, xy in at.items():
+        if nid in mine or xy is None or nid not in before or nid not in after:
+            continue
+        dx, dy = after[nid][0] - before[nid][0], after[nid][1] - before[nid][1]
+        if dx or dy:
+            out[nid] = (float(xy[0]) + dx, float(xy[1]) + dy)
+    c0, c1, here = _corner(before, mine), _corner(after, mine), _corner(at, mine)
+    if c0 is None or c1 is None or here is None:
+        return out
+    dx, dy = c1[0] - c0[0], c1[1] - c0[1]
+    tight = {k: (after[k][0] - c1[0], after[k][1] - c1[1]) for k in mine if k in after}
+    relaid = g.open and loose({k: at.get(k) for k in mine}, tight, size)
+    for k in mine:
+        if relaid and k in tight:
+            xy = (here[0] + dx + tight[k][0], here[1] + dy + tight[k][1])
+        elif at.get(k) is not None:
+            xy = (float(at[k][0]) + dx, float(at[k][1]) + dy)
+        else:
+            continue
+        if at.get(k) is None or (float(at[k][0]), float(at[k][1])) != xy:
+            out[k] = xy
     return out
 
 

@@ -2487,13 +2487,15 @@ def _place(panel, st: dict, view: graphmodel.View) -> None:
     if st["tidy"]:
         st["tidy"] = False
         tidy(panel, st, view)
-    pre, show = _layouts(panel)
     pm = _maps(panel)[0]
     laid_for = (pm.token, pm.serial) if pm is not None else None
     if st.get("layout_of") != laid_for:       # another preset, or a load: its own layout
         st["layout_of"] = laid_for
         st["sat"] = {}
+        st["group_open"] = None
     sat = st.setdefault("sat", {})
+    _regroup(panel, st, view)
+    pre, show = _layouts(panel)
     px, py = panned(st)                        # the canvas as the fingers moved it (whole units)
     stored = {**(show or {}), **(pre or {})}
     k = (id(view), frozenset(st["open"]),
@@ -3336,7 +3338,9 @@ RENDER_HUE: dict[str, tuple[float, float, float]] = {
     "Delay": MEDIA_HUE,
     "Output": OUTPUT_HUE, "GroundNode": OUTPUT_HUE, "Canvas": OUTPUT_HUE,
 }
-GROUP_HUE = (0.38, 0.72, 1.0)        # a group's node and its open region
+# a group's own: no node kind's hue, so a group is told from a node by its
+# colour before its mark (`GROUP_ICON`) or its outline is read
+GROUP_HUE = (0.78, 0.90, 0.36)
 
 
 def head_x() -> tuple[float, float, float]:
@@ -3629,28 +3633,42 @@ def _node(st: dict, n: graphmodel.VNode, drawn: set[str]) -> None:
 # ---------------------------------------------------------------- groups
 #
 # A group of the loaded patch (`graphmodel.VGroup`, the loadable patch's `groups`)
-# is drawn as one node while it is folded (`_group_node`: its title row,
+# looks like no node: its own hue (`GROUP_HUE`) and its mark (`GROUP_ICON`)
+# on its title, open or folded.
+# It is drawn as one node while it is folded (`_group_node`: its title row,
 # its picture pins, a row per boundary param with its cable, its status —
-# what it waits for — and its last picture outlet's thumbnail); its
+# what it waits for — and its last picture outlet's thumbnail, outlined in
+# its hue over a stack of cards, `_stack`); its
 # members are left off the canvas (`hidden_ids`) and so is every cable with
 # both ends inside — the one place a cable is folded away.
-# Open, its members are drawn where they sit inside a tinted region
-# (`_region`) whose title (`_region_title`: its chevron and name) drags every
+# Open, its members are drawn inside a framed region
+# (`_region`) whose title (`_region_title`: its chevron, mark and name) drags every
 # member by the same delta (one undo step); a member dragged out of the
-# region leaves the group. Right-click with nodes selected → Group; a
+# region leaves the group. The region's corner is the folded node's, and
+# opening or folding moves the rest of the canvas to make or give back its
+# room (`_regroup`). Right-click with nodes selected → Group; a
 # group's menu → Open / Fold, Rename…, Ungroup; each a group verb of the
 # control API, one undo step (`_group_ask`). A group's place and its region
 # are this panel's layout, no verb. What it waits for, its boundary in
 # words and a spawn's open pins are read by value (`PanelClient.group`).
 
-GROUP_TINT = imgui.ImVec4(0.38, 0.72, 1.0, 0.07)     # an open group's region, under its nodes
-GROUP_EDGE = imgui.ImVec4(0.38, 0.72, 1.0, 0.40)
-GROUP_TITLE = imgui.ImVec4(0.38, 0.72, 1.0, 0.22)    # its title bar
-GROUP_BAR = graphmodel.ROW_H                          # the title bar's height, canvas units
+GROUP_TINT = imgui.ImVec4(*GROUP_HUE, 0.05)          # an open group's region, under its nodes
+GROUP_EDGE = imgui.ImVec4(*GROUP_HUE, 0.60)          # …its outline, and a folded group's
+GROUP_TITLE = imgui.ImVec4(*GROUP_HUE, 0.26)         # its title bar
+GROUP_COUNT = imgui.ImVec4(*GROUP_HUE, 0.75)         # how many nodes it holds, on the bar
+GROUP_BAR = graphmodel.GROUP_BAR                     # the title bar's height, canvas units
+GROUP_ROUND = 8.0                                    # a region's corners
+GROUP_PEN = 1.5                                      # a region's outline
+GROUP_ICON = "boxes"                                 # a group's mark, on its title
+# a folded group is a stack: the edges of `STACK` cards show under its node,
+# each `STACK_STEP` lower and narrower than the one over it
+STACK = 2
+STACK_STEP = 5.0
 REGION = "region:"                                   # an open group's title node: region:group.1
-OPEN_GROUP_TIP = "Open this group in place: its nodes where they sit, every cable drawn"
+OPEN_GROUP_TIP = ("Open this group in place: its nodes inside its frame, every cable drawn; "
+                  "the canvas makes room")
 FOLD_GROUP_TIP = ("Fold this group: one node, its inside cables folded away until it is "
-                  "opened again (the owner's one exception to no hidden cables)")
+                  "opened again; the canvas closes up behind it")
 REGION_TIP = "Drag the title to move every node of the group; drag a node out to take it out"
 
 
@@ -3846,6 +3864,46 @@ def _place_groups(panel, st: dict, view: graphmodel.View, applied: dict,
                                              imgui.ImVec2(a[0] + dx, a[1] + dy))
 
 
+def _regroup(panel, st: dict, view: graphmodel.View) -> None:
+    """A group opened or folded since the last frame — by its chevron, its
+    menu, an undo — makes or gives back its room
+    (`ui_graph_layout.regrouped`): every node it moves is put where it goes,
+    on this panel alone — in the map that places it (`_put`), else where the
+    canvas has it (`st["sat"]`). A group seen for the first time moves
+    nothing."""
+    seen = st.get("group_open")
+    now = {g.id: g.open for g in view.groups}
+    st["group_open"] = now
+    flipped = [gid for gid, on in now.items() if seen and gid in seen and seen[gid] != on]
+    if not flipped:
+        return
+    hidden = hidden_ids(st, view) - (
+        frozenset(graphmodel.folded(view)) | frozenset(graphmodel.folded_clusters(view)))
+    hidden -= frozenset(m.id for g in view.groups if g.id in flipped for m in g.members)
+
+    def lay(on: frozenset[str]) -> dict:
+        return ui_graph_layout.layout(
+            view, None, st["unfolded"], collapsed=lambda nid: collapsed(st, nid),
+            revealed=st.get("revealed", ()), shown=lambda nid: nid not in hidden,
+            open_groups=on).nodes
+
+    def tall(nid: str) -> float:
+        n = view.node(nid)
+        return (ui_graph_layout.height(n, st["unfolded"], collapsed(st, nid))
+                if n is not None else graphmodel.HEAD_H)
+
+    for gid in flipped:
+        maps = _layouts(panel)
+        stored = {**(maps[1] or {}), **(maps[0] or {})}
+        at = {n.id: _laid(panel, st, n.id, maps) for n in view.nodes}
+        for nid, xy in ui_graph_layout.regrouped(view, gid, at, lay, tall).items():
+            n = view.node(nid)
+            if nid in stored and n is not None:
+                _put(panel, n, xy)
+            else:
+                st["sat"][nid] = xy
+
+
 def _moved_groups(panel, st: dict, view: graphmodel.View, applied: dict) -> set[str]:
     """A group's node (folded) or title (open) dropped somewhere new: every
     member moved by the same delta on this panel (`_put`; a group has no
@@ -3891,10 +3949,27 @@ def _left_group(st: dict, view: graphmodel.View, n: graphmodel.VNode,
     return g.id, n.id
 
 
+def _group_mark(col: imgui.ImVec4) -> None:
+    """A group's mark (`GROUP_ICON`), at the cursor: a `CHEV` square."""
+    p = imgui.get_cursor_screen_pos()
+    imgui.dummy(imgui.ImVec2(CHEV, CHEV))
+    if ui_kit.ready():
+        d = ui_kit.mod("draw")
+        d.icon_centred(imgui.get_window_draw_list(), GROUP_ICON, p.x + CHEV / 2, p.y + CHEV / 2,
+                       CHEV, (col.x, col.y, col.z, col.w), width=CHEV_PEN * d.ICON_BOX / CHEV)
+
+
+def group_count(g) -> str:
+    """How many nodes group `g` holds, in words: "5 nodes"."""
+    k = len(g.members)
+    return f"{k} node{'s' if k != 1 else ''}"
+
+
 def _region(st: dict, g) -> None:
-    """An open group's region: a tinted, edged rectangle round
-    its members as they sit this frame, its title bar's band on top — on
-    the canvas's own draw list before the nodes, so under them."""
+    """An open group's region: a tinted frame round its members as they sit
+    this frame, outlined in the group's hue, its title bar's band on top and
+    its node count at the bar's right — on the canvas's own draw list before
+    the nodes, so under them."""
     pos = {}
     for m in g.members:
         p = ed.get_node_position(ed.NodeId(_id(st, "n:" + m.id)))
@@ -3904,16 +3979,24 @@ def _region(st: dict, g) -> None:
         return
     dl = imgui.get_window_draw_list()
     a, b = imgui.ImVec2(area[0], area[1]), imgui.ImVec2(area[2], area[3])
-    dl.add_rect_filled(a, b, ui.u32(GROUP_TINT), 6.0)
-    dl.add_rect_filled(a, imgui.ImVec2(area[2], area[1] + GROUP_BAR), ui.u32(GROUP_TITLE), 6.0)
-    dl.add_rect(a, b, ui.u32(GROUP_EDGE), 6.0, 1.5)
+    dl.add_rect_filled(a, b, ui.u32(GROUP_TINT), GROUP_ROUND)
+    dl.add_rect_filled(a, imgui.ImVec2(area[2], area[1] + GROUP_BAR), ui.u32(GROUP_TITLE),
+                       GROUP_ROUND, int(imgui.ImDrawFlags_.round_corners_top))
+    dl.add_rect(a, b, ui.u32(GROUP_EDGE), GROUP_ROUND, GROUP_PEN)
+    words = group_count(g)
+    sz = imgui.calc_text_size(words)
+    dl.add_text(imgui.ImVec2(round(area[2] - sz.x - 2 * PIN),
+                             round(area[1] + (GROUP_BAR - sz.y) / 2)),
+                ui.u32(GROUP_COUNT), words)
     st.setdefault("regions", {})[g.id] = area
 
 
 def _region_title(panel, st: dict, g) -> None:
-    """An open group's title: its chevron and name, a node of its own with no
-    ground (the region is drawn under it), as wide as the region — dragged,
-    it moves every member (`_moved_groups`)."""
+    """An open group's title: its chevron, its mark and its name, a node of
+    its own with no ground (the region is drawn under it), as wide as the
+    region — dragged, it moves every member (`_moved_groups`). Its chevron
+    sits where the folded node's does, so a group opens and folds under the
+    pointer."""
     area = st.get("regions", {}).get(g.id)
     width = max((area[2] - area[0]) if area else NODE_W, NODE_W) - 2 * 8.0
     clear = imgui.ImVec4(0, 0, 0, 0)
@@ -3938,8 +4021,13 @@ def _region_title(panel, st: dict, g) -> None:
         ui.tooltip(FOLD_GROUP_TIP)
         ed.resume()
     imgui.same_line(at_words)
+    _mid(y0, head_row(), CHEV)
+    _group_mark(imgui.ImVec4(*GROUP_HUE, 1.0))
+    at_name = at_words + CHEV + imgui.get_style().item_spacing.x
+    imgui.same_line(at_name)
     _mid(y0, head_row(), imgui.get_font_size())
-    imgui.text(ui.fit_text(g.name, width - at_words - PIN))
+    count = imgui.calc_text_size(group_count(g)).x + 3 * PIN
+    imgui.text(ui.fit_text(g.name, width - at_name - count))
     if imgui.is_item_hovered():
         ed.suspend()
         ui.tooltip(REGION_TIP)
@@ -3950,13 +4038,39 @@ def _region_title(panel, st: dict, g) -> None:
     ed.pop_style_color(2)
 
 
+def _stack(st: dict, nid: str) -> None:
+    """The cards under a folded group's node (`STACK`): each one's foot
+    showing below the one over it, on the node's background layer after
+    `end_node`, where its size is known."""
+    k = ed.NodeId(_id(st, "n:" + nid))
+    p, sz = ed.get_node_position(k), ed.get_node_size(k)
+    if sz.x <= 0:
+        return
+    dl = ed.get_node_background_draw_list(k)
+    style = ed.get_style()
+    foot = p.y + sz.y
+    for i in range(STACK, 0, -1):
+        a = imgui.ImVec2(p.x + i * STACK_STEP, foot - style.node_rounding)
+        b = imgui.ImVec2(p.x + sz.x - i * STACK_STEP, foot + i * STACK_STEP)
+        flags = int(imgui.ImDrawFlags_.round_corners_bottom)
+        dl.push_clip_rect(imgui.ImVec2(a.x - 2, foot), imgui.ImVec2(b.x + 2, b.y + 2), True)
+        dl.add_rect_filled(a, b, ui.u32(style.color_(ed.StyleColor.node_bg)),
+                           style.node_rounding, flags)
+        dl.add_rect(a, b, ui.u32(imgui.ImVec4(*GROUP_HUE, GROUP_EDGE.w / (i + 0.5))),
+                    style.node_rounding, GROUP_PEN, flags)
+        dl.pop_clip_rect()
+
+
 def _group_node(panel, st: dict, view: graphmodel.View, g, drawn: set[str]) -> None:
-    """A folded group: a node like a collapsed render node —
-    its stubs, its title row, its last picture outlet's picture,
+    """A folded group: a node like a collapsed render node, outlined in the
+    group's hue over a stack of cards (`_stack`) —
+    its stubs, its title row (its chevron, its mark, its name), its last
+    picture outlet's picture,
     its status (what it waits for), then a row per boundary pin: each
     picture cable in and out, each member lane going out, each member param
     a control row or a crossing route lands on — its cable drawn into it — and
     the rows a spawn's sheet kept for the loadable patch."""
+    ed.push_style_color(ed.StyleColor.node_border, GROUP_EDGE)
     ed.begin_node(ed.NodeId(_id(st, "n:" + g.id)))
     imgui.push_id(g.id)
     pad, gap = ed.get_style().node_padding.y, imgui.get_style().item_spacing.y
@@ -3976,8 +4090,12 @@ def _group_node(panel, st: dict, view: graphmodel.View, g, drawn: set[str]) -> N
         ui.tooltip(OPEN_GROUP_TIP)
         ed.resume()
     imgui.same_line(at_words)
+    _mid(y0, head_row(), CHEV)
+    _group_mark(imgui.ImVec4(*GROUP_HUE, 1.0))
+    mark = CHEV + imgui.get_style().item_spacing.x
+    imgui.same_line(at_words + mark)
     _mid(y0, head_row(), imgui.get_font_size())
-    imgui.text(ui.fit_text(g.name, room))
+    imgui.text(ui.fit_text(g.name, room - mark))
     imgui.same_line(NODE_W - PIN)
     _mid(y0, head_row(), PIN)
     _stub(st, graphmodel.stub_out(g.id), ed.PinKind.output, drawn)
@@ -3986,8 +4104,7 @@ def _group_node(panel, st: dict, view: graphmodel.View, g, drawn: set[str]) -> N
     n = graphmodel.group_picture(view, g)
     if n is not None and n.thumb is not None:   # its last picture outlet's
         _thumb(st, n)
-    k = len(g.members)
-    imgui.text_disabled(ui.fit_text(f"group · {k} node{'s' if k != 1 else ''}"
+    imgui.text_disabled(ui.fit_text(f"group · {group_count(g)}"
                                     + (f" · from {g.patch}" if g.patch else ""), NODE_W))
     info = group_info(panel, g.id)
     if info.get("waits"):
@@ -3999,7 +4116,9 @@ def _group_node(panel, st: dict, view: graphmodel.View, g, drawn: set[str]) -> N
     imgui.dummy(imgui.ImVec2(NODE_W, 0))
     imgui.pop_id()
     ed.end_node()
-    _head_band(st, g.id, deep, imgui.ImVec4(*GROUP_HUE, HEAD_ON))
+    ed.pop_style_color(1)
+    _head_band(st, g.id, deep, GROUP_TITLE)
+    _stack(st, g.id)
 
 
 def _group_side(panel, st: dict, view: graphmodel.View, g) -> None:
