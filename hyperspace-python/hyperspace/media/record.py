@@ -36,6 +36,14 @@ sound alongside (`Recorder.hear`: this frame's samples of the chosen
 source, resampled to 48 kHz stereo). It writes ``<name>.mp4.part`` and
 renames it to ``<name>.mp4`` once the file is whole.
 
+**Where the file goes** (`record_folder`): ``[record] folder``; with none,
+the library's `SHARED` folder (``<library>/recordings``, in the cloud folder
+both Macs and a phone see); with no library, `LOCAL_FOLDER`. The file is
+written on this Mac's disk (`Recorder.work`, `LOCAL_FOLDER` in the app) and
+moved into the folder only once it is whole, so a cloud folder's sync never
+sees a growing file and never slows the writer. A folder that cannot be
+reached leaves the file where it was written, said (`_Writer.kept`).
+
 **Sound** (`Recorder.audio`, `audio_choices`): none; a source the audio
 engine already has this frame — ``audio`` (AUDIO's pick, what the analyzers
 hear), the running mic / file / mix bus, an ``audio-in`` device's bus by its
@@ -56,6 +64,7 @@ from __future__ import annotations
 
 import json
 import queue
+import shutil
 import sys
 import threading
 import time
@@ -100,18 +109,22 @@ POOL = 12                 # frames between the frame thread and the encoder (0.2
 JOIN_S = 5.0              # how long the app's exit waits for a file to be finished
 MAX_FILL_S = 2.0          # a gap longer than this is left a gap, not filled with copies
 HERE = "record.here.json"
-DEFAULT_FOLDER = "~/Movies/Hyperspace"
+LOCAL_FOLDER = "~/Movies/Hyperspace"   # on this Mac's disk: where a file is written
+SHARED = "recordings"                  # the library's folder of recordings
 # BT.709 (AVCOL_PRI/TRC/SPC_BT709) and limited range (AVCOL_RANGE_MPEG), as libav numbers them
 BT709, LIMITED = 1, 1
 
 
-def record_folder(cfg: dict, home=None) -> Path:
+def record_folder(cfg: dict, home=None, library=None) -> Path:
     """Where files are saved: ``[record] folder``, `~` expanded, a relative
-    path relative to the home; `DEFAULT_FOLDER` with none."""
+    path relative to the home; with none, `SHARED` in `library` (the
+    library's folder), and `LOCAL_FOLDER` with no library."""
     section = cfg.get("record") if isinstance(cfg, dict) else None
     raw = section.get("folder") if isinstance(section, dict) else None
     if not isinstance(raw, str) or not raw.strip():
-        raw = DEFAULT_FOLDER
+        if library:
+            return Path(library) / SHARED
+        raw = LOCAL_FOLDER
     folder = Path(raw.strip()).expanduser()
     if not folder.is_absolute() and home is not None:
         folder = Path(home) / folder
@@ -434,11 +447,18 @@ class _Writer:
     """The file: opened at the first frame, written on its own thread from
     `jobs` — ``("v", slot, buffer)`` a frame (its buffer goes back to `free`
     once encoded), ``("a", samples, rate)`` sound, ``("end",)`` the last.
-    `codecs` are tried in order (`_open_codec`)."""
+    `codecs` are tried in order (`_open_codec`).
+
+    The file is written in `work` (`path`'s folder with none) and moved to
+    `path` once whole. `saved` is where it is then: `path`, or its name in
+    `work` when `path`'s folder could not be reached, `kept` saying why."""
 
     def __init__(self, path: Path, preset: Preset, sound: bool, free: queue.Queue,
-                 codecs=VIDEO_CODECS):
+                 codecs=VIDEO_CODECS, work: Path | None = None):
         self.path, self.preset, self.sound = path, preset, sound
+        self.work = Path(work) if work is not None else path.parent
+        self.saved: Path | None = None
+        self.kept = ""
         self.free, self.codecs = free, tuple(codecs)
         self.jobs: queue.Queue = queue.Queue()
         self.error = ""
@@ -451,7 +471,7 @@ class _Writer:
 
     @property
     def part(self) -> Path:
-        return self.path.with_name(self.path.name + ".part")
+        return self.work / (self.path.name + ".part")
 
     def _run(self) -> None:
         av: Any = None
@@ -524,13 +544,38 @@ class _Writer:
 
     def _finish(self, opened: bool) -> None:
         if opened and self.frames:
+            whole = self.work / self.path.name
             try:
-                self.part.replace(self.path)
+                self.part.replace(whole)
             except OSError as e:
                 self.error = self.error or f"could not name the file: {e}"
+            else:
+                self.saved = whole
+                if whole != self.path:
+                    self._deliver(whole)
         elif opened:
             live._quiet(self.part.unlink)
         self.done = True
+
+    def _deliver(self, whole: Path) -> None:
+        """The whole file from `work` into `path`'s folder: a rename on one
+        volume, else a copy under ``.part`` named once complete, so the
+        folder never holds a half file under the file's name."""
+        dest = self.path
+        tmp = dest.with_name(dest.name + ".part")
+        try:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                whole.replace(dest)
+            except OSError:
+                shutil.copyfile(whole, tmp)
+                tmp.replace(dest)
+                live._quiet(whole.unlink)
+        except OSError as e:
+            live._quiet(tmp.unlink)
+            self.kept = f"could not reach {dest.parent}: {e}"
+            return
+        self.saved = dest
 
     def _open(self, av):
         p = self.preset
@@ -546,7 +591,7 @@ class _Writer:
         if not name:
             raise RuntimeError("no H.264 encoder opened (" + "; ".join(why) + ")")
         self.codec = name
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.work.mkdir(parents=True, exist_ok=True)
         out = av.open(str(self.part), "w", format="mp4")   # DEBT: record-plain-mp4
         vs = out.add_stream(name, rate=p.fps)
         vs.width, vs.height = p.size
@@ -607,14 +652,17 @@ class Recorder:
     and ``record.on`` ask (`ask`); the frame carries it out (`take`,
     `publish`, `hear`). `preset` and `audio` are this Mac's choice, kept in
     `<home>/record.here.json` (`choose`); a change applies to the next
-    recording. `say` is told each file saved or failed, once."""
+    recording. A file is written in `work` (`folder` with none) and moved
+    to `folder` once whole. `say` is told each file saved or failed, once."""
 
     kind = "record"
 
-    def __init__(self, ctx=None, folder: str | Path = DEFAULT_FOLDER, home=None,
-                 make_tap=None, clock=time.perf_counter, codecs=VIDEO_CODECS, say=None):
+    def __init__(self, ctx=None, folder: str | Path = LOCAL_FOLDER, home=None,
+                 make_tap=None, clock=time.perf_counter, codecs=VIDEO_CODECS, say=None,
+                 work: str | Path | None = None):
         self.ctx, self.home, self.clock, self.codecs, self.say = ctx, home, clock, codecs, say
         self.folder = Path(folder).expanduser()
+        self.work = Path(work).expanduser() if work is not None else self.folder
         self.tap = make_tap(ctx) if make_tap is not None and ctx is not None else None
         here = load_here(home)
         self.preset: Preset = preset_of(here.get("preset", DEFAULT_PRESET))
@@ -735,7 +783,7 @@ class Recorder:
         for _ in range(POOL):
             self._free.put(np.empty(self._pass.bytes, np.uint8))
         sound = bool(self.audio)
-        self._writer = _Writer(path, p, sound, self._free, self.codecs)
+        self._writer = _Writer(path, p, sound, self._free, self.codecs, self.work)
         self._pace, self._pending, self._heard = Pace(p.fps), None, None
         self._rate = _Rate(self.clock)
         self.dropped, self.src_size = 0, None
@@ -776,13 +824,19 @@ class Recorder:
                 self.last = "nothing recorded"
             else:
                 secs = w.frames / w.preset.fps
-                self.last = f"saved {w.path} ({stamp(secs)})"
+                self.last = f"saved {w.saved} ({stamp(secs)})"
+                if w.kept:
+                    self.last += f" — {w.kept}"
+                    self._note(f"{w.path.name} is in {w.work}: {w.kept}")
                 say = self.say
                 if say is not None:
                     live._quiet(lambda w=w, say=say: say(f"recording saved: {w.path.name}"))
 
     def _said(self, why: str) -> None:
         self.last = self.status = f"error: {why}"
+        self._note(why)
+
+    def _note(self, why: str) -> None:
         note = f"record: {why}"
         print(note, file=sys.stderr)
         if self.notes is not None:
@@ -900,7 +954,8 @@ def save_here(home, chosen: dict) -> None:
 
 RECORD_ON = "record.on"
 RECORD_TIP = ("Record output 1 to a video file, Reel 9:16 or HD 16:9 at 60 fps, with the "
-              "chosen sound, into the [record] folder. Not kept in any patch.")
+              "chosen sound, into the [record] folder (the library's recordings with none). "
+              "Not kept in any patch.")
 
 
 def register(reg, rec: Recorder) -> list[str]:
