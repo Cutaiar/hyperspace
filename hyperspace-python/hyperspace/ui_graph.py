@@ -209,7 +209,7 @@ menu where the pointer is (`ADD_KEY`, `add_pressed`), the same picker the
 background's right-click offers, searchable from the first keystroke.
 **X** runs the crossfade (`FADE_KEY`, `_fade_key`: the command the head's
 fade chip sends).
-**The side pane is always on** (`ui_pane.py`), one
+**The side pane** (`ui_pane.py`) shows one
 view at a time at its full height: the selection's details
 (`_side`; with nothing selected, an empty view), or the body of one
 of the other pages, which this page's pane is the only home of (no rail; this page is always drawn, and `Panel.page` is the view).
@@ -220,6 +220,12 @@ puts it in a side column by itself, no chip). **The side column is resizable**: 
 leaves `CANVAS_MIN` of canvas (`side_width`), and the width is this Mac's,
 kept in ``<machine>/ui.json`` (`read_side` / `write_side`, written when
 the drag lets go), so it holds across loadable patches, shows and relaunches.
+**The pane shuts**: the button in its top right corner (`_side_toggle`) and
+⌘B (`ui_nav`'s ``ui.side``, `Panel.side_open`) shut it and open it. Shut,
+the canvas has the whole page and the button alone is drawn, in the same
+place (`shut_rect`); no body draws, and a view shown meanwhile is the one
+up when it opens. Open or shut is this Mac's too (`read_open` /
+`write_open`, ``graph.side_open``), written when it changes.
 
 **The editor context** is the widget's own C++ object: made on the first
 draw of the page, held in the panel's state (``panel._graph``) — not in
@@ -348,6 +354,12 @@ FIT_TOGETHER = 3         # frames apart a load's new name and new graph may land
 FIT_A, FIT_B = "n:@fit.a", "n:@fit.b"   # the fit's two invisible corners (`_fit_when_asked`)
 CANVAS_MIN = 240.0       # …and the canvas it must leave beside it
 GRIP_W = 8.0             # the drag grip on the column's left edge
+TOGGLE = 24.0            # px: the pane's shut / open button, a square in its top right corner
+TOGGLE_GAP = 4.0         # …and the room between it and the pane's title
+TOGGLE_ID = "graph.side.toggle"
+TOGGLE_ICON = "panel_right"         # Lucide's (hyperspace/dkit/icons.py)
+TOGGLE_TIP = ("Shut the side pane: the canvas has the whole page (⌘B)",
+              "Open the side pane (⌘B)")            # while open, while shut
 WIDE = 720.0             # …which is this wide; narrower, the selection goes below
 TEMPO_GAP = 12.0         # px between the head's rows and the clock's block (`_head`)
 BELOW_H = 240.0          # the selection's height below the canvas
@@ -553,6 +565,7 @@ def _state(panel) -> dict:
     # asked), whether its grip is held, and the machine folder the width is kept in
     st.setdefault("side_w", None)
     st.setdefault("side_drag", False)
+    st.setdefault("side_kept", None)        # the pane's open state as ui.json has it
     st.setdefault("machine", None)
     # the patch a browser line is dragging (its slug), the cable
     # it would splice into this frame and why not, the side pane's save-as-
@@ -1079,7 +1092,7 @@ def page(panel, dt: float) -> None:
                   and not _asked(st)):
         ui_pane.show(panel, ui_pane.SELECTION)  # what the click picked (a page node: its page)
     _costs(panel, st, view, dt)                 # the gpu cost marks, only while lit
-    # the pane is always on, so its chip is too (on a narrow page)
+    # the pane's chip is always there (on a narrow page)
     with _dimmed(panel):
         _head(panel, st, view, True)
     avail = imgui.get_content_region_avail()
@@ -1097,16 +1110,29 @@ def page(panel, dt: float) -> None:
         # this Mac's width, asked once the machine is known (the default until then)
         st["side_read"] = st["machine"] is not None
         st["side_w"] = (read_side(st["machine"]) if st["machine"] is not None else None) or SIDE_W
+        kept = read_open(st["machine"]) if st["machine"] is not None else None
+        if kept is not None:
+            ui_nav.put(panel, "ui.side", kept)
+        st["side_kept"] = kept
+    up = bool(ui_nav.value(panel, "ui.side"))
+    if st.get("side_read") and up != st["side_kept"] and (up or st["side_kept"] is not None):
+        write_open(st["machine"], up)           # shut or opened since: this Mac's, as the width is
+        st["side_kept"] = up
     # (the frame's width is clamped to this page; the remembered one is not,
     # so a narrow window never shrinks what a wide one was set to)
     side = side_width(st["side_w"], avail.x)
-    pos, size = details_rect((origin.x, origin.y), (avail.x, avail.y), wide, side,
-                             band_height(avail.y, ui_pane.showing(panel) != ui_pane.SELECTION))
+    if up:
+        pos, size = details_rect((origin.x, origin.y), (avail.x, avail.y), wide, side,
+                                 band_height(avail.y, ui_pane.showing(panel) != ui_pane.SELECTION))
+        st["pane_takes"] = ("beside", size[0]) if wide else ("below", size[1])
+    else:                                       # shut: its button alone, and all the canvas
+        pos, size = shut_rect((origin.x, origin.y), avail.x)
+        st["pane_takes"] = ("beside", 0.0)
     # the node editor still sees a right-click over the details (they lie on
     # its canvas): noted here, before it draws, so `_menus` opens no graph
     # menu there and the control's own Learn menu opens
     mouse = imgui.get_mouse_pos()
-    st["details_rect"] = (pos, size)          # the pane is always on
+    st["details_rect"] = (pos, size)          # (shut, the button's: a click on it is no canvas click)
     st["over_details"] = (pos[0] <= mouse.x < pos[0] + size[0]
                           and pos[1] <= mouse.y < pos[1] + size[1])
     canvas = imgui.ImVec2(max(avail.x, 80.0), max(avail.y, 80.0))
@@ -1118,8 +1144,9 @@ def page(panel, dt: float) -> None:
     panel.canvas_px = ((float(origin.x), float(origin.y)), (float(canvas.x), float(canvas.y)),
                        (float(fbs.x), float(fbs.y)), imgui.internal.get_current_window().name)
     # (the part of the canvas the pane does not lie over, as the inset's)
-    shown = _backdrop(panel, st, (origin.x, origin.y),
-                      (canvas.x - size[0], canvas.y) if wide else (canvas.x, canvas.y - size[1]))
+    side_of, cut = st["pane_takes"]
+    clear = (canvas.x - cut, canvas.y) if side_of == "beside" else (canvas.x, canvas.y - cut)
+    shown = _backdrop(panel, st, (origin.x, origin.y), clear)
     _scroll(st, (origin.x, origin.y), (canvas.x, canvas.y), panel)
     with _dimmed(panel):
         _canvas(panel, st, view, canvas, canvas_look(panel)[1] if shown else 0.0)
@@ -1128,9 +1155,8 @@ def page(panel, dt: float) -> None:
     # of the pane beside it, above the band under it (a narrow page)
     page_list = imgui.get_window_draw_list()
     i0 = page_list.idx_buffer.size()         # (`replay` cuts these out, with the pane's ground)
-    _monitor(panel, (origin.x, origin.y), (canvas.x - size[0], canvas.y) if wide
-             else (canvas.x, canvas.y - size[1]))
-    # the pane, always on: its bottom is the canvas's, so the page ends where it did
+    _monitor(panel, (origin.x, origin.y), clear)
+    # the pane: its bottom is the canvas's, so the page ends where it did
     imgui.set_cursor_screen_pos(imgui.ImVec2(*pos))
     # the pane's ground and border, drawn here rather than by the child:
     # imgui rounds a child's four corners or none, and only the corners
@@ -1141,18 +1167,20 @@ def page(panel, dt: float) -> None:
     # indices they take are noted for `replay` to cut out
     style = imgui.get_style()
     a, b = imgui.ImVec2(*pos), imgui.ImVec2(pos[0] + size[0], pos[1] + size[1])
-    r, corners = ((style.child_rounding, imgui.ImDrawFlags_.round_corners_left) if wide
+    r, corners = ((style.child_rounding, imgui.ImDrawFlags_.round_corners_left) if wide or not up
                   else (0.0, imgui.ImDrawFlags_.round_corners_none))
     page_list.add_rect_filled(a, b, imgui.get_color_u32(imgui.Col_.window_bg), r, corners)
     page_list.add_rect(a, b, imgui.get_color_u32(imgui.Col_.border), r,
                        style.child_border_size, corners)
     imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(0, 0, 0, 0))
     imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
-    opened = imgui.begin_child("##graph.side", imgui.ImVec2(*size), imgui.ChildFlags_.borders)
+    opened = imgui.begin_child("##graph.side", imgui.ImVec2(*size), imgui.ChildFlags_.borders,
+                               0 if up else imgui.WindowFlags_.no_scrollbar)
     imgui.pop_style_color()
     omit = (i0, page_list.idx_buffer.size())
     st["pane_window"] = imgui.internal.get_current_window().name   # (the tests find it by it)
-    if opened:
+    if opened and up:
+        _side_toggle(panel, True)
         if wide:                        # the grip on the column's left edge, then the details
             _grip(st, pos, size, avail.x, side)
             imgui.indent(GRIP_W)
@@ -1160,7 +1188,11 @@ def page(panel, dt: float) -> None:
         home = home_page(sel[1]) if sel is not None and sel[0] == "node" else None
         ui_pane.draw(panel, st, dt,
                      (lambda: _side(panel, st, view, sel)) if sel else None,
-                     sel_words(sel), home[0] if home else None)
+                     sel_words(sel), home[0] if home else None, TOGGLE + TOGGLE_GAP)
+    elif opened:
+        _side_toggle(panel, False)
+    if not (opened and up):
+        ui_pane.undrawn(st)
     imgui.end_child()
     _settle_take_over(st)
     imgui.pop_style_color()
@@ -1315,6 +1347,43 @@ def details_rect(origin: tuple[float, float], avail: tuple[float, float],
     return (x, y + h - band_h), (w, band_h)
 
 
+def shut_rect(origin: tuple[float, float], avail_w: float,
+              ) -> tuple[tuple[float, float], tuple[float, float]]:
+    """Where the shut pane's button is laid over the canvas (screen
+    position, size): `TOGGLE` and the window's padding round it, in the
+    canvas's top right corner — where the open column's own button is, so
+    it stays under the pointer through a click."""
+    pad = imgui.get_style().window_padding
+    w, h = TOGGLE + 2 * pad.x, TOGGLE + 2 * pad.y
+    return (origin[0] + avail_w - w, origin[1]), (w, h)
+
+
+def _side_toggle(panel, up: bool) -> None:
+    """The pane's shut / open button, first in the pane's child: a square
+    in its content's top right corner, the cursor left where it was (the
+    title is drawn `TOGGLE` + `TOGGLE_GAP` short of the edge, `ui_pane.draw`).
+    A click flips ``ui.side``, as its key does. Lucide's panel icon on the
+    kit; an arrow off it."""
+    at = imgui.get_cursor_screen_pos()
+    x = at.x + imgui.get_content_region_avail().x - TOGGLE
+    if ui_kit.ready():
+        k = ui_kit.begin(panel)
+        with ui_kit.mod("uictx").chrome(k):
+            got = ui_kit.mod("interact").icon_button(k, TOGGLE_ID, x, at.y, TOGGLE, TOGGLE_ICON)
+        hit, over = got.clicked, got.hovered
+    else:
+        imgui.set_cursor_screen_pos(imgui.ImVec2(x, at.y))
+        hit = imgui.arrow_button(f"##{TOGGLE_ID}", imgui.Dir.right if up else imgui.Dir.left)
+        over = imgui.is_item_hovered()
+    if over:
+        ui.tooltip(TOGGLE_TIP[0 if up else 1])
+    if hit:
+        ui_nav.put(panel, "ui.side", not up)
+    imgui.set_cursor_screen_pos(at)
+    if not up:                  # nothing follows it: the flow is told its size
+        imgui.internal.item_size(imgui.ImVec2(TOGGLE, TOGGLE))
+
+
 def side_width(wanted: float, avail_w: float) -> float:
     """The side column's width on a page `avail_w` wide: `wanted`, held
     between `SIDE_MIN` and what leaves `CANVAS_MIN` of canvas — and never
@@ -1343,16 +1412,37 @@ def read_side(machine) -> float | None:
     return float(w) if isinstance(w, (int, float)) and not isinstance(w, bool) else None
 
 
-def write_side(machine, side_w: float) -> None:
-    """Remember `side_w` in ``<machine>/ui.json``, keeping whatever else
-    the file holds; a write that fails says so on stderr and costs only
-    the memory."""
+def read_open(machine) -> bool | None:
+    """Whether this Mac left the side pane open (``<machine>/ui.json``, key
+    ``graph.side_open``), or None: no file, an unreadable one, no such key
+    or a value that is no true or false. Never raises."""
+    try:
+        on = ui_pane.read_doc(machine)["graph"]["side_open"]
+    except (KeyError, TypeError):
+        return None
+    return on if isinstance(on, bool) else None
+
+
+def _keep(machine, key: str, value) -> None:
+    """Remember `value` as ``graph.<key>`` in ``<machine>/ui.json``,
+    keeping whatever else the file holds; a write that fails says so on
+    stderr and costs only the memory."""
     doc = ui_pane.read_doc(machine)
     graph = doc.get("graph")
     if not isinstance(graph, dict):
         graph = doc["graph"] = {}
-    graph["side_w"] = round(float(side_w), 1)
+    graph[key] = value
     ui_pane.write_doc(machine, doc, "graph")
+
+
+def write_side(machine, side_w: float) -> None:
+    """Remember the side column's width for this Mac (`_keep`)."""
+    _keep(machine, "side_w", round(float(side_w), 1))
+
+
+def write_open(machine, on: bool) -> None:
+    """Remember whether the side pane is open for this Mac (`_keep`)."""
+    _keep(machine, "side_open", bool(on))
 
 
 def _grip(st: dict, pos: tuple[float, float], size: tuple[float, float], avail_w: float,
@@ -2915,9 +3005,7 @@ def _fit_when_asked(panel, st: dict, view: graphmodel.View, lay, size: imgui.ImV
     st.pop("fit", None)
     content = (min(p.x for p, _ in boxes), min(p.y for p, _ in boxes),
                max(p.x + z.x for p, z in boxes), max(p.y + z.y for p, z in boxes))
-    (_x, _y), (pw, ph) = st.get("details_rect") or ((0.0, 0.0), (0.0, 0.0))
-    pane = ("beside", pw) if ph >= size.y - 1 else ("below", ph)
-    box = fit_box(content, (size.x, size.y), pane,
+    box = fit_box(content, (size.x, size.y), st.get("pane_takes") or ("beside", 0.0),
                   float(getattr(panel, "graph_start_zoom", 1.0) or 1.0))
     held = list(ed.get_selected_nodes())           # (clear_selection takes the cables too)
     held_links = list(ed.get_selected_links())

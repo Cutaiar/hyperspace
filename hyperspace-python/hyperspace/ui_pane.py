@@ -1,8 +1,8 @@
 """GRAPH's side pane: one viewer, showing one thing at a time.
 
-GRAPH is the panel: always drawn. The pane is always beside the canvas (or
-under it, on a narrow page) and shows **one view** at the pane's full
-height:
+GRAPH is the panel: always drawn. The pane is beside the canvas (or
+under it, on a narrow page) unless it is shut (`ui_graph._side_toggle`,
+⌘B) and shows **one view** at the pane's full height:
 
 - **selection**: the selected thing's details (`ui_graph._side`), or,
   with nothing selected, an empty view;
@@ -249,14 +249,22 @@ def shown(panel, key: str) -> bool:
 
 # ---------------------------------------------------------------- drawing
 
+def undrawn(st: dict) -> None:
+    """A frame the pane is shut in: no body drew (`shown`, `timing_line`)."""
+    st["pane_last"] = st.get("pane_drawn") or []
+    st["pane_drawn"] = []
+
+
 def draw(panel, st: dict, dt: float, selection: Callable[[], None] | None,
-         said: str = "", home: str | None = None) -> None:
+         said: str = "", home: str | None = None, corner: float = 0.0) -> None:
     """The pane inside the pane's child: the row of chips (`_bar`), then the
     view's body at all the height left. `selection` draws the selected
     thing's details (None: nothing is selected, and the view is empty);
     `said` names it on the back chip and the selection chip's tooltip. `home`: the section the selected node's
     **open on …** leads to — shown, it has a **←** chip back to the
-    selection."""
+    selection. `corner`: the px at the first row's right end that are
+    someone else's (the pane's shut button, `ui_graph._side_toggle`): the
+    title stops short of them, and off the kit the chips start under them."""
     key = showing(panel)
     # the sections whose bodies drew: last frame's for `timing_line`, which
     # the SYSTEM section asks mid-draw (the tests read this frame's)
@@ -264,8 +272,10 @@ def draw(panel, st: dict, dt: float, selection: Callable[[], None] | None,
     drawn = st["pane_drawn"] = []
     if ui_kit.ready():
         from . import ui_switcher  # (late: it imports this module)
-        ui_switcher.bar(panel, key, said)      # on the kit (hyperspace/dkit)
+        ui_switcher.bar(panel, key, said, corner)   # on the kit (hyperspace/dkit)
     else:
+        if corner:
+            imgui.dummy(imgui.ImVec2(0.0, imgui.get_frame_height()))
         _bar(panel, key, said)
     if home is not None and key == home and key != SELECTION and said:
         most = min(CHIP_MAX, imgui.get_content_region_avail().x - 2 * ui.CHIP_PAD.x)

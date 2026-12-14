@@ -40,6 +40,8 @@ const WANT = [
   "chart-spline", "square-function", "sliders-horizontal", "image", "keyboard",
   // the shape map's console (hyperspace/ui_shape_map.py): open the atlas
   "expand",
+  // GRAPH's side pane (hyperspace/ui_graph.py): shut it, and open it again
+  "panel-right",
 ]
 
 // __dirname is <repo>/hyperspace-python/hyperspace/dkit/dev, and prototypes/ is
