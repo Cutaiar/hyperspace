@@ -55,7 +55,8 @@ def test_one_on_the_rail_puts_the_downbeat_now(pane):  # noqa: F811
 def test_the_block_is_beside_the_heads_rows_and_under_them_when_narrow(pane):  # noqa: F811
     _r, d = pane
     pad, chip = d.rects[ui_tempo.TAP], d.rects["graph.canvas"]
-    assert pad[0] > chip[2] and pad[1] <= chip[1]          # at the right, from the head's top
+    # at the right, its card from the head's top
+    assert pad[0] > chip[2] and pad[1] - ui_graph.CARD_PAD <= chip[1]
     assert pad[2] == pytest.approx(d.rects[ui_tempo.TRIGGER][0] - ui_tempo.RAIL_GAP)
     assert not ui_graph.blocks_beside(3 * (ui_tempo.BLOCK_W + ui_graph.TEMPO_GAP) - 1)
     assert ui_graph.blocks_beside(3 * (ui_tempo.BLOCK_W + ui_graph.TEMPO_GAP))

@@ -265,6 +265,7 @@ from . import (
     ui_browse,
     ui_camera,
     ui_client,
+    ui_decks,
     ui_fields,
     ui_fx,
     ui_graph_layout,
@@ -351,6 +352,9 @@ GRIP_W = 8.0             # the drag grip on the column's left edge
 WIDE = 720.0             # …which is this wide; narrower, the selection goes below
 TEMPO_GAP = 12.0         # px between the head's rows and its blocks, and between two blocks (`_head`)
 HEAD_ROWS_MIN = 2 * (ui_tempo.BLOCK_W + TEMPO_GAP)   # px the head's rows keep beside its blocks
+CARD_PAD = 8.0           # px between a head block's card and the block on it
+CARD_ROUND = 18.0        # a card's corners: a pad's, and the padding around it
+CARD_FILL = imgui.ImVec4(0.058, 0.058, 0.066, 1.0)   # a card's ground: between the page's and a pad's
 BELOW_H = 240.0          # the selection's height below the canvas
 TIMES = 120              # draws the SYSTEM line's median is over
 KEY = "T"                # tidies: no row in `routing.keymap` (a test holds it so)
@@ -414,35 +418,7 @@ PAN_PX = 10.0
 # top-right corner, this share of the canvas's width, framed red
 MONITOR_W = 0.22
 MONITOR_TIP = "What is on air: output 1, as the room sees it. Behind the nodes is the deck off air."
-# the head's deck row
-def deck_tip(name: str, on: bool, shown: bool) -> ui.Tip:
-    """The deck chip's hover as a structured card: the deck `name` and
-    whether it is `on` air as the title, what off air means, who the
-    controllers play and where the loads land as separated lines. `shown`:
-    the deck is the one this panel shows."""
-    return ui.Tip(
-        eyebrow="deck",
-        title=f"{name} is {'on air' if on else 'off air'}",
-        summary=("This is the deck this panel shows and edits." if shown
-                 else "Click: this panel shows and edits it."),
-        lines=(
-            ("Off air: what it holds reaches no room until the crossfader brings it up, "
-             "and the canvas is framed red while you are on it."),
-            "Controllers go where their players' duties say, whichever you look at.",
-            ("Loads: a pad or an F-key loads the deck off air; open on this row loads "
-             "there too, and new makes its patch on the deck this panel shows."),
-        ),
-        facts=(ui.Fact("air", "on air" if on else "off air", "live" if on else "warn"),))
-COPY_LABEL = "copy on air to off air"
-COPY_TIP = ("Replace the deck off air with the look on air, running from where it is now, so "
-            "the two are one until someone touches either. The deck on air does not move. "
-            "One undo step on the deck off air.")
-FADE_TIP = ("Run the crossfader to the far end over the seconds beside this. A hand on the "
-            "desk's crossfader ends it there. Fading into an empty deck is black.")
 OFF_AIR_FRAME = 3.0     # the red canvas frame's thickness, in points, while the panel is off air
-FADE_LABEL = "fade"
-XFADE_W, SECONDS_W = 200.0, 56.0     # the head's crossfade slider and its seconds
-XFADE_MIN_W = 120.0                  # …the narrowest it is squeezed to, on a narrow panel
 # a picture node's body is the picture it makes — its
 # thumbnail (`outputs.PreviewTextures`) in a box at the node's width
 # (`ui_graph_layout.THUMB_H` tall), fitted whole; a geometry's scene picture is
@@ -1685,16 +1661,32 @@ def head_line(st: dict, view: graphmodel.View) -> str:
             f"  ·  {live} live")
 
 
-def head_blocks(panel) -> list[tuple[float, Callable]]:
+def head_blocks(panel, st: dict) -> list[tuple[float, Callable]]:
     """The meta controller's blocks on the head, left to right, each its
-    width and its draw: the recorder's (`ui_record.block`), then the clock's
-    (`ui_tempo.block`); only those there is something behind."""
+    card's width and its draw: the decks' (`ui_decks.block`), the recorder's
+    (`ui_record.block`), then the clock's (`ui_tempo.block`); only those
+    there is something behind."""
     out: list[tuple[float, Callable]] = []
+    if ui_decks.shown(panel):
+        out.append((card_w(ui_decks.block_w(panel)), lambda p: _decks_block(p, st)))
     if ui_record.shown(panel):
-        out.append((ui_record.BLOCK_W, ui_record.block))
+        out.append((card_w(ui_record.BLOCK_W), ui_record.block))
     if ui_tempo.shown(panel):
-        out.append((ui_tempo.BLOCK_W, ui_tempo.block))
+        out.append((card_w(ui_tempo.BLOCK_W), ui_tempo.block))
     return out
+
+
+def card_w(block: float) -> float:
+    """The card a block `block` px wide is drawn on, `CARD_PAD` around it."""
+    return block + 2 * CARD_PAD
+
+
+def card_h() -> float:
+    """Every card's height: a block (`ui_tempo.BLOCK_H`), the row under it —
+    a link's or a line's, or a fader's frame where that is taller — and
+    `CARD_PAD` around them."""
+    foot = max(ui_tempo.LINK_H, imgui.get_frame_height())
+    return ui_tempo.BLOCK_H + ui_tempo.LINK_GAP + foot + 2 * CARD_PAD
 
 
 def blocks_w(widths) -> float:
@@ -1709,18 +1701,40 @@ def blocks_beside(width: float, blocks: float = ui_tempo.BLOCK_W) -> bool:
     return width - blocks - TEMPO_GAP >= HEAD_ROWS_MIN
 
 
+def _card(w: float, draw: Callable, panel) -> None:
+    """One block on its card from the cursor: the card's ground and border,
+    `w` × `card_h`, then `draw(panel)` inset by `CARD_PAD`."""
+    pos, h = imgui.get_cursor_screen_pos(), card_h()
+    dl = imgui.get_window_draw_list()
+    hi = imgui.ImVec2(pos.x + w, pos.y + h)
+    dl.add_rect_filled(pos, hi, ui.u32(CARD_FILL), CARD_ROUND)
+    dl.add_rect(pos, hi, ui.u32(ui.LINE), CARD_ROUND, 1.0)
+    imgui.begin_group()
+    imgui.push_style_var(imgui.StyleVar_.item_spacing, imgui.ImVec2(0.0, 0.0))
+    imgui.dummy(imgui.ImVec2(w, CARD_PAD))
+    imgui.pop_style_var()
+    imgui.indent(CARD_PAD)
+    draw(panel)
+    imgui.unindent(CARD_PAD)
+    imgui.set_cursor_screen_pos(pos)
+    imgui.dummy(imgui.ImVec2(w, h))
+    imgui.end_group()
+
+
 def _head(panel, st: dict, view: graphmodel.View, selected: bool = False) -> None:
     """The head's rows (`_head_rows`), and the meta controller's blocks
-    (`head_blocks`) at their right, as tall as they are; on a head too narrow
-    for that, the blocks are on a line of their own under the rows, at the
-    right, and narrower than the blocks side by side, each on its own."""
+    (`head_blocks`), each on a card of its own (`_card`), at their right; on
+    a head too narrow for that, the cards are on a line of their own under
+    the rows, at the right, and narrower than the cards side by side, each
+    on its own."""
     width = imgui.get_content_region_avail().x
-    blocks = head_blocks(panel)
+    blocks = head_blocks(panel, st)
     if not blocks:
         _head_rows(panel, st, view, selected, width)
         return
     across = blocks_w(w for w, _draw in blocks)
-    if blocks_beside(width, across):
+    beside = blocks_beside(width, across)
+    if beside:
         flags = (imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse
                  | imgui.WindowFlags_.no_background)
         # a child, so the rows wrap at their own width: every chip asks the room left
@@ -1735,16 +1749,16 @@ def _head(panel, st: dict, view: graphmodel.View, selected: bool = False) -> Non
     for i, (w, draw) in enumerate(blocks):
         if i and row:
             imgui.same_line(0.0, TEMPO_GAP)
-        elif not blocks_beside(width, across):
+        elif not beside:
             room = across if row else w
             imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + max(
                 imgui.get_content_region_avail().x - room, 0.0))
-        draw(panel)
+        _card(w, draw, panel)
 
 
 def _head_rows(panel, st: dict, view: graphmodel.View, selected: bool = False,
                page: float | None = None) -> None:
-    """Two rows: the deck row, then the canvas's own
+    """Two rows: the patch's chips (`_deck_row`), then the canvas's own
     — patches, Turbo Tidy, the **canvas** menu, the warnings, and
     what the page says in what is left. A page too narrow for a chip wraps it.
     `page` is the whole page's width, which places the details (`beside_chip`);
@@ -1931,78 +1945,16 @@ def _wrap_for(width: float) -> None:
         imgui.new_line()
 
 
-def _deck_chip_w(decks: dict) -> float:
-    """What a deck chip is drawn at: the widest either deck's words get, over both
-    things they can say. "off air" is wider than "on air", and a drag that takes
-    the fader past the middle swaps which each deck says (`follow_fader`) — a chip
-    beside the fader that changed width there would move the track under the
-    pointer, and the track is absolute, so the mix would jump as the words
-    changed. One width, and the words change under a fader that does not move.
-    `decks` is the client's read (`ui_client.PanelClient.decks`)."""
-    return max(ui.chip_w(_deck_words(d["name"], on))
-               for d in decks["decks"] for on in (True, False))
-
-
-def _deck_words(name: str, on: bool) -> str:
-    """A deck chip's words: "deck 1 · on air", "deck 2 · off air"."""
-    return f"{name} · {'on air' if on else 'off air'}"
-
-
-def _deck_chip(panel, decks: dict, st: dict, i: int, w: float) -> None:
-    """One end of the crossfader, said in words: the deck `i`, whether it is on
-    air, lit while it is the one the panel shows (`decks`, the client's read). A
-    click moves the panel to it (`_arrive`); a click on the one it is on moves
-    nothing."""
-    d = decks["decks"][i]
-    name, on, shown = d["name"], d["on_air"], d["yours"]
-    if ui.lit_chip(f"{_deck_words(name, on)}##graph.deck.{i}", shown,
-                   size=imgui.ImVec2(w, 0)) and not shown:
-        st["panel_to"] = i + 1
-    if imgui.is_item_hovered():
-        ui.tooltip(deck_tip(name, on, shown))
-
-
-def _mixer_w(panel, meta, fader_w: float = XFADE_W) -> float:
-    """The room the crossfade line takes with a fader `fader_w` wide: the fade
-    verb, both decks' words around the fader, the seconds, and the copy."""
-    sp = imgui.get_style().item_spacing.x
-    return (ui.icon_chip_w(FADE_LABEL) + 2 * _deck_chip_w(meta)
-            + fader_w + SECONDS_W + ui.icon_chip_w(COPY_LABEL) + 6 * sp)
-
-
-def _fader_w(panel, meta, width: float) -> float:
-    """How wide to draw the fader on a row `width` wide. The rest of the line is
-    fixed, so the fader is what gives: full width where the row has the room, and
-    down to `XFADE_MIN_W` where it has not — the panel is never under
-    `ui.PANEL_W`, which at that floor leaves the line short of what the mixer
-    wants. Nothing is dropped; a row too narrow even for the floor wraps."""
-    spare = width - _mixer_w(panel, meta, 0.0)
-    return max(XFADE_MIN_W, min(XFADE_W, spare))
-
-
 def _deck_row(panel, st: dict, width: float) -> None:
-    """The head's first line: the decks (`_decks`). The meta controller's one
-    tempo is beside the head's rows (`_head`)."""
-    _decks(panel, st, width)
-
-
-def _decks(panel, st: dict, width: float) -> None:
-    """The patch's own chips then the deck's. **open**
-    (a patch from the library onto the deck off air, ui_browse), **new** (a blank
-    patch on this deck), **duplicate** (this deck as a new patch, one press, and
-    under its ▾ **save**, this deck over the patch it came from — ui_loadable) and
-    **playlist** (its controls in a popup, ui_playlist); then the crossfade, said
-    left to right — **fade**, deck 1's words, the fader, deck 2's words, the seconds
-    that fade runs over, and "copy on air to off air". Each deck says whether it is
-    on air and is lit while it is the one the panel shows, and a click on the other
-    moves the panel there (`_deck_chip`); both verbs are icons (`ui.icon_chip`),
-    their words in their hovers. Nothing with
-    no meta controller (a panel from a test). A click moves the panel at the page's end
-    (`_arrive`): this frame's view and selection are of the deck it is on. The decks
-    are the client's read (`ui_client.PanelClient.decks`), the fade its ``crossfade``."""
+    """The head's first line: the patch's own chips. **open** (a patch from the
+    library onto the deck off air, ui_browse), **new** (a blank patch on this
+    deck), **duplicate** (this deck as a new patch, one press, and under its ▾
+    **save**, this deck over the patch it came from — ui_loadable) and
+    **playlist** (its controls in a popup, ui_playlist). The decks themselves
+    and the crossfade are a block of the head's (`_decks_block`). With no meta
+    controller (a panel from a test), the playlist's chip alone."""
     client = ui_client.of(panel)
-    meta = client.decks() if client is not None else None
-    if meta is None:                    # (a test's panel: the playlist's chip alone)
+    if client is None or client.decks() is None:
         ui_playlist.chip(panel, st)
         return
     # choosing a patch to load is the meta controller's: onto the deck off air
@@ -2018,39 +1970,13 @@ def _decks(panel, st: dict, width: float) -> None:
     if (words := ui_playlist.label(panel)) is not None:
         _wrap_for(ui.chip_w(words))
         ui_playlist.chip(panel, st)
-    chip_w = _deck_chip_w(meta)
-    if client.describe("output.xfade") is None:  # (a test rig with no outputs hook: no fader)
-        _wrap_for(2 * chip_w + imgui.get_style().item_spacing.x)
-        _deck_chip(panel, meta, st, 0, chip_w)
-        imgui.same_line()
-        _deck_chip(panel, meta, st, 1, chip_w)
-        return
-    # the crossfade as one line that reads left to right: the verb that runs it,
-    # the deck the fader's left end brings up, the fader, the deck its right end
-    # brings up — so the handle runs from one deck's words towards the other's,
-    # and a click on either moves the panel there. Then the seconds the verb
-    # runs over, and the copy between the decks. Both verbs are icons: their
-    # words are in their hovers, and neither is reached often enough to spend a
-    # row's width on
-    fader_w = _fader_w(panel, meta, width)
-    _wrap_for(_mixer_w(panel, meta, fader_w))
-    if ui.icon_chip(f"{FADE_LABEL}##graph.fade", "arrow_left_right", meta["fading"]):
-        client.send(Command("crossfade"), label="crossfade")
-    if imgui.is_item_hovered():
-        ui.tooltip(FADE_TIP)
-    imgui.same_line()
-    _deck_chip(panel, meta, st, 0, chip_w)
-    imgui.same_line()
-    panel._slider("output.xfade", fader_w)
-    imgui.same_line()
-    _deck_chip(panel, meta, st, 1, chip_w)
-    imgui.same_line()
-    panel._slider("output.xfade_s", SECONDS_W)
-    imgui.same_line()
-    if ui.icon_chip(f"{COPY_LABEL}##graph.copy", "clipboard_paste"):
-        copy_on_air(panel)
-    if imgui.is_item_hovered():
-        ui.tooltip(COPY_TIP)
+
+
+def _decks_block(panel, st: dict) -> None:
+    """The decks' block (`ui_decks.block`). A click on the other deck's tile
+    moves the panel at the page's end (`_arrive`): this frame's view and
+    selection are of the deck it is on."""
+    ui_decks.block(panel, lambda n: st.__setitem__("panel_to", n))
 
 
 def _arrive(panel, st: dict) -> None:
@@ -2065,32 +1991,6 @@ def _arrive(panel, st: dict) -> None:
         ui_loadable.cancel_naming(panel)
         put_down(panel, st)                 # a node in hand stays on the deck it was made on
         client.send(Command("point", str(to)), label=f"to deck {to}")
-
-
-def copy_on_air(panel) -> None:
-    """The head's second verb, the client's ``copy_on_air``: said in the footer when
-    it lands, with what the deck lacked (`ui_client.PanelClient.note`, `warn`).
-    Refused while the deck off air is in the picture, in the engine's words. A look
-    that will not land is said, and the panel goes on: a refused load leaves that
-    deck as it was, and its step, with nothing to put back, closes empty."""
-    client = ui_client.of(panel)
-    if client is None:
-        return
-
-    def heard(reply) -> None:
-        if not reply.ok:
-            client.warn(reply.refusal.words if reply.refusal is not None else "not copied")
-            return
-        got = reply.results[0] if reply.results else {}
-        said, missing = got.get("said", ""), got.get("missing") or []
-        if not got.get("copied", True):
-            client.warn(said)
-        elif missing:
-            client.warn(f"{said}; {len(missing)} id(s) it lacks: " + ", ".join(missing[:4]))
-        else:
-            client.note(said)
-
-    client.send(Command("copy_on_air"), label="copy on air", heard=heard)
 
 
 def _tint_chip(st: dict) -> None:

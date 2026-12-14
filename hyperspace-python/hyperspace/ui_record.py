@@ -2,8 +2,8 @@
 
 Recording is one thing for the whole rig, like the clock: output 1 to a
 file, whatever patch is loaded and whatever the side pane shows. So its
-block sits on the head beside the clock's (`ui_graph._head`), as tall as
-it, `BLOCK_W` × `BLOCK_H`:
+block sits on the head between the decks' and the clock's
+(`ui_graph._head`), as tall as they are, `BLOCK_W` × `BLOCK_H`:
 
   ┌────────────────┐ ┌────┐
   │ REC      60 fps│ │9:16│
