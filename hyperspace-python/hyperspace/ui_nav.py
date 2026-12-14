@@ -10,11 +10,19 @@ holds no row on it: the panel keeps its own rows and acts on them itself.
 - **Targets** (`TARGETS`): what a row can move, by id (``ui.panel`` …
   ``ui.tab.next``, ``ui.deck.other`` / ``on_air`` / ``off_air``). A ``set`` on ``ui.page`` names a slot of `ui.PAGE_KEYS`
   by index, which is why that list is append-only.
-- **The table** (`Table`): the panel's rows, in ``<home>/navigation.json``
-  (`SCHEMA`). With no file the panel has the factory's (`factory`); a file
-  this build does not read is refused in words and left as it is, and the
-  factory's stand in. The panel never writes it; `tools/migrate_library.py`
-  makes it from an older ``bindings.json``'s rows.
+- **The table** (`Table`): the panel's rows, the factory's (`factory`) under the
+  differences ``<home>/navigation.json`` holds (`SCHEMA`, `merged`). A row of
+  the file stands in place of each factory row on its source (`on_source`:
+  the same key and modifiers, or the same desk or pad control on a layer
+  both hear), every other factory row loads beside the file's, and a row
+  with ``enabled`` false switches the factory's on its source off: it acts
+  on nothing, lights and claims nothing, and holds its chord as an engine's
+  disabled row does. So no file, an empty one and one that repeats the
+  factory's rows are the same table, and a factory row this build adds
+  reaches a machine whose file was written before it. A file this build does
+  not read is refused in words and left as it is, and the factory's stand
+  in. The panel never writes it; `tools/migrate_library.py` writes the
+  differences (`differences`) an older ``bindings.json``'s rows make.
 - **Keys** (`keys`): the panel's key rows, each frame, from the edges the
   loop reads (`app.frame`). A chord is settled over the panel's rows and the
   engine's on the same key together, as one table would: ``key:B`` and
@@ -40,7 +48,7 @@ import json
 import math
 import sys
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -254,9 +262,9 @@ class Row:
 
 
 def factory(profile: str = "apc40") -> list[Row]:
-    """The panel's rows on a machine with no ``navigation.json``: H the
-    panel, ⌘B the side pane, the number row the tab row's sections, - and =
-    a step along it, Tab the panel to the other deck;
+    """The panel's rows under whatever ``navigation.json`` holds (`merged`): H the
+    panel, ⌘B the side pane, the number row the tab row's sections, - and = a step along it,
+    Tab the panel to the other deck;
     on an APC40, DEVICE ON/OFF the panel and DETAIL VIEW the cheat sheet,
     each lit while it is up."""
     rows = [Row("key:H", "ui.panel", "toggle"), Row(f"key:{SIDE_KEY}", "ui.side", "toggle"),
@@ -267,6 +275,41 @@ def factory(profile: str = "apc40") -> list[Row]:
         rows += [Row(f"note:0:{DEVICE_ON}", "ui.panel", "toggle", feedback="led"),
                  Row(f"note:0:{DETAIL}", "ui.cheatsheet", "toggle", feedback="led")]
     return rows
+
+
+def on_source(row: Row, other: Row) -> bool:
+    """Is `other` on `row`'s source: the same key with the same modifiers,
+    or the same desk or pad control on a layer both hear (a row on no layer
+    hears on each, and a note row on channel ``*`` on every channel)?"""
+    if row.scheme == "key" or other.scheme == "key":
+        return row.key is not None and row.key == other.key
+    if None not in (row.layer, other.layer) and row.layer != other.layer:
+        return False
+    if row.scheme != "note" or other.scheme != "note":
+        return row.source == other.source
+    ch, _, number = row.tail.partition(":")
+    other_ch, _, other_number = other.tail.partition(":")
+    return row.head == other.head and number == other_number and (
+        ch == other_ch or "*" in (ch, other_ch))
+
+
+def merged(rows: Iterable[Row], profile: str = "apc40") -> list[Row]:
+    """The panel's table from a file's `rows`: those, in the file's order,
+    then each factory row none of them is on the source of (`on_source`)."""
+    rows = list(rows)
+    return [*rows, *(f for f in factory(profile) if not any(on_source(r, f) for r in rows))]
+
+
+def differences(rows: Iterable[Row], profile: str = "apc40") -> list[Row]:
+    """What a file holds for `merged` to give the table `rows`: each row
+    that is no factory row's equal (and a factory row's equal where another
+    row of the table shares its source, which would else replace it), then,
+    switched off, each factory row the table has no row on the source of."""
+    rows, base = list(rows), factory(profile)
+    own = [r for r in rows if r not in base]
+    kept = [r for r in rows if r not in base or any(on_source(o, r) for o in own)]
+    off = [replace(f, enabled=False) for f in base if not any(on_source(r, f) for r in rows)]
+    return [*kept, *off]
 
 
 def refusal(data: object) -> str | None:
@@ -319,8 +362,9 @@ def dumps(rows: Iterable[Row]) -> str:
 
 @dataclass
 class Table:
-    """The panel's rows and where they came from; `said` is why a file
-    was not read ("" when it was, or there was none)."""
+    """The panel's rows, the factory's under its file's (`merged`), and the
+    file's path; `said` is why a file was not read ("" when it was, or
+    there was none)."""
 
     rows: list[Row]
     path: Path | None = None
@@ -328,8 +372,9 @@ class Table:
 
     @classmethod
     def load(cls, path: Path | None, profile: str = "apc40") -> Table:
-        """The file at `path`, else the factory's rows; a file this build does
-        not read leaves the factory's standing and says why."""
+        """The factory's rows for `profile` under the differences the file at
+        `path` holds (`merged`); with no file, the factory's. A file this
+        build does not read leaves the factory's standing and says why."""
         if path is None or not path.exists():
             return cls(factory(profile), path)
         try:
@@ -341,7 +386,7 @@ class Table:
             said = REFUSED_WORDS.format(file=path.name, why=why)
             print(said, file=sys.stderr)
             return cls(factory(profile), path, said)
-        return cls([Row.from_json(d) for d in data["bindings"]], path)
+        return cls(merged((Row.from_json(d) for d in data["bindings"]), profile), path)
 
 
 def table_of(panel: Any) -> Table:
