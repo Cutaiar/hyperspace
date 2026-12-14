@@ -1975,7 +1975,7 @@ and the rows in words (`routing.row_words`: "K1", "right hand y"). The
 role is a row's `@role`, else the first MIDI role, else the scheme's
 primary, else the first listed publisher, else `devices.SCHEME_ROLE`
 (moved here from `graphview`). It is shown on a group's status line, as
-**N devices missing** on GRAPH's head and the PRESET strip, and on SYSTEM;
+**N devices missing** on GRAPH's head, and on SYSTEM;
 `ui_graph.panel_wants` asks it once a frame. `DeviceRegistry.poll`
 compares each device's status with last frame's and, on a change, tells
 the listeners once and calls `said(role, before, after)`, which app.py
@@ -2544,8 +2544,27 @@ the picture's own aspect. The patch file and its schema say nothing of it.
   mtime (looked at once in `STAT_S` a name), nothing while there is none.
   The `folders` read lists the library's folders.
 - **The browser.** `ui_patch_browser.py` draws the library in the pane's
-  patches section: folder chips, a grid of thumbnail and name, a
-  placeholder where there is no picture, `retake` for the loaded patch. A
+  patches section, last (over it only the patch's strip, the library's
+  warning and error; the install's line is the
+  system section's, and a device's news the footer's): the folder it is in
+  as a breadcrumb, then one grid: first a tile for each folder directly
+  inside (a two by two of its first four patches' thumbnails, its name
+  and count), then thumbnail and name for every patch in that folder and
+  under it, a placeholder where there is no
+  picture, `retake` for the loaded patch, show in Finder
+  (`ui_browse.reveal`) and the trash's archive chip
+  (`ui_loadable.trash_chip`) on the breadcrumb's line. The strip over it has new, save and
+  save as as icon Buttons, and ⌘N, ⌘S and ⌘⇧S do the same from anywhere
+  on the panel (`ui_loadable.keys`). A search field under that line
+  leaves the tiles that answer its words, the best first (`found`, the
+  kit's `command_score`), of the patches here and every folder under
+  here; while it is typed in the arrow keys move a selection through the
+  grid, Enter opens it, Esc clears, and `/` puts the keyboard in the
+  field. Tiles in view are
+  asked for first, then a screen and a half of rows each way; a picture
+  that arrives on screen fades in. The grid is the one thing that
+  scrolls: it takes the height the section has left, or, where that is
+  under two rows, is laid out whole and the section scrolls. A
   click sends `load` with `off_air` (`ui_browse.load_named`), the verb a
   pick in the native dialog sends.
 - **Patches from before.** `tools/backfill_thumbnails.py` runs the app as

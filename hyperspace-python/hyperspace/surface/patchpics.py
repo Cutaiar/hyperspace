@@ -14,7 +14,9 @@ every frame, and the pictures are the library's, the same on every deck.
 A picture is kept by its file and that file's modified time, so a thumbnail
 taken again is read again. The file is looked at once every `STAT_S` a
 patch at most, and only for the patches asked for: an ask every frame costs
-no disk.
+no disk. Which file is a patch's comes from one read of the library's whole
+listing (`Library.thumbs`), taken again once every `STAT_S` at most, however
+many patches are asked for: a grid of tiles never resolves a name a tile.
 
 Imports the package's `library` and `media`, and the media pool; the surface
 is duck-typed."""
@@ -43,9 +45,26 @@ Key = tuple[str, str, int]
 
 def _state(surface: Any) -> dict[str, Any]:
     """The thumbnails' state on the surface: each asked patch's key and when
-    its file was looked at, what is decoded or decoding (least recently asked
+    its file was looked at, every patch's thumbnail file and when the library
+    was read for them, what is decoded or decoding (least recently asked
     first), and the decodes running now."""
-    return surface.__dict__.setdefault("patch_pics", {"keys": {}, "kept": {}, "decoding": {}})
+    return surface.__dict__.setdefault(
+        "patch_pics", {"keys": {}, "kept": {}, "decoding": {}, "paths": (float("-inf"), {})})
+
+
+def _paths(surface: Any, by: Any, now: float) -> dict[str, Any]:
+    """Every listed patch's thumbnail file by its name, read from the library
+    once every `STAT_S` at most; a read that fails keeps the last."""
+    st = _state(surface)
+    at, paths = st["paths"]
+    if now - at >= STAT_S:
+        lib = library_of(surface.deck_of(by))
+        try:
+            paths = lib.thumbs() if lib is not None else {}
+        except (LibraryError, OSError):
+            pass
+        st["paths"] = (now, paths)
+    return paths
 
 
 def _renderer(surface: Any, by: Any) -> Any:
@@ -66,12 +85,11 @@ def _key(surface: Any, by: Any, name: str) -> Key | None:
     if hit is not None and now - hit[0] < STAT_S:
         return hit[1]
     key: Key | None = None
-    lib = library_of(surface.deck_of(by))
+    path = _paths(surface, by, now).get(name)
     try:
-        path = lib.thumb_of(name) if lib is not None else None
         if path is not None:
             key = ("patch", str(path), path.stat().st_mtime_ns)
-    except (LibraryError, OSError):
+    except OSError:
         key = None
     keys[name] = (now, key)
     if len(keys) > 4 * KEPT:                # names no longer asked for

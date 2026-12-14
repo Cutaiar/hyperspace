@@ -207,6 +207,8 @@ is what frames every node in what the pane leaves of the canvas (`FIT_KEY`,
 `ask_fit`, as the canvas's open and every load do). **A** opens the add
 menu where the pointer is (`ADD_KEY`, `add_pressed`), the same picker the
 background's right-click offers, searchable from the first keystroke.
+**X** runs the crossfade (`FADE_KEY`, `_fade_key`: the command the head's
+fade chip sends).
 **The side pane** (`ui_pane.py`) shows one
 view at a time at its full height: the selection's details
 (`_side`; with nothing selected, an empty view), or the body of one
@@ -366,6 +368,7 @@ KEY = "T"                # tidies: no row in `routing.keymap` (a test holds it s
 FIT_KEY = "GRAVE_ACCENT"  # ` …and fits: every node in view, as a load does. No row either
 ADD_KEY = "A"            # …and opens the add menu where the pointer is. No row either
 ALL_KEY = "C"            # …and collapses every node; with SHIFT, expands every node. No row either
+FADE_KEY = "X"           # …and runs the crossfade, as the head's fade chip does. No row either
 TIDY_CHIP = "Turbo Tidy##graph"     # the flow layout's tidy chip
 TIDY_TIP = ("Forget every position on the canvas and lay the nodes all out again, expanded "
             "ones still expanded, left to right, the way the signal flows: each node one column past "
@@ -447,7 +450,7 @@ COPY_TIP = ("Replace the deck off air with the look on air, running from where i
             "the two are one until someone touches either. The deck on air does not move. "
             "One undo step on the deck off air.")
 FADE_TIP = ("Run the crossfader to the far end over the seconds beside this. A hand on the "
-            "desk's crossfader ends it there. Fading into an empty deck is black.")
+            "desk's crossfader ends it there. Fading into an empty deck is black. X does it too.")
 OFF_AIR_FRAME = 3.0     # the red canvas frame's thickness, in points, while the panel is off air
 FADE_LABEL = "fade"
 XFADE_W, SECONDS_W = 200.0, 56.0     # the head's crossfade slider and its seconds
@@ -1708,6 +1711,13 @@ def _all_key(panel, st: dict, view: graphmodel.View) -> None:
             st["note"], st["said"] = "", EXPANDED_ALL if on else COLLAPSED_ALL
 
 
+def _fade_key(panel) -> None:
+    """X sends the crossfade the head's fade chip sends."""
+    client = ui_client.of(panel)
+    if client is not None and _bare(imgui.Key.x, panel, FADE_KEY):
+        client.send(Command("crossfade"), label="crossfade")
+
+
 def _select(st: dict, view: graphmodel.View) -> None:
     """Inside the editor, the nodes drawn: a group Rename… asked for, or a
     frame node `select_node` / `select_id` asked for (OUTPUT's "open on
@@ -1964,7 +1974,7 @@ def _wants_chip(panel, beside: bool = True) -> None:
     it, its hover one line per device the loaded patch wants and the meta controller
     lacks ("apc40 (lost): K1, K2", `panel_wants`); nothing when
     every wanted device is there, or with no registry (a panel from a
-    test). The PRESET strip draws the same chip (ui_loadable.strip)."""
+    test)."""
     ws = panel_wants(panel)
     text = ws["chip"]
     if text is None:
@@ -2807,6 +2817,7 @@ def _canvas(panel, st: dict, view: graphmodel.View, size: imgui.ImVec2,
     _copy_paste(panel, st, view)        # ⌘C / ⌘V: a copy of the selected effect
     _tidy_key(panel, st)                # T and `: the tidy and the fit, from the keyboard
     _all_key(panel, st, view)           # C and ⇧C: every node collapsed, every node expanded
+    _fade_key(panel)                    # X: the crossfade
     _delete(panel, st, view)
     _menus(panel, st, view)
     _hover(st, view, panel)

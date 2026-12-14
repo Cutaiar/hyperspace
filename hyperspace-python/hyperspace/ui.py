@@ -477,12 +477,13 @@ def arrow_button(str_id: str, direction) -> bool:
     return imgui.arrow_button(str_id, direction)
 
 
-def input_text_with_hint(label: str, hint: str, text: str, flags: int = 0) -> tuple[bool, str]:
+def input_text_with_hint(label: str, hint: str, text: str, flags: int = 0,
+                         callback=None) -> tuple[bool, str]:
     """`imgui.input_text_with_hint`, on the kit where it is there (a label
     that is all id, ``##…``: `ui_fields.text_field`, the same id and room)."""
     if ui_kit.ready() and label.startswith("##"):
-        return ui_fields.text_field(label, hint, text, flags)
-    return imgui.input_text_with_hint(label, hint, text, flags)
+        return ui_fields.text_field(label, hint, text, flags, callback)
+    return imgui.input_text_with_hint(label, hint, text, flags, callback)
 
 
 def input_text(label: str, text: str, flags: int = 0) -> tuple[bool, str]:
@@ -919,6 +920,7 @@ CHEATSHEET = [
     ("Cmd+Z", "undo, after a change here · ⇧ redo (or Ctrl+Z)"),
     ("Home", "home patch, off air (fn ←)"),
     ("Cmd+O", "load a patch off air: the file picker (or Ctrl+O)"),
+    ("Cmd+S", "save the patch · ⇧ save as a new one · Cmd+N new patch"),
     ("Cmd+R", "restart process"),
     ("Cmd+[ ]", "panel section back · forward"),
     ("Cmd+B", "side pane: shut / open"),
@@ -926,6 +928,8 @@ CHEATSHEET = [
     ("T", "tidy the graph: lay every node out again, where you are"),
     ("C", "collapse every node of the graph · ⇧ expands"),
     ("A", "add a node, where the pointer is"),
+    ("X", "crossfade to the other deck, over the fade seconds"),
+    ("/", "search the patches: arrows move, Enter opens, Esc clears"),
     ("G", "overlay: clicks through / back"),
     # Xbox-layout gamepad, Bluetooth or USB (gamepad.py holds the map)
     ("pad S N · E W", "faces · lines · points · screen strokes"),
@@ -2421,6 +2425,7 @@ class Panel:
         # held hand learn is never parked behind a hidden or collapsed panel
         ui_routing.modal(self)
         ui_browse.draw(self)    # the patches' file explorer, while it is up: its own window
+        ui_loadable.keys(self)  # ⌘S, ⌘⇧S, ⌘N
         self.canvas_px = None   # the GRAPH page sets it when it draws (replay.grab reads it)
         ui_desk.tick(self)      # a picked control lets go by itself (ui_desk.PICK_S)
         ui_graph.settle(self)   # a loadable patch landed without the published node: let it go
@@ -2568,7 +2573,7 @@ class Panel:
         install = lines["install"]
         dirty = install["dirty"]
         out.append((f"{install['name']}{' ●' if dirty or widest else ''}", dirty,
-                    "the open install — the patches section"))
+                    "the open install — the system section"))
         return out
 
     def _footer_room(self) -> float:
@@ -3066,10 +3071,9 @@ class Panel:
 
     def _page_loadable(self, dt: float) -> None:
         """The PRESETS page, top to bottom
-        (ui_loadable.page): the preset strip — ◀ name ● ▶ · new · save ·
-        as — then every loadable patch as a list that fills the room it has, its
-        trash at the foot, the patches fold, one line for the show, and the
-        library's notes. GRAPH's side pane draws it as its loadable patches section
+        (ui_loadable.page): the preset strip — name ● · new · save · as —
+        the library's warning and error, then the browser,
+        which takes the room left. GRAPH's side pane draws it as its loadable patches section
         (ui_pane.py)."""
         if ui_loadable._loaded(self, dirty=True) is None:    # the page's own read, this frame
             self._section("loadable")
@@ -3132,6 +3136,10 @@ class Panel:
             if said["restart"]:
                 imgui.text_colored(WARN, said["restart"])
         self._library_lines()
+        c = ui_client.of(self)
+        lines = c.lines() if c is not None else None
+        if lines is not None:
+            ui_loadable.show_line(self, lines)      # the install: the rig's, so it is here
         if self.config_error:
             imgui.text_colored(WARN, self.config_error)
         for note in self.config_notes:
