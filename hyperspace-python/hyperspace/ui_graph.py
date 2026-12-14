@@ -249,6 +249,7 @@ import os
 import random
 import tempfile
 import time
+from collections.abc import Callable
 from contextlib import contextmanager, suppress
 from types import SimpleNamespace
 
@@ -281,6 +282,7 @@ from . import (
     ui_pattern,
     ui_players,
     ui_playlist,
+    ui_record,
     ui_routing,
     ui_shape,
     ui_shape_map,
@@ -347,7 +349,8 @@ FIT_A, FIT_B = "n:@fit.a", "n:@fit.b"   # the fit's two invisible corners (`_fit
 CANVAS_MIN = 240.0       # …and the canvas it must leave beside it
 GRIP_W = 8.0             # the drag grip on the column's left edge
 WIDE = 720.0             # …which is this wide; narrower, the selection goes below
-TEMPO_GAP = 12.0         # px between the head's rows and the clock's block (`_head`)
+TEMPO_GAP = 12.0         # px between the head's rows and its blocks, and between two blocks (`_head`)
+HEAD_ROWS_MIN = 2 * (ui_tempo.BLOCK_W + TEMPO_GAP)   # px the head's rows keep beside its blocks
 BELOW_H = 240.0          # the selection's height below the canvas
 TIMES = 120              # draws the SYSTEM line's median is over
 KEY = "T"                # tidies: no row in `routing.keymap` (a test holds it so)
@@ -1682,34 +1685,61 @@ def head_line(st: dict, view: graphmodel.View) -> str:
             f"  ·  {live} live")
 
 
-def tempo_beside(width: float) -> bool:
-    """Does the clock's block sit beside the head's rows: where it and its gap
-    take no more than a third of the head."""
-    return ui_tempo.BLOCK_W + TEMPO_GAP <= width / 3
+def head_blocks(panel) -> list[tuple[float, Callable]]:
+    """The meta controller's blocks on the head, left to right, each its
+    width and its draw: the recorder's (`ui_record.block`), then the clock's
+    (`ui_tempo.block`); only those there is something behind."""
+    out: list[tuple[float, Callable]] = []
+    if ui_record.shown(panel):
+        out.append((ui_record.BLOCK_W, ui_record.block))
+    if ui_tempo.shown(panel):
+        out.append((ui_tempo.BLOCK_W, ui_tempo.block))
+    return out
+
+
+def blocks_w(widths) -> float:
+    """`widths` side by side, `TEMPO_GAP` between."""
+    widths = list(widths)
+    return sum(widths) + TEMPO_GAP * max(len(widths) - 1, 0)
+
+
+def blocks_beside(width: float, blocks: float = ui_tempo.BLOCK_W) -> bool:
+    """Do the head's blocks, `blocks` px of them, sit beside the head's rows:
+    where they and their gap leave the rows `HEAD_ROWS_MIN`."""
+    return width - blocks - TEMPO_GAP >= HEAD_ROWS_MIN
 
 
 def _head(panel, st: dict, view: graphmodel.View, selected: bool = False) -> None:
-    """The head's rows (`_head_rows`), and the clock's block (`ui_tempo.block`)
-    at their right, as tall as it is; on a head too narrow for that, the block
-    is on a line of its own under them, at the right."""
+    """The head's rows (`_head_rows`), and the meta controller's blocks
+    (`head_blocks`) at their right, as tall as they are; on a head too narrow
+    for that, the blocks are on a line of their own under the rows, at the
+    right, and narrower than the blocks side by side, each on its own."""
     width = imgui.get_content_region_avail().x
-    if not ui_tempo.shown(panel):
+    blocks = head_blocks(panel)
+    if not blocks:
         _head_rows(panel, st, view, selected, width)
         return
-    if tempo_beside(width):
+    across = blocks_w(w for w, _draw in blocks)
+    if blocks_beside(width, across):
         flags = (imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse
                  | imgui.WindowFlags_.no_background)
         # a child, so the rows wrap at their own width: every chip asks the room left
-        if imgui.begin_child("##graph.head", imgui.ImVec2(width - ui_tempo.BLOCK_W - TEMPO_GAP, 0),
+        if imgui.begin_child("##graph.head", imgui.ImVec2(width - across - TEMPO_GAP, 0),
                              imgui.ChildFlags_.auto_resize_y, flags):
             _head_rows(panel, st, view, selected, width)
         imgui.end_child()
         imgui.same_line(0.0, TEMPO_GAP)
     else:
         _head_rows(panel, st, view, selected, width)
-        imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x
-                               - ui_tempo.BLOCK_W)
-    ui_tempo.block(panel)
+    row = across <= width + 0.5
+    for i, (w, draw) in enumerate(blocks):
+        if i and row:
+            imgui.same_line(0.0, TEMPO_GAP)
+        elif not blocks_beside(width, across):
+            room = across if row else w
+            imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + max(
+                imgui.get_content_region_avail().x - room, 0.0))
+        draw(panel)
 
 
 def _head_rows(panel, st: dict, view: graphmodel.View, selected: bool = False,

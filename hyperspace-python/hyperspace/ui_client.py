@@ -956,7 +956,7 @@ class PanelClient:
         return got if isinstance(got, list) else []
 
     def recorder(self) -> dict[str, Any] | None:
-        """The recorder as OUTPUT shows it (`Surface.recorder_read`); None: none."""
+        """The recorder as the head's block shows it (`Surface.recorder_read`); None: none."""
         got = self.api.recorder_read(self.me)
         return got if isinstance(got, dict) else None
 

@@ -654,7 +654,7 @@ class Surface:
         return media.outputs(self, by)
 
     def recorder_read(self, by: Client) -> dict[str, Any] | None | Refusal:
-        """The recorder as OUTPUT shows it (`media.recorder`); the ``panel``
+        """The recorder as the panel shows it (`media.recorder`); the ``panel``
         role's alone."""
         return media.recorder(self, by)
 

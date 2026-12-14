@@ -23,7 +23,7 @@ list. A row clicked goes into the cell the picker is for.
 
 Elsewhere: GRAPH's head says how many channels name a source this Mac
 lacks (`missing_chip`, asked once a second), OUTPUT sends an output over
-NDI (`ndi_send_row`) and records output 1 to a file (`record_row`), SYSTEM says the mixer's line (`mixer_line`), and a
+NDI (`ndi_send_row`), SYSTEM says the mixer's line (`mixer_line`), and a
 file dropped on a window or pasted goes into the channel last selected
 (`intake`).
 
@@ -32,12 +32,11 @@ solid red, a missing source in the warning colour. No desk binding is
 made here (the desk is the operator's); Learn on any param reaches it.
 
 This module reaches the engine through the panel's client alone
-(`ui_client.PanelClient`): the channels, the folder, the live feeds, NDI
-out and the recorder are its reads (`media`, `media_files`, `media_feeds`,
-`media_outputs`, `recorder`), and every edit is a command — a bin cell
+(`ui_client.PanelClient`): the channels, the folder, the live feeds and NDI
+out are its reads (`media`, `media_files`, `media_feeds`,
+`media_outputs`), and every edit is a command — a bin cell
 filled or emptied (`bin_add`, `bin_remove`), a file put on the folder's
-books or copied to the shared folder, NDI looked for or sent, the next
-recording's preset and sound, and the params a person sets like every
+books or copied to the shared folder, NDI looked for or sent, and the params a person sets like every
 page's (so Learn, undo and the routing see them). It never opens, reads or
 polls a source: the frame thread's `Channels.poll` opens what a slot names.
 The live picture and the thumbnails are pictures by name: the pane asks
@@ -330,56 +329,6 @@ def ndi_send_row(panel) -> None:
                        if name else
                        f"Send output {n} over NDI as \"{out['default']}\", "
                        "for the other Mac (Find NDI there). This Mac remembers it.")
-
-
-def record_row(panel) -> None:
-    """OUTPUT's Record: a chip lit while output 1 is recorded (``record.on``,
-    so Learn reaches it), the preset and the sound for the next recording,
-    and a line — the time, the frame rate, what was dropped or filled, the
-    crop — or, stopped, where the last file went."""
-    client = ui_client.of(panel)
-    rec = client.recorder() if client is not None else None
-    if client is None or rec is None:
-        return
-    on = rec["recording"]
-    if ui.lit_chip(f"{'Stop' if on else 'Record'}##record.on", on):
-        client.send(Command("set", "record.on", {"on": not on}),
-                    label="Stop" if on else "Record")
-    p = rec["preset"]
-    if imgui.is_item_hovered():
-        ui.tooltip(f"Record output 1 to {rec['folder']} at {p['label']}, "
-                   f"{p['size'][0]}×{p['size'][1]}, {p['fps']} fps, "
-                   "H.264 with the chosen sound. A key or a desk can learn record.on.")
-    imgui.begin_disabled(on)
-    imgui.same_line()
-    imgui.set_next_item_width(110)
-    if imgui.begin_combo("##record.preset", p["label"]):
-        for q in rec["presets"]:
-            hit, _ = imgui.selectable(
-                f"{q['label']}  {q['size'][0]}×{q['size'][1]} {q['fps']}##{q['key']}",
-                q["key"] == p["key"])
-            if hit:
-                client.send(Command("record_as", "", {"preset": q["key"]}), label=q["label"])
-        imgui.end_combo()
-    imgui.same_line()
-    imgui.set_next_item_width(-1)
-    if imgui.begin_combo("##record.audio", rec["audio_label"]):
-        for key, text in rec["audio_choices"]:
-            hit, _ = imgui.selectable(f"{text}##record.audio.{key}", key == rec["audio"])
-            if hit:
-                client.send(Command("record_as", "", {"audio": key}), label=text)
-        imgui.end_combo()
-    if imgui.is_item_hovered():
-        ui.tooltip("The sound a recording takes: AUDIO's pick, a source the device list has, "
-                   "or any input device (BlackHole for what this Mac plays). More than two "
-                   "channels: the first two.")
-    imgui.end_disabled()
-    line, crop = rec["line"], rec["crop"]
-    if line:
-        imgui.text_colored(ui.WARN if line.startswith("error") else
-                           ui.RED if rec["on"] else ui.DIM, line)
-    if crop:
-        imgui.text_disabled(crop)
 
 
 # ---- GRAPH's head: the channels that name a source this Mac lacks ----

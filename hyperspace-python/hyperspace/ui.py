@@ -1133,7 +1133,7 @@ class Panel:
         self.media = None     # set by app.py (app.MediaIO): the MEDIA page's folder and channels
         self.canvas_tap = None   # set by app.py (outputs.CanvasTap): the GRAPH canvas as `panel:graph`
         self.publish_home: Any = None   # set by app.py: where MEDIA ▸ Live's NDI out choice is kept
-        self.recorder: Any = None       # set by app.py: OUTPUT's Record (media/record.py)
+        self.recorder: Any = None       # set by app.py: the head's Record block (media/record.py)
         self.canvas_px = None    # GRAPH's canvas this frame (ui_graph.page), else None
         self.dialog_error = ""   # why the file dialog would not open (`open_file_dialog`)
         self.output = None    # set by app.py (overlay.Output); its params draw below
@@ -2719,7 +2719,6 @@ class Panel:
             ui_displays.section(self)
         self._output_blocks(got, rows)
         ui_media.ndi_send_row(self)         # each output this Mac can send over NDI
-        ui_media.record_row(self)           # output 1 to a video file
         for want in ui_graph.window_wants(self):   # a window the meta controller lacks
             imgui.text_colored(WARN, want)
         if not rows and len(self._view("output.monitor").names) > 1:

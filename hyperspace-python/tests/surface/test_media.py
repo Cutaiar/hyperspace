@@ -185,6 +185,7 @@ class FakeRecorder:
         self.preset, self.audio = record.PRESETS[0], record.NO_SOUND
         self.recording = self.on = False
         self.folder, self.src_size, self.asked = "/movies", None, None
+        self.fps, self.dropped = 0.0, 0
 
     def choose(self, preset=None, audio=None):
         self.preset = record.preset_of(preset) if preset is not None else self.preset
@@ -195,6 +196,9 @@ class FakeRecorder:
 
     def line(self):
         return ""
+
+    def elapsed(self):
+        return 0.0
 
     def note(self, src=None):
         return f"from {src}"

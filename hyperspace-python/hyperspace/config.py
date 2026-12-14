@@ -299,7 +299,7 @@ and the file is left as it is (`older_form`).
                             # pinch exactly as they have always been
                             # (docs/DEBT.md: private-multitouch)
 
-    [record]                # OUTPUT's Record and record.on: output 1 to a video
+    [record]                # the head's Record and record.on: output 1 to a video
                             # file (media/record.py)
     folder = ""             # where the files go. "" is recordings/ in the
                             # [library] path's folder (the cloud-synced one, so a
