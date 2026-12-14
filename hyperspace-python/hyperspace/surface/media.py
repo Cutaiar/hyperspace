@@ -212,8 +212,10 @@ def outputs(surface: Any, by: Any) -> list[dict[str, Any]] | Refusal:
 
 
 def recorder(surface: Any, by: Any) -> dict[str, Any] | None | Refusal:
-    """The recorder as OUTPUT shows it; None with no recorder or no
-    ``record.on`` on the deck."""
+    """The recorder as the panel shows it; None with no recorder or no
+    ``record.on`` on the deck. ``recording`` is what was asked, ``on`` what
+    runs; ``elapsed`` (s, ``time`` its ``mm:ss``), ``fps`` (what the file
+    gets) and ``dropped`` are the running recording's, 0 while idle."""
     if (why := _panel_only(by, "the recorder")) is not None:
         return why
     deck = surface.deck_of(by)
@@ -233,7 +235,9 @@ def recorder(surface: Any, by: Any) -> dict[str, Any] | None | Refusal:
             "audio_label": dict(choices).get(rec.audio)
             or f"{record.choice_label(rec.audio)} (not here)",
             "audio_choices": [[k, t] for k, t in choices],
-            "line": rec.line(), "crop": rec.note(tuple(size)) if size else ""}
+            "line": rec.line(), "crop": rec.note(tuple(size)) if size else "",
+            "elapsed": float(rec.elapsed()), "time": record.stamp(rec.elapsed()),
+            "fps": float(rec.fps), "dropped": int(rec.dropped)}
 
 
 def take_copy(surface: Any, by: Any) -> dict[str, Any] | None:

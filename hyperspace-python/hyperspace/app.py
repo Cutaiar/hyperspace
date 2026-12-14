@@ -2519,7 +2519,7 @@ def main(argv: list[str] | None = None) -> None:
     made = DeckHooksMade()          # what each hook below returned, filled by Deck.build
     mix = Mix()               # output.xfade and its seconds
     canvas = CanvasState()          # output.canvas.*: the picture behind GRAPH's nodes
-    # record.on and the OUTPUT page's Record: output 1 to a file (media/record.py)
+    # record.on and the head's Record block: output 1 to a file (media/record.py)
     # made in the home, moved into the folder (the library's with none named) once whole
     shared_lib = lib_root if lib_root != home and not unknown else None
     recorder = Recorder(ctx, record_folder(cfg, home, shared_lib), None if args.laptop else home,

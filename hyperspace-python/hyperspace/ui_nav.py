@@ -8,7 +8,7 @@ of it is a param of the engine's registry, and the engine's binding table
 holds no row on it: the panel keeps its own rows and acts on them itself.
 
 - **Targets** (`TARGETS`): what a row can move, by id (``ui.panel`` …
-  ``ui.tab.next``). A ``set`` on ``ui.page`` names a slot of `ui.PAGE_KEYS`
+  ``ui.tab.next``, ``ui.deck.other`` / ``on_air`` / ``off_air``). A ``set`` on ``ui.page`` names a slot of `ui.PAGE_KEYS`
   by index, which is why that list is append-only.
 - **The table** (`Table`): the panel's rows, the factory's (`factory`) under the
   differences ``<home>/navigation.json`` holds (`SCHEMA`, `merged`). A row of
@@ -108,6 +108,13 @@ def _targets() -> dict[str, Target]:
                  f"Show the section {'before' if by < 0 else 'after'} this one in the side "
                  f"pane's tab row, round the end (the {key} key).")
           for word, by, key in (("prev", -1, "-"), ("next", 1, "="))),
+        Target("ui.deck.other", "Panel to the other deck", "trigger",
+               "This panel shows and edits the other deck: from the one on air to the one "
+               "off air, or back (the Tab key). Nothing on air moves."),
+        Target("ui.deck.on_air", "Panel to the deck on air", "trigger",
+               "This panel shows and edits the deck on air. Nothing on air moves."),
+        Target("ui.deck.off_air", "Panel to the deck off air", "trigger",
+               "This panel shows and edits the deck off air. Nothing on air moves."),
     ]
     return {t.id: t for t in out}
 
@@ -170,8 +177,17 @@ def go(panel: Any, k: int) -> None:
 
 
 def fire(panel: Any, nid: str) -> None:
-    """A trigger target: a section of the tab row by its place, or a step along it."""
+    """A trigger target: a section of the tab row by its place, a step along
+    it, or the panel to another deck (``ui.deck.<which>``, `ui_decks.deck_for`;
+    nothing with no meta controller, or on that deck already)."""
     from . import ui_switcher  # (late: it imports the pane, which imports the panel)
+    if nid.startswith("ui.deck."):
+        from . import ui_decks, ui_graph  # (late, as above)
+        decks = ui_decks.now(panel)
+        to = None if decks is None else ui_decks.deck_for(decks, nid.rpartition(".")[2])
+        if to is not None:
+            ui_graph.go_deck(panel, to)
+        return
     tail = nid.rpartition(".")[2]
     if tail.isdigit():
         ui_switcher.pick(panel, int(tail))
@@ -247,12 +263,14 @@ class Row:
 
 def factory(profile: str = "apc40") -> list[Row]:
     """The panel's rows under whatever ``navigation.json`` holds (`merged`): H the
-    panel, ⌘B the side pane, the number row the tab row's sections, - and = a step along it;
+    panel, ⌘B the side pane, the number row the tab row's sections, - and = a step along it,
+    Tab the panel to the other deck;
     on an APC40, DEVICE ON/OFF the panel and DETAIL VIEW the cheat sheet,
     each lit while it is up."""
     rows = [Row("key:H", "ui.panel", "toggle"), Row(f"key:{SIDE_KEY}", "ui.side", "toggle"),
             *(Row(f"key:{(n + 1) % 10}", f"ui.tab.{n}", "fire") for n in range(TAB_KEYS)),
-            Row("key:MINUS", "ui.tab.prev", "fire"), Row("key:EQUAL", "ui.tab.next", "fire")]
+            Row("key:MINUS", "ui.tab.prev", "fire"), Row("key:EQUAL", "ui.tab.next", "fire"),
+            Row("key:TAB", "ui.deck.other", "fire")]
     if profile == "apc40":
         rows += [Row(f"note:0:{DEVICE_ON}", "ui.panel", "toggle", feedback="led"),
                  Row(f"note:0:{DETAIL}", "ui.cheatsheet", "toggle", feedback="led")]

@@ -12,7 +12,7 @@ from imgui_bundle import imgui
 from support.save_live import _graph
 from support.ui_shell import build_rig, rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import loadable, ui, ui_client, ui_graph, ui_loadable
+from hyperspace import loadable, ui_client, ui_loadable
 from hyperspace.library import LOADABLE
 
 FOLDER = "4-install-nov/distort"
@@ -574,7 +574,7 @@ def _edited_dot_on_the_arrow(tmp_path, monkeypatch):
 
 
 def _deck_toggle(tmp_path, monkeypatch):
-    """A deck at each end of the fader, the panel's lit; the other moves the panel."""
+    """A tile each deck over the fader's ends, the panel's lit; the other moves the panel."""
     from hyperspace.deck import Mix, register_xfade
 
     with build_rig(tmp_path) as r:
@@ -584,8 +584,9 @@ def _deck_toggle(tmp_path, monkeypatch):
         d.run(d.wait(2))
         one, two = d.rect("graph.deck.0"), d.rect("graph.deck.1")
         fader = d.rect("##output.xfade")
-        assert abs(two[1] - one[1]) < 1 and abs(fader[1] - one[1]) < 1     # all on one line
-        assert one[2] <= fader[0] and fader[2] <= two[0]        # a deck at each end of it
+        assert abs(two[1] - one[1]) < 1 and one[2] <= two[0]    # side by side, deck 1 first
+        assert fader[1] >= one[3]                               # the fader under them
+        assert abs(fader[0] - one[0]) < 1 and fader[2] >= two[2]   # a deck over each end of it
 
         d.run(d.click("graph.deck.1", frames=2))
         assert meta.moved == [meta.decks[1]]
@@ -615,30 +616,24 @@ def _on_air_swap_does_not_move_the_fader(tmp_path, monkeypatch):
         assert d.rect("graph.deck.0") == before[1]
 
 
-def _a_narrow_row_squeezes_the_fader(tmp_path, monkeypatch):
-    """Everything on the line but the fader is a fixed width, so the fader is what
-    gives: the narrowest panel (`ui.PANEL_W`) has less room than the mixer wants."""
-    from hyperspace.deck import Mix, register_xfade
+def _the_deck_keys_move_the_panel(tmp_path, monkeypatch):
+    """The panel's deck targets go where a tile's click goes; one naming the deck the
+    panel is on already moves nothing."""
+    from hyperspace import ui_nav
 
     with build_rig(tmp_path) as r:
-        register_xfade(r.reg, Mix())
-        r.panel.meta = _stand_in_meta(r)
-        wide, tight = 1200.0, float(ui.PANEL_W)
-        seen, real = {}, ui_graph._fader_w
-
-        def spy(panel, meta, width):          # the widths, measured inside a frame
-            seen["wide"] = real(panel, meta, wide)
-            seen["tight"] = real(panel, meta, tight)
-            seen["fits"] = ui_graph._mixer_w(panel, meta, seen["tight"])
-            return real(panel, meta, width)
-
-        monkeypatch.setattr(ui_graph, "_fader_w", spy)
+        meta = r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-
-        assert seen["wide"] == ui_graph.XFADE_W                  # room to spare: full width
-        assert ui_graph.XFADE_MIN_W <= seen["tight"] < ui_graph.XFADE_W
-        assert seen["fits"] <= tight + 0.5                       # and the line holds it
+        ui_nav.fire(r.panel, "ui.deck.on_air")
+        d.run(d.wait(2))
+        assert meta.moved == []
+        ui_nav.fire(r.panel, "ui.deck.other")
+        d.run(d.wait(2))
+        assert meta.moved == [meta.decks[1]]
+        ui_nav.fire(r.panel, "ui.deck.off_air")
+        d.run(d.wait(2))
+        assert meta.moved == [meta.decks[1]] * 2
 
 
 def _moving_deck_drops_a_name_being_typed(tmp_path, monkeypatch):
@@ -667,8 +662,8 @@ ROW_CASES = {
     "save of an unwritten patch asks for a name": _save_of_an_unwritten_patch_asks_for_a_name,
     "the arrow carries the edited dot": _edited_dot_on_the_arrow,
     "the deck toggle shows both and moves the panel": _deck_toggle,
+    "the deck keys move the panel": _the_deck_keys_move_the_panel,
     "an on-air swap does not move the fader": _on_air_swap_does_not_move_the_fader,
-    "a narrow row squeezes the fader": _a_narrow_row_squeezes_the_fader,
     "moving deck drops a name being typed": _moving_deck_drops_a_name_being_typed,
 }
 

@@ -1,7 +1,6 @@
 """The playlist: choose one, play it, and write one. A playlist is the meta
 controller's, so it is not in the side pane: a
-**playlist** chip on GRAPH's deck row (open · new · duplicate ▾ · playlist · then the
-crossfade line: fade · deck 1 · the fader · deck 2 · the seconds · copy on air to off air;
+**playlist** chip on GRAPH's deck row (open · new · duplicate ▾ · playlist;
 `ui_graph._deck_row`), lit while one plays, its hover saying where it has got to
 (`where`), opens these controls in a popup under it (`popup`), `WIDTH` wide.
 

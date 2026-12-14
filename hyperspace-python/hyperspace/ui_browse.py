@@ -1,6 +1,6 @@
 """Choosing a patch to load — a meta controller verb, so it lives on GRAPH's
-deck row (ui_graph._deck_row: **open** · new · duplicate ▾ · playlist, then the
-crossfade line), not in the side pane.
+deck row (ui_graph._deck_row: **open** · new · duplicate ▾ · playlist), not in
+the side pane.
 
 **open** brings up the Mac's own file dialog (portable_file_dialogs, as MEDIA's
 and AUDIO's) on the folder the off-air deck's patch sits in. A pick loads that
