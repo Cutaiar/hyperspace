@@ -312,9 +312,6 @@ def test_a_missing_device_is_said_on_output_the_graph_head_and_system(rig, monke
     rig.router.table.bindings.append(HAND_ROW)
     frame(p, "graph")
     assert "2 devices missing##wants" in seen
-    seen.clear()
-    frame(p, "loadable")
-    assert "2 devices missing##wants" in seen
     frame(p, "system")
     assert "wanted by the patch: leap — not set up on this Mac; 1 row wait" in texts
     assert any(t.startswith("wanted by the patch: apc40 — lost; ") for t in texts)

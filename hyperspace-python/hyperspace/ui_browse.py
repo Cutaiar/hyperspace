@@ -49,6 +49,8 @@ frame, and its answer must be taken whatever GRAPH shows.
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 
 from imgui_bundle import imgui
@@ -142,6 +144,28 @@ def open_patches(panel) -> None:
         _warn(panel, f"browse: no file dialog ({e})")
 
 
+OPENERS = {"darwin": "open", "win32": "explorer"}     # what shows a folder; else xdg-open
+
+
+def reveal(panel, folder: str = "") -> None:
+    """Show the loadable patches' folder `folder` (``party/deep``; "": the
+    top) in the Mac's Finder, or the system's own file browser elsewhere.
+    A folder that is not under the library's own home (one of a shared
+    library's) shows the top. Nothing with no library; a failure is the
+    panel's warning."""
+    said = _files(panel)
+    if said is None:
+        return
+    home = Path(said["home"])
+    path = home / folder if folder else home
+    if not path.is_dir():
+        path = home
+    try:
+        subprocess.Popen([OPENERS.get(sys.platform, "xdg-open"), str(path)])
+    except OSError as e:
+        _warn(panel, f"could not show {path}: {e}")
+
+
 def open_save(panel) -> None:
     """Open the dialog in save mode (see the module docstring): on the folder
     of the patch the panel's deck holds, else the patches' folder; the name the
@@ -177,20 +201,34 @@ def held_now() -> frozenset[str]:
                                      ("CONTROL", ctrl)) if on)
 
 
-def _row_on_key(panel) -> bool:
-    """Would the live table fire on this press of O — by its own rule, so
-    a row on ⌘O takes ⌘O and leaves Ctrl+O, and a row on bare O takes both
-    (`PanelClient.key_fires`)? Asked only when the chord is pressed: a row the
-    owner learns onto the key is the owner's, and the panel stands down for
-    it, as GRAPH's keys do — and for a row of the panel's own (`ui_nav.fires`),
-    the chord settled over both."""
+def _row_on_key(panel, name: str = KEY) -> bool:
+    """Would the live table fire on this press of the key called `name` — by
+    its own rule, so a row on ⌘O takes ⌘O and leaves Ctrl+O, and a row on
+    bare O takes both (`PanelClient.key_fires`)? Asked only when the chord
+    is pressed: a row the owner learns onto the key is the owner's, and the
+    panel stands down for it, as GRAPH's keys do — and for a row of the
+    panel's own (`ui_nav.fires`), the chord settled over both."""
     client = ui_client.of(panel)
     if client is None:
         return False
     held = held_now()
-    mine = [m for n, m in ui_nav.key_chords(panel) if n == KEY]
-    return (client.key_fires(KEY, held, frozenset().union(*mine))
-            or ui_nav.fires(panel, KEY, held, client.key_chords()))
+    mine = [m for n, m in ui_nav.key_chords(panel) if n == name]
+    return (client.key_fires(name, held, frozenset().union(*mine))
+            or ui_nav.fires(panel, name, held, client.key_chords()))
+
+
+def chord(panel, key, name: str, shift: bool = False) -> bool:
+    """⌘ or Ctrl with `key` (the key called `name`; with SHIFT too when
+    `shift`) pressed this frame, and nothing else wants it: what
+    `key_pressed` asks of ⌘O."""
+    io = imgui.get_io()
+    return (imgui.is_key_pressed(key, False)
+            and (io.key_super or io.key_ctrl)
+            and not io.key_alt and bool(io.key_shift) == shift
+            and not io.want_text_input
+            and not imgui.is_any_item_active()
+            and not imgui.is_popup_open("", imgui.PopupFlags_.any_popup_id)
+            and not _row_on_key(panel, name))
 
 
 def key_pressed(panel) -> bool:

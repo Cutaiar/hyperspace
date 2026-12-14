@@ -1666,11 +1666,12 @@ def check(label: str, value: bool) -> tuple[bool, bool]:
 
 # ---------------------------------------------------------------- text fields
 
-def text_field(label: str, hint: str, text: str, flags: int = 0) -> tuple[bool, str]:
+def text_field(label: str, hint: str, text: str, flags: int = 0,
+               callback=None) -> tuple[bool, str]:
     """`imgui.input_text_with_hint` on the kit: the kit's Input (its frame,
     focus ring, placeholder) over imgui's own `input_text`, which keeps the
     caret, the selection and the clipboard — same contract `(changed,
-    text)`, same `flags` (Enter-returns-true, select-all…), same id (the
+    text)`, same `flags` (Enter-returns-true, select-all…) and `callback`, same id (the
     label's ``##`` part), in the width the caller set (`calc_item_width`,
     which honours `set_next_item_width`) and one frame tall."""
     k = ui_kit.begin(None)
@@ -1681,7 +1682,8 @@ def text_field(label: str, hint: str, text: str, flags: int = 0) -> tuple[bool, 
     k.dl = imgui.get_window_draw_list()
     with _m("uictx").chrome(k):
         changed, out = _m("interact").text_input(k, key, p.x, p.y, w, text, h=fh,
-                                                 placeholder=hint, flags=flags)
+                                                 placeholder=hint, flags=flags,
+                                                 callback=callback)
     ui_kit.end_block((p.x, p.y, w, fh))
     return changed, out
 

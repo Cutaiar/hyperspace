@@ -23,19 +23,25 @@ bottom (``page``):
               name is a readout. No list and no arrows: which patch a deck
               holds is the meta controller's to choose — open on GRAPH's
               deck row (ui_browse.py), a pad, the walk, the browser below
-  trash (n) ▸ only while the trash holds something: its own popup —
-              restore per file, "empty trash…" asked twice in place
+              A name typed here (as, or save on a patch with no
+              file) saves in the folder the browser is in, and at the
+              library's top beside the loaded patch (`save_place`); the
+              field says where
+  notes       the library's warning and error, only while it has one, so
+              a refusal like a rename's is seen
   browse      the loadable patches as a grid of thumbnails, by folder; a
-              click loads one on the deck off air (ui_patch_browser.py)
-  patches ▸   folded: every patch, rename and × — a patch is
-              spawned on GRAPH, never loaded here
-  SHOW        one line that says what a show is — the desk's pads, the
-              meta controller and the meta controller's wires — then its name ●, open ▾ (your
-              shows), save, as, new. The pads are set on the desk (hold
-              a pad, or SAVE + a pad); nothing on the page edits them
+              click loads one on the deck off air (ui_patch_browser.py).
+              Last, so it has all the height the page has left. At the
+              right of its line, only while one is saved, the spawnable
+              patches: a boxes icon that opens their list, rename and ×
+              on each — one is spawned on GRAPH, never loaded here. After
+              it, only while the trash holds something,
+              the trash: an archive icon that opens its own popup —
+              restore per file, "empty trash…" asked twice in place
 
-The library's warning, error and status lines stay under all of it, so a
-note like a rename's is seen. The ROUTING page's head is the loadable patch
+The install's line (`show_line`: what an install is, then its name ●,
+open ▾, save, as, new) is drawn by the SYSTEM section, since an install is
+the rig's and no patch's. The ROUTING page's head is the loadable patch
 strip's save / as over the same ``presets`` group (ui_routing.head).
 
 Everything here reaches the library through the panel's client
@@ -217,20 +223,18 @@ def name_w() -> float:
 NAME_MIN = 48.0     # px: the narrowest the strip's name button is squeezed to
 
 
-def strip_name_w(avail: float, chips: tuple[str, ...], dirty_: bool,
-                 extra: float = 0.0) -> float:
+def strip_name_w(avail: float, chips: tuple[str, ...], dirty_: bool) -> float:
     """The name button's width on a strip `avail` px wide: `name_w`
     where it fits — every page — else what is left beside the arrows, the
-    dot, `extra` (the presets strip's "N devices missing" chip after ▶,
-    `ui_graph.wants_chip_w`) and the right-hand chips (GRAPH's side pane, a
-    few hundred px), never under `NAME_MIN`."""
-    return max(NAME_MIN, min(name_w(), avail - _strip_beside(chips, dirty_, extra)))
+    dot and the right-hand chips (GRAPH's side pane, a few hundred px),
+    never under `NAME_MIN`."""
+    return max(NAME_MIN, min(name_w(), avail - _strip_beside(chips, dirty_)))
 
 
-def _strip_beside(chips: tuple[str, ...], dirty_: bool, extra: float = 0.0) -> float:
+def _strip_beside(chips: tuple[str, ...], dirty_: bool) -> float:
     """What a strip's row holds besides its name button."""
     return (2 * imgui.get_frame_height() + 4 + ui.chip_w(*chips) + imgui.get_style().item_spacing.x
-            + (2 * ui.DOT_R + 2 if dirty_ else 0.0) + extra)
+            + (2 * ui.DOT_R + 2 if dirty_ else 0.0))
 
 
 def _guard(panel, fn, *args):
@@ -293,6 +297,50 @@ def _begin_naming(panel, key: str, seed: str) -> None:
 SAVE_WORD = "save"      # the save chip's words
 
 
+def save_place(panel, group: str, said: dict) -> str | None:
+    """The folder a name typed on `group`'s strip is saved in. The loadable
+    patches': the folder the browser is in (`ui_patch_browser`), and at the
+    library's top the loaded patch's own, the top for one with no file.
+    None for a module's group, whose patches have no folders."""
+    if group != LOADABLE:
+        return None
+    from . import ui_patch_browser  # (late: it imports this module)
+
+    place = ui_patch_browser._state(panel)["folder"]
+    cur = said["current"]
+    if place or cur is None or said["unsaved"]:
+        return place
+    return ui_patch_browser.folder_of(cur)
+
+
+def placed(name: str, place: str | None) -> str:
+    """The patch name a typed `name` saves under: in `place` (`save_place`),
+    unless it says its own folder (``party/moo``)."""
+    return name if not place or "/" in name else f"{place}/{name}"
+
+
+def _begin_save_as(panel, group: str, said: dict) -> None:
+    """Open the strip's name field: on the loaded patch's name, without its
+    folder (the field's line says where it saves), empty for one with no file."""
+    cur = said["current"]
+    seed = "" if said["unsaved"] or cur is None else cur
+    if group == LOADABLE:
+        seed = seed.rpartition("/")[2]
+    _begin_naming(panel, group, seed)
+
+
+def strip_name_field(panel, group: str, said: dict, commit) -> bool:
+    """The strip's name field while a name is typed (True: it is open), and
+    for the loadable patches a line under it saying the folder it saves in.
+    `commit` takes the name as it is saved (`placed`)."""
+    place = save_place(panel, group, said)
+    if not _name_field(panel, group, lambda n: commit(placed(n, place))):
+        return False
+    if place is not None:
+        ui._micro("saves in " + " › ".join(["library", *(place.split("/") if place else [])]))
+    return True
+
+
 def save_label(lib, group: str) -> str:
     """The save chip's words — "save" (one tier: every save writes the
     loaded patch's own file; kept as a function for ROUTING's head)."""
@@ -304,14 +352,27 @@ def save_tip(said: dict) -> str:
     return save_words(said["current"], said["unsaved"])
 
 
+STRIP_NEW_TIP = ("New patch (⌘N): default values, shape → scene → All outputs — a shape on "
+                 "every window. Its first save goes in the folder the browser is in.")
+AS_TIP = "Save the settings as a new patch"
+AS_HERE_TIP = ("Save as (⌘⇧S): a new patch under a name you type, in the folder the browser "
+               "is in; at the library's top, beside the loaded one.")
+STRIP_ICONS = {"new": "file_plus", "save": "save", "as": "copy_plus"}   # the patches' strip's
+
+
+def as_tip(group: str) -> str:
+    """The **as** chip's hover on `group`'s strip."""
+    return AS_HERE_TIP if group == LOADABLE else AS_TIP
+
+
 def save_words(cur: str | None, unsaved: bool) -> str:
     """The save chip's hover for current patch `cur` (None: none loaded),
     `unsaved` when it was never opened from a file."""
     if cur is None:
         return "No patch loaded: as saves the settings as a new one"
     if unsaved:
-        return "Save the settings as a new patch (this one was never opened from a file)"
-    return f"Write the settings over {cur} (the old file goes to the trash)"
+        return "Save (⌘S): as a new patch, under a name you type (this one has no file yet)"
+    return f"Save (⌘S): write the settings over {cur} (the old file goes to the trash)"
 
 
 def save_chip(panel, group: str, label: str, lit: bool, *, key: str | None = None) -> bool:
@@ -341,6 +402,33 @@ def _has_new(panel) -> bool:
     without one)."""
     said = _loaded(panel)
     return bool(said is not None and said["new"])
+
+
+# ---- the patch's keys ----
+
+def keys(panel) -> None:
+    """Each frame, from anywhere on the panel: ⌘S saves the panel's deck over
+    its patch's file, ⌘⇧S saves it as a new patch, ⌘N makes a new one (Ctrl
+    for ⌘). A save that needs a name (⌘⇧S, and ⌘S on a patch with no file)
+    shows the patches section and opens its strip's name field. They stand
+    down as ⌘O does (`ui_browse.chord`)."""
+    from . import ui_browse  # (late: it imports this module)
+
+    if ui_browse.chord(panel, imgui.Key.n, "N"):
+        if _has_new(panel):
+            _new(panel)
+        return
+    named = ui_browse.chord(panel, imgui.Key.s, "S", shift=True)
+    if not named and not ui_browse.chord(panel, imgui.Key.s, "S"):
+        return
+    said = _loaded(panel)
+    if said is None or said["current"] is None:
+        return
+    if named or said["unsaved"]:
+        panel.go_page(ui.PAGE_KEYS.index("loadable"))
+        _begin_save_as(panel, LOADABLE, said)
+    else:
+        _send(panel, Command("save", LOADABLE), f"save {LOADABLE}", (LOADABLE,))
 
 
 # ---- duplicate, on GRAPH's deck row: one press, a new patch ----
@@ -613,7 +701,7 @@ def strip(panel, group: str) -> None:
     # the deck this name is on, for the hover (`page` says it over the strip)
     on_deck = _on_deck(said) if group == LOADABLE else ""
     imgui.push_id(f"strip.{group}")
-    if _name_field(panel, group, lambda n: _save_as(panel, group, n)):
+    if strip_name_field(panel, group, said, lambda n: _save_as(panel, group, n)):
         imgui.pop_id()
         return
     st = _state(panel)
@@ -626,18 +714,11 @@ def strip(panel, group: str) -> None:
     chips = (word, "as") if kind else (word, "as", "reset")
     if new:
         chips = ("new", *chips)
-    wants, avail = 0.0, imgui.get_content_region_avail().x
-    if group == LOADABLE:
-        from . import ui_graph  # (late, as below)
-        wants = ui_graph.wants_chip_w(panel)
-    # "N devices missing" beside ▶ where it fits by a squeezed name, else
-    # on a row of its own under the strip (a narrow pane)
-    wants_beside = wants == 0.0 or strip_name_w(avail, chips, is_dirty) - wants >= NAME_MIN
-    extra = wants if wants_beside else 0.0
-    width = strip_name_w(avail, chips, is_dirty, extra)
+    avail = imgui.get_content_region_avail().x
+    width = strip_name_w(avail, chips, is_dirty)
     # narrower still (a pane with its scrollbars), the chips
     # go on a row of their own under ◀ name ▶ and the name has that row's room
-    roomy = avail - _strip_beside(chips, is_dirty, extra) >= NAME_MIN
+    roomy = avail - _strip_beside(chips, is_dirty) >= NAME_MIN
     if not roomy:
         width = strip_name_w(avail, (), is_dirty)
 
@@ -678,11 +759,7 @@ def strip(panel, group: str) -> None:
             _send(panel, Command("step", group, {"by": 1}), f"next {group}", (group,))
         _rect(panel, f"strip.{group}.next")
     imgui.end_disabled()
-    if group == LOADABLE:
-        from . import ui_graph  # (late, as `new` below)
-        if wants_beside:                # the devices the loadable patch waits for
-            ui_graph._wants_chip(panel)
-    else:
+    if group != LOADABLE:
         _list_popup(panel, group, listing, cur)
 
     # (new ·) save · as (· reset on a module strip), flush right
@@ -693,21 +770,20 @@ def strip(panel, group: str) -> None:
             _new(panel)
         _rect(panel, f"strip.{group}.new")
         if imgui.is_item_hovered():
-            ui.tooltip("A new patch: default values, shape → scene → All outputs — "
-                       "a shape on every window")
+            ui.tooltip(STRIP_NEW_TIP)
         imgui.same_line()
     unsaved = said["unsaved"]
     if save_chip(panel, group, word, is_dirty):
         if unsaved:
-            _begin_naming(panel, group, "")      # unnamed: save acts as the as chip
+            _begin_save_as(panel, group, said)   # unnamed: save acts as the as chip
         else:
             _send(panel, Command("save", group), f"save {group}", (group,))
     imgui.same_line()
     if ui.chip("as"):
-        _begin_naming(panel, group, "" if unsaved else (cur or ""))
+        _begin_save_as(panel, group, said)
     _rect(panel, f"strip.{group}.as")
     if imgui.is_item_hovered():
-        ui.tooltip("Save the settings as a new patch")
+        ui.tooltip(as_tip(group))
     if not kind:
         imgui.same_line()
         if ui.chip("reset"):
@@ -717,9 +793,6 @@ def strip(panel, group: str) -> None:
             d = said["default"]
             ui.tooltip(f"Back to the default patch — {d}" if d
                        else "Back to the values the module started with")
-    if not wants_beside:
-        from . import ui_graph
-        ui_graph._wants_chip(panel, beside=False)
     imgui.pop_id()
 
 
@@ -786,7 +859,7 @@ def _list_row(panel, group: str, name: str, cur: str | None, drawn: dict, rect) 
         if imgui.is_item_hovered():
             ui.tooltip("Give it another name: the file, and every install that names it"
                        if chip == "rename" else
-                       "To the trash — restore it from there (the patches section's trash line)")
+                       "To the trash — restore it from there (the patches section's trash)")
         if not hit:
             continue
         if chip == "rename":
@@ -888,7 +961,8 @@ def _list_popup(panel, group: str, listing: list[str], cur: str | None) -> None:
 
 def page(panel) -> None:
     """The page, top to bottom (the module docstring): the preset strip,
-    the trash foot, the browser, the patches fold, the show line, the notes."""
+    the library's warning and error, the browser (the spawnable patches'
+    chip and the trash's on its line)."""
     from . import ui_patch_browser
 
     said = _loaded(panel, dirty=True)   # (the strip's read, this frame)
@@ -896,35 +970,40 @@ def page(panel) -> None:
         return
     client = ui_client.of(panel)
     lines = client.lines() if client is not None else None
+    _state(panel)["page"] = {"rows": [], "foot": [], "rects": {}}   # the trash's count and rect
     ui._micro("patch")
     if said["deck"]:        # its own room, so no name is cut for it
         imgui.same_line()
         ui._micro(said["deck"], ui.DIM if said["on_air"] else ui.RED)
     strip(panel, LOADABLE)
-    trash_line(panel)
+    if lines is not None:
+        notes(lines)
     imgui.separator()
     ui_patch_browser.draw(panel)
-    imgui.separator()
-    patches_fold(panel)
-    imgui.separator()
-    if lines is not None:
-        show_line(panel, lines)
-        notes(lines)
 
 
-def trash_line(panel) -> None:
-    """Under the strip, only while the trash holds something: "trash (n) ▸",
-    its popup (`_trash_popup`) restoring a file. What was drawn is
-    kept in `_state`'s ``page`` for the tests: the foot's lines, rects."""
+TRASH_ID = "trash##trash"       # the trash's chip: Lucide's archive (off the kit, the word)
+TRASH_TIP = ("What × and rename sent to the trash, and every older version a "
+             "save replaced: restore puts one back")
+
+
+def trash_chip_w(panel) -> float:
+    """The room `trash_chip` takes: none while the trash is empty."""
+    return ui.icon_chip_w(TRASH_ID) if trashed(panel) else 0.0
+
+
+def trash_chip(panel) -> None:
+    """The trash, only while it holds something: Lucide's archive on a
+    square chip, its hover saying how many files it holds, a click opening
+    its popup (`_trash_popup`), which restores a file. What was drawn is
+    kept in `_state`'s ``page`` for the tests: the count's line, the rect."""
     st = _state(panel)
     bin_ = trashed(panel)
-    drawn: dict = {"rows": [], "foot": [], "rects": {},
-                   "right": imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x}
-    st["page"] = drawn
     if not bin_:
         return
-    line = f"trash ({len(bin_)}) ▸"
-    hit, _ = imgui.selectable(f"{line}##trash", False)
+    drawn = st.setdefault("page", {"rows": [], "foot": [], "rects": {}})
+    hit = ui.icon_chip(TRASH_ID, "archive")
+    line = f"trash ({len(bin_)})"
     drawn["foot"].append(line)
     a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
     drawn["rects"]["trash"] = (a.x, a.y, b.x, b.y)
@@ -932,13 +1011,12 @@ def trash_line(panel) -> None:
         st["empty_armed"] = None
         imgui.open_popup("trash")
     if imgui.is_item_hovered():
-        ui.tooltip("What × and rename sent to the trash, and every older version a "
-                   "save replaced: restore puts one back")
+        ui.tooltip(f"{line}\n{TRASH_TIP}")
     _trash_popup(panel, bin_)
 
 
 def _trash_popup(panel, bin_: list) -> None:
-    """The trash, a popup off the list's "trash (n) ▸": every
+    """The trash, a popup off its chip (`trash_chip`): every
     file it holds, newest first — every group and the shows a rename kept,
     for "empty" deletes what is listed and nothing else — each with
     `restore`, in a child that scrolls past LIST_ROWS rows; then "empty
@@ -1027,30 +1105,58 @@ def _trash_popup(panel, bin_: list) -> None:
     imgui.end_popup()
 
 
-# ---- the patches fold ----
+# ---- the spawnable patches ----
 
-def patches_fold(panel) -> None:
-    """The **patches** fold — every patch (`Library.list(PATCHES)`), each a
-    row of the list's own (`_list_row`): rename, and × to the trash. No
-    spawn from here: that is GRAPH's (its head's **patches** chip, the
-    canvas's **spawn ▸**). Folded unless opened; what was drawn is kept in
-    `_state`'s ``patches``."""
-    if not imgui.collapsing_header("patches##presets.patches"):
-        return
+GROUPS_ID = "saved groups##presets.patches"     # their chip: Lucide's boxes (off the kit, the words)
+GROUPS_TIP = ("Saved groups: node groups saved on GRAPH (a group's menu, save as patch…) "
+              "and spawned there. Rename one here, or send it to the trash.")
+GROUPS_W = 220.0        # px: the least their list is wide
+
+
+def groups_chip_w(panel) -> float:
+    """The room `groups_chip` takes: none while no spawnable patch is saved."""
+    return ui.icon_chip_w(GROUPS_ID) if names(panel, PATCHES) else 0.0
+
+
+def groups_chip(panel) -> None:
+    """The spawnable patches (`Library.list(PATCHES)`), only while there is
+    one: Lucide's boxes on a square chip, its hover saying what they are, a
+    click opening their list as a popup — each a row of the list's own
+    (`_list_row`): rename, and × to the trash. No spawn from here: that is
+    GRAPH's (its head's **patches** chip, the canvas's **spawn ▸**). The
+    chip's rect is kept in `_state`'s ``page``, what the popup drew in its
+    ``patches``."""
     st = _state(panel)
     rows = names(panel, PATCHES)
-    drawn: dict = {"rows": [], "foot": [], "rects": {}}
-    drawn["group"] = PATCHES
+    if not rows:
+        return
+    if ui.icon_chip(GROUPS_ID, "boxes"):
+        imgui.open_popup("presets.patches")
+    a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+    st.setdefault("page", {"rows": [], "foot": [], "rects": {}})["rects"]["groups"] = (
+        a.x, a.y, b.x, b.y)
+    if imgui.is_item_hovered():
+        ui.tooltip(GROUPS_TIP)
+    if not imgui.begin_popup("presets.patches"):
+        return
+    drawn: dict = {"rows": [], "foot": [], "rects": {}, "group": PATCHES}
     st["patches"] = drawn
 
     def rect(key: str) -> None:
         a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
         drawn["rects"][key] = (a.x, a.y, b.x, b.y)
 
-    if not rows:
-        imgui.text_disabled("no patches — on graph, a group's menu: save as patch…")
-    for name in rows:
-        _list_row(panel, PATCHES, name, None, drawn, rect)
+    n = len(rows)
+    ui._micro(f"saved groups  ·  {n}")
+    style = imgui.get_style()
+    wide = max(GROUPS_W, max(imgui.calc_text_size(r).x for r in rows)
+               + 4 * style.item_spacing.x + 2 * imgui.get_frame_height())
+    size = imgui.ImVec2(wide + style.scrollbar_size, list_row_h() * min(n, LIST_ROWS))
+    if imgui.begin_child("##rows", size):
+        for name in rows:
+            _list_row(panel, PATCHES, name, None, drawn, rect)
+    imgui.end_child()
+    imgui.end_popup()
 
 
 # ---- the show: one line ----
@@ -1058,13 +1164,15 @@ def patches_fold(panel) -> None:
 def show_line(panel, lines: dict) -> None:
     """What a show is, in one line (SHOW_LINE, SHOW_TIP on hover); then
     its name ● · open ▾ · save · as · new, the install as the library's
-    `lines` read says it. The pads are the desk's to set; the startup
+    `lines` read says it. It is the SYSTEM section's (`Panel._page_system`);
+    its right edge is kept in `_state`'s ``show_right``. The pads are the desk's to set; the startup
     loadable patch stays whatever the file says."""
     proj = lines["install"]
     imgui.push_id("show")
     # the line's right edge: a chip that would pass it starts a new row
     # (GRAPH's side pane; every page has the room for one row)
     right = imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x
+    _state(panel)["show_right"] = right
     ui._micro(ui.fit_micro(SHOW_LINE, right - imgui.get_cursor_screen_pos().x))
     _rect(panel, "show.line")
     if imgui.is_item_hovered():
@@ -1136,12 +1244,12 @@ def _project_save_as(panel, name: str) -> None:
 # ---- the library's lines ----
 
 def notes(lines: dict) -> None:
-    """The library's warning, error and status lines, as its `lines` read says them."""
+    """The library's warning and error lines, as its `lines` read says them.
+    Its status line is news from every part of the app (a device connected,
+    a playlist stepping): the footer says that, this page does not."""
     imgui.push_style_color(imgui.Col_.text, ui.WARN)
     if lines["warning"]:
         imgui.text_wrapped(lines["warning"])
     if lines["error"]:
         imgui.text_wrapped(lines["error"])
     imgui.pop_style_color()
-    if lines["status"] and not lines["error"]:
-        imgui.text_disabled(lines["status"])

@@ -67,7 +67,7 @@ COPY_TIP = ("Replace the deck off air with the look on air, running from where i
             "the two are one until someone touches either. The deck on air does not move. "
             "One undo step on the deck off air.")
 FADE_TIP = ("Run the crossfader to the far end over the seconds under this. A hand on the "
-            "desk's crossfader ends it there. Fading into an empty deck is black.")
+            "desk's crossfader ends it there. Fading into an empty deck is black. X does it too.")
 
 
 def now(panel) -> dict[str, Any] | None:

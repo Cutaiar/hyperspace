@@ -476,6 +476,24 @@ def _image(dl, tex: dict, p0, p1) -> None:
                  imgui.ImVec2(*tex["uv1"]))
 
 
+def _image_cover(dl, tex: dict, p0, p1, rounding: float = 0.0, alpha: float = 1.0,
+                 corners: int = 0) -> None:
+    """Picture `tex` filling the box p0–p1 (aspect kept, centred, what
+    passes the box's edges cropped), its corners rounded by `rounding`
+    (`corners`: which of them, as `imgui.ImDrawFlags_`; 0 is all four), at
+    `alpha` of its own opacity."""
+    bw, bh = p1.x - p0.x, p1.y - p0.y
+    sw, sh = max(tex["size"][0], 1), max(tex["size"][1], 1)
+    k = max(bw / sw, bh / sh)
+    cx, cy = (1 - bw / (sw * k)) / 2, (1 - bh / (sh * k)) / 2    # the share cropped, each side
+    (u0, v0), (u1, v1) = tex["uv0"], tex["uv1"]
+    dl.add_image_rounded(imgui.ImTextureRef(tex["glo"]), p0, p1,
+                         imgui.ImVec2(u0 + (u1 - u0) * cx, v0 + (v1 - v0) * cy),
+                         imgui.ImVec2(u1 - (u1 - u0) * cx, v1 - (v1 - v0) * cy),
+                         imgui.color_convert_float4_to_u32(imgui.ImVec4(1, 1, 1, alpha)),
+                         rounding, corners)
+
+
 # ---- Add file… and Copy to shared ----
 
 def _poll_jobs(panel, st: dict) -> None:
