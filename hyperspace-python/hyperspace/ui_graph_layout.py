@@ -528,9 +528,10 @@ def loose(at: Mapping[str, Any], tight: Mapping[str, Any],
     places its nodes were given by hand."""
     def extent(m: Mapping[str, Any]) -> tuple[float, float]:
         ids = [k for k in tight if m.get(k) is not None]
-        if not ids:
+        corner = _corner(m, ids)
+        if corner is None:
             return (0.0, 0.0)
-        x0, y0 = _corner(m, ids)
+        x0, y0 = corner
         return (max(float(m[k][0]) for k in ids) + FLOW_NODE_W - x0,
                 max(float(m[k][1]) + size(k) for k in ids) - y0)
 

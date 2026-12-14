@@ -3879,7 +3879,7 @@ def _regroup(panel, st: dict, view: graphmodel.View) -> None:
         return
     hidden = hidden_ids(st, view) - (
         frozenset(graphmodel.folded(view)) | frozenset(graphmodel.folded_clusters(view)))
-    hidden -= frozenset(m.id for gid in flipped for m in view.group(gid).members)
+    hidden -= frozenset(m.id for g in view.groups if g.id in flipped for m in g.members)
 
     def lay(on: frozenset[str]) -> dict:
         return ui_graph_layout.layout(
