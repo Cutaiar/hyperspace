@@ -356,7 +356,7 @@ def test_the_folder_is_the_configs_else_the_librarys_else_this_macs(tmp_path):
     assert record.record_folder({"record": {"folder": "/x/clips"}}, home, lib) == Path("/x/clips")
     assert record.record_folder({"record": {"folder": "clips"}}, home, lib) == home / "clips"
     assert record.record_folder({"record": {"folder": ""}}, home, lib) == lib / record.SHARED
-    assert record.record_folder({}, home, None) == Path(record.LOCAL_FOLDER).expanduser()
+    assert record.record_folder({}, home, None) is None
 
 
 def _written(tmp_path, folder: Path) -> record._Writer:
@@ -369,6 +369,19 @@ def _written(tmp_path, folder: Path) -> record._Writer:
     w.frames = 1
     w._finish(True)
     return w
+
+
+def test_with_no_folder_a_recording_stays_where_it_was_made(ctx, tmp_path, capsys):
+    rec = Recorder(ctx, None, codecs=("libx264",), work=tmp_path / "made")
+    rec.ask(True)
+    rec.take(ctx)
+    assert rec.on and rec._writer.path.parent == rec._writer.work == tmp_path / "made"
+    rec.ask(False)
+    rec.take(ctx)
+    none = Recorder(ctx, None)
+    none.ask(True)
+    none.take(ctx)
+    assert not none.on and "no folder" in none.last and "no folder" in capsys.readouterr().err
 
 
 def test_a_whole_file_is_moved_from_this_macs_disk_into_the_folder(tmp_path):

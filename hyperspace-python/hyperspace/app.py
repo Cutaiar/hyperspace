@@ -133,7 +133,7 @@ from .media.channels import Channels, MediaState
 from .media.folder import MediaFolder
 from .media.panel import GRAPH as PANEL_GRAPH
 from .media.panel import PanelSource
-from .media.record import LOCAL_FOLDER, Recorder, record_folder
+from .media.record import MADE_IN, Recorder, record_folder
 from .midiports import port_names
 from .multitouch import install as install_multitouch
 from .outputs import (
@@ -2520,10 +2520,10 @@ def main(argv: list[str] | None = None) -> None:
     mix = Mix()               # output.xfade and its seconds
     canvas = CanvasState()          # output.canvas.*: the picture behind GRAPH's nodes
     # record.on and the OUTPUT page's Record: output 1 to a file (media/record.py)
-    # written on this Mac's disk, moved into the folder (the library's with none named) once whole
+    # made in the home, moved into the folder (the library's with none named) once whole
     shared_lib = lib_root if lib_root != home and not unknown else None
     recorder = Recorder(ctx, record_folder(cfg, home, shared_lib), None if args.laptop else home,
-                        make_tap=Offscreen, say=library.say, work=LOCAL_FOLDER)
+                        make_tap=Offscreen, say=library.say, work=home / MADE_IN)
     recorder.notes = cfg.setdefault("notes", [])
     rendering = [renderer]    # the renderers whose segment workers an exit closes
 

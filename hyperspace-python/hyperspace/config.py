@@ -303,13 +303,13 @@ and the file is left as it is (`older_form`).
                             # file (media/record.py)
     folder = ""             # where the files go. "" is recordings/ in the
                             # [library] path's folder (the cloud-synced one, so a
-                            # recording reaches every device), or
-                            # ~/Movies/Hyperspace with no library. A path names
+                            # recording reaches every device). A path names
                             # another folder: `~` is expanded, a relative path is
-                            # relative to the home. A file is written in
-                            # ~/Movies/Hyperspace and moved into the folder once it
-                            # is whole; if the folder cannot be reached it stays
-                            # there, and OUTPUT says so. The preset
+                            # relative to the home. A file is made in
+                            # <home>/recording/ and moved into the folder once it
+                            # is whole; with no folder (no library either), or one
+                            # that cannot be reached, it stays there, and OUTPUT
+                            # says so. The preset
                             # (Reel 9:16 or HD 16:9, both 60 fps) and the sound are
                             # chosen on the OUTPUT page, and kept per Mac in
                             # <home>/record.here.json
@@ -373,7 +373,7 @@ DEFAULTS: dict = {
     # GRAPH canvas pans and zooms from one gesture — off, and the public
     # scroll and pinch stand
     "trackpad": {"multitouch": False},
-    # media/record.py: where a recording of output 1 is saved ("": the library's, else this Mac's)
+    # media/record.py: where a recording of output 1 is saved ("": the library's)
     "record": {"folder": ""},
     # library.py: [library] path, the library root; "" = no library (never the home).
     # load() resolves it to an absolute path

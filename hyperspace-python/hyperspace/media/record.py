@@ -36,13 +36,13 @@ sound alongside (`Recorder.hear`: this frame's samples of the chosen
 source, resampled to 48 kHz stereo). It writes ``<name>.mp4.part`` and
 renames it to ``<name>.mp4`` once the file is whole.
 
-**Where the file goes** (`record_folder`): ``[record] folder``; with none,
-the library's `SHARED` folder (``<library>/recordings``, in the cloud folder
-both Macs and a phone see); with no library, `LOCAL_FOLDER`. The file is
-written on this Mac's disk (`Recorder.work`, `LOCAL_FOLDER` in the app) and
-moved into the folder only once it is whole, so a cloud folder's sync never
-sees a growing file and never slows the writer. A folder that cannot be
-reached leaves the file where it was written, said (`_Writer.kept`).
+**Where the file goes.** A file is always made on this Mac's disk
+(`Recorder.work`: `MADE_IN` in the home) and, once whole, moved into the
+recordings folder (`record_folder`): ``[record] folder``, with none the
+library's `SHARED` folder (``<library>/recordings``, in the cloud folder
+both Macs and a phone see). So a cloud folder's sync never sees a growing
+file and never slows the writer. With no such folder, or one that cannot
+be reached (`_Writer.kept`), the file stays where it was made, said.
 
 **Sound** (`Recorder.audio`, `audio_choices`): none; a source the audio
 engine already has this frame — ``audio`` (AUDIO's pick, what the analyzers
@@ -109,22 +109,20 @@ POOL = 12                 # frames between the frame thread and the encoder (0.2
 JOIN_S = 5.0              # how long the app's exit waits for a file to be finished
 MAX_FILL_S = 2.0          # a gap longer than this is left a gap, not filled with copies
 HERE = "record.here.json"
-LOCAL_FOLDER = "~/Movies/Hyperspace"   # on this Mac's disk: where a file is written
-SHARED = "recordings"                  # the library's folder of recordings
+MADE_IN = "recording"     # the home's folder a file is made in
+SHARED = "recordings"     # the library's folder of recordings
 # BT.709 (AVCOL_PRI/TRC/SPC_BT709) and limited range (AVCOL_RANGE_MPEG), as libav numbers them
 BT709, LIMITED = 1, 1
 
 
-def record_folder(cfg: dict, home=None, library=None) -> Path:
-    """Where files are saved: ``[record] folder``, `~` expanded, a relative
-    path relative to the home; with none, `SHARED` in `library` (the
-    library's folder), and `LOCAL_FOLDER` with no library."""
+def record_folder(cfg: dict, home=None, library=None) -> Path | None:
+    """Where whole files are moved: ``[record] folder``, `~` expanded, a
+    relative path relative to the home; with none, `SHARED` in `library`
+    (the library's folder); None with neither."""
     section = cfg.get("record") if isinstance(cfg, dict) else None
     raw = section.get("folder") if isinstance(section, dict) else None
     if not isinstance(raw, str) or not raw.strip():
-        if library:
-            return Path(library) / SHARED
-        raw = LOCAL_FOLDER
+        return Path(library) / SHARED if library else None
     folder = Path(raw.strip()).expanduser()
     if not folder.is_absolute() and home is not None:
         folder = Path(home) / folder
@@ -652,16 +650,17 @@ class Recorder:
     and ``record.on`` ask (`ask`); the frame carries it out (`take`,
     `publish`, `hear`). `preset` and `audio` are this Mac's choice, kept in
     `<home>/record.here.json` (`choose`); a change applies to the next
-    recording. A file is written in `work` (`folder` with none) and moved
-    to `folder` once whole. `say` is told each file saved or failed, once."""
+    recording. A file is made in `work` (`folder` with none) and moved to
+    `folder` once whole; with no `folder` it stays in `work`. `say` is told
+    each file saved or failed, once."""
 
     kind = "record"
 
-    def __init__(self, ctx=None, folder: str | Path = LOCAL_FOLDER, home=None,
+    def __init__(self, ctx=None, folder: str | Path | None = None, home=None,
                  make_tap=None, clock=time.perf_counter, codecs=VIDEO_CODECS, say=None,
                  work: str | Path | None = None):
         self.ctx, self.home, self.clock, self.codecs, self.say = ctx, home, clock, codecs, say
-        self.folder = Path(folder).expanduser()
+        self.folder = Path(folder).expanduser() if folder is not None else None
         self.work = Path(work).expanduser() if work is not None else self.folder
         self.tap = make_tap(ctx) if make_tap is not None and ctx is not None else None
         here = load_here(home)
@@ -771,14 +770,17 @@ class Recorder:
 
     def _start(self, ctx) -> None:
         p = self._rec = self.preset
+        into = self.folder or self.work
         try:
+            if into is None:
+                raise ValueError("no folder to record into")
             self._pass = Nv12Pass(ctx, p.size)
         except Exception as e:  # noqa: BLE001 — a recording must not take the frame down
             self._said(f"could not start: {live._said(e)}")
             self._rec = None
             return
         stamp_ = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
-        path = self.folder / f"hyperspace-{p.key}-{stamp_}.mp4"
+        path = into / f"hyperspace-{p.key}-{stamp_}.mp4"
         self._free = queue.Queue()
         for _ in range(POOL):
             self._free.put(np.empty(self._pass.bytes, np.uint8))

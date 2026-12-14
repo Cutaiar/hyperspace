@@ -225,7 +225,7 @@ def recorder(surface: Any, by: Any) -> dict[str, Any] | None | Refusal:
     choices = record.audio_choices(handle(surface, deck, "audio"))
     size = rec.src_size or getattr(getattr(getattr(deck, "renderer", None), "scene", None),
                                    "size", None)
-    return {"recording": bool(rec.recording), "on": bool(rec.on), "folder": str(rec.folder),
+    return {"recording": bool(rec.recording), "on": bool(rec.on), "folder": str(rec.folder or rec.work),
             "preset": {"key": p.key, "label": p.label, "size": list(p.size), "fps": p.fps},
             "presets": [{"key": q.key, "label": q.label, "size": list(q.size), "fps": q.fps}
                         for q in record.PRESETS],
