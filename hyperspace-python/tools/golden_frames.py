@@ -120,7 +120,7 @@ from hyperspace.bands import default_params
 from hyperspace.config import DEFAULT_ANALYZER
 from hyperspace.control import Control
 from hyperspace.fx import FxState
-from hyperspace.ghost import GhostState
+from hyperspace.ghost import GhostState, OneTracker
 from hyperspace.graph import read_graph
 from hyperspace.hands import HandSettings, HandsIO
 from hyperspace.hands.core import features, skeleton
@@ -308,7 +308,7 @@ class Rig:
         errs = r.fx.compile_all()
         if errs:
             raise RuntimeError(f"fx shaders failed to build: {errs}")
-        r.hands_source, r.hands_router = self.io, self.router
+        r.hands_devices, r.hands_router = OneTracker(self.io), self.router
         self.devices = None          # a device registry, polled each frame
         # the channels on the renderer, as app.main hands them; the
         # stills the loadable patch's slots name opened and decoded before the first
@@ -603,7 +603,7 @@ def _shoot_rig(slug, hands, states, size, logical, dpr, *,
                 raise RuntimeError(f"{slug} {hands}: an output failed: {v.error}")
         # the recorded `effects_on`: an effect is live, wherever it is wired
         fx_on = any(rig.fx.live(n) for n in rig.fx.specs)
-        visible = bool(rig.renderer.stats.get("layer") or rig.renderer.stats.get("in_scene"))
+        visible = bool(rig.renderer.stats.get("hands"))
         shots = []
         for k, ((name, sw), f) in enumerate(zip(states, targets)):
             # what the output settled on: its end, or its ground
@@ -861,7 +861,7 @@ def record_names() -> int:
     """Every fixture's recorded render nodes (`fixtures.
     <slug>.<hands>.nodes`, `Graph.timed`) rewritten as this build names
     them — the ends for their pictures, not the pipelines, every node
-    in the ids (`lookback`, `lookback(capture)`, `hands.layer`,
+    in the ids (`lookback`, `lookback(capture)`, `hands.1.guide`,
     `channel.a` …) — and nothing else: no `goldens` entry, hash or PNG is
     touched (asserted). Returns how many lists changed."""
     doc = load_manifest()

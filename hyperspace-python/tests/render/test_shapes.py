@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from hyperspace import fractal, shapeframe
+from hyperspace import catalog, fractal, shapeframe
 from hyperspace import geometry as G
 from hyperspace import world as W
 from hyperspace.view import SHAPE, ShapeState, ViewState, shape_of
@@ -217,14 +217,14 @@ def test_each_fractals_cells_keep_their_order():
 
 
 def test_the_menu_holds_every_shape_once_by_kind():
-    seen = [i for _, _, ids in G.menu() for i in ids]
+    seen = [i for _, _, ids in catalog.menu() for i in ids]
     assert sorted(seen) == list(range(len(G.SHAPES)))
-    for sec, fam, ids in G.menu():
+    for sec, fam, ids in catalog.menu():
         if sec != "Compound shapes":
             assert all(G.SHAPES[i].dims == int(sec[0]) for i in ids), fam
         assert all(G.SHAPES[i].family == fam for i in ids)
         assert ids == sorted(ids)                    # index order within a family
-    sections = [sec for sec, _, _ in G.menu()]
+    sections = [sec for sec, _, _ in catalog.menu()]
     assert sections == sorted(sections, key=["4D", "3D", "Compound shapes"].index)
 
 
@@ -482,7 +482,7 @@ def test_a_shape_is_4d_or_3d_and_a_3d_one_sits_at_w_0():
     assert all(s.dims == 4 for s in G.SHAPES[:18])
     assert all(s.dims in G.DIMS for s in G.SHAPES)
     # every 4D shape is in a 4D family of the menu, every 3D one in a 3D one
-    for sec, _, ids in G.menu():
+    for sec, _, ids in catalog.menu():
         if sec != "Compound shapes":
             assert {G.SHAPES[i].dims for i in ids} == {int(sec[0])}
     with pytest.raises(ValueError):

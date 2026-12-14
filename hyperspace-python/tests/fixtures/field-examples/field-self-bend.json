@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/27",
+ "schema": "hyperspace.loadable/28",
  "name": "field-self-bend",
  "note": "The scene's own brightness, read by To field as a field (mid-grey 0), bends the scene: bright parts push along Displace's angle, dark parts pull back. The sub band pushes Amount; the right hand's height turns the angle.",
  "graph": {"frame": "wired",
@@ -9,7 +9,8 @@
   {"kind": "effect", "file": "displace"},
   {"kind": "camera"},
   {"kind": "composite"},
-  {"kind": "composite", "instance": 2}
+  {"kind": "composite", "instance": 2},
+  {"kind": "scene", "instance": 2}
  ],
  "wires": [
   {"from": "camera.1", "to": "scene.camera"},
@@ -18,9 +19,9 @@
   {"from": "scene", "to": "tofield.1.slot.1.image"},
   {"from": "scene", "to": "displace.1.slot.1.image"},
   {"from": "tofield.1.slot.1", "to": "displace.1.slot.1.field"},
-  {"from": "hands.1", "to": "hands.1.layer.hands"},
+  {"from": "hands.1", "to": "scene.2.geometry"},
   {"from": "displace.1.slot.1", "to": "composite.1.under"},
-  {"from": "hands.1.layer", "to": "composite.1.over"},
+  {"from": "scene.2", "to": "composite.1.over"},
   {"from": "hands.1", "to": "hands.1.guide.hands"},
   {"from": "composite.1", "to": "composite.2.under"},
   {"from": "hands.1.guide", "to": "composite.2.over"},
@@ -28,7 +29,8 @@
  ]},
  "values": {
   "hands.1.on": true,
-  "hands.1.alpha": 0.35,
+  "composite.1.over_alpha": 0.35,
+  "composite.2.over_alpha": 0.35,
   "shape.1.form": 55,
   "shape.1.faces": true,
   "pattern.1.mode": 2,
@@ -60,6 +62,6 @@
   "channels": {}
  },
  "groups": [
-  {"id": "group.1", "name": "hands overlay", "nodes": ["render:hands.1", "render:hands.1.layer", "render:composite.1", "render:hands.1.guide", "render:composite.2"], "open": false}
+  {"id": "group.1", "name": "hands overlay", "nodes": ["render:hands.1", "render:scene.2", "render:composite.1", "render:hands.1.guide", "render:composite.2"], "open": false}
  ]
 }

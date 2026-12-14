@@ -6,10 +6,11 @@ from types import SimpleNamespace as NS
 
 import pytest
 from imgui_bundle import imgui
-from support.ui_shell import NARROW_CONTROL, build_rig, frame, rig  # noqa: F401
+from support.ui_shell import NARROW_CONTROL, build_rig, deck_of, frame, rig  # noqa: F401
 
-from hyperspace import apc40, gamepad, placement, ui, ui_desk, ui_pad
+from hyperspace import apc40, placement, ui, ui_desk, ui_pad
 from hyperspace.app import CONTROL_SIZE
+from hyperspace.pads import layout
 from hyperspace.ui import Panel
 
 from ._5 import pad_frames
@@ -30,7 +31,8 @@ COLUMNS = [(True, False), (False, True), (True, True)]
 
 def test_controls_fills_the_window_or_sits_right_of_the_column(tmp_path):
     with build_rig(tmp_path) as r:
-        fresh = Panel(r.panel.control, r.panel.audio, r.view, registry=r.reg)
+        fresh = Panel(r.panel.control, r.panel.audio, registry=r.reg)
+        fresh.view = r.view
         assert ui.PAGE_KEYS[fresh.page] == "graph" and not fresh.desk
         fresh.router = r.router
         imgui.new_frame()
@@ -105,7 +107,7 @@ def test_controls_fills_the_window_or_sits_right_of_the_column(tmp_path):
     assert (x, y) == (P, P) and x + w <= panel_x - P
     assert h <= ui_pad.MAX_H * display[1]
     _, _, w2, h2 = ui_pad.room(display, None)
-    assert w2 > w and (w2 - 2 * ui_pad.PAD) / gamepad.LAYOUT_W >= ui_pad.LABEL_UNIT
+    assert w2 > w and (w2 - 2 * ui_pad.PAD) / layout.LAYOUT_W >= ui_pad.LABEL_UNIT
     assert ui_pad.room(display, 100.0)[2] == ui_pad.MIN_W
     dy = ui_desk.room(display, None, None, h2)[1]
     assert dy >= P + h2 + ui_desk.GAP
@@ -119,13 +121,13 @@ def test_closing_the_desk_or_pad_brings_a_hidden_panel_back(rig, monkeypatch):  
     from ui_driver import Driver
 
     panel = rig.panel
-    panel.reg["ui.panel"].set(False)
+    panel.open = False
     ui_desk._close(panel)
     assert not panel.desk
     assert panel.open
 
     panel.desk = False
-    panel.reg["ui.pad_diagram"].set(True)
+    panel.pad_diagram = True
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
     d = Driver(step=lambda: frame(panel))
     d.record(monkeypatch.setattr)
@@ -134,17 +136,17 @@ def test_closing_the_desk_or_pad_brings_a_hidden_panel_back(rig, monkeypatch):  
     win = imgui.internal.find_window_by_name("##pad")
     assert win.pos.x + win.size.x - 40 < x1 <= win.pos.x + win.size.x and y0 < win.pos.y + 40
     d.run(d.click("pad.close"), d.park())
-    assert not panel.pad_diagram and not panel.reg["ui.pad_diagram"].value
+    assert not panel.pad_diagram
     assert panel.open
     # the panel hidden, no desk: closing the pad brings the panel back
-    panel.reg["ui.pad_diagram"].set(True)
-    panel.reg["ui.panel"].set(False)
+    panel.pad_diagram = True
+    panel.open = False
     ui_pad.close(panel)
     assert not panel.pad_diagram and panel.open
     # with the desk up, the desk fills the window: the panel stays hidden
-    panel.reg["ui.pad_diagram"].set(True)
+    panel.pad_diagram = True
     panel.desk = True
-    panel.reg["ui.panel"].set(False)
+    panel.open = False
     ui_pad.close(panel)
     assert not panel.pad_diagram and not panel.open
 
@@ -152,10 +154,9 @@ def test_closing_the_desk_or_pad_brings_a_hidden_panel_back(rig, monkeypatch):  
 def test_the_desk_sits_under_the_pad(rig, monkeypatch):  # noqa: F811
     """Both up with the panel hidden: the desk is drawn under the pad,
     not over it."""
-    reg = rig.reg
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-    reg["ui.pad_diagram"].set(True)
-    reg["ui.panel"].set(False)
+    rig.panel.pad_diagram = True
+    rig.panel.open = False
     pad_rect = pad_frames(rig, monkeypatch)["rect"]
     desk = ui_desk._room(rig.panel)
     assert desk[1] >= pad_rect[1] + pad_rect[3] + ui_desk.GAP
@@ -188,7 +189,31 @@ def test_the_footer_rates_are_whole_and_read_twice_a_second(rig):  # noqa: F811
     assert panel._rates(120.4, now=3.0) == ("120 FPS", "")      # a clock that went back reads again
     # the dream worker's own rate beside it, only while it is finishing steps
     worker = NS(stats=lambda: {"hz": 6.6})
-    panel.renderer = NS(fx=NS(dream_source=worker))
+    deck_of(panel).renderer = NS(fx=NS(dream_source=worker))
     assert panel._rates(60.0, now=20.0) == ("60 FPS", "dream 7 FPS")
     worker.stats = lambda: {"hz": 0.0}
     assert panel._rates(60.0, now=30.0) == ("60 FPS", "")
+
+
+def test_the_banner_says_the_render_watch_and_its_dismiss_lands_the_next_frame(rig):  # noqa: F811
+    class Watch:
+        def __init__(self):
+            self.kept = ["output 2 is covered"]
+
+        def alerts(self):
+            return ["render stalled", *self.kept]
+
+        @property
+        def dismissible(self):
+            return bool(self.kept)
+
+        def dismiss(self):
+            self.kept = []
+
+    panel = rig.panel
+    panel.render_watch, panel.dream_error = Watch(), "no dream worker"
+    assert panel.alerts() == ["render stalled", "output 2 is covered", "no dream worker"]
+    panel.dismiss_alerts()
+    assert panel.alerts() == ["render stalled", "output 2 is covered"]   # the verb lands next frame
+    frame(panel)
+    assert panel.alerts() == ["render stalled"]                          # a live stall stays

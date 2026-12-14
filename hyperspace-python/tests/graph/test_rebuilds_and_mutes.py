@@ -127,9 +127,9 @@ def test_a_mute_toggle_or_value_reuses_the_graph_and_a_new_wiring_rebuilds_it(ct
     home = boot(tmp_path)
     home.loaded_patch.graph.attach(r)
     edit = graphview.Edit(graph=home.loaded_patch.graph, render=first)
-    assert edit.wire("rout:hands.1.layer", "rin:output.2/image") is None
+    assert edit.wire("rout:hands.1.guide", "rin:output.2/image") is None
     run(ctx, r, views(ctx, S(), S()), frames=1)
-    assert r._graph is not first and G.Wire("hands.1.layer", "output.2.image") in r.wiring.wires
+    assert r._graph is not first and G.Wire("hands.1.guide", "output.2.image") in r.wiring.wires
     again = r._graph
     run(ctx, r, views(ctx, S(), S()), frames=1)
     assert r._graph is again
@@ -196,20 +196,21 @@ def test_each_window_reads_its_own_end_and_a_window_wired_to_nothing_reads_none(
     g = graph([Shows(through=True), Shows(picture=False, through=True)],
               frame_runs.section(trail=3), effects=("fade.1", "trail.1"))
 
-    assert _names(g) == ["pattern.1", "shape.1", "hands.1", "scene", "scene(cover)", "hands.1.layer",
+    assert _names(g) == ["pattern.1", "shape.1", "hands.1", "scene", "scene(cover)",
+                         frame_runs.HANDS_SCENE,
                          "hands.1.guide", "delay.1", "trail.1.slot.1", "matte.1", "cut.1", "cut.2",
                          "composite.3", "composite.1", "composite.2", "shown(composite.2)",
                          "composite.4", "composite.5", "shown(composite.5)", "fade.1.slot.1",
                          "fade.1.slot.1(key)", "resize.1", "delay.1(write)", "output.1", "output.2",
                          "composite.8", "composite.9"]
-    layer, guide = g.nodes["hands.1.layer"], g.nodes["hands.1.guide"]
+    hands, guide = g.nodes[frame_runs.HANDS_SCENE], g.nodes["hands.1.guide"]
     assert g.nodes["composite.3"].inputs == {"under": g.nodes["scene"],
                                              "over": g.nodes["cut.2"], "depth": None}
-    assert g.nodes["composite.1"].inputs == {"under": g.nodes["composite.3"], "over": layer,
+    assert g.nodes["composite.1"].inputs == {"under": g.nodes["composite.3"], "over": hands,
                                              "depth": None}
     assert g.nodes["composite.2"].inputs == {"under": g.nodes["composite.1"], "over": guide,
                                              "depth": None}
-    assert g.nodes["composite.4"].inputs == {"under": None, "over": layer, "depth": None}
+    assert g.nodes["composite.4"].inputs == {"under": None, "over": hands, "depth": None}
     assert g.nodes["composite.5"].inputs == {"under": g.nodes["composite.4"], "over": guide,
                                              "depth": None}
     assert g.nodes["composite.4"].blend == "over"

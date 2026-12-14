@@ -122,10 +122,11 @@ def test_only_router_modulate_calls_param_modulate():
 
 
 @pytest.mark.parametrize("stem,allowed", [
-    ("modgraph", set()), ("motion", set()), ("players", set()), ("pointer", set()),
-    ("modifiers", {"motion", "tapers"}),
+    ("modgraph", set()), ("motion", set()), ("players", {"duty"}), ("duty", set()), ("pointer", set()),
+    ("modifiers", {"motion", "tapers", "routespec"}), ("routespec", set()), ("learnspec", set()),
+    ("undospec", set()),
 ])
-def test_modgraph_motion_players_and_pointer_are_leaves(stem, allowed):
+def test_each_leaf_imports_only_its_allowed_neighbours(stem, allowed):
     got = set()
     for r in reaches(PKG / f"{stem}.py"):
         if r.ours is not None:

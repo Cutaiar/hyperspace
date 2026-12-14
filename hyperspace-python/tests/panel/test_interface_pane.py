@@ -1,6 +1,7 @@
 """An interface's pane on GRAPH: its channels, its analyzers as rows (name, channels, band
-patch, delete) and adding one. Every edit is the shared device list's own call, so it
-outlasts a relaunch and reaches the other Mac."""
+patch, delete) and adding one. Every edit is a command the panel's client sends, landed
+through the shared device list's own call, so it outlasts a relaunch and reaches the other
+Mac."""
 
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from hyperspace import devices as D
 from hyperspace import interface_map, ui_interface, ui_routing
 from hyperspace.audio import AudioEngine, Bus
 from hyperspace.devicelist import DeviceList
+from hyperspace.surface import analyzers
 
 NODE = "device:scarlett"
 BOARD = {"role": "scarlett", "kind": "audio-in", "device": "Scarlett 18i20"}
@@ -27,148 +29,10 @@ KIT = [BOARD,
        {"role": "vox", "kind": "analyzer", "source": "mic", "taps": [[1, 1.0]]}]
 
 
-# ---- what an edit calls: a stand-in list and registry ----
-
-class Store:
-    def __init__(self, raw):
-        self.raw = [dict(e) for e in raw]
-        self.calls = []
-
-    def update(self, role, /, **fields):
-        self.calls.append(("update", role, fields))
-        return any(e["role"] == role for e in self.raw)
-
-    def adopt(self, entry):
-        self.calls.append(("adopt", entry))
-        self.raw.append(entry)
-        return entry["role"]
-
-
-class Registry:
-    def __init__(self, store):
-        self.store, self.relists = store, 0
-
-    @property
-    def entries(self):
-        return self.store.raw
-
-    def relist(self):
-        self.relists += 1
-
-
-class Control:
-    def __init__(self, ok=True):
-        self.loaded, self.forgotten, self.ok = [], [], ok
-
-    def load_preset(self, name, ident=None):
-        self.loaded.append((name, ident))
-        return self.ok
-
-    def forget(self, ident):
-        self.forgotten.append(ident)
-
-
-def fake(raw=KIT, ok=True):
-    store = Store(raw)
-    audio = SimpleNamespace(analyzer=lambda role: object())
-    return SimpleNamespace(devices=Registry(store), control=Control(ok), audio=audio), store
-
-
-def test_a_rename_is_an_update_of_the_name_then_a_relist():
-    panel, store = fake()
-    assert ui_interface.rename(panel, "scarlett-1", "  snare ") is None
-    assert store.calls == [("update", "scarlett-1", {"name": "snare"})]
-    assert panel.devices.relists == 1
-
-
-def test_a_bad_name_is_refused_in_words_and_nothing_is_written():
-    panel, store = fake()
-    said = ui_interface.rename(panel, "scarlett-1", "a\tb")
-    assert "print" in (said or "") and store.calls == [] and panel.devices.relists == 0
-    assert ui_interface.state(panel)["said"] == said
-
-
-def test_a_name_is_cut_to_the_limit():
-    panel, store = fake()
-    ui_interface.rename(panel, "scarlett-1", "x" * 90)
-    assert store.calls[0][2]["name"] == "x" * interface_map.NAME_MAX
-
-
-def test_a_remap_is_an_update_of_the_taps_keeping_the_gains_that_stay():
-    panel, store = fake()
-    assert ui_interface.retap(panel, "scarlett-2", [2, 3], 4) is None
-    assert store.calls == [("update", "scarlett-2", {"taps": [[2, 1.0], [3, 1.0]]})]
-
-
-def test_a_remap_of_an_even_share_stays_even():
-    panel, store = fake()
-    assert ui_interface.retap(panel, "scarlett-1", [3, 1], 4) is None
-    assert store.calls == [("update", "scarlett-1", {"taps": [[1, 0.5], [3, 0.5]]})]
-    assert panel.devices.relists == 1
-
-
-@pytest.mark.parametrize("channels, n, words", [([], 4, "at least one"), ([5], 4, "at least one"),
-                                                ([1], 0, "no channels")])
-def test_a_remap_the_map_refuses_is_said_and_writes_nothing(channels, n, words):
-    panel, store = fake()
-    assert words in ui_interface.retap(panel, "scarlett-1", channels, n)
-    assert store.calls == [] and panel.devices.relists == 0
-
-
 def test_a_toggle_picks_a_channel_or_drops_it():
     assert ui_interface.toggled([1], 3) == [1, 3]
     assert ui_interface.toggled([1, 3], 1) == [3]
     assert ui_interface.toggled([2], 2) == []
-
-
-def test_an_add_adopts_the_next_free_role_on_the_first_untapped_channel_then_lands_the_patch():
-    panel, store = fake()
-    device = SimpleNamespace(role="scarlett", channels=4)
-    assert ui_interface.add_analyzer(panel, device, "Balanced") == "scarlett-3"
-    (kind, entry), = store.calls
-    assert kind == "adopt"
-    assert entry == interface_map.analyzer_entry("scarlett", "scarlett-3", "", (3,))
-    assert panel.devices.relists == 1
-    assert panel.control.loaded == [("Balanced", "scarlett-3")]
-    assert panel.control.forgotten == ["scarlett-3"], "a new analyzer starts on no patch"
-
-
-def test_an_add_takes_channel_one_when_every_channel_is_tapped_and_lands_no_patch_unasked():
-    panel, store = fake()
-    device = SimpleNamespace(role="scarlett", channels=2)
-    ui_interface.add_analyzer(panel, device)
-    assert store.calls[0][1]["taps"] == [[1, 1.0]] and panel.control.loaded == []
-
-
-def test_a_name_that_is_cut_says_so_and_is_still_kept():
-    panel, _ = fake()
-    assert ui_interface.rename(panel, "scarlett-1", "x" * 90) is None
-    assert ui_interface.state(panel)["said"] == ui_interface.CUT.format(n=interface_map.NAME_MAX)
-    ui_interface.rename(panel, "scarlett-1", "short")
-    assert ui_interface.state(panel)["said"] == ""
-
-
-def test_a_preset_that_does_not_open_is_said():
-    panel, _ = fake(ok=False)
-    device = SimpleNamespace(role="scarlett", channels=4)
-    ui_interface.add_analyzer(panel, device, "Balanced")
-    assert "Balanced was not opened on scarlett-3" in ui_interface.state(panel)["said"]
-
-
-def test_a_preset_on_an_analyzer_that_is_not_running_is_said_and_not_opened():
-    panel, _ = fake()
-    panel.audio = SimpleNamespace(analyzer=lambda role: None)
-    assert ui_interface.land_preset(panel, "scarlett-1", "Balanced") is False
-    assert "scarlett-1 is not running" in ui_interface.state(panel)["said"]
-    assert panel.control.loaded == []
-
-
-def test_with_no_device_list_nothing_is_edited_and_it_is_said():
-    panel = SimpleNamespace(devices=SimpleNamespace(entries=KIT), control=Control())
-    device = SimpleNamespace(role="scarlett", channels=4)
-    assert ui_interface.add_analyzer(panel, device) is None
-    assert ui_interface.rename(panel, "scarlett-1", "x") == ui_interface.NO_LIST
-    assert ui_interface.retap(panel, "scarlett-1", [1], 4) == ui_interface.NO_LIST
 
 
 # ---- over a real list, registry and panel ----
@@ -189,7 +53,7 @@ def rig(tmp_path, monkeypatch):
         reg.open_all()
         face = next(d for d in reg.devices if d.role == "scarlett")
         face.bus, face.io = bus, SimpleNamespace(active=True)
-        r.panel.devices = reg
+        r.panel.devices = r.api.devices = reg
         r.eng, r.bus, r.store, r.reg_devices = eng, bus, store, reg
         r.panel.desk = False
         d = Driver(step=lambda: frame(r.panel, "graph"))
@@ -243,6 +107,14 @@ def test_typing_a_name_and_pressing_enter_keeps_it_in_the_list(rig):
     assert rig.eng.analyzer("scarlett-2").name == "hats"
     row = interface_map.rows(rig.store.raw, "scarlett")[1]
     assert row.name == "hats"
+
+
+def test_a_name_typed_past_the_limit_is_kept_cut_and_the_pane_says_so(rig):
+    d = rig.d
+    d.run(d.click("interface.scarlett-2.name"), d.wait(1), d.type("x" * 60), d.wait(1),
+          d.key(ui_interface.imgui.Key.enter), d.wait(2))
+    assert _entry(rig, "scarlett-2")["name"] == "x" * interface_map.NAME_MAX
+    assert ui_interface.state(rig.panel)["said"] == analyzers.CUT.format(n=interface_map.NAME_MAX)
 
 
 def test_two_analyzers_on_one_channel_are_said_and_not_refused(rig):

@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/27",
+ "schema": "hyperspace.loadable/28",
  "name": "MACRO INTENSITY",
  "note": "One idea built three ways, to hear which is right (D1-D3; D4-D7 the scene knobs). 1 INTENSITY both: the music's grip and the resting glow and FX together. 2 INT DEPTH only how hard the music drives: silent, nothing moves. 3 INT SCENE only the resting look: spin, speed, glow and FX, the music's share unchanged. All rest at noon; turn one at a time and bring it back to noon (1 and 3 share glow and FX mix: the last one turned wins).",
  "values": {
@@ -75,7 +75,9 @@
   "combine.1.how": 0,
   "scale.3.on": true,
   "scale.3.mul": 0.8,
-  "scale.3.offset": 0.0
+  "scale.3.offset": 0.0,
+  "composite.1.over_alpha": 0.5,
+  "composite.2.over_alpha": 0.5
  },
  "routes": [
   {"source": "lane@analyzer:0", "target": "shape.1.rate.ZW", "op": "push", "value": 0.0625, "scale": "band.analyzer.gain"},
@@ -396,7 +398,8 @@
   {"kind": "effect", "file": "scale", "instance": 3},
   {"kind": "camera"},
   {"kind": "composite"},
-  {"kind": "composite", "instance": 2}
+  {"kind": "composite", "instance": 2},
+  {"kind": "scene", "instance": 2}
  ],
  "wires": [
   {"from": "line.1.slot.1", "to": "scale.1.slot.1.image"},
@@ -412,15 +415,15 @@
   {"from": "warp.1.slot.1", "to": "deconverge.1.slot.1.image"},
   {"from": "deconverge.1.slot.1", "to": "hueturn.1.slot.1.image"},
   {"from": "pattern.1", "to": "shape.1.faces"},
-  {"from": "hands.1", "to": "hands.1.layer.hands"},
+  {"from": "hands.1", "to": "scene.2.geometry"},
   {"from": "hueturn.1.slot.1", "to": "composite.1.under"},
-  {"from": "hands.1.layer", "to": "composite.1.over"},
+  {"from": "scene.2", "to": "composite.1.over"},
   {"from": "hands.1", "to": "hands.1.guide.hands"},
   {"from": "composite.1", "to": "composite.2.under"},
   {"from": "hands.1.guide", "to": "composite.2.over"},
   {"from": "composite.2", "to": "output.all.image"}
  ]},
  "groups": [
-  {"id": "group.1", "name": "hands overlay", "nodes": ["render:hands.1", "render:hands.1.layer", "render:composite.1", "render:hands.1.guide", "render:composite.2"], "open": false}
+  {"id": "group.1", "name": "hands overlay", "nodes": ["render:hands.1", "render:scene.2", "render:composite.1", "render:hands.1.guide", "render:composite.2"], "open": false}
  ]
 }

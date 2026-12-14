@@ -17,6 +17,8 @@ gets there from whatever the hardware speaks, one piece per job:
                Bluetooth CRC. Pure bytes in, values out.
   gesture.py   the touchpad's and the motion sensors' lanes: position,
                pinch, twist and tap; tilt, spin, shake and energy.
+  lanes.py     the pad vocabulary's lanes (the axes, the dial's) and what
+               a person calls each control a source names (`control_name`).
   hid.py       the hidapi road: one reader thread per Sony pad (USB or
                Bluetooth), the hub that lends them to pad entries by
                `matches`, and the tape (a recorded session read back as
@@ -24,6 +26,8 @@ gets there from whatever the hardware speaks, one piece per job:
 
 `models`, `sony` and `gesture` are leaves: they import nothing from the
 package and nothing outside the standard library, so the codec and the
-gesture maths are tested without a controller or hidapi. `hid` imports
+gesture maths are tested without a controller or hidapi. `lanes` is a
+leaf over `models` and `gesture`; these three are the leaves the panel
+calls as it reads a constant (`tools/panel_reach.py` `PURE`). `hid` imports
 `hid` (the hidapi wheel) only inside a scan or an open.
 """

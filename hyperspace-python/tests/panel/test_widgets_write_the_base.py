@@ -16,12 +16,13 @@ from support.ui_shell import (
     SHAPE_BODY,
     _selected_frame,
     build_rig,
+    deck_of,
     frame,
     with_instances,
 )
 from ui_driver import Driver
 
-from hyperspace import tapers, ui, ui_kit, ui_pattern, ui_routing
+from hyperspace import graphmodel, tapers, ui, ui_client, ui_kit, ui_pattern, ui_routing
 from hyperspace.bands import CEIL
 from hyperspace.field import NAMES
 from hyperspace.params import Kind
@@ -53,8 +54,8 @@ def _fader_toggle_and_enum(tmp_path, monkeypatch):
         frame(panel)
         assert panel.ghosts == 3
         # the readout shows base -> effective
-        assert panel._eff_text(bright) == bright.fmt(bright.value)
-        assert panel._eff_text(reg["shape.1.faces"]) == "on"
+        assert panel._eff_text(panel._view(bright.id)) == bright.fmt(bright.value)
+        assert panel._eff_text(panel._view("shape.1.faces")) == "on"
         # the frame nothing holds, the base comes back and the ghosts go
         reg.apply()
         frame(panel)
@@ -113,20 +114,22 @@ def _macro(tmp_path, monkeypatch):
     `base -> effective` readout and a ghost."""
     with build_rig(tmp_path) as r:
         panel, reg = r.panel, r.reg
-        ids = [p.id for p in ui_routing._scales(panel)]
+        ids = [p["id"] for p in ui_routing._scales(panel)]
         assert "band.analyzer.gain" in ids and not any(i.startswith("macro.") for i in ids)
-        assert all(p.kind is Kind.CONTINUOUS and not p.alias for p in ui_routing._scales(panel))
-        assert {p.id for p in ui_routing._targets(panel)} >= {f"macro.{k}" for k in range(1, 9)}
+        assert all(reg[i].kind is Kind.CONTINUOUS and not reg[i].alias for i in ids)
+        assert {p["id"] for p in ui_routing._targets(panel)} >= {f"macro.{k}" for k in range(1, 9)}
         # never the row's own target (a self-scaled push strobes)
-        assert "shape.1.bright" not in {p.id for p in ui_routing._scales(panel, "shape.1.bright")}
+        assert "shape.1.bright" not in {p["id"] for p in ui_routing._scales(panel, "shape.1.bright")}
         table = Bindings([
             Binding("lane@analyzer:0", "shape.1.bright", "push", 0.5),
             Binding("hand:0", "macro.2", "position"),
         ])
         table.set_macros({"macro.2": {"subs": [
             {"depth": {"source": "lane@analyzer:0", "target": "shape.1.bright"}, "from": 0.0, "to": 1.0}]}})
-        router = panel.router = Router(reg, table)
-        assert ui_routing._depth_chips(router, table.bindings[0]) == ["× macro.2"]
+        router = deck_of(panel).router = Router(reg, table)
+        ui_client.of(panel).frame()
+        (row, _) = ui_client.of(panel).routing()["routes"]
+        assert row["scaled"] == ["macro.2"]
         router.feed("hand", [0.6])
         router.labels["hand"] = ["R height"]
         fmts: list[str] = []
@@ -142,7 +145,7 @@ def _macro(tmp_path, monkeypatch):
         router.modulate()
         reg.apply()
         macro = reg["macro.2"]
-        assert macro.modulated and macro.text() == "100 %" and panel._eff_text(macro) == "60 %"
+        assert macro.modulated and macro.text() == "100 %" and panel._eff_text(panel._view(macro.id)) == "60 %"
         fmts.clear()
         frame(panel)
         assert "100 % → 60 %" in fmts                  # the strip's slider, under a performer
@@ -161,7 +164,7 @@ def _live_route_row(tmp_path, monkeypatch):
         panel, reg, chain = r.panel, r.reg, r.chain
         # one route only: the factory table's push rows on the rotation rates would each draw
         # a ghost bar under a live lane; one row keeps the count about this row
-        router = panel.router = Router(reg, Bindings([Binding("lane@analyzer:1", "shape.1.bright",
+        router = deck_of(panel).router = Router(reg, Bindings([Binding("lane@analyzer:1", "shape.1.bright",
                                                               "push", 0.5)]))
         chain.out[:] = 0.0
         chain.out[1] = CEIL * 0.5
@@ -170,14 +173,15 @@ def _live_route_row(tmp_path, monkeypatch):
         reg.apply()
         bright = reg["shape.1.bright"]
         assert bright.modulated
-        assert ui_routing._live(panel, router, router.table.routes()[-1]) == pytest.approx(0.5)
+        assert ui_routing._reading_of(ui_routing._route_of(panel, graphmodel.row_key(router.table.routes()[-1]))) == pytest.approx(0.5)
         frame(panel, "routing")
         assert panel.ghosts == 0                    # ROUTING draws no route row
         rows(panel)                                 # the row, as GRAPH's side pane draws it
         assert panel.ghosts == 1                    # the live bar's red hairline
         feed(router, None)                          # the analyzer's lanes let go
-        assert ui_routing._live(panel, router, router.table.routes()[-1]) is None
         reg.apply()
+        ui_client.of(panel).frame()
+        assert ui_routing._reading_of(ui_routing._route_of(panel, graphmodel.row_key(router.table.routes()[-1]))) is None
         rows(panel)
         assert panel.ghosts == 0
 
@@ -212,28 +216,31 @@ def _readout_of_a_fader(tmp_path, monkeypatch):
         hold(reg, {"shape.1.bright": 0.2})
         base_text, effective_text = bright.fmt(bright.base), bright.fmt(bright.value)
         assert base_text != effective_text
-        assert panel._performer(bright) == ""                  # nothing owns it yet
-        shown_base, shown_effective = (s.strip() for s in panel._mod_text(bright).split("→"))
+        v = panel._view(bright.id)
+        assert panel._performer(v) == ""                       # nothing owns it yet
+        shown_base, shown_effective = (s.strip() for s in panel._mod_text(v).split("→"))
         assert (shown_base, shown_effective) == (base_text, effective_text)
-        line = panel._mod_line(bright)
+        line = panel._mod_line(v)
         assert base_text in line and effective_text in line
-        assert panel._hint(bright, bright) == line
-        bright.tip = "How bright."                             # a tip goes first
-        hint = panel._hint(bright, bright)
-        assert hint.startswith(bright.tip) and hint.endswith(line)
-        panel.router = Router(reg, Bindings([Binding("hand:0", "shape.1.bright", "push", 0.3)]))
-        panel.router.feed("hand", [1.0])
-        panel.router.modulate()
+        assert panel._hint(v, v) == line
+        tipped = ui_client.ParamView({**v.rec, "tip": "How bright."}, v.e)   # a tip goes first
+        hint = panel._hint(tipped, v)
+        assert hint.startswith(tipped.tip) and hint.endswith(line)
+        deck_of(panel).router = Router(reg, Bindings([Binding("hand:0", "shape.1.bright", "push", 0.3)]))
+        deck_of(panel).router.feed("hand", [1.0])
+        deck_of(panel).router.modulate()
         reg.apply()
-        performer = panel._performer(bright)
+        v = panel._view(bright.id)
+        performer = panel._performer(v)
         assert "hand 0" in performer and "+0.3" in performer
         base_text, effective_text = bright.fmt(bright.base), bright.fmt(bright.value)
-        line = panel._mod_line(bright)                         # the push moved the effective
+        line = panel._mod_line(v)                              # the push moved the effective
         assert performer in line and base_text in line and effective_text in line
-        panel.router.labels["hand"] = ["L height"]             # the adapter's name for it
-        assert "L height" in panel._performer(bright) and "hand 0" not in panel._performer(bright)
-        assert panel._performer(reg["shape.1.speed"]) == ""       # owned by nothing
-        assert panel._hint(bright, reg["shape.1.speed"]) == bright.tip   # not modulated: the tip
+        deck_of(panel).router.labels["hand"] = ["L height"]             # the adapter's name for it
+        assert "L height" in panel._performer(v) and "hand 0" not in panel._performer(v)
+        speed = panel._view("shape.1.speed")
+        assert panel._performer(speed) == ""                   # owned by nothing
+        assert panel._hint(tipped, speed) == tipped.tip         # not modulated: the tip
         frame(panel, SHAPE_BODY)                                   # draws with a router attached
         assert panel.ghosts == 1
 
@@ -440,6 +447,7 @@ def _pick_the_stick_feel_on_system(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         r.panel.pad = ScriptedPad()
         frame(r.panel, "system")
+        frame(r.panel, "system")                 # the choice lands in the slot after the frame
         assert r.reg["desk.pad.feel"].text() == "spring"
 
 
@@ -521,20 +529,22 @@ def _faces_off_mend(faces, monkeypatch):
 
 
 def _neutral_and_all_neutral(faces, monkeypatch):
-    from hyperspace import undo
-
     ps = [faces.reg[f"pattern.1.mod.{k}"] for k in range(ui_pattern.N_INPUTS)]
     for k, p in enumerate(ps):
         p.set_value(0.2 + 0.3 * k)
     faces.click("neutral.pattern.1.mod.2")
     assert ps[2].base == 1.0 and ps[0].base == pytest.approx(0.2)
-    pushes = []
-    monkeypatch.setattr(undo, "push", lambda label, **k: pushes.append(label))
+    sent = []
+    client = faces.panel.client
+    real = client.send_batch
+    monkeypatch.setattr(client, "send_batch", lambda b, *a: (sent.append(b), real(b, *a))[1])
     faces.click("neutral.all")
     assert [p.base for p in ps] == [1.0] * ui_pattern.N_INPUTS
-    assert pushes == [ui_pattern.NEUTRAL_STEP]
+    (batch,) = sent                                  # one batch: one undo step, named
+    assert batch.label == ui_pattern.NEUTRAL_STEP
+    assert [c.id for c in batch.commands] == [ps[k].id for k in range(ui_pattern.N_INPUTS) if k != 2]
     faces.click("neutral.all")                       # nothing to move: no step
-    assert pushes == [ui_pattern.NEUTRAL_STEP]
+    assert len(sent) == 1
 
 
 CHIPS = {

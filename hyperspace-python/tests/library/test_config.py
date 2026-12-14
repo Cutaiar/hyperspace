@@ -3,6 +3,7 @@
 import pytest
 
 from hyperspace import config
+from hyperspace.hands import core as hc
 
 
 def test_a_config_that_will_not_parse_is_the_defaults_with_the_error_said(tmp_path):
@@ -254,8 +255,10 @@ def test_the_devices_list_is_checked_per_entry(tmp_path, capsys):
     assert got[1]["dofs"] == ["x"] and got[1]["calibration"] == str(tmp_path / "c.json")
     assert got[3] == {"role": "phone", "kind": "osc", "enabled": True, "host": "0.0.0.0"}
     assert cfg["midi"]["port"] is None and cfg["midi"]["enabled"] is True
-    assert cfg["hands"]["dofs"] == ["x"] and cfg["hands"]["enabled"] is True
-    assert cfg["hands"]["calibration"] == str(tmp_path / "c.json")
+    # the hands setup reads the first hands entry itself: no folded copy
+    hands = config.hands_entry(cfg)
+    assert hands["dofs"] == ["x"] and hands["enabled"] is True and "hands" not in cfg
+    assert hands["calibration"] == str(tmp_path / "c.json")
     assert cfg["gamepad"]["enabled"] is False and cfg["bridge"]["enabled"] is False
     assert cfg["problems"] == [
         "config: [[devices]] entry 4: role = 'x:y' is not a name without ':' — dropped",
@@ -319,7 +322,7 @@ def test_no_list_is_the_default_list_and_an_entry_says_its_kind(tmp_path, capsys
                    "dial_left": "petal", "dial_right": "blend"}
     assert midi == {"role": "apc40", "kind": "midi", "enabled": True, "port": None,
                     "profile": "apc40"}
-    assert {k for k in leap if k not in ("role", "kind", "enabled")} == set(cfg["hands"]) - {"enabled"}
+    assert {k for k in leap if k not in ("role", "kind", "enabled")} == set(hc.DEFAULTS) - {"enabled"}
     assert bridge["send"] == ["lane@analyzer:*"] and bridge["in_lanes"] == 16
     assert analyzer == {"role": "analyzer", "kind": "analyzer", "enabled": True,
                         "source": "audio", "taps": [[1, 1.0]], "name": ""}
@@ -332,7 +335,8 @@ def test_no_list_is_the_default_list_and_an_entry_says_its_kind(tmp_path, capsys
                                                             str(tmp_path / "t.json"))
     assert daw == {"role": "hands-daw", "kind": "midi-out", "enabled": True, **config.MIDI_OUT,
                    "port": "Hyperspace Hands", "carries": "leap"}
-    assert cfg["hands"]["tape"] == str(tmp_path / "t.json") and cfg["midi"]["port"] == "Launchpad"
+    assert config.hands_entry(cfg)["tape"] == str(tmp_path / "t.json")
+    assert cfg["midi"]["port"] == "Launchpad"
     assert cfg["gamepad"]["enabled"] is False                  # no pad listed
     assert "notes" not in cfg and "problems" not in cfg
 

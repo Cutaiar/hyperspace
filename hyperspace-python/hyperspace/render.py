@@ -71,7 +71,7 @@ not run.
 
 `Renderer.draw_outputs` shows that one frame on several outputs
 (`outputs.OutputDraw`), each through its own mutes — the picture, the hands —
-and its own dim. The scene, the capture and the hands' layer run once a
+and its own dim. The scenes, the capture and the hands' guide run once a
 frame; each distinct picture an output shows once (its end, `Shown`);
 the picture, the hands over it and the dim once per output. `draw` is
 `draw_outputs` with one default view on the bound framebuffer, and is
@@ -135,6 +135,7 @@ from .geometry import (
 )
 from .ghost import Ghost, GhostState
 from .glsl import QUAD_VS, common, common_mtime, gl_error
+from .glyphs import ShapeGlyphs
 from .graph import (
     CANVAS,
     EMPTY,
@@ -148,7 +149,6 @@ from .graph import (
     Frame,
     Graph,
     Hands,
-    HandsLayer,
     Instances,
     Output,
     PatternNode,
@@ -217,6 +217,8 @@ from .view import (  # re-exported for callers that had them from here
 # in the frame reads — each at most this often, at most this many a frame
 PREVIEW_HZ = 10.0
 PREVIEWS_PER_FRAME = 2
+# frames a snapshot asked for waits for a frame that made the deck's picture
+SHOT_TRIES = 30
 
 # the GRAPH page's shape wireframe (`Renderer.want_wire`): the shape's edges
 # alone, white on black, in a square at most this many px a side, dropped
@@ -1337,16 +1339,14 @@ def thumb_source(frame: Frame, name: str, how: str,
     """The picture node `name`'s thumbnail is copied from, this frame
     (`how` is `graphview.THUMBS`' word for its kind) — or None:
     it made nothing this frame (no such node built, not pulled behind a
-    switch, reading nothing, a hands layer with no hand drawn).
+    switch, reading nothing, a hands guide with no hand drawn).
 
     - ``picture``: a node whose output is a picture, asked for it
       (`graph.picture`: the texture it made, else painted once into a
       frame texture of its own);
-    - ``scene``: a geometry (the shape, a cloud, an instancing node): the
-      picture of the first scene that draws it, itself or through an
-      instancing node (the page draws it faint);
-    - ``layer``: a hands node: the first hands layer drawing it, else the
-      scene it is drawn in;
+    - ``scene``: a geometry (the shape, a cloud, a hands node, an instancing
+      node): the picture of the first scene that draws it, itself or
+      through an instancing node (the page draws it faint);
     - ``window``: an output after the first: its presenter's picture (the
       `Handoff`'s frame, a texture of this context: no readback), or a
       publish-only output's own target; output 1 is the page's `Preview`,
@@ -1380,12 +1380,7 @@ def thumb_source(frame: Frame, name: str, how: str,
         return mask_made(node, frame)
     if how == "card":
         return card_through(frame, node)
-    if how in ("scene", "layer"):
-        if how == "layer":
-            layer = next((n for n in g.order if isinstance(n, HandsLayer)
-                          and n.inputs.get("hands") is node), None)
-            if layer is not None:
-                return layer.image(frame)
+    if how == "scene":
         scene = next((n for n in g.order if isinstance(n, Scene)
                       and any(x is node or (isinstance(x, Instances)
                                             and x.inputs.get("geometry") is node)
@@ -1599,10 +1594,11 @@ class Renderer:
         # The faces plain — `shape.<n>.faces` unwired, no pattern drawn
         # (`graph.Shape.prepare`; False outside a frame)
         self._face_plain = False
-        # What every hands node draws: the tracker (anything with
-        # ``.skeleton``, `ghost.Ghost.source`; app hands it over, None: no
-        # hands draw) and the routing table the guide lights rows from
-        self.hands_source = None
+        # The routing table the guides light rows from (the deck's), and
+        # where each hands node's tracker is found (`hands_tracker`): the
+        # device registry (`DeviceRegistry.hands_tracker`), or one tracker
+        # standing for the room's only one (`ghost.OneTracker`); None, none
+        self.hands_devices: Any = None
         self.hands_router = None
         # The outputs. A picture with more than one consumer (or
         # one not drawn here) ends in a frame texture, one per end (keyed by the end's
@@ -1616,6 +1612,9 @@ class Renderer:
         self._lay_prog: moderngl.Program | None = None
         self._lay_vao: moderngl.VertexArray | None = None
         self.wiring = EMPTY
+        # the loaded patch's hands overlay composites, asked each frame
+        # (`GraphSection.attach` sets it; None: the wiring's own)
+        self.overlays_of: Callable[[], frozenset[str]] | None = None
         # What the point-cloud nodes read — the device
         # registry (app hands it over; duck-typed: `clouds` and its
         # devices' kinds). None: no cloud is drawn
@@ -1676,6 +1675,12 @@ class Renderer:
         # frame, `_for_the_panel`) and its thumbnails (`ui_upload`)
         self.media_watch: set[str] = set()
         self.ui_tex: UiTextures | None = None
+        # A snapshot of this deck's picture, for a patch's thumbnail: the
+        # readback its host shares between the decks (`shot`), and the keys
+        # asked for and not yet started (`want_shot`, `_snapshot`)
+        self.shot: Any = None
+        self.shot_wants: list = []
+        self.shot_error = ""
         # The GRAPH page's thumbnails — the nodes it has on
         # screen (`PreviewTextures.want`), copied at the end of the next
         # frame (`_thumbnails`) from that frame (`_thumb_frame`, held only
@@ -2115,8 +2120,8 @@ class Renderer:
         F12) — and every view shows that frame through its own switches.
 
         Once a frame: the face picture, the scene pass, the cover, the
-        look-back's tick and pull, the hands' layer (only while some view
-        shows hands), the look-back's capture (from the scene texture,
+        look-back's tick and pull, the hands' guide (only while some view
+        shows it), the look-back's capture (from the scene texture,
         exactly once, whatever the mutes). Once per distinct picture an
         output shows (its end, `Shown`): the look-back composite and
         the effects wired to it, ending straight on the view when it is the
@@ -2252,10 +2257,9 @@ class Renderer:
         did.
 
         What the nodes run is the frame as it was: the face picture (only
-        while something is wired into `shape.faces`), the scene, the cover, the
-        hands' layer, each pipeline once (the look-back composite, the
-        hands onto it, the effects), the capture, then each view's
-        picture, the ghost hands over it and its dim."""
+        while something is wired into `shape.faces`), each scene, the cover,
+        the hands' guide, each pipeline once (the composites, the effects),
+        the capture, then each view's picture and its dim."""
         ctx = self.ctx
         first = views[0]
         target = first.target
@@ -2276,7 +2280,7 @@ class Renderer:
         fx.tick()
         fx.opaque = getattr(self, "bg_alpha", 1.0) >= 1.0
         stats = {"ends": [], "chain_runs": 0, "direct": True,
-                 "effects": [], "layer": False, "split_guide": False,
+                 "effects": [], "hands": False,
                  "routes": [None] * len(views)}
         self.stats = stats
         # (the frame's view state, for what a node reads of it while the
@@ -2403,6 +2407,12 @@ class Renderer:
         # (`s`: the view state, unread — what is laid under the scene is
         # the section's wires, never laid on per frame)
         wiring = getattr(self, "wiring", None) or EMPTY
+        # the hands overlay groups are the loaded patch's, not the
+        # section's: read each frame, so a group made, renamed or gone
+        # builds again (`Wiring.overlays`)
+        of = getattr(self, "overlays_of", None)
+        if of is not None and (ov := of()) != wiring.overlays:
+            wiring = self.wiring = replace(wiring, overlays=ov)
         key = graph_key(views)
         bus_cuts = bus_cuts_of(getattr(self, "bus_source", None))
         fx = getattr(self, "fx", None)
@@ -2497,8 +2507,85 @@ class Renderer:
             except Exception:  # noqa: BLE001, S110 — a thumbnail not made stays a dark box
                 pass
         self._wire()
+        self._snapshot()
         self._thumbnails()
         self._make_previews()
+        self._make_glyphs()
+
+    # ---- a snapshot of the deck's picture, for a patch's thumbnail ----
+
+    def want_shot(self, key: Any) -> None:
+        """Ask for a snapshot of this deck's picture under `key`: started at
+        the end of the next frame this renderer draws (`_snapshot`) into the
+        `outputs.Snapshot` its host gave it (`shot`), which its host collects."""
+        wants = self.__dict__.setdefault("shot_wants", [])
+        if key not in wants:
+            wants.append(key)
+        self._shot_tries = 0
+
+    def _snapshot(self) -> None:
+        """The end of a frame (`_for_the_panel`), when a snapshot was asked
+        for (`want_shot`): the picture this deck wires into output 1, before
+        the window's mute, mirror and dim and before a fade's mix, so it is
+        the same picture on air and off (`_shot_source`), handed to the
+        `Snapshot` for each key asked. A frame that made no such picture (a
+        failed frame, nothing wired into the output) leaves the asks for the
+        next, `SHOT_TRIES` frames at most. Never raises, and reads nothing
+        back: the copy to the CPU is the `Snapshot`'s, begun here and
+        collected by the host a frame later."""
+        wants = self.__dict__.get("shot_wants")
+        if not wants:
+            return
+        shot = getattr(self, "shot", None)
+        frame = getattr(self, "_thumb_frame", None)
+        src = None
+        try:
+            if shot is not None and frame is not None:
+                src = self._shot_source(frame)
+            while src is not None and wants and shot.start(wants[0], src):
+                wants.pop(0)
+        except Exception as e:  # noqa: BLE001 — a thumbnail must not take the frame down
+            self.shot_error = f"{type(e).__name__}: {e}"[:120]
+        if wants:
+            self._shot_tries = self.__dict__.get("_shot_tries", 0) + 1
+            if shot is None or self._shot_tries >= SHOT_TRIES:
+                wants.clear()
+
+    def _shot_source(self, frame: Frame) -> moderngl.Texture | None:
+        """The picture on output 1's `image` port this frame, as a texture:
+        the one its node made, else painted once more into a frame texture
+        of its own (`thumb_source`, as a GRAPH thumbnail is, off the
+        frame's books: `_aside`). None with nothing wired there, or a node
+        that made nothing this frame."""
+        g = frame.graph
+        if g is None:
+            return None
+        out = next((n for n in g.order if isinstance(n, Output) and n.index == 0), None)
+        node = out.inputs.get("image") if out is not None else None
+        if node is None:
+            return None
+        with self._aside(frame):
+            return thumb_source(frame, node.name, "picture", g.pulled(frame))
+
+    @contextlib.contextmanager
+    def _aside(self, frame: Frame):
+        """A picture made after the frame, for the panel: while it is made
+        the GPU timer is muted (`PassTimer.time` is then a no-op), so the
+        SYSTEM page's per-node times stay the frame's, and the frame's
+        counts are put back in place after, so `self.stats` — the same
+        dict — says what the frame ran."""
+        timer = getattr(self, "timer", None)
+        was = getattr(timer, "_active", False) if timer is not None else False
+        if timer is not None:
+            timer._active = True
+        saved = {k: list(v) if isinstance(v, list) else v for k, v in frame.stats.items()}
+        try:
+            yield
+        finally:
+            frame.stats.clear()
+            frame.stats.update(saved)
+            if timer is not None:
+                timer._active = was
 
     # ---- the GRAPH page's thumbnails ----
 
@@ -2596,14 +2683,7 @@ class Renderer:
         # the frames `_thumb_gain` counts between its measures: one a frame
         self._thumb_frames = self.__dict__.get("_thumb_frames", 0) + 1
         if wanted and frame is not None:
-            timer = getattr(self, "timer", None)
-            was = getattr(timer, "_active", False) if timer is not None else False
-            if timer is not None:
-                timer._active = True        # (`PassTimer.time` is then a no-op)
-            # (the frame's counts as the frame left them: restored in place
-            # after, so `self.stats` — the same dict — says what the frame ran)
-            saved = {k: list(v) if isinstance(v, list) else v for k, v in frame.stats.items()}
-            try:
+            with self._aside(frame):
                 pulled = frame.graph.pulled(frame) if frame.graph is not None else None
                 within = self._unwired_budget(wanted)
                 for name in wanted.keys() - within.keys():
@@ -2625,11 +2705,6 @@ class Renderer:
                     if src is not None:
                         th.put(name, src, repainted=len(frame.data) > held,
                                mask=how == "mask", flip=flip)
-            finally:
-                frame.stats.clear()
-                frame.stats.update(saved)
-                if timer is not None:
-                    timer._active = was
             if th.count:
                 _flush()
         th.end_frame()
@@ -2658,6 +2733,23 @@ class Renderer:
         if pv is None:
             pv = self.previews = EffectPreviews(self.fx.state, self.ctx)
         return pv
+
+    def shape_glyphs(self) -> ShapeGlyphs:
+        """The shape map's glyphs (`glyphs.ShapeGlyphs`), made on first use
+        and empty until the map asks: the page `want`s, this renderer
+        `make`s at its frame's end (`_for_the_panel`). Making it makes no
+        GL object, so the page may call this from its context."""
+        gl = getattr(self, "glyphs", None)
+        if gl is None:
+            gl = self.glyphs = ShapeGlyphs(self.ctx)
+        return gl
+
+    def _make_glyphs(self) -> None:
+        """The glyph atlas, once the map has asked and it is drawn
+        (`ShapeGlyphs.make`: it never raises)."""
+        gl = getattr(self, "glyphs", None)
+        if gl is not None and gl.make():
+            _flush()
 
     def _make_previews(self) -> None:
         """The previews the picker asked for since the last frame, inside
@@ -3531,9 +3623,21 @@ class Renderer:
             if gh is not None:
                 gh.release()
             gh = ghosts[name] = Ghost(self.ctx, state)
-        gh.source = getattr(self, "hands_source", None)
+        gh.source = self.hands_tracker(name)
         gh.router = getattr(self, "hands_router", None)
         return gh
+
+    def hands_tracker(self, name: str | None = None):
+        """The tracker hands node `name` follows: the device its entry names
+        (`Wiring.device_of`), or, naming none, the one hands device listed;
+        `name` None, that one. None with no tracker — none listed, or the
+        role named lists no open hands device — and nothing draws."""
+        devices = getattr(self, "hands_devices", None)
+        if devices is None:
+            return None
+        wiring = getattr(self, "wiring", None)
+        role = wiring.device_of(name) if name is not None and wiring is not None else None
+        return devices.hands_tracker(role)
 
     def made_ghosts(self) -> dict[str, Ghost]:
         """The hands nodes' `Ghost`s made so far, by node id (what a page
@@ -3795,9 +3899,12 @@ class Renderer:
         self._swatch_until = self._swatch_frame + SWATCH_HOLD
         self._swatch_of = name
 
-    def swatch(self, mode: int) -> moderngl.Texture | None:
+    def swatch(self, mode: int, name: str | None = None) -> moderngl.Texture | None:
         """Mode `mode`'s swatch — SWATCH² RGBA, premultiplied, GL's way up —
-        or None until one is drawn."""
+        or None until one is drawn, or, given pattern node `name`, while the
+        swatches drawn are another node's."""
+        if name is not None and getattr(self, "_swatch_of", PATTERN) != name:
+            return None
         got = self._swatches.get(mode)
         return None if got is None else got[0]
 

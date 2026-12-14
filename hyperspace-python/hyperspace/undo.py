@@ -56,10 +56,12 @@ the meta controller's output settings are all `persist=False`.
 controller over `MetaRegistry` and `MetaTable` (`install_meta`,
 `deck.meta_stack`). The second watches the meta params, whose tuning is done before a performance and
 not during one, the meta controller's rows of the table (keys, pad,
-invariant and global-layer MIDI rows, sinks) and who holds what (`moves`:
-`deck.MetaPlayers`). Those rows live in `bindings.json` and the players in
-`players.json` the moment they change, so their restores (`MetaTable.set_rows`,
-`MetaController.put_players`) write those files: the two writes a restore makes.
+invariant and global-layer MIDI rows, sinks), who holds what (`moves`:
+`deck.MetaPlayers`) and the displays' surfaces (`aside`: `surfacelist.Kept`). Those
+rows live in `bindings.json`, the players in `players.json` and the surfaces in
+`surfaces.json` the moment they change, so their restores (`MetaTable.set_rows`,
+`MetaController.put_players`, `SurfaceList.set`) write those files: the three writes a
+restore makes.
 
 **A device of the environment has a stack of its own** (`install_device`): an
 analyzer device's settings live outside every patch, so its stack watches only
@@ -82,8 +84,8 @@ first push after that opens it, and ⌘Z then goes all the way down, older steps
 included. Focus (`_focused`) is not where the mouse is: `here` follows the mouse, and
 one passing over a section is no event. It moves on three acts only: the panel moving
 the stack ⌘Z reaches (`install`), a ⌘Z pressed at a stack, and the person's own change
-in the panel (`by_hand`, read from the panel's input and reported by a text field's own
-writers), whose stack is the edited param's own, so a popup over another
+in the panel (`by_hand`: the engine reports a panel command as it lands, `Surface.land`,
+for that frame's pushes and ticks), whose stack is the edited param's own, so a popup over another
 section cannot mislead it. A controller's change opens the stack in focus and never
 moves the focus, wherever the mouse is; a held step (`keep_open`) opens nothing. A
 change out of focus opens nothing, and coming back latches it again. Two things shut the
@@ -113,9 +115,10 @@ Each state holds every bank's ids beside the modifiers, and a restore
 puts the membership back before the bases — a voice that returns is
 declared afresh, then its knobs land.
 
-Imports nothing from the package: the registry and the table arrive as
-arguments and are used duck-typed (the rule lfo.py and tempo.py keep), so
-any module may import this one. `install` holds the panel's `Deck`'s `Undo`,
+Imports nothing from the package but its words (`undospec`, a leaf of the
+standard library): the registry and the table arrive as arguments and are
+used duck-typed (the rule lfo.py and tempo.py keep), so any module may
+import this one. `install` holds the panel's `Deck`'s `Undo`,
 `install_meta` the meta controller's; `push` and `push_meta` at module level
 act on one each, `undo` / `redo` on the one `here` names, and all do nothing
 when none is installed (every test that builds no `Undo`).
@@ -130,7 +133,8 @@ from operator import attrgetter
 from typing import Any
 from weakref import WeakKeyDictionary, ref
 
-SETTLE_S = 0.4        # quiet time that ends a step. The knob slew must stay under it.
+from .undospec import BOARD, DEVICE, SETTLE_S
+
 LIMIT = 100           # steps kept; the oldest goes first
 ABSORB_FRAMES = 2     # frames after a restore whose changes are the restore's own
 REL_TOL, ABS_TOL = 1e-9, 1e-12
@@ -282,6 +286,7 @@ class State:
     trims: Any = None
     rows: tuple = ()          # the meta controller's rows (`deck.MetaRows`)
     moves: Any = None         # who holds what and who is where (`Undo.moves`)
+    aside: Any = None         # what the meta controller keeps in a file of its own (`Undo.aside`)
     # how far `Param.follow` had moved each base
     # then, those it had moved; and what lives beside the shape's placement (`beside`)
     drift: Any = None
@@ -338,10 +343,18 @@ class Undo:
     to hold; `continues(then, now)`, whether the follows made between two takes
     are to be kept on a restore (else bases go back as they were);
     `put(doc, kept)`, called when a restore writes any of `ids`.
+    `aside` (optional: `surfacelist.Kept`, held with `holds`) is one more part a step holds
+    and puts back, kept in a file no row or param is in: `KEY`, its name in a label;
+    `doc()`, a dict to compare and hold, read every frame, so cheap; `put(doc)` to
+    restore it; `refuses()`, the words why it may not be put back now (else None, and the
+    step stays where it is); `landed()`, the entries the other Mac changed since it was
+    last asked. Those are no step: every state held is moved onto them (`_rebase`), so an
+    undo puts back only what this Mac changed.
     """
 
     only = None      # on the class: a live `Undo` from before a hot reload has it
     moves: Any = None     # …and this
+    aside: Any = None     # …and this
     latched = False  # …and these: ⌘Z refuses here until a new push
     called = "here"  # how the refusal names this stack ("on deck 2"; `MetaController`)
     _opens = False   # the open step began on focus: when it lands it opens the latch
@@ -377,6 +390,7 @@ class Undo:
         self.redos: list[Step] = []       # the redo stack, newest last
         self.status = ""                  # what the last undo / redo did, for the footer
         self.said_at = 0.0                # the frame clock when `status` was set
+        self.said_over = -1               # `moves()` when it was set
         self._now = 0.0                   # the last tick's clock
         self._frame = 0                   # ticks so far
         self._open: Step | None = None    # the step still collecting changes
@@ -499,7 +513,7 @@ class Undo:
         return getattr(self.table, "rows", ())
 
     def _fingerprint(self) -> tuple:
-        """(ids, bases, routes, desk, macros, tag, modifiers, banks, rows, moves) as of now — the cheap
+        """(ids, bases, routes, desk, macros, tag, modifiers, banks, rows, moves, aside) as of now — the cheap
         read `tick` makes every frame. The patch layer is read as the
         table's rows whose `layer` is "preset" (what `table.desk()`
         returns, without asking every row whether it is a MIDI row)."""
@@ -516,7 +530,7 @@ class Undo:
         return (self._ids, tuple(bases), _rows(table.routes()),
                 _rows([b for b in table.bindings if b.layer == "preset"]),
                 _macros(table), self._tag(), self._mods(), self._bank_ids(),
-                _rows(self._table_rows()), self._moves_doc())
+                _rows(self._table_rows()), self._moves_doc(), self._aside_doc())
 
     def _saw(self) -> None:
         """The fingerprint just taken is this stack's now: what was marked by
@@ -548,7 +562,8 @@ class Undo:
         table, rows = self.table, self._table_rows()
         now = [*table.bindings, *rows]
         return (now == self._rowlist and _macros(table) == fp[4] and self._mods() == fp[6]
-                and self._bank_ids() == fp[7] and self._moves_doc() == fp[9])
+                and self._bank_ids() == fp[7] and self._moves_doc() == fp[9]
+                and fp[10:] == (self._aside_doc(),))
 
     def _follows_kept(self, then: State, now) -> bool:
         """Are the follows made since `then` to be kept on a restore to it
@@ -581,6 +596,33 @@ class Undo:
 
     def _moves_doc(self):
         return self.moves.doc() if self.moves is not None else None
+
+    def _aside_doc(self):
+        return self.aside.doc() if self.aside is not None else None
+
+    def _rebase(self) -> None:
+        """What the other Mac changed in `aside`, written into every state held, as if it
+        had always been so: it opens no step, and no restore takes it back."""
+        landed = getattr(self.aside, "landed", None)
+        moved = landed() if landed is not None else None
+        if not moved:
+            return
+        for step in [*self.stack, *self.redos]:
+            if isinstance(getattr(step.before, "aside", None), dict):
+                step.before = replace(step.before, aside={**step.before.aside, **moved})
+        settled = self._settled
+        if isinstance(getattr(settled, "aside", None), dict):
+            self._settled = replace(settled, aside={**settled.aside, **moved})
+        if len(self._fp) > 10 and isinstance(self._fp[10], dict):
+            self._fp = (*self._fp[:10], {**self._fp[10], **moved})
+
+    def holds(self, aside) -> None:
+        """`aside` is a part of what each step from now holds (see the class): the state as
+        it is now is the settled one, so taking it on is no step."""
+        self.aside = aside
+        self._fp = self._fingerprint()
+        self._saw()
+        self._settled = self._take()
 
     def _then(self):
         return self.moves.then() if self.moves is not None else None
@@ -635,7 +677,7 @@ class Undo:
                      modifiers=self._mods(), banks=self._bank_ids(),
                      trims={p.id: t for p in self._params() if (t := p._trim)},
                      rows=tuple(replace(b) for b in self._table_rows()),
-                     moves=self._moves_doc(),
+                     moves=self._moves_doc(), aside=self._aside_doc(),
                      drift={p.id: d for p in self._params() if (d := _drift(p))},
                      beside=self._beside_take())
 
@@ -686,6 +728,8 @@ class Undo:
         """Once a frame, after the scene-setters have written their bases."""
         self._now = now
         self._frame += 1
+        _ticked(now)
+        self._rebase()
         fp = self._fp if self._still() else self._fingerprint()
         if fp is self._fp and oracle is not None:
             fp = self._fingerprint()
@@ -758,6 +802,7 @@ class Undo:
         self._opens = _begun_on(self)
         self.stack.append(step)
         del self.stack[:-LIMIT]
+        _moved()
 
     def _close(self) -> None:
         """End the open step, if any: `settled` becomes the state now, a
@@ -889,6 +934,9 @@ class Undo:
                 continue                      # nothing to put back: dropped
             then = getattr(step, "then", None)
             why = self.moves.refuses(step.before.moves, then) if "players" in parts else None
+            if not why and self.aside is not None and getattr(self.aside, "KEY", "aside") in parts:
+                refuses = getattr(self.aside, "refuses", None)
+                why = refuses() if refuses is not None else None
             if why:                           # as the latch's refusal: no history moves
                 src.append(step)
                 self._say(f"not {'undone' if verb == 'undid' else 'redone'}: {why}")
@@ -896,6 +944,7 @@ class Undo:
             dst.append(Step(step.label, now, load=step.load, action=step.action,
                             lands=self._read_lands(), then=self._then()))
             del dst[:-LIMIT]
+            _moved()
             left = self._restore(step.before, load=step.load, lands=step.lands, then=then)
             trouble = self.moves.trouble() if "players" in parts else ""
             self._say(f"{verb} {step.label}" + (f" ({LEFT})" if left else "")
@@ -915,6 +964,7 @@ class Undo:
         _load_closed(self, landed=self._will_land())
         self.stack.clear()
         self.redos.clear()
+        _moved()
         self._open, self._absorb, self._action_frame = None, 0, -1
         self._opens = False               # (the latch stays as it was: a clear is no push)
         if self._kept is not None:
@@ -925,6 +975,7 @@ class Undo:
 
     def _say(self, text: str) -> None:
         self.status, self.said_at = text, self._now
+        self.said_over = moves()
 
     # ---- comparing and restoring ----
 
@@ -961,6 +1012,8 @@ class Undo:
         # (`getattr`: a state from before a hot reload has no such field)
         if getattr(then, "moves", None) is not None and then.moves != now.moves:
             parts.append("players")
+        if getattr(then, "aside", None) is not None and then.aside != now.aside:
+            parts.append(getattr(self.aside, "KEY", "aside"))
         if then.banks is not None and now.banks is not None:
             banks = self._banks()
             parts += [getattr(banks.get(scheme), "KEY", "") or scheme
@@ -1016,6 +1069,10 @@ class Undo:
             #     controller, which writes `players.json`, where they live
             if getattr(state, "moves", None) is not None and self._moves_doc() != state.moves:
                 self.moves.put(state.moves, then)
+            # 4⅖. what is kept aside, through its own call, which writes its file
+            if (getattr(state, "aside", None) is not None and self.aside is not None
+                    and self._aside_doc() != state.aside):
+                self.aside.put(state.aside)
             # 4½. the modifiers and their params
             if state.modifiers is not None and not alike(self._mods(), state.modifiers):
                 table.set_modifiers(state.modifiers, reg)
@@ -1147,6 +1204,8 @@ _meta: Undo | None = globals().get("_meta")
 _where = globals().get("_where")
 _focused: Undo | None = globals().get("_focused", _installed)   # what the latch goes by
 _hand: bool = globals().get("_hand", False)   # the person is working the panel (`by_hand`)
+_hand_at: float | None = globals().get("_hand_at")   # the frame time the stacks first ticked it at
+_moves: int = globals().get("_moves", 0)      # every stack's history moves so far (`moves`)
 _room: Undo | None = globals().get("_room")   # the stack of the deck on air (`on_air`)
 _loading: Undo | None = globals().get("_loading")   # a load's step still open (`_await_load`)
 # each environment device's own stack, by its role (`install_device`)
@@ -1230,8 +1289,6 @@ def push_device(role: str, label: str, *, load: bool = False) -> None:
 
 
 NOTHING_HERE = "nothing to undo here: a playlist's edit is on no stack"
-BOARD = "board"       # what `where` says over the player screen: the meta stack, for moves alone
-DEVICE = "device:"    # …and over an environment device's own controls, `DEVICE` + its role
 
 
 def here() -> Undo | None:
@@ -1338,13 +1395,51 @@ def _begun_on(u: Undo) -> bool:
     return u is _focused
 
 
+def _moved() -> None:
+    global _moves
+    _moves += 1
+
+
+def moves() -> int:
+    """How many times any stack's history has moved: a step pushed, undone,
+    redone, or the stack cleared. A stack's status stands while this is what
+    it was when the status was set (`Undo.said_over`)."""
+    return _moves
+
+
 def by_hand(on: bool) -> None:
-    """Is the person working the panel, as of its latest draw (`ui_pane.left`), or has a
-    text field just written (its writer)? It holds to the next draw's `left`, so
-    a stack's tick, which comes first in the frame, reads it. No panel: never, and a
-    change opens only the stack in focus."""
-    global _hand
-    _hand = bool(on)
+    """Is the change being made now the person's own in the panel? The control API
+    sets it when a panel command lands (`Surface.land`): the step its batch or its
+    landing pushes takes the focus, and so does a step a stack's tick opens on what
+    it wrote, or a held step it joins, in that frame. It lasts through the ticks of
+    the first frame that sees it and goes at a later frame's (`_ticked`). No panel:
+    never, and a change opens only the stack in focus."""
+    global _hand, _hand_at
+    _hand, _hand_at = bool(on), None
+
+
+def hand_kept() -> tuple[bool, float | None]:
+    """The hand as it stands (`by_hand`), for `keep_hand` to put back."""
+    return _hand, _hand_at
+
+
+def keep_hand(kept: tuple[bool, float | None]) -> None:
+    """Put back the hand `hand_kept` read: a change that is no person's has landed
+    between (another client's), and the panel's still counts at the frame's ticks."""
+    global _hand, _hand_at
+    _hand, _hand_at = kept
+
+
+def _ticked(now: float) -> None:
+    """A stack ticks at frame time `now`: a hand set since the last frame's ticks
+    holds for this frame's, and one already seen at an earlier frame goes."""
+    global _hand, _hand_at
+    if not _hand:
+        return
+    if _hand_at is None:
+        _hand_at = now
+    elif now != _hand_at:
+        _hand, _hand_at = False, None
 
 
 def on_air(u: Undo) -> None:

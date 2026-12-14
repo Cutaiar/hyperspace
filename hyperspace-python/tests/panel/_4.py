@@ -19,6 +19,7 @@ from hyperspace.deck import MetaController
 from hyperspace.library import Library
 from hyperspace.params import Registry, build_registry
 from hyperspace.players import Players
+from hyperspace.routing import Bindings, Router
 from hyperspace.ui import PAGE_KEYS, Panel, apply_style, load_fonts
 from hyperspace.view import ViewState
 
@@ -67,7 +68,7 @@ def players_rig(tmp_path, monkeypatch):
         d = Driver(step=lambda: frame(r.panel))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
-        r.reg["ui.page"].set(PAGE_KEYS.index("players"))
+        r.panel.go_page(PAGE_KEYS.index("players"))
         d.run(d.wait(3))
         r.d = d
         yield r
@@ -148,8 +149,10 @@ def lfo_rig(tmp_path):
     tempo.register(reg, clock)
     lfo.register(reg, lfos, clock)
     lib.attach(reg)
-    panel = Panel(control, audio, view, bank=lib.install, registry=reg, library=lib)
-    panel.clock, panel.lfos = clock, lfos
+    panel = Panel(control, audio, bank=lib.install, registry=reg, library=lib)
+    panel.clock, panel.view = clock, view
+    panel.router = Router(reg, Bindings())          # the bank the LFO read finds the voices in
+    panel.router.use_lfos(lfos, clock)
     try:
         yield SimpleNamespace(panel=panel, reg=reg, clock=clock, lfos=lfos)
     finally:
@@ -158,7 +161,7 @@ def lfo_rig(tmp_path):
 
 
 def lfo_frame(panel):
-    panel.reg["ui.page"].set(PAGE_KEYS.index("graph"))
+    panel.go_page(PAGE_KEYS.index("graph"))
     imgui.new_frame()
     panel.draw(1 / 60, 60.0)
     imgui.end_frame()

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from support.analyzer import engine
 from support.params import make
-from support.ui_shell import build_rig
+from support.ui_shell import build_rig, deck_of
 
 from hyperspace import headless, params, routing, view
 from hyperspace.control import Control
@@ -104,7 +104,7 @@ def test_the_flags_say_what_a_param_is_for(rig):
 
 def test_no_meta_param_is_modulatable_whatever_its_declaration_says(panel):
     """Over the whole panel's registry, by the one rule and no list of ids."""
-    reg = panel.reg
+    reg = deck_of(panel).reg
     meta = [p for p in reg if part_of(p) in META_PARTS]
     assert len(meta) > 102 and not [p.id for p in meta if p.modulatable]
     for pid in ("band.analyzer.gain", "band.analyzer.dyn", "band.analyzer.trim",
@@ -162,13 +162,13 @@ def test_every_param_of_the_app_is_in_exactly_one_layer(which, tmp_path):
         assert (p.group in PATCH_GROUPS) + (p.group in SHARED_META_GROUPS) == 1, p.id
         assert part_of(p) in ("patch", "shared_meta"), p.id
         # (an effect node's params are `<node id>.<key>`, in the effects'
-        # group; a hands node's in its look's, `ghost`; the shape's in the
+        # group; a hands node's in its look's, `ghost`, its guide's in `guide`; the shape's in the
         # sections that show them; an analyzer device's `band.<id>.<key>`,
         # in the group `analyzer`)
         assert p.id.partition(".")[0] == p.group or (
             p.group == "analyzer" and p.id.startswith("band.")) or (
             p.group == "fx" and view.effect_owner(p.id) is not None) or (
-            p.group == "ghost" and view.node_owner(p.id) is not None) or (
+            p.group in ("hands.node", "guide") and view.node_owner(p.id) is not None) or (
             p.group in ("view", "rot", "transform") and view.node_owner(p.id) == view.SHAPE), p.id
 
 

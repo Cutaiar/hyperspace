@@ -391,11 +391,11 @@ THROUGH_IS_WIRING = ("config: [[output.screens]] output {n}: through is wiring n
                      "GRAPH's starters ▸ hands over, on the cable before the effects")
 
 # the kinds whose first entry is folded into a section of the config
-# (`take_devices`), so what reads ``cfg["midi"]`` / ``cfg["hands"]`` reads
-# what that entry says: (section, kind). The section's defaults are the
-# kind's own keys beyond role / kind / enabled (`_kind_defaults`)
-DEVICE_TABLES = (("gamepad", "gamepad"), ("midi", "midi"), ("hands", "hands"),
-                 ("bridge", "bridge"))
+# (`take_devices`), so what reads ``cfg["midi"]`` reads what that entry
+# says: (section, kind). The section's defaults are the kind's own keys
+# beyond role / kind / enabled (`_kind_defaults`). A hands entry is read
+# where it is used (`hands_entry`), never folded
+DEVICE_TABLES = (("gamepad", "gamepad"), ("midi", "midi"), ("bridge", "bridge"))
 DEVICE_KEYS = ("role", "kind", "enabled")
 # the device list with no `[[devices]]`: the devices that are there with no config,
 # and one analyzer on the source AUDIO picks (`audio.AUDIO_SOURCE`)
@@ -410,7 +410,7 @@ DEFAULT_DEVICES: tuple[dict, ...] = (
 # sections an older config.toml held that the current one does not: the
 # window's section before it was [output], and the device tables before
 # the device list. A file holding one is refused whole (`older_form`)
-OLDER_SECTIONS = ("overlay", *(section for section, _ in DEVICE_TABLES))
+OLDER_SECTIONS = ("overlay", *(section for section, _ in DEVICE_TABLES), "hands")
 # keys an older config.toml held: the library's git switch, before the
 # library was a shared folder
 OLDER_KEYS = (("library", "git"),)
@@ -617,16 +617,23 @@ def _kind_defaults(kind: str) -> dict:
         return copy.deepcopy(AUDIO_IN)
     if kind == "analyzer":
         return copy.deepcopy(ANALYZER)
+    if kind == "hands":
+        from .hands.core import DEFAULTS as HANDS  # the hands entry's one table of defaults
+        return {key: copy.deepcopy(v) for key, v in HANDS.items() if key != "enabled"}
     for section, k in DEVICE_TABLES:
-        if k != kind:
-            continue
-        if section == "hands":
-            from .hands.core import DEFAULTS as HANDS
-            base = HANDS
-        else:
-            base = DEFAULTS[section]
-        return {key: copy.deepcopy(v) for key, v in base.items() if key != "enabled"}
+        if k == kind:
+            return {key: copy.deepcopy(v) for key, v in DEFAULTS[section].items()
+                    if key != "enabled"}
     return {}
+
+
+def hands_entry(cfg: dict) -> dict | None:
+    """The first hands device's entry of the device list (`devices`), its
+    keys beyond role and kind with their defaults and its paths resolved —
+    what the hands setup reads (`HandSettings.from_config`); None with no
+    hands device listed."""
+    return next(({k: v for k, v in e.items() if k not in ("role", "kind")}
+                 for e in devices(cfg) if e.get("kind") == "hands"), None)
 
 
 def _device(n: int, e: dict, cfg: dict, roles: set[str], problems: list[str],
@@ -744,7 +751,7 @@ def _devices(cfg: dict, data: dict, path: Path, problems: list[str]) -> None:
     `[[devices]]` entries, else `DEFAULT_DEVICES`. The first entry of each
     kind in `DEVICE_TABLES` is folded into its section (`take_devices`); a
     relative `calibration` or `tape` is resolved against the file's
-    folder in both."""
+    folder (`_resolve`)."""
     raw = data.get("devices")
     listed = raw is not None
     # what `devicelist` takes from this file: the seed of `<library>/devices.json`, what
@@ -897,10 +904,7 @@ def loads(text: str | None, path: Path, *, error: str = "") -> dict:
     `path` (a relative path in it is relative to that file's folder); None
     is no file. An older form (`older_form`) is refused whole: the defaults
     stand and ``cfg["error"]`` says why."""
-    from .hands.core import DEFAULTS as HANDS  # the hands entry's one table of defaults
-
     cfg = copy.deepcopy(DEFAULTS)                 # a file may append to a list
-    cfg["hands"] = copy.deepcopy(HANDS)
     if error:
         cfg["error"] = error
     data: dict = {}
@@ -1020,8 +1024,4 @@ def loads(text: str | None, path: Path, *, error: str = "") -> dict:
         cfg["library"]["path"] = str(q.resolve())
     else:
         cfg["library"]["path"] = ""
-    for key in ("calibration", "tape"):
-        c = cfg["hands"].get(key)
-        if c and not Path(c).is_absolute():
-            cfg["hands"][key] = str(path.parent / c)
     return cfg

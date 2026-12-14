@@ -98,7 +98,9 @@ from .routing import Binding, Macro, base_scheme, is_continuous, is_macro, meta_
 from .routing_sources import nsew
 
 KIND = "hyperspace.patch"
-# `/17` is what every save writes and the one version a load reads: a `/16`
+# `/18` is what every save writes and the one version a load reads: a `/17`
+# may name a hands guide's old params (`hands.<n>.guide`, `hands.<n>.tethers`:
+# a value, a route's end), a `/16`
 # may say how a hands layer is laid at an output (`laid` on a hands entry) or
 # hold an outlet that fed an output's `hands`, `guide` or `depth`, a `/15`
 # still names an effect's first picture by its node (`acid.1`, `acid.1.image`)
@@ -119,7 +121,7 @@ KIND = "hyperspace.patch"
 # backdrop, and a `/3` the retired Hue cycle, look-back or dream, so each
 # is lifted by tools/migrate_library.py (`tools/migration/fragments.py`),
 # as is every older patch and module preset
-VERSION = 17
+VERSION = 18
 SCHEMA = f"{KIND}/{VERSION}"
 READS = (VERSION,)
 # a module preset — `hyperspace.preset/1` with a `group`: refused, in
@@ -181,7 +183,7 @@ DEVICE_KINDS = ("audio-in", "analyzer")
 # frame's too. Not here: the meta controller's (`FIXTURE_KINDS`), and
 # what is a name but no node of a wired frame (`fx`, `frame`)
 MAY_HOLD = ("effect", "composite", "switch", "delay", "resize", "matte", "cut",
-            "segment", "hands", "layer", "guide", "scene", "shape", "pattern",
+            "segment", "hands", "guide", "scene", "shape", "pattern",
             "cloud", "handmask", "bodymask", "channel", "camera", "instances")
 # the modulation banks a patch carries voices of, and the canvas ids
 LFO, ENV, MOD, MACRO = "lfo", "env", modmod.SCHEME, "macro"
@@ -345,16 +347,16 @@ def _node_of(src: str) -> str:
 
 def _family(name: str) -> tuple[str, int, str]:
     """A render node name → (its base, its instance, a suffix): `acid.2` →
-    ("acid", 2, ""), `hands.3.layer` → ("hands", 3, ".layer"). The base and
-    instance are what a rename moves — a hands node, its layer and its
-    guide move together; an effect's slot moves with its effect,
+    ("acid", 2, ""), `hands.3.guide` → ("hands", 3, ".guide"). The base and
+    instance are what a rename moves — a hands node and its guide move
+    together; an effect's slot moves with its effect,
     `acid.1.slot.2` → ("acid", 1, ".slot.2")."""
     kind = _kind(name)
     if kind == "slot":
         effect, k = G.slot_parts(name)
         base, n, _ = _family(effect)
         return base, n, f".{G.SLOT_WORD}.{k}"
-    if kind in ("layer", "guide"):
+    if kind == "guide":
         base, n = G.split_instance(G.hands_of(name))
         return base, n, f".{kind}"
     if kind == "channel":                       # its letter's place: `channel.b` → 2
@@ -406,8 +408,6 @@ def entry_name(e: Mapping) -> str | None:
         return G.instance_name(f, n) if isinstance(f, str) and f else None
     if kind == "hands":
         return G.wired_hands_name(n)
-    if kind == "layer":
-        return G.wired_layer_name(n)
     if kind == "guide":
         return G.wired_guide_name(n)
     if kind == CHANNEL:
@@ -610,8 +610,8 @@ class _Renamer:
 
     # names
     def name(self, name: str) -> str:
-        """A render name renamed when it is a member's (a member hands' layer
-        and guide with it); any other as it is."""
+        """A render name renamed when it is a member's (a member hands' guide
+        with it); any other as it is."""
         base, n, suffix = _family(name)
         if (base, n) not in self._families:
             return name
@@ -1257,7 +1257,7 @@ def select(spec: G.GraphSpec | None, table, node_ids: Iterable[str]
            ) -> tuple[_Members, list[str]]:
     """The members a region of GRAPH canvas ids may hold, and, in words,
     every id it may not (`lift`'s rule, and the GRAPH page's Group):
-    an output, a media channel, a hands' layer or
+    an output, a media channel, a hands'
     guide without its hands, the sequencer, a lane envelope, a node the section lacks, a modifier
     the table lacks, a group (no nesting),
     any other canvas id (a device, the analyzer: the meta controller's). Pure.
@@ -1316,8 +1316,8 @@ def _select(spec: G.GraphSpec | None, table, node_ids: Iterable[str], *, save: b
         else:
             voices[vo[0]].append(vo[1])
     for name in list(render) if save else ():
-        if _kind(name) in ("layer", "guide") and G.hands_of(name) not in render:
-            # (a hands' layer alone would land as a layer of a hands no one holds)
+        if _kind(name) == "guide" and G.hands_of(name) not in render:
+            # (a hands' guide alone would land as a guide of a hands no one holds)
             refused.append(LAYER_WORDS.format(name=name, of=G.hands_of(name)))
             render.remove(name)
     return _Members(tuple(render), tuple(sorted(voices[MOD])), tuple(sorted(voices[LFO])),

@@ -175,7 +175,7 @@ class HidPad:
         self.name = self.model.name
         self.codec = codec_for(self.model)
         self.nintendo = self.codec is nintendo
-        self.kind = nintendo.kind_of(self.model.id) if self.nintendo else ""
+        self.kind = models.nintendo_kind(self.model.id) if self.nintendo else ""
         self.bt_hint = _bt_hint(self.info)    # what hidapi said of the link, if it did
         self.transport = ""          # "usb" / "bluetooth", once a report says
         self.calibration = self.codec.Calibration()
@@ -451,7 +451,7 @@ class TapePad:
         self.transport = str(head.get("transport") or "usb")
         self.codec = codec_for(self.model)
         self.nintendo = self.codec is nintendo
-        self.kind = nintendo.kind_of(self.model.id) if self.nintendo else ""
+        self.kind = models.nintendo_kind(self.model.id) if self.nintendo else ""
         self.bt_hint = self.transport == "bluetooth"
         self.calibration = self.codec.Calibration()
         self.axis_map = nintendo.axis_map_for(self.kind) if self.nintendo else None

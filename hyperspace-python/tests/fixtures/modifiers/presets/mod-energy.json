@@ -1,10 +1,12 @@
 {
- "schema": "hyperspace.loadable/27",
+ "schema": "hyperspace.loadable/28",
  "name": "MOD ENERGY",
  "note": "plan 28 N1's fixture preset: the right hand's energy, smoothed, times band 0, into the acid's mix",
  "values": {
   "fx.on": true,
-  "acid.1.on": true
+  "acid.1.on": true,
+  "composite.1.over_alpha": 0.5,
+  "composite.2.over_alpha": 0.5
  },
  "routes": [
   {"source": "mod:2", "target": "acid.1.mix", "op": "position", "value": 1.0}
@@ -23,22 +25,23 @@
   {"kind": "hands"},
   {"kind": "camera"},
   {"kind": "composite"},
-  {"kind": "composite", "instance": 2}
+  {"kind": "composite", "instance": 2},
+  {"kind": "scene", "instance": 2}
  ],
  "wires": [
   {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "scene", "to": "acid.1.slot.1.image"},
   {"from": "pattern.1", "to": "shape.1.faces"},
-  {"from": "hands.1", "to": "hands.1.layer.hands"},
+  {"from": "hands.1", "to": "scene.2.geometry"},
   {"from": "acid.1.slot.1", "to": "composite.1.under"},
-  {"from": "hands.1.layer", "to": "composite.1.over"},
+  {"from": "scene.2", "to": "composite.1.over"},
   {"from": "hands.1", "to": "hands.1.guide.hands"},
   {"from": "composite.1", "to": "composite.2.under"},
   {"from": "hands.1.guide", "to": "composite.2.over"},
   {"from": "composite.2", "to": "output.all.image"}
  ]},
  "groups": [
-  {"id": "group.1", "name": "hands overlay", "nodes": ["render:hands.1", "render:hands.1.layer", "render:composite.1", "render:hands.1.guide", "render:composite.2"], "open": false}
+  {"id": "group.1", "name": "hands overlay", "nodes": ["render:hands.1", "render:scene.2", "render:composite.1", "render:hands.1.guide", "render:composite.2"], "open": false}
  ]
 }

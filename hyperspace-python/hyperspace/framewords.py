@@ -20,9 +20,11 @@ COVER_PIN = "scene.cover"
 # the GRAPH group a look-back's or a dream's parts are folded in
 LB_GROUP = "trail"
 DREAM_GROUP = "dream"
-# the GRAPH group the hands laid over a picture are folded in: a hands
-# node, its layer and its guide, and the two composites that lay them on
-HANDS_GROUP = "hands overlay"
+# the GRAPH group the hands laid over a picture are folded in
+HANDS_GROUP = G.HANDS_GROUP
+# how opaque the hands-over starter lays the hands and their guide on: the
+# over alpha of the composites it spawns
+HANDS_ALPHA = 0.5
 # the dream's key on its Resize: black is clear on the peak, linear, from 0
 # to a quarter, premultiplied (keep colour off), so a dream with no result
 # leaves its picture as it was
@@ -32,22 +34,25 @@ DREAM_SIZE = 5     # the dream's Resize: `view.RESIZE_SIDES[5]`, 512 on the long
 DREAM_LEVEL = 0.7  # the level of the dream's Fade: how much of it is laid over its input
 
 # what a renderer with no loadable patch draws: the shape in the scene, the
-# hands' layer laid over it by one composite and its guide by a second,
-# every output reading All outputs
+# hands in a scene of their own (`scene.2`) laid over it by one composite
+# and their guide by a second, every output reading All outputs
 FACTORY_SECTION: dict[str, Any] = {
     "frame": "wired",
-    "nodes": [{"kind": "hands"}, {"kind": "camera"}, {"kind": "composite"},
-              {"kind": "composite", "instance": 2}],
+    "nodes": [{"kind": "hands"}, {"kind": "camera"}, {"kind": "scene", "instance": 2},
+              {"kind": "composite"}, {"kind": "composite", "instance": 2}],
     "wires": [{"from": "camera.1", "to": "scene.camera"},
               {"from": "shape.1", "to": "scene.geometry"},
               {"from": "pattern.1", "to": "shape.1.faces"},
-              {"from": "hands.1", "to": "hands.1.layer.hands"},
+              {"from": "hands.1", "to": "scene.2.geometry"},
               {"from": "hands.1", "to": "hands.1.guide.hands"},
               {"from": "scene", "to": "composite.1.under"},
-              {"from": "hands.1.layer", "to": "composite.1.over"},
+              {"from": "scene.2", "to": "composite.1.over"},
               {"from": "composite.1", "to": "composite.2.under"},
               {"from": "hands.1.guide", "to": "composite.2.over"},
               {"from": "composite.2", "to": "output.all.image"}]}
+
+
+overlay_composites = G.overlay_composites
 
 
 @functools.cache

@@ -34,6 +34,20 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a `cost` flag on `Param`, declared beside each such param (`@param … cost` in an effect file, a keyword on the registry's declaration helpers), which the allowlist reads, and which GRAPH's GPU chip can show.
 - **Cost while it stays:** a new frame-cost knob, or a renamed one, is open to a performer until someone adds it to the pattern.
 
+### chase-detent-trim
+
+- **Where:** `hyperspace/params.py:Param._commit`, `params._came_home`
+- **What it does now:** a whole-number param's base is a detent, so a commit of the base chase leaves the part of the played offset between that detent and where the push stood in the trim. The trim can then be larger than the played offset, or of the other sign, and `_came_home` takes that part off at the first landing after the release: the look's target moves by less than one step with the played source held still. Alone the detent's hysteresis hides it; beside a modulator the swing can cross a step one frame early or late.
+- **The proper fix:** keep the remainder apart from the trim (its own number on the param, emptied wherever the base is replaced, carried by `Registry.take_running` and an undo's state as the trim is), so the trim is always between zero and the played offset.
+- **Cost while it stays:** `tests/registry/test_base_chase.py::test_letting_go_beside_a_modulator_jumps_nothing` leaves whole-number params out; a freeze on a stepped continuous param with an LFO on it can show a one-step difference for a frame after the release.
+
+### pad-press-between-polls
+
+- **Where:** `hyperspace/gamepad.py:Pad.poll`, `Pad.pressed` (`hyperspace/pads/hid.py:HidPad.latest`)
+- **What it does now:** a pad's buttons are read once a frame as the newest report's state, and a press is this frame's state against the last frame's. A button that goes down and up between two polls is in no report the frame loop sees, so no row hears it: a tap on the base chase shorter than a frame commits nothing.
+- **The proper fix:** the hid reader notes each button's presses per report on its own thread, as it sums the gyro (`hid.Turn`), and `Pad.poll` takes them, so a press seen by any report is a press for one frame.
+- **Cost while it stays:** at 60 frames a second a tap under about 17 ms is lost, and one under a slow frame's length when the app stutters; the performer taps again. GLFW pads have the same limit and no reader thread to fix it on.
+
 ### client-batch-joins-held-step
 
 - **Where:** `hyperspace/surface/engine.py:Surface._push`
@@ -48,13 +62,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a token per role (or per client), issued by the engine, so the token itself names the role (plan 104 §3.3) and a client cannot raise its own role by asking; the discovery file then holds only what its reader may use.
 - **Cost while it stays:** a local process that can read the user's files can claim any admitted role. Harmless while only `performer` and `plugin` are admitted (the same allowlist bar), but an entry that admits `panel` admits it to every reader of the file.
 
-### edit-layer-holds-drawing-aids
-
-- **Where:** `hyperspace/graphview.py`: `cable_near`, `cables_near`, `drop_reach`, `THUMB_H`, `picture_hover`, `auto_layout`, `flow`
-- **What it does now:** the engine's edit layer still holds the GRAPH page's drawing aids: hit tests near a cable, the thumbnail's height, the picture's hover and the canvas's automatic layout. Only the panel calls them (`auto_layout` calls `flow`). `THUMBS` and `thumb_of` are not among them: `graphview.build` sets each node's `thumb` from them, so they are the model's.
-- **The proper fix:** move them beside the page (`ui_graph`, or a panel module of their own) as GRAPH migrates onto the control API and its layout becomes each panel's own.
-- **Cost while it stays:** the edit layer is larger than its verbs, and `tools/panel_reach.py` counts the panel's calls of these aids as reaches into the engine.
-
 ### device-list-edit-lost-without-library
 
 - **Where:** `hyperspace/devicelist.py:DeviceList.update`, `hyperspace/devicelist.py:DeviceList.remove`, `hyperspace/devicelist.py:DeviceList.close`
@@ -64,8 +71,8 @@ fix deletes the entry and its pointers.
 
 ### interface-fold-session-only
 
-- **Where:** `hyperspace/ui_graph.py:unfolded_clusters`
-- **What it does now:** whether an interface's analyzers are drawn is the interface node's expanded state, which is page state like every node's: every launch and every reload of the page starts folded.
+- **Where:** `hyperspace/ui_graph.py:view_of`, `hyperspace/graphview.py:interfaces`
+- **What it does now:** whether an interface's analyzers are drawn is the interface node's expanded state, which is page state like every node's (the page's expanded nodes, handed to `Surface.graph`): every launch and every reload of the page starts folded.
 - **The proper fix:** a saved key for it in the show's GRAPH layout, which is a file-format change: a backup before the first rewrite, a mapping that reads an old file, and a test that opens an old file end to end.
 - **Cost while it stays:** a rig worked on with its analyzers drawn unfolds them again each launch.
 
@@ -90,19 +97,80 @@ fix deletes the entry and its pointers.
 - **The proper fix:** the show keeps each analyzer's band patch by its id (the install's `modules`, keyed `band.<id>`, read back as the landed reference, as a shared meta group's module is).
 - **Cost while it stays:** a reset after a relaunch lands the default strip on a band tuned from a patch; reload asks for the patch to be picked again.
 
+### learn-steps-unlabelled
+
+- **Where:** `hyperspace/surface/learns.py` (`unbind`, `map`)
+- **What it does now:** the undo step `unbind` or `map` lands in is the one `Learn.unbind` or `Learn.learn_control` pushes, labelled as the Learn labels it ("unbind shape.1.bright"), not with the client that sent it.
+- **The proper fix:** Learn's pushes take a label from their caller, and the control API passes `<client>: <label>`, as `questions.Asked.settle` does for a Replace.
+- **Cost while it stays:** with two panels on one deck the undo list does not say which panel unbound or mapped; a non-panel role could not undo such a step as its own, but none may send these verbs.
+
+### player-steps-unlabelled
+
+- **Where:** `hyperspace/surface/players.py` (`move_player`, `register`, `adopt`)
+- **What it does now:** the undo step a player verb lands in is the one `MetaController.move_player` or `register` pushes, labelled as the meta controller labels it ("player 2 to off air"), not with the client that sent it; the surface closes it when the verb lands.
+- **The proper fix:** the meta controller's pushes take a label from their caller, and the control API passes `<client>: <label>`, keeping the words the board's ⌘Z line says.
+- **Cost while it stays:** with two panels on one engine the meta stack does not say which panel moved a player; no other role may send these verbs.
+### layout-saver-by-host
+
+- **Where:** `hyperspace/library.py:install_saver`, `saving`
+- **What it does now:** a save writes the layout of the client that saved it only where its batch carries one: GRAPH's save as patch (``save_patch``) sends the panel's positions of the group's nodes, and the engine writes them (`library.carried` under `saving`). Every other save (the desk's two-handed save, ⇧F, the bank's autosave of the show, and the other saves landing through the control API: the strips' and the deck row's `save`, `save_as`, `save_new`, a `press` of `preset.save_new`, `install_save`) writes the layout of the host's panel, `app.main`'s, set by `install_saver`, read in process through the object itself.
+- **The proper fix:** every saving verb's batch carries the saving client's layout (or names that the client has none), as ``save_patch`` does; the engine writes that, so the layout never has to be read out of a panel's process, and `install_saver` goes.
+- **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but GRAPH's save as patch (its own save chips included) writes the first panel's positions; and a panel in another process cannot have its layout saved by those roads.
+
 ### panel-local-client
 
-- **Where:** `hyperspace/ui_client.py:_local`
-- **What it does now:** a panel no host gave a client (the tools' screenshots, the tests of one page) makes one the first time a page asks, over its own registry alone, with no table, meta controller, clock or loaded patch; what it sends lands at its next frame.
-- **The proper fix:** every host gives the panel the engine's client, as `app.main` and `tests/support/ui_shell.build_rig` do; once the panel runs in its own process (plan 104 Phase 3) it always has one, over the transport.
-- **Cost while it stays:** a reach into the engine is counted in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats and cannot use the graph's verbs.
+- **Where:** `hyperspace/ui_client.py:_local`, its read of `panel.reg`
+- **What it does now:** a panel no host gave a client makes one the first time a page asks, over the registry the panel was built with (`Panel.reg`, a plain attribute `ui.Panel.__init__` sets from its `registry` argument) and the handles its host set on the panel as plain attributes, which `ui.Panel` declares none of: `router` (its lanes), `learn`, `renderer`, `view`, `seq` and `envs`, read by `_PanelDeck` with `getattr`; with them the device list (with no list, the hands tracker and setup it holds, `ui_client.HeldDevices`), band patches' control and audio engine it holds; with no table, meta controller, clock or loaded patch; what it sends lands at its next frame. The hosts that rely on it are the tools' screenshots (`tools/*_shot*.py`, `learn_demo.py`, `layout_shots.py`), the page tests that build a `ui.Panel` themselves (`tests/support/fx.py`, `tests/panel/test_side_pane.py`, `test_control_window.py`, `test_sequencer_page.py`, `test_widget_ids_and_kit.py`, `_2.py`, `_4.py`, `tests/undo/test_latch_by_hand.py`) and the learn, routing and render tests that hand a panel function a namespace carrying `reg`. It is one of the import wall's named exceptions in `ui_client` (`tests/panel/test_import_walls.py`): `_local`'s read of `panel.reg`; it imports nothing of the engine but `surface` (`Surface`, `ClientsDevice`).
+- **The proper fix:** every host gives the panel the engine's client, as `app.main` and `tests/support/ui_shell.give_client` do: the tools and page tests above call `give_client`, and the tests that pass a namespace build a `PanelClient` over a `Surface` of their own deck (as `tests/panel/test_param_menu.py` does); then `of` returns the host's client or None and `_local`, `_PanelDeck` and `HeldDevices` go (`HeldDevices` to `tests/support`). Once the panel runs in its own process (plan 104 Phase 3) it always has one, over the transport.
+- **Cost while it stays:** one reach in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats and cannot use the graph's or the library's verbs: no spawn and no device removed (its engine has no device list), with no library or renderer it draws no patch strip (`ui_strip`) and the effect picker no tiles, with no audio engine no analyzer's spectrogram, and the faces pattern's page names no driver and offers no `+ <source>` (no table, no analyzer the desk controls) and draws no swatch, nor does the HANDS page's context menu show a hand row or its gate.
 
-### panel-reach-ratchet
+### panel-asks-at-once
 
-- **Where:** every `ui*.py` module and `hands/panel.py`, counted in `tools/panel_reach_baseline.json`
-- **What it does now:** the panel reads and writes the engine's objects in place (live `Param` objects in every widget, the table's rows, the library, devices, pictures) and pushes its own undo steps, rather than going through the control API. `tools/panel_reach.py check` holds each module's count where it is. The scan follows engine handles from imports and attribute chains only: an engine object a panel helper returns (`ui_graph.render_edit`, `group_edit` giving a `graphview.Edit`) is counted where it is made, and the calls made on it are not, so a new call on such an editor leaves the count where it was.
-- **The proper fix:** each page moved onto the control API (`surface`: commands, the snapshot, events and fast feeds), lowering its module's count to zero; then an import wall in `tests/panel/test_import_walls.py` that no panel module imports an engine module but `surface` and the named pure leaves.
-- **Cost while it stays:** the panel cannot run in another process, a second panel cannot be built on the API, and a write the panel makes is not a command: no compare-and-set, no client label on its undo step.
+- **Where:** `hyperspace/ui_client.py:PanelClient.ask`, `PanelClient.would`; `hyperspace/ui_graph.py:_node_said`
+- **What it does now:** a command that asks a question or answers one (a device's ``drop``, ``spawn``, ``answer``), and GRAPH's node verbs (``add_node``, ``set_node``, ``drop``, a picture cable's ``wire``, and the dry ``wire`` a drag asks each frame), lands at once, in the panel's draw, through `Surface.land`, and its reply comes back to the caller; every other command the panel sends is queued to the scene-setter slot (`send`). So the sheet is up, or gone, on the frame of the click, and what the answer landed is said there.
+- **The proper fix:** queue these too, and let the panel's modal and head follow the reply when it arrives (`ClientsDevice.send`'s answer): the sheet stays drawn until the engine says the question opened or closed. Required once the panel runs in its own process.
+- **Cost while it stays:** what an answer writes (a spawn's graph, rows and values; the device list) lands after the frame's devices rather than in step 2, as the panel's own writes did before; the panel cannot ask or answer over a transport.
+
+### wire-spectrum-whole
+
+- **Where:** `hyperspace/surface/wire/server.py:_encode` (`_listed`)
+- **What it does now:** a client over the wire that watches an analyzer's spectrum (`spectrum@<id>`, `surface.streams`) is sent the whole 240 × 256 history in dB as JSON lists, and the server republishes a session's whole feed whenever anything in it changed, so at 60 Hz that is about 600 KB encoded on the frame thread a frame. The panel reads it in process, as arrays, and pays nothing of this.
+- **The proper fix:** send a spectrum as the columns written since the client's last (a ring delta) or pooled, in a binary frame, encoded off the frame thread, and publish only the ids that changed.
+- **Cost while it stays:** a remote client watching a spectrum costs the engine's frame several milliseconds, so none should until a remote panel needs one.
+
+### kinect-pane-device-object
+
+- **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls)
+- **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`), which GRAPH finds by its node's role in the panel's device list (`ui_graph._kinect_of`: the graph read names a device by its words alone), and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`. `tools/panel_reach.py` finds none of it in the pane, since a parameter named `dev` is no engine handle; the one reach it finds is `_kinect_of`'s read of the panel's device list, one of the import wall's named exceptions (`EXCEPTIONS`), deleted from it when this is resolved.
+- **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed; GRAPH then hands the pane the device's role, not the device.
+- **Cost while it stays:** the pane cannot be drawn in another process, and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
+
+### desk-words-for-the-pad
+
+- **Where:** `hyperspace/ui_desk.py:text`, `_edge`, which `hyperspace/ui_pad.py` calls
+- **What it does now:** the pad diagram reads its rows through the client (`Surface.pad`, `ui_pad.Row`), but works a row's words out itself: it hands `ui_desk.text` a stand-in over the client's params (`ui_pad._Params`), and `text` asks `surface.desks.says` of the row over it, in the panel's process; `_edge` keys a row's node mode by the row object's `id`. The desk diagram reads its rows' words and node mode in the engine's read (`Surface.desk`).
+- **The proper fix:** the pad read carries each row's words and node mode, as the desk read does; then `text`'s registry argument and `_edge` go.
+- **Cost while it stays:** the words a pad row prints are worked out in the panel's process, over a stand-in registry, so a change to how `surface.desks.says` reads a param has two callers to keep right.
+### panel-copies-of-pure-helpers
+
+- **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/ui_pane.py:write_doc` (a whole write through a temporary file, as `library._write_text` and `sharedfile.put` make one), `hyperspace/hands/panel.py:grip` (the clutches' hints, the holding and the other hand's grab, a copy of `grip.GripState.default_clutch` and `default_shape_clutch`), `hyperspace/ui.py:Panel.player_learns` (a player's controller's want, `learn.ONLY` and its role, a copy of `learn.only_want`)
+- **What it does now:** the panel computes these itself rather than import an engine module, so that its reach into the engine falls. `tests/panel/test_on_screen_pad.py::test_the_lab_lights_a_joycon_as_its_driver_does_for_every_mask` holds the lights to the driver's; nothing holds the write to the library's.
+- **The proper fix:** name the pure leaves the panel may import (no state, no import from the package) in `tools/panel_reach.py`'s `PURE`, which the import wall allows, move `player_leds` and a whole-file write into such leaves, and have both sides call them.
+- **Cost while it stays:** two spellings of one rule each: a change to the Joy-Con's lights, to how a file is written whole, to which grab a clutch defaults to or to how a want names one controller has to be made twice.
+
+### panel-nav-learn
+
+- **Where:** `hyperspace/ui_nav.py` (`check`, `combo`), `<home>/navigation.json`
+- **What it does now:** the panel's navigation controls (the cheat sheet, desk diagram and pad diagram switches, the pad view's drop-down) have no right-click menu and no Learn, and ROUTING lists none of the panel's own rows: a key, desk or pad row on navigation is added or changed by editing `navigation.json` by hand, read at the next launch.
+- **The proper fix:** a Learn and a listing of the panel's own: Learn on a navigation control waits for a key, a desk note or a pad button (the `pressed` events) and writes the row into the panel's table and file; ROUTING lists the panel's rows beside the engine's and edits them.
+- **Cost while it stays:** the owner cannot put a desk button or a key on a section, the cheat sheet or a diagram from the panel, as they could while these were params.
+
+### loadable-nav-rows
+
+- **Where:** a loadable patch's patch-layer desk rows (`loadable.py`, `tools/migration/loadables.py`)
+- **What it does now:** a patch-layer row onto a navigation id (`ui.cheatsheet`, `ui.desk`, … — made only by a Learn onto one of those switches with the patch layer up) is kept in the patch and goes dormant: no param of the engine's has the id, and the tool does not lift a loadable's rows into the panel's table.
+- **The proper fix:** decide whether a patch may move the panel at all; if so, the panel reads a loaded patch's rows on navigation ids as its own while the patch is loaded; if not, the tool drops them with a note and a loadable schema bump.
+- **Cost while it stays:** such a row, if any library holds one, silently does nothing.
 
 ### undo-tag-unused
 
@@ -117,13 +185,6 @@ fix deletes the entry and its pointers.
 - **What it does now:** the GRAPH canvas can pan and zoom from one trackpad gesture, which it does by binding the private `MultitouchSupport.framework` through `ctypes` and reading every contact's position out of an undocumented per-contact record, 96 bytes on this Mac, at about 125 Hz. The public API cannot do it: macOS arbitrates a touch into a scroll or a magnify and never both, holds that lane until the fingers lift, and sends magnify events with no touches on them, so there is no centroid to pan by. Because the record is undocumented, every frame is checked before it is read — the frame number and timestamp the callback is handed must also be in the record's bytes and a position must be in [0, 1] — and the first frame that fails is the last one read for the rest of the run.
 - **The proper fix:** there may not be one. No public API reports simultaneous contacts on a trackpad; `NSEvent`'s touches are only on gesture events, and magnify events carry none. The fix would be Apple shipping a trackpad API that does not arbitrate, or the canvas going without simultaneous pan and zoom. Until then the only honest improvement is narrowing what is believed: the module already reads four fields of the record and ignores the rest. The pad's own dimensions come from `MTDeviceGetSensorSurfaceDimensions`, which is the same private framework but a documented-shaped call, and a device that will not answer it leaves distances unscaled rather than guessed.
 - **Cost while it stays:** a macOS update that moves a field in the record is a silent change in a private struct. What it looks like here is one line on stderr (`multitouch: a contact frame is not the layout this build knows`) and the trackpad behaving exactly as it does with the flag off — the two-finger scroll pans and the pinch zooms, one at a time — so a show does not stop, but the feature is gone until the offsets are measured again against a real trackpad. The flag is off by default, so nothing ships depending on it, and a machine that never sets it runs no private code at all. The canvas also ignores the turn the module reports, since `imgui_node_editor` has no canvas rotation to give it.
-
-### surface-undo
-
-- **Where:** `hyperspace/ui_surface.py` (every `_choose`)
-- **What it does now:** an edit to a display's surface is chosen at once and is no undo step: ⌘Z does not take back a dragged corner or a removed mask. **reset pin** and dragging back are the only ways back.
-- **The proper fix:** each chosen edit a step on the meta controller's undo stack (`deck.MetaController`'s, which watches the meta params and rows), holding the display's row before and after; a drag one step, as a knob's is.
-- **Cost while it stays:** a slip while calibrating (a mask removed, a corner dragged far) has to be redone by hand.
 
 ### surface-canvas-geometry-only
 
@@ -297,7 +358,7 @@ fix deletes the entry and its pointers.
 ### overloaded-words
 
 - **Where:** the stored ids and the wide code-only names below
-- **What it does now:** the code-only meanings each have their own name (DECISIONS, "One meaning per word in code"). These still carry two: **shape**: the grip's inertia factor (`grip.shape`, `grip.shape_clutch`, `GripState.shape`, `Joint.shape`, `world.shaped_inertia`), and a generic desk's file of heard controls (`desk_heard.FILE`, `desk-shapes.json`, schema `desk-shapes/1`). **hands**: the hands node `hands.<n>` and the Leap tracker's settings (`hands.<setting>`, group `hands`) share the head. **geometry**: a port type, the scene's `geometry` port (which takes many), and `geometry.py`, which holds the catalog and the projection both. **eye**: the hands' reference eye and the camera's `geometry.eye_matrix` / `EYE_*`. **instances**: the instancing node's kind (`instances.<n>`) beside a numbered node's `"instance"` key in a graph entry. **layer**: the hands' layer node, a routing table's layer (`"global"` / `"preset"`), a compound form's `Layer`s and a saved spin's `layers`, `dream.layer`. **frame**: a time step, the graph section (`"frame": "wired"`), `graph.Frame` (one evaluation), a media frame. **preset**: module presets (`hyperspace.preset`, `presets/`), the bank's `preset.*` params, the routing layer `"preset"`. **view**: `graphview.View` (the canvas's) and `skeleton.View` (a depth camera's intrinsics) beside `ViewState`. **orbit**: the catalog's "Orbit" form (a great circle) beside the camera's orbit.
+- **What it does now:** the code-only meanings each have their own name (DECISIONS, "One meaning per word in code"). These still carry two: **shape**: the grip's inertia factor (`grip.shape`, `grip.shape_clutch`, `GripState.shape`, `Joint.shape`, `world.shaped_inertia`), and a generic desk's file of heard controls (`desk_heard.FILE`, `desk-shapes.json`, schema `desk-shapes/1`). **hands**: the hands node `hands.<n>` and the Leap tracker's settings (`hands.<setting>`, group `hands`) share the head. **geometry**: a port type, the scene's `geometry` port (which takes many), and `geometry.py`, which holds the catalog and the projection both. **eye**: the hands' reference eye and the camera's `geometry.eye_matrix` / `EYE_*`. **instances**: the instancing node's kind (`instances.<n>`) beside a numbered node's `"instance"` key in a graph entry. **layer**: a routing table's layer (`"global"` / `"preset"`), a compound form's `Layer`s and a saved spin's `layers`, `dream.layer`. **frame**: a time step, the graph section (`"frame": "wired"`), `graph.Frame` (one evaluation), a media frame. **preset**: module presets (`hyperspace.preset`, `presets/`), the bank's `preset.*` params, the routing layer `"preset"`. **view**: `graphview.View` (the canvas's) and `skeleton.View` (a depth camera's intrinsics) beside `ViewState`. **orbit**: the catalog's "Orbit" form (a great circle) beside the camera's orbit.
 - **The proper fix:** one name each, a stored one through one migration step: `grip.heft` / `grip.heft_clutch` (loadable values and references, patches, `bindings.json`, device sends, the `grip` group's presets); `tracker.<setting>` for the tracker's settings (`bindings.json`, `bindings.default.json`, installs, learn tables); `desk-controls.json` moved by the machine step; `geometry.py` split into the catalog and the projection; the camera's constants and matrix as `CAMERA_*` / `camera_matrix`; the routing layers as `"shared"` / `"patch"`; the bank's params as `bank.*`; the compound form's parts as `parts`; the graph section's key and `graph.Frame` under words that do not say frame.
 - **Cost while it stays:** a reader meets one word for two things at these sites, and a rename of one meaning risks hitting the other. Each stored one moves a schema of every library file or machine table it touches, for no change in behaviour.
 
@@ -308,11 +369,18 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a shared meta param `tempo.trigger` that only calls `Clock.trigger`, with each LFO dropping its reset offset when it sees `clock.epoch` move and holding a late trigger itself; the bindings file, the APC40's map, ⇧B and any loadable patch route renamed through a mapping that reads an old file as it was, with a backup before the first rewrite and a test that opens an old `bindings.json` end to end.
 - **Cost while it stays:** the trigger's id and group say LFO, so a param list, ROUTING and a Learn message name an LFO control for what is the clock's; a route onto it is a patch's row on each deck rather than one meta row; and a special case in `graphview` moves its port onto the tempo node.
 
+### hands-overlay-by-group-name
+
+- **Where:** `hyperspace/graph.py:overlay_composites`, `HANDS_GROUP`; `hyperspace/graphview.py:Edit.rename_group`
+- **What it does now:** the composites the build's run, the FX page, OUTPUT's picture and `hands_words` see through are those of the loaded patch's groups *named* "hands overlay". Renaming that group (or naming another group so) changes what they see through, with nothing said.
+- **The proper fix:** a group entry carries its kind (`"kind": "hands overlay"`, written by the starter and the migration, kept by a rename), read by `overlay_composites`; the name is then only words. A loadable patch bump with a migration that gives the existing groups their kind.
+- **Cost while it stays:** a performer who renames the folded hands group sees the FX page and OUTPUT name the overlay's composite as the picture, and the frame's run starts after it, until the name is put back.
+
 ### tidy-guide-cable-crosses
 
 - **Where:** `hyperspace/graphview.py:_ranks`, `flow`; `tests/panel/test_layout_and_keys.py::test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place`
-- **What it does now:** with the hands laid over a picture and the group open, Turbo Tidy puts a hands node's guide in the column after its hands node, four columns left of the composite that lays it on, and its cable is drawn across the composite that lays the layer on. The test that no picture cable is laid over a node leaves that one cable out.
-- **The proper fix:** the flow layout places a node that only adapts a source (a hands layer, a guide) beside its one consumer and gives a cable that skips columns the lane it was ranked into, so the drawn curve follows it. Moving every node with slack right (tried) moves the crossing to the hands node's own cable.
+- **What it does now:** with the hands laid over a picture and the group open, Turbo Tidy puts a hands node's guide in the column after its hands node, four columns left of the composite that lays it on, and its cable is drawn across the composite that lays the hands' scene on. The test that no picture cable is laid over a node leaves that one cable out.
+- **The proper fix:** the flow layout places a node that only adapts a source (a guide) beside its one consumer and gives a cable that skips columns the lane it was ranked into, so the drawn curve follows it. Moving every node with slack right (tried) moves the crossing to the hands node's own cable.
 - **Cost while it stays:** one cable drawn over one node after Tidy on an open hands overlay; folded, as the starter and the migration leave it, the group is one node and nothing crosses.
 
 ### migration-writes-retired-fx-ids
@@ -363,3 +431,17 @@ fix deletes the entry and its pointers.
 - **What it does now:** the file is a plain MP4, whose index is written when the recording stops. A recording cut short by a crash, a force-quit or a power cut leaves a `.mp4.part` no player opens.
 - **The proper fix:** a fragmented MP4 (`movflags=frag_keyframe+empty_moov`), playable up to its last fragment, checked against Instagram's upload and the editors the owner uses; or a periodic `.mov` with a recovery remux at the next launch.
 - **Cost while it stays:** a crash loses the whole take, not its last second.
+
+### thumbnail-off-air-cold-frame
+
+- **Where:** `hyperspace/deck.py:Fade.snapshot`, `hyperspace/app.py:_draw_render`
+- **What it does now:** a deck off air that is saved while nothing draws it is drawn once for its thumbnail. A look that builds over frames (feedback, a look-back, a video still opening) is caught on its first frame.
+- **The proper fix:** draw the waiting deck for a short run of frames at the snapshot's size before the picture is taken, within a frame budget the deck on air is never charged for.
+- **Cost while it stays:** the thumbnail of such a patch saved off air is dark or bare until it is saved or retaken on air; `tools/backfill_thumbnails.py --redo` retakes them warm.
+
+### thumbnail-not-trashed-on-overwrite
+
+- **Where:** `hyperspace/library.py:Library.write_thumb`, `hyperspace/library.py:Library._move_thumb`
+- **What it does now:** a new thumbnail replaces the old one with no copy kept, and a thumbnail carried by a rename or a move is left behind when a PNG already sits at the place it would go.
+- **The proper fix:** trash the replaced picture beside the patch copy a save trashes, and on a carry trash the picture in the way.
+- **Cost while it stays:** restoring an overwritten patch from the trash brings back its file with the newer save's picture until it is retaken; a rename onto a slug that has a stray PNG shows that stray as the patch's picture.

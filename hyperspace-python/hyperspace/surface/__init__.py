@@ -6,10 +6,30 @@ control API"). The protocol is `PROTOCOL`, ``hyperspace.control/1``.
   stands.
 - `clients`: a client's id and role, and the show-safety allowlist.
 - `glide`: a ramp, the engine's glide on a base.
+- `tempo`: the one clock as a client reads it, and the ``link`` verb.
 - `engine`: `Surface`, the engine's side: sessions, a batch landed whole or
   refused whole, and the glides stepped.
 - `device`: `ClientsDevice`, the device registry's last scene-setter, which
   lands the batches clients sent, capped per frame.
+- `library`: the library's verbs (load, step, reset, new, save, save_as)
+  and the read a strip shows, through `Library`'s own calls.
+- `pictures`: pictures by name, and the effect files a client can add.
+- `costs`: what each render node costs on the GPU, as copies of the
+  renderer's last frame.
+- `onair`: the two decks as a client sees them, and the crossfader's verbs
+  (crossfade, copy_on_air, point).
+- `playlists`: the playlist's verbs (choose, create, append, remove, dwell,
+  play_at_launch) and the read the panel shows, through `playlist.Playing`.
+- `projection`: a display's surface and its editor, read and edited (surface,
+  surface_editor), a step on the meta controller's stack.
+- `rows`: the binding table's routes, read and edited (route, unroute,
+  enable) through the table's own doors.
+- `graphread`: GRAPH's read, a client's deck's graph as values, built when
+  what it is made of moves and its readings refreshed in place.
+- `patching`: GRAPH's picker items and the library's patches as values, and
+  a group saved as a patch (save_patch) with the client's layout.
+- `seq`: the step sequencer and its envelopes as a client reads them, and
+  the envelope bank's verbs (add_voice, remove_voice) through the bank's own.
 
 The modules above name no transport: in process a client calls `Surface`
 itself, and a transport is an adapter that moves the same messages. The one

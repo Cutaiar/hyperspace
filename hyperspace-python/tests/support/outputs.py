@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import weakref
+
 import frame_runs
 import pytest
 from wiredframe import wire_switches
 
 from hyperspace import graph as G
 from hyperspace import outputs as O
-from hyperspace.view import SHAPE, ShapeState, shape_of
+from hyperspace.ghost import GuideState, OneTracker
+from hyperspace.view import SHAPE, CompositeState, ShapeState, shape_of
 from support.faces_view import faces_view
 
 moderngl = pytest.importorskip("moderngl")
@@ -39,13 +42,20 @@ def _src(guide: bool = False, tmp=None):
 W, H = 480, 320                 # the ghost's size: its hand masks line up
 
 
+# each rig's guide (`rig`'s `guide`): the state `run` puts in its view's node store
+GUIDES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+# each rig's hands opacity (`rig`'s `alpha`): the over alpha `run` gives the
+# composites that lay the hands' scene and their guide
+LAID: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
 def rig(ctx, *, effects=("warp.1",), hands=True, bg=1.0, echoes=False, dim=1.0, guide=0,
         alpha=1.0, faces=False, frame=None):
     """A renderer with `effects` on, the ghost hands on (synthetic), the
     master dim and the ground as asked. Its frame runs the effects on, in
     order, between the scene and All outputs (`frame_runs.of_fx`); `frame`:
     `frame_runs.section`'s other words for it (the hands in the scene, how
-    their layer is laid). `faces`: hueturn on as well, on no wire; faces
+    their scene is laid). `faces`: hueturn on as well, on no wire; faces
     draw only where a wire puts them (tests/graph/test_scenes_and_composites.py),
     so it changes no byte."""
     from hyperspace.fx import FxState
@@ -58,15 +68,17 @@ def rig(ctx, *, effects=("warp.1",), hands=True, bg=1.0, echoes=False, dim=1.0, 
     # the effects' run, kept for `frame_of` and the stack's passes
     r.run_names, faces_run = frame_runs.on(fx)
     r.frame = frame_runs.section(*r.run_names, faces=faces_run, **(frame or {}))
-    r.wiring = G.read_graph(r.frame).wiring()
+    r.wiring = frame_runs.wiring_of(G.read_graph(r.frame))
     if faces:
         fx.values["hueturn.1"]["on"] = True
     r.bg_alpha, r.dim = bg, dim
     if echoes:
         with_echoes(r, r.frame)
     g = r.ghost_of("hands.1")
-    g.state.on, g.state.alpha, g.state.guide = hands, alpha, guide
-    r.hands_source = _src(guide=bool(guide)) if hands else None
+    g.state.on = hands
+    GUIDES[r] = GuideState(show=guide)
+    LAID[r] = alpha
+    r.hands_devices = OneTracker(_src(guide=bool(guide)) if hands else None)
     return r
 
 
@@ -83,13 +95,13 @@ def wire_view(r, s):
     if getattr(r, "echoes", False):
         with_echoes(r, sec)
     else:
-        r.wiring = G.read_graph(sec).wiring()
+        r.wiring = frame_runs.wiring_of(G.read_graph(sec))
     return r
 
 
 def frame_of(r, **kw) -> dict:
     """`r`'s run of effects (`rig`) in `frame_runs.section`'s frame with
-    `kw` (the hands in the scene, how their layer is laid)."""
+    `kw` (the hands in the scene, how their scene is laid)."""
     return frame_runs.section(*r.run_names, **kw)
 
 
@@ -99,7 +111,8 @@ def with_echoes(r, sec: dict, *, hands_too: bool = False) -> None:
     into a delay (keeping `ECHOES`, every frame: `scene_view`'s), its stack
     into a trail laid add, the trail added onto the run's picture by a
     composite (blend add). `hands_too`: the delay keeps the scene with hands
-    1's layer laid on by a composite (the blend the frame lays it by). The section is
+    1's scene (`frame_runs.HANDS_SCENE`) laid on by a composite (the blend
+    the frame lays it by). The section is
     kept whole as the base `wire_switches` wires the windows' states over
     (a `Wiring` keeps no delay entry, only the wires to it)."""
     wires = [dict(w) for w in sec["wires"]]
@@ -111,7 +124,7 @@ def with_echoes(r, sec: dict, *, hands_too: bool = False) -> None:
         nodes.append({"kind": "composite", **({"blend": laid} if laid not in (None, "over")
                                               else {})})
         wires += [{"from": "scene", "to": "composite.1.under"},
-                  {"from": "hands.1.layer", "to": "composite.1.over"}]
+                  {"from": frame_runs.HANDS_SCENE, "to": "composite.1.over"}]
         held = "composite.1"
     taken = {n.get("instance", 1) for n in nodes if n.get("kind") == "composite"}
     k = next(k for k in range(1, 9) if k not in taken)
@@ -130,7 +143,7 @@ def with_echoes(r, sec: dict, *, hands_too: bool = False) -> None:
     r._wiredframe_base = sec
     spec = G.read_graph(sec)
     assert not spec.notes, spec.notes
-    r.wiring = spec.wiring()
+    r.wiring = frame_runs.wiring_of(spec)
 
 
 def scene_view() -> object:
@@ -212,6 +225,13 @@ def run(ctx, r, vs, frames=4, t0=2.0, spin=0.05):
     """`frames` frames of draw_outputs; each view's last picture. Every
     frame ends on the first view's target with its rect."""
     s = scene_view()
+    if r in GUIDES:
+        s.nodes["hands.1.guide"] = GUIDES[r]
+    if LAID.get(r, 1.0) != 1.0:
+        held = {f"composite.{e.get('instance', 1)}" for e in (r.frame.get("nodes") or ())
+                if e.get("kind") == "composite"}
+        for comp in {frame_runs.HANDS_OVER, frame_runs.GUIDE_OVER} & held:
+            s.nodes[comp] = CompositeState(over_alpha=LAID[r])
     shape = shape_of(s)
     for k in range(frames):
         shape.ang = [a + spin for a in shape.ang]

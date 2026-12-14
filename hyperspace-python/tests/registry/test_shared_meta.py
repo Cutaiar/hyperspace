@@ -67,7 +67,7 @@ def test_every_deck_holds_the_same_shared_param_objects():
     assert len(states) == 2 and all(st.mirror for st in states)
     # the mirror is the tracker's, the meta controller's
     assert a["hands.mirror"] is b["hands.mirror"] is meta_reg["hands.mirror"]
-    assert a["hands.1.alpha"] is not b["hands.1.alpha"]
+    assert a["hands.1.on"] is not b["hands.1.on"]
     # the aliases the meta controller declares are answered from any deck
     assert a.real(a["band.sel.f"]) is meta_reg.real(meta_reg["band.sel.f"])
     # a band removed leaves every deck

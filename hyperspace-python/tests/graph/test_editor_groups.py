@@ -125,14 +125,12 @@ def test_a_member_leaves_its_group_by_a_drag_out_and_the_last_takes_the_group(ri
                                              "render:delay.1"]}], layout={})
     e = graphview.Edit(push=pushed.append)
     e.loaded_patch = pre
-    assert e.leave_group("group.1", "render:warp.1", (10, 20)) is None
+    assert e.leave_group("group.1", "render:warp.1") is None
     assert pre.groups[0]["nodes"] == ["render:acid.1", "render:wobble.1", "render:delay.1"]
-    assert pre.layout == {"render:warp.1": [10, 20]}
+    assert pre.layout == {}                       # where it went is the panel's own
     assert pushed == ["render:warp.1 leaves four"] and e.said == "warp.1 left four"
-    assert e.leave_groups([("group.1", "render:acid.1", (30, 40)),
-                           ("group.1", "render:wobble.1", (50, 60))]) is None
+    assert e.leave_groups([("group.1", "render:acid.1"), ("group.1", "render:wobble.1")]) is None
     assert pre.groups[0]["nodes"] == ["render:delay.1"]
-    assert pre.layout["render:acid.1"] == [30, 40] and pre.layout["render:wobble.1"] == [50, 60]
     assert len(pushed) == 2 and pushed[1] == "2 nodes leave four"
     assert e.said == "acid.1, wobble.1 left four"
     # a nudge that keeps the node inside, touching or overlapping its region, keeps it
@@ -141,13 +139,13 @@ def test_a_member_leaves_its_group_by_a_drag_out_and_the_last_takes_the_group(ri
     assert not graphview.leaves(area, (300.0, 10.0, 400.0, 60.0))
     assert graphview.leaves(area, (301.0, 10.0, 400.0, 60.0))
     assert graphview.leaves(area, (10.0, 201.0, 100.0, 260.0))
-    # the last member leaving takes the group, its layout written
+    # the last member leaving takes the group
     pre = SimpleNamespace(groups=[{"id": "group.1", "name": "one", "nodes": ["render:warp.1"],
                                    "open": True}], layout={})
     e = graphview.Edit()
     e.loaded_patch = pre
-    assert e.leave_group("group.1", "render:warp.1", (10, 20)) is None
-    assert pre.groups == [] and pre.layout == {"render:warp.1": [10, 20]}
+    assert e.leave_group("group.1", "render:warp.1") is None
+    assert pre.groups == []
     assert e.said == "warp.1 left one, the last of it: the group is gone"
     # a member dropped out of its region onto a cable leaves the group and is spliced
     gs, probe = free_node_rig(rig, monkeypatch, {"kind": "effect", "file": "wobble",

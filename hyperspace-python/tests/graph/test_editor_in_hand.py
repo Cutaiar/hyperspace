@@ -9,7 +9,8 @@ from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import graph as G
-from hyperspace import ui_graph, ui_menu
+from hyperspace import ui_client, ui_graph, ui_menu
+from hyperspace.library import layout_map
 
 from ._5 import PLACES, RUN, cable_mid, drag_rig, node_box, to_screen
 
@@ -36,6 +37,11 @@ def _centre(rig, nid):
     return (x + w / 2, y + h / 2)
 
 
+def _placed(rig) -> dict:
+    """The loaded patch's layout as the panel has it."""
+    return ui_graph.own_layout(rig.panel).placed(layout_map(rig.lib.loaded_patch))
+
+
 def _click(rig) -> None:
     io = imgui.get_io()
     io.add_mouse_button_event(0, True)
@@ -49,7 +55,7 @@ def test_a_node_from_the_add_menu_follows_the_pointer_by_its_centre(rig, monkeyp
     gs, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
     st = ui_graph._state(rig.panel)
     _point(rig, probe, (200.0, 400.0))
-    ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "effect", "wobble",
+    ui_graph.add_render(rig.panel, "effect", "wobble",
                         ui_graph.InHand((-600.0, 700.0)))
     _point(rig, probe, (200.0, 400.0))
     nid = "render:wobble.1"
@@ -58,12 +64,14 @@ def test_a_node_from_the_add_menu_follows_the_pointer_by_its_centre(rig, monkeyp
     _point(rig, probe, (350.0, 300.0))
     assert _centre(rig, nid) == pytest.approx((350.0, 300.0), abs=2.0)
     # in hand it is nowhere yet: the layout still holds only where it was made
-    assert rig.lib.loaded_patch.layout[nid] == [-600, 700]
-    # a click on bare canvas puts it down there, unwired
+    assert _placed(rig)[nid] == [-600, 700]
+    # a click on bare canvas puts it down there, unwired, on this panel: the
+    # engine's map keeps where it was made, the place another panel starts it at
     _click(rig)
     assert st["carry"] is None
     (x, y), _ = node_box(rig, nid)
-    assert rig.lib.loaded_patch.layout[nid] == [round(x), round(y)]
+    assert _placed(rig)[nid] == [round(x), round(y)]
+    assert rig.lib.loaded_patch.layout[nid] == [-600, 700]
     assert _run(gs) == ()
     _point(rig, probe, (900.0, 600.0))          # put down, it stays
     assert _centre(rig, nid) == pytest.approx((350.0, 300.0), abs=2.0)
@@ -74,7 +82,7 @@ def test_a_click_over_a_cable_splices_the_node_in_hand(rig, monkeypatch):
     st = ui_graph._state(rig.panel)
     c, mid = cable_mid(rig, "rin:output.all/image")
     _point(rig, probe, mid)
-    ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "effect", "wobble",
+    ui_graph.add_render(rig.panel, "effect", "wobble",
                         ui_graph.InHand((-600.0, 700.0)))
     _point(rig, probe, mid)
     lit = st["onto_lit"]
@@ -89,7 +97,7 @@ def test_escape_puts_the_node_down_and_splices_nothing(rig, monkeypatch):
     gs, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
     st = ui_graph._state(rig.panel)
     _, mid = cable_mid(rig, "rin:output.all/image")
-    ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "effect", "wobble",
+    ui_graph.add_render(rig.panel, "effect", "wobble",
                         ui_graph.InHand((-600.0, 700.0)))
     _point(rig, probe, mid)
     io = imgui.get_io()
@@ -167,24 +175,22 @@ def test_a_spawned_patch_with_no_saved_places_is_in_hand_whole(rig, monkeypatch)
     assert _centre(rig, g.id) == pytest.approx((520.0, 250.0), abs=2.0)
     _click(rig)
     assert st["carry"] is None
-    assert members <= set(rig.lib.loaded_patch.layout)
+    assert members <= set(_placed(rig))
 
 
 def test_a_channel_made_from_the_add_menu_is_in_hand_until_it_is_put_down(rig, monkeypatch):
     _, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
     st = ui_graph._state(rig.panel)
-    layout = rig.lib.loaded_patch.layout
     _point(rig, probe, (400.0, 300.0))
-    e = ui_graph.render_edit(rig.panel)
-    assert ui_graph.add_render(rig.panel, e, "channel", None,
+    assert ui_graph.add_render(rig.panel, "channel", None,
                                ui_graph.InHand((400.0, 300.0))) is None
-    nid = f"render:{e.added}"
     _point(rig, probe, (400.0, 300.0))
-    assert st["carry"]["ids"] == [nid]
+    nid = st["carry"]["ids"][0]
+    assert nid.startswith("render:channel.") and st["carry"]["ids"] == [nid]
     assert _centre(rig, nid) == pytest.approx((400.0, 300.0), abs=2.0)
     _click(rig)
     (x, y), _ = node_box(rig, nid)
-    assert st["carry"] is None and layout[nid] == [round(x), round(y)]
+    assert st["carry"] is None and _placed(rig)[nid] == [round(x), round(y)]
 
 
 def test_a_hand_is_put_down_on_its_own_deck_and_never_on_another_patch(rig, monkeypatch):
@@ -197,20 +203,24 @@ def test_a_hand_is_put_down_on_its_own_deck_and_never_on_another_patch(rig, monk
     went = []
     ui_graph.pick_up(rig.panel, [nid])
     _point(rig, probe, (350.0, 300.0))
-    here = rig.lib.loaded_patch.layout
-    st["panel_to"] = "deck b"
+    here = rig.lib.loaded_patch
+    st["panel_to"] = 2
     with monkeypatch.context() as m:
-        m.setattr(rig.panel, "meta", NS(point_panel=went.append), raising=False)
+        m.setattr(rig.panel, "meta", NS(decks=("deck a", "deck b"), point_panel=went.append),
+                  raising=False)
         ui_graph._arrive(rig.panel, st)
-    assert went == ["deck b"] and st["carry"] is None
+        assert went == [] and st["carry"] is None       # put down now; the move lands next frame
+        ui_client.of(rig.panel).frame()
+    assert went == ["deck b"]
     (x, y), _ = node_box(rig, nid)
-    assert here[nid] == [round(x), round(y)] != PLACES[nid]
+    assert ui_graph.own_layout(rig.panel).placed(layout_map(here))[nid] == [round(x), round(y)] != PLACES[nid]
     # a patch loaded under a hand has a node of that name: it is not carried or written
     ui_graph.pick_up(rig.panel, [nid])
     _point(rig, probe, (500.0, 100.0))
+    serial = rig.lib.loaded_patch.layout_serial
     rig.lib.load("loadable", "Drag")
-    assert rig.lib.loaded_patch.layout is not here
+    assert rig.lib.loaded_patch.layout_serial != serial
     _point(rig, probe, (600.0, 500.0))
     _click(rig)
     assert st["carry"] is None
-    assert rig.lib.loaded_patch.layout[nid] == PLACES[nid]
+    assert _placed(rig)[nid] == PLACES[nid]

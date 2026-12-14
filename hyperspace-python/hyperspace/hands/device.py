@@ -16,8 +16,9 @@ signal.py and tape.py import nothing from it, nor from the host
 (tests/devices/test_import_walls.py). The lane layout is `Layout`'s — this
 wrapper reads every count from it and pins none (the dance lanes are the port group ``dance``, the pinches and the
 grabs the group ``switches``). The ghost renderer reads the same
-`HandsIO` through ``renderer.hands_source``: the registry's listener in
-app.main hands it over whenever the device list changes.
+`HandsIO` from the registry by role (``Renderer.hands_tracker``,
+`DeviceRegistry.hands_tracker`): a hands node names its device, else
+follows the one listed.
 """
 
 from __future__ import annotations
@@ -49,7 +50,7 @@ class HandsDevice(Base):
 
     def open(self) -> None:
         if self.ctx.hand_settings is None:
-            raise RuntimeError("no hands setup ([hands] would not read)")
+            raise RuntimeError("no hands setup (the hands device's entry would not read)")
         from . import HandsIO
         e = self.entry
         cal = e.get("calibration")
@@ -85,7 +86,7 @@ class HandsDevice(Base):
             return ()
         lay, axes, rests = io.layout, io.axes, io.rests()
         gates = dict(lay.gates)
-        room = set((getattr(lay, "room", None) or {}).values())   # hot reload: a layout from before
+        room = set(lay.room.values())
         out = []
         for i, (addr, label) in enumerate(zip(lay.addresses, lay.names, strict=True)):
             if i < lay.n_axes:

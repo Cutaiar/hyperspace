@@ -15,10 +15,13 @@ The players' file is cut off first; the device list is written, in that scratch 
 import sys
 from types import SimpleNamespace as NS
 
+from support.ui_shell import deck_of
+
 from hyperspace import ui_graph, ui_players
 from hyperspace.devicelist import pad_entry
 from hyperspace.midiports import PortNames
 from hyperspace.pads import models
+from hyperspace.surface import players as players_api
 from hyperspace.ui import PAGE_KEYS
 
 
@@ -44,7 +47,7 @@ def lane(d, key):
 
 def press(d, panel, trigger, check, wants):
     """⌘Z through its trigger, over the board; two frames for the meta controller's tick."""
-    panel.reg[trigger].fire()
+    deck_of(panel).reg[trigger].fire()
     yield from d.wait(2)
     print(f"{trigger}: {panel.meta.undo.status}", file=sys.stderr)
     assert check(), f"{trigger}: {panel.meta.undo.status}"
@@ -63,7 +66,7 @@ def script(d, panel):
         meta.players.held[role] = n
     meta.move_player(3, "off_air")
     st = ui_graph._state(panel)
-    panel.reg["ui.page"].set(PAGE_KEYS.index("players"))
+    panel.go_page(PAGE_KEYS.index("players"))
     st["side_w"] = 320.0
     yield from d.park()
     yield from d.wait(60)         # 320 px
@@ -103,7 +106,7 @@ def script(d, panel):
     yield from press(d, panel, "edit.undo", lambda: meta.players.player_of("osc").number != 4,
                      "undid osc to player 4")
     yield from d.wait(60)
-    tuned = panel.reg["hands.smooth"]    # a setting of another section: not the board's to take
+    tuned = deck_of(panel).reg["hands.smooth"]    # a setting of another section: not the board's to take
     tuned.step(3)
     yield from d.wait(40)
     was = tuned.base
@@ -117,7 +120,7 @@ def script(d, panel):
     regs.get = real                 # the real list from here on
     meta.players.tell = type(meta.players).tell.__get__(meta.players)
     seen = ["Launch Control XL"]
-    ui_players.port_names = lambda: PortNames(list(seen), [], "")
+    players_api.port_names = lambda: PortNames(list(seen), [], "")
     looked = ui_players.loose
     joy = models.MODELS["joycon-l"]
     pads = [ui_players.Held(joy.name, ui_players.glyph_of_model(joy), joy.name, "on", pad_entry(joy))]

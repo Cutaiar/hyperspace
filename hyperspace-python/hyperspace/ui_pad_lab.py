@@ -20,8 +20,7 @@ import math
 import random
 import time
 
-from . import gamepad
-from .pads import nintendo
+from .pads import lanes
 
 DESIGN_W, DESIGN_H = 1000.0, 620.0
 FONT_K = 1.3                # the lab's type scale for these two views
@@ -138,7 +137,7 @@ def _pressed(r, name: str) -> bool:
 
 
 def _hat(r, name: str) -> bool:
-    return bool(r.hat & gamepad.HATS[name])
+    return bool(r.hat & lanes.HATS[name])
 
 
 def _trig(t) -> tuple[str, int, int, int]:
@@ -150,6 +149,13 @@ def _trig(t) -> tuple[str, int, int, int]:
         return "off", -1, 0, 0
     start = round(min(1.0, max(0.0, float(getattr(t, "start", 0.0) or 0.0))) * 9)
     return ("feedback" if mode == "resist" else "vibration"), start, level, int(getattr(t, "freq", 0) or 0)
+
+
+def joycon_lights(players: int) -> int:  # DEBT: panel-copies-of-pure-helpers
+    """The Joy-Con's four player lights, as its driver lights them
+    (`pads.nintendo.player_leds`) from the pad vocabulary's five-light mask:
+    as many lit from the left as the mask has bits, up to four."""
+    return (1 << min(JOYCON_LIGHTS, (int(players) & 0x1F).bit_count())) - 1
 
 
 def _sent(r):
@@ -186,6 +192,7 @@ def _glyph(r, name: str) -> str:
 # a Joy-Con's inks: the (L)'s neon blue, the (R)'s neon red
 JOYCON_INK = {"l": "#3fc1ff", "r": "#ff5f6d", "pro": "#9aa7bf"}
 JOYCON_BODY = {"l": "#162738", "r": "#331a22", "pro": "#1a1f2c"}
+JOYCON_LIGHTS = 4            # a Joy-Con's player lights, on its rail
 
 
 def _ink(r, name: str) -> str:
@@ -722,7 +729,7 @@ def cockpit(p: Pen, r, st: dict) -> None:
 
 def _ticker(p: Pen, r, st: dict, now: float) -> None:
     """Presses, taps and shakes, newest last, fading over `TICKER_S`."""
-    hats = {f"hat:{n}" for n, b in gamepad.HATS.items() if r.hat & b}
+    hats = {f"hat:{n}" for n in lanes.HATS if r.hat & lanes.HATS[n]}
     held = frozenset({f"pad:{n}" for n in r.down} | hats)
     if r.motion is not None and r.motion.get("shake"):
         held |= {"motion:shake"}
@@ -854,8 +861,8 @@ def _faithful_joycon(p: Pen, r, st: dict, now: float, players, r_low, r_high) ->
         p.text(_glyph(r, n), rail_x + (22 if left else -22), y0 + 45, size=11,
                color="back" if on else "dim", weight=700)
         p.hit(rail_x - 10, y0 - 4, 20, 98, f"pad:{n}")
-    lit = nintendo.player_leds(players) if players is not None else 0
-    for i in range(4):
+    lit = joycon_lights(players) if players is not None else 0
+    for i in range(JOYCON_LIGHTS):
         p.rr(rail_x - 5, 252 + i * 16, 10, 10, 2)
         p.fill("#ffffff" if (lit >> i) & 1 else "#2b3242")
     _rumble_rings(p, r_low, r_high, 200, 470, 200, 555)        # under the stick's well
@@ -873,7 +880,7 @@ def _faithful_joycon(p: Pen, r, st: dict, now: float, players, r_low, r_high) ->
     p.fill("well")
     p.circle(cx, cy, rad)
     p.stroke("idleLine", 1.5)
-    p.circle(cx, cy, rad * gamepad.DEADZONE)
+    p.circle(cx, cy, rad * lanes.DEADZONE)
     p.stroke("#2a3242", 1)
     for a, b in (((cx - rad, cy), (cx + rad, cy)), ((cx, cy - rad), (cx, cy + rad))):
         p.lines(a, b)
@@ -881,7 +888,7 @@ def _faithful_joycon(p: Pen, r, st: dict, now: float, players, r_low, r_high) ->
     sx, sy = r.axes["LX"], r.axes["LY"]
     x = cx + (sx - 0.5) * 2 * rad
     y = cy - (sy - 0.5) * 2 * rad
-    inside = math.hypot(sx - 0.5, sy - 0.5) * 2 < gamepad.DEADZONE
+    inside = math.hypot(sx - 0.5, sy - 0.5) * 2 < lanes.DEADZONE
     p.circle(x, y, 6)
     p.fill("dim" if inside else ink)
     p.text("stick", cx, cy - rad - 14, size=11, color="dim")
@@ -909,8 +916,8 @@ def _cockpit_joycon(p: Pen, r, st: dict, now: float, players, r_low, r_high) -> 
     p.fill("cockpit")
     word = f"JOY-CON ({kind.upper()}) · {(r.link or '—').upper()}" if r.on else "NO PAD"
     p.text(word, 22, 40, size=12, align="left", color="dim", weight=700)
-    lit = nintendo.player_leds(players) if players is not None else 0
-    for i in range(4):
+    lit = joycon_lights(players) if players is not None else 0
+    for i in range(JOYCON_LIGHTS):
         p.circle(476 + i * 16, 40, 4.5)
         p.fill("#ffffff" if (lit >> i) & 1 else "#262d3c")
     if r.battery >= 0 or r.on:

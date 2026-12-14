@@ -94,6 +94,17 @@ from dataclasses import dataclass, replace
 from . import lfo, modifiers, undo
 from .envelope import GROUP as ENV_SCHEME
 from .graph import effect_owner, pin_node, source_into
+from .learnspec import (  # noqa: F401 — Learn's words, read as learn.PAIR_WANT
+    CANCEL,
+    KEEP_BOTH,
+    LANE_DEPTH,
+    META_UNDO,
+    ONLY,
+    PAIR_SPRING_WANT,
+    PAIR_WANT,
+    PAIR_WANTS,
+    TAKE_OVER,
+)
 from .motion import DEFAULT_ROUTE_FEEL
 from .params import (
     PATCH_GROUPS,
@@ -141,16 +152,7 @@ SAVE_REFUSAL = ("Save is the desk's SAVE (track 8's clip stop, held) — it take
 # registry has not been handed (a bare test rig, the probe) offers what
 # the meta controller offers
 DESK = "desk"
-# a pair's two wants, its model — "pair" a step row (`Learn.learn_pair`),
-# the neutral default; "pair (spring)" a route, as a stick's. Devices restate them
-PAIR_WANT, PAIR_SPRING_WANT = "pair", "pair (spring)"
-PAIR_WANTS = (PAIR_WANT, PAIR_SPRING_WANT)
 BARE_WANTS = (DESK, "hand:left", "hand:right", "pad", *PAIR_WANTS)
-# one controller, by its role (the menu's Learn ▸ Player n ▸ <controller>): ``@<role>``
-# is completed only by a source that controller publishes — its own schemes as
-# the registry has them, bare for its kind's primary, ``cc@<role>`` for a second
-# desk — so the APC40 cannot complete a learn armed for the FLX4, nor the reverse
-ONLY = "@"
 
 
 def only_want(role: str) -> str:
@@ -178,14 +180,15 @@ PAD_SCHEMES = ("pad", "hat", "axis", "pair", "touch", "motion")  # what can comp
 # written a second time: hands/core.py imports nothing from the package
 # (tests/learn/test_route_table.py::test_the_default_push_depth_agrees_with_the_hands_adapter holds them equal)
 PUSH_DEPTH = 0.25
-# a band lane's push depth. A lane reads u = band / bands.CEIL, ≈ 0.385 for
-# a nominal band, so a `position` row would park the param at ~38 % of its
-# throw and throw the base away, and a push at 0.5 would add 0.19 of the
-# throw per band. A push of 0.12 about the base adds ≈ 0.05 of the throw per
-# nominal band: a shimmer the base shows through, and the depth knob
-# takes it up from there
-LANE_DEPTH = 0.12
 LANE_SCHEME = "lane"        # an analyzer's bands, ``lane@<id>`` (routing_sources.LANE_SCHEME)
+# a pad's two triggers among its ``axis`` lanes (`pads.lanes.AXES`)
+PAD_TRIGGERS = ("LT", "RT")
+
+
+def pad_trigger(source: str) -> bool:
+    """Is `source` a pad's trigger (``axis:LT``, a second pad's ``axis@p2:RT``)?"""
+    head, _, name = source.partition(":")
+    return base_scheme(head) == "axis" and name in PAD_TRIGGERS
 
 
 def centred_target(p: Param) -> bool:
@@ -201,6 +204,8 @@ def blocked_words(name: str, why: str, verb: str = "map") -> str:
     """`blocked`'s answer, in the one set of words a person reads for it."""
     if why == "invariant":
         return f"{name} is invariant (the meta controller's)"
+    if why != "global":                        # a client's claim, in its own words
+        return f"{name} is {why}"
     return (f"{name} is on the global layer (the meta controller's) — latch SHIFT off to "
             f"{verb} into the patch")
 
@@ -213,12 +218,18 @@ def _table_name(table: Bindings) -> str:
 def blocked(table: Bindings, source: str) -> str | None:
     """Why no desk row can be learned onto the control `source` names, as
     the table stands: ``"invariant"`` — the meta controller's on both layers
-    — ``"global"`` — nothing is learned while the global layer is up
-    — or None when it can. The one rule `Learn.learn_control` refuses by
-    and the on-screen desk asks before a click (`ui_desk.mappable`)."""
+    — a client's claim on it, in the client's words (`MetaTable.claimed`:
+    "the panel's: shows and hides the panel") — ``"global"`` — nothing is
+    learned while the global layer is up — or None when it can. The one
+    rule `Learn.learn_control` refuses by and the on-screen desk asks before
+    a click (`surface.desks.mappable`)."""
     b = Binding(source, "", "abs", layer="preset")
     if table.is_invariant(b):
         return "invariant"
+    claimed = getattr(getattr(table, "meta_table", None), "claimed", None)
+    said = claimed(source) if claimed is not None else None
+    if said is not None:
+        return said
     # the layer up on the device the control is on (each MIDI role has its
     # own latch; a table from before a hot reload has one)
     layer_of = getattr(table, "layer_of", None)
@@ -429,14 +440,20 @@ def row_for(source: str, p: Param, when: str | None = None, *,
             centred: bool = False, depth: float | None = None) -> Binding:
     """The row a hand learn makes: its op and depth.
 
-        the target                     a centred axis  a one-sided axis  a band lane  an LFO       an envelope
-        continuous, centred on zero    push, depth D   push, depth D     push, L      push, D      push, depth H
-        any other continuous param     push, depth D   position, depth 1 push, L      push, D      push, depth H
-        an enum, a toggle, a trigger,
-        a whole-number param           position, 1     position, 1       position, 1  position, 1  position, 1
+        the target                     a centred axis  a one-sided axis  a band lane  an LFO       an envelope    a pad trigger
+        continuous, centred on zero    push, depth D   push, depth D     push, L      push, D      push, depth H  push, depth H
+        any other continuous param     push, depth D   position, depth 1 push, L      push, D      push, depth H  push, depth H
+        a whole-number param           position, 1     position, 1       position, 1  position, 1  position, 1    push, depth H
+        an enum, a toggle, a trigger   position, 1     position, 1       position, 1  position, 1  position, 1    position, 1
 
     D is `depth`, or `PUSH_DEPTH` when the caller named none; L is
-    `depth`, or `LANE_DEPTH`. A band lane (the ``lane`` scheme) and an LFO
+    `depth`, or `LANE_DEPTH`. A pad's trigger (`pad_trigger`: ``axis:LT``,
+    ``axis:RT``) is a push about the base on every continuous target,
+    whole-number ones too, whatever `depth` the caller names: let go it
+    adds nothing and the base shows, so the base chase can keep what a
+    squeeze added, which a fader that follows the trigger home never lets
+    it. H, the headroom, takes a full squeeze to the top of the range, so on
+    a whole-number param it reaches the last step. A band lane (the ``lane`` scheme) and an LFO
     (``lfo``, `lfo.GROUP`) are pushes about the base on any continuous
     target: a lane reads `band / bands.CEIL`, ≈ 0.385 nominal, so as the
     fader it would park the param at ~38 % of its throw and throw the base
@@ -481,6 +498,9 @@ def row_for(source: str, p: Param, when: str | None = None, *,
         return Binding(source, p.id, "position", 1.0, when=when)
     env = base_scheme(source.partition(":")[0]) == ENV_SCHEME
     feel = None if env else DEFAULT_ROUTE_FEEL
+    if p.kind is Kind.CONTINUOUS and pad_trigger(source):
+        return Binding(source, p.id, "push", max(1.0 - p.norm, PUSH_DEPTH), when=when,
+                       motion=feel)
     if not stepped and env:
         return Binding(source, p.id, "push", max(1.0 - p.norm, PUSH_DEPTH), when=when)
     scheme = base_scheme(source.partition(":")[0])
@@ -529,10 +549,6 @@ def _split_pairs(table: Bindings, b: Binding, bare: tuple[str, ...]) -> tuple[li
 
 # ---- a pair that overlaps a mapping asks first ----
 
-KEEP_BOTH, TAKE_OVER, CANCEL = "keep both", "take over", "cancel"
-# where a meta row's step is: the stack, not a promise of the next ⌘Z (a stack just
-# come to may refuse until a change is made on it). `ui.META_SECTIONS`
-META_UNDO = "undo it on the meta controller's stack: mouse over OUTPUT, AUDIO or HANDS"
 
 
 def file_refusal(table) -> str | None:
@@ -630,8 +646,10 @@ def pair_lines(ask: PairAsk, reg: Registry | None = None) -> list[str]:
             f"{row_words(ask.new)} asks to move {_label(ask.new.target, reg)}."]
 
 
-def settle_pair(ask: PairAsk, choice: str, reg: Registry | None = None) -> str:
-    """The answer, in words. **Keep both** lands the row and both act. **Take
+def settle_pair(ask: PairAsk, choice: str, reg: Registry | None = None,
+                label: str | None = None) -> str:
+    """The answer, in words, its undo steps named `label` (``pair <target>``
+    when not given). **Keep both** lands the row and both act. **Take
     over** lands it, then the rows on its poles go, read now; a pair's `step` row
     leaves its other pole moving (`_split_row`). **Cancel** lands nothing.
 
@@ -660,7 +678,7 @@ def settle_pair(ask: PairAsk, choice: str, reg: Registry | None = None) -> str:
     gone = rows if choice == TAKE_OVER else []
     meta = is_meta_row(new) or any(is_meta_row(x) for x in gone)
     taken_route = any(not is_meta_row(x) for x in gone)
-    label = f"pair {new.target}"
+    label = label or f"pair {new.target}"
     if (not is_meta_row(new) or taken_route) and reg is not None:
         undo.push_on(reg, label)            # the stack of the deck the rows are on
     elif not is_meta_row(new) or taken_route:
@@ -914,11 +932,11 @@ class Learn:
             name = getattr(profile, "named", None) or getattr(profile, "control_name", None)
             return (name(x.bare) if name is not None else None) or x.describe()
         why = blocked(table, source)
-        if why == "invariant":
-            self.refuse(f"{blocked_words(named(b), why)} — not learned")
-            return False
         if why == "global":
             self.refuse(blocked_words(named(b), why, verb="learn"))
+            return False
+        if why is not None:              # invariant, or a client's own
+            self.refuse(f"{blocked_words(named(b), why)} — not learned")
             return False
         why = meta_refusal(pid)          # (only now: a row on these two is the meta controller's)
         if why is not None:
@@ -1018,6 +1036,11 @@ class Learn:
             return False
         if pid == SAVE_PARAM:
             self.refuse(SAVE_REFUSAL)
+            return False
+        claimed = getattr(getattr(self.table, "meta_table", None), "claimed", None)
+        said = claimed(source) if claimed is not None else None
+        if said is not None:             # a client's own button
+            self.refuse(f"{blocked_words(source, said)} — not learned")
             return False
         if (why := file_refusal(self.table)) is not None:
             self.take()
@@ -1227,7 +1250,7 @@ class Learn:
         the performer can read in `last`, the table untouched, in the rule's
         words: a route is a loadable patch's, and no patch row may drive one.
         Any other target that is not modulatable (`Param.modulatable`: a patch's
-        setting such as ``hands.1.guide``) is refused the same way in its own: the
+        setting such as ``hands.1.guide.show``) is refused the same way in its own: the
         panel never offers Learn hand there, and this is the door's own check.
         """
         if not self.accepts(source):     # nothing armed, or armed for something else
@@ -1243,7 +1266,7 @@ class Learn:
             self.refuse(f"{why} — not learned")
             return
         if not p.modulatable:
-            # a setting of the patch's no performer may drive (hands.1.guide):
+            # a setting of the patch's no performer may drive (hands.1.guide.show):
             # a route on it would sit dormant, so none is made. The learn
             # is over — no hand can ever complete it — and nothing changed
             if Binding(source, p.id).scheme in ("axis", PAIR_SCHEME):     # any pad's
@@ -1258,6 +1281,8 @@ class Learn:
         if cur is not None and self.same_source(cur.source, source):
             undo.push(f"learn {p.id}")               # one undo step (undo.py)
             cur.when = when                          # the same axis again: no move
+            if pad_trigger(source) and cur.op == "position" and b.op == "push":
+                cur.op, cur.value = b.op, b.value    # a trigger's fader row: the push
             self._mapped(cur)
             self.said(f"learned {p.id} ← {cur.describe()} (into the patch)")
             return

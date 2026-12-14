@@ -4,14 +4,24 @@ one undo step."""
 from __future__ import annotations
 
 import pytest
-from support.graph_edit import free_rig, wired_wires
+from support.graph_edit import free_rig, panel_edit, wired_wires
 from support.graphview import views
 from support.ui_shell import _click, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import devices as D
+from hyperspace import (
+    framewords,
+    graphview,
+    learn,
+    loadable,
+    ui_graph,
+    ui_loadable,
+    ui_menu,
+    ui_routing,
+    undo,
+)
 from hyperspace import graph as G
-from hyperspace import graphview, learn, loadable, ui_graph, ui_loadable, ui_menu, ui_routing, undo
 from hyperspace.library import Marks
 from hyperspace.outputs import Switches
 from hyperspace.routing import Binding
@@ -82,7 +92,7 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     analyzer.io = panel.audio.analyzer("analyzer")
     panel.devices = D.DeviceRegistry([], devices=[analyzer])
     frame(panel, "graph")
-    m = ui_graph.add_modifier(panel, "combine", at=(300, 40))
+    m = table.modifier(ui_graph.add_modifier(panel, "combine", at=(300, 40)))
     view = ui_graph.view_of(panel)
     assert "macro.7" in ui_graph.macros_free(panel, view)
     ui_graph.show_macro(panel, "macro.7", at=(600, 40))
@@ -92,7 +102,7 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     assert table.macros["macro.7"].label == "macro 7"
     assert panel.library.loaded_patch.layout["macro.7"] == [600, 40]
     assert "macro.7" not in ui_graph.macros_free(panel, view)
-    e = ui_graph.edit_of(panel, view)
+    e = panel_edit(panel, step=False)
     e.connect("out:lane@analyzer:0", f"in:{m.id}.0")
     e.connect(f"in:{m.id}.1", "out:lane@analyzer:3")
     assert table.modifier(m.id).inputs == ("lane@analyzer:0", "lane@analyzer:3")
@@ -102,7 +112,7 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     route = e.connect(f"out:{m.address}", f"mod:{p.id}")
     assert route.source == m.address
     # a second modifier reading the first, to see it bridged too
-    m2 = table.add_modifier("smooth", (m.address,), rig.panel.reg)
+    m2 = table.add_modifier("smooth", (m.address,), rig.reg)
     ui_graph.remove_node(panel, m.id)
     # deleting it closes the chain over it: what fed its first input feeds
     # what read it - the route and the other modifier's input
@@ -110,28 +120,28 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     assert route.source == "lane@analyzer:0" and route.target == p.id
     assert table.modifier(m2.id).inputs[0] == "lane@analyzer:0"
     # with nothing in its first input, a route on its lane is left dormant
-    m3 = table.add_modifier("smooth", (), rig.panel.reg)
+    m3 = table.add_modifier("smooth", (), rig.reg)
     q = _free_param(rig, centred=False)
     dormant = table.add(Binding(m3.address, q.id, "position", 0.5))
     ui_graph.remove_node(panel, m3.id)
     assert table.modifier(m3.id) is None and dormant.source == m3.address
     # a loop through it (a -> b -> a): b is never left reading its own lane
-    a = table.add_modifier("smooth", (), rig.panel.reg)
-    b = table.add_modifier("smooth", (a.address,), rig.panel.reg)
-    table.set_modifier_input(a.id, 0, b.address, rig.panel.reg)
+    a = table.add_modifier("smooth", (), rig.reg)
+    b = table.add_modifier("smooth", (a.address,), rig.reg)
+    table.set_modifier_input(a.id, 0, b.address, rig.reg)
     ui_graph.remove_node(panel, a.id)
     assert table.modifier(b.id).inputs[0] == ""
     # a threshold makes a trigger of a value: what read its trigger is not
     # handed the value - its route is left dormant
-    t = table.add_modifier("threshold", ("lane@analyzer:0",), rig.panel.reg)
+    t = table.add_modifier("threshold", ("lane@analyzer:0",), rig.reg)
     r = _free_param(rig, centred=False)
     fires = table.add(Binding(t.address, r.id, "position", 0.5))
     ui_graph.remove_node(panel, t.id)
     assert table.modifier(t.id) is None and fires.source == t.address
     ui_graph.remove_node(panel, "macro.7")
     assert "macro.7" not in table.macros
-    assert ui_graph.remove_node(panel, "device:analyzer") == graphview.NOT_REMOVABLE.format(
-        label=view.node("device:analyzer").label)
+    assert ui_graph.remove_node(panel, "device:analyzer") == (
+        "device:analyzer is no interface or analyzer the device list holds")
     # an LFO is the loadable patch's: it goes through its bank,
     # and a rig whose router steps none says so
     assert ui_graph.remove_node(panel, "lfo.1") == graphview.NO_BANK.format(what="LFO")
@@ -196,14 +206,13 @@ def test_a_starter_lands_left_to_right_as_one_undo_step(page):
         u.tick(2.0)
         was = (lib.loaded_patch.graph.spec.to_json(), dict(lib.loaded_patch.layout))
         ui_graph._state(page.panel)["pan"] = (100.0, -50.0)
-        e = ui_graph.render_edit(page.panel)
-        assert ui_graph.add_render(page.panel, e, "starter", "tracers", (400.0, 300.0)) is None
+        assert ui_graph.add_render(page.panel, "starter", "tracers", (400.0, 300.0)) is None
         lay = lib.loaded_patch.layout
         assert lay["render:delay.1"] == [300, 350]
         assert lay["render:trail.1"] == [300 + graphview.COL_W, 350]
         assert lay["render:composite.1"] == [300 + 2 * graphview.COL_W, 350]
         assert len(lay) == len(was[1]) + 3              # nothing else placed or moved
-        assert u.stack[-1].label == "starter: tracers"
+        assert u.stack[-1].label == "panel: add starter tracers"
         assert [g["name"] for g in lib.loaded_patch.groups] == ["trail"]
         assert u.undo()
     finally:
@@ -233,7 +242,7 @@ def test_add_feedback_after_lays_the_loop_under_the_node_and_the_menus_offer_it(
         u.tick(2.0)
         was = (lib.loaded_patch.graph.spec.to_json(), dict(lib.loaded_patch.layout))
         st["pan"], st["menu_at"] = (0.0, 0.0), (400.0, 300.0)
-        assert ui_graph.add_feedback_after(page.panel, "scene", ALL) is None
+        assert ui_graph.add_feedback_after(page.panel, "render:scene", ("scene", ALL)) is None
         assert wired_wires(lib) == FED_BACK
         lay, (x, y) = lib.loaded_patch.layout, below
         assert lay["render:delay.1"] == [round(x), round(y)]
@@ -241,7 +250,7 @@ def test_add_feedback_after_lays_the_loop_under_the_node_and_the_menus_offer_it(
         assert lay["render:composite.1"] == [round(x + 2 * graphview.COL_W), round(y)]
         assert len(lay) == len(was[1]) + 3
         assert st["said"].startswith("feedback: scene → composite.1 over → output.all.image")
-        assert u.stack[-1].label == "starter: feedback"
+        assert u.stack[-1].label == "panel: add starter feedback"
         assert u.undo()
     finally:
         undo.install(None)
@@ -253,7 +262,7 @@ def test_add_feedback_after_lays_the_loop_under_the_node_and_the_menus_offer_it(
     # that feeds nothing, absent on a geometry; the cable menu's starters has it
     panel = page.panel
     page.lib.loaded_patch.new((0.0, 0.0))
-    e = ui_graph.render_edit(panel)
+    e = panel_edit(panel)
     assert e.add_node("composite") is None                  # feeds nothing
     assert e.add_node("resize") is None
     assert e.wire("scene", "resize.1.image") is None          # the scene feeds two
@@ -294,22 +303,26 @@ def test_an_effects_menu_offers_feedback_after_its_picture_and_it_lands(tmp_path
     assert ("acid.1.slot.1", "composite.1.over") in got and ("composite.1", ALL) in got
 
 
-HANDS_OVER = {("hands.1", "hands.1.layer.hands"), ("hands.1", "hands.1.guide.hands"),
-              ("hands.1.layer", "composite.1.over"), ("composite.1", "composite.2.under"),
+HANDS_OVER = {("hands.1", "scene.2.geometry"), ("hands.1", "hands.1.guide.hands"),
+              ("scene.2", "composite.1.over"), ("composite.1", "composite.2.under"),
               ("hands.1.guide", "composite.2.over")}
 
 
-def test_hands_over_on_a_cable_lays_the_layer_then_the_guide_in_one_folded_group(tmp_path):
+def test_hands_over_on_a_cable_lays_a_scene_of_the_hands_then_the_guide_in_one_folded_group(
+        tmp_path):
     rig, e, pushed = free_rig(tmp_path, ("shape.1", "scene.geometry"), ("scene", ALL))
     e.loaded_patch = rig.loaded_patch
     assert e.starter("hands", ("scene", ALL)) is None
     assert pushed == ["starter: hands over"]
+    # the hands in a scene of their own, no camera (the reference eye), laid plain over
     assert wired_wires(rig) == (CHAIN - {("scene", ALL)} | HANDS_OVER | {
-        ("scene", "composite.1.under"), ("scene.depth", "composite.1.depth"),
-        ("composite.2", ALL)})
+        ("scene", "composite.1.under"), ("composite.2", ALL)})
+    assert not [w for w in wired_wires(rig) if w[1] in ("scene.2.camera", "composite.1.depth")]
     blends = {c.name: c.blend for k, c in rig.loaded_patch.graph.spec.others if k == "composite"}
-    assert blends == {"composite.1": "depth", "composite.2": "over"}
-    order = ("hands.1", "hands.1.layer", "composite.1", "hands.1.guide", "composite.2")
+    assert blends == {"composite.1": "over", "composite.2": "over"}
+    for comp in ("composite.1", "composite.2"):
+        assert rig.reg[f"{comp}.over_alpha"].value == framewords.HANDS_ALPHA
+    order = ("hands.1", "scene.2", "composite.1", "hands.1.guide", "composite.2")
     assert e.placed == tuple(n for n in order if n != "hands.1" or n in e.placed)
     (group,) = rig.loaded_patch.groups
     assert group["name"] == "hands overlay" and not group.get("open")
@@ -330,13 +343,13 @@ def test_hands_over_takes_a_hands_node_drawn_nowhere_else_a_new_one(tmp_path):
     rig, e, _ = free_rig(tmp_path, ("shape.1", "scene.geometry"), ("hands.1", "scene.geometry"),
                          ("scene", ALL), nodes=({"kind": "hands"},))
     assert e.starter("hands", ("scene", ALL)) is None
-    assert ("hands.2.layer", "composite.1.over") in wired_wires(rig)
-    assert ("hands.1", "scene.geometry") in wired_wires(rig)
+    assert {("hands.2", "scene.2.geometry"), ("scene.2", "composite.1.over"),
+            ("hands.1", "scene.geometry")} <= wired_wires(rig)
     # a hands node the section holds with nothing wired from it is the one taken
     rig, e, _ = free_rig(tmp_path / "held", ("shape.1", "scene.geometry"), ("scene", ALL),
                          nodes=({"kind": "hands"},))
     assert e.starter("hands", ("scene", ALL)) is None
-    assert ("hands.1.layer", "composite.1.over") in wired_wires(rig)
+    assert ("hands.1", "scene.2.geometry") in wired_wires(rig)
 
 
 def test_hands_over_from_the_picker_goes_on_the_scenes_one_picture_and_refuses_several(tmp_path):
@@ -354,13 +367,18 @@ def test_hands_over_from_the_picker_goes_on_the_scenes_one_picture_and_refuses_s
 
 def test_a_picture_pick_and_the_scene_starter_land_under_the_hands_laid_over(tmp_path):
     rig, e, _ = free_rig(tmp_path, ("shape.1", "scene.geometry"), ("scene", ALL))
+    e.loaded_patch = rig.loaded_patch
     assert e.starter("hands", ("scene", ALL)) is None
     spec = rig.loaded_patch.graph.spec
-    assert graphview.picture_now(spec, ALL) == "scene"
+    # the picture behind the hands is found by the hands overlay group's under
+    groups = graphview.overlay_groups(e)
+    assert groups == {"composite.1", "composite.2"}
+    assert graphview.picture_now(spec, ALL, None, groups) == "scene"
+    assert graphview.picture_now(spec, ALL) == "composite.2"          # (no group: no overlay)
     assert graphview.set_picture(e, ALL, "channel.a") is None
     got = wired_wires(rig)
     assert ("channel.a", "composite.1.under") in got and ("composite.2", ALL) in got
-    assert graphview.picture_now(rig.loaded_patch.graph.spec, ALL) == "channel.a"
+    assert graphview.picture_now(rig.loaded_patch.graph.spec, ALL, None, groups) == "channel.a"
     # "nothing" takes the picture from under the hands: they are over the ground
     assert graphview.set_picture(e, ALL, graphview.NOTHING) is None
     got = wired_wires(rig)

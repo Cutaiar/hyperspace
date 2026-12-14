@@ -18,9 +18,9 @@ SCENE = (("shape.1", "scene.geometry"), ("scene", "output.1.image"))
 OTHER = (("channel.a", "output.2.image"),)
 FACES = (*SCENE, *OTHER, ("pattern.1", "kaleido.1.slot.1.image"), ("kaleido.1.slot.1", "shape.1.faces"))
 HANDS = (*SCENE, *OTHER, ("hands.1", "scene.geometry"))
-LAYER = (("shape.1", "scene.geometry"), ("scene", "composite.1.under"),
-         ("hands.1", "hands.1.layer.hands"), ("hands.1.layer", "composite.1.over"),
-         ("composite.1", "output.1.image"), *OTHER)
+OVER = (("shape.1", "scene.geometry"), ("scene", "composite.1.under"),
+        ("hands.1", "scene.2.geometry"), ("scene.2", "composite.1.over"),
+        ("composite.1", "output.1.image"), *OTHER)
 DELAY = (*SCENE, ("scene", "delay.1.image"), ("delay.1", "output.2.image"),
          ("channel.a", "output.3.image"))
 END = (*SCENE, *OTHER)
@@ -69,8 +69,9 @@ CASES = {
                   lambda r, vs: r.face_error),
     "hands": (HANDS, [], (1,), lambda r, mp: mp.setattr(r.ghost_of("hands.1"), "settle", _raising),
               lambda r, vs: r.ghost_of("hands.1").error),
-    "hands layer": (LAYER, [], (1,), lambda r, mp: mp.setattr(r.ghost_of("hands.1"), "layer", _raising),
-                    lambda r, vs: r.ghost_of("hands.1").error),
+    "hands over": (OVER, [{"kind": "scene", "instance": 2}], (1,),
+                   lambda r, mp: mp.setattr(r.ghost_of("hands.1"), "draw_solid", _raising),
+                   lambda r, vs: r.ghost_of("hands.1").error),
     "delay write": (DELAY, [{"kind": "delay"}], (0, 2),
                     lambda r, mp: mp.setattr(G, "delay_due", _raising),
                     lambda r, vs: r._graph.nodes["delay.1(write)"].said),

@@ -25,13 +25,22 @@ def _meta(on_air_is_panel: bool):
     one, two = NS(name="deck 1"), NS(name="deck 2")
     air = one if on_air_is_panel else two
     return NS(decks=(one, two), panel=one, on_air=air, timed=None, playing=None,
-              deck_name=lambda deck: deck.name,
+              deck_name=lambda deck: deck.name, bars_copy=lambda: None,
               words=lambda deck: f"{deck.name} · {'on' if deck is air else 'off'} air")
 
 
-def _mon():
+def _client():
+    """A stand-in for the panel's client: the panel on deck 1 with deck 2 on air, so
+    `panel_off_air` reads True, and the canvas's picture of what is on air. `asked`
+    grows a True each time the inset asks for that picture."""
     asked: list[bool] = []
-    return NS(tex=NS(glo=7, size=(160, 90)), want=lambda: asked.append(True)), asked
+    pic = {"glo": 7, "size": (160, 90), "uv0": (0.0, 0.0), "uv1": (1.0, 1.0)}
+    decks = {"decks": [{"name": "deck 1", "on_air": False, "yours": True},
+                       {"name": "deck 2", "on_air": True, "yours": False}],
+             "fading": False, "copy": None}
+    return NS(decks=lambda: decks,
+              ask_pictures=lambda kind, names: asked.append(True),
+              picture=lambda kind, name: pic), asked
 
 
 # ------------------------------------------------- the pair, and what hushes it
@@ -40,8 +49,8 @@ def _mon():
 def test_quiet_draws_no_frame_and_no_inset_while_the_panel_is_still_off_air(shell_rig):  # noqa: F811
     """The deck is off air either way: `panel_off_air` is what the chip reads, and it
     does not move. Only the canvas's pair goes."""
-    mon, asked = _mon()
-    panel = NS(meta=_meta(False), monitor=mon)
+    client, asked = _client()
+    panel = NS(meta=_meta(False), client=client)
     imgui.new_frame()
     imgui.begin("probe")
     try:
@@ -65,7 +74,7 @@ def test_quiet_draws_no_frame_and_no_inset_while_the_panel_is_still_off_air(shel
 def test_reading_quiet_off_a_panel_with_no_page_drawn_yet_makes_no_state():
     """A stand-in (a test's, a desk's panel before its first graph frame) answers False
     without growing a page state dict, so `_monitor` stays free of side effects."""
-    panel = NS(meta=_meta(False), monitor=_mon()[0])
+    panel = NS(meta=_meta(False), client=_client()[0])
     assert ui_graph.quiet_off_air(panel) is False
     assert ui_graph.STATE not in panel.__dict__
 

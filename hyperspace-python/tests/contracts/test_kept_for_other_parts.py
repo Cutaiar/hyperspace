@@ -155,12 +155,17 @@ print(json.dumps({"n": len(names), "bad": bad}))
 """
 
 
+# the cold walk on a shared CI runner takes 65-75 s and has passed 110 s under load
+COLD_S = 240
+
+
 @pytest.mark.slow
+@pytest.mark.timeout(COLD_S + 60)
 def test_every_module_imports_alone():
     """Each of the package's modules imports first, into a process with none of the
     package loaded, so an import cycle the app's own order never meets still fails."""
     out = subprocess.run([sys.executable, "-c", COLD], capture_output=True, text=True,
-                         check=False, cwd=str(ROOT), timeout=110)
+                         check=False, cwd=str(ROOT), timeout=COLD_S)
     assert out.returncode == 0, out.stderr[-2000:]
     got = json.loads(out.stdout.strip().splitlines()[-1])
     assert got["n"] > 100 and not got["bad"], got["bad"]

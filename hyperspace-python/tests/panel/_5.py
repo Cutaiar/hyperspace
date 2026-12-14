@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from imgui_bundle import imgui
-from support.ui_shell import frame
+from support.ui_shell import deck_of, frame
 
 from hyperspace import devices, gamepad, node_desk, ui_pad
 
@@ -88,12 +88,12 @@ def pad_frames(rig, monkeypatch, n=3) -> dict:
         return out["ctx"]
     monkeypatch.setattr(ui_pad_views, "draw", draw)
 
-    def body(p, table):
+    def body(p):
         out["texts"].clear()
         pos, size = imgui.get_window_pos(), imgui.get_window_size()
         with monkeypatch.context() as m:
             m.setattr(imgui, "get_window_draw_list", lambda: _Ink(real_dl(), out["texts"]))
-            real_body(p, table)
+            real_body(p)
         out["rect"] = (pos.x, pos.y, size.x, size.y)
         out["scroll"] = (imgui.get_scroll_max_x(), imgui.get_scroll_max_y())
     monkeypatch.setattr(ui_pad, "_body", body)
@@ -106,18 +106,17 @@ def pad_frames(rig, monkeypatch, n=3) -> dict:
 
 def node_window(shell, deck_rows, *, away=False, model=None):
     """The real pad window on a stand-in `NodeDesk` for the panel's table."""
-    from hyperspace import ui_routing
 
     panel = shell.panel
     panel.desk = False
-    panel.reg["ui.pad_diagram"].set(True)
+    panel.pad_diagram = True
     imgui.get_io().display_size = imgui.ImVec2(1400, 900)
     io = StandIn(model)
     panel.pad = io
     panel.devices = devices.DeviceRegistry(
-        devices=[devices.PadDevice(ROLE, {}, devices.Context(reg=panel.reg), io=io)],
-        ctx=devices.Context(reg=panel.reg))
-    table = ui_routing.router_of(panel).table
+        devices=[devices.PadDevice(ROLE, {}, devices.Context(reg=deck_of(panel).reg), io=io)],
+        ctx=devices.Context(reg=deck_of(panel).reg))
+    table = deck_of(panel).router.table
     table.node_desk = SimpleNamespace(
         rows=lambda role=None: deck_rows if role == ROLE else [],
         serial=lambda role=None: len(deck_rows), under=lambda _b: False,

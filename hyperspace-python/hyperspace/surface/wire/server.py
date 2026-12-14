@@ -147,8 +147,11 @@ def _write_private(path: Path, text: str) -> None:
 
 
 def _finite(x: Any) -> Any:
-    """`x` with every float JSON cannot hold (NaN, ±inf) as None, and
-    anything else it cannot hold as its words."""
+    """`x` with every float JSON cannot hold (NaN, ±inf) as None, an array
+    (a stream's spectrum) as its list, and anything else it cannot hold as
+    its words."""
+    if hasattr(x, "tolist"):
+        return _finite(x.tolist())
     if isinstance(x, float):
         return x if math.isfinite(x) else None
     if isinstance(x, dict):
@@ -160,10 +163,17 @@ def _finite(x: Any) -> Any:
     return str(x)
 
 
+def _listed(x: Any) -> Any:
+    """An array (a stream's spectrum) as its list, at C speed; anything else JSON cannot hold refused."""
+    if hasattr(x, "tolist"):
+        return x.tolist()
+    raise TypeError(type(x).__name__)
+
+
 def _encode(doc: dict[str, Any]) -> bytes:
     """`doc` as strict JSON; never raises: what JSON cannot hold is made so (`_finite`)."""
-    try:
-        return json.dumps(doc, separators=(",", ":"), allow_nan=False).encode()
+    try:  # DEBT: wire-spectrum-whole
+        return json.dumps(doc, separators=(",", ":"), allow_nan=False, default=_listed).encode()
     except (ValueError, TypeError):
         return json.dumps(_finite(doc), separators=(",", ":"), allow_nan=False).encode()
 

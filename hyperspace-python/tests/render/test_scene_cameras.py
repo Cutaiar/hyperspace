@@ -271,20 +271,19 @@ def test_a_hands_node_settles_through_the_camera_of_the_scene_that_draws_it():
                         {"from": "scene.2", "to": "output.2.image"},
                         nodes=(hands, {"kind": "camera"}, *SECOND)))
     assert g.nodes["hands.1"].seen_through == "camera.1"
-    # in no scene, its layer laid depth-aware against scene.2's depth: that camera
+    # in a scene of its own with no camera wired, laid over scene.2: the
+    # default camera, the reference eye, never the camera of the picture under it
     g = _graph(_section({"from": "shape.1", "to": "scene.2.geometry"},
                         {"from": "camera.2", "to": "scene.2.camera"},
-                        {"from": "hands.1", "to": "hands.1.layer.hands"},
+                        {"from": "hands.1", "to": "scene.3.geometry"},
                         {"from": "scene.2", "to": "composite.1.under"},
-                        {"from": "hands.1.layer", "to": "composite.1.over"},
-                        {"from": "scene.2.depth", "to": "composite.1.depth"},
+                        {"from": "scene.3", "to": "composite.1.over"},
                         {"from": "composite.1", "to": "output.1.image"},
-                        nodes=(hands, *SECOND, {"kind": "composite", "blend": "depth"})), n=1)
-    assert g.nodes["hands.1"].seen_through == "camera.2"
-    # in none and laid plain: the default camera
-    g = _graph(_section({"from": "hands.1", "to": "hands.1.layer.hands"},
-                        {"from": "hands.1.layer", "to": "output.1.image"}, nodes=(hands,)), n=1)
+                        nodes=(hands, *SECOND, {"kind": "scene", "instance": 3},
+                               {"kind": "composite"})), n=1)
     assert getattr(g.nodes["hands.1"], "seen_through", None) is None
+    frame = NS(camera_of=G.Frame.camera_of.__get__(NS(nodes={"camera.2": cam})))
+    assert g.nodes["hands.1"].camera(frame) is DEFAULT_CAMERA
 
 
 def test_a_cloud_outside_a_pass_is_placed_through_the_camera_of_the_scene_that_draws_it():

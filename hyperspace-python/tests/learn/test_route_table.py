@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from support.analyzer import engine, feed
 
+from hyperspace import gamepad
 from hyperspace import library as L
 from hyperspace.control import Control
 from hyperspace.learn import PUSH_DEPTH, Learn, centred_target, clutch_of, land_moved, row_for
@@ -187,6 +188,89 @@ def test_a_discrete_or_whole_number_target_keeps_the_position_row(rig, pid):
         played(rig, u, 0.5)
         seen.add(int(p.value))
     assert seen == {1, 2, 3}
+
+
+def squeezed(rig, u: float, lane: int = 5) -> None:
+    """One frame of the pass with the pad's right trigger (``axis:RT``, lane 5,
+    resting at 0) reading `u`."""
+    router = Router(rig.reg, rig.table)
+    gamepad.publish(router)
+    vec = list(gamepad.AXIS_RESTS)
+    vec[lane] = u
+    router.feed("axis", vec)
+    router.modulate()
+    rig.reg.apply()
+
+
+@pytest.mark.parametrize("source", ["axis:RT", "axis:LT", "axis@p2:RT"])
+def test_a_pad_trigger_is_a_push_about_the_base_on_every_continuous_param(rig, source):
+    """One-sided or centred on zero, whole-number or not, and whatever depth
+    the caller names: the headroom above the base, never under `PUSH_DEPTH`,
+    no rest of its own, the default feel."""
+    for b in list(rig.table.routes()):
+        rig.table.remove(b)
+    ps = [p for p in rig.reg if p.kind is Kind.CONTINUOUS and p.modulatable
+          and part_of(p) != "shared_meta"]
+    assert any(p.integer for p in ps) and any(centred_target(p) for p in ps) and len(ps) > 150
+    for p in ps:
+        for depth in (None, 0.3):
+            want = row_for(source, p, depth=depth)
+            assert (want.op, want.rest, want.when, want.motion) == (
+                "push", None, None, DEFAULT_ROUTE_FEEL), p.id
+            assert want.value == pytest.approx(max(1.0 - p.norm, PUSH_DEPTH)), p.id
+    b = learned(rig, "shape.1.bright", source=source)
+    assert (b.source, b.op) == (source, "push")
+
+
+@pytest.mark.parametrize("pid", ["shape.1.plane.XY", "shape.1.form", "shape.1.reset"])
+def test_a_pad_trigger_on_a_toggle_an_enum_or_a_trigger_keeps_the_position_row(rig, pid):
+    assert rig.reg[pid].kind is not Kind.CONTINUOUS
+    assert learned(rig, pid, source="axis:RT") == Binding("axis:RT", pid, "position", 1.0)
+
+
+def test_a_learned_pad_trigger_rests_at_the_base_and_a_full_squeeze_reaches_the_top(rig):
+    amp = rig.reg["instances.1.amplitude"]
+    amp.set_norm(0.4)
+    base = amp.value
+    b = learned(rig, "instances.1.amplitude", source="axis:RT")
+    assert b.value == pytest.approx(0.6)
+    squeezed(rig, 0.0)
+    assert amp.get() == pytest.approx(base), "let go, the base shows"
+    squeezed(rig, 0.5)
+    assert amp.norm == pytest.approx(0.4), "the base stays"
+    assert amp.get() == pytest.approx(amp._value_of_norm(0.7))
+    squeezed(rig, 1.0)
+    assert amp.get() == pytest.approx(amp.hi)
+    squeezed(rig, 0.0)
+    assert amp.get() == pytest.approx(base)
+    rig.table.remove(b)
+    rig.reg.apply()
+
+    # a whole-number param: every step from its base to the last
+    steps = rig.reg["dream.1.steps"]
+    assert steps.integer and (steps.lo, steps.hi) == (1, 3)
+    steps.set(1)
+    learned(rig, "dream.1.steps", source="axis:RT")
+    seen = []
+    for u in (0.0, 0.5, 1.0, 0.0):
+        squeezed(rig, u)
+        seen.append(int(steps.get()))
+    assert seen == [1, 2, 3, 1]
+
+
+def test_learning_a_trigger_again_onto_the_param_it_faders_makes_the_row_a_push(rig):
+    amp = rig.reg["instances.1.amplitude"]
+    old = rig.table.add(Binding("axis:RT", amp.id, "position", 1.0))
+    rig.learn.arm(amp.id)
+    rig.learn.learn_source("axis:RT")
+    assert rig.table.owner(amp.id) is old and rig.learn.pending is None
+    assert (old.op, old.value) == ("push", pytest.approx(max(1.0 - amp.norm, PUSH_DEPTH)))
+    # a hand's fader row learned again stays the fader
+    bright = rig.reg["shape.1.bright"]
+    hand = rig.table.add(Binding("hand:3", bright.id, "position", 1.0))
+    rig.learn.arm(bright.id)
+    rig.learn.learn_source("hand:3")
+    assert (hand.op, hand.value) == ("position", 1.0)
 
 
 def test_a_band_lane_and_an_lfo_land_as_calm_pushes_about_the_base(rig):

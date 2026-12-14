@@ -13,7 +13,7 @@ over nothing, the hands laid on before a second slot of each effect, or
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import frame_runs
@@ -49,12 +49,40 @@ def section(src: Any = None) -> dict:
             hands=tuple(src.nodes()),
             effects=tuple(G.EffectAt(*G.split_instance(e), slots=k)
                           for e, k in sorted(most.items())),
-            others=tuple(("composite", c) for c in src.composites),
+            others=(*(("composite", c) for c in src.composites),
+                    *(("scene", G.SceneAt(n)) for n in _scenes(src.wires))),
             wires=tuple(src.wires), keys=tuple(src.keys)).to_json()
     if isinstance(src, G.GraphSpec):
         return src.to_json()
     assert src.get(G.FRAME_KEY) == G.WIRED_FRAME, src
     return src
+
+
+def _scenes(wires) -> list[int]:
+    """The numbers of the scenes past the first that `wires` name."""
+    got = set()
+    for w in wires:
+        for end in (w.src, w.node):
+            if wired_kind(end) == "scene" and G.scene_pin(end) is None and end != "scene":
+                got.add(G.split_instance(end)[1])
+    return sorted(got)
+
+
+def _hands_scene(wires, src: str | None) -> bool:
+    """Whether `src` is a scene past the first drawing hands nodes alone."""
+    if src is None or src == "scene" or wired_kind(src) != "scene" \
+            or G.scene_pin(src) is not None:
+        return False
+    drawn = [w.src for w in wires if w.dst == f"{src}.geometry"]
+    return bool(drawn) and all(wired_kind(d) == "hands" for d in drawn)
+
+
+def overlays(wires) -> frozenset[str]:
+    """The composites a hands overlay group would hold: each laying a scene
+    of hands alone or a guide over its `under`."""
+    return frozenset(w.node for w in wires
+                     if wired_kind(w.node) == "composite" and w.port == "over"
+                     and (_hands_scene(wires, w.src) or wired_kind(w.src) == "guide"))
 
 
 def output_wires(sec: dict, n: int, shows: Shows) -> list[dict]:
@@ -63,27 +91,33 @@ def output_wires(sec: dict, n: int, shows: Shows) -> list[dict]:
     shows what All outputs shows.
 
     All outputs' picture is read as the frame says it: the run's picture,
-    the hands layer a composite lays over it and the guide a second lays
-    last (`graph.overlays`). A window then takes the picture alone, the
-    layer and the guide over it or over nothing, or — through — the layer
-    laid on the picture the run starts from and a new slot of each of the
-    run's effects, the guide last."""
+    the hands' own scene a composite lays over it and the guide a second
+    lays last (`graph.overlays`, by `overlays`). A window then takes the
+    picture alone, the hands' scene and the guide over it or over nothing,
+    or — through — the hands' scene laid on the picture the run starts from
+    and a new slot of each of the run's effects, the guide last."""
     spec = G.read_graph(sec)
     wires = spec.wires
     assert not any(w.node == f"output.{n}" for w in wires), f"output.{n} is wired already"
     into = {w.dst: w.src for w in wires}
-    behind, passed = G.overlays(wires, into.get(f"{G.ALL_OUTPUTS}.image"))
+    behind, passed = G.overlays(wires, into.get(f"{G.ALL_OUTPUTS}.image"), overlays(wires))
     over = {c: into.get(f"{c}.over") for c in passed}
-    hands_at = next((c for c in passed if wired_kind(over[c]) == "layer"), None)
+    hands_at = next((c for c in passed if _hands_scene(wires, over[c])), None)
     guide_at = next((c for c in passed if wired_kind(over[c]) == "guide"), None)
     inside = [w.src for w in wires if w.dst == "scene.geometry" and wired_kind(w.src) == "hands"]
+    entries: list[dict] = []
+    out: list[dict] = []
     if hands_at is not None:
         layer = over[hands_at]
+        hands = next(w.src for w in wires if w.dst == f"{layer}.geometry")
     else:
         out_of = [k for k in sorted({1, *(h.n for h in spec.hands)})
                   if G.wired_hands_name(k) not in inside]
-        layer = f"{G.wired_hands_name(out_of[0] if out_of else 1)}.layer"
-    hands = layer.rpartition(".")[0]
+        hands = G.wired_hands_name(out_of[0] if out_of else 1)
+        m = max([1, *_scenes(wires)]) + 1
+        layer = G.scene_name(m)
+        entries.append(G.SceneAt(m).to_json())
+        out.append(FW.wire(hands, f"{layer}.geometry"))
     guide = over[guide_at] if guide_at is not None else f"{hands}.guide"
     blend = next((c.blend for c in spec.composites() if c.name == hands_at), "over")
     depth = into.get(f"{hands_at}.depth") if hands_at is not None else None
@@ -93,8 +127,6 @@ def output_wires(sec: dict, n: int, shows: Shows) -> list[dict]:
               and shows.hands == (guide_at is not None))
     if as_all:
         return []
-    entries: list[dict] = []
-    out: list[dict] = []
     k = FW.next_composite(spec)
     held = {c.n for c in spec.composites()}
 
@@ -141,11 +173,11 @@ def output_wires(sec: dict, n: int, shows: Shows) -> list[dict]:
         out.append(FW.wire(guide, f"{b}.over"))
         cur = b
     out.append(FW.wire(cur if cur is not None else G.GROUND, f"output.{n}.image"))
-    # a layer or a guide the window lays that draws nothing yet draws its hands node
+    # a guide the window lays that draws nothing yet draws its hands node
     fed = {w.dst for w in wires}
     for w in list(out):
         src = w.get("from")
-        if wired_kind(src) in ("layer", "guide") and f"{src}.hands" not in fed:
+        if wired_kind(src) == "guide" and f"{src}.hands" not in fed:
             fed.add(f"{src}.hands")
             out.append(FW.wire(src.rpartition(".")[0], f"{src}.hands"))
     return [*entries, *out]
@@ -169,7 +201,7 @@ def wiring(src: Any = None, *shows: Shows) -> G.Wiring:
     (`Renderer.wiring`); every window's mutes on."""
     got = G.read_graph(shown(src, *shows))
     assert not got.notes, got.notes
-    return got.wiring()
+    return replace(got.wiring(), overlays=overlays(got.wires))
 
 
 @dataclass

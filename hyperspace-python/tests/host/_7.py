@@ -9,6 +9,7 @@ from support.app_boundary import _Ctx, _rig_root, _rig_slots, _SwapGlfw
 
 from hyperspace import app
 from hyperspace.deck import Fade, Mix
+from hyperspace.ghost import OneTracker
 from hyperspace.pointer import Pointer
 
 
@@ -20,7 +21,7 @@ class _R:
 
     def __init__(self, log, name, boom=False):
         self.log, self.name, self.boom = log, name, boom
-        self.hands_source = None
+        self.hands_devices = OneTracker(None)
         self.fx = SimpleNamespace(dream_source=None,
                                   state=SimpleNamespace(values={"dream": {"on": True}}))
         self.calls = []

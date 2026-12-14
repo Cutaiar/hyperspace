@@ -46,7 +46,7 @@ def world(shell_rig, macs, fake_sd):  # noqa: F811
     store.sync()
     reg = devices.DeviceRegistry(store.checked()[0], devices.Context(audio=eng), store=store)
     reg.open_all()
-    shell_rig.panel.devices = reg
+    shell_rig.panel.devices = shell_rig.api.devices = reg
     for src, dst in ROUTES:
         shell_rig.router.table.add(Binding(src, dst, "push", 0.2))
     shell_rig.eng, shell_rig.store, shell_rig.dev_reg = eng, store, reg

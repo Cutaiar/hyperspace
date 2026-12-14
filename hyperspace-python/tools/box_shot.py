@@ -59,12 +59,12 @@ def main() -> None:
     r = demo.boot()
     box = box_demo.box_set(r)                         # a file with no box, then a synthetic sweep
     io = r.hands_io
-    panel = Panel(r.control, r.audio, r.view, bank=r.lib.install, registry=r.reg,
+    panel = Panel(r.control, r.audio, bank=r.lib.install, registry=r.reg,
                   library=r.lib)
-    panel.clock, panel.lfos, panel.router, panel.learn = r.clock, r.lfos, r.router, r.learn
+    panel.clock, panel.router, panel.learn, panel.view = r.clock, r.router, r.learn, r.view
     panel.hands, panel.hand_settings, panel.output = io, r.settings, r.output
-    panel.midi, panel.undo = r.midi, r.undo
-    panel.reg["ui.page"].set(PAGE_KEYS.index("hands"))
+    panel.midi = r.midi
+    panel.go_page(PAGE_KEYS.index("hands"))
     face = box["x"][1]
     held = lambda t: (hand("left", "open", (-120.0, 170.0, 40.0)),
                       hand("right", "open", (face + 60.0, 330.0, -50.0)))

@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/27",
+ "schema": "hyperspace.loadable/28",
  "name": "3 fit",
  "note": "659 again: nine copies, Fit on",
  "values": {
@@ -136,9 +136,9 @@
   "palette.1.a4_sat": 0.0,
   "palette.1.a4_val": 1.0,
   "hands.1.on": true,
-  "hands.1.alpha": 1.0,
-  "hands.1.guide": 1,
-  "hands.1.tethers": false,
+  "composite.1.over_alpha": 1.0,
+  "hands.1.guide.show": 1,
+  "hands.1.guide.tethers": false,
   "hands.1.style": 0,
   "pad.dial.left": 0,
   "pad.dial.right": 1,
@@ -333,7 +333,8 @@
   {"from": "hands.1", "to": "hands.1.guide.hands"},
   {"from": "palette.1.slot.1", "to": "composite.1.under"},
   {"from": "hands.1.guide", "to": "composite.1.over"},
-  {"from": "composite.1", "to": "output.all.image"}
+  {"from": "composite.1", "to": "output.all.image"},
+  {"from": "camera.1", "to": "hands.1.guide.camera"}
  ]},
  "state": {
   "shape.1": {

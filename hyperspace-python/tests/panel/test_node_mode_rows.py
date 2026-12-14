@@ -26,6 +26,7 @@ from hyperspace import (
     node_desk,
     nodemode,
     routing,
+    ui_client,
     undo,
 )
 from hyperspace.params import CHASE_PARAM, Registry
@@ -40,6 +41,7 @@ from ._7 import (
     cc,
     committed,
     dispatch_agrees,
+    let_through,
     make_pad_rig,
     make_small,
     modulated,
@@ -60,6 +62,12 @@ from ._7 import (
     spy,
     step,
 )
+
+
+def here(panel) -> bool:
+    """Does the pad the panel draws read the deck it shows (the pad read's ``here``)?"""
+    c = ui_client.of(panel)
+    return c.api.pad(c.me)["here"]
 
 
 def at(deg: float, r: float = 1.0) -> tuple[float, float]:
@@ -412,7 +420,7 @@ def a_chase_commit_comes_through_a_visit_with_nothing_turned(rig):
 
 
 def a_chase_held_into_a_visit_keeps_its_ledger_too(rig):
-    node, pid, _route = modulated(rig)
+    node, pid, _route = let_through(rig)
     deck, p = rig.one, rig.one.reg[pid]
     settle(deck)
     deck.reg.base_chase(True)
@@ -574,11 +582,11 @@ def a_pad_on_the_other_deck_moves_no_face_here(tmp_path, monkeypatch):
         dev = devices.PadDevice("pad", None, ctx, io=pad)
         dev.point(where)
         r.panel.devices = devices.DeviceRegistry(devices=[dev], ctx=ctx)
-        assert r.panel.pad_reads_here()
+        assert here(r.panel)
         pane(r.panel, pad)
         assert any(faces[-1][0]) or any(faces[-2][0])
         where.deck = SimpleNamespace(reg=Registry(), router=None)
-        assert not r.panel.pad_reads_here()
+        assert not here(r.panel)
         pane(r.panel, pad)
         assert faces[-1][0] == [0.0] * gp.DIAL and faces[-2][0] == [0.0] * gp.DIAL
 

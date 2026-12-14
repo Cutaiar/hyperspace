@@ -127,7 +127,7 @@ def rows(tmp_path, monkeypatch):
         d = Driver(step=lambda: frame(r.panel))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
-        r.reg["ui.page"].set(PAGE_KEYS.index("output"))
+        r.panel.go_page(PAGE_KEYS.index("output"))
         d.run(d.wait(3))
         r.d = d
         yield r
@@ -327,7 +327,7 @@ def test_names_survive_plug_order_and_twins_come_and_go_as_one_memory(macs, tmp_
         d = Driver(step=lambda: frame(r.panel))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
-        r.reg["ui.page"].set(PAGE_KEYS.index("output"))
+        r.panel.go_page(PAGE_KEYS.index("output"))
         d.run(d.wait(3))
         assert run.opened == {"TV": "output.1", "Built-in": CONTROL}
         scr.append(TV_RIGHT)                # the second plugged in: "TV" is "TV #1" now

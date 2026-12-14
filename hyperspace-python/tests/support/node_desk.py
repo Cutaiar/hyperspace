@@ -2,7 +2,8 @@
 
 import pytest
 
-from hyperspace import devices, node_desk, nodemode, undo
+from hyperspace import devices, node_desk, nodemode, surface, ui_client, undo
+from hyperspace.pointer import Pointer
 from support.meta_controller import DESK, _pointed
 from support.undo import boot
 
@@ -39,3 +40,17 @@ def pick_node(deck, want: int = 4) -> tuple[str, list[str]]:
         if len(params) >= want and not any(b.target in params for b in deck.table.bindings):
             return n, params
     raise AssertionError("no node with params in the patch")
+
+
+def client_on(rig, deck=None) -> ui_client.PanelClient:
+    """A panel's client of the control API over `rig`'s meta controller, its
+    pointer on `deck` (deck 1 when None); what it sends lands at its next
+    `frame`."""
+    api = surface.Surface(meta=rig.meta)
+    return ui_client.PanelClient(api, surface.ClientsDevice(api), Pointer(deck or rig.one), lands=True)
+
+
+def controller(rig, node: str, role: str = DESK, deck=None) -> dict:
+    """Controller `role` as the node mode read of `node` gives it."""
+    client = client_on(rig, deck)
+    return next(c for c in client.node_mode(node)["controllers"] if c["role"] == role)

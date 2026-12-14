@@ -54,7 +54,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
-from .library import PLAYLIST_KIND, PLAYLIST_VERSION, PLAYLISTS, LibraryError
+from .library import PLAYLIST_KIND, PLAYLIST_VERSION, PLAYLISTS, LibraryError, slug
 
 SCHEMA = f"{PLAYLIST_KIND}/{PLAYLIST_VERSION}"
 DEFAULT_DWELL_S = 300.0   # a new look every five minutes
@@ -192,6 +192,21 @@ class Playing:
         if self.on:
             self.load_at = self.fade_at = SOON
         return True
+
+    def new(self, name: str) -> bool:
+        """A new, empty list called `name`, written and opened. A name that resolves to a
+        list there is (`Cart!` is `cart`) is refused and said: writing it would empty that
+        list. True when it was written and opened."""
+        name = name.strip()
+        if slug(name) in self.lib._taken(PLAYLISTS):
+            self.lib.say(warning=f"there is already a list called {name}: choose it, or another name")
+            return False
+        try:
+            save(self.lib, Playlist(name))
+        except LibraryError as e:
+            self.lib.say(warning=str(e))
+            return False
+        return self.select(name)
 
     def play(self) -> None:
         """Start: the next entry loads and fades at once, and on from there."""

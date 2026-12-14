@@ -48,6 +48,20 @@ def test_the_render_sides_scene_is_the_real_renderer_drawing_a_picture(ctx):
     assert not scene.timed
 
 
+def test_a_finish_timed_pass_counts_its_wall_time_and_an_untimed_one_zero(ctx):
+    timer = C.FinishTimer(ctx)
+    tex = ctx.texture((64, 32), 4)
+    fbo = ctx.framebuffer(color_attachments=[tex])
+    for _ in range(3):
+        with timer.time("clear"):
+            fbo.clear(0.2, 0.3, 0.4, 1.0)
+            time.sleep(0.002)
+        timer.end_frame(["clear", "idle"])
+    assert len(timer._ms["clear"]) == 3 and min(timer._ms["clear"]) >= 2.0
+    assert timer._ms["idle"] == [0.0, 0.0, 0.0]
+    assert isinstance(C.timer(ctx, "finish"), C.FinishTimer)
+
+
 def test_shared_memory_hands_the_newest_picture_top_row_first():
     name = f"ps-test-{time.monotonic_ns() % 10**9}"
     ring = C.ShmRing(name, (4, 2), create=True)
@@ -90,6 +104,27 @@ def test_s3_sends_through_the_apps_readback_and_arrives_with_its_stamp(ctx):
         if inp is not None:
             inp.close()
         out.close()
+
+
+@pytest.mark.skipif(not C.MACOS, reason="IOSurface needs macOS")
+def test_s2_sends_two_pictures_from_one_context_and_a_lookup_reads_the_stamp(ctx):
+    onair = T.out("s2", "a", ctx, (64, 32))
+    thumbs = T.out("s2", "b", ctx, (32, 16), direct=True)
+    tex = ctx.texture((64, 32), 4)
+    fbo = ctx.framebuffer(color_attachments=[tex])
+    C.stamp(fbo, (64, 32), 77)
+    onair.publish(tex, fbo)
+    C.stamp(thumbs.fbo, (32, 16), 78)
+    thumbs.publish(None, thumbs.fbo)
+    from hyperspace.media_tex import MediaTextures
+
+    media, got = MediaTextures(ctx), []
+    for desc in (onair.desc, thumbs.desc):
+        f = T.inp("s2", desc, ctx).frame()
+        reader = C.StampReader(ctx)
+        out = media.texture(str(desc["iosurface"]), f)
+        got += [seq for _ in range(C.LAG + 1) for seq, _t in reader.issue(out, 0)][:1]
+    assert got == [77, 78]
 
 
 # ---------------------------------------------------------------- the driver
@@ -144,7 +179,8 @@ def test_a_cell_that_failed_is_said_and_left_out_of_the_tables():
 
 def _args(**kw):
     a = {"options": "none,s1,s2,s3", "readers": "1,2", "repeat": 2, "frames": 8, "warm": 2,
-         "out": "64x36", "canvas": "64x36", "scene": "none", "window": "off", "json": None,
+         "out": "64x36", "canvas": "64x36", "scene": "none", "window": "off", "timing": "query",
+         "json": None,
          "report": None}
     a.update(kw)
     return SimpleNamespace(**a)

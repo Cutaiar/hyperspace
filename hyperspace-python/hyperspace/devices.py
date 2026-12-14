@@ -103,6 +103,7 @@ from typing import Any, Protocol, runtime_checkable
 import numpy as np
 
 from . import bodytrack, crops, skeleton
+from .pads.models import PLAYER_LIGHTS
 from .players import THERE, UNLISTED, UNPLUGGED
 
 # the open-retry schedule — midi.Ports' (RECONNECT_S, RECONNECT_FAST,
@@ -751,6 +752,7 @@ class PadDevice(Base):
         rows name it — qualified for every pad but the primary
         (``axis@p2:LX``), as `MidiDevice.sources` does for a desk."""
         from . import gamepad as g
+        from .pads import lanes, models
         q = self.qualifier
 
         def sc(s: str) -> str:
@@ -761,8 +763,7 @@ class PadDevice(Base):
             return model is None or model.has_control(n)
         axes = [Port(n, lb, rest=r, bipolar=n in g.STICKS,
                      group="sticks" if n in g.STICKS else "triggers", scheme=sc("axis"))
-                for n, lb, r in zip(g.AXES, g.AXIS_LABELS, g.AXIS_RESTS, strict=True) if has(n)]
-        from .pads import models
+                for n, lb, r in zip(g.AXES, lanes.AXIS_LABELS, g.AXIS_RESTS, strict=True) if has(n)]
         pairs = [Port(f"{a}/{b}", models.pair_label(model, a, b), rest=0.5, bipolar=True,
                       group="pairs", scheme=sc(g.PAIR_SCHEME))
                  for a, b in models.natural_pairs(model)]
@@ -1091,8 +1092,6 @@ SINK_CAP = {"light.hue": "light", "light.level": "light", "light.white": "light"
             "rumble.low": "rumble", "rumble.high": "rumble",
             "trigger.left": "triggers", "trigger.right": "triggers",
             "players": "players", "mic": "mic"}
-# the light bar by the pad's place, as a PlayStation colours its pads
-PLAYER_LIGHTS = ((0, 0, 255), (255, 0, 0), (0, 255, 0), (255, 0, 255), (0, 255, 255))
 TRIGGER_START = 0.15     # where a sink's resistance starts in the trigger's travel
 
 
@@ -2224,6 +2223,15 @@ class DeviceRegistry:
         None when none is open."""
         return next((d.io for d in self.devices
                      if d.kind == kind and getattr(d, "io", None) is not None), None)
+
+    def hands_tracker(self, role: str | None = None):
+        """The open hands tracker (`HandsIO`) a hands node follows: the
+        device listed under `role`, if it is a hands device, else none;
+        `role` None, the first hands device (one is all the room lists)."""
+        if role is None:
+            return self.adapter("hands")
+        d = next((d for d in self.devices if d.role == role), None)
+        return getattr(d, "io", None) if d is not None and d.kind == "hands" else None
 
     def live_adapter(self, kind: str):
         """The first open adapter of `kind` that has its hardware now (its

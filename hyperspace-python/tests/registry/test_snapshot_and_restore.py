@@ -77,7 +77,7 @@ def test_snapshot_by_part_partitions_the_whole_and_the_meta_flag_keeps_files_who
     assert "tempo.bpm" in sess and "band.analyzer.dyn" in sess and "lfo.1.depth" in perf
     # a hands node's look and a cloud's are the loadable patch's, declared as
     # the graph names the node; the mirror is the tracker's, the room's
-    assert "hands.1.alpha" not in whole and part_of_id("hands.1.alpha") == "patch"
+    assert "hands.1.on" not in whole and part_of_id("hands.1.on") == "patch"
     assert "cloud.1.size" not in whole and part_of_id("cloud.1.size") == "patch"
     assert "hands.mirror" in sess and "hands.mirror" not in perf
     assert part_of_id("hands.2.on") == "patch" and part_of_id("hands.smooth") == "shared_meta"

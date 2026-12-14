@@ -221,7 +221,7 @@ def test_a_missing_busy_or_silent_sensor_is_said_and_tried_again(monkeypatch):
     try:
         assert until(lambda: d.status == "error: the Kinect went away")
         d.poll(1 / 60, 1.0)
-        assert d.cloud is None and first.closed.is_set()
+        assert d.cloud is None and until(first.closed.is_set)     # the worker closes it after saying
         assert until(lambda: d.status == "connected")
         d.poll(1 / 60, 2.0)
         assert d.cloud.frame == 1                 # ids count on, so the GPU takes it

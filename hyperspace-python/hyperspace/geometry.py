@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 import numpy as np
 from numpy.random import default_rng
 
+from .paramspec import PLANE_NAMES, PLANES
+
 PHI = (1 + math.sqrt(5)) / 2
 IP1 = 1 / PHI
 IP2 = 1 / (PHI * PHI)
@@ -1458,7 +1460,7 @@ class Form:
     sym: str
     build: object = field(repr=False)
     dims: int = 4                 # 4: has a w; 3: w = 0, the W planes leave it alone
-    family: str = ""              # the catalog's group: "", or e.g. "Platonic"
+    family: str = ""              # its family in the catalog's tree (`catalog.TREE`)
     layers: tuple = ()            # a compound shape's layers (Layer), empty for one shape
 
     def __post_init__(self) -> None:
@@ -1828,28 +1830,6 @@ SHAPES = [
           _build_spun_trefoil, family="Knots in 4D"),
 ]
 
-# The Shape menu (ui.Panel._shape_combo): sections, each a run of
-# families, every shape in exactly one. The index stays the shape's
-# identity; only the menu orders by kind.
-MENU = (
-    ("4D", ("Regular polytopes", "5-cell family", "Tesseract family", "24-cell family",
-            "600-cell family", "Catalan duals", "Star polychora", "Prisms and pyramids",
-            "Surfaces and fibrations", "Knots in 4D", "4D fractals")),
-    ("3D", ("Surfaces", "Knots and links", "Platonic solids", "Archimedean solids",
-            "Catalan solids", "Star polyhedra", "Compounds", "Mathematical toys", "Fractals",
-            "Vector marks")),
-    ("Compound shapes", ("Compound shapes",)),
-)
-
-
-def menu() -> list[tuple[str, str, list[int]]]:
-    """(section, family, shape indices in index order) for every family of
-    MENU that has shapes, in MENU's order."""
-    return [(sec, fam, [i for i, s in enumerate(SHAPES) if s.family == fam])
-            for sec, fams in MENU for fam in fams
-            if any(s.family == fam for s in SHAPES)]
-
-
 _cache: dict[int, dict] = {}
 
 # The per-shape caches (geom, faces, face_triangles, face_uvs) are filled
@@ -1940,11 +1920,6 @@ def _compound_style(parts, n: int, m: int, nf: int) -> dict:
 
 # ------------------------------------------------------------- transforms
 
-# the six rotation planes, in the reference's order: the name the panel,
-# the registry (params.PLANES) and the routing table use, and the two
-# axes it turns. One table, so the names can never drift from the maths.
-PLANES = [("XY", 0, 1), ("XZ", 0, 2), ("YZ", 1, 2), ("XW", 0, 3), ("YW", 1, 3), ("ZW", 2, 3)]
-PLANE_NAMES = [name for name, _, _ in PLANES]
 RATE = [0.62, 0.47, 0.31, 1.00, 0.79, 0.55]
 CAM3 = 3.4
 

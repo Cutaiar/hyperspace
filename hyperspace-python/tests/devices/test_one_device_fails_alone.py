@@ -12,9 +12,10 @@ from support.midi import cc
 from support.pads_hid import EDGE
 
 import hyperspace.gamepad as gp
-from hyperspace import apc40, devices, ui
+from hyperspace import apc40, devices
 from hyperspace.hands import HandSettings
 from hyperspace.pads import hid
+from hyperspace.surface import status
 
 
 class Fake(devices.Base):
@@ -244,7 +245,7 @@ def test_a_desk_missing_at_launch_is_lost_its_rows_wait_and_it_comes_up_with_its
     r = build(entries(), plug=())
     apc, launch = r.devices.get("apc40"), r.devices.get("launch")
     assert (apc.status, launch.status) == ("lost", "lost")
-    assert [ln.split("  ·  ")[2] for ln in ui.device_lines(r.devices)] == ["lost", "lost"]
+    assert [ln.split("  ·  ")[2] for ln in status.device_lines(r.devices)] == ["lost", "lost"]
     n = len(apc.io.bindings)
     assert n > 100                                    # the desk's rows wait in the table
     frame(r)

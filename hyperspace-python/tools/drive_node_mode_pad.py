@@ -165,17 +165,18 @@ def script(d, panel):
     assert abs(p.eff_norm - 0.5) < 0.02, "the look did not come back on release"
 
     # the pad window says what it holds, in the node mode's own colour
-    panel.reg["ui.pad_diagram"].set(True)
+    panel.pad_diagram = True
     yield from d.wait(3)
     st = ui_pad._state(panel)
-    assert len(st.get("filled", ())) == len(rows)
+    filled = ui_pad._read(panel)["filled"]
+    assert filled == len(rows)
     word = rows[0].words
-    said = ui_pad.rows(table, MODEL, ROLE)["axis:LX"]
-    say(f"the window: {len(st['filled'])} filled, LX says {word!r}; words on its map: "
+    said = ui_pad.mapped(panel)["axis:LX"]
+    say(f"the window: {filled} filled, LX says {word!r}; words on its map: "
         f"{any(word in w for w in st.get('labels', ()))}")
-    assert said is rows[0]
+    assert said.target == rows[0].target and said.words == word and said.node is not None
     assert not ui_pad._stick_quiet(panel, "axis:LX")
-    panel.reg["ui.pad_diagram"].set(False)
+    panel.pad_diagram = False
     yield from d.wait(2)
 
     # leave, by the chip that says so: the route comes back, unedited, and the view its stick

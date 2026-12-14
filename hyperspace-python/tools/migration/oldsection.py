@@ -50,12 +50,12 @@ from hyperspace.graph import (
     GONE_IN_A_WIRED_FRAME,
     GROUND,
     GROUND_ONLY_INTO_OUTPUTS,
+    GUIDE_TAKES_HANDS,
     HANDMASK_TAKES_HANDS,
     IMAGE,
     KEY_NOT_A_NODE,
     KEYS_KEY,
     KNOB_FIELDS_MOST,
-    LAYER_TAKES_HANDS,
     LOOP_FACES,
     LOOP_PLAIN,
     MASK,
@@ -126,15 +126,21 @@ HISTORY_OF = ("scene", "scene+hands")
 # where an old frame drew the hands geometry: its own layer, laid on at the
 # outputs or before the effects, or inside the scene
 HANDS_IN = ("layer", "scene")
+# how an old entry drew a hands node: solid, or its parts' edges
+OLD_DRAWS = ("solid", "lines")
 # the channels an old file's `media.<c>` names (`NEW_IDS`): its eight
 OLD_CHANNELS = "abcdefgh"
 # an old wired frame's kinds beyond today's: its look-back is a frame kind,
 # its echoes declared by entries; what a look-back makes and takes, and what
 # its frames are (a ring's read, no input). A look-back records `capture` in
 # a frame of the oldest wired words (`split_lookback` rewrites it)
-FRAME_KINDS = (*G.FRAME_KINDS, LOOKBACK)
+# an old wired frame's hands layer, `hands.<n>.layer`: the hands drawn
+# alone, which `handsnodes` makes a scene of their own
+OLD_LAYER = "layer"
+_OLD_LAYER_W = re.compile(r"hands\.[1-9][0-9]*\.layer")
+FRAME_KINDS = (*G.FRAME_KINDS, OLD_LAYER, LOOKBACK)
 NUMBERED_FRAME_KINDS = (*G.NUMBERED_FRAME_KINDS, LOOKBACK)
-DECLARED = (*G.DECLARED, "echo", LOOKBACK)
+DECLARED = (*G.DECLARED, OLD_LAYER, "echo", LOOKBACK)
 SINK_PORTS = (*G.SINK_PORTS, "lookback.capture")
 # the kinds whose input ports end a path in an unwired section — what a
 # picture is for (`reaches`)
@@ -178,8 +184,9 @@ _GHOST = re.compile(rf"ghost(?:\.{_INSTANCE})?")
 _OUTPUT = re.compile(r"output\.[1-9][0-9]*")
 _MEDIA = re.compile(rf"media\.[{OLD_CHANNELS}]")
 _NUMBERED = re.compile(r"(composite|switch|delay|resize)\.[1-9][0-9]*")
-WIRED_MAKES = {**G.WIRED_MAKES, LOOKBACK: IMAGE, "echo": IMAGE}
+WIRED_MAKES = {**G.WIRED_MAKES, OLD_LAYER: IMAGE, LOOKBACK: IMAGE, "echo": IMAGE}
 WIRED_TAKES = {**G.WIRED_TAKES,
+               OLD_LAYER: {"hands": GEOMETRY},
                # an old output's four ports: its picture, the hands laid
                # over it, their guide, and the scene's depth for a layer
                # laid depth-aware (`outputports` makes them composites)
@@ -190,19 +197,23 @@ WIRED_TAKES = {**G.WIRED_TAKES,
 
 @dataclass(frozen=True)
 class OldHandsAt(HandsAt):
-    """A hands node of an old section: `graph.HandsAt` and where the old
-    frame drew it (`into`: `HANDS_IN`)."""
+    """A hands node of an old section: `graph.HandsAt`, where the old
+    frame drew it (`into`: `HANDS_IN`) and how (`draw`: `OLD_DRAWS`, its
+    entry's, which `handsnodes` makes the node's param)."""
 
     into: str = "layer"
+    draw: str = "solid"
 
     def __post_init__(self) -> None:
         super().__post_init__()
         if self.into not in HANDS_IN:
             raise ValueError(f"hands {self.n} into {self.into!r}: one of {', '.join(HANDS_IN)}")
+        if self.draw not in OLD_DRAWS:
+            raise ValueError(f"hands {self.n} draw {self.draw!r}: one of {', '.join(OLD_DRAWS)}")
 
     def live(self) -> HandsAt:
         """The hands node as a wired frame holds it."""
-        return HandsAt(self.n, draw=self.draw)
+        return HandsAt(self.n)
 
 
 @dataclass(frozen=True)
@@ -344,7 +355,7 @@ class OldWiring:
         if not self.wired or self.placed:
             raise ValueError("an unwired or placed wiring is the words before the wired "
                              "frame: wire it by the migration (graphmigrate.wired_wiring)")
-        return G.Wiring(hands=tuple(HandsAt(h.n, draw=h.draw) for h in self.hands),
+        return G.Wiring(hands=tuple(HandsAt(h.n) for h in self.hands),
                         wires=self.wires, composites=self.composites,
                         slots=self.slots, keys=self.keys, clouds=self.clouds)
 
@@ -370,6 +381,8 @@ def wire_node_kind(name: Any, wired: bool = False) -> str | None:
         return "shape"
     if name == OLD_PATTERN:
         return "pattern"
+    if _OLD_LAYER_W.fullmatch(name):
+        return OLD_LAYER
     for kind, pat in (("echo", _ECHO_PIN), ("echo", _ECHO), (LOOKBACK, _LOOKBACK)):
         if pat.fullmatch(name):
             return kind
@@ -457,7 +470,7 @@ def takes_of(node: str, kind: str | None) -> dict[str, str]:
         base = {"image": IMAGE, "aux": IMAGE}
         made, takes = G.effect_ports(effect_of(node))
         return {**base, **takes} if made == IMAGE else base
-    if kind in (LOOKBACK, "echo", "output"):
+    if kind in (LOOKBACK, "echo", "output", OLD_LAYER):
         return WIRED_TAKES[kind]
     return G.takes_of(node, kind)
 
@@ -478,7 +491,7 @@ def makes_of(node: str, kind: str | None) -> str | None:
         return G.effect_ports(node)[0]
     if kind == "slot":
         return IMAGE
-    if kind in (LOOKBACK, "echo"):
+    if kind in (LOOKBACK, "echo", OLD_LAYER):
         return WIRED_MAKES[kind]
     return G.makes_of(node, kind)
 
@@ -810,7 +823,21 @@ def capture_name(lookback: str) -> str:
 # the kinds an old section's entries may be: today's, the hands with
 # `into`, an effect with a placement, the history, the look-back, the
 # ring's echoes, and the `copy` entry (refused in words)
-NODE_KINDS: dict[str, Any] = {**G.NODE_KINDS, "hands": _hands_entry, "effect": _effect_entry,
+@dataclass(frozen=True)
+class LayerAt(G._HandsPictureAt):
+    """An old wired frame's hands layer (`hands.<n>.layer`): the hands
+    drawn alone, to lay over a picture."""
+
+    KIND: ClassVar[str] = OLD_LAYER
+
+
+def _layer_entry(e: dict) -> LayerAt:
+    _entry_keys(e, OLD_LAYER, ("instance",))
+    return LayerAt(_instance(e))
+
+
+NODE_KINDS: dict[str, Any] = {**G.NODE_KINDS, OLD_LAYER: _layer_entry,
+                              "hands": _hands_entry, "effect": _effect_entry,
                               "history": _history_entry, LOOKBACK: _history_entry,
                               "echo": _echo_entry, "copy": _copy_entry}
 
@@ -1071,7 +1098,7 @@ def _wired_error(w: Wire, ctx: _WireCtx) -> str | None:
             and src_kind not in (DEPTH_PORT, GROUND)):
         return DEPTH_TAKES.format(dst=w.dst)
     if kind in ("layer", "guide") and port == "hands" and src_kind != "hands":
-        return LAYER_TAKES_HANDS.format(dst=w.dst)
+        return GUIDE_TAKES_HANDS.format(dst=w.dst)
     if kind == "handmask" and port == "hands" and src_kind != "hands":
         return HANDMASK_TAKES_HANDS.format(dst=w.dst)
     if kind == "bodymask" and port == "cloud" and src_kind != "cloud":

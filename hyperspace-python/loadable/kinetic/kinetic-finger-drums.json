@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/27",
+ "schema": "hyperspace.loadable/28",
  "name": "kinetic-finger-drums",
  "note": "Play it with your fingertips. Each thumb-to-finger pinch on the right hand is a drum: index bursts, middle splits the colours, ring doubles the picture, pinky floods it magenta and green. Hold the pinch and it sustains; let go and it rings out. A left pinch punches the camera in, a flick of the left hand flashes, and its height sets the spin.",
  "graph": {
@@ -16,6 +16,10 @@
    },
    {
     "kind": "composite",
+    "instance": 2
+   },
+   {
+    "kind": "scene",
     "instance": 2
    }
   ],
@@ -50,14 +54,14 @@
    },
    {
     "from": "hands.1",
-    "to": "hands.1.layer.hands"
+    "to": "scene.2.geometry"
    },
    {
     "from": "zoomblur.1.slot.1",
     "to": "composite.1.under"
    },
    {
-    "from": "hands.1.layer",
+    "from": "scene.2",
     "to": "composite.1.over"
    },
    {
@@ -80,7 +84,8 @@
  },
  "values": {
   "hands.1.on": true,
-  "hands.1.alpha": 0.35,
+  "composite.1.over_alpha": 0.35,
+  "composite.2.over_alpha": 0.35,
   "shape.1.form": 10,
   "shape.1.points": false,
   "shape.1.speed": 0.2,
@@ -248,7 +253,7 @@
    "name": "hands overlay",
    "nodes": [
     "render:hands.1",
-    "render:hands.1.layer",
+    "render:scene.2",
     "render:composite.1",
     "render:hands.1.guide",
     "render:composite.2"

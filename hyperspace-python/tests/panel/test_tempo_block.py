@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 from imgui_bundle import imgui
 
-from hyperspace import linkfollow, ui_graph, ui_tempo
+from hyperspace import idle_lights, linkfollow, ui_graph, ui_tempo
+from hyperspace.surface.tempo import reading
 from hyperspace.tempo import GAP, METERS, Clock
 
 from ._3 import pane  # noqa: F401
@@ -15,7 +16,7 @@ def test_the_pad_taps_on_the_press_not_the_release(pane):  # noqa: F811
     r, d = pane
     d.run(d.move(ui_tempo.TAP), d.press(True))
     assert len(r.clock.taps) == 1
-    assert ui_tempo.pressed(r.clock, held=True)
+    assert ui_tempo.pressed(reading(r.clock), held=True)
     d.run(d.press(False), d.park())
     assert len(r.clock.taps) == 1
 
@@ -89,16 +90,16 @@ def test_the_bars_segments_fill_the_foot_with_a_wider_gap_where_a_group_starts(n
 def test_the_pad_says_the_burst_and_lights_for_a_tap_from_anywhere():
     c = Clock(bpm=120.0, now=lambda: 0.0)
     c.tick(1.0)
-    assert ui_tempo.burst_words(c) == "BPM" and not ui_tempo.pressed(c)
+    assert ui_tempo.burst_words(reading(c)) == "BPM" and not ui_tempo.pressed(reading(c))
     c.tap()                                      # the key's B or the APC: the same clock
-    assert ui_tempo.pressed(c) and ui_tempo.burst_words(c) == "1 tap"
+    assert ui_tempo.pressed(reading(c)) and ui_tempo.burst_words(reading(c)) == "1 tap"
     c.tick(1.5)
     c.tap()
-    assert ui_tempo.burst_words(c) == "2 taps"
+    assert ui_tempo.burst_words(reading(c)) == "2 taps"
     c.tick(1.5 + ui_tempo.PRESS_S)
-    assert not ui_tempo.pressed(c)
+    assert not ui_tempo.pressed(reading(c))
     c.tick(1.5 + GAP + 0.01)
-    assert ui_tempo.burst_words(c) == "BPM"
+    assert ui_tempo.burst_words(reading(c)) == "BPM"
     assert ui_tempo.bpm_parts(c.bpm) == ("120", ".0")
 
 
@@ -153,20 +154,20 @@ def test_the_link_row_links_the_clock_says_what_it_hears_and_unlinks(pane,  # no
         return made[-1]
 
     monkeypatch.setattr(linkfollow, "Follower", follower)
-    monkeypatch.setattr(ui_tempo.idle_lights, "AppWatch", lambda names: None)
+    monkeypatch.setattr(idle_lights, "AppWatch", lambda names: None)
     pad, row = d.rects[ui_tempo.TAP], d.rects[ui_tempo.LINK]
     assert row[1] > pad[3] and row[0] == pytest.approx(pad[0])   # under the pad, its left
-    assert ui_tempo.link_words(r.clock) == ui_tempo.LINK_WORDS
+    assert ui_tempo.link_words(reading(r.clock)) == ui_tempo.LINK_WORDS
     d.run(d.click(ui_tempo.LINK), d.park())
     assert r.clock.link is made[0]
-    assert ui_tempo.link_words(r.clock) == "Listening for Link…"
+    assert ui_tempo.link_words(reading(r.clock)) == "Listening for Link…"
     d.run(d.click(ui_tempo.LINK), d.park())
     assert r.clock.link is None and made[0].mcast is None
 
 
 def test_linked_the_pad_says_link_where_it_said_tap():
     c = Clock(bpm=120.0, now=lambda: 0.0)
-    assert not ui_tempo.linked(c)
+    assert not ui_tempo.linked(reading(c))
 
     class Session:
         linked = True
@@ -175,6 +176,12 @@ def test_linked_the_pad_says_link_where_it_said_tap():
             return 128.0, t * 128 / 60
 
     c.link = Session()
-    assert ui_tempo.linked(c)
+    assert ui_tempo.linked(reading(c))
     c.tick(1.0)
     assert c.bpm == 128.0
+
+
+@pytest.mark.parametrize("position, sign, norm", [(50, 1, 0.51), (50, -1, 0.49), (100, 1, 1.0),
+                                                  (0, -1, 0.0)])
+def test_a_nudge_step_asks_for_one_detent_held_to_the_ends(position, sign, norm):
+    assert ui_tempo.nudge_norm(position, 100, sign) == pytest.approx(norm)

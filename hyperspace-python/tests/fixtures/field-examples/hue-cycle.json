@@ -1,10 +1,11 @@
 {
- "schema": "hyperspace.loadable/27",
+ "schema": "hyperspace.loadable/28",
  "name": "hue-cycle",
  "note": "Hue cycle, taken apart: Hue turn turns the hues by its clock, and its bands are field nodes \u2014 a diagonal Line and Rings, mixed by two Scales, added, \u00d7 Spread (a third Scale) \u2014 wired into its Turn. The sub band pumps the bands' \u00d7; the right hand's height turns the hues.",
  "values": {
   "hands.1.on": true,
-  "hands.1.alpha": 0.35,
+  "composite.1.over_alpha": 0.35,
+  "composite.2.over_alpha": 0.35,
   "shape.1.form": 55,
   "shape.1.faces": true,
   "pattern.1.mode": 2,
@@ -63,7 +64,8 @@
   {"kind": "effect", "file": "scale", "instance": 3},
   {"kind": "camera"},
   {"kind": "composite"},
-  {"kind": "composite", "instance": 2}
+  {"kind": "composite", "instance": 2},
+  {"kind": "scene", "instance": 2}
  ],
  "wires": [
   {"from": "line.1.slot.1", "to": "scale.1.slot.1.image"},
@@ -75,16 +77,16 @@
   {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "pattern.1", "to": "shape.1.faces"},
-  {"from": "hands.1", "to": "hands.1.layer.hands"},
+  {"from": "hands.1", "to": "scene.2.geometry"},
   {"from": "scene", "to": "hueturn.1.slot.1.image"},
   {"from": "hueturn.1.slot.1", "to": "composite.1.under"},
-  {"from": "hands.1.layer", "to": "composite.1.over"},
+  {"from": "scene.2", "to": "composite.1.over"},
   {"from": "hands.1", "to": "hands.1.guide.hands"},
   {"from": "composite.1", "to": "composite.2.under"},
   {"from": "hands.1.guide", "to": "composite.2.over"},
   {"from": "composite.2", "to": "output.all.image"}
  ]},
  "groups": [
-  {"id": "group.1", "name": "hands overlay", "nodes": ["render:hands.1", "render:hands.1.layer", "render:composite.1", "render:hands.1.guide", "render:composite.2"], "open": false}
+  {"id": "group.1", "name": "hands overlay", "nodes": ["render:hands.1", "render:scene.2", "render:composite.1", "render:hands.1.guide", "render:composite.2"], "open": false}
  ]
 }

@@ -3,10 +3,12 @@ pictures, in place of the nested effects ▸ submenu.
 
 The right-click picker's **effects…** (and a picture cable's **insert ▸
 effects…**) opens this dialog over the canvas: a search box and a tile per
-effect file, each the test card through that effect at its defaults
-(`previews.EffectPreviews`, made by the renderer at its frames' ends),
-grouped by family (`previews.families`: the file's `@family`, else its
-`@order` band — data, not a list here). Hovering a tile plays its loop and
+effect file, each the test card through that effect at its defaults,
+grouped by family (the file's `@family`, else its `@order` band — data,
+not a list here). The files, their families and the search are the
+engine's (`Surface.effects`), and each tile's picture is asked for by name
+(`Surface.picture`), both through the panel's client (`ui_client`).
+Hovering a tile plays its loop and
 says its tip at the foot; a click adds the effect exactly as the menu's row
 did (`ui_graph` hands the action in: `add_render` unwired where the menu
 opened, `insert_effect` spliced into the cable). Enter takes the first tile
@@ -25,15 +27,14 @@ page's state (`st[KEY]`), never in a file, never an undo step.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Iterable
-from types import SimpleNamespace as NS
+from collections.abc import Callable
 from typing import Any
 
 from imgui_bundle import imgui
 
-from . import previews as pv
-from . import ui
+from . import ui, ui_client
 from .dkit.tokens import DARK, RADII, SPACE, rgba
+from .surface.pictures import EFFECT, EFFECT_H, EFFECT_W
 
 KEY = "graph.effects"               # the popup's id, and the page state's key
 SEARCH = "effects.search"           # the search box's id (after ##: the driver's handle)
@@ -46,7 +47,7 @@ NO_MATCH = "No effect matches"
 AUX_BADGE = "aux"   # on the tile of an effect that reads a second picture (`EffectSpec.aux`)
 
 # a tile: the preview at its own size, one line of label under it
-TILE_W, PIC_H = float(pv.PREVIEW_W), float(pv.PREVIEW_H)
+TILE_W, PIC_H = float(EFFECT_W), float(EFFECT_H)
 LABEL_H = SPACE[8]                  # the label's line under the picture
 TILE_H = PIC_H + LABEL_H
 GAP = SPACE[3]                      # between tiles
@@ -81,24 +82,6 @@ def state(st: dict) -> dict | None:
     return st.get(KEY)
 
 
-def specs_of(files: Iterable[str], known: dict | None) -> list[Any]:
-    """An effect spec per file the menu would list (`files`): the file's
-    own (`known`, the show's `FxState.files`) or, without one, its name as
-    its label — a tile for every file the old submenu had a row for."""
-    known = known or {}
-    return [known.get(f) or NS(name=f, label=f, tip="", order=50, family="")
-            for f in files]
-
-
-def first_match(specs: list[Any], query: str):
-    """The file Enter takes: the first tile the search leaves whose label
-    answers it (a tip that mentions waves is not the Wave), else the first
-    tile; None when it leaves none."""
-    tiles = [s for _, group in pv.families(specs, query) for s in group]
-    named = [s for s in tiles if pv.matches(NS(label=s.label), query)]
-    return (named or tiles)[0].name if tiles else None
-
-
 def columns(width: float) -> int:
     """How many tiles fit across `width` px of dialog body (1 … MAX_COLS)."""
     return max(1, min(MAX_COLS, int((width + GAP) // (TILE_W + GAP))))
@@ -106,16 +89,18 @@ def columns(width: float) -> int:
 
 # ---------------------------------------------------------------- drawing
 
-def draw(st: dict, specs: list[Any], on_pick: Callable[[str], object],
-         cache: Any = None, now: float | None = None) -> str | None:
+def draw(st: dict, panel, on_pick: Callable[[str], object],
+         now: float | None = None) -> str | None:
     """The picker this frame, if asked for: opened on the first frame, drawn
     while open, its state dropped once closed. `on_pick(file)` adds the
-    effect (the menu row's action); `cache` the renderer's previews (None:
-    tiles with their names only, as in a test rig). Returns the file
-    picked this frame, or None. Draw it where GRAPH draws its menus (the
-    node editor suspended: screen pixels)."""
+    effect (the menu row's action). The tiles and their pictures come through
+    `panel`'s client: a tile not made yet (or with no renderer, as in a test
+    rig) shows its name only. Returns the file picked this frame, or None.
+    Draw it where GRAPH draws its menus (the node editor suspended: screen
+    pixels)."""
     s = state(st)
-    if s is None:
+    client = ui_client.of(panel)
+    if s is None or client is None:
         return None
     if s.pop("open", False):
         imgui.open_popup(KEY)
@@ -139,7 +124,7 @@ def draw(st: dict, specs: list[Any], on_pick: Callable[[str], object],
              | imgui.WindowFlags_.no_scrollbar)
     if imgui.begin_popup(KEY, flags):
         s["up"] = True                      # (drawn this frame: what a test reads)
-        picked = _body(s, specs, cache, now, h)
+        picked = _body(s, client, now, h)
         if picked is None and imgui.is_key_pressed(imgui.Key.escape):
             imgui.close_current_popup()
         imgui.end_popup()
@@ -150,7 +135,7 @@ def draw(st: dict, specs: list[Any], on_pick: Callable[[str], object],
     return picked
 
 
-def _body(s: dict, specs: list[Any], cache, now: float, h: float) -> str | None:
+def _body(s: dict, client, now: float, h: float) -> str | None:
     """The search, the tiles by family, the foot. Returns a picked file."""
     picked = None
     imgui.push_style_var(imgui.StyleVar_.frame_padding,
@@ -161,9 +146,10 @@ def _body(s: dict, specs: list[Any], cache, now: float, h: float) -> str | None:
         imgui.set_keyboard_focus_here()
     _, s["query"] = imgui.input_text_with_hint(f"##{SEARCH}", SEARCH_HINT, s["query"])
     imgui.pop_style_var(2)
-    groups = pv.families(specs, s["query"])
+    read = client.effects(s["query"]) or {"families": [], "first": None}
+    groups = read["families"]
     if imgui.is_key_pressed(imgui.Key.enter) or imgui.is_key_pressed(imgui.Key.keypad_enter):
-        picked = first_match(specs, s["query"])
+        picked = read["first"]
         if picked is not None:
             imgui.close_current_popup()
             return picked
@@ -178,31 +164,30 @@ def _body(s: dict, specs: list[Any], cache, now: float, h: float) -> str | None:
             imgui.text_colored(ui.FAINT, NO_MATCH)
         for family, group in groups:
             ui._micro(family)
-            for i, spec in enumerate(group):
+            for i, tile in enumerate(group):
                 if i % cols:
                     imgui.same_line(0, GAP)
-                got, over = _tile(spec, cache, s.get("hover"), now)
-                shown.append(spec.name)
+                got, over = _tile(tile, client, now)
+                shown.append(tile["name"])
                 if over:
-                    hover = spec.name
+                    hover = tile["name"]
                 if got:
-                    picked = spec.name
+                    picked = tile["name"]
             imgui.dummy(imgui.ImVec2(0, SPACE[2]))
     imgui.end_child()
     s["hover"] = hover
-    _foot(s, specs, hover)
-    if cache is not None:
-        cache.want(shown, loop=hover)
+    _foot(s, [t for _, group in groups for t in group], hover)
+    client.ask_pictures(EFFECT, shown, play=hover)
     if picked is not None:
         imgui.close_current_popup()
     return picked
 
 
-def _tile(spec, cache, hover: str | None, now: float) -> tuple[bool, bool]:
+def _tile(tile: dict[str, Any], client, now: float) -> tuple[bool, bool]:
     """One tile: the whole of it the click target, the preview (its loop
     while hovered), the label under it. (clicked, hovered)."""
     p0 = imgui.get_cursor_screen_pos()
-    clicked = imgui.invisible_button(f"##{TILE.format(spec.name)}",
+    clicked = imgui.invisible_button(f"##{TILE.format(tile['name'])}",
                                      imgui.ImVec2(TILE_W, TILE_H))
     over = imgui.is_item_hovered()
     dl = imgui.get_window_draw_list()
@@ -210,19 +195,18 @@ def _tile(spec, cache, hover: str | None, now: float) -> tuple[bool, bool]:
     b = imgui.ImVec2(p0.x + TILE_W, p0.y + TILE_H)
     dl.add_rect_filled(a, b, ui.u32(imgui.ImVec4(*CARD)), RADII["md"])
     pic_b = imgui.ImVec2(p0.x + TILE_W, p0.y + PIC_H)
-    got = cache.picture(spec.name, now if over else None) if cache is not None else None
+    got = client.picture(EFFECT, tile["name"], now if over else None)
     if got is not None:
-        tex, uv0, uv1 = got
-        dl.add_image_rounded(imgui.ImTextureRef(tex.glo), a, pic_b, imgui.ImVec2(*uv0),
-                             imgui.ImVec2(*uv1), ui.u32(imgui.ImVec4(*WHITE)), RADII["md"],
+        dl.add_image_rounded(imgui.ImTextureRef(got["glo"]), a, pic_b, imgui.ImVec2(*got["uv0"]),
+                             imgui.ImVec2(*got["uv1"]), ui.u32(imgui.ImVec4(*WHITE)), RADII["md"],
                              imgui.ImDrawFlags_.round_corners_top)
-    if getattr(spec, "aux", False):             # it reads its aux: a warm disc is wired in here
+    if tile["aux"]:                             # it reads its aux: a warm disc is wired in here
         bw = imgui.calc_text_size(AUX_BADGE)
         b0 = imgui.ImVec2(p0.x + TILE_W - bw.x - 3 * SPACE[1], p0.y + SPACE[1])
         b1 = imgui.ImVec2(p0.x + TILE_W - SPACE[1], p0.y + SPACE[1] + bw.y + SPACE[1])
         dl.add_rect_filled(b0, b1, ui.u32(imgui.ImVec4(*GROUND)), RADII["sm"])
         dl.add_text(imgui.ImVec2(b0.x + SPACE[1], b0.y + SPACE[0.5]), ui.u32(ui.TEXT), AUX_BADGE)
-    label = ui.fit_text(spec.label, TILE_W - 2 * SPACE[2])
+    label = ui.fit_text(tile["label"], TILE_W - 2 * SPACE[2])
     tw = imgui.calc_text_size(label)
     dl.add_text(imgui.ImVec2(p0.x + (TILE_W - tw.x) / 2, p0.y + PIC_H + (LABEL_H - tw.y) / 2),
                 ui.u32(ui.TEXT if over else ui.DIM), label)
@@ -231,15 +215,15 @@ def _tile(spec, cache, hover: str | None, now: float) -> tuple[bool, bool]:
     return clicked, over
 
 
-def _foot(s: dict, specs: list[Any], hover: str | None) -> None:
+def _foot(s: dict, tiles: list[dict[str, Any]], hover: str | None) -> None:
     """The foot: the hovered effect's label and tip, else what to do."""
-    spec = next((x for x in specs if x.name == hover), None) if hover else None
+    tile = next((x for x in tiles if x["name"] == hover), None) if hover else None
     imgui.push_text_wrap_pos(imgui.get_content_region_avail().x + imgui.get_cursor_pos_x())
-    if spec is not None:
-        imgui.text_colored(ui.TEXT, spec.label)
-        if spec.tip:
+    if tile is not None:
+        imgui.text_colored(ui.TEXT, tile["label"])
+        if tile["tip"]:
             imgui.same_line()
-            imgui.text_colored(ui.DIM, _first_sentence(spec.tip))
+            imgui.text_colored(ui.DIM, _first_sentence(tile["tip"]))
 
     else:
         imgui.text_colored(ui.FAINT, FOOT_INSERT if s.get("mode") == "insert" else FOOT_IDLE)

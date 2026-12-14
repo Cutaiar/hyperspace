@@ -95,7 +95,7 @@ def rig(shell_rig, tmp_path):  # noqa: F811
     eng = AudioEngine()
     reg = D.DeviceRegistry(store.checked()[0], D.Context(audio=eng), store=store)
     reg.open_all()
-    shell_rig.panel.devices = reg
+    shell_rig.panel.devices = shell_rig.api.devices = reg
     shell_rig.eng = eng
     table = shell_rig.router.table
     for src in ("lane@scar-1:0", "lane@scar-2:1", "lane@vox:0"):
@@ -198,9 +198,9 @@ def test_the_sheet_is_drawn_until_it_is_answered(rig):
 
 
 def test_the_words_count_the_routes_that_rest():
-    assert ui_routing.resting_words(0) == ""
-    assert "1 route in this patch will rest" in ui_routing.resting_words(1)
-    assert "2 routes in this patch will rest" in ui_routing.resting_words(2)
+    assert graphview.resting_words(0) == ""
+    assert "1 route in this patch will rest" in graphview.resting_words(1)
+    assert "2 routes in this patch will rest" in graphview.resting_words(2)
 
 
 def test_with_no_device_list_there_is_no_sheet_only_a_note(rig):

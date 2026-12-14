@@ -23,6 +23,144 @@ from support.analyzer import engine
 from support.routing import legacy6_routes
 
 
+class PanelDeck:
+    """The deck the rig's control API lands on: its registry, loaded patch,
+    clock, router (and its table), Learn, view, renderer, sequencer and
+    envelopes, its own (a test gives the engine a Learn or another router by
+    setting it here); the playlist and pad the panel holds now; and
+    the meta controller, device list, band patches' control and displays' rows the
+    panel holds, which the app hands the engine (`Surface.meta`, `Surface.devices`,
+    `Surface.control`, `Surface.display_rows`), the media folder and
+    channels, outputs, recorder, audio and home (`Surface.folder` …), the
+    hot reloader, stall log, fade and desk the SYSTEM page reads
+    (`Surface.reloader` …), the render watch the banner reads, and GRAPH's
+    canvas pictures (`Surface.preview`, `Surface.monitor`)."""
+
+    def __init__(self, panel, reg, loaded_patch, clock, *, router=None, view=None, renderer=None):
+        self.panel, self.reg, self.loaded_patch, self.clock = panel, reg, loaded_patch, clock
+        self.router, self.view, self.renderer = router, view, renderer
+        self.learn = self.seq = self.envs = None
+
+    @property
+    def table(self):
+        return getattr(self.router, "table", None)
+
+    @property
+    def playing(self):
+        return getattr(self.panel, "playing", None)
+
+    @property
+    def pad(self):
+        return getattr(self.panel, "pad", None)
+
+    @property
+    def meta(self):
+        return getattr(self.panel, "meta", None)
+
+    @property
+    def devices(self):
+        got = getattr(self.panel, "devices", None)
+        return got if got is not None else ui_client.HeldDevices(self.panel)
+
+    @property
+    def device_list(self):
+        return getattr(self.panel, "devices", None)
+
+    @property
+    def control(self):
+        return getattr(self.panel, "control", None)
+
+    @property
+    def displays(self):
+        return getattr(self.panel, "displays", None)
+
+    @property
+    def media(self):
+        return getattr(getattr(self.panel, "media", None), "state", None)
+
+    @property
+    def folder(self):
+        return getattr(getattr(self.panel, "media", None), "folder", None)
+
+    @property
+    def outputs(self):
+        return getattr(self.panel, "outputs", None)
+
+    @property
+    def recorder(self):
+        return getattr(self.panel, "recorder", None)
+
+    @property
+    def preview(self):
+        return getattr(self.panel, "preview", None)
+
+    @property
+    def monitor(self):
+        return getattr(self.panel, "monitor", None)
+
+    @property
+    def output(self):
+        return getattr(self.panel, "output", None)
+
+    @property
+    def audio(self):
+        return getattr(self.panel, "audio", None)
+
+    @property
+    def home(self):
+        return getattr(self.panel, "publish_home", None)
+
+    @property
+    def reloader(self):
+        return getattr(self.panel, "reloader", None)
+
+    @property
+    def watchdog(self):
+        return getattr(self.panel, "watchdog", None)
+
+    @property
+    def render_watch(self):
+        return getattr(self.panel, "render_watch", None)
+
+    @property
+    def fade(self):
+        return getattr(self.panel, "fade", None)
+
+    @property
+    def midi(self):
+        return getattr(self.panel, "midi", None)
+
+
+def give_client(panel, reg, *, loaded_patch=None, clock=None, control=None, audio=None,
+                router=None, view=None, renderer=None):
+    """The panel a client of the control API over a `PanelDeck`, as app.main
+    makes it; with no frame here to poll the clients' slot, the panel's next
+    frame lands what it sent. Returns (the surface, its clients' device)."""
+    api = surface.Surface(deck=PanelDeck(panel, reg, loaded_patch, clock, router=router, view=view,
+                                         renderer=renderer), audio=audio)
+    api.control = control       # the analyzer the desk controls, and the band patches a removal forgets
+    clients = surface.ClientsDevice(api)
+    panel.client = ui_client.PanelClient(
+        api, clients, held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)), lands=True)
+    return api, clients
+
+
+def panel_on(meta):
+    """A `Panel` with no imgui, its client of a `Surface` over `meta` on the
+    meta controller's panel pointer, as `app.main` makes it."""
+    panel = Panel.__new__(Panel)
+    api = surface.Surface(meta=meta)
+    panel.client = ui_client.PanelClient(api, surface.ClientsDevice(api), meta.panel_pointer)
+    return panel
+
+
+def deck_of(panel):
+    """The deck `panel`'s client lands on: the rig's `PanelDeck`, or the deck
+    a host handed the engine."""
+    client = ui_client.of(panel)
+    return client.api.deck_of(client.me)
+
+
 class FakeLeap:
     """A tracker that sees no hands: enough for the HANDS page to draw every
     part of itself (status, switches, box, axes, editor)."""
@@ -89,8 +227,7 @@ def build_rig(tmp_path, renderer=None, audio=None):
     table = Bindings.factory(path=tmp_path / "bindings.json")
     routing.register_desk(reg, table)
     lib.attach(reg)
-    panel = Panel(control, audio, view, renderer=renderer, bank=lib.install, registry=reg,
-                  library=lib)
+    panel = Panel(control, audio, bank=lib.install, registry=reg, library=lib)
     # the launch defaults (GRAPH, no desk) asserted once, by
     # test_controls_fills_the_window_or_sits_right_of_the_column; the rig keeps the
     # desk up
@@ -99,7 +236,7 @@ def build_rig(tmp_path, renderer=None, audio=None):
     # the fit on open and on a load has its own (tests/graph/test_editor_canvas.py)
     panel.graph_fit = False
     panel.history = PageHistory(panel.page)
-    panel.clock, panel.lfos = clock, lfos
+    panel.clock = clock
     panel.hands, panel.hand_settings = hands_io, settings
     panel.output = output
     panel.outputs = slots
@@ -115,18 +252,11 @@ def build_rig(tmp_path, renderer=None, audio=None):
 
     today = G.with_channels(G.read_graph(frame_runs.section()), "a")
     loaded_patch.graph.land(today, today.to_json())
-    panel.router = router
-    # the panel a client of the control API, as app.main makes it; with no frame
-    # here to poll the clients' slot, the panel's next frame lands what it sent
-    api = surface.Surface(deck=SimpleNamespace(reg=reg, table=table, router=router,
-                                               loaded_patch=loaded_patch, clock=clock,
-                                               learn=getattr(panel, "learn", None)))
-    clients = surface.ClientsDevice(api)
-    panel.client = ui_client.PanelClient(
-        api, clients, held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)), lands=True)
+    api, clients = give_client(panel, reg, loaded_patch=loaded_patch, clock=clock, control=control,
+                               audio=audio, router=router, view=view, renderer=renderer)
     r = SimpleNamespace(panel=panel, lib=lib, reg=reg, view=view, chain=chain, router=router,
                         slots=slots, clock=clock, lfos=lfos, loaded_patch=loaded_patch,
-                        api=api, clients=clients)
+                        api=api, clients=clients, deck=api.deck, renderer=renderer)
     try:
         yield r
     finally:
@@ -161,7 +291,7 @@ def frame(panel, page=None):
         instances_frame(panel)
         return
     if page is not None:
-        panel.reg["ui.page"].set(PAGE_KEYS.index(page))
+        panel.go_page(PAGE_KEYS.index(page))
         panel.__dict__.pop("_body_frames", None)    # the real route again (`_mouse`)
     imgui.new_frame()
     panel.draw(1 / 60, 60.0)
@@ -288,14 +418,15 @@ def page_frame(panel, page=None):
     shape's panel's sections (`ui_shape.draw`), the real route to which is `shape_frame`;
     `PATTERN_BODY`: the faces pattern's (`ui_pattern.draw`, `pattern_frame`);
     `INSTANCES_BODY`: the instancing node's (`ui_instances.draw`,
-    `instances_frame`)."""
+    `instances_frame`). The panel's client has its frame first, as in the
+    panel's own: what the page sent in the frame before lands."""
     panel._body_frames = True           # `_mouse`'s frames are these from now on
     if page is None and panel.__dict__.get("_node_body"):
         page = panel._node_body         # no page named: the body drawn last
     panel._node_body = page if page in (SHAPE_BODY, PATTERN_BODY, INSTANCES_BODY) else None
     if page == SHAPE_BODY:
         from hyperspace import ui_shape
-        body = lambda dt: ui_shape.draw(panel, "shape.1", (), getattr(panel.view, "dive", None))
+        body = lambda dt: ui_shape.draw(panel, "shape.1", (), getattr(deck_of(panel).view, "dive", None))
     elif page == PATTERN_BODY:
         from hyperspace import ui_pattern
         body = lambda dt: ui_pattern.draw(panel, "pattern.1", ())
@@ -304,11 +435,12 @@ def page_frame(panel, page=None):
         body = lambda dt: ui_instances.draw(panel, INSTANCES, (), "shape.1")
     else:
         if page is not None:
-            panel.reg["ui.page"].set(PAGE_KEYS.index(page))
+            panel.go_page(PAGE_KEYS.index(page))
         body = getattr(panel, f"_page_{PAGE_KEYS[panel.page]}")
     io = imgui.get_io()
     size = (io.display_size.x, io.display_size.y)
     imgui.new_frame()
+    ui_client.frame(panel)              # first, as `Panel._draw` runs it: what was sent lands
     panel._fine_frame()
     panel.ghosts = 0
     imgui.set_next_window_pos(imgui.ImVec2(0, 0))
@@ -335,8 +467,8 @@ def _drawn(monkeypatch) -> list[str]:
 def _learn_over(rig):
     from hyperspace.learn import Learn
 
-    rig.panel.learn = Learn(rig.reg, rig.router.table, lane=rig.router.lane)
-    return rig.panel.learn
+    rig.deck.learn = Learn(rig.reg, rig.router.table, lane=rig.router.lane)
+    return rig.deck.learn
 
 
 def _mouse(panel, x, y, button=None, down=False):
@@ -484,4 +616,6 @@ def menu(panel, monkeypatch, pid: str, page: str, click: str | None = None
         for name in ("text", "text_disabled", "text_colored"):
             m.setattr(imgui, name, text(name))
         frame(panel, page)
+    if click is not None:
+        ui_client.frame(panel)          # what the click sent lands, as in the next frame's slot
     return lines, items

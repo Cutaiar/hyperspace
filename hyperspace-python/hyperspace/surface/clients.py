@@ -39,7 +39,7 @@ ROLES = (PANEL, PERFORMER, PLUGIN)
 VERBS_OF: dict[str, frozenset[str] | None] = {
     PANEL: None,
     PERFORMER: frozenset({"set", "nudge", "press", "ramp", "cancel", "undo", "redo",
-                          "wire", "unwire", "drop", "select"}),
+                          "wire", "unwire", "drop", "picture", "select"}),
     PLUGIN: frozenset({"set", "nudge", "press", "ramp", "cancel", "undo", "redo", "select"}),
 }
 
@@ -63,6 +63,7 @@ COST_WORDS = "{pid} can cost a frame; a {role}'s command may not move it"
 ALIAS_WORDS = "{pid} is a view onto another param; write that one"
 OUTSIDE_WORDS = "{pid} is no part of a patch; a {role}'s command may not write it"
 ROLE_WORDS = "a {role} client may not {verb}"
+TEXT_WORDS = "{pid} is text, which only a panel sets; a {role}'s command may not write it"
 
 
 @functools.lru_cache(maxsize=8192)
@@ -94,9 +95,10 @@ class Client:
 
     def can_write(self, p: Param) -> bool:
         """Has this client a command that writes `p`: the allowlist lets it,
-        `p` is no text (which no command sets), and its role has the verb
-        `p` takes (`press` for a trigger, `set` for the rest)."""
-        if p.kind is Kind.TEXT or self.may_write(p) is not None:
+        `p` is no text unless the client is a panel (a ``set`` by ``text`` is
+        the panel's alone), and its role has the verb `p` takes (`press` for a
+        trigger, `set` for the rest)."""
+        if (p.kind is Kind.TEXT and self.role != PANEL) or self.may_write(p) is not None:
             return False
         return self.may("press" if p.kind is Kind.TRIGGER else "set") is None
 
@@ -104,6 +106,8 @@ class Client:
         """Why this client may not write `p`'s base, or None: the allowlist."""
         if self.role == PANEL:
             return None
+        if p.kind is Kind.TEXT:
+            return Refusal(OUTSIDE, TEXT_WORDS.format(pid=p.id, role=self.role))
         if p.alias:
             return Refusal(ALIAS, ALIAS_WORDS.format(pid=p.id))
         if _meta(p.id):

@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/27",
+ "schema": "hyperspace.loadable/28",
  "name": "MACRO STREAMS",
  "note": "One knob per stream, a mixer for what drives the picture (D1-D8 = macro 1-8). 1-6 SUB BASS MIDB MID UPR AIR: that band's push on its plane and its pattern input, off at zero, as designed at noon, double at full. 7 HUE LFO how far LFO 1 swings the palette (still, to 0.4 of a turn each way). 8 SPREAD LFO how far LFO 2 breathes SPREAD, and the faces from unison to scattered. All rest at noon.",
  "values": {
@@ -75,7 +75,9 @@
   "combine.1.how": 0,
   "scale.3.on": true,
   "scale.3.mul": 0.8,
-  "scale.3.offset": 0.0
+  "scale.3.offset": 0.0,
+  "composite.1.over_alpha": 0.5,
+  "composite.2.over_alpha": 0.5
  },
  "routes": [
   {"source": "lane@analyzer:0", "target": "shape.1.rate.ZW", "op": "push", "value": 0.0625, "scale": "band.analyzer.gain"},
@@ -302,7 +304,8 @@
   {"kind": "effect", "file": "scale", "instance": 3},
   {"kind": "camera"},
   {"kind": "composite"},
-  {"kind": "composite", "instance": 2}
+  {"kind": "composite", "instance": 2},
+  {"kind": "scene", "instance": 2}
  ],
  "wires": [
   {"from": "line.1.slot.1", "to": "scale.1.slot.1.image"},
@@ -318,15 +321,15 @@
   {"from": "warp.1.slot.1", "to": "deconverge.1.slot.1.image"},
   {"from": "deconverge.1.slot.1", "to": "hueturn.1.slot.1.image"},
   {"from": "pattern.1", "to": "shape.1.faces"},
-  {"from": "hands.1", "to": "hands.1.layer.hands"},
+  {"from": "hands.1", "to": "scene.2.geometry"},
   {"from": "hueturn.1.slot.1", "to": "composite.1.under"},
-  {"from": "hands.1.layer", "to": "composite.1.over"},
+  {"from": "scene.2", "to": "composite.1.over"},
   {"from": "hands.1", "to": "hands.1.guide.hands"},
   {"from": "composite.1", "to": "composite.2.under"},
   {"from": "hands.1.guide", "to": "composite.2.over"},
   {"from": "composite.2", "to": "output.all.image"}
  ]},
  "groups": [
-  {"id": "group.1", "name": "hands overlay", "nodes": ["render:hands.1", "render:hands.1.layer", "render:composite.1", "render:hands.1.guide", "render:composite.2"], "open": false}
+  {"id": "group.1", "name": "hands overlay", "nodes": ["render:hands.1", "render:scene.2", "render:composite.1", "render:hands.1.guide", "render:composite.2"], "open": false}
  ]
 }

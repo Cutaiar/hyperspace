@@ -5,13 +5,15 @@ deck, loads on the other deck, the meta controller's rows and players."""
 import json
 
 import pytest
+from support.ui_shell import deck_of, panel_on
 from support.undo_stacks import bases, go, here_is_meta
 
 from hyperspace import routing, undo
 from hyperspace.params import part_of
 from hyperspace.players import UNPLUGGED
 from hyperspace.routing import Binding
-from hyperspace.ui import Panel
+from hyperspace.surfacelist import Kept, SurfaceList
+from hyperspace.surfaces import NONE, Slice, Surface
 from undo._2 import pointed, stacks  # noqa: F401
 
 PANEL_HANDLES = ("reg", "view", "renderer", "router", "learn", "undo", "lfos", "envs", "seq")
@@ -146,6 +148,7 @@ def test_undo_in_a_meta_section_never_moves_a_deck(stacks, which):
     p.step(3)
     go(rig)
     here_is_meta(rig, False)                           # (and past: a pass of the mouse)
+    undo.by_hand(True)                                 # each change the person's own
     deck.reg["shape.1.bright"].step(3)                    # newer, and not what is meant
     go(rig)
     looks = (bases(rig.one), bases(rig.two))
@@ -153,6 +156,7 @@ def test_undo_in_a_meta_section_never_moves_a_deck(stacks, which):
     here_is_meta(rig)
     rig.reg["edit.undo"].fire()                        # the deck had the focus: latched
     assert p.base != was
+    undo.by_hand(True)
     rig.reg["desk.slew"].step(1)                       # one change here opens it
     go(rig)
     rig.reg["edit.undo"].fire()
@@ -168,31 +172,19 @@ def test_undo_in_a_meta_section_never_moves_a_deck(stacks, which):
 def test_pointing_the_panel_at_deck_2_installs_deck_2s_stack(pointed):
     rig = pointed
     meta, one, two = rig.meta, rig.one, rig.two
-    panel, lib = _panel(rig), rig.r.lib
+    panel, lib = panel_on(meta), rig.r.lib
     for h in PANEL_HANDLES:
-        assert getattr(panel, h) is getattr(one, h), h
-    assert panel.deck is one and lib.loaded_patch is one.loaded_patch and lib.reg is one.reg
+        assert getattr(deck_of(panel), h) is getattr(one, h), h
+    assert deck_of(panel) is one and lib.loaded_patch is one.loaded_patch and lib.reg is one.reg
     meta.point_panel(two)
     for h in PANEL_HANDLES:
-        assert getattr(panel, h) is getattr(two, h), h
-    assert panel.deck is two and lib.loaded_patch is two.loaded_patch and lib.reg is two.reg
+        assert getattr(deck_of(panel), h) is getattr(two, h), h
+    assert deck_of(panel) is two and lib.loaded_patch is two.loaded_patch and lib.reg is two.reg
     assert undo.installed() is two.undo
     # the controllers and the outputs stayed: the desk's rows; only its learn follows
     assert rig.r.midi.reg is one.reg and rig.r.midi.table is one.table
     assert rig.r.midi.learner is two.learn
     assert meta.on_air is one
-
-
-def _panel(rig) -> Panel:
-    """A `Panel` with no imgui: its handles as `main` assigns them, then its pointer."""
-    one = rig.one
-    panel = Panel.__new__(Panel)
-    panel.reg, panel.view, panel.renderer = one.reg, one.view, one.renderer
-    panel.router, panel.learn, panel.undo = one.router, one.learn, one.undo
-    panel.lfos, panel.envs, panel.seq = one.lfos, one.envs, one.seq
-    panel.deck, panel.library = one, rig.r.lib
-    panel.pointer = rig.meta.panel_pointer
-    return panel
 
 
 def test_in_a_playlist_section_cmd_z_says_nothing_is_on_a_stack(stacks):
@@ -250,6 +242,68 @@ def test_the_meta_controllers_rows_are_a_step_and_their_undo_writes_their_file(s
     assert m.redo()
     assert all(any(b.source == "key:F13" for b in t.bindings) for t in (t1, t2))
     assert "F13" in path.read_text() and "bindings" in json.loads(path.read_text())
+
+
+def test_the_displays_surfaces_are_a_step_on_the_meta_stack_and_their_undo_writes_their_file(
+        stacks, tmp_path):
+    """Each display's surface is the meta controller's: taking the rows on is no step, a
+    change to one is a step on its stack alone, and its undo chooses the surface again,
+    which reaches `surfaces.json`."""
+    rig = stacks
+    (tmp_path / "Drive").mkdir()
+    rows = SurfaceList(tmp_path / "Drive", tmp_path / "mac")
+    pinned = Surface(slices=(Slice(dst=((0.1, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))),))
+    rows.set("TV", pinned)
+    m = rig.meta.undo
+    m.holds(Kept(rows))
+    go(rig)
+    assert m.stack == []
+    rows.set("TV", NONE)
+    go(rig)
+    assert [s.label for s in m.stack] == ["surfaces"]
+    assert rig.one.undo.stack == [] and rig.two.undo.stack == []
+    assert m.undo() and rows.get("TV") == pinned
+    rows.sync()
+    assert SurfaceList(rows.root).get("TV") == pinned
+    go(rig)
+    assert m.redo() and rows.get("TV") == NONE
+    rows.close()
+
+
+def test_the_other_macs_surface_is_no_step_and_no_undo_takes_it_back(stacks, tmp_path):
+    rig = stacks
+    root = tmp_path / "Drive"
+    root.mkdir()
+    here, there = SurfaceList(root, tmp_path / "a"), SurfaceList(root, tmp_path / "b")
+    pin = Surface(slices=(Slice(dst=((0.1, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))),))
+    m = rig.meta.undo
+    m.holds(Kept(here))
+    here.set("TV", pin)                    # this Mac's edit, a step
+    go(rig)
+    assert [s.label for s in m.stack] == ["surfaces"]
+    there.set("EPSON", pin)                # the other Mac's
+    there.sync()
+    here.sync()
+    go(rig)
+    assert here.get("EPSON") == pin and [s.label for s in m.stack] == ["surfaces"]
+    assert m.undo()
+    assert here.get("TV") == NONE and here.get("EPSON") == pin, "only this Mac's edit goes back"
+    here.close()
+    there.close()
+
+
+def test_a_surfaces_step_is_refused_in_words_while_no_file_could_keep_it(stacks, tmp_path):
+    rig = stacks
+    rows = SurfaceList(tmp_path / "Drive", tmp_path / "mac")
+    m = rig.meta.undo
+    m.holds(Kept(rows))
+    rows.set("TV", Surface(on=False))
+    go(rig)
+    rows._copy_refused, rows._shared_ok = "surfaces.last.json: an older schema", False
+    assert not m.undo()
+    assert m.status.startswith("not undone: Surfaces can't be edited")
+    assert len(m.stack) == 1 and rows.get("TV") == Surface(on=False)
+    rows.close()
 
 
 def test_a_players_step_the_controller_refuses_is_said_and_stays(stacks):

@@ -73,7 +73,7 @@ def test_deleting_an_effect_takes_its_slots_and_closes_the_chain(tmp_path):
     assert n is not None and n.faint and not n.idle
     assert graphview.summary(n)[0] == graphview.REACHES_NOTHING
     doc = json.loads(rig.loaded_patch.save_as("Out").read_text())
-    assert doc["schema"] == "hyperspace.loadable/27"
+    assert doc["schema"] == "hyperspace.loadable/28"
     assert {"kind": "effect", "file": "acid"} in doc["graph"]["nodes"]
     settle(rig)
     assert rig.undo.undo()           # (both unwires inside one settle: one step)

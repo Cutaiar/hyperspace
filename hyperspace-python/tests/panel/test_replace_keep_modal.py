@@ -4,7 +4,6 @@ what it asked about has changed."""
 
 from __future__ import annotations
 
-from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import pytest
@@ -12,10 +11,10 @@ from imgui_bundle import imgui
 from support.paired_axes import ScriptedPad, clear_pad_rows
 from support.paired_axes import rig as axes_rig  # noqa: F401
 from support.routing import legacy6_routes
-from support.ui_shell import SHAPE_BODY, frame
+from support.ui_shell import SHAPE_BODY, deck_of, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
-from hyperspace import devices, graphview, routing, ui_graph, ui_routing
+from hyperspace import devices, graphmodel, graphview, routing, ui_client, ui_graph, ui_routing
 from hyperspace.learn import (
     CANCEL,
     KEEP_BOTH,
@@ -41,17 +40,17 @@ def rig(axes_rig):  # noqa: F811
 @pytest.fixture()
 def shell(shell_rig, tmp_path):  # noqa: F811
     table = Bindings.factory(path=routing.bindings_path(tmp_path))
-    shell_rig.panel.router = Router(shell_rig.reg, table)
-    shell_rig.panel.learn = Learn(shell_rig.reg, table)
+    shell_rig.router = shell_rig.deck.router = Router(shell_rig.reg, table)
+    shell_rig.deck.learn = Learn(shell_rig.reg, table)
     return NS(panel=shell_rig.panel, reg=shell_rig.reg, table=table,
-              learn=shell_rig.panel.learn)
+              learn=shell_rig.deck.learn)
 
 
 def _with_router(rig, tmp_path):
     table = Bindings.factory(path=routing.bindings_path(tmp_path))
     table.set_routes(legacy6_routes())     # a house preset's performer rows
-    rig.panel.router = Router(rig.reg, table)
-    return rig.panel.router
+    rig.router = rig.deck.router = Router(rig.reg, table)
+    return rig.router
 
 
 # ---- the roads to a pair ----
@@ -115,19 +114,22 @@ def _the_referees_refusals(rig, tmp_path, monkeypatch):
     router.gates["hand"] = [(14, "L ind")]
     frame(panel, "routing")
     assert [b.source for b, _ in router.table.dropped] == ["hand:1"]
-    assert ui_routing.add_route(panel, "shape.1.bright") is None            # owned: the prompt
-    old, new = ui_routing.prompt(panel)
-    assert (old.source, new.source, new.target) == ("hand:7", "lane@analyzer:0", "shape.1.bright")
+    assert ui_routing.asked(ui_routing.add_route(panel, "shape.1.bright"))  # owned: the question
+    q = ui_routing.route_asked(panel)
+    assert (q["detail"]["performer"], q["detail"]["target"]) == ("ax7 positions", "shape.1.bright")
+    assert q["detail"]["asks"].startswith("lane 0 ")
     assert ui_routing._state(panel)["error"] == ""
     assert [b.source for b in router.table.routes_to("shape.1.bright")] == ["hand:7"]
     frame(panel)                                                           # the notice, the modal
     ui_routing.answer(panel, False)                                        # Keep
-    assert ui_routing.prompt(panel) is None
+    assert ui_routing.route_asked(panel) is None
     assert [b.source for b in router.table.routes_to("shape.1.bright")] == ["hand:7"]
-    b = ui_routing.add_route(panel, "shape.1.speed", source="hand:2")        # free: added
+    ui_routing.add_route(panel, "shape.1.speed", source="hand:2")           # free: added
+    b = router.table.owner("shape.1.speed")
     assert (b.op, b.rest) == ("push", None) and router.table.dropped == []  # an edit clears
     assert router.rest_of(b.source) == 0.5                                 # what the row uses
-    assert ui_routing.add_route(panel, "shape.1.depth4", source="hand:1").rest is None
+    ui_routing.add_route(panel, "shape.1.depth4", source="hand:1")
+    assert router.table.owner("shape.1.depth4").rest is None
     b.rest = 0.1                                                           # the row's own: "auto" shows
     frame(panel)
     frame(panel)
@@ -164,9 +166,10 @@ def _the_replace_prompt(rig, tmp_path, monkeypatch):
     frame(panel, SHAPE_BODY)                                               # nothing asked: no modal
     assert not ui_routing._state(panel)["modal"] and ui_routing.prompt(panel) is None
     # add: Replace swaps
-    assert ui_routing.add_route(panel, "shape.1.bright", source="lfo:0", depth=0.5) is None
-    old, new = ui_routing.prompt(panel)
-    assert old is owner and router.describe(new) == "LFO 1 pushes +0.5"
+    assert ui_routing.asked(ui_routing.add_route(panel, "shape.1.bright", source="lfo:0", depth=0.5))
+    q = ui_routing.route_asked(panel)
+    assert q["detail"]["performer"] == router.describe(owner) and q["detail"]["asks"] == \
+        "LFO 1 pushes +0.5"
     frame(panel)                                                       # the view page: the modal is up
     assert ui_routing._state(panel)["modal"]
     assert table.owner("shape.1.bright") is owner                         # untouched while it asks
@@ -174,29 +177,31 @@ def _the_replace_prompt(rig, tmp_path, monkeypatch):
     assert table.owner("shape.1.bright").source == "lfo:0" and owner not in table.bindings
     assert not routing.bindings_path(tmp_path).exists()                # no file
     frame(panel)
-    assert ui_routing.prompt(panel) is None
-    # a retarget onto an owned target asks; Keep leaves both rows where they were
+    assert ui_routing.prompt(panel) is None and ui_routing.route_asked(panel) is None
+    # a cable's end moved onto an owned target asks; Keep leaves both rows where they were
     speed = table.add(Binding("hand:1", "shape.1.speed", "position"))
     cur = table.owner("shape.1.bright")
-    ui_routing.ask(panel, cur, replace(speed, target="shape.1.bright"),
-                   lambda: (table.remove(cur), setattr(speed, "target", "shape.1.bright")))
+    frame(panel, "graph")
+    assert "question" in ui_graph.connect(panel, "mod:shape.1.speed", "mod:shape.1.bright")
     frame(panel, "routing")
+    assert ui_routing._state(panel)["modal"]
     ui_routing.answer(panel, False)
     assert speed.target == "shape.1.speed" and table.owner("shape.1.bright") is cur
     # a hand learn the Learn object holds is the same question, answered through it
-    lrn = panel.learn = Learn(reg, table)
+    lrn = deck_of(panel).learn = Learn(reg, table)
     lrn.arm("shape.1.bright")
     lrn.learn_source("hand:1", when="hand:18")
     assert lrn.pending is not None
-    old, new = ui_routing.prompt(panel)
-    assert old is cur and (new.source, new.when) == ("hand:1", "hand:18")
-    assert router.describe(new) == "L height positions while R ind"
     frame(panel)
+    q = ui_routing.prompt(panel)
+    assert q["asker"] is None and q["detail"]["performer"] == router.describe(cur)
+    assert q["detail"]["asks"] == "L height positions while R ind"
     assert ui_routing._state(panel)["modal"]
     ui_routing.answer(panel, False)                                    # Keep
     assert lrn.pending is None and table.owner("shape.1.bright") is cur and "kept" in lrn.last
     lrn.arm("shape.1.bright")
     lrn.learn_source("hand:1")
+    frame(panel)                                                       # the engine reads it off the Learn
     writes, real_write = [], table.write
     monkeypatch.setattr(table, "write", lambda: (writes.append(1), real_write()))
     ui_routing.answer(panel, True)                                     # Replace: the axis moves
@@ -209,34 +214,24 @@ def _the_replace_prompt(rig, tmp_path, monkeypatch):
     # the tooltip names the performer the same way
     reg["shape.1.bright"].modulate(0.1)
     reg.apply()
-    assert panel._performer(reg["shape.1.bright"]) == "performed by L height positions"
+    assert panel._performer(panel._view("shape.1.bright")) == "performed by L height positions"
     # nothing pending: answering is a no-op
     ui_routing.answer(panel, True)
     assert table.owner("shape.1.bright") is got
-    # the page's two in-place commits, and the race: a second performer
-    # lands on the target while the question is held — Replace removes
-    # whoever holds it then, and exactly one owner remains
-    asleep = table.add(Binding("lfo:1", "shape.1.bright", "push", 0.2, enabled=False))
-    with pytest.raises(routing.Owned):
-        table.enable(asleep)
-    ui_routing.ask(panel, got, asleep, lambda: ui_routing._wake(router, asleep))
-    table.remove(got)
-    landed = table.add(Binding("lane@analyzer:3", "shape.1.bright", "push", 0.3))   # while the prompt was up
-    ui_routing.answer(panel, True)
-    assert asleep.enabled and table.owner("shape.1.bright") is asleep and landed not in table.bindings
-    assert [b for b in table.bindings if b.is_performer and b.target == "shape.1.bright"] == [asleep]
-    frame(panel, "routing")
+    # a cable's end moved onto the owned target, answered Replace: the row
+    # moves there and the owner goes
+    frame(panel, "graph")
     mover = table.add(Binding("hand:2", "shape.1.speed", "position"))
-    ui_routing.ask(panel, asleep, replace(mover, target="shape.1.bright"),
-                   lambda: ui_routing._retarget(router, mover, "shape.1.bright"))
+    assert "question" in ui_graph.connect(panel, "mod:shape.1.speed", "mod:shape.1.bright")
     ui_routing.answer(panel, True)
     assert mover.target == "shape.1.bright" and table.owner("shape.1.bright") is mover
-    assert asleep not in table.bindings
+    assert got not in table.bindings
     # the held learn's Replace goes through the same door: the row that
     # took the target meanwhile goes, not the one the question named
     lrn.arm("shape.1.bright")
     lrn.learn_source("hand:3")
     assert lrn.pending[1] is mover
+    frame(panel)
     table.remove(mover)
     meanwhile = table.add(Binding("lane@analyzer:4", "shape.1.bright", "push", 0.3))
     ui_routing.answer(panel, True)
@@ -342,7 +337,7 @@ def _enter_answers_nothing(rig, shell):
     for down in (True, False):
         io.add_key_event(imgui.Key.enter, down)
         frame(panel)
-    assert ui_routing.pair_question_up(panel) is not None
+    assert ui_routing.route_asked(panel) is not None
     assert shell.table.owner(TARGET) is None
 
 
@@ -380,8 +375,9 @@ def test_each_answer_to_the_pair_question_does_what_it_says(case, request):
 def _a_switched_off_route(rig, shell):
     panel, table = shell.panel, shell.table
     b = table.add(Binding("lfo:0", TARGET, "push", 0.5, enabled=False))
-    ui_routing._move_source(panel, panel.router, b, UP_DOWN)
-    assert ui_routing.pair_question_up(panel) is None
+    assert not ui_routing.asked(ui_routing._move_source(panel, ui_routing._route_of(panel, graphmodel.row_key(b)),
+                                                        UP_DOWN))
+    assert ui_routing.route_asked(panel) is None
     assert b.source == UP_DOWN and not b.enabled
     assert any(x.source == "hat:N" for x in table.bindings)
 
@@ -444,18 +440,41 @@ def _stale_in_the_modal(how, request):
     ui_routing.add_route(panel, TARGET, source=UP_DOWN, depth=0.5)
     frame(panel)
     assert ui_routing._state(panel)["modal"]
-    asked = ui_routing.pair_question_up(panel)
-    assert asked is not None and not asked.stale
+    asked = ui_routing.route_asked(panel)
+    assert asked is not None and asked["type"] == "pair"
     _make_stale(how, table)
-    assert asked.stale
     frame(panel)
-    assert ui_routing.pair_question_up(panel) is None
-    assert not ui_routing._state(panel)["modal"]
-    assert learn.last and UP_DOWN not in learn.last    # said in words, not by id
-    _answers_land_nothing(asked, shell.reg, table)
+    assert ui_routing.route_asked(panel) is None
+    assert not ui_routing._state(panel)["modal"] and not learn.held
+    said = ui_client.of(panel).noted                                   # the footer's news
+    assert "nothing landed" in said and UP_DOWN not in said             # said in words, not by id
+    for choice in (KEEP_BOTH, TAKE_OVER):
+        reply = ui_routing.answer_question(panel, asked, choice)
+        assert not reply.ok and "withdrawn" in reply.refusal.words
+    assert not any(b.source == UP_DOWN for b in table.bindings)
+    assert table.owner(TARGET) is None
+
+
+def _stale_learned(how, request):
+    """A learned pair's question, its poles moved: withdrawn off the Learn and the modal, in
+    words, and the Learn no longer held."""
+    shell = request.getfixturevalue("shell")
+    panel, table, learn = shell.panel, shell.table, shell.learn
+    learn.arm(TARGET, PAIR_WANT)
+    learn.learn_pad_button("hat:N")
+    learn.learn_pad_button("hat:S")
+    frame(panel)
+    assert ui_routing._state(panel)["modal"] and ui_routing.asked_question(panel) is not None
+    _make_stale(how, table)
+    frame(panel)
+    frame(panel)
+    assert ui_routing.asked_question(panel) is None and learn.pair_ask is None
+    assert not ui_routing._state(panel)["modal"] and not learn.held
+    assert "nothing landed" in learn.last
 
 
 STALE = {
+    "poles_emptied-learned": ("poles_emptied", _stale_learned),
     "patch_loaded-graph": ("patch_loaded", _stale_on_graph),
     "poles_emptied-graph": ("poles_emptied", _stale_on_graph),
     "patch_loaded-modal": ("patch_loaded", _stale_in_the_modal),
@@ -477,27 +496,34 @@ def test_a_question_made_stale_closes_the_modal_and_lands_nothing(case, request)
 
 def _routings_add(shell):
     panel, table = shell.panel, shell.table
-    assert ui_routing.add_route(panel, TARGET, source=UP_DOWN, depth=0.5) is None
+    assert ui_routing.asked(ui_routing.add_route(panel, TARGET, source=UP_DOWN, depth=0.5))
     assert table.owner(TARGET) is None
     frame(panel)
     assert ui_routing._state(panel)["modal"]
-    assert ui_routing.pair_question_up(panel) is not None
+    assert ui_routing.route_asked(panel) is not None
     assert shell.learn.held                                   # no source completes a learn
     frame(panel)
-    assert ui_routing.pair_question_up(panel) is not None     # no timer: still up
-    ui_routing.answer_pair(panel, KEEP_BOTH)
+    q = ui_routing.route_asked(panel)                         # no timer: still up
+    assert q is not None
+    assert ui_routing.answer_route(panel, q, KEEP_BOTH).ok
     assert table.owner(TARGET).source == UP_DOWN
     assert any(b.source == "hat:N" for b in table.bindings)
     frame(panel)
     assert not ui_routing._state(panel)["modal"] and not shell.learn.held
-    assert "both act" in shell.learn.last
+    assert "both act" in ui_client.of(panel).noted
 
 
-def _graph_settle(shell):
-    panel = shell.panel
-    asked = PairAsk(shell.table, Binding(UP_DOWN, TARGET, "push", 0.5), lambda: None)
-    ui_graph._settle(panel, asked)
-    assert ui_routing.pair_question_up(panel) is asked
+def _graphs_cable(shell):
+    panel, table = shell.panel, shell.table
+    frame(panel, "graph")
+    got = ui_graph.connect(panel, f"out:{UP_DOWN}", f"mod:{TARGET}")
+    q = ui_routing.route_asked(panel)
+    assert q is not None and q["id"] == got["question"] and q["type"] == "pair"
+    assert table.owner(TARGET) is None
+    frame(panel)
+    assert ui_routing._state(panel)["modal"] and shell.learn.held
+    assert ui_routing.answer_route(panel, q, KEEP_BOTH).ok
+    assert table.owner(TARGET).source == UP_DOWN
 
 
 def _learn_road(shell):
@@ -506,12 +532,14 @@ def _learn_road(shell):
     shell.learn.learn_pad_button("hat:S")
     frame(shell.panel)
     assert ui_routing._state(shell.panel)["modal"]
-    ui_routing.answer_pair(shell.panel, CANCEL)
+    q = ui_routing.asked_question(shell.panel)
+    assert q["type"] == "pair" and q["asker"] is None
+    assert ui_routing.answer_route(shell.panel, q, CANCEL).ok
     assert shell.learn.pair_ask is None
     assert not shell.table.of("pair")
 
 
-ROADS_TO_THE_MODAL = {"routings_add": _routings_add, "graph_settle": _graph_settle,
+ROADS_TO_THE_MODAL = {"routings_add": _routings_add, "graphs_cable": _graphs_cable,
                       "learn_road": _learn_road}
 
 
@@ -520,3 +548,50 @@ def test_every_road_puts_its_question_in_the_panel_modal_and_learn_holds(case, s
     ROADS_TO_THE_MODAL[case](shell)
 
 
+
+
+# ---- a route a client sent: the engine's question, in the same modal ----
+
+
+def _route(shell, source):
+    from hyperspace import ui_client
+    from hyperspace.surface import Command
+    return ui_client.of(shell.panel).ask(Command("route", TARGET, {"source": source}))
+
+
+def _a_route_onto_a_taken_param(shell):
+    shell.table.add(Binding("hand:0", TARGET, "push", 0.25))
+    reply = _route(shell, "lfo:0")
+    assert reply.ok and "question" in reply.results[0]
+    frame(shell.panel)
+    assert ui_routing._state(shell.panel)["modal"] and shell.learn.held
+    q = ui_routing.route_asked(shell.panel)
+    assert q["type"] == "replace" and q["words"][0].endswith("already performed by "
+                                                             + q["detail"]["performer"] + ".")
+    assert ui_routing.answer_question(shell.panel, q, "replace").ok
+    assert shell.table.owner(TARGET).source == "lfo:0"
+
+
+def _a_route_from_a_pair_whose_pole_is_mapped(shell):
+    reply = _route(shell, UP_DOWN)
+    assert reply.ok and "question" in reply.results[0]
+    assert shell.table.owner(TARGET) is None
+    frame(shell.panel)
+    assert ui_routing._state(shell.panel)["modal"] and shell.learn.held
+    q = ui_routing.route_asked(shell.panel)
+    assert q["type"] == "pair" and q["choices"] == [KEEP_BOTH, TAKE_OVER, CANCEL]
+    assert ui_routing.answer_question(shell.panel, q, KEEP_BOTH).ok
+    assert shell.table.owner(TARGET).source == UP_DOWN
+    assert any(b.source == "hat:N" for b in shell.table.bindings)
+
+
+ROUTES_ASKED = {"taken": _a_route_onto_a_taken_param,
+                "pair": _a_route_from_a_pair_whose_pole_is_mapped}
+
+
+@pytest.mark.parametrize("case", ROUTES_ASKED)
+def test_a_route_the_engine_asked_about_is_drawn_in_the_modal_and_answered_there(case, shell):
+    ROUTES_ASKED[case](shell)
+    frame(shell.panel)
+    assert not ui_routing._state(shell.panel)["modal"] and not shell.learn.held
+    assert ui_routing.route_asked(shell.panel) is None

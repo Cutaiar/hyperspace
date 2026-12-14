@@ -15,9 +15,10 @@ from support.meta_controller import _pointed
 from support.midi import cc, push, rig, shift  # noqa: F401 — the fixture
 from support.undo import boot
 
-from hyperspace import apc40, devices, gamepad, loadable, nodemode, ui_desk, undo
+from hyperspace import apc40, devices, gamepad, loadable, nodemode, undo
 from hyperspace import graph as G
 from hyperspace.routing import Binding
+from hyperspace.surface import desks
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "desk-faders"
 FADER = apc40.CC_FADER
@@ -58,7 +59,7 @@ def test_a_saved_patch_loads_back_as_the_same_look_and_clean(loaded):
     assert path == rig.home / "loadable" / "round-trip.json"
     doc = json.loads(path.read_text())
     # every save is the newest schema
-    assert doc["schema"] == "hyperspace.loadable/27" and doc["name"] == "Round Trip"
+    assert doc["schema"] == "hyperspace.loadable/28" and doc["name"] == "Round Trip"
     assert doc["desk"] == desk and doc["macros"] == macros and doc["note"] == "a note"
     assert "modules" not in doc                     # the labels are retired
     # every performance base, the media family's too, and no retired id
@@ -205,7 +206,7 @@ def test_a_patch_carries_its_dial_readings_resize_values_and_node_mode(tmp_path)
     assert r.loaded_patch.load("CROP") == []
     assert r.reg["resize.2.crop_x"].value == 0.3
     saved = r.loaded_patch.save_as("CROP").read_text()
-    assert json.loads(saved)["schema"] == "hyperspace.loadable/27"
+    assert json.loads(saved)["schema"] == "hyperspace.loadable/28"
     assert json.loads(saved)["values"]["resize.2.crop_x"] == 0.3
     (b / "loadable").mkdir(parents=True)
     (b / "loadable" / "crop.json").write_text(saved)
@@ -246,7 +247,7 @@ def _load_fixture(rig, name="faders.json"):
     return lib
 
 def _faders_lit(t) -> dict[str, str]:
-    lit = ui_desk.lit(t)
+    lit = desks.lit(t)
     return {g: lit[g].target for g in GLYPHS if g in lit}
 
 def _at(rig, pid) -> int:

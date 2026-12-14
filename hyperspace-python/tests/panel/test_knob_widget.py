@@ -14,7 +14,7 @@ from imgui_bundle import imgui
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import lfo, ui, ui_fields, ui_graph, undo
+from hyperspace import lfo, ui, ui_client, ui_fields, ui_graph, undo
 from hyperspace.learn import Learn
 from hyperspace.params import PLANES, Kind, Param, Registry, Widget
 from hyperspace.ui import Panel
@@ -36,6 +36,7 @@ def knob_rows(r, pids, clock=None) -> None:
     panel = r.panel
     panel.ghosts = 0
     imgui.new_frame()
+    ui_client.frame(panel)
     panel._fine_frame()
     imgui.set_next_window_pos(imgui.ImVec2(10, 10))
     imgui.set_next_window_size(imgui.ImVec2(420, 900))
@@ -141,8 +142,8 @@ def _learn_frames_the_knob(r, d, clock, monkeypatch):
         framed.append((lo.x, lo.y, hi.x, hi.y))
         return real()
     monkeypatch.setattr(Panel, "_frame_item", staticmethod(note))
-    r.panel.learn = Learn(r.reg, r.router.table, lane=r.router.lane)
-    r.panel.learn.arm(PHASE)
+    r.deck.learn = Learn(r.reg, r.router.table, lane=r.router.lane)
+    r.deck.learn.arm(PHASE)
     d.run(d.wait(1))
     assert framed and framed[-1] == pytest.approx(d.rect(PHASE))
 

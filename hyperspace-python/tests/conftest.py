@@ -316,7 +316,7 @@ def _renderers_draw_todays_frame(request, monkeypatch):
     (`graph.EMPTY`, black) until a loadable patch's graph lands. The tests' bare
     renderers draw a scene to look at, so here — the tests' word, never the
     app's — a new one is handed the factory look (`frame_runs.run()`: the
-    shape in the scene, the hands' layer over it, no effect). A test marked
+    shape in the scene, the hands' own scene and guide over it, no effect). A test marked
     `empty_frame` gets the app's own."""
     if request.node.get_closest_marker("empty_frame") is not None:
         return
@@ -462,7 +462,7 @@ def unmarked_lines(stack, old, new) -> list[str]:
     """What changed between two fingerprints of `stack`, in words."""
     out = [f"{pid}: {a!r} → {b!r}" for pid, a, b in zip(new[0], old[1], new[1], strict=False)
            if a != b]
-    parts = ("routes", "desk", "macros", "tag", "modifiers", "banks", "rows", "players")
+    parts = ("routes", "desk", "macros", "tag", "modifiers", "banks", "rows", "players", "aside")
     return out + [name for name, a, b in zip(parts, old[2:], new[2:], strict=True) if a != b]
 
 

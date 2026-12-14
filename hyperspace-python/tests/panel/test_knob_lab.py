@@ -7,7 +7,7 @@ import math
 
 import pytest
 from imgui_bundle import imgui
-from support.ui_shell import frame, rig  # noqa: F401
+from support.ui_shell import deck_of, frame, rig  # noqa: F401
 
 from hyperspace import ui_dial, ui_knob_lab, ui_knobs
 from hyperspace.app import CONTROL_SIZE
@@ -94,8 +94,8 @@ def test_the_lab_draws_every_knob_and_a_drag_turns_one_without_writing_a_param(r
 
     panel = rig.panel
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-    panel.reg["ui.knob_lab"].set(True)
-    bases = {p.id: p.value for p in panel.reg if p.id != "ui.knob_lab"}
+    panel.knob_lab = True
+    bases = {p.id: p.value for p in deck_of(panel).reg}
     d = Driver(step=lambda: frame(panel))
     d.record(monkeypatch.setattr)
     d.run(d.wait(3))
@@ -109,10 +109,30 @@ def test_the_lab_draws_every_knob_and_a_drag_turns_one_without_writing_a_param(r
     x, y = d.centre("knoblab.bipolar")
     d.run(d.move((x, y)), d.press(True), d.move((x, y - 4), frames=2), d.press(False), d.park())
     assert lab.pan.raw > 0 and lab.pan.value == 0.0           # inside the dead zone: still centre
-    assert {p.id: p.value for p in panel.reg if p.id != "ui.knob_lab"} == bases
-    panel.reg["ui.knob_lab"].set(False)
+    assert {p.id: p.value for p in deck_of(panel).reg} == bases
+    panel.knob_lab = False
     d.run(d.wait(1))
     assert "knoblab.taper" not in d.rects
+
+
+def test_the_windows_close_turns_the_panels_own_switch_off_and_sends_nothing(rig, monkeypatch):  # noqa: F811
+    d, _lab = _lab_driver(rig, monkeypatch)
+    panel, sent = rig.panel, []
+    real_begin, real_send = imgui.begin, panel.client.send
+    monkeypatch.setattr(imgui, "begin", lambda name, *a, **k: (
+        (real_begin(name, *a, **k)[0], False) if name == "Knob lab" else real_begin(name, *a, **k)))
+    monkeypatch.setattr(panel.client, "send", lambda *c, **k: (sent.append(c), real_send(*c, **k)))
+    d.run(d.wait(1))
+    monkeypatch.setattr(imgui, "begin", real_begin)
+    d.run(d.wait(2))
+    assert not sent and not panel.knob_lab
+    assert "knoblab.taper" not in d.rects
+
+
+def test_the_panel_declares_no_param_of_its_own_in_the_engines_registry(rig):  # noqa: F811
+    host = ("app.restart", "edit.undo", "edit.redo")     # `build_registry`'s, with or without a panel
+    assert not [p.id for p in rig.panel.reg
+                if p.id.startswith("ui.") or (p.group == "ui" and p.id not in host)]
 
 
 def _lab_driver(rig, monkeypatch):  # noqa: F811
@@ -120,7 +140,7 @@ def _lab_driver(rig, monkeypatch):  # noqa: F811
 
     panel = rig.panel
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-    panel.reg["ui.knob_lab"].set(True)
+    panel.knob_lab = True
     d = Driver(step=lambda: frame(panel))
     d.record(monkeypatch.setattr)
     d.run(d.wait(3))

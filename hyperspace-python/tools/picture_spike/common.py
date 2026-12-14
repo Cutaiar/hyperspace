@@ -29,6 +29,7 @@ import statistics
 import struct
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import moderngl
@@ -429,7 +430,13 @@ def rect_framebuffer(ctx: moderngl.Context, tex: int) -> tuple[int, moderngl.Fra
     GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0)
     if status != GL.GL_FRAMEBUFFER_COMPLETE:
         raise RuntimeError(f"rectangle framebuffer incomplete: {status:#x}")
-    return glo, ctx.detect_framebuffer(glo)
+    wrapped = ctx.detect_framebuffer(glo)
+    # on macOS moderngl's detect leaves GL_INVALID_OPERATION pending for a
+    # rectangle attachment (the cause of its 0 × 0 size); PyOpenGL raises a
+    # pending error at its next call, so it is taken here
+    while GL.glGetError() != GL.GL_NO_ERROR:
+        pass
+    return glo, wrapped
 
 
 def blit(ctx: moderngl.Context, src: int, dst: int, size: tuple[int, int]) -> None:
@@ -445,6 +452,61 @@ def blit(ctx: moderngl.Context, src: int, dst: int, size: tuple[int, int]) -> No
     GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0)
     if prev is not None:
         prev.use()
+
+
+# ---------------------------------------------------------------- timing
+
+TIMINGS = ("query", "finish")
+
+
+class FinishTimer:
+    """Each pass's wall ms from a `ctx.finish()` before it to one after it:
+    the CPU's time to issue the pass plus the GPU's to run it. Apple's
+    OpenGL time queries count draws only (a clear, a blit, a pixel-pack
+    readback, an upload and mipmaps all read 0), so on the Mac this is the
+    only figure a transport pass has. Waiting on the GPU twice a pass
+    serialises the frame: a run timed this way gives the passes' cost and
+    nothing else (not latency, not frame CPU).
+
+    The calls `producer` and `reader` make of `render.PassTimer`:
+    `time(name)`, `end_frame(names)` (a name not timed that frame counts 0),
+    `_ms`, `note`, `WINDOW`."""
+
+    WINDOW = 60
+
+    def __init__(self, ctx: moderngl.Context):
+        self.ctx = ctx
+        self.note = "finish"
+        self._ms: dict[str, list[float]] = {}
+        self._frame: dict[str, float] = {}
+
+    @contextmanager
+    def time(self, name: str):
+        self.ctx.finish()
+        t0 = time.perf_counter()
+        try:
+            yield
+        finally:
+            self.ctx.finish()
+            ms = (time.perf_counter() - t0) * 1e3
+            self._frame[name] = self._frame.get(name, 0.0) + ms
+
+    def end_frame(self, names=()) -> None:
+        for name in names:
+            window = self._ms.setdefault(name, [])
+            window.append(self._frame.get(name, 0.0))
+            del window[:-self.WINDOW]
+        self._frame = {}
+
+
+def timer(ctx: moderngl.Context, how: str):
+    """The timer for `how`: "query" a `render.PassTimer`, "finish" a
+    `FinishTimer`."""
+    if how == "finish":
+        return FinishTimer(ctx)
+    from hyperspace.render import PassTimer
+
+    return PassTimer(ctx)
 
 
 # ---------------------------------------------------------------- numbers

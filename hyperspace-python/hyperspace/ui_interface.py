@@ -3,17 +3,21 @@ channels, whether it is there, and the analyzers listening to it as rows, each
 with its name, the channels it taps, its band preset and a delete, and an
 add-analyzer action.
 
-An analyzer is an entry of the shared device list (`interface_map`), so every
-edit here is `DeviceList.update` or `adopt` and then `DeviceRegistry.relist`: the
-device reopens, the engine's `Listener` keeps its layout and knobs, and the
-other Mac follows. A delete is GRAPH's own removal question
-(`ui_graph.remove_devices`). The name, the taps and the source are the entry's
-and outlast a relaunch; which band preset an analyzer is on is the panel's
-`Control`'s, for the run only.
+An analyzer is an entry of the shared device list, so the pane reads it and edits
+it through the panel's client alone (`ui_client.PanelClient`): the rows are
+`PanelClient.interface`'s and each row's band preset `PanelClient.band_patch`'s, and
+every edit is a device verb sent as a command (`surface.analyzers`: ``rename``,
+``retap``, ``add_analyzer``, ``band_patch``), which lands through the list's own
+calls in the next scene-setter slot: the device reopens, the engine's `Listener`
+keeps its layout and knobs, and the other Mac follows. A delete asks the engine's
+removal question (a ``drop`` of the analyzer's node, `PanelClient.ask`). The name, the taps and the source are
+the entry's and outlast a relaunch; which band preset an analyzer is on is the
+engine's `Control`'s, for the run only.
 
-The functions that edit take the panel and say what they refused in words;
-`body` draws. `name_field` is the one name field: an analyzer whose source is not an
-interface (``audio``, ``mic``) has it on its own pane (`ui_analyzers.body`). A row
+The functions that edit take the panel and send; what the engine refused, or said
+of what landed, is the pane's `said` once the reply comes. `body` draws. `name_field`
+is the one name field: an analyzer whose source is not an interface (``audio``,
+``mic``) has it on its own pane (`ui_analyzers.body`). A row
 scrolled out of the pane is a gap of its last height, so a long list costs what it shows. Control ids (the text after ``##``): ``interface.<role>.name``,
 ``interface.<role>.ch.<n>``, ``interface.<role>.preset``,
 ``interface.<role>.remove``, and on the interface's own role
@@ -24,9 +28,10 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import interface_map, ui, ui_analyzers
+from . import ui, ui_analyzers, ui_client
+from .surface import Command
+from .surface.analyzers import NO_LIST
 
-NO_LIST = "no device list on this Mac: analyzers can't be edited here"
 NO_CHANNELS = "its channels are listed once the interface is connected"
 NO_ANALYZERS = "no analyzer listens to this interface yet"
 NEW_PRESET = "new patch"
@@ -40,9 +45,6 @@ REMOVE_TIP = "Remove this analyzer from the device list (asks first: its routes 
 CHANNELS_TIP = ("The channels this analyzer listens to, summed to one. An even share stays "
                 "even as you pick; gains set by hand stay as they are. One channel stays.")
 GONE_TIP = "The interface has no channel {c}: click to drop it."
-CUT = "the name was cut to {n} characters"
-DROPPED = "{name} was not opened on {role}"
-NOT_RUNNING = "{role} is not running"
 PRESET_TIP = "Its band patch: opens on this analyzer. Which patch it is on is kept for this run."
 NEW_PRESET_TIP = "The band patch a new analyzer opens on; none leaves the default bands."
 SHARED = "shares channels with {others}"
@@ -61,25 +63,22 @@ def is_interface_node(n) -> bool:
     return n.kind == "device" and getattr(n.ref, "kind", "") == "audio-in"
 
 
-def _registry(panel):
-    return getattr(panel, "devices", None)
+EMPTY = {"editable": False, "patches": False, "channels": 0, "last": "", "labels": [], "rows": []}
 
 
-def store_of(panel):
-    """The shared device list this panel edits, or None with none."""
-    return getattr(_registry(panel), "store", None)
+def read(panel, role: str) -> dict:
+    """Interface `role` and its analyzers as the engine lists them
+    (`PanelClient.interface`): ``editable``, ``patches``, ``channels``, ``last``,
+    ``labels`` and ``rows``; nothing listed and nothing editable with no client."""
+    client = ui_client.of(panel)
+    got = client.interface(role) if client is not None else None
+    return got if got is not None else EMPTY
 
 
-def entries_of(panel) -> list[dict]:
-    """The device list as the registry runs it."""
-    return list(getattr(_registry(panel), "entries", None) or ())
-
-
-def _relist(panel) -> None:
-    """Apply the device list as the store has it."""
-    regs = _registry(panel)
-    if regs is not None:
-        regs.relist()
+def editable(panel) -> bool:
+    """Has this Mac a device list to edit (`PanelClient.editable`)?"""
+    client = ui_client.of(panel)
+    return client is not None and client.editable()
 
 
 def _said(panel, words: str) -> str:
@@ -87,46 +86,36 @@ def _said(panel, words: str) -> str:
     return words
 
 
-def _entry(panel, role: str) -> dict | None:
-    return next((e for e in entries_of(panel) if e.get("role") == role), None)
+def _heard(panel):
+    """What a reply said, as the pane's words: its refusal's, else its result's."""
+    def heard(reply) -> None:
+        if not reply.ok:
+            _said(panel, reply.refusal.words if reply.refusal is not None else "")
+            return
+        _said(panel, next((r.get("said", "") for r in reply.results), ""))
+    return heard
 
 
-def rename(panel, role: str, name: str) -> str | None:
-    """Give analyzer `role` the name `name` (`interface_map.validate_name`): the entry's
-    `name` through `DeviceList.update`, then the registry relisted. None when kept; else
-    the words it was refused in."""
-    store = store_of(panel)
-    if store is None:
-        return _said(panel, NO_LIST)
-    try:
-        text = interface_map.validate_name(name)
-    except ValueError as e:
-        return _said(panel, str(e))
-    if not store.update(role, name=text):
-        return _said(panel, f"{role} is no longer in the device list")
-    _relist(panel)
-    _said(panel, CUT.format(n=interface_map.NAME_MAX) if interface_map.name_is_cut(name) else "")
-    return None
+def _send(panel, cmd: Command, label: str) -> None:
+    client = ui_client.of(panel)
+    if client is None:
+        _said(panel, NO_LIST)
+        return
+    if not client.send(cmd, label=label, heard=_heard(panel)):
+        _said(panel, client.said)
 
 
-def retap(panel, role: str, channels, n_channels: int) -> str | None:
-    """Point analyzer `role` at `channels` of its interface (`interface_map.retaps`: the
-    gains of channels that stay are kept, a channel the interface lacks is dropped): the
-    entry's `taps` through `DeviceList.update`, then the registry relisted. None when
-    kept; else the words it was refused in."""
-    store = store_of(panel)
-    if store is None:
-        return _said(panel, NO_LIST)
-    held = _entry(panel, role)
-    try:
-        taps = interface_map.retaps((held or {}).get("taps"), sorted(channels), n_channels)
-    except ValueError as e:
-        return _said(panel, str(e))
-    if not store.update(role, taps=taps):
-        return _said(panel, f"{role} is no longer in the device list")
-    _relist(panel)
-    _said(panel, "")
-    return None
+def rename(panel, role: str, name: str) -> None:
+    """Give analyzer `role` the name `name` (the ``rename`` verb): its entry's name on
+    the shared device list. What it was refused in, or that it was cut, is said."""
+    _send(panel, Command("rename", role, {"name": name}), f"rename {role}")
+
+
+def retap(panel, role: str, channels) -> None:
+    """Point analyzer `role` at `channels` of its interface (the ``retap`` verb). What
+    it was refused in is said."""
+    _send(panel, Command("retap", role, {"channels": sorted(int(c) for c in channels)}),
+          f"retap {role}")
 
 
 def toggled(have, channel: int) -> list[int]:
@@ -139,60 +128,28 @@ def toggled(have, channel: int) -> list[int]:
     return out
 
 
-def first_free_channel(rows: list[interface_map.Row], n_channels: int) -> int:
-    """The lowest channel of 1..`n_channels` no analyzer taps, else 1."""
-    taken = {c for r in rows for c in r.channels}
-    return next((c for c in range(1, n_channels + 1) if c not in taken), 1)
+def land_preset(panel, role: str, name: str) -> None:
+    """Open band preset `name` on analyzer `role` (the ``band_patch`` verb). Said when
+    the analyzer is not running or the preset would not open."""
+    _send(panel, Command("band_patch", role, {"patch": name}), f"{name} on {role}")
 
 
-def land_preset(panel, role: str, name: str) -> bool:
-    """Open band preset `name` on analyzer `role` (`Control.load_preset`). False, said, when
-    there is no control, the analyzer is not running, or the preset would not open."""
-    control = getattr(panel, "control", None)
-    find = getattr(getattr(panel, "audio", None), "analyzer", None)
-    if control is None or not hasattr(control, "load_preset"):
-        _said(panel, DROPPED.format(name=name, role=role))
-        return False
-    if find is None or find(role) is None:
-        _said(panel, NOT_RUNNING.format(role=role) + f": {name} was not opened")
-        return False
-    if not control.load_preset(name, role):
-        _said(panel, DROPPED.format(name=name, role=role))
-        return False
-    return True
-
-
-def add_analyzer(panel, device, preset: str | None = None) -> str | None:
-    """List a new analyzer on interface `device`: the next free role
-    (`interface_map.next_role`), an entry on its first untapped channel
-    (`interface_map.analyzer_entry`) adopted into the shared list, the registry relisted
-    (which opens it and lists its `Listener`), and band preset `preset` landed on it. What
-    an earlier analyzer of that role was on is forgotten (`Control.forget`), so it starts
-    on no patch. The new role, or None with the words said."""
-    store = store_of(panel)
-    if store is None:
-        _said(panel, NO_LIST)
-        return None
-    taken = [*store.raw]
-    mine = interface_map.rows(taken, device.role)
-    role = interface_map.next_role(taken, device.role)
-    entry = interface_map.analyzer_entry(device.role, role, "",
-                                         (first_free_channel(mine, device.channels),))
-    role = store.adopt(entry)
-    control = getattr(panel, "control", None)
-    if control is not None and hasattr(control, "forget"):
-        control.forget(role)
-    _relist(panel)
-    _said(panel, "")
-    if preset:
-        land_preset(panel, role, preset)
-    return role
+def add_analyzer(panel, device, preset: str | None = None) -> None:
+    """List a new analyzer on interface `device` (the ``add_analyzer`` verb): the next
+    free role on its first untapped channel, on no band patch, then on `preset`."""
+    args = {"patch": preset} if preset else {}
+    _send(panel, Command("add_analyzer", device.role, args), f"add an analyzer on {device.role}")
 
 
 def remove_analyzer(panel, role: str) -> None:
-    """Ask GRAPH's removal question for analyzer `role`."""
-    from . import ui_graph
-    ui_graph.remove_devices(panel, f"device:{role}")
+    """Ask the engine's removal question for analyzer `role` (a ``drop`` of its node,
+    which the panel's modal draws). What it was refused in is said."""
+    client = ui_client.of(panel)
+    if client is None:
+        _said(panel, NO_LIST)
+        return
+    reply = client.ask(Command("drop", f"device:{role}"), label=f"remove {role}")
+    _said(panel, "" if reply.ok or reply.refusal is None else reply.refusal.words)
 
 
 # ---- drawing ----
@@ -213,13 +170,11 @@ def _wrapped(items) -> list[bool]:
     return hits
 
 
-def _channels_line(device, n: int) -> None:
-    """Every channel of the interface by the name it has (`interface_map.channel_labels`),
-    wrapped within the pane."""
-    if n < 1:
+def _channels_line(labels: list[str]) -> None:
+    """Every channel of the interface by the name it has, wrapped within the pane."""
+    if not labels:
         imgui.text_disabled(NO_CHANNELS)
         return
-    labels = interface_map.channel_labels(device.channel_names(), n)
     imgui.push_text_wrap_pos(0.0)
     imgui.text_disabled("  ".join(labels))
     imgui.pop_text_wrap_pos()
@@ -256,11 +211,12 @@ def name_field(panel, role: str, name: str, room: float = 0.0) -> None:
 
 def _preset_row(panel, role: str, width: float) -> None:
     """Analyzer `role`'s band preset: the combo; a pick opens it on the analyzer."""
-    control = getattr(panel, "control", None)
-    if control is None or not hasattr(control, "load_preset"):
+    client = ui_client.of(panel)
+    on = client.band_patch(role) if client is not None else None
+    if on is None:
         return
-    cur = control.current.get(role)
-    shown = (cur + (" ●" if control.moved(role) else "")) if cur else ui_analyzers.NO_PRESET
+    cur = on["patch"]
+    shown = (cur + (" ●" if on["moved"] else "")) if cur else ui_analyzers.NO_PRESET
     pick = ui_analyzers.preset_picker(panel, f"interface.{role}.preset", width, shown, cur)
     if imgui.is_item_hovered():
         ui.tooltip(PRESET_TIP)
@@ -268,61 +224,62 @@ def _preset_row(panel, role: str, width: float) -> None:
         land_preset(panel, role, pick)
 
 
-def _analyzer_row(panel, row: interface_map.Row, n: int, names: dict[str, str]) -> None:
-    imgui.push_id(f"interface.{row.role}")
+def _analyzer_row(panel, row: dict, n: int, names: dict[str, str]) -> None:
+    """One analyzer's row (`PanelClient.interface`'s ``rows``) on an interface of `n`
+    channels."""
+    role, have = row["role"], row["channels"]
+    imgui.push_id(f"interface.{role}")
     try:
-        name_field(panel, row.role, row.name,
+        name_field(panel, role, row["name"],
                    ui.button_w(REMOVE) + imgui.get_style().item_spacing.x)
         imgui.same_line()
-        if ui.button(f"{REMOVE}##interface.{row.role}.remove"):
-            remove_analyzer(panel, row.role)
+        if ui.button(f"{REMOVE}##interface.{role}.remove"):
+            remove_analyzer(panel, role)
         if imgui.is_item_hovered():
             ui.tooltip(REMOVE_TIP)
         if n >= 1:
-            shown = [*range(1, n + 1), *(c for c in sorted(row.channels) if c > n)]
+            shown = [*range(1, n + 1), *(c for c in sorted(have) if c > n)]
             picks = _wrapped([
-                (f"{c}##interface.{row.role}.ch.{c}", c in row.channels,
+                (f"{c}##interface.{role}.ch.{c}", c in have,
                  GONE_TIP.format(c=c) if c > n else CHANNELS_TIP, ui.WARN if c > n else None)
                 for c in shown])
             for c, hit in zip(shown, picks):
                 if hit:
-                    retap(panel, row.role, toggled(row.channels, c), n)
+                    retap(panel, role, toggled(have, c))
         else:
             imgui.text_disabled(
-                "listens to " + (", ".join(str(c) for c in row.channels) or "nothing"))
-        _preset_row(panel, row.role, -1)
-        if row.overlap:
+                "listens to " + (", ".join(str(c) for c in have) or "nothing"))
+        _preset_row(panel, role, -1)
+        if row["overlap"]:
             imgui.push_text_wrap_pos(0.0)
             imgui.text_colored(ui.FAINT, SHARED.format(
-                others=", ".join(names.get(o) or o for o in row.overlap)))
+                others=", ".join(names.get(o) or o for o in row["overlap"])))
             imgui.pop_text_wrap_pos()
     finally:
         imgui.pop_id()
 
 
-def _rows(panel, rows: list[interface_map.Row], n: int) -> None:
+def _rows(panel, rows: list[dict], n: int) -> None:
     """The analyzer rows; one scrolled out of the pane is a gap as high as it was last drawn."""
     st = state(panel)
     width = imgui.get_content_region_avail().x
     if width != st["width"]:
         st["heights"].clear()
         st["width"] = width
-    names = {r.role: r.name for r in rows}
+    names = {r["role"]: r["name"] for r in rows}
     for row in rows:
-        h = st["heights"].get(row.role)
+        h = st["heights"].get(row["role"])
         if h is not None and not imgui.is_rect_visible(imgui.ImVec2(1, h)):
             imgui.dummy(imgui.ImVec2(1, h))
             continue
         top = imgui.get_cursor_pos_y()
         _analyzer_row(panel, row, n, names)
         imgui.spacing()
-        st["heights"][row.role] = imgui.get_cursor_pos_y() - top
+        st["heights"][row["role"]] = imgui.get_cursor_pos_y() - top
 
 
-def _add_row(panel, device) -> None:
+def _add_row(panel, device, can_preset: bool) -> None:
     st = state(panel)
-    control = getattr(panel, "control", None)
-    can_preset = control is not None and hasattr(control, "load_preset")
     chosen = st["preset"].get(device.role)
     if can_preset:
         room = -(ui.chip_w(ADD) + imgui.get_style().item_spacing.x)
@@ -340,26 +297,26 @@ def _add_row(panel, device) -> None:
 
 
 def body(panel, device) -> None:
-    """The side pane's view of interface `device`. With no device list on this Mac its rows
-    are shown and disabled."""
+    """The side pane's view of interface `device` (its node's ref, read for its role
+    alone). With no device list on this Mac its rows are shown and disabled."""
     st = state(panel)
-    n = int(device.channels)
-    last = str(device.last or "")
+    got = read(panel, device.role)
+    n, last = int(got["channels"]), str(got["last"])
     if last:
         imgui.push_text_wrap_pos(0.0)
         imgui.text_disabled(last)
         imgui.pop_text_wrap_pos()
-    _channels_line(device, n)
+    _channels_line(got["labels"])
     imgui.separator()
-    rows = interface_map.rows(entries_of(panel), device.role)
-    prune_drafts(panel, {r.role for r in rows})
-    editable = store_of(panel) is not None
+    rows = got["rows"]
+    prune_drafts(panel, {r["role"] for r in rows})
+    editable = bool(got["editable"])
     if not rows:
         imgui.text_disabled(NO_ANALYZERS)
     imgui.begin_disabled(not editable)
     _rows(panel, rows, n)
     if editable:
-        _add_row(panel, device)
+        _add_row(panel, device, bool(got["patches"]))
     imgui.end_disabled()
     if not editable:
         imgui.push_text_wrap_pos(0.0)

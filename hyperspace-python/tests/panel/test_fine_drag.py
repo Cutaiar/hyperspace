@@ -13,7 +13,7 @@ from support.faces_view import copies_of
 from support.ui_shell import INSTANCES_BODY, build_rig, page_frame
 from ui_driver import Driver
 
-from hyperspace import ui, ui_kit, undo
+from hyperspace import ui, ui_client, ui_kit, undo
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.motion import Motion
 from panel._1 import (
@@ -221,6 +221,7 @@ def _press_between_detents(rig, monkeypatch):
 
         def step():
             imgui.new_frame()
+            ui_client.frame(r.panel)
             r.panel._fine_frame()
             imgui.set_next_window_pos(imgui.ImVec2(0, 0))
             imgui.set_next_window_size(imgui.ImVec2(700, 200))
@@ -277,7 +278,8 @@ def _joining_mid_drag(rig, monkeypatch):
     p = r.reg["instances.1.perspective"]
     x0, y0, x1, y1 = d.rect("instances.1.perspective")
     x, y = (x0 + x1) / 2, (y0 + y1) / 2
-    d.run(d.move((x, y)), d.press(True), d.move((x + 40, y), 4))   # a plain drag
+    # each reading a frame after the write, held still: a write lands in the next frame's slot
+    d.run(d.move((x, y)), d.press(True), d.move((x + 40, y), 4), d.wait(1))   # a plain drag
     coarse = p.base
     io = imgui.get_io()
 
@@ -286,10 +288,10 @@ def _joining_mid_drag(rig, monkeypatch):
         d.mouse = (x + 70, y)
         io.add_mouse_pos_event(*d.mouse)                           # the same frame
         yield
-    d.run(join())
+    d.run(join(), d.wait(1))
     joined = p.base
     assert joined > coarse                                         # no step back
-    d.run(d.move((x + 130, y), 4))
+    d.run(d.move((x + 130, y), 4), d.wait(1))
     fine_60 = p.base - joined
     d.run(d.press(False), shift(False), d.park())
     assert joined - coarse == pytest.approx(fine_60 / 2, rel=0.15)  # the join frame's 30 px, fine

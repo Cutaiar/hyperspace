@@ -62,11 +62,11 @@ class Hidden:
         load_fonts()
         self.impl = GlfwRenderer(self.win)
         self.r = r = demo.boot()
-        self.panel = panel = Panel(r.control, r.audio, r.view, bank=r.lib.install,
+        self.panel = panel = Panel(r.control, r.audio, bank=r.lib.install,
                                    registry=r.reg, library=r.lib)
-        panel.clock, panel.lfos, panel.router, panel.learn = r.clock, r.lfos, r.router, r.learn
+        panel.clock, panel.router, panel.learn, panel.view = r.clock, r.router, r.learn, r.view
         panel.hands, panel.hand_settings, panel.output = r.hands_io, r.settings, r.output
-        panel.midi, panel.undo = r.midi, r.undo
+        panel.midi = r.midi
         self.mouse: tuple[float, float] | None = None
         self.cross = False          # draw a red cross where the fed mouse is
 
@@ -74,7 +74,7 @@ class Hidden:
         if key == "shape":                  # the shape's panel: its node selected
             self.panel.select_graph_node("render:shape.1")
         else:
-            self.panel.reg["ui.page"].set(PAGE_KEYS.index(key))
+            self.panel.go_page(PAGE_KEYS.index(key))
 
     def draw(self, n: int = 4, button: tuple[int, bool] | None = None) -> None:
         """`n` frames; `button` (which, down) is fed on the first."""

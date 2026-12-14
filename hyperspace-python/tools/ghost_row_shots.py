@@ -4,7 +4,7 @@
 Not the app and not the camera: a **hidden** GLFW window at the control
 window's size with the panel drawn over the headless objects
 `tools/undo_demo.py` builds, on a fresh temp home of its own. The ghost
-is on with a guide and tethers, the tracker's mode is screentop (the
+is on in its longest style, the tracker's mode is screentop (the
 "unmeasured" note) and the ghost reports an error — every ghost line the
 page can draw. The second picture is a crop of the panel round them.
 
@@ -57,17 +57,16 @@ def main(name: str = "ghost-row") -> None:
     impl = GlfwRenderer(win)
 
     r = demo.boot()
-    panel = Panel(r.control, r.audio, r.view, bank=r.lib.install, registry=r.reg,
+    panel = Panel(r.control, r.audio, bank=r.lib.install, registry=r.reg,
                   library=r.lib)
-    panel.clock, panel.lfos, panel.router, panel.learn = r.clock, r.lfos, r.router, r.learn
+    panel.clock, panel.router, panel.learn, panel.view = r.clock, r.router, r.learn, r.view
     panel.hands, panel.hand_settings, panel.output = r.hands_io, r.settings, r.output
-    panel.midi, panel.undo = r.midi, r.undo
+    panel.midi = r.midi
     panel.renderer = SimpleNamespace(made_ghosts=lambda: {"hands.1": SimpleNamespace(error=ERROR)})
     r.hands_io.cfg["mode"] = "screentop"
-    for pid, v in (("hands.1.on", True), ("hands.1.guide", 1), ("hands.1.tethers", True),
-                   ("hands.1.style", 1)):
+    for pid, v in (("hands.1.on", True), ("hands.1.style", 4)):
         r.reg[pid].set(v)
-    panel.reg["ui.page"].set(PAGE_KEYS.index("hands"))
+    panel.go_page(PAGE_KEYS.index("hands"))
     rects: dict[str, tuple[float, float, float, float]] = {}
     real = imgui.button
 

@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/27",
+ "schema": "hyperspace.loadable/28",
  "name": "through-one-output",
  "note": "A test fixture, never a factory patch: acid on All outputs with the hands laid over by a composite and their guide by a second; on output 2 alone the hands layer laid on the scene before a second slot of acid, the guide laid over after it.",
  "values": {
@@ -40,7 +40,11 @@
   "pattern.1.media_scale": 0.9,
   "fx.on": true,
   "acid.1.on": true,
-  "acid.1.mix": 1
+  "acid.1.mix": 1,
+  "composite.2.over_alpha": 0.5,
+  "composite.3.over_alpha": 0.5,
+  "composite.4.over_alpha": 0.5,
+  "composite.5.over_alpha": 0.5
  },
  "routes": [
   {"source": "lane@analyzer:0", "target": "shape.1.rate.ZW", "op": "push", "value": 0.0625, "scale": "band.analyzer.gain"},
@@ -107,19 +111,20 @@
   {"kind": "camera"},
   {"kind": "composite", "instance": 3},
   {"kind": "composite", "instance": 4},
-  {"kind": "composite", "instance": 5}
+  {"kind": "composite", "instance": 5},
+  {"kind": "scene", "instance": 2}
  ],
  "wires": [
   {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "scene", "to": "acid.1.slot.1.image"},
   {"from": "scene", "to": "composite.2.under"},
-  {"from": "hands.1.layer", "to": "composite.2.over"},
+  {"from": "scene.2", "to": "composite.2.over"},
   {"from": "composite.2", "to": "acid.1.slot.2.image"},
   {"from": "pattern.1", "to": "shape.1.faces"},
-  {"from": "hands.1", "to": "hands.1.layer.hands"},
+  {"from": "hands.1", "to": "scene.2.geometry"},
   {"from": "acid.1.slot.1", "to": "composite.3.under"},
-  {"from": "hands.1.layer", "to": "composite.3.over"},
+  {"from": "scene.2", "to": "composite.3.over"},
   {"from": "hands.1", "to": "hands.1.guide.hands"},
   {"from": "composite.3", "to": "composite.4.under"},
   {"from": "hands.1.guide", "to": "composite.4.over"},

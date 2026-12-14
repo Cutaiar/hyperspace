@@ -58,8 +58,7 @@ def test_a_tape_puts_each_hand_object_where_the_ghost_puts_its_palm(mirror):
         clock.t = k / 90 + 1e-4
         io.poll(1 / 90)
         w.frame(1 / 90, app.palms_in_world(io, mirror))
-        m = GH.basis("desktop", mirror)
-        cal = gh.calibrated(GH.box_of(io), m, io.units)
+        m, cal = GH.fitted(io, mirror)
         stage_to_world = cal.model3()                   # the hands' pose: what the ghost draws through
         leap = GH.leap_to_world(cal, m)
         turn = leap[:3, :3] / np.linalg.norm(leap[:3, 0])

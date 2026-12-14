@@ -29,9 +29,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import pool, thumbs
-from .adapters import VIDEO_EXT
 from .source import FETCHING, MISSING, READY, error
-from .still import STILL_EXT
+from .spec import STILL_EXT, VIDEO_EXT
 
 PROBE_BYTES = 64 * 1024
 SLOW_READ = 0.5          # a first-64-KiB read slower than this is a file still arriving

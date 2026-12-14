@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from support.graph_edit import panel_edit
 from support.graph_groups import spawned
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
@@ -125,7 +126,7 @@ def rig(shell_rig):  # noqa: F811
     doc = interfaces.group_doc(SCARLETT)
     (shell_rig.lib.home / PATCHES / f"{SCARLETT.slug}.json").write_text(json.dumps(doc))
     relists = []
-    shell_rig.panel.devices = _registry(_Store(), lambda: relists.append(1))
+    shell_rig.panel.devices = shell_rig.api.devices = _registry(_Store(), lambda: relists.append(1))
     shell_rig.relists = relists
     return shell_rig
 
@@ -149,7 +150,7 @@ def test_spawning_an_interface_group_lands_its_devices_once_and_the_group_on_the
 
 
 def test_without_a_device_list_the_devices_are_said_not_added(rig):
-    rig.panel.devices = None
+    rig.panel.devices = rig.api.devices = None
     assert spawned(rig, SCARLETT.slug) is None
     assert "not added" in ui_graph._state(rig.panel)["said"]
 
@@ -171,7 +172,7 @@ def test_updating_a_mixed_groups_patch_keeps_its_devices(rig):
     assert spawned(rig, "kick-wash") is None
     g = _groups(rig)[-1]
     assert g["devices"] == ["scarlett", "scar-1"]
-    e = ui_graph.group_edit(rig.panel)
+    e = panel_edit(rig.panel, step=False)
     store = rig.panel.devices.store
     store.raw = [{**KIT[0], "enabled": True}, {**KIT[1], "taps": [[2, 1.0]], "enabled": False}]
     assert e.save_patch(g["id"], "kick wash") is None

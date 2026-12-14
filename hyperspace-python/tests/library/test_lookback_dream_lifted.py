@@ -7,8 +7,8 @@ import pytest
 
 from hyperspace import graph as G
 from tools.migration import graphmigrate as M
+from tools.migration import handsnodes, outputports, slotids
 from tools.migration import oldsection as O
-from tools.migration import outputports, slotids
 
 
 def _pairs(section):
@@ -33,10 +33,16 @@ def test_an_old_dream_loadable_migrates_to_the_drawn_chain(values, dream):
     got = _pairs(out["graph"])
     done, lb_notes = M.lookbacks(out)
     spec = O.read(M.dreams(done)[0]["graph"])
-    # (the ladder's last steps name each effect's picture by its slot 1 and lay the
-    # hands on All outputs' picture by composites)
-    today = outputports.loadable(slotids.document({"graph": spec.to_json()}))["graph"]
+    # (the ladder's last steps name each effect's picture by its slot 1, lay the
+    # hands on All outputs' picture by composites and draw them in a scene of their own)
+    today = handsnodes.loadable(outputports.loadable(
+        slotids.document({"graph": spec.to_json()})))["graph"]
     assert spec.notes == () and G.read_graph(today).to_json() == today
+    # (the hands layer is a scene of its own, drawing hands 1, laid over by a composite)
+    laid = _pairs(today)
+    assert ("hands.1", "scene.2.geometry") in laid
+    assert any(a == "scene.2" and b.startswith("composite.") and b.endswith(".over")
+               for a, b in laid)
     if dream is None:
         assert done is out and lb_notes == []
         assert ("scene", "output.all.image") in got

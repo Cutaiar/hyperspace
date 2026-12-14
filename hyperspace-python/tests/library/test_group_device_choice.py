@@ -56,7 +56,7 @@ def rig(shell_rig):  # noqa: F811
     reg.store = _Store()
     shell_rig.relists = []
     reg.relist = lambda: shell_rig.relists.append(1)
-    shell_rig.panel.devices = reg
+    shell_rig.panel.devices = shell_rig.api.devices = reg
     return shell_rig
 
 

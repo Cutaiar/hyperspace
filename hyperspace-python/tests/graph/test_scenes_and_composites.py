@@ -1,6 +1,6 @@
 """A scene draws its solid geometry, then the see-through shape; a composite
-lays `over` on `under` by its blend; a hands layer is laid over a picture by
-a composite, depth-aware by that composite's blend."""
+lays `over` on `under` by its blend; the hands in a scene of their own are
+laid over a picture by a composite, by that composite's blend."""
 
 from __future__ import annotations
 
@@ -138,55 +138,69 @@ def test_a_point_in_front_of_the_shape_hides_it_and_one_behind_is_hidden(ctx, tm
     assert front > 0 and back > 0
 
 
-def test_a_second_hands_node_is_its_own_layer_and_draws_lines_or_solid(ctx):
-    """`hands` in the scene on one output, `hands.2` laid over the glass of
+def test_a_second_hands_node_is_its_own_ghost_and_draws_lines_or_solid(ctx):
+    """`hands` in the scene on one output, `hands.2` in a scene of its own on
     another: two Ghosts, the second over its own state following the first's
-    tracker, its layer at its own opacity; each has a time on the SYSTEM page;
+    tracker, drawn in its own style; each has a time on the SYSTEM page;
     the second Ghost goes with a graph that no longer holds it. A hands node
-    drawn as lines is its meshes' edges, in the scene and as a layer: another
-    picture than the solid hands, in the same place, and the wireframe is
-    off again after."""
-    from hyperspace.ghost import GhostState
+    whose param `hands.<n>.draw` is LINES is its meshes' edges, in the
+    scene and in a scene of its own: another picture than the solid hands, in the same place, and the
+    wireframe is off again after."""
+    from hyperspace.ghost import DRAWS, STYLES, GhostState
+    from hyperspace.ghost import register as declare_ghost
+    from hyperspace.params import Registry
     from hyperspace.render import PassTimer
 
+    joints = STYLES.index("JOINTS")
+    scene_2 = {"kind": "scene", "instance": 2}
     r = rig(ctx, effects=())
-    st2 = GhostState(on=True, alpha=0.25)
+    st2 = GhostState(on=True, style=joints)
     r.ghost_states["hands.2"] = st2
     in_scene = (("shape.1", "scene.geometry"), ("hands.1", "scene.geometry"),
                 ("scene", "output.1.image"))
-    r.wiring = _wiring(*in_scene, ("hands.2", "hands.2.layer.hands"),
-                       ("hands.2.layer", "output.2.image"),
-                       nodes=[{"kind": "hands", "instance": 2}])
+    r.wiring = _wiring(*in_scene, ("hands.2", "scene.2.geometry"),
+                       ("scene.2", "output.2.image"),
+                       nodes=[{"kind": "hands", "instance": 2}, scene_2])
     vs = views(ctx, S(), S())
     pics = run(ctx, r, vs, frames=PassTimer.LAG + 3)
     g2 = r.ghost_of("hands.2")
-    assert g2 is not r.ghost_of("hands.1") and g2.state is st2 and g2.source is r.hands_source
-    assert r.stats["in_scene"] and r.stats["layer"]
-    # the glass: the second Ghost's layer at its own 0.25, not the first's 1.0
-    ref = rig(ctx, effects=(), alpha=0.25)
-    ref.wiring = _wiring(("shape.1", "scene.geometry"), ("hands.1", "hands.1.layer.hands"),
-                         ("hands.1.layer", "output.2.image"))
-    want = run(ctx, ref, views(ctx, S(), S()))[1]
+    assert g2 is not r.ghost_of("hands.1") and g2.state is st2 and g2.source is r.hands_tracker()
+    assert r.stats["hands"]
+
+    # the second Ghost drawn in its own style, not the first's
+    def alone(style):
+        ref = rig(ctx, effects=())
+        ref.ghost_of("hands.1").state.style = style
+        ref.wiring = _wiring(("shape.1", "scene.geometry"), ("hands.1", "scene.2.geometry"),
+                             ("scene.2", "output.2.image"), nodes=[scene_2])
+        return run(ctx, ref, views(ctx, S(), S()))[1]
+
+    want = alone(joints)
     assert pics[1].any() and np.array_equal(pics[1], want)
+    assert not np.array_equal(pics[1], alone(GhostState().style))
     if r.timer.on:
-        assert {"hands.1", "scene", "hands.2.layer"} <= set(r.stats["gpu_ms"])
-    assert "hands.2" not in r._graph.timed            # its time is its layer's line
+        assert {"hands.1", "hands.2", "scene", "scene.2"} <= set(r.stats["gpu_ms"])
+    # each hands node a line of its own, where a scene draws it
+    assert {"hands.1", "hands.2"} <= set(r._graph.timed)
     # back to one hands node: the second Ghost is released with its graph
     r.wiring = _wiring(*in_scene)
     run(ctx, r, vs, frames=1)
     assert "hands.2" not in r._ghosts
 
-    def pic(pairs, draw):
+    def pic(pairs, nodes, draw):
         rr = rig(ctx, effects=())
-        rr.wiring = _wiring(*pairs, nodes=[{"kind": "hands", "draw": draw}])
+        reg = Registry()
+        declare_ghost(reg, "hands.1", rr.ghost_of("hands.1").state)
+        reg["hands.1.draw"].set(draw)
+        rr.wiring = _wiring(*pairs, nodes=[{"kind": "hands"}, *nodes])
         return run(ctx, rr, views(ctx, S()))[0], rr
 
-    layer_only = (("hands.1", "hands.1.layer.hands"), ("hands.1.layer", "output.1.image"))
+    own_scene = (("hands.1", "scene.2.geometry"), ("scene.2", "output.1.image"))
     hands_only = (("hands.1", "scene.geometry"), ("scene", "output.1.image"))
-    for pairs, flag in ((layer_only, "layer"), (hands_only, "in_scene")):
-        solid, _ = pic(pairs, "solid")
-        lines, rr = pic(pairs, "lines")
-        assert rr.stats[flag] and not np.array_equal(solid, lines)
+    for pairs, nodes in ((own_scene, [scene_2]), (hands_only, [])):
+        solid, _ = pic(pairs, nodes, DRAWS.index("SOLID"))
+        lines, rr = pic(pairs, nodes, DRAWS.index("LINES"))
+        assert rr.stats["hands"] and not np.array_equal(solid, lines)
         drawn = lambda p: p[..., :3].sum(axis=2) > 30          
         both = (drawn(solid) & drawn(lines)).sum()
         assert both > 0.5 * drawn(solid).sum()                 # where the hands are
@@ -301,24 +315,28 @@ def test_a_composite_lays_over_under_or_adds_by_its_blend(ctx):
     assert np.abs(got[..., :3] - plain[..., :3]).max() > 40     # the fold shows
 
 
-def test_a_depth_composite_laying_a_second_hands_layer_builds_it_in_the_world():
-    """In a wired frame any hands node may have a layer, and how it is laid
-    is the blend of the composite that lays it: hands 1 in the scene, hands
-    2's layer laid depth-aware by `composite.1` against the scene's depth —
-    read with no note, written back equal, and built with that layer in the
-    world. Laid plain over, the layer is not."""
+def test_a_depth_composite_laying_a_second_hands_scene_reads_back_and_builds():
+    """In a wired frame any hands node may be drawn in a scene of its own,
+    and how that scene is laid is the blend of the composite that lays it:
+    hands 1 in the scene, hands 2 in `scene.2` laid depth-aware by
+    `composite.1` against the scene's depth — read with no note, written
+    back equal, and built with that composite reading the depth. Laid plain
+    over, it reads none."""
     from support.graph_frame import views as frame_views
 
     frame = (("shape.1", "scene.geometry"), ("hands.1", "scene.geometry"),
-             ("hands.2", "hands.2.layer.hands"), ("scene", "composite.1.under"),
-             ("hands.2.layer", "composite.1.over"), ("composite.1", "output.all.image"))
+             ("hands.2", "scene.2.geometry"), ("scene", "composite.1.under"),
+             ("scene.2", "composite.1.over"), ("composite.1", "output.all.image"))
     hands = {"kind": "hands", "instance": 2}
-    plain = G.read_graph(wired(*frame, nodes=[hands, {"kind": "composite"}]))
+    scene_2 = {"kind": "scene", "instance": 2}
+    plain = G.read_graph(wired(*frame, nodes=[hands, scene_2, {"kind": "composite"}]))
     assert plain.notes == ()
     g = G.build_graph(frame_views(1), plain.wiring())
-    assert g.nodes["composite.1"].blend == "over" and not g.nodes["hands.2.layer"].in_world
+    assert g.nodes["composite.1"].blend == "over"
+    assert g.nodes["composite.1"].inputs["depth"] is None
     deep = {"kind": "composite", "blend": "depth"}
-    spec = G.read_graph(wired(*frame, ("scene.depth", "composite.1.depth"), nodes=[hands, deep]))
+    spec = G.read_graph(wired(*frame, ("scene.depth", "composite.1.depth"),
+                              nodes=[hands, scene_2, deep]))
     assert spec.notes == ()
     assert spec.composites() == (G.CompositeAt(1, "depth"),)
     assert hands in spec.to_json()["nodes"] and deep in spec.to_json()["nodes"]
@@ -326,14 +344,13 @@ def test_a_depth_composite_laying_a_second_hands_layer_builds_it_in_the_world():
     assert again == spec and again.to_json() == spec.to_json()
     g = G.build_graph(frame_views(1), spec.wiring())
     comp = g.nodes["composite.1"]
-    assert comp.blend == "depth" and comp.inputs["over"] is g.nodes["hands.2.layer"]
+    assert comp.blend == "depth" and comp.inputs["over"] is g.nodes["scene.2"]
     assert comp.inputs["under"] is g.nodes["scene"] and comp.inputs["depth"] is not None
-    assert g.nodes["hands.2.layer"].in_world
     assert g.outputs[0].inputs == {"image": g.nodes["shown(composite.1)"]}
 
 
 def test_a_composite_laying_the_hands_is_an_outputs_picture_and_the_run_is_made_once(ctx):
-    """A composite that lays the hands layer on the scene, wired into
+    """A composite that lays the hands' own scene on the scene, wired into
     `output.<n>.image`, is that output's picture: the scene with the hands,
     as All outputs' overlay shows it; a presenter's hand-off carries that
     one finished frame. With All outputs' picture on one output and the
@@ -341,11 +358,11 @@ def test_a_composite_laying_the_hands_is_an_outputs_picture_and_the_run_is_made_
     shows its own end."""
 
     sec = frame_runs.over(frame_runs.section(), ("scene", "composite.1.under"),
-                          ("hands.1.layer", "composite.1.over"),
+                          (frame_runs.HANDS_SCENE, "composite.1.over"),
                           ("composite.1", "output.2.image"), nodes=[{"kind": "composite"}])
 
     r = rig(ctx, effects=())
-    r.wiring = G.read_graph(sec).wiring()
+    r.wiring = frame_runs.wiring_of(G.read_graph(sec))
     a, b = run(ctx, r, views(ctx, S(), S()), frames=2)
     comp = r._graph.nodes["composite.1"]
     assert r._graph.nodes["output.2"].inputs["image"].inputs["image"] is comp
@@ -355,7 +372,7 @@ def test_a_composite_laying_the_hands_is_an_outputs_picture_and_the_run_is_made_
     # a presenter gets the composite's picture, the hands in it
     pv = OutputDraw(S(), (W, H), presenter=object())
     run(ctx, r, [views(ctx, S())[0], pv], frames=1)
-    assert pv.handoff.frame is not None and pv.handoff.frame is not r.ghost_of("hands.1").tex
+    assert pv.handoff.frame is not None
     assert pv.handoff.frame is r._frames["shown(composite.1)"][0]
 
     r = rig(ctx, effects=("warp.1",))
@@ -365,39 +382,17 @@ def test_a_composite_laying_the_hands_is_an_outputs_picture_and_the_run_is_made_
     o1, o2, o3 = (g.nodes[f"output.{k}"] for k in (1, 2, 3))
     all_end = g.nodes[f"shown({frame_runs.GUIDE_OVER})"]
     assert o1.inputs == o2.inputs == {"image": all_end}
-    assert [e.name for e in G._run_of(all_end.inputs["image"])] == ["warp.1.slot.1"]
-    alone = o3.inputs["image"].inputs["image"]                 # the guide over the layer
+    assert [e.name for e in G._run_of(all_end.inputs["image"], g.wiring.overlays)
+            ] == ["warp.1.slot.1"]
+    alone = o3.inputs["image"].inputs["image"]                 # the guide over the hands
     assert alone.inputs["over"] is g.nodes["hands.1.guide"]
-    assert alone.inputs["under"].inputs == {"under": None, "over": g.nodes["hands.1.layer"],
+    assert alone.inputs["under"].inputs == {"under": None,
+                                            "over": g.nodes[frame_runs.HANDS_SCENE],
                                             "depth": None}
     a, b, _ = run(ctx, r, vs, frames=2)
     assert np.array_equal(a, b)                    # the scene, the hands over: once
     assert r.stats["routes"] == [all_end.name, all_end.name, o3.inputs["image"].name]
     assert r.stats["chain_runs"] == 1              # no copy runs
-
-
-def test_the_layer_behind_a_picture_is_found_through_every_pass():
-    """One walk (`graph.layers_behind`) for which layer a depth composite
-    lays: through an effect, a resize, a switch's inputs and a delay's
-    write, so a layer behind a resize laid depth-aware is marked in the
-    world too."""
-    from hyperspace import graph as gr
-    layer = gr.HandsLayer("hands.1.layer")
-    resized = gr.ResizeNode("resize.1", image=layer)
-    assert gr.layers_behind(resized) == [layer]
-    warped = gr.Effect("warp.1", image=resized)
-    assert gr.layers_behind(warped) == [layer]
-    other = gr.HandsLayer("hands.2.layer")
-    switch = gr.SwitchNode("switch.1", in1=warped, in3=other)
-    assert gr.layers_behind(switch) == [layer, other]
-    write = gr.DelayWrite("delay.1#write", "delay.1", image=switch)
-    read = gr.Delay("delay.1")
-    assert gr.layers_behind(read) == []                        # (no write map: unknown)
-    assert gr.layers_behind(read, {"delay.1": write}) == [layer, other]
-    assert gr.layers_behind(gr.ResizeNode("r2", image=None)) == []
-    loop = gr.ResizeNode("loop")                                 # a cycle ends
-    loop.inputs["image"] = loop
-    assert gr.layers_behind(loop) == []
 
 
 def test_each_composite_lays_its_under_at_its_own_alpha(ctx):

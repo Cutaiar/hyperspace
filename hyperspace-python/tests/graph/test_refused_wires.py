@@ -102,15 +102,21 @@ def test_geometry_and_ground_go_only_where_they_belong():
                                "channel.a makes a picture, scene.geometry takes geometry"),)
     # an output takes its picture and nothing else: a wire into any other
     # port of one is refused naming the port it has
-    for src, dst in (("hands.1.guide", "output.1.guide"), ("hands.1.layer", "output.all.hands"),
+    for src, dst in (("hands.1.guide", "output.1.guide"), ("channel.a", "output.all.hands"),
                      ("scene", "output.all.guide"), ("scene.depth", "output.2.depth")):
         node, _, port = dst.rpartition(".")
         spec = G.read_graph(wired((src, dst)))
         assert spec.notes == (note((src, dst), f"{node} has no port '{port}' (it takes image)"),)
         assert spec.wires == ()
-    # a layer and a guide go where a picture goes
-    assert G.read_graph(wired(("hands.1.layer", "composite.1.over"),
-                              ("hands.1.guide", "output.1.image"))).notes == ()
+    # the hands' own scene and their guide go where a picture goes
+    assert G.read_graph(wired(("hands.1", "scene.2.geometry"), ("scene.2", "composite.1.over"),
+                              ("hands.1.guide", "output.1.image"),
+                              nodes=[{"kind": "scene", "instance": 2}])).notes == ()
+    # a hands layer is no node: a wire naming one is refused, saying so
+    spec = G.read_graph(wired(("hands.1.layer", "composite.1.over")))
+    assert spec.notes == (note(("hands.1.layer", "composite.1.over"),
+                               G.LAYER_GONE.format(name="hands.1.layer")),)
+    assert spec.wires == ()
     # ground reads clean into an output and is dropped into an effect
     spec = G.read_graph(wired(("ground", "output.2.image"),
                               ("shape.1", "scene.geometry"), ("scene", "output.all.image")))
@@ -151,12 +157,12 @@ def test_a_refused_wire_takes_nothing_and_the_save_writes_what_runs(tmp_path):
     rig = boot(tmp_path)
     stub = Stub()
     rig.loaded_patch.graph.attach(stub)
-    # the hands drawn in the scene and their layer output 2's picture; the
-    # hands geometry wired into output 1's picture is refused
+    # the hands drawn in the scene and in a scene of their own, output 2's
+    # picture; the hands geometry wired into output 1's picture is refused
     stands = frame_runs.over(frame_runs.section(scene_hands=(1,)),
-                             ("hands.1.layer", "output.2.image"),
-                             ("hands.1", "hands.1.layer.hands"), ("camera.1", "scene.camera"),
-                             nodes=[{"kind": "camera"}])
+                             ("scene.2", "output.2.image"),
+                             ("hands.1", "scene.2.geometry"), ("camera.1", "scene.camera"),
+                             nodes=[{"kind": "camera"}, {"kind": "scene", "instance": 2}])
     section_ = frame_runs.over(stands, ("hands.1", "output.1.image"))
     put(rig.home, "Odd", values={"shape.1.bright": 3.0}, graph=section_)
     rig.lib.load(LOADABLE, "Odd")

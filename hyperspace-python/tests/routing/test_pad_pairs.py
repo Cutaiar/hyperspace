@@ -8,7 +8,7 @@ from support.paired_axes import ScriptedPad, clear_pad_rows, rig  # noqa: F401
 
 import hyperspace.gamepad as gp
 from hyperspace import routing_sources
-from hyperspace.pads.models import MODELS
+from hyperspace.pads.models import MODELS, Model
 from hyperspace.routing import Binding, Sources
 
 from ._4 import players_rig, swapped  # noqa: F401
@@ -165,6 +165,18 @@ def test_the_d_pad_and_the_cluster_are_two_namespaces():
     assert [p.source for p in face] == ["pad:N", "pad:S"] and not any(p.hat for p in face)
 
 
+@pytest.mark.parametrize("addr, names", [
+    ("hat.N/hat.S", ("hat.N", "hat.S")), ("N/S", ("N", "S")), ("hat.N/N", ("hat.N", "N")),
+    ("LP/RP", ("LP", "RP")), ("N/N", None), ("hat.X/S", None), ("Q/S", None), ("N", None)])
+def test_the_pads_words_and_the_router_agree_on_which_addresses_are_pairs(addr, names):
+    from hyperspace.pads import models
+    assert models.pair_of(addr) == names
+    poles = routing_sources.pair_poles(addr)
+    assert (poles is None) == (names is None)
+    if poles is not None:
+        assert tuple(models.pole_name(p.source) for p in poles) == names
+
+
 @pytest.mark.parametrize("first", ["the row", "a lookup before the first frame"])
 def test_a_pair_resolves_only_from_two_real_buttons(rig, first):
     pad = ScriptedPad()
@@ -197,8 +209,13 @@ def test_a_pad_publishes_only_the_pairs_it_has():
     gp.publish(src, "axis", MODELS["x360"])
     assert "RP/LP" not in src.names["pair"] and "RFN/LFN" not in src.names["pair"]
     gp.publish(src, "axis", MODELS["edge"])     # another pad comes: its lanes, its words
-    assert "RP/LP" in src.names["pair"]
     assert src.labels["pair"][src.names["pair"]["RB/LB"]] == "R1 / L1"
+    # the Edge's back and Fn buttons hold the base chase, so they are no pair of its
+    assert "RP/LP" not in src.names["pair"] and "RFN/LFN" not in src.names["pair"]
+    backed = Model("backed", "a pad with free back and Fn buttons", "generic", "glfw",
+                   caps=frozenset({"back", "fn"}))
+    gp.publish(src, "axis", backed)
+    assert "RP/LP" in src.names["pair"] and "RFN/LFN" in src.names["pair"]
 
 
 def test_with_no_window_system_a_pair_is_dormant_and_retried(monkeypatch, rig):
